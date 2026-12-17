@@ -960,7 +960,6 @@
               "width": 1920,
               "height": 1080
             },
-            "fade-duration": 500,
             "anti-collision": true,
             "spacing": 10,
             "media-fill": false,
@@ -1185,8 +1184,6 @@
             "line-background-color": "#f5deb3",
             "line-background-position": 15,
             "line-background-height": 50,
-            "fade-in": 250,
-            "fade-out": 250,
             "fit-text-to-box": false
           }
         },
@@ -1282,8 +1279,6 @@
             "line-background-color": "#f5deb3",
             "line-background-position": 15,
             "line-background-height": 50,
-            "fade-in": 250,
-            "fade-out": 250,
             "fit-text-to-box": false
           }
         }
@@ -1307,9 +1302,6 @@
         "extended": true
       },
       "video-dimension": {
-        "extended": false
-      },
-      "fade-duration": {
         "extended": false
       },
       "anti-collision": {

@@ -52,6 +52,7 @@ it.each(locales)(
 			for (let variant = 0; variant < variantCount(family); variant++) {
 				expect(animationName(family, variant).trim()).toBeTruthy();
 				const animation = defaultAnimation(family, variant);
+				if (family < 2) expect(animation.duration).toBe(1000);
 				expect(parseAnimation(JSON.stringify(animation))).toEqual(animation);
 				if (family !== 1) count++;
 			}
@@ -150,8 +151,11 @@ it('limits free text to compatible effects and preserves motion on embedded elem
 	applyCombination(scope, combinations[0], true);
 	applyCombination(animationScope(project, 'surah-name'), combinations[8], true);
 	const loaded = decodeProject(encodeProject(project));
-	expect(getAnimation(animationScope(loaded, layer), 0)).toEqual({ variant: 1 });
-	expect(getAnimation(animationScope(loaded, 'surah-name'), 0)).toEqual({ variant: 15 });
+	expect(getAnimation(animationScope(loaded, layer), 0)).toEqual({ variant: 1, duration: 1000 });
+	expect(getAnimation(animationScope(loaded, 'surah-name'), 0)).toEqual({
+		variant: 15,
+		duration: 1000
+	});
 });
 
 it('excludes the hover patch from history, saved documents and unselected clips', async () => {
@@ -164,7 +168,7 @@ it('excludes the hover patch from history, saved documents and unselected clips'
 	previewCombination({ ...scope, clips: [33] }, combinations[0], true);
 	const slot = scope.styles!.findStyle('animation-0')!;
 	expect(effectPreview.value?.(slot, 44)).toBeUndefined();
-	expect(parseAnimation(effectPreview.value?.(slot, 33))).toEqual({ variant: 1 });
+	expect(parseAnimation(effectPreview.value?.(slot, 33))).toEqual({ variant: 1, duration: 1000 });
 	expect(encodeProject(scope.project).content).toEqual(before);
 	expect(history.undo()).toBe(false);
 	effectPreview.value = undefined;

@@ -773,8 +773,6 @@ export default [
 			textDefaults['anchor-x'],
 			textDefaults['anchor-y'],
 			textDefaults['fit-text-to-box'],
-			textDefaults['fade-in'],
-			textDefaults['fade-out'],
 			...animationProperties
 		]
 	},

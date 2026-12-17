@@ -291,7 +291,7 @@ it('limits both text fade controls to a short trim and restores the original env
 	expect(fade.max).toBe('200');
 	expect(fade.valueAsNumber).toBe(200);
 	expect(clip.adjustments.fadeIn).toBe(500);
-	expect(clip.category?.getStyle('fade-in')).toBeUndefined();
+	expect(clip.category?.styles.some((style) => style.id === 'fade-in')).toBe(false);
 	expect(inspector.querySelector('[data-property=fadeIn] .keys')).toBeNull();
 	expect(inspector.querySelector('[data-property=opacity] .keys')).toBeTruthy();
 	const ramps = container.querySelectorAll<SVGElement>('.shade svg');

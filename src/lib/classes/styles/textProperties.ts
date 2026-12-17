@@ -122,28 +122,6 @@ export const textDefaults = {
 		name: 'Anchor Y',
 		description: 'Anchor Y'
 	},
-	'fade-in': {
-		id: 'fade-in',
-		value: 250,
-		valueType: 'number',
-		valueMin: 0,
-		valueMax: 10000,
-		step: 1,
-		icon: 'animation',
-		name: 'Fade In',
-		description: 'Fade In'
-	},
-	'fade-out': {
-		id: 'fade-out',
-		value: 250,
-		valueType: 'number',
-		valueMin: 0,
-		valueMax: 10000,
-		step: 1,
-		icon: 'animation',
-		name: 'Fade Out',
-		description: 'Fade Out'
-	},
 	'fit-text-to-box': {
 		id: 'fit-text-to-box',
 		value: false,

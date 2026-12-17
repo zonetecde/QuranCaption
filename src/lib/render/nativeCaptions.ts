@@ -275,7 +275,7 @@ function values(source: SceneSource, row: Layer, clip: number | undefined, time:
 				continue;
 			if (
 				target === 'global' &&
-				!/^(overlay-|background-overlay-|fade-duration|anti-collision|spacing|video-frame-)/.test(k)
+				!/^(overlay-|background-overlay-|anti-collision|spacing|video-frame-)/.test(k)
 			)
 				continue;
 			const preview = source.preview?.(item, clip);

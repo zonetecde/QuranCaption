@@ -18,6 +18,9 @@ export function applySubtitleCreationLayout(
 	portrait: boolean,
 	kind: ProjectKind = 'recitation'
 ): void {
+	const fade = JSON.stringify({ variant: 0, duration: 750 });
+	styles.setStyle('animation-0', fade);
+	styles.setStyle('animation-1', fade);
 	const layout = subtitleLayout(target, portrait, kind);
 	for (const [id, value] of Object.entries(layout))
 		styles.setStyle(id as keyof typeof layout, value);

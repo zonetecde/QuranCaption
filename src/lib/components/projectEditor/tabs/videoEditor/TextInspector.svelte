@@ -348,13 +348,7 @@
 			{@const step = (style.step ?? 1) * factor}
 			{@const number = Number((Number(value) * factor).toFixed(2))}
 			{@const unit =
-				id === 'rotation'
-					? '°'
-					: id === 'fade-in' || id === 'fade-out'
-						? $LL.common.ms()
-						: id.endsWith('position') || id === 'max-height'
-							? 'px'
-							: '%'}
+				id === 'rotation' ? '°' : id.endsWith('position') || id === 'max-height' ? 'px' : '%'}
 			<input
 				type="range"
 				{min}
@@ -375,7 +369,7 @@
 					placeholder="—"
 					aria-label={label}
 					use:inputHistory={label}
-					use:scrubNumber={id === 'fade-in' || id === 'fade-out' ? 10 : 1}
+					use:scrubNumber={1}
 					oninput={(e) =>
 						edit(id, Math.min(max, Math.max(min, e.currentTarget.valueAsNumber)) / factor)}
 					onblur={(e) => (e.currentTarget.value = mixed ? '' : String(number))}

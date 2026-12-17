@@ -179,6 +179,45 @@ impl Row {
         self.motion.hover = hover.then_some(now);
         Ok(hover)
     }
+    /// Partage avec le survol la réduction des durées lorsque les deux bords se chevauchent.
+    fn motion_interval(
+        &self,
+        i: usize,
+        anim: &Animation,
+        clip: [f64; 2],
+    ) -> Option<([f64; 2], f64, f64, f64)> {
+        let range = |a: &Animation| {
+            if a.ayah() {
+                self.ayah.unwrap_or(clip)
+            } else {
+                clip
+            }
+        };
+        let [a, b] = range(anim);
+        let length = b - a;
+        if length <= 0. {
+            return None;
+        }
+        let edge = i < 2;
+        let (delay, duration) = anim.interval(edge, length);
+        let other = if edge {
+            self.motion
+                .slot(1 - i)
+                .filter(|o| range(o) == [a, b])
+                .map_or(0., |o| {
+                    let (d, t) = o.interval(true, length);
+                    d + t
+                })
+        } else {
+            0.
+        };
+        let scale = if edge {
+            (length / (delay + duration + other)).min(1.)
+        } else {
+            1.
+        };
+        Some(([a, b], delay, duration, scale))
+    }
     /// Isole l'aperçu du pointeur des autres calques, de l'audio et de la tête de lecture.
     pub(super) fn preview_time(&self, t: f64) -> f64 {
         let Some(start) = self.motion.hover else {
@@ -189,12 +228,27 @@ impl Row {
         };
         let elapsed = start.elapsed().as_secs_f64() * 1000.;
         let edge = self.styles["preview-motion"].as_u64();
-        let window = match edge {
-            Some(0 | 1) => (b - a).min(1600.),
-            _ => b - a,
+        if edge == Some(1) {
+            if let Some(([_, end], delay, duration, scale)) = self
+                .motion
+                .slot(1)
+                .and_then(|exit| self.motion_interval(1, exit, [a, b]))
+            {
+                let window = duration * scale;
+                if window > 0. {
+                    // La dernière image reste affichée une seconde avant la reprise.
+                    let phase = elapsed % (window + 1000.);
+                    return end - delay * scale - (window - phase).max(0.);
+                }
+            }
+            return t;
+        }
+        let window = if edge == Some(0) {
+            (b - a).min(1600.)
+        } else {
+            b - a
         };
-        let from = if edge == Some(1) { b - window } else { a };
-        from + (elapsed / window.clamp(900., 4000.)).fract() * window
+        a + (elapsed / window.clamp(900., 4000.)).fract() * window
     }
 }
 impl Motion {
@@ -227,7 +281,7 @@ impl Animation {
             || self.sync.is_none() && edge
             || self.repeat == Some(0);
         let duration = if fixed {
-            self.duration.unwrap_or(500.)
+            self.duration.unwrap_or(if edge { 1000. } else { 500. })
         } else {
             length - delay
         };
@@ -249,36 +303,8 @@ impl State<'_> {
         let motion = &self.r.motion;
         let anim = motion.slot(i)?;
         let clip = motion.range(self.r, self.time)?;
-        let range = |a: &Animation| {
-            if a.ayah() {
-                self.r.ayah.unwrap_or(clip)
-            } else {
-                clip
-            }
-        };
-        let [a, b] = range(anim);
-        let length = b - a;
-        if length <= 0. {
-            return None;
-        }
+        let ([a, b], delay, duration, scale) = self.r.motion_interval(i, anim, clip)?;
         let edge = i < 2;
-        let (delay, duration) = anim.interval(edge, length);
-        let other = if edge {
-            motion
-                .slot(1 - i)
-                .filter(|o| range(o) == [a, b])
-                .map_or(0., |o| {
-                    let (d, t) = o.interval(true, length);
-                    d + t
-                })
-        } else {
-            0.
-        };
-        let scale = if edge {
-            (length / (delay + duration + other)).min(1.)
-        } else {
-            1.
-        };
         let elapsed = if i == 1 { b - self.time } else { self.time - a };
         let sweep = matches!(
             (i, anim.variant),
@@ -415,13 +441,33 @@ mod tests {
         }
     }
 
+    /// Le survol commence dans la sortie, même si l'entrée comprime sa durée.
+    #[test]
+    fn exit_preview_starts_in_motion() {
+        for (end, start) in [(6000., 5000.), (400., 200.)] {
+            let mut r = row(json!({"ranges":[[0,end]],"styles":{"preview-motion":1,
+                "animation-0":r#"{"variant":1}"#,"animation-1":r#"{"variant":2}"#}}));
+            assert!((start..end).contains(&r.preview_time(100.)));
+            r.motion.hover =
+                Some(Instant::now() - std::time::Duration::from_millis((end - start) as u64 + 500));
+            assert_eq!(r.preview_time(100.), end);
+            r.motion.hover = Some(
+                Instant::now() - std::time::Duration::from_millis((end - start) as u64 + 1000),
+            );
+            assert!((start..end).contains(&r.preview_time(100.)));
+        }
+        let cut = row(json!({"ranges":[[0,6000]],"styles":{"preview-motion":1,
+            "animation-1":r#"{"variant":0,"duration":0}"#}}));
+        assert_eq!(cut.preview_time(100.), 100.);
+    }
+
     /// Une coupe très courte contracte les deux côtés, sans doubler le fondu existant.
     #[test]
     fn short_clip_edges_and_fades() {
         let r = row(
             json!({"ranges":[[100,200]],"fades":{"fadeIn":500,"fadeOut":500},
             "styles":{"animation-0":r#"{"variant":0,"easing":"linear","delay":100,"duration":400}"#,
-            "animation-1":r#"{"variant":0,"easing":"linear"}"#}}),
+            "animation-1":r#"{"variant":0,"easing":"linear","duration":500}"#}}),
         );
         for (t, v) in [(100., 0.), (110., 0.), (130., 0.5), (150., 1.), (175., 0.5)] {
             assert_eq!(State::new(&r, t, 500.).text_fade(), v);
@@ -433,7 +479,7 @@ mod tests {
     fn instant_edges() {
         for (enter, exit) in [(true, false), (false, true), (true, true)] {
             let mut data = json!({"ranges":[[0,1000]],"subtitle":true,
-                "styles":{"fade-in":200,"fade-out":200}});
+                "fades":{"fadeIn":200,"fadeOut":200},"styles":{}});
             for (i, cut) in [enter, exit].into_iter().enumerate() {
                 if cut {
                     data["styles"][format!("animation-{i}")] =
@@ -453,8 +499,8 @@ mod tests {
     fn split_ayah_and_curves() {
         let r = row(
             json!({"ranges":[[500,1000]],"ayah":[0,2000],"subtitle":true,
-            "styles":{"animation-0":r#"{"variant":1,"wholeAyah":true}"#,
-            "animation-1":r#"{"variant":2,"wholeAyah":true}"#,
+            "styles":{"animation-0":r#"{"variant":1,"wholeAyah":true,"duration":500}"#,
+            "animation-1":r#"{"variant":2,"wholeAyah":true,"duration":500}"#,
             "animation-2":r#"{"variant":1,"sync":"ayah","repeat":2,"pingPong":true,"easing":[0.25,0.25,0.75,0.75]}"#}}),
         );
         for t in [750., 500., 1000., 750.] {

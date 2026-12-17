@@ -24,10 +24,6 @@ export default [
 				{
 					id: 'spacing',
 					styleIds: ['anti-collision', 'spacing']
-				},
-				{
-					id: 'timing',
-					styleIds: ['fade-duration']
 				}
 			]
 		},
@@ -42,17 +38,6 @@ export default [
 				},
 				valueType: 'dimension',
 				icon: 'screen_rotation'
-			},
-			{
-				id: 'fade-duration',
-				name: 'Subtitle Fade Duration',
-				description: 'Duration of fade in/out effect in milliseconds',
-				value: 500,
-				valueType: 'number',
-				valueMin: 0,
-				valueMax: 4000,
-				step: 50,
-				icon: 'blur_on'
 			},
 			{
 				id: 'anti-collision',

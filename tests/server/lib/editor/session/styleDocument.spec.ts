@@ -58,6 +58,12 @@ describe('style document', () => {
 		['speech', 120, 2]
 	] as const)('round trips %s %i segments %i editions', async (kind, count, editions) => {
 		const project = await fixture(kind, count, editions);
+		for (const styles of project.content.videoStyle.styles) {
+			if (styles.target === 'global') continue;
+			for (const id of ['animation-0', 'animation-1'] as const) {
+				expect(styles.getEffectiveValue(id)).toBe(JSON.stringify({ variant: 0, duration: 750 }));
+			}
+		}
 		const file = encodeProject(project);
 		const json = JSON.stringify(file);
 		console.log(kind, count, Buffer.byteLength(json));

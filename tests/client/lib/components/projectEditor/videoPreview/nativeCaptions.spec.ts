@@ -187,9 +187,6 @@ test('projects long animations as sparse keys at any frame rate and cuts only on
 	styles.setKeyframe('text-color', 61000, '#0000ff');
 	styles.setKeyframe('show-decorative-brackets', 0, true);
 	styles.setKeyframe('show-decorative-brackets', 30000, false);
-	project.content.videoStyle
-		.getStylesOfTarget('global')
-		.categories[0].styles.push(new Style({ id: 'fade-duration', value: 10000 }));
 	const scenes = nativeCaptions(project, 60);
 	expect(scenes.map((scene) => scene.start)).toEqual([0, 30000, 62000]);
 	const rows = scenes.map((scene) => scene.rows.find((row) => row.id === 'arabic'));
@@ -302,7 +299,7 @@ test('uses the frozen Arabic and translated word timings and interpolates overri
 	arabic.overrides[clip.id] = { opacity: 0.2 };
 	arabic.setKeyframe('opacity', 0, 0.2, [clip.id]);
 	arabic.setKeyframe('opacity', 100, 1, [clip.id]);
-	styles.getStylesOfTarget('global').setStyle('fade-duration', 100);
+	arabic.setStyle('animation-0', JSON.stringify({ variant: 0, duration: 750 }));
 	initializeClassRegistry();
 	const snapshot = decodeProject(JSON.parse(JSON.stringify(encodeProject(project.clone()))));
 	const [preview] = nativeCaptions(project, 20, [0, 80]);
@@ -319,6 +316,7 @@ test('uses the frozen Arabic and translated word timings and interpolates overri
 	]);
 	const original = exported.rows.find((row) => row.id === 'arabic');
 	expect(original?.times).toEqual([[10, 120]]);
+	expect(original?.styles['animation-0']).toBe(JSON.stringify({ variant: 0, duration: 750 }));
 	expect(original?.styles.opacity).toBe(0.2);
 	expect(original?.curves?.opacity).toEqual([
 		[0, 0.2],

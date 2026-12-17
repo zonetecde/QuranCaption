@@ -703,7 +703,8 @@ impl Cache {
             return Err("global".into());
         };
         let global = State::new(g, t, 0.);
-        let fade_ms = global.num("fade-duration", 0.) as f64;
+        // Durée propre aux décors et au surlignage mot à mot.
+        let fade_ms = 500.;
         let mut promotion = Row::default();
         if card > 0. {
             promotion.id = "qc-promotion".into();

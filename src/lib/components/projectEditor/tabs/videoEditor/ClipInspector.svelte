@@ -96,11 +96,6 @@
 						'max-line',
 						'horizontal-text-alignment'
 					]
-				},
-				{
-					icon: 'gradient',
-					label: $LL.style.groupFade(),
-					ids: ['fade-in', 'fade-out']
 				}
 			] as const
 		).map((section) => ({

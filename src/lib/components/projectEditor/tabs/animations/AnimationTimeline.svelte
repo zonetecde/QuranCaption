@@ -96,7 +96,7 @@
 			a.repeat === 0
 				? length - delay
 				: a.sync === 'fixed' || (!a.sync && family < 2)
-					? (a.duration ?? 500)
+					? (a.duration ?? (family < 2 ? 1000 : 500))
 					: length - delay;
 		return { start, length, delay, span };
 	}
@@ -170,7 +170,7 @@
 		{@const detail =
 			animation && !cut
 				? fixed
-					? (animation.duration ?? 500) + ' ' + $labels.ms()
+					? (animation.duration ?? (family < 2 ? 1000 : 500)) + ' ' + $labels.ms()
 					: animation.sync === 'word'
 						? $labels.wordShort()
 						: animation.sync === 'ayah'

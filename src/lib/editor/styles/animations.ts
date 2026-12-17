@@ -92,6 +92,7 @@ export function combinationName(index: number): string {
 export function defaultAnimation(family: number, variant: number | 'cut'): Animation {
 	if (variant === 'cut') return { variant: 0, duration: 0 };
 	const animation: Animation = { variant };
+	if (family < 2) animation.duration = 1000;
 	if ((family < 2 && variant >= 26) || (family === 2 && [8, 9, 10, 14].includes(variant)))
 		animation.unit = 'word';
 	if (

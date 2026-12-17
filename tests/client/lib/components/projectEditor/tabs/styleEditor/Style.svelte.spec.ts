@@ -176,7 +176,6 @@ describe('direct style controls', () => {
 
 	test.each([
 		['video-dimension', 'dimension'],
-		['fade-duration', 'number'],
 		['overlay-blur', 'number'],
 		['riwayah', 'select'],
 		['mushaf-style', 'select'],

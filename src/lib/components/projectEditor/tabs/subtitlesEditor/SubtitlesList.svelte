@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 	import { exitManualWordByWordEdit } from '$lib/services/translations/WbwHelper';
 	import {
 		Clip,
@@ -212,12 +213,7 @@
 					if (clip instanceof ClipWithTranslation) {
 						s.editSubtitle = clip;
 
-						// get fade duration from timeline settings
-						const fadeDuration = globalState.getStyle('global', 'fade-duration')!.value as number;
-						const seek = Math.max(
-							clip.startTime,
-							Math.min(clip.startTime + fadeDuration, clip.endTime - 1)
-						);
+						const seek = getSubtitlePreviewStart(globalState.currentProject!, clip);
 
 						globalState.getTimelineState.cursorPosition = seek;
 						globalState.getTimelineState.movePreviewTo = seek;

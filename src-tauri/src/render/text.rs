@@ -434,15 +434,12 @@ impl<'a> State<'a> {
             };
         }
         let subtitle = self.r.subtitle || self.r.id == "verse-number";
-        let durations = ["fade-in", "fade-out"].map(|key| self.num(key, -1.) as f64);
-        if edges.iter().all(Option::is_none)
+        if !subtitle
+            && edges.iter().all(Option::is_none)
             && !(0..2).any(|i| self.r.motion.spans_ayah(i))
-            && durations.iter().all(|d| *d < 0.)
         {
-            return fade(&self.r.ranges, self.time, self.fade, subtitle);
+            return fade(&self.r.ranges, self.time, self.fade, false);
         }
-        let fallback = if subtitle { self.fade * 0.5 } else { self.fade };
-        let [enter, exit] = durations.map(|d| if d < 0. { fallback } else { d });
         self.r
             .ranges
             .iter()
@@ -450,17 +447,11 @@ impl<'a> State<'a> {
                 if self.time < a || self.time > b {
                     return 0.;
                 }
-                let incoming = if enter > 0. {
-                    unit((self.time - a) / enter)
-                } else {
-                    1.
-                };
-                let outgoing = if exit > 0. {
-                    unit((b - self.time) / exit)
-                } else {
-                    1.
-                };
-                ramp(0, incoming).min(ramp(1, outgoing))
+                if subtitle || self.fade <= 0. {
+                    return ramp(0, 1.).min(ramp(1, 1.));
+                }
+                ramp(0, unit((self.time - a) / self.fade))
+                    .min(ramp(1, unit((b - self.time) / self.fade)))
             })
             .fold(0., f32::max)
     }
@@ -971,26 +962,18 @@ mod tests {
         assert_eq!(State::new(&row, 150., 0.).text_fade(), 0.4375);
     }
 
-    /// Les deux extrémités ont des durées en ms, zéro désactive un seul côté.
+    /// Sans animation, le texte reste opaque même pendant le surlignage des mots.
     #[test]
-    fn text_layer_fades() {
-        let mut row: Row = serde_json::from_value(json!({
+    fn no_implicit_subtitle_fade() {
+        let row: Row = serde_json::from_value(json!({
             "subtitle": true, "ranges": [[100, 1100]], "times": [[100, 600], [600, 1100]],
-            "styles": {"fade-in": 100, "fade-out": 400}
+            "styles": {}
         }))
         .unwrap();
-        for (t, value) in [(50., 0.), (150., 0.5), (600., 1.), (900., 0.5), (1100., 0.)] {
+        for (t, value) in [(50., 0.), (100., 1.), (150., 1.), (1099., 1.), (1101., 0.)] {
             assert_eq!(State::new(&row, t, 500.).text_fade(), value);
         }
         assert_eq!(State::new(&row, 150., 500.).progress(0), 0.1);
-        row.styles.insert("fade-in".into(), json!(0));
-        row.styles.remove("fade-out");
-        assert_eq!(State::new(&row, 100., 500.).text_fade(), 1.);
-        assert_eq!(State::new(&row, 975., 500.).text_fade(), 0.5);
-        row.subtitle = false;
-        assert_eq!(State::new(&row, 975., 500.).text_fade(), 0.25);
-        row.styles.insert("fade-out".into(), json!(0));
-        assert_eq!(State::new(&row, 1100., 500.).text_fade(), 1.);
     }
 
     /// Une unité traduite peut suivre plusieurs mots et disparaître dans les silences.

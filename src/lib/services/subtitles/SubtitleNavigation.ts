@@ -1,21 +1,24 @@
+import { parseAnimation } from '$lib/classes/styles/definitions/animations';
 import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 import { isTimedSubtitle, SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import {
+	type Clip,
+	PredefinedSubtitleClip,
+	SubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Project } from '$lib/classes/project/Project';
 
 export type SubtitleNavigationDirection = 'previous' | 'next';
 
 /** @param {Project} project Document cible.
- * @param {TimedSubtitle | PredefinedSubtitleClip} clip Sous-titre cible. @returns {number} Instant après le fondu, en millisecondes. */
-function getSubtitlePreviewStart(
-	project: Project,
-	clip: TimedSubtitle | PredefinedSubtitleClip
-): number {
-	const fadeDuration = Number(
-		project.content.videoStyle.getStylesOfTarget('global').findStyle('fade-duration')?.value ?? 0
-	);
-	const targetTime = clip.startTime + fadeDuration;
-	return targetTime < clip.endTime ? targetTime : (clip.startTime + clip.endTime) / 2;
+ * @param {Clip} clip Sous-titre cible. @returns {number} Instant après l’entrée, au plus tard au milieu du clip. */
+export function getSubtitlePreviewStart(project: Project, clip: Clip): number {
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	const entry = parseAnimation(styles.getEffectiveValue('animation-0', clip.id));
+	if (!entry || entry.enabled === false) return clip.startTime;
+	const midpoint = (clip.startTime + clip.endTime) / 2;
+	if (entry.sync && entry.sync !== 'fixed') return midpoint;
+	return Math.min(clip.startTime + (entry.delay ?? 0) + (entry.duration ?? 1000), midpoint);
 }
 
 /**

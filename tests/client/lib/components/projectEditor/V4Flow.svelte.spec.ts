@@ -231,10 +231,10 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 32 }));
 	handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 32 }));
 	await tick();
-	expect(getAnimation(scope, 0)?.duration).toBeGreaterThan(500);
+	expect(getAnimation(scope, 0)?.duration).toBeGreaterThan(1000);
 	expect(project.projectEditorState.timeline.cursorPosition).toBe(time);
 	history.undo();
-	expect(getAnimation(scope, 0)?.duration).toBeUndefined();
+	expect(getAnimation(scope, 0)?.duration).toBe(1000);
 	history.undo();
 	expect(getAnimation(scope, 0)).toBeUndefined();
 	expect(getAnimation(scope, 1)).toBeUndefined();

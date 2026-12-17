@@ -58,7 +58,6 @@
 
 	const NON_ANIMATABLE_STYLE_IDS = new Set([
 		'video-dimension',
-		'fade-duration',
 		'overlay-blur',
 		'riwayah',
 		'mushaf-style',

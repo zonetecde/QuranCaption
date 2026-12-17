@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Duration } from '$lib/classes/timeline/Duration';
@@ -99,9 +100,9 @@
 			editorState.editSubtitle = null;
 		}
 
-		const fadeDuration = (globalState.getStyle('global', 'fade-duration')?.value as number) ?? 0;
-		globalState.getTimelineState.cursorPosition = clip.startTime + fadeDuration;
-		globalState.getTimelineState.movePreviewTo = clip.startTime + fadeDuration;
+		const seek = getSubtitlePreviewStart(globalState.currentProject!, clip);
+		globalState.getTimelineState.cursorPosition = seek;
+		globalState.getTimelineState.movePreviewTo = seek;
 		globalState.getVideoPreviewState.scrollTimelineToCursor();
 		onPick?.();
 	}

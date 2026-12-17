@@ -162,12 +162,9 @@ describe('local style preset updates', () => {
 		expect(changed.undo()).toBe(false);
 	});
 
-	it('does not borrow the cursor, fade or custom overlays of the active editor', () => {
+	it('does not borrow the cursor or custom overlays of the active editor', () => {
 		const other = createProject();
 		globalState.getTimelineState.cursorPosition = 2000;
-		globalState.getVideoStyle
-			.getStylesOfTarget('global')
-			.categories[0].styles.push(new Style({ id: 'fade-duration', value: 1000 }));
 		const detached = other.content.videoStyle.getStylesOfTarget('arabic');
 		const opacity = new Style({ id: 'opacity', value: 0, valueType: 'number' });
 		opacity.setKeyframe(1000, 0);

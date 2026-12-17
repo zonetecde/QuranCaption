@@ -424,7 +424,6 @@
 	 * @returns {boolean} `true` si le style ne doit jamais être affiché dans ce contexte.
 	 */
 	function isStyleUnsupported(category: Category, style: Style): boolean {
-		if (style.id === 'fade-duration') return true;
 		if (
 			!display.compact &&
 			(isTextProperty(style.id) ||

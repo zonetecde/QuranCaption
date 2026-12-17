@@ -151,7 +151,13 @@
 			</div>
 		{/if}
 
-		{#if fields.duration}{@render number('duration', a.duration ?? 500, 1, 3600000, 3000)}{/if}
+		{#if fields.duration}{@render number(
+				'duration',
+				a.duration ?? (edge ? 1000 : 500),
+				1,
+				3600000,
+				3000
+			)}{/if}
 		{#if fields.delay}{@render number('delay', a.delay ?? 0, 0, 3600000, 2000)}{/if}
 		{#if fields.repeat}{@render number('repeat', a.repeat ?? 1, 1, 1000, 20)}{/if}
 		{#if fields.continuous}{@render toggle('continuous')}{/if}

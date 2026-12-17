@@ -15,7 +15,7 @@ describe('StylesData clip overrides on global target', () => {
 			}),
 			new Category({
 				id: 'general',
-				styles: [new Style({ id: 'fade-duration', value: 500 })]
+				styles: [new Style({ id: 'spacing', value: 500 })]
 			}),
 			new Category({
 				id: 'video-frame',
@@ -51,10 +51,10 @@ describe('StylesData clip overrides on global target', () => {
 
 	it('rejects per-clip override for non-overlay global styles', () => {
 		const styles = createGlobalStylesData();
-		styles.setStyleForClips([1001], 'fade-duration', 750);
+		styles.setStyleForClips([1001], 'spacing', 750);
 
-		expect(styles.getEffectiveValue('fade-duration', 1001)).toBe(500);
-		expect(styles.hasOverrideForAny([1001], 'fade-duration')).toBe(false);
+		expect(styles.getEffectiveValue('spacing', 1001)).toBe(500);
+		expect(styles.hasOverrideForAny([1001], 'spacing')).toBe(false);
 	});
 
 	it('clears overlay override and falls back to global value', () => {

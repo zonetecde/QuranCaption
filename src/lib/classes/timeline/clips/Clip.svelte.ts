@@ -46,8 +46,6 @@ type ArabicRenderParts = {
 	suffixFontFamily: string | null;
 };
 
-export type VisualMergeMode = 'arabic' | 'translation' | 'both';
-
 export class Clip extends SerializableBase {
 	id: number;
 	startTime: number = $state(0);
@@ -374,8 +372,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	alignmentMetadata: SubtitleAlignmentMetadata | null = $state(null);
 	// Vrai si l'utilisateur a édité manuellement les timings WBW (protège du re-MFA automatique).
 	wbwTimestampsManuallyEdited: boolean = $state(false);
-	visualMergeGroupId: string | null = $state(null);
-	visualMergeMode: VisualMergeMode | null = $state(null);
+	visualMerges: Record<string, string> = $state({});
 	wbwTranslation: string[]; // Traduction mot à mot
 	isFullVerse: boolean; // Indique si ce clip contient l'intégralité du verset
 	isLastWordsOfVerse: boolean; // Indique si ce clip contient les derniers mots du verset
@@ -429,12 +426,11 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	/**
 	 * Associe ce clip a un groupe de merge visuel.
 	 * @param {string} groupId Identifiant du groupe.
-	 * @param {VisualMergeMode} mode Mode de merge applique.
+	 * @param {string} target Calque.
 	 * @returns {void}
 	 */
-	setVisualMerge(groupId: string, mode: VisualMergeMode): void {
-		this.visualMergeGroupId = groupId;
-		this.visualMergeMode = mode;
+	setVisualMerge(groupId: string, target: string): void {
+		this.visualMerges[target] = groupId;
 	}
 
 	/**
@@ -442,8 +438,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	 * @returns {void}
 	 */
 	clearVisualMerge(): void {
-		this.visualMergeGroupId = null;
-		this.visualMergeMode = null;
+		this.visualMerges = {};
 	}
 
 	/**
@@ -451,7 +446,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	 * @returns {boolean} `true` si le clip est merge visuellement.
 	 */
 	isVisuallyMerged(): boolean {
-		return !!this.visualMergeGroupId && !!this.visualMergeMode;
+		return Object.keys(this.visualMerges).length > 0;
 	}
 
 	/**
@@ -861,8 +856,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 			? JSON.parse(JSON.stringify(this.alignmentMetadata))
 			: null;
 		clonedClip.wbwTimestampsManuallyEdited = this.wbwTimestampsManuallyEdited;
-		clonedClip.visualMergeGroupId = this.visualMergeGroupId;
-		clonedClip.visualMergeMode = this.visualMergeMode;
+		clonedClip.visualMerges = { ...this.visualMerges };
 		return clonedClip;
 	}
 }

@@ -39,6 +39,7 @@ export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	styleTimelineHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.timeline.default,
 	videoEditorPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.video.default,
 	inspectorWidth: 350,
+	timelineHeaderWidth: 246,
 	videoPreviewHeightPercent: 46,
 	videoPreviewWidthPercent: 46,
 	stylePanelWidth: DEFAULT_STYLE_PANEL_WIDTH,

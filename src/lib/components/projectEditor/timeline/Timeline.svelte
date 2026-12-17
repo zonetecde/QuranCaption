@@ -17,6 +17,8 @@
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import MergeControls from './MergeControls.svelte';
+	import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
 	import TimelineNavigation from './TimelineNavigation.svelte';
 	import TrackHeader from './TrackHeader.svelte';
 	import TranslationLane from './TranslationLane.svelte';
@@ -48,6 +50,7 @@
 	import { TrackType, ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import {
 		AssetClip,
+		SubtitleClip,
 		PredefinedSubtitleClip,
 		CustomClip,
 		markClipAsVerified
@@ -109,7 +112,63 @@
 	const compact = $derived(
 		display.compact || (tracksViewportWidth > 0 && tracksViewportWidth < 620)
 	);
-	const headerWidth = $derived(compact ? 76 : 180);
+	const project = $derived(globalState.currentProject!);
+	const timeline = $derived(project.content.timeline);
+	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const maxHeader = $derived(
+		Math.max(174, Math.min(420, Math.round((tracksViewportWidth || 1200) * 0.36)))
+	);
+	const headerWidth = $derived(
+		compact
+			? 76
+			: Math.min(
+					maxHeader,
+					Math.max(
+						174,
+						layout.timelineHeaderWidth ?? DEFAULT_PROJECT_EDITOR_LAYOUT.timelineHeaderWidth
+					)
+				)
+	);
+	let showWords = $state(true),
+		showVerses = $state(true),
+		pinned = $state(false);
+	const ruler = $derived(showVerses && project.kind === 'recitation');
+	const verses = $derived.by(() => {
+		const spans: { start: number; end: number; ref: string; count: number }[] = [];
+		if (!ruler) return spans;
+		let previous: SubtitleClip | undefined;
+		for (const clip of timeline.getSubtitleTrack().clips) {
+			if (!(clip instanceof SubtitleClip)) {
+				previous = undefined;
+				continue;
+			}
+			const ref = clip.surah + ':' + clip.verse;
+			const span = spans.at(-1);
+			if (
+				previous &&
+				span?.ref === ref &&
+				clip.startTime <= span.end + 1 &&
+				clip.startWordIndex > previous.startWordIndex
+			) {
+				span.end = clip.endTime;
+				span.count++;
+			} else spans.push({ start: clip.startTime, end: clip.endTime, ref, count: 1 });
+			previous = clip;
+		}
+		return spans;
+	});
+	const visibleVerses = $derived.by(() => {
+		let low = 0,
+			high = verses.length;
+		while (low < high) {
+			const mid = (low + high) >>> 1;
+			if (verses[mid].end < visibleRangeStartMs) low = mid + 1;
+			else high = mid;
+		}
+		let end = low;
+		while (end < verses.length && verses[end].start <= visibleRangeEndMs) end++;
+		return verses.slice(low, end);
+	});
 	/** Positionne un repère dans le contenu défilant.
 	 * @param {number} ms Instant du projet.
 	 * @returns {number} Position absolue en pixels.
@@ -124,6 +183,9 @@
 	let tracksResizeObserver: ResizeObserver | null = null;
 	let visibleRangeStartMs = $state(0);
 	let visibleRangeEndMs = $state(0);
+	const visibleSubtitles = $derived(
+		timeline.getSubtitleTrack().getClipsInRange(visibleRangeStartMs, visibleRangeEndMs)
+	);
 	let thumbnailRangeStartMs = $state(0);
 	let thumbnailRangeEndMs = $state(0);
 	const visibleSeconds = $derived.by(() => {
@@ -135,8 +197,6 @@
 		const count = Math.max(0, endSecond - startSecond + 1);
 		return Array.from({ length: count }, (_, index) => startSecond + index);
 	});
-	const project = $derived(globalState.currentProject!);
-	const timeline = $derived(project.content.timeline);
 	let draft = $state.raw<Draft | null>(null);
 	const draftTransitions = $derived(
 		transitionsEnabled && draft?.plan ? projectedTransitions(draft.plan) : undefined
@@ -773,9 +833,22 @@
 		{#if display.touchControls}
 			<TimelineToolbar tracks={timelineTracksDiv} {tools} />
 		{/if}
-		<TimelineNavigation bind:snap {select} center={scrollTimelineToCursor} {transitionsEnabled} />
+		<TimelineNavigation
+			bind:showWords
+			bind:showVerses
+			bind:pinned
+			bind:snap
+			{select}
+			center={scrollTimelineToCursor}
+			{transitionsEnabled}
+		/>
 		<!-- Timeline Header -->
-		<div class="timeline-ruler" bind:this={timelineDiv} style:width={tracksViewportWidth + 'px'}>
+		<div
+			class="timeline-ruler"
+			class:expanded={verses.length > 0}
+			bind:this={timelineDiv}
+			style:width={tracksViewportWidth + 'px'}
+		>
 			<div
 				class="ruler-content touch-none"
 				onpointerdown={(event) => {
@@ -802,6 +875,33 @@
 			>
 				<!-- Header spacer for alignment -->
 				<div class="ruler-header-spacer">
+					{#if !compact}
+						<button
+							class="header-resize touch-none"
+							aria-label={$labels.tracks()}
+							onpointerdown={(e) => {
+								e.stopPropagation();
+								e.currentTarget.setPointerCapture(e.pointerId);
+							}}
+							onpointermove={(e) => {
+								if (e.currentTarget.hasPointerCapture(e.pointerId))
+									layout.timelineHeaderWidth = Math.round(
+										Math.max(
+											174,
+											Math.min(
+												maxHeader,
+												e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().left
+											)
+										)
+									);
+							}}
+							onlostpointercapture={() => void Settings.save()}
+							ondblclick={() => {
+								layout.timelineHeaderWidth = DEFAULT_PROJECT_EDITOR_LAYOUT.timelineHeaderWidth;
+								void Settings.save();
+							}}
+						></button>
+					{/if}
 					<div class="ruler-zoom-controls">
 						<button
 							class="ruler-zoom-button"
@@ -830,6 +930,25 @@
 					</div>
 				</div>
 
+				{#each visibleVerses as span (span.start)}
+					{@const width = timeToPixels(span.end - span.start, timelineState().zoom)}
+					<button
+						class="verse"
+						class:current={timelineState().cursorPosition >= span.start &&
+							timelineState().cursorPosition < span.end}
+						style:left={position(span.start) + 'px'}
+						style:width={width + 'px'}
+						title={span.ref + ' · ' + $LL.editor.segments() + ' ' + span.count}
+						aria-label={span.ref}
+						onclick={(e) => {
+							e.stopPropagation();
+							timelineState().movePreviewTo = timelineState().cursorPosition = span.start;
+						}}
+					>
+						{#if width >= span.ref.length * 6 + 4}{span.ref}{/if}
+						{#if width > 148}<small>{$LL.editor.segments()} {span.count}</small>{/if}
+					</button>
+				{/each}
 				<!-- Time markers -->
 				{#each visibleSeconds as i (i)}
 					{#if shouldShowTimestamp(i, timelineState().zoom)}
@@ -879,6 +998,7 @@
 			class="timeline-tracks"
 			onscroll={syncScroll}
 			id="timeline"
+			data-selected-lane={selectedLane}
 			bind:this={timelineTracksDiv}
 			style:--timeline-width={timelineWidth + 'px'}
 		>
@@ -941,7 +1061,7 @@
 							</div>
 
 							<!-- Track lanes -->
-							{#each pane.rows as lane (lane.key)}
+							{#each pane.rows as lane, laneIndex (lane.key)}
 								{@const track = lane.track}
 								{@const height = lane.flags.collapsed ? 26 : lane.flags.height || rowHeight}
 								{@const projected = draft?.plan?.clips.get(track)}
@@ -961,8 +1081,14 @@
 											(draggingText && track.type === TrackType.CustomClip))}
 									class:target={draft?.plan?.targetTrack === track && !lane.edition}
 									class:dim={lane.flags.hidden}
+									class:locked={lane.flags.locked}
+									onpointerdowncapture={() => {
+										if (track.type === TrackType.Subtitle) selectedLane = lane.key;
+									}}
 									style:--lane-color={lane.edition
-										? '#57cebf'
+										? laneIndex % 2
+											? '#57cebf'
+											: '#79bcdb'
 										: track.type === TrackType.Audio
 											? '#a78bfa'
 											: track.type === TrackType.Video
@@ -982,6 +1108,20 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
+										{#if track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed}
+											{#each visibleVerses as span (span.start)}
+												<div class="verse-guide" style:left={position(span.start) + 'px'}></div>
+											{/each}
+											{#if !lane.flags.locked && !globalState.shared.wbwEdit.active}
+												<MergeControls
+													track={timeline.getSubtitleTrack()}
+													target={lane.edition?.name ?? 'arabic'}
+													visible={visibleSubtitles}
+													{pinned}
+													replaced={preview?.replaced}
+												/>
+											{/if}
+										{/if}
 										{#if textDraft && (previewLane?.track ?? textDraft.track) === track}
 											<div
 												data-text-draft
@@ -1010,15 +1150,15 @@
 											{#if !outside[lane.key]}<TranslationLane
 													{track}
 													edition={lane.edition}
-													first={visibleRangeStartMs}
-													last={visibleRangeEndMs}
+													visible={visibleSubtitles}
 													selected={selectedLane === lane.key}
 													open={(id) => void openTranslation(lane, id)}
 												/>{/if}
 										{:else if !outside[lane.key] || track.type === TrackType.Subtitle}
 											{#if !provisional}
 												<TrackComponent
-													{compact}
+													{visibleSubtitles}
+													{showWords}
 													{track}
 													{visibleRangeStartMs}
 													{visibleRangeEndMs}
@@ -1154,6 +1294,87 @@
 {/if}
 
 <style>
+	.header-resize {
+		position: absolute;
+		right: 0;
+		inset-block: 0;
+		width: 8px;
+		cursor: col-resize;
+		border-right: 2px solid var(--accent);
+	}
+	.timeline-ruler.expanded {
+		height: 48px;
+	}
+	.expanded .time-marker {
+		height: 23px;
+	}
+	.verse {
+		position: absolute;
+		bottom: 1px;
+		height: 23px;
+		overflow: hidden;
+		white-space: nowrap;
+		cursor: pointer;
+		background: color-mix(in srgb, #7194bc 16%, transparent);
+		border-radius: 4px;
+		box-shadow: inset 0 0 0 1px #8da7c339;
+		color: var(--text-primary);
+		font-size: 11px;
+		font-weight: 600;
+	}
+	.verse small {
+		margin-left: 10px;
+		font-weight: 400;
+		opacity: 0.78;
+	}
+	.verse.current,
+	.verse:hover {
+		background: #6198d550;
+	}
+	.verse-guide {
+		pointer-events: none;
+		position: absolute;
+		inset-block: 0;
+		z-index: 11;
+		border-left: 1px dashed #a0c9f79e;
+	}
+	.lane :global(.caption) {
+		inset-block: 2px;
+		--fill: #2c496c;
+		background: var(--fill);
+		color: #eff6ff;
+		border: 1px solid color-mix(in srgb, var(--lane-color) 54%, var(--fill));
+		border-radius: 5px;
+	}
+	.lane[data-kind='translation'] :global(.caption) {
+		--fill: color-mix(in srgb, var(--lane-color) 25%, #0b202b);
+	}
+	.lane :global(.caption:hover) {
+		background: color-mix(in srgb, var(--fill), white 10%);
+		border-color: var(--lane-color);
+	}
+	.lane :global(.caption.active),
+	.lane :global(.caption[data-active-item]) {
+		box-shadow: inset 0 0 0 2px #cceaff;
+		background: color-mix(in srgb, var(--fill), #85bdff 22%);
+	}
+	.lane :global(.caption.joined-left) {
+		border-left-color: transparent;
+		border-top-left-radius: 0;
+		border-bottom-left-radius: 0;
+	}
+	.lane :global(.caption.joined-right) {
+		border-right-color: transparent;
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+	.lane :global(.caption p.arabic) {
+		color: inherit;
+	}
+	.locked .lane-body {
+		filter: saturate(0.55);
+	}
+
 	.timeline-container:not(.compact):has(:global([data-resizing-without-shift='true']))
 		.subtitle-resize-hint {
 		display: block;

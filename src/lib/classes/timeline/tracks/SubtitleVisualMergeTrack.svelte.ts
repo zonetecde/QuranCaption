@@ -6,8 +6,7 @@ import {
 	isClipPendingVerification,
 	PredefinedSubtitleClip,
 	SubtitleClip,
-	type PredefinedSubtitleType,
-	type VisualMergeMode
+	type PredefinedSubtitleType
 } from '../clips/Clip.svelte.js';
 import {
 	type TimedSubtitle,
@@ -15,7 +14,7 @@ import {
 	type VisualMergeGroup,
 	type VisualMergeSelection
 } from './subtitles/SubtitleVisualMergeService.js';
-import { Track } from './Track.svelte.js';
+import { Track, getClipIndexById } from './Track.svelte.js';
 import { cancelWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
 
 export type {
@@ -48,8 +47,8 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		if (index < 0) return;
 		editDocument(this, 'remove subtitle clip', () => {
 			const clip = this.clips[index];
-			if (this.isSegment(clip) && clip.visualMergeGroupId)
-				this.clearVisualGroup(clip.visualMergeGroupId);
+			if (this.isSegment(clip))
+				for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
 			for (const target of projectOf(this)?.content.videoStyle.styles ?? []) {
 				delete target.overrides[id];
 				delete target.quickPresets[id];
@@ -65,8 +64,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 * @returns {VisualMergeSelection | null} Les clips tries si la selection est eligible, sinon `null`.
 	 */
 	getVisualMergeSelection(selection: Clip[]): VisualMergeSelection<T> | null {
-		if (!selection.every(this.isSegment) || selection.some((clip) => !this.clips.includes(clip)))
-			return null;
+		if (!selection.every(this.isSegment)) return null;
 		return SubtitleVisualMergeService.getSelection(this.clips, selection);
 	}
 
@@ -85,135 +83,149 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		);
 	}
 
-	/**
-	 * Retourne le groupe de merge visuel actif pour un clip donne.
-	 * @param {number} clipId L'identifiant du clip courant.
-	 * @returns {VisualMergeGroup | null} Le groupe valide ou `null`.
-	 */
-	getVisualMergeGroupForClipId(clipId: number): VisualMergeGroup<T> | null {
-		return SubtitleVisualMergeService.getGroupForClipId(this.clips, clipId, this.isSegment);
+	/** @param {number} clipId Segment actif. @param {string} target Calque.
+	 * @returns {VisualMergeGroup<T>|null} Groupe contigu autour du segment. */
+	getVisualMergeGroupForClipId(clipId: number, target = 'arabic'): VisualMergeGroup<T> | null {
+		const index = getClipIndexById(this, clipId);
+		const clip = this.clips[index];
+		if (!clip || !this.isSegment(clip)) return null;
+		const groupId = clip.visualMerges[target];
+		if (!groupId) return null;
+		let start = index,
+			end = index;
+		while (this.linked(start - 1, target)) start--;
+		while (this.linked(end, target)) end++;
+		if (start === end) return null;
+		const clips = this.clips.slice(start, end + 1) as T[];
+		const firstClip = clips[0],
+			lastClip = clips[clips.length - 1];
+		return {
+			groupId,
+			target,
+			clips,
+			firstClip,
+			lastClip,
+			startTime: firstClip.startTime,
+			endTime: lastClip.endTime
+		};
 	}
 
-	/**
-	 * Applique un merge visuel a une selection de sous-titres Quran consecutifs.
-	 * @param {Clip[]} selection Selection a merger.
-	 * @param {VisualMergeMode} mode Mode de merge a appliquer.
-	 * @returns {boolean} `true` si le merge a ete applique.
-	 */
-	applyVisualMerge(selection: Clip[], mode: VisualMergeMode): boolean {
+	/** @param {number} index Position gauche. @param {string} target Calque.
+	 * @returns {boolean} Liaison active sans intervalle vide. */
+	linked(index: number, target: string): boolean {
+		const a = this.clips[index],
+			b = this.clips[index + 1];
+		return (
+			!!a &&
+			!!b &&
+			this.isSegment(a) &&
+			this.isSegment(b) &&
+			!!a.visualMerges[target] &&
+			a.visualMerges[target] === b.visualMerges[target] &&
+			SubtitleVisualMergeService.sharesBoundary(a, b)
+		);
+	}
+
+	/** @param {string} target Calque ou ensemble des pistes.
+	 * @returns {string[]} Cibles modifiables de la commande atomique. */
+	private targets(target: string): string[] {
+		const content = projectOf(this)?.content;
+		const ids =
+			target === '*'
+				? [
+						'arabic',
+						...(content?.projectTranslation.addedTranslationEditions.map((e) => e.name) ?? [])
+					]
+				: [target];
+		return ids.some((id) =>
+			id === 'arabic' ? this.locked : content?.timeline.translations[id]?.locked
+		)
+			? []
+			: ids;
+	}
+
+	/** @param {Clip[]} selection Segments. @param {string} target Calque ou toutes les pistes.
+	 * @returns {boolean} Fusion valide, en conservant les jonctions extérieures. */
+	applyVisualMerge(selection: Clip[], target: string): boolean {
+		const range = this.getVisualMergeSelection(selection);
+		if (!range || !this.canUseArabicVisualMerge(range.clips)) return false;
+		const targets = this.targets(target).filter(
+			(id) => !range.clips.every((clip, i) => !i || this.linked(range.startIndex + i - 1, id))
+		);
+		if (!targets.length) return false;
 		return editDocument(this, 'apply visual merge', () => {
-			const mergeSelection = this.getVisualMergeSelection(selection);
-			if (!mergeSelection) return false;
-			if (!this.canUseArabicVisualMerge(mergeSelection.clips)) {
-				return false;
+			for (const id of targets) {
+				let start = range.startIndex,
+					end = range.endIndex;
+				while (this.linked(start - 1, id)) start--;
+				while (this.linked(end, id)) end++;
+				const group = crypto.randomUUID();
+				for (const clip of this.clips.slice(start, end + 1) as T[]) clip.setVisualMerge(group, id);
 			}
-
-			const touchedGroupIds = new Set(
-				mergeSelection.clips
-					.map((clip) => clip.visualMergeGroupId)
-					.filter((groupId): groupId is string => !!groupId)
-			);
-
-			for (const groupId of touchedGroupIds) {
-				this.clearVisualGroup(groupId);
-			}
-
-			const groupId = `visual-merge-${Date.now()}-${mergeSelection.clips[0].id}`;
-			for (const clip of mergeSelection.clips) {
-				clip.setVisualMerge(groupId, mode);
-			}
-
 			return true;
 		});
 	}
 
-	/**
-	 * Applique le mode de fusion aux groupes de sous-titres admissibles sur la piste.
-	 * @param {VisualMergeMode} mode Mode de fusion à appliquer.
-	 * @param {boolean} crossVerses Autorise la fusion entre versets consécutifs.
-	 * @returns {void}
-	 */
-	applyVisualMergeToAll(mode: VisualMergeMode, crossVerses: boolean): void {
+	/** @param {string} target Calque. @param {boolean} crossVerses Inclure les versets voisins.
+	 * @returns {void} Regroupe en un passage par piste. */
+	applyVisualMergeToAll(target: string, crossVerses: boolean): void {
 		editDocument(this, 'merge all subtitles', () => {
-			let group: T[] = [];
-			// Le marqueur de fin permet de traiter le dernier groupe dans la même boucle.
-			for (const clip of [...this.clips, null]) {
-				const previous = group.at(-1);
-				if (
-					clip &&
-					this.isSegment(clip) &&
-					(!previous ||
-						((crossVerses ||
-							!(clip instanceof SubtitleClip && previous instanceof SubtitleClip) ||
+			for (const id of this.targets(target)) {
+				let previous: T | undefined;
+				for (const clip of this.clips) {
+					if (!this.isSegment(clip)) {
+						previous = undefined;
+						continue;
+					}
+					delete clip.visualMerges[id];
+					if (
+						previous &&
+						SubtitleVisualMergeService.sharesBoundary(previous, clip) &&
+						(crossVerses ||
+							!(previous instanceof SubtitleClip && clip instanceof SubtitleClip) ||
 							(previous.surah === clip.surah && previous.verse === clip.verse)) &&
-							SubtitleVisualMergeService.sharesBoundary(previous, clip) &&
-							this.canUseArabicVisualMerge([previous, clip])))
-				) {
-					group.push(clip);
-					continue;
+						this.canUseArabicVisualMerge([previous, clip])
+					) {
+						const group = previous.visualMerges[id] ?? crypto.randomUUID();
+						previous.setVisualMerge(group, id);
+						clip.setVisualMerge(group, id);
+					}
+					previous = clip;
 				}
-
-				if (group.length > 1) {
-					this.applyVisualMerge(group, mode);
-				} else if (previous?.visualMergeGroupId) {
-					this.unmergeVisualGroup(previous.visualMergeGroupId);
-				}
-				group = clip && this.isSegment(clip) ? [clip] : [];
 			}
 		});
 	}
 
-	/**
-	 * Retire le merge visuel de tout un groupe.
-	 * @param {string} groupId Identifiant du groupe a casser.
-	 * @returns {void}
-	 */
-	unmergeVisualGroup(groupId: string): void {
-		return editDocument(this, 'unmerge visual group', () => {
-			this.clearVisualGroup(groupId);
-		});
+	/** @param {string} groupId Groupe à dissocier. @param {string} target Calque.
+	 * @returns {void} Dissocie la piste visée. */
+	unmergeVisualGroup(groupId: string, target = 'arabic'): void {
+		if (this.targets(target).length)
+			editDocument(this, 'unmerge visual group', () => {
+				for (const clip of this.clips)
+					if (this.isSegment(clip) && clip.visualMerges[target] === groupId)
+						delete clip.visualMerges[target];
+			});
 	}
 
-	/**
-	 * Coupe un groupe de merge visuel entre deux sous-titres adjacents.
-	 * @param {SubtitleClip} leftClip Clip à gauche de la coupure.
-	 * @param {SubtitleClip} rightClip Clip à droite de la coupure.
-	 * @returns {boolean} `true` si le groupe a été coupé.
-	 */
-	splitVisualMergeBetween(leftClip: Clip, rightClip: Clip): boolean {
-		if (!this.isSegment(leftClip) || !this.isSegment(rightClip)) return false;
-		if (
-			!leftClip.visualMergeGroupId ||
-			leftClip.visualMergeGroupId !== rightClip.visualMergeGroupId ||
-			leftClip.visualMergeMode !== rightClip.visualMergeMode ||
-			!leftClip.visualMergeMode
-		) {
-			return false;
-		}
-
-		const mergeGroup = this.getVisualMergeGroupForClipId(leftClip.id);
-		if (!mergeGroup || mergeGroup.groupId !== leftClip.visualMergeGroupId) return false;
-
-		const leftIndex = mergeGroup.clips.indexOf(leftClip);
-		if (leftIndex === -1 || mergeGroup.clips[leftIndex + 1] !== rightClip) return false;
-
-		const mode = leftClip.visualMergeMode;
-		const leftSide = mergeGroup.clips.slice(0, leftIndex + 1);
-		const rightSide = mergeGroup.clips.slice(leftIndex + 1);
-
+	/** @param {Clip} left Clip gauche. @param {Clip} right Clip droit. @param {string} target Calque.
+	 * @returns {boolean} Au moins une jonction a été séparée. */
+	splitVisualMergeBetween(left: Clip, right: Clip, target = 'arabic'): boolean {
+		const index = getClipIndexById(this, left.id);
+		if (this.clips[index] !== left || this.clips[index + 1] !== right) return false;
+		const ids = this.targets(target).filter((id) => this.linked(index, id));
+		if (!ids.length) return false;
 		return editDocument(this, 'split visual group', () => {
-			for (const clip of mergeGroup.clips) {
-				clip.clearVisualMerge();
-			}
-
-			for (const side of [leftSide, rightSide]) {
-				if (side.length <= 1) continue;
-				const groupId = `visual-merge-${Date.now()}-${side[0].id}`;
-				for (const clip of side) {
-					clip.setVisualMerge(groupId, mode);
+			for (const id of ids) {
+				const group = this.getVisualMergeGroupForClipId(left.id, id)!;
+				const n = group.clips.indexOf(left as T) + 1;
+				for (const side of [group.clips.slice(0, n), group.clips.slice(n)]) {
+					const key = crypto.randomUUID();
+					for (const clip of side) {
+						if (side.length === 1) delete clip.visualMerges[id];
+						else clip.setVisualMerge(key, id);
+					}
 				}
 			}
-
 			return true;
 		});
 	}
@@ -232,8 +244,8 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		const project = projectOf(this);
 		if (this.locked || index < 0 || project?.kind === 'speech') return;
 		editDocument(this, 'change subtitle type', () => {
-			if (this.isSegment(subtitle) && subtitle.visualMergeGroupId)
-				this.clearVisualGroup(subtitle.visualMergeGroupId);
+			if (this.isSegment(subtitle))
+				for (const key of Object.values(subtitle.visualMerges)) this.clearVisualGroup(key);
 			const next = new PredefinedSubtitleClip(
 				subtitle.startTime,
 				subtitle.endTime,
@@ -255,8 +267,9 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 */
 	clearVisualGroup(groupId: string): void {
 		for (const clip of this.clips) {
-			if (this.isSegment(clip) && clip.visualMergeGroupId === groupId) {
-				clip.clearVisualMerge();
+			if (this.isSegment(clip)) {
+				for (const [id, key] of Object.entries(clip.visualMerges))
+					if (key === groupId) delete clip.visualMerges[id];
 			}
 		}
 	}

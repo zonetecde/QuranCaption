@@ -684,7 +684,7 @@ it('keeps the mounted timeline, the zoom anchor, playhead and selection across l
 		[390, 844]
 	]) {
 		await page.viewport(width, height);
-		await vi.waitFor(() => expect(header.offsetWidth).toBe(width >= 1024 ? 180 : 76));
+		await vi.waitFor(() => expect(header.offsetWidth).toBe(width >= 1024 ? 246 : 76));
 		expect(container.querySelector('#timeline')).toBe(tracks);
 		expect(state.cursorPosition).toBe(cursor);
 		expect(state.zoom).toBe(40);
@@ -936,7 +936,7 @@ it('keeps media and subtitle labels and untouched clip elements during an overwr
 		]);
 		const caption = container.querySelector(`.projected [data-subtitle-id="${subtitle.id}"]`);
 		expect(caption?.querySelector('p.arabic')?.textContent?.trim()).toBe(subtitle.text);
-		expect(caption?.textContent).toContain('Translation kept on screen');
+		expect(caption?.textContent).not.toContain('Translation kept on screen');
 		expect(container.querySelectorAll('.projected [data-subtitle-id]')).toHaveLength(1);
 		expect(
 			container.querySelector(`[data-subtitle-id="${later.id}"]`)?.closest('.projected')

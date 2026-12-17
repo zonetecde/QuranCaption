@@ -208,15 +208,27 @@ type RootTranslation = {
 		 */
 		quickTimelineEditor: string;
 		/**
-		 * M​e​r​g​e​ ​A​r​a​b​i​c
+		 * M​e​r​g​e​d​ ​s​o​u​r​c​e
 		 */
-		mergeArabic: string;
+		mergeGroupArabic: string;
 		/**
-		 * M​e​r​g​e​ ​T​r​a​n​s​l​a​t​i​o​n
+		 * M​e​r​g​e​d​ ​t​r​a​n​s​l​a​t​i​o​n
+		 */
+		mergeGroupTranslation: string;
+		/**
+		 * S​p​l​i​t​ ​h​e​r​e​ ​o​n​ ​a​l​l​ ​t​r​a​c​k​s
+		 */
+		mergeGroupBoth: string;
+		/**
+		 * M​e​r​g​e​ ​t​h​i​s​ ​t​r​a​n​s​l​a​t​i​o​n
 		 */
 		mergeTranslation: string;
 		/**
-		 * M​e​r​g​e​ ​B​o​t​h
+		 * M​e​r​g​e​ ​s​o​u​r​c​e
+		 */
+		mergeArabic: string;
+		/**
+		 * M​e​r​g​e​ ​a​l​l​ ​t​r​a​c​k​s
 		 */
 		mergeBoth: string;
 		/**
@@ -224,7 +236,7 @@ type RootTranslation = {
 		 */
 		splitVisualMergeHere: string;
 		/**
-		 * Q​u​i​c​k​ ​m​e​r​g​e​ ​t​h​o​s​e​ ​s​u​b​t​i​t​l​e​s
+		 * M​e​r​g​e​ ​o​n​ ​t​h​i​s​ ​t​r​a​c​k
 		 */
 		quickMergeTooltip: string;
 		/**
@@ -283,18 +295,6 @@ type RootTranslation = {
 		 * A​d​d​ ​t​h​i​s​ ​v​e​r​s​e​ ​t​o​ ​a​ ​Q​u​r​a​n​.​c​o​m​ ​c​o​l​l​e​c​t​i​o​n
 		 */
 		addVerseToCollection: string;
-		/**
-		 * A​r​a​b​i​c​ ​m​e​r​g​e​d​ ​g​r​o​u​p
-		 */
-		mergeGroupArabic: string;
-		/**
-		 * T​r​a​n​s​l​a​t​i​o​n​ ​m​e​r​g​e​d​ ​g​r​o​u​p
-		 */
-		mergeGroupTranslation: string;
-		/**
-		 * A​r​a​b​i​c​ ​a​n​d​ ​t​r​a​n​s​l​a​t​i​o​n​ ​m​e​r​g​e​d​ ​g​r​o​u​p
-		 */
-		mergeGroupBoth: string;
 		/**
 		 * C​l​i​c​k​ ​t​o​ ​g​e​n​e​r​a​t​e​ ​w​a​v​e​f​o​r​m​ ​(​d​i​s​a​b​l​e​d​ ​b​y​ ​d​e​f​a​u​l​t​ ​f​o​r​ ​l​o​n​g​ ​a​u​d​i​o​ ​t​o​ ​s​a​v​e​ ​m​e​m​o​r​y​)
 		 */
@@ -7973,7 +7973,19 @@ type RootTranslation = {
 			 */
 			FRAME_FORWARD: string;
 			/**
-			 * M​e​r​g​e​ ​o​r​ ​u​n​m​e​r​g​e​ ​s​u​b​t​i​t​l​e​s​ ​a​t​ ​t​h​e​ ​c​l​o​s​e​s​t​ ​b​o​u​n​d​a​r​y​ ​t​o​ ​t​h​e​ ​c​u​r​s​o​r
+			 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​t​h​e​ ​v​e​r​s​e​ ​r​u​l​e​r
+			 */
+			TOGGLE_VERSE_RULER: string;
+			/**
+			 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​w​o​r​d​ ​t​i​m​i​n​g​s
+			 */
+			TOGGLE_WORD_TIMINGS: string;
+			/**
+			 * K​e​e​p​ ​m​e​r​g​e​ ​c​o​n​t​r​o​l​s​ ​v​i​s​i​b​l​e
+			 */
+			PIN_MERGE_CONTROLS: string;
+			/**
+			 * J​o​i​n​ ​o​r​ ​s​p​l​i​t​ ​t​h​e​ ​n​e​a​r​e​s​t​ ​b​o​u​n​d​a​r​y​ ​o​n​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​t​r​a​c​k
 			 */
 			QUICK_MERGE_AT_CURSOR: string;
 			/**
@@ -14902,15 +14914,27 @@ export type TranslationFunctions = {
 		 */
 		quickTimelineEditor: () => LocalizedString;
 		/**
-		 * Merge Arabic
+		 * Merged source
 		 */
-		mergeArabic: () => LocalizedString;
+		mergeGroupArabic: () => LocalizedString;
 		/**
-		 * Merge Translation
+		 * Merged translation
+		 */
+		mergeGroupTranslation: () => LocalizedString;
+		/**
+		 * Split here on all tracks
+		 */
+		mergeGroupBoth: () => LocalizedString;
+		/**
+		 * Merge this translation
 		 */
 		mergeTranslation: () => LocalizedString;
 		/**
-		 * Merge Both
+		 * Merge source
+		 */
+		mergeArabic: () => LocalizedString;
+		/**
+		 * Merge all tracks
 		 */
 		mergeBoth: () => LocalizedString;
 		/**
@@ -14918,7 +14942,7 @@ export type TranslationFunctions = {
 		 */
 		splitVisualMergeHere: () => LocalizedString;
 		/**
-		 * Quick merge those subtitles
+		 * Merge on this track
 		 */
 		quickMergeTooltip: () => LocalizedString;
 		/**
@@ -14977,18 +15001,6 @@ export type TranslationFunctions = {
 		 * Add this verse to a Quran.com collection
 		 */
 		addVerseToCollection: () => LocalizedString;
-		/**
-		 * Arabic merged group
-		 */
-		mergeGroupArabic: () => LocalizedString;
-		/**
-		 * Translation merged group
-		 */
-		mergeGroupTranslation: () => LocalizedString;
-		/**
-		 * Arabic and translation merged group
-		 */
-		mergeGroupBoth: () => LocalizedString;
 		/**
 		 * Click to generate waveform (disabled by default for long audio to save memory)
 		 */
@@ -22590,7 +22602,19 @@ export type TranslationFunctions = {
 			 */
 			FRAME_FORWARD: () => LocalizedString;
 			/**
-			 * Merge or unmerge subtitles at the closest boundary to the cursor
+			 * Show or hide the verse ruler
+			 */
+			TOGGLE_VERSE_RULER: () => LocalizedString;
+			/**
+			 * Show or hide word timings
+			 */
+			TOGGLE_WORD_TIMINGS: () => LocalizedString;
+			/**
+			 * Keep merge controls visible
+			 */
+			PIN_MERGE_CONTROLS: () => LocalizedString;
+			/**
+			 * Join or split the nearest boundary on the selected track
 			 */
 			QUICK_MERGE_AT_CURSOR: () => LocalizedString;
 			/**

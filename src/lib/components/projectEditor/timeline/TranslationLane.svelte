@@ -11,7 +11,7 @@
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { SpeechTranslation, Translation } from '$lib/classes/translations/Translation.svelte';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import { type Track } from '$lib/classes/timeline/tracks';
+	import { type SubtitleTrack, type Track } from '$lib/classes/timeline/tracks';
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import { timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
@@ -19,25 +19,22 @@
 	let {
 		track,
 		edition,
-		first,
-		last,
+		visible,
 		selected,
 		open
 	}: {
 		track: Track;
 		edition: Edition;
-		first: number;
-		last: number;
+		visible: ReturnType<SubtitleTrack['getClipsInRange']>;
 		selected: boolean;
 		open: (id: number) => void;
 	} = $props();
 	const zoom = $derived(globalState.getTimelineState.zoom);
 	const catalog = $derived(globalState.currentProject!.content.projectTranslation);
 	type Source = TranslationSource<SpeechTranslation | Translation>;
+	const indices = $derived(new Map(visible.map(({ clip, clipIndex }) => [clip.id, clipIndex])));
 	const clips = $derived(
-		translationTracks(track.getClipsInRange(first, last).map(({ clip }) => clip) as Source[], [
-			edition.name
-		])[0].clips
+		translationTracks(visible.map(({ clip }) => clip) as Source[], [edition.name])[0].clips
 	);
 	let active = $state<number>();
 	const project = $derived(globalState.currentProject!);
@@ -59,6 +56,9 @@
 		{@const text = caption(source, translation)}
 		<button
 			dir="auto"
+			class="caption"
+			class:joined-left={(track as SubtitleTrack).linked(indices.get(source.id)! - 1, edition.name)}
+			class:joined-right={(track as SubtitleTrack).linked(indices.get(source.id)!, edition.name)}
 			class:active={video ? highlighted.has(source.id) : selected && source.id === active}
 			title={text + ' · ' + $labels.timingSource()}
 			data-timeline-selectable-clip
@@ -89,17 +89,8 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		cursor: pointer;
-		background: #285c68;
-		border-radius: 4px;
 		padding-inline: 5px;
 		text-align: start;
 		font-size: 12px;
-		color: #effeff;
-		border: 1px solid #65cdb466;
-	}
-	button:hover,
-	button.active {
-		border: 2px solid #aaf2e6;
-		background: #2c7480;
 	}
 </style>

@@ -3,7 +3,6 @@ import { ProjectEditorTabs, isStyleWorkspace, TrackType } from '$lib/classes/enu
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName } from '$lib/classes/styles';
 import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { isVisualMergeTargetMerged } from '$lib/render/visualMergeOverlayUtils';
 import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 
 type Selection = {
@@ -89,9 +88,8 @@ export function selectedTextClipIds(project: Project, id: string): number[] {
 	for (const clipId of selection.ids ?? [selection.clipId]) {
 		const clip = track.getClipById(clipId);
 		if (!clip) continue;
-		const group = track.getVisualMergeGroupForClipId(clipId);
-		if (group && isVisualMergeTargetMerged(group, id))
-			for (const member of group.clips) ids.add(member.id);
+		const group = track.getVisualMergeGroupForClipId(clipId, id);
+		if (group) for (const member of group.clips) ids.add(member.id);
 		else ids.add(clipId);
 	}
 	return [...ids];

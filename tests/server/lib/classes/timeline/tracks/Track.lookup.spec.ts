@@ -200,15 +200,15 @@ describe('Track lookup helpers', () => {
 		const first = createSubtitle(0, 999, 1);
 		const second = createSubtitle(1000, 1999, 2);
 		const third = createSubtitle(2000, 2999, 3);
-		first.setVisualMerge('group-a', 'both');
-		second.setVisualMerge('group-a', 'both');
+		first.setVisualMerge('group-a', 'arabic');
+		second.setVisualMerge('group-a', 'arabic');
 
 		const track = new SubtitleTrack();
 		track.clips = [first, second, third];
 
 		expect(track.getVisualMergeGroupForClipId(second.id)).toMatchObject({
 			groupId: 'group-a',
-			mode: 'both',
+			target: 'arabic',
 			clips: [first, second],
 			firstClip: first,
 			lastClip: second,

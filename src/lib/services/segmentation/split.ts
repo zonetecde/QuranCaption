@@ -68,7 +68,7 @@ export async function splitSubtitleClipLocally(
 	const parts = await prepareSplit(clip, splitWordIndex, edit.resolveProperties);
 	if (!parts || track.clips[index] !== clip) return null;
 	const applied = edit.apply(() => {
-		if (clip.visualMergeGroupId) track.clearVisualGroup(clip.visualMergeGroupId);
+		for (const key of Object.values(clip.visualMerges)) track.clearVisualGroup(key);
 		SubtitleSplitService.applyWordBoundary(track.clips, clip, parts);
 		onSplit?.();
 	});
@@ -142,7 +142,7 @@ export async function subdivideSubtitleClips(
 	}
 	const applied = edit.apply(() => {
 		for (const { target, parts } of cuts) {
-			if (target.visualMergeGroupId) track.clearVisualGroup(target.visualMergeGroupId);
+			for (const key of Object.values(target.visualMerges)) track.clearVisualGroup(key);
 			SubtitleSplitService.applyWordBoundary(track.clips, target, parts);
 			onSplit?.(target, parts.right);
 		}

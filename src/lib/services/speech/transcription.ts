@@ -55,5 +55,3 @@ export type TranscriptAlignmentMetadata = {
 	timeTo: number;
 	words: TranscriptWordTiming[];
 };
-
-export type VisualMergeMode = 'arabic' | 'translation' | 'both';

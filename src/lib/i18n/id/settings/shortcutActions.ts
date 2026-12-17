@@ -117,8 +117,11 @@ export default {
 		FRAME_BY_FRAME_SCROLL: 'Tahan pintasan ini sambil scroll untuk bergerak frame demi frame',
 		FRAME_BACKWARD: 'Pindahkan kursor mundur satu frame',
 		FRAME_FORWARD: 'Pindahkan kursor maju satu frame',
+		TOGGLE_VERSE_RULER: 'Tampilkan atau sembunyikan penggaris ayat',
+		TOGGLE_WORD_TIMINGS: 'Tampilkan atau sembunyikan waktu setiap kata',
+		PIN_MERGE_CONTROLS: 'Selalu tampilkan kontrol penggabungan',
 		QUICK_MERGE_AT_CURSOR:
-			'Gabungkan atau pisahkan takarir pada batas yang paling dekat dengan kursor',
+			'Gabungkan atau pisahkan di batas terdekat dengan kursor pada trek yang dipilih',
 		NEXT_MARKED_SEGMENT: 'Pindahkan kursor ke segmen bertanda pertama di sebelah kanannya',
 		PREVIOUS_MARKED_SEGMENT: 'Pindahkan kursor ke segmen bertanda pertama di sebelah kirinya'
 	}

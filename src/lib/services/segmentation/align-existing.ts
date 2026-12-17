@@ -368,7 +368,7 @@ export function alignExistingSubtitles(
 			ordinal > Math.max(alignedCount, 1)
 		) {
 			for (const clip of occurrence.clips) {
-				if (clip.visualMergeGroupId) deletedMergeGroups.add(clip.visualMergeGroupId);
+				for (const key of Object.values(clip.visualMerges)) deletedMergeGroups.add(key);
 			}
 			continue;
 		}
@@ -408,8 +408,8 @@ export function alignExistingSubtitles(
 	}
 
 	for (const clip of retainedQuran) {
-		if (clip.visualMergeGroupId && deletedMergeGroups.has(clip.visualMergeGroupId)) {
-			clip.clearVisualMerge();
+		for (const [id, key] of Object.entries(clip.visualMerges)) {
+			if (deletedMergeGroups.has(key)) delete clip.visualMerges[id];
 		}
 	}
 

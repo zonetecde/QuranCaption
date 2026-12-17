@@ -7,7 +7,6 @@
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 	import { Edition } from '$lib/classes/translations/Edition';
-	import type { VisualMergeMode } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -25,14 +24,15 @@
 
 	let showToolsPopover = $state(false);
 	let mergeAcrossVerses = $state(false);
-	const mergeModes = ['arabic', 'translation', 'both'] as const;
 	let audioEffectsLabel = $derived(get(LL).tools.audioEffects());
 	let mediaSpeedLabel = $derived(get(LL).tools.mediaSpeed());
-	let mergeLabels = $derived({
-		arabic: $LL.editor.mergeArabic(),
-		translation: $LL.editor.mergeTranslation(),
-		both: $LL.editor.mergeBoth()
-	});
+	const mergeLabels = $derived([
+		['arabic', $LL.editor.mergeArabic()],
+		...(globalState.currentProject?.content.projectTranslation.addedTranslationEditions ?? []).map(
+			(e) => [e.name, e.author || e.title || e.name]
+		),
+		['*', $LL.editor.mergeBoth()]
+	]);
 
 	function handleClickOutside(event: Event) {
 		if (!showToolsPopover) return;
@@ -57,10 +57,10 @@
 
 	/**
 	 * Ferme le menu et lance la fusion visuelle des sous-titres sur la timeline.
-	 * @param {VisualMergeMode} mode Mode de fusion choisi.
+	 * @param {string} mode Mode de fusion choisi.
 	 * @returns {void}
 	 */
-	function mergeAllSubtitles(mode: VisualMergeMode): void {
+	function mergeAllSubtitles(mode: string): void {
 		runAction(() => globalState.getSubtitleTrack.applyVisualMergeToAll(mode, mergeAcrossVerses));
 	}
 
@@ -304,13 +304,13 @@
 							<option value={false}>{$LL.tools.mergeSameVerse()}</option>
 							<option value={true}>{$LL.tools.mergeAcrossVerses()}</option>
 						</select>
-						{#each mergeModes as mode (mode)}
+						{#each mergeLabels as [mode, label] (mode)}
 							<button
 								type="button"
 								class="w-full rounded px-2 py-1 text-start text-sm text-secondary hover:bg-accent"
 								onclick={() => mergeAllSubtitles(mode)}
 							>
-								{mergeLabels[mode]}
+								{label}
 							</button>
 						{/each}
 					</div>

@@ -949,10 +949,11 @@ function commitPlan(
 			for (const clip of subtitleTrack.clips) {
 				if (
 					!(clip instanceof SubtitleClip || clip instanceof SpeechClip) ||
-					!clip.visualMergeGroupId
+					!clip.isVisuallyMerged()
 				)
 					continue;
-				if (removed.has(clip.id) || sliced.has(clip.id)) groups.add(clip.visualMergeGroupId);
+				if (removed.has(clip.id) || sliced.has(clip.id))
+					for (const key of Object.values(clip.visualMerges)) groups.add(key);
 			}
 			for (const group of groups) subtitleTrack.clearVisualGroup(group);
 		}

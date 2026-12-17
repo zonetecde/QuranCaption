@@ -883,18 +883,18 @@ describe('ProjectHistoryManager', () => {
 			new SubtitleClip(3000, 3999, 1, 2, 1, 1, 'four', [], false, true)
 		];
 
-		track.applyVisualMergeToAll('translation', false);
-		expect(globalState.getSubtitleClips.map((clip) => clip.visualMergeMode)).toEqual(
-			Array(4).fill('translation')
+		track.applyVisualMergeToAll('fr', false);
+		expect(globalState.getSubtitleClips.map((clip) => clip.visualMerges.fr)).toEqual(
+			Array(4).fill(expect.any(String))
 		);
 		expect(ProjectHistoryManager.undo()).toBe(true);
-		expect(globalState.getSubtitleClips.map((clip) => clip.visualMergeMode)).toEqual(
-			Array(4).fill(null)
+		expect(globalState.getSubtitleClips.map((clip) => clip.visualMerges.fr)).toEqual(
+			Array(4).fill(undefined)
 		);
 		expect(ProjectHistoryManager.undo()).toBe(false);
 		expect(ProjectHistoryManager.redo()).toBe(true);
-		expect(globalState.getSubtitleClips.map((clip) => clip.visualMergeMode)).toEqual(
-			Array(4).fill('translation')
+		expect(globalState.getSubtitleClips.map((clip) => clip.visualMerges.fr)).toEqual(
+			Array(4).fill(expect.any(String))
 		);
 	});
 

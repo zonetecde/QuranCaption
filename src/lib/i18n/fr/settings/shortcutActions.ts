@@ -119,8 +119,11 @@ export default {
 		FRAME_BY_FRAME_SCROLL: 'Maintenir ce raccourci en défilant pour avancer image par image',
 		FRAME_BACKWARD: "Reculer le curseur d'une image",
 		FRAME_FORWARD: "Avancer le curseur d'une image",
+		TOGGLE_VERSE_RULER: 'Afficher ou masquer la règle des versets',
+		TOGGLE_WORD_TIMINGS: 'Afficher ou masquer les minutages mot à mot',
+		PIN_MERGE_CONTROLS: 'Garder les commandes de fusion visibles',
 		QUICK_MERGE_AT_CURSOR:
-			'Fusionner ou dissocier les sous-titres à la jonction la plus proche du curseur',
+			'Fusionner ou séparer à la jonction la plus proche du curseur sur la piste sélectionnée',
 		NEXT_MARKED_SEGMENT: 'Déplacer le curseur vers le premier segment marqué à sa droite',
 		PREVIOUS_MARKED_SEGMENT: 'Déplacer le curseur vers le premier segment marqué à sa gauche'
 	}

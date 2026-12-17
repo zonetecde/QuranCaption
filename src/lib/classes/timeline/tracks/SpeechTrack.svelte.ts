@@ -132,7 +132,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		if (!speechText(next).trim()) return false;
 		if (JSON.stringify(next) === JSON.stringify(clip.parts)) return true;
 		getProjectSession(project).history.track('edit transcript', () => {
-			if (clip.visualMergeGroupId) this.clearVisualGroup(clip.visualMergeGroupId);
+			for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
 			const words = retainedSpeechTimings(clip, next);
 			clip.setParts(next, (edition, tr, part) =>
 				project.content.projectTranslation.resolveSpeechQuranText(edition, tr, part)
@@ -265,7 +265,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		)
 			return false;
 		return history.track('split transcript', () => {
-			if (clip.visualMergeGroupId) this.clearVisualGroup(clip.visualMergeGroupId);
+			for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
 			const right = clip.cloneWithTimes(at, clip.endTime);
 			right.audioClipId = clip.audioClipId;
 			splitClip(this.clips, index, right);
@@ -487,7 +487,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			}
 
 			for (const clip of clips) {
-				if (clip.visualMergeGroupId) this.clearVisualGroup(clip.visualMergeGroupId);
+				for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
 			}
 			this.clips.splice(selected.startIndex, clips.length, merged);
 			projectChanged(project, 'clips');

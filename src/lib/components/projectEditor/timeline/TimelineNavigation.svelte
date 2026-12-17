@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { actionDescription, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
@@ -27,11 +27,17 @@
 
 	let {
 		snap = $bindable(),
+		showWords = $bindable(true),
+		showVerses = $bindable(true),
+		pinned = $bindable(false),
 		select,
 		center,
 		transitionsEnabled = false
 	}: {
 		snap: boolean;
+		showWords?: boolean;
+		showVerses?: boolean;
+		pinned?: boolean;
 		select: (key: string) => void;
 		center: () => void;
 		transitionsEnabled?: boolean;
@@ -128,6 +134,20 @@
 		});
 	}
 
+	const controls = $derived(globalState.settings?.shortcuts.TIMELINE);
+	$effect(() => {
+		if (!desktopShortcuts || !controls) return;
+		return ShortcutService.registerShortcuts([
+			{
+				key: controls.TOGGLE_VERSE_RULER,
+				onKeyDown: () => {
+					if (project.kind === 'recitation') showVerses = !showVerses;
+				}
+			},
+			{ key: controls.TOGGLE_WORD_TIMINGS, onKeyDown: () => (showWords = !showWords) },
+			{ key: controls.PIN_MERGE_CONTROLS, onKeyDown: () => (pinned = !pinned) }
+		]);
+	});
 	const centerKey = $derived(globalState.settings?.shortcuts.TIMELINE.CENTER_PLAYHEAD);
 	$effect(() => {
 		if (desktopShortcuts && centerKey)
@@ -205,6 +225,38 @@
 		aria-pressed={snap}
 		onclick={() => (snap = !snap)}
 		><span class="material-icons-outlined">align_horizontal_left</span>{$labels.snap()}</button
+	>
+	{#if project.kind === 'recitation'}
+		<button
+			title={shortcutTitle(
+				actionDescription('TOGGLE_VERSE_RULER'),
+				controls?.TOGGLE_VERSE_RULER.keys
+			)}
+			class:on={showVerses}
+			aria-pressed={showVerses}
+			onclick={() => (showVerses = !showVerses)}
+			><span class="material-icons-outlined">view_column</span>{$LL.export.versesColumn()}</button
+		>
+	{/if}
+	<button
+		title={shortcutTitle(
+			actionDescription('TOGGLE_WORD_TIMINGS'),
+			controls?.TOGGLE_WORD_TIMINGS.keys
+		)}
+		class:on={showWords}
+		aria-pressed={showWords}
+		onclick={() => (showWords = !showWords)}
+		><span class="material-icons-outlined">view_week</span>{$LL.settings.resources.wbw()}</button
+	>
+	<button
+		title={shortcutTitle(
+			actionDescription('PIN_MERGE_CONTROLS'),
+			controls?.PIN_MERGE_CONTROLS.keys
+		)}
+		class:on={pinned}
+		aria-pressed={pinned}
+		onclick={() => (pinned = !pinned)}
+		><span class="material-icons-outlined">link</span>{$LL.editor.visualMerge()}</button
 	>
 	<button
 		class="material-icons-outlined"

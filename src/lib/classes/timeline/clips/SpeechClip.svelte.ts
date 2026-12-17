@@ -21,10 +21,7 @@ import { ClipWithTranslation, SubtitleClip } from './Clip.svelte';
 import type { SpeechTranslation } from '../../translations/Translation.svelte';
 import type { SerializableBase } from '../../serialization/SerializableBase';
 import { normalizeTranscriptWordTimings } from '$lib/services/speech/TranscriptTiming';
-import type {
-	TranscriptAlignmentMetadata,
-	VisualMergeMode
-} from '$lib/services/speech/transcription';
+import type { TranscriptAlignmentMetadata } from '$lib/services/speech/transcription';
 
 export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 	static override __ignoredProperties = ['text', 'arabicInlineStyleRuns'];
@@ -98,8 +95,7 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 
 	wbwTimestampsManuallyEdited: boolean = $state(false);
 	alignmentMetadata: TranscriptAlignmentMetadata | null = $state(null);
-	visualMergeGroupId: string | null = $state(null);
-	visualMergeMode: VisualMergeMode | null = $state(null);
+	visualMerges: Record<string, string> = $state({});
 
 	/**
 	 * Crée un segment de discours à partir du texte et des timings fournis par le moteur.
@@ -158,21 +154,19 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 		return clip;
 	}
 
-	/** @param {string} groupId Identifiant du groupe. @param {VisualMergeMode} mode Cibles fusionnées. @returns {void} */
-	setVisualMerge(groupId: string, mode: VisualMergeMode): void {
-		this.visualMergeGroupId = groupId;
-		this.visualMergeMode = mode;
+	/** @param {string} groupId Identifiant du groupe. @param {string} target Calque. @returns {void} */
+	setVisualMerge(groupId: string, target: string): void {
+		this.visualMerges[target] = groupId;
 	}
 
 	/** @returns {void} Retire la fusion de ce segment. */
 	clearVisualMerge(): void {
-		this.visualMergeGroupId = null;
-		this.visualMergeMode = null;
+		this.visualMerges = {};
 	}
 
 	/** @returns {boolean} Appartenance à un groupe visuel. */
 	isVisuallyMerged(): boolean {
-		return !!this.visualMergeGroupId && !!this.visualMergeMode;
+		return Object.keys(this.visualMerges).length > 0;
 	}
 
 	/** @param {number} previousStartTime Ancienne borne en ms. @returns {void} */
@@ -280,8 +274,7 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 		clonedClip.needsWbwTimestampReview = this.needsWbwTimestampReview;
 		clonedClip.hasBeenVerified = this.hasBeenVerified;
 		clonedClip.wbwTimestampsManuallyEdited = this.wbwTimestampsManuallyEdited;
-		clonedClip.visualMergeGroupId = this.visualMergeGroupId;
-		clonedClip.visualMergeMode = this.visualMergeMode;
+		clonedClip.visualMerges = { ...this.visualMerges };
 	}
 
 	/** @param {number} newStartTime Début en ms. @param {number} newEndTime Fin en ms. @returns {SpeechClip} Copie indépendante. */

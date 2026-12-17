@@ -134,7 +134,7 @@ export async function rearrangeProjectSubtitles(
 			Object.getPrototypeOf(clip) === SpeechClip.prototype &&
 			clip.alignmentMetadata?.words.length &&
 			!clip.parts.some((part) => part.inlineStyleRuns?.length) &&
-			!clip.visualMergeGroupId &&
+			!clip.isVisuallyMerged() &&
 			!clip.wbwTimestampsManuallyEdited
 		) {
 			const timings = clip.alignmentMetadata.words;

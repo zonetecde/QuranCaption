@@ -102,7 +102,7 @@ describe('alignExistingSubtitles', () => {
 		first.arabicInlineStyleRuns = [
 			{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
 		];
-		first.setVisualMerge('group', 'both');
+		first.setVisualMerge('group', 'arabic');
 		track.clips = [first, second];
 
 		const result = alignExistingSubtitles({
@@ -118,7 +118,7 @@ describe('alignExistingSubtitles', () => {
 		expect(first.arabicInlineStyleRuns).toEqual([
 			{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
 		]);
-		expect(first.visualMergeGroupId).toBe('group');
+		expect(first.visualMerges.arabic).toBe('group');
 		expect([first.startTime, first.endTime]).toEqual([10000, 11800]);
 		expect([second.startTime, second.endTime]).toEqual([12000, 13800]);
 		expect(result.segmentsApplied).toBe(2);

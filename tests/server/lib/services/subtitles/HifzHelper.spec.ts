@@ -138,8 +138,7 @@ describe('buildHifzRepetitionPlan', () => {
 					startWordIndex: 0,
 					isFullVerse: true,
 					isLastWordsOfVerse: true,
-					visualMergeGroupId: 'merge-a',
-					visualMergeMode: 'both'
+					visualMerges: { arabic: 'merge-a' }
 				},
 				{
 					kind: 'subtitle',
@@ -150,8 +149,7 @@ describe('buildHifzRepetitionPlan', () => {
 					startWordIndex: 0,
 					isFullVerse: true,
 					isLastWordsOfVerse: true,
-					visualMergeGroupId: 'merge-a',
-					visualMergeMode: 'both'
+					visualMerges: { arabic: 'merge-a' }
 				},
 				{
 					kind: 'subtitle',
@@ -179,32 +177,28 @@ describe('buildHifzRepetitionPlan', () => {
 				startMs: 0,
 				endMs: 1000,
 				repetition: 1,
-				visualMergeGroupId: 'hifz-merge-a-1-0',
-				visualMergeMode: 'both'
+				visualMerges: { arabic: 'hifz-merge-a-1-0' }
 			},
 			{
 				sourceIndex: 1,
 				startMs: 1000,
 				endMs: 2000,
 				repetition: 1,
-				visualMergeGroupId: 'hifz-merge-a-1-0',
-				visualMergeMode: 'both'
+				visualMerges: { arabic: 'hifz-merge-a-1-0' }
 			},
 			{
 				sourceIndex: 0,
 				startMs: 2000,
 				endMs: 3000,
 				repetition: 2,
-				visualMergeGroupId: 'hifz-merge-a-2-2000',
-				visualMergeMode: 'both'
+				visualMerges: { arabic: 'hifz-merge-a-2-2000' }
 			},
 			{
 				sourceIndex: 1,
 				startMs: 3000,
 				endMs: 4000,
 				repetition: 2,
-				visualMergeGroupId: 'hifz-merge-a-2-2000',
-				visualMergeMode: 'both'
+				visualMerges: { arabic: 'hifz-merge-a-2-2000' }
 			},
 			{ sourceIndex: 2, startMs: 4000, endMs: 4500, repetition: 1 },
 			{ sourceIndex: 2, startMs: 4500, endMs: 5000, repetition: 2 }
@@ -223,8 +217,7 @@ describe('buildHifzRepetitionPlan', () => {
 					startWordIndex: 0,
 					isFullVerse: true,
 					isLastWordsOfVerse: true,
-					visualMergeGroupId: 'merge-a',
-					visualMergeMode: 'both'
+					visualMerges: { arabic: 'merge-a' }
 				},
 				{
 					kind: 'subtitle',
@@ -235,8 +228,7 @@ describe('buildHifzRepetitionPlan', () => {
 					startWordIndex: 0,
 					isFullVerse: false,
 					isLastWordsOfVerse: false,
-					visualMergeGroupId: 'merge-a',
-					visualMergeMode: 'both'
+					visualMerges: { arabic: 'merge-a' }
 				},
 				{
 					kind: 'subtitle',
@@ -247,8 +239,7 @@ describe('buildHifzRepetitionPlan', () => {
 					startWordIndex: 0,
 					isFullVerse: true,
 					isLastWordsOfVerse: true,
-					visualMergeGroupId: 'merge-a',
-					visualMergeMode: 'both'
+					visualMerges: { arabic: 'merge-a' }
 				}
 			],
 			2,
@@ -280,8 +271,7 @@ describe('buildHifzRepetitionPlan', () => {
 					originalEndMs: 500,
 					surah: 2,
 					verseNumber: 1,
-					visualMergeGroupId: 'merge-a',
-					visualMergeMode: 'translation'
+					visualMerges: { fr: 'merge-a' }
 				},
 				{
 					kind: 'subtitle',
@@ -289,8 +279,7 @@ describe('buildHifzRepetitionPlan', () => {
 					originalEndMs: 1000,
 					surah: 2,
 					verseNumber: 2,
-					visualMergeGroupId: 'merge-a',
-					visualMergeMode: 'translation'
+					visualMerges: { fr: 'merge-a' }
 				}
 			],
 			2,
@@ -299,17 +288,11 @@ describe('buildHifzRepetitionPlan', () => {
 		);
 
 		expect(plan.audioSegments).toEqual([{ startMs: 0, endMs: 1000, repeatCount: 2 }]);
-		expect(plan.placements.map((placement) => placement.visualMergeGroupId)).toEqual([
+		expect(plan.placements.map((placement) => placement.visualMerges?.fr)).toEqual([
 			'hifz-merge-a-1-0',
 			'hifz-merge-a-1-0',
 			'hifz-merge-a-2-1000',
 			'hifz-merge-a-2-1000'
-		]);
-		expect(plan.placements.map((placement) => placement.visualMergeMode)).toEqual([
-			'translation',
-			'translation',
-			'translation',
-			'translation'
 		]);
 	});
 

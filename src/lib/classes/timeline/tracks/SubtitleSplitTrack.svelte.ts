@@ -118,7 +118,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		if (this.clips[index] !== subtitle) return false;
 		return edit.apply(() => {
 			if (subtitle instanceof SubtitleClip) {
-				if (subtitle.visualMergeGroupId) this.clearVisualGroup(subtitle.visualMergeGroupId);
+				for (const key of Object.values(subtitle.visualMerges)) this.clearVisualGroup(key);
 				SubtitleContentFactory.applyContent(subtitle, next);
 			} else {
 				next.id = subtitle.id;
@@ -158,8 +158,8 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		const apply = (commit: () => void): boolean =>
 			this.clips[clipIndex] === clip &&
 			edit.apply(() => {
-				if (clip instanceof SubtitleClip && clip.visualMergeGroupId)
-					this.clearVisualGroup(clip.visualMergeGroupId);
+				if (clip instanceof SubtitleClip)
+					for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
 				commit();
 			});
 		const candidate =

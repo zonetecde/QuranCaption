@@ -44,6 +44,17 @@ describe('subtitle visual merge helpers', () => {
 		});
 	});
 
+	it('splits the middle junction of a large selection without disturbing its other edition', () => {
+		const track = new SubtitleTrack();
+		const clips = Array.from({ length: 5000 }, (_, i) => createSubtitle(i * 100, i * 100 + 99, 1));
+		track.clips = clips;
+		track.applyVisualMergeToAll('arabic', false);
+		expect(track.applyVisualMerge([...clips].reverse(), 'fr')).toBe(true);
+		expect(track.splitVisualMergeBetween(clips[2499], clips[2500], 'fr')).toBe(true);
+		expect(track.getVisualMergeGroupForClipId(clips[2499].id, 'fr')?.clips).toHaveLength(2500);
+		expect(track.getVisualMergeGroupForClipId(clips[2500].id, 'arabic')?.clips).toHaveLength(5000);
+	});
+
 	it('rejects a selection containing predefined subtitles', () => {
 		const first = createSubtitle(0, 999, 1);
 		const predefined = new PredefinedSubtitleClip(1000, 1999, 'Basmala');
@@ -62,20 +73,18 @@ describe('subtitle visual merge helpers', () => {
 		expect(track.getVisualMergeSelection([first, second])).toBeNull();
 	});
 
-	it('applies the selected visual merge mode to the whole group', () => {
+	it('applies the visual merge only to the selected edition', () => {
 		const first = createSubtitle(0, 999, 1);
 		const second = createSubtitle(1000, 1999, 2);
 		const track = new SubtitleTrack();
 		track.clips = [first, second];
 
-		expect(track.applyVisualMerge([first, second], 'translation')).toBe(true);
-		expect(first.visualMergeMode).toBe('translation');
-		expect(second.visualMergeMode).toBe('translation');
-		expect(first.visualMergeGroupId).toBeTruthy();
-		expect(second.visualMergeGroupId).toBe(first.visualMergeGroupId);
+		expect(track.applyVisualMerge([first, second], 'fr')).toBe(true);
+		expect(first.visualMerges['fr']).toBeTruthy();
+		expect(second.visualMerges['fr']).toBe(first.visualMerges['fr']);
 	});
 
-	it.each(['translation', 'arabic', 'both'] as const)(
+	it.each(['fr', 'arabic'] as const)(
 		'applies %s to each same-verse run and can extend it across verse boundaries',
 		(mode) => {
 			const first = createSubtitle(0, 999, 1);
@@ -88,18 +97,16 @@ describe('subtitle visual merge helpers', () => {
 			track.clips = clips;
 
 			track.applyVisualMergeToAll(mode, true);
-			expect(first.visualMergeGroupId).toBeTruthy();
-			expect(clips.map((clip) => clip.visualMergeGroupId)).toEqual(
-				Array(5).fill(first.visualMergeGroupId)
+			expect(first.visualMerges[mode]).toBeTruthy();
+			expect(clips.map((clip) => clip.visualMerges[mode])).toEqual(
+				Array(5).fill(first.visualMerges[mode])
 			);
 
 			track.applyVisualMergeToAll(mode, false);
-			expect(first.visualMergeMode).toBe(mode);
-			expect(third.visualMergeMode).toBe(mode);
-			expect(first.visualMergeGroupId).toBe(second.visualMergeGroupId);
-			expect(third.visualMergeGroupId).toBe(fourth.visualMergeGroupId);
-			expect(third.visualMergeGroupId).not.toBe(first.visualMergeGroupId);
-			expect(fifth.visualMergeGroupId).toBeNull();
+			expect(first.visualMerges[mode]).toBe(second.visualMerges[mode]);
+			expect(third.visualMerges[mode]).toBe(fourth.visualMerges[mode]);
+			expect(third.visualMerges[mode]).not.toBe(first.visualMerges[mode]);
+			expect(fifth.visualMerges[mode]).toBeUndefined();
 		}
 	);
 
@@ -115,35 +122,35 @@ describe('subtitle visual merge helpers', () => {
 		const track = new SubtitleTrack();
 		track.clips = [first, second, third, fourth, predefined, fifth];
 
-		track.applyVisualMergeToAll('translation', true);
+		track.applyVisualMergeToAll('fr', true);
 
-		expect(first.visualMergeGroupId).toBeTruthy();
-		expect(second.visualMergeGroupId).toBe(first.visualMergeGroupId);
-		expect([third, fourth, fifth].map((clip) => clip.visualMergeGroupId)).toEqual([
-			null,
-			null,
-			null
+		expect(first.visualMerges['fr']).toBeTruthy();
+		expect(second.visualMerges['fr']).toBe(first.visualMerges['fr']);
+		expect([third, fourth, fifth].map((clip) => clip.visualMerges['fr'])).toEqual([
+			undefined,
+			undefined,
+			undefined
 		]);
 	});
 
-	it('cleans previous groups before re-merging a touched selection', () => {
-		const first = createSubtitle(0, 999, 1);
-		const second = createSubtitle(1000, 1999, 2);
-		const third = createSubtitle(2000, 2999, 3);
+	it('keeps overlapping source and edition groups independent', () => {
+		const a = createSubtitle(0, 999, 1),
+			b = createSubtitle(1000, 1999, 2),
+			c = createSubtitle(2000, 2999, 3);
 		const track = new SubtitleTrack();
-		track.clips = [first, second, third];
-
-		track.applyVisualMerge([first, second], 'arabic');
-		const originalGroupId = first.visualMergeGroupId;
-
-		expect(track.applyVisualMerge([second, third], 'both')).toBe(true);
-		expect(first.visualMergeGroupId).toBeNull();
-		expect(first.visualMergeMode).toBeNull();
-		expect(second.visualMergeMode).toBe('both');
-		expect(third.visualMergeMode).toBe('both');
-		expect(second.visualMergeGroupId).toBeTruthy();
-		expect(second.visualMergeGroupId).not.toBe(originalGroupId);
-		expect(third.visualMergeGroupId).toBe(second.visualMergeGroupId);
+		track.clips = [a, b, c];
+		expect(track.applyVisualMerge([a, b], 'arabic')).toBe(true);
+		expect(track.applyVisualMerge([b, c], 'fr')).toBe(true);
+		expect(track.getVisualMergeGroupForClipId(b.id, 'arabic')?.clips).toEqual([a, b]);
+		expect(track.getVisualMergeGroupForClipId(b.id, 'fr')?.clips).toEqual([b, c]);
+		expect(track.getVisualMergeGroupForClipId(b.id, 'en')).toBeNull();
+		track.applyVisualMerge([a, b], 'fr');
+		expect(track.splitVisualMergeBetween(a, b, 'fr')).toBe(true);
+		expect(track.linked(0, 'arabic')).toBe(true);
+		expect(track.linked(1, 'fr')).toBe(true);
+		b.endTime = 1890;
+		expect(track.linked(1, 'fr')).toBe(false);
+		expect(track.linked(0, 'arabic')).toBe(true);
 	});
 
 	it('unmerges every clip from a visual merge group', () => {
@@ -152,13 +159,11 @@ describe('subtitle visual merge helpers', () => {
 		const track = new SubtitleTrack();
 		track.clips = [first, second];
 
-		track.applyVisualMerge([first, second], 'both');
-		track.unmergeVisualGroup(first.visualMergeGroupId!);
+		track.applyVisualMerge([first, second], '*');
+		track.unmergeVisualGroup(first.visualMerges['arabic']!);
 
-		expect(first.visualMergeGroupId).toBeNull();
-		expect(first.visualMergeMode).toBeNull();
-		expect(second.visualMergeGroupId).toBeNull();
-		expect(second.visualMergeMode).toBeNull();
+		expect(first.visualMerges['arabic']).toBeUndefined();
+		expect(second.visualMerges['arabic']).toBeUndefined();
 	});
 
 	it('splits a four-clip visual merge into two groups at the selected boundary', () => {
@@ -169,16 +174,12 @@ describe('subtitle visual merge helpers', () => {
 		const track = new SubtitleTrack();
 		track.clips = [first, second, third, fourth];
 
-		track.applyVisualMerge([first, second, third, fourth], 'both');
+		track.applyVisualMerge([first, second, third, fourth], '*');
 
 		expect(track.splitVisualMergeBetween(second, third)).toBe(true);
-		expect(first.visualMergeMode).toBe('both');
-		expect(second.visualMergeMode).toBe('both');
-		expect(third.visualMergeMode).toBe('both');
-		expect(fourth.visualMergeMode).toBe('both');
-		expect(first.visualMergeGroupId).toBe(second.visualMergeGroupId);
-		expect(third.visualMergeGroupId).toBe(fourth.visualMergeGroupId);
-		expect(second.visualMergeGroupId).not.toBe(third.visualMergeGroupId);
+		expect(first.visualMerges['arabic']).toBe(second.visualMerges['arabic']);
+		expect(third.visualMerges['arabic']).toBe(fourth.visualMerges['arabic']);
+		expect(second.visualMerges['arabic']).not.toBe(third.visualMerges['arabic']);
 	});
 
 	it('keeps only the remaining side merged when splitting at a group edge', () => {
@@ -191,11 +192,8 @@ describe('subtitle visual merge helpers', () => {
 		track.applyVisualMerge([first, second, third], 'arabic');
 
 		expect(track.splitVisualMergeBetween(first, second)).toBe(true);
-		expect(first.visualMergeGroupId).toBeNull();
-		expect(first.visualMergeMode).toBeNull();
-		expect(second.visualMergeMode).toBe('arabic');
-		expect(third.visualMergeMode).toBe('arabic');
-		expect(second.visualMergeGroupId).toBe(third.visualMergeGroupId);
+		expect(first.visualMerges['arabic']).toBeUndefined();
+		expect(second.visualMerges['arabic']).toBe(third.visualMerges['arabic']);
 	});
 
 	it('does not split when the subtitles are not an adjacent boundary of the same group', () => {
@@ -205,13 +203,13 @@ describe('subtitle visual merge helpers', () => {
 		const track = new SubtitleTrack();
 		track.clips = [first, second, third];
 
-		track.applyVisualMerge([first, second, third], 'translation');
-		const groupId = first.visualMergeGroupId;
+		track.applyVisualMerge([first, second, third], 'fr');
+		const groupId = first.visualMerges['fr'];
 
-		expect(track.splitVisualMergeBetween(first, third)).toBe(false);
-		expect(first.visualMergeGroupId).toBe(groupId);
-		expect(second.visualMergeGroupId).toBe(groupId);
-		expect(third.visualMergeGroupId).toBe(groupId);
+		expect(track.splitVisualMergeBetween(first, third, 'fr')).toBe(false);
+		expect(first.visualMerges['fr']).toBe(groupId);
+		expect(second.visualMerges['fr']).toBe(groupId);
+		expect(third.visualMerges['fr']).toBe(groupId);
 	});
 
 	it('rejects arabic continuity when a word gap exists inside the same verse', () => {
@@ -228,8 +226,8 @@ describe('subtitle visual merge helpers', () => {
 		expect(selection).not.toBeNull();
 		expect(track.canUseArabicVisualMerge(selection!.clips)).toBe(false);
 		expect(track.applyVisualMerge([first, second], 'arabic')).toBe(false);
-		expect(track.applyVisualMerge([first, second], 'both')).toBe(false);
-		expect(track.applyVisualMerge([first, second], 'translation')).toBe(false);
+		expect(track.applyVisualMerge([first, second], '*')).toBe(false);
+		expect(track.applyVisualMerge([first, second], 'fr')).toBe(false);
 	});
 
 	it('does not mutate a source translation with an empty range while rendering a merge', () => {
@@ -280,9 +278,7 @@ describe('subtitle visual merge helpers', () => {
 			globalState.currentProject = null;
 		}
 
-		expect(first.visualMergeGroupId).toBeNull();
-		expect(first.visualMergeMode).toBeNull();
-		expect(second.visualMergeGroupId).toBeNull();
-		expect(second.visualMergeMode).toBeNull();
+		expect(first.visualMerges['arabic']).toBeUndefined();
+		expect(second.visualMerges['arabic']).toBeUndefined();
 	});
 });

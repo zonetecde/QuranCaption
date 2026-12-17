@@ -167,31 +167,13 @@
 		originalClips: SubtitleClip[],
 		retainedClips: SubtitleClip[]
 	): void {
-		const originalCounts = new Map<string, number>();
-		const retainedCounts = new Map<string, number>();
-
-		for (const clip of originalClips) {
-			if (!clip.visualMergeGroupId) continue;
-			originalCounts.set(
-				clip.visualMergeGroupId,
-				(originalCounts.get(clip.visualMergeGroupId) ?? 0) + 1
-			);
-		}
-
-		for (const clip of retainedClips) {
-			if (!clip.visualMergeGroupId) continue;
-			retainedCounts.set(
-				clip.visualMergeGroupId,
-				(retainedCounts.get(clip.visualMergeGroupId) ?? 0) + 1
-			);
-		}
-
-		for (const clip of retainedClips) {
-			const groupId = clip.visualMergeGroupId;
-			if (groupId && retainedCounts.get(groupId) !== originalCounts.get(groupId)) {
-				clip.clearVisualMerge();
-			}
-		}
+		const kept = new Set(retainedClips.map((c) => c.id));
+		const removed = new Set(
+			originalClips.filter((c) => !kept.has(c.id)).flatMap((c) => Object.values(c.visualMerges))
+		);
+		for (const clip of retainedClips)
+			for (const [id, key] of Object.entries(clip.visualMerges))
+				if (removed.has(key)) delete clip.visualMerges[id];
 	}
 
 	/**

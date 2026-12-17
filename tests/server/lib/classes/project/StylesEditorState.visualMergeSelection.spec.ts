@@ -45,8 +45,8 @@ describe('styles editor merge selection', () => {
 	it('isolates same-ID documents and excludes stale clips without an active editor', () => {
 		const left = new SpeechClip(0, 1000, 'left');
 		const right = new SpeechClip(1000, 2000, 'right');
-		left.setVisualMerge('speech', 'both');
-		right.setVisualMerge('speech', 'both');
+		left.setVisualMerge('speech', 'arabic');
+		right.setVisualMerge('speech', 'arabic');
 		const speech = new SpeechTrack();
 		speech.clips = [left, right];
 		const a = createProject(speech);
@@ -115,8 +115,8 @@ describe('styles editor merge selection', () => {
 		const first = createSubtitle(0, 999, 1);
 		const second = createSubtitle(1000, 1999, 2);
 		const third = createSubtitle(2000, 2999, 3);
-		first.setVisualMerge('group-b', 'translation');
-		second.setVisualMerge('group-b', 'translation');
+		first.setVisualMerge('group-b', 'arabic');
+		second.setVisualMerge('group-b', 'arabic');
 
 		const subtitleTrack = new SubtitleTrack();
 		subtitleTrack.clips = [first, second, third];
@@ -135,8 +135,8 @@ describe('styles editor merge selection', () => {
 	it('removes the full merge group when one merged subtitle is unselected', () => {
 		const first = createSubtitle(0, 999, 1);
 		const second = createSubtitle(1000, 1999, 2);
-		first.setVisualMerge('group-c', 'both');
-		second.setVisualMerge('group-c', 'both');
+		first.setVisualMerge('group-c', 'arabic');
+		second.setVisualMerge('group-c', 'arabic');
 
 		const subtitleTrack = new SubtitleTrack();
 		subtitleTrack.clips = [first, second];

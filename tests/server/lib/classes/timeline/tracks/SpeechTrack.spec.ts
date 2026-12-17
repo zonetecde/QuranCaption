@@ -64,6 +64,38 @@ describe('SpeechTrack', () => {
 		return track.clips.at(-1) as SpeechClip;
 	}
 
+	it('preserves independent speech links and word data through a shared resize and atomic commands', () => {
+		const a = segment(),
+			b = segment(3000),
+			c = segment(6000);
+		const words = JSON.stringify(b.alignmentMetadata);
+		project.content.projectTranslation.addedTranslationEditions = ['fr', 'en'].map(
+			(id) => new Edition(id, id, id, id, 'ltr', '', '', '', '')
+		);
+		for (const clip of [a, b, c])
+			for (const id of ['fr', 'en'])
+				clip.translations[id] = project.content.projectTranslation.createTranslationForText(
+					clip.parts
+				);
+		track.applyVisualMerge([a, b], 'arabic');
+		track.applyVisualMerge([b, c], 'fr');
+		expect(JSON.stringify(b.alignmentMetadata)).toBe(words);
+		expect(track.resizeBoundary(b, 'start', 3100, 'drag')).toBe(true);
+		expect(track.getVisualMergeGroupForClipId(b.id, 'fr')?.startTime).toBe(3100);
+		expect(a.endTime).toBe(3099);
+		expect(track.getVisualMergeGroupForClipId(b.id)?.endTime).toBe(5999);
+		project.content.timeline.translations.en = { locked: true };
+		expect(track.applyVisualMerge([a, b], '*')).toBe(false);
+		expect(track.linked(0, 'fr')).toBe(false);
+		project.content.timeline.translations.en.locked = false;
+		expect(track.applyVisualMerge([a, b], '*')).toBe(true);
+		expect(track.linked(0, 'en')).toBe(true);
+		expect(track.splitVisualMergeBetween(a, b, '*')).toBe(true);
+		expect(track.linked(0, 'en')).toBe(false);
+		expect(track.linked(1, 'fr')).toBe(true);
+		expect(track.linked(0, 'arabic')).toBe(false);
+	});
+
 	it('keeps the translation of the surviving quotation through deletion, undo and redo', () => {
 		const first = citationPart('one'),
 			second = citationPart('two');
@@ -427,7 +459,7 @@ describe('SpeechTrack', () => {
 	it('distinguishes visual grouping from destructive merging and reverts both independently', () => {
 		const first = segment();
 		const next = segment(3000);
-		expect(track.applyVisualMerge([first, next], 'both')).toBe(true);
+		expect(track.applyVisualMerge([first, next], 'arabic')).toBe(true);
 		expect(track.getVisualMergeGroupForClipId(next.id)?.clips).toHaveLength(2);
 		expect(track.mergeSubtitlesPermanently([first, next])).toBe(true);
 		expect(track.clips).toHaveLength(1);

@@ -136,7 +136,7 @@ export function timelineLanes(
 				track: source,
 				edition,
 				key: 'translation:' + name,
-				label: name,
+				label: edition.quranEdition?.author || edition.author || edition.title || name,
 				flags: timeline.translations[name] ?? {}
 			});
 	}

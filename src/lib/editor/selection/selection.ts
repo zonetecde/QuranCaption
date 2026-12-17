@@ -89,7 +89,12 @@ export function selectSubtitle(project: Project, clip: Subtitle, additive = fals
 	const track = project.content.timeline.getSubtitleTrack();
 	if (!track.clips.includes(clip)) return;
 	const styles = project.projectEditorState.stylesEditor;
-	const group = track.getVisualMergeGroupForClipId(clip.id)?.clips ?? [clip];
+	const group = track.getVisualMergeGroupForClipId(
+		clip.id,
+		styles.currentSelection === 'translation'
+			? styles.currentSelectionTranslation || 'arabic'
+			: 'arabic'
+	)?.clips ?? [clip];
 	const selected = new Set(styles.selectedSubtitles);
 	const active = group.every((member) => selected.has(member));
 	if (!additive && active && selected.size === group.length) return clearSelection(project);
@@ -116,7 +121,14 @@ export function selectSubtitle(project: Project, clip: Subtitle, additive = fals
 export function removeSubtitleSelection(project: Project, id: number): void {
 	const styles = project.projectEditorState.stylesEditor;
 	if (!styles.isSelected(id)) return;
-	const group = project.content.timeline.getSubtitleTrack().getVisualMergeGroupForClipId(id);
+	const group = project.content.timeline
+		.getSubtitleTrack()
+		.getVisualMergeGroupForClipId(
+			id,
+			styles.currentSelection === 'translation'
+				? styles.currentSelectionTranslation || 'arabic'
+				: 'arabic'
+		);
 	const removed = new Set(group?.clips.map((item) => item.id) ?? [id]);
 	styles.selectedSubtitles = styles.selectedSubtitles.filter((clip) => !removed.has(clip.id));
 }

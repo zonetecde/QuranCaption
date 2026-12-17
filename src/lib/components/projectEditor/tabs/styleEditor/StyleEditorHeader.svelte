@@ -1,14 +1,9 @@
 <script lang="ts">
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
-	import type { VisualMergeMode } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import {
-		canMergeArabicVisualModes,
-		getActiveVisualMergeGroupId,
-		getActiveVisualMergeMode
-	} from './visualMergeStyleUtils';
+	import { canMergeArabicVisualModes } from './visualMergeStyleUtils';
 	import type { StylePanel } from './styleEditorTypes';
 
 	let {
@@ -47,36 +42,33 @@
 	const visualMergeSelection = $derived(
 		globalState.getSubtitleTrack.getVisualMergeSelection(globalState.selectedStyleSubtitles)
 	);
-	const activeVisualMergeMode = $derived(
-		getActiveVisualMergeMode(globalState.selectedStyleSubtitles, globalState.getSubtitleTrack)
+
+	const editions = $derived(globalState.getProjectTranslation.addedTranslationEditions);
+	const activeTarget = $derived(
+		globalState.getStylesState.currentSelection === 'translation'
+			? globalState.getStylesState.currentSelectionTranslation || 'arabic'
+			: 'arabic'
 	);
-	const activeVisualMergeGroupId = $derived(
-		getActiveVisualMergeGroupId(globalState.selectedStyleSubtitles, activeVisualMergeMode)
-	);
+	const activeVisualMergeGroupId = $derived.by(() => {
+		if (!visualMergeSelection) return null;
+		const group = globalState.getSubtitleTrack.getVisualMergeGroupForClipId(
+			visualMergeSelection.clips[0].id,
+			activeTarget
+		);
+		return group?.clips.length === visualMergeSelection.clips.length ? group.groupId : null;
+	});
 	const canMergeArabicModes = $derived(
 		canMergeArabicVisualModes(visualMergeSelection, globalState.getSubtitleTrack)
 	);
 
 	/**
 	 * Applique un merge visuel à la sélection courante.
-	 * @param {VisualMergeMode} mode Mode de merge à appliquer.
+	 * @param {string} mode Mode de merge à appliquer.
 	 * @returns {void}
 	 */
-	function applyVisualMerge(mode: VisualMergeMode): void {
+	function applyVisualMerge(mode: string): void {
 		globalState.getSubtitleTrack.applyVisualMerge(globalState.selectedStyleSubtitles, mode);
 		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Retourne les classes du bouton correspondant au mode de merge.
-	 * @param {VisualMergeMode} mode Mode représenté par le bouton.
-	 * @returns {string} Classes CSS du bouton.
-	 */
-	function getMergeButtonClass(mode: VisualMergeMode): string {
-		return (
-			'py-1.5 2xl:text-sm text-xs 2xl:px-2 ' +
-			(activeVisualMergeMode === mode ? 'btn-accent' : 'btn')
-		);
 	}
 
 	/**
@@ -85,7 +77,7 @@
 	 */
 	function unmergeSelectedVisualGroup(): void {
 		if (activeVisualMergeGroupId) {
-			globalState.getSubtitleTrack.unmergeVisualGroup(activeVisualMergeGroupId);
+			globalState.getSubtitleTrack.unmergeVisualGroup(activeVisualMergeGroupId, activeTarget);
 			globalState.updateVideoPreviewUI();
 		}
 	}
@@ -277,31 +269,21 @@
 						</div>
 					</div>
 				{/if}
-				<div class="grid grid-cols-3 gap-1.5">
+
+				<div class="flex flex-wrap gap-1.5">
 					<button
-						type="button"
+						class="btn text-xs"
 						data-testid="Merge Arabic"
-						class={getMergeButtonClass('arabic')}
-						onclick={() => applyVisualMerge('arabic')}
+						onclick={() => applyVisualMerge('arabic')}>{audioLanguageLabel}</button
 					>
-						{audioLanguageLabel}
-					</button>
-					<button
-						type="button"
-						data-testid="Merge Translation"
-						class={getMergeButtonClass('translation')}
-						onclick={() => applyVisualMerge('translation')}
+					{#each editions as edition (edition.name)}
+						<button class="btn text-xs" onclick={() => applyVisualMerge(edition.name)}
+							>{edition.author || edition.title || edition.name}</button
+						>
+					{/each}
+					<button class="btn text-xs" data-testid="Merge Both" onclick={() => applyVisualMerge('*')}
+						>{$LL.editor.mergeBoth()}</button
 					>
-						{$LL.editor.translation()}
-					</button>
-					<button
-						type="button"
-						data-testid="Merge Both"
-						class={getMergeButtonClass('both')}
-						onclick={() => applyVisualMerge('both')}
-					>
-						{$LL.editor.both()}
-					</button>
 				</div>
 				{#if activeVisualMergeGroupId}
 					<button

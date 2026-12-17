@@ -33,7 +33,6 @@ import QPC from '$lib/services/styles/FontProvider';
 import { getDecorativeBracketGlyphs } from './decorativeBrackets';
 import {
 	getMergedClipsWithoutWordOverlap,
-	isVisualMergeTargetMerged,
 	hasSharedMergedTranslation
 } from './visualMergeOverlayUtils';
 import { nativeDecorations, projectAnimation, type SceneSource } from './nativeDecorations';
@@ -307,13 +306,12 @@ function layers(
 	targets: string[],
 	size: number[]
 ): Layer[] {
-	const group =
-		(active instanceof SubtitleClip || active instanceof SpeechClip) && active.visualMergeGroupId
-			? source.subtitles.getVisualMergeGroupForClipId(active.id)
-			: null;
 	const rows: Layer[] = nativeDecorations(source, time, active);
 	for (const id of targets) {
-		const merged = group && isVisualMergeTargetMerged(group, id) ? group : null;
+		const merged =
+			active && 'visualMerges' in active && active.visualMerges[id]
+				? source.subtitles.getVisualMergeGroupForClipId(active.id, id)
+				: null;
 		const ref = merged?.firstClip ?? active;
 		const row: Layer = { id, styles: {}, z: source.z(id), runs: [], subtitle: true };
 		const s = values(source, row, ref?.id ?? bg?.id, time);

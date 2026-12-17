@@ -677,7 +677,7 @@ it('isolates identical clip IDs, alignment edits, style history and save snapsho
 		expect(clip.alignmentMetadata!.words[0].end).not.toBe(words[0].end);
 		expect(own.undo()).toBe(true);
 		expect(JSON.stringify(clip.alignmentMetadata)).toBe(alignment);
-		expect(track.applyVisualMerge([peer, clip], 'both')).toBe(false);
+		expect(track.applyVisualMerge([peer, clip], 'arabic')).toBe(false);
 		expect(() => own.track('foreign clip', () => track.clips.push(peer))).toThrow(/two histories/);
 		expect(track.clips).not.toContain(peer);
 		expect(() =>

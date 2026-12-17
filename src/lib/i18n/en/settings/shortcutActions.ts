@@ -119,7 +119,10 @@ export default {
 		FRAME_BY_FRAME_SCROLL: 'Hold this shortcut while scrolling to move frame by frame',
 		FRAME_BACKWARD: 'Move the cursor backward by one frame',
 		FRAME_FORWARD: 'Move the cursor forward by one frame',
-		QUICK_MERGE_AT_CURSOR: 'Merge or unmerge subtitles at the closest boundary to the cursor',
+		TOGGLE_VERSE_RULER: 'Show or hide the verse ruler',
+		TOGGLE_WORD_TIMINGS: 'Show or hide word timings',
+		PIN_MERGE_CONTROLS: 'Keep merge controls visible',
+		QUICK_MERGE_AT_CURSOR: 'Join or split the nearest boundary on the selected track',
 		NEXT_MARKED_SEGMENT: 'Move the cursor to the first marked segment to its right',
 		PREVIOUS_MARKED_SEGMENT: 'Move the cursor to the first marked segment to its left'
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { placeLayer } from '$lib/services/styles/OverlayLayerService';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
@@ -217,9 +218,31 @@
 	bind:this={header}
 >
 	<button class="title" title={laneName(lane)} onclick={() => select(lane.key)} ondblclick={rename}>
-		<span class="material-icons-outlined">{lane.edition ? 'translate' : track.getIcon()}</span>
+		{#if lane.edition && !compact}
+			<img
+				width="20"
+				alt=""
+				src={translationCatalog.getTranslationMetadata(lane.edition.language).flag}
+			/>
+		{:else}<span class="material-icons-outlined">{track.getIcon()}</span>{/if}
 		{#if primary}<b>●</b>{/if}
-		<strong class="truncate" dir="auto">{laneName(lane)}</strong>
+		<div class="min-w-0">
+			<strong class="block truncate" dir="auto">{laneName(lane)}</strong>
+			{#if !compact && !flags.collapsed}
+				<small class="block truncate text-secondary" dir="auto"
+					>{lane.edition?.language ||
+						(audio
+							? $LL.status.audio()
+							: video
+								? $LL.status.video()
+								: track.type === TrackType.Subtitle
+									? project.kind === 'recitation'
+										? $LL.editor.arabic()
+										: project.detail.audioLanguage
+									: $LL.editor.customText())}</small
+				>
+			{/if}
+		</div>
 	</button>
 	{#if !compact || flags.locked}
 		<button
@@ -321,12 +344,12 @@
 		background: var(--timeline-ruler-bg);
 		border-right: 1px solid var(--timeline-track-border);
 		border-left: 3px solid var(--lane-color);
-		padding: 0 3px;
+		padding: 0 7px;
 		color: var(--text-secondary);
 	}
 	.selected {
 		box-shadow: inset 0 0 0 1px #58a6ff;
-		background: color-mix(in srgb, var(--timeline-ruler-bg), #58a6ff 20%);
+		background: var(--bg-secondary);
 	}
 	.provisional {
 		pointer-events: none;
@@ -343,7 +366,7 @@
 		flex: 1;
 		min-width: 0;
 		justify-content: start;
-		gap: 4px;
+		gap: 8px;
 		text-align: start;
 		font-size: 12px;
 		color: var(--text-primary);

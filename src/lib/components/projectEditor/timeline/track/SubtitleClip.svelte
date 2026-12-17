@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { usesTimelineSelection } from '$lib/editor/selection/textSelection.svelte';
+	import {
+		isSubtitleLayer,
+		textSelection,
+		usesTimelineSelection
+	} from '$lib/editor/selection/textSelection.svelte';
 	import { editorSignal } from '$lib/editor/session/projectSession';
 	import { selectSubtitle } from '$lib/editor/selection/selection';
 	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
@@ -45,11 +49,9 @@
 	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 	import {
 		getTranscriptReferenceRenderParts,
-		translatedParts,
 		type TranscriptReferenceRenderPart
 	} from '$lib/render/transcriptReferences';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
-	import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
 	import { Quran } from '$lib/classes/quran/Quran';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
@@ -57,14 +59,14 @@
 		clip = $bindable(),
 		track = $bindable(),
 		placement,
-		nextIsSameVerse = false,
-		previousIsSameVerse = false
+		showWords = true,
+		clipIndex = -1
 	}: {
 		clip: TimedSubtitle | PredefinedSubtitleClip;
 		track: Track;
 		placement?: TimelinePlacement;
-		nextIsSameVerse?: boolean;
-		previousIsSameVerse?: boolean;
+		showWords?: boolean;
+		clipIndex?: number;
 	} = $props();
 
 	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
@@ -84,38 +86,13 @@
 		return globalState.getVideoStyle.hasAnyOverrideForClip(clip.id);
 	});
 
-	const visualMergeGroup = $derived.by(() => {
-		if (!isTimedSubtitle(clip) || !clip.isVisuallyMerged()) return null;
-		return (track as SubtitleTrack).getVisualMergeGroupForClipId(clip.id);
-	});
-
-	const visualMergeLabel = $derived(() => {
-		if (!visualMergeGroup) return '';
-		if (visualMergeGroup.mode === 'arabic') return $LL.editor.mergeGroupArabic();
-		if (visualMergeGroup.mode === 'translation') return $LL.editor.mergeGroupTranslation();
-		return $LL.editor.mergeGroupBoth();
-	});
-
-	const isFirstClipInVisualMergeGroup = $derived(() => {
-		const group = visualMergeGroup;
-		if (!group) return false;
-		return group.clips[0]?.id === clip.id;
-	});
-
-	const isLastClipInVisualMergeGroup = $derived(() => {
-		const group = visualMergeGroup;
-		if (!group) return false;
-		return group.clips[group.clips.length - 1]?.id === clip.id;
-	});
-
-	const hasVisualMergeOverrides = $derived(() => {
-		const group = visualMergeGroup;
-		if (!group) return false;
-		return group.clips.some((groupClip) =>
-			globalState.getVideoStyle.hasAnyOverrideForClip(groupClip.id)
-		);
-	});
-
+	const selectedLayer = $derived(textSelection(globalState.currentProject!).layer);
+	const joinedLeft = $derived(
+		clipIndex >= 0 && (track as SubtitleTrack).linked(clipIndex - 1, 'arabic')
+	);
+	const joinedRight = $derived(
+		clipIndex >= 0 && (track as SubtitleTrack).linked(clipIndex, 'arabic')
+	);
 	const isSelected = $derived(() => {
 		return (
 			globalState.getStylesState.isSelected(clip.id) ||
@@ -165,6 +142,7 @@
 		const words = currentClip.alignmentMetadata?.words ?? [];
 		resolvedWbwLabels = [];
 		if (
+			!showWords ||
 			!(currentClip instanceof SubtitleClip) ||
 			words.every((word, index) => getTimelineWbwWordLabel(currentClip, word, index))
 		)
@@ -433,10 +411,10 @@
 	 * @returns {Promise<void>}
 	 */
 	async function unmergeVisualGroupFromContextMenu(): Promise<void> {
-		if (!isTimedSubtitle(clip) || !clip.visualMergeGroupId) return;
+		if (!isTimedSubtitle(clip) || !clip.visualMerges.arabic) return;
 
 		await tick();
-		(track as SubtitleTrack).unmergeVisualGroup(clip.visualMergeGroupId);
+		(track as SubtitleTrack).unmergeVisualGroup(clip.visualMerges.arabic);
 		globalState.updateVideoPreviewUI();
 	}
 
@@ -473,7 +451,11 @@
 	data-subtitle-id={clip.id}
 	data-timeline-selectable-clip
 	data-edit-clip={clip.id}
-	data-active-item={isTimelineClipSelected(track, clip.id) || undefined}
+	data-active-item={(isTimelineClipSelected(track, clip.id) &&
+		(!selectedLayer ||
+			selectedLayer === 'arabic' ||
+			!isSubtitleLayer(globalState.currentProject!, selectedLayer))) ||
+		undefined}
 	class:touch-none={isTimelineClipSelected(track, clip.id)}
 	data-timeline-menu
 	data-resizing-without-shift={isResizing}
@@ -484,14 +466,10 @@
 		? canonicalizePredefinedSubtitleType(clip.predefinedSubtitleType)
 		: undefined}
 	class={'absolute inset-0 z-10 border border-[var(--timeline-subtitle-clip-border)] bg-[var(--timeline-subtitle-clip-color)] rounded-md group overflow-visible duration-200 ' +
-		(isSelected()
-			? visualMergeGroup
-				? ' bg-[var(--subtitle-selection-bg)]! '
-				: ' bg-[var(--subtitle-selection-bg)]! border-[var(--subtitle-selection-border)]! '
-			: '') +
-		(visualMergeGroup ? ' visual-merged ' : '') +
-		(visualMergeGroup && isFirstClipInVisualMergeGroup() ? ' visual-merged-first ' : '') +
-		(visualMergeGroup && isLastClipInVisualMergeGroup() ? ' visual-merged-last ' : '') +
+		' caption ' +
+		(isSelected() ? ' active ' : '') +
+		(joinedLeft ? ' joined-left ' : '') +
+		(joinedRight ? ' joined-right ' : '') +
 		fullReviewClass +
 		(globalState.currentProject!.projectEditorState.currentTab === 'Style' ||
 		globalState.currentProject!.projectEditorState.currentTab === 'Video editor'
@@ -514,7 +492,7 @@
 	{#if clip.audioClipId != null}<span
 			class="absolute top-0 left-2 material-icons-outlined text-xs! pointer-events-none">link</span
 		>{/if}
-	{#if !isResizing}
+	{#if !isResizing && showWords}
 		{#if realignStatus === 'computing'}
 			<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden">
 				<div class="wbw-bar-spinner">
@@ -539,21 +517,12 @@
 	{/if}
 
 	<div class="absolute top-0.5 left-0.5 z-20 flex items-center gap-1">
-		{#if (visualMergeGroup && isFirstClipInVisualMergeGroup() && hasVisualMergeOverrides()) || (!visualMergeGroup && hasOverrides())}
+		{#if hasOverrides()}
 			<span
 				class="material-icons-outlined text-[10px] opacity-80"
 				title={$LL.editor.subtitleIndividualStyles()}
 			>
 				auto_fix_high
-			</span>
-		{/if}
-
-		{#if visualMergeGroup && isFirstClipInVisualMergeGroup()}
-			<span
-				class="material-icons-outlined text-[13px] opacity-90 text-emerald-100"
-				title={visualMergeLabel()}
-			>
-				link
 			</span>
 		{/if}
 	</div>
@@ -572,32 +541,6 @@
 						true
 					)}{:else}{clip.text}{/if}
 			</p>
-
-			{#if Object.keys(clip.translations).length > 0}
-				<div class="w-full flex flex-col items-center gap-0.5 -mt-1">
-					{#each Object.entries(clip.translations) as [lang, translation] (lang)}
-						{@const parts =
-							clip instanceof SpeechClip && translation instanceof SpeechTranslation
-								? translatedParts(globalState.getProjectTranslation, clip, lang, translation)
-								: null}
-						<p
-							dir="auto"
-							class="text-[11px] sm:text-[12px] truncate w-full font-medium mx-auto my-auto text-center italic"
-							class:text-[var(--text-secondary)]={!isSelected()}
-							class:text-[var(--text-on-selection)]={isSelected()}
-							title={parts
-								? parts.map((part) => part.text).join('')
-								: 'text' in translation
-									? translation.text
-									: ''}
-						>
-							{#if parts}{@render transcriptParts(
-									parts
-								)}{:else if 'text' in translation}{translation.text}{/if}
-						</p>
-					{/each}
-				</div>
-			{/if}
 		</div>
 	</div>
 
@@ -614,20 +557,6 @@
 		class="timeline-grip touch-none h-full w-1 right-0 cursor-w-resize absolute top-0 bottom-0 z-10"
 		onpointerdown={(e) => resize(e, 'end')}
 	></div>
-
-	<!-- Indicateur de verset -->
-	<div class="absolute -bottom-1 left-0 right-0 h-[20px] flex items-center">
-		<!-- Début du verset (si le précédent n'est pas le même verset) -->
-		{#if !previousIsSameVerse}
-			<div class="verse-indicator-start"></div>
-		{/if}
-		<!-- Ligne du milieu -->
-		<div class="flex-1 -mx-0.5 mb-1 h-[4px] bg-black/40"></div>
-		<!-- Fin du verset (si le suivant n'est pas le même verset) -->
-		{#if !nextIsSameVerse}
-			<div class="verse-indicator-end"></div>
-		{/if}
-	</div>
 </div>
 
 {#if menuRequested}
@@ -665,7 +594,7 @@
 				</div></Item
 			>
 		{/if}
-		{#if clip.type === 'Subtitle' && visualMergeGroup}
+		{#if joinedLeft || joinedRight}
 			<Item onclick={unmergeVisualGroupFromContextMenu}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">link_off</span
@@ -782,25 +711,6 @@
 		border-bottom-color: var(--timeline-subtitle-clip-border);
 	}
 
-	/* Formes pour l'indicateur de verset sans clip-path pour eviter les soucis de stacking */
-	.verse-indicator-start {
-		width: 0;
-		height: 0;
-		border-top: 6px solid transparent;
-		border-bottom: 6px solid transparent;
-		border-left: 12px solid rgba(0, 0, 0, 0.4);
-		margin-bottom: 3px;
-	}
-
-	.verse-indicator-end {
-		width: 0;
-		height: 0;
-		border-top: 6px solid transparent;
-		border-bottom: 6px solid transparent;
-		border-right: 12px solid rgba(0, 0, 0, 0.4);
-		margin-bottom: 3px;
-	}
-
 	.ai-low-confidence {
 		background-color: rgba(230, 195, 60, 0.35) !important;
 		border-color: rgba(230, 195, 60, 0.6) !important;
@@ -819,47 +729,6 @@
 	.ai-too-long {
 		background-color: rgba(244, 63, 94, 0.32) !important;
 		border-color: rgba(251, 113, 133, 0.82) !important;
-	}
-
-	.visual-merged {
-		border-radius: 0 !important;
-		border-top-width: 2px !important;
-		border-bottom-width: 2px !important;
-		border-left-color: transparent !important;
-		border-right-color: transparent !important;
-		border-top-color: color-mix(
-			in srgb,
-			var(--timeline-subtitle-clip-border) 100%,
-			black
-		) !important;
-		border-bottom-color: color-mix(
-			in srgb,
-			var(--timeline-subtitle-clip-border) 100%,
-			black
-		) !important;
-		box-shadow: inset 0 -8px 0 rgba(16, 185, 129, 0.2);
-	}
-
-	.visual-merged-first {
-		border-left-width: 2px !important;
-		border-left-color: color-mix(
-			in srgb,
-			var(--timeline-subtitle-clip-border) 100%,
-			black
-		) !important;
-		border-top-left-radius: 0.375rem !important;
-		border-bottom-left-radius: 0.375rem !important;
-	}
-
-	.visual-merged-last {
-		border-right-width: 2px !important;
-		border-right-color: color-mix(
-			in srgb,
-			var(--timeline-subtitle-clip-border) 100%,
-			black
-		) !important;
-		border-top-right-radius: 0.375rem !important;
-		border-bottom-right-radius: 0.375rem !important;
 	}
 
 	.review-band {

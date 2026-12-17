@@ -96,7 +96,7 @@ export async function detectSubtitleCorrections(
 				Boolean(clip.text.trim()) &&
 				clip.parts.length === 1 &&
 				clip.parts[0].type === 'text' &&
-				!clip.visualMergeGroupId &&
+				!clip.isVisuallyMerged() &&
 				!clip.parts[0].inlineStyleRuns?.length &&
 				!Object.values(clip.translations).some((translation) =>
 					Object.values(translation.parts).some(

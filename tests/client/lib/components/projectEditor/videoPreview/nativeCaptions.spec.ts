@@ -380,8 +380,7 @@ test.each(['Uthmani', 'Tajweed'])(
 		);
 		project.content.videoStyle.styles.push(new StylesData('fr'));
 		for (const [i, clip] of clips.entries()) {
-			clip.visualMergeGroupId = 'test';
-			clip.visualMergeMode = 'arabic';
+			clip.setVisualMerge('test', 'arabic');
 			clip.isLastWordsOfVerse = true;
 			clip.translations.fr = new VerseTranslation(['Au nom', 'Louange'][i], 'reviewed');
 		}
@@ -537,4 +536,38 @@ test('projects real word alignment for an animated marker independently of WBW s
 	const [first, second] = nativeCaptions(project);
 	expect(first.rows.find((r) => r.id === 'arabic')?.times).toEqual([[10, 120]]);
 	expect(second.rows.find((r) => r.id === 'arabic')?.times).toBeUndefined();
+});
+
+test('projects overlapping source and edition ranges identically for preview and export', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const track = project.content.timeline.getRecitationTrack();
+	const clips = track.clips as SubtitleClip[];
+	clips.push(new SubtitleClip(300, 450, 1, 3, 0, 0, 'الرحمن', [], false, true, {}));
+	for (const id of ['fr', 'en']) {
+		project.content.projectTranslation.addedTranslationEditions.push(
+			new Edition(id, id, id, id, 'ltr', '', '', '', '')
+		);
+		project.content.videoStyle.styles.push(new StylesData(id));
+		for (const [i, clip] of clips.entries()) {
+			clip.isLastWordsOfVerse = true;
+			clip.translations[id] = new VerseTranslation(id + i, 'reviewed');
+		}
+	}
+	track.applyVisualMerge(clips.slice(0, 2), 'arabic');
+	track.applyVisualMerge(clips.slice(1), 'fr');
+	const scene = nativeCaptions(project, 60)[1];
+	expect(nativeCaptions(project, 60, [170, 171])).toEqual([scene]);
+	for (const [id, start, end] of [
+		['arabic', 0, 300],
+		['fr', 150, 450],
+		['en', 150, 300]
+	] as const)
+		expect(scene.rows.find((row) => row.id === id)?.ranges).toEqual([[start, end]]);
+	expect(
+		scene.rows
+			.find((row) => row.id === 'fr')
+			?.runs.map((r) => r.text)
+			.join('')
+	).toContain('fr2');
 });

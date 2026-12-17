@@ -9,7 +9,7 @@ import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte'
 import Exporter from '$lib/services/export/Exporter';
 import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
 import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
-import { page } from '@vitest/browser/context';
+import { page, userEvent } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -422,8 +422,7 @@ it('keeps the dragged interval and uses the visual merge only on its target', as
 	expect(getAnimation(scope, 1)?.duration).toBe(750);
 	first.endTime = second.startTime = 2000;
 	for (const clip of [first, second]) {
-		clip.visualMergeGroupId = 'test';
-		clip.visualMergeMode = 'translation';
+		clip.setVisualMerge('test', project.content.videoStyle.styles[2].target);
 	}
 	const translation = project.content.videoStyle.styles[2].target;
 	applyAnimation(animationScope(project, translation), 0, { variant: 0, duration: 750 });
@@ -748,6 +747,26 @@ it.each([
 			expect.arrayContaining(['arabic', 'arabic-quran', 'arabic-citation', lang.name])
 		);
 		if (width === 1440) {
+			const track = globalState.getSpeechTrack;
+			expect(track.addTranscript('Second', 6000, 3000)).toBe(true);
+			expect(track.addTranscript('Third', 9000, 6000)).toBe(true);
+			await tick();
+			expect(editor.container.querySelector('.verse')).toBeNull();
+			const edges = editor.container.querySelectorAll<HTMLButtonElement>(
+				'[data-kind="translation"] .timeline-quick-merge-button'
+			);
+			expect(edges).toHaveLength(2);
+			edges[1].click();
+			editor.container
+				.querySelector<HTMLButtonElement>('[data-kind="Subtitle"] .timeline-quick-merge-button')!
+				.click();
+			await tick();
+			const restored = decodeProject(encodeProject(project)).content.timeline.getSubtitleTrack();
+			expect(restored.linked(1, lang.name)).toBe(true);
+			expect(restored.linked(0, lang.name)).toBe(false);
+			expect(restored.linked(0, 'arabic')).toBe(true);
+			for (let i = 0; i < 4; i++) expect(history.undo()).toBe(true);
+			expect(track.clips).toHaveLength(1);
 			selectPreviewLayer(project, 'arabic', clip.startTime);
 			globalState.getTimelineState.cursorPosition = clip.startTime;
 			buttons[4].click();
@@ -845,3 +864,100 @@ it.each([
 	},
 	20000
 );
+
+it('joins overlapping desktop lanes and reopens their independent boundaries', async () => {
+	await page.viewport(1440, 960);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = await (await fetch('/tutorial/1774428451900961.json')).json();
+	const catalog = data.content.projectTranslation;
+	const [en] = catalog.addedTranslationEditions;
+	const fr = 'qc-fr-hamidullah';
+	catalog.addedTranslationEditions.push({
+		...en,
+		name: fr,
+		key: fr,
+		language: 'French',
+		author: 'Muhammad Hamidullah'
+	});
+	catalog.versesTranslations[fr] = structuredClone(catalog.versesTranslations[en.name]);
+	for (const clip of data.content.timeline.tracks[1].clips)
+		clip.translations[fr] = structuredClone(clip.translations[en.name]);
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.onboardingGuideDismissed = true;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	const track = project.content.timeline.getRecitationTrack();
+	const [a, b, c] = track.clips as SubtitleClip[];
+	a.startTime = 0;
+	a.endTime = b.startTime = 1000;
+	b.endTime = c.startTime = 2000;
+	c.endTime = 3000;
+	state.timeline.zoom = 100;
+	globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight = 55;
+	const { container } = render(ProjectEditor);
+	container.style.height = 'calc(100vh - 40px)';
+	const history = getProjectSession(project).history;
+	await expect
+		.poll(() => container.querySelectorAll('.timeline-quick-merge-button').length)
+		.toBeGreaterThanOrEqual(6);
+	expect(
+		container.querySelector('[data-lane="translation:qc-fr-hamidullah"] strong')?.textContent
+	).toBe('Muhammad Hamidullah');
+	const source = container.querySelector<HTMLButtonElement>(
+		'[data-kind="Subtitle"] .timeline-quick-merge-button'
+	)!;
+	await userEvent.hover(source);
+	expect(getComputedStyle(source).opacity).toBe('1');
+	await userEvent.click(source);
+	await tick();
+	const french = container.querySelectorAll<HTMLButtonElement>(
+		'[data-lane="translation:qc-fr-hamidullah"] .timeline-quick-merge-button'
+	)[1];
+	await userEvent.click(french);
+	await tick();
+	expect(track.linked(0, 'arabic')).toBe(true);
+	expect(track.linked(1, fr)).toBe(true);
+	expect(track.linked(1, en.name)).toBe(false);
+	expect(history.undo()).toBe(true);
+	expect(track.linked(1, fr)).toBe(false);
+	expect(history.redo()).toBe(true);
+	const reopened = decodeProject(encodeProject(project)).content.timeline.getRecitationTrack();
+	expect(reopened.linked(0, 'arabic')).toBe(true);
+	expect(reopened.linked(1, fr)).toBe(true);
+	expect(reopened.linked(0, fr)).toBe(false);
+	expect(reopened.linked(1, en.name)).toBe(false);
+	container.querySelectorAll<HTMLButtonElement>('.verse')[1].click();
+	expect(state.timeline.cursorPosition).toBe(1000);
+	await tick();
+	const grip = container.querySelector<HTMLButtonElement>('.header-resize')!;
+	const header = container.querySelector<HTMLElement>('.ruler-header-spacer')!;
+	globalState.settings!.persistentUiState.projectEditorLayout.timelineHeaderWidth = 315;
+	await tick();
+	expect(header.offsetWidth).toBe(315);
+	await userEvent.dblClick(grip);
+	expect(header.offsetWidth).toBe(246);
+	const toggles = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]');
+	await userEvent.click(toggles[1]);
+	expect(container.querySelector('.verse')).toBeNull();
+	await userEvent.click(toggles[3]);
+	expect(source.classList.contains('pinned')).toBe(true);
+	await userEvent.click(source);
+	expect(track.linked(0, 'arabic')).toBe(false);
+	expect(track.linked(1, fr)).toBe(true);
+	await userEvent.click(toggles[1]);
+	track.clips = [
+		new SubtitleClip(0, 999, 1, 1, 0, 1, 'A', [], false, false),
+		new SubtitleClip(1000, 2000, 1, 1, 2, 3, 'B', [], false, true),
+		new SubtitleClip(2000, 3000, 1, 1, 0, 1, 'A', [], false, false),
+		new SubtitleClip(3200, 4000, 1, 1, 2, 3, 'B', [], false, true),
+		new SubtitleClip(4000, 5000, 2, 1, 0, 1, 'C', [], true, true)
+	];
+	await tick();
+	const verses = Array.from(container.querySelectorAll<HTMLButtonElement>('.verse'));
+	expect(verses.map((v) => v.ariaLabel)).toEqual(['1:1', '1:1', '1:1', '2:1']);
+	expect(verses[0].offsetWidth).toBe(200);
+	expect(verses[0].title).toContain('2');
+	expect(verses[2].offsetLeft - verses[1].offsetLeft).toBe(120);
+});

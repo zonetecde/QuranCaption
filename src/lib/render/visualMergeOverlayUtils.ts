@@ -3,23 +3,6 @@ import {
 	VerseTranslation,
 	type TranslationInlineStyleRun
 } from '$lib/classes/translations/Translation.svelte';
-import type { VisualMergeGroup } from '$lib/classes/timeline/tracks';
-
-/**
- * Indique si une cible de rendu utilise le fusion visuelle active.
- * @param {VisualMergeGroup | null} mergedGroup Groupe fusion actif.
- * @param {string} target Cible (`arabic` ou édition de traduction).
- * @returns {boolean} `true` si la cible est fusionnée.
- */
-export function isVisualMergeTargetMerged(
-	mergedGroup: Pick<VisualMergeGroup, 'mode'> | null,
-	target: string
-): boolean {
-	if (!mergedGroup) return false;
-	if (target === 'arabic') return mergedGroup.mode === 'arabic' || mergedGroup.mode === 'both';
-	return mergedGroup.mode === 'translation' || mergedGroup.mode === 'both';
-}
-
 /**
  * Tronque des exécutions inline après suppression d'un préfixe de mots.
  * @param {TranslationInlineStyleRun[] | null | undefined} runs Exécutions à ajuster.

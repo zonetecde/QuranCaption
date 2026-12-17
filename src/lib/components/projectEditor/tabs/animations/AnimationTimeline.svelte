@@ -8,7 +8,6 @@
 		type Interval
 	} from '$lib/editor/styles/animationTiming';
 	import { decorationRanges, verseRange } from '$lib/render/nativeDecorations';
-	import { isVisualMergeTargetMerged } from '$lib/render/visualMergeOverlayUtils';
 	import { ayahRanges, subtitleTiming } from '$lib/render/nativeCaptions';
 	import type { Snippet } from 'svelte';
 	import { getAnimation, updateAnimation } from '$lib/editor/styles/animations';
@@ -75,11 +74,7 @@
 				? current
 				: track.getClipById(scope.clips[0]);
 		if (!clip) return { range: [0, 0] };
-		const group =
-			'visualMergeGroupId' in clip && clip.visualMergeGroupId
-				? track.getVisualMergeGroupForClipId(clip.id)
-				: null;
-		const merged = isVisualMergeTargetMerged(group, layer) ? group : null;
+		const merged = track.getVisualMergeGroupForClipId(clip.id, layer);
 		return { ...subtitleTiming(clip, ayahs, merged), clipId: merged?.firstClip.id ?? clip.id };
 	});
 	let drag = $state.raw<{

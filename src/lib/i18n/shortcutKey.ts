@@ -162,6 +162,12 @@ export function actionLabel(id: string): string {
 			editorLabels[id as keyof typeof editorLabels]
 		]();
 	switch (id) {
+		case 'TOGGLE_VERSE_RULER':
+			return t.export.versesColumn();
+		case 'TOGGLE_WORD_TIMINGS':
+			return t.settings.resources.wbw();
+		case 'PIN_MERGE_CONTROLS':
+			return t.editor.visualMerge();
 		case 'SEARCH':
 			return t.home.searchProject();
 		case 'SETTINGS':

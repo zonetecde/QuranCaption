@@ -8,8 +8,7 @@ import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
 	AssetClip,
 	PredefinedSubtitleClip,
-	SubtitleClip,
-	type VisualMergeMode
+	SubtitleClip
 } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Duration } from '$lib/classes/timeline/Duration';
 import { SourceType, TrackType } from '$lib/classes/enums';
@@ -85,8 +84,7 @@ type HifzPlacement = {
 	startMs: number;
 	endMs: number;
 	repetition: number;
-	visualMergeGroupId?: string;
-	visualMergeMode?: VisualMergeMode;
+	visualMerges?: Record<string, string>;
 };
 
 export type HifzPlanTemplateInput = {
@@ -101,8 +99,7 @@ export type HifzPlanTemplateInput = {
 	isLastWordsOfVerse?: boolean;
 	hasWbwTimestamps?: boolean;
 	repeat?: boolean;
-	visualMergeGroupId?: string | null;
-	visualMergeMode?: VisualMergeMode | null;
+	visualMerges?: Record<string, string>;
 };
 
 type HifzPlanGroup = {
@@ -111,8 +108,7 @@ type HifzPlanGroup = {
 	endMs: number;
 	repeatCount: number;
 	isRepeatable: boolean;
-	visualMergeGroupId?: string;
-	visualMergeMode?: VisualMergeMode;
+	preserveMerges?: boolean;
 };
 
 /**
@@ -238,34 +234,20 @@ function getPreservedVisualMergeIndices(
 	templates: HifzPlanTemplateInput[],
 	startIndex: number
 ): number[] {
-	// On ne preserve un merge qu'en partant de son premier clip pour eviter les demi-groupes.
-	const template = templates[startIndex];
-	if (template?.kind !== 'subtitle' || !template.visualMergeGroupId || !template.visualMergeMode) {
-		return [];
+	// Une répétition doit contenir toutes les liaisons chevauchantes.
+	/** @param {number} i Segment droit. @returns {boolean} Jonction sur au moins un calque. */
+	function linked(i: number): boolean {
+		const a = templates[i - 1],
+			b = templates[i];
+		return (
+			a?.kind === 'subtitle' &&
+			b?.kind === 'subtitle' &&
+			Object.entries(a.visualMerges ?? {}).some(([id, key]) => b.visualMerges?.[id] === key)
+		);
 	}
-
-	const previousTemplate = templates[startIndex - 1];
-	if (
-		previousTemplate?.kind === 'subtitle' &&
-		previousTemplate.visualMergeGroupId === template.visualMergeGroupId &&
-		previousTemplate.visualMergeMode === template.visualMergeMode
-	) {
-		return [];
-	}
-
-	const indices: number[] = [];
-	for (let index = startIndex; index < templates.length; index += 1) {
-		const candidate = templates[index];
-		if (
-			candidate.kind !== 'subtitle' ||
-			candidate.visualMergeGroupId !== template.visualMergeGroupId ||
-			candidate.visualMergeMode !== template.visualMergeMode
-		) {
-			break;
-		}
-		indices.push(index);
-	}
-
+	if (linked(startIndex)) return [];
+	const indices = [startIndex];
+	for (let i = startIndex + 1; linked(i); i++) indices.push(i);
 	return indices.length > 1 ? indices : [];
 }
 
@@ -346,8 +328,7 @@ function buildHifzPlanGroups(
 				),
 				repeatCount: isRepeatable ? safeRepeatCount : 1,
 				isRepeatable,
-				visualMergeGroupId: template.visualMergeGroupId ?? undefined,
-				visualMergeMode: template.visualMergeMode ?? undefined
+				preserveMerges: true
 			});
 			index = mergeIndices[mergeIndices.length - 1];
 			continue;
@@ -596,17 +577,11 @@ export function buildHifzRepetitionPlan(
 			const normalizedStartMs = Math.max(0, Math.round(template.originalStartMs));
 			const repeatedBlockStartMs = cursorMs;
 			const repeatedBlockEndMs = repeatedBlockStartMs + repeatsWithSilenceDurationMs;
-			const visualMergeGroupId = group.visualMergeGroupId
-				? `hifz-${group.visualMergeGroupId}-1-${repeatedBlockStartMs}`
-				: undefined;
 			placements.push({
 				sourceIndex,
 				startMs: repeatedBlockStartMs + (normalizedStartMs - group.startMs),
 				endMs: repeatedBlockEndMs,
-				repetition: 1,
-				...(visualMergeGroupId && group.visualMergeMode
-					? { visualMergeGroupId, visualMergeMode: group.visualMergeMode }
-					: {})
+				repetition: 1
 			});
 			cursorMs = repeatedBlockEndMs;
 			continue;
@@ -615,9 +590,6 @@ export function buildHifzRepetitionPlan(
 		for (let repetition = 1; repetition <= group.repeatCount; repetition += 1) {
 			const repetitionPlacementStartIndex = placements.length;
 			const repeatedBlockStartMs = cursorMs;
-			const visualMergeGroupId = group.visualMergeGroupId
-				? `hifz-${group.visualMergeGroupId}-${repetition}-${repeatedBlockStartMs}`
-				: undefined;
 			for (const sourceIndex of group.templateIndices) {
 				const template = templates[sourceIndex];
 				const normalizedStartMs = Math.max(0, Math.round(template.originalStartMs));
@@ -627,9 +599,14 @@ export function buildHifzRepetitionPlan(
 					startMs: repeatedBlockStartMs + (normalizedStartMs - group.startMs),
 					endMs: repeatedBlockStartMs + (normalizedEndMs - group.startMs),
 					repetition,
-					...(visualMergeGroupId && group.visualMergeMode
-						? { visualMergeGroupId, visualMergeMode: group.visualMergeMode }
-						: {})
+					...(group.preserveMerges && {
+						visualMerges: Object.fromEntries(
+							Object.entries(template.visualMerges ?? {}).map(([id, key]) => [
+								id,
+								'hifz-' + key + '-' + repetition + '-' + repeatedBlockStartMs
+							])
+						)
+					})
 				});
 			}
 			// Le curseur suit exactement l'audio et les deux types de pauses configures.
@@ -816,8 +793,7 @@ function buildHifzPlanTemplatesFromClips(
 					isLastWordsOfVerse: clip.isLastWordsOfVerse,
 					hasWbwTimestamps: (clip.alignmentMetadata?.words.length ?? 0) > 0,
 					repeat: repeatedSourceIds ? repeatedSourceIds.has(clip.id) : true,
-					visualMergeGroupId: clip.visualMergeGroupId,
-					visualMergeMode: clip.visualMergeMode
+					visualMerges: clip.visualMerges
 				}
 			: {
 					kind: 'predefined',
@@ -868,16 +844,14 @@ function clonePredefinedClipForHifz(
  * @param {HifzSourceSubtitleClip} clip Clip source.
  * @param {number} startMs Nouveau debut.
  * @param {number} endMs Nouvelle fin.
- * @param {string | undefined} visualMergeGroupId Identifiant de merge a appliquer au clone.
- * @param {VisualMergeMode | undefined} visualMergeMode Mode de merge a appliquer au clone.
+ * @param {Record<string,string>} visualMerges Groupes par piste.
  * @returns {HifzSourceSubtitleClip} Clip clone et detache du clip source.
  */
 function cloneHifzSubtitleClip(
 	clip: HifzSourceSubtitleClip,
 	startMs: number,
 	endMs: number,
-	visualMergeGroupId?: string,
-	visualMergeMode?: VisualMergeMode
+	visualMerges?: Record<string, string>
 ): HifzSourceSubtitleClip {
 	// Les predefined ne participent pas au merge visuel Quran.
 	if (clip instanceof PredefinedSubtitleClip) {
@@ -885,8 +859,7 @@ function cloneHifzSubtitleClip(
 	}
 
 	const clonedClip = clip.cloneWithTimes(startMs, endMs);
-	clonedClip.visualMergeGroupId = visualMergeGroupId ?? null;
-	clonedClip.visualMergeMode = visualMergeMode ?? null;
+	clonedClip.visualMerges = visualMerges ?? {};
 	if (clonedClip.alignmentMetadata) {
 		clonedClip.alignmentMetadata = {
 			...clonedClip.alignmentMetadata,
@@ -1001,8 +974,7 @@ export async function applyHifzRepetitionToProject(
 					sourceClip,
 					placement.startMs,
 					placement.endMs,
-					placement.visualMergeGroupId,
-					placement.visualMergeMode
+					placement.visualMerges
 				);
 			})
 			.filter((clip): clip is HifzSourceSubtitleClip => !!clip)

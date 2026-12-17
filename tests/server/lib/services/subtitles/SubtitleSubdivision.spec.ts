@@ -139,11 +139,11 @@ it('applies a headless batch without joining the visible project gesture', async
 	globalState.currentProject = other;
 	visible.begin('rename');
 	other.detail.name = 'Edited';
-	clip.setVisualMerge('group', 'both');
+	clip.setVisualMerge('group', 'arabic');
 	expect(await run()).toBe(3);
-	expect(clip.visualMergeGroupId).toBeNull();
+	expect(clip.visualMerges.arabic).toBeUndefined();
 	expect(history.undo()).toBe(true);
-	expect(clip.visualMergeGroupId).toBe('group');
+	expect(clip.visualMerges.arabic).toBe('group');
 	expect(visible.inTransaction).toBe(true);
 	visible.commit();
 	expect(other.detail.name).toBe('Edited');

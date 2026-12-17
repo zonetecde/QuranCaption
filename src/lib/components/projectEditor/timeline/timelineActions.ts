@@ -183,8 +183,13 @@ export function handleQuickMergeAtCursor(timelineTracksDiv: HTMLElement | null):
 	const currentClip = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
 	if (!isTimedSubtitle(currentClip)) return;
 
+	const lane = timelineTracksDiv.dataset.selectedLane;
 	const buttons = Array.from(
-		timelineTracksDiv.querySelectorAll<HTMLButtonElement>('.timeline-quick-merge-button')
+		timelineTracksDiv.querySelectorAll<HTMLButtonElement>(
+			lane?.startsWith('translation:')
+				? '[data-lane="' + CSS.escape(lane) + '"] .timeline-quick-merge-button'
+				: '[data-kind="Subtitle"] .timeline-quick-merge-button'
+		)
 	).filter(
 		(button) =>
 			Number(button.dataset.leftClipId) === currentClip.id ||

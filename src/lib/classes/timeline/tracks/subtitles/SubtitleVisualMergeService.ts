@@ -1,4 +1,4 @@
-import { Clip, SubtitleClip, type VisualMergeMode } from '../../clips/Clip.svelte.js';
+import { Clip, SubtitleClip } from '../../clips/Clip.svelte.js';
 
 import type { SpeechClip } from '../../clips/SpeechClip.svelte';
 export type TimedSubtitle = SubtitleClip | SpeechClip;
@@ -10,7 +10,7 @@ export type VisualMergeSelection<T extends TimedSubtitle = SubtitleClip> = {
 
 export type VisualMergeGroup<T extends TimedSubtitle = SubtitleClip> = {
 	groupId: string;
-	mode: VisualMergeMode;
+	target: string;
 	clips: T[];
 	firstClip: T;
 	lastClip: T;
@@ -34,21 +34,20 @@ export class SubtitleVisualMergeService {
 			return null;
 		}
 
-		const clipsWithIndexes = selection
-			.map((clip) => ({
-				clip,
-				index: trackClips.indexOf(clip)
-			}))
-			.sort((left, right) => left.index - right.index);
-
-		if (clipsWithIndexes.some(({ index }) => index === -1)) return null;
-		if (!this.hasConsecutiveClips(clipsWithIndexes)) return null;
-
-		return {
-			clips: clipsWithIndexes.map(({ clip }) => clip),
-			startIndex: clipsWithIndexes[0].index,
-			endIndex: clipsWithIndexes[clipsWithIndexes.length - 1].index
-		};
+		const selected = new Set<Clip>(selection);
+		if (selected.size !== selection.length) return null;
+		const startIndex = trackClips.findIndex((clip) => selected.has(clip));
+		if (startIndex < 0) return null;
+		const endIndex = startIndex + selection.length - 1;
+		if (endIndex >= trackClips.length) return null;
+		for (let index = startIndex + 1; index <= endIndex; index++) {
+			if (
+				!selected.has(trackClips[index]) ||
+				!this.sharesBoundary(trackClips[index - 1], trackClips[index])
+			)
+				return null;
+		}
+		return { clips: trackClips.slice(startIndex, endIndex + 1) as T[], startIndex, endIndex };
 	}
 
 	/**
@@ -65,48 +64,6 @@ export class SubtitleVisualMergeService {
 	}
 
 	/**
-	 * Reconstruit le groupe de fusion visuelle auquel appartient un clip.
-	 * @param {Clip[]} trackClips Clips présents sur la piste.
-	 * @param {number} clipId Identifiant du clip recherché.
-	 * @param {(clip: Clip) => boolean} accepts Type de segment accepté sur cette piste.
-	 * @returns {VisualMergeGroup<T> | null} Groupe valide et contigu, ou `null`.
-	 */
-	static getGroupForClipId<T extends TimedSubtitle>(
-		trackClips: Clip[],
-		clipId: number,
-		accepts: (clip: Clip) => clip is T
-	): VisualMergeGroup<T> | null {
-		const clip = trackClips.find((trackClip) => trackClip.id === clipId);
-		if (!clip || !accepts(clip) || !clip.visualMergeGroupId || !clip.visualMergeMode) {
-			return null;
-		}
-
-		const mergedClips = trackClips
-			.map((trackClip, index) => ({ clip: trackClip, index }))
-			.filter(
-				(entry): entry is { clip: T; index: number } =>
-					accepts(entry.clip) &&
-					entry.clip.visualMergeGroupId === clip.visualMergeGroupId &&
-					entry.clip.visualMergeMode === clip.visualMergeMode
-			);
-
-		if (mergedClips.length <= 1) return null;
-		if (!this.hasConsecutiveClips(mergedClips)) return null;
-
-		const firstClip = mergedClips[0].clip;
-		const lastClip = mergedClips[mergedClips.length - 1].clip;
-		return {
-			groupId: clip.visualMergeGroupId,
-			mode: clip.visualMergeMode,
-			clips: mergedClips.map(({ clip: mergedClip }) => mergedClip),
-			firstClip,
-			lastClip,
-			startTime: firstClip.startTime,
-			endTime: lastClip.endTime
-		};
-	}
-
-	/**
 	 * Vérifie la continuité temporelle avec la convention des bornes inclusives.
 	 * @param {Clip} previous Clip à gauche.
 	 * @param {Clip} next Clip à droite.
@@ -114,20 +71,6 @@ export class SubtitleVisualMergeService {
 	 */
 	static sharesBoundary(previous: Clip, next: Clip): boolean {
 		return next.startTime - previous.endTime <= 1;
-	}
-
-	/**
-	 * Vérifie la continuité des positions sur la piste et l'absence de trou entre les clips.
-	 * @param {{ index: number; clip: Clip }[]} entries Clips triés sur la piste.
-	 * @returns {boolean} Tous les clips se suivent.
-	 */
-	private static hasConsecutiveClips(entries: { index: number; clip: Clip }[]): boolean {
-		return entries.every(({ index, clip }, i) => {
-			const previous = entries[i - 1];
-			return (
-				!previous || (index === previous.index + 1 && this.sharesBoundary(previous.clip, clip))
-			);
-		});
 	}
 
 	/**

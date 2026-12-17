@@ -3,7 +3,7 @@ import {
 	editionText
 } from '$lib/services/translations/translationCatalog.svelte';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
-import type { SpeechClip } from '../timeline/clips/SpeechClip.svelte';
+import { isTimedSubtitle, type SpeechClip } from '../timeline/clips/SpeechClip.svelte';
 import {
 	isCompleteQuranOnlySubtitle,
 	type SpeechPart,
@@ -648,6 +648,7 @@ export class ProjectTranslation extends SerializableBase {
 			// Supprime les traductions de l'édition dans tous les clips traduisibles.
 			for (const subtitle of project.content.timeline.getSubtitleTrack().clips) {
 				if (!(subtitle instanceof ClipWithTranslation)) continue;
+				if (isTimedSubtitle(subtitle)) delete subtitle.visualMerges[edition.name];
 				if (subtitle.translations[edition.name]) {
 					delete subtitle.translations[edition.name];
 				}

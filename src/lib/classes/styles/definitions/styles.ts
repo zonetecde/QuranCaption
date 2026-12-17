@@ -1,3 +1,4 @@
+import { animationProperties } from './animations';
 import type { CategoryDefinition } from './types';
 import { textDefaults } from '../textProperties';
 
@@ -773,7 +774,8 @@ export default [
 			textDefaults['anchor-y'],
 			textDefaults['fit-text-to-box'],
 			textDefaults['fade-in'],
-			textDefaults['fade-out']
+			textDefaults['fade-out'],
+			...animationProperties
 		]
 	},
 	{

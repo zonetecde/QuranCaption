@@ -1,3 +1,6 @@
+import { animationScope, getAnimation } from '$lib/editor/styles/animations';
+import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
+import { selectPreviewLayer } from '$lib/editor/selection/textSelection.svelte';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import '../../../../../src/app.css';
 import { Edition } from '$lib/classes/translations/Edition';
@@ -24,6 +27,7 @@ import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { globalState } from '$lib/runes/globalState.svelte';
 import ExportFileService from '$lib/services/export/ExportFileService';
 import ExportService from '$lib/services/export/ExportService';
+import { QPCFontProvider } from '$lib/services/styles/FontProvider';
 import { ProjectService } from '$lib/services/project/ProjectService';
 
 const disk = vi.hoisted(() => new Map<string, string>());
@@ -52,9 +56,18 @@ vi.mock('@tauri-apps/api/path', async (load) => ({
 }));
 vi.mock('@tauri-apps/api/core', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/core')>()),
-	invoke: vi.fn(async (command: string) =>
-		command === 'get_audio_waveform' ? [0, 0.5, 0] : undefined
-	),
+	invoke: vi.fn(async (command: string, args?: { id: string; name: string }) => {
+		if (command === 'resource_list') return { qpc2: { item: { version: '2' } } };
+		if (command === 'resource_catalog') return { items: [], synced: 1 };
+		if (command === 'resource_read' && args?.id === 'qpc2') {
+			const data =
+				args.name === 'qpc-v2.json'
+					? await import('../../../../../resources/qpc2/qpc-v2.json?raw')
+					: await import('../../../../../resources/qpc2/verse-mapping.json?raw');
+			return new TextEncoder().encode(data.default).buffer;
+		}
+		if (command === 'get_audio_waveform') return [0, 0.5, 0];
+	}),
 	convertFileSrc: () => 'about:blank'
 }));
 vi.mock('@tauri-apps/api/event', async (load) => ({
@@ -110,7 +123,165 @@ async function prepareEditor() {
 	const output = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.srt');
 	return output;
 }
-it('edits one V4 project across five tabs, reopens it and exports Arabic and translated SRT', async () => {
+it('previews without edits, adjusts timing and keeps the selected layer across Style and Animations', async () => {
+	await page.viewport(1100, 700);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	globalState.currentProject = project;
+	project.projectEditorState.onboardingGuideDismissed = true;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const history = getProjectSession(project).history;
+	const editor = render(ProjectEditor);
+	editor.container.style.height = 'calc(100vh - 40px)';
+	const tabs = editor.container.querySelectorAll<HTMLButtonElement>('.tab-button');
+	tabs[4].click();
+	await tick();
+	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	expect(nav.length).toBe(5);
+	nav[0].click();
+	await tick();
+	const combos = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	expect(combos.length).toBeGreaterThanOrEqual(14);
+	combos[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => !!effectPreview.value).toBe(true);
+	combos[0].dispatchEvent(new PointerEvent('pointerleave'));
+	expect(effectPreview.value).toBeUndefined();
+	expect(combos[0].querySelector('img')?.src).toContain('mix-0-ar.jpg');
+	const hoverToggle = editor.container.querySelector<HTMLButtonElement>(
+		'.library header button[aria-pressed]'
+	)!;
+	hoverToggle.click();
+	await tick();
+	combos[0].click();
+	await tick();
+	const confirmation = editor.container.querySelector<HTMLDialogElement>('.library dialog[open]')!;
+	expect(confirmation.matches(':modal')).toBe(true);
+	const preview = confirmation.querySelector<HTMLButtonElement>(
+		'div:last-child button:first-child'
+	)!;
+	preview.dispatchEvent(new PointerEvent('pointerenter'));
+	expect(effectPreview.value).toBeUndefined();
+	preview.click();
+	expect(effectPreview.value).toBeDefined();
+	confirmation.dispatchEvent(new Event('cancel'));
+	await tick();
+	expect(editor.container.querySelector('.library dialog')).toBeNull();
+	expect(effectPreview.value).toBeUndefined();
+	hoverToggle.click();
+	combos[0].click();
+	await tick();
+	const scope = animationScope(project, 'arabic');
+	expect(getAnimation(scope, 0)).toBeUndefined();
+	expect(history.canUndo).toBe(false);
+	editor.container
+		.querySelector<HTMLButtonElement>('.library dialog[open] div:last-child button:last-child')!
+		.click();
+	await tick();
+	expect(editor.container.querySelector('.library dialog')).toBeNull();
+	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	expect(getAnimation(scope, 1)?.variant).toBe(2);
+	expect(editor.container.querySelectorAll('.lane .bar')).toHaveLength(4);
+	const handle = editor.container.querySelector<HTMLButtonElement>('.lane .right')!;
+	vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {});
+	handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 12 }));
+	handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 32 }));
+	handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 32 }));
+	await tick();
+	expect(getAnimation(scope, 0)?.duration).toBeGreaterThan(500);
+	history.undo();
+	expect(getAnimation(scope, 0)?.duration).toBeUndefined();
+	history.undo();
+	expect(getAnimation(scope, 0)).toBeUndefined();
+	expect(getAnimation(scope, 1)).toBeUndefined();
+	history.redo();
+	nav[1].click();
+	await tick();
+	expect(editor.container.querySelectorAll('.library .sample')).toHaveLength(33);
+	for (const family of [0, 1]) {
+		nav[family ? 3 : 1].click();
+		await tick();
+		const cards = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+		cards[0].click();
+		await tick();
+		expect(getAnimation(scope, family)).toEqual({ variant: 0, duration: 0 });
+		expect(cards[0].getAttribute('aria-pressed')).toBe('true');
+		expect(cards[1].getAttribute('aria-pressed')).toBe('false');
+		history.undo();
+		await tick();
+	}
+	nav[2].click();
+	await tick();
+	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[10].click();
+	await tick();
+	const direction = editor.container.querySelector<HTMLSelectElement>(
+		'[data-slot="2"] select:has(option[value="rtl"])'
+	)!;
+	const ping = editor.container.querySelector<HTMLInputElement>(
+		'[data-slot="2"] input[id$="-pingPong"]'
+	)!;
+	const info = ping.closest('.field')!.querySelector<HTMLButtonElement>('.style-info-trigger')!;
+	const tooltip = info.nextElementSibling!;
+	info.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	expect(tooltip.matches(':popover-open')).toBe(true);
+	expect(tooltip.textContent?.trim()).toBeTruthy();
+	info.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+	expect(tooltip.matches(':popover-open')).toBe(false);
+	info.focus();
+	expect(tooltip.matches(':popover-open')).toBe(true);
+	info.click();
+	expect(ping.checked).toBe(false);
+	info.blur();
+	expect(tooltip.matches(':popover-open')).toBe(false);
+	expect(direction.value).toBe('auto');
+	for (const value of ['ltr', 'rtl', 'auto']) {
+		direction.value = value;
+		direction.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(getAnimation(scope, 2)?.reverse).toBe(value === 'auto' ? undefined : value === 'rtl');
+	}
+	nav[1].click();
+	await tick();
+	editor.container.querySelectorAll<HTMLButtonElement>('.scope button')[1].click();
+	await tick();
+	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[7].click();
+	await tick();
+	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
+	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	tabs[3].click();
+	await tick();
+	tabs[4].click();
+	await tick();
+	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
+	editor.container.querySelectorAll<HTMLButtonElement>('.library nav button')[4].click();
+	await tick();
+	editor.container.querySelector<HTMLButtonElement>('.library .sample')!.click();
+	await tick();
+	const panel = editor.container.querySelector<HTMLElement>('.inspector .overflow-y-auto')!;
+	expect(window.scrollY).toBe(0);
+	expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+	panel.scrollTop = panel.scrollHeight;
+	expect(panel.scrollTop).toBeGreaterThan(0);
+	expect(window.scrollY).toBe(0);
+	const color = editor.container.querySelector<HTMLInputElement>(
+		'[data-slot="3"] [data-style="line-background-color"] input[type="text"]'
+	)!;
+	color.value = '#123456';
+	color.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	const selected = animationScope(project, 'arabic');
+	expect(selected.styles!.getEffectiveValue('line-background-color', selected.clips[0])).toBe(
+		'#123456'
+	);
+	expect(scope.styles!.getEffectiveValue('line-background-color')).not.toBe('#123456');
+	history.undo();
+	expect(selected.styles!.getEffectiveValue('line-background-color', selected.clips[0])).not.toBe(
+		'#123456'
+	);
+});
+it('edits one V4 project across six tabs, reopens it and exports Arabic and translated SRT', async () => {
 	await page.viewport(1440, 900);
 	const output = await prepareEditor();
 	const tutorial = await fetch('/tutorial/1774428451900961.json');
@@ -130,12 +301,13 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 	expect(session.history.canUndo).toBe(false);
 	const editor = render(ProjectEditor);
 	const buttons = editor.container.querySelectorAll<HTMLButtonElement>('.tab-button');
-	expect(buttons.length).toBe(5);
+	expect(buttons.length).toBe(6);
 	const tabs = [
 		[ProjectEditorTabs.VideoEditor, 'video'],
 		[ProjectEditorTabs.SubtitlesEditor, 'subtitles-left'],
 		[ProjectEditorTabs.Translations, 'translations-left'],
 		[ProjectEditorTabs.Style, 'style'],
+		[ProjectEditorTabs.Animations, 'style'],
 		[ProjectEditorTabs.Export, 'export']
 	] as const;
 	const track = globalState.getRecitationTrack;
@@ -294,7 +466,7 @@ it.each([
 		expect(project.content.videoStyle.styles.map((item) => item.target)).toEqual(
 			expect.arrayContaining(['arabic', 'arabic-quran', 'arabic-citation', lang.name])
 		);
-		buttons[4].click();
+		buttons[buttons.length - 1].click();
 		await tick();
 		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(
 			ProjectEditorTabs.Export

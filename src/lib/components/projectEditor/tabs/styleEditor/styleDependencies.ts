@@ -9,7 +9,8 @@ import {
 import type { StyleName } from '$lib/classes/styles';
 import type { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
+import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { ClipWithTranslation, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 
 /**
@@ -34,31 +35,47 @@ export function lineConstraint(styles: StylesData, clips: number[], time: number
 		return 'verse-number-new-line';
 }
 
-/** @returns {'arabic'|'translation'|null} Missing timing source for this target. */
-export function getWordByWordHintTarget(): 'arabic' | 'translation' | null {
+/** @param {EffectScope} [scope] For animations, require timings on each affected subtitle.
+ * @returns {'arabic'|'translation'|null} Missing timing source for this target. */
+export function getWordByWordHintTarget(scope?: EffectScope): 'arabic' | 'translation' | null {
+	if (scope) {
+		if (!scope.styles) return null;
+		const track = scope.project.content.timeline.getSubtitleTrack();
+		const selected = scope.clips.length ? new Set(scope.clips) : undefined;
+		const affected = track.clips.filter(
+			(c) => (!selected || selected.has(c.id)) && isTimedSubtitle(c)
+		);
+		if (
+			!affected.length ||
+			affected.some((c) => isTimedSubtitle(c) && !c.alignmentMetadata?.words.length)
+		)
+			return 'arabic';
+		if (scope.layer !== 'arabic' && !affected.every((c) => hasMapping(c, scope.layer)))
+			return 'translation';
+		return null;
+	}
 	const target = globalState.getStylesState.currentSelection;
 	if (target === 'arabic' && !globalState.getSubtitleTrack.hasWordByWordTimestamps())
 		return 'arabic';
-	if (target === 'translation' && !hasTranslationWbwMappings()) {
+	if (
+		target === 'translation' &&
+		!globalState.getSubtitleTrack.clips.some((c) =>
+			hasMapping(c, globalState.getStylesState.currentSelectionTranslation)
+		)
+	) {
 		return 'translation';
 	}
 	return null;
 }
 
-/**
- * Indique si la traduction sélectionnée possède au moins un mapping WBW.
- * @returns {boolean} `true` si une range WBW existe pour cette édition.
- */
-function hasTranslationWbwMappings(): boolean {
-	const target = globalState.getStylesState.currentSelectionTranslation;
-
-	return globalState.getSubtitleTrack.clips.some((clip) => {
-		if (!(clip instanceof ClipWithTranslation)) return false;
-		const translation = clip.translations?.[target];
-		if (translation instanceof SpeechTranslation)
-			return Object.values(translation.parts).some((part) => part.wbwRanges?.length);
-		return translation instanceof VerseTranslation && translation.wbwRanges.length > 0;
-	});
+/** @param {Clip} clip Source clip. @param {string} target Translation edition.
+ * @returns {boolean} Whether a word range is mapped for this edition. */
+function hasMapping(clip: Clip, target: string): boolean {
+	if (!(clip instanceof ClipWithTranslation)) return false;
+	const translation = clip.translations?.[target];
+	if (translation instanceof SpeechTranslation)
+		return Object.values(translation.parts).some((part) => part.wbwRanges?.length);
+	return translation instanceof VerseTranslation && translation.wbwRanges.length > 0;
 }
 
 /**

@@ -542,3 +542,73 @@ dispose pas des commandes natives V4 dans `src-tauri/src/lib.rs` et `src-tauri/s
 Pour retrouver le comportement historique des composants Svelte de V3, consulter
 `git show 57963379:documentations/rendering.md`. Les validations déjà effectuées et les diagnostics
 des appareils sont regroupés dans [Export et vérifications](video-export.md).
+
+## Animations de texte sur ordinateur
+
+La procédure d’extension du [catalogue](style-json.md#ajouter-une-variante) décrit les indices, les
+traductions, les commandes et les vignettes. Un projet conserve une seule définition globale par
+cible et famille, puis les exceptions locales. Une page de prévisualisation ou un export transporte
+les valeurs résolues dans ses calques. À la préparation de l’atlas, les définitions JSON identiques
+sont décodées une fois et partagées par référence. La table de déduplication est libérée à la fin de
+cette préparation. Le moteur n’ajoute aucune image clé au projet.
+
+### Horloges et ordre des opérations
+
+1. `nativeCaptions.ts` conserve les plages des clips et des groupes fusionnés, indépendamment des
+   coupes techniques de la scène. `ayahRanges` regroupe les segments successifs d’une même référence
+   dont l’indice de premier mot augmente. Un retour en arrière ou une reprise au même mot ouvre une
+   nouvelle occurrence. Le fond graphique du verset accepte les mouvements de bloc. Un décor
+   permanent utilise l’étendue du montage.
+2. À l’instant demandé, `Atlas::at` sélectionne le plan. Les courbes manuelles déterminent les
+   valeurs de style, la mise en page, la taille et la transformation de base. Le moteur compose et
+   ajuste les glyphes, puis calcule les décalages d’anticollision sur la position de repos. Les
+   paramètres temporels ne font pas partie de la signature de mise en page.
+3. `text/timing.rs` utilise le temps absolu en millisecondes. L’entrée se mesure depuis le début et
+   la sortie depuis la fin. Quand les deux intervalles partagent les mêmes bornes, durées et délais
+   sont réduits proportionnellement si leur somme dépasse le temps disponible. Les boucles divisent
+   la durée en cycles. Zéro répétition indique une période fixe répétée jusqu’à la fin. Le mode
+   aller-retour effectue un aller et un retour par cycle.
+4. Le mode mot utilise les temps et correspondances WBW du projet. Sans repères, la définition reste
+   enregistrée et le rendu ignore cette animation. La progression se fige pendant les pauses. Une
+   révélation traduite conserve le premier alignement de chaque unité.
+5. `text/motion.rs` et `text/paint.rs` appliquent les transformations du bloc, des lignes puis des
+   groupes de mots dans leurs repères locaux. Les effets utilisent les masques de glyphes existants.
+   `shaders/text.wgsl` assure les révélations et les tracés dans la passe instanciée. Un fondu de
+   bloc remplace la rampe du côté concerné dans `State::text_fade`. L’autre côté conserve son
+   réglage. Les fondus des textes libres gardent les rampes de `ClipFades`.
+6. Le survol transmet une surcharge à la seule prévisualisation. La marque `preview-motion`
+   déclenche une horloge locale de démonstration. À l’arrêt, le lecteur présente les changements à
+   environ 30 Hz sans avancer la tête de lecture ni redécoder la vidéo. Un export reçoit uniquement
+   les valeurs du document et échantillonne à la cadence de sortie.
+
+La mini-timeline de l’inspecteur prend le premier clip sélectionné comme référence. Une poignée
+convertit la plage en durée fixe et valide les deux extrémités en une commande au relâchement. Les
+intervalles pilotés par des repères de mots se modifient dans les éditeurs d’alignement.
+
+### Mesures reproductibles
+
+Depuis la racine, sur Windows avec FFmpeg et un adaptateur wgpu, exécuter les contrôles de rendu sur
+un seul thread de test.
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml --lib -- --ignored --nocapture --test-threads=1 animation_ preview_geometry_matches_export preset_matches_png inspector_export
+```
+
+Le test `animation_projection_cost` prépare 1 000 plans de trois secondes à 1 920 × 1 080, avec
+trois pistes de douze unités, puis mesure la construction des primitives d’une image par plan. La
+médiane des trois passes après échauffement exclut le décodage, la préparation de la scène, la
+rastérisation GPU et l’encodage. Relevé Windows, Intel UHD, DirectX 12, compilation de débogage.
+
+| Scène                          | Avant, µs/image | Après, µs/image |
+| ------------------------------ | --------------: | --------------: |
+| Texte                          |          255,57 |          189,34 |
+| Fond de ligne, contour, lueur  |          316,29 |          247,41 |
+| Mêmes effets et six animations |               — |          262,53 |
+
+Sur cette exécution, les six animations ajoutent environ 15 µs par image à la scène avec effets. La
+charge concurrente fait fortement varier les mesures entre exécutions. Elles ne garantissent aucun
+gain de débit à l’export. Le contrôle `animation_catalogue_pixels` compare cinq instants pour chaque
+variante, soit 760 images à 320 × 180. Les moyennes par famille avec relecture GPU allaient de 2,32
+à 3,99 ms par image sur ce passage. Le contour, l’ombre et la bordure ont été les plus coûteux. Le
+test détecte une animation figée et complète la comparaison des primitives d’aperçu et d’export,
+sans remplacer la vérification visuelle des polices et des effets.

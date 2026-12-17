@@ -1,0 +1,221 @@
+<script lang="ts">
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import {
+		animationName,
+		animationVariant,
+		applyAnimation,
+		defaultAnimation,
+		getAnimation,
+		type Combination
+	} from '$lib/editor/styles/animations';
+	import { thumbnailSource } from '../styleEditor/effectThumbnail';
+	import type { EffectScope, SavedEffect } from '$lib/editor/styles/styleEffects';
+	import { transitionLabels } from '$lib/i18n/touchTimeline';
+	import { effectPreview, previewCombination } from '../styleEditor/effectPreview.svelte';
+	import { animationUi } from './animationUi.svelte';
+	let {
+		scope,
+		family,
+		variant,
+		hover,
+		quick = false,
+		combo,
+		name,
+		full = false,
+		selected = false,
+		onselect,
+		id = family + '-' + variant,
+		thumbnail
+	}: {
+		scope: EffectScope;
+		family: number;
+		variant: number | 'cut';
+		hover: boolean;
+		quick?: boolean;
+		combo?: Combination;
+		name?: string;
+		full?: boolean;
+		selected?: boolean;
+		onselect?: () => void;
+		id?: string;
+		thumbnail?: SavedEffect['thumbnail'];
+	} = $props();
+	const settings = $derived(globalState.settings!);
+	const favorite = $derived(settings.animationFavorites.includes(id));
+	const title = $derived(name ?? animationName(family, variant));
+	const active = $derived(combo ? undefined : getAnimation(scope, family));
+	const current = $derived(
+		combo ? selected : !!active && animationVariant(family, active) === variant
+	);
+	let timer: ReturnType<typeof setTimeout>;
+	let patch: typeof effectPreview.value;
+
+	/** @returns {void} Cancel pending hover work and clear only our own native preview. */
+	function clear(): void {
+		clearTimeout(timer);
+		if (patch && patch === effectPreview.value) effectPreview.value = undefined;
+		patch = undefined;
+	}
+
+	$effect(() => {
+		void scope;
+		void hover;
+		void full;
+		return clear;
+	});
+	/** @param {PointerEvent} event Hover gesture. @returns {void} */
+	function audition(event: PointerEvent): void {
+		clear();
+		if (!hover || event.buttons || event.pointerType === 'touch') return;
+		timer = setTimeout(() => {
+			previewCombination(
+				scope,
+				combo ?? { animations: { [family]: defaultAnimation(family, variant) }, look: {} },
+				full
+			);
+			patch = effectPreview.value;
+		}, 110);
+	}
+	/** @returns {void} Apply a single preset or show a composition's complete patch first. */
+	function select(): void {
+		clear();
+		if (onselect) return onselect();
+		applyAnimation(scope, family, defaultAnimation(family, variant));
+		if (!quick) {
+			animationUi.focused = family;
+			inspector.open = true;
+		}
+	}
+	/** @returns {void} Store the preference outside the document. */
+	function toggleFavorite(): void {
+		if (favorite) settings.animationFavorites = settings.animationFavorites.filter((i) => i !== id);
+		else settings.animationFavorites.push(id);
+		void Settings.save();
+	}
+</script>
+
+<div class="tile" class:quick>
+	<button
+		type="button"
+		class="sample"
+		{title}
+		aria-pressed={current}
+		onclick={select}
+		onpointerenter={audition}
+		onpointerleave={clear}
+		onpointercancel={clear}
+		onblur={clear}
+	>
+		{#if variant === 'cut'}
+			<span class="strip"
+				><span
+					class="material-icons absolute inset-0 grid! place-items-center text-2xl!"
+					aria-hidden="true">close</span
+				></span
+			>
+		{:else}
+			<span class="strip"
+				><img
+					alt=""
+					loading="lazy"
+					decoding="async"
+					src={thumbnailSource(scope.layer, '/animations/' + id, thumbnail)}
+					style:--rest={family === 0 ? '-20%' : family === 1 ? '-70%' : '-35%'}
+				/></span
+			>
+		{/if}
+		<span class="caption">{title}</span>
+	</button>
+	{#if !quick}<button
+			type="button"
+			class="star material-icons"
+			aria-pressed={favorite}
+			title={$transitionLabels.favorites()}
+			onclick={toggleFavorite}>{favorite ? 'star' : 'star_outline'}</button
+		>{/if}
+</div>
+
+<style>
+	.tile {
+		position: relative;
+		min-width: 0;
+	}
+	.sample {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: hidden;
+		border: 1px solid var(--border-color);
+		border-radius: 8px;
+		background: var(--bg-primary);
+		font-size: 12px;
+		line-height: 1.15;
+		cursor: pointer;
+	}
+	.caption {
+		display: block;
+		padding: 6px 4px;
+		overflow-wrap: anywhere;
+	}
+	.quick .sample {
+		font-size: 11px;
+	}
+	.strip {
+		display: block;
+		position: relative;
+		overflow: hidden;
+		background: #304459;
+		aspect-ratio: 5/3;
+	}
+	img {
+		width: 100%;
+		max-width: none;
+		transform: translateY(var(--rest));
+		position: absolute;
+		inset: 0;
+	}
+	.sample:is(:hover, :focus-visible) img {
+		animation: roll 1.65s steps(20, end) infinite;
+	}
+	@keyframes roll {
+		from {
+			transform: translateY(0);
+		}
+		to {
+			transform: translateY(-100%);
+		}
+	}
+	.sample:hover,
+	.sample[aria-pressed='true'] {
+		border-color: var(--accent-primary);
+		color: var(--accent-primary);
+	}
+	.sample[aria-pressed='true'] {
+		box-shadow: 0 0 0 1px var(--accent-primary);
+	}
+	.star {
+		position: absolute;
+		top: 3px;
+		inset-inline-end: 3px;
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		background: #0a1423aa;
+		font-size: 16px;
+		border-radius: 50%;
+		color: white;
+		opacity: 0;
+		cursor: pointer;
+	}
+	.tile:hover .star,
+	.star:focus-visible,
+	.star[aria-pressed='true'] {
+		opacity: 1;
+	}
+	.star[aria-pressed='true'] {
+		color: #ffcf74;
+	}
+</style>

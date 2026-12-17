@@ -9,7 +9,7 @@ import { isSubtitleLayer, textClipIds, textStyle } from '../selection/textSelect
 type Value = string | number | boolean;
 type Values = Partial<Record<StyleName, Value>>;
 export type SavedEffect = {
-	thumbnail: string;
+	thumbnail: { arabic: string; latin: string };
 	id: string;
 	category: string;
 	name: string;
@@ -147,6 +147,18 @@ export function effectScope(project: Project, layer: string): EffectScope {
 /** @param {EffectScope} scope Layer being edited. @param {StyleName} key Catalogue key. @returns {Style|undefined} Actual editable instance. */
 export function property(scope: EffectScope, key: StyleName) {
 	return scope.styles ? scope.styles.findStyle(key) : textStyle(scope.project, scope.layer, key);
+}
+
+/** @param {EffectScope} scope Edited layer. @param {EffectGroup} group Supported effect.
+ * @returns {boolean} Whether all selected clips and keyframes disable the effect. */
+export function effectDisabled(scope: EffectScope, group: EffectGroup): boolean {
+	const toggle = property(scope, group.toggle)!;
+	return (scope.clips.length ? scope.clips : [undefined]).every((clip) => {
+		const frames = scope.styles?.getEffectiveKeyframes(group.toggle, clip) ?? toggle.keyframes;
+		return frames.length
+			? frames.every((f) => !f.value)
+			: !(scope.styles?.getEffectiveValue(group.toggle, clip) ?? toggle.value);
+	});
 }
 
 /** @param {EffectScope} scope Current selection. @param {EffectGroup} group Category. @returns {Values|undefined} Uniform values, or undefined for a mixed selection. */

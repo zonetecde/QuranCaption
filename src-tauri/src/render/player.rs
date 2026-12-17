@@ -113,15 +113,20 @@ pub fn run(
         if platform::RETIRED.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
         }
+        let hovering = gpu.atlas.hovering;
         let mut restyle = false;
         let mut scrub_done = None;
         match rx.recv_timeout(Duration::from_millis(if playing || dirty {
             5
         } else {
-            250
+            if hovering {
+                33
+            } else {
+                250
+            }
         })) {
             Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
-            Err(mpsc::RecvTimeoutError::Timeout) if !playing && !dirty => continue,
+            Err(mpsc::RecvTimeoutError::Timeout) if !playing && !dirty && !hovering => continue,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Ok(r) => {
                 if let Some(received) = r.received {
@@ -283,7 +288,7 @@ pub fn run(
             } else if restyle {
                 p.layers.restyle(media, sample);
             }
-            if dirty {
+            if dirty || hovering && !playing {
                 presented = gpu.present(&view, &p.layers, sample_us as f64 / 1000.)?;
                 dirty = presented.is_none();
             }

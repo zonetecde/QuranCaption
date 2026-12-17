@@ -2,7 +2,6 @@
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import EffectResults from './EffectResults.svelte';
-	import { effectResults } from './styleDependencies';
 	import { effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -18,7 +17,12 @@
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
-	import { getWordByWordHintTarget, styleLabelId, isStyleInactive } from './styleDependencies';
+	import {
+		effectResults,
+		getWordByWordHintTarget,
+		styleLabelId,
+		isStyleInactive
+	} from './styleDependencies';
 	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 	import type {
 		StyleControlGroup,
@@ -652,7 +656,7 @@
 				isQuran(style) !== (panel.id === 'quran')
 			)
 				return false;
-			if (style.id === headerStyleId) return false;
+			if (style.id === headerStyleId || style.valueType === 'animation') return false;
 			if (isStyleUnsupported(category, style) || !matchesStyleSearch(style, category)) return false;
 			return styleSearchQuery() !== '' || !isStyleInactiveByDependency(category, style);
 		});

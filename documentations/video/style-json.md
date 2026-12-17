@@ -10,6 +10,7 @@ toujours leurs données en JSON.
 | `globalStyles.ts`      | Composition, anticollision, habillage, numérotation et superpositions |
 | `customText.ts`        | Textes libres de la timeline                                          |
 | `compositeStyles.ts`   | Apparence et transformations des textes imbriqués                     |
+| `animations.ts`        | Schéma et emplacements des animations du texte                        |
 | `../textProperties.ts` | Propriétés de composition partagées avec l’inspecteur                 |
 
 ## Du catalogue au projet
@@ -20,8 +21,8 @@ toujours leurs données en JSON.
   et applique les réglages propres au projet et à sa disposition.
 - `styleDocument.ts` enregistre pour chaque cible son identifiant, les valeurs de base dans
   `values`, les courbes non vides dans `curves` et, pour les projets, les surcharges dans
-  `overrides` et `overrideKeyframes`. Un composite contient à son tour ses valeurs et courbes.
-  Toutes les valeurs de base sont conservées, y compris celles égales au défaut du jour.
+  `overrides` et `overrideKeyframes`. Un composite contient à son tour ses valeurs et courbes. Seuls
+  les emplacements d’animation vides sont omis parmi les valeurs de base.
 - `editor/session/projectFile.ts` utilise ce format pour la sauvegarde, les archives et la
   réouverture. `VideoStylePresetSerializer` sélectionne les textes et images à exporter. Les presets
   excluent les surcharges propres aux sous-titres du projet source. Leur application conserve celles
@@ -59,11 +60,11 @@ fichiers image par chemin. Pour les transporter, utiliser l'archive de projet.
 
 ## Sélection et édition
 
-Sur ordinateur, les onglets Vidéo et Style partagent la sélection, la portée, la timeline, le
-lecteur natif et l’inspecteur. Style ajoute les panneaux des catalogues et la bibliothèque. Le
-bouton Composition du lecteur ouvre les réglages vidéo et l’anticollision. L’onglet Éléments de la
-bibliothèque donne accès aux habillages indépendants. Le sélecteur de l’inspecteur ne contient que
-les pistes de sous-titres.
+Sur ordinateur, les onglets Vidéo, Style et Animations partagent la sélection, la portée, la
+timeline, le lecteur natif et l’inspecteur. Style ajoute les panneaux des catalogues et la
+bibliothèque. Le bouton Composition du lecteur ouvre les réglages vidéo et l’anticollision. L’onglet
+Éléments de la bibliothèque donne accès aux habillages indépendants. Le sélecteur de l’inspecteur ne
+contient que les pistes de sous-titres.
 
 Chaque effet de `editor/styles/styleEffects.ts` ne modifie que les propriétés de sa catégorie, en
 une opération d’historique. Les préréglages personnels sont enregistrés dans les préférences. Le
@@ -90,6 +91,69 @@ l’application de développement Windows avec
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9421` dans un terminal temporaire
 puis exécuter `node scripts/effect-thumbnails.mjs` à la racine. Fermer cette instance après la
 génération et versionner les JPEG de `static/effects/`.
+
+## Animations de texte
+
+Les onglets Style et Animations partagent les mêmes commandes dans
+`src/lib/editor/styles/animations.ts`. Sur les sous-titres, `animationScope` reprend la sélection de
+`effectScope` et rattache les citations intégrées d’un discours à leur paragraphe. Une piste de
+traduction possède son propre jeu d’animations. Les textes libres et les titres utilisent leurs
+propriétés composites. `supportsAnimation` vérifie la présence de l’effet sur la cible.
+
+| Famille                                  | Propriété de style             | Variantes              |
+| ---------------------------------------- | ------------------------------ | ---------------------- |
+| Entrée et sortie                         | `animation-0`, `animation-1`   | 32 mouvements partagés |
+| Boucle                                   | `animation-2`                  | 16                     |
+| Fond de ligne, lueur, fond, bordure      | `animation-3` à `animation-6`  | 8 par famille          |
+| Contour, ombre, néon, filtres, mot à mot | `animation-7` à `animation-11` | 8 par famille          |
+
+Chaque propriété contient une définition JSON sous forme de chaîne, par exemple
+`{"variant":1,"duration":500,"delay":100,"easing":"easeOut"}`. Les durées et délais sont en
+millisecondes. L’origine est une paire de coordonnées normalisées dans le cadre. Le décalage entre
+unités est une fraction de la durée. `repeat: 0` indique une répétition continue. `sync: "word"`
+exige des repères réels et une correspondance des mots pour la traduction. Voir
+[le moteur de rendu](rendering.md) pour l’évaluation temporelle et la composition des effets.
+
+Le document omet les emplacements globaux vides. Une surcharge locale vide masque l’animation
+globale. `inheritAnimation` enlève la surcharge d’une seule famille. La désactivation conserve les
+réglages avec `enabled: false`. Une valeur `null` renvoyée par `getAnimation` indique une sélection
+mixte. Les presets de Style complets reprennent les définitions globales des cibles exportées. Les
+compositions personnelles et les favoris résident dans les préférences `animationPresets` et
+`animationFavorites`.
+
+`combinationPatch` résout la liste des animations et des interrupteurs nécessaires. Le mode complet
+ajoute les seules propriétés de `look` appartenant aux catégories concernées. L’inspecteur, le
+survol temporaire via `effectPreview` et l’application utilisent cette même liste. Une seule
+transaction de la session regroupe les mutations du document. La définition ne génère aucune courbe.
+Pour les propriétés visuelles déjà animées, `StyleMutationService` garde son comportement d’édition
+au temps courant.
+
+### Ajouter une variante
+
+1. Dans `classes/styles/definitions/animations.ts`, augmenter le nombre de variantes de la famille
+   dans `animationVariantCounts`. L’indice de la nouvelle variante est l’ancien nombre. Pour une
+   entrée ou sortie, mettre à jour les deux familles. Conserver les indices déjà utilisés.
+2. Adapter `defaultAnimation` dans `editor/styles/animations.ts` si la variante demande une unité,
+   une synchronisation ou un nombre de répétitions particulier. Dans
+   `components/projectEditor/tabs/animations/AnimationLibrary.svelte`, adapter au besoin les groupes
+   de huit variantes et leur libellé. Vérifier les réglages pertinents dans
+   `AnimationControls.svelte`.
+3. Déclarer le nom `f{famille}v{indice}` dans `i18n/{en,fr,ar,id}/style/animationNames.ts`. La
+   sortie utilise les noms d’entrée. Pour une composition, ajouter un appel à `mix` dans
+   `combinations` et un libellé `mix{indice}` dans chaque langue. Le premier argument de `mix`
+   associe les familles aux variantes, le second précise le rendu visuel facultatif.
+4. Implémenter le rendu dans `src-tauri/src/render/text/motion.rs` ou `paint.rs` et, si nécessaire,
+   `src-tauri/src/render/shaders/text.wgsl`. Utiliser l’horloge de `text/timing.rs` et conserver les
+   glyphes et lignes déjà composés. Étendre le test de pixels `animation_catalogue_pixels` et les
+   assertions de catalogue dans `tests/server/lib/editor/styles/animations.spec.ts`.
+5. Avec l’application de développement Windows lancée sur le port 5173 et le port de débogage
+   WebView2 temporaire 9421 indiqué plus haut, exécuter `node scripts/animation-thumbnails.mjs`.
+   Vérifier les JPEG de `static/animations/` puis fermer l’instance de débogage. Chaque bande de
+   vingt images est produite par `render_preset_preview`. Les cartes chargent les bandes à la
+   demande et ne les animent qu’au survol ou au focus clavier. Le texte et les repères de la
+   vignette sont des données de démonstration isolées du projet.
+6. Lancer `npm run verify`, `npm run i18n:audit`, les tests navigateur de l’éditeur et les tests
+   Rust de rendu. Comparer un aperçu et un export aux mêmes instants, y compris sur un clip court.
 
 ## Rendu
 

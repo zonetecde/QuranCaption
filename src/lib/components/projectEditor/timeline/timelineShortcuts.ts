@@ -1,5 +1,5 @@
 import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
-import { ProjectEditorTabs } from '$lib/classes/enums';
+import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import {
@@ -86,7 +86,7 @@ export function registerTimelineShortcuts(tracks: () => HTMLElement | null) {
 			onKeyDown: actions.handlePreviousMarkedSegment
 		}
 	];
-	if (tab === ProjectEditorTabs.Style)
+	if (isStyleWorkspace(tab))
 		bindings.push({
 			key: subtitles.REMOVE_LAST_SUBTITLE,
 			onKeyDown: actions.handleRemoveSelectedSubtitles
@@ -96,7 +96,7 @@ export function registerTimelineShortcuts(tracks: () => HTMLElement | null) {
 	let didTriggerQuickLongPressAction = false;
 	const quickEdit =
 		tab === ProjectEditorTabs.VideoEditor ||
-		tab === ProjectEditorTabs.Style ||
+		isStyleWorkspace(tab) ||
 		tab === ProjectEditorTabs.Export;
 	if (quickEdit || tab === ProjectEditorTabs.SubtitlesEditor) {
 		for (const [action, mode] of Object.entries(quickEditorShortcutModes)) {

@@ -1,22 +1,19 @@
 <script lang="ts">
+	import AnimationQuick from '../animations/AnimationQuick.svelte';
 	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
 	import TextScope from '../videoEditor/TextScope.svelte';
 	import StyleTarget from './StyleTarget.svelte';
 	import StyleElements from './StyleElements.svelte';
 	import StyleControl from './Style.svelte';
 	import EffectResults from './EffectResults.svelte';
-	import {
-		getWordByWordHintTarget,
-		isStyleInactive,
-		advancedEffects,
-		supportsEffectKey,
-		effectResults
-	} from './styleDependencies';
+	import EffectControls from './EffectControls.svelte';
+	import { effectResults } from './styleDependencies';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import {
 		applyEffect,
+		effectDisabled,
 		origins,
 		matchesEffect,
 		property,
@@ -31,7 +28,7 @@
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { effectPreview, previewEffect } from './effectPreview.svelte';
-	import { renderThumbnail } from './effectThumbnail';
+	import { renderThumbnails, thumbnailSource } from './effectThumbnail';
 	import { studioLabels as copy } from './studioLabels';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
 
@@ -72,21 +69,12 @@
 				original && matchesEffect(scope, group, original.values)
 					? original
 					: items.find((item) => matchesEffect(scope, group, item.values));
-			const toggle = property(scope, group.toggle)!;
-			const disabled = (scope.clips.length ? scope.clips : [undefined]).every((clip) => {
-				const frames = scope.styles?.getEffectiveKeyframes(group.toggle, clip) ?? toggle.keyframes;
-				return frames.length
-					? frames.every((f) => !f.value)
-					: !(scope.styles?.getEffectiveValue(group.toggle, clip) ?? toggle.value);
-			});
-			const advanced = advancedEffects(group);
 			return {
 				active,
 				current,
 				original,
-				advanced,
 				canRecall: sources.every((source) => !!source?.custom),
-				disabled,
+				disabled: effectDisabled(scope, group),
 				group,
 				title,
 				items,
@@ -135,7 +123,7 @@
 
 	/** @param {SavedEffect} saved Personal preset. @param {SavedEffect['values']} values New appearance. @returns {Promise<void>} Replace the image and values together. */
 	async function update(saved: SavedEffect, values: SavedEffect['values']): Promise<void> {
-		const thumbnail = await renderThumbnail(values);
+		const thumbnail = await renderThumbnails(values);
 		Object.assign(saved, { values, thumbnail });
 		await Settings.save();
 	}
@@ -152,7 +140,7 @@
 		if (existing) existing.name = name;
 		else {
 			const id = crypto.randomUUID();
-			const thumbnail = await renderThumbnail(values);
+			const thumbnail = await renderThumbnails(values);
 			settings.effectPresets.push({ id, thumbnail, category: group.category, name, values });
 			if (
 				scope === owner &&
@@ -193,7 +181,7 @@
 	</div>
 	{#if inspector.open === false}<TextScope {layer} />{/if}
 	<nav class="mx-2 flex rounded-md bg-primary p-1 gap-1">
-		{#each ['presets', 'effects', 'elements'] as id}
+		{#each ['presets', 'effects', 'elements'] as id (id)}
 			<button
 				type="button"
 				aria-pressed={tab === id}
@@ -246,7 +234,7 @@
 			<EffectResults results={hits} />
 			{#if chosen}
 				{#key chosen.group.category}
-					{@const { group, visible, active, current, original, advanced } = chosen}
+					{@const { group, visible, active, current, original } = chosen}
 					{@const toggle = group.toggle && property(scope, group.toggle)}
 					{@const target = scope.styles?.target}
 					{@const focus = inspector.category === group.category ? inspector.effectKey : undefined}
@@ -314,7 +302,7 @@
 										<img
 											class="sample"
 											alt=""
-											src={saved?.thumbnail ?? '/effects/' + item.id + '.jpg'}
+											src={thumbnailSource(layer, '/effects/' + item.id, saved?.thumbnail)}
 										/><span class="block truncate px-1 py-1">{item.name}</span>
 									</button>
 									{#if saved}
@@ -341,7 +329,7 @@
 												onclick={async () => {
 													if (
 														await ModalManager.confirmModal(
-															$LL.common.delete() + ' Â· ' + saved.name + '?'
+															$LL.common.delete() + ' · ' + saved.name + '?'
 														)
 													) {
 														settings.effectPresets = settings.effectPresets.filter(
@@ -382,65 +370,14 @@
 								{#if !active && original}<button
 										type="button"
 										class="icon material-icons-outlined"
-										title={$copy.restore() + ' Â· ' + original.name}
+										title={$copy.restore() + ' · ' + original.name}
 										onclick={() => applyEffect(scope, group, original.values, original.id, true)}
 										>restart_alt</button
 									>{/if}
 							</div>
-							{#snippet control(key: (typeof group.keys)[number])}
-								{@const style = property(scope, key)}
-								{@const inactive =
-									chosen.disabled ||
-									(!!scope.styles &&
-										isStyleInactive(
-											target!,
-											group.category,
-											key,
-											(id) =>
-												(scope.clips.length ? scope.clips : [undefined]).map((clip) =>
-													scope.styles!.getEffectiveValue(id as typeof key, clip)
-												),
-											false
-										))}
-								{#if style && supportsEffectKey(layer, key) && (key === focus || !inactive)}
-									<div data-effect-property={key} class:focused={key === focus} inert={inactive}>
-										<StyleControl
-											{style}
-											{target}
-											showControl
-											disabled={inactive ||
-												(['wbw-line-background-height', 'wbw-line-background-position'].includes(
-													key
-												) &&
-													!!scope.styles?.getEffectiveValue(
-														'line-background-enable',
-														scope.clips[0]
-													))}
-											applyValueSimple={(v) => (style.value = v)}
-										/>
-									</div>{/if}
-							{/snippet}
-							{#if group.category === 'word-by-word-highlight' && getWordByWordHintTarget()}<p
-									class="text-xs text-secondary py-2"
-								>
-									{layer === 'arabic'
-										? $LL.style.wbwMissingInfo()
-										: $LL.style.translationWbwMissingMappingInfo()}
-								</p>{/if}
-							<div class="style-control-list">
-								{#each group.keys as key (key)}{#if key !== group.toggle && !advanced.includes(key)}{@render control(
-											key
-										)}{/if}{/each}
-								{#if advanced.length && (!chosen.disabled || (focus && advanced.includes(focus)))}<details
-										open={!!focus && advanced.includes(focus)}
-									>
-										<summary>{$LL.style.groupAdvanced()}</summary
-										>{#each advanced as key (key)}{@render control(
-												key as typeof group.toggle
-											)}{/each}
-									</details>{/if}
-							</div>
+							<EffectControls {scope} {group} {focus} disabled={chosen.disabled} />
 						{/if}
+						<AnimationQuick {scope} category={group.category} {hover} />
 					</section>
 				{/key}
 			{:else if !hits.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
@@ -499,11 +436,6 @@
 		width: 16px;
 		line-height: 16px;
 	}
-	.style-control-list {
-		display: grid;
-		gap: 8px;
-		grid-template-columns: minmax(0, 1fr);
-	}
 
 	.categories {
 		display: grid;
@@ -513,8 +445,7 @@
 		border-bottom: 1px solid var(--border-color);
 	}
 	.categories button,
-	.chip,
-	summary {
+	.chip {
 		padding: 5px 3px;
 		border-radius: 6px;
 		cursor: pointer;
@@ -577,8 +508,7 @@
 		opacity: 0.4;
 	}
 	.categories button:hover,
-	.chip,
-	summary:hover {
+	.chip {
 		background: var(--bg-accent);
 	}
 	.categories button[aria-pressed='true'] {
@@ -601,12 +531,6 @@
 		object-fit: cover;
 	}
 
-	.focused {
-		outline: 1px solid var(--accent-primary);
-		outline-offset: 3px;
-		border-radius: 5px;
-		margin: 5px;
-	}
 	.library {
 		font-size: 13px;
 	}

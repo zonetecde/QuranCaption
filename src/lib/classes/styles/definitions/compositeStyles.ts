@@ -1,3 +1,4 @@
+import { animationProperties } from './animations';
 import type { PropertyDefinition } from './types';
 import { textDefaults } from '../textProperties';
 
@@ -120,5 +121,6 @@ export default [
 	},
 	textDefaults['scale'],
 	textDefaults['anchor-x'],
-	textDefaults['anchor-y']
+	textDefaults['anchor-y'],
+	...animationProperties
 ] as const satisfies PropertyDefinition[];

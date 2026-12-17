@@ -6,6 +6,7 @@ import { upperBound } from '$lib/core/keyframes';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { speechContent, speechReferences } from './speechCaptions';
 import {
+	type Clip,
 	CustomClip,
 	PredefinedSubtitleClip,
 	SubtitleClip,
@@ -28,6 +29,7 @@ import {
 	getOverlayLayerZIndex
 } from '$lib/services/styles/OverlayLayerService';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
+import { animationKeys } from '$lib/classes/styles/definitions/animations';
 import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import QPC from '$lib/services/styles/FontProvider';
@@ -37,9 +39,11 @@ import {
 	isVisualMergeTargetMerged,
 	hasSharedMergedTranslation
 } from './visualMergeOverlayUtils';
-import { nativeDecorations, type SceneSource } from './nativeDecorations';
+import { nativeDecorations, projectAnimation, type SceneSource } from './nativeDecorations';
 
 type CaptionSource = SceneSource & {
+	ayahs: Map<number, [number, number]>;
+	end: number;
 	references?: ReturnType<typeof speechReferences>;
 	schedule: ReturnType<typeof videoSchedule>;
 };
@@ -59,6 +63,8 @@ export type Layer = {
 	styles: Values;
 	runs: Run[];
 	ranges?: number[][];
+	ayah?: [number, number];
+	span?: [number, number];
 	fades?: Required<ClipFades>;
 	background?: number[][];
 	times?: number[][];
@@ -273,6 +279,10 @@ function values(source: SceneSource, row: Layer, clip: number | undefined, time:
 			)
 				continue;
 			const preview = source.preview?.(item, clip);
+			if (item.valueType === 'animation') {
+				projectAnimation(result, item, styles.getEffectiveValue(k, clip, time), preview);
+				continue;
+			}
 			if (preview !== undefined) {
 				result[k] = preview;
 				continue;
@@ -314,9 +324,12 @@ function layers(
 			(s['background-enable'] || s['border-enable']) &&
 			(s['always-show'] || !source.project.content.timeline.getCustomClipTrack()?.hidden)
 		) {
-			// Seul le sélecteur hexadécimal fournit la couleur de base.
-			// Un fond déclaré via CSS est appliqué ensuite, avec son propre canal alpha.
-			if (!row.curves?.['background-color'] && !String(s['background-color']).startsWith('#'))
+			// Keep the default RGBA fill for animated panels. Explicit CSS still takes precedence.
+			if (
+				!s['animation-5'] &&
+				!row.curves?.['background-color'] &&
+				!String(s['background-color']).startsWith('#')
+			)
 				s['background-color'] = 'transparent';
 			row.background = s['always-show']
 				? []
@@ -327,6 +340,8 @@ function layers(
 		if (ref && (id === 'arabic' || ref.translations[id])) {
 			const range = merged ?? ref;
 			row.ranges = [[range.startTime, range.endTime]];
+			if (ref instanceof SubtitleClip && animationKeys.some((key) => s[key]))
+				row.ayah = source.ayahs.get(ref.id);
 			if (ref instanceof SpeechClip && source.references) {
 				const clips = merged?.clips.filter(
 					(clip): clip is SpeechClip => clip instanceof SpeechClip
@@ -375,6 +390,8 @@ function layers(
 			styles
 		});
 	for (const row of rows) {
+		if (!row.ranges && !row.subtitle && animationKeys.some((key) => row.styles[key]))
+			row.span = [0, source.end];
 		if (
 			row.curves &&
 			(row.styles['custom-css'] || row.styles['background-css'] || row.styles['overlay-custom-css'])
@@ -409,6 +426,29 @@ function layers(
 	return rows.sort((a, b) => a.z - b.z);
 }
 
+/** @param {readonly Clip[]} clips Timeline order, including repeated recitations.
+ * @returns {Map<number,[number,number]>} Shared bounds of each distinct occurrence in milliseconds. */
+export function ayahRanges(clips: readonly Clip[]): Map<number, [number, number]> {
+	const ayahs = new Map<number, [number, number]>();
+	let previous: SubtitleClip | undefined;
+	for (const clip of clips) {
+		if (clip instanceof SubtitleClip) {
+			// A rewind to an earlier word starts a new occurrence, including partial Hifz repeats.
+			const range =
+				previous &&
+				previous.surah === clip.surah &&
+				previous.verse === clip.verse &&
+				clip.startWordIndex > previous.startWordIndex
+					? ayahs.get(previous.id)
+					: undefined;
+			if (range) range[1] = clip.endTime;
+			ayahs.set(clip.id, range ?? [clip.startTime, clip.endTime]);
+			previous = clip;
+		} else previous = undefined;
+	}
+	return ayahs;
+}
+
 /** Fige le montage et les courbes partagées entre l'aperçu et l'export.
  * @param {Project} project Révision à afficher.
  * @param {number} fps Cadence de la vidéo.
@@ -437,7 +477,7 @@ export function nativeCaptions(
 			.map((e) => e.name)
 			.filter((id) => !timeline.translations[id]?.hidden && video.doesTargetStyleExist(id))
 	];
-	const subs = (subtitles.clips as import('$lib/classes/timeline/clips/Clip.svelte').Clip[])
+	const subs = (subtitles.clips as Clip[])
 		.filter(
 			(c): c is Subtitle | SpeechClip =>
 				c instanceof SpeechClip || c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
@@ -450,6 +490,8 @@ export function nativeCaptions(
 	let startTime = 0,
 		endTime = 0;
 	const source: CaptionSource = {
+		ayahs: ayahRanges(subs),
+		end: 0,
 		preview,
 		/** Limite la courbe au plan en gardant les deux voisines nécessaires à l'interpolation.
 		 * @param {Pick<Layer,'curves'>} row Calque cible. @param {Style|undefined} style Propriété.
@@ -522,6 +564,7 @@ export function nativeCaptions(
 			...custom.flatMap((c) => c.category?.styles.flatMap((style) => discreteTimes(style)) ?? [])
 		])
 	].sort((a, b) => a - b);
+	source.end = cuts.at(-1) ?? 0;
 	let cursor = 0;
 	// Conserve les bornes réelles des clips pour les fondus et le surlignage mot par mot.
 	const firstCut = range

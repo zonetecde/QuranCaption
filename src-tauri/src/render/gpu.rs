@@ -193,7 +193,7 @@ impl Gpu {
         let pipeline=d.create_render_pipeline(&RenderPipelineDescriptor{
             label:Some("Caption text"),layout:None,vertex:VertexState{
                 module:&shader,entry_point:Some("vertex"),compilation_options:Default::default(),
-                buffers:&[VertexBufferLayout{array_stride:std::mem::size_of::<text::Instance>()as u64,step_mode:VertexStepMode::Instance,attributes:&vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4]}],
+                buffers:&[VertexBufferLayout{array_stride:std::mem::size_of::<text::Instance>()as u64,step_mode:VertexStepMode::Instance,attributes:&vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4]}],
             },
             fragment:Some(FragmentState{module:&shader,entry_point:Some("fragment"),compilation_options:Default::default(),
             targets:&[Some(ColorTargetState{format,blend:Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),write_mask:ColorWrites::ALL})]}),
@@ -227,7 +227,7 @@ impl Gpu {
         });
         let vertices = d.create_buffer(&BufferDescriptor {
             label: None,
-            size: 1024 * 1024,
+            size: 1024 * 1536,
             usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -863,7 +863,9 @@ fn preview_geometry_matches_export() {
         .unwrap();
     assert_eq!(
         visible,
-        export.frame(&single_line, 110., 0., None, upload()).unwrap()
+        export
+            .frame(&single_line, 110., 0., None, upload())
+            .unwrap()
     );
     assert_eq!(
         serde_json::to_value(&geometry).unwrap()["layers"][2]["fontSizeLimit"],
@@ -927,4 +929,134 @@ fn preview_geometry_matches_export() {
         .unwrap()
         .get("collisions")
         .is_none());
+
+    // La sélection et les sauts ne doivent pas influencer les masques ou les animations.
+    let mut scene = json!({
+        "start":0,"end":1000,"size":[608,1080],"output":[1080,1920],
+        "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,1000]],"background":[],
+            "styles":{"text-color":"#eedebb","font-size":56,"width":65,"max-height":240,"fade-in":0,"fade-out":0,
+                "animation-0":r#"{"variant":17,"duration":250}"#,
+                "animation-1":r#"{"variant":28,"unit":"word","duration":250}"#,
+                "animation-2":r#"{"variant":8,"unit":"line","repeat":2}"#,
+                "animation-3":r#"{"variant":0,"easing":"linear","duration":1000}"#,
+                "line-background-enable":true,"line-background-color":"#227799","line-background-height":40,
+                "animation-5":r#"{"variant":0}"#,"background-enable":true,"background-color":"#234578",
+                "animation-6":r#"{"variant":2}"#,"border-enable":true,"border-width":4,"border-color":"#ead988",
+                "animation-11":r#"{"variant":4,"sync":"word"}"#,"wbw-enable":true},
+            "curves":{"rotation":[[0,15],[1000,-15]],"scale":[[0,110],[1000,90]]},
+            "times":[[0,300],[300,750],[750,1000]],
+            "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0]},
+                {"font":"Hafs","text":"لِلَّهِ ","words":[1],"lineBreak":true},
+                {"font":"Hafs","text":"رَبِّ","words":[2]}]
+        }]
+    });
+    let moving = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(scene.clone()).unwrap()])
+        .unwrap();
+    let mut reference = None;
+    for t in [125., 920., 385., 125.] {
+        let visible = preview
+            .frame(&moving, t, 0., Some(&mut geometry), upload())
+            .unwrap();
+        assert_eq!(
+            visible,
+            export.frame(&moving, t, 0., None, upload()).unwrap()
+        );
+        assert!(!visible.2.is_empty());
+        let bars: Vec<_> = visible.2.iter().filter(|q| q[8][0] == 30.).collect();
+        assert_eq!(bars.len(), 2);
+        if t == 125. {
+            assert!(bars[0][8][1] > 0. && bars[0][8][1] < 1.);
+            assert_eq!(bars[1][8][1], 0.);
+        } else if t == 920. {
+            assert_eq!(bars[0][8][1], 1.);
+            assert!(bars[1][8][1] > 0. && bars[1][8][1] < 1.);
+        }
+        if t == 125. {
+            if let Some(first) = reference {
+                assert_eq!(visible, first);
+            }
+            reference = Some(visible);
+        }
+    }
+    scene["rows"][1]["runs"] = json!([]);
+    scene["rows"][1]["ranges"] = json!([]);
+    let gap = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(scene).unwrap()])
+        .unwrap();
+    assert!(preview
+        .frame(&gap, 100., 0., Some(&mut geometry), upload())
+        .unwrap()
+        .2
+        .is_empty());
+}
+
+/// Measures visible text projection separately from the hardware-dependent raster pass.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Requires a wgpu adapter"]
+fn animation_projection_cost() {
+    use serde_json::json;
+    use std::{hint::black_box, time::Instant};
+    let gpu = Gpu::new(
+        None,
+        &View {
+            size: [320, 180],
+            rect: [0., 0., 320., 180.],
+            clip: [0., 0., 320., 180.],
+        },
+    )
+    .unwrap();
+    let upload = || text::Upload {
+        queue: &gpu.queue,
+        texture: &gpu.text.mask,
+    };
+    for (effects, animated) in [(false, false), (true, false), (true, true)] {
+        let captions = (0..1000).map(|i|{
+            let start=i*3000;
+            let mut rows = vec![json!({"id":"global", "styles":{"anti-collision":true}})];
+            for id in ["arabic","en","fr"] {
+                let runs= (0..12).map(|word|json!({
+                    "font":"Hafs","text":if id=="arabic"{"الْحَمْدُ"}else{"Lecture"},"words":[word]
+                })).collect::<Vec<_>>();
+                let times=(0..12).map(|word|[start+word*250,start+word*250+249]).collect::<Vec<_>>();
+                let mut row=json!({"id":id,"subtitle":true,"runs":runs,"times":times,"ranges":[[start,start+3000]],
+                    "styles":{"text-color":"#ffffff","max-height":200,"font-size":42,
+                        "text-glow-enable":effects,"text-glow-color":"#9191ff","text-glow-blur":8,
+                        "outline-enable":effects,"text-outline":2,"text-outline-color":"#444444",
+                        "line-background-enable":effects,"line-background-color":"#303030","line-background-height":40}
+                });
+                if animated {
+                    for (family,variant) in [(0,1),(1,2),(2,8),(3,0),(4,1),(7,3)] {
+                        row["styles"][format!("animation-{family}")]=json!(json!({"variant":variant}).to_string());
+                    }
+                }
+                rows.push(row);
+            }
+            serde_json::from_value(json!({"start":start,"end":start+3000,"fps":30,
+                "size":[1920,1080],"output":[1920,1080],"rows":rows})).unwrap()
+        }).collect();
+        let atlas = text::Atlas::default().prepare(captions).unwrap();
+        let mut cache = text::Cache::default();
+        for round in 0..4 {
+            let at = Instant::now();
+            let mut quads = 0;
+            for i in 0..1000 {
+                let output = cache
+                    .frame(
+                        &atlas,
+                        (i * 3000 + i * 37 % 3000) as f64,
+                        0.,
+                        None,
+                        upload(),
+                    )
+                    .unwrap();
+                quads += black_box(output.2.len());
+            }
+            println!(
+                "effects={effects} animated={animated} round={round} {quads} quads, {:.2} us/frame",
+                at.elapsed().as_secs_f64() * 1000.
+            );
+        }
+    }
 }

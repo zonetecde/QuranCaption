@@ -1,3 +1,4 @@
+import { animationKeys } from '$lib/classes/styles/definitions/animations';
 import { clipFades } from '$lib/core/clipParameters';
 import { isTextProperty } from '$lib/classes/styles/textProperties';
 import SpeakersManager from '$lib/classes/project/Speaker';
@@ -44,6 +45,23 @@ export type SceneSource = {
 	) => void;
 };
 
+/** @param {Values} values Native properties for one layer.
+ * @param {Style} style Slot in the style catalogue.
+ * @param {unknown} value Effective definition.
+ * @param {unknown} preview Optional transient replacement.
+ * @returns {void} Only the native viewer receives a hover clock. */
+export function projectAnimation(
+	values: Layer['styles'],
+	style: Style,
+	value: unknown,
+	preview: unknown
+): void {
+	if (preview !== undefined)
+		values['preview-motion'] =
+			values['preview-motion'] === undefined ? Number(style.id.slice(10)) : -1;
+	if (preview ?? value) values[style.id] = preview ?? value;
+}
+
 /**
  * Résout les sous-styles sans lire le curseur de la prévisualisation.
  * @param {SceneSource} source Révision de la scène.
@@ -65,6 +83,10 @@ function composite(
 	if (Array.isArray(style?.value)) {
 		for (const child of style.value as Style[]) {
 			const preview = source.preview?.(child);
+			if (child.valueType === 'animation') {
+				projectAnimation(row.styles, child, child.value, preview);
+				continue;
+			}
 			row.styles[child.id] = preview ?? child.getValueAt(time);
 			if (preview === undefined) source.curve(row, child);
 		}
@@ -153,6 +175,10 @@ export function nativeDecorations(
 					'vertical-position': value('ayah-container-vertical-position')
 				}
 			};
+			for (const key of animationKeys.slice(0, 3)) {
+				const style = global.findStyle(key);
+				if (style) projectAnimation(row.styles, style, style.value, source.preview?.(style));
+			}
 			for (const axis of ['horizontal-position', 'vertical-position', 'width', 'height'] as const) {
 				source.curve(
 					row,

@@ -45,7 +45,7 @@
 	import { projectedTransitions, type TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 	import { Duration } from '$lib/classes/timeline/Duration';
-	import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+	import { TrackType, ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import {
 		AssetClip,
 		PredefinedSubtitleClip,
@@ -445,7 +445,7 @@
 
 	$effect(() => {
 		const tab = project.projectEditorState.currentTab;
-		if (tab === ProjectEditorTabs.Style || tab === ProjectEditorTabs.VideoEditor) return;
+		if (isStyleWorkspace(tab) || tab === ProjectEditorTabs.VideoEditor) return;
 		clearTransitionSelection();
 		selectedLane = '';
 		timelineAssetSelection.current = null;

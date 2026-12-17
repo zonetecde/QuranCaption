@@ -1,0 +1,461 @@
+//! Horloge locale des animations. Le temps du montage reste la référence pour les clés manuelles.
+use super::{unit, Deserialize, Row, State};
+use std::{collections::HashMap, sync::Arc, time::Instant};
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Sync {
+    Fixed,
+    Clip,
+    Ayah,
+    Word,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Unit {
+    Block,
+    Line,
+    Word,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Curve {
+    Linear,
+    EaseIn,
+    EaseOut,
+    EaseInOut,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(untagged)]
+enum Easing {
+    Named(Curve),
+    Bezier([f32; 4]),
+}
+
+impl Easing {
+    /// Inverse l'abscisse de la Bézier monotone avant de lire l'ordonnée.
+    fn apply(self, t: f32) -> f32 {
+        if t <= 0. || t >= 1. {
+            return t;
+        }
+        match self {
+            Self::Named(Curve::Linear) => t,
+            Self::Named(Curve::EaseIn) => t * t * t,
+            Self::Named(Curve::EaseOut) => 1. - (1. - t).powi(3),
+            Self::Named(Curve::EaseInOut) => t * t * (3. - 2. * t),
+            Self::Bezier([x1, y1, x2, y2]) => {
+                let cubic =
+                    |x: f32, a: f32, b: f32| x * (3. * (1. - x) * ((1. - x) * a + x * b) + x * x);
+                let (mut lo, mut hi) = (0., 1.);
+                for _ in 0..15 {
+                    let x = (lo + hi) * 0.5;
+                    if cubic(x, x1, x2) < t {
+                        lo = x
+                    } else {
+                        hi = x
+                    }
+                }
+                cubic((lo + hi) * 0.5, y1, y2).clamp(0., 1.)
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Animation {
+    variant: usize,
+    enabled: Option<bool>,
+    sync: Option<Sync>,
+    duration: Option<f64>,
+    delay: Option<f64>,
+    repeat: Option<u32>,
+    ping_pong: Option<bool>,
+    reverse: Option<bool>,
+    intensity: Option<f32>,
+    origin: Option<[f32; 2]>,
+    stagger: Option<f32>,
+    unit: Option<Unit>,
+    easing: Option<Easing>,
+    whole_ayah: Option<bool>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Sample {
+    pub variant: usize,
+    pub progress: f32,
+    pub intensity: f32,
+    pub origin: [f32; 2],
+    pub stagger: f32,
+    pub unit: &'static str,
+    pub reverse: bool,
+    pub timed: bool,
+    raw: f32,
+    easing: Easing,
+}
+impl Sample {
+    /// Décale les groupes déjà composés sans recalculer la typographie.
+    pub fn at(self, index: usize, count: usize) -> f32 {
+        if count <= 1 || self.stagger == 0. {
+            return self.progress;
+        }
+        let order = index as f32 / (count - 1) as f32;
+        let offset = if self.reverse { 1. - order } else { order };
+        self.easing
+            .apply(((self.raw - self.stagger * offset) / (1. - self.stagger)).clamp(0., 1.))
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Motion {
+    slots: Vec<Option<Arc<Animation>>>,
+    hover: Option<Instant>,
+}
+
+impl Row {
+    /// Décode chaque définition une fois à la réception de la scène.
+    pub(super) fn prepare_motion(
+        &mut self,
+        now: Instant,
+        definitions: &mut HashMap<String, Arc<Animation>>,
+    ) -> Result<bool, String> {
+        for (key, value) in self
+            .styles
+            .iter_mut()
+            .filter(|(k, _)| k.starts_with("animation-"))
+        {
+            let Ok(i) = key[10..].parse::<usize>() else {
+                continue;
+            };
+            if i >= 12 {
+                continue;
+            }
+            let serde_json::Value::String(json) = value.take() else {
+                continue;
+            };
+            if json.is_empty() {
+                continue;
+            }
+            let anim = if let Some(shared) = definitions.get(&json) {
+                shared.clone()
+            } else {
+                let definition: Animation =
+                    serde_json::from_str(&json).map_err(|e| format!("{key}: {e}"))?;
+                let shared = Arc::new(definition);
+                definitions.insert(json, shared.clone());
+                shared
+            };
+            if anim.enabled == Some(false)
+                || matches!(anim.sync, Some(Sync::Word)) && self.times.is_empty()
+            {
+                continue;
+            }
+            if self.motion.slots.len() <= i {
+                self.motion.slots.resize_with(i + 1, || None)
+            }
+            self.motion.slots[i] = Some(anim);
+        }
+        let hover = self.styles.contains_key("preview-motion") && !self.motion.slots.is_empty();
+        self.motion.hover = hover.then_some(now);
+        Ok(hover)
+    }
+    /// Isole l'aperçu du pointeur des autres calques, de l'audio et de la tête de lecture.
+    pub(super) fn preview_time(&self, t: f64) -> f64 {
+        let Some(start) = self.motion.hover else {
+            return t;
+        };
+        let Some([a, b]) = self.motion.range(self, t) else {
+            return t;
+        };
+        let elapsed = start.elapsed().as_secs_f64() * 1000.;
+        let edge = self.styles["preview-motion"].as_u64();
+        let window = match edge {
+            Some(0 | 1) => (b - a).min(1600.),
+            _ => b - a,
+        };
+        let from = if edge == Some(1) { b - window } else { a };
+        from + (elapsed / window.clamp(900., 4000.)).fract() * window
+    }
+}
+impl Motion {
+    /// Sélectionne la plage visible du texte ou du décor permanent.
+    fn range(&self, row: &Row, t: f64) -> Option<[f64; 2]> {
+        row.ranges
+            .iter()
+            .copied()
+            .find(|&[a, b]| a <= t && t <= b)
+            .or(row.span)
+    }
+    /// Un fondu de style par segment ne doit pas masquer une entrée à l'échelle du verset.
+    pub(super) fn spans_ayah(&self, i: usize) -> bool {
+        self.slot(i).is_some_and(Animation::ayah)
+    }
+    /// Un panneau animé reste attaché à son sous-titre même en mode « toujours visible ».
+    pub(super) fn has_panel(&self) -> bool {
+        self.slot(5).is_some() || self.slot(6).is_some()
+    }
+    /// Renvoie la définition active de la famille demandée.
+    fn slot(&self, i: usize) -> Option<&Animation> {
+        self.slots.get(i)?.as_deref()
+    }
+}
+impl Animation {
+    /// Durée et délai demandés avant réduction sur les clips courts.
+    fn interval(&self, edge: bool, length: f64) -> (f64, f64) {
+        let delay = self.delay.unwrap_or(0.).max(0.);
+        let fixed = matches!(self.sync, Some(Sync::Fixed))
+            || self.sync.is_none() && edge
+            || self.repeat == Some(0);
+        let duration = if fixed {
+            self.duration.unwrap_or(500.)
+        } else {
+            length - delay
+        };
+        // Un fondu instantané neutralise le fondu du style sans raccourcir l'autre bord.
+        if edge && self.variant == 0 && duration == 0. {
+            return (0., 0.);
+        }
+        (delay, duration.max(0.001))
+    }
+    /// Le choix « verset entier » conserve la durée fixe aux seules extrémités.
+    fn ayah(&self) -> bool {
+        self.whole_ayah == Some(true) || matches!(self.sync, Some(Sync::Ayah))
+    }
+}
+
+impl State<'_> {
+    /// Échantillon déterministe, y compris après un saut arrière ou une coupe.
+    pub(super) fn animation(&self, i: usize) -> Option<Sample> {
+        let motion = &self.r.motion;
+        let anim = motion.slot(i)?;
+        let clip = motion.range(self.r, self.time)?;
+        let range = |a: &Animation| {
+            if a.ayah() {
+                self.r.ayah.unwrap_or(clip)
+            } else {
+                clip
+            }
+        };
+        let [a, b] = range(anim);
+        let length = b - a;
+        if length <= 0. {
+            return None;
+        }
+        let edge = i < 2;
+        let (delay, duration) = anim.interval(edge, length);
+        let other = if edge {
+            motion
+                .slot(1 - i)
+                .filter(|o| range(o) == [a, b])
+                .map_or(0., |o| {
+                    let (d, t) = o.interval(true, length);
+                    d + t
+                })
+        } else {
+            0.
+        };
+        let scale = if edge {
+            (length / (delay + duration + other)).min(1.)
+        } else {
+            1.
+        };
+        let elapsed = if i == 1 { b - self.time } else { self.time - a };
+        let sweep = matches!(
+            (i, anim.variant),
+            (2, 10) | (4, 3) | (5, 4 | 5) | (7, 2) | (9, 4 | 6) | (10, 3)
+        );
+        let mirror = matches!((i, anim.variant), (3, 5) | (5, 2) | (7, 0));
+        let reverse = anim
+            .reverse
+            .unwrap_or_else(|| (sweep || mirror) && self.rtl());
+        let timed = matches!(anim.sync, Some(Sync::Word));
+        let mut raw = if duration == 0. {
+            1.
+        } else {
+            unit((elapsed / scale - delay) / duration)
+        };
+        if timed {
+            let n = self.r.times.len();
+            let index = self.active.min(n);
+            let part = self
+                .r
+                .times
+                .get(index)
+                .map_or(0., |&[s, e]| unit((self.time - s) / (e - s).max(0.001)));
+            raw = (index as f32 + part) / n.max(1) as f32;
+            if i == 1 {
+                raw = 1. - raw
+            }
+        } else if !edge {
+            let repeat = anim.repeat.unwrap_or(1);
+            let ping = anim.ping_pong == Some(true);
+            let cycles = if repeat == 0 {
+                ((elapsed - delay).max(0.) / duration).fract() as f32
+            } else {
+                raw * repeat as f32
+            };
+            raw = if repeat != 0 && raw >= 1. {
+                1.
+            } else {
+                cycles.fract()
+            };
+            if ping {
+                raw = 1. - (2. * raw - 1.).abs()
+            }
+            if reverse && !sweep && !mirror {
+                raw = 1. - raw
+            }
+        }
+        let easing = anim.easing.unwrap_or(Easing::Named(if edge {
+            Curve::EaseOut
+        } else {
+            Curve::Linear
+        }));
+        let word = edge && anim.variant >= 26 || i == 2 && matches!(anim.variant, 8..=10 | 14);
+        let progress = easing.apply(raw);
+        Some(Sample {
+            variant: anim.variant,
+            progress: if sweep && reverse {
+                1. - progress
+            } else {
+                progress
+            },
+            raw,
+            easing,
+            intensity: anim.intensity.unwrap_or(1.),
+            origin: anim.origin.unwrap_or(if edge && anim.variant == 11 {
+                [0., 0.5]
+            } else {
+                [0.5; 2]
+            }),
+            stagger: anim.stagger.unwrap_or(0.6).clamp(0., 0.99),
+            unit: match anim
+                .unit
+                .unwrap_or(if word { Unit::Word } else { Unit::Block })
+            {
+                Unit::Block => "block",
+                Unit::Line => "line",
+                Unit::Word => "word",
+            },
+            reverse,
+            timed,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    /// Construit une ligne comme à la réception de la scène.
+    fn row(data: Value) -> Row {
+        let mut row: Row = serde_json::from_value(data).unwrap();
+        row.prepare_motion(Instant::now(), &mut HashMap::new())
+            .unwrap();
+        row
+    }
+
+    /// Le reflet suit le texte sauf choix explicite, y compris au rythme des mots.
+    #[test]
+    fn sweep_direction() {
+        for (id, rtl, override_rtl, expected) in [
+            ("arabic", false, None, 0.75),
+            ("fr", false, None, 0.25),
+            ("ur", true, None, 0.75),
+            ("arabic", false, Some(false), 0.25),
+            ("fr", false, Some(true), 0.75),
+        ] {
+            for sync in ["clip", "word"] {
+                for (family, variant) in [(2, 10), (4, 3), (5, 5), (7, 2), (9, 6), (10, 3)] {
+                    let animation = json!({"variant":variant,"sync":sync,"reverse":override_rtl});
+                    let r = row(json!({"id":id,"ranges":[[0,1000]],"times":[[0,1000]],
+                    "styles":{"text-direction":rtl,(format!("animation-{family}")):animation.to_string()}}));
+                    assert_eq!(
+                        State::new(&r, 250., 0.).animation(family).unwrap().progress,
+                        expected
+                    );
+                }
+            }
+        }
+    }
+
+    /// Une coupe très courte contracte les deux côtés, sans doubler le fondu existant.
+    #[test]
+    fn short_clip_edges_and_fades() {
+        let r = row(
+            json!({"ranges":[[100,200]],"fades":{"fadeIn":500,"fadeOut":500},
+            "styles":{"animation-0":r#"{"variant":0,"easing":"linear","delay":100,"duration":400}"#,
+            "animation-1":r#"{"variant":0,"easing":"linear"}"#}}),
+        );
+        for (t, v) in [(100., 0.), (110., 0.), (130., 0.5), (150., 1.), (175., 0.5)] {
+            assert_eq!(State::new(&r, t, 500.).text_fade(), v);
+        }
+    }
+
+    /// Chaque coupe neutralise uniquement le fondu de son bord, y compris au premier instant.
+    #[test]
+    fn instant_edges() {
+        for (enter, exit) in [(true, false), (false, true), (true, true)] {
+            let mut data = json!({"ranges":[[0,1000]],"subtitle":true,
+                "styles":{"fade-in":200,"fade-out":200}});
+            for (i, cut) in [enter, exit].into_iter().enumerate() {
+                if cut {
+                    data["styles"][format!("animation-{i}")] =
+                        json!(r#"{"variant":0,"duration":0}"#);
+                }
+            }
+            let r = row(data);
+            for (t, cut) in [(0., enter), (999., exit)] {
+                let opacity = State::new(&r, t, 500.).text_fade();
+                assert_eq!(opacity == 1., cut);
+            }
+        }
+    }
+
+    /// Un changement de plan interne ne redémarre ni les extrémités ni la boucle.
+    #[test]
+    fn split_ayah_and_curves() {
+        let r = row(
+            json!({"ranges":[[500,1000]],"ayah":[0,2000],"subtitle":true,
+            "styles":{"animation-0":r#"{"variant":1,"wholeAyah":true}"#,
+            "animation-1":r#"{"variant":2,"wholeAyah":true}"#,
+            "animation-2":r#"{"variant":1,"sync":"ayah","repeat":2,"pingPong":true,"easing":[0.25,0.25,0.75,0.75]}"#}}),
+        );
+        for t in [750., 500., 1000., 750.] {
+            let s = State::new(&r, t, 500.);
+            assert_eq!(s.text_fade(), 1.);
+            assert_eq!(s.animation(0).unwrap().progress, 1.);
+            assert_eq!(s.animation(1).unwrap().progress, 1.);
+            assert!((s.animation(2).unwrap().progress - (1000. - t) as f32 / 500.).abs() < 0.0001);
+        }
+    }
+
+    /// Les pauses figent la lecture. Aucun mot n'est inventé en l'absence de repères.
+    #[test]
+    fn genuine_alignment() {
+        let data = json!({"ranges":[[0,2000]], "styles":{"animation-3":r#"{"variant":4,"sync":"word"}"#,
+            "animation-2":r#"{"variant":1,"enabled":false}"#}});
+        assert!(State::new(&row(data.clone()), 200., 0.)
+            .animation(3)
+            .is_none());
+        let mut timed = data;
+        timed["times"] = json!([[100, 300], [700, 1100]]);
+        let r = row(timed);
+        for (t, v) in [
+            (0., 0.),
+            (200., 0.25),
+            (400., 0.5),
+            (600., 0.5),
+            (900., 0.75),
+            (1500., 1.),
+        ] {
+            let s = State::new(&r, t, 0.);
+            assert!(s.animation(2).is_none());
+            assert_eq!(s.animation(3).unwrap().progress, v);
+        }
+    }
+}

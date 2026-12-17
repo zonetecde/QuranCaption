@@ -3,6 +3,8 @@
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
+	import { animationLabels } from './tabs/animations/animationLabels';
+	import { display } from '$lib/runes/display.svelte';
 	import { onMount } from 'svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
@@ -11,6 +13,7 @@
 		[ProjectEditorTabs.SubtitlesEditor]: 'subtitles',
 		[ProjectEditorTabs.Translations]: 'translations',
 		[ProjectEditorTabs.Style]: 'style',
+		[ProjectEditorTabs.Animations]: 'animations',
 		[ProjectEditorTabs.Export]: 'export'
 	};
 
@@ -31,6 +34,9 @@
 			value: ProjectEditorTabs.Translations
 		},
 		{ name: $LL.status.style(), icon: 'auto_fix_high', value: ProjectEditorTabs.Style },
+		...(!display.compact
+			? [{ name: $animationLabels.title(), icon: 'animation', value: ProjectEditorTabs.Animations }]
+			: []),
 		{ name: $LL.status.export(), icon: 'upload_file', value: ProjectEditorTabs.Export }
 	]);
 

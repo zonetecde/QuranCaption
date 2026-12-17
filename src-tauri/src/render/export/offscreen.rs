@@ -241,23 +241,48 @@ pub(super) fn images(
 fn preset(
     mut media: media::ProjectMedia,
     caption: text::Caption,
-    time_ms: f64,
+    times: &[f64],
 ) -> Result<Vec<u8>, String> {
     let size = caption.output;
     let atlas = text::Atlas::default().prepare(vec![caption])?;
-    if time_ms < 0. || atlas.at(time_ms).is_none() {
+    if times.is_empty()
+        || times
+            .iter()
+            .any(|&t| !t.is_finite() || t < 0. || atlas.at(t).is_none())
+    {
         return Err("invalid preset time".into());
+    }
+    if times.len() > 1 && (times.len() > 48 || size[0] > 512 || size[1] > 512) {
+        return Err("MULTITRACK_RESOURCE_LIMIT".into());
     }
     media.audios.clear();
     media.resolve(false)?;
     let mut scene = create(Arc::new(atlas), size, false, false)?;
     let buffer = scene.gpu.device.create_buffer(&scene.descriptor);
     let mut jpeg = Vec::new();
-    scene.still(&media, &buffer, time_ms, |pixels, width, height| {
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92)
-            .encode(pixels, width, height, image::ColorType::Rgba8)
-            .map_err(err)
-    })?;
+    // Empile les images d'une animation en une bande JPEG avec une seule scène GPU.
+    let mut strip = Vec::new();
+    for &time_ms in times {
+        scene.still(&media, &buffer, time_ms, |pixels, width, height| {
+            if times.len() == 1 {
+                return image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92)
+                    .encode(pixels, width, height, image::ColorType::Rgba8)
+                    .map_err(err);
+            }
+            strip.extend_from_slice(pixels);
+            Ok(())
+        })?;
+    }
+    if times.len() > 1 {
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 87)
+            .encode(
+                &strip,
+                size[0],
+                size[1] * times.len() as u32,
+                image::ColorType::Rgba8,
+            )
+            .map_err(err)?;
+    }
     Ok(jpeg)
 }
 
@@ -268,12 +293,15 @@ pub async fn render_preset_preview(
     media: media::ProjectMedia,
     caption: text::Caption,
     time_ms: f64,
+    frame_times: Option<Vec<f64>>,
 ) -> Result<tauri::ipc::Response, String> {
     fonts::init(&app);
-    tauri::async_runtime::spawn_blocking(move || preset(media, caption, time_ms))
-        .await
-        .map_err(err)?
-        .map(tauri::ipc::Response::new)
+    tauri::async_runtime::spawn_blocking(move || {
+        preset(media, caption, frame_times.as_deref().unwrap_or(&[time_ms]))
+    })
+    .await
+    .map_err(err)?
+    .map(tauri::ipc::Response::new)
 }
 
 /// Refuse un instant hors du segment avant toute allocation GPU.
@@ -285,7 +313,7 @@ fn rejects_stale_preset_segment() {
         from_value(json!({"start":0,"end":500,"size":[640,360],"output":[640,360],"rows":[]}))
             .unwrap();
     assert_eq!(
-        preset(media, caption, 500.).unwrap_err(),
+        preset(media, caption, &[500.]).unwrap_err(),
         "invalid preset time"
     );
 }
@@ -332,7 +360,7 @@ fn preset_matches_png() {
     let jpeg = preset(
         from_value(sources.clone()).unwrap(),
         from_value(scene.clone()).unwrap(),
-        500.,
+        &[500.],
     )
     .unwrap();
     let actual = image::load_from_memory(&jpeg).unwrap().to_rgb8();
@@ -344,6 +372,15 @@ fn preset_matches_png() {
         .zip(actual.iter())
         .all(|(a, b)| a.abs_diff(*b) < 5));
     // Un logo centré reste à sa taille d'origine et échappe à la teinte du fond.
+    let strip = preset(
+        from_value(sources.clone()).unwrap(),
+        from_value(scene.clone()).unwrap(),
+        &[100., 500.],
+    )
+    .unwrap();
+    let strip = image::load_from_memory(&strip).unwrap().to_rgb8();
+    assert_eq!(strip.dimensions(), (180, 600));
+    assert_ne!(strip.get_pixel(90, 150), strip.get_pixel(90, 450));
     let mut logo = clip(3, [0, 255, 0, 255]);
     let settings = &mut logo["appearance"]["settings"];
     settings["fill"] = json!(false);
@@ -355,7 +392,7 @@ fn preset_matches_png() {
     let logo_frame = preset(
         from_value(json!({"duration":1,"audios":[],"videos":[logo]})).unwrap(),
         from_value(tinted).unwrap(),
-        500.,
+        &[500.],
     )
     .unwrap();
     let logo_frame = image::load_from_memory(&logo_frame).unwrap().to_rgb8();
@@ -365,7 +402,7 @@ fn preset_matches_png() {
     let odd = preset(
         from_value(sources).unwrap(),
         from_value(scene).unwrap(),
-        500.,
+        &[500.],
     )
     .unwrap();
     assert_eq!(
@@ -375,4 +412,80 @@ fn preset_matches_png() {
             .dimensions(),
         (181, 301)
     );
+}
+
+/// Chaque variante doit modifier de vrais pixels au fil du temps, sur une même scène sans fondu.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un périphérique wgpu"]
+fn animation_catalogue_pixels() {
+    use serde_json::{from_value, json};
+    use std::{
+        collections::hash_map::DefaultHasher,
+        hash::{Hash, Hasher},
+    };
+    let mut surface = create(Arc::default(), [320, 180], false, false).unwrap();
+    let buffer = surface.gpu.device.create_buffer(&surface.descriptor);
+    let media = from_value(json!({"duration":1,"videos":[],"audios":[]})).unwrap();
+    let mut failures = Vec::new();
+    for family in 0..12 {
+        let start = std::time::Instant::now();
+        let count = match family {
+            0 | 1 => 32,
+            2 => 16,
+            _ => 8,
+        };
+        for variant in 0..count {
+            let timed = matches!(
+                (family, variant),
+                (3, 4 | 7) | (4 | 7 | 8, 7) | (9, 3) | (10, 2) | (11, _)
+            );
+            let mut styles = json!({
+                "font-size":52, "width":74, "max-height":115, "text-color":"#eedebb",
+                "fade-in":0, "fade-out":0, "wbw-color":"#44ffff", "wbw-enable":family==11, "effects-enable":family==10,
+                "line-background-enable":family==3, "line-background-color":"#227799", "line-background-height":64,
+                "text-glow-enable":family==4, "text-glow-color":"#ffeaba", "text-glow-blur":8,
+                "background-enable":family==5, "background-color":"#347878",
+                "border-enable":family==6, "border-width":4, "border-color":"#ffc090",
+                "outline-enable":family==7, "text-outline":2, "text-outline-color":"#bb7744",
+                "shadow-enable":family==8, "text-shadow":7, "text-shadow-color":"#aabbcc",
+                "text-neon-enable":family==9, "text-neon-color":"#23ffdd", "text-intensity":6
+            });
+            styles[format!("animation-{family}")] = json!(json!({
+                "variant":variant,"sync":if timed {"word"} else {"clip"}
+            })
+            .to_string());
+            let caption=from_value(json!({
+                "start":0,"end":1000,"size":[640,360],"output":[320,180],
+                "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,1000]],"background":[],
+                    "styles":styles,"times":[[0,300],[300,750],[750,1000]],
+                    "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0]},
+                        {"font":"Hafs","text":"لِلَّهِ ","words":[1]},
+                        {"font":"Hafs","text":"رَبِّ","words":[2]}]
+                }]
+            })).unwrap();
+            surface.gpu.captions(Arc::new(
+                text::Atlas::default().prepare(vec![caption]).unwrap(),
+            ));
+            let mut signatures = Vec::new();
+            for time in [18., 168., 413., 802., 976.] {
+                surface
+                    .still(&media, &buffer, time, |pixels, _, _| {
+                        let mut hasher = DefaultHasher::new();
+                        pixels.hash(&mut hasher);
+                        signatures.push(hasher.finish());
+                        Ok(())
+                    })
+                    .unwrap();
+            }
+            if signatures.iter().all(|hash| *hash == signatures[0]) {
+                failures.push((family, variant));
+            }
+        }
+        println!(
+            "family={family}, {:.3} ms/frame, including readback",
+            start.elapsed().as_secs_f64() * 200. / count as f64
+        );
+    }
+    assert!(failures.is_empty(), "No pixel changes for {failures:?}");
 }

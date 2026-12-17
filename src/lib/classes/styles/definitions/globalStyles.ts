@@ -1,3 +1,4 @@
+import { animationProperties } from './animations';
 import type { CategoryDefinition } from './types';
 import { textDefaults } from '../textProperties';
 
@@ -781,7 +782,8 @@ export default [
 				value: false,
 				valueType: 'boolean',
 				icon: 'fit_screen'
-			}
+			},
+			...animationProperties.slice(0, 3)
 		]
 	},
 	{

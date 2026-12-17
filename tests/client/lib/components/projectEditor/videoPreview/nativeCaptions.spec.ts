@@ -472,3 +472,71 @@ test('uses the clip reading and translated verse range without leaking them to t
 		number.mockRestore();
 	}
 });
+
+test('keeps split ayahs separate on rewind and isolates hover from saved styles', async () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const track = globalState.getSubtitleTrack;
+	track.clips = [0, 1, 0, 1].map(
+		(word, i) =>
+			new SubtitleClip(
+				i * 500,
+				(i + 1) * 500,
+				1,
+				1,
+				word,
+				word,
+				word ? 'الله' : 'بسم',
+				[],
+				false,
+				false,
+				{}
+			)
+	);
+	project.content.videoStyle = await VideoStyle.getDefaultVideoStyle([]);
+	const arabic = project.content.videoStyle.getStylesOfTarget('arabic');
+	arabic.setStyle('font-family', 'Hafs');
+	const loop = JSON.stringify({ variant: 2, sync: 'ayah' });
+	arabic.setStyle('animation-2', loop);
+	const rows = nativeCaptions(project)
+		.slice(0, 4)
+		.map((c) => c.rows.find((r) => r.id === 'arabic')!);
+	expect(rows.map((r) => r.ayah)).toEqual([
+		[0, 1000],
+		[0, 1000],
+		[1000, 2000],
+		[1000, 2000]
+	]);
+	const [preview] = nativeCaptions(project, 30, [1200, 1300], undefined, (style) =>
+		style.id === 'animation-2' ? JSON.stringify({ variant: 4 }) : undefined
+	);
+	const layer = preview.rows.find((r) => r.id === 'arabic')!;
+	expect(layer.ayah).toEqual([1000, 2000]);
+	expect(layer.styles['preview-motion']).toBe(2);
+	expect(arabic.findStyle('animation-2')?.value).toBe(loop);
+	expect(nativeCaptions(project)[2].rows.find((r) => r.id === 'arabic')).toEqual(rows[2]);
+});
+
+test('projects real word alignment for an animated marker independently of WBW styling', async () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	project.content.videoStyle = await VideoStyle.getDefaultVideoStyle([]);
+	const arabic = project.content.videoStyle.getStylesOfTarget('arabic');
+	arabic.setStyle('font-family', 'Hafs');
+	arabic.setStyle('wbw-enable', false);
+	arabic.setStyle('animation-3', JSON.stringify({ variant: 7, sync: 'word' }));
+	const clip = globalState.getSubtitleTrack.clips[0] as SubtitleClip;
+	clip.alignmentMetadata = {
+		source: 'import',
+		segment: 1,
+		refFrom: '1:1:1',
+		refTo: '1:1:1',
+		matchedText: clip.text,
+		timeFrom: 0,
+		timeTo: 0.15,
+		words: [{ location: '1:1:1', start: 0.01, end: 0.12 }]
+	};
+	const [first, second] = nativeCaptions(project);
+	expect(first.rows.find((r) => r.id === 'arabic')?.times).toEqual([[10, 120]]);
+	expect(second.rows.find((r) => r.id === 'arabic')?.times).toBeUndefined();
+});

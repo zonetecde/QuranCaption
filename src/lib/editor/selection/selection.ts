@@ -11,7 +11,7 @@ import {
 	timelineAssetSelection,
 	usesTimelineSelection
 } from './textSelection.svelte';
-import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
+import { isStyleWorkspace, TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
@@ -66,10 +66,7 @@ export function clearSelection(project: Project): void {
 export function selectAllSubtitles(project: Project): void {
 	const styles = project.projectEditorState.stylesEditor;
 	const clips = project.content.timeline.getSubtitleTrack().clips.filter(isSubtitle);
-	if (
-		project.projectEditorState.currentTab === ProjectEditorTabs.Style &&
-		usesTimelineSelection(project)
-	) {
+	if (isStyleWorkspace(project.projectEditorState.currentTab) && usesTimelineSelection(project)) {
 		const selection = textSelection(project);
 		if (!selection.layer || !isSubtitleLayer(project, selection.layer)) selection.layer = 'arabic';
 		timelineAssetSelection.current = clips.length

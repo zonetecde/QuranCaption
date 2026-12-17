@@ -11639,6 +11639,842 @@ type RootTranslation = {
 		 * C​h​o​o​s​e​ ​f​i​l​e
 		 */
 		chooseFile: string;
+		animationNames: {
+			/**
+			 * N​o​ ​a​n​i​m​a​t​i​o​n
+			 */
+			cut: string;
+			/**
+			 * F​a​d​e
+			 */
+			f0v0: string;
+			/**
+			 * S​l​i​d​e​ ​R​i​g​h​t
+			 */
+			f0v1: string;
+			/**
+			 * S​l​i​d​e​ ​L​e​f​t
+			 */
+			f0v2: string;
+			/**
+			 * S​l​i​d​e​ ​U​p
+			 */
+			f0v3: string;
+			/**
+			 * S​l​i​d​e​ ​D​o​w​n
+			 */
+			f0v4: string;
+			/**
+			 * D​i​a​g​o​n​a​l
+			 */
+			f0v5: string;
+			/**
+			 * C​u​r​v​e​d​ ​M​o​t​i​o​n
+			 */
+			f0v6: string;
+			/**
+			 * B​o​u​n​c​e
+			 */
+			f0v7: string;
+			/**
+			 * Z​o​o​m​ ​I​n
+			 */
+			f0v8: string;
+			/**
+			 * Z​o​o​m​ ​O​u​t
+			 */
+			f0v9: string;
+			/**
+			 * P​o​p
+			 */
+			f0v10: string;
+			/**
+			 * P​i​v​o​t
+			 */
+			f0v11: string;
+			/**
+			 * S​w​i​n​g
+			 */
+			f0v12: string;
+			/**
+			 * S​p​r​i​n​g
+			 */
+			f0v13: string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​F​o​l​d
+			 */
+			f0v14: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​F​o​l​d
+			 */
+			f0v15: string;
+			/**
+			 * W​i​p​e​ ​R​T​L
+			 */
+			f0v16: string;
+			/**
+			 * W​i​p​e​ ​L​T​R
+			 */
+			f0v17: string;
+			/**
+			 * C​e​n​t​e​r​ ​R​e​v​e​a​l
+			 */
+			f0v18: string;
+			/**
+			 * C​u​r​t​a​i​n​s
+			 */
+			f0v19: string;
+			/**
+			 * I​r​i​s
+			 */
+			f0v20: string;
+			/**
+			 * D​i​a​g​o​n​a​l​ ​W​i​p​e
+			 */
+			f0v21: string;
+			/**
+			 * B​l​i​n​d​s
+			 */
+			f0v22: string;
+			/**
+			 * D​i​a​m​o​n​d​s
+			 */
+			f0v23: string;
+			/**
+			 * B​l​u​r​ ​t​o​ ​F​o​c​u​s
+			 */
+			f0v24: string;
+			/**
+			 * L​i​g​h​t​ ​R​e​v​e​a​l
+			 */
+			f0v25: string;
+			/**
+			 * W​o​r​d​ ​F​a​d​e
+			 */
+			f0v26: string;
+			/**
+			 * W​o​r​d​ ​R​i​s​e
+			 */
+			f0v27: string;
+			/**
+			 * W​o​r​d​ ​C​a​s​c​a​d​e
+			 */
+			f0v28: string;
+			/**
+			 * W​o​r​d​ ​W​a​v​e
+			 */
+			f0v29: string;
+			/**
+			 * C​e​n​t​e​r​ ​O​u​t
+			 */
+			f0v30: string;
+			/**
+			 * P​r​o​g​r​e​s​s​i​v​e​ ​I​n​k
+			 */
+			f0v31: string;
+			/**
+			 * B​r​e​a​t​h​i​n​g
+			 */
+			f2v0: string;
+			/**
+			 * F​l​o​a​t​i​n​g
+			 */
+			f2v1: string;
+			/**
+			 * S​w​a​y
+			 */
+			f2v2: string;
+			/**
+			 * O​r​b​i​t
+			 */
+			f2v3: string;
+			/**
+			 * W​a​v​e
+			 */
+			f2v4: string;
+			/**
+			 * G​e​n​t​l​e​ ​T​i​l​t
+			 */
+			f2v5: string;
+			/**
+			 * P​a​n
+			 */
+			f2v6: string;
+			/**
+			 * C​i​n​e​m​a​t​i​c​ ​Z​o​o​m
+			 */
+			f2v7: string;
+			/**
+			 * W​o​r​d​ ​W​a​v​e
+			 */
+			f2v8: string;
+			/**
+			 * W​o​r​d​ ​P​u​l​s​e
+			 */
+			f2v9: string;
+			/**
+			 * S​h​i​m​m​e​r
+			 */
+			f2v10: string;
+			/**
+			 * P​e​n​d​u​l​u​m
+			 */
+			f2v11: string;
+			/**
+			 * H​e​a​r​t​b​e​a​t
+			 */
+			f2v12: string;
+			/**
+			 * D​r​i​f​t
+			 */
+			f2v13: string;
+			/**
+			 * W​o​r​d​ ​S​w​i​n​g
+			 */
+			f2v14: string;
+			/**
+			 * T​i​d​e
+			 */
+			f2v15: string;
+			/**
+			 * D​r​a​w​ ​R​T​L
+			 */
+			f3v0: string;
+			/**
+			 * D​r​a​w​ ​L​T​R
+			 */
+			f3v1: string;
+			/**
+			 * C​e​n​t​e​r​ ​E​x​p​a​n​s​i​o​n
+			 */
+			f3v2: string;
+			/**
+			 * B​o​t​h​ ​E​n​d​s
+			 */
+			f3v3: string;
+			/**
+			 * W​o​r​d​ ​H​i​g​h​l​i​g​h​t​e​r
+			 */
+			f3v4: string;
+			/**
+			 * T​r​a​v​e​l​i​n​g​ ​R​i​b​b​o​n
+			 */
+			f3v5: string;
+			/**
+			 * L​i​n​e​ ​t​o​ ​C​a​p​s​u​l​e
+			 */
+			f3v6: string;
+			/**
+			 * S​l​i​d​i​n​g​ ​M​a​r​k​e​r
+			 */
+			f3v7: string;
+			/**
+			 * P​u​l​s​e
+			 */
+			f4v0: string;
+			/**
+			 * D​e​e​p​ ​B​r​e​a​t​h​i​n​g
+			 */
+			f4v1: string;
+			/**
+			 * D​o​u​b​l​e​ ​B​e​a​t
+			 */
+			f4v2: string;
+			/**
+			 * T​r​a​v​e​l​i​n​g​ ​H​a​l​o
+			 */
+			f4v3: string;
+			/**
+			 * L​i​g​h​t​ ​W​a​v​e
+			 */
+			f4v4: string;
+			/**
+			 * I​n​i​t​i​a​l​ ​S​p​a​r​k
+			 */
+			f4v5: string;
+			/**
+			 * C​o​l​o​r​ ​S​h​i​f​t
+			 */
+			f4v6: string;
+			/**
+			 * A​c​t​i​v​e​ ​W​o​r​d​ ​H​a​l​o
+			 */
+			f4v7: string;
+			/**
+			 * C​e​n​t​e​r​ ​O​p​e​n​i​n​g
+			 */
+			f5v0: string;
+			/**
+			 * R​i​s​i​n​g​ ​P​a​n​e​l
+			 */
+			f5v1: string;
+			/**
+			 * S​i​d​e​ ​C​u​r​t​a​i​n
+			 */
+			f5v2: string;
+			/**
+			 * B​r​e​a​t​h​i​n​g​ ​O​p​a​c​i​t​y
+			 */
+			f5v3: string;
+			/**
+			 * M​o​v​i​n​g​ ​G​r​a​d​i​e​n​t
+			 */
+			f5v4: string;
+			/**
+			 * P​a​s​s​i​n​g​ ​R​e​f​l​e​c​t​i​o​n
+			 */
+			f5v5: string;
+			/**
+			 * L​i​v​i​n​g​ ​C​o​r​n​e​r​s
+			 */
+			f5v6: string;
+			/**
+			 * S​o​f​t​ ​E​x​p​a​n​s​i​o​n
+			 */
+			f5v7: string;
+			/**
+			 * P​e​r​i​m​e​t​e​r​ ​T​r​a​c​e
+			 */
+			f6v0: string;
+			/**
+			 * D​o​u​b​l​e​ ​T​r​a​c​e
+			 */
+			f6v1: string;
+			/**
+			 * T​r​a​v​e​l​i​n​g​ ​L​i​g​h​t
+			 */
+			f6v2: string;
+			/**
+			 * M​o​v​i​n​g​ ​D​a​s​h​e​s
+			 */
+			f6v3: string;
+			/**
+			 * P​u​l​s​i​n​g​ ​W​i​d​t​h
+			 */
+			f6v4: string;
+			/**
+			 * C​o​l​o​r​ ​C​y​c​l​e
+			 */
+			f6v5: string;
+			/**
+			 * C​o​r​n​e​r​ ​T​r​a​c​e
+			 */
+			f6v6: string;
+			/**
+			 * O​p​p​o​s​i​t​e​ ​S​p​a​r​k​s
+			 */
+			f6v7: string;
+			/**
+			 * S​i​d​e​ ​D​r​a​w
+			 */
+			f7v0: string;
+			/**
+			 * P​u​l​s​e
+			 */
+			f7v1: string;
+			/**
+			 * M​e​t​a​l​l​i​c​ ​S​h​i​n​e
+			 */
+			f7v2: string;
+			/**
+			 * V​a​r​i​a​b​l​e​ ​W​i​d​t​h
+			 */
+			f7v3: string;
+			/**
+			 * C​o​l​o​r​ ​S​h​i​f​t
+			 */
+			f7v4: string;
+			/**
+			 * O​u​t​l​i​n​e​ ​t​o​ ​F​i​l​l
+			 */
+			f7v5: string;
+			/**
+			 * O​u​t​l​i​n​e​ ​W​a​v​e
+			 */
+			f7v6: string;
+			/**
+			 * A​c​t​i​v​e​ ​W​o​r​d​ ​O​u​t​l​i​n​e
+			 */
+			f7v7: string;
+			/**
+			 * O​r​b​i​t​i​n​g​ ​L​i​g​h​t
+			 */
+			f8v0: string;
+			/**
+			 * L​e​n​g​t​h​e​n​i​n​g​ ​S​h​a​d​o​w
+			 */
+			f8v1: string;
+			/**
+			 * B​r​e​a​t​h​i​n​g​ ​B​l​u​r
+			 */
+			f8v2: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​S​h​i​f​t
+			 */
+			f8v3: string;
+			/**
+			 * D​u​a​l​ ​L​i​g​h​t
+			 */
+			f8v4: string;
+			/**
+			 * R​i​s​i​n​g​ ​E​c​h​o
+			 */
+			f8v5: string;
+			/**
+			 * C​o​l​o​r​e​d​ ​S​h​a​d​o​w
+			 */
+			f8v6: string;
+			/**
+			 * A​c​t​i​v​e​ ​W​o​r​d​ ​R​e​l​i​e​f
+			 */
+			f8v7: string;
+			/**
+			 * P​o​w​e​r​ ​O​n
+			 */
+			f9v0: string;
+			/**
+			 * P​u​l​s​i​n​g​ ​T​u​b​e
+			 */
+			f9v1: string;
+			/**
+			 * E​l​e​c​t​r​i​c​ ​G​r​a​d​i​e​n​t
+			 */
+			f9v2: string;
+			/**
+			 * W​o​r​d​ ​C​u​r​r​e​n​t
+			 */
+			f9v3: string;
+			/**
+			 * C​h​r​o​m​a​t​i​c​ ​R​e​f​l​e​c​t​i​o​n
+			 */
+			f9v4: string;
+			/**
+			 * D​o​u​b​l​e​ ​S​i​g​n​a​l
+			 */
+			f9v5: string;
+			/**
+			 * L​i​g​h​t​ ​S​w​e​e​p
+			 */
+			f9v6: string;
+			/**
+			 * P​o​w​e​r​ ​O​f​f
+			 */
+			f9v7: string;
+			/**
+			 * S​h​a​r​p​e​n
+			 */
+			f10v0: string;
+			/**
+			 * B​r​i​g​h​t​e​n
+			 */
+			f10v1: string;
+			/**
+			 * W​o​r​d​ ​F​o​c​u​s
+			 */
+			f10v2: string;
+			/**
+			 * G​o​l​d​e​n​ ​P​a​s​s
+			 */
+			f10v3: string;
+			/**
+			 * P​a​s​s​i​n​g​ ​M​i​s​t
+			 */
+			f10v4: string;
+			/**
+			 * C​e​n​t​e​r​ ​F​l​a​s​h
+			 */
+			f10v5: string;
+			/**
+			 * H​u​e​ ​S​h​i​f​t
+			 */
+			f10v6: string;
+			/**
+			 * D​e​s​a​t​u​r​a​t​e
+			 */
+			f10v7: string;
+			/**
+			 * L​i​t​ ​W​o​r​d
+			 */
+			f11v0: string;
+			/**
+			 * C​u​m​u​l​a​t​i​v​e​ ​R​e​a​d​i​n​g
+			 */
+			f11v1: string;
+			/**
+			 * P​r​o​g​r​e​s​s​i​v​e​ ​U​n​d​e​r​l​i​n​e
+			 */
+			f11v2: string;
+			/**
+			 * M​o​v​i​n​g​ ​C​a​p​s​u​l​e
+			 */
+			f11v3: string;
+			/**
+			 * L​i​f​t
+			 */
+			f11v4: string;
+			/**
+			 * E​n​l​a​r​g​e
+			 */
+			f11v5: string;
+			/**
+			 * S​u​c​c​e​s​s​i​v​e​ ​R​e​v​e​a​l
+			 */
+			f11v6: string;
+			/**
+			 * A​f​t​e​r​g​l​o​w
+			 */
+			f11v7: string;
+			/**
+			 * C​r​o​s​s​i​n​g
+			 */
+			mix0: string;
+			/**
+			 * G​o​l​d​e​n​ ​I​n​k
+			 */
+			mix1: string;
+			/**
+			 * R​e​a​d​i​n​g​ ​L​i​n​e
+			 */
+			mix2: string;
+			/**
+			 * B​r​e​a​t​h
+			 */
+			mix3: string;
+			/**
+			 * C​a​r​t​o​u​c​h​e
+			 */
+			mix4: string;
+			/**
+			 * W​a​n​d​e​r​i​n​g​ ​L​i​g​h​t
+			 */
+			mix5: string;
+			/**
+			 * W​o​r​d​ ​b​y​ ​W​o​r​d
+			 */
+			mix6: string;
+			/**
+			 * N​i​g​h​t​ ​G​l​a​s​s
+			 */
+			mix7: string;
+			/**
+			 * S​u​r​a​h​ ​T​i​t​l​e
+			 */
+			mix8: string;
+			/**
+			 * C​i​n​e​m​a
+			 */
+			mix9: string;
+			/**
+			 * S​p​o​t​l​i​g​h​t
+			 */
+			mix10: string;
+			/**
+			 * R​e​f​l​e​c​t​i​o​n​s
+			 */
+			mix11: string;
+			/**
+			 * S​p​e​a​k​e​r​’​s​ ​A​c​c​e​n​t
+			 */
+			mix12: string;
+			/**
+			 * O​l​i​v​e​ ​B​r​a​n​c​h
+			 */
+			mix13: string;
+		};
+		animationControls: {
+			/**
+			 * A​n​i​m​a​t​i​o​n​s
+			 */
+			title: string;
+			/**
+			 * C​o​m​b​i​n​a​t​i​o​n​s
+			 */
+			mix: string;
+			/**
+			 * I​n
+			 */
+			enter: string;
+			/**
+			 * O​u​t
+			 */
+			out: string;
+			/**
+			 * L​o​o​p
+			 */
+			loop: string;
+			/**
+			 * M​o​t​i​o​n
+			 */
+			motion: string;
+			/**
+			 * S​c​a​l​e​ ​&​ ​r​o​t​a​t​i​o​n
+			 */
+			scale: string;
+			/**
+			 * R​e​v​e​a​l​s
+			 */
+			reveal: string;
+			/**
+			 * L​i​g​h​t​ ​&​ ​w​o​r​d​s
+			 */
+			light: string;
+			/**
+			 * A​p​p​l​y​ ​A​n​i​m​a​t​i​o​n​ ​O​n​l​y
+			 */
+			only: string;
+			/**
+			 * A​p​p​l​y​ ​F​u​l​l​ ​L​o​o​k
+			 */
+			full: string;
+			/**
+			 * R​e​p​l​a​c​e​s
+			 */
+			replace: string;
+			/**
+			 * A​c​t​i​v​e​ ​a​n​i​m​a​t​i​o​n​s
+			 */
+			active: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​p​r​e​s​e​t​ ​i​n​ ​t​h​e​ ​l​i​b​r​a​r​y
+			 */
+			empty: string;
+			/**
+			 * U​s​e​ ​g​l​o​b​a​l​ ​a​n​i​m​a​t​i​o​n
+			 */
+			inherit: string;
+			/**
+			 * T​i​m​i​n​g
+			 */
+			sync: string;
+			/**
+			 * F​i​x​e​d​ ​d​u​r​a​t​i​o​n
+			 */
+			fixed: string;
+			/**
+			 * C​l​i​p​ ​d​u​r​a​t​i​o​n
+			 */
+			clip: string;
+			/**
+			 * A​y​a​h​ ​d​u​r​a​t​i​o​n
+			 */
+			ayah: string;
+			/**
+			 * W​o​r​d​ ​t​i​m​i​n​g
+			 */
+			word: string;
+			/**
+			 * O​n​c​e​ ​p​e​r​ ​a​y​a​h
+			 */
+			wholeAyah: string;
+			/**
+			 * D​u​r​a​t​i​o​n​ ​(​m​s​)
+			 */
+			duration: string;
+			/**
+			 * D​e​l​a​y​ ​(​m​s​)
+			 */
+			delay: string;
+			/**
+			 * B​e​f​o​r​e​ ​e​n​d​ ​(​m​s​)
+			 */
+			endDelay: string;
+			/**
+			 * C​y​c​l​e​s
+			 */
+			repeat: string;
+			/**
+			 * C​o​n​t​i​n​u​o​u​s
+			 */
+			continuous: string;
+			/**
+			 * P​i​n​g​ ​p​o​n​g
+			 */
+			pingPong: string;
+			/**
+			 * D​i​r​e​c​t​i​o​n
+			 */
+			direction: string;
+			/**
+			 * T​e​x​t​ ​d​i​r​e​c​t​i​o​n
+			 */
+			textDirection: string;
+			/**
+			 * L​e​f​t​ ​t​o​ ​r​i​g​h​t
+			 */
+			ltr: string;
+			/**
+			 * R​i​g​h​t​ ​t​o​ ​l​e​f​t
+			 */
+			rtl: string;
+			/**
+			 * R​e​v​e​r​s​e
+			 */
+			reverse: string;
+			/**
+			 * I​n​t​e​n​s​i​t​y
+			 */
+			intensity: string;
+			/**
+			 * D​i​s​t​a​n​c​e
+			 */
+			distance: string;
+			/**
+			 * E​a​s​i​n​g
+			 */
+			easing: string;
+			/**
+			 * L​i​n​e​a​r
+			 */
+			linear: string;
+			/**
+			 * E​a​s​e​ ​i​n
+			 */
+			easeIn: string;
+			/**
+			 * E​a​s​e​ ​o​u​t
+			 */
+			easeOut: string;
+			/**
+			 * E​a​s​e​ ​i​n​ ​o​u​t
+			 */
+			easeInOut: string;
+			/**
+			 * C​u​s​t​o​m​ ​B​é​z​i​e​r
+			 */
+			bezier: string;
+			/**
+			 * O​r​i​g​i​n
+			 */
+			origin: string;
+			/**
+			 * A​n​i​m​a​t​e​ ​b​y
+			 */
+			unit: string;
+			/**
+			 * B​l​o​c​k
+			 */
+			block: string;
+			/**
+			 * L​i​n​e
+			 */
+			line: string;
+			/**
+			 * W​o​r​d
+			 */
+			words: string;
+			/**
+			 * S​t​a​g​g​e​r
+			 */
+			stagger: string;
+			/**
+			 * F​i​x​e​d​ ​u​s​e​s​ ​t​h​e​ ​d​u​r​a​t​i​o​n​ ​y​o​u​ ​s​e​t​.​ ​C​l​i​p​ ​s​p​a​n​s​ ​o​n​e​ ​c​l​i​p​.​ ​A​y​a​h​ ​s​p​a​n​s​ ​t​h​e​ ​v​e​r​s​e​ ​a​c​r​o​s​s​ ​c​l​i​p​s​.​ ​W​o​r​d​ ​t​i​m​i​n​g​ ​f​o​l​l​o​w​s​ ​t​h​e​ ​r​e​c​o​r​d​e​d​ ​t​i​m​e​s​t​a​m​p​s​ ​o​f​ ​t​h​e​ ​r​e​c​i​t​e​d​ ​w​o​r​d​s​.
+			 */
+			syncHelp: string;
+			/**
+			 * L​e​n​g​t​h​ ​o​f​ ​t​h​e​ ​a​n​i​m​a​t​i​o​n​ ​i​n​ ​m​i​l​l​i​s​e​c​o​n​d​s​.​ ​5​0​0​ ​m​s​ ​i​s​ ​h​a​l​f​ ​a​ ​s​e​c​o​n​d​.​ ​I​n​ ​c​o​n​t​i​n​u​o​u​s​ ​m​o​d​e​,​ ​t​h​i​s​ ​i​s​ ​t​h​e​ ​l​e​n​g​t​h​ ​o​f​ ​o​n​e​ ​c​y​c​l​e​.
+			 */
+			durationHelp: string;
+			/**
+			 * W​a​i​t​ ​t​h​i​s​ ​m​a​n​y​ ​m​i​l​l​i​s​e​c​o​n​d​s​ ​a​f​t​e​r​ ​t​h​e​ ​s​t​a​r​t​ ​b​e​f​o​r​e​ ​a​n​i​m​a​t​i​n​g​.
+			 */
+			delayHelp: string;
+			/**
+			 * F​i​n​i​s​h​ ​t​h​e​ ​e​x​i​t​ ​t​h​i​s​ ​m​a​n​y​ ​m​i​l​l​i​s​e​c​o​n​d​s​ ​b​e​f​o​r​e​ ​t​h​e​ ​e​n​d​.​ ​T​h​e​ ​t​e​x​t​ ​s​t​a​y​s​ ​h​i​d​d​e​n​ ​f​o​r​ ​t​h​e​ ​r​e​m​a​i​n​i​n​g​ ​t​i​m​e​.
+			 */
+			endDelayHelp: string;
+			/**
+			 * P​l​a​y​ ​t​h​e​ ​e​n​t​r​a​n​c​e​ ​o​n​ ​t​h​e​ ​f​i​r​s​t​ ​c​l​i​p​ ​o​f​ ​t​h​e​ ​v​e​r​s​e​ ​o​r​ ​t​h​e​ ​e​x​i​t​ ​o​n​ ​t​h​e​ ​l​a​s​t​,​ ​e​v​e​n​ ​i​f​ ​t​h​e​ ​v​e​r​s​e​ ​s​p​a​n​s​ ​s​e​v​e​r​a​l​ ​c​l​i​p​s​.
+			 */
+			wholeAyahHelp: string;
+			/**
+			 * H​o​w​ ​m​a​n​y​ ​t​i​m​e​s​ ​t​h​e​ ​a​n​i​m​a​t​i​o​n​ ​p​l​a​y​s​ ​i​n​ ​t​h​e​ ​a​v​a​i​l​a​b​l​e​ ​t​i​m​e​.​ ​T​w​o​ ​c​y​c​l​e​s​ ​i​n​ ​f​o​u​r​ ​s​e​c​o​n​d​s​ ​t​a​k​e​ ​t​w​o​ ​s​e​c​o​n​d​s​ ​e​a​c​h​.
+			 */
+			repeatHelp: string;
+			/**
+			 * K​e​e​p​ ​r​e​p​e​a​t​i​n​g​ ​u​n​t​i​l​ ​t​h​e​ ​e​n​d​.​ ​D​u​r​a​t​i​o​n​ ​s​e​t​s​ ​t​h​e​ ​l​e​n​g​t​h​ ​o​f​ ​e​a​c​h​ ​c​y​c​l​e​.
+			 */
+			continuousHelp: string;
+			/**
+			 * E​a​c​h​ ​c​y​c​l​e​ ​p​l​a​y​s​ ​f​o​r​w​a​r​d​,​ ​t​h​e​n​ ​b​a​c​k​w​a​r​d​.​ ​A​ ​t​w​o​-​s​e​c​o​n​d​ ​c​y​c​l​e​ ​t​a​k​e​s​ ​o​n​e​ ​s​e​c​o​n​d​ ​e​a​c​h​ ​w​a​y​.
+			 */
+			pingPongHelp: string;
+			/**
+			 * C​h​o​o​s​e​ ​w​h​i​c​h​ ​w​a​y​ ​t​h​e​ ​e​f​f​e​c​t​ ​m​o​v​e​s​.​ ​T​e​x​t​ ​d​i​r​e​c​t​i​o​n​ ​f​o​l​l​o​w​s​ ​t​h​e​ ​r​e​a​d​i​n​g​ ​d​i​r​e​c​t​i​o​n​,​ ​r​i​g​h​t​ ​t​o​ ​l​e​f​t​ ​f​o​r​ ​A​r​a​b​i​c​.
+			 */
+			directionHelp: string;
+			/**
+			 * R​e​v​e​r​s​e​ ​t​h​e​ ​m​o​t​i​o​n​ ​o​r​ ​t​h​e​ ​o​r​d​e​r​ ​i​n​ ​w​h​i​c​h​ ​t​h​e​ ​l​i​n​e​s​ ​o​r​ ​w​o​r​d​s​ ​a​n​i​m​a​t​e​,​ ​d​e​p​e​n​d​i​n​g​ ​o​n​ ​t​h​e​ ​e​f​f​e​c​t​.
+			 */
+			reverseHelp: string;
+			/**
+			 * A​d​j​u​s​t​ ​t​h​e​ ​s​t​r​e​n​g​t​h​ ​o​f​ ​t​h​e​ ​e​f​f​e​c​t​.​ ​1​ ​i​s​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​s​t​r​e​n​g​t​h​.
+			 */
+			intensityHelp: string;
+			/**
+			 * H​o​w​ ​f​a​r​ ​t​h​e​ ​t​e​x​t​ ​t​r​a​v​e​l​s​.​ ​1​ ​u​s​e​s​ ​t​h​e​ ​p​r​e​s​e​t​ ​d​i​s​t​a​n​c​e​ ​a​n​d​ ​0​.​5​ ​h​a​l​v​e​s​ ​i​t​.
+			 */
+			distanceHelp: string;
+			/**
+			 * C​h​a​n​g​e​ ​t​h​e​ ​s​p​e​e​d​ ​d​u​r​i​n​g​ ​t​h​e​ ​a​n​i​m​a​t​i​o​n​.​ ​L​i​n​e​a​r​ ​k​e​e​p​s​ ​i​t​ ​c​o​n​s​t​a​n​t​.​ ​E​a​s​e​ ​i​n​ ​s​t​a​r​t​s​ ​s​l​o​w​l​y​,​ ​e​a​s​e​ ​o​u​t​ ​e​n​d​s​ ​s​l​o​w​l​y​,​ ​a​n​d​ ​e​a​s​e​ ​i​n​-​o​u​t​ ​d​o​e​s​ ​b​o​t​h​.
+			 */
+			easingHelp: string;
+			/**
+			 * A​n​i​m​a​t​e​ ​t​h​e​ ​e​n​t​i​r​e​ ​t​e​x​t​ ​a​s​ ​o​n​e​ ​b​l​o​c​k​,​ ​e​a​c​h​ ​l​i​n​e​ ​s​e​p​a​r​a​t​e​l​y​,​ ​o​r​ ​e​a​c​h​ ​w​o​r​d​ ​s​e​p​a​r​a​t​e​l​y​.​ ​T​i​m​i​n​g​ ​d​e​t​e​r​m​i​n​e​s​ ​w​h​e​n​ ​t​h​e​y​ ​m​o​v​e​.
+			 */
+			unitHelp: string;
+			/**
+			 * O​f​f​s​e​t​ ​t​h​e​ ​l​i​n​e​s​ ​o​r​ ​w​o​r​d​s​ ​w​i​t​h​i​n​ ​t​h​e​ ​a​n​i​m​a​t​i​o​n​.​ ​A​t​ ​0​ ​t​h​e​y​ ​m​o​v​e​ ​t​o​g​e​t​h​e​r​.​ ​A​t​ ​0​.​5​ ​t​h​e​ ​l​a​s​t​ ​i​s​ ​o​f​f​s​e​t​ ​b​y​ ​h​a​l​f​ ​a​ ​c​y​c​l​e​ ​f​r​o​m​ ​t​h​e​ ​f​i​r​s​t​.
+			 */
+			staggerHelp: string;
+			/**
+			 * P​i​c​k​ ​t​h​e​ ​p​o​i​n​t​ ​t​h​e​ ​t​e​x​t​ ​r​o​t​a​t​e​s​ ​o​r​ ​s​c​a​l​e​s​ ​a​r​o​u​n​d​.​ ​C​h​o​o​s​e​ ​t​h​e​ ​c​e​n​t​e​r​ ​t​o​ ​k​e​e​p​ ​t​h​e​ ​m​i​d​d​l​e​ ​f​i​x​e​d​.
+			 */
+			originHelp: string;
+			/**
+			 * T​h​e​ ​f​i​r​s​t​ ​c​o​n​t​r​o​l​ ​p​o​i​n​t​ ​s​h​a​p​e​s​ ​t​h​e​ ​s​t​a​r​t​ ​o​f​ ​t​h​e​ ​c​u​r​v​e​.​ ​X​ ​s​e​t​s​ ​t​i​m​e​ ​a​n​d​ ​Y​ ​s​e​t​s​ ​p​r​o​g​r​e​s​s​,​ ​f​r​o​m​ ​0​ ​t​o​ ​1​.
+			 */
+			firstPointHelp: string;
+			/**
+			 * T​h​e​ ​s​e​c​o​n​d​ ​c​o​n​t​r​o​l​ ​p​o​i​n​t​ ​s​h​a​p​e​s​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​c​u​r​v​e​.​ ​X​ ​s​e​t​s​ ​t​i​m​e​ ​a​n​d​ ​Y​ ​s​e​t​s​ ​p​r​o​g​r​e​s​s​,​ ​f​r​o​m​ ​0​ ​t​o​ ​1​.
+			 */
+			secondPointHelp: string;
+			/**
+			 * E​a​c​h​ ​b​a​r​ ​s​h​o​w​s​ ​w​h​e​n​ ​a​n​ ​a​n​i​m​a​t​i​o​n​ ​r​u​n​s​.​ ​D​r​a​g​ ​t​h​e​ ​h​a​n​d​l​e​s​ ​w​h​e​r​e​ ​a​v​a​i​l​a​b​l​e​ ​t​o​ ​a​d​j​u​s​t​ ​i​t​s​ ​s​t​a​r​t​ ​o​r​ ​e​n​d​.
+			 */
+			scheduleHelp: string;
+			/**
+			 * T​i​m​i​n​g​ ​o​v​e​r​v​i​e​w
+			 */
+			schedule: string;
+			/**
+			 * M​y​ ​c​o​m​b​i​n​a​t​i​o​n​s
+			 */
+			custom: string;
+			/**
+			 * A​n​i​m​a​t​i​o​n
+			 */
+			animation: string;
+			/**
+			 * R​e​q​u​i​r​e​s​ ​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s
+			 */
+			missing: string;
+			/**
+			 * U​n​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​i​s​ ​l​a​y​e​r
+			 */
+			incompatible: string;
+			/**
+			 * P​r​e​v​i​e​w
+			 */
+			play: string;
+			/**
+			 * D​i​s​a​b​l​e​d
+			 */
+			disabled: string;
+			/**
+			 * E​n​a​b​l​e​d
+			 */
+			enabled: string;
+		};
 		studio: {
 			/**
 			 * E​l​e​m​e​n​t​s
@@ -25146,6 +25982,842 @@ export type TranslationFunctions = {
 		 * Choose file
 		 */
 		chooseFile: () => LocalizedString;
+		animationNames: {
+			/**
+			 * No animation
+			 */
+			cut: () => LocalizedString;
+			/**
+			 * Fade
+			 */
+			f0v0: () => LocalizedString;
+			/**
+			 * Slide Right
+			 */
+			f0v1: () => LocalizedString;
+			/**
+			 * Slide Left
+			 */
+			f0v2: () => LocalizedString;
+			/**
+			 * Slide Up
+			 */
+			f0v3: () => LocalizedString;
+			/**
+			 * Slide Down
+			 */
+			f0v4: () => LocalizedString;
+			/**
+			 * Diagonal
+			 */
+			f0v5: () => LocalizedString;
+			/**
+			 * Curved Motion
+			 */
+			f0v6: () => LocalizedString;
+			/**
+			 * Bounce
+			 */
+			f0v7: () => LocalizedString;
+			/**
+			 * Zoom In
+			 */
+			f0v8: () => LocalizedString;
+			/**
+			 * Zoom Out
+			 */
+			f0v9: () => LocalizedString;
+			/**
+			 * Pop
+			 */
+			f0v10: () => LocalizedString;
+			/**
+			 * Pivot
+			 */
+			f0v11: () => LocalizedString;
+			/**
+			 * Swing
+			 */
+			f0v12: () => LocalizedString;
+			/**
+			 * Spring
+			 */
+			f0v13: () => LocalizedString;
+			/**
+			 * Vertical Fold
+			 */
+			f0v14: () => LocalizedString;
+			/**
+			 * Horizontal Fold
+			 */
+			f0v15: () => LocalizedString;
+			/**
+			 * Wipe RTL
+			 */
+			f0v16: () => LocalizedString;
+			/**
+			 * Wipe LTR
+			 */
+			f0v17: () => LocalizedString;
+			/**
+			 * Center Reveal
+			 */
+			f0v18: () => LocalizedString;
+			/**
+			 * Curtains
+			 */
+			f0v19: () => LocalizedString;
+			/**
+			 * Iris
+			 */
+			f0v20: () => LocalizedString;
+			/**
+			 * Diagonal Wipe
+			 */
+			f0v21: () => LocalizedString;
+			/**
+			 * Blinds
+			 */
+			f0v22: () => LocalizedString;
+			/**
+			 * Diamonds
+			 */
+			f0v23: () => LocalizedString;
+			/**
+			 * Blur to Focus
+			 */
+			f0v24: () => LocalizedString;
+			/**
+			 * Light Reveal
+			 */
+			f0v25: () => LocalizedString;
+			/**
+			 * Word Fade
+			 */
+			f0v26: () => LocalizedString;
+			/**
+			 * Word Rise
+			 */
+			f0v27: () => LocalizedString;
+			/**
+			 * Word Cascade
+			 */
+			f0v28: () => LocalizedString;
+			/**
+			 * Word Wave
+			 */
+			f0v29: () => LocalizedString;
+			/**
+			 * Center Out
+			 */
+			f0v30: () => LocalizedString;
+			/**
+			 * Progressive Ink
+			 */
+			f0v31: () => LocalizedString;
+			/**
+			 * Breathing
+			 */
+			f2v0: () => LocalizedString;
+			/**
+			 * Floating
+			 */
+			f2v1: () => LocalizedString;
+			/**
+			 * Sway
+			 */
+			f2v2: () => LocalizedString;
+			/**
+			 * Orbit
+			 */
+			f2v3: () => LocalizedString;
+			/**
+			 * Wave
+			 */
+			f2v4: () => LocalizedString;
+			/**
+			 * Gentle Tilt
+			 */
+			f2v5: () => LocalizedString;
+			/**
+			 * Pan
+			 */
+			f2v6: () => LocalizedString;
+			/**
+			 * Cinematic Zoom
+			 */
+			f2v7: () => LocalizedString;
+			/**
+			 * Word Wave
+			 */
+			f2v8: () => LocalizedString;
+			/**
+			 * Word Pulse
+			 */
+			f2v9: () => LocalizedString;
+			/**
+			 * Shimmer
+			 */
+			f2v10: () => LocalizedString;
+			/**
+			 * Pendulum
+			 */
+			f2v11: () => LocalizedString;
+			/**
+			 * Heartbeat
+			 */
+			f2v12: () => LocalizedString;
+			/**
+			 * Drift
+			 */
+			f2v13: () => LocalizedString;
+			/**
+			 * Word Swing
+			 */
+			f2v14: () => LocalizedString;
+			/**
+			 * Tide
+			 */
+			f2v15: () => LocalizedString;
+			/**
+			 * Draw RTL
+			 */
+			f3v0: () => LocalizedString;
+			/**
+			 * Draw LTR
+			 */
+			f3v1: () => LocalizedString;
+			/**
+			 * Center Expansion
+			 */
+			f3v2: () => LocalizedString;
+			/**
+			 * Both Ends
+			 */
+			f3v3: () => LocalizedString;
+			/**
+			 * Word Highlighter
+			 */
+			f3v4: () => LocalizedString;
+			/**
+			 * Traveling Ribbon
+			 */
+			f3v5: () => LocalizedString;
+			/**
+			 * Line to Capsule
+			 */
+			f3v6: () => LocalizedString;
+			/**
+			 * Sliding Marker
+			 */
+			f3v7: () => LocalizedString;
+			/**
+			 * Pulse
+			 */
+			f4v0: () => LocalizedString;
+			/**
+			 * Deep Breathing
+			 */
+			f4v1: () => LocalizedString;
+			/**
+			 * Double Beat
+			 */
+			f4v2: () => LocalizedString;
+			/**
+			 * Traveling Halo
+			 */
+			f4v3: () => LocalizedString;
+			/**
+			 * Light Wave
+			 */
+			f4v4: () => LocalizedString;
+			/**
+			 * Initial Spark
+			 */
+			f4v5: () => LocalizedString;
+			/**
+			 * Color Shift
+			 */
+			f4v6: () => LocalizedString;
+			/**
+			 * Active Word Halo
+			 */
+			f4v7: () => LocalizedString;
+			/**
+			 * Center Opening
+			 */
+			f5v0: () => LocalizedString;
+			/**
+			 * Rising Panel
+			 */
+			f5v1: () => LocalizedString;
+			/**
+			 * Side Curtain
+			 */
+			f5v2: () => LocalizedString;
+			/**
+			 * Breathing Opacity
+			 */
+			f5v3: () => LocalizedString;
+			/**
+			 * Moving Gradient
+			 */
+			f5v4: () => LocalizedString;
+			/**
+			 * Passing Reflection
+			 */
+			f5v5: () => LocalizedString;
+			/**
+			 * Living Corners
+			 */
+			f5v6: () => LocalizedString;
+			/**
+			 * Soft Expansion
+			 */
+			f5v7: () => LocalizedString;
+			/**
+			 * Perimeter Trace
+			 */
+			f6v0: () => LocalizedString;
+			/**
+			 * Double Trace
+			 */
+			f6v1: () => LocalizedString;
+			/**
+			 * Traveling Light
+			 */
+			f6v2: () => LocalizedString;
+			/**
+			 * Moving Dashes
+			 */
+			f6v3: () => LocalizedString;
+			/**
+			 * Pulsing Width
+			 */
+			f6v4: () => LocalizedString;
+			/**
+			 * Color Cycle
+			 */
+			f6v5: () => LocalizedString;
+			/**
+			 * Corner Trace
+			 */
+			f6v6: () => LocalizedString;
+			/**
+			 * Opposite Sparks
+			 */
+			f6v7: () => LocalizedString;
+			/**
+			 * Side Draw
+			 */
+			f7v0: () => LocalizedString;
+			/**
+			 * Pulse
+			 */
+			f7v1: () => LocalizedString;
+			/**
+			 * Metallic Shine
+			 */
+			f7v2: () => LocalizedString;
+			/**
+			 * Variable Width
+			 */
+			f7v3: () => LocalizedString;
+			/**
+			 * Color Shift
+			 */
+			f7v4: () => LocalizedString;
+			/**
+			 * Outline to Fill
+			 */
+			f7v5: () => LocalizedString;
+			/**
+			 * Outline Wave
+			 */
+			f7v6: () => LocalizedString;
+			/**
+			 * Active Word Outline
+			 */
+			f7v7: () => LocalizedString;
+			/**
+			 * Orbiting Light
+			 */
+			f8v0: () => LocalizedString;
+			/**
+			 * Lengthening Shadow
+			 */
+			f8v1: () => LocalizedString;
+			/**
+			 * Breathing Blur
+			 */
+			f8v2: () => LocalizedString;
+			/**
+			 * Horizontal Shift
+			 */
+			f8v3: () => LocalizedString;
+			/**
+			 * Dual Light
+			 */
+			f8v4: () => LocalizedString;
+			/**
+			 * Rising Echo
+			 */
+			f8v5: () => LocalizedString;
+			/**
+			 * Colored Shadow
+			 */
+			f8v6: () => LocalizedString;
+			/**
+			 * Active Word Relief
+			 */
+			f8v7: () => LocalizedString;
+			/**
+			 * Power On
+			 */
+			f9v0: () => LocalizedString;
+			/**
+			 * Pulsing Tube
+			 */
+			f9v1: () => LocalizedString;
+			/**
+			 * Electric Gradient
+			 */
+			f9v2: () => LocalizedString;
+			/**
+			 * Word Current
+			 */
+			f9v3: () => LocalizedString;
+			/**
+			 * Chromatic Reflection
+			 */
+			f9v4: () => LocalizedString;
+			/**
+			 * Double Signal
+			 */
+			f9v5: () => LocalizedString;
+			/**
+			 * Light Sweep
+			 */
+			f9v6: () => LocalizedString;
+			/**
+			 * Power Off
+			 */
+			f9v7: () => LocalizedString;
+			/**
+			 * Sharpen
+			 */
+			f10v0: () => LocalizedString;
+			/**
+			 * Brighten
+			 */
+			f10v1: () => LocalizedString;
+			/**
+			 * Word Focus
+			 */
+			f10v2: () => LocalizedString;
+			/**
+			 * Golden Pass
+			 */
+			f10v3: () => LocalizedString;
+			/**
+			 * Passing Mist
+			 */
+			f10v4: () => LocalizedString;
+			/**
+			 * Center Flash
+			 */
+			f10v5: () => LocalizedString;
+			/**
+			 * Hue Shift
+			 */
+			f10v6: () => LocalizedString;
+			/**
+			 * Desaturate
+			 */
+			f10v7: () => LocalizedString;
+			/**
+			 * Lit Word
+			 */
+			f11v0: () => LocalizedString;
+			/**
+			 * Cumulative Reading
+			 */
+			f11v1: () => LocalizedString;
+			/**
+			 * Progressive Underline
+			 */
+			f11v2: () => LocalizedString;
+			/**
+			 * Moving Capsule
+			 */
+			f11v3: () => LocalizedString;
+			/**
+			 * Lift
+			 */
+			f11v4: () => LocalizedString;
+			/**
+			 * Enlarge
+			 */
+			f11v5: () => LocalizedString;
+			/**
+			 * Successive Reveal
+			 */
+			f11v6: () => LocalizedString;
+			/**
+			 * Afterglow
+			 */
+			f11v7: () => LocalizedString;
+			/**
+			 * Crossing
+			 */
+			mix0: () => LocalizedString;
+			/**
+			 * Golden Ink
+			 */
+			mix1: () => LocalizedString;
+			/**
+			 * Reading Line
+			 */
+			mix2: () => LocalizedString;
+			/**
+			 * Breath
+			 */
+			mix3: () => LocalizedString;
+			/**
+			 * Cartouche
+			 */
+			mix4: () => LocalizedString;
+			/**
+			 * Wandering Light
+			 */
+			mix5: () => LocalizedString;
+			/**
+			 * Word by Word
+			 */
+			mix6: () => LocalizedString;
+			/**
+			 * Night Glass
+			 */
+			mix7: () => LocalizedString;
+			/**
+			 * Surah Title
+			 */
+			mix8: () => LocalizedString;
+			/**
+			 * Cinema
+			 */
+			mix9: () => LocalizedString;
+			/**
+			 * Spotlight
+			 */
+			mix10: () => LocalizedString;
+			/**
+			 * Reflections
+			 */
+			mix11: () => LocalizedString;
+			/**
+			 * Speaker’s Accent
+			 */
+			mix12: () => LocalizedString;
+			/**
+			 * Olive Branch
+			 */
+			mix13: () => LocalizedString;
+		};
+		animationControls: {
+			/**
+			 * Animations
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Combinations
+			 */
+			mix: () => LocalizedString;
+			/**
+			 * In
+			 */
+			enter: () => LocalizedString;
+			/**
+			 * Out
+			 */
+			out: () => LocalizedString;
+			/**
+			 * Loop
+			 */
+			loop: () => LocalizedString;
+			/**
+			 * Motion
+			 */
+			motion: () => LocalizedString;
+			/**
+			 * Scale & rotation
+			 */
+			scale: () => LocalizedString;
+			/**
+			 * Reveals
+			 */
+			reveal: () => LocalizedString;
+			/**
+			 * Light & words
+			 */
+			light: () => LocalizedString;
+			/**
+			 * Apply Animation Only
+			 */
+			only: () => LocalizedString;
+			/**
+			 * Apply Full Look
+			 */
+			full: () => LocalizedString;
+			/**
+			 * Replaces
+			 */
+			replace: () => LocalizedString;
+			/**
+			 * Active animations
+			 */
+			active: () => LocalizedString;
+			/**
+			 * Select a preset in the library
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Use global animation
+			 */
+			inherit: () => LocalizedString;
+			/**
+			 * Timing
+			 */
+			sync: () => LocalizedString;
+			/**
+			 * Fixed duration
+			 */
+			fixed: () => LocalizedString;
+			/**
+			 * Clip duration
+			 */
+			clip: () => LocalizedString;
+			/**
+			 * Ayah duration
+			 */
+			ayah: () => LocalizedString;
+			/**
+			 * Word timing
+			 */
+			word: () => LocalizedString;
+			/**
+			 * Once per ayah
+			 */
+			wholeAyah: () => LocalizedString;
+			/**
+			 * Duration (ms)
+			 */
+			duration: () => LocalizedString;
+			/**
+			 * Delay (ms)
+			 */
+			delay: () => LocalizedString;
+			/**
+			 * Before end (ms)
+			 */
+			endDelay: () => LocalizedString;
+			/**
+			 * Cycles
+			 */
+			repeat: () => LocalizedString;
+			/**
+			 * Continuous
+			 */
+			continuous: () => LocalizedString;
+			/**
+			 * Ping pong
+			 */
+			pingPong: () => LocalizedString;
+			/**
+			 * Direction
+			 */
+			direction: () => LocalizedString;
+			/**
+			 * Text direction
+			 */
+			textDirection: () => LocalizedString;
+			/**
+			 * Left to right
+			 */
+			ltr: () => LocalizedString;
+			/**
+			 * Right to left
+			 */
+			rtl: () => LocalizedString;
+			/**
+			 * Reverse
+			 */
+			reverse: () => LocalizedString;
+			/**
+			 * Intensity
+			 */
+			intensity: () => LocalizedString;
+			/**
+			 * Distance
+			 */
+			distance: () => LocalizedString;
+			/**
+			 * Easing
+			 */
+			easing: () => LocalizedString;
+			/**
+			 * Linear
+			 */
+			linear: () => LocalizedString;
+			/**
+			 * Ease in
+			 */
+			easeIn: () => LocalizedString;
+			/**
+			 * Ease out
+			 */
+			easeOut: () => LocalizedString;
+			/**
+			 * Ease in out
+			 */
+			easeInOut: () => LocalizedString;
+			/**
+			 * Custom Bézier
+			 */
+			bezier: () => LocalizedString;
+			/**
+			 * Origin
+			 */
+			origin: () => LocalizedString;
+			/**
+			 * Animate by
+			 */
+			unit: () => LocalizedString;
+			/**
+			 * Block
+			 */
+			block: () => LocalizedString;
+			/**
+			 * Line
+			 */
+			line: () => LocalizedString;
+			/**
+			 * Word
+			 */
+			words: () => LocalizedString;
+			/**
+			 * Stagger
+			 */
+			stagger: () => LocalizedString;
+			/**
+			 * Fixed uses the duration you set. Clip spans one clip. Ayah spans the verse across clips. Word timing follows the recorded timestamps of the recited words.
+			 */
+			syncHelp: () => LocalizedString;
+			/**
+			 * Length of the animation in milliseconds. 500 ms is half a second. In continuous mode, this is the length of one cycle.
+			 */
+			durationHelp: () => LocalizedString;
+			/**
+			 * Wait this many milliseconds after the start before animating.
+			 */
+			delayHelp: () => LocalizedString;
+			/**
+			 * Finish the exit this many milliseconds before the end. The text stays hidden for the remaining time.
+			 */
+			endDelayHelp: () => LocalizedString;
+			/**
+			 * Play the entrance on the first clip of the verse or the exit on the last, even if the verse spans several clips.
+			 */
+			wholeAyahHelp: () => LocalizedString;
+			/**
+			 * How many times the animation plays in the available time. Two cycles in four seconds take two seconds each.
+			 */
+			repeatHelp: () => LocalizedString;
+			/**
+			 * Keep repeating until the end. Duration sets the length of each cycle.
+			 */
+			continuousHelp: () => LocalizedString;
+			/**
+			 * Each cycle plays forward, then backward. A two-second cycle takes one second each way.
+			 */
+			pingPongHelp: () => LocalizedString;
+			/**
+			 * Choose which way the effect moves. Text direction follows the reading direction, right to left for Arabic.
+			 */
+			directionHelp: () => LocalizedString;
+			/**
+			 * Reverse the motion or the order in which the lines or words animate, depending on the effect.
+			 */
+			reverseHelp: () => LocalizedString;
+			/**
+			 * Adjust the strength of the effect. 1 is the original strength.
+			 */
+			intensityHelp: () => LocalizedString;
+			/**
+			 * How far the text travels. 1 uses the preset distance and 0.5 halves it.
+			 */
+			distanceHelp: () => LocalizedString;
+			/**
+			 * Change the speed during the animation. Linear keeps it constant. Ease in starts slowly, ease out ends slowly, and ease in-out does both.
+			 */
+			easingHelp: () => LocalizedString;
+			/**
+			 * Animate the entire text as one block, each line separately, or each word separately. Timing determines when they move.
+			 */
+			unitHelp: () => LocalizedString;
+			/**
+			 * Offset the lines or words within the animation. At 0 they move together. At 0.5 the last is offset by half a cycle from the first.
+			 */
+			staggerHelp: () => LocalizedString;
+			/**
+			 * Pick the point the text rotates or scales around. Choose the center to keep the middle fixed.
+			 */
+			originHelp: () => LocalizedString;
+			/**
+			 * The first control point shapes the start of the curve. X sets time and Y sets progress, from 0 to 1.
+			 */
+			firstPointHelp: () => LocalizedString;
+			/**
+			 * The second control point shapes the end of the curve. X sets time and Y sets progress, from 0 to 1.
+			 */
+			secondPointHelp: () => LocalizedString;
+			/**
+			 * Each bar shows when an animation runs. Drag the handles where available to adjust its start or end.
+			 */
+			scheduleHelp: () => LocalizedString;
+			/**
+			 * Timing overview
+			 */
+			schedule: () => LocalizedString;
+			/**
+			 * My combinations
+			 */
+			custom: () => LocalizedString;
+			/**
+			 * Animation
+			 */
+			animation: () => LocalizedString;
+			/**
+			 * Requires word timestamps
+			 */
+			missing: () => LocalizedString;
+			/**
+			 * Unavailable for this layer
+			 */
+			incompatible: () => LocalizedString;
+			/**
+			 * Preview
+			 */
+			play: () => LocalizedString;
+			/**
+			 * Disabled
+			 */
+			disabled: () => LocalizedString;
+			/**
+			 * Enabled
+			 */
+			enabled: () => LocalizedString;
+		};
 		studio: {
 			/**
 			 * Elements

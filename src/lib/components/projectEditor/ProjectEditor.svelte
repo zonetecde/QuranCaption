@@ -10,7 +10,7 @@
 	import Navigator from './Navigator.svelte';
 	import ProjectSearchOverlay from './ProjectSearchOverlay.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import { goToAdjacentSubtitleFromCursor } from '$lib/services/subtitles/SubtitleNavigation';
 	import VideoEditor from './tabs/videoEditor/VideoEditor.svelte';
 	import SpeechSubtitlesEditor from './tabs/speechSubtitles/SubtitlesEditor.svelte';
@@ -101,7 +101,7 @@
 		const tab = globalState.currentProject?.projectEditorState.currentTab;
 		const navigate =
 			tab === ProjectEditorTabs.VideoEditor ||
-			tab === ProjectEditorTabs.Style ||
+			isStyleWorkspace(tab) ||
 			tab === ProjectEditorTabs.Export;
 
 		/** @param {KeyboardEvent} event Contexte de la commande. @returns {boolean} Le presse-papiers de la timeline est actif. */
@@ -347,7 +347,7 @@
 		{#key globalState.currentProject}
 			<TranslationsEditor />
 		{/key}
-	{:else if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Style}
+	{:else if isStyleWorkspace(globalState.currentProject!.projectEditorState.currentTab)}
 		<StyleEditor />
 	{:else if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Export}
 		<Export />

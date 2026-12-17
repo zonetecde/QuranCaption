@@ -1,3 +1,5 @@
+import { animationKeys, parseAnimation } from '$lib/classes/styles/definitions/animations';
+
 export type ResolveStyleValue = (styleId: string) => string | number | boolean;
 
 /**
@@ -17,6 +19,10 @@ export function isWordByWordVisualEnabled(getStyleValue: ResolveStyleValue): boo
 		Boolean(getStyleValue('enable-wbw-background')) ||
 		Boolean(getStyleValue('enable-wbw-line-background')) ||
 		currentWordCustomCss.length > 0 ||
+		animationKeys.some((key) => {
+			const animation = parseAnimation(getStyleValue(key));
+			return animation?.enabled !== false && animation?.sync === 'word';
+		}) ||
 		Boolean(getStyleValue('enable-wbw-current-word-opacity'))
 	);
 }

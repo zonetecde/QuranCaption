@@ -2,7 +2,9 @@
 mod geometry;
 mod glyphs;
 mod layout;
+mod motion;
 mod paint;
+mod timing;
 
 use super::{fonts, Deserialize};
 pub(super) use geometry::FrameGeometry;
@@ -16,7 +18,7 @@ use unicode_bidi::Level;
 type Color = [f32; 4];
 type Point = [f32; 2];
 type Styles = HashMap<String, Value>;
-pub type Instance = [Color; 6];
+pub type Instance = [Color; 9];
 pub type Uniforms = [Color; 5];
 pub const SIDE: u32 = 2048;
 
@@ -64,16 +66,24 @@ struct Row {
     #[serde(skip)]
     animated_layout: Vec<String>,
     geometry: u64,
+    ayah: Option<[f64; 2]>,
+    span: Option<[f64; 2]>,
+    #[serde(skip)]
+    motion: timing::Motion,
 }
 
 #[derive(Default)]
 pub struct Atlas {
     captions: Vec<Caption>,
+    pub(super) hovering: bool,
 }
 
 impl Atlas {
     /// Valide le projet, puis prépare une signature indépendante des couleurs et du temps de lecture.
     pub fn prepare(&self, mut captions: Vec<Caption>) -> Result<Self, String> {
+        let mut hovering = false;
+        let mut definitions = HashMap::new();
+        let now = std::time::Instant::now();
         for c in &mut captions {
             if !c.rate.valid()
                 || c.output.iter().any(|&v| !(2..=8192).contains(&v))
@@ -83,6 +93,7 @@ impl Atlas {
                 return Err("video-dimension".into());
             }
             for r in &mut c.rows {
+                hovering |= r.prepare_motion(now, &mut definitions)?;
                 // Les libellés ont une largeur fixe de 700 unités logiques, sauf surcharge explicite.
                 if !r.subtitle
                     && matches!(
@@ -169,7 +180,7 @@ impl Atlas {
                 r.geometry = h.finish();
             }
         }
-        Ok(Self { captions })
+        Ok(Self { captions, hovering })
     }
     /// Résolution vidéo réelle, distincte de la surface affichée et alignée pour le 4:2:0.
     pub fn output(&self, default: [u32; 2]) -> [u32; 2] {
@@ -301,6 +312,7 @@ struct State<'a> {
 impl<'a> State<'a> {
     /// Index temporel du mot actif, y compris les intervalles non récités.
     fn new(r: &'a Row, time: f64, fade: f64) -> Self {
+        let time = r.preview_time(time);
         let active = r
             .times
             .iter()
@@ -372,6 +384,10 @@ impl<'a> State<'a> {
     fn scale(&self) -> f32 {
         self.num("scale", 100.) / 100. * (self.num("symbol-scale", 100.) / 100.)
     }
+    /// Sens de lecture du paragraphe, commun au placement et aux animations.
+    fn rtl(&self) -> bool {
+        self.r.id == "arabic" && !self.on("speech") || self.on("text-direction")
+    }
     /// Interrupteur ou poids de visibilité.
     fn on(&self, k: &str) -> bool {
         self.get(k)
@@ -396,17 +412,33 @@ impl<'a> State<'a> {
     }
     /// Applique les durées du calque aux bornes de la plage fusionnée, indépendamment du WBW.
     fn text_fade(&self) -> f32 {
+        let edges = [0, 1].map(|i| self.animation(i).filter(|a| a.variant == 0));
+        let ramp = |i: usize, base: f32| {
+            let base = if self.r.ayah.is_some() && self.r.motion.spans_ayah(i) {
+                1.
+            } else {
+                base
+            };
+            edges[i].map_or(base, |a| if a.unit == "block" { a.progress } else { 1. })
+        };
+        if self.r.ranges.is_empty() {
+            return ramp(0, 1.).min(ramp(1, 1.));
+        }
         if let Some(fades) = &self.r.fades {
             return match self.r.ranges.first() {
                 Some(&[start, end]) if (start..end).contains(&self.time) => {
-                    fades.at(self.time - start, end - start)
+                    let [a, b] = fades.ramps(self.time - start, end - start);
+                    ramp(0, a).min(ramp(1, b))
                 }
                 _ => 0.,
             };
         }
         let subtitle = self.r.subtitle || self.r.id == "verse-number";
         let durations = ["fade-in", "fade-out"].map(|key| self.num(key, -1.) as f64);
-        if self.r.ranges.is_empty() || durations.iter().all(|d| *d < 0.) {
+        if edges.iter().all(Option::is_none)
+            && !(0..2).any(|i| self.r.motion.spans_ayah(i))
+            && durations.iter().all(|d| *d < 0.)
+        {
             return fade(&self.r.ranges, self.time, self.fade, subtitle);
         }
         let fallback = if subtitle { self.fade * 0.5 } else { self.fade };
@@ -428,7 +460,7 @@ impl<'a> State<'a> {
                 } else {
                     1.
                 };
-                incoming.min(outgoing)
+                ramp(0, incoming).min(ramp(1, outgoing))
             })
             .fold(0., f32::max)
     }
@@ -556,6 +588,8 @@ struct Tile {
 struct Word {
     tiles: Vec<Tile>,
     index: usize,
+    group: usize,
+    group_bounds: Point,
     height: f32,
     x: f32,
     width: f32,
@@ -579,6 +613,7 @@ enum FontSizeLimit {
 struct Layout {
     font_size_limit: Option<FontSizeLimit>,
     mask_scale: f32,
+    groups: usize,
     lines: Vec<Line>,
     size: f32,
     width: f32,
@@ -691,6 +726,9 @@ impl Cache {
                     alpha(s.ink("video-frame-color"), s.num("video-frame-enable", 0.)),
                     [-2., 0., 0., 0.],
                     filter,
+                    [0.; 4],
+                    [0.; 4],
+                    [0.; 4],
                 ],
                 [0., 0., 1., 1.],
             )));
@@ -773,6 +811,9 @@ impl Cache {
                 [1., 1., 1., opacity],
                 [-1., 0., u8::from(svg) as f32, 0.],
                 filter,
+                [0.; 4],
+                [0.; 4],
+                [0.; 4],
             ],
             ink,
         )))

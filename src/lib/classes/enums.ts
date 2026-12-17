@@ -29,5 +29,11 @@ export enum ProjectEditorTabs {
 	SubtitlesEditor = 'Subtitles editor',
 	Translations = 'Translations',
 	Style = 'Style',
+	Animations = 'Animations',
 	Export = 'Export'
+}
+
+/** @param {ProjectEditorTabs | undefined} tab Visible tab. @returns {boolean} Whether the mounted editor shares the style workspace. */
+export function isStyleWorkspace(tab: ProjectEditorTabs | undefined): boolean {
+	return tab === ProjectEditorTabs.Style || tab === ProjectEditorTabs.Animations;
 }

@@ -63,7 +63,7 @@ pub(super) fn alpha_bounds(width: u32, rgba: &[u8]) -> [f32; 4] {
 fn bounds(quads: &[Instance], opacity: &mut f32) -> Option<[f32; 4]> {
     let mut lo = [f32::MAX; 2];
     let mut hi = [f32::MIN; 2];
-    for &[rect, _, _, color, style, _] in quads {
+    for &[rect, _, _, color, style, ..] in quads {
         if color[3] <= 0. {
             continue;
         }
@@ -92,7 +92,7 @@ impl FrameGeometry {
     fn push(
         &mut self,
         id: &str,
-        [x, y, a, b]: Color,
+        transform: [f32; 6],
         frame: Color,
         ink: Color,
         background: Option<Color>,
@@ -102,14 +102,14 @@ impl FrameGeometry {
         opacity: f32,
     ) {
         if opacity <= 0.
-            || (a == 0. && b == 0.)
+            || transform[..4].iter().all(|v| *v == 0.)
             || (background.is_none() && (ink[2] <= 0. || ink[3] <= 0.))
         {
             return;
         }
         self.layers.push(Layer {
             id: id.into(),
-            transform: [a, b, -b, a, x, y],
+            transform,
             frame,
             ink,
             background,
@@ -124,14 +124,25 @@ impl FrameGeometry {
     pub(super) fn image(&mut self, id: &str, quad: &Instance, [u, v, du, dv]: Color) {
         let [x, y, w, h] = quad[0];
         let ink = [x + w * u, y + h * v, w * du, h * dv];
-        self.push(id, quad[2], quad[0], ink, None, 0., None, None, quad[3][3]);
+        let [x, y, a, b] = quad[2];
+        self.push(
+            id,
+            [a, b, -b + quad[6][0], a + quad[6][1], x, y],
+            quad[0],
+            ink,
+            None,
+            0.,
+            None,
+            None,
+            quad[3][3],
+        );
     }
 
     /// Les fonds permanents ont leur propre fondu et sont peints avant tous les textes.
     pub(super) fn text(
         &mut self,
         id: &str,
-        transform: Color,
+        transform: [f32; 6],
         [width, height, size]: [f32; 3],
         font_size_limit: Option<FontSizeLimit>,
         collision_y: f32,
@@ -170,6 +181,9 @@ mod tests {
             [1., 1., 1., alpha],
             [0.; 4],
             [0.; 4],
+            [0.; 4],
+            [0.; 4],
+            [0.; 4],
         ]
     }
 
@@ -186,7 +200,7 @@ mod tests {
             rect([-2., 4., 10., 5.], 0.3),
         ];
         let background = [rect([-80., -30., 160., 60.], 0.5)];
-        let transform = [304., 640., 0., 1.5];
+        let transform = [0., 1.5, -1.5, 0., 304., 640.];
         frame.text(
             "arabic",
             transform,
@@ -214,7 +228,7 @@ mod tests {
             &ink[1..2],
             &[],
         );
-        frame.text("zero-scale", [0.; 4], [130., 40., 24.], None, 0., &ink, &[]);
+        frame.text("zero-scale", [0.; 6], [130., 40., 24.], None, 0., &ink, &[]);
         assert_eq!(frame.layers.len(), 2);
         let first = &frame.layers[0];
         assert_eq!(first.frame, [-65., -20., 130., 40.]);
@@ -264,7 +278,7 @@ mod tests {
                 for (i, id) in ids.iter().enumerate() {
                     frame.text(
                         id,
-                        [960., 540. + i as f32 * 10., 0.8660254, 0.5],
+                        [0.8660254, 0.5, -0.5, 0.8660254, 960., 540. + i as f32 * 10.],
                         [900., 80., 60.],
                         None,
                         1.5,

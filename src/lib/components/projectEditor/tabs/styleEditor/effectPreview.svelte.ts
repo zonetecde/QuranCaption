@@ -1,5 +1,8 @@
+import type { Animation } from '$lib/classes/styles/definitions/animations';
+import { combinationPatch, type Combination } from '$lib/editor/styles/animations';
 import type { Style, StyleName } from '$lib/classes/styles';
 import {
+	property,
 	effectPatch,
 	type EffectScope,
 	type EffectGroup,
@@ -17,7 +20,29 @@ export function previewEffect(
 	group: EffectGroup,
 	values: SavedEffect['values']
 ): void {
-	const patch = effectPatch(scope, group, values);
+	previewPatch(scope, effectPatch(scope, group, values));
+}
+
+/** @param {EffectScope} scope Target. @param {number} family Native slot. @param {Animation} animation Candidate.
+ * @returns {void} Preview on the native scene without modifying the project. */
+export function previewAnimation(scope: EffectScope, family: number, animation: Animation): void {
+	previewCombination(scope, { animations: { [family]: animation }, look: {} }, false);
+}
+
+/** @param {EffectScope} scope Target. @param {Combination} combo Candidate. @param {boolean} full Include appearance.
+ * @returns {void} Resolve the same style switch and animation changes as the editor command. */
+export function previewCombination(scope: EffectScope, combo: Combination, full: boolean): void {
+	const patch = new Map<Style, string | number | boolean>();
+	for (const [key, value] of Object.entries(combinationPatch(scope, combo, full))) {
+		const style = property(scope, key as StyleName);
+		if (style) patch.set(style, value);
+	}
+	previewPatch(scope, patch);
+}
+
+/** @param {EffectScope} scope Target. @param {Map<Style,string|number|boolean>} patch Temporary settings.
+ * @returns {void} Respect local overrides and selected clips. */
+function previewPatch(scope: EffectScope, patch: Map<Style, string | number | boolean>): void {
 	const { clips, styles } = scope;
 	effectPreview.value = (style, clip) => {
 		if (!patch.has(style)) return;

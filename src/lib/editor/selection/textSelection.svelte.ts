@@ -1,5 +1,5 @@
 import { display } from '$lib/runes/display.svelte';
-import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
+import { ProjectEditorTabs, isStyleWorkspace, TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName } from '$lib/classes/styles';
 import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -36,9 +36,7 @@ export const transitionSelection = $state<{ current?: TransitionSelection }>({})
 /** @param {Project} project Active document. @returns {boolean} Whether the timeline owns text selection. */
 export function usesTimelineSelection(project: Project): boolean {
 	const tab = project.projectEditorState.currentTab;
-	return (
-		tab === ProjectEditorTabs.VideoEditor || (tab === ProjectEditorTabs.Style && !display.compact)
-	);
+	return tab === ProjectEditorTabs.VideoEditor || (isStyleWorkspace(tab) && !display.compact);
 }
 
 export type FontSizeLimit = 'box' | { lines: number };
@@ -151,6 +149,8 @@ export function textStyle(project: Project, id: string, name: StyleName): Style 
 				: undefined)
 		);
 	}
+	if (id === 'ayah-container' && name.startsWith('animation-'))
+		return video.getStylesOfTarget('global').findStyle(name);
 	if (!['surah-name', 'reciter-name', 'verse-number'].includes(id)) return;
 	const global = video.getStylesOfTarget('global');
 	if (name === 'horizontal-position' || name === 'vertical-position')

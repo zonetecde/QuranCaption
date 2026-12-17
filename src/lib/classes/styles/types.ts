@@ -10,6 +10,7 @@ export type DimensionValue = {
 };
 
 export type StyleValueType =
+	| 'animation'
 	| 'color'
 	| 'number'
 	| 'select'

@@ -2,7 +2,7 @@
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import { goToAdjacentSubtitleFromCursor } from '$lib/services/subtitles/SubtitleNavigation';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import {
@@ -33,7 +33,7 @@
 	);
 	const shortcuts = $derived($LL.settings.shortcutAction);
 	const style = $derived(
-		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style
+		isStyleWorkspace(globalState.currentProject?.projectEditorState.currentTab)
 	);
 	const selected = $derived.by(() => {
 		const target = timelineAssetSelection.current;

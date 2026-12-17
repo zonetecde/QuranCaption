@@ -8,7 +8,7 @@
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { display } from '$lib/runes/display.svelte';
 	import { Duration } from '$lib/classes/timeline/Duration';
-	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { isStyleWorkspace } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -41,8 +41,8 @@
 
 	let currentDuration = $derived(() => new Duration(cursorMs()).getFormattedTime(false, true));
 
-	let isStyleTab = $derived(
-		() => globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style
+	let isStyleTab = $derived(() =>
+		isStyleWorkspace(globalState.currentProject?.projectEditorState.currentTab)
 	);
 
 	let isAlignmentGridVisible = $derived(() => globalState.getVideoPreviewState.showAlignmentGrid);

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext, onDestroy } from 'svelte';
-	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { isStyleWorkspace } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
@@ -78,7 +78,7 @@
 	const shown = $derived(active ? heldFrame : frame);
 	const focused = $derived(active ?? selection ?? (preview?.isPlaying ? undefined : hovered));
 	const collisions = $derived(active ? (shown?.collisions ?? []) : []);
-	const styleTab = $derived(project?.projectEditorState.currentTab === ProjectEditorTabs.Style);
+	const styleTab = $derived(isStyleWorkspace(project?.projectEditorState.currentTab));
 	const grid = $derived(
 		preview?.showAlignmentGridWhileDragging || (styleTab && preview?.showAlignmentGrid)
 	);

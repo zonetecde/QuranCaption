@@ -15,15 +15,20 @@ struct Quad {
     @location(3) style: vec4f,
     @location(4) filter_params: vec4f,
     @location(5) extent: vec2f,
+    @location(6) reveal: vec4f,
+    @location(7) effect: vec4f,
+    @location(8) axis: f32,
 }
 
 /// Le repère du projet reste inchangé pour toutes les tailles de panneau et de sortie.
 @vertex fn vertex(@builtin(vertex_index) n: u32,
     @location(0) box_rect: vec4f, @location(1) area: vec4f, @location(2) tr: vec4f,
-    @location(3) ink: vec4f, @location(4) style: vec4f, @location(5) effect: vec4f) -> Quad {
+    @location(3) ink: vec4f, @location(4) style: vec4f, @location(5) effect: vec4f,
+    @location(6) motion: vec4f, @location(7) frame: vec4f, @location(8) animation: vec4f) -> Quad {
     let uv = vec2f(f32(n & 1u),f32(n >> 1u));
-    let local = uv * box_rect.zw + (2.0 * uv - 1.0) * (3.0 * style.y + 1.0);
-    let at = tr.xy + mat2x2f(tr.z,tr.w,-tr.w,tr.z) * (box_rect.xy + local);
+    let local = uv * box_rect.zw + (2.0 * uv - 1.0) * (3.0 * style.y + 1.0 + select(0.0,style.w,style.x==2.0));
+    let point=box_rect.xy+local;
+    let at = tr.xy + mat2x2f(tr.z,tr.w,-tr.w+motion.x,tr.z+motion.y) * point;
     let pixel = view.rect.xy + view.rect.zw * at / view.size.xy;
     var o: Quad;
     o.pos = vec4f(pixel / view.size.zw * vec2f(2.0,-2.0) + vec2f(-1.0,1.0),0.0,1.0);
@@ -36,6 +41,9 @@ struct Quad {
     o.style = style;
     o.filter_params = effect;
     o.extent = box_rect.zw;
+    o.reveal=vec4f((point-frame.xy)*frame.zw,motion.zw);
+    o.effect=animation;
+    o.axis=0.5+point.x*animation.w;
     return o;
 }
 
@@ -81,19 +89,106 @@ fn box_alpha(q: Quad, aa: f32) -> f32 {
     return b;
 }
 
+/// Reveals are evaluated before sampling the glyph atlas, in the untransformed frame.
+fn reveal(q: Quad) -> f32 {
+    let code = i32(abs(q.reveal.z));
+    let p = q.reveal.w;
+    if code == 0 || p >= 1.0 {return 1.0;}
+    if p <= 0.0 {return 0.0;}
+    let x = select(q.reveal.x,1.0-q.reveal.x,q.reveal.z<0.0);
+    let y = q.reveal.y;
+    var at = x;
+    switch code {
+        case 16: {at=1.0-x;}
+        case 18: {at=abs(2.0*x-1.0);}
+        case 19: {at=abs(2.0*y-1.0);}
+        case 20: {at=length(vec2f(x,y)-0.5)*1.414214;}
+        case 21: {at=0.8*x+0.2*y;}
+        case 22: {at=fract(x*16.0);}
+        case 23: {
+            let d=abs(fract(vec2f(x*10.0,y*3.0))-0.5);
+            at=d.x+d.y;
+        }
+        default: {}
+    }
+    return 1.0-smoothstep(p-0.002,p+0.002,at);
+}
+
+/// Normalized clockwise distance starting at the top left, shared by every border effect.
+fn perimeter(p: vec2f, size: vec2f) -> f32 {
+    let edge=min(p,size-p);
+    let horizontal=select(p.x,2.0*size.x+size.y-p.x,p.y>size.y*0.5);
+    let vertical=select(size.x+p.y,2.0*(size.x+size.y)-p.y,p.x<size.x*0.5);
+    return select(vertical,horizontal,edge.y<edge.x)/(2.0*(size.x+size.y));
+}
+
+/// Effect masks are independent of text reveals. Colors are still unpremultiplied here.
+fn effect_ink(q: Quad) -> vec4f {
+    let kind=i32(q.effect.x);
+    let t=q.effect.y;
+    let k=q.effect.z;
+    var uv=q.local/q.extent;
+    if q.effect.w<0.0 {uv.x=1.0-uv.x;}
+    var ink=q.ink;
+    if kind>=60 && kind<68 {
+        let p=perimeter(q.local,q.extent);
+        switch kind {
+            case 60: {if p>t {discard;}}
+            case 61: {if fract(2.0*p)>t {discard;}}
+            case 62,67: {
+                let at=abs(fract(select(p,p*2.0,kind==67)-t+0.5)-0.5);
+                let bright=1.0-smoothstep(0.0,select(0.04,0.015,kind==67),at);
+                ink=vec4f(mix(ink.rgb,vec3f(1.0),bright),ink.a*(0.3+0.7*bright));
+            }
+            case 63: {if fract(p*round((q.extent.x+q.extent.y)/14.0)-4.0*t)>0.58 {discard;}}
+            case 66: {
+                let corner=min(q.local,q.extent-q.local);
+                if any(corner>q.extent*0.5*t) {discard;}
+            }
+            default: {}
+        }
+    }
+    switch kind {
+        case 30: {if 1.0-uv.x>t {discard;}}
+        case 31,52: {if uv.x>t {discard;}}
+        case 32,50: {if abs(2.0*uv.x-1.0)>t {discard;}}
+        case 33: {if 1.0-abs(2.0*uv.x-1.0)>t {discard;}}
+        case 35: {if abs(uv.x-(1.4*t-0.2))>0.18 {discard;}}
+        case 51: {if 1.0-uv.y>t {discard;}}
+        case 54: {
+            let wave=0.5+0.5*cos(6.283185*(uv.x+uv.y*0.25-t));
+            ink=vec4f(mix(ink.rgb,vec3f(0.2,0.7,0.9),0.55*k*wave),ink.a);
+        }
+        case 55, 72, 94, 96, 103, 210: {
+            let x=select(uv.x,q.axis,kind!=55);
+            let band=1.0-smoothstep(0.0,0.23,abs(x-(t*1.5-0.25)));
+            var hi=vec3f(1.0);
+            if kind==72 || kind==103 {hi=vec3f(1.0,0.8,0.37);}
+            if kind==94 {hi=vec3f(1.0,0.38,0.93);}
+            if kind==96 || kind==210 {hi=vec3f(0.4,0.95,1.0);}
+            ink=vec4f(mix(ink.rgb,hi,clamp(k*band,0.0,1.0)),ink.a);
+        }
+        case 70: {if q.axis>t {discard;}}
+        default: {}
+    }
+    return ink;
+}
+
 /// Mélange prémultiplié des masques et des aplats dans la même passe que la vidéo.
 @fragment fn fragment(q: Quad) -> @location(0) vec4f {
     let step = max(length(dpdx(q.local)),length(dpdy(q.local)));
     let lo = max(view.rect.xy,view.clip.xy);
     let hi = min(view.rect.xy+view.rect.zw,view.clip.zw);
     if any(q.pos.xy<lo)||any(q.pos.xy>=hi){discard;}
+    let visible=reveal(q);
+    if visible<=0.0 || q.ink.a<=0.0 {discard;}
     if q.style.x == -1.0 {
         if any(q.local < vec2f(0.0)) || any(q.local >= q.extent) {discard;}
         let pixel = q.area.xy + clamp(q.local/q.extent*q.area.zw,vec2f(0.5),q.area.zw-0.5);
         let tex = textureSampleLevel(masks,linear_filter,pixel/vec2f(textureDimensions(masks)),0.0);
-        let opacity = tex.a*q.ink.a;
+        let opacity = tex.a*q.ink.a*visible;
         // Les pixels du SVG issus de tiny-skia ont déjà un alpha prémultiplié.
-        return vec4f(tex.rgb*select(opacity,q.ink.a,q.style.z == 1.0),opacity);
+        return vec4f(tex.rgb*select(opacity,q.ink.a*visible,q.style.z == 1.0),opacity);
     }
     if q.style.x == -2.0 {
         let p = abs(q.local-q.extent*0.5)-q.area.xy+q.area.z;
@@ -102,6 +197,8 @@ fn box_alpha(q: Quad, aa: f32) -> f32 {
         let opacity = smoothstep(-soft,soft,d)*q.ink.a;
         return vec4f(q.ink.rgb*opacity,opacity);
     }
+    var ink=q.ink;
+    if q.effect.x>0.0 {ink=effect_ink(q);}
     var a = 0.0;
     if q.style.x == 0.0 {
         a = box_alpha(q,0.5*step);
@@ -130,10 +227,19 @@ fn box_alpha(q: Quad, aa: f32) -> f32 {
             m=0.25*(mask_at((q.local+d)*q.style.z,q.area)+mask_at((q.local-d)*q.style.z,q.area)+mask_at((q.local+e)*q.style.z,q.area)+mask_at((q.local-e)*q.style.z,q.area));
         }else{m=mask_at((q.local)*q.style.z,q.area);}
         a = select(m.r,m.g,q.style.x==2.0);
+        // Dilate the cached stroke in the variable-width effects only.
+        if q.style.x==2.0 && q.style.w>0.0 {
+            for(var i=0;i<12;i++){
+                let angle=f32(i)*0.523599;
+                let delta=vec2f(cos(angle),sin(angle))*q.style.w;
+                let sample=mask_at((q.local+delta)*q.style.z,q.area);
+                a=max(a,max(sample.r,sample.g));
+            }
+        }
         // Compensation de contraste des bords anticrénelés sur le texte net.
         if q.style.y == 0.0 { a = pow(a,0.61); }
     }
-    let opacity=a*q.ink.a;
-    return vec4f(q.ink.rgb*opacity,opacity);
+    let opacity=a*ink.a*visible;
+    return vec4f(ink.rgb*opacity,opacity);
 }
 

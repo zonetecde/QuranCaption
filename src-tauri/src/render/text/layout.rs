@@ -106,7 +106,7 @@ impl Cache {
         if let Some(prev) = self.layouts.get(&id) {
             return Ok(prev.clone());
         }
-        let rtl = s.on("text-direction") || s.r.id == "arabic" && !speech;
+        let rtl = s.rtl();
         let levels = speech.then(|| speech_levels(&s.r.runs, rtl));
         let base_level = if rtl { Level::rtl() } else { Level::ltr() };
         let mut gap_level = base_level;
@@ -303,6 +303,8 @@ impl Cache {
                     tiles: vec![],
                     level: *level,
                     gap_level: *gap_level,
+                    group: 0,
+                    group_bounds: [0.; 2],
                     index,
                     height: (v.height * size).round(),
                     x: line.width,
@@ -375,6 +377,7 @@ impl Cache {
             0.
         };
         let count = lines.len();
+        let mut groups = 0;
         for (i, line) in lines.iter_mut().enumerate() {
             let align = s.string("horizontal-text-alignment");
             // Justifier les espaces, sans écarter les spans contigus d'un même mot.
@@ -455,6 +458,15 @@ impl Cache {
                         }
                     }
                 }
+                // Certaines traductions séparent leurs unités alignées sans espace.
+                if j == 0
+                    || *separated
+                    || (!s.r.runs[*run].words.is_empty()
+                        && s.r.runs[*run].words != s.r.runs[parts[word.index - 1].0].words)
+                {
+                    groups += 1;
+                }
+                word.group = groups - 1;
                 word.index = *run;
                 word.x += offset;
                 if !speech {
@@ -468,10 +480,29 @@ impl Cache {
             if speech {
                 line.reorder(x);
             }
+            // Les fragments contigus (Tajweed, bidi) gardent un pivot commun.
+            let mut first = 0;
+            while first < line.words.len() {
+                let mut end = first + 1;
+                while end < line.words.len() && line.words[end].group == line.words[first].group {
+                    end += 1;
+                }
+                let mut left = f32::MAX;
+                let mut right = f32::MIN;
+                for w in &line.words[first..end] {
+                    left = left.min(w.x);
+                    right = right.max(w.x + w.width);
+                }
+                for w in &mut line.words[first..end] {
+                    w.group_bounds = [left, right - left];
+                }
+                first = end;
+            }
         }
         let result = Arc::new(Layout {
             font_size_limit,
             mask_scale: factor,
+            groups,
             lines,
             size,
             width: w,

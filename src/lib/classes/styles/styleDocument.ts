@@ -1,3 +1,4 @@
+import { validAnimation } from './definitions/animations';
 import { Category } from './Category.svelte';
 import { StylesData } from './StylesData.svelte';
 import type { Style } from './Style.svelte';
@@ -25,6 +26,7 @@ type Stored = Values & {
 function collect(properties: Style[]): Values {
 	const block: Values = { values: {} };
 	for (const style of properties) {
+		if (style.valueType === 'animation' && style.value === '') continue;
 		const id = style.id.startsWith('custom-text-composite-') ? 'custom-text-composite' : style.id;
 		block.values[id] =
 			style.valueType === 'composite' && Array.isArray(style.value)
@@ -63,7 +65,12 @@ export function saveText(category: Category): Data {
 function checked(style: Style, value: unknown): Style['value'] {
 	if (typeof value === 'number' && Number.isFinite(value) && typeof style.value === 'number')
 		return value;
-	if (typeof value === 'string' && typeof style.value === 'string') return value;
+	if (
+		typeof value === 'string' &&
+		typeof style.value === 'string' &&
+		(style.valueType !== 'animation' || validAnimation(style.id, value))
+	)
+		return value;
 	if (typeof value === 'boolean' && typeof style.value === 'boolean') return value;
 	if (style.valueType === 'time-ranges' && Array.isArray(value)) {
 		const ranges = normalizeTimedOverlayRanges(value, false);

@@ -14,8 +14,10 @@ try {
 		);
 		const images = {};
 		for (const group of effectGroups)
-			for (const preset of group.presets)
+			for (const preset of group.presets) {
 				images[preset.name] = await renderThumbnail(preset.values);
+				images[preset.name + '-ar'] = await renderThumbnail(preset.values, undefined, true);
+			}
 		return images;
 	});
 	await mkdir('static/effects', { recursive: true });

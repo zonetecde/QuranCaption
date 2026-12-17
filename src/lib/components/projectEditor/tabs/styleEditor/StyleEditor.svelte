@@ -4,6 +4,8 @@
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
+	import AnimationLibrary from '../animations/AnimationLibrary.svelte';
+	import AnimationInspector from '../animations/AnimationInspector.svelte';
 	import StyleLibrary from './StyleLibrary.svelte';
 	import ClipInspector from '../videoEditor/ClipInspector.svelte';
 	import {
@@ -28,7 +30,7 @@
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
 	import StyleEditorSettings from './StyleEditorSettings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import {
 		DEFAULT_STYLE_PANEL_WIDTH,
 		PROJECT_EDITOR_STYLE_SECTION_HEIGHTS,
@@ -37,6 +39,9 @@
 	} from '$lib/constants/projectEditor';
 
 	const project = $derived(globalState.currentProject);
+	const animations = $derived(
+		project?.projectEditorState.currentTab === ProjectEditorTabs.Animations
+	);
 	const compact = $derived(display.compact);
 	const media = $derived(project && inspectedMedia());
 	const transition = $derived(project && !compact && inspectedTransition());
@@ -61,7 +66,7 @@
 		const tab = untrack(() => globalState.presetLibrary.tab);
 		inspector.effectKey = undefined;
 		inspector.effectSearch = '';
-		if (tab !== 'presets' && target !== 'overlay')
+		if (!animations && tab !== 'presets' && target !== 'overlay')
 			globalState.presetLibrary.tab =
 				subtitle || target.startsWith('custom:') ? 'effects' : 'elements';
 		if (target.startsWith('custom:') && !textStyle(project, target, 'text')) {
@@ -81,7 +86,7 @@
 	const STYLE_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.style;
 
 	/** Ouverture de la librairie de presets (état géré dans globalState). */
-	let presetLibraryOpen = $derived(globalState.presetLibrary.tab === 'presets');
+	let presetLibraryOpen = $derived(!animations && globalState.presetLibrary.tab === 'presets');
 	let stylePanelWidth = $derived(
 		globalState.settings?.persistentUiState.projectEditorLayout.stylePanelWidth ??
 			DEFAULT_STYLE_PANEL_WIDTH
@@ -118,7 +123,7 @@
 	onMount(() => {
 		/** @returns {boolean} Only handle editing shortcuts in the active tab. */
 		const enabled = () =>
-			globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style;
+			isStyleWorkspace(globalState.currentProject?.projectEditorState.currentTab);
 		return ShortcutService.registerShortcuts([
 			{
 				key: shortcuts.SELECT_ALL_SUBTITLES,
@@ -166,6 +171,8 @@
 						{presetLibraryOpen}
 						{openPresetLibrary}
 						{closePresetLibrary}
+					/>{:else if project && animations}<AnimationLibrary
+						layer={target}
 					/>{:else if project}<StyleLibrary layer={target} />{/if}
 			</section>
 			{#if !compact}
@@ -267,7 +274,7 @@
 					dataTestId="inspector-resizer"
 				/>
 				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
-					{#if transition}
+					{#if animations}<AnimationInspector layer={target} />{:else if transition}
 						<TransitionInspector selected={transition} />
 					{:else}<ClipInspector
 							studio
@@ -289,6 +296,9 @@
 </div>
 
 <style>
+	:global(html:has(.style-editor:not(.compact))) {
+		overflow-y: hidden;
+	}
 	.style-editor:not(.compact) :global(aside) {
 		:global(:is(.overflow-y-auto, .overflow-x-auto, .scroll, .elements)) {
 			&::-webkit-scrollbar {

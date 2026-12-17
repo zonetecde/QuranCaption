@@ -146,6 +146,11 @@ pub(super) struct ClipFades {
 impl ClipFades {
     /// Evaluate the quieter of the two quadratic ramps within the edited clip, in ms.
     pub(super) fn at(&self, ms: f64, duration: f64) -> f32 {
+        let [a, b] = self.ramps(ms, duration);
+        a.min(b)
+    }
+    /// Expose chaque côté aux fondus indépendants des calques de texte.
+    pub(super) fn ramps(&self, ms: f64, duration: f64) -> [f32; 2] {
         let ramp = |elapsed: f64, length: f64, curve: f64| {
             let length = length.min(duration);
             if length <= 0. || elapsed >= length {
@@ -154,11 +159,10 @@ impl ClipFades {
             let t = elapsed.max(0.) / length;
             t + curve.clamp(-100., 100.) * 0.01 * t * (1. - t)
         };
-        ramp(ms, self.fade_in, self.fade_in_curve).min(ramp(
-            duration - ms,
-            self.fade_out,
-            self.fade_out_curve,
-        )) as f32
+        [
+            ramp(ms, self.fade_in, self.fade_in_curve) as f32,
+            ramp(duration - ms, self.fade_out, self.fade_out_curve) as f32,
+        ]
     }
 }
 

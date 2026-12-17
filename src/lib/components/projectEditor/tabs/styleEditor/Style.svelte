@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+	import StyleInfo from './StyleInfo.svelte';
 	import { VideoStyle, type Style, type StyleName } from '$lib/classes/styles';
 	import {
 		applySubtitleCreationLayout,
@@ -117,7 +118,6 @@
 	});
 
 	let extended = $state(false);
-	let styleTooltip = $state<HTMLDivElement>();
 
 	/**
 	 * Masque les réglages composites dont le texte ou l'effet parent est désactivé.
@@ -125,6 +125,7 @@
 	 * @returns {boolean} Vrai si le réglage reste utile.
 	 */
 	function isCompositeControlVisible(subStyle: Style): boolean {
+		if (subStyle.valueType === 'animation') return false;
 		if (!display.compact && effectGroups.some((g) => g.keys.some((k) => k === subStyle.id)))
 			return false;
 		if (
@@ -158,39 +159,6 @@
 				styles.find((item) => item.id === 'text-glow-enable')?.getValueAt(getKeyframeCursorTime())
 			);
 		return true;
-	}
-
-	/**
-	 * Affiche la description du style près de son icône d'information.
-	 * @param {HTMLElement} anchor Icône servant de point d'ancrage.
-	 * @returns {void}
-	 */
-	function showStyleTooltip(anchor: HTMLElement): void {
-		if (!styleTooltip) return;
-		if (!styleTooltip.matches(':popover-open')) styleTooltip.showPopover();
-		const anchorRect = anchor.getBoundingClientRect();
-		const tooltipRect = styleTooltip.getBoundingClientRect();
-		const gap = 8;
-		const left = Math.min(
-			Math.max(anchorRect.left + anchorRect.width / 2 - tooltipRect.width / 2, gap),
-			window.innerWidth - tooltipRect.width - gap
-		);
-		const topAbove = anchorRect.top - tooltipRect.height - gap;
-		const top =
-			topAbove >= gap
-				? topAbove
-				: Math.min(anchorRect.bottom + gap, window.innerHeight - tooltipRect.height - gap);
-
-		styleTooltip.style.left = `${left}px`;
-		styleTooltip.style.top = `${top}px`;
-	}
-
-	/**
-	 * Masque l'infobulle de description du style.
-	 * @returns {void}
-	 */
-	function hideStyleTooltip(): void {
-		if (styleTooltip?.matches(':popover-open')) styleTooltip.hidePopover();
 	}
 
 	$effect(() => {
@@ -659,39 +627,12 @@
 						$LL
 					)}</span
 				>
-				<button
-					type="button"
-					class="style-info-trigger"
-					onclick={(event) => {
-						event.stopPropagation();
-						showStyleTooltip(event.currentTarget);
-					}}
-					aria-label={getStyleDescription(
+				<StyleInfo
+					description={getStyleDescription(
 						styleLabelId(descriptionId ?? style.id, globalState.currentProject?.kind === 'speech'),
 						$LL
 					)}
-					onpointerenter={(event) => {
-						if (event.pointerType === 'mouse') showStyleTooltip(event.currentTarget);
-					}}
-					onpointerleave={(event) => {
-						if (event.pointerType === 'mouse') hideStyleTooltip();
-					}}
-					onfocus={(event) => showStyleTooltip(event.currentTarget)}
-					onblur={hideStyleTooltip}
-				>
-					<span class="material-icons-outlined opacity-60">info_outline</span>
-				</button>
-				<div
-					bind:this={styleTooltip}
-					popover="manual"
-					class="style-description-tooltip"
-					role="tooltip"
-				>
-					{getStyleDescription(
-						styleLabelId(descriptionId ?? style.id, globalState.currentProject?.kind === 'speech'),
-						$LL
-					)}
-				</div>
+				/>
 			</div>
 			{#key selectedClipIds.length + JSON.stringify(inputValue)}
 				<div class="flex items-center gap-2 text-xs text-secondary">
@@ -882,28 +823,6 @@
 		border-bottom: 0;
 	}
 
-	.style-info-trigger {
-		display: inline-flex;
-		width: 14px;
-		height: 14px;
-		flex: 0 0 14px;
-		align-items: center;
-		justify-content: center;
-		color: var(--text-secondary);
-		cursor: help;
-		transition: color 150ms;
-	}
-
-	@media (width < 64rem), (any-pointer: coarse) {
-		.style-info-trigger {
-			flex-basis: 2rem;
-			width: 2rem;
-			height: 2.25rem;
-		}
-		.style-info-trigger .material-icons-outlined {
-			font-size: 18px;
-		}
-	}
 	@media (width < 64rem) {
 		.style-heading,
 		.style-heading > div {
@@ -919,36 +838,5 @@
 			overflow-wrap: anywhere;
 			min-width: 0;
 		}
-	}
-	.style-info-trigger:hover {
-		color: var(--accent-primary);
-	}
-
-	.style-info-trigger .material-icons-outlined {
-		width: 1em;
-		text-align: start;
-		font-size: 14px;
-		line-height: 1;
-		pointer-events: none;
-	}
-
-	.style-description-tooltip {
-		position: fixed;
-		width: fit-content;
-		max-width: min(16rem, calc(100vw - 1rem));
-		margin: 0;
-		padding: 0.65rem 0.75rem;
-		border: 1px solid color-mix(in srgb, var(--border-color) 75%, var(--accent-primary) 25%);
-		border-radius: 0.7rem;
-		background: color-mix(in srgb, var(--bg-secondary) 94%, black);
-		box-shadow:
-			0 14px 32px rgb(0 0 0 / 30%),
-			0 2px 8px rgb(0 0 0 / 18%);
-		color: var(--text-primary);
-		font-size: 0.75rem;
-		line-height: 1.4;
-		text-align: start;
-		pointer-events: none;
-		backdrop-filter: blur(12px);
 	}
 </style>

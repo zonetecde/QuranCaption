@@ -948,7 +948,6 @@
 	}
 	.studio .style-settings-scroll {
 		padding: 0;
-		scrollbar-width: thin;
 		overflow-x: hidden;
 	}
 	.studio .style-panel-content {

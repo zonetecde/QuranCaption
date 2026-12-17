@@ -242,7 +242,7 @@
 				>
 			{/each}
 		</div>
-		<div class="flex-1 overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
+		<div class="flex-1 overflow-x-hidden overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
 			<EffectResults results={hits} />
 			{#if chosen}
 				{#key chosen.group.category}

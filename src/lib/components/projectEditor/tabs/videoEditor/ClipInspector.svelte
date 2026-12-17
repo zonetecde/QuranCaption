@@ -783,7 +783,6 @@
 			min-height: 0;
 			flex: 1;
 			overscroll-behavior: contain;
-			scrollbar-width: thin;
 		}
 		.empty {
 			display: grid;

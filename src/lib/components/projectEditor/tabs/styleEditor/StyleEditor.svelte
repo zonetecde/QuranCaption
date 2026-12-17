@@ -289,6 +289,24 @@
 </div>
 
 <style>
+	.style-editor:not(.compact) :global(aside) {
+		:global(:is(.overflow-y-auto, .overflow-x-auto, .scroll, .elements)) {
+			&::-webkit-scrollbar {
+				width: 4px;
+				height: 3px;
+			}
+			&:hover {
+				--panel-thumb: var(--text-thirdly);
+			}
+			&::-webkit-scrollbar-thumb {
+				background-color: var(--panel-thumb, transparent);
+			}
+			&::-webkit-scrollbar-track {
+				background-color: transparent;
+			}
+		}
+	}
+
 	.style-editor:not(.compact) .settings {
 		container-type: inline-size;
 	}

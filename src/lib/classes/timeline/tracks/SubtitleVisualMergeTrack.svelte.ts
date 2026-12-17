@@ -122,8 +122,34 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			this.isSegment(b) &&
 			!!a.visualMerges[target] &&
 			a.visualMerges[target] === b.visualMerges[target] &&
-			SubtitleVisualMergeService.sharesBoundary(a, b)
+			SubtitleVisualMergeService.sharesBoundary(a, b) &&
+			this.canUseArabicVisualMerge([a, b])
 		);
+	}
+
+	/** Réattribue les identifiants séparés par un déplacement, dans la transaction de montage.
+	 * @returns {void} Chaque groupe reste contigu sur sa propre piste.
+	 */
+	normalizeVisualMerges(): void {
+		const seen = new Set<string>();
+		const through = new Map<string, number>();
+		for (const [index, clip] of this.clips.entries()) {
+			if (!this.isSegment(clip)) continue;
+			for (const [target, key] of Object.entries(clip.visualMerges)) {
+				if ((through.get(target) ?? -1) >= index) continue;
+				let end = index;
+				while (this.linked(end, target)) end++;
+				if (end === index) {
+					delete clip.visualMerges[target];
+					continue;
+				}
+				through.set(target, end);
+				if (seen.has(key)) {
+					const group = crypto.randomUUID();
+					for (let i = index; i <= end; i++) (this.clips[i] as T).setVisualMerge(group, target);
+				} else seen.add(key);
+			}
+		}
 	}
 
 	/** @param {string} target Calque ou ensemble des pistes.

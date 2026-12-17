@@ -86,7 +86,7 @@ export default {
 		markOut: 'Tandai akhir',
 		clearRange: 'Hapus batas',
 		closeGap: 'Tutup celah',
-		timingSource: 'Atur waktu di trek sumber',
+		timingSource: 'Sumber dan semua terjemahan',
 		blocked: 'Periksa kunci trek dan batas klip.',
 		previousSubtitle: 'Takarir sebelumnya',
 		nextSubtitle: 'Takarir berikutnya',

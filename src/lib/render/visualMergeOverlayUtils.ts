@@ -55,9 +55,13 @@ function trimTextWords(
 /**
  * Supprime les répétitions de mots entre clips fusionnés d'un même verset.
  * @param {SubtitleClip[]} clips Clips fusionnés ordonnés.
+ * @param {ReadonlySet<string>} [localTranslations] Éditions dont les indices repartent de zéro à chaque segment.
  * @returns {SubtitleClip[]} Clips normalisés sans chevauchement.
  */
-export function getMergedClipsWithoutWordOverlap(clips: SubtitleClip[]): SubtitleClip[] {
+export function getMergedClipsWithoutWordOverlap(
+	clips: SubtitleClip[],
+	localTranslations?: ReadonlySet<string>
+): SubtitleClip[] {
 	const lastEndWordByVerse = new Map<string, number>();
 	const lastEndTranslationByVerseEdition = new Map<string, number>();
 	const normalizedClips: SubtitleClip[] = [];
@@ -74,7 +78,7 @@ export function getMergedClipsWithoutWordOverlap(clips: SubtitleClip[]): Subtitl
 		let shouldCloneClip = nextStartWord !== clip.startWordIndex;
 
 		for (const [edition, translation] of Object.entries(clip.translations)) {
-			if (!(translation instanceof VerseTranslation)) continue;
+			if (!(translation instanceof VerseTranslation) || localTranslations?.has(edition)) continue;
 
 			const translationKey = `${verseKey}:${edition}`;
 			const previousTranslationEnd = lastEndTranslationByVerseEdition.get(translationKey) ?? -1;

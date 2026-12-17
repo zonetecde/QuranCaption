@@ -106,10 +106,19 @@
 				duplicateIndex += 1;
 			}
 
-			const availableLanguages = Object.keys(translationCatalog.availableTranslations);
-			const language = availableLanguages.includes('English')
-				? 'English'
-				: (availableLanguages[0] ?? 'English');
+			const availableLanguages = Object.keys(translationCatalog.availableTranslations).sort();
+			if (!availableLanguages.length)
+				return void toast.error(get(LL).editor.noTranslationsAvailable());
+			const { history } = getProjectSession(project);
+			const valid = history.checkpoint();
+			const language = await ModalManager.inputModal(
+				fileName,
+				'',
+				undefined,
+				get(LL).common.language(),
+				availableLanguages
+			);
+			if (!language || project !== globalState.currentProject || !valid()) return;
 			const direction =
 				translationCatalog.availableTranslations[language]?.translations?.[0]?.direction || 'ltr';
 			const edition = new Edition(
@@ -124,14 +133,13 @@
 				''
 			);
 
-			const { history } = getProjectSession(project);
-			const valid = history.checkpoint();
+			const byId = new Map(subtitles.map((clip) => [clip.id, clip]));
 			const styles = await project.content.videoStyle.prepareStylesForEdition(edition);
 			if (project !== globalState.currentProject || !valid()) return;
 			history.track(get(LL).tools.importSrtTranslation(), () => {
 				projectTranslation.addedTranslationEditions.push(edition);
 				for (const match of matches) {
-					const subtitle = subtitles.find((item) => item.id === match.clipId);
+					const subtitle = byId.get(match.clipId);
 					if (subtitle) {
 						subtitle.translations[edition.name] = new VerseTranslation(match.text, 'fetched');
 					}

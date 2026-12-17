@@ -244,7 +244,14 @@
 			if (availableLanguages.length === 0) {
 				throw new Error(get(LL).editor.noTranslationsAvailable());
 			}
-			const language = availableLanguages.includes('English') ? 'English' : availableLanguages[0];
+			const language = await ModalManager.inputModal(
+				get(LL).common.language(),
+				'',
+				undefined,
+				get(LL).common.language(),
+				availableLanguages.sort()
+			);
+			if (!language || !isCurrent()) return;
 			const direction =
 				translationCatalog.availableTranslations[language]?.translations?.[0]?.direction || 'ltr';
 

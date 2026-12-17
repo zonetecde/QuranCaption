@@ -123,3 +123,21 @@ export function wordIndexInVerse(location: string, surah: number, verse: number)
 	const ref = parseVerseRef(location);
 	return ref?.surah === surah && ref.verse === verse ? ref.word - 1 : null;
 }
+
+type VerseSegment = { surah: number; verse: number; startWordIndex: number };
+
+/**
+ * Un retour au même mot ou en arrière commence une nouvelle récitation.
+ * @param {VerseSegment} previous Segment précédent.
+ * @param {VerseSegment} next Segment suivant.
+ * @param {number} gap Intervalle en ms, avec une tolérance de 1 ms pour les bornes inclusives.
+ * @returns {boolean} Les segments appartiennent à la même occurrence.
+ */
+export function continuesVerse(previous: VerseSegment, next: VerseSegment, gap: number): boolean {
+	return (
+		gap <= 1 &&
+		previous.surah === next.surah &&
+		previous.verse === next.verse &&
+		next.startWordIndex > previous.startWordIndex
+	);
+}

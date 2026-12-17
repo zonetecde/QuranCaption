@@ -1,3 +1,4 @@
+import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { StylesData } from '$lib/classes/styles';
 import { AssetClip, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Project } from '$lib/classes/project/Project';
@@ -60,12 +61,18 @@ export function materializeClipboard(clipboard: TimelineClipboard) {
 	const clips = [];
 	const ids = new Map(clipboard.clips.map(({ clip }) => [clip.id, Utilities.randomId()]));
 	const links = new Map<number, number>();
+	const groups = new Map<string, string>();
 	for (const item of clipboard.clips) {
 		const clip = item.clip.clone();
 		if (clip instanceof AssetClip && !project.content.getAssetById(clip.assetId)) return null;
 		const audio = clip.audioClipId;
 		const link = clip.linkId;
 		identifyClipCopy(clip, ids.get(clip.id)!);
+		if (isTimedSubtitle(clip) && isTimedSubtitle(item.clip))
+			for (const [target, key] of Object.entries(item.clip.visualMerges)) {
+				if (!groups.has(key)) groups.set(key, crypto.randomUUID());
+				clip.setVisualMerge(groups.get(key)!, target);
+			}
 		clip.audioClipId = audio == null ? null : (ids.get(audio) ?? null);
 		if (link != null) {
 			if (!links.has(link)) links.set(link, Utilities.randomId());

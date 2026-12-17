@@ -88,7 +88,7 @@ export default {
 		markOut: 'Point de sortie',
 		clearRange: 'Effacer les points d’entrée et de sortie',
 		closeGap: 'Fermer l’espace',
-		timingSource: 'Modifier les temps sur la piste source',
+		timingSource: 'Source et toutes les traductions',
 		blocked: 'Modification impossible. Vérifiez les verrouillages et les bornes des clips.',
 		previousSubtitle: 'Sous-titre précédent',
 		nextSubtitle: 'Sous-titre suivant',

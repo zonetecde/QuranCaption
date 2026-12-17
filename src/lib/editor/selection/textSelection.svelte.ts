@@ -86,6 +86,7 @@ export function selectedTextClipIds(project: Project, id: string): number[] {
 	const track = project.content.timeline.getSubtitleTrack();
 	const ids = new Set<number>();
 	for (const clipId of selection.ids ?? [selection.clipId]) {
+		if (ids.has(clipId)) continue;
 		const clip = track.getClipById(clipId);
 		if (!clip) continue;
 		const group = track.getVisualMergeGroupForClipId(clipId, id);

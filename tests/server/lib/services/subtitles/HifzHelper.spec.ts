@@ -3,6 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { buildHifzRepetitionPlan } from '$lib/services/subtitles/HifzHelper';
 
 describe('buildHifzRepetitionPlan', () => {
+	it('restarts verse repetitions on a rewind or a silent gap', () => {
+		const plan = buildHifzRepetitionPlan(
+			[0, 1, 0, 1].map((startWordIndex, i) => ({
+				kind: 'subtitle',
+				surah: 1,
+				verseNumber: 1,
+				startWordIndex,
+				originalStartMs: i * 1000 + (i === 3 ? 10 : 0),
+				originalEndMs: (i + 1) * 1000
+			})),
+			2,
+			'verse'
+		);
+		expect(plan.placements.map((p) => p.sourceIndex)).toEqual([0, 1, 0, 1, 2, 2, 3, 3]);
+	});
 	it('keeps the standard sequence minimum at two repetitions', () => {
 		const plan = buildHifzRepetitionPlan(
 			[{ kind: 'subtitle', originalStartMs: 0, originalEndMs: 1000 }],
@@ -19,16 +34,18 @@ describe('buildHifzRepetitionPlan', () => {
 				{
 					kind: 'subtitle',
 					originalStartMs: 1200,
-					originalEndMs: 1600,
+					originalEndMs: 1700,
 					surah: 2,
-					verseNumber: 1
+					verseNumber: 1,
+					startWordIndex: 0
 				},
 				{
 					kind: 'subtitle',
 					originalStartMs: 1700,
 					originalEndMs: 2200,
 					surah: 2,
-					verseNumber: 1
+					verseNumber: 1,
+					startWordIndex: 1
 				},
 				{
 					kind: 'subtitle',
@@ -44,11 +61,11 @@ describe('buildHifzRepetitionPlan', () => {
 
 		expect(plan.placements).toEqual([
 			{ sourceIndex: 0, startMs: 0, endMs: 1200, repetition: 1 },
-			{ sourceIndex: 1, startMs: 1200, endMs: 1600, repetition: 1 },
+			{ sourceIndex: 1, startMs: 1200, endMs: 1700, repetition: 1 },
 			{ sourceIndex: 2, startMs: 1700, endMs: 2200, repetition: 1 },
-			{ sourceIndex: 1, startMs: 2200, endMs: 2600, repetition: 2 },
+			{ sourceIndex: 1, startMs: 2200, endMs: 2700, repetition: 2 },
 			{ sourceIndex: 2, startMs: 2700, endMs: 3200, repetition: 2 },
-			{ sourceIndex: 1, startMs: 3200, endMs: 3600, repetition: 3 },
+			{ sourceIndex: 1, startMs: 3200, endMs: 3700, repetition: 3 },
 			{ sourceIndex: 2, startMs: 3700, endMs: 4200, repetition: 3 },
 			{ sourceIndex: 3, startMs: 4200, endMs: 4500, repetition: 1 },
 			{ sourceIndex: 3, startMs: 4500, endMs: 4800, repetition: 2 },
@@ -404,7 +421,8 @@ describe('buildHifzRepetitionPlan', () => {
 					originalEndMs: 500,
 					isMergeableCompleteUnit: false,
 					surah: 2,
-					verseNumber: 1
+					verseNumber: 1,
+					startWordIndex: 0
 				},
 				{
 					kind: 'subtitle',
@@ -412,7 +430,8 @@ describe('buildHifzRepetitionPlan', () => {
 					originalEndMs: 1000,
 					isMergeableCompleteUnit: false,
 					surah: 2,
-					verseNumber: 1
+					verseNumber: 1,
+					startWordIndex: 1
 				}
 			],
 			2,
@@ -468,7 +487,8 @@ describe('buildHifzRepetitionPlan', () => {
 					originalEndMs: 1400,
 					isMergeableCompleteUnit: false,
 					surah: 1,
-					verseNumber: 7
+					verseNumber: 7,
+					startWordIndex: 0
 				},
 				{
 					kind: 'subtitle',
@@ -476,7 +496,8 @@ describe('buildHifzRepetitionPlan', () => {
 					originalEndMs: 1800,
 					isMergeableCompleteUnit: false,
 					surah: 1,
-					verseNumber: 7
+					verseNumber: 7,
+					startWordIndex: 1
 				}
 			],
 			3,

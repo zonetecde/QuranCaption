@@ -1,3 +1,4 @@
+import { continuesVerse } from '$lib/core/quran';
 import { projectTask } from '../providers/projectTask';
 import { timelineMsToSeconds } from '$lib/core/time';
 import { invoke } from '@tauri-apps/api/core';
@@ -220,7 +221,11 @@ function areTemplatesInSameVerseBlock(
 	if (current.kind !== 'subtitle' || next.kind !== 'subtitle') return false;
 	if (!Number.isFinite(current.surah) || !Number.isFinite(current.verseNumber)) return false;
 	if (!Number.isFinite(next.surah) || !Number.isFinite(next.verseNumber)) return false;
-	return current.surah === next.surah && current.verseNumber === next.verseNumber;
+	return continuesVerse(
+		{ surah: current.surah!, verse: current.verseNumber!, startWordIndex: current.startWordIndex! },
+		{ surah: next.surah!, verse: next.verseNumber!, startWordIndex: next.startWordIndex! },
+		next.originalStartMs - current.originalEndMs
+	);
 }
 
 /**
@@ -242,6 +247,10 @@ function getPreservedVisualMergeIndices(
 		return (
 			a?.kind === 'subtitle' &&
 			b?.kind === 'subtitle' &&
+			b.originalStartMs - a.originalEndMs <= 1 &&
+			(a.surah !== b.surah ||
+				a.verseNumber !== b.verseNumber ||
+				areTemplatesInSameVerseBlock(a, b)) &&
 			Object.entries(a.visualMerges ?? {}).some(([id, key]) => b.visualMerges?.[id] === key)
 		);
 	}

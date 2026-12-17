@@ -1,3 +1,8 @@
+import type {
+	VisualMergeGroup,
+	TimedSubtitle
+} from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+import { continuesVerse } from '$lib/core/quran';
 import type { ClipFades } from '$lib/core/clipParameters';
 import { previewSize } from './previewSize';
 import type { Interval } from '$lib/core/tracks';
@@ -38,6 +43,9 @@ import {
 import { nativeDecorations, projectAnimation, type SceneSource } from './nativeDecorations';
 
 type CaptionSource = SceneSource & {
+	merges: Map<string, { group: VisualMergeGroup<TimedSubtitle>; row: Layer }>;
+	animated: Set<string>;
+	localTranslations: Set<string>;
 	ayahs: Map<number, [number, number]>;
 	end: number;
 	references?: ReturnType<typeof speechReferences>;
@@ -308,10 +316,18 @@ function layers(
 ): Layer[] {
 	const rows: Layer[] = nativeDecorations(source, time, active);
 	for (const id of targets) {
+		// Les intervalles sont visités dans l'ordre. Seul le dernier groupe de chaque piste est utile.
+		const key = active && 'visualMerges' in active && active.visualMerges[id];
+		const cached = source.merges.get(id);
+		const current =
+			cached && key === cached.group.groupId && time < cached.group.endTime ? cached : undefined;
+		if (current && !source.animated.has(id) && !source.animated.has('arabic')) {
+			if (current.row.runs.length || current.row.background) rows.push(current.row);
+			continue;
+		}
 		const merged =
-			active && 'visualMerges' in active && active.visualMerges[id]
-				? source.subtitles.getVisualMergeGroupForClipId(active.id, id)
-				: null;
+			current?.group ??
+			(key && active ? source.subtitles.getVisualMergeGroupForClipId(active.id, id) : null);
 		const ref = merged?.firstClip ?? active;
 		const row: Layer = { id, styles: {}, z: source.z(id), runs: [], subtitle: true };
 		const s = values(source, row, ref?.id ?? bg?.id, time);
@@ -332,7 +348,7 @@ function layers(
 			// Une liste vide est réservée au fond permanent dans le moteur natif.
 			if (!s['always-show'] && !row.background.length) delete row.background;
 		}
-		if (ref && (id === 'arabic' || ref.translations[id])) {
+		if (ref && (merged || id === 'arabic' || ref.translations[id])) {
 			const timing = subtitleTiming(ref, source.ayahs, merged);
 			row.ranges = [timing.range];
 			if (timing.ayah && animationKeys.some((key) => s[key])) row.ayah = timing.ayah;
@@ -344,7 +360,11 @@ function layers(
 			} else if (!(ref instanceof SpeechClip)) {
 				const sources = merged
 					? getMergedClipsWithoutWordOverlap(
-							merged.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
+							merged.clips.filter(
+								(clip): clip is SubtitleClip =>
+									clip instanceof SubtitleClip && (id === 'arabic' || !!clip.translations[id])
+							),
+							source.localTranslations
 						)
 					: undefined;
 				const shared = !!sources && id !== 'arabic' && hasSharedMergedTranslation(sources, id);
@@ -357,6 +377,7 @@ function layers(
 				);
 			}
 		}
+		if (merged) source.merges.set(id, { group: merged, row });
 		if (row.runs.length || row.background) rows.push(row);
 	}
 	const { schedule } = source;
@@ -455,12 +476,8 @@ export function ayahRanges(clips: readonly Clip[]): Map<number, [number, number]
 	let previous: SubtitleClip | undefined;
 	for (const clip of clips) {
 		if (clip instanceof SubtitleClip) {
-			// A rewind to an earlier word starts a new occurrence, including partial Hifz repeats.
 			const range =
-				previous &&
-				previous.surah === clip.surah &&
-				previous.verse === clip.verse &&
-				clip.startWordIndex > previous.startWordIndex
+				previous && continuesVerse(previous, clip, clip.startTime - previous.endTime)
 					? ayahs.get(previous.id)
 					: undefined;
 			if (range) range[1] = clip.endTime;
@@ -515,6 +532,13 @@ export function nativeCaptions(
 		endTime = 0;
 	const source: CaptionSource = {
 		ayahs: ayahRanges(subs),
+		merges: new Map(),
+		animated: new Set(),
+		localTranslations: new Set(
+			projectTranslation.addedTranslationEditions
+				.filter((e) => e.source === 'srt-import')
+				.map((e) => e.name)
+		),
 		end: timeline.getLongestTrackDuration().ms,
 		preview,
 		/** Limite la courbe au plan en gardant les deux voisines nécessaires à l'interpolation.
@@ -567,6 +591,13 @@ export function nativeCaptions(
 			: targets;
 	const steps = [...ids, 'global'].flatMap((id) => {
 		const styles = video.getStylesOfTarget(id);
+		if (
+			Object.keys(styles.overrideKeyframes).length ||
+			styles.categories.some((c) => c.styles.some((style) => style.keyframes.length))
+		) {
+			source.animated.add(id);
+			if (project.kind === 'speech') source.animated.add(id.replace(/-(quran|citation)$/, ''));
+		}
 		const base = styles.categories.flatMap((c) =>
 			c.styles.flatMap((style) => discreteTimes(style))
 		);

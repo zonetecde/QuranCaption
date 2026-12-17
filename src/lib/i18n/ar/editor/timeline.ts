@@ -85,7 +85,7 @@ export default {
 		markOut: 'تحديد النهاية',
 		clearRange: 'مسح البداية والنهاية',
 		closeGap: 'إزالة الفراغ',
-		timingSource: 'عدّل التوقيت على المسار الأصلي',
+		timingSource: 'النص الأصلي وجميع الترجمات',
 		blocked: 'تحقق من أقفال المسارات وحدود المقاطع.',
 		previousSubtitle: 'الترجمة السابقة',
 		nextSubtitle: 'الترجمة التالية',

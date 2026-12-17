@@ -1,3 +1,4 @@
+import { upperBound } from '$lib/core/keyframes';
 import { timelineSecondsToMs } from '$lib/core/time';
 const SRT_TIMING_LINE_REGEX =
 	/^(\d+):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{3})(?:\s+.*)?$/;
@@ -105,10 +106,18 @@ export function matchSrtCuesToClips(cues: SrtCue[], clips: TimedSubtitleClip[]):
 	const orderedClips = [...clips].sort((left, right) => left.startTime - right.startTime);
 	const matches: SrtClipMatch[] = [];
 
+	const centers = orderedCues
+		.map((cue) => ({ time: (cue.startTime + cue.endTime) / 2, value: cue }))
+		.sort((a, b) => a.time - b.time);
+	let first = 0;
 	for (const clip of orderedClips) {
-		const overlappingCues = orderedCues.filter(
-			(cue) => Math.min(clip.endTime, cue.endTime) > Math.max(clip.startTime, cue.startTime)
-		);
+		while (first < orderedCues.length && orderedCues[first].endTime <= clip.startTime) first++;
+		const overlappingCues: SrtCue[] = [];
+		for (let i = first; i < orderedCues.length && orderedCues[i].startTime < clip.endTime; i++) {
+			const cue = orderedCues[i];
+			if (Math.min(clip.endTime, cue.endTime) > Math.max(clip.startTime, cue.startTime))
+				overlappingCues.push(cue);
+		}
 		const centeredCues = overlappingCues.filter((cue) => {
 			const cueCenter = (cue.startTime + cue.endTime) / 2;
 			return cueCenter >= clip.startTime && cueCenter <= clip.endTime;
@@ -129,17 +138,14 @@ export function matchSrtCuesToClips(cues: SrtCue[], clips: TimedSubtitleClip[]):
 
 		if (selectedCues.length === 0) {
 			const clipCenter = (clip.startTime + clip.endTime) / 2;
-			const nearestCue = orderedCues.reduce<{ cue: SrtCue; distance: number } | null>(
-				(best, cue) => {
-					const cueCenter = (cue.startTime + cue.endTime) / 2;
-					const distance = Math.abs(clipCenter - cueCenter);
-					return !best || distance < best.distance ? { cue, distance } : best;
-				},
-				null
-			);
-
-			if (!nearestCue || nearestCue.distance > SRT_MATCH_TOLERANCE_MS) continue;
-			selectedCues = [nearestCue.cue];
+			const i = upperBound(centers, clipCenter);
+			const nearest =
+				i > 0 &&
+				(i === centers.length || clipCenter - centers[i - 1].time <= centers[i].time - clipCenter)
+					? centers[i - 1]
+					: centers[i];
+			if (!nearest || Math.abs(clipCenter - nearest.time) > SRT_MATCH_TOLERANCE_MS) continue;
+			selectedCues = [nearest.value];
 		}
 
 		matches.push({

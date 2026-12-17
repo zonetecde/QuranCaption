@@ -433,7 +433,7 @@ type RootTranslation = {
 			 */
 			closeGap: string;
 			/**
-			 * E​d​i​t​ ​t​i​m​i​n​g​ ​o​n​ ​t​h​e​ ​s​o​u​r​c​e​ ​t​r​a​c​k
+			 * S​o​u​r​c​e​ ​a​n​d​ ​a​l​l​ ​t​r​a​n​s​l​a​t​i​o​n​s
 			 */
 			timingSource: string;
 			/**
@@ -15139,7 +15139,7 @@ export type TranslationFunctions = {
 			 */
 			closeGap: () => LocalizedString;
 			/**
-			 * Edit timing on the source track
+			 * Source and all translations
 			 */
 			timingSource: () => LocalizedString;
 			/**

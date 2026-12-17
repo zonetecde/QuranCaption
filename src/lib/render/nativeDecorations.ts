@@ -1,3 +1,5 @@
+import { continuesVerse } from '$lib/core/quran';
+import { getClipIndexById } from '$lib/classes/timeline/tracks/Track.svelte';
 import { animationKeys } from '$lib/classes/styles/definitions/animations';
 import { clipFades } from '$lib/core/clipParameters';
 import { isTextProperty } from '$lib/classes/styles/textProperties';
@@ -107,7 +109,7 @@ export function verseRange(project: Project, time: number) {
 	if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return;
 	const verse = getDisplayedVerseNumber(anchor, time, project.content.videoStyle);
 	if (verse === '') return;
-	const pivot = clips.indexOf(anchor);
+	const pivot = getClipIndexById(track, anchor.id);
 	const ranges = [[anchor.startTime, anchor.endTime]];
 	for (const direction of [-1, 1]) {
 		for (let i = pivot + direction; clips[i]; i += direction) {
@@ -117,10 +119,13 @@ export function verseRange(project: Project, time: number) {
 				direction > 0
 					? candidate.startTime - previous.endTime
 					: previous.startTime - candidate.endTime;
-			if (gap > 0) break;
+
 			if (
 				!(candidate instanceof SubtitleClip) ||
-				candidate.surah !== anchor.surah ||
+				!(previous instanceof SubtitleClip) ||
+				!(direction > 0
+					? continuesVerse(previous, candidate, gap)
+					: continuesVerse(candidate, previous, gap)) ||
 				getDisplayedVerseNumber(candidate, time, project.content.videoStyle) !== verse
 			)
 				break;

@@ -209,7 +209,7 @@ export default class ModalManager {
 		defaultText: string = '',
 		maxlength: number = 100,
 		placeholder: string = get(LL).common.enterTextHere(),
-		inputType: 'text' | 'reciters' | 'speakers' | 'multiline' = 'text'
+		inputType: 'text' | 'reciters' | 'speakers' | 'multiline' | string[] = 'text'
 	): Promise<string> {
 		return new Promise<string>((resolve) => {
 			// Créer un conteneur pour le modal

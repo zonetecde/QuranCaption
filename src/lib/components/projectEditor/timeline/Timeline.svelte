@@ -61,6 +61,7 @@
 	import { getTimelineCustomClips } from './track/timelineCustomClip';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import QuickTimelineEditorOverlay from './QuickTimelineEditorOverlay.svelte';
+	import VerseRuler from './VerseRuler.svelte';
 	import TimelineKeyframeMarkers from './TimelineKeyframeMarkers.svelte';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { planTransitionDrop } from './transitionDrop';
@@ -132,45 +133,14 @@
 	let showWords = $state(true),
 		showVerses = $state(true),
 		pinned = $state(false);
-	const ruler = $derived(showVerses && project.kind === 'recitation');
+
+	const ruler = $derived(
+		showVerses &&
+			project.kind === 'recitation' &&
+			timeline.getSubtitleTrack().clips.some((clip) => clip instanceof SubtitleClip)
+	);
 	let draft = $state.raw<Draft | null>(null);
 	const subtitlePlacements = $derived(draft?.plan?.clips.get(timeline.getSubtitleTrack()));
-	const verses = $derived.by(() => {
-		const spans: { start: number; end: number; ref: string }[] = [];
-		if (!ruler) return spans;
-		let previous: SubtitleClip | undefined;
-		for (const item of subtitlePlacements ?? timeline.getSubtitleTrack().clips) {
-			const clip = 'clip' in item ? item.clip : item;
-			if (!(clip instanceof SubtitleClip)) {
-				previous = undefined;
-				continue;
-			}
-			const ref = clip.surah + ':' + clip.verse;
-			const span = spans.at(-1);
-			if (
-				previous &&
-				span?.ref === ref &&
-				item.startTime <= span.end + 1 &&
-				clip.startWordIndex > previous.startWordIndex
-			) {
-				span.end = item.endTime;
-			} else spans.push({ start: item.startTime, end: item.endTime, ref });
-			previous = clip;
-		}
-		return spans;
-	});
-	const visibleVerses = $derived.by(() => {
-		let low = 0,
-			high = verses.length;
-		while (low < high) {
-			const mid = (low + high) >>> 1;
-			if (verses[mid].end < visibleRangeStartMs) low = mid + 1;
-			else high = mid;
-		}
-		let end = low;
-		while (end < verses.length && verses[end].start <= visibleRangeEndMs) end++;
-		return verses.slice(low, end);
-	});
 	/** Positionne un repère dans le contenu défilant.
 	 * @param {number} ms Instant du projet.
 	 * @returns {number} Position absolue en pixels.
@@ -703,7 +673,6 @@
 			)
 		)
 			return;
-		selectedLane = '';
 		clearTransitionSelection();
 		const x = event.clientX - timelineTracksDiv.getBoundingClientRect().left;
 		if (x < headerWidth) return;
@@ -860,7 +829,7 @@
 		<!-- Timeline Header -->
 		<div
 			class="timeline-ruler"
-			class:expanded={verses.length > 0}
+			class:expanded={ruler}
 			bind:this={timelineDiv}
 			style:width={tracksViewportWidth + 'px'}
 		>
@@ -945,24 +914,14 @@
 					</div>
 				</div>
 
-				{#each visibleVerses as span (span.start)}
-					{@const width = timeToPixels(span.end - span.start, timelineState().zoom)}
-					<button
-						class="verse"
-						class:current={timelineState().cursorPosition >= span.start &&
-							timelineState().cursorPosition < span.end}
-						style:left={position(span.start) + 'px'}
-						style:width={width + 'px'}
-						title={span.ref}
-						aria-label={span.ref}
-						onclick={(e) => {
-							e.stopPropagation();
-							timelineState().movePreviewTo = timelineState().cursorPosition = span.start;
-						}}
-					>
-						{#if width >= span.ref.length * 6 + 4}{span.ref}{/if}
-					</button>
-				{/each}
+				{#if ruler}
+					<VerseRuler
+						items={subtitlePlacements ?? timeline.getSubtitleTrack().clips}
+						{visibleRangeStartMs}
+						{visibleRangeEndMs}
+						{position}
+					/>
+				{/if}
 				<!-- Time markers -->
 				{#each visibleSeconds as i (i)}
 					{#if shouldShowTimestamp(i, timelineState().zoom)}
@@ -1323,25 +1282,6 @@
 	}
 	.expanded .time-marker {
 		height: 23px;
-	}
-	.verse {
-		position: absolute;
-		bottom: 1px;
-		height: 16px;
-		overflow: hidden;
-		white-space: nowrap;
-		cursor: pointer;
-		background: color-mix(in srgb, #7194bc 16%, transparent);
-		border-radius: 4px;
-		box-shadow: inset 0 0 0 1px #8da7c339;
-		color: var(--text-primary);
-		font-size: 10px;
-		line-height: 16px;
-		font-weight: 600;
-	}
-	.verse.current,
-	.verse:hover {
-		background: #6198d550;
 	}
 	.lane :global(.caption) {
 		inset-block: 2px;

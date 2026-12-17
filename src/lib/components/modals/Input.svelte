@@ -30,7 +30,7 @@
 		defaultText?: string;
 		maxlength?: number;
 		placeholder?: string;
-		inputType?: 'text' | 'reciters' | 'speakers' | 'multiline';
+		inputType?: 'text' | 'reciters' | 'speakers' | 'multiline' | string[];
 		resolve: (result: string) => void;
 	} = $props();
 
@@ -45,7 +45,7 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter' && inputType !== 'multiline') {
+		if (event.key === 'Enter' && inputType !== 'multiline' && !Array.isArray(inputType)) {
 			handleConfirm();
 		} else if (event.key === 'Escape') {
 			handleCancel();
@@ -70,7 +70,17 @@
 	<div class="mb-6">
 		<!-- Input field with enhanced styling -->
 		<div class="relative">
-			{#if inputType === 'text'}
+			{#if Array.isArray(inputType)}
+				<select
+					aria-label={text}
+					bind:value={inputValue}
+					class="w-full bg-primary text-primary rounded-lg border border-color p-3"
+					onkeydown={handleKeydown}
+				>
+					<option disabled value="">{placeholder}</option>
+					{#each inputType as option}<option value={option}>{option}</option>{/each}
+				</select>
+			{:else if inputType === 'text'}
 				<input
 					bind:this={input}
 					bind:value={inputValue}
@@ -119,7 +129,7 @@
 			{/if}
 		</div>
 
-		{#if inputType !== 'multiline'}
+		{#if inputType !== 'multiline' && !Array.isArray(inputType)}
 			<div class="mt-3 flex items-center gap-2 text-xs text-thirdly">
 				<span class="material-icons text-sm">info</span>
 				<span>{$LL.common.pressEnterToConfirm()}</span>

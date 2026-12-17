@@ -1,3 +1,7 @@
+import TitleBarTools from '$lib/components/shell/TitleBarTools.svelte';
+import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
+import { open } from '@tauri-apps/plugin-dialog';
+import { handleQuickMergeAtCursor } from '$lib/components/projectEditor/timeline/timelineActions';
 import { animationScope, applyAnimation, getAnimation } from '$lib/editor/styles/animations';
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
 import { selectPreviewLayer, textSelection } from '$lib/editor/selection/textSelection.svelte';
@@ -30,6 +34,10 @@ import ExportService from '$lib/services/export/ExportService';
 import { QPCFontProvider } from '$lib/services/styles/FontProvider';
 import { ProjectService } from '$lib/services/project/ProjectService';
 
+vi.mock('@tauri-apps/plugin-dialog', async (load) => ({
+	...(await load<typeof import('@tauri-apps/plugin-dialog')>()),
+	open: vi.fn()
+}));
 const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock('@tauri-apps/plugin-fs', async (load) => ({
 	...(await load<typeof import('@tauri-apps/plugin-fs')>()),
@@ -941,6 +949,13 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 		const menu = document.querySelector<HTMLElement>('[role=menu]')!;
 		expect(textSelection(project).layer).toBe(edition);
 		for (const label of ['Copy', 'Cut', 'Duplicate']) expect(menu.textContent).toContain(label);
+		if (edition !== 'arabic') {
+			const text = menu.textContent!;
+			expect(text.indexOf('Source and all translations')).toBeGreaterThan(
+				text.indexOf('Edit translation')
+			);
+			expect(text.indexOf('Cut')).toBeGreaterThan(text.indexOf('Source and all translations'));
+		}
 		expect(menu.textContent?.includes('Edit translation')).toBe(edition !== 'arabic');
 		expect(menu.textContent?.includes('Edit subtitle')).toBe(edition === 'arabic');
 		expect(menu.textContent?.includes('Unmerge Group')).toBe(edition === fr);
@@ -967,6 +982,32 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	await userEvent.dblClick(grip);
 	expect(header.offsetWidth).toBe(246);
 	const toggles = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]');
+	const idle = getComputedStyle(toggles[3]);
+	expect(idle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+	const color = idle.color;
+	await userEvent.hover(toggles[3]);
+	expect(idle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+	expect(idle.color).toBe(color);
+	const tracks = container.querySelector<HTMLElement>('[data-selected-lane]')!;
+	await userEvent.click(
+		container.querySelector<HTMLButtonElement>('[data-lane="translation:qc-fr-hamidullah"] .title')!
+	);
+	const ruler = container.querySelector<HTMLElement>('.ruler-content')!;
+	ruler.dispatchEvent(
+		new MouseEvent('click', {
+			bubbles: true,
+			clientX: tracks.getBoundingClientRect().left + 246 + 101
+		})
+	);
+	await tick();
+	expect(tracks.dataset.selectedLane).toBe('translation:' + fr);
+	handleQuickMergeAtCursor(tracks);
+	await tick();
+	expect(track.linked(0, fr)).toBe(true);
+	expect(track.linked(0, 'arabic')).toBe(true);
+	handleQuickMergeAtCursor(tracks);
+	await tick();
+	expect(track.linked(0, fr)).toBe(false);
 	await userEvent.click(toggles[1]);
 	expect(container.querySelector('.verse')).toBeNull();
 	await userEvent.click(toggles[3]);
@@ -1077,4 +1118,61 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(verses[0].textContent?.trim()).toBe('1:1');
 	expect(verses[0].offsetHeight).toBe(16);
 	expect(verses[2].offsetLeft - verses[1].offsetLeft).toBe(120);
+});
+
+it('imports a sparse SRT in the chosen language and keeps the flag after reopening', async () => {
+	await page.viewport(1280, 800);
+	await prepareEditor();
+	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	globalState.currentProject = project;
+	const track = project.content.timeline.getRecitationTrack();
+	track.clips = [
+		new SubtitleClip(0, 4000, 1, 1, 0, 1, 'A', [], false, false),
+		new SubtitleClip(4000, 5000, 1, 1, 2, 3, 'B', [], false, true)
+	];
+	project.projectEditorState.onboardingGuideDismissed = true;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const filename = 'passage.srt';
+	disk.set(filename, '1\n00:00:04,000 --> 00:00:05,000\nextrait');
+	vi.mocked(open).mockResolvedValueOnce(filename);
+	const previous = translationCatalog.availableTranslations;
+	translationCatalog.availableTranslations = {
+		French: translationCatalog.getTranslationMetadata('French'),
+		English: translationCatalog.getTranslationMetadata('English')
+	};
+	try {
+		const tools = render(TitleBarTools).container;
+		tools.querySelector<HTMLButtonElement>('#tools-popover-button')!.click();
+		await tick();
+		const button = Array.from(
+			tools.querySelectorAll<HTMLButtonElement>('#tools-popover button')
+		).find((b) => b.textContent?.includes(get(LL).tools.importSrtTranslation()))!;
+		button.click();
+		await expect.poll(() => document.querySelector('.modal-wrapper select')).toBeTruthy();
+		const language = document.querySelector<HTMLSelectElement>('.modal-wrapper select')!;
+		expect(language.value).toBe('');
+		language.value = 'French';
+		language.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		document.querySelector<HTMLButtonElement>('.modal-wrapper .btn-accent')!.click();
+		await expect
+			.poll(() => project.content.projectTranslation.addedTranslationEditions.at(-1)?.name)
+			.toBe(filename);
+		const reopened = decodeProject(encodeProject(project));
+		globalState.currentProject = reopened;
+		expect(reopened.content.projectTranslation.addedTranslationEditions.at(-1)?.language).toBe(
+			'French'
+		);
+		const editor = render(ProjectEditor).container;
+		editor.style.height = '760px';
+		await tick();
+		const lane = editor.querySelector('[data-lane="translation:passage.srt"]')!;
+		expect(lane.querySelector('img')?.getAttribute('src')).toBe(
+			translationCatalog.getTranslationMetadata('French').flag
+		);
+		expect(lane.querySelectorAll('[data-edit-clip]')).toHaveLength(1);
+		expect(lane.querySelector('[data-edit-clip]')?.textContent).toBe('extrait');
+	} finally {
+		translationCatalog.availableTranslations = previous;
+	}
 });

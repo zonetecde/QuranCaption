@@ -33,7 +33,12 @@ import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import ExportService from '$lib/services/export/ExportService';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { nativeCaptions } from '$lib/render/nativeCaptions';
+import {
+	applyTimelineEdit,
+	planTimelineMove,
+	duplicateTimelineClips
+} from '$lib/editor/timeline/timelineEdits';
+import { ayahRanges, nativeCaptions } from '$lib/render/nativeCaptions';
 import { generateSubtitles } from '$lib/services/export/subtitleContent';
 import { nativeMedia } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
@@ -711,4 +716,110 @@ it('isolates identical clip IDs, alignment edits, style history and save snapsho
 	expect(JSON.stringify(encodeProject(visible))).toBe(before);
 	const copy = decodeProject(encodeProject(background));
 	expect(copy.content.timeline.getRecitationTrack().clips[0].startTime).toBe(start + 1.125);
+});
+
+it('renders a sparse merged edition throughout the group with one lookup per layer', () => {
+	const project = decodeProject(tutorial);
+	const { timeline, projectTranslation, videoStyle } = project.content;
+	const track = timeline.getRecitationTrack();
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	videoStyle.getStylesOfTarget('arabic').findStyle('font-family')!.value = 'Hafs';
+	const clips = Array.from(
+		{ length: 400 },
+		(_, i) => new SubtitleClip(i * 100, (i + 1) * 100, 1, 1, i, i, 'A', [], false, false)
+	);
+	projectTranslation.addedTranslationEditions[0].source = 'srt-import';
+	clips[1].translations[edition] = new VerseTranslation('visible', 'fetched');
+	clips[2].translations[edition] = new VerseTranslation('suite', 'fetched');
+	track.clips = clips;
+	track.applyVisualMergeToAll('*', false);
+	const lookup = vi.spyOn(track, 'getVisualMergeGroupForClipId');
+	const frames = nativeCaptions(project);
+	for (const frame of frames.filter((frame) => frame.start < 40000)) {
+		const row = frame.rows.find((row) => row.id === edition);
+		expect(row?.runs.map((run) => run.text).join('')).toContain('visible suite');
+		expect(row?.ranges).toEqual([[0, 40000]]);
+	}
+	expect(lookup.mock.calls.length).toBeLessThanOrEqual(
+		1 + projectTranslation.addedTranslationEditions.length
+	);
+	const preview = nativeCaptions(project, 30, [25500, 25600]);
+	expect(preview[0].rows.find((r) => r.id === edition)).toEqual(
+		frames.find((frame) => frame.start === 25500)?.rows.find((r) => r.id === edition)
+	);
+});
+
+it('isolates both halves of a moved group across undo and reopening', async () => {
+	const project = decodeProject(tutorial);
+	const track = project.content.timeline.getRecitationTrack();
+	const clips = Array.from(
+		{ length: 4 },
+		(_, i) => new SubtitleClip(i * 1000, (i + 1) * 1000, 1, 1, i, i, 'A', [], false, false)
+	);
+	track.clips = clips;
+	track.applyVisualMergeToAll('*', false);
+	const [a, b, c, d] = clips;
+	const history = getProjectSession(project).history;
+	expect(await applyTimelineEdit(project, planTimelineMove(project, c.id, [d.id], 3000))).toBe(
+		true
+	);
+	expect(a.visualMerges.arabic).not.toBe(c.visualMerges.arabic);
+	expect(ayahRanges(track.clips).get(a.id)).toEqual([0, 2000]);
+	expect(history.undo()).toBe(true);
+	expect(track.linked(1, 'arabic')).toBe(true);
+	expect(history.redo()).toBe(true);
+	const reopened = decodeProject(encodeProject(project)).content.timeline.getRecitationTrack();
+	expect(reopened.linked(1, 'arabic')).toBe(false);
+	reopened.unmergeVisualGroup(reopened.getVisualMergeGroupForClipId(b.id)!.groupId);
+	expect(reopened.linked(0, 'arabic')).toBe(false);
+	expect(reopened.linked(2, 'arabic')).toBe(true);
+});
+
+it('keeps successive recitations separate for animation clocks and global merges', () => {
+	const project = decodeProject(tutorial);
+	const track = project.content.timeline.getRecitationTrack();
+	const clips = [0, 1, 0, 1].map(
+		(word, i) =>
+			new SubtitleClip(i * 1000, (i + 1) * 1000, 1, 1, word, word, 'A', [], false, word === 1)
+	);
+	track.clips = clips;
+	expect(track.applyVisualMerge(clips, '*')).toBe(false);
+	track.applyVisualMergeToAll('*', true);
+	expect(track.linked(0, 'arabic')).toBe(true);
+	expect(track.linked(1, 'arabic')).toBe(false);
+	expect(track.linked(2, 'arabic')).toBe(true);
+	expect([...ayahRanges(clips).values()]).toEqual([
+		[0, 2000],
+		[0, 2000],
+		[2000, 4000],
+		[2000, 4000]
+	]);
+});
+
+it('duplicates independent groups and samples animated overrides at each cut', () => {
+	const project = decodeProject(tutorial);
+	const track = project.content.timeline.getRecitationTrack();
+	const first = new SubtitleClip(0, 1000, 1, 1, 0, 1, 'A', [], false, false);
+	const second = new SubtitleClip(1000, 2000, 1, 1, 2, 3, 'B', [], false, true);
+	track.clips = [first, second];
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	styles.findStyle('font-family')!.value = 'Hafs';
+	styles.setKeyframe('font-size', 0, 10, [first.id]);
+	styles.setKeyframe('font-size', 2000, 30, [first.id]);
+	track.applyVisualMergeToAll('*', false);
+	const frames = nativeCaptions(project);
+	for (const time of [0, 1000]) {
+		const row = frames.find((f) => f.start === time)?.rows.find((r) => r.id === 'arabic');
+		expect(row?.styles['font-size']).toBe(styles.getEffectiveValue('font-size', first.id, time));
+	}
+	expect(frames[0].rows.find((r) => r.id === 'arabic')?.styles['font-size']).not.toBe(
+		frames.find((f) => f.start === 1000)?.rows.find((r) => r.id === 'arabic')?.styles['font-size']
+	);
+	const copied = duplicateTimelineClips(project, [first.id, second.id], 3000)!;
+	expect(copied).toHaveLength(2);
+	const group = track.getVisualMergeGroupForClipId(copied[0])!;
+	expect(group.clips.map((c) => c.id)).toEqual(copied);
+	expect(group.groupId).not.toBe(first.visualMerges.arabic);
+	track.unmergeVisualGroup(group.groupId);
+	expect(track.linked(0, 'arabic')).toBe(true);
 });

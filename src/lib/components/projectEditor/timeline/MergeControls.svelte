@@ -44,9 +44,13 @@
 				replaced?.has(right.id)
 			)
 				continue;
-			if (target !== 'arabic' && (!left.translations[target] || !right.translations[target]))
-				continue;
 			const joined = track.linked(clipIndex, target);
+			if (
+				!joined &&
+				target !== 'arabic' &&
+				(!left.translations[target] || !right.translations[target])
+			)
+				continue;
 			if (
 				joined ||
 				(SubtitleVisualMergeService.sharesBoundary(left, right) &&

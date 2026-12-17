@@ -945,17 +945,9 @@ function commitPlan(
 					?.filter((item) => item.slice)
 					.map(({ clip }) => clip.id)
 			);
-			const groups = new Set<string>();
-			for (const clip of subtitleTrack.clips) {
-				if (
-					!(clip instanceof SubtitleClip || clip instanceof SpeechClip) ||
-					!clip.isVisuallyMerged()
-				)
-					continue;
-				if (removed.has(clip.id) || sliced.has(clip.id))
-					for (const key of Object.values(clip.visualMerges)) groups.add(key);
-			}
-			for (const group of groups) subtitleTrack.clearVisualGroup(group);
+			for (const clip of subtitleTrack.clips)
+				if (sliced.has(clip.id) && (clip instanceof SubtitleClip || clip instanceof SpeechClip))
+					clip.clearVisualMerge();
 		}
 		retimeRawSpeech(plan);
 		const content = project.content;
@@ -988,6 +980,8 @@ function commitPlan(
 				if (clip instanceof AssetClip && clip.linkId == null) clip.streamPair = false;
 				return clip;
 			});
+			if (track instanceof SubtitleTrack || track instanceof SpeechTrack)
+				track.normalizeVisualMerges();
 		}
 		if (
 			timeline.tracks.length !== plan.tracks.length ||

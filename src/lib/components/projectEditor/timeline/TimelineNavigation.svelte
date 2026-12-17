@@ -376,7 +376,11 @@
 		border-radius: 4px;
 		white-space: nowrap;
 	}
-	button:hover,
+	button[aria-pressed='false'] {
+		color: var(--text-primary);
+		background: transparent;
+	}
+	button:not([aria-pressed]):hover,
 	button.on {
 		color: #58a6ff;
 		background: #58a6ff22;

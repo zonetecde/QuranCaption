@@ -46,7 +46,10 @@ describe('subtitle visual merge helpers', () => {
 
 	it('splits the middle junction of a large selection without disturbing its other edition', () => {
 		const track = new SubtitleTrack();
-		const clips = Array.from({ length: 5000 }, (_, i) => createSubtitle(i * 100, i * 100 + 99, 1));
+		const clips = Array.from(
+			{ length: 5000 },
+			(_, i) => new SubtitleClip(i * 100, i * 100 + 99, 1, 1, i, i, 'A', [], false, false)
+		);
 		track.clips = clips;
 		track.applyVisualMergeToAll('arabic', false);
 		expect(track.applyVisualMerge([...clips].reverse(), 'fr')).toBe(true);
@@ -93,6 +96,8 @@ describe('subtitle visual merge helpers', () => {
 			const fourth = createSubtitle(3000, 3999, 2);
 			const fifth = createSubtitle(4000, 4999, 3);
 			const track = new SubtitleTrack();
+			second.startWordIndex = second.endWordIndex = 1;
+			fourth.startWordIndex = fourth.endWordIndex = 1;
 			const clips = [first, second, third, fourth, fifth];
 			track.clips = clips;
 
@@ -116,6 +121,7 @@ describe('subtitle visual merge helpers', () => {
 		const third = createSubtitle(2000, 2999, 1);
 		const fourth = createSubtitle(4000, 4999, 2);
 		const fifth = createSubtitle(6000, 6999, 3);
+		second.startWordIndex = second.endWordIndex = 1;
 		third.startWordIndex = 3;
 		third.endWordIndex = 3;
 		const predefined = new PredefinedSubtitleClip(5000, 5999, 'Basmala');

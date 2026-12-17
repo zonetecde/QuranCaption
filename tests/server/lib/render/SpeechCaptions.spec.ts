@@ -218,15 +218,23 @@ it('merges source clips and preserves the times of every word in the salawat sym
 		timeTo: 5,
 		words: [{ start: 0, end: 1 }]
 	});
-	clip.setVisualMerge('a', 'arabic');
-	next.setVisualMerge('a', 'arabic');
+	const edition = new Edition('en', 'English', 'Author', 'English', 'ltr', '', '', '', '');
+	project.content.projectTranslation.addedTranslationEditions = [edition];
+	const translation = new SpeechTranslation(next.parts, 'fetched');
+	translation.textPart(next.parts[0].id).text = 'said';
+	next.translations.English = translation;
 	track.clips = [clip, next];
-	const video = await VideoStyle.getDefaultVideoStyle([], 'speech');
+	track.applyVisualMergeToAll('*', true);
+	const video = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
 	project.content.videoStyle = video;
 	video.getStylesOfTarget('arabic').setStyle('wbw-enable', true);
 	video.getStylesOfTarget('arabic').setStyle('enable-wbw-highlight', true);
 	video.getStylesOfTarget('arabic').setStyle('salawat-as-symbol', true);
-	const source = nativeCaptions(project, 30)[0].rows.find((r) => r.id === 'arabic')!;
+	const frames = nativeCaptions(project, 30);
+	const source = frames[0].rows.find((r) => r.id === 'arabic')!;
+	const translated = frames[0].rows.find((r) => r.id === 'English');
+	expect(translated?.runs.map((r) => r.text).join('')).toContain('said');
+	expect(translated?.ranges).toEqual([[0, 5000]]);
 	expect(source.runs.find((r) => r.text === 'ﷺ')?.words).toEqual([0, 1, 2, 3]);
 	expect(source.runs.find((r) => r.text === 'dit')?.words).toEqual([4]);
 	expect(source.ranges).toEqual([[0, 5000]]);

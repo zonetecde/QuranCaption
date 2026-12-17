@@ -1,3 +1,4 @@
+import { continuesVerse } from '$lib/core/quran';
 import { Clip, SubtitleClip } from '../../clips/Clip.svelte.js';
 
 import type { SpeechClip } from '../../clips/SpeechClip.svelte';
@@ -84,7 +85,10 @@ export class SubtitleVisualMergeService {
 		currentClip: SubtitleClip
 	): boolean {
 		if (previousClip.surah === currentClip.surah && previousClip.verse === currentClip.verse) {
-			return currentClip.startWordIndex <= previousClip.endWordIndex + 1;
+			return (
+				continuesVerse(previousClip, currentClip, currentClip.startTime - previousClip.endTime) &&
+				currentClip.startWordIndex <= previousClip.endWordIndex + 1
+			);
 		}
 
 		const startsNextVerse =

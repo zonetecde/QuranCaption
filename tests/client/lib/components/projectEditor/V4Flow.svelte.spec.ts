@@ -1,4 +1,4 @@
-import { animationScope, getAnimation } from '$lib/editor/styles/animations';
+import { animationScope, applyAnimation, getAnimation } from '$lib/editor/styles/animations';
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
 import { selectPreviewLayer } from '$lib/editor/selection/textSelection.svelte';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
@@ -385,6 +385,58 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		'#123456'
 	);
 });
+it('keeps the dragged interval and uses the visual merge only on its target', async () => {
+	await page.viewport(1100, 700);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.onboardingGuideDismissed = true;
+	state.currentTab = ProjectEditorTabs.Animations;
+	const [first, second] = project.content.timeline.getRecitationTrack().clips as SubtitleClip[];
+	first.startTime = 0;
+	first.endTime = second.startTime = 1000;
+	second.endTime = 5000;
+	state.timeline.cursorPosition = 250;
+	selectPreviewLayer(project, 'arabic', 250);
+	const scope = animationScope(project, 'arabic');
+	for (const family of [0, 1]) applyAnimation(scope, family, { variant: 0, duration: 750 });
+	const editor = render(ProjectEditor);
+	editor.container.style.height = 'calc(100vh - 40px)';
+	await tick();
+	const inspector = editor.container.querySelector<HTMLElement>('aside.inspector')!;
+	const handle = inspector.querySelector<HTMLButtonElement>('.lane .right')!;
+	const width = inspector.querySelector<HTMLElement>('.lane .track')!.clientWidth;
+	expect(handle.title).toBe('0 – 500 ms');
+	vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {});
+	handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: width / 2 }));
+	handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: width * 0.4 }));
+	await tick();
+	const draft = handle.title;
+	expect(draft).toBe('0 – 400 ms');
+	handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+	await tick();
+	expect(handle.title).toBe(draft);
+	expect(getAnimation(scope, 0)?.duration).toBe(500);
+	expect(getAnimation(scope, 1)?.duration).toBe(750);
+	first.endTime = second.startTime = 2000;
+	for (const clip of [first, second]) {
+		clip.visualMergeGroupId = 'test';
+		clip.visualMergeMode = 'translation';
+	}
+	const translation = project.content.videoStyle.styles[2].target;
+	applyAnimation(animationScope(project, translation), 0, { variant: 0, duration: 750 });
+	selectPreviewLayer(project, translation, 250);
+	await tick();
+	expect(inspector.textContent).toContain('5.00');
+	state.timeline.cursorPosition = 3500;
+	await tick();
+	expect(inspector.textContent).toContain('5.00');
+	selectPreviewLayer(project, 'arabic', 3500);
+	await tick();
+	expect(inspector.textContent).toContain('3.00');
+});
 it('edits one V4 project across six tabs, reopens it and exports Arabic and translated SRT', async () => {
 	await page.viewport(1440, 900);
 	const output = await prepareEditor();
@@ -570,6 +622,15 @@ it.each([
 		expect(project.content.videoStyle.styles.map((item) => item.target)).toEqual(
 			expect.arrayContaining(['arabic', 'arabic-quran', 'arabic-citation', lang.name])
 		);
+		if (width === 1440) {
+			selectPreviewLayer(project, 'arabic', clip.startTime);
+			globalState.getTimelineState.cursorPosition = clip.startTime;
+			buttons[4].click();
+			await tick();
+			const inspector = editor.container.querySelector<HTMLElement>('aside.inspector')!;
+			expect(inspector.textContent).toContain(((clip.endTime - clip.startTime) / 1000).toFixed(2));
+			expect(inspector.querySelector('[data-field="wholeAyah"]')).toBeNull();
+		}
 		buttons[buttons.length - 1].click();
 		await tick();
 		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(

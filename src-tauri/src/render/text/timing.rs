@@ -200,10 +200,10 @@ impl Row {
         }
         let edge = i < 2;
         let (delay, duration) = anim.interval(edge, length);
-        let other = if edge {
+        let other = if edge && !matches!(anim.sync, Some(Sync::Word)) {
             self.motion
                 .slot(1 - i)
-                .filter(|o| range(o) == [a, b])
+                .filter(|o| !matches!(o.sync, Some(Sync::Word)) && range(o) == [a, b])
                 .map_or(0., |o| {
                     let (d, t) = o.interval(true, length);
                     d + t
@@ -276,10 +276,13 @@ impl Motion {
 impl Animation {
     /// Durée et délai demandés avant réduction sur les clips courts.
     fn interval(&self, edge: bool, length: f64) -> (f64, f64) {
+        if matches!(self.sync, Some(Sync::Word)) {
+            return (0., length);
+        }
         let delay = self.delay.unwrap_or(0.).max(0.);
         let fixed = matches!(self.sync, Some(Sync::Fixed))
             || self.sync.is_none() && edge
-            || self.repeat == Some(0);
+            || !edge && self.repeat == Some(0);
         let duration = if fixed {
             self.duration.unwrap_or(if edge { 1000. } else { 500. })
         } else {
@@ -293,7 +296,8 @@ impl Animation {
     }
     /// Le choix « verset entier » conserve la durée fixe aux seules extrémités.
     fn ayah(&self) -> bool {
-        self.whole_ayah == Some(true) || matches!(self.sync, Some(Sync::Ayah))
+        matches!(self.sync, Some(Sync::Ayah))
+            || self.whole_ayah == Some(true) && !matches!(self.sync, Some(Sync::Word))
     }
 }
 
@@ -311,10 +315,13 @@ impl State<'_> {
             (2, 10) | (4, 3) | (5, 4 | 5) | (7, 2) | (9, 4 | 6) | (10, 3)
         );
         let mirror = matches!((i, anim.variant), (3, 5) | (5, 2) | (7, 0));
-        let reverse = anim
-            .reverse
-            .unwrap_or_else(|| (sweep || mirror) && self.rtl());
         let timed = matches!(anim.sync, Some(Sync::Word));
+        // Le sens du balayage reste réglable, contrairement à l'inversion temporelle.
+        let reverse = if sweep || mirror {
+            anim.reverse.unwrap_or_else(|| self.rtl())
+        } else {
+            !timed && anim.reverse == Some(true)
+        };
         let mut raw = if duration == 0. {
             1.
         } else {
@@ -352,11 +359,15 @@ impl State<'_> {
                 raw = 1. - raw
             }
         }
-        let easing = anim.easing.unwrap_or(Easing::Named(if edge {
-            Curve::EaseOut
+        let easing = if timed {
+            Easing::Named(Curve::Linear)
         } else {
-            Curve::Linear
-        }));
+            anim.easing.unwrap_or(Easing::Named(if edge {
+                Curve::EaseOut
+            } else {
+                Curve::Linear
+            }))
+        };
         let word = edge && anim.variant >= 26 || i == 2 && matches!(anim.variant, 8..=10 | 14);
         let progress = easing.apply(raw);
         Some(Sample {
@@ -400,6 +411,53 @@ mod tests {
         row.prepare_motion(Instant::now(), &mut HashMap::new())
             .unwrap();
         row
+    }
+
+    /// Les mêmes cas vérifient les poignées de l’inspecteur et les bornes du moteur.
+    #[test]
+    fn inspector_edge_intervals() {
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/animation-timing.json"
+        ))
+        .unwrap();
+        for case in cases {
+            let r = row(
+                json!({"ranges":[[1000,2000]],"ayah":[0,3000],"times":[[1000,2000]],"styles":{
+                    "animation-0":case["in"].to_string(),"animation-1":case["out"].to_string()
+                }}),
+            );
+            for i in 0..2 {
+                let ([a, b], delay, duration, scale) = r
+                    .motion_interval(i, r.motion.slot(i).unwrap(), [1000., 2000.])
+                    .unwrap();
+                let start = if i == 0 {
+                    a + delay * scale
+                } else {
+                    b - (delay + duration) * scale
+                };
+                for (j, time) in [start, start + duration * scale].into_iter().enumerate() {
+                    assert!(
+                        (time - 1000. - case["expected"][2 * i + j].as_f64().unwrap()).abs()
+                            < 0.001,
+                        "{case}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Les options masquées ne changent ni la progression par mot ni le bord opposé.
+    #[test]
+    fn word_clock_ignores_hidden_settings() {
+        for family in 0..12 {
+            let r = row(
+                json!({"ranges":[[0,1000]],"ayah":[0,2000],"times":[[0,1000]],
+                "styles":{(format!("animation-{family}")):r#"{"variant":1,"sync":"word","reverse":true,"delay":900,"duration":2,"wholeAyah":true,"easing":"easeIn","repeat":0,"pingPong":true}"#}}),
+            );
+            let sample = State::new(&r, 250., 0.).animation(family).unwrap();
+            assert_eq!(sample.progress, if family == 1 { 0.75 } else { 0.25 });
+            assert!(!sample.reverse);
+        }
     }
 
     /// Le reflet suit le texte sauf choix explicite, y compris au rythme des mots.

@@ -810,7 +810,8 @@ fn preview_geometry_matches_export() {
         "id":"en","subtitle":true,"ranges":[[0,300]],"background":[],
         "styles":{"text-color":"#ffffff","width":50,"max-height":50,"font-size":100,
                   "background-enable":true,"background-color":"#444444","background-opacity":0.2,
-                  "anchor-x":0,"anchor-y":0,"fade-in":20,"fade-out":180},
+                  "anchor-x":0,"anchor-y":0,"animation-0":r#"{"variant":0,"duration":20,"easing":"linear"}"#,
+                  "animation-1":r#"{"variant":0,"duration":180,"easing":"linear"}"#},
         "curves":{"rotation":[[10,0],[110,90],[210,0]],"scale":[[10,100],[110,200],[210,100]]},
         "runs":[{"font":"Hafs","text":"الحمد لله الحمد لله"}]
     });
@@ -934,7 +935,7 @@ fn preview_geometry_matches_export() {
     let mut scene = json!({
         "start":0,"end":1000,"size":[608,1080],"output":[1080,1920],
         "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,1000]],"background":[],
-            "styles":{"text-color":"#eedebb","font-size":56,"width":65,"max-height":240,"fade-in":0,"fade-out":0,
+            "styles":{"text-color":"#eedebb","font-size":56,"width":65,"max-height":240,
                 "animation-0":r#"{"variant":17,"duration":250}"#,
                 "animation-1":r#"{"variant":28,"unit":"word","duration":250}"#,
                 "animation-2":r#"{"variant":8,"unit":"line","repeat":2}"#,

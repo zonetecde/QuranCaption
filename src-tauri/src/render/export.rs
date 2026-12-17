@@ -490,8 +490,20 @@ fn inspector_export() {
           "appearance":{"volume":100, "balance":-100, "fadeIn":0, "fadeOut":0}}]
     })).unwrap();
     media.resolve(false).unwrap();
+    // La bannière doit cumuler son opacité, le zoom entrant et le fondu sortant.
+    let banner = dir.path().join("banner.png");
+    image::RgbaImage::from_pixel(32, 32, image::Rgba([0u8, 255, 0, 255]))
+        .save(&banner)
+        .unwrap();
+    let row = |id: &str, y: i32, opacity: f64, enter: usize, exit: usize| {
+        json!({"id":id,"span":[0,1000],"styles":{"bitmap":banner,"box-width":20,"box-height":20,
+            "vertical-position":y,"opacity":opacity,
+            "animation-0":json!({"variant":enter,"duration":400,"easing":"linear"}).to_string(),
+            "animation-1":json!({"variant":exit,"duration":400,"easing":"linear"}).to_string()}})
+    };
     let captions = from_value(json!([{"fps":10, "start":0, "end":1000,
-        "size":[320,240], "output":[320,240], "rows":[{"id":"global"}]}]))
+        "size":[320,240], "output":[320,240], "rows":[{"id":"global"},
+        row("ayah",0,0.6,8,0),row("top",-70,0.4,0,8),row("bottom",70,1.0,0,0)]}]))
     .unwrap();
     let atlas = text::Atlas::default().prepare(captions).unwrap();
     let out = from_value(
@@ -508,6 +520,12 @@ fn inspector_export() {
     let red = |frame: usize, x: usize| rgb[((frame * 240 + 120) * 320 + x) * 3];
     assert!(red(0, 100) < 10 && red(4, 100) > 190);
     assert!(red(8, 100) < 10 && red(8, 220) > 190);
+    for (y, peak) in [(120, 153u8), (50, 102), (190, 255)] {
+        let levels = [0usize, 2, 5, 8].map(|frame| rgb[((frame * 240 + y) * 320 + 160) * 3 + 1]);
+        for (level, expected) in levels.into_iter().zip([0, peak / 2, peak, peak / 2]) {
+            assert!(level.abs_diff(expected) < 12, "y={y}: {levels:?}");
+        }
+    }
     let pcm = ffmpeg(&[
         "-v", "error", "-i", file, "-map", "0:a", "-ac", "2", "-f", "f32le", "pipe:1",
     ]);

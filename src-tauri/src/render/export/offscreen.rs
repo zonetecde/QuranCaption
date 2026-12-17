@@ -443,7 +443,7 @@ fn animation_catalogue_pixels() {
             );
             let mut styles = json!({
                 "font-size":52, "width":74, "max-height":115, "text-color":"#eedebb",
-                "fade-in":0, "fade-out":0, "wbw-color":"#44ffff", "wbw-enable":family==11, "effects-enable":family==10,
+                "wbw-color":"#44ffff", "wbw-enable":family==11, "effects-enable":family==10,
                 "line-background-enable":family==3, "line-background-color":"#227799", "line-background-height":64,
                 "text-glow-enable":family==4, "text-glow-color":"#ffeaba", "text-glow-blur":8,
                 "background-enable":family==5, "background-color":"#347878",
@@ -485,6 +485,11 @@ fn animation_catalogue_pixels() {
             if signatures.iter().all(|hash| *hash == signatures[0]) {
                 failures.push((family, variant));
             }
+            // Une ancienne configuration temporelle ne doit laisser aucune trace en mode mot.
+            let words = render(json!({"variant":variant,"sync":"word"}));
+            let stale = render(json!({"variant":variant,"sync":"word","easing":"easeIn",
+                "delay":900,"duration":50,"repeat":0,"pingPong":true,"wholeAyah":true}));
+            assert_eq!(words, stale, "Paramètres masqués {family}/{variant}");
             if (family, variant) == (2, 10) {
                 let block = render(json!({"variant":variant,"unit":"block"}));
                 let line = render(json!({"variant":variant,"unit":"line"}));

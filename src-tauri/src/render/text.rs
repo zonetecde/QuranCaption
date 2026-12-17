@@ -724,7 +724,7 @@ impl Cache {
                 [0., 0., 1., 1.],
             )));
         }
-        let opacity = s.num("opacity", 1.) * fade(&s.r.ranges, s.time, s.fade, false);
+        let opacity = s.num("opacity", 1.) * s.text_fade();
         if opacity <= 0. {
             return Ok(None);
         }

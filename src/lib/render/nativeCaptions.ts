@@ -338,10 +338,9 @@ function layers(
 			if (!s['always-show'] && !row.background.length) delete row.background;
 		}
 		if (ref && (id === 'arabic' || ref.translations[id])) {
-			const range = merged ?? ref;
-			row.ranges = [[range.startTime, range.endTime]];
-			if (ref instanceof SubtitleClip && animationKeys.some((key) => s[key]))
-				row.ayah = source.ayahs.get(ref.id);
+			const timing = subtitleTiming(ref, source.ayahs, merged);
+			row.ranges = [timing.range];
+			if (timing.ayah && animationKeys.some((key) => s[key])) row.ayah = timing.ayah;
 			if (ref instanceof SpeechClip && source.references) {
 				const clips = merged?.clips.filter(
 					(clip): clip is SpeechClip => clip instanceof SpeechClip
@@ -426,6 +425,23 @@ function layers(
 	return rows.sort((a, b) => a.z - b.z);
 }
 
+/** @param {Clip} clip Segment affiché. @param {Map<number,[number,number]>} ayahs Plages des occurrences.
+ * @param {object|null} merged Groupe visuel de cette cible.
+ * @returns {{range:[number,number],ayah:[number,number]|undefined}} Horloges communes à la scène et à l’inspecteur. */
+export function subtitleTiming(
+	clip: Clip,
+	ayahs: Map<number, [number, number]>,
+	merged?: { firstClip: Clip; lastClip: Clip; startTime: number; endTime: number } | null
+): { range: [number, number]; ayah: [number, number] | undefined } {
+	const range = merged ?? clip;
+	const first = ayahs.get(merged?.firstClip.id ?? clip.id);
+	const last = merged ? ayahs.get(merged.lastClip.id) : first;
+	return {
+		range: [range.startTime, range.endTime],
+		ayah: first && last ? [first[0], last[1]] : undefined
+	};
+}
+
 /** @param {readonly Clip[]} clips Timeline order, including repeated recitations.
  * @returns {Map<number,[number,number]>} Shared bounds of each distinct occurrence in milliseconds. */
 export function ayahRanges(clips: readonly Clip[]): Map<number, [number, number]> {
@@ -491,7 +507,7 @@ export function nativeCaptions(
 		endTime = 0;
 	const source: CaptionSource = {
 		ayahs: ayahRanges(subs),
-		end: 0,
+		end: timeline.getLongestTrackDuration().ms,
 		preview,
 		/** Limite la courbe au plan en gardant les deux voisines nécessaires à l'interpolation.
 		 * @param {Pick<Layer,'curves'>} row Calque cible. @param {Style|undefined} style Propriété.
@@ -564,7 +580,6 @@ export function nativeCaptions(
 			...custom.flatMap((c) => c.category?.styles.flatMap((style) => discreteTimes(style)) ?? [])
 		])
 	].sort((a, b) => a - b);
-	source.end = cuts.at(-1) ?? 0;
 	let cursor = 0;
 	// Conserve les bornes réelles des clips pour les fondus et le surlignage mot par mot.
 	const firstCut = range

@@ -1,8 +1,17 @@
 <script lang="ts">
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
-	import { ayahRanges } from '$lib/render/nativeCaptions';
+	import {
+		animationInterval,
+		resizeAnimation,
+		usesAyah,
+		type AnimationClock,
+		type Interval
+	} from '$lib/editor/styles/animationTiming';
+	import { decorationRanges, verseRange } from '$lib/render/nativeDecorations';
+	import { isVisualMergeTargetMerged } from '$lib/render/visualMergeOverlayUtils';
+	import { ayahRanges, subtitleTiming } from '$lib/render/nativeCaptions';
 	import type { Snippet } from 'svelte';
-	import { applyAnimation } from '$lib/editor/styles/animations';
+	import { getAnimation, updateAnimation } from '$lib/editor/styles/animations';
 	import type { Animation } from '$lib/classes/styles/definitions/animations';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
 	import { animationLabels as labels, familyNames } from './animationLabels';
@@ -42,16 +51,37 @@
 	const timeline = $derived(scope.project.content.timeline);
 	const track = $derived(timeline.getSubtitleTrack());
 	const selectedIds = $derived(new Set(scope.clips));
-	const reference = $derived.by(() => {
-		if (!scope.styles)
-			return getCustomStyleClips(scope.project.content).find(
-				(c) => scope.layer === 'custom:' + c.id
-			);
-		const current = track.getCurrentSubtitleToDisplay(timelineState.cursorPosition);
-		if (!selectedIds.size || (current && selectedIds.has(current.id))) return current;
-		return track.getClipById(scope.clips[0]);
+	const ayahs = $derived(ayahRanges(track.clips));
+	const current = $derived(track.getCurrentSubtitleToDisplay(timelineState.cursorPosition));
+	const reference = $derived.by((): AnimationClock => {
+		const { project, layer } = scope;
+		if (!scope.styles) {
+			const time = timelineState.cursorPosition;
+			if (layer === 'verse-number')
+				return { range: verseRange(project, time)?.ranges[0] ?? [0, 0] };
+			if (layer === 'ayah-container' || layer === 'surah-name' || layer === 'reciter-name') {
+				const ranges = decorationRanges(project, layer, time);
+				return {
+					range: ranges
+						? (ranges.find(([start, end]) => start <= time && time < end) ?? [0, 0])
+						: [0, timeline.getLongestTrackDuration().ms]
+				};
+			}
+			const custom = getCustomStyleClips(project.content).find((c) => layer === 'custom:' + c.id);
+			return { range: custom ? [custom.startTime, custom.endTime] : [0, 0] };
+		}
+		const clip =
+			!selectedIds.size || (current && selectedIds.has(current.id))
+				? current
+				: track.getClipById(scope.clips[0]);
+		if (!clip) return { range: [0, 0] };
+		const group =
+			'visualMergeGroupId' in clip && clip.visualMergeGroupId
+				? track.getVisualMergeGroupForClipId(clip.id)
+				: null;
+		const merged = isVisualMergeTargetMerged(group, layer) ? group : null;
+		return { ...subtitleTiming(clip, ayahs, merged), clipId: merged?.firstClip.id ?? clip.id };
 	});
-	type Interval = { left: number; right: number; start: number; length: number };
 	let drag = $state.raw<{
 		scope: EffectScope;
 		clip: typeof reference;
@@ -59,19 +89,15 @@
 		edge: 'left' | 'right';
 		animation: Animation;
 		initial: Interval;
-		current: Interval;
+		draft?: Animation;
 		x: number;
 		scale: number;
 	}>();
 	let seeking = $state.raw<{ start: number; end: number; clip: typeof reference }>();
 	const clip = $derived(seeking?.clip ?? drag?.clip ?? reference);
-	const ayahs = $derived(ayahRanges(track.clips));
-	const range = $derived(clip ? [clip.startTime, clip.endTime] : [0, 0]);
 	const timed = $derived(slots.filter((s) => s.animation && !s.cut));
 	const domain = $derived(
-		clip && timed.some((s) => s.animation?.wholeAyah || s.animation?.sync === 'ayah')
-			? (ayahs.get(clip.id) ?? range)
-			: range
+		clip.ayah && timed.some((s) => s.animation && usesAyah(s.animation)) ? clip.ayah : clip.range
 	);
 	const duration = $derived(domain[1] - domain[0]);
 	const position = $derived(duration ? (timelineState.cursorPosition - domain[0]) / duration : -1);
@@ -87,62 +113,43 @@
 			Math.min(end - 1, time)
 		);
 	}
-	/** @param {Animation} a Slot. @param {number} family Native slot index. @returns {object} Requested interval in the same time base as the renderer. */
-	function requested(a: Animation, family: number) {
-		const [start, end] = a.wholeAyah || a.sync === 'ayah' ? domain : range;
-		const length = end - start;
-		const delay = a.delay ?? 0;
-		const span =
-			a.repeat === 0
-				? length - delay
-				: a.sync === 'fixed' || (!a.sync && family < 2)
-					? (a.duration ?? (family < 2 ? 1000 : 500))
-					: length - delay;
-		return { start, length, delay, span };
-	}
-	/** @param {Animation} a Slot. @param {number} family Native slot index. @returns {object} Clip short edges together, without changing any saved durations. */
-	function interval(a: Animation, family: number) {
-		const { start, length, delay, span } = requested(a, family);
-		const other = family < 2 ? timed.find((s) => s.family === 1 - family)?.animation : undefined;
-		const pair = other && other.enabled !== false ? requested(other, 1 - family) : undefined;
-		const total = delay + span + (pair?.length === length ? pair.delay + pair.span : 0);
-		const scale = family < 2 ? Math.min(1, length / total) : 1;
-		const offset = Math.min(length, delay * scale);
-		const width = Math.max(0, Math.min(length - offset, span * scale));
-		const left = family === 1 ? length - offset - width : offset;
-		return { left, right: left + width, start, length };
+	/** @param {number} family Native slot. @returns {Animation|undefined} Resolve the opposite edge on the displayed clip, including mixed or local settings. */
+	function opposite(family: number): Animation | undefined {
+		if (family >= 2) return;
+		const other = 1 - family;
+		if (drag?.family === other && drag.draft) return drag.draft;
+		return (
+			getAnimation(clip.clipId === undefined ? scope : { ...scope, clips: [clip.clipId] }, other) ??
+			undefined
+		);
 	}
 	/** @param {PointerEvent} event Captured handle. @returns {void} Keep only a visual draft during a gesture. */
 	function move(event: PointerEvent): void {
 		if (!drag) return;
 		const { initial, x, scale, edge } = drag;
 		const ms = Math.round(initial[edge] + (event.clientX - x) * scale);
+		const bar = {
+			...initial,
+			[edge]:
+				edge === 'left'
+					? Math.max(0, Math.min(ms, initial.right - 1))
+					: Math.min(initial.length, Math.max(ms, initial.left + 1))
+		};
+		const { animation, family } = drag;
 		drag = {
 			...drag,
-			current: {
-				...drag.current,
-				[edge]:
-					edge === 'left'
-						? Math.max(0, Math.min(ms, initial.right - 1))
-						: Math.min(initial.length, Math.max(ms, initial.left + 1))
-			}
+			draft:
+				bar[edge] === initial[edge]
+					? undefined
+					: resizeAnimation(clip, animation, family, bar, opposite(family))
 		};
 	}
-	/** @returns {void} Commit both endpoints once, relative to the appropriate edge. */
+	/** @returns {void} Commit exactly the settings used for the last preview. */
 	function finish(): void {
 		if (!drag) return;
-		const { scope: owner, initial, current, family, animation } = drag;
+		const { scope: owner, family, draft } = drag;
 		drag = undefined;
-		if (scope !== owner || (initial.left === current.left && initial.right === current.right))
-			return;
-		applyAnimation(scope, family, {
-			...animation,
-			sync: 'fixed',
-			wholeAyah: animation.wholeAyah || animation.sync === 'ayah',
-			duration: Math.max(1, Math.round(current.right - current.left)),
-			delay: Math.round(family === 1 ? current.length - current.right : current.left),
-			repeat: animation.repeat === 0 ? 1 : animation.repeat
-		});
+		if (scope === owner && draft) updateAnimation(scope, family, draft);
 	}
 </script>
 
@@ -166,11 +173,20 @@
 <div class="lanes" bind:this={list}>
 	{#each slots as { family, animation, local, name, cut } (family)}
 		{@const disabled = animation?.enabled === false}
-		{@const fixed = animation && (animation.sync === 'fixed' || (!animation.sync && family < 2))}
+		{@const active = drag?.family === family && drag.draft ? drag.draft : animation}
+		{@const window =
+			active && !cut && duration > 0
+				? animationInterval(clip, active, family, opposite(family))
+				: undefined}
+		{@const fixed = active && (active.sync === 'fixed' || (!active.sync && family < 2))}
 		{@const detail =
 			animation && !cut
 				? fixed
-					? (animation.duration ?? (family < 2 ? 1000 : 500)) + ' ' + $labels.ms()
+					? (window && family < 2
+							? Math.round(window.right - window.left)
+							: (active?.duration ?? (family < 2 ? 1000 : 500))) +
+						' ' +
+						$labels.ms()
 					: animation.sync === 'word'
 						? $labels.wordShort()
 						: animation.sync === 'ayah'
@@ -193,8 +209,7 @@
 				>
 				<span class="block truncate">{name}</span>
 			</button>
-			{#if show && duration > 0 && animation && !cut}
-				{@const window = drag?.family === family ? drag.current : interval(animation, family)}
+			{#if show && window && animation}
 				{@const title =
 					Math.round(window.left) + ' – ' + Math.round(window.right) + ' ' + $labels.ms()}
 				<div class="track" dir="ltr">
@@ -249,7 +264,6 @@
 											edge: side as 'left' | 'right',
 											animation,
 											initial: window,
-											current: { ...window },
 											x: e.clientX,
 											scale: duration / width
 										};
@@ -274,7 +288,7 @@
 					class="material-icons-outlined eye"
 					title={disabled ? $labels.enabled() : $labels.disabled()}
 					aria-pressed={!disabled}
-					onclick={() => applyAnimation(scope, family, { ...animation, enabled: disabled })}
+					onclick={() => updateAnimation(scope, family, { ...animation, enabled: disabled })}
 					>{disabled ? 'visibility_off' : 'visibility'}</button
 				>{/if}
 		</div>

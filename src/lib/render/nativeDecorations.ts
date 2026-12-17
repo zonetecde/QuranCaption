@@ -96,16 +96,16 @@ function composite(
 
 /**
  * Regroupe les parties contiguës du même verset.
- * @param {SceneSource} source Révision de la scène.
+ * @param {Project} project Projet affiché.
  * @param {number} time Temps absolu en millisecondes.
  * @returns {{surah:number,verse:number|string,ranges:number[][]} | undefined} Numéro et plage du fondu.
  */
-function verseRange(source: SceneSource, time: number) {
-	const track = source.subtitles;
+export function verseRange(project: Project, time: number) {
+	const track = project.content.timeline.getSubtitleTrack();
 	const clips = track.clips;
 	const anchor = track.getCurrentClip(time);
 	if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return;
-	const verse = getDisplayedVerseNumber(anchor, time, source.project.content.videoStyle);
+	const verse = getDisplayedVerseNumber(anchor, time, project.content.videoStyle);
 	if (verse === '') return;
 	const pivot = clips.indexOf(anchor);
 	const ranges = [[anchor.startTime, anchor.endTime]];
@@ -121,7 +121,7 @@ function verseRange(source: SceneSource, time: number) {
 			if (
 				!(candidate instanceof SubtitleClip) ||
 				candidate.surah !== anchor.surah ||
-				getDisplayedVerseNumber(candidate, time, source.project.content.videoStyle) !== verse
+				getDisplayedVerseNumber(candidate, time, project.content.videoStyle) !== verse
 			)
 				break;
 			if (direction > 0) ranges[0][1] = candidate.endTime;
@@ -130,6 +130,22 @@ function verseRange(source: SceneSource, time: number) {
 	}
 	if (time >= ranges[0][1]) return;
 	return { surah: anchor.surah, verse, ranges };
+}
+
+/** @param {Project} project Projet affiché. @param {string} id Décor animé.
+ * @param {number} time Curseur en millisecondes. @returns {number[][]|undefined} Plages du décor ou undefined pour toute la vidéo. */
+export function decorationRanges(
+	project: Project,
+	id: 'ayah-container' | 'surah-name' | 'reciter-name',
+	time: number
+): number[][] | undefined {
+	const global = project.content.videoStyle.getStylesOfTarget('global');
+	const always =
+		id === 'ayah-container' ? ('always-show' as const) : (`${id}-always-show` as const);
+	if (global.getEffectiveValue(always, undefined, time)) return;
+	return normalizeTimedOverlayRanges(
+		global.getEffectiveValue(`${id}-time-ranges`, undefined, time)
+	).map((r) => [r.startTime, r.endTime]);
 }
 
 /**
@@ -154,12 +170,7 @@ export function nativeDecorations(
 	const timedOverlaysHidden = project.content.timeline.getCustomClipTrack()?.hidden;
 	const banner = value('ayah-container-image');
 	if (value('show-ayah-container') && banner && (!timedOverlaysHidden || value('always-show'))) {
-		const ranges = value('always-show')
-			? undefined
-			: normalizeTimedOverlayRanges(value('ayah-container-time-ranges')).map((r) => [
-					r.startTime,
-					r.endTime
-				]);
+		const ranges = decorationRanges(project, 'ayah-container', time);
 		if (ranges?.length !== 0) {
 			const row: Layer = {
 				id: 'ayah',
@@ -237,12 +248,7 @@ export function nativeDecorations(
 		)
 			continue;
 		const z = source.z(id);
-		const ranges = value(`${id}-always-show`)
-			? undefined
-			: normalizeTimedOverlayRanges(value(`${id}-time-ranges`)).map((r) => [
-					r.startTime,
-					r.endTime
-				]);
+		const ranges = decorationRanges(project, id, time);
 		if (ranges?.length === 0 || (timedOverlaysHidden && ranges)) continue;
 		const label = composite(source, global.findStyle(`${kind}-latin-text-style`), time);
 		const { styles } = label;
@@ -350,7 +356,7 @@ export function nativeDecorations(
 	const showNumber = visible('show-verse-number');
 	const number =
 		showNumber || global.findStyle('show-verse-number')?.keyframes.length
-			? verseRange(source, time)
+			? verseRange(project, time)
 			: undefined;
 	if (number) {
 		const id = 'verse-number';

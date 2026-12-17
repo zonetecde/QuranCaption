@@ -747,9 +747,6 @@ impl Cache {
                                     let pose = Pose::new(q[2])
                                         .group(&slots, "block", 0, 1, q[0], c.size, false, None);
                                     pose.apply(std::slice::from_mut(&mut q));
-                                    if slots[..2].iter().flatten().any(|a| a.variant == 0) {
-                                        q[3][3] = s.num("opacity", 1.) * s.text_fade();
-                                    }
                                 }
                                 images.insert(s.r.id.as_str(), (q, ink));
                             }

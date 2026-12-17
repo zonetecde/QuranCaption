@@ -5,9 +5,14 @@
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { Animation } from '$lib/classes/styles/definitions/animations';
-	import { applyAnimation, defaultAnimation } from '$lib/editor/styles/animations';
+	import {
+		updateAnimation,
+		defaultAnimation,
+		animationFields,
+		animationUnit
+	} from '$lib/editor/styles/animations';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
-	import { animationLabels as labels, animationFields, fieldLabel } from './animationLabels';
+	import { animationLabels as labels, fieldLabel } from './animationLabels';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
 	import MarkMissingWbwTimestamps from '../subtitlesEditor/MarkMissingWbwTimestamps.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
@@ -22,14 +27,14 @@
 	const ayah = $derived(!!scope.styles && scope.project.kind === 'recitation');
 	const sync = $derived(a.sync ?? (edge ? 'fixed' : 'clip'));
 	const easing = $derived(a.easing ?? (edge ? 'easeOut' : 'linear'));
-	const unit = $derived(a.unit ?? 'block');
+	const unit = $derived(animationUnit(family, a));
 	const hint = $derived(sync === 'word' ? getWordByWordHintTarget(scope) : null);
 	const timedOnly = $derived(defaultAnimation(family, a.variant).sync === 'word');
 	const fields = $derived(animationFields(scope, family, a));
 	const origin = $derived(a.origin ?? [edge && a.variant === 11 ? 0 : 0.5, 0.5]);
 	/** @param {Partial<Animation>} patch Fields edited in this panel. @returns {void} */
 	function change(patch: Partial<Animation>): void {
-		applyAnimation(scope, family, { ...a, ...patch });
+		updateAnimation(scope, family, { ...a, ...patch });
 	}
 
 	type Curve = Extract<Animation['easing'], number[]>;

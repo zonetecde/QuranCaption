@@ -13,9 +13,10 @@
 	import {
 		animationScope,
 		animationGroups,
+		animationFields,
 		animationName,
 		animationVariant,
-		applyAnimation,
+		updateAnimation,
 		combinationPatch,
 		defaultAnimation,
 		getAnimation,
@@ -33,12 +34,7 @@
 	import AnimationControls from './AnimationControls.svelte';
 	import AnimationTimeline from './AnimationTimeline.svelte';
 	import { animationUi as ui, browseAnimation } from './animationUi.svelte';
-	import {
-		animationLabels as labels,
-		familyNames,
-		animationFields,
-		fieldLabel
-	} from './animationLabels';
+	import { animationLabels as labels, familyNames, fieldLabel } from './animationLabels';
 
 	let { layer }: { layer: string } = $props();
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
@@ -264,7 +260,7 @@
 						class="material-icons-outlined"
 						title={$LL.common.reset()}
 						onclick={() =>
-							applyAnimation(scope, family, defaultAnimation(family, animation.variant))}
+							updateAnimation(scope, family, defaultAnimation(family, animation.variant))}
 						>restart_alt</button
 					>{/if}
 				<button
@@ -277,7 +273,7 @@
 						type="button"
 						class="material-icons-outlined"
 						title={$LL.common.remove()}
-						onclick={() => applyAnimation(scope, family)}>delete_outline</button
+						onclick={() => updateAnimation(scope, family)}>delete_outline</button
 					>{/if}
 			</div>
 			<div class="px-3 pb-3">

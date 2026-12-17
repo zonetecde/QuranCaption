@@ -4,7 +4,7 @@
 	import {
 		animationCategories,
 		defaultAnimation,
-		applyAnimation,
+		updateAnimation,
 		getAnimation,
 		supportsAnimation,
 		variantCount
@@ -54,7 +54,7 @@
 				<button type="button" onclick={expand}>{$labels.title()} ↗</button>
 				{#if animation !== undefined}<button
 						type="button"
-						onclick={() => applyAnimation(scope, family)}>{$LL.common.remove()}</button
+						onclick={() => updateAnimation(scope, family)}>{$LL.common.remove()}</button
 					>{/if}
 			</div>
 		{/if}

@@ -7,7 +7,13 @@ import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
 import { beforeAll, expect, it } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
-import { animationKeys, parseAnimation } from '$lib/classes/styles/definitions/animations';
+import cases from '../../../../fixtures/animation-timing.json';
+import { animationInterval, resizeAnimation } from '$lib/editor/styles/animationTiming';
+import {
+	animationKeys,
+	parseAnimation,
+	type Animation
+} from '$lib/classes/styles/definitions/animations';
 import { readStyles } from '$lib/classes/styles/styleDocument';
 import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
@@ -17,6 +23,7 @@ import {
 	animationName,
 	animationScope,
 	applyAnimation,
+	updateAnimation,
 	applyCombination,
 	combinationName,
 	orientCombination,
@@ -196,4 +203,92 @@ it('orients paired line draws and wipes without mutating combinations', () => {
 		expect(accent[3]?.variant).toBe(rtl ? 0 : 1);
 	}
 	expect(combinations[12].animations[3]?.variant).toBe(1);
+});
+
+it('edits only the animation even when its effect is disabled or keyframed', () => {
+	const scope = target();
+	const styles = scope.styles!;
+	const { history } = getProjectSession(scope.project);
+	const glow = defaultAnimation(4, 1);
+	applyAnimation(scope, 4, glow);
+	expect(styles.getEffectiveValue('text-glow-enable')).toBe(true);
+	styles.setKeyframe('text-glow-enable', 0, false);
+	styles.setKeyframe('text-glow-enable', 2000, false);
+	scope.project.projectEditorState.timeline.cursorPosition = 900;
+	const before = JSON.stringify(styles.findStyle('text-glow-enable')!.keyframes);
+	updateAnimation(scope, 4, { ...glow, intensity: 2, delay: 100 });
+	expect(JSON.stringify(styles.findStyle('text-glow-enable')!.keyframes)).toBe(before);
+	expect(history.undo()).toBe(true);
+	expect(getAnimation(scope, 4)).toEqual(glow);
+	expect(history.redo()).toBe(true);
+	expect(getAnimation(scope, 4)?.intensity).toBe(2);
+	const wbw = defaultAnimation(11, 2);
+	applyAnimation(scope, 11, wbw);
+	styles.setStyle('wbw-show-current-word-only', true);
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	updateAnimation({ ...scope, clips }, 11, { ...wbw, enabled: false });
+	updateAnimation({ ...scope, clips }, 11, { ...wbw, enabled: true });
+	for (const clip of clips) {
+		expect(styles.getEffectiveValue('wbw-show-current-word-only', clip)).toBe(true);
+		expect(styles.hasOverrideForAny([clip], 'wbw-enable')).toBe(false);
+	}
+});
+it('compares effective defaults without losing explicit overrides or direction', () => {
+	const scope = target();
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const local = { ...scope, clips: [clips[1]] };
+	const both = { ...scope, clips };
+	applyAnimation(scope, 0, { variant: 8 });
+	updateAnimation(local, 0, {
+		duration: 1000,
+		origin: [0.5, 0.5],
+		sync: 'fixed',
+		enabled: true,
+		easing: 'easeOut',
+		variant: 8,
+		delay: 0
+	});
+	expect(getAnimation(both, 0)).toEqual({ variant: 8 });
+	expect(saveCombination(both, 'same')).toBeDefined();
+	expect(scope.styles!.hasOverrideForAny(clips, 'animation-0')).toBe(true);
+	updateAnimation(local, 0, { variant: 8, enabled: false });
+	expect(getAnimation(both, 0)).toBeNull();
+	inheritAnimation(local, 0);
+	applyAnimation(scope, 2, defaultAnimation(2, 10));
+	updateAnimation(local, 2, { ...defaultAnimation(2, 10), reverse: false });
+	expect(getAnimation(both, 2)).toBeNull();
+});
+
+it('matches native edge windows and inverts both handles without changing the paired request', () => {
+	const clock = { range: [1000, 2000], ayah: [0, 3000] };
+	for (const pair of cases) {
+		const edges = [pair.in, pair.out] as Animation[];
+		for (const family of [0, 1]) {
+			const a = edges[family],
+				other = edges[1 - family];
+			const bar = animationInterval(clock, a, family, other);
+			const absolute = [bar.left, bar.right].map((t) => Math.round(t + bar.start - 1000));
+			expect(absolute).toEqual(pair.expected.slice(family * 2, family * 2 + 2));
+			if (a.sync === 'word') continue;
+			for (const handle of ['left', 'right'] as const) {
+				const target = { ...bar, [handle]: bar[handle] + (handle === 'left' ? 100 : -100) };
+				const resized = resizeAnimation(clock, a, family, target, other);
+				const final = animationInterval(clock, resized, family, other);
+				for (const side of ['left', 'right'] as const)
+					expect(Math.abs(final[side] - target[side])).toBeLessThan(1);
+			}
+		}
+	}
+	const fade = { variant: 0, duration: 750 };
+	const bar = animationInterval(clock, fade, 0, fade);
+	const resized = resizeAnimation(clock, fade, 0, { ...bar, right: 400 }, fade);
+	expect(animationInterval(clock, resized, 0, fade).right).toBe(400);
+	expect(animationInterval({ range: [0, 3000] }, resized, 0, fade).right).toBe(500);
+	expect(animationInterval(clock, fade, 0, { ...fade, enabled: false }).right).toBe(750);
 });

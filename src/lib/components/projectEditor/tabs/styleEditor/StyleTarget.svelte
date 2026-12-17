@@ -112,6 +112,7 @@
 		container-type: inline-size;
 	}
 	select {
+		padding-block: 2px;
 		border-start-end-radius: 0;
 		border-end-end-radius: 0;
 	}

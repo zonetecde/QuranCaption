@@ -341,7 +341,7 @@
 												onclick={async () => {
 													if (
 														await ModalManager.confirmModal(
-															$LL.common.delete() + ' · ' + saved.name + '?'
+															$LL.common.delete() + ' Â· ' + saved.name + '?'
 														)
 													) {
 														settings.effectPresets = settings.effectPresets.filter(
@@ -382,7 +382,7 @@
 								{#if !active && original}<button
 										type="button"
 										class="icon material-icons-outlined"
-										title={$copy.restore() + ' · ' + original.name}
+										title={$copy.restore() + ' Â· ' + original.name}
 										onclick={() => applyEffect(scope, group, original.values, original.id, true)}
 										>restart_alt</button
 									>{/if}
@@ -461,7 +461,7 @@
 						}}>{item.active?.name ?? item.title}</button
 					>
 				{:else}
-					<span class="text-secondary">—</span>
+					<span class="text-secondary">&mdash;</span>
 				{/each}
 			</div>
 		</footer>
@@ -489,7 +489,7 @@
 		position: relative;
 	}
 	.card[aria-pressed='true']:after {
-		content: '✓';
+		content: '\2713';
 		position: absolute;
 		inset-block-start: 3px;
 		inset-inline-end: 3px;
@@ -505,16 +505,6 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	@container (max-width:320px) {
-		.categories.categories {
-			padding: 5px;
-			gap: 0;
-		}
-		.categories.categories button {
-			padding-inline: 0;
-			letter-spacing: -0.25px;
-		}
-	}
 	.categories {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -544,6 +534,44 @@
 		border: 1px solid transparent;
 		overflow-wrap: anywhere;
 		font-size: clamp(10px, 3.55cqw, 12px);
+	}
+	@container (width <= 365px) or (height <= 680px) {
+		.categories {
+			padding: 5px;
+			gap: 2px;
+		}
+		.categories button {
+			display: flex;
+			align-items: center;
+			text-align: start;
+			min-height: 32px;
+			padding: 2px 6px;
+			line-height: 1.2;
+		}
+		.categories .material-icons-outlined {
+			font-size: 15px;
+		}
+		.categories .enabled:after {
+			top: 2px;
+			inset-inline-end: 2px;
+			width: 4px;
+			height: 4px;
+		}
+	}
+	@container (width < 310px) {
+		.card .truncate {
+			padding-inline: 2px;
+			font-size: 11px;
+		}
+
+		.categories button {
+			justify-content: center;
+			text-align: center;
+			padding-inline: 3px;
+		}
+		.categories .material-icons-outlined {
+			display: none;
+		}
 	}
 	.categories button:disabled {
 		opacity: 0.4;
@@ -685,6 +713,25 @@
 		background-color: #354960;
 		color: #ced8e2;
 		font-size: 26px;
+	}
+	@container (width <= 365px) or (height <= 680px) {
+		.cards {
+			gap: 5px;
+		}
+		.sample {
+			height: 34px;
+			aspect-ratio: auto;
+			font-size: 20px;
+		}
+		.card .truncate {
+			min-height: 22px;
+			padding-block: 2px;
+		}
+		.card[aria-pressed='true']:after {
+			width: 13px;
+			line-height: 13px;
+			font-size: 10px;
+		}
 	}
 	.manage {
 		display: flex;

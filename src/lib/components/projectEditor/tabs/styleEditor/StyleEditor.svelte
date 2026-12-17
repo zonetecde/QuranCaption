@@ -308,12 +308,13 @@
 	}
 
 	.style-editor:not(.compact) .settings {
-		container-type: inline-size;
+		container-type: size;
 	}
-	@container (max-width:320px) {
+	@container (width <= 365px) {
 		.style-editor:not(.compact)
 			:global(.library .style-control.style-control-number.style-control-direct) {
 			display: flex;
+			align-items: stretch;
 		}
 		.style-editor:not(.compact)
 			:global(.library .style-control.style-control-number.style-control-direct > .style-heading) {

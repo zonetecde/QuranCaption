@@ -204,9 +204,7 @@ impl PaintRow<'_, '_> {
             )
         });
         let stroke = s.on("outline-enable").then(|| s.ink("text-outline-color"));
-        let sweep = self.slots[2]
-            .filter(|a| a.variant == 10)
-            .map_or([0.; 4], |a| a.shader(20, l.width));
+        let shimmer = self.slots[2].filter(|a| a.variant == 10);
         let per_word = self.slots.iter().flatten().any(|a| a.unit == "word");
         let reciting = [line_bg, glow, outline, shadow, neon, filters, wbw]
             .iter()
@@ -412,9 +410,22 @@ impl PaintRow<'_, '_> {
                     reading,
                     order: word.group as f32 / l.groups.saturating_sub(1).max(1) as f32,
                     width: l.width,
-                    sweep,
+                    filter_sweep: None,
+                    neon_sweep: [0.; 4],
                     extra: None,
                 };
+                let reflection = shimmer.map(|a| {
+                    let (start, width, phase) = match a.unit {
+                        "word" => (left, width, a.shimmer(word.group, l.groups)),
+                        "line" => (x, line.width, a.shimmer(line_no, l.lines.len())),
+                        _ => (-l.width * 0.5, l.width, a.progress),
+                    };
+                    (
+                        start + width * (phase * 1.5 - 0.25),
+                        width.max(1.),
+                        a.intensity,
+                    )
+                });
                 let begin = out.len();
                 if let Some(a) = wbw.filter(|_| !r.verse && !r.words.is_empty()) {
                     let accent = s.ink("wbw-color");
@@ -583,8 +594,15 @@ impl PaintRow<'_, '_> {
                         }
                     }
                     if let Some((ink, radius)) = tube {
+                        let start = glyphs.len();
                         for f in [1.5, 0.75, 0.375, 0.125] {
                             paint(&mut glyphs, ink, [0.; 2], radius * f + blur, 1.);
+                        }
+                        // Si le filtre occupe le remplissage, le reflet néon suit ses halos.
+                        if fx.filter_sweep.is_some() {
+                            for q in &mut glyphs[start..] {
+                                q[8] = fx.neon_sweep;
+                            }
                         }
                     }
                     let mut halo = |ink: Color, radius: f32| {
@@ -632,8 +650,16 @@ impl PaintRow<'_, '_> {
                     }
                     let start = foreground.len();
                     paint(&mut foreground, fill_ink, [0.; 2], blur, 1.);
-                    if let Some(q) = foreground.get_mut(start).filter(|_| tile.color.is_none()) {
-                        q[8] = fx.sweep;
+                    if let Some(q) = foreground.get_mut(start) {
+                        if tile.color.is_none() {
+                            q[8] = fx.filter_sweep.unwrap_or(fx.neon_sweep);
+                        }
+                        // Le reflet reste indépendant des balayages néon et filtre.
+                        if let Some((at, width, intensity)) = reflection {
+                            q[5][2] = at - q[0][0];
+                            q[5][3] = width;
+                            q[4][3] = intensity;
+                        }
                     }
                 }
                 if animating {
@@ -896,7 +922,7 @@ impl Cache {
                     1,
                     [-w * 0.5, -h * 0.5, w, h],
                     item.scene,
-                    item.s.r.id == "arabic",
+                    item.s.rtl(),
                     None,
                 );
                 item.background(&mut out);

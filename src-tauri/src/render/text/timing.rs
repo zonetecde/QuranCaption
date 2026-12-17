@@ -97,13 +97,30 @@ pub(super) struct Sample {
     easing: Easing,
 }
 impl Sample {
+    /// Décale le reflet dans l'ordre de lecture, indépendamment du sens de balayage.
+    pub fn shimmer(self, index: usize, count: usize) -> f32 {
+        if count <= 1 || self.stagger == 0. {
+            return self.progress;
+        }
+        let phase = self.staggered(index as f32 / (count - 1) as f32);
+        if self.reverse {
+            1. - phase
+        } else {
+            phase
+        }
+    }
+
     /// Décale les groupes déjà composés sans recalculer la typographie.
     pub fn at(self, index: usize, count: usize) -> f32 {
         if count <= 1 || self.stagger == 0. {
             return self.progress;
         }
         let order = index as f32 / (count - 1) as f32;
-        let offset = if self.reverse { 1. - order } else { order };
+        self.staggered(if self.reverse { 1. - order } else { order })
+    }
+
+    /// Réserve la même durée à chaque groupe et applique la courbe après le décalage.
+    fn staggered(self, offset: f32) -> f32 {
         self.easing
             .apply(((self.raw - self.stagger * offset) / (1. - self.stagger)).clamp(0., 1.))
     }
@@ -380,6 +397,21 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// Chaque groupe garde la même durée et l'ordre des groupes ne dépend pas du sens du reflet.
+    #[test]
+    fn shimmer_stagger() {
+        for reverse in [false, true] {
+            let a = json!({"variant":10,"unit":"line","reverse":reverse,"stagger":0.5,"easing":"easeIn"});
+            let r = row(json!({"ranges":[[0,1000]],"styles":{"animation-2":a.to_string()}}));
+            let start = State::new(&r, 250., 0.).animation(2).unwrap();
+            let end = State::new(&r, 750., 0.).animation(2).unwrap();
+            assert_eq!(start.shimmer(0, 1), start.progress);
+            assert_eq!(start.shimmer(0, 2), if reverse { 0.875 } else { 0.125 });
+            assert_eq!(start.shimmer(0, 2), end.shimmer(1, 2));
+            assert_eq!(start.shimmer(1, 2), if reverse { 1. } else { 0. });
         }
     }
 

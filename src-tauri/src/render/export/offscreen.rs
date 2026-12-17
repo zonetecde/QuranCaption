@@ -430,6 +430,7 @@ fn animation_catalogue_pixels() {
     let mut failures = Vec::new();
     for family in 0..12 {
         let start = std::time::Instant::now();
+        let mut frames = 0;
         let count = match family {
             0 | 1 => 32,
             2 => 16,
@@ -451,40 +452,70 @@ fn animation_catalogue_pixels() {
                 "shadow-enable":family==8, "text-shadow":7, "text-shadow-color":"#aabbcc",
                 "text-neon-enable":family==9, "text-neon-color":"#23ffdd", "text-intensity":6
             });
-            styles[format!("animation-{family}")] = json!(json!({
-                "variant":variant,"sync":if timed {"word"} else {"clip"}
-            })
-            .to_string());
-            let caption=from_value(json!({
-                "start":0,"end":1000,"size":[640,360],"output":[320,180],
-                "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,1000]],"background":[],
-                    "styles":styles,"times":[[0,300],[300,750],[750,1000]],
-                    "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0]},
-                        {"font":"Hafs","text":"لِلَّهِ ","words":[1]},
-                        {"font":"Hafs","text":"رَبِّ","words":[2]}]
-                }]
-            })).unwrap();
-            surface.gpu.captions(Arc::new(
-                text::Atlas::default().prepare(vec![caption]).unwrap(),
-            ));
-            let mut signatures = Vec::new();
-            for time in [18., 168., 413., 802., 976.] {
-                surface
-                    .still(&media, &buffer, time, |pixels, _, _| {
-                        let mut hasher = DefaultHasher::new();
-                        pixels.hash(&mut hasher);
-                        signatures.push(hasher.finish());
-                        Ok(())
-                    })
-                    .unwrap();
-            }
+            let mut render = |params: serde_json::Value| {
+                styles[format!("animation-{family}")] = json!(params.to_string());
+                let caption = from_value(json!({
+                    "start":0,"end":1000,"size":[640,360],"output":[320,180],
+                    "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,1000]],"background":[],
+                        "styles":styles,"times":[[0,300],[300,750],[750,1000]],
+                        "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0]},
+                            {"font":"Hafs","text":"لِلَّهِ ","words":[1],"lineBreak":true},
+                            {"font":"Hafs","text":"رَبِّ","words":[2]}]
+                    }]
+                })).unwrap();
+                surface.gpu.captions(Arc::new(
+                    text::Atlas::default().prepare(vec![caption]).unwrap(),
+                ));
+                let mut signatures = Vec::new();
+                for time in [18., 168., 317., 413., 683., 802., 976.] {
+                    surface
+                        .still(&media, &buffer, time, |pixels, _, _| {
+                            let mut hasher = DefaultHasher::new();
+                            pixels.hash(&mut hasher);
+                            signatures.push(hasher.finish());
+                            Ok(())
+                        })
+                        .unwrap();
+                }
+                frames += signatures.len();
+                signatures
+            };
+            let signatures =
+                render(json!({"variant":variant,"sync":if timed {"word"} else {"clip"}}));
             if signatures.iter().all(|hash| *hash == signatures[0]) {
                 failures.push((family, variant));
+            }
+            if (family, variant) == (2, 10) {
+                let block = render(json!({"variant":variant,"unit":"block"}));
+                let line = render(json!({"variant":variant,"unit":"line"}));
+                let word = render(json!({"variant":variant,"unit":"word"}));
+                assert_ne!(block, line);
+                assert_ne!(line, word);
+                assert_ne!(block, word);
+                for (unit, delayed) in [("line", line), ("word", word)] {
+                    let simultaneous = render(json!({"variant":variant,"unit":unit,"stagger":0}));
+                    assert_ne!(simultaneous, delayed);
+                }
+            }
+            if matches!(
+                (family, variant),
+                (2, 0) | (4, 1) | (5, 3) | (6, 4) | (7, 3) | (8, 1) | (9, 1) | (10, 4)
+            ) {
+                let inverted = render(json!({"variant":variant,"sync":"clip","reverse":true}));
+                assert_ne!(signatures, inverted, "Pulsation {family}/{variant}");
+            }
+            if family < 2 && variant == 30 {
+                for unit in ["block", "line"] {
+                    assert_ne!(
+                        render(json!({"variant":variant,"unit":unit,"intensity":0})),
+                        render(json!({"variant":variant,"unit":unit,"intensity":1}))
+                    );
+                }
             }
         }
         println!(
             "family={family}, {:.3} ms/frame, including readback",
-            start.elapsed().as_secs_f64() * 200. / count as f64
+            start.elapsed().as_secs_f64() * 1000. / frames as f64
         );
     }
     assert!(failures.is_empty(), "No pixel changes for {failures:?}");

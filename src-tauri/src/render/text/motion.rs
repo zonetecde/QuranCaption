@@ -39,6 +39,16 @@ impl Sample {
             }) / width.max(1.),
         ]
     }
+    /// Inverse les pics et les creux des pulsations symétriques, identiques à rebours.
+    fn pulse(self, t: f32) -> f32 {
+        let w = breath(t);
+        if self.reverse && !self.timed {
+            1. - w
+        } else {
+            w
+        }
+    }
+
     /// Impulsion déphasée d'un mot à l'autre.
     fn wave(self, at: f32) -> f32 {
         breath(self.progress - 0.72 * at)
@@ -193,7 +203,13 @@ impl Pose {
                         angle = sign * 0.17 * u * k;
                     }
                     29 => dy = -sign * 28. * k * (PI * t).sin(),
-                    30 => dx = -(x + w * 0.5) * u * 0.6 * k,
+                    30 => {
+                        dx = -(x + w * 0.5) * u * 0.6 * k;
+                        // Le centre d'un bloc ou d'une ligne centrée est déjà à l'origine.
+                        if unit != "word" {
+                            sx = (1. - 0.6 * u * k).max(0.01);
+                        }
+                    }
                     _ => {}
                 }
                 if matches!(a.variant, 8..=10 | 13) {
@@ -209,9 +225,9 @@ impl Pose {
             } else {
                 let t = a.progress - order * a.stagger;
                 let (s, c) = (TAU * t).sin_cos();
-                let wave = breath(t);
+                let wave = a.pulse(t);
                 match a.variant {
-                    0 => sx += 0.045 * k * breath(t),
+                    0 => sx += 0.045 * k * wave,
                     1 => dy = -15. * k * s,
                     2 => dx = 28. * k * s,
                     3 => {
@@ -385,7 +401,8 @@ pub(super) struct WordEffects {
     pub reading: Reading,
     pub order: f32,
     pub width: f32,
-    pub sweep: Color,
+    pub filter_sweep: Option<Color>,
+    pub neon_sweep: Color,
     pub extra: Option<(Color, f32)>,
 }
 impl WordEffects {
@@ -397,11 +414,12 @@ impl WordEffects {
             0 => pose.blur += 10. * k * (1. - t),
             1 => filter[0] *= 1. + k * (t - 0.65),
             2 if !self.reading.active => pose.blur += 3.8 * k,
-            3 => self.sweep = a.shader(10, self.width),
-            4 => pose.blur += 4. * breath(t) * k,
+            3 => self.filter_sweep = Some(a.shader(10, self.width)),
+            4 => pose.blur += 4. * a.pulse(t) * k,
             5 => {
-                pose.light += 28. * breath(t) * k;
-                pose.opacity *= 0.61 + 0.39 * breath(t);
+                let pulse = a.pulse(t);
+                pose.light += 28. * pulse * k;
+                pose.opacity *= 0.61 + 0.39 * pulse;
             }
             6 => *fill = hue(*fill, t, k),
             7 => {
@@ -459,7 +477,7 @@ impl WordEffects {
         let t = a.progress;
         let k = a.intensity;
         let (s, c) = (t * TAU).sin_cos();
-        let w = breath(t);
+        let w = a.pulse(t);
         match a.variant {
             0 => {
                 offset[0] += 10. * k * c;
@@ -495,7 +513,7 @@ impl WordEffects {
     pub fn glow(&self, a: Sample, mut ink: Color, radius: f32, x: f32) -> (Color, f32) {
         let t = a.progress;
         let k = a.intensity;
-        let w = breath(t);
+        let w = a.pulse(t);
         let gain = match a.variant {
             0 => 0.4 + 1.6 * w,
             1 => 0.3 + 2.7 * w * w,
@@ -532,7 +550,7 @@ impl WordEffects {
         let k = a.intensity;
         let gain = match a.variant {
             0 => t,
-            1 => 0.38 + 0.62 * breath(t),
+            1 => 0.38 + 0.62 * a.pulse(t),
             2 => {
                 ink = hue(ink, t - self.order * 0.25, k);
                 *fill = mix(*fill, ink, 0.7);
@@ -550,7 +568,7 @@ impl WordEffects {
                 }
             }
             4 | 6 => {
-                self.sweep = a.shader(9, self.width);
+                self.neon_sweep = a.shader(9, self.width);
                 1.
             }
             5 => 0.3 + 0.7 * beat(t),
@@ -571,8 +589,8 @@ impl WordEffects {
         let mut shader = [0.; 4];
         match a.variant {
             0 | 2 => shader = a.shader(7, self.width),
-            1 => ink[3] *= 0.12 + 0.88 * breath(t),
-            3 => spread = 3. * k * breath(t),
+            1 => ink[3] *= 0.12 + 0.88 * a.pulse(t),
+            3 => spread = 3. * k * a.pulse(t),
             4 => ink = hue(ink, t, k),
             5 => ink[3] *= 1. - t,
             6 => spread = 2.5 * k * a.wave(self.order),
@@ -587,7 +605,7 @@ impl WordEffects {
 pub(super) fn panel(q: &mut Instance, a: Sample, border: bool) {
     let t = a.progress;
     let k = a.intensity;
-    let w = breath(t);
+    let w = a.pulse(t);
     if border {
         match a.variant {
             3 => q[5][0] = 0.,

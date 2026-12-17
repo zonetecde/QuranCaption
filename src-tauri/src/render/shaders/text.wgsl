@@ -159,13 +159,13 @@ fn effect_ink(q: Quad) -> vec4f {
             let wave=0.5+0.5*cos(6.283185*(uv.x+uv.y*0.25-t));
             ink=vec4f(mix(ink.rgb,vec3f(0.2,0.7,0.9),0.55*k*wave),ink.a);
         }
-        case 55, 72, 94, 96, 103, 210: {
+        case 55, 72, 94, 96, 103: {
             let x=select(uv.x,q.axis,kind!=55);
             let band=1.0-smoothstep(0.0,0.23,abs(x-(t*1.5-0.25)));
             var hi=vec3f(1.0);
             if kind==72 || kind==103 {hi=vec3f(1.0,0.8,0.37);}
             if kind==94 {hi=vec3f(1.0,0.38,0.93);}
-            if kind==96 || kind==210 {hi=vec3f(0.4,0.95,1.0);}
+            if kind==96 {hi=vec3f(0.4,0.95,1.0);}
             ink=vec4f(mix(ink.rgb,hi,clamp(k*band,0.0,1.0)),ink.a);
         }
         case 70: {if q.axis>t {discard;}}
@@ -199,6 +199,12 @@ fn effect_ink(q: Quad) -> vec4f {
     }
     var ink=q.ink;
     if q.effect.x>0.0 {ink=effect_ink(q);}
+    // Reflet du texte dans le repère du groupe, indépendant du masque du glyphe.
+    if q.style.x == 1.0 && q.filter_params.w > 0.0 {
+        let distance = abs(q.local.x-q.filter_params.z)/q.filter_params.w;
+        let band = 1.0-smoothstep(0.0,0.23,distance);
+        ink=vec4f(mix(ink.rgb,vec3f(0.4,0.95,1.0),clamp(q.style.w*band,0.0,1.0)),ink.a);
+    }
     var a = 0.0;
     if q.style.x == 0.0 {
         a = box_alpha(q,0.5*step);

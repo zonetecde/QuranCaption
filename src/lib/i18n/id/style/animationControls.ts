@@ -2,6 +2,10 @@ export default {
 	animationControls: {
 		title: 'Animasi',
 		mix: 'Kombinasi',
+		enterHint: 'Pilih cara subtitel muncul di layar.',
+		loopHint: 'Animasi ini berulang selama subtitel tampil di layar.',
+		outHint: 'Pilih cara subtitel menghilang dari layar.',
+		effectsHint: 'Animasikan efek subtitel seperti bayangan, garis tepi, dan cahaya.',
 		mixHint: 'Preset ini menggabungkan beberapa animasi yang siap digunakan.',
 		enter: 'Masuk',
 		out: 'Keluar',

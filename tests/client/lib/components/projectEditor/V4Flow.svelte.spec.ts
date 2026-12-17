@@ -310,6 +310,21 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
 	editor.container.querySelectorAll<HTMLButtonElement>('.library nav button')[3].click();
 	await tick();
+	const effects = editor.container.querySelectorAll<HTMLButtonElement>(
+		'.library .categories button'
+	);
+	expect(effects).toHaveLength(9);
+	for (const button of effects) {
+		expect(button.querySelector('.material-icons-outlined')?.textContent).toBeTruthy();
+		button.click();
+		await tick();
+		expect(button.ariaPressed).toBe('true');
+		expect(editor.container.querySelector('.library h4')?.textContent).toBe(
+			button.lastChild?.textContent
+		);
+	}
+	editor.container.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
+	await tick();
 	editor.container.querySelector<HTMLButtonElement>('.library .sample')!.click();
 	await tick();
 	const panel = editor.container.querySelector<HTMLElement>('.inspector .overflow-y-auto')!;

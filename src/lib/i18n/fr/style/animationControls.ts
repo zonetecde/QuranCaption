@@ -2,6 +2,10 @@ export default {
 	animationControls: {
 		title: 'Animations',
 		mix: 'Compositions',
+		enterHint: 'Choisissez comment le sous-titre apparaît à l’écran.',
+		loopHint: 'Ces animations se répètent pendant toute la durée du sous-titre.',
+		outHint: 'Choisissez comment le sous-titre disparaît de l’écran.',
+		effectsHint: 'Animez les effets du sous-titre, comme l’ombre, le contour ou la lueur.',
 		mixHint: 'Ces préréglages regroupent plusieurs animations prêtes à l’emploi.',
 		enter: 'Entrée',
 		out: 'Sortie',

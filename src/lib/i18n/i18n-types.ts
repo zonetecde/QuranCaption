@@ -12191,6 +12191,22 @@ type RootTranslation = {
 			 */
 			mix: string;
 			/**
+			 * C​h​o​o​s​e​ ​h​o​w​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​a​p​p​e​a​r​s​ ​o​n​ ​s​c​r​e​e​n​.
+			 */
+			enterHint: string;
+			/**
+			 * T​h​e​s​e​ ​a​n​i​m​a​t​i​o​n​s​ ​r​e​p​e​a​t​ ​f​o​r​ ​a​s​ ​l​o​n​g​ ​a​s​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​i​s​ ​o​n​ ​s​c​r​e​e​n​.
+			 */
+			loopHint: string;
+			/**
+			 * C​h​o​o​s​e​ ​h​o​w​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​d​i​s​a​p​p​e​a​r​s​ ​f​r​o​m​ ​t​h​e​ ​s​c​r​e​e​n​.
+			 */
+			outHint: string;
+			/**
+			 * A​n​i​m​a​t​e​ ​s​u​b​t​i​t​l​e​ ​e​f​f​e​c​t​s​ ​s​u​c​h​ ​a​s​ ​s​h​a​d​o​w​s​,​ ​o​u​t​l​i​n​e​s​ ​a​n​d​ ​g​l​o​w​.
+			 */
+			effectsHint: string;
+			/**
 			 * T​h​e​s​e​ ​p​r​e​s​e​t​s​ ​c​o​m​b​i​n​e​ ​s​e​v​e​r​a​l​ ​a​n​i​m​a​t​i​o​n​s​ ​i​n​t​o​ ​a​ ​r​e​a​d​y​-​t​o​-​u​s​e​ ​s​e​q​u​e​n​c​e​.
 			 */
 			mixHint: string;
@@ -26561,6 +26577,22 @@ export type TranslationFunctions = {
 			 * Combinations
 			 */
 			mix: () => LocalizedString;
+			/**
+			 * Choose how the subtitle appears on screen.
+			 */
+			enterHint: () => LocalizedString;
+			/**
+			 * These animations repeat for as long as the subtitle is on screen.
+			 */
+			loopHint: () => LocalizedString;
+			/**
+			 * Choose how the subtitle disappears from the screen.
+			 */
+			outHint: () => LocalizedString;
+			/**
+			 * Animate subtitle effects such as shadows, outlines and glow.
+			 */
+			effectsHint: () => LocalizedString;
 			/**
 			 * These presets combine several animations into a ready-to-use sequence.
 			 */

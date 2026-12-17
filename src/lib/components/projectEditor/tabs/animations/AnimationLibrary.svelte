@@ -3,6 +3,8 @@
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import {
 		animationScope,
+		animationGroups,
+		getAnimation,
 		animationName,
 		animationVariant,
 		applyCombination,
@@ -23,6 +25,8 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
+	import EffectCategories from '../styleEditor/EffectCategories.svelte';
+	import { effectGroups } from '$lib/editor/styles/styleEffects';
 	import StyleTarget from '../styleEditor/StyleTarget.svelte';
 	import TextScope from '../videoEditor/TextScope.svelte';
 	import { studioLabels as studio } from '../styleEditor/studioLabels';
@@ -44,7 +48,9 @@
 	] as const);
 	const family = $derived(ui.family);
 	const effects = $derived(
-		[...animationKeys.keys()].filter((f) => f >= 3 && supportsAnimation(scope, f))
+		effectGroups
+			.map((group) => animationGroups.indexOf(group))
+			.filter((f) => f >= 3 && supportsAnimation(scope, f))
 	);
 	const available = $derived(supportsAnimation(scope, 0));
 	let hover = $state(true);
@@ -232,17 +238,30 @@
 				>{ui.favorites ? 'star' : 'star_outline'}</button
 			>
 		</div>
+		<p class="mx-3 mt-2 text-secondary leading-relaxed">
+			{family === -1
+				? $labels.mixHint()
+				: family === 0
+					? $labels.enterHint()
+					: family === 1
+						? $labels.outHint()
+						: family === 2
+							? $labels.loopHint()
+							: $labels.effectsHint()}
+		</p>
 		{#if family >= 3 && !query && !ui.favorites}
-			<div class="effects">
-				{#each effects as id (id)}<button
-						type="button"
-						aria-pressed={family === id}
-						onclick={() => browseAnimation(id)}>{$familyNames[id]}</button
-					>{/each}
-			</div>
-		{/if}
-		{#if family === -1}
-			<p class="mx-3 mt-2 text-secondary leading-relaxed">{$labels.mixHint()}</p>
+			<EffectCategories
+				items={effects.map((id) => {
+					const animation = getAnimation(scope, id);
+					return {
+						group: animationGroups[id]!,
+						title: $familyNames[id],
+						enabled: !!animation && animation.enabled !== false,
+						selected: family === id,
+						onclick: () => browseAnimation(id)
+					};
+				})}
+			/>
 		{/if}
 		<div class="min-h-0 flex-1 overflow-y-auto p-3" bind:this={list}>
 			{#if family === -1}
@@ -388,38 +407,24 @@
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 	}
-	nav,
-	.effects {
+	nav {
 		display: flex;
 		padding: 5px 8px;
 		gap: 3px;
 		flex-wrap: wrap;
-	}
-	nav {
 		border-bottom: 1px solid var(--border-color);
 	}
-	nav button,
-	.effects button {
+	nav button {
 		flex: auto;
 		border-radius: 6px;
 		min-height: 28px;
 		padding: 4px 5px;
 		color: var(--text-secondary);
 	}
-	nav button[aria-pressed='true'],
-	.effects button[aria-pressed='true'] {
+	nav button[aria-pressed='true'] {
 		color: var(--accent-primary);
 		background: var(--bg-accent);
 		font-weight: 600;
-	}
-	.effects {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		font-size: 11px;
-	}
-	.effects button {
-		overflow-wrap: anywhere;
-		line-height: 1.15;
 	}
 	h4 {
 		font-weight: 600;

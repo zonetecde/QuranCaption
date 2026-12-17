@@ -5,6 +5,7 @@
 	import StyleTarget from './StyleTarget.svelte';
 	import StyleElements from './StyleElements.svelte';
 	import StyleControl from './Style.svelte';
+	import EffectCategories from './EffectCategories.svelte';
 	import EffectResults from './EffectResults.svelte';
 	import EffectControls from './EffectControls.svelte';
 	import { effectResults } from './styleDependencies';
@@ -213,23 +214,20 @@
 				oninput={() => (inspector.effectKey = undefined)}
 			/>
 		</div>
-		<div class="categories">
-			{#each sections as section (section.group.category)}
-				<button
-					type="button"
-					data-family={section.group.category}
-					class:enabled={!section.disabled}
-					aria-pressed={section === chosen}
-					title={label(section.group)}
-					disabled={!section.visible.length}
-					onclick={() => {
-						inspector.effectKey = undefined;
-						inspector.category = section.group.category;
-					}}
-					><span class="material-icons-outlined">{section.group.icon}</span>{section.title}</button
-				>
-			{/each}
-		</div>
+		<EffectCategories
+			items={sections.map((section) => ({
+				group: section.group,
+				title: section.title,
+				tooltip: label(section.group),
+				enabled: !section.disabled,
+				selected: section === chosen,
+				disabled: !section.visible.length,
+				onclick: () => {
+					inspector.effectKey = undefined;
+					inspector.category = section.group.category;
+				}
+			}))}
+		/>
 		<div class="flex-1 overflow-x-hidden overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
 			<EffectResults results={hits} />
 			{#if chosen}
@@ -437,94 +435,21 @@
 		line-height: 16px;
 	}
 
-	.categories {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 3px;
-		padding: 8px;
-		border-bottom: 1px solid var(--border-color);
-	}
-	.categories button,
 	.chip {
-		padding: 5px 3px;
+		padding: 3px 6px;
 		border-radius: 6px;
 		cursor: pointer;
 		font-size: 12px;
-	}
-	.chip {
-		padding: 3px 6px;
+		background: var(--bg-accent);
 	}
 	.chip:hover {
 		color: var(--accent-primary);
-	}
-	.categories button {
-		position: relative;
-		display: grid;
-		justify-items: center;
-		gap: 3px;
-		border: 1px solid transparent;
-		overflow-wrap: anywhere;
-		font-size: clamp(10px, 3.55cqw, 12px);
-	}
-	@container (width <= 365px) or (height <= 680px) {
-		.categories {
-			padding: 5px;
-			gap: 2px;
-		}
-		.categories button {
-			display: flex;
-			align-items: center;
-			text-align: start;
-			min-height: 32px;
-			padding: 2px 6px;
-			line-height: 1.2;
-		}
-		.categories .material-icons-outlined {
-			font-size: 15px;
-		}
-		.categories .enabled:after {
-			top: 2px;
-			inset-inline-end: 2px;
-			width: 4px;
-			height: 4px;
-		}
 	}
 	@container (width < 310px) {
 		.card .truncate {
 			padding-inline: 2px;
 			font-size: 11px;
 		}
-
-		.categories button {
-			justify-content: center;
-			text-align: center;
-			padding-inline: 3px;
-		}
-		.categories .material-icons-outlined {
-			display: none;
-		}
-	}
-	.categories button:disabled {
-		opacity: 0.4;
-	}
-	.categories button:hover,
-	.chip {
-		background: var(--bg-accent);
-	}
-	.categories button[aria-pressed='true'] {
-		color: var(--accent-primary);
-		border-color: currentColor;
-		background: var(--bg-accent);
-	}
-	.enabled:after {
-		content: '';
-		position: absolute;
-		top: 5px;
-		inset-inline-end: 6px;
-		background: var(--accent-primary);
-		height: 5px;
-		width: 5px;
-		border-radius: 50%;
 	}
 	.sample {
 		width: 100%;

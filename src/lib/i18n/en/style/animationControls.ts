@@ -2,6 +2,10 @@ export default {
 	animationControls: {
 		title: 'Animations',
 		mix: 'Combinations',
+		enterHint: 'Choose how the subtitle appears on screen.',
+		loopHint: 'These animations repeat for as long as the subtitle is on screen.',
+		outHint: 'Choose how the subtitle disappears from the screen.',
+		effectsHint: 'Animate subtitle effects such as shadows, outlines and glow.',
 		mixHint: 'These presets combine several animations into a ready-to-use sequence.',
 		enter: 'In',
 		out: 'Out',

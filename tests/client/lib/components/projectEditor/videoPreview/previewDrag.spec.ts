@@ -102,20 +102,22 @@ async function setup(id = 'arabic', fit = true) {
 	const root = component.container.querySelector<HTMLElement>('#overlay')!;
 	/** @param {string} type Événement. @param {number} [dx] Delta X écran. @param {number} [dy] Delta Y écran.
 	 * @param {Element} [target] Destinataire. @param {string} [pointerType] Périphérique.
-	 * @param {number} [pointerId] Contact. @returns {void} */
+	 * @param {number} [pointerId] Contact. @param {boolean} [altKey] Touche Alt. @returns {void} */
 	function pointer(
 		type: string,
 		dx = 0,
 		dy = 0,
 		target: Element = root,
 		pointerType = 'mouse',
-		pointerId = 1
+		pointerId = 1,
+		altKey = false
 	): void {
 		target.dispatchEvent(
 			new PointerEvent(type, {
 				bubbles: true,
 				cancelable: true,
 				pointerType,
+				altKey,
 				pointerId,
 				isPrimary: pointerId === 1,
 				clientX: 250 + dx,
@@ -418,6 +420,26 @@ test.each([true, false])(
 		expect(styles.getEffectiveValue('vertical-position')).toBe(enabled ? -440 : -434);
 	}
 );
+
+test('reserves Alt cycling for clicks and freely drags the selected layer with Alt held', async () => {
+	const { project, styles, pointer, frame, root, history } = await setup();
+	pointer('pointerdown');
+	pointer('pointerup');
+	await tick();
+	vi.spyOn(frame, 'hits').mockReturnValue(['arabic', 'verse-number']);
+	const x = Number(styles.getEffectiveValue('horizontal-position'));
+	pointer('pointerdown', 0, 0, root, 'mouse', 1, true);
+	pointer('pointermove', 3, 0, root, 'mouse', 1, true);
+	pointer('pointerup', 3, 0, root, 'mouse', 1, true);
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x + 6);
+	expect(textSelection(project).layer).toBe('arabic');
+	expect(history.undo()).toBe(true);
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x);
+	pointer('pointerdown', 0, 0, root, 'mouse', 1, true);
+	pointer('pointermove', 1, 0, root, 'mouse', 1, true);
+	pointer('pointerup', 1, 0, root, 'mouse', 1, true);
+	expect(textSelection(project).layer).toBe('verse-number');
+});
 
 test('locks the dominant drag axis and bypasses center snapping temporarily with Alt', async () => {
 	const { styles, pointer, root } = await setup();

@@ -76,6 +76,7 @@
 		| {
 				event: PointerEvent;
 				id: string;
+				altClick?: string;
 				frame: PreviewFrame;
 				edit: NonNullable<ReturnType<typeof prepareGesture>>;
 				signal: AbortSignal;
@@ -199,9 +200,10 @@
 	});
 
 	/** @param {MouseEvent} e Événement de surface. @param {boolean} [frames] Accepter le cadre vide.
+	 * @param {boolean} [drag] Privilégier le calque sélectionné sous Alt pendant le déplacement.
 	 * @returns {string|undefined} Cible présentée ou poignée active.
 	 */
-	function hit(e: MouseEvent, frames = false): string | undefined {
+	function hit(e: MouseEvent, frames = false, drag = false): string | undefined {
 		const grip = (e.target as Element).closest<HTMLElement>('[data-preview-handle]')?.dataset
 			.previewHandle;
 		if (!frame || !project) return;
@@ -211,7 +213,7 @@
 			.filter(
 				(id) => !layerFlags(owner.content, id).locked && !layerFlags(owner.content, id).hidden
 			);
-		if (e.altKey && candidates.length)
+		if (e.altKey && !drag && candidates.length)
 			return candidates[(candidates.indexOf(selection ?? '') + 1) % candidates.length];
 		if (
 			grip &&
@@ -220,6 +222,7 @@
 			frame.layers.some((l) => l.id === grip)
 		)
 			return grip;
+		if (drag && e.altKey && selection && candidates.includes(selection)) return selection;
 		return candidates[0];
 	}
 	/** @param {string} id Calque. @param {PreviewFrame} source Image double-cliquée. @returns {void} */
@@ -260,21 +263,25 @@
 			(event.pointerType === 'touch' && !event.isPrimary)
 		)
 			return;
-		const id = hit(event, true);
+		// Alt ne passe au calque suivant que si le geste reste un clic.
+		const altClick = event.altKey ? hit(event, true) : undefined;
+		const id = hit(event, true, true);
 		const signal = editorSignal(project);
 		if (!frame || !signal) return;
 		if (!id) return deselect();
 		surface.focus({ preventScroll: true });
 		touchLayer = event.pointerType === 'touch' ? id : undefined;
 		chooseLayer(project, id, frame.sampleUs / 1000);
-		if (event.altKey) return;
 		const grip = (event.target as Element).closest<HTMLElement>('[data-resize-x]');
 		const resize = grip
 			? { x: Number(grip.dataset.resizeX), y: Number(grip.dataset.resizeY) }
 			: undefined;
 		const edit = prepareGesture(project, frame, id, subtitles.has(id), resize);
-		if (!edit) return;
-		press = { event, id, frame, edit, signal, resize };
+		if (!edit) {
+			if (altClick && altClick !== id) chooseLayer(project, altClick, frame.sampleUs / 1000);
+			return;
+		}
+		press = { event, id, altClick, frame, edit, signal, resize };
 		signal.addEventListener('abort', cancel, { once: true });
 		document.addEventListener('pointermove', move);
 		document.addEventListener('pointerup', release);
@@ -317,10 +324,12 @@
 	/** @param {PointerEvent} event Relâchement ou annulation du contact. @returns {void} */
 	function release(event: PointerEvent): void {
 		if (!press || event.pointerId !== press.event.pointerId) return;
-		const { id, frame: source, resize } = press;
+		const { id, altClick, frame: source, resize } = press;
 		const tap = !active && !resize && event.type === 'pointerup';
 		finish(event.type !== 'pointerup');
 		if (tap) {
+			if (project && altClick && altClick !== id)
+				chooseLayer(project, altClick, source.sampleUs / 1000);
 			if (event.pointerType !== 'touch') return;
 			if (
 				lastTap?.id === id &&

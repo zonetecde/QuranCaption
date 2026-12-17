@@ -50,7 +50,7 @@ export default {
 		EDIT_TRANSLATION_AT_CURSOR: 'فتح محرر الترجمة عند المؤشر',
 		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'فتح محرر توقيت الكلمات عند المؤشر',
 		EDIT_WBW_STYLE_AT_CURSOR: 'فتح نمط وترجمة الكلمات عند المؤشر',
-		MARK_SUBTITLE_START: 'تحديد بداية الترجمة',
+		MARK_SUBTITLE_START: 'بداية الترجمة التالية',
 		SET_LAST_SUBTITLE_END: 'ضبط وقت انتهاء الترجمة',
 		SET_LAST_SUBTITLE_START: 'ضبط وقت بدء الترجمة',
 		ADD_CUSTOM_TEXT_CLIP: 'إضافة مقطع نص مخصص',

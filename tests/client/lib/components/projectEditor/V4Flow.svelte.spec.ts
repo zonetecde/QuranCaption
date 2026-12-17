@@ -1217,10 +1217,31 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
 	const snap = container.querySelector<HTMLButtonElement>('.timeline-toolbar [aria-pressed]')!;
 	const pressed = snap.ariaPressed;
-	state.timeline.cursorPosition = 1000;
+	const markers = project.content.timeline.markers;
+	markers.push({ time: 250, name: 'Manual' });
+	state.timeline.cursorPosition = 0;
 	snap.focus();
+	await userEvent.keyboard('s');
+	expect(container.querySelector('.subtitle-start')).toBeTruthy();
+	await userEvent.keyboard('{Escape}');
+	expect(container.querySelector('.subtitle-start')).toBeNull();
+	state.timeline.cursorPosition = 250;
+	await userEvent.keyboard('s');
+	const start = container.querySelector<HTMLButtonElement>('.timeline-marker.subtitle-start')!;
+	const manual = container.querySelector<HTMLButtonElement>('.timeline-marker[title="Manual"]')!;
+	expect(start.title).toBe('Start of next subtitle');
+	expect(start.offsetLeft).toBe(manual.offsetLeft);
+	expect(getComputedStyle(start).backgroundColor).not.toBe(
+		getComputedStyle(manual).backgroundColor
+	);
+	state.timeline.cursorPosition = 1000;
+	await userEvent.hover(start);
+	expect(start.matches(':hover')).toBe(true);
 	await userEvent.keyboard('{Enter}');
 	await expect.poll(() => track.clips.length).toBe(1);
+	expect(track.clips[0].startTime).toBe(250);
+	expect(container.querySelector('.subtitle-start')).toBeNull();
+	expect(manual.isConnected).toBe(true);
 	expect(snap.ariaPressed).toBe(pressed);
 	state.timeline.cursorPosition = 2000;
 	const field = document.createElement('textarea');

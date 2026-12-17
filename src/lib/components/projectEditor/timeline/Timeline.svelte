@@ -116,6 +116,11 @@
 	);
 	const project = $derived(globalState.currentProject!);
 	const timeline = $derived(project.content.timeline);
+	const markedStart = $derived(
+		project.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor
+			? project.projectEditorState.subtitlesEditor.markedSubtitleStart
+			: null
+	);
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const maxHeader = $derived(
 		Math.max(174, Math.min(420, Math.round((tracksViewportWidth || 1200) * 0.36)))
@@ -771,6 +776,19 @@
 	}
 </script>
 
+{#snippet timelineMarker(time: number, name: string, start = false)}
+	<button
+		class="timeline-marker"
+		class:subtitle-start={start}
+		title={name}
+		aria-label={name}
+		style:left={position(time) + 'px'}
+		onclick={() => {
+			timelineState().movePreviewTo = timelineState().cursorPosition = time;
+		}}
+	></button>
+{/snippet}
+
 {#snippet headerResize()}
 	{#if !compact}
 		<button
@@ -953,16 +971,15 @@
 				/>
 
 				{#each timeline.markers as marker (marker.time)}
-					<button
-						class="timeline-marker"
-						title={marker.name}
-						aria-label={marker.name}
-						style:left={position(marker.time) + 'px'}
-						onclick={() => {
-							timelineState().movePreviewTo = timelineState().cursorPosition = marker.time;
-						}}
-					></button>
+					{@render timelineMarker(marker.time, marker.name)}
 				{/each}
+				{#if markedStart !== null}
+					{@render timelineMarker(
+						markedStart,
+						$LL.settings.shortcutAction.MARK_SUBTITLE_START(),
+						true
+					)}
+				{/if}
 				<!-- Playhead cursor in ruler -->
 				<div
 					class="playhead-ruler"
@@ -1414,7 +1431,7 @@
 		height: 100%;
 		background: var(--timeline-ruler-bg);
 		border-right: 1px solid var(--timeline-track-border);
-		z-index: 21;
+		z-index: 22;
 		pointer-events: auto;
 		cursor: default;
 	}
@@ -1655,6 +1672,15 @@
 		border: 1px solid #392e1b;
 		cursor: pointer;
 		z-index: 15;
+	}
+	.timeline-marker.subtitle-start {
+		top: 1px;
+		bottom: auto;
+		z-index: 21;
+		transform: none;
+		background: #46dfb0;
+		border-color: #124e43;
+		clip-path: polygon(0 0, 100% 0, 75% 42%, 100% 78%, 18% 78%, 18% 100%, 0 100%);
 	}
 	.timeline-ruler {
 		flex-shrink: 0;

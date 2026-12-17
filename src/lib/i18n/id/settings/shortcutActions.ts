@@ -50,7 +50,7 @@ export default {
 		EDIT_TRANSLATION_AT_CURSOR: 'Buka Editor Terjemahan di Kursor',
 		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Buka Editor Waktu WBW di Kursor',
 		EDIT_WBW_STYLE_AT_CURSOR: 'Buka Gaya/Terjemahan WBW di Kursor',
-		MARK_SUBTITLE_START: 'Tandai awal takarir',
+		MARK_SUBTITLE_START: 'Awal takarir berikutnya',
 		SET_LAST_SUBTITLE_END: 'Atur Waktu Akhir Takarir',
 		SET_LAST_SUBTITLE_START: 'Atur Waktu Awal Takarir',
 		ADD_CUSTOM_TEXT_CLIP: 'Tambah Klip Teks Kustom',

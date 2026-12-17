@@ -50,7 +50,7 @@ export default {
 		EDIT_TRANSLATION_AT_CURSOR: 'Open Translation Editor at Cursor',
 		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Open WBW Timestamp Editor at Cursor',
 		EDIT_WBW_STYLE_AT_CURSOR: 'Open WBW Style/Translation at Cursor',
-		MARK_SUBTITLE_START: 'Mark subtitle start',
+		MARK_SUBTITLE_START: 'Start of next subtitle',
 		SET_LAST_SUBTITLE_END: 'Set Subtitle End Time',
 		SET_LAST_SUBTITLE_START: 'Set Subtitle Start Time',
 		ADD_CUSTOM_TEXT_CLIP: 'Add Custom Text Clip',

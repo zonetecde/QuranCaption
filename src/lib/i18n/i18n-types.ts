@@ -7723,7 +7723,7 @@ type RootTranslation = {
 			 */
 			EDIT_WBW_STYLE_AT_CURSOR: string;
 			/**
-			 * M​a​r​k​ ​s​u​b​t​i​t​l​e​ ​s​t​a​r​t
+			 * S​t​a​r​t​ ​o​f​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e
 			 */
 			MARK_SUBTITLE_START: string;
 			/**
@@ -22352,7 +22352,7 @@ export type TranslationFunctions = {
 			 */
 			EDIT_WBW_STYLE_AT_CURSOR: () => LocalizedString;
 			/**
-			 * Mark subtitle start
+			 * Start of next subtitle
 			 */
 			MARK_SUBTITLE_START: () => LocalizedString;
 			/**

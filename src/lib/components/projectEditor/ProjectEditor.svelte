@@ -104,22 +104,14 @@
 			isStyleWorkspace(tab) ||
 			tab === ProjectEditorTabs.Export;
 
-		/** @param {KeyboardEvent} event Contexte de la commande. @returns {boolean} Le presse-papiers de la timeline est actif. */
-		function canEdit(event: KeyboardEvent): boolean {
-			return (
-				!(event.target instanceof Element && event.target.closest('.track-left-part')) &&
-				(tab === ProjectEditorTabs.VideoEditor ||
-					timelineAssetSelection.current?.trackType !== 'Subtitle')
-			);
-		}
+		const canEdit = $derived(
+			tab === ProjectEditorTabs.VideoEditor ||
+				timelineAssetSelection.current?.trackType !== 'Subtitle'
+		);
 
-		/** @param {KeyboardEvent} event Contexte de la commande. @returns {boolean} Aucune sélection de texte ne prime sur les clips. */
-		function canCopy(event: KeyboardEvent): boolean {
-			return (
-				canEdit(event) &&
-				selectedClipIds().length > 0 &&
-				window.getSelection()?.isCollapsed !== false
-			);
+		/** @returns {boolean} Une sélection de texte reste prioritaire sur les clips. */
+		function canCopy(): boolean {
+			return canEdit && selectedClipIds().length > 0 && !window.getSelection()?.toString();
 		}
 
 		return ShortcutService.registerShortcuts([
@@ -153,13 +145,15 @@
 			{ key: montage.CUT, enabled: canCopy, onKeyDown: () => editTimelineAsset('cut') },
 			{
 				key: montage.PASTE,
-				enabled: (event) => canEdit(event) && canPasteTimelineAsset(),
+				enabled: () => canEdit && canPasteTimelineAsset(),
 				onKeyDown: () => pasteTimelineAsset()
 			},
 			{
 				key: montage.DELETE_SELECTION,
 				enabled: (event) =>
-					canEdit(event) && (!!inspectedTransition() || selectedClipIds().length > 0),
+					canEdit &&
+					!(event.target instanceof Element && event.target.closest('.track-left-part')) &&
+					(!!inspectedTransition() || selectedClipIds().length > 0),
 				priority: 20,
 				onKeyDown: () => editTimelineAsset('delete')
 			}

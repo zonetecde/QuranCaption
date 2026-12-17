@@ -32,7 +32,7 @@
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
-	import { onMount, tick, untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -221,7 +221,7 @@
 		editor.markedSubtitleStart = null;
 	}
 
-	onMount(() => {
+	$effect(() => {
 		document.addEventListener('mouseup', handleGlobalWordMouseUp);
 		const { SUBTITLES_EDITOR, PREDEFINED_SUBTITLES, EDITING } = globalState.settings!.shortcuts;
 		const overlay = !!viewport.closest('[data-shortcut-overlay]');
@@ -230,6 +230,7 @@
 			const move = action === 'SELECT_NEXT_WORD' || action === 'SELECT_PREVIOUS_WORD';
 			bindings.push({
 				key: SUBTITLES_EDITOR[action],
+				allowOnButton: action === 'ADD_SUBTITLE',
 				onKeyDown,
 				overlay,
 				enabled: () => !globalState.shared.wbwEdit.active || move || action === 'ADD_SUBTITLE',

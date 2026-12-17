@@ -222,6 +222,7 @@
 	<div
 		class="stack"
 		role="listbox"
+		data-shortcut-surface
 		aria-label={$layerCopy.layersAll()}
 		tabindex="-1"
 		bind:this={list}

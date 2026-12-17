@@ -112,7 +112,7 @@
 		const keys = globalState.settings?.shortcuts.VIDEO_PREVIEW;
 		if (!desktopShortcuts || !keys) return;
 		return ShortcutService.registerShortcuts([
-			{ key: keys.PLAY_PAUSE, onKeyDown: togglePlayPause },
+			{ key: keys.PLAY_PAUSE, allowOnButton: true, onKeyDown: togglePlayPause },
 			{ key: keys.MOVE_FORWARD, repeat: true, onKeyDown: () => movePlayhead(2000) },
 			{ key: keys.MOVE_BACKWARD, repeat: true, onKeyDown: () => movePlayhead(-2000) },
 			{

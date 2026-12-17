@@ -10,6 +10,7 @@ interface Shortcut {
 	priority?: number | ((event: KeyboardEvent) => number);
 	repeat?: boolean;
 	allowInInput?: boolean;
+	allowOnButton?: boolean;
 	overlay?: boolean;
 	modal?: boolean;
 }
@@ -60,12 +61,15 @@ class ShortcutService {
 		const key = captureKey(event);
 		if (!key) return;
 		const node = event.target instanceof Element ? event.target : null;
-		if (key === 'space' || key === 'enter') {
-			const button = node?.closest('button,[role=button]');
-			if (button && !button.matches('[data-bin-asset],[data-shortcut-surface]')) return;
-		}
+		const button =
+			(key === 'space' || key === 'enter') &&
+			node
+				?.closest('button,[role=button]')
+				?.matches(':not([data-bin-asset],[data-shortcut-surface])');
 		if (
-			node?.closest('[data-shortcut-capture], [role="menu"], [role="listbox"]') ||
+			node?.closest(
+				'[data-shortcut-capture], [role="menu"], [role="listbox"]:not([data-shortcut-surface])'
+			) ||
 			document.querySelector('[role="menu"]:not([hidden]),[data-shortcut-capture]')
 		)
 			return;
@@ -83,6 +87,7 @@ class ShortcutService {
 				modal !== !!binding.modal ||
 				(overlay && !binding.overlay && !modal) ||
 				(input && !binding.allowInInput) ||
+				(button && !binding.allowOnButton) ||
 				(binding.enabled && !binding.enabled(event))
 			)
 				continue;

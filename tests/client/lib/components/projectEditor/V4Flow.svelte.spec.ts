@@ -1195,3 +1195,58 @@ it('imports a sparse SRT in the chosen language and keeps the flag after reopeni
 		translationCatalog.availableTranslations = previous;
 	}
 });
+
+it('keeps editor shortcuts active across timeline focus changes and leaves text fields alone', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.onboardingGuideDismissed = true;
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	const track = project.content.timeline.getRecitationTrack();
+	track.clips = [];
+	project.content.projectTranslation.addedTranslationEditions = [];
+	globalState.getSubtitlesEditorState.selectedSurah = 1;
+	globalState.getSubtitlesEditorState.selectedVerse = 1;
+	globalState.getSubtitlesEditorState.startWordIndex =
+		globalState.getSubtitlesEditorState.endWordIndex = 0;
+	const { container } = render(ProjectEditor);
+	container.style.height = '860px';
+	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	const snap = container.querySelector<HTMLButtonElement>('.timeline-toolbar [aria-pressed]')!;
+	const pressed = snap.ariaPressed;
+	state.timeline.cursorPosition = 1000;
+	snap.focus();
+	await userEvent.keyboard('{Enter}');
+	await expect.poll(() => track.clips.length).toBe(1);
+	expect(snap.ariaPressed).toBe(pressed);
+	state.timeline.cursorPosition = 2000;
+	const field = document.createElement('textarea');
+	container.append(field);
+	field.focus();
+	await userEvent.keyboard('{Enter}');
+	expect(field.value).toBe('\n');
+	expect(track.clips).toHaveLength(1);
+	const settings = globalState.settings!.clone();
+	settings.shortcuts.SUBTITLES_EDITOR.ADD_SUBTITLE.keys = ['j'];
+	globalState.settings = settings;
+	await tick();
+	container.querySelector<HTMLButtonElement>('.word-button')!.focus();
+	await userEvent.keyboard('j');
+	await expect.poll(() => track.clips.length).toBe(2);
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	await tick();
+	const header = container.querySelector<HTMLButtonElement>(
+		'[data-kind="Subtitle"] .track-left-part .title'
+	)!;
+	const clip = container.querySelector<HTMLElement>('[data-subtitle-id]')!;
+	await userEvent.click(clip);
+	header.focus();
+	await userEvent.keyboard('{Control>}c{/Control}');
+	state.timeline.cursorPosition = 3000;
+	await userEvent.keyboard('{Control>}v{/Control}');
+	await expect.poll(() => track.clips.length).toBe(3);
+	expect(track.clips.at(-1)?.startTime).toBe(3000);
+});

@@ -411,6 +411,7 @@
 			},
 			{
 				key: keys.SAVE_TRANSCRIPT,
+				allowOnButton: true,
 				overlay,
 				enabled: () =>
 					available() && Boolean(editedTranscript() || gap) && !globalState.shared.wbwEdit.active,
@@ -418,6 +419,7 @@
 			},
 			{
 				key: keys.WBW_STAMP,
+				allowOnButton: true,
 				overlay,
 				enabled: wbw,
 				priority: 20,

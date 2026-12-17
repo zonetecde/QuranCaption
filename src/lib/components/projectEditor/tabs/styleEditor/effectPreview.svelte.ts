@@ -31,16 +31,16 @@ export function previewEffect(
  * @returns {void} Preview on the native scene without modifying the project. */
 export function previewAnimation(scope: EffectScope, family: number, animation: Animation): void {
 	previewCombination(scope, { animations: { [family]: animation }, look: {} }, false);
-	if (family !== 2) return;
+	if (family < 2) return;
 
-	// Instant cuts also suppress style fades, but only where the hovered loop is previewed.
+	// Suppress both transitions only on clips receiving the hovered loop or effect.
 	const preview = effectPreview.value!;
-	const loop = property(scope, animationKeys[2]);
+	const hovered = property(scope, animationKeys[family]);
 	const enter = property(scope, animationKeys[0]);
 	const exit = property(scope, animationKeys[1]);
 	const cut = JSON.stringify(defaultAnimation(0, 'cut'));
 	effectPreview.value = (style, clip) =>
-		(style === enter || style === exit) && loop && preview(loop, clip) !== undefined
+		(style === enter || style === exit) && hovered && preview(hovered, clip) !== undefined
 			? cut
 			: preview(style, clip);
 }

@@ -321,6 +321,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		'.library .categories button'
 	);
 	expect(effects).toHaveLength(9);
+	const [clipId] = animationScope(project, 'arabic').clips;
+	const beforeHover = history.mutation;
 	for (const button of effects) {
 		expect(button.querySelector('.material-icons-outlined')?.textContent).toBeTruthy();
 		button.click();
@@ -329,6 +331,17 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		expect(editor.container.querySelector('.library h4')?.textContent).toBe(
 			button.lastChild?.textContent
 		);
+		const card = editor.container.querySelector<HTMLButtonElement>('.library .sample')!;
+		card.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await expect.poll(() => !!effectPreview.value).toBe(true);
+		for (const key of ['animation-0', 'animation-1'] as const) {
+			const edge = scope.styles!.findStyle(key)!;
+			expect(effectPreview.value?.(edge, clipId)).toBe(JSON.stringify({ variant: 0, duration: 0 }));
+			expect(effectPreview.value?.(edge)).toBeUndefined();
+		}
+		card.dispatchEvent(new PointerEvent('pointerleave'));
+		expect(effectPreview.value).toBeUndefined();
+		expect(history.mutation).toBe(beforeHover);
 	}
 	editor.container.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
 	await tick();

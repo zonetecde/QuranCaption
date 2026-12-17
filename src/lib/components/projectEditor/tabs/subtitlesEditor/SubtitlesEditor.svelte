@@ -507,7 +507,7 @@
 		border: 0;
 		border-radius: 0.75rem;
 	}
-	:global(.subtitles-preview > #video-preview-section) {
+	:global(.subtitles-preview #video-preview-section) {
 		height: 100%;
 	}
 </style>

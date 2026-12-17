@@ -99,10 +99,6 @@ vi.mock('$lib/services/app/AnalyticsService', () => ({
 		trackSubtitlesExport: vi.fn()
 	}
 }));
-vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async () => ({
-	default: (await import('../../../stubs/EmptyComponent.svelte')).default
-}));
-
 afterEach(() => {
 	cleanup();
 	globalState.currentProject = null;
@@ -591,6 +587,9 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 	const editor = render(ProjectEditor);
 	const buttons = editor.container.querySelectorAll<HTMLButtonElement>('.tab-button');
 	expect(buttons.length).toBe(6);
+	await tick();
+	const player = editor.container.querySelector('.native');
+	expect(player).toBeTruthy();
 	const tabs = [
 		[ProjectEditorTabs.VideoEditor, 'video'],
 		[ProjectEditorTabs.SubtitlesEditor, 'subtitles-left'],
@@ -606,6 +605,7 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 		buttons[index].click();
 		await tick();
 		expect(buttons[index].classList.contains('active')).toBe(true);
+		expect(editor.container.querySelector('.native')).toBe(player);
 		expect(editor.getByTestId(panel + '-panel-resizer').element()).toBeInTheDocument();
 		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(tab);
 		expect(getProjectSession(globalState.currentProject!)).toBe(session);

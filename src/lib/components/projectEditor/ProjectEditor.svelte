@@ -5,8 +5,10 @@
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { preferences } from '$lib/editor/session/projectFile';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, setContext, tick, untrack } from 'svelte';
 	import { display } from '$lib/runes/display.svelte';
+	import VideoPreviewWorkspace from './videoPreview/VideoPreviewWorkspace.svelte';
+	import type { PreviewSlot } from './videoPreview/VideoPreview.svelte';
 	import Navigator from './Navigator.svelte';
 	import ProjectSearchOverlay from './ProjectSearchOverlay.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -29,6 +31,14 @@
 		pasteTimelineAsset,
 		timelineAssetSelection
 	} from './timeline/timelineAssetClipboard.svelte';
+
+	// Le lecteur natif appartient à l'éditeur. Seul son emplacement change avec l'onglet.
+	const preview = $state<PreviewSlot>({ showControls: false });
+	setContext(VideoPreviewWorkspace, preview);
+	let viewer = $state<HTMLDivElement>();
+	$effect(() => {
+		if (viewer && preview.anchor) preview.anchor.before(viewer);
+	});
 
 	// Les références peuvent être ajoutées depuis la transcription ou un outil IA, même hors de l'onglet traductions.
 	$effect(() => {
@@ -346,6 +356,10 @@
 	{:else if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Export}
 		<Export />
 	{/if}
+
+	<div class="contents" bind:this={viewer}>
+		<VideoPreviewWorkspace showControls={preview.showControls} />
+	</div>
 
 	{#if searchOverlayVisible}
 		<ProjectSearchOverlay bind:this={searchOverlay} onClose={closeProjectSearch} />

@@ -192,7 +192,7 @@
 	.compact .subtitles-preview :global(#video-preview-section) {
 		flex: 1;
 	}
-	:global(.subtitles-preview > #video-preview-section) {
+	:global(.subtitles-preview #video-preview-section) {
 		height: 100%;
 	}
 </style>

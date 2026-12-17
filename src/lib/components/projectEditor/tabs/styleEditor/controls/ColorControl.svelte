@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { captureColorPickerImage } from '$lib/platform/styleCapture';
+	import { isWindows } from '$lib/platform/capabilities';
+	import { captureColorPickerImage, samplePreviewPixel } from '$lib/platform/styleCapture';
 	import { onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -12,6 +13,11 @@
 		$props();
 	let historyTransactionOpen = false;
 	let isCapturingScreen = $state(false);
+	let preview = $state<HTMLElement>();
+	let videoBounds = $state<DOMRectReadOnly>();
+	let cursor = $state<PointerEvent>();
+	let hoverColor = $state<string>();
+	let sampling = false;
 	let screenCaptureUrl = $state<string>();
 	let screenCaptureImage = $state<HTMLImageElement>();
 	let colorSampleCanvas: HTMLCanvasElement;
@@ -68,6 +74,10 @@
 	 * @returns {void}
 	 */
 	function closeScreenColorPicker(): void {
+		cursor = undefined;
+		hoverColor = undefined;
+		preview = undefined;
+		videoBounds = undefined;
 		if (!screenCaptureUrl) return;
 		URL.revokeObjectURL(screenCaptureUrl);
 		screenCaptureUrl = undefined;
@@ -129,11 +139,86 @@
 	}
 
 	/**
-	 * Capture l'écran visible sans masquer Quran Caption.
+	 * Limit picking to the visible portion of the native video.
+	 * @param {HTMLDialogElement} dialog Modal blocking editor interactions.
+	 * @returns {{destroy: () => void}} Observer cleanup.
+	 */
+	function showPreviewPicker(dialog: HTMLDialogElement): { destroy: () => void } {
+		const observer = new IntersectionObserver(([entry]) => {
+			if (!dialog.open) return;
+			if (entry.isIntersecting) videoBounds = entry.intersectionRect;
+			else closeScreenColorPicker();
+		});
+		dialog.showModal();
+		observer.observe(preview!);
+		return { destroy: () => observer.disconnect() };
+	}
+
+	/**
+	 * Sample the latest pointer position with at most one hover request in flight.
+	 * @param {PointerEvent} event Pointer over the video.
+	 * @returns {void}
+	 */
+	function previewColor(event: PointerEvent): void {
+		cursor = event;
+		if (sampling) return;
+		sampling = true;
+		requestAnimationFrame(async () => {
+			const point = cursor;
+			const bounds = videoBounds;
+			try {
+				if (!point || !bounds || isCapturingScreen) return;
+				const color = await samplePreviewPixel(point);
+				if (cursor && bounds === videoBounds) hoverColor = color;
+			} catch {
+				hoverColor = undefined;
+			} finally {
+				sampling = false;
+				if (cursor && cursor !== point) previewColor(cursor);
+			}
+		});
+	}
+
+	/**
+	 * Apply a single sample unless the user cancelled the picker.
+	 * @param {MouseEvent} event Click inside the visible video.
+	 * @returns {Promise<void>}
+	 */
+	async function pickPreviewColor(event: MouseEvent): Promise<void> {
+		const bounds = videoBounds;
+		if (!bounds || isCapturingScreen) return;
+		if (
+			event.clientX < bounds.left ||
+			event.clientX >= bounds.right ||
+			event.clientY < bounds.top ||
+			event.clientY >= bounds.bottom
+		)
+			return;
+		isCapturingScreen = true;
+		try {
+			const color = await samplePreviewPixel(event);
+			if (bounds !== videoBounds) return;
+			applyPickerValue(color);
+			commitHistoryTransaction();
+		} catch (error) {
+			console.error(error);
+			if (preview) toast.error(get(LL).common.unexpectedError());
+		} finally {
+			isCapturingScreen = false;
+			closeScreenColorPicker();
+		}
+	}
+
+	/**
+	 * Open the live picker on Windows or capture an image on other platforms.
 	 * @returns {Promise<void>}
 	 */
 	async function openScreenColorPicker(): Promise<void> {
 		if (isCapturingScreen) return;
+		if (isWindows) {
+			preview = document.getElementById('preview') ?? undefined;
+			if (preview) return;
+		}
 		isCapturingScreen = true;
 		const loadingToast = toast.loading(get(LL).common.loading(), { position: 'bottom-left' });
 		try {
@@ -163,7 +248,10 @@
 	onDestroy(closeScreenColorPicker);
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && closeScreenColorPicker()} />
+<svelte:window
+	onresize={() => preview && closeScreenColorPicker()}
+	onkeydown={(event) => event.key === 'Escape' && closeScreenColorPicker()}
+/>
 
 <div class="flex items-center gap-x-2">
 	<input
@@ -194,7 +282,40 @@
 	</div>
 </div>
 
-{#if screenCaptureUrl}
+{#if preview}
+	<dialog
+		use:showPreviewPicker
+		class="preview-picker"
+		oncancel={closeScreenColorPicker}
+		aria-label={$LL.style.groupColors()}
+	>
+		{#if videoBounds}
+			<button
+				type="button"
+				aria-label={$LL.style.groupColors()}
+				style:left="{videoBounds.left}px"
+				style:top="{videoBounds.top}px"
+				style:width="{videoBounds.width}px"
+				style:height="{videoBounds.height}px"
+				onpointermove={previewColor}
+				onpointerleave={() => {
+					cursor = undefined;
+					hoverColor = undefined;
+				}}
+				onclick={pickPreviewColor}
+			></button>
+		{/if}
+		{#if cursor && hoverColor}
+			<span
+				aria-hidden="true"
+				class="preview-swatch pointer-events-none fixed size-8 -translate-x-1/2 rounded-full border-2 border-white shadow-lg"
+				style:left="clamp(1rem, {cursor.clientX}px, calc(100vw - 1rem))"
+				style:top="{cursor.clientY < 48 ? cursor.clientY + 16 : cursor.clientY - 48}px"
+				style:background-color={hoverColor}
+			></span>
+		{/if}
+	</dialog>
+{:else if screenCaptureUrl}
 	<button
 		use:portal
 		use:androidBackButton={closeScreenColorPicker}
@@ -253,6 +374,35 @@
 {/if}
 
 <style>
+	.preview-picker,
+	.preview-picker::backdrop {
+		background: transparent;
+	}
+
+	.preview-picker {
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		max-width: none;
+		max-height: none;
+		padding: 0;
+		border: none;
+		overflow: hidden;
+	}
+
+	.preview-picker button {
+		position: fixed;
+		background: transparent;
+		border: none;
+		border-radius: 0;
+		cursor: crosshair !important;
+		box-shadow: 0 0 0 100vmax rgb(0 0 0 / 65%);
+	}
+
+	:global(body:has(.preview-picker) #preview > *) {
+		visibility: hidden;
+	}
+
 	.style-color-picker {
 		width: auto;
 		min-width: 0;

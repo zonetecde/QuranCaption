@@ -132,6 +132,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::integrations::discord::close_discord_rpc,
         #[cfg(desktop)]
         crate::app::screenshot::capture_screen_for_color_picker,
+        #[cfg(all(windows, feature = "native-preview"))]
+        crate::app::screenshot::sample_preview_pixel,
         crate::media::waveform::get_audio_waveform,
         crate::binaries::commands::diagnose_media_binaries,
         #[cfg(windows)]

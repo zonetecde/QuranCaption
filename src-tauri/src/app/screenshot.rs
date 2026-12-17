@@ -1,5 +1,37 @@
 use tauri::Manager;
 
+/// Read one displayed pixel at physical coordinates relative to the calling webview.
+#[cfg(all(windows, feature = "native-preview"))]
+#[tauri::command]
+pub fn sample_preview_pixel(
+    window: tauri::WebviewWindow,
+    x: i32,
+    y: i32,
+) -> Result<String, String> {
+    use windows_sys::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
+
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    if x < 0 || y < 0 || x as u32 >= size.width || y as u32 >= size.height {
+        return Err("Pixel outside window".into());
+    }
+    let origin = window.inner_position().map_err(|e| e.to_string())?;
+    // The Rust surface and transparent WebView are composited on the display.
+    let color = unsafe {
+        let dc = GetDC(std::ptr::null_mut());
+        if dc.is_null() {
+            return Err("Display unavailable".into());
+        }
+        let pixel = GetPixel(dc, origin.x + x, origin.y + y);
+        ReleaseDC(std::ptr::null_mut(), dc);
+        pixel
+    };
+    if color == u32::MAX {
+        return Err("Pixel unavailable".into());
+    }
+    let [r, g, b, _] = color.to_le_bytes();
+    Ok(format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
 /// Capture le moniteur contenant Quran Caption en PNG pour préserver les couleurs exactes.
 #[tauri::command]
 pub async fn capture_screen_for_color_picker(app: tauri::AppHandle) -> Result<Vec<u8>, String> {

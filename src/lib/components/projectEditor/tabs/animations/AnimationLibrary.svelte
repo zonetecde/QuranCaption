@@ -249,6 +249,22 @@
 							? $labels.loopHint()
 							: $labels.effectsHint()}
 		</p>
+		{#if family === -1}
+			<div
+				class="mode mx-3 mt-2 flex gap-1 rounded-md bg-primary p-[3px] text-xs"
+				role="group"
+				aria-label={$LL.common.apply()}
+			>
+				{#each [false, true] as look (look)}
+					<button
+						type="button"
+						class="flex-1 rounded px-2 py-2 font-semibold"
+						aria-pressed={full === look}
+						onclick={() => (full = look)}>{look ? $labels.full() : $labels.only()}</button
+					>
+				{/each}
+			</div>
+		{/if}
 		{#if family >= 3 && !query && !ui.favorites}
 			<EffectCategories
 				items={effects.map((id) => {
@@ -278,11 +294,9 @@
 									family={-1}
 									{hover}
 									{...item}
+									{full}
 									selected={selected === item.id}
-									onselect={() => {
-										full = false;
-										selected = item.id;
-									}}
+									onselect={() => (selected = item.id)}
 								/>
 							{/each}
 						</div>
@@ -322,21 +336,8 @@
 						onclick={() => (selected = undefined)}>close</button
 					>
 				</div>
-				<div
-					class="my-3 flex gap-1 rounded-md bg-primary p-[3px] text-xs"
-					role="group"
-					aria-label={$LL.common.apply()}
-				>
-					{#each [false, true] as look (look)}
-						<button
-							type="button"
-							class="flex-1 rounded px-2 py-2 font-semibold"
-							aria-pressed={full === look}
-							onclick={() => (full = look)}>{look ? $labels.full() : $labels.only()}</button
-						>
-					{/each}
-				</div>
-				<p class="text-secondary overflow-y-auto max-h-48 leading-relaxed">
+
+				<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
 					{$labels.replace()} · {changes.join(', ')}
 				</p>
 				{#if Object.values(chosen.combo.animations).some((a) => a?.sync === 'word') && getWordByWordHintTarget(scope)}<p
@@ -371,8 +372,8 @@
 	dialog {
 		color: var(--text-primary);
 	}
-	dialog button[aria-pressed='true'],
-	dialog button[aria-pressed='true']:hover {
+	.mode button[aria-pressed='true'],
+	.mode button[aria-pressed='true']:hover {
 		background: var(--accent-primary);
 		color: var(--bg-primary);
 	}

@@ -1402,7 +1402,7 @@
 	}
 	.divider {
 		background: var(--timeline-track-border);
-		cursor: ns-resize;
+		cursor: ns-resize !important;
 		position: relative;
 		z-index: 26;
 	}

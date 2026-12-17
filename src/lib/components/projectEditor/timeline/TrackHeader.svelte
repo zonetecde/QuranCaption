@@ -386,7 +386,7 @@
 		bottom: 0;
 		height: 5px;
 		width: 100%;
-		cursor: ns-resize;
+		cursor: ns-resize !important;
 	}
 	.size:hover {
 		background: #58a6ff88;

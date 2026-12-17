@@ -26,6 +26,7 @@
 		hover,
 		quick = false,
 		combo,
+		full = false,
 		name,
 		selected = false,
 		onselect,
@@ -38,6 +39,7 @@
 		hover: boolean;
 		quick?: boolean;
 		combo?: Combination;
+		full?: boolean;
 		name?: string;
 		selected?: boolean;
 		onselect?: () => void;
@@ -64,6 +66,7 @@
 	$effect(() => {
 		void scope;
 		void hover;
+		void full;
 		return clear;
 	});
 	/** @param {PointerEvent} event Hover gesture. @returns {void} */
@@ -71,7 +74,7 @@
 		clear();
 		if (!hover || event.buttons || event.pointerType === 'touch') return;
 		timer = setTimeout(() => {
-			if (combo) previewCombination(scope, combo, false);
+			if (combo) previewCombination(scope, combo, full);
 			else previewAnimation(scope, family, defaultAnimation(family, variant));
 			patch = effectPreview.value;
 		}, 110);

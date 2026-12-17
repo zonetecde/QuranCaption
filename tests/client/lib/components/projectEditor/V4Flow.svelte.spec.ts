@@ -148,6 +148,18 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(combos.length).toBeGreaterThanOrEqual(14);
 	combos[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 	await expect.poll(() => !!effectPreview.value).toBe(true);
+	const barColor = project.content.videoStyle
+		.getStylesOfTarget('arabic')
+		.findStyle('line-background-color')!;
+	expect(effectPreview.value?.(barColor)).toBeUndefined();
+	combos[0].dispatchEvent(new PointerEvent('pointerleave'));
+	const modes = editor.container.querySelectorAll<HTMLButtonElement>('.library .mode button');
+	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['true', 'false']);
+	modes[1].click();
+	await tick();
+	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['false', 'true']);
+	combos[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => effectPreview.value?.(barColor)).toBe('#156e78');
 	combos[0].dispatchEvent(new PointerEvent('pointerleave'));
 	expect(effectPreview.value).toBeUndefined();
 	expect(combos[0].querySelector('img')?.src).toContain('mix-0-ar.jpg');
@@ -161,18 +173,14 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	const confirmation = editor.container.querySelector<HTMLDialogElement>('.library dialog[open]')!;
 	expect(confirmation.matches(':modal')).toBe(true);
 	expect(editor.container.querySelector('.library select')).toBeNull();
-	const modes = confirmation.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
-	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['true', 'false']);
-	modes[1].click();
-	await tick();
-	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['false', 'true']);
+	expect(confirmation.querySelector('button[aria-pressed]')).toBeNull();
 	const preview = confirmation.querySelector<HTMLButtonElement>(
 		':scope > div:last-child button:first-child'
 	)!;
 	preview.dispatchEvent(new PointerEvent('pointerenter'));
 	expect(effectPreview.value).toBeUndefined();
 	preview.click();
-	expect(effectPreview.value).toBeDefined();
+	expect(effectPreview.value?.(barColor)).toBe('#156e78');
 	confirmation.dispatchEvent(new Event('cancel'));
 	await tick();
 	expect(editor.container.querySelector('.library dialog')).toBeNull();
@@ -180,9 +188,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	hoverToggle.click();
 	combos[0].click();
 	await tick();
-	expect(editor.container.querySelector('.library dialog button[aria-pressed]')?.ariaPressed).toBe(
-		'true'
-	);
+	expect(modes[1].ariaPressed).toBe('true');
 	const scope = animationScope(project, 'arabic');
 	expect(getAnimation(scope, 0)).toBeUndefined();
 	expect(history.canUndo).toBe(false);
@@ -191,6 +197,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		.click();
 	await tick();
 	expect(editor.container.querySelector('.library dialog')).toBeNull();
+	expect(barColor.value).toBe('#156e78');
 	expect(getAnimation(scope, 0)?.variant).toBe(1);
 	expect(getAnimation(scope, 1)?.variant).toBe(2);
 	expect(editor.container.querySelectorAll('.lane .bar')).toHaveLength(4);

@@ -209,15 +209,20 @@ export function installResource(id: string, force = false): Promise<void> {
 		try {
 			await invoke('resource_install', { id, force, progress });
 		} catch (error) {
-			// L'API sert la dernière révision à URL stable. Ne jamais ignorer une empreinte périmée.
-			if (!id.startsWith('qc-') || !/^(integrity|size)$|\b404\b/.test(String(error))) throw error;
-			if (resourceInfo(id)?.sha256 === item.sha256)
-				await (refreshEditions ??= catalog('qc', true).finally(() => {
-					refreshEditions = undefined;
-				}));
+			// A provider can replace the files before the weekly catalog refresh.
+			const pages = id.startsWith('qpc') && String(error) === 'cdn';
+			if (!pages && !(id.startsWith('qc-') && /^(integrity|size)$|\b404\b/.test(String(error))))
+				throw error;
+			if (resourceInfo(id)?.sha256 === item.sha256) {
+				if (pages) await (packCatalog = catalog('packs', true));
+				else
+					await (refreshEditions ??= catalog('qc', true).finally(() => {
+						refreshEditions = undefined;
+					}));
+			}
 			const updated = resourceInfo(id);
 			if (!updated || updated.sha256 === item.sha256) throw error;
-			await invoke('resource_install', { id, force, progress });
+			await invoke('resource_install', { id, force: pages || force, progress });
 		}
 		if (force) changed(id);
 		else if (id === 'qpc4' && typeof window !== 'undefined')

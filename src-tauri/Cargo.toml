@@ -105,7 +105,9 @@ default-features = false
 optional = true
 
 [dependencies.woff2-patched]
-version = "0.4"
+# QPC V1 page 120 uses an unpadded overlap bitmap (18 bytes for 144 glyphs).
+git = "https://github.com/acoiro/woff2-rs"
+rev = "6af60a42c585c4795d123e7c81205a86106b761b"
 optional = true
 
 [dependencies.bytemuck]

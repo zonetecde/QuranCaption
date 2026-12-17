@@ -28,6 +28,7 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 	const enc = { ...row, id: 'enc-a' };
 	let qc = { ...row, id: 'qc-a', sha256: 'old' };
 	const qpc = { ...row, id: 'qpc2', language: '', sha256: 'cached' };
+	let qpc1 = { ...qpc, id: 'qpc1', sha256: 'previous' };
 	const installed: Record<string, unknown> = { qpc2: { bytes: 10, item: qpc } };
 	let downloads = 0;
 	let refreshes = 0;
@@ -52,10 +53,23 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 			return {
 				synced: Date.now(),
 				items:
-					provider === 'enc' ? [{ ...enc, version: lastVersion }] : provider === 'qc' ? [qc] : [qpc]
+					provider === 'enc'
+						? [{ ...enc, version: lastVersion }]
+						: provider === 'qc'
+							? [qc]
+							: [qpc, qpc1]
 			};
 		}
 		if (command === 'resource_install') {
+			if (id === 'qpc1') {
+				if (qpc1.sha256 === 'previous') {
+					qpc1 = { ...qpc1, version: '2', sha256: 'current' };
+					throw 'cdn';
+				}
+				expect(args).toMatchObject({ force: true });
+				installed[id] = { bytes: 10, item: qpc1 };
+				return qpc1;
+			}
 			if (id === 'qpc2') {
 				expect(library.progress.qpc2).toBeUndefined();
 				return qpc;
@@ -130,5 +144,9 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 	expect(downloads).toBe(4);
 	await removeResource(edition.key);
 	expect(library.installed[edition.key]).toBeUndefined();
+	const beforePages = refreshes;
+	await packBytes('qpc1', 'verse-mapping.json');
+	expect(refreshes).toBe(beforePages + 1);
+	expect(library.installed.qpc1.item?.sha256).toBe('current');
 	clock.mockRestore();
 });

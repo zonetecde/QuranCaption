@@ -84,6 +84,7 @@
 	const tools = $state<TimelineTools>({ multiple: false, transferWords: false });
 	setContext('timeline-tools', tools);
 	const scrub = createTimelineDrag();
+	const sizeHeader = createTimelineDrag();
 	const longestClipEnd = $derived(
 		globalState.currentProject?.content.timeline.getLongestTrackDuration() ?? new Duration(0)
 	);
@@ -770,6 +771,38 @@
 	}
 </script>
 
+{#snippet headerResize()}
+	{#if !compact}
+		<button
+			class="header-resize touch-none"
+			aria-label={$labels.tracks()}
+			onpointerdown={(e) => {
+				if (e.button !== 0 || !e.isPrimary) return;
+				e.stopPropagation();
+				e.currentTarget.setPointerCapture(e.pointerId);
+				const start = headerWidth;
+				const previous = layout.timelineHeaderWidth;
+				sizeHeader(e, {
+					keepCursor: true,
+					move: (point) => {
+						layout.timelineHeaderWidth = Math.round(
+							Math.max(174, Math.min(maxHeader, start + point.clientX - e.clientX))
+						);
+					},
+					cancel: () => {
+						layout.timelineHeaderWidth = previous;
+					},
+					end: () => void Settings.save()
+				});
+			}}
+			ondblclick={() => {
+				layout.timelineHeaderWidth = DEFAULT_PROJECT_EDITOR_LAYOUT.timelineHeaderWidth;
+				void Settings.save();
+			}}
+		></button>
+	{/if}
+{/snippet}
+
 <section
 	dir="ltr"
 	class="relative overflow-hidden min-w-0 timeline-section flex-1 min-h-0"
@@ -859,33 +892,7 @@
 			>
 				<!-- Header spacer for alignment -->
 				<div class="ruler-header-spacer">
-					{#if !compact}
-						<button
-							class="header-resize touch-none"
-							aria-label={$labels.tracks()}
-							onpointerdown={(e) => {
-								e.stopPropagation();
-								e.currentTarget.setPointerCapture(e.pointerId);
-							}}
-							onpointermove={(e) => {
-								if (e.currentTarget.hasPointerCapture(e.pointerId))
-									layout.timelineHeaderWidth = Math.round(
-										Math.max(
-											174,
-											Math.min(
-												maxHeader,
-												e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().left
-											)
-										)
-									);
-							}}
-							onlostpointercapture={() => void Settings.save()}
-							ondblclick={() => {
-								layout.timelineHeaderWidth = DEFAULT_PROJECT_EDITOR_LAYOUT.timelineHeaderWidth;
-								void Settings.save();
-							}}
-						></button>
-					{/if}
+					{@render headerResize()}
 					<div class="ruler-zoom-controls">
 						<button
 							class="ruler-zoom-button"
@@ -982,6 +989,7 @@
 				style:grid-template-rows={'minmax(0,1fr) 6px ' + audioHeight + 'px'}
 				style:width={tracksViewportWidth + 'px'}
 			>
+				{@render headerResize()}
 				{#each panes as pane, i (pane.name)}
 					{#if i}
 						<button
@@ -1271,10 +1279,15 @@
 <style>
 	.header-resize {
 		position: absolute;
-		right: 0;
 		inset-block: 0;
+		left: calc(var(--timeline-header) - 8px);
 		width: 8px;
-		cursor: col-resize;
+		z-index: 27;
+		cursor: col-resize !important;
+	}
+	.header-resize:hover,
+	.header-resize:active,
+	.header-resize:focus-visible {
 		border-right: 2px solid var(--accent);
 	}
 	.timeline-ruler.expanded {

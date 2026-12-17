@@ -953,7 +953,14 @@ it('keeps media and subtitle labels and untouched clip elements during an overwr
 	const destination = { ...down, clientX: down.clientX + 300 };
 	freshSource.dispatchEvent(new PointerEvent('pointerdown', down));
 	document.dispatchEvent(new PointerEvent('pointermove', destination));
-	document.dispatchEvent(new PointerEvent('pointerup', destination));
+	const overHeader = {
+		...down,
+		clientX: container.querySelector('.track-left-part')!.getBoundingClientRect().left + 40
+	};
+	document.dispatchEvent(new PointerEvent('pointermove', overHeader));
+	document.dispatchEvent(
+		new PointerEvent('pointerup', { ...overHeader, clientX: overHeader.clientX + 10 })
+	);
 	await vi.waitFor(() => expect(moving.startTime).toBe(6000));
 	expect(sound.startTime).toBe(6000);
 	expect(subtitle.startTime).toBe(6200);
@@ -1031,6 +1038,13 @@ it('previews and commits linked streams at a shared scroll offset in separately 
 	expect(ProjectHistoryManager.undo()).toBe(false);
 	expect(ProjectHistoryManager.redo()).toBe(true);
 	expect(track.clips[0].startTime).toBe(3600);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	await tick();
+	const header = row.querySelector('.track-left-part')!.getBoundingClientRect();
+	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: header.left + 40 }));
+	document.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: header.right - 2 }));
+	await vi.waitFor(() => expect(track.clips[0]?.startTime).toBe(0));
 });
 
 it('targets one edition of the same language from the source formula in portrait layout', async () => {

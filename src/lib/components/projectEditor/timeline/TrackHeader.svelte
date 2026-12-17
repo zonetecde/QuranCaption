@@ -410,11 +410,12 @@
 		position: absolute;
 		left: 0;
 		bottom: 0;
-		height: 5px;
+		height: 7px;
 		width: 100%;
 		cursor: ns-resize !important;
 	}
-	.size:hover {
+	.size:hover,
+	.size:active {
 		background: #58a6ff88;
 	}
 </style>

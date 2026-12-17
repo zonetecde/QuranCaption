@@ -234,7 +234,18 @@ export function timelinePlacement(
 			const rect = tracks.getBoundingClientRect();
 			const header = read().header;
 			const overHeader = x < rect.left + header;
-			const zone = document.elementFromPoint(x, y);
+			let zone = document.elementFromPoint(x, y);
+			if (overHeader && zone?.closest('.tracks-viewport')) {
+				// Garder la dernière projection et suspendre le défilement dans les en-têtes.
+				if (clip && !handle) {
+					lastPane = null;
+					return;
+				}
+				// La poignée de largeur recouvre les derniers pixels de la piste de dépôt.
+				if (asset && zone.matches('.header-resize'))
+					zone =
+						document.elementsFromPoint(x, y).find((el) => el.hasAttribute('data-lane')) ?? null;
+			}
 			const pane = zone?.closest<HTMLElement>('[data-pane]') ?? null;
 			const ruler = asset && zone?.closest('.timeline-ruler') && !overHeader;
 			const row = zone?.closest<HTMLElement>('[data-lane]');
@@ -245,7 +256,7 @@ export function timelinePlacement(
 					offset +
 					pixelsToTime(x - down.clientX + tracks.scrollLeft - startScroll, view.zoom)
 				: pixelsToTime(x - rect.left - header + tracks.scrollLeft, view.zoom);
-			const time = Math.max(0, overHeader && !handle ? 0 : raw);
+			const time = Math.max(0, asset && overHeader ? 0 : raw);
 			let snap: number | null = null;
 			if (read().snap && !overHeader) {
 				let distance = pixelsToTime(6, view.zoom) + 1e-6;

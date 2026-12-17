@@ -1231,6 +1231,7 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	const manual = container.querySelector<HTMLButtonElement>('.timeline-marker[title="Manual"]')!;
 	expect(start.title).toBe('Start of next subtitle');
 	expect(start.offsetLeft).toBe(manual.offsetLeft);
+	expect(start.offsetTop).toBe(manual.offsetTop);
 	expect(getComputedStyle(start).backgroundColor).not.toBe(
 		getComputedStyle(manual).backgroundColor
 	);
@@ -1240,7 +1241,10 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	await userEvent.keyboard('{Enter}');
 	await expect.poll(() => track.clips.length).toBe(1);
 	expect(track.clips[0].startTime).toBe(250);
-	expect(container.querySelector('.subtitle-start')).toBeNull();
+	await expect.poll(() => start.offsetLeft).toBeGreaterThan(manual.offsetLeft);
+	state.timeline.cursorPosition = 1500;
+	await userEvent.click(start);
+	expect(state.timeline.cursorPosition).toBe(track.clips[0].endTime);
 	expect(manual.isConnected).toBe(true);
 	expect(snap.ariaPressed).toBe(pressed);
 	state.timeline.cursorPosition = 2000;
@@ -1257,8 +1261,11 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	container.querySelector<HTMLButtonElement>('.word-button')!.focus();
 	await userEvent.keyboard('j');
 	await expect.poll(() => track.clips.length).toBe(2);
+	expect(track.clips[1].startTime).toBe(track.clips[0].endTime);
+	await expect.poll(() => state.subtitlesEditor.markedSubtitleStart).toBe(2000);
 	state.currentTab = ProjectEditorTabs.VideoEditor;
 	await tick();
+	expect(container.querySelector('.subtitle-start')).toBeNull();
 	const header = container.querySelector<HTMLButtonElement>(
 		'[data-kind="Subtitle"] .track-left-part .title'
 	)!;

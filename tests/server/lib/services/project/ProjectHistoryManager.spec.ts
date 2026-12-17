@@ -564,7 +564,7 @@ describe('Quran subtitle word boundary resizing', () => {
 			startTime: 3250,
 			endTime: 4000
 		});
-		expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBeNull();
+		expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(4000);
 		expect(track.getCurrentClip(3100)).toBeNull();
 		globalState.getTimelineState.cursorPosition = 3600;
 		handleRemoveSubtitleAtCursor();

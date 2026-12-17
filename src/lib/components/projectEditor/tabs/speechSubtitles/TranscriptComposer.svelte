@@ -300,12 +300,14 @@
 		 */
 		const editTranscript = (): boolean => {
 			if (!clip) {
+				const end = gap?.end ?? globalState.getTimelineState.cursorPosition;
 				const added = globalState.getSpeechTrack.addTranscript(
 					parts,
-					gap?.end ?? globalState.getTimelineState.cursorPosition,
+					end,
 					gap?.start ?? editorState().markedSubtitleStart ?? undefined
 				);
-				if (!added) toast.error(get(LL).editor.endTimeMustBeGreater());
+				if (added) editorState().markedSubtitleStart = end;
+				else toast.error(get(LL).editor.endTimeMustBeGreater());
 				return added;
 			}
 
@@ -334,7 +336,6 @@
 		transcriptBandSelectionResetKey += 1;
 		loadedEditId = null;
 		gap = null;
-		editorState().markedSubtitleStart = null;
 		transcriptParts = [textPart()];
 	}
 

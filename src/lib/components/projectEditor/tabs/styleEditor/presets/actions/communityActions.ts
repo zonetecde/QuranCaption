@@ -48,10 +48,11 @@ export async function loadCommunity(): Promise<void> {
  * @returns {Promise<void>}
  */
 export async function loadPopularTags(): Promise<void> {
+	const state = globalState.presetLibrary;
 	try {
-		globalState.presetLibrary.popularTags = await getPopularTags();
+		state.popularTags = await getPopularTags();
 	} catch {
-		globalState.presetLibrary.popularTags = [];
+		state.popularTags = [];
 	}
 }
 

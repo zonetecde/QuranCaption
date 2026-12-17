@@ -497,7 +497,7 @@ describe('WordsSelector', () => {
 		globalState.getTimelineState.cursorPosition = 4300;
 		await triggerShortcut('B');
 		expect(fixture.spies.addPredefinedSubtitle).toHaveBeenLastCalledWith('Basmala', 4300, 3500);
-		expect(editor.markedSubtitleStart).toBeNull();
+		expect(editor.markedSubtitleStart).toBe(4300);
 		await triggerShortcut('I');
 		await triggerShortcut('M');
 		await triggerShortcut('T');

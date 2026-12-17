@@ -1674,8 +1674,6 @@
 		z-index: 15;
 	}
 	.timeline-marker.subtitle-start {
-		top: 1px;
-		bottom: auto;
 		z-index: 21;
 		transform: none;
 		background: #46dfb0;

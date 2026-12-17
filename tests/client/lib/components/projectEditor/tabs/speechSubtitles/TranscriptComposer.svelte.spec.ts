@@ -119,6 +119,7 @@ describe('speech transcript composer', () => {
 			const added = globalState.getSpeechClips[1];
 			expect(added.text).toBe('Middle');
 			expect([added.startTime, added.endTime]).toEqual([1800, 3500]);
+			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(3500);
 			expect(track.getCurrentClip(500)).toBeNull();
 			expect(track.getCurrentClip(5000)).toBeNull();
 			root.querySelector<HTMLElement>('[data-transcript-id="' + added.id + '"]')!.click();
@@ -143,7 +144,7 @@ describe('speech transcript composer', () => {
 			expect(track.getCurrentClip(2000)).toBeNull();
 			expect(track.getCurrentClip(3000)).toBeNull();
 			expect(track.getCurrentClip(2500)).toMatchObject({ startTime: 2300, endTime: 2700 });
-			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBeNull();
+			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(2700);
 		} finally {
 			ShortcutService.cleanup();
 		}

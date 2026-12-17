@@ -413,7 +413,7 @@
 				start ?? undefined
 			);
 			if (success && project === globalState.currentProject) {
-				if (editor.markedSubtitleStart === start) editor.markedSubtitleStart = null;
+				if (editor.markedSubtitleStart === start) editor.markedSubtitleStart = end;
 				await selectNextWord();
 				if (project !== globalState.currentProject) return;
 				subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;

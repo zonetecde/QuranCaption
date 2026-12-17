@@ -165,7 +165,7 @@ export function markSubtitleStart(): boolean {
 }
 
 /**
- * Ajoute un sous-titre prédéfini au curseur et consomme le début marqué après réussite.
+ * Ajoute un sous-titre prédéfini au curseur et avance le repère après réussite.
  * @param {PredefinedSubtitleType} preset Type à ajouter.
  * @returns {boolean} Vrai si l'ajout a réussi.
  */
@@ -178,7 +178,7 @@ export function addSubtitlePreset(preset: PredefinedSubtitleType): boolean {
 	const end = globalState.getTimelineState.cursorPosition;
 	const added = track.addPredefinedSubtitle(preset, end, state.markedSubtitleStart ?? undefined);
 	if (added) {
-		state.markedSubtitleStart = null;
+		state.markedSubtitleStart = end;
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	} else toast.error(get(LL).editor.endTimeMustBeGreater());
 	return added;

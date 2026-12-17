@@ -73,6 +73,18 @@ class GlobalState {
 			if (zoom !== null) this.getTimelineState.zoom = zoom;
 			this.shared.wbwEdit = emptyWbwEdit();
 			this.shared.translationScrollTargetClipId = null;
+			// Les requêtes encore en vol restent liées à la bibliothèque du projet quitté.
+			this.presetLibrary = {
+				...this.presetLibrary,
+				communityPresets: [],
+				popularTags: [],
+				selectedTag: '',
+				communityError: null,
+				isLoadingCommunity: false,
+				downloadingPresetId: null,
+				likingPresetId: null,
+				isPublishing: false
+			};
 			detachEditor(this.#currentProject);
 		}
 		this.#currentProject = project;

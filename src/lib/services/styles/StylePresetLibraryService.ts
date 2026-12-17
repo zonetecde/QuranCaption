@@ -80,6 +80,17 @@ function buildApiUrl(path: string): URL {
 }
 
 /**
+ * Selects the V4 community library for the open project.
+ * @param {string} path Library path starting with a slash.
+ * @returns {URL} Absolute API URL.
+ */
+function buildCommunityUrl(path: string): URL {
+	const product =
+		globalState.currentProject?.kind === 'speech' ? 'minbar-caption-v4' : 'quran-caption-v4';
+	return buildApiUrl(`/products/${product}${path}`);
+}
+
+/**
  * Throws an actionable error for non-2xx API responses.
  *
  * @param {Response} response Fetch response.
@@ -106,7 +117,7 @@ async function assertOk(response: Response): Promise<void> {
 export async function listCommunityPresets(
 	params: CommunityPresetListParams = {}
 ): Promise<CommunityStylePreset[]> {
-	const url = buildApiUrl('/presets');
+	const url = buildCommunityUrl('/presets');
 	if (params.search?.trim()) url.searchParams.set('search', params.search.trim());
 	if (params.tag?.trim()) url.searchParams.set('tag', params.tag.trim());
 	if (params.orientation && params.orientation !== 'all') {
@@ -129,7 +140,7 @@ export async function listCommunityPresets(
  * @returns {Promise<VideoStyleFileData>} Style data ready for importStylePreset.
  */
 export async function getCommunityPresetStyle(id: string): Promise<VideoStyleFileData> {
-	const response = await fetch(buildApiUrl(`/presets/${encodeURIComponent(id)}/style`));
+	const response = await fetch(buildCommunityUrl(`/presets/${encodeURIComponent(id)}/style`));
 	await assertOk(response);
 	return (await response.json()) as VideoStyleFileData;
 }
@@ -145,10 +156,10 @@ export async function likeCommunityPreset(
 	id: string,
 	deviceId: string
 ): Promise<{ likeCount: number; liked: boolean }> {
-	const response = await fetch(buildApiUrl(`/presets/${encodeURIComponent(id)}/like`), {
+	const response = await fetch(buildCommunityUrl(`/presets/${encodeURIComponent(id)}/like`), {
 		method: 'POST',
 		headers: {
-			'X-QC-Device-Id': deviceId
+			'X-Style-Library-Device-Id': deviceId
 		}
 	});
 	await assertOk(response);
@@ -161,7 +172,7 @@ export async function likeCommunityPreset(
  * @returns {Promise<CommunityPresetTag[]>} Popular tag list.
  */
 export async function getPopularTags(): Promise<CommunityPresetTag[]> {
-	const url = buildApiUrl('/tags/popular');
+	const url = buildCommunityUrl('/tags/popular');
 	url.searchParams.set('limit', '24');
 	const response = await fetch(url);
 	await assertOk(response);
@@ -208,7 +219,7 @@ export async function publishCommunityPreset(
 	);
 	form.append('preview', params.preview, 'preview.jpg');
 
-	const response = await fetch(buildApiUrl('/presets'), {
+	const response = await fetch(buildCommunityUrl('/presets'), {
 		method: 'POST',
 		body: form
 	});

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import ClipEnvelope from './ClipEnvelope.svelte';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { normalizeTimeMs } from '$lib/core/time';
@@ -51,7 +52,9 @@
 			? clip.id.replace(/^global-/, '').replace(/(?:-background-container)?(?:-\d+)?$/, '')
 			: 'custom:' + clip.id
 	);
-	const flags = $derived(globalState.currentProject?.content.layerFlags[layerId]);
+	const flags = $derived(
+		globalState.currentProject && layerFlags(globalState.currentProject.content, layerId)
+	);
 	const locked = $derived(track.locked || !!flags?.locked);
 	const sourceId = $derived(clip instanceof GlobalTimedOverlayTimelineClip ? null : clip.id);
 

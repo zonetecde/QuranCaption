@@ -1,7 +1,17 @@
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import type { Track } from '$lib/classes/timeline/tracks';
 import { TrackType } from '$lib/classes/enums';
 import { getCustomStyleClips } from './ProjectStyleContentService';
 import { editDocument } from '$lib/editor/session/projectSession';
+
+/** @param {ProjectContent} content Document. @param {Track} track Piste parente.
+ * @param {number} id Identifiant du clip. @returns {boolean} Verrou effectif sur la timeline. */
+export function isClipLocked(content: ProjectContent, track: Track, id: number): boolean {
+	return (
+		track.locked ||
+		(track.type === TrackType.CustomClip && !!content.layerFlags['custom:' + id]?.locked)
+	);
+}
 
 type Flags = { hidden?: boolean; locked?: boolean };
 
@@ -57,25 +67,53 @@ export function getOverlayLayerZIndex(id: string, order: string[]): number {
 
 /** @param {ProjectContent} content Document. @param {string} id Cible logique.
  * @returns {Flags} État partagé avec la timeline pour les pistes et les éditions. */
-export function layerFlags(content: ProjectContent, id: string): Flags {
+export function layerFlags(
+	content: ProjectContent,
+	id: string
+): Flags & { inheritedLock?: boolean } {
 	const { timeline } = content;
-	if (id === 'arabic') return timeline.getSubtitleTrack();
+	if (id === 'arabic') return timeline.tracks.find((t) => t.type === TrackType.Subtitle) ?? {};
 	if (id.startsWith('track:'))
 		return timeline.tracks.find((t) => t.id === Number(id.slice(6))) ?? {};
-	return timeline.translations[id] ?? content.layerFlags[id] ?? {};
+	const flags = timeline.translations[id] ?? content.layerFlags[id] ?? {};
+	// Les éléments globaux temporisés partagent la première piste de décoration.
+	const timed = id === 'surah-name' || id === 'reciter-name' || id === 'ayah-container';
+	if (
+		timed &&
+		timeline.getCustomClipTrack()?.locked &&
+		content.videoStyle
+			.getStylesOfTarget('global')
+			.findStyle(
+				id === 'ayah-container'
+					? 'always-show'
+					: id === 'surah-name'
+						? 'surah-name-always-show'
+						: 'reciter-name-always-show'
+			)?.value === false
+	)
+		return { ...flags, locked: true, inheritedLock: true };
+	if (
+		id.startsWith('custom:') &&
+		timeline.tracks.some(
+			(t) => t.type === TrackType.CustomClip && t.locked && t.getClipById(Number(id.slice(7)))
+		)
+	)
+		return { ...flags, locked: true, inheritedLock: true };
+	return flags;
 }
 
 /** @param {ProjectContent} content Document. @param {string} id Calque.
  * @param {'hidden'|'locked'} key État indépendant des styles. @returns {void} */
 export function toggleLayer(content: ProjectContent, id: string, key: keyof Flags): void {
 	const flags = layerFlags(content, id);
+	if (key === 'locked' && flags.inheritedLock) return;
 	editDocument(content, 'toggle layer ' + key, () => {
 		if (id === 'arabic' || id.startsWith('track:')) flags[key] = !flags[key];
 		else {
 			const store = content.projectTranslation.addedTranslationEditions.some((e) => e.name === id)
 				? content.timeline.translations
 				: content.layerFlags;
-			store[id] = { ...flags, [key]: !flags[key] };
+			store[id] = { ...store[id], [key]: !flags[key] };
 		}
 	});
 }

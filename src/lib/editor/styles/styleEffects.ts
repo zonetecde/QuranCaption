@@ -1,3 +1,4 @@
+import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName, StylesData } from '$lib/classes/styles';
 import catalog from '$lib/classes/styles/definitions/styles';
@@ -249,6 +250,7 @@ export function applyEffect(
 	restore = false,
 	presets?: { values: Values }[]
 ): void {
+	if (layerFlags(scope.project.content, scope.layer).locked) return;
 	const { project, styles, clips } = scope;
 	const time = Math.max(0, normalizeTimeMs(project.projectEditorState.timeline.cursorPosition));
 	getProjectSession(project).history.track('apply style effect', () => {

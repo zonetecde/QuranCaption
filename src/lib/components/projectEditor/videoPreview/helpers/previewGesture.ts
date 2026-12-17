@@ -1,3 +1,4 @@
+import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName } from '$lib/classes/styles';
 import { textClipIds, textStyle } from '$lib/editor/selection/textSelection.svelte';
@@ -25,7 +26,7 @@ export function prepareGesture(
 	nudge = false
 ) {
 	const selected = frame.layers.find((layer) => layer.id === id);
-	if (!selected) return;
+	if (!selected || layerFlags(project.content, id).locked) return;
 	const { native, rect } = selected;
 	const { videoStyle } = project.content;
 	const time = frame.sampleUs / 1000;

@@ -75,16 +75,23 @@ export function resizeAnimation(
 ): Animation {
 	const { left, right, length } = bar;
 	const delay = family === 1 ? length - right : left;
-	const span = right - left;
+	if (length <= 0 || a.sync === 'word') return a;
 	const otherSpan = oppositeSpan(clock, a, family, other);
-	// Invert proportional compression: the untouched edge occupies the remaining time.
-	const factor = otherSpan ? Math.max(1, otherSpan / Math.max(1, length - delay - span)) : 1;
+	// Bound the inverse of proportional compression. An existing longer setting
+	// can shrink on a short clip, but dragging here must never inflate it.
+	const current = requested(clock, a, family);
+	const limit = Math.max(length, current.delay + current.span);
+	const maxExtent = (length * limit) / (limit + otherSpan);
+	const extent = Math.min(maxExtent, family === 1 ? length - left : right);
+	const factor = otherSpan ? Math.max(1, otherSpan / (length - extent)) : 1;
+	const total = Math.min(limit, Math.round(extent * factor));
+	const offset = Math.max(0, Math.min(total - 1, Math.round(delay * factor)));
 	return {
 		...a,
 		sync: 'fixed',
 		wholeAyah: usesAyah(a),
-		duration: Math.min(3600000, Math.max(1, Math.round(span * factor))),
-		delay: Math.min(3600000, Math.round(delay * factor)),
+		duration: Math.min(3600000, Math.max(1, total - offset)),
+		delay: Math.min(3600000, offset),
 		repeat: a.repeat === 0 ? 1 : a.repeat
 	};
 }

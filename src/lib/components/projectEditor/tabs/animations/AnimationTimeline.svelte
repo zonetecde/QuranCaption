@@ -139,7 +139,7 @@
 		drag = {
 			...drag,
 			draft:
-				bar[edge] === initial[edge]
+				ms === Math.round(initial[edge]) || bar[edge] === initial[edge]
 					? undefined
 					: resizeAnimation(clip, animation, family, bar, opposite(family))
 		};

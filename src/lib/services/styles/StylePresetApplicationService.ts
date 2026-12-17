@@ -1,11 +1,12 @@
+import type { StyleName } from '$lib/classes/styles/types';
 import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
 import { importImageClips } from './imageClips';
 import type { Project } from '$lib/classes/project/Project';
 import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
-import type { StylesData, VideoStyle, VideoStyleFileData } from '$lib/classes/styles';
+import type { StylesData, VideoStyleFileData } from '$lib/classes/styles';
 import { importCustomStyleClips } from './ProjectStyleContentService';
-import { applyLayerOrder, getOverlayLayerOrder } from './OverlayLayerService';
+import { applyLayerOrder, getOverlayLayerOrder, layerFlags } from './OverlayLayerService';
 
 type ApplyStylePresetOptions = {
 	projectContent: ProjectContent;
@@ -38,7 +39,9 @@ export function getPresetTranslationTargets(data: VideoStyleFileData): string[] 
  * @returns {void} Publication synchrone des styles et des clips.
  */
 export function applyStylePresetToProject(options: ApplyStylePresetOptions): void {
-	const { videoStyle } = options.projectContent;
+	const content = options.projectContent;
+	const existing = getOverlayLayerOrder(content);
+	const { videoStyle } = content;
 	const imported = readStyles(options.data.videoStyle, true);
 	const projectTranslations = options.projectContent.projectTranslation.addedTranslationEditions;
 
@@ -49,7 +52,7 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 			/-(quran|citation)$/.test(importedStyles.target) &&
 			videoStyle.styles.some(({ target }) => target === importedStyles.target)
 		) {
-			replaceTargetStyles(videoStyle, importedStyles.target, importedStyles);
+			replaceTargetStyles(content, importedStyles.target, importedStyles);
 			continue;
 		}
 		if (
@@ -59,11 +62,11 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 		)
 			importedStyles.setStyle('font-family', 'Scheherazade New');
 		if (importedStyles.target === 'arabic' || importedStyles.target === 'global') {
-			replaceTargetStyles(videoStyle, importedStyles.target, importedStyles);
+			replaceTargetStyles(content, importedStyles.target, importedStyles);
 			continue;
 		}
 		if (projectTranslations.some((translation) => translation.name === importedStyles.target)) {
-			replaceTargetStyles(videoStyle, importedStyles.target, importedStyles);
+			replaceTargetStyles(content, importedStyles.target, importedStyles);
 		}
 	}
 
@@ -75,7 +78,7 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 			if (!sourceStyles) continue;
 			const [copied] = readStyles(saveStyles([sourceStyles], true));
 			copied.target = target;
-			replaceTargetStyles(videoStyle, target, copied);
+			replaceTargetStyles(content, target, copied);
 		}
 	}
 
@@ -87,32 +90,56 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 				if (/^(custom|track):/.test(id)) return textIds.get(id) ?? imageIds.get(id) ?? [];
 				const targets = projectTranslations
 					.filter(
-						(edition) =>
-							edition.name === id || options.translationAssignments?.[edition.name] === id
+						(edition) => (options.translationAssignments?.[edition.name] ?? edition.name) === id
 					)
 					.map((edition) => edition.name);
-				return targets.length ? targets : [id];
+				return targets.length || options.translationAssignments?.[id] ? targets : [id];
 			})
 		: [];
-	applyLayerOrder(
-		options.projectContent,
-		getOverlayLayerOrder(options.projectContent, presetOrder)
+	// Seuls les calques communs et modifiables échangent leurs emplacements.
+	const live = new Set(getOverlayLayerOrder(content));
+	const old = new Set(existing);
+	const ordered = [...new Set(presetOrder)].filter(
+		(id) => live.has(id) && (!old.has(id) || !layerFlags(content, id).locked)
 	);
+	const anchors = ordered.filter((id) => old.has(id));
+	const members = new Set(anchors);
+	let index = 0;
+	const result = existing.map((id) => (members.has(id) ? anchors[index++] : id));
+	// Insérer les nouveaux textes et images au voisinage de leur ancre dans le preset.
+	let at = anchors.length ? result.indexOf(anchors[0]) : result.length;
+	for (const id of ordered) {
+		if (old.has(id)) at = result.indexOf(id) + 1;
+		else result.splice(at++, 0, id);
+	}
+	applyLayerOrder(content, getOverlayLayerOrder(content, result));
 }
 
 /**
  * Remplace ou ajoute les styles d'une cible sans modifier le format persistant.
- * @param {VideoStyle} videoStyle Aggregate de styles cible.
+ * @param {ProjectContent} content Document cible.
  * @param {string} target Cible à remplacer.
  * @param {StylesData} styles Nouvelles valeurs.
  * @returns {void}
  */
-function replaceTargetStyles(videoStyle: VideoStyle, target: string, styles: StylesData): void {
+function replaceTargetStyles(content: ProjectContent, target: string, styles: StylesData): void {
+	const { videoStyle } = content;
+	if (layerFlags(content, target.replace(/-(quran|citation)$/, '')).locked) return;
 	const index = videoStyle.styles.findIndex((candidate) => candidate.target === target);
 	if (index === -1) videoStyle.styles.push(styles);
 	else {
 		// Les identifiants de clips ne sont valides que dans le projet de destination.
 		const previous = videoStyle.styles[index];
+		if (target === 'global') {
+			for (const category of styles.categories) {
+				category.styles = category.styles.map((style) => {
+					const id = style.id === 'overlay-custom-css' ? 'overlay-svg' : category.id;
+					return layerFlags(content, id).locked
+						? (previous.findStyle(style.id as StyleName) ?? style)
+						: style;
+				});
+			}
+		}
 		styles.overrides = previous.overrides;
 		styles.overrideKeyframes = previous.overrideKeyframes;
 		videoStyle.styles[index] = styles;

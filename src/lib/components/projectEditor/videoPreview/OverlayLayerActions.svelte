@@ -16,7 +16,8 @@
 		{@const lock = action === 'LAYER_LOCK'}
 		{@const hide = action === 'LAYER_HIDE'}
 		<Item
-			disabled={flags.locked && !lock && !hide && action !== 'LAYER_REVEAL'}
+			disabled={(flags.inheritedLock && lock) ||
+				(flags.locked && !lock && !hide && action !== 'LAYER_REVEAL')}
 			shortcut={keys?.[action]?.keys}
 			onclick={() =>
 				runLayerAction(project, layerId, action, visible ?? textSelection(project).presented)}

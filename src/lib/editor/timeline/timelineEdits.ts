@@ -1,3 +1,4 @@
+import { isClipLocked } from '$lib/services/styles/OverlayLayerService';
 import type { Asset } from '$lib/classes/media/Asset.svelte';
 import {
 	AssetClip,
@@ -200,6 +201,15 @@ function selectedClips(
 	return [...selected.values()];
 }
 
+/** @param {Project} project Document cible. @param {LocatedClip[]} entries Sélection et dépendances.
+ * @returns {boolean} Une commande groupée doit pouvoir modifier toute la sélection. */
+function canEditClips(project: Project, entries: LocatedClip[]): boolean {
+	return (
+		entries.length > 0 &&
+		entries.every(({ track, clip }) => !isClipLocked(project.content, track, clip.id))
+	);
+}
+
 /**
  * Prépare les bords visuels une fois par geste, sans les occurrences qui suivent la sélection.
  * @param {Project} project Projet propriétaire.
@@ -399,10 +409,12 @@ function freeTrack(
  */
 function protectedClip(edit: Edit, entry: LocatedClip): boolean {
 	return (
-		entry.track.locked ||
+		isClipLocked(edit.project.content, entry.track, entry.clip.id) ||
 		(entry.clip.linkId != null &&
 			[...edit.originals.values()].some(
-				(other) => other.track.locked && other.clip.linkId === entry.clip.linkId
+				(other) =>
+					other.clip.linkId === entry.clip.linkId &&
+					isClipLocked(edit.project.content, other.track, other.clip.id)
 			))
 	);
 }
@@ -574,11 +586,7 @@ function finishPlan(
 	const affected = new Set<Track>();
 	for (const [id, replacement] of edit.replacements) {
 		const { track } = edit.originals.get(id)!;
-		if (
-			track.type === TrackType.CustomClip &&
-			edit.project.content.layerFlags['custom:' + id]?.locked
-		)
-			return null;
+		if (isClipLocked(edit.project.content, track, id)) return null;
 		affected.add(track);
 		for (const item of replacement) affected.add(item.track);
 	}
@@ -625,7 +633,7 @@ export function planTimelineMove(
 	const anchor = edit.originals.get(clipId);
 	if (!anchor) return null;
 	const entries = selectedClips(edit, [clipId, ...ids], true);
-	if (!entries.length || entries.some(({ track }) => track.locked)) return null;
+	if (!canEditClips(project, entries)) return null;
 	const destination = target ? resolveTarget(edit, target, anchor.track) : anchor.track;
 	if (!destination || destination.type !== anchor.track.type) return null;
 	const peers = edit.tracks.filter((track) => track.type === anchor.track.type);
@@ -782,7 +790,7 @@ export function planTimelineTrim(
 	if (!Number.isFinite(time)) return null;
 	const edit = timelineEdit(project);
 	const entries = selectedClips(edit, [clipId, ...ids]);
-	if (!entries.length || entries.some(({ track }) => track.locked)) return null;
+	if (!canEditClips(project, entries)) return null;
 	const targetIds = new Set(entries.map(({ clip }) => clip.id));
 	const groupEnds = new Map<number, number>();
 	const targets = entries.filter(({ clip, effectiveEnd }) => {
@@ -1117,7 +1125,7 @@ export function deleteTimelineClips(
 ): boolean {
 	const edit = timelineEdit(project);
 	const entries = selectedClips(edit, ids, false, expandLinks);
-	if (!entries.length || entries.some(({ track }) => track.locked)) return false;
+	if (!canEditClips(project, entries)) return false;
 	for (const { clip } of entries) edit.replacements.set(clip.id, []);
 	const plan = finishPlan(edit, ids);
 	return !!plan && commitPlan(project, plan, new Map(), 'remove timeline clips');
@@ -1187,15 +1195,17 @@ export async function closeTimelineGap(
  * Copie les clips sélectionnés, leurs groupes média et leurs sous-titres associés.
  * @param {Project} project Projet d'origine.
  * @param {readonly number[]} ids Identifiants choisis.
+ * @param {boolean} [duplicating] Refuser toute sélection verrouillée pour une duplication.
  * @returns {TimelineClipboard|null} Presse-papiers indépendant du prochain changement.
  */
 export function copyTimelineClips(
 	project: Project,
-	ids: readonly number[]
+	ids: readonly number[],
+	duplicating = false
 ): TimelineClipboard | null {
 	const edit = timelineEdit(project);
 	const entries = selectedClips(edit, ids, true);
-	if (!entries.length) return null;
+	if (!entries.length || (duplicating && !canEditClips(project, entries))) return null;
 	const copied = new Set(entries.map(({ clip }) => clip.id));
 	return {
 		project,
@@ -1358,8 +1368,8 @@ export function duplicateTimelineClips(
 	time: number,
 	target?: Track
 ): number[] | null {
-	const clipboard = copyTimelineClips(project, ids);
-	if (!clipboard || clipboard.clips.some(({ track }) => track.locked)) return null;
+	const clipboard = copyTimelineClips(project, ids, true);
+	if (!clipboard) return null;
 	return pasteTimelineClips(project, clipboard, time, target);
 }
 
@@ -1398,7 +1408,7 @@ export function unlinkTimelineClips(project: Project, ids: readonly number[]): b
 	const entries = selectedClips(timelineEdit(project), ids).filter(
 		({ clip }) => clip.linkId != null
 	);
-	if (!entries.length || entries.some(({ track }) => track.locked)) return false;
+	if (!canEditClips(project, entries)) return false;
 	getProjectSession(project).history.track('unlink timeline media', () => {
 		for (const { clip } of entries) {
 			clip.linkId = null;
@@ -1479,7 +1489,7 @@ function associatedSubtitles(project: Project, id: number): LocatedClip[] {
  */
 export function canUnbindTimelineSubtitles(project: Project, id: number): boolean {
 	const entries = associatedSubtitles(project, id);
-	return entries.length > 0 && entries.every(({ track }) => !track.locked);
+	return canEditClips(project, entries);
 }
 
 /**
@@ -1490,7 +1500,7 @@ export function canUnbindTimelineSubtitles(project: Project, id: number): boolea
  */
 export function unbindTimelineSubtitles(project: Project, id: number): boolean {
 	const entries = associatedSubtitles(project, id);
-	if (!entries.length || entries.some(({ track }) => track.locked)) return false;
+	if (!canEditClips(project, entries)) return false;
 	getProjectSession(project).history.track('unbind timeline subtitles', () => {
 		for (const { clip } of entries) clip.audioClipId = null;
 	});

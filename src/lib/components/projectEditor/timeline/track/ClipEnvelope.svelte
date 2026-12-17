@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isClipLocked } from '$lib/services/styles/OverlayLayerService';
+
 	import type { CustomTextClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { type Track } from '$lib/classes/timeline/tracks';
 	import { TrackType } from '$lib/classes/enums';
@@ -44,7 +46,9 @@
 	const drag = createTimelineDrag();
 	const history = $derived(getProjectSession(globalState.currentProject!).history);
 	const audio = $derived(track.type === TrackType.Audio && 'curves' in clip ? clip : undefined);
-	const editable = $derived(!track.locked && !projected && duration > 0);
+	const editable = $derived(
+		!isClipLocked(globalState.currentProject!.content, track, clip.id) && !projected && duration > 0
+	);
 	const settings = $derived(clip.adjustments);
 	const fades = $derived(clipFades(settings, duration));
 	const crossing = $derived(fadeCrossing(fades, duration));

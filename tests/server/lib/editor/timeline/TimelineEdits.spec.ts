@@ -1,3 +1,4 @@
+import { layerFlags, placeLayer, toggleLayer } from '$lib/services/styles/OverlayLayerService';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import { AssetClip, CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -151,6 +152,27 @@ describe('timeline multipiste', () => {
 		expect(track.getClipById(copyId)).toBe(copy);
 		expect(history.redo()).toBe(true);
 		expect(track.clips).toEqual([left]);
+	});
+
+	it('honours both locks without copying the parent lock into the text layer', () => {
+		const { project, timeline } = fixture();
+		const track = timeline.getCustomClipTrack()!;
+		const clip = track.addCustomClip(new Category(), 0, 1000);
+		const id = 'custom:' + clip.id;
+		const { content } = project;
+		track.locked = true;
+		expect(layerFlags(content, id).locked).toBe(true);
+		placeLayer(content, id, 'overlay', false);
+		expect(content.overlayLayerOrder).toEqual([]);
+		toggleLayer(content, id, 'hidden');
+		toggleLayer(content, id, 'locked');
+		track.locked = false;
+		expect(layerFlags(content, id)).toEqual({ hidden: true });
+		toggleLayer(content, id, 'locked');
+		expect(duplicateTimelineClips(project, [clip.id], 2000, track)).toBeNull();
+		expect(planTimelineTrim(project, clip.id, [], 'end', 800)).toBeNull();
+		expect(deleteTimelineClips(project, [clip.id])).toBe(false);
+		expect(track.clips).toEqual([clip]);
 	});
 
 	it('moves unbound text across lanes but preserves audio bindings and the decoration track', async () => {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import EffectResults from './EffectResults.svelte';
@@ -744,7 +746,8 @@
 	function isStyleDisabled(category: Category, style: Style): boolean {
 		const id = style.id === 'overlay-custom-css' ? 'overlay-svg' : category.id;
 		return (
-			!!project.content.layerFlags[id]?.locked ||
+			!!layerFlags(project.content, id).locked ||
+			!!layerFlags(project.content, layer ?? currentStyleTarget()).locked ||
 			(style.id === 'font-family' && isMushafFontLocked()) ||
 			(category.id === 'word-by-word-highlight' &&
 				['wbw-line-background-position', 'wbw-line-background-height'].includes(style.id) &&

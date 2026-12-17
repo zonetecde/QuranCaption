@@ -1,3 +1,4 @@
+import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
 import { fromStore } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
@@ -385,6 +386,7 @@ export function combinationPatch(scope: EffectScope, combo: Combination, full: b
 
 /** @param {EffectScope} scope Target. @param {Values} patch Resolved settings. @returns {void} One history step, including style switches. */
 function applyPatch(scope: EffectScope, patch: Values): void {
+	if (layerFlags(scope.project.content, scope.layer).locked) return;
 	const { project, styles, clips } = scope;
 	getProjectSession(project).history.track('apply text animation', () => {
 		for (const [key, value] of Object.entries(patch)) {
@@ -427,6 +429,7 @@ export function applyAnimation(scope: EffectScope, family: number, animation?: A
 
 /** @param {EffectScope} scope Selected clips. @param {number} family Native slot. @returns {void} Drop only this local override. */
 export function inheritAnimation(scope: EffectScope, family: number): void {
+	if (layerFlags(scope.project.content, scope.layer).locked) return;
 	scope.styles?.clearStyleForClips(scope.clips, animationKeys[family]);
 }
 

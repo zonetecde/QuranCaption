@@ -239,6 +239,12 @@ it('edits free text fades with the shared timeline handles', async () => {
 	container.style.height = '600px';
 	await tick();
 	const panel = container.querySelector('[data-edit-clip="' + clip.id + '"]')!;
+	const flags = globalState.currentProject!.content.layerFlags;
+	flags['custom:' + clip.id] = { locked: true };
+	await tick();
+	expect(panel.querySelector('[data-fade=fadeIn]')?.closest('[inert]')).toBeTruthy();
+	delete flags['custom:' + clip.id];
+	await tick();
 	expect(panel.querySelector<HTMLElement>('.shade:not(.out)')?.style.width).toBe('12.5%');
 	expect(panel.querySelector<HTMLElement>('.shade.out')?.style.width).toBe('12.5%');
 	for (const [selector, dx, dy] of [

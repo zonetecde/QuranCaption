@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+
 	import { selectPreviewLayer } from '$lib/editor/selection/textSelection.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -65,7 +67,7 @@
 					target="global"
 					headerControl
 					showKeyframeControls={false}
-					disabled={!!project.content.layerFlags[item.id]?.locked}
+					disabled={!!layerFlags(project.content, item.id).locked}
 					applyValueSimple={(value) => (toggle.value = value)}
 				/>
 			{/if}

@@ -383,7 +383,13 @@ test.each(['recitation', 'speech'] as const)(
 			presentation: 1,
 			sampleUs: 500000,
 			geometryId: 1,
-			geometry: { ...scene, layers: [{ ...scene.layers[0], fontSizeLimit: { lines: 1 } }] }
+			geometry: {
+				...scene,
+				layers: [
+					{ ...scene.layers[0], fontSizeLimit: { lines: 1 } },
+					{ ...scene.layers[0], id: 'reciter-name' }
+				]
+			}
 		};
 		response = first;
 		await expect.poll(box).toBeTruthy();
@@ -402,11 +408,35 @@ test.each(['recitation', 'speech'] as const)(
 		// Couleur ou taille modifiée, emprises finales identiques, aucune retransmission nécessaire.
 		response = { ...first, presented: revision, presentation: 3, geometry: undefined };
 		await expect.poll(box).toBeTruthy();
+		const surface = container.querySelector<HTMLElement>('#overlay')!;
+		const rect = surface.getBoundingClientRect();
+		/** @returns {void} Sélection au centre des deux calques superposés. */
+		function clickCenter(): void {
+			for (const type of ['pointerdown', 'pointerup'])
+				surface.dispatchEvent(
+					new PointerEvent(type, {
+						bubbles: true,
+						pointerType: 'mouse',
+						pointerId: 1,
+						clientX: rect.left + rect.width / 2,
+						clientY: rect.top + rect.height / 2
+					})
+				);
+		}
+		clickCenter();
+		expect(selection.layer).toBe('reciter-name');
+		const reordered = revision;
+		project.content.overlayLayerOrder = ['reciter-name', 'arabic'];
+		await expect.poll(() => revision).toBeGreaterThan(reordered);
+		response = { ...first, presented: revision, presentation: 4, geometry: undefined };
+		await expect.poll(box).toBeTruthy();
+		clickCenter();
+		expect(selection.layer).toBe('arabic');
 		const previous = revision;
 		project.projectEditorState.timeline.movePreviewTo = 1100;
 		await expect.poll(() => revision).toBeGreaterThan(previous);
 		expect(box()).toBeNull();
-		response = { ...first, presented: revision, presentation: 4, sampleUs: 1100000 };
+		response = { ...first, presented: revision, presentation: 5, sampleUs: 1100000 };
 		await expect.poll(box).toBeTruthy();
 		const seekRevision = revision;
 		window.dispatchEvent(new Event('qc-surface'));

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+
 	import { AssetType, TrackType } from '$lib/classes/enums';
 	import { Duration } from '$lib/classes/timeline/Duration';
 	import { type Track } from '$lib/classes/timeline/tracks';
@@ -488,7 +490,7 @@
 			{@const text = track?.getClipById(id)}
 			<TextInspector layer={textLayer} embedded={studio} {sections}>
 				{#if showFades && text instanceof CustomTextClip}
-					<fieldset disabled={track?.locked}>
+					<fieldset disabled={layerFlags(project.content, textLayer).locked}>
 						<details open>
 							<summary>
 								<span class="material-icons-outlined arrow">chevron_right</span>

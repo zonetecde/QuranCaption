@@ -2,6 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { clipValue } from '$lib/core/clipParameters';
+import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { getImageClips, importImageClips } from '$lib/services/styles/imageClips';
 import { applyStylePresetToProject } from '$lib/services/styles/StylePresetApplicationService';
 
@@ -44,6 +45,7 @@ it('preserves local animation, image dimensions and selective preset inclusion',
 	expect(first.adjustments).toMatchObject({ y: 10, zoomX: 25, zoomY: 25, naturalSize: true });
 	expect(clipValue(second, 'opacity', 400)).toBeCloseTo(60);
 	content.overlayLayerOrder = ['arabic', id];
+	const original = getOverlayLayerOrder(content);
 	const preset = content.videoStyle.exportStylesData(new Set([second.id]), content);
 	expect(preset.imageClips).toHaveLength(1);
 	applyStylePresetToProject({
@@ -56,6 +58,9 @@ it('preserves local animation, image dimensions and selective preset inclusion',
 	expect(copy.curves).toEqual(second.curves);
 	expect(copy.adjustments).toEqual(second.adjustments);
 	const imported = content.timeline.tracks.find((t) => t.clips.includes(copy))!;
+	expect(content.overlayLayerOrder.filter((layer) => layer !== 'track:' + imported.id)).toEqual(
+		original
+	);
 	expect(content.overlayLayerOrder.indexOf('track:' + imported.id)).toBeGreaterThan(
 		content.overlayLayerOrder.indexOf('arabic')
 	);

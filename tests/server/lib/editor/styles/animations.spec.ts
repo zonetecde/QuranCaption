@@ -156,6 +156,12 @@ it('limits free text to compatible effects and preserves motion on embedded elem
 	expect(patch).not.toHaveProperty('animation-3');
 	expect(combinationPatch(scope, combinations[6], true)).not.toHaveProperty('animation-4');
 	applyCombination(scope, combinations[0], true);
+	track.locked = true;
+	updateAnimation(scope, 0, { variant: 2, duration: 123 });
+	track.locked = false;
+	project.content.layerFlags[layer] = { locked: true };
+	applyAnimation(scope, 0);
+	expect(getAnimation(scope, 0)).toEqual({ variant: 1, duration: 1000 });
 	applyCombination(animationScope(project, 'surah-name'), combinations[8], true);
 	const loaded = decodeProject(encodeProject(project));
 	expect(getAnimation(animationScope(loaded, layer), 0)).toEqual({ variant: 1, duration: 1000 });
@@ -291,4 +297,32 @@ it('matches native edge windows and inverts both handles without changing the pa
 	expect(animationInterval(clock, resized, 0, fade).right).toBe(400);
 	expect(animationInterval({ range: [0, 3000] }, resized, 0, fade).right).toBe(500);
 	expect(animationInterval(clock, fade, 0, { ...fade, enabled: false }).right).toBe(750);
+});
+
+it('bounds global requests at both compressed edges without shortening the opposite fade', () => {
+	const clock = { range: [0, 1000] };
+	const fade = { variant: 0, duration: 750 };
+	for (const family of [0, 1]) {
+		const bar = animationInterval(clock, fade, family, fade);
+		for (const extent of [400, 500, 980, 990, 999, 1000]) {
+			const target = family ? { ...bar, left: 1000 - extent } : { ...bar, right: extent };
+			const resized = resizeAnimation(clock, fade, family, target, fade);
+			expect(resized.duration).toBe(extent === 400 ? 500 : extent === 500 ? 750 : 1000);
+			const final = animationInterval(clock, resized, family, fade);
+			expect(final.right - final.left).toBeCloseTo(Math.min(extent, (1000 * 1000) / 1750));
+			const delayed = resizeAnimation(
+				clock,
+				fade,
+				family,
+				{ ...target, ...(family ? { right: 900 } : { left: 100 }) },
+				fade
+			);
+			expect(delayed.duration! + delayed.delay!).toBeLessThanOrEqual(1000);
+			const result = animationInterval(clock, delayed, family, fade);
+			expect(Math.abs((family ? 1000 - result.right : result.left) - 100)).toBeLessThan(1);
+			expect(
+				resizeAnimation(clock, fade, family, target, { ...fade, enabled: false }).duration
+			).toBe(extent);
+		}
+	}
 });

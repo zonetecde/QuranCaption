@@ -276,6 +276,7 @@
 					type="button"
 					title={shortcutTitle(lock, keys?.LAYER_LOCK.keys)}
 					aria-label={lock}
+					disabled={flags.inheritedLock}
 					class:locked={flags.locked}
 					onclick={() => runLayerAction(project, id, 'LAYER_LOCK')}
 					><span class="material-icons-outlined">{flags.locked ? 'lock' : 'lock_open'}</span

@@ -12,7 +12,7 @@
 	let { children }: { children: Snippet } = $props();
 	const project = $derived(globalState.currentProject!);
 	const selected = $derived(selectedLayer(project));
-	const locked = $derived(selected && layerFlags(project.content, selected).locked);
+	const flags = $derived(selected ? layerFlags(project.content, selected) : undefined);
 	const keys = $derived(globalState.settings?.shortcuts.VIDEO_PREVIEW);
 </script>
 
@@ -37,13 +37,13 @@
 		</nav>
 		{#if inspector.layers}<LayersPanel />
 		{:else}
-			{#if locked}<button
+			{#if flags?.locked && !flags.inheritedLock}<button
 					type="button"
 					class="unlock"
 					onclick={() => runLayerAction(project, selected!, 'LAYER_LOCK')}
 					><span class="material-icons-outlined">lock</span>{$layerCopy.layerUnlock()}</button
 				>{/if}
-			<div class="grow min-h-0" inert={!!locked}>{@render children()}</div>
+			<div class="grow min-h-0" inert={!!flags?.locked}>{@render children()}</div>
 		{/if}
 	</div>
 {/if}

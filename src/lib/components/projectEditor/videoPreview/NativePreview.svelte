@@ -38,13 +38,15 @@
 	};
 	let status = $state.raw<PreviewStatus>();
 	let viewRevision = 0;
-	let viewport: PreviewView;
+	let viewport: PreviewView | undefined;
 	let pixelRatio = 1;
 	let lastPresentation = 0;
 	let knownGeometry: number | undefined;
 	let geometry = $state.raw<FrameGeometry>();
 	const ranks = $derived(new Map(globalState.overlayOrder.map((id, i) => [id, i])));
-	let projected = $state.raw<ReturnType<typeof projectGeometry>>();
+	const projected = $derived(
+		geometry && viewport && projectGeometry(geometry, viewport, pixelRatio, ranks)
+	);
 	let sampleUs = $state(0);
 	let current = $state(false);
 	let previewDrag = $state.raw<PreviewDrag>();
@@ -74,7 +76,6 @@
 	function invalidateGeometry(): void {
 		current = false;
 		geometry = undefined;
-		projected = undefined;
 		knownGeometry = undefined;
 		lastPresentation = 0;
 	}
@@ -89,7 +90,6 @@
 		if (state.geometry) {
 			geometry = state.geometry;
 			knownGeometry = state.geometryId;
-			projected = projectGeometry(geometry, viewport, pixelRatio, ranks);
 		} else if (state.geometryId !== knownGeometry) {
 			invalidateGeometry();
 			return;

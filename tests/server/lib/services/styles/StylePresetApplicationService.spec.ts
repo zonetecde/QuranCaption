@@ -1,3 +1,5 @@
+import { TrackType } from '$lib/classes/enums';
+import { AssetTrack } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
@@ -17,6 +19,32 @@ import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentSer
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 describe('StylePresetApplicationService', () => {
 	beforeEach(() => initializeClassRegistry());
+
+	it('preserves unrelated video and text slots and locked styles when applying presets', async () => {
+		const content = await ProjectContent.getDefaultProjectContent();
+		const video = new AssetTrack(TrackType.Video);
+		content.timeline.addTrack(video);
+		const text = content.timeline
+			.getCustomClipTrack()!
+			.addCustomClip(VideoStyleFactory.createCustomCategory(), 0, 2000);
+		const top = 'track:' + video.id;
+		content.overlayLayerOrder = ['overlay', 'custom:' + text.id, 'arabic', top, 'video-frame'];
+		const before = getOverlayLayerOrder(content);
+		const data = content.videoStyle.exportStylesData(new Set(), content);
+		expect(data.overlayLayerOrder).not.toContain(top);
+		applyStylePresetToProject({ projectContent: content, data });
+		expect(getOverlayLayerOrder(content)).toEqual(before);
+		content.timeline.getSubtitleTrack().locked = true;
+		const arabic = content.videoStyle.getStylesOfTarget('arabic');
+		arabic.setStyle('font-size', 76);
+		data.overlayLayerOrder!.reverse();
+		applyStylePresetToProject({ projectContent: content, data });
+		const after = getOverlayLayerOrder(content);
+		for (const id of [top, 'custom:' + text.id, 'arabic'])
+			expect(after.indexOf(id)).toBe(before.indexOf(id));
+		expect(after.indexOf('video-frame')).toBeLessThan(after.indexOf('overlay'));
+		expect(content.videoStyle.getStylesOfTarget('arabic').findStyle('font-size')?.value).toBe(76);
+	});
 
 	it('reads custom clips and their layer order across all custom tracks', () => {
 		const tracks = [new CustomTextTrack(), new CustomTextTrack()];
@@ -50,10 +78,9 @@ describe('StylePresetApplicationService', () => {
 		const customClip = new CustomTextClip(VideoStyleFactory.createCustomCategory());
 		const sourceTrack = new CustomTextTrack();
 		sourceTrack.clips.push(customClip);
-		const data = source.exportStylesData(
-			new Set([customClip.id]),
-			new ProjectContent(new Timeline([sourceTrack]))
-		);
+		const origin = new ProjectContent(new Timeline([sourceTrack]));
+		origin.projectTranslation.addedTranslationEditions = [{ name: 'source-edition' } as Edition];
+		const data = source.exportStylesData(new Set([customClip.id]), origin);
 		const target = new VideoStyle();
 		target.styles = [
 			new StylesData('global'),

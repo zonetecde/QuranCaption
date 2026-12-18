@@ -22,7 +22,7 @@ import {
 } from './BatchSegmentationReview';
 
 export class BatchService {
-	private static batchesFolder = 'v4/batches/';
+	private static batchesFolder = 'batches/';
 
 	/**
 	 * Retourne le dossier persistant des manifestes de batch.

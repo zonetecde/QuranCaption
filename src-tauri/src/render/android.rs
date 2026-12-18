@@ -120,15 +120,11 @@ pub fn local(path: String) -> Result<String, String> {
 
 /// Utilise le cache privé de la variante de test.
 pub fn cache() -> Result<String, String> {
-    use tauri::Manager;
-    Ok(ANDROID_APP_HANDLE
-        .get()
-        .ok_or("Android")?
-        .path()
-        .app_cache_dir()
-        .map_err(err)?
-        .to_string_lossy()
-        .into_owned())
+    Ok(
+        crate::utils::temp_file::app_temp_dir(ANDROID_APP_HANDLE.get().ok_or("Android")?)?
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// Vérifie par encodage réel le codec disponible au lieu de supposer libx264 présent.

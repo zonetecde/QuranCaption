@@ -529,7 +529,7 @@ it('round trips every extra track, selected audio, locked tracks and bindings fo
 });
 
 it('publishes the second project kind through the same file adapter and orders same-tick operations', async () => {
-	const files = projectFiles(() => ProjectService.ensureFolder('v4/talk'));
+	const files = projectFiles(() => ProjectService.ensureFolder('talk'));
 	const store = new ProjectStore(files, talkCodec);
 	const session = talkCodec.decode(fixture());
 	const tracks = session.document.content.timeline.tracks;
@@ -558,7 +558,7 @@ it('publishes the second project kind through the same file adapter and orders s
 	const path = '/test/v4/talk/42.json';
 	expect(rename).toHaveBeenCalledWith(expect.stringMatching(/42\.json\..+\.tmp$/), path);
 	expect(JSON.parse(disk.get(path)!)).toEqual(restored.document);
-	await expect(ProjectService.load(42, false, 'v4/talk')).rejects.toThrow('Invalid V4 project');
+	await expect(ProjectService.load(42, false, 'talk')).rejects.toThrow('Invalid V4 project');
 	restored.history.track('rename', () => (restored.document.detail.name = 'Session B'));
 	const update = store.save(restored);
 	const conflict = store.save(session);

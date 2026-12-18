@@ -39,8 +39,8 @@ describe('loading partial editor layout settings', () => {
 			await Settings.load();
 
 			expect(copyFile).toHaveBeenCalledWith(
-				'/test-settings/settings.json',
-				expect.stringMatching(/^\/test-settings\/settings\.json\.corrupt-\d+$/)
+				'/test-settings/v4/settings.json',
+				expect.stringMatching(/^\/test-settings\/v4\/settings\.json\.corrupt-\d+$/)
 			);
 			expect(vi.mocked(copyFile).mock.invocationCallOrder[0]).toBeLessThan(
 				vi.mocked(writeTextFile).mock.invocationCallOrder[0]
@@ -67,7 +67,13 @@ describe('loading partial editor layout settings', () => {
 
 		await Settings.load();
 
-		expect(mkdir).toHaveBeenCalledWith('/test-settings', { recursive: true });
+		expect(exists).toHaveBeenCalledExactlyOnceWith('/test-settings/v4/settings.json');
+		expect(readTextFile).not.toHaveBeenCalled();
+		expect(writeTextFile).toHaveBeenCalledWith(
+			'/test-settings/v4/settings.json',
+			expect.any(String)
+		);
+		expect(mkdir).toHaveBeenCalledWith('/test-settings/v4', { recursive: true });
 		expect(vi.mocked(mkdir).mock.invocationCallOrder[0]).toBeLessThan(
 			vi.mocked(writeTextFile).mock.invocationCallOrder[0]
 		);

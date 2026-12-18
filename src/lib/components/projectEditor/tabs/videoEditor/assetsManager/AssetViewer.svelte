@@ -8,7 +8,6 @@
 	import { touchTimeline, workspaceMedia } from '$lib/i18n/touchTimeline';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { openPath } from '@tauri-apps/plugin-opener';
-	import { playableLocalVideo } from '$lib/platform/android/PlayableLocalVideo';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { AssetType, SourceType } from '$lib/classes/enums';
 	import { type Asset } from '$lib/classes/media/Asset.svelte';
@@ -29,19 +28,19 @@
 		asset = $bindable(),
 		grid = false,
 		selected = false,
+		onSelect,
 		onToggleSelection
 	}: {
 		asset: Asset;
 		grid?: boolean;
 		selected?: boolean;
+		onSelect: () => void;
 		onToggleSelection: () => void;
 	} = $props();
 
 	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let timelineContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
-	let isPreviewOpen = $state(false);
 	let isRedownloading = $state(false);
-	let mediaKey = $state(0);
 	import { WaveformService } from '$lib/services/media/WaveformService.svelte';
 	import { loadTimelineVideoThumbnailPaths } from '../../../timeline/track/timelineVideoThumbnails';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -109,19 +108,6 @@
 		if (asset.exists && asset.type === AssetType.Video && asset.durationLoadState !== 'loading')
 			void asset.loadTimelineStreams().catch(console.error);
 	});
-
-	/**
-	 * Sélectionne l'asset avec Ctrl/Cmd ou ouvre son aperçu avec un clic simple.
-	 * @param {MouseEvent} event Clic sur la zone principale de l'asset.
-	 * @returns {void}
-	 */
-	function handlePrimaryClick(event: MouseEvent): void {
-		if (event.ctrlKey || event.metaKey || (display.compact && selected)) {
-			onToggleSelection();
-			return;
-		}
-		isPreviewOpen = !isPreviewOpen;
-	}
 
 	/**
 	 * Ouvre ou ferme le menu d'actions de l'asset.
@@ -259,7 +245,6 @@
 				getProjectSession(project).history.track('redownload media', () =>
 					asset.updateFilePath(result)
 				);
-				mediaKey++; // Force re-render of audio/video element
 				toast.success(get(LL).editor.redownloadSuccessful(), { id: toastId });
 			} else if (
 				asset.sourceType === SourceType.Mp3Quran ||
@@ -286,7 +271,6 @@
 				getProjectSession(project).history.track('redownload media', () =>
 					asset.updateFilePath(fullPath)
 				);
-				mediaKey++; // Force re-render of audio/video element
 				toast.success(get(LL).editor.redownloadSuccessful(), { id: toastId });
 			}
 		} catch (error) {
@@ -359,7 +343,8 @@
 			class:touch-none={selected}
 			data-bin-asset={asset.id}
 			draggable="false"
-			onclick={handlePrimaryClick}
+			aria-pressed={selected}
+			onclick={(event) => (event.ctrlKey || event.metaKey ? onToggleSelection() : onSelect())}
 		>
 			{#key asset.filePath + asset.mediaReloadToken}
 				<span class="thumb" use:thumbnail>
@@ -431,42 +416,6 @@
 			<Icon name="Ellipsis" />
 		</button>
 	</div>
-
-	{#if isPreviewOpen && asset.exists}
-		<div class="border-t border-color p-1.5">
-			{#if asset.type === AssetType.Audio}
-				{#key mediaKey}
-					<audio class="h-8 w-full opacity-80" controls>
-						<source
-							src={`${convertFileSrc(asset.filePath)}?v=${asset.mediaReloadToken}`}
-							type="audio/mp3"
-						/>
-						{get(LL).editor.browserNoAudioSupport()}
-					</audio>
-				{/key}
-			{:else if asset.type === AssetType.Video}
-				{#key mediaKey}
-					<video
-						class="h-[350px] max-lg:h-auto max-lg:max-h-[38dvh] w-full rounded-sm object-cover max-lg:object-contain"
-						controls
-						use:playableLocalVideo={{
-							filePath: asset.filePath,
-							reloadToken: asset.mediaReloadToken
-						}}
-					>
-						<track kind="captions" />
-						{get(LL).editor.browserNoVideoSupport()}
-					</video>
-				{/key}
-			{:else}
-				<img
-					class="h-32 w-full rounded-sm object-contain"
-					src={`${convertFileSrc(asset.filePath)}?v=${asset.mediaReloadToken}`}
-					alt={asset.fileName}
-				/>
-			{/if}
-		</div>
-	{/if}
 </div>
 
 <ContextMenu bind:this={timelineContextMenu}>

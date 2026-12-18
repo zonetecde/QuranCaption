@@ -10,7 +10,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tauri::{ipc::Channel, Manager};
+use tauri::ipc::Channel;
 use tokio::io::AsyncWriteExt;
 
 const SEED: &str = include_str!("windows-media-tools.seed.json");
@@ -130,7 +130,7 @@ pub struct DependencyProgress {
 
 /// Associe la gestion des outils au stockage local de l'utilisateur et à la clé de l'application.
 pub fn init(app: &tauri::AppHandle) {
-    let Ok(data) = app.path().app_local_data_dir() else {
+    let Ok(data) = crate::storage::v4_dir(app) else {
         return;
     };
     let key = app

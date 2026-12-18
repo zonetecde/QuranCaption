@@ -9,7 +9,8 @@ import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Utilities } from '$lib/core/Utilities';
 import { readDir, remove, copyFile, exists, mkdir } from '@tauri-apps/plugin-fs';
-import { appDataDir, join } from '@tauri-apps/api/path';
+import { v4Path } from '$lib/platform/appData';
+import { join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {
@@ -161,8 +162,8 @@ export function parseProjectsBackup(payload: unknown): ParsedProjectsBackup {
  * Gère le stockage privé des projets V4.
  */
 export class ProjectService {
-	private static projectsFolder: string = 'v4/projects/';
-	private static assetsFolder: string = 'v4/assets/';
+	private static projectsFolder: string = 'projects/';
+	private static assetsFolder: string = 'assets/';
 	private static detailsLoadConcurrency = 16;
 	private static readonly store = new ProjectStore(
 		projectFiles(() => this.getProjectsFolderPath()),
@@ -216,7 +217,7 @@ export class ProjectService {
 	 * S'assure que le dossier des projets existe
 	 */
 	static async ensureFolder(folder: string): Promise<string> {
-		const folderPath = await join(await appDataDir(), folder);
+		const folderPath = await v4Path(folder);
 		if (!(await exists(folderPath))) {
 			await mkdir(folderPath, { recursive: true });
 		}
@@ -364,7 +365,7 @@ export class ProjectService {
 	static async loadUserProjectsDetails() {
 		try {
 			// Récupère le chemin absolu vers le dossier contenant les projets
-			const projectsPath = await join(await appDataDir(), this.projectsFolder);
+			const projectsPath = await v4Path(this.projectsFolder);
 
 			// Vérifie que le dossier existe
 			if (!(await exists(projectsPath))) {
@@ -403,7 +404,7 @@ export class ProjectService {
 	 * @returns Le chemin du dossier des assets
 	 */
 	static async getAssetFolderForProject(projectId: number): Promise<string> {
-		return await join(await appDataDir(), this.assetsFolder, projectId.toString());
+		return await v4Path(this.assetsFolder, projectId.toString());
 	}
 
 	/**

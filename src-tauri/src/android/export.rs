@@ -190,15 +190,12 @@ pub async fn import_android_media(
 ) -> Result<String, String> {
     #[cfg(target_os = "android")]
     {
-        let root = app_handle
-            .path()
-            .app_data_dir()
-            .map_err(|error| error.to_string())?;
+        let root = crate::storage::v4_dir(&app_handle).map_err(|error| error.to_string())?;
         // Les documents temporaires n'appartiennent à aucun montage.
         let folder = if project_id == 0 {
             root.join("media")
         } else {
-            root.join("v4").join("assets")
+            root.join("assets")
         };
         let destination_dir = folder
             .join(project_id.to_string())

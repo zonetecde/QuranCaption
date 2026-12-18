@@ -15,7 +15,7 @@ vi.mock('@tauri-apps/api/event', async (importOriginal) => ({
 	listen: vi.fn(async () => vi.fn())
 }));
 vi.mock('$lib/services/project/ProjectService', () => ({
-	ProjectService: { ensureFolder: vi.fn(async () => '/app-data/logs') }
+	ProjectService: { ensureFolder: vi.fn(async () => '/app-data/v4/logs') }
 }));
 
 import { writeTextFile } from '@tauri-apps/plugin-fs';
@@ -67,7 +67,7 @@ describe('export log files', () => {
 		await vi.advanceTimersByTimeAsync(500);
 		expect(writeTextFile).toHaveBeenCalledTimes(2);
 		for (const [path, content, options] of vi.mocked(writeTextFile).mock.calls) {
-			expect(path).toMatch(/\/app-data\/logs\/export_(123|456)\.txt$/);
+			expect(path).toMatch(/\/app-data\/v4\/logs\/export_(123|456)\.txt$/);
 			expect((content as string).split('\n')).toHaveLength(5001);
 			expect(content).toContain('— القرآن');
 			expect(options).toEqual({ append: true });
@@ -84,7 +84,7 @@ describe('export log files', () => {
 		expect(writeTextFile).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
 		expect(writeTextFile).toHaveBeenCalledExactlyOnceWith(
-			'/app-data/logs/export_123.txt',
+			'/app-data/v4/logs/export_123.txt',
 			'[2026-10-10T16:00:00.000Z] [info] [123-capture-0] Capture réussie — القرآن\n',
 			{ append: true }
 		);
@@ -155,14 +155,14 @@ describe('export log files', () => {
 		expect(openPath).not.toHaveBeenCalled();
 		completeWrite();
 		await Promise.all([firstFlush, opening]);
-		expect(openPath).toHaveBeenCalledExactlyOnceWith('/app-data/logs/export_123.txt');
+		expect(openPath).toHaveBeenCalledExactlyOnceWith('/app-data/v4/logs/export_123.txt');
 		expect(vi.mocked(writeTextFile).mock.calls[1][1]).toContain('Latest\n');
 	});
 
 	it('opens an existing file without truncating it after the export has finished', async () => {
 		await ExportService.openExportLogs(123);
 		expect(writeTextFile).not.toHaveBeenCalled();
-		expect(openPath).toHaveBeenCalledExactlyOnceWith('/app-data/logs/export_123.txt');
+		expect(openPath).toHaveBeenCalledExactlyOnceWith('/app-data/v4/logs/export_123.txt');
 	});
 
 	it('continues writing future batches after an I/O failure', async () => {

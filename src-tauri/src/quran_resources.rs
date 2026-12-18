@@ -12,7 +12,7 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{ipc::Channel, Manager};
+use tauri::ipc::Channel;
 use tempfile::NamedTempFile;
 
 pub static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -36,9 +36,7 @@ fn err(e: impl std::fmt::Display) -> String {
 
 /// Répertoire privé et persistant du profil Tauri.
 fn root(app: &tauri::AppHandle) -> Result<PathBuf> {
-    let dir = app
-        .path()
-        .app_local_data_dir()
+    let dir = crate::storage::v4_dir(app)
         .map_err(err)?
         .join("quran-resources");
     fs::create_dir_all(&dir).map_err(err)?;

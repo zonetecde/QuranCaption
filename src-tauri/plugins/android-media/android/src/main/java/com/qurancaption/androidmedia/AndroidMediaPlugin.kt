@@ -1428,8 +1428,8 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
-        private const val KEYSTORE_ALIAS = "qurancaption_quran_auth"
-        private const val SECURE_PREFERENCES_NAME = "qurancaption_secure_auth"
+        private const val KEYSTORE_ALIAS = "qurancaption_quran_auth_v4"
+        private const val SECURE_PREFERENCES_NAME = "qurancaption_secure_auth_v4"
         private const val SECURE_VALUE_PREFIX = "oauth."
         private const val SESSION_KEY = "quran_auth_session"
         private const val PENDING_VERIFIER_KEY = "quran_auth_pending_verifier"

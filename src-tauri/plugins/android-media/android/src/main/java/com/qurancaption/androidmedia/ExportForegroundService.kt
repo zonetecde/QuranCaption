@@ -392,7 +392,7 @@ class ExportForegroundService : Service() {
         private const val CHANNEL_ID = "quran_caption_exports"
         private const val LOG_TAG = "QuranCaptionExport"
         private const val NOTIFICATION_ID = 7301
-        private const val PREFERENCES_NAME = "quran_caption_export_service"
+        private const val PREFERENCES_NAME = "quran_caption_export_service_v4"
         private const val MAX_WAKE_LOCK_DURATION_MS = 6 * 60 * 60 * 1000L
         private const val CANCELLATION_STOP_TIMEOUT_MS = 30_000L
 

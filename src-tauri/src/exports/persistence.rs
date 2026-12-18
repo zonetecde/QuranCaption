@@ -5,17 +5,12 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::Manager;
 
 static EXPORTS_FILE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Résout le dossier commun aux fenêtres et au coordinateur Android.
 fn directory(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("v4");
+    let dir = crate::storage::v4_dir(app).map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }

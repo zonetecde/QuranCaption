@@ -10,7 +10,6 @@ use std::{
     io::Read,
     sync::{Arc, Mutex, OnceLock},
 };
-use tauri::Manager;
 
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 const LIMIT: usize = 64 * 1024 * 1024;
@@ -116,11 +115,7 @@ pub(super) fn asset(path: &str) -> Result<Vec<u8>, String> {
 
 /// Lit exclusivement une entrée de la bibliothèque de polices importées.
 fn imported(id: &str) -> Result<Vec<u8>, String> {
-    let dir = APP
-        .get()
-        .ok_or("app")?
-        .path()
-        .app_data_dir()
+    let dir = crate::storage::v4_dir(APP.get().ok_or("app")?)
         .map_err(err)?
         .join("imported-fonts");
     let prefix = format!("{id}__");

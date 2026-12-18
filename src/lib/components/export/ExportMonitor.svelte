@@ -5,7 +5,6 @@
 	import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
 	import { exists, mkdir } from '@tauri-apps/plugin-fs';
 	import { invoke } from '@tauri-apps/api/core';
-	import { appDataDir, dirname, join } from '@tauri-apps/api/path';
 	import ModalManager from '../modals/ModalManager';
 	import { slide } from 'svelte/transition';
 	import { onMount, onDestroy } from 'svelte';
@@ -74,16 +73,7 @@
 	 * @returns {Promise<{ bytes: number; failed: boolean }>} Taille mesurée ou libérée et état de l'opération.
 	 */
 	async function manageExportCache(clear: boolean): Promise<{ bytes: number; failed: boolean }> {
-		const destinations = await Promise.all([
-			join(await appDataDir(), ExportService.exportFolder),
-			ExportService.getExportFolder(),
-			...globalState.exportations
-				.filter((exp) => exp.exportKind === ExportKind.Video && exp.finalFilePath)
-				.map((exp) => dirname(exp.finalFilePath))
-		]);
-		const cacheFolders = await Promise.all(
-			[...new Set(destinations)].map((folder) => ExportService.getVideoCacheFolder(folder))
-		);
+		const cacheFolders = [await ExportService.getVideoCacheFolder()];
 		return invoke('manage_export_cache', {
 			cacheFolders,
 			activeExportIds: globalState.exportations
@@ -133,8 +123,7 @@
 	 */
 	async function openExportFolder(): Promise<void> {
 		try {
-			const destination = await ExportService.getExportFolder();
-			const directoryPath = await ExportService.getVideoCacheFolder(destination);
+			const directoryPath = await ExportService.getVideoCacheFolder();
 			await mkdir(directoryPath, { recursive: true });
 			await invoke('open_directory', { directoryPath });
 		} catch {

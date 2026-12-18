@@ -1,7 +1,8 @@
 import { packBytes, packJson, library } from '../translations/translationCatalog.svelte';
 import { corpusRevision } from '$lib/classes/quran/Quran';
 import { convertFileSrc } from '@tauri-apps/api/core';
-import { appDataDir, basename, extname, join } from '@tauri-apps/api/path';
+import { v4Path } from '$lib/platform/appData';
+import { basename, extname, join } from '@tauri-apps/api/path';
 import { copyFile, exists, mkdir, readDir, remove } from '@tauri-apps/plugin-fs';
 import {
 	getQpcGlyphIndexesForWord,
@@ -209,7 +210,7 @@ export class QPCFontProvider {
 	 * @returns {Promise<string>} Chemin absolu du dossier.
 	 */
 	private static async getImportedFontsFolder(): Promise<string> {
-		const folder = await join(await appDataDir(), QPCFontProvider.IMPORTED_FONTS_FOLDER);
+		const folder = await v4Path(QPCFontProvider.IMPORTED_FONTS_FOLDER);
 		if (!(await exists(folder))) await mkdir(folder, { recursive: true });
 		return folder;
 	}

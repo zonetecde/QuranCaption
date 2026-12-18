@@ -7,7 +7,8 @@ import { isAIReasoningMode, type AIReasoningMode } from '$lib/services/ai/AIReas
 import { baseLocale, isLocale } from '$lib/i18n/i18n-util';
 import { SerializableBase } from '../serialization/SerializableBase';
 import { writeTextFile, readTextFile, exists, copyFile, mkdir } from '@tauri-apps/plugin-fs';
-import { appDataDir, join } from '@tauri-apps/api/path';
+import { v4Path } from '$lib/platform/appData';
+import { join } from '@tauri-apps/api/path';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
@@ -282,7 +283,7 @@ export default class Settings extends SerializableBase {
 		const contents = JSON.stringify((globalState.settings ?? new Settings()).toJSON(), null, 2);
 		// Empêche une écriture plus lente de rétablir les raccourcis précédents.
 		const save = this.pendingSave.then(async () => {
-			const filePath = await join(await appDataDir(), this.settingsFile);
+			const filePath = await v4Path(this.settingsFile);
 			await writeTextFile(filePath, contents);
 		});
 		this.pendingSave = save.catch(() => {});
@@ -299,7 +300,7 @@ export default class Settings extends SerializableBase {
 		}
 
 		// Construis le chemin d'accès vers le fichier de paramètres
-		const directory = await appDataDir();
+		const directory = await v4Path();
 		const filePath = await join(directory, this.settingsFile);
 
 		// Vérifie que le fichier existe

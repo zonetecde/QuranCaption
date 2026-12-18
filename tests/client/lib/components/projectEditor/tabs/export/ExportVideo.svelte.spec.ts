@@ -172,7 +172,7 @@ test('persists promotion activation and position across projects and application
 	await position.selectOptions('start');
 	await vi.waitFor(() => expect(writeTextFile).toHaveBeenCalledTimes(2));
 	const [path, saved] = vi.mocked(writeTextFile).mock.calls.at(-1)!;
-	expect(path).toBe('/test-settings/settings.json');
+	expect(path).toBe('/test-settings/v4/settings.json');
 	expect(JSON.parse(saved).exportSettings).toMatchObject({
 		includeQuranCaptionPromotion: true,
 		quranCaptionPromotionPosition: 'start'

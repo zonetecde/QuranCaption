@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::media::ffmpeg::run_media_ffmpeg;
 use crate::utils::path;
@@ -245,10 +245,9 @@ pub async fn get_video_timeline_thumbnails(
     if timestamps_ms.is_empty() {
         return Ok(Vec::new());
     }
-    let cache_root = app
-        .path()
-        .app_cache_dir()
-        .map_err(|error| error.to_string())?;
+    let cache_root = crate::storage::v4_dir(&app)
+        .map_err(|error| error.to_string())?
+        .join("cache");
     let cache_dir = timeline_thumbnail_cache_dir(&cache_root, &source_path, width, height)?;
 
     tokio::task::spawn_blocking(move || {

@@ -1,7 +1,7 @@
 use reqwest::{Client, StatusCode};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 use tokio::{
     fs,
     io::{AsyncReadExt, AsyncWriteExt},
@@ -272,9 +272,7 @@ fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
         };
         files.extend(groups.remove(platform).ok_or(Status::Invalid)?);
     }
-    let root = app
-        .path()
-        .app_local_data_dir()
+    let root = crate::storage::v4_dir(app)
         .map_err(|_| Status::Storage)?
         .join("qrtt")
         .join("runtime");

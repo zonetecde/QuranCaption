@@ -4,7 +4,8 @@
 	import { importAsset } from './importAsset';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { invoke } from '@tauri-apps/api/core';
-	import { appDataDir, join } from '@tauri-apps/api/path';
+	import { v4Path } from '$lib/platform/appData';
+	import { join } from '@tauri-apps/api/path';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -266,7 +267,7 @@
 					expectedDuration: result.duration
 				});
 			} else {
-				const downloadDir = await join(await appDataDir(), 'downloads', 'stock-media');
+				const downloadDir = await v4Path('downloads', 'stock-media');
 				const ext = result.type === 'video' ? 'mp4' : (pinterestExtension ?? 'jpg');
 				fullPath = await join(downloadDir, `${result.id}.${ext}`);
 				await downloadFileWithProgress(result.downloadUrl, fullPath, (progress) => {

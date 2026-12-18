@@ -332,12 +332,13 @@
 			>
 		</div>
 	{/if}
-	<div class="files" class:tiles={grid}>
+	<div class="files" class:tiles={grid && filtered.length > 0}>
 		{#each filtered as asset (asset.id)}
 			<AssetViewer
 				{asset}
 				{grid}
 				selected={selectedAssetIds.includes(asset.id)}
+				onSelect={() => (selectedAssetIds = [asset.id])}
 				onToggleSelection={() => toggleAssetSelection(asset.id)}
 			/>
 		{:else}

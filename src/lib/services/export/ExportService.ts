@@ -4,7 +4,8 @@ import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { type Project } from '$lib/classes/project/Project';
 import { exists, writeTextFile } from '@tauri-apps/plugin-fs';
-import { appDataDir, join } from '@tauri-apps/api/path';
+import { v4Path } from '$lib/platform/appData';
+import { join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openPath } from '@tauri-apps/plugin-opener';
@@ -100,7 +101,7 @@ function reportIndexError(error: unknown, recovered = false): void {
 export default class ExportService {
 	private static indexWrite: Promise<void> = Promise.resolve();
 	private static progressSaveTimer: ReturnType<typeof setTimeout> | null = null;
-	static exportFolder: string = 'v4/exports/';
+	static exportFolder: string = 'exports/';
 	private static loadedExportIds = new Set<number>();
 	private static ownedExportIds = new Set<number>();
 	private static exportLogBuffers = new Map<number, string[]>();
@@ -139,18 +140,14 @@ export default class ExportService {
 			return globalState.settings.persistentUiState.videoExportFolder;
 		}
 
-		return join(await appDataDir(), this.exportFolder);
+		return v4Path(this.exportFolder);
 	}
 
 	/**
-	 * Retourne le cache vidéo situé à côté des exports terminés.
-	 * @param {string} destinationFolder Dossier de destination des vidéos.
-	 * @param {string} [exportId] Identifiant du cache individuel.
-	 * @returns {Promise<string>} Chemin du cache.
+	 * @returns {Promise<string>} Dossier de travail des exports de cette version.
 	 */
-	static async getVideoCacheFolder(destinationFolder: string, exportId?: string): Promise<string> {
-		const root = await join(destinationFolder, 'qurancaption-export-cache');
-		return exportId ? join(root, exportId) : root;
+	static async getVideoCacheFolder(): Promise<string> {
+		return v4Path(this.exportFolder, 'qurancaption-export-cache');
 	}
 
 	/**
@@ -464,7 +461,7 @@ export default class ExportService {
 	 */
 	static async openExportLogs(exportId: number): Promise<void> {
 		await this.flushExportLogs();
-		const uri = await join(await appDataDir(), 'logs', `export_${exportId}.txt`);
+		const uri = await v4Path('logs', `export_${exportId}.txt`);
 		if (isAndroid) await invoke('share_android_export', { uri, mimeType: 'text/plain' });
 		else await openPath(uri);
 	}

@@ -2,6 +2,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use tauri::Manager;
+use tauri_plugin_log::{Target, TargetKind};
 
 use crate::binaries;
 
@@ -125,7 +126,7 @@ pub fn run() {
             // Activation du logging Tauri en debug pour faciliter le diagnostic local.
             #[cfg(target_os = "macos")]
             if !cfg!(debug_assertions) {
-                use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
+                use tauri_plugin_log::RotationStrategy;
                 let start = std::time::Instant::now();
                 // Les erreurs des décodeurs peuvent contenir des chemins de projets personnels.
                 let paths = regex::Regex::new(r"/(?:Users|Volumes|private|var)/[^\r\n]+")?;
@@ -148,7 +149,8 @@ pub fn run() {
                         })
                         .max_file_size(2_000_000)
                         .rotation_strategy(RotationStrategy::KeepOne)
-                        .targets([Target::new(TargetKind::LogDir {
+                        .targets([Target::new(TargetKind::Folder {
+                            path: crate::storage::v4_dir(app.handle())?.join("logs"),
                             file_name: Some("video".into()),
                         })])
                         .build(),
@@ -164,6 +166,13 @@ pub fn run() {
                     tauri_plugin_log::Builder::default()
                         .level(log::LevelFilter::Info)
                         .level_for("wgpu_hal", log::LevelFilter::Warn)
+                        .targets([
+                            Target::new(TargetKind::Stdout),
+                            Target::new(TargetKind::Folder {
+                                path: crate::storage::v4_dir(app.handle())?.join("logs"),
+                                file_name: None,
+                            }),
+                        ])
                         .build(),
                 )?;
             }

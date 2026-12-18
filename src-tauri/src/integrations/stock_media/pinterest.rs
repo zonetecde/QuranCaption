@@ -2,7 +2,6 @@
 use super::{urlencoding, StockMediaItem, StockMediaResponse};
 use reqwest::header::USER_AGENT;
 use serde_json::{json, Value};
-use tauri::Manager;
 
 #[cfg(desktop)]
 use crate::binaries;
@@ -282,9 +281,7 @@ pub async fn download_pinterest_hls(
         return Err("Pinterest: invalid video".into());
     }
 
-    let directory = app
-        .path()
-        .app_data_dir()
+    let directory = crate::storage::v4_dir(&app)
         .map_err(|error| error.to_string())?
         .join("downloads")
         .join("stock-media");

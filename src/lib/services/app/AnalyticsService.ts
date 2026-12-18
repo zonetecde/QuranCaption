@@ -346,6 +346,7 @@ export class AnalyticsService {
 					'$initial_referring_domain'
 				],
 				persistence: 'localStorage',
+				persistence_name: 'qurancaption_v4',
 				autocapture: false,
 				disable_session_recording: true,
 				person_profiles: 'identified_only'

@@ -1,5 +1,6 @@
 import { withMediaRemoval } from '$lib/platform/mediaRemoval';
-import { appDataDir, join } from '@tauri-apps/api/path';
+import { v4Path } from '$lib/platform/appData';
+import { join } from '@tauri-apps/api/path';
 import { exists, mkdir, readDir, readTextFile, remove } from '@tauri-apps/plugin-fs';
 
 /**
@@ -17,8 +18,8 @@ import { exists, mkdir, readDir, readTextFile, remove } from '@tauri-apps/plugin
  * projet ne référence (voir ProjectService.delete / BatchService).
  */
 
-export const QUA_CACHE_FOLDER = 'v4/qua-audio-cache';
-const PROJECTS_FOLDER = 'v4/projects/';
+export const QUA_CACHE_FOLDER = 'qua-audio-cache';
+const PROJECTS_FOLDER = 'projects/';
 
 /** Normalise un chemin pour comparaison : `/` uniforme, doublons réduits, minuscule (Windows). */
 function normalizeForCompare(filePath: string): string {
@@ -27,7 +28,7 @@ function normalizeForCompare(filePath: string): string {
 
 /** Dossier du cache (`<appData>/qua-audio-cache`), créé si absent. */
 export async function getQuaCacheDir(): Promise<string> {
-	const dir = await join(await appDataDir(), QUA_CACHE_FOLDER);
+	const dir = await v4Path(QUA_CACHE_FOLDER);
 	if (!(await exists(dir))) {
 		await mkdir(dir, { recursive: true });
 	}
@@ -101,7 +102,7 @@ export function projectJsonReferencesQuaCache(jsonText: string): boolean {
  */
 async function collectReferencedCacheFiles(): Promise<Set<string>> {
 	const referenced = new Set<string>();
-	const projectsPath = await join(await appDataDir(), PROJECTS_FOLDER);
+	const projectsPath = await v4Path(PROJECTS_FOLDER);
 	if (!(await exists(projectsPath))) return referenced;
 
 	const cacheDirNorm = normalizeForCompare(await getQuaCacheDir());

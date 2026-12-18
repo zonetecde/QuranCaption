@@ -41,11 +41,29 @@ describe('asset timeline menu', () => {
 		vi.restoreAllMocks();
 	});
 
+	it.each([false, true])('selects without opening a player (grid=%s)', async (grid) => {
+		const onSelect = vi.fn();
+		const onToggleSelection = vi.fn();
+		render(AssetViewer, { asset, grid, onSelect, onToggleSelection });
+		const button = document.querySelector<HTMLButtonElement>('[data-bin-asset]')!;
+		button.click();
+		await vi.waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+		expect(document.querySelector('video')).toBeNull();
+		button.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+		button.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+		expect(onToggleSelection).toHaveBeenCalledTimes(2);
+		expect(onSelect).toHaveBeenCalledOnce();
+	});
+
 	it.each([1280, 390])(
 		'offers both placements and creates an undoable track on collision at %i px',
 		async (width) => {
 			await page.viewport(width, 844);
-			const component = render(AssetViewer, { asset, onToggleSelection: vi.fn() });
+			const component = render(AssetViewer, {
+				asset,
+				onSelect: vi.fn(),
+				onToggleSelection: vi.fn()
+			});
 			const project = globalState.currentProject!;
 			const scroll = vi.fn();
 			project.projectEditorState.videoPreview.scrollTimelineToCursor = scroll;

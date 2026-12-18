@@ -2,7 +2,7 @@ import { getVerseCount, validInclusiveRange } from '$lib/core/quran';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { appDataDir, join } from '@tauri-apps/api/path';
+import { v4Path } from '$lib/platform/appData';
 import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 
 /**
@@ -82,7 +82,7 @@ const QUA_CATALOG_TTL_MS: Record<QuaCatalogKind, number> = {
 	audio: 7 * 24 * 60 * 60 * 1000 // 7 j — catalogue scrappé, évolue rarement.
 };
 
-/** Fichier de cache persistant (dans appDataDir). */
+/** Fichier de cache persistant (dans le dossier V4). */
 const QUA_CATALOG_CACHE_FILE = 'qua-recitations-cache.json';
 /** Seed embarqué dans `static/` pour éviter un premier chargement réseau bloquant. */
 const QUA_BUNDLED_CATALOG_CACHE_URL = '/qua/qua-recitations-cache.json';
@@ -364,6 +364,6 @@ export class QuranicUniversalAudioService {
 	 * @returns {Promise<string>} Chemin absolu du fichier de cache.
 	 */
 	private static async cacheFilePath(): Promise<string> {
-		return join(await appDataDir(), QUA_CATALOG_CACHE_FILE);
+		return v4Path(QUA_CATALOG_CACHE_FILE);
 	}
 }

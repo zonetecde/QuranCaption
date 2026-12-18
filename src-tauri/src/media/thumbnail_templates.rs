@@ -3,7 +3,6 @@ use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tauri::Manager;
 #[cfg(desktop)]
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
@@ -36,7 +35,9 @@ impl TemplateCache {
 pub async fn get_thumbnail_templates(
     app: tauri::AppHandle,
 ) -> Result<Vec<ThumbnailTemplate>, String> {
-    let cache_dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    let cache_dir = crate::storage::v4_dir(&app)
+        .map_err(|e| e.to_string())?
+        .join("cache");
     let cache_path = cache_dir.join("thumbnail-templates.json");
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

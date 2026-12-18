@@ -716,16 +716,46 @@ test('auditions an audio transition on hover without editing the project or movi
 	}
 });
 
-test('aligns the lower sidebar with the timeline on opening and resizes both together', async () => {
+test('hides recitation imports when moving from a recitation to a speech project', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1440, 900);
+		const project = createProject();
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		await page.getByRole('button', { name: 'Quran recitation', exact: true }).click();
+		globalState.currentProject = new Project(
+			new ProjectDetail('Speech', '', undefined, undefined, undefined, null, null, 'speech'),
+			await ProjectContent.getDefaultProjectContent('speech')
+		);
+		await tick();
+		expect(container.textContent).not.toContain('Quran recitation');
+		expect(container.textContent).not.toContain('Start with the recitation');
+		await expect
+			.element(page.getByRole('button', { name: 'Stock Media', exact: true }))
+			.toHaveAttribute('aria-pressed', 'true');
+		container.querySelector<HTMLButtonElement>('.import button[aria-haspopup="menu"]')!.click();
+		await expect
+			.poll(() =>
+				Array.from(document.querySelectorAll('[role=menuitem]'), (node) => node.textContent?.trim())
+			)
+			.toEqual(['Local files', 'From link']);
+	} finally {
+		await page.viewport(initial[0], initial[1]);
+	}
+});
+
+test('shares the library height across projects and keeps each timeline independent', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	try {
 		await page.viewport(1440, 900);
 		const project = createProject();
 		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
 		vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
-		const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+		const layout = project.projectEditorState.timeline;
 		project.content.timeline.tracks.push(new AssetTrack(TrackType.Audio));
-		expect(layout.videoTimelineHeight).toBe(241);
+		expect(layout.videoTimelineHeight).toBe(306);
 		const { container } = render(VideoEditor);
 		container.style.cssText = 'width:100%;height:90vh';
 
@@ -733,10 +763,9 @@ test('aligns the lower sidebar with the timeline on opening and resizes both tog
 		const timeline = container.querySelector('.timeline-section')!;
 		const divider = container.querySelector('[data-testid="video-panel-height-resizer"]')!;
 		const initialHeight = timeline.getBoundingClientRect().height;
-		expect(initialHeight).toBeCloseTo(241, 0);
-		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialHeight, 0);
-		expect(panel.getBoundingClientRect().top).toBeCloseTo(timeline.getBoundingClientRect().top, 0);
-
+		expect(initialHeight).toBeCloseTo(306, 0);
+		const initialPanel = panel.getBoundingClientRect().height;
+		expect(initialPanel).toBeCloseTo(container.clientHeight * 0.4, 0);
 		const start = divider.getBoundingClientRect().top;
 		divider.dispatchEvent(
 			new PointerEvent('pointerdown', { button: 0, clientY: start, bubbles: true })
@@ -744,8 +773,8 @@ test('aligns the lower sidebar with the timeline on opening and resizes both tog
 		document.dispatchEvent(new PointerEvent('pointermove', { clientY: start - 80 }));
 		document.dispatchEvent(new PointerEvent('pointerup'));
 		await tick();
-		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialHeight + 80, 0);
-		expect(timeline.getBoundingClientRect().height).toBeCloseTo(initialHeight + 80, 0);
+		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialPanel + 80, 0);
+		expect(timeline.getBoundingClientRect().height).toBeCloseTo(initialHeight, 0);
 		for (const pane of container.querySelectorAll<HTMLElement>('[data-pane]')) {
 			const rows = pane.querySelectorAll<HTMLElement>('[data-lane]');
 			expect(rows).toHaveLength(2);
@@ -759,10 +788,22 @@ test('aligns the lower sidebar with the timeline on opening and resizes both tog
 		project.content.timeline.getSubtitleTrack().height = 60;
 		project.content.timeline.getFirstTrack(TrackType.Video).height = 140;
 		layout.videoTimelineHeight = 460;
+		await tick();
+		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialPanel + 80, 0);
 		const picture = container.querySelectorAll<HTMLElement>('[data-pane=picture] [data-lane]');
 		await expect
 			.poll(() => picture[0].offsetHeight / (picture[0].offsetHeight + picture[1].offsetHeight))
 			.toBeCloseTo(0.3, 2);
+
+		expect(Settings.save).toHaveBeenCalled();
+		const next = createProject();
+		vi.spyOn(next.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		await tick();
+		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialPanel + 80, 0);
+		expect(timeline.getBoundingClientRect().height).toBeCloseTo(306, 0);
+		globalState.currentProject = project;
+		await tick();
+		expect(timeline.getBoundingClientRect().height).toBeCloseTo(460, 0);
 
 		await page.viewport(390, 844);
 		await expect.poll(() => container.querySelector('#video-lower-panel')).toBeNull();

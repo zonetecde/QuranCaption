@@ -34,14 +34,15 @@ export default {
 	nativeTimingHint: '★ means official verse timing can be loaded automatically after download.',
 	selectSurah: 'Select a Surah',
 	surah: 'Surah',
-	quaModeAudioSegments: 'Audio + segments',
+	quaModeAudioSegments: 'Audio + subtitles',
+	quaTryAudioOnly: 'Can’t find what you’re looking for? Try Audio only.',
 	quaModeAudioOnly: 'Audio only',
-	quaCalloutSegments: 'Human reviewed pre-computed segments with wbw timestamps.',
+	quaCalloutSegments: 'Human-reviewed subtitles with word-by-word timing.',
 	quaCalloutAudioOnly: 'Download audio for 1000+ reciters sourced from servers across the web.',
 	quaContribute: 'Help contribute more reciters',
 	pasteMediaUrlPlaceholder: 'Paste a public media URL',
 	audioUnavailable: 'No audio is available for this recitation and surah.',
-	segmentsUnavailable: 'No pre-aligned segments are available for this selection.',
+	segmentsUnavailable: 'Subtitles are unavailable for this selection.',
 	addAudioFailed: 'Unable to add the downloaded audio to the project.',
-	applyingSegments: 'Applying segments to the timeline…'
+	applyingSegments: 'Adding subtitles to the timeline…'
 } as const;

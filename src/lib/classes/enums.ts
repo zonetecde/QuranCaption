@@ -19,6 +19,7 @@ export enum SourceType {
 	Mp3Quran = 'mp3quran',
 	QuranFoundation = 'quranfoundation',
 	QuranicUniversalAudio = 'quranic-universal-audio',
+	Listen2Quran = 'listen2quran',
 	Pexels = 'pexels',
 	Pixabay = 'pixabay',
 	Pinterest = 'pinterest'

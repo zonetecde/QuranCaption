@@ -36,15 +36,16 @@ export default {
 		'★ signifie que le minutage officiel des versets peut être chargé automatiquement après le téléchargement.',
 	selectSurah: 'Sélectionner une sourate',
 	surah: 'Sourate',
-	quaModeAudioSegments: 'Audio + segments',
+	quaModeAudioSegments: 'Audio + sous-titres',
+	quaTryAudioOnly: 'Vous ne trouvez pas ce que vous cherchez ? Essayez Audio seul.',
 	quaModeAudioOnly: 'Audio seul',
-	quaCalloutSegments: 'Segments pré-calculés et révisés à la main, avec horodatage mot à mot.',
+	quaCalloutSegments: 'Sous-titres vérifiés manuellement, avec synchronisation mot à mot.',
 	quaCalloutAudioOnly:
 		'Téléchargez l’audio de plus de 1000 récitateurs depuis des serveurs du monde entier.',
 	quaContribute: 'Aidez à ajouter plus de récitateurs',
 	pasteMediaUrlPlaceholder: 'Collez une URL de média publique',
 	audioUnavailable: 'Aucun enregistrement disponible pour cette récitation et cette sourate.',
-	segmentsUnavailable: 'Aucun segment déjà synchronisé pour cette sélection.',
+	segmentsUnavailable: 'Les sous-titres sont indisponibles pour cette sélection.',
 	addAudioFailed: 'Impossible d’ajouter l’audio téléchargé au projet.',
-	applyingSegments: 'Ajout des segments à la timeline…'
+	applyingSegments: 'Ajout des sous-titres à la timeline…'
 } as const;

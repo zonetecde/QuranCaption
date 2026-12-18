@@ -17,6 +17,7 @@
 		/** Classe Tailwind de hauteur max du panneau déroulant (défaut `max-h-60`). */
 		maxHeightClass?: string;
 		onChange?: (value: string) => void;
+		footerAction?: { label: string; run: () => void };
 	};
 
 	let {
@@ -28,6 +29,7 @@
 		emptyMessage,
 		disabled = false,
 		maxHeightClass = 'max-h-60',
+		footerAction,
 		onChange
 	}: Props = $props();
 
@@ -145,6 +147,7 @@
 			event.preventDefault();
 			const firstEnabledOption = filteredOptions.find((option) => !option.disabled);
 			if (firstEnabledOption) selectOption(firstEnabledOption);
+			else footerAction?.run();
 		}
 	}
 </script>
@@ -198,6 +201,14 @@
 						{/if}{labelParts.after}
 					</button>
 				{/each}
+			{/if}
+			{#if footerAction}
+				<button
+					type="button"
+					class="w-full cursor-pointer px-4 py-3 text-start text-sm text-accent-primary hover:bg-accent"
+					onmousedown={(event) => event.preventDefault()}
+					onclick={footerAction.run}>{footerAction.label}</button
+				>
 			{/if}
 		</div>
 	{/if}

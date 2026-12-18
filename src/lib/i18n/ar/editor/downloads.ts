@@ -33,14 +33,15 @@ export default {
 	nativeTimingHint: '★ يعني توقيت الآية الرسمي يمكن تحميله تلقائيا بعد التحميل.',
 	selectSurah: 'اختر سورة',
 	surah: 'سورة',
-	quaModeAudioSegments: 'الصوت + المقاطع',
+	quaModeAudioSegments: 'الصوت + الترجمة النصية',
+	quaTryAudioOnly: 'لم تجد ما تبحث عنه؟ جرّب «الصوت فقط».',
 	quaModeAudioOnly: 'الصوت فقط',
-	quaCalloutSegments: 'قام الإنسان بمراجعة الأجزاء المحسوبة مسبقًا باستخدام الطوابع الزمنية wbw.',
+	quaCalloutSegments: 'نصوص راجعها مختصون مع توقيت لكل كلمة.',
 	quaCalloutAudioOnly: 'قم بتنزيل الصوت لأكثر من 1000 قارئ من خوادم عبر الويب.',
 	quaContribute: 'ساعد في المساهمة بعدد أكبر من القراء',
 	pasteMediaUrlPlaceholder: 'الصق عنوان URL للوسائط العامة',
 	audioUnavailable: 'لا يتوفر تسجيل لهذه التلاوة والسورة.',
-	segmentsUnavailable: 'لا تتوفر مقاطع مضبوطة التوقيت لهذا التحديد.',
+	segmentsUnavailable: 'النصوص المتزامنة غير متاحة لهذا الاختيار.',
 	addAudioFailed: 'تعذّرت إضافة الصوت الذي تم تنزيله إلى المشروع.',
-	applyingSegments: 'جارٍ تطبيق المقاطع على المخطط الزمني…'
+	applyingSegments: 'جارٍ إضافة النصوص إلى المخطط الزمني…'
 } as const;

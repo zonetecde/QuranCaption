@@ -577,6 +577,16 @@
 	});
 
 	onMount(() => {
+		/** Libère la piste avant les gestes des autres panneaux.
+		 * @param {PointerEvent} event Appui dans la fenêtre.
+		 * @returns {void}
+		 */
+		function clearHeader(event: PointerEvent): void {
+			if (!selectedLane || !(event.target instanceof Element)) return;
+			if (event.target.closest('.track-left-part.selected')) return;
+			selectedLane = '';
+		}
+		window.addEventListener('pointerdown', clearHeader, true);
 		// Restitue le scroll
 		if (timelineTracksDiv) {
 			timelineTracksDiv.scrollLeft = timelineState().scrollX;
@@ -597,6 +607,7 @@
 		globalState.getVideoPreviewState.scrollTimelineToCursor = scrollTimelineToCursor;
 
 		return () => {
+			window.removeEventListener('pointerdown', clearHeader, true);
 			tracksResizeObserver?.disconnect();
 			tracksResizeObserver = null;
 		};
@@ -1134,8 +1145,13 @@
 									class:target={draft?.plan?.targetTrack === track && !lane.edition}
 									class:dim={lane.flags.hidden}
 									class:locked={lane.flags.locked}
-									onpointerdowncapture={() => {
-										if (track.type === TrackType.Subtitle) selectedLane = lane.key;
+									onpointerdowncapture={(event) => {
+										if (
+											lane.edition &&
+											event.target instanceof Element &&
+											event.target.closest('[data-edit-clip]')
+										)
+											selectedLane = lane.key;
 									}}
 									style:--lane-color={lane.edition
 										? laneIndex % 2

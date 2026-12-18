@@ -31,6 +31,7 @@
 	let searching = $state(false);
 	let grid = $state(false);
 	let filter = $state('');
+	const speech = $derived(globalState.currentProject?.kind === 'speech');
 	const assets = $derived(globalState.currentProject!.content.assets);
 	const filters = $derived([
 		['', $LL.common.all()],
@@ -298,7 +299,7 @@
 				bind:value={query}
 				placeholder={$workspaceMedia.search()}
 			/>
-			{#if display.compact}<button
+			{#if display.compact || speech}<button
 					class="icon-button"
 					title={$LL.common.selectAll()}
 					onclick={toggleAllAssets}><span class="material-icons-outlined">checklist</span></button
@@ -343,11 +344,15 @@
 			{#if !assets.length}
 				<div class="media-empty-state">
 					<span class="media-empty-icon material-icons-outlined">graphic_eq</span>
-					<p class="text-sm font-semibold text-primary">{emptyCopy.mediaEmptyTitle()}</p>
-					<p class="text-xs leading-relaxed text-thirdly">{emptyCopy.mediaEmptyDescription()}</p>
-					<button class="text-accent text-sm" onclick={() => openSource('recitation')}
-						>{emptyCopy.addRecitation()}</button
-					>
+					<p class="text-sm font-semibold text-primary">
+						{speech ? $LL.editor.dropFilesHere() : emptyCopy.mediaEmptyTitle()}
+					</p>
+					<p class="text-xs leading-relaxed text-thirdly">
+						{speech ? $LL.editor.supportMediaTypes() : emptyCopy.mediaEmptyDescription()}
+					</p>
+					{#if !speech}<button class="text-accent text-sm" onclick={() => openSource('recitation')}
+							>{emptyCopy.addRecitation()}</button
+						>{/if}
 				</div>
 			{:else}<p class="text-center text-sm text-thirdly p-4">
 					{$LL.editor.noStockMediaResults()}
@@ -360,18 +365,19 @@
 </div>
 <ContextMenu bind:this={menu}>
 	<Item onclick={addAssetButtonClick}><Icon name="FolderOpen" />{$workspaceMedia.files()}</Item>
-	<Item onclick={() => openSource('recitation')}
-		><Icon name="Mic" />{$workspaceMedia.recitation()}</Item
-	>
+	{#if !speech}<Item onclick={() => openSource('recitation')}
+			><Icon name="Mic" />{$workspaceMedia.recitation()}</Item
+		>{/if}
 	{#if capabilities.youtubeDownload}<Item onclick={() => openSource('link')}
 			><Icon name="Link2" />{$workspaceMedia.link()}</Item
 		>{/if}
-	<hr />
-	<Item onclick={toggleAllAssets} disabled={!assets.length}
-		><Icon name="Check" />{areAllAssetsSelected
-			? $LL.common.deselectAll()
-			: $workspaceMedia.projectFiles()}</Item
-	>
+	{#if !speech}
+		<hr />
+		<Item onclick={toggleAllAssets} disabled={!assets.length}
+			><Icon name="Check" />{areAllAssetsSelected
+				? $LL.common.deselectAll()
+				: $workspaceMedia.projectFiles()}</Item
+		>{/if}
 </ContextMenu>
 <ContextMenu bind:this={selectedTimelineContextMenu}>
 	<li class="pointer-events-none px-2 py-1 text-xs font-medium text-thirdly" role="presentation">

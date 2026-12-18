@@ -5,6 +5,7 @@ import type {
 	PredefinedSubtitleClip,
 	SubtitleClip
 } from '../timeline/clips/Clip.svelte';
+import { DEFAULT_VIDEO_TIMELINE_HEIGHT } from '$lib/constants/projectEditor';
 import { ProjectEditorTabs } from '../enums';
 import { SerializableBase } from '../serialization/SerializableBase';
 import type { MeaningExportRange } from '$lib/services/export/MeaningExportRangeService';
@@ -110,6 +111,8 @@ export class StylesEditorState extends SerializableBase {
  * État de la timeline dans l'éditeur de projet.
  */
 export class TimelineState extends SerializableBase {
+	videoTimelineHeight: number = $state(DEFAULT_VIDEO_TIMELINE_HEIGHT);
+
 	// Niveau de zoom de la timeline
 	zoom: number = $state(29.25);
 

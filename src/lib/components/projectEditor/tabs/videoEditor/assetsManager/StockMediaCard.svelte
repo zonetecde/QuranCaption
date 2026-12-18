@@ -27,6 +27,18 @@
 	let isHovering = $state(false);
 	let touchPreview = $state(false);
 	const previewing = $derived(isHovering || (display.touchControls && touchPreview));
+	// Les pins HLS exposent une piste vidéo MP4 fragmentée et, sur les anciens pins, un MP4 classique.
+	const previewSources = $derived.by(() => {
+		if (result.previewVideoUrl) return [result.previewVideoUrl];
+		if (result.source !== 'pinterest' || result.type !== 'video' || !result.downloadUrl) return [];
+		const url = result.downloadUrl;
+		if (!/\.m3u8(?:\?|$)/i.test(url)) return [url];
+		return [
+			url.replace(/\.m3u8(?=\?|$)/i, '_240w.cmfv'),
+			url.replace('/hls/', '/720p/').replace(/\.m3u8(?=\?|$)/i, '.mp4'),
+			url
+		];
+	});
 	let videoEl: HTMLVideoElement | undefined = $state();
 	const percent = $derived(
 		progress?.total && progress.total > 0
@@ -35,14 +47,10 @@
 	);
 
 	$effect(() => {
-		if (!videoEl) return;
-		if (previewing && result.previewVideoUrl) {
-			videoEl.currentTime = 0;
-			videoEl.play().catch(() => {});
-		} else if (!previewing && videoEl) {
-			videoEl.pause();
-			videoEl.currentTime = 0;
-		}
+		const video = videoEl;
+		if (!video) return;
+		video.play().catch(() => {});
+		return () => video.pause();
 	});
 
 	/**
@@ -57,29 +65,32 @@
 	}
 </script>
 
-<div class="relative group mb-[9px] break-inside-avoid">
+<div
+	class="relative group mb-[9px] break-inside-avoid"
+	onpointerenter={(event) => (isHovering = event.pointerType === 'mouse')}
+	onpointerleave={() => (isHovering = false)}
+>
 	<button
 		class="block w-full text-start rounded-lg bg-primary/30 overflow-hidden hover:border-[var(--accent-primary)]/50 transition-colors group"
 		type="button"
 		onclick={() => onDownload(result)}
 		disabled={isDownloading || downloadDisabled}
 		aria-busy={isDownloading}
-		onpointerenter={(event) => (isHovering = event.pointerType === 'mouse')}
-		onpointerleave={() => (isHovering = false)}
 	>
 		<div
 			class="relative bg-black overflow-hidden"
 			style:aspect-ratio={Math.max(0.7, Math.min(1.5, result.width / Math.max(1, result.height)))}
 		>
-			{#if result.previewVideoUrl && previewing}
+			{#if previewSources.length && previewing}
 				<video
 					bind:this={videoEl}
-					src={result.previewVideoUrl}
+					poster={result.thumbnailUrl || result.previewUrl}
 					muted
 					loop
 					playsinline
 					class="w-full h-full object-cover"
-				></video>
+					>{#each previewSources as src (src)}<source {src} />{/each}</video
+				>
 			{:else}
 				<img
 					src={result.thumbnailUrl || result.previewUrl}
@@ -89,16 +100,22 @@
 				/>
 			{/if}
 
-			{#if result.type === 'video'}
-				<div
-					class="absolute bottom-1 end-1 bg-black/70 text-white text-[10px] px-1 py-0.5 rounded flex items-center gap-1"
-				>
-					<span class="material-icons text-[10px]">videocam</span>
-					{#if result.duration}
-						<span>{formatDuration(result.duration)}</span>
-					{/if}
-				</div>
-			{/if}
+			<div
+				class="absolute bottom-1 inset-x-1 flex items-end justify-end gap-1 pointer-events-none text-white text-[10px]"
+			>
+				{#if isHovering && !isDownloading}
+					<div class="min-w-0 flex-1 rounded bg-black/70 px-1 py-0.5">
+						{#if result.authorName}<p class="truncate">{result.authorName}</p>{/if}
+						<p class="truncate">{result.width}×{result.height}</p>
+					</div>
+				{/if}
+				{#if result.type === 'video'}
+					<div class="flex shrink-0 items-center gap-1 rounded bg-black/70 px-1 py-0.5">
+						<span class="material-icons text-sm!">videocam</span>
+						{#if result.duration}<span>{formatDuration(result.duration)}</span>{/if}
+					</div>
+				{/if}
+			</div>
 
 			{#if isDownloading}
 				<div class="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -121,16 +138,6 @@
 				</div>
 			{/if}
 		</div>
-		<div
-			class="absolute inset-x-0 bottom-0 flex gap-1 p-1 bg-black/70 opacity-0 group-hover:opacity-100 pointer-events-none"
-		>
-			<p class="text-[10px] text-white truncate min-w-0">
-				{result.authorName}
-			</p>
-			<span class="text-[10px] text-white whitespace-nowrap shrink-0"
-				>{result.width}×{result.height}</span
-			>
-		</div>
 	</button>
 
 	<button
@@ -144,15 +151,18 @@
 		<span class="material-icons text-sm!">open_in_new</span>
 	</button>
 	<button
-		class="absolute bottom-1 start-1 bg-black/60 text-white rounded size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-		class:visible-action={display.touchControls || favorite}
+		class="absolute {display.touchControls
+			? 'bottom-1'
+			: 'top-1'} start-1 bg-black/60 text-white rounded size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+		class:visible-action={display.touchControls}
+		class:favorite
 		aria-pressed={favorite}
 		title={$transitionLabels.favorite()}
 		onclick={onFavorite}
 	>
 		<span class="material-icons text-sm!">{favorite ? 'bookmark' : 'bookmark_border'}</span>
 	</button>
-	{#if display.touchControls && result.previewVideoUrl}
+	{#if display.touchControls && previewSources.length}
 		<button
 			type="button"
 			class="absolute top-1 start-1 visible-action bg-black/65 text-white rounded"
@@ -166,6 +176,9 @@
 </div>
 
 <style>
+	.favorite {
+		opacity: 1;
+	}
 	.visible-action {
 		opacity: 1;
 		width: 36px;

@@ -43,6 +43,7 @@ export type ApplyPreloadOptions = Pick<AutoSegmentationOptions, 'padLeftMs' | 'p
 	 * ce décalage (`start_ms − audioStart`) réaligne les sous-titres sur l'audio.
 	 */
 	timeOffsetMs?: number;
+	audioTrackId?: number;
 	confirmOverwrite?: () => Promise<boolean>;
 };
 
@@ -73,14 +74,14 @@ async function applyPreloadSegmentsToProjectCore(
 	const isCurrent = projectTask(project);
 	const timeOffsetMs: number = options.timeOffsetMs ?? 0;
 
-	const audioInfo = getAutoSegmentationAudioInfo(project);
-	const audioClips = getAutoSegmentationAudioClips(project);
+	const audioInfo = getAutoSegmentationAudioInfo(project, 0, options.audioTrackId);
+	const audioClips = getAutoSegmentationAudioClips(project, 0, options.audioTrackId);
 	if (!audioInfo || audioClips.length === 0) {
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
 
 	// Re-timing audio en parallèle (point d'attente : apply).
-	const audioNormalizationPromise = normalizeAudioForProject(project);
+	const audioNormalizationPromise = normalizeAudioForProject(project, options.audioTrackId);
 
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (subtitleTrack.clips.length > 0) {
@@ -96,7 +97,7 @@ async function applyPreloadSegmentsToProjectCore(
 			parsed.response.segments ?? [],
 			options.padLeftMs ?? 0,
 			options.padRightMs ?? 0,
-			getAutoSegmentationAudioDurationS(project) || undefined
+			getAutoSegmentationAudioDurationS(project, 0, options.audioTrackId) || undefined
 		);
 		return await applySegmentationResponseToProject({
 			response: await normalizeRiwayahSegmentationResponse(parsed.response, audioInfo.riwayah),
@@ -114,6 +115,7 @@ async function applyPreloadSegmentsToProjectCore(
 			project,
 			isCurrent,
 			audioNormalizationPromise,
+			audioTrackId: options.audioTrackId,
 			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId]))
 		});
 	} catch (error) {

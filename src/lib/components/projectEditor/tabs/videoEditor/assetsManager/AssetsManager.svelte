@@ -33,7 +33,7 @@
 	let source = $state<Source>('stock');
 	let recitationLoaded = $state(false);
 	$effect(() => {
-		if (!compact && source === 'project') source = 'stock';
+		if (!tabs.includes(source)) source = 'stock';
 	});
 	let menu: ReturnType<typeof ContextMenu>;
 	const titles = $derived({
@@ -42,9 +42,13 @@
 		recitation: compact ? $workspaceMedia.shortRecitation() : $workspaceMedia.recitation(),
 		link: compact ? $workspaceMedia.shortLink() : $workspaceMedia.link()
 	});
+	const recitationProject = $derived(globalState.currentProject?.kind === 'recitation');
 	const tabs = $derived(
 		(Object.keys(titles) as Source[]).filter(
-			(key) => (key !== 'project' || compact) && (key !== 'link' || capabilities.youtubeDownload)
+			(key) =>
+				(key !== 'project' || compact) &&
+				(key !== 'recitation' || recitationProject) &&
+				(key !== 'link' || capabilities.youtubeDownload)
 		)
 	);
 	const context = $derived(!compact && (editable || inspector.layers));
@@ -115,9 +119,11 @@
 	<section hidden={source !== 'stock' || inspecting}>
 		<StockMediaLibrary active={visible && !inspecting && source === 'stock'} />
 	</section>
-	<section class="form" hidden={source !== 'recitation' || inspecting}>
-		{#if recitationLoaded}<DownloadFromQuranicUniversalAudioSection />{/if}
-	</section>
+	{#if recitationProject && recitationLoaded}
+		<section class="form" hidden={source !== 'recitation' || inspecting}>
+			<DownloadFromQuranicUniversalAudioSection />
+		</section>
+	{/if}
 	{#if capabilities.youtubeDownload}
 		<section class="form" hidden={source !== 'link' || inspecting}>
 			<DownloadFromYouTubeSection />

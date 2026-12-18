@@ -34,14 +34,15 @@ export default {
 	nativeTimingHint: '★ berarti timing ayat resmi bisa dimuat otomatis setelah unduhan selesai.',
 	selectSurah: 'Pilih Surah',
 	surah: 'Surah',
-	quaModeAudioSegments: 'Audio + segmen',
+	quaModeAudioSegments: 'Audio + takarir',
+	quaTryAudioOnly: 'Tidak menemukan yang Anda cari? Coba Audio saja.',
 	quaModeAudioOnly: 'Audio saja',
-	quaCalloutSegments: 'Segmen pra-hitung yang ditinjau manusia, dengan timestamp kata demi kata.',
+	quaCalloutSegments: 'Takarir yang ditinjau manusia dengan waktu per kata.',
 	quaCalloutAudioOnly: 'Unduh audio untuk 1000+ Qari dari berbagai server di seluruh web.',
 	quaContribute: 'Bantu tambahkan lebih banyak Qari',
 	pasteMediaUrlPlaceholder: 'Tempel URL media publik',
 	audioUnavailable: 'Audio tidak tersedia untuk bacaan dan surah ini.',
-	segmentsUnavailable: 'Tidak ada segmen yang telah diselaraskan untuk pilihan ini.',
+	segmentsUnavailable: 'Takarir tidak tersedia untuk pilihan ini.',
 	addAudioFailed: 'Audio yang diunduh tidak dapat ditambahkan ke proyek.',
-	applyingSegments: 'Menerapkan segmen ke linimasa…'
+	applyingSegments: 'Menambahkan takarir ke linimasa…'
 } as const;

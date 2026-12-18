@@ -1,3 +1,4 @@
+import { applyRecitationSubtitles } from '../tabs/videoEditor/assetsManager/insertMedia';
 import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
@@ -79,8 +80,8 @@ export function timelinePlacement(
 	const options = { capture: true, signal: controller.signal };
 	let cancel: (() => void) | undefined;
 
-	/** @param {TimelineEditPlan} plan Résultat affiché. @param {string} [edition] Piste saisie. @returns {Promise<void>} Insère le montage puis révèle la destination. */
-	async function commit(plan: TimelineEditPlan, edition?: string): Promise<void> {
+	/** @param {TimelineEditPlan} plan Résultat affiché. @param {string} [edition] Piste saisie. @param {Asset} [asset] Média déposé. @returns {Promise<void>} Insère le montage puis révèle la destination. */
+	async function commit(plan: TimelineEditPlan, edition?: string, asset?: Asset): Promise<void> {
 		const applied = await applyTimelineEdit(project, plan);
 		if (lifetime?.aborted || globalState.currentProject !== project) return;
 		if (!applied) {
@@ -105,6 +106,8 @@ export function timelinePlacement(
 				selectTimelineClip(lane, selected.id);
 			if (edition) textSelection(project).layer = edition;
 			else read().reveal(lane.id);
+			if (asset && selected && lane.type === TrackType.Audio)
+				await applyRecitationSubtitles(project, asset, selected.startTime, lane.id);
 		}
 		globalState.updateVideoPreviewUI();
 	}
@@ -130,7 +133,7 @@ export function timelinePlacement(
 		event.preventDefault();
 		event.stopPropagation();
 		const plan = planTimelineDrop(project, asset, view.cursorPosition);
-		if (plan) void commit(plan);
+		if (plan) void commit(plan, undefined, asset);
 	}
 
 	/** @param {PointerEvent} down Appui initial sur une occurrence ou dans le chutier. @returns {void} */
@@ -387,7 +390,7 @@ export function timelinePlacement(
 						point = event;
 						paint();
 					}
-					if (current?.plan && valid()) void commit(current.plan, edition);
+					if (current?.plan && valid()) void commit(current.plan, edition, asset);
 					else if (lastPane && valid() && !current?.plan && asset)
 						toast.error(get(touchTimeline).blocked());
 				}

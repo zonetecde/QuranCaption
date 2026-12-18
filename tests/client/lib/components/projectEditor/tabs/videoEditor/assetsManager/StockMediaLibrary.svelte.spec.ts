@@ -1,6 +1,7 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
+import StockMediaCard from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/StockMediaCard.svelte';
 import StockMediaLibrary from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/StockMediaLibrary.svelte';
 import type { StockMediaSource } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -91,9 +92,58 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 			'search_stock_media',
 			expect.objectContaining({
 				source,
+				query: source === 'pinterest' ? '' : 'mountain landscape',
 				page: 3,
 				pinterestBookmarks: source === 'pinterest' ? [null, 'after-2'] : undefined
 			})
 		);
 	}
 );
+
+it('previews Pinterest HLS on hover without downloading it and stops on leave', async () => {
+	loadLocale('en');
+	setLocale('en');
+	globalState.settings = new Settings();
+	const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+	const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+	const onDownload = vi.fn();
+	const ui = render(StockMediaCard, {
+		result: {
+			source: 'pinterest',
+			type: 'video',
+			id: 'pin',
+			downloadUrl: 'https://v1.pinimg.com/videos/mc/hls/sample.m3u8',
+			previewVideoUrl: '',
+			previewUrl: '',
+			thumbnailUrl: '',
+			pageUrl: '',
+			authorName: 'Example',
+			authorUrl: '',
+			width: 720,
+			height: 1280,
+			duration: 30
+		},
+		favorite: false,
+		onFavorite: vi.fn(),
+		onDownload
+	});
+	try {
+		const card = ui.container.firstElementChild!;
+		card.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await expect.poll(() => play.mock.calls.length).toBe(1);
+		expect(
+			[...card.querySelectorAll('video source')].map((item) => item.getAttribute('src'))
+		).toEqual([
+			'https://v1.pinimg.com/videos/mc/hls/sample_240w.cmfv',
+			'https://v1.pinimg.com/videos/mc/720p/sample.mp4',
+			'https://v1.pinimg.com/videos/mc/hls/sample.m3u8'
+		]);
+		card.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+		await expect.poll(() => card.querySelector('video')).toBeNull();
+		expect(pause).toHaveBeenCalled();
+		expect(onDownload).not.toHaveBeenCalled();
+	} finally {
+		play.mockRestore();
+		pause.mockRestore();
+	}
+});

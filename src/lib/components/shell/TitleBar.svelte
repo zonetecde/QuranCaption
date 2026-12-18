@@ -13,7 +13,10 @@
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { clearSelection } from '$lib/editor/selection/selection';
-	import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
+	import {
+		DEFAULT_PROJECT_EDITOR_LAYOUT,
+		DEFAULT_VIDEO_TIMELINE_HEIGHT
+	} from '$lib/constants/projectEditor';
 	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import UserSettings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import { macShortcuts } from '$lib/services/shortcuts/shortcutKeys';
@@ -318,6 +321,8 @@
 							globalState.settings!.persistentUiState.projectEditorLayout = {
 								...DEFAULT_PROJECT_EDITOR_LAYOUT
 							};
+							project.projectEditorState.timeline.videoTimelineHeight =
+								DEFAULT_VIDEO_TIMELINE_HEIGHT;
 							inspector.libraryOpen = true;
 							inspector.open = !display.compact;
 							menu = false;

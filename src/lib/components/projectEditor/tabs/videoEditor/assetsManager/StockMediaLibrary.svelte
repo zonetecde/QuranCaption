@@ -1,4 +1,5 @@
 <script lang="ts">
+	import './mediaSources.css';
 	import { importAsset } from './importAsset';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { invoke } from '@tauri-apps/api/core';
@@ -19,7 +20,6 @@
 		downloadFileWithProgress,
 		type DownloadProgress
 	} from '$lib/services/media/DownloadWithProgress';
-	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	let { active }: { active: boolean } = $props();
 	const lib = $derived(globalState.stockMediaLibrary);
@@ -114,7 +114,7 @@
 	 */
 	function fetchPage(page: number, apiKey: string): Promise<SearchResponse> {
 		const args = {
-			query: lib.searchQuery,
+			query: lib.searchQuery || (lib.source === 'pinterest' ? '' : 'mountain landscape'),
 			source: lib.source,
 			mediaType: lib.mediaType,
 			apiKey,
@@ -216,7 +216,7 @@
 	}
 
 	/**
-	 * Télécharge le média et ajoute les vidéos à la piste vidéo du projet courant.
+	 * Télécharge le média dans la bibliothèque du projet courant.
 	 * @param {StockMediaResult} result Média sélectionné.
 	 * @returns {Promise<void>} Promesse résolue après l'import.
 	 */
@@ -255,31 +255,8 @@
 			});
 			if (result.type === 'video') await prepared.ensureDurationLoaded();
 			if (globalState.currentProject !== project) return;
-			const importedAsset = ProjectHistoryManager.track('import stock media', () => {
-				const asset = importAsset(project.content, prepared);
-				if (asset && result.type === 'video') globalState.getVideoTrack.addAsset(asset);
-				return asset;
-			});
-
-			toast.success(get(LL).editor.downloadSuccessful());
-			if (importedAsset && sourceType === SourceType.Pinterest) {
-				const key = `pinterest-usage-disclaimer:${project.detail.id}`;
-				let showDisclaimer = true;
-				try {
-					showDisclaimer = localStorage.getItem(key) !== '1';
-					if (showDisclaimer) localStorage.setItem(key, '1');
-				} catch {
-					// Le toast reste disponible si le stockage local est indisponible.
-				}
-				if (showDisclaimer) {
-					toast(get(LL).editor.pinterestUsageDisclaimer(), {
-						icon: '⚠️',
-						position: 'bottom-left',
-						duration: 12000,
-						style: 'max-width: 420px; border: 1px solid #f59e0b; text-align: start;'
-					});
-				}
-			}
+			if (importAsset(project.content, prepared))
+				toast.success(get(LL).editor.downloadSuccessful());
 		} catch (e) {
 			toast.error(get(LL).editor.stockMediaDownloadError({ error: String(e) }));
 		} finally {
@@ -305,8 +282,7 @@
 		if (query === lib.searchQuery) return;
 		clearTimeout(searchDebounce);
 		searchDebounce = setTimeout(() => {
-			if (hasLoadedPopular && (query || (lib.source === 'pinterest' && lib.searchQuery)))
-				doSearch();
+			if (hasLoadedPopular) doSearch();
 		}, 400);
 		return () => clearTimeout(searchDebounce);
 	});
@@ -326,7 +302,7 @@
 		bind:this={scrollContainer}
 		onscroll={handleScroll}
 	>
-		<div class="sources">
+		<div class="media-sources">
 			{#each sources as source (source)}
 				<button aria-pressed={lib.source === source} onclick={() => setSource(source)}>
 					<b class={source}>{source === 'pinterest' ? '℗' : source === 'pexels' ? 'P' : 'px'}</b>
@@ -523,28 +499,6 @@
 </div>
 
 <style>
-	.sources {
-		display: flex;
-		padding: 3px;
-		gap: 2px;
-		border-radius: 7px;
-		background: var(--bg-primary);
-	}
-	.sources button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 5px;
-		height: 29px;
-		font-size: 13px;
-		border-radius: 5px;
-		flex: 1;
-		color: var(--text-secondary);
-	}
-	.sources button:is(:hover, [aria-pressed='true']) {
-		background: var(--bg-accent);
-		color: var(--text-primary);
-	}
 	b {
 		font-size: 12px;
 		line-height: 15px;
@@ -562,9 +516,6 @@
 	@container (width<300px) {
 		b {
 			display: none;
-		}
-		.sources button {
-			font-size: 12px;
 		}
 	}
 </style>

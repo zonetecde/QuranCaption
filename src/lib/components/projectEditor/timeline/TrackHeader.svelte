@@ -174,25 +174,21 @@
 				row.style.setProperty('--sizing', height + 'px');
 			},
 			end: () => {
-				// Enregistrer la répartition visible pour conserver les proportions après le geste.
-				const sizes = new Map(
-					Array.from(
-						row.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-lane]'),
-						(node) => [node.dataset.lane, node.offsetHeight]
-					)
-				);
+				// Exprimer la hauteur dans la même unité que les autres poids de la zone.
+				let pixels = 0;
+				let weight = 0;
+				for (const sibling of row.parentElement!.querySelectorAll<HTMLElement>(
+					':scope > [data-lane]'
+				)) {
+					if (sibling === row) continue;
+					const grow = Number(getComputedStyle(sibling).flexGrow);
+					if (!grow) continue;
+					pixels += sibling.getBoundingClientRect().height;
+					weight += grow;
+				}
+				const size = pixels ? (row.getBoundingClientRect().height * weight) / pixels : height;
 				resetSize();
-				getProjectSession(project).history.track('timeline track', () => {
-					for (const other of lanes) {
-						const size = sizes.get(other.key);
-						if (!size || (other !== lane && other.flags.collapsed)) continue;
-						const patch = { height: size, collapsed: false };
-						if (other.edition)
-							timeline.translations[other.edition.name] = { ...other.flags, ...patch };
-						else Object.assign(other.track, patch);
-					}
-				});
-				projectChanged(project, 'clips');
+				change({ height: size, collapsed: false });
 			}
 		});
 	}
@@ -235,7 +231,16 @@
 	oncontextmenu={open}
 	bind:this={header}
 >
-	<button class="title" title={laneName(lane)} onclick={() => select(lane.key)} ondblclick={rename}>
+	<button
+		class="title"
+		title={laneName(lane)}
+		aria-pressed={selected}
+		onclick={(event) => {
+			select(selected ? '' : lane.key);
+			if (selected) event.currentTarget.blur();
+		}}
+		ondblclick={rename}
+	>
 		{#if lane.edition && !compact}
 			<img
 				width="15"

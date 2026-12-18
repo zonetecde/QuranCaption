@@ -1,3 +1,4 @@
+import ModalManager from '$lib/components/modals/ModalManager';
 import TitleBar from '$lib/components/shell/TitleBar.svelte';
 import TitleBarTools from '$lib/components/shell/TitleBarTools.svelte';
 import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
@@ -917,7 +918,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	c.endTime = 3000;
 	a.duration = b.duration = c.duration = 1000;
 	state.timeline.zoom = 100;
-	globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight = 55;
+	state.timeline.videoTimelineHeight = 414;
 	const { container } = render(ProjectEditor);
 	container.style.height = 'calc(100vh - 40px)';
 	const history = getProjectSession(project).history;
@@ -1011,6 +1012,19 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	await userEvent.dblClick(side);
 	expect(row.offsetWidth).toBe(193);
 	const bottom = row.querySelector<HTMLButtonElement>('.size')!;
+	const title = row.querySelector<HTMLButtonElement>('.title')!;
+	await userEvent.click(title);
+	expect(title.ariaPressed).toBe('true');
+	await userEvent.click(title);
+	expect(title.ariaPressed).toBe('false');
+	await userEvent.click(title);
+	await userEvent.click(grip);
+	expect(title.ariaPressed).toBe('false');
+	const renameTrack = vi.spyOn(ModalManager, 'inputModal').mockResolvedValue('Recitation');
+	await userEvent.dblClick(title);
+	expect(renameTrack).toHaveBeenCalledOnce();
+	await vi.waitFor(() => expect(title.title).toBe('Recitation'));
+	renameTrack.mockRestore();
 	const originalHeight = row.offsetHeight;
 	await userEvent.dragAndDrop(bottom, row, { targetPosition: { x: 120, y: originalHeight - 18 } });
 	expect(row.offsetHeight).toBeLessThan(originalHeight);

@@ -1229,15 +1229,19 @@ type RootTranslation = {
 		 */
 		surah: string;
 		/**
-		 * A​u​d​i​o​ ​+​ ​s​e​g​m​e​n​t​s
+		 * A​u​d​i​o​ ​+​ ​s​u​b​t​i​t​l​e​s
 		 */
 		quaModeAudioSegments: string;
+		/**
+		 * C​a​n​’​t​ ​f​i​n​d​ ​w​h​a​t​ ​y​o​u​’​r​e​ ​l​o​o​k​i​n​g​ ​f​o​r​?​ ​T​r​y​ ​A​u​d​i​o​ ​o​n​l​y​.
+		 */
+		quaTryAudioOnly: string;
 		/**
 		 * A​u​d​i​o​ ​o​n​l​y
 		 */
 		quaModeAudioOnly: string;
 		/**
-		 * H​u​m​a​n​ ​r​e​v​i​e​w​e​d​ ​p​r​e​-​c​o​m​p​u​t​e​d​ ​s​e​g​m​e​n​t​s​ ​w​i​t​h​ ​w​b​w​ ​t​i​m​e​s​t​a​m​p​s​.
+		 * H​u​m​a​n​-​r​e​v​i​e​w​e​d​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​i​m​i​n​g​.
 		 */
 		quaCalloutSegments: string;
 		/**
@@ -1257,7 +1261,7 @@ type RootTranslation = {
 		 */
 		audioUnavailable: string;
 		/**
-		 * N​o​ ​p​r​e​-​a​l​i​g​n​e​d​ ​s​e​g​m​e​n​t​s​ ​a​r​e​ ​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​i​s​ ​s​e​l​e​c​t​i​o​n​.
+		 * S​u​b​t​i​t​l​e​s​ ​a​r​e​ ​u​n​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​i​s​ ​s​e​l​e​c​t​i​o​n​.
 		 */
 		segmentsUnavailable: string;
 		/**
@@ -1265,7 +1269,7 @@ type RootTranslation = {
 		 */
 		addAudioFailed: string;
 		/**
-		 * A​p​p​l​y​i​n​g​ ​s​e​g​m​e​n​t​s​ ​t​o​ ​t​h​e​ ​t​i​m​e​l​i​n​e​…
+		 * A​d​d​i​n​g​ ​s​u​b​t​i​t​l​e​s​ ​t​o​ ​t​h​e​ ​t​i​m​e​l​i​n​e​…
 		 */
 		applyingSegments: string;
 		/**
@@ -16065,15 +16069,19 @@ export type TranslationFunctions = {
 		 */
 		surah: () => LocalizedString;
 		/**
-		 * Audio + segments
+		 * Audio + subtitles
 		 */
 		quaModeAudioSegments: () => LocalizedString;
+		/**
+		 * Can’t find what you’re looking for? Try Audio only.
+		 */
+		quaTryAudioOnly: () => LocalizedString;
 		/**
 		 * Audio only
 		 */
 		quaModeAudioOnly: () => LocalizedString;
 		/**
-		 * Human reviewed pre-computed segments with wbw timestamps.
+		 * Human-reviewed subtitles with word-by-word timing.
 		 */
 		quaCalloutSegments: () => LocalizedString;
 		/**
@@ -16093,7 +16101,7 @@ export type TranslationFunctions = {
 		 */
 		audioUnavailable: () => LocalizedString;
 		/**
-		 * No pre-aligned segments are available for this selection.
+		 * Subtitles are unavailable for this selection.
 		 */
 		segmentsUnavailable: () => LocalizedString;
 		/**
@@ -16101,7 +16109,7 @@ export type TranslationFunctions = {
 		 */
 		addAudioFailed: () => LocalizedString;
 		/**
-		 * Applying segments to the timeline…
+		 * Adding subtitles to the timeline…
 		 */
 		applyingSegments: () => LocalizedString;
 		/**

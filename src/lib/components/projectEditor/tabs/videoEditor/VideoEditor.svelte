@@ -39,10 +39,11 @@
 	let expanded = $state(false);
 	let sources: ReturnType<typeof AssetsManager>;
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
+	const sizes = $derived(project.projectEditorState.timeline);
 	let height = $state(0);
 	const maxTimelineHeight = $derived(Math.max(150, height - 180));
 	const timelineHeight = $derived(
-		height ? Math.min(layout.videoTimelineHeight, maxTimelineHeight) : layout.videoTimelineHeight
+		height ? Math.min(sizes.videoTimelineHeight, maxTimelineHeight) : sizes.videoTimelineHeight
 	);
 	const upperHeight = $derived('calc(100% - ' + timelineHeight + 'px - 1px)');
 	const split = $derived(
@@ -174,16 +175,19 @@
 >
 	{#if !compact}
 		<section class="assets" hidden={!left} style:width={leftWidth + 'px'}>
-			<div class="min-h-0" style:height={upperHeight}>
+			<div
+				class="min-h-0"
+				style:height={'calc(' + (100 - layout.libraryHeightPercent) + '% - 1px)'}
+			>
 				<ProjectAssetSection openSource={(source) => sources.show(source)} />
 			</div>
 			<DiviseurRedimensionnable
 				orientation="horizontal"
-				bind:value={layout.videoTimelineHeight}
+				bind:value={layout.libraryHeightPercent}
 				reverse
-				displayedValue={timelineHeight}
-				min={150}
-				max={maxTimelineHeight}
+				unit="percent"
+				min={15}
+				max={75}
 				dataTestId="video-panel-height-resizer"
 			/>
 			<div class="min-h-0 flex-1 overflow-hidden" id="video-lower-panel">{@render library()}</div>
@@ -281,7 +285,8 @@
 		{:else}
 			<DiviseurRedimensionnable
 				orientation="horizontal"
-				bind:value={layout.videoTimelineHeight}
+				bind:value={sizes.videoTimelineHeight}
+				persist={false}
 				reverse
 				displayedValue={timelineHeight}
 				min={150}

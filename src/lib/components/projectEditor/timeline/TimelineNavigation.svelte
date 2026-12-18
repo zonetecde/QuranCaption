@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { canSplit } from '$lib/core/tracks';
+	import { holdHelp } from './timelineDrag';
 	import {
 		editTimelineAsset,
 		linkAction,
@@ -46,6 +48,8 @@
 		pinned = $bindable(false),
 		select,
 		center,
+		canCenter,
+		selectionRange,
 		transitionsEnabled = false,
 		zoomControls,
 		openLibrary
@@ -56,6 +60,8 @@
 		pinned?: boolean;
 		select: (key: string) => void;
 		center: () => void;
+		canCenter: boolean;
+		selectionRange: { startTime: number; endTime: number } | null;
 		transitionsEnabled?: boolean;
 		zoomControls?: Snippet;
 		openLibrary?: (texts: boolean) => void;
@@ -64,6 +70,8 @@
 	const timeline = $derived(project.content.timeline);
 	const view = $derived(project.projectEditorState.timeline);
 	const current = $derived(timeline.markers.find((m) => m.time === view.cursorPosition));
+	const rangeEnd = $derived(timeline.getLongestTrackDuration().ms);
+	const exportState = $derived(globalState.getExportState);
 	const selection = $derived(selectedClipIds().length > 0);
 	const link = $derived(linkAction());
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
@@ -121,6 +129,13 @@
 
 	/** @param {number} direction Sens de navigation. @returns {void} */
 	function point(direction: number): void {
+		const target = adjacentPoint(direction);
+		if (target !== undefined) seek(target);
+	}
+
+	/** @param {number} direction Sens de navigation.
+	 * @returns {number | undefined} Position accessible dans ce sens. */
+	function adjacentPoint(direction: number): number | undefined {
 		const cursor = view.cursorPosition;
 		let target = direction < 0 ? 0 : timeline.getPlaybackDuration().ms;
 		/** @param {number} time Bord de clip ou repère. @returns {void} */
@@ -135,7 +150,7 @@
 		for (const m of timeline.markers) consider(m.time);
 		consider(globalState.getExportState.videoStartTime);
 		consider(globalState.getExportState.videoEndTime);
-		if (direction < 0 || target !== timeline.getPlaybackDuration().ms) seek(target);
+		if (direction < 0 || target !== timeline.getPlaybackDuration().ms) return target;
 	}
 
 	/** @param {'i'|'o'|'clear'} edge Borne d’export à poser ou réinitialiser. @returns {void} */
@@ -241,6 +256,7 @@
 </script>
 
 <nav
+	onpointerdowncapture={holdHelp}
 	class="timeline-toolbar"
 	class:mobile={display.compact}
 	class:mobileVideo
@@ -325,7 +341,7 @@
 </nav>
 {#if mobileVideo}
 	<ContextMenu bind:this={more}>
-		<li class="navigation-actions">
+		<li class="navigation-actions" onpointerdowncapture={holdHelp}>
 			{@render navigationActions()}
 		</li>
 		{@const verses = globalState.getSubtitleClips}
@@ -384,21 +400,28 @@
 	>
 	<button
 		class="material-icons-outlined"
+		data-command="PREVIOUS_POINT"
+		disabled={display.compact && view.cursorPosition <= 0}
 		title={shortcutTitle($labels.previousPoint(), keys?.PREVIOUS_POINT.keys)}
 		onclick={() => point(-1)}>skip_previous</button
 	>
 	<button
 		class="time"
+		data-command="CENTER_PLAYHEAD"
+		disabled={display.compact && !canCenter}
 		title={shortcutTitle($labels.centerPlayhead(), centerKey?.keys)}
 		onclick={center}>{new Duration(view.cursorPosition).getFormattedTime(false, true)}</button
 	>
 	<button
 		class="material-icons-outlined"
+		data-command="NEXT_POINT"
+		disabled={display.compact && adjacentPoint(1) === undefined}
 		title={shortcutTitle($labels.nextPoint(), keys?.NEXT_POINT.keys)}
 		onclick={() => point(1)}>skip_next</button
 	>
 	<button
 		class="material-icons-outlined"
+		data-command="MARKER"
 		title={shortcutTitle($labels.marker(), keys?.MARKER.keys)}
 		class:on={!!current}
 		onclick={() => mark()}>bookmark_add</button
@@ -413,32 +436,51 @@
 	{/if}
 	<button
 		class="material-icons-outlined"
+		data-command="MARK_IN"
+		disabled={display.compact &&
+			(view.cursorPosition >= rangeEnd || view.cursorPosition === exportState.videoStartTime)}
 		title={shortcutTitle($labels.markIn(), keys?.MARK_IN.keys)}
 		onclick={() => range('i')}>first_page</button
 	>
 	<button
 		class="material-icons-outlined"
+		data-command="MARK_OUT"
+		disabled={display.compact &&
+			(view.cursorPosition <= 0 ||
+				view.cursorPosition > rangeEnd ||
+				view.cursorPosition === exportState.videoEndTime)}
 		title={shortcutTitle($labels.markOut(), keys?.MARK_OUT.keys)}
 		onclick={() => range('o')}>last_page</button
 	>
 	<button
 		class="material-icons-outlined"
+		data-command="CLEAR_RANGE"
+		disabled={display.compact &&
+			!exportState.videoStartTime &&
+			(!exportState.videoEndTime || exportState.videoEndTime === rangeEnd)}
 		title={shortcutTitle($labels.clearRange(), keys?.CLEAR_RANGE.keys)}
 		onclick={() => range('clear')}>deselect</button
 	>
 	{#if selection}
 		{#if display.compact}<button
 				class="material-icons-outlined"
+				data-command="SPLIT_SELECTION"
+				disabled={display.compact &&
+					(!selectionRange || !canSplit(selectionRange, view.cursorPosition))}
 				title={shortcutTitle($LL.editor.splitAtCursor(), keys?.SPLIT_SELECTION.keys)}
 				onclick={() => splitSelection()}>content_cut</button
 			>
 			<button
 				class="material-icons-outlined"
+				data-command="DUPLICATE"
+				disabled={display.compact && !selectionRange}
 				title={shortcutTitle($labels.duplicate(), keys?.DUPLICATE.keys)}
 				onclick={duplicate}>library_add</button
 			>
 		{/if}{#if link}<button
 				class="material-icons-outlined"
+				data-command="LINK"
+				disabled={display.compact && !selectionRange}
 				title={shortcutTitle($labels[link](), keys?.LINK.keys)}
 				onclick={toggleMediaLink}>{link === 'link' ? 'link' : 'link_off'}</button
 			>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { holdHelp } from '../timeline/timelineDrag';
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { moveCursorByFrame } from '../timeline/timelineActions';
@@ -7,6 +8,7 @@
 	import { toggleFullScreen } from './toggleFullScreen';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import toast from 'svelte-5-french-toast';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { actionLabel, actionDescription, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
@@ -152,6 +154,7 @@
 <div
 	dir="ltr"
 	class="bg-primary playback w-full flex items-center shrink-0"
+	onpointerdowncapture={holdHelp}
 	class:touch-controls={display.touchControls}
 	role="group"
 	aria-label={get(LL).editor.playbackControls()}
@@ -170,12 +173,15 @@
 		</button>
 		<button
 			class="step"
+			data-command="FRAME_BACKWARD"
+			disabled={display.compact && (isPlaying() || cursorMs() <= 1)}
 			title={$LL.settings.shortcutAction.FRAME_BACKWARD()}
 			onclick={() => moveCursorByFrame(-1)}><Icon name="StepBack" /></button
 		>
 		<button
 			type="button"
 			class="preview-control-btn play flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
+			data-command="PLAY_PAUSE"
 			onclick={togglePlayPause}
 			title={shortcutTitle($LL.settings.shortcutAction.PLAY_PAUSE(), keys?.PLAY_PAUSE.keys)}
 			aria-label={get(LL).settings.shortcutAction.PLAY_PAUSE()}
@@ -184,6 +190,8 @@
 		</button>
 		<button
 			class="step"
+			data-command="FRAME_FORWARD"
+			disabled={display.compact && (isPlaying() || cursorMs() >= durationMs())}
 			title={$LL.settings.shortcutAction.FRAME_FORWARD()}
 			onclick={() => moveCursorByFrame(1)}><Icon name="StepForward" /></button
 		>
@@ -217,6 +225,7 @@
 				class="preview-control-btn flex items-center justify-center w-6 h-7 rounded-full"
 				class:active={inspector.layers && inspector.open !== false}
 				aria-pressed={!!inspector.layers && inspector.open !== false}
+				data-command="TOGGLE_LAYERS"
 				aria-label={actionLabel('TOGGLE_LAYERS')}
 				title={shortcutTitle(actionLabel('TOGGLE_LAYERS'), keys?.TOGGLE_LAYERS.keys)}
 				onclick={toggleLayers}><span class="material-icons-outlined text-xl">layers</span></button
@@ -224,6 +233,7 @@
 		{/if}
 		<button
 			type="button"
+			data-help={$touchTimeline.previewSnapHelp()}
 			onclick={toggleSnapping}
 			class="preview-control-btn preview-control-btn-grid flex items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
 			class:active={snapping}
@@ -277,6 +287,7 @@
 			<button
 				class="preview-control-btn touch-none"
 				type="button"
+				data-command="INCREASE_SPEED"
 				aria-label={$LL.settings.shortcutAction.INCREASE_SPEED()}
 				onpointerdown={(event) => {
 					event.currentTarget.setPointerCapture(event.pointerId);
@@ -290,6 +301,7 @@
 		{/if}
 		<button
 			type="button"
+			data-command="TOGGLE_FULLSCREEN"
 			onclick={() => toggleFullScreen(globalState.getVideoPreviewState)}
 			class="preview-control-btn flex items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
 			title={shortcutTitle(
@@ -388,8 +400,7 @@
 		}
 		.playback .play {
 			border-radius: 50%;
-			color: var(--bg-primary);
-			background: var(--text-primary);
+			background: var(--bg-accent);
 			width: 36px;
 			height: 36px;
 		}
@@ -403,8 +414,8 @@
 		.times span {
 			display: inline;
 		}
-		.playback .play :global(svg) {
-			color: var(--bg-primary);
+		.playback button.play :global(svg) {
+			color: #fff;
 		}
 		.playback button {
 			height: 36px;
@@ -419,6 +430,9 @@
 		color: var(--text-primary);
 	}
 
+	.step:disabled {
+		opacity: 0.45;
+	}
 	.preview-control-btn-grid.active {
 		background-color: var(--bg-accent);
 		color: var(--text-primary);

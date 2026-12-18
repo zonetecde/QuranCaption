@@ -92,6 +92,12 @@ export default {
 		nextSubtitle: 'Next subtitle',
 		centerPlayhead: 'Center playhead',
 		multipleSelection: 'Multiple selection',
+		holdHint: 'Hold a button to see what it does.',
+		multipleHelp: 'Tap several clips to select them together. Tap a selected clip to deselect it.',
+		previewSnapHelp:
+			'Snap layers to the center and edges of the video or other layers as you drag them in the preview.',
+		transferHelp:
+			'Moving the boundary between two subtitles also moves the words it crosses. Both need word timings. For Quran recitations, both must belong to the same verse.',
 		transferWords: 'Move words with the boundary',
 		exactSplit: 'Split exactly at playhead',
 		addAtCursor: 'Add at playhead',

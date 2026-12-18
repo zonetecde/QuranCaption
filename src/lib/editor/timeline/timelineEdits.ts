@@ -1082,6 +1082,27 @@ export async function applyTimelineEdit(
 }
 
 /**
+ * Calcule une seule fois la plage commune aux clips sélectionnés et liés.
+ * @param {Project} project Projet actif.
+ * @param {readonly number[]} ids Sélection explicite.
+ * @returns {{startTime: number; endTime: number} | null} Intervalle modifiable ou sélection protégée.
+ */
+export function editableSelectionRange(project: Project, ids: readonly number[]) {
+	if (!ids.length) return null;
+	const entries = selectedClips(timelineEdit(project), ids);
+	if (!canEditClips(project, entries)) return null;
+	const affected = new Set(entries.map(({ clip }) => clip.id));
+	let startTime = 0;
+	let endTime = Infinity;
+	for (const entry of entries) {
+		if (entry.clip.audioClipId != null && affected.has(entry.clip.audioClipId)) continue;
+		startTime = Math.max(startTime, entry.startTime);
+		endTime = Math.min(endTime, entry.effectiveEnd);
+	}
+	return { startTime, endTime };
+}
+
+/**
  * Coupe une sélection au curseur, en conservant les liens de ses deux côtés.
  * @param {Project} project Projet à modifier.
  * @param {readonly number[]} ids Identifiants sélectionnés.

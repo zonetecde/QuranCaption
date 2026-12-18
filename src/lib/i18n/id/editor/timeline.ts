@@ -92,6 +92,13 @@ export default {
 		nextSubtitle: 'Takarir berikutnya',
 		centerPlayhead: 'Pusatkan kursor',
 		multipleSelection: 'Pilih beberapa',
+		holdHint: 'Tekan lama tombol untuk melihat fungsinya.',
+		multipleHelp:
+			'Ketuk beberapa klip untuk memilihnya bersama. Ketuk lagi klip yang dipilih untuk membatalkan pilihan.',
+		previewSnapHelp:
+			'Saat digeser di pratinjau, lapisan otomatis sejajar dengan tengah dan tepi video atau lapisan lain.',
+		transferHelp:
+			'Saat batas dua subtitel digeser, kata yang dilewati berpindah ke subtitel di sebelahnya. Keduanya memerlukan waktu per kata. Untuk tilawah, keduanya harus berasal dari ayat yang sama.',
 		transferWords: 'Geser kata bersama batas',
 		exactSplit: 'Potong tepat di kursor',
 		addAtCursor: 'Tambahkan di kursor',

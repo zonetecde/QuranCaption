@@ -342,6 +342,70 @@ test('loads only the settled media schedule when changing a transition duration'
 		]);
 });
 
+test('updates mobile quick actions for the playhead, selection and track lock', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(393, 873);
+		await expect.poll(() => display.compact).toBe(true);
+		const project = createProject();
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const track = project.content.timeline.getSubtitleTrack();
+		const audio = project.content.timeline.getFirstTrack(TrackType.Audio);
+		const view = project.projectEditorState.timeline;
+		view.cursorPosition = 1;
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		const scissors = container.querySelector<HTMLButtonElement>(
+			'[data-command="SPLIT_SELECTION"]'
+		)!;
+		expect(scissors.disabled).toBe(true);
+		const shortcut = container.querySelector<HTMLButtonElement>(
+			'.timeline-toolbar [data-command="SPLIT_SUBTITLE"]'
+		)!;
+		expect(shortcut.disabled).toBe(true);
+		const multiple = container.querySelector<HTMLButtonElement>(
+			'.timeline-toolbar [aria-label="Multiple selection"]'
+		)!;
+		multiple.click();
+		await tick();
+		expect(multiple.getAttribute('aria-pressed')).toBe('true');
+		multiple.click();
+		container.querySelector<HTMLButtonElement>('[aria-label="Quick actions"]')!.click();
+		await tick();
+		const dialog = container.querySelector('[role="dialog"]')!;
+		const split = dialog.querySelector<HTMLButtonElement>('[data-command="SPLIT_SUBTITLE"]')!;
+		const back = dialog.querySelector<HTMLButtonElement>('[data-command="MOVE_BACKWARD"]')!;
+		expect(split.disabled).toBe(true);
+		expect(back.disabled).toBe(true);
+		split.click();
+		expect(dialog.isConnected).toBe(true);
+		track.clips = [new SubtitleClip(0, 1000, 93, 1, 0, 1, 'Verse', [], true, true)];
+		selectTimelineClip(audio, audio.clips[0].id);
+		view.cursorPosition = 500;
+		await tick();
+		expect(scissors.disabled).toBe(false);
+		expect(split.disabled).toBe(false);
+		expect(shortcut.disabled).toBe(false);
+		expect(back.disabled).toBe(false);
+		track.locked = true;
+		audio.locked = true;
+		await tick();
+		expect(shortcut.disabled).toBe(true);
+		expect(split.disabled).toBe(true);
+		expect(scissors.disabled).toBe(true);
+		track.locked = false;
+		view.cursorPosition = 960;
+		await tick();
+		expect(split.disabled).toBe(true);
+		view.cursorPosition = 1200;
+		await tick();
+		expect(dialog.querySelector('[data-command="EDIT_SUBTITLE_AT_CURSOR"]:disabled')).toBeTruthy();
+		expect(dialog.querySelector('[data-command="PREVIOUS_SUBTITLE"]:enabled')).toBeTruthy();
+	} finally {
+		await page.viewport(...initial);
+	}
+});
+
 test('fits both mobile video toolbars without scrolling and keeps the timeline scrollable', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	try {
@@ -366,6 +430,16 @@ test('fits both mobile video toolbars without scrolling and keeps the timeline s
 			await tick();
 			const bars = container.querySelectorAll<HTMLElement>('.timeline-toolbar');
 			expect(bars).toHaveLength(2);
+			expect(bars[0].querySelector('.zoom input')).toBeNull();
+			expect(bars[0].querySelectorAll('.zoom button')).toHaveLength(2);
+			const audio = project.content.timeline.getFirstTrack(TrackType.Audio);
+			selectTimelineClip(audio, audio.clips[0].id);
+			await tick();
+			if (width < 400) expect(bars[0].querySelector('.asset-switch span')).toBeNull();
+			const row = bars[0].firstElementChild!;
+			expect(row.scrollWidth, String(width)).toBeLessThanOrEqual(row.clientWidth + 1);
+			selectTimelineClip(audio, null);
+			await tick();
 			for (const bar of bars) {
 				expect(bar.scrollWidth, String(width)).toBeLessThanOrEqual(bar.clientWidth + 1);
 				expect(bar.scrollHeight, String(width)).toBeLessThanOrEqual(bar.clientHeight + 1);

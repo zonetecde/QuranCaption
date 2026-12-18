@@ -11,7 +11,14 @@ export const workspaceMedia = derived(
 
 export type TimelineLabels = TranslationFunctions['editor']['touchTimeline'];
 
-export const touchTimeline = derived(LL, ({ editor }) => editor.touchTimeline);
+type TouchHelp = Record<
+	'holdHint' | 'multipleHelp' | 'previewSnapHelp' | 'transferHelp',
+	() => string
+>;
+export const touchTimeline = derived(
+	LL,
+	({ editor }) => editor.touchTimeline as TimelineLabels & TouchHelp
+);
 
 /**
  * Traduit la limite signalée par le compositeur en conservant les autres diagnostics.

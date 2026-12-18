@@ -177,6 +177,16 @@ export function openQuickEditorForSubtitleAtCursor(mode: QuickTimelineEditorMode
  * @returns {void}
  */
 export function handleQuickMergeAtCursor(timelineTracksDiv: HTMLElement | null): void {
+	quickMergeTarget(timelineTracksDiv)?.click();
+}
+
+/** Recherche la même séparation pour la disponibilité et l'exécution de la fusion.
+ * @param {HTMLElement | null} timelineTracksDiv Zone de pistes active.
+ * @returns {HTMLButtonElement | undefined} Contrôle de fusion accessible au curseur.
+ */
+export function quickMergeTarget(
+	timelineTracksDiv: HTMLElement | null
+): HTMLButtonElement | undefined {
 	if (!timelineTracksDiv) return;
 
 	const cursorPosition = globalState.getTimelineState.cursorPosition;
@@ -211,7 +221,7 @@ export function handleQuickMergeAtCursor(timelineTracksDiv: HTMLElement | null):
 		closestButton &&
 		Math.abs(closestPosition - cursorPosition) <= (currentClip.endTime - currentClip.startTime) / 2
 	) {
-		closestButton.click();
+		if (!closestButton.disabled) return closestButton;
 	}
 }
 

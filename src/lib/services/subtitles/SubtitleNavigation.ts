@@ -84,9 +84,20 @@ export function goToAdjacentSubtitleFromCursor(
 	project: Project,
 	direction: SubtitleNavigationDirection
 ): void {
+	const target = adjacentSubtitle(project, direction);
+	if (target) goToSubtitleClip(project, target);
+}
+
+/**
+ * Cherche la destination du bouton sans déplacer le curseur.
+ * @param {Project} project Document cible.
+ * @param {SubtitleNavigationDirection} direction Sens de navigation.
+ * @returns {TimedSubtitle | PredefinedSubtitleClip | null} Segment accessible.
+ */
+export function adjacentSubtitle(project: Project, direction: SubtitleNavigationDirection) {
 	const subtitleTrack = project.content.timeline.getSubtitleTrack();
 	const cursorPosition = project.projectEditorState.timeline.cursorPosition;
-	if (!subtitleTrack || subtitleTrack.clips.length === 0) return;
+	if (!subtitleTrack || subtitleTrack.clips.length === 0) return null;
 
 	const clipUnderCursor = subtitleTrack.getCurrentClip(cursorPosition);
 	let targetClip: TimedSubtitle | PredefinedSubtitleClip | null = null;
@@ -110,6 +121,5 @@ export function goToAdjacentSubtitleFromCursor(
 		targetClip = targetList[0] ?? null;
 	}
 
-	if (!targetClip) return;
-	goToSubtitleClip(project, targetClip);
+	return targetClip;
 }

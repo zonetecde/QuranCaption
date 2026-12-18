@@ -36,6 +36,7 @@
 	import {
 		clearTransitionSelection,
 		selectTimelineTransition,
+		selectedClipIds,
 		timelineAssetSelection
 	} from './timelineAssetClipboard.svelte';
 	import { touchTimeline as labels, transitionLabels } from '$lib/i18n/touchTimeline';
@@ -44,7 +45,11 @@
 	import ClipComponent from './track/Clip.svelte';
 	import CustomClipComponent from './track/CustomClip.svelte';
 	import SubtitleClipComponent from './track/SubtitleClip.svelte';
-	import { projectedTransitions, type TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
+	import {
+		editableSelectionRange,
+		projectedTransitions,
+		type TimelinePlacement
+	} from '$lib/editor/timeline/timelineEdits';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 	import { Duration } from '$lib/classes/timeline/Duration';
 	import { TrackType, ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
@@ -657,6 +662,15 @@
 	});
 
 	const cursorPixelPosition = $derived(position(timelineState().cursorPosition));
+	const selectionRange = $derived(
+		display.touchControls ? editableSelectionRange(project, selectedClipIds()) : null
+	);
+	const canCenter = $derived(
+		Math.abs(
+			Math.max(0, cursorPixelPosition - (tracksViewportWidth + headerWidth) / 2) -
+				timelineState().scrollX
+		) > 1
+	);
 	let lastPlaybackScroll: number | undefined;
 
 	$effect(() => {
@@ -857,23 +871,29 @@
 
 {#snippet zoomControls()}
 	<div class="zoom" class:video-zoom={display.compact && !!openMedia}>
-		<button title={$LL.editor.zoomOut()} onclick={() => adjustTimelineZoom(-1)}
-			><Icon name="Minus" size={16} /></button
+		<button
+			disabled={display.compact && timelineState().zoom <= 0.2}
+			title={$LL.editor.zoomOut()}
+			onclick={() => adjustTimelineZoom(-1)}><Icon name="Minus" size={16} /></button
 		>
-		<input
-			aria-label={$LL.editor.zoomIn()}
-			type="range"
-			min={Math.log(0.2)}
-			max={Math.log(100)}
-			step=".01"
-			value={Math.log(timelineState().zoom)}
-			oninput={(event) =>
-				adjustTimelineZoom(
-					(event.currentTarget.valueAsNumber - Math.log(timelineState().zoom)) / Math.log(1.25)
-				)}
-		/>
-		<button title={$LL.editor.zoomIn()} onclick={() => adjustTimelineZoom(1)}
-			><Icon name="Plus" size={16} /></button
+		{#if !display.compact}
+			<input
+				aria-label={$LL.editor.zoomIn()}
+				type="range"
+				min={Math.log(0.2)}
+				max={Math.log(100)}
+				step=".01"
+				value={Math.log(timelineState().zoom)}
+				oninput={(event) =>
+					adjustTimelineZoom(
+						(event.currentTarget.valueAsNumber - Math.log(timelineState().zoom)) / Math.log(1.25)
+					)}
+			/>
+		{/if}
+		<button
+			disabled={display.compact && timelineState().zoom >= 100}
+			title={$LL.editor.zoomIn()}
+			onclick={() => adjustTimelineZoom(1)}><Icon name="Plus" size={16} /></button
 		>
 	</div>
 {/snippet}
@@ -925,6 +945,8 @@
 		{#if display.touchControls}
 			<TimelineToolbar
 				tracks={timelineTracksDiv}
+				{canCenter}
+				{selectionRange}
 				{tools}
 				{mediaOpen}
 				{openMedia}
@@ -933,6 +955,8 @@
 			>
 		{/if}
 		<TimelineNavigation
+			{canCenter}
+			{selectionRange}
 			{openLibrary}
 			zoomControls={display.touchControls ? undefined : zoomControls}
 			bind:showWords
@@ -1531,28 +1555,14 @@
 		background: var(--bg-accent);
 	}
 	@media (width<64rem) {
-		.zoom input {
-			width: 72px;
-		}
 		.zoom button {
-			width: 35px;
+			width: clamp(29px, 9vw, 37px);
 			height: 38px;
 		}
 	}
 	.video-zoom {
-		flex: 1 1 151px;
-		min-width: 0;
-		max-width: 151px;
 		padding-inline: 3px;
 		border-left: 1px solid var(--border-color);
-	}
-	.video-zoom input {
-		flex: 1;
-		min-width: 22px;
-	}
-	.video-zoom button {
-		flex: 0 1 clamp(26px, 9vw, 37px);
-		min-width: 23px;
 	}
 	.time-marker {
 		position: absolute;

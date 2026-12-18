@@ -94,6 +94,13 @@ export default {
 		nextSubtitle: 'Sous-titre suivant',
 		centerPlayhead: 'Centrer le curseur',
 		multipleSelection: 'Sélection multiple',
+		holdHint: 'Maintiens un bouton pour voir à quoi il sert.',
+		multipleHelp:
+			'Touche plusieurs clips pour les sélectionner ensemble. Touche à nouveau un clip pour le désélectionner.',
+		previewSnapHelp:
+			'Quand tu déplaces un élément dans l’aperçu, il s’aligne sur le centre et les bords de la vidéo ou des autres éléments.',
+		transferHelp:
+			'Quand tu déplaces la limite entre deux sous-titres, les mots traversés passent de l’un à l’autre. Les mots doivent être horodatés. Pour le Coran, les deux sous-titres doivent appartenir au même verset.',
 		transferWords: 'Déplacer les mots avec la limite',
 		exactSplit: 'Scinder exactement au curseur',
 		addAtCursor: 'Ajouter au curseur',

@@ -1,3 +1,5 @@
+import toast from 'svelte-5-french-toast';
+import { actionDescription } from '$lib/i18n/shortcutKey';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { getContext, onDestroy } from 'svelte';
@@ -121,6 +123,58 @@ export function createTimelineDrag() {
 		// Un transfert de focus entre contrôles ne termine pas le glissement.
 		window.addEventListener('blur', () => finish(), { signal: listeners.signal });
 	};
+}
+
+let helpTimeout: ReturnType<typeof setTimeout>;
+
+/** Affiche l'aide d'une commande tactile sans activer le bouton au relâchement.
+ * @param {PointerEvent} down Appui initial sur la barre ou le panneau.
+ * @returns {void}
+ */
+export function holdHelp(down: PointerEvent): void {
+	if (down.pointerType !== 'touch' || !down.isPrimary || !(down.target instanceof Element)) return;
+	const button = down.target.closest<HTMLElement>('button, label[data-help]');
+	if (!button) return;
+	const session = new AbortController();
+	const options = { capture: true, signal: session.signal };
+	let shown = false;
+	const timer = setTimeout(() => {
+		if (!button.isConnected) return session.abort();
+		const command = button.dataset.command;
+		const help =
+			button.dataset.help ||
+			(command && actionDescription(command)) ||
+			button.title ||
+			button.getAttribute('aria-label') ||
+			button.innerText;
+		if (!help) return;
+		shown = true;
+		// La bibliothèque ne réarme pas son délai quand on réutilise le même identifiant.
+		clearTimeout(helpTimeout);
+		const id = toast(help, { id: 'editor-touch-help', duration: Infinity });
+		helpTimeout = setTimeout(() => toast.remove(id), 3000);
+	}, 450);
+	session.signal.onabort = () => clearTimeout(timer);
+	window.addEventListener(
+		'pointermove',
+		(event) => {
+			if (!shown && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 8)
+				session.abort();
+		},
+		options
+	);
+	window.addEventListener(
+		'pointerup',
+		() => {
+			if (shown) suppressTimelineClick();
+			session.abort();
+		},
+		options
+	);
+	window.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+	window.addEventListener('blur', () => session.abort(), { signal: session.signal });
+	for (const type of ['pointercancel', 'pointerdown'])
+		window.addEventListener(type, () => session.abort(), options);
 }
 
 /** Ignore le clic de compatibilité après édition, jusqu'à la prochaine interaction.

@@ -382,8 +382,20 @@
 	</div>
 {/snippet}
 <ContextMenu bind:this={formats}>
-	{#each ratios as [w, h] (w + ':' + h)}<Item onclick={() => changeRatio(w, h)}>{w}:{h}</Item
-		>{/each}
+	{#each ratios as [w, h] (w + ':' + h)}
+		<Item onclick={() => changeRatio(w, h)}>
+			{#if display.compact}
+				<span class="inline-grid size-5 place-items-center" aria-hidden="true">
+					<span
+						class="rounded-sm border-2 border-current"
+						style:width={(18 * w) / Math.max(w, h) + 'px'}
+						style:height={(18 * h) / Math.max(w, h) + 'px'}
+					></span>
+				</span>
+			{/if}
+			{w}:{h}
+		</Item>
+	{/each}
 </ContextMenu>
 <section
 	dir="ltr"

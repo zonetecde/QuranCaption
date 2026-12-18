@@ -470,6 +470,22 @@ type RootTranslation = {
 			 */
 			multipleSelection: string;
 			/**
+			 * H​o​l​d​ ​a​ ​b​u​t​t​o​n​ ​t​o​ ​s​e​e​ ​w​h​a​t​ ​i​t​ ​d​o​e​s​.
+			 */
+			holdHint: string;
+			/**
+			 * T​a​p​ ​s​e​v​e​r​a​l​ ​c​l​i​p​s​ ​t​o​ ​s​e​l​e​c​t​ ​t​h​e​m​ ​t​o​g​e​t​h​e​r​.​ ​T​a​p​ ​a​ ​s​e​l​e​c​t​e​d​ ​c​l​i​p​ ​t​o​ ​d​e​s​e​l​e​c​t​ ​i​t​.
+			 */
+			multipleHelp: string;
+			/**
+			 * S​n​a​p​ ​l​a​y​e​r​s​ ​t​o​ ​t​h​e​ ​c​e​n​t​e​r​ ​a​n​d​ ​e​d​g​e​s​ ​o​f​ ​t​h​e​ ​v​i​d​e​o​ ​o​r​ ​o​t​h​e​r​ ​l​a​y​e​r​s​ ​a​s​ ​y​o​u​ ​d​r​a​g​ ​t​h​e​m​ ​i​n​ ​t​h​e​ ​p​r​e​v​i​e​w​.
+			 */
+			previewSnapHelp: string;
+			/**
+			 * M​o​v​i​n​g​ ​t​h​e​ ​b​o​u​n​d​a​r​y​ ​b​e​t​w​e​e​n​ ​t​w​o​ ​s​u​b​t​i​t​l​e​s​ ​a​l​s​o​ ​m​o​v​e​s​ ​t​h​e​ ​w​o​r​d​s​ ​i​t​ ​c​r​o​s​s​e​s​.​ ​B​o​t​h​ ​n​e​e​d​ ​w​o​r​d​ ​t​i​m​i​n​g​s​.​ ​F​o​r​ ​Q​u​r​a​n​ ​r​e​c​i​t​a​t​i​o​n​s​,​ ​b​o​t​h​ ​m​u​s​t​ ​b​e​l​o​n​g​ ​t​o​ ​t​h​e​ ​s​a​m​e​ ​v​e​r​s​e​.
+			 */
+			transferHelp: string;
+			/**
 			 * M​o​v​e​ ​w​o​r​d​s​ ​w​i​t​h​ ​t​h​e​ ​b​o​u​n​d​a​r​y
 			 */
 			transferWords: string;
@@ -15178,6 +15194,22 @@ export type TranslationFunctions = {
 			 * Multiple selection
 			 */
 			multipleSelection: () => LocalizedString;
+			/**
+			 * Hold a button to see what it does.
+			 */
+			holdHint: () => LocalizedString;
+			/**
+			 * Tap several clips to select them together. Tap a selected clip to deselect it.
+			 */
+			multipleHelp: () => LocalizedString;
+			/**
+			 * Snap layers to the center and edges of the video or other layers as you drag them in the preview.
+			 */
+			previewSnapHelp: () => LocalizedString;
+			/**
+			 * Moving the boundary between two subtitles also moves the words it crosses. Both need word timings. For Quran recitations, both must belong to the same verse.
+			 */
+			transferHelp: () => LocalizedString;
 			/**
 			 * Move words with the boundary
 			 */

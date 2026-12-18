@@ -48,6 +48,10 @@ jobs:
         name: Android x86_64 inference on 16 KiB pages
         run: |
           sudo setfacl -m "u:$USER:rw" /dev/kvm
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
           bash scripts/qrtt/emulator.sh
       - if: matrix.platform != 'android'
         run: |

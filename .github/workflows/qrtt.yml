@@ -70,6 +70,7 @@ jobs:
           cp engine/* package/
           rustc --edition 2021 scripts/qrtt/launch.rs --out-dir engine
           node scripts/qrtt/test.mjs
+          node scripts/qrtt/test.mjs --published
       - uses: actions/upload-artifact@v4
         with:
           name: qrtt-${{ matrix.platform }}

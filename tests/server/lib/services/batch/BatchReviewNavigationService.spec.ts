@@ -47,7 +47,7 @@ import { type Project } from '$lib/classes/project/Project';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
-import tutorial from '../../../../../static/tutorial/1774428451900961.json';
+import tutorial from '../../../../fixtures/projects/1774428451900961.json';
 import { openProject } from '$lib/editor/session/openProject';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';

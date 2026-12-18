@@ -26,6 +26,7 @@ import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistr
 import { Quran } from '$lib/classes/quran/Quran';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
+import tutorial from '../../../../fixtures/projects/1774428451900961.json?raw';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
@@ -134,7 +135,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await page.viewport(1100, 700);
 	await prepareEditor();
 	await QPCFontProvider.loadLayout('2');
-	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	const project = decodeProject(JSON.parse(tutorial));
 	globalState.currentProject = project;
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
 	project.projectEditorState.timeline.cursorPosition = 1410;
@@ -398,7 +399,7 @@ it('keeps the dragged interval and uses the visual merge only on its target', as
 	await page.viewport(1100, 700);
 	await prepareEditor();
 	await QPCFontProvider.loadLayout('2');
-	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	const project = decodeProject(JSON.parse(tutorial));
 	globalState.currentProject = project;
 	const state = project.projectEditorState;
 	state.currentTab = ProjectEditorTabs.Animations;
@@ -447,7 +448,7 @@ it('keeps the dragged interval and uses the visual merge only on its target', as
 it('lets the video frame run independently of the overlay in Elements', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();
-	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	const project = decodeProject(JSON.parse(tutorial));
 	globalState.currentProject = project;
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
 	selectPreviewLayer(project, 'arabic', 1410);
@@ -480,7 +481,7 @@ it('shares the layer stack across desktop workspaces and keeps hidden entries ac
 	await page.viewport(1200, 780);
 	await prepareEditor();
 	await QPCFontProvider.loadLayout('2');
-	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	const project = decodeProject(JSON.parse(tutorial));
 	globalState.currentProject = project;
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
 	selectPreviewLayer(project, 'arabic', 1410);
@@ -571,8 +572,7 @@ it('shares the layer stack across desktop workspaces and keeps hidden entries ac
 it('edits one V4 project across six tabs, reopens it and exports Arabic and translated SRT', async () => {
 	await page.viewport(1440, 900);
 	const output = await prepareEditor();
-	const tutorial = await fetch('/tutorial/1774428451900961.json');
-	const project = decodeProject(await tutorial.json());
+	const project = decodeProject(JSON.parse(tutorial));
 	globalState.currentProject = project;
 	project.projectEditorState.export.selectedChoice = 'subtitles';
 	const session = getProjectSession(project);
@@ -867,9 +867,7 @@ it.each([
 		expect(srt).toContain('Opening a quotation');
 		expect(srt).toContain('In the name');
 		expect(srt).not.toContain('{{');
-		globalState.currentProject = decodeProject(
-			await (await fetch('/tutorial/1774428451900961.json')).json()
-		);
+		globalState.currentProject = decodeProject(JSON.parse(tutorial));
 		expect(globalState.currentProject.kind).toBe('recitation');
 		expect(globalState.getSubtitleClips[0]).toBeInstanceOf(SubtitleClip);
 		expect(
@@ -886,7 +884,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	await page.viewport(1440, 960);
 	await prepareEditor();
 	await QPCFontProvider.loadLayout('2');
-	const data = await (await fetch('/tutorial/1774428451900961.json')).json();
+	const data = JSON.parse(tutorial);
 	const catalog = data.content.projectTranslation;
 	const [en] = catalog.addedTranslationEditions;
 	const fr = 'qc-fr-hamidullah';
@@ -1165,7 +1163,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 it('imports a sparse SRT in the chosen language and keeps the flag after reopening', async () => {
 	await page.viewport(1280, 800);
 	await prepareEditor();
-	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	const project = decodeProject(JSON.parse(tutorial));
 	globalState.currentProject = project;
 	const track = project.content.timeline.getRecitationTrack();
 	track.clips = [
@@ -1222,7 +1220,7 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	await page.viewport(1440, 900);
 	await prepareEditor();
 	await QPCFontProvider.loadLayout('2');
-	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	const project = decodeProject(JSON.parse(tutorial));
 	globalState.currentProject = project;
 	const state = project.projectEditorState;
 	state.currentTab = ProjectEditorTabs.SubtitlesEditor;

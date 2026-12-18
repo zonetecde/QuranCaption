@@ -38,7 +38,7 @@ import {
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { locales } from '$lib/i18n/i18n-util';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import tutorial from '../../../../../static/tutorial/1774428451900961.json';
+import tutorial from '../../../../fixtures/projects/1774428451900961.json';
 
 beforeAll(() => initializeClassRegistry());
 

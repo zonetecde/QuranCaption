@@ -44,7 +44,7 @@ import { ayahRanges, nativeCaptions } from '$lib/render/nativeCaptions';
 import { generateSubtitles } from '$lib/services/export/subtitleContent';
 import { nativeMedia } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
-import tutorial from '../../../../../static/tutorial/1774428451900961.json';
+import tutorial from '../../../../fixtures/projects/1774428451900961.json';
 
 const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock('@tauri-apps/plugin-fs', async (load) => ({

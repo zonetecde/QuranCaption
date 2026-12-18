@@ -13,7 +13,7 @@ import {
 	splitSubtitleClipLocally,
 	subdivideLongSubtitleSegments
 } from '$lib/services/segmentation/split';
-import tutorial from '../../../../../static/tutorial/1774428451900961.json';
+import tutorial from '../../../../fixtures/projects/1774428451900961.json';
 
 afterEach(() => {
 	globalState.currentProject = null;

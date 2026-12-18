@@ -39,6 +39,11 @@ jobs:
       - if: matrix.platform == 'android'
         working-directory: qrtt
         run: bash ../scripts/qrtt/android.sh
+      - if: matrix.platform == 'android'
+        name: Android x86_64 inference on 16 KiB pages
+        run: |
+          sudo setfacl -m "u:$USER:rw" /dev/kvm
+          bash scripts/qrtt/emulator.sh
       - if: matrix.platform != 'android'
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then export CFLAGS="/O2 /fp:fast"; fi

@@ -19,6 +19,7 @@ for (const { name, asset, sha256, size } of published ? resources[platform] : re
     assert.equal(file.length, size);
     assert.equal(createHash('sha256').update(file).digest('hex'), sha256);
 }
+if (process.argv.includes('--data-only')) process.exit(0);
 chmodSync(exe, 0o700);
 if (published && !windows) {
     for (const file of [exe, 'libonnxruntime.dylib']) execFileSync('codesign', ['--verify', '--strict', file]);

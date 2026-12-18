@@ -3,10 +3,15 @@
 set -euo pipefail
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 image="system-images;android-35;google_apis_ps16k;x86_64"
-"$sdk/sdkmanager" --install emulator "$image"
-echo no | "$sdk/avdmanager" create avd --name qrtt --package "$image"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+mkdir -p "$ANDROID_AVD_HOME"
+"$sdk/sdkmanager" --install emulator platform-tools "$image"
+adb start-server
+echo no | "$sdk/avdmanager" create avd --force --name qrtt --package "$image"
+"$ANDROID_HOME/emulator/emulator" -list-avds | grep qrtt
 "$ANDROID_HOME/emulator/emulator" -avd qrtt -no-window -no-audio -no-snapshot -gpu swiftshader_indirect >emulator.log 2>&1 &
-trap 'adb emu kill || tail -50 emulator.log' EXIT
+trap 'tail -20 emulator.log; adb emu kill || true' EXIT
 bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 mkdir engine
 node scripts/qrtt/test.mjs --data-only

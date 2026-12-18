@@ -165,7 +165,6 @@ export default class Settings extends SerializableBase {
 		videoExportFolder: '',
 		wbwTranslationLanguage: 'en' as WbwTranslationLanguageCode,
 		styleLibraryDeviceId: '',
-		showTimelineWheelHints: true,
 		showAntiCollisionNotice: true,
 		subtitlesPlaybackControlsCollapsed: false,
 		projectEditorLayout: { ...DEFAULT_PROJECT_EDITOR_LAYOUT } as ProjectEditorLayout,
@@ -173,13 +172,11 @@ export default class Settings extends SerializableBase {
 		hideReflectionPromptAfterExport: false,
 		themeIntensity: 100,
 		dimmedModalBackdrop: false,
-		hasSeenTour: false,
 		editorPanelScalePercent: -15,
 		comfortableEditor: false,
 		stockFavorites:
 			[] as import('$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes').StockMediaResult[],
 		hasSelectedLanguage: false,
-		showFirstVideoGuide: true,
 		language: baseLocale,
 		theme: 'default' as
 			| 'default'
@@ -453,15 +450,6 @@ export default class Settings extends SerializableBase {
 				arabicTextFormat: 'Plain',
 				customFileName: ''
 			};
-			shouldSave = true;
-		}
-		if (typeof settings.persistentUiState.showFirstVideoGuide !== 'boolean') {
-			settings.persistentUiState.showFirstVideoGuide = true;
-			shouldSave = true;
-		}
-
-		if (typeof settings.persistentUiState.showTimelineWheelHints !== 'boolean') {
-			settings.persistentUiState.showTimelineWheelHints = true;
 			shouldSave = true;
 		}
 		if (typeof settings.persistentUiState.previewSnapping !== 'boolean') {

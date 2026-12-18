@@ -100,7 +100,7 @@
 	class="w-full min-w-0 flex gap-3 items-center px-3 bg-secondary border border-color rounded-lg py-2"
 >
 	{#if !compact}<div class="flex shrink-0 gap-2 items-center">
-			<div class="flex gap-2 items-center group relative" data-tour-id="subtitles-help-button">
+			<div class="subtitle-help flex gap-2 items-center group relative">
 				<span class="material-icons text-2xl!">help</span>
 				<div
 					class="group transition-opacity text-sm text-[var(--text-secondary)] absolute top-4.5 start-3.5 bg-primary px-3 w-[400px] py-3 border-2 border-[var(--border-color)]/90 rounded-lg max-h-[400px] overflow-auto z-[950] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
@@ -110,7 +110,6 @@
 						class="btn-accent flex w-full items-center justify-center gap-2 rounded-lg border border-color bg-accent px-4 py-3 text-sm font-semibold text-primary transition-colors hover:border-accent-primary"
 						class:border-accent-primary={controlHelpOpen}
 						aria-pressed={controlHelpOpen}
-						data-tour-id="subtitles-command-help-toggle"
 						onclick={() => onHelpChange(!controlHelpOpen)}
 					>
 						<span class="material-icons text-lg!">

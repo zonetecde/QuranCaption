@@ -41,7 +41,6 @@ export default {
 	aboutDescription:
 		'Quran Caption adalah aplikasi desktop yang mengubah bacaan Quran menjadi video bercaption yang indah. Aplikasi ini menggabungkan pemrosesan audio dengan teks Quran untuk membuat video takarir berkualitas profesional untuk dibagikan, dipelajari, dan dakwah.',
 	versionLabel: 'Versi {version}',
-	restartTutorial: 'Mulai ulang tutorial',
 	defaultValues: 'Nilai bawaan',
 	defaultValuesDescription:
 		'Pilih nilai yang digunakan otomatis saat suatu kolom dibiarkan kosong.',

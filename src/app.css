@@ -1216,9 +1216,6 @@ select {
 	scrollbar-color: #3a4656 transparent;
 	scrollbar-width: thin;
 }
-.editor-shell [data-tour-id='assets-manager'] {
-	min-height: 0;
-}
 @media (width < 64rem) {
 	.editor-shell {
 		--panel-pad: 14px;

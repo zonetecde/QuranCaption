@@ -10,7 +10,6 @@ import translationReview from './editor/translationReview';
 import assistants from './editor/assistants';
 import segmentation from './editor/segmentation';
 import engines from './editor/engines';
-import guide from './editor/guide';
 import split from './editor/split';
 import wordTiming from './editor/wordTiming';
 import wordStyles from './editor/wordStyles';
@@ -44,7 +43,6 @@ export default {
 	...assistants,
 	...segmentation,
 	...engines,
-	...guide,
 	...split,
 	...wordTiming,
 	...wordStyles,

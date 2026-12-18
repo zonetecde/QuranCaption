@@ -117,10 +117,7 @@
 	class:studio={!display.compact}
 	class="space-y-2.5 max-lg:space-y-1.5 border-b border-color bg-[var(--bg-primary)]/45 px-3 pb-3"
 >
-	{#if display.compact}<div
-			data-tour-id="style-subtabs"
-			class="grid grid-cols-3 gap-1.5 max-lg:[&>button]:min-h-10"
-		>
+	{#if display.compact}<div class="grid grid-cols-3 gap-1.5 max-lg:[&>button]:min-h-10">
 			{#each ['global', 'arabic', 'translation'] as selection (selection)}
 				<button
 					type="button"

@@ -136,7 +136,6 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await QPCFontProvider.loadLayout('2');
 	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
 	globalState.currentProject = project;
-	project.projectEditorState.onboardingGuideDismissed = true;
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
 	project.projectEditorState.timeline.cursorPosition = 1410;
 	selectPreviewLayer(project, 'arabic', 1410);
@@ -145,7 +144,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	editor.container.style.height = 'calc(100vh - 40px)';
 	render(TitleBar);
 	const tabs = document.querySelectorAll<HTMLButtonElement>(
-		'nav[data-tauri-drag-region] button, [data-tour-id=nav-tab-export]'
+		'nav[data-tauri-drag-region] button, button.export'
 	);
 	tabs[4].click();
 	await tick();
@@ -402,7 +401,6 @@ it('keeps the dragged interval and uses the visual merge only on its target', as
 	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
 	globalState.currentProject = project;
 	const state = project.projectEditorState;
-	state.onboardingGuideDismissed = true;
 	state.currentTab = ProjectEditorTabs.Animations;
 	const [first, second] = project.content.timeline.getRecitationTrack().clips as SubtitleClip[];
 	first.startTime = 0;
@@ -451,7 +449,6 @@ it('lets the video frame run independently of the overlay in Elements', async ()
 	await prepareEditor();
 	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
 	globalState.currentProject = project;
-	project.projectEditorState.onboardingGuideDismissed = true;
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
 	selectPreviewLayer(project, 'arabic', 1410);
 	const { container } = render(ProjectEditor);
@@ -485,7 +482,6 @@ it('shares the layer stack across desktop workspaces and keeps hidden entries ac
 	await QPCFontProvider.loadLayout('2');
 	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
 	globalState.currentProject = project;
-	project.projectEditorState.onboardingGuideDismissed = true;
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
 	selectPreviewLayer(project, 'arabic', 1410);
 	const { container } = render(ProjectEditor);
@@ -578,7 +574,6 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 	const tutorial = await fetch('/tutorial/1774428451900961.json');
 	const project = decodeProject(await tutorial.json());
 	globalState.currentProject = project;
-	project.projectEditorState.onboardingGuideDismissed = true;
 	project.projectEditorState.export.selectedChoice = 'subtitles';
 	const session = getProjectSession(project);
 	const created = await ProjectService.createEmptyProject({ name: 'New project', reciter: 'Test' });
@@ -593,7 +588,7 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 	const editor = render(ProjectEditor);
 	render(TitleBar);
 	const buttons = document.querySelectorAll<HTMLButtonElement>(
-		'nav[data-tauri-drag-region] button, [data-tour-id=nav-tab-export]'
+		'nav[data-tauri-drag-region] button, button.export'
 	);
 	expect(document.querySelectorAll('nav[data-tauri-drag-region] button')).toHaveLength(5);
 	expect(buttons.length).toBe(6);
@@ -797,7 +792,7 @@ it.each([
 			expect(inspector.textContent).toContain(((clip.endTime - clip.startTime) / 1000).toFixed(2));
 			expect(inspector.querySelector('[data-field="wholeAyah"]')).toBeNull();
 		}
-		document.querySelector<HTMLButtonElement>('[data-tour-id=nav-tab-export]')!.click();
+		document.querySelector<HTMLButtonElement>('button.export')!.click();
 		await tick();
 		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(
 			ProjectEditorTabs.Export
@@ -908,7 +903,6 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	const project = decodeProject(data);
 	globalState.currentProject = project;
 	const state = project.projectEditorState;
-	state.onboardingGuideDismissed = true;
 	state.currentTab = ProjectEditorTabs.VideoEditor;
 	const track = project.content.timeline.getRecitationTrack();
 	const [a, b, c] = track.clips as SubtitleClip[];
@@ -1178,7 +1172,6 @@ it('imports a sparse SRT in the chosen language and keeps the flag after reopeni
 		new SubtitleClip(0, 4000, 1, 1, 0, 1, 'A', [], false, false),
 		new SubtitleClip(4000, 5000, 1, 1, 2, 3, 'B', [], false, true)
 	];
-	project.projectEditorState.onboardingGuideDismissed = true;
 	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
 	const filename = 'passage.srt';
 	disk.set(filename, '1\n00:00:04,000 --> 00:00:05,000\nextrait');
@@ -1232,7 +1225,6 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
 	globalState.currentProject = project;
 	const state = project.projectEditorState;
-	state.onboardingGuideDismissed = true;
 	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
 	const track = project.content.timeline.getRecitationTrack();
 	track.clips = [];

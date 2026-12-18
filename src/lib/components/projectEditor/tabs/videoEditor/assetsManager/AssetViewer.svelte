@@ -393,7 +393,6 @@
 		</button>
 		<div class="insert relative flex shrink-0">
 			<button
-				data-tour-id="asset-timeline-actions"
 				class="icon-button"
 				type="button"
 				aria-label={get(LL).editor.addToTimeline()}

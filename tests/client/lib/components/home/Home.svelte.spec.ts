@@ -17,7 +17,6 @@ afterEach(() => {
 
 test('shows local projects while updates and batches are still pending after a reload', async () => {
 	globalState.settings = new Settings();
-	globalState.settings.persistentUiState.hasSeenTour = true;
 	vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
 	vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
 	vi.spyOn(BatchService, 'loadUserBatchesDetails').mockReturnValue(new Promise(() => {}));

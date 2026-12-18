@@ -203,7 +203,6 @@
 		id="tools-popover-button"
 		class="w-10 cursor-pointer rounded-full hover:bg-gray-700"
 		type="button"
-		disabled={globalState.uiState.isTourActive}
 		onclick={(event) => {
 			event.stopPropagation();
 			showToolsPopover = !showToolsPopover;

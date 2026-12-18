@@ -1,4 +1,9 @@
 export default {
+	mediaEmptyTitle: 'Start with the recitation',
+	mediaEmptyDescription:
+		'Add the audio that will guide the timing of your video. You can add images and videos afterwards.',
+	addRecitation: 'Add a recitation from a file',
+	reviewProgress: '{progress}% reviewed',
 	showVideoPreview: 'Show video in preview',
 	videoEditor: 'Video editor',
 	subtitlesEditor: 'Subtitles editor',

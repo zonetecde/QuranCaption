@@ -535,35 +535,6 @@ export class AnalyticsService {
 	}
 
 	/**
-	 * Starts the onboarding workflow.
-	 * @param {string | undefined} appLocale Stable application locale.
-	 * @returns {AnalyticsWorkflow} Correlation data for the terminal event.
-	 */
-	static trackOnboardingStarted(appLocale?: string): AnalyticsWorkflow {
-		return this.startWorkflow('onboarding_started', { locale: appLocale });
-	}
-
-	/**
-	 * Finishes the onboarding workflow.
-	 * @param {AnalyticsWorkflow} workflow Correlation data from workflow start.
-	 * @param {'completed' | 'skipped'} outcome Terminal onboarding outcome.
-	 * @param {string | undefined} appLocale Stable application locale.
-	 * @param {number} lastStep Last displayed one-based step.
-	 * @returns {void}
-	 */
-	static trackOnboardingFinished(
-		workflow: AnalyticsWorkflow,
-		outcome: 'completed' | 'skipped',
-		appLocale: string | undefined,
-		lastStep: number
-	): void {
-		this.completeWorkflow('onboarding_finished', workflow, outcome, {
-			locale: appLocale,
-			last_step: Math.max(0, Math.round(lastStep))
-		});
-	}
-
-	/**
 	 * Tracks a quick timeline editor session opening.
 	 * @param {'translation' | 'wbw' | 'subtitle' | 'wbwTimestamp'} mode Stable editor mode.
 	 * @returns {void}

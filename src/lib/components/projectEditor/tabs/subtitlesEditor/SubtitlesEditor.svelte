@@ -23,7 +23,6 @@
 	} from '$lib/constants/projectEditor';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { runAutoSegmentationFromImportedJson } from '$lib/services/segmentation/run-imported';
-	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
 	import { fade } from 'svelte/transition';
 
 	const compact = $derived(display.compact);
@@ -41,21 +40,7 @@
 	}
 
 	let unlistenDrop: (() => void) | null = null;
-	let subtitleStartMode = $state<'choice' | 'manual'>('choice');
-	let autoSegmentationModalVisible = $state(false);
 	let walkthroughOpen = $state(false);
-	let hasSubtitles = $derived(globalState.getSubtitleClips.length > 0);
-	let startCopy = $derived(
-		$LL.editor as unknown as {
-			chooseSubtitleMethod: () => string;
-			chooseSubtitleMethodDescription: () => string;
-			useAiRecommended: () => string;
-			createManually: () => string;
-			manualSubtitleSteps: () => string;
-			viewExample: () => string;
-		}
-	);
-
 	/**
 	 * Applique au projet un export JSON Quranic Universal Aligner déposé.
 	 *
@@ -157,51 +142,6 @@
 	style:--split={split / 100}
 	class="flex-grow w-full max-w-full flex flex-col overflow-hidden h-full min-h-0"
 >
-	{#if !hasSubtitles && (!compact || subtitleStartMode === 'choice') && globalState.settings?.persistentUiState.showFirstVideoGuide !== false}
-		<section class="subtitle-start-card">
-			<div class="subtitle-start-heading">
-				<div class="subtitle-start-icon" aria-hidden="true">
-					<span class="material-icons-outlined">subtitles</span>
-				</div>
-				<div>
-					<h2>{startCopy.chooseSubtitleMethod()}</h2>
-					<p>
-						{subtitleStartMode === 'manual'
-							? startCopy.manualSubtitleSteps()
-							: startCopy.chooseSubtitleMethodDescription()}
-					</p>
-				</div>
-			</div>
-			<div class="subtitle-start-actions">
-				{#if subtitleStartMode === 'choice'}
-					<button
-						type="button"
-						class="btn-accent"
-						onclick={() => (autoSegmentationModalVisible = true)}
-					>
-						<span class="material-icons-outlined">auto_awesome</span>{startCopy.useAiRecommended()}
-					</button>
-					<button type="button" class="btn" onclick={() => (subtitleStartMode = 'manual')}>
-						<span class="material-icons-outlined">keyboard</span>{startCopy.createManually()}
-					</button>
-				{:else}
-					<button type="button" class="btn" onclick={() => (subtitleStartMode = 'choice')}>
-						<span class="material-icons-outlined rtl-mirror">arrow_back</span>{$LL.common.back()}
-					</button>
-				{/if}
-				<button
-					type="button"
-					class="subtitle-example-link"
-					aria-label={startCopy.viewExample()}
-					onclick={() => (walkthroughOpen = true)}
-				>
-					<span class="material-icons-outlined">play_circle</span
-					>{#if !compact}{startCopy.viewExample()}{/if}
-				</button>
-			</div>
-		</section>
-	{/if}
-
 	<div class="panels flex min-h-0 flex-1 overflow-hidden">
 		<section
 			class="side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
@@ -304,12 +244,6 @@
 	</div>
 </div>
 
-{#if autoSegmentationModalVisible}
-	<div class="modal-wrapper" transition:fade>
-		<AutoSegmentationModal close={() => (autoSegmentationModalVisible = false)} />
-	</div>
-{/if}
-
 {#if walkthroughOpen}
 	<div
 		class="modal-wrapper walkthrough-backdrop"
@@ -388,76 +322,6 @@
 	}
 	.compact .subtitles-preview :global(#video-preview-section) {
 		flex: 1;
-	}
-	.compact .subtitle-start-card {
-		padding: 0.25rem;
-		justify-content: center;
-	}
-	.compact .subtitle-start-heading,
-	.landscape .subtitle-start-card {
-		display: none;
-	}
-	.compact .subtitle-start-actions {
-		gap: 0.25rem;
-	}
-	.compact .subtitle-start-actions button {
-		padding: 0.25rem 0.4rem;
-		line-height: 1.15;
-	}
-
-	.subtitle-start-card {
-		display: flex;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		border-block: 1px solid color-mix(in srgb, var(--accent-primary) 35%, var(--border-color));
-		padding: 0.65rem 1rem;
-		background: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-secondary));
-	}
-
-	.subtitle-start-heading,
-	.subtitle-start-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.65rem;
-	}
-	.subtitle-start-icon {
-		display: flex;
-		height: 2.35rem;
-		width: 2.35rem;
-		align-items: center;
-		justify-content: center;
-		border-radius: 0.7rem;
-		background: color-mix(in srgb, var(--accent-primary) 15%, transparent);
-		color: var(--accent-primary);
-	}
-	.subtitle-start-card h2 {
-		color: var(--text-primary);
-		font-size: 0.8rem;
-		font-weight: 700;
-	}
-	.subtitle-start-card p {
-		margin-top: 0.1rem;
-		color: var(--text-secondary);
-		font-size: 0.67rem;
-	}
-	.subtitle-start-actions button {
-		display: flex;
-		min-height: 2.35rem;
-		align-items: center;
-		justify-content: center;
-		gap: 0.35rem;
-		border-radius: 0.55rem;
-		padding: 0.4rem 0.75rem;
-		font-size: 0.68rem;
-		font-weight: 700;
-	}
-	.subtitle-start-actions .material-icons-outlined {
-		font-size: 1rem;
-	}
-	.subtitle-example-link {
-		color: var(--accent-primary);
 	}
 	.walkthrough-backdrop {
 		background: rgb(0 0 0 / 68%);

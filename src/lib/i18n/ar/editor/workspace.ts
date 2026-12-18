@@ -1,4 +1,9 @@
 export default {
+	mediaEmptyTitle: 'ابدأ بالتلاوة',
+	mediaEmptyDescription:
+		'أضف الصوت الذي سيوجه توقيت الفيديو الخاص بك. ويمكنك إضافة الصور ومقاطع الفيديو بعد ذلك.',
+	addRecitation: 'إضافة تلاوة من ملف',
+	reviewProgress: 'تمت مراجعة {progress}%',
 	showVideoPreview: 'إظهار الفيديو في المعاينة',
 	videoEditor: 'محرر الفيديو',
 	subtitlesEditor: 'محرر الترجمة',

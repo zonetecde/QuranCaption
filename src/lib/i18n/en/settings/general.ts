@@ -43,7 +43,6 @@ export default {
 	aboutDescription:
 		'Quran Caption is a desktop application that transforms Quranic recitations into beautifully captioned videos. It combines audio processing with Quranic text to create professional-quality subtitled videos for sharing, learning, and dawah.',
 	versionLabel: 'Version {version}',
-	restartTutorial: 'Restart Tutorial',
 	defaultValues: 'Default Values',
 	defaultValuesDescription: 'Choose the values used automatically when a field is left empty.',
 	videoExportFinished: 'Video export finished',

@@ -1,4 +1,9 @@
 export default {
+	mediaEmptyTitle: 'Mulai dengan tilawah',
+	mediaEmptyDescription:
+		'Tambahkan audio sebagai dasar pengaturan waktu. Gambar dan video dapat ditambahkan setelahnya.',
+	addRecitation: 'Tambahkan tilawah dari file',
+	reviewProgress: '{progress}% ditinjau',
 	showVideoPreview: 'Tampilkan video dalam pratinjau',
 	videoEditor: 'Editor video',
 	subtitlesEditor: 'Editor takarir',

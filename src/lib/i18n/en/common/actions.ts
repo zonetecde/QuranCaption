@@ -16,7 +16,6 @@ export default {
 	close: 'Close',
 	back: 'Back',
 	next: 'Next',
-	finish: 'Finish',
 	disabled: 'Disabled',
 	none: 'None',
 	loading: 'Loading...',

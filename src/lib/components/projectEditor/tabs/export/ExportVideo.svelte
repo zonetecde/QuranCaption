@@ -719,7 +719,7 @@
 		</div>
 
 		<!-- Time Range Selection -->
-		<div data-tour-id="export-range" class="mb-6">
+		<div class="mb-6">
 			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.exportRange()}</h4>
 
 			<div class="bg-accent rounded-lg p-4 border border-color">

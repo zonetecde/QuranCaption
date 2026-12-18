@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
-	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
@@ -799,18 +798,6 @@
 		const pane = event.target instanceof Element ? event.target.closest('[data-pane]') : null;
 		if (pane) pane.scrollTop += delta;
 	}
-
-	const wheelHints = $derived(
-		(['ZOOM', 'HORIZONTAL_SCROLL', 'VERTICAL_SCROLL', 'FRAME_BY_FRAME_SCROLL'] as const).filter(
-			(action) => desktopShortcuts && globalState.settings?.shortcuts.TIMELINE[action].keys.length
-		)
-	);
-
-	async function dismissTimelineWheelHints(): Promise<void> {
-		if (!globalState.settings) return;
-		globalState.settings.persistentUiState.showTimelineWheelHints = false;
-		await Settings.save();
-	}
 </script>
 
 {#snippet timelineMarker(time: number, name: string, start = false)}
@@ -1333,30 +1320,6 @@
 		{/if}
 	</div>
 </section>
-
-{#if wheelHints.length && !compact && !display.touchControls && globalState.settings?.persistentUiState.showTimelineWheelHints}
-	<div
-		class="fixed right-0 bottom-0 z-[1200] text-[10px] leading-[1.2] text-thirdly bg-secondary opacity-40 border border-color rounded-tl-md px-2 pb-2 pt-1 pointer-events-auto select-none backdrop-blur-[4px] hover:opacity-100 transition-opacity duration-150"
-		aria-hidden="true"
-	>
-		<button
-			class="absolute right-1 top-0 text-[15px] bg-primary leading-none text-thirdly hover:text-primary pointer-events-auto"
-			type="button"
-			onclick={dismissTimelineWheelHints}
-			aria-label={$LL.common.close()}
-		>
-			×
-		</button>
-		{#each wheelHints as action (action)}
-			<div>
-				{shortcutTitle(
-					$LL.settings.shortcutAction[action](),
-					globalState.settings?.shortcuts.TIMELINE[action].keys
-				)}
-			</div>
-		{/each}
-	</div>
-{/if}
 
 <style>
 	.header-resize {

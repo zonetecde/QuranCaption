@@ -151,7 +151,6 @@
 		if (desktopShortcuts && key)
 			return ShortcutService.registerShortcut({
 				key,
-				enabled: () => !globalState.uiState.isTourActive,
 				onKeyDown: () => ModalManager.settingsModal()
 			});
 	});
@@ -184,7 +183,6 @@
 			<button
 				class="w-10 cursor-pointer rounded-full hover:bg-accent"
 				type="button"
-				disabled={globalState.uiState.isTourActive}
 				onclick={() => {
 					globalState.shared.projectSearch.openRequest = Date.now();
 				}}
@@ -203,7 +201,6 @@
 			id="help-popover-button"
 			class="w-10 cursor-pointer rounded-full hover:bg-gray-700 relative"
 			type="button"
-			disabled={globalState.uiState.isTourActive}
 			onclick={(event) => {
 				event.stopPropagation();
 				showHelpPopover = !showHelpPopover;
@@ -263,7 +260,6 @@
 			id="export-button"
 			class="w-10 cursor-pointer rounded-full hover:bg-gray-700 relative"
 			type="button"
-			disabled={globalState.uiState.isTourActive}
 			onclick={() => {
 				globalState.uiState.showExportMonitor = !globalState.uiState.showExportMonitor;
 				menu = false;
@@ -287,24 +283,14 @@
 	class:editing={!!project}
 	class="relative shrink-0 flex items-center z-50 bg-titlebar"
 >
-	<button
-		class="brand"
-		disabled={globalState.uiState.isTourActive}
-		onclick={home}
-		title={$LL.batch.backToHome()}
-	>
+	<button class="brand" onclick={home} title={$LL.batch.backToHome()}>
 		<img src="favicon.png" alt="Quran Caption" width="32" height="32" /><strong
 			>Quran Caption</strong
 		>
 	</button>
 	{#if project}
 		<div class="project relative min-w-0">
-			<button
-				class="name"
-				disabled={globalState.uiState.isTourActive}
-				aria-expanded={menu}
-				bind:this={trigger}
-				onclick={() => (menu = !menu)}
+			<button class="name" aria-expanded={menu} bind:this={trigger} onclick={() => (menu = !menu)}
 				><span dir="auto" class="truncate">{project.detail.name}</span><Icon
 					name="ChevronDown"
 					size={14}
@@ -359,7 +345,7 @@
 			<button
 				class="icon-button"
 				type="button"
-				disabled={globalState.uiState.isTourActive || !$projectHistoryAvailability.canUndo}
+				disabled={!$projectHistoryAvailability.canUndo}
 				title={shortcutTitle(actionLabel('UNDO'), globalState.settings?.shortcuts.EDITOR.UNDO.keys)}
 				onclick={() => ProjectHistoryManager.undo()}
 			>
@@ -368,7 +354,7 @@
 			<button
 				class="icon-button"
 				type="button"
-				disabled={globalState.uiState.isTourActive || !$projectHistoryAvailability.canRedo}
+				disabled={!$projectHistoryAvailability.canRedo}
 				title={shortcutTitle(actionLabel('REDO'), globalState.settings?.shortcuts.EDITOR.REDO.keys)}
 				onclick={() => ProjectHistoryManager.redo()}
 			>
@@ -393,7 +379,6 @@
 	<button
 		class="icon-button"
 		type="button"
-		disabled={globalState.uiState.isTourActive}
 		title={shortcutTitle(
 			actionLabel('SETTINGS'),
 			globalState.settings?.shortcuts.EDITOR.SETTINGS.keys
@@ -409,8 +394,6 @@
 		<button
 			class="export"
 			aria-current={tab === ProjectEditorTabs.Export ? 'page' : undefined}
-			data-tour-id="nav-tab-export"
-			disabled={globalState.uiState.isTourActive}
 			onclick={() => {
 				clearSelection(project);
 				if (globalState.shared.quickTimelineEditor.active) globalState.closeQuickTimelineEditor();

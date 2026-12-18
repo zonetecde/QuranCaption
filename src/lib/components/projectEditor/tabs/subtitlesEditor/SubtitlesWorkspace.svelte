@@ -110,7 +110,6 @@
 {/snippet}
 
 <section
-	data-tour-id="verse-picker-area"
 	class="subtitles-workspace overflow-hidden min-h-0 bg-primary border border-color rounded-lg shadow-lg"
 	class:control-help-active={!touchControls && controlHelpOpen && showPlaybackControls}
 	style:height={compact
@@ -200,7 +199,6 @@
 									class="playback-control-button playback-control-button-accent playback-control-button-ai"
 									type="button"
 									disabled={isWbwEditActive}
-									data-tour-id="auto-segment-button"
 									aria-label={$LL.editor.aiAssistedSegmentation()}
 									data-help={getControlHelp(
 										$LL.editor.aiAssistedSegmentation(),
@@ -419,11 +417,7 @@
 								</button>
 							</div>
 						</div>
-						<div
-							class="playback-control-description"
-							class:active={hoveredControlHelp}
-							data-tour-id="subtitles-control-description"
-						>
+						<div class="playback-control-description" class:active={hoveredControlHelp}>
 							{hoveredControlHelp?.replaceAll('\n', ' -- ') ?? ''}
 						</div>
 

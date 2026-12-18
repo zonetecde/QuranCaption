@@ -12,7 +12,6 @@
 </script>
 
 <section
-	data-tour-id="transcription-composer-area"
 	class="subtitles-workspace relative flex min-h-0 flex-col overflow-hidden rounded-lg border border-color bg-primary shadow-lg"
 	style="height: {globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
 >

@@ -22,7 +22,6 @@
 	import Export from './tabs/export/Export.svelte';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
-	import EditorJourneyGuide from './EditorJourneyGuide.svelte';
 	import {
 		canPasteTimelineAsset,
 		inspectedTransition,
@@ -322,22 +321,14 @@
 			document.removeEventListener('visibilitychange', handleEditingSessionVisibilityChange);
 		};
 	});
-	const showGuide = $derived(
-		globalState.currentProject!.kind !== 'speech' &&
-			!globalState.currentProject!.projectEditorState.onboardingGuideDismissed &&
-			globalState.settings?.persistentUiState.showFirstVideoGuide !== false
-	);
 </script>
 
 <div class="flex flex-col h-full bg-secondary min-h-0 overflow-hidden">
-	<div class="shrink-0 max-lg:order-last">
-		{#if showGuide}
-			<EditorJourneyGuide />
-		{/if}
-		{#if display.compact}
+	{#if display.compact}
+		<div class="shrink-0 max-lg:order-last">
 			<Navigator />
-		{/if}
-	</div>
+		</div>
+	{/if}
 
 	{#if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor}
 		<VideoEditor />

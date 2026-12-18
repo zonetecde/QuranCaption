@@ -16,7 +16,6 @@ export default {
 	close: 'Tutup',
 	back: 'Kembali',
 	next: 'Lanjut',
-	finish: 'Selesai',
 	disabled: 'Nonaktif',
 	none: 'Tidak ada',
 	loading: 'Memuat...',

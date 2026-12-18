@@ -14,7 +14,6 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { Status } from '$lib/classes/project/Status';
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import TourManager from '$lib/components/tour/TourManager';
 	import { VersionService } from '$lib/services/app/VersionService.svelte';
 	import { parseProjectsBackup, ProjectService } from '$lib/services/project/ProjectService';
 	import { BatchService } from '$lib/services/batch/BatchService';
@@ -522,9 +521,6 @@
 				loading = false;
 			}
 		}
-
-		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour)
-			setTimeout(() => TourManager.start(), 600);
 	});
 
 	async function importProject() {
@@ -583,11 +579,7 @@
 			<section
 				class="ms-auto flex flex-wrap gap-3 xl:gap-x-4 max-lg:w-full max-lg:[&>button:first-child]:flex-1"
 			>
-				<button
-					data-tour-id="new-project-button"
-					class="btn-accent btn-icon h-12 px-4 xl:px-7"
-					onclick={newProjectButtonClick}
-				>
+				<button class="btn-accent btn-icon h-12 px-4 xl:px-7" onclick={newProjectButtonClick}>
 					<span class="material-icons-outlined me-2">add_circle_outline</span>
 					{$LL.home.newProject()}
 				</button>

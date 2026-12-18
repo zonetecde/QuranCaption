@@ -149,7 +149,6 @@
 
 <div
 	use:modalSheet={close}
-	data-tour-id="create-project-modal"
 	class="bg-secondary border-color border rounded-2xl w-[700px] max-w-full max-h-[90dvh] shadow-2xl shadow-black flex flex-col relative"
 >
 	<div
@@ -230,7 +229,7 @@
 			</div>
 		</div>
 		<!-- Reciter Field with Autocomplete -->
-		<div data-tour-hide-tooltip-on-focus style="position: relative; z-index: 1000;">
+		<div style="position: relative; z-index: 1000;">
 			{#if kind === 'speech'}
 				<AutocompleteInput
 					bind:value={speaker}
@@ -257,7 +256,6 @@
 				/>
 			{/if}
 		</div>
-		<div data-tour-id="create-project-tour-anchor" aria-hidden="true"></div>
 
 		<div class="space-y-3 rounded-xl border border-color bg-bg-secondary p-3">
 			<div class="flex flex-wrap items-center justify-between gap-3">

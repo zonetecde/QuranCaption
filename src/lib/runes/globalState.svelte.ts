@@ -174,8 +174,7 @@ class GlobalState {
 			| 'media-dependencies'
 			| 'support'
 			| 'contact'
-			| 'about',
-		isTourActive: false
+			| 'about'
 	});
 
 	shared = $state({

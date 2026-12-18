@@ -16,7 +16,6 @@ export default {
 	close: 'إغلاق',
 	back: 'العودة',
 	next: 'التالي',
-	finish: 'إنهاء',
 	disabled: 'معطل',
 	none: 'لا شيء',
 	loading: 'جار التحميل...',

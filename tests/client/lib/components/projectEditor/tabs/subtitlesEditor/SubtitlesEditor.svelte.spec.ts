@@ -409,19 +409,17 @@ describe('Subtitles editor workflow', () => {
 		expect(addSubtitleButton.getAttribute('data-help')).toContain('Enter');
 		addSubtitleButton.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
 		await tick();
-		const controlDescription = workspace.container.querySelector(
-			'[data-tour-id="subtitles-control-description"]'
-		)!;
+		const controlDescription = workspace.container.querySelector('.playback-control-description')!;
 		expect(controlDescription.classList).toContain('active');
 		expect(controlDescription.textContent).toContain('Enter');
-		const helpButton = workspace.container.querySelector('[data-tour-id="subtitles-help-button"]')!;
+		const helpButton = workspace.container.querySelector('.subtitle-help')!;
 		helpButton.dispatchEvent(new MouseEvent('mouseenter'));
 		await tick();
 		expect(workspace.container.querySelector('.subtitles-workspace')!.classList).not.toContain(
 			'control-help-active'
 		);
 		const commandHelpToggle = workspace.container.querySelector(
-			'[data-tour-id="subtitles-command-help-toggle"]'
+			'.subtitle-help button[aria-pressed]'
 		) as HTMLButtonElement;
 		commandHelpToggle.click();
 		await tick();

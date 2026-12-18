@@ -15,7 +15,7 @@ test('preserves the project name and video format across rotation and layout cha
 	const close = vi.fn();
 	const { container } = render(CreateProjectModal, { close });
 	container.classList.add('modal-wrapper');
-	const panel = container.querySelector<HTMLElement>('[data-tour-id="create-project-modal"]')!;
+	const panel = container.querySelector<HTMLElement>(':scope > div')!;
 	const name = panel.querySelector<HTMLInputElement>('input[name="name"]')!;
 	name.value = 'Al-Jumua';
 	name.dispatchEvent(new Event('input', { bubbles: true }));

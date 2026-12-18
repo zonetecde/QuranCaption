@@ -115,13 +115,6 @@
 				: undefined}
 			type="button"
 			onclick={() => setActiveTab(tab.value)}
-			data-tour-id={tab.value === ProjectEditorTabs.SubtitlesEditor
-				? 'nav-tab-subtitles'
-				: tab.value === ProjectEditorTabs.Translations
-					? 'nav-tab-translations'
-					: tab.value === ProjectEditorTabs.Style
-						? 'nav-tab-style'
-						: undefined}
 		>
 			<Icon name={tab.icon} size={display.compact ? 19 : 17} /><span>{tab.name}</span></button
 		>

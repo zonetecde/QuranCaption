@@ -278,10 +278,8 @@ describe('typed analytics workflow construction', () => {
 		);
 	});
 
-	it('constructs shared onboarding and Quran lifecycle events without identity data', () => {
+	it('constructs Quran lifecycle events without identity data', () => {
 		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
-		const onboarding = AnalyticsService.trackOnboardingStarted('fr');
-		AnalyticsService.trackOnboardingFinished(onboarding, 'skipped', 'fr', 4);
 		const auth = AnalyticsService.trackQuranAuthStarted(2);
 		AnalyticsService.trackQuranAuthFinished(auth, 'completed', 2);
 		AnalyticsService.trackQuranAuthDisconnected(3, 'user');
@@ -290,17 +288,6 @@ describe('typed analytics workflow construction', () => {
 
 		expect(track).toHaveBeenNthCalledWith(
 			2,
-			'onboarding_finished',
-			expect.objectContaining({
-				workflow_id: onboarding.workflowId,
-				outcome: 'skipped',
-				locale: 'fr',
-				last_step: 4,
-				duration_ms: expect.any(Number)
-			})
-		);
-		expect(track).toHaveBeenNthCalledWith(
-			4,
 			'quran_auth_finished',
 			expect.objectContaining({
 				workflow_id: auth.workflowId,
@@ -309,17 +296,17 @@ describe('typed analytics workflow construction', () => {
 				duration_ms: expect.any(Number)
 			})
 		);
-		expect(track).toHaveBeenNthCalledWith(5, 'quran_auth_disconnected', {
+		expect(track).toHaveBeenNthCalledWith(3, 'quran_auth_disconnected', {
 			scope_count: 3,
 			reason: 'user'
 		});
-		expect(track).toHaveBeenNthCalledWith(6, 'quran_bookmark_changed', {
+		expect(track).toHaveBeenNthCalledWith(4, 'quran_bookmark_changed', {
 			action: 'add',
 			outcome: 'partial',
 			change_count: 2,
 			failed_count: 1
 		});
-		expect(track).toHaveBeenNthCalledWith(7, 'quick_timeline_editor_used', {
+		expect(track).toHaveBeenNthCalledWith(5, 'quick_timeline_editor_used', {
 			mode: 'wbwTimestamp'
 		});
 	});

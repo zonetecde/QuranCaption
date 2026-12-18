@@ -43,7 +43,6 @@ export default {
 	aboutDescription:
 		"Quran Caption est une application de bureau qui transforme les récitations coraniques en vidéos magnifiquement sous-titrées. Elle combine le traitement audio avec le texte coranique pour créer des vidéos sous-titrées de qualité professionnelle pour le partage, l'apprentissage et la dawah.",
 	versionLabel: 'Version {version}',
-	restartTutorial: 'Redémarrer le tutoriel',
 	defaultValues: 'Valeurs par défaut',
 	defaultValuesDescription:
 		'Choisissez les valeurs utilisées automatiquement lorsqu’un champ est vide.',

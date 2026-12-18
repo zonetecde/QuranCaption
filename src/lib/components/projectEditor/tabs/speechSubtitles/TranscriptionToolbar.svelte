@@ -17,7 +17,7 @@
 <div
 	class="flex min-h-12 w-full items-center gap-3 border-b border-color bg-secondary/70 px-3 py-2"
 >
-	<div class="group relative flex items-center" data-tour-id="transcription-help-button">
+	<div class="group relative flex items-center">
 		<button
 			type="button"
 			class="flex h-8 w-8 cursor-help items-center justify-center rounded-full text-secondary transition hover:bg-accent hover:text-primary"

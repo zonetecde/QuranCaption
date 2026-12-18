@@ -52,7 +52,7 @@
 	}}
 />
 
-{#if !globalState.uiState.isTourActive && !globalState.uiState.showReflectionPrompt}
+{#if !globalState.uiState.showReflectionPrompt}
 	<div class="message-banner fixed z-[900]">
 		<div class="banner-content p-4 sm:p-5">
 			<div class="flex items-start gap-3.5">

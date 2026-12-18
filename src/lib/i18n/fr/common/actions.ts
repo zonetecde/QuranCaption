@@ -16,7 +16,6 @@ export default {
 	close: 'Fermer',
 	back: 'Retour',
 	next: 'Suivant',
-	finish: 'Terminer',
 	disabled: 'Désactivé',
 	none: 'Aucun',
 	loading: 'Chargement...',

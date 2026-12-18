@@ -65,7 +65,7 @@
 	}
 </script>
 
-<div class="targets flex items-center min-w-0 flex-1" data-tour-id="style-subtabs">
+<div class="targets flex items-center min-w-0 flex-1">
 	{#if !fullWidth}<strong class="truncate min-w-0 flex-1 me-2" title={context}>{context}</strong
 		>{/if}
 	{#if media?.track.type === TrackType.Video}

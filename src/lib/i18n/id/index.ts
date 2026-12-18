@@ -9,7 +9,6 @@ import style from './style';
 import tools from './tools';
 import home from './home';
 import exporterMonitor from './exporterMonitor';
-import tour from './tour';
 import modals from './modals';
 import status from './status';
 import donation from './donation';
@@ -25,7 +24,6 @@ const id: Translation = {
 	tools,
 	home,
 	exporterMonitor,
-	tour,
 	modals,
 	status,
 	donation

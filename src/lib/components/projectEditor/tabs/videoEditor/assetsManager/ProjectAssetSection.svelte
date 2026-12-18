@@ -258,7 +258,7 @@
 	}
 </script>
 
-<div class="bin" data-tour-id="assets-manager">
+<div class="bin">
 	{#if !display.compact}
 		<header>
 			<span class="text-accent"><Icon name="FolderOpen" size={18} /></span>
@@ -410,6 +410,7 @@
 
 <style>
 	.bin {
+		min-height: 0;
 		display: flex;
 		height: 100%;
 		flex-direction: column;

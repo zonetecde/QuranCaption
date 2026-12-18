@@ -441,7 +441,7 @@
 
 <style>
 	header {
-		height: 42px;
+		height: 58px;
 		padding-inline: 12px 0;
 		gap: 4px;
 		border-bottom: 1px solid var(--border-color);
@@ -450,9 +450,6 @@
 	header.mac {
 		padding-left: 85px;
 		padding-right: 12px;
-	}
-	header.editing {
-		height: 58px;
 	}
 	header .grow {
 		min-width: 12px;
@@ -603,7 +600,8 @@
 		}
 	}
 	@media (width < 64rem) {
-		header.editing {
+		header,
+		header.mac {
 			height: max(46px, calc(58px * var(--density)));
 			padding: 0 9px;
 			gap: 1px;

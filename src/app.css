@@ -1155,7 +1155,6 @@ select {
 	--panel-pad: clamp(11px, 1.12vw, 16px);
 	--rail: color-mix(in srgb, var(--bg-secondary) 55%, var(--bg-primary));
 	--active-surface: color-mix(in srgb, var(--accent-primary) 18%, var(--bg-primary));
-	--density: 0.74;
 	--mobile-nav-height: max(53px, calc(76px * var(--density)));
 	--toolbar-height: max(44px, calc(56px * var(--density)));
 	--transport-height: max(46px, calc(61px * var(--density)));
@@ -1164,7 +1163,10 @@ select {
 	font: 14px/1.45 var(--font-ui);
 	letter-spacing: -0.25px;
 }
-.editor-shell.comfortable {
+[data-display] {
+	--density: 0.74;
+}
+[data-display].comfortable {
 	--density: 1;
 }
 .editor-shell:lang(ar) {

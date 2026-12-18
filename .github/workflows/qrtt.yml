@@ -24,6 +24,9 @@ jobs:
       run:
         shell: bash
     steps:
+      # Preserve empty context lines in the patches and match the upstream Rust sources.
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

@@ -48,20 +48,23 @@ jobs:
           echo "25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a  ort.zip" | "${hash[@]}" -c -
           mkdir engine
           cp qrtt/LICENSE engine/QRTT-LICENSE
-          unzip -j ort.zip LICENSE ThirdPartyNotices.txt 'runtimes/${{ matrix.platform }}/native/*onnxruntime.*' -d engine
+          mkdir ort
+          tar -xf ort.zip -C ort LICENSE ThirdPartyNotices.txt runtimes/${{ matrix.platform }}/native
+          cp ort/LICENSE ort/ThirdPartyNotices.txt engine/
           if [[ "$RUNNER_OS" == macOS ]]; then
-            cp qrtt/target/release/qrtt_vad engine/
+            cp qrtt/target/release/qrtt_vad ort/runtimes/*/native/libonnxruntime.dylib engine/
             for file in engine/qrtt_vad engine/libonnxruntime.dylib; do
-              lipo -verify_arch "$(uname -m)" "$file"
+              lipo "$file" -verify_arch "$(uname -m)"
               otool -L "$file"
               codesign -s - --force "$file"
               codesign --verify --strict "$file"
             done
           else
-            cp qrtt/target/release/qrtt_vad.exe engine/
+            cp qrtt/target/release/qrtt_vad.exe ort/runtimes/win-x64/native/onnxruntime.dll engine/
           fi
           mkdir package
           cp engine/* package/
+          rustc --edition 2021 scripts/qrtt/launch.rs --out-dir engine
           node scripts/qrtt/test.mjs
       - uses: actions/upload-artifact@v4
         with:

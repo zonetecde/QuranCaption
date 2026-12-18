@@ -9,7 +9,19 @@ import {
 	type TransitionEffect,
 	type TransitionLook
 } from '$lib/core/transitions';
-import { planTransition, transitionCuts } from '$lib/editor/timeline/transitionPlan';
+import { display } from '$lib/runes/display.svelte';
+import ModalManager from '$lib/components/modals/ModalManager';
+import {
+	applyTimelineEdit,
+	MINIMUM_CLIP_MS,
+	planTimelineMove
+} from '$lib/editor/timeline/timelineEdits';
+import {
+	planTransition,
+	transitionCuts,
+	type TransitionCut,
+	type TransitionPlan
+} from '$lib/editor/timeline/transitionPlan';
 import { setTransition } from '$lib/editor/timeline/timelineTransitions';
 import { transitionLabels } from '$lib/i18n/touchTimeline';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -92,6 +104,89 @@ export function nearestTransitionCut(
 }
 
 /**
+ * Preview the overlap needed when both clips use all their frames.
+ * @param {Track} track Target lane.
+ * @param {TransitionCut} cut Adjacent clips.
+ * @param {TransitionDrag} item New library effect.
+ * @returns {TransitionPlan | undefined} Overlap ending at the original cut.
+ */
+export function overlapPreview(
+	track: Track,
+	cut: TransitionCut,
+	item: TransitionDrag
+): TransitionPlan | undefined {
+	if (!display.compact || item.source || track.locked || track.type !== TrackType.Video) return;
+	const left = track.getClipById(cut.outgoingId);
+	const right = track.getClipById(cut.incomingId);
+	const maximum = Math.floor(Math.min(left.duration - MINIMUM_CLIP_MS, right.duration));
+	const duration = Math.min(maximum, item.duration ?? transitionDefaultDuration());
+	if (duration <= 0) return;
+	const start = cut.time - duration;
+	const { effect, settings, curve } = item;
+	return {
+		start,
+		end: cut.time,
+		cutTime: start,
+		maximum,
+		transition: {
+			effect,
+			settings,
+			curve,
+			outgoingId: left.id,
+			incomingId: right.id,
+			duration,
+			alignment: 'start'
+		}
+	};
+}
+
+/**
+ * Ask before shifting clips, then publish the overlap and effect in one undo step.
+ * @param {Project} project Owning project.
+ * @param {Track} track Video lane.
+ * @param {TransitionPlan} preview Proposed overlap.
+ * @returns {Promise<void>}
+ */
+export async function confirmOverlap(
+	project: Project,
+	track: Track,
+	preview: TransitionPlan
+): Promise<void> {
+	const { transition, start, end } = preview;
+	const following = track.clips.filter((clip) => clip.startTime >= end).map((clip) => clip.id);
+	const plan = planTimelineMove(project, transition.incomingId, following, start);
+	const labels = get(transitionLabels);
+	if (!plan || plan.movingIds.includes(transition.outgoingId)) {
+		toast.error(labels.locked());
+		return;
+	}
+	// Never overwrite unrelated audio or captions when a linked video moves.
+	const link = track.getClipById(transition.outgoingId).linkId;
+	for (const [lane, placements] of plan.clips) {
+		if (lane === track) continue;
+		if (
+			lane.type !== TrackType.Audio ||
+			placements.length !== lane.clips.length ||
+			lane.clips.some((clip) => !placements.some((item) => item.id === clip.id)) ||
+			placements.some(({ clip, slice }) => slice && (link == null || clip.linkId !== link))
+		) {
+			toast.error(labels.noHandles());
+			return;
+		}
+	}
+	if (
+		!(await ModalManager.confirmModal(
+			labels.overlap({ seconds: transition.duration / 1000 }),
+			true
+		))
+	)
+		return;
+	if (await applyTimelineEdit(project, { ...plan, overlap: transition }))
+		selectTimelineTransition(track, transition);
+	else toast.error(labels.noHandles());
+}
+
+/**
  * Applies a transition at the closest cut to the playhead.
  * @param {TransitionItem} [item] Effect or preset to insert.
  * @param {Track} [target] Explicit destination.
@@ -134,6 +229,13 @@ export function addTransitionAtCursor(
 			choice.alignment ?? 'center',
 			true
 		);
+		if (!result && !emptyOnly && (target || item)) {
+			const preview = overlapPreview(track, cut, choice);
+			if (preview) {
+				void confirmOverlap(project, track, preview);
+				return true;
+			}
+		}
 		if (result && setTransition(project, track, result.transition)) {
 			selectTimelineTransition(track, result.transition);
 			return true;

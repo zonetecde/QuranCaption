@@ -7,9 +7,14 @@ import {
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import VideoEditor from '$lib/components/projectEditor/tabs/videoEditor/VideoEditor.svelte';
 import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/controls/ColorControl.svelte';
-import { PredefinedSubtitleClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import {
+	PredefinedSubtitleClip,
+	AssetClip,
+	SubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import '../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
+import ModalManager from '$lib/components/modals/ModalManager';
 import { display } from '$lib/runes/display.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -337,6 +342,54 @@ test('loads only the settled media schedule when changing a transition duration'
 		]);
 });
 
+test('fits both mobile video toolbars without scrolling and keeps the timeline scrollable', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		const project = createProject();
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		project.content.timeline.getSubtitleTrack().clips = [
+			new SubtitleClip(0, 1000, 93, 1, 0, 0, 'Verse', [], true, true),
+			new SubtitleClip(1000, 2000, 93, 2, 0, 0, 'Verse', [], true, true)
+		];
+		project.projectEditorState.timeline.cursorPosition = 100;
+		project.projectEditorState.timeline.zoom = 80;
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		for (const [width, height] of [
+			[320, 640],
+			[360, 800],
+			[393, 873],
+			[844, 390]
+		]) {
+			await page.viewport(width, height);
+			await expect.poll(() => display.width).toBe(width);
+			await tick();
+			const bars = container.querySelectorAll<HTMLElement>('.timeline-toolbar');
+			expect(bars).toHaveLength(2);
+			for (const bar of bars) {
+				expect(bar.scrollWidth, String(width)).toBeLessThanOrEqual(bar.clientWidth + 1);
+				expect(bar.scrollHeight, String(width)).toBeLessThanOrEqual(bar.clientHeight + 1);
+			}
+			const tracks = container.querySelector<HTMLElement>('.timeline-tracks')!;
+			expect(getComputedStyle(tracks).scrollbarWidth).toBe('none');
+			expect(getComputedStyle(tracks).overflowX).toBe('auto');
+		}
+		const more = container.querySelector<HTMLButtonElement>('nav.mobileVideo .more')!;
+		expect(more.textContent).toContain('Ayah 1');
+		more.click();
+		await tick();
+		const verse = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')).find(
+			(item) => item.textContent?.includes('93:2')
+		);
+		expect(verse).toBeDefined();
+		verse!.click();
+		await tick();
+		expect(project.projectEditorState.timeline.cursorPosition).toBe(1000);
+	} finally {
+		await page.viewport(...initial);
+	}
+});
+
 test('keeps the editor and reloads the cursor and captions when Android replaces its surface', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	try {
@@ -518,6 +571,50 @@ test('routes Space from the timeline ruler and tracks while preserving nested bu
 		expect(press.defaultPrevented).toBe(false);
 	} finally {
 		await page.viewport(initial[0], initial[1]);
+	}
+});
+
+test('holds a mobile transition, previews a full-clip overlap and undoes both edits together', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(393, 873);
+		await expect.poll(() => display.compact).toBe(true);
+		const project = createProject();
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const confirm = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(true);
+		const track = project.content.timeline.getFirstTrack(TrackType.Video);
+		const incoming = new AssetClip(2000, 4000, 1);
+		track.clips = [new AssetClip(0, 2000, 1), incoming];
+		project.projectEditorState.timeline.zoom = 60;
+		ProjectHistoryManager.resetForCurrentProject();
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		container.querySelectorAll<HTMLButtonElement>('nav.mobileVideo button')[1].click();
+		await tick();
+		const item = container.querySelector('[data-transition-effect="cross-dissolve"]')!;
+		const touch = { pointerType: 'touch', isPrimary: true, pointerId: 7, bubbles: true };
+		item.dispatchEvent(new PointerEvent('pointerdown', touch));
+		await expect.poll(() => container.querySelector('.drawer:not([hidden])')).toBeNull();
+		const box = container
+			.querySelector('[data-edit-clip="' + incoming.id + '"]')!
+			.getBoundingClientRect();
+		const point = { ...touch, clientX: box.left + 1, clientY: box.top + box.height / 2 };
+		document.dispatchEvent(new PointerEvent('pointermove', point));
+		await tick();
+		expect(container.querySelector('[data-transition-draft]')).not.toBeNull();
+		expect(incoming.startTime).toBe(2000);
+		document.dispatchEvent(new PointerEvent('pointerup', point));
+		await expect.poll(() => track.transitions.length).toBe(1);
+		expect(confirm).toHaveBeenCalledOnce();
+		expect(incoming.startTime).toBeLessThan(2000);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(track.transitions).toEqual([]);
+		expect(track.clips.map((clip) => [clip.startTime, clip.endTime])).toEqual([
+			[0, 2000],
+			[2000, 4000]
+		]);
+	} finally {
+		await page.viewport(...initial);
 	}
 });
 

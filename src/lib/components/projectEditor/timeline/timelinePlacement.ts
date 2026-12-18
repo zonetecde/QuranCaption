@@ -63,6 +63,7 @@ export function trackBoundary(pane: HTMLElement, kind: TrackType, y: number) {
 export function timelinePlacement(
 	root: HTMLElement,
 	read: () => {
+		holdMedia?: (down: PointerEvent, start: () => void) => void;
 		header: number;
 		snap: boolean;
 		multiple: boolean;
@@ -136,8 +137,9 @@ export function timelinePlacement(
 		if (plan) void commit(plan, undefined, asset);
 	}
 
-	/** @param {PointerEvent} down Appui initial sur une occurrence ou dans le chutier. @returns {void} */
-	function start(down: PointerEvent): void {
+	/** @param {PointerEvent} down Appui initial sur une occurrence ou dans le chutier.
+	 * @param {boolean} held Appui long déjà validé. @returns {void} */
+	function start(down: PointerEvent, held = false): void {
 		cancel?.();
 		if (
 			(down.pointerType === 'touch' && !down.isPrimary) ||
@@ -146,6 +148,8 @@ export function timelinePlacement(
 		)
 			return;
 		const bin = down.target.closest<HTMLElement>('[data-bin-asset]');
+		const hold = bin && !held && read().holdMedia;
+		if (hold) return hold(down, () => start(down, true));
 		const node = down.target.closest<HTMLElement>('[data-edit-clip]');
 		const edition = node?.dataset.edition;
 		if (edition && (down.pointerType === 'touch' || timeline.translations[edition]?.locked)) return;
@@ -367,7 +371,7 @@ export function timelinePlacement(
 						mediaPreview.removeAttribute('data-bin-asset');
 						mediaPreview.inert = true;
 						mediaPreview.classList.add('timeline-media-preview');
-						mediaPreview.style.width = `${bin.offsetWidth}px`;
+						mediaPreview.style.width = held ? '150px' : `${bin.offsetWidth}px`;
 						document.body.append(mediaPreview);
 					}
 					boundaries = timelineSnapPoints(project, clip?.id, ids);

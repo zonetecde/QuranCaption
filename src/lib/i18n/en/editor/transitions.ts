@@ -39,6 +39,8 @@ export default {
 		presetName: 'Preset name',
 		locked: 'This track is locked.',
 		noCut: 'Drop near a cut between adjacent clips of the same type.',
+		overlap:
+			'Overlap the clips by {seconds} s for this transition? The incoming clip and following clips on this track will move earlier.',
 		noHandles: 'This cut has no available source handles.',
 		resizeStart: 'Resize start',
 		resizeEnd: 'Resize end',

@@ -28,6 +28,8 @@
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+	import { getVerseCount } from '$lib/core/quran';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Duration } from '$lib/classes/timeline/Duration';
 	import { AssetTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
 	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
@@ -67,6 +69,13 @@
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
 	let markers: ReturnType<typeof ContextMenu> | undefined = $state();
 	let nav: HTMLElement;
+	let more: ReturnType<typeof ContextMenu> | undefined = $state();
+	const mobileVideo = $derived(display.compact && !!openLibrary);
+	const activeVerse = $derived(
+		mobileVideo && project.kind === 'recitation'
+			? globalState.getSubtitleTrack.getCurrentClip(view.cursorPosition)
+			: null
+	);
 
 	/** @param {TrackType} type Groupe de destination. @returns {void} */
 	function add(type: TrackType): void {
@@ -234,6 +243,7 @@
 <nav
 	class="timeline-toolbar"
 	class:mobile={display.compact}
+	class:mobileVideo
 	bind:this={nav}
 	aria-label={$labels.tracks()}
 >
@@ -293,6 +303,47 @@
 			aria-pressed={snap}
 			onclick={() => (snap = !snap)}><Icon name="Magnet" size={16} /></button
 		>{/if}
+	{#if mobileVideo}
+		<button
+			class="more"
+			aria-label={$LL.common.actions()}
+			aria-haspopup="menu"
+			onclick={(e) => more?.show(e)}
+		>
+			{#if activeVerse instanceof SubtitleClip}
+				<b>{$LL.export.reflectionAyahLabel()} {activeVerse.verse}</b>
+				<span>/ {getVerseCount(activeVerse.surah)}</span>
+			{:else}
+				{new Duration(view.cursorPosition).getFormattedTime(false, false)}
+			{/if}
+			<Icon name="ChevronDown" size={14} />
+		</button>
+	{:else}
+		{@render navigationActions()}
+	{/if}
+	{@render zoomControls?.()}
+</nav>
+{#if mobileVideo}
+	<ContextMenu bind:this={more}>
+		<li class="navigation-actions">
+			{@render navigationActions()}
+		</li>
+		{@const verses = globalState.getSubtitleClips}
+		{#each verses as clip, index}
+			{@const previous = verses[index - 1]}
+			{#if !previous || previous.surah !== clip.surah || previous.verse !== clip.verse}
+				<Item onclick={() => seek(clip.startTime)}>
+					<span class="btn-icon"
+						>{clip.surah}:{clip.verse} · {new Duration(clip.startTime).getFormattedTime(
+							false
+						)}</span
+					>
+				</Item>
+			{/if}
+		{/each}
+	</ContextMenu>
+{/if}
+{#snippet navigationActions()}
 	{#if project.kind === 'recitation'}
 		<button
 			title={shortcutTitle(
@@ -392,8 +443,7 @@
 				onclick={toggleMediaLink}>{link === 'link' ? 'link' : 'link_off'}</button
 			>{/if}
 	{/if}
-	{@render zoomControls?.()}
-</nav>
+{/snippet}
 <ContextMenu bind:this={menu}>
 	<Item onclick={() => add(TrackType.Video)}
 		><div class="btn-icon">
@@ -509,6 +559,45 @@
 		height: max(40px, calc(46px * var(--density)));
 		padding: 0 6px;
 		border-top: 1px solid var(--border-color);
+	}
+	nav.mobileVideo {
+		overflow: hidden;
+	}
+	.mobileVideo button {
+		flex-shrink: 1;
+		min-width: 0;
+	}
+	.mobileVideo .more {
+		margin-left: auto;
+		font-size: 11px;
+		flex-shrink: 0;
+	}
+	.more b {
+		color: var(--accent-primary);
+		font-weight: 550;
+	}
+	.navigation-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 5px;
+		padding: 8px;
+	}
+	.navigation-actions button {
+		min-width: 44px;
+		height: 44px;
+	}
+	@media (width < 380px) {
+		nav.mobileVideo button {
+			font-size: 11px;
+			padding-inline: 3px;
+		}
+	}
+	@media (width < 350px) {
+		.mobileVideo button :global(svg),
+		.mobileVideo .more span {
+			display: none;
+		}
 	}
 	.mobile button {
 		padding: 0 5px;

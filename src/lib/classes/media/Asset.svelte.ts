@@ -1,4 +1,4 @@
-import { isWindows } from '$lib/platform/capabilities';
+import { isAndroid, isWindows } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { AssetType, SourceType } from '../enums.js';
 import { SerializableBase } from '../serialization/SerializableBase.js';
@@ -112,7 +112,17 @@ export class Asset extends SerializableBase {
 	 * @returns {Promise<void>} Métadonnées propres au fichier analysé.
 	 */
 	async loadTimelineStreams(): Promise<void> {
-		if (this.type !== AssetType.Video || this.metadata.timelineStreams) return;
+		if (this.type !== AssetType.Video) return;
+		if (!this.metadata.timelineStreams) await this.probeTimelineStreams();
+		// Android peut annoncer 0 ms pour le conteneur alors que les flux sont horodatés.
+		if (isAndroid && this.duration.isNull()) {
+			const end = Math.max(0, ...timelineStreams(this).map((s) => s.startMs + s.durationMs));
+			if (end > 0) this.duration = new Duration(end);
+		}
+	}
+
+	/** @returns {Promise<void>} Lit les flux sans écraser les données d'un fichier remplacé. */
+	private async probeTimelineStreams(): Promise<void> {
 		const path = this.filePath;
 		const token = this.mediaReloadToken;
 		const probe = await invoke<{
@@ -151,7 +161,8 @@ export class Asset extends SerializableBase {
 
 			if (this.mediaReloadToken !== token) return;
 			this.duration = new Duration(durationMs);
-			if (this.type === AssetType.Video && durationMs > 0) await this.loadTimelineStreams();
+			if (this.type === AssetType.Video && (durationMs > 0 || (isAndroid && durationMs === 0)))
+				await this.loadTimelineStreams();
 			if (this.mediaReloadToken !== token) return;
 			this.durationLoadState = 'success';
 			await this.checkAudioTimestampStretch();

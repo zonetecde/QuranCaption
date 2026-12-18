@@ -69,6 +69,7 @@
 	import { setTransition } from '$lib/editor/timeline/timelineTransitions';
 	import TimelineTransitionLane from './TimelineTransitionLane.svelte';
 	import {
+		confirmOverlap,
 		type TransitionDrag,
 		transitionTrackKind,
 		transitionUi
@@ -77,6 +78,7 @@
 	let {
 		transitionsEnabled = false,
 		showTextTrack = false,
+		holdMedia,
 		mediaOpen,
 		openMedia,
 		openLibrary,
@@ -84,8 +86,9 @@
 	}: {
 		transitionsEnabled?: boolean;
 		showTextTrack?: boolean;
+		holdMedia?: (down: PointerEvent, start: () => void) => void;
 		mediaOpen?: boolean;
-		openMedia?: () => void;
+		openMedia?: (stock?: boolean) => void;
 		openLibrary?: (texts: boolean) => void;
 		openInspector?: () => void;
 	} = $props();
@@ -227,7 +230,8 @@
 		const id = boundary?.id ?? Number(row?.dataset.lane);
 		const track = timeline.tracks.find((t) => t.id === id);
 		if (!(track instanceof CustomTextTrack)) return;
-		if (!boundary) return track.locked ? undefined : { track, start, template };
+		if (!boundary || (display.compact && !track.clips.length))
+			return track.locked ? undefined : { track, start, template };
 		const index = timeline.tracks.indexOf(track) + (boundary.edge === 'below' ? 1 : 0);
 		if (textDraft?.track === track && textDraft.lane?.index === index)
 			return { ...textDraft, start };
@@ -322,7 +326,7 @@
 			!timelineTracksDiv
 		)
 			return;
-		const { track, planned, near, duplicate } = planTransitionDrop(
+		const { track, planned, overlap, near, duplicate } = planTransitionDrop(
 			project,
 			item,
 			event,
@@ -339,6 +343,10 @@
 					: near
 						? 'noHandles'
 						: 'noCut';
+			return;
+		}
+		if (track && overlap) {
+			void confirmOverlap(project, track, overlap);
 			return;
 		}
 		if (
@@ -415,7 +423,7 @@
 		timelineLanes(
 			project,
 			draft?.plan?.tracks ?? textTracks,
-			showTextTrack || getTimelineCustomClips().length > 0,
+			showTextTrack || draggingText || getTimelineCustomClips().length > 0,
 			$labels
 		)
 	);
@@ -848,7 +856,7 @@
 {/snippet}
 
 {#snippet zoomControls()}
-	<div class="zoom">
+	<div class="zoom" class:video-zoom={display.compact && !!openMedia}>
 		<button title={$LL.editor.zoomOut()} onclick={() => adjustTimelineZoom(-1)}
 			><Icon name="Minus" size={16} /></button
 		>
@@ -894,6 +902,7 @@
 	{/if}
 	<div
 		use:timelinePlacement={() => ({
+			holdMedia,
 			header: headerWidth,
 			snap,
 			multiple: tools.multiple,
@@ -1529,6 +1538,21 @@
 			width: 35px;
 			height: 38px;
 		}
+	}
+	.video-zoom {
+		flex: 1 1 151px;
+		min-width: 0;
+		max-width: 151px;
+		padding-inline: 3px;
+		border-left: 1px solid var(--border-color);
+	}
+	.video-zoom input {
+		flex: 1;
+		min-width: 22px;
+	}
+	.video-zoom button {
+		flex: 0 1 clamp(26px, 9vw, 37px);
+		min-width: 23px;
 	}
 	.time-marker {
 		position: absolute;

@@ -27,4 +27,10 @@ export function formatTimelineError(
 	return error.includes('MULTITRACK_RESOURCE_LIMIT') ? labels.resourceLimit() : error;
 }
 
-export const transitionLabels = derived(LL, ({ editor }) => editor.transitions);
+export const transitionLabels = derived(
+	LL,
+	({ editor }) =>
+		editor.transitions as typeof editor.transitions & {
+			overlap: (args: { seconds: number }) => string;
+		}
+);

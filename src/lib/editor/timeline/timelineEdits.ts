@@ -39,7 +39,7 @@ import {
 	type TransitionCut
 } from './transitionPlan';
 
-const MINIMUM_CLIP_MS = 100;
+export const MINIMUM_CLIP_MS = 100;
 const MAXIMUM_TIME_MS = Math.floor(Number.MAX_SAFE_INTEGER / 1000);
 
 type Span = { startTime: number; endTime: number };
@@ -63,6 +63,7 @@ export type TimelineEditPlan = {
 	clips: ReadonlyMap<Track, readonly TimelinePlacement[]>;
 	movingIds: readonly number[];
 	targetTrack?: Track;
+	overlap?: TrackTransition;
 	current: () => boolean;
 };
 
@@ -918,6 +919,7 @@ function commitPlan(
 	const editedTracks = [...plan.clips.keys()];
 	const oldTransitions = editedTracks.flatMap((track) => [...track.transitions]);
 	const transitions = [...oldTransitions, ...pastedTransitions];
+	if (plan.overlap) transitions.push(plan.overlap);
 	const byOriginal = new Map<number, TimelinePlacement[]>();
 	if (transitions.length) {
 		for (const item of placements) {
@@ -1011,6 +1013,13 @@ function commitPlan(
 				if (next) outgoing.track.transitions.push(next.transition);
 			}
 		}
+
+		// Annuler aussi le déplacement si une transition ne tient plus après le chevauchement.
+		if (
+			plan.overlap &&
+			editedTracks.reduce((n, track) => n + track.transitions.length, 0) !== transitions.length
+		)
+			throw new Error('Invalid transition overlap');
 
 		if (touchesSubtitles && subtitleTrack instanceof SubtitleTrack && project.kind === 'recitation')
 			refreshSegmentationContextFromTrack(true, project);

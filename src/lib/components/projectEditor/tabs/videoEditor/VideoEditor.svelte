@@ -21,6 +21,7 @@
 		inspectedMedia,
 		inspectedTransition
 	} from '../../timeline/timelineAssetClipboard.svelte';
+	import { suppressTimelineClick } from '../../timeline/timelineDrag';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
@@ -37,6 +38,8 @@
 	let timeline: ReturnType<typeof Timeline>;
 	let sheet = $state<'media' | 'library' | 'inspect'>();
 	let expanded = $state(false);
+	let holdingText = $state(false);
+	let sheetOffset = $state(0);
 	let sources: ReturnType<typeof AssetsManager>;
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
 	const sizes = $derived(project.projectEditorState.timeline);
@@ -153,15 +156,88 @@
 		if (next === 'media') sources.show('project');
 		if (next === 'inspect') inspector.open = true;
 	}
+	/**
+	 * Laisse défiler la liste avant l'appui long, puis réserve le geste au dépôt.
+	 * @param {PointerEvent} down Appui sur la ressource.
+	 * @param {() => void} start Démarrage du placement dans la timeline.
+	 * @returns {void}
+	 */
+	function holdForDrop(down: PointerEvent, start: () => void): void {
+		if (!compact) return start();
+		if (!down.isPrimary || down.button !== 0 || !(down.target instanceof Element)) return;
+		const source = down.target;
+		const session = new AbortController();
+		const options = { capture: true, signal: session.signal };
+		let held = false;
+		const timer = setTimeout(() => {
+			if (!source.isConnected) return session.abort();
+			held = true;
+			holdingText = sheet === 'library' && texts;
+			start();
+			drawer();
+		}, 270);
+		session.signal.onabort = () => {
+			clearTimeout(timer);
+			holdingText = false;
+		};
+		window.addEventListener(
+			'pointermove',
+			(event) => {
+				if (!held && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 8)
+					session.abort();
+			},
+			options
+		);
+		source.addEventListener(
+			'touchmove',
+			(event) => {
+				if (held && event.cancelable) event.preventDefault();
+			},
+			{ ...options, passive: false }
+		);
+		window.addEventListener(
+			'contextmenu',
+			(event) => {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+			},
+			options
+		);
+		window.addEventListener(
+			'pointerup',
+			() => {
+				if (held) suppressTimelineClick();
+				session.abort();
+			},
+			options
+		);
+		// La fermeture du tiroir retire aussi le focus du bouton pressé.
+		window.addEventListener('blur', () => session.abort(), { signal: session.signal });
+		for (const type of ['pointercancel', 'pointerdown'])
+			window.addEventListener(type, () => session.abort(), options);
+	}
+
 	/** Étend ou réduit le tiroir selon le geste vertical. @param {PointerEvent} event Début du geste. @returns {void} */
 	function dragSheet(event: PointerEvent): void {
+		if (!event.isPrimary || event.button !== 0) return;
 		const grip = event.currentTarget as HTMLElement;
+		const limit = grip.parentElement!.offsetTop;
 		grip.setPointerCapture(event.pointerId);
+		grip.onpointermove = (move) => {
+			sheetOffset = Math.max(-limit, move.clientY - event.clientY);
+		};
+		grip.onlostpointercapture = () => {
+			sheetOffset = 0;
+			grip.onpointermove = grip.onpointerup = grip.onlostpointercapture = null;
+		};
 		grip.onpointerup = (up) => {
 			const dy = up.clientY - event.clientY;
-			if (dy > 65 && !expanded) drawer();
-			else if (Math.abs(dy) > 18) expanded = dy < 0;
-			else expanded = !expanded;
+			sheetOffset = 0;
+			if (dy >= 24) {
+				if (expanded && dy < 120) expanded = false;
+				else drawer();
+			} else if (dy <= -16) expanded = true;
+			else if (Math.abs(dy) < 5) expanded = !expanded;
 		};
 	}
 </script>
@@ -222,6 +298,7 @@
 				class:drawer={compact}
 				hidden={compact ? !sheet : !right}
 				class:expanded
+				style:transform={compact && sheetOffset ? 'translateY(' + sheetOffset + 'px)' : undefined}
 				style:width={compact ? undefined : rightWidth + 'px'}
 			>
 				{#if compact && sheet}
@@ -295,10 +372,14 @@
 		{/if}
 		<Timeline
 			bind:this={timeline}
-			showTextTrack={texts}
+			showTextTrack={holdingText || (texts && (!compact || sheet === 'library'))}
 			transitionsEnabled
+			holdMedia={compact && sheet === 'media' ? holdForDrop : undefined}
 			mediaOpen={sheet === 'media'}
-			openMedia={() => drawer('media')}
+			openMedia={(stock) => {
+				drawer('media');
+				if (stock) sources.show('stock');
+			}}
 			openInspector={editable ? () => drawer('inspect') : undefined}
 			openLibrary={(value) => {
 				texts = value;
@@ -311,10 +392,14 @@
 	<TransitionLibrary
 		bind:texts
 		beginTextDrag={(event, item) => {
-			timeline.beginTextDrag(event, item);
-			if (compact) drawer();
+			if (event) holdForDrop(event, () => timeline.beginTextDrag(event, item));
+			else {
+				timeline.beginTextDrag(undefined, item);
+				if (compact) drawer();
+			}
 		}}
-		beginTransitionDrag={(event, item) => timeline.beginTransitionDrag(event, item)}
+		beginTransitionDrag={(event, item) =>
+			holdForDrop(event, () => timeline.beginTransitionDrag(event, item))}
 	/>
 {/snippet}
 
@@ -366,12 +451,36 @@
 		margin: 13px -14px 0;
 		width: calc(100% + 28px);
 	}
+	/* Les anciennes WebView Android ne prennent pas en charge scrollbar-width. */
+	.compact :global(*) {
+		scrollbar-width: none;
+		scrollbar-gutter: auto;
+	}
+	.compact :global(*::-webkit-scrollbar) {
+		display: none;
+		width: 0;
+		height: 0;
+	}
 	.compact .viewer {
 		padding: 0;
 	}
 	.compact .viewer :global(.playback) {
 		margin: 0;
 		width: 100%;
+	}
+	.compact .viewer :global(.times) {
+		display: flex;
+		gap: 4px;
+	}
+	@container (width < 370px) {
+		.compact .viewer :global(.transport) {
+			position: absolute;
+			transform: translateX(-50%);
+		}
+		.compact .viewer :global(.times) {
+			flex-direction: column;
+			gap: 0;
+		}
 	}
 	.compact .preview-area {
 		flex: 0 0 var(--split);
@@ -402,7 +511,10 @@
 		top: 0;
 	}
 	.grip {
-		height: 20px;
+		height: 32px;
+		margin-bottom: -8px;
+		position: relative;
+		user-select: none;
 		flex-shrink: 0;
 		display: grid;
 		place-items: center;

@@ -172,7 +172,11 @@
 </script>
 
 {#if isAndroid}<ExportHost />{/if}
-<Toaster />
+<Toaster
+	containerStyle={isAndroid || display.compact
+		? 'inset: calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px)'
+		: undefined}
+/>
 <QuranReflectionPrompt />
 
 <div

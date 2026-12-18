@@ -101,7 +101,7 @@
 				class:touch-none={!display.compact}
 				data-transition-effect={item.effect}
 				oncontextmenu={(event) => openMenu(event, item)}
-				onpointerdown={(event) => !display.compact && beginTransitionDrag(event, item)}
+				onpointerdown={(event) => beginTransitionDrag(event, item)}
 				onpointermove={(event) => scrub(event, item)}
 				onpointerleave={() => (transitionUi.hover = undefined)}
 				onclick={(event) => {
@@ -207,7 +207,7 @@
 						class:touch-none={!display.compact}
 						data-text-template={item.kind}
 						title={$copy.insertTextHint()}
-						onpointerdown={(event) => !display.compact && beginTextDrag(event, item)}
+						onpointerdown={(event) => beginTextDrag(event, item)}
 						onclick={(event) => {
 							if (display.compact || event.detail === 0) beginTextDrag(undefined, item);
 						}}

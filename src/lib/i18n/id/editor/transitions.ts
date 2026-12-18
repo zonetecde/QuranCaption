@@ -39,6 +39,8 @@ export default {
 		presetName: 'Nama prasetel',
 		locked: 'Trek ini terkunci.',
 		noCut: 'Letakkan di dekat potongan antara dua klip bersebelahan dengan jenis yang sama.',
+		overlap:
+			'Tumpang tindihkan klip selama {seconds} dtk untuk transisi ini? Klip kedua dan klip berikutnya di trek ini akan dimajukan.',
 		noHandles: 'Tidak ada bagian sumber cadangan di potongan ini.',
 		resizeStart: 'Ubah batas awal',
 		resizeEnd: 'Ubah batas akhir',

@@ -340,7 +340,7 @@
 				asset.fileName,
 				globalState.settings?.shortcuts.MONTAGE.INSERT_ASSET.keys
 			)}
-			class:touch-none={selected}
+			class:touch-none={selected && !display.compact}
 			data-bin-asset={asset.id}
 			draggable="false"
 			aria-pressed={selected}

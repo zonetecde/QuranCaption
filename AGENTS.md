@@ -101,3 +101,32 @@ Example:
 - English feature: `feat(style): added a style to allow video text to be above the framed overlay`
 - French feature:
   `feat(style): ajout d’un style pour afficher le texte vidéo au-dessus de l’overlay encadré`
+
+## Quran resource publishing
+
+- Publish downloadable Quran packs and QRTT assets to the dedicated
+  [quran-resources GitHub pre-release](https://github.com/zonetecde/QuranCaption/releases/tag/quran-resources).
+  Keep the tag, pre-release status and existing versioned files. The app tries GitHub first and uses
+  [the API mirror](https://api.qurancaption.com/quran-resources/catalog.json) only on failure. Both
+  use the same filenames. Keep SHA-256 validation enabled on both paths.
+- For a new or changed file in `qpc1`, `qpc2`, `qpc4`, `riwayat` or `wbw`, edit `resources/<pack>/`.
+  Follow [the pack publication commands](documentations/distribution/quran-resources.md) using the
+  latest `catalog.json`, a fresh staging directory and a higher version. Run
+  `python scripts/quran/quran-packs.py <stage> <pack> <version>` with the original fonts directory
+  as a final argument for QPC2 only. Upload and verify the versioned ZIPs first, including
+  `qpc2-fonts-<version>.zip` for QPC2. Check for concurrent catalog changes before replacing
+  `catalog.json` last. Only the catalog may be overwritten.
+- For QRTT, follow [the engine publication procedure](documentations/providers.md). Use
+  `scripts/qrtt/stage.mjs`, upload the new hash-named assets and commit the matching
+  `src-tauri/src/segmentation/qrtt.json` with the client changes.
+- For a new pack or filename pattern, update the pack generator, client validation and retrieval in
+  `src-tauri/src/quran_resources.rs` or `src-tauri/src/segmentation/resources.rs`, and the API
+  allowlist in `scripts/sync-quran-resources.py` before publishing. Unmatched files are skipped.
+- The VPS mirror lives in `/root/websites/qurancaption-style-library-api/.runtime/quran-resources/`.
+  Always update the mirror from GitHub using the sync script. After uploading, run
+  `cd /root/websites/qurancaption-style-library-api && .runtime/python/bin/python3 scripts/sync-quran-resources.py`
+  on the VPS or run the API repository's **Deploy API** workflow on `main`. Each API deployment runs
+  this sync. A GitHub release upload alone does not trigger it.
+- Verify the live catalog and SHA-256 of each changed file at
+  `https://api.qurancaption.com/quran-resources/<filename>` against GitHub. A successful API
+  deployment can retain the previous mirror if synchronization failed.

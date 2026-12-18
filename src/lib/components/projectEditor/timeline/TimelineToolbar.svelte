@@ -13,6 +13,7 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import { goToAdjacentSubtitleFromCursor } from '$lib/services/subtitles/SubtitleNavigation';
+	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import * as actions from './timelineActions';
 	import type { TimelineTools } from './timelineDrag';
@@ -30,7 +31,7 @@
 	}: {
 		children?: Snippet;
 		mediaOpen?: boolean;
-		openMedia?: () => void;
+		openMedia?: (stock?: boolean) => void;
 		openInspector?: () => void;
 		snap?: boolean;
 		tracks: HTMLElement | null;
@@ -63,6 +64,7 @@
 			?.clips.find((clip) => clip.id === target.clipId);
 	});
 	let open = $state(false);
+	const mobileVideo = $derived(display.compact && !!openMedia);
 	/** Affiche le même menu que le clic droit pour le média sélectionné ou le sous-titre courant.
 	 * @param {MouseEvent} event Appui du bouton.
 	 * @returns {void}
@@ -210,99 +212,128 @@
 		<span class="material-icons-outlined text-lg!">{icon}</span>
 	</button>
 {/snippet}
+{#snippet extraTools()}
+	{@render tool(
+		'skip_previous',
+		$labels.previousSubtitle(),
+		() => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'previous'),
+		false,
+		navigation?.PREVIOUS_SUBTITLE.keys
+	)}
+	{@render tool(
+		'navigate_before',
+		shortcuts.FRAME_BACKWARD(),
+		() => actions.moveCursorByFrame(-1),
+		false,
+		keys?.TIMELINE.FRAME_BACKWARD.keys
+	)}
+	{@render tool(
+		'navigate_next',
+		shortcuts.FRAME_FORWARD(),
+		() => actions.moveCursorByFrame(1),
+		false,
+		keys?.TIMELINE.FRAME_FORWARD.keys
+	)}
+	{@render tool(
+		'skip_next',
+		$labels.nextSubtitle(),
+		() => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'next'),
+		false,
+		navigation?.NEXT_SUBTITLE.keys
+	)}
+	{@render tool(
+		'my_location',
+		$labels.centerPlayhead(),
+		() => globalState.getVideoPreviewState.scrollTimelineToCursor(),
+		false,
+		keys?.TIMELINE.CENTER_PLAYHEAD.keys
+	)}
+	{@render tool(
+		'checklist',
+		$labels.multipleSelection(),
+		() => (tools.multiple = !tools.multiple),
+		tools.multiple
+	)}
+	{#if selected}
+		{@render tool(
+			'content_copy',
+			$LL.common.copy(),
+			() => editTimelineAsset('copy'),
+			false,
+			keys?.MONTAGE.COPY.keys
+		)}
+		{@render tool(
+			'content_cut',
+			$LL.common.cut(),
+			() => editTimelineAsset('cut'),
+			false,
+			keys?.MONTAGE.CUT.keys
+		)}
+		{@render tool(
+			'delete',
+			$LL.common.delete(),
+			() => editTimelineAsset('delete'),
+			false,
+			keys?.MONTAGE.DELETE_SELECTION.keys
+		)}
+	{/if}
+	{#if canPasteTimelineAsset()}
+		{@render tool(
+			'content_paste',
+			$LL.common.paste(),
+			() => pasteTimelineAsset(),
+			false,
+			keys?.MONTAGE.PASTE.keys
+		)}
+	{/if}
+{/snippet}
 <div
+	class:mobileVideo
 	class="timeline-toolbar flex items-center justify-between bg-secondary text-primary border-b border-color shrink-0"
 >
 	<div class="flex items-center flex-1 min-w-0 overflow-x-auto">
-		{#if openInspector}<button class="media inspector-switch" onclick={openInspector}
-				><span class="material-icons-outlined">tune</span>{$labels.inspector()}</button
+		{#if openInspector}<button
+				class="media inspector-switch"
+				aria-label={$labels.inspector()}
+				onclick={openInspector}
+				><span class="material-icons-outlined">tune</span
+				>{#if !mobileVideo}{$labels.inspector()}{/if}</button
 			>{/if}
-		{#if openMedia}<button class="media asset-switch" aria-expanded={mediaOpen} onclick={openMedia}
-				><Icon name="Plus" size={16} />{$LL.batch.media()}</button
+		{#if openMedia}<button
+				class="media asset-switch"
+				aria-expanded={mediaOpen}
+				onclick={() => openMedia?.()}><Icon name="Plus" size={16} />{$LL.batch.media()}</button
 			>{/if}
+		{#if mobileVideo}
+			<button aria-label={$LL.editor.stockMedia()} onclick={() => openMedia?.(true)}
+				><Icon name="Images" size={17} /></button
+			>
+		{/if}
 		<button title={$LL.editor.splitAtCursor()} onclick={() => splitSelection()}
 			><Icon name="Scissors" size={16} /></button
 		>
 		<button class:active={snap} title={$labels.snap()} onclick={() => (snap = !snap)}
 			><Icon name="Magnet" /></button
 		>
-		{@render tool('tune', $LL.editor.quickActions(), () => (open = true), tools.transferWords)}
+		{#if !mobileVideo}{@render tool(
+				'tune',
+				$LL.editor.quickActions(),
+				() => (open = true),
+				tools.transferWords
+			)}{/if}
 
-		{@render tool(
-			'skip_previous',
-			$labels.previousSubtitle(),
-			() => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'previous'),
-			false,
-			navigation?.PREVIOUS_SUBTITLE.keys
-		)}
-		{@render tool(
-			'navigate_before',
-			shortcuts.FRAME_BACKWARD(),
-			() => actions.moveCursorByFrame(-1),
-			false,
-			keys?.TIMELINE.FRAME_BACKWARD.keys
-		)}
-		{@render tool(
-			'navigate_next',
-			shortcuts.FRAME_FORWARD(),
-			() => actions.moveCursorByFrame(1),
-			false,
-			keys?.TIMELINE.FRAME_FORWARD.keys
-		)}
-		{@render tool(
-			'skip_next',
-			$labels.nextSubtitle(),
-			() => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'next'),
-			false,
-			navigation?.NEXT_SUBTITLE.keys
-		)}
-		{@render tool(
-			'my_location',
-			$labels.centerPlayhead(),
-			() => globalState.getVideoPreviewState.scrollTimelineToCursor(),
-			false,
-			keys?.TIMELINE.CENTER_PLAYHEAD.keys
-		)}
-		{@render tool(
-			'checklist',
-			$labels.multipleSelection(),
-			() => (tools.multiple = !tools.multiple),
-			tools.multiple
-		)}
-		{#if selected}
-			{@render tool(
-				'content_copy',
-				$LL.common.copy(),
-				() => editTimelineAsset('copy'),
-				false,
-				keys?.MONTAGE.COPY.keys
-			)}
-			{@render tool(
-				'content_cut',
-				$LL.common.cut(),
-				() => editTimelineAsset('cut'),
-				false,
-				keys?.MONTAGE.CUT.keys
-			)}
-			{@render tool(
-				'delete',
-				$LL.common.delete(),
-				() => editTimelineAsset('delete'),
-				false,
-				keys?.MONTAGE.DELETE_SELECTION.keys
-			)}
-		{/if}
-		{#if canPasteTimelineAsset()}
-			{@render tool(
-				'content_paste',
-				$LL.common.paste(),
-				() => pasteTimelineAsset(),
-				false,
-				keys?.MONTAGE.PASTE.keys
-			)}
-		{/if}
+		{#if !mobileVideo}{@render extraTools()}{/if}
 	</div>
-	{@render tool('more_horiz', $LL.common.actions(), showClipMenu)}
+	{#if mobileVideo}
+		{@render tool(
+			'more_horiz',
+			$LL.editor.quickActions(),
+			() => (open = true),
+			tools.transferWords
+		)}
+	{:else}
+		{@render tool('more_horiz', $LL.common.actions(), showClipMenu)}
+	{/if}
 	{@render children?.()}
 </div>
 {#if open}
@@ -326,6 +357,17 @@
 					onclick={() => (open = false)}>close</button
 				>
 			</header>
+			{#if mobileVideo}
+				<div class="extra-tools flex flex-wrap justify-evenly px-3">
+					{@render extraTools()}
+					{#if selected || openInspector}
+						{@render tool('more_horiz', $LL.common.actions(), (event) => {
+							open = false;
+							showClipMenu(event);
+						})}
+					{/if}
+				</div>
+			{/if}
 			<p class="text-sm text-secondary px-4">{$labels.gestureHint()}</p>
 			<label class="flex gap-2 p-4 text-sm"
 				><input
@@ -362,7 +404,29 @@
 		height: var(--toolbar-height, 44px);
 		padding-inline-start: 8px;
 	}
-	.timeline-toolbar button {
+	.mobileVideo > div:first-child {
+		flex: 1 0 auto;
+		gap: 1px;
+	}
+	.timeline-toolbar.mobileVideo button {
+		min-width: clamp(30px, 9vw, 37px);
+	}
+	.mobileVideo .media {
+		max-width: 27vw;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	@media (width < 380px) {
+		.timeline-toolbar.mobileVideo .asset-switch {
+			padding-inline: 5px;
+		}
+	}
+	.timeline-toolbar.mobileVideo .inspector-switch {
+		padding: 0;
+		max-width: 36px;
+	}
+	.timeline-toolbar button,
+	.extra-tools button {
 		min-width: 36px;
 		height: 36px;
 		flex-shrink: 0;

@@ -39,6 +39,8 @@ export default {
 		presetName: 'Nom du préréglage',
 		locked: 'Cette piste est verrouillée.',
 		noCut: 'Déposez près d’une coupe entre deux clips adjacents du même type.',
+		overlap:
+			'Superposer les clips sur {seconds} s pour cette transition ? Le deuxième clip et les suivants sur cette piste seront avancés.',
 		noHandles: 'Aucune marge source utilisable à cette coupe.',
 		resizeStart: 'Redimensionner le début',
 		resizeEnd: 'Redimensionner la fin',

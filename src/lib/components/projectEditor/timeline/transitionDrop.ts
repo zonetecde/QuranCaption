@@ -8,6 +8,7 @@ import {
 import { pixelsToTime, timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 import {
 	nearestTransitionCut,
+	overlapPreview,
 	transitionDefaultDuration,
 	transitionTrackKind,
 	type TransitionDrag
@@ -70,5 +71,7 @@ export function planTransitionDrop(
 					ignore
 				)
 			: undefined;
-	return { track, planned, near, duplicate };
+	const overlap =
+		!planned && track && near && cut && !existing ? overlapPreview(track, cut, item) : undefined;
+	return { track, planned: planned ?? overlap, overlap, near, duplicate };
 }

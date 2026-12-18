@@ -3577,6 +3577,11 @@ type RootTranslation = {
 			 */
 			noCut: string;
 			/**
+			 * O​v​e​r​l​a​p​ ​t​h​e​ ​c​l​i​p​s​ ​b​y​ ​{​s​e​c​o​n​d​s​}​ ​s​ ​f​o​r​ ​t​h​i​s​ ​t​r​a​n​s​i​t​i​o​n​?​ ​T​h​e​ ​i​n​c​o​m​i​n​g​ ​c​l​i​p​ ​a​n​d​ ​f​o​l​l​o​w​i​n​g​ ​c​l​i​p​s​ ​o​n​ ​t​h​i​s​ ​t​r​a​c​k​ ​w​i​l​l​ ​m​o​v​e​ ​e​a​r​l​i​e​r​.
+			 * @param {unknown} seconds
+			 */
+			overlap: RequiredParams<'seconds'>;
+			/**
 			 * T​h​i​s​ ​c​u​t​ ​h​a​s​ ​n​o​ ​a​v​a​i​l​a​b​l​e​ ​s​o​u​r​c​e​ ​h​a​n​d​l​e​s​.
 			 */
 			noHandles: string;
@@ -18214,6 +18219,10 @@ export type TranslationFunctions = {
 			 * Drop near a cut between adjacent clips of the same type.
 			 */
 			noCut: () => LocalizedString;
+			/**
+			 * Overlap the clips by {seconds} s for this transition? The incoming clip and following clips on this track will move earlier.
+			 */
+			overlap: (arg: { seconds: unknown }) => LocalizedString;
 			/**
 			 * This cut has no available source handles.
 			 */

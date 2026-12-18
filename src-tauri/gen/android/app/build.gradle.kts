@@ -21,15 +21,23 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+val qrttDev = providers.gradleProperty("qrttDev").orNull == "true"
+val qrttPlay = findProject(":recitation") != null
+
 android {
     compileSdk = 36
     namespace = "com.qurancaption"
-    if (providers.gradleProperty("qrttJniDir").isPresent) dynamicFeatures += setOf(":recitation")
+    if (qrttDev) {
+        sourceSets["debug"].apply {
+            java.srcDir("../recitation/src/main/java")
+            jniLibs.srcDir(rootProject.extra["qrttRoot"] as File)
+        }
+    } else if (qrttPlay) dynamicFeatures += setOf(":recitation")
     sourceSets.getByName("main") {
         jniLibs.srcDir("../../../android-binaries")
     }
     defaultConfig {
-        manifestPlaceholders["recitationEnabled"] = providers.gradleProperty("qrttJniDir").isPresent.toString()
+        manifestPlaceholders["recitationEnabled"] = qrttPlay.toString()
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.qurancaption"
         minSdk = 24
@@ -50,6 +58,10 @@ android {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".unified"
+            if (qrttDev) {
+                applicationIdSuffix = ".qrttdev"
+                manifestPlaceholders["recitationEnabled"] = "true"
+            }
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
@@ -101,6 +113,11 @@ rust {
 }
 
 dependencies {
+    if (qrttDev) {
+        tasks.named("preBuild").configure { dependsOn(":prepareQrtt") }
+        debugImplementation("net.java.dev.jna:jna:5.17.0@aar")
+        debugImplementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
+    }
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7")
     implementation("com.arthenica:smart-exception-java:0.2.1")
     implementation("androidx.media3:media3-exoplayer:1.4.1")

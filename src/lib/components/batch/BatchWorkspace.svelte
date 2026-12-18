@@ -126,6 +126,7 @@
 	let showSegmentationModal = $state(false);
 	let segmentationModalLoading = $state(false);
 	let localReady = $state(false);
+	let batchPermission = $state(false);
 	let segmentationRuntimeError = $state<string | null>(null);
 	let segmentationInspection = $state<BatchSegmentationEligibility[]>([]);
 	let replaceExistingSubtitles = $state(false);
@@ -216,6 +217,13 @@
 				(replaceExistingSubtitles &&
 					(result.reason === 'EXISTING_SUBTITLES' || result.reason === 'ALREADY_VALIDATED'))
 		)
+	);
+	let needsBatchPermission = $derived(
+		segmentationConfiguration?.mode === 'local' && segmentationModalEligible.length > 1
+	);
+	let localBlocked = $derived(
+		(segmentationConfiguration?.mode === 'local' && !localReady) ||
+			(needsBatchPermission && !batchPermission)
 	);
 	let segmentationModalIgnored = $derived(
 		segmentationInspection.filter((result) => !segmentationModalEligible.includes(result))
@@ -1091,6 +1099,7 @@
 		showSegmentationModal = true;
 		segmentationModalLoading = true;
 		localReady = false;
+		batchPermission = false;
 		segmentationRuntimeError = null;
 		replaceExistingSubtitles = false;
 		const settings = savedSegmentationSettings;
@@ -1118,7 +1127,7 @@
 		if (
 			!batch ||
 			segmentationRuntimeError ||
-			(segmentationConfiguration?.mode === 'local' && !localReady) ||
+			localBlocked ||
 			segmentationModalEligible.length === 0
 		)
 			return;
@@ -2436,16 +2445,20 @@
 
 				<p class="mt-4 rounded-lg bg-[var(--bg-accent)] p-3 text-sm text-[var(--text-secondary)]">
 					{batchMessage('segmentationSameSettings')}
-					{batchMessage(
-						segmentationConfiguration?.mode === 'api'
-							? 'segmentationCloudSpacing'
-							: 'segmentationSequential'
-					)}
+					{#if segmentationConfiguration?.mode === 'api'}
+						{batchMessage('segmentationCloudSpacing')}
+					{/if}
 				</p>
 
-				{#if segmentationConfiguration?.mode === 'local'}<LocalEngineStatus
-						bind:ready={localReady}
-					/>{/if}
+				{#if segmentationConfiguration?.mode === 'local'}
+					<LocalEngineStatus bind:ready={localReady} />
+					{#if needsBatchPermission}
+						<label class="mt-3 flex items-center gap-2 text-sm">
+							<input type="checkbox" bind:checked={batchPermission} />
+							{batchMessage('segmentationSequential')}
+						</label>
+					{/if}
+				{/if}
 				{#if segmentationRuntimeError}
 					<p
 						class="mt-4 rounded-lg border border-red-400/40 bg-red-400/10 p-3 text-sm text-red-300"
@@ -2496,7 +2509,7 @@
 					type="button"
 					disabled={segmentationModalLoading ||
 						!!segmentationRuntimeError ||
-						(segmentationConfiguration?.mode === 'local' && !localReady) ||
+						localBlocked ||
 						segmentationModalEligible.length === 0}
 					onclick={startSegmentation}
 				>

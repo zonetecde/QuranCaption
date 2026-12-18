@@ -13,6 +13,8 @@ pub(crate) struct Operation {
     owner: String,
     pub stop: Arc<AtomicBool>,
     wake: Arc<Notify>,
+    #[cfg(target_os = "android")]
+    pub input: Arc<Mutex<Option<std::path::PathBuf>>>,
 }
 static ACTIVE: LazyLock<Mutex<HashMap<u32, Operation>>> = LazyLock::new(Default::default);
 
@@ -60,6 +62,11 @@ impl Operation {
     fn cancel(&self) {
         self.stop.store(true, Ordering::Release);
         self.wake.notify_one();
+        // La bibliothèque Android vérifie le WAV temporaire entre les appels ONNX.
+        #[cfg(target_os = "android")]
+        if let Some(path) = self.input.lock().unwrap().take() {
+            let _ = std::fs::remove_file(path);
+        }
     }
     /// Les appels sans signal (par exemple une correction manuelle) sont autonomes.
     pub fn get(id: Option<u32>) -> Result<Self, String> {

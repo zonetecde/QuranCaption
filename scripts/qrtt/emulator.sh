@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Smoke-test the same on-device ABI as Aligner.kt, without a Play account.
+set -euo pipefail
+sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+image="system-images;android-35;google_apis_ps16k;x86_64"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+mkdir -p "$ANDROID_AVD_HOME"
+"$sdk/sdkmanager" --install emulator platform-tools "$image"
+adb start-server
+echo no | "$sdk/avdmanager" create avd --force --name qrtt --package "$image"
+"$ANDROID_HOME/emulator/emulator" -list-avds | grep qrtt
+"$ANDROID_HOME/emulator/emulator" -avd qrtt -no-window -no-audio -no-snapshot -gpu swiftshader_indirect >emulator.log 2>&1 &
+trap 'tail -20 emulator.log; adb emu kill || true' EXIT
+bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+mkdir engine
+node scripts/qrtt/test.mjs --data-only
+curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.23.2/onnxruntime-android-1.23.2.aar -o ort.aar
+echo "82048d1f462218adae4ba76477089ab0ba76093d84f733540066db1a8ba6b827  ort.aar" | sha256sum -c -
+unzip -j ort.aar jni/x86_64/libonnxruntime.so -d engine
+cp jni/x86_64/libqrtt_vad.so "$bin/../sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" engine/
+"$bin/x86_64-linux-android24-clang" scripts/qrtt/probe.c -Lengine -lqrtt_vad -Wl,-z,max-page-size=16384 -o engine/probe
+curl -fsSL --retry 3 https://server8.mp3quran.net/afs/001.mp3 -o engine/f.mp3
+timeout 240 adb wait-for-device
+timeout 180 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+adb shell getconf PAGE_SIZE | grep 16384
+adb push engine /data/local/tmp/
+adb shell 'cd /data/local/tmp/engine && chmod +x probe && LD_LIBRARY_PATH=$PWD ORT_DYLIB_PATH=$PWD/libonnxruntime.so ./probe f.mp3 > output.json'
+adb pull /data/local/tmp/engine/output.json
+node -e 'const s = require("./output.json").artifacts["qurancaption_segments.json"].segments; require("node:assert")(s.at(-1).ref_to === "1:7:9"); console.log(s.length, "segments")'

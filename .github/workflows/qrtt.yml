@@ -1,0 +1,86 @@
+name: QRTT native inference
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/qrtt-v4]
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.94.0
+  QRTT_REV: 4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { host: macos-15-intel, platform: osx-x64 }
+          - { host: macos-15, platform: osx-arm64 }
+          - { host: windows-2022, platform: win-x64 }
+          - { host: ubuntu-24.04, platform: android }
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: hussein12347/qrtt-rust
+          ref: ${{ env.QRTT_REV }}
+          path: qrtt
+          persist-credentials: false
+      - run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          git -C qrtt apply --ignore-space-change ../scripts/qrtt/offline.patch
+      - if: matrix.platform == 'android'
+        working-directory: qrtt
+        run: bash ../scripts/qrtt/android.sh
+      - if: matrix.platform == 'android'
+        name: Android x86_64 inference on 16 KiB pages
+        run: |
+          sudo setfacl -m "u:$USER:rw" /dev/kvm
+          bash scripts/qrtt/emulator.sh
+      - if: matrix.platform != 'android'
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then export CFLAGS="/O2 /fp:fast"; fi
+          cargo build --locked --manifest-path qrtt/Cargo.toml --release --bin qrtt_vad
+          curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.23.2/microsoft.ml.onnxruntime.1.23.2.nupkg -o ort.zip
+          if [[ "$RUNNER_OS" == macOS ]]; then hash=(shasum -a 256); else hash=(sha256sum); fi
+          echo "25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a  ort.zip" | "${hash[@]}" -c -
+          mkdir engine
+          cp qrtt/LICENSE engine/QRTT-LICENSE
+          mkdir ort
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            7z x -y -oort ort.zip LICENSE ThirdPartyNotices.txt runtimes/win-x64/native/onnxruntime.dll
+          else
+            tar -xf ort.zip -C ort LICENSE ThirdPartyNotices.txt runtimes/${{ matrix.platform }}/native
+          fi
+          cp ort/LICENSE ort/ThirdPartyNotices.txt engine/
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            cp qrtt/target/release/qrtt_vad ort/runtimes/*/native/libonnxruntime.dylib engine/
+            for file in engine/qrtt_vad engine/libonnxruntime.dylib; do
+              lipo "$file" -verify_arch "$(uname -m)"
+              otool -L "$file"
+              codesign -s - --force "$file"
+              codesign --verify --strict "$file"
+            done
+          else
+            cp qrtt/target/release/qrtt_vad.exe ort/runtimes/win-x64/native/onnxruntime.dll engine/
+          fi
+          mkdir package
+          cp engine/* package/
+          rustc --edition 2021 scripts/qrtt/launch.rs --out-dir engine
+          node scripts/qrtt/test.mjs
+          node scripts/qrtt/test.mjs --published
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qrtt-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            package/
+            results/
+            jni/

@@ -41,7 +41,7 @@ export default {
 	segmentationMinSpeech: 'Minimum speech: {value} ms',
 	segmentationPadding: 'Padding: {value} ms',
 	segmentationSameSettings: 'The same saved settings will be used for the entire run. ',
-	segmentationSequential: 'Projects are processed one at a time.',
+	segmentationSequential: 'I have written approval from Quran Lab for local batch processing.',
 	segmentationCloudSpacing: 'Chapters move independently through alignment and timing queues.',
 	segmentationWaitingNextCloudRequest: 'Waiting for an available batch slot',
 	segmentationStagePreparing: 'Preparing audio',

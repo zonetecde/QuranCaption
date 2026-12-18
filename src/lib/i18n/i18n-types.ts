@@ -8747,7 +8747,7 @@ type RootTranslation = {
 		 */
 		segmentationSameSettings: string;
 		/**
-		 * P​r​o​j​e​c​t​s​ ​a​r​e​ ​p​r​o​c​e​s​s​e​d​ ​o​n​e​ ​a​t​ ​a​ ​t​i​m​e​.
+		 * I​ ​h​a​v​e​ ​w​r​i​t​t​e​n​ ​a​p​p​r​o​v​a​l​ ​f​r​o​m​ ​Q​u​r​a​n​ ​L​a​b​ ​f​o​r​ ​l​o​c​a​l​ ​b​a​t​c​h​ ​p​r​o​c​e​s​s​i​n​g​.
 		 */
 		segmentationSequential: string;
 		/**
@@ -23376,7 +23376,7 @@ export type TranslationFunctions = {
 		 */
 		segmentationSameSettings: () => LocalizedString;
 		/**
-		 * Projects are processed one at a time.
+		 * I have written approval from Quran Lab for local batch processing.
 		 */
 		segmentationSequential: () => LocalizedString;
 		/**

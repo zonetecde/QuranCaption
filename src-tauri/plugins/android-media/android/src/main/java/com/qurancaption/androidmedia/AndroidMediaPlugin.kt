@@ -189,6 +189,11 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             report("module")
             return
         }
+        if (hostActivity.packageName == "com.qurancaption.qrttdev" &&
+            info.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            report("ready")
+            return
+        }
         val manager = SplitInstallManagerFactory.create(hostActivity)
         if ("recitation" in manager.installedModules) {
             report("ready")
@@ -230,7 +235,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
                     .invoke(null, args.root, args.audio) as String
                 invoke.resolve(JSObject().apply { put("segmentsJson", result) })
             } catch (error: Throwable) {
-                invoke.reject(error.toString())
+                invoke.reject((error.cause ?: error).toString())
             }
         }
     }

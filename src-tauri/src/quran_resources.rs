@@ -16,7 +16,7 @@ use tauri::{ipc::Channel, Manager};
 use tempfile::NamedTempFile;
 
 pub static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-const RELEASE: &str = "https://github.com/zonetecde/QuranCaption/releases/download/quran-resources";
+pub(crate) const RELEASE: &str = "https://github.com/zonetecde/QuranCaption/releases/download/quran-resources";
 const QC: &str = "https://api.qurancaption.com/translations";
 const PACKS: [&str; 5] = ["qpc1", "qpc2", "qpc4", "riwayat", "wbw"];
 const COUNTS: [usize; 114] = [

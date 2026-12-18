@@ -41,7 +41,8 @@ export default {
 	segmentationMinSpeech: 'Ucapan minimum: {value} md',
 	segmentationPadding: 'Padding: {value} md',
 	segmentationSameSettings: 'Pengaturan tersimpan yang sama digunakan untuk seluruh proses. ',
-	segmentationSequential: 'Proyek diproses satu per satu.',
+	segmentationSequential:
+		'Saya memiliki izin tertulis dari Quran Lab untuk pemrosesan lokal secara massal.',
 	segmentationCloudSpacing: 'Surah bergerak terpisah melalui antrean penyelarasan dan waktu.',
 	segmentationWaitingNextCloudRequest: 'Menunggu slot batch yang tersedia',
 	segmentationStagePreparing: 'Menyiapkan audio',

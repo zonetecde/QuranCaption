@@ -116,22 +116,54 @@ garder le signalement. Aucun repli vers `/timestamps` avec audio.
 
 ### Local
 
-Sous Windows x64, `resources.rs` prépare en arrière-plan une version identifiée par le SHA-256 du
-manifeste. Une installation à la fois, fichiers partiels avec reprise HTTP Range, contrôle de taille
-et SHA-256 puis renommage. Un cache valide est réutilisable sans connexion. Une modification du
-manifeste ouvre un nouveau répertoire. Toute mise à jour des poids ou du binaire doit faire l’objet
-d’une nouvelle vérification des empreintes et des licences. Le processus Rust séparé utilise un
-thread ONNX. La lecture locale disponible est Hafs. Aucun paquet local macOS ou Linux.
+Le moteur Hafs est compilé depuis la révision Rust fixée dans
+[le workflow QRTT](../.github/workflows/qrtt.yml). Le correctif
+[offline.patch](../scripts/qrtt/offline.patch) retire le serveur HTTP inutilisé, adapte la liaison
+MSVC, limite le JSON de l’ABI C et permet l’arrêt entre deux appels d’inférence. Aucun environnement
+Rust ou Python n’est requis chez l’utilisateur.
 
-Pour Android, la propriété Gradle `qrttJniDir` désigne un dossier absolu contenant
-`arm64-v8a/libqrtt_vad.so` et `x86_64/libqrtt_vad.so` (ABI QRTT v1). Elle active le module
-[Play Feature Delivery](https://developer.android.com/guide/playcore/feature-delivery/on-demand)
-`recitation` avec ONNX Runtime et JNA. Sans cette propriété le module reste absent. Seuls modèles et
-données sont téléchargés hors Play. Les bibliothèques QRTT amont inspectées ont des segments PT_LOAD
-alignés sur 4 Kio et sont refusées. Fournir des bibliothèques
-[compatibles 16 Kio](https://developer.android.com/guide/practices/page-sizes), contrôler également
-l’alignement ZIP et tester livraison, reprise, chargement, mémoire et mode avion sur appareil avant
-publication. Ce parcours n’a pas été exécuté.
+Le manifeste embarqué [qrtt.json](../src-tauri/src/segmentation/qrtt.json) fixe les noms, tailles et
+SHA-256 des fichiers de
+[quran-resources](https://github.com/zonetecde/QuranCaption/releases/tag/quran-resources). Au
+démarrage, une installation unique reprend les fichiers partiels via HTTP Range. Les fichiers
+vérifiés sont renommés dans un répertoire privé identifié par les empreintes des seules ressources
+utilisées sur la machine. Le cache est vérifié à chaque lancement et avant chaque analyse. Les
+modèles et références sont communs. Windows x64 et macOS Intel ou Apple Silicon ajoutent le
+programme et ONNX Runtime de leur architecture. Le lanceur précise le chemin de la bibliothèque.
+Sous macOS le programme reçoit le mode 0700. La signature ad hoc du workflow ne vaut pas signature
+Developer ID ni notarisation. Le workflow teste le lanceur de production hors interface Tauri.
+
+#### Android
+
+Les bundles construits avec `npm run android:build -- --aab --target aarch64 x86_64` incluent la
+fonctionnalité à la demande [recitation](../src-tauri/gen/android/recitation/build.gradle.kts).
+Gradle vérifie l’archive de compilation publiée sur GitHub puis intègre QRTT, ONNX Runtime et JNA au
+module. Le runtime C++ de FFmpegKit reste dans la base. Seul Play livre les bibliothèques au
+téléphone en production. L’application télécharge uniquement les données et les licences. Le NDK lie
+les bibliothèques QRTT et Tauri avec un alignement minimal de 16 Kio.
+
+Pour une installation de développement locale sans Play, définir `ORG_GRADLE_PROJECT_qrttDev=true`
+dans l’environnement de la commande et compiler avec
+`npm run android:build -- --debug --apk --target aarch64`. Installer cet APK avec ADB après avoir
+vérifié l’identifiant `com.qurancaption.qrttdev`. Cette variante inclut le code natif dans l’APK de
+débogage. Un APK ordinaire sans module annonce son indisponibilité. Pour essayer une compilation
+locale, définir `ORG_GRADLE_PROJECT_qrttJniDir` vers le dossier absolu contenant les deux
+sous-dossiers ARM64 et x86_64 de l’artefact Android.
+
+#### Mise à jour du moteur
+
+1. Modifier la révision Git, vérifier le correctif, les dépendances et les licences. Lancer le
+   workflow sur la branche dédiée ou manuellement une fois disponible sur la branche par défaut.
+2. Télécharger les artefacts avec `gh run download RUN_ID -D dist`. Comparer les références et les
+   bornes par occurrence dans les résultats. Le test récupère aussi la version publiée et exécute
+   une inférence après vérification des empreintes et des signatures macOS.
+3. Réunir les six données et les licences actualisées dans un répertoire de travail. Utiliser
+   `node scripts/qrtt/stage.mjs dist donnees sortie` depuis la racine pour créer les fichiers nommés
+   par empreinte et le manifeste. Pour Gradle, archiver les deux libqrtt_vad.so dans leurs dossiers
+   arm64-v8a et x86_64 avec les licences, puis mettre à jour qrttHash dans le projet Android.
+4. Ajouter uniquement les nouveaux fichiers à la release quran-resources, sans écrasement. Vérifier
+   chaque digest distant avant de distribuer le nouveau manifeste. Les exécutables Android de
+   l’archive sont réservés au build. Aucun projet ne peut fournir son URL de code.
 
 Le statut natif est commun à l’éditeur et aux lots. La présence du module Android est contrôlée
 avant le téléchargement des modèles. Seuls une ressource manquante, un problème de stockage ou un
@@ -141,10 +173,12 @@ incident temporaire proposent une reprise.
 
 Chaque appel annulable réserve un identifiant avant l’envoi à Tauri. La fermeture de la fenêtre ou
 le signal de l’éditeur interrompt les étapes réseau, y compris les flux SSE. Le mixeur contrôle
-l’arrêt entre les blocs PCM. Les conversions et le processus Windows sont arrêtés avant la
+l’arrêt entre les blocs PCM. Les conversions et les processus de bureau sont arrêtés avant la
 libération des fichiers temporaires. La préparation partagée des modèles au démarrage reste
-indépendante. Couper la connexion ne garantit pas que QUD interrompe un calcul déjà reçu. L’ABI
-Android actuelle ne permet pas de préempter l’inférence après son entrée dans la bibliothèque.
+indépendante. Couper la connexion ne garantit pas que QUD interrompe un calcul déjà reçu. Sur
+Android, l’annulation retire le WAV temporaire propre à l’opération. Le moteur s’arrête aux points
+de contrôle de la détection vocale et de la transcription. Un appel ONNX déjà commencé peut se
+terminer.
 
 ### Qualité et vérification
 
@@ -185,6 +219,35 @@ mémoire résidente échantillonnée toutes les 80 ms.
 La référence Python à chaud a pris 7,12 s sans repères de lettres. Les options divergent. Ne pas
 extrapoler à un débit moyen ni aux appareils mobiles.
 
+### Validation native du 18 décembre 2026
+
+[Compilation et inférences](https://github.com/zonetecde/QuranCaption/actions/runs/50296028567),
+[contrôle des ressources publiées](https://github.com/zonetecde/QuranCaption/actions/runs/50297796754)
+et [émulateur Android 16 Kio](https://github.com/zonetecde/QuranCaption/actions/runs/50299088728).
+Temps observés en secondes sur les fichiers publics, hors préparation de la timeline. Les mesures de
+mémoire proviennent de compteurs différents selon le système.
+
+| Environnement               | Al-Fatiha | Al-Ikhlas | [Al-Mulk](https://server8.mp3quran.net/afs/067.mp3), 455 s |
+| --------------------------- | --------: | --------: | ---------------------------------------------------------: |
+| Windows x64, runner         |      8,20 |      3,74 |                                                      44,53 |
+| macOS Intel                 |      8,72 |      3,33 |                                                      52,30 |
+| macOS Apple Silicon         |      7,49 |      2,16 |                                                      37,61 |
+| Xiaomi 2201123G, ABI native |     11,66 |      4,90 |                                                      70,17 |
+| Android x86_64, émulateur   |     16,20 |         — |                                                          — |
+
+Les quatre plateformes physiques ou runners de bureau ont produit les mêmes 398 références de mots,
+introductions comprises, avec les mêmes bornes de segments. Écart maximal de 40 ms sur les bornes
+relatives des mots. Cette comparaison ne mesure pas l’exactitude absolue du modèle. Le montage
+répété de 638,51 s a donné 151 segments sous Windows et sur le Xiaomi, avec un écart maximal de 25
+ms sur les segments et de 85 ms sur les repères relatifs des mots.
+
+Sous Windows, médianes de trois passages alternés des exécutables précédent et publié sur le même
+poste, avec leurs bibliothèques respectives. Al-Fatiha passe de 5,29 à 5,55 s, Al-Ikhlas de 2,77 à
+2,33 s et le montage de 79,81 s de 6,77 à 6,89 s. Les repères des quatre fichiers historiques sont
+inchangés. Sur le Xiaomi, le parcours de débogage avec mixage et transfert IPC prend 30,11 s pour ce
+montage. La reprise de la vérification et une nouvelle inférence fonctionnent après redémarrage en
+mode avion.
+
 ### Conditions de diffusion
 
 QUD Technologies - Qur'anic Universal Audio (https://qud.dev). La
@@ -196,3 +259,14 @@ Obtenir une autorisation écrite avant toute monétisation locale. Vérifier sé
 l’enregistrement, les traductions,
 [Zipformer](https://huggingface.co/Quran-Lab/zipformer_p-arabic-v3) et
 [Silero VAD](https://github.com/snakers4/silero-vad/blob/master/LICENSE).
+
+#### Distribution locale et licences
+
+Le fichier QRTT-NOTICES.txt accompagne les données. Le modèle
+[Zipformer v3](https://huggingface.co/Quran-Lab/zipformer_p-arabic-v3) relève de la
+[NPL 1.3](https://sdk.quranlab.ai/licences/NPL-1.3.txt), distincte des conditions du port Rust.
+Conserver la licence et ne pas imposer de conditions supplémentaires au modèle. Les sections 16 à 19
+limitent les usages des sorties et du traitement automatisé. En dehors de l’évaluation du moteur,
+les lots requièrent un accord écrit de Quran Lab. La confirmation dans l’interface ne constitue pas
+cette autorisation. Ne pas utiliser les sorties pour entraîner un modèle. Vérifier la licence en
+vigueur avant chaque redistribution.

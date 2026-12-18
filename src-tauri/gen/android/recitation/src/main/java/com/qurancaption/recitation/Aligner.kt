@@ -23,8 +23,11 @@ interface Qrtt : Library {
 
 object Aligner {
     private val api by lazy {
-        System.loadLibrary("onnxruntime")
-        Native.load("qrtt_vad", Qrtt::class.java).also { check(it.qrtt_abi_version() == 1) }
+        val loader = Aligner::class.java.classLoader as dalvik.system.BaseDexClassLoader
+        val ort = checkNotNull(loader.findLibrary("onnxruntime"))
+        android.system.Os.setenv("ORT_DYLIB_PATH", ort, true)
+        System.load(ort)
+        Native.load(checkNotNull(loader.findLibrary("qrtt_vad")), Qrtt::class.java).also { check(it.qrtt_abi_version() == 1) }
     }
 
     /** Renvoie uniquement les segments utiles au processus Tauri. */
@@ -38,7 +41,9 @@ object Aligner {
             }
             val result = checkNotNull(api.qrtt_run_file(engine, audio))
             try {
-                val artifacts = JSONObject(result.getString(0, "UTF-8")).getJSONObject("artifacts")
+                val response = JSONObject(result.getString(0, "UTF-8"))
+                check(response.getBoolean("ok")) { response.optString("error") }
+                val artifacts = response.getJSONObject("artifacts")
                 return artifacts.getJSONObject("qurancaption_segments.json").toString()
             } finally {
                 api.qrtt_string_free(result)

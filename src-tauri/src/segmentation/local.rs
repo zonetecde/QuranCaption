@@ -3,7 +3,7 @@ use serde_json::Value;
 #[cfg(not(target_os = "android"))]
 use std::{
     io::{BufRead, BufReader},
-    process::{Command, Stdio},
+    process::Stdio,
 };
 #[cfg(not(target_os = "android"))]
 use tauri::Emitter;
@@ -34,6 +34,8 @@ fn align(
     #[cfg(target_os = "android")]
     let mut result: Value = {
         use tauri_plugin_android_media::AndroidMediaExt;
+        *op.input.lock().unwrap() = Some(audio.0.clone());
+        op.check()?;
         let json = app
             .android_media()
             .align_recitation(
@@ -46,27 +48,9 @@ fn align(
     #[cfg(not(target_os = "android"))]
     let mut result: Value = {
         let output = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let mut command = Command::new(root.join("qrtt_vad.exe"));
+        let mut command = super::desktop::command(root, &audio.0, output.path());
         crate::utils::process::configure_command_no_window(&mut command);
         let mut child = command
-            .current_dir(root)
-            .env("ORT_DYLIB_PATH", root.join("onnxruntime.dll"))
-            .env("ONNX_NUM_THREADS", "1")
-            .arg("--audio")
-            .arg(&audio.0)
-            .arg("--export-dir")
-            .arg(output.path())
-            .arg("--data-dir")
-            .arg(root)
-            .args([
-                "--model",
-                "vad.onnx",
-                "--zip-model",
-                "zip.onnx",
-                "--tokens",
-                "tokens.txt",
-                "--progress",
-            ])
             .stdout(Stdio::piped())
             .spawn()
             .map_err(|e| e.to_string())?;

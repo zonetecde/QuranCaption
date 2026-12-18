@@ -6,11 +6,20 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val nativeRoot = file(providers.gradleProperty("qrttJniDir").get())
+val nativeRoot = rootProject.extra["qrttRoot"] as File
 android {
     namespace = "com.qurancaption.recitation"
     compileSdk = 36
     defaultConfig { minSdk = 24 }
+    // Les variantes doivent correspondre à celles de RustPlugin dans le module de base.
+    flavorDimensions += "abi"
+    productFlavors {
+        for (arch in listOf("universal", "arm64", "x86_64")) {
+            create(arch) { dimension = "abi" }
+        }
+    }
+    // FFmpegKit fournit déjà le runtime C++ dans le module de base.
+    packaging.jniLibs.excludes += "**/libc++_shared.so"
     sourceSets.getByName("main").jniLibs.srcDir(nativeRoot)
     kotlinOptions { jvmTarget = "1.8" }
     compileOptions {
@@ -21,6 +30,7 @@ android {
 
 // Les binaires Flutter amont ont encore des segments PT_LOAD alignés sur 4 Kio.
 tasks.register("verifyQrtt") {
+    dependsOn(":prepareQrtt")
     inputs.dir(nativeRoot)
     doLast {
         for (abi in listOf("arm64-v8a", "x86_64")) {

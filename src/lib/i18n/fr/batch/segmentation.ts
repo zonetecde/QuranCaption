@@ -42,7 +42,8 @@ export default {
 	segmentationPadding: 'Marge : {value} ms',
 	segmentationSameSettings:
 		'Les mêmes réglages sauvegardés seront utilisés pour toute l’exécution. ',
-	segmentationSequential: 'Les projets sont traités un par un.',
+	segmentationSequential:
+		'Je dispose de l’accord écrit de Quran Lab pour le traitement local par lots.',
 	segmentationCloudSpacing:
 		'Les chapitres avancent indépendamment dans les files d’alignement et de timing.',
 	segmentationWaitingNextCloudRequest: 'En attente d’une place dans le batch',

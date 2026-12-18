@@ -41,7 +41,7 @@ export default {
 	segmentationMinSpeech: 'الحد الأدنى للكلام: {value} مللي ثانية',
 	segmentationPadding: 'الحشو: {value} مللي ثانية',
 	segmentationSameSettings: 'سيتم استخدام نفس الإعدادات المحفوظة للتشغيل بأكمله.',
-	segmentationSequential: 'تتم معالجة المشاريع واحدا تلو الآخر.',
+	segmentationSequential: 'لديّ موافقة كتابية من Quran Lab على المعالجة المحلية على دفعات.',
 	segmentationCloudSpacing: 'تتحرك الفصول بشكل مستقل من خلال قوائم انتظار المحاذاة والتوقيت.',
 	segmentationWaitingNextCloudRequest: 'في انتظار فتحة الدفعة المتاحة',
 	segmentationStagePreparing: 'تحضير الصوت',

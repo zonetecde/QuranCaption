@@ -27,12 +27,12 @@ pub enum Status {
 
 /// Détermine le support du binaire avant toute requête.
 const fn platform() -> Status {
-    if !cfg!(any(windows, target_os = "android")) {
+    if !cfg!(any(windows, target_os = "macos", target_os = "android")) {
         Status::Platform
     } else if cfg!(any(
         all(windows, target_arch = "x86_64"),
         all(
-            target_os = "android",
+            any(target_os = "macos", target_os = "android"),
             any(target_arch = "aarch64", target_arch = "x86_64")
         )
     )) {
@@ -65,7 +65,7 @@ static INSTALL: Mutex<()> = Mutex::const_new(());
 #[derive(serde::Deserialize)]
 struct File {
     name: String,
-    url: String,
+    asset: String,
     size: u64,
     sha256: String,
 }
@@ -104,7 +104,11 @@ async fn fetch(
     publish(app, Status::Downloading(done * 100 / total));
     let part = root.join(format!("{}.part", file.name));
     let offset = fs::metadata(&part).await.map_or(0, |m| m.len());
-    let mut request = client.get(&file.url);
+    let mut request = client.get(format!(
+        "{}/{}",
+        crate::quran_resources::RELEASE,
+        file.asset
+    ));
     if offset > 0 && offset < file.size {
         request = request.header("Range", format!("bytes={offset}-"));
     }
@@ -163,26 +167,29 @@ pub(super) async fn installed(app: &tauri::AppHandle) -> Result<PathBuf, String>
 /// Sépare les bibliothèques livrées par Play des données téléchargeables.
 fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
     let manifest = include_str!("qrtt.json");
-    let mut files: Vec<File> = serde_json::from_str(manifest).map_err(|_| Status::Invalid)?;
-    if cfg!(target_os = "android") {
-        files.retain(|file| {
-            matches!(
-                file.name.as_str(),
-                "tokens.txt"
-                    | "ordered_quran_phonemes.json"
-                    | "ref_norm_ph.txt"
-                    | "ph_index.npy"
-                    | "zip.onnx"
-                    | "vad.onnx"
-            )
-        });
+    let mut groups: std::collections::HashMap<String, Vec<File>> =
+        serde_json::from_str(manifest).map_err(|_| Status::Invalid)?;
+    let mut files = groups.remove("shared").ok_or(Status::Invalid)?;
+    if !cfg!(target_os = "android") {
+        let platform = if cfg!(windows) {
+            "win-x64"
+        } else if cfg!(target_arch = "aarch64") {
+            "osx-arm64"
+        } else {
+            "osx-x64"
+        };
+        files.extend(groups.remove(platform).ok_or(Status::Invalid)?);
+    }
+    let mut version = Sha256::new();
+    for file in &files {
+        version.update(&file.sha256);
     }
     let root = app
         .path()
         .app_local_data_dir()
         .map_err(|_| Status::Storage)?
         .join("qrtt")
-        .join(&format!("{:x}", Sha256::digest(manifest))[..16]);
+        .join(&format!("{:x}", version.finalize())[..16]);
     Ok((root, files))
 }
 
@@ -241,6 +248,13 @@ async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
                     Status::Invalid
                 }
             })?;
+        #[cfg(target_os = "macos")]
+        if file.name == super::desktop::ENGINE {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(root.join(file.name), std::fs::Permissions::from_mode(0o700))
+                .await
+                .map_err(|_| Status::Storage)?;
+        }
         done += file.size;
     }
     Ok(())
@@ -254,4 +268,42 @@ pub async fn prepare_recitation_engine(app: tauri::AppHandle) {
     };
     let status = install(&app).await.err().unwrap_or(Status::Ready);
     publish(&app, status);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Les données téléchargées sur Android ne doivent contenir aucun code exécutable.
+    #[test]
+    fn manifest_separates_native_code() {
+        let groups: std::collections::HashMap<String, Vec<File>> =
+            serde_json::from_str(include_str!("qrtt.json")).unwrap();
+        for (group, expected) in [
+            (
+                "shared",
+                &[
+                    "QRTT-NOTICES.txt",
+                    "tokens.txt",
+                    "ordered_quran_phonemes.json",
+                    "ref_norm_ph.txt",
+                    "ph_index.npy",
+                    "vad.onnx",
+                    "zip.onnx",
+                ][..],
+            ),
+            ("win-x64", &["qrtt_vad.exe", "onnxruntime.dll"]),
+            ("osx-x64", &["qrtt_vad", "libonnxruntime.dylib"]),
+            ("osx-arm64", &["qrtt_vad", "libonnxruntime.dylib"]),
+        ] {
+            let files = &groups[group];
+            assert_eq!(files.len(), expected.len());
+            for name in expected {
+                let file = files.iter().find(|f| f.name == *name).unwrap();
+                assert!(file.size > 0);
+                assert_eq!(file.sha256.len(), 64);
+                assert_eq!(file.asset, format!("qrtt-{}-{name}", &file.sha256[..16]));
+            }
+        }
+    }
 }

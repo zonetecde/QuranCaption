@@ -16,7 +16,8 @@ use tauri::{ipc::Channel, Manager};
 use tempfile::NamedTempFile;
 
 pub static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-pub(crate) const RELEASE: &str = "https://github.com/zonetecde/QuranCaption/releases/download/quran-resources";
+pub(crate) const RELEASE: &str =
+    "https://github.com/zonetecde/QuranCaption/releases/download/quran-resources";
 const QC: &str = "https://api.qurancaption.com/translations";
 const PACKS: [&str; 5] = ["qpc1", "qpc2", "qpc4", "riwayat", "wbw"];
 const COUNTS: [usize; 114] = [
@@ -603,8 +604,36 @@ fn pages_unchanged(dir: &Path, receipt: &Path) -> bool {
     found.into_iter().all(|present| present)
 }
 
+/// Conserve les pages inchangées même si le ZIP des tables a changé d'empreinte.
+fn reuse_page(
+    dir: &Path,
+    previous: Option<&Path>,
+    item: &Item,
+    n: usize,
+    sha: &str,
+) -> Result<bool> {
+    let path = dir.join(n.to_string());
+    if fs::read(&path).is_ok_and(|bytes| valid_page(&bytes, sha, n, item)) {
+        return Ok(true);
+    }
+    if let Some(old) = previous.filter(|old| *old != dir) {
+        if let Ok(bytes) = fs::read(old.join(n.to_string())) {
+            if valid_page(&bytes, sha, n, item) {
+                save(&path, &bytes)?;
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// Vérifie les pages déjà reçues et reprend uniquement les fichiers manquants ou altérés.
-async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()> {
+async fn pages(
+    dir: &Path,
+    previous: Option<&Path>,
+    item: &Item,
+    progress: &Channel<usize>,
+) -> Result<()> {
     let list: Vec<(usize, String)> =
         serde_json::from_slice(&entry(dir, "pages.json")?).map_err(err)?;
     if list.len() != 604
@@ -617,8 +646,7 @@ async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()>
     let pending = stream::iter(list.iter().cloned().enumerate())
         .map(|(index, (size, sha))| async move {
             let n = index + 1;
-            let path = dir.join(n.to_string());
-            if fs::read(&path).is_ok_and(|bytes| valid_page(&bytes, &sha, n, item)) {
+            if reuse_page(dir, previous, item, n, &sha)? {
                 return Ok((size, false));
             }
             let relative = if item.id == "qpc4" {
@@ -638,7 +666,7 @@ async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()>
             if bytes.len() != size || hash(&bytes) != sha {
                 return Err("cdn".into());
             }
-            save(&path, &bytes)?;
+            save(&dir.join(n.to_string()), &bytes)?;
             Ok::<_, String>((size, true))
         })
         .buffer_unordered(5);
@@ -723,9 +751,8 @@ pub async fn resource_install(
     };
     let folder = base.join(&id);
     let cached = pack
-        && !force
         && fs::read(folder.join(&item.sha256).join("data")).is_ok_and(|b| hash(&b) == item.sha256);
-    if cached && id.starts_with("qpc") {
+    if cached && !force && id.starts_with("qpc") {
         if let Some((old, path)) = &previous {
             if old.sha256 == item.sha256 && pages_unchanged(path, &folder.join("current.json")) {
                 return Ok(old.clone());
@@ -751,7 +778,13 @@ pub async fn resource_install(
     }
     let dir = folder.join(&item.sha256);
     if id.starts_with("qpc") {
-        pages(&dir, &item, &progress).await?
+        pages(
+            &dir,
+            previous.as_ref().map(|(_, path)| path.as_path()),
+            &item,
+            &progress,
+        )
+        .await?
     }
     save(
         &folder.join("current.json"),
@@ -775,6 +808,22 @@ pub async fn resource_install(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Une nouvelle table ne doit pas invalider une page compatible ni réutiliser une page altérée.
+    #[test]
+    fn updated_pack_reuses_matching_pages() {
+        let old = tempfile::tempdir().unwrap();
+        let new = tempfile::tempdir().unwrap();
+        let item: Item =
+            serde_json::from_value(json!({"id":"qpc2","version":"2","size":1})).unwrap();
+        let sha = hash(b"font");
+        fs::write(old.path().join("1"), b"font").unwrap();
+        fs::write(old.path().join("2"), b"oops").unwrap();
+        assert!(reuse_page(new.path(), Some(old.path()), &item, 1, &sha).unwrap());
+        assert_eq!(fs::read(new.path().join("1")).unwrap(), b"font");
+        assert!(!reuse_page(new.path(), Some(old.path()), &item, 2, &sha).unwrap());
+        assert!(!new.path().join("2").exists());
+    }
+
     /// Le démarrage réutilise un pack complet et détecte une suppression ou une réécriture.
     #[test]
     fn cached_pages_follow_receipt() {

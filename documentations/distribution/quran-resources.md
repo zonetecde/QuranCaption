@@ -61,7 +61,8 @@ remplacement atomique de `current.json`. Les ZIP et les éditions complémentair
 SHA-256 fournie par leur catalogue HTTPS. Les CSV QuranEnc sont contrôlés par leur taille, leur
 en-tête, leur version et leurs 6 236 références, puis leur empreinte locale protège les relectures.
 Il n’y a pas de signature indépendante des manifestes. Une reprise conserve les pages QPC valides.
-Une édition interrompue est téléchargée à nouveau en entier.
+Une mise à jour des tables réutilise aussi les pages de la version active dont les empreintes
+correspondent au nouveau pack. Une édition interrompue est téléchargée à nouveau en entier.
 
 Les polices de la WebView, de la prévisualisation et de l’export natif proviennent de la même
 installation. Les caches sont invalidés lors du remplacement. Les projets conservent leurs textes,

@@ -1,3 +1,4 @@
+use reqwest::{Client, StatusCode};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use tauri::{Emitter, Manager};
@@ -70,9 +71,32 @@ struct File {
     sha256: String,
 }
 
+impl From<std::io::Error> for Status {
+    /// Une erreur locale de lecture ou d’écriture ne justifie pas un téléchargement.
+    fn from(_: std::io::Error) -> Self {
+        Self::Storage
+    }
+}
+
+impl From<reqwest::Error> for Status {
+    /// Différencie une ressource retirée des coupures de connexion.
+    fn from(error: reqwest::Error) -> Self {
+        if error.status() == Some(StatusCode::NOT_FOUND) {
+            Self::Invalid
+        } else if error.is_connect() {
+            Self::Missing
+        } else {
+            Self::Retry
+        }
+    }
+}
+
 /// Vérifie aussi les fichiers déjà présents avant de lancer un exécutable.
 async fn valid(path: &Path, file: &File) -> std::io::Result<bool> {
-    let mut input = fs::File::open(path).await?;
+    let mut input = match fs::File::open(path).await {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        result => result?,
+    };
     if input.metadata().await?.len() != file.size {
         return Ok(false);
     }
@@ -88,63 +112,128 @@ async fn valid(path: &Path, file: &File) -> std::io::Result<bool> {
     Ok(format!("{:x}", hash.finalize()) == file.sha256)
 }
 
-/// Reprend un téléchargement interrompu ou repart de zéro si le serveur ignore Range.
+/// Reprend uniquement le préfixe de la version demandée. Le chemin actif reste intact en cas d'échec.
 async fn fetch(
-    client: &reqwest::Client,
+    client: &Client,
+    release: &str,
     root: &Path,
     file: &File,
-    app: &tauri::AppHandle,
-    done: u64,
-    total: u64,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    progress: impl Fn(u64),
+) -> Result<(), Status> {
     let target = root.join(&file.name);
-    if valid(&target, file).await.unwrap_or(false) {
-        return Ok(());
+    let part = root.join(format!("{}.part", file.asset));
+    let mut offset = match fs::metadata(&part).await {
+        Ok(meta) => meta.len(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
+        Err(e) => return Err(e.into()),
+    };
+    if offset >= file.size {
+        if valid(&part, file).await? {
+            return Ok(fs::rename(part, target).await?);
+        }
+        offset = 0;
     }
-    publish(app, Status::Downloading(done * 100 / total));
-    let part = root.join(format!("{}.part", file.name));
-    let offset = fs::metadata(&part).await.map_or(0, |m| m.len());
-    let mut request = client.get(format!(
-        "{}/{}",
-        crate::quran_resources::RELEASE,
-        file.asset
-    ));
-    if offset > 0 && offset < file.size {
-        request = request.header("Range", format!("bytes={offset}-"));
+    loop {
+        let mut request = client
+            .get(format!("{release}/{}", file.asset))
+            .header(reqwest::header::ACCEPT_ENCODING, "identity");
+        if offset > 0 {
+            request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+        }
+        let mut response = request.send().await?;
+        match response.status() {
+            StatusCode::OK => offset = 0,
+            StatusCode::PARTIAL_CONTENT
+                if crate::storage::http::partial_total(&response, offset) == Some(file.size) => {}
+            StatusCode::BAD_REQUEST
+            | StatusCode::RANGE_NOT_SATISFIABLE
+            | StatusCode::PARTIAL_CONTENT
+                if offset > 0 =>
+            {
+                offset = 0;
+                continue;
+            }
+            _ => {
+                response.error_for_status()?;
+                return Err(Status::Invalid);
+            }
+        }
+        let mut output = fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(offset == 0)
+            .append(offset > 0)
+            .open(&part)
+            .await?;
+        let mut received = offset;
+        while let Some(chunk) = response.chunk().await? {
+            received += chunk.len() as u64;
+            if received > file.size {
+                return Err(Status::Invalid);
+            }
+            output.write_all(&chunk).await?;
+            progress(received);
+        }
+        output.flush().await?;
+        drop(output);
+        if received != file.size {
+            return Err(Status::Retry);
+        }
+        if valid(&part, file).await? {
+            return Ok(fs::rename(part, target).await?);
+        }
+        fs::remove_file(&part).await?;
+        if offset == 0 {
+            return Err(Status::Invalid);
+        }
+        // Un préfixe corrompu ne doit pas bloquer la réparation.
+        offset = 0;
     }
-    let mut response = request.send().await?.error_for_status()?;
-    let resume = response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
-    let mut received = if resume { offset } else { 0 };
-    let mut output = fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(!resume)
-        .append(resume)
-        .open(&part)
+}
+
+/// Compare les ressources individuellement et ne compte que celles à réparer dans la progression.
+async fn sync_files(
+    client: &Client,
+    release: &str,
+    root: &Path,
+    files: &[File],
+    progress: impl Fn(u64),
+) -> Result<(), Status> {
+    fs::create_dir_all(root).await?;
+    let mut pending = Vec::new();
+    let mut total = 0;
+    for file in files {
+        if !valid(&root.join(&file.name), file).await? {
+            pending.push(file);
+            total += file.size;
+        }
+    }
+    let mut done = 0;
+    for file in pending {
+        progress(done * 100 / total);
+        fetch(client, release, root, file, |n| {
+            progress((done + n) * 100 / total)
+        })
         .await?;
-    let mut last = 0;
-    while let Some(chunk) = response.chunk().await? {
-        received += chunk.len() as u64;
-        if received > file.size {
-            return Err("QRTT size".into());
+        done += file.size;
+    }
+    #[cfg(target_os = "macos")]
+    if files.iter().any(|f| f.name == super::desktop::ENGINE) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(
+            root.join(super::desktop::ENGINE),
+            std::fs::Permissions::from_mode(0o700),
+        )
+        .await?;
+    }
+    // Ce répertoire plat est réservé au moteur. Attendre la validation de toute l'installation.
+    let mut entries = fs::read_dir(root).await?;
+    while let Some(entry) = entries.next_entry().await? {
+        let name = entry.file_name();
+        if entry.file_type().await?.is_file() && !files.iter().any(|f| name == f.name.as_str()) {
+            fs::remove_file(entry.path()).await?;
         }
-        output.write_all(&chunk).await?;
-        let progress = (done + received) * 100 / total;
-        if progress != last {
-            publish(app, Status::Downloading(progress));
-            last = progress;
-        }
     }
-    output.flush().await?;
-    drop(output);
-    if received != file.size {
-        return Err("QRTT incomplete".into());
-    }
-    if !valid(&part, file).await? {
-        fs::remove_file(part).await?;
-        return Err("QRTT SHA-256".into());
-    }
-    fs::rename(part, target).await?;
     Ok(())
 }
 
@@ -156,10 +245,13 @@ pub(super) async fn installed(app: &tauri::AppHandle) -> Result<PathBuf, String>
     }
     let (root, files) = manifest(app).map_err(|e| format!("{e:?}"))?;
     for file in files {
-        if !valid(&root.join(&file.name), &file).await.unwrap_or(false) {
-            publish(app, Status::Missing);
-            return Err("QRTT resources".into());
-        }
+        let status = match valid(&root.join(&file.name), &file).await {
+            Ok(true) => continue,
+            Ok(false) => Status::Missing,
+            Err(_) => Status::Storage,
+        };
+        publish(app, status);
+        return Err("QRTT resources".into());
     }
     Ok(root)
 }
@@ -180,16 +272,12 @@ fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
         };
         files.extend(groups.remove(platform).ok_or(Status::Invalid)?);
     }
-    let mut version = Sha256::new();
-    for file in &files {
-        version.update(&file.sha256);
-    }
     let root = app
         .path()
         .app_local_data_dir()
         .map_err(|_| Status::Storage)?
         .join("qrtt")
-        .join(&format!("{:x}", version.finalize())[..16]);
+        .join("runtime");
     Ok((root, files))
 }
 
@@ -218,46 +306,21 @@ async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
         }
     }
     let (root, files) = manifest(app)?;
-    fs::create_dir_all(&root)
-        .await
-        .map_err(|_| Status::Storage)?;
-    let client = reqwest::Client::builder()
+    let client = Client::builder()
         .https_only(true)
+        .connect_timeout(std::time::Duration::from_secs(15))
         .read_timeout(std::time::Duration::from_secs(60))
-        .build()
-        .map_err(|_| Status::Retry)?;
-    let total = files.iter().map(|f| f.size).sum();
-    let mut done = 0;
-    for file in files {
-        fetch(&client, &root, &file, app, done, total)
-            .await
-            .map_err(|e| {
-                if e.is::<std::io::Error>() {
-                    Status::Storage
-                } else if let Some(http) = e.downcast_ref::<reqwest::Error>() {
-                    if http.status() == Some(reqwest::StatusCode::NOT_FOUND) {
-                        Status::Invalid
-                    } else if http.is_connect() {
-                        Status::Missing
-                    } else {
-                        Status::Retry
-                    }
-                } else if e.to_string() == "QRTT incomplete" {
-                    Status::Retry
-                } else {
-                    Status::Invalid
-                }
-            })?;
-        #[cfg(target_os = "macos")]
-        if file.name == super::desktop::ENGINE {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(root.join(file.name), std::fs::Permissions::from_mode(0o700))
-                .await
-                .map_err(|_| Status::Storage)?;
-        }
-        done += file.size;
-    }
-    Ok(())
+        .build()?;
+    sync_files(
+        &client,
+        crate::quran_resources::RELEASE,
+        &root,
+        &files,
+        |percent| {
+            publish(app, Status::Downloading(percent));
+        },
+    )
+    .await
 }
 
 /// Sérialise le démarrage et les reprises, sans mettre en file plusieurs installations.
@@ -273,6 +336,192 @@ pub async fn prepare_recitation_engine(app: tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Décrit une ressource de test avec le même adressage que les fichiers publiés.
+    fn resource(name: &str, data: &[u8]) -> File {
+        let sha256 = format!("{:x}", Sha256::digest(data));
+        File {
+            name: name.into(),
+            asset: format!("qrtt-{}-{name}", &sha256[..16]),
+            size: data.len() as u64,
+            sha256,
+        }
+    }
+
+    /// Enregistre chaque requête HTTP et ferme le serveur après les réponses prévues.
+    async fn server(
+        responses: Vec<(&'static str, Vec<u8>)>,
+    ) -> (String, tokio::task::JoinHandle<Vec<String>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let task = tokio::spawn(async move {
+            use tokio::io::AsyncBufReadExt;
+            let mut requests = Vec::new();
+            for (status, body) in responses {
+                let (mut socket, _) =
+                    tokio::time::timeout(std::time::Duration::from_secs(10), listener.accept())
+                        .await
+                        .unwrap()
+                        .unwrap();
+                let mut lines = tokio::io::BufReader::new(&mut socket).lines();
+                let mut request = String::new();
+                while let Some(line) = lines.next_line().await.unwrap() {
+                    if line.is_empty() {
+                        break;
+                    }
+                    request.push_str(&line);
+                    request.push('\n');
+                }
+                requests.push(request);
+                let header = format!(
+                    "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+                    body.len()
+                );
+                socket.write_all(header.as_bytes()).await.unwrap();
+                socket.write_all(&body).await.unwrap();
+            }
+            requests
+        });
+        (url, task)
+    }
+
+    /// Change uniquement le programme puis vérifie la relance sans serveur.
+    #[tokio::test]
+    async fn only_changed_file_is_requested() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let client = Client::builder().no_proxy().build().unwrap();
+        // Les tests courants utilisent des contenus courts. Le même scénario accepte le cache publié.
+        let fixtures = std::env::var_os("QC_QRTT_FIXTURES").map(PathBuf::from);
+        let mut groups: std::collections::HashMap<String, Vec<File>> =
+            serde_json::from_str(include_str!("qrtt.json")).unwrap();
+        let mut files = groups.remove("shared").unwrap();
+        files.extend(groups.remove("win-x64").unwrap());
+        let mut program = Vec::new();
+        for file in &mut files {
+            let bytes = if let Some(dir) = &fixtures {
+                fs::read(dir.join(&file.name)).await.unwrap()
+            } else {
+                let bytes = file.name.as_bytes().to_vec();
+                *file = resource(&file.name, &bytes);
+                bytes
+            };
+            if file.name == "qrtt_vad.exe" {
+                program = bytes;
+            } else {
+                fs::write(root.join(&file.name), bytes).await.unwrap();
+            }
+        }
+        let index = files.iter().position(|f| f.name == "qrtt_vad.exe").unwrap();
+        let latest = std::mem::replace(&mut files[index], resource("qrtt_vad.exe", b"old"));
+        fs::write(root.join(&latest.name), b"old").await.unwrap();
+        sync_files(&client, "http://127.0.0.1:0", root, &files, |_| {
+            panic!("offline")
+        })
+        .await
+        .unwrap();
+        files[index] = latest;
+
+        fs::write(root.join("retired.dll"), b"old").await.unwrap();
+        fs::write(root.join("old.part"), b"old").await.unwrap();
+        let (url, requests) = server(vec![("200 OK", program)]).await;
+        sync_files(&client, &url, root, &files, |_| {})
+            .await
+            .unwrap();
+        let log = requests.await.unwrap();
+        assert_eq!(log.len(), 1);
+        assert!(log[0].starts_with(&format!("GET /{} ", files[index].asset)));
+        let total: u64 = files.iter().map(|file| file.size).sum();
+        println!(
+            "{} files, {} bytes, {} GET, {} bytes transferred",
+            files.len(),
+            total,
+            log.len(),
+            files[index].size
+        );
+        assert!(!root.join("retired.dll").exists());
+        assert!(!root.join("old.part").exists());
+        sync_files(&client, &url, root, &files, |_| panic!("offline"))
+            .await
+            .unwrap();
+
+        let model = root.join("zip.onnx");
+        let mut bytes = fs::read(&model).await.unwrap();
+        bytes[0] ^= 1;
+        fs::write(&model, &bytes).await.unwrap();
+        bytes[0] ^= 1;
+        let (url, requests) = server(vec![("200 OK", bytes)]).await;
+        sync_files(&client, &url, root, &files, |_| {})
+            .await
+            .unwrap();
+        let asset = &files.iter().find(|f| f.name == "zip.onnx").unwrap().asset;
+        assert!(requests.await.unwrap()[0].starts_with(&format!("GET /{asset} ")));
+    }
+
+    /// Une reprise valide ne transfère que la fin. Les reprises refusées ou incohérentes repartent à zéro.
+    #[tokio::test]
+    async fn partial_downloads_are_versioned_and_verified() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let client = Client::builder().no_proxy().build().unwrap();
+        let file = resource("model", b"abcdef");
+        let part = root.join(format!("{}.part", file.asset));
+        let (url, requests) = server(vec![
+            ("200 OK", b"abc".to_vec()),
+            ("200 OK", b"abcdef".to_vec()),
+        ])
+        .await;
+        assert_eq!(
+            fetch(&client, &url, root, &file, |_| {}).await,
+            Err(Status::Retry)
+        );
+        assert_eq!(fs::read(&part).await.unwrap(), b"abc");
+        fetch(&client, &url, root, &file, |_| {}).await.unwrap();
+        assert!(requests.await.unwrap()[1]
+            .to_lowercase()
+            .contains("range: bytes=3-"));
+        assert_eq!(fs::read(root.join("model")).await.unwrap(), b"abcdef");
+
+        let valid_range = "206 Partial Content\r\nContent-Range: bytes 3-5/6";
+        for (prefix, status, retry) in [
+            (b"abc", valid_range, false),
+            (b"bad", valid_range, true),
+            (
+                b"abc",
+                "206 Partial Content\r\nContent-Range: bytes 2-4/6",
+                true,
+            ),
+            (b"abc", "416 Range Not Satisfiable", true),
+        ] {
+            fs::write(&part, prefix).await.unwrap();
+            let mut responses = vec![(status, b"def".to_vec())];
+            if retry {
+                responses.push(("200 OK", b"abcdef".to_vec()));
+            }
+            let (url, requests) = server(responses).await;
+            fetch(&client, &url, root, &file, |_| {}).await.unwrap();
+            let log = requests.await.unwrap();
+            assert!(log[0].to_lowercase().contains("range: bytes=3-"));
+            if retry {
+                assert!(!log[1].to_lowercase().contains("range:"));
+            }
+            assert_eq!(fs::read(root.join("model")).await.unwrap(), b"abcdef");
+        }
+        let next = resource("model", b"ghijkl");
+        fs::write(&part, b"abc").await.unwrap();
+        let (url, requests) = server(vec![("200 OK", b"broken".to_vec())]).await;
+        assert_eq!(
+            fetch(&client, &url, root, &next, |_| {}).await,
+            Err(Status::Invalid)
+        );
+        assert!(!requests.await.unwrap()[0].to_lowercase().contains("range:"));
+        assert_eq!(fs::read(root.join("model")).await.unwrap(), b"abcdef");
+        fs::write(root.join(format!("{}.part", next.asset)), b"ghijkl")
+            .await
+            .unwrap();
+        fetch(&client, &url, root, &next, |_| {}).await.unwrap();
+        assert_eq!(fs::read(root.join("model")).await.unwrap(), b"ghijkl");
+    }
 
     /// Les données téléchargées sur Android ne doivent contenir aucun code exécutable.
     #[test]

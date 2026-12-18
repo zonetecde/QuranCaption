@@ -7,6 +7,21 @@ use tokio::io::AsyncWriteExt;
 use crate::utils::path;
 use tauri::Emitter;
 
+/// Vérifie que le serveur renvoie exactement la fin demandée avant de la concaténer au fichier.
+pub(crate) fn partial_total(response: &reqwest::Response, offset: u64) -> Option<u64> {
+    let range = response.headers().get(CONTENT_RANGE)?.to_str().ok()?;
+    let (interval, total) = range.strip_prefix("bytes ")?.split_once('/')?;
+    let (start, end) = interval.split_once('-')?;
+    let total = total.parse::<u64>().ok()?;
+    (start.parse::<u64>().ok()? == offset
+        && offset < total
+        && end.parse::<u64>().ok()?.checked_add(1)? == total
+        && response
+            .content_length()
+            .map_or(true, |n| n == total - offset))
+    .then_some(total)
+}
+
 /// Télécharge un fichier HTTP puis l'écrit de manière asynchrone sur disque.
 #[tauri::command]
 pub async fn download_file(
@@ -91,30 +106,27 @@ pub async fn download_file(
             // Certains hôtes (miroirs MP3Quran) rejettent une requête Range
             // ouverte (`bytes=N-`) avec 400/416. Dans ce cas on abandonne la
             // reprise partielle et on repart d'un GET complet à l'essai suivant.
-            if downloaded > 0 {
+            if downloaded > 0 && matches!(response.status().as_u16(), 400 | 416) {
                 downloaded = 0;
+                total = None;
                 let _ = tokio::fs::remove_file(&temp_path).await;
             }
             continue;
         }
 
-        if downloaded > 0 && response.status() == reqwest::StatusCode::OK {
+        if response.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+            let length = partial_total(&response, downloaded);
+            if length.is_none() || (total.is_some() && total != length) {
+                last_error = "Invalid Content-Range".into();
+                downloaded = 0;
+                total = None;
+                continue;
+            }
+            total = length;
+        } else {
+            // Le serveur peut ignorer Range et renvoyer une nouvelle représentation complète.
             downloaded = 0;
-        }
-
-        // Taille totale : Content-Length sur un 200 complet, ou le total après
-        // le `/` d'un Content-Range sur une reprise 206. Absente sinon.
-        if total.is_none() {
-            total = if response.status() == reqwest::StatusCode::PARTIAL_CONTENT {
-                response
-                    .headers()
-                    .get(CONTENT_RANGE)
-                    .and_then(|value| value.to_str().ok())
-                    .and_then(|value| value.rsplit('/').next())
-                    .and_then(|value| value.trim().parse::<u64>().ok())
-            } else {
-                response.content_length().map(|len| downloaded + len)
-            };
+            total = response.content_length();
         }
         emit_progress(downloaded, total);
 
@@ -152,6 +164,10 @@ pub async fn download_file(
                     }
                 }
                 Ok(None) => {
+                    if total.is_some_and(|expected| downloaded != expected) {
+                        last_error = "Incomplete download".into();
+                        break;
+                    }
                     file.flush()
                         .await
                         .map_err(|e| format!("Failed to flush file: {}", e))?;

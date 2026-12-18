@@ -125,13 +125,17 @@ Rust ou Python n’est requis chez l’utilisateur.
 Le manifeste embarqué [qrtt.json](../src-tauri/src/segmentation/qrtt.json) fixe les noms, tailles et
 SHA-256 des fichiers de
 [quran-resources](https://github.com/zonetecde/QuranCaption/releases/tag/quran-resources). Au
-démarrage, une installation unique reprend les fichiers partiels via HTTP Range. Les fichiers
-vérifiés sont renommés dans un répertoire privé identifié par les empreintes des seules ressources
-utilisées sur la machine. Le cache est vérifié à chaque lancement et avant chaque analyse. Les
-modèles et références sont communs. Windows x64 et macOS Intel ou Apple Silicon ajoutent le
-programme et ONNX Runtime de leur architecture. Le lanceur précise le chemin de la bibliothèque.
-Sous macOS le programme reçoit le mode 0700. La signature ad hoc du workflow ne vaut pas signature
-Developer ID ni notarisation. Le workflow teste le lanceur de production hors interface Tauri.
+démarrage, l’application contrôle la taille et le SHA-256 de chaque fichier dans le répertoire privé
+stable `qrtt/runtime`. Seuls les fichiers manquants ou dont le contenu diffère sont transférés. La
+reprise HTTP Range utilise un fichier partiel propre à la ressource et à son empreinte. Une réponse
+incohérente entraîne une nouvelle requête complète pour cette seule ressource. Le fichier actif est
+remplacé par renommage après validation. Les fichiers obsolètes et les partiels inutilisés sont
+supprimés après validation de l’ensemble. Avant chaque analyse, le moteur vérifie à nouveau les
+fichiers locaux sans accéder au réseau. Les modèles et références sont communs. Windows x64 et macOS
+Intel ou Apple Silicon ajoutent le programme et ONNX Runtime de leur architecture. Le lanceur
+précise le chemin de la bibliothèque. Sous macOS le programme reçoit le mode 0700. La signature ad
+hoc du workflow ne vaut pas signature Developer ID ni notarisation. Le workflow teste le lanceur de
+production hors interface Tauri.
 
 #### Android
 

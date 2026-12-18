@@ -3,7 +3,7 @@ import { insertMedia, planMediaInsertion, type MediaItem } from '$lib/editor/med
 import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '$lib/classes/project/Project';
 import { AssetType } from '$lib/classes/enums';
-import toast from 'svelte-5-french-toast';
+import { tick } from 'svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { invoke } from '@tauri-apps/api/core';
 import LL from '$lib/i18n/i18n-svelte';
@@ -37,7 +37,7 @@ export async function addToEditorTimeline(
 		return;
 	}
 	const { video: videoTrack, audio: audioTrack, firstVideo } = plan;
-	const previousAudioCount = audioTrack?.clips.length ?? 0;
+
 	let imageAsFullBackground = true;
 	if (
 		startTime === undefined &&
@@ -86,13 +86,13 @@ export async function addToEditorTimeline(
 	)
 		return;
 	if (prompted) project.projectEditorState.hasAnsweredVideoDimensionPrompt = true;
-	if (
-		startTime === undefined &&
-		audioTrack &&
-		previousAudioCount < 2 &&
-		audioTrack.clips.length >= 2
-	) {
-		const overlapHint = Reflect.get(get(LL).editor, 'audioOverlapHint') as () => string;
-		toast(overlapHint(), { icon: '💡', duration: 6000, position: 'bottom-left' });
+	if (startTime === undefined) {
+		const start = Math.min(
+			videoTrack?.clips.at(-1)?.startTime ?? Infinity,
+			audioTrack?.clips.at(-1)?.startTime ?? Infinity
+		);
+		await tick();
+		if (Number.isFinite(start) && editorSignal(project))
+			project.projectEditorState.videoPreview.scrollTimelineToCursor(start);
 	}
 }

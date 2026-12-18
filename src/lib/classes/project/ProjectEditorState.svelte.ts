@@ -165,7 +165,7 @@ export class VideoPreviewState extends SerializableBase {
 	setTemporaryPlaybackSpeed: (enabled: boolean) => void = () => {};
 
 	// Fonction pour scroll la timeline à la position du curseur, sera définie par le composant Timeline
-	scrollTimelineToCursor: () => void = () => {};
+	scrollTimelineToCursor: (time?: number) => void = () => {};
 }
 
 export class SubtitlesEditorState extends SerializableBase {

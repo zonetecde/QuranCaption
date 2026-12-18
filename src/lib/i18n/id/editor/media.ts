@@ -1,5 +1,6 @@
 export default {
 	workspaceMedia: {
+		append: 'Tambahkan di akhir',
 		mute: 'Bisukan pratinjau',
 		unmute: 'Aktifkan suara pratinjau',
 		minimize: 'Minimalkan',

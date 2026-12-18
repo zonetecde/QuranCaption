@@ -1,5 +1,6 @@
 export default {
 	workspaceMedia: {
+		append: 'Ajouter à la fin',
 		mute: 'Couper le son de l’aperçu',
 		unmute: 'Réactiver le son de l’aperçu',
 		minimize: 'Réduire',

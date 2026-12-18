@@ -28,8 +28,8 @@ export function planMediaInsertion(project: Project, input: MediaItem[], time?: 
 		return { error: 'detached' } as const;
 	const { timeline } = project.content;
 	const firstVideo = items.find((item) => item.asVideo)?.asset;
-	const video = firstVideo ? timeline.getMediaTrack(TrackType.Video) : undefined;
-	const audio = items.some((item) => item.asAudio)
+	let video = firstVideo ? timeline.getMediaTrack(TrackType.Video) : undefined;
+	let audio = items.some((item) => item.asAudio)
 		? timeline.getMediaTrack(TrackType.Audio)
 		: undefined;
 	if (!items.length) return { error: 'empty' } as const;
@@ -39,8 +39,8 @@ export function planMediaInsertion(project: Project, input: MediaItem[], time?: 
 		if (!track) continue;
 		const reason = track === video ? 'errorVideoTrack' : 'errorAudioTrack';
 		if (track.locked) return { error: 'locked', reason } as const;
-		if (track.clips.some((clip) => clip instanceof AssetClip && clip.loopUntilAudioEnd))
-			return { error: time === undefined ? 'looped' : 'occupied', reason } as const;
+		const looped = track.clips.some((clip) => clip instanceof AssetClip && clip.loopUntilAudioEnd);
+		if (looped && time === undefined) return { error: 'looped', reason } as const;
 		if (time !== undefined) {
 			const { asset } = items[0];
 			const stream = timelineStreams(asset).find(
@@ -50,8 +50,10 @@ export function planMediaInsertion(project: Project, input: MediaItem[], time?: 
 			const duration =
 				stream?.durationMs ??
 				(asset.type === AssetType.Image ? DEFAULT_IMAGE_CLIP_DURATION_MS : asset.duration.ms);
-			if (track.getClipsInRange(start, start + duration).length)
-				return { error: 'occupied' } as const;
+			if (looped || track.getClipsInRange(start, start + duration).length) {
+				if (track === video) video = new AssetTrack(TrackType.Video);
+				else audio = new AssetTrack(TrackType.Audio);
+			}
 		}
 	}
 	return { items, video, audio, firstVideo } as const;
@@ -76,6 +78,15 @@ export function insertMedia(
 	getProjectSession(project).history.track(
 		time === undefined ? 'append media' : 'add asset at cursor',
 		() => {
+			// La piste et ses clips appartiennent à la même commande annulable.
+			const tracks = project.content.timeline.tracks;
+			if (video && !tracks.includes(video))
+				tracks.splice(
+					tracks.findIndex((t) => t.type === TrackType.Video),
+					0,
+					video
+				);
+			if (audio && !tracks.includes(audio)) tracks.push(audio);
 			for (const item of items) {
 				if (item.asset.type === AssetType.Image && item.asVideo && time === undefined) {
 					video!.addAsset(item.asset, background);

@@ -170,12 +170,29 @@
 			start: () => (row.style.flexGrow = '0'),
 			cancel: resetSize,
 			move: (point) => {
-				height = Math.round(Math.max(32, Math.min(240, start + point.clientY - event.clientY)));
+				height = Math.round(Math.max(32, start + point.clientY - event.clientY));
 				row.style.setProperty('--sizing', height + 'px');
 			},
 			end: () => {
+				// Enregistrer la répartition visible pour conserver les proportions après le geste.
+				const sizes = new Map(
+					Array.from(
+						row.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-lane]'),
+						(node) => [node.dataset.lane, node.offsetHeight]
+					)
+				);
 				resetSize();
-				change({ height, collapsed: false });
+				getProjectSession(project).history.track('timeline track', () => {
+					for (const other of lanes) {
+						const size = sizes.get(other.key);
+						if (!size || (other !== lane && other.flags.collapsed)) continue;
+						const patch = { height: size, collapsed: false };
+						if (other.edition)
+							timeline.translations[other.edition.name] = { ...other.flags, ...patch };
+						else Object.assign(other.track, patch);
+					}
+				});
+				projectChanged(project, 'clips');
 			}
 		});
 	}

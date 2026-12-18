@@ -5,7 +5,7 @@
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { capabilities, isAndroid } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
-	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { touchTimeline, workspaceMedia } from '$lib/i18n/touchTimeline';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { openPath } from '@tauri-apps/plugin-opener';
 	import { playableLocalVideo } from '$lib/platform/android/PlayableLocalVideo';
@@ -82,7 +82,7 @@
 		return { destroy: () => observer.disconnect() };
 	}
 
-	let atCursor = $state(false);
+	let streams = $state('both');
 
 	/** @returns {Promise<void>} Ouvre le dossier du média. */
 	async function openParentDirectory() {
@@ -142,7 +142,7 @@
 	function openTimelineContextMenu(event: MouseEvent): void {
 		event.preventDefault();
 		event.stopPropagation();
-		atCursor = false;
+		streams = 'both';
 		timelineContextMenu?.show(event);
 	}
 
@@ -190,13 +190,13 @@
 	}
 
 	/**
-	 * Ajoute l'asset à la suite ou au curseur lorsque Ctrl est maintenu.
-	 * @param {boolean} video Ajouter le flux vidéo.
-	 * @param {boolean} audio Ajouter le flux audio.
-	 * @param {MouseEvent} event Clic sur l'option d'ajout.
+	 * Ajoute les flux choisis à la position demandée.
+	 * @param {boolean} atCursor Insérer au curseur plutôt qu’en fin de piste.
 	 * @returns {void}
 	 */
-	function addInTheTimelineButtonClick(video: boolean, audio: boolean, event: MouseEvent) {
+	function addInTheTimelineButtonClick(atCursor: boolean): void {
+		const video = asset.type !== AssetType.Audio && streams !== 'audio';
+		const audio = asset.type !== AssetType.Image && streams !== 'video';
 		if (asset.type !== AssetType.Image && asset.isDurationLoading()) {
 			toast(get(LL).editor.waitForAssetLoad(), {
 				duration: 5000
@@ -222,9 +222,7 @@
 			void addToEditorTimeline(
 				globalState.currentProject,
 				[{ asset, asVideo: video, asAudio: audio }],
-				event.ctrlKey || event.metaKey || (display.touchControls && atCursor)
-					? globalState.getTimelineState.cursorPosition
-					: undefined
+				atCursor ? globalState.getTimelineState.cursorPosition : undefined
 			);
 	}
 
@@ -409,26 +407,15 @@
 			{/if}
 		</button>
 		<div class="insert relative flex shrink-0">
-			<span
-				class="pointer-events-none absolute bottom-full start-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded border border-[var(--text-on-accent)]/40 bg-[var(--accent-primary)] px-2 py-1 text-xs text-[var(--text-on-accent)] opacity-0 shadow-md transition-opacity group-hover:opacity-100 max-lg:hidden [@media(any-pointer:coarse)]:hidden"
-				role="tooltip"
-			>
-				{get(LL).editor.addToTimeline()}
-				<span
-					class="absolute -bottom-1 start-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-e border-[var(--text-on-accent)]/40 bg-[var(--accent-primary)]"
-				></span>
-			</span>
 			<button
 				data-tour-id="asset-timeline-actions"
 				class="icon-button"
 				type="button"
 				aria-label={get(LL).editor.addToTimeline()}
 				disabled={!asset.exists}
-				aria-haspopup={asset.type !== AssetType.Audio || display.touchControls ? 'menu' : undefined}
-				onclick={(event) =>
-					asset.type === AssetType.Audio && !display.touchControls
-						? addInTheTimelineButtonClick(false, true, event)
-						: openTimelineContextMenu(event)}
+				title={$LL.editor.addToTimeline()}
+				aria-haspopup="menu"
+				onclick={openTimelineContextMenu}
 			>
 				<Icon name="Plus" />
 			</button>
@@ -483,69 +470,26 @@
 </div>
 
 <ContextMenu bind:this={timelineContextMenu}>
-	{#if display.touchControls}
-		<li role="presentation">
-			<label class="flex gap-2 items-center px-3 py-3 text-sm text-primary">
-				<input
-					type="checkbox"
-					class="size-5"
-					bind:checked={atCursor}
-				/>{$touchTimeline.addAtCursor()}
-			</label>
+	{#if asset.type === AssetType.Video && asset.hasTimelineAudio()}
+		<li role="presentation" class="p-2">
+			<select
+				class="w-full bg-primary text-primary rounded px-2 py-1"
+				aria-label={$LL.editor.addToTimeline()}
+				bind:value={streams}
+			>
+				<option value="both">{$LL.editor.videoAndAudio()}</option>
+				<option value="video">{$LL.editor.videoOnly()}</option>
+				<option value="audio">{$LL.editor.audioOnly()}</option>
+			</select>
 		</li>
 	{/if}
-	<li class="pointer-events-none px-2 py-1 text-xs font-medium text-thirdly" role="presentation">
-		{get(LL).editor.addToTimeline()}
-	</li>
-	{#if asset.type === AssetType.Video}
-		{#if asset.hasTimelineAudio()}<Item
-				onclick={(event) => addInTheTimelineButtonClick(true, true, event)}
-			>
-				<div class="btn-icon">
-					<span class="material-icons-outlined me-1 text-sm">video_library</span>
-					{get(LL).editor.videoAndAudio()}
-				</div>
-			</Item>{/if}
-		<Item onclick={(event) => addInTheTimelineButtonClick(true, false, event)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined me-1 text-sm">videocam</span>
-				{get(LL).editor.videoOnly()}
-			</div>
-		</Item>
-		{#if asset.hasTimelineAudio()}<Item
-				onclick={(event) => addInTheTimelineButtonClick(false, true, event)}
-			>
-				<div class="btn-icon">
-					<span class="material-icons-outlined me-1 text-sm">music_note</span>
-					{get(LL).editor.audioOnly()}
-				</div>
-			</Item>{/if}
-	{:else if asset.type === AssetType.Audio}
-		<Item onclick={(event) => addInTheTimelineButtonClick(false, true, event)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined me-1 text-sm">music_note</span>
-				{get(LL).editor.audioOnly()}
-			</div>
-		</Item>
-	{:else}
-		<Item onclick={(event) => addInTheTimelineButtonClick(true, false, event)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined me-1 text-sm">image</span>
-				{!atCursor && globalState.getVideoTrack.clips.length === 0
-					? get(LL).editor.setAsBackground()
-					: get(LL).editor.addToTimeline()}
-			</div>
-		</Item>
-	{/if}
-	{#if !display.touchControls}
-		<hr />
-		<li
-			class="pointer-events-none max-w-64 px-2 py-1 text-xs whitespace-normal text-thirdly"
-			role="presentation"
-		>
-			{get(LL).editor.addAtCursorHint()}
-		</li>
-	{/if}
+	<Item onclick={() => addInTheTimelineButtonClick(false)}
+		><span class="material-icons-outlined me-2">playlist_add</span>{$workspaceMedia.append()}</Item
+	>
+	<Item onclick={() => addInTheTimelineButtonClick(true)}
+		><span class="material-icons-outlined me-2">my_location</span
+		>{$touchTimeline.addAtCursor()}</Item
+	>
 </ContextMenu>
 
 <ContextMenu bind:this={contextMenu}>

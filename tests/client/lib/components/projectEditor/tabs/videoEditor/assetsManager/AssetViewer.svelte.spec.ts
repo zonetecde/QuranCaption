@@ -1,7 +1,7 @@
 import { page } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { tick } from 'svelte';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 import { get } from 'svelte/store';
 import '../../../../../../../../src/app.css';
 import { currentMenu } from '$lib/components/shared/contextMenu';
@@ -41,46 +41,38 @@ describe('asset timeline menu', () => {
 		vi.restoreAllMocks();
 	});
 
-	it.each([false, true])('passes the cursor only when Ctrl is held (%s)', async (ctrlKey) => {
-		await page.viewport(1280, 800);
-		const component = render(AssetViewer, { asset, onToggleSelection: vi.fn() });
-		await component.getByRole('button', { name: 'Add to Timeline', exact: true }).click();
-		await tick();
-		const menu = get(currentMenu);
-		if (!menu) throw new Error('Timeline menu did not open');
-		const option = Array.from(menu.querySelectorAll<HTMLButtonElement>('.context-menu-item')).find(
-			(button) => button.textContent?.includes('Video Only')
-		)!;
-		expect(option).toBeDefined();
-		option.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, ctrlKey }));
-		await vi.waitFor(() =>
-			expect(globalState.getVideoTrack.clips[0]?.startTime).toBe(ctrlKey ? 12345 : 0)
-		);
-		const hint = Array.from(menu.querySelectorAll('li')).find((item) =>
-			item.textContent?.includes('Hold Ctrl while clicking')
-		)!;
-		expect(hint.previousElementSibling?.tagName).toBe('HR');
-		expect(hint.classList.contains('text-xs')).toBe(true);
-	});
-
-	it('keeps the menu open when choosing insertion at the playhead on a phone', async () => {
-		await page.viewport(390, 844);
-		const toggle = vi.fn();
-		const component = render(AssetViewer, { asset, onToggleSelection: toggle });
-		await component.getByRole('button', { name: 'Select media' }).click();
-		expect(toggle).toHaveBeenCalledOnce();
-		await component.getByRole('button', { name: 'Add to Timeline', exact: true }).click();
-		const menu = get(currentMenu);
-		if (!menu) throw new Error('Timeline menu did not open');
-		expect(menu.querySelector<HTMLElement>('[role=menuitem]')!.offsetHeight).toBeGreaterThanOrEqual(
-			44
-		);
-		menu.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
-		await tick();
-		expect(get(currentMenu)).toBe(menu);
-		Array.from(menu.querySelectorAll<HTMLElement>('.context-menu-item'))
-			.find((entry) => entry.textContent?.includes('Video Only'))!
-			.click();
-		await vi.waitFor(() => expect(globalState.getVideoTrack.clips[0]?.startTime).toBe(12345));
-	});
+	it.each([1280, 390])(
+		'offers both placements and creates an undoable track on collision at %i px',
+		async (width) => {
+			await page.viewport(width, 844);
+			const component = render(AssetViewer, { asset, onToggleSelection: vi.fn() });
+			const project = globalState.currentProject!;
+			const scroll = vi.fn();
+			project.projectEditorState.videoPreview.scrollTimelineToCursor = scroll;
+			const tracks = project.content.timeline.tracks;
+			const initial = tracks.length;
+			const button = component.getByRole('button', { name: 'Add to Timeline', exact: true });
+			for (const cursor of [false, true, true]) {
+				await button.click();
+				const menu = get(currentMenu)!;
+				const streams = menu.querySelector('select')!;
+				streams.value = 'video';
+				streams.dispatchEvent(new Event('change', { bubbles: true }));
+				const actions = menu.querySelectorAll<HTMLButtonElement>('[role=menuitem]');
+				expect(actions).toHaveLength(2);
+				expect(actions[0].textContent).toContain('Add at end');
+				expect(actions[1].textContent).toContain('Add at playhead');
+				if (width === 390) expect(actions[0].offsetHeight).toBeGreaterThanOrEqual(44);
+				actions[Number(cursor)].click();
+			}
+			await vi.waitFor(() => expect(scroll).toHaveBeenCalledWith(0));
+			expect(scroll).toHaveBeenCalledTimes(1);
+			expect(tracks).toHaveLength(initial + 1);
+			expect(
+				tracks.filter((track) => track.clips.some((clip) => clip.startTime === 12345))
+			).toHaveLength(2);
+			expect(getProjectSession(project).history.undo()).toBe(true);
+			expect(project.content.timeline.tracks).toHaveLength(initial);
+		}
+	);
 });

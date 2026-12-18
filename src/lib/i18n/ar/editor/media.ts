@@ -1,5 +1,6 @@
 export default {
 	workspaceMedia: {
+		append: 'إضافة في النهاية',
 		mute: 'كتم صوت المعاينة',
 		unmute: 'تشغيل صوت المعاينة',
 		minimize: 'تصغير',

@@ -801,6 +801,10 @@ type RootTranslation = {
 		subtitleIndividualStyles: string;
 		workspaceMedia: {
 			/**
+			 * A​d​d​ ​a​t​ ​e​n​d
+			 */
+			append: string;
+			/**
 			 * M​u​t​e​ ​p​r​e​v​i​e​w
 			 */
 			mute: string;
@@ -15643,6 +15647,10 @@ export type TranslationFunctions = {
 		 */
 		subtitleIndividualStyles: () => LocalizedString;
 		workspaceMedia: {
+			/**
+			 * Add at end
+			 */
+			append: () => LocalizedString;
 			/**
 			 * Mute preview
 			 */

@@ -38,6 +38,8 @@ export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	stylePreviewHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview.default,
 	styleTimelineHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.timeline.default,
 	videoEditorPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.video.default,
+	// Barre, règle, quatre pistes, séparation audio et défilement horizontal.
+	videoTimelineHeight: 46 + 29 + 2 * 36 + 2 * 40 + 3 + 10 + 1,
 	inspectorWidth: 0,
 	timelineHeaderWidth: 0,
 	videoPreviewHeightPercent: 0,

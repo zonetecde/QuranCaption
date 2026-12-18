@@ -724,7 +724,8 @@ test('aligns the lower sidebar with the timeline on opening and resizes both tog
 		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
 		vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
 		const layout = globalState.settings!.persistentUiState.projectEditorLayout;
-		layout.upperSectionHeight = 60;
+		project.content.timeline.tracks.push(new AssetTrack(TrackType.Audio));
+		expect(layout.videoTimelineHeight).toBe(241);
 		const { container } = render(VideoEditor);
 		container.style.cssText = 'width:100%;height:90vh';
 
@@ -732,6 +733,7 @@ test('aligns the lower sidebar with the timeline on opening and resizes both tog
 		const timeline = container.querySelector('.timeline-section')!;
 		const divider = container.querySelector('[data-testid="video-panel-height-resizer"]')!;
 		const initialHeight = timeline.getBoundingClientRect().height;
+		expect(initialHeight).toBeCloseTo(241, 0);
 		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialHeight, 0);
 		expect(panel.getBoundingClientRect().top).toBeCloseTo(timeline.getBoundingClientRect().top, 0);
 
@@ -744,6 +746,23 @@ test('aligns the lower sidebar with the timeline on opening and resizes both tog
 		await tick();
 		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialHeight + 80, 0);
 		expect(timeline.getBoundingClientRect().height).toBeCloseTo(initialHeight + 80, 0);
+		for (const pane of container.querySelectorAll<HTMLElement>('[data-pane]')) {
+			const rows = pane.querySelectorAll<HTMLElement>('[data-lane]');
+			expect(rows).toHaveLength(2);
+			await expect
+				.poll(() =>
+					Math.abs(rows[1].getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom)
+				)
+				.toBeLessThan(1);
+			expect(rows[0].offsetHeight).toBe(rows[1].offsetHeight);
+		}
+		project.content.timeline.getSubtitleTrack().height = 60;
+		project.content.timeline.getFirstTrack(TrackType.Video).height = 140;
+		layout.videoTimelineHeight = 460;
+		const picture = container.querySelectorAll<HTMLElement>('[data-pane=picture] [data-lane]');
+		await expect
+			.poll(() => picture[0].offsetHeight / (picture[0].offsetHeight + picture[1].offsetHeight))
+			.toBeCloseTo(0.3, 2);
 
 		await page.viewport(390, 844);
 		await expect.poll(() => container.querySelector('#video-lower-panel')).toBeNull();

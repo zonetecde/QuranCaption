@@ -427,30 +427,21 @@
 		}))
 	);
 	const rowHeight = $derived(
-		display.compact
-			? Math.max(
-					globalState.settings?.persistentUiState.comfortableEditor ? 48 : 44,
-					Math.min(92, Math.floor((paneHeight - 1) / Math.max(1, lanes.length)))
-				)
-			: 36
+		display.compact ? (globalState.settings?.persistentUiState.comfortableEditor ? 48 : 44) : 36
 	);
-	const audioHeight = $derived(
-		Math.max(
-			28,
-			Math.min(
-				paneHeight - 34,
-				audioShare === undefined
-					? Math.min(
-							paneHeight * 0.48,
-							panes[1].rows.reduce(
-								(total, row) =>
-									total + (row.flags.collapsed ? 26 : row.flags.height || Math.max(40, rowHeight)),
-								0
-							)
-						)
-					: paneHeight * audioShare
+	// Les deux groupes grandissent ensemble tant que leur séparateur n’a pas été déplacé.
+	const paneSizes = $derived(
+		panes.map((pane) =>
+			pane.rows.reduce(
+				(total, row) =>
+					total +
+					(row.flags.collapsed ? 26 : pane.name === 'audio' ? Math.max(40, rowHeight) : rowHeight),
+				0
 			)
 		)
+	);
+	const audioFraction = $derived(
+		audioShare ?? paneSizes[1] / Math.max(1, paneSizes[0] + paneSizes[1])
 	);
 	const divider = createTimelineDrag();
 	const range = $derived(
@@ -671,14 +662,16 @@
 	});
 
 	/**
-	 * Centre les pistes sur le curseur et réactive le suivi de lecture.
+	 * Centre les pistes sans déplacer le curseur.
+	 * @param {number} [time] Position du clip ajouté, sinon position du curseur.
 	 * @returns {void}
 	 */
-	function scrollTimelineToCursor(): void {
+	function scrollTimelineToCursor(time?: number): void {
 		if (!timelineTracksDiv) return;
 		lastPlaybackScroll = undefined;
 		timelineTracksDiv.scrollLeft =
-			cursorPixelPosition - (timelineTracksDiv.clientWidth + headerWidth) / 2;
+			(time === undefined ? cursorPixelPosition : position(time)) -
+			(timelineTracksDiv.clientWidth + headerWidth) / 2;
 	}
 
 	// Fonction pour déterminer l'intervalle d'affichage des timestamps selon le zoom
@@ -940,7 +933,7 @@
 			bind:pinned
 			bind:snap
 			{select}
-			center={scrollTimelineToCursor}
+			center={() => scrollTimelineToCursor()}
 			{transitionsEnabled}
 		/>
 		<!-- Timeline Header -->
@@ -1049,7 +1042,11 @@
 				class="tracks-viewport"
 				bind:this={tracksViewport}
 				bind:clientHeight={paneHeight}
-				style:grid-template-rows={'minmax(0,1fr) 1px ' + audioHeight + 'px'}
+				style:grid-template-rows={'minmax(32px,' +
+					(1 - audioFraction) +
+					'fr) 3px minmax(28px,' +
+					audioFraction +
+					'fr)'}
 				style:width={tracksViewportWidth + 'px'}
 			>
 				{@render headerResize()}
@@ -1062,15 +1059,15 @@
 							onpointerdown={(e) => {
 								if (e.button !== 0 || !e.isPrimary) return;
 								e.currentTarget.setPointerCapture(e.pointerId);
-								const initial = audioHeight;
+								const initial = e.currentTarget.nextElementSibling!.getBoundingClientRect().height;
 								divider(e, {
 									keepCursor: true,
 									vertical: true,
-									cancel: () => (audioShare = initial / paneHeight),
+									cancel: () => (audioShare = initial / (paneHeight - 3)),
 									move: (point) =>
 										(audioShare = Math.max(
 											0,
-											Math.min(1, (initial + e.clientY - point.clientY) / paneHeight)
+											Math.min(1, (initial + e.clientY - point.clientY) / (paneHeight - 3))
 										))
 								});
 							}}
@@ -1109,12 +1106,11 @@
 								{@const track = lane.track}
 								{@const height = lane.flags.collapsed
 									? 26
-									: lane.flags.height ||
-										(showWords && !lane.edition && track.type === TrackType.Subtitle
-											? Math.max(rowHeight, 52)
-											: track.type === TrackType.Audio
-												? Math.max(40, rowHeight)
-												: rowHeight)}
+									: showWords && !lane.edition && track.type === TrackType.Subtitle
+										? Math.max(rowHeight, 52)
+										: track.type === TrackType.Audio
+											? Math.max(40, rowHeight)
+											: rowHeight}
 								{@const projected = draft?.plan?.clips.get(track)}
 								{@const preview =
 									track.type === TrackType.Subtitle
@@ -1152,7 +1148,7 @@
 												: track.type === TrackType.CustomClip
 													? '#ebaf56'
 													: '#58a6ff'}
-									style:--grow={lane.flags.collapsed || lane.flags.height || !compact ? 0 : 1}
+									style:--grow={lane.flags.collapsed ? 0 : lane.flags.height || height}
 									style:--row-height={height + 'px'}
 								>
 									<TrackHeader
@@ -1689,7 +1685,7 @@
 		overscroll-behavior-y: contain;
 	}
 	.divider {
-		background: var(--timeline-track-border);
+		background: color-mix(in srgb, var(--timeline-track-border) 78%, var(--text-secondary));
 		cursor: ns-resize !important;
 		position: relative;
 		z-index: 26;
@@ -1706,7 +1702,7 @@
 	.lane {
 		position: relative;
 		flex-grow: var(--grow);
-		flex-basis: var(--sizing, var(--row-height));
+		flex-basis: var(--sizing, 0px);
 		flex-shrink: 0;
 		min-height: var(--sizing, var(--row-height));
 		border-bottom: 1px solid var(--timeline-track-border);

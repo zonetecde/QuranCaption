@@ -26,10 +26,7 @@
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
 	import AssetsManager from './assetsManager/AssetsManager.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import {
-		PROJECT_EDITOR_PANEL_WIDTHS,
-		PROJECT_EDITOR_TIMELINE_HEIGHT
-	} from '$lib/constants/projectEditor';
+	import { PROJECT_EDITOR_PANEL_WIDTHS } from '$lib/constants/projectEditor';
 
 	const VIDEO_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.video;
 	const compact = $derived(display.compact);
@@ -43,6 +40,11 @@
 	let sources: ReturnType<typeof AssetsManager>;
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
 	let height = $state(0);
+	const maxTimelineHeight = $derived(Math.max(150, height - 180));
+	const timelineHeight = $derived(
+		height ? Math.min(layout.videoTimelineHeight, maxTimelineHeight) : layout.videoTimelineHeight
+	);
+	const upperHeight = $derived('calc(100% - ' + timelineHeight + 'px - 1px)');
 	const split = $derived(
 		Math.min(
 			65,
@@ -172,15 +174,16 @@
 >
 	{#if !compact}
 		<section class="assets" hidden={!left} style:width={leftWidth + 'px'}>
-			<div class="min-h-0" style:height={layout.upperSectionHeight + '%'}>
+			<div class="min-h-0" style:height={upperHeight}>
 				<ProjectAssetSection openSource={(source) => sources.show(source)} />
 			</div>
 			<DiviseurRedimensionnable
 				orientation="horizontal"
-				bind:value={layout.upperSectionHeight}
-				min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
-				max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
-				unit="percent"
+				bind:value={layout.videoTimelineHeight}
+				reverse
+				displayedValue={timelineHeight}
+				min={150}
+				max={maxTimelineHeight}
 				dataTestId="video-panel-height-resizer"
 			/>
 			<div class="min-h-0 flex-1 overflow-hidden" id="video-lower-panel">{@render library()}</div>
@@ -197,7 +200,7 @@
 		{/if}
 	{/if}
 	<section class="work-area">
-		<div class="preview-area" style:height={compact ? undefined : layout.upperSectionHeight + '%'}>
+		<div class="preview-area" style:height={compact ? undefined : upperHeight}>
 			<div class="viewer flex flex-col min-w-0 min-h-0 flex-1"><VideoPreview showControls /></div>
 			{#if right}
 				<DiviseurRedimensionnable
@@ -278,10 +281,11 @@
 		{:else}
 			<DiviseurRedimensionnable
 				orientation="horizontal"
-				bind:value={layout.upperSectionHeight}
-				min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
-				max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
-				unit="percent"
+				bind:value={layout.videoTimelineHeight}
+				reverse
+				displayedValue={timelineHeight}
+				min={150}
+				max={maxTimelineHeight}
 			/>
 		{/if}
 		<Timeline

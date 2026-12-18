@@ -774,7 +774,7 @@ describe('asset insertion at the cursor', () => {
 	});
 
 	it.each([1000, 2000, 3500, 4000])(
-		'rejects an overlapping insertion at %i without adding either stream',
+		'creates only the occupied audio lane at %i and undoes both streams together',
 		async (startTime) => {
 			globalState.getAudioTrack.clips = [new AssetClip(3000, 4000, 1)];
 			await addToEditorTimeline(
@@ -782,13 +782,25 @@ describe('asset insertion at the cursor', () => {
 				[{ asset, asVideo: true, asAudio: true }],
 				startTime
 			);
+			const audio = globalState.currentProject!.content.timeline.tracks.filter(
+				(t) => t.type === TrackType.Audio
+			);
+			expect(audio).toHaveLength(2);
+			expect(audio[0].clips[0]).toMatchObject({ startTime: 3000, endTime: 4000 });
+			expect(audio[1].clips[0]).toMatchObject({ startTime, assetId: 42 });
+			expect(globalState.getVideoTrack.clips[0]).toMatchObject({ startTime, assetId: 42 });
+			expect(ModalManager.errorModal).not.toHaveBeenCalled();
+			expect(ProjectHistoryManager.undo()).toBe(true);
 			expect(globalState.getVideoTrack.clips).toHaveLength(0);
-			expect(globalState.getAudioTrack.clips).toHaveLength(1);
-			expect(ModalManager.errorModal).toHaveBeenCalled();
+			expect(
+				globalState.currentProject!.content.timeline.tracks.filter(
+					(t) => t.type === TrackType.Audio
+				)
+			).toHaveLength(1);
 		}
 	);
 
-	it('rejects insertion after a looped clip', async () => {
+	it('adds a new video lane over a looped clip', async () => {
 		const clip = new AssetClip(0, 1000, 1);
 		clip.loopUntilAudioEnd = true;
 		globalState.getVideoTrack.clips = [clip];
@@ -797,8 +809,13 @@ describe('asset insertion at the cursor', () => {
 			[{ asset, asVideo: true, asAudio: false }],
 			4000
 		);
-		expect(globalState.getVideoTrack.clips).toHaveLength(1);
-		expect(ModalManager.errorModal).toHaveBeenCalled();
+		const videos = globalState.currentProject!.content.timeline.tracks.filter(
+			(t) => t.type === TrackType.Video
+		);
+		expect(videos).toHaveLength(2);
+		expect(videos[0].clips[0]).toMatchObject({ startTime: 4000, assetId: 42 });
+		expect(videos[1].clips[0]).toBe(clip);
+		expect(ModalManager.errorModal).not.toHaveBeenCalled();
 	});
 
 	it('does not insert a foreign asset or resume an old probe on reopening the same project', async () => {

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 const windows = process.platform === 'win32';
 const exe = windows ? 'qrtt_vad.exe' : 'qrtt_vad';
-const launcher = resolve(windows ? 'launch.exe' : 'launch');
+const launcher = resolve('engine', windows ? 'launch.exe' : 'launch');
 const resources = JSON.parse(readFileSync('src-tauri/src/segmentation/qrtt.json'));
 mkdirSync('results', { recursive: true });
 process.chdir('engine');

@@ -49,7 +49,11 @@ jobs:
           mkdir engine
           cp qrtt/LICENSE engine/QRTT-LICENSE
           mkdir ort
-          tar -xf ort.zip -C ort LICENSE ThirdPartyNotices.txt runtimes/${{ matrix.platform }}/native
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            7z x -y -oort ort.zip LICENSE ThirdPartyNotices.txt runtimes/win-x64/native/onnxruntime.dll
+          else
+            tar -xf ort.zip -C ort LICENSE ThirdPartyNotices.txt runtimes/${{ matrix.platform }}/native
+          fi
           cp ort/LICENSE ort/ThirdPartyNotices.txt engine/
           if [[ "$RUNNER_OS" == macOS ]]; then
             cp qrtt/target/release/qrtt_vad ort/runtimes/*/native/libonnxruntime.dylib engine/

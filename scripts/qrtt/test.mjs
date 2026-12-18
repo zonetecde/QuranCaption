@@ -20,7 +20,8 @@ for (const { name, url, sha256, size } of resources) {
 chmodSync(exe, 0o755);
 for (const [id, url, verse] of [
     ['f', 'https://server8.mp3quran.net/afs/001.mp3', '1:7'],
-    ['b', 'https://server7.mp3quran.net/basit/112.mp3', '112:4']
+    ['b', 'https://server7.mp3quran.net/basit/112.mp3', '112:4'],
+    ['067', 'https://server8.mp3quran.net/afs/067.mp3', '67:30']
 ]) {
     execFileSync('curl', ['-fsSL', '--retry', '3', url, '-o', 'input.mp3']);
     const args = [id];

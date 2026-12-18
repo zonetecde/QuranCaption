@@ -211,10 +211,15 @@ async fn sync_files(
     let mut done = 0;
     for file in pending {
         progress(done * 100 / total);
-        fetch(client, release, root, file, |n| {
-            progress((done + n) * 100 / total)
-        })
-        .await?;
+        let report = |n| progress((done + n) * 100 / total);
+        match fetch(client, release, root, file, report).await {
+            Err(Status::Missing | Status::Retry | Status::Invalid)
+                if release == crate::quran_resources::RELEASE =>
+            {
+                fetch(client, crate::quran_resources::MIRROR, root, file, report).await?;
+            }
+            result => result?,
+        }
         done += file.size;
     }
     #[cfg(target_os = "macos")]

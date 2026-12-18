@@ -18,6 +18,19 @@ use tempfile::NamedTempFile;
 pub static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 pub(crate) const RELEASE: &str =
     "https://github.com/zonetecde/QuranCaption/releases/download/quran-resources";
+pub(crate) const MIRROR: &str = "https://api.qurancaption.com/quran-resources";
+
+/// Ne sollicite le miroir que si la lecture ou la validation depuis GitHub échoue.
+async fn with_mirror<T, F>(load: impl Fn(&'static str) -> F) -> Result<T>
+where
+    F: std::future::Future<Output = Result<T>>,
+{
+    match load(RELEASE).await {
+        Ok(value) => Ok(value),
+        Err(_) => load(MIRROR).await,
+    }
+}
+
 const QC: &str = "https://api.qurancaption.com/translations";
 const PACKS: [&str; 5] = ["qpc1", "qpc2", "qpc4", "riwayat", "wbw"];
 const COUNTS: [usize; 114] = [
@@ -277,7 +290,7 @@ pub async fn resource_catalog(
     let url = match provider.as_str() {
         "enc" => "https://quranenc.com/api/v1/translations/list/".to_owned(),
         "qc" => QC.to_owned(),
-        "packs" => format!("{RELEASE}/catalog.json"),
+        "packs" => String::new(),
         _ => return Err("provider".into()),
     };
     let path = root(&app)?.join(format!("{provider}.json"));
@@ -292,11 +305,15 @@ pub async fn resource_catalog(
         };
     }
     let _guard = lock(&provider).await;
-    let data = serde_json::from_slice(&get(&url, 4 * 1024 * 1024, |_| {}).await?).map_err(err)?;
     let items = if provider == "packs" {
-        packs(data)?
+        with_mirror(|base| async move {
+            let bytes = get(&format!("{base}/catalog.json"), 4 * 1024 * 1024, |_| {}).await?;
+            packs(serde_json::from_slice(&bytes).map_err(err)?)
+        })
+        .await?
     } else {
-        editions(&provider, data)?
+        let bytes = get(&url, 4 * 1024 * 1024, |_| {}).await?;
+        editions(&provider, serde_json::from_slice(&bytes).map_err(err)?)?
     };
     // Une liste tronquée mais syntaxiquement correcte ne doit pas écraser le dernier catalogue.
     if provider == "enc" {
@@ -522,6 +539,7 @@ fn valid_page(bytes: &[u8], sha: &str, n: usize, item: &Item) -> bool {
 
 /// Reprend les pages manquantes depuis l'archive GitHub sans charger 98 Mo en mémoire sur mobile.
 async fn backup_pages(
+    base: &str,
     dir: &Path,
     item: &Item,
     list: &[(usize, String)],
@@ -533,7 +551,7 @@ async fn backup_pages(
     }
     let mut file = NamedTempFile::new_in(dir).map_err(err)?;
     let mut response = http()
-        .get(format!("{RELEASE}/qpc2-fonts-{}.zip", item.version))
+        .get(format!("{base}/qpc2-fonts-{}.zip", item.version))
         .timeout(Duration::from_secs(900))
         .send()
         .await
@@ -675,7 +693,7 @@ async fn pages(
             Ok(None) => break,
             Err(error) if error == "cdn" && item.id == "qpc2" && item.fallback.is_some() => {
                 drop(pending);
-                return backup_pages(dir, item, &list, progress).await;
+                return with_mirror(|base| backup_pages(base, dir, item, &list, progress)).await;
             }
             Err(error) => return Err(error),
         };
@@ -734,14 +752,14 @@ pub async fn resource_install(
             return Ok(old.clone());
         }
     }
-    let url = if pack {
+    let file = if pack {
         if item.version.parse::<u64>().is_err()
             || item.sha256.len() != 64
             || !item.sha256.bytes().all(|c| c.is_ascii_hexdigit())
         {
             return Err("pack".into());
         }
-        format!("{RELEASE}/{id}-{}.zip", item.version)
+        format!("{id}-{}.zip", item.version)
     } else if provider == "enc" {
         format!("https://quranenc.com/downloads/csv/{}", item.file)
     } else {
@@ -758,14 +776,26 @@ pub async fn resource_install(
         }
     }
     if !cached {
-        let bytes = get(&url, item.size.min(64 * 1024 * 1024), |n| {
-            let _ = progress.send(n);
-        })
-        .await?;
-        let sha = hash(&bytes);
-        if bytes.len() != item.size || (!item.sha256.is_empty() && item.sha256 != sha) {
-            return Err("integrity".into());
-        }
+        let download = |url: String| {
+            let item = &item;
+            let progress = &progress;
+            async move {
+                let bytes = get(&url, item.size.min(64 * 1024 * 1024), |n| {
+                    let _ = progress.send(n);
+                })
+                .await?;
+                let sha = hash(&bytes);
+                if bytes.len() != item.size || (!item.sha256.is_empty() && item.sha256 != sha) {
+                    return Err("integrity".into());
+                }
+                Ok((bytes, sha))
+            }
+        };
+        let (bytes, sha) = if pack {
+            with_mirror(|base| download(format!("{base}/{file}"))).await?
+        } else {
+            download(file).await?
+        };
         if !pack {
             verses(&item, &bytes)?;
         }
@@ -806,6 +836,26 @@ pub async fn resource_install(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Vérifie que le miroir ne reçoit aucune requête lorsque GitHub répond correctement.
+    #[tokio::test]
+    async fn mirror_only_after_failure() {
+        for failure in [false, true] {
+            let calls = std::cell::RefCell::new(Vec::new());
+            let result = with_mirror(|base| {
+                calls.borrow_mut().push(base);
+                std::future::ready(if failure && base == RELEASE {
+                    Err("integrity".into())
+                } else {
+                    Ok(base)
+                })
+            })
+            .await
+            .unwrap();
+            assert_eq!(result, if failure { MIRROR } else { RELEASE });
+            assert_eq!(calls.borrow().len(), if failure { 2 } else { 1 });
+        }
+    }
+
     /// Une nouvelle table ne doit pas invalider une page compatible ni réutiliser une page altérée.
     #[test]
     fn updated_pack_reuses_matching_pages() {

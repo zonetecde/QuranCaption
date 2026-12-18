@@ -202,6 +202,7 @@ struct Pcm {
 struct PcmEnvelope {
     clip: Arc<Mutex<media::Clip>>,
     local_start: f64,
+    speed: f64,
     frame: u64,
     gains: [f32; 2],
 }
@@ -214,7 +215,7 @@ impl Iterator for Pcm {
         self.input.read_exact(&mut bytes).ok()?;
         let gain = if let Some(envelope) = &mut self.envelope {
             if self.channel == 0 {
-                let local = envelope.local_start + envelope.frame as f64 / 48_000.;
+                let local = envelope.local_start + envelope.frame as f64 * envelope.speed / 48_000.;
                 let clip = envelope.clip.lock().unwrap();
                 envelope.gains = if local < clip.end - clip.start {
                     clip.gains(local)
@@ -253,16 +254,34 @@ impl Source for Pcm {
 #[derive(Default)]
 pub struct AudioMixer(Option<(OutputStream, OutputStreamHandle)>);
 
+/// Ajuste le tempo sans transposer la voix. Chaque étage reste entre 0,5 et 2.
+fn preview_audio_filter(mut speed: f64) -> String {
+    let mut filter = String::new();
+    while speed.is_finite() && speed > 0. && speed != 1. {
+        let factor = speed.clamp(0.5, 2.);
+        filter.push_str(&format!("atempo={factor},"));
+        speed /= factor;
+    }
+    filter.push_str("apad");
+    filter
+}
+
 pub struct Audio {
     sink: Sink,
     gains: Arc<[AtomicU32; 2]>,
     clip: Option<Arc<Mutex<media::Clip>>>,
     _pipe: Pipe,
     offset: f64,
+    speed: f64,
 }
 impl Audio {
     /// Prépare un clip sur la même sortie audio que les autres clips actifs.
-    pub fn new(mixer: &mut AudioMixer, clip: &media::Clip, time: f64) -> Result<Self, String> {
+    pub fn new(
+        mixer: &mut AudioMixer,
+        clip: &media::Clip,
+        time: f64,
+        speed: f64,
+    ) -> Result<Self, String> {
         let local_start = time - clip.start;
         let offset = clip.offset + local_start;
         if mixer.0.is_none() {
@@ -290,7 +309,7 @@ impl Audio {
                 "-f",
                 "f32le",
                 "-af",
-                "apad",
+                &preview_audio_filter(speed),
                 "pipe:1",
             ]
             .map(String::from)
@@ -307,6 +326,7 @@ impl Audio {
             envelope: clip.as_ref().map(|clip| PcmEnvelope {
                 clip: clip.clone(),
                 local_start,
+                speed,
                 frame: 0,
                 gains: [0.; 2],
             }),
@@ -318,6 +338,7 @@ impl Audio {
             clip,
             _pipe: pipe,
             offset,
+            speed,
         })
     }
     /// Renvoie la position consommée par le mixeur, avant latence matérielle.
@@ -325,13 +346,10 @@ impl Audio {
         if self.sink.empty() {
             return Err("PCM".into());
         }
-        Ok(self.offset + self.sink.get_pos().as_secs_f64() * f64::from(self.sink.speed()))
+        Ok(self.offset + self.sink.get_pos().as_secs_f64() * self.speed)
     }
-    /// Applique la vitesse de lecture et le volume du clip.
-    pub fn settings(&self, speed: f32, gains: [f32; 2]) -> Result<(), String> {
-        if self.sink.speed() != speed {
-            self.sink.set_speed(speed);
-        }
+    /// Applique les gains sans modifier la cadence de sortie.
+    pub fn set_gains(&self, gains: [f32; 2]) -> Result<(), String> {
         for (target, gain) in self.gains.iter().zip(gains) {
             target.store(gain.to_bits(), Ordering::Relaxed);
         }
@@ -352,5 +370,74 @@ impl Audio {
             self.sink.pause()
         }
         Ok(())
+    }
+}
+
+/// Vérifie les vitesses de préécoute, y compris les limites du lecteur.
+#[test]
+fn preview_tempo_stages() {
+    assert_eq!(preview_audio_filter(1.), "apad");
+    assert_eq!(preview_audio_filter(0.75), "atempo=0.75,apad");
+    assert_eq!(preview_audio_filter(2.), "atempo=2,apad");
+    for speed in [0.1, 0.25, 1.5, 3., 5.] {
+        let filter = preview_audio_filter(speed);
+        let mut tempo = 1.;
+        for stage in filter.trim_end_matches(",apad").split(',') {
+            let factor = stage
+                .strip_prefix("atempo=")
+                .unwrap()
+                .parse::<f64>()
+                .unwrap();
+            assert!((0.5..=2.).contains(&factor));
+            tempo *= factor;
+        }
+        assert_eq!(tempo, speed);
+    }
+}
+
+/// Mesure la fréquence et la durée d'un signal après passage dans le filtre réel de préécoute.
+#[test]
+#[ignore = "Nécessite FFmpeg dans le PATH"]
+fn preview_pitch() {
+    for speed in [0.75, 1., 2.] {
+        let output = Command::new("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=220:sample_rate=48000:duration=3",
+                "-af",
+                &preview_audio_filter(speed),
+                "-t",
+                "5",
+                "-ac",
+                "2",
+                "-f",
+                "f32le",
+                "pipe:1",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let samples: Vec<_> = output
+            .stdout
+            .chunks_exact(8)
+            .map(|pair| f32::from_le_bytes(pair[..4].try_into().unwrap()))
+            .collect();
+        let end = samples.iter().rposition(|v| v.abs() > 0.001).unwrap();
+        let seconds = end as f64 / 48_000.;
+        let cycles = samples[12000..60000]
+            .windows(2)
+            .filter(|w| w[0] <= 0. && w[1] > 0.)
+            .count();
+        println!("{speed}x: {cycles} Hz, {seconds:.3} s");
+        assert!((seconds - 3. / speed).abs() < 0.05);
+        assert!(cycles.abs_diff(220) <= 1);
     }
 }

@@ -595,7 +595,7 @@ fn macos_media() {
         assert!(rgba[channel] > 170);
         if channel == 2 && std::env::var("QC_AUDIO").as_deref() == Ok("1") {
             let mut mixer = platform::AudioMixer::default();
-            let sound = platform::Audio::new(&mut mixer, &clip, 0.25).unwrap();
+            let sound = platform::Audio::new(&mut mixer, &clip, 0.25, 1.).unwrap();
             sound.play(true).unwrap();
             for _ in 0..50 {
                 if sound.time().unwrap() > 0.35 {

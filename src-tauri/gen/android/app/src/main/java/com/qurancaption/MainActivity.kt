@@ -77,11 +77,6 @@ class MainActivity : TauriActivity() {
     fun nativeAudioSeek(id: Long, positionMs: Long) =
         NativeAudioPlayer.update(id) { seekTo(positionMs.coerceAtLeast(0)) }
 
-    /** Transmet la vitesse audio JNI au lecteur Media3. */
-    @Keep
-    fun nativeAudioSetSpeed(id: Long, speed: Float) =
-        NativeAudioPlayer.update(id) { setPlaybackSpeed(speed) }
-
     /** Transmet les gains gauche et droit au lecteur Media3. */
     @Keep
     fun nativeAudioSetGains(id: Long, left: Float, right: Float) = NativeAudioPlayer.setGains(id, left, right)

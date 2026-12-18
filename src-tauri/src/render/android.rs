@@ -376,16 +376,24 @@ impl Write for Fifo {
 #[derive(Default)]
 pub struct AudioMixer;
 
-pub struct Audio(AndroidAudioPlayer, std::cell::Cell<(f32, [f32; 2])>);
+pub struct Audio(AndroidAudioPlayer, std::cell::Cell<[f32; 2]>);
 impl Audio {
     /// Charge le son du clip dans une session dédiée du mixeur Android.
-    pub fn new(_: &mut AudioMixer, clip: &media::Clip, time: f64) -> Result<Self, String> {
+    pub fn new(
+        _: &mut AudioMixer,
+        clip: &media::Clip,
+        time: f64,
+        speed: f64,
+    ) -> Result<Self, String> {
         let offset = clip.offset + (time - clip.start);
         let player = AndroidAudioPlayer::new()?;
-        let sound = Self(player, std::cell::Cell::new((1., [1.; 2])));
-        sound
-            .0
-            .load(&clip.path, (offset * 1000.).round() as i64, 1., 1.)?;
+        let sound = Self(player, std::cell::Cell::new([1.; 2]));
+        sound.0.load(
+            &clip.path,
+            (offset * 1000.).round() as i64,
+            speed as f32,
+            1.,
+        )?;
         Ok(sound)
     }
     /// Interroge la position du lecteur Android en secondes.
@@ -405,16 +413,12 @@ impl Audio {
         }
         Ok(())
     }
-    /// Applique la vitesse de lecture et le volume du clip.
-    pub fn settings(&self, speed: f32, gains: [f32; 2]) -> Result<(), String> {
-        let last = self.1.get();
-        if speed != last.0 {
-            self.0.set_speed(speed)?;
-        }
-        if gains != last.1 {
+    /// Met à jour les gains du clip seulement lorsqu'ils changent.
+    pub fn set_gains(&self, gains: [f32; 2]) -> Result<(), String> {
+        if gains != self.1.get() {
             self.0.set_gains(gains)?;
+            self.1.set(gains);
         }
-        self.1.set((speed, gains));
         Ok(())
     }
     /// Bascule la lecture du lecteur existant.

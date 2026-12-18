@@ -49,13 +49,13 @@ impl Playback {
             if c.silent() || self.audio.iter().any(|(id, _)| *id == i) {
                 continue;
             }
-            let sound = platform::Audio::new(&mut self.mixer, c, time)?;
-            sound.settings(speed as f32, c.gains(time - c.start))?;
+            let sound = platform::Audio::new(&mut self.mixer, c, time, speed)?;
+            sound.set_gains(c.gains(time - c.start))?;
             self.audio.push((i, sound));
         }
         for (i, sound) in &self.audio[..running] {
             let clip = &media.audios[*i];
-            sound.settings(speed as f32, clip.gains(time - clip.start))?;
+            sound.set_gains(clip.gains(time - clip.start))?;
         }
         for (_, sound) in &self.audio[running..] {
             sound.play(true)?;

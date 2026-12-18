@@ -213,14 +213,6 @@ impl AndroidAudioPlayer {
         self.call_long("nativeAudioSeek", position_ms)
     }
 
-    /// Modifie la vitesse de Media3.
-    ///
-    /// @param speed Nouvelle vitesse de lecture.
-    /// @returns Erreur JNI éventuelle.
-    pub fn set_speed(&self, speed: f32) -> Result<(), String> {
-        self.call_float("nativeAudioSetSpeed", speed)
-    }
-
     /// Règle les deux canaux du clip dans le processeur PCM Media3.
     pub fn set_gains(&self, gains: [f32; 2]) -> Result<(), String> {
         let mut env = self.env()?;
@@ -309,24 +301,6 @@ impl AndroidAudioPlayer {
             method,
             "(JJ)V",
             &[JValue::Long(self.id), JValue::Long(value)],
-        )
-        .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
-        Ok(())
-    }
-
-    /// Appelle une méthode Media3 avec une valeur flottante.
-    ///
-    /// @param method Nom de la méthode Kotlin.
-    /// @param value Valeur flottante transmise.
-    /// @returns Erreur JNI éventuelle.
-    fn call_float(&self, method: &str, value: f32) -> Result<(), String> {
-        let mut env = self.env()?;
-        let activity = Self::activity();
-        env.call_method(
-            &activity,
-            method,
-            "(JF)V",
-            &[JValue::Long(self.id), JValue::Float(value)],
         )
         .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
         Ok(())

@@ -40,6 +40,8 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import com.google.android.play.core.splitinstall.SplitInstallManagerFactory
+import com.google.android.play.core.splitinstall.SplitInstallException
+import com.google.android.play.core.splitinstall.model.SplitInstallErrorCode
 import com.google.android.play.core.splitinstall.SplitInstallRequest
 import com.google.android.play.core.splitinstall.SplitInstallStateUpdatedListener
 import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus
@@ -173,14 +175,23 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     /** Demande uniquement à Play les bibliothèques exécutables de reconnaissance. */
     @Command
     fun prepareRecitation(invoke: Invoke) {
+        /** Distingue une distribution incomplète des incidents temporaires de Play. */
+        fun report(state: String) = invoke.resolve(JSObject().apply { put("state", state) })
+        /** Seules les erreurs réseau, de stockage ou de session sont récupérables ici. */
+        fun failure(code: Int): String = when (code) {
+            SplitInstallErrorCode.INSUFFICIENT_STORAGE -> "storage"
+            SplitInstallErrorCode.NETWORK_ERROR, SplitInstallErrorCode.ACTIVE_SESSIONS_LIMIT_EXCEEDED,
+            SplitInstallErrorCode.SERVICE_DIED, SplitInstallErrorCode.INTERNAL_ERROR -> "retry"
+            else -> "module"
+        }
         val info = hostActivity.packageManager.getApplicationInfo(hostActivity.packageName, android.content.pm.PackageManager.GET_META_DATA)
         if (info.metaData?.getBoolean("com.qurancaption.recitation.enabled") != true) {
-            invoke.reject("QuranReciteToText requires the Play feature module")
+            report("module")
             return
         }
         val manager = SplitInstallManagerFactory.create(hostActivity)
         if ("recitation" in manager.installedModules) {
-            invoke.resolve()
+            report("ready")
             return
         }
         lateinit var listener: SplitInstallStateUpdatedListener
@@ -189,21 +200,22 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         fun finish(error: String?) {
             if (!finished.compareAndSet(false, true)) return
             manager.unregisterListener(listener)
-            if (error == null) invoke.resolve() else invoke.reject(error)
+            report(error ?: "ready")
         }
         listener = SplitInstallStateUpdatedListener { state ->
             if ("recitation" in state.moduleNames()) {
                 when (state.status()) {
                     SplitInstallSessionStatus.INSTALLED -> finish(null)
-                    SplitInstallSessionStatus.FAILED, SplitInstallSessionStatus.CANCELED -> finish("Play ${state.errorCode()}")
+                    SplitInstallSessionStatus.FAILED -> finish(failure(state.errorCode()))
+                    SplitInstallSessionStatus.CANCELED -> finish("retry")
                     SplitInstallSessionStatus.REQUIRES_USER_CONFIRMATION ->
-                        manager.startConfirmationDialogForResult(state, hostActivity, 7061)
+                        if (!manager.startConfirmationDialogForResult(state, hostActivity, 7061)) finish("retry")
                 }
             }
         }
         manager.registerListener(listener)
         manager.startInstall(SplitInstallRequest.newBuilder().addModule("recitation").build())
-            .addOnFailureListener { finish(it.toString()) }
+            .addOnFailureListener { finish(failure((it as? SplitInstallException)?.errorCode ?: 0)) }
             .addOnSuccessListener { if (it == 0) finish(null) }
     }
 

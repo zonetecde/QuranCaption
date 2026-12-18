@@ -7,6 +7,59 @@ use tokio::{
     sync::Mutex,
 };
 
+#[derive(Clone, Copy, serde::Serialize, PartialEq, Debug)]
+#[serde(tag = "state", content = "progress", rename_all = "camelCase")]
+pub enum Status {
+    Platform,
+    Architecture,
+    #[cfg(target_os = "android")]
+    Module,
+    Checking,
+    #[cfg(target_os = "android")]
+    Installing,
+    Missing,
+    Downloading(u64),
+    Retry,
+    Storage,
+    Invalid,
+    Ready,
+}
+
+/// Détermine le support du binaire avant toute requête.
+const fn platform() -> Status {
+    if !cfg!(any(windows, target_os = "android")) {
+        Status::Platform
+    } else if cfg!(any(
+        all(windows, target_arch = "x86_64"),
+        all(
+            target_os = "android",
+            any(target_arch = "aarch64", target_arch = "x86_64")
+        )
+    )) {
+        Status::Checking
+    } else {
+        Status::Architecture
+    }
+}
+
+static STATUS: std::sync::Mutex<Status> = std::sync::Mutex::new(platform());
+
+/// Inclut la progression antérieure à l'ouverture de la modale.
+#[tauri::command]
+pub fn recitation_engine_status() -> Status {
+    *STATUS.lock().unwrap()
+}
+
+/// Publie uniquement les transitions et la progression entière.
+fn publish(app: &tauri::AppHandle, state: Status) {
+    let mut current = STATUS.lock().unwrap();
+    if *current != state {
+        *current = state;
+        drop(current);
+        let _ = app.emit("qrtt-status", state);
+    }
+}
+
 static INSTALL: Mutex<()> = Mutex::const_new(());
 
 #[derive(serde::Deserialize)]
@@ -48,6 +101,7 @@ async fn fetch(
     if valid(&target, file).await.unwrap_or(false) {
         return Ok(());
     }
+    publish(app, Status::Downloading(done * 100 / total));
     let part = root.join(format!("{}.part", file.name));
     let offset = fs::metadata(&part).await.map_or(0, |m| m.len());
     let mut request = client.get(&file.url);
@@ -73,7 +127,7 @@ async fn fetch(
         output.write_all(&chunk).await?;
         let progress = (done + received) * 100 / total;
         if progress != last {
-            let _ = app.emit("qrtt-progress", progress);
+            publish(app, Status::Downloading(progress));
             last = progress;
         }
     }
@@ -90,26 +144,26 @@ async fn fetch(
     Ok(())
 }
 
-/// Le manifeste embarqué fixe la version et les empreintes, y compris pour les URL mobiles.
-pub(super) async fn prepare(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    if !cfg!(any(
-        all(windows, target_arch = "x86_64"),
-        target_os = "android"
-    )) {
-        return Err("QRTT platform".into());
-    }
+/// Vérifie les fichiers avant chaque exécution, sans démarrer d'installation en cours d'analyse.
+pub(super) async fn installed(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let _lock = INSTALL.lock().await;
-    #[cfg(target_os = "android")]
-    {
-        use tauri_plugin_android_media::AndroidMediaExt;
-        let handle = app.clone();
-        tauri::async_runtime::spawn_blocking(move || handle.android_media().prepare_recitation())
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
+    if recitation_engine_status() != Status::Ready {
+        return Err("QRTT unavailable".into());
     }
+    let (root, files) = manifest(app).map_err(|e| format!("{e:?}"))?;
+    for file in files {
+        if !valid(&root.join(&file.name), &file).await.unwrap_or(false) {
+            publish(app, Status::Missing);
+            return Err("QRTT resources".into());
+        }
+    }
+    Ok(root)
+}
+
+/// Sépare les bibliothèques livrées par Play des données téléchargeables.
+fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
     let manifest = include_str!("qrtt.json");
-    let mut files: Vec<File> = serde_json::from_str(manifest).map_err(|e| e.to_string())?;
+    let mut files: Vec<File> = serde_json::from_str(manifest).map_err(|_| Status::Invalid)?;
     if cfg!(target_os = "android") {
         files.retain(|file| {
             matches!(
@@ -126,22 +180,78 @@ pub(super) async fn prepare(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let root = app
         .path()
         .app_local_data_dir()
-        .map_err(|e| e.to_string())?
+        .map_err(|_| Status::Storage)?
         .join("qrtt")
         .join(&format!("{:x}", Sha256::digest(manifest))[..16]);
-    fs::create_dir_all(&root).await.map_err(|e| e.to_string())?;
+    Ok((root, files))
+}
+
+/// Installe uniquement les modules et données de la distribution en cours.
+async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
+    if platform() != Status::Checking {
+        return Err(platform());
+    }
+    publish(app, Status::Checking);
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_android_media::AndroidMediaExt;
+        publish(app, Status::Installing);
+        let handle = app.clone();
+        let state = tauri::async_runtime::spawn_blocking(move || {
+            handle.android_media().prepare_recitation()
+        })
+        .await
+        .map_err(|_| Status::Module)?
+        .map_err(|_| Status::Module)?;
+        match state.as_str() {
+            "ready" => publish(app, Status::Checking),
+            "retry" => return Err(Status::Retry),
+            "storage" => return Err(Status::Storage),
+            _ => return Err(Status::Module),
+        }
+    }
+    let (root, files) = manifest(app)?;
+    fs::create_dir_all(&root)
+        .await
+        .map_err(|_| Status::Storage)?;
     let client = reqwest::Client::builder()
         .https_only(true)
         .read_timeout(std::time::Duration::from_secs(60))
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| Status::Retry)?;
     let total = files.iter().map(|f| f.size).sum();
     let mut done = 0;
     for file in files {
         fetch(&client, &root, &file, app, done, total)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| {
+                if e.is::<std::io::Error>() {
+                    Status::Storage
+                } else if let Some(http) = e.downcast_ref::<reqwest::Error>() {
+                    if http.status() == Some(reqwest::StatusCode::NOT_FOUND) {
+                        Status::Invalid
+                    } else if http.is_connect() {
+                        Status::Missing
+                    } else {
+                        Status::Retry
+                    }
+                } else if e.to_string() == "QRTT incomplete" {
+                    Status::Retry
+                } else {
+                    Status::Invalid
+                }
+            })?;
         done += file.size;
     }
-    Ok(root)
+    Ok(())
+}
+
+/// Sérialise le démarrage et les reprises, sans mettre en file plusieurs installations.
+#[tauri::command]
+pub async fn prepare_recitation_engine(app: tauri::AppHandle) {
+    let Ok(_lock) = INSTALL.try_lock() else {
+        return;
+    };
+    let status = install(&app).await.err().unwrap_or(Status::Ready);
+    publish(&app, status);
 }

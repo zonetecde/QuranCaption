@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AutoSegmentationSettings } from '$lib/classes/settings/Settings.svelte';
-import {
-	buildBatchSegmentationRunConfiguration,
-	validateBatchSegmentationRuntime
-} from '$lib/services/batch/BatchSegmentationSettings';
+import { buildBatchSegmentationRunConfiguration } from '$lib/services/batch/BatchSegmentationSettings';
 
 /**
  * Construit des réglages persistés complets pour les tests.
@@ -37,12 +34,11 @@ describe('Batch segmentation settings', () => {
 		expect(configuration.options).not.toHaveProperty('hfToken');
 	});
 
-	it('rejects unavailable local resources', async () => {
+	it('uses Hafs for local batches independently of the last cloud selection', () => {
 		const settings = createSettings();
-		expect(
-			await validateBatchSegmentationRuntime(settings, {
-				ready: false
-			})
-		).toBe('LOCAL_ENGINE_UNAVAILABLE');
+		settings.riwayah = 'warsh';
+		const config = buildBatchSegmentationRunConfiguration(settings);
+		expect(config.snapshot.riwayah).toBe('hafs');
+		expect(config.options.riwayah).toBe('hafs');
 	});
 });

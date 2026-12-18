@@ -65,7 +65,20 @@ pub fn execute_ffmpeg(arguments: &[String]) -> Result<AndroidFfmpegOutput, Strin
 /// @returns Code de réussite et sortie complète de FFmpegKit.
 pub fn execute_ffmpeg_with_progress(
     arguments: &[String],
+    on_progress: impl FnMut(f64),
+) -> Result<AndroidFfmpegOutput, String> {
+    execute_ffmpeg_cancellable(
+        arguments,
+        on_progress,
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+}
+
+/// Demande à FFmpegKit l'arrêt de cette seule session et attend sa terminaison.
+pub fn execute_ffmpeg_cancellable(
+    arguments: &[String],
     mut on_progress: impl FnMut(f64),
+    stop: &std::sync::atomic::AtomicBool,
 ) -> Result<AndroidFfmpegOutput, String> {
     let app_handle = ANDROID_APP_HANDLE
         .get()
@@ -75,8 +88,12 @@ pub fn execute_ffmpeg_with_progress(
         .start_ffmpeg(arguments.to_vec(), false)
         .map_err(|error| error.to_string())?;
     let mut last_time_ms = 0.0;
-
+    let mut cancelled = false;
     loop {
+        if !cancelled && stop.load(Ordering::Acquire) {
+            let _ = app_handle.android_media().cancel_ffmpeg(session_id);
+            cancelled = true;
+        }
         let snapshot = match app_handle.android_media().poll_ffmpeg(session_id) {
             Ok(snapshot) => snapshot,
             Err(error) => {

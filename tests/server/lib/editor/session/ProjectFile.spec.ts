@@ -18,6 +18,8 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import {
 	SubtitleClip,
+	acceptReviewIssue,
+	isClipPendingVerification,
 	AssetClip,
 	CustomTextClip,
 	PredefinedSubtitleClip
@@ -637,6 +639,26 @@ it('tracks edits through a track retained before opening the editor session', ()
 	expect(track.clips).toHaveLength(1);
 });
 
+it('preserves partial review across undo, redo and reopening the document', () => {
+	const project = decodeProject(tutorial);
+	const track = project.content.timeline.getRecitationTrack();
+	const clip = track.clips[0] as SubtitleClip;
+	clip.needsCoverageReview = true;
+	clip.needsWbwTimestampReview = true;
+	clip.hasBeenVerified = false;
+	const history = getProjectSession(project).history;
+	history.track('verify subtitle', () => acceptReviewIssue(clip, 'coverage'));
+	expect(clip.needsCoverageReview).toBe(false);
+	expect(history.undo()).toBe(true);
+	expect((track.clips[0] as SubtitleClip).needsCoverageReview).toBe(true);
+	expect(history.redo()).toBe(true);
+	const reopened = decodeProject(encodeProject(project)).content.timeline.getRecitationTrack()
+		.clips[0] as SubtitleClip;
+	expect(reopened.needsCoverageReview).toBe(false);
+	expect(reopened.needsWbwTimestampReview).toBe(true);
+	expect(isClipPendingVerification(reopened)).toBe(true);
+});
+
 it('isolates identical clip IDs, alignment edits, style history and save snapshots from the visible project', async () => {
 	const background = decodeProject(tutorial);
 	const visible = decodeProject(tutorial);
@@ -676,7 +698,13 @@ it('isolates identical clip IDs, alignment edits, style history and save snapsho
 	try {
 		const words = clip.alignmentMetadata!.words.map((word) => ({ ...word }));
 		expect(applyManualWordTimings(background, peer, words)).toBe(false);
+		clip.needsCoverageReview = true;
+		clip.needsReview = true;
+		clip.needsWbwTimestampReview = true;
 		expect(applyManualWordTimings(background, clip, words)).toBe(true);
+		expect(clip.needsCoverageReview).toBe(true);
+		expect(clip.needsReview).toBe(true);
+		expect(clip.needsWbwTimestampReview).toBe(false);
 		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
 		words[0].end += 1;
 		expect(clip.alignmentMetadata!.words[0].end).not.toBe(words[0].end);

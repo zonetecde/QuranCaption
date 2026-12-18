@@ -4,7 +4,13 @@
 	import LL from '$lib/i18n/i18n-svelte';
 
 	import { getProjectSession } from '$lib/editor/session/projectSession';
-	import { SubtitleClip, markClipAsVerified } from '$lib/classes/timeline/clips/Clip.svelte';
+	import {
+		SubtitleClip,
+		acceptReviewIssue,
+		reviewIssues,
+		isClipPendingVerification,
+		type ReviewIssueCategory
+	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Quran } from '$lib/classes/quran/Quran';
 	import { pendingReview, startReview } from './guidedReview';
 	let { save }: { save: () => Promise<void> } = $props();
@@ -14,6 +20,17 @@
 	const clip = $derived(
 		pending.find((c) => c.id === globalState.shared.guidedReviewId && editor.editSubtitle === c)
 	);
+	const issues = $derived(clip ? reviewIssues(clip) : []);
+	let choice = $state<{ id: number; issue: ReviewIssueCategory }>();
+	const selected = $derived(
+		choice && choice.id === clip?.id && issues.includes(choice.issue) ? choice.issue : issues[0]
+	);
+	const labels = $derived({
+		coverage: $LL.editor.coverageIssues(),
+		'low-confidence': $LL.editor.lowConfidence(),
+		long: $LL.editor.tooLong(),
+		'wbw-timestamps': $LL.editor.missingWbwTimestampsShort()
+	});
 	const preview = $derived(globalState.getVideoPreviewState);
 	const timeline = $derived(globalState.getTimelineState);
 	let loop = $state(false);
@@ -60,10 +77,14 @@
 			if (changed) {
 				await save();
 				if (project !== globalState.currentProject || editor.editSubtitle === current) return;
-			} else
+			} else {
+				const issue = selected;
+				if (!issue) return;
 				getProjectSession(project).history.track('verify subtitle', () =>
-					markClipAsVerified(current)
+					acceptReviewIssue(current, issue)
 				);
+				if (isClipPendingVerification(current)) return;
+			}
 			startReview(current.startTime);
 		} finally {
 			saving = false;
@@ -77,12 +98,22 @@
 	>
 		<strong>{$LL.editor.segmentsRemaining({ count: pending.length })}</strong>
 		{#if clip}
-			{#if clip.needsReview}{$LL.editor.lowConfidence()}
-				{clip.confidence == null || clip.confidence > 0.75 || clip.confidence < 0
-					? ''
-					: Math.round(clip.confidence * 100) + '%'}{/if}
-			{#if clip.needsCoverageReview}{$LL.editor.coverageIssues()}{/if}
-			{#if clip.needsWbwTimestampReview}{$LL.editor.missingWbwTimestampsShort()}{/if}
+			{#each issues as issue}
+				<button
+					type="button"
+					class="rounded px-2 py-1"
+					class:underline={issue === selected}
+					aria-pressed={issue === selected}
+					disabled={issues.length === 1 || saving || changed}
+					onclick={() => {
+						if (clip) choice = { id: clip.id, issue };
+					}}
+					>{labels[issue]}
+					{#if issue === 'low-confidence' && clip.confidence != null && clip.confidence >= 0 && clip.confidence <= 0.75}{Math.round(
+							clip.confidence * 100
+						)}%{/if}
+				</button>
+			{/each}
 			<button class="ms-auto" onclick={() => startReview(null)}>{copy.later()}</button>
 			<div class="w-full truncate text-center text-lg text-primary" lang="ar" dir="rtl">
 				{#if clip instanceof SubtitleClip}
@@ -105,7 +136,10 @@
 			<button
 				class="btn-accent px-2 py-1 rounded"
 				disabled={saving || globalState.getRecitationTrack.locked}
-				onclick={confirm}>{copy.confirm()}</button
+				onclick={confirm}
+				>{!changed && (issues.length > 1 || selected === 'wbw-timestamps')
+					? copy.acceptIssue({ issue: labels[selected] })
+					: copy.confirm()}</button
 			>
 		{:else}<button class="ms-auto" onclick={() => startReview()}>{copy.resume()} →</button>{/if}
 	</div>

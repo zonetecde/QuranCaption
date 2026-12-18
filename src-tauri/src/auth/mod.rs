@@ -70,7 +70,7 @@ pub async fn hugging_face_account_connect(
 
 /// Renvoie l'état du compte Hugging Face cloud configuré.
 #[tauri::command]
-pub async fn hugging_face_account_status() -> Result<HuggingFaceAccountStatus, String> {
+pub async fn hugging_face_account_status(operation_id:Option<u32>) -> Result<HuggingFaceAccountStatus, String> {
     let Some(token) = storage::get_hugging_face_token()? else {
         return Ok(HuggingFaceAccountStatus {
             configured: false,
@@ -78,7 +78,7 @@ pub async fn hugging_face_account_status() -> Result<HuggingFaceAccountStatus, S
             username: None,
         });
     };
-    validate_hugging_face_token(&token).await
+    crate::segmentation::operation::Operation::get(operation_id)?.until_cancelled(validate_hugging_face_token(&token)).await
 }
 
 /// Lit le token cloud et ignore les tokens refusés par Hugging Face.

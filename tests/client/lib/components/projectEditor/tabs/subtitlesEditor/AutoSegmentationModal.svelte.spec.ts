@@ -12,16 +12,11 @@ import {
 	setupSubtitlesEditorProjectFixture,
 	resetSubtitlesEditorProjectFixture
 } from '../../../../../fixtures/subtitlesEditor/projectFixture';
-vi.mock('$lib/platform/capabilities', async (importOriginal) => {
-	const original = await importOriginal<typeof import('$lib/platform/capabilities')>();
-	return { ...original, capabilities: { ...original.capabilities, localSegmentation: true } };
-});
 vi.mock('$lib/services/segmentation/audio', () => ({
 	getAutoSegmentationAudioClips: () => [],
 	getAutoSegmentationAudioInfo: () => null,
 	getAutoSegmentationAudioDurationS: () => 0,
-	recitationPlan: () => ({ audios: [{ end: 42 }] }),
-	checkLocalSegmentationStatus: async () => ({ ready: true })
+	recitationPlan: () => ({ audios: [{ end: 42 }] })
 }));
 afterEach(async () => {
 	await cleanup();
@@ -43,6 +38,7 @@ test('defaults to all tracks and keeps account actions optional and cloud-only',
 	mockIPC(
 		(cmd) => {
 			calls.push(cmd);
+			if (cmd === 'recitation_engine_status') return { state: 'ready' };
 			if (cmd === 'hugging_face_account_status')
 				return { configured: true, valid: true, username: 'test-user' };
 			if (cmd === 'hugging_face_account_connect')
@@ -74,4 +70,40 @@ test('defaults to all tracks and keeps account actions optional and cloud-only',
 		'hugging_face_account_disconnect',
 		'hugging_face_account_connect'
 	]);
+});
+
+test.each([
+	['platform', 'operating system', false],
+	['architecture', 'processor architecture', false],
+	['module', 'Android installation', false],
+	['invalid', 'verified', false],
+	['installing', 'Google Play', false],
+	['downloading', '47%', false],
+	['missing', 'missing', true],
+	['retry', 'interrupted', true],
+	['storage', 'free space', true]
+] as const)('shows relevant local actions for %s', async (state, text, retry) => {
+	loadLocale('en');
+	setLocale('en');
+	setupSubtitlesEditorProjectFixture({});
+	globalState.currentProject!.content.videoStyle = new VideoStyle();
+	let current: string = state;
+	mockIPC(
+		(cmd) => {
+			if (cmd === 'recitation_engine_status') return { state: current, progress: 47 };
+			if (cmd === 'prepare_recitation_engine') current = 'ready';
+			return {};
+		},
+		{ shouldMockEvents: true }
+	);
+	const view = render(AutoSegmentationModal, { close: vi.fn() });
+	await view.getByRole('button', { name: /On device/ }).click();
+	await expect.element(view.getByText(text, { exact: false })).toBeVisible();
+	const start = view.getByRole('button', { name: 'Start Segmentation' });
+	await expect.element(start).toBeDisabled();
+	const action = view.getByRole('button', { name: 'Retry' });
+	if (retry) {
+		await action.click();
+		await expect.element(start).toBeEnabled();
+	} else await expect.element(action).not.toBeInTheDocument();
 });

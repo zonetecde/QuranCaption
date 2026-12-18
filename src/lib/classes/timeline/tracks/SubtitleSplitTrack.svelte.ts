@@ -117,6 +117,10 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		);
 		if (this.clips[index] !== subtitle) return false;
 		return edit.apply(() => {
+			// Une correction textuelle ne confirme ni la couverture voisine, ni la durée ou les repères.
+			const coverage = !subtitle.hasBeenVerified && subtitle.needsCoverageReview;
+			const long = !subtitle.hasBeenVerified && subtitle.needsLongReview;
+			const timing = subtitle.needsWbwTimestampReview;
 			if (subtitle instanceof SubtitleClip) {
 				for (const key of Object.values(subtitle.visualMerges)) this.clearVisualGroup(key);
 				SubtitleContentFactory.applyContent(subtitle, next);
@@ -127,6 +131,9 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			}
 			const result = subtitle instanceof SubtitleClip ? subtitle : next;
 			result.markAsManualEdit();
+			result.needsCoverageReview = coverage;
+			result.needsLongReview = long;
+			result.needsWbwTimestampReview = timing;
 			if (
 				project.content.segmentationContext?.source &&
 				project.content.segmentationContext.includeWbwTimestamps

@@ -16,10 +16,6 @@ import {
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('svelte-5-french-toast', () => ({ default: vi.fn() }));
-vi.mock('$lib/platform/capabilities', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/platform/capabilities')>()),
-	capabilities: { localSegmentation: true }
-}));
 vi.mock('$lib/services/segmentation/audio', () => ({
 	recitationPlan: () => ({ audios: [{ path: 'audio.mp3', start: 0, end: 1, offset: 0 }] }),
 	getAutoSegmentationAudioInfo: () => ({

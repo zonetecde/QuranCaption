@@ -1,6 +1,6 @@
 import { Quran } from '$lib/classes/quran/Quran';
 import { parseVerseRef } from './verse-ref';
-import { invoke } from '@tauri-apps/api/core';
+import { invokeSegmentation } from './operation';
 import type { SegmentationResponse, SegmentationSegment } from './types';
 import { invalidTimings } from './quality';
 import { normalizeMfaSegments } from './parsing';
@@ -9,13 +9,15 @@ import { normalizeMfaSegments } from './parsing';
  *
  * @param {string} audioId Identifiant de session cloud.
  * @param {SegmentationSegment[]} segments Segments à enrichir.
+ * @param {AbortSignal} [signal] Annulation de la tâche.
  * @returns {Promise<SegmentationResponse>} Réponse MFA normalisée.
  */
 export async function getSegmentationMfaTimestampsSession(
 	audioId: string,
-	segments: SegmentationSegment[]
+	segments: SegmentationSegment[],
+	signal?: AbortSignal
 ): Promise<SegmentationResponse> {
-	return (await invoke('get_segmentation_mfa_timestamps_session', {
+	return (await invokeSegmentation('get_segmentation_mfa_timestamps_session', signal, {
 		audioId,
 		segments,
 		granularity: 'words'
@@ -24,10 +26,12 @@ export async function getSegmentationMfaTimestampsSession(
 
 /** Complète les seuls repères défectueux dans la session QUD sans renvoyer le montage.
  * @param {SegmentationResponse} response Segments de reconnaissance ou de correction.
+ * @param {AbortSignal} [signal] Annulation de la tâche.
  * @returns {Promise<SegmentationResponse>} Réponse conservée en cas d’expiration ou d’ambiguïté.
  */
 export async function enrichSegmentationResponseWithWordTimestamps(
-	response: SegmentationResponse
+	response: SegmentationResponse,
+	signal?: AbortSignal
 ): Promise<SegmentationResponse> {
 	const segments = response.segments ?? [];
 	if (!response.audio_id) return response;
@@ -36,13 +40,14 @@ export async function enrichSegmentationResponseWithWordTimestamps(
 	// Les numéros de requête sont uniques, y compris pour les versets répétés.
 	const sent = missing.map((s, i) => ({ ...s, segment: i + 1, words: [] }));
 	try {
-		const result = await getSegmentationMfaTimestampsSession(response.audio_id, sent);
+		const result = await getSegmentationMfaTimestampsSession(response.audio_id, sent, signal);
 		const received = normalizeMfaSegments(
 			result.segments?.filter((s) => Number.isInteger(s.segment)),
 			sent
 		);
 		const verseLoads = new Map<string, ReturnType<typeof Quran.getVerse>>();
 		for (const segment of received) {
+			signal?.throwIfAborted();
 			for (const word of segment.words ?? []) {
 				if (word.word?.trim() && !parseVerseRef(word.word.trim())) continue;
 				const ref = parseVerseRef(word.location);
@@ -78,6 +83,7 @@ export async function enrichSegmentationResponseWithWordTimestamps(
 		});
 		return { ...response, segments: segments.map((s) => updates.get(s) ?? s) };
 	} catch (error) {
+		signal?.throwIfAborted();
 		return { ...response, warning: [response.warning, String(error)].filter(Boolean).join(' · ') };
 	}
 }

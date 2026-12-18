@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LocalEngineStatus from '$lib/components/LocalEngineStatus.svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { AssetType } from '$lib/classes/enums';
@@ -28,7 +29,6 @@
 	} from '$lib/services/batch/BatchSegmentationService';
 	import {
 		buildBatchSegmentationRunConfiguration,
-		validateBatchSegmentationRuntime,
 		type BatchSegmentationRunConfiguration
 	} from '$lib/services/batch/BatchSegmentationSettings';
 	import { discordService } from '$lib/services/app/DiscordService';
@@ -125,6 +125,7 @@
 	});
 	let showSegmentationModal = $state(false);
 	let segmentationModalLoading = $state(false);
+	let localReady = $state(false);
 	let segmentationRuntimeError = $state<string | null>(null);
 	let segmentationInspection = $state<BatchSegmentationEligibility[]>([]);
 	let replaceExistingSubtitles = $state(false);
@@ -1089,6 +1090,7 @@
 		if (segmentationSelected.length === 0 || queueActive || segmentationQueueActive) return;
 		showSegmentationModal = true;
 		segmentationModalLoading = true;
+		localReady = false;
 		segmentationRuntimeError = null;
 		replaceExistingSubtitles = false;
 		const settings = savedSegmentationSettings;
@@ -1099,8 +1101,6 @@
 		}
 		segmentationConfiguration = buildBatchSegmentationRunConfiguration(settings);
 		try {
-			const runtimeError = await validateBatchSegmentationRuntime(settings);
-			segmentationRuntimeError = runtimeError;
 			segmentationInspection = await inspectBatchSegmentationEligibility(segmentationSelected);
 		} catch (inspectionError) {
 			segmentationRuntimeError = String(inspectionError);
@@ -1115,7 +1115,13 @@
 	 * @returns {Promise<void>} Promesse résolue lorsque toutes les tâches sont terminales.
 	 */
 	async function startSegmentation(): Promise<void> {
-		if (!batch || segmentationRuntimeError || segmentationModalEligible.length === 0) return;
+		if (
+			!batch ||
+			segmentationRuntimeError ||
+			(segmentationConfiguration?.mode === 'local' && !localReady) ||
+			segmentationModalEligible.length === 0
+		)
+			return;
 		const settings = savedSegmentationSettings;
 		if (!settings) return;
 		const configuration = buildBatchSegmentationRunConfiguration(settings);
@@ -2437,6 +2443,9 @@
 					)}
 				</p>
 
+				{#if segmentationConfiguration?.mode === 'local'}<LocalEngineStatus
+						bind:ready={localReady}
+					/>{/if}
 				{#if segmentationRuntimeError}
 					<p
 						class="mt-4 rounded-lg border border-red-400/40 bg-red-400/10 p-3 text-sm text-red-300"
@@ -2487,6 +2496,7 @@
 					type="button"
 					disabled={segmentationModalLoading ||
 						!!segmentationRuntimeError ||
+						(segmentationConfiguration?.mode === 'local' && !localReady) ||
 						segmentationModalEligible.length === 0}
 					onclick={startSegmentation}
 				>

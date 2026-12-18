@@ -296,7 +296,7 @@
 			return;
 		}
 
-		markClipAsVerified(clip);
+		if (globalState.currentProject?.kind !== 'recitation') markClipAsVerified(clip);
 
 		const currentTab = globalState.currentProject!.projectEditorState.currentTab;
 		if (currentTab === ProjectEditorTabs.SubtitlesEditor) {

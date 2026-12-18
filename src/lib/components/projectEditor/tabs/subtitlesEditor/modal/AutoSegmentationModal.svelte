@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { listen } from '@tauri-apps/api/event';
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { capabilities } from '$lib/platform/capabilities';
+	import LocalEngineStatus from '$lib/components/LocalEngineStatus.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
@@ -13,7 +13,7 @@
 	import { runAutoSegmentation } from '$lib/services/segmentation/run-segmentation';
 	import { runAutoSegmentationFromImportedJson } from '$lib/services/segmentation/run-imported';
 	import { normalizeSegmentationRiwayah } from '$lib/services/segmentation/riwayah';
-	import { checkLocalSegmentationStatus, recitationPlan } from '$lib/services/segmentation/audio';
+	import { recitationPlan } from '$lib/services/segmentation/audio';
 	import type {
 		SegmentationDraft,
 		SubtitleApplicationMode
@@ -48,9 +48,9 @@
 	const mix = $derived(recitationPlan(project, trackId).audios);
 	const duration = $derived(mix.reduce((end, c) => Math.max(end, c.end), 0));
 	const copy = $derived($LL.editor.recitationAI);
-	let ready = $state(false),
-		preparing = $state(false),
-		download = $state(0);
+	let ready = $state(false);
+	let cancelling = $state(false);
+	let mounted = false;
 	let running = $state(false),
 		error = $state(''),
 		warning = $state(''),
@@ -76,12 +76,6 @@
 		timing_words: copy.timing(),
 		building: copy.check()
 	});
-	/** Vérifie le cache sans bloquer la configuration cloud. @returns {Promise<void>} Disponibilité. */
-	async function prepare() {
-		preparing = true;
-		ready = (await checkLocalSegmentationStatus()).ready;
-		preparing = false;
-	}
 	/** Abandonne le brouillon ou referme la configuration. @returns {void} */
 	function back() {
 		if (draft) {
@@ -89,12 +83,12 @@
 			return;
 		}
 		controller?.abort();
-		close();
+		if (!running) close();
+		else cancelling = true;
 	}
 	onMount(() => {
 		globalState.shared.autoSegmentationOpen = true;
 		const listeners = [
-			listen<number>('qrtt-progress', (e) => (download = e.payload)),
 			listen<{ step: string; progress: number; batchId?: string }>(
 				'segmentation-status',
 				({ payload }) => {
@@ -104,8 +98,9 @@
 				}
 			)
 		];
-		if (capabilities.localSegmentation) void prepare();
+		mounted = true;
 		return () => {
+			mounted = false;
 			globalState.shared.autoSegmentationOpen = false;
 			controller?.abort();
 			decide?.(false);
@@ -171,12 +166,14 @@
 				if (verify) startReview();
 			} else if (result?.status === 'failed') error = result.message;
 		} catch (e) {
-			error = String(e);
+			if (!signal.aborted) error = String(e);
 		} finally {
 			clearInterval(timer);
 			draft = undefined;
 			running = false;
 			decide = undefined;
+			cancelling = false;
+			if (signal.aborted && mounted) close();
 		}
 	}
 </script>
@@ -310,11 +307,7 @@
 					<p>{copy.upload()}</p>
 					<small>QUD Technologies - Qur'anic Universal Audio (https://qud.dev)</small>
 				{:else}
-					{#if !capabilities.localSegmentation}<p>{copy.limited()}</p>
-					{:else if preparing}<p>{copy.prepare()} · {download}%</p>
-						<progress value={download} max="100"></progress>
-					{:else if !ready}<button onclick={prepare}>{$LL.editor.retrySegmentation()}</button>
-					{:else}<p class="text-teal-400">✓ {$LL.editor.readyToUse()}</p>{/if}
+					<LocalEngineStatus bind:ready />
 					<p>{copy.private()} {copy.notice()}</p>
 				{/if}
 			{/if}
@@ -358,7 +351,8 @@
 		{#if error}<p role="alert" class="text-red-400">{error}</p>{/if}
 	</main>
 	<footer>
-		<button class="me-auto" onclick={back}>{draft ? $LL.common.back() : $LL.common.cancel()}</button
+		<button class="me-auto" disabled={cancelling} onclick={back}
+			>{cancelling ? copy.cancelling() : draft ? $LL.common.back() : $LL.common.cancel()}</button
 		>
 		{#if draft}
 			<button class="btn" onclick={() => decide?.(true)}

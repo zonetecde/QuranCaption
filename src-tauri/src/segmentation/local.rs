@@ -8,27 +8,29 @@ use std::{
 #[cfg(not(target_os = "android"))]
 use tauri::Emitter;
 
-/// Prépare uniquement le moteur et ses données publiques.
-#[tauri::command]
-pub async fn prepare_recitation_engine(app: tauri::AppHandle) -> Result<(), String> {
-    resources::prepare(&app).await.map(|_| ())
-}
-
 /// Lance le port Rust isolé du processus de rendu, sans serveur ni données du projet sur disque durable.
 #[tauri::command]
 pub async fn segment_quran_audio_local(
     app: tauri::AppHandle,
     plan: Value,
+    operation_id: Option<u32>,
 ) -> Result<Value, String> {
-    let root = resources::prepare(&app).await?;
-    tauri::async_runtime::spawn_blocking(move || align(app, &root, plan))
+    let op = super::operation::Operation::get(operation_id)?;
+    let root = op.until_cancelled(resources::installed(&app)).await?;
+    tauri::async_runtime::spawn_blocking(move || align(app, &root, plan, op))
         .await
         .map_err(|e| e.to_string())?
 }
 
 /// Exécute l’inférence bloquante et réduit l’export avant son passage par IPC.
-fn align(app: tauri::AppHandle, root: &std::path::Path, plan: Value) -> Result<Value, String> {
-    let audio = recitation_mix(plan)?;
+fn align(
+    app: tauri::AppHandle,
+    root: &std::path::Path,
+    plan: Value,
+    op: super::operation::Operation,
+) -> Result<Value, String> {
+    let audio = recitation_mix(plan, &op)?;
+    op.check()?;
     #[cfg(target_os = "android")]
     let mut result: Value = {
         use tauri_plugin_android_media::AndroidMediaExt;
@@ -68,7 +70,8 @@ fn align(app: tauri::AppHandle, root: &std::path::Path, plan: Value) -> Result<V
             .stdout(Stdio::piped())
             .spawn()
             .map_err(|e| e.to_string())?;
-        if let Some(stdout) = child.stdout.take() {
+        let stdout = child.stdout.take().unwrap();
+        let reader = std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
                 if let Ok(event) = serde_json::from_str::<Value>(&line) {
                     let _ = app.emit(
@@ -77,8 +80,10 @@ fn align(app: tauri::AppHandle, root: &std::path::Path, plan: Value) -> Result<V
                     );
                 }
             }
-        }
-        let status = child.wait().map_err(|e| e.to_string())?;
+        });
+        let result = op.wait(&mut child);
+        let _ = reader.join();
+        let status = result?;
         if !status.success() {
             return Err(format!("QRTT {status}"));
         }
@@ -86,6 +91,7 @@ fn align(app: tauri::AppHandle, root: &std::path::Path, plan: Value) -> Result<V
             .map_err(|e| e.to_string())?;
         serde_json::from_reader(BufReader::new(file)).map_err(|e| e.to_string())?
     };
+    op.check()?;
     for segment in result["segments"].as_array_mut().ok_or("QRTT segments")? {
         // Le matcher remplace aussi les scores de mots absents par 1, même sur une reprise erronée.
         let words = segment["words"].as_array_mut().ok_or("QRTT words")?;

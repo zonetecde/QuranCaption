@@ -2615,9 +2615,50 @@ type RootTranslation = {
 			 */
 			prepare: string;
 			/**
-			 * A​v​a​i​l​a​b​l​e​ ​o​n​ ​W​i​n​d​o​w​s​ ​x​6​4​ ​o​r​ ​A​n​d​r​o​i​d​ ​w​i​t​h​ ​t​h​e​ ​P​l​a​y​ ​m​o​d​u​l​e​ ​f​o​r​ ​H​a​f​s
+			 * O​n​-​d​e​v​i​c​e​ ​a​l​i​g​n​m​e​n​t​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​ ​o​n​ ​t​h​i​s​ ​o​p​e​r​a​t​i​n​g​ ​s​y​s​t​e​m​.
 			 */
-			limited: string;
+			platform: string;
+			/**
+			 * T​h​i​s​ ​p​r​o​c​e​s​s​o​r​ ​a​r​c​h​i​t​e​c​t​u​r​e​ ​i​s​ ​n​o​t​ ​s​u​p​p​o​r​t​e​d​.
+			 */
+			architecture: string;
+			/**
+			 * T​h​e​ ​l​o​c​a​l​ ​e​n​g​i​n​e​ ​m​o​d​u​l​e​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​i​s​ ​A​n​d​r​o​i​d​ ​i​n​s​t​a​l​l​a​t​i​o​n​.
+			 */
+			module: string;
+			/**
+			 * C​h​e​c​k​i​n​g​ ​l​o​c​a​l​ ​r​e​s​o​u​r​c​e​s​…
+			 */
+			checking: string;
+			/**
+			 * I​n​s​t​a​l​l​i​n​g​ ​t​h​e​ ​l​o​c​a​l​ ​e​n​g​i​n​e​ ​f​r​o​m​ ​G​o​o​g​l​e​ ​P​l​a​y​…
+			 */
+			installing: string;
+			/**
+			 * L​o​c​a​l​ ​r​e​s​o​u​r​c​e​s​ ​a​r​e​ ​m​i​s​s​i​n​g​.​ ​C​o​n​n​e​c​t​ ​t​o​ ​t​h​e​ ​i​n​t​e​r​n​e​t​ ​t​o​ ​d​o​w​n​l​o​a​d​ ​t​h​e​m​.
+			 */
+			missing: string;
+			/**
+			 * T​h​e​ ​d​o​w​n​l​o​a​d​ ​w​a​s​ ​i​n​t​e​r​r​u​p​t​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			retry: string;
+			/**
+			 * C​h​e​c​k​ ​f​r​e​e​ ​s​p​a​c​e​ ​a​n​d​ ​w​r​i​t​e​ ​p​e​r​m​i​s​s​i​o​n​s​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​.
+			 */
+			storage: string;
+			/**
+			 * T​h​e​ ​r​e​q​u​i​r​e​d​ ​f​i​l​e​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​v​e​r​i​f​i​e​d​.​ ​C​h​e​c​k​ ​f​o​r​ ​a​n​ ​a​p​p​l​i​c​a​t​i​o​n​ ​u​p​d​a​t​e​.
+			 */
+			invalid: string;
+			/**
+			 * S​t​o​p​p​i​n​g​…
+			 */
+			cancelling: string;
+			/**
+			 * A​c​c​e​p​t​ ​“​{​i​s​s​u​e​}​”
+			 * @param {unknown} issue
+			 */
+			acceptIssue: RequiredParams<'issue'>;
 			/**
 			 * A​d​v​a​n​c​e​d​ ​o​p​t​i​o​n​s
 			 */
@@ -17263,9 +17304,49 @@ export type TranslationFunctions = {
 			 */
 			prepare: () => LocalizedString;
 			/**
-			 * Available on Windows x64 or Android with the Play module for Hafs
+			 * On-device alignment is unavailable on this operating system.
 			 */
-			limited: () => LocalizedString;
+			platform: () => LocalizedString;
+			/**
+			 * This processor architecture is not supported.
+			 */
+			architecture: () => LocalizedString;
+			/**
+			 * The local engine module is unavailable for this Android installation.
+			 */
+			module: () => LocalizedString;
+			/**
+			 * Checking local resources…
+			 */
+			checking: () => LocalizedString;
+			/**
+			 * Installing the local engine from Google Play…
+			 */
+			installing: () => LocalizedString;
+			/**
+			 * Local resources are missing. Connect to the internet to download them.
+			 */
+			missing: () => LocalizedString;
+			/**
+			 * The download was interrupted. Check your connection and try again.
+			 */
+			retry: () => LocalizedString;
+			/**
+			 * Check free space and write permissions before trying again.
+			 */
+			storage: () => LocalizedString;
+			/**
+			 * The required files could not be verified. Check for an application update.
+			 */
+			invalid: () => LocalizedString;
+			/**
+			 * Stopping…
+			 */
+			cancelling: () => LocalizedString;
+			/**
+			 * Accept “{issue}”
+			 */
+			acceptIssue: (arg: { issue: unknown }) => LocalizedString;
 			/**
 			 * Advanced options
 			 */

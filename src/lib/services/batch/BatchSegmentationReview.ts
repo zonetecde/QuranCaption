@@ -5,7 +5,6 @@ import type {
 import type { Project } from '$lib/classes/project/Project';
 import {
 	type ClipWithTranslation,
-	getClipPrimaryReviewIssueCategory,
 	hasClipReviewIssue,
 	isClipPendingVerification
 } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -33,11 +32,10 @@ export function getBatchSegmentationReviewCounts(project: Project): BatchSegment
 		if (hasClipReviewIssue(clip)) review.total += 1;
 		if (!isClipPendingVerification(clip)) continue;
 		review.pending += 1;
-		const category = getClipPrimaryReviewIssueCategory(clip);
-		if (category === 'coverage') review.coverage += 1;
-		else if (category === 'low-confidence') review.lowConfidence += 1;
-		else if (category === 'long') review.long += 1;
-		else if (category === 'wbw-timestamps') review.wbwTimestamps += 1;
+		if (clip.needsCoverageReview) review.coverage++;
+		if (clip.needsReview) review.lowConfidence++;
+		if (clip.needsLongReview) review.long++;
+		if (clip.needsWbwTimestampReview) review.wbwTimestamps++;
 	}
 	return review;
 }

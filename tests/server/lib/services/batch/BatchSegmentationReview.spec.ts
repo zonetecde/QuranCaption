@@ -30,6 +30,21 @@ describe('Batch segmentation review classification', () => {
 		expect(classifyBatchSegmentationStatus('processing', review)).toBe('auto_verified');
 	});
 
+	it('counts a passage once but includes all of its outstanding issues', () => {
+		expect(
+			getBatchSegmentationReviewCounts(
+				createProject([
+					{
+						needsReview: true,
+						needsWbwTimestampReview: true,
+						needsLongReview: true,
+						needsCoverageReview: true
+					}
+				])
+			)
+		).toEqual({ total: 1, pending: 1, lowConfidence: 1, coverage: 1, long: 1, wbwTimestamps: 1 });
+	});
+
 	it('counts canonical pending categories', () => {
 		const review = getBatchSegmentationReviewCounts(
 			createProject([

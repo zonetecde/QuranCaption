@@ -68,7 +68,6 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_android_media::init());
     let builder = invoke::register_invoke_handler(builder);
 
-    #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
     let builder = builder
         .on_page_load(|view, payload| {
             #[cfg(all(target_os = "macos", feature = "macos-ci"))]
@@ -80,15 +79,23 @@ pub fn run() {
             if payload.event() == tauri::webview::PageLoadEvent::Started
                 && view.label().starts_with("main")
             {
-                let label = view.label().to_owned();
-                std::thread::spawn(move || crate::render::stop(&label));
+                crate::segmentation::operation::cancel_window(view.label());
+                #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
+                {
+                    let label = view.label().to_owned();
+                    std::thread::spawn(move || crate::render::stop(&label));
+                }
             }
         })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label().starts_with("main")
             {
-                let label = window.label().to_owned();
-                std::thread::spawn(move || crate::render::stop(&label));
+                crate::segmentation::operation::cancel_window(window.label());
+                #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
+                {
+                    let label = window.label().to_owned();
+                    std::thread::spawn(move || crate::render::stop(&label));
+                }
             }
         });
     builder
@@ -108,7 +115,7 @@ pub fn run() {
             #[cfg(windows)]
             binaries::managed::init(app.handle());
             #[cfg(any(all(windows, target_arch = "x86_64"), target_os="android"))]
-            tauri::async_runtime::spawn(crate::segmentation::local::prepare_recitation_engine(app.handle().clone()));
+            tauri::async_runtime::spawn(crate::segmentation::resources::prepare_recitation_engine(app.handle().clone()));
 
             // Initialisation du plugin updater (desktop uniquement).
             #[cfg(desktop)]

@@ -133,6 +133,19 @@ alignés sur 4 Kio et sont refusées. Fournir des bibliothèques
 l’alignement ZIP et tester livraison, reprise, chargement, mémoire et mode avion sur appareil avant
 publication. Ce parcours n’a pas été exécuté.
 
+Le statut natif est commun à l’éditeur et aux lots. La présence du module Android est contrôlée
+avant le téléchargement des modèles. Seuls une ressource manquante, un problème de stockage ou un
+incident temporaire proposent une reprise.
+
+### Annulation
+
+Chaque appel annulable réserve un identifiant avant l’envoi à Tauri. La fermeture de la fenêtre ou
+le signal de l’éditeur interrompt les étapes réseau, y compris les flux SSE. Le mixeur contrôle
+l’arrêt entre les blocs PCM. Les conversions et le processus Windows sont arrêtés avant la
+libération des fichiers temporaires. La préparation partagée des modèles au démarrage reste
+indépendante. Couper la connexion ne garantit pas que QUD interrompe un calcul déjà reçu. L’ABI
+Android actuelle ne permet pas de préempter l’inférence après son entrée dans la bibliothèque.
+
 ### Qualité et vérification
 
 - Conserver les décisions de matching et de tajwid du moteur. Ignorer la confiance locale
@@ -142,9 +155,11 @@ publication. Ce parcours n’a pas été exécuté.
   Séparer les versets et les reprises. Préférer les bornes des mots. Signaler les limites
   approximatives, les repères absents, non finis, hors durée, désordonnés ou incomplets.
 - Distinguer une erreur de segment sans texte exploitable des clips à revoir. Les rejets sont
-  affichés au bilan. Les indications de vérification des clips persistent dans le projet. Lecture et
-  passage au suivant ne valident rien. Le sélecteur de verset et de mots sert à corriger le texte.
-  Les timings manuels restent protégés du recalage automatique.
+  affichés au bilan. Les indications de vérification des clips persistent dans le projet. Un passage
+  compte une seule fois dans le total en attente, même si plusieurs catégories le signalent. La
+  validation porte sur le motif sélectionné. Corriger les repères laisse les alertes de texte
+  intactes. Lecture, sélection et passage au suivant ne valident rien. Le sélecteur de verset et de
+  mots sert à corriger le texte. Les timings manuels restent protégés du recalage automatique.
 
 ### Mesures de développement du 17 décembre 2026
 

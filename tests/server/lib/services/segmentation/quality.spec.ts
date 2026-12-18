@@ -1,3 +1,4 @@
+import { invokeSegmentation } from '$lib/services/segmentation/operation';
 import { it, expect, vi } from 'vitest';
 import { invalidTimings } from '$lib/services/segmentation/quality';
 import { enrichSegmentationResponseWithWordTimestamps } from '$lib/services/segmentation/enrichment';
@@ -43,5 +44,49 @@ it('matches reordered session results to each occurrence and never retries a fai
 	expect(vi.mocked(invoke).mock.calls.map((c) => c[0])).toEqual([
 		'get_segmentation_mfa_timestamps_session',
 		'get_segmentation_mfa_timestamps_session'
+	]);
+});
+
+it('cancels the reserved native operation once, waits for cleanup and permits immediate reuse', async () => {
+	const controller = new AbortController();
+	const ipc = vi.mocked(invoke);
+	ipc
+		.mockReset()
+		.mockResolvedValueOnce(12)
+		.mockImplementationOnce(async () => {
+			controller.abort();
+			return {};
+		})
+		.mockResolvedValueOnce(undefined);
+	await expect(
+		invokeSegmentation('segment_quran_audio_local', controller.signal)
+	).rejects.toMatchObject({ name: 'AbortError' });
+	expect(ipc.mock.calls).toEqual([
+		['begin_segmentation_operation'],
+		['segment_quran_audio_local', { operationId: 12 }],
+		['cancel_segmentation_operation', { operationId: 12 }]
+	]);
+	ipc.mockResolvedValueOnce(13).mockResolvedValueOnce('ok').mockResolvedValueOnce(undefined);
+	await expect(
+		invokeSegmentation('segment_quran_audio', new AbortController().signal)
+	).resolves.toBe('ok');
+	expect(ipc).toHaveBeenLastCalledWith('cancel_segmentation_operation', { operationId: 13 });
+});
+it('does not send the mix when cancelled during registration', async () => {
+	const controller = new AbortController();
+	const ipc = vi.mocked(invoke);
+	ipc
+		.mockReset()
+		.mockImplementationOnce(async () => {
+			controller.abort();
+			return 5;
+		})
+		.mockResolvedValueOnce(undefined);
+	await expect(invokeSegmentation('segment_quran_audio', controller.signal)).rejects.toMatchObject({
+		name: 'AbortError'
+	});
+	expect(ipc.mock.calls).toEqual([
+		['begin_segmentation_operation'],
+		['cancel_segmentation_operation', { operationId: 5 }]
 	]);
 });

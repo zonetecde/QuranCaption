@@ -347,7 +347,7 @@ fn audio_crossfade_exports_both_source_handles() {
         ]
     }))
     .unwrap();
-    let out = from_value(json!({
+    let out: Output = from_value(json!({
         "path": "", "fps": 24, "ranges": [{"start": 1000, "end": 3000}],
         "codec": "h264", "profile": "balanced", "alpha": false, "overwrite": false
     }))
@@ -355,7 +355,7 @@ fn audio_crossfade_exports_both_source_handles() {
     let pcm = mix(
         dir.path().join("mix.f32le"),
         &media,
-        &out,
+        &out.ranges,
         2_000_000,
         &Job::default(),
     )

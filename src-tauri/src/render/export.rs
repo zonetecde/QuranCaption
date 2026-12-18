@@ -24,7 +24,7 @@ use std::sync::{atomic::AtomicU32, LazyLock};
 
 #[derive(Default)]
 struct Job {
-    cancel: AtomicBool,
+    cancel: Arc<AtomicBool>,
     done: AtomicU32,
 }
 static JOBS: LazyLock<Mutex<HashMap<String, Arc<Job>>>> = LazyLock::new(Default::default);
@@ -544,7 +544,10 @@ fn inspector_export() {
 }
 
 /// Réutilise les décodeurs, gains, fondus et transitions de l’export sans couper les silences.
-pub(crate) fn segmentation_mix(plan: serde_json::Value) -> Result<Temp, String> {
+pub(crate) fn segmentation_mix(
+    plan: serde_json::Value,
+    cancel: Arc<AtomicBool>,
+) -> Result<Temp, String> {
     let mut media: media::ProjectMedia = serde_json::from_value(plan).map_err(err)?;
     media.resolve(false)?;
     let end = media.audios.iter().map(|c| c.end).fold(0., f64::max);
@@ -557,7 +560,10 @@ pub(crate) fn segmentation_mix(plan: serde_json::Value) -> Result<Temp, String> 
             end: end * 1000.,
         }],
         time::from_seconds(end),
-        &Job::default(),
+        &Job {
+            cancel,
+            ..Job::default()
+        },
     )?
     .ok_or_else(|| "No audible clips".into())
 }

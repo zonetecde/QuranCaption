@@ -24,6 +24,7 @@ export type AutoRealignReason = 'drag' | 'text' | 'shortcut';
 const generations = new SvelteMap<SubtitleClip, symbol>();
 
 type PendingGroup = {
+	controller: AbortController;
 	project: Project;
 	timer: ReturnType<typeof setTimeout>;
 	clips: Set<SubtitleClip>;
@@ -54,6 +55,7 @@ export function cancelWbwRealign(clips: SubtitleClip[]): void {
 		for (const pending of pendingGroups) {
 			pending.clips.delete(clip);
 			if (pending.clips.size === 0) {
+				pending.controller.abort();
 				clearTimeout(pending.timer);
 				pendingGroups.delete(pending);
 			}
@@ -85,6 +87,7 @@ function resolveLiveClips(project: Project, candidates: Set<SubtitleClip>): Subt
  * @returns {void}
  */
 function clearStatusIfUnchanged(group: PendingGroup): void {
+	pendingGroups.delete(group);
 	for (const clip of group.clips) {
 		if (generations.get(clip) === group.generation) generations.delete(clip);
 	}
@@ -126,6 +129,7 @@ export function scheduleWbwRealign(
 	for (const pending of pendingGroups) {
 		const valid = pending.isCurrent();
 		if (valid && ![...pending.clips].some((clip) => eligible.has(clip))) continue;
+		pending.controller.abort();
 		clearTimeout(pending.timer);
 		pendingGroups.delete(pending);
 		clearStatusIfUnchanged(pending);
@@ -140,13 +144,13 @@ export function scheduleWbwRealign(
 	for (const clip of eligible) generations.set(clip, generation);
 	const signal = editorSignal(project);
 	const group: PendingGroup = {
+		controller: new AbortController(),
 		project,
 		clips: eligible,
 		generation,
 		/** @returns {boolean} Session et document inchangés depuis la planification. */
 		isCurrent: () => !signal?.aborted && history.mutation === mutation,
 		timer: setTimeout(() => {
-			pendingGroups.delete(group);
 			if (
 				!group.isCurrent() ||
 				history.inTransaction ||
@@ -162,7 +166,7 @@ export function scheduleWbwRealign(
 }
 
 /**
- * Exécute le re-alignement d'un groupe : tranche l'audio, appelle MFA, écrit les mots (par clip).
+ * Exécute le re-alignement d'un groupe : réutilise la session Cloud, écrit les mots (par clip).
  *
  * @param {PendingGroup} group Groupe de clips programmé.
  * @returns {Promise<void>}
@@ -174,6 +178,11 @@ async function runRealign(group: PendingGroup): Promise<void> {
 		return;
 	}
 
+	const { controller } = group;
+	const session = editorSignal(group.project);
+	/** @returns {void} Arrête la requête si le projet est fermé. */
+	const cancel = () => controller.abort();
+	session?.addEventListener('abort', cancel, { once: true });
 	let running = true;
 	let watchdog: ReturnType<typeof setTimeout> | undefined;
 	try {
@@ -187,6 +196,7 @@ async function runRealign(group: PendingGroup): Promise<void> {
 		});
 		await Promise.race([
 			computeWbwTimestampsForClips(clips, {
+				signal: controller.signal,
 				// « Dernier gagne » par clip : on n'écrit pas un clip réédité depuis le début du passage.
 				shouldCommit: (clip) =>
 					running && clip instanceof SubtitleClip && generations.get(clip) === group.generation
@@ -195,9 +205,12 @@ async function runRealign(group: PendingGroup): Promise<void> {
 		]);
 	} catch (error) {
 		// Repli silencieux : pas de toast, le clip garde son état post-édition.
-		console.warn('[AutoRealign] re-MFA failed (silent fallback):', error);
+		if (!controller.signal.aborted)
+			console.warn('[AutoRealign] re-MFA failed (silent fallback):', error);
 	} finally {
 		running = false;
+		session?.removeEventListener('abort', cancel);
+		controller.abort();
 		if (watchdog !== undefined) clearTimeout(watchdog);
 		clearStatusIfUnchanged(group);
 	}

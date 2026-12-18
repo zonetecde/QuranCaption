@@ -1,14 +1,8 @@
 import { nativeMedia } from '$lib/render/nativeProject';
 import { sourceMs, timelineMs, toMs, toSeconds, durationMs } from '$lib/core/time';
-import { capabilities } from '$lib/platform/capabilities';
-import { invoke } from '@tauri-apps/api/core';
 import type { Project } from '$lib/classes/project/Project';
 import { TrackType } from '$lib/classes/enums';
-import type {
-	AutoSegmentationAudioClip,
-	AutoSegmentationAudioInfo,
-	LocalSegmentationStatus
-} from './types';
+import type { AutoSegmentationAudioClip, AutoSegmentationAudioInfo } from './types';
 import { normalizeSegmentationRiwayah } from './riwayah';
 import { getTimelineClipLayout } from '$lib/core/timelineClipLayout';
 
@@ -152,17 +146,4 @@ export function recitationPlan(project: Project, trackId?: number) {
 		(c) => trackId === undefined || tracks[c.track]?.id === trackId
 	);
 	return { ...media, videos: [], transitions: [], audios };
-}
-
-/** Vérifie et reprend la préparation locale si nécessaire.
- * @returns {Promise<LocalSegmentationStatus>} Disponibilité du moteur.
- */
-export async function checkLocalSegmentationStatus(): Promise<LocalSegmentationStatus> {
-	if (!capabilities.localSegmentation) return { ready: false };
-	try {
-		await invoke('prepare_recitation_engine');
-		return { ready: true };
-	} catch {
-		return { ready: false };
-	}
 }

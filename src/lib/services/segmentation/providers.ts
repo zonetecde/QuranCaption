@@ -1,5 +1,5 @@
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
-import { invoke } from '@tauri-apps/api/core';
+import { invokeSegmentation } from './operation';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { checkRequest, type RequestOptions } from '../providers/request';
@@ -9,10 +9,14 @@ import type { SegmentationInput, SegmentationProviders, SegmentationResponse } f
 /**
  * Interroge le moteur de bureau choisi sans transmission audio au cloud.
  * @param {SegmentationInput} input Audio et modèle.
+ * @param {RequestOptions} options Signal de la tâche.
  * @returns {Promise<SegmentationResponse>} Segments locaux, y compris les résultats partiels exploitables.
  */
-async function local(input: SegmentationInput): Promise<SegmentationResponse> {
-	return invoke('segment_quran_audio_local', { plan: input.plan });
+async function local(
+	input: SegmentationInput,
+	options: RequestOptions
+): Promise<SegmentationResponse> {
+	return invokeSegmentation('segment_quran_audio_local', options.signal, { plan: input.plan });
 }
 
 /**
@@ -27,8 +31,9 @@ async function cloud(
 ): Promise<SegmentationResponse> {
 	const { plan, modelName, device, riwayah, padLeftMs, padRightMs, cloudBatch } = input;
 	try {
-		const status = await invoke<{ configured: boolean; valid: boolean }>(
-			'hugging_face_account_status'
+		const status = await invokeSegmentation<{ configured: boolean; valid: boolean }>(
+			'hugging_face_account_status',
+			options.signal
 		);
 		if (status.configured && !status.valid) {
 			checkRequest(options);
@@ -39,8 +44,11 @@ async function cloud(
 	}
 	checkRequest(options);
 	const response = cloudBatch
-		? await invoke<SegmentationResponse>('segment_quran_audio_batch', { plan, ...cloudBatch })
-		: await invoke<SegmentationResponse>('segment_quran_audio', {
+		? await invokeSegmentation<SegmentationResponse>('segment_quran_audio_batch', options.signal, {
+				plan,
+				...cloudBatch
+			})
+		: await invokeSegmentation<SegmentationResponse>('segment_quran_audio', options.signal, {
 				plan,
 				maxWords: input.maxWords,
 				requireStopSign: input.requireStopSign,
@@ -52,7 +60,7 @@ async function cloud(
 			});
 	checkRequest(options);
 	// Réutilise la session sans deuxième envoi.
-	return enrichSegmentationResponseWithWordTimestamps(response);
+	return enrichSegmentationResponseWithWordTimestamps(response, options.signal);
 }
 
 export const segmentationProviders: SegmentationProviders = { local, api: cloud };

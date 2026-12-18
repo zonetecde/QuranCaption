@@ -106,7 +106,21 @@ export type MultiAlignerModel = 'Base' | 'Large';
 export type SegmentationDevice = 'GPU' | 'CPU';
 export type SegmentationRiwayah = 'hafs' | 'warsh' | 'qalun' | 'shuba';
 
-export type LocalSegmentationStatus = { ready: boolean };
+export type LocalSegmentationStatus =
+	| {
+			state:
+				| 'platform'
+				| 'architecture'
+				| 'module'
+				| 'checking'
+				| 'installing'
+				| 'missing'
+				| 'retry'
+				| 'storage'
+				| 'invalid'
+				| 'ready';
+	  }
+	| { state: 'downloading'; progress: number };
 export type SegmentationDraft = {
 	clips: (
 		| import('$lib/classes/timeline/clips/Clip.svelte').SubtitleClip

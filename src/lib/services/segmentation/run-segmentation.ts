@@ -1,4 +1,3 @@
-import { capabilities } from '$lib/platform/capabilities';
 import { request } from '../providers/request';
 import { projectTask } from '../providers/projectTask';
 import { segmentationProviders } from './providers';
@@ -50,10 +49,7 @@ export async function runAutoSegmentationForProject(
 	/** @returns {boolean} La session accepte encore cette réponse. */
 	const isCurrent = () => !signal?.aborted && valid();
 	const provider = (executionOptions.providers ?? segmentationProviders)[requestedMode];
-	if (
-		!provider ||
-		(requestedMode === 'local' && (!capabilities.localSegmentation || riwayah !== 'hafs'))
-	) {
+	if (!provider || (requestedMode === 'local' && riwayah !== 'hafs')) {
 		return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	}
 	if (!isCurrent()) return { status: 'cancelled' };

@@ -334,6 +334,7 @@ describe('Quran subtitle word boundary resizing', () => {
 			expect(getAutoRealignStatus(left)).toBe('idle');
 			expect(getAutoRealignStatus(right)).toBe('idle');
 			if (running) {
+				expect(compute.mock.calls[0][1]!.signal?.aborted).toBe(true);
 				expect(compute.mock.calls[0][1]!.shouldCommit!(left)).toBe(false);
 				expect(compute.mock.calls[0][1]!.shouldCommit!(right)).toBe(false);
 			} else expect(vi.getTimerCount()).toBe(0);

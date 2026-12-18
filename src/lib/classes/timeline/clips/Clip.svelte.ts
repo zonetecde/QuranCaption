@@ -308,7 +308,14 @@ export class ClipWithTranslation<
 	}
 }
 
-export type ReviewIssueCategory = 'coverage' | 'wbw-timestamps' | 'long' | 'low-confidence';
+const issueFlags = {
+	coverage: 'needsCoverageReview',
+	'low-confidence': 'needsReview',
+	long: 'needsLongReview',
+	'wbw-timestamps': 'needsWbwTimestampReview'
+} as const;
+export type ReviewIssueCategory = keyof typeof issueFlags;
+const categories = Object.keys(issueFlags) as ReviewIssueCategory[];
 
 /**
  * Retourne `true` si le clip porte au moins un indicateur de revue actif.
@@ -317,13 +324,32 @@ export type ReviewIssueCategory = 'coverage' | 'wbw-timestamps' | 'long' | 'low-
  * @returns {boolean} `true` si le clip doit etre considere comme reviewable.
  */
 export function hasClipReviewIssue(clip: ClipWithTranslation | null | undefined): boolean {
-	return (
-		!!clip &&
-		(clip.needsCoverageReview ||
-			clip.needsWbwTimestampReview ||
-			clip.needsLongReview ||
-			clip.needsReview)
-	);
+	return getClipPrimaryReviewIssueCategory(clip) !== null;
+}
+
+/**
+ * Énumère les motifs dans l'ordre de la vérification guidée.
+ * @param {ClipWithTranslation} clip Passage à examiner.
+ * @returns {ReviewIssueCategory[]} Motifs indépendants du passage.
+ */
+export function reviewIssues(clip: ClipWithTranslation): ReviewIssueCategory[] {
+	return categories.filter((issue) => clip[issueFlags[issue]]);
+}
+
+/**
+ * Accepte seulement le motif affiché. Le dernier reste visible dans la bande des clips vérifiés.
+ * @param {ClipWithTranslation} clip Passage en cours.
+ * @param {ReviewIssueCategory} issue Motif choisi.
+ * @returns {void} Met à jour les indicateurs sérialisés.
+ */
+export function acceptReviewIssue(clip: ClipWithTranslation, issue: ReviewIssueCategory): void {
+	const issues = reviewIssues(clip);
+	if (!isClipPendingVerification(clip) || !issues.includes(issue)) return;
+	if (issues.length === 1) {
+		markClipAsVerified(clip);
+		return;
+	}
+	clip[issueFlags[issue]] = false;
 }
 
 /**
@@ -335,12 +361,7 @@ export function hasClipReviewIssue(clip: ClipWithTranslation | null | undefined)
 export function getClipPrimaryReviewIssueCategory(
 	clip: ClipWithTranslation | null | undefined
 ): ReviewIssueCategory | null {
-	if (!clip) return null;
-	if (clip.needsCoverageReview) return 'coverage';
-	if (clip.needsReview) return 'low-confidence';
-	if (clip.needsLongReview) return 'long';
-	if (clip.needsWbwTimestampReview) return 'wbw-timestamps';
-	return null;
+	return clip ? (categories.find((issue) => clip[issueFlags[issue]]) ?? null) : null;
 }
 
 /**

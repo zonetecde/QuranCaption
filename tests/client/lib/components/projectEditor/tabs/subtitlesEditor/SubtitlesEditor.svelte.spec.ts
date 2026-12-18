@@ -88,6 +88,28 @@ describe('Subtitles editor workflow', () => {
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
 	});
 
+	test('accepts text and missing timings separately on the same passage', async () => {
+		const { clips, workspace } = createRenderedFixture();
+		clips[0].needsReview = true;
+		clips[0].needsWbwTimestampReview = true;
+		await tick();
+		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await workspace.getByRole('button', { name: 'Missing WBW timestamps', exact: true }).click();
+		await expect
+			.element(workspace.getByRole('button', { name: /Accept .*Missing WBW timestamps/ }))
+			.toBeVisible();
+		await workspace.getByRole('button', { name: /^Low confidence/ }).click();
+		await workspace.getByRole('button', { name: /Accept .*Low confidence/ }).click();
+		expect(clips[0].needsReview).toBe(false);
+		expect(clips[0].needsWbwTimestampReview).toBe(true);
+		expect(clips[0].hasBeenVerified).toBe(false);
+		await workspace.getByRole('button', { name: 'Later' }).click();
+		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await workspace.getByRole('button', { name: /Accept .*Missing WBW timestamps/ }).click();
+		expect(clips[0].hasBeenVerified).toBe(true);
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
+	});
+
 	test('loops a guided passage and submits the edited word range before moving on', async () => {
 		const { clips, spies } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
 		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });

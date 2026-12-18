@@ -36,8 +36,10 @@ pub struct AndroidMedia<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> AndroidMedia<R> {
     /// Attend le module natif distribué par Google Play.
-    pub fn prepare_recitation(&self) -> Result<()> {
-        self.0.run_mobile_plugin("prepareRecitation", ()).map_err(Into::into)
+    pub fn prepare_recitation(&self) -> Result<String> {
+        #[derive(serde::Deserialize)]
+        struct Availability { state: String }
+        self.0.run_mobile_plugin::<Availability>("prepareRecitation", ()).map(|result|result.state).map_err(Into::into)
     }
 
     /// Aligne le mixage sans exposer de commande réseau au module.

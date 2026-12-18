@@ -1,7 +1,6 @@
 use super::types::QURAN_MULTI_ALIGNER_API_V1_URL;
 use crate::{
     auth::hugging_face_cloud_token,
-    media::ffmpeg::run_media_ffmpeg,
     utils::temp_file::{unique_temp_path, TempFileGuard},
 };
 use futures_util::{stream, StreamExt};
@@ -192,13 +191,14 @@ async fn read_sse(response: Response, app: &tauri::AppHandle) -> Result<serde_js
 }
 
 fn prepared_alignment_part(
+    op: &super::operation::Operation,
     app: &tauri::AppHandle,
     plan: serde_json::Value,
     batch_id: Option<&str>,
     item_id: Option<&str>,
 ) -> Result<Part, String> {
     emit_status_for_item(app, "preparing", None, batch_id, item_id);
-    let source = super::audio_merge::recitation_mix(plan)?;
+    let source = super::audio_merge::recitation_mix(plan, op)?;
     let source = &source.0;
     let path = unique_temp_path("qurancaption-seg", "ogg")?;
     let _guard = TempFileGuard(path.clone());
@@ -219,10 +219,7 @@ fn prepared_alignment_part(
         &path.to_string_lossy(),
     ]
     .map(str::to_owned);
-    let (success, error) = run_media_ffmpeg(&args)?;
-    if !success {
-        return Err(error);
-    }
+    op.convert(&args)?;
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     let length = file.metadata().map_err(|e| e.to_string())?.len();
     if length == 0 {
@@ -232,13 +229,18 @@ fn prepared_alignment_part(
     let app_for_upload = app.clone();
     let batch_id = batch_id.map(str::to_owned);
     let item_id = item_id.map(str::to_owned);
+    let upload = op.clone();
     let body = stream::try_unfold(
         (tokio::fs::File::from_std(file), _guard, 0u64, 0u64),
         move |(mut file, guard, offset, last)| {
             let app = app_for_upload.clone();
+            let upload = upload.clone();
             let batch_id = batch_id.clone();
             let item_id = item_id.clone();
             async move {
+                if upload.check().is_err() {
+                    return Err(std::io::Error::from(std::io::ErrorKind::Interrupted));
+                }
                 let mut chunk = vec![0; 256 * 1024];
                 let n = file.read(&mut chunk).await?;
                 if n == 0 {
@@ -287,6 +289,7 @@ async fn authenticated(
 /// Récupère les timestamps MFA en réutilisant une session cloud existante.
 #[tauri::command]
 pub async fn get_segmentation_mfa_timestamps_session(
+    operation_id: Option<u32>,
     audio_id: String,
     segments: serde_json::Value,
     granularity: Option<String>,
@@ -294,6 +297,8 @@ pub async fn get_segmentation_mfa_timestamps_session(
     if audio_id.trim().is_empty() || !segments.is_array() {
         return Err("audio_id and a segments array are required.".into());
     }
+    let op = super::operation::Operation::get(operation_id)?;
+    op.until_cancelled(async {
     let request = client(Duration::from_secs(300))?.post(url(&format!("/sessions/{}/timestamps", audio_id)))
         .json(&serde_json::json!({"segments": segments, "granularity": granularity.unwrap_or_else(|| "words".into())}));
     let response = authenticated(request)
@@ -302,6 +307,7 @@ pub async fn get_segmentation_mfa_timestamps_session(
         .await
         .map_err(|e| format!("Session timestamps request failed: {}", e))?;
     json(response, "session timestamps").await
+    }).await
 }
 /// Liste les récitations Preload disponibles (catalogue + chapitres) côté cloud.
 #[tauri::command]
@@ -366,6 +372,7 @@ pub async fn preload_audio(recitation: String, chapter: i64) -> Result<serde_jso
 /// Lance une segmentation Quran cloud via l'API Multi-Aligner.
 #[tauri::command]
 pub async fn segment_quran_audio(
+    operation_id: Option<u32>,
     app_handle: tauri::AppHandle,
     plan: serde_json::Value,
     model_name: Option<String>,
@@ -381,7 +388,15 @@ pub async fn segment_quran_audio(
     let selected_riwayah = validate_riwayah(riwayah)?;
     let pad_left_ms = pad_left_ms.unwrap_or(100).min(1000);
     let pad_right_ms = pad_right_ms.unwrap_or(200).min(1000);
-    let part = prepared_alignment_part(&app_handle, plan, None, None)?;
+    let op = super::operation::Operation::get(operation_id)?;
+    let worker = op.clone();
+    let handle = app_handle.clone();
+    let part = tauri::async_runtime::spawn_blocking(move || {
+        prepared_alignment_part(&worker, &handle, plan, None, None)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    op.until_cancelled(async {
     let form = Form::new()
         .part("audio", part)
         .text("pad_left_ms", pad_left_ms.to_string())
@@ -412,6 +427,7 @@ pub async fn segment_quran_audio(
         result["segments"] = json(split, "split").await?["segments"].take();
     }
     Ok(result)
+    }).await
 }
 
 /// Register settings shared by every chapter in one cloud alignment batch.
@@ -448,6 +464,7 @@ pub async fn create_quran_alignment_batch(
 /// Process one chapter using a previously registered native cloud batch.
 #[tauri::command]
 pub async fn segment_quran_audio_batch(
+    operation_id: Option<u32>,
     app_handle: tauri::AppHandle,
     plan: serde_json::Value,
     batch_id: String,
@@ -468,24 +485,42 @@ pub async fn segment_quran_audio_batch(
     {
         return Err("Invalid batch item_id".into());
     }
-    let part = prepared_alignment_part(&app_handle, plan, Some(&batch_id), Some(&item_id))?;
-    let form = Form::new().part("audio", part);
-    let http = client(Duration::from_secs(60 * 60))?;
-    let request = http
-        .post(url(&format!(
-            "/batches/{}/items/{}/audio/stream",
-            batch_id, item_id
-        )))
-        .multipart(form);
-    let response = authenticated(request)
-        .await?
-        .send()
-        .await
-        .map_err(|e| format!("Batch item request failed: {}", e))?;
-    if !response.status().is_success() {
-        return Err(error_text(response, "batch item request").await);
-    }
-    read_sse(response, &app_handle).await
+    let op = super::operation::Operation::get(operation_id)?;
+    let worker = op.clone();
+    let batch_id_copy = batch_id.clone();
+    let item_id_copy = item_id.clone();
+    let handle = app_handle.clone();
+    let part = tauri::async_runtime::spawn_blocking(move || {
+        prepared_alignment_part(
+            &worker,
+            &handle,
+            plan,
+            Some(&batch_id_copy),
+            Some(&item_id_copy),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    op.until_cancelled(async {
+        let form = Form::new().part("audio", part);
+        let http = client(Duration::from_secs(60 * 60))?;
+        let request = http
+            .post(url(&format!(
+                "/batches/{}/items/{}/audio/stream",
+                batch_id, item_id
+            )))
+            .multipart(form);
+        let response = authenticated(request)
+            .await?
+            .send()
+            .await
+            .map_err(|e| format!("Batch item request failed: {}", e))?;
+        if !response.status().is_success() {
+            return Err(error_text(response, "batch item request").await);
+        }
+        read_sse(response, &app_handle).await
+    })
+    .await
 }
 
 #[cfg(test)]

@@ -17,6 +17,19 @@ import { getProjectSession, projectOf } from '$lib/editor/session/projectSession
 
 type WbwTimestampClip = SubtitleClip | PredefinedSubtitleClip;
 
+/** Écarte la bande d'un contrôle terminé avant de signaler un nouveau motif.
+ * @param {WbwTimestampClip} clip Passage dont les alertes actives doivent rester intactes.
+ * @returns {void} Réinitialise seulement une vérification terminée.
+ */
+function reopenReview(clip: WbwTimestampClip): void {
+	if (!clip.hasBeenVerified) return;
+	clip.needsReview = false;
+	clip.needsCoverageReview = false;
+	clip.needsLongReview = false;
+	clip.needsWbwTimestampReview = false;
+	clip.hasBeenVerified = false;
+}
+
 /**
  * Indique si un clip peut recevoir des timestamps mot à mot.
  *
@@ -84,25 +97,13 @@ export function markLongSegmentsForReview(
 		for (const clip of getProjectSubtitleClips(project)) {
 			const wordCount = getSubtitleClipWordCount(clip);
 			const isLong = wordCount >= lowerBound && wordCount <= upperBound;
-			const hasOtherActiveReview = clip.needsReview || clip.needsCoverageReview;
 
 			if (!isLong) {
 				clip.needsLongReview = false;
 				continue;
 			}
 
-			if (clip.hasBeenVerified !== true && hasOtherActiveReview) {
-				continue;
-			}
-
-			// Si le clip a déjà été vérifié, et que c'était auparavant un segment low confidence ou missing words
-			if (clip.hasBeenVerified === true) {
-				// On convertit un segment déjà vérifié en segment long, sans garder l'ancien motif.
-				clip.needsReview = false;
-				clip.needsCoverageReview = false;
-				clip.hasBeenVerified = false;
-			}
-
+			reopenReview(clip);
 			clip.needsLongReview = true;
 			markedCount += 1;
 		}
@@ -157,8 +158,8 @@ export function markSubtitlesWithoutWbwTimestampsForReview(project: Project): nu
 				continue;
 			}
 
+			reopenReview(clip);
 			clip.needsWbwTimestampReview = true;
-			clip.hasBeenVerified = false;
 			markedCount += 1;
 		}
 
@@ -218,12 +219,12 @@ export async function computeMissingWbwTimestamps(
 /**
  * Transmet uniquement les références et bornes à la session QUD du montage initial.
  * @param {WbwTimestampClip[]} clips Sous-titres à recalculer.
- * @param {{shouldCommit?: (clip: WbwTimestampClip) => boolean}} opts Garde contre les éditions concurrentes.
+ * @param {{signal?:AbortSignal,shouldCommit?: (clip: WbwTimestampClip) => boolean}} opts Garde contre les éditions concurrentes.
  * @returns {Promise<{ enriched: number; total: number }>} Nombre de clips enrichis et total ciblé.
  */
 export async function computeWbwTimestampsForClips(
 	clips: WbwTimestampClip[],
-	opts: { shouldCommit?: (clip: WbwTimestampClip) => boolean } = {}
+	opts: { signal?: AbortSignal; shouldCommit?: (clip: WbwTimestampClip) => boolean } = {}
 ): Promise<{ enriched: number; total: number }> {
 	if (clips.length === 0) return { enriched: 0, total: 0 };
 
@@ -288,10 +289,13 @@ export async function computeWbwTimestampsForClips(
 		};
 	});
 
-	const response = await enrichSegmentationResponseWithWordTimestamps({
-		audio_id: audioId,
-		segments
-	});
+	const response = await enrichSegmentationResponseWithWordTimestamps(
+		{
+			audio_id: audioId,
+			segments
+		},
+		opts.signal
+	);
 	const enrichedSegments = response.segments ?? [];
 	if (
 		(await mixDigest(recitationPlan(project, mix.trackId).audios)) !== digest ||
@@ -312,7 +316,7 @@ export async function computeWbwTimestampsForClips(
 			)
 				return;
 			// « Dernier gagne » par clip : on n'écrase pas un clip réédité depuis le début de l'appel.
-			if (opts.shouldCommit && !opts.shouldCommit(clip)) return;
+			if (opts.signal?.aborted || (opts.shouldCommit && !opts.shouldCommit(clip))) return;
 
 			// Recale les mots sur la durée du clip, comme lors de l'application d'une segmentation.
 			const clipDurationS = toSeconds(
@@ -409,12 +413,14 @@ export function applyManualWordTimings(
 	)
 		return false;
 	getProjectSession(project).history.track('edit wbw timestamps', () => {
-		clip.comeFromIA = false;
-		clip.confidence = null;
-		clip.needsReview = false;
-		clip.needsCoverageReview = false;
-		clip.needsLongReview = false;
-		clip.hasBeenVerified = false;
+		if (!(clip instanceof SubtitleClip)) {
+			clip.comeFromIA = false;
+			clip.confidence = null;
+			clip.needsReview = false;
+			clip.needsCoverageReview = false;
+			clip.needsLongReview = false;
+			clip.hasBeenVerified = false;
+		}
 		// Marque les timings WBW comme édités à la main pour les protéger du re-MFA automatique.
 		clip.wbwTimestampsManuallyEdited = true;
 		clip.needsWbwTimestampReview = false;

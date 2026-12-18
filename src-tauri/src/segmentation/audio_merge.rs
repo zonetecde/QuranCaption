@@ -100,13 +100,17 @@ pub(crate) fn merge_audio_clips_for_segmentation(
 }
 
 /// Produit le même WAV mono pour QUD et QuranReciteToText.
-pub(super) fn recitation_mix(plan: serde_json::Value) -> Result<TempFileGuard, String> {
+pub(super) fn recitation_mix(
+    plan: serde_json::Value,
+    op: &super::operation::Operation,
+) -> Result<TempFileGuard, String> {
     #[cfg(all(
         feature = "native-preview",
         any(windows, target_os = "macos", target_os = "android")
     ))]
     {
-        let pcm = crate::render::export::segmentation_mix(plan)?;
+        op.check()?;
+        let pcm = crate::render::export::segmentation_mix(plan, op.stop.clone())?;
         let wav = TempFileGuard(unique_temp_path("qc-recitation", "wav")?);
         let args = [
             "-y",
@@ -129,10 +133,7 @@ pub(super) fn recitation_mix(plan: serde_json::Value) -> Result<TempFileGuard, S
             &wav.0.to_string_lossy(),
         ]
         .map(str::to_owned);
-        let (ok, error) = run_media_ffmpeg(&args)?;
-        if !ok {
-            return Err(error);
-        }
+        op.convert(&args)?;
         Ok(wav)
     }
     #[cfg(not(all(

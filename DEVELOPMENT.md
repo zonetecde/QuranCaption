@@ -18,9 +18,8 @@ npm run tauri dev
 `npm run dev` runs the UI alone. Use Tauri for IPC, file access and native preview. On Windows use
 Settings → Media tools or the system PATH. See the [media tools guide](src-tauri/binaries/README.md)
 and [distribution details](documentations/distribution/windows-distribution.md) for desktop
-packaging. Local alignment uses Python under `src-tauri/python/`. Choose the
-[provider](documentations/providers.md) before installing its requirements. Keep local audio
-offline.
+packaging. Recitation alignment uses [QUD or QuranReciteToText](documentations/providers.md). Keep
+audio on device for local runs, including edits and word timing corrections.
 
 For Android, configure the SDK, NDK, JDK and Rust target. The `android:dev` and `android:build` npm
 scripts target a Windows host. Preserve the manually maintained Kotlin and Gradle sources under
@@ -90,9 +89,9 @@ scene at the same time in preview and [native export](documentations/video/video
 any new media input is reserved while queued and rendering.
 
 `static/` holds bundled web assets. `resources/` contains pack inputs. `src-tauri/resources/` holds
-native assets selected by Tauri manifests. For Python changes, compare desktop and Windows manifests
-with imports and data lookups in `src-tauri/python/`. Android ships a separate resource list. Check
-[Quran resources](documentations/distribution/quran-resources.md) and the
+native assets selected by Tauri manifests. Update the pinned sizes and hashes in
+`src-tauri/src/segmentation/qrtt.json` when changing the local engine. Android ships a separate
+resource list. Check [Quran resources](documentations/distribution/quran-resources.md) and the
 [translation inventory](documentations/distribution/translation-inventory.md) before changing
 offline content. In `scripts/quran/`, the sync scripts update the IndoPak and riwayat data,
 `sort-reciters.js` orders reciter metadata and `quran-packs.py` prepares packs for publication. In

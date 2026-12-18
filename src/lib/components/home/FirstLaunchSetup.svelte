@@ -125,7 +125,7 @@
 			{#if first}
 				<div class="rounded-xl border border-color bg-primary p-4 space-y-3">
 					<div class="flex items-center justify-between gap-3" role="status">
-						<bdi class="font-semibold">QPC V2</bdi>
+						<bdi class="font-semibold">{copy.mushafFont()}</bdi>
 						{#if fontReady}
 							<span class="text-sm">{$LL.settings.mediaDependencies.state.installed()}</span>
 						{:else if preparing}
@@ -137,7 +137,7 @@
 					</div>
 					{#if preparing}
 						<progress
-							aria-label="QPC V2"
+							aria-label={copy.mushafFont()}
 							class="block h-2 w-full accent-accent-primary"
 							max="100"
 							value={library.progress.qpc2}
@@ -153,7 +153,6 @@
 				</div>
 			{/if}
 			{#if managed}
-				{#if mediaReady === false}<p class="text-sm">{copy.requiredTools()}</p>{/if}
 				<MediaDependencies onRequiredState={(ready) => (mediaReady = ready)} />
 			{:else if mediaReady === false}
 				<p role="alert" class="text-sm">{copy.reinstallTools()}</p>

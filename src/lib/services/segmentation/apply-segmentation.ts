@@ -1,3 +1,4 @@
+import { reviewAlignment } from './quality';
 import {
 	absoluteAt,
 	durationBetween,
@@ -220,6 +221,12 @@ async function materializeTemplate(
 			template.confidence,
 			translations
 		);
+		clip.alignmentMetadata = buildSubtitleAlignmentMetadata(
+			segmentationSource,
+			alignmentSegment,
+			template.segmentWords
+		);
+		reviewAlignment(clip, [template.segment]);
 		targetClips.push(clip);
 		const storedAlignedSegment = buildStoredAlignedSegment(
 			clip.id,
@@ -300,8 +307,14 @@ async function materializeTemplate(
 		clampedWords
 	);
 
-	if (template.needsReview || template.needsCoverageReview) {
-		clip.needsReview = true;
+	reviewAlignment(clip, [template.segment]);
+	if (
+		template.needsReview ||
+		template.needsCoverageReview ||
+		clip.needsReview ||
+		clip.needsCoverageReview
+	) {
+		clip.needsWbwTimestampReview ||= template.needsReview;
 		if (template.needsCoverageReview) clip.needsCoverageReview = true;
 		markClipTranslationsForReview(clip, translations);
 	}
@@ -362,9 +375,6 @@ async function processCrossVerseSegment(
 		modelName
 	} = params;
 
-	const isLocalMultiAligner =
-		segmentationSource === 'local' && (modelName === 'Base' || modelName === 'Large');
-	const forceLowConfidenceFallback = isLocalMultiAligner && !includeWbwTimestamps;
 	const segmentWords = getSegmentWords(segment);
 	const useWbwBoundaries = includeWbwTimestamps && segmentWords.length > 0;
 	const originS = segment.time_from ?? 0;
@@ -458,10 +468,6 @@ async function processCrossVerseSegment(
 	for (const def of splitDefinitions) {
 		const verse = await Quran.getVerse(def.surah, def.verseNumber);
 		if (!verse) continue;
-		const clipConfidence = forceLowConfidenceFallback
-			? Math.min(confidence ?? 0.5, 0.5)
-			: confidence;
-		const clipIsLowConfidence = forceLowConfidenceFallback ? true : isLowConfidence;
 		await pushSubtitleTemplate(
 			{
 				segment,
@@ -472,8 +478,8 @@ async function processCrossVerseSegment(
 				startIndex: def.startIndex,
 				endIndex: def.endIndex,
 				verse,
-				confidence: clipConfidence,
-				isLowConfidence: clipIsLowConfidence,
+				confidence,
+				isLowConfidence,
 				needsReview: missingWbwBoundaries,
 				needsCoverageReview
 			},
@@ -512,7 +518,24 @@ export async function applySegmentationResponseToProject(
 		return { status: 'failed', message: response.error };
 	}
 
-	const segments: SegmentationSegment[] = response?.segments ?? [];
+	const rejected: SegmentationSegment[] = [];
+	const segments = (response.segments ?? [])
+		.map((segment) => ({ ...segment }))
+		.filter((s) => {
+			if (
+				s.error ||
+				!Number.isFinite(s.time_from) ||
+				!Number.isFinite(s.time_to) ||
+				s.time_to! <= s.time_from! ||
+				s.time_from! < 0 ||
+				Math.round(s.time_to! * 1000) <= Math.round(s.time_from! * 1000)
+			) {
+				rejected.push(s);
+				return false;
+			}
+			return true;
+		})
+		.sort((a, b) => a.time_from! - b.time_from!);
 	if (segments.length === 0) {
 		const message = response.error || 'No segments returned from the segmentation service.';
 		return { status: 'failed', message };
@@ -520,7 +543,20 @@ export async function applySegmentationResponseToProject(
 
 	// Les coordonnées des autres lectures ont déjà été converties vers Hafs.
 	for (const segment of segments) {
-		if (segment.error || getPredefinedType(segment.ref_from, segment.special_type)) continue;
+		// Ne pas propager de bornes corrompues dans les calculs des coupes.
+		if (
+			segment.words?.some(
+				(w) =>
+					!Number.isFinite(w.start) ||
+					!Number.isFinite(w.end) ||
+					w.start < 0 ||
+					w.end <= w.start ||
+					w.end > segment.time_to! - segment.time_from! + 0.001
+			)
+		) {
+			segment.words = [];
+		}
+		if (getPredefinedType(segment.ref_from, segment.special_type)) continue;
 		if (!validQuranAlignment(segment.ref_from, segment.ref_to, segment.words ?? []))
 			return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	}
@@ -537,22 +573,47 @@ export async function applySegmentationResponseToProject(
 	const audio = project.content.timeline.getMediaTrack(TrackType.Audio, params.audioTrackId);
 	const sourceIds = new Set(params.audioClipIds);
 	const sources = sourceIds.size
-		? audio.clips.filter(
-				(clip): clip is AssetClip => clip instanceof AssetClip && sourceIds.has(clip.id)
-			)
+		? project.content.timeline.tracks
+				.filter((t) => t.type === TrackType.Audio)
+				.flatMap((t) => t.clips)
+				.filter((clip): clip is AssetClip => clip instanceof AssetClip && sourceIds.has(clip.id))
 		: [];
+	await Quran.load();
+	if (!isCurrent()) return { status: 'cancelled' };
+	const gaps = await detectCoverageGapIndices(segments, {
+		getVerseWordCount: async (surah, verse) => getVerseWordCount(surah, verse),
+		getVerseCount: (surah) => Quran.getVerseCount(surah),
+		getSurahCount: () => Quran.getSurahs().length
+	});
+	for (const index of gaps) segments[index].has_missing_words = true;
+	if (['different', 'needs_confirmation'].includes(response.basmala_voice?.verdict ?? '')) {
+		const opening = segments.find((s) => s.special_type === 'Basmala' || s.ref_from === '1:1:1');
+		if (opening) opening.potentially_undersegmented = true;
+	}
 	if (params.subtitleApplicationMode === 'align') {
+		const draft = subtitleTrack.clone();
+		const alignedResult = alignExistingSubtitles({
+			subtitleTrack: draft,
+			segments,
+			segmentationSource,
+			projectTranslation: project.content.projectTranslation
+		});
+		const clips = draft.clips.filter(
+			(c): c is SubtitleClip | PredefinedSubtitleClip =>
+				c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
+		);
+		if (
+			!isCurrent() ||
+			(params.confirmDraft &&
+				!(await params.confirmDraft({ clips, rejected, warning: response.warning }))) ||
+			!isCurrent() ||
+			subtitleTrack.locked
+		)
+			return { status: 'cancelled' };
 		return history.track('align existing subtitles', (): AutoSegmentationResult => {
 			if ((segmentationSource === 'api' || params.applyReading) && riwayah)
 				applyLoadedRiwayah(project, riwayah);
-			const alignedResult = alignExistingSubtitles({
-				subtitleTrack,
-				segments: [...segments].sort(
-					(left, right) => (left.time_from ?? 0) - (right.time_from ?? 0)
-				),
-				segmentationSource,
-				projectTranslation: project.content.projectTranslation
-			});
+			subtitleTrack.clips = draft.clips;
 			const clipsById = new Map(subtitleTrack.clips.map((clip) => [clip.id, clip]));
 			for (const storedAlignedSegment of alignedResult.storedAlignedSegments) {
 				const clip = clipsById.get(storedAlignedSegment.clipId);
@@ -569,6 +630,7 @@ export async function applySegmentationResponseToProject(
 			project.detail.updateVideoDetailAttributesForTracks(audio, subtitleTrack);
 			if (!headless) projectChanged(project, 'clips');
 			project.content.segmentationContext = {
+				mix: params.mix,
 				audioId: response.audio_id ?? null,
 				source: segmentationSource,
 				effectiveMode,
@@ -598,7 +660,6 @@ export async function applySegmentationResponseToProject(
 	const existingClips = append ? [...subtitleTrack.clips] : [];
 	const appendOffsetMs = existingClips.length > 0 ? subtitleTrack.getDuration().ms + 1 : 0;
 	const previousContext = project.content.segmentationContext;
-	await Quran.load();
 
 	const segmentsApplied = { value: 0 };
 	const lowConfidenceSegments = { value: 0 };
@@ -607,17 +668,7 @@ export async function applySegmentationResponseToProject(
 	const storedAlignedSegments: StoredAlignedSegment[] = [];
 	const clipTemplates: SegmentationClipTemplate[] = [];
 
-	const orderedSegments: SegmentationSegment[] = [...segments].sort(
-		(a, b) => (a.time_from ?? 0) - (b.time_from ?? 0)
-	);
-
-	// Détection des gaps de couverture
-	const coverageGapIndices = await detectCoverageGapIndices(orderedSegments, {
-		getVerseWordCount: async (surah, verse) => getVerseWordCount(surah, verse),
-		getVerseCount: (surah) => Quran.getVerseCount(surah),
-		getSurahCount: () => Quran.getSurahs().length
-	});
-
+	const orderedSegments = segments;
 	const segmentErrors: string[] = [];
 
 	// Parcours des segments pour construire les templates
@@ -635,9 +686,7 @@ export async function applySegmentationResponseToProject(
 		const confidence: number | null = segment.confidence ?? null;
 		const isLowConfidence: boolean = segment.confidence !== undefined && segment.confidence <= 0.75;
 		const needsCoverageReview: boolean =
-			coverageGapIndices.has(segmentIndex) ||
-			segment.has_missing_words === true ||
-			segment.potentially_undersegmented === true;
+			segment.has_missing_words === true || segment.potentially_undersegmented === true;
 
 		// Types prédéfinis (Basmala, Isti'adha, etc.)
 		const predefinedType: PredefinedType | null = getPredefinedType(
@@ -779,6 +828,14 @@ export async function applySegmentationResponseToProject(
 	if (!isCurrent()) return { status: 'cancelled' };
 	if (!builtClips.length) return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	if (segmentationSource === 'import') bindAnalyzedSubtitles(builtClips, sources);
+	if (
+		!isCurrent() ||
+		(params.confirmDraft &&
+			!(await params.confirmDraft({ clips: builtClips, rejected, warning: response.warning }))) ||
+		!isCurrent() ||
+		subtitleTrack.locked
+	)
+		return { status: 'cancelled' };
 	return history.track('apply subtitles', (): AutoSegmentationResult => {
 		if ((segmentationSource === 'api' || params.applyReading) && riwayah)
 			applyLoadedRiwayah(project, riwayah);
@@ -807,6 +864,7 @@ export async function applySegmentationResponseToProject(
 		project.detail.updateVideoDetailAttributesForTracks(audio, subtitleTrack);
 		if (!headless) projectChanged(project, 'clips');
 		project.content.segmentationContext = {
+			mix: params.mix,
 			audioId: append && existingClips.length > 0 ? null : (response.audio_id ?? null),
 			source: segmentationSource,
 			effectiveMode,

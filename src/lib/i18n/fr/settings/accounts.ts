@@ -11,12 +11,11 @@ export default {
 	waitingForLogin: 'En attente de connexion...',
 	huggingFaceAccount: 'Compte Hugging Face',
 	huggingFaceQuotaDescription:
-		'Fournissez un token de votre compte Hugging Face gratuit pour augmenter votre quota GPU quotidien.',
+		'Facultatif. Connectez votre compte gratuit pour augmenter votre quota GPU quotidien.',
 	huggingFaceTokenPlaceholder: 'hf_...',
 	huggingFaceConfigured: 'Token configuré',
 	huggingFaceNotConfigured: 'Token non configuré',
-	huggingFaceConnectedBadge: 'HF connecté',
-	huggingFaceConfigureBadge: 'Ajouter un token HF',
+	huggingFaceConfigureBadge: 'Se connecter',
 	huggingFaceInvalidToken: 'Ce token est invalide ou a été révoqué.',
 	huggingFaceInvalidTokenFallback:
 		'Votre token Hugging Face est invalide ou r?voqu?. R?g?n?rez-le et mettez-le ? jour dans les param?tres. La segmentation continuera sans ce token.',

@@ -18,7 +18,6 @@ export default {
 	autoSegmentButton: 'تقسيم الصوت تلقائيًا إلى آيات قرآنية',
 	subtitlesEditorWalkthrough: 'شرح محرر الترجمة',
 	latestChangelog: 'أحدث سجل التغيير',
-	loadingChangelog: 'جارٍ تحميل آخر تحديثات محاذاة القرآن الكريم المتعددة...',
 	noChangelogEntries: 'لم يتم العثور على إدخالات سجل التغيير الأخيرة.',
 	cannotLoadChangelog: 'غير قادر على تحميل أحدث سجل التغيير الآن.',
 	videoEditorLabel: 'محرر الفيديو'

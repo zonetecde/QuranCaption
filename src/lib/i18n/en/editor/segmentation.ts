@@ -1,7 +1,5 @@
 export default {
 	readyToUse: 'Ready to use',
-	legacyWhisper: 'Legacy Whisper local packages',
-	privateQuranicAligner: 'Private Local Quranic Universal Aligner packages',
 	audioDetected: 'Audio detected',
 	noAudioClip: 'No audio clip',
 	noAudioClipInTimeline: 'No audio clip found in the timeline.',

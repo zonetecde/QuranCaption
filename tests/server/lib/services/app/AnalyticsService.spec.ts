@@ -75,8 +75,8 @@ describe('analytics privacy sanitizer', () => {
 	it('preserves only known model identifiers and redacts custom values', () => {
 		expect(sanitizeAnalyticsProperties({ model: 'gpt-5.4' })).toEqual({ model: 'gpt-5.4' });
 		expect(sanitizeAnalyticsProperties({ model: ' GPT-5.4 ' })).toEqual({ model: 'gpt-5.4' });
-		expect(sanitizeAnalyticsProperties({ model: 'quran_word_timing' })).toEqual({
-			model: 'quran_word_timing'
+		expect(sanitizeAnalyticsProperties({ model: 'QuranReciteToText' })).toEqual({
+			model: 'QuranReciteToText'
 		});
 		expect(sanitizeAnalyticsProperties({ model: 'private-fine-tune-name' })).toEqual({
 			model: 'custom'

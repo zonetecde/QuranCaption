@@ -1,9 +1,9 @@
 import { projectTask } from '../providers/projectTask';
 import { parseImportedSegmentationJson } from './parsing';
-import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
+
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import { getAutoSegmentationAudioInfo, getAutoSegmentationAudioClips } from './audio';
-import { normalizeAudioForProject } from './audio-normalize.svelte';
+
 import type { AutoSegmentationOptions, AutoSegmentationResult } from './types';
 import {
 	AutoSegmentationExecutionCoordinator,
@@ -14,7 +14,7 @@ import { normalizeRiwayahSegmentationResponse } from './riwayah';
 
 type ImportedOptions = Pick<
 	AutoSegmentationOptions,
-	'audioLaneIndex' | 'audioTrackId' | 'subtitleApplicationMode'
+	'signal' | 'confirmDraft' | 'audioLaneIndex' | 'audioTrackId' | 'subtitleApplicationMode'
 >;
 
 /**
@@ -33,7 +33,9 @@ async function runAutoSegmentationFromImportedJsonCore(
 	headless: boolean = false
 ): Promise<AutoSegmentationResult | null> {
 	if (!project) return { status: 'cancelled' };
-	const isCurrent = projectTask(project, headless);
+	const valid = projectTask(project, headless);
+	/** @returns {boolean} L’import est encore actif. */
+	const isCurrent = () => !options.signal?.aborted && valid();
 	const audioLaneIndex = options.audioLaneIndex ?? 0;
 	const audioTrackId = options.audioTrackId;
 	if (project.content.timeline.getRecitationTrack().locked) return { status: 'cancelled' };
@@ -45,33 +47,9 @@ async function runAutoSegmentationFromImportedJsonCore(
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
 
-	// Re-timing audio en parallèle (point d'attente : apply).
-	const audioNormalizationPromise = headless
-		? undefined
-		: normalizeAudioForProject(project, audioTrackId);
-
 	try {
 		const parsed = parseImportedSegmentationJson(importedPayload);
-		const enrichedResponse =
-			!headless && audioClips.length > 0
-				? await enrichSegmentationResponseWithWordTimestamps(
-						parsed.response,
-						undefined,
-						audioLaneIndex,
-						riwayah,
-						{
-							audioPath: audioInfo?.filePath ?? '',
-							audioClips: audioClips.map((clip) => ({
-								path: clip.filePath,
-								startMs: clip.startMs,
-								endMs: clip.endMs,
-								sourceStartMs: clip.sourceStartMs
-							}))
-						},
-						isCurrent
-					)
-				: parsed.response;
-		const response = await normalizeRiwayahSegmentationResponse(enrichedResponse, riwayah);
+		const response = await normalizeRiwayahSegmentationResponse(parsed.response, riwayah);
 		return await applySegmentationResponseToProject({
 			response,
 			cloudGpuFallbackToCpu: false,
@@ -88,7 +66,7 @@ async function runAutoSegmentationFromImportedJsonCore(
 			isCurrent,
 			project,
 			headless,
-			audioNormalizationPromise,
+			confirmDraft: options.confirmDraft,
 			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId])),
 			audioTrackId
 		});

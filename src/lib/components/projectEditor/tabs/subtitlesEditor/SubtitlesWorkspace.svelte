@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GuidedReview from './GuidedReview.svelte';
 	import CompactSubtitleControls from './CompactSubtitleControls.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -116,6 +117,7 @@
 		: globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight + '%'}
 >
 	<div class="w-full h-full flex flex-col" class:compact class:p-4={!compact} class:p-1={compact}>
+		<GuidedReview save={addSubtitle} />
 		<div class="flex shrink-0 items-center" class:mb-4={!compact} class:mb-1={compact}>
 			{#if compact}
 				<button

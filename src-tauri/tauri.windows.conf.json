@@ -2,15 +2,7 @@
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
 	"bundle": {
 		"resources": [
-			"resources/notifications/**/*",
-			"python/*.py",
-			"python/*.txt",
-			"python/quran-multi-aligner/*.py",
-			"python/quran-multi-aligner/*.txt",
-			"python/quran-multi-aligner/data/*",
-			"python/quran-multi-aligner/src/**/*",
-			"python/quran_recite_to_text/**/*",
-			"python/segment_core/*.py"
+			"resources/notifications/**/*"
 		]
 	}
 }

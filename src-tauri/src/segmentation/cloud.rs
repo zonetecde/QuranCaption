@@ -1,24 +1,17 @@
-use super::{
-    audio_merge::merge_audio_clips_for_segmentation,
-    types::{
-        SegmentationAudioClip, QURAN_MULTI_ALIGNER_API_V1_URL, QURAN_SEGMENTATION_MOCK_PAYLOAD,
-        QURAN_SEGMENTATION_USE_MOCK,
-    },
-};
+use super::types::QURAN_MULTI_ALIGNER_API_V1_URL;
 use crate::{
     auth::hugging_face_cloud_token,
     media::ffmpeg::run_media_ffmpeg,
-    utils::path,
     utils::temp_file::{unique_temp_path, TempFileGuard},
 };
-use bytes::Bytes;
 use futures_util::{stream, StreamExt};
 use reqwest::{
     multipart::{Form, Part},
     Client, Response,
 };
-use std::{cmp::min, fs, time::Duration};
+use std::{fs, time::Duration};
 use tauri::Emitter;
+use tokio::io::AsyncReadExt;
 
 fn emit_status_for_item(
     app: &tauri::AppHandle,
@@ -71,12 +64,12 @@ async fn error_text(response: Response, context: &str) -> String {
     let status = response.status();
     let body = response.text().await.unwrap_or_default();
     if let Ok(value) = serde_json::from_str::<serde_json::Value>(&body) {
-        if let Some(message) = value.get("message").and_then(|v| v.as_str()) {
+        if value.get("message").is_some() {
             let code = value
                 .get("code")
                 .and_then(|v| v.as_str())
                 .unwrap_or("api_error");
-            return format!("{} ({} {}): {}", context, status, code, message);
+            return format!("{} ({} {}): {}", context, status, code, value);
         }
     }
     format!("{} ({}): {}", context, status, body)
@@ -160,17 +153,7 @@ impl ApiSse {
                 self.result = Some(value.clone());
                 Ok(Some(value))
             }
-            "error" => {
-                let code = value
-                    .get("code")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("api_error");
-                let message = value
-                    .get("message")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("Cloud alignment failed");
-                Err(format!("Cloud alignment failed ({}): {}", code, message))
-            }
+            "error" => Err(format!("Cloud alignment failed: {value}")),
             _ => Ok(None),
         }
     }
@@ -210,28 +193,13 @@ async fn read_sse(response: Response, app: &tauri::AppHandle) -> Result<serde_js
 
 fn prepared_alignment_part(
     app: &tauri::AppHandle,
-    audio_path: Option<String>,
-    audio_clips: Option<Vec<SegmentationAudioClip>>,
+    plan: serde_json::Value,
     batch_id: Option<&str>,
     item_id: Option<&str>,
 ) -> Result<Part, String> {
     emit_status_for_item(app, "preparing", None, batch_id, item_id);
-    let mut _merged_guard = None;
-    let source = if let Some(clips) = audio_clips.as_ref().filter(|v| !v.is_empty()) {
-        let (path, guard) = merge_audio_clips_for_segmentation(clips)?;
-        _merged_guard = Some(guard);
-        path
-    } else if let Some(path) = audio_path.as_ref() {
-        path::normalize_existing_path(path)
-    } else {
-        return Err("Audio file not found: missing audioPath/audioClips".into());
-    };
-    if !source.exists() {
-        return Err(format!(
-            "Audio file not found: {}",
-            source.to_string_lossy()
-        ));
-    }
+    let source = super::audio_merge::recitation_mix(plan)?;
+    let source = &source.0;
     let path = unique_temp_path("qurancaption-seg", "ogg")?;
     let _guard = TempFileGuard(path.clone());
     let args = [
@@ -255,42 +223,44 @@ fn prepared_alignment_part(
     if !success {
         return Err(error);
     }
-    let bytes = Bytes::from(fs::read(path).map_err(|e| e.to_string())?);
-    if bytes.is_empty() {
+    let file = fs::File::open(path).map_err(|e| e.to_string())?;
+    let length = file.metadata().map_err(|e| e.to_string())?.len();
+    if length == 0 {
         return Err("Prepared audio is empty".into());
     }
-    let length = bytes.len() as u64;
     emit_status_for_item(app, "uploading", Some(0.0), batch_id, item_id);
     let app_for_upload = app.clone();
     let batch_id = batch_id.map(str::to_owned);
     let item_id = item_id.map(str::to_owned);
-    let body = stream::unfold((bytes, 0usize, 0u64), move |(bytes, offset, last)| {
-        let app = app_for_upload.clone();
-        let batch_id = batch_id.clone();
-        let item_id = item_id.clone();
-        async move {
-            if offset >= bytes.len() {
-                return None;
+    let body = stream::try_unfold(
+        (tokio::fs::File::from_std(file), _guard, 0u64, 0u64),
+        move |(mut file, guard, offset, last)| {
+            let app = app_for_upload.clone();
+            let batch_id = batch_id.clone();
+            let item_id = item_id.clone();
+            async move {
+                let mut chunk = vec![0; 256 * 1024];
+                let n = file.read(&mut chunk).await?;
+                if n == 0 {
+                    return Ok::<_, std::io::Error>(None);
+                }
+                chunk.truncate(n);
+                let end = offset + n as u64;
+                let p = end as f64 / length as f64 * 100.;
+                let rounded = p.floor() as u64;
+                if rounded > last {
+                    emit_status_for_item(
+                        &app,
+                        "uploading",
+                        Some(p),
+                        batch_id.as_deref(),
+                        item_id.as_deref(),
+                    );
+                }
+                Ok(Some((chunk, (file, guard, end, rounded.max(last)))))
             }
-            let end = min(offset + 256 * 1024, bytes.len());
-            let chunk = bytes.slice(offset..end);
-            let p = (end as f64 / bytes.len() as f64 * 100.0).min(100.0);
-            let rounded = p.floor() as u64;
-            if rounded > last {
-                emit_status_for_item(
-                    &app,
-                    "uploading",
-                    Some(p),
-                    batch_id.as_deref(),
-                    item_id.as_deref(),
-                );
-            }
-            Some((
-                Ok::<Bytes, std::io::Error>(chunk),
-                (bytes, end, rounded.max(last)),
-            ))
-        }
-    });
+        },
+    );
     Part::stream_with_length(reqwest::Body::wrap_stream(body), length)
         .file_name("audio.ogg")
         .mime_str("audio/ogg")
@@ -312,62 +282,6 @@ async fn authenticated(
             None => request,
         },
     )
-}
-
-fn prepared_audio(
-    audio_path: Option<String>,
-    audio_clips: Option<Vec<SegmentationAudioClip>>,
-    window_start_ms: Option<i64>,
-    window_end_ms: Option<i64>,
-) -> Result<(std::path::PathBuf, TempFileGuard, Option<TempFileGuard>), String> {
-    let mut merged_guard = None;
-    let source = if let Some(clips) = audio_clips.as_ref().filter(|v| !v.is_empty()) {
-        let (path, guard) = merge_audio_clips_for_segmentation(clips)?;
-        merged_guard = Some(guard);
-        path
-    } else if let Some(path) = audio_path.as_ref() {
-        path::normalize_existing_path(path)
-    } else {
-        return Err("Audio file not found: missing audioPath/audioClips".into());
-    };
-    if !source.exists() {
-        return Err(format!(
-            "Audio file not found: {}",
-            source.to_string_lossy()
-        ));
-    }
-    let output_path = unique_temp_path("qurancaption-mfa", "wav")?;
-    let guard = TempFileGuard(output_path.clone());
-    let window = match (window_start_ms, window_end_ms) {
-        (Some(a), Some(b)) if b > a && a >= 0 => Some((a, b)),
-        _ => None,
-    };
-    let mut args = Vec::from(["-y", "-hide_banner", "-loglevel", "error"].map(str::to_owned));
-    if let Some((start, _)) = window {
-        args.extend(["-ss".into(), format!("{:.3}", start as f64 / 1000.0)]);
-    }
-    args.extend(["-i".into(), source.to_string_lossy().into_owned()]);
-    if let Some((start, end)) = window {
-        args.extend(["-t".into(), format!("{:.3}", (end - start) as f64 / 1000.0)]);
-    }
-    args.extend(
-        [
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-c:a",
-            "pcm_s16le",
-            "-vn",
-            &output_path.to_string_lossy(),
-        ]
-        .map(str::to_owned),
-    );
-    let (success, error) = run_media_ffmpeg(&args)?;
-    if !success {
-        return Err(format!("ffmpeg error: {error}"));
-    }
-    Ok((output_path, guard, merged_guard))
 }
 
 /// Récupère les timestamps MFA en réutilisant une session cloud existante.
@@ -416,7 +330,10 @@ pub async fn preload_segments(
         .query(&[
             ("verse_from", verse_from.to_string()),
             ("verse_to", verse_to.to_string()),
-            ("include_timestamps", include_timestamps.unwrap_or(true).to_string()),
+            (
+                "include_timestamps",
+                include_timestamps.unwrap_or(true).to_string(),
+            ),
         ])
         .send()
         .await
@@ -446,64 +363,25 @@ pub async fn preload_audio(recitation: String, chapter: i64) -> Result<serde_jso
         .map_err(|e| e.to_string())?;
     json(response, "preload audio").await
 }
-/// Récupère les timestamps MFA directement depuis l'audio courant du projet.
-#[tauri::command]
-pub async fn get_segmentation_mfa_timestamps_direct(
-    audio_path: Option<String>,
-    audio_clips: Option<Vec<SegmentationAudioClip>>,
-    segments: serde_json::Value,
-    granularity: Option<String>,
-    riwayah: Option<String>,
-    window_start_ms: Option<i64>,
-    window_end_ms: Option<i64>,
-) -> Result<serde_json::Value, String> {
-    if !segments.is_array() {
-        return Err("segments must be a JSON array.".into());
-    }
-    let (path, _guard, _merged) =
-        prepared_audio(audio_path, audio_clips, window_start_ms, window_end_ms)?;
-    let part = Part::bytes(fs::read(path).map_err(|e| e.to_string())?)
-        .file_name("audio.wav")
-        .mime_str("audio/wav")
-        .map_err(|e| e.to_string())?;
-    let selected_riwayah = validate_riwayah(riwayah)?;
-    let form = Form::new()
-        .part("audio", part)
-        .text("segments", segments.to_string())
-        .text("granularity", granularity.unwrap_or_else(|| "words".into()))
-        .text("riwayah", selected_riwayah);
-    let request = client(Duration::from_secs(300))?
-        .post(url("/timestamps"))
-        .multipart(form);
-    let response = authenticated(request)
-        .await?
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    json(response, "direct timestamps").await
-}
-
 /// Lance une segmentation Quran cloud via l'API Multi-Aligner.
 #[tauri::command]
 pub async fn segment_quran_audio(
     app_handle: tauri::AppHandle,
-    audio_path: Option<String>,
-    audio_clips: Option<Vec<SegmentationAudioClip>>,
+    plan: serde_json::Value,
     model_name: Option<String>,
     device: Option<String>,
     riwayah: Option<String>,
     pad_left_ms: Option<u32>,
+    max_words: Option<u32>,
+    require_stop_sign: Option<bool>,
     pad_right_ms: Option<u32>,
 ) -> Result<serde_json::Value, String> {
-    if QURAN_SEGMENTATION_USE_MOCK {
-        return serde_json::from_str(QURAN_SEGMENTATION_MOCK_PAYLOAD).map_err(|e| e.to_string());
-    }
     let model_name = validate_model(model_name)?;
     let requested_device = validate_device(device)?;
     let selected_riwayah = validate_riwayah(riwayah)?;
     let pad_left_ms = pad_left_ms.unwrap_or(100).min(1000);
     let pad_right_ms = pad_right_ms.unwrap_or(200).min(1000);
-    let part = prepared_alignment_part(&app_handle, audio_path, audio_clips, None, None)?;
+    let part = prepared_alignment_part(&app_handle, plan, None, None)?;
     let form = Form::new()
         .part("audio", part)
         .text("pad_left_ms", pad_left_ms.to_string())
@@ -521,7 +399,19 @@ pub async fn segment_quran_audio(
     if !response.status().is_success() {
         return Err(error_text(response, "alignment request").await);
     }
-    read_sse(response, &app_handle).await
+    let mut result = read_sse(response, &app_handle).await?;
+    if let Some(limit) = max_words.filter(|n| *n > 0) {
+        let id = result["audio_id"].as_str().ok_or("Missing session")?;
+        let request = http.post(url(&format!("/sessions/{id}/split")))
+            .json(&serde_json::json!({"max_verses":1,"max_words":limit,"require_stop_sign":require_stop_sign.unwrap_or(false)}));
+        let split = authenticated(request)
+            .await?
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        result["segments"] = json(split, "split").await?["segments"].take();
+    }
+    Ok(result)
 }
 
 /// Register settings shared by every chapter in one cloud alignment batch.
@@ -537,10 +427,13 @@ pub async fn create_quran_alignment_batch(
     let body = serde_json::json!({
         "model_name": validate_model(model_name)?,
         "device": validate_device(device)?,
-        "riwayah": validate_riwayah(riwayah)?,
+        "riwayah": validate_riwayah(riwayah.clone())?,
         "pad_left_ms": pad_left_ms.unwrap_or(100).min(1000),
         "pad_right_ms": pad_right_ms.unwrap_or(200).min(1000),
-        "include_word_timestamps": include_word_timestamps.unwrap_or(false),
+        "include_word_timestamps": include_word_timestamps.unwrap_or(true),
+        "include_review_checks": riwayah.as_deref().unwrap_or("hafs") == "hafs",
+        "include_basmala_voice": matches!(riwayah.as_deref(), None | Some("hafs" | "shuba")),
+        "include_merge_groups": true,
     });
     let http = client(Duration::from_secs(60))?;
     let request = http.post(url("/batches")).json(&body);
@@ -556,12 +449,15 @@ pub async fn create_quran_alignment_batch(
 #[tauri::command]
 pub async fn segment_quran_audio_batch(
     app_handle: tauri::AppHandle,
-    audio_path: Option<String>,
-    audio_clips: Option<Vec<SegmentationAudioClip>>,
+    plan: serde_json::Value,
     batch_id: String,
     item_id: String,
 ) -> Result<serde_json::Value, String> {
-    if batch_id.len() != 32 || !batch_id.chars().all(|c| c.is_ascii_hexdigit()) {
+    if batch_id.len() != 32
+        || !batch_id
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    {
         return Err("Invalid batch_id".into());
     }
     if item_id.is_empty()
@@ -572,13 +468,7 @@ pub async fn segment_quran_audio_batch(
     {
         return Err("Invalid batch item_id".into());
     }
-    let part = prepared_alignment_part(
-        &app_handle,
-        audio_path,
-        audio_clips,
-        Some(&batch_id),
-        Some(&item_id),
-    )?;
+    let part = prepared_alignment_part(&app_handle, plan, Some(&batch_id), Some(&item_id))?;
     let form = Form::new().part("audio", part);
     let http = client(Duration::from_secs(60 * 60))?;
     let request = http

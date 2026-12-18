@@ -127,6 +127,11 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			}
 			const result = subtitle instanceof SubtitleClip ? subtitle : next;
 			result.markAsManualEdit();
+			if (
+				project.content.segmentationContext?.source &&
+				project.content.segmentationContext.includeWbwTimestamps
+			)
+				result.needsWbwTimestampReview = true;
 		});
 	}
 

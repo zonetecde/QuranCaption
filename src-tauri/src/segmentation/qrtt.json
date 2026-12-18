@@ -1,0 +1,62 @@
+[
+  {
+    "name": "qrtt_vad.exe",
+    "url": "https://raw.githubusercontent.com/hussein12347/qrtt-rust/4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8/bindings/windows/qrtt-windows/bin/qrtt_vad.exe",
+    "size": 6324736,
+    "sha256": "d412354bcb5aa1b0c3afba956cf86690b5c65ddaccc8ceee1da7f4f2918b615c"
+  },
+  {
+    "name": "libc++.dll",
+    "url": "https://raw.githubusercontent.com/hussein12347/qrtt-rust/4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8/bindings/windows/qrtt-windows/bin/libc++.dll",
+    "size": 1771008,
+    "sha256": "7ad27a31dd2f4509f29f18e57aab673fa5654ca40b3c5056169eca7590978dd9"
+  },
+  {
+    "name": "libunwind.dll",
+    "url": "https://raw.githubusercontent.com/hussein12347/qrtt-rust/4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8/bindings/windows/qrtt-windows/bin/libunwind.dll",
+    "size": 95744,
+    "sha256": "64cf0b499936f7ee730250545153ae7ac69cd5d9f63ce1be526c9b307c0bd6c6"
+  },
+  {
+    "name": "onnxruntime.dll",
+    "url": "https://raw.githubusercontent.com/hussein12347/qrtt-rust/4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8/bindings/flutter/qrtt/native/windows-x64/onnxruntime.dll",
+    "size": 15709728,
+    "sha256": "2bc04b05efbff97049132939640963772cc16225ba1c7f1388993487c8775492"
+  },
+  {
+    "name": "tokens.txt",
+    "url": "https://raw.githubusercontent.com/hussein12347/qrtt-rust/4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8/bindings/windows/qrtt-windows/data/onnx/tokens.txt",
+    "size": 2346,
+    "sha256": "252c10687e442aa9291973065fae19fa39bcd681c4f5612ec496a647e20b43a1"
+  },
+  {
+    "name": "ordered_quran_phonemes.json",
+    "url": "https://raw.githubusercontent.com/hussein12347/qrtt-rust/4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8/bindings/windows/qrtt-windows/data/ordered_quran_phonemes.json",
+    "size": 5073208,
+    "sha256": "621483542693dd5b5190abcfdc4f821abecea95d9f9ad33b1a187a80a64b7893"
+  },
+  {
+    "name": "ref_norm_ph.txt",
+    "url": "https://raw.githubusercontent.com/hussein12347/qrtt-rust/4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8/bindings/windows/qrtt-windows/data/ref_norm_ph.txt",
+    "size": 623772,
+    "sha256": "d62db3b14001884e6d23f5d7f19544ecb3f58be530d88261eb05f127957b4015"
+  },
+  {
+    "name": "ph_index.npy",
+    "url": "https://raw.githubusercontent.com/hussein12347/qrtt-rust/4bd4ac3376b21d75f2c62ab97b0fabd731f5faf8/bindings/windows/qrtt-windows/data/ph_index.npy",
+    "size": 4366532,
+    "sha256": "9943638a680d2ee922da5dc9c0ecee1200fff4395905c5270d6df06a83dcb5cb"
+  },
+  {
+    "name": "vad.onnx",
+    "url": "https://raw.githubusercontent.com/snakers4/silero-vad/1e261b036686cd0017d500ee96acd1c4ba572a9d/src/silero_vad/data/silero_vad_half.onnx",
+    "size": 1280395,
+    "sha256": "1e0b195ad4806595ef4466f419d16fca7e4afcfc6669b8c0b5f76ea87547c769"
+  },
+  {
+    "name": "zip.onnx",
+    "url": "https://github.com/Iam-Muslim/Natlu/releases/download/models-latest/zipformer_p_arabic_v3.int8.onnx",
+    "size": 72705392,
+    "sha256": "6a5ddafa9c5e5c01260d30264031b341785bdc152e9ef1d569b41c8c278508eb"
+  }
+]

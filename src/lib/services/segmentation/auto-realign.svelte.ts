@@ -2,8 +2,8 @@ import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { getProjectSession, projectOf, editorSignal } from '$lib/editor/session/projectSession';
 import { SvelteMap } from 'svelte/reactivity';
-import { getAutoSegmentationAudioClips } from './audio';
-import { computeRealignWindow, computeWbwTimestampsForClipsSliced } from './review';
+
+import { computeWbwTimestampsForClips } from './review';
 import { AUTO_REALIGN_DEBOUNCE_MS, AUTO_REALIGN_TIMEOUT_MS } from './types';
 
 /**
@@ -11,7 +11,7 @@ import { AUTO_REALIGN_DEBOUNCE_MS, AUTO_REALIGN_TIMEOUT_MS } from './types';
  *
  * Quand l'utilisateur redimensionne un clip (au-delà d'un seuil) ou change sa plage de mots,
  * les timestamps WBW deviennent approximatifs (ou sont effacés). On relance ici MFA en arrière-plan
- * sur les seuls segments touchés (tranche audio + un seul appel), avec un debounce, une coalescence
+ * sur les seuls segments touchés (références et bornes dans la session Cloud), avec un debounce, une coalescence
  * des groupes qui se chevauchent, et une sémantique « dernier gagne » par clip. Un statut réactif
  * par clip pilote l'animation de la barre de mots. En cas d'échec MFA : repli silencieux sur le
  * comportement actuel (aucun toast, le clip garde son état post-édition).
@@ -117,8 +117,8 @@ export function scheduleWbwRealign(
 	const eligible = new Set(resolveLiveClips(project, new Set(clips)));
 	if (
 		!eligible.size ||
-		(![...eligible].some((clip) => clip.audioClipId != null) &&
-			getAutoSegmentationAudioClips(project).length === 0)
+		!project.content.segmentationContext.audioId ||
+		project.content.segmentationContext.source !== 'api'
 	)
 		return;
 
@@ -174,8 +174,6 @@ async function runRealign(group: PendingGroup): Promise<void> {
 		return;
 	}
 
-	const window = computeRealignWindow(clips);
-
 	let running = true;
 	let watchdog: ReturnType<typeof setTimeout> | undefined;
 	try {
@@ -188,8 +186,7 @@ async function runRealign(group: PendingGroup): Promise<void> {
 			);
 		});
 		await Promise.race([
-			computeWbwTimestampsForClipsSliced(clips, {
-				window,
+			computeWbwTimestampsForClips(clips, {
 				// « Dernier gagne » par clip : on n'écrit pas un clip réédité depuis le début du passage.
 				shouldCommit: (clip) =>
 					running && clip instanceof SubtitleClip && generations.get(clip) === group.generation

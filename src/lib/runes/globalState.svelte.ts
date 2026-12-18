@@ -180,7 +180,8 @@ class GlobalState {
 	});
 
 	shared = $state({
-		autoSegmentationWizard: null as unknown,
+		autoSegmentationOpen: false,
+		guidedReviewId: null as number | null,
 		batchReview: {
 			active: false,
 			kind: null,

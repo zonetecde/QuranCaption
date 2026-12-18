@@ -98,3 +98,46 @@ pub(crate) fn merge_audio_clips_for_segmentation(
     }
     Ok((merged_path, guard))
 }
+
+/// Produit le même WAV mono pour QUD et QuranReciteToText.
+pub(super) fn recitation_mix(plan: serde_json::Value) -> Result<TempFileGuard, String> {
+    #[cfg(all(
+        feature = "native-preview",
+        any(windows, target_os = "macos", target_os = "android")
+    ))]
+    {
+        let pcm = crate::render::export::segmentation_mix(plan)?;
+        let wav = TempFileGuard(unique_temp_path("qc-recitation", "wav")?);
+        let args = [
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "f32le",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
+            "-i",
+            &pcm.0.to_string_lossy(),
+            "-ar",
+            "16000",
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+            &wav.0.to_string_lossy(),
+        ]
+        .map(str::to_owned);
+        let (ok, error) = run_media_ffmpeg(&args)?;
+        if !ok {
+            return Err(error);
+        }
+        Ok(wav)
+    }
+    #[cfg(not(all(
+        feature = "native-preview",
+        any(windows, target_os = "macos", target_os = "android")
+    )))]
+    Err("Native audio mixer unavailable".into())
+}

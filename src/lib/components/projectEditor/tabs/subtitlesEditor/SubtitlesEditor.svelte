@@ -63,9 +63,9 @@
 	 * @returns {Promise<void>} Promise résolue après le traitement du dépôt.
 	 */
 	async function importDroppedJson(paths: string[]): Promise<void> {
-		const filePath = getDroppedJsonPath(paths, Boolean(globalState.shared.autoSegmentationWizard));
+		const filePath = getDroppedJsonPath(paths, Boolean(globalState.shared.autoSegmentationOpen));
 		if (!filePath) {
-			if (globalState.shared.autoSegmentationWizard) return;
+			if (globalState.shared.autoSegmentationOpen) return;
 			toast.error(get(LL).editor.dragAndDropJsonFile());
 			return;
 		}
@@ -93,7 +93,7 @@
 	 */
 	async function setupDragDrop(): Promise<void> {
 		unlistenDrop = await getCurrentWebview().onDragDropEvent((event) => {
-			if (globalState.shared.autoSegmentationWizard) return;
+			if (globalState.shared.autoSegmentationOpen) return;
 			if (event.payload.type === 'over') {
 				globalState.currentProject!.projectEditorState.showDropScreen = true;
 				return;

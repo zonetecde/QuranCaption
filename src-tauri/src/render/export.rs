@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use wgpu::BufferUsages;
 
-struct Temp(PathBuf);
+pub(crate) struct Temp(pub(crate) PathBuf);
 impl Drop for Temp {
     /// Retire la sortie privée en cas d'erreur, d'annulation ou après publication.
     fn drop(&mut self) {
@@ -192,7 +192,13 @@ fn run(
     }
     let ext = base.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
     let temp = Temp(base.with_file_name(format!(".qc-{:016x}.{ext}", rand::random::<u64>())));
-    let sound = audio::mix(temp.0.with_extension("f32le"), &media, &out, total_us, job)?;
+    let sound = audio::mix(
+        temp.0.with_extension("f32le"),
+        &media,
+        &out.ranges,
+        total_us,
+        job,
+    )?;
     let audio_progress = if sound.is_some() { 50 } else { 0 };
     let [width, height] = atlas.output([1920, 1080]);
     let Offscreen {
@@ -535,4 +541,23 @@ fn inspector_export() {
             .fold(0., f32::max)
     };
     assert!(peak(0) > 0.02 && peak(4) < 0.005);
+}
+
+/// Réutilise les décodeurs, gains, fondus et transitions de l’export sans couper les silences.
+pub(crate) fn segmentation_mix(plan: serde_json::Value) -> Result<Temp, String> {
+    let mut media: media::ProjectMedia = serde_json::from_value(plan).map_err(err)?;
+    media.resolve(false)?;
+    let end = media.audios.iter().map(|c| c.end).fold(0., f64::max);
+    let path = crate::utils::temp_file::unique_temp_path("qc-mix", "f32le")?;
+    audio::mix(
+        path,
+        &media,
+        &[Range {
+            start: 0.,
+            end: end * 1000.,
+        }],
+        time::from_seconds(end),
+        &Job::default(),
+    )?
+    .ok_or_else(|| "No audible clips".into())
 }

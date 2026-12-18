@@ -1,7 +1,5 @@
 export default {
 	readyToUse: 'جاهز للاستخدام',
-	legacyWhisper: 'الحزم المحلية Legacy Whisper',
-	privateQuranicAligner: 'حزم المصففات القرآنية العالمية الخاصة المحلية',
 	audioDetected: 'تم اكتشاف الصوت',
 	noAudioClip: 'لا يوجد مقطع صوتي',
 	noAudioClipInTimeline: 'لم يتم العثور على مقطع صوتي في المخطط الزمني.',

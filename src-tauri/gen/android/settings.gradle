@@ -1,3 +1,5 @@
 include ':app'
 
 apply from: 'tauri.settings.gradle'
+
+if (providers.gradleProperty('qrttJniDir').isPresent()) include ':recitation'

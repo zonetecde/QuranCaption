@@ -92,7 +92,15 @@ export function normalizeSegmentWords(value: unknown): SegmentationWordTimestamp
 			const end = asFiniteNumber((entry as { end?: unknown }).end);
 			const word = asNonEmptyString((entry as { word?: unknown }).word);
 			if (!location || start === undefined || end === undefined) return null;
-			return word ? { location, start, end, word } : { location, start, end };
+			const { score, is_repetition } = entry as SegmentationWordTimestamp;
+			return {
+				location,
+				start,
+				end,
+				word,
+				score: asFiniteNumber(score),
+				is_repetition: asBoolean(is_repetition)
+			} as SegmentationWordTimestamp;
 		})
 		.filter((entry): entry is SegmentationWordTimestamp => !!entry);
 }
@@ -117,7 +125,9 @@ export function normalizeMfaSegments(
 		if (!entry || typeof entry !== 'object') continue;
 
 		const segment = entry as Record<string, unknown>;
-		const fallbackSegment = fallbackSegments[index];
+		const id = asFiniteNumber(segment.segment);
+		const fallbackSegment =
+			id === undefined ? fallbackSegments[index] : fallbackSegments.find((s) => s.segment === id);
 		const normalizedError =
 			segment.error === null
 				? null

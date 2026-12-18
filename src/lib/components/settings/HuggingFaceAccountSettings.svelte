@@ -67,67 +67,47 @@
 </script>
 
 {#if badge}
-	<div class="relative shrink-0">
-		{#if status?.configured && status.valid}
-			<div
-				class="flex items-center gap-1.5 rounded-full border border-green-500/40 bg-green-500/10 px-2.5 py-1 text-xs font-medium text-green-400"
+	<div
+		class="flex flex-wrap items-center gap-2 rounded-xl border border-color bg-primary p-3 text-xs"
+	>
+		<strong>{copy.huggingFaceAccount()}</strong>
+		{#if status?.valid}<span class="text-green-400 truncate"
+				>@{status.username ?? copy.huggingFaceConfigured()}</span
+			>{/if}
+		{#if status?.configured}
+			<button class="btn ms-auto" disabled={isLoading} onclick={disconnect}
+				>{copy.huggingFaceDisconnect()}</button
 			>
-				<span class="material-icons text-sm">cloud_done</span>
-				{copy.huggingFaceConnectedBadge()}
-			</div>
 		{:else}
 			<button
-				type="button"
-				class="flex items-center gap-1.5 rounded-full border border-color bg-primary px-2.5 py-1 text-xs text-secondary transition-colors hover:border-[var(--accent-primary)] hover:text-primary"
+				class="btn ms-auto"
 				disabled={isLoading}
-				onclick={() => (isExpanded = !isExpanded)}
+				aria-expanded={isExpanded}
+				onclick={() => (isExpanded = !isExpanded)}>{copy.huggingFaceConfigureBadge()}</button
 			>
-				<span class="material-icons text-sm">add_link</span>
-				{isLoading ? '...' : copy.huggingFaceConfigureBadge()}
-			</button>
-
-			{#if isExpanded}
-				<div
-					class="absolute end-0 top-full z-20 mt-2 w-[min(20rem,calc(100vw-4rem))] rounded-xl border border-color bg-primary p-3 shadow-xl"
-				>
-					<p class="text-xs text-thirdly">{copy.huggingFaceQuotaDescription()}</p>
-					<div class="mt-3 flex gap-2">
-						<input
-							type="password"
-							class="min-w-0 flex-1 rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary outline-none focus:border-[var(--accent-primary)]"
-							placeholder={copy.huggingFaceTokenPlaceholder()}
-							bind:value={token}
-							disabled={isLoading}
-							onkeydown={(event) => event.key === 'Enter' && void connect()}
-						/>
-						<button
-							class="btn-accent px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
-							disabled={isLoading || !token.trim()}
-							onclick={connect}
-						>
-							{copy.huggingFaceConnect()}
-						</button>
-					</div>
-					{#if error}
-						<p class="mt-2 text-xs text-red-400" role="alert">{error}</p>
-					{/if}
-					<div class="mt-3 flex gap-4 text-xs">
-						<button
-							class="text-accent hover:underline"
-							onclick={() => openUrl('https://huggingface.co/settings/tokens/new?tokenType=read')}
-						>
-							{copy.huggingFaceCreateToken()}
-						</button>
-						<button
-							class="text-accent hover:underline"
-							onclick={() => openUrl('https://huggingface.co/docs/hub/security-tokens')}
-						>
-							{copy.huggingFaceTokenGuide()}
-						</button>
-					</div>
-				</div>
-			{/if}
 		{/if}
+		<p class="w-full text-secondary">{copy.huggingFaceQuotaDescription()}</p>
+		{#if isExpanded && !status?.valid}
+			<input
+				type="password"
+				class="min-w-0 flex-1 p-2 rounded-lg bg-secondary"
+				placeholder={copy.huggingFaceTokenPlaceholder()}
+				bind:value={token}
+				disabled={isLoading}
+				onkeydown={(e) => e.key === 'Enter' && void connect()}
+			/>
+			<button class="btn-accent p-2" disabled={isLoading || !token.trim()} onclick={connect}
+				>{copy.huggingFaceConnect()}</button
+			>
+			<button
+				class="text-accent"
+				onclick={() => openUrl('https://huggingface.co/settings/tokens/new?tokenType=read')}
+				>{copy.huggingFaceCreateToken()}</button
+			>
+		{/if}
+		{#if error || (status?.configured && !status.valid)}<p class="text-red-400" role="alert">
+				{error || copy.huggingFaceInvalidTokenFallback()}
+			</p>{/if}
 	</div>
 {:else}
 	<div class="rounded-xl border border-color bg-primary p-4">

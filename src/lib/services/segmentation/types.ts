@@ -19,10 +19,9 @@ export type SegmentationWordTimestamp = {
 	start: number;
 	end: number;
 	word?: string;
+	score?: number;
+	is_repetition?: boolean;
 };
-
-/** Fenêtre audio (ms, coordonnées timeline) pour un re-MFA tranché sur les segments édités. */
-export type RealignWindow = { startMs: number; endMs: number };
 
 export type SubtitleAlignmentMetadata = {
 	source: 'api' | 'local' | 'import';
@@ -51,6 +50,7 @@ export type StoredAlignedSegment = {
 
 export type StoredSegmentationContext = {
 	audioId: string | null;
+	mix?: { trackId?: number; digest: string };
 	source: 'api' | 'local' | 'import' | null;
 	effectiveMode: SegmentationMode | null;
 	modelName: string | null;
@@ -64,6 +64,8 @@ export type SegmentationSegment = {
 	confidence?: number;
 	error?: string | null;
 	has_missing_words?: boolean;
+	has_repeated_words?: boolean;
+	review_checks?: { row?: { forced?: string }; joins?: { review?: string }[] };
 	potentially_undersegmented?: boolean;
 	matched_text?: string;
 	special_type?: string;
@@ -83,6 +85,7 @@ export type SegmentationSegment = {
 
 export type SegmentationResponse = {
 	audio_id?: string;
+	basmala_voice?: { verdict: string };
 	error?: string;
 	warning?: string;
 	device?: SegmentationDevice;
@@ -99,55 +102,35 @@ export type ImportedSegmentationParseResult = {
  */
 export type SegmentationMode = 'api' | 'local';
 export type SubtitleApplicationMode = 'replace' | 'align' | 'append';
-export type LocalAsrMode = 'legacy_whisper' | 'multi_aligner' | 'quran_word_timing';
-export type LegacyWhisperModelSize = 'tiny' | 'base' | 'medium' | 'large';
 export type MultiAlignerModel = 'Base' | 'Large';
 export type SegmentationDevice = 'GPU' | 'CPU';
 export type SegmentationRiwayah = 'hafs' | 'warsh' | 'qalun' | 'shuba';
 
-export type LocalEngineStatus = {
-	ready: boolean;
-	venvExists: boolean;
-	packagesInstalled: boolean;
-	usable: boolean;
-	message: string;
-	tokenRequired?: boolean;
-	tokenProvided?: boolean;
+export type LocalSegmentationStatus = { ready: boolean };
+export type SegmentationDraft = {
+	clips: (
+		| import('$lib/classes/timeline/clips/Clip.svelte').SubtitleClip
+		| import('$lib/classes/timeline/clips/Clip.svelte').PredefinedSubtitleClip
+	)[];
+	rejected: SegmentationSegment[];
+	warning?: string;
 };
-
-/**
- * Statut de disponibilité de la segmentation locale.
- */
-export type LocalSegmentationStatus = {
-	ready: boolean;
-	pythonInstalled: boolean;
-	packagesInstalled: boolean;
-	message: string;
-	engines?: {
-		legacy: LocalEngineStatus;
-		multi: LocalEngineStatus;
-		quranwordtiming?: LocalEngineStatus;
-	};
-};
-
 export type AutoSegmentationOptions = {
+	confirmDraft?: (draft: SegmentationDraft) => Promise<boolean>;
+	signal?: AbortSignal;
+	maxWords?: number;
+	requireStopSign?: boolean;
+
 	onWarning?: (message: string) => void;
 	/** Index de la sous-piste audio à fusionner pour la segmentation. */
 	audioLaneIndex?: number;
 	/** Identifiant de la piste choisie quand plusieurs sources sont disponibles. */
 	audioTrackId?: number;
-	minSilenceMs?: number;
-	minSpeechMs?: number;
-	padMs?: number;
 	padLeftMs?: number;
 	padRightMs?: number;
-	localAsrMode?: LocalAsrMode;
-	legacyWhisperModel?: LegacyWhisperModelSize;
-	multiAlignerModel?: MultiAlignerModel;
 	cloudModel?: MultiAlignerModel;
 	device?: SegmentationDevice;
 	riwayah?: SegmentationRiwayah;
-	hfToken?: string;
 	includeWbwTimestamps?: boolean;
 	subtitleApplicationMode?: SubtitleApplicationMode;
 	/** Appelé une fois après la confirmation de l'écrasement. */
@@ -233,6 +216,8 @@ export type SegmentationClipTemplate =
 	  };
 
 export type ApplySegmentationResponseParams = {
+	confirmDraft?: AutoSegmentationOptions['confirmDraft'];
+
 	response: SegmentationResponse;
 	cloudGpuFallbackToCpu: boolean;
 	requestedMode: SegmentationMode;
@@ -250,22 +235,19 @@ export type ApplySegmentationResponseParams = {
 	headless?: boolean;
 	audioNormalizationPromise?: Promise<void>;
 	audioClipIds?: readonly number[];
+	mix?: StoredSegmentationContext['mix'];
 	audioTrackId?: number;
 };
 
 export type SegmentationInput = {
-	audioPath: string;
-	audioClips: Array<{ path: string; startMs: number; endMs: number; sourceStartMs: number }>;
-	minSilenceMs: number;
-	minSpeechMs: number;
-	padMs: number;
+	maxWords?: number;
+	requireStopSign?: boolean;
+	plan: ReturnType<typeof import('./audio').recitationPlan>;
 	modelName: string;
-	localAsrMode: LocalAsrMode;
 	device: SegmentationDevice;
 	riwayah: SegmentationRiwayah;
 	padLeftMs: number;
 	padRightMs: number;
-	hfToken: string;
 	cloudBatch?: { batchId: string; itemId: string };
 };
 

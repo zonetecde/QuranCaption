@@ -38,7 +38,9 @@ export function getSegmentWords(segment: SegmentationSegment): SegmentationWordT
 		location: word.location,
 		start: word.start,
 		end: word.end,
-		word: word.word
+		word: word.word,
+		score: word.score,
+		is_repetition: word.is_repetition
 	}));
 }
 
@@ -246,4 +248,15 @@ export function refreshSegmentationContextFromTrack(
 		includeWbwTimestamps: currentContext.includeWbwTimestamps,
 		alignedSegments
 	};
+}
+
+/** Identifie le montage envoyé sans conserver les chemins des sources.
+ * @param {readonly unknown[]} audios Sources natives avec bornes, gains et fondus.
+ * @returns {Promise<string>} Empreinte du mix.
+ */
+export async function mixDigest(audios: readonly unknown[]): Promise<string> {
+	const data = new TextEncoder().encode(JSON.stringify(audios));
+	return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (byte) =>
+		byte.toString(16).padStart(2, '0')
+	).join('');
 }

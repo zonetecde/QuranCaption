@@ -112,13 +112,7 @@ const ALLOWED_ANALYTICS_MODELS = new Map(
 		'base',
 		'medium',
 		'large',
-		'tarteel-ai/whisper-tiny-ar-quran',
-		'tarteel-ai/whisper-base-ar-quran',
-		'openai/whisper-medium',
-		'IJyad/whisper-large-v3-Tarteel',
-		'hetchyy/r15_95m',
-		'hetchyy/r7',
-		'quran_word_timing',
+		'QuranReciteToText',
 		'imported_json'
 	].map((model) => [model.toLowerCase(), model] as const)
 );

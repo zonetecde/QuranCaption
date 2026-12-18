@@ -230,7 +230,7 @@ describe('alignExistingSubtitles', () => {
 		expect(clip.needsReview).toBe(true);
 	});
 
-	it('deletes only extra current Quran repetitions', () => {
+	it('preserves unmatched current repetitions for review', () => {
 		const track = new SubtitleTrack();
 		const first = makeSubtitle(0, 1000, 1, 0, 3);
 		const repeated = makeSubtitle(1001, 2000, 1, 0, 3);
@@ -243,7 +243,9 @@ describe('alignExistingSubtitles', () => {
 			projectTranslation: null
 		});
 
-		expect(track.clips).toEqual([first]);
+		expect(track.clips).toContain(first);
+		expect(track.clips).toContain(repeated);
+		expect(repeated.needsReview).toBe(true);
 	});
 
 	it('ignores extra AI Quran repetitions', () => {
@@ -324,15 +326,15 @@ describe('alignExistingSubtitles', () => {
 				projectTranslation: globalState.currentProject!.content.projectTranslation
 			})
 		);
-		expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
-		expect(globalState.getSubtitleTrack.clips[0].startTime).toBe(5000);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
+		expect(globalState.getSubtitleTrack.clips[1].startTime).toBe(5000);
 
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
 		expect(globalState.getSubtitleTrack.clips[0].startTime).toBe(0);
 
 		expect(ProjectHistoryManager.redo()).toBe(true);
-		expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
-		expect(globalState.getSubtitleTrack.clips[0].startTime).toBe(5000);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
+		expect(globalState.getSubtitleTrack.clips[1].startTime).toBe(5000);
 	});
 });

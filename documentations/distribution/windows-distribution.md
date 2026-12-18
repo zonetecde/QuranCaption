@@ -3,7 +3,14 @@
 Cette mesure décrit l’étape des outils multimédias. La [phase suivante](quran-resources.md) mesure
 le retrait des ressources coraniques et le coût complet du premier lancement.
 
-## Contenu de l'installateur
+## Segmentation V4
+
+Les mesures ci-dessous précèdent la suppression des moteurs Python. Les manifestes Tauri ne
+distribuent plus leur environnement ni leurs ressources. Les dix fichiers de QuranReciteToText
+occupent 107 952 861 octets après préparation sur Windows x64. La taille du nouvel installateur
+reste à mesurer sur un paquet signé. Voir les [contrôles et limites](../providers.md).
+
+## Contenu de l'installateur de référence
 
 L'installateur NSIS x64 de référence, compilé depuis `qc/v4` à `7a85120fd` avec les outils du
 workflow de publication, fait 353 226 438 octets. La publication

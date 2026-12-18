@@ -12,8 +12,8 @@ export default {
 			'Koneksi internet diperlukan untuk pengaturan awal. Sumber daya yang terpasang tetap tersedia secara luring.',
 		offline: 'Tidak ada layanan yang dapat dijangkau. Hubungkan ke internet lalu coba lagi.',
 		hafsFallback:
-			'QPC V2 tidak tersedia. Anda dapat melanjutkan dengan Hafs dan mengunduh fon nanti.',
-		requiredTools: 'Pasang FFmpeg dan FFprobe untuk membuat atau membuka proyek.',
+			'Fon Mushaf Madinah tidak tersedia. Anda dapat melanjutkan dengan Hafs dan mengunduh fon nanti.',
+		mushafFont: 'Fon Mushaf Madinah',
 		reinstallTools:
 			'FFmpeg atau FFprobe tidak dapat dijalankan. Pasang ulang Quran Caption atau pasang kedua alat, lalu coba lagi.',
 		previewFailed: 'Pratinjau terjemahan tidak dapat disiapkan.',

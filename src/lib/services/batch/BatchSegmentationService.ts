@@ -8,7 +8,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { exists } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { AutoSegmentationExecutionCoordinator } from '../segmentation/AutoSegmentationExecutionCoordinator';
-import { getAutoSegmentationAudioClips } from '$lib/services/segmentation/audio';
+import { recitationPlan } from '$lib/services/segmentation/audio';
 import { type AutoSegmentationResult } from '$lib/services/segmentation/types';
 import { runAutoSegmentationForProject } from '../segmentation/run-segmentation';
 import { BatchService } from './BatchService';
@@ -136,12 +136,10 @@ export async function inspectBatchSegmentationEligibility(
 			const hasExistingSubtitles = subtitleTrack.clips.some(
 				(clip) => clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'
 			);
-			const audioClips = getAutoSegmentationAudioClips(project);
+			const audioClips = recitationPlan(project).audios;
 			let reason: BatchSegmentationEligibilityReason | null = null;
 			if (audioClips.length === 0) reason = 'AUDIO_TRACK_EMPTY';
-			else if (
-				!(await Promise.all(audioClips.map((clip) => exists(clip.filePath)))).every(Boolean)
-			) {
+			else if (!(await Promise.all(audioClips.map((clip) => exists(clip.path)))).every(Boolean)) {
 				reason = 'AUDIO_FILE_MISSING';
 			} else if (
 				item.segmentation.status === 'auto_verified' ||
@@ -311,10 +309,6 @@ export class BatchSegmentationService {
 	): Promise<void> {
 		const release = AutoSegmentationExecutionCoordinator.tryAcquire('batch');
 		if (!release) throw new Error('SEGMENTATION_ALREADY_RUNNING');
-		if (configuration.snapshot.runtime === 'hf_json') {
-			release();
-			throw new Error('HF_JSON_UNSUPPORTED');
-		}
 		this.batch = batch;
 		this.executionItems = [...selectedItems].sort((left, right) => left.order - right.order);
 		let unlisten: UnlistenFn | null = null;

@@ -18,7 +18,6 @@ export default {
 	autoSegmentButton: 'Auto segment audio into Quran verses',
 	subtitlesEditorWalkthrough: 'Subtitles editor walkthrough',
 	latestChangelog: 'Latest changelog',
-	loadingChangelog: 'Loading latest Quran Multi-Aligner updates...',
 	noChangelogEntries: 'No recent changelog entries were found.',
 	cannotLoadChangelog: 'Unable to load the latest changelog right now.',
 	videoEditorLabel: 'Video Editor'

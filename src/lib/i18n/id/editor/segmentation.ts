@@ -1,7 +1,5 @@
 export default {
 	readyToUse: 'Siap digunakan',
-	legacyWhisper: 'Paket lokal Whisper versi lama',
-	privateQuranicAligner: 'Paket lokal privat Quranic Universal Aligner',
 	audioDetected: 'Audio terdeteksi',
 	noAudioClip: 'Tidak ada klip audio',
 	noAudioClipInTimeline: 'Tidak ditemukan klip audio di linimasa.',

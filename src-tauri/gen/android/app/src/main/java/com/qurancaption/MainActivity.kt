@@ -37,6 +37,12 @@ import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
+    /** Rend les modules installés à la demande visibles à l’activité. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        com.google.android.play.core.splitcompat.SplitCompat.installActivity(this)
+    }
+
     /**
      * Initialise le lecteur audio natif au démarrage de l'activité.
      *

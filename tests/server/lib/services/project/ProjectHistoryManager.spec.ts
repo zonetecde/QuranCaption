@@ -120,6 +120,33 @@ function createAssetSplitTestProject(assetTrack: AssetTrack): Project {
 	);
 }
 
+it('projects all audible tracks or one complete track without flattening trims and overlaps', () => {
+	initializeClassRegistry();
+	const first = new AssetTrack(TrackType.Audio);
+	const second = new AssetTrack(TrackType.Audio);
+	const project = createAssetSplitTestProject(first);
+	project.content.timeline.tracks.push(second);
+	const id = project.content.addAssetHeadless('recitation.wav')!.id;
+	first.clips = [new AssetClip(1200, 3800, id), new AssetClip(5200, 6000, id)];
+	second.clips = [new AssetClip(2100, 4500, id)];
+	const firstClip = first.clips[0] as AssetClip;
+	firstClip.sourceStartTime = 350;
+	expect(
+		segmentationAudio.recitationPlan(project).audios.map((c) => [c.start, c.end, c.offset])
+	).toEqual([
+		[1.2, 3.8, 0.35],
+		[2.1, 4.5, 0],
+		[5.2, 6, 0]
+	]);
+	expect(segmentationAudio.recitationPlan(project, first.id).audios.map((c) => c.id)).toEqual(
+		first.clips.map((c) => c.id)
+	);
+	first.hidden = true;
+	expect(segmentationAudio.recitationPlan(project).audios.map((c) => c.id)).toEqual([
+		second.clips[0].id
+	]);
+});
+
 describe('Quran subtitle word boundary resizing', () => {
 	let left: SubtitleClip;
 	let right: SubtitleClip;
@@ -215,15 +242,10 @@ describe('Quran subtitle word boundary resizing', () => {
 	/** Prépare deux clips éligibles sans lire d'audio sur disque. @returns {void} */
 	function prepareCloudRealignment(): void {
 		vi.useFakeTimers();
-		vi.spyOn(segmentationAudio, 'getAutoSegmentationAudioClips').mockReturnValue([
-			{
-				filePath: 'test.wav',
-				fileName: 'test.wav',
-				startMs: 0,
-				endMs: 6000,
-				sourceStartMs: 0
-			}
-		]);
+		Object.assign(globalState.currentProject!.content.segmentationContext, {
+			source: 'api',
+			audioId: 'session'
+		});
 		left.alignmentMetadata!.source = 'api';
 		right.alignmentMetadata!.source = 'api';
 	}
@@ -233,7 +255,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		async (action) => {
 			prepareCloudRealignment();
 			const compute = vi
-				.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
+				.spyOn(segmentationReview, 'computeWbwTimestampsForClips')
 				.mockResolvedValue({ enriched: 0, total: 0 });
 			ProjectHistoryManager.track('edit', () => {
 				left.text = 'changed';
@@ -255,7 +277,7 @@ describe('Quran subtitle word boundary resizing', () => {
 	it('merges current requests inside a gesture and excludes a manually edited clip', async () => {
 		prepareCloudRealignment();
 		const compute = vi
-			.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
+			.spyOn(segmentationReview, 'computeWbwTimestampsForClips')
 			.mockResolvedValue({ enriched: 0, total: 1 });
 		ProjectHistoryManager.track('edit', () => {
 			left.text = 'changed';
@@ -272,10 +294,14 @@ describe('Quran subtitle word boundary resizing', () => {
 	it('keeps pending clips from another project out of a request with reused ids', async () => {
 		prepareCloudRealignment();
 		const compute = vi
-			.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
+			.spyOn(segmentationReview, 'computeWbwTimestampsForClips')
 			.mockResolvedValue({ enriched: 0, total: 1 });
 		scheduleWbwRealign([left, right], { reason: 'drag' });
 		globalState.currentProject = createHistoryTestProject();
+		Object.assign(globalState.currentProject.content.segmentationContext, {
+			source: 'api',
+			audioId: 'other-session'
+		});
 		globalState.getSubtitleTrack.clips = [left, right].map((clip) =>
 			SubtitleClip.fromJSON<SubtitleClip>(clip.toJSON())
 		);
@@ -299,7 +325,7 @@ describe('Quran subtitle word boundary resizing', () => {
 				resolve = done;
 			});
 			const compute = vi
-				.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
+				.spyOn(segmentationReview, 'computeWbwTimestampsForClips')
 				.mockReturnValue(calculation);
 			scheduleWbwRealign([left, right], { reason: 'drag' });
 			expect(getAutoRealignStatus(left)).toBe('computing');
@@ -308,8 +334,8 @@ describe('Quran subtitle word boundary resizing', () => {
 			expect(getAutoRealignStatus(left)).toBe('idle');
 			expect(getAutoRealignStatus(right)).toBe('idle');
 			if (running) {
-				expect(compute.mock.calls[0][1].shouldCommit!(left)).toBe(false);
-				expect(compute.mock.calls[0][1].shouldCommit!(right)).toBe(false);
+				expect(compute.mock.calls[0][1]!.shouldCommit!(left)).toBe(false);
+				expect(compute.mock.calls[0][1]!.shouldCommit!(right)).toBe(false);
 			} else expect(vi.getTimerCount()).toBe(0);
 			resolve({ enriched: 0, total: 2 });
 			await vi.advanceTimersByTimeAsync(0);

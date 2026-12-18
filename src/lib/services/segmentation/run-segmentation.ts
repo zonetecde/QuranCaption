@@ -5,91 +5,21 @@ import { segmentationProviders } from './providers';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import type {
-	AutoSegmentationAudioClip,
 	AutoSegmentationExecutionOptions,
 	AutoSegmentationOptions,
 	AutoSegmentationResult,
-	LocalAsrMode,
-	SegmentationDevice,
-	SegmentationMode,
-	SubtitleApplicationMode
+	SegmentationMode
 } from './types';
-import {
-	getAutoSegmentationAudioInfo,
-	getAutoSegmentationAudioClips,
-	getPreferredSegmentationMode
-} from './audio';
+import { mixDigest } from './context';
+import { recitationPlan } from './audio';
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import { normalizeRiwayahSegmentationResponse } from './riwayah';
-import { normalizeAudioForProject } from './audio-normalize.svelte';
+
 import type { Project } from '$lib/classes/project/Project';
 import {
 	AutoSegmentationExecutionCoordinator,
 	getAutoSegmentationBusyMessage
 } from '$lib/services/segmentation/AutoSegmentationExecutionCoordinator';
-
-/**
- * Détermine si les timestamps mot à mot sont requis pour cette exécution.
- * @param {boolean} requested Choix WBW enregistré.
- * @param {SubtitleApplicationMode} subtitleApplicationMode Mode d'application des sous-titres.
- * @returns {boolean} `true` si l'exécution doit demander les timestamps WBW.
- */
-export function resolveIncludeWbwTimestamps(
-	requested: boolean,
-	subtitleApplicationMode: SubtitleApplicationMode
-): boolean {
-	return subtitleApplicationMode === 'align' || requested;
-}
-
-/**
- * Construit la charge utile de base pour une invocation de segmentation.
- *
- * @param {AutoSegmentationAudioInfo} audioInfo Infos audio.
- * @param {AutoSegmentationAudioClip[]} audioClips Clips audio.
- * @param {AutoSegmentationOptions} options Options de segmentation.
- * @returns {object} Charge utile de base.
- */
-function buildBasePayload(
-	audioInfo: { filePath: string; fileName: string; clipCount: number },
-	audioClips: AutoSegmentationAudioClip[],
-	options: AutoSegmentationOptions
-) {
-	return {
-		audioPath: audioInfo.filePath,
-		audioClips: audioClips.map((clip) => ({
-			path: clip.filePath,
-			startMs: clip.startMs,
-			endMs: clip.endMs,
-			sourceStartMs: clip.sourceStartMs
-		})),
-		minSilenceMs: options.minSilenceMs ?? 200,
-		minSpeechMs: options.minSpeechMs ?? 1000,
-		padMs: options.padMs ?? 100
-	};
-}
-
-/**
- * Détermine le nom du modèle à stocker dans le contexte, selon le mode effectif.
- *
- * @param {SegmentationMode} effectiveMode Mode effectif.
- * @param {LocalAsrMode} localAsrMode Mode ASR local.
- * @param {string} cloudModel Nom du modèle cloud.
- * @param {string} multiAlignerModel Nom du modèle multi aligner.
- * @param {string} legacyWhisperModel Nom du modèle legacy whisper.
- * @returns {string} Nom du modèle contextuel.
- */
-function resolveContextModelName(
-	effectiveMode: SegmentationMode,
-	localAsrMode: LocalAsrMode,
-	cloudModel: string,
-	multiAlignerModel: string,
-	legacyWhisperModel: string
-): string {
-	if (effectiveMode === 'api') return cloudModel;
-	if (localAsrMode === 'multi_aligner') return multiAlignerModel;
-	if (localAsrMode === 'quran_word_timing') return localAsrMode;
-	return legacyWhisperModel;
-}
 
 /**
  * Exécute la pipeline existante sur une instance de projet explicite.
@@ -105,45 +35,32 @@ export async function runAutoSegmentationForProject(
 	mode?: SegmentationMode,
 	executionOptions: AutoSegmentationExecutionOptions = {}
 ): Promise<AutoSegmentationResult | null> {
-	const minSilenceMs: number = options.minSilenceMs ?? 200;
-	const minSpeechMs: number = options.minSpeechMs ?? 1000;
-	const padMs: number = options.padMs ?? 100;
 	const padLeftMs: number = options.padLeftMs ?? 100;
 	const padRightMs: number = options.padRightMs ?? 200;
-	const subtitleApplicationMode: SubtitleApplicationMode =
-		options.subtitleApplicationMode ?? 'replace';
-	const includeWbwTimestamps = resolveIncludeWbwTimestamps(
-		options.includeWbwTimestamps ?? false,
-		subtitleApplicationMode
-	);
-	const localAsrMode: LocalAsrMode = options.localAsrMode ?? 'legacy_whisper';
-	const legacyWhisperModel = options.legacyWhisperModel ?? 'base';
-	const multiAlignerModel = options.multiAlignerModel ?? 'Base';
-	const cloudModel = options.cloudModel ?? 'Base';
-
-	const device: SegmentationDevice = options.device ?? 'GPU';
+	const subtitleApplicationMode = options.subtitleApplicationMode ?? 'replace';
+	const requestedMode = mode ?? 'api';
+	const cloud = requestedMode === 'api';
+	const device = cloud ? (options.device ?? 'GPU') : 'CPU';
 	const riwayah = options.riwayah ?? 'hafs';
-	const hfToken: string = (options.hfToken ?? '').trim();
-	const onRunConfirmed = options.onRunConfirmed ?? null;
-	const audioLaneIndex = options.audioLaneIndex ?? 0;
+	const modelName = cloud ? (options.cloudModel ?? 'Base') : 'QuranReciteToText';
+	const signal = executionOptions.signal ?? options.signal;
 	const audioTrackId = options.audioTrackId;
 
 	const valid = projectTask(project, executionOptions.headless);
 	/** @returns {boolean} La session accepte encore cette réponse. */
-	const isCurrent = () => !executionOptions.signal?.aborted && valid();
-	const requestedMode = mode ?? (await getPreferredSegmentationMode());
+	const isCurrent = () => !signal?.aborted && valid();
 	const provider = (executionOptions.providers ?? segmentationProviders)[requestedMode];
-	if (!provider || (requestedMode === 'local' && !capabilities.localSegmentation)) {
+	if (
+		!provider ||
+		(requestedMode === 'local' && (!capabilities.localSegmentation || riwayah !== 'hafs'))
+	) {
 		return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	}
 	if (!isCurrent()) return { status: 'cancelled' };
 
-	const audioInfo = getAutoSegmentationAudioInfo(project, audioLaneIndex, audioTrackId);
-	const audioClips = getAutoSegmentationAudioClips(project, audioLaneIndex, audioTrackId);
-	if (!audioInfo || audioClips.length === 0) {
-		return { status: 'failed', message: 'No audio clip found in the project.' };
-	}
-
+	const plan = recitationPlan(project, audioTrackId);
+	if (!plan.audios.length)
+		return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (subtitleTrack.locked) return { status: 'cancelled' };
 	if (subtitleTrack.clips.length > 0) {
@@ -152,49 +69,30 @@ export async function runAutoSegmentationForProject(
 		}
 	}
 
-	if (onRunConfirmed) {
-		await onRunConfirmed();
-	}
-
+	await options.onRunConfirmed?.();
 	if (!isCurrent()) return { status: 'cancelled' };
-	// Re-timing audio en parallèle de la segmentation (point d'attente : apply).
-	const audioNormalizationPromise = normalizeAudioForProject(project, audioTrackId);
-
 	try {
-		const basePayload = buildBasePayload(audioInfo, audioClips, {
-			minSilenceMs,
-			minSpeechMs,
-			padMs
-		});
-
-		const modelName = resolveContextModelName(
-			requestedMode,
-			localAsrMode,
-			cloudModel,
-			multiAlignerModel,
-			legacyWhisperModel
-		);
 		const rawResponse = await request(
 			provider,
 			{
-				...basePayload,
+				plan,
+				maxWords: options.maxWords,
+				requireStopSign: options.requireStopSign,
 				modelName,
-				localAsrMode,
 				device,
 				riwayah,
 				padLeftMs,
 				padRightMs,
-				hfToken: requestedMode === 'local' ? hfToken : '',
 				cloudBatch: executionOptions.cloudBatch
 			},
 			{
 				isCurrent,
-				signal: executionOptions.signal,
+				signal,
 				onProgress: executionOptions.onProgress,
 				onWarning: options.onWarning
 			}
 		);
-		const cloud = requestedMode === 'api';
+
 		const response = cloud
 			? await normalizeRiwayahSegmentationResponse(rawResponse, riwayah)
 			: rawResponse;
@@ -206,7 +104,7 @@ export async function runAutoSegmentationForProject(
 			requestedMode,
 			effectiveMode: requestedMode,
 			segmentationSource: requestedMode,
-			includeWbwTimestamps: cloud || includeWbwTimestamps,
+			includeWbwTimestamps: true,
 			subtitleApplicationMode,
 			modelName,
 			device: rawResponse.device ?? device,
@@ -214,26 +112,19 @@ export async function runAutoSegmentationForProject(
 			isCurrent,
 			project,
 			headless: executionOptions.headless,
-			audioNormalizationPromise,
-			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId])),
+			confirmDraft: options.confirmDraft,
+			mix:
+				cloud && response.audio_id
+					? { trackId: audioTrackId, digest: await mixDigest(plan.audios) }
+					: undefined,
+			audioClipIds: plan.audios.map((c) => c.id),
 			audioTrackId
 		});
 	} catch (error) {
 		if (!isCurrent() || (error instanceof Error && error.name === 'AbortError'))
 			return { status: 'cancelled' };
 		console.error('Segmentation request failed:', error);
-		let errorMessage = error instanceof Error ? error.message : String(error);
-		try {
-			const diagnostic = JSON.parse(errorMessage);
-			if (typeof diagnostic?.localSegmentationExitStatus === 'string') {
-				errorMessage = `${get(LL).editor.segmentationFailed()} [${diagnostic.localSegmentationExitStatus}]`;
-				if (typeof diagnostic.details === 'string' && diagnostic.details.trim()) {
-					errorMessage += `\n${diagnostic.details}`;
-				}
-			}
-		} catch {
-			// Les autres erreurs conservent leur message d'origine.
-		}
+		const errorMessage = error instanceof Error ? error.message : String(error);
 		return { status: 'failed', message: errorMessage };
 	}
 }

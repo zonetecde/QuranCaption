@@ -604,6 +604,7 @@
 		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(cursorPosition);
 
 		if (
+			globalState.currentProject?.kind === 'recitation' ||
 			globalState.getSubtitleTrack.locked ||
 			!(isTimedSubtitle(clipUnderCursor) || clipUnderCursor instanceof PredefinedSubtitleClip)
 		) {

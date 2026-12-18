@@ -73,14 +73,10 @@ function createItem(order: number): BatchProjectItem {
 
 const configuration = {
 	snapshot: Object.freeze({
-		runtime: 'api',
-		mode: 'multi_aligner',
+		mode: 'api',
 		model: 'Base',
-		device: null,
-		includeWbwTimestamps: false,
-		minSilenceMs: 200,
-		minSpeechMs: 1000,
-		padMs: 100,
+		device: 'GPU',
+		includeWbwTimestamps: true,
 		padLeftMs: 30,
 		padRightMs: 200,
 		riwayah: 'hafs'
@@ -91,7 +87,12 @@ const configuration = {
 
 const localConfiguration = {
 	...configuration,
-	snapshot: Object.freeze({ ...configuration.snapshot, runtime: 'local' }),
+	snapshot: Object.freeze({
+		...configuration.snapshot,
+		mode: 'local',
+		model: 'QuranReciteToText',
+		device: 'CPU'
+	}),
 	mode: 'local'
 } satisfies BatchSegmentationRunConfiguration;
 

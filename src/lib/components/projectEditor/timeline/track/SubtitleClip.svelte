@@ -105,15 +105,17 @@
 	const fullReviewClass = $derived(
 		clip.hasBeenVerified === true
 			? ''
-			: primaryReviewIssueCategory === 'coverage'
-				? ' ai-coverage-gap '
-				: primaryReviewIssueCategory === 'low-confidence'
-					? ' ai-low-confidence '
-					: primaryReviewIssueCategory === 'long'
-						? ' ai-too-long '
-						: primaryReviewIssueCategory === 'wbw-timestamps'
-							? ' ai-wbw-timestamps '
-							: ''
+			: primaryReviewIssueCategory && globalState.currentProject?.kind === 'recitation'
+				? ' ai-low-confidence '
+				: primaryReviewIssueCategory === 'coverage'
+					? ' ai-coverage-gap '
+					: primaryReviewIssueCategory === 'low-confidence'
+						? ' ai-low-confidence '
+						: primaryReviewIssueCategory === 'long'
+							? ' ai-too-long '
+							: primaryReviewIssueCategory === 'wbw-timestamps'
+								? ' ai-wbw-timestamps '
+								: ''
 	);
 
 	const verifiedReviewBandClass = $derived(
@@ -380,7 +382,7 @@
 		onclick={handleClipClick}
 	>
 		{#if clip.audioClipId != null}<span
-				class="absolute top-0 left-2 material-icons-outlined text-xs! pointer-events-none"
+				class="absolute bottom-0.5 left-2 z-10 material-icons-outlined text-xs! pointer-events-none"
 				>link</span
 			>{/if}
 		{#if !isResizing && showWords}

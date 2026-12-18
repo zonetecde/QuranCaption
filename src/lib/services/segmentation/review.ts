@@ -1,24 +1,18 @@
 import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { getProjectSubtitleClips } from '$lib/editor/translations/translationEdits';
-import {
-	durationBetween,
-	timelineMs,
-	timelineMsToSeconds,
-	timelineSecondsToMs,
-	toSeconds
-} from '$lib/core/time';
+import { durationBetween, timelineMs, timelineMsToSeconds, toSeconds } from '$lib/core/time';
 import { validQuranAlignment } from '$lib/core/quran';
 import { projectTask } from '../providers/projectTask';
 import type { Project } from '$lib/classes/project/Project';
-import { TrackType } from '$lib/classes/enums';
-import {
-	AssetClip,
-	PredefinedSubtitleClip,
-	SubtitleClip
-} from '$lib/classes/timeline/clips/Clip.svelte';
-import type { RealignWindow, SegmentationSegment, SegmentationWordTimestamp } from './types';
+import { invalidTimings } from './quality';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import type { SegmentationSegment, SegmentationWordTimestamp } from './types';
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
-import { buildSubtitleAlignmentMetadata, refreshSegmentationContextFromTrack } from './context';
+import {
+	mixDigest,
+	buildSubtitleAlignmentMetadata,
+	refreshSegmentationContextFromTrack
+} from './context';
 import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
 
 type WbwTimestampClip = SubtitleClip | PredefinedSubtitleClip;
@@ -139,7 +133,7 @@ export function getSubtitleClipsWithoutWbwTimestamps(project: Project): WbwTimes
 	return project.content.timeline
 		.getRecitationTrack()
 		.clips.filter(isWbwTimestampClip)
-		.filter((clip) => (clip.alignmentMetadata?.words.length ?? 0) === 0)
+		.filter((clip) => clip.needsWbwTimestampReview || !clip.alignmentMetadata?.words.length)
 		.sort((left, right) => left.startTime - right.startTime);
 }
 
@@ -156,7 +150,8 @@ export function markSubtitlesWithoutWbwTimestampsForReview(project: Project): nu
 		for (const clip of project.content.timeline
 			.getRecitationTrack()
 			.clips.filter(isWbwTimestampClip)) {
-			const hasWbwTimestamps = (clip.alignmentMetadata?.words.length ?? 0) > 0;
+			const hasWbwTimestamps =
+				!clip.needsWbwTimestampReview && (clip.alignmentMetadata?.words.length ?? 0) > 0;
 			if (hasWbwTimestamps) {
 				clip.needsWbwTimestampReview = false;
 				continue;
@@ -210,29 +205,9 @@ function getClipTimingBoundsS(clip: WbwTimestampClip): { from: number; to: numbe
 }
 
 /**
- * Calcule la fenêtre audio (ms, coordonnées timeline) couvrant un ensemble de clips.
- *
- * @param {WbwTimestampClip[]} clips Clips concernés.
- * @returns {RealignWindow} Fenêtre `[startMs, endMs]` à trancher/téléverser.
- */
-export function computeRealignWindow(clips: WbwTimestampClip[]): RealignWindow {
-	const starts = clips.map((clip) =>
-		Math.round(timelineSecondsToMs(getClipTimingBoundsS(clip).from))
-	);
-	const ends = clips.map((clip) => Math.round(timelineSecondsToMs(getClipTimingBoundsS(clip).to)));
-	return { startMs: Math.min(...starts), endMs: Math.max(...ends) };
-}
-
-/**
- * Calcule les timestamps WBW manquants via l'API du Universal Aligner (`/timestamps_direct`).
- *
- * Indépendant de la segmentation : construit un segment par sous-titre dépourvu de timestamps
- * (quelle que soit la façon dont le projet a été créé), demande l'alignement mot à mot à partir de
- * l'audio courant, puis réinjecte les mots dans chaque clip. Réutilise les métadonnées
- * d'alignement existantes quand elles sont présentes, sinon les dérive des références du clip.
- *
- * @returns {Promise<{ enriched: number; total: number }>} Nombre de clips enrichis et total ciblé.
+ * Recalcule les mots en réutilisant la session distante du montage.
  * @param {Project} project Projet de récitation cible.
+ * @returns {Promise<{ enriched: number; total: number }>} Nombre de clips enrichis et total ciblé.
  */
 export async function computeMissingWbwTimestamps(
 	project: Project
@@ -241,40 +216,14 @@ export async function computeMissingWbwTimestamps(
 }
 
 /**
- * Calcule les timestamps WBW pour une liste de sous-titres donnée via `/timestamps_direct`.
- *
- * Variante ciblée de {@link computeMissingWbwTimestamps} : permet de (re)calculer les
- * timestamps d'un seul clip (menu contextuel) ou d'un sous-ensemble, sans toucher aux autres.
- * Téléverse uniquement la fenêtre audio qui couvre les clips ciblés.
- *
- * @param {WbwTimestampClip[]} clips Sous-titres dont les timestamps doivent être calculés.
+ * Transmet uniquement les références et bornes à la session QUD du montage initial.
+ * @param {WbwTimestampClip[]} clips Sous-titres à recalculer.
+ * @param {{shouldCommit?: (clip: WbwTimestampClip) => boolean}} opts Garde contre les éditions concurrentes.
  * @returns {Promise<{ enriched: number; total: number }>} Nombre de clips enrichis et total ciblé.
  */
 export async function computeWbwTimestampsForClips(
-	clips: WbwTimestampClip[]
-): Promise<{ enriched: number; total: number }> {
-	if (clips.length === 0) return { enriched: 0, total: 0 };
-	return computeWbwTimestampsForClipsSliced(clips, {
-		window: computeRealignWindow(clips)
-	});
-}
-
-/**
- * Cœur du calcul WBW, avec tranche audio optionnelle et garde « dernier gagne ».
- *
- * Quand une fenêtre est fournie, seul l'audio `[startMs, endMs]` est téléversé et les temps des
- * segments envoyés au service sont recalés sur l'origine de la fenêtre ; les temps ABSOLUS (timeline)
- * restent écrits dans `alignmentMetadata`. Les mots renvoyés sont relatifs au segment, donc le
- * recalage sur la durée du clip est inchangé.
- *
- * @param {WbwTimestampClip[]} clips Sous-titres à (re)calculer.
- * @param {{ window?: RealignWindow; shouldCommit?: (clip: WbwTimestampClip) => boolean }} opts Options
- *   de tranche et garde « dernier gagne » par clip.
- * @returns {Promise<{ enriched: number; total: number }>} Nombre de clips enrichis et total ciblé.
- */
-export async function computeWbwTimestampsForClipsSliced(
 	clips: WbwTimestampClip[],
-	opts: { window?: RealignWindow; shouldCommit?: (clip: WbwTimestampClip) => boolean }
+	opts: { shouldCommit?: (clip: WbwTimestampClip) => boolean } = {}
 ): Promise<{ enriched: number; total: number }> {
 	if (clips.length === 0) return { enriched: 0, total: 0 };
 
@@ -285,8 +234,23 @@ export async function computeWbwTimestampsForClipsSliced(
 	if (track.locked || clips.some((clip) => !track.clips.includes(clip)))
 		return { enriched: 0, total: clips.length };
 	const isCurrent = projectTask(project);
-	const window = opts.window && opts.window.endMs > opts.window.startMs ? opts.window : undefined;
-	const baseS = window ? timelineMsToSeconds(window.startMs) : 0;
+	const { source, audioId, mix } = project.content.segmentationContext;
+	if (
+		source !== 'api' ||
+		!audioId ||
+		!mix ||
+		clips.some((c) => c.alignmentMetadata?.source === 'local')
+	)
+		return { enriched: 0, total: clips.length };
+
+	const { recitationPlan } = await import('./audio');
+	const digest = await mixDigest(recitationPlan(project, mix.trackId).audios);
+	if (
+		digest !== mix.digest ||
+		!isCurrent() ||
+		project.content.segmentationContext.audioId !== audioId
+	)
+		return { enriched: 0, total: clips.length };
 
 	// Un segment de requête par CLIP, dérivé du clip lui-même (jamais du segment
 	// parent stocké dans ses métadonnées). Après un découpage multi-versets,
@@ -324,74 +288,24 @@ export async function computeWbwTimestampsForClipsSliced(
 		};
 	});
 
-	// Pour un appel tranché, on recale les temps des segments sur l'origine de la fenêtre uploadée.
-	// Bornées à la fenêtre envoyée : jamais négatives ni au-delà de sa fin.
-	const windowLengthS = window
-		? toSeconds(durationBetween(timelineMs(window.startMs), timelineMs(window.endMs)))
-		: Infinity;
-	const requestSegments: SegmentationSegment[] = window
-		? segments.map((segment) => ({
-				...segment,
-				time_from: Math.min(windowLengthS, Math.max(0, (segment.time_from ?? 0) - baseS)),
-				time_to: Math.min(windowLengthS, Math.max(0, (segment.time_to ?? 0) - baseS))
-			}))
-		: segments;
-
-	const groups = new Map<number | null, number[]>();
-	for (const [index, clip] of clips.entries()) {
-		const id = clip.audioClipId ?? null;
-		const indices = groups.get(id) ?? [];
-		indices.push(index);
-		groups.set(id, indices);
-	}
-	const enrichedSegments: (SegmentationSegment | undefined)[] = new Array(clips.length);
-	await Promise.all(
-		[...groups].map(async ([id, indices]) => {
-			let source:
-				| Project
-				| {
-						audioPath: string;
-						audioClips: { path: string; startMs: number; endMs: number; sourceStartMs: number }[];
-				  } = project;
-			if (id != null) {
-				const audioTrack = timeline.tracks.find(
-					(item) => item.type === TrackType.Audio && item.clips.some((clip) => clip.id === id)
-				);
-				const clip = audioTrack?.clips.find((item) => item.id === id);
-				if (!(clip instanceof AssetClip)) return;
-				const path = project.content.getAssetById(clip.assetId)?.filePath;
-				if (!path) return;
-				source = {
-					audioPath: path,
-					audioClips: [
-						{
-							path,
-							startMs: clip.startTime,
-							endMs: clip.endTime,
-							sourceStartMs: clip.sourceStartTime
-						}
-					]
-				};
-			}
-			const response = await enrichSegmentationResponseWithWordTimestamps(
-				{ segments: indices.map((index) => requestSegments[index]) },
-				window,
-				0,
-				project.content.segmentationContext.riwayah ?? undefined,
-				source,
-				isCurrent
-			);
-			for (const [index, target] of indices.entries())
-				enrichedSegments[target] = response.segments?.[index];
-		})
-	);
-	if (!isCurrent()) return { enriched: 0, total: clips.length };
+	const response = await enrichSegmentationResponseWithWordTimestamps({
+		audio_id: audioId,
+		segments
+	});
+	const enrichedSegments = response.segments ?? [];
+	if (
+		(await mixDigest(recitationPlan(project, mix.trackId).audios)) !== digest ||
+		!isCurrent() ||
+		track.locked ||
+		project.content.segmentationContext.audioId !== audioId
+	)
+		return { enriched: 0, total: clips.length };
 
 	let enriched = 0;
 	getProjectSession(project).history.track('compute wbw timestamps', () => {
 		clips.forEach((clip, index) => {
 			const words = enrichedSegments[index]?.words ?? [];
-			if (words.length === 0) return;
+			if (words.length === 0 || invalidTimings({ ...segments[index], words })) return;
 			if (
 				clip instanceof SubtitleClip &&
 				!validQuranAlignment(segments[index].ref_from, segments[index].ref_to, words)
@@ -483,7 +397,15 @@ export function applyManualWordTimings(
 		words.some(
 			(word) => !Number.isFinite(word.start) || !Number.isFinite(word.end) || word.end < word.start
 		) ||
-		(range && !validQuranAlignment(range.refFrom, range.refTo, words))
+		(range &&
+			(!validQuranAlignment(range.refFrom, range.refTo, words) ||
+				invalidTimings({
+					ref_from: range.refFrom,
+					ref_to: range.refTo,
+					time_from: timing.timeFrom,
+					time_to: timing.timeTo,
+					words
+				})))
 	)
 		return false;
 	getProjectSession(project).history.track('edit wbw timestamps', () => {
@@ -503,7 +425,7 @@ export function applyManualWordTimings(
 				...range!,
 				...timing
 			};
-			if (finish) refreshSegmentationContextFromTrack(false, project);
+			if (finish) refreshSegmentationContextFromTrack(true, project);
 		} else {
 			clip.alignmentMetadata = { ...clip.alignmentMetadata, source: 'manual', ...timing };
 		}

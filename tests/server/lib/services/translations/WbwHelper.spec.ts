@@ -48,6 +48,7 @@ describe('WBW Arabic labels', () => {
 		vi.mocked(invoke).mockResolvedValueOnce({
 			segments: [
 				{
+					segment: 1,
 					words: [
 						{ location: '112:1:1', word: '112:1:1', start: 0, end: 0.2 },
 						{ location: '112:1:2', start: 0.2, end: 0.4 },
@@ -56,27 +57,19 @@ describe('WBW Arabic labels', () => {
 				}
 			]
 		});
-		const result = await enrichSegmentationResponseWithWordTimestamps(
-			{
-				segments: [
-					{
-						segment: 1,
-						ref_from: '112:1:1',
-						ref_to: '112:1:3',
-						time_from: 0,
-						time_to: 1,
-						words: []
-					}
-				]
-			},
-			undefined,
-			0,
-			undefined,
-			{
-				audioPath: 'audio.wav',
-				audioClips: [{ path: 'audio.wav', startMs: 0, endMs: 1000, sourceStartMs: 0 }]
-			}
-		);
+		const result = await enrichSegmentationResponseWithWordTimestamps({
+			audio_id: 'session',
+			segments: [
+				{
+					segment: 1,
+					ref_from: '112:1:1',
+					ref_to: '112:1:3',
+					time_from: 0,
+					time_to: 1,
+					words: []
+				}
+			]
+		});
 		expect(result.segments?.[0].words).toEqual([
 			{ location: '112:1:1', word: 'قُلْ', start: 0, end: 0.2 },
 			{ location: '112:1:2', word: 'هُوَ', start: 0.2, end: 0.4 },

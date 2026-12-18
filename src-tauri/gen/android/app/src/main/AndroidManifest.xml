@@ -4,11 +4,13 @@
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
 
     <application
+        android:name="com.google.android.play.core.splitcompat.SplitCompatApplication"
         android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.qurancaption"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <meta-data android:name="com.qurancaption.recitation.enabled" android:value="${recitationEnabled}" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|layoutDirection"
             android:launchMode="singleTask"

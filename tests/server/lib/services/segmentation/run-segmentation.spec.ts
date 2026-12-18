@@ -10,14 +10,18 @@ import { applySegmentationResponseToProject } from '$lib/services/segmentation/a
 import RiwayahProvider from '$lib/services/quran/RiwayahProvider';
 
 import {
-	resolveIncludeWbwTimestamps,
 	runAutoSegmentation,
 	runAutoSegmentationForProject
 } from '$lib/services/segmentation/run-segmentation';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('svelte-5-french-toast', () => ({ default: vi.fn() }));
+vi.mock('$lib/platform/capabilities', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/platform/capabilities')>()),
+	capabilities: { localSegmentation: true }
+}));
 vi.mock('$lib/services/segmentation/audio', () => ({
+	recitationPlan: () => ({ audios: [{ path: 'audio.mp3', start: 0, end: 1, offset: 0 }] }),
 	getAutoSegmentationAudioInfo: () => ({
 		filePath: 'audio.mp3',
 		fileName: 'audio.mp3',
@@ -159,58 +163,8 @@ describe('runAutoSegmentation exports', () => {
 		expect(typeof runAutoSegmentation).toBe('function');
 	});
 
-	it('forces WBW timestamps when existing subtitles are aligned', () => {
-		expect(resolveIncludeWbwTimestamps(false, 'align')).toBe(true);
-		expect(resolveIncludeWbwTimestamps(false, 'replace')).toBe(false);
-	});
-
-	it.each(['quran_word_timing'] as const)(
-		'routes %s to its own local command and keeps native word timings',
-		async (localAsrMode) => {
-			vi.clearAllMocks();
-			const project = {
-				content: {
-					timeline: {
-						getRecitationTrack: () => ({ clips: [] }),
-						getMediaTrack: () => ({ clips: [] })
-					}
-				}
-			} as unknown as Project;
-			const response = {
-				device: 'CPU',
-				segments: [
-					{
-						time_from: 0,
-						time_to: 1,
-						ref_from: '1:2:1',
-						ref_to: '1:2:1',
-						words: [{ location: '1:2:1', start: 0, end: 1 }]
-					}
-				]
-			};
-			vi.mocked(invoke).mockResolvedValueOnce(response);
-			vi.mocked(applySegmentationResponseToProject).mockResolvedValueOnce({ status: 'cancelled' });
-			await runAutoSegmentationForProject(
-				project,
-				{ localAsrMode, includeWbwTimestamps: true, riwayah: 'warsh' },
-				'local',
-				{ headless: true }
-			);
-			expect(invoke).toHaveBeenCalledExactlyOnceWith(
-				'segment_quran_audio_local_word_timing',
-				expect.objectContaining({
-					audioClips: [{ path: 'audio.mp3', startMs: 0, endMs: 1000, sourceStartMs: 0 }]
-				})
-			);
-			expect(applySegmentationResponseToProject).toHaveBeenCalledWith(
-				expect.objectContaining({ response, device: 'CPU', includeWbwTimestamps: true })
-			);
-		}
-	);
-
-	it.each(['en', 'ar'] as const)('localizes native crash diagnostics in %s', async (locale) => {
-		loadLocale(locale);
-		setLocale(locale);
+	it('uses the offline Rust engine with native word timings', async () => {
+		vi.clearAllMocks();
 		const project = {
 			content: {
 				timeline: {
@@ -219,21 +173,29 @@ describe('runAutoSegmentation exports', () => {
 				}
 			}
 		} as unknown as Project;
-		for (const details of ['', 'Windows fatal exception: access violation']) {
-			vi.mocked(invoke).mockRejectedValueOnce(
-				JSON.stringify({ localSegmentationExitStatus: '-1073741819 (0xC0000005)', details })
-			);
-			const result = await runAutoSegmentationForProject(
-				project,
-				{ localAsrMode: 'quran_word_timing' },
-				'local',
-				{ headless: true }
-			);
-			expect(result).toEqual({
-				status: 'failed',
-				message: `${get(LL).editor.segmentationFailed()} [-1073741819 (0xC0000005)]${details ? `\n${details}` : ''}`
-			});
-		}
-		setLocale('en');
+		const response = {
+			device: 'CPU',
+			segments: [
+				{
+					time_from: 0,
+					time_to: 1,
+					ref_from: '1:2:1',
+					ref_to: '1:2:1',
+					words: [{ location: '1:2:1', start: 0, end: 1 }]
+				}
+			]
+		};
+		vi.mocked(invoke).mockResolvedValueOnce(response);
+		vi.mocked(applySegmentationResponseToProject).mockResolvedValueOnce({ status: 'cancelled' });
+		await runAutoSegmentationForProject(project, {}, 'local', { headless: true });
+		expect(invoke).toHaveBeenCalledExactlyOnceWith(
+			'segment_quran_audio_local',
+			expect.objectContaining({
+				plan: { audios: [{ path: 'audio.mp3', start: 0, end: 1, offset: 0 }] }
+			})
+		);
+		expect(applySegmentationResponseToProject).toHaveBeenCalledWith(
+			expect.objectContaining({ response, device: 'CPU', includeWbwTimestamps: true })
+		);
 	});
 });

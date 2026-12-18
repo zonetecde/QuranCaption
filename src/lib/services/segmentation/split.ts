@@ -146,7 +146,7 @@ export async function subdivideSubtitleClips(
 			SubtitleSplitService.applyWordBoundary(track.clips, target, parts);
 			onSplit?.(target, parts.right);
 		}
-		refreshSegmentationContextFromTrack(false, project);
+		refreshSegmentationContextFromTrack(true, project);
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	}, verses);
 	if (!applied) return new Map();
@@ -298,7 +298,7 @@ export async function automaticSplitSubtitleAtWord(
 	const project = projectOf(clip);
 	if (!project) return false;
 	const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex, project, () => {
-		refreshSegmentationContextFromTrack(false, project);
+		refreshSegmentationContextFromTrack(true, project);
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	});
 	if (!rightClip) return false;

@@ -47,18 +47,11 @@ type TransitionSettings = {
 
 export type AutoSegmentationSettings = {
 	mode: 'api' | 'local';
-	localAsrMode: 'legacy_whisper' | 'multi_aligner' | 'quran_word_timing';
-	minSilenceMs: number;
-	minSpeechMs: number;
-	padMs: number;
 	padLeftMs?: number;
 	padRightMs?: number;
-	legacyWhisperModel: 'tiny' | 'base' | 'medium' | 'large';
-	multiAlignerModel: 'Base' | 'Large';
 	cloudModel: 'Base' | 'Large';
 	device: 'GPU' | 'CPU';
 	riwayah?: 'hafs' | 'warsh' | 'qalun' | 'shuba';
-	hfToken: string;
 	includeWbwTimestamps: boolean;
 };
 
@@ -203,19 +196,12 @@ export default class Settings extends SerializableBase {
 
 	autoSegmentationSettings = $state<AutoSegmentationSettings>({
 		mode: 'api',
-		localAsrMode: 'quran_word_timing',
-		minSilenceMs: 200,
-		minSpeechMs: 1000,
-		padMs: 100,
 		padLeftMs: 100,
 		padRightMs: 200,
-		legacyWhisperModel: 'base',
-		multiAlignerModel: 'Base',
 		cloudModel: 'Base',
 		device: 'GPU',
 		riwayah: 'hafs',
-		hfToken: '',
-		includeWbwTimestamps: false
+		includeWbwTimestamps: true
 	});
 
 	aiTranslationSettings = $state<AITranslationSettings>({
@@ -417,10 +403,6 @@ export default class Settings extends SerializableBase {
 			shouldSave = true;
 		}
 		const segmentation = settings.autoSegmentationSettings;
-		if (!['quran_word_timing', 'multi_aligner'].includes(segmentation.localAsrMode)) {
-			segmentation.localAsrMode = defaults.autoSegmentationSettings.localAsrMode;
-			shouldSave = true;
-		}
 		for (const [key, value] of Object.entries(defaults.autoSegmentationSettings)) {
 			const stored = segmentation[key as keyof AutoSegmentationSettings];
 			if (typeof stored !== typeof value || (typeof stored === 'string' && !stored && value)) {

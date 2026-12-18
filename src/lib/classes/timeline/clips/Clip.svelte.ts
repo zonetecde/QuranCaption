@@ -418,8 +418,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		const currentContext = project.content.segmentationContext;
 		project.content.segmentationContext = {
 			...currentContext,
-			audioId: null,
-			alignedSegments: []
+			alignedSegments: currentContext.alignedSegments.filter((s) => s.clipId !== this.id)
 		};
 	}
 

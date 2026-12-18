@@ -2382,7 +2382,7 @@
 						<p>
 							{batchMessage('segmentationRuntime', {
 								value: batchMessage(
-									segmentationConfiguration?.snapshot.runtime === 'local'
+									segmentationConfiguration?.mode === 'local'
 										? 'segmentationRuntimeLocal'
 										: 'segmentationRuntimeCloud'
 								)
@@ -2422,22 +2422,6 @@
 								{batchMessage('segmentationPaddingSides', {
 									left: segmentationConfiguration.snapshot.padLeftMs ?? 100,
 									right: segmentationConfiguration.snapshot.padRightMs ?? 200
-								})}
-							</p>
-						{:else}
-							<p>
-								{batchMessage('segmentationMinSilence', {
-									value: segmentationConfiguration.snapshot.minSilenceMs
-								})}
-							</p>
-							<p>
-								{batchMessage('segmentationMinSpeech', {
-									value: segmentationConfiguration.snapshot.minSpeechMs
-								})}
-							</p>
-							<p>
-								{batchMessage('segmentationPadding', {
-									value: segmentationConfiguration.snapshot.padMs
 								})}
 							</p>
 						{/if}

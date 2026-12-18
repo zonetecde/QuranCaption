@@ -1,19 +1,9 @@
-import type { Project } from '$lib/classes/project/Project';
-import { invoke } from '@tauri-apps/api/core';
-import type {
-	RealignWindow,
-	SegmentationInput,
-	SegmentationResponse,
-	SegmentationRiwayah,
-	SegmentationSegment
-} from './types';
-import { getAutoSegmentationAudioInfo, getAutoSegmentationAudioClips } from './audio';
-import { normalizeMfaSegments } from './parsing';
 import { Quran } from '$lib/classes/quran/Quran';
 import { parseVerseRef } from './verse-ref';
-
-type AudioSource = Project | Pick<SegmentationInput, 'audioPath' | 'audioClips'>;
-
+import { invoke } from '@tauri-apps/api/core';
+import type { SegmentationResponse, SegmentationSegment } from './types';
+import { invalidTimings } from './quality';
+import { normalizeMfaSegments } from './parsing';
 /**
  * Récupère les timestamps MFA pour une session cloud existante.
  *
@@ -32,109 +22,27 @@ export async function getSegmentationMfaTimestampsSession(
 	})) as SegmentationResponse;
 }
 
-/**
- * Récupère les timestamps MFA à partir de l'audio courant du projet.
- *
- * @param {SegmentationSegment[]} segments Segments à enrichir.
- * @param {RealignWindow} [window] Fenêtre temporelle à traiter.
- * @param {number} [audioLaneIndex=0] Index de la sous-piste audio sélectionnée.
- * @param {SegmentationRiwayah} [riwayah] Lecture sélectionnée.
- * @param {AudioSource} source Projet ou sélection audio capturée.
- * @returns {Promise<SegmentationResponse>} Réponse MFA normalisée.
- */
-export async function getSegmentationMfaTimestampsDirect(
-	segments: SegmentationSegment[],
-	window: RealignWindow | undefined,
-	audioLaneIndex: number = 0,
-	riwayah: SegmentationRiwayah | undefined,
-	source: AudioSource
-): Promise<SegmentationResponse> {
-	const audio =
-		'audioPath' in source
-			? source
-			: {
-					audioPath: getAutoSegmentationAudioInfo(source, audioLaneIndex)?.filePath,
-					audioClips: getAutoSegmentationAudioClips(source, audioLaneIndex).map((clip) => ({
-						path: clip.filePath,
-						startMs: clip.startMs,
-						endMs: clip.endMs,
-						sourceStartMs: clip.sourceStartMs
-					}))
-				};
-	if (!audio.audioPath || !audio.audioClips.length) {
-		throw new Error('No audio clip found in the project.');
-	}
-	return (await invoke('get_segmentation_mfa_timestamps_direct', {
-		audioPath: audio.audioPath,
-		audioClips: audio.audioClips,
-		segments,
-		granularity: 'words',
-		riwayah,
-		windowStartMs: window?.startMs,
-		windowEndMs: window?.endMs
-	})) as SegmentationResponse;
-}
-
-/**
- * Enrichit une réponse de segmentation avec des timestamps MFA quand ils sont absents.
- *
- * @param {SegmentationResponse} response Réponse brute ou partiellement enrichie.
- * @param {RealignWindow} [window] Fenêtre temporelle à traiter.
- * @param {number} [audioLaneIndex=0] Index de la sous-piste audio sélectionnée.
- * @param {SegmentationRiwayah} [riwayah] Lecture sélectionnée.
- * @param {AudioSource} source Projet ou sélection audio capturée.
- * @param {() => boolean} [isCurrent] Validité de la tâche en cas de réessai.
- * @returns {Promise<SegmentationResponse>} Réponse avec mots MFA si disponibles.
+/** Complète les seuls repères défectueux dans la session QUD sans renvoyer le montage.
+ * @param {SegmentationResponse} response Segments de reconnaissance ou de correction.
+ * @returns {Promise<SegmentationResponse>} Réponse conservée en cas d’expiration ou d’ambiguïté.
  */
 export async function enrichSegmentationResponseWithWordTimestamps(
-	response: SegmentationResponse,
-	window: RealignWindow | undefined,
-	audioLaneIndex: number = 0,
-	riwayah: SegmentationRiwayah | undefined,
-	source: AudioSource,
-	isCurrent?: () => boolean
+	response: SegmentationResponse
 ): Promise<SegmentationResponse> {
 	const segments = response.segments ?? [];
-	if (segments.length === 0) return response;
-	if (segments.every((segment) => (segment.words?.length ?? 0) > 0)) return response;
-
+	if (!response.audio_id) return response;
+	const missing = segments.filter((s) => !s.error && invalidTimings(s));
+	if (!missing.length) return response;
+	// Les numéros de requête sont uniques, y compris pour les versets répétés.
+	const sent = missing.map((s, i) => ({ ...s, segment: i + 1, words: [] }));
 	try {
-		let mfaSource: 'session' | 'direct';
-		let mfaResponse: SegmentationResponse;
-		if (response.audio_id) {
-			try {
-				mfaSource = 'session';
-				mfaResponse = await getSegmentationMfaTimestampsSession(response.audio_id, segments);
-			} catch (error) {
-				console.warn(
-					'[AutoSegmentation] MFA session enrichment failed, falling back to direct MFA:',
-					error
-				);
-				if (isCurrent && !isCurrent()) return response;
-				mfaSource = 'direct';
-				mfaResponse = await getSegmentationMfaTimestampsDirect(
-					segments,
-					window,
-					audioLaneIndex,
-					riwayah,
-					source
-				);
-			}
-		} else {
-			if (isCurrent && !isCurrent()) return response;
-			mfaSource = 'direct';
-			mfaResponse = await getSegmentationMfaTimestampsDirect(
-				segments,
-				window,
-				audioLaneIndex,
-				riwayah,
-				source
-			);
-		}
-
-		const mfaSegments = normalizeMfaSegments(mfaResponse.segments ?? [], segments);
+		const result = await getSegmentationMfaTimestampsSession(response.audio_id, sent);
+		const received = normalizeMfaSegments(
+			result.segments?.filter((s) => Number.isInteger(s.segment)),
+			sent
+		);
 		const verseLoads = new Map<string, ReturnType<typeof Quran.getVerse>>();
-		for (const segment of mfaSegments) {
+		for (const segment of received) {
 			for (const word of segment.words ?? []) {
 				if (word.word?.trim() && !parseVerseRef(word.word.trim())) continue;
 				const ref = parseVerseRef(word.location);
@@ -150,70 +58,26 @@ export async function enrichSegmentationResponseWithWordTimestamps(
 				word.word = verse?.words[ref.word - 1]?.arabic ?? word.word;
 			}
 		}
-		console.log('[AutoSegmentation] MFA timings payload:', {
-			source: mfaSource,
-			audioId: response.audio_id ?? mfaResponse.audio_id ?? null,
-			segments: mfaSegments.map((segment) => ({
-				segment: segment.segment,
-				refFrom: segment.ref_from ?? null,
-				refTo: segment.ref_to ?? null,
-				words: (segment.words ?? []).map((word) => ({
-					location: word.location,
-					start: word.start,
-					end: word.end,
-					word: word.word ?? null
-				}))
-			}))
+
+		const byId = new Map<number, SegmentationSegment | null>();
+		for (const s of received) if (s.segment) byId.set(s.segment, byId.has(s.segment) ? null : s);
+		const updates = new Map<SegmentationSegment, SegmentationSegment>();
+		missing.forEach((s, i) => {
+			const candidate = byId.get(i + 1);
+			if (
+				!candidate ||
+				candidate.error ||
+				candidate.ref_from !== (s.ref_from ?? '') ||
+				candidate.ref_to !== (s.ref_to ?? '') ||
+				candidate.time_from !== s.time_from ||
+				candidate.time_to !== s.time_to ||
+				invalidTimings(candidate)
+			)
+				return;
+			updates.set(s, { ...s, words: candidate.words });
 		});
-		if (mfaSegments.length === 0) {
-			console.warn('[AutoSegmentation] MFA enrichment returned no segments.', {
-				source: mfaSource,
-				audioId: response.audio_id ?? mfaResponse.audio_id ?? null
-			});
-			return response;
-		}
-
-		const mfaBySegment = new Map<number, SegmentationSegment>();
-		for (const segment of mfaSegments) {
-			if (segment.segment !== undefined) {
-				mfaBySegment.set(segment.segment, segment);
-			}
-		}
-
-		const enrichedResponse = {
-			...response,
-			audio_id: response.audio_id ?? mfaResponse.audio_id,
-			segments: segments.map((segment, index) => {
-				const segmentIndex = segment.segment;
-				const mfaSegmentByIndex = mfaSegments[index];
-				const mfaSegment =
-					mfaSegmentByIndex ??
-					(segmentIndex !== undefined ? mfaBySegment.get(segmentIndex) : undefined);
-				if (!mfaSegment) return segment;
-				return {
-					...segment,
-					words: mfaSegment.words ?? segment.words ?? []
-				};
-			})
-		};
-
-		const segmentsWithoutWords = (enrichedResponse.segments ?? [])
-			.filter((segment) => (segment.words?.length ?? 0) === 0)
-			.map((segment) => ({
-				segment: segment.segment,
-				refFrom: segment.ref_from ?? null,
-				refTo: segment.ref_to ?? null
-			}));
-		if (segmentsWithoutWords.length > 0) {
-			console.warn('[AutoSegmentation] Some segments still have no MFA word timestamps.', {
-				source: mfaSource,
-				segmentsWithoutWords
-			});
-		}
-
-		return enrichedResponse;
+		return { ...response, segments: segments.map((s) => updates.get(s) ?? s) };
 	} catch (error) {
-		console.warn('[AutoSegmentation] Failed to enrich segmentation with MFA timestamps:', error);
-		return response;
+		return { ...response, warning: [response.warning, String(error)].filter(Boolean).join(' · ') };
 	}
 }

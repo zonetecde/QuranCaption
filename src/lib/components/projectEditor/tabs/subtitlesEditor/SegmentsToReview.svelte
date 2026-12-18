@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { startReview } from './guidedReview';
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,
@@ -68,45 +69,10 @@
 		).length
 	);
 
-	/**
-	 * Déplace le curseur de la timeline sur un sous-titre donné.
-	 *
-	 * @param {SubtitleClip} clip Sous-titre cible.
-	 */
-	function moveCursorToSubtitle(clip: SubtitleClip | PredefinedSubtitleClip): void {
-		globalState.getTimelineState.cursorPosition = clip.startTime;
-		globalState.getTimelineState.movePreviewTo = clip.startTime;
-		globalState.getVideoPreviewState.scrollTimelineToCursor();
-	}
-
-	// Navigation vers le prochain segment à review
+	/** Ouvre la vérification guidée dans l’éditeur. @returns {void} */
 	function goToNextSegmentToReview() {
-		const clips = (globalState.getRecitationTrack?.clips || [])
-			.filter(
-				(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
-					(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
-					isClipPendingVerification(clip)
-			)
-			.sort((a, b) => a.startTime - b.startTime);
-		// Trouve le premier segment à review (trié par startTime)
-		if (clips.length === 0) return;
-
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const nextSegment =
-			clips.find((clip) => clip.startTime > cursorPosition) ??
-			clips.find((clip) => clip.startTime <= cursorPosition && clip.endTime >= cursorPosition) ??
-			clips[0];
-
-		if (nextSegment) {
-			// Déplace le curseur de la timeline au début du segment
-			moveCursorToSubtitle(nextSegment);
-			onNavigate?.();
-
-			// On ignore la vérification automatique pour ce saut explicite vers le prochain segment
-			setTimeout(() => {
-				nextSegment.hasBeenVerified = false;
-			}, 0);
-		}
+		startReview();
+		onNavigate?.();
 	}
 </script>
 

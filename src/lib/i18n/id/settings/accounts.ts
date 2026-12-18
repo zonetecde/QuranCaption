@@ -10,12 +10,11 @@ export default {
 	waitingForLogin: 'Menunggu login...',
 	huggingFaceAccount: 'Akun Hugging Face',
 	huggingFaceQuotaDescription:
-		'Berikan token dari akun Hugging Face gratis Anda untuk menambah kuota GPU harian.',
+		'Opsional. Hubungkan akun gratis Anda untuk meningkatkan kuota GPU harian.',
 	huggingFaceTokenPlaceholder: 'hf_...',
 	huggingFaceConfigured: 'Token dikonfigurasi',
 	huggingFaceNotConfigured: 'Token belum dikonfigurasi',
-	huggingFaceConnectedBadge: 'HF terhubung',
-	huggingFaceConfigureBadge: 'Tambahkan token HF',
+	huggingFaceConfigureBadge: 'Hubungkan',
 	huggingFaceInvalidToken: 'Token ini tidak valid atau telah dicabut.',
 	huggingFaceInvalidTokenFallback:
 		'Token Hugging Face Anda tidak valid atau telah dicabut. Buat token baru dan perbarui di pengaturan. Segmentasi akan dilanjutkan tanpa token ini.',

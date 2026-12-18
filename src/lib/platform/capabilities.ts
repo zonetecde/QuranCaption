@@ -7,7 +7,7 @@ export const capabilities = {
 	mediaTools: isAndroid ? 'native' : isWindows ? 'managed' : 'bundled',
 	windowControls: !isAndroid,
 	fileDrop: !isAndroid,
-	localSegmentation: !isAndroid,
+	localSegmentation: isWindows || isAndroid,
 	desktopFileManager: !isAndroid,
 	youtubeDownload: !isAndroid,
 	discord: !isAndroid,

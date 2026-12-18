@@ -70,6 +70,50 @@ describe('Subtitles editor workflow', () => {
 		resetSubtitlesEditorProjectFixture();
 	});
 
+	test('keeps skipped passages yellow until an explicit review and supports resuming', async () => {
+		const { clips, workspace } = createRenderedFixture();
+		clips[0].needsReview = true;
+		clips[1].needsCoverageReview = true;
+		await tick();
+		await workspace.getByRole('button', { name: /Review now/ }).click();
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[0]);
+		await workspace.getByRole('button', { name: 'Skip' }).click();
+		expect(globalState.getTimelineState.cursorPosition).toBe(1000);
+		expect(clips[0].hasBeenVerified).not.toBe(true);
+		await workspace.getByRole('button', { name: 'Later' }).click();
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
+		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
+		expect(clips[0].hasBeenVerified).toBe(true);
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
+	});
+
+	test('loops a guided passage and submits the edited word range before moving on', async () => {
+		const { clips, spies } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
+		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });
+		await waitForEditorReady(workspace, 1);
+		const video = globalState.getVideoPreviewState;
+		vi.spyOn(video, 'togglePlayPause').mockImplementation(() => {
+			video.isPlaying = !video.isPlaying;
+		});
+		clips[0].needsReview = true;
+		clips[1].needsCoverageReview = true;
+		await tick();
+		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await workspace.getByRole('button', { name: /Loop passage/ }).click();
+		expect(video.isPlaying).toBe(true);
+		globalState.getTimelineState.cursorPosition = clips[0].endTime;
+		await tick();
+		expect(globalState.getTimelineState.cursorPosition).toBe(clips[0].startTime);
+		await workspace.getByRole('button', { name: /Loop passage/ }).click();
+		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
+		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
+		await vi.waitFor(() =>
+			expect(spies.editSubtitle).toHaveBeenCalledWith(clips[0], expect.anything(), 0, 2, 1)
+		);
+		expect(globalState.getSubtitlesEditorState.editSubtitle?.id).toBe(clips[1].id);
+	});
+
 	test('keeps the selection and advances a pending split across compact and desktop controls', async () => {
 		const { clips, spies } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
 		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });
@@ -113,7 +157,7 @@ describe('Subtitles editor workflow', () => {
 		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();
 		await workspace.getByRole('button', { name: 'Select All Words' }).click();
 		expect([editor.startWordIndex, editor.endWordIndex]).toEqual([0, 1]);
-		await workspace.getByRole('button', { name: 'Mark subtitle start' }).click();
+		await workspace.getByRole('button', { name: 'Start of next subtitle' }).click();
 		expect(editor.markedSubtitleStart).toBe(4000);
 		globalState.getTimelineState.cursorPosition = 4500;
 		await workspace.getByRole('button', { name: 'Add Subtitle', exact: true }).click();

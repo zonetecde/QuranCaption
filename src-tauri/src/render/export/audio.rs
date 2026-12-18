@@ -102,11 +102,11 @@ fn audio_spans<'a>(media: &'a media::ProjectMedia, ranges: &[Range]) -> Vec<Audi
 pub(super) fn mix(
     path: PathBuf,
     media: &media::ProjectMedia,
-    out: &Output,
+    ranges: &[Range],
     total_us: u64,
     job: &Job,
 ) -> Result<Option<Temp>, String> {
-    let spans = audio_spans(media, &out.ranges);
+    let spans = audio_spans(media, ranges);
     if spans.is_empty() {
         return Ok(None);
     }

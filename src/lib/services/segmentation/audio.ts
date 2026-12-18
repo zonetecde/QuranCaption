@@ -1,3 +1,4 @@
+import { nativeMedia } from '$lib/render/nativeProject';
 import { sourceMs, timelineMs, toMs, toSeconds, durationMs } from '$lib/core/time';
 import { capabilities } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
@@ -6,8 +7,7 @@ import { TrackType } from '$lib/classes/enums';
 import type {
 	AutoSegmentationAudioClip,
 	AutoSegmentationAudioInfo,
-	LocalSegmentationStatus,
-	SegmentationMode
+	LocalSegmentationStatus
 } from './types';
 import { normalizeSegmentationRiwayah } from './riwayah';
 import { getTimelineClipLayout } from '$lib/core/timelineClipLayout';
@@ -138,79 +138,31 @@ export function getAutoSegmentationAudioDurationS(
 	return toSeconds(durationMs(totalMs));
 }
 
-/**
- * Vérifie si la segmentation locale est disponible et prête.
- *
- * @param {string} [hfToken] Token Hugging Face optionnel.
- * @returns {Promise<LocalSegmentationStatus>} Statut détaillé des moteurs locaux.
+/** Projette les pistes audibles sur l’horloge de l’export.
+ * @param {Project} project Projet à analyser.
+ * @param {number} [trackId] Piste isolée, ou toutes les pistes audibles.
+ * @returns {object} Sources du mixage, sans média visuel.
  */
-export async function checkLocalSegmentationStatus(
-	hfToken?: string
-): Promise<LocalSegmentationStatus> {
-	try {
-		const result = await invoke('check_local_segmentation_ready', {
-			hfToken: hfToken && hfToken.trim().length > 0 ? hfToken : undefined
-		});
-		return result as LocalSegmentationStatus;
-	} catch (error) {
-		console.error('Failed to check local segmentation status:', error);
-		return {
-			ready: false,
-			pythonInstalled: false,
-			packagesInstalled: false,
-			message: 'Failed to check local segmentation status',
-			engines: {
-				legacy: {
-					ready: false,
-					venvExists: false,
-					packagesInstalled: false,
-					usable: false,
-					message: 'Status check failed'
-				},
-				multi: {
-					ready: false,
-					venvExists: false,
-					packagesInstalled: false,
-					usable: false,
-					tokenRequired: true,
-					tokenProvided: false,
-					message: 'Status check failed'
-				}
-			}
-		};
-	}
+export function recitationPlan(project: Project, trackId?: number) {
+	const media = nativeMedia(project);
+	const tracks = project.content.timeline.tracks.filter(
+		(t) => t.type === TrackType.Audio && !t.hidden
+	);
+	const audios = media.audios.filter(
+		(c) => trackId === undefined || tracks[c.track]?.id === trackId
+	);
+	return { ...media, videos: [], transitions: [], audios };
 }
 
-/**
- * Installe les dépendances pour la segmentation locale.
- *
- * @param {'legacy' | 'multi' | 'quran_word_timing'} engine Moteur cible.
- * @param {string} [hfToken] Token Hugging Face optionnel.
- * @returns {Promise<void>}
+/** Vérifie et reprend la préparation locale si nécessaire.
+ * @returns {Promise<LocalSegmentationStatus>} Disponibilité du moteur.
  */
-export async function installLocalSegmentationDeps(
-	engine: 'legacy' | 'multi' | 'quran_word_timing',
-	hfToken?: string
-): Promise<void> {
+export async function checkLocalSegmentationStatus(): Promise<LocalSegmentationStatus> {
+	if (!capabilities.localSegmentation) return { ready: false };
 	try {
-		await invoke('install_local_segmentation_deps', {
-			engine,
-			hfToken: hfToken && hfToken.trim().length > 0 ? hfToken : undefined
-		});
-	} catch (error) {
-		console.error('Failed to install local segmentation deps:', error);
-		throw error;
+		await invoke('prepare_recitation_engine');
+		return { ready: true };
+	} catch {
+		return { ready: false };
 	}
-}
-
-/**
- * Récupère le mode de segmentation préféré.
- * Retourne 'local' si prêt, sinon 'api'.
- *
- * @returns {Promise<SegmentationMode>} Mode de segmentation préféré.
- */
-export async function getPreferredSegmentationMode(): Promise<SegmentationMode> {
-	if (!capabilities.localSegmentation) return 'api';
-	const status = await checkLocalSegmentationStatus();
-	return status.ready ? 'local' : 'api';
 }

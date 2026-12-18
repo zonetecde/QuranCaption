@@ -18,7 +18,6 @@ export default {
 	autoSegmentButton: 'Segmentation automatique de l’audio en versets coraniques',
 	subtitlesEditorWalkthrough: 'Visite guidée de l’éditeur de sous-titres',
 	latestChangelog: 'Dernier journal des modifications',
-	loadingChangelog: 'Chargement des dernières mises à jour de Quran Multi-Aligner...',
 	noChangelogEntries: 'Aucune entrée récente du journal des modifications trouvée.',
 	cannotLoadChangelog: 'Impossible de charger le dernier journal des modifications pour le moment.',
 	videoEditorLabel: 'Éditeur vidéo'

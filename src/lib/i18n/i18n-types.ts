@@ -92,10 +92,6 @@ type RootTranslation = {
 		 */
 		latestChangelog: string;
 		/**
-		 * L​o​a​d​i​n​g​ ​l​a​t​e​s​t​ ​Q​u​r​a​n​ ​M​u​l​t​i​-​A​l​i​g​n​e​r​ ​u​p​d​a​t​e​s​.​.​.
-		 */
-		loadingChangelog: string;
-		/**
 		 * N​o​ ​r​e​c​e​n​t​ ​c​h​a​n​g​e​l​o​g​ ​e​n​t​r​i​e​s​ ​w​e​r​e​ ​f​o​u​n​d​.
 		 */
 		noChangelogEntries: string;
@@ -2280,14 +2276,6 @@ type RootTranslation = {
 		 */
 		readyToUse: string;
 		/**
-		 * L​e​g​a​c​y​ ​W​h​i​s​p​e​r​ ​l​o​c​a​l​ ​p​a​c​k​a​g​e​s
-		 */
-		legacyWhisper: string;
-		/**
-		 * P​r​i​v​a​t​e​ ​L​o​c​a​l​ ​Q​u​r​a​n​i​c​ ​U​n​i​v​e​r​s​a​l​ ​A​l​i​g​n​e​r​ ​p​a​c​k​a​g​e​s
-		 */
-		privateQuranicAligner: string;
-		/**
 		 * A​u​d​i​o​ ​d​e​t​e​c​t​e​d
 		 */
 		audioDetected: string;
@@ -2585,110 +2573,148 @@ type RootTranslation = {
 		 * @param {unknown} speech
 		 */
 		timingDetails: RequiredParams<'padding' | 'silence' | 'speech'>;
-		/**
-		 * P​r​e​p​a​r​e​ ​t​h​i​s​ ​m​e​t​h​o​d
-		 */
-		prepareMethod: string;
-		/**
-		 * N​o​ ​l​o​c​a​l​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​i​s​ ​r​e​q​u​i​r​e​d​.
-		 */
-		prepareMethodCloudDesc: string;
-		/**
-		 * I​n​s​t​a​l​l​ ​t​h​e​ ​r​e​q​u​i​r​e​d​ ​l​o​c​a​l​ ​p​a​c​k​a​g​e​s​ ​a​n​d​ ​c​o​n​f​i​g​u​r​e​ ​y​o​u​r​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​t​o​k​e​n​.
-		 */
-		prepareMethodLocalV2Desc: string;
-		/**
-		 * I​n​s​t​a​l​l​ ​t​h​e​ ​l​e​g​a​c​y​ ​l​o​c​a​l​ ​d​e​p​e​n​d​e​n​c​i​e​s​.
-		 */
-		prepareMethodLegacyDesc: string;
-		/**
-		 * T​h​i​s​ ​m​e​t​h​o​d​ ​r​u​n​s​ ​r​e​m​o​t​e​l​y​ ​a​n​d​ ​d​o​e​s​ ​n​o​t​ ​n​e​e​d​ ​l​o​c​a​l​ ​P​y​t​h​o​n​ ​p​a​c​k​a​g​e​s​.
-		 */
-		cloudMethodDescription: string;
-		/**
-		 * L​o​c​a​l​ ​m​o​d​e​l​ ​d​o​w​n​l​o​a​d​ ​t​o​k​e​n
-		 */
-		huggingFaceTokenLabel: string;
-		/**
-		 * R​e​q​u​i​r​e​d​ ​f​o​r​ ​t​h​e​ ​p​r​i​v​a​t​e​ ​l​o​c​a​l​ ​Q​u​r​a​n​i​c​ ​U​n​i​v​e​r​s​a​l​ ​A​l​i​g​n​e​r​ ​m​o​d​e​l​s​.
-		 */
-		hfTokenRequiredHint: string;
-		/**
-		 * U​p​d​a​t​e​ ​t​o​k​e​n
-		 */
-		updateToken: string;
-		/**
-		 * S​e​t​ ​t​o​k​e​n
-		 */
-		setToken: string;
-		/**
-		 * C​l​e​a​r​ ​t​o​k​e​n
-		 */
-		clearToken: string;
-		/**
-		 * R​e​q​u​i​r​e​d​ ​l​o​c​a​l​ ​p​a​c​k​a​g​e​s
-		 */
-		requiredLocalPackages: string;
-		/**
-		 * C​h​e​c​k​i​n​g​ ​l​o​c​a​l​ ​e​n​g​i​n​e​s​ ​i​n​ ​b​a​c​k​g​r​o​u​n​d​.​.​.
-		 */
-		checkingLocalEngines: string;
-		/**
-		 * C​h​o​o​s​e​ ​a​ ​m​e​t​h​o​d
-		 */
-		chooseMethodLabel: string;
-		/**
-		 * P​i​c​k​ ​t​h​e​ ​s​i​m​p​l​e​s​t​ ​m​e​t​h​o​d​ ​f​o​r​ ​y​o​u​r​ ​s​i​t​u​a​t​i​o​n​.​ ​Y​o​u​ ​c​a​n​ ​s​t​i​l​l​ ​c​h​a​n​g​e​ ​a​d​v​a​n​c​e​d​ ​o​p​t​i​o​n​s​ ​l​a​t​e​r​.
-		 */
-		chooseMethodDesc: string;
-		/**
-		 * Q​u​r​a​n​i​c​ ​U​n​i​v​e​r​s​a​l​ ​A​l​i​g​n​e​r
-		 */
-		quranicUniversalAlignerLabel: string;
-		/**
-		 * B​e​s​t​ ​o​v​e​r​a​l​l​ ​q​u​a​l​i​t​y​ ​a​n​d​ ​e​a​s​i​e​s​t​ ​s​e​t​u​p
-		 */
-		bestOverallQuality: string;
-		/**
-		 * U​s​e​s​ ​t​h​e​ ​o​f​f​i​c​i​a​l​ ​Q​u​r​a​n​i​c​ ​U​n​i​v​e​r​s​a​l​ ​A​l​i​g​n​e​r​ ​r​e​m​o​t​e​l​y​.​ ​R​e​c​o​m​m​e​n​d​e​d​ ​f​o​r​ ​m​o​s​t​ ​u​s​e​r​s​.
-		 */
-		usesOfficialRemote: string;
-		/**
-		 * P​r​i​v​a​t​e​ ​L​o​c​a​l​ ​Q​u​r​a​n​i​c​ ​U​n​i​v​e​r​s​a​l​ ​A​l​i​g​n​e​r
-		 */
-		privateLocalQuranicAlignerLabel: string;
-		/**
-		 * B​e​s​t​ ​l​o​c​a​l​ ​a​c​c​u​r​a​c​y
-		 */
-		bestLocalAccuracy: string;
-		/**
-		 * R​u​n​s​ ​o​n​ ​y​o​u​r​ ​m​a​c​h​i​n​e​ ​w​i​t​h​ ​t​h​e​ ​p​r​i​v​a​t​e​ ​l​o​c​a​l​ ​Q​u​r​a​n​i​c​ ​U​n​i​v​e​r​s​a​l​ ​A​l​i​g​n​e​r​ ​s​t​a​c​k​.​ ​R​e​q​u​i​r​e​s​ ​P​y​t​h​o​n​ ​s​e​t​u​p​ ​a​n​d​ ​a​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​t​o​k​e​n​.
-		 */
-		privateLocalQuranicAlignerDetail: string;
-		/**
-		 * Q​u​r​a​n​ ​K​a​r​i​m​ ​w​o​r​d​s​ ​a​l​i​g​n​m​e​n​t
-		 */
-		quranwordtimingLabel: string;
-		/**
-		 * A​y​a​h​s​ ​A​l​i​g​n​e​r​ ​-​ ​N​o​ ​I​n​t​e​r​n​e​t​ ​R​e​q​u​i​r​e​d
-		 */
-		quranwordtimingDesc: string;
-		/**
-		 * O​f​f​l​i​n​e​ ​Q​u​r​a​n​i​c​ ​s​p​e​e​c​h​ ​r​e​c​o​g​n​i​t​i​o​n​ ​a​n​d​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​ ​a​l​i​g​n​m​e​n​t​.
-		 */
-		quranwordtimingDetail: string;
-		/**
-		 * O​n​e​-​t​i​m​e​ ​d​o​w​n​l​o​a​d​:​ ​~​1​5​0​ ​M​B​ ​(​~​7​5​ ​M​B​ ​p​a​c​k​a​g​e​s​ ​+​ ​~​7​4​ ​M​B​ ​m​o​d​e​l​s​)​.​ ​O​p​e​r​a​t​e​s​ ​c​o​m​p​l​e​t​e​l​y​ ​o​f​f​l​i​n​e​ ​a​f​t​e​r​w​a​r​d​s​.
-		 */
-		quranwordtimingDownloadSizeHint: string;
-		/**
-		 * O​f​f​l​i​n​e
-		 */
-		offlineLabel: string;
-		/**
-		 * A​d​v​a​n​c​e​d
-		 */
-		advancedLabel: string;
+		recitationAI: {
+			/**
+			 * S​e​t​u​p
+			 */
+			config: string;
+			/**
+			 * A​n​a​l​y​s​i​s
+			 */
+			analysis: string;
+			/**
+			 * S​u​m​m​a​r​y
+			 */
+			summary: string;
+			/**
+			 * A​l​l​ ​A​u​d​i​o​ ​T​r​a​c​k​s
+			 */
+			tracks: string;
+			/**
+			 * W​h​e​r​e​ ​s​h​o​u​l​d​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​ ​b​e​ ​a​n​a​l​y​s​e​d​?
+			 */
+			where: string;
+			/**
+			 * C​l​o​u​d
+			 */
+			cloud: string;
+			/**
+			 * O​n​ ​d​e​v​i​c​e
+			 */
+			local: string;
+			/**
+			 * A​u​d​i​o​ ​s​t​a​y​s​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​,​ ​i​n​c​l​u​d​i​n​g​ ​d​u​r​i​n​g​ ​c​o​r​r​e​c​t​i​o​n​s​.
+			 */
+			private: string;
+			/**
+			 * O​n​e​ ​m​i​x​ ​o​f​ ​t​h​e​ ​a​u​d​i​b​l​e​ ​c​l​i​p​s​ ​i​s​ ​s​e​n​t​ ​t​o​ ​Q​U​D​ ​v​i​a​ ​H​u​g​g​i​n​g​ ​F​a​c​e​.​ ​G​P​U​ ​q​u​o​t​a​ ​e​x​h​a​u​s​t​i​o​n​ ​m​a​y​ ​s​w​i​t​c​h​ ​p​r​o​c​e​s​s​i​n​g​ ​t​o​ ​C​P​U​.
+			 */
+			upload: string;
+			/**
+			 * P​r​e​p​a​r​i​n​g​ ​o​f​f​l​i​n​e​ ​r​e​s​o​u​r​c​e​s
+			 */
+			prepare: string;
+			/**
+			 * A​v​a​i​l​a​b​l​e​ ​o​n​ ​W​i​n​d​o​w​s​ ​x​6​4​ ​o​r​ ​A​n​d​r​o​i​d​ ​w​i​t​h​ ​t​h​e​ ​P​l​a​y​ ​m​o​d​u​l​e​ ​f​o​r​ ​H​a​f​s
+			 */
+			limited: string;
+			/**
+			 * A​d​v​a​n​c​e​d​ ​o​p​t​i​o​n​s
+			 */
+			advanced: string;
+			/**
+			 * L​e​a​d​i​n​g​ ​m​a​r​g​i​n​ ​(​m​s​)
+			 */
+			before: string;
+			/**
+			 * T​r​a​i​l​i​n​g​ ​m​a​r​g​i​n​ ​(​m​s​)
+			 */
+			after: string;
+			/**
+			 * R​e​t​i​m​e​ ​e​x​i​s​t​i​n​g​ ​s​u​b​t​i​t​l​e​s​ ​a​n​d​ ​k​e​e​p​ ​t​r​a​n​s​l​a​t​i​o​n​s
+			 */
+			align: string;
+			/**
+			 * R​e​p​l​a​c​e​ ​s​u​b​t​i​t​l​e​s​ ​a​n​d​ ​t​h​e​i​r​ ​t​r​a​n​s​l​a​t​i​o​n​s
+			 */
+			replace: string;
+			/**
+			 * A​p​p​e​n​d​ ​s​u​b​t​i​t​l​e​s
+			 */
+			append: string;
+			/**
+			 * A​p​p​l​y​ ​a​n​d​ ​c​l​o​s​e
+			 */
+			accept: string;
+			/**
+			 * A​p​p​l​y​ ​a​n​d​ ​r​e​v​i​e​w
+			 */
+			review: string;
+			/**
+			 * R​e​v​i​e​w​ ​n​o​w
+			 */
+			resume: string;
+			/**
+			 * L​a​t​e​r
+			 */
+			later: string;
+			/**
+			 * S​k​i​p
+			 */
+			skip: string;
+			/**
+			 * C​o​n​f​i​r​m​ ​a​n​d​ ​c​o​n​t​i​n​u​e
+			 */
+			confirm: string;
+			/**
+			 * L​o​o​p​ ​p​a​s​s​a​g​e
+			 */
+			loop: string;
+			/**
+			 * U​n​m​a​t​c​h​e​d​ ​a​u​d​i​o​,​ ​e​x​c​l​u​d​e​d​ ​f​r​o​m​ ​s​u​b​t​i​t​l​e​s
+			 */
+			rejected: string;
+			/**
+			 * L​o​c​a​l​ ​l​i​c​e​n​c​e​ ​r​e​s​t​r​i​c​t​s​ ​r​e​v​e​n​u​e​ ​f​r​o​m​ ​o​u​t​p​u​t​s​.
+			 */
+			notice: string;
+			/**
+			 * W​a​i​t​i​n​g​ ​f​o​r​ ​a​ ​p​r​o​c​e​s​s​o​r
+			 */
+			queue: string;
+			/**
+			 * S​e​n​d​i​n​g​ ​m​i​x
+			 */
+			sending: string;
+			/**
+			 * D​e​t​e​c​t​i​n​g​ ​p​a​u​s​e​s
+			 */
+			detect: string;
+			/**
+			 * I​d​e​n​t​i​f​y​i​n​g​ ​v​e​r​s​e​s
+			 */
+			match: string;
+			/**
+			 * A​l​i​g​n​i​n​g​ ​w​o​r​d​s
+			 */
+			timing: string;
+			/**
+			 * C​h​e​c​k​i​n​g​ ​s​u​b​t​i​t​l​e​s
+			 */
+			check: string;
+			/**
+			 * M​u​t​e​d​ ​t​r​a​c​k​s​ ​e​x​c​l​u​d​e​d
+			 */
+			muted: string;
+			/**
+			 * M​a​x​i​m​u​m​ ​w​o​r​d​s​ ​p​e​r​ ​s​u​b​t​i​t​l​e
+			 */
+			split: string;
+			/**
+			 * R​e​s​p​e​c​t​ ​s​t​o​p​ ​s​i​g​n​s
+			 */
+			stop: string;
+		};
 		/**
 		 * I​m​p​o​r​t​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​J​S​O​N
 		 */
@@ -2698,18 +2724,6 @@ type RootTranslation = {
 		 */
 		importMultiAlignerJson: string;
 		/**
-		 * P​a​s​t​e​ ​o​r​ ​d​r​o​p​ ​a​ ​J​S​O​N​ ​e​x​p​o​r​t​ ​g​e​n​e​r​a​t​e​d​ ​o​u​t​s​i​d​e​ ​t​h​e​ ​a​p​p​,​ ​t​h​e​n​ ​a​p​p​l​y​ ​i​t​ ​d​i​r​e​c​t​l​y​ ​t​o​ ​y​o​u​r​ ​t​i​m​e​l​i​n​e​.
-		 */
-		importMultiAlignerJsonDesc: string;
-		/**
-		 * Q​u​r​a​n​ ​M​u​l​t​i​-​A​l​i​g​n​e​r​ ​e​x​p​o​r​t
-		 */
-		quranMultiAlignerExport: string;
-		/**
-		 * O​p​e​n​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​S​p​a​c​e
-		 */
-		openHuggingFaceSpace: string;
-		/**
 		 * D​r​a​g​ ​a​n​d​ ​d​r​o​p​ ​y​o​u​r​ ​`​.​j​s​o​n​`​ ​f​i​l​e​ ​i​n​ ​t​h​e​ ​a​p​p​ ​w​i​n​d​o​w
 		 */
 		dragAndDropJsonFile: string;
@@ -2718,25 +2732,9 @@ type RootTranslation = {
 		 */
 		browseJsonFile: string;
 		/**
-		 * L​o​a​d​e​d​ ​f​i​l​e
-		 */
-		loadedFileLabel: string;
-		/**
-		 * R​a​w​ ​J​S​O​N​ ​c​o​n​t​e​n​t
-		 */
-		rawJsonContentLabel: string;
-		/**
 		 * P​a​s​t​e​ ​J​S​O​N​ ​e​x​p​o​r​t​ ​c​o​n​t​e​n​t​ ​h​e​r​e
 		 */
 		pasteJsonContentPlaceholder: string;
-		/**
-		 * T​h​i​s​ ​m​e​t​h​o​d​ ​r​e​q​u​i​r​e​s​ ​a​ ​v​a​l​i​d​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​t​o​k​e​n​ ​b​e​f​o​r​e​ ​i​t​ ​c​a​n​ ​r​u​n​.
-		 */
-		tokenRequiredHint: string;
-		/**
-		 * L​e​g​a​c​y​ ​V​1​ ​i​s​ ​a​n​ ​o​l​d​e​r​ ​f​a​l​l​b​a​c​k​ ​p​i​p​e​l​i​n​e​ ​w​i​t​h​ ​l​o​w​e​r​ ​a​l​i​g​n​m​e​n​t​ ​q​u​a​l​i​t​y​.
-		 */
-		legacyV1ReviewHint: string;
 		/**
 		 * N​o​ ​a​u​d​i​o​ ​c​l​i​p​ ​w​a​s​ ​d​e​t​e​c​t​e​d​ ​i​n​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​t​i​m​e​l​i​n​e​.
 		 */
@@ -6724,7 +6722,7 @@ type RootTranslation = {
 		 */
 		huggingFaceAccount: string;
 		/**
-		 * P​r​o​v​i​d​e​ ​a​ ​t​o​k​e​n​ ​f​r​o​m​ ​y​o​u​r​ ​f​r​e​e​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​a​c​c​o​u​n​t​ ​f​o​r​ ​i​n​c​r​e​a​s​e​d​ ​d​a​i​l​y​ ​G​P​U​ ​q​u​o​t​a​.
+		 * O​p​t​i​o​n​a​l​.​ ​C​o​n​n​e​c​t​ ​y​o​u​r​ ​f​r​e​e​ ​a​c​c​o​u​n​t​ ​t​o​ ​i​n​c​r​e​a​s​e​ ​y​o​u​r​ ​d​a​i​l​y​ ​G​P​U​ ​q​u​o​t​a​.
 		 */
 		huggingFaceQuotaDescription: string;
 		/**
@@ -6740,11 +6738,7 @@ type RootTranslation = {
 		 */
 		huggingFaceNotConfigured: string;
 		/**
-		 * H​F​ ​c​o​n​n​e​c​t​e​d
-		 */
-		huggingFaceConnectedBadge: string;
-		/**
-		 * A​d​d​ ​H​F​ ​t​o​k​e​n
+		 * C​o​n​n​e​c​t
 		 */
 		huggingFaceConfigureBadge: string;
 		/**
@@ -6981,13 +6975,13 @@ type RootTranslation = {
 			 */
 			offline: string;
 			/**
-			 * Q​P​C​ ​V​2​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​Y​o​u​ ​c​a​n​ ​c​o​n​t​i​n​u​e​ ​w​i​t​h​ ​H​a​f​s​ ​a​n​d​ ​d​o​w​n​l​o​a​d​ ​t​h​e​ ​f​o​n​t​ ​l​a​t​e​r​.
+			 * T​h​e​ ​M​a​d​i​n​a​h​ ​M​u​s​h​a​f​ ​f​o​n​t​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​Y​o​u​ ​c​a​n​ ​c​o​n​t​i​n​u​e​ ​w​i​t​h​ ​H​a​f​s​ ​a​n​d​ ​d​o​w​n​l​o​a​d​ ​t​h​e​ ​f​o​n​t​ ​l​a​t​e​r​.
 			 */
 			hafsFallback: string;
 			/**
-			 * I​n​s​t​a​l​l​ ​F​F​m​p​e​g​ ​a​n​d​ ​F​F​p​r​o​b​e​ ​t​o​ ​c​r​e​a​t​e​ ​o​r​ ​o​p​e​n​ ​a​ ​p​r​o​j​e​c​t​.
+			 * M​a​d​i​n​a​h​ ​M​u​s​h​a​f​ ​f​o​n​t
 			 */
-			requiredTools: string;
+			mushafFont: string;
 			/**
 			 * T​h​e​ ​b​u​n​d​l​e​d​ ​F​F​m​p​e​g​ ​o​r​ ​F​F​p​r​o​b​e​ ​c​o​u​l​d​ ​n​o​t​ ​s​t​a​r​t​.​ ​R​e​i​n​s​t​a​l​l​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​o​r​ ​i​n​s​t​a​l​l​ ​b​o​t​h​ ​t​o​o​l​s​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
 			 */
@@ -14798,10 +14792,6 @@ export type TranslationFunctions = {
 		 */
 		latestChangelog: () => LocalizedString;
 		/**
-		 * Loading latest Quran Multi-Aligner updates...
-		 */
-		loadingChangelog: () => LocalizedString;
-		/**
 		 * No recent changelog entries were found.
 		 */
 		noChangelogEntries: () => LocalizedString;
@@ -16940,14 +16930,6 @@ export type TranslationFunctions = {
 		 */
 		readyToUse: () => LocalizedString;
 		/**
-		 * Legacy Whisper local packages
-		 */
-		legacyWhisper: () => LocalizedString;
-		/**
-		 * Private Local Quranic Universal Aligner packages
-		 */
-		privateQuranicAligner: () => LocalizedString;
-		/**
 		 * Audio detected
 		 */
 		audioDetected: () => LocalizedString;
@@ -17239,110 +17221,148 @@ export type TranslationFunctions = {
 			silence: unknown;
 			speech: unknown;
 		}) => LocalizedString;
-		/**
-		 * Prepare this method
-		 */
-		prepareMethod: () => LocalizedString;
-		/**
-		 * No local installation is required.
-		 */
-		prepareMethodCloudDesc: () => LocalizedString;
-		/**
-		 * Install the required local packages and configure your Hugging Face token.
-		 */
-		prepareMethodLocalV2Desc: () => LocalizedString;
-		/**
-		 * Install the legacy local dependencies.
-		 */
-		prepareMethodLegacyDesc: () => LocalizedString;
-		/**
-		 * This method runs remotely and does not need local Python packages.
-		 */
-		cloudMethodDescription: () => LocalizedString;
-		/**
-		 * Local model download token
-		 */
-		huggingFaceTokenLabel: () => LocalizedString;
-		/**
-		 * Required for the private local Quranic Universal Aligner models.
-		 */
-		hfTokenRequiredHint: () => LocalizedString;
-		/**
-		 * Update token
-		 */
-		updateToken: () => LocalizedString;
-		/**
-		 * Set token
-		 */
-		setToken: () => LocalizedString;
-		/**
-		 * Clear token
-		 */
-		clearToken: () => LocalizedString;
-		/**
-		 * Required local packages
-		 */
-		requiredLocalPackages: () => LocalizedString;
-		/**
-		 * Checking local engines in background...
-		 */
-		checkingLocalEngines: () => LocalizedString;
-		/**
-		 * Choose a method
-		 */
-		chooseMethodLabel: () => LocalizedString;
-		/**
-		 * Pick the simplest method for your situation. You can still change advanced options later.
-		 */
-		chooseMethodDesc: () => LocalizedString;
-		/**
-		 * Quranic Universal Aligner
-		 */
-		quranicUniversalAlignerLabel: () => LocalizedString;
-		/**
-		 * Best overall quality and easiest setup
-		 */
-		bestOverallQuality: () => LocalizedString;
-		/**
-		 * Uses the official Quranic Universal Aligner remotely. Recommended for most users.
-		 */
-		usesOfficialRemote: () => LocalizedString;
-		/**
-		 * Private Local Quranic Universal Aligner
-		 */
-		privateLocalQuranicAlignerLabel: () => LocalizedString;
-		/**
-		 * Best local accuracy
-		 */
-		bestLocalAccuracy: () => LocalizedString;
-		/**
-		 * Runs on your machine with the private local Quranic Universal Aligner stack. Requires Python setup and a Hugging Face token.
-		 */
-		privateLocalQuranicAlignerDetail: () => LocalizedString;
-		/**
-		 * Quran Karim words alignment
-		 */
-		quranwordtimingLabel: () => LocalizedString;
-		/**
-		 * Ayahs Aligner - No Internet Required
-		 */
-		quranwordtimingDesc: () => LocalizedString;
-		/**
-		 * Offline Quranic speech recognition and word-by-word timestamp alignment.
-		 */
-		quranwordtimingDetail: () => LocalizedString;
-		/**
-		 * One-time download: ~150 MB (~75 MB packages + ~74 MB models). Operates completely offline afterwards.
-		 */
-		quranwordtimingDownloadSizeHint: () => LocalizedString;
-		/**
-		 * Offline
-		 */
-		offlineLabel: () => LocalizedString;
-		/**
-		 * Advanced
-		 */
-		advancedLabel: () => LocalizedString;
+		recitationAI: {
+			/**
+			 * Setup
+			 */
+			config: () => LocalizedString;
+			/**
+			 * Analysis
+			 */
+			analysis: () => LocalizedString;
+			/**
+			 * Summary
+			 */
+			summary: () => LocalizedString;
+			/**
+			 * All Audio Tracks
+			 */
+			tracks: () => LocalizedString;
+			/**
+			 * Where should the recitation be analysed?
+			 */
+			where: () => LocalizedString;
+			/**
+			 * Cloud
+			 */
+			cloud: () => LocalizedString;
+			/**
+			 * On device
+			 */
+			local: () => LocalizedString;
+			/**
+			 * Audio stays on this device, including during corrections.
+			 */
+			private: () => LocalizedString;
+			/**
+			 * One mix of the audible clips is sent to QUD via Hugging Face. GPU quota exhaustion may switch processing to CPU.
+			 */
+			upload: () => LocalizedString;
+			/**
+			 * Preparing offline resources
+			 */
+			prepare: () => LocalizedString;
+			/**
+			 * Available on Windows x64 or Android with the Play module for Hafs
+			 */
+			limited: () => LocalizedString;
+			/**
+			 * Advanced options
+			 */
+			advanced: () => LocalizedString;
+			/**
+			 * Leading margin (ms)
+			 */
+			before: () => LocalizedString;
+			/**
+			 * Trailing margin (ms)
+			 */
+			after: () => LocalizedString;
+			/**
+			 * Retime existing subtitles and keep translations
+			 */
+			align: () => LocalizedString;
+			/**
+			 * Replace subtitles and their translations
+			 */
+			replace: () => LocalizedString;
+			/**
+			 * Append subtitles
+			 */
+			append: () => LocalizedString;
+			/**
+			 * Apply and close
+			 */
+			accept: () => LocalizedString;
+			/**
+			 * Apply and review
+			 */
+			review: () => LocalizedString;
+			/**
+			 * Review now
+			 */
+			resume: () => LocalizedString;
+			/**
+			 * Later
+			 */
+			later: () => LocalizedString;
+			/**
+			 * Skip
+			 */
+			skip: () => LocalizedString;
+			/**
+			 * Confirm and continue
+			 */
+			confirm: () => LocalizedString;
+			/**
+			 * Loop passage
+			 */
+			loop: () => LocalizedString;
+			/**
+			 * Unmatched audio, excluded from subtitles
+			 */
+			rejected: () => LocalizedString;
+			/**
+			 * Local licence restricts revenue from outputs.
+			 */
+			notice: () => LocalizedString;
+			/**
+			 * Waiting for a processor
+			 */
+			queue: () => LocalizedString;
+			/**
+			 * Sending mix
+			 */
+			sending: () => LocalizedString;
+			/**
+			 * Detecting pauses
+			 */
+			detect: () => LocalizedString;
+			/**
+			 * Identifying verses
+			 */
+			match: () => LocalizedString;
+			/**
+			 * Aligning words
+			 */
+			timing: () => LocalizedString;
+			/**
+			 * Checking subtitles
+			 */
+			check: () => LocalizedString;
+			/**
+			 * Muted tracks excluded
+			 */
+			muted: () => LocalizedString;
+			/**
+			 * Maximum words per subtitle
+			 */
+			split: () => LocalizedString;
+			/**
+			 * Respect stop signs
+			 */
+			stop: () => LocalizedString;
+		};
 		/**
 		 * Import Hugging Face JSON
 		 */
@@ -17352,18 +17372,6 @@ export type TranslationFunctions = {
 		 */
 		importMultiAlignerJson: () => LocalizedString;
 		/**
-		 * Paste or drop a JSON export generated outside the app, then apply it directly to your timeline.
-		 */
-		importMultiAlignerJsonDesc: () => LocalizedString;
-		/**
-		 * Quran Multi-Aligner export
-		 */
-		quranMultiAlignerExport: () => LocalizedString;
-		/**
-		 * Open Hugging Face Space
-		 */
-		openHuggingFaceSpace: () => LocalizedString;
-		/**
 		 * Drag and drop your `.json` file in the app window
 		 */
 		dragAndDropJsonFile: () => LocalizedString;
@@ -17372,25 +17380,9 @@ export type TranslationFunctions = {
 		 */
 		browseJsonFile: () => LocalizedString;
 		/**
-		 * Loaded file
-		 */
-		loadedFileLabel: () => LocalizedString;
-		/**
-		 * Raw JSON content
-		 */
-		rawJsonContentLabel: () => LocalizedString;
-		/**
 		 * Paste JSON export content here
 		 */
 		pasteJsonContentPlaceholder: () => LocalizedString;
-		/**
-		 * This method requires a valid Hugging Face token before it can run.
-		 */
-		tokenRequiredHint: () => LocalizedString;
-		/**
-		 * Legacy V1 is an older fallback pipeline with lower alignment quality.
-		 */
-		legacyV1ReviewHint: () => LocalizedString;
 		/**
 		 * No audio clip was detected in the current timeline.
 		 */
@@ -21357,7 +21349,7 @@ export type TranslationFunctions = {
 		 */
 		huggingFaceAccount: () => LocalizedString;
 		/**
-		 * Provide a token from your free Hugging Face account for increased daily GPU quota.
+		 * Optional. Connect your free account to increase your daily GPU quota.
 		 */
 		huggingFaceQuotaDescription: () => LocalizedString;
 		/**
@@ -21373,11 +21365,7 @@ export type TranslationFunctions = {
 		 */
 		huggingFaceNotConfigured: () => LocalizedString;
 		/**
-		 * HF connected
-		 */
-		huggingFaceConnectedBadge: () => LocalizedString;
-		/**
-		 * Add HF token
+		 * Connect
 		 */
 		huggingFaceConfigureBadge: () => LocalizedString;
 		/**
@@ -21610,13 +21598,13 @@ export type TranslationFunctions = {
 			 */
 			offline: () => LocalizedString;
 			/**
-			 * QPC V2 is unavailable. You can continue with Hafs and download the font later.
+			 * The Madinah Mushaf font is unavailable. You can continue with Hafs and download the font later.
 			 */
 			hafsFallback: () => LocalizedString;
 			/**
-			 * Install FFmpeg and FFprobe to create or open a project.
+			 * Madinah Mushaf font
 			 */
-			requiredTools: () => LocalizedString;
+			mushafFont: () => LocalizedString;
 			/**
 			 * The bundled FFmpeg or FFprobe could not start. Reinstall Quran Caption or install both tools, then try again.
 			 */

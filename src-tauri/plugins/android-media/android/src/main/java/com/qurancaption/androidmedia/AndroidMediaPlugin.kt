@@ -39,6 +39,10 @@ import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
+import com.google.android.play.core.splitinstall.SplitInstallManagerFactory
+import com.google.android.play.core.splitinstall.SplitInstallRequest
+import com.google.android.play.core.splitinstall.SplitInstallStateUpdatedListener
+import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus
 import app.tauri.plugin.Plugin
 import app.tauri.PermissionState
 import com.arthenica.ffmpegkit.FFmpegKit
@@ -63,6 +67,12 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
+
+@InvokeArg
+class RecitationArgs {
+    lateinit var root: String
+    lateinit var audio: String
+}
 
 @InvokeArg
 class PreviewRect {
@@ -159,6 +169,59 @@ class SecureKeyArgs {
 ])
 class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     private val hostActivity = activity
+
+    /** Demande uniquement à Play les bibliothèques exécutables de reconnaissance. */
+    @Command
+    fun prepareRecitation(invoke: Invoke) {
+        val info = hostActivity.packageManager.getApplicationInfo(hostActivity.packageName, android.content.pm.PackageManager.GET_META_DATA)
+        if (info.metaData?.getBoolean("com.qurancaption.recitation.enabled") != true) {
+            invoke.reject("QuranReciteToText requires the Play feature module")
+            return
+        }
+        val manager = SplitInstallManagerFactory.create(hostActivity)
+        if ("recitation" in manager.installedModules) {
+            invoke.resolve()
+            return
+        }
+        lateinit var listener: SplitInstallStateUpdatedListener
+        val finished = java.util.concurrent.atomic.AtomicBoolean()
+        /** Termine une seule fois et libère l’écouteur Play. */
+        fun finish(error: String?) {
+            if (!finished.compareAndSet(false, true)) return
+            manager.unregisterListener(listener)
+            if (error == null) invoke.resolve() else invoke.reject(error)
+        }
+        listener = SplitInstallStateUpdatedListener { state ->
+            if ("recitation" in state.moduleNames()) {
+                when (state.status()) {
+                    SplitInstallSessionStatus.INSTALLED -> finish(null)
+                    SplitInstallSessionStatus.FAILED, SplitInstallSessionStatus.CANCELED -> finish("Play ${state.errorCode()}")
+                    SplitInstallSessionStatus.REQUIRES_USER_CONFIRMATION ->
+                        manager.startConfirmationDialogForResult(state, hostActivity, 7061)
+                }
+            }
+        }
+        manager.registerListener(listener)
+        manager.startInstall(SplitInstallRequest.newBuilder().addModule("recitation").build())
+            .addOnFailureListener { finish(it.toString()) }
+            .addOnSuccessListener { if (it == 0) finish(null) }
+    }
+
+    /** Appelle le module facultatif hors du thread d’interface. */
+    @Command
+    fun alignRecitation(invoke: Invoke) {
+        val args = invoke.parseArgs(RecitationArgs::class.java)
+        streamingExecutor.execute {
+            try {
+                val aligner = hostActivity.classLoader.loadClass("com.qurancaption.recitation.Aligner")
+                val result = aligner.getMethod("run", String::class.java, String::class.java)
+                    .invoke(null, args.root, args.audio) as String
+                invoke.resolve(JSObject().apply { put("segmentsJson", result) })
+            } catch (error: Throwable) {
+                invoke.reject(error.toString())
+            }
+        }
+    }
     private var previewWebView: android.webkit.WebView? = null
     private var previewView: SurfaceView? = null
     private var previousBackground: android.graphics.drawable.Drawable? = null

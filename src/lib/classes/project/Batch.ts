@@ -36,14 +36,10 @@ export interface BatchSegmentationReviewCounts {
 }
 
 export interface BatchSegmentationSettingsSnapshot {
-	runtime: string;
-	mode: string;
+	mode: 'api' | 'local';
 	model: string;
 	device: string | null;
 	includeWbwTimestamps: boolean;
-	minSilenceMs: number;
-	minSpeechMs: number;
-	padMs: number;
 	padLeftMs?: number;
 	padRightMs?: number;
 	riwayah?: 'hafs' | 'warsh' | 'qalun' | 'shuba';

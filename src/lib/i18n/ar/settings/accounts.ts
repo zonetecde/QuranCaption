@@ -10,12 +10,11 @@ export default {
 	waitingForLogin: 'في انتظار تسجيل الدخول...',
 	huggingFaceAccount: 'حساب الوجه المعانق',
 	huggingFaceQuotaDescription:
-		'قم بتوفير رمز مميز من حساب Hugging Face المجاني الخاص بك لزيادة حصة وحدة معالجة الرسومات اليومية.',
+		'الاتصال اختياري. اربط حسابك المجاني لزيادة حصتك اليومية من استخدام GPU.',
 	huggingFaceTokenPlaceholder: 'hf_...',
 	huggingFaceConfigured: 'تم تكوين الرمز المميز',
 	huggingFaceNotConfigured: 'لم يتم تكوين الرمز المميز',
-	huggingFaceConnectedBadge: 'متصل بالتردد العالي',
-	huggingFaceConfigureBadge: 'أضف رمز HF',
+	huggingFaceConfigureBadge: 'تسجيل الدخول',
 	huggingFaceInvalidToken: 'هذا الرمز غير صالح أو تم إبطاله.',
 	huggingFaceInvalidTokenFallback:
 		'??? Hugging Face ??? ???? ?? ?? ??????. ???? ????? ?????? ?????? ?? ?????????. ?????? ????? ??????? ??? ??? ?????.',

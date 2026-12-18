@@ -18,7 +18,6 @@ export default {
 	autoSegmentButton: 'Segmentasikan audio otomatis menjadi ayat Quran',
 	subtitlesEditorWalkthrough: 'Panduan editor takarir',
 	latestChangelog: 'Catatan perubahan terbaru',
-	loadingChangelog: 'Memuat pembaruan terbaru Quran Multi-Aligner...',
 	noChangelogEntries: 'Tidak ditemukan catatan perubahan terbaru.',
 	cannotLoadChangelog: 'Catatan perubahan terbaru tidak dapat dimuat saat ini.',
 	videoEditorLabel: 'Editor Video'

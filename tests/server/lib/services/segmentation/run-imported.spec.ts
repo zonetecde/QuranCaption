@@ -19,7 +19,12 @@ import {
 	runAutoSegmentationFromImportedJsonForProject
 } from '$lib/services/segmentation/run-imported';
 
+vi.mock('$lib/platform/capabilities', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/platform/capabilities')>()),
+	capabilities: { localSegmentation: true }
+}));
 vi.mock('$lib/services/segmentation/audio', () => ({
+	recitationPlan: () => ({ audios: [{ path: 'audio.mp3', start: 0, end: 1, offset: 0 }] }),
 	getAutoSegmentationAudioInfo: () => ({
 		filePath: 'audio.mp3',
 		fileName: 'audio.mp3',
@@ -130,6 +135,26 @@ describe('importing consecutive aligner JSON files', () => {
 			expect(globalState.getSubtitleTrack.clips).toEqual([original]);
 		}
 	);
+
+	it('rejects a draft without modifying subtitles or uploading audio', async () => {
+		const project = globalState.currentProject!;
+		const original = globalState.getSubtitleTrack.clips[0];
+		const confirmDraft = vi.fn(async () => false);
+		const local = vi.fn(async () => ({
+			...payload,
+			segments: [{ ...payload.segments[0], words: payload.segments[0].words.slice(1) }]
+		}));
+		const result = await runAutoSegmentationForProject(project, { confirmDraft }, 'local', {
+			providers: { local }
+		});
+		expect(confirmDraft).toHaveBeenCalledWith(
+			expect.objectContaining({
+				clips: [expect.objectContaining({ needsWbwTimestampReview: true })]
+			})
+		);
+		expect(result?.status).toBe('cancelled');
+		expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+	});
 
 	it('applies a fake local provider without remote enrichment and restores the original on undo', async () => {
 		const project = globalState.currentProject!;

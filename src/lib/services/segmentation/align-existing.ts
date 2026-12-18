@@ -1,3 +1,4 @@
+import { reviewAlignment } from './quality';
 import {
 	durationBetweenMs,
 	relativeTo,
@@ -235,7 +236,8 @@ function retimeQuranClip(
 	clip.comeFromIA = true;
 	clip.confidence = confidence;
 	clip.needsReview = confidence !== null && confidence <= 0.75;
-	clip.needsWbwTimestampReview = false;
+	clip.needsCoverageReview = false;
+	reviewAlignment(clip, match.segments);
 	clip.hasBeenVerified = false;
 	clip.wbwTimestampsManuallyEdited = false;
 	clip.alignmentMetadata = {
@@ -299,6 +301,8 @@ function reconcilePredefinedClips(
 		clip.comeFromIA = true;
 		clip.confidence = segment.confidence ?? null;
 		clip.needsReview = segment.confidence !== undefined && segment.confidence <= 0.75;
+		clip.needsCoverageReview = false;
+		reviewAlignment(clip, [segment]);
 		const words = getSegmentWords(segment);
 		clip.alignmentMetadata = {
 			source: segmentationSource,
@@ -338,41 +342,17 @@ export function alignExistingSubtitles(
 		subtitleTrack.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
 	);
 	const alignedQuranOccurrences = groupAlignedQuranOccurrences(segments);
-	const alignedCounts = new Map<string, number>();
-	for (const occurrence of alignedQuranOccurrences) {
-		alignedCounts.set(occurrence.key, (alignedCounts.get(occurrence.key) ?? 0) + 1);
-	}
-	const currentCounts = new Map<string, number>();
-	for (const occurrence of currentQuranOccurrences) {
-		currentCounts.set(occurrence.key, (currentCounts.get(occurrence.key) ?? 0) + 1);
-	}
-
-	const currentOrdinals = new Map<string, number>();
 	const retainedQuran: SubtitleClip[] = [];
 	const storedAlignedSegments: StoredAlignedSegment[] = [];
-	const deletedMergeGroups = new Set<string>();
+
 	let alignedCursor = 0;
 	let segmentsApplied = 0;
 	let lowConfidenceSegments = 0;
 
 	for (const occurrence of currentQuranOccurrences) {
-		const ordinal = (currentOrdinals.get(occurrence.key) ?? 0) + 1;
-		currentOrdinals.set(occurrence.key, ordinal);
 		const matchIndex = alignedQuranOccurrences.findIndex(
 			(candidate, index) => index >= alignedCursor && candidate.key === occurrence.key
 		);
-		const alignedCount = alignedCounts.get(occurrence.key) ?? 0;
-		if (
-			matchIndex === -1 &&
-			(currentCounts.get(occurrence.key) ?? 0) > 1 &&
-			ordinal > Math.max(alignedCount, 1)
-		) {
-			for (const clip of occurrence.clips) {
-				for (const key of Object.values(clip.visualMerges)) deletedMergeGroups.add(key);
-			}
-			continue;
-		}
-
 		if (matchIndex === -1) {
 			for (const clip of occurrence.clips) {
 				markLowConfidence(clip);
@@ -404,12 +384,6 @@ export function alignExistingSubtitles(
 			}
 			retainedQuran.push(clip);
 			previousClip = clip;
-		}
-	}
-
-	for (const clip of retainedQuran) {
-		for (const [id, key] of Object.entries(clip.visualMerges)) {
-			if (deletedMergeGroups.has(key)) delete clip.visualMerges[id];
 		}
 	}
 

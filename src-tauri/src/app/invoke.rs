@@ -1,17 +1,31 @@
 /// Enregistre la liste unique des commandes IPC exposées au frontend.
 pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder.invoke_handler(tauri::generate_handler![
-        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
+        #[cfg(all(
+            feature = "native-preview",
+            any(windows, target_os = "macos", target_os = "android")
+        ))]
         crate::render::native_preview,
-        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
+        #[cfg(all(
+            feature = "native-preview",
+            any(windows, target_os = "macos", target_os = "android")
+        ))]
         crate::render::export::render_project,
-        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
+        #[cfg(all(
+            feature = "native-preview",
+            any(windows, target_os = "macos", target_os = "android")
+        ))]
         crate::render::export::offscreen::render_preset_preview,
-        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
+        #[cfg(all(
+            feature = "native-preview",
+            any(windows, target_os = "macos", target_os = "android")
+        ))]
         crate::render::export::cancel_export,
-        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
+        #[cfg(all(
+            feature = "native-preview",
+            any(windows, target_os = "macos", target_os = "android")
+        ))]
         crate::render::export::render_progress,
-
         crate::quran_resources::resource_catalog,
         crate::quran_resources::resource_list,
         crate::quran_resources::resource_install,
@@ -111,17 +125,13 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::segmentation::cloud::create_quran_alignment_batch,
         crate::segmentation::cloud::segment_quran_audio_batch,
         crate::segmentation::cloud::get_segmentation_mfa_timestamps_session,
-        crate::segmentation::cloud::get_segmentation_mfa_timestamps_direct,
         crate::segmentation::local::segment_quran_audio_local,
-        crate::segmentation::local::segment_quran_audio_local_multi,
-        crate::segmentation::local::segment_quran_audio_local_word_timing,
+        crate::segmentation::local::prepare_recitation_engine,
         crate::segmentation::hifz::generate_hifz_audio,
         crate::segmentation::cloud::preload_recitations,
         crate::segmentation::cloud::preload_segments,
         crate::segmentation::cloud::preload_audio_recitations,
         crate::segmentation::cloud::preload_audio,
-        crate::segmentation::status::check_local_segmentation_ready,
-        crate::segmentation::install::install_local_segmentation_deps,
         #[cfg(desktop)]
         crate::integrations::discord::init_discord_rpc,
         #[cfg(desktop)]

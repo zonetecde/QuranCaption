@@ -173,6 +173,7 @@
 	 */
 	async function doSearch() {
 		searchRequest++;
+		scrollContainer?.scrollTo(0, 0);
 		lib.searchQuery = searchQuery.trim();
 		lib.page = 0;
 		lib.error = null;
@@ -292,9 +293,18 @@
 
 	let scrollContainer: HTMLDivElement | undefined = $state();
 
+	let previousScrollTop = 0;
+	let headerOffset = $state(0);
+
 	function handleScroll() {
-		if (!active || saved || !scrollContainer || lib.error) return;
+		if (!scrollContainer) return;
 		const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
+		const top = Math.max(0, Math.min(scrollTop, scrollHeight - clientHeight));
+		if (top !== previousScrollTop) {
+			headerOffset = top > previousScrollTop ? top : 0;
+			previousScrollTop = top;
+		}
+		if (!active || saved || lib.error) return;
 		if (scrollHeight - scrollTop - clientHeight < 200) {
 			loadMore();
 		}
@@ -323,49 +333,64 @@
 
 <div class="flex h-full min-h-0 flex-col">
 	<div
-		class="min-h-0 flex-1 overflow-y-auto p-[var(--panel-pad)] space-y-[11px]"
+		class="min-h-0 flex-1 overflow-y-auto px-[var(--panel-pad)] pb-[var(--panel-pad)] space-y-[11px]"
 		bind:this={scrollContainer}
 		onscroll={handleScroll}
 	>
-		<div class="media-sources">
-			{#each sources as source (source)}
-				<button aria-pressed={lib.source === source} onclick={() => setSource(source)}>
-					<b class={source}>{source === 'pinterest' ? '℗' : source === 'pexels' ? 'P' : 'px'}</b>
-					{$LL.editor[`${source}Source`]()}
-				</button>
-			{/each}
-		</div>
-		<div class="flex items-center gap-1">
-			<div class="relative min-w-0 flex-1">
-				<span class="absolute start-2 top-1/2 -translate-y-1/2 text-thirdly"
-					><Icon name="Search" size={15} /></span
-				>
-				<input
-					bind:value={searchQuery}
-					onkeydown={handleKeyDown}
-					class="w-full ps-8 pe-8"
-					type="search"
-					placeholder={$LL.editor.searchStockMedia()}
-				/>
+		<div
+			class="sticky top-0 z-10 space-y-[11px] bg-secondary pt-[var(--panel-pad)] pb-[8px] mb-[3px]! motion-safe:transition-transform motion-safe:duration-150"
+			style:transform={`translateY(max(-100%, -${headerOffset}px))`}
+			onfocusin={() => (headerOffset = 0)}
+		>
+			<div class="media-sources">
+				{#each sources as source (source)}
+					<button aria-pressed={lib.source === source} onclick={() => setSource(source)}>
+						<b class={source}>{source === 'pinterest' ? '℗' : source === 'pexels' ? 'P' : 'px'}</b>
+						{$LL.editor[`${source}Source`]()}
+					</button>
+				{/each}
+			</div>
+			<div class="flex items-center gap-1">
+				<div class="relative min-w-0 flex-1">
+					<span class="absolute start-2 top-1/2 -translate-y-1/2 text-thirdly"
+						><Icon name="Search" size={15} /></span
+					>
+					<input
+						bind:value={searchQuery}
+						onkeydown={handleKeyDown}
+						class="w-full ps-8 pe-8"
+						type="search"
+						placeholder={$LL.editor.searchStockMedia()}
+					/>
+					<button
+						class="icon-button absolute end-0 top-1/2 -translate-y-1/2"
+						title={$LL.common.type()}
+						aria-pressed={filters}
+						onclick={() => {
+							scrollContainer?.scrollTo(0, 0);
+							filters = !filters;
+						}}><Icon name="SlidersHorizontal" size={16} /></button
+					>
+				</div>
 				<button
-					class="icon-button absolute end-0 top-1/2 -translate-y-1/2"
-					title={$LL.common.type()}
-					aria-pressed={filters}
-					onclick={() => (filters = !filters)}><Icon name="SlidersHorizontal" size={16} /></button
+					class="icon-button"
+					title={$transitionLabels.favorites()}
+					aria-pressed={saved}
+					onclick={() => {
+						scrollContainer?.scrollTo(0, 0);
+						saved = !saved;
+					}}><Icon name="Bookmark" size={16} /></button
+				>
+				<button
+					class="icon-button"
+					title={$workspaceMedia.terms()}
+					aria-expanded={info}
+					onclick={() => {
+						scrollContainer?.scrollTo(0, 0);
+						info = !info;
+					}}><Icon name="Ellipsis" /></button
 				>
 			</div>
-			<button
-				class="icon-button"
-				title={$transitionLabels.favorites()}
-				aria-pressed={saved}
-				onclick={() => (saved = !saved)}><Icon name="Bookmark" size={16} /></button
-			>
-			<button
-				class="icon-button"
-				title={$workspaceMedia.terms()}
-				aria-expanded={info}
-				onclick={() => (info = !info)}><Icon name="Ellipsis" /></button
-			>
 		</div>
 		{#if info}
 			<div class="text-xs text-secondary space-y-2 bg-primary rounded-lg p-3">

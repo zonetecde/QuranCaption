@@ -4,7 +4,7 @@ import { editorSignal } from '$lib/editor/session/projectSession';
 import { insertMedia, planMediaInsertion, type MediaItem } from '$lib/editor/media/mediaInsertion';
 import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '$lib/classes/project/Project';
-import { AssetType } from '$lib/classes/enums';
+import { AssetType, TrackType } from '$lib/classes/enums';
 import { tick } from 'svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { invoke } from '@tauri-apps/api/core';
@@ -38,7 +38,7 @@ export async function addToEditorTimeline(
 			);
 		return;
 	}
-	const { video: videoTrack, audio: audioTrack, firstVideo } = plan;
+	const { video: videoTrack, firstVideo } = plan;
 
 	let imageAsFullBackground = true;
 	if (
@@ -83,21 +83,18 @@ export async function addToEditorTimeline(
 		}
 	}
 	if (!valid()) return;
-	if (
-		!insertMedia(project, items, { time: startTime, background: imageAsFullBackground, dimensions })
-	)
-		return;
+	const inserted = insertMedia(project, items, {
+		time: startTime,
+		background: imageAsFullBackground,
+		dimensions
+	});
+	if (!inserted) return;
 	if (prompted) project.projectEditorState.hasAnsweredVideoDimensionPrompt = true;
-	if (audioTrack && plan.items.length === 1 && plan.items[0].asAudio) {
-		const start = startTime ?? audioTrack.clips.at(-1)?.startTime;
-		if (start !== undefined)
-			await applyRecitationSubtitles(project, plan.items[0].asset, start, audioTrack.id);
-	}
+	const audio = inserted.find(({ track }) => track.type === TrackType.Audio);
+	if (audio && plan.items.length === 1)
+		await applyRecitationSubtitles(project, plan.items[0].asset, audio.clip.id, audio.track.id);
 	if (startTime === undefined) {
-		const start = Math.min(
-			videoTrack?.clips.at(-1)?.startTime ?? Infinity,
-			audioTrack?.clips.at(-1)?.startTime ?? Infinity
-		);
+		const start = Math.min(...inserted.map(({ clip }) => clip.startTime));
 		await tick();
 		if (Number.isFinite(start) && editorSignal(project))
 			project.projectEditorState.videoPreview.scrollTimelineToCursor(start);
@@ -108,14 +105,14 @@ export async function addToEditorTimeline(
  * Applique les sous-titres téléchargés seulement après insertion de leur audio.
  * @param {Project} project Projet actif.
  * @param {MediaItem['asset']} asset Média inséré.
- * @param {number} start Début du clip en millisecondes.
+ * @param {number} clipId Identifiant du clip audio inséré.
  * @param {number} trackId Piste audio de destination.
  * @returns {Promise<void>} Fin de l’import des sous-titres.
  */
 export async function applyRecitationSubtitles(
 	project: Project,
 	asset: MediaItem['asset'],
-	start: number,
+	clipId: number,
 	trackId: number
 ): Promise<void> {
 	const data = asset.metadata.recitationSubtitles as
@@ -130,7 +127,8 @@ export async function applyRecitationSubtitles(
 				ModalManager.confirmModal(get(LL).editor.subtitlesAlreadyExistNative(), true),
 			padLeftMs: data.padLeftMs,
 			padRightMs: data.padRightMs,
-			timeOffsetMs: start + data.timeOffsetMs,
+			timeOffsetMs: data.timeOffsetMs,
+			audioClipId: clipId,
 			audioTrackId: trackId
 		}
 	);

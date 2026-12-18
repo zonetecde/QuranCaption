@@ -1,3 +1,4 @@
+import { overlaps } from '$lib/core/tracks';
 import { isClipLocked } from '$lib/services/styles/OverlayLayerService';
 import type { Asset } from '$lib/classes/media/Asset.svelte';
 import {
@@ -345,16 +346,6 @@ function resolveTarget(edit: Edit, target: DropTarget, from?: Track): Track | nu
 	const draft = target.track ?? (from?.freeSubtitle ? new CustomTextTrack() : undefined);
 	if (draft && from?.freeSubtitle && !edit.tracks.includes(draft)) draft.freeSubtitle = true;
 	return addTrack(edit, target.type, target.edge, draft);
-}
-
-/**
- * Teste le recouvrement de deux intervalles semi-ouverts.
- * @param {Span} left Premier intervalle.
- * @param {Span} right Second intervalle.
- * @returns {boolean} Partage d'au moins une portion temporelle.
- */
-function overlaps(left: Span, right: Span): boolean {
-	return left.startTime < right.endTime && right.startTime < left.endTime;
 }
 
 /**

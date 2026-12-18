@@ -1,6 +1,7 @@
 pub mod pinterest;
 
 use serde::{Deserialize, Serialize};
+use tauri::Listener;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct StockMediaItem {
@@ -58,6 +59,8 @@ fn urlencoding(s: &str) -> String {
 }
 
 /// Recherche Pinterest locale. Les autres fournisseurs passent par l'API Quran Caption.
+/// @param app Application qui reçoit l’annulation.
+/// @param request_id Identifiant de cette page.
 /// @param query Termes recherchés.
 /// @param media_type Type de média demandé.
 /// @param page Numéro de page.
@@ -66,18 +69,25 @@ fn urlencoding(s: &str) -> String {
 /// @returns Page de résultats Pinterest.
 #[tauri::command]
 pub async fn search_stock_media(
+    app: tauri::AppHandle,
+    request_id: u64,
     query: String,
     media_type: String,
     page: u32,
     per_page: u32,
     pinterest_bookmarks: Option<[Option<String>; 2]>,
 ) -> Result<StockMediaResponse, String> {
-    pinterest::search(
+    let (search, cancel) = futures_util::future::abortable(pinterest::search(
         query.trim(),
         &media_type,
         page,
         per_page.min(80),
         pinterest_bookmarks,
-    )
-    .await
+    ));
+    let listener = app.once(format!("cancel-stock-{request_id}"), move |_| {
+        cancel.abort()
+    });
+    let result = search.await;
+    app.unlisten(listener);
+    result.map_err(|_| "Cancelled".to_owned())?
 }

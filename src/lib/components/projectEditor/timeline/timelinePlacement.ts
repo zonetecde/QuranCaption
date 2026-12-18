@@ -108,7 +108,7 @@ export function timelinePlacement(
 			if (edition) textSelection(project).layer = edition;
 			else read().reveal(lane.id);
 			if (asset && selected && lane.type === TrackType.Audio)
-				await applyRecitationSubtitles(project, asset, selected.startTime, lane.id);
+				await applyRecitationSubtitles(project, asset, selected.id, lane.id);
 		}
 		globalState.updateVideoPreviewUI();
 	}

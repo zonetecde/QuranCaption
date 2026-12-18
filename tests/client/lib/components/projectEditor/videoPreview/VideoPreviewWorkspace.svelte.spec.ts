@@ -34,7 +34,7 @@ import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import VideoPreviewWorkspace from '$lib/components/projectEditor/videoPreview/VideoPreviewWorkspace.svelte';
 
-vi.mock('@tauri-apps/api/event', () => ({ listen: async () => vi.fn() }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: async () => vi.fn(), emit: vi.fn() }));
 vi.mock('@tauri-apps/api/webview', () => ({
 	getCurrentWebview: () => ({ onDragDropEvent: async () => vi.fn() })
 }));

@@ -111,3 +111,13 @@ export function splitClip<T extends Interval & { id: number; duration: number }>
 	left.duration = left.endTime - left.startTime;
 	clips.splice(index + 1, 0, right);
 }
+
+/**
+ * Teste le recouvrement de deux intervalles semi-ouverts.
+ * @param {Interval} left Premier intervalle.
+ * @param {Interval} right Second intervalle.
+ * @returns {boolean} Partage d'au moins une portion temporelle.
+ */
+export function overlaps(left: Interval, right: Interval): boolean {
+	return left.startTime < right.endTime && right.startTime < left.endTime;
+}

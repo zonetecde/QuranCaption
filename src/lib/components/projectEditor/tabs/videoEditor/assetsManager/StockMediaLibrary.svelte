@@ -3,6 +3,8 @@
 	import { buildApiUrl } from '$lib/services/styles/StylePresetLibraryService';
 	import { importAsset } from './importAsset';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { emit } from '@tauri-apps/api/event';
+	import { Utilities } from '$lib/core/Utilities';
 	import { invoke } from '@tauri-apps/api/core';
 	import { v4Path } from '$lib/platform/appData';
 	import { join } from '@tauri-apps/api/path';
@@ -64,11 +66,12 @@
 	const pageSize = 30;
 	const cacheLifetime = 5 * 60 * 1000;
 	const cacheLimit = 100;
-	const pageCache = new Map<string, { expiresAt: number; response: Promise<SearchResponse> }>();
+	const pageCache = new Map<string, { expiresAt: number; response: SearchResponse }>();
 	let orientation = $state('all');
 	let duration = $state('all');
 	let resolution = $state(0);
-	let searchRequest = 0;
+	let searchController = new AbortController();
+	let scrollIntent = false;
 	let pendingResults: StockMediaResult[] = [];
 	let seenResults = new Set<string>();
 	let hasMorePages = false;
@@ -82,15 +85,7 @@
 
 	let downloadProgress = $state<DownloadProgress | null>(null);
 
-	// Charger les medias populaires des l'ouverture de la librairie
-	let hasLoadedPopular = $state(false);
-	$effect(() => {
-		if (active && !hasLoadedPopular) {
-			hasLoadedPopular = true;
-			untrack(() => void doSearch());
-		}
-	});
-
+	let needsSearch = $state(true);
 	/**
 	 * Applique les filtres aux dimensions et a la duree du resultat.
 	 * @param {StockMediaResult} result Media a filtrer.
@@ -117,17 +112,21 @@
 	 * @param {string} query Termes recherchés.
 	 * @param {string} mediaType Type de média.
 	 * @param {number} page Numéro de page.
+	 * @param {AbortSignal} signal Annulation de la recherche.
 	 * @returns {Promise<SearchResponse>} Liens directs et pagination.
 	 */
 	async function searchStock(
 		source: StockMediaSource,
 		query: string,
 		mediaType: string,
-		page: number
+		page: number,
+		signal: AbortSignal
 	): Promise<SearchResponse> {
 		const url = buildApiUrl('/stock-media/search');
 		url.search = new URLSearchParams({ source, query, mediaType, page: String(page) }).toString();
-		const response = await fetch(url, { signal: AbortSignal.timeout(25000) });
+		const response = await fetch(url, {
+			signal: AbortSignal.any([signal, AbortSignal.timeout(25000)])
+		});
 		if (!response.ok) throw new Error(get(LL).editor.stockMediaUnavailable());
 		return response.json();
 	}
@@ -135,9 +134,15 @@
 	/**
 	 * Reutilise une page brute pour une meme recherche, independamment des filtres locaux.
 	 * @param {number} page Numero de la page du fournisseur.
-	 * @returns {Promise<SearchResponse>} Page brute et curseurs de la source.
+	 * @param {{used: number, limit: number}} budget Requêtes réseau du lot courant.
+	 * @param {AbortSignal} signal Annulation de la recherche.
+	 * @returns {Promise<SearchResponse | null>} Page brute ou limite du lot atteinte.
 	 */
-	function fetchPage(page: number): Promise<SearchResponse> {
+	async function fetchPage(
+		page: number,
+		budget: { used: number; limit: number },
+		signal: AbortSignal
+	): Promise<SearchResponse | null> {
 		const args = {
 			query: lib.searchQuery || (lib.source === 'pinterest' ? '' : 'mountain landscape'),
 			source: lib.source,
@@ -151,19 +156,36 @@
 		const cached = pageCache.get(key);
 		if (cached && cached.expiresAt > now) return cached.response;
 
+		// Pinterest lance une requête par curseur encore actif (photos et vidéos).
+		const cost =
+			args.source === 'pinterest' && args.mediaType === 'all'
+				? pinterestBookmarks?.filter((cursor) => cursor !== null).length || 2
+				: 1;
+		if (budget.used + cost > budget.limit) return null;
+		budget.used += cost;
+
+		let response: SearchResponse;
+		if (args.source === 'pinterest') {
+			const requestId = Utilities.randomId();
+			/** Interrompt les deux flux natifs de cette page. @returns {void} */
+			function cancelPinterest(): void {
+				void emit('cancel-stock-' + requestId).catch(console.warn);
+			}
+			signal.addEventListener('abort', cancelPinterest);
+			try {
+				response = await invoke<SearchResponse>('search_stock_media', { ...args, requestId });
+			} finally {
+				signal.removeEventListener('abort', cancelPinterest);
+			}
+		} else {
+			response = await searchStock(args.source, args.query, args.mediaType, page, signal);
+		}
+		if (signal.aborted) return null;
 		pageCache.delete(key);
 		if (pageCache.size >= cacheLimit) {
 			const oldest = pageCache.keys().next();
 			if (!oldest.done) pageCache.delete(oldest.value);
 		}
-		const request =
-			args.source === 'pinterest'
-				? invoke<SearchResponse>('search_stock_media', args)
-				: searchStock(args.source, args.query, args.mediaType, page);
-		const response = request.catch((error) => {
-			if (pageCache.get(key)?.response === response) pageCache.delete(key);
-			throw error;
-		});
 		pageCache.set(key, { expiresAt: now + cacheLifetime, response });
 		return response;
 	}
@@ -173,13 +195,17 @@
 	 * @returns {Promise<void>} Promesse resolue apres le premier lot.
 	 */
 	async function doSearch() {
-		searchRequest++;
+		cancelSearch();
+		needsSearch = !active || saved;
+		if (needsSearch) return;
+		scrollIntent = false;
+		previousScrollTop = 0;
+		headerOffset = 0;
 		scrollContainer?.scrollTo(0, 0);
 		lib.searchQuery = searchQuery.trim();
 		lib.page = 0;
 		lib.error = null;
 		lib.results = [];
-		lib.isLoading = false;
 		hasMorePages = true;
 		lib.hasMore = hasMorePages;
 		pinterestBookmarks = undefined;
@@ -189,9 +215,12 @@
 	}
 
 	async function loadMore() {
-		if (lib.isLoading || !lib.hasMore) return;
-
-		const request = searchRequest;
+		if (!active || saved || searchQuery.trim() !== lib.searchQuery || lib.isLoading || !lib.hasMore)
+			return;
+		searchController = new AbortController();
+		const { signal } = searchController;
+		scrollIntent = false;
+		const budget = { used: 0, limit: 3 };
 		lib.isLoading = true;
 		lib.error = null;
 
@@ -202,11 +231,13 @@
 					const results = pendingResults.splice(0, remaining);
 					lib.results = [...lib.results, ...results];
 					remaining -= results.length;
+					// Seul un résultat inédit dans ce lot justifie deux requêtes de plus.
+					budget.limit = 5;
 				}
 				if (!remaining || !hasMorePages) break;
 
-				const response = await fetchPage(lib.page + 1);
-				if (request !== searchRequest) return;
+				const response = await fetchPage(lib.page + 1, budget, signal);
+				if (!response || signal.aborted) return;
 				for (const result of response.results) {
 					if (seenResults.has(result.id) || !matchesFilters(result)) continue;
 					seenResults.add(result.id);
@@ -217,9 +248,9 @@
 				pinterestBookmarks = response.pinterestBookmarks;
 			}
 		} catch (e) {
-			if (request === searchRequest) lib.error = e instanceof Error ? e.message : String(e);
+			if (!signal.aborted) lib.error = e instanceof Error ? e.message : String(e);
 		} finally {
-			if (request === searchRequest) {
+			if (!signal.aborted) {
 				lib.hasMore = hasMorePages || pendingResults.length > 0;
 				lib.isLoading = false;
 			}
@@ -227,7 +258,7 @@
 	}
 
 	function handleKeyDown(e: KeyboardEvent) {
-		if (e.key === 'Enter') doSearch();
+		if (e.key === 'Enter' && (!lib.isLoading || searchQuery.trim() !== lib.searchQuery)) doSearch();
 	}
 
 	function setSource(source: StockMediaSource) {
@@ -301,31 +332,40 @@
 		if (!scrollContainer) return;
 		const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
 		const top = Math.max(0, Math.min(scrollTop, scrollHeight - clientHeight));
+		const down = top > previousScrollTop;
 		if (top !== previousScrollTop) {
 			headerOffset = top > previousScrollTop ? top : 0;
 			previousScrollTop = top;
 		}
 		if (!active || saved || lib.error) return;
-		if (scrollHeight - scrollTop - clientHeight < 200) {
+		if (scrollIntent && down && scrollHeight - top - clientHeight < 200) {
 			loadMore();
 		}
 	}
 
-	let searchDebounce: ReturnType<typeof setTimeout> | undefined;
-
 	$effect(() => {
-		const query = searchQuery.trim();
-		if (query === lib.searchQuery) return;
-		clearTimeout(searchDebounce);
-		searchDebounce = setTimeout(() => {
-			if (hasLoadedPopular) doSearch();
-		}, 400);
-		return () => clearTimeout(searchDebounce);
+		if (!active || saved) {
+			untrack(cancelSearch);
+			return;
+		}
+		if (needsSearch) {
+			untrack(() => void doSearch());
+			return;
+		}
+		if (searchQuery.trim() === lib.searchQuery) return;
+		untrack(cancelSearch);
+		const debounce = setTimeout(doSearch, 400);
+		return () => clearTimeout(debounce);
 	});
 
-	onDestroy(() => {
-		searchRequest++;
+	/** Arrête le lot en cours avant le délai de saisie ou la fermeture du panneau. @returns {void} */
+	function cancelSearch(): void {
+		searchController.abort();
 		lib.isLoading = false;
+	}
+
+	onDestroy(() => {
+		cancelSearch();
 		lib.hasMore = false;
 		globalState.stockMediaLibrary.results = [];
 		globalState.stockMediaLibrary.error = null;
@@ -337,6 +377,12 @@
 		class="min-h-0 flex-1 overflow-y-auto px-[var(--panel-pad)] pb-[var(--panel-pad)] space-y-[11px]"
 		bind:this={scrollContainer}
 		onscroll={handleScroll}
+		onwheel={(event) => (scrollIntent = !lib.isLoading && event.deltaY > 0)}
+		onpointerdown={(event) =>
+			(scrollIntent =
+				!lib.isLoading && (event.pointerType === 'touch' || event.target === scrollContainer))}
+		onkeydown={(event) =>
+			(scrollIntent = !lib.isLoading && ['ArrowDown', 'PageDown', 'End', ' '].includes(event.key))}
 	>
 		<div
 			class="sticky top-0 z-10 space-y-[11px] bg-secondary pt-[var(--panel-pad)] pb-[8px] mb-[3px]! motion-safe:transition-transform motion-safe:duration-150"
@@ -496,7 +542,7 @@
 					<div class="h-32 animate-pulse rounded-lg border border-color bg-primary/50"></div>
 				{/each}
 			</div>
-		{:else if (saved && !results.length) || (!saved && !lib.error && !lib.isLoading && lib.results.length === 0 && (lib.source === 'pinterest' || searchQuery.trim().length > 0 || orientation !== 'all' || duration !== 'all' || resolution > 0))}
+		{:else if (saved && !results.length) || (!saved && !lib.error && !lib.isLoading && !lib.hasMore && lib.results.length === 0)}
 			<div
 				class="flex flex-col items-center justify-center gap-2 rounded-lg border border-color bg-primary/40 px-4 py-10 text-center"
 			>
@@ -525,14 +571,18 @@
 				{/each}
 			</div>
 
-			{#if !saved && lib.hasMore}
+			{#if !saved && !lib.error && lib.hasMore}
 				<button
 					class="btn w-full py-2 text-xs"
 					type="button"
 					onclick={loadMore}
 					disabled={lib.isLoading}
 				>
-					{lib.isLoading ? $LL.common.loading() : $LL.common.next()}
+					{lib.isLoading
+						? $LL.common.loading()
+						: lib.results.length
+							? $LL.common.next()
+							: $LL.home.continue()}
 				</button>
 			{:else if !saved && !lib.isLoading && !lib.error && lib.results.length > 0}
 				<p class="border-t border-color py-2 text-center text-xs text-thirdly">

@@ -1,6 +1,9 @@
 import { importStyles } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/importActions';
 import { selectSubtitle, selectVideo } from '$lib/editor/selection/selection';
-import { addToEditorTimeline } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/insertMedia';
+import {
+	addToEditorTimeline,
+	applyRecitationSubtitles
+} from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/insertMedia';
 import {
 	handleRemoveSelectedSubtitles,
 	handleRemoveSubtitleAtCursor,
@@ -46,6 +49,7 @@ import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Quran, Verse, Word } from '$lib/classes/quran/Quran';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { applyTimelineEdit, planTimelineDrop } from '$lib/editor/timeline/timelineEdits';
 import * as segmentationAudio from '$lib/services/segmentation/audio';
 import * as segmentationReview from '$lib/services/segmentation/review';
 import {
@@ -773,7 +777,97 @@ describe('asset insertion at the cursor', () => {
 		]);
 	});
 
-	it.each([1000, 2000, 3500, 4000])(
+	it.each(['append', 'cursor', 'drop'])(
+		'binds preloaded subtitles to the inserted audio on %s',
+		async (mode) => {
+			const project = globalState.currentProject!;
+			const timeline = project.content.timeline;
+			vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+			asset.type = AssetType.Audio;
+			asset.filePath = 'recitation.mp3';
+			asset.metadata.timelineStreams = [{ type: 'audio', startMs: 80, durationMs: 1920 }];
+			const offset = mode === 'append' ? 0 : 30;
+			asset.metadata.recitationSubtitles = {
+				segments: [{ special_type: 'Basmala', time_from: 0.1, time_to: 1.88 }],
+				padLeftMs: 20,
+				padRightMs: 40,
+				timeOffsetMs: offset
+			};
+			globalState.getAudioTrack.clips = [new AssetClip(3000, 4000, asset.id)];
+			if (mode === 'drop') {
+				const plan = planTimelineDrop(project, asset, 3500)!;
+				expect(await applyTimelineEdit(project, plan)).toBe(true);
+				await applyRecitationSubtitles(project, asset, plan.movingIds[0], plan.targetTrack!.id);
+			} else {
+				await addToEditorTimeline(
+					project,
+					[{ asset, asAudio: true, asVideo: false }],
+					mode === 'append' ? undefined : 3500
+				);
+			}
+			const lane = timeline.tracks.filter((t) => t.type === TrackType.Audio).at(-1)!;
+			const clip = lane.clips.at(-1)!;
+			expect(clip.startTime).toBe((mode === 'append' ? 4001 : 3500) + 80);
+			const expected = {
+				audioClipId: clip.id,
+				startTime: clip.startTime + 80 + offset,
+				endTime: clip.endTime
+			};
+			expect(timeline.getRecitationTrack().clips[0]).toMatchObject(expected);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(timeline.getRecitationTrack().clips).toHaveLength(0);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(globalState.getAudioTrack.clips).toHaveLength(1);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(project.content.timeline.getRecitationTrack().clips[0]).toMatchObject(expected);
+		}
+	);
+
+	it.each([1000, 4000])('keeps linked streams on adjacent lanes at %i', async (time) => {
+		const project = globalState.currentProject!;
+		const tracks = [globalState.getAudioTrack, globalState.getVideoTrack];
+		for (const track of tracks) track.clips = [new AssetClip(3000, 4000, 1)];
+		await addToEditorTimeline(project, [{ asset, asVideo: true, asAudio: true }], time);
+		expect(project.content.timeline.tracks).toHaveLength(3);
+		const pair = tracks.map((track) => track.clips.find((c) => c.startTime === time)!);
+		expect(pair[0].linkId).not.toBeNull();
+		expect(pair[0].linkId).toBe(pair[1].linkId);
+	});
+
+	it('fits an image exactly between two video clips', async () => {
+		asset.type = AssetType.Image;
+		const track = globalState.getVideoTrack;
+		track.clips = [new AssetClip(0, 1000, 1), new AssetClip(11000, 12000, 2)];
+		await addToEditorTimeline(
+			globalState.currentProject!,
+			[{ asset, asVideo: true, asAudio: false }],
+			1000
+		);
+		expect(track.clips[1]).toMatchObject({ startTime: 1000, endTime: 11000, assetId: 42 });
+	});
+
+	it('keeps linked streams in exact gaps with separate stream offsets', async () => {
+		asset.metadata.timelineStreams = [
+			{ type: 'video', startMs: 0, durationMs: 2000 },
+			{ type: 'audio', startMs: 80, durationMs: 1920 }
+		];
+		const project = globalState.currentProject!;
+		const audio = globalState.getAudioTrack;
+		const video = globalState.getVideoTrack;
+		audio.clips = [new AssetClip(0, 1080, 1), new AssetClip(3000, 4000, 2)];
+		video.clips = [new AssetClip(0, 1000, 1), new AssetClip(3000, 4000, 2)];
+		await addToEditorTimeline(project, [{ asset, asVideo: true, asAudio: true }], 1000);
+		expect(project.content.timeline.tracks).toHaveLength(3);
+		expect(audio.clips[1]).toMatchObject({
+			startTime: 1080,
+			endTime: 3000,
+			linkId: video.clips[1].linkId
+		});
+		expect(video.clips[1]).toMatchObject({ startTime: 1000, endTime: 3000 });
+	});
+
+	it.each([1001, 2000, 3500, 3999])(
 		'creates only the occupied audio lane at %i and undoes both streams together',
 		async (startTime) => {
 			globalState.getAudioTrack.clips = [new AssetClip(3000, 4000, 1)];

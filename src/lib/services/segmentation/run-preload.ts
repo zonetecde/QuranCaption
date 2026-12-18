@@ -1,13 +1,9 @@
-import { relativeMs, toSeconds } from '$lib/core/time';
+import { durationMs, relativeMs, toSeconds } from '$lib/core/time';
 import { projectTask } from '../providers/projectTask';
 import { normalizeRiwayahSegmentationResponse } from './riwayah';
 import { parseImportedSegmentationJson } from './parsing';
 import { applySegmentationResponseToProject } from './apply-segmentation';
-import {
-	getAutoSegmentationAudioInfo,
-	getAutoSegmentationAudioClips,
-	getAutoSegmentationAudioDurationS
-} from './audio';
+import { getAutoSegmentationAudioClips } from './audio';
 import { padSegmentBoundaries } from './padding';
 import { normalizeAudioForProject } from './audio-normalize.svelte';
 import type { Project } from '$lib/classes/project/Project';
@@ -18,7 +14,7 @@ import {
 } from '$lib/services/segmentation/AutoSegmentationExecutionCoordinator';
 
 /**
- * Applique les sous-titres à partir d'un payload Preload ("Quranic Universal Audio").
+ * Applique les sous-titres préchargés depuis Quranic Universal Audio ou Listen2Quran.
  *
  * Identique au flux d'import JSON ({@link runAutoSegmentationFromImportedJson}) — même
  * parsing, même application/timeline, donc aucune logique de timing/clock réimplémentée —
@@ -43,7 +39,8 @@ export type ApplyPreloadOptions = Pick<AutoSegmentationOptions, 'padLeftMs' | 'p
 	 * ce décalage (`start_ms − audioStart`) réaligne les sous-titres sur l'audio.
 	 */
 	timeOffsetMs?: number;
-	audioTrackId?: number;
+	audioTrackId: number;
+	audioClipId: number;
 	confirmOverwrite?: () => Promise<boolean>;
 };
 
@@ -69,14 +66,15 @@ function shiftSegmentTimestamps(response: { segments?: unknown[] }, offsetMs: nu
 async function applyPreloadSegmentsToProjectCore(
 	project: Project,
 	payload: string | unknown,
-	options: ApplyPreloadOptions = {}
+	options: ApplyPreloadOptions
 ): Promise<AutoSegmentationResult | null> {
 	const isCurrent = projectTask(project);
 	const timeOffsetMs: number = options.timeOffsetMs ?? 0;
 
-	const audioInfo = getAutoSegmentationAudioInfo(project, 0, options.audioTrackId);
-	const audioClips = getAutoSegmentationAudioClips(project, 0, options.audioTrackId);
-	if (!audioInfo || audioClips.length === 0) {
+	const audioInfo = getAutoSegmentationAudioClips(project, 0, options.audioTrackId).find(
+		(clip) => clip.clipId === options.audioClipId
+	);
+	if (!audioInfo) {
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
 
@@ -97,8 +95,10 @@ async function applyPreloadSegmentsToProjectCore(
 			parsed.response.segments ?? [],
 			options.padLeftMs ?? 0,
 			options.padRightMs ?? 0,
-			getAutoSegmentationAudioDurationS(project, 0, options.audioTrackId) || undefined
+			toSeconds(durationMs(audioInfo.endMs - audioInfo.startMs))
 		);
+		// Borner les marges dans le clip avant de passer au temps de la timeline.
+		shiftSegmentTimestamps(parsed.response, audioInfo.startMs);
 		return await applySegmentationResponseToProject({
 			response: await normalizeRiwayahSegmentationResponse(parsed.response, audioInfo.riwayah),
 			cloudGpuFallbackToCpu: false,
@@ -116,7 +116,7 @@ async function applyPreloadSegmentsToProjectCore(
 			isCurrent,
 			audioNormalizationPromise,
 			audioTrackId: options.audioTrackId,
-			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId]))
+			audioClipIds: [options.audioClipId]
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
@@ -134,7 +134,7 @@ async function applyPreloadSegmentsToProjectCore(
 export async function applyPreloadSegmentsToProject(
 	project: Project,
 	payload: string | unknown,
-	options: ApplyPreloadOptions = {}
+	options: ApplyPreloadOptions
 ): Promise<AutoSegmentationResult | null> {
 	const release = AutoSegmentationExecutionCoordinator.tryAcquire('manual');
 	if (!release) return { status: 'failed', message: getAutoSegmentationBusyMessage() };

@@ -1,3 +1,4 @@
+import { overlaps } from '$lib/core/tracks';
 import type { Asset } from '$lib/classes/media/Asset.svelte';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, TrackType } from '$lib/classes/enums';
@@ -28,13 +29,15 @@ export function planMediaInsertion(project: Project, input: MediaItem[], time?: 
 		return { error: 'detached' } as const;
 	const { timeline } = project.content;
 	const firstVideo = items.find((item) => item.asVideo)?.asset;
-	let video = firstVideo ? timeline.getMediaTrack(TrackType.Video) : undefined;
-	let audio = items.some((item) => item.asAudio)
+	const video = firstVideo ? timeline.getMediaTrack(TrackType.Video) : undefined;
+	const audio = items.some((item) => item.asAudio)
 		? timeline.getMediaTrack(TrackType.Audio)
 		: undefined;
 	if (!items.length) return { error: 'empty' } as const;
 	if (time !== undefined && (!Number.isFinite(time) || time < 0 || items.length !== 1))
 		return { error: 'occupied' } as const;
+	let newVideo = false;
+	let newAudio = false;
 	for (const track of [video, audio]) {
 		if (!track) continue;
 		const reason = track === video ? 'errorVideoTrack' : 'errorAudioTrack';
@@ -50,13 +53,17 @@ export function planMediaInsertion(project: Project, input: MediaItem[], time?: 
 			const duration =
 				stream?.durationMs ??
 				(asset.type === AssetType.Image ? DEFAULT_IMAGE_CLIP_DURATION_MS : asset.duration.ms);
-			if (looped || track.getClipsInRange(start, start + duration).length) {
-				if (track === video) video = new AssetTrack(TrackType.Video);
-				else audio = new AssetTrack(TrackType.Audio);
+			const span = { startTime: start, endTime: start + duration };
+			if (
+				looped ||
+				track.clips.some((clip) => (track === video && clip.endTime === 0) || overlaps(span, clip))
+			) {
+				if (track === video) newVideo = true;
+				else newAudio = true;
 			}
 		}
 	}
-	return { items, video, audio, firstVideo } as const;
+	return { items, video, audio, firstVideo, newVideo, newAudio } as const;
 }
 
 /**
@@ -64,17 +71,19 @@ export function planMediaInsertion(project: Project, input: MediaItem[], time?: 
  * @param {Project} project Document propriétaire de l'historique.
  * @param {MediaItem[]} input Flux choisis.
  * @param {object} options Décisions déjà prises par l'appelant.
- * @returns {boolean} Vrai si l'insertion est encore possible.
+ * @returns {object[] | null} Flux réellement ajoutés ou refus après revalidation.
  */
 export function insertMedia(
 	project: Project,
 	input: MediaItem[],
 	options: { time?: number; background?: boolean; dimensions?: Size } = {}
-): boolean {
+) {
 	const { time, background = true, dimensions } = options;
 	const plan = planMediaInsertion(project, input, time);
-	if ('error' in plan) return false;
-	const { items, video, audio } = plan;
+	if ('error' in plan) return null;
+	const video = plan.newVideo ? new AssetTrack(TrackType.Video) : plan.video;
+	const audio = plan.newAudio ? new AssetTrack(TrackType.Audio) : plan.audio;
+	const inserted: { track: AssetTrack; clip: AssetClip }[] = [];
 	getProjectSession(project).history.track(
 		time === undefined ? 'append media' : 'add asset at cursor',
 		() => {
@@ -87,17 +96,20 @@ export function insertMedia(
 					video
 				);
 			if (audio && !tracks.includes(audio)) tracks.push(audio);
-			for (const item of items) {
+			for (const item of plan.items) {
 				if (item.asset.type === AssetType.Image && item.asVideo && time === undefined) {
-					video!.addAsset(item.asset, background);
+					if (video!.addAsset(item.asset, background))
+						inserted.push({ track: video!, clip: video!.clips.at(-1) as AssetClip });
 					continue;
 				}
-				insertStreams(
-					item.asset,
-					item.asVideo ? video : undefined,
-					item.asAudio ? audio : undefined,
-					time,
-					background
+				inserted.push(
+					...insertStreams(
+						item.asset,
+						item.asVideo ? video : undefined,
+						item.asAudio ? audio : undefined,
+						time,
+						background
+					)
 				);
 			}
 			if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
@@ -110,7 +122,7 @@ export function insertMedia(
 	);
 
 	projectChanged(project, 'clips');
-	return true;
+	return inserted;
 }
 
 /** Ajoute les flux du menu et des lots dans la transaction de l'appelant.
@@ -119,14 +131,14 @@ export function insertMedia(
  * @param {AssetTrack} [audio] Destination audio.
  * @param {number} [time] Position commune ou fin de la séquence.
  * @param {boolean} [background] Étendre l'image au projet.
- * @returns {void} */
+ * @returns {object[]} Pistes et clips créés pour ce média. */
 function insertStreams(
 	asset: Asset,
 	video?: AssetTrack,
 	audio?: AssetTrack,
 	time?: number,
 	background = true
-): void {
+) {
 	const tracks = [video, audio].filter((track): track is AssetTrack => !!track);
 	const streams = timelineStreams(asset);
 	const link = video && audio ? Utilities.randomId() : null;
@@ -149,4 +161,5 @@ function insertStreams(
 		clip.streamPair = link !== null;
 		if (time !== undefined) track.clips.sort((a, b) => a.startTime - b.startTime);
 	}
+	return added;
 }

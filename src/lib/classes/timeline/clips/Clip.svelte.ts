@@ -311,8 +311,7 @@ export class ClipWithTranslation<
 const issueFlags = {
 	coverage: 'needsCoverageReview',
 	'low-confidence': 'needsReview',
-	long: 'needsLongReview',
-	'wbw-timestamps': 'needsWbwTimestampReview'
+	long: 'needsLongReview'
 } as const;
 export type ReviewIssueCategory = keyof typeof issueFlags;
 const categories = Object.keys(issueFlags) as ReviewIssueCategory[];

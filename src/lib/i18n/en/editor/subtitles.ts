@@ -33,7 +33,6 @@ export default {
 	maxDurationPerSegment: 'Max duration per segment',
 	onlySplitAtStopSigns: 'Only split at stop signs',
 	noSubtitlesMatchSplitRules: 'No subtitles match the current split rules.',
-	markMissingWbw: 'Mark subtitles without WBW timestamps',
 	noMissingWbw: 'No subtitle is missing WBW timestamps.',
 	wbwFeatureInfo:
 		'Optional feature. Add WBW timestamps to enable word-by-word editing and precise text alignment.',
@@ -51,8 +50,6 @@ export default {
 		'This subtitle was generated without word-by-word timestamps. Enable "Include word-by-word timestamps" in Segmentation settings, then run the segmentation again.',
 	tajweedFontWarning:
 		'Tajweed requires an internet connection to load its font. Fallback to QPC2 is automatic if unavailable. Tajweed text color is currently forced to black, and you cannot change it.',
-	missingWbwMarked:
-		'{count:number} {{count:subtitle marked|subtitles marked}} for missing word timings.',
 	splitApplied: '{count:number} {{count:subtitle split|subtitle splits}} applied automatically.',
 	calculatingSplitPoint: 'Calculating the split point...',
 	subtitleSplitApplied: 'Subtitle split applied.',

@@ -82,6 +82,44 @@ afterEach(() => {
 	ProjectHistoryManager.resetForCurrentProject();
 });
 
+it.each([
+	[false, 'ai-low-confidence', 'review-band-low-confidence'],
+	[true, 'ai-coverage-gap', 'review-band-coverage']
+] as const)(
+	'prioritizes coverage over confidence before and after a visit (gap: %s)',
+	async (gap, full, band) => {
+		globalState.settings = new Settings();
+		const clip = new SubtitleClip(100, 1600, 1, 1, 0, 1, 'Verse', [], true, false);
+		clip.needsReview = true;
+		clip.needsCoverageReview = gap;
+		globalState.getRecitationTrack.clips = [clip];
+		const { container } = render(TimelineView);
+		container.style.height = '600px';
+		await tick();
+		try {
+			globalState.shared.guidedReviewId = clip.id;
+			globalState.getTimelineState.cursorPosition = 100;
+			await tick();
+			globalState.shared.guidedReviewId = null;
+			await tick();
+			expect(clip.hasBeenVerified).toBe(false);
+			expect(container.querySelector('.' + full)).toBeTruthy();
+			if (gap) expect(container.querySelector('.ai-low-confidence')).toBeNull();
+			globalState.getTimelineState.cursorPosition = 400;
+			await tick();
+			expect(clip.hasBeenVerified).toBe(true);
+			expect(container.querySelector('.' + band)).toBeTruthy();
+			clip.markAsManualEdit();
+			clip.needsWbwTimestampReview = true;
+			await tick();
+			expect(container.querySelector('.ai-low-confidence')).toBeNull();
+			expect(container.querySelector('.review-band')).toBeNull();
+		} finally {
+			globalState.shared.guidedReviewId = null;
+		}
+	}
+);
+
 it('toggles Tracks on the first repeated click and handles keyboard and outside dismissal', async () => {
 	await page.viewport(1120, 800);
 	globalState.settings = new Settings();

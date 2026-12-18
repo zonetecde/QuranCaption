@@ -55,14 +55,12 @@ export function reviewAlignment(
 				(!Number.isFinite(s.confidence) || s.confidence <= 0.75 || s.confidence > 1)) ||
 			s.words?.some((w) => w.score != null && w.score <= 0.75) ||
 			(s.review_checks?.row?.forced && s.review_checks.row.forced !== 'ok') ||
-			s.review_checks?.joins?.some((j) => j.review)
-	);
-	clip.needsCoverageReview ||= segments.some(
-		(s) =>
-			s.has_missing_words ||
-			s.potentially_undersegmented ||
+			s.review_checks?.joins?.some((j) => j.review) ||
 			s.has_repeated_words ||
 			s.words?.some((w) => w.is_repetition)
+	);
+	clip.needsCoverageReview ||= segments.some(
+		(s) => s.has_missing_words || s.potentially_undersegmented
 	);
 	clip.needsWbwTimestampReview = segments.some(invalidTimings);
 	clip.hasBeenVerified = false;

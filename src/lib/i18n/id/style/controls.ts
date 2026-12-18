@@ -3,7 +3,8 @@ export default {
 	fontSizeBoxLimit:
 		'Teks tidak bisa diperbesar lagi karena opsi Sesuaikan teks dengan kotak aktif.',
 	fontSizeLineLimit: 'Teks tidak bisa diperbesar lagi karena batas jumlah baris diatur ke {count}.',
-	wbwMissingInfo: 'Gaya word-by-word butuh timestamp WBW pada minimal satu takarir.',
+	wbwMissingInfo:
+		'Sebagian takarir tidak memiliki penanda waktu per kata. Efek hanya diterapkan pada bagian yang sudah disinkronkan.',
 	unsupportedCss: 'Beberapa gaya CSS tidak didukung di kolom ini.',
 	translationWbwMissingMappingInfo:
 		'Gaya word-by-word terjemahan butuh minimal satu mapping terjemahan WBW di editor terjemahan.',

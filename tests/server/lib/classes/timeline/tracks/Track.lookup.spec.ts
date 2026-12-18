@@ -76,7 +76,8 @@ describe('Track lookup helpers', () => {
 		nextMarked.needsReview = true;
 		nextMarked.hasBeenVerified = true;
 		const laterMarked = createSubtitle(4000, 4999, 4);
-		laterMarked.needsWbwTimestampReview = true;
+		unmarked.needsWbwTimestampReview = true;
+		laterMarked.needsLongReview = true;
 		const track = new SubtitleTrack();
 		track.clips = [laterMarked, unmarked, earlierMarked, nextMarked];
 

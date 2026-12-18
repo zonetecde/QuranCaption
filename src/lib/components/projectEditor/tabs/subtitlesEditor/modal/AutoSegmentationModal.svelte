@@ -204,6 +204,7 @@
 			<div class="strip">
 				{#each draft.clips as clip}<span
 						class:alert={isClipPendingVerification(clip)}
+						class:coverage={clip.needsCoverageReview}
 						style:flex={clip.endTime - clip.startTime}
 						>{clip instanceof SubtitleClip ? clip.surah + ':' + clip.verse : '·'}</span
 					>{/each}
@@ -219,8 +220,7 @@
 						>{[
 							clip.needsReview && $LL.editor.lowConfidence(),
 							clip.needsCoverageReview && $LL.editor.coverageIssues(),
-							clip.needsWbwTimestampReview && $LL.editor.missingWbwTimestampsShort(),
-							clip.needsLongReview && $LL.editor.segmentsToReview()
+							clip.needsLongReview && $LL.editor.tooLong()
 						]
 							.filter(Boolean)
 							.join(' · ')}</span
@@ -530,6 +530,10 @@
 	.strip .alert {
 		background: #624a20;
 		color: #ffdd83;
+	}
+	.strip .alert.coverage {
+		background: #752c32;
+		color: #ffcece;
 	}
 	.issue {
 		padding-block: 8px;

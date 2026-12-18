@@ -327,8 +327,7 @@ export class BatchSegmentationService {
 					pending: 0,
 					lowConfidence: 0,
 					coverage: 0,
-					long: 0,
-					wbwTimestamps: 0
+					long: 0
 				};
 				item.segmentation.settingsSnapshot = configuration.snapshot;
 				item.segmentation.startedAt = null;

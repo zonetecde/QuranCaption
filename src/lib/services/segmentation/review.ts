@@ -26,7 +26,6 @@ function reopenReview(clip: WbwTimestampClip): void {
 	clip.needsReview = false;
 	clip.needsCoverageReview = false;
 	clip.needsLongReview = false;
-	clip.needsWbwTimestampReview = false;
 	clip.hasBeenVerified = false;
 }
 
@@ -136,47 +135,6 @@ export function getSubtitleClipsWithoutWbwTimestamps(project: Project): WbwTimes
 		.clips.filter(isWbwTimestampClip)
 		.filter((clip) => clip.needsWbwTimestampReview || !clip.alignmentMetadata?.words.length)
 		.sort((left, right) => left.startTime - right.startTime);
-}
-
-/**
- * Marque ou démarque les segments dépourvus de timestamps WBW.
- *
- * @returns {number} Nombre de segments marqués.
- * @param {Project} project Projet de récitation cible.
- */
-export function markSubtitlesWithoutWbwTimestampsForReview(project: Project): number {
-	return getProjectSession(project).history.track('review subtitles', () => {
-		let markedCount = 0;
-
-		for (const clip of project.content.timeline
-			.getRecitationTrack()
-			.clips.filter(isWbwTimestampClip)) {
-			const hasWbwTimestamps =
-				!clip.needsWbwTimestampReview && (clip.alignmentMetadata?.words.length ?? 0) > 0;
-			if (hasWbwTimestamps) {
-				clip.needsWbwTimestampReview = false;
-				continue;
-			}
-
-			reopenReview(clip);
-			clip.needsWbwTimestampReview = true;
-			markedCount += 1;
-		}
-
-		return markedCount;
-	});
-}
-
-/**
- * Efface tous les marquages bleus de segments sans timestamps WBW.
- * @param {Project} project Projet de récitation cible.
- */
-export function clearWbwTimestampReview(project: Project): void {
-	return getProjectSession(project).history.track('review subtitles', () => {
-		for (const clip of getProjectSubtitleClips(project)) {
-			clip.needsWbwTimestampReview = false;
-		}
-	});
 }
 
 /** Marge (s) tolérée entre les bornes d'alignement stockées et celles du clip. */

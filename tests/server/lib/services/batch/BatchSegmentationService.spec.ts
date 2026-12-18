@@ -130,8 +130,7 @@ describe('BatchSegmentationService', () => {
 						pending: 0,
 						lowConfidence: 0,
 						coverage: 0,
-						long: 0,
-						wbwTimestamps: 0
+						long: 0
 					}
 				};
 			}
@@ -196,8 +195,7 @@ describe('BatchSegmentationService', () => {
 						pending: 0,
 						lowConfidence: 0,
 						coverage: 0,
-						long: 0,
-						wbwTimestamps: 0
+						long: 0
 					}
 				};
 			}
@@ -293,8 +291,7 @@ describe('BatchSegmentationService', () => {
 			pending: 1,
 			lowConfidence: 0,
 			coverage: 1,
-			long: 0,
-			wbwTimestamps: 0
+			long: 0
 		};
 		const project = {
 			content: {
@@ -314,8 +311,7 @@ describe('BatchSegmentationService', () => {
 				pending: 0,
 				lowConfidence: 0,
 				coverage: 0,
-				long: 0,
-				wbwTimestamps: 0
+				long: 0
 			});
 		} finally {
 			loadProject.mockRestore();
@@ -368,8 +364,7 @@ describe('BatchSegmentationService', () => {
 				pending: 0,
 				lowConfidence: 0,
 				coverage: 0,
-				long: 0,
-				wbwTimestamps: 0
+				long: 0
 			}),
 			saveProject: async (project) => {
 				savedProjects.push(project);

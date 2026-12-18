@@ -88,16 +88,13 @@ describe('Subtitles editor workflow', () => {
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
 	});
 
-	test('accepts text and missing timings separately on the same passage', async () => {
+	test('accepts confidence and coverage separately without requesting missing timings', async () => {
 		const { clips, workspace } = createRenderedFixture();
 		clips[0].needsReview = true;
 		clips[0].needsWbwTimestampReview = true;
+		clips[0].needsCoverageReview = true;
 		await tick();
 		await workspace.getByRole('button', { name: /Review now/ }).click();
-		await workspace.getByRole('button', { name: 'Missing WBW timestamps', exact: true }).click();
-		await expect
-			.element(workspace.getByRole('button', { name: /Accept .*Missing WBW timestamps/ }))
-			.toBeVisible();
 		await workspace.getByRole('button', { name: /^Low confidence/ }).click();
 		await workspace.getByRole('button', { name: /Accept .*Low confidence/ }).click();
 		expect(clips[0].needsReview).toBe(false);
@@ -105,9 +102,33 @@ describe('Subtitles editor workflow', () => {
 		expect(clips[0].hasBeenVerified).toBe(false);
 		await workspace.getByRole('button', { name: 'Later' }).click();
 		await workspace.getByRole('button', { name: /Review now/ }).click();
-		await workspace.getByRole('button', { name: /Accept .*Missing WBW timestamps/ }).click();
+		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
 		expect(clips[0].hasBeenVerified).toBe(true);
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
+	});
+
+	test('routes Enter and Accept through the same guided queue', async () => {
+		const { clips, workspace, spies } = createRenderedFixture();
+		clips[0].needsReview = true;
+		clips[0].needsWbwTimestampReview = true;
+		clips[1].needsReview = true;
+		clips[1].needsLongReview = true;
+		clips[2].needsCoverageReview = true;
+		await tick();
+		await workspace.getByRole('button', { name: /Review now/ }).click();
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await tick();
+		expect(clips[0].hasBeenVerified).toBe(true);
+		expect(spies.editSubtitle).not.toHaveBeenCalled();
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
+		await workspace.getByRole('button', { name: /Accept .*Low confidence/ }).click();
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
+		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[2]);
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await tick();
+		expect(globalState.shared.guidedReviewId).toBeNull();
+		expect(clips[2].hasBeenVerified).toBe(false);
 	});
 
 	test('loops a guided passage and submits the edited word range before moving on', async () => {
@@ -115,6 +136,9 @@ describe('Subtitles editor workflow', () => {
 		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });
 		await waitForEditorReady(workspace, 1);
 		const video = globalState.getVideoPreviewState;
+		const play = vi.spyOn(video, 'playFrom').mockImplementation(() => {
+			video.isPlaying = true;
+		});
 		vi.spyOn(video, 'togglePlayPause').mockImplementation(() => {
 			video.isPlaying = !video.isPlaying;
 		});
@@ -124,9 +148,13 @@ describe('Subtitles editor workflow', () => {
 		await workspace.getByRole('button', { name: /Review now/ }).click();
 		await workspace.getByRole('button', { name: /Loop passage/ }).click();
 		expect(video.isPlaying).toBe(true);
-		globalState.getTimelineState.cursorPosition = clips[0].endTime;
-		await tick();
-		expect(globalState.getTimelineState.cursorPosition).toBe(clips[0].startTime);
+		for (const playing of [true, false]) {
+			video.isPlaying = playing;
+			globalState.getTimelineState.cursorPosition = clips[0].endTime;
+			await tick();
+			expect(globalState.getTimelineState.cursorPosition).toBe(clips[0].startTime);
+		}
+		expect(play.mock.calls).toEqual([[0], [0], [0]]);
 		await workspace.getByRole('button', { name: /Loop passage/ }).click();
 		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
 		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();

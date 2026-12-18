@@ -164,16 +164,14 @@ export async function detectCoverageGapIndices(
 	};
 
 	const coverageGapIndices = new Set<number>();
-	let progressRef: VerseRef | null = null;
+	let progressIndex = -1;
 
-	for (let i = 0; i < orderedSegments.length; i += 1) {
-		const segment = orderedSegments[i];
-		if (segment.error) continue;
-		if (getPredefinedType(segment.ref_from, segment.special_type)) continue;
-
+	for (let i = 0; i < normalizedSegments.length; i += 1) {
 		const normalized = normalizedSegments[i];
 		if (!normalized) continue;
 
+		// Une formule intercalée ou une répétition ne délimite pas le trou de couverture.
+		const progressRef = normalizedSegments[progressIndex]?.endRef;
 		const { startRef } = normalized;
 
 		if (progressRef) {
@@ -184,7 +182,7 @@ export async function detectCoverageGapIndices(
 				progressRef.word === (await getVerseWordCount(1, 7));
 			// Après la Fatiha, le passage à une autre sourate est une nouvelle récitation volontaire.
 			if (completedFatiha) {
-				progressRef = normalized.endRef;
+				progressIndex = i;
 				continue;
 			}
 
@@ -195,14 +193,14 @@ export async function detectCoverageGapIndices(
 					? await isRangeFullyCovered(expectedNextRef, gapEndRef)
 					: false;
 				if (!gapCovered) {
-					coverageGapIndices.add(i - 1);
+					coverageGapIndices.add(progressIndex);
 					coverageGapIndices.add(i);
 				}
 			}
 		}
 
 		if (!progressRef || compareVerseRefs(normalized.endRef, progressRef) > 0) {
-			progressRef = normalized.endRef;
+			progressIndex = i;
 		}
 	}
 

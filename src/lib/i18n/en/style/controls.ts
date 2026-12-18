@@ -2,7 +2,8 @@ export default {
 	incompatibleWith: 'This setting is incompatible with {setting:string}.',
 	fontSizeBoxLimit: 'Fit text to box is on, so the text can’t grow any larger.',
 	fontSizeLineLimit: 'The text can’t grow any larger with Max Lines set to {count:number}.',
-	wbwMissingInfo: 'Word-by-word styles need WBW timestamps on at least one subtitle.',
+	wbwMissingInfo:
+		'Some subtitles are missing word timings. The effect will only apply where timings are available.',
 	unsupportedCss: 'Some CSS styles are not supported in this field.',
 	translationWbwMissingMappingInfo:
 		'Translation word-by-word styles need at least one WBW translation mapping in the translations editor.',

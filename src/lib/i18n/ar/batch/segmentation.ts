@@ -21,8 +21,7 @@ export default {
 	segmentationIssues: 'عدد المشكلات: {count}',
 	segmentationCoverageCount: 'تغطية {count}',
 	segmentationLowConfidenceCount: '{count} ثقة منخفضة',
-	segmentationReviewTooltip:
-		'تغطية {coverage} · ثقة منخفضة {lowConfidence} · {long} طويلة · الطوابع الزمنية {wbw} WBW',
+	segmentationReviewTooltip: 'تغطية {coverage} · ثقة منخفضة {lowConfidence} · {long} طويلة',
 	segmentationInspecting: 'التحقق من المشاريع المختارة ومحرك التجزئة...',
 	segmentationSelectedCount: 'عدد المشاريع المحددة: {count}',
 	segmentationEligibleCount: 'عدد المشاريع المؤهلة: {count}',

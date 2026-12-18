@@ -152,6 +152,37 @@ describe('importing consecutive aligner JSON files', () => {
 		expect(globalState.getSubtitleTrack.clips).toEqual([original]);
 	});
 
+	it.each(['1:1:3', '1:3:1'])(
+		'flags both sides of a high-confidence gap before %s',
+		async (ref) => {
+			vi.mocked(Quran.getVerseCount).mockReturnValue(3);
+			vi.mocked(Quran.getVerse).mockImplementation(
+				async (_, id) =>
+					new Verse(
+						id,
+						Array.from({ length: 4 }, () => new Word('a', 'a', 'a'))
+					)
+			);
+			const segments = ['1:1:1', ref].map((location, i) => ({
+				segment: i,
+				time_from: i,
+				time_to: i + 1,
+				ref_from: location,
+				ref_to: location,
+				confidence: 0.99,
+				words: [{ location, start: 0, end: 1 }]
+			}));
+			const result = await runAutoSegmentationForProject(globalState.currentProject!, {}, 'local', {
+				providers: { local: async () => ({ segments }) }
+			});
+			expect(result?.status).toBe('completed');
+			expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
+			for (const clip of globalState.getSubtitleTrack.clips) {
+				expect(clip).toMatchObject({ needsCoverageReview: true, needsReview: false });
+			}
+		}
+	);
+
 	it('applies a fake local provider without remote enrichment and restores the original on undo', async () => {
 		const project = globalState.currentProject!;
 		const original = globalState.getSubtitleTrack.clips[0];

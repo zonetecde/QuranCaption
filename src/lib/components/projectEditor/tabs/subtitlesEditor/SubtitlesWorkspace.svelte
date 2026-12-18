@@ -32,6 +32,7 @@
 		onPanel?: (panel: 'settings' | 'list') => void;
 		onGuide?: () => void;
 	} = $props();
+	let review: ReturnType<typeof GuidedReview>;
 	let wordsSelector: ReturnType<typeof WordsSelector> | undefined = $state();
 	let presetPickerOpen = $state(false);
 	let autoSegmentationModalOpen = $state(false);
@@ -49,7 +50,7 @@
 	 * @returns {Promise<void>} Promesse résolue après l'ajout du sous-titre.
 	 */
 	export async function addSubtitle(): Promise<void> {
-		await wordsSelector?.addSubtitle();
+		await review.confirm();
 		presetPickerOpen = false;
 	}
 
@@ -117,7 +118,7 @@
 		: globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight + '%'}
 >
 	<div class="w-full h-full flex flex-col" class:compact class:p-4={!compact} class:p-1={compact}>
-		<GuidedReview save={addSubtitle} />
+		<GuidedReview bind:this={review} save={async () => wordsSelector?.addSubtitle()} />
 		<div class="flex shrink-0 items-center" class:mb-4={!compact} class:mb-1={compact}>
 			{#if compact}
 				<button
@@ -149,6 +150,7 @@
 		<div dir="ltr" class="words-selector-container flex-1 min-h-0">
 			<WordsSelector
 				bind:this={wordsSelector}
+				onConfirm={addSubtitle}
 				{compact}
 				playbackControlsExpanded={!touchControls && showPlaybackControls && controlsVisible}
 			/>
@@ -464,6 +466,12 @@
 {/if}
 
 <style>
+	.subtitles-workspace :global(.guided-review + div > section) {
+		border-top-left-radius: 0;
+		border-top-right-radius: 0;
+		border-top: 0;
+	}
+
 	.preset-sheet {
 		height: min(100%, 22rem) !important;
 	}

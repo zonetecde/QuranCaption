@@ -22,7 +22,7 @@ export default {
 	segmentationCoverageCount: '{count} couverture',
 	segmentationLowConfidenceCount: '{count} faible confiance',
 	segmentationReviewTooltip:
-		'{coverage} couverture · {lowConfidence} faible confiance · {long} longs · {wbw} timestamps WBW',
+		'{coverage} couverture · {lowConfidence} faible confiance · {long} longs',
 	segmentationInspecting: 'Vérification des projets et du moteur de segmentation…',
 	segmentationSelectedCount: '{count} {{count:projet sélectionné|projets sélectionnés}}',
 	segmentationEligibleCount: '{count} {{count:projet éligible|projets éligibles}}',

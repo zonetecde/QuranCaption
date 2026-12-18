@@ -21,8 +21,7 @@ export default {
 	segmentationIssues: '{count:number} {{count:issue|issues}}',
 	segmentationCoverageCount: '{count} coverage',
 	segmentationLowConfidenceCount: '{count} low confidence',
-	segmentationReviewTooltip:
-		'{coverage} coverage · {lowConfidence} low confidence · {long} long · {wbw} WBW timestamps',
+	segmentationReviewTooltip: '{coverage} coverage · {lowConfidence} low confidence · {long} long',
 	segmentationInspecting: 'Checking selected projects and segmentation engine...',
 	segmentationSelectedCount: '{count:number} selected {{count:project|projects}}',
 	segmentationEligibleCount: '{count:number} eligible {{count:project|projects}}',

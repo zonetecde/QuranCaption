@@ -60,15 +60,6 @@
 				clip.needsLongReview
 		).length
 	);
-	let missingWbwTimestampsCount = $derived(
-		(globalState.getRecitationTrack?.clips || []).filter(
-			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
-				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
-				isClipPendingVerification(clip) &&
-				clip.needsWbwTimestampReview
-		).length
-	);
-
 	/** Ouvre la vérification guidée dans l’éditeur. @returns {void} */
 	function goToNextSegmentToReview() {
 		startReview();
@@ -126,12 +117,10 @@
 				class="min-h-16 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-2 flex flex-col justify-between"
 			>
 				<p class="min-h-8 text-thirdly leading-tight text-wrap break-words">
-					{$LL.editor.tooLong()}{missingWbwTimestampsCount > 0
-						? ` / ${$LL.editor.missingWbwTimestampsShort()}`
-						: ''}
+					{$LL.editor.tooLong()}
 				</p>
 				<p class="text-sm font-semibold leading-none text-rose-300 self-start">
-					{longSegmentsNeedingReview + missingWbwTimestampsCount}
+					{longSegmentsNeedingReview}
 				</p>
 			</div>
 		</div>

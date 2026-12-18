@@ -644,6 +644,7 @@ it('preserves partial review across undo, redo and reopening the document', () =
 	const track = project.content.timeline.getRecitationTrack();
 	const clip = track.clips[0] as SubtitleClip;
 	clip.needsCoverageReview = true;
+	clip.needsLongReview = true;
 	clip.needsWbwTimestampReview = true;
 	clip.hasBeenVerified = false;
 	const history = getProjectSession(project).history;

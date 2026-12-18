@@ -28,12 +28,11 @@
 	const labels = $derived({
 		coverage: $LL.editor.coverageIssues(),
 		'low-confidence': $LL.editor.lowConfidence(),
-		long: $LL.editor.tooLong(),
-		'wbw-timestamps': $LL.editor.missingWbwTimestampsShort()
+		long: $LL.editor.tooLong()
 	});
 	const preview = $derived(globalState.getVideoPreviewState);
 	const timeline = $derived(globalState.getTimelineState);
-	let loop = $state(false);
+	let loop = $state<{ id: number; started: boolean }>();
 	let saving = $state(false);
 	const verse = $derived(
 		clip ? Quran.getVerse(editor.selectedSurah, editor.selectedVerse) : undefined
@@ -46,32 +45,48 @@
 				clip.endWordIndex !== editor.endWordIndex)
 	);
 	$effect(() => {
-		if (!clip || !loop || !preview.isPlaying) return;
-		if (timeline.cursorPosition >= clip.endTime || timeline.cursorPosition < clip.startTime) {
-			timeline.cursorPosition = clip.startTime;
-			timeline.movePreviewTo = clip.startTime;
+		// Échap ou une sélection manuelle peuvent fermer l'édition sans passer par « Plus tard ».
+		if (!clip && !saving && globalState.shared.guidedReviewId !== null) {
+			globalState.shared.guidedReviewId = null;
+			if (loop && preview.isPlaying) preview.togglePlayPause();
 		}
+		if (!loop) return;
+		if (!clip || clip.id !== loop.id) {
+			loop = undefined;
+			return;
+		}
+		// Le lecteur natif confirme le démarrage de façon asynchrone et s'arrête en fin de montage.
+		if (preview.isPlaying) loop.started = true;
+		if (!loop.started) return;
+		if (timeline.cursorPosition >= clip.endTime || timeline.cursorPosition < clip.startTime) {
+			playPassage();
+		} else if (!preview.isPlaying) loop = undefined;
 	});
 	onDestroy(() => {
 		globalState.shared.guidedReviewId = null;
 	});
+	/** Relance le lecteur même si la position demandée est identique. @returns {void} */
+	function playPassage() {
+		if (!clip) return;
+		loop = { id: clip.id, started: false };
+		timeline.cursorPosition = clip.startTime;
+		preview.playFrom(clip.startTime);
+	}
 	/** Bascule l’écoute du seul passage affiché. @returns {void} */
 	function toggleLoop() {
-		if (!clip) return;
-		loop = !preview.isPlaying || !loop;
-		if (loop) {
-			timeline.cursorPosition = clip.startTime;
-			timeline.movePreviewTo = clip.startTime;
-		}
-		if (loop !== preview.isPlaying) preview.togglePlayPause();
+		if (!loop) return playPassage();
+		loop = undefined;
+		if (preview.isPlaying) preview.togglePlayPause();
 	}
 	/** Valide explicitement un passage ou confie la correction à la commande d’édition.
 	 * @returns {Promise<void>} Fin de la validation.
 	 */
-	async function confirm() {
+	export async function confirm() {
 		const project = globalState.currentProject;
 		const current = clip;
-		if (!current || !project || saving || globalState.getRecitationTrack.locked) return;
+		if (saving || !project) return;
+		if (!current || globalState.shared.wbwEdit.active) return save();
+		if (globalState.getRecitationTrack.locked) return;
 		saving = true;
 		try {
 			if (changed) {
@@ -94,7 +109,7 @@
 
 {#if pending.length && !globalState.shared.wbwEdit.active}
 	<div
-		class="shrink-0 rounded-lg border border-yellow-500/30 bg-yellow-500/10 text-yellow-300 p-2 text-xs flex items-center gap-2 flex-wrap"
+		class="guided-review shrink-0 rounded-t-lg border border-yellow-500/30 bg-yellow-500/10 text-yellow-300 p-2 text-xs flex items-center gap-2 flex-wrap"
 	>
 		<strong>{$LL.editor.segmentsRemaining({ count: pending.length })}</strong>
 		{#if clip}
@@ -123,12 +138,8 @@
 							.join(' ') ?? ''}{/await}
 				{:else}{clip.text}{/if}
 			</div>
-			<button
-				aria-pressed={loop && preview.isPlaying}
-				class="flex items-center gap-1"
-				onclick={toggleLoop}
-				><span class="material-icons">{loop && preview.isPlaying ? 'pause' : 'repeat'}</span
-				>{copy.loop()}</button
+			<button aria-pressed={!!loop} class="flex items-center gap-1" onclick={toggleLoop}
+				><span class="material-icons">{loop ? 'pause' : 'repeat'}</span>{copy.loop()}</button
 			>
 			<button class="ms-auto" disabled={saving} onclick={() => clip && startReview(clip.startTime)}
 				>{copy.skip()}</button
@@ -137,7 +148,7 @@
 				class="btn-accent px-2 py-1 rounded"
 				disabled={saving || globalState.getRecitationTrack.locked}
 				onclick={confirm}
-				>{!changed && (issues.length > 1 || selected === 'wbw-timestamps')
+				>{!changed && issues.length > 1
 					? copy.acceptIssue({ issue: labels[selected] })
 					: copy.confirm()}</button
 			>

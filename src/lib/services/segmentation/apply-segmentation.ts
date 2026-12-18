@@ -308,14 +308,9 @@ async function materializeTemplate(
 	);
 
 	reviewAlignment(clip, [template.segment]);
-	if (
-		template.needsReview ||
-		template.needsCoverageReview ||
-		clip.needsReview ||
-		clip.needsCoverageReview
-	) {
-		clip.needsWbwTimestampReview ||= template.needsReview;
-		if (template.needsCoverageReview) clip.needsCoverageReview = true;
+	clip.needsWbwTimestampReview ||= template.needsReview;
+	clip.needsCoverageReview ||= template.needsCoverageReview;
+	if (clip.needsReview || clip.needsCoverageReview) {
 		markClipTranslationsForReview(clip, translations);
 	}
 

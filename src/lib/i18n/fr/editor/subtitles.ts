@@ -33,7 +33,6 @@ export default {
 	maxDurationPerSegment: 'Durée max. par segment',
 	onlySplitAtStopSigns: 'Diviser uniquement aux signes d’arrêt',
 	noSubtitlesMatchSplitRules: 'Aucun sous-titre ne correspond aux règles de division actuelles.',
-	markMissingWbw: 'Marquer les sous-titres sans horodatages WBW',
 	noMissingWbw: 'Aucun sous-titre ne manque d’horodatages WBW.',
 	wbwFeatureInfo:
 		'Fonctionnalité optionnelle. Ajoutez des horodatages WBW pour activer l’édition mot par mot et l’alignement précis du texte.',
@@ -51,8 +50,6 @@ export default {
 		'Ce sous-titre a été généré sans horodatages mot par mot. Activez « Inclure les horodatages mot par mot » dans les paramètres de segmentation, puis relancez la segmentation.',
 	tajweedFontWarning:
 		'Le tajweed nécessite une connexion Internet pour charger sa police. Le repli vers QPC2 est automatique si indisponible. La couleur du texte tajweed est actuellement forcée en noir et vous ne pouvez pas la modifier.',
-	missingWbwMarked:
-		'{count} {{count:sous-titre signalé|sous-titres signalés}} pour absence de minutage mot à mot.',
 	splitApplied: '{count} {{count:découpe appliquée|découpes appliquées}} automatiquement.',
 	calculatingSplitPoint: 'Calcul du point de division...',
 	subtitleSplitApplied: 'Division de sous-titre appliquée.',

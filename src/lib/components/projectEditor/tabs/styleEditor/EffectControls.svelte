@@ -23,6 +23,9 @@
 	} = $props();
 	const target = $derived(scope.styles?.target);
 	const advanced = $derived(advancedEffects(group));
+	const hint = $derived(
+		group.category === 'word-by-word-highlight' && getWordByWordHintTarget(scope)
+	);
 </script>
 
 {#snippet control(key: (typeof group.keys)[number])}
@@ -53,13 +56,11 @@
 			/>
 		</div>{/if}
 {/snippet}
-{#if group.category === 'word-by-word-highlight' && getWordByWordHintTarget(scope)}<p
-		class="text-xs text-secondary py-2"
-	>
-		{scope.layer === 'arabic'
-			? $LL.style.wbwMissingInfo()
-			: $LL.style.translationWbwMissingMappingInfo()}
-	</p>{/if}
+{#if hint}
+	<p class="text-xs text-secondary py-2">
+		{hint === 'arabic' ? $LL.style.wbwMissingInfo() : $LL.style.translationWbwMissingMappingInfo()}
+	</p>
+{/if}
 <div class="style-control-list">
 	{#each group.keys as key (key)}{#if key !== group.toggle && !advanced.includes(key)}{@render control(
 				key

@@ -53,6 +53,16 @@ describe('detectCoverageGapIndices', () => {
 		expect(toSortedArray(result)).toEqual([0, 1]);
 	});
 
+	it('marks the two Quran passages around a gap even with a formula in between', async () => {
+		const segments = [
+			{ ref_from: '112:1:1', ref_to: '112:1:4' },
+			{ special_type: 'Basmala' },
+			{ ref_from: '112:3:1', ref_to: '112:3:4' }
+		];
+		const deps = createDeps({ '112:1': 4, '112:2': 2, '112:3': 4 }, { 112: 4 });
+		expect(toSortedArray(await detectCoverageGapIndices(segments, deps))).toEqual([0, 2]);
+	});
+
 	it('does not flag gaps that are covered by later repeats', async () => {
 		const segments: Segment[] = [
 			{ ref_from: '25:6:1', ref_to: '25:6:2' },

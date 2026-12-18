@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getSubtitleClipsWithoutWbwTimestamps } from '$lib/services/segmentation/review';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { studioLabels } from './studioLabels';
@@ -39,6 +40,12 @@
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
 	} = $props();
+	const missingTimings = $derived(
+		category.id === 'word-by-word-highlight' &&
+			target === 'arabic' &&
+			globalState.currentProject?.kind === 'recitation' &&
+			getSubtitleClipsWithoutWbwTimestamps(globalState.currentProject).length > 0
+	);
 	const custom = $derived(target.startsWith('custom:'));
 	const split = $derived(
 		compactSections &&
@@ -120,6 +127,8 @@
 					{/if}
 				</div>
 			</div>
+		{:else if missingTimings}
+			<p class="style-inline-hint style-inline-hint-warning">{$LL.style.wbwMissingInfo()}</p>
 		{/if}
 
 		<div class="style-control-groups">

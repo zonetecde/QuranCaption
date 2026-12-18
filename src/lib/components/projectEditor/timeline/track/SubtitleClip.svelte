@@ -102,34 +102,22 @@
 			: null
 	);
 
-	const fullReviewClass = $derived(
-		clip.hasBeenVerified === true
-			? ''
-			: primaryReviewIssueCategory && globalState.currentProject?.kind === 'recitation'
-				? ' ai-low-confidence '
-				: primaryReviewIssueCategory === 'coverage'
-					? ' ai-coverage-gap '
-					: primaryReviewIssueCategory === 'low-confidence'
-						? ' ai-low-confidence '
-						: primaryReviewIssueCategory === 'long'
-							? ' ai-too-long '
-							: primaryReviewIssueCategory === 'wbw-timestamps'
-								? ' ai-wbw-timestamps '
-								: ''
+	const reviewColor = $derived(
+		primaryReviewIssueCategory === 'long' && globalState.currentProject?.kind === 'recitation'
+			? 'low-confidence'
+			: primaryReviewIssueCategory
 	);
-
+	const fullReviewClass = $derived(
+		clip.hasBeenVerified || !reviewColor
+			? ''
+			: {
+					coverage: ' ai-coverage-gap ',
+					'low-confidence': ' ai-low-confidence ',
+					long: ' ai-too-long '
+				}[reviewColor]
+	);
 	const verifiedReviewBandClass = $derived(
-		clip.hasBeenVerified === true
-			? primaryReviewIssueCategory === 'coverage'
-				? 'review-band review-band-coverage'
-				: primaryReviewIssueCategory === 'low-confidence'
-					? 'review-band review-band-low-confidence'
-					: primaryReviewIssueCategory === 'long'
-						? 'review-band review-band-long'
-						: primaryReviewIssueCategory === 'wbw-timestamps'
-							? 'review-band review-band-wbw-timestamps'
-							: ''
-			: ''
+		clip.hasBeenVerified && reviewColor ? `review-band review-band-${reviewColor}` : ''
 	);
 
 	let resolvedWbwLabels = $state<string[]>([]);
@@ -296,7 +284,7 @@
 			return;
 		}
 
-		if (globalState.currentProject?.kind !== 'recitation') markClipAsVerified(clip);
+		if (globalState.shared.guidedReviewId === null) markClipAsVerified(clip);
 
 		const currentTab = globalState.currentProject!.projectEditorState.currentTab;
 		if (currentTab === ProjectEditorTabs.SubtitlesEditor) {
@@ -507,13 +495,8 @@
 	}
 
 	.ai-coverage-gap {
-		background-color: rgba(219, 128, 92, 0.35) !important;
+		background-color: rgba(219, 60, 60, 0.35) !important;
 		border-color: rgba(219, 92, 92, 0.7) !important;
-	}
-
-	.ai-wbw-timestamps {
-		background-color: rgba(125, 211, 252, 0.35) !important;
-		border-color: rgba(56, 189, 248, 0.7) !important;
 	}
 
 	.ai-too-long {
@@ -537,10 +520,6 @@
 
 	.review-band-coverage {
 		background-color: rgba(219, 92, 92, 0.88);
-	}
-
-	.review-band-wbw-timestamps {
-		background-color: rgba(56, 189, 248, 0.88);
 	}
 
 	.review-band-long {

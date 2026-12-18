@@ -22,7 +22,7 @@ export default {
 	segmentationCoverageCount: '{count} cakupan',
 	segmentationLowConfidenceCount: '{count} keyakinan rendah',
 	segmentationReviewTooltip:
-		'{coverage} cakupan · {lowConfidence} keyakinan rendah · {long} panjang · {wbw} stempel waktu WBW',
+		'{coverage} cakupan · {lowConfidence} keyakinan rendah · {long} panjang',
 	segmentationInspecting: 'Memeriksa proyek dan mesin segmentasi…',
 	segmentationSelectedCount: '{count} proyek dipilih',
 	segmentationEligibleCount: '{count} proyek memenuhi syarat',

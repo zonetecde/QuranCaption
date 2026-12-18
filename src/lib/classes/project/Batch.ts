@@ -32,7 +32,6 @@ export interface BatchSegmentationReviewCounts {
 	lowConfidence: number;
 	coverage: number;
 	long: number;
-	wbwTimestamps: number;
 }
 
 export interface BatchSegmentationSettingsSnapshot {
@@ -173,8 +172,7 @@ export function createDefaultBatchSegmentationState(): BatchSegmentationState {
 			pending: 0,
 			lowConfidence: 0,
 			coverage: 0,
-			long: 0,
-			wbwTimestamps: 0
+			long: 0
 		},
 		settingsSnapshot: null,
 		startedAt: null,

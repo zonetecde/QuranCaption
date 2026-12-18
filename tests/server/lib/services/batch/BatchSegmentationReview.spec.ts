@@ -25,7 +25,9 @@ function createProject(clips: Partial<ClipWithTranslation>[]): Project {
 
 describe('Batch segmentation review classification', () => {
 	it('automatically verifies projects without review flags', () => {
-		const review = getBatchSegmentationReviewCounts(createProject([{}]));
+		const review = getBatchSegmentationReviewCounts(
+			createProject([{ needsWbwTimestampReview: true }])
+		);
 		expect(review.pending).toBe(0);
 		expect(classifyBatchSegmentationStatus('processing', review)).toBe('auto_verified');
 	});
@@ -42,7 +44,7 @@ describe('Batch segmentation review classification', () => {
 					}
 				])
 			)
-		).toEqual({ total: 1, pending: 1, lowConfidence: 1, coverage: 1, long: 1, wbwTimestamps: 1 });
+		).toEqual({ total: 1, pending: 1, lowConfidence: 1, coverage: 1, long: 1 });
 	});
 
 	it('counts canonical pending categories', () => {
@@ -55,12 +57,11 @@ describe('Batch segmentation review classification', () => {
 			])
 		);
 		expect(review).toEqual({
-			total: 4,
-			pending: 4,
+			total: 3,
+			pending: 3,
 			lowConfidence: 1,
 			coverage: 1,
-			long: 1,
-			wbwTimestamps: 1
+			long: 1
 		});
 		expect(classifyBatchSegmentationStatus('processing', review)).toBe('needs_review');
 	});
@@ -102,7 +103,7 @@ describe('Batch segmentation review classification', () => {
 			createProject([{ needsLongReview: true }, { needsWbwTimestampReview: true }])
 		);
 
-		expect(informationalFlags.pending).toBe(2);
+		expect(informationalFlags.pending).toBe(1);
 		expect(classifyBatchSegmentationStatus('needs_review', informationalFlags)).toBe(
 			'manually_verified'
 		);

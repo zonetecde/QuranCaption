@@ -25,8 +25,7 @@ export function getBatchSegmentationReviewCounts(project: Project): BatchSegment
 		pending: 0,
 		lowConfidence: 0,
 		coverage: 0,
-		long: 0,
-		wbwTimestamps: 0
+		long: 0
 	};
 	for (const clip of clips) {
 		if (hasClipReviewIssue(clip)) review.total += 1;
@@ -35,7 +34,6 @@ export function getBatchSegmentationReviewCounts(project: Project): BatchSegment
 		if (clip.needsCoverageReview) review.coverage++;
 		if (clip.needsReview) review.lowConfidence++;
 		if (clip.needsLongReview) review.long++;
-		if (clip.needsWbwTimestampReview) review.wbwTimestamps++;
 	}
 	return review;
 }

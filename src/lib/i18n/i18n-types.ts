@@ -1269,10 +1269,6 @@ type RootTranslation = {
 		 */
 		noSubtitlesMatchSplitRules: string;
 		/**
-		 * M​a​r​k​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​o​u​t​ ​W​B​W​ ​t​i​m​e​s​t​a​m​p​s
-		 */
-		markMissingWbw: string;
-		/**
 		 * N​o​ ​s​u​b​t​i​t​l​e​ ​i​s​ ​m​i​s​s​i​n​g​ ​W​B​W​ ​t​i​m​e​s​t​a​m​p​s​.
 		 */
 		noMissingWbw: string;
@@ -1316,11 +1312,6 @@ type RootTranslation = {
 		 * T​a​j​w​e​e​d​ ​r​e​q​u​i​r​e​s​ ​a​n​ ​i​n​t​e​r​n​e​t​ ​c​o​n​n​e​c​t​i​o​n​ ​t​o​ ​l​o​a​d​ ​i​t​s​ ​f​o​n​t​.​ ​F​a​l​l​b​a​c​k​ ​t​o​ ​Q​P​C​2​ ​i​s​ ​a​u​t​o​m​a​t​i​c​ ​i​f​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​T​a​j​w​e​e​d​ ​t​e​x​t​ ​c​o​l​o​r​ ​i​s​ ​c​u​r​r​e​n​t​l​y​ ​f​o​r​c​e​d​ ​t​o​ ​b​l​a​c​k​,​ ​a​n​d​ ​y​o​u​ ​c​a​n​n​o​t​ ​c​h​a​n​g​e​ ​i​t​.
 		 */
 		tajweedFontWarning: string;
-		/**
-		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​ ​m​a​r​k​e​d​|​s​u​b​t​i​t​l​e​s​ ​m​a​r​k​e​d​}​}​ ​f​o​r​ ​m​i​s​s​i​n​g​ ​w​o​r​d​ ​t​i​m​i​n​g​s​.
-		 * @param {number} count
-		 */
-		missingWbwMarked: RequiredParams<'count'>;
 		/**
 		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​ ​s​p​l​i​t​|​s​u​b​t​i​t​l​e​ ​s​p​l​i​t​s​}​}​ ​a​p​p​l​i​e​d​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
 		 * @param {number} count
@@ -8655,13 +8646,12 @@ type RootTranslation = {
 		 */
 		segmentationLowConfidenceCount: RequiredParams<'count'>;
 		/**
-		 * {​c​o​v​e​r​a​g​e​}​ ​c​o​v​e​r​a​g​e​ ​·​ ​{​l​o​w​C​o​n​f​i​d​e​n​c​e​}​ ​l​o​w​ ​c​o​n​f​i​d​e​n​c​e​ ​·​ ​{​l​o​n​g​}​ ​l​o​n​g​ ​·​ ​{​w​b​w​}​ ​W​B​W​ ​t​i​m​e​s​t​a​m​p​s
+		 * {​c​o​v​e​r​a​g​e​}​ ​c​o​v​e​r​a​g​e​ ​·​ ​{​l​o​w​C​o​n​f​i​d​e​n​c​e​}​ ​l​o​w​ ​c​o​n​f​i​d​e​n​c​e​ ​·​ ​{​l​o​n​g​}​ ​l​o​n​g
 		 * @param {unknown} coverage
 		 * @param {unknown} long
 		 * @param {unknown} lowConfidence
-		 * @param {unknown} wbw
 		 */
-		segmentationReviewTooltip: RequiredParams<'coverage' | 'long' | 'lowConfidence' | 'wbw'>;
+		segmentationReviewTooltip: RequiredParams<'coverage' | 'long' | 'lowConfidence'>;
 		/**
 		 * C​h​e​c​k​i​n​g​ ​s​e​l​e​c​t​e​d​ ​p​r​o​j​e​c​t​s​ ​a​n​d​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​e​n​g​i​n​e​.​.​.
 		 */
@@ -13019,7 +13009,7 @@ type RootTranslation = {
 		 */
 		fontSizeLineLimit: RequiredParams<'count'>;
 		/**
-		 * W​o​r​d​-​b​y​-​w​o​r​d​ ​s​t​y​l​e​s​ ​n​e​e​d​ ​W​B​W​ ​t​i​m​e​s​t​a​m​p​s​ ​o​n​ ​a​t​ ​l​e​a​s​t​ ​o​n​e​ ​s​u​b​t​i​t​l​e​.
+		 * S​o​m​e​ ​s​u​b​t​i​t​l​e​s​ ​a​r​e​ ​m​i​s​s​i​n​g​ ​w​o​r​d​ ​t​i​m​i​n​g​s​.​ ​T​h​e​ ​e​f​f​e​c​t​ ​w​i​l​l​ ​o​n​l​y​ ​a​p​p​l​y​ ​w​h​e​r​e​ ​t​i​m​i​n​g​s​ ​a​r​e​ ​a​v​a​i​l​a​b​l​e​.
 		 */
 		wbwMissingInfo: string;
 		/**
@@ -15995,10 +15985,6 @@ export type TranslationFunctions = {
 		 */
 		noSubtitlesMatchSplitRules: () => LocalizedString;
 		/**
-		 * Mark subtitles without WBW timestamps
-		 */
-		markMissingWbw: () => LocalizedString;
-		/**
 		 * No subtitle is missing WBW timestamps.
 		 */
 		noMissingWbw: () => LocalizedString;
@@ -16042,10 +16028,6 @@ export type TranslationFunctions = {
 		 * Tajweed requires an internet connection to load its font. Fallback to QPC2 is automatic if unavailable. Tajweed text color is currently forced to black, and you cannot change it.
 		 */
 		tajweedFontWarning: () => LocalizedString;
-		/**
-		 * {count} {{subtitle marked|subtitles marked}} for missing word timings.
-		 */
-		missingWbwMarked: (arg: { count: number }) => LocalizedString;
 		/**
 		 * {count} {{subtitle split|subtitle splits}} applied automatically.
 		 */
@@ -23295,13 +23277,12 @@ export type TranslationFunctions = {
 		 */
 		segmentationLowConfidenceCount: (arg: { count: unknown }) => LocalizedString;
 		/**
-		 * {coverage} coverage · {lowConfidence} low confidence · {long} long · {wbw} WBW timestamps
+		 * {coverage} coverage · {lowConfidence} low confidence · {long} long
 		 */
 		segmentationReviewTooltip: (arg: {
 			coverage: unknown;
 			long: unknown;
 			lowConfidence: unknown;
-			wbw: unknown;
 		}) => LocalizedString;
 		/**
 		 * Checking selected projects and segmentation engine...
@@ -27522,7 +27503,7 @@ export type TranslationFunctions = {
 		 */
 		fontSizeLineLimit: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Word-by-word styles need WBW timestamps on at least one subtitle.
+		 * Some subtitles are missing word timings. The effect will only apply where timings are available.
 		 */
 		wbwMissingInfo: () => LocalizedString;
 		/**

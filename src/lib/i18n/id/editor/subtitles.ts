@@ -32,7 +32,6 @@ export default {
 	maxDurationPerSegment: 'Maks durasi per segmen',
 	onlySplitAtStopSigns: 'Hanya bagi di tanda berhenti',
 	noSubtitlesMatchSplitRules: 'Tidak ada takarir yang cocok dengan aturan pembagian saat ini.',
-	markMissingWbw: 'Tandai takarir tanpa timestamp WBW',
 	noMissingWbw: 'Tidak ada takarir yang kehilangan timestamp WBW.',
 	wbwFeatureInfo:
 		'Fitur opsional. Tambahkan timestamp WBW untuk mengaktifkan editing kata demi kata dan penyelarasan teks yang presisi.',
@@ -51,7 +50,6 @@ export default {
 		'Takarir ini dibuat tanpa penanda waktu per kata. Aktifkan "Sertakan penanda waktu per kata" di pengaturan Segmentasi, lalu jalankan kembali segmentasi.',
 	tajweedFontWarning:
 		'Tajwid memerlukan koneksi internet untuk memuat font. Jika font tidak tersedia, QPC2 akan digunakan secara otomatis. Saat ini teks tajwid selalu berwarna hitam dan warnanya tidak dapat diubah.',
-	missingWbwMarked: '{count} takarir ditandai karena penanda waktu per kata tidak tersedia.',
 	splitApplied: 'Jumlah pemisahan takarir otomatis: {count}.',
 	calculatingSplitPoint: 'Menghitung titik pemisahan...',
 	subtitleSplitApplied: 'Takarir telah dipisahkan.',

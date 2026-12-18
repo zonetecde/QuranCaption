@@ -599,12 +599,17 @@
 		visibleRangeEndMs = range.last;
 	});
 
+	let lastCursor: number | undefined;
 	$effect(() => {
 		const cursorPosition = timelineState().cursorPosition;
+		const moved = lastCursor !== undefined && lastCursor !== cursorPosition;
+		lastCursor = cursorPosition;
 		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(cursorPosition);
 
 		if (
-			globalState.currentProject?.kind === 'recitation' ||
+			// Les déplacements du guide et de sa boucle ne valident aucun motif.
+			(globalState.currentProject?.kind === 'recitation' &&
+				(!moved || globalState.shared.guidedReviewId !== null)) ||
 			globalState.getSubtitleTrack.locked ||
 			!(isTimedSubtitle(clipUnderCursor) || clipUnderCursor instanceof PredefinedSubtitleClip)
 		) {

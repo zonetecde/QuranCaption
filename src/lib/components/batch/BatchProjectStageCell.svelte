@@ -97,8 +97,7 @@
 				title={batchMessage('segmentationReviewTooltip', {
 					coverage: project.segmentation.review.coverage,
 					lowConfidence: project.segmentation.review.lowConfidence,
-					long: project.segmentation.review.long,
-					wbw: project.segmentation.review.wbwTimestamps
+					long: project.segmentation.review.long
 				})}
 			>
 				{batchMessage('segmentationIssues', {

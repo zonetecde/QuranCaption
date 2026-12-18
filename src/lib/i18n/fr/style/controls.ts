@@ -5,7 +5,7 @@ export default {
 	fontSizeLineLimit:
 		'Le texte ne peut pas grandir davantage car « Lignes max. » est réglé sur {count}.',
 	wbwMissingInfo:
-		'Les styles mot par mot nécessitent des horodatages WBW sur au moins un sous-titre.',
+		'Certains sous-titres n’ont pas de minutage mot à mot. L’effet s’appliquera uniquement aux passages synchronisés.',
 	unsupportedCss: 'Certains styles CSS ne sont pas pris en charge dans ce champ.',
 	translationWbwMissingMappingInfo:
 		'Les styles mot par mot des traductions nécessitent au moins un mapping WBW dans l’éditeur de traductions.',

@@ -39,8 +39,13 @@
 
 	let {
 		playbackControlsExpanded = false,
-		compact = false
-	}: { playbackControlsExpanded?: boolean; compact?: boolean } = $props();
+		compact = false,
+		onConfirm
+	}: {
+		playbackControlsExpanded?: boolean;
+		compact?: boolean;
+		onConfirm?: () => Promise<void>;
+	} = $props();
 	let viewport: HTMLElement;
 	let viewportHeight = $state(0);
 	const buttons = $state<HTMLButtonElement[]>([]);
@@ -186,7 +191,7 @@
 		['NEXT_VERSE', goNextVerse],
 		['SELECT_NEXT_WORD', selectNextWord],
 		['SELECT_PREVIOUS_WORD', selectPreviousWord],
-		['ADD_SUBTITLE', addSubtitle],
+		['ADD_SUBTITLE', () => (onConfirm ?? addSubtitle)()],
 		...selectionCommands
 	] as const;
 	/**

@@ -11,7 +11,7 @@ export default {
 	noStockMediaResultsMessage: 'جرب كلمات رئيسية مختلفة أو قم بتغيير المصدر.',
 	downloadingMediaAsset: 'جارٍ التنزيل...',
 	stockMediaDownloadError: 'فشل تنزيل الوسائط: {error}',
-	configureApiKeys: 'قم بتكوين مفاتيح API في الإعدادات > مفاتيح API > وسائط المخزون',
+	stockMediaUnavailable: 'هذا المصدر غير متاح. حاول لاحقًا أو اختر مصدرًا آخر.',
 	pexelsSource: 'بيكسلز',
 	pinterestSource: 'بينترست',
 	pixabaySource: 'بيكساباي',

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import './mediaSources.css';
+	import { buildApiUrl } from '$lib/services/styles/StylePresetLibraryService';
 	import { importAsset } from './importAsset';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { invoke } from '@tauri-apps/api/core';
@@ -77,14 +78,6 @@
 		}
 	});
 
-	function getApiKey(): string {
-		const source = lib.source;
-		const settings = globalState.settings;
-		if (!settings || source === 'pinterest') return '';
-		if (source === 'pexels') return settings.stockMediaSettings.pexelsApiKey;
-		return settings.stockMediaSettings.pixabayApiKey;
-	}
-
 	/**
 	 * Applique les filtres aux dimensions et a la duree du resultat.
 	 * @param {StockMediaResult} result Media a filtrer.
@@ -106,18 +99,36 @@
 		return seconds >= 30;
 	}
 
+	/** Recherche une page sans transmettre de clé utilisateur.
+	 * @param {StockMediaSource} source Fournisseur de médias.
+	 * @param {string} query Termes recherchés.
+	 * @param {string} mediaType Type de média.
+	 * @param {number} page Numéro de page.
+	 * @returns {Promise<SearchResponse>} Liens directs et pagination.
+	 */
+	async function searchStock(
+		source: StockMediaSource,
+		query: string,
+		mediaType: string,
+		page: number
+	): Promise<SearchResponse> {
+		const url = buildApiUrl('/stock-media/search');
+		url.search = new URLSearchParams({ source, query, mediaType, page: String(page) }).toString();
+		const response = await fetch(url, { signal: AbortSignal.timeout(25000) });
+		if (!response.ok) throw new Error(get(LL).editor.stockMediaUnavailable());
+		return response.json();
+	}
+
 	/**
 	 * Reutilise une page brute pour une meme recherche, independamment des filtres locaux.
 	 * @param {number} page Numero de la page du fournisseur.
-	 * @param {string} apiKey Cle API de la source, si applicable.
 	 * @returns {Promise<SearchResponse>} Page brute et curseurs de la source.
 	 */
-	function fetchPage(page: number, apiKey: string): Promise<SearchResponse> {
+	function fetchPage(page: number): Promise<SearchResponse> {
 		const args = {
 			query: lib.searchQuery || (lib.source === 'pinterest' ? '' : 'mountain landscape'),
 			source: lib.source,
 			mediaType: lib.mediaType,
-			apiKey,
 			page,
 			perPage: pageSize,
 			pinterestBookmarks
@@ -132,7 +143,11 @@
 			const oldest = pageCache.keys().next();
 			if (!oldest.done) pageCache.delete(oldest.value);
 		}
-		const response = invoke<SearchResponse>('search_stock_media', args).catch((error) => {
+		const request =
+			args.source === 'pinterest'
+				? invoke<SearchResponse>('search_stock_media', args)
+				: searchStock(args.source, args.query, args.mediaType, page);
+		const response = request.catch((error) => {
 			if (pageCache.get(key)?.response === response) pageCache.delete(key);
 			throw error;
 		});
@@ -151,7 +166,7 @@
 		lib.error = null;
 		lib.results = [];
 		lib.isLoading = false;
-		hasMorePages = lib.source === 'pinterest' || Boolean(getApiKey());
+		hasMorePages = true;
 		lib.hasMore = hasMorePages;
 		pinterestBookmarks = undefined;
 		pendingResults = [];
@@ -161,8 +176,6 @@
 
 	async function loadMore() {
 		if (lib.isLoading || !lib.hasMore) return;
-		const apiKey = getApiKey();
-		if (lib.source !== 'pinterest' && !apiKey) return;
 
 		const request = searchRequest;
 		lib.isLoading = true;
@@ -178,7 +191,7 @@
 				}
 				if (!remaining || !hasMorePages) break;
 
-				const response = await fetchPage(lib.page + 1, apiKey);
+				const response = await fetchPage(lib.page + 1);
 				if (request !== searchRequest) return;
 				for (const result of response.results) {
 					if (seenResults.has(result.id) || !matchesFilters(result)) continue;
@@ -190,7 +203,7 @@
 				pinterestBookmarks = response.pinterestBookmarks;
 			}
 		} catch (e) {
-			if (request === searchRequest) lib.error = String(e);
+			if (request === searchRequest) lib.error = e instanceof Error ? e.message : String(e);
 		} finally {
 			if (request === searchRequest) {
 				lib.hasMore = hasMorePages || pendingResults.length > 0;
@@ -418,20 +431,6 @@
 				</label>
 			</div>
 		{/if}
-		{#if !saved && lib.source !== 'pinterest' && !getApiKey()}
-			<div class="rounded-lg border border-red-400/35 bg-red-500/10 px-3 py-3 text-sm text-red-100">
-				<div class="flex items-start gap-2">
-					<span class="material-icons-outlined text-base">key_off</span>
-					<div class="min-w-0 flex-1">
-						<p class="font-medium">{$LL.common.warning()}</p>
-						<p class="mt-0.5 text-xs text-red-100/80">
-							{$LL.editor.configureApiKeys()}
-						</p>
-					</div>
-				</div>
-			</div>
-		{/if}
-
 		<!-- Message d'erreur -->
 		{#if !saved && lib.error}
 			<div class="rounded-lg border border-red-400/35 bg-red-500/10 px-3 py-3 text-sm text-red-100">

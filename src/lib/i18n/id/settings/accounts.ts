@@ -23,7 +23,6 @@ export default {
 	huggingFaceCreateToken: 'Buat token gratis',
 	huggingFaceTokenGuide: 'Cara membuat token',
 	huggingFaceValidationFailed: 'Akun Hugging Face tidak dapat diperiksa.',
-	stockMedia: 'Stok Media',
 	quranFoundationIntegration: 'Integrasi Quran Foundation',
 	quranFoundationIntegrationDescription:
 		'Hubungkan akun Quran Foundation untuk menyimpan ayat ke bookmark Quran.com dari linimasa, menyimpan refleksi sebagai catatan pribadi, dan memublikasikannya di QuranReflect.',
@@ -52,14 +51,6 @@ export default {
 		'Client ID Quran Foundation tidak ada di sesi saat ini. Silakan hubungkan ulang.',
 	collectionNameEmpty: 'Nama koleksi tidak boleh kosong.',
 	apiResponseEmpty: 'Respons API Quran Foundation kosong.',
-	stockMediaDescription:
-		'Atur API key Pexels dan Pixabay Anda untuk mencari dan mengimpor stok media gratis.',
-	pexelsApiKey: 'API Key Pexels',
-	pixabayApiKey: 'API Key Pixabay',
-	pexelsApiKeyHint:
-		'Dapatkan API key gratis Anda di pexels.com/api. Disimpan sebagai teks biasa di settings.json.',
-	pixabayApiKeyHint:
-		'Dapatkan API key gratis Anda di pixabay.com/api/docs. Disimpan sebagai teks biasa di settings.json.',
 	transcriptKey: 'Kunci transkripsi',
 	transcriptKeyDescription:
 		'Satu kunci API Groq atau ElevenLabs cukup untuk mengubah audio menjadi takarir secara otomatis. Pilih salah satu penyedia dan ikuti langkah-langkahnya di bawah ini. Perubahan disimpan secara otomatis.',

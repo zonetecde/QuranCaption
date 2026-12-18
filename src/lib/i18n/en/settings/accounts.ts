@@ -23,7 +23,6 @@ export default {
 	huggingFaceCreateToken: 'Create a free token',
 	huggingFaceTokenGuide: 'How to create a token',
 	huggingFaceValidationFailed: 'Could not check the Hugging Face account.',
-	stockMedia: 'Stock Media',
 	quranFoundationIntegration: 'Quran Foundation Integration',
 	quranFoundationIntegrationDescription:
 		'Connect your Quran Foundation account to bookmark verses on Quran.com from the timeline, save reflections as private notes, and publish them on QuranReflect.',
@@ -52,14 +51,6 @@ export default {
 		'Quran Foundation client id is missing from the current session. Please reconnect.',
 	collectionNameEmpty: 'Collection name cannot be empty.',
 	apiResponseEmpty: 'Quran Foundation API response was empty.',
-	stockMediaDescription:
-		'Configure your Pexels and Pixabay API keys to search and import free stock media.',
-	pexelsApiKey: 'Pexels API Key',
-	pixabayApiKey: 'Pixabay API Key',
-	pexelsApiKeyHint:
-		'Get your free API key at pexels.com/api. Stored in plain text in settings.json.',
-	pixabayApiKeyHint:
-		'Get your free API key at pixabay.com/api/docs. Stored in plain text in settings.json.',
 	transcriptKey: 'Transcription keys',
 	transcriptKeyDescription:
 		'One Groq or ElevenLabs API key is enough to turn audio into subtitles automatically. Choose either provider and follow its steps below. Changes are saved automatically.',

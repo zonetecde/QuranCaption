@@ -21,6 +21,7 @@ afterEach(() => {
 	cleanup();
 	globalState.settings = originalSettings;
 	globalState.stockMediaLibrary = originalLibrary;
+	vi.unstubAllGlobals();
 	vi.resetAllMocks();
 });
 
@@ -30,7 +31,7 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 		loadLocale('en');
 		setLocale('en');
 		const settings = new Settings();
-		settings.stockMediaSettings = { pexelsApiKey: 'test', pixabayApiKey: 'test' };
+
 		globalState.settings = settings;
 		globalState.stockMediaLibrary = {
 			...originalLibrary,
@@ -42,8 +43,7 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 		const secondPage = new Promise<void>((resolve) => {
 			releaseSecondPage = resolve;
 		});
-		vi.mocked(invoke).mockImplementation(async (_command, args) => {
-			const page = Number(args && 'page' in args ? args.page : 0);
+		const resultsFor = async (page: number) => {
 			if (page === 2) await secondPage;
 			return {
 				results: Array.from({ length: page === 3 ? 5 : 30 }, (_, index) => ({
@@ -57,8 +57,14 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 				hasMore: page < 3,
 				pinterestBookmarks: source === 'pinterest' && page < 3 ? [null, `after-${page}`] : undefined
 			};
-		});
-
+		};
+		vi.mocked(invoke).mockImplementation(async (_command, args) =>
+			resultsFor(Number(args && 'page' in args ? args.page : 0))
+		);
+		const request = vi.fn(async (url: URL) =>
+			Response.json(await resultsFor(Number(url.searchParams.get('page'))))
+		);
+		vi.stubGlobal('fetch', request);
 		const component = render(StockMediaLibrary, { active: true });
 		const library = globalState.stockMediaLibrary;
 		await expect.poll(() => library.results.length).toBe(30);
@@ -72,7 +78,7 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 		await expect.poll(() => library.results.at(-1)?.id).toBe('2-12');
 		await component.getByRole('combobox', { name: 'Resolution' }).selectOptions('1080');
 		await expect.poll(() => library.results.at(-1)?.id).toBe('2-19');
-		expect(invoke).toHaveBeenCalledTimes(2);
+		expect(source === 'pinterest' ? invoke : request).toHaveBeenCalledTimes(2);
 
 		const list = component
 			.getByRole('searchbox')
@@ -88,15 +94,28 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 		await expect
 			.element(component.getByText("You've reached the end of the results."))
 			.toBeVisible();
-		expect(invoke).toHaveBeenLastCalledWith(
-			'search_stock_media',
-			expect.objectContaining({
+		if (source === 'pinterest') {
+			expect(invoke).toHaveBeenLastCalledWith(
+				'search_stock_media',
+				expect.objectContaining({
+					source,
+					page: 3,
+					query: '',
+					pinterestBookmarks: [null, 'after-2']
+				})
+			);
+			expect(request).not.toHaveBeenCalled();
+		} else {
+			const url = request.mock.calls.at(-1)![0];
+			expect(url.pathname).toBe('/stock-media/search');
+			expect(Object.fromEntries(url.searchParams)).toEqual({
 				source,
-				query: source === 'pinterest' ? '' : 'mountain landscape',
-				page: 3,
-				pinterestBookmarks: source === 'pinterest' ? [null, 'after-2'] : undefined
-			})
-		);
+				page: '3',
+				query: 'mountain landscape',
+				mediaType: 'video'
+			});
+			expect(invoke).not.toHaveBeenCalled();
+		}
 	}
 );
 

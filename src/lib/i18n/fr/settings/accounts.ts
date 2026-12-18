@@ -24,7 +24,6 @@ export default {
 	huggingFaceCreateToken: 'Créer un token gratuit',
 	huggingFaceTokenGuide: 'Comment créer un token',
 	huggingFaceValidationFailed: 'Impossible de vérifier le compte Hugging Face.',
-	stockMedia: 'Banque de médias',
 	quranFoundationIntegration: 'Intégration Quran Foundation',
 	quranFoundationIntegrationDescription:
 		'Connectez votre compte Quran Foundation pour ajouter des versets aux favoris Quran.com depuis la timeline, enregistrer des réflexions en notes privées et les publier sur QuranReflect.',
@@ -53,14 +52,6 @@ export default {
 		"L'identifiant client Quran Foundation est manquant dans la session actuelle. Veuillez vous reconnecter.",
 	collectionNameEmpty: 'Le nom de la collection ne peut pas être vide.',
 	apiResponseEmpty: "La réponse de l'API Quran Foundation était vide.",
-	stockMediaDescription:
-		'Configurez vos clés API Pexels et Pixabay pour rechercher et importer des médias libres de droits.',
-	pexelsApiKey: 'Clé API Pexels',
-	pixabayApiKey: 'Clé API Pixabay',
-	pexelsApiKeyHint:
-		'Obtenez votre clé API gratuite sur pexels.com/api. Stockée en clair dans settings.json.',
-	pixabayApiKeyHint:
-		'Obtenez votre clé API gratuite sur pixabay.com/api/docs. Stockée en clair dans settings.json.',
 	transcriptKey: 'Clés de transcription',
 	transcriptKeyDescription:
 		'Une seule clé API Groq ou ElevenLabs suffit pour transformer automatiquement l’audio en sous-titres. Choisissez un fournisseur et suivez les étapes ci-dessous. Les modifications sont enregistrées automatiquement.',

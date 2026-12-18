@@ -11,7 +11,7 @@ export default {
 	noStockMediaResultsMessage: 'Try different keywords or change the source.',
 	downloadingMediaAsset: 'Downloading...',
 	stockMediaDownloadError: 'Failed to download media: {error}',
-	configureApiKeys: 'Configure API keys in Settings > API Keys > Stock Media',
+	stockMediaUnavailable: 'This source is unavailable. Try again later or choose another source.',
 	pexelsSource: 'Pexels',
 	pinterestSource: 'Pinterest',
 	pixabaySource: 'Pixabay',

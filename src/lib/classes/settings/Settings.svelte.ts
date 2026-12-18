@@ -55,11 +55,6 @@ export type AutoSegmentationSettings = {
 	includeWbwTimestamps: boolean;
 };
 
-export type StockMediaSettings = {
-	pexelsApiKey: string;
-	pixabayApiKey: string;
-};
-
 export type SpeechToTextSettings = {
 	provider: 'groq' | 'elevenlabs';
 	groqApiKey: string;
@@ -220,11 +215,6 @@ export default class Settings extends SerializableBase {
 		aiBoldCustomNote: '',
 		aiWbwTranslationCustomNote: '',
 		activeModalTab: 'advanced'
-	});
-
-	stockMediaSettings = $state<StockMediaSettings>({
-		pexelsApiKey: '',
-		pixabayApiKey: ''
 	});
 
 	speechToTextSettings = $state<SpeechToTextSettings>({
@@ -579,13 +569,6 @@ export default class Settings extends SerializableBase {
 		}
 		if (typeof settings.aiTranslationSettings.aiWbwTranslationCustomNote !== 'string') {
 			settings.aiTranslationSettings.aiWbwTranslationCustomNote = '';
-			shouldSave = true;
-		}
-		if (!settings.stockMediaSettings || typeof settings.stockMediaSettings !== 'object') {
-			settings.stockMediaSettings = {
-				pexelsApiKey: '',
-				pixabayApiKey: ''
-			};
 			shouldSave = true;
 		}
 		// ==========================

@@ -2,10 +2,9 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import OpenAISettingsFields from '$lib/components/ai/OpenAISettingsFields.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import StockMediaSettings from './StockMediaSettings.svelte';
 	import HuggingFaceAccountSettings from './HuggingFaceAccountSettings.svelte';
 
-	let activeTab = $state<'ai' | 'stock' | 'hugging-face'>('ai');
+	let activeTab = $state<'ai' | 'hugging-face'>('ai');
 	let copy = $derived($LL.settings);
 
 	function persistSettings(): void {
@@ -28,18 +27,6 @@
 			onclick={() => (activeTab = 'ai')}
 		>
 			{$LL.settings.aiKey()}
-		</button>
-		<button
-			type="button"
-			role="tab"
-			aria-selected={activeTab === 'stock'}
-			class="flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
-			class:bg-accent-primary={activeTab === 'stock'}
-			class:text-black={activeTab === 'stock'}
-			class:text-secondary={activeTab !== 'stock'}
-			onclick={() => (activeTab = 'stock')}
-		>
-			{$LL.settings.stockMedia()}
 		</button>
 		<button
 			type="button"
@@ -71,8 +58,6 @@
 				onCandidatesChanged={persistSettings}
 			/>
 		</div>
-	{:else if activeTab === 'stock'}
-		<StockMediaSettings />
 	{:else}
 		<HuggingFaceAccountSettings />
 	{/if}

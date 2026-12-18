@@ -23,7 +23,6 @@ export default {
 	huggingFaceCreateToken: 'إنشاء رمز مجاني',
 	huggingFaceTokenGuide: 'كيفية إنشاء رمز مميز',
 	huggingFaceValidationFailed: 'تعذر التحقق من حساب Hugging Face.',
-	stockMedia: 'وسائل الإعلام الأسهم',
 	quranFoundationIntegration: 'تكامل مؤسسة القرآن',
 	quranFoundationIntegrationDescription:
 		'قم بتوصيل حساب مؤسسة القرآن الخاص بك لوضع إشارة مرجعية على الآيات على موقع Quran.com من الجدول الزمني، وحفظ التأملات كملاحظات خاصة، ونشرها على موقع QuranReflect.',
@@ -51,14 +50,6 @@ export default {
 	clientIdMissing: 'معرف عميل مؤسسة القرآن مفقود من الجلسة الحالية. يرجى إعادة الاتصال.',
 	collectionNameEmpty: 'لا يمكن أن يكون اسم المجموعة فارغًا.',
 	apiResponseEmpty: 'استجابة API لمؤسسة القرآن كانت فارغة.',
-	stockMediaDescription:
-		'قم بتكوين مفاتيح Pexels وPixabay API الخاصة بك للبحث عن الوسائط المجانية واستيرادها.',
-	pexelsApiKey: 'مفتاح واجهة برمجة تطبيقات Pexels',
-	pixabayApiKey: 'مفتاح واجهة برمجة التطبيقات Pixabay',
-	pexelsApiKeyHint:
-		'احصل على مفتاح API المجاني الخاص بك على pexels.com/api. مخزنة بنص عادي في settings.json.',
-	pixabayApiKeyHint:
-		'احصل على مفتاح API المجاني الخاص بك على pixabay.com/api/docs. مخزنة بنص عادي في settings.json.',
 	transcriptKey: 'مفاتيح التفريغ النصي',
 	transcriptKeyDescription:
 		'يكفي مفتاح API واحد من Groq أو ElevenLabs لتحويل الصوت تلقائيًا إلى ترجمة نصية. اختر مزودًا واتبع الخطوات أدناه. تُحفظ التغييرات تلقائيًا.',

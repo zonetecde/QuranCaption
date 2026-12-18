@@ -3309,9 +3309,9 @@ type RootTranslation = {
 		 */
 		stockMediaDownloadError: RequiredParams<'error'>;
 		/**
-		 * C​o​n​f​i​g​u​r​e​ ​A​P​I​ ​k​e​y​s​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​>​ ​A​P​I​ ​K​e​y​s​ ​>​ ​S​t​o​c​k​ ​M​e​d​i​a
+		 * T​h​i​s​ ​s​o​u​r​c​e​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​ ​o​r​ ​c​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​s​o​u​r​c​e​.
 		 */
-		configureApiKeys: string;
+		stockMediaUnavailable: string;
 		/**
 		 * P​e​x​e​l​s
 		 */
@@ -6924,10 +6924,6 @@ type RootTranslation = {
 		 */
 		huggingFaceValidationFailed: string;
 		/**
-		 * S​t​o​c​k​ ​M​e​d​i​a
-		 */
-		stockMedia: string;
-		/**
 		 * Q​u​r​a​n​ ​F​o​u​n​d​a​t​i​o​n​ ​I​n​t​e​g​r​a​t​i​o​n
 		 */
 		quranFoundationIntegration: string;
@@ -7031,26 +7027,6 @@ type RootTranslation = {
 		 * Q​u​r​a​n​ ​F​o​u​n​d​a​t​i​o​n​ ​A​P​I​ ​r​e​s​p​o​n​s​e​ ​w​a​s​ ​e​m​p​t​y​.
 		 */
 		apiResponseEmpty: string;
-		/**
-		 * C​o​n​f​i​g​u​r​e​ ​y​o​u​r​ ​P​e​x​e​l​s​ ​a​n​d​ ​P​i​x​a​b​a​y​ ​A​P​I​ ​k​e​y​s​ ​t​o​ ​s​e​a​r​c​h​ ​a​n​d​ ​i​m​p​o​r​t​ ​f​r​e​e​ ​s​t​o​c​k​ ​m​e​d​i​a​.
-		 */
-		stockMediaDescription: string;
-		/**
-		 * P​e​x​e​l​s​ ​A​P​I​ ​K​e​y
-		 */
-		pexelsApiKey: string;
-		/**
-		 * P​i​x​a​b​a​y​ ​A​P​I​ ​K​e​y
-		 */
-		pixabayApiKey: string;
-		/**
-		 * G​e​t​ ​y​o​u​r​ ​f​r​e​e​ ​A​P​I​ ​k​e​y​ ​a​t​ ​p​e​x​e​l​s​.​c​o​m​/​a​p​i​.​ ​S​t​o​r​e​d​ ​i​n​ ​p​l​a​i​n​ ​t​e​x​t​ ​i​n​ ​s​e​t​t​i​n​g​s​.​j​s​o​n​.
-		 */
-		pexelsApiKeyHint: string;
-		/**
-		 * G​e​t​ ​y​o​u​r​ ​f​r​e​e​ ​A​P​I​ ​k​e​y​ ​a​t​ ​p​i​x​a​b​a​y​.​c​o​m​/​a​p​i​/​d​o​c​s​.​ ​S​t​o​r​e​d​ ​i​n​ ​p​l​a​i​n​ ​t​e​x​t​ ​i​n​ ​s​e​t​t​i​n​g​s​.​j​s​o​n​.
-		 */
-		pixabayApiKeyHint: string;
 		/**
 		 * T​r​a​n​s​c​r​i​p​t​i​o​n​ ​k​e​y​s
 		 */
@@ -18096,9 +18072,9 @@ export type TranslationFunctions = {
 		 */
 		stockMediaDownloadError: (arg: { error: unknown }) => LocalizedString;
 		/**
-		 * Configure API keys in Settings > API Keys > Stock Media
+		 * This source is unavailable. Try again later or choose another source.
 		 */
-		configureApiKeys: () => LocalizedString;
+		stockMediaUnavailable: () => LocalizedString;
 		/**
 		 * Pexels
 		 */
@@ -21704,10 +21680,6 @@ export type TranslationFunctions = {
 		 */
 		huggingFaceValidationFailed: () => LocalizedString;
 		/**
-		 * Stock Media
-		 */
-		stockMedia: () => LocalizedString;
-		/**
 		 * Quran Foundation Integration
 		 */
 		quranFoundationIntegration: () => LocalizedString;
@@ -21807,26 +21779,6 @@ export type TranslationFunctions = {
 		 * Quran Foundation API response was empty.
 		 */
 		apiResponseEmpty: () => LocalizedString;
-		/**
-		 * Configure your Pexels and Pixabay API keys to search and import free stock media.
-		 */
-		stockMediaDescription: () => LocalizedString;
-		/**
-		 * Pexels API Key
-		 */
-		pexelsApiKey: () => LocalizedString;
-		/**
-		 * Pixabay API Key
-		 */
-		pixabayApiKey: () => LocalizedString;
-		/**
-		 * Get your free API key at pexels.com/api. Stored in plain text in settings.json.
-		 */
-		pexelsApiKeyHint: () => LocalizedString;
-		/**
-		 * Get your free API key at pixabay.com/api/docs. Stored in plain text in settings.json.
-		 */
-		pixabayApiKeyHint: () => LocalizedString;
 		/**
 		 * Transcription keys
 		 */

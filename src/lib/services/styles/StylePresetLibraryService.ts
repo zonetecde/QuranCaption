@@ -75,7 +75,7 @@ function getApiBaseUrl(): string {
  * @param {string} path API path starting with a slash.
  * @returns {URL} Absolute API URL.
  */
-function buildApiUrl(path: string): URL {
+export function buildApiUrl(path: string): URL {
 	return new URL(`${getApiBaseUrl()}${path}`);
 }
 

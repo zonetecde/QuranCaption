@@ -11,7 +11,7 @@ export default {
 	noStockMediaResultsMessage: 'Coba kata kunci lain atau ganti sumber.',
 	downloadingMediaAsset: 'Sedang mengunduh...',
 	stockMediaDownloadError: 'Gagal mengunduh media: {error}',
-	configureApiKeys: 'Atur API key di Pengaturan > Kunci API > Stok Media',
+	stockMediaUnavailable: 'Sumber ini tidak tersedia. Coba lagi nanti atau pilih sumber lain.',
 	pexelsSource: 'Pexels',
 	pinterestSource: 'Pinterest',
 	pixabaySource: 'Pixabay',

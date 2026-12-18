@@ -1,4 +1,7 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { moveCursorByFrame } from '../timeline/timelineActions';
 	import { inspector, textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { commands, hasLayers, selectedLayer, runLayerAction } from './layers';
 	import { toggleFullScreen } from './toggleFullScreen';
@@ -17,14 +20,17 @@
 
 	let {
 		nativeDuration,
+		options,
 		setBoost,
 		togglePlayPause
 	}: {
 		nativeDuration?: number;
+		options?: Snippet;
 		setBoost?: (enabled: boolean) => void;
 		togglePlayPause: () => void;
 	} = $props();
 
+	const speed = $derived(globalState.getVideoPreviewState.playbackSpeed);
 	let isPlaying = $derived(() => globalState.getVideoPreviewState.isPlaying);
 	let isFullscreen = $derived(() => globalState.getVideoPreviewState.isFullscreen);
 	let previewCopy = $derived(
@@ -41,7 +47,9 @@
 
 	let videoDuration = $derived(() => new Duration(durationMs()).getFormattedTime(false));
 
-	let currentDuration = $derived(() => new Duration(cursorMs()).getFormattedTime(false, true));
+	let currentDuration = $derived(() =>
+		new Duration(cursorMs()).getFormattedTime(false, !display.compact)
+	);
 
 	let isStyleTab = $derived(() =>
 		isStyleWorkspace(globalState.currentProject?.projectEditorState.currentTab)
@@ -143,33 +151,52 @@
 
 <div
 	dir="ltr"
-	class="bg-primary playback h-10 w-full flex items-center gap-1 rounded-t-xl px-3 max-lg:px-1 max-lg:gap-0 max-lg:shrink-0"
+	class="bg-primary playback w-full flex items-center shrink-0"
 	class:touch-controls={display.touchControls}
 	role="group"
 	aria-label={get(LL).editor.playbackControls()}
 	onkeydown={desktopShortcuts ? handleControlKeydown : undefined}
 >
-	<span class="monospaced shrink-0 text-[11px] leading-none">{currentDuration()}</span>
-	<button
-		type="button"
-		class="preview-control-btn flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
-		onclick={() => skipBy(-10000)}
-		aria-label={previewCopy.skipBackwardTenSeconds()}
-		title={shortcutTitle(previewCopy.skipBackwardTenSeconds(), keys?.SKIP_BACK.keys)}
-	>
-		<span class="material-icons text-xl">replay_10</span>
-	</button>
-	<button
-		type="button"
-		class="preview-control-btn flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
-		onclick={togglePlayPause}
-		title={shortcutTitle($LL.settings.shortcutAction.PLAY_PAUSE(), keys?.PLAY_PAUSE.keys)}
-		aria-label={get(LL).settings.shortcutAction.PLAY_PAUSE()}
-	>
-		<span class="material-icons text-xl">
-			{isPlaying() ? 'pause' : 'play_arrow'}
-		</span>
-	</button>
+	<div class="times"><b>{currentDuration()}</b><span> / {videoDuration()}</span></div>
+	<div class="transport">
+		<button
+			type="button"
+			class="preview-control-btn skip flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
+			onclick={() => skipBy(-10000)}
+			aria-label={previewCopy.skipBackwardTenSeconds()}
+			title={shortcutTitle(previewCopy.skipBackwardTenSeconds(), keys?.SKIP_BACK.keys)}
+		>
+			<span class="material-icons text-xl">replay_10</span>
+		</button>
+		<button
+			class="step"
+			title={$LL.settings.shortcutAction.FRAME_BACKWARD()}
+			onclick={() => moveCursorByFrame(-1)}><Icon name="StepBack" /></button
+		>
+		<button
+			type="button"
+			class="preview-control-btn play flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
+			onclick={togglePlayPause}
+			title={shortcutTitle($LL.settings.shortcutAction.PLAY_PAUSE(), keys?.PLAY_PAUSE.keys)}
+			aria-label={get(LL).settings.shortcutAction.PLAY_PAUSE()}
+		>
+			<Icon name={isPlaying() ? 'Pause' : 'Play'} size={19} />
+		</button>
+		<button
+			class="step"
+			title={$LL.settings.shortcutAction.FRAME_FORWARD()}
+			onclick={() => moveCursorByFrame(1)}><Icon name="StepForward" /></button
+		>
+		<button
+			type="button"
+			class="preview-control-btn skip flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
+			onclick={() => skipBy(10000)}
+			aria-label={previewCopy.skipForwardTenSeconds()}
+			title={shortcutTitle(previewCopy.skipForwardTenSeconds(), keys?.SKIP_FORWARD.keys)}
+		>
+			<span class="material-icons text-xl">forward_10</span>
+		</button>
+	</div>
 	<input
 		type="range"
 		class="preview-progress min-w-0 flex-1"
@@ -181,18 +208,9 @@
 		aria-label={previewCopy.seekVideo()}
 		style={`--progress: ${durationMs() > 0 ? (Math.min(cursorMs(), durationMs()) / durationMs()) * 100 : 0}%`}
 	/>
-	<button
-		type="button"
-		class="preview-control-btn flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
-		onclick={() => skipBy(10000)}
-		aria-label={previewCopy.skipForwardTenSeconds()}
-		title={shortcutTitle(previewCopy.skipForwardTenSeconds(), keys?.SKIP_FORWARD.keys)}
-	>
-		<span class="material-icons text-xl">forward_10</span>
-	</button>
-	<span class="monospaced shrink-0 text-[11px] leading-none">{videoDuration()}</span>
 
 	<div class="flex shrink-0 items-center gap-x-1">
+		{@render options?.()}
 		{#if available}
 			<button
 				type="button"
@@ -214,7 +232,7 @@
 			title={shortcutTitle(actionLabel('TOGGLE_PREVIEW_SNAP'), keys?.TOGGLE_PREVIEW_SNAP.keys) +
 				(desktopShortcuts ? '\n' + actionDescription('TOGGLE_PREVIEW_SNAP') : '')}
 		>
-			<span class="material-icons text-xl pt-0.25">center_focus_strong</span>
+			<span class="material-icons text-xl pt-0.25">grid_3x3</span>
 		</button>
 		{#if isStyleTab()}
 			<button
@@ -267,7 +285,7 @@
 				onlostpointercapture={() => setBoost?.(false)}
 				onpointercancel={() => setBoost?.(false)}
 			>
-				<span class="material-icons text-lg">speed</span>
+				<span class="font-semibold">{speed}×</span>
 			</button>
 		{/if}
 		<button
@@ -293,32 +311,105 @@
 
 <style>
 	.playback {
+		height: 49px;
+		position: relative;
+		background: var(--rail, var(--bg-primary));
+		color: var(--text-secondary);
+		padding: 0 11px;
+		gap: 3px;
 		container-type: inline-size;
+		justify-content: space-between;
 	}
-	.touch-controls {
-		container-type: inline-size;
-		overflow-x: auto;
-		scrollbar-width: none;
+	.transport {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		position: absolute;
+		left: 50%;
+		transform: translateX(-50%);
 	}
-	@container (width < 380px) {
-		.monospaced:last-of-type {
+	.playback button {
+		height: 32px;
+		width: 30px;
+		display: grid;
+		place-items: center;
+		border-radius: 6px;
+		color: var(--text-secondary);
+	}
+	.playback button:hover {
+		background: var(--bg-accent);
+	}
+	.playback button.play {
+		color: var(--text-primary);
+	}
+	.times {
+		font: 11px var(--font-mono);
+		white-space: nowrap;
+	}
+	.times b {
+		color: var(--accent-primary);
+	}
+	.playback .preview-progress {
+		position: absolute;
+		top: -7px;
+		inset-inline: 0;
+		width: 100%;
+		z-index: 1;
+	}
+	@container (width < 600px) {
+		.transport .skip {
 			display: none;
 		}
 	}
-	@container (width < 310px) {
-		.monospaced {
+	@container (width<535px) {
+		.times span {
 			display: none;
 		}
 	}
-	.touch-controls .preview-progress {
-		min-width: 52px;
+	@container (width<370px) {
+		.times {
+			display: none;
+		}
+		.transport {
+			position: static;
+			transform: none;
+		}
+		.playback button {
+			width: 25px;
+		}
 	}
-
-	.touch-controls button {
-		min-width: 32px;
-		min-height: 36px;
+	@media (width<64rem) {
+		.playback {
+			height: var(--transport-height, 46px);
+			padding-inline: 10px 6px;
+		}
+		.playback .transport .skip {
+			display: none;
+		}
+		.playback .play {
+			border-radius: 50%;
+			color: var(--bg-primary);
+			background: var(--text-primary);
+			width: 36px;
+			height: 36px;
+		}
+		.times {
+			font: 11px var(--font-ui);
+		}
+		.times b {
+			font-size: 12px;
+			color: var(--text-primary);
+		}
+		.times span {
+			display: inline;
+		}
+		.playback .play :global(svg) {
+			color: var(--bg-primary);
+		}
+		.playback button {
+			height: 36px;
+		}
 	}
-
 	.preview-control-btn {
 		color: var(--text-primary);
 	}
@@ -342,7 +433,7 @@
 	}
 
 	.preview-progress::-webkit-slider-runnable-track {
-		height: 4px;
+		height: 2px;
 		border-radius: 999px;
 		background: linear-gradient(
 			to right,
@@ -355,7 +446,7 @@
 		appearance: none;
 		width: 10px;
 		height: 10px;
-		margin-top: -3px;
+		margin-top: -4px;
 		border-radius: 50%;
 		background: var(--accent-primary);
 	}

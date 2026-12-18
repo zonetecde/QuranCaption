@@ -141,29 +141,29 @@
 }
 
 :root {
-	--bg-titlebar: #161b22;
-	--bg-primary: #0d1117;
-	--bg-secondary: #161b22;
-	--bg-accent: #21262d;
-	--border-color: #30363d;
-	--text-primary: white;
-	--text-secondary: #c9d1d9;
+	--bg-titlebar: #161b23;
+	--bg-primary: #0c1016;
+	--bg-secondary: #161b23;
+	--bg-accent: #232b36;
+	--border-color: #2c3440;
+	--text-primary: #eff3f9;
+	--text-secondary: #b8c2ce;
 	--text-placeholder: #656a6e;
-	--text-thirdly: #8b949e;
+	--text-thirdly: #96a2b3;
 	--text-selection: rgba(88, 166, 255, 0.3);
-	--accent-primary-raw: #58a6ff;
+	--accent-primary-raw: #65b0ff;
 	--selected-word-bg: #22272d;
 	--accent-secondary-raw: #3fb950;
 	--danger-color: #f85149;
-	--timeline-audio-clip-color: rgba(139, 92, 246, 0.4);
-	--timeline-audio-clip-border: rgba(139, 92, 246, 0.7);
-	--timeline-video-clip-color: rgba(61, 124, 89, 0.6);
-	--timeline-video-clip-border: rgba(61, 124, 89, 0.8);
+	--timeline-audio-clip-color: #302554;
+	--timeline-audio-clip-border: #51417f;
+	--timeline-video-clip-color: #173b39;
+	--timeline-video-clip-border: #326865;
 	--video-clip-selection: color-mix(in srgb, var(--timeline-video-clip-color) 60%, black);
-	--timeline-customtext-clip-color: rgba(24, 175, 155, 0.6);
-	--timeline-customtext-clip-border: rgba(23, 131, 116, 0.8);
-	--timeline-subtitle-clip-color: rgba(88, 166, 255, 0.4);
-	--timeline-subtitle-clip-border: rgba(88, 166, 255, 0.7);
+	--timeline-customtext-clip-color: #513d26;
+	--timeline-customtext-clip-border: #77572e;
+	--timeline-subtitle-clip-color: #1f426e;
+	--timeline-subtitle-clip-border: #305d91;
 	--highlight-color: #fbbf24;
 	--highlight-bg: rgba(251, 191, 36, 0.2);
 	--text-on-hover: white;
@@ -180,26 +180,22 @@
 	--translation-overlap-decoration: rgba(196, 181, 253, 0.75);
 
 	/* Timeline specific colors */
-	--timeline-bg-primary: var(--bg-primary);
+	--timeline-bg-primary: #0e131a;
 	--timeline-bg-secondary: var(--bg-secondary);
 	--timeline-bg-accent: var(--bg-accent);
-	--timeline-ruler-bg: linear-gradient(
-		135deg,
-		color-mix(in srgb, var(--bg-secondary) 82%, var(--bg-primary) 18%) 0%,
-		var(--bg-accent) 100%
-	);
+	--timeline-ruler-bg: #131922;
 	--timeline-grid-minor: color-mix(in srgb, var(--text-secondary) 12%, transparent);
 	--timeline-grid-major: color-mix(in srgb, var(--text-secondary) 24%, transparent);
 	--timeline-timestamp: var(--text-thirdly);
 	--timeline-timestamp-major: var(--text-secondary);
-	--timeline-cursor: var(--danger-color);
+	--timeline-cursor: #ff6564;
 	--timeline-cursor-shadow: color-mix(in srgb, var(--danger-color) 40%, transparent);
 	--timeline-track-border: color-mix(in srgb, var(--border-color) 88%, transparent);
-	--timeline-scrollbar: color-mix(in srgb, var(--accent-primary) 60%, transparent);
+	--timeline-scrollbar: #3a4656;
 	--timeline-scrollbar-hover: color-mix(in srgb, var(--accent-primary) 80%, transparent);
 
 	/* Context menu */
-	--ctx-menu-background: color-mix(in srgb, var(--bg-secondary) 92%, var(--bg-primary) 8%);
+	--ctx-menu-background: color-mix(in srgb, var(--bg-secondary) 94%, var(--accent-primary-raw));
 	--ctx-menu-border: 1px solid var(--border-color);
 	--ctx-menu-hover-bg: var(--bg-accent);
 	--ctx-menu-divider-color: color-mix(in srgb, var(--border-color) 85%, transparent);
@@ -802,10 +798,10 @@ button {
 	overflow: auto;
 	overscroll-behavior: contain;
 	margin: 0;
-	padding: 4px;
+	padding: 5px;
 	list-style: none;
 	border: var(--ctx-menu-border);
-	border-radius: 8px;
+	border-radius: 10px;
 	background: var(--ctx-menu-background);
 	box-shadow: var(--ctx-menu-shadow);
 	color: var(--text-primary);
@@ -825,9 +821,9 @@ button {
 	align-items: center;
 	gap: 8px;
 	width: 100%;
-	min-height: 28px;
-	padding: 4px 8px;
-	border-radius: 4px;
+	min-height: 32px;
+	padding: 5px 10px;
+	border-radius: 6px;
 	color: inherit;
 	text-align: start;
 	overflow-wrap: anywhere;
@@ -1152,4 +1148,88 @@ select {
 	background-color: var(--wbw-tooltip-bg);
 	border-color: var(--wbw-tooltip-border);
 	color: var(--wbw-tooltip-text);
+}
+
+/* Surfaces communes aux espaces de montage. */
+.editor-shell {
+	--panel-pad: clamp(11px, 1.12vw, 16px);
+	--rail: color-mix(in srgb, var(--bg-secondary) 55%, var(--bg-primary));
+	--active-surface: color-mix(in srgb, var(--accent-primary) 18%, var(--bg-primary));
+	--density: 0.74;
+	--mobile-nav-height: max(53px, calc(76px * var(--density)));
+	--toolbar-height: max(44px, calc(56px * var(--density)));
+	--transport-height: max(46px, calc(61px * var(--density)));
+	color: var(--text-primary);
+	background: var(--bg-primary);
+	font: 14px/1.45 var(--font-ui);
+	letter-spacing: -0.25px;
+}
+.editor-shell.comfortable {
+	--density: 1;
+}
+.editor-shell:lang(ar) {
+	letter-spacing: normal;
+}
+.editor-shell :where(button, input, select) {
+	letter-spacing: inherit;
+}
+.editor-shell :where(button:not(:disabled)) {
+	cursor: pointer;
+	transition:
+		background 0.13s,
+		color 0.13s;
+}
+.editor-shell :where(button:disabled) {
+	opacity: 0.38;
+}
+.editor-shell :where(button, input, select):focus-visible {
+	outline: 2px solid var(--accent-primary);
+	outline-offset: -1px;
+}
+.editor-shell :where(input[type='search'], .editor-search) {
+	border: 1px solid var(--border-color);
+	border-radius: 7px;
+	background: var(--bg-primary);
+	font-size: 13px;
+	color: var(--text-primary);
+	height: 34px;
+}
+.editor-shell .icon-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 30px;
+	height: 30px;
+	color: var(--text-secondary);
+	border-radius: 6px;
+}
+.editor-shell .icon-button:hover {
+	background: var(--bg-accent);
+	color: var(--text-primary);
+}
+.editor-shell .icon-button[aria-pressed='true'] {
+	color: var(--accent-primary);
+	background: var(--active-surface);
+}
+.editor-shell :where(*):not(.timeline-toolbar) {
+	scrollbar-color: #3a4656 transparent;
+	scrollbar-width: thin;
+}
+.editor-shell [data-tour-id='assets-manager'] {
+	min-height: 0;
+}
+@media (width < 64rem) {
+	.editor-shell {
+		--panel-pad: 14px;
+		letter-spacing: -0.24px;
+		line-height: 1.35;
+	}
+	.editor-shell .icon-button {
+		width: 37px;
+		height: 36px;
+	}
+	.editor-shell :where(*):not(.timeline-toolbar) {
+		scrollbar-width: none;
+	}
 }

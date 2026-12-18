@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { placeLayer } from '$lib/services/styles/OverlayLayerService';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
@@ -220,28 +221,27 @@
 	<button class="title" title={laneName(lane)} onclick={() => select(lane.key)} ondblclick={rename}>
 		{#if lane.edition && !compact}
 			<img
-				width="20"
-				alt=""
+				width="15"
+				alt={lane.edition.language}
 				src={translationCatalog.getTranslationMetadata(lane.edition.language).flag}
 			/>
-		{:else}<span class="material-icons-outlined">{track.getIcon()}</span>{/if}
+		{:else}<span class="track-icon"
+				><Icon
+					size={15}
+					name={lane.edition
+						? 'Languages'
+						: audio
+							? 'AudioLines'
+							: video
+								? 'Video'
+								: track.type === TrackType.Subtitle
+									? 'BookOpen'
+									: 'Type'}
+				/></span
+			>{/if}
 		{#if primary}<b>●</b>{/if}
 		<div class="min-w-0">
 			<strong class="block truncate" dir="auto">{laneName(lane)}</strong>
-			{#if !compact && !flags.collapsed}
-				<small class="block truncate text-secondary" dir="auto"
-					>{lane.edition?.language ||
-						(audio
-							? $LL.status.audio()
-							: video
-								? $LL.status.video()
-								: track.type === TrackType.Subtitle
-									? project.kind === 'recitation'
-										? $LL.editor.arabic()
-										: project.detail.audioLanguage
-									: $LL.editor.customText())}</small
-				>
-			{/if}
 		</div>
 	</button>
 	{#if !compact || flags.locked}
@@ -266,7 +266,7 @@
 		aria-label={$labels.tracks()}
 		title={$labels.tracks()}
 		aria-haspopup="menu"
-		onclick={open}>more_vert</button
+		onclick={open}>more_horiz</button
 	>
 	<button
 		class="size touch-none"
@@ -341,9 +341,9 @@
 		height: 100%;
 		width: var(--timeline-header);
 		z-index: 25;
-		background: var(--timeline-ruler-bg);
+		background: var(--bg-secondary);
 		border-right: 1px solid var(--timeline-track-border);
-		border-left: 3px solid var(--lane-color);
+
 		padding: 0 7px;
 		color: var(--text-secondary);
 	}
@@ -356,7 +356,7 @@
 	}
 	button {
 		cursor: pointer;
-		min-width: 18px;
+		min-width: 22px;
 		height: 90%;
 		display: flex;
 		align-items: center;
@@ -380,7 +380,7 @@
 			border-radius: 4px;
 		}
 	}
-	.compact .title span,
+
 	.compact b {
 		display: none;
 	}
@@ -394,6 +394,9 @@
 	.compact .title {
 		font-size: 10px;
 		overflow: hidden;
+		flex-direction: column;
+		justify-content: center;
+		gap: 2px;
 	}
 	.on {
 		color: #eda95a;
@@ -417,5 +420,36 @@
 	.size:hover,
 	.size:active {
 		background: #58a6ff88;
+	}
+
+	strong {
+		font-weight: 500;
+		max-width: 100%;
+	}
+	.track-icon {
+		color: var(--lane-color);
+	}
+	.compact .title div {
+		max-width: 100%;
+	}
+	.compact .title {
+		width: 100%;
+	}
+	.compact button[aria-haspopup] {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		font-size: 0 !important;
+	}
+	.compact button.on {
+		position: absolute;
+		top: 0;
+		right: 0;
+		height: 18px;
+		z-index: 1;
+	}
+	.compact button.on + button.on {
+		left: 0;
+		right: auto;
 	}
 </style>

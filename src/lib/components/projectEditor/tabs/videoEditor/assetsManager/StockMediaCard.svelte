@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import { display } from '$lib/runes/display.svelte';
 	import type { StockMediaResult } from './stockMediaTypes';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -7,12 +8,16 @@
 
 	let {
 		result,
+		favorite,
+		onFavorite,
 		onDownload,
 		isDownloading = false,
 		downloadDisabled = false,
 		progress = null
 	}: {
 		result: StockMediaResult;
+		favorite: boolean;
+		onFavorite: () => void;
 		onDownload: (result: StockMediaResult) => void;
 		isDownloading?: boolean;
 		downloadDisabled?: boolean;
@@ -52,9 +57,9 @@
 	}
 </script>
 
-<div class="relative group">
+<div class="relative group mb-[9px] break-inside-avoid">
 	<button
-		class="block w-full text-start rounded-lg border border-color bg-primary/30 overflow-hidden hover:border-[var(--accent-primary)]/50 transition-colors group"
+		class="block w-full text-start rounded-lg bg-primary/30 overflow-hidden hover:border-[var(--accent-primary)]/50 transition-colors group"
 		type="button"
 		onclick={() => onDownload(result)}
 		disabled={isDownloading || downloadDisabled}
@@ -62,7 +67,10 @@
 		onpointerenter={(event) => (isHovering = event.pointerType === 'mouse')}
 		onpointerleave={() => (isHovering = false)}
 	>
-		<div class="relative aspect-video bg-black overflow-hidden">
+		<div
+			class="relative bg-black overflow-hidden"
+			style:aspect-ratio={Math.max(0.7, Math.min(1.5, result.width / Math.max(1, result.height)))}
+		>
 			{#if result.previewVideoUrl && previewing}
 				<video
 					bind:this={videoEl}
@@ -70,13 +78,13 @@
 					muted
 					loop
 					playsinline
-					class="w-full h-full object-contain"
+					class="w-full h-full object-cover"
 				></video>
 			{:else}
 				<img
 					src={result.thumbnailUrl || result.previewUrl}
 					alt=""
-					class="w-full h-full object-contain"
+					class="w-full h-full object-cover"
 					loading="lazy"
 				/>
 			{/if}
@@ -113,11 +121,13 @@
 				</div>
 			{/if}
 		</div>
-		<div class="p-1.5 flex items-center justify-between gap-1">
-			<p class="text-[10px] text-thirdly truncate min-w-0">
+		<div
+			class="absolute inset-x-0 bottom-0 flex gap-1 p-1 bg-black/70 opacity-0 group-hover:opacity-100 pointer-events-none"
+		>
+			<p class="text-[10px] text-white truncate min-w-0">
 				{result.authorName}
 			</p>
-			<span class="text-[10px] text-fourthly whitespace-nowrap shrink-0"
+			<span class="text-[10px] text-white whitespace-nowrap shrink-0"
 				>{result.width}×{result.height}</span
 			>
 		</div>
@@ -132,6 +142,15 @@
 		aria-label={result.authorName}
 	>
 		<span class="material-icons text-sm!">open_in_new</span>
+	</button>
+	<button
+		class="absolute bottom-1 start-1 bg-black/60 text-white rounded size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+		class:visible-action={display.touchControls || favorite}
+		aria-pressed={favorite}
+		title={$transitionLabels.favorite()}
+		onclick={onFavorite}
+	>
+		<span class="material-icons text-sm!">{favorite ? 'bookmark' : 'bookmark_border'}</span>
 	</button>
 	{#if display.touchControls && result.previewVideoUrl}
 		<button

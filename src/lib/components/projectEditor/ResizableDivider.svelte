@@ -189,46 +189,35 @@
 		touch-action: none;
 	}
 
-	.resizable-divider.vertical {
-		width: 8px;
+	.resizable-divider {
+		background: var(--border-color);
+		transition: background-color 0.13s;
+	}
+	.vertical {
+		width: 1px;
 		cursor: col-resize;
 	}
-
-	.resizable-divider.horizontal {
-		height: 8px;
+	.horizontal {
+		height: 1px;
 		cursor: row-resize;
 	}
-
-	.resizable-divider::after {
-		position: absolute;
-		border-radius: 999px;
-		background: var(--border-color);
+	.resizable-divider::before {
 		content: '';
-		transition:
-			background-color 150ms ease,
-			box-shadow 150ms ease;
+		position: absolute;
+		inset: 0 -4px;
 	}
-
-	.resizable-divider.vertical::after {
-		top: 0.75rem;
-		bottom: 0.75rem;
-		left: 50%;
-		width: 2px;
-		transform: translateX(-50%);
+	.horizontal::before {
+		inset: -4px 0;
 	}
-
-	.resizable-divider.horizontal::after {
-		top: 50%;
-		left: 0.75rem;
-		right: 0.75rem;
-		height: 2px;
-		transform: translateY(-50%);
-	}
-
-	.resizable-divider:hover::after,
-	.resizable-divider:focus-visible::after,
-	.resizable-divider.active::after {
+	.resizable-divider:is(:hover, :focus-visible, .active) {
 		background: var(--accent-primary);
-		box-shadow: 0 0 8px color-mix(in srgb, var(--accent-primary) 70%, transparent);
+	}
+	@media (pointer: coarse) {
+		.resizable-divider::before {
+			inset: 0 -6px;
+		}
+		.horizontal::before {
+			inset: -6px 0;
+		}
 	}
 </style>

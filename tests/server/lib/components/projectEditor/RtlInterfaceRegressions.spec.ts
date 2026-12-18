@@ -38,9 +38,10 @@ describe('RTL interface regressions', () => {
 	});
 
 	test('uses direction-independent spacing in the editor navigation', () => {
-		expect(navigator).toContain('flex items-center gap-2');
-		expect(navigator).toContain('max-lg:flex-col max-lg:justify-center max-lg:gap-1');
-		expect(navigator).toContain('<span class="material-icons tab-icon">{tab.icon}</span>');
+		expect(navigator).toMatch(/button\s*\{[^}]*gap:\s*8px/);
+		expect(navigator).toMatch(/flex-direction:\s*column/);
+		expect(navigator).not.toMatch(/margin-(left|right)|space-x-/);
+		expect(navigator).toContain('<Icon name={tab.icon}');
 	});
 
 	test('keeps the export monitor anchored below its physical title bar button', () => {

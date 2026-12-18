@@ -4,10 +4,21 @@
 	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { capabilities } from '$lib/platform/capabilities';
+	import { capabilities, desktopShortcuts, isWindows } from '$lib/platform/capabilities';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { openUrl } from '@tauri-apps/plugin-opener';
-	import EditableText from '../shared/EditableText.svelte';
+	import Navigator from '../projectEditor/Navigator.svelte';
+	import Icon from '../shared/Icon.svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import { workspaceMedia } from '$lib/i18n/touchTimeline';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
+	import { clearSelection } from '$lib/editor/selection/selection';
+	import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
+	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
+	import UserSettings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
+	import { macShortcuts } from '$lib/services/shortcuts/shortcutKeys';
+
+	import { onMount } from 'svelte';
 	import ExportService from '$lib/services/export/ExportService';
 	import ExportMonitor from '../export/ExportMonitor.svelte';
 	import ModalManager from '../modals/ModalManager';
@@ -27,6 +38,60 @@
 	} from '$lib/services/batch/BatchReviewNavigationService';
 	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 
+	const project = $derived(globalState.currentProject);
+	const tab = $derived(project?.projectEditorState.currentTab);
+	let menu = $state(false);
+	let maximized = $state(false);
+	let trigger = $state<HTMLButtonElement>();
+	let popup = $state<HTMLDivElement>();
+	onMount(() => {
+		if (!isWindows) return;
+		const win = getCurrentWindow();
+		/** Actualise le bouton après un changement natif de taille. @returns {Promise<void>} */
+		async function syncWindow(): Promise<void> {
+			maximized = await win.isMaximized();
+		}
+		void syncWindow();
+		const stop = win.onResized(syncWindow);
+		return () => {
+			void stop.then((unlisten) => unlisten());
+		};
+	});
+	/** Quitte le projet après sauvegarde. @returns {Promise<void>} */
+	async function home(): Promise<void> {
+		menu = false;
+		if (isBatchReviewActive()) {
+			await leaveBatchReview('batch');
+			discordService.setIdleState();
+			return;
+		}
+
+		const project = globalState.currentProject;
+		const batchId = project?.detail.batchId ?? null;
+		if (project) {
+			if (!(await saveBeforeLeave(project))) return;
+			globalState.currentProject = null;
+		}
+		globalState.currentBatchId = batchId;
+		globalState.currentPage = batchId === null ? 'home' : 'batch-workspace';
+		// Discord Rich Presence
+		discordService.setIdleState();
+	}
+	/** Renomme le projet encore actif. @returns {Promise<void>} */
+	async function rename(): Promise<void> {
+		menu = false;
+		const active = project;
+		if (!active) return;
+		const name = (
+			await ModalManager.inputModal(
+				$LL.home.projectName(),
+				active.detail.name,
+				ProjectDetail.NAME_MAX_LENGTH
+			)
+		)?.trim();
+		if (name && active === project)
+			ProjectHistoryManager.track('rename project', () => (active.detail.name = name));
+	}
 	let showHelpPopover = $state(false);
 
 	async function minimizeButtonClick() {
@@ -43,23 +108,21 @@
 	}
 
 	async function closeButtonClick() {
-		const currentWindow = await getCurrentWindow();
-		if (await currentWindow.isDecorated()) {
-			await currentWindow.setDecorations(false);
-		}
+		const currentWindow = getCurrentWindow();
 		await currentWindow.close();
 	}
 
 	// Fermer le monitor quand on clique ailleurs
 	function handleClickOutside(event: Event) {
+		if (!popup?.contains(event.target as Node) && !trigger?.contains(event.target as Node))
+			menu = false;
 		if (globalState.uiState.showExportMonitor) {
 			const exportButton = document.getElementById('export-button');
 			const exportMonitor = document.querySelector('[aria-labelledby="export-monitor-title"]');
 
 			if (
-				exportButton &&
 				exportMonitor &&
-				!exportButton.contains(event.target as Node) &&
+				!exportButton?.contains(event.target as Node) &&
 				!exportMonitor.contains(event.target as Node)
 			) {
 				globalState.uiState.showExportMonitor = false;
@@ -82,7 +145,7 @@
 	}
 	$effect(() => {
 		const key = globalState.settings?.shortcuts.EDITOR.SETTINGS;
-		if (key)
+		if (desktopShortcuts && key)
 			return ShortcutService.registerShortcut({
 				key,
 				enabled: () => !globalState.uiState.isTourActive,
@@ -91,52 +154,14 @@
 	});
 </script>
 
-<svelte:window on:click={handleClickOutside} />
-
-<header
-	data-tauri-drag-region
-	dir="ltr"
-	class="bg-titlebar shadow-md p-2 flex items-center justify-between relative shrink-0 z-50 h-12 lg:h-10"
->
-	<div class="flex items-center min-w-0 space-x-1 lg:space-x-5">
-		<button
-			class="flex min-w-0 items-center space-x-2 cursor-pointer lg:shrink-0"
-			disabled={globalState.uiState.isTourActive}
-			onclick={async () => {
-				if (isBatchReviewActive()) {
-					await leaveBatchReview('batch');
-					discordService.setIdleState();
-					return;
-				}
-
-				const project = globalState.currentProject;
-				const batchId = project?.detail.batchId ?? null;
-				if (project) {
-					if (!(await saveBeforeLeave(project))) return;
-					globalState.currentProject = null;
-				}
-				globalState.currentBatchId = batchId;
-				globalState.currentPage = batchId === null ? 'home' : 'batch-workspace';
-				// Discord Rich Presence
-				discordService.setIdleState();
-			}}
-		>
-			{#if globalState.currentProject}<span class="material-icons lg:hidden!">home</span>{/if}
-			<img
-				class={['text-indigo-400 w-8 pb-0.25', globalState.currentProject && 'max-lg:hidden']}
-				alt="Logo"
-				src="favicon.png"
-			/>
-			<h1
-				class={[
-					'text-lg font-semibold text-primary pt-0.75 truncate',
-					globalState.currentProject && 'max-lg:sr-only'
-				]}
-			>
-				Quran Caption
-			</h1>
-		</button>
-
+<svelte:window
+	onclick={handleClickOutside}
+	onkeydown={(event) => {
+		if (event.key === 'Escape') menu = false;
+	}}
+/>
+{#snippet extras()}
+	<div class="extras flex items-center justify-evenly">
 		{#if VersionService.latestUpdate?.hasUpdate}
 			<button
 				class="w-10 cursor-pointer rounded-full hover:bg-gray-700 relative"
@@ -150,65 +175,6 @@
 				></p>
 			</button>
 		{/if}
-
-		{#if globalState.currentProject}
-			<div class="flex items-center gap-1">
-				<button
-					class="w-8 h-8 rounded-full duration-100 flex items-center justify-center text-primary hover:bg-accent disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-					type="button"
-					disabled={globalState.uiState.isTourActive || !$projectHistoryAvailability.canUndo}
-					title={shortcutTitle(
-						actionLabel('UNDO'),
-						globalState.settings?.shortcuts.EDITOR.UNDO.keys
-					)}
-					onclick={() => ProjectHistoryManager.undo()}
-				>
-					<span class="material-icons text-[20px]!">undo</span>
-				</button>
-				<button
-					class="w-8 h-8 rounded-full duration-100 flex items-center justify-center text-primary hover:bg-accent disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-					type="button"
-					disabled={globalState.uiState.isTourActive || !$projectHistoryAvailability.canRedo}
-					title={shortcutTitle(
-						actionLabel('REDO'),
-						globalState.settings?.shortcuts.EDITOR.REDO.keys
-					)}
-					onclick={() => ProjectHistoryManager.redo()}
-				>
-					<span class="material-icons text-[20px]!">redo</span>
-				</button>
-			</div>
-
-			{#if isBatchReviewActive() && globalState.currentProject.detail.batchId === globalState.shared.batchReview.batchId}
-				<BatchReviewNavigation />
-			{:else}
-				<EditableText
-					historyLabel="rename project"
-					bind:value={globalState.currentProject.detail.name}
-					text={$LL.home.projectName()}
-					maxLength={ProjectDetail.NAME_MAX_LENGTH}
-					disabled={globalState.uiState.isTourActive}
-					parentClasses="min-w-0 max-lg:[&>span]:hidden lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:pr-[18px]"
-					textClasses="max-lg:truncate"
-				></EditableText>
-			{/if}
-		{/if}
-	</div>
-	<div class="flex items-center shrink-0 max-lg:[&>button]:w-9 lg:space-x-2">
-		<button
-			class="w-10 cursor-pointer rounded-full hover:bg-accent"
-			type="button"
-			disabled={globalState.uiState.isTourActive}
-			title={shortcutTitle(
-				actionLabel('SETTINGS'),
-				globalState.settings?.shortcuts.EDITOR.SETTINGS.keys
-			)}
-			onclick={ModalManager.settingsModal}
-			aria-haspopup="dialog"
-			aria-expanded={globalState.uiState.isSettingsOpen}
-		>
-			<span class="material-icons pt-2">settings</span>
-		</button>
 
 		<!-- Si un projet est actif, alors on affiche les outils -->
 		{#if globalState.currentProject}
@@ -247,7 +213,7 @@
 				<div
 					id="help-popover"
 					dir="auto"
-					class="absolute right-0 mt-2 w-96 bg-primary border border-color rounded-lg shadow-lg p-4 z-50 text-sm text-secondary"
+					class="fixed end-3 top-32 mt-2 w-96 max-w-[94vw] bg-primary border border-color rounded-lg shadow-lg p-4 z-50 text-sm text-secondary"
 					transition:slide
 				>
 					<div class="flex items-center justify-between mb-2">
@@ -297,6 +263,7 @@
 			disabled={globalState.uiState.isTourActive}
 			onclick={() => {
 				globalState.uiState.showExportMonitor = !globalState.uiState.showExportMonitor;
+				menu = false;
 			}}
 		>
 			<span class="material-icons pt-2">file_download</span>
@@ -309,30 +276,162 @@
 				</p>
 			{/if}
 		</button>
-		{#if capabilities.windowControls}
-			<button
-				class="w-10 cursor-pointer rounded-full hover:bg-accent"
-				type="button"
-				onclick={minimizeButtonClick}
-			>
-				<span class="material-icons pt-2">minimize</span>
-			</button>
-			<button
-				class="w-10 cursor-pointer rounded-full hover:bg-accent"
-				type="button"
-				onclick={maximalizeButtonClick}
-			>
-				<span class="material-icons pt-2">crop_square</span>
-			</button>
-			<button
-				class="w-10 cursor-pointer rounded-full hover:bg-red-600"
-				type="button"
-				onclick={closeButtonClick}
-			>
-				<span class="material-icons pt-2">close</span>
-			</button>
-		{/if}
 	</div>
+{/snippet}
+<header
+	data-tauri-drag-region
+	class:mac={macShortcuts}
+	class:editing={!!project}
+	class="relative shrink-0 flex items-center z-50 bg-titlebar"
+>
+	<button
+		class="brand"
+		disabled={globalState.uiState.isTourActive}
+		onclick={home}
+		title={$LL.batch.backToHome()}
+	>
+		<img src="favicon.png" alt="Quran Caption" width="32" height="32" /><strong
+			>Quran Caption</strong
+		>
+	</button>
+	{#if project}
+		<div class="project relative min-w-0">
+			<button
+				class="name"
+				disabled={globalState.uiState.isTourActive}
+				aria-expanded={menu}
+				bind:this={trigger}
+				onclick={() => (menu = !menu)}
+				><span dir="auto" class="truncate">{project.detail.name}</span><Icon
+					name="ChevronDown"
+					size={14}
+				/></button
+			>
+			{#if menu}
+				<div class="popup" bind:this={popup}>
+					{#if isBatchReviewActive()}<BatchReviewNavigation />{/if}
+					<button onclick={rename}
+						><span class="material-icons-outlined">edit</span>{$workspaceMedia.rename()}</button
+					>
+					<button
+						onclick={() => {
+							globalState.settings!.persistentUiState.projectEditorLayout = {
+								...DEFAULT_PROJECT_EDITOR_LAYOUT
+							};
+							inspector.libraryOpen = true;
+							inspector.open = !display.compact;
+							menu = false;
+							void UserSettings.save();
+						}}
+						><span class="material-icons-outlined">dashboard</span>{$workspaceMedia.reset()}</button
+					>
+					{#if desktopShortcuts}
+						<button
+							onclick={() => {
+								menu = false;
+								globalState.uiState.settingsTab = SettingsTab.SHORTCUTS;
+								globalState.uiState.isSettingsOpen = true;
+							}}
+							><span class="material-icons-outlined">keyboard</span
+							>{$LL.settings.shortcuts()}</button
+						>
+					{/if}
+					<button onclick={home}
+						><span class="material-icons-outlined">home</span>{$LL.batch.backToHome()}</button
+					>
+					{@render extras()}
+				</div>
+			{/if}
+		</div>
+		{#if !display.compact}
+			<div class="grow h-full" data-tauri-drag-region></div>
+			{#key project}<Navigator />{/key}
+		{/if}
+	{/if}
+	<div class="grow h-full" data-tauri-drag-region></div>
+	{#if project && display.compact}
+		<div class="flex items-center gap-0">
+			<button
+				class="icon-button"
+				type="button"
+				disabled={globalState.uiState.isTourActive || !$projectHistoryAvailability.canUndo}
+				title={shortcutTitle(actionLabel('UNDO'), globalState.settings?.shortcuts.EDITOR.UNDO.keys)}
+				onclick={() => ProjectHistoryManager.undo()}
+			>
+				<Icon name="Undo2" />
+			</button>
+			<button
+				class="icon-button"
+				type="button"
+				disabled={globalState.uiState.isTourActive || !$projectHistoryAvailability.canRedo}
+				title={shortcutTitle(actionLabel('REDO'), globalState.settings?.shortcuts.EDITOR.REDO.keys)}
+				onclick={() => ProjectHistoryManager.redo()}
+			>
+				<Icon name="Redo2" />
+			</button>
+		</div>
+	{:else if project && (tab === ProjectEditorTabs.VideoEditor || isStyleWorkspace(tab))}
+		<button
+			class="icon-button"
+			aria-pressed={inspector.libraryOpen}
+			title={$workspaceMedia.left()}
+			onclick={() => (inspector.libraryOpen = !inspector.libraryOpen)}
+			><Icon name="PanelLeft" /></button
+		>
+		<button
+			class="icon-button"
+			aria-pressed={inspector.open !== false}
+			title={$workspaceMedia.right()}
+			onclick={() => (inspector.open = inspector.open === false)}><Icon name="PanelRight" /></button
+		>
+	{/if}
+	<button
+		class="icon-button"
+		type="button"
+		disabled={globalState.uiState.isTourActive}
+		title={shortcutTitle(
+			actionLabel('SETTINGS'),
+			globalState.settings?.shortcuts.EDITOR.SETTINGS.keys
+		)}
+		onclick={ModalManager.settingsModal}
+		aria-haspopup="dialog"
+		aria-expanded={globalState.uiState.isSettingsOpen}
+	>
+		<Icon name="Settings" />
+	</button>
+
+	{#if project}
+		<button
+			class="export"
+			aria-current={tab === ProjectEditorTabs.Export ? 'page' : undefined}
+			data-tour-id="nav-tab-export"
+			disabled={globalState.uiState.isTourActive}
+			onclick={() => {
+				clearSelection(project);
+				if (globalState.shared.quickTimelineEditor.active) globalState.closeQuickTimelineEditor();
+				project.projectEditorState.currentTab = ProjectEditorTabs.Export;
+			}}
+		>
+			{#if !display.compact}<Icon name="Upload" />{/if}{$LL.status.export()}
+			{#if ExportService.currentlyExportingProjects().length}
+				({ExportService.currentlyExportingProjects().length}){/if}
+		</button>
+	{:else}{@render extras()}{/if}
+	{#if capabilities.windowControls && !macShortcuts && !display.compact}
+		<div class="window" dir="ltr">
+			<button onclick={minimizeButtonClick} aria-label={$workspaceMedia.minimize()}
+				><span class="material-icons">remove</span></button
+			>
+			<button
+				onclick={maximalizeButtonClick}
+				aria-label={maximized ? $workspaceMedia.restore() : $workspaceMedia.maximize()}
+				><span class="material-icons">{maximized ? 'filter_none' : 'crop_square'}</span></button
+			>
+			<button onclick={closeButtonClick} aria-label={$LL.common.close()}
+				><Icon name="X" size={16} /></button
+			>
+		</div>
+	{/if}
 </header>
 
 {#if globalState.uiState.isSettingsOpen}
@@ -351,3 +450,199 @@
 
 <!-- Export Monitor -->
 <ExportMonitor />
+
+<style>
+	header {
+		height: 42px;
+		padding-inline: 12px 0;
+		gap: 4px;
+		border-bottom: 1px solid var(--border-color);
+		color: var(--text-primary);
+	}
+	header.mac {
+		padding-left: 85px;
+		padding-right: 12px;
+	}
+	header.editing {
+		height: 58px;
+	}
+	header .grow {
+		min-width: 12px;
+	}
+	header:dir(rtl):has(.window) {
+		flex-direction: row-reverse;
+		padding-inline: 0 12px;
+	}
+	header:dir(rtl):has(.window) .project {
+		flex-direction: row-reverse;
+	}
+	header:dir(rtl):has(.window) .popup {
+		inset-inline: auto 0;
+	}
+	button {
+		cursor: pointer;
+	}
+	.brand,
+	.name,
+	.export,
+	.popup > button {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		white-space: nowrap;
+		border-radius: 6px;
+	}
+	.brand {
+		flex-shrink: 0;
+		font-size: 16px;
+		letter-spacing: -0.55px;
+		gap: 9px;
+	}
+	.project {
+		display: flex;
+		align-items: center;
+		max-width: 16vw;
+	}
+	.project:before,
+	.window:before {
+		content: '';
+		width: 1px;
+		height: 19px;
+		background: var(--border-color);
+		margin: 0 7px;
+		flex-shrink: 0;
+	}
+	.name {
+		padding: 0 8px;
+		min-width: 0;
+		height: 32px;
+		font-size: 13px;
+		color: var(--text-secondary);
+	}
+	.popup {
+		position: absolute;
+		top: calc(100% + 6px);
+		inset-inline-start: 0;
+		background: var(--ctx-menu-background);
+		border: var(--ctx-menu-border);
+		box-shadow: var(--ctx-menu-shadow);
+		border-radius: 10px;
+		padding: 5px;
+		width: max-content;
+		min-width: 230px;
+		max-width: 90vw;
+	}
+	.popup > button {
+		font-size: 13px;
+		padding: 7px 10px;
+		width: 100%;
+	}
+	.popup > button span {
+		font-size: 17px;
+	}
+	.popup .extras {
+		border-top: 1px solid var(--border-color);
+	}
+	.extras :global(#tools-popover) {
+		inset-inline: 0 auto;
+	}
+	header .icon-button[aria-pressed],
+	header:not(.editing) .icon-button {
+		background: transparent;
+		color: var(--text-secondary);
+		display: grid;
+		place-items: center;
+		width: 30px;
+	}
+	header .icon-button[aria-pressed='false'] {
+		opacity: 0.5;
+	}
+	.popup > button:hover,
+	.name:hover,
+	header .icon-button:hover,
+	.window button:hover {
+		background: var(--bg-accent);
+	}
+	.export {
+		margin-inline-start: 8px;
+		background: #499aff;
+		color: #061a31;
+		height: 34px;
+		padding: 0 17px;
+		font-weight: 650;
+	}
+	.export:hover {
+		background: #72b4ff;
+	}
+	.window {
+		display: flex;
+		height: 100%;
+		align-items: center;
+		margin-inline-start: 3px;
+	}
+	.window button {
+		width: 40px;
+		height: 100%;
+		display: grid;
+		place-items: center;
+		color: var(--text-secondary);
+	}
+	.window button:last-child:hover {
+		background: #c42b1c;
+		color: white;
+	}
+	.window span {
+		font-size: 15px;
+	}
+	@media (max-width: 1440px) {
+		.project {
+			max-width: 145px;
+		}
+		header {
+			gap: 2px;
+		}
+	}
+	@media (max-width: 1280px) {
+		.editing .brand strong,
+		.project:before {
+			display: none;
+		}
+		.window button {
+			width: 35px;
+		}
+		.project {
+			max-width: 124px;
+		}
+	}
+	@media (width < 64rem) {
+		header.editing {
+			height: max(46px, calc(58px * var(--density)));
+			padding: 0 9px;
+			gap: 1px;
+		}
+		.brand img {
+			width: 24px;
+			height: 24px;
+		}
+		.name {
+			font-size: 14px;
+			font-weight: 650;
+			color: var(--text-primary);
+			gap: 4px;
+			padding: 0 5px;
+		}
+		.project {
+			max-width: none;
+		}
+		.export {
+			background: #59a7ff;
+			height: 33px;
+			padding: 0 11px;
+			font-size: 13px;
+			border-radius: 8px;
+		}
+		.popup > button {
+			min-height: 40px;
+		}
+	}
+</style>

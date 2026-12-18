@@ -684,18 +684,18 @@ it('keeps the mounted timeline, the zoom anchor, playhead and selection across l
 	const tracks = container.querySelector<HTMLElement>('#timeline')!;
 	const header = container.querySelector<HTMLElement>('.ruler-header-spacer')!;
 	const ruler = container.querySelector<HTMLElement>('.ruler-content')!;
-	await vi.waitFor(() => expect(header.offsetWidth).toBe(76));
+	await vi.waitFor(() => expect(header.offsetWidth).toBe(55));
 	const item = container.querySelector('[data-timeline-selectable-clip]')!;
 	item.dispatchEvent(
 		new PointerEvent('click', {
 			bubbles: true,
 			pointerType: 'touch',
-			clientX: 196 + tracks.getBoundingClientRect().left
+			clientX: header.offsetWidth + 120 + tracks.getBoundingClientRect().left
 		})
 	);
 	await vi.waitFor(() => expect(timelineAssetSelection.current?.clipId).toBe(clip.id));
 	const cursor = state.cursorPosition;
-	const mid = tracks.getBoundingClientRect().left + 196;
+	const mid = tracks.getBoundingClientRect().left + header.offsetWidth + 120;
 	for (const [name, distance] of [
 		['touchstart', 50],
 		['touchmove', 100],
@@ -722,7 +722,7 @@ it('keeps the mounted timeline, the zoom anchor, playhead and selection across l
 		[390, 844]
 	]) {
 		await page.viewport(width, height);
-		await vi.waitFor(() => expect(header.offsetWidth).toBe(width >= 1024 ? 246 : 76));
+		await vi.waitFor(() => expect(header.offsetWidth).toBe(width >= 1024 ? 175 : 55));
 		expect(container.querySelector('#timeline')).toBe(tracks);
 		expect(state.cursorPosition).toBe(cursor);
 		expect(state.zoom).toBe(40);

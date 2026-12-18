@@ -27,10 +27,12 @@
 
 	let {
 		asset = $bindable(),
+		grid = false,
 		selected = false,
 		onToggleSelection
 	}: {
 		asset: Asset;
+		grid?: boolean;
 		selected?: boolean;
 		onToggleSelection: () => void;
 	} = $props();
@@ -40,6 +42,46 @@
 	let isPreviewOpen = $state(false);
 	let isRedownloading = $state(false);
 	let mediaKey = $state(0);
+	import { WaveformService } from '$lib/services/media/WaveformService.svelte';
+	import { loadTimelineVideoThumbnailPaths } from '../../../timeline/track/timelineVideoThumbnails';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	let cover = $state('');
+	let peaks = $state<number[]>([]);
+	/** Charge uniquement les vignettes visibles de la bibliothèque. @param {HTMLElement} node Ligne de média. @returns {{destroy:()=>void}} Nettoyage. */
+	function thumbnail(node: HTMLElement) {
+		const observer = new IntersectionObserver((entries) => {
+			if (!entries.some((entry) => entry.isIntersecting)) return;
+			observer.disconnect();
+			const path = asset.filePath;
+			if (!asset.exists) return;
+			if (asset.type === AssetType.Audio) {
+				void WaveformService.getPeaks(path)
+					.then((samples) => {
+						peaks = Array.from({ length: 44 }, (_, i) =>
+							Math.min(
+								36,
+								Math.max(2, Math.abs(samples[Math.floor((i * samples.length) / 44)] || 0) * 42)
+							)
+						);
+					})
+					.catch(() => {
+						peaks = [];
+					});
+			} else if (asset.type === AssetType.Video) {
+				void loadTimelineVideoThumbnailPaths(path, [0], asset.mediaReloadToken)
+					.then((paths) => {
+						const file = paths.get(0);
+						cover = file ? convertFileSrc(file) : '';
+					})
+					.catch(() => {
+						cover = '';
+					});
+			} else cover = convertFileSrc(path);
+		});
+		observer.observe(node);
+		return { destroy: () => observer.disconnect() };
+	}
+
 	let atCursor = $state(false);
 
 	/** @returns {Promise<void>} Ouvre le dossier du média. */
@@ -74,7 +116,7 @@
 	 * @returns {void}
 	 */
 	function handlePrimaryClick(event: MouseEvent): void {
-		if (event.ctrlKey || event.metaKey) {
+		if (event.ctrlKey || event.metaKey || (display.compact && selected)) {
 			onToggleSelection();
 			return;
 		}
@@ -291,18 +333,16 @@
 </script>
 
 <div
-	class={`group select-none rounded-md border bg-secondary transition-colors ${
-		selected
-			? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 shadow-[0_0_0_1px_var(--accent-primary)]'
-			: 'border-color hover:border-[var(--accent-primary)]/50 hover:bg-black/10'
-	}`}
+	class="asset group select-none"
+	class:tile={grid}
+	class:selected
 	oncontextmenu={openContextMenu}
 >
-	<div class="flex min-w-0 items-center gap-1 p-1.5">
+	<div class="asset-row">
 		{#if display.touchControls}
 			<button
 				type="button"
-				class="shrink-0 size-9 material-icons-outlined"
+				class="check shrink-0 size-9 material-icons-outlined"
 				class:text-accent={selected}
 				aria-label={$touchTimeline.selectMedia()}
 				aria-pressed={selected}
@@ -312,7 +352,7 @@
 			</button>
 		{/if}
 		<button
-			class="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-1.5 py-1 text-start outline-none transition-colors hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
+			class="primary"
 			type="button"
 			title={shortcutTitle(
 				asset.fileName,
@@ -323,21 +363,39 @@
 			draggable="false"
 			onclick={handlePrimaryClick}
 		>
-			<span
-				class="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-black/20"
-			>
-				<span class="material-icons text-lg! text-thirdly">
-					{asset.type === AssetType.Video
-						? 'video_library'
-						: asset.type === AssetType.Audio
-							? 'music_note'
-							: 'image'}
+			{#key asset.filePath + asset.mediaReloadToken}
+				<span class="thumb" use:thumbnail>
+					{#if asset.type === AssetType.Audio && peaks.length}
+						<svg viewBox="0 0 88 40" aria-hidden="true"
+							>{#each peaks as h, i (i)}<path
+									d={'M' + (2 * i + 1) + ' ' + (20 - h / 2) + 'v' + h}
+									stroke="#bfa6ff"
+									stroke-width="1.4"
+								/>{/each}</svg
+						>
+					{:else if cover}<img src={cover} alt="" />{:else}<Icon
+							name={asset.type === AssetType.Audio
+								? 'AudioLines'
+								: asset.type === AssetType.Video
+									? 'Video'
+									: 'Image'}
+						/>{/if}
 				</span>
-			</span>
+			{/key}
 			<span class="min-w-0 flex-1">
-				<span class="block truncate text-sm font-medium text-primary">{asset.fileName}</span>
-				<span class="mt-0.5 flex items-center gap-1 truncate text-[11px] text-thirdly">
-					{assetTypeLabel(asset.type)}
+				<span dir="auto" class="block truncate text-[13px] font-medium text-primary"
+					>{asset.fileName}</span
+				>
+				<span class="mt-0.5 flex items-center gap-1 truncate text-[12px] text-thirdly">
+					<Icon
+						name={asset.type === AssetType.Audio
+							? 'AudioLines'
+							: asset.type === AssetType.Video
+								? 'Video'
+								: 'Image'}
+						size={13}
+					/>
+					{asset.duration.ms ? asset.duration.getFormattedTime(false) : assetTypeLabel(asset.type)}
 					{#if !asset.exists}
 						<span
 							class="material-icons text-sm text-red-400"
@@ -350,7 +408,7 @@
 				<span class="material-icons shrink-0 text-lg! text-accent">check_circle</span>
 			{/if}
 		</button>
-		<div class="relative flex shrink-0">
+		<div class="insert relative flex shrink-0">
 			<span
 				class="pointer-events-none absolute bottom-full start-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded border border-[var(--text-on-accent)]/40 bg-[var(--accent-primary)] px-2 py-1 text-xs text-[var(--text-on-accent)] opacity-0 shadow-md transition-opacity group-hover:opacity-100 max-lg:hidden [@media(any-pointer:coarse)]:hidden"
 				role="tooltip"
@@ -362,7 +420,7 @@
 			</span>
 			<button
 				data-tour-id="asset-timeline-actions"
-				class="btn-accent flex max-lg:size-10 h-8 w-8 items-center justify-center rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+				class="icon-button"
 				type="button"
 				aria-label={get(LL).editor.addToTimeline()}
 				disabled={!asset.exists}
@@ -372,18 +430,18 @@
 						? addInTheTimelineButtonClick(false, true, event)
 						: openTimelineContextMenu(event)}
 			>
-				<span class="material-icons text-lg!">add_to_queue</span>
+				<Icon name="Plus" />
 			</button>
 		</div>
 		<button
-			class="btn flex max-lg:size-10 h-8 w-8 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
+			class="icon-button more"
 			type="button"
 			title={get(LL).common.actions()}
 			aria-label={get(LL).common.actions()}
 			aria-haspopup="menu"
 			onclick={openContextMenu}
 		>
-			<span class="material-icons text-lg!">more_horiz</span>
+			<Icon name="Ellipsis" />
 		</button>
 	</div>
 
@@ -491,6 +549,7 @@
 </ContextMenu>
 
 <ContextMenu bind:this={contextMenu}>
+	<Item onclick={onToggleSelection}><Icon name="Check" />{$touchTimeline.selectMedia()}</Item>
 	{#if asset.exists}
 		{#if capabilities.desktopFileManager}<Item onclick={() => openParentDirectory()}>
 				<div class="btn-icon">
@@ -537,3 +596,117 @@
 		</div>
 	</Item>
 </ContextMenu>
+
+<style>
+	.asset {
+		border-radius: 7px;
+		margin: 1px 0;
+		min-width: 0;
+		position: relative;
+	}
+	.asset-row,
+	.primary {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+	}
+	.asset-row {
+		padding: 6px 3px 6px 8px;
+	}
+	.primary {
+		text-align: start;
+		gap: 11px;
+		flex: 1;
+		cursor: grab;
+	}
+	.thumb {
+		width: clamp(55px, 30cqw, 76px);
+		aspect-ratio: 16/9;
+		display: grid;
+		place-items: center;
+		flex: none;
+		border-radius: 5px;
+		overflow: hidden;
+		background: #302749;
+		color: #c3afff;
+	}
+	.thumb img {
+		height: 100%;
+		width: 100%;
+		object-fit: cover;
+		min-height: 0;
+	}
+	.thumb svg {
+		width: 92%;
+	}
+	.asset:hover {
+		background: var(--bg-accent);
+	}
+	.selected {
+		background: var(--active-surface);
+		outline: 1px solid var(--accent-primary);
+	}
+	.asset-row .icon-button {
+		width: 25px;
+	}
+	.insert {
+		opacity: 0;
+		position: absolute;
+		inset-inline-end: 30px;
+		background: var(--bg-secondary);
+		border-radius: 5px;
+	}
+	.asset:is(:hover, :focus-within) .insert {
+		opacity: 1;
+	}
+	.tile .asset-row,
+	.tile .primary {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 4px;
+	}
+	.tile .thumb {
+		width: 100%;
+	}
+	.tile .more,
+	.tile .insert {
+		position: absolute;
+		inset-block-start: 6px;
+		inset-inline-end: 3px;
+		background: #111b;
+		color: white;
+	}
+	.tile .insert {
+		inset-inline-end: 30px;
+	}
+	@media (pointer: coarse), (width<64rem) {
+		.check {
+			position: absolute;
+			inset-inline-start: 6px;
+			top: 3px;
+			z-index: 1;
+			background: #0009;
+			border-radius: 4px;
+			width: 24px;
+			height: 24px;
+			font-size: 16px !important;
+		}
+		.asset-row {
+			min-height: 62px;
+			border-bottom: 1px solid var(--border-color);
+		}
+		.insert {
+			opacity: 1;
+			position: relative;
+			inset: auto;
+		}
+		.asset-row .icon-button {
+			width: 34px;
+			color: var(--accent-primary);
+		}
+		.thumb {
+			width: 65px;
+			height: 48px;
+		}
+	}
+</style>

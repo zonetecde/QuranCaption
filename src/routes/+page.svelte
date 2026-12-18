@@ -177,6 +177,8 @@
 
 <div
 	class="flex flex-col h-screen overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+	class:editor-shell={!!globalState.currentProject}
+	class:comfortable={globalState.settings?.persistentUiState.comfortableEditor}
 	data-display={display.mode}
 	style:height={isAndroid && display.visibleHeight ? `${display.visibleHeight}px` : undefined}
 >

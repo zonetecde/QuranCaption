@@ -130,10 +130,9 @@ class GlobalState {
 
 	// Etat complet de la librairie de medias stock (Pexels / Pixabay)
 	stockMediaLibrary: StockMediaLibraryState = $state({
-		libraryOpen: false,
 		searchQuery: '',
 		source: 'pinterest',
-		mediaType: 'video',
+		mediaType: 'all',
 		results: [],
 		isLoading: false,
 		error: null,

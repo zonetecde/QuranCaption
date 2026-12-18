@@ -1,4 +1,11 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
+	import { workspaceMedia } from '$lib/i18n/touchTimeline';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import { asDimensionValue } from '$lib/services/styles/StyleMutationService';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import { toggleFullScreen } from '$lib/components/projectEditor/videoPreview/toggleFullScreen';
 	import { corpusRevision } from '$lib/classes/quran/Quran';
 	import { androidBackButton } from '$lib/platform/android/back';
@@ -19,6 +26,40 @@
 	import { previewGeometryKey, type PreviewGeometry } from './helpers/previewGeometry';
 	import { previewSize } from '$lib/render/previewSize';
 
+	let muted = $state(false);
+	let formats: ReturnType<typeof ContextMenu>;
+	const editingVideo = $derived(
+		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor
+	);
+	const dimensions = $derived(globalState.getStyle('global', 'video-dimension'));
+	const size = $derived(asDimensionValue(dimensions?.value));
+	const ratios = [
+		[16, 9],
+		[9, 16],
+		[1, 1],
+		[4, 5]
+	];
+	const ratio = $derived(
+		ratios.find(([w, h]) => size.width * h === size.height * w)?.join(':') ??
+			size.width + '×' + size.height
+	);
+	/** Conserve la définition du côté court lors du changement de format.
+	 * @param {number} w Largeur du rapport.
+	 * @param {number} h Hauteur du rapport.
+	 * @returns {void}
+	 */
+	function changeRatio(w: number, h: number): void {
+		const style = dimensions;
+		if (!style || size.width * h === size.height * w) return;
+		const scale = Math.min(size.width, size.height) / Math.min(w, h);
+		ProjectHistoryManager.track('set style value', () => {
+			style.value = {
+				width: 2 * Math.round((w * scale) / 2),
+				height: 2 * Math.round((h * scale) / 2)
+			};
+		});
+		globalState.updateVideoPreviewUI();
+	}
 	let nativePlayer = $state<NativePreview>();
 	setContext<PreviewGeometry>(previewGeometryKey, () => nativePlayer?.interactionGeometry());
 	const diagnostic =
@@ -315,6 +356,35 @@
 	onkeydown={desktopShortcuts ? revealFullscreenControls : undefined}
 />
 
+{#snippet previewOptions()}
+	<div
+		class="preview-options"
+		class:overlaid={display.compact && !globalState.getVideoPreviewState.isFullscreen}
+	>
+		<button
+			class="sound"
+			aria-label={muted ? $workspaceMedia.unmute() : $workspaceMedia.mute()}
+			title={muted ? $workspaceMedia.unmute() : $workspaceMedia.mute()}
+			aria-pressed={muted}
+			onclick={() => (muted = !muted)}
+		>
+			{#if muted}<span class="material-icons-outlined text-lg">volume_off</span>{:else}<Icon
+					name="Volume2"
+					size={18}
+				/>{/if}
+		</button>
+		<button
+			class="format"
+			aria-haspopup="menu"
+			title={$LL.export.orientation()}
+			onclick={(event) => formats.show(event)}>{ratio}<Icon name="ChevronDown" size={14} /></button
+		>
+	</div>
+{/snippet}
+<ContextMenu bind:this={formats}>
+	{#each ratios as [w, h] (w + ':' + h)}<Item onclick={() => changeRatio(w, h)}>{w}:{h}</Item
+		>{/each}
+</ContextMenu>
 <section
 	dir="ltr"
 	class="overflow-hidden min-h-0"
@@ -348,13 +418,13 @@
 					preserveAspectRatio="none"
 					fill="none"
 				>
-					{#each frame.layers as layer}
+					{#each frame.layers as layer, index (index)}
 						<g
 							data-native-layer={layer.id}
 							data-collision-y={layer.collisionY}
 							transform="matrix({layer.transform.join(' ')})"
 						>
-							{#each [layer.background, layer.frame, layer.ink] as box, i}
+							{#each [layer.background, layer.frame, layer.ink] as box, i (i)}
 								{#if box}
 									<rect
 										x={box[0]}
@@ -373,8 +443,9 @@
 			{/if}
 		</div>
 		{#key globalState.currentProject}
-			<NativePreview bind:this={nativePlayer} speed={speedOverride ?? getSpeed()} />
+			<NativePreview {muted} bind:this={nativePlayer} speed={speedOverride ?? getSpeed()} />
 		{/key}
+		{#if showControls && editingVideo && display.compact && !globalState.getVideoPreviewState.isFullscreen}{@render previewOptions()}{/if}
 	</div>
 </section>
 
@@ -394,6 +465,7 @@
 	</div>
 {:else if showControls}
 	<VideoPreviewControlsBar
+		options={editingVideo && !display.compact ? previewOptions : undefined}
 		{togglePlayPause}
 		{setBoost}
 		nativeDuration={nativePlayer?.durationMs()}
@@ -401,6 +473,50 @@
 {/if}
 
 <style>
+	.preview-options {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.preview-options button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 32px;
+		height: 30px;
+		font-size: 12px;
+		gap: 4px;
+		cursor: pointer;
+		border-radius: 8px;
+	}
+	.preview-options button:hover {
+		background: var(--bg-accent);
+	}
+	.overlaid {
+		position: absolute;
+		inset: 8px 10px auto;
+		justify-content: space-between;
+		flex-direction: row-reverse;
+		pointer-events: none;
+		z-index: 20;
+	}
+	.overlaid button {
+		pointer-events: auto;
+		background: #0b0f17a3;
+		color: white;
+		min-width: 35px;
+		border: 1px solid #ffffff20;
+		font-weight: 650;
+	}
+	.overlaid .format {
+		padding-inline: 10px;
+	}
+	@container (width < 500px) {
+		.preview-options:not(.overlaid) {
+			display: none;
+		}
+	}
+
 	.fullscreen-controls {
 		position: fixed;
 		inset: auto 0 0;
@@ -417,7 +533,11 @@
 	}
 
 	/* Styles pour assurer un dimensionnement correct */
+	#video-preview-section {
+		background: var(--bg-primary);
+	}
 	#preview-container {
+		box-shadow: 0 0 0 100vmax var(--bg-primary);
 		height: 100%;
 		min-height: 0;
 	}

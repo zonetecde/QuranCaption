@@ -6,6 +6,7 @@
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import TimelineToolbar from './TimelineToolbar.svelte';
 	import { timelineGestures, zoomAt } from './timelineGestures';
 	import { createTimelineDrag, type TimelineTools } from './timelineDrag';
@@ -76,8 +77,19 @@
 
 	let {
 		transitionsEnabled = false,
-		showTextTrack = false
-	}: { transitionsEnabled?: boolean; showTextTrack?: boolean } = $props();
+		showTextTrack = false,
+		mediaOpen,
+		openMedia,
+		openLibrary,
+		openInspector
+	}: {
+		transitionsEnabled?: boolean;
+		showTextTrack?: boolean;
+		mediaOpen?: boolean;
+		openMedia?: () => void;
+		openLibrary?: (texts: boolean) => void;
+		openInspector?: () => void;
+	} = $props();
 	let transitionDraft = $state.raw<{ track: Track; plan: TransitionPlan }>();
 	let transitionDropError = $state<'locked' | 'noCut' | 'noHandles'>();
 
@@ -127,17 +139,24 @@
 	);
 	const headerWidth = $derived(
 		compact
-			? 76
+			? display.compact
+				? 55
+				: 76
 			: Math.min(
 					maxHeader,
 					Math.max(
-						174,
-						layout.timelineHeaderWidth ?? DEFAULT_PROJECT_EDITOR_LAYOUT.timelineHeaderWidth
+						150,
+						layout.timelineHeaderWidth ||
+							(display.width <= 1080
+								? 154
+								: display.width <= 1250
+									? 171
+									: Math.max(175, Math.min(234, display.width * 0.134)))
 					)
 				)
 	);
-	let showWords = $state(true),
-		showVerses = $state(true),
+	let showWords = $state(false),
+		showVerses = $state(false),
 		pinned = $state(false);
 
 	const ruler = $derived(
@@ -407,7 +426,14 @@
 			rows: lanes.filter((lane) => (lane.track.type === TrackType.Audio) === (name === 'audio'))
 		}))
 	);
-	const rowHeight = $derived(compact ? 42 : 52);
+	const rowHeight = $derived(
+		display.compact
+			? Math.max(
+					globalState.settings?.persistentUiState.comfortableEditor ? 48 : 44,
+					Math.min(92, Math.floor((paneHeight - 1) / Math.max(1, lanes.length)))
+				)
+			: 36
+	);
 	const audioHeight = $derived(
 		Math.max(
 			28,
@@ -417,7 +443,8 @@
 					? Math.min(
 							paneHeight * 0.48,
 							panes[1].rows.reduce(
-								(total, row) => total + (row.flags.collapsed ? 26 : row.flags.height || rowHeight),
+								(total, row) =>
+									total + (row.flags.collapsed ? 26 : row.flags.height || Math.max(40, rowHeight)),
 								0
 							)
 						)
@@ -799,6 +826,8 @@
 	{#if !compact}
 		<button
 			class="header-resize touch-none"
+			type="button"
+			onkeydown={(event) => event.stopPropagation()}
 			aria-label={$labels.tracks()}
 			onpointerdown={(e) => {
 				if (e.button !== 0 || !e.isPrimary) return;
@@ -810,7 +839,7 @@
 					keepCursor: true,
 					move: (point) => {
 						layout.timelineHeaderWidth = Math.round(
-							Math.max(174, Math.min(maxHeader, start + point.clientX - e.clientX))
+							Math.max(150, Math.min(maxHeader, start + point.clientX - e.clientX))
 						);
 					},
 					cancel: () => {
@@ -827,6 +856,28 @@
 	{/if}
 {/snippet}
 
+{#snippet zoomControls()}
+	<div class="zoom">
+		<button title={$LL.editor.zoomOut()} onclick={() => adjustTimelineZoom(-1)}
+			><Icon name="Minus" size={16} /></button
+		>
+		<input
+			aria-label={$LL.editor.zoomIn()}
+			type="range"
+			min={Math.log(0.2)}
+			max={Math.log(100)}
+			step=".01"
+			value={Math.log(timelineState().zoom)}
+			oninput={(event) =>
+				adjustTimelineZoom(
+					(event.currentTarget.valueAsNumber - Math.log(timelineState().zoom)) / Math.log(1.25)
+				)}
+		/>
+		<button title={$LL.editor.zoomIn()} onclick={() => adjustTimelineZoom(1)}
+			><Icon name="Plus" size={16} /></button
+		>
+	</div>
+{/snippet}
 <section
 	dir="ltr"
 	class="relative overflow-hidden min-w-0 timeline-section flex-1 min-h-0"
@@ -872,9 +923,18 @@
 		onwheel={desktopShortcuts ? handleMouseWheelWheeling : undefined}
 	>
 		{#if display.touchControls}
-			<TimelineToolbar tracks={timelineTracksDiv} {tools} />
+			<TimelineToolbar
+				tracks={timelineTracksDiv}
+				{tools}
+				{mediaOpen}
+				{openMedia}
+				{openInspector}
+				bind:snap>{@render zoomControls()}</TimelineToolbar
+			>
 		{/if}
 		<TimelineNavigation
+			{openLibrary}
+			zoomControls={display.touchControls ? undefined : zoomControls}
 			bind:showWords
 			bind:showVerses
 			bind:pinned
@@ -892,6 +952,8 @@
 		>
 			<div
 				class="ruler-content touch-none"
+				style:--tick={(getTimestampInterval(timelineState().zoom) * timelineState().zoom) / 10 +
+					'px'}
 				onpointerdown={(event) => {
 					if (
 						event.pointerType !== 'touch' ||
@@ -917,31 +979,8 @@
 				<!-- Header spacer for alignment -->
 				<div class="ruler-header-spacer">
 					{@render headerResize()}
-					<div class="ruler-zoom-controls">
-						<button
-							class="ruler-zoom-button"
-							type="button"
-							title={$LL.editor.zoomOut()}
-							aria-label={$LL.editor.zoomOut()}
-							onclick={(event) => {
-								event.stopPropagation();
-								adjustTimelineZoom(-1);
-							}}
-						>
-							<span class="material-icons-outlined text-[18px]!">zoom_out</span>
-						</button>
-						<button
-							class="ruler-zoom-button"
-							type="button"
-							title={$LL.editor.zoomIn()}
-							aria-label={$LL.editor.zoomIn()}
-							onclick={(event) => {
-								event.stopPropagation();
-								adjustTimelineZoom(1);
-							}}
-						>
-							<span class="material-icons-outlined text-[18px]!">zoom_in</span>
-						</button>
+					<div class="track-count">
+						<span class="material-icons-outlined">layers</span>{#if !compact}{$labels.tracks()} ({lanes.length}){/if}
 					</div>
 				</div>
 
@@ -958,12 +997,13 @@
 					{#if shouldShowTimestamp(i, timelineState().zoom)}
 						<div
 							class="time-marker"
+							class:first={i === 0}
 							class:major={getTimestampInterval(timelineState().zoom) >= 10 &&
 								i % (getTimestampInterval(timelineState().zoom) * 2) === 0}
 							style="left: {position(timelineSecondsToMs(i))}px;"
 						>
 							<div class="time-label z-5">
-								{new Duration(timelineSecondsToMs(i)).getFormattedTime(true)}
+								{new Duration(timelineSecondsToMs(i)).getFormattedTime(false)}
 							</div>
 							<div class="time-tick"></div>
 						</div>
@@ -1009,7 +1049,7 @@
 				class="tracks-viewport"
 				bind:this={tracksViewport}
 				bind:clientHeight={paneHeight}
-				style:grid-template-rows={'minmax(0,1fr) 6px ' + audioHeight + 'px'}
+				style:grid-template-rows={'minmax(0,1fr) 1px ' + audioHeight + 'px'}
 				style:width={tracksViewportWidth + 'px'}
 			>
 				{@render headerResize()}
@@ -1067,7 +1107,14 @@
 							<!-- Track lanes -->
 							{#each pane.rows as lane, laneIndex (lane.key)}
 								{@const track = lane.track}
-								{@const height = lane.flags.collapsed ? 26 : lane.flags.height || rowHeight}
+								{@const height = lane.flags.collapsed
+									? 26
+									: lane.flags.height ||
+										(showWords && !lane.edition && track.type === TrackType.Subtitle
+											? Math.max(rowHeight, 52)
+											: track.type === TrackType.Audio
+												? Math.max(40, rowHeight)
+												: rowHeight)}
 								{@const projected = draft?.plan?.clips.get(track)}
 								{@const preview =
 									track.type === TrackType.Subtitle
@@ -1105,7 +1152,7 @@
 												: track.type === TrackType.CustomClip
 													? '#ebaf56'
 													: '#58a6ff'}
-									style:--grow={lane.flags.collapsed || lane.flags.height ? 0 : 1}
+									style:--grow={lane.flags.collapsed || lane.flags.height || !compact ? 0 : 1}
 									style:--row-height={height + 'px'}
 								>
 									<TrackHeader
@@ -1311,24 +1358,24 @@
 	.header-resize:hover,
 	.header-resize:active,
 	.header-resize:focus-visible {
-		border-right: 2px solid var(--accent);
+		border-right: 1px solid var(--accent-primary);
 	}
 	.timeline-ruler.expanded {
-		height: 41px;
+		height: 45px;
 	}
 	.expanded .time-marker {
 		height: 23px;
 	}
 	.lane :global(.caption) {
 		inset-block: 2px;
-		--fill: #2c496c;
+		--fill: var(--timeline-subtitle-clip-color);
 		background: var(--fill);
 		color: #eff6ff;
 		border: 1px solid color-mix(in srgb, var(--lane-color) 54%, var(--fill));
 		border-radius: 5px;
 	}
 	.lane[data-kind='translation'] :global(.caption) {
-		--fill: color-mix(in srgb, var(--lane-color) 25%, #0b202b);
+		--fill: #174540;
 	}
 	.lane :global(.caption:hover) {
 		background: color-mix(in srgb, var(--fill), white 10%);
@@ -1371,14 +1418,15 @@
 	}
 
 	.touch .timeline-ruler {
-		height: 34px;
+		height: max(27px, calc(36px * var(--density, 0.74)));
 		flex-shrink: 0;
 	}
-	.touch .ruler-zoom-button {
-		height: 32px;
-		width: 32px;
+
+	.compact .time-marker.first .time-label {
+		transform: none;
+		padding-left: 4px;
 	}
-	.compact .time-label {
+	.time-label {
 		font-size: 11px;
 	}
 	.timeline-tracks {
@@ -1415,7 +1463,7 @@
 	}
 	/* Timeline Ruler */
 	.timeline-ruler {
-		height: 20px;
+		height: 29px;
 		background: var(--timeline-ruler-bg);
 		border-bottom: 1px solid var(--timeline-track-border);
 		overflow: hidden;
@@ -1423,6 +1471,14 @@
 		z-index: 10;
 	}
 
+	.ruler-content::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0 var(--timeline-header);
+		height: 5px;
+		pointer-events: none;
+		background: repeating-linear-gradient(90deg, #475566 0 1px, transparent 1px var(--tick));
+	}
 	.ruler-content {
 		height: 100%;
 		position: relative;
@@ -1442,37 +1498,63 @@
 		cursor: default;
 	}
 
-	.ruler-zoom-controls {
-		position: absolute;
-		left: 4px;
-		top: 50%;
-		transform: translateY(-50%);
+	.track-count {
 		display: flex;
-		gap: 2px;
-		z-index: 6;
-	}
-
-	.ruler-zoom-button {
-		display: inline-flex;
 		align-items: center;
+		height: 100%;
+		padding-inline: 10px;
+		gap: 6px;
+		color: var(--text-thirdly);
+		font-size: 12px;
+	}
+	.compact .track-count {
 		justify-content: center;
+	}
+	.track-count span {
+		font-size: 16px;
+	}
+	.zoom {
+		display: flex;
+		align-items: center;
+		flex: none;
+		margin-left: auto;
+		padding-inline: 5px;
+	}
+	.zoom input {
+		width: clamp(65px, 6.1vw, 122px);
+		height: 3px;
+		appearance: none;
+		background: #485667;
+		border-radius: 4px;
+		cursor: pointer;
+		accent-color: var(--accent-primary);
+	}
+	.zoom input::-webkit-slider-thumb {
+		appearance: none;
+		background: var(--accent-primary);
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+	}
+	.zoom button {
+		width: 31px;
+		height: 30px;
+		display: grid;
+		place-items: center;
 		color: var(--text-secondary);
-		transition:
-			color 0.15s ease,
-			background-color 0.15s ease,
-			border-color 0.15s ease;
 	}
-
-	.ruler-zoom-button:hover {
-		color: var(--text-primary);
-		background: var(--bg-primary);
-		border-color: var(--accent);
+	.zoom button:hover {
+		background: var(--bg-accent);
 	}
-
-	.ruler-zoom-button:active {
-		transform: translateY(1px);
+	@media (width<64rem) {
+		.zoom input {
+			width: 72px;
+		}
+		.zoom button {
+			width: 35px;
+			height: 38px;
+		}
 	}
-
 	.time-marker {
 		position: absolute;
 		top: 0;
@@ -1480,6 +1562,10 @@
 		pointer-events: none;
 	}
 
+	.time-marker.first .time-label {
+		transform: none;
+		padding-left: 4px;
+	}
 	.time-label {
 		position: absolute;
 		top: 2px;
@@ -1504,7 +1590,7 @@
 		bottom: 0;
 		left: 0;
 		width: 1px;
-		height: 8px;
+		height: 6px;
 		background: var(--timeline-grid-minor);
 		transform: translateX(-50%);
 	}
@@ -1523,19 +1609,19 @@
 		bottom: 0;
 		width: 2px;
 		background: var(--timeline-cursor);
-		box-shadow: 0 0 8px var(--timeline-cursor-shadow);
+
 		z-index: 20;
 		pointer-events: none;
 	}
 
 	.playhead-handle {
 		position: absolute;
-		top: -2px;
+		top: 0;
 		left: -6px;
-		width: 14px;
-		height: 8px;
+		width: 13px;
+		height: 15px;
 		background: var(--timeline-cursor);
-		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
 		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 	}
 
@@ -1548,7 +1634,7 @@
 		min-height: 0;
 		overflow-x: auto;
 		overflow-y: hidden;
-		background: var(--timeline-bg-secondary);
+		background: var(--timeline-bg-primary);
 	}
 
 	/* Le contenu reste fixe entre le déplacement de la barre et le rendu des nouveaux clips. */
@@ -1592,7 +1678,7 @@
 	.grid-line.major {
 		width: 1px;
 		background: var(--timeline-grid-major);
-		opacity: 0.8;
+		opacity: 0.35;
 	}
 	/* Track Lanes */
 	.pane {
@@ -1612,12 +1698,6 @@
 		content: '';
 		position: absolute;
 		inset: -4px 0;
-	}
-	.divider:after {
-		content: '';
-		position: absolute;
-		inset: 2px 47%;
-		background: var(--text-secondary);
 	}
 	.divider:hover,
 	.divider:active {
@@ -1706,23 +1786,8 @@
 		bottom: 0;
 		width: 2px;
 		background: var(--timeline-cursor);
-		box-shadow:
-			0 0 8px var(--timeline-cursor-shadow),
-			0 0 16px rgba(248, 81, 73, 0.2);
 		z-index: 12;
 		pointer-events: none;
-	}
-
-	.playhead-cursor::before {
-		content: '';
-		position: absolute;
-		bottom: -4px;
-		left: -6px;
-		width: 14px;
-		height: 8px;
-		background: var(--timeline-cursor);
-		clip-path: polygon(50% 0, 0 100%, 100% 100%);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 	}
 
 	/* Export Range Visualization */
@@ -1765,7 +1830,7 @@
 		width: 9px;
 		height: 12px;
 		background: #22c55e;
-		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
 		box-shadow: 0 2px 6px rgba(34, 197, 94, 0.4);
 	}
 
@@ -1803,7 +1868,7 @@
 		width: 9px;
 		height: 12px;
 		background: #a855f7;
-		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
 		box-shadow: 0 2px 6px rgba(168, 85, 247, 0.5);
 	}
 </style>

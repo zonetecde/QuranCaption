@@ -1,5 +1,28 @@
 <script lang="ts">
-	import { actionDescription, shortcutTitle } from '$lib/i18n/shortcutKey';
+	import {
+		editTimelineAsset,
+		linkAction,
+		selectedClipIds,
+		pasteTimelineAsset,
+		splitSelection,
+		toggleMediaLink,
+		clearTransitionSelection,
+		inspectedMedia,
+		inspectedTransition
+	} from './timelineAssetClipboard.svelte';
+	import { actionLabel, actionDescription, shortcutTitle } from '$lib/i18n/shortcutKey';
+	import {
+		workspaceMedia,
+		transitionLabels,
+		touchTimeline as labels
+	} from '$lib/i18n/touchTimeline';
+	import { display } from '$lib/runes/display.svelte';
+	import type { Snippet } from 'svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import {
+		ProjectHistoryManager,
+		projectHistoryAvailability
+	} from '$lib/services/project/ProjectHistoryManager';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
@@ -10,20 +33,9 @@
 	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import LL from '$lib/i18n/i18n-svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { addTransitionAtCursor } from './timelineTransitions.svelte';
-	import {
-		linkAction,
-		selectedClipIds,
-		pasteTimelineAsset,
-		splitSelection,
-		toggleMediaLink,
-		clearTransitionSelection,
-		inspectedMedia,
-		inspectedTransition
-	} from './timelineAssetClipboard.svelte';
 
 	let {
 		snap = $bindable(),
@@ -32,7 +44,9 @@
 		pinned = $bindable(false),
 		select,
 		center,
-		transitionsEnabled = false
+		transitionsEnabled = false,
+		zoomControls,
+		openLibrary
 	}: {
 		snap: boolean;
 		showWords?: boolean;
@@ -41,6 +55,8 @@
 		select: (key: string) => void;
 		center: () => void;
 		transitionsEnabled?: boolean;
+		zoomControls?: Snippet;
+		openLibrary?: (texts: boolean) => void;
 	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const timeline = $derived(project.content.timeline);
@@ -215,17 +231,68 @@
 	});
 </script>
 
-<nav class="timeline-toolbar" bind:this={nav} aria-label={$labels.tracks()}>
-	<button aria-haspopup="menu" title={$labels.tracks()} onclick={(e) => menu?.show(e)}
-		><span class="material-icons-outlined">add</span>{$labels.tracks()}</button
-	>
+<nav
+	class="timeline-toolbar"
+	class:mobile={display.compact}
+	bind:this={nav}
+	aria-label={$labels.tracks()}
+>
 	<button
-		title={shortcutTitle($labels.snap(), keys?.SNAP.keys)}
-		class:on={snap}
-		aria-pressed={snap}
-		onclick={() => (snap = !snap)}
-		><span class="material-icons-outlined">align_horizontal_left</span>{$labels.snap()}</button
+		class="add"
+		aria-haspopup="menu"
+		title={$workspaceMedia.addTrack()}
+		onclick={(e) => menu?.show(e)}
+		><Icon name="Plus" size={15} />{$workspaceMedia.addTrack()}{#if !display.compact}<Icon
+				name="ChevronDown"
+				size={12}
+			/>{/if}</button
 	>
+	{#if display.compact && openLibrary}
+		<button onclick={() => openLibrary(false)}
+			><Icon name="Images" size={14} />{$transitionLabels.title()}</button
+		>
+		<button onclick={() => openLibrary(true)}
+			><Icon name="Type" size={14} />{$labels.texts()}</button
+		>
+	{/if}
+	{#if !display.compact}
+		<i></i>
+		<button
+			title={shortcutTitle(actionLabel('UNDO'), globalState.settings?.shortcuts.EDITOR.UNDO.keys)}
+			disabled={!$projectHistoryAvailability.canUndo}
+			onclick={() => ProjectHistoryManager.undo()}><Icon name="Undo2" size={16} /></button
+		>
+		<button
+			title={shortcutTitle(actionLabel('REDO'), globalState.settings?.shortcuts.EDITOR.REDO.keys)}
+			disabled={!$projectHistoryAvailability.canRedo}
+			onclick={() => ProjectHistoryManager.redo()}><Icon name="Redo2" size={16} /></button
+		>
+		<i></i>
+		<button
+			title={shortcutTitle($LL.editor.splitAtCursor(), keys?.SPLIT_SELECTION.keys)}
+			disabled={!selection}
+			onclick={() => splitSelection()}><Icon name="Scissors" size={16} /></button
+		>
+		<button
+			title={shortcutTitle($labels.duplicate(), keys?.DUPLICATE.keys)}
+			disabled={!selection && !selectedTransition}
+			onclick={duplicate}><Icon name="Copy" size={16} /></button
+		>
+		<button
+			title={shortcutTitle(
+				$LL.common.delete(),
+				globalState.settings?.shortcuts.MONTAGE.DELETE_SELECTION.keys
+			)}
+			disabled={!selection}
+			onclick={() => editTimelineAsset('delete')}><Icon name="Trash2" size={16} /></button
+		>
+		<i></i>
+		<button
+			title={shortcutTitle($labels.snap(), keys?.SNAP.keys)}
+			class:on={snap}
+			aria-pressed={snap}
+			onclick={() => (snap = !snap)}><Icon name="Magnet" size={16} /></button
+		>{/if}
 	{#if project.kind === 'recitation'}
 		<button
 			title={shortcutTitle(
@@ -235,7 +302,9 @@
 			class:on={showVerses}
 			aria-pressed={showVerses}
 			onclick={() => (showVerses = !showVerses)}
-			><span class="material-icons-outlined">view_column</span>{$LL.export.versesColumn()}</button
+			><span class="material-icons-outlined">view_column</span><span class="sr-only"
+				>{$LL.export.versesColumn()}</span
+			></button
 		>
 	{/if}
 	<button
@@ -246,7 +315,9 @@
 		class:on={showWords}
 		aria-pressed={showWords}
 		onclick={() => (showWords = !showWords)}
-		><span class="material-icons-outlined">view_week</span>{$LL.settings.resources.wbw()}</button
+		><span class="material-icons-outlined">view_week</span><span class="sr-only"
+			>{$LL.settings.resources.wbw()}</span
+		></button
 	>
 	<button
 		title={shortcutTitle(
@@ -256,7 +327,9 @@
 		class:on={pinned}
 		aria-pressed={pinned}
 		onclick={() => (pinned = !pinned)}
-		><span class="material-icons-outlined">link</span>{$LL.editor.visualMerge()}</button
+		><span class="material-icons-outlined">link</span><span class="sr-only"
+			>{$LL.editor.visualMerge()}</span
+		></button
 	>
 	<button
 		class="material-icons-outlined"
@@ -303,22 +376,23 @@
 		onclick={() => range('clear')}>deselect</button
 	>
 	{#if selection}
-		<button
-			class="material-icons-outlined"
-			title={shortcutTitle($LL.editor.splitAtCursor(), keys?.SPLIT_SELECTION.keys)}
-			onclick={() => splitSelection()}>content_cut</button
-		>
-		<button
-			class="material-icons-outlined"
-			title={shortcutTitle($labels.duplicate(), keys?.DUPLICATE.keys)}
-			onclick={duplicate}>library_add</button
-		>
-		{#if link}<button
+		{#if display.compact}<button
+				class="material-icons-outlined"
+				title={shortcutTitle($LL.editor.splitAtCursor(), keys?.SPLIT_SELECTION.keys)}
+				onclick={() => splitSelection()}>content_cut</button
+			>
+			<button
+				class="material-icons-outlined"
+				title={shortcutTitle($labels.duplicate(), keys?.DUPLICATE.keys)}
+				onclick={duplicate}>library_add</button
+			>
+		{/if}{#if link}<button
 				class="material-icons-outlined"
 				title={shortcutTitle($labels[link](), keys?.LINK.keys)}
 				onclick={toggleMediaLink}>{link === 'link' ? 'link' : 'link_off'}</button
 			>{/if}
 	{/if}
+	{@render zoomControls?.()}
 </nav>
 <ContextMenu bind:this={menu}>
 	<Item onclick={() => add(TrackType.Video)}
@@ -356,9 +430,11 @@
 		display: flex;
 		flex-shrink: 0;
 		gap: 2px;
-		background: var(--timeline-ruler-bg);
+		background: var(--bg-secondary);
+		height: 46px;
+		border-bottom: 1px solid var(--border-color);
 		align-items: center;
-		padding: 2px 6px;
+		padding: 0 10px;
 		overflow-x: auto;
 		scrollbar-width: none;
 		color: var(--text-secondary);
@@ -371,9 +447,10 @@
 		justify-content: center;
 		gap: 4px;
 		cursor: pointer;
-		height: 24px;
+		height: 30px;
+		min-width: 31px;
 		font-size: 12px;
-		border-radius: 4px;
+		border-radius: 6px;
 		white-space: nowrap;
 	}
 	button[aria-pressed='false'] {
@@ -382,8 +459,8 @@
 	}
 	button:not([aria-pressed]):hover,
 	button.on {
-		color: #58a6ff;
-		background: #58a6ff22;
+		color: var(--accent-primary);
+		background: var(--active-surface);
 	}
 	.time {
 		font: 12px monospace;
@@ -397,5 +474,43 @@
 			height: 34px;
 			min-width: 34px;
 		}
+	}
+
+	i {
+		height: 18px;
+		width: 1px;
+		background: var(--border-color);
+		margin: 0 5px;
+		flex: none;
+	}
+	@media (width>=64rem) and (width<1230px) {
+		nav {
+			gap: 1px;
+			padding: 0 6px;
+		}
+		button {
+			min-width: 28px;
+			padding: 0 4px;
+		}
+		i {
+			margin: 0 2px;
+		}
+	}
+	nav:not(.mobile) .add {
+		background: var(--bg-accent);
+		color: var(--text-primary);
+		border: 1px solid var(--border-color);
+		padding: 0 9px;
+		gap: 7px;
+		font-size: 13px;
+	}
+	nav.mobile {
+		order: 5;
+		height: max(40px, calc(46px * var(--density)));
+		padding: 0 6px;
+		border-top: 1px solid var(--border-color);
+	}
+	.mobile button {
+		padding: 0 5px;
 	}
 </style>

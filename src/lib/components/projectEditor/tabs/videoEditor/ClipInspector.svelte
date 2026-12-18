@@ -459,24 +459,24 @@
 {/snippet}
 
 <aside class="inspector" aria-label={$copy.inspector()}>
-	<header>
-		{#if studio && textLayer}<StyleTarget layer={clip ? 'media' : textLayer} />{:else}
-			<span class="material-icons-outlined text-accent">tune</span>
-			<strong class="grow">{$copy.inspector()}</strong>{/if}
+	{#if studio || !clip}<header>
+			{#if studio && textLayer}<StyleTarget layer={clip ? 'media' : textLayer} />{:else}
+				<span class="material-icons-outlined text-accent">tune</span>
+				<strong class="grow">{$copy.inspector()}</strong>{/if}
 
-		<button
-			class="ms-auto"
-			type="button"
-			aria-label={$LL.common.close()}
-			title={shortcutTitle(
-				$LL.common.close(),
-				studio ? globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_INSPECTOR.keys : undefined
-			)}
-			onclick={() => (inspector.open = false)}
-		>
-			<span class="material-icons-outlined">close</span>
-		</button>
-	</header>
+			<button
+				class="ms-auto"
+				type="button"
+				aria-label={$LL.common.close()}
+				title={shortcutTitle(
+					$LL.common.close(),
+					studio ? globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_INSPECTOR.keys : undefined
+				)}
+				onclick={() => (inspector.open = false)}
+			>
+				<span class="material-icons-outlined">close</span>
+			</button>
+		</header>{/if}
 	{#if studio && textLayer}<TextScope layer={textLayer} />{/if}
 
 	{#snippet layout()}
@@ -529,11 +529,19 @@
 				<span class="material-icons-outlined"
 					>{audio ? 'graphic_eq' : image ? 'image' : 'movie'}</span
 				>
-				<span class="truncate grow" title={asset.fileName}>{asset.fileName}</span>
+				<span dir="auto" class="min-w-0 truncate grow" title={asset.fileName}>{asset.fileName}</span
+				>
 				{#if locked}<span class="material-icons-outlined" title={$copy.locked()}>lock</span>{/if}
 				<button type="button" dir="ltr" title={$copy.centerPlayhead()} onclick={() => seek(0)}
 					>{new Duration(duration).getFormattedTime(false, true)}</button
 				>
+				{#if !studio}<button
+						class="max-lg:hidden!"
+						type="button"
+						aria-label={$LL.common.close()}
+						onclick={() => (inspector.open = false)}
+						><span class="material-icons-outlined">close</span></button
+					>{/if}
 			</div>
 			<div class="scroll">
 				{#if locked}<p>{$copy.locked()}</p>{:else if !inside}<p>{$copy.animationHint()}</p>{/if}
@@ -712,11 +720,12 @@
 		overflow: hidden;
 		background: var(--bg-secondary);
 		color: var(--text-primary);
-		border: 1px solid var(--border-color);
-		border-radius: 8px;
 		font-size: 12px;
 		font-variant-numeric: tabular-nums;
 		--control: 24px;
+		@media (width<64rem) {
+			--control: 34px;
+		}
 	}
 	.inspector :global {
 		header,

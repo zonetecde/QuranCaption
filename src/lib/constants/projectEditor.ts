@@ -1,5 +1,5 @@
 export const PROJECT_EDITOR_PANEL_WIDTHS = {
-	video: { default: 360, min: 240, max: 720, expandedMin: 500 },
+	video: { default: 0, min: 220, max: 560 },
 	style: { default: 316, min: 244, max: 560, expandedMin: 340 },
 	subtitlesLeft: { default: 300, min: 180, max: 520 },
 	subtitlesRight: { default: 300, min: 180, max: 520 },
@@ -8,7 +8,7 @@ export const PROJECT_EDITOR_PANEL_WIDTHS = {
 	export: { default: 450, min: 280, max: 640 }
 } as const;
 
-export const PROJECT_EDITOR_TIMELINE_HEIGHT = { default: 68, min: 10, max: 90 } as const;
+export const PROJECT_EDITOR_TIMELINE_HEIGHT = { default: 55.5, min: 22, max: 84 } as const;
 export const PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT = {
 	default: 30,
 	min: 10,
@@ -38,9 +38,9 @@ export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	stylePreviewHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview.default,
 	styleTimelineHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.timeline.default,
 	videoEditorPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.video.default,
-	inspectorWidth: 350,
-	timelineHeaderWidth: 246,
-	videoPreviewHeightPercent: 46,
+	inspectorWidth: 0,
+	timelineHeaderWidth: 0,
+	videoPreviewHeightPercent: 0,
 	videoPreviewWidthPercent: 46,
 	stylePanelWidth: DEFAULT_STYLE_PANEL_WIDTH,
 	subtitlesEditorLeftPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.default,

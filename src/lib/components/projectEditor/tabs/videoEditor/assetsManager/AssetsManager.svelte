@@ -1,51 +1,185 @@
 <script lang="ts">
 	import { capabilities } from '$lib/platform/capabilities';
+	import { display } from '$lib/runes/display.svelte';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
+	import { workspaceMedia, touchTimeline } from '$lib/i18n/touchTimeline';
+	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
+	import LL from '$lib/i18n/i18n-svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import type { Snippet } from 'svelte';
 	import DownloadFromQuranicUniversalAudioSection from './DownloadFromQuranicUniversalAudioSection.svelte';
 	import DownloadFromYouTubeSection from './DownloadFromYouTubeSection.svelte';
 	import ProjectAssetSection from './ProjectAssetSection.svelte';
 	import StockMediaLibrary from './StockMediaLibrary.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
-	import { globalState } from '$lib/runes/globalState.svelte';
 
-	let { stockMediaOpen = false }: { stockMediaOpen?: boolean } = $props();
-
-	function openStockMedia() {
-		globalState.stockMediaLibrary.libraryOpen = true;
-	}
-
-	function closeStockMedia() {
-		globalState.stockMediaLibrary.libraryOpen = false;
+	type Source = 'project' | 'stock' | 'recitation' | 'link';
+	let {
+		children,
+		browsing = $bindable(),
+		editable,
+		inspecting,
+		visible
+	}: {
+		children: Snippet;
+		browsing: boolean;
+		editable: boolean;
+		inspecting: boolean;
+		visible: boolean;
+	} = $props();
+	const compact = $derived(display.compact);
+	let source = $state<Source>('stock');
+	let recitationLoaded = $state(false);
+	$effect(() => {
+		if (!compact && source === 'project') source = 'stock';
+	});
+	let menu: ReturnType<typeof ContextMenu>;
+	const titles = $derived({
+		project: $workspaceMedia.media(),
+		stock: compact ? $workspaceMedia.stock() : $LL.editor.stockMedia(),
+		recitation: compact ? $workspaceMedia.shortRecitation() : $workspaceMedia.recitation(),
+		link: compact ? $workspaceMedia.shortLink() : $workspaceMedia.link()
+	});
+	const tabs = $derived(
+		(Object.keys(titles) as Source[]).filter(
+			(key) => (key !== 'project' || compact) && (key !== 'link' || capabilities.youtubeDownload)
+		)
+	);
+	const context = $derived(!compact && (editable || inspector.layers));
+	/** Ouvre la même source depuis l’import et depuis le panneau. @param {Source} key Onglet demandé. @returns {void} */
+	export function show(key: Source): void {
+		source = key;
+		if (key === 'recitation') recitationLoaded = true;
+		inspector.layers = false;
+		browsing = true;
+		if (!compact) inspector.open = true;
 	}
 </script>
 
-<div
-	data-tour-id="assets-manager"
-	class="bg-secondary h-full border border-color rounded-lg px-3 py-3 space-y-4 relative overflow-auto"
->
-	{#if stockMediaOpen}
-		<StockMediaLibrary onBack={closeStockMedia} />
-	{:else}
-		<!-- En-tête avec icône -->
-		<div class="hidden lg:flex items-center gap-x-2">
-			<span class="material-icons text-accent text-lg">movie</span>
-			<h2 class="text-base font-semibold text-primary">{get(LL).editor.videoEditorLabel()}</h2>
-		</div>
-
-		<ProjectAssetSection />
-
-		<div class="border-t border-color"></div>
-
-		<button
-			class="btn w-full flex items-center justify-center py-1.5 px-3 rounded-md text-sm mt-2 cursor-pointer transition-colors duration-200"
-			type="button"
-			onclick={openStockMedia}
-		>
-			<span class="material-icons me-2 text-base">public</span>
-			{get(LL).editor.stockMedia()}
-		</button>
-
-		<DownloadFromQuranicUniversalAudioSection />
-		{#if capabilities.youtubeDownload}<DownloadFromYouTubeSection />{/if}
+<div class="media-dock">
+	{#if !compact || !inspecting}
+		<nav>
+			{#if context}
+				{#if editable}
+					<button
+						aria-pressed={inspecting && !inspector.layers}
+						onclick={() => {
+							browsing = false;
+							inspector.layers = false;
+						}}>{$touchTimeline.inspector()}</button
+					>
+				{/if}
+				<button
+					aria-pressed={!!inspector.layers}
+					title={shortcutTitle(
+						actionLabel('TOGGLE_LAYERS'),
+						globalState.settings?.shortcuts.VIDEO_PREVIEW.TOGGLE_LAYERS.keys
+					)}
+					onclick={() => {
+						browsing = false;
+						inspector.layers = true;
+					}}>{actionLabel('TOGGLE_LAYERS')}</button
+				>
+				<div class="flex flex-[1.4] min-w-0">
+					<button aria-pressed={!inspecting} onclick={() => show(source)} title={titles[source]}
+						><span class="truncate">{titles[source]}</span></button
+					>
+					<button
+						class="chevron"
+						aria-label={$LL.common.actions()}
+						onclick={(event) => menu.show(event)}><Icon name="ChevronDown" size={14} /></button
+					>
+				</div>
+			{:else}
+				{#each tabs as key (key)}
+					<button aria-pressed={source === key} onclick={() => show(key)}
+						>{#if compact}<Icon
+								name={{ project: 'FolderOpen', stock: 'Images', recitation: 'Mic', link: 'Link2' }[
+									key
+								]}
+								size={14}
+							/>{/if}{titles[key]}</button
+					>
+				{/each}
+			{/if}
+		</nav>
+	{/if}
+	<section hidden={!inspecting}>
+		{#if inspecting}{@render children()}{/if}
+	</section>
+	{#if compact}<section hidden={source !== 'project' || inspecting}>
+			<ProjectAssetSection openSource={show} />
+		</section>{/if}
+	<section hidden={source !== 'stock' || inspecting}>
+		<StockMediaLibrary active={visible && !inspecting && source === 'stock'} />
+	</section>
+	<section class="form" hidden={source !== 'recitation' || inspecting}>
+		{#if recitationLoaded}<DownloadFromQuranicUniversalAudioSection />{/if}
+	</section>
+	{#if capabilities.youtubeDownload}
+		<section class="form" hidden={source !== 'link' || inspecting}>
+			<DownloadFromYouTubeSection />
+		</section>
 	{/if}
 </div>
+<ContextMenu bind:this={menu}>
+	{#each tabs as key (key)}<Item onclick={() => show(key)}>{titles[key]}</Item>{/each}
+</ContextMenu>
+
+<style>
+	.media-dock {
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		container-type: inline-size;
+	}
+	nav {
+		display: flex;
+		min-height: 45px;
+		border-bottom: 1px solid var(--border-color);
+		padding: 0 6px;
+	}
+	button {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 5px;
+		flex: 1;
+		min-width: 0;
+		padding: 3px;
+		font-size: 12px;
+		line-height: 1.15;
+		color: var(--text-secondary);
+		border-bottom: 2px solid transparent;
+	}
+	button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		border-color: currentColor;
+	}
+	button:hover {
+		color: var(--accent-primary);
+	}
+	.chevron {
+		flex: 0 0 23px;
+	}
+	section {
+		flex: 1;
+		min-height: 0;
+	}
+	.form {
+		padding: var(--panel-pad);
+		overflow: auto;
+	}
+	@container (width >= 340px) {
+		button {
+			font-size: 13px;
+		}
+	}
+	@media (max-height: 820px) {
+		nav {
+			min-height: 39px;
+		}
+	}
+</style>

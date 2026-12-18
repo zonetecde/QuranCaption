@@ -1,22 +1,41 @@
 <script lang="ts">
+	import {
+		splitSelection,
+		canPasteTimelineAsset,
+		editTimelineAsset,
+		pasteTimelineAsset,
+		timelineAssetSelection
+	} from './timelineAssetClipboard.svelte';
+	import type { Snippet } from 'svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
 	import { goToAdjacentSubtitleFromCursor } from '$lib/services/subtitles/SubtitleNavigation';
 	import { androidBackButton } from '$lib/platform/android/back';
-	import {
-		canPasteTimelineAsset,
-		editTimelineAsset,
-		pasteTimelineAsset,
-		timelineAssetSelection
-	} from './timelineAssetClipboard.svelte';
 	import * as actions from './timelineActions';
 	import type { TimelineTools } from './timelineDrag';
 	import { getLocaleDirection } from '$lib/i18n/direction';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 
-	let { tracks, tools }: { tracks: HTMLElement | null; tools: TimelineTools } = $props();
+	let {
+		tracks,
+		tools,
+		mediaOpen,
+		openMedia,
+		openInspector,
+		children,
+		snap = $bindable()
+	}: {
+		children?: Snippet;
+		mediaOpen?: boolean;
+		openMedia?: () => void;
+		openInspector?: () => void;
+		snap?: boolean;
+		tracks: HTMLElement | null;
+		tools: TimelineTools;
+	} = $props();
 
 	const keys = $derived(globalState.settings?.shortcuts);
 	const navigation = $derived(
@@ -194,8 +213,21 @@
 <div
 	class="timeline-toolbar flex items-center justify-between bg-secondary text-primary border-b border-color shrink-0"
 >
-	{@render tool('tune', $LL.editor.quickActions(), () => (open = true), tools.transferWords)}
-	<div class="flex flex-1 min-w-0 overflow-x-auto">
+	<div class="flex items-center flex-1 min-w-0 overflow-x-auto">
+		{#if openInspector}<button class="media inspector-switch" onclick={openInspector}
+				><span class="material-icons-outlined">tune</span>{$labels.inspector()}</button
+			>{/if}
+		{#if openMedia}<button class="media asset-switch" aria-expanded={mediaOpen} onclick={openMedia}
+				><Icon name="Plus" size={16} />{$LL.batch.media()}</button
+			>{/if}
+		<button title={$LL.editor.splitAtCursor()} onclick={() => splitSelection()}
+			><Icon name="Scissors" size={16} /></button
+		>
+		<button class:active={snap} title={$labels.snap()} onclick={() => (snap = !snap)}
+			><Icon name="Magnet" /></button
+		>
+		{@render tool('tune', $LL.editor.quickActions(), () => (open = true), tools.transferWords)}
+
 		{@render tool(
 			'skip_previous',
 			$labels.previousSubtitle(),
@@ -271,6 +303,7 @@
 		{/if}
 	</div>
 	{@render tool('more_horiz', $LL.common.actions(), showClipMenu)}
+	{@render children?.()}
 </div>
 {#if open}
 	<div
@@ -325,10 +358,31 @@
 {/if}
 
 <style>
+	.timeline-toolbar {
+		height: var(--toolbar-height, 44px);
+		padding-inline-start: 8px;
+	}
 	.timeline-toolbar button {
-		display: grid;
-		place-items: center;
-		min-width: 40px;
+		min-width: 36px;
 		height: 36px;
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		border-radius: 9px;
+		color: var(--text-secondary);
+	}
+	.timeline-toolbar .media,
+	.timeline-toolbar .active {
+		color: var(--accent-primary);
+		background: var(--active-surface);
+	}
+	.timeline-toolbar .media {
+		height: 34px;
+		padding: 0 9px;
+		border: 1px solid #315785;
+		font-size: 13px;
+		font-weight: 650;
 	}
 </style>

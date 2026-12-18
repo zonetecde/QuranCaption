@@ -15,7 +15,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { Asset } from '$lib/classes/media/Asset.svelte';
-import { AssetType, TrackType } from '$lib/classes/enums';
+import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 import { Duration } from '$lib/classes/timeline/Duration';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
@@ -140,6 +140,27 @@ test('opens the actual media in the native renderer and releases it on unmount',
 	await expect
 		.poll(() => vi.mocked(invoke).mock.calls)
 		.toContainEqual(['native_preview', { request: { action: 'stop' } }]);
+});
+
+test('mutes only the native preview and restores the original audio track', async () => {
+	const project = createProject();
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const track = project.content.timeline.getFirstTrack(TrackType.Audio);
+	const component = render(VideoPreviewWorkspace, { showControls: true });
+	const sound = component.container.querySelector<HTMLButtonElement>('.sound')!;
+	await expect
+		.poll(() => previewRequests().findLast((r) => r.action === 'load'))
+		.toMatchObject({ media: { audios: [{ path: '/recording.MKV' }] } });
+	sound.click();
+	await expect
+		.poll(() => previewRequests().findLast((r) => r.action === 'load'))
+		.toMatchObject({ media: { audios: [] } });
+	expect(track.hidden).toBeFalsy();
+	expect(track.clips).toHaveLength(1);
+	sound.click();
+	await expect
+		.poll(() => previewRequests().findLast((r) => r.action === 'load'))
+		.toMatchObject({ media: { audios: [{ path: '/recording.MKV' }] } });
 });
 
 test('exposes native playback errors in the preview', async () => {
@@ -695,12 +716,13 @@ test('auditions an audio transition on hover without editing the project or movi
 	}
 });
 
-test('aligns the lower sidebar with the timeline on opening and resizes it independently', async () => {
+test('aligns the lower sidebar with the timeline on opening and resizes both together', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	try {
 		await page.viewport(1440, 900);
 		const project = createProject();
 		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
 		const layout = globalState.settings!.persistentUiState.projectEditorLayout;
 		layout.upperSectionHeight = 60;
 		const { container } = render(VideoEditor);
@@ -721,7 +743,7 @@ test('aligns the lower sidebar with the timeline on opening and resizes it indep
 		document.dispatchEvent(new PointerEvent('pointerup'));
 		await tick();
 		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialHeight + 80, 0);
-		expect(timeline.getBoundingClientRect().height).toBeCloseTo(initialHeight, 0);
+		expect(timeline.getBoundingClientRect().height).toBeCloseTo(initialHeight + 80, 0);
 
 		await page.viewport(390, 844);
 		await expect.poll(() => container.querySelector('#video-lower-panel')).toBeNull();
@@ -844,12 +866,14 @@ test('inspects the selected stream, edits local keys and keeps the preview mount
 		await tick();
 		expect(container.querySelector('[data-property=balance]')).toBeTruthy();
 		expect(container.querySelector('[data-property=zoom]')).toBeNull();
-		container.querySelector<HTMLButtonElement>('aside.inspector header button')!.click();
+		container
+			.querySelector<HTMLButtonElement>('aside.inspector button[aria-label="Close"]')!
+			.click();
 		await tick();
 		expect(container.querySelector('aside.inspector')).toBeNull();
 		await page.viewport(390, 844);
 		await expect.poll(() => display.compact).toBe(true);
-		container.querySelector<HTMLButtonElement>('.switch-bar button:last-child')!.click();
+		container.querySelector<HTMLButtonElement>('.inspector-switch')!.click();
 		await tick();
 		const panel = container.querySelector<HTMLElement>('.drawer .inspector')!;
 		expect(panel.querySelector('[data-property=volumePercent]')).toBeTruthy();

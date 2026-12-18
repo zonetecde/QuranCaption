@@ -1,3 +1,4 @@
+import TitleBar from '$lib/components/shell/TitleBar.svelte';
 import TitleBarTools from '$lib/components/shell/TitleBarTools.svelte';
 import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -141,7 +142,10 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	const history = getProjectSession(project).history;
 	const editor = render(ProjectEditor);
 	editor.container.style.height = 'calc(100vh - 40px)';
-	const tabs = editor.container.querySelectorAll<HTMLButtonElement>('.tab-button');
+	render(TitleBar);
+	const tabs = document.querySelectorAll<HTMLButtonElement>(
+		'nav[data-tauri-drag-region] button, [data-tour-id=nav-tab-export]'
+	);
 	tabs[4].click();
 	await tick();
 	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
@@ -486,7 +490,8 @@ it('shares the layer stack across desktop workspaces and keeps hidden entries ac
 	const { container } = render(ProjectEditor);
 	container.style.height = '720px';
 	await tick();
-	const tabs = container.querySelectorAll<HTMLButtonElement>('.tab-button');
+	render(TitleBar);
+	const tabs = document.querySelectorAll<HTMLButtonElement>('nav[data-tauri-drag-region] button');
 	container.querySelector<HTMLButtonElement>('.dock nav button:last-child')!.click();
 	await tick();
 	const global = project.content.videoStyle.getStylesOfTarget('global');
@@ -585,7 +590,11 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 	expect(globalState.currentProject).toBe(project);
 	expect(session.history.canUndo).toBe(false);
 	const editor = render(ProjectEditor);
-	const buttons = editor.container.querySelectorAll<HTMLButtonElement>('.tab-button');
+	render(TitleBar);
+	const buttons = document.querySelectorAll<HTMLButtonElement>(
+		'nav[data-tauri-drag-region] button, [data-tour-id=nav-tab-export]'
+	);
+	expect(document.querySelectorAll('nav[data-tauri-drag-region] button')).toHaveLength(5);
 	expect(buttons.length).toBe(6);
 	await tick();
 	const player = editor.container.querySelector('.native');
@@ -604,7 +613,7 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 	for (const [index, [tab, panel]] of tabs.entries()) {
 		buttons[index].click();
 		await tick();
-		expect(buttons[index].classList.contains('active')).toBe(true);
+		expect(buttons[index].getAttribute('aria-current')).toBe('page');
 		expect(editor.container.querySelector('.native')).toBe(player);
 		expect(editor.getByTestId(panel + '-panel-resizer').element()).toBeInTheDocument();
 		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(tab);
@@ -686,7 +695,10 @@ it.each([
 		expect(initial.detail).toHaveProperty('speaker', 'Guest');
 		project.projectEditorState.export.selectedChoice = 'subtitles';
 		const editor = render(ProjectEditor);
-		const buttons = editor.container.querySelectorAll<HTMLButtonElement>('.tab-button');
+		render(TitleBar);
+		const buttons = document.querySelectorAll<HTMLButtonElement>(
+			'nav[data-tauri-drag-region] button'
+		);
 		buttons[1].click();
 		await tick();
 		expect(editor.container.querySelector('textarea')).toBeTruthy();
@@ -784,7 +796,7 @@ it.each([
 			expect(inspector.textContent).toContain(((clip.endTime - clip.startTime) / 1000).toFixed(2));
 			expect(inspector.querySelector('[data-field="wholeAyah"]')).toBeNull();
 		}
-		buttons[buttons.length - 1].click();
+		document.querySelector<HTMLButtonElement>('[data-tour-id=nav-tab-export]')!.click();
 		await tick();
 		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(
 			ProjectEditorTabs.Export
@@ -971,6 +983,10 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 			await tick();
 		}
 	}
+	const toggles = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]');
+	toggles[1].click();
+	toggles[2].click();
+	await tick();
 	container.querySelectorAll<HTMLButtonElement>('.verse')[1].click();
 	expect(state.timeline.cursorPosition).toBe(1000);
 	await tick();
@@ -980,7 +996,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	await tick();
 	expect(header.offsetWidth).toBe(315);
 	await userEvent.dblClick(grip);
-	expect(header.offsetWidth).toBe(246);
+	expect(header.offsetWidth).toBe(193);
 	const side = container.querySelector<HTMLElement>('.tracks-viewport > .header-resize')!;
 	const row = container.querySelector<HTMLElement>('[data-kind="Subtitle"] .track-left-part')!;
 	const box = row.getBoundingClientRect();
@@ -993,14 +1009,13 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(header.offsetWidth).toBe(row.offsetWidth);
 	expect(state.timeline.cursorPosition).toBe(time);
 	await userEvent.dblClick(side);
-	expect(row.offsetWidth).toBe(246);
+	expect(row.offsetWidth).toBe(193);
 	const bottom = row.querySelector<HTMLButtonElement>('.size')!;
 	const originalHeight = row.offsetHeight;
 	await userEvent.dragAndDrop(bottom, row, { targetPosition: { x: 120, y: originalHeight - 18 } });
 	expect(row.offsetHeight).toBeLessThan(originalHeight);
 	await userEvent.dblClick(bottom);
 	expect(row.offsetHeight).toBe(originalHeight);
-	const toggles = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]');
 	const idle = getComputedStyle(toggles[3]);
 	expect(idle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
 	const color = idle.color;
@@ -1015,7 +1030,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	ruler.dispatchEvent(
 		new MouseEvent('click', {
 			bubbles: true,
-			clientX: tracks.getBoundingClientRect().left + 246 + 101
+			clientX: tracks.getBoundingClientRect().left + header.offsetWidth + 101
 		})
 	);
 	await tick();

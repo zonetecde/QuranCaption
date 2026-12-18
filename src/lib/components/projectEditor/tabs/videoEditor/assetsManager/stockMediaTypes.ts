@@ -19,7 +19,6 @@ export interface StockMediaResult {
 }
 
 export interface StockMediaLibraryState {
-	libraryOpen: boolean;
 	searchQuery: string;
 	source: StockMediaSource;
 	mediaType: StockMediaType;

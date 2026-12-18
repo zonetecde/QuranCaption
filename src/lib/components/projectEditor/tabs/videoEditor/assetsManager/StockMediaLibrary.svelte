@@ -5,7 +5,11 @@
 	import { appDataDir, join } from '@tauri-apps/api/path';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { onDestroy } from 'svelte';
+	import { openUrl } from '@tauri-apps/plugin-opener';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { workspaceMedia, transitionLabels } from '$lib/i18n/touchTimeline';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import StockMediaCard from './StockMediaCard.svelte';
 	import type { StockMediaResult, StockMediaSource } from './stockMediaTypes';
 	import { Asset } from '$lib/classes/media/Asset.svelte';
@@ -17,10 +21,26 @@
 	} from '$lib/services/media/DownloadWithProgress';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
-	let { onBack }: { onBack: () => void } = $props();
-
+	let { active }: { active: boolean } = $props();
 	const lib = $derived(globalState.stockMediaLibrary);
-	let searchQuery = $state('');
+	let filters = $state(false);
+	let info = $state(false);
+	let saved = $state(false);
+	const favorites = $derived(globalState.settings!.persistentUiState.stockFavorites ?? []);
+	const results = $derived(
+		saved ? favorites.filter((item) => item.source === lib.source) : lib.results
+	);
+	/** Ajoute ou retire un résultat des favoris du fournisseur. @param {StockMediaResult} item Média affiché. @returns {void} */
+	function bookmark(item: StockMediaResult): void {
+		const remaining = favorites.filter(
+			(entry) => entry.source !== item.source || entry.id !== item.id
+		);
+		globalState.settings!.persistentUiState.stockFavorites =
+			remaining.length === favorites.length ? [item, ...remaining] : remaining;
+		void Settings.save();
+	}
+
+	let searchQuery = $derived(lib.searchQuery);
 	type SearchResponse = {
 		results: StockMediaResult[];
 		hasMore: boolean;
@@ -39,7 +59,7 @@
 	let seenResults = new Set<string>();
 	let hasMorePages = false;
 	let pinterestBookmarks: SearchResponse['pinterestBookmarks'];
-	const sources = ['pinterest', 'pixabay', 'pexels'] as const;
+	const sources = ['pinterest', 'pexels', 'pixabay'] as const;
 	const sourceTypes = {
 		pexels: SourceType.Pexels,
 		pixabay: SourceType.Pixabay,
@@ -51,17 +71,10 @@
 	// Charger les medias populaires des l'ouverture de la librairie
 	let hasLoadedPopular = $state(false);
 	$effect(() => {
-		if (lib.libraryOpen && !hasLoadedPopular) {
+		if (active && !hasLoadedPopular) {
 			hasLoadedPopular = true;
-			void doSearch();
+			untrack(() => void doSearch());
 		}
-		if (!lib.libraryOpen) {
-			hasLoadedPopular = false;
-		}
-	});
-
-	$effect(() => {
-		searchQuery = lib.searchQuery;
 	});
 
 	function getApiKey(): string {
@@ -278,7 +291,7 @@
 	let scrollContainer: HTMLDivElement | undefined = $state();
 
 	function handleScroll() {
-		if (!scrollContainer || lib.error) return;
+		if (!active || saved || !scrollContainer || lib.error) return;
 		const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
 		if (scrollHeight - scrollTop - clientHeight < 200) {
 			loadMore();
@@ -288,10 +301,12 @@
 	let searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
 	$effect(() => {
-		searchQuery;
+		const query = searchQuery.trim();
+		if (query === lib.searchQuery) return;
 		clearTimeout(searchDebounce);
 		searchDebounce = setTimeout(() => {
-			if (searchQuery.trim() || (lib.source === 'pinterest' && lib.searchQuery)) doSearch();
+			if (hasLoadedPopular && (query || (lib.source === 'pinterest' && lib.searchQuery)))
+				doSearch();
 		}, 400);
 		return () => clearTimeout(searchDebounce);
 	});
@@ -306,119 +321,128 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-	<!-- Header avec bouton retour -->
-	<div class="flex items-center gap-3 border-b border-color px-3 py-3">
-		<button
-			class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-primary hover:text-primary"
-			type="button"
-			onclick={onBack}
-			aria-label={$LL.editor.backToAssets()}
-		>
-			<span class="material-icons-outlined rtl-mirror text-lg">arrow_back</span>
-		</button>
-		<div class="min-w-0 flex-1">
-			<h2 class="truncate text-lg font-semibold text-primary">
-				{$LL.editor.stockMedia()}
-			</h2>
-		</div>
-	</div>
-
 	<div
-		class="min-h-0 flex-1 overflow-y-auto px-3 py-3 space-y-3"
+		class="min-h-0 flex-1 overflow-y-auto p-[var(--panel-pad)] space-y-[11px]"
 		bind:this={scrollContainer}
 		onscroll={handleScroll}
 	>
-		<div class="grid grid-cols-3 border-b border-color">
+		<div class="sources">
 			{#each sources as source (source)}
-				<button
-					class="min-w-0 border-b-2 px-1 py-2 text-sm font-medium transition-colors hover:text-primary {lib.source ===
-					source
-						? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
-						: 'border-transparent text-secondary'}"
-					type="button"
-					aria-pressed={lib.source === source}
-					onclick={() => setSource(source)}
-				>
+				<button aria-pressed={lib.source === source} onclick={() => setSource(source)}>
+					<b class={source}>{source === 'pinterest' ? '℗' : source === 'pexels' ? 'P' : 'px'}</b>
 					{$LL.editor[`${source}Source`]()}
 				</button>
 			{/each}
 		</div>
-
-		<!-- Barre de recherche -->
-		<div class="relative">
-			<span
-				class="material-icons-outlined pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-sm text-thirdly"
+		<div class="flex items-center gap-1">
+			<div class="relative min-w-0 flex-1">
+				<span class="absolute start-2 top-1/2 -translate-y-1/2 text-thirdly"
+					><Icon name="Search" size={15} /></span
+				>
+				<input
+					bind:value={searchQuery}
+					onkeydown={handleKeyDown}
+					class="w-full ps-8 pe-8"
+					type="search"
+					placeholder={$LL.editor.searchStockMedia()}
+				/>
+				<button
+					class="icon-button absolute end-0 top-1/2 -translate-y-1/2"
+					title={$LL.common.type()}
+					aria-pressed={filters}
+					onclick={() => (filters = !filters)}><Icon name="SlidersHorizontal" size={16} /></button
+				>
+			</div>
+			<button
+				class="icon-button"
+				title={$transitionLabels.favorites()}
+				aria-pressed={saved}
+				onclick={() => (saved = !saved)}><Icon name="Bookmark" size={16} /></button
 			>
-				search
-			</span>
-			<input
-				bind:value={searchQuery}
-				onkeydown={handleKeyDown}
-				class="h-9 w-full rounded-md border border-color bg-primary py-1 ps-8 pe-2 text-xs text-primary outline-none transition-colors placeholder:text-thirdly focus:border-[var(--accent-primary)]"
-				type="search"
-				placeholder={$LL.editor.searchStockMedia()}
-			/>
+			<button
+				class="icon-button"
+				title={$workspaceMedia.terms()}
+				aria-expanded={info}
+				onclick={() => (info = !info)}><Icon name="Ellipsis" /></button
+			>
 		</div>
-
-		<div
-			class="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-color bg-primary/30 p-2.5"
-		>
-			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{$LL.common.type()}
-				<select
-					class="btn min-w-0 p-1.5 text-xs"
-					value={lib.mediaType}
-					onchange={(event) => setMediaType(event.currentTarget.value as typeof lib.mediaType)}
-				>
-					<option value="video">{$LL.editor.videos()}</option>
-					<option value="photo">{$LL.editor.images()}</option>
-					<option value="all">{$LL.editor.allMedia()}</option>
-				</select>
-			</label>
-			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{$LL.export.orientation()}
-				<select
-					class="btn min-w-0 p-1.5 text-xs"
-					bind:value={orientation}
-					onchange={() => queueMicrotask(doSearch)}
-				>
-					<option value="all">{$LL.common.all()}</option>
-					<option value="portrait">{$LL.style.orientationPortrait()}</option>
-					<option value="landscape">{$LL.style.orientationLandscape()}</option>
-					<option value="square">{$LL.style.orientationSquare()}</option>
-				</select>
-			</label>
-			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{$LL.home.duration()}
-				<select
-					class="btn min-w-0 p-1.5 text-xs"
-					bind:value={duration}
-					onchange={() => queueMicrotask(doSearch)}
-					disabled={lib.mediaType === 'photo'}
-				>
-					<option value="all">{$LL.common.all()}</option>
-					<option value="short">&lt; 0:15</option>
-					<option value="medium">0:15 &ndash; &lt; 0:30</option>
-					<option value="long">&ge; 0:30</option>
-				</select>
-			</label>
-			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{$LL.common.resolutionLabel()}
-				<select
-					class="btn min-w-0 p-1.5 text-xs"
-					bind:value={resolution}
-					onchange={() => queueMicrotask(doSearch)}
-				>
-					<option value={0}>{$LL.common.all()}</option>
-					<option value={720}>&ge; 720p</option>
-					<option value={1080}>&ge; 1080p</option>
-					<option value={2160}>&ge; 2160p</option>
-				</select>
-			</label>
-		</div>
-
-		<!-- Message si pas de clé API -->
-		{#if lib.source !== 'pinterest' && !getApiKey()}
+		{#if info}
+			<div class="text-xs text-secondary space-y-2 bg-primary rounded-lg p-3">
+				<strong>{$workspaceMedia.terms()}</strong>
+				<p>{$LL.editor.pinterestUsageDisclaimer()}</p>
+				<div class="flex flex-wrap gap-3 text-accent">
+					{#each sources as source (source)}
+						<button
+							onclick={() =>
+								openUrl(
+									{
+										pinterest: 'https://policy.pinterest.com/terms-of-service',
+										pexels: 'https://www.pexels.com/license/',
+										pixabay: 'https://pixabay.com/service/license-summary/'
+									}[source]
+								)}>{$LL.editor[`${source}Source`]()}</button
+						>
+					{/each}
+				</div>
+			</div>
+		{/if}
+		{#if filters}
+			<div class="grid grid-cols-2 gap-2 rounded-lg bg-primary p-2.5">
+				<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
+					{$LL.common.type()}
+					<select
+						class="btn min-w-0 p-1.5 text-xs"
+						value={lib.mediaType}
+						onchange={(event) => setMediaType(event.currentTarget.value as typeof lib.mediaType)}
+					>
+						<option value="video">{$LL.editor.videos()}</option>
+						<option value="photo">{$LL.editor.images()}</option>
+						<option value="all">{$LL.editor.allMedia()}</option>
+					</select>
+				</label>
+				<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
+					{$LL.export.orientation()}
+					<select
+						class="btn min-w-0 p-1.5 text-xs"
+						bind:value={orientation}
+						onchange={() => queueMicrotask(doSearch)}
+					>
+						<option value="all">{$LL.common.all()}</option>
+						<option value="portrait">{$LL.style.orientationPortrait()}</option>
+						<option value="landscape">{$LL.style.orientationLandscape()}</option>
+						<option value="square">{$LL.style.orientationSquare()}</option>
+					</select>
+				</label>
+				<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
+					{$LL.home.duration()}
+					<select
+						class="btn min-w-0 p-1.5 text-xs"
+						bind:value={duration}
+						onchange={() => queueMicrotask(doSearch)}
+						disabled={lib.mediaType === 'photo'}
+					>
+						<option value="all">{$LL.common.all()}</option>
+						<option value="short">&lt; 0:15</option>
+						<option value="medium">0:15 &ndash; &lt; 0:30</option>
+						<option value="long">&ge; 0:30</option>
+					</select>
+				</label>
+				<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
+					{$LL.common.resolutionLabel()}
+					<select
+						class="btn min-w-0 p-1.5 text-xs"
+						bind:value={resolution}
+						onchange={() => queueMicrotask(doSearch)}
+					>
+						<option value={0}>{$LL.common.all()}</option>
+						<option value={720}>&ge; 720p</option>
+						<option value={1080}>&ge; 1080p</option>
+						<option value={2160}>&ge; 2160p</option>
+					</select>
+				</label>
+			</div>
+		{/if}
+		{#if !saved && lib.source !== 'pinterest' && !getApiKey()}
 			<div class="rounded-lg border border-red-400/35 bg-red-500/10 px-3 py-3 text-sm text-red-100">
 				<div class="flex items-start gap-2">
 					<span class="material-icons-outlined text-base">key_off</span>
@@ -433,7 +457,7 @@
 		{/if}
 
 		<!-- Message d'erreur -->
-		{#if lib.error}
+		{#if !saved && lib.error}
 			<div class="rounded-lg border border-red-400/35 bg-red-500/10 px-3 py-3 text-sm text-red-100">
 				<div class="flex items-start gap-2">
 					<span class="material-icons-outlined text-base">error</span>
@@ -449,13 +473,13 @@
 		{/if}
 
 		<!-- Résultats -->
-		{#if lib.isLoading && lib.results.length === 0}
+		{#if !saved && lib.isLoading && lib.results.length === 0}
 			<div class="grid grid-cols-2 gap-3">
 				{#each Array(6) as _, i (i)}
 					<div class="h-32 animate-pulse rounded-lg border border-color bg-primary/50"></div>
 				{/each}
 			</div>
-		{:else if !lib.error && !lib.isLoading && lib.results.length === 0 && (lib.source === 'pinterest' || searchQuery.trim().length > 0 || orientation !== 'all' || duration !== 'all' || resolution > 0)}
+		{:else if (saved && !results.length) || (!saved && !lib.error && !lib.isLoading && lib.results.length === 0 && (lib.source === 'pinterest' || searchQuery.trim().length > 0 || orientation !== 'all' || duration !== 'all' || resolution > 0))}
 			<div
 				class="flex flex-col items-center justify-center gap-2 rounded-lg border border-color bg-primary/40 px-4 py-10 text-center"
 			>
@@ -464,11 +488,15 @@
 				<p class="text-xs text-thirdly">{$LL.editor.noStockMediaResultsMessage()}</p>
 			</div>
 		{:else}
-			<div class="grid grid-cols-2 gap-3">
-				{#each lib.results as result (result.id)}
+			<div class="columns-2 gap-[9px]">
+				{#each results as result (result.id)}
 					<StockMediaCard
 						{result}
 						onDownload={downloadAsset}
+						favorite={favorites.some(
+							(item) => item.source === result.source && item.id === result.id
+						)}
+						onFavorite={() => bookmark(result)}
 						isDownloading={lib.downloadingId === result.id}
 						downloadDisabled={lib.downloadingId !== null}
 						progress={lib.downloadingId === result.id ? downloadProgress : null}
@@ -476,7 +504,7 @@
 				{/each}
 			</div>
 
-			{#if lib.hasMore}
+			{#if !saved && lib.hasMore}
 				<button
 					class="btn w-full py-2 text-xs"
 					type="button"
@@ -485,7 +513,7 @@
 				>
 					{lib.isLoading ? $LL.common.loading() : $LL.common.next()}
 				</button>
-			{:else if !lib.isLoading && !lib.error && lib.results.length > 0}
+			{:else if !saved && !lib.isLoading && !lib.error && lib.results.length > 0}
 				<p class="border-t border-color py-2 text-center text-xs text-thirdly">
 					{$LL.editor.stockMediaEndOfResults()}
 				</p>
@@ -493,3 +521,50 @@
 		{/if}
 	</div>
 </div>
+
+<style>
+	.sources {
+		display: flex;
+		padding: 3px;
+		gap: 2px;
+		border-radius: 7px;
+		background: var(--bg-primary);
+	}
+	.sources button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
+		height: 29px;
+		font-size: 13px;
+		border-radius: 5px;
+		flex: 1;
+		color: var(--text-secondary);
+	}
+	.sources button:is(:hover, [aria-pressed='true']) {
+		background: var(--bg-accent);
+		color: var(--text-primary);
+	}
+	b {
+		font-size: 12px;
+		line-height: 15px;
+		width: 15px;
+		color: white;
+	}
+	.pinterest {
+		background: #e60023;
+		border-radius: 50%;
+	}
+	.pexels {
+		background: #00a788;
+		border-radius: 3px;
+	}
+	@container (width<300px) {
+		b {
+			display: none;
+		}
+		.sources button {
+			font-size: 12px;
+		}
+	}
+</style>

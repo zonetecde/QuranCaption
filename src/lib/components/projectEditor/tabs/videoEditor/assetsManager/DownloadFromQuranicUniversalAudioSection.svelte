@@ -11,7 +11,7 @@
 
 	import { SourceType } from '$lib/classes/enums';
 	import { Quran, type Surah } from '$lib/classes/quran/Quran';
-	import Section from '$lib/components/projectEditor/Section.svelte';
+
 	import SearchableSelect from '$lib/components/shared/SearchableSelect.svelte';
 	import DownloadButton from './DownloadButton.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -412,184 +412,181 @@
 	}
 </script>
 
-<Section icon="verified" name="Quranic Universal Audio">
-	<div class="space-y-3">
-		<!-- Bascule de mode : audio + segments (défaut) vs audio seul. -->
-		<div class="grid grid-cols-2 gap-1 rounded-lg border border-color bg-secondary p-1">
-			<button
-				type="button"
-				class="rounded-md px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 {mode ===
-				'audio_segments'
-					? 'bg-[var(--accent-primary)] text-white shadow'
-					: 'text-secondary hover:text-primary'}"
-				onclick={() => setMode('audio_segments')}
-				disabled={isDownloading}
-			>
-				{$LL.editor.quaModeAudioSegments()}
-			</button>
-			<button
-				type="button"
-				class="rounded-md px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 {mode ===
-				'audio_only'
-					? 'bg-[var(--accent-primary)] text-white shadow'
-					: 'text-secondary hover:text-primary'}"
-				onclick={() => setMode('audio_only')}
-				disabled={isDownloading}
-			>
-				{$LL.editor.quaModeAudioOnly()}
-			</button>
+<h3 class="font-semibold mb-3">Quranic Universal Audio</h3>
+<div class="space-y-3">
+	<!-- Bascule de mode : audio + segments (défaut) vs audio seul. -->
+	<div class="grid grid-cols-2 gap-1 rounded-lg bg-primary p-1">
+		<button
+			type="button"
+			class="rounded-md px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 {mode ===
+			'audio_segments'
+				? 'bg-accent text-primary'
+				: 'text-secondary hover:text-primary'}"
+			onclick={() => setMode('audio_segments')}
+			disabled={isDownloading}
+		>
+			{$LL.editor.quaModeAudioSegments()}
+		</button>
+		<button
+			type="button"
+			class="rounded-md px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 {mode ===
+			'audio_only'
+				? 'bg-accent text-primary'
+				: 'text-secondary hover:text-primary'}"
+			onclick={() => setMode('audio_only')}
+			disabled={isDownloading}
+		>
+			{$LL.editor.quaModeAudioOnly()}
+		</button>
+	</div>
+
+	<!-- Callout : message dépendant du mode + lien de contribution. -->
+	{#if mode === 'audio_only'}
+		<div
+			class="flex items-start gap-2 rounded-lg border border-blue-500/20 bg-blue-500/5 px-3 py-2"
+		>
+			<span class="material-icons text-base text-blue-500">public</span>
+			<p class="text-[11px] leading-relaxed text-secondary/90">
+				{$LL.editor.quaCalloutAudioOnly()}
+				<button
+					type="button"
+					class="font-semibold text-[var(--accent-primary)] underline hover:opacity-80"
+					onclick={() => void openUrl(CONTRIBUTE_URL)}
+				>
+					{$LL.editor.quaContribute()}
+				</button>
+			</p>
 		</div>
-
-		<!-- Callout : message dépendant du mode + lien de contribution. -->
-		{#if mode === 'audio_only'}
-			<div
-				class="flex items-start gap-2 rounded-lg border border-blue-500/20 bg-blue-500/5 px-3 py-2"
-			>
-				<span class="material-icons text-base text-blue-500">public</span>
-				<p class="text-[11px] leading-relaxed text-secondary/90">
-					{$LL.editor.quaCalloutAudioOnly()}
-					<button
-						type="button"
-						class="font-semibold text-[var(--accent-primary)] underline hover:opacity-80"
-						onclick={() => void openUrl(CONTRIBUTE_URL)}
-					>
-						{$LL.editor.quaContribute()}
-					</button>
-				</p>
-			</div>
-		{:else}
-			<div
-				class="flex items-start gap-2 rounded-lg border border-green-500/20 bg-green-500/5 px-3 py-2"
-			>
-				<span class="material-icons text-base text-green-500">verified</span>
-				<p class="text-[11px] leading-relaxed text-secondary/90">
-					{$LL.editor.quaCalloutSegments()}
-					<button
-						type="button"
-						class="font-semibold text-[var(--accent-primary)] underline hover:opacity-80"
-						onclick={() => void openUrl(CONTRIBUTE_URL)}
-					>
-						{$LL.editor.quaContribute()}
-					</button>
-				</p>
-			</div>
-		{/if}
-
-		<div class="space-y-2">
-			<label for="qua-recitation-select" class="text-sm font-medium text-secondary">
-				Recitation
-			</label>
-			<SearchableSelect
-				id="qua-recitation-select"
-				bind:value={selectedSlug}
-				options={recitationOptions}
-				placeholder={isLoadingRecitations
-					? $LL.editor.loadingReciters()
-					: $LL.editor.selectReciter()}
-				searchPlaceholder={$LL.common.searchRecitersPlaceholder()}
-				emptyMessage={$LL.common.noRecitersFound()}
-				maxHeightClass="max-h-72"
-				disabled={isLoadingRecitations}
-				onChange={onRecitationChange}
-			/>
+	{:else}
+		<div
+			class="flex items-start gap-2 rounded-lg border border-green-500/20 bg-green-500/5 px-3 py-2"
+		>
+			<span class="material-icons text-base text-green-500">verified</span>
+			<p class="text-[11px] leading-relaxed text-secondary/90">
+				{$LL.editor.quaCalloutSegments()}
+				<button
+					type="button"
+					class="font-semibold text-[var(--accent-primary)] underline hover:opacity-80"
+					onclick={() => void openUrl(CONTRIBUTE_URL)}
+				>
+					{$LL.editor.quaContribute()}
+				</button>
+			</p>
 		</div>
+	{/if}
 
-		<div class="space-y-2">
-			<label for="qua-surah-select" class="text-sm font-medium text-secondary">
-				{$LL.editor.surah()}
-			</label>
-			<SearchableSelect
-				id="qua-surah-select"
-				bind:value={selectedSurahKey}
-				options={surahSelectOptions}
-				placeholder={$LL.editor.selectSurah()}
-				searchPlaceholder={$LL.common.searchSurahPlaceholder()}
-				emptyMessage={$LL.common.noSurahFound()}
-				maxHeightClass="max-h-72"
-				disabled={!selectedRecitation}
-				onChange={onSurahChange}
-			/>
-		</div>
-
-		{#if mode === 'audio_segments'}
-			<div class="grid grid-cols-2 gap-2">
-				<div class="space-y-2">
-					<label for="qua-ayah-from" class="text-sm font-medium text-secondary"
-						>{$LL.common.fromAyah()}</label
-					>
-					<input
-						id="qua-ayah-from"
-						type="number"
-						min="1"
-						max={maxAyah}
-						step="1"
-						class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-						bind:value={ayahFrom}
-						disabled={selectedSurahId === -1}
-						onchange={clampAyahRange}
-					/>
-				</div>
-				<div class="space-y-2">
-					<label for="qua-ayah-to" class="text-sm font-medium text-secondary"
-						>{$LL.common.toAyah()}</label
-					>
-					<input
-						id="qua-ayah-to"
-						type="number"
-						min="1"
-						max={maxAyah}
-						step="1"
-						class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-						bind:value={ayahTo}
-						disabled={selectedSurahId === -1}
-						onchange={clampAyahRange}
-					/>
-				</div>
-			</div>
-
-			<!-- Options sous-titres (compactes — panneau latéral étroit), comme l'aligneur cloud. -->
-			<div class="space-y-2 rounded-lg border border-color px-3 py-2.5 text-xs">
-				<div class="text-[11px] uppercase text-thirdly">{$LL.editor.segmentBoundaries()}</div>
-				<div class="grid grid-cols-2 gap-2">
-					<label class="space-y-1 text-thirdly">
-						<span>{$LL.editor.startEarlier()}</span>
-						<div class="flex items-center gap-1">
-							<input
-								type="number"
-								min="0"
-								max="1000"
-								step="10"
-								bind:value={padLeftMs}
-								class="min-w-0 flex-1 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
-							/>
-							<span>ms</span>
-						</div>
-					</label>
-					<label class="space-y-1 text-thirdly">
-						<span>{$LL.editor.endLater()}</span>
-						<div class="flex items-center gap-1">
-							<input
-								type="number"
-								min="0"
-								max="1000"
-								step="10"
-								bind:value={padRightMs}
-								class="min-w-0 flex-1 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
-							/>
-							<span>ms</span>
-						</div>
-					</label>
-				</div>
-			</div>
-		{/if}
-
-		<DownloadButton
-			idleLabel={$LL.editor.downloadAudio()}
-			busyLabel={download.label || $LL.editor.downloadingLabel()}
-			busy={isDownloading}
-			disabled={!selectedSlug || selectedSurahId === -1 || isDownloading}
-			progress={download.progress}
-			onclick={onDownload}
+	<div class="space-y-2">
+		<label for="qua-recitation-select" class="text-sm font-medium text-secondary">
+			Recitation
+		</label>
+		<SearchableSelect
+			id="qua-recitation-select"
+			bind:value={selectedSlug}
+			options={recitationOptions}
+			placeholder={isLoadingRecitations ? $LL.editor.loadingReciters() : $LL.editor.selectReciter()}
+			searchPlaceholder={$LL.common.searchRecitersPlaceholder()}
+			emptyMessage={$LL.common.noRecitersFound()}
+			maxHeightClass="max-h-72"
+			disabled={isLoadingRecitations}
+			onChange={onRecitationChange}
 		/>
 	</div>
-</Section>
+
+	<div class="space-y-2">
+		<label for="qua-surah-select" class="text-sm font-medium text-secondary">
+			{$LL.editor.surah()}
+		</label>
+		<SearchableSelect
+			id="qua-surah-select"
+			bind:value={selectedSurahKey}
+			options={surahSelectOptions}
+			placeholder={$LL.editor.selectSurah()}
+			searchPlaceholder={$LL.common.searchSurahPlaceholder()}
+			emptyMessage={$LL.common.noSurahFound()}
+			maxHeightClass="max-h-72"
+			disabled={!selectedRecitation}
+			onChange={onSurahChange}
+		/>
+	</div>
+
+	{#if mode === 'audio_segments'}
+		<div class="grid grid-cols-2 gap-2">
+			<div class="space-y-2">
+				<label for="qua-ayah-from" class="text-sm font-medium text-secondary"
+					>{$LL.common.fromAyah()}</label
+				>
+				<input
+					id="qua-ayah-from"
+					type="number"
+					min="1"
+					max={maxAyah}
+					step="1"
+					class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+					bind:value={ayahFrom}
+					disabled={selectedSurahId === -1}
+					onchange={clampAyahRange}
+				/>
+			</div>
+			<div class="space-y-2">
+				<label for="qua-ayah-to" class="text-sm font-medium text-secondary"
+					>{$LL.common.toAyah()}</label
+				>
+				<input
+					id="qua-ayah-to"
+					type="number"
+					min="1"
+					max={maxAyah}
+					step="1"
+					class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+					bind:value={ayahTo}
+					disabled={selectedSurahId === -1}
+					onchange={clampAyahRange}
+				/>
+			</div>
+		</div>
+
+		<!-- Options sous-titres (compactes — panneau latéral étroit), comme l'aligneur cloud. -->
+		<div class="space-y-2 rounded-lg border border-color px-3 py-2.5 text-xs">
+			<div class="text-[11px] uppercase text-thirdly">{$LL.editor.segmentBoundaries()}</div>
+			<div class="grid grid-cols-2 gap-2">
+				<label class="space-y-1 text-thirdly">
+					<span>{$LL.editor.startEarlier()}</span>
+					<div class="flex items-center gap-1">
+						<input
+							type="number"
+							min="0"
+							max="1000"
+							step="10"
+							bind:value={padLeftMs}
+							class="min-w-0 flex-1 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
+						/>
+						<span>ms</span>
+					</div>
+				</label>
+				<label class="space-y-1 text-thirdly">
+					<span>{$LL.editor.endLater()}</span>
+					<div class="flex items-center gap-1">
+						<input
+							type="number"
+							min="0"
+							max="1000"
+							step="10"
+							bind:value={padRightMs}
+							class="min-w-0 flex-1 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
+						/>
+						<span>ms</span>
+					</div>
+				</label>
+			</div>
+		</div>
+	{/if}
+
+	<DownloadButton
+		idleLabel={$LL.editor.downloadAudio()}
+		busyLabel={download.label || $LL.editor.downloadingLabel()}
+		busy={isDownloading}
+		disabled={!selectedSlug || selectedSurahId === -1 || isDownloading}
+		progress={download.progress}
+		onclick={onDownload}
+	/>
+</div>

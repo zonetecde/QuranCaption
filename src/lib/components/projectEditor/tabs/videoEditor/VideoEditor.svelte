@@ -1,16 +1,19 @@
 <script lang="ts">
-	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
-	import { untrack } from 'svelte';
-	import { display } from '$lib/runes/display.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
-	import { touchTimeline } from '$lib/i18n/touchTimeline';
-	import { androidBackButton } from '$lib/platform/android/back';
-	import ClipInspector from './ClipInspector.svelte';
 	import {
+		timelineAssetSelection,
 		isSubtitleLayer,
 		textSelection,
 		textStyle
 	} from '$lib/editor/selection/textSelection.svelte';
+	import { workspaceMedia, transitionLabels, touchTimeline } from '$lib/i18n/touchTimeline';
+	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
+	import { untrack } from 'svelte';
+	import ProjectAssetSection from './assetsManager/ProjectAssetSection.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import LL from '$lib/i18n/i18n-svelte';
+	import { androidBackButton } from '$lib/platform/android/back';
+	import ClipInspector from './ClipInspector.svelte';
 	import TransitionLibrary from './TransitionLibrary.svelte';
 	import TransitionInspector from './TransitionInspector.svelte';
 	import {
@@ -35,10 +38,20 @@
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	let texts = $state(false);
 	let timeline: ReturnType<typeof Timeline>;
-	let mediaPanelHeight = $state(untrack(() => layout.upperSectionHeight));
+	let sheet = $state<'media' | 'library' | 'inspect'>();
+	let expanded = $state(false);
+	let sources: ReturnType<typeof AssetsManager>;
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
-	const split = $derived(Math.min(65, Math.max(30, layout[splitKey] ?? 46)));
-	let mediaOpen = $state(untrack(() => globalState.currentProject?.content.assets.length === 0));
+	let height = $state(0);
+	const split = $derived(
+		Math.min(
+			65,
+			Math.max(
+				28,
+				layout[splitKey] || (((display.width * 9) / 16 + 46) / Math.max(1, height)) * 100
+			)
+		)
+	);
 	const selected = $derived(inspectedMedia());
 	const selectionState = $derived(project && textSelection(project));
 	const studioLayer = $derived(
@@ -51,179 +64,213 @@
 		const custom = layer.startsWith('custom:') && !isSubtitleLayer(project, layer);
 		return textStyle(project, layer, custom ? 'text' : 'horizontal-position') ? layer : undefined;
 	});
-	$effect(() => {
-		if (textLayer && !compact) {
-			inspector.open = true;
-			if (studioLayer) project.projectEditorState.stylesEditor.currentSelection = 'global';
-		}
-	});
-	const selectedTransition = $derived(compact ? undefined : inspectedTransition());
-	let workWidth = $state(0);
-	const narrow = $derived(compact || workWidth < 630);
-	const open = $derived(inspector.open ?? !narrow);
-	const inspectorMax = $derived(Math.min(560, workWidth - 320));
-	const inspectorWidth = $derived(
-		Math.max(300, Math.min(inspectorMax, layout.inspectorWidth ?? 350))
-	);
-	$effect(() => {
-		if (compact && open) mediaOpen = false;
-	});
 
-	let stockMediaOpen = $derived(globalState.stockMediaLibrary.libraryOpen);
-	let videoPanelWidth = $derived(
-		globalState.settings?.persistentUiState.projectEditorLayout.videoEditorPanelWidth ??
-			VIDEO_PANEL_WIDTHS.default
+	const selectedTransition = $derived(inspectedTransition());
+	// Seule l’identité de la sélection doit rouvrir l’inspecteur.
+	const identity = $derived(
+		selectedTransition
+			? 'cut:' + selectedTransition.track.id + ':' + selectedTransition.transition.outgoingId
+			: [
+					textLayer,
+					selectionState?.compositionId,
+					timelineAssetSelection.current?.clipId,
+					selected?.clip.id
+				].join(':')
 	);
-	let displayedVideoPanelWidth = $derived(
+	const editable = $derived(!!(selectedTransition || selected || textLayer));
+	let browsing = $state(false);
+	let previous: string | undefined;
+	$effect(() => {
+		if (previous === identity) return;
+		const initial = previous === undefined;
+		previous = identity;
+		if (initial && untrack(() => inspector.layers)) return;
+		if (studioLayer) project.projectEditorState.stylesEditor.currentSelection = 'global';
+		inspector.layers = false;
+		browsing = false;
+		if (editable) {
+			if (!compact) inspector.open = true;
+			else if (untrack(() => selectedTransition)) sheet = 'inspect';
+		} else if (untrack(() => sheet) === 'inspect') sheet = undefined;
+	});
+	$effect(() => {
+		if (inspector.layers) {
+			browsing = false;
+			if (compact) sheet = 'inspect';
+		}
+		if (compact && sheet === 'inspect' && inspector.open === false) sheet = undefined;
+	});
+	const leftMax = $derived(
+		Math.min(VIDEO_PANEL_WIDTHS.max, Math.min(display.width * 0.35, display.width - 585))
+	);
+	const leftWidth = $derived(
 		Math.max(
-			stockMediaOpen ? VIDEO_PANEL_WIDTHS.expandedMin : VIDEO_PANEL_WIDTHS.min,
-			Math.min(VIDEO_PANEL_WIDTHS.max, videoPanelWidth)
+			VIDEO_PANEL_WIDTHS.min,
+			Math.min(
+				leftMax,
+				layout.videoEditorPanelWidth ||
+					(display.width <= 1080
+						? 224
+						: display.width <= 1250
+							? 242
+							: Math.min(390, display.width * 0.21))
+			)
 		)
 	);
-	/** Ferme d'abord la banque de médias, puis le tiroir.
-	 * @returns {void}
-	 */
-	function closeMedia(): void {
-		if (stockMediaOpen) globalState.stockMediaLibrary.libraryOpen = false;
-		else mediaOpen = false;
+	const rightMax = $derived(
+		Math.min(
+			560,
+			display.width * 0.35,
+			display.width - (inspector.libraryOpen ? leftWidth : 0) - 325
+		)
+	);
+	const rightWidth = $derived(
+		Math.max(
+			250,
+			Math.min(
+				rightMax,
+				layout.inspectorWidth ||
+					(display.width <= 1080
+						? 253
+						: display.width <= 1250
+							? 285
+							: Math.min(435, display.width * 0.23))
+			)
+		)
+	);
+	const left = $derived(!compact && inspector.libraryOpen);
+	const right = $derived(!compact && inspector.open !== false);
+	const inspecting = $derived(!browsing && (editable || inspector.layers));
+	/** Affiche un tiroir tactile ou le referme. @param {'media'|'library'|'inspect'} [next] Contenu demandé. @returns {void} */
+	function drawer(next?: 'media' | 'library' | 'inspect'): void {
+		expanded = false;
+		sheet = next;
+		inspector.layers = false;
+		browsing = false;
+		if (next === 'media') sources.show('project');
+		if (next === 'inspect') inspector.open = true;
+	}
+	/** Étend ou réduit le tiroir selon le geste vertical. @param {PointerEvent} event Début du geste. @returns {void} */
+	function dragSheet(event: PointerEvent): void {
+		const grip = event.currentTarget as HTMLElement;
+		grip.setPointerCapture(event.pointerId);
+		grip.onpointerup = (up) => {
+			const dy = up.clientY - event.clientY;
+			if (dy > 65 && !expanded) drawer();
+			else if (Math.abs(dy) > 18) expanded = dy < 0;
+			else expanded = !expanded;
+		};
 	}
 </script>
 
 <div
-	class="video-editor flex-grow w-full max-w-full flex overflow-hidden h-full min-h-0"
+	class="video-editor"
 	class:compact
 	class:landscape
-	style:--split={split / 100}
+	bind:clientHeight={height}
+	style:--split={split + '%'}
 >
-	<section
-		class="assets flex-shrink-0 divide-color h-full min-h-0 overflow-hidden flex flex-col transition-[width] duration-200"
-		class:divide-y-2={compact}
-		class:expanded={compact && mediaOpen}
-		style:width={compact ? undefined : displayedVideoPanelWidth + 'px'}
-	>
-		{#if compact}
-			<div class="switch-bar flex">
-				<button
-					class="asset-switch min-w-0 flex w-full items-center gap-2 px-3 text-primary bg-secondary text-sm font-medium border-t border-color"
-					type="button"
-					aria-expanded={mediaOpen}
-					aria-controls="video-assets"
-					onclick={() => {
-						if (open) inspector.open = false;
-						mediaOpen = !mediaOpen;
-					}}
-				>
-					<span class="material-icons text-accent">video_library</span>
-					{$LL.editor.assets()} ({project.content.assets.length})
-					{#if mediaOpen}
-						<span
-							class="material-icons ms-auto"
-							aria-label={$touchTimeline.closeMedia()}
-							use:androidBackButton={closeMedia}>expand_more</span
-						>
-					{:else}
-						<span class="material-icons ms-auto">expand_less</span>
-					{/if}
-				</button>
-				<button
-					class="flex items-center gap-1 border-s border-color px-3 text-sm text-primary"
-					type="button"
-					aria-expanded={open}
-					onclick={() => (inspector.open = !open)}
-				>
-					<span class="material-icons-outlined text-accent">tune</span>{$touchTimeline.inspector()}
-				</button>
+	{#if !compact}
+		<section class="assets" hidden={!left} style:width={leftWidth + 'px'}>
+			<div class="min-h-0" style:height={layout.upperSectionHeight + '%'}>
+				<ProjectAssetSection openSource={(source) => sources.show(source)} />
 			</div>
-		{/if}
-		<div
-			id="video-assets"
-			class="min-h-0 flex-1"
-			hidden={compact && !mediaOpen}
-			style:flex={compact ? undefined : `0 0 ${mediaPanelHeight}%`}
-		>
-			<AssetsManager {stockMediaOpen} />
-		</div>
-		{#if !compact}
 			<DiviseurRedimensionnable
 				orientation="horizontal"
-				bind:value={mediaPanelHeight}
+				bind:value={layout.upperSectionHeight}
 				min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
 				max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
 				unit="percent"
-				persist={false}
 				dataTestId="video-panel-height-resizer"
 			/>
-			<div
-				id="video-lower-panel"
-				class="min-h-0 flex-1 overflow-hidden rounded-lg border border-color bg-secondary"
-			>
-				<TransitionLibrary
-					bind:texts
-					beginTextDrag={(event, item) => timeline.beginTextDrag(event, item)}
-					beginTransitionDrag={(event, item) => timeline.beginTransitionDrag(event, item)}
-				/>
-			</div>
+			<div class="min-h-0 flex-1 overflow-hidden" id="video-lower-panel">{@render library()}</div>
+		</section>
+		{#if left}
+			<DiviseurRedimensionnable
+				orientation="vertical"
+				bind:value={layout.videoEditorPanelWidth}
+				displayedValue={leftWidth}
+				min={VIDEO_PANEL_WIDTHS.min}
+				max={leftMax}
+				dataTestId="video-panel-resizer"
+			/>
 		{/if}
-	</section>
-	{#if !compact}
-		<DiviseurRedimensionnable
-			orientation="vertical"
-			bind:value={layout.videoEditorPanelWidth}
-			displayedValue={displayedVideoPanelWidth}
-			min={stockMediaOpen ? VIDEO_PANEL_WIDTHS.expandedMin : VIDEO_PANEL_WIDTHS.min}
-			max={VIDEO_PANEL_WIDTHS.max}
-			dataTestId="video-panel-resizer"
-		/>
 	{/if}
-	<section
-		class="work-area relative flex-1 min-w-0 flex flex-col min-h-0"
-		bind:clientWidth={workWidth}
-	>
-		<div
-			class="preview-area flex min-w-0 min-h-0"
-			style:height={compact ? undefined : layout.upperSectionHeight + '%'}
-		>
-			<div class="viewer flex flex-col min-w-0 min-h-0 flex-1">
-				<VideoPreview showControls />
-			</div>
-			{#if open && !narrow}
+	<section class="work-area">
+		<div class="preview-area" style:height={compact ? undefined : layout.upperSectionHeight + '%'}>
+			<div class="viewer flex flex-col min-w-0 min-h-0 flex-1"><VideoPreview showControls /></div>
+			{#if right}
 				<DiviseurRedimensionnable
 					orientation="vertical"
 					reverse
 					bind:value={layout.inspectorWidth}
-					displayedValue={inspectorWidth}
-					min={300}
-					max={inspectorMax}
+					displayedValue={rightWidth}
+					min={250}
+					max={rightMax}
 					dataTestId="inspector-resizer"
 				/>
-				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
-					<InspectorDock
-						>{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
-						{:else}<ClipInspector
-								{selected}
-								{textLayer}
-								studio={!compact && studioLayer}
-							/>{/if}</InspectorDock
-					>
-				</div>
-			{:else if !compact}
-				<button
-					type="button"
-					class="inspector-rail bg-secondary text-secondary hover:text-accent"
-					aria-expanded={open}
-					title={$touchTimeline.inspector()}
-					onclick={() => (inspector.open = !open)}
-				>
-					<span class="material-icons-outlined">tune</span><span>{$touchTimeline.inspector()}</span>
-				</button>
 			{/if}
+			<div
+				class="dock"
+				class:drawer={compact}
+				hidden={compact ? !sheet : !right}
+				class:expanded
+				style:width={compact ? undefined : rightWidth + 'px'}
+			>
+				{#if compact && sheet}
+					<div
+						class="grip"
+						role="presentation"
+						onpointerdown={dragSheet}
+						use:androidBackButton={() => drawer()}
+					></div>
+					<header class="flex items-center px-3 pb-1">
+						<strong class="grow"
+							>{sheet === 'library'
+								? texts
+									? $touchTimeline.texts()
+									: $transitionLabels.title()
+								: sheet === 'inspect'
+									? $touchTimeline.inspector()
+									: $LL.batch.media()}</strong
+						>
+						<button
+							class="icon-button"
+							aria-label={$workspaceMedia.layout()}
+							aria-expanded={expanded}
+							onclick={() => (expanded = !expanded)}
+							><span class="material-icons-outlined">unfold_more</span></button
+						>
+						<button class="icon-button" aria-label={$LL.common.close()} onclick={() => drawer()}
+							><Icon name="X" /></button
+						>
+					</header>
+				{/if}
+				{#if compact && sheet === 'library'}<div class="flex-1 min-h-0">
+						{@render library()}
+					</div>{/if}
+				<div class="flex-1 min-h-0" hidden={compact && sheet === 'library'}>
+					<AssetsManager
+						bind:this={sources}
+						bind:browsing
+						{editable}
+						inspecting={compact ? sheet === 'inspect' : right && !!inspecting}
+						visible={compact ? sheet === 'media' : right}
+					>
+						<InspectorDock external>
+							{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
+							{:else}<ClipInspector {selected} {textLayer} studio={studioLayer} />{/if}
+						</InspectorDock>
+					</AssetsManager>
+				</div>
+			</div>
 		</div>
 		{#if compact}
 			<DiviseurRedimensionnable
 				orientation={landscape ? 'vertical' : 'horizontal'}
 				bind:value={layout[splitKey]}
 				displayedValue={split}
-				min={30}
+				min={28}
 				max={65}
 				unit="percent"
 				dataTestId="video-preview-resizer"
@@ -239,107 +286,134 @@
 		{/if}
 		<Timeline
 			bind:this={timeline}
-			showTextTrack={texts && !compact}
-			transitionsEnabled={!compact}
+			showTextTrack={texts}
+			transitionsEnabled
+			mediaOpen={sheet === 'media'}
+			openMedia={() => drawer('media')}
+			openInspector={editable ? () => drawer('inspect') : undefined}
+			openLibrary={(value) => {
+				texts = value;
+				drawer('library');
+			}}
 		/>
-		{#if open && narrow}
-			<div
-				class="drawer"
-				use:androidBackButton={() => (inspector.open = false)}
-				style:--top={compact ? split + '%' : layout.upperSectionHeight + '%'}
-			>
-				<InspectorDock
-					>{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
-					{:else}<ClipInspector
-							{selected}
-							{textLayer}
-							studio={!compact && studioLayer}
-						/>{/if}</InspectorDock
-				>
-			</div>
-		{/if}
 	</section>
 </div>
+{#snippet library()}
+	<TransitionLibrary
+		bind:texts
+		beginTextDrag={(event, item) => {
+			timeline.beginTextDrag(event, item);
+			if (compact) drawer();
+		}}
+		beginTransitionDrag={(event, item) => timeline.beginTransitionDrag(event, item)}
+	/>
+{/snippet}
 
 <style>
-	.viewer :global(#video-preview-section) {
-		flex: 1;
-	}
-	.inspector-rail {
+	.video-editor,
+	.work-area,
+	.preview-area,
+	.assets,
+	.dock {
 		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.65rem;
-		width: 34px;
-		padding-top: 0.75rem;
-		font-size: 0.75rem;
+		min-width: 0;
+		min-height: 0;
+	}
+	.video-editor {
+		flex: 1;
+		height: 100%;
+		width: 100%;
+		position: relative;
+		background: var(--bg-secondary);
 		overflow: hidden;
 	}
-	.inspector-rail span:last-child {
-		writing-mode: vertical-rl;
-	}
-	.drawer {
-		position: absolute;
-		z-index: 24;
-		inset: calc(var(--top) + 8px) 0 0;
-	}
-	.compact .drawer {
-		top: calc(var(--top) + 12px);
-	}
-	.landscape .drawer {
-		top: 0;
-		inset-inline-start: calc(var(--top) + 12px);
-		bottom: var(--rail);
-	}
-	.compact {
-		--rail: 44px;
-		position: relative;
-		padding-bottom: var(--rail);
-	}
-	.compact .preview-area {
-		display: flex;
+	.assets,
+	.dock,
+	.work-area {
 		flex-direction: column;
-		min-height: 0;
-		min-width: 0;
-		flex: 0 0 calc(var(--split) * 100%);
 	}
-	.compact .work-area :global(.timeline-section) {
-		height: auto !important;
-	}
-	.compact .assets {
-		position: absolute;
-		inset: auto 0 0;
-		height: var(--rail);
-		z-index: 25;
-		transition: none;
+	.dock,
+	.assets {
+		flex-shrink: 0;
+		overflow: hidden;
 		background: var(--bg-secondary);
 	}
-	.compact .assets.expanded {
-		height: auto;
-		top: calc((100% - var(--rail)) * var(--split) + 10px);
+	[hidden] {
+		display: none;
 	}
-	.switch-bar {
-		flex: 0 0 var(--rail);
+	.work-area {
+		flex: 1;
 	}
-	.compact .work-area :global(.resizable-divider.horizontal) {
-		height: 12px;
+	.viewer {
+		background: var(--bg-primary);
+		padding: 14px 14px 0;
+		overflow: hidden;
 	}
-	.landscape {
-		padding-bottom: 0;
+	.viewer :global(#video-preview-section) {
+		flex: 1;
+		overflow: visible;
+	}
+	.viewer :global(.playback) {
+		margin: 13px -14px 0;
+		width: calc(100% + 28px);
+	}
+	.compact .viewer {
+		padding: 0;
+	}
+	.compact .viewer :global(.playback) {
+		margin: 0;
+		width: 100%;
+	}
+	.compact .preview-area {
+		flex: 0 0 var(--split);
+	}
+	.video-editor.compact:has(.drawer:not([hidden])) {
+		overflow: visible;
+	}
+	.drawer > header {
+		min-height: 42px;
+		padding-inline: 15px;
+	}
+	.drawer > header button:last-child {
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		background: var(--bg-accent);
+	}
+	.compact .dock {
+		position: absolute;
+		inset: calc(var(--split) - var(--transport-height, 46px)) 0
+			calc(-1 * var(--mobile-nav-height, 56px));
+		z-index: 45;
+		border-radius: 18px 18px 0 0;
+		background: var(--bg-secondary);
+		box-shadow: 0 -6px 25px #0004;
+	}
+	.compact .dock.expanded {
+		top: 0;
+	}
+	.grip {
+		height: 20px;
+		flex-shrink: 0;
+		display: grid;
+		place-items: center;
+		touch-action: none;
+	}
+	.grip:before {
+		content: '';
+		width: 42px;
+		height: 4px;
+		background: #546172;
+		border-radius: 5px;
 	}
 	.landscape .work-area {
 		flex-direction: row;
 	}
-	.landscape .assets {
-		inset-inline-start: calc(var(--split) * 100% + 12px);
-	}
-	.landscape .assets.expanded {
+	.landscape .dock {
 		top: 0;
+		inset-inline-start: var(--split);
 	}
-	.landscape .work-area :global(.resizable-divider.vertical) {
-		width: 12px;
-	}
-	.landscape .work-area :global(.timeline-section) {
-		margin-bottom: var(--rail);
+	.landscape .dock.expanded {
+		inset-inline-start: 0;
 	}
 </style>

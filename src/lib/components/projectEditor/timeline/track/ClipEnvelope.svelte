@@ -487,7 +487,7 @@
 	}
 	.level {
 		position: absolute;
-		inset: 11px 0 8px;
+		inset: 6px 0;
 	}
 	.line {
 		inset: 0;

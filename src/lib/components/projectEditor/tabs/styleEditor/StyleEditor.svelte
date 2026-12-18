@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { animationLabels } from '../animations/animationLabels';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
@@ -81,6 +82,7 @@
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const preview = PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview;
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	let animationControls = $state(false);
 	let timelineOpen = $state(false);
 	const showingTimeline = $derived(compact && timelineOpen);
 	const STYLE_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.style;
@@ -107,7 +109,9 @@
 			Math.min(560, width - (inspector.libraryOpen ? displayedStylePanelWidth : 32) - 330)
 		)
 	);
-	const inspectorWidth = $derived(Math.max(300, Math.min(layout.inspectorWidth, inspectorMax)));
+	const inspectorWidth = $derived(
+		Math.max(300, Math.min(layout.inspectorWidth || width * 0.23, inspectorMax))
+	);
 
 	/** Ouvre la librairie de presets. */
 	function openPresetLibrary() {
@@ -160,7 +164,7 @@
 	>
 		{#if compact || inspector.libraryOpen}
 			<section
-				class="settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col lg:transition-[width] duration-200"
+				class="settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col"
 				style:width={compact ? undefined : displayedStylePanelWidth + 'px'}
 				class:invisible={showingTimeline}
 				inert={showingTimeline ||
@@ -169,7 +173,11 @@
 						!!project &&
 						!!layerFlags(project.content, target).locked)}
 			>
-				{#if compact}
+				{#if compact && animations && project}
+					{#if animationControls}<AnimationInspector layer={target} />{:else}<AnimationLibrary
+							layer={target}
+						/>{/if}
+				{:else if compact}
 					<StyleEditorSettings
 						revealSettings={() => (timelineOpen = false)}
 						{presetLibraryOpen}
@@ -220,11 +228,24 @@
 					<button
 						type="button"
 						class="mode"
-						aria-pressed={!timelineOpen}
-						onclick={() => (timelineOpen = false)}
+						aria-pressed={!timelineOpen && (!animations || !animationControls)}
+						onclick={() => {
+							timelineOpen = false;
+							animationControls = false;
+						}}
 					>
-						<span class="material-icons text-lg">tune</span>{$LL.editor.style()}
+						<span class="material-icons text-lg">tune</span>{animations
+							? $animationLabels.title()
+							: $LL.editor.style()}
 					</button>
+					{#if animations}<button
+							class="mode"
+							aria-pressed={!timelineOpen && animationControls}
+							onclick={() => {
+								timelineOpen = false;
+								animationControls = true;
+							}}>{$touchTimeline.inspector()}</button
+						>{/if}
 					<button
 						type="button"
 						class="mode"

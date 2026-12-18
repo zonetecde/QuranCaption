@@ -35,7 +35,6 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 			...originalLibrary,
 			source,
 			mediaType: 'video',
-			libraryOpen: true,
 			searchQuery: ''
 		};
 		let releaseSecondPage!: () => void;
@@ -59,9 +58,10 @@ it.each<StockMediaSource>(['pinterest', 'pixabay', 'pexels'])(
 			};
 		});
 
-		const component = render(StockMediaLibrary, { onBack: vi.fn() });
+		const component = render(StockMediaLibrary, { active: true });
 		const library = globalState.stockMediaLibrary;
 		await expect.poll(() => library.results.length).toBe(30);
+		await component.getByRole('button', { name: 'Type', exact: true }).click();
 		await component.getByRole('combobox', { name: 'Orientation' }).selectOptions('portrait');
 		await expect.poll(() => library.results.length).toBe(24);
 		expect(library.isLoading).toBe(true);

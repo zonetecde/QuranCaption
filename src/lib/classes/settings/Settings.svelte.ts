@@ -179,6 +179,9 @@ export default class Settings extends SerializableBase {
 		dimmedModalBackdrop: false,
 		hasSeenTour: false,
 		editorPanelScalePercent: -15,
+		comfortableEditor: false,
+		stockFavorites:
+			[] as import('$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes').StockMediaResult[],
 		hasSelectedLanguage: false,
 		showFirstVideoGuide: true,
 		language: baseLocale,

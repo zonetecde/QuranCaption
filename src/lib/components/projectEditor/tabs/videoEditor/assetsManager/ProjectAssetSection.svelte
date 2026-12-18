@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { workspaceMedia, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
 	import { addToEditorTimeline } from './insertMedia';
 	import { importAsset } from './importAsset';
@@ -10,9 +11,8 @@
 	import AssetViewer from './AssetViewer.svelte';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import DropOverlay from './DropOverlay.svelte';
-	import Section from '$lib/components/projectEditor/Section.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
-	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { AssetType, SourceType } from '$lib/classes/enums';
@@ -25,10 +25,30 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 
 	let unlisten: () => void;
-	let dropZone: HTMLDivElement;
+	let { openSource }: { openSource: (source: 'recitation' | 'link') => void } = $props();
+	let menu: ReturnType<typeof ContextMenu>;
+	let query = $state('');
+	let searching = $state(false);
+	let grid = $state(false);
+	let filter = $state('');
+	const assets = $derived(globalState.currentProject!.content.assets);
+	const filters = $derived([
+		['', $LL.common.all()],
+		[AssetType.Video, $LL.editor.videos()],
+		[AssetType.Audio, $LL.status.audio()],
+		[AssetType.Image, $LL.editor.images()]
+	]);
+	const filtered = $derived(
+		assets.filter(
+			(asset) =>
+				(!filter || asset.type === filter) &&
+				asset.fileName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+		)
+	);
+
 	let selectedTimelineContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let selectedAssetIds: number[] = $state([]);
-	const compactSelection = $derived(display.compact && selectedAssetIds.length > 0);
+
 	let selectedAssets = $derived(
 		globalState.currentProject!.content.assets.filter((asset) =>
 			selectedAssetIds.includes(asset.id)
@@ -237,117 +257,122 @@
 	}
 </script>
 
-<Section icon="folder_open" name={get(LL).editor.projectAssetsLabel()}>
-	<div bind:this={dropZone}>
-		{#if globalState.currentProject!.content.assets.length === 0}
-			<div class="media-empty-state">
-				<div class="media-empty-icon" aria-hidden="true">
-					<span class="material-icons-outlined">graphic_eq</span>
-				</div>
-				<p class="text-sm font-semibold text-primary">{emptyCopy.mediaEmptyTitle()}</p>
-				<p class="text-xs leading-relaxed text-thirdly">{emptyCopy.mediaEmptyDescription()}</p>
-				<button
-					class="btn-accent mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold"
-					type="button"
-					onclick={addAssetButtonClick}
-				>
-					<span class="material-icons-outlined text-lg">add_circle</span>
-					{emptyCopy.addRecitation()}
-				</button>
-			</div>
+<div class="bin" data-tour-id="assets-manager">
+	{#if !display.compact}
+		<header>
+			<span class="text-accent"><Icon name="FolderOpen" size={18} /></span>
+			<strong class="truncate">{$workspaceMedia.project()}</strong>
+			<small>{assets.length}</small>
+			<button
+				class="icon-button ms-auto"
+				aria-label={$workspaceMedia.search()}
+				aria-pressed={searching}
+				onclick={() => {
+					searching = !searching;
+					query = '';
+				}}><Icon name="Search" /></button
+			>
+			<button
+				class="icon-button"
+				aria-label={$workspaceMedia.layout()}
+				aria-pressed={grid}
+				onclick={() => (grid = !grid)}><Icon name={grid ? 'List' : 'LayoutGrid'} /></button
+			>
+		</header>
+		<div class="import">
+			<button class="grow" onclick={addAssetButtonClick}
+				><Icon name="Plus" />{$LL.batch.importMedia()}</button
+			>
+			<button
+				aria-haspopup="menu"
+				aria-label={$LL.common.actions()}
+				onclick={(event) => menu.show(event)}><Icon name="ChevronDown" size={15} /></button
+			>
+		</div>
+	{/if}
+	{#if searching || display.compact}
+		<div class="flex items-center mt-3 gap-1">
+			<input
+				type="search"
+				class="min-w-0 flex-1"
+				bind:value={query}
+				placeholder={$workspaceMedia.search()}
+			/>
+			{#if display.compact}<button
+					class="icon-button"
+					title={$LL.common.selectAll()}
+					onclick={toggleAllAssets}><span class="material-icons-outlined">checklist</span></button
+				>{/if}
+		</div>
+	{/if}
+	<nav>
+		{#each filters as [type, label] (type)}<button
+				aria-pressed={type === filter}
+				onclick={() => (filter = type)}>{label}</button
+			>{/each}
+	</nav>
+	{#if selectedAssets.length}
+		<div class="flex items-center gap-1">
+			<button
+				class="btn flex items-center min-w-0 flex-1 gap-1 text-xs p-2"
+				title={$LL.editor.addToTimeline()}
+				onclick={openSelectedTimelineContextMenu}
+				><span class="material-icons-outlined">add_to_queue</span><span class="truncate"
+					>{$LL.editor.selectedCount({ count: selectedAssets.length })}</span
+				></button
+			>
+			<button class="icon-button" title={$LL.editor.deleteSelected()} onclick={removeSelectedAssets}
+				><Icon name="Trash2" /></button
+			>
+			<button
+				class="icon-button"
+				title={$LL.editor.clearSelection()}
+				onclick={() => (selectedAssetIds = [])}><Icon name="X" /></button
+			>
+		</div>
+	{/if}
+	<div class="files" class:tiles={grid}>
+		{#each filtered as asset (asset.id)}
+			<AssetViewer
+				{asset}
+				{grid}
+				selected={selectedAssetIds.includes(asset.id)}
+				onToggleSelection={() => toggleAssetSelection(asset.id)}
+			/>
 		{:else}
-			<div class="mt-1 flex gap-1.5 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-secondary">
-				{#if compactSelection}
-					<button
-						class="btn-accent flex flex-1 items-center justify-center gap-1 min-w-0 rounded-md px-2 text-sm"
-						type="button"
-						aria-label={$LL.editor.addToTimeline()}
-						aria-haspopup="menu"
-						onclick={openSelectedTimelineContextMenu}
+			{#if !assets.length}
+				<div class="media-empty-state">
+					<span class="media-empty-icon material-icons-outlined">graphic_eq</span>
+					<p class="text-sm font-semibold text-primary">{emptyCopy.mediaEmptyTitle()}</p>
+					<p class="text-xs leading-relaxed text-thirdly">{emptyCopy.mediaEmptyDescription()}</p>
+					<button class="text-accent text-sm" onclick={() => openSource('recitation')}
+						>{emptyCopy.addRecitation()}</button
 					>
-						<span class="material-icons text-lg!">add_to_queue</span>
-						<span class="truncate"
-							>{$LL.editor.selectedCount({ count: selectedAssets.length })}</span
-						>
-					</button>
-					<button
-						type="button"
-						class="btn size-10 shrink-0 rounded-md material-icons"
-						aria-label={$LL.editor.clearSelection()}
-						onclick={() => (selectedAssetIds = [])}>close</button
-					>
-				{:else}
-					<button
-						class="btn-accent flex min-w-0 flex-1 items-center justify-center rounded-md px-2.5 py-1.5 text-sm"
-						type="button"
-						onclick={addAssetButtonClick}
-					>
-						<span class="material-icons me-1.5 text-base">add</span>{get(LL).editor.addAssetLabel()}
-					</button>
-				{/if}
-				<button
-					class={`btn flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${areAllAssetsSelected ? 'text-accent' : ''}`}
-					type="button"
-					title={areAllAssetsSelected ? get(LL).common.deselectAll() : get(LL).common.selectAll()}
-					onclick={toggleAllAssets}
-				>
-					<span class="material-icons text-xl!"
-						>{areAllAssetsSelected ? 'deselect' : 'select_all'}</span
-					>
-				</button>
-				<button
-					class="btn flex h-10 w-10 shrink-0 items-center justify-center rounded-md"
-					type="button"
-					title={get(LL).editor.deleteSelected()}
-					disabled={selectedAssets.length === 0}
-					onclick={removeSelectedAssets}
-				>
-					<span class="material-icons text-xl!">delete</span>
-				</button>
-			</div>
-
-			{#if !compactSelection && selectedAssets.length > 0}
-				<div
-					class="mt-2 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/5 p-2"
-				>
-					<div class="flex items-center justify-between gap-2">
-						<span class="truncate text-xs font-medium text-primary">
-							{get(LL).editor.selectedCount({ count: selectedAssets.length })}
-						</span>
-						<button
-							class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-thirdly hover:bg-white/10 hover:text-primary focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
-							type="button"
-							title={get(LL).editor.clearSelection()}
-							onclick={() => (selectedAssetIds = [])}
-						>
-							<span class="material-icons text-sm">close</span>
-						</button>
-					</div>
-					<button
-						class="btn mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium"
-						type="button"
-						aria-haspopup="menu"
-						onclick={openSelectedTimelineContextMenu}
-					>
-						<span class="material-icons text-lg!">add_to_queue</span>
-						{get(LL).editor.addToTimeline()}
-					</button>
 				</div>
-			{/if}
-
-			<div class="mt-2 flex flex-col gap-1">
-				{#each globalState.currentProject!.content.assets as asset (asset.id)}
-					<AssetViewer
-						{asset}
-						selected={selectedAssetIds.includes(asset.id)}
-						onToggleSelection={() => toggleAssetSelection(asset.id)}
-					/>
-				{/each}
-			</div>
-		{/if}
+			{:else}<p class="text-center text-sm text-thirdly p-4">
+					{$LL.editor.noStockMediaResults()}
+				</p>{/if}
+		{/each}
 	</div>
-</Section>
-
+	{#if display.compact}<button class="device" onclick={addAssetButtonClick}
+			><Icon name="Plus" />{$workspaceMedia.fromDevice()}</button
+		>{/if}
+</div>
+<ContextMenu bind:this={menu}>
+	<Item onclick={addAssetButtonClick}><Icon name="FolderOpen" />{$workspaceMedia.files()}</Item>
+	<Item onclick={() => openSource('recitation')}
+		><Icon name="Mic" />{$workspaceMedia.recitation()}</Item
+	>
+	{#if capabilities.youtubeDownload}<Item onclick={() => openSource('link')}
+			><Icon name="Link2" />{$workspaceMedia.link()}</Item
+		>{/if}
+	<hr />
+	<Item onclick={toggleAllAssets} disabled={!assets.length}
+		><Icon name="Check" />{areAllAssetsSelected
+			? $LL.common.deselectAll()
+			: $workspaceMedia.projectFiles()}</Item
+	>
+</ContextMenu>
 <ContextMenu bind:this={selectedTimelineContextMenu}>
 	<li class="pointer-events-none px-2 py-1 text-xs font-medium text-thirdly" role="presentation">
 		{get(LL).editor.addToTimeline()}
@@ -377,6 +402,135 @@
 </ContextMenu>
 
 <style>
+	.bin {
+		display: flex;
+		height: 100%;
+		flex-direction: column;
+		padding: 0 var(--panel-pad);
+		container-type: inline-size;
+	}
+	header,
+	nav,
+	.import,
+	.import button,
+	.device {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+	header {
+		height: 52px;
+		font-size: 15px;
+		letter-spacing: -0.35px;
+	}
+	header .icon-button {
+		width: 24px;
+	}
+	@container (width<235px) {
+		header {
+			font-size: 13px;
+			gap: 4px;
+		}
+		header .icon-button {
+			width: 20px;
+		}
+	}
+	small {
+		border-radius: 5px;
+		background: var(--bg-accent);
+		padding: 1px 6px;
+		font-size: 12px;
+		color: var(--text-thirdly);
+	}
+	.import {
+		height: 36px;
+		border-radius: 7px;
+		overflow: hidden;
+		border: 1px solid #315785;
+		background: #1a3352;
+		gap: 0;
+	}
+	.import button {
+		height: 100%;
+		justify-content: center;
+		color: #83c1ff;
+		font-weight: 500;
+	}
+	.import button:last-child {
+		width: 35px;
+		border-inline-start: 1px solid #315785;
+	}
+	.import button:hover {
+		background: #244366;
+	}
+	nav {
+		gap: clamp(7px, 6cqw, 17px);
+		margin: 6px 0 4px;
+		height: 38px;
+		border-bottom: 1px solid var(--border-color);
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	nav button {
+		height: 100%;
+		font-size: 13px;
+		color: var(--text-thirdly);
+		border-bottom: 2px solid transparent;
+	}
+	nav button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		border-color: currentColor;
+	}
+	nav button:hover {
+		color: var(--accent-primary);
+	}
+	.files {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overflow-x: hidden;
+		overscroll-behavior: contain;
+		margin-inline: -8px;
+		padding: 3px 0 10px;
+	}
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-content: start;
+	}
+	@media (width<64rem) {
+		nav {
+			border: 0;
+			border-radius: 10px;
+			padding: 3px;
+			background: var(--bg-primary);
+			gap: 0;
+			margin: 12px 0 6px;
+		}
+		nav button {
+			flex: 1;
+			border: 0;
+			border-radius: 7px;
+			font-size: 12px;
+			color: var(--text-secondary);
+		}
+		nav button[aria-pressed='true'] {
+			background: var(--bg-accent);
+			color: var(--text-primary);
+		}
+		.device {
+			background: var(--accent-primary);
+			color: var(--text-on-accent);
+			font-weight: 650;
+			font-size: 13px;
+			border-radius: 10px;
+			height: 40px;
+			justify-content: center;
+			margin: 9px 0;
+		}
+	}
+
 	.media-empty-state {
 		display: flex;
 		min-height: 12rem;
@@ -384,7 +538,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.45rem;
-		border: 1px dashed color-mix(in srgb, var(--accent-primary) 45%, var(--border-color));
+
 		border-radius: 0.75rem;
 		padding: 1rem;
 		background: transparent;

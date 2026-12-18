@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import AiBatchSettings from './AiBatchSettings.svelte';
 	import TranscriptKeySettings from './TranscriptKeySettings.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
@@ -292,6 +293,19 @@
 			class="min-h-0 p-4 lg:p-6 overflow-auto"
 		>
 			{#if globalState.uiState.settingsTab === SettingsTab.USER_INTERFACE}
+				{#if globalState.settings}
+					<label class="flex items-center justify-between gap-2 p-3 text-sm text-primary">
+						{$workspaceMedia.density()}
+						<select
+							class="rounded-md bg-primary border-color text-sm"
+							bind:value={globalState.settings.persistentUiState.comfortableEditor}
+						>
+							<option value={false}>{$workspaceMedia.compact()}</option><option value={true}
+								>{$workspaceMedia.comfortable()}</option
+							>
+						</select></label
+					>
+				{/if}
 				<div class="space-y-4">
 					<h3 class="text-lg font-medium text-primary">{interfaceCopy.userInterface()}</h3>
 					<p class="text-sm text-thirdly">{interfaceCopy.editorPanelScaleDescription()}</p>

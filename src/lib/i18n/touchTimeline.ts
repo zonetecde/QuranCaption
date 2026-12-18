@@ -1,6 +1,13 @@
 import { derived, get } from 'svelte/store';
+import type media from './en/editor/media';
 import LL from './i18n-svelte';
 import type { TranslationFunctions } from './i18n-types';
+
+type WorkspaceLabels = Record<keyof typeof media.workspaceMedia, () => string>;
+export const workspaceMedia = derived(
+	LL,
+	({ editor }) => (editor as unknown as { workspaceMedia: WorkspaceLabels }).workspaceMedia
+);
 
 export type TimelineLabels = TranslationFunctions['editor']['touchTimeline'];
 

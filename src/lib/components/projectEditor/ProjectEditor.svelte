@@ -26,6 +26,7 @@
 	import {
 		canPasteTimelineAsset,
 		inspectedTransition,
+		clearTransitionSelection,
 		selectedClipIds,
 		editTimelineAsset,
 		pasteTimelineAsset,
@@ -294,6 +295,7 @@
 				e.target.closest('.tracks-content') &&
 				!e.target.closest('[data-timeline-selectable-clip], .track-left-part')
 			) {
+				clearTransitionSelection();
 				timelineAssetSelection.current = null;
 				textSelection(project).layer = undefined;
 			}
@@ -328,11 +330,11 @@
 </script>
 
 <div class="flex flex-col h-full bg-secondary min-h-0 overflow-hidden">
-	<div class="shrink-0 max-lg:order-last max-lg:border-t max-lg:border-color max-lg:bg-primary">
+	<div class="shrink-0 max-lg:order-last">
 		{#if showGuide}
 			<EditorJourneyGuide />
 		{/if}
-		{#if !showGuide || display.compact}
+		{#if display.compact}
 			<Navigator />
 		{/if}
 	</div>

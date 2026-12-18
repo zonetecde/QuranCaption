@@ -237,8 +237,8 @@
 
 					wavesurfer = WaveSurfer.create({
 						container,
-						waveColor: '#9d99cc',
-						progressColor: '#9d99cc',
+						waveColor: '#bda2ff',
+						progressColor: '#bda2ff',
 						url: file,
 						peaks: [visiblePeaks], // Pass peaks to avoid decoding
 						duration: toSeconds(durationMs(clipDuration)),
@@ -250,8 +250,8 @@
 					// Fallback to normal loading if backend fails
 					wavesurfer = WaveSurfer.create({
 						container,
-						waveColor: '#9d99cc',
-						progressColor: '#9d99cc',
+						waveColor: '#bda2ff',
+						progressColor: '#bda2ff',
 						url: file,
 						height: Math.max(1, container.clientHeight)
 					});
@@ -451,11 +451,12 @@
 		<div class="h-full w-full" onclick={() => (clip.showWaveform = true)}>
 			{get(LL).editor.clickToGenerateWaveform()}
 		</div>
-	{:else}
-		<div class="absolute inset-0 z-5 flex overflow-hidden px-2 py-2">
-			<span class="text-xs text-[var(--text-secondary)] font-medium">{asset.fileName}</span>
-		</div>
 	{/if}
+	<div class="pointer-events-none absolute inset-x-1 top-1 z-5 flex">
+		<span class="truncate rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white font-medium"
+			>{asset.fileName}</span
+		>
+	</div>
 
 	<section class="absolute bottom-0.5 left-2 z-5 max-lg:hidden [@media(any-pointer:coarse)]:hidden">
 		{#if clip.linkId != null}<span class="material-icons-outlined text-sm! pointer-events-none"

@@ -23,7 +23,7 @@
 	import { transitionUi } from '../timeline/timelineTransitions.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	let { speed }: { speed: number } = $props();
+	let { speed, muted = false }: { speed: number; muted?: boolean } = $props();
 	type PreviewStatus = {
 		error: string;
 		time: number;
@@ -150,6 +150,8 @@
 	const sceneMedia = $derived.by(() => {
 		const media = nativeMedia(globalState.currentProject!, fps, hover);
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
+		// Seule la scène de prévisualisation est muette, les pistes restent intactes à l’export.
+		if (muted) media.audios = [];
 		const { videos, audios, ...sources } = media;
 		const clips = Object.fromEntries(
 			[...videos, ...audios].map(({ id, appearance }) => [id, appearance])

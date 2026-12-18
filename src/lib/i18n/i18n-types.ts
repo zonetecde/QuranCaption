@@ -799,6 +799,120 @@ type RootTranslation = {
 		 * I​n​d​i​v​i​d​u​a​l​ ​s​t​y​l​e​s​ ​a​p​p​l​i​e​d​ ​o​n​ ​t​h​i​s​ ​c​l​i​p
 		 */
 		subtitleIndividualStyles: string;
+		workspaceMedia: {
+			/**
+			 * M​u​t​e​ ​p​r​e​v​i​e​w
+			 */
+			mute: string;
+			/**
+			 * U​n​m​u​t​e​ ​p​r​e​v​i​e​w
+			 */
+			unmute: string;
+			/**
+			 * M​i​n​i​m​i​z​e
+			 */
+			minimize: string;
+			/**
+			 * R​e​s​t​o​r​e
+			 */
+			restore: string;
+			/**
+			 * M​a​x​i​m​i​z​e
+			 */
+			maximize: string;
+			/**
+			 * R​e​n​a​m​e​ ​p​r​o​j​e​c​t
+			 */
+			rename: string;
+			/**
+			 * R​e​s​e​t​ ​l​a​y​o​u​t
+			 */
+			reset: string;
+			/**
+			 * L​e​f​t​ ​p​a​n​e​l
+			 */
+			left: string;
+			/**
+			 * R​i​g​h​t​ ​p​a​n​e​l
+			 */
+			right: string;
+			/**
+			 * E​d​i​t​o​r
+			 */
+			editor: string;
+			/**
+			 * S​u​b​t​i​t​l​e​s
+			 */
+			subtitles: string;
+			/**
+			 * P​r​o​j​e​c​t​ ​m​e​d​i​a
+			 */
+			project: string;
+			/**
+			 * Q​u​r​a​n​ ​r​e​c​i​t​a​t​i​o​n
+			 */
+			recitation: string;
+			/**
+			 * F​r​o​m​ ​l​i​n​k
+			 */
+			link: string;
+			/**
+			 * L​o​c​a​l​ ​f​i​l​e​s
+			 */
+			files: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​l​l​ ​p​r​o​j​e​c​t​ ​f​i​l​e​s
+			 */
+			projectFiles: string;
+			/**
+			 * P​r​o​j​e​c​t
+			 */
+			media: string;
+			/**
+			 * S​t​o​c​k
+			 */
+			stock: string;
+			/**
+			 * R​e​c​i​t​a​t​i​o​n
+			 */
+			shortRecitation: string;
+			/**
+			 * L​i​n​k
+			 */
+			shortLink: string;
+			/**
+			 * S​e​a​r​c​h​ ​p​r​o​j​e​c​t​ ​m​e​d​i​a​…
+			 */
+			search: string;
+			/**
+			 * C​h​a​n​g​e​ ​l​a​y​o​u​t
+			 */
+			layout: string;
+			/**
+			 * A​d​d​ ​t​r​a​c​k
+			 */
+			addTrack: string;
+			/**
+			 * I​m​p​o​r​t​ ​f​r​o​m​ ​d​e​v​i​c​e
+			 */
+			fromDevice: string;
+			/**
+			 * S​o​u​r​c​e​s​ ​a​n​d​ ​u​s​a​g​e​ ​r​i​g​h​t​s
+			 */
+			terms: string;
+			/**
+			 * I​n​t​e​r​f​a​c​e​ ​d​e​n​s​i​t​y
+			 */
+			density: string;
+			/**
+			 * C​o​m​p​a​c​t
+			 */
+			compact: string;
+			/**
+			 * C​o​m​f​o​r​t​a​b​l​e
+			 */
+			comfortable: string;
+		};
 		/**
 		 * R​e​m​o​v​e​ ​A​s​s​e​t
 		 */
@@ -15528,6 +15642,120 @@ export type TranslationFunctions = {
 		 * Individual styles applied on this clip
 		 */
 		subtitleIndividualStyles: () => LocalizedString;
+		workspaceMedia: {
+			/**
+			 * Mute preview
+			 */
+			mute: () => LocalizedString;
+			/**
+			 * Unmute preview
+			 */
+			unmute: () => LocalizedString;
+			/**
+			 * Minimize
+			 */
+			minimize: () => LocalizedString;
+			/**
+			 * Restore
+			 */
+			restore: () => LocalizedString;
+			/**
+			 * Maximize
+			 */
+			maximize: () => LocalizedString;
+			/**
+			 * Rename project
+			 */
+			rename: () => LocalizedString;
+			/**
+			 * Reset layout
+			 */
+			reset: () => LocalizedString;
+			/**
+			 * Left panel
+			 */
+			left: () => LocalizedString;
+			/**
+			 * Right panel
+			 */
+			right: () => LocalizedString;
+			/**
+			 * Editor
+			 */
+			editor: () => LocalizedString;
+			/**
+			 * Subtitles
+			 */
+			subtitles: () => LocalizedString;
+			/**
+			 * Project media
+			 */
+			project: () => LocalizedString;
+			/**
+			 * Quran recitation
+			 */
+			recitation: () => LocalizedString;
+			/**
+			 * From link
+			 */
+			link: () => LocalizedString;
+			/**
+			 * Local files
+			 */
+			files: () => LocalizedString;
+			/**
+			 * Select all project files
+			 */
+			projectFiles: () => LocalizedString;
+			/**
+			 * Project
+			 */
+			media: () => LocalizedString;
+			/**
+			 * Stock
+			 */
+			stock: () => LocalizedString;
+			/**
+			 * Recitation
+			 */
+			shortRecitation: () => LocalizedString;
+			/**
+			 * Link
+			 */
+			shortLink: () => LocalizedString;
+			/**
+			 * Search project media…
+			 */
+			search: () => LocalizedString;
+			/**
+			 * Change layout
+			 */
+			layout: () => LocalizedString;
+			/**
+			 * Add track
+			 */
+			addTrack: () => LocalizedString;
+			/**
+			 * Import from device
+			 */
+			fromDevice: () => LocalizedString;
+			/**
+			 * Sources and usage rights
+			 */
+			terms: () => LocalizedString;
+			/**
+			 * Interface density
+			 */
+			density: () => LocalizedString;
+			/**
+			 * Compact
+			 */
+			compact: () => LocalizedString;
+			/**
+			 * Comfortable
+			 */
+			comfortable: () => LocalizedString;
+		};
 		/**
 		 * Remove Asset
 		 */

@@ -156,14 +156,14 @@
 <style>
 	button {
 		position: absolute;
-		bottom: 3px;
+		bottom: 1px;
 		transform: translateX(-50%);
 		pointer-events: auto;
 		display: grid;
 		place-items: center;
 		cursor: pointer;
-		width: 22px;
-		height: 19px;
+		width: 18px;
+		height: 15px;
 		border-radius: 6px;
 		overflow: hidden;
 		background: #dcecff;

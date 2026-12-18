@@ -4,7 +4,7 @@ index d4539e4..ca65c70 100644
 +++ b/build.rs
 @@ -57,7 +57,7 @@ fn main() {
          .compile("qrtt_pocketfft");
- 
+
      // miniaudio needs the platform audio/thread libraries.
 -    println!("cargo:rustc-link-lib=m");
 +    if os != "windows" { println!("cargo:rustc-link-lib=m"); }
@@ -18,7 +18,7 @@ index 56a91d6..bca5d6d 100644
 @@ -40,12 +40,25 @@ fn error_json(msg: &str) -> *mut c_char {
      to_c(serde_json::json!({ "ok": false, "error": msg }).to_string())
  }
- 
+
 +// The Android host unlinks its unique temporary WAV on cancellation.
 +thread_local! {
 +    static INPUT: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
@@ -67,7 +67,7 @@ index b004b75..d3aed48 100644
 +++ b/src/lib.rs
 @@ -20,5 +20,3 @@ pub mod vad;
  pub mod worker;
- 
+
  pub mod ffi;
 -#[cfg(not(target_arch = "wasm32"))]
 -pub mod serve;
@@ -77,7 +77,7 @@ index 63d53c0..a9ea220 100644
 +++ b/src/pipeline.rs
 @@ -88,7 +88,9 @@ pub fn run_audio(audio: &[f32], cfg: &Config) -> Result<Vec<(String, serde_json:
      }
- 
+
      // fbank and streaming transcription, one pass per VAD segment.
 +    crate::ffi::check_input()?;
      let fb = transcriber::compute(audio);
@@ -91,11 +91,11 @@ index e17753f..2a1d6e1 100644
 +++ b/src/run.rs
 @@ -5,7 +5,6 @@
  //! JSON-lines server mode the desktop app talks to.
- 
+
  use qrtt_vad::pipeline::{self, Config};
 -use qrtt_vad::serve;
  use qrtt_vad::worker;
- 
+
  fn usage() -> ! {
 @@ -23,11 +22,7 @@ fn usage() -> ! {
             --pcm-in <file>         raw little-endian f32 mono 16 kHz samples instead of --audio\n\
@@ -153,7 +153,7 @@ index e17753f..2a1d6e1 100644
 @@ -132,16 +101,6 @@ fn main() {
          }
      }
- 
+
 -    if serve_mode {
 -        if home.is_empty() {
 -            home = std::env::var("QRTT_HOME").unwrap_or_else(|_| {
@@ -185,7 +185,7 @@ index 349fc28..8f95591 100644
 +++ b/src/vad.rs
 @@ -218,6 +218,7 @@ pub fn detect(audio: &[f32], p: &Params, silero: &mut Silero) -> Result<VadResul
      let hi_bin = ((500.0 / freq_bin_hz) as usize + 1).min(mags.len());
- 
+
      for i in 0..n_win {
 +        if i % 32 == 0 { crate::ffi::check_input()?; }
          let row = &windows[i * WINDOW..(i + 1) * WINDOW];

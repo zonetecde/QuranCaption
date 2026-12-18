@@ -36,6 +36,8 @@ jobs:
       - run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
           git -C qrtt apply --ignore-space-change ../scripts/qrtt/offline.patch
+          git -C qrtt apply --ignore-space-change ../scripts/qrtt/word-alignment.patch
+          cp scripts/qrtt/word_alignment.rs qrtt/src/
       - if: matrix.platform == 'android'
         working-directory: qrtt
         run: bash ../scripts/qrtt/android.sh
@@ -74,6 +76,9 @@ jobs:
           mkdir package
           cp engine/* package/
           rustc --edition 2021 scripts/qrtt/launch.rs --out-dir engine
+          if ! command -v ffmpeg >/dev/null; then
+            if [[ "$RUNNER_OS" == Windows ]]; then choco install ffmpeg -y; else brew install ffmpeg; fi
+          fi
           node scripts/qrtt/test.mjs
           node scripts/qrtt/test.mjs --published
       - uses: actions/upload-artifact@v4

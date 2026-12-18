@@ -21,6 +21,7 @@ unzip -j ort.aar jni/x86_64/libonnxruntime.so -d engine
 cp jni/x86_64/libqrtt_vad.so "$bin/../sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" engine/
 "$bin/x86_64-linux-android24-clang" scripts/qrtt/probe.c -Lengine -lqrtt_vad -Wl,-z,max-page-size=16384 -o engine/probe
 curl -fsSL --retry 3 https://server8.mp3quran.net/afs/001.mp3 -o engine/f.mp3
+ffmpeg -v error -ss 12.35 -i engine/f.mp3 -t 5.32 -ac 1 -ar 16000 engine/excerpt.wav
 timeout 240 adb wait-for-device
 timeout 180 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 adb shell getconf PAGE_SIZE | grep 16384
@@ -28,3 +29,7 @@ adb push engine /data/local/tmp/
 adb shell 'cd /data/local/tmp/engine && chmod +x probe && LD_LIBRARY_PATH=$PWD ORT_DYLIB_PATH=$PWD/libonnxruntime.so ./probe f.mp3 > output.json'
 adb pull /data/local/tmp/engine/output.json
 node -e 'const s = require("./output.json").artifacts["qurancaption_segments.json"].segments; require("node:assert")(s.at(-1).ref_to === "1:7:9"); console.log(s.length, "segments")'
+
+adb shell "cd /data/local/tmp/engine && LD_LIBRARY_PATH=\$PWD ORT_DYLIB_PATH=\$PWD/libonnxruntime.so ./probe excerpt.wav '[\"1:2:1\",\"1:2:2\",\"1:2:3\",\"1:2:4\"]' > words.jsonl"
+adb pull /data/local/tmp/engine/words.jsonl
+node -e 'const lines = require("node:fs").readFileSync("words.jsonl", "utf8").trim().split("\n").map(line => JSON.parse(line)); const assert = require("node:assert/strict"); assert.equal(lines.length, 2); assert.deepEqual(lines[0], lines[1]); assert.equal(lines[0].words.map(word => word.location).join(), "1:2:1,1:2:2,1:2:3,1:2:4")'

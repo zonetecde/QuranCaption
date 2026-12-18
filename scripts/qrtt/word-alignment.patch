@@ -1,0 +1,85 @@
+diff --git a/src/ffi.rs b/src/ffi.rs
+index bca5d6d..a504a64 100644
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -162,6 +162,47 @@ pub extern "C" fn qrtt_run_file(e: *const QrttEngine, audio_path: *const c_char)
+     }
+ }
+ 
++/// Ouvre la session persistante d'alignement Hafs utilisée par Android.
++#[no_mangle]
++pub extern "C" fn qrtt_words_new(root: *const c_char) -> *mut crate::word_alignment::Engine {
++    cstr(root)
++        .and_then(|path| crate::word_alignment::Engine::new(&path).ok())
++        .map_or(std::ptr::null_mut(), |engine| Box::into_raw(Box::new(engine)))
++}
++
++/// Aligne la séquence de références JSON sur le passage WAV fourni.
++#[no_mangle]
++pub extern "C" fn qrtt_words_run(
++    engine: *mut crate::word_alignment::Engine,
++    audio: *const c_char,
++    words: *const c_char,
++) -> *mut c_char {
++    let (Some(engine), Some(audio), Some(words)) =
++        (unsafe { engine.as_mut() }, cstr(audio), cstr(words))
++    else {
++        return error_json("QRTT arguments");
++    };
++    let refs = match serde_json::from_str::<Vec<String>>(&words) {
++        Ok(refs) => refs,
++        Err(error) => return error_json(&error.to_string()),
++    };
++    INPUT.with(|input| *input.borrow_mut() = Some(audio.to_owned()));
++    let result = engine.run(&audio, &refs);
++    INPUT.with(|input| *input.borrow_mut() = None);
++    match result {
++        Ok(value) => to_c(value.to_string()),
++        Err(error) => error_json(&error),
++    }
++}
++
++/// Libère la session et ses ressources ONNX.
++#[no_mangle]
++pub extern "C" fn qrtt_words_free(engine: *mut crate::word_alignment::Engine) {
++    if !engine.is_null() {
++        unsafe { drop(Box::from_raw(engine)); }
++    }
++}
++
+ /// Transcribes mono f32 samples at 16 kHz.
+ #[no_mangle]
+ pub extern "C" fn qrtt_run_pcm(
+diff --git a/src/lib.rs b/src/lib.rs
+index d3aed48..15f7e57 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -20,3 +20,5 @@ pub mod vad;
+ pub mod worker;
+ 
+ pub mod ffi;
++
++pub mod word_alignment;
+diff --git a/src/run.rs b/src/run.rs
+index 2a1d6e1..4024730 100644
+--- a/src/run.rs
++++ b/src/run.rs
+@@ -42,6 +42,18 @@ fn main() {
+         qiraat: String::from("hafs"),
+         progress: false,
+     };
++    if args.get(1).map(String::as_str) == Some("--word-alignment-version") {
++        println!("1");
++        return;
++    }
++    if args.get(1).map(String::as_str) == Some("--word-alignment") {
++        let root = args.get(2).unwrap_or_else(|| usage());
++        if let Err(error) = qrtt_vad::word_alignment::worker(root) {
++            eprintln!("{error}");
++            std::process::exit(1);
++        }
++        return;
++    }
+     let mut worker_mode = false;
+     let mut i = 1;
+     while i < args.len() {

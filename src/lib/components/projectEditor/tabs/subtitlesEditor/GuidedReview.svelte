@@ -11,7 +11,7 @@
 		isClipPendingVerification,
 		type ReviewIssueCategory
 	} from '$lib/classes/timeline/clips/Clip.svelte';
-	import { Quran } from '$lib/classes/quran/Quran';
+
 	import { pendingReview, startReview } from './guidedReview';
 	let { save }: { save: () => Promise<void> } = $props();
 	const copy = $derived($LL.editor.recitationAI);
@@ -34,9 +34,6 @@
 	const timeline = $derived(globalState.getTimelineState);
 	let loop = $state<{ id: number; started: boolean }>();
 	let saving = $state(false);
-	const verse = $derived(
-		clip ? Quran.getVerse(editor.selectedSurah, editor.selectedVerse) : undefined
-	);
 	const changed = $derived(
 		clip instanceof SubtitleClip &&
 			(clip.surah !== editor.selectedSurah ||
@@ -107,51 +104,83 @@
 	}
 </script>
 
-{#if pending.length && !globalState.shared.wbwEdit.active}
-	<div
-		class="guided-review shrink-0 rounded-t-lg border border-yellow-500/30 bg-yellow-500/10 text-yellow-300 p-2 text-xs flex items-center gap-2 flex-wrap"
-	>
-		<strong>{$LL.editor.segmentsRemaining({ count: pending.length })}</strong>
-		{#if clip}
-			{#each issues as issue}
-				<button
-					type="button"
-					class="rounded px-2 py-1"
-					class:underline={issue === selected}
-					aria-pressed={issue === selected}
-					disabled={issues.length === 1 || saving || changed}
-					onclick={() => {
-						if (clip) choice = { id: clip.id, issue };
-					}}
-					>{labels[issue]}
-					{#if issue === 'low-confidence' && clip.confidence != null && clip.confidence >= 0 && clip.confidence <= 0.75}{Math.round(
-							clip.confidence * 100
-						)}%{/if}
-				</button>
-			{/each}
-			<button class="ms-auto" onclick={() => startReview(null)}>{copy.later()}</button>
-			<div class="w-full truncate text-center text-lg text-primary" lang="ar" dir="rtl">
-				{#if clip instanceof SubtitleClip}
-					{#await verse then value}{value?.words
-							.slice(editor.startWordIndex, editor.endWordIndex + 1)
-							.map((w) => w.arabic)
-							.join(' ') ?? ''}{/await}
-				{:else}{clip.text}{/if}
-			</div>
-			<button aria-pressed={!!loop} class="flex items-center gap-1" onclick={toggleLoop}
-				><span class="material-icons">{loop ? 'pause' : 'repeat'}</span>{copy.loop()}</button
-			>
-			<button class="ms-auto" disabled={saving} onclick={() => clip && startReview(clip.startTime)}
-				>{copy.skip()}</button
-			>
+{#if clip && !globalState.shared.wbwEdit.active}
+	<div class="guided-review">
+		<strong class="sr-only">{$LL.editor.segmentsRemaining({ count: pending.length })}</strong>
+		{#each issues as issue}
 			<button
-				class="btn-accent px-2 py-1 rounded"
-				disabled={saving || globalState.getRecitationTrack.locked}
-				onclick={confirm}
-				>{!changed && issues.length > 1
-					? copy.acceptIssue({ issue: labels[selected] })
-					: copy.confirm()}</button
-			>
-		{:else}<button class="ms-auto" onclick={() => startReview()}>{copy.resume()} →</button>{/if}
+				type="button"
+				class="rounded px-2 py-1"
+				class:underline={issue === selected}
+				aria-pressed={issue === selected}
+				disabled={issues.length === 1 || saving || changed}
+				onclick={() => {
+					if (clip) choice = { id: clip.id, issue };
+				}}
+				>{labels[issue]}
+				{#if issue === 'low-confidence' && clip.confidence != null && clip.confidence >= 0 && clip.confidence <= 0.75}{Math.round(
+						clip.confidence * 100
+					)}%{/if}
+			</button>
+		{/each}
+		<button class="ms-auto" onclick={() => startReview(null)}>{copy.later()}</button>
+		<button aria-pressed={!!loop} class="flex items-center gap-1" onclick={toggleLoop}
+			><span class="material-icons">{loop ? 'pause' : 'repeat'}</span>{copy.loop()}</button
+		>
+		<button class="ms-auto" disabled={saving} onclick={() => clip && startReview(clip.startTime)}
+			>{copy.skip()}</button
+		>
+		<button
+			class="btn-accent px-2 py-1 rounded"
+			disabled={saving || globalState.getRecitationTrack.locked}
+			onclick={confirm}
+			>{!changed && issues.length > 1
+				? copy.acceptIssue({ issue: labels[selected] })
+				: copy.confirm()}</button
+		>
 	</div>
 {/if}
+
+<style>
+	.guided-review {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		gap: 6px;
+		overflow-x: auto;
+	}
+	button {
+		color: var(--text-secondary);
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 7px;
+		min-height: 34px;
+		cursor: pointer;
+		white-space: nowrap;
+		border-radius: 6px;
+	}
+	button:hover {
+		background: var(--bg-accent);
+	}
+	button[aria-pressed='true'] {
+		color: #ffbf59;
+	}
+	button.btn-accent {
+		background: #62afff;
+		color: #081526;
+		font-weight: 600;
+	}
+	@media (width<64rem) {
+		.guided-review {
+			font-size: 12px;
+			gap: 3px;
+		}
+		button {
+			padding: 5px;
+		}
+		.guided-review button:disabled[aria-pressed] {
+			display: none;
+		}
+	}
+</style>

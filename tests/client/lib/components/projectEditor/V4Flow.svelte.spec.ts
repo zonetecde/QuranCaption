@@ -1234,6 +1234,7 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	const { container } = render(ProjectEditor);
 	container.style.height = '860px';
 	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	expect(container.querySelector('.welcome')).toBeTruthy();
 	const snap = container.querySelector<HTMLButtonElement>('.timeline-toolbar [aria-pressed]')!;
 	const pressed = snap.ariaPressed;
 	const markers = project.content.timeline.markers;
@@ -1242,6 +1243,7 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	snap.focus();
 	await userEvent.keyboard('s');
 	expect(container.querySelector('.subtitle-start')).toBeTruthy();
+	expect(container.querySelector('.welcome')).toBeNull();
 	await userEvent.keyboard('{Escape}');
 	expect(container.querySelector('.subtitle-start')).toBeNull();
 	state.timeline.cursorPosition = 250;
@@ -1296,4 +1298,101 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	await userEvent.keyboard('{Control>}v{/Control}');
 	await expect.poll(() => track.clips.length).toBe(3);
 	expect(track.clips.at(-1)?.startTime).toBe(3000);
+});
+
+it('keeps review alerts through seeking, marking, filtering and reopening a recitation', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	const track = globalState.getRecitationTrack;
+	const clip = track.getCurrentClip(1410) as SubtitleClip;
+	clip.needsCoverageReview = true;
+	clip.hasBeenVerified = false;
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	const entry = container.querySelector<HTMLButtonElement>(
+		'.caption-list [data-subtitle-id="' + clip.id + '"]'
+	)!;
+	entry.click();
+	await tick();
+	state.timeline.cursorPosition = 1410;
+	await tick();
+	expect(clip.hasBeenVerified).toBe(false);
+	container.querySelector<HTMLButtonElement>('.inspector button[title="Mark subtitle"]')!.click();
+	await tick();
+	expect(clip.bookmarked).toBe(true);
+	container.querySelector<HTMLButtonElement>('.filters button:last-child')!.click();
+	await tick();
+	expect(container.querySelectorAll('.entry')).toHaveLength(1);
+	const copy = decodeProject(encodeProject(project))
+		.content.timeline.getRecitationTrack()
+		.getClipById(clip.id);
+	expect(copy).toMatchObject({
+		bookmarked: true,
+		needsCoverageReview: true,
+		hasBeenVerified: false
+	});
+	container.querySelector<HTMLButtonElement>('.commit .primary')!.click();
+	await tick();
+	await tick();
+	expect(clip.hasBeenVerified).toBe(true);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(clip.hasBeenVerified).toBe(false);
+});
+it('keeps one mobile navigation and switches between the preview, words and tool sheets', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	// Les libellés traduits ne doivent pas repousser les commandes du montage hors écran.
+	await page.viewport(360, 720);
+	try {
+		for (const language of ['fr', 'id', 'ar', 'en'] as const) {
+			loadLocale(language);
+			setLocale(language);
+			document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+			await tick();
+			for (const row of container.querySelectorAll(
+				'.commit,.range,.transport,.subtitles-workspace header'
+			)) {
+				expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+			}
+		}
+	} finally {
+		setLocale('en');
+		document.documentElement.removeAttribute('dir');
+	}
+	await page.viewport(390, 844);
+	const player = container.querySelector('.native');
+	const preview = container.querySelector<HTMLButtonElement>(
+		'.transport button[aria-label="Video preview" i]'
+	)!;
+	preview.click();
+	await tick();
+	expect(container.querySelector('.right.resting')).toBeNull();
+	expect(container.querySelector('.native')).toBe(player);
+	preview.click();
+	await tick();
+	expect(container.querySelector('.right.resting')).toBeTruthy();
+	expect(container.querySelectorAll('.timeline-toolbar')).toHaveLength(1);
+	for (const button of container.querySelectorAll<HTMLButtonElement>('.launcher')) {
+		button.click();
+		await tick();
+		const drawer = container.querySelector<HTMLElement>('.drawer')!;
+		expect(drawer.querySelector('.handle')?.clientHeight).toBeGreaterThan(0);
+		expect(drawer.scrollWidth).toBeLessThanOrEqual(drawer.clientWidth);
+		drawer.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+		await tick();
+		expect(container.querySelector('.drawer')).toBeNull();
+	}
 });

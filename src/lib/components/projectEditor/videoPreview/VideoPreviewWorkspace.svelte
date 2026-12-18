@@ -341,8 +341,12 @@
 		player.togglePlayPause = togglePlayPause;
 		player.setTemporaryPlaybackSpeed = setBoost;
 		player.playFrom = (positionMs) => nativePlayer?.playFrom(positionMs);
+		player.pauseAt = (positionMs) => nativePlayer?.pauseAt(Math.round(positionMs * 1000));
+		player.playRange = (startMs, endMs) => nativePlayer?.playRange(startMs, endMs);
 		return () => {
 			player.playFrom = () => {};
+			player.pauseAt = () => {};
+			player.playRange = () => {};
 			player.togglePlayPause = () => {};
 			if (player.setTemporaryPlaybackSpeed === setBoost)
 				player.setTemporaryPlaybackSpeed = () => {};

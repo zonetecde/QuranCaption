@@ -3,6 +3,7 @@ import type { History, Synchronous } from '$lib/core/History';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { writable } from 'svelte/store';
+import { handleWordTimingHistory } from '../segmentation/auto-realign.svelte';
 
 export const projectHistoryAvailability = writable({ canUndo: false, canRedo: false });
 
@@ -18,7 +19,14 @@ export class ProjectHistoryManager {
 	}
 
 	/** Publie l'état de la session visible, y compris après un traitement différé. @returns {void} */
-	private static updateAvailability(): void {
+	private static updateAvailability(event?: Parameters<NonNullable<History['onChange']>>[0]): void {
+		const project = globalState.currentProject;
+		if (project && event)
+			handleWordTimingHistory(
+				project,
+				event,
+				globalState.settings?.autoSegmentationSettings.autoTimeSubtitles
+			);
 		const history = ProjectHistoryManager.active;
 		projectHistoryAvailability.set({
 			canUndo: history?.canUndo ?? false,
@@ -46,6 +54,7 @@ export class ProjectHistoryManager {
 	static clear(project: Project | null = globalState.currentProject): void {
 		if (project) {
 			const { history } = getProjectSession(project);
+			handleWordTimingHistory(project, 'restore');
 			history.onChange = undefined;
 			history.clear();
 		}

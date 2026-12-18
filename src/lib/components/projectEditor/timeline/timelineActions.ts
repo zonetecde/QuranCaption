@@ -18,6 +18,11 @@ import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalStat
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { removeSubtitles, splitSubtitle } from '$lib/services/subtitles/SubtitleActions';
+import ModalManager from '$lib/components/modals/ModalManager';
+import {
+	localWordTimingReady,
+	supportsLocalWordTiming
+} from '$lib/services/segmentation/local-word-timing';
 import { scheduleWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
 
 export { setSubtitleBoundary } from '$lib/services/subtitles/SubtitleActions';
@@ -106,14 +111,25 @@ export function handlePreviousMarkedSegment(): void {
 }
 
 /** Demande le réalignement des mots au curseur.
- * @returns {void}
+ * @returns {Promise<void>} Planification ou configuration du moteur.
  */
-export function handleRefetchWbwTimestamps(): void {
-	const clip = globalState.getSubtitleTrack.getCurrentClip(
-		globalState.getTimelineState.cursorPosition
-	);
-	if (!(clip instanceof SubtitleClip)) return;
-
+export async function handleRefetchWbwTimestamps(): Promise<void> {
+	const project = globalState.currentProject;
+	if (project?.kind !== 'recitation') return;
+	const signal = editorSignal(project);
+	const track = project.content.timeline.getRecitationTrack();
+	const clip = track.getCurrentClip(globalState.getTimelineState.cursorPosition);
+	if (!(clip instanceof SubtitleClip) || track.locked || clip.wbwTimestampsManuallyEdited) return;
+	const { source, audioId } = project.content.segmentationContext;
+	if (!(source === 'api' && audioId && clip.alignmentMetadata?.source !== 'local')) {
+		const ready = supportsLocalWordTiming(project) && (await localWordTimingReady());
+		if (signal?.aborted || globalState.currentProject !== project || !track.clips.includes(clip))
+			return;
+		if (!ready) {
+			void ModalManager.localWordTimingSetup(project);
+			return;
+		}
+	}
 	scheduleWbwRealign([clip], { reason: 'shortcut' });
 }
 

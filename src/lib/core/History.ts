@@ -59,7 +59,7 @@ export class History {
 	private writes = 0;
 	private current = 0;
 	private saved = 0;
-	onChange?: () => void;
+	onChange?: (event?: 'begin' | 'commit' | 'restore') => void;
 	/** Détermine les racines éditables indépendantes d'un document. */
 	guardInstance?: (instance: object) => MutationGuard | undefined;
 	private readonly guards = new WeakMap<object, GuardScope>();
@@ -332,7 +332,7 @@ export class History {
 	 */
 	begin(label: string): void {
 		this.frames.push({ label, changes: new Map() });
-		if (this.frames.length === 1) this.onChange?.();
+		if (this.frames.length === 1) this.onChange?.('begin');
 	}
 
 	/** Fusionne les modifications locales dans la transaction parente ou dans l'historique. @returns {void} */
@@ -354,7 +354,7 @@ export class History {
 			this.redoStack.length = 0;
 			this.current = ++this.sequence;
 		}
-		this.onChange?.();
+		this.onChange?.(frame.changes.size ? 'commit' : undefined);
 	}
 
 	/**
@@ -450,7 +450,7 @@ export class History {
 		this.swap(entry.changes);
 		to.push({ ...entry, revision: this.current });
 		this.current = entry.revision;
-		this.onChange?.();
+		this.onChange?.('restore');
 		return true;
 	}
 
@@ -471,6 +471,6 @@ export class History {
 		this.redoStack.length = 0;
 		this.current = this.saved = ++this.sequence;
 		this.writes++;
-		this.onChange?.();
+		this.onChange?.('restore');
 	}
 }

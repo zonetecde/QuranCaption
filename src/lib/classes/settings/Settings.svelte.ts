@@ -54,6 +54,7 @@ export type AutoSegmentationSettings = {
 	device: 'GPU' | 'CPU';
 	riwayah?: 'hafs' | 'warsh' | 'qalun' | 'shuba';
 	includeWbwTimestamps: boolean;
+	autoTimeSubtitles?: boolean;
 };
 
 export type SpeechToTextSettings = {
@@ -197,7 +198,8 @@ export default class Settings extends SerializableBase {
 		cloudModel: 'Base',
 		device: 'GPU',
 		riwayah: 'hafs',
-		includeWbwTimestamps: true
+		includeWbwTimestamps: true,
+		autoTimeSubtitles: true
 	});
 
 	aiTranslationSettings = $state<AITranslationSettings>({

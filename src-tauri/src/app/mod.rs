@@ -116,7 +116,7 @@ pub fn run() {
             #[cfg(windows)]
             binaries::managed::init(app.handle());
             #[cfg(any(all(windows, target_arch = "x86_64"), target_os="macos", target_os="android"))]
-            tauri::async_runtime::spawn(crate::segmentation::resources::prepare_recitation_engine(app.handle().clone()));
+            tauri::async_runtime::spawn(crate::segmentation::resources::initialize_recitation_engine(app.handle().clone()));
 
             // Initialisation du plugin updater (desktop uniquement).
             #[cfg(desktop)]

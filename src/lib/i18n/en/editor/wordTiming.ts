@@ -1,4 +1,30 @@
 export default {
+	localTimingFetch: 'Fetch timings',
+	localTimingTitle: 'Local word timings',
+	localTimingDetails:
+		'Calculate word timings on this device. The model works offline once installed.',
+	autoTimeSubtitles: 'Auto-time subtitles',
+	localTimingReading: 'Local word alignment supports the Hafs reading.',
+	localTimingUpdate: 'The installed engine needs an update for word alignment.',
+	localTimingData: 'Remaining model download: {size}',
+	localTimingReplace: 'Replace the timings you corrected manually?',
+	wordTimingWorkspace: {
+		timeline: 'Word timings',
+		mark: 'Mark word end',
+		save: 'Save timings',
+		undo: 'Undo mark',
+		restart: 'Start over',
+		playWord: 'Play word',
+		wordProgress: 'Word {index} of {total}',
+		marks: '{count} / {total} marks',
+		seek: 'Tap the waveform to seek',
+		adjust: 'Drag boundaries to fine-tune',
+		instruction: 'Press {key} at the end of each word. The last word ends automatically.',
+		tapInstruction: 'Tap Mark word end after each word. The last word ends automatically.',
+		review: 'Listen and adjust the word boundaries before saving.',
+		discard: 'Discard unsaved word timings?',
+		manual: 'Manual'
+	},
 	wbwTimestampGuide:
 		'Play the audio using space, and press enter each time a word finishes being recited. Go to the subtitles editor for more options.',
 	wbwTimestampsMissing:

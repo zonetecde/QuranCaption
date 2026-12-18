@@ -198,7 +198,7 @@ fn prepared_alignment_part(
     item_id: Option<&str>,
 ) -> Result<Part, String> {
     emit_status_for_item(app, "preparing", None, batch_id, item_id);
-    let source = super::audio_merge::recitation_mix(plan, op)?;
+    let source = super::audio_merge::recitation_mix(plan, op, None)?;
     let source = &source.0;
     let path = unique_temp_path("qurancaption-seg", "ogg")?;
     let _guard = TempFileGuard(path.clone());

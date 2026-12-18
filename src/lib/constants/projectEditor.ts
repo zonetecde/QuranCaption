@@ -35,6 +35,7 @@ export const DEFAULT_VIDEO_TIMELINE_HEIGHT = 306;
 
 export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	libraryHeightPercent: 40,
+	captionsHeight: 64,
 	upperSectionHeight: PROJECT_EDITOR_TIMELINE_HEIGHT.default,
 	subtitlesWordsHeight: PROJECT_EDITOR_SUBTITLES_WORDS_HEIGHT.default,
 	subtitlesWordsWidth: 52,

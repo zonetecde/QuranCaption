@@ -1305,6 +1305,184 @@ type RootTranslation = {
 		 * A​d​d​i​n​g​ ​s​u​b​t​i​t​l​e​s​ ​t​o​ ​t​h​e​ ​t​i​m​e​l​i​n​e​…
 		 */
 		applyingSegments: string;
+		captionDesk: {
+			/**
+			 * I​n​s​p​e​c​t​o​r
+			 */
+			inspector: string;
+			/**
+			 * T​o​o​l​s
+			 */
+			tools: string;
+			/**
+			 * R​e​v​i​e​w
+			 */
+			review: string;
+			/**
+			 * G​u​i​d​e​d​ ​r​e​v​i​e​w
+			 */
+			guided: string;
+			/**
+			 * M​a​r​k​e​d
+			 */
+			marked: string;
+			/**
+			 * S​e​a​r​c​h​ ​t​e​x​t​ ​o​r​ ​v​e​r​s​e​…
+			 */
+			search: string;
+			/**
+			 * N​e​w​ ​s​u​b​t​i​t​l​e
+			 */
+			newSubtitle: string;
+			/**
+			 * N​e​w
+			 */
+			newShort: string;
+			/**
+			 * E​d​i​t​ ​s​u​b​t​i​t​l​e
+			 */
+			edit: string;
+			/**
+			 * S​a​v​e​ ​c​h​a​n​g​e​s
+			 */
+			save: string;
+			/**
+			 * V​e​r​i​f​y​ ​s​u​b​t​i​t​l​e
+			 */
+			verify: string;
+			/**
+			 * F​u​l​l​ ​v​e​r​s​e
+			 */
+			full: string;
+			/**
+			 * T​o​u​c​h​ ​a​n​d​ ​d​r​a​g​ ​t​o​ ​s​e​l​e​c​t​ ​w​o​r​d​s
+			 */
+			drag: string;
+			/**
+			 * P​r​e​v​i​e​w
+			 */
+			preview: string;
+			/**
+			 * D​i​s​p​l​a​y
+			 */
+			display: string;
+			/**
+			 * A​u​t​o
+			 */
+			auto: string;
+			/**
+			 * T​i​m​i​n​g
+			 */
+			timing: string;
+			/**
+			 * S​e​t​ ​s​t​a​r​t
+			 */
+			start: string;
+			/**
+			 * S​e​t​ ​e​n​d
+			 */
+			end: string;
+			/**
+			 * S​t​a​r​t
+			 */
+			from: string;
+			/**
+			 * E​n​d
+			 */
+			to: string;
+			/**
+			 * M​a​r​k​ ​s​u​b​t​i​t​l​e
+			 */
+			mark: string;
+			/**
+			 * M​i​s​s​i​n​g
+			 */
+			missing: string;
+			/**
+			 * R​e​a​d​y
+			 */
+			ready: string;
+			/**
+			 * W​o​r​d​ ​t​i​m​i​n​g​s
+			 */
+			wbw: string;
+			/**
+			 * E​d​i​t​ ​w​o​r​d​ ​t​i​m​i​n​g​s
+			 */
+			editWords: string;
+			/**
+			 * H​o​w​ ​w​o​u​l​d​ ​y​o​u​ ​l​i​k​e​ ​t​o​ ​s​t​a​r​t​?
+			 */
+			choose: string;
+			/**
+			 * M​a​n​u​a​l​ ​s​e​g​m​e​n​t​a​t​i​o​n
+			 */
+			manual: string;
+			/**
+			 * S​e​l​e​c​t​ ​t​h​e​ ​w​o​r​d​s​.​ ​S​e​t​ ​t​h​e​ ​s​t​a​r​t​,​ ​t​h​e​n​ ​p​l​a​y​ ​t​o​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​p​h​r​a​s​e​.
+			 */
+			manualHint: string;
+			/**
+			 * U​s​e​ ​c​l​o​u​d​ ​o​r​ ​o​n​-​d​e​v​i​c​e​ ​a​l​i​g​n​m​e​n​t
+			 */
+			aiHint: string;
+			/**
+			 * M​a​r​k​ ​b​y​ ​l​e​n​g​t​h
+			 */
+			byLength: string;
+			/**
+			 * S​p​l​i​t​ ​s​u​b​t​i​t​l​e​s
+			 */
+			split: string;
+			/**
+			 * C​h​e​c​k​ ​s​u​b​t​i​t​l​e​s
+			 */
+			check: string;
+			/**
+			 * S​h​o​w​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​i​n​ ​l​i​s​t
+			 */
+			translations: string;
+			/**
+			 * R​e​v​i​e​w​ ​f​l​a​g​g​e​d​ ​s​u​b​t​i​t​l​e​s
+			 */
+			resume: string;
+			/**
+			 * R​e​s​e​t
+			 */
+			reset: string;
+			/**
+			 * W​a​t​c​h​ ​t​u​t​o​r​i​a​l
+			 */
+			watch: string;
+			/**
+			 * P​o​s​s​i​b​l​e​ ​g​a​p
+			 */
+			possibleGap: string;
+			/**
+			 * L​i​s​t​e​n​ ​a​n​d​ ​c​h​e​c​k​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​w​o​r​d​s​.
+			 */
+			listen: string;
+			/**
+			 * P​a​u​s​e
+			 */
+			pause: string;
+			/**
+			 * P​l​a​y
+			 */
+			play: string;
+			/**
+			 * S​p​e​c​i​a​l​ ​p​h​r​a​s​e​s
+			 */
+			preset: string;
+			/**
+			 * S​e​l​e​c​t​i​o​n​ ​a​c​t​i​o​n​s
+			 */
+			actions: string;
+			/**
+			 * A​d​d​ ​s​u​b​t​i​t​l​e
+			 */
+			add: string;
+		};
 		/**
 		 * A​p​p​e​n​d​ ​a​f​t​e​r​ ​e​x​i​s​t​i​n​g​ ​s​u​b​t​i​t​l​e​s
 		 */
@@ -3015,6 +3193,106 @@ type RootTranslation = {
 		 * S​e​g​m​e​n​t​s​ ​w​i​t​h​o​u​t​ ​a​ ​w​a​q​f​ ​m​a​r​k​ ​s​t​a​y​ ​a​s​-​i​s​,​ ​e​v​e​n​ ​i​f​ ​t​h​e​y​ ​e​x​c​e​e​d​ ​w​o​r​d​/​d​u​r​a​t​i​o​n​ ​l​i​m​i​t​s​.
 		 */
 		waqfDescription: string;
+		/**
+		 * F​e​t​c​h​ ​t​i​m​i​n​g​s
+		 */
+		localTimingFetch: string;
+		/**
+		 * L​o​c​a​l​ ​w​o​r​d​ ​t​i​m​i​n​g​s
+		 */
+		localTimingTitle: string;
+		/**
+		 * C​a​l​c​u​l​a​t​e​ ​w​o​r​d​ ​t​i​m​i​n​g​s​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.​ ​T​h​e​ ​m​o​d​e​l​ ​w​o​r​k​s​ ​o​f​f​l​i​n​e​ ​o​n​c​e​ ​i​n​s​t​a​l​l​e​d​.
+		 */
+		localTimingDetails: string;
+		/**
+		 * A​u​t​o​-​t​i​m​e​ ​s​u​b​t​i​t​l​e​s
+		 */
+		autoTimeSubtitles: string;
+		/**
+		 * L​o​c​a​l​ ​w​o​r​d​ ​a​l​i​g​n​m​e​n​t​ ​s​u​p​p​o​r​t​s​ ​t​h​e​ ​H​a​f​s​ ​r​e​a​d​i​n​g​.
+		 */
+		localTimingReading: string;
+		/**
+		 * T​h​e​ ​i​n​s​t​a​l​l​e​d​ ​e​n​g​i​n​e​ ​n​e​e​d​s​ ​a​n​ ​u​p​d​a​t​e​ ​f​o​r​ ​w​o​r​d​ ​a​l​i​g​n​m​e​n​t​.
+		 */
+		localTimingUpdate: string;
+		/**
+		 * R​e​m​a​i​n​i​n​g​ ​m​o​d​e​l​ ​d​o​w​n​l​o​a​d​:​ ​{​s​i​z​e​}
+		 * @param {unknown} size
+		 */
+		localTimingData: RequiredParams<'size'>;
+		/**
+		 * R​e​p​l​a​c​e​ ​t​h​e​ ​t​i​m​i​n​g​s​ ​y​o​u​ ​c​o​r​r​e​c​t​e​d​ ​m​a​n​u​a​l​l​y​?
+		 */
+		localTimingReplace: string;
+		wordTimingWorkspace: {
+			/**
+			 * W​o​r​d​ ​t​i​m​i​n​g​s
+			 */
+			timeline: string;
+			/**
+			 * M​a​r​k​ ​w​o​r​d​ ​e​n​d
+			 */
+			mark: string;
+			/**
+			 * S​a​v​e​ ​t​i​m​i​n​g​s
+			 */
+			save: string;
+			/**
+			 * U​n​d​o​ ​m​a​r​k
+			 */
+			undo: string;
+			/**
+			 * S​t​a​r​t​ ​o​v​e​r
+			 */
+			restart: string;
+			/**
+			 * P​l​a​y​ ​w​o​r​d
+			 */
+			playWord: string;
+			/**
+			 * W​o​r​d​ ​{​i​n​d​e​x​}​ ​o​f​ ​{​t​o​t​a​l​}
+			 * @param {unknown} index
+			 * @param {unknown} total
+			 */
+			wordProgress: RequiredParams<'index' | 'total'>;
+			/**
+			 * {​c​o​u​n​t​}​ ​/​ ​{​t​o​t​a​l​}​ ​m​a​r​k​s
+			 * @param {unknown} count
+			 * @param {unknown} total
+			 */
+			marks: RequiredParams<'count' | 'total'>;
+			/**
+			 * T​a​p​ ​t​h​e​ ​w​a​v​e​f​o​r​m​ ​t​o​ ​s​e​e​k
+			 */
+			seek: string;
+			/**
+			 * D​r​a​g​ ​b​o​u​n​d​a​r​i​e​s​ ​t​o​ ​f​i​n​e​-​t​u​n​e
+			 */
+			adjust: string;
+			/**
+			 * P​r​e​s​s​ ​{​k​e​y​}​ ​a​t​ ​t​h​e​ ​e​n​d​ ​o​f​ ​e​a​c​h​ ​w​o​r​d​.​ ​T​h​e​ ​l​a​s​t​ ​w​o​r​d​ ​e​n​d​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 * @param {unknown} key
+			 */
+			instruction: RequiredParams<'key'>;
+			/**
+			 * T​a​p​ ​M​a​r​k​ ​w​o​r​d​ ​e​n​d​ ​a​f​t​e​r​ ​e​a​c​h​ ​w​o​r​d​.​ ​T​h​e​ ​l​a​s​t​ ​w​o​r​d​ ​e​n​d​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 */
+			tapInstruction: string;
+			/**
+			 * L​i​s​t​e​n​ ​a​n​d​ ​a​d​j​u​s​t​ ​t​h​e​ ​w​o​r​d​ ​b​o​u​n​d​a​r​i​e​s​ ​b​e​f​o​r​e​ ​s​a​v​i​n​g​.
+			 */
+			review: string;
+			/**
+			 * D​i​s​c​a​r​d​ ​u​n​s​a​v​e​d​ ​w​o​r​d​ ​t​i​m​i​n​g​s​?
+			 */
+			discard: string;
+			/**
+			 * M​a​n​u​a​l
+			 */
+			manual: string;
+		};
 		/**
 		 * P​l​a​y​ ​t​h​e​ ​a​u​d​i​o​ ​u​s​i​n​g​ ​s​p​a​c​e​,​ ​a​n​d​ ​p​r​e​s​s​ ​e​n​t​e​r​ ​e​a​c​h​ ​t​i​m​e​ ​a​ ​w​o​r​d​ ​f​i​n​i​s​h​e​s​ ​b​e​i​n​g​ ​r​e​c​i​t​e​d​.​ ​G​o​ ​t​o​ ​t​h​e​ ​s​u​b​t​i​t​l​e​s​ ​e​d​i​t​o​r​ ​f​o​r​ ​m​o​r​e​ ​o​p​t​i​o​n​s​.
 		 */
@@ -16017,6 +16295,184 @@ export type TranslationFunctions = {
 		 * Adding subtitles to the timeline…
 		 */
 		applyingSegments: () => LocalizedString;
+		captionDesk: {
+			/**
+			 * Inspector
+			 */
+			inspector: () => LocalizedString;
+			/**
+			 * Tools
+			 */
+			tools: () => LocalizedString;
+			/**
+			 * Review
+			 */
+			review: () => LocalizedString;
+			/**
+			 * Guided review
+			 */
+			guided: () => LocalizedString;
+			/**
+			 * Marked
+			 */
+			marked: () => LocalizedString;
+			/**
+			 * Search text or verse…
+			 */
+			search: () => LocalizedString;
+			/**
+			 * New subtitle
+			 */
+			newSubtitle: () => LocalizedString;
+			/**
+			 * New
+			 */
+			newShort: () => LocalizedString;
+			/**
+			 * Edit subtitle
+			 */
+			edit: () => LocalizedString;
+			/**
+			 * Save changes
+			 */
+			save: () => LocalizedString;
+			/**
+			 * Verify subtitle
+			 */
+			verify: () => LocalizedString;
+			/**
+			 * Full verse
+			 */
+			full: () => LocalizedString;
+			/**
+			 * Touch and drag to select words
+			 */
+			drag: () => LocalizedString;
+			/**
+			 * Preview
+			 */
+			preview: () => LocalizedString;
+			/**
+			 * Display
+			 */
+			display: () => LocalizedString;
+			/**
+			 * Auto
+			 */
+			auto: () => LocalizedString;
+			/**
+			 * Timing
+			 */
+			timing: () => LocalizedString;
+			/**
+			 * Set start
+			 */
+			start: () => LocalizedString;
+			/**
+			 * Set end
+			 */
+			end: () => LocalizedString;
+			/**
+			 * Start
+			 */
+			from: () => LocalizedString;
+			/**
+			 * End
+			 */
+			to: () => LocalizedString;
+			/**
+			 * Mark subtitle
+			 */
+			mark: () => LocalizedString;
+			/**
+			 * Missing
+			 */
+			missing: () => LocalizedString;
+			/**
+			 * Ready
+			 */
+			ready: () => LocalizedString;
+			/**
+			 * Word timings
+			 */
+			wbw: () => LocalizedString;
+			/**
+			 * Edit word timings
+			 */
+			editWords: () => LocalizedString;
+			/**
+			 * How would you like to start?
+			 */
+			choose: () => LocalizedString;
+			/**
+			 * Manual segmentation
+			 */
+			manual: () => LocalizedString;
+			/**
+			 * Select the words. Set the start, then play to the end of the phrase.
+			 */
+			manualHint: () => LocalizedString;
+			/**
+			 * Use cloud or on-device alignment
+			 */
+			aiHint: () => LocalizedString;
+			/**
+			 * Mark by length
+			 */
+			byLength: () => LocalizedString;
+			/**
+			 * Split subtitles
+			 */
+			split: () => LocalizedString;
+			/**
+			 * Check subtitles
+			 */
+			check: () => LocalizedString;
+			/**
+			 * Show translations in list
+			 */
+			translations: () => LocalizedString;
+			/**
+			 * Review flagged subtitles
+			 */
+			resume: () => LocalizedString;
+			/**
+			 * Reset
+			 */
+			reset: () => LocalizedString;
+			/**
+			 * Watch tutorial
+			 */
+			watch: () => LocalizedString;
+			/**
+			 * Possible gap
+			 */
+			possibleGap: () => LocalizedString;
+			/**
+			 * Listen and check the selected words.
+			 */
+			listen: () => LocalizedString;
+			/**
+			 * Pause
+			 */
+			pause: () => LocalizedString;
+			/**
+			 * Play
+			 */
+			play: () => LocalizedString;
+			/**
+			 * Special phrases
+			 */
+			preset: () => LocalizedString;
+			/**
+			 * Selection actions
+			 */
+			actions: () => LocalizedString;
+			/**
+			 * Add subtitle
+			 */
+			add: () => LocalizedString;
+		};
 		/**
 		 * Append after existing subtitles
 		 */
@@ -17684,6 +18140,100 @@ export type TranslationFunctions = {
 		 * Segments without a waqf mark stay as-is, even if they exceed word/duration limits.
 		 */
 		waqfDescription: () => LocalizedString;
+		/**
+		 * Fetch timings
+		 */
+		localTimingFetch: () => LocalizedString;
+		/**
+		 * Local word timings
+		 */
+		localTimingTitle: () => LocalizedString;
+		/**
+		 * Calculate word timings on this device. The model works offline once installed.
+		 */
+		localTimingDetails: () => LocalizedString;
+		/**
+		 * Auto-time subtitles
+		 */
+		autoTimeSubtitles: () => LocalizedString;
+		/**
+		 * Local word alignment supports the Hafs reading.
+		 */
+		localTimingReading: () => LocalizedString;
+		/**
+		 * The installed engine needs an update for word alignment.
+		 */
+		localTimingUpdate: () => LocalizedString;
+		/**
+		 * Remaining model download: {size}
+		 */
+		localTimingData: (arg: { size: unknown }) => LocalizedString;
+		/**
+		 * Replace the timings you corrected manually?
+		 */
+		localTimingReplace: () => LocalizedString;
+		wordTimingWorkspace: {
+			/**
+			 * Word timings
+			 */
+			timeline: () => LocalizedString;
+			/**
+			 * Mark word end
+			 */
+			mark: () => LocalizedString;
+			/**
+			 * Save timings
+			 */
+			save: () => LocalizedString;
+			/**
+			 * Undo mark
+			 */
+			undo: () => LocalizedString;
+			/**
+			 * Start over
+			 */
+			restart: () => LocalizedString;
+			/**
+			 * Play word
+			 */
+			playWord: () => LocalizedString;
+			/**
+			 * Word {index} of {total}
+			 */
+			wordProgress: (arg: { index: unknown; total: unknown }) => LocalizedString;
+			/**
+			 * {count} / {total} marks
+			 */
+			marks: (arg: { count: unknown; total: unknown }) => LocalizedString;
+			/**
+			 * Tap the waveform to seek
+			 */
+			seek: () => LocalizedString;
+			/**
+			 * Drag boundaries to fine-tune
+			 */
+			adjust: () => LocalizedString;
+			/**
+			 * Press {key} at the end of each word. The last word ends automatically.
+			 */
+			instruction: (arg: { key: unknown }) => LocalizedString;
+			/**
+			 * Tap Mark word end after each word. The last word ends automatically.
+			 */
+			tapInstruction: () => LocalizedString;
+			/**
+			 * Listen and adjust the word boundaries before saving.
+			 */
+			review: () => LocalizedString;
+			/**
+			 * Discard unsaved word timings?
+			 */
+			discard: () => LocalizedString;
+			/**
+			 * Manual
+			 */
+			manual: () => LocalizedString;
+		};
 		/**
 		 * Play the audio using space, and press enter each time a word finishes being recited. Go to the subtitles editor for more options.
 		 */

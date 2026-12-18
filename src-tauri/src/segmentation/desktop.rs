@@ -13,11 +13,8 @@ const ORT: &str = if cfg!(windows) {
 
 /// Utilise les fichiers vérifiés de l'application, même depuis un répertoire de travail différent.
 pub(super) fn command(root: &Path, audio: &Path, output: &Path) -> Command {
-    let mut command = Command::new(root.join(ENGINE));
+    let mut command = engine(root);
     command
-        .current_dir(root)
-        .env("ORT_DYLIB_PATH", root.join(ORT))
-        .env("ONNX_NUM_THREADS", "1")
         .arg("--audio")
         .arg(audio)
         .arg("--export-dir")
@@ -33,5 +30,15 @@ pub(super) fn command(root: &Path, audio: &Path, output: &Path) -> Command {
             "tokens.txt",
             "--progress",
         ]);
+    command
+}
+
+/// Prépare le même environnement pour la segmentation longue et les extraits.
+pub(super) fn engine(root: &Path) -> Command {
+    let mut command = Command::new(root.join(ENGINE));
+    command
+        .current_dir(root)
+        .env("ORT_DYLIB_PATH", root.join(ORT))
+        .env("ONNX_NUM_THREADS", "1");
     command
 }

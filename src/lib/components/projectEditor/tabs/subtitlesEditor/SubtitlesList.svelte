@@ -2,12 +2,11 @@
 	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 	import { exitManualWordByWordEdit } from '$lib/services/translations/WbwHelper';
 	import {
-		Clip,
 		SubtitleClip,
 		ClipWithTranslation,
 		type PredefinedSubtitleClip
 	} from '$lib/classes/timeline/clips/Clip.svelte';
-	import { Duration } from '$lib/classes/timeline/Duration';
+
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { untrack } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -32,22 +31,72 @@
 		return globalState.currentProject?.content.timeline.getRecitationTrack()?.clips ?? [];
 	});
 
-	let filteredClips = $derived(() => {
-		const s = globalState.currentProject!.projectEditorState.subtitlesEditor;
-		const clips = allClips();
-		if (s.minWordCount <= 0) return clips;
-
-		return clips.filter((clip) => {
-			if (clip instanceof SubtitleClip) {
-				const wordCount = clip.text.trim().split(/\s+/).length;
-				return wordCount > s.minWordCount;
-			}
-			return false; // Hide other clip types when filtering
+	import { desk, clock, newSubtitle } from './desk';
+	import { readingFont } from '../../selection/reading';
+	import { isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { pendingReview, startReview } from './guidedReview';
+	const editor = $derived(globalState.getSubtitlesEditorState);
+	const completion = $derived(globalState.currentProject!.detail.percentageCaptioned);
+	const pending = $derived(pendingReview());
+	let query = $state(''),
+		filter = $state(false);
+	let mode = $state<'all' | 'marked' | 'review'>('all');
+	$effect(() => {
+		if (globalState.shared.guidedReviewId !== null) {
+			mode = 'review';
+			query = '';
+			editor.minWordCount = 0;
+		} else if (!pending.length && mode === 'review') mode = 'all';
+	});
+	/** @param {ClipWithTranslation} clip Passage choisi. @returns {void} Ouvre la sélection et positionne la lecture. */
+	function pick(clip: ClipWithTranslation): void {
+		if (globalState.shared.wbwEdit.active) exitManualWordByWordEdit();
+		globalState.shared.guidedReviewId = null;
+		editor.pendingSplitEditNextId = null;
+		onPick?.();
+		if (editor.editSubtitle === clip) {
+			editor.editSubtitle = null;
+			return;
+		}
+		editor.editSubtitle = clip;
+		const seek = getSubtitlePreviewStart(globalState.currentProject!, clip);
+		globalState.getTimelineState.cursorPosition = seek;
+		globalState.getTimelineState.movePreviewTo = seek;
+		globalState.getVideoPreviewState.scrollTimelineToCursor();
+	}
+	const filtered = $derived.by(() => {
+		const q = query.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+		return allClips().filter((c) => {
+			if (!(c instanceof ClipWithTranslation)) return false;
+			if (
+				(mode === 'review' && !isClipPendingVerification(c)) ||
+				(mode === 'marked' && !c.bookmarked)
+			)
+				return false;
+			if (
+				editor.minWordCount > 0 &&
+				(!(c instanceof SubtitleClip) ||
+					c.endWordIndex - c.startWordIndex + 1 < editor.minWordCount)
+			)
+				return false;
+			return (
+				!q ||
+				(c instanceof SubtitleClip && (c.surah + ':' + c.verse).includes(q)) ||
+				c.text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(q) ||
+				Object.values(c.translations).some((t) => t.text?.toLowerCase().includes(q))
+			);
 		});
 	});
-
+	$effect(() => {
+		void query;
+		void mode;
+		void editor.minWordCount;
+		visibleClipCount = SUBTITLE_LIST_PAGE_SIZE;
+		if (subtitlesListElement) subtitlesListElement.scrollTop = 0;
+	});
 	let visibleFilteredClips = $derived(() => {
-		return filteredClips().slice(0, visibleClipCount);
+		return filtered.slice(0, visibleClipCount);
 	});
 
 	/**
@@ -55,7 +104,7 @@
 	 * @returns {void}
 	 */
 	function loadMoreVisibleClips(): void {
-		const nextCount = Math.min(filteredClips().length, visibleClipCount + SUBTITLE_LIST_PAGE_SIZE);
+		const nextCount = Math.min(filtered.length, visibleClipCount + SUBTITLE_LIST_PAGE_SIZE);
 		if (nextCount > visibleClipCount) visibleClipCount = nextCount;
 	}
 
@@ -65,9 +114,9 @@
 	 * @returns {void}
 	 */
 	function ensureSubtitleRendered(subtitleId: number): void {
-		const index = filteredClips().findIndex((clip) => clip.id === subtitleId);
+		const index = filtered.findIndex((clip) => clip.id === subtitleId);
 		if (index === -1 || index < visibleClipCount) return;
-		visibleClipCount = Math.min(filteredClips().length, index + SUBTITLE_LIST_PAGE_SIZE);
+		visibleClipCount = Math.min(filtered.length, index + SUBTITLE_LIST_PAGE_SIZE);
 	}
 
 	/**
@@ -103,25 +152,14 @@
 	});
 
 	$effect(() => {
-		if (!active || compact) return;
-		const _ = globalState.currentProject!.content.timeline.getRecitationTrack().clips.length;
-
-		// Dès qu'on ajoute un sous-titre, scroll en bas de la liste
-		const list = subtitlesListElement;
-		if (list) {
-			list.scrollTop = list.scrollHeight;
-		}
-	});
-
-	$effect(() => {
 		if (!active) {
 			lastSubtitleId = null;
 			lastAutoScrollAt = 0;
 			return;
 		}
 		// scroll sur le sous-titre actuellement en train d'être joué
-		const subtitleId = currentSubtitleId;
-		if (subtitleId === null || (!compact && !globalState.getVideoPreviewState.isPlaying)) {
+		const subtitleId = editor.editSubtitle?.id ?? currentSubtitleId;
+		if (subtitleId === null) {
 			return;
 		}
 		if (subtitleId === lastSubtitleId) {
@@ -155,129 +193,294 @@
 	});
 </script>
 
-<div class="z-20 flex h-full flex-col border-s border-[var(--border-color)] bg-[var(--bg-primary)]">
-	<div
-		class="flex h-9 shrink-0 items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] p-4"
-	>
-		<h3 class="m-0 text-sm font-semibold text-[var(--text-primary)] hidden xl:block">
-			{$LL.editor.subtitles()}
-		</h3>
-
-		<div
-			class="flex justify-center items-center gap-2 lg:opacity-50 hover:opacity-100 transition-opacity"
-		>
-			<span class="text-[0.65rem] font-medium uppercase tracking-wide text-[var(--text-secondary)]"
-				>{$LL.editor.minWordsLabel()}</span
+<div class="caption-list">
+	<header>
+		<div class="row">
+			<Icon name="Subtitles" /><strong>{$LL.editor.subtitles()}</strong><small
+				>{allClips().length}</small
 			>
-			<input
-				type="number"
-				aria-label={$LL.editor.minWordsLabel()}
-				inputmode="numeric"
-				class="w-14 h-10 lg:h-5 lg:text-xs! bg-[var(--bg-accent)] border border-[var(--border-color)] rounded px-1 py-0.5 text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
-				bind:value={globalState.currentProject!.projectEditorState.subtitlesEditor.minWordCount}
-				min="0"
-			/>
-		</div>
-
-		<div
-			class="min-w-[1.5rem] rounded-lg bg-[var(--bg-primary)] px-2 py-1 text-center text-xs font-semibold text-[var(--text-secondary)]"
-		>
-			{filteredClips().length}
-		</div>
-	</div>
-
-	<div
-		class="subtitles-list flex flex-1 flex-col gap-2 overflow-y-auto p-2"
-		bind:this={subtitlesListElement}
-		onscroll={handleSubtitlesListScroll}
-	>
-		{#each visibleFilteredClips() as _clip (_clip.id)}
-			{@const clip = _clip as Clip}
-			{@const subtitleClip = clip as SubtitleClip | PredefinedSubtitleClip}
-			{@const isPredefined = subtitleClip.type === 'Pre-defined Subtitle'}
-			{@const isSelected =
-				globalState.currentProject!.projectEditorState.subtitlesEditor.editSubtitle?.id === clip.id}
-			{@const isCurrent = currentSubtitleId === clip.id}
-			<div
-				data-subtitle-id={clip.id}
+			<button
+				class="chip ms-auto"
+				aria-label={$desk.newSubtitle()}
 				onclick={() => {
-					const s = globalState.currentProject!.projectEditorState.subtitlesEditor;
-					if (globalState.shared.wbwEdit.active) exitManualWordByWordEdit();
-					s.pendingSplitEditNextId = null;
+					newSubtitle();
 					onPick?.();
-					if (s.editSubtitle && s.editSubtitle.id === clip.id) {
-						// Si on reclique sur le même, on désélectionne
-						s.editSubtitle = null;
-						return;
-					}
-					if (clip instanceof ClipWithTranslation) {
-						s.editSubtitle = clip;
-
-						const seek = getSubtitlePreviewStart(globalState.currentProject!, clip);
-
-						globalState.getTimelineState.cursorPosition = seek;
-						globalState.getTimelineState.movePreviewTo = seek;
-						globalState.currentProject!.projectEditorState.videoPreview.scrollTimelineToCursor();
-					}
-				}}
-				class={`relative cursor-pointer rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-primary)] hover:bg-opacity-80 ${isPredefined ? 'border-l-[3px] border-l-[var(--accent-secondary)]' : ''} ${
-					isCurrent
-						? '!border-[#866322] shadow-[0_6px_16px_rgba(242,201,76,0.25)]'
-						: isSelected
-							? '!border-[#ffa500] !border-[1.5px]'
-							: ''
-				}`}
+				}}><Icon name="Plus" /></button
 			>
-				<div class="mb-3 flex items-center justify-between">
-					<div>
-						<span
-							class="monospaced rounded-md border border-[var(--border-color)] bg-[var(--bg-accent)] px-2 py-1 text-xs font-medium text-[var(--accent-primary)]"
-							>{new Duration(clip.startTime).getFormattedTime(false, false)}</span
-						>
-					</div>
-
-					{#if subtitleClip instanceof SubtitleClip}
-						<div
-							class="rounded-md border border-[var(--border-color)] bg-[var(--bg-primary)] px-2 py-1 text-xs font-semibold text-[var(--text-secondary)]"
-						>
-							<span class="monospaced">{subtitleClip.surah}:{subtitleClip.verse}</span>
-						</div>
-					{:else}
-						<div
-							class="rounded-md border border-[var(--accent-secondary)] bg-[var(--accent-secondary)] px-2 py-1 text-[0.6875rem] font-bold uppercase tracking-[0.05em] text-black"
-						>
-							{$LL.editor.predefinedLabel()}
-						</div>
-					{/if}
-				</div>
-
-				<div
-					dir="rtl"
-					class={`arabic mb-3 text-lg leading-[1.8] text-end text-[var(--text-primary)] ${
-						isPredefined ? 'italic text-[var(--text-secondary)]' : ''
-					}`}
+			{#if compact}<button aria-label={$LL.common.close()} onclick={onPick}
+					><Icon name="X" /></button
+				>{/if}
+		</div>
+		<div class="row muted">
+			{$LL.editor.captionProgress()}<b class="ms-auto text-accent">{completion}%</b>
+		</div>
+		<progress max="100" value={completion}></progress>
+		<div class="search row">
+			<Icon name="Search" size={15} /><input
+				type="search"
+				bind:value={query}
+				placeholder={$desk.search()}
+				aria-label={$desk.search()}
+			/>
+			<button
+				title={$LL.editor.minWordsLabel()}
+				aria-pressed={filter || editor.minWordCount > 0}
+				onclick={() => (filter = !filter)}><Icon name="SlidersHorizontal" size={16} /></button
+			>
+		</div>
+		{#if filter}<label class="row"
+				>{$LL.editor.minWordsLabel()}<input
+					type="number"
+					min="0"
+					step="1"
+					bind:value={editor.minWordCount}
+				/></label
+			>
+			<label class="row"
+				><input
+					type="checkbox"
+					bind:checked={editor.showListTranslations}
+				/>{$desk.translations()}</label
+			>{/if}
+		<div class="row filters">
+			<button aria-pressed={mode === 'all'} onclick={() => (mode = 'all')}
+				>{$LL.common.all()}</button
+			>
+			<button aria-pressed={mode === 'review'} onclick={() => (mode = 'review')}
+				>{#if pending.length}<i></i>{/if}{$desk.review()}
+				{pending.length}</button
+			>
+			<button aria-pressed={mode === 'marked'} onclick={() => (mode = 'marked')}
+				><span class="material-icons-outlined">flag</span>{$desk.marked()}</button
+			>
+		</div>
+	</header>
+	<div class="subtitles-list" bind:this={subtitlesListElement} onscroll={handleSubtitlesListScroll}>
+		{#each visibleFilteredClips() as item (item.id)}
+			{@const clip = item as SubtitleClip | PredefinedSubtitleClip}
+			<button
+				class="entry"
+				data-subtitle-id={clip.id}
+				class:chosen={editor.editSubtitle?.id === clip.id}
+				class:now={currentSubtitleId === clip.id}
+				onclick={() => pick(clip)}
+			>
+				<span class="row"
+					><b dir="ltr"
+						>{clip instanceof SubtitleClip
+							? clip.surah + ':' + clip.verse
+							: $LL.editor.predefinedLabel()}</b
+					>
+					{#if isClipPendingVerification(clip)}<span
+							class="material-icons-outlined warn"
+							title={$desk.review()}>error_outline</span
+						>{/if}
+					{#if clip.bookmarked}<span class="material-icons-outlined">flag</span>{/if}
+					<span dir="ltr" class="ms-auto muted"
+						>{clock(clip.startTime)} – {clock(clip.endTime)}</span
+					></span
 				>
-					{subtitleClip.text}
-				</div>
-
-				{#if Object.keys(subtitleClip.translations).length > 0}
-					<div class="flex flex-col gap-2 border-t border-[var(--border-color)] pt-3">
-						{#each Object.keys(subtitleClip.translations) as translation (translation)}
-							{#if translation.startsWith('type') === false}
-								<div class="flex items-start gap-2">
-									<span
-										class="monospaced mt-0.5 shrink-0 rounded border border-[var(--border-color)] bg-[var(--bg-accent)] px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase text-[var(--text-thirdly)]"
-										>{translation.slice(0, 3).toUpperCase()}</span
-									>
-									<span class="flex-1 text-sm leading-[1.5] text-[var(--text-secondary)]">
-										{subtitleClip.translations[translation].text}
-									</span>
-								</div>
-							{/if}
-						{/each}
-					</div>
-				{/if}
-			</div>
+				<span
+					dir="rtl"
+					class="arabic line"
+					style:font-family={readingFont(
+						globalState.getVideoStyle
+							.getStylesOfTarget('arabic')
+							.getEffectiveValue('riwayah', clip.id, clip.startTime)
+					)}>{clip.getArabicRenderParts('editor', clip.startTime).text || clip.text}</span
+				>
+				{#if editor.showListTranslations}{#each Object.entries(clip.translations) as [key, value]}{#if !key.startsWith('type')}<span
+								dir="auto"
+								class="block text-xs text-secondary">{value.text}</span
+							>{/if}{/each}{/if}
+			</button>
 		{/each}
 	</div>
+	{#if pending.length}<footer>
+			<button
+				class="tint"
+				onclick={() => {
+					mode = 'review';
+					query = '';
+					editor.minWordCount = 0;
+					startReview();
+					onPick?.();
+				}}
+				><span class="material-icons-outlined">checklist</span>{globalState.shared
+					.guidedReviewId !== null
+					? $LL.editor.recitationAI.resume()
+					: $desk.resume()}</button
+			>
+		</footer>{/if}
 </div>
+
+<style>
+	.caption-list {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		height: 100%;
+		background: var(--bg-secondary);
+		font-size: 13px;
+		color: var(--text-primary);
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+	}
+	header {
+		padding: 10px 14px;
+		display: grid;
+		gap: 10px;
+		border-bottom: 1px solid var(--border-color);
+	}
+	strong {
+		font-size: 16px;
+	}
+	small,
+	.chip {
+		background: var(--bg-accent);
+		padding: 3px 6px;
+		border-radius: 6px;
+	}
+	button {
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 5px;
+		border-radius: 5px;
+	}
+	button:hover {
+		background: var(--bg-accent);
+	}
+	.chip {
+		width: 32px;
+		height: 32px;
+		justify-content: center;
+	}
+	.muted {
+		color: var(--text-secondary);
+		font-size: 12px;
+	}
+	progress {
+		width: 100%;
+		height: 4px;
+		border-radius: 4px;
+		overflow: hidden;
+		margin-top: -3px;
+	}
+	progress::-webkit-progress-bar {
+		background: var(--border-color);
+	}
+	progress::-webkit-progress-value {
+		background: var(--accent-primary);
+	}
+	.search,
+	input[type='number'] {
+		border: 1px solid var(--border-color);
+		border-radius: 7px;
+		background: var(--bg-primary);
+		padding: 3px 8px;
+		color: var(--text-secondary);
+	}
+	.search:focus-within {
+		border-color: var(--accent-primary);
+	}
+	input[type='search'] {
+		border: 0;
+		box-shadow: none;
+		padding: 0;
+		min-width: 0;
+		flex: 1;
+		background: transparent;
+		outline: 0;
+		font-size: 13px;
+	}
+	input[type='number'] {
+		width: 75px;
+	}
+	.filters {
+		gap: 2px;
+		color: var(--text-secondary);
+		flex-wrap: wrap;
+	}
+	.filters button {
+		padding: 5px 8px;
+	}
+	i {
+		border-radius: 50%;
+		background: #ffbf59;
+		width: 6px;
+		height: 6px;
+	}
+	.warn {
+		color: #ffbf59;
+	}
+	.material-icons-outlined {
+		font-size: 16px;
+	}
+	.subtitles-list {
+		overflow: auto;
+		flex: 1;
+		min-height: 0;
+	}
+	.entry {
+		display: grid;
+		gap: 4px;
+		border-bottom: 1px solid var(--border-color);
+		border-inline-start: 3px solid transparent;
+		width: 100%;
+		border-radius: 0;
+		text-align: start;
+		padding: 9px 14px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.entry .row {
+		font-size: 12px;
+		flex-wrap: wrap;
+	}
+	.line {
+		font-size: 23px;
+		line-height: 1.55;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		letter-spacing: normal;
+	}
+	.entry.chosen,
+	.subtitles-list:not(:has(.chosen)) .now {
+		background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
+	}
+	.chosen {
+		border-inline-start-color: var(--accent-primary);
+	}
+	.chosen b,
+	.now b {
+		color: var(--accent-primary);
+	}
+	footer {
+		padding: 10px 13px;
+		border-top: 1px solid var(--border-color);
+	}
+	footer button {
+		width: 100%;
+		padding: 9px;
+		gap: 8px;
+	}
+	.tint,
+	button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
+	}
+	@media (width<64rem) {
+		.filters button,
+		.search {
+			min-height: 36px;
+		}
+		.entry {
+			padding-block: 11px;
+		}
+	}
+</style>

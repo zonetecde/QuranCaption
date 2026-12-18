@@ -97,8 +97,21 @@ async fn valid(path: &Path, file: &File) -> std::io::Result<bool> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         result => result?,
     };
-    if input.metadata().await?.len() != file.size {
+    let meta = input.metadata().await?;
+    if meta.len() != file.size {
         return Ok(false);
+    }
+    // Les modèles et références sont immuables entre deux installations. Ne jamais
+    // dispenser les exécutables, bibliothèques ou téléchargements partiels du contrôle.
+    static VERIFIED: std::sync::LazyLock<Mutex<std::collections::HashMap<PathBuf, (std::time::SystemTime, String)>>> =
+        std::sync::LazyLock::new(|| Mutex::new(std::collections::HashMap::new()));
+    let stamp = meta.modified().ok().filter(|_| {
+        matches!(path.extension().and_then(|s| s.to_str()), Some("onnx" | "npy" | "json" | "txt"))
+    });
+    if let Some(time) = stamp {
+        if VERIFIED.lock().await.get(path).is_some_and(|(previous, digest)| *previous == time && *digest == file.sha256) {
+            return Ok(true);
+        }
     }
     let mut hash = Sha256::new();
     let mut block = vec![0; 131072];
@@ -109,7 +122,13 @@ async fn valid(path: &Path, file: &File) -> std::io::Result<bool> {
         }
         hash.update(&block[..n]);
     }
-    Ok(format!("{:x}", hash.finalize()) == file.sha256)
+    let matches = format!("{:x}", hash.finalize()) == file.sha256;
+    if matches {
+        if let Some(time) = stamp {
+            VERIFIED.lock().await.insert(path.to_owned(), (time, file.sha256.clone()));
+        }
+    }
+    Ok(matches)
 }
 
 /// Reprend uniquement le préfixe de la version demandée. Le chemin actif reste intact en cas d'échec.
@@ -284,6 +303,66 @@ fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
     Ok((root, files))
 }
 
+/// Compte les données encore à transférer, y compris les reprises partielles.
+#[tauri::command]
+pub async fn recitation_engine_download_size(app: tauri::AppHandle) -> Result<u64, String> {
+    let (root, files) = manifest(&app).map_err(|status| format!("{status:?}"))?;
+    let mut remaining = 0;
+    for file in files {
+        if valid(&root.join(&file.name), &file).await.map_err(|error| error.to_string())? {
+            continue;
+        }
+        let offset = fs::metadata(root.join(format!("{}.part", file.asset)))
+            .await
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
+        remaining += file.size - if offset < file.size { offset } else { 0 };
+    }
+    Ok(remaining)
+}
+
+/// Détecte l'installation existante au lancement, sans télécharger de fichier.
+pub(crate) async fn initialize_recitation_engine(app: tauri::AppHandle) {
+    let status = async {
+        if platform() != Status::Checking {
+            return Err(platform());
+        }
+        #[cfg(target_os = "android")]
+        prepare_android_module(&app, true).await?;
+        let (root, files) = manifest(&app)?;
+        for file in files {
+            if !valid(&root.join(&file.name), &file).await? {
+                return Err(Status::Missing);
+            }
+        }
+        Ok(())
+    }.await.err().unwrap_or(Status::Ready);
+    // L'utilisateur a pu ouvrir la configuration pendant la vérification.
+    if recitation_engine_status() == Status::Checking {
+        publish(&app, status);
+    }
+}
+
+/// Consulte ou installe le module Play avant de vérifier les ressources.
+#[cfg(target_os = "android")]
+async fn prepare_android_module(app: &tauri::AppHandle, check_only: bool) -> Result<(), Status> {
+    use tauri_plugin_android_media::AndroidMediaExt;
+    let handle = app.clone();
+    let state = tauri::async_runtime::spawn_blocking(move || {
+        handle.android_media().prepare_recitation(check_only)
+    })
+    .await
+    .map_err(|_| Status::Module)?
+    .map_err(|_| Status::Module)?;
+    match state.as_str() {
+        "ready" => Ok(()),
+        "retry" => Err(Status::Retry),
+        "missing" => Err(Status::Missing),
+        "storage" => Err(Status::Storage),
+        _ => Err(Status::Module),
+    }
+}
+
 /// Installe uniquement les modules et données de la distribution en cours.
 async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
     if platform() != Status::Checking {
@@ -292,21 +371,9 @@ async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
     publish(app, Status::Checking);
     #[cfg(target_os = "android")]
     {
-        use tauri_plugin_android_media::AndroidMediaExt;
         publish(app, Status::Installing);
-        let handle = app.clone();
-        let state = tauri::async_runtime::spawn_blocking(move || {
-            handle.android_media().prepare_recitation()
-        })
-        .await
-        .map_err(|_| Status::Module)?
-        .map_err(|_| Status::Module)?;
-        match state.as_str() {
-            "ready" => publish(app, Status::Checking),
-            "retry" => return Err(Status::Retry),
-            "storage" => return Err(Status::Storage),
-            _ => return Err(Status::Module),
-        }
+        prepare_android_module(app, false).await?;
+        publish(app, Status::Checking);
     }
     let (root, files) = manifest(app)?;
     let client = Client::builder()
@@ -328,12 +395,19 @@ async fn install(app: &tauri::AppHandle) -> Result<(), Status> {
 
 /// Sérialise le démarrage et les reprises, sans mettre en file plusieurs installations.
 #[tauri::command]
-pub async fn prepare_recitation_engine(app: tauri::AppHandle) {
+pub async fn prepare_recitation_engine(
+    app: tauri::AppHandle,
+    operation_id: Option<u32>,
+) -> Result<(), String> {
     let Ok(_lock) = INSTALL.try_lock() else {
-        return;
+        return Ok(());
     };
-    let status = install(&app).await.err().unwrap_or(Status::Ready);
-    publish(&app, status);
+    let op = super::operation::Operation::get(operation_id)?;
+    let result = op.until_cancelled(async {
+        Ok(install(&app).await.err().unwrap_or(Status::Ready))
+    }).await;
+    publish(&app, result.as_ref().copied().unwrap_or(Status::Retry));
+    result.map(|_| ())
 }
 
 #[cfg(test)]
@@ -389,6 +463,22 @@ mod tests {
     }
 
     /// Change uniquement le programme puis vérifie la relance sans serveur.
+    /// Une référence remplacée dans la même session doit repasser la validation.
+    #[tokio::test]
+    async fn rechecks_changed_model_data() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("model.onnx");
+        let file = resource("model.onnx", b"abc");
+        fs::write(&path, b"abc").await.unwrap();
+        assert!(valid(&path, &file).await.unwrap());
+        assert!(valid(&path, &file).await.unwrap());
+        fs::write(&path, b"xyz").await.unwrap();
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(
+            std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000)
+        ).unwrap();
+        assert!(!valid(&path, &file).await.unwrap());
+    }
+
     #[tokio::test]
     async fn only_changed_file_is_requested() {
         let dir = tempfile::tempdir().unwrap();

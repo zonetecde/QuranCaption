@@ -46,9 +46,9 @@
   "win-x64": [
     {
       "name": "qrtt_vad.exe",
-      "asset": "qrtt-6b898819c86d028d-qrtt_vad.exe",
-      "size": 3416576,
-      "sha256": "6b898819c86d028d98e35b44a84709e8b00e04081d13f9a018ea96dcb808b434"
+      "asset": "qrtt-67e0f0030b6a1b06-qrtt_vad.exe",
+      "size": 3524608,
+      "sha256": "67e0f0030b6a1b0648ca52a7b5679461ddfc67e47609e08c42fa199f78504c0c"
     },
     {
       "name": "onnxruntime.dll",
@@ -60,9 +60,9 @@
   "osx-x64": [
     {
       "name": "qrtt_vad",
-      "asset": "qrtt-0e936df94251c24c-qrtt_vad",
-      "size": 3601872,
-      "sha256": "0e936df94251c24c9b721773a0c25e0f42e9d87e56165bb46ba55917c6a04bac"
+      "asset": "qrtt-48997629f7d672a3-qrtt_vad",
+      "size": 3702816,
+      "sha256": "48997629f7d672a3448ec4fe4d2907823731f410a75ded07a52794b97c3001c3"
     },
     {
       "name": "libonnxruntime.dylib",
@@ -74,9 +74,9 @@
   "osx-arm64": [
     {
       "name": "qrtt_vad",
-      "asset": "qrtt-65e78903d0e998ff-qrtt_vad",
-      "size": 2858976,
-      "sha256": "65e78903d0e998ffd9675f550f592d581e97603a84583917cbee354d6ee7db65"
+      "asset": "qrtt-3436379762ca4bde-qrtt_vad",
+      "size": 2957776,
+      "sha256": "3436379762ca4bdedef1d3174dd5f758b61b7ed92c33de5fd349c369c2d87c35"
     },
     {
       "name": "libonnxruntime.dylib",

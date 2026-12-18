@@ -71,51 +71,51 @@ describe('Subtitles editor workflow', () => {
 	});
 
 	test('keeps skipped passages yellow until an explicit review and supports resuming', async () => {
-		const { clips, workspace } = createRenderedFixture();
+		const { clips, workspace, list } = createRenderedFixture();
 		clips[0].needsReview = true;
 		clips[1].needsCoverageReview = true;
 		await tick();
-		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[0]);
 		await workspace.getByRole('button', { name: 'Skip' }).click();
 		expect(globalState.getTimelineState.cursorPosition).toBe(1000);
 		expect(clips[0].hasBeenVerified).not.toBe(true);
 		await workspace.getByRole('button', { name: 'Later' }).click();
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
-		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
 		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
 		expect(clips[0].hasBeenVerified).toBe(true);
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
 	});
 
 	test('accepts confidence and coverage separately without requesting missing timings', async () => {
-		const { clips, workspace } = createRenderedFixture();
+		const { clips, workspace, list } = createRenderedFixture();
 		clips[0].needsReview = true;
 		clips[0].needsWbwTimestampReview = true;
 		clips[0].needsCoverageReview = true;
 		await tick();
-		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
 		await workspace.getByRole('button', { name: /^Low confidence/ }).click();
 		await workspace.getByRole('button', { name: /Accept .*Low confidence/ }).click();
 		expect(clips[0].needsReview).toBe(false);
 		expect(clips[0].needsWbwTimestampReview).toBe(true);
 		expect(clips[0].hasBeenVerified).toBe(false);
 		await workspace.getByRole('button', { name: 'Later' }).click();
-		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
 		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
 		expect(clips[0].hasBeenVerified).toBe(true);
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
 	});
 
 	test('routes Enter and Accept through the same guided queue', async () => {
-		const { clips, workspace, spies } = createRenderedFixture();
+		const { clips, workspace, spies, list } = createRenderedFixture();
 		clips[0].needsReview = true;
 		clips[0].needsWbwTimestampReview = true;
 		clips[1].needsReview = true;
 		clips[1].needsLongReview = true;
 		clips[2].needsCoverageReview = true;
 		await tick();
-		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 		await tick();
 		expect(clips[0].hasBeenVerified).toBe(true);
@@ -135,6 +135,7 @@ describe('Subtitles editor workflow', () => {
 		const { clips, spies } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
 		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });
 		await waitForEditorReady(workspace, 1);
+		const list = render(SubtitlesList);
 		const video = globalState.getVideoPreviewState;
 		const play = vi.spyOn(video, 'playFrom').mockImplementation(() => {
 			video.isPlaying = true;
@@ -145,7 +146,7 @@ describe('Subtitles editor workflow', () => {
 		clips[0].needsReview = true;
 		clips[1].needsCoverageReview = true;
 		await tick();
-		await workspace.getByRole('button', { name: /Review now/ }).click();
+		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
 		await workspace.getByRole('button', { name: /Loop passage/ }).click();
 		expect(video.isPlaying).toBe(true);
 		for (const playing of [true, false]) {
@@ -184,12 +185,13 @@ describe('Subtitles editor workflow', () => {
 		expect(editor.editSubtitle?.id).toBe(clips[0].id);
 		expect(editor.pendingSplitEditNextId).toBe(clips[1].id);
 		await workspace.rerender({ compact: true });
-		await workspace.getByRole('button', { name: 'Apply', exact: true }).click();
+		await workspace.getByRole('button', { name: 'Save changes', exact: true }).click();
 		await vi.waitFor(() => expect(editor.editSubtitle?.id).toBe(clips[1].id));
 		expect(spies.editSubtitle).toHaveBeenCalledWith(clips[0], expect.anything(), 0, 2, 1);
 		expect(editor.pendingSplitEditNextId).toBeNull();
 		expect([timeline.cursorPosition, timeline.zoom]).toEqual([517, 70]);
-		await workspace.getByRole('button', { name: 'Apply', exact: true }).click();
+		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
+		await workspace.getByRole('button', { name: 'Save changes', exact: true }).click();
 		await vi.waitFor(() => expect(editor.editSubtitle).toBeNull());
 		expect(spies.editSubtitle).toHaveBeenCalledTimes(2);
 	});
@@ -204,13 +206,12 @@ describe('Subtitles editor workflow', () => {
 		const editor = globalState.getSubtitlesEditorState;
 		await workspace.getByRole('button', { name: /Next · / }).click();
 		expect(editor.selectedVerse).toBe(2);
-		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();
-		await workspace.getByRole('button', { name: 'Select All Words' }).click();
+		await workspace.getByRole('button', { name: /Full verse/ }).click();
 		expect([editor.startWordIndex, editor.endWordIndex]).toEqual([0, 1]);
-		await workspace.getByRole('button', { name: 'Start of next subtitle' }).click();
+		await workspace.getByRole('button', { name: 'Set start' }).click();
 		expect(editor.markedSubtitleStart).toBe(4000);
 		globalState.getTimelineState.cursorPosition = 4500;
-		await workspace.getByRole('button', { name: 'Add Subtitle', exact: true }).click();
+		await workspace.getByRole('button', { name: 'Add subtitle', exact: true }).click();
 		await vi.waitFor(() =>
 			expect(spies.addSubtitle).toHaveBeenCalledWith(expect.anything(), 0, 1, 1, 4500, 4000)
 		);
@@ -252,7 +253,8 @@ describe('Subtitles editor workflow', () => {
 		editor.editSubtitle = clips[0];
 		editor.pendingSplitEditNextId = clips[1].id;
 		await tick();
-		await workspace.getByText('dashboard_customize', { exact: true }).click();
+		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();
+		await workspace.getByRole('button', { name: /Special phrases/ }).click();
 		const presets = workspace.container.querySelectorAll('.preset-button span:last-child');
 		expect(presets.length).toBe(8);
 		for (const preset of presets) expect(preset.textContent?.trim()).toBeTruthy();
@@ -372,6 +374,8 @@ describe('Subtitles editor workflow', () => {
 		const unregister = registerTimelineShortcuts(() => null);
 		try {
 			// Le projet léger de cette vue ne sérialise pas les snapshots d'historique.
+			const menu = workspace.getByRole('button', { name: 'Actions', exact: true });
+			await menu.click();
 			ProjectHistoryManager.ignore(() => {
 				globalState.getTimelineState.cursorPosition = 1200;
 				workspace.container
@@ -381,6 +385,9 @@ describe('Subtitles editor workflow', () => {
 				globalState.getTimelineState.cursorPosition = 1400;
 				document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
 				expect([clips[0].endTime, clips[1].startTime]).toEqual([1399, 1400]);
+			});
+			await menu.click();
+			ProjectHistoryManager.ignore(() => {
 				globalState.getTimelineState.cursorPosition = 3400;
 				workspace.container
 					.querySelector<HTMLButtonElement>('.playback-control-button-set-end')!
@@ -400,45 +407,16 @@ describe('Subtitles editor workflow', () => {
 
 		await waitForEditorReady(workspace, 1);
 
-		const addSubtitleButton = workspace.container.querySelector(
-			'.playback-control-button-confirm'
-		) as HTMLButtonElement;
-		expect(workspace.container.querySelector('.words-content')!.classList).toContain(
-			'playback-controls-expanded'
-		);
-		expect(addSubtitleButton.getAttribute('data-help')).toContain('Enter');
-		addSubtitleButton.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-		await tick();
-		const controlDescription = workspace.container.querySelector('.playback-control-description')!;
-		expect(controlDescription.classList).toContain('active');
-		expect(controlDescription.textContent).toContain('Enter');
-		const helpButton = workspace.container.querySelector('.subtitle-help')!;
-		helpButton.dispatchEvent(new MouseEvent('mouseenter'));
-		await tick();
-		expect(workspace.container.querySelector('.subtitles-workspace')!.classList).not.toContain(
-			'control-help-active'
-		);
-		const commandHelpToggle = workspace.container.querySelector(
-			'.subtitle-help button[aria-pressed]'
-		) as HTMLButtonElement;
-		commandHelpToggle.click();
-		await tick();
-		expect(workspace.container.querySelector('.subtitles-workspace')!.classList).toContain(
-			'control-help-active'
-		);
-		commandHelpToggle.click();
-		await tick();
-		addSubtitleButton.click();
+		const add = workspace.getByRole('button', { name: 'Add subtitle', exact: true });
+		expect(add.element().getAttribute('title')).toContain('Enter');
+		await add.click();
 		await vi.waitFor(() => expect(spies.addSubtitle).toHaveBeenCalledOnce());
-
-		(workspace.container.querySelector('.controls-notch-handle') as HTMLButtonElement).click();
-		await tick();
-
+		await workspace.getByRole('button', { name: /Display options/i }).click();
+		await workspace.getByRole('checkbox', { name: /Playback controls/i }).click();
+		await workspace.getByRole('checkbox', { name: /Show command descriptions/i }).click();
+		expect(workspace.container.querySelector('.selection small')?.textContent).toContain('Enter');
 		expect(globalState.settings!.persistentUiState.subtitlesPlaybackControlsCollapsed).toBe(true);
-		expect(workspace.container.querySelector('.playback-controls')).toBeNull();
-		expect(workspace.container.querySelector('.words-content')!.classList).not.toContain(
-			'playback-controls-expanded'
-		);
+		expect(workspace.container.querySelector('.transport')).toBeNull();
 		expect(saveSettings).toHaveBeenCalledOnce();
 	});
 });

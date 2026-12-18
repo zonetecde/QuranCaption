@@ -1,4 +1,31 @@
 export default {
+	localTimingFetch: 'Ambil pengaturan waktu',
+	localTimingTitle: 'Pengaturan waktu kata di perangkat',
+	localTimingDetails:
+		'Hitung waktu setiap kata di perangkat ini. Model berfungsi secara luring setelah dipasang.',
+	autoTimeSubtitles: 'Atur waktu takarir secara otomatis',
+	localTimingReading: 'Penyelarasan kata di perangkat mendukung riwayat Hafs.',
+	localTimingUpdate: 'Perbarui mesin yang terpasang untuk menyelaraskan kata.',
+	localTimingData: 'Sisa unduhan data model: {size}',
+	localTimingReplace: 'Ganti pengaturan waktu yang telah dikoreksi secara manual?',
+	wordTimingWorkspace: {
+		timeline: 'Waktu per kata',
+		mark: 'Tandai akhir kata',
+		save: 'Simpan waktu',
+		undo: 'Urungkan tanda',
+		restart: 'Mulai ulang',
+		playWord: 'Putar kata',
+		wordProgress: 'Kata {index} dari {total}',
+		marks: '{count} / {total} tanda',
+		seek: 'Ketuk gelombang untuk berpindah posisi',
+		adjust: 'Geser batas untuk menyempurnakan waktu',
+		instruction: 'Tekan {key} di akhir setiap kata. Akhir kata terakhir ditentukan otomatis.',
+		tapInstruction:
+			'Ketuk Tandai akhir kata setelah setiap kata. Akhir kata terakhir ditentukan otomatis.',
+		review: 'Dengarkan dan sesuaikan batas kata sebelum menyimpan.',
+		discard: 'Buang waktu kata yang belum disimpan?',
+		manual: 'Manual'
+	},
 	wbwTimestampGuide:
 		'Putar audio dengan tombol Spasi dan tekan Enter setiap kali satu kata selesai dibaca. Buka editor takarir untuk opsi lainnya.',
 	wbwTimestampsMissing: '{count} takarir kehilangan timestamp kata demi kata.',

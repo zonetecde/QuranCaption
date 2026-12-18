@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -44,6 +44,7 @@ for (const [id, url, verse] of [
 		'ms',
 		createHash('sha256').update(readFileSync('input.mp3')).digest('hex')
 	);
+	if (!published && id === 'f') testWordAlignment(dir);
 	const { segments } = JSON.parse(readFileSync(dir + '/qurancaption_segments.json'));
 	const words = segments.flatMap((s) => s.words.map((w) => [w.location, w.start, w.end]));
 	assert(words.some(([ref]) => ref.startsWith(verse + ':')));
@@ -52,4 +53,64 @@ for (const [id, url, verse] of [
 		'../results/' + dir + '.json',
 		JSON.stringify({ words, bounds: segments.map((s) => [s.time_from, s.time_to]) })
 	);
+}
+
+/**
+ * Vérifie sur une récitation réelle une phrase, une sélection partielle et le rejet d'un autre verset.
+ * @param {string} directory Dossier des résultats de la segmentation complète.
+ * @returns {void}
+ */
+function testWordAlignment(directory) {
+	const { segments } = JSON.parse(readFileSync(directory + '/qurancaption_segments.json'));
+	const verse = segments.find((segment) => segment.ref_from === '1:2:1');
+	assert.equal(verse.words.length, 4);
+	const other = segments.find((segment) => segment.ref_from === '1:7:1');
+	const path = resolve('word-excerpt.wav');
+	execFileSync('ffmpeg', [
+		'-v',
+		'error',
+		'-y',
+		'-ss',
+		String(verse.time_from),
+		'-i',
+		'input.mp3',
+		'-t',
+		String(verse.time_to - verse.time_from),
+		'-ac',
+		'1',
+		'-ar',
+		'16000',
+		path
+	]);
+	const target = verse.words.map((word) => word.location);
+	const request = [target, target.slice(1, -1), other.words.map((word) => word.location)]
+		.map((words) => JSON.stringify({ audio: path, words }))
+		.join('\n');
+	const engine = spawnSync(resolve(exe), ['--word-alignment', process.cwd()], {
+		input: request + '\n',
+		encoding: 'utf8',
+		env: {
+			...process.env,
+			ORT_DYLIB_PATH: resolve(windows ? 'onnxruntime.dll' : 'libonnxruntime.dylib')
+		}
+	});
+	assert.equal(engine.status, 0, engine.stderr);
+	const [complete, partial, unrelated] = engine.stdout
+		.trim()
+		.split('\n')
+		.map((line) => JSON.parse(line));
+	assert.deepEqual(
+		complete.words.map(({ location }) => location),
+		target
+	);
+	assert.deepEqual(
+		partial.words.map(({ location }) => location),
+		target.slice(1, -1)
+	);
+	assert(unrelated.error);
+	for (const [index, word] of complete.words.entries()) {
+		assert(word.end > word.start);
+		assert(Math.abs(word.start - verse.words[index].start) <= 0.25);
+	}
+	writeFileSync('../results/word-alignment.json', JSON.stringify({ complete, partial }));
 }

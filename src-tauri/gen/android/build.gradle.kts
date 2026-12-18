@@ -25,7 +25,7 @@ tasks.register("clean").configure {
 
 // Le téléchargement du code natif est réservé à Gradle. Sur l'appareil, seul Play le fournit.
 val nativeOverride = providers.gradleProperty("qrttJniDir").orNull
-val qrttHash = "fa809c339ece4653036a8f6f46355bbead5e3ba2b529a82e9de808027e505584"
+val qrttHash = "99a6b363dd724d23e7d1305a5964dd5b1c0c72b6639e826354b1aacb0a4f2f44"
 val qrttRoot = nativeOverride?.let { file(it) } ?: layout.buildDirectory.dir("qrtt/$qrttHash").get().asFile
 extra["qrttRoot"] = qrttRoot
 tasks.register("prepareQrtt") {

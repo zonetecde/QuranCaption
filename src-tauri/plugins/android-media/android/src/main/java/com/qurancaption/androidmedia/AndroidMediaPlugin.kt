@@ -71,6 +71,13 @@ import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
 @InvokeArg
+class WordAlignmentArgs {
+    lateinit var root: String
+    lateinit var audio: String
+    lateinit var words: String
+}
+
+@InvokeArg
 class RecitationArgs {
     lateinit var root: String
     lateinit var audio: String
@@ -172,6 +179,12 @@ class SecureKeyArgs {
 class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     private val hostActivity = activity
 
+    /** Paramètres de la consultation ou de l'installation du module. */
+    @InvokeArg
+    class RecitationInstallArgs {
+        var checkOnly: Boolean = false
+    }
+
     /** Demande uniquement à Play les bibliothèques exécutables de reconnaissance. */
     @Command
     fun prepareRecitation(invoke: Invoke) {
@@ -197,6 +210,10 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         val manager = SplitInstallManagerFactory.create(hostActivity)
         if ("recitation" in manager.installedModules) {
             report("ready")
+            return
+        }
+        if (invoke.parseArgs(RecitationInstallArgs::class.java).checkOnly) {
+            report("missing")
             return
         }
         lateinit var listener: SplitInstallStateUpdatedListener
@@ -239,6 +256,34 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             }
         }
     }
+    /** Vérifie le symbole du moteur sans initialiser le modèle. */
+    @Command
+    fun wordAlignmentAvailable(invoke: Invoke) {
+        streamingExecutor.execute {
+            val available = runCatching {
+                val aligner = hostActivity.classLoader.loadClass("com.qurancaption.recitation.Aligner")
+                aligner.getMethod("supportsWordAlignment").invoke(null) == true
+            }.getOrDefault(false)
+            invoke.resolve(JSObject().apply { put("available", available) })
+        }
+    }
+
+    /** Aligne un passage dans le même module facultatif que la segmentation. */
+    @Command
+    fun alignWords(invoke: Invoke) {
+        val args = invoke.parseArgs(WordAlignmentArgs::class.java)
+        streamingExecutor.execute {
+            try {
+                val aligner = hostActivity.classLoader.loadClass("com.qurancaption.recitation.Aligner")
+                val result = aligner.getMethod("alignWords", String::class.java, String::class.java, String::class.java)
+                    .invoke(null, args.root, args.audio, args.words) as String
+                invoke.resolve(JSObject().apply { put("json", result) })
+            } catch (error: Throwable) {
+                invoke.reject((error.cause ?: error).toString())
+            }
+        }
+    }
+
     private var previewWebView: android.webkit.WebView? = null
     private var previewView: SurfaceView? = null
     private var previousBackground: android.graphics.drawable.Drawable? = null

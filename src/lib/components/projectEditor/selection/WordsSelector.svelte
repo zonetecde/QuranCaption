@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { scheduleWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
+	import { readingFont, verseForReading } from './reading';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
 		addSubtitlePreset,
@@ -38,11 +38,9 @@
 	import toast from 'svelte-5-french-toast';
 
 	let {
-		playbackControlsExpanded = false,
 		compact = false,
 		onConfirm
 	}: {
-		playbackControlsExpanded?: boolean;
 		compact?: boolean;
 		onConfirm?: () => Promise<void>;
 	} = $props();
@@ -141,6 +139,22 @@
 		}
 	}
 
+	const reading = $derived(
+		globalState.currentProject?.content.videoStyle
+			.getStylesOfTarget('arabic')
+			.getEffectiveValue(
+				'riwayah',
+				subtitlesEditorState().editSubtitle?.id ?? -1,
+				globalState.getTimelineState.cursorPosition
+			)
+	);
+	const displayVerse = $derived(
+		verseForReading(
+			subtitlesEditorState().selectedSurah,
+			subtitlesEditorState().selectedVerse,
+			reading
+		)
+	);
 	let selectedVerse = $derived(
 		async () =>
 			await Quran.getVerse(
@@ -164,6 +178,13 @@
 	}
 
 	// Les boutons d'édition rapide et les raccourcis utilisent les mêmes commandes.
+	/** Sélectionne le verset chargé dans son intégralité. @returns {Promise<void>} Fin de la sélection. */
+	export async function selectAllWords(): Promise<void> {
+		const verse = await selectedVerse();
+		if (!verse) return;
+		subtitlesEditorState().startWordIndex = 0;
+		subtitlesEditorState().endWordIndex = verse.words.length - 1;
+	}
 	const selectionCommands = [
 		[
 			'RESET_START_CURSOR',
@@ -171,15 +192,7 @@
 				subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;
 			}
 		],
-		[
-			'SELECT_ALL_WORDS',
-			async () => {
-				const verse = await selectedVerse();
-				if (!verse) return;
-				subtitlesEditorState().startWordIndex = 0;
-				subtitlesEditorState().endWordIndex = verse.words.length - 1;
-			}
-		],
+		['SELECT_ALL_WORDS', selectAllWords],
 		['SET_END_TO_LAST', () => selectPunctuation(false)],
 		['SET_END_TO_PREVIOUS', () => selectPunctuation(true)],
 		['MARK_SUBTITLE_START', markSubtitleStart],
@@ -235,7 +248,7 @@
 			const move = action === 'SELECT_NEXT_WORD' || action === 'SELECT_PREVIOUS_WORD';
 			bindings.push({
 				key: SUBTITLES_EDITOR[action],
-				allowOnButton: action === 'ADD_SUBTITLE',
+				allowOnButton: action === 'ADD_SUBTITLE' || action === 'MARK_SUBTITLE_START',
 				onKeyDown,
 				overlay,
 				enabled: () => !globalState.shared.wbwEdit.active || move || action === 'ADD_SUBTITLE',
@@ -378,7 +391,6 @@
 
 			const currentEdited = subtitlesEditorState().editSubtitle;
 			if (currentEdited) {
-				const index = subtitleTrack.clips.indexOf(currentEdited);
 				const applied = await subtitleTrack.editSubtitle(
 					currentEdited,
 					verse,
@@ -388,8 +400,6 @@
 				);
 
 				if (!applied || project !== globalState.currentProject) return;
-				const result = subtitleTrack.clips[index];
-				if (result instanceof SubtitleClip) scheduleWbwRealign([result], { reason: 'text' });
 				// Si on était en train de diviser un sous-titre, on passe au suivant
 				const didAdvance = finishSubtitleEdit(currentEdited.id);
 				toast.success(get(LL).editor.subtitleUpdated());
@@ -688,7 +698,6 @@
 	<div
 		class="words-content min-h-full flex flex-row-reverse flex-wrap justify-start content-center xl:leading-[4.5rem] lg:leading-[3rem] leading-[2.5rem]
 	           px-6 text-4xl xl:text-5xl arabic py-4"
-		class:playback-controls-expanded={playbackControlsExpanded}
 		use:touchWordSelection={{
 			start: handleWordMouseDown,
 			extend: handleWordMouseEnter,
@@ -696,7 +705,7 @@
 		}}
 		onmouseleave={stopWordDrag}
 	>
-		{#await selectedVerse() then verse}
+		{#await displayVerse then verse}
 			{#if verse}
 				{#each verse.words as word, index (`${index}-${word.arabic}`)}
 					{@const isSelected =
@@ -732,7 +741,14 @@
 						oncontextmenu={(event) => handleWordContextMenu(index, event)}
 						ondragstart={(event) => event.preventDefault()}
 					>
-						<p class="text-center w-full font-medium">{word.arabic}</p>
+						<p
+							dir="rtl"
+							lang="ar"
+							style:font-family={readingFont(reading)}
+							class="text-center w-full font-medium"
+						>
+							{word.arabic}
+						</p>
 						{#if subtitlesEditorState().showWordTranslation}
 							<p class="xl:text-sm text-xs text-thirdly mt-1 font-normal opacity-80">
 								{word.translation}
@@ -787,7 +803,7 @@
 		align-items: center;
 		transition: background-color 80ms;
 	}
-	.compact .word-button.word-selected {
+	.compact .word-button.word-selected:not(:where(.subtitles-workspace *)) {
 		border: 1px solid var(--accent-primary);
 		border-radius: 0.65rem;
 		padding: calc(0.2rem + 1px) calc(0.55rem + 1px);
@@ -807,9 +823,6 @@
 			padding-block: 0;
 			border-width: 1px;
 		}
-	}
-	.words-content.playback-controls-expanded {
-		padding-bottom: 9rem;
 	}
 
 	.word-selected {

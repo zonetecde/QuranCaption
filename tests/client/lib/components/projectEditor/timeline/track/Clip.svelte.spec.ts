@@ -20,7 +20,8 @@ import {
 	AssetClip,
 	CustomTextClip,
 	PredefinedSubtitleClip,
-	SubtitleClip
+	SubtitleClip,
+	markClipAsVerified
 } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { Duration } from '$lib/classes/timeline/Duration';
@@ -86,7 +87,7 @@ it.each([
 	[false, 'ai-low-confidence', 'review-band-low-confidence'],
 	[true, 'ai-coverage-gap', 'review-band-coverage']
 ] as const)(
-	'prioritizes coverage over confidence before and after a visit (gap: %s)',
+	'prioritizes coverage over confidence until an explicit review (gap: %s)',
 	async (gap, full, band) => {
 		globalState.settings = new Settings();
 		const clip = new SubtitleClip(100, 1600, 1, 1, 0, 1, 'Verse', [], true, false);
@@ -106,6 +107,9 @@ it.each([
 			expect(container.querySelector('.' + full)).toBeTruthy();
 			if (gap) expect(container.querySelector('.ai-low-confidence')).toBeNull();
 			globalState.getTimelineState.cursorPosition = 400;
+			await tick();
+			expect(clip.hasBeenVerified).toBe(false);
+			markClipAsVerified(clip);
 			await tick();
 			expect(clip.hasBeenVerified).toBe(true);
 			expect(container.querySelector('.' + band)).toBeTruthy();

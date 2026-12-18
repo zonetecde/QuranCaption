@@ -2,13 +2,19 @@
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { listen } from '@tauri-apps/api/event';
-	import LL from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import { localTimingLabels } from '$lib/i18n/localTiming';
+	import { invokeSegmentation } from '$lib/services/segmentation/operation';
 	import type { LocalSegmentationStatus } from '$lib/services/segmentation/types';
-	let { ready = $bindable(false) }: { ready?: boolean } = $props();
+	let { ready = $bindable(false), details = false }: { ready?: boolean; details?: boolean } =
+		$props();
 	const copy = $derived($LL.editor.recitationAI);
 	let status = $state<LocalSegmentationStatus>({ state: 'checking' });
 	let active = false;
 	let revision = 0;
+	let download = $state.raw<AbortController>();
+	let downloadSize = $state<number>();
+	const canDownload = $derived(['missing', 'retry', 'storage'].includes(status.state));
 
 	/** Diffuse uniquement l'état de la modale encore ouverte.
 	 * @param {LocalSegmentationStatus} value Diagnostic natif.
@@ -19,6 +25,15 @@
 		revision++;
 		status = value;
 		ready = value.state === 'ready';
+		if (details && ['missing', 'retry', 'storage'].includes(value.state)) {
+			const before = revision;
+			void invoke<number>('recitation_engine_download_size').then(
+				(size) => {
+					if (active && revision === before) downloadSize = size;
+				},
+				() => {}
+			);
+		}
 	}
 	/** Lit l'état initial ou reprend explicitement une installation interrompue.
 	 * @param {boolean} retry Demande de reprise.
@@ -28,7 +43,13 @@
 		try {
 			if (retry) {
 				update({ state: 'checking' });
-				await invoke('prepare_recitation_engine');
+				const controller = new AbortController();
+				download = controller;
+				try {
+					await invokeSegmentation('prepare_recitation_engine', controller.signal);
+				} finally {
+					download = undefined;
+				}
 				if (!active) return;
 			}
 			const before = revision;
@@ -50,6 +71,7 @@
 		);
 		return () => {
 			active = false;
+			download?.abort();
 			void off.then(
 				(fn) => fn(),
 				() => {}
@@ -62,11 +84,32 @@
 	{#if status.state === 'ready'}<p class="text-teal-400">✓ {$LL.editor.readyToUse()}</p>
 	{:else if status.state === 'downloading'}
 		<p>{copy.prepare()} · {status.progress}%</p>
-		<progress class="w-full" value={status.progress} max="100"></progress>
+		<progress class="w-full" aria-label={copy.prepare()} value={status.progress} max="100"
+		></progress>
+		{#if download}
+			<button class="btn" type="button" onclick={() => download?.abort()}
+				>{$LL.common.cancel()}</button
+			>
+		{/if}
 	{:else}
 		<p>{copy[status.state]()}</p>
-		{#if ['missing', 'retry', 'storage'].includes(status.state)}
-			<button class="btn" onclick={() => refresh(true)}>{$LL.editor.retrySegmentation()}</button>
+		{#if canDownload && !download}
+			{#if downloadSize !== undefined}
+				<p>
+					{$localTimingLabels.localTimingData({
+						size: new Intl.NumberFormat($locale, {
+							style: 'unit',
+							unit: 'megabyte',
+							maximumFractionDigits: 1
+						}).format(downloadSize / 1000000)
+					})}
+				</p>
+			{/if}
+			<button class="btn" type="button" onclick={() => refresh(true)}
+				>{status.state === 'missing'
+					? $LL.common.download()
+					: $LL.editor.retrySegmentation()}</button
+			>
 		{/if}
 	{/if}
 </div>

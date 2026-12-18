@@ -1,7 +1,6 @@
 import type { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 
 /** Seuil (ms) de déplacement de bord en dessous duquel un drag-resize ne déclenche pas de re-MFA. */
-export const AUTO_REALIGN_DRAG_THRESHOLD_MS = 200;
 /** Délai (ms) après relâchement de la souris avant de lancer le re-MFA automatique (debounce). */
 export const AUTO_REALIGN_DEBOUNCE_MS = 300;
 /**

@@ -5,6 +5,7 @@
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
 	import SubtitlesEditorSettings from './SubtitlesEditorSettings.svelte';
 	import SubtitlesList from './SubtitlesList.svelte';
+	import WordTimings from '../subtitlesEditor/WordTimings.svelte';
 	import SubtitlesWorkspace from './SubtitlesWorkspace.svelte';
 	import {
 		PROJECT_EDITOR_PANEL_WIDTHS,
@@ -40,107 +41,111 @@
 	</button>
 {/snippet}
 
-<div
-	class:compact
-	class:landscape
-	style:--split={split / 100}
-	class="flex-grow w-full max-w-full flex flex-col overflow-hidden h-full min-h-0"
->
-	<div class="panels flex min-h-0 flex-1 overflow-hidden">
-		<section
-			class="side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
-			class:resting={compact && panel !== 'settings'}
-			style={`width: ${layout.subtitlesEditorLeftPanelWidth}px;`}
-		>
-			{#if compact && panel === 'settings' && !fullscreen}{@render panelHeader(
-					$LL.settings.settings()
-				)}{/if}
-			<SubtitlesEditorSettings onPick={closePanel} />
-		</section>
-		{#if !compact}<DiviseurRedimensionnable
-				orientation="vertical"
-				bind:value={layout.subtitlesEditorLeftPanelWidth}
-				min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.min}
-				max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.max}
-				dataTestId="subtitles-left-panel-resizer"
-			/>
-		{/if}
-		<section
-			class="work-area flex-1 min-w-0 flex flex-col min-h-0 bg-primary"
-			inert={compact && (panel !== null || fullscreen)}
-		>
-			<SubtitlesWorkspace onPanel={(value) => (panel = value)} />
-			{#if compact}
-				<DiviseurRedimensionnable
-					orientation={landscape ? 'vertical' : 'horizontal'}
-					bind:value={layout[splitKey]}
-					displayedValue={split}
-					min={42}
-					max={75}
-					unit="percent"
-					dataTestId="subtitles-words-resizer"
-				/>
-			{:else}
-				<DiviseurRedimensionnable
-					orientation="horizontal"
-					bind:value={layout.upperSectionHeight}
-					min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
-					max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
-					unit="percent"
+{#if globalState.shared.wbwEdit.active && !globalState.shared.quickTimelineEditor.active}
+	<WordTimings />
+{:else}
+	<div
+		class:compact
+		class:landscape
+		style:--split={split / 100}
+		class="flex-grow w-full max-w-full flex flex-col overflow-hidden h-full min-h-0"
+	>
+		<div class="panels flex min-h-0 flex-1 overflow-hidden">
+			<section
+				class="side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
+				class:resting={compact && panel !== 'settings'}
+				style={`width: ${layout.subtitlesEditorLeftPanelWidth}px;`}
+			>
+				{#if compact && panel === 'settings' && !fullscreen}{@render panelHeader(
+						$LL.settings.settings()
+					)}{/if}
+				<SubtitlesEditorSettings onPick={closePanel} />
+			</section>
+			{#if !compact}<DiviseurRedimensionnable
+					orientation="vertical"
+					bind:value={layout.subtitlesEditorLeftPanelWidth}
+					min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.min}
+					max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.max}
+					dataTestId="subtitles-left-panel-resizer"
 				/>
 			{/if}
-			<Timeline />
-		</section>
-		{#if !compact}<DiviseurRedimensionnable
-				orientation="vertical"
-				bind:value={layout.subtitlesEditorRightPanelWidth}
-				min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.min}
-				max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.max}
-				reverse
-				dataTestId="subtitles-right-panel-resizer"
-			/>{/if}
-		<section
-			class:resting={!showingList}
-			inert={!showingList}
-			class="side review flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex flex-col border border-color rounded-lg border-l-0 relative"
-			style={`width: ${layout.subtitlesEditorRightPanelWidth}px;`}
-		>
-			{#if compact && showingList && !fullscreen}{@render panelHeader(
-					$LL.editor.videoPreview() + ' · ' + $LL.editor.subtitles()
-				)}{/if}
-			<div
-				class="subtitles-preview relative shrink-0 overflow-hidden"
-				style={`height: ${layout.subtitlesEditorPreviewHeight}%;`}
+			<section
+				class="work-area flex-1 min-w-0 flex flex-col min-h-0 bg-primary"
+				inert={compact && (panel !== null || fullscreen)}
 			>
-				<VideoPreview showControls={compact && showingList} />
-				{#if !compact}
-					<button
-						class="flex items-center justify-center w-8 h-8 text-[var(--text-on-hover)] bg-accent/20 hover:bg-accent rounded-full transition-colors cursor-pointer duration-200 absolute top-2 end-2 z-20 border-2 border-color"
-						onclick={() => {
-							globalState.getVideoPreviewState.togglePlayPause();
-						}}
-					>
-						<span class="material-icons text-xl pt-0.25">
-							{globalState.getVideoPreviewState.isPlaying ? 'pause' : 'play_arrow'}
-						</span>
-					</button>{/if}
-			</div>
+				<SubtitlesWorkspace onPanel={(value) => (panel = value)} />
+				{#if compact}
+					<DiviseurRedimensionnable
+						orientation={landscape ? 'vertical' : 'horizontal'}
+						bind:value={layout[splitKey]}
+						displayedValue={split}
+						min={42}
+						max={75}
+						unit="percent"
+						dataTestId="subtitles-words-resizer"
+					/>
+				{:else}
+					<DiviseurRedimensionnable
+						orientation="horizontal"
+						bind:value={layout.upperSectionHeight}
+						min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
+						max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
+						unit="percent"
+					/>
+				{/if}
+				<Timeline />
+			</section>
+			{#if !compact}<DiviseurRedimensionnable
+					orientation="vertical"
+					bind:value={layout.subtitlesEditorRightPanelWidth}
+					min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.min}
+					max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.max}
+					reverse
+					dataTestId="subtitles-right-panel-resizer"
+				/>{/if}
+			<section
+				class:resting={!showingList}
+				inert={!showingList}
+				class="side review flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex flex-col border border-color rounded-lg border-l-0 relative"
+				style={`width: ${layout.subtitlesEditorRightPanelWidth}px;`}
+			>
+				{#if compact && showingList && !fullscreen}{@render panelHeader(
+						$LL.editor.videoPreview() + ' · ' + $LL.editor.subtitles()
+					)}{/if}
+				<div
+					class="subtitles-preview relative shrink-0 overflow-hidden"
+					style={`height: ${layout.subtitlesEditorPreviewHeight}%;`}
+				>
+					<VideoPreview showControls={compact && showingList} />
+					{#if !compact}
+						<button
+							class="flex items-center justify-center w-8 h-8 text-[var(--text-on-hover)] bg-accent/20 hover:bg-accent rounded-full transition-colors cursor-pointer duration-200 absolute top-2 end-2 z-20 border-2 border-color"
+							onclick={() => {
+								globalState.getVideoPreviewState.togglePlayPause();
+							}}
+						>
+							<span class="material-icons text-xl pt-0.25">
+								{globalState.getVideoPreviewState.isPlaying ? 'pause' : 'play_arrow'}
+							</span>
+						</button>{/if}
+				</div>
 
-			<DiviseurRedimensionnable
-				orientation="horizontal"
-				bind:value={layout.subtitlesEditorPreviewHeight}
-				min={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.min}
-				max={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.max}
-				unit="percent"
-				dataTestId="subtitles-preview-resizer"
-			/>
+				<DiviseurRedimensionnable
+					orientation="horizontal"
+					bind:value={layout.subtitlesEditorPreviewHeight}
+					min={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.min}
+					max={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.max}
+					unit="percent"
+					dataTestId="subtitles-preview-resizer"
+				/>
 
-			<div class="flex-1 min-h-0 overflow-hidden z-15">
-				<SubtitlesList onPick={closePanel} />
-			</div>
-		</section>
+				<div class="flex-1 min-h-0 overflow-hidden z-15">
+					<SubtitlesList onPick={closePanel} />
+				</div>
+			</section>
+		</div>
 	</div>
-</div>
+{/if}
 
 <style>
 	.compact .panels {

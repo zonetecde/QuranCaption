@@ -102,14 +102,36 @@ pub(super) fn asset(path: &str) -> Result<Vec<u8>, String> {
     {
         return Ok(asset.bytes);
     }
-    #[cfg(any(test, debug_assertions))]
+    // En développement Android, Vite sert les polices à la WebView mais le lecteur
+    // natif ne peut pas ouvrir le répertoire static de la machine de développement.
+    #[cfg(all(debug_assertions, target_os = "android"))]
+    {
+        macro_rules! debug_fonts {
+            ($($name:literal),+ $(,)?) => {
+                match path {
+                    $($name => Ok(include_bytes!(concat!("../../../static/", $name)).to_vec()),)+
+                    _ => Err(format!("asset: {path}")),
+                }
+            };
+        }
+        return debug_fonts!(
+            "Hafs.ttf", "Surahs.ttf", "Surahs2.ttf", "ScheherazadeNew-Regular.ttf",
+            "IndoPak.ttf", "Basmalah-1-to-122.ttf", "Elgharib-istieadha.ttf",
+            "reciters/reciters.ttf", "speakers/speakers.ttf",
+            "QPC1/fonts/QPC1BSML.ttf", "QPC2/fonts/QPC2BSML.ttf",
+            "fonts/zain/Zain-ExtraLight.ttf", "fonts/zain/Zain-Light.ttf",
+            "fonts/zain/Zain-Regular.ttf", "fonts/zain/Zain-Bold.ttf",
+            "fonts/zain/Zain-ExtraBold.ttf", "fonts/zain/Zain-Black.ttf",
+        );
+    }
+    #[cfg(all(any(test, debug_assertions), not(target_os = "android")))]
     return fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../static")
             .join(path),
     )
     .map_err(err);
-    #[cfg(not(any(test, debug_assertions)))]
+    #[cfg(all(not(debug_assertions), any(not(test), target_os = "android")))]
     Err(format!("asset: {path}"))
 }
 

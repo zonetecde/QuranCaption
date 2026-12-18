@@ -122,6 +122,20 @@ Le moteur Hafs est compilé depuis la révision Rust fixée dans
 MSVC, limite le JSON de l’ABI C et permet l’arrêt entre deux appels d’inférence. Aucun environnement
 Rust ou Python n’est requis chez l’utilisateur.
 
+Le correctif [word-alignment.patch](../scripts/qrtt/word-alignment.patch) ajoute un alignement CTC
+contraint aux références fournies par le sous-titre. Le mixeur rend uniquement sa fenêtre temporelle
+avec les pistes audibles, les décalages et les fondus de l’éditeur. Le moteur réutilise Zipformer,
+le vocabulaire et les références Hafs, puis raffine les frontières avec le même traitement
+acoustique que la segmentation complète. Il rejette une séquence incomplète ou insuffisamment
+reconnue. L’éditeur envoie ses bornes et les références des mots. Les temps reçus sont relatifs au
+début de la fenêtre. Aucun audio ne quitte l’appareil.
+
+Sur ordinateur, le travailleur conserve la session ONNX entre deux appels et se ferme après 90 s
+d’inactivité. Android conserve une session dans le module de récitation pendant 60 s. Une seule
+demande est traitée à la fois et l’annulation interrompt le travail natif. L’alignement ciblé
+requiert une mise à jour des binaires QRTT. Les modèles et références vérifiés déjà présents sont
+réutilisés.
+
 Le manifeste embarqué [qrtt.json](../src-tauri/src/segmentation/qrtt.json) fixe les noms, tailles et
 SHA-256 des fichiers de
 [quran-resources](https://github.com/zonetecde/QuranCaption/releases/tag/quran-resources). Au

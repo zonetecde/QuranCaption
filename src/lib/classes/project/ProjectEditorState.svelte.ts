@@ -157,6 +157,8 @@ export class VideoPreviewState extends SerializableBase {
 	togglePlayPause: () => void = () => {};
 	// Une commande explicite permet de réécouter deux fois le même passage.
 	playFrom: (positionMs: number) => void = () => {};
+	pauseAt: (positionMs: number) => void = () => {};
+	playRange: (startMs: number, endMs: number) => void = () => {};
 	// Activation temporaire pendant la saisie dans le compositeur de transcription.
 	setTemporaryPlaybackSpeed: (enabled: boolean) => void = () => {};
 
@@ -165,6 +167,9 @@ export class VideoPreviewState extends SerializableBase {
 }
 
 export class SubtitlesEditorState extends SerializableBase {
+	workflowChosen = $state(false);
+	showListTranslations = $state(false);
+
 	// Indique la sourate actuellement sélectionnée dans l'éditeur de sous-titres
 	selectedSurah: number = $state(1);
 

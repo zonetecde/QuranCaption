@@ -1,3 +1,4 @@
+import type { Project } from '$lib/classes/project/Project';
 import { type Component, mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import Confirm from './Confirm.svelte';
@@ -21,6 +22,8 @@ type YouTubePublicationUpdate = {
 type AudioEffectId = 'denoise' | 'clarity' | 'echo' | 'reverb';
 
 export default class ModalManager {
+	private static wordTimingSetupOpen = false;
+
 	/**
 	 * Charge à la demande les outils de la piste de discours et conserve leur projet d'origine.
 	 * @param {() => Promise<{default: Component<{close: () => void}>}>} load Chargement de l'outil.
@@ -50,6 +53,40 @@ export default class ModalManager {
 				}
 			});
 		});
+	}
+
+	/**
+	 * Ouvre la configuration du modèle depuis le passage ou le raccourci de la timeline.
+	 * @param {Project} project Projet d'origine.
+	 * @returns {Promise<void>} Résolution à la fermeture de la feuille.
+	 */
+	static async localWordTimingSetup(project: Project): Promise<void> {
+		if (this.wordTimingSetupOpen) return;
+		this.wordTimingSetupOpen = true;
+		try {
+			const { default: Setup } = await import(
+				'../projectEditor/tabs/subtitlesEditor/LocalWordTimingSetup.svelte'
+			);
+			const container = document.createElement('div');
+			container.className = 'modal-wrapper';
+			document.body.appendChild(container);
+			await new Promise<void>((resolve) => {
+				const dialog = mount(Setup, {
+					target: container,
+					props: {
+						project,
+						/** @returns {void} Nettoie aussi le téléchargement éventuel. */
+						close: () => {
+							void unmount(dialog);
+							container.remove();
+							resolve();
+						}
+					}
+				});
+			});
+		} finally {
+			this.wordTimingSetupOpen = false;
+		}
 	}
 
 	/** Ouvre la transcription audio. @returns {Promise<void>} Résolution après fermeture. */

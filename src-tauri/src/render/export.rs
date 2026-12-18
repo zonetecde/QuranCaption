@@ -547,23 +547,94 @@ fn inspector_export() {
 pub(crate) fn segmentation_mix(
     plan: serde_json::Value,
     cancel: Arc<AtomicBool>,
+    excerpt: Option<(f64, f64)>,
 ) -> Result<Temp, String> {
     let mut media: media::ProjectMedia = serde_json::from_value(plan).map_err(err)?;
     media.resolve(false)?;
-    let end = media.audios.iter().map(|c| c.end).fold(0., f64::max);
+    let (start, end) = excerpt.unwrap_or_else(|| {
+        (
+            0.,
+            media
+                .audios
+                .iter()
+                .map(|c| c.end * 1000.)
+                .fold(0., f64::max),
+        )
+    });
+    let range = Range { start, end };
+    let duration = range.duration_us();
     let path = crate::utils::temp_file::unique_temp_path("qc-mix", "f32le")?;
     audio::mix(
         path,
         &media,
-        &[Range {
-            start: 0.,
-            end: end * 1000.,
-        }],
-        time::from_seconds(end),
+        &[range],
+        duration,
         &Job {
             cancel,
             ..Job::default()
         },
     )?
     .ok_or_else(|| "No audible clips".into())
+}
+
+/// Une coupe de segmentation suit les mêmes gains, décalages et trous que le mix complet.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite FFmpeg"]
+fn segmentation_mix_excerpt_preserves_clip_timing() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source.wav");
+    let (mut pipe, mut stdout) = platform::Pipe::reader(
+        [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=48000:duration=2",
+            "-ac",
+            "2",
+            "-f",
+            "wav",
+            "pipe:1",
+        ]
+        .map(String::from)
+        .to_vec(),
+    )
+    .unwrap();
+    let mut wav = Vec::new();
+    stdout.read_to_end(&mut wav).unwrap();
+    pipe.finish().unwrap();
+    std::fs::write(&source, wav).unwrap();
+
+    let plan = json!({
+        "fps": 30, "duration": 3, "videos": [],
+        "audios": [{
+            "id": 1, "path": source, "start": 1, "end": 2.5, "offset": 0.1,
+            "image": false, "repeat": false,
+            "appearance": {"volume": 80, "balance": -15, "fadeIn": 300, "fadeOut": 500}
+        }]
+    });
+    let full = segmentation_mix(plan.clone(), Arc::new(AtomicBool::new(false)), None).unwrap();
+    let cut = segmentation_mix(
+        plan,
+        Arc::new(AtomicBool::new(false)),
+        Some((750.0, 2250.0)),
+    )
+    .unwrap();
+    let full = std::fs::read(&full.0).unwrap();
+    let cut = std::fs::read(&cut.0).unwrap();
+    let bytes_per_ms = 48 * 8;
+    let range = &full[750 * bytes_per_ms..2250 * bytes_per_ms];
+    assert_eq!(cut.len(), range.len());
+    assert!(cut[..250 * bytes_per_ms].iter().all(|byte| *byte == 0));
+    assert!(cut[300 * bytes_per_ms..600 * bytes_per_ms]
+        .iter()
+        .any(|byte| *byte != 0));
+    for (a, b) in cut.chunks_exact(4).zip(range.chunks_exact(4)) {
+        let a = f32::from_le_bytes(a.try_into().unwrap());
+        let b = f32::from_le_bytes(b.try_into().unwrap());
+        assert!((a - b).abs() < 1e-6);
+    }
 }

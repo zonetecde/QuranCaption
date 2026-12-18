@@ -101,7 +101,7 @@ test.each([
 	await expect.element(view.getByText(text, { exact: false })).toBeVisible();
 	const start = view.getByRole('button', { name: 'Start Segmentation' });
 	await expect.element(start).toBeDisabled();
-	const action = view.getByRole('button', { name: 'Retry' });
+	const action = view.getByRole('button', { name: state === 'missing' ? 'Download' : 'Retry' });
 	if (retry) {
 		await action.click();
 		await expect.element(start).toBeEnabled();

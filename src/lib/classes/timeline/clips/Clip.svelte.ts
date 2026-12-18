@@ -167,6 +167,7 @@ export class AssetClip extends Clip {
 export class ClipWithTranslation<
 	T extends Translation | SpeechTranslation = Translation | SpeechTranslation
 > extends Clip {
+	bookmarked = $state(false);
 	hasBeenVerified: boolean = $state(false);
 	translations: Record<string, T> = $state({});
 	#text = $state('');
@@ -868,6 +869,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		clonedClip.needsWbwTimestampReview = this.needsWbwTimestampReview;
 		clonedClip.needsReview = this.needsReview;
 		clonedClip.needsCoverageReview = this.needsCoverageReview;
+		clonedClip.bookmarked = this.bookmarked;
 		clonedClip.hasBeenVerified = this.hasBeenVerified;
 		clonedClip.comeFromIA = this.comeFromIA;
 		clonedClip.confidence = this.confidence;

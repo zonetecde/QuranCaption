@@ -1,24 +1,15 @@
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
 import { getProjectSession, projectOf, editorSignal } from '$lib/editor/session/projectSession';
 import { SvelteMap } from 'svelte/reactivity';
 
-import { computeWbwTimestampsForClips } from './review';
+import { computeWbwTimestampsForClips, wordTimingKey } from './review';
+import { supportsLocalWordTiming } from './local-word-timing';
 import { AUTO_REALIGN_DEBOUNCE_MS, AUTO_REALIGN_TIMEOUT_MS } from './types';
 
-/**
- * Re-alignement WBW automatique et « abstrait » déclenché par les éditions de sous-titres.
- *
- * Quand l'utilisateur redimensionne un clip (au-delà d'un seuil) ou change sa plage de mots,
- * les timestamps WBW deviennent approximatifs (ou sont effacés). On relance ici MFA en arrière-plan
- * sur les seuls segments touchés (références et bornes dans la session Cloud), avec un debounce, une coalescence
- * des groupes qui se chevauchent, et une sémantique « dernier gagne » par clip. Un statut réactif
- * par clip pilote l'animation de la barre de mots. En cas d'échec MFA : repli silencieux sur le
- * comportement actuel (aucun toast, le clip garde son état post-édition).
- */
-
 export type AutoRealignStatus = 'idle' | 'computing';
-export type AutoRealignReason = 'drag' | 'text' | 'shortcut';
+export type AutoRealignReason = 'drag' | 'text' | 'shortcut' | 'history';
 
 /** Un identifiant de clip peut être réutilisé après réouverture d'un projet. */
 const generations = new SvelteMap<SubtitleClip, symbol>();
@@ -28,10 +19,80 @@ type PendingGroup = {
 	project: Project;
 	timer: ReturnType<typeof setTimeout>;
 	clips: Set<SubtitleClip>;
+	keys: Map<SubtitleClip, string>;
+	allowLocal: () => boolean;
 	generation: symbol;
 	isCurrent: () => boolean;
 };
 const pendingGroups = new Set<PendingGroup>();
+const beforeEdit = new WeakMap<Project, Map<SubtitleClip, string>>();
+
+const localPreferences = new WeakMap<Project, boolean>();
+
+/**
+ * Actualise le réglage pour les tâches automatiques encore en attente.
+ * @param {Project} project Projet d'origine.
+ * @param {boolean} enabled État de la préférence.
+ * @returns {void} Utilisé avant d'écrire les timings dans la piste.
+ */
+export function setLocalWordTimingPreference(project: Project, enabled: boolean): void {
+	localPreferences.set(project, enabled);
+}
+
+/**
+ * Suit les changements de texte ou de temps à la sortie des commandes de l'éditeur.
+ * @param {Project} project Document de la commande.
+ * @param {'begin'|'commit'|'restore'} event Phase de la commande.
+ * @param {boolean} autoTimeLocally Préférence de recalage automatique hors ligne.
+ * @returns {void} Programme uniquement les sous-titres effectivement modifiés.
+ */
+export function handleWordTimingHistory(
+	project: Project,
+	event: 'begin' | 'commit' | 'restore',
+	autoTimeLocally = false
+): void {
+	if (project.kind !== 'recitation') return;
+	setLocalWordTimingPreference(project, autoTimeLocally);
+	if (event === 'restore') {
+		beforeEdit.delete(project);
+		for (const group of pendingGroups) {
+			if (group.project !== project) continue;
+			cancelWbwRealign([...group.clips]);
+		}
+		return;
+	}
+
+	const { source, audioId } = project.content.segmentationContext;
+	if (!(source === 'api' && audioId) && !(autoTimeLocally && supportsLocalWordTiming(project)))
+		return;
+	const track = project.content.timeline.tracks.find((track) => track.type === TrackType.Subtitle);
+	if (!track) return;
+	if (event === 'begin') {
+		beforeEdit.set(
+			project,
+			new Map(
+				track.clips
+					.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
+					.map((clip) => [clip, wordTimingKey(clip)])
+			)
+		);
+		return;
+	}
+	const before = beforeEdit.get(project);
+	beforeEdit.delete(project);
+	if (!before || track.locked) return;
+	const changed = track.clips.filter((clip): clip is SubtitleClip => {
+		if (!(clip instanceof SubtitleClip) || clip.wbwTimestampsManuallyEdited) return false;
+		const prior = before.get(clip);
+		if (
+			prior === undefined &&
+			(clip.comeFromIA || (clip.alignmentMetadata?.words.length && !clip.needsWbwTimestampReview))
+		)
+			return false;
+		return prior !== wordTimingKey(clip);
+	});
+	if (changed.length) scheduleWbwRealign(changed, { reason: 'history' });
+}
 
 /**
  * Retourne le statut de re-alignement courant d'un clip.
@@ -74,10 +135,7 @@ function resolveLiveClips(project: Project, candidates: Set<SubtitleClip>): Subt
 		.getRecitationTrack()
 		.clips.filter(
 			(clip): clip is SubtitleClip =>
-				clip instanceof SubtitleClip &&
-				candidates.has(clip) &&
-				!clip.wbwTimestampsManuallyEdited &&
-				clip.alignmentMetadata?.source !== 'local'
+				clip instanceof SubtitleClip && candidates.has(clip) && !clip.wbwTimestampsManuallyEdited
 		);
 }
 
@@ -107,33 +165,35 @@ export function scheduleWbwRealign(
 	clips: SubtitleClip[],
 	opts: { reason: AutoRealignReason }
 ): void {
-	void opts.reason; // Conservé pour un éventuel réglage par origine ; même comportement aujourd'hui.
-
 	const project = clips.length ? projectOf(clips[0]) : undefined;
-	// Un ajustement de bord ne vaut pas consentement à un envoi après une segmentation locale.
-	if (
-		!project ||
-		project.kind !== 'recitation' ||
-		project.content.segmentationContext.source === 'local'
-	)
-		return;
-	const eligible = new Set(resolveLiveClips(project, new Set(clips)));
-	if (
-		!eligible.size ||
-		!project.content.segmentationContext.audioId ||
-		project.content.segmentationContext.source !== 'api'
-	)
-		return;
-
+	if (project?.kind !== 'recitation') return;
+	const { source, audioId } = project.content.segmentationContext;
+	const cloud = source === 'api' && !!audioId;
+	const allowLocal = opts.reason === 'shortcut' || localPreferences.get(project) === true;
+	const eligible = new Set(
+		resolveLiveClips(project, new Set(clips)).filter(
+			(clip) =>
+				(cloud && clip.alignmentMetadata?.source !== 'local') ||
+				(allowLocal && supportsLocalWordTiming(project))
+		)
+	);
+	if (!eligible.size) return;
 	// Un groupe périmé ne doit pas transmettre ses voisins à une nouvelle demande.
 	for (const pending of pendingGroups) {
 		const valid = pending.isCurrent();
-		if (valid && ![...pending.clips].some((clip) => eligible.has(clip))) continue;
+		if (
+			valid &&
+			(pending.project !== project || ![...pending.clips].some((clip) => eligible.has(clip)))
+		)
+			continue;
 		pending.controller.abort();
 		clearTimeout(pending.timer);
 		pendingGroups.delete(pending);
 		clearStatusIfUnchanged(pending);
-		if (valid) for (const clip of pending.clips) eligible.add(clip);
+		if (valid)
+			for (const clip of pending.clips) {
+				if (pending.keys.get(clip) === wordTimingKey(clip)) eligible.add(clip);
+			}
 	}
 
 	// La commande appelante est parfois encore ouverte. Son commit conserve le compteur
@@ -148,14 +208,14 @@ export function scheduleWbwRealign(
 		project,
 		clips: eligible,
 		generation,
+		keys: new Map([...eligible].map((clip) => [clip, wordTimingKey(clip)])),
+		/** @returns {boolean} Préférence actuelle du recalage local. */
+		allowLocal: () => opts.reason === 'shortcut' || localPreferences.get(project) === true,
 		/** @returns {boolean} Session et document inchangés depuis la planification. */
-		isCurrent: () => !signal?.aborted && history.mutation === mutation,
+		isCurrent: () =>
+			!signal?.aborted && (opts.reason === 'history' || history.mutation === mutation),
 		timer: setTimeout(() => {
-			if (
-				!group.isCurrent() ||
-				history.inTransaction ||
-				project.content.segmentationContext.source === 'local'
-			) {
+			if (!group.isCurrent() || history.inTransaction) {
 				clearStatusIfUnchanged(group);
 				return;
 			}
@@ -172,7 +232,9 @@ export function scheduleWbwRealign(
  * @returns {Promise<void>}
  */
 async function runRealign(group: PendingGroup): Promise<void> {
-	const clips = resolveLiveClips(group.project, group.clips);
+	const clips = resolveLiveClips(group.project, group.clips).filter(
+		(clip) => group.keys.get(clip) === wordTimingKey(clip)
+	);
 	if (clips.length === 0) {
 		clearStatusIfUnchanged(group);
 		return;
@@ -197,6 +259,7 @@ async function runRealign(group: PendingGroup): Promise<void> {
 		await Promise.race([
 			computeWbwTimestampsForClips(clips, {
 				signal: controller.signal,
+				allowLocal: group.allowLocal,
 				// « Dernier gagne » par clip : on n'écrit pas un clip réédité depuis le début du passage.
 				shouldCommit: (clip) =>
 					running && clip instanceof SubtitleClip && generations.get(clip) === group.generation

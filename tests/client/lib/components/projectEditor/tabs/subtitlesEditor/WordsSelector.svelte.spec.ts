@@ -4,6 +4,8 @@ import { tick } from 'svelte';
 
 import { globalState } from '$lib/runes/globalState.svelte';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import RiwayahProvider from '$lib/services/quran/RiwayahProvider';
+import { readingFont, verseForReading } from '$lib/components/projectEditor/selection/reading';
 import WordsSelector from '$lib/components/projectEditor/selection/WordsSelector.svelte';
 import {
 	resetSubtitlesEditorProjectFixture,
@@ -175,6 +177,28 @@ describe('WordsSelector', () => {
 		vi.restoreAllMocks();
 		resetSubtitlesEditorProjectFixture();
 		shortcutMock.reset();
+	});
+
+	test('uses the project reading and preserves the shared Hafs verse when switching back', async () => {
+		setupSubtitlesEditorProjectFixture({ quranSurahs: punctuationQuranFixture });
+		const prefetch = vi.spyOn(RiwayahProvider, 'prefetch').mockResolvedValue();
+		const slice = vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue({
+			text: 'W1',
+			words: ['W1'],
+			sourceWordIndexes: [[0]],
+			suffix: '',
+			targetAyahs: [1],
+			relation: 'same'
+		});
+		const warsh = await verseForReading(1, 1, 'Warsh');
+		expect(prefetch).toHaveBeenCalledWith('Warsh');
+		expect(slice).toHaveBeenCalledWith('Warsh', 1, 1, 0, 0, false);
+		expect(readingFont('Warsh')).toBe('warsh10');
+		expect(warsh?.words[0]).toMatchObject({ arabic: 'W1', translation: 'tt-P0' });
+		const hafs = await verseForReading(1, 1, 'Hafs');
+		expect(prefetch).toHaveBeenCalledOnce();
+		expect(readingFont('Hafs')).toBe('Hafs');
+		expect(hafs?.words[0].arabic).toBe('P0 ۛ');
 	});
 
 	test('renders the current verse, selection classes, translations and transliterations', async () => {

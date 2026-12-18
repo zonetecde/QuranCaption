@@ -22,8 +22,7 @@
 		PredefinedSubtitleClip,
 		SubtitleClip,
 		canonicalizePredefinedSubtitleType,
-		getClipPrimaryReviewIssueCategory,
-		markClipAsVerified
+		getClipPrimaryReviewIssueCategory
 	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { type Track, SubtitleTrack } from '$lib/classes/timeline/tracks';
@@ -32,11 +31,7 @@
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import { flushSync, type Snippet } from 'svelte';
 	import { isWbwTimestampClip } from '$lib/services/segmentation/review';
-	import {
-		scheduleWbwRealign,
-		getAutoRealignStatus
-	} from '$lib/services/segmentation/auto-realign.svelte';
-	import { AUTO_REALIGN_DRAG_THRESHOLD_MS } from '$lib/services/segmentation/types';
+	import { getAutoRealignStatus } from '$lib/services/segmentation/auto-realign.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 	import {
@@ -239,12 +234,6 @@
 					clip.markAsManualEdit();
 					return;
 				}
-				if (transfer || moved <= AUTO_REALIGN_DRAG_THRESHOLD_MS) return;
-				const pair = left ? [neighbor, clip] : [clip, neighbor];
-				scheduleWbwRealign(
-					pair.filter((item): item is SubtitleClip => item instanceof SubtitleClip),
-					{ reason: 'drag' }
-				);
 			}
 		});
 	}
@@ -283,8 +272,6 @@
 			globalState.getTimelineState.wasCursorDragged = false;
 			return;
 		}
-
-		if (globalState.shared.guidedReviewId === null) markClipAsVerified(clip);
 
 		const currentTab = globalState.currentProject!.projectEditorState.currentTab;
 		if (currentTab === ProjectEditorTabs.SubtitlesEditor) {
@@ -369,6 +356,10 @@
 		oncontextmenu={showMenu}
 		onclick={handleClipClick}
 	>
+		{#if clip.bookmarked}<span
+				class="absolute bottom-0.5 right-2 z-10 material-icons-outlined text-xs! pointer-events-none"
+				>flag</span
+			>{/if}
 		{#if clip.audioClipId != null}<span
 				class="absolute bottom-0.5 left-2 z-10 material-icons-outlined text-xs! pointer-events-none"
 				>link</span

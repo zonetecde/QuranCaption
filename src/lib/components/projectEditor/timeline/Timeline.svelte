@@ -81,6 +81,7 @@
 	} from './timelineTransitions.svelte';
 
 	let {
+		subtitleActions,
 		transitionsEnabled = false,
 		showTextTrack = false,
 		holdMedia,
@@ -89,6 +90,7 @@
 		openLibrary,
 		openInspector
 	}: {
+		subtitleActions?: import('svelte').Snippet;
 		transitionsEnabled?: boolean;
 		showTextTrack?: boolean;
 		holdMedia?: (down: PointerEvent, start: () => void) => void;
@@ -640,17 +642,13 @@
 		visibleRangeEndMs = range.last;
 	});
 
-	let lastCursor: number | undefined;
 	$effect(() => {
-		const cursorPosition = timelineState().cursorPosition;
-		const moved = lastCursor !== undefined && lastCursor !== cursorPosition;
-		lastCursor = cursorPosition;
-		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(cursorPosition);
-
+		// Une écoute ou un déplacement ne constitue pas une validation de la récitation.
+		if (globalState.currentProject?.kind === 'recitation') return;
+		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(
+			timelineState().cursorPosition
+		);
 		if (
-			// Les déplacements du guide et de sa boucle ne valident aucun motif.
-			(globalState.currentProject?.kind === 'recitation' &&
-				(!moved || globalState.shared.guidedReviewId !== null)) ||
 			globalState.getSubtitleTrack.locked ||
 			!(isTimedSubtitle(clipUnderCursor) || clipUnderCursor instanceof PredefinedSubtitleClip)
 		) {
@@ -942,8 +940,25 @@
 		style:--timeline-header={headerWidth + 'px'}
 		onwheel={desktopShortcuts ? handleMouseWheelWheeling : undefined}
 	>
+		{#snippet navigation()}
+			<TimelineNavigation
+				{canCenter}
+				{selectionRange}
+				{openLibrary}
+				zoomControls={display.touchControls ? undefined : zoomControls}
+				bind:showWords
+				bind:showVerses
+				bind:pinned
+				bind:snap
+				{select}
+				center={() => scrollTimelineToCursor()}
+				{transitionsEnabled}
+			/>
+		{/snippet}
 		{#if display.touchControls}
 			<TimelineToolbar
+				{subtitleActions}
+				moreNavigation={subtitleActions ? navigation : undefined}
 				tracks={timelineTracksDiv}
 				{canCenter}
 				{selectionRange}
@@ -954,19 +969,7 @@
 				bind:snap>{@render zoomControls()}</TimelineToolbar
 			>
 		{/if}
-		<TimelineNavigation
-			{canCenter}
-			{selectionRange}
-			{openLibrary}
-			zoomControls={display.touchControls ? undefined : zoomControls}
-			bind:showWords
-			bind:showVerses
-			bind:pinned
-			bind:snap
-			{select}
-			center={() => scrollTimelineToCursor()}
-			{transitionsEnabled}
-		/>
+		{#if !subtitleActions}{@render navigation()}{/if}
 		<!-- Timeline Header -->
 		<div
 			class="timeline-ruler"

@@ -35,11 +35,21 @@ pub(crate) fn init<R: Runtime, C: DeserializeOwned>(
 pub struct AndroidMedia<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> AndroidMedia<R> {
-    /// Attend le module natif distribué par Google Play.
-    pub fn prepare_recitation(&self) -> Result<String> {
+    /// Vérifie ou installe le module natif distribué par Google Play.
+    pub fn prepare_recitation(&self, check_only: bool) -> Result<String> {
         #[derive(serde::Deserialize)]
-        struct Availability { state: String }
-        self.0.run_mobile_plugin::<Availability>("prepareRecitation", ()).map(|result|result.state).map_err(Into::into)
+        struct Availability {
+            state: String,
+        }
+        #[derive(serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct InstallMode {
+            check_only: bool,
+        }
+        self.0
+            .run_mobile_plugin::<Availability>("prepareRecitation", InstallMode { check_only })
+            .map(|result| result.state)
+            .map_err(Into::into)
     }
 
     /// Aligne le mixage sans exposer de commande réseau au module.
@@ -50,6 +60,24 @@ impl<R: Runtime> AndroidMedia<R> {
         struct Output { #[serde(rename="segmentsJson")] segments: String }
         self.0.run_mobile_plugin::<Output>("alignRecitation", Input{root,audio})
             .map(|r| r.segments).map_err(Into::into)
+    }
+
+    /// Vérifie la présence de l'ABI ciblée dans le module Android installé.
+    pub fn word_alignment_available(&self) -> Result<bool> {
+        #[derive(serde::Deserialize)]
+        struct Output { available: bool }
+        self.0.run_mobile_plugin::<Output>("wordAlignmentAvailable", ())
+            .map(|r| r.available).map_err(Into::into)
+    }
+
+    /// Aligne le passage sur les références fournies dans le JSON.
+    pub fn align_words(&self, root: &str, audio: &str, words: &str) -> Result<String> {
+        #[derive(serde::Serialize)]
+        struct Input<'a> { root: &'a str, audio: &'a str, words: &'a str }
+        #[derive(serde::Deserialize)]
+        struct Output { json: String }
+        self.0.run_mobile_plugin::<Output>("alignWords", Input { root, audio, words })
+            .map(|r| r.json).map_err(Into::into)
     }
 
     /// Applique le rectangle visible de la surface en pixels physiques.

@@ -103,6 +103,7 @@ pub(crate) fn merge_audio_clips_for_segmentation(
 pub(super) fn recitation_mix(
     plan: serde_json::Value,
     op: &super::operation::Operation,
+    excerpt: Option<(f64, f64)>,
 ) -> Result<TempFileGuard, String> {
     #[cfg(all(
         feature = "native-preview",
@@ -110,7 +111,7 @@ pub(super) fn recitation_mix(
     ))]
     {
         op.check()?;
-        let pcm = crate::render::export::segmentation_mix(plan, op.stop.clone())?;
+        let pcm = crate::render::export::segmentation_mix(plan, op.stop.clone(), excerpt)?;
         let wav = TempFileGuard(unique_temp_path("qc-recitation", "wav")?);
         let args = [
             "-y",

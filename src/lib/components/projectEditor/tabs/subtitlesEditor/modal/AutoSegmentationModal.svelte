@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { listen } from '@tauri-apps/api/event';
-	import { androidBackButton } from '$lib/platform/android/back';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import LocalEngineStatus from '$lib/components/LocalEngineStatus.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -179,7 +179,7 @@
 </script>
 
 <section
-	use:androidBackButton={back}
+	use:modalSheet={back}
 	class="panel bg-secondary text-primary border border-color shadow-2xl"
 	aria-label={$LL.editor.aiSegmentationHeading()}
 >

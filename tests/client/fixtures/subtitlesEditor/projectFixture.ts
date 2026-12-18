@@ -211,13 +211,16 @@ export function setupSubtitlesEditorProjectFixture(
 		projectEditorState,
 		content: {
 			timeline: new Timeline([subtitleTrack]),
+			segmentationContext: { source: null, audioId: null, alignedSegments: [] },
 			projectTranslation: {
 				addedTranslationEditions: [],
 				getPredefinedSubtitleTranslation: vi.fn(),
 				getTranslations: vi.fn().mockResolvedValue({})
 			},
 			videoStyle: {
-				getStylesOfTarget: vi.fn().mockReturnValue({ getEffectiveValue: vi.fn() }),
+				getStylesOfTarget: vi
+					.fn()
+					.mockReturnValue({ getEffectiveValue: vi.fn(), findStyle: vi.fn() }),
 				addCustomClip
 			}
 		},

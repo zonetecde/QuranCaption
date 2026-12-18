@@ -7,8 +7,33 @@ extern int qrtt_engine_set(void *, const char *, const char *);
 extern char *qrtt_run_file(void *, const char *);
 extern void qrtt_string_free(char *);
 extern void qrtt_engine_free(void *);
+extern void *qrtt_words_new(const char *);
+extern char *qrtt_words_run(void *, const char *, const char *);
+extern void qrtt_words_free(void *);
+
+/** Exerce deux passages successifs sur la même session du module. */
+static int test_words(const char *audio, const char *words) {
+  void *engine = qrtt_words_new(".");
+  if (!engine)
+    return 3;
+  for (int i = 0; i < 2; i++) {
+    char *result = qrtt_words_run(engine, audio, words);
+    if (!result) {
+      qrtt_words_free(engine);
+      return 4;
+    }
+    puts(result);
+    qrtt_string_free(result);
+  }
+  qrtt_words_free(engine);
+  return 0;
+}
 /** Test the Android C ABI against a local public audio file. */
 int main(int argc, char **argv) {
+  if (argc == 3)
+    return test_words(argv[1], argv[2]);
+  if (argc != 2)
+    return 1;
   struct timespec t, u;
   clock_gettime(CLOCK_MONOTONIC, &t);
   void *e = qrtt_engine_new(".", "hafs", 4, 1);

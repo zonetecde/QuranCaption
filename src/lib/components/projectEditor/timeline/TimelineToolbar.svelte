@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { supportsLocalWordTiming } from '$lib/services/segmentation/local-word-timing';
 	import {
 		splitSelection,
 		canPasteTimelineAsset,
@@ -34,9 +35,13 @@
 		mediaOpen,
 		openMedia,
 		openInspector,
+		subtitleActions,
+		moreNavigation,
 		children,
 		snap = $bindable()
 	}: {
+		subtitleActions?: Snippet;
+		moreNavigation?: Snippet;
 		children?: Snippet;
 		mediaOpen?: boolean;
 		openMedia?: (stock?: boolean) => void;
@@ -204,9 +209,10 @@
 					!subtitles.locked &&
 					current instanceof SubtitleClip &&
 					!current.wbwTimestampsManuallyEdited &&
-					current.alignmentMetadata?.source !== 'local' &&
-					context.source === 'api' &&
-					!!context.audioId
+					(supportsLocalWordTiming(project) ||
+						(current.alignmentMetadata?.source !== 'local' &&
+							context.source === 'api' &&
+							!!context.audioId))
 				);
 			}
 			case 'EDIT_TRANSLATION_AT_CURSOR':
@@ -464,6 +470,7 @@
 	class="timeline-toolbar flex items-center justify-between bg-secondary text-primary border-b border-color shrink-0"
 >
 	<div class="flex items-center flex-1 min-w-0 overflow-x-auto">
+		{@render subtitleActions?.()}
 		{#if openInspector}<button
 				class="media inspector-switch"
 				aria-label={$labels.inspector()}
@@ -487,12 +494,23 @@
 				><Icon name="Images" size={17} /></button
 			>
 		{/if}
-		<button
-			data-command="SPLIT_SELECTION"
-			disabled={!selectionRange || !canSplit(selectionRange, cursor)}
-			title={$LL.editor.splitAtCursor()}
-			onclick={() => splitSelection()}><Icon name="Scissors" size={16} /></button
-		>
+		{#if subtitleActions}
+			{@render tool(
+				'content_cut',
+				shortcuts.SPLIT_SUBTITLE(),
+				() => actions.handleSplitSubtitle(false),
+				false,
+				undefined,
+				'SPLIT_SUBTITLE'
+			)}
+		{:else}
+			<button
+				data-command="SPLIT_SELECTION"
+				disabled={!selectionRange || !canSplit(selectionRange, cursor)}
+				title={$LL.editor.splitAtCursor()}
+				onclick={() => splitSelection()}><Icon name="Scissors" size={16} /></button
+			>
+		{/if}
 		{#if mobileVideo}
 			{@render tool(
 				'call_split',
@@ -511,16 +529,16 @@
 			title={$labels.snap()}
 			onclick={() => (snap = !snap)}><Icon name="Magnet" /></button
 		>
-		{#if !mobileVideo}{@render tool(
+		{#if !mobileVideo && !subtitleActions}{@render tool(
 				'tune',
 				$LL.editor.quickActions(),
 				() => (open = true),
 				tools.transferWords
 			)}{/if}
 
-		{#if !mobileVideo}{@render extraTools()}{/if}
+		{#if !mobileVideo && !subtitleActions}{@render extraTools()}{/if}
 	</div>
-	{#if mobileVideo}
+	{#if mobileVideo || subtitleActions}
 		{@render tool(
 			'more_horiz',
 			$LL.editor.quickActions(),
@@ -554,7 +572,8 @@
 					onclick={() => (open = false)}>close</button
 				>
 			</header>
-			{#if mobileVideo}
+			{@render moreNavigation?.()}
+			{#if mobileVideo || subtitleActions}
 				<div class="extra-tools grid grid-cols-6 gap-2 px-4 pb-3">
 					{@render extraTools()}
 					{#if selected || openInspector}

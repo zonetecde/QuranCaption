@@ -29,7 +29,7 @@ fn align(
     plan: Value,
     op: super::operation::Operation,
 ) -> Result<Value, String> {
-    let audio = recitation_mix(plan, &op)?;
+    let audio = recitation_mix(plan, &op, None)?;
     op.check()?;
     #[cfg(target_os = "android")]
     let mut result: Value = {
@@ -96,4 +96,86 @@ fn align(
         }
     }
     Ok(result)
+}
+
+/// Vérifie que le module installé prend en charge les mots ciblés, sans lancer le modèle.
+#[tauri::command]
+pub async fn recitation_engine_word_alignment_available(app: tauri::AppHandle) -> bool {
+    if resources::recitation_engine_status() != resources::Status::Ready {
+        return false;
+    }
+    #[cfg(not(target_os = "android"))]
+    let Ok(root) = resources::installed(&app).await else {
+        return false;
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "android")]
+        {
+            use tauri_plugin_android_media::AndroidMediaExt;
+            app.android_media()
+                .word_alignment_available()
+                .unwrap_or(false)
+        }
+        #[cfg(not(target_os = "android"))]
+        super::word_worker::word_alignment_available(&root)
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// Aligne les mots Hafs attendus sur un seul passage issu du mixage du projet.
+#[tauri::command]
+pub async fn align_quran_words_local(
+    app: tauri::AppHandle,
+    plan: Value,
+    start_ms: f64,
+    end_ms: f64,
+    words: Vec<String>,
+    operation_id: Option<u32>,
+) -> Result<Value, String> {
+    if !start_ms.is_finite()
+        || !end_ms.is_finite()
+        || start_ms < 0.
+        || !(100.0..=90_000.0).contains(&(end_ms - start_ms))
+        || words.is_empty()
+        || words.len() > 160
+        || words.iter().any(|word| {
+            word.len() > 16
+                || word.split(':').count() != 3
+                || word.split(':').any(|part| part.parse::<u16>().is_err())
+        })
+    {
+        return Err("QRTT excerpt or word references".into());
+    }
+    static WORKER: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let op = super::operation::Operation::get(operation_id)?;
+    let _slot = op
+        .until_cancelled(async { WORKER.acquire().await.map_err(|error| error.to_string()) })
+        .await?;
+    let root = op.until_cancelled(resources::installed(&app)).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let audio = recitation_mix(plan, &op, Some((start_ms, end_ms)))?;
+        op.check()?;
+        #[cfg(target_os = "android")]
+        let result = {
+            use tauri_plugin_android_media::AndroidMediaExt;
+            *op.input.lock().unwrap() = Some(audio.0.clone());
+            op.check()?;
+            let result = app
+                .android_media()
+                .align_words(
+                    root.to_str().ok_or("UTF-8")?,
+                    audio.0.to_str().ok_or("UTF-8")?,
+                    &serde_json::to_string(&words).map_err(|error| error.to_string())?,
+                )
+                .map_err(|error| error.to_string())?;
+            serde_json::from_str::<Value>(&result).map_err(|error| error.to_string())?
+        };
+        #[cfg(not(target_os = "android"))]
+        let result = super::word_worker::align_words(&root, &audio.0, &words, &op)?;
+        op.check()?;
+        Ok(result)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }

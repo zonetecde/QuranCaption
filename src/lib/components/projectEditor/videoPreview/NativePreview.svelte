@@ -262,7 +262,7 @@
 	 * @param {number} us Instant présenté à l'appui, en microsecondes.
 	 * @returns {void}
 	 */
-	function pauseAt(us: number): void {
+	export function pauseAt(us: number): void {
 		if (!mounted) return;
 		const time = us / 1000;
 		const preview = globalState.getVideoPreviewState;
@@ -383,6 +383,24 @@
 		seeking = false;
 		void positionPlayer('seek', timelineMsToSeconds(positionMs));
 		if (!globalState.getVideoPreviewState.isPlaying) void send('toggle');
+	}
+
+	/**
+	 * Demande au lecteur natif de s'arrêter précisément à la fin d'un passage.
+	 * @param {number} startMs Début sur la timeline.
+	 * @param {number} endMs Fin sur la timeline.
+	 * @returns {void}
+	 */
+	export function playRange(startMs: number, endMs: number): void {
+		if (!mounted || endMs <= startMs) return;
+		clearTimeout(queued);
+		seekVersion++;
+		seeking = false;
+		playAfterHover = undefined;
+		transitionUi.hover = undefined;
+		void positionPlayer('seek', timelineMsToSeconds(startMs), {
+			auditionEnd: timelineMsToSeconds(endMs)
+		});
 	}
 
 	/** Bascule la lecture depuis la barre V3. @returns {void} */

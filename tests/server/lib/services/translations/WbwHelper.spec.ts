@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Quran, Surah, Verse, Word } from '$lib/classes/quran/Quran';
+import {
+	moveWordBoundary,
+	recordedTimings,
+	stampWordEnd
+} from '$lib/components/projectEditor/tabs/subtitlesEditor/manualTimings';
 import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 import { enrichSegmentationResponseWithWordTimestamps } from '$lib/services/segmentation/enrichment';
 
@@ -76,5 +81,46 @@ describe('WBW Arabic labels', () => {
 			{ location: '112:1:3', word: 'ٱللَّهُ', start: 0.4, end: 1 }
 		]);
 		expect(Quran.getVerse).toHaveBeenCalledOnce();
+	});
+});
+
+describe('manual timing draft', () => {
+	it('does not present placeholder words as measured, and keeps imported gaps', () => {
+		const words = verse.words.map((word, i) => ({
+			location: '112:1:' + (i + 1),
+			word: word.arabic,
+			start: 0,
+			end: 1
+		}));
+		expect(recordedTimings(words, [], 1)).toEqual([]);
+		const recorded = words.map((word, i) => ({
+			...word,
+			start: i * 0.24,
+			end: i * 0.24 + 0.2
+		}));
+		expect(recordedTimings(words, recorded, 1)).toEqual(
+			recorded.map(({ start, end }) => ({ start, end }))
+		);
+	});
+
+	it('rejects repeated or reversed stamps and closes the last word at the subtitle end', () => {
+		const initial = stampWordEnd([], 3, 0.4, 1)!;
+		expect(stampWordEnd(initial, 3, 0.4, 1)).toBeNull();
+		expect(stampWordEnd(initial, 3, 0.2, 1)).toBeNull();
+		expect(stampWordEnd(initial, 3, 0.75, 1)).toEqual([
+			{ start: 0, end: 0.4 },
+			{ start: 0.4, end: 0.75 },
+			{ start: 0.75, end: 1 }
+		]);
+	});
+
+	it('moves a shared boundary within adjacent words', () => {
+		const initial = stampWordEnd([], 2, 0.4, 1)!;
+		expect(moveWordBoundary(initial, 0, 0.5, 1)).toEqual([
+			{ start: 0, end: 0.5 },
+			{ start: 0.5, end: 1 }
+		]);
+		expect(moveWordBoundary(initial, 0, 5, 1)[1].start).toBeLessThan(1);
+		expect(initial[0].end).toBe(0.4);
 	});
 });

@@ -22,6 +22,7 @@
 		runWbwCompute
 	} from '$lib/services/translations/WbwComputeStore.svelte';
 	import { cancelWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { localTimingLabels } from '$lib/i18n/localTiming';
@@ -143,8 +144,8 @@
 </script>
 
 {#if project?.kind === 'recitation' && eligible}
-	<div class="flex items-center gap-1">
-		{#if clip || missing.length || !engineReady}
+	<div class="flex items-center gap-1" class:flex-col={!clip} class:items-stretch={!clip}>
+		{#if clip || (missing.length && canFetch)}
 			<button
 				type="button"
 				class="btn flex min-h-8 items-center gap-1.5 px-2 text-xs"
@@ -165,15 +166,18 @@
 				>
 			</button>
 		{/if}
-		{#if engineReady || hasCloud}
+		{#if !clip || engineReady || hasCloud}
 			<button
 				type="button"
-				class="btn min-h-8 px-2"
+				class={clip
+					? 'btn min-h-8 px-2'
+					: 'btn flex min-h-10 flex-1 items-center justify-center gap-2 px-2'}
 				title={$localTimingLabels.localTimingTitle()}
 				aria-label={$localTimingLabels.localTimingTitle()}
 				onclick={showSetup}
 			>
-				<span class="material-icons-outlined text-sm!" aria-hidden="true">settings</span>
+				<Icon name="Settings" size={16} />
+				{#if !clip}{$localTimingLabels.localTimingTitle()}{/if}
 			</button>
 		{/if}
 	</div>

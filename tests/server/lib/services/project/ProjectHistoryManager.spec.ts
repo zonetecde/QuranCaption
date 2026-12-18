@@ -603,6 +603,21 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(track.getCurrentClip(3600)).toBeNull();
 	});
 
+	it('restores a manually marked gap on Delete, undo and redo', () => {
+		const editor = globalState.getSubtitlesEditorState;
+		globalState.getTimelineState.cursorPosition = 6500;
+		expect(markSubtitleStart()).toBe(true);
+		globalState.getTimelineState.cursorPosition = 7500;
+		expect(addSubtitlePreset('Basmala')).toBe(true);
+		globalState.getTimelineState.cursorPosition = 7000;
+		handleRemoveSubtitleAtCursor();
+		expect(editor.markedSubtitleStart).toBe(6500);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(editor.markedSubtitleStart).toBe(7500);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(editor.markedSubtitleStart).toBe(6500);
+	});
+
 	it('accepts a marked start at a previous subtitle’s exclusive end and adds a Quran verse up to the next subtitle', async () => {
 		right.setStartTimeSilently(4500);
 		const editor = globalState.getSubtitlesEditorState;

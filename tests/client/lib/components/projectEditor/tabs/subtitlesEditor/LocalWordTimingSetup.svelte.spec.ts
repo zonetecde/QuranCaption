@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { page } from '@vitest/browser/context';
-import { render } from 'vitest-browser-svelte';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { decodeProject } from '$lib/editor/session/projectFile';
 import { globalState } from '$lib/runes/globalState.svelte';
-import WordTimingActions from '$lib/components/projectEditor/tabs/subtitlesEditor/WordTimingActions.svelte';
+import SubtitlesEditorSettings from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesEditorSettings.svelte';
 import type { LocalSegmentationStatus } from '$lib/services/segmentation/types';
 import tutorial from '../../../../../../fixtures/projects/1774428451900961.json?raw';
 import '../../../../../../../src/app.css';
@@ -29,6 +29,7 @@ vi.mock('@tauri-apps/api/event', async (load) => ({
 }));
 
 afterEach(() => {
+	cleanup();
 	globalState.currentProject = null;
 	globalState.settings = undefined;
 	mock.invoke.mockReset();
@@ -87,15 +88,43 @@ it('shows remaining model size in the mobile sheet and resumes an interrupted do
 		}
 	});
 
-	const view = render(WordTimingActions);
+	const view = render(SubtitlesEditorSettings, {
+		target: document.body.appendChild(document.createElement('div')),
+		props: {
+			compact: false,
+			tools: true,
+			onDone: vi.fn(),
+			segment: vi.fn(),
+			intro: vi.fn(),
+			guide: vi.fn()
+		}
+	});
+	await expect.element(view.getByRole('button', { name: /Guided review/ })).toBeVisible();
+	await expect.element(view.getByRole('button', { name: /Split by rules/ })).toBeVisible();
+	await expect.element(view.getByRole('button', { name: /Split by meaning/ })).toBeVisible();
+	await expect
+		.element(view.getByRole('button', { name: 'Local word timings' }))
+		.not.toBeInTheDocument();
+	await view.getByRole('button', { name: /Word timings/ }).click();
 	await view.getByRole('button', { name: 'Local word timings', exact: true }).click();
 	const drawer = page.getByRole('dialog', { name: 'Local word timings' });
 	await expect.element(drawer.getByText(/92.4/)).toBeVisible();
 	const toggle = drawer.getByRole('checkbox', { name: 'Auto-time subtitles' });
 	await expect.element(toggle).toBeChecked();
+	const button = drawer.getByRole('button', { name: 'Download', exact: true });
+	await expect.element(button).toHaveClass('btn-accent');
+	for (const width of [390, 1280]) {
+		await page.viewport(width, 844);
+		const action = button.element();
+		expect(action.clientWidth).toBeGreaterThanOrEqual(action.parentElement!.clientWidth - 3);
+		expect(action.getBoundingClientRect().top).toBeGreaterThan(
+			toggle.element().getBoundingClientRect().bottom
+		);
+	}
+	await page.viewport(390, 844);
 	await toggle.click();
 	expect(globalState.settings.autoSegmentationSettings.autoTimeSubtitles).toBe(false);
-	await drawer.getByRole('button', { name: 'Download', exact: true }).click();
+	await button.click();
 	await expect.element(drawer.getByRole('progressbar')).toHaveAttribute('value', '25');
 	await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
 	await expect.element(drawer.getByText(/69.3/)).toBeVisible();
@@ -105,4 +134,6 @@ it('shows remaining model size in the mobile sheet and resumes an interrupted do
 	expect(mock.invoke).toHaveBeenCalledWith('cancel_segmentation_operation', { operationId: 2 });
 	await drawer.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect.element(drawer).not.toBeInTheDocument();
+	await view.container.querySelector<HTMLButtonElement>('.back')!.click();
+	await expect.element(view.getByRole('button', { name: /Word timings/ })).toBeVisible();
 });

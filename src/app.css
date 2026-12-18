@@ -719,11 +719,21 @@ html[dir='rtl'] .rtl-mirror {
 	transition: transform 180ms ease-out;
 }
 
-.compact-sheet-panel::before {
+.compact-sheet-grip {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	z-index: 10;
+	width: 96px;
+	height: 24px;
+	transform: translateX(-50%);
+	touch-action: none;
+}
+
+.compact-sheet-grip::before {
 	position: absolute;
 	top: 7px;
 	left: 50%;
-	z-index: 10;
 	width: 42px;
 	height: 4px;
 	border-radius: 999px;

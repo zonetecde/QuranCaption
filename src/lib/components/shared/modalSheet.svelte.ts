@@ -1,7 +1,7 @@
 import { display } from '$lib/runes/display.svelte';
 import { androidBackButton } from '$lib/platform/android/back';
 
-const DRAG_CLOSE_DISTANCE_PX = 80;
+const DRAG_CLOSE_DISTANCE_PX = 24;
 const DRAG_TITLE_HEIGHT_PX = 112;
 const INTERACTIVE_SELECTOR = 'button, input, select, textarea, a, label, [contenteditable="true"]';
 /**
@@ -24,6 +24,11 @@ function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): () => v
 	wrapper.classList.add('compact-sheet-wrapper');
 	contentWrapper?.classList.add('compact-sheet-content');
 	panel.classList.add('compact-sheet-panel');
+	// Une vraie cible tactile empêche Android de convertir le geste en défilement.
+	const grip = document.createElement('span');
+	grip.className = 'compact-sheet-grip';
+	grip.setAttribute('aria-hidden', 'true');
+	panel.append(grip);
 
 	let startY = 0;
 	let offsetY = 0;
@@ -70,12 +75,9 @@ function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): () => v
 		if (!dragging) return;
 		dragging = false;
 		panel.classList.remove('is-dragging');
-		if (offsetY >= DRAG_CLOSE_DISTANCE_PX) {
-			onClose();
-			return;
-		}
-		offsetY = 0;
 		panel.style.transform = '';
+		if (offsetY >= DRAG_CLOSE_DISTANCE_PX) onClose();
+		offsetY = 0;
 	}
 
 	/**
@@ -106,6 +108,7 @@ function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): () => v
 		panel.removeEventListener('pointerup', endDrag);
 		panel.removeEventListener('pointercancel', cancelDrag);
 		wrapper.removeEventListener('pointerdown', closeFromBackdrop);
+		grip.remove();
 		panel.classList.remove('compact-sheet-panel', 'is-dragging');
 		panel.style.transform = '';
 		wrapper.classList.remove('compact-sheet-wrapper');

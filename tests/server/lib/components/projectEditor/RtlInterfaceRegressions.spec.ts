@@ -51,8 +51,8 @@ describe('RTL interface regressions', () => {
 	});
 
 	test('keeps the existing word selector ordering from being reversed twice', () => {
-		expect(subtitlesWorkspace).toContain(
-			'<div dir="ltr" class="words-selector-container flex-1 min-h-0">'
+		expect(subtitlesWorkspace).toMatch(
+			/<div\s+dir="ltr"\s+class="words-selector-container flex-1 min-h-0"/
 		);
 	});
 

@@ -3,6 +3,7 @@ import { registerTimelineShortcuts } from '$lib/components/projectEditor/timelin
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
+import '../../../../../../../src/app.css';
 
 import SubtitlesList from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesList.svelte';
 import SubtitlesWorkspace from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesWorkspace.svelte';
@@ -68,6 +69,20 @@ describe('Subtitles editor workflow', () => {
 		ShortcutService.cleanup();
 		vi.restoreAllMocks();
 		resetSubtitlesEditorProjectFixture();
+	});
+
+	test('keeps the translation checkbox beside the minimum word count in a standard panel', async () => {
+		const { list } = createRenderedFixture();
+		list.container.style.width = '364px';
+		await list.getByRole('button', { name: 'Min words' }).click();
+		const minimum = list
+			.getByRole('spinbutton', { name: 'Min words' })
+			.element()
+			.getBoundingClientRect();
+		const toggle = list.getByRole('checkbox', { name: 'Show translations in list' });
+		const check = toggle.element().getBoundingClientRect();
+		expect(check.left).toBeGreaterThan(minimum.right);
+		expect(check.top).toBeLessThan(minimum.bottom);
 	});
 
 	test('keeps skipped passages yellow until an explicit review and supports resuming', async () => {
@@ -314,6 +329,23 @@ describe('Subtitles editor workflow', () => {
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
 	});
 
+	test('wraps long translations without moving the Arabic words on desktop or mobile', async () => {
+		const { workspace } = createRenderedFixture();
+		await waitForEditorReady(workspace, 2);
+		for (const compact of [false, true]) {
+			await workspace.rerender({ compact });
+			const word = workspace.container.querySelector<HTMLElement>('.word-button')!;
+			const translation = word.querySelectorAll('p')[1];
+			const width = word.offsetWidth;
+			const height = translation.offsetHeight;
+			translation.textContent = 'A much longer translation of this word '.repeat(5);
+			expect(word.offsetWidth).toBe(width);
+			expect(translation.offsetHeight).toBeGreaterThan(height);
+			expect(translation.scrollWidth).toBeLessThanOrEqual(translation.clientWidth + 1);
+			translation.textContent = 'Short';
+		}
+	});
+
 	test('shows the saved surah on mount and updates the verse words after a new surah selection', async () => {
 		const { workspace, list } = createRenderedFixture(2, 1);
 
@@ -322,7 +354,18 @@ describe('Subtitles editor workflow', () => {
 		await expect.element(workspace.getByPlaceholder('1')).toHaveValue(1);
 		expect(list.container.querySelectorAll('[data-subtitle-id]')).toHaveLength(3);
 
+		const verse = workspace.getByPlaceholder('1').element() as HTMLInputElement;
+		verse.focus();
+		expect(getComputedStyle(verse).appearance).toBe('textfield');
+		await vi.waitFor(() => expect(getComputedStyle(verse).outlineWidth).toBe('1px'));
 		const surahInput = workspace.getByRole('textbox');
+		await surahInput.click();
+		await expect.element(workspace.getByText('1. Al-Fatihah')).toBeVisible();
+		const menu = workspace.container.querySelector<HTMLElement>('.autocomplete-dropdown')!;
+		for (const option of menu.querySelectorAll('button')) {
+			expect(option.offsetWidth).toBeGreaterThanOrEqual(menu.clientWidth - 1);
+			expect(option.scrollHeight).toBeLessThanOrEqual(option.clientHeight + 1);
+		}
 		await surahInput.fill('1');
 		await expect.element(workspace.getByText('1. Al-Fatihah')).toBeVisible();
 		await workspace.getByText('1. Al-Fatihah').click();
@@ -413,10 +456,23 @@ describe('Subtitles editor workflow', () => {
 		await vi.waitFor(() => expect(spies.addSubtitle).toHaveBeenCalledOnce());
 		await workspace.getByRole('button', { name: /Display options/i }).click();
 		await workspace.getByRole('checkbox', { name: /Playback controls/i }).click();
-		await workspace.getByRole('checkbox', { name: /Show command descriptions/i }).click();
-		expect(workspace.container.querySelector('.selection small')?.textContent).toContain('Enter');
+		await expect
+			.element(workspace.getByRole('checkbox', { name: /Show command descriptions/i }))
+			.not.toBeInTheDocument();
 		expect(globalState.settings!.persistentUiState.subtitlesPlaybackControlsCollapsed).toBe(true);
 		expect(workspace.container.querySelector('.transport')).toBeNull();
 		expect(saveSettings).toHaveBeenCalledOnce();
+		const words = workspace.container.querySelector<HTMLElement>('.words-content')!;
+		const before = parseFloat(getComputedStyle(words).fontSize);
+		const arabic = words.querySelector<HTMLElement>('.word-button p')!;
+		const padding = parseFloat(getComputedStyle(arabic).paddingInlineStart);
+		expect(padding + 1).toBeCloseTo(before / 4, 1);
+		await workspace.getByRole('button', { name: 'Zoom in', exact: true }).click();
+		expect(parseFloat(getComputedStyle(words).fontSize)).toBeGreaterThan(before);
+		await vi.waitFor(() =>
+			expect(parseFloat(getComputedStyle(arabic).paddingInlineStart)).toBeGreaterThan(padding)
+		);
+		await workspace.getByRole('button', { name: 'Zoom out', exact: true }).click();
+		expect(globalState.settings!.persistentUiState.subtitleWordScale).toBe(100);
 	});
 });

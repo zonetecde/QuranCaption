@@ -81,21 +81,24 @@
 </script>
 
 <div role="status" class="space-y-2">
-	{#if status.state === 'ready'}<p class="text-teal-400">✓ {$LL.editor.readyToUse()}</p>
+	{#if status.state === 'ready'}
+		{#if !details}<p class="text-teal-400">✓ {$LL.editor.readyToUse()}</p>{/if}
 	{:else if status.state === 'downloading'}
 		<p>{copy.prepare()} · {status.progress}%</p>
 		<progress class="w-full" aria-label={copy.prepare()} value={status.progress} max="100"
 		></progress>
 		{#if download}
-			<button class="btn" type="button" onclick={() => download?.abort()}
-				>{$LL.common.cancel()}</button
+			<button
+				class={details ? 'btn w-full min-h-11 font-semibold' : 'btn'}
+				type="button"
+				onclick={() => download?.abort()}>{$LL.common.cancel()}</button
 			>
 		{/if}
 	{:else}
 		<p>{copy[status.state]()}</p>
 		{#if canDownload && !download}
 			{#if downloadSize !== undefined}
-				<p>
+				<p class="pb-2 text-secondary">
 					{$localTimingLabels.localTimingData({
 						size: new Intl.NumberFormat($locale, {
 							style: 'unit',
@@ -105,8 +108,14 @@
 					})}
 				</p>
 			{/if}
-			<button class="btn" type="button" onclick={() => refresh(true)}
-				>{status.state === 'missing'
+			<button
+				class={details
+					? 'btn-accent w-full min-h-11 px-4 py-2.5 font-semibold focus-visible:ring-2'
+					: 'btn'}
+				type="button"
+				onclick={() => refresh(true)}
+			>
+				{status.state === 'missing'
 					? $LL.common.download()
 					: $LL.editor.retrySegmentation()}</button
 			>

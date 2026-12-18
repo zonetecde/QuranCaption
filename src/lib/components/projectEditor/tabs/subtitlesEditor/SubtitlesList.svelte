@@ -228,20 +228,22 @@
 				onclick={() => (filter = !filter)}><Icon name="SlidersHorizontal" size={16} /></button
 			>
 		</div>
-		{#if filter}<label class="row"
-				>{$LL.editor.minWordsLabel()}<input
-					type="number"
-					min="0"
-					step="1"
-					bind:value={editor.minWordCount}
-				/></label
-			>
-			<label class="row"
-				><input
-					type="checkbox"
-					bind:checked={editor.showListTranslations}
-				/>{$desk.translations()}</label
-			>{/if}
+		{#if filter}<div class="row options">
+				<label class="row"
+					>{$LL.editor.minWordsLabel()}<input
+						type="number"
+						min="0"
+						step="1"
+						bind:value={editor.minWordCount}
+					/></label
+				>
+				<label class="row"
+					><input
+						type="checkbox"
+						bind:checked={editor.showListTranslations}
+					/>{$desk.translations()}</label
+				>
+			</div>{/if}
 		<div class="row filters">
 			<button aria-pressed={mode === 'all'} onclick={() => (mode = 'all')}
 				>{$LL.common.all()}</button
@@ -399,7 +401,12 @@
 		font-size: 13px;
 	}
 	input[type='number'] {
-		width: 75px;
+		width: 60px;
+	}
+	.options {
+		flex-wrap: wrap;
+		column-gap: 16px;
+		font-size: 12px;
 	}
 	.filters {
 		gap: 2px;

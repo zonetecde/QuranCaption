@@ -168,6 +168,7 @@ export default class Settings extends SerializableBase {
 		styleLibraryDeviceId: '',
 		showAntiCollisionNotice: true,
 		subtitlesPlaybackControlsCollapsed: false,
+		subtitleWordScale: 100,
 		projectEditorLayout: { ...DEFAULT_PROJECT_EDITOR_LAYOUT } as ProjectEditorLayout,
 		desktopNotificationsEnabled: true,
 		hideReflectionPromptAfterExport: false,

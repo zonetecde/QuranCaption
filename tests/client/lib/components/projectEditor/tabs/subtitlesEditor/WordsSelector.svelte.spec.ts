@@ -496,16 +496,22 @@ describe('WordsSelector', () => {
 	test('removes the edited segment first and otherwise removes the last segment through the track', async () => {
 		const { clips, spies } = setupSubtitlesEditorProjectFixture();
 		const [first, middle, last] = clips;
-		globalState.getSubtitlesEditorState.editSubtitle = middle;
+		const editor = globalState.getSubtitlesEditorState;
+		editor.markedSubtitleStart = last.endTime;
+		editor.editSubtitle = middle;
 		render(WordsSelector);
 		await tick();
 		await triggerShortcut('Backspace');
 		expect(spies.removeClip).toHaveBeenCalledWith(middle.id);
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
 		expect(last.startTime).toBe(2000);
+		expect(editor.markedSubtitleStart).toBe(last.endTime);
 		await triggerShortcut('Backspace');
+		expect(editor.markedSubtitleStart).toBe(last.startTime);
 		expect(spies.removeClip).toHaveBeenCalledWith(last.id);
 		expect(globalState.getSubtitleTrack.clips.map((clip) => clip.id)).toEqual([first.id]);
+		await triggerShortcut('Backspace');
+		expect(editor.markedSubtitleStart).toBe(first.startTime);
 	});
 
 	test('marks a real gap and passes the start to predefined subtitle shortcuts', async () => {

@@ -1427,6 +1427,58 @@ type RootTranslation = {
 			 */
 			aiHint: string;
 			/**
+			 * S​e​g​m​e​n​t​a​t​i​o​n
+			 */
+			segmentation: string;
+			/**
+			 * I​n​s​e​r​t​ ​a​t​ ​p​r​o​j​e​c​t​ ​s​t​a​r​t
+			 */
+			introTitle: string;
+			/**
+			 * I​s​t​i​’​a​d​h​a​,​ ​B​a​s​m​a​l​a​ ​o​r​ ​b​o​t​h​,​ ​w​i​t​h​ ​a​u​d​i​o
+			 */
+			introHint: string;
+			/**
+			 * W​o​r​d​ ​s​i​z​e
+			 */
+			wordSize: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​w​o​r​d​ ​c​o​u​n​t​ ​r​a​n​g​e
+			 */
+			lengthHint: string;
+			/**
+			 * N​o​ ​p​e​n​d​i​n​g​ ​a​l​e​r​t​s
+			 */
+			noAlerts: string;
+			/**
+			 * s​u​b​t​i​t​l​e​s​ ​n​e​e​d​ ​a​t​t​e​n​t​i​o​n
+			 */
+			attention: string;
+			/**
+			 * A​l​l​ ​w​o​r​d​s​ ​t​i​m​e​d
+			 */
+			allTimed: string;
+			/**
+			 * m​i​s​s​i​n​g
+			 */
+			missingCount: string;
+			/**
+			 * S​p​l​i​t​ ​b​y​ ​r​u​l​e​s
+			 */
+			rules: string;
+			/**
+			 * W​o​r​d​ ​c​o​u​n​t​,​ ​d​u​r​a​t​i​o​n​ ​a​n​d​ ​s​t​o​p​ ​s​i​g​n​s
+			 */
+			rulesHint: string;
+			/**
+			 * S​p​l​i​t​ ​b​y​ ​m​e​a​n​i​n​g
+			 */
+			semantic: string;
+			/**
+			 * U​s​e​ ​A​I​ ​t​o​ ​f​i​n​d​ ​n​a​t​u​r​a​l​ ​b​r​e​a​k​s
+			 */
+			semanticHint: string;
+			/**
 			 * M​a​r​k​ ​b​y​ ​l​e​n​g​t​h
 			 */
 			byLength: string;
@@ -1705,7 +1757,7 @@ type RootTranslation = {
 		 */
 		aiAssistedSegmentation: string;
 		/**
-		 * A​u​t​o​-​S​e​g​m​e​n​t
+		 * A​u​t​o​-​s​e​g​m​e​n​t
 		 */
 		autoSegment: string;
 		/**
@@ -16417,6 +16469,58 @@ export type TranslationFunctions = {
 			 */
 			aiHint: () => LocalizedString;
 			/**
+			 * Segmentation
+			 */
+			segmentation: () => LocalizedString;
+			/**
+			 * Insert at project start
+			 */
+			introTitle: () => LocalizedString;
+			/**
+			 * Isti’adha, Basmala or both, with audio
+			 */
+			introHint: () => LocalizedString;
+			/**
+			 * Word size
+			 */
+			wordSize: () => LocalizedString;
+			/**
+			 * Choose a word count range
+			 */
+			lengthHint: () => LocalizedString;
+			/**
+			 * No pending alerts
+			 */
+			noAlerts: () => LocalizedString;
+			/**
+			 * subtitles need attention
+			 */
+			attention: () => LocalizedString;
+			/**
+			 * All words timed
+			 */
+			allTimed: () => LocalizedString;
+			/**
+			 * missing
+			 */
+			missingCount: () => LocalizedString;
+			/**
+			 * Split by rules
+			 */
+			rules: () => LocalizedString;
+			/**
+			 * Word count, duration and stop signs
+			 */
+			rulesHint: () => LocalizedString;
+			/**
+			 * Split by meaning
+			 */
+			semantic: () => LocalizedString;
+			/**
+			 * Use AI to find natural breaks
+			 */
+			semanticHint: () => LocalizedString;
+			/**
 			 * Mark by length
 			 */
 			byLength: () => LocalizedString;
@@ -16690,7 +16794,7 @@ export type TranslationFunctions = {
 		 */
 		aiAssistedSegmentation: () => LocalizedString;
 		/**
-		 * Auto-Segment
+		 * Auto-segment
 		 */
 		autoSegment: () => LocalizedString;
 		/**

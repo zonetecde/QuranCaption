@@ -128,11 +128,17 @@ export function removeSubtitles(project: Project, target: Clip | 'selection'): v
 	const owned = new Set(track.clips);
 	if (clips.some((clip) => !owned.has(clip))) return;
 	const ids = new Set(clips.map((clip) => clip.id));
-	getProjectSession(project).history.track('remove subtitles', () => {
+	const { history } = getProjectSession(project);
+	// Le début du premier clip supprimé en fin de piste conserve aussi un éventuel silence.
+	let start: number | undefined;
+	for (let i = track.clips.length - 1; i >= 0 && ids.has(track.clips[i].id); i--)
+		start = track.clips[i].startTime;
+	history.track('remove subtitles', () => {
 		if (target === 'selection') clearSelection(project);
 		else removeSubtitleSelection(project, target.id);
 		for (const id of ids) track.removeClip(id);
 		const editor = project.projectEditorState.subtitlesEditor;
+		if (start !== undefined) history.assign(editor, 'markedSubtitleStart', start);
 		if (editor.editSubtitle && ids.has(editor.editSubtitle.id)) {
 			editor.editSubtitle = null;
 			editor.pendingSplitEditNextId = null;

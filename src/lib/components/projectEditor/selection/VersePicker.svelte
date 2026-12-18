@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Quran } from '$lib/classes/quran/Quran';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import AutocompleteInput from '$lib/components/shared/AutocompleteInput.svelte';
 	import {
 		actionDescription,
@@ -196,13 +197,13 @@
 		{#if compact}
 			<button
 				type="button"
-				class="material-icons rtl-mirror"
+				class="grid place-items-center rtl-mirror"
 				aria-label={$LL.common.back() + ' · ' + $LL.editor.verseLabel()}
 				title={shortcutTitle(
 					actionLabel('PREVIOUS_VERSE'),
 					globalState.settings?.shortcuts.SUBTITLES_EDITOR.PREVIOUS_VERSE.keys
 				)}
-				onclick={previous}>chevron_left</button
+				onclick={previous}><Icon name="ChevronLeft" size={16} /></button
 			>
 		{:else}<span class="text-sm font-medium text-secondary">{$LL.editor.verseLabel()}</span>{/if}
 		<input
@@ -226,13 +227,13 @@
 		/>
 		{#if compact}<button
 				type="button"
-				class="material-icons rtl-mirror"
+				class="grid place-items-center rtl-mirror"
 				aria-label={$LL.common.next() + ' · ' + $LL.editor.verseLabel()}
 				title={shortcutTitle(
 					actionLabel('NEXT_VERSE'),
 					globalState.settings?.shortcuts.SUBTITLES_EDITOR.NEXT_VERSE.keys
 				)}
-				onclick={next}>chevron_right</button
+				onclick={next}><Icon name="ChevronRight" size={16} /></button
 			>{/if}
 	</div>
 </section>

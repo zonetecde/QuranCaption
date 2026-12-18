@@ -52,7 +52,12 @@
 	const labels = $derived($LL.settings.shortcutAction);
 	const keys = $derived(globalState.settings!.shortcuts.SUBTITLES_EDITOR);
 	const ui = $derived(globalState.settings!.persistentUiState);
-	let help = $state(false);
+	const wordScale = $derived(ui.subtitleWordScale ?? 100);
+	/** @param {number} delta Variation en points de pourcentage. @returns {void} Enregistre la taille du sélecteur. */
+	function scaleWords(delta: number): void {
+		ui.subtitleWordScale = Math.max(70, Math.min(160, wordScale + delta));
+		void Settings.save();
+	}
 	const changed = $derived(
 		!(edit instanceof SubtitleClip) ||
 			edit.surah !== editor.selectedSurah ||
@@ -146,7 +151,11 @@
 			{guided ? $desk.guided() : edit ? $desk.edit() : $desk.newSubtitle()} ·
 			<b dir="ltr">{editor.selectedSurah}:{editor.selectedVerse}</b>
 		</div>
-		<div dir="ltr" class="words-selector-container flex-1 min-h-0">
+		<div
+			dir="ltr"
+			class="words-selector-container flex-1 min-h-0"
+			style:--word-scale={wordScale / 100}
+		>
 			<WordsSelector bind:this={words} onConfirm={addSubtitle} {compact} />
 		</div>
 		{#if flagged}<div class="hint">
@@ -161,12 +170,6 @@
 				{$desk.from()}
 				{clock(editor.markedSubtitleStart ?? track.clips.at(-1)?.endTime ?? 0)} · {$desk.manualHint()}
 			</div>{/if}
-		{#if help}<small
-				>{shortcutTitle(labels.ADD_SUBTITLE(), keys.ADD_SUBTITLE.keys)} · {shortcutTitle(
-					labels.MARK_SUBTITLE_START(),
-					keys.MARK_SUBTITLE_START.keys
-				)}</small
-			>{/if}
 		<div class="range">
 			<button
 				title={labels.SELECT_PREVIOUS_WORD()}
@@ -240,7 +243,7 @@
 				{#if menu === 'display'}
 					<strong>{$LL.editor.displayOptions()}</strong>
 					{#if !compact}<label
-							>{$LL.editor.playbackControls()}<input
+							><Icon name="Play" />{$LL.editor.playbackControls()}<input
 								type="checkbox"
 								checked={!ui.subtitlesPlaybackControlsCollapsed}
 								onchange={(e) => {
@@ -249,12 +252,6 @@
 								}}
 							/></label
 						>{/if}
-					<label
-						>{$LL.editor.showCommandDescriptions()}<input
-							type="checkbox"
-							bind:checked={help}
-						/></label
-					>
 					<label
 						><Icon name="Languages" />{$LL.editor.showWordTranslation()}<input
 							type="checkbox"
@@ -267,10 +264,20 @@
 							bind:checked={editor.showWordTransliteration}
 						/></label
 					>
-					<div class="muted">
-						<Icon name="BookOpen" />{globalState.getVideoStyle
-							.getStylesOfTarget('arabic')
-							.getEffectiveValue('riwayah', edit?.id, cursor) || 'Hafs'} · {editor.selectedSurah}:{editor.selectedVerse}
+					<div class="word-size">
+						<Icon name="Type" />{$desk.wordSize()}
+						<button
+							class="ms-auto"
+							aria-label={$LL.editor.zoomOut()}
+							disabled={wordScale <= 70}
+							onclick={() => scaleWords(-10)}><Icon name="Minus" /></button
+						>
+						<output dir="ltr">{wordScale}%</output>
+						<button
+							aria-label={$LL.editor.zoomIn()}
+							disabled={wordScale >= 160}
+							onclick={() => scaleWords(10)}><Icon name="Plus" /></button
+						>
 					</div>
 				{:else if menu === 'presets'}
 					<SubtitlePresetPicker onClose={close} onAddQuranSubtitle={addSubtitle} />
@@ -353,7 +360,7 @@
 	.caption-label,
 	.hint,
 	.popup label,
-	.popup .muted,
+	.popup .word-size,
 	button {
 		display: flex;
 		align-items: center;
@@ -410,20 +417,33 @@
 	.picker :global(.compact) {
 		gap: 12px;
 	}
-	.picker :global(.compact button),
+	.picker :global(.compact > div:last-child > button),
 	.picker :global(.compact input) {
 		border: 0;
 		background: var(--bg-accent);
 		font-size: 13px;
 		height: 32px;
 	}
-	.picker :global(.compact button) {
+	.picker :global(.compact > div:last-child > button) {
 		width: 34px;
 		font-size: 19px;
 		border-radius: 6px;
 	}
 	.picker :global(.compact input[type='number']) {
 		width: 37px;
+		appearance: textfield;
+		transition-property: background-color, color;
+		border-radius: 2px;
+	}
+	.picker :global(.compact input[type='number']::-webkit-inner-spin-button),
+	.picker :global(.compact input[type='number']::-webkit-outer-spin-button) {
+		appearance: none;
+		margin: 0;
+	}
+	.picker :global(.compact input[type='number']:focus) {
+		box-shadow: none;
+		outline: 1px solid var(--accent-primary);
+		outline-offset: -1px;
 	}
 	.picker :global(.compact > div:last-child) {
 		background: var(--bg-accent);
@@ -470,16 +490,21 @@
 		align-items: stretch;
 		line-height: 1.75;
 		padding: 4px 12px;
-		font-size: clamp(34px, 3.3vw, 48px);
+		font-size: calc(clamp(34px, 3.3vw, 48px) * var(--word-scale));
 	}
 	.words-selector-container :global(.word-button) {
 		align-items: center;
 		border: 1px solid transparent;
 		letter-spacing: normal;
-		padding: 12px 18px;
+		padding: 0.25em 0;
+		transition-property: color, background-color, border-color;
 		margin: 0;
 		height: auto;
-		justify-content: space-between;
+		justify-content: flex-start;
+	}
+	.words-selector-container :global(.word-button p:first-child) {
+		/* En V3, 12 px de chaque côté à 48 px. La bordure du bouton compte dans cet écart. */
+		padding-inline: calc(0.25em - 1px);
 	}
 	.words-selector-container :global(.word-button.word-selected) {
 		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
@@ -498,7 +523,12 @@
 		border-end-end-radius: 10px;
 	}
 	.words-selector-container :global(.word-button p:not(:first-child)) {
-		font-size: 14px;
+		/* Seul le texte arabe détermine la largeur de la colonne. */
+		contain: inline-size;
+		width: calc(100% - 2px);
+		overflow-wrap: anywhere;
+		white-space: normal;
+		font-size: clamp(10px, calc(1em / 3), 12px);
 		line-height: 1.35;
 		color: var(--text-secondary);
 		opacity: 1;
@@ -559,13 +589,24 @@
 	}
 	.popup button,
 	.popup label,
-	.popup .muted {
+	.popup .word-size {
 		padding: 9px;
 		min-height: 40px;
 		width: 100%;
 		justify-content: space-between;
 		white-space: normal;
 		text-align: start;
+	}
+	.popup .word-size button {
+		width: 34px;
+		min-height: 34px;
+		justify-content: center;
+		background: var(--bg-accent);
+	}
+	.word-size output {
+		min-width: 5ch;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
 	}
 	.popup label {
 		justify-content: flex-start;
@@ -607,6 +648,11 @@
 		font-weight: 650;
 		margin-bottom: 12px;
 	}
+	@media (width >= 80rem) {
+		.words-selector-container :global(.word-button p:not(:first-child)) {
+			font-size: clamp(10px, calc(1em * 14 / 48), 12px);
+		}
+	}
 	@media (width<64rem) {
 		header,
 		.commit {
@@ -631,7 +677,7 @@
 		.picker :global(.compact) {
 			gap: 6px;
 		}
-		.picker :global(.compact button) {
+		.picker :global(.compact > div:last-child > button) {
 			width: 29px;
 			height: 36px;
 		}
@@ -645,16 +691,11 @@
 			padding-bottom: 58px;
 		}
 		.words-selector-container :global(.words-content) {
-			font-size: clamp(26px, 7.8vw, 36px);
+			font-size: calc(clamp(26px, 7.8vw, 36px) * var(--word-scale));
 			padding: 2px 6px;
 		}
 		.words-selector-container :global(.word-button) {
-			padding: 7px 5px;
 			max-width: 100%;
-		}
-		.words-selector-container :global(.word-button p:not(:first-child)) {
-			font-size: 12px;
-			max-width: 6.4em;
 		}
 		.range {
 			position: absolute;

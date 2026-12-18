@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { localTimingLabels } from '$lib/i18n/localTiming';
 	import {
@@ -68,32 +69,58 @@
 	aria-modal="true"
 	onkeydown={closeOnEscape}
 	aria-label={$localTimingLabels.localTimingTitle()}
-	class="setup w-[30rem] max-w-[94vw] space-y-3 rounded-xl border border-color bg-secondary p-4 text-sm"
+	class="setup flex max-h-[90dvh] w-[500px] max-w-[94vw] flex-col overflow-hidden rounded-2xl border border-color bg-secondary text-sm shadow-2xl shadow-black"
 >
-	<div class="flex items-center justify-between gap-3">
-		<h2 class="font-semibold text-primary">{$localTimingLabels.localTimingTitle()}</h2>
-		<button type="button" class="btn px-2" onclick={close}>{$LL.common.close()}</button>
+	<header
+		class="flex shrink-0 items-center gap-3 border-b border-color bg-gradient-to-r from-accent to-bg-accent px-4 py-3 sm:px-6 sm:py-4"
+	>
+		<span
+			class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-primary text-black"
+			aria-hidden="true"
+		>
+			<Icon name="AudioLines" size={21} />
+		</span>
+		<h2 class="grow text-base font-bold text-primary sm:text-xl">
+			{$localTimingLabels.localTimingTitle()}
+		</h2>
+		<button
+			type="button"
+			class="flex size-9 shrink-0 items-center justify-center rounded-full text-secondary transition-colors hover:bg-white/10 hover:text-primary"
+			aria-label={$LL.common.close()}
+			onclick={close}
+		>
+			<Icon name="X" size={20} />
+		</button>
+	</header>
+	<div class="space-y-4 overflow-y-auto p-4 sm:px-6 sm:py-5">
+		<div class="space-y-2 leading-relaxed text-secondary">
+			<p>{$localTimingLabels.localTimingDetails()}</p>
+			<p>{$localTimingLabels.localTimingReading()}</p>
+		</div>
+		{#if supported}
+			{#if settings}
+				<label
+					class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-color bg-primary px-3 font-medium text-primary"
+				>
+					<input type="checkbox" checked={settings.autoTimeSubtitles} onchange={toggleAutoTime} />
+					{$localTimingLabels.autoTimeSubtitles()}
+				</label>
+			{/if}
+			<div class="border-t border-color pt-4">
+				<LocalEngineStatus bind:ready={modelReady} details />
+				{#if modelReady && engineReady !== undefined}
+					<p role="status" class={engineReady ? 'text-teal-400' : 'text-yellow-300'}>
+						{engineReady ? '✓ ' + $LL.editor.readyToUse() : $localTimingLabels.localTimingUpdate()}
+					</p>
+				{/if}
+			</div>
+		{/if}
 	</div>
-	<p class="text-secondary">{$localTimingLabels.localTimingDetails()}</p>
-	<p class="text-secondary">{$localTimingLabels.localTimingReading()}</p>
-	{#if supported}
-		<LocalEngineStatus bind:ready={modelReady} details />
-		{#if modelReady && engineReady === false}
-			<p class="text-yellow-300">{$localTimingLabels.localTimingUpdate()}</p>
-		{/if}
-		{#if settings}
-			<label class="flex min-h-9 items-center gap-2">
-				<input type="checkbox" checked={settings.autoTimeSubtitles} onchange={toggleAutoTime} />
-				{$localTimingLabels.autoTimeSubtitles()}
-			</label>
-		{/if}
-	{/if}
 </div>
 
 <style>
 	.setup:global(.compact-sheet-panel) {
 		height: auto !important;
-		min-height: min(45dvh, 100%);
-		padding-top: 22px;
+		padding-top: 20px;
 	}
 </style>

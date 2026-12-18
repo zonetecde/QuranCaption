@@ -84,7 +84,18 @@ jobs:
           cp engine/* package/
           rustc --edition 2021 scripts/qrtt/launch.rs --out-dir engine
           if ! command -v ffmpeg >/dev/null; then
-            if [[ "$RUNNER_OS" == Windows ]]; then choco install ffmpeg -y; else brew install ffmpeg; fi
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              choco install ffmpeg -y
+            elif [[ "$(uname -m)" == x86_64 ]]; then
+              # Homebrew builds FFmpeg from source on Intel. Use only the verified test binary.
+              curl -fsSL --retry 3 https://files.pythonhosted.org/packages/da/58/87ef68ac83f4c7690961bce288fd8e382bc5f1513860fc7f90a9c1c1c6bf/imageio_ffmpeg-0.6.0-py3-none-macosx_10_9_intel.macosx_10_9_x86_64.whl -o ffmpeg.whl
+              echo "9d2baaf867088508d4a3458e61eeb30e945c4ad8016025545f66c4b5aaef0a61  ffmpeg.whl" | shasum -a 256 -c -
+              unzip -p ffmpeg.whl 'imageio_ffmpeg/binaries/ffmpeg-*' > "$RUNNER_TEMP/ffmpeg"
+              chmod +x "$RUNNER_TEMP/ffmpeg"
+              export PATH="$RUNNER_TEMP:$PATH"
+            else
+              brew install ffmpeg
+            fi
           fi
           node scripts/qrtt/test.mjs
           node scripts/qrtt/test.mjs --published

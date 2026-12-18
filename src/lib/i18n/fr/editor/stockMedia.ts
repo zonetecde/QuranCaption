@@ -6,6 +6,8 @@ export default {
 	videos: 'Vidéos',
 	pinterestUsageDisclaimer:
 		'En utilisant ce média Pinterest dans ma vidéo, je confirme disposer des droits ou des autorisations nécessaires pour l’utiliser et, si je partage ma vidéo, pour la publier.',
+	freeMediaUsage:
+		'Vous pouvez utiliser gratuitement les photos et vidéos de {source} dans votre vidéo sans avoir à citer l’auteur.',
 	stockMediaEndOfResults: 'Vous avez atteint la fin des résultats.',
 	noStockMediaResults: 'Aucun résultat trouvé',
 	noStockMediaResultsMessage: 'Essayez avec d’autres mots-clés ou changez de source.',

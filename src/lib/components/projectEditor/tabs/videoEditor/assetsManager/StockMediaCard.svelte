@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import { display } from '$lib/runes/display.svelte';
-	import type { StockMediaResult } from './stockMediaTypes';
+	import { stockMediaRatio, type StockMediaResult } from './stockMediaTypes';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import type { DownloadProgress } from '$lib/services/media/DownloadWithProgress';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -66,7 +66,7 @@
 </script>
 
 <div
-	class="relative group mb-[9px] break-inside-avoid"
+	class="relative group mb-[9px]"
 	onpointerenter={(event) => (isHovering = event.pointerType === 'mouse')}
 	onpointerleave={() => (isHovering = false)}
 >
@@ -77,10 +77,7 @@
 		disabled={isDownloading || downloadDisabled}
 		aria-busy={isDownloading}
 	>
-		<div
-			class="relative bg-black overflow-hidden"
-			style:aspect-ratio={Math.max(0.7, Math.min(1.5, result.width / Math.max(1, result.height)))}
-		>
+		<div class="relative bg-black overflow-hidden" style:aspect-ratio={stockMediaRatio(result)}>
 			{#if previewSources.length && previewing}
 				<video
 					bind:this={videoEl}

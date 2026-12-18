@@ -13,7 +13,7 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import StockMediaCard from './StockMediaCard.svelte';
-	import type { StockMediaResult, StockMediaSource } from './stockMediaTypes';
+	import { stockMediaRatio, type StockMediaResult, type StockMediaSource } from './stockMediaTypes';
 	import { Asset } from '$lib/classes/media/Asset.svelte';
 	import { SourceType } from '$lib/classes/enums';
 	import toast from 'svelte-5-french-toast';
@@ -31,6 +31,18 @@
 	const results = $derived(
 		saved ? favorites.filter((item) => item.source === lib.source) : lib.results
 	);
+	const columns = $derived.by(() => {
+		const lists: StockMediaResult[][] = [[], []];
+		const heights = [0, 0];
+		// Chaque placement dépend uniquement des médias précédents pour stabiliser la pagination.
+		for (const result of results) {
+			const index = heights[0] <= heights[1] ? 0 : 1;
+			lists[index].push(result);
+			heights[index] += 1 / stockMediaRatio(result);
+		}
+		return lists;
+	});
+
 	/** Ajoute ou retire un résultat des favoris du fournisseur. @param {StockMediaResult} item Média affiché. @returns {void} */
 	function bookmark(item: StockMediaResult): void {
 		const remaining = favorites.filter(
@@ -358,7 +370,11 @@
 		{#if info}
 			<div class="text-xs text-secondary space-y-2 bg-primary rounded-lg p-3">
 				<strong>{$workspaceMedia.terms()}</strong>
-				<p>{$LL.editor.pinterestUsageDisclaimer()}</p>
+				<p>
+					{lib.source === 'pinterest'
+						? $LL.editor.pinterestUsageDisclaimer()
+						: $LL.editor.freeMediaUsage({ source: $LL.editor[`${lib.source}Source`]() })}
+				</p>
 				<div class="flex flex-wrap gap-3 text-accent">
 					{#each sources as source (source)}
 						<button
@@ -463,19 +479,23 @@
 				<p class="text-xs text-thirdly">{$LL.editor.noStockMediaResultsMessage()}</p>
 			</div>
 		{:else}
-			<div class="columns-2 gap-[9px]">
-				{#each results as result (result.id)}
-					<StockMediaCard
-						{result}
-						onDownload={downloadAsset}
-						favorite={favorites.some(
-							(item) => item.source === result.source && item.id === result.id
-						)}
-						onFavorite={() => bookmark(result)}
-						isDownloading={lib.downloadingId === result.id}
-						downloadDisabled={lib.downloadingId !== null}
-						progress={lib.downloadingId === result.id ? downloadProgress : null}
-					/>
+			<div class="grid grid-cols-2 items-start gap-[9px]">
+				{#each columns as column, index (index)}
+					<div>
+						{#each column as result (result.id)}
+							<StockMediaCard
+								{result}
+								onDownload={downloadAsset}
+								favorite={favorites.some(
+									(item) => item.source === result.source && item.id === result.id
+								)}
+								onFavorite={() => bookmark(result)}
+								isDownloading={lib.downloadingId === result.id}
+								downloadDisabled={lib.downloadingId !== null}
+								progress={lib.downloadingId === result.id ? downloadProgress : null}
+							/>
+						{/each}
+					</div>
 				{/each}
 			</div>
 

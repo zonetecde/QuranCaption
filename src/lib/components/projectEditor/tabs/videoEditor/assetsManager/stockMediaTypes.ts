@@ -18,6 +18,15 @@ export interface StockMediaResult {
 	pageUrl: string;
 }
 
+/**
+ * Calcule le rapport utilisé pour afficher et répartir les vignettes.
+ * @param {StockMediaResult} result Média à afficher.
+ * @returns {number} Rapport largeur sur hauteur de la vignette.
+ */
+export function stockMediaRatio(result: StockMediaResult): number {
+	return Math.max(0.7, Math.min(1.5, result.width / Math.max(1, result.height)));
+}
+
 export interface StockMediaLibraryState {
 	searchQuery: string;
 	source: StockMediaSource;

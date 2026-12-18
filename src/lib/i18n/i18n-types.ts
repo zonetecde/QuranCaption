@@ -3288,6 +3288,11 @@ type RootTranslation = {
 		 */
 		pinterestUsageDisclaimer: string;
 		/**
+		 * Y​o​u​ ​c​a​n​ ​u​s​e​ ​{​s​o​u​r​c​e​}​ ​p​h​o​t​o​s​ ​a​n​d​ ​v​i​d​e​o​s​ ​f​o​r​ ​f​r​e​e​ ​i​n​ ​y​o​u​r​ ​v​i​d​e​o​ ​w​i​t​h​o​u​t​ ​c​r​e​d​i​t​i​n​g​ ​t​h​e​ ​c​r​e​a​t​o​r​.
+		 * @param {unknown} source
+		 */
+		freeMediaUsage: RequiredParams<'source'>;
+		/**
 		 * Y​o​u​'​v​e​ ​r​e​a​c​h​e​d​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​r​e​s​u​l​t​s​.
 		 */
 		stockMediaEndOfResults: string;
@@ -18051,6 +18056,10 @@ export type TranslationFunctions = {
 		 * By using this Pinterest media in my video, I confirm that I have the rights or permissions needed to use it and to publish my video if I choose to share it.
 		 */
 		pinterestUsageDisclaimer: () => LocalizedString;
+		/**
+		 * You can use {source} photos and videos for free in your video without crediting the creator.
+		 */
+		freeMediaUsage: (arg: { source: unknown }) => LocalizedString;
 		/**
 		 * You've reached the end of the results.
 		 */

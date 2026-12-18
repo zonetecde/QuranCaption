@@ -6,6 +6,8 @@ export default {
 	videos: 'Video',
 	pinterestUsageDisclaimer:
 		'Dengan menggunakan media Pinterest ini dalam video saya, saya menyatakan bahwa saya memiliki hak atau izin untuk menggunakannya dan memublikasikan video jika saya memilih untuk membagikannya.',
+	freeMediaUsage:
+		'Anda dapat menggunakan foto dan video dari {source} secara gratis dalam video Anda tanpa harus mencantumkan nama kreatornya.',
 	stockMediaEndOfResults: 'Anda telah mencapai akhir hasil pencarian.',
 	noStockMediaResults: 'Tidak ada hasil ditemukan',
 	noStockMediaResultsMessage: 'Coba kata kunci lain atau ganti sumber.',

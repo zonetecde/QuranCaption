@@ -199,11 +199,15 @@ export function addSubtitlePreset(preset: PredefinedSubtitleType): boolean {
 	const track = globalState.getRecitationTrack;
 	if (track.locked) return false;
 	const end = globalState.getTimelineState.cursorPosition;
-	const added = track.addPredefinedSubtitle(preset, end, state.markedSubtitleStart ?? undefined);
-	if (added) {
-		state.markedSubtitleStart = end;
-		project.detail.updateVideoDetailAttributes(project.content.timeline);
-	} else toast.error(get(LL).editor.endTimeMustBeGreater());
+	const { history } = getProjectSession(project);
+	const added = history.track('add predefined subtitle', () => {
+		if (!track.addPredefinedSubtitle(preset, end, state.markedSubtitleStart ?? undefined))
+			return false;
+		history.assign(state, 'markedSubtitleStart', end);
+		return true;
+	});
+	if (added) project.detail.updateVideoDetailAttributes(project.content.timeline);
+	else toast.error(get(LL).editor.endTimeMustBeGreater());
 	return added;
 }
 

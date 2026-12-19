@@ -8,14 +8,24 @@
 	} from '$lib/classes/timeline/clips/Clip.svelte';
 
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import { presets } from '../../selection/SubtitlePresetPicker.svelte';
+	import { addSubtitlePreset } from '$lib/services/subtitles/SubtitleActions';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let {
 		active = true,
 		compact = false,
-		onPick
-	}: { active?: boolean; compact?: boolean; onPick?: () => void } = $props();
+		onPick,
+		onAddWords
+	}: {
+		active?: boolean;
+		compact?: boolean;
+		onPick?: () => void;
+		onAddWords?: () => Promise<void> | undefined;
+	} = $props();
 
 	const SUBTITLE_LIST_PAGE_SIZE = 80;
 	const SUBTITLE_AUTO_SCROLL_THROTTLE_MS = 250;
@@ -31,12 +41,41 @@
 		return globalState.currentProject?.content.timeline.getRecitationTrack()?.clips ?? [];
 	});
 
-	import { desk, clock, newSubtitle } from './desk';
+	import { desk, clock } from './desk';
 	import { readingFont } from '../../selection/reading';
 	import { isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { pendingReview, startReview } from './guidedReview';
 	const editor = $derived(globalState.getSubtitlesEditorState);
+	let addMenu: ReturnType<typeof ContextMenu>;
+	const canAdd = $derived(
+		globalState.getRecitationTrack.getSubtitleInsertionStart(
+			globalState.getTimelineState.cursorPosition,
+			editor.markedSubtitleStart ?? undefined
+		) !== null
+	);
+
+	/** Ajoute au curseur sans modifier le sous-titre en cours d’édition.
+	 * @param {typeof presets[number]['label']} [preset] Formule à insérer à la place des mots sélectionnés.
+	 * @returns {Promise<void>} Fin de l’ajout.
+	 */
+	async function add(preset?: (typeof presets)[number]['label']): Promise<void> {
+		const draft = globalState.shared.wbwEdit;
+		if (draft.requestClose && !(await draft.requestClose())) return;
+		if (!canAdd) return;
+		globalState.shared.guidedReviewId = null;
+		editor.editSubtitle = null;
+		editor.pendingSplitEditNextId = null;
+		if (preset) {
+			if (!addSubtitlePreset(preset)) return;
+		} else {
+			// Le sélecteur de mots est remonté après la fermeture du calage manuel.
+			await tick();
+			await onAddWords?.();
+		}
+		onPick?.();
+	}
+
 	const completion = $derived(globalState.currentProject!.detail.percentageCaptioned);
 	const pending = $derived(pendingReview());
 	let query = $state(''),
@@ -207,16 +246,23 @@
 			<button
 				class="chip ms-auto"
 				aria-label={$desk.newSubtitle()}
-				onclick={async () => {
-					if (
-						globalState.shared.wbwEdit.requestClose &&
-						!(await globalState.shared.wbwEdit.requestClose())
-					)
-						return;
-					newSubtitle();
-					onPick?.();
-				}}><Icon name="Plus" /></button
+				aria-haspopup="menu"
+				aria-expanded="false"
+				onclick={(event) => addMenu.show(event)}><Icon name="Plus" /></button
 			>
+			<ContextMenu bind:this={addMenu}>
+				<Item disabled={!canAdd} onclick={() => add()}>{$desk.addSelectedWords()}</Item>
+				<Item submenuLabel={$desk.addPredefined()}>
+					{$desk.addPredefined()}
+					{#snippet submenu()}
+						{#each presets as preset (preset.label)}
+							<Item disabled={!canAdd} onclick={() => add(preset.label)}>
+								{$LL.settings.shortcutAction[preset.action]()}
+							</Item>
+						{/each}
+					{/snippet}
+				</Item>
+			</ContextMenu>
 			{#if compact}<button aria-label={$LL.common.close()} onclick={onPick}
 					><Icon name="X" /></button
 				>{/if}

@@ -418,10 +418,13 @@
 				editor.endWordIndex,
 				editor.selectedSurah,
 				end,
-				start ?? undefined
+				start ?? undefined,
+				() => {
+					if (project === globalState.currentProject && editor.markedSubtitleStart === start)
+						markSubtitleStart(end);
+				}
 			);
 			if (success && project === globalState.currentProject) {
-				if (editor.markedSubtitleStart === start) editor.markedSubtitleStart = end;
 				await selectNextWord();
 				if (project !== globalState.currentProject) return;
 				subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;

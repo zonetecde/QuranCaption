@@ -145,6 +145,11 @@ describe('speech transcript composer', () => {
 			expect(track.getCurrentClip(3000)).toBeNull();
 			expect(track.getCurrentClip(2500)).toMatchObject({ startTime: 2300, endTime: 2700 });
 			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(2700);
+			expect(history.undo()).toBe(true);
+			expect(track.getCurrentClip(2500)).toBeNull();
+			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(2300);
+			expect(history.redo()).toBe(true);
+			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(2700);
 		} finally {
 			ShortcutService.cleanup();
 		}

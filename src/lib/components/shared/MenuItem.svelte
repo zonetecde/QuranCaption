@@ -19,7 +19,7 @@
 		children: Snippet;
 		submenu?: Snippet;
 		submenuLabel?: string;
-		onclick: (event: MouseEvent) => void;
+		onclick?: (event: MouseEvent) => void;
 		shortcut?: string | string[];
 		autoclose?: boolean;
 		disabled?: boolean;
@@ -142,8 +142,13 @@
 		{disabled}
 		{title}
 		onclick={(event) => {
+			if (submenu && !onclick) {
+				clearTimeout(timer);
+				expanded = true;
+				return;
+			}
 			if (autoclose) currentMenu.set(null);
-			onclick(event);
+			onclick?.(event);
 		}}
 	>
 		{@render children()}

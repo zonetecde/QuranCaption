@@ -1,4 +1,4 @@
-import { userEvent } from '@vitest/browser/context';
+import { page, userEvent } from '@vitest/browser/context';
 import { formatKey } from '$lib/i18n/shortcutKey';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { registerTimelineShortcuts } from '$lib/components/projectEditor/timeline/timelineShortcuts';
@@ -40,7 +40,8 @@ function createRenderedFixture(
 ) {
 	const fixture = setupSubtitlesEditorProjectFixture({ initialSurah, initialVerse });
 	const workspace = render(SubtitlesWorkspace, { showPlaybackControls });
-	const list = render(SubtitlesList);
+	const { addSubtitle } = workspace.component as unknown as ReturnType<typeof SubtitlesWorkspace>;
+	const list = render(SubtitlesList, { onAddWords: addSubtitle });
 
 	return { ...fixture, workspace, list };
 }
@@ -244,6 +245,36 @@ describe('Subtitles editor workflow', () => {
 		expect(hint.textContent).toContain('Select words and press Enter to create a subtitle.');
 	});
 
+	test('adds selected words or a predefined subtitle only after choosing a menu item', async () => {
+		const { list, workspace, spies } = createRenderedFixture(1, 2);
+		await waitForEditorReady(workspace, 1);
+		globalState.getTimelineState.cursorPosition = 4000;
+		globalState.getSubtitlesEditorState.endWordIndex = 1;
+		const plus = list.getByRole('button', { name: 'New subtitle' });
+		await plus.click();
+		expect(spies.addSubtitle).not.toHaveBeenCalled();
+		expect(globalState.getTimelineState.cursorPosition).toBe(4000);
+		await page.getByRole('menuitem', { name: 'Add subtitle with selected words' }).click();
+		await vi.waitFor(() =>
+			expect(spies.addSubtitle).toHaveBeenCalledWith(
+				expect.anything(),
+				0,
+				1,
+				1,
+				4000,
+				undefined,
+				expect.any(Function)
+			)
+		);
+		globalState.getTimelineState.cursorPosition = 6000;
+		await plus.click();
+		await page.getByRole('menuitem', { name: 'Add predefined subtitles' }).click();
+		expect(spies.addPredefinedSubtitle).not.toHaveBeenCalled();
+		await page.getByRole('menuitem', { name: 'Add Basmala' }).click();
+		expect(spies.addPredefinedSubtitle).toHaveBeenCalledWith('Basmala', 6000, 4000);
+		expect(spies.addSubtitle).toHaveBeenCalledOnce();
+	});
+
 	test('reaches verse navigation, selection, creation and custom text without a keyboard', async () => {
 		const { spies } = setupSubtitlesEditorProjectFixture({
 			initialSurah: 1,
@@ -261,7 +292,15 @@ describe('Subtitles editor workflow', () => {
 		globalState.getTimelineState.cursorPosition = 4500;
 		await workspace.getByRole('button', { name: 'Add subtitle', exact: true }).click();
 		await vi.waitFor(() =>
-			expect(spies.addSubtitle).toHaveBeenCalledWith(expect.anything(), 0, 1, 1, 4500, 4000)
+			expect(spies.addSubtitle).toHaveBeenCalledWith(
+				expect.anything(),
+				0,
+				1,
+				1,
+				4500,
+				4000,
+				expect.any(Function)
+			)
 		);
 		expect([editor.selectedSurah, editor.selectedVerse]).toEqual([2, 1]);
 		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();

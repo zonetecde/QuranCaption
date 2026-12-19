@@ -262,6 +262,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 	 * @param {number} surah Numéro de la sourate du verset.
 	 * @param {number} endTime Fin choisie au curseur en millisecondes.
 	 * @param {number} [requestedStart] Début explicitement marqué en millisecondes.
+	 * @param {() => void} [onAdded] Applique les changements associés dans la transaction d’ajout.
 	 * @returns {Promise<boolean>} `true` lorsque le sous-titre a été ajouté.
 	 */
 	async addSubtitle(
@@ -270,7 +271,8 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		lastWordIndex: number,
 		surah: number,
 		endTime: number,
-		requestedStart?: number
+		requestedStart?: number,
+		onAdded?: () => void
 	): Promise<boolean> {
 		const project = projectOf(this);
 		const startTime = this.getSubtitleInsertionStart(endTime, requestedStart);
@@ -284,6 +286,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		return edit.apply(() => {
 			project.content.timeline.bindNewSubtitles([clip]);
 			this.insertSubtitleClip(clip);
+			onAdded?.();
 		});
 	}
 

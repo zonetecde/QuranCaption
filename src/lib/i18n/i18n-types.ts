@@ -1327,6 +1327,14 @@ type RootTranslation = {
 			 */
 			newSubtitle: string;
 			/**
+			 * A​d​d​ ​s​u​b​t​i​t​l​e​ ​w​i​t​h​ ​s​e​l​e​c​t​e​d​ ​w​o​r​d​s
+			 */
+			addSelectedWords: string;
+			/**
+			 * A​d​d​ ​p​r​e​d​e​f​i​n​e​d​ ​s​u​b​t​i​t​l​e​s
+			 */
+			addPredefined: string;
+			/**
 			 * N​e​w
 			 */
 			newShort: string;
@@ -16371,6 +16379,14 @@ export type TranslationFunctions = {
 			 * New subtitle
 			 */
 			newSubtitle: () => LocalizedString;
+			/**
+			 * Add subtitle with selected words
+			 */
+			addSelectedWords: () => LocalizedString;
+			/**
+			 * Add predefined subtitles
+			 */
+			addPredefined: () => LocalizedString;
 			/**
 			 * New
 			 */

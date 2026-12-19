@@ -7,6 +7,8 @@ export default {
 		marked: 'Marked',
 		search: 'Search text or verse…',
 		newSubtitle: 'New subtitle',
+		addSelectedWords: 'Add subtitle with selected words',
+		addPredefined: 'Add predefined subtitles',
 		newShort: 'New',
 		edit: 'Edit subtitle',
 		save: 'Save changes',

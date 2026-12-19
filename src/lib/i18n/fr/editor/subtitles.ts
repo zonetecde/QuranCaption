@@ -7,6 +7,8 @@ export default {
 		marked: 'Marqués',
 		search: 'Texte ou verset…',
 		newSubtitle: 'Nouveau sous-titre',
+		addSelectedWords: 'Ajouter un sous-titre avec les mots sélectionnés',
+		addPredefined: 'Ajouter des sous-titres prédéfinis',
 		newShort: 'Nouveau',
 		edit: 'Modifier le sous-titre',
 		save: 'Enregistrer',

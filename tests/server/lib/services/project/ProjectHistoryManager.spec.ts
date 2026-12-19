@@ -633,12 +633,14 @@ describe('Quran subtitle word boundary resizing', () => {
 			expect(track.clips.map((c) => [c.startTime, c.endTime])).toEqual(expected);
 			expect(track.getCurrentClip(start)).toMatchObject({ predefinedSubtitleType: 'Basmala' });
 			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(start);
 			expect(globalState.getSubtitleTrack.clips.map((c) => [c.startTime, c.endTime])).toEqual([
 				[1000, 2999],
 				[3000, 5999]
 			]);
 			expect(ProjectHistoryManager.undo()).toBe(false);
 			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(end);
 			expect(globalState.getSubtitleTrack.clips.map((c) => [c.startTime, c.endTime])).toEqual(
 				expected
 			);
@@ -656,6 +658,7 @@ describe('Quran subtitle word boundary resizing', () => {
 			[4000, 5999]
 		]);
 		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBeNull();
 		expect(right.startTime).toBe(3000);
 	});
 
@@ -721,13 +724,20 @@ describe('Quran subtitle word boundary resizing', () => {
 				0,
 				left.surah,
 				right.startTime,
-				editor.markedSubtitleStart!
+				editor.markedSubtitleStart!,
+				() => markSubtitleStart(right.startTime)
 			)
 		).toBe(true);
 		expect(track.clips[1]).toMatchObject({ startTime: left.endTime, endTime: right.startTime });
 		expect(track.getCurrentClip(left.endTime)).toBe(track.clips[1]);
 		expect(track.getCurrentClip(right.startTime)).toBe(right);
 		expect(track.getCurrentClip(right.endTime)).toBeNull();
+		expect(editor.markedSubtitleStart).toBe(right.startTime);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(track.clips).toHaveLength(2);
+		expect(editor.markedSubtitleStart).toBe(left.endTime);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(editor.markedSubtitleStart).toBe(right.startTime);
 	});
 
 	it('lets one clip grow into an internal gap without moving the next subtitle', () => {

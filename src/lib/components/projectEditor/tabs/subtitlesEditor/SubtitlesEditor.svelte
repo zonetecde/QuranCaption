@@ -42,6 +42,7 @@
 	const count = $derived(pendingReview().length);
 	const fullscreen = $derived(globalState.getVideoPreviewState.isFullscreen);
 	let panel = $state<'settings' | 'list' | null>(null);
+	let workspace = $state<ReturnType<typeof SubtitlesWorkspace>>();
 	let tools = $state(false);
 	let preview = $state(false);
 	let modal = $state<'auto' | 'intro' | null>(null);
@@ -158,6 +159,7 @@
 
 {#snippet list()}
 	<SubtitlesList
+		onAddWords={() => workspace?.addSubtitle()}
 		{compact}
 		onPick={() => {
 			closePanel();
@@ -200,6 +202,7 @@
 				{/if}
 				<section class="flex flex-col flex-1 min-w-0 bg-primary" inert={fullscreen}>
 					<SubtitlesWorkspace
+						bind:this={workspace}
 						{compact}
 						showPlaybackControls={compact}
 						{welcome}

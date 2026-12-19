@@ -7,6 +7,8 @@ export default {
 		marked: 'المعلّمة',
 		search: 'ابحث في النص أو الآية…',
 		newSubtitle: 'ترجمة جديدة',
+		addSelectedWords: 'إضافة ترجمة بالكلمات المحددة',
+		addPredefined: 'إضافة ترجمات محددة مسبقًا',
 		newShort: 'جديد',
 		edit: 'تعديل الترجمة',
 		save: 'حفظ التعديلات',

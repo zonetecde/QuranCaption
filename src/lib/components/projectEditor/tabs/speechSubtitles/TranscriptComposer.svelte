@@ -24,6 +24,7 @@
 	import { deleteTimelineClips } from '$lib/editor/timeline/timelineEdits';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import {
 		ensureManualWordByWordEditStateIsValid,
 		enterManualWordByWordEdit,
@@ -301,13 +302,14 @@
 		const editTranscript = (): boolean => {
 			if (!clip) {
 				const end = gap?.end ?? globalState.getTimelineState.cursorPosition;
-				const added = globalState.getSpeechTrack.addTranscript(
-					parts,
-					end,
-					gap?.start ?? editorState().markedSubtitleStart ?? undefined
-				);
-				if (added) editorState().markedSubtitleStart = end;
-				else toast.error(get(LL).editor.endTimeMustBeGreater());
+				const { history } = getProjectSession(globalState.currentProject!);
+				const added = history.track('add transcript', () => {
+					const start = gap?.start ?? editorState().markedSubtitleStart ?? undefined;
+					if (!globalState.getSpeechTrack.addTranscript(parts, end, start)) return false;
+					history.assign(editorState(), 'markedSubtitleStart', end);
+					return true;
+				});
+				if (!added) toast.error(get(LL).editor.endTimeMustBeGreater());
 				return added;
 			}
 

@@ -1,18 +1,33 @@
+<script module lang="ts">
+	import type Settings from '$lib/classes/settings/Settings.svelte';
+	import type { PredefinedSubtitleType } from '$lib/classes/timeline/clips/Clip.svelte';
+
+	type SpecialPreset = Exclude<PredefinedSubtitleType, 'Other'>;
+	export const presets: Array<{
+		label: SpecialPreset;
+		action: keyof Settings['shortcuts']['PREDEFINED_SUBTITLES'];
+	}> = [
+		{ label: "Isti'adha", action: 'ADD_ISTIADHAH' },
+		{ label: 'Basmala', action: 'ADD_BASMALA' },
+		{ label: 'Amin', action: 'ADD_AMIN' },
+		{ label: 'Takbir', action: 'ADD_TAKBIR' },
+		{ label: 'Tahmeed', action: 'ADD_TAHMEED' },
+		{ label: 'Tasleem', action: 'ADD_TASLEEM' },
+		{ label: 'Sadaqa', action: 'ADD_SADAQA' }
+	];
+</script>
+
 <script lang="ts">
 	import { shortcutLabel } from '$lib/i18n/shortcutKey';
-	import type Settings from '$lib/classes/settings/Settings.svelte';
 	import { addSubtitlePreset, applySubtitlePreset } from '$lib/services/subtitles/SubtitleActions';
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,
 		canonicalizePredefinedSubtitleType,
-		getPredefinedArabicText,
-		type PredefinedSubtitleType
+		getPredefinedArabicText
 	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-
-	type SpecialPreset = Exclude<PredefinedSubtitleType, 'Other'>;
 
 	let {
 		onClose,
@@ -28,18 +43,6 @@
 	);
 
 	const actions = $derived($LL.settings.shortcutAction);
-	const presets: Array<{
-		label: SpecialPreset;
-		action: keyof Settings['shortcuts']['PREDEFINED_SUBTITLES'];
-	}> = [
-		{ label: "Isti'adha", action: 'ADD_ISTIADHAH' },
-		{ label: 'Basmala', action: 'ADD_BASMALA' },
-		{ label: 'Amin', action: 'ADD_AMIN' },
-		{ label: 'Takbir', action: 'ADD_TAKBIR' },
-		{ label: 'Tahmeed', action: 'ADD_TAHMEED' },
-		{ label: 'Tasleem', action: 'ADD_TASLEEM' },
-		{ label: 'Sadaqa', action: 'ADD_SADAQA' }
-	];
 
 	$effect(() => {
 		if (editedSubtitle instanceof PredefinedSubtitleClip) {

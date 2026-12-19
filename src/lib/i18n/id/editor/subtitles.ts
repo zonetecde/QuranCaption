@@ -7,6 +7,8 @@ export default {
 		marked: 'Ditandai',
 		search: 'Cari teks atau ayat…',
 		newSubtitle: 'Takarir baru',
+		addSelectedWords: 'Tambah takarir dengan kata yang dipilih',
+		addPredefined: 'Tambah takarir yang telah ditentukan',
 		newShort: 'Baru',
 		edit: 'Edit takarir',
 		save: 'Simpan perubahan',

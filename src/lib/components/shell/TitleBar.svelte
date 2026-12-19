@@ -441,7 +441,7 @@
 
 <style>
 	header {
-		height: 58px;
+		height: var(--titlebar-height);
 		padding-inline: 12px 0;
 		gap: 4px;
 		border-bottom: 1px solid var(--border-color);

@@ -141,6 +141,7 @@
 }
 
 :root {
+	--titlebar-height: 58px;
 	--bg-titlebar: #161b23;
 	--bg-primary: #0c1016;
 	--bg-secondary: #161b23;
@@ -569,6 +570,12 @@ body {
 /* Pour tout les p, hN, span etc empecher la selection de texte */
 * {
 	user-select: none;
+}
+
+.toaster.desktop-toasts .app-toast {
+	background: var(--bg-secondary);
+	color: var(--text-primary);
+	border: 1px solid var(--border-color);
 }
 
 .bg-titlebar {

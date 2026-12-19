@@ -173,9 +173,11 @@
 
 {#if isAndroid}<ExportHost />{/if}
 <Toaster
+	containerClassName={isAndroid || display.compact ? undefined : 'desktop-toasts'}
 	containerStyle={isAndroid || display.compact
 		? 'inset: calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px)'
-		: undefined}
+		: 'top: calc(var(--titlebar-height) + 12px); clip-path: inset(0 -100% -100%);'}
+	toastOptions={{ className: 'app-toast' }}
 />
 <QuranReflectionPrompt />
 

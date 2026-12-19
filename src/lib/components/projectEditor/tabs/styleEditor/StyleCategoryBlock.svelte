@@ -6,7 +6,6 @@
 	import type { Category, Style } from '$lib/classes/styles';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import ModalManager from '$lib/components/modals/ModalManager';
 	import StyleComponent from './Style.svelte';
 	import type { StyleControlGroup, StyleUiCopyKey } from './styleEditorTypes';
 
@@ -18,7 +17,6 @@
 		headerStyle,
 		target,
 		searchActive,
-		showHifz,
 		mushafFontLocked,
 		quran = false,
 		isStyleDisabled,
@@ -31,7 +29,6 @@
 		headerStyle?: Style;
 		target: string;
 		searchActive: boolean;
-		showHifz: boolean;
 		mushafFontLocked: boolean;
 		quran?: boolean;
 		isStyleDisabled: (category: Category, style: Style) => boolean;
@@ -181,24 +178,7 @@
 					</details>{:else}{@render controls()}{/if}
 			{/each}
 		</div>
-
-		{#if category.id === 'general' && showHifz}
-			<div class="mt-2 flex items-center justify-between gap-3 border-t border-color pt-2">
-				<div class="min-w-0">
-					<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>
-					<p class="mt-0.5 text-xs leading-relaxed text-secondary">
-						{$LL.style.createMemorizationVideos()}
-					</p>
-				</div>
-				<button
-					type="button"
-					class="btn shrink-0 px-2 py-1.5 text-xs"
-					onclick={() => void ModalManager.hifzRepetitionModal()}
-				>
-					{$LL.style.enableHifzMode()}
-				</button>
-			</div>
-		{/if}{/if}
+	{/if}
 </div>
 
 <style>

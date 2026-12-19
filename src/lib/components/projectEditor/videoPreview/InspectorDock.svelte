@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { toggleComposition } from '../tabs/styleEditor/StyleTarget.svelte';
+	import { studioLabels } from '../tabs/styleEditor/studioLabels';
 	import type { Snippet } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 
@@ -11,19 +14,33 @@
 	let { children, external = false }: { children: Snippet; external?: boolean } = $props();
 	const project = $derived(globalState.currentProject!);
 	const preview = $derived(project.projectEditorState.videoPreview);
+	const style = $derived(project.projectEditorState.currentTab === ProjectEditorTabs.Style);
 	const selected = $derived(selectedLayer(project));
+	const composition = $derived(style && selected === 'global');
 	const flags = $derived(selected ? layerFlags(project.content, selected) : undefined);
 	const keys = $derived(globalState.settings?.shortcuts.VIDEO_PREVIEW);
 </script>
 
 <div class="dock">
-	{#if !external}<nav>
+	{#if !external}<nav class:style>
 			<button
 				type="button"
-				aria-pressed={!preview.showLayers}
-				onclick={() => (preview.showLayers = false)}
-				><span class="material-icons-outlined">tune</span>{$touchTimeline.inspector()}</button
+				aria-pressed={!preview.showLayers && !composition}
+				onclick={() => {
+					preview.showLayers = false;
+					if (composition) toggleComposition();
+				}}><span class="material-icons-outlined">tune</span>{$touchTimeline.inspector()}</button
 			>
+			{#if style}
+				<button
+					type="button"
+					aria-pressed={!preview.showLayers && composition}
+					onclick={() => {
+						preview.showLayers = false;
+						if (!composition) toggleComposition();
+					}}>{$studioLabels.composition()}</button
+				>
+			{/if}
 			<button
 				type="button"
 				aria-pressed={preview.showLayers}
@@ -69,6 +86,12 @@
 		font-size: 12px;
 		font-weight: 600;
 		cursor: pointer;
+	}
+	nav.style button {
+		flex: 1 0 auto;
+	}
+	nav.style span {
+		display: none;
 	}
 	button:hover,
 	.unlock {

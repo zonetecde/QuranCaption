@@ -77,6 +77,7 @@ export default {
 		wordGlow: 'Glow',
 		textTab: 'Text',
 		layoutTab: 'Layout',
+		miscTab: 'Misc',
 		quranTab: 'Quran',
 		controls: 'Settings',
 

@@ -80,6 +80,7 @@ export default {
 		wordGlow: 'Cahaya',
 		textTab: 'Teks',
 		layoutTab: 'Tata letak',
+		miscTab: 'Lainnya',
 		quranTab: 'Al-Qur’an',
 		controls: 'Pengaturan',
 

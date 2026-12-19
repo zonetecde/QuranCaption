@@ -61,7 +61,9 @@
 			? animations && layer && ['global', 'overlay', 'video-frame'].includes(layer)
 				? 'arabic'
 				: (layer ?? 'arabic')
-			: (layer ?? (media || transition ? 'global' : 'arabic'))
+			: animations && layer === 'global'
+				? 'arabic'
+				: (layer ?? (media || transition ? 'global' : 'arabic'))
 	);
 	const listKey = $derived(compact ? 'compactWordList' : 'wordList');
 	let width = $state(0);

@@ -842,6 +842,35 @@ it('lets the video frame run independently of the overlay in Elements', async ()
 	await tick();
 	expect(frame.checked).toBe(true);
 });
+it('opens Hifz under Composition in Style and hides Composition in Animations', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	await tick();
+	const dock = container.querySelector('.dock')!;
+	const tabs = dock.querySelectorAll<HTMLButtonElement>('nav button');
+	expect(tabs[1].textContent?.trim()).toBe('Composition');
+	tabs[1].click();
+	await tick();
+	const panels = dock.querySelectorAll<HTMLButtonElement>('.style-panel-tab');
+	expect(panels).toHaveLength(3);
+	expect(panels[2].textContent).toContain('Misc');
+	expect(dock.textContent).not.toContain('Hifz Mode');
+	panels[2].click();
+	await tick();
+	expect(dock.textContent).toContain('Hifz Mode');
+	tabs[0].click();
+	await tick();
+	expect(textSelection(project).layer).toBe('arabic');
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	expect(container.querySelector('.dock nav')!.textContent).not.toContain('Composition');
+	expect(container.querySelector('button.composition')).toBeNull();
+});
 it('shares the layer stack across desktop workspaces and keeps hidden entries accessible', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();

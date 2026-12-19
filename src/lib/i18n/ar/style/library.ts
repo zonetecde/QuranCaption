@@ -77,6 +77,7 @@ export default {
 		wordGlow: 'توهج',
 		textTab: 'النص',
 		layoutTab: 'التخطيط',
+		miscTab: 'متفرقات',
 		quranTab: 'القرآن',
 		controls: 'الإعدادات',
 

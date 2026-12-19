@@ -1,4 +1,4 @@
-<script lang="ts">
+<script module lang="ts">
 	import { display } from '$lib/runes/display.svelte';
 	import { clearSelection } from '$lib/editor/selection/selection';
 	import { isStyleWorkspace, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
@@ -18,6 +18,43 @@
 	import { styleLabelId } from './styleDependencies';
 	import { studioLabels as copy } from './studioLabels';
 
+	/** @param {string | undefined} id Inspector layer. @returns {void} Keep the selected occurrences across editions. */
+	function select(id: string | undefined): void {
+		const project = globalState.currentProject!;
+		clearTransitionSelection();
+		const state = project.projectEditorState.stylesEditor;
+		state.searchQuery = '';
+		state.scrollPosition = 0;
+		if (timelineAssetSelection.current?.trackType !== TrackType.Subtitle)
+			timelineAssetSelection.current = null;
+		const selection = textSelection(project);
+		if (display.compact && id && !isSubtitleLayer(project, id)) clearSelection(project);
+		if (id !== 'global') selection.beforeComposition = undefined;
+		selection.compositionId = undefined;
+		selection.layer = id;
+	}
+
+	/** @returns {void} Toggle composition without losing the previous subtitle selection. */
+	export function toggleComposition(): void {
+		const project = globalState.currentProject!;
+		const selection = textSelection(project);
+		if (selection.layer === 'global') {
+			const previous = selection.beforeComposition;
+			select(previous ? previous.layer : 'arabic');
+			if (previous) timelineAssetSelection.current = previous.clips;
+		} else {
+			selection.beforeComposition = {
+				layer: selection.layer,
+				clips: timelineAssetSelection.current
+			};
+			select('global');
+		}
+		if (display.compact) project.projectEditorState.stylesEditor.compactStyleInspector = true;
+		else inspector.open = true;
+	}
+</script>
+
+<script lang="ts">
 	let { layer }: { layer: string } = $props();
 	const project = $derived(globalState.currentProject!);
 	const speech = $derived(project.kind === 'speech');
@@ -40,39 +77,6 @@
 					? $LL.editor.customText()
 					: getStyleName(styleLabelId(layer, speech), $LL)
 	);
-
-	/** @param {string | undefined} id Inspector layer. @returns {void} Keep the selected occurrences across editions. */
-	function select(id: string | undefined): void {
-		clearTransitionSelection();
-		const state = project.projectEditorState.stylesEditor;
-		state.searchQuery = '';
-		state.scrollPosition = 0;
-		if (timelineAssetSelection.current?.trackType !== TrackType.Subtitle)
-			timelineAssetSelection.current = null;
-		const selection = textSelection(project);
-		if (mobile && id && !isSubtitleLayer(project, id)) clearSelection(project);
-		if (id !== 'global') selection.beforeComposition = undefined;
-		selection.compositionId = undefined;
-		selection.layer = id;
-	}
-
-	/** @returns {void} Toggle composition without losing the previous subtitle selection. */
-	function toggleComposition(): void {
-		const selection = textSelection(project);
-		if (composition) {
-			const previous = selection.beforeComposition;
-			select(previous ? previous.layer : 'arabic');
-			if (previous) timelineAssetSelection.current = previous.clips;
-		} else {
-			selection.beforeComposition = {
-				layer: selection.layer ?? (subtitle ? layer : undefined),
-				clips: timelineAssetSelection.current
-			};
-			select('global');
-		}
-		if (mobile) project.projectEditorState.stylesEditor.compactStyleInspector = true;
-		else inspector.open = true;
-	}
 </script>
 
 <div class="targets flex items-center min-w-0 flex-1">
@@ -118,7 +122,7 @@
 			</optgroup>
 		{/if}
 	</select>
-	{#if !mobile || !animations}
+	{#if !animations && (mobile || inspector.open === false)}
 		<button
 			type="button"
 			class="composition"
@@ -149,6 +153,8 @@
 	}
 	select {
 		padding-block: 2px;
+	}
+	select:has(+ .composition) {
 		border-start-end-radius: 0;
 		border-end-end-radius: 0;
 	}

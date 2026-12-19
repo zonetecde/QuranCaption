@@ -5,6 +5,7 @@
 
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
+	import ModalManager from '$lib/components/modals/ModalManager';
 	import EffectResults from './EffectResults.svelte';
 	import { effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
 	import { display } from '$lib/runes/display.svelte';
@@ -89,16 +90,6 @@
 		(layout || display.compact) && layer && styleSearchQuery()
 			? effectResults(effectScope(project, layer), styleSearchQuery(), $LL)
 			: []
-	);
-	const showHifz = $derived(
-		!overlay &&
-			!custom &&
-			project.kind !== 'speech' &&
-			currentStyleTarget() === 'global' &&
-			(!styleSearchQuery() ||
-				['hifz', $LL.style.hifzMode(), $LL.style.enableHifzMode()].some((label) =>
-					label.toLowerCase().includes(styleSearchQuery())
-				))
 	);
 	const stylePanels = $derived(() => getStylePanels());
 	const visiblePanels = $derived(() => {
@@ -233,6 +224,8 @@
 				label: 'text',
 				categoryIds: ['general']
 			});
+		if (!overlay && !custom && project.kind !== 'speech' && currentStyleTarget() === 'global')
+			availablePanels.push({ id: 'misc', icon: 'more_horiz', label: 'misc', categoryIds: [] });
 		return availablePanels;
 	}
 
@@ -299,6 +292,7 @@
 			if (panel.id === 'quran') return $studioLabels.quranTab();
 		}
 		if (panel.id === 'appearance' && layout) return $studioLabels.appearance();
+		if (panel.id === 'misc') return $studioLabels.miscTab();
 		if (panel.id === 'advanced') return $LL.style.groupAdvanced();
 		const LL_ = $LL;
 		const copy = (LL_.style as unknown as Record<string, (() => string) | undefined>)[panel.label];
@@ -759,7 +753,10 @@
 	 */
 	function panelHasSearchResult(panel: StylePanel): boolean {
 		if (layout && panel.id === 'layout') return !!layoutMatches;
-		if (panel.categoryIds.includes('general') && showHifz) return true;
+		if (panel.id === 'misc')
+			return ['hifz', $LL.style.hifzMode(), $LL.style.enableHifzMode()].some((label) =>
+				label.toLowerCase().includes(styleSearchQuery())
+			);
 
 		return getPanelCategories(panel).some((category) => {
 			const headerStyle = getCategoryHeaderStyle(category);
@@ -858,7 +855,23 @@
 							class="style-panel-content"
 							aria-label={getPanelLabel(panel)}
 						>
-							{#if layout && panel.id === 'layout'}
+							{#if panel.id === 'misc'}
+								<div class="flex items-center justify-between gap-3">
+									<div class="min-w-0">
+										<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>
+										<p class="mt-0.5 text-xs leading-relaxed text-secondary">
+											{$LL.style.createMemorizationVideos()}
+										</p>
+									</div>
+									<button
+										type="button"
+										class="btn shrink-0 px-2 py-1.5 text-xs"
+										onclick={() => void ModalManager.hifzRepetitionModal()}
+									>
+										{$LL.style.enableHifzMode()}
+									</button>
+								</div>
+							{:else if layout && panel.id === 'layout'}
 								{@const element = overlay && getCategoriesToDisplay().find((c) => c.id === layer)}
 								{#if element && element.ui?.headerStyle && !isFeatureEnabled(element.ui.headerStyle, element)}
 									<div inert class="opacity-50">{@render layout?.()}</div>
@@ -903,11 +916,10 @@
 											: getVisibleStyles(category, panel)}
 									{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
 									{@const headerStyle = getCategoryHeaderStyle(category)}
-									{#if (showHifz && category.id === 'general') || visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category)))}
+									{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category)))}
 										<StyleCategoryBlock
 											compactSections={!!layout || display.compact}
 											quran={panel.id === 'quran'}
-											{showHifz}
 											{category}
 											{visibleStyles}
 											{styleGroups}

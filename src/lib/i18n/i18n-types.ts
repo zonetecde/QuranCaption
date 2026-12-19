@@ -13382,6 +13382,10 @@ type RootTranslation = {
 			 */
 			layoutTab: string;
 			/**
+			 * M​i​s​c
+			 */
+			miscTab: string;
+			/**
 			 * Q​u​r​a​n
 			 */
 			quranTab: string;
@@ -28519,6 +28523,10 @@ export type TranslationFunctions = {
 			 * Layout
 			 */
 			layoutTab: () => LocalizedString;
+			/**
+			 * Misc
+			 */
+			miscTab: () => LocalizedString;
 			/**
 			 * Quran
 			 */

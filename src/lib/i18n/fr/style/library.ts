@@ -81,6 +81,7 @@ export default {
 		wordGlow: 'Lueur',
 		textTab: 'Texte',
 		layoutTab: 'Disposition',
+		miscTab: 'Divers',
 		quranTab: 'Coran',
 		controls: 'Réglages',
 

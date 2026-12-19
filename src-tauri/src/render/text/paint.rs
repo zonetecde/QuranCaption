@@ -327,12 +327,17 @@ impl PaintRow<'_, '_> {
                 let look = s.word_look(a);
                 let h = l.size + 2. * look.padding_y.unwrap_or(l.size * 0.1);
                 let pad = look.padding_x.unwrap_or(l.size * 0.12);
-                let marker = s.marker(line, pad, Some((&l.lines, a.move_duration)));
-                // Une capsule séparée évite de couvrir toute la traduction si le numéro la précède.
-                let numbers = line.words.iter().filter_map(|word| {
+                let marker = s.marker(
+                    line,
+                    pad,
+                    Some((&l.lines, a.move_duration, look.apply_to_verse_number)),
+                );
+                // Un numéro isolé sur une autre ligne ou en préfixe garde sa propre capsule.
+                let numbers = line.words.iter().enumerate().filter_map(|(j, word)| {
                     let run = &s.r.runs[word.index];
                     (look.apply_to_verse_number
                         && run.verse
+                        && s.verse_neighbor(line, j).is_none()
                         && current.is_some_and(|i| run.words.contains(&i)))
                     .then_some([word.x - pad, line.y, word.width + 2. * pad])
                 });
@@ -399,7 +404,7 @@ impl PaintRow<'_, '_> {
                 };
                 let neon_enabled = inline.on("text-neon-enable");
                 let normal = if neon_enabled {
-                    mix([1.; 4], inline.ink("text-neon-color"), 0.2)
+                    [1.; 4]
                 } else {
                     inline.ink("text-color")
                 };
@@ -476,6 +481,9 @@ impl PaintRow<'_, '_> {
                     )
                 });
                 let begin = out.len();
+                let bounds = [word.x, word.width, word.height];
+                let mut background_bounds = bounds;
+                let mut underline_bounds = bounds;
                 let mut tint = r.color.is_some() && reveal > 0.;
                 for &a in wbw.iter().filter(|a| {
                     !matches!(a.variant, 3 | 6 | 10 | 11 | 13)
@@ -494,7 +502,30 @@ impl PaintRow<'_, '_> {
                     }
                     tint |= (a.variant < 2 || a.variant == 7 && look.tint.unwrap_or(false))
                         && look.opacity != Some(0.);
-                    fx.recite(a, &mut pose, &mut fill, accent, look, center, level);
+                    // Les effets empilés peuvent choisir séparément de lier le numéro.
+                    let neighbor = look
+                        .apply_to_verse_number
+                        .then(|| s.verse_neighbor(line, j))
+                        .flatten()
+                        .filter(|&i| s.level(&s.r.runs[line.words[i].index], a) > 0.);
+                    let [x, width, height] = neighbor.map_or(bounds, |i| {
+                        let other = &line.words[i];
+                        let x = word.x.min(other.x);
+                        [
+                            x,
+                            (word.x + word.width).max(other.x + other.width) - x,
+                            word.height.max(other.height),
+                        ]
+                    });
+                    let pivot = if neighbor.is_some() {
+                        [x + width * 0.5, line.y]
+                    } else {
+                        center
+                    };
+                    fx.recite(a, &mut pose, &mut fill, accent, look, pivot, level);
+                    if r.verse && neighbor.is_some() && matches!(a.variant, 2 | 8 | 9) {
+                        continue;
+                    }
                     let ink = alpha(
                         accent,
                         word_alpha
@@ -506,7 +537,7 @@ impl PaintRow<'_, '_> {
                     );
                     match a.variant {
                         2 => {
-                            let w = word.width
+                            let w = width
                                 * if look.instant
                                     || !reading.active
                                     || r.words
@@ -517,7 +548,7 @@ impl PaintRow<'_, '_> {
                                 } else {
                                     reading.progress
                                 };
-                            let start = word.x + if rtl { word.width - w } else { 0. };
+                            let start = x + if rtl { width - w } else { 0. };
                             self.rect(
                                 out,
                                 [
@@ -533,7 +564,7 @@ impl PaintRow<'_, '_> {
                         }
                         8 | 9 => {
                             let bar = a.variant == 9;
-                            let x = look.padding_x.unwrap_or(6.);
+                            let padding = look.padding_x.unwrap_or(6.);
                             let h = if bar {
                                 look.thickness.unwrap_or(if s.on("line-background-enable") {
                                     s.num("line-background-height", 12.)
@@ -541,7 +572,7 @@ impl PaintRow<'_, '_> {
                                     12.
                                 })
                             } else {
-                                word.height + 2. * look.padding_y.unwrap_or(2.)
+                                height + 2. * look.padding_y.unwrap_or(2.)
                             };
                             let y = line.y
                                 + look.offset.unwrap_or(if bar {
@@ -560,14 +591,20 @@ impl PaintRow<'_, '_> {
                                     s.level(run, a) > 0.
                                 })
                             };
-                            let joined = [j > 0 && adjacent(j - 1), adjacent(j + 1)];
+                            let first = j.min(neighbor.unwrap_or(j));
+                            let last = j.max(neighbor.unwrap_or(j));
+                            let joined = [first > 0 && adjacent(first - 1), adjacent(last + 1)];
                             let [left, right] = if rtl { [joined[1], joined[0]] } else { joined };
-                            let pad =
-                                [left, right]
-                                    .map(|join| if bar && join { l.size * 0.15 } else { x });
+                            let pad = [left, right].map(|join| {
+                                if bar && join {
+                                    l.size * 0.15
+                                } else {
+                                    padding
+                                }
+                            });
                             self.bar(
                                 out,
-                                [word.x - pad[0], y, word.width + pad[0] + pad[1], h],
+                                [x - pad[0], y, width + pad[0] + pad[1], h],
                                 ink,
                                 [left, right].map(|join| {
                                     if bar && join {
@@ -588,7 +625,10 @@ impl PaintRow<'_, '_> {
                                             fill = mix(fill, color(value), level)
                                         }
                                         "background" | "background-color" => {
-                                            background = mix(background, color(value), level)
+                                            if !r.verse || neighbor.is_none() {
+                                                background_bounds = [x, width, height];
+                                                background = mix(background, color(value), level);
+                                            }
                                         }
                                         "opacity" => {
                                             word_alpha *= 1.
@@ -597,10 +637,15 @@ impl PaintRow<'_, '_> {
                                                     * level
                                         }
                                         "text-decoration" => {
-                                            underline +=
-                                                (if value.contains("underline") { 1. } else { 0. }
-                                                    - underline)
+                                            if !r.verse || neighbor.is_none() {
+                                                underline_bounds = [x, width, height];
+                                                underline += (if value.contains("underline") {
+                                                    1.
+                                                } else {
+                                                    0.
+                                                } - underline)
                                                     * level;
+                                            }
                                         }
                                         _ => {}
                                     }
@@ -623,15 +668,16 @@ impl PaintRow<'_, '_> {
                     None
                 };
                 if background[3] > 0. {
+                    let [left, width, height] = background_bounds;
                     let x = local.padding_x.unwrap_or(4.);
                     let y = local.padding_y.unwrap_or(2.);
                     self.rect(
                         out,
                         [
-                            word.x - x,
-                            line.y - word.height * 0.5 - y,
-                            word.width + 2. * x,
-                            word.height + 2. * y,
+                            left - x,
+                            line.y - height * 0.5 - y,
+                            width + 2. * x,
+                            height + 2. * y,
                         ],
                         alpha(background, word_alpha),
                         local.radius.unwrap_or(5.),
@@ -643,8 +689,8 @@ impl PaintRow<'_, '_> {
                     let h = local.thickness.unwrap_or(l.size * 0.08);
                     let y = local.offset.unwrap_or(l.size * 0.30);
                     // Un seul segment inline reste souligné dans les espaces entre deux mots.
-                    let mut left = word.x;
-                    let mut right = left + word.width;
+                    let [mut left, width, _] = underline_bounds;
+                    let mut right = left + width;
                     if let Some(next) = line.words.get(j + 1).filter(|v| v.index == word.index) {
                         if next.x > word.x {
                             right = next.x;
@@ -730,12 +776,22 @@ impl PaintRow<'_, '_> {
                     }
                     if let Some((ink, radius)) = tube {
                         let start = glyphs.len();
-                        for f in [1.5, 0.75, 0.375, 0.125] {
-                            paint(&mut glyphs, ink, [0.; 2], radius * f + blur, 1.);
+                        // Le liseré du tube reste fin, même quand la diffusion augmente.
+                        let strength = radius / (radius + 10.);
+                        for f in [1.5, 0.7, 0.25] {
+                            paint(&mut glyphs, ink, [0.; 2], radius * f + blur, 3.);
                         }
-                        // Si le filtre occupe le remplissage, le reflet néon suit ses halos.
-                        if fx.filter_sweep.is_some() {
-                            for q in &mut glyphs[start..] {
+                        if radius > 0. {
+                            paint(&mut glyphs, ink, [0.; 2], blur, 2.);
+                        }
+                        for q in &mut glyphs[start..] {
+                            q[4][3] = if q[4][0] == 2. {
+                                (l.size * 0.05 * strength).min(4.)
+                            } else {
+                                1. + 2. * strength
+                            };
+                            // Si le filtre occupe le remplissage, le reflet néon suit ses halos.
+                            if fx.filter_sweep.is_some() {
                                 q[8..10].copy_from_slice(&fx.neon_sweeps);
                             }
                         }

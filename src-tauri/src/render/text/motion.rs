@@ -300,7 +300,24 @@ pub(super) struct Reading {
     pub first: Option<f32>,
 }
 
+impl Run {
+    /// Le numéro partage le repère du dernier mot, y compris dans une traduction.
+    pub(super) fn joins_number(&self, other: &Run) -> bool {
+        self.verse != other.verse && self.words.iter().any(|i| other.words.contains(i))
+    }
+}
+
 impl State<'_> {
+    /// Limite la liaison aux voisins visuels pour ne pas englober un préfixe éloigné.
+    pub(super) fn verse_neighbor(&self, line: &Line, j: usize) -> Option<usize> {
+        let run = &self.r.runs[line.words[j].index];
+        [j.wrapping_sub(1), j + 1].into_iter().find(|&i| {
+            line.words
+                .get(i)
+                .is_some_and(|word| run.joins_number(&self.r.runs[word.index]))
+        })
+    }
+
     /// Un mot traduit peut suivre plusieurs intervalles ou n'en avoir aucun.
     pub(super) fn reading(&self, run: &Run) -> Reading {
         let mut r = Reading::default();
@@ -374,25 +391,37 @@ impl State<'_> {
         &self,
         line: &Line,
         pad: f32,
-        capsule: Option<(&[Line], f64)>,
+        capsule: Option<(&[Line], f64, bool)>,
     ) -> Option<[f32; 3]> {
         let [a, b] = self.r.times[self.current_word()?];
         let span = |line: &Line, i: usize| {
             let mut left = f32::MAX;
             let mut right = f32::MIN;
-            for word in &line.words {
+            let mut joined = false;
+            for (j, word) in line.words.iter().enumerate() {
                 let run = &self.r.runs[word.index];
-                if !run.verse && run.words.contains(&i) {
+                if !run.words.contains(&i) {
+                    continue;
+                }
+                let linked = run.verse
+                    && capsule.is_some_and(|(_, _, link)| link)
+                    && self.verse_neighbor(line, j).is_some();
+                if !run.verse || linked {
+                    joined |= linked;
                     left = left.min(word.x - pad);
                     right = right.max(word.x + word.width + pad);
                 }
             }
-            self.clip_bar(line, left, right)
-                .map(|[x, w]| [x, line.y, w])
+            if joined {
+                Some([left, line.y, right - left])
+            } else {
+                self.clip_bar(line, left, right)
+                    .map(|[x, w]| [x, line.y, w])
+            }
         };
         let next = span(line, self.active)?;
         let previous = self.active.saturating_sub(1);
-        let t = if let Some((_, duration)) = capsule {
+        let t = if let Some((_, duration, _)) = capsule {
             if duration <= 0. || self.r.times[previous][1] < a {
                 return Some(next);
             }
@@ -758,10 +787,20 @@ fn reading_line_excludes_verse_number() {
     assert_eq!(state.line_span(&line, 4., true), Some([32., 52.]));
     assert_eq!(state.line_span(&line, 4., false), Some([20., 64.]));
     assert_eq!(state.marker(&line, 4., None), Some([20., 0., 26.]));
+    assert_eq!(
+        state.marker(&line, 4., Some((&[], 0., true))),
+        Some([-4., 0., 50.])
+    );
+    assert_eq!(state.verse_neighbor(&line, 1), Some(2));
     assert!(!state.reading(&row.runs[2]).active);
     let prefix = Line {
         words: vec![word(2, 0.), word(0, 22.), word(1, 60.)],
         ..Default::default()
     };
+    assert_eq!(state.verse_neighbor(&prefix, 0), None);
+    assert_eq!(
+        state.marker(&prefix, 4., Some((&[], 0., true))),
+        Some([56., 0., 28.])
+    );
     assert_eq!(state.line_span(&prefix, 4., false), Some([20., 64.]));
 }

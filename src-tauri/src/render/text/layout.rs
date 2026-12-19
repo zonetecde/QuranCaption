@@ -72,6 +72,9 @@ impl Cache {
         let isolated = s.animations(11).find(|a| a.variant == 13);
         let only = isolated.is_some();
         let include_verse = isolated.is_some_and(|a| s.word_look(a).apply_to_verse_number);
+        let link_number = s
+            .animations(11)
+            .any(|a| s.word_look(a).apply_to_verse_number);
         let varying = only || s.animations(11).any(|a| a.variant == 11);
         let reveal = if varying {
             s.r.runs
@@ -101,6 +104,7 @@ impl Cache {
             reveal,
             only,
             include_verse,
+            link_number,
             if varying { s.active + 1 } else { 0 },
             s.r.id == "arabic",
         ));
@@ -320,7 +324,23 @@ impl Cache {
                 if !line.words.is_empty()
                     && (*nl || (*sp || *after_hyphen) && line.width + gap + width > limit + 0.01)
                 {
-                    lines.push(Line::default());
+                    let mut next = Line::default();
+                    // Garder le mot et le numéro ensemble si la paire tient sur la ligne suivante.
+                    if link_number && !*nl && line.words.len() > 1 {
+                        let last = line.words.last().unwrap();
+                        let run = &s.r.runs[parts[index].0];
+                        if last.width + gap + width <= limit
+                            && run.joins_number(&s.r.runs[parts[last.index].0])
+                        {
+                            let mut moved = line.words.pop().unwrap();
+                            let end = line.words.last().unwrap();
+                            line.width = end.x + end.width;
+                            moved.x = 0.;
+                            next.width = moved.width;
+                            next.words.push(moved);
+                        }
+                    }
+                    lines.push(next);
                     line = lines.last_mut().unwrap();
                 }
                 if !line.words.is_empty() {

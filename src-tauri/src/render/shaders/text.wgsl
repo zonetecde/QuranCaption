@@ -231,7 +231,12 @@ fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
         var m = vec2f(0.0);
         if q.style.y>2.0 {
             // Le motif tournant supprime les répliques de contours des grands halos.
-            let phase = fract(dot(floor(q.local), vec2f(0.75487766,0.56984029)))*6.2831853;
+            var phase = fract(dot(floor(q.local), vec2f(0.75487766,0.56984029)))*6.2831853;
+            // Décorrèle les trois halos pour éviter les motifs dans la diffusion intense.
+            if q.style.x==3.0 {
+                let seed = dot(floor(q.local),vec2f(12.9898,78.233));
+                phase = fract(sin(seed)*4375.8545 + q.style.y*0.017)*6.2831853;
+            }
             var direction = vec2f(cos(phase),sin(phase));
             for(var i=0;i<64;i++){
                 let distance = sqrt(-2.0*log(1.0-(f32(i)+0.5)/64.0))*q.style.y;
@@ -252,7 +257,9 @@ fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
             m=0.25*(mask_at((q.local+d)*q.style.z,q.area)+mask_at((q.local-d)*q.style.z,q.area)+mask_at((q.local+e)*q.style.z,q.area)+mask_at((q.local-e)*q.style.z,q.area));
         }else{m=mask_at((q.local)*q.style.z,q.area);}
         a = select(m.r,m.g,q.style.x==2.0);
-        // Dilate the cached stroke in the variable-width effects only.
+        // Renforce la diffusion du néon sans modifier les autres flous.
+        if q.style.x==3.0 { a = min(1.0, a*q.style.w); }
+        // Dilatation du contour animé ou du tube néon.
         if q.style.x==2.0 && q.style.w>0.0 {
             for(var i=0;i<12;i++){
                 let angle=f32(i)*0.523599;

@@ -22,7 +22,11 @@ import { getProjectSession } from '$lib/editor/session/projectSession';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { buildManualWordByWordDraftWords } from '$lib/services/translations/WbwHelper';
-import { splitTranscriptTextAtWordBoundary } from '$lib/services/subtitles/transcript';
+import {
+	splitSpeechContent,
+	joinSpeechContent,
+	splitTranscriptTextAtWordBoundary
+} from '$lib/services/subtitles/transcript';
 
 describe('SpeechTrack', () => {
 	const ref = { surah: 1, verse: 1, startWord: null, endWord: null };
@@ -224,6 +228,7 @@ describe('SpeechTrack', () => {
 			'Invalid Quran reference'
 		);
 		const verse = quranPart({ ...ref, verse: 7, startWord: 3, endWord: 6 });
+		verse.inlineStyleRuns = [{ ...style, startWordIndex: 1, endWordIndex: 3 }];
 		const halves = await splitTranscriptTextAtWordBoundary(
 			[textPart('text'), verse, citationPart('quote here')],
 			3,
@@ -232,6 +237,18 @@ describe('SpeechTrack', () => {
 		expect(halves?.map(speechText)).toEqual(['text 1:7:3-4', '1:7:5-6 quote here']);
 		expect(halves?.[0][1].id).toBe(verse.id);
 		expect(halves?.[1][0].id).not.toBe(verse.id);
+		expect(halves![0][1].inlineStyleRuns).toEqual([
+			{ ...style, startWordIndex: 1, endWordIndex: 1 }
+		]);
+		expect(halves![1][0].inlineStyleRuns).toEqual([{ ...style, endWordIndex: 1 }]);
+		const split = splitSpeechContent(
+			{ parts: [verse], translations: {}, verseNumberStyles: { fr: { [verse.id]: style } } },
+			halves!
+		);
+		expect(split[1].verseNumberStyles.fr[halves![1][0].id]).toEqual(style);
+		const joined = joinSpeechContent(split, true);
+		const copied = joined.parts.filter((p) => p.type === 'quran');
+		expect(copied.map((p) => joined.verseNumberStyles.fr[p.id])).toEqual([style, style]);
 		const clip = segment();
 		const quote = clip.parts[1];
 		quote.inlineStyleRuns = [{ ...style, endWordIndex: 1 }];
@@ -396,7 +413,7 @@ describe('SpeechTrack', () => {
 		clip.wbwTimestampsManuallyEdited = true;
 		expect(track.editTranscript(clip, [second, tail])).toBe(true);
 		expect(clip.alignmentMetadata!.words).toEqual([
-			{ word: 'word', start: 0, end: 2, confidence: 0.8, spokenDuration: 0.7 },
+			{ word: 'word', start: 1, end: 2, confidence: 0.8, spokenDuration: 0.7 },
 			{ word: 'phrase', start: 2, end: 2.999 }
 		]);
 		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
@@ -405,6 +422,28 @@ describe('SpeechTrack', () => {
 		expect(clip.alignmentMetadata!.words[1].confidence).toBe(0.8);
 		expect(track.editTranscript(clip, [second, first, tail])).toBe(true);
 		expect(clip.alignmentMetadata!.words).toEqual([]);
+	});
+
+	it('rebases a shortened Quran quotation with its manual speech timings and links', () => {
+		const part = quranPart({ ...ref, startWord: 1, endWord: 3 });
+		part.inlineStyleRuns = [{ ...style, startWordIndex: 1, endWordIndex: 2 }];
+		const clip = segment(0, [part]);
+		clip.alignmentMetadata!.source = 'manual';
+		clip.wbwTimestampsManuallyEdited = true;
+		const tr = project.content.projectTranslation.createTranslationForText(clip.parts);
+		clip.translations.fr = tr;
+		tr.parts[part.id].wbwRanges = [{ arabicWordIndex: 1, startUnitIndex: 2, endUnitIndex: 2 }];
+		expect(
+			track.editTranscript(clip, [{ ...part, reference: { ...part.reference, startWord: 2 } }])
+		).toBe(true);
+		expect(clip.parts.find((p) => p.id === part.id)?.inlineStyleRuns).toEqual([
+			{ ...style, endWordIndex: 1 }
+		]);
+		expect(tr.parts[part.id].wbwRanges).toEqual([
+			{ arabicWordIndex: 0, startUnitIndex: 2, endUnitIndex: 2 }
+		]);
+		expect(clip.alignmentMetadata?.words[0].start).toBe(1);
+		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
 	});
 
 	it('preserves a manual override on range edits and drops it when replacing the verse', () => {

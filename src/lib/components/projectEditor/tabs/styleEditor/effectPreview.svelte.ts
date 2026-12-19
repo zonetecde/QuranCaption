@@ -67,7 +67,7 @@ export function previewAnimation(scope: EffectScope, family: number, animation?:
 		if (slot) previewPatch(scope, new Map([[slot, '']]));
 		return;
 	}
-	previewCombination(scope, { animations: { [family]: animation }, look: {} }, false);
+	previewCombination(scope, { animations: { [family]: animation }, look: {} }, true);
 	if (family < 2) return;
 
 	// Suppress both transitions only on clips receiving the hovered loop or effect.
@@ -91,6 +91,18 @@ export function previewCombination(scope: EffectScope, combo: Combination, full:
 		if (style) patch.set(style, value);
 	}
 	previewPatch(scope, patch);
+	if (!full && combo.animations[11] && scope.clips.length > 1) {
+		const slot = property(scope, animationKeys[11]);
+		const values = new Map(
+			scope.clips.map((clip) => [
+				clip,
+				combinationPatch({ ...scope, clips: [clip] }, combo, false)['animation-11']
+			])
+		);
+		const preview = effectPreview.value!;
+		effectPreview.value = (style, clip) =>
+			style === slot && clip !== undefined ? values.get(clip) : preview(style, clip);
+	}
 }
 
 /** @param {EffectScope} scope Target. @param {Map<Style,string|number|boolean>} patch Temporary settings.

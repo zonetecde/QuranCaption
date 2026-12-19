@@ -153,6 +153,53 @@ it('projects all audible tracks or one complete track without flattening trims a
 });
 
 describe('Quran subtitle word boundary resizing', () => {
+	it('[QC review] same translation', async () => {
+		const { VerseTranslation } = await import('$lib/classes/translations/Translation.svelte');
+		const tr = globalState.currentProject!.content.projectTranslation;
+		tr.addedTranslationEditions.push({ name: 'en' } as never);
+		tr.versesTranslations.en = { '1:7': 'one two three four five' };
+		const original = new VerseTranslation('one two three four five', 'to review');
+		original.endWordIndex = 1;
+		original.setWbwRange(0, 0, 0);
+		left.translations.en = original;
+		const v = await Quran.getVerse(1, 7);
+		expect(await track.editSubtitle(left, v!, 0, 1, 1)).toBe(true);
+
+		const saved = left.translations.en;
+		if (!(saved instanceof VerseTranslation)) throw new Error('Missing verse translation');
+		expect.soft(saved.endWordIndex).toBe(1);
+		expect(saved.wbwRanges).toHaveLength(1);
+	});
+	it.each([0, 1])('[QC review] content edit %i', async (last) => {
+		const { getAutoRealignStatus, handleWordTimingHistory } = await import(
+			'$lib/services/segmentation/auto-realign.svelte'
+		);
+		const { getProjectSession } = await import('$lib/editor/session/projectSession');
+		const p = globalState.currentProject!;
+		const { history } = getProjectSession(p);
+		history.onChange = (event) => {
+			if (event) handleWordTimingHistory(p, event, true);
+		};
+		left.wbwTimestampsManuallyEdited = last === 1;
+		left.arabicInlineStyleRuns = [
+			{
+				startWordIndex: 0,
+				endWordIndex: 0,
+				bold: true,
+				italic: false,
+				underline: false,
+				color: '#123456'
+			}
+		];
+		const v = await Quran.getVerse(1, 7);
+		expect(await track.editSubtitle(left, v!, 0, last, 1)).toBe(true);
+
+		if (last === 1) {
+			expect.soft(left.alignmentMetadata?.words.length).toBe(2);
+			expect.soft(left.wbwTimestampsManuallyEdited).toBe(true);
+			expect(left.arabicInlineStyleRuns).toHaveLength(1);
+		} else expect(getAutoRealignStatus(left)).toBe('computing');
+	});
 	let left: SubtitleClip;
 	let right: SubtitleClip;
 	let track: SubtitleTrack;
@@ -767,6 +814,94 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(donor.alignmentMetadata!.words.at(-1)!.end).toBeCloseTo(donor.duration / 1000 - 0.25);
 	});
 
+	it('retains a manually timed subset and updates the saved alignment', async () => {
+		left.wbwTimestampsManuallyEdited = true;
+		const verse = await Quran.getVerse(1, 7);
+		expect(await track.editSubtitle(left, verse!, 1, 1, 1)).toBe(true);
+		expect(left.wbwTimestampsManuallyEdited).toBe(true);
+		expect(left.alignmentMetadata?.words).toMatchObject([{ location: '1:7:2', start: 1 }]);
+		expect(
+			globalState.currentProject!.content.segmentationContext.alignedSegments.find(
+				(s) => s.clipId === left.id
+			)?.words
+		).toEqual(left.alignmentMetadata?.words);
+	});
+
+	it.each([2000, 4000])(
+		'moves crossing styles and matching edition links at %i through undo and redo',
+		async (time) => {
+			for (const clip of [left, right]) {
+				const en = new VerseTranslation('one two three four five', 'reviewed');
+				const fr = new VerseTranslation(clip === left ? 'gauche' : 'droite', 'reviewed');
+				for (let i = 0; i <= clip.endWordIndex - clip.startWordIndex; i++) {
+					en.setWbwRange(i, i + clip.startWordIndex, i + clip.startWordIndex);
+					fr.setWbwRange(i, 0, 0);
+				}
+				clip.translations = { en, fr };
+				clip.arabicInlineStyleRuns = [
+					{
+						startWordIndex: 0,
+						endWordIndex: clip.endWordIndex - clip.startWordIndex,
+						bold: true,
+						italic: false,
+						underline: false,
+						color: clip === left ? '#123456' : '#abcdef'
+					}
+				];
+			}
+			expect(await track.createWordBoundaryResize(right.id, 'start')!(time)).toBe(true);
+			const receiver = time === 2000 ? right : left;
+			const index = time === 2000 ? 0 : 2;
+			expect(receiver.arabicInlineStyleRuns).toHaveLength(2);
+			expect(
+				(receiver.translations.en as VerseTranslation).wbwRanges.find(
+					(r) => r.arabicWordIndex === index
+				)?.startUnitIndex
+			).toBe(time === 2000 ? 1 : 2);
+			expect(
+				(receiver.translations.fr as VerseTranslation).wbwRanges.some(
+					(r) => r.arabicWordIndex === index
+				)
+			).toBe(false);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(receiver.arabicInlineStyleRuns).toHaveLength(1);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			const restored = SubtitleClip.fromJSON<SubtitleClip>(receiver.toJSON());
+			expect(restored.arabicInlineStyleRuns).toHaveLength(2);
+			expect((restored.translations.en as VerseTranslation).wbwRanges).toHaveLength(
+				restored.endWordIndex - restored.startWordIndex + 1
+			);
+		}
+	);
+
+	it('[QC review] moves word paint', async () => {
+		left.arabicInlineStyleRuns = [
+			{
+				startWordIndex: 0,
+				endWordIndex: 0,
+				bold: true,
+				italic: false,
+				underline: false,
+				color: '#123456'
+			}
+		];
+		right.arabicInlineStyleRuns = [
+			{
+				startWordIndex: 1,
+				endWordIndex: 1,
+				bold: false,
+				italic: false,
+				underline: false,
+				color: '#abcdef'
+			}
+		];
+		expect(await track.createWordBoundaryResize(left.id, 'end')!(2000)).toBe(true);
+
+		expect.soft(left.arabicInlineStyleRuns.length).toBe(1);
+		expect(right.arabicInlineStyleRuns).toMatchObject([
+			{ startWordIndex: 2, endWordIndex: 2, color: '#abcdef' }
+		]);
+	});
 	it('tracks a single shortcut transfer without an outer drag transaction', async () => {
 		expect(await track.createWordBoundaryResize(left.id, 'end')!(2000)).toBe(true);
 		expect(ProjectHistoryManager.undo()).toBe(true);
@@ -811,7 +946,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(left.text).toBe('one two');
 	});
 
-	it('refreshes translations and restores the original manual translation on returning to the original boundary', async () => {
+	it('preserves the manual translation during transfer and on returning to the original boundary', async () => {
 		left.translations.english = new VerseTranslation('manually trimmed', 'to review');
 		const draft = globalState.getProjectTranslation.prepareClipTranslations();
 		vi.spyOn(globalState.getProjectTranslation, 'prepareClipTranslations').mockReturnValue(draft);
@@ -820,7 +955,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		});
 		const resize = track.createWordBoundaryResize(left.id, 'end')!;
 		expect(await resize(4000)).toBe(true);
-		expect(left.translations.english.text).toBe('full verse');
+		expect(left.translations.english.text).toBe('manually trimmed');
 		expect(await resize(3000)).toBe(true);
 		expect(left.translations.english.text).toBe('manually trimmed');
 	});

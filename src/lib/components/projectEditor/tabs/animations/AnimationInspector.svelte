@@ -332,6 +332,7 @@
 							<WordAppearance
 								variant={animation.variant}
 								look={animation.appearance}
+								{scope}
 								change={(patch) =>
 									updateAnimation(scope, family, {
 										...animation,

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { desk } from '../subtitlesEditor/desk';
+	import type { EffectScope } from '$lib/editor/styles/styleEffects';
+	import type { StyleName } from '$lib/classes/styles';
 	import { pickColor } from '../../colorPicker';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { unsupportedNativeCss } from '$lib/render/nativeCss';
@@ -9,6 +12,7 @@
 
 	let {
 		look = {},
+		scope,
 		variant,
 		flags,
 		brush = false,
@@ -16,6 +20,7 @@
 		edit
 	}: {
 		look?: WordAppearance;
+		scope?: EffectScope;
 		variant?: number;
 		flags?: Flags;
 		brush?: boolean;
@@ -24,25 +29,57 @@
 	} = $props();
 	const prefix = $props.id();
 	const remembered = $state<Record<string, string | number>>({});
+	/** @param {StyleName} key Propriété héritée de la cible. @returns {string|number|boolean|undefined} Valeur au curseur. */
+	function effective(key: StyleName) {
+		return scope?.styles?.getEffectiveValue(
+			key,
+			scope.clips[0],
+			scope.project.projectEditorState.timeline.cursorPosition
+		);
+	}
+	const line = $derived(variant === 9 && !!effective('line-background-enable'));
+	const fontSize = $derived(Number(effective('font-size') ?? 60));
 </script>
 
-{#snippet number(key: keyof typeof wordLimits, fallback: number)}
+{#snippet number(key: keyof typeof wordLimits, fallback: number, auto: boolean | 'em' = false)}
 	{#if variant !== undefined}
 		{@const [min, max] = wordLimits[key]}
 		<div class="numeric">
 			<label for="{prefix}-{key}">{$copy[key]()}</label>
-			<NumberControl
-				id={prefix + '-' + key}
-				inspectorLabel={$copy[key]()}
-				style={{ valueMin: min, valueMax: max, step: 1 }}
-				sliderMax={max}
-				unit=""
-				value={look[key] ?? fallback}
-				onChange={(v) => {
-					if (v === '' || !Number.isFinite(Number(v))) return;
-					change({ [key]: Math.max(min, Math.min(max, Number(v))) });
-				}}
-			/>
+			{#if auto && look[key] === undefined}
+				<button
+					type="button"
+					class="col-span-2"
+					id="{prefix}-{key}"
+					onclick={() =>
+						change({
+							[key]: Math.max(
+								min,
+								Math.min(max, Math.round(auto === 'em' ? fontSize * fallback : fallback))
+							)
+						})}
+				>
+					{$desk.auto()} · <bdi>{auto === 'em' ? fallback + ' em' : fallback + ' px'}</bdi>
+				</button>
+			{:else}
+				<NumberControl
+					id={prefix + '-' + key}
+					inspectorLabel={$copy[key]()}
+					style={{ valueMin: min, valueMax: max, step: 1 }}
+					sliderMax={max}
+					unit=""
+					value={look[key] ?? fallback}
+					onChange={(v) => {
+						if (v === '' || !Number.isFinite(Number(v))) return;
+						change({ [key]: Math.max(min, Math.min(max, Number(v))) });
+					}}
+				/>
+				{#if auto}
+					<button type="button" class="col-start-3" onclick={() => change({ [key]: undefined })}
+						>{$desk.auto()}</button
+					>
+				{/if}
+			{/if}
 		</div>
 	{:else}
 		<div class="field">
@@ -177,16 +214,7 @@
 		{/if}
 	{:else if variant !== undefined}
 		{#if [0, 1, 2, 3, 7, 8, 9].includes(variant)}
-			{@render swatch(
-				'color',
-				variant === 1
-					? '#65e6ca'
-					: variant === 2
-						? '#73ceff'
-						: variant === 7
-							? '#ffb341'
-							: '#facc15'
-			)}
+			{@render swatch('color', String(effective('wbw-color') ?? '#facc15'))}
 		{/if}
 		{#if [0, 1, 2, 3, 8, 9, 10, 13].includes(variant) || (variant === 7 && look.tint)}
 			{@render number(
@@ -197,15 +225,30 @@
 		{#if variant === 2}
 			{@render toggle('instant')}
 			{@render number('thickness', 3)}
-			{@render number('offset', 28)}
+			{@render number('offset', 0.46, 'em')}
 		{:else if variant === 3 || variant === 8 || variant === 9}
-			{@render number('paddingX', 6)}
-			{#if variant === 9}{@render number('thickness', 12)}{:else}{@render number(
-					'paddingY',
-					variant === 3 ? 6 : 2
-				)}{/if}
-			{@render number('radius', variant === 3 ? 12 : 6)}
-			{@render number('offset', variant === 9 ? 15 : 0)}
+			{#if variant === 3}
+				{@render number('paddingX', 0.12, 'em')}
+				{@render number('paddingY', 0.1, 'em')}
+				{@render number('radius', 0.2, 'em')}
+			{:else}
+				{@render number('paddingX', 6)}
+				{#if variant === 9}
+					{@render number(
+						'thickness',
+						line ? Number(effective('line-background-height')) : 12,
+						true
+					)}
+				{:else}
+					{@render number('paddingY', 2)}
+				{/if}
+				{@render number('radius', 6)}
+			{/if}
+			{@render number(
+				'offset',
+				variant === 9 ? (line ? Number(effective('line-background-position')) : 15) : 0,
+				variant === 9
+			)}
 		{:else if variant === 4}{@render number('lift', 15)}
 		{:else if variant === 5}{@render number('size', 112)}
 		{:else if variant === 6}{@render toggle('verse')}

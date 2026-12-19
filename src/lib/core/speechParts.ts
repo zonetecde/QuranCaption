@@ -13,6 +13,44 @@ export type TranslationInlineStyleRun = {
 	appearance?: import('./wordAppearance').WordAppearance;
 };
 
+/**
+ * @param {TranslationInlineStyleRun[]} runs Styles locaux.
+ * @param {number} start Premier mot inclus.
+ * @param {number} end Premier mot exclu.
+ * @returns {TranslationInlineStyleRun[]} Plages ramenées au début de la portion.
+ */
+export function sliceWordRuns(
+	runs: TranslationInlineStyleRun[],
+	start: number,
+	end: number
+): TranslationInlineStyleRun[] {
+	if (end <= start) return [];
+	return runs
+		.filter((run) => run.endWordIndex >= start && run.startWordIndex < end)
+		.map((run) => ({
+			...run,
+			...(run.appearance && { appearance: { ...run.appearance } }),
+			startWordIndex: Math.max(run.startWordIndex, start) - start,
+			endWordIndex: Math.min(end - 1, run.endWordIndex) - start
+		}));
+}
+
+/**
+ * @param {T[]} ranges Liens locaux vers une traduction inchangée.
+ * @param {number} offset Début de la cible dans les coordonnées de la source.
+ * @param {number} end Premier mot source exclu.
+ * @returns {T[]} Liens des mots conservés, sans décaler les unités traduites.
+ */
+export function sliceWordLinks<T extends { arabicWordIndex: number }>(
+	ranges: T[],
+	offset: number,
+	end: number
+): T[] {
+	return ranges
+		.filter((r) => r.arabicWordIndex >= Math.max(0, offset) && r.arabicWordIndex < end)
+		.map((r) => ({ ...r, arabicWordIndex: r.arabicWordIndex - offset }));
+}
+
 export type QuranTranscriptReference = {
 	surah: number;
 	verse: number;

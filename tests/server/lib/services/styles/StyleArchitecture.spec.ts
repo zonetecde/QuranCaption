@@ -161,8 +161,7 @@ describe('style architecture modules', () => {
 
 	it('resolves WBW activation independently from its adapters', () => {
 		const values: Record<string, string | number | boolean> = {
-			'wbw-show-current-word-only': false,
-			'wbw-current-word-custom-css': 'opacity: .8'
+			'animation-11': ''
 		};
 		expect(isWordByWordVisualEnabled((id) => values[id] ?? false)).toBe(false);
 		values['animation-11'] = JSON.stringify({

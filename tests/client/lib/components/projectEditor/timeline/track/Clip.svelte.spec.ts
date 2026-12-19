@@ -1,3 +1,4 @@
+import { toggleComposition } from '$lib/components/projectEditor/tabs/styleEditor/StyleTarget.svelte';
 import RecitersManager from '$lib/classes/quran/Reciter';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { placeLayer } from '$lib/services/styles/OverlayLayerService';
@@ -1495,7 +1496,7 @@ it('keeps independent fades on custom text and opens the correct item in Styles'
 	expect(settings.querySelectorAll('.style-category-block')).toHaveLength(1);
 });
 
-it('keeps composition between the subtitle selector and close button', async () => {
+it('restores the selected layer after leaving Composition without duplicating its desktop tab', async () => {
 	await page.viewport(1280, 800);
 	globalState.settings = new Settings();
 	const project = globalState.currentProject!;
@@ -1504,32 +1505,24 @@ it('keeps composition between the subtitle selector and close button', async () 
 	project.content.projectTranslation.addedTranslationEditions.push(
 		new Edition('', 'fr', 'Author', 'French', 'ltr', '', '', '', '')
 	);
+	styleInspector.open = true;
 	textSelection(project).layer = 'fr';
 	const { container, rerender } = render(ClipInspector, { studio: true, textLayer: 'fr' });
 	const header = container.querySelector<HTMLElement>('.inspector header')!;
-	header.style.width = '360px';
-	const target = header.querySelector('select')!.getBoundingClientRect();
-	const button = header.querySelector<HTMLButtonElement>('.composition')!;
-	const composition = button.getBoundingClientRect();
-	const close = header.querySelector(':scope > button')!.getBoundingClientRect();
-	expect(composition.left).toBeCloseTo(target.right, 0);
-	expect(composition.right).toBeLessThanOrEqual(close.left);
-	expect(composition.top).toBeCloseTo(target.top, 0);
-	button.click();
+	expect(header.querySelector('.composition')).toBeNull();
+	toggleComposition();
 	expect(textSelection(project).layer).toBe('global');
 	await rerender({ studio: true, textLayer: 'global' });
-	expect(header.querySelector('select')!.selectedOptions[0].text).toBe(button.title);
-	expect(button.getBoundingClientRect().width).toBe(composition.width);
-	button.click();
+	toggleComposition();
 	expect(textSelection(project).layer).toBe('fr');
 	textSelection(project).layer = 'ayah';
 	await rerender({ studio: true, textLayer: 'ayah-container' });
-	button.click();
+	toggleComposition();
 	await rerender({ studio: true, textLayer: 'global' });
-	button.click();
+	toggleComposition();
 	expect(textSelection(project).layer).toBe('ayah');
 	await rerender({ studio: true, textLayer: 'ayah-container' });
-	button.click();
+	toggleComposition();
 	await rerender({ studio: true, textLayer: 'global' });
 	const select = header.querySelector('select')!;
 	select.value = 'arabic';

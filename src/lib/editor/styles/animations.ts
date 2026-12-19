@@ -53,7 +53,6 @@ export type Combination = { animations: Partial<Record<number, Animation>>; look
 export type SavedCombination = Combination & {
 	id: string;
 	name: string;
-	still?: boolean;
 	thumbnail?: SavedEffect['thumbnail'];
 };
 
@@ -396,17 +395,25 @@ export function combinationPatch(scope: EffectScope, combo: Combination, full: b
 			)
 		)
 			continue;
-		const color = full && family === 11 ? combo.look['wbw-color'] : undefined;
-		patch[animationKeys[family]] = JSON.stringify(
-			typeof color === 'string'
-				? animationStack(
-						animationList(animation).map((item) => ({
-							...item,
-							appearance: { ...item.appearance, color }
-						}))
-					)
-				: animation
-		);
+		let resolved = animation;
+		if (family === 11) {
+			const current = animationList(getAnimation(scope, family));
+			const color = combo.look['wbw-color'];
+			resolved = animationStack(
+				animationList(animation).map((item) => {
+					if (full)
+						return typeof color === 'string'
+							? { ...item, appearance: { ...item.appearance, color } }
+							: item;
+					const existing = current.find((other) => other.variant === item.variant);
+					return {
+						...item,
+						appearance: (existing ?? defaultAnimation(11, item.variant)).appearance
+					};
+				})
+			)!;
+		}
+		patch[animationKeys[family]] = JSON.stringify(resolved);
 		const group = animationGroups[family];
 		if (!group || animationList(animation).every((item) => item.enabled === false)) continue;
 		patch[group.toggle] = true;
@@ -448,6 +455,12 @@ function applyPatch(scope: EffectScope, patch: Values): void {
 /** @param {EffectScope} scope Target. @param {Combination} combo Active slots and look.
  * @param {boolean} full Include authored appearance. @returns {void} Apply exactly the previewed changes. */
 export function applyCombination(scope: EffectScope, combo: Combination, full: boolean): void {
+	if (!full && combo.animations[11] && scope.clips.length > 1) {
+		getProjectSession(scope.project).history.track('apply text animation', () => {
+			for (const clip of scope.clips) applyCombination({ ...scope, clips: [clip] }, combo, false);
+		});
+		return;
+	}
 	applyPatch(scope, combinationPatch(scope, combo, full));
 }
 
@@ -476,7 +489,7 @@ export function updateAnimation(
  * @param {Animation|undefined} animation Clear the slot if omitted. @returns {void} Apply one effect or text motion. */
 export function applyAnimation(scope: EffectScope, family: number, animation?: Animation): void {
 	if (!animation) updateAnimation(scope, family);
-	else applyCombination(scope, { animations: { [family]: animation }, look: {} }, false);
+	else applyCombination(scope, { animations: { [family]: animation }, look: {} }, true);
 }
 
 /** @param {EffectScope} scope Selected clips. @param {number} family Native slot. @returns {void} Drop only this local override. */
@@ -496,7 +509,19 @@ export function saveCombination(scope: EffectScope, name: string): SavedCombinat
 		if (!animation) continue;
 		animations[family] = animation;
 		const group = animationGroups[family];
-		if (!group || family === 11) continue;
+		if (family === 11) {
+			const color = scope.styles?.getEffectiveValue('wbw-color', scope.clips[0]);
+			if (typeof color === 'string' && color)
+				animations[family] = animationStack(
+					animationList(animation).map((item) =>
+						[0, 1, 2, 3, 7, 8, 9].includes(item.variant) && !item.appearance?.color
+							? { ...item, appearance: { ...item.appearance, color } }
+							: item
+					)
+				);
+			continue;
+		}
+		if (!group) continue;
 		const values = effectValues(scope, group);
 		if (!values) continue;
 		for (const key of group.keys) {

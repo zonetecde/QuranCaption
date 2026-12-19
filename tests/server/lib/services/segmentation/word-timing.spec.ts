@@ -553,3 +553,39 @@ describe('local word timing', () => {
 		detachEditor(project);
 	});
 });
+it.each(['edit', 'resize', 'unchanged', 'style', 'disabled'])(
+	'requests local alignment only for relevant edits: %s',
+	async (mode) => {
+		initializeClassRegistry();
+		const { project, history, clip, track } = fixture();
+		vi.useFakeTimers();
+		nativeTiming();
+		const verse = new Verse(
+			1,
+			['one', 'two', 'three', 'four'].map((w) => new Word(w, w, w))
+		);
+		history.onChange = (event) => {
+			if (event) handleWordTimingHistory(project, event, mode !== 'disabled');
+		};
+		try {
+			if (mode === 'unchanged') expect(await track.editSubtitle(clip, verse, 0, 1, 1)).toBe(true);
+			else if (mode === 'style')
+				history.track('paint', () => {
+					clip.arabicInlineStyleRuns = [
+						{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
+					];
+				});
+			else if (mode === 'edit' || mode === 'disabled')
+				expect(await track.editSubtitle(clip, verse, 0, 2, 1)).toBe(true);
+			else history.track('resize', () => clip.setEndTime(6200));
+
+			await vi.advanceTimersByTimeAsync(800);
+
+			expect(
+				vi.mocked(invoke).mock.calls.filter((c) => c[0] === 'align_quran_words_local')
+			).toHaveLength(['edit', 'resize'].includes(mode) ? 1 : 0);
+		} finally {
+			detachEditor(project);
+		}
+	}
+);

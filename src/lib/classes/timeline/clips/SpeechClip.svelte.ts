@@ -9,6 +9,8 @@ import {
 	toSeconds
 } from '$lib/core/time';
 import {
+	sliceWordLinks,
+	sliceWordRuns,
 	type SpeechPart,
 	type QuranPart,
 	referenceKey,
@@ -16,6 +18,7 @@ import {
 	textPart,
 	withTextSlots
 } from '$lib/core/speechParts';
+import { getVerseWordCount } from '$lib/core/quran';
 import { editDocument } from '$lib/editor/session/projectSession';
 import { ClipWithTranslation, SubtitleClip } from './Clip.svelte';
 import type { SpeechTranslation } from '../../translations/Translation.svelte';
@@ -49,6 +52,33 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 		const next = withTextSlots(parts);
 		const previous = new Map(this.parts.map((p) => [p.id, p]));
 		const current = new Map(next.map((p) => [p.id, p]));
+		for (const [id, old] of previous) {
+			const part = current.get(id);
+			if (old.type !== 'quran') continue;
+			if (
+				part?.type !== 'quran' ||
+				old.reference.surah !== part.reference.surah ||
+				old.reference.verse !== part.reference.verse
+			) {
+				for (const layer of Object.values(this.verseNumberStyles)) delete layer[id];
+				if (part?.type === 'quran') delete part.inlineStyleRuns;
+				continue;
+			}
+			if (referenceKey(old.reference) === referenceKey(part.reference)) continue;
+			const start = old.reference.startWord ?? 1;
+			const offset = (part.reference.startWord ?? 1) - start;
+			const end =
+				(part.reference.endWord ?? getVerseWordCount(part.reference.surah, part.reference.verse)) -
+				start +
+				1;
+			if (old.inlineStyleRuns)
+				part.inlineStyleRuns = sliceWordRuns(old.inlineStyleRuns, offset, end);
+			for (const tr of Object.values(this.translations)) {
+				const translated = tr.parts[id];
+				if (translated?.wbwRanges)
+					translated.wbwRanges = sliceWordLinks(translated.wbwRanges, offset, end);
+			}
+		}
 		for (const [edition, translation] of Object.entries(this.translations)) {
 			for (const [id, old] of previous) {
 				const part = current.get(id);
@@ -81,8 +111,6 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 						old.reference.verse !== part.reference.verse
 					)
 						translation.parts[id] = { type: 'quran' };
-					else if (referenceKey(old.reference) !== referenceKey(part.reference))
-						delete translated.wbwRanges;
 				} else if (old.type !== 'quran' && part.type !== 'quran') {
 					translation.textPart(id).type = part.type;
 					if (part.text !== old.text) delete translated.wbwRanges;
@@ -278,6 +306,7 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 	 * @returns {void}
 	 */
 	protected copyEditingStateTo(clonedClip: SpeechClip): void {
+		clonedClip.verseNumberStyles = $state.snapshot(this.verseNumberStyles);
 		clonedClip.needsLongReview = this.needsLongReview;
 		clonedClip.needsReview = this.needsReview;
 		clonedClip.needsCoverageReview = this.needsCoverageReview;

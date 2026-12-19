@@ -10,6 +10,7 @@ import {
 } from '$lib/core/time';
 import { speechText } from '$lib/core/speechParts';
 import {
+	type SpeechContent as Content,
 	joinSpeechContent,
 	splitSpeechContent,
 	splitTranscriptTextAtWordBoundary
@@ -232,7 +233,6 @@ export async function rearrangeProjectSubtitles(
 	if (!wordCount) throw new Error(copy.rearrangeNoTimings());
 	const blocks = timeline.filter((entry): entry is SpeechBlock => entry.type === 'speech');
 	const output: Clip[] = [...retained];
-	type Content = Pick<SpeechClip, 'parts' | 'translations'>;
 	// Les blocs sont parcourus dans l'ordre et sans chevauchement. Chaque nouvelle
 	// frontière ne découpe que le reste non consommé du sous-titre précédent.
 	let remainder: Content | undefined;
@@ -431,6 +431,7 @@ export async function rearrangeProjectSubtitles(
 						end: wordOffsetSeconds(word.endMs, start)
 					}))
 				});
+				clip.verseNumberStyles = content.verseNumberStyles;
 				clip.audioClipId = source.audioClipId;
 				clip.needsReview = words.some((word) => eligible.get(word.clipId!)!.needsReview);
 				clip.needsCoverageReview = words.some(

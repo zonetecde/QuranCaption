@@ -683,6 +683,17 @@ it('edits word appearance, fades and capsule movement without changing word sync
 			await tick();
 			expect(getAnimation(scope, 11)?.appearance?.applyToVerseNumber).toBe(true);
 		}
+		if (variant === 2 || variant === 3) {
+			const key = variant === 2 ? 'offset' : 'paddingX';
+			const auto = fields.querySelector<HTMLButtonElement>('button[id$="-' + key + '"]')!;
+			expect(auto.textContent).toContain(variant === 2 ? '0.46 em' : '0.12 em');
+			auto.click();
+			await tick();
+			expect(getAnimation(scope, 11)?.appearance?.[key]).toBeTypeOf('number');
+			fields.querySelector<HTMLButtonElement>('.numeric button.col-start-3')!.click();
+			await tick();
+			expect(getAnimation(scope, 11)?.appearance?.[key]).toBeUndefined();
+		}
 		const sliders = fields.querySelectorAll<HTMLInputElement>('input[type=range]');
 		const numbers = fields.querySelectorAll<HTMLInputElement>('input[type=number]');
 		expect(sliders).toHaveLength(numbers.length);

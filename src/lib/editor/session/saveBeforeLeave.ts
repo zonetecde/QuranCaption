@@ -1,3 +1,6 @@
+import ExportQueue from '$lib/services/export/ExportQueue';
+import ExportService from '$lib/services/export/ExportService';
+import ModalManager from '$lib/components/modals/ModalManager';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import type { Project } from '$lib/classes/project/Project';
 import { getProjectSession } from './projectSession';
@@ -137,4 +140,28 @@ export async function saveBeforeLeave(project: Project): Promise<boolean> {
 		toast.error(get(LL).home.anErrorOccurred());
 		return false;
 	}
+}
+
+/** @returns {Promise<boolean>} Autorise la fermeture seulement après les confirmations et la sauvegarde. */
+export async function prepareWindowClose(): Promise<boolean> {
+	const project = globalState.currentProject;
+	const exports = ExportService.currentlyExportingProjects();
+	if (
+		exports.length &&
+		!(await ModalManager.confirmModal(get(LL).home.exportInProgressWarning(), true))
+	)
+		return false;
+	if (project !== globalState.currentProject || (project && !(await saveBeforeLeave(project))))
+		return false;
+	// Un nouvel export démarré pendant le dialogue n’a pas été confirmé.
+	if (ExportService.currentlyExportingProjects().some((item) => !exports.includes(item)))
+		return false;
+	if (exports.length) {
+		await Promise.all(exports.map((item) => ExportQueue.cancel(item, 'app_close')));
+		await ExportService.saveExports();
+	}
+	await ExportService.flushExportLogs().catch((error) =>
+		console.error('Unable to write export logs:', error)
+	);
+	return true;
 }

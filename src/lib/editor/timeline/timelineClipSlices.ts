@@ -7,7 +7,6 @@ import {
 	type Clip
 } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { AssetType } from '$lib/classes/enums';
 import { retimeStyleKeys } from './timelineStyles';
 import type { Project } from '$lib/classes/project/Project';
@@ -190,34 +189,7 @@ async function sliceSubtitleAt(
 				resolveProperties: (verse, first, last, surah) =>
 					SubtitleContentFactory.getProperties(verse, first, last, surah, properties)
 			});
-			if (halves) {
-				const result = side ? halves.right : halves.left;
-				for (const [edition, translation] of Object.entries(clip.translations)) {
-					if (
-						translation.status === 'to translate' ||
-						result.translations[edition]?.status === 'to review'
-					)
-						continue;
-					result.translations[edition] = translation.clone();
-					result.translations[edition].status = 'to review';
-				}
-				const offset = result.startWordIndex - clip.startWordIndex;
-				const last = result.endWordIndex - clip.startWordIndex;
-				for (const translation of Object.values(result.translations)) {
-					if (!(translation instanceof VerseTranslation)) continue;
-					translation.wbwRanges = translation.wbwRanges
-						.filter((range) => range.arabicWordIndex >= offset && range.arabicWordIndex <= last)
-						.map((range) => ({ ...range, arabicWordIndex: range.arabicWordIndex - offset }));
-				}
-				result.arabicInlineStyleRuns = clip.arabicInlineStyleRuns
-					.filter((run) => run.startWordIndex <= last && run.endWordIndex >= offset)
-					.map((run) => ({
-						...run,
-						startWordIndex: Math.max(0, run.startWordIndex - offset),
-						endWordIndex: Math.min(last, run.endWordIndex) - offset
-					}));
-				return result;
-			}
+			if (halves) return side ? halves.right : halves.left;
 		}
 	} else if (clip instanceof SpeechClip) {
 		const result = await sliceSpeechAt(clip, at, side);

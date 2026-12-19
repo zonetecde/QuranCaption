@@ -1,4 +1,7 @@
 import { timelineMsToSeconds } from '$lib/core/time';
+import { sliceWordRuns } from '$lib/core/speechParts';
+import { projectOf } from '$lib/editor/session/projectSession';
+import { preserveShiftedWordTimings } from '$lib/services/segmentation/auto-realign.svelte';
 import { WordTiming } from '$lib/core/WordTiming';
 import { splitClip } from '$lib/core/tracks';
 import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
@@ -68,7 +71,6 @@ export class SubtitleSplitService {
 		const originalStartWordIndex = clip.startWordIndex;
 		const originalEndWordIndex = clip.endWordIndex;
 		const rightStartWordIndex = leftEndWordIndex + 1;
-		const originalTranslations = clip.translations;
 		const rightClip = clip.cloneWithTimes(splitTimeMs, originalEndTime);
 
 		const left = clip.cloneWithTimes(originalStartTime, splitTimeMs);
@@ -89,7 +91,8 @@ export class SubtitleSplitService {
 			originalEndWordIndex,
 			request.resolveProperties
 		);
-		this.inheritTranslations(originalTranslations, [left, rightClip]);
+		SubtitleContentFactory.retainWords(left, clip);
+		SubtitleContentFactory.retainWords(rightClip, clip);
 
 		left.alignmentMetadata = WordTiming.buildAlignmentMetadata(
 			metadata,
@@ -139,6 +142,9 @@ export class SubtitleSplitService {
 		retimeSubtitleStyles(clip, 0, right);
 		SubtitleContentFactory.applyContent(clip, left);
 		clip.alignmentMetadata = left.alignmentMetadata;
+		const project = projectOf(clip);
+		if (project && clip.alignmentMetadata?.words.length)
+			preserveShiftedWordTimings(project, [clip]);
 		if (manual) {
 			this.markAsManualEdit(clip);
 			this.markAsManualEdit(right);
@@ -172,6 +178,7 @@ export class SubtitleSplitService {
 			translations[key] = translation.clone();
 		}
 		clone.translations = translations;
+		clone.arabicInlineStyleRuns = sliceWordRuns(clip.arabicInlineStyleRuns, 0, Infinity);
 		return clone;
 	}
 

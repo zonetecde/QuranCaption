@@ -168,7 +168,6 @@
 		{:else}
 			<span class="strip"
 				><img
-					class:still={combo && 'still' in combo && combo.still}
 					alt=""
 					loading="lazy"
 					decoding="async"
@@ -285,12 +284,7 @@
 		position: absolute;
 		inset: 0;
 	}
-	img.still {
-		transform: none;
-		height: 100%;
-		object-fit: cover;
-	}
-	.sample:focus-visible img:not(.still) {
+	.sample:focus-visible img {
 		animation: roll 1.65s steps(20, end) infinite;
 	}
 	@keyframes roll {
@@ -302,7 +296,7 @@
 		}
 	}
 	@media (hover: hover) {
-		.sample:hover img:not(.still) {
+		.sample:hover img {
 			animation: roll 1.65s steps(20, end) infinite;
 		}
 		.sample:hover,

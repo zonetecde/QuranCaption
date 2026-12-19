@@ -269,6 +269,16 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		const index = this.clips.indexOf(subtitle);
 		const project = projectOf(this);
 		if (this.locked || index < 0 || project?.kind === 'speech') return;
+		if (
+			subtitle instanceof PredefinedSubtitleClip &&
+			subtitle.predefinedSubtitleType === presetChoice
+		) {
+			if (subtitle.needsReview && !subtitle.hasBeenVerified)
+				editDocument(this, 'confirm subtitle type', () => {
+					subtitle.needsReview = false;
+				});
+			return;
+		}
 		editDocument(this, 'change subtitle type', () => {
 			if (this.isSegment(subtitle))
 				for (const key of Object.values(subtitle.visualMerges)) this.clearVisualGroup(key);

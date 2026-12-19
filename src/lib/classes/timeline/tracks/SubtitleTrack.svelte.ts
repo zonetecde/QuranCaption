@@ -8,10 +8,14 @@ import {
 	SubtitleClip,
 	type PredefinedSubtitleType
 } from '../clips/Clip.svelte.js';
+import { SubtitleContentFactory } from './subtitles/SubtitleContentFactory.js';
 import { SubtitleSplitTrack } from './SubtitleSplitTrack.svelte.js';
 import { Quran } from '../../quran/Quran.js';
 import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
-import { cancelWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
+import {
+	cancelWbwRealign,
+	preserveShiftedWordTimings
+} from '$lib/services/segmentation/auto-realign.svelte';
 
 export class SubtitleTrack extends SubtitleSplitTrack {
 	/** Initialise la piste dédiée aux sous-titres. */
@@ -143,8 +147,9 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 					clip.isFullVerse = properties[side].isFullVerse;
 					clip.isLastWordsOfVerse = properties[side].isLastWordsOfVerse;
 					clip.translations = properties[side].translations;
-					clip.arabicInlineStyleRuns =
-						candidate.offset === 0 ? originals[side].arabicInlineStyleRuns : [];
+					if (candidate.offset === 0)
+						clip.arabicInlineStyleRuns = originals[side].arabicInlineStyleRuns;
+					else SubtitleContentFactory.retainWords(clip, originals[side], originals[1 - side]);
 					const words = absoluteWords.filter((word) => {
 						const index = wordIndexInVerse(word.location, clip.surah, clip.verse);
 						return index !== null && index >= start && index <= end;
@@ -180,6 +185,10 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 						: null;
 				}
 				appliedOffset = candidate.offset;
+				preserveShiftedWordTimings(
+					project,
+					[left, right].filter((c) => c.alignmentMetadata?.words.length)
+				);
 				refreshSegmentationContextFromTrack(true, project);
 				project.detail.updateVideoDetailAttributes(project.content.timeline);
 			});

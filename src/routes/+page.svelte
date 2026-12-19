@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
+	import { prepareWindowClose } from '$lib/editor/session/saveBeforeLeave';
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
@@ -8,8 +8,6 @@
 	import BatchImportPage from '$lib/components/batch/BatchImportPage.svelte';
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
-	import ExportQueue from '$lib/services/export/ExportQueue';
-	import ExportService from '$lib/services/export/ExportService';
 	import DonationFloatingButton from '$lib/components/home/DonationFloatingButton.svelte';
 	import DonationProgressBar from '$lib/components/home/DonationProgressBar.svelte';
 	import HomepageMessageBanner from '$lib/components/home/HomepageMessageBanner.svelte';
@@ -20,7 +18,6 @@
 	import { discordService } from '$lib/services/app/DiscordService';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
-	import ModalManager from '$lib/components/modals/ModalManager';
 	import { getCurrentWindow, type CloseRequestedEvent } from '@tauri-apps/api/window';
 	import { onDestroy, onMount } from 'svelte';
 	import toast, { Toaster } from 'svelte-5-french-toast';
@@ -39,17 +36,6 @@
 	let homepageMessageLoaded = $state(false);
 	let homepageMessageVisible = $state(false);
 
-	async function cancelOngoingExports() {
-		const ongoingExports = ExportService.currentlyExportingProjects();
-		await Promise.all(
-			ongoingExports.map((exportation) => ExportQueue.cancel(exportation, 'app_close'))
-		);
-		await ExportService.saveExports();
-		await ExportService.flushExportLogs().catch((error) =>
-			console.error('Unable to write export logs:', error)
-		);
-	}
-
 	/**
 	 * Check si des exports sont en cours
 	 * @param event
@@ -57,31 +43,17 @@
 	async function handleMainWindowClose(event: CloseRequestedEvent) {
 		if (allowWindowClose) return;
 
-		const ongoingExports = ExportService.currentlyExportingProjects();
-
 		event.preventDefault();
 		if (isHandlingCloseRequest) return;
 		isHandlingCloseRequest = true;
 
 		try {
-			if (ongoingExports.length > 0) {
-				// Si des exports sont en cours alors on demande confirmation
-				const confirmed = await ModalManager.confirmModal(
-					get(LL).home.exportInProgressWarning(),
-					true
-				);
-				if (!confirmed) return;
-				await cancelOngoingExports();
-			} else {
-				await ExportService.flushExportLogs().catch((error) =>
-					console.error('Unable to write export logs:', error)
-				);
-			}
-
-			const project = globalState.currentProject;
-			if (project && !(await saveBeforeLeave(project))) return;
+			if (!(await prepareWindowClose())) return;
 			allowWindowClose = true;
 			await getCurrentWindow().close();
+		} catch (error) {
+			allowWindowClose = false;
+			throw error;
 		} finally {
 			isHandlingCloseRequest = false;
 		}

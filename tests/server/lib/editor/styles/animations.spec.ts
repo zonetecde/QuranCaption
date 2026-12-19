@@ -182,7 +182,10 @@ it('preserves independent effects across editing, undo, projects and saved combi
 	const project = decodeProject(encodeProject(scope.project));
 	expect(getAnimation(animationScope(project, 'arabic'), 11)).toEqual(stack);
 	const other = target();
-	applyCombination(other, saveCombination(scope, 'Reading')!, false);
+	const combo = saveCombination(scope, 'Reading')!;
+	applyCombination(other, combo, false);
+	expect(getAnimation(other, 11)?.additional).toEqual([{ ...defaultAnimation(11, 4), fadeIn: 70 }]);
+	applyCombination(other, combo, true);
 	expect(getAnimation(other, 11)).toEqual(stack);
 });
 
@@ -423,41 +426,28 @@ it('bounds global requests at both compressed edges without shortening the oppos
 	}
 });
 
-it('imports former word effects once, including clip overrides and preset settings', () => {
-	const values = {
-		'wbw-enable': true,
-		'enable-wbw-highlight': true,
-		'wbw-persist-color': true,
-		'wbw-color': '#f0d427',
-		'wbw-reveal-on-recitation': true,
-		'enable-wbw-line-background': true,
-		'wbw-line-background-height': 120,
-		'animation-11': JSON.stringify({ variant: 6, sync: 'word', fadeIn: 55 })
-	};
-	const data = {
+it('round trips stacked word effects and local overrides in the current format', () => {
+	const slot = JSON.stringify({
+		...defaultAnimation(11, 6),
+		fadeIn: 55,
+		additional: [defaultAnimation(11, 1), defaultAnimation(11, 9)]
+	});
+	const local = JSON.stringify(defaultAnimation(11, 13));
+	const [styles] = readStyles({
 		styles: [
 			{
 				target: 'arabic',
-				values,
-				overrides: {
-					1: { 'wbw-enable': false, 'animation-11': '' },
-					2: { 'wbw-show-current-word-only': true, 'enable-wbw-highlight': false }
-				}
+				values: { 'animation-11': slot },
+				overrides: { 1: { 'animation-11': '' }, 2: { 'animation-11': local } }
 			}
 		]
-	};
-	const [styles] = readStyles(data);
-	const base = parseAnimation(styles.getEffectiveValue('animation-11'))!;
-	expect(base.fadeIn).toBe(55);
-	expect(base.additional?.map((a) => a.variant)).toEqual([1, 9]);
-	expect(base.additional?.[0].appearance?.color).toBe('#f0d427');
-	expect(styles.getEffectiveValue('animation-11', 1)).toBe('');
-	expect(
-		parseAnimation(styles.getEffectiveValue('animation-11', 2))?.additional?.map((a) => a.variant)
-	).toEqual([9, 13]);
-	expect(readStyles(data, true)[0].getEffectiveValue('animation-11')).toBe(JSON.stringify(base));
-	styles.setStyle('animation-11', '');
-	expect(readStyles(saveStyles([styles]))[0].getEffectiveValue('animation-11')).toBe('');
+	});
+	const saved = saveStyles([styles]);
+	const [restored] = readStyles(saved);
+	expect(restored.getEffectiveValue('animation-11')).toBe(slot);
+	expect(restored.getEffectiveValue('animation-11', 1)).toBe('');
+	expect(restored.getEffectiveValue('animation-11', 2)).toBe(local);
+	expect(readStyles(saved, true)[0].getEffectiveValue('animation-11', 2)).toBe(slot);
 });
 
 it('styles each displayed number separately and shares the final word timing without adding a word', () => {
@@ -590,4 +580,69 @@ it('toggles enabled brush styles once per word and keeps decoration settings tog
 	wordGesture(project, keys);
 	expect(readWord(project, keys[0])?.appearance).toBeUndefined();
 	expect(readWord(project, keys[1])?.color).toBeNull();
+});
+it('[QC review] animation-only keeps target word appearance (product decision)', () => {
+	const s = target();
+	const word = { ...defaultAnimation(11, 2), appearance: { color: '#bb1122', thickness: 15 } };
+	applyAnimation(s, 11, word);
+	const combo = saveCombination(s, 'red')!;
+	const t = target();
+	applyAnimation(t, 11, { ...word, appearance: { color: '#225533', thickness: 4 } });
+	applyCombination(t, combo, false);
+
+	expect(getAnimation(t, 11)?.appearance).toEqual({ color: '#225533', thickness: 4 });
+	applyCombination(t, combo, true);
+	expect(getAnimation(t, 11)?.appearance).toEqual(word.appearance);
+});
+
+it('keeps each selected clip’s word appearance through a stacked combination, undo and reload', () => {
+	const scope = target();
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const local = { ...scope, clips: [clips[1]] };
+	const global = { ...defaultAnimation(11, 2), appearance: { color: '#fed321', thickness: 15 } };
+	applyAnimation(scope, 11, global);
+	const custom = { ...global, appearance: { color: '#abcdef', thickness: 4 } };
+	applyAnimation(local, 11, custom);
+	const { history } = getProjectSession(scope.project);
+	const stack = {
+		...defaultAnimation(11, 3),
+		additional: [{ ...defaultAnimation(11, 2), fadeIn: 120 }]
+	};
+	applyCombination(
+		{ ...scope, clips },
+		{ animations: { 11: stack }, look: { 'wbw-color': '#eeff00' } },
+		false
+	);
+	expect(getAnimation(local, 11)?.additional?.[0]).toMatchObject({
+		appearance: custom.appearance,
+		fadeIn: 120
+	});
+	expect(getAnimation({ ...scope, clips: [clips[0]] }, 11)?.additional?.[0].appearance).toEqual(
+		global.appearance
+	);
+	expect(history.undo()).toBe(true);
+	expect(getAnimation(local, 11)).toEqual(custom);
+	expect(getAnimation(scope, 11)).toEqual(global);
+	expect(history.redo()).toBe(true);
+	const project = decodeProject(encodeProject(scope.project));
+	expect(
+		getAnimation({ ...animationScope(project, 'arabic'), clips: local.clips }, 11)?.additional?.[0]
+			.appearance
+	).toEqual(custom.appearance);
+});
+
+it('captures inherited word colors only for full personal looks', () => {
+	const source = target(),
+		destination = target();
+	source.styles!.setStyle('wbw-color', '#553322');
+	destination.styles!.setStyle('wbw-color', '#445566');
+	applyAnimation(source, 11, defaultAnimation(11, 3));
+	const preset = saveCombination(source, 'Capsule')!;
+	applyCombination(destination, preset, false);
+	expect(getAnimation(destination, 11)?.appearance?.color).toBeUndefined();
+	applyCombination(destination, preset, true);
+	expect(getAnimation(destination, 11)?.appearance?.color).toBe('#553322');
 });

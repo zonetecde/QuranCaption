@@ -2,7 +2,8 @@ import { getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
 import type { ProjectTranslation } from '../../../translations/ProjectTranslation.svelte.js';
 import type { Verse } from '../../../quran/Quran.js';
 import { SubtitleClip } from '../../clips/Clip.svelte.js';
-import type { VerseTranslation } from '../../../translations/Translation.svelte.js';
+import { sliceWordRuns, sliceWordLinks } from '$lib/core/speechParts';
+import { VerseTranslation } from '../../../translations/Translation.svelte.js';
 
 export type SubtitleContentProperties = {
 	isFullVerse: boolean;
@@ -56,6 +57,49 @@ export class SubtitleContentFactory {
 	}
 
 	/**
+	 * Reprojette les plages locales à partir des positions absolues dans le verset.
+	 * @param {SubtitleClip} target Nouvelle plage déjà hydratée.
+	 * @param {SubtitleClip} source Segment d’origine, prioritaire pour le texte traduit.
+	 * @param {SubtitleClip} [neighbor] Second segment lors d’un déplacement de frontière.
+	 * @returns {void} Conserve les indices traduits uniquement dans le même texte.
+	 */
+	static retainWords(target: SubtitleClip, source: SubtitleClip, neighbor?: SubtitleClip): void {
+		const sources = (neighbor ? [source, neighbor] : [source]).filter(
+			(c) =>
+				c.surah === target.surah &&
+				c.verse === target.verse &&
+				c.startWordIndex <= target.endWordIndex &&
+				c.endWordIndex >= target.startWordIndex
+		);
+		target.arabicInlineStyleRuns = [];
+		const retained = new Map<string, VerseTranslation>();
+		for (const clip of sources) {
+			const offset = target.startWordIndex - clip.startWordIndex;
+			const end = Math.min(target.endWordIndex, clip.endWordIndex) - clip.startWordIndex + 1;
+			target.arabicInlineStyleRuns.push(...sliceWordRuns(clip.arabicInlineStyleRuns, offset, end));
+			if (clip === source)
+				target.verseNumberStyles = JSON.parse(JSON.stringify(clip.verseNumberStyles));
+			for (const [edition, translation] of Object.entries(clip.translations)) {
+				if (!(translation instanceof VerseTranslation) || translation.status === 'to translate')
+					continue;
+				let copy = retained.get(edition);
+				if (!copy) {
+					copy = translation.clone() as VerseTranslation;
+					copy.status = 'to review';
+					copy.wbwRanges = [];
+					retained.set(edition, copy);
+					target.translations[edition] = copy;
+				}
+				if (copy.text !== translation.text) continue;
+				copy.wbwRanges.push(...sliceWordLinks(translation.wbwRanges, offset, end));
+			}
+		}
+		target.arabicInlineStyleRuns.sort((a, b) => a.startWordIndex - b.startWordIndex);
+		for (const copy of retained.values())
+			copy.wbwRanges.sort((a, b) => a.arabicWordIndex - b.arabicWordIndex);
+	}
+
+	/**
 	 * Remplace le texte préparé en gardant les références, les temps et le style du clip.
 	 * @param {SubtitleClip} clip Clip de la piste.
 	 * @param {SubtitleClip} source Contenu calculé hors piste.
@@ -71,7 +115,8 @@ export class SubtitleContentFactory {
 		clip.isFullVerse = source.isFullVerse;
 		clip.isLastWordsOfVerse = source.isLastWordsOfVerse;
 		clip.translations = source.translations;
-		clip.clearArabicInlineStyles();
+		clip.arabicInlineStyleRuns = source.arabicInlineStyleRuns;
+		clip.verseNumberStyles = source.verseNumberStyles;
 	}
 
 	/**
@@ -101,7 +146,6 @@ export class SubtitleContentFactory {
 		clip.isFullVerse = properties.isFullVerse;
 		clip.isLastWordsOfVerse = properties.isLastWordsOfVerse;
 		clip.translations = properties.translations;
-		clip.clearArabicInlineStyles();
 	}
 
 	/**

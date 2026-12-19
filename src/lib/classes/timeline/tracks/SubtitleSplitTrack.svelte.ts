@@ -1,3 +1,4 @@
+import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
 import { WordTiming } from '$lib/core/WordTiming';
 import { canSplit, overlaps, splitClip } from '$lib/core/tracks';
 import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
@@ -105,6 +106,18 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		if (index < 0) return false;
 		const edit = this.prepareEdit('edit subtitle', project);
 		if (!edit.isCurrent()) return false;
+		if (
+			subtitle instanceof SubtitleClip &&
+			subtitle.surah === surah &&
+			subtitle.verse === verse.id &&
+			subtitle.startWordIndex === firstWordIndex &&
+			subtitle.endWordIndex === lastWordIndex
+		) {
+			if (!subtitle.needsReview || subtitle.hasBeenVerified) return true;
+			return edit.apply(() => {
+				subtitle.needsReview = false;
+			});
+		}
 		const next = await SubtitleContentFactory.createClip(
 			{
 				startTime: subtitle.startTime,
@@ -124,6 +137,32 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			const timing = subtitle.needsWbwTimestampReview;
 			if (subtitle instanceof SubtitleClip) {
 				for (const key of Object.values(subtitle.visualMerges)) this.clearVisualGroup(key);
+				SubtitleContentFactory.retainWords(next, subtitle);
+				const metadata = subtitle.alignmentMetadata;
+				if (
+					metadata &&
+					subtitle.surah === surah &&
+					subtitle.verse === verse.id &&
+					firstWordIndex >= subtitle.startWordIndex &&
+					lastWordIndex <= subtitle.endWordIndex
+				) {
+					const trimmed = WordTiming.buildAlignmentMetadata(
+						metadata,
+						verse,
+						surah,
+						verse.id,
+						firstWordIndex,
+						lastWordIndex,
+						0,
+						metadata.timeFrom,
+						metadata.timeTo,
+						true
+					);
+					if (trimmed.words.length === lastWordIndex - firstWordIndex + 1) {
+						next.alignmentMetadata = trimmed;
+						next.wbwTimestampsManuallyEdited = subtitle.wbwTimestampsManuallyEdited;
+					}
+				}
 				SubtitleContentFactory.applyContent(subtitle, next);
 			} else {
 				next.id = subtitle.id;
@@ -131,11 +170,17 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 				this.clips[index] = next;
 			}
 			const result = subtitle instanceof SubtitleClip ? subtitle : next;
-			result.markAsManualEdit();
+			if (next.alignmentMetadata) {
+				SubtitleSplitService.markAsManualEdit(result);
+				result.alignmentMetadata = next.alignmentMetadata;
+				result.wbwTimestampsManuallyEdited = next.wbwTimestampsManuallyEdited;
+				refreshSegmentationContextFromTrack(true, project);
+			} else result.markAsManualEdit();
 			result.needsCoverageReview = coverage;
 			result.needsLongReview = long;
 			result.needsWbwTimestampReview = timing;
 			if (
+				!result.wbwTimestampsManuallyEdited &&
 				project.content.segmentationContext?.source &&
 				project.content.segmentationContext.includeWbwTimestamps
 			)
@@ -174,6 +219,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 				if (clip instanceof SubtitleClip)
 					for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
 				commit();
+				refreshSegmentationContextFromTrack(true, project);
 			});
 		const candidate =
 			clip instanceof SubtitleClip && !options.forceExactCursor && !options.duplicateText

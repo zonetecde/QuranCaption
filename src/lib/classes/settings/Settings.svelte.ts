@@ -27,7 +27,6 @@ import { restoreShortcuts } from '$lib/services/shortcuts/shortcutKeys';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { PROJECT_TYPE_OPTIONS } from '$lib/classes/project/projectType';
 
-import { parseAnimation, validAnimation, wordAnimations } from '../styles/definitions/animations';
 import type { SavedCombination } from '$lib/editor/styles/animations';
 import type { SavedEffect } from '$lib/editor/styles/styleEffects';
 import type { TransitionAlignment, TransitionLook } from '$lib/core/transitions';
@@ -345,25 +344,6 @@ export default class Settings extends SerializableBase {
 
 		const settings = Settings.fromJSON(settingsData) as Settings;
 		let shouldSave = false;
-
-		// Les anciens effets personnels rejoignent les compositions avec leur vignette d’origine.
-		settings.effectPresets = settings.effectPresets.filter((preset) => {
-			if (preset.category !== 'word-by-word-highlight') return true;
-			const slot = wordAnimations({ ...preset.values, 'wbw-enable': true, 'animation-11': '' });
-			if (!slot || !validAnimation('animation-11', slot)) return true;
-			const { id, name, thumbnail } = preset;
-			if (!settings.animationPresets.some((item) => item.id === id))
-				settings.animationPresets.push({
-					id,
-					name,
-					thumbnail,
-					still: true,
-					animations: { 11: parseAnimation(slot) },
-					look: {}
-				});
-			shouldSave = true;
-			return false;
-		});
 
 		// Répare la mise en page avant de l'exposer aux composants.
 		if (

@@ -336,6 +336,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		// Les instantanés gardent les timestamps d'origine lors des allers-retours de la souris.
 		const originals = [left, right].map((clip) => ({
 			parts: clip.parts,
+			verseNumberStyles: clip.verseNumberStyles,
 			translations: clip.translations,
 			startTime: clip.startTime,
 			manual: clip.wbwTimestampsManuallyEdited,
@@ -374,7 +375,11 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			);
 			if (candidate.offset === appliedOffset) return false;
 
-			let contents = originals.map(({ parts, translations }) => ({ parts, translations }));
+			let contents = originals.map(({ parts, translations, verseNumberStyles }) => ({
+				parts,
+				translations,
+				verseNumberStyles
+			}));
 			const wordGroups = originals.map((original) => original.alignmentMetadata?.words ?? []);
 			const absoluteWords = wordGroups.map((words, side) =>
 				words.map((word) => ({
@@ -471,6 +476,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			const endTime = Math.max(...clips.map((clip) => clip.endTime));
 			const merged = new SpeechClip(startTime, endTime, content.parts, content.translations);
 
+			merged.verseNumberStyles = content.verseNumberStyles;
 			merged.id = clips[0].id;
 			merged.audioClipId = clips[0].audioClipId;
 

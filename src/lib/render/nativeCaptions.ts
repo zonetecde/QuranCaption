@@ -158,7 +158,11 @@ function content(
 	const timed =
 		!shared &&
 		isWordByWordVisualEnabled((k) => s[k] as string | boolean | number) &&
-		clips.every((c) => c instanceof SubtitleClip && c.alignmentMetadata?.words.length);
+		clips.every(
+			(c) =>
+				(c instanceof SubtitleClip || (arabic && c instanceof PredefinedSubtitleClip)) &&
+				c.alignmentMetadata?.words.length
+		);
 	const times: number[][] = [];
 	let pendingNumber: Run | undefined;
 	const brackets =
@@ -173,7 +177,11 @@ function content(
 			const text = arabic ? c.getText(time, arabicStyles) : c.translations[id]?.getText();
 			if (text) {
 				const styles = arabic ? c.arabicInlineStyleRuns : c.translations[id]?.inlineStyleRuns;
-				if (!sourceRevision.editWords && !styles?.length) runs.push({ text, font });
+				const metadata = timed && arabic ? c.alignmentMetadata : null;
+				// Un glyphe calligraphique ne peut pas porter plusieurs repères distincts.
+				const aligned =
+					metadata && text.split(/\s+/).filter(Boolean).length === metadata.words.length;
+				if (!aligned && !sourceRevision.editWords && !styles?.length) runs.push({ text, font });
 				else {
 					let index = 0;
 					const tokens = arabic
@@ -184,15 +192,24 @@ function content(
 						: tokenizeTranslationText(c.translations[id].text);
 					for (const { text, wordIndex } of tokens) {
 						if (wordIndex === null) runs.push({ text, font });
-						else
+						else {
+							const timing = aligned && metadata.words[wordIndex];
+							const words = timing ? [times.length] : undefined;
+							if (timing)
+								times.push([
+									wordTimeMs(metadata.timeFrom, timing.start),
+									wordTimeMs(metadata.timeFrom, timing.end)
+								]);
 							runs.push({
 								text,
 								font,
+								words,
 								...getInlineStyleFlagsForWordIndex(styles ?? [], wordIndex),
 								edit: sourceRevision.editWords
 									? JSON.stringify([c.id, id, '', wordIndex])
 									: undefined
 							});
+						}
 					}
 				}
 			}

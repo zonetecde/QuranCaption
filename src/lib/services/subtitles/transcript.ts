@@ -5,7 +5,7 @@ import { Quran } from '$lib/classes/quran/Quran';
 import {
 	type SpeechPart,
 	type QuranTranscriptReference,
-	type TranslationInlineStyleRun,
+	sliceWordRuns,
 	referenceKey,
 	withTextSlots
 } from '$lib/core/speechParts';
@@ -16,27 +16,24 @@ import {
 } from '$lib/classes/translations/Translation.svelte';
 import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 
-type SpeechContent = Pick<SpeechClip, 'parts' | 'translations'>;
+export type SpeechContent = Pick<SpeechClip, 'parts' | 'translations' | 'verseNumberStyles'>;
 
-/**
- * @param {TranslationInlineStyleRun[]} runs Styles locaux.
- * @param {number} start Premier mot inclus.
- * @param {number} end Premier mot exclu.
- * @returns {TranslationInlineStyleRun[]} Plages ramenées au début de la portion.
+/** @param {SpeechContent} source Contenu initial.
+ * @param {SpeechContent} target Contenu réassemblé.
+ * @param {string} from Occurrence initiale.
+ * @param {string} to Nouvelle identité.
+ * @returns {void} Copie les styles du numéro dans chaque langue.
  */
-export function sliceSpeechRuns(
-	runs: TranslationInlineStyleRun[],
-	start: number,
-	end: number
-): TranslationInlineStyleRun[] {
-	if (end <= start) return [];
-	return runs
-		.filter((run) => run.endWordIndex >= start && run.startWordIndex < end)
-		.map((run) => ({
-			...run,
-			startWordIndex: Math.max(run.startWordIndex, start) - start,
-			endWordIndex: Math.min(end - 1, run.endWordIndex) - start
-		}));
+function copyNumberStyles(
+	source: SpeechContent,
+	target: SpeechContent,
+	from: string,
+	to: string
+): void {
+	for (const [layer, styles] of Object.entries(source.verseNumberStyles)) {
+		const run = styles[from];
+		if (run) (target.verseNumberStyles[layer] ??= {})[to] = JSON.parse(JSON.stringify(run));
+	}
 }
 
 /** @param {SpeechPart} part Portion du discours. @returns {number|null} Nombre de mots ou verset complet à résoudre. */
@@ -96,11 +93,13 @@ export async function splitTranscriptTextAtWordBoundary(
 				const first = part.reference.startWord ?? 1;
 				left.push({
 					...part,
+					inlineStyleRuns: sliceWordRuns(part.inlineStyleRuns ?? [], 0, remaining),
 					reference: { ...part.reference, startWord: first, endWord: first + remaining - 1 }
 				});
 				right.push({
 					...part,
 					id,
+					inlineStyleRuns: sliceWordRuns(part.inlineStyleRuns ?? [], remaining, count),
 					reference: { ...part.reference, startWord: first + remaining, endWord: first + count - 1 }
 				});
 			} else {
@@ -110,13 +109,13 @@ export async function splitTranscriptTextAtWordBoundary(
 				left.push({
 					...part,
 					text: first,
-					inlineStyleRuns: sliceSpeechRuns(part.inlineStyleRuns ?? [], 0, cut)
+					inlineStyleRuns: sliceWordRuns(part.inlineStyleRuns ?? [], 0, cut)
 				});
 				right.push({
 					...part,
 					id,
 					text: part.text.slice(at),
-					inlineStyleRuns: sliceSpeechRuns(part.inlineStyleRuns ?? [], cut, Infinity)
+					inlineStyleRuns: sliceWordRuns(part.inlineStyleRuns ?? [], cut, Infinity)
 				});
 			}
 			remaining = 0;
@@ -192,7 +191,7 @@ function divideOccurrence(
 				: { ...segment };
 		}
 		if (translated.inlineStyleRuns)
-			target.parts[part.id].inlineStyleRuns = sliceSpeechRuns(
+			target.parts[part.id].inlineStyleRuns = sliceWordRuns(
 				translated.inlineStyleRuns,
 				side && !keepSelection ? cut : 0,
 				side || keepSelection ? Infinity : cut
@@ -223,12 +222,16 @@ export function splitSpeechContent(
 	halves: [SpeechPart[], SpeechPart[]]
 ): [SpeechContent, SpeechContent] {
 	const result: [SpeechContent, SpeechContent] = [
-		{ parts: withTextSlots(halves[0]), translations: {} },
-		{ parts: withTextSlots(halves[1]), translations: {} }
+		{ parts: withTextSlots(halves[0]), translations: {}, verseNumberStyles: {} },
+		{ parts: withTextSlots(halves[1]), translations: {}, verseNumberStyles: {} }
 	];
 	const left = halves[0].at(-1)!,
 		right = halves[1][0];
 	const shared = !source.parts.some((part) => part.id === right.id);
+	for (const [side, parts] of halves.entries()) {
+		for (const part of parts)
+			copyNumberStyles(source, result[side], shared && part === right ? left.id : part.id, part.id);
+	}
 	for (const [edition, tr] of Object.entries(source.translations)) {
 		const targets = halves.map((parts, side) => {
 			const target = new SpeechTranslation(
@@ -254,13 +257,14 @@ export function splitSpeechContent(
  * @returns {SpeechContent} Fusion avec des associations locales par occurrence.
  */
 export function joinSpeechContent(clips: SpeechContent[], duplicate = false): SpeechContent {
-	const result: SpeechContent = { parts: [], translations: {} };
+	const result: SpeechContent = { parts: [], translations: {}, verseNumberStyles: {} };
 	const ids = new Set<string>();
 	for (const clip of clips) {
 		for (const part of clip.parts) {
 			const id = duplicate || ids.has(part.id) ? crypto.randomUUID() : part.id;
 			ids.add(id);
 			result.parts.push({ ...JSON.parse(JSON.stringify(part)), id });
+			copyNumberStyles(clip, result, part.id, id);
 			for (const [edition, tr] of Object.entries(clip.translations)) {
 				let target = result.translations[edition];
 				if (!target) {
@@ -367,8 +371,27 @@ export function retainedSpeechTimings(
 	for (const [i, tokens] of next.entries()) {
 		if (!tokens.length) continue;
 		const old = indices[i];
-		if (old === undefined || !byPart[old].length || !sameWords(original[old], tokens)) return [];
-		retained.push(...byPart[old]);
+		if (old === undefined || !byPart[old].length) return [];
+		if (sameWords(original[old], tokens)) retained.push(...byPart[old]);
+		else {
+			const previous = clip.parts[old],
+				part = after[i];
+			if (
+				previous.type !== 'quran' ||
+				part.type !== 'quran' ||
+				previous.reference.surah !== part.reference.surah ||
+				previous.reference.verse !== part.reference.verse
+			)
+				return [];
+			const start = (part.reference.startWord ?? 1) - (previous.reference.startWord ?? 1);
+			const count = wordCount(part);
+			if (start < 0 || !count || start + count > byPart[old].length) return [];
+			retained.push(...byPart[old].slice(start, start + count));
+		}
 	}
-	return normalizeTranscriptWordTimings(retained, toSeconds(durationMs(clip.duration)));
+	return normalizeTranscriptWordTimings(
+		retained,
+		toSeconds(durationMs(clip.duration)),
+		clip.wbwTimestampsManuallyEdited || clip.alignmentMetadata?.source === 'manual'
+	);
 }

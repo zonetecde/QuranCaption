@@ -68,7 +68,12 @@ type PendingGroup = {
 	isCurrent: () => boolean;
 };
 const pendingGroups = new Set<PendingGroup>();
-const beforeEdit = new WeakMap<Project, Map<SubtitleClip, Interval>>();
+/** @param {SubtitleClip} clip Segment observé. @returns {string} Référence indépendante du lien audio. */
+function contentKey(clip: SubtitleClip): string {
+	return [clip.getVerseKey(), clip.startWordIndex, clip.endWordIndex].join(':');
+}
+
+const beforeEdit = new WeakMap<Project, Map<SubtitleClip, Interval & { key: string }>>();
 
 const localPreferences = new WeakMap<Project, boolean>();
 
@@ -83,7 +88,7 @@ export function setLocalWordTimingPreference(project: Project, enabled: boolean)
 }
 
 /**
- * Suit les changements de bornes à la sortie des commandes de l'éditeur.
+ * Suit les changements de temps et de mots à la sortie des commandes de l'éditeur.
  * @param {Project} project Document de la commande.
  * @param {'begin'|'commit'|'restore'} event Phase de la commande.
  * @param {boolean} autoTimeLocally Préférence de recalage automatique hors ligne.
@@ -115,7 +120,10 @@ export function handleWordTimingHistory(
 			new Map(
 				track.clips
 					.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
-					.map((clip) => [clip, { startTime: clip.startTime, endTime: clip.endTime }])
+					.map((clip) => [
+						clip,
+						{ startTime: clip.startTime, endTime: clip.endTime, key: contentKey(clip) }
+					])
 			)
 		);
 		return;
@@ -139,16 +147,19 @@ export function handleWordTimingHistory(
 			(clip.comeFromIA || (clip.alignmentMetadata?.words.length && !clip.needsWbwTimestampReview))
 		)
 			return false;
-		// La clé complète reste réservée à la validation des calculs en cours.
-		return prior?.startTime !== clip.startTime || prior.endTime !== clip.endTime;
+		return (
+			prior?.startTime !== clip.startTime ||
+			prior.endTime !== clip.endTime ||
+			prior.key !== contentKey(clip)
+		);
 	});
 	if (changed.length) scheduleWbwRealign(changed, { reason: 'history' });
 }
 
 /**
- * Actualise la référence après un déplacement commun de l'audio et des sous-titres.
+ * Actualise la référence lorsque les mots sont déjà recalés par une commande de montage.
  * @param {Project} project Projet en cours de modification.
- * @param {SubtitleClip[]} clips Sous-titres déplacés avec leur audio.
+ * @param {SubtitleClip[]} clips Sous-titres dont les repères correspondent déjà au montage.
  * @returns {void} Conserve les repères relatifs sans relancer le calcul.
  */
 export function preserveShiftedWordTimings(project: Project, clips: SubtitleClip[]): void {
@@ -156,7 +167,8 @@ export function preserveShiftedWordTimings(project: Project, clips: SubtitleClip
 	const before = beforeEdit.get(project);
 	if (!before) return;
 	for (const clip of clips) {
-		if (before.has(clip)) before.set(clip, { startTime: clip.startTime, endTime: clip.endTime });
+		if (before.has(clip))
+			before.set(clip, { startTime: clip.startTime, endTime: clip.endTime, key: contentKey(clip) });
 	}
 }
 

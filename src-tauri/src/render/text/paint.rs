@@ -95,7 +95,11 @@ impl PaintRow<'_, '_> {
         let Some(ranges) = &s.r.background else {
             return;
         };
-        let a = if s.string("background-timing") == "follow-subtitles" {
+        let timing = s.string("background-timing");
+        let a = if timing == "follow-subtitles" || (s.r.subtitle && timing.is_empty()) {
+            if s.r.runs.is_empty() {
+                return;
+            }
             self.opacity * s.text_fade()
         } else {
             fade(ranges, s.time, s.fade, false) * s.num("show-subtitles", 1.)

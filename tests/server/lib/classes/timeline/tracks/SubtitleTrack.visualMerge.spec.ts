@@ -280,6 +280,9 @@ describe('subtitle visual merge helpers', () => {
 		globalState.currentProject = project;
 		try {
 			expect(await track.editSubtitle(first, verseMock, 0, 0, 1)).toBe(true);
+			expect(first.visualMerges.arabic).toBeTruthy();
+			expect(first.visualMerges.arabic).toBe(second.visualMerges.arabic);
+			expect(await track.editSubtitle(first, verseMock, 0, 1, 1)).toBe(true);
 		} finally {
 			globalState.currentProject = null;
 		}

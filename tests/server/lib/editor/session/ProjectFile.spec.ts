@@ -10,7 +10,13 @@ import { selectTrack, splitClip, translationTracks } from '$lib/core/tracks';
 import { applyAiSubtitleSplitValidationSuccess } from '$lib/services/ai/AiSubtitleSplittingService';
 import { splitSubtitleClipLocally } from '$lib/services/segmentation/split';
 import { SerializableBase } from '$lib/classes/serialization/SerializableBase';
-import { saveBeforeLeave, startAutosave } from '$lib/editor/session/saveBeforeLeave';
+import ExportQueue from '$lib/services/export/ExportQueue';
+import ModalManager from '$lib/components/modals/ModalManager';
+import {
+	prepareWindowClose,
+	saveBeforeLeave,
+	startAutosave
+} from '$lib/editor/session/saveBeforeLeave';
 import toast from 'svelte-5-french-toast';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -507,6 +513,33 @@ it('reports an autosave failure once and retries the latest revision', async () 
 		vi.useRealTimers();
 	}
 });
+
+it.each(['decline', 'draft', 'disk', 'new export', 'close'])(
+	'protects running exports on window close: %s',
+	async (mode) => {
+		globalState.currentProject = decodeProject(tutorial);
+		const running = [{} as never];
+		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue(running);
+		if (mode === 'new export')
+			vi.mocked(ExportService.currentlyExportingProjects).mockReturnValueOnce([]);
+		vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(mode !== 'decline');
+		const cancel = vi.spyOn(ExportQueue, 'cancel').mockResolvedValue(undefined);
+		vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
+		vi.spyOn(ExportService, 'flushExportLogs').mockResolvedValue(undefined);
+		const save = vi.spyOn(ProjectService, 'saveAndIndex');
+		if (mode === 'disk') save.mockRejectedValueOnce(new Error('disk'));
+		if (mode === 'draft') globalState.shared.wbwEdit.requestClose = async () => false;
+		try {
+			expect(await prepareWindowClose()).toBe(mode === 'close');
+			if (mode === 'close') {
+				expect(cancel).toHaveBeenCalledWith(running[0], 'app_close');
+				expect(save.mock.invocationCallOrder[0]).toBeLessThan(cancel.mock.invocationCallOrder[0]);
+			} else expect(cancel).not.toHaveBeenCalled();
+		} finally {
+			globalState.shared.wbwEdit.requestClose = null;
+		}
+	}
+);
 
 it('keeps unsaved changes in the editor when an edit overlaps navigation', async () => {
 	const project = decodeProject(tutorial);
@@ -1090,4 +1123,41 @@ it('duplicates independent groups and samples animated overrides at each cut', (
 	expect(group.groupId).not.toBe(first.visualMerges.arabic);
 	track.unmergeVisualGroup(group.groupId);
 	expect(track.linked(0, 'arabic')).toBe(true);
+});
+it.each(['Basmala', "Isti'adha", 'normal'] as const)('[QC review] formula %s', (type) => {
+	const project = decodeProject(tutorial);
+	const clip =
+		type === 'normal'
+			? new SubtitleClip(1000, 3000, 1, 1, 0, 3, 'بسم الله الرحمن الرحيم', [], true, true)
+			: new PredefinedSubtitleClip(1000, 3000, type);
+	project.content.timeline.getRecitationTrack().clips = [clip];
+	const s = project.content.videoStyle.getStylesOfTarget('arabic');
+	s.setStyle('font-family', 'Hafs');
+	s.setStyle('basmala-style', 'current-font');
+	s.setStyle('istiadha-style', 'current-font');
+	s.setStyle('animation-11', '{"variant":0,"sync":"word"}');
+	const words = clip.text
+		.split(/\s+/)
+		.map((w, i) => ({ word: w, start: i * 0.3, end: (i + 1) * 0.3, location: '1:1:' + (i + 1) }));
+	clip.alignmentMetadata = {
+		source: 'api',
+		timeFrom: 1,
+		timeTo: 3,
+		segment: 1,
+		specialType: type === 'normal' ? undefined : type,
+		matchedText: clip.text,
+		words,
+		refFrom: '1:1:1',
+		refTo: '1:1:4'
+	};
+	const row = nativeCaptions(project, 30, [1200, 1250])[0].rows.find((r) => r.id === 'arabic')!;
+
+	expect(row.times?.length).toBe(words.length);
+	expect(row.times?.[0]).toEqual([1000, 1300]);
+	if (type !== 'normal')
+		for (const font of ['QPC1', 'QPC2']) {
+			s.setStyle('font-family', font);
+			const qpc = nativeCaptions(project, 30, [1200, 1250])[0].rows.find((r) => r.id === 'arabic')!;
+			expect(qpc.times).toEqual(type === 'Basmala' ? undefined : row.times);
+		}
 });

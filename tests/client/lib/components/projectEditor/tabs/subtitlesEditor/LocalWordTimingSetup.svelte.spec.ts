@@ -7,6 +7,9 @@ import Settings from '$lib/classes/settings/Settings.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { decodeProject } from '$lib/editor/session/projectFile';
 import { globalState } from '$lib/runes/globalState.svelte';
+import EffectControls from '$lib/components/projectEditor/tabs/styleEditor/EffectControls.svelte';
+import { effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import SubtitlesEditorSettings from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesEditorSettings.svelte';
 import type { LocalSegmentationStatus } from '$lib/services/segmentation/types';
 import tutorial from '../../../../../../fixtures/projects/1774428451900961.json?raw';
@@ -14,7 +17,12 @@ import '../../../../../../../src/app.css';
 
 const mock = vi.hoisted(() => ({
 	invoke: vi.fn(),
+	compute: vi.fn(),
 	listeners: new Set<(event: { payload: LocalSegmentationStatus }) => void>()
+}));
+vi.mock('$lib/services/segmentation/review', async (load) => ({
+	...(await load<typeof import('$lib/services/segmentation/review')>()),
+	computeWbwTimestampsForClips: mock.compute
 }));
 vi.mock('@tauri-apps/api/core', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/core')>()),
@@ -33,9 +41,52 @@ afterEach(() => {
 	globalState.currentProject = null;
 	globalState.settings = undefined;
 	mock.invoke.mockReset();
+	mock.compute.mockReset();
 	mock.listeners.clear();
 	vi.restoreAllMocks();
 });
+
+it.each([true, false])(
+	'computes only missing timings from Style with model ready: %s',
+	async (installed) => {
+		loadLocale('en');
+		setLocale('en');
+		initializeClassRegistry();
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		globalState.settings = new Settings();
+		const track = project.content.timeline.getRecitationTrack();
+		const missing = new SubtitleClip(0, 1000, 1, 1, 0, 1, 'Verse', [], true, true);
+		const manual = missing.cloneWithTimes(1000, 2000);
+		manual.wbwTimestampsManuallyEdited = true;
+		track.clips = [missing, manual];
+		let ready = installed;
+		mock.compute.mockResolvedValue({ enriched: 1, total: 1 });
+		mock.invoke.mockImplementation(async (command) => {
+			if (command === 'recitation_engine_status') return { state: ready ? 'ready' : 'missing' };
+			if (command === 'recitation_engine_word_alignment_available') return ready;
+			if (command === 'prepare_recitation_engine') ready = true;
+			return 1;
+		});
+		const view = render(EffectControls, {
+			scope: effectScope(project, 'arabic'),
+			group: effectGroups.find((g) => g.category === 'word-by-word-highlight')!,
+			disabled: false
+		});
+		const action = view.getByRole('button', { name: 'Calculate missing word timings' });
+		await action.click();
+		const dialog = page.getByRole('dialog', { name: 'Local word timings' });
+		if (!installed) {
+			await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+			expect(mock.compute).not.toHaveBeenCalled();
+			await action.click();
+			await dialog.getByRole('button', { name: 'Download', exact: true }).click();
+		}
+		await expect.poll(() => mock.compute.mock.calls.length).toBe(1);
+		expect(mock.compute).toHaveBeenCalledWith([missing], { localOnly: true });
+		await expect.element(dialog).not.toBeInTheDocument();
+	}
+);
 
 it('shows remaining model size in the mobile sheet and resumes an interrupted download', async () => {
 	await page.viewport(390, 844);

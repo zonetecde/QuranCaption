@@ -386,6 +386,7 @@ function emptyWbwEdit() {
 		active: false,
 		clipId: null as number | null,
 		currentWordIndex: 0,
+		requestClose: null as (() => Promise<boolean>) | null,
 		draftWords: [] as ManualWordByWordDraftWord[],
 		dragBoundaryIndex: null as number | null,
 		previousTimelineZoom: null as number | null

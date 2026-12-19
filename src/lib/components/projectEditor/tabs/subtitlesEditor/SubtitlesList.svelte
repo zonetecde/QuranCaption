@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
-	import { exitManualWordByWordEdit } from '$lib/services/translations/WbwHelper';
+
 	import {
 		SubtitleClip,
 		ClipWithTranslation,
@@ -49,9 +49,14 @@
 			editor.minWordCount = 0;
 		} else if (!pending.length && mode === 'review') mode = 'all';
 	});
-	/** @param {ClipWithTranslation} clip Passage choisi. @returns {void} Ouvre la sélection et positionne la lecture. */
-	function pick(clip: ClipWithTranslation): void {
-		if (globalState.shared.wbwEdit.active) exitManualWordByWordEdit();
+	/** @param {ClipWithTranslation} clip Passage choisi. @returns {Promise<void>} Ouvre la sélection et positionne la lecture. */
+	async function pick(clip: ClipWithTranslation): Promise<void> {
+		if (
+			globalState.shared.wbwEdit.requestClose &&
+			!(await globalState.shared.wbwEdit.requestClose())
+		)
+			return;
+		if (!allClips().includes(clip)) return;
 		globalState.shared.guidedReviewId = null;
 		editor.pendingSplitEditNextId = null;
 		onPick?.();
@@ -202,7 +207,12 @@
 			<button
 				class="chip ms-auto"
 				aria-label={$desk.newSubtitle()}
-				onclick={() => {
+				onclick={async () => {
+					if (
+						globalState.shared.wbwEdit.requestClose &&
+						!(await globalState.shared.wbwEdit.requestClose())
+					)
+						return;
 					newSubtitle();
 					onPick?.();
 				}}><Icon name="Plus" /></button
@@ -301,7 +311,12 @@
 	{#if pending.length}<footer>
 			<button
 				class="tint"
-				onclick={() => {
+				onclick={async () => {
+					if (
+						globalState.shared.wbwEdit.requestClose &&
+						!(await globalState.shared.wbwEdit.requestClose())
+					)
+						return;
 					mode = 'review';
 					query = '';
 					editor.minWordCount = 0;

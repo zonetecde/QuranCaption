@@ -408,20 +408,24 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	}
 
 	/**
-	 * Résout le début d'un sous-titre à créer au curseur, avec remplacement si le début est marqué.
+	 * Résout le début d'un sous-titre à créer au curseur, en priorité au repère manuel.
 	 * @param {number} endTime Fin demandée en millisecondes.
 	 * @param {number} [requestedStart] Début explicitement marqué en millisecondes.
 	 * @returns {number | null} Début valide de la plage.
 	 */
 	getSubtitleInsertionStart(endTime: number, requestedStart?: number): number | null {
 		if (this.locked || !Number.isFinite(endTime)) return null;
-		if (requestedStart !== undefined)
-			return requestedStart >= 0 && requestedStart < endTime ? requestedStart : null;
-		let firstFree = 0;
-		for (const clip of this.clips) {
-			if (clip.startTime < endTime) firstFree = Math.max(firstFree, clip.endTime);
-		}
-		return firstFree + 1 < endTime ? firstFree + 1 : null;
+		const start = requestedStart ?? this.getDefaultSubtitleStart(endTime);
+		return start >= 0 && start < endTime ? start : null;
+	}
+
+	/**
+	 * Sans repère manuel, seule la fin d'un sous-titre déjà terminé peut servir de début.
+	 * @param {number} endTime Position du curseur en millisecondes.
+	 * @returns {number} Début proposé en millisecondes.
+	 */
+	getDefaultSubtitleStart(endTime: number): number {
+		return this.clips.findLast((clip) => clip.endTime <= endTime)?.endTime ?? 0;
 	}
 
 	/**

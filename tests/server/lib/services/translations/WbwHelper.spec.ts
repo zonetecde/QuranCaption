@@ -103,12 +103,17 @@ describe('manual timing draft', () => {
 		);
 	});
 
-	it('rejects repeated or reversed stamps and closes the last word at the subtitle end', () => {
-		const initial = stampWordEnd([], 3, 0.4, 1)!;
+	it('preserves initial silence and fills the last word after the penultimate stamp', () => {
+		expect(stampWordEnd([], 3, 0.1, 1, 0.2)).toBeNull();
+		const initial = stampWordEnd([], 3, 0.4, 1, 0.2)!;
 		expect(stampWordEnd(initial, 3, 0.4, 1)).toBeNull();
 		expect(stampWordEnd(initial, 3, 0.2, 1)).toBeNull();
-		expect(stampWordEnd(initial, 3, 0.75, 1)).toEqual([
-			{ start: 0, end: 0.4 },
+		expect(stampWordEnd(initial, 3, 1, 1)).toBeNull();
+		const second = stampWordEnd(initial, 3, 0.75, 1)!;
+		expect(second).toHaveLength(3);
+		expect(stampWordEnd([], 1, 0.8, 1)).toEqual([{ start: 0, end: 0.8 }]);
+		expect(second).toEqual([
+			{ start: 0.2, end: 0.4 },
 			{ start: 0.4, end: 0.75 },
 			{ start: 0.75, end: 1 }
 		]);

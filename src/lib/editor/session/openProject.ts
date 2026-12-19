@@ -45,6 +45,11 @@ export async function openProject(source: number | Promise<Project>): Promise<bo
 	const current = beginProjectOpening();
 	try {
 		const project = await loadEditorProject(source);
+		if (
+			globalState.shared.wbwEdit.requestClose &&
+			!(await globalState.shared.wbwEdit.requestClose())
+		)
+			return false;
 		if (!current()) return false;
 		globalState.currentProject = project;
 		return true;

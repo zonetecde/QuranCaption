@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fade } from 'svelte/transition';
 	import {
 		isSubtitleLayer,
 		textSelection,
@@ -33,9 +34,14 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import SubtitleClipMenu from './SubtitleClipMenu.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
-	import { flushSync, type Snippet } from 'svelte';
+	import { flushSync, onDestroy, type Snippet } from 'svelte';
 	import { isWbwTimestampClip } from '$lib/services/segmentation/review';
-	import { getAutoRealignStatus } from '$lib/services/segmentation/auto-realign.svelte';
+	import {
+		canRestoreWordTimings,
+		getAutoRealignStatus,
+		restoreWordTimings
+	} from '$lib/services/segmentation/auto-realign.svelte';
+	import { localTimingLabels } from '$lib/i18n/localTiming';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 	import {
@@ -79,6 +85,16 @@
 	});
 
 	const selectedLayer = $derived(textSelection(globalState.currentProject!).layer);
+	const showLink = $derived(
+		clip.audioClipId != null &&
+			(tools?.hoveredClip?.audioClipId != null
+				? tools.hoveredClip === clip
+				: tools?.hoveredClip?.id === clip.audioClipId ||
+					selectedClipIds().includes(clip.audioClipId))
+	);
+	onDestroy(() => {
+		if (!translation && tools?.hoveredClip === clip) tools.hoveredClip = undefined;
+	});
 	const layer = $derived(edition ?? 'arabic');
 	const locked = $derived(
 		track.locked ||
@@ -375,16 +391,41 @@
 		style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
 		oncontextmenu={showMenu}
 		onclick={handleClipClick}
+		onpointerenter={(event) => {
+			if (tools && event.pointerType !== 'touch' && clip.audioClipId != null)
+				tools.hoveredClip = clip;
+		}}
+		onpointerleave={() => {
+			if (tools?.hoveredClip === clip) tools.hoveredClip = undefined;
+		}}
 	>
 		{#if clip.bookmarked}<span
 				class="absolute bottom-0.5 right-2 z-10 material-icons-outlined text-xs! pointer-events-none"
 				>flag</span
 			>{/if}
-		{#if clip.audioClipId != null}<span
-				class="absolute bottom-0.5 left-2 z-10 material-icons-outlined text-xs! pointer-events-none"
+		{#if showLink}<span
+				transition:fade={{ duration: 150 }}
+				aria-hidden="true"
+				class="absolute bottom-0.5 left-2 z-10 material-icons-outlined text-xs! pointer-events-none opacity-50"
 				>link</span
 			>{/if}
 		{#if !isResizing}
+			{#if !locked && clip instanceof SubtitleClip && canRestoreWordTimings(clip)}
+				<button
+					type="button"
+					transition:fade={{ duration: 180 }}
+					class="restore-timings absolute z-9 flex cursor-pointer items-center gap-0.5 rounded-tl-md px-1.5 py-0.5 text-[10px] leading-tight"
+					title={$localTimingLabels.restoreWordTimings()}
+					onpointerdown={(event) => event.stopPropagation()}
+					onclick={(event) => {
+						event.stopPropagation();
+						if (clip instanceof SubtitleClip) restoreWordTimings(clip);
+					}}
+				>
+					<span class="material-icons-outlined text-xs!" aria-hidden="true">restore</span>
+					<span class="truncate">{$localTimingLabels.restoreWordTimings()}</span>
+				</button>
+			{/if}
 			{#if realignStatus === 'computing'}
 				<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden">
 					<div class="wbw-bar-spinner" role="status" aria-label={$LL.editor.computingWordTimings()}>
@@ -563,6 +604,20 @@
 	.with-words {
 		padding-top: 16px;
 	}
+	.restore-timings {
+		--inset: 0px;
+		right: var(--inset);
+		bottom: var(--inset);
+		max-width: calc(100% - 2 * var(--inset));
+		border-bottom-right-radius: calc(4px - var(--inset));
+	}
+	.caption:is(.active, [data-active-item]) .restore-timings {
+		/* Laisser visible le contour intérieur de sélection. */
+		--inset: 2px;
+	}
+	.joined-right .restore-timings {
+		border-bottom-right-radius: 0;
+	}
 	.wbw-word-marker {
 		position: absolute;
 		height: 18px;
@@ -576,9 +631,13 @@
 		line-height: 18px;
 		font-size: 11px;
 		border-radius: 2px;
+	}
+	.restore-timings,
+	.wbw-word-marker span {
 		background: #c9e2ff24;
 		color: #d4e7fc;
 	}
+	.restore-timings:hover,
 	.wbw-word-marker.live span {
 		background: #a2d4ff59;
 		color: white;

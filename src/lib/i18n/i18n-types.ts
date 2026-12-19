@@ -1529,6 +1529,18 @@ type RootTranslation = {
 			 */
 			play: string;
 			/**
+			 * C​h​o​o​s​e​ ​a​ ​p​h​r​a​s​e​ ​s​u​c​h​ ​a​s​ ​t​h​e​ ​B​a​s​m​a​l​a​ ​t​o​ ​a​d​d​ ​o​r​ ​a​p​p​l​y​ ​t​o​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​s​u​b​t​i​t​l​e​.
+			 */
+			presetHelp: string;
+			/**
+			 * S​p​l​i​t​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​a​f​t​e​r​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​w​o​r​d​ ​u​s​i​n​g​ ​i​t​s​ ​t​i​m​i​n​g​.
+			 */
+			splitWordHelp: string;
+			/**
+			 * O​p​e​n​ ​t​h​e​ ​t​u​t​o​r​i​a​l​ ​o​n​ ​c​r​e​a​t​i​n​g​ ​a​n​d​ ​e​d​i​t​i​n​g​ ​s​u​b​t​i​t​l​e​s​.
+			 */
+			watchHelp: string;
+			/**
 			 * S​p​e​c​i​a​l​ ​p​h​r​a​s​e​s
 			 */
 			preset: string;
@@ -3046,6 +3058,14 @@ type RootTranslation = {
 			 */
 			advanced: string;
 			/**
+			 * S​h​o​w​ ​a​d​v​a​n​c​e​d​ ​o​p​t​i​o​n​s
+			 */
+			showAdvanced: string;
+			/**
+			 * H​i​d​e​ ​a​d​v​a​n​c​e​d​ ​o​p​t​i​o​n​s
+			 */
+			hideAdvanced: string;
+			/**
 			 * L​e​a​d​i​n​g​ ​m​a​r​g​i​n​ ​(​m​s​)
 			 */
 			before: string;
@@ -3252,6 +3272,10 @@ type RootTranslation = {
 		 */
 		waqfDescription: string;
 		/**
+		 * C​a​l​c​u​l​a​t​e​ ​m​i​s​s​i​n​g​ ​w​o​r​d​ ​t​i​m​i​n​g​s
+		 */
+		computeMissingTimings: string;
+		/**
 		 * F​e​t​c​h​ ​t​i​m​i​n​g​s
 		 */
 		localTimingFetch: string;
@@ -3280,6 +3304,10 @@ type RootTranslation = {
 		 * @param {unknown} size
 		 */
 		localTimingData: RequiredParams<'size'>;
+		/**
+		 * R​e​s​t​o​r​e​ ​o​l​d​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s
+		 */
+		restoreWordTimings: string;
 		/**
 		 * R​e​p​l​a​c​e​ ​t​h​e​ ​t​i​m​i​n​g​s​ ​y​o​u​ ​c​o​r​r​e​c​t​e​d​ ​m​a​n​u​a​l​l​y​?
 		 */
@@ -3330,12 +3358,17 @@ type RootTranslation = {
 			 */
 			adjust: string;
 			/**
-			 * P​r​e​s​s​ ​{​k​e​y​}​ ​a​t​ ​t​h​e​ ​e​n​d​ ​o​f​ ​e​a​c​h​ ​w​o​r​d​.​ ​T​h​e​ ​l​a​s​t​ ​w​o​r​d​ ​e​n​d​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 * {​k​e​y​}​ ​s​e​t​s​ ​t​h​e​ ​s​t​a​r​t​ ​o​f​ ​t​h​e​ ​f​i​r​s​t​ ​w​o​r​d
+			 * @param {unknown} key
+			 */
+			startHint: RequiredParams<'key'>;
+			/**
+			 * P​r​e​s​s​ ​{​k​e​y​}​ ​a​t​ ​t​h​e​ ​e​n​d​ ​o​f​ ​e​a​c​h​ ​w​o​r​d​.​ ​F​o​r​ ​t​h​e​ ​l​a​s​t​ ​w​o​r​d​,​ ​m​a​r​k​ ​i​t​s​ ​e​n​d​ ​o​r​ ​l​e​t​ ​p​l​a​y​b​a​c​k​ ​f​i​n​i​s​h​.
 			 * @param {unknown} key
 			 */
 			instruction: RequiredParams<'key'>;
 			/**
-			 * T​a​p​ ​M​a​r​k​ ​w​o​r​d​ ​e​n​d​ ​a​f​t​e​r​ ​e​a​c​h​ ​w​o​r​d​.​ ​T​h​e​ ​l​a​s​t​ ​w​o​r​d​ ​e​n​d​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 * T​a​p​ ​M​a​r​k​ ​w​o​r​d​ ​e​n​d​ ​a​f​t​e​r​ ​e​a​c​h​ ​w​o​r​d​.​ ​F​o​r​ ​t​h​e​ ​l​a​s​t​ ​w​o​r​d​,​ ​m​a​r​k​ ​i​t​s​ ​e​n​d​ ​o​r​ ​l​e​t​ ​p​l​a​y​b​a​c​k​ ​f​i​n​i​s​h​.
 			 */
 			tapInstruction: string;
 			/**
@@ -11542,6 +11575,10 @@ type RootTranslation = {
 		 */
 		save: string;
 		/**
+		 * A​u​t​o​s​a​v​e​ ​f​a​i​l​e​d​.​ ​R​e​t​r​y​i​n​g​ ​s​h​o​r​t​l​y​.
+		 */
+		autosaveFailed: string;
+		/**
 		 * D​e​l​e​t​e
 		 */
 		delete: string;
@@ -16535,6 +16572,18 @@ export type TranslationFunctions = {
 			 */
 			play: () => LocalizedString;
 			/**
+			 * Choose a phrase such as the Basmala to add or apply to the selected subtitle.
+			 */
+			presetHelp: () => LocalizedString;
+			/**
+			 * Split the subtitle after the selected word using its timing.
+			 */
+			splitWordHelp: () => LocalizedString;
+			/**
+			 * Open the tutorial on creating and editing subtitles.
+			 */
+			watchHelp: () => LocalizedString;
+			/**
 			 * Special phrases
 			 */
 			preset: () => LocalizedString;
@@ -18013,6 +18062,14 @@ export type TranslationFunctions = {
 			 */
 			advanced: () => LocalizedString;
 			/**
+			 * Show advanced options
+			 */
+			showAdvanced: () => LocalizedString;
+			/**
+			 * Hide advanced options
+			 */
+			hideAdvanced: () => LocalizedString;
+			/**
 			 * Leading margin (ms)
 			 */
 			before: () => LocalizedString;
@@ -18215,6 +18272,10 @@ export type TranslationFunctions = {
 		 */
 		waqfDescription: () => LocalizedString;
 		/**
+		 * Calculate missing word timings
+		 */
+		computeMissingTimings: () => LocalizedString;
+		/**
 		 * Fetch timings
 		 */
 		localTimingFetch: () => LocalizedString;
@@ -18242,6 +18303,10 @@ export type TranslationFunctions = {
 		 * Remaining model download: {size}
 		 */
 		localTimingData: (arg: { size: unknown }) => LocalizedString;
+		/**
+		 * Restore old word-by-word timestamps
+		 */
+		restoreWordTimings: () => LocalizedString;
 		/**
 		 * Replace the timings you corrected manually?
 		 */
@@ -18288,11 +18353,15 @@ export type TranslationFunctions = {
 			 */
 			adjust: () => LocalizedString;
 			/**
-			 * Press {key} at the end of each word. The last word ends automatically.
+			 * {key} sets the start of the first word
+			 */
+			startHint: (arg: { key: unknown }) => LocalizedString;
+			/**
+			 * Press {key} at the end of each word. For the last word, mark its end or let playback finish.
 			 */
 			instruction: (arg: { key: unknown }) => LocalizedString;
 			/**
-			 * Tap Mark word end after each word. The last word ends automatically.
+			 * Tap Mark word end after each word. For the last word, mark its end or let playback finish.
 			 */
 			tapInstruction: () => LocalizedString;
 			/**
@@ -26335,6 +26404,10 @@ export type TranslationFunctions = {
 		 * Save
 		 */
 		save: () => LocalizedString;
+		/**
+		 * Autosave failed. Retrying shortly.
+		 */
+		autosaveFailed: () => LocalizedString;
 		/**
 		 * Delete
 		 */

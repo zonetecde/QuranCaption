@@ -17,6 +17,7 @@
 		words,
 		wordFont,
 		times,
+		firstStart,
 		selected,
 		reference,
 		seek,
@@ -31,6 +32,7 @@
 		words: string[];
 		wordFont?: string;
 		times: WordTime[];
+		firstStart: number;
 		selected: number;
 		reference: string;
 		seek: (seconds: number) => void;
@@ -43,7 +45,7 @@
 	const drag = createTimelineDrag();
 	let strip: HTMLDivElement;
 	let peaks = $state<number[]>([]);
-	const count = $derived(Math.min(times.length, words.length - 1));
+	const boundaries = $derived([firstStart, ...times.map((time) => time.end)]);
 	const path = $derived(
 		peaks
 			.map((peak, i) => {
@@ -101,10 +103,10 @@
 	 * @returns {void}
 	 */
 	function dragBoundary(event: PointerEvent, index: number): void {
-		const initial = times[index].end;
+		const initial = boundaries[index + 1];
 		drag(event, {
 			keepCursor: true,
-			start: () => select(index),
+			start: () => select(Math.max(0, index)),
 			move: (move) => {
 				const rect = strip.getBoundingClientRect();
 				if (rect.width > 0) adjust(index, ((move.clientX - rect.left) / rect.width) * duration);
@@ -122,7 +124,7 @@
 	function nudge(event: KeyboardEvent, index: number): void {
 		if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
 			event.preventDefault();
-			adjust(index, times[index].end + (event.key === 'ArrowLeft' ? -0.05 : 0.05));
+			adjust(index, boundaries[index + 1] + (event.key === 'ArrowLeft' ? -0.05 : 0.05));
 		}
 		if (event.key === 'Backspace') {
 			event.preventDefault();
@@ -140,8 +142,8 @@
 	<header>
 		<Icon name="AudioLines" />
 		<b>{reference}</b>
-		<small>{count ? $wordTimingLabels.adjust() : $wordTimingLabels.seek()}</small>
-		<span>{$wordTimingLabels.marks({ count, total: Math.max(0, words.length - 1) })}</span>
+		<small>{times.length ? $wordTimingLabels.adjust() : $wordTimingLabels.seek()}</small>
+		<span>{$wordTimingLabels.marks({ count: times.length, total: words.length })}</span>
 	</header>
 	<div class="tempo" dir="ltr">
 		<div class="ruler" aria-hidden="true">
@@ -160,18 +162,20 @@
 				>
 			{/each}
 			{#if times.length < words.length}
-				<div class="pending" style:left={offset(times.at(-1)?.end ?? 0)}></div>
+				<div class="pending" style:left={offset(times.at(-1)?.end ?? firstStart)}></div>
 			{/if}
-			{#each times.slice(0, count) as time, index (index)}
+			{#each boundaries as seconds, i (i)}
+				{@const index = i - 1}
+				{@const word = Math.max(0, index)}
 				<button
 					type="button"
 					class="cut"
-					style:left={offset(time.end)}
+					style:left={offset(seconds)}
 					title={$LL.editor.dragWordBoundary()}
-					aria-label={words[index] + ' · ' + time.end.toFixed(2)}
+					aria-label={words[word] + ' · ' + seconds.toFixed(2)}
 					onpointerdown={(event) => dragBoundary(event, index)}
 					onkeydown={(event) => nudge(event, index)}
-					onclick={() => select(index)}><span></span></button
+					onclick={() => select(word)}><span></span></button
 				>
 			{/each}
 		</div>
@@ -179,16 +183,17 @@
 			<svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
 				<path d={path} fill="none" stroke="currentColor" />
 			</svg>
-			<input
-				type="range"
-				min={0}
-				max={duration}
-				value={current}
-				step={0.001}
-				aria-label={$wordTimingLabels.seek()}
-				oninput={(event) => seek(event.currentTarget.valueAsNumber)}
-			/>
 		</div>
+		<input
+			type="range"
+			min={0}
+			max={duration}
+			value={current}
+			step={0.001}
+			aria-label={$wordTimingLabels.seek()}
+			onpointerup={(event) => event.currentTarget.blur()}
+			oninput={(event) => seek(event.currentTarget.valueAsNumber)}
+		/>
 		<i class="cursor" style:left={offset(current)} aria-hidden="true"></i>
 	</div>
 </section>
@@ -251,6 +256,7 @@
 		background: var(--bg-secondary);
 	}
 	.strip {
+		z-index: 1;
 		flex: 1;
 		margin-bottom: 5px;
 	}
@@ -315,22 +321,23 @@
 		color: #bda2ff;
 	}
 	.peaks svg,
-	.peaks input {
+	.tempo input {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
 	}
-	.peaks input {
+	.tempo input {
 		margin: 0;
 		cursor: ew-resize;
 		opacity: 0.001;
 	}
-	.peaks:focus-within {
+	.tempo:has(input:focus-visible) {
 		outline: 2px solid var(--accent-primary);
 		outline-offset: 2px;
 	}
 	.cursor {
+		z-index: 2;
 		position: absolute;
 		top: 20px;
 		bottom: 0;

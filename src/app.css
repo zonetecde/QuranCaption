@@ -1248,4 +1248,7 @@ select {
 	.editor-shell :where(*):not(.timeline-toolbar) {
 		scrollbar-width: none;
 	}
+	.editor-shell :where(*):not(.timeline-toolbar)::-webkit-scrollbar {
+		display: none;
+	}
 }

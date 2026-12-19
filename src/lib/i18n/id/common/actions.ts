@@ -38,6 +38,7 @@ export default {
 	apply: 'Terapkan',
 	reset: 'Atur ulang',
 	save: 'Simpan',
+	autosaveFailed: 'Gagal menyimpan otomatis. Akan dicoba lagi sebentar lagi.',
 	delete: 'Hapus',
 	edit: 'Edit',
 	export: 'Ekspor',

@@ -2,21 +2,34 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import { Project } from '$lib/classes/project/Project';
+import { Quran, Verse, Word } from '$lib/classes/quran/Quran';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { TrackType } from '$lib/classes/enums';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
-import { VideoStyle } from '$lib/classes/styles';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
 import { attachEditor, detachEditor, getProjectSession } from '$lib/editor/session/projectSession';
+import { runAutoSegmentationForProject } from '$lib/services/segmentation/run-segmentation';
 import { recitationPlan } from '$lib/services/segmentation/audio';
 import { mixDigest } from '$lib/services/segmentation/context';
 import type { SegmentationSegment } from '$lib/services/segmentation/types';
-import { computeWbwTimestampsForClips } from '$lib/services/segmentation/review';
-import { applyTimelineEdit, planTimelineMove } from '$lib/editor/timeline/timelineEdits';
 import {
+	applyManualWordTimings,
+	computeWbwTimestampsForClips
+} from '$lib/services/segmentation/review';
+import {
+	applyTimelineEdit,
+	bindTimelineSubtitles,
+	planTimelineMove,
+	unbindTimelineSubtitles
+} from '$lib/editor/timeline/timelineEdits';
+import {
+	canRestoreWordTimings,
 	getAutoRealignStatus,
+	restoreWordTimings,
 	handleWordTimingHistory
 } from '$lib/services/segmentation/auto-realign.svelte';
 
@@ -84,6 +97,250 @@ afterEach(() => {
 });
 
 describe('local word timing', () => {
+	it.each([
+		{
+			mode: 'replace',
+			stop: false,
+			mark: '',
+			ranges: [
+				[5875, 8000],
+				[8000, 10000]
+			]
+		},
+		{ mode: 'replace', stop: true, mark: '', ranges: [[5875, 10000]] },
+		{
+			mode: 'replace',
+			stop: true,
+			mark: 'ۚ',
+			ranges: [
+				[5875, 8000],
+				[8000, 10000]
+			]
+		},
+		{ mode: 'align', stop: false, mark: '', ranges: [[5875, 8250]] }
+	] as const)(
+		'previews local margins and splits for $mode, stop=$stop, mark=$mark',
+		async ({ mode, stop, mark, ranges }) => {
+			initializeClassRegistry();
+			const { project, history, track, clip } = fixture();
+			vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+			vi.spyOn(Quran, 'getVerse').mockResolvedValue(
+				new Verse(
+					1,
+					['a', 'b' + mark, 'c', 'd'].map((word) => new Word(word, word, word))
+				)
+			);
+			const segment = {
+				segment: 1,
+				ref_from: '1:1:1',
+				ref_to: '1:1:4',
+				time_from: 6,
+				time_to: 9.9,
+				words: [0, 1, 2, 3].map((start) => ({
+					location: `1:1:${start + 1}`,
+					start,
+					end: Math.min(start + 1, 3.9)
+				}))
+			};
+			vi.mocked(invoke).mockResolvedValue({ segments: [segment] });
+			const confirmDraft = vi.fn(async () => true);
+			try {
+				const result = await runAutoSegmentationForProject(
+					project,
+					{
+						subtitleApplicationMode: mode,
+						padLeftMs: 125,
+						padRightMs: 250,
+						maxWords: stop ? 3 : 2,
+						requireStopSign: stop,
+						confirmDraft
+					},
+					'local',
+					{ headless: true, overwriteExistingSubtitles: true }
+				);
+				expect(result).toMatchObject({ status: 'completed', segmentsApplied: ranges.length });
+				expect(confirmDraft).toHaveBeenCalledWith(
+					expect.objectContaining({
+						clips: ranges.map(([startTime, endTime]) =>
+							expect.objectContaining({ startTime, endTime })
+						)
+					})
+				);
+				const stored = project.content.segmentationContext.alignedSegments;
+				expect(stored.map(({ startMs, endMs }) => [startMs, endMs])).toEqual(ranges);
+				expect(stored[0].words[0].start).toBeCloseTo(0.125);
+				if (ranges.length === 2) {
+					expect(stored[0].refTo).toBe('1:1:2');
+					expect(stored[1].refFrom).toBe('1:1:3');
+					expect(stored[1].words[0].start).toBe(0);
+				}
+				expect(invoke).toHaveBeenCalledExactlyOnceWith(
+					'segment_quran_audio_local',
+					expect.any(Object)
+				);
+				expect(history.undo()).toBe(true);
+				expect(track.clips.map((c) => c.id)).toEqual([clip.id]);
+			} finally {
+				vi.restoreAllMocks();
+				detachEditor(project);
+			}
+		}
+	);
+
+	it.each(['Doori', 'Soosi', 'Bazzi', 'Qumbul', 'Warsh', 'Qaloon', 'Shouba', 'unknown'])(
+		'aligns only effective Hafs in a mixed %s batch',
+		async (reading) => {
+			const { project, clip, track } = fixture();
+			const other = clip.cloneWithTimes(7000, 8000);
+			track.clips.push(other);
+			const style = new Style({ id: 'riwayah', value: reading, valueType: 'select' });
+			const styles = new StylesData('arabic', [new Category({ id: 'general', styles: [style] })]);
+			project.content.videoStyle.styles = [styles];
+			nativeTiming();
+			try {
+				expect(await computeWbwTimestampsForClips([clip])).toEqual({ enriched: 0, total: 1 });
+				expect(
+					await runAutoSegmentationForProject(project, { riwayah: 'hafs' }, 'local', {
+						headless: true,
+						overwriteExistingSubtitles: true
+					})
+				).toMatchObject({ status: 'failed' });
+				expect(invoke).not.toHaveBeenCalled();
+				style.value = 'Hafs';
+				styles.overrides[clip.id] = { riwayah: reading };
+				expect(
+					await runAutoSegmentationForProject(
+						project,
+						{ subtitleApplicationMode: 'align' },
+						'local',
+						{ headless: true, overwriteExistingSubtitles: true }
+					)
+				).toMatchObject({ status: 'failed' });
+				expect(invoke).not.toHaveBeenCalled();
+				expect(await computeWbwTimestampsForClips([clip, other])).toEqual({
+					enriched: 1,
+					total: 2
+				});
+				expect(clip.alignmentMetadata).toBeNull();
+				expect(other.alignmentMetadata?.source).toBe('local');
+			} finally {
+				detachEditor(project);
+			}
+		}
+	);
+
+	it.each(['debounce', 'result'])('defers the %s until the outer edit ends', async (phase) => {
+		const { project, history, clip } = fixture();
+		vi.useFakeTimers();
+		nativeTiming(() => {
+			if (phase === 'result') history.begin('independent');
+			return recognized;
+		});
+		history.onChange = (event) => {
+			if (event) handleWordTimingHistory(project, event, true);
+		};
+		try {
+			history.track('resize', () => clip.setEndTime(6200));
+			if (phase === 'debounce') history.begin('independent');
+			await vi.advanceTimersByTimeAsync(400);
+			expect(getAutoRealignStatus(clip)).toBe('computing');
+			expect(clip.alignmentMetadata).toBeNull();
+			history.begin('nested');
+			history.commit();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(clip.alignmentMetadata).toBeNull();
+			if (phase === 'result') history.cancel();
+			else history.commit();
+			await vi.advanceTimersByTimeAsync(10);
+			expect(clip.alignmentMetadata?.timeTo).toBe(6.2);
+			expect(
+				vi.mocked(invoke).mock.calls.filter(([name]) => name === 'align_quran_words_local')
+			).toHaveLength(1);
+			expect(history.undo()).toBe(true);
+			expect(clip.alignmentMetadata).toBeNull();
+			expect(clip.endTime).toBe(6200);
+		} finally {
+			detachEditor(project);
+		}
+	});
+
+	it.each(['unbind', 'move'] as const)('preserves word timings on audio %s', async (action) => {
+		const { clip, project, track, source, history } = fixture();
+		const second = clip.cloneWithTimes(7000, 8000);
+		second.audioClipId = source.id;
+		track.clips.push(second);
+		nativeTiming();
+		try {
+			await computeWbwTimestampsForClips([clip, second]);
+			const words = clip.alignmentMetadata!.words;
+			history.onChange = (event) => {
+				if (event) handleWordTimingHistory(project, event, true);
+			};
+			if (action === 'unbind') {
+				expect(unbindTimelineSubtitles(project, source.id)).toBe(true);
+				expect(clip.audioClipId).toBeNull();
+				expect(getAutoRealignStatus(clip)).toBe('idle');
+				expect(bindTimelineSubtitles(project, [source.id, clip.id, second.id])).toBe(true);
+			} else {
+				expect(
+					await applyTimelineEdit(project, planTimelineMove(project, source.id, [], 4250))
+				).toBe(true);
+				expect(clip.alignmentMetadata!.timeFrom).toBe(6.25);
+				expect(second.alignmentMetadata!.timeFrom).toBe(8.25);
+			}
+			expect(clip.alignmentMetadata!.words).toEqual(words);
+			expect(getAutoRealignStatus(clip)).toBe('idle');
+			expect(getAutoRealignStatus(second)).toBe('idle');
+			expect(history.undo()).toBe(true);
+			expect(clip.alignmentMetadata!.timeFrom).toBe(5);
+			expect(history.redo()).toBe(true);
+			expect(getAutoRealignStatus(clip)).toBe('idle');
+		} finally {
+			detachEditor(project);
+		}
+	});
+
+	it.each(['restore', 'expire', 'failure', 'resize'])(
+		'handles manual timings after a move: %s',
+		async (action) => {
+			const { clip, project, history } = fixture();
+			vi.useFakeTimers();
+			nativeTiming(() => (action === 'failure' ? { words: [] } : recognized));
+			const words = [{ ...recognized.words[0], start: 0.07 }, recognized.words[1]];
+			try {
+				expect(applyManualWordTimings(project, clip, words)).toBe(true);
+				history.onChange = (event) => {
+					if (event) handleWordTimingHistory(project, event, true);
+				};
+				if (action === 'resize') {
+					history.track('resize', () => clip.setEndTime(6200));
+					expect(getAutoRealignStatus(clip)).toBe('idle');
+					return;
+				}
+				await applyTimelineEdit(project, planTimelineMove(project, clip.id, [], 4500));
+				expect(canRestoreWordTimings(clip)).toBe(false);
+				await vi.advanceTimersByTimeAsync(500);
+				if (action === 'failure') {
+					expect(clip.wbwTimestampsManuallyEdited).toBe(true);
+					expect(clip.alignmentMetadata?.words).toEqual(words);
+					expect(canRestoreWordTimings(clip)).toBe(false);
+					return;
+				}
+				expect(clip.wbwTimestampsManuallyEdited).toBe(false);
+				expect(clip.alignmentMetadata?.words).not.toEqual(words);
+				expect(canRestoreWordTimings(clip)).toBe(true);
+				if (action === 'expire') await vi.advanceTimersByTimeAsync(5000);
+				restoreWordTimings(clip);
+				expect(canRestoreWordTimings(clip)).toBe(false);
+				expect(clip.startTime).toBe(4500);
+				expect(clip.wbwTimestampsManuallyEdited).toBe(action === 'restore');
+				if (action === 'restore') expect(clip.alignmentMetadata?.words).toEqual(words);
+			} finally {
+				detachEditor(project);
+			}
+		}
+	);
+
 	it.each([4500, 3900])('realigns only subtitles affected by a move to %i ms', async (start) => {
 		const { clip, project, track, history } = fixture();
 		const left = new SubtitleClip(3000, 4000, 1, 1, 0, 0, 'بِسْمِ', [], false, false);
@@ -192,6 +449,77 @@ describe('local word timing', () => {
 				vi.mocked(invoke).mock.calls.filter(([name]) => name === 'align_quran_words_local')
 			).toHaveLength(matches ? 0 : 1);
 			detachEditor(project);
+		}
+	);
+
+	it.each(['unrelated', 'audio', 'cancel'] as const)(
+		'rechecks Cloud replies after an overlapping %s edit',
+		async (change) => {
+			const { project, clip, history, source } = fixture();
+			const abort = new AbortController();
+			project.content.segmentationContext = {
+				...project.content.segmentationContext,
+				source: 'api',
+				audioId: 'session',
+				mix: { digest: await mixDigest(recitationPlan(project).audios), trackId: undefined }
+			};
+			nativeTiming();
+			const native = vi.mocked(invoke).getMockImplementation()!;
+			vi.mocked(invoke).mockImplementation(async (command, args) => {
+				if (command !== 'get_segmentation_mfa_timestamps_session') return native(command, args);
+				history.begin('gesture');
+				if (change === 'audio') source.sourceStartTime = 250;
+				else clip.bookmarked = true;
+				const { segments } = args as { segments: SegmentationSegment[] };
+				return {
+					segments: [
+						{ ...segments[0], words: recognized.words.map((word) => ({ ...word, word: 'بل' })) }
+					]
+				};
+			});
+			try {
+				const pending = computeWbwTimestampsForClips([clip], {
+					signal: abort.signal,
+					allowLocal: () => false
+				});
+				await vi.waitFor(() => expect(history.inTransaction).toBe(true));
+				expect(clip.alignmentMetadata).toBeNull();
+				if (change === 'cancel') abort.abort();
+				history.commit();
+				expect((await pending).enriched).toBe(change === 'unrelated' ? 1 : 0);
+				if (change === 'unrelated') {
+					expect(clip.alignmentMetadata?.source).toBe('api');
+					expect(history.undo()).toBe(true);
+					expect(clip.bookmarked).toBe(true);
+				}
+				expect(clip.alignmentMetadata).toBeNull();
+			} finally {
+				detachEditor(project);
+			}
+		}
+	);
+
+	it.each(['ready', 'cancelled', 'edited', 'closed'])(
+		'revalidates after installation (%s)',
+		async (outcome) => {
+			const { project, clip, history } = fixture();
+			vi.mocked(invoke).mockResolvedValue({ state: 'missing' });
+			const prepareLocal = vi.fn(async () => {
+				nativeTiming();
+				if (outcome === 'edited') history.track('resize', () => clip.setEndTime(6200));
+				if (outcome === 'closed') detachEditor(project);
+				return outcome !== 'cancelled';
+			});
+			try {
+				const result = await computeWbwTimestampsForClips([clip], { prepareLocal });
+				expect(prepareLocal).toHaveBeenCalledTimes(1);
+				expect(result.enriched).toBe(outcome === 'ready' ? 1 : 0);
+				expect(
+					vi.mocked(invoke).mock.calls.filter(([name]) => name === 'align_quran_words_local')
+				).toHaveLength(result.enriched);
+			} finally {
+				detachEditor(project);
+			}
 		}
 	);
 

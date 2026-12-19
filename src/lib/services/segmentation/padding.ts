@@ -1,5 +1,16 @@
-import { durationMs, toSeconds } from '$lib/core/time';
-import type { SegmentationSegment } from './types';
+import {
+	durationBetweenMs,
+	durationMs,
+	timelineMsToSeconds,
+	timelineSecondsToMs,
+	toSeconds
+} from '$lib/core/time';
+import type {
+	ApplySegmentationResponseParams,
+	SegmentationDraft,
+	SegmentationSegment,
+	StoredAlignedSegment
+} from './types';
 
 /**
  * Élargit les bornes des segments comme l'aligneur cloud (`pad_left_ms` / `pad_right_ms`).
@@ -44,5 +55,40 @@ export function padSegmentBoundaries(
 				end: word.end + shiftS
 			}));
 		}
+	});
+}
+
+/**
+ * Applique les marges après le recalage ou le découpage, sans déplacer les mots dans l'audio.
+ * @param {SegmentationDraft['clips']} clips Sous-titres du brouillon triés par début.
+ * @param {StoredAlignedSegment[]} stored Alignements à conserver dans le projet.
+ * @param {ApplySegmentationResponseParams['localOptions']} options Marges locales et fin du mix.
+ * @returns {void}
+ */
+export function padLocalDraft(
+	clips: SegmentationDraft['clips'],
+	stored: StoredAlignedSegment[],
+	options: ApplySegmentationResponseParams['localOptions']
+): void {
+	if (!options || (!options.padLeftMs && !options.padRightMs)) return;
+	const segments = clips.map((clip) => ({
+		time_from: timelineMsToSeconds(clip.startTime),
+		time_to: timelineMsToSeconds(clip.endTime),
+		words: clip.alignmentMetadata?.words
+	}));
+	padSegmentBoundaries(segments, options.padLeftMs, options.padRightMs, options.durationS);
+	const byId = new Map(stored.map((segment) => [segment.clipId, segment]));
+	clips.forEach((clip, index) => {
+		const alignment = byId.get(clip.id);
+		// Les clips non reconnus bornent la marge des voisins mais gardent leurs propres temps.
+		if (!alignment || !clip.alignmentMetadata) return;
+		const { time_from, time_to, words } = segments[index];
+		clip.startTime = timelineSecondsToMs(time_from);
+		clip.endTime = timelineSecondsToMs(time_to);
+		clip.duration = durationBetweenMs(clip.startTime, clip.endTime);
+		clip.alignmentMetadata.timeFrom = time_from;
+		clip.alignmentMetadata.timeTo = time_to;
+		clip.alignmentMetadata.words = words ?? [];
+		alignment.words = clip.alignmentMetadata.words;
 	});
 }

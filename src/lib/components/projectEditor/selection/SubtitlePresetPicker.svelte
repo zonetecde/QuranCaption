@@ -6,6 +6,7 @@
 		PredefinedSubtitleClip,
 		SubtitleClip,
 		canonicalizePredefinedSubtitleType,
+		getPredefinedArabicText,
 		type PredefinedSubtitleType
 	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -29,16 +30,15 @@
 	const actions = $derived($LL.settings.shortcutAction);
 	const presets: Array<{
 		label: SpecialPreset;
-		icon: string;
 		action: keyof Settings['shortcuts']['PREDEFINED_SUBTITLES'];
 	}> = [
-		{ label: "Isti'adha", icon: 'self_improvement', action: 'ADD_ISTIADHAH' },
-		{ label: 'Basmala', icon: 'spa', action: 'ADD_BASMALA' },
-		{ label: 'Amin', icon: 'front_hand', action: 'ADD_AMIN' },
-		{ label: 'Takbir', icon: 'campaign', action: 'ADD_TAKBIR' },
-		{ label: 'Tahmeed', icon: 'record_voice_over', action: 'ADD_TAHMEED' },
-		{ label: 'Tasleem', icon: 'waving_hand', action: 'ADD_TASLEEM' },
-		{ label: 'Sadaqa', icon: 'verified', action: 'ADD_SADAQA' }
+		{ label: "Isti'adha", action: 'ADD_ISTIADHAH' },
+		{ label: 'Basmala', action: 'ADD_BASMALA' },
+		{ label: 'Amin', action: 'ADD_AMIN' },
+		{ label: 'Takbir', action: 'ADD_TAKBIR' },
+		{ label: 'Tahmeed', action: 'ADD_TAHMEED' },
+		{ label: 'Tasleem', action: 'ADD_TASLEEM' },
+		{ label: 'Sadaqa', action: 'ADD_SADAQA' }
 	];
 
 	$effect(() => {
@@ -113,7 +113,7 @@
 <section class="preset-picker">
 	<header class="preset-picker-header">
 		<div class="preset-picker-title">
-			<span class="material-icons text-accent">dashboard_customize</span>
+			<span class="material-icons text-accent">format_quote</span>
 			<h3>{$LL.editor.predefinedLabel()}</h3>
 		</div>
 		<div class="preset-picker-actions">
@@ -154,7 +154,9 @@
 				type="button"
 				onclick={() => (selectedPreset = preset.label)}
 			>
-				<span class="material-icons">{preset.icon}</span>
+				<span aria-hidden="true" dir="rtl" lang="ar" class="text-accent-primary text-base leading-7"
+					>{getPredefinedArabicText(preset.label).split(' ')[0]}</span
+				>
 				<span>{actions[preset.action]()}</span>
 			</button>
 		{/each}
@@ -203,6 +205,7 @@
 
 	.preset-button {
 		display: flex;
+		flex-direction: column;
 		min-height: 3.25rem;
 		align-items: center;
 		justify-content: center;
@@ -252,7 +255,6 @@
 			flex-wrap: wrap;
 		}
 		.preset-button {
-			flex-direction: column;
 			overflow-wrap: anywhere;
 			line-height: 1.2;
 		}

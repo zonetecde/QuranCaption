@@ -59,7 +59,30 @@ export class History {
 	private writes = 0;
 	private current = 0;
 	private saved = 0;
+	private readonly idleWaiters = new Set<() => void>();
+
+	/** Attend la fin du geste externe, y compris en cas d’annulation.
+	 * @param {AbortSignal} signal Annulation du traitement en attente.
+	 * @returns {Promise<void>} Reprise après validation ou abandon du geste.
+	 */
+	async whenIdle(signal: AbortSignal): Promise<void> {
+		while (this.inTransaction && !signal.aborted) {
+			await new Promise<void>((resolve) => {
+				/** Détache l’attente de la commande et de son signal. @returns {void} */
+				const finish = () => {
+					this.idleWaiters.delete(finish);
+					signal.removeEventListener('abort', finish);
+					resolve();
+				};
+				this.idleWaiters.add(finish);
+				signal.addEventListener('abort', finish, { once: true });
+			});
+		}
+	}
+
 	onChange?: (event?: 'begin' | 'commit' | 'restore') => void;
+	/** Signale les écritures directes, les commandes validées et les annulations/rétablissements. */
+	onMutation?: () => void;
 	/** Détermine les racines éditables indépendantes d'un document. */
 	guardInstance?: (instance: object) => MutationGuard | undefined;
 	private readonly guards = new WeakMap<object, GuardScope>();
@@ -296,6 +319,7 @@ export class History {
 		const guard = this.guards.get(target);
 		if (guard && !guard.allows(guard.field ?? key)) throw new Error('Locked timeline track');
 		this.writes++;
+		if (!this.inTransaction) this.onMutation?.();
 		this.capture(target, key);
 		this.attachInserted(next);
 		this.inheritGuard(target, key, next);
@@ -354,7 +378,9 @@ export class History {
 			this.redoStack.length = 0;
 			this.current = ++this.sequence;
 		}
+		for (const finish of this.idleWaiters) finish();
 		this.onChange?.(frame.changes.size ? 'commit' : undefined);
+		if (frame.changes.size) this.onMutation?.();
 	}
 
 	/**
@@ -385,7 +411,10 @@ export class History {
 	cancel(): void {
 		const frame = this.frames.pop();
 		if (frame) this.swap(frame.changes);
-		if (!this.frames.length) this.onChange?.();
+		if (!this.frames.length) {
+			for (const finish of this.idleWaiters) finish();
+			this.onChange?.();
+		}
 	}
 
 	/**
@@ -451,6 +480,7 @@ export class History {
 		to.push({ ...entry, revision: this.current });
 		this.current = entry.revision;
 		this.onChange?.('restore');
+		this.onMutation?.();
 		return true;
 	}
 

@@ -9,7 +9,11 @@ import {
 	SubtitleSplitService,
 	type PreparedSplit
 } from '$lib/classes/timeline/tracks/subtitles/SubtitleSplitService';
-import { SUBDIVIDE_MAX_WORDS_DISABLED, SUBDIVIDE_MAX_DURATION_DISABLED } from './types';
+import {
+	SUBDIVIDE_MAX_WORDS_DISABLED,
+	SUBDIVIDE_MAX_DURATION_DISABLED,
+	type SegmentationClipTemplate
+} from './types';
 import { refreshSegmentationContextFromTrack } from './context';
 import { getSubtitleClipWordCount } from './review';
 
@@ -193,14 +197,14 @@ function getPreferredLeftWordCount(
 /**
  * Cherche le meilleur point de coupe sur un waqf proche d'une cible.
  *
- * @param {SubtitleClip} clip Clip Quran à inspecter.
+ * @param {Pick<SubtitleClip, 'startWordIndex' | 'endWordIndex'>} clip Plage de mots à inspecter.
  * @param {Awaited<ReturnType<typeof Quran.getVerse>>} verse Verset source.
  * @param {number} targetIndex Index cible autour duquel couper.
  * @param {(index: number) => boolean} isValidSplitIndex Filtre garantissant les bornes min/max.
  * @returns {number | null} Index du dernier mot de la partie gauche.
  */
 function findPreferredStopSplitIndex(
-	clip: SubtitleClip,
+	clip: Pick<SubtitleClip, 'startWordIndex' | 'endWordIndex'>,
 	verse: Awaited<ReturnType<typeof Quran.getVerse>>,
 	targetIndex: number,
 	isValidSplitIndex: (index: number) => boolean
@@ -224,6 +228,66 @@ function findPreferredStopSplitIndex(
 	}
 
 	return null;
+}
+
+/**
+ * Découpe le brouillon local aux fins de mots avant de préparer les traductions.
+ * @param {SegmentationClipTemplate} template Segment d'un seul verset.
+ * @param {number} maxWords Nombre maximal de mots par sous-titre.
+ * @param {boolean} onlyStopSigns Interdit les coupes hors waqf.
+ * @returns {SegmentationClipTemplate[]} Plages successives, ou segment intact sans repères fiables.
+ */
+export function splitLocalTemplate(
+	template: SegmentationClipTemplate,
+	maxWords: number,
+	onlyStopSigns: boolean
+): SegmentationClipTemplate[] {
+	if (template.kind !== 'subtitle' || !Number.isInteger(maxWords) || maxWords < 1)
+		return [template];
+	const { segmentWords, segment, startIndex, endIndex, verse } = template;
+	if (
+		segmentWords.length <= maxWords ||
+		segmentWords.length !== endIndex - startIndex + 1 ||
+		segmentWords.some(
+			(word, i) =>
+				word.location !== `${template.surah}:${template.verseNumber}:${startIndex + i + 1}`
+		)
+	)
+		return [template];
+
+	const parts: SegmentationClipTemplate[] = [];
+	let first = startIndex;
+	let startMs = template.originalStartMs;
+	while (first <= endIndex) {
+		let last = endIndex;
+		if (endIndex - first + 1 > maxWords) {
+			const target = first + maxWords - 1;
+			const stop = findPreferredStopSplitIndex(
+				{ startWordIndex: first, endWordIndex: endIndex },
+				verse,
+				target,
+				(index) => index <= target
+			);
+			last = stop ?? (onlyStopSigns ? endIndex : target);
+		}
+		const words = segmentWords.slice(first - startIndex, last - startIndex + 1);
+		const endMs =
+			last === endIndex
+				? template.originalEndMs
+				: wordTimeMs(segment.time_from!, words.at(-1)!.end);
+		if (endMs <= startMs || endMs > template.originalEndMs) return [template];
+		parts.push({
+			...template,
+			startIndex: first,
+			endIndex: last,
+			originalStartMs: startMs,
+			originalEndMs: endMs,
+			segmentWords: words
+		});
+		first = last + 1;
+		startMs = endMs;
+	}
+	return parts;
 }
 
 /**

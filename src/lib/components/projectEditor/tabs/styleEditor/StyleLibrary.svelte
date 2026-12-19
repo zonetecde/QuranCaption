@@ -362,7 +362,8 @@
 							>
 						</div>
 						{#if !chosen.disabled || (focus && focus !== group.toggle)}<div
-								class="flex items-center gap-2 py-2"
+								class="flex items-center gap-2 pt-2"
+								class:pb-2={group.category !== 'word-by-word-highlight'}
 							>
 								<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
 								{#if !active && original}<button

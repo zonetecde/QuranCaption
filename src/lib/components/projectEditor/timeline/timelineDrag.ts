@@ -3,6 +3,7 @@ import { actionDescription } from '$lib/i18n/shortcutKey';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { getContext, onDestroy } from 'svelte';
+import type { Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 
@@ -10,6 +11,7 @@ export interface TimelineTools {
 	multiple: boolean;
 	transferWords: boolean;
 	resizingSubtitleId?: number;
+	hoveredClip?: Clip;
 }
 
 /** Lit les modes de sélection et de redimensionnement de cette timeline.

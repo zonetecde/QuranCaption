@@ -82,21 +82,34 @@
 			: undefined
 	);
 	onMount(() => {
+		const draft = globalState.shared.wbwEdit;
+		draft.requestClose = close;
 		editor.wbwPlaybackSpeed = 0.75;
 		if (clip instanceof SubtitleClip) cancelWbwRealign([clip]);
+		return () => {
+			if (draft.requestClose === close) draft.requestClose = null;
+		};
 	});
 	let times = $state<WordTime[]>(
 		untrack(() => recordedTimings(words, clip?.alignmentMetadata?.words ?? [], duration))
 	);
+	let firstStart = $state(untrack(() => times[0]?.start ?? 0));
+	// Seul le repère S remplace zéro lors d'une nouvelle saisie avec Entrée.
+	let markedStart = $state(0);
 	let selected = $state(untrack(() => (times.length === words.length ? 0 : times.length)));
 	let stop = $state<number | null>(null);
 	let dirty = $state(false);
+	let waitingForLast = $state(false);
 	let confirming = $state(false);
 	const complete = $derived(times.length === words.length && words.length > 0);
+	const reviewing = $derived(complete && !waitingForLast);
 	const available = $derived(!!clip && duration > 0);
 	const canStamp = $derived(
-		!locked && !complete && relative > (times.at(-1)?.end ?? 0) && relative < duration
+		!locked &&
+			relative > (times[selected - 1]?.end ?? markedStart) &&
+			(relative < duration || selected === words.length - 1)
 	);
+	const startKey = $derived(shortcutLabel(keys?.SUBTITLES_EDITOR.MARK_SUBTITLE_START.keys));
 	const stampKey = $derived(shortcutLabel(keys?.EDITING.WBW_STAMP.keys));
 	const playingWord = $derived(
 		player.isPlaying && complete
@@ -108,11 +121,12 @@
 
 	/** Arrête la lecture lorsque le dernier instant autorisé est atteint. */
 	$effect(() => {
-		if (clip && stop !== null && timeline.cursorPosition >= stop) {
+		if (clip && stop !== null && timeline.cursorPosition >= Math.round(stop)) {
 			const end = stop;
 			untrack(() => {
 				player.pauseAt(end);
 				stop = null;
+				if (waitingForLast && end >= clip!.endTime && !confirming) save();
 			});
 		}
 	});
@@ -147,7 +161,10 @@
 	function playPause(): void {
 		if (player.isPlaying) seek(relative);
 		else
-			listen(relative >= duration ? (complete ? 0 : (times.at(-1)?.end ?? 0)) : relative, duration);
+			listen(
+				relative >= duration ? (complete ? 0 : (times.at(-1)?.end ?? firstStart)) : relative,
+				duration
+			);
 	}
 
 	/**
@@ -158,8 +175,9 @@
 	 */
 	function choose(index: number, jump = true): void {
 		if (index < 0 || index >= words.length || index > times.length) return;
+		waitingForLast = false;
 		selected = index;
-		if (jump) seek(times[index]?.start ?? times.at(-1)?.end ?? 0);
+		if (jump) seek(times[index]?.start ?? times.at(-1)?.end ?? firstStart);
 	}
 
 	/** Fait écouter uniquement le mot sélectionné s'il est calé. @returns {void} */
@@ -171,6 +189,9 @@
 	/** Recharge les timings après un recalage demandé depuis l'en-tête. @returns {void} */
 	function reload(): void {
 		times = recordedTimings(words, clip?.alignmentMetadata?.words ?? [], duration);
+		firstStart = times[0]?.start ?? 0;
+		markedStart = 0;
+		waitingForLast = false;
 		selected = complete ? 0 : times.length;
 		dirty = false;
 		seek(0);
@@ -195,37 +216,76 @@
 		leave();
 	}
 
-	/** Sauvegarde le brouillon terminé ou marque la fin du prochain mot. @returns {void} */
-	function stamp(): void {
-		if (complete) return save();
-		if (!canStamp) return;
-		const next = stampWordEnd(times, words.length, relative, duration);
-		if (!next) return;
-		selected = times.length + 1;
-		times = next;
+	/** Place le début du premier mot sans modifier la plage du sous-titre. @returns {void} */
+	function markStart(): void {
+		if (
+			locked ||
+			selected !== 0 ||
+			(times.length && !complete) ||
+			relative >= (times[0]?.end ?? duration)
+		)
+			return;
+		firstStart = relative;
+		markedStart = relative;
+		if (times.length) times[0].start = firstStart;
 		dirty = true;
 	}
 
-	/** Retire le dernier repère ainsi que la dernière borne ajoutée automatiquement. @returns {void} */
-	function undo(): void {
-		if (!times.length || words.length < 2 || locked) return;
-		times = times.slice(0, complete ? -2 : -1);
+	/** Marque le mot sélectionné et valide le brouillon à la dernière pression. @returns {void} */
+	function stamp(): void {
+		if (!canStamp) return;
+		// Une nouvelle passe reprend au mot choisi sans modifier les timings enregistrés avant la fin.
+		const next = stampWordEnd(
+			times.slice(0, selected),
+			words.length,
+			relative,
+			duration,
+			markedStart
+		);
+		if (!next) return;
+		firstStart = next[0].start;
+		times = next;
 		dirty = true;
-		choose(times.length);
+		// La dernière borne proposée reste modifiable pendant la lecture du dernier mot.
+		waitingForLast = selected === words.length - 2;
+		if (selected === words.length - 1) save();
+		else selected++;
+	}
+
+	/** Retire le dernier repère du brouillon. @returns {void} */
+	function undo(): void {
+		if (locked || (!firstStart && (!times.length || words.length < 2))) return;
+		if (!times.length || words.length < 2) {
+			firstStart = 0;
+			markedStart = 0;
+			if (times.length) times[0].start = 0;
+		} else times = times.slice(0, complete ? -2 : -1);
+		dirty = true;
+		choose(Math.min(times.length, words.length - 1));
 	}
 
 	/** Recommence le calage à partir de la première syllabe du sous-titre. @returns {void} */
 	function restart(): void {
 		if (locked) return;
-		times = recordedTimings(words, [], duration);
+		times = [];
+		firstStart = 0;
+		markedStart = 0;
 		dirty = true;
 		choose(0);
 	}
 
-	/** @param {number} index Index du mot. @param {number} seconds Nouvelle fin relative. @returns {void} */
+	/** @param {number} index Mot dont on déplace la fin, ou -1 pour le début du premier mot. @param {number} seconds Position relative. @returns {void} */
 	function adjust(index: number, seconds: number): void {
-		if (locked || index < 0 || index >= words.length - 1) return;
-		times = moveWordBoundary(times, index, seconds, duration);
+		if (locked || index < -1 || index >= times.length || !Number.isFinite(seconds)) return;
+		if (index === -1) {
+			const end = times[0]?.end ?? duration;
+			firstStart = Math.max(0, Math.min(seconds, end - Math.min(0.01, end / 3)));
+			if (times.length) times[0].start = firstStart;
+		} else if (index === words.length - 1) {
+			const start = times[index].start;
+			const gap = Math.min(0.01, (duration - start) / 3);
+			times[index].end = Math.min(duration, Math.max(seconds, start + gap));
+		} else times = moveWordBoundary(times, index, seconds, duration);
 		dirty = true;
 	}
 
@@ -238,17 +298,20 @@
 		exitManualWordByWordEdit();
 	}
 
-	/** Demande confirmation avant de quitter avec un brouillon non enregistré. @returns {Promise<void>} Fin de la confirmation. */
-	async function close(): Promise<void> {
-		if (!dirty) return leave();
-		if (confirming) return;
+	/** Demande confirmation avant de quitter avec un brouillon non enregistré. @returns {Promise<boolean>} Autorisation de poursuivre la navigation. */
+	async function close(): Promise<boolean> {
+		if (confirming) return false;
 		confirming = true;
 		try {
+			if (dirty && !(await ModalManager.confirmModal(get(wordTimingLabels).discard(), true)))
+				return false;
 			if (
-				(await ModalManager.confirmModal(get(wordTimingLabels).discard(), true)) &&
-				globalState.currentProject === project
+				globalState.currentProject !== project ||
+				globalState.shared.wbwEdit.requestClose !== close
 			)
-				leave();
+				return false;
+			leave();
+			return true;
 		} finally {
 			confirming = false;
 		}
@@ -271,13 +334,6 @@
 						previous: subtitles.SELECT_PREVIOUS_WORD
 					};
 		return ShortcutService.registerShortcuts([
-			{
-				...scope,
-				key: subtitles.ADD_SUBTITLE,
-				enabled: () => project.kind === 'recitation',
-				allowOnButton: true,
-				onKeyDown: stamp
-			},
 			{
 				...scope,
 				key: movement.next,
@@ -316,6 +372,12 @@
 				key: keys.TIMELINE.FRAME_FORWARD,
 				repeat: true,
 				onKeyDown: () => seek(relative + 1 / globalState.getExportState.fps)
+			},
+			{
+				key: subtitles.MARK_SUBTITLE_START,
+				...scope,
+				allowOnButton: true,
+				onKeyDown: markStart
 			},
 			{
 				key: editing.WBW_STAMP,
@@ -400,18 +462,18 @@
 		<button
 			class="primary"
 			type="button"
-			disabled={locked || (!complete && !canStamp)}
-			onclick={stamp}
+			disabled={locked || (!reviewing && !canStamp)}
+			onclick={reviewing ? save : stamp}
 		>
-			<Icon name={complete ? 'Check' : 'AudioLines'} />
-			{complete ? $wordTimingLabels.save() : $wordTimingLabels.mark()}
-			{#if !display.compact && stampKey}<kbd>{stampKey}</kbd>{/if}
+			<Icon name={reviewing ? 'Check' : 'AudioLines'} />
+			{reviewing ? $wordTimingLabels.save() : $wordTimingLabels.mark()}
+			{#if !reviewing && !display.compact && stampKey}<kbd>{stampKey}</kbd>{/if}
 		</button>
 		<div class="actions">
 			<button
 				class="chip quiet"
 				type="button"
-				disabled={!times.length || words.length < 2 || locked}
+				disabled={locked || (!firstStart && (!times.length || words.length < 2))}
 				onclick={undo}
 			>
 				<Icon name="Undo2" size={14} />{$wordTimingLabels.undo()}
@@ -506,11 +568,13 @@
 							{/each}
 						</div>
 						<p class="hint">
-							{complete
+							{reviewing
 								? $wordTimingLabels.review()
 								: display.compact || !stampKey
 									? $wordTimingLabels.tapInstruction()
 									: $wordTimingLabels.instruction({ key: stampKey })}
+							{#if !display.compact && startKey && selected === 0 && (!times.length || complete)}
+								· {$wordTimingLabels.startHint({ key: startKey })}{/if}
 						</p>
 					</div>
 				</div>
@@ -605,9 +669,8 @@
 								>
 								<small dir="ltr"
 									>{times[index]?.start.toFixed(2) ??
-										(index === times.length ? (times.at(-1)?.end ?? 0).toFixed(2) : '—')} – {times[
-										index
-									]?.end.toFixed(2) ?? '—'}</small
+										(index === times.length ? (times.at(-1)?.end ?? firstStart).toFixed(2) : '—')} –
+									{times[index]?.end.toFixed(2) ?? '—'}</small
 								>
 							</button>
 						{/each}
@@ -625,6 +688,7 @@
 			words={words.map((word, index) => timedWords[index]?.arabic ?? word.word)}
 			wordFont={clip instanceof SubtitleClip ? readingFont(verse ? reading : 'Hafs') : undefined}
 			{times}
+			{firstStart}
 			selected={highlighted}
 			{reference}
 			{seek}

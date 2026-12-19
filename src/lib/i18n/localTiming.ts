@@ -9,7 +9,9 @@ type LocalTimingLabels = {
 	localTimingUpdate: () => string;
 	localTimingData: (args: { size: string }) => string;
 	localTimingReplace: () => string;
+	restoreWordTimings: () => string;
 	localTimingFetch: () => string;
+	computeMissingTimings: () => string;
 };
 
 export const localTimingLabels = derived(

@@ -8,7 +8,10 @@ import { selectTrack, splitClip, translationTracks } from '$lib/core/tracks';
 import { applyAiSubtitleSplitValidationSuccess } from '$lib/services/ai/AiSubtitleSplittingService';
 import { splitSubtitleClipLocally } from '$lib/services/segmentation/split';
 import { SerializableBase } from '$lib/classes/serialization/SerializableBase';
-import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
+import { saveBeforeLeave, startAutosave } from '$lib/editor/session/saveBeforeLeave';
+import toast from 'svelte-5-french-toast';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { setLocale } from '$lib/i18n/i18n-svelte';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { rename, writeTextFile } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
@@ -404,6 +407,103 @@ it('keeps the submitted revision and leaves the previous export queue untouched'
 	expect(disk.get('/test/exports/' + id + '.json')).toBe('previous');
 	expect(disk.has('/test/v4/exports/' + id + '.json')).toBe(true);
 	expect((await ExportService.loadProject(id)).detail.name).toBe(tutorial.detail.name);
+});
+
+it('groups edits during playback and persists continuous edits, undo and redo', async () => {
+	vi.useFakeTimers();
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const { history } = getProjectSession(project);
+	const save = vi.spyOn(ProjectService, 'saveAndIndex');
+	const autosave = startAutosave(project);
+	try {
+		project.projectEditorState.videoPreview.isPlaying = true;
+		for (let i = 0; i < 6; i++) {
+			history.track('rename', () => (project.detail.name = 'Name ' + i));
+			await vi.advanceTimersByTimeAsync(800);
+		}
+		expect(save).toHaveBeenCalledTimes(1);
+		expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Name 5');
+		history.undo();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Name 4');
+		history.redo();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Name 5');
+		project.projectEditorState.timeline.cursorPosition += 100;
+		await vi.advanceTimersByTimeAsync(15000);
+		expect(save).toHaveBeenCalledTimes(3);
+	} finally {
+		autosave.stop();
+		vi.useRealTimers();
+	}
+});
+
+it('waits for the outer gesture and saves the latest edit after a slow write', async () => {
+	vi.useFakeTimers();
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const { history } = getProjectSession(project);
+	let finish!: () => void;
+	const save = vi
+		.spyOn(ProjectService, 'saveAndIndex')
+		.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+	const autosave = startAutosave(project);
+	try {
+		history.begin('drag');
+		project.detail.name = 'Moving';
+		const leaving = autosave.flush();
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(save).not.toHaveBeenCalled();
+		history.commit();
+		await vi.advanceTimersByTimeAsync(0);
+		project.detail.name = 'Final';
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(save).toHaveBeenCalledTimes(1);
+		finish();
+		await leaving;
+		await vi.advanceTimersByTimeAsync(0);
+		expect(save).toHaveBeenCalledTimes(2);
+		expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Final');
+		project.detail.name = 'Leaving';
+		await autosave.flush();
+		expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Leaving');
+		project.detail.name = 'Detached';
+		autosave.stop();
+		await vi.advanceTimersByTimeAsync(16000);
+		expect(save).toHaveBeenCalledTimes(3);
+	} finally {
+		autosave.stop();
+		vi.useRealTimers();
+	}
+});
+
+it('reports an autosave failure once and retries the latest revision', async () => {
+	vi.useFakeTimers();
+	loadLocale('en');
+	setLocale('en');
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const notify = vi.spyOn(toast, 'error').mockReturnValue('error');
+	vi.spyOn(console, 'error').mockImplementation(() => undefined);
+	const save = vi
+		.spyOn(ProjectService, 'saveAndIndex')
+		.mockRejectedValueOnce(new Error('disk'))
+		.mockRejectedValueOnce(new Error('disk'));
+	const autosave = startAutosave(project);
+	try {
+		project.detail.name = 'First';
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(save).toHaveBeenCalledTimes(1);
+		project.detail.name = 'Latest';
+		await vi.advanceTimersByTimeAsync(6000);
+		expect(notify).toHaveBeenCalledTimes(1);
+		expect(save).toHaveBeenCalledTimes(3);
+		expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Latest');
+	} finally {
+		autosave.stop();
+		vi.useRealTimers();
+	}
 });
 
 it('keeps unsaved changes in the editor when an edit overlaps navigation', async () => {

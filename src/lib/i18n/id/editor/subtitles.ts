@@ -58,6 +58,10 @@ export default {
 		listen: 'Dengarkan dan periksa kata yang dipilih.',
 		pause: 'Jeda',
 		play: 'Putar',
+		presetHelp:
+			'Pilih frasa seperti basmalah untuk ditambahkan atau diterapkan ke subtitel yang dipilih.',
+		splitWordHelp: 'Pisahkan subtitel setelah kata yang dipilih sesuai waktunya.',
+		watchHelp: 'Buka tutorial membuat dan mengedit subtitel.',
 		preset: 'Frasa khusus',
 		actions: 'Tindakan pemilihan',
 		add: 'Tambah takarir'

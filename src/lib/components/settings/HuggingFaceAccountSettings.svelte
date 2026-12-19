@@ -3,6 +3,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import LL from '$lib/i18n/i18n-svelte';
+	import StyleInfo from '$lib/components/projectEditor/tabs/styleEditor/StyleInfo.svelte';
 
 	type AccountStatus = {
 		configured: boolean;
@@ -70,23 +71,25 @@
 	<div
 		class="flex flex-wrap items-center gap-2 rounded-xl border border-color bg-primary p-3 text-xs"
 	>
-		<strong>{copy.huggingFaceAccount()}</strong>
+		<div class="flex items-center gap-1.5">
+			<strong>{copy.huggingFaceAccount()}</strong>
+			<StyleInfo description={copy.huggingFaceQuotaDescription()} />
+		</div>
 		{#if status?.valid}<span class="text-green-400 truncate"
 				>@{status.username ?? copy.huggingFaceConfigured()}</span
 			>{/if}
 		{#if status?.configured}
-			<button class="btn ms-auto" disabled={isLoading} onclick={disconnect}
+			<button class="btn ms-auto px-3 py-1.5" disabled={isLoading} onclick={disconnect}
 				>{copy.huggingFaceDisconnect()}</button
 			>
 		{:else}
 			<button
-				class="btn ms-auto"
+				class="btn-accent ms-auto px-3 py-1.5 font-semibold"
 				disabled={isLoading}
 				aria-expanded={isExpanded}
 				onclick={() => (isExpanded = !isExpanded)}>{copy.huggingFaceConfigureBadge()}</button
 			>
 		{/if}
-		<p class="w-full text-secondary">{copy.huggingFaceQuotaDescription()}</p>
 		{#if isExpanded && !status?.valid}
 			<input
 				type="password"

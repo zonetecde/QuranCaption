@@ -58,10 +58,11 @@ export default class ModalManager {
 	/**
 	 * Ouvre la configuration du modèle depuis le passage ou le raccourci de la timeline.
 	 * @param {Project} project Projet d'origine.
-	 * @returns {Promise<void>} Résolution à la fermeture de la feuille.
+	 * @param {boolean} [resume] Reprendre le calcul dès que le moteur est prêt.
+	 * @returns {Promise<boolean>} Vrai uniquement si le calcul demandé peut reprendre.
 	 */
-	static async localWordTimingSetup(project: Project): Promise<void> {
-		if (this.wordTimingSetupOpen) return;
+	static async localWordTimingSetup(project: Project, resume = false): Promise<boolean> {
+		if (this.wordTimingSetupOpen) return false;
 		this.wordTimingSetupOpen = true;
 		try {
 			const { default: Setup } = await import(
@@ -70,17 +71,19 @@ export default class ModalManager {
 			const container = document.createElement('div');
 			container.className = 'modal-wrapper';
 			document.body.appendChild(container);
-			await new Promise<void>((resolve) => {
+			return await new Promise<boolean>((resolve) => {
+				/** @param {boolean} ready Moteur prêt pour le calcul demandé. @returns {void} Ferme la feuille. */
+				function finish(ready: boolean): void {
+					void unmount(dialog);
+					container.remove();
+					resolve(ready);
+				}
 				const dialog = mount(Setup, {
 					target: container,
 					props: {
 						project,
-						/** @returns {void} Nettoie aussi le téléchargement éventuel. */
-						close: () => {
-							void unmount(dialog);
-							container.remove();
-							resolve();
-						}
+						onReady: resume ? () => finish(true) : undefined,
+						close: () => finish(false)
 					}
 				});
 			});

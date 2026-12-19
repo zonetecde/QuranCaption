@@ -109,9 +109,7 @@
 				</p>
 			{/if}
 			<button
-				class={details
-					? 'btn-accent w-full min-h-11 px-4 py-2.5 font-semibold focus-visible:ring-2'
-					: 'btn'}
+				class="btn-accent w-full min-h-11 px-4 py-2.5 font-semibold focus-visible:ring-2"
 				type="button"
 				onclick={() => refresh(true)}
 			>

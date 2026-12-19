@@ -7,7 +7,7 @@ type Labels = {
 		? (params: { count: number; total: number }) => string
 		: K extends 'wordProgress'
 			? (params: { index: number; total: number }) => string
-			: K extends 'instruction'
+			: K extends 'instruction' | 'startHint'
 				? (params: { key: string }) => string
 				: () => string;
 };

@@ -233,6 +233,7 @@ export function exitManualWordByWordEdit(closeSubtitleEdit = false): void {
 		globalState.getSubtitlesEditorState.editSubtitle = null;
 		globalState.getSubtitlesEditorState.pendingSplitEditNextId = null;
 	}
+	globalState.shared.wbwEdit.requestClose = null;
 	globalState.shared.wbwEdit.active = false;
 	globalState.shared.wbwEdit.clipId = null;
 	globalState.shared.wbwEdit.currentWordIndex = 0;
@@ -274,6 +275,7 @@ export async function enterManualWordByWordEdit(clip: SubtitleClip | SpeechClip)
 	const valid = projectTask(project);
 	const text = clip.text;
 	const alignment = clip.alignmentMetadata;
+	if (globalState.shared.wbwEdit.requestClose) return false;
 	const previous = globalState.getSubtitlesEditorState.editSubtitle;
 	const draftWords = await buildManualWordByWordDraftWords(clip);
 	if (
@@ -281,6 +283,7 @@ export async function enterManualWordByWordEdit(clip: SubtitleClip | SpeechClip)
 		!globalState.getSubtitleTrack.clips.includes(clip) ||
 		clip.text !== text ||
 		alignment !== clip.alignmentMetadata ||
+		globalState.shared.wbwEdit.requestClose ||
 		previous !== globalState.getSubtitlesEditorState.editSubtitle ||
 		draftWords.length === 0
 	)

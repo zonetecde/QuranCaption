@@ -58,6 +58,9 @@ export default {
 		listen: 'Listen and check the selected words.',
 		pause: 'Pause',
 		play: 'Play',
+		presetHelp: 'Choose a phrase such as the Basmala to add or apply to the selected subtitle.',
+		splitWordHelp: 'Split the subtitle after the selected word using its timing.',
+		watchHelp: 'Open the tutorial on creating and editing subtitles.',
 		preset: 'Special phrases',
 		actions: 'Selection actions',
 		add: 'Add subtitle'

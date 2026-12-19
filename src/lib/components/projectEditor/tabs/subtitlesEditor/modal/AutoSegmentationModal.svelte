@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { listen } from '@tauri-apps/api/event';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import LocalEngineStatus from '$lib/components/LocalEngineStatus.svelte';
@@ -12,7 +13,9 @@
 	import { isClipPendingVerification, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { runAutoSegmentation } from '$lib/services/segmentation/run-segmentation';
 	import { runAutoSegmentationFromImportedJson } from '$lib/services/segmentation/run-imported';
-	import { normalizeSegmentationRiwayah } from '$lib/services/segmentation/riwayah';
+	import { segmentationReading, PROJECT_RIWAYAH } from '$lib/services/segmentation/riwayah';
+	import { supportsLocalSegmentation } from '$lib/services/segmentation/local-word-timing';
+	import { localTimingLabels } from '$lib/i18n/localTiming';
 	import { recitationPlan } from '$lib/services/segmentation/audio';
 	import type {
 		SegmentationDraft,
@@ -31,13 +34,10 @@
 	let mode = $state(saved.mode);
 	let model = $state(saved.cloudModel);
 	let device = $state(saved.device);
-	let cloudReading = $state(
-		normalizeSegmentationRiwayah(
-			project.content.videoStyle.getStylesOfTarget('arabic').findStyle('riwayah')?.value
-		) ?? 'hafs'
-	);
+	let cloudReading = $state(segmentationReading(project));
+	let application = $state<SubtitleApplicationMode>('replace');
+	const localSupported = $derived(supportsLocalSegmentation(project, application === 'align'));
 	const reading = $derived(mode === 'local' ? 'hafs' : cloudReading);
-	let application = $state<SubtitleApplicationMode>(existing ? 'align' : 'replace');
 	let left = $state(saved.padLeftMs ?? 100),
 		right = $state(saved.padRightMs ?? 200);
 	let split = $state(false),
@@ -47,7 +47,13 @@
 		importing = $state(false);
 	const mix = $derived(recitationPlan(project, trackId).audios);
 	const duration = $derived(mix.reduce((end, c) => Math.max(end, c.end), 0));
-	const copy = $derived($LL.editor.recitationAI);
+	const copy = $derived(
+		$LL.editor.recitationAI as typeof $LL.editor.recitationAI & {
+			showAdvanced: () => string;
+			hideAdvanced: () => string;
+		}
+	);
+	let advanced = $state(false);
 	let ready = $state(false);
 	let cancelling = $state(false);
 	let mounted = false;
@@ -76,6 +82,13 @@
 		timing_words: copy.timing(),
 		building: copy.check()
 	});
+	/** Rend les réglages dépliés visibles dans la zone défilante du modal.
+	 * @param {HTMLElement} element Groupe de réglages nouvellement affiché.
+	 * @returns {void}
+	 */
+	function revealOptions(element: HTMLElement): void {
+		element.closest('fieldset')?.scrollIntoView({ block: 'nearest' });
+	}
 	/** Abandonne le brouillon ou referme la configuration. @returns {void} */
 	function back() {
 		if (draft) {
@@ -109,7 +122,7 @@
 	});
 	/** Attend une décision explicite avant la transaction du projet. @returns {Promise<void>} Fin du traitement. */
 	async function analyse() {
-		if (running) return;
+		if (running || !reading || (mode === 'local' && !localSupported)) return;
 		controller = new AbortController();
 		const signal = controller.signal;
 		running = true;
@@ -154,7 +167,7 @@
 							padLeftMs: left,
 							padRightMs: right,
 							signal,
-							maxWords: mode === 'api' && split && application !== 'align' ? maxWords : undefined,
+							maxWords: split && application !== 'align' ? maxWords : undefined,
 							requireStopSign: stop,
 							onWarning: (message) => (warning = message)
 						},
@@ -249,16 +262,21 @@
 				).getFormattedTime(false)}
 			</h3>
 			<progress max="100" value={percent ?? undefined}></progress>
-			<p>{mode === 'api' ? 'QUD Technologies' : 'QuranReciteToText'} · {reading}</p>
+			<p>
+				{mode === 'api' ? 'QUD Technologies' : 'QuranReciteToText'} · {reading &&
+					PROJECT_RIWAYAH[reading]}
+			</p>
 		{:else}
 			<div class="source bg-primary rounded-xl">
 				<span class="material-icons text-teal-400">multitrack_audio</span>
-				<select aria-label={copy.tracks()} bind:value={trackId}
-					><option value={undefined}>{copy.tracks()}</option>{#each tracks as track, i}<option
-							value={track.id}
-							disabled={track.hidden}>A{i + 1}{track.hidden ? ' · ' + copy.muted() : ''}</option
-						>{/each}</select
-				>
+				<div class="picker grow">
+					<select aria-label={copy.tracks()} bind:value={trackId}
+						><option value={undefined}>{copy.tracks()}</option>{#each tracks as track, i}<option
+								value={track.id}
+								disabled={track.hidden}>A{i + 1}{track.hidden ? ' · ' + copy.muted() : ''}</option
+							>{/each}</select
+					>
+				</div>
 				<time>{new Duration(duration * 1000).getFormattedTime(false)}</time>
 			</div>
 			{#if !mix.length}<p>
@@ -282,45 +300,103 @@
 				<h3>{copy.where()}</h3>
 				<div class="columns">
 					<button class="card" aria-pressed={mode === 'api'} onclick={() => (mode = 'api')}
-						><span class="material-icons text-accent">cloud</span>
-						{copy.cloud()}<small>QUD Technologies</small></button
+						><span class="flex items-center gap-1.5"
+							><span aria-hidden="true" class="material-icons text-accent">cloud</span
+							>{copy.cloud()}</span
+						><small>QUD Technologies</small></button
 					>
 					<button class="card" aria-pressed={mode === 'local'} onclick={() => (mode = 'local')}
-						><span class="material-icons text-teal-400">devices</span>
-						{copy.local()}<small>QuranReciteToText</small></button
+						><span class="flex items-center gap-1.5"
+							><span aria-hidden="true" class="material-icons text-teal-400">devices</span
+							>{copy.local()}</span
+						><small>QuranReciteToText</small></button
 					>
 				</div>
 				{#if mode === 'api'}
-					<div class="flex gap-2 flex-wrap">
-						<select aria-label="Riwayah" bind:value={cloudReading}
-							>{#each ['hafs', 'warsh', 'qalun', 'shuba'] as name}<option value={name}
-									>{name}</option
-								>{/each}</select
-						>
-						<select aria-label={$LL.editor.selectModel()} bind:value={model}
-							><option>Base</option><option>Large</option></select
-						><select aria-label={$LL.editor.selectRuntime()} bind:value={device}
-							><option>GPU</option><option>CPU</option></select
-						>
+					<div class="grid grid-cols-3 gap-2">
+						<div class="picker">
+							<select aria-label={$LL.editor.styleName.riwayah()} bind:value={cloudReading}
+								>{#if !cloudReading}<option disabled value={null}
+										>{$LL.editor.styleName.riwayah()}</option
+									>{/if}{#each Object.entries(PROJECT_RIWAYAH) as [value, name]}<option {value}
+										>{name}</option
+									>{/each}</select
+							>
+						</div>
+						<div class="picker">
+							<select aria-label={$LL.editor.selectModel()} bind:value={model}
+								><option>Base</option><option>Large</option></select
+							>
+						</div>
+						<div class="picker">
+							<select aria-label={$LL.editor.selectRuntime()} bind:value={device}
+								><option>GPU</option><option>CPU</option></select
+							>
+						</div>
 					</div>
-					<HuggingFaceAccountSettings badge />
-					<p>{copy.upload()}</p>
-					<small>QUD Technologies - Qur'anic Universal Audio (https://qud.dev)</small>
-				{:else}
-					<LocalEngineStatus bind:ready />
-					<p>{copy.private()} {copy.notice()}</p>
 				{/if}
 			{/if}
 			{#if existing}
-				<select aria-label={$LL.editor.applySegments()} bind:value={application}
-					><option value="align">{copy.align()}</option><option value="replace"
-						>{copy.replace()}</option
-					>{#if importing}<option value="append">{copy.append()}</option>{/if}</select
+				<div class="picker">
+					<select aria-label={$LL.editor.applySegments()} bind:value={application}
+						><option value="align">{copy.align()}</option><option value="replace"
+							>{copy.replace()}</option
+						>{#if importing}<option value="append">{copy.append()}</option>{/if}</select
+					>
+				</div>
+			{/if}
+			{#if !importing}
+				{#if mode === 'api'}
+					<HuggingFaceAccountSettings badge />
+					<small>
+						QUD Technologies · Quranic Universal Aligner ·
+						<button
+							type="button"
+							class="text-accent-primary hover:underline"
+							onclick={() => openUrl('https://qud.dev')}>qud.dev</button
+						>
+						·
+						<button
+							type="button"
+							class="text-accent-primary hover:underline"
+							onclick={() =>
+								openUrl(
+									'https://huggingface.co/spaces/QUD-Technologies/quranic-universal-aligner/discussions'
+								)}>{$LL.donation.leaveFeedback()}</button
+						>
+					</small>
+				{:else}
+					{#if localSupported}<LocalEngineStatus bind:ready />{:else}<p class="text-yellow-300">
+							{$localTimingLabels.localTimingReading()}
+						</p>{/if}
+					<p>{copy.private()} {copy.notice()}</p>
+					<small class="flex! flex-wrap items-center gap-x-2">
+						GitHub
+						{#each ['Iam-Muslim/QuranReciteToText', 'hussein12347/qrtt-rust'] as repo}
+							<button
+								type="button"
+								class="text-accent-primary hover:underline"
+								onclick={() => openUrl('https://github.com/' + repo)}>{repo}</button
+							>
+						{/each}
+					</small>
+				{/if}
+			{/if}
+			{#if mode === 'api'}
+				<button
+					class="text-accent text-start"
+					onclick={() => {
+						importing = !importing;
+						if (application === 'append') application = 'replace';
+					}}>{importing ? $LL.common.back() : $LL.editor.importHuggingFaceJson()}</button
 				>
 			{/if}
-			{#if !importing && mode === 'api'}
-				<details>
-					<summary>{copy.advanced()}</summary>
+			{#if advanced && !importing}
+				<fieldset
+					class="advanced border border-color rounded-xl"
+					aria-label={copy.advanced()}
+					use:revealOptions
+				>
 					<div class="columns">
 						<label
 							>{copy.before()}<input type="number" min="0" max="1000" bind:value={left} /></label
@@ -328,30 +404,30 @@
 						<label
 							>{copy.after()}<input type="number" min="0" max="1000" bind:value={right} /></label
 						>
-						{#if application !== 'align'}<label
-								><input type="checkbox" bind:checked={split} />
-								{copy.split()}
-								{#if split}<input type="number" min="1" bind:value={maxWords} />{/if}</label
-							>
-							{#if split}<label><input type="checkbox" bind:checked={stop} /> {copy.stop()}</label
-								>{/if}{/if}
 					</div>
-				</details>
+					{#if application !== 'align'}
+						<div class="columns split-options border-color">
+							<div class="flex items-center justify-between gap-2">
+								<label><input type="checkbox" bind:checked={split} />{copy.split()}</label>
+								{#if split}
+									<input type="number" aria-label={copy.split()} min="1" bind:value={maxWords} />
+								{/if}
+							</div>
+							{#if split}
+								<label use:revealOptions
+									><input type="checkbox" bind:checked={stop} />{copy.stop()}</label
+								>
+							{/if}
+						</div>
+					{/if}
+				</fieldset>
 			{/if}
-			<button
-				class="text-accent text-start"
-				onclick={() => {
-					importing = !importing;
-					if (!importing && application === 'append') application = 'align';
-					if (application === 'append') application = 'replace';
-				}}>{importing ? $LL.common.back() : $LL.editor.importHuggingFaceJson()}</button
-			>
 		{/if}
 		{#if warning}<p role="status">{warning}</p>{/if}
 		{#if error}<p role="alert" class="text-red-400">{error}</p>{/if}
 	</main>
 	<footer>
-		<button class="me-auto" disabled={cancelling} onclick={back}
+		<button class:me-auto={draft || running || importing} disabled={cancelling} onclick={back}
 			>{cancelling ? copy.cancelling() : draft ? $LL.common.back() : $LL.common.cancel()}</button
 		>
 		{#if draft}
@@ -366,20 +442,31 @@
 					}}>{copy.review()}</button
 				>{/if}
 		{:else if !running}
+			{#if !importing}
+				<button
+					class="advanced-toggle me-auto text-accent"
+					aria-expanded={advanced}
+					onclick={() => (advanced = !advanced)}
+				>
+					<span class="material-icons text-[18px]!" aria-hidden="true">tune</span>
+					{advanced ? copy.hideAdvanced() : copy.showAdvanced()}
+				</button>
+			{/if}
 			<button
-				class="btn-accent"
-				disabled={!mix.length ||
+				class="btn-accent start"
+				disabled={!reading ||
+					(mode === 'local' && !localSupported) ||
+					!mix.length ||
 					(importing
 						? !json.trim()
-						: mode === 'local'
-							? !ready
-							: !Number.isInteger(left) ||
-								!Number.isInteger(right) ||
-								left < 0 ||
-								left > 1000 ||
-								right < 0 ||
-								right > 1000 ||
-								(split && (!Number.isInteger(maxWords) || maxWords < 1)))}
+						: (mode === 'local' && !ready) ||
+							!Number.isInteger(left) ||
+							!Number.isInteger(right) ||
+							left < 0 ||
+							left > 1000 ||
+							right < 0 ||
+							right > 1000 ||
+							(application !== 'align' && split && (!Number.isInteger(maxWords) || maxWords < 1)))}
 				onclick={analyse}
 				>{importing ? $LL.editor.applySegments() : $LL.editor.startSegmentation()}</button
 			>
@@ -487,19 +574,76 @@
 	}
 	select,
 	input[type='number'] {
-		flex: 1;
 		min-width: 0;
 		padding: 9px;
 		background: var(--bg-primary, #131c29);
 		color: var(--text-primary, #eee);
 	}
-	input[type='number'] {
-		width: 100%;
-		display: block;
+	.picker {
+		position: relative;
+		min-width: 0;
 	}
-	summary {
+	select {
+		appearance: none;
 		cursor: pointer;
-		padding-block: 6px;
+		width: 100%;
+		padding-inline-end: 30px;
+		text-overflow: ellipsis;
+	}
+	.picker::after {
+		content: '';
+		position: absolute;
+		pointer-events: none;
+		inset-inline-end: 13px;
+		top: calc(50% - 6px);
+		width: 8px;
+		height: 8px;
+		border-block-end: 2px solid;
+		border-inline-end: 2px solid;
+		transform: rotate(45deg);
+		color: var(--text-secondary);
+	}
+	.picker:dir(rtl)::after {
+		transform: rotate(-45deg);
+	}
+	.advanced {
+		padding: 14px;
+		background: var(--bg-accent);
+		scroll-margin-block: 12px;
+	}
+	.advanced .columns {
+		column-gap: 24px;
+	}
+	.advanced label,
+	.advanced-toggle {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.advanced input[type='number'] {
+		width: 80px;
+		margin-inline-start: auto;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.split-options {
+		border-top-width: 1px;
+		margin-top: 12px;
+		padding-top: 12px;
+	}
+	.split-options label {
+		min-height: 36px;
+		cursor: pointer;
+	}
+	.split-options input {
+		flex-shrink: 0;
+	}
+	.advanced-toggle {
+		font-size: 13px;
+	}
+	.advanced-toggle:hover,
+	.advanced-toggle[aria-expanded='true'] {
+		background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
 	}
 	footer {
 		flex-wrap: wrap;
@@ -548,6 +692,32 @@
 		}
 		.card {
 			padding: 9px;
+		}
+		.advanced {
+			padding: 10px;
+		}
+		.advanced .columns {
+			column-gap: 10px;
+		}
+		.advanced .columns:first-child label {
+			display: grid;
+			align-content: space-between;
+		}
+		.advanced .columns:first-child input {
+			width: 100%;
+		}
+		.split-options {
+			grid-template-columns: 1fr;
+			row-gap: 4px;
+		}
+		.start {
+			width: 100%;
+			min-height: 44px;
+			font-size: 14px;
+		}
+		.advanced-toggle {
+			font-size: 12px;
+			gap: 4px;
 		}
 		nav,
 		footer {

@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { supportsLocalWordTiming } from '$lib/services/segmentation/local-word-timing';
+	import {
+		canRequestWordTimings,
+		timingRequests
+	} from '../tabs/subtitlesEditor/requestWordTimings';
 	import {
 		splitSelection,
 		canPasteTimelineAsset,
@@ -198,18 +201,12 @@
 			}
 			case 'QUICK_MERGE_AT_CURSOR':
 				return !subtitles.locked && !!actions.quickMergeTarget(tracks);
-			case 'REFETCH_WBW_TIMESTAMPS': {
-				const context = project.content.segmentationContext;
+			case 'REFETCH_WBW_TIMESTAMPS':
 				return (
 					!subtitles.locked &&
-					current instanceof SubtitleClip &&
-					!current.wbwTimestampsManuallyEdited &&
-					(supportsLocalWordTiming(project) ||
-						(current.alignmentMetadata?.source !== 'local' &&
-							context.source === 'api' &&
-							!!context.audioId))
+					canRequestWordTimings(project, current) &&
+					!timingRequests.has(current)
 				);
-			}
 			case 'REMOVE_SUBTITLE_AT_CURSOR':
 				return !subtitles.locked && !!current;
 			case 'CUT':

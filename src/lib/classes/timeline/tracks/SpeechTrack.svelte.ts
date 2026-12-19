@@ -79,9 +79,8 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 	 */
 	getTranscriptGap(time: number): { start: number; end: number } | null {
 		if (!Number.isFinite(time) || time < 0 || this.getCurrentClip(time)) return null;
-		const before = this.clips.findLast((clip) => clip.endTime <= time);
+		const start = this.getDefaultSubtitleStart(time);
 		const after = this.clips.find((clip) => clip.startTime > time);
-		const start = before?.endTime ?? 0;
 		const end = after?.startTime ?? time;
 		return end > start ? { start, end } : null;
 	}
@@ -97,7 +96,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		const parts = typeof text === 'string' ? [textPart(text.trim())] : this.prepareParts(text);
 		const project = this.owningProject();
 		if (!project || this.locked || !speechText(parts).trim()) return false;
-		const from = start ?? this.clips.findLast((clip) => clip.endTime <= end)?.endTime ?? 0;
+		const from = start ?? this.getDefaultSubtitleStart(end);
 		if (
 			!Number.isFinite(end) ||
 			!Number.isFinite(from) ||

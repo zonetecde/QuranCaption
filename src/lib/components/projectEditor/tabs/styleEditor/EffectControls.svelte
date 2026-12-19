@@ -8,6 +8,7 @@
 		isStyleInactive,
 		supportsEffectKey
 	} from './styleDependencies';
+	import WordTimingActions from '../subtitlesEditor/WordTimingActions.svelte';
 	import StyleControl from './Style.svelte';
 
 	let {
@@ -57,8 +58,18 @@
 		</div>{/if}
 {/snippet}
 {#if hint}
-	<p class="text-xs text-secondary py-2">
-		{hint === 'arabic' ? $LL.style.wbwMissingInfo() : $LL.style.translationWbwMissingMappingInfo()}
+	<p class="text-xs text-secondary pb-2">
+		{#if hint === 'arabic'}
+			{$LL.style.wbwMissingInfo()}
+			{#if scope.project.kind === 'recitation'}
+				<WordTimingActions
+					inline
+					disabled={scope.project.content.timeline.getRecitationTrack().locked}
+				/>
+			{/if}
+		{:else}
+			{$LL.style.translationWbwMissingMappingInfo()}
+		{/if}
 	</p>
 {/if}
 <div class="style-control-list">

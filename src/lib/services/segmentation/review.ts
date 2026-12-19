@@ -2,8 +2,9 @@ import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { getProjectSubtitleClips } from '$lib/editor/translations/translationEdits';
 import { durationBetween, timelineMs, timelineMsToSeconds, toSeconds } from '$lib/core/time';
 import { validQuranAlignment } from '$lib/core/quran';
-import { projectTask } from '../providers/projectTask';
+
 import type { Project } from '$lib/classes/project/Project';
+import { segmentationReading } from './riwayah';
 import { invalidTimings } from './quality';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { SegmentationSegment, SegmentationWordTimestamp } from './types';
@@ -25,12 +26,28 @@ import {
 	projectChanged
 } from '$lib/editor/session/projectSession';
 
-type WbwTimestampClip = SubtitleClip | PredefinedSubtitleClip;
+export type WbwTimestampClip = SubtitleClip | PredefinedSubtitleClip;
+/** Vérifie le contexte QUD avant le contrôle asynchrone du mixage.
+ * @param {Project} project Document source.
+ * @param {WbwTimestampClip} clip Passage ciblé.
+ * @returns {boolean} Session utilisable pour cette lecture, sous réserve du mixage.
+ */
+export function hasCloudTimingSession(project: Project, clip: WbwTimestampClip): boolean {
+	const { source, audioId, mix, riwayah } = project.content.segmentationContext;
+	if (source !== 'api' || !audioId || !mix || clip.alignmentMetadata?.source === 'local')
+		return false;
+	const reading = segmentationReading(project, clip);
+	return !!reading && (!riwayah || riwayah === reading);
+}
+
 type TimingRun = {
+	localOnly?: boolean;
+	prepareLocal?: () => Promise<boolean>;
 	signal?: AbortSignal;
 	shouldCommit?: (clip: WbwTimestampClip) => boolean;
 	allowLocal?: () => boolean;
 	replaceManual?: boolean;
+	onApplied?: (clip: SubtitleClip) => void;
 };
 
 /**
@@ -235,6 +252,7 @@ export async function computeWbwTimestampsForClips(
 						clip,
 						{
 							key: wordTimingKey(clip),
+							reading: segmentationReading(project!, clip),
 							metadata: clip.alignmentMetadata,
 							manual: clip instanceof SubtitleClip && clip.wbwTimestampsManuallyEdited
 						}
@@ -254,42 +272,44 @@ export async function computeWbwTimestampsForClips(
 			project!.content.timeline.getRecitationTrack() === track &&
 			track.clips.includes(clip) &&
 			snapshot.key === wordTimingKey(clip) &&
+			snapshot.reading === segmentationReading(project!, clip) &&
 			snapshot.metadata === clip.alignmentMetadata &&
 			snapshot.manual === (clip instanceof SubtitleClip && clip.wbwTimestampsManuallyEdited) &&
 			(opts.shouldCommit?.(clip) ?? true)
 		);
 	}
-	const { source, audioId, mix } = project.content.segmentationContext;
+	while (history.inTransaction && !signal.aborted) await history.whenIdle(signal);
 	let cloud = 0;
 	try {
-		cloud =
-			source === 'api' && audioId && mix
-				? await computeCloudTimings(
-						[...snapshots.keys()].filter(
-							(clip) => clip.alignmentMetadata?.source !== 'local' && current(clip)
-						),
-						{
-							signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
-							shouldCommit: current
-						}
-					)
-				: 0;
+		if (!opts.localOnly) {
+			cloud = await computeCloudTimings(
+				[...snapshots.keys()].filter(
+					(clip) => hasCloudTimingSession(project, clip) && current(clip)
+				),
+				{
+					signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
+					onApplied: opts.onApplied,
+					shouldCommit: (clip) => current(clip) && hasCloudTimingSession(project, clip)
+				}
+			);
+		}
 	} catch (error) {
 		if (signal.aborted) return { enriched: 0, total };
 		console.warn('Cloud word alignment', error);
 	}
+	while (history.inTransaction && !signal.aborted) await history.whenIdle(signal);
 	const local = [...snapshots.keys()].filter(
-		(clip): clip is SubtitleClip => clip instanceof SubtitleClip && current(clip)
+		(clip): clip is SubtitleClip =>
+			clip instanceof SubtitleClip && current(clip) && supportsLocalWordTiming(project, clip)
 	);
-	if (
-		opts.allowLocal?.() === false ||
-		!local.length ||
-		!supportsLocalWordTiming(project) ||
-		!(await localWordTimingReady())
-	)
-		return { enriched: cloud, total };
+	if (opts.allowLocal?.() === false || !local.length) return { enriched: cloud, total };
+	if (!(await localWordTimingReady())) {
+		while (history.inTransaction && !signal.aborted) await history.whenIdle(signal);
+		if (!local.some(current) || !(await opts.prepareLocal?.())) return { enriched: cloud, total };
+	}
 
 	const { recitationPlan } = await import('./audio');
+	while (history.inTransaction && !signal.aborted) await history.whenIdle(signal);
 	const originalMix = recitationPlan(project);
 	/**
 	 * @param {ReturnType<typeof recitationPlan>} plan Mixage exporté de la timeline.
@@ -314,7 +334,8 @@ export async function computeWbwTimestampsForClips(
 
 	const results = new Map<SubtitleClip, { segment: SegmentationSegment; mix: string }>();
 	for (const clip of local) {
-		if (!current(clip) || opts.allowLocal?.() === false || !supportsLocalWordTiming(project))
+		while (history.inTransaction && !signal.aborted) await history.whenIdle(signal);
+		if (!current(clip) || opts.allowLocal?.() === false || !supportsLocalWordTiming(project, clip))
 			continue;
 		const plan = passage(originalMix, clip);
 		if (!plan.audios.length) continue;
@@ -338,7 +359,7 @@ export async function computeWbwTimestampsForClips(
 				clip.startTime,
 				clip.endTime,
 				signal,
-				() => current(clip)
+				() => current(clip) && supportsLocalWordTiming(project, clip)
 			);
 			if (
 				!validQuranAlignment(segment.ref_from, segment.ref_to, segment.words) ||
@@ -352,21 +373,22 @@ export async function computeWbwTimestampsForClips(
 	}
 
 	let enriched = cloud;
-	if (
-		history.inTransaction ||
-		signal.aborted ||
-		opts.allowLocal?.() === false ||
-		!supportsLocalWordTiming(project)
-	)
-		return { enriched, total };
+	while (history.inTransaction && !signal.aborted) await history.whenIdle(signal);
+	if (signal.aborted || opts.allowLocal?.() === false || !results.size) return { enriched, total };
 	const finalMix = recitationPlan(project);
 	history.track('compute local word timings', () => {
 		for (const [clip, result] of results) {
-			if (!current(clip) || result.mix !== JSON.stringify(passage(finalMix, clip).audios)) continue;
+			if (
+				!current(clip) ||
+				!supportsLocalWordTiming(project, clip) ||
+				result.mix !== JSON.stringify(passage(finalMix, clip).audios)
+			)
+				continue;
 			const { segment } = result;
 			const metadata =
 				segment.words && buildSubtitleAlignmentMetadata('local', segment, segment.words);
 			if (!metadata) {
+				if (clip.wbwTimestampsManuallyEdited) continue;
 				reopenReview(clip);
 				clip.needsWbwTimestampReview = true;
 				continue;
@@ -374,6 +396,7 @@ export async function computeWbwTimestampsForClips(
 			clip.alignmentMetadata = metadata;
 			clip.wbwTimestampsManuallyEdited = false;
 			clip.needsWbwTimestampReview = false;
+			opts.onApplied?.(clip);
 			enriched++;
 		}
 		if (enriched > cloud) refreshSegmentationContextFromTrack(true, project);
@@ -390,7 +413,11 @@ export async function computeWbwTimestampsForClips(
  */
 async function computeCloudTimings(
 	clips: WbwTimestampClip[],
-	opts: { signal?: AbortSignal; shouldCommit?: (clip: WbwTimestampClip) => boolean } = {}
+	opts: {
+		signal: AbortSignal;
+		shouldCommit: (clip: WbwTimestampClip) => boolean;
+		onApplied?: TimingRun['onApplied'];
+	}
 ): Promise<number> {
 	if (clips.length === 0) return 0;
 
@@ -399,7 +426,7 @@ async function computeCloudTimings(
 	const { timeline } = project.content;
 	const track = timeline.getRecitationTrack();
 	if (track.locked || clips.some((clip) => !track.clips.includes(clip))) return 0;
-	const isCurrent = projectTask(project);
+	const { history } = getProjectSession(project);
 	const { source, audioId, mix } = project.content.segmentationContext;
 	if (
 		source !== 'api' ||
@@ -410,13 +437,27 @@ async function computeCloudTimings(
 		return 0;
 
 	const { recitationPlan } = await import('./audio');
-	const digest = await mixDigest(recitationPlan(project, mix.trackId).audios);
-	if (
-		digest !== mix.digest ||
-		!isCurrent() ||
-		project.content.segmentationContext.audioId !== audioId
-	)
-		return 0;
+	while (history.inTransaction && !opts.signal.aborted) await history.whenIdle(opts.signal);
+	const { trackId, digest } = mix;
+	const audios = recitationPlan(project, trackId).audios;
+	const original = JSON.stringify(audios);
+	/** @returns {boolean} Session QUD et sources audio inchangées. */
+	function validMix(): boolean {
+		const context = project!.content.segmentationContext;
+		return (
+			!opts.signal.aborted &&
+			context.source === 'api' &&
+			context.audioId === audioId &&
+			context.mix?.digest === digest &&
+			context.mix?.trackId === trackId &&
+			JSON.stringify(recitationPlan(project!, trackId).audios) === original
+		);
+	}
+	if ((await mixDigest(audios)) !== digest) return 0;
+	while (history.inTransaction && !opts.signal.aborted) await history.whenIdle(opts.signal);
+	if (!validMix()) return 0;
+	clips = clips.filter(opts.shouldCommit);
+	if (!clips.length) return 0;
 
 	// Un segment de requête par CLIP, dérivé du clip lui-même (jamais du segment
 	// parent stocké dans ses métadonnées). Après un découpage multi-versets,
@@ -462,16 +503,11 @@ async function computeCloudTimings(
 		opts.signal
 	);
 	const enrichedSegments = response.segments ?? [];
-	if (
-		(await mixDigest(recitationPlan(project, mix.trackId).audios)) !== digest ||
-		!isCurrent() ||
-		track.locked ||
-		project.content.segmentationContext.audioId !== audioId
-	)
-		return 0;
+	while (history.inTransaction && !opts.signal.aborted) await history.whenIdle(opts.signal);
+	if (!validMix() || track.locked) return 0;
 
 	let enriched = 0;
-	getProjectSession(project).history.track('compute wbw timestamps', () => {
+	history.track('compute wbw timestamps', () => {
 		clips.forEach((clip, index) => {
 			const words = enrichedSegments[index]?.words ?? [];
 			if (words.length === 0 || invalidTimings({ ...segments[index], words })) return;
@@ -481,7 +517,7 @@ async function computeCloudTimings(
 			)
 				return;
 			// « Dernier gagne » par clip : on n'écrase pas un clip réédité depuis le début de l'appel.
-			if (opts.signal?.aborted || (opts.shouldCommit && !opts.shouldCommit(clip))) return;
+			if (opts.signal.aborted || !opts.shouldCommit(clip)) return;
 
 			// Recale les mots sur la durée du clip, comme lors de l'application d'une segmentation.
 			const clipDurationS = toSeconds(
@@ -523,11 +559,13 @@ async function computeCloudTimings(
 				clip.alignmentMetadata = metadata;
 				if (clip instanceof SubtitleClip) clip.wbwTimestampsManuallyEdited = false;
 				clip.needsWbwTimestampReview = false;
+				if (clip instanceof SubtitleClip) opts.onApplied?.(clip);
 				enriched += 1;
 			}
 		});
 		if (enriched > 0) refreshSegmentationContextFromTrack(true, project);
 	});
+	if (enriched) projectChanged(project, 'clips');
 	return enriched;
 }
 

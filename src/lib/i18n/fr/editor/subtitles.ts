@@ -58,6 +58,10 @@ export default {
 		listen: 'Écoute et vérifie les mots sélectionnés.',
 		pause: 'Pause',
 		play: 'Lecture',
+		presetHelp:
+			'Choisis une formule comme la Basmala à ajouter ou à appliquer au sous-titre sélectionné.',
+		splitWordHelp: 'Scinde le sous-titre après le mot sélectionné selon son horodatage.',
+		watchHelp: 'Ouvre le tutoriel sur la création et la modification des sous-titres.',
 		preset: 'Formules spéciales',
 		actions: 'Actions de sélection',
 		add: 'Ajouter'

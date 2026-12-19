@@ -32,7 +32,8 @@
 	});
 	const preview = $derived(globalState.getVideoPreviewState);
 	const timeline = $derived(globalState.getTimelineState);
-	let loop = $state<{ id: number; started: boolean }>();
+	// undefined au début d’une revue, null si l’utilisateur a désactivé la boucle.
+	let loop = $state<{ id: number; started: boolean } | null>();
 	let saving = $state(false);
 	const changed = $derived(
 		clip instanceof SubtitleClip &&
@@ -47,17 +48,18 @@
 			globalState.shared.guidedReviewId = null;
 			if (loop && preview.isPlaying) preview.togglePlayPause();
 		}
-		if (!loop) return;
-		if (!clip || clip.id !== loop.id) {
-			loop = undefined;
+		if (!clip) {
+			if (!saving) loop = undefined;
 			return;
 		}
+		if (loop === null) return;
+		if (clip.id !== loop?.id) return playPassage();
 		// Le lecteur natif confirme le démarrage de façon asynchrone et s'arrête en fin de montage.
 		if (preview.isPlaying) loop.started = true;
 		if (!loop.started) return;
 		if (timeline.cursorPosition >= clip.endTime || timeline.cursorPosition < clip.startTime) {
 			playPassage();
-		} else if (!preview.isPlaying) loop = undefined;
+		} else if (!preview.isPlaying) loop = null;
 	});
 	onDestroy(() => {
 		globalState.shared.guidedReviewId = null;
@@ -72,7 +74,7 @@
 	/** Bascule l’écoute du seul passage affiché. @returns {void} */
 	function toggleLoop() {
 		if (!loop) return playPassage();
-		loop = undefined;
+		loop = null;
 		if (preview.isPlaying) preview.togglePlayPause();
 	}
 	/** Valide explicitement un passage ou confie la correction à la commande d’édition.

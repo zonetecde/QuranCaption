@@ -15,7 +15,6 @@ export function recordedTimings(
 	recorded: readonly (WordTime & { location?: string })[],
 	duration: number
 ): WordTime[] {
-	if (words.length === 1 && duration > 0) return [{ start: 0, end: duration }];
 	if (recorded.length !== words.length) return [];
 	const result: WordTime[] = [];
 	for (const [index, time] of recorded.entries()) {
@@ -35,21 +34,29 @@ export function recordedTimings(
 }
 
 /**
- * Ajoute la fin du prochain mot. Le dernier mot se termine à la borne du sous-titre.
+ * Marque la fin du mot et complète le dernier dès que sa borne de début est connue.
  * @param {WordTime[]} current Timings ordinaux déjà saisis.
  * @param {number} length Nombre de mots dans le sous-titre.
  * @param {number} end Instant relatif en secondes.
  * @param {number} duration Durée disponible en secondes.
+ * @param {number} [firstStart] Début du premier mot après le silence initial.
  * @returns {WordTime[] | null} Brouillon enrichi ou temps impossible à saisir.
  */
 export function stampWordEnd(
 	current: WordTime[],
 	length: number,
 	end: number,
-	duration: number
+	duration: number,
+	firstStart = 0
 ): WordTime[] | null {
-	const start = current.at(-1)?.end ?? 0;
-	if (current.length >= length - 1 || !Number.isFinite(end) || end <= start || end >= duration)
+	const start = current.at(-1)?.end ?? firstStart;
+	if (
+		current.length >= length ||
+		!Number.isFinite(end) ||
+		end <= start ||
+		end > duration ||
+		(end === duration && current.length !== length - 1)
+	)
 		return null;
 	const next = [...current, { start, end }];
 	if (next.length === length - 1) next.push({ start: end, end: duration });

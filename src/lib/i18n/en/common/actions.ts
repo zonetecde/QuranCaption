@@ -38,6 +38,7 @@ export default {
 	apply: 'Apply',
 	reset: 'Reset',
 	save: 'Save',
+	autosaveFailed: 'Autosave failed. Retrying shortly.',
 	delete: 'Delete',
 	edit: 'Edit',
 	export: 'Export',

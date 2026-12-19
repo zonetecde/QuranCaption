@@ -38,6 +38,7 @@ export default {
 	apply: 'Appliquer',
 	reset: 'Réinitialiser',
 	save: 'Enregistrer',
+	autosaveFailed: 'Échec de la sauvegarde automatique. Nouvelle tentative dans quelques secondes.',
 	delete: 'Supprimer',
 	edit: 'Modifier',
 	export: 'Exporter',

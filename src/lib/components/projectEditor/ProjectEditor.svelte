@@ -2,9 +2,7 @@
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
-	import { ProjectService } from '$lib/services/project/ProjectService';
-	import { getProjectSession } from '$lib/editor/session/projectSession';
-	import { preferences } from '$lib/editor/session/projectFile';
+	import { startAutosave } from '$lib/editor/session/saveBeforeLeave';
 	import { onMount, setContext, tick, untrack } from 'svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import VideoPreviewWorkspace from './videoPreview/VideoPreviewWorkspace.svelte';
@@ -64,17 +62,6 @@
 		);
 		return () => controller.abort();
 	});
-	const AUTOSAVE_CHECK_INTERVAL_MS = 15000;
-	const AUTOSAVE_RETRY_DELAY_MS = 3000;
-
-	let mountedProject: typeof globalState.currentProject = null;
-	let saveInterval: ReturnType<typeof setInterval> | undefined;
-	let saveRetryTimeout: ReturnType<typeof setTimeout> | undefined;
-	let saveIdleHandle: number | undefined;
-	let savedPreferences = '';
-	let savedMutation = 0;
-	let isAutosaveScheduled = false;
-	let isAutosaving = false;
 	let searchOverlayVisible = $state(false);
 	let searchOverlay: { focusInput: () => Promise<void>; containsFocus: () => boolean } | null =
 		$state(null);
@@ -170,95 +157,8 @@
 		]);
 	});
 
-	/**
-	 * Marque le projet comme potentiellement modifié et planifie une sauvegarde idle.
-	 * @returns {void}
-	 */
-	function markDirty(): void {
-		scheduleSave();
-	}
-
-	/**
-	 * Planifie la prochaine tentative d'autosave hors du hot path UI.
-	 * @returns {void}
-	 */
-	function scheduleSave(): void {
-		if (!mountedProject || mountedProject !== globalState.currentProject || isAutosaveScheduled)
-			return;
-		isAutosaveScheduled = true;
-
-		if ('requestIdleCallback' in window) {
-			saveIdleHandle = window.requestIdleCallback(() => void flush(), {
-				timeout: AUTOSAVE_RETRY_DELAY_MS
-			});
-			return;
-		}
-
-		saveRetryTimeout = setTimeout(() => void flush(), 0);
-	}
-
-	/**
-	 * Annule une tentative d'autosave déjà planifiée.
-	 * @returns {void}
-	 */
-	function clearScheduledSave(): void {
-		if (saveIdleHandle !== undefined && 'cancelIdleCallback' in window) {
-			window.cancelIdleCallback(saveIdleHandle);
-			saveIdleHandle = undefined;
-		}
-
-		if (saveRetryTimeout !== undefined) {
-			clearTimeout(saveRetryTimeout);
-			saveRetryTimeout = undefined;
-		}
-
-		isAutosaveScheduled = false;
-	}
-
-	/**
-	 * Exécute l'autosave si le projet a changé depuis la dernière sauvegarde.
-	 * @returns {Promise<void>} Promesse résolue après la tentative de sauvegarde.
-	 */
-	async function flush(): Promise<void> {
-		saveIdleHandle = undefined;
-		saveRetryTimeout = undefined;
-		isAutosaveScheduled = false;
-
-		const project = globalState.currentProject;
-		if (!project || project !== mountedProject || isAutosaving) return;
-
-		// Différer la sauvegarde si la lecture est en cours ou si une modale est ouverte
-		const isModalOpen =
-			typeof document !== 'undefined' &&
-			document.querySelector('.modal-wrapper, [role="dialog"]') !== null;
-		const { history } = getProjectSession(project);
-		if (history.inTransaction || globalState.getVideoPreviewState.isPlaying || isModalOpen) {
-			saveRetryTimeout = setTimeout(markDirty, AUTOSAVE_RETRY_DELAY_MS);
-			return;
-		}
-
-		const snapshot = JSON.stringify(preferences(project.projectEditorState));
-		if (history.mutation === savedMutation && snapshot === savedPreferences) return;
-
-		isAutosaving = true;
-		try {
-			const saving = ProjectService.saveAndIndex(project);
-			const mutation = history.mutation;
-			await saving;
-			savedMutation = mutation;
-			savedPreferences = snapshot;
-		} catch (error) {
-			console.error('Autosave failed', error);
-			if (project !== mountedProject || project !== globalState.currentProject) return;
-			saveRetryTimeout = setTimeout(markDirty, AUTOSAVE_RETRY_DELAY_MS);
-		} finally {
-			isAutosaving = false;
-		}
-	}
-
 	onMount(() => {
 		const project = globalState.currentProject!;
-		mountedProject = project;
 		let editingSessionActiveStartedAt: number | null = document.hidden ? null : Date.now();
 		let editingSessionDurationMs = 0;
 		/**
@@ -267,6 +167,7 @@
 		 */
 		const handleEditingSessionVisibilityChange = (): void => {
 			if (document.hidden) {
+				void autosave.flush();
 				if (editingSessionActiveStartedAt !== null) {
 					editingSessionDurationMs += Date.now() - editingSessionActiveStartedAt;
 					editingSessionActiveStartedAt = null;
@@ -280,11 +181,9 @@
 			project.detail.batchId !== null
 		);
 		ProjectHistoryManager.resetForCurrentProject();
-		savedPreferences = JSON.stringify(preferences(project.projectEditorState));
-		savedMutation = getProjectSession(project).history.mutation;
-
-		// Sauvegarde automatique espacée et différée hors lecture.
-		saveInterval = setInterval(markDirty, AUTOSAVE_CHECK_INTERVAL_MS);
+		const autosave = startAutosave(project);
+		window.addEventListener('blur', autosave.flush);
+		window.addEventListener('pagehide', autosave.flush);
 
 		// Désélectionner les clips lors d'un clic dans une zone vide.
 		const handleGlobalClick = (e: MouseEvent) => {
@@ -311,12 +210,10 @@
 				is_batch_project: project.detail.batchId !== null,
 				asset_count: project.content.assets.length
 			});
-			mountedProject = null;
+			window.removeEventListener('blur', autosave.flush);
+			window.removeEventListener('pagehide', autosave.flush);
+			autosave.stop();
 			ProjectHistoryManager.clear(project);
-			if (saveInterval !== undefined) {
-				clearInterval(saveInterval);
-			}
-			clearScheduledSave();
 			window.removeEventListener('mousedown', handleGlobalClick, true);
 			document.removeEventListener('visibilitychange', handleEditingSessionVisibilityChange);
 		};

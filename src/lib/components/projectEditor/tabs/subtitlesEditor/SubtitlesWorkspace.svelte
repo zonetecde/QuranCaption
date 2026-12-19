@@ -10,7 +10,8 @@
 		setSubtitleBoundary,
 		splitSubtitle
 	} from '$lib/services/subtitles/SubtitleActions';
-	import { shortcutTitle, shortcutLabel } from '$lib/i18n/shortcutKey';
+	import StyleInfo from '../styleEditor/StyleInfo.svelte';
+	import { actionDescription, shortcutTitle, shortcutLabel } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
@@ -68,13 +69,13 @@
 	);
 	const flagged = $derived(isClipPendingVerification(edit));
 	const overwritten = $derived(edit ? 0 : subtitleOverwriteCount());
-	const insertionStart = $derived(
-		track.getSubtitleInsertionStart(cursor, editor.markedSubtitleStart ?? undefined)
-	);
+	const start = $derived(editor.markedSubtitleStart ?? track.getDefaultSubtitleStart(cursor));
 	const addKey = $derived(shortcutLabel(keys.ADD_SUBTITLE.keys));
 	const canAdd = $derived(
 		!track.locked &&
-			(edit ? changed || flagged || editor.pendingSplitEditNextId != null : insertionStart !== null)
+			(edit
+				? changed || flagged || editor.pendingSplitEditNextId != null
+				: track.getSubtitleInsertionStart(cursor, start) !== null)
 	);
 	/** Valide la sélection ou le point de vérification actif. @returns {Promise<void>} Fin de l'édition. */
 	export async function addSubtitle(): Promise<void> {
@@ -101,6 +102,27 @@
 		menu = undefined;
 	}
 </script>
+
+{#snippet actionRow(
+	label: string,
+	help: string,
+	run: () => void,
+	shortcut?: string[],
+	className = '',
+	disabled = false
+)}
+	<div class="action-row">
+		<button class={className} {disabled} onclick={run}>
+			{label}
+			{#if className === 'phrases'}
+				<Icon name={compact ? 'ChevronDown' : 'ChevronRight'} />
+			{:else if shortcut}
+				<small aria-hidden="true">{shortcutLabel(shortcut)}</small>
+			{/if}
+		</button>
+		{#if !compact}<StyleInfo description={help} />{/if}
+	</div>
+{/snippet}
 
 <section class="subtitles-workspace" class:compact>
 	{#if welcome}
@@ -171,8 +193,6 @@
 			</div>
 		{:else if compact && !overwritten}<div class="hint muted">{$desk.drag()}</div>
 		{:else if !edit}
-			{@const start =
-				editor.markedSubtitleStart ?? insertionStart ?? track.clips.at(-1)?.endTime ?? 0}
 			<div class="hint muted" class:warning={overwritten > 0}>
 				<span
 					>{$desk.from()}: <bdi dir="ltr">{clock(start)}</bdi> · {$desk.to()}:
@@ -304,63 +324,73 @@
 					<SubtitlePresetPicker onClose={close} onAddQuranSubtitle={addSubtitle} />
 				{:else}
 					<strong>{$desk.actions()}</strong>
-					<button onclick={() => (menu = 'presets')}
-						>{$desk.preset()}<Icon name="ChevronDown" /></button
-					>
-					{#if edit}<button
-							onclick={() => {
+					{@render actionRow(
+						$desk.preset(),
+						$desk.presetHelp(),
+						() => (menu = 'presets'),
+						undefined,
+						'phrases'
+					)}
+					{#if edit}
+						{@render actionRow(
+							$LL.editor.exitSubtitleEditing(),
+							actionDescription('EXIT_SUBTITLE_EDITING'),
+							() => {
 								words?.exitEditing();
 								close();
-							}}>{$LL.editor.exitSubtitleEditing()}</button
-						>{/if}
-					{#if words?.canShowAutomaticSplitForWord(editor.endWordIndex)}<button
-							onclick={() => {
-								void words?.splitAtWord(editor.endWordIndex);
-								close();
-							}}>{$LL.editor.splitAutomaticallyAtWord()}</button
-						>{/if}
-					<button
-						disabled={!track.getCurrentClip(cursor)}
-						onclick={() => {
+							}
+						)}
+					{/if}
+					{#if words?.canShowAutomaticSplitForWord(editor.endWordIndex)}
+						{@render actionRow($LL.editor.splitAutomaticallyAtWord(), $desk.splitWordHelp(), () => {
+							void words?.splitAtWord(editor.endWordIndex);
+							close();
+						})}
+					{/if}
+					{@render actionRow(
+						$LL.editor.touchTimeline.splitByWords(),
+						actionDescription('SPLIT_SUBTITLE'),
+						() => {
 							void splitSubtitle(track.getCurrentClip(cursor), {
-								forceExactCursor: true,
+								forceExactCursor: false,
 								editParts: true
 							});
 							close();
-						}}
-						>{$LL.editor.touchTimeline.exactSplit()}<small aria-hidden="true"
-							>{shortcutLabel(keys.SPLIT_SUBTITLE_AT_CURSOR.keys)}</small
-						></button
-					>
+						},
+						keys.SPLIT_SUBTITLE.keys,
+						'',
+						!track.getCurrentClip(cursor)
+					)}
 					{#each ['start', 'end'] as edge}
 						{@const action = edge === 'start' ? 'SET_LAST_SUBTITLE_START' : 'SET_LAST_SUBTITLE_END'}
-						<button
-							class={'playback-control-button-set-' + edge}
-							onclick={() => {
+						{@render actionRow(
+							labels[action](),
+							actionDescription(action),
+							() => {
 								void setSubtitleBoundary(edge === 'start' ? 'start' : 'end');
 								close();
-							}}
-							>{labels[action]()}<small aria-hidden="true">{shortcutLabel(keys[action].keys)}</small
-							></button
-						>
+							},
+							keys[action].keys,
+							'playback-control-button-set-' + edge
+						)}
 					{/each}
 					{#each words?.quickCommands ?? [] as [name, run]}
-						{#if name in keys}<button
-								aria-label={labels[name]()}
-								onclick={() => {
+						{#if name in keys}
+							{@render actionRow(
+								labels[name](),
+								actionDescription(name),
+								() => {
 									close();
 									void run();
-								}}
-								>{labels[name]()}<small>{shortcutLabel(keys[name as keyof typeof keys].keys)}</small
-								></button
-							>{/if}
+								},
+								keys[name as keyof typeof keys].keys
+							)}
+						{/if}
 					{/each}
-					<button
-						onclick={() => {
-							close();
-							onGuide?.();
-						}}>{$desk.watch()}</button
-					>
+					{@render actionRow($desk.watch(), $desk.watchHelp(), () => {
+						close();
+						onGuide?.();
+					})}
 				{/if}
 			</section>
 		</div>
@@ -621,6 +651,23 @@
 		white-space: normal;
 		text-align: start;
 	}
+	.action-row {
+		position: relative;
+	}
+	.action-row :global(.style-info-trigger) {
+		position: absolute;
+		inset-inline-end: 10px;
+		top: 50%;
+		transform: translateY(-50%);
+		opacity: 0;
+	}
+	.action-row:hover :global(.style-info-trigger),
+	.action-row:focus-within :global(.style-info-trigger) {
+		opacity: 1;
+	}
+	.subtitles-workspace:not(.compact) .action-row > button {
+		padding-inline-end: 36px;
+	}
 	.popup .word-size button {
 		width: 34px;
 		min-height: 34px;
@@ -742,6 +789,7 @@
 		}
 		.popup {
 			max-height: min(78dvh, 100%) !important;
+			padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 			height: auto !important;
 			width: 100%;
 		}

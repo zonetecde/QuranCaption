@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import toast from 'svelte-5-french-toast';
+import { VideoStyle } from '$lib/classes/styles';
 import type { Project } from '$lib/classes/project/Project';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { locales } from '$lib/i18n/i18n-util';
@@ -39,6 +40,20 @@ vi.mock('$lib/services/segmentation/apply-segmentation', () => ({
  * dans run-segmentation.ts. Leurs comportements sont validés via le flow
  * d'intégration et les tests manuels.
  */
+/** @returns {Project} Projet de récitation sans média réel, avec le style par défaut. */
+function fixture(): Project {
+	return {
+		kind: 'recitation',
+		content: {
+			videoStyle: new VideoStyle(),
+			timeline: {
+				getRecitationTrack: () => ({ clips: [] }),
+				getMediaTrack: () => ({ clips: [] })
+			}
+		}
+	} as unknown as Project;
+}
+
 describe('runAutoSegmentation exports', () => {
 	it('converts cloud Warsh references before creating subtitle clips', async () => {
 		vi.resetAllMocks();
@@ -50,14 +65,7 @@ describe('runAutoSegmentation exports', () => {
 				text: `word-${word}`
 			}));
 		try {
-			const project = {
-				content: {
-					timeline: {
-						getRecitationTrack: () => ({ clips: [] }),
-						getMediaTrack: () => ({ clips: [] })
-					}
-				}
-			} as unknown as Project;
+			const project = fixture();
 			vi.mocked(invoke).mockResolvedValueOnce({ configured: false, valid: false });
 			vi.mocked(invoke).mockResolvedValueOnce({
 				segments: [
@@ -113,14 +121,7 @@ describe('runAutoSegmentation exports', () => {
 		vi.resetAllMocks();
 		loadLocale('en');
 		setLocale('en');
-		const project = {
-			content: {
-				timeline: {
-					getRecitationTrack: () => ({ clips: [] }),
-					getMediaTrack: () => ({ clips: [] })
-				}
-			}
-		} as unknown as Project;
+		const project = fixture();
 		if ('error' in status)
 			vi.mocked(invoke).mockRejectedValueOnce(new Error('Network unavailable'));
 		else vi.mocked(invoke).mockResolvedValueOnce(status);
@@ -139,14 +140,7 @@ describe('runAutoSegmentation exports', () => {
 
 	it('never requests cloud MFA for missing words in a local response', async () => {
 		vi.resetAllMocks();
-		const project = {
-			content: {
-				timeline: {
-					getRecitationTrack: () => ({ clips: [] }),
-					getMediaTrack: () => ({ clips: [] })
-				}
-			}
-		} as unknown as Project;
+		const project = fixture();
 		vi.mocked(invoke).mockResolvedValueOnce({ segments: [{ words: [] }] });
 		vi.mocked(applySegmentationResponseToProject).mockResolvedValueOnce({ status: 'cancelled' });
 		await runAutoSegmentationForProject(project, { includeWbwTimestamps: true }, 'local', {
@@ -161,14 +155,7 @@ describe('runAutoSegmentation exports', () => {
 
 	it('uses the offline Rust engine with native word timings', async () => {
 		vi.clearAllMocks();
-		const project = {
-			content: {
-				timeline: {
-					getRecitationTrack: () => ({ clips: [] }),
-					getMediaTrack: () => ({ clips: [] })
-				}
-			}
-		} as unknown as Project;
+		const project = fixture();
 		const response = {
 			device: 'CPU',
 			segments: [

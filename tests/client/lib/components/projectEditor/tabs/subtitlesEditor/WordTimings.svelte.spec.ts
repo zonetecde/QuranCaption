@@ -12,6 +12,13 @@ import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { enterManualWordByWordEdit } from '$lib/services/translations/WbwHelper';
+import ModalManager from '$lib/components/modals/ModalManager';
+import SubtitlesList from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesList.svelte';
+import { handleRefetchWbwTimestamps } from '$lib/components/projectEditor/timeline/timelineActions';
+import SubtitleClipMenu from '$lib/components/projectEditor/timeline/track/SubtitleClipMenu.svelte';
+import WordTimingActions from '$lib/components/projectEditor/tabs/subtitlesEditor/WordTimingActions.svelte';
+import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
+import Navigator from '$lib/components/projectEditor/Navigator.svelte';
 import WordTimings from '$lib/components/projectEditor/tabs/subtitlesEditor/WordTimings.svelte';
 import tutorial from '../../../../../../fixtures/projects/1774428451900961.json?raw';
 import '../../../../../../../src/app.css';
@@ -31,6 +38,7 @@ vi.mock('@tauri-apps/api/event', async (load) => ({
 
 afterEach(() => {
 	cleanup();
+	vi.restoreAllMocks();
 	globalState.currentProject = null;
 	globalState.settings = undefined;
 });
@@ -64,7 +72,7 @@ it.each([
 		const view = render(WordTimings);
 		view.container.style.height = '100vh';
 		await expect.element(view.getByRole('button', { name: /Mark word end/ })).toBeDisabled();
-		for (let i = 1; i < length; i++) {
+		for (let i = 1; i < length - 1; i++) {
 			project.projectEditorState.timeline.cursorPosition = Math.round(
 				clip.startTime + (duration * i) / length
 			);
@@ -73,14 +81,38 @@ it.each([
 			else await userEvent.keyboard('{Enter}');
 		}
 		expect(clip.alignmentMetadata).toBeNull();
+		const prompt = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(false);
+		const list = render(SubtitlesList, { compact: touch });
+		const other = list.container.querySelector<HTMLButtonElement>(
+			'[data-subtitle-id]:not([data-subtitle-id="' + clip.id + '"])'
+		)!;
+		other.click();
+		await vi.waitFor(() => expect(prompt).toHaveBeenCalledTimes(1));
+		expect(globalState.shared.wbwEdit.active).toBe(true);
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clip);
+		expect(await saveBeforeLeave(project)).toBe(false);
+		expect(prompt).toHaveBeenCalledTimes(2);
+		await userEvent.keyboard('{Escape}');
+		await vi.waitFor(() => expect(prompt).toHaveBeenCalledTimes(3));
+		const navigation = render(Navigator);
+		navigation.container.querySelector<HTMLButtonElement>('nav button')!.click();
+		await vi.waitFor(() => expect(prompt).toHaveBeenCalledTimes(4));
+		expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
+		expect(globalState.shared.wbwEdit.active).toBe(true);
 		await view.getByRole('button', { name: 'Undo mark' }).click();
 		await expect.element(view.getByRole('button', { name: /Mark word end/ })).toBeVisible();
-		project.projectEditorState.timeline.cursorPosition = Math.round(
-			clip.startTime + (duration * (length - 1)) / length
-		);
-		await view.getByRole('button', { name: /Mark word end/ }).click();
-		await view.getByRole('button', { name: /Save timings/ }).click();
-		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
+		view.container.querySelector<HTMLButtonElement>('.play')!.click();
+		for (let i = length - 2; i < length; i++) {
+			project.projectEditorState.timeline.cursorPosition = Math.round(
+				clip.startTime + (duration * i) / length
+			);
+			if (touch) await view.getByRole('button', { name: /Mark word end/ }).click();
+			else await userEvent.keyboard('{Enter}');
+		}
+		expect(globalState.shared.wbwEdit.active).toBe(true);
+		expect(clip.alignmentMetadata).toBeNull();
+		project.projectEditorState.timeline.cursorPosition = clip.endTime;
+		await vi.waitFor(() => expect(clip.wbwTimestampsManuallyEdited).toBe(true));
 		expect((clip.alignmentMetadata as SubtitleClip['alignmentMetadata'])?.words).toHaveLength(
 			length
 		);
@@ -94,8 +126,122 @@ it.each([
 		expect(history.undo()).toBe(true);
 		expect(clip.alignmentMetadata).toBeNull();
 		expect(history.redo()).toBe(true);
-		expect((clip.alignmentMetadata as SubtitleClip['alignmentMetadata'])?.words).toHaveLength(
-			length
+		const saved = clip.alignmentMetadata as SubtitleClip['alignmentMetadata'];
+		expect(saved?.words).toHaveLength(length);
+		expect(saved?.words.at(-1)?.end).toBe(duration / 1000);
+		if (touch) return;
+		await view.unmount();
+		expect(await enterManualWordByWordEdit(clip)).toBe(true);
+		const reopened = render(WordTimings);
+		const ruler = reopened.container.querySelector('.ruler')!.getBoundingClientRect();
+		const slider = reopened.container.querySelector<HTMLInputElement>('.tempo input')!;
+		const pause = vi.spyOn(project.projectEditorState.videoPreview, 'pauseAt');
+		await userEvent.click(slider, { position: { x: ruler.width / 2, y: ruler.height / 2 } });
+		expect(Math.abs(pause.mock.calls.at(-1)![0] - clip.startTime - duration / 2)).toBeLessThan(10);
+		const cuts = reopened.container.querySelectorAll<HTMLButtonElement>('.cut');
+		expect(cuts).toHaveLength(length + 1);
+		for (const [index, fraction] of [
+			[0, 0.05],
+			[length, 0.95]
+		]) {
+			const clientX = ruler.left + ruler.width * fraction;
+			cuts[index].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+			document.dispatchEvent(new PointerEvent('pointermove', { clientX }));
+			document.dispatchEvent(new PointerEvent('pointerup', { clientX }));
+			await vi.waitFor(() =>
+				expect(parseFloat(cuts[index].style.left)).toBeCloseTo(fraction * 100)
+			);
+		}
+		await expect
+			.element(reopened.getByRole('button', { name: 'Save timings', exact: true }))
+			.toBeVisible();
+		cuts[0].click();
+		const silence = Math.round(duration / (length + 1) / 2);
+		project.projectEditorState.timeline.cursorPosition = clip.startTime + silence;
+		await userEvent.keyboard('s');
+		for (let i = 1; i < length; i++) {
+			const offset = Math.round((duration * i) / (length + 1));
+			project.projectEditorState.timeline.cursorPosition = clip.startTime + offset;
+			await userEvent.keyboard('{Enter}');
+			if (i < length - 1) {
+				project.projectEditorState.timeline.cursorPosition += 1;
+				await userEvent.keyboard('s');
+				expect(globalState.shared.wbwEdit.active).toBe(true);
+				expect(clip.alignmentMetadata).toBe(saved);
+				expect(reopened.container.querySelectorAll('.word')[i].getAttribute('aria-pressed')).toBe(
+					'true'
+				);
+			}
+		}
+		expect(globalState.shared.wbwEdit.active).toBe(true);
+		const lastEnd = Math.round((duration * length) / (length + 1));
+		project.projectEditorState.timeline.cursorPosition = clip.startTime + lastEnd;
+		await userEvent.keyboard('s');
+		expect(globalState.shared.wbwEdit.active).toBe(true);
+		await userEvent.keyboard('{Enter}');
+		expect(globalState.shared.wbwEdit.active).toBe(false);
+		const timed = (clip.alignmentMetadata as SubtitleClip['alignmentMetadata'])!.words;
+		const ends = Array.from(
+			{ length: length - 1 },
+			(_, i) => Math.round((duration * (i + 1)) / (length + 1)) / 1000
 		);
+		expect(timed.map((word) => word.start)).toEqual([silence / 1000, ...ends]);
+		expect(timed.map((word) => word.end)).toEqual([...ends, lastEnd / 1000]);
+		await reopened.unmount();
+		expect(await enterManualWordByWordEdit(clip)).toBe(true);
+		const retimed = render(WordTimings);
+		const first = retimed.container.querySelector<HTMLElement>('.segment')!;
+		expect(parseFloat(first.style.left)).toBeGreaterThan(0);
+		project.projectEditorState.timeline.cursorPosition = clip.startTime + Math.floor(silence / 2);
+		await userEvent.keyboard('{Enter}');
+		expect(first.style.left).toBe('0%');
+		await retimed.unmount();
+		expect(history.undo()).toBe(true);
+		expect(clip.alignmentMetadata).toEqual(saved);
+	}
+);
+
+it.each(['shortcut', 'menu', 'inspector'])(
+	'offers installation from %s for a stale Cloud mix',
+	async (entry) => {
+		initializeClassRegistry();
+		loadLocale('en');
+		setLocale('en');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.settings = new Settings();
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+		const track = project.content.timeline.getRecitationTrack();
+		const clip = track.clips.find((item): item is SubtitleClip => item instanceof SubtitleClip)!;
+		clip.alignmentMetadata = null;
+		clip.wbwTimestampsManuallyEdited = false;
+		project.projectEditorState.timeline.cursorPosition = clip.startTime + 1;
+		Object.assign(project.content.segmentationContext, {
+			source: 'api',
+			audioId: 'old',
+			mix: { digest: 'different' }
+		});
+		const setup = vi.spyOn(ModalManager, 'localWordTimingSetup').mockResolvedValue(false);
+		if (entry === 'shortcut') await handleRefetchWbwTimestamps();
+		else if (entry === 'inspector') {
+			const view = render(WordTimingActions, { clip });
+			view.container.querySelector('button')!.click();
+		} else {
+			const view = render(SubtitleClipMenu, {
+				track,
+				clip,
+				layer: 'arabic',
+				joined: false,
+				editStyle: vi.fn(),
+				editSubtitle: vi.fn()
+			});
+			const action = Array.from(view.container.querySelectorAll('button')).find((el) =>
+				el.textContent?.includes('auto_awesome')
+			);
+			expect(action).toBeDefined();
+			action!.click();
+		}
+		await vi.waitFor(() => expect(setup).toHaveBeenCalledWith(project, true));
+		expect(clip.alignmentMetadata).toBeNull();
 	}
 );

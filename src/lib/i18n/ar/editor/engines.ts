@@ -23,6 +23,8 @@ export default {
 		cancelling: 'جارٍ الإيقاف…',
 		acceptIssue: 'قبول «{issue}»',
 		advanced: 'خيارات متقدمة',
+		showAdvanced: 'إظهار الخيارات المتقدمة',
+		hideAdvanced: 'إخفاء الخيارات المتقدمة',
 		before: 'هامش البداية (مللي ثانية)',
 		after: 'هامش النهاية (مللي ثانية)',
 		align: 'تعديل توقيت الترجمة مع الحفاظ على النصوص',

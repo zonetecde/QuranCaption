@@ -1,4 +1,5 @@
 export default {
+	computeMissingTimings: 'Calculate missing word timings',
 	localTimingFetch: 'Fetch timings',
 	localTimingTitle: 'Local word timings',
 	localTimingDetails:
@@ -7,6 +8,7 @@ export default {
 	localTimingReading: 'Local word alignment supports the Hafs reading.',
 	localTimingUpdate: 'The installed engine needs an update for word alignment.',
 	localTimingData: 'Remaining model download: {size}',
+	restoreWordTimings: 'Restore old word-by-word timestamps',
 	localTimingReplace: 'Replace the timings you corrected manually?',
 	wordTimingWorkspace: {
 		timeline: 'Word timings',
@@ -19,8 +21,11 @@ export default {
 		marks: '{count} / {total} marks',
 		seek: 'Tap the waveform to seek',
 		adjust: 'Drag boundaries to fine-tune',
-		instruction: 'Press {key} at the end of each word. The last word ends automatically.',
-		tapInstruction: 'Tap Mark word end after each word. The last word ends automatically.',
+		startHint: '{key} sets the start of the first word',
+		instruction:
+			'Press {key} at the end of each word. For the last word, mark its end or let playback finish.',
+		tapInstruction:
+			'Tap Mark word end after each word. For the last word, mark its end or let playback finish.',
 		review: 'Listen and adjust the word boundaries before saving.',
 		discard: 'Discard unsaved word timings?',
 		manual: 'Manual'

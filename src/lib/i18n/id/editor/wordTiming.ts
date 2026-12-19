@@ -1,4 +1,5 @@
 export default {
+	computeMissingTimings: 'Hitung waktu kata yang belum tersedia',
 	localTimingFetch: 'Ambil pengaturan waktu',
 	localTimingTitle: 'Pengaturan waktu kata di perangkat',
 	localTimingDetails:
@@ -7,6 +8,7 @@ export default {
 	localTimingReading: 'Penyelarasan kata di perangkat mendukung riwayat Hafs.',
 	localTimingUpdate: 'Perbarui mesin yang terpasang untuk menyelaraskan kata.',
 	localTimingData: 'Sisa unduhan data model: {size}',
+	restoreWordTimings: 'Pulihkan waktu per kata sebelumnya',
 	localTimingReplace: 'Ganti pengaturan waktu yang telah dikoreksi secara manual?',
 	wordTimingWorkspace: {
 		timeline: 'Waktu per kata',
@@ -19,9 +21,11 @@ export default {
 		marks: '{count} / {total} tanda',
 		seek: 'Ketuk gelombang untuk berpindah posisi',
 		adjust: 'Geser batas untuk menyempurnakan waktu',
-		instruction: 'Tekan {key} di akhir setiap kata. Akhir kata terakhir ditentukan otomatis.',
+		startHint: 'Tekan {key} untuk menandai awal kata pertama',
+		instruction:
+			'Tekan {key} di akhir setiap kata. Untuk kata terakhir, tandai akhirnya atau biarkan pemutaran selesai.',
 		tapInstruction:
-			'Ketuk Tandai akhir kata setelah setiap kata. Akhir kata terakhir ditentukan otomatis.',
+			'Ketuk Tandai akhir kata setelah setiap kata. Untuk kata terakhir, tandai akhirnya atau biarkan pemutaran selesai.',
 		review: 'Dengarkan dan sesuaikan batas kata sebelum menyimpan.',
 		discard: 'Buang waktu kata yang belum disimpan?',
 		manual: 'Manual'

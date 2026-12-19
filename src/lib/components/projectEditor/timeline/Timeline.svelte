@@ -142,7 +142,8 @@
 	const timeline = $derived(project.content.timeline);
 	const markedStart = $derived(
 		project.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor
-			? project.projectEditorState.subtitlesEditor.markedSubtitleStart
+			? (project.projectEditorState.subtitlesEditor.markedSubtitleStart ??
+					timeline.getSubtitleTrack().getDefaultSubtitleStart(timelineState().cursorPosition))
 			: null
 	);
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
@@ -598,9 +599,17 @@
 		window.addEventListener('pointerdown', clearHeader, true);
 		// Restitue le scroll
 		if (timelineTracksDiv) {
-			timelineTracksDiv.scrollLeft = timelineState().scrollX;
-			syncScroll();
 			tracksViewportWidth = timelineTracksDiv.clientWidth;
+			let left = timelineState().scrollX;
+			if (markedStart !== null) {
+				// Décale la vue restaurée juste assez pour montrer le drapeau et le curseur ensemble.
+				const flag = position(markedStart);
+				const min = Math.max(flag, cursorPixelPosition) + 14 - tracksViewportWidth;
+				const max = Math.min(flag, cursorPixelPosition) - headerWidth;
+				if (min <= max) left = Math.min(max, Math.max(min, left));
+			}
+			timelineTracksDiv.scrollLeft = left;
+			syncScroll();
 
 			tracksResizeObserver = new ResizeObserver((entries) => {
 				const [entry] = entries;

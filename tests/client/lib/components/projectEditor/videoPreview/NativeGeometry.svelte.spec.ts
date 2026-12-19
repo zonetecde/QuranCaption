@@ -590,6 +590,7 @@ test('keeps the cursor independent from the displayed transition and rejects sta
 	let revision = 0,
 		viewRevision = 0;
 	let presented = 0;
+	let playing = false;
 	vi.mocked(invoke).mockImplementation(async (_, args) => {
 		const request = (args as { request?: { revision?: number; viewRevision?: number } })?.request;
 		if (request?.revision) revision = request.revision;
@@ -598,7 +599,7 @@ test('keeps the cursor independent from the displayed transition and rejects sta
 			error: '',
 			time: transitionUi.hover ? 0.7 : 0.5,
 			duration: 2,
-			playing: false,
+			playing,
 			viewRevision,
 			presented,
 			presentation: presented,
@@ -611,8 +612,11 @@ test('keeps the cursor independent from the displayed transition and rejects sta
 	/** @returns {Element|null} Calque de la trame acceptée. */
 	const box = () => container.querySelector('[data-native-layer="arabic"]');
 	await expect.poll(() => revision).toBeGreaterThan(0);
+	const spinner = '#preview-container [role="status"]';
+	await expect.poll(() => container.querySelector(spinner)).toBeTruthy();
 	presented = revision;
 	await expect.poll(box).toBeTruthy();
+	expect(container.querySelector(spinner)).toBeNull();
 	previewTransition(builtInTransition('cross-dissolve'), 0.7);
 	await expect.poll(() => revision).toBeGreaterThan(presented);
 	expect(box()).toBeNull();
@@ -625,6 +629,10 @@ test('keeps the cursor independent from the displayed transition and rejects sta
 	presented = revision;
 	await expect.poll(box).toBeTruthy();
 	expect(track.transitions).toEqual([]);
+	project.projectEditorState.videoPreview.togglePlayPause();
+	await expect.poll(() => container.querySelector(spinner)).toBeTruthy();
+	playing = true;
+	await expect.poll(() => container.querySelector(spinner)).toBeNull();
 });
 
 test('uses empty subtitle frames only when no painted layer is hit', () => {

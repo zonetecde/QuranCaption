@@ -38,6 +38,7 @@ export default {
 	apply: 'تطبيق',
 	reset: 'إعادة تعيين',
 	save: 'حفظ',
+	autosaveFailed: 'تعذّر الحفظ التلقائي. ستتم إعادة المحاولة بعد قليل.',
 	delete: 'حذف',
 	edit: 'تحرير',
 	export: 'تصدير',

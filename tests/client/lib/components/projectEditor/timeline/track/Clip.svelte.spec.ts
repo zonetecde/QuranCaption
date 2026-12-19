@@ -50,7 +50,10 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 
 import Settings from '$lib/classes/settings/Settings.svelte';
 import TimelineView from '$lib/components/projectEditor/timeline/Timeline.svelte';
-import { timelineAssetSelection } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
+import {
+	selectTimelineClip,
+	timelineAssetSelection
+} from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
 import '../../../../../../../src/app.css';
 
 const originalSettings = globalState.settings;
@@ -289,6 +292,63 @@ async function mountEnvelope(type: TrackType, duration = 4000) {
 	const panel = container.querySelector<HTMLElement>('.envelope')!;
 	return { clip, track, panel, inspector };
 }
+
+it('fades link icons for hovered media, individual subtitles and selected audio', async () => {
+	const { clip, track, panel } = await mountEnvelope(TrackType.Audio);
+	const other = new AssetClip(4000, 5000, clip.assetId);
+	track.clips.push(other);
+	const first = new SubtitleClip(0, 1000, 1, 1, 0, 1, 'First', [], false, false);
+	const second = new PredefinedSubtitleClip(1000, 2000, 'Amin', '', false, null, null);
+	const third = new SubtitleClip(4000, 5000, 1, 2, 0, 1, 'Third', [], false, false);
+	first.audioClipId = second.audioClipId = clip.id;
+	third.audioClipId = other.id;
+	const video = new AssetClip(0, 4000, clip.assetId);
+	clip.linkId = video.linkId = 42;
+	globalState.getVideoTrack.clips = [video];
+	globalState.getSubtitleTrack.clips = [first, second, third];
+	await tick();
+	const captions = Array.from(document.querySelectorAll('[data-subtitle-id]'));
+	expect(captions).toHaveLength(3);
+	const audio = panel.closest('[data-edit-clip]')!;
+	const picture = document.querySelector(`[data-edit-clip="${video.id}"]`)!;
+	/** Vérifie les chaînes après les fondus d'entrée et de sortie.
+	 * @param {Element[]} visible Clips dont la chaîne doit apparaître.
+	 * @returns {Promise<void>} Fin des animations.
+	 */
+	async function expectLinks(...visible: Element[]) {
+		await vi.waitFor(() => {
+			for (const item of [audio, picture, ...captions]) {
+				const icon = Array.from(item.querySelectorAll('span')).find(
+					(s) => s.textContent?.trim() === 'link'
+				);
+				if (visible.includes(item)) expect(icon && getComputedStyle(icon).opacity).toBe('0.5');
+				else expect(icon).toBeUndefined();
+			}
+		});
+	}
+
+	await expectLinks();
+	audio.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expectLinks(audio, picture, captions[0], captions[1]);
+	audio.dispatchEvent(new PointerEvent('pointerleave'));
+	await expectLinks();
+	picture.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expectLinks(audio, picture);
+	picture.dispatchEvent(new PointerEvent('pointerleave'));
+	selectTimelineClip(track, clip.id);
+	await expectLinks(captions[0], captions[1]);
+	captions[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expectLinks(audio, captions[0]);
+	captions[0].dispatchEvent(new PointerEvent('pointerleave'));
+	await expectLinks(captions[0], captions[1]);
+	selectTimelineClip(track, other.id);
+	await expectLinks(captions[2]);
+	selectTimelineClip(globalState.getSubtitleTrack, first.id);
+	await expectLinks();
+	clip.linkId = video.linkId = null;
+	captions[1].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expectLinks(audio, captions[1]);
+});
 
 it('edits free text fades with the shared timeline handles', async () => {
 	await page.viewport(1120, 800);
@@ -689,6 +749,75 @@ it('groups touch movement into one undo and ignores unrelated pointers and taps'
 	expect(clip.startTime).toBe(1150);
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect(clip.startTime).toBe(1000);
+});
+
+it('previews the next subtitle start without creating an explicit marker', async () => {
+	globalState.settings = new Settings();
+	const state = globalState.currentProject!.projectEditorState;
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	state.timeline.cursorPosition = 0;
+	state.timeline.zoom = 100;
+	const track = globalState.getSubtitleTrack;
+	const { container } = render(TimelineView);
+	await tick();
+	const flag = container.querySelector<HTMLButtonElement>('.subtitle-start')!;
+	const header = container.querySelector<HTMLElement>('.ruler-header-spacer')!;
+	expect(parseFloat(flag.style.left)).toBeCloseTo(header.offsetWidth);
+	track.clips = [
+		new SubtitleClip(0, 1000, 1, 1, 0, 1, 'First', [], false, false),
+		new SubtitleClip(3000, 4000, 1, 2, 0, 1, 'Next', [], false, false)
+	];
+	for (const [time, start, overwrite] of [
+		[500, 0, true],
+		[2000, 1000, false],
+		[3500, 1000, true],
+		[4000, 4000, false],
+		[5000, 4000, false]
+	] as const) {
+		state.timeline.cursorPosition = time;
+		await tick();
+		expect(flag.classList.contains('overwrite')).toBe(overwrite);
+		flag.click();
+		expect(state.timeline.cursorPosition).toBe(start);
+		expect(state.subtitlesEditor.markedSubtitleStart).toBeNull();
+	}
+	state.subtitlesEditor.markedSubtitleStart = 0;
+	await tick();
+	flag.click();
+	expect(state.timeline.cursorPosition).toBe(0);
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	await tick();
+	expect(container.querySelector('.subtitle-start')).toBeNull();
+});
+
+it('keeps the automatic flag and cursor visible when reopening a narrow timeline', async () => {
+	await page.viewport(390, 844);
+	globalState.settings = new Settings();
+	const state = globalState.currentProject!.projectEditorState;
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	state.timeline.cursorPosition = 3000;
+	state.timeline.scrollX = 270;
+	state.timeline.zoom = 100;
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(0, 2000, 1, 1, 0, 1, 'First', [], true, false),
+		new SubtitleClip(2000, 3600, 1, 2, 0, 1, 'Next', [], true, false)
+	];
+	const { container } = render(TimelineView);
+	const ruler = container.querySelector('.timeline-ruler')!;
+	const flag = container.querySelector('.subtitle-start')!;
+	const cursor = container.querySelector('.playhead-ruler')!;
+	await vi.waitFor(() => {
+		expect(flag.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+			container.querySelector('.ruler-header-spacer')!.getBoundingClientRect().right
+		);
+		expect(flag.getBoundingClientRect().right).toBeLessThanOrEqual(
+			ruler.getBoundingClientRect().right
+		);
+		expect(cursor.getBoundingClientRect().left).toBeGreaterThan(
+			container.querySelector('.ruler-header-spacer')!.getBoundingClientRect().right
+		);
+	});
+	expect(state.timeline.cursorPosition).toBe(3000);
 });
 
 it('keeps the mounted timeline, the zoom anchor, playhead and selection across layouts', async () => {

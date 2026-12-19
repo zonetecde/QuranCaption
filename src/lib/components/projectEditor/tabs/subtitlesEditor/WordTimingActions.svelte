@@ -14,6 +14,7 @@
 	import {
 		computeWbwTimestampsForClips,
 		computeMissingWbwTimestamps,
+		hasCloudTimingSession,
 		getSubtitleClipsWithoutWbwTimestamps,
 		isWbwTimestampClip
 	} from '$lib/services/segmentation/review';
@@ -21,22 +22,24 @@
 		isWbwComputeBusy,
 		runWbwCompute
 	} from '$lib/services/translations/WbwComputeStore.svelte';
-	import { cancelWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
+
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { localTimingLabels } from '$lib/i18n/localTiming';
-	import toast from 'svelte-5-french-toast';
+	import { canRequestWordTimings, requestWordTimings, timingRequests } from './requestWordTimings';
 
 	let {
 		clip,
 		onApplied,
 		compact = false,
+		inline = false,
 		disabled = false
 	}: {
 		clip?: SubtitleClip | PredefinedSubtitleClip | SpeechClip;
 		onApplied?: () => void;
 		compact?: boolean;
+		inline?: boolean;
 		disabled?: boolean;
 	} = $props();
 
@@ -44,25 +47,42 @@
 	const missing = $derived(
 		project?.kind === 'recitation' ? getSubtitleClipsWithoutWbwTimestamps(project) : []
 	);
+	const supported = $derived(
+		!!project &&
+			(clip instanceof SubtitleClip
+				? supportsLocalWordTiming(project, clip)
+				: missing.some(
+						(item) => item instanceof SubtitleClip && supportsLocalWordTiming(project, item)
+					))
+	);
+	const localTargets = $derived(
+		inline && supported && project
+			? missing.filter(
+					(item) => item instanceof SubtitleClip && supportsLocalWordTiming(project!, item)
+				)
+			: null
+	);
 	const hasCloud = $derived(
-		project?.content.segmentationContext.source === 'api' &&
-			!!project.content.segmentationContext.audioId &&
-			!!project.content.segmentationContext.mix
+		!!project &&
+			(isWbwTimestampClip(clip)
+				? hasCloudTimingSession(project, clip)
+				: missing.some((item) => hasCloudTimingSession(project, item)))
 	);
-	const eligible = $derived(
-		!clip || clip instanceof SubtitleClip || (hasCloud && isWbwTimestampClip(clip))
-	);
-	const supported = $derived(!!project && supportsLocalWordTiming(project));
+	const eligible = $derived(!clip || (!!project && canRequestWordTimings(project, clip)));
 	let engineReady = $state(false);
 	const canFetch = $derived(
 		hasCloud || (engineReady && supported && (!clip || clip instanceof SubtitleClip))
 	);
 	let setup = $state(false);
-	let request = $state.raw<AbortController>();
-	const busy = $derived(!!request || isWbwComputeBusy(project?.detail.id ?? -1));
+	let mounted = true;
+	const busy = $derived(
+		(isWbwTimestampClip(clip) && timingRequests.has(clip)) ||
+			isWbwComputeBusy(project?.detail.id ?? -1)
+	);
 
 	onMount(() => {
-		let mounted = true;
+		if (inline) return;
+
 		/** @returns {Promise<void>} Disponibilité du moteur pour le panneau ouvert. */
 		async function refresh(): Promise<void> {
 			const ready = await localWordTimingReady();
@@ -72,7 +92,7 @@
 		const off = listen('qrtt-status', refresh);
 		return () => {
 			mounted = false;
-			request?.abort();
+
 			void off.then(
 				(destroy) => destroy(),
 				() => {}
@@ -90,60 +110,71 @@
 	export async function compute(): Promise<void> {
 		if (project?.kind !== 'recitation' || !eligible || disabled || busy) return;
 		const doc = project;
-		if (!canFetch) {
+		if (setup) return;
+		const target = clip;
+		if (target) {
+			if (
+				isWbwTimestampClip(target) &&
+				(await requestWordTimings(doc, target, () => mounted && clip === target && !disabled))
+			)
+				onApplied?.();
+			return;
+		}
+		if (localTargets) {
+			setup = true;
+			try {
+				if (!(await localWordTimingReady())) {
+					if (
+						globalState.currentProject !== doc ||
+						!(await ModalManager.localWordTimingSetup(doc, true))
+					)
+						return;
+				}
+			} finally {
+				setup = false;
+			}
+			if (
+				globalState.currentProject !== doc ||
+				doc.content.timeline.getRecitationTrack().locked ||
+				!localTargets?.length
+			)
+				return;
+		} else if (!canFetch) {
 			showSetup();
 			return;
 		}
-		const target = clip;
-		if (!target) {
-			await runWbwCompute({
-				projectId: doc.detail.id,
-				errorTitle: $LL.editor.failedToComputeWbwTimestamps(),
-				run: async () => {
-					const { enriched, total } = await computeMissingWbwTimestamps(doc);
-					return {
-						title: $LL.editor.computeTimestamps(),
-						body: enriched
-							? $LL.editor.wbwTimestampsComputed({ enriched, total })
-							: $LL.editor.noWbwTimestampsComputed(),
-						level: enriched ? 'success' : 'error'
-					};
-				}
-			});
-			return;
-		}
-		if (!isWbwTimestampClip(target)) return;
-		if (
-			target instanceof SubtitleClip &&
-			target.wbwTimestampsManuallyEdited &&
-			!(await ModalManager.confirmModal($localTimingLabels.localTimingReplace()))
-		)
-			return;
-		if (disabled || clip !== target || project !== doc) return;
-		if (target instanceof SubtitleClip) cancelWbwRealign([target]);
-		const abort = new AbortController();
-		request = abort;
-		try {
-			const { enriched } = await computeWbwTimestampsForClips([target], {
-				signal: abort.signal,
-				replaceManual: true,
-				shouldCommit: () => clip === target && !disabled && project === doc
-			});
-			if (abort.signal.aborted || clip !== target || project !== doc) return;
-			if (enriched) {
-				onApplied?.();
-				toast.success($LL.editor.wordTimingsReady());
-			} else if (target instanceof SubtitleClip && !engineReady && supported) showSetup();
-			else toast.error($LL.editor.failedToComputeWbwTimestamps());
-		} catch {
-			if (!abort.signal.aborted) toast.error($LL.editor.failedToComputeWbwTimestamps());
-		} finally {
-			request = undefined;
-		}
+
+		await runWbwCompute({
+			projectId: doc.detail.id,
+			errorTitle: $LL.editor.failedToComputeWbwTimestamps(),
+			run: async () => {
+				const { enriched, total } = localTargets
+					? await computeWbwTimestampsForClips(localTargets, { localOnly: true })
+					: await computeMissingWbwTimestamps(doc);
+				return {
+					title: $LL.editor.computeTimestamps(),
+					body: enriched
+						? $LL.editor.wbwTimestampsComputed({ enriched, total })
+						: $LL.editor.noWbwTimestampsComputed(),
+					level: enriched ? 'success' : 'error'
+				};
+			}
+		});
 	}
 </script>
 
-{#if project?.kind === 'recitation' && eligible}
+{#if inline}
+	{#if localTargets ? localTargets.length : hasCloud && missing.length}
+		<button
+			type="button"
+			class="text-accent-primary hover:underline disabled:opacity-50"
+			onclick={compute}
+			disabled={disabled || busy || setup}
+		>
+			{busy ? $LL.editor.computingWordTimings() : $localTimingLabels.computeMissingTimings()}
+		</button>
+	{/if}
+{:else if project?.kind === 'recitation' && eligible}
 	<div class="flex items-center gap-1" class:flex-col={!clip} class:items-stretch={!clip}>
 		{#if clip || (missing.length && canFetch)}
 			<button

@@ -47,7 +47,13 @@
 		resumeActiveSection();
 	});
 
-	function setActiveTab(tabValue: ProjectEditorTabs) {
+	async function setActiveTab(tabValue: ProjectEditorTabs) {
+		if (globalState.currentProject?.projectEditorState.currentTab === tabValue) return;
+		if (
+			globalState.shared.wbwEdit.requestClose &&
+			!(await globalState.shared.wbwEdit.requestClose())
+		)
+			return;
 		clearSelection(globalState.currentProject!);
 		globalState.currentProject!.projectEditorState.currentTab = tabValue;
 	}

@@ -230,6 +230,12 @@ export type SegmentationClipTemplate =
 
 export type ApplySegmentationResponseParams = {
 	confirmDraft?: AutoSegmentationOptions['confirmDraft'];
+	localOptions?: Pick<
+		SegmentationInput,
+		'padLeftMs' | 'padRightMs' | 'maxWords' | 'requireStopSign'
+	> & {
+		durationS: number;
+	};
 
 	response: SegmentationResponse;
 	cloudGpuFallbackToCpu: boolean;

@@ -1,3 +1,4 @@
+import { preserveShiftedWordTimings } from '$lib/services/segmentation/auto-realign.svelte';
 import { overlaps } from '$lib/core/tracks';
 import { isClipLocked } from '$lib/services/styles/OverlayLayerService';
 import type { Asset } from '$lib/classes/media/Asset.svelte';
@@ -923,6 +924,34 @@ function commitPlan(
 	}
 	const subtitleTrack = timeline.tracks.find((track) => track.type === TrackType.Subtitle);
 	const touchesSubtitles = !!subtitleTrack && plan.clips.has(subtitleTrack);
+	// Seules les translations intégrales conservent le même extrait audio sous les mots.
+	const audioShifts = new Map<number, number>();
+	const shifted: SubtitleClip[] = [];
+	if (touchesSubtitles && project.kind === 'recitation') {
+		for (const item of placements) {
+			if (item.track.type !== TrackType.Audio || item.slice || item.id !== item.clip.id) continue;
+			const delta = normalizeTimeMs(item.startTime - item.sourceStart);
+			if (delta && delta === normalizeTimeMs(item.endTime - item.clip.endTime))
+				audioShifts.set(item.id, delta);
+		}
+		for (const item of plan.clips.get(subtitleTrack)!) {
+			const { clip, audioClipId } = item;
+			if (
+				!(clip instanceof SubtitleClip) ||
+				item.slice ||
+				audioClipId == null ||
+				clip.audioClipId !== audioClipId
+			)
+				continue;
+			const delta = audioShifts.get(audioClipId);
+			if (
+				delta &&
+				delta === normalizeTimeMs(item.startTime - clip.startTime) &&
+				delta === normalizeTimeMs(item.endTime - clip.endTime)
+			)
+				shifted.push(clip);
+		}
+	}
 	const styles = placements.flatMap((item) => {
 		const delta = item.startTime - (item.slice?.startTime ?? item.sourceStart);
 		if (!item.styles && !item.slice && item.id === item.clip.id && delta === 0) return [];
@@ -1013,6 +1042,7 @@ function commitPlan(
 		)
 			throw new Error('Invalid transition overlap');
 
+		if (shifted.length) preserveShiftedWordTimings(project, shifted);
 		if (touchesSubtitles && subtitleTrack instanceof SubtitleTrack && project.kind === 'recitation')
 			refreshSegmentationContextFromTrack(true, project);
 		if (

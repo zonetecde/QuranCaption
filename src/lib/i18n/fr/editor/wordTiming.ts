@@ -1,4 +1,5 @@
 export default {
+	computeMissingTimings: 'Calculer les timings mot à mot manquants',
 	localTimingFetch: 'Récupérer les timings',
 	localTimingTitle: 'Timings mot à mot locaux',
 	localTimingDetails:
@@ -7,6 +8,7 @@ export default {
 	localTimingReading: 'L’alignement local mot à mot est compatible avec la lecture Hafs.',
 	localTimingUpdate: 'Le moteur installé doit être mis à jour pour aligner les mots.',
 	localTimingData: 'Téléchargement de données restant : {size}',
+	restoreWordTimings: 'Rétablir les anciens timings mot à mot',
 	localTimingReplace: 'Remplacer les timings corrigés manuellement ?',
 	wordTimingWorkspace: {
 		timeline: 'Timings mot à mot',
@@ -19,9 +21,11 @@ export default {
 		marks: '{count} / {total} repères',
 		seek: 'Toucher la forme d’onde pour se déplacer',
 		adjust: 'Glisser les bornes pour les ajuster',
-		instruction: 'Appuie sur {key} à la fin de chaque mot. La fin du dernier mot est automatique.',
+		startHint: '{key} fixe le début du premier mot',
+		instruction:
+			'Appuie sur {key} à la fin de chaque mot. Pour le dernier mot, marque sa fin ou laisse la lecture se terminer.',
 		tapInstruction:
-			'Touche Marquer la fin du mot après chaque mot. La fin du dernier mot est automatique.',
+			'Touche Marquer la fin du mot après chaque mot. Pour le dernier mot, marque sa fin ou laisse la lecture se terminer.',
 		review: 'Écoute et ajuste les bornes des mots avant d’enregistrer.',
 		discard: 'Abandonner les timings mot à mot non enregistrés ?',
 		manual: 'Manuel'

@@ -24,6 +24,8 @@ export default {
 		cancelling: 'Arrêt en cours…',
 		acceptIssue: 'Accepter « {issue} »',
 		advanced: 'Options avancées',
+		showAdvanced: 'Afficher les options avancées',
+		hideAdvanced: 'Masquer les options avancées',
 		before: 'Marge avant (ms)',
 		after: 'Marge après (ms)',
 		align: 'Recaler les sous-titres et garder les traductions',

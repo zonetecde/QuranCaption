@@ -12,7 +12,8 @@ import type {
 import { mixDigest } from './context';
 import { recitationPlan } from './audio';
 import { applySegmentationResponseToProject } from './apply-segmentation';
-import { normalizeRiwayahSegmentationResponse } from './riwayah';
+import { supportsLocalSegmentation } from './local-word-timing';
+import { segmentationReading, normalizeRiwayahSegmentationResponse } from './riwayah';
 
 import type { Project } from '$lib/classes/project/Project';
 import {
@@ -40,7 +41,7 @@ export async function runAutoSegmentationForProject(
 	const requestedMode = mode ?? 'api';
 	const cloud = requestedMode === 'api';
 	const device = cloud ? (options.device ?? 'GPU') : 'CPU';
-	const riwayah = options.riwayah ?? 'hafs';
+	const riwayah = options.riwayah ?? segmentationReading(project);
 	const modelName = cloud ? (options.cloudModel ?? 'Base') : 'QuranReciteToText';
 	const signal = executionOptions.signal ?? options.signal;
 	const audioTrackId = options.audioTrackId;
@@ -49,7 +50,13 @@ export async function runAutoSegmentationForProject(
 	/** @returns {boolean} La session accepte encore cette réponse. */
 	const isCurrent = () => !signal?.aborted && valid();
 	const provider = (executionOptions.providers ?? segmentationProviders)[requestedMode];
-	if (!provider || (requestedMode === 'local' && riwayah !== 'hafs')) {
+	if (
+		!provider ||
+		!riwayah ||
+		(requestedMode === 'local' &&
+			(riwayah !== 'hafs' ||
+				!supportsLocalSegmentation(project, subtitleApplicationMode === 'align')))
+	) {
 		return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	}
 	if (!isCurrent()) return { status: 'cancelled' };
@@ -100,6 +107,15 @@ export async function runAutoSegmentationForProject(
 			requestedMode,
 			effectiveMode: requestedMode,
 			segmentationSource: requestedMode,
+			localOptions: cloud
+				? undefined
+				: {
+						padLeftMs,
+						padRightMs,
+						durationS: plan.audios.reduce((end, clip) => Math.max(end, clip.end), 0),
+						maxWords: options.maxWords,
+						requireStopSign: options.requireStopSign
+					},
 			includeWbwTimestamps: true,
 			subtitleApplicationMode,
 			modelName,

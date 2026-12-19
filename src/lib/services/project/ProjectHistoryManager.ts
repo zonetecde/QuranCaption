@@ -101,11 +101,11 @@ export class ProjectHistoryManager {
 
 	/** @returns {boolean} Commande annulée. */
 	static undo(): boolean {
-		return !!this.active?.undo() && this.refresh();
+		return !globalState.shared.wbwEdit.requestClose && !!this.active?.undo() && this.refresh();
 	}
 
 	/** @returns {boolean} Commande rétablie. */
 	static redo(): boolean {
-		return !!this.active?.redo() && this.refresh();
+		return !globalState.shared.wbwEdit.requestClose && !!this.active?.redo() && this.refresh();
 	}
 }

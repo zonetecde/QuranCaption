@@ -18,7 +18,8 @@ import {
 	applySubtitlePreset,
 	markSubtitleStart,
 	removeSubtitles,
-	setSubtitleBoundary
+	setSubtitleBoundary,
+	subtitleOverwriteCount
 } from '$lib/services/subtitles/SubtitleActions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -248,7 +249,8 @@ describe('Quran subtitle word boundary resizing', () => {
 		vi.useFakeTimers();
 		Object.assign(globalState.currentProject!.content.segmentationContext, {
 			source: 'api',
-			audioId: 'session'
+			audioId: 'session',
+			mix: { digest: 'test' }
 		});
 		left.alignmentMetadata!.source = 'api';
 		right.alignmentMetadata!.source = 'api';
@@ -304,7 +306,8 @@ describe('Quran subtitle word boundary resizing', () => {
 		globalState.currentProject = createHistoryTestProject();
 		Object.assign(globalState.currentProject.content.segmentationContext, {
 			source: 'api',
-			audioId: 'other-session'
+			audioId: 'other-session',
+			mix: { digest: 'other' }
 		});
 		globalState.getSubtitleTrack.clips = [left, right].map((clip) =>
 			SubtitleClip.fromJSON<SubtitleClip>(clip.toJSON())
@@ -641,6 +644,20 @@ describe('Quran subtitle word boundary resizing', () => {
 			);
 		}
 	);
+
+	it('warns and replaces only the part before the cursor without a manual start', () => {
+		globalState.getTimelineState.cursorPosition = 4000;
+		expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBeNull();
+		expect(subtitleOverwriteCount()).toBe(1);
+		expect(addSubtitlePreset('Basmala')).toBe(true);
+		expect(track.clips.map((clip) => [clip.startTime, clip.endTime])).toEqual([
+			[1000, 2999],
+			[2999, 4000],
+			[4000, 5999]
+		]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(right.startTime).toBe(3000);
+	});
 
 	it('restores previous subtitle markers and ignores repeated marks at the same time', () => {
 		const editor = globalState.getSubtitlesEditorState;

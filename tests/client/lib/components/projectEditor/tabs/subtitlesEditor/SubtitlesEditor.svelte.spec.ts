@@ -1,3 +1,4 @@
+import { userEvent } from '@vitest/browser/context';
 import { formatKey } from '$lib/i18n/shortcutKey';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { registerTimelineShortcuts } from '$lib/components/projectEditor/timeline/timelineShortcuts';
@@ -87,6 +88,7 @@ describe('Subtitles editor workflow', () => {
 
 	test('keeps skipped passages yellow until an explicit review and supports resuming', async () => {
 		const { clips, workspace, list } = createRenderedFixture();
+		const play = vi.spyOn(globalState.getVideoPreviewState, 'playFrom');
 		clips[0].needsReview = true;
 		clips[1].needsCoverageReview = true;
 		await tick();
@@ -94,10 +96,13 @@ describe('Subtitles editor workflow', () => {
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[0]);
 		await workspace.getByRole('button', { name: 'Skip' }).click();
 		expect(globalState.getTimelineState.cursorPosition).toBe(1000);
+		expect(play.mock.calls).toEqual([[clips[0].startTime], [clips[1].startTime]]);
+		await workspace.getByRole('button', { name: /Loop passage/ }).click();
 		expect(clips[0].hasBeenVerified).not.toBe(true);
 		await workspace.getByRole('button', { name: 'Later' }).click();
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
 		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
+		expect(play).toHaveBeenLastCalledWith(clips[0].startTime);
 		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
 		expect(clips[0].hasBeenVerified).toBe(true);
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
@@ -162,7 +167,8 @@ describe('Subtitles editor workflow', () => {
 		clips[1].needsCoverageReview = true;
 		await tick();
 		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
-		await workspace.getByRole('button', { name: /Loop passage/ }).click();
+		const loop = workspace.getByRole('button', { name: /Loop passage/ });
+		await expect.element(loop).toHaveAttribute('aria-pressed', 'true');
 		expect(video.isPlaying).toBe(true);
 		for (const playing of [true, false]) {
 			video.isPlaying = playing;
@@ -171,13 +177,16 @@ describe('Subtitles editor workflow', () => {
 			expect(globalState.getTimelineState.cursorPosition).toBe(clips[0].startTime);
 		}
 		expect(play.mock.calls).toEqual([[0], [0], [0]]);
-		await workspace.getByRole('button', { name: /Loop passage/ }).click();
+		await loop.click();
+		expect(video.isPlaying).toBe(false);
 		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
 		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
 		await vi.waitFor(() =>
 			expect(spies.editSubtitle).toHaveBeenCalledWith(clips[0], expect.anything(), 0, 2, 1)
 		);
 		expect(globalState.getSubtitlesEditorState.editSubtitle?.id).toBe(clips[1].id);
+		await expect.element(loop).toHaveAttribute('aria-pressed', 'false');
+		expect(play).toHaveBeenCalledTimes(3);
 	});
 
 	test('keeps the selection and advances a pending split across compact and desktop controls', async () => {
@@ -296,6 +305,7 @@ describe('Subtitles editor workflow', () => {
 		await workspace.getByRole('button', { name: /Special phrases/ }).click();
 		const presets = workspace.container.querySelectorAll('.preset-button span:last-child');
 		expect(presets.length).toBe(8);
+		expect(workspace.container.querySelectorAll('.preset-button [lang=ar]')).toHaveLength(7);
 		for (const preset of presets) expect(preset.textContent?.trim()).toBeTruthy();
 		await workspace.getByText('Add Basmala', { exact: true }).click();
 		ProjectHistoryManager.ignore(() => {
@@ -431,16 +441,27 @@ describe('Subtitles editor workflow', () => {
 		const { workspace, clips, spies } = createRenderedFixture(1, 1, true);
 		await waitForEditorReady(workspace, 1);
 		globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys = ['J'];
-		globalState.settings!.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE_AT_CURSOR.keys = ['ctrl+j'];
+		globalState.settings!.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE.keys = ['ctrl+j'];
 		const unregister = registerTimelineShortcuts(() => null);
 		try {
 			// Le projet léger de cette vue ne sérialise pas les snapshots d'historique.
 			const menu = workspace.getByRole('button', { name: 'Actions', exact: true });
 			await menu.click();
+			const start = workspace.container.querySelector<HTMLElement>(
+				'.playback-control-button-set-start'
+			)!;
+			const info = start.parentElement!.querySelector<HTMLElement>('.style-info-trigger')!;
+			expect(getComputedStyle(info).opacity).toBe('0');
+			await userEvent.hover(start);
+			expect(getComputedStyle(info).opacity).toBe('1');
+			await userEvent.hover(info);
+			expect(
+				start.parentElement!.querySelector('[role=tooltip]:popover-open')?.textContent
+			).toContain('Set start time');
 			for (const [label, key] of [
 				['Set Subtitle Start Time', 'J'],
 				['Set Subtitle End Time', 'M'],
-				['Split by words at cursor', formatKey('ctrl+j')]
+				['Split by words', formatKey('ctrl+j')]
 			]) {
 				const button = workspace.getByRole('button', { name: label, exact: true }).element();
 				expect(button.querySelector('small')?.textContent).toBe(key);

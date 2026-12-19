@@ -23,6 +23,8 @@ export default {
 		cancelling: 'Menghentikan…',
 		acceptIssue: 'Terima “{issue}”',
 		advanced: 'Opsi lanjutan',
+		showAdvanced: 'Tampilkan opsi lanjutan',
+		hideAdvanced: 'Sembunyikan opsi lanjutan',
 		before: 'Jeda awal (md)',
 		after: 'Jeda akhir (md)',
 		align: 'Sesuaikan waktu dan pertahankan terjemahan',

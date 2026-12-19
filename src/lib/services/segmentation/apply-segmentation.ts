@@ -44,6 +44,8 @@ import {
 	splitWordsAtReferenceReset
 } from './context';
 import { resolveSubtitleOverlaps } from './timeline';
+import { padLocalDraft } from './padding';
+import { splitLocalTemplate } from './split';
 import { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
 import { TrackType } from '$lib/classes/enums';
 import type { SubtitleTrack } from '$lib/classes/timeline/tracks';
@@ -254,6 +256,14 @@ async function materializeTemplate(
 		template.startIndex,
 		template.endIndex
 	);
+	if (
+		segmentationSource === 'local' &&
+		template.segmentWords.length < (template.segment.words?.length ?? 0)
+	) {
+		alignmentSegment.ref_from = `${template.surah}:${template.verseNumber}:${template.startIndex + 1}`;
+		alignmentSegment.ref_to = `${template.surah}:${template.verseNumber}:${template.endIndex + 1}`;
+		alignmentSegment.matched_text = arabicText;
+	}
 
 	const subtitlesProperties: {
 		isFullVerse: boolean;
@@ -321,7 +331,7 @@ async function materializeTemplate(
 		startMs,
 		endMs,
 		alignmentSegment,
-		template.segmentWords
+		segmentationSource === 'local' ? clampedWords : template.segmentWords
 	);
 	if (storedAlignedSegment) {
 		storedAlignedSegments.push(storedAlignedSegment);
@@ -597,6 +607,7 @@ export async function applySegmentationResponseToProject(
 			(c): c is SubtitleClip | PredefinedSubtitleClip =>
 				c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
 		);
+		padLocalDraft(clips, alignedResult.storedAlignedSegments, params.localOptions);
 		if (
 			!isCurrent() ||
 			(params.confirmDraft &&
@@ -661,7 +672,7 @@ export async function applySegmentationResponseToProject(
 	let coverageGapSegmentsNum = 0;
 	const reviewSegments = { value: 0 };
 	const storedAlignedSegments: StoredAlignedSegment[] = [];
-	const clipTemplates: SegmentationClipTemplate[] = [];
+	let clipTemplates: SegmentationClipTemplate[] = [];
 
 	const orderedSegments = segments;
 	const segmentErrors: string[] = [];
@@ -670,6 +681,7 @@ export async function applySegmentationResponseToProject(
 	for (let segmentIndex = 0; segmentIndex < orderedSegments.length; segmentIndex += 1) {
 		if (segmentIndex > 0 && segmentIndex % UI_YIELD_INTERVAL === 0) await yieldToUi();
 		const segment = orderedSegments[segmentIndex];
+		if (params.localOptions) segment.segment ??= segmentIndex;
 		if (segment.error) {
 			console.warn('Segment has error:', segment);
 			segmentErrors.push(segment.error);
@@ -770,6 +782,13 @@ export async function applySegmentationResponseToProject(
 		};
 	}
 
+	const { maxWords, requireStopSign } = params.localOptions ?? {};
+	if (maxWords) {
+		clipTemplates = clipTemplates.flatMap((template) =>
+			splitLocalTemplate(template, maxWords, !!requireStopSign)
+		);
+	}
+
 	// Matérialisation dans un tableau plat (non réactif) — voir materializeTemplate.
 	const builtClips: Array<SubtitleClip | PredefinedSubtitleClip> = [];
 	const translations = project.content.projectTranslation.prepareClipTranslations();
@@ -803,6 +822,7 @@ export async function applySegmentationResponseToProject(
 	// lieu d'une fois par clip.
 	builtClips.sort((a, b) => a.startTime - b.startTime);
 	resolveSubtitleOverlaps(builtClips);
+	padLocalDraft(builtClips, storedAlignedSegments, params.localOptions);
 	if (segmentationSource !== 'import') bindAnalyzedSubtitles(builtClips, sources);
 	if (appendOffsetMs > 0) {
 		for (const clip of builtClips) {

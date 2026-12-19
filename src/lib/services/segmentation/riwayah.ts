@@ -11,12 +11,31 @@ import { compareVerseRefs, parseWordLocation } from '$lib/core/quran';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 
-const PROJECT_RIWAYAH: Record<SegmentationRiwayah, Riwayah> = {
+export const PROJECT_RIWAYAH: Record<SegmentationRiwayah, Riwayah> = {
 	hafs: 'Hafs',
 	warsh: 'Warsh',
 	qalun: 'Qaloon',
 	shuba: 'Shouba'
 };
+
+/** Lecture de la piste ou du sous-titre, sans assimiler une lecture inconnue à Hafs.
+ * @param {Project} project Projet de récitation.
+ * @param {{id:number,startTime:number}} [clip] Passage à vérifier.
+ * @returns {SegmentationRiwayah|null} Lecture reconnue par QUD.
+ */
+export function segmentationReading(
+	project: Project,
+	clip?: { id: number; startTime: number }
+): SegmentationRiwayah | null {
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	if (!styles.findStyle('riwayah')) return 'hafs';
+	const reading = styles.getEffectiveValue('riwayah', clip?.id, clip?.startTime);
+	return (
+		(Object.keys(PROJECT_RIWAYAH) as SegmentationRiwayah[]).find(
+			(key) => PROJECT_RIWAYAH[key] === reading
+		) ?? null
+	);
+}
 
 /** Normalizes QUA catalogue and API spellings to the aligner's supported values. */
 export function normalizeSegmentationRiwayah(value: unknown): SegmentationRiwayah | null {

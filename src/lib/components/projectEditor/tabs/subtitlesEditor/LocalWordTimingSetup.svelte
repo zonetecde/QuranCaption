@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { onMount } from 'svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -14,9 +15,17 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import type { Project } from '$lib/classes/project/Project';
 
-	let { close, project }: { close: () => void; project: Project } = $props();
+	let { close, project, onReady }: { close: () => void; project: Project; onReady?: () => void } =
+		$props();
 	const settings = $derived(globalState.settings?.autoSegmentationSettings);
-	const supported = $derived(supportsLocalWordTiming(project));
+	const supported = $derived(
+		supportsLocalWordTiming(project) ||
+			project.content.timeline
+				.getRecitationTrack()
+				.clips.some(
+					(clip) => clip instanceof SubtitleClip && supportsLocalWordTiming(project, clip)
+				)
+	);
 	let modelReady = $state(false);
 	let engineReady = $state<boolean>();
 	let panel = $state<HTMLElement>();
@@ -38,7 +47,9 @@
 		}
 		let active = true;
 		void localWordTimingReady().then((enabled) => {
-			if (active) engineReady = enabled;
+			if (!active || globalState.currentProject !== project) return;
+			engineReady = enabled;
+			if (enabled) onReady?.();
 		});
 		return () => {
 			active = false;

@@ -15,14 +15,12 @@ import {
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectEditorTabs } from '$lib/classes/enums';
-import { type Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { removeSubtitles, splitSubtitle } from '$lib/services/subtitles/SubtitleActions';
-import ModalManager from '$lib/components/modals/ModalManager';
 import {
-	localWordTimingReady,
-	supportsLocalWordTiming
-} from '$lib/services/segmentation/local-word-timing';
-import { scheduleWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
+	canRequestWordTimings,
+	requestWordTimings
+} from '../tabs/subtitlesEditor/requestWordTimings';
 
 export { setSubtitleBoundary } from '$lib/services/subtitles/SubtitleActions';
 
@@ -120,21 +118,10 @@ export function handlePreviousMarkedSegment(): void {
 export async function handleRefetchWbwTimestamps(): Promise<void> {
 	const project = globalState.currentProject;
 	if (project?.kind !== 'recitation') return;
-	const signal = editorSignal(project);
-	const track = project.content.timeline.getRecitationTrack();
-	const clip = track.getCurrentClip(globalState.getTimelineState.cursorPosition);
-	if (!(clip instanceof SubtitleClip) || track.locked || clip.wbwTimestampsManuallyEdited) return;
-	const { source, audioId } = project.content.segmentationContext;
-	if (!(source === 'api' && audioId && clip.alignmentMetadata?.source !== 'local')) {
-		const ready = supportsLocalWordTiming(project) && (await localWordTimingReady());
-		if (signal?.aborted || globalState.currentProject !== project || !track.clips.includes(clip))
-			return;
-		if (!ready) {
-			void ModalManager.localWordTimingSetup(project);
-			return;
-		}
-	}
-	scheduleWbwRealign([clip], { reason: 'shortcut' });
+	const clip = project.content.timeline
+		.getRecitationTrack()
+		.getCurrentClip(globalState.getTimelineState.cursorPosition);
+	if (canRequestWordTimings(project, clip)) await requestWordTimings(project, clip);
 }
 
 /** Actionne la fusion visible la plus proche du curseur.

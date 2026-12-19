@@ -7,18 +7,16 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
-	import toast from 'svelte-5-french-toast';
+	import {
+		canRequestWordTimings,
+		requestWordTimings,
+		timingRequests
+	} from '../../tabs/subtitlesEditor/requestWordTimings';
 
 	import { tick } from 'svelte';
-	import { localTimingLabels } from '$lib/i18n/localTiming';
-	import { cancelWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import {
-		computeWbwTimestampsForClips,
-		isWbwTimestampClip
-	} from '$lib/services/segmentation/review';
 	import type { Track, SubtitleTrack } from '$lib/classes/timeline/tracks';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -47,10 +45,7 @@
 			layer
 	);
 	const canBookmarkWithQuran = $derived(() => quranAuthService.publicState.status === 'connected');
-	const canComputeTimings = $derived(
-		isWbwTimestampClip(clip) &&
-			(clip instanceof SubtitleClip || !clip.alignmentMetadata?.words.length)
-	);
+	const canComputeTimings = $derived(canRequestWordTimings(globalState.currentProject!, clip));
 	/** @returns {void} Supprime le segment commun après fermeture du menu. */
 	function removeSubtitle(): void {
 		// Laisser le menu contextuel se fermer avant de retirer son élément.
@@ -71,35 +66,10 @@
 	async function generateWbwTimestampsFromContextMenu(): Promise<void> {
 		const target = clip;
 		const project = globalState.currentProject;
-		if (!project || track.locked || !isWbwTimestampClip(target)) return;
+		if (!project || track.locked || !canRequestWordTimings(project, target)) return;
 		await tick();
-		if (
-			target instanceof SubtitleClip &&
-			target.wbwTimestampsManuallyEdited &&
-			!(await ModalManager.confirmModal($localTimingLabels.localTimingReplace()))
-		)
-			return;
-		if (project !== globalState.currentProject || track.locked) return;
-		if (target instanceof SubtitleClip) cancelWbwRealign([target]);
-
-		const loadingToast = toast.loading($LL.editor.computingWordTimings());
-		try {
-			const { enriched } = await computeWbwTimestampsForClips([target], { replaceManual: true });
-			if (enriched > 0) {
-				toast.success($LL.editor.wordTimingsReady(), { id: loadingToast });
-				globalState.currentProject?.detail.updateVideoDetailAttributes(
-					globalState.currentProject.content.timeline
-				);
-				globalState.updateVideoPreviewUI();
-			} else {
-				toast.error($LL.editor.failedToComputeWbwTimestamps(), { id: loadingToast });
-			}
-		} catch (error) {
-			console.error('[WBW] Failed to generate timestamps for clip:', error);
-			toast.error($LL.editor.failedToComputeWbwTimestamps(), { id: loadingToast });
-		}
+		await requestWordTimings(project, target);
 	}
-
 	/** @returns {Promise<void>} Ajoute le verset à la collection. */
 	async function bookmarkVerseFromContextMenu(): Promise<void> {
 		if (!canBookmarkWithQuran()) return;
@@ -212,7 +182,7 @@
 {#if !openTranslation && canComputeTimings}
 	<hr />
 	<Item
-		disabled={track.locked}
+		disabled={track.locked || timingRequests.has(clip as SubtitleClip | PredefinedSubtitleClip)}
 		shortcut={keys?.REFETCH_WBW_TIMESTAMPS?.keys}
 		onclick={generateWbwTimestampsFromContextMenu}
 		><div class="btn-icon">

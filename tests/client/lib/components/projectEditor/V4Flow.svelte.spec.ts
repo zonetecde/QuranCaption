@@ -629,8 +629,8 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 		if (index > 0) expect(track.clips).toHaveLength(count + 1);
 	}
 	const right = track.clips[1] as SubtitleClip;
-	await ProjectService.saveAndIndex(project);
-	expect(session.history.dirty).toBe(false);
+	window.dispatchEvent(new Event('blur'));
+	await expect.poll(() => session.history.dirty).toBe(false);
 	await editor.unmount();
 	globalState.currentProject = null;
 	const reopened = await ProjectService.load(project.detail.id);

@@ -17,6 +17,7 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { flushSync, onMount, untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import WaveSurfer from 'wavesurfer.js';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
@@ -188,6 +189,7 @@
 	onMount(() => {
 		window.addEventListener('qurancaption-release-asset-media', releaseWaveformForAsset);
 		return () => {
+			if (tools?.hoveredClip === clip) tools.hoveredClip = undefined;
 			window.removeEventListener('qurancaption-release-asset-media', releaseWaveformForAsset);
 		};
 	});
@@ -353,6 +355,17 @@
 	data-active-item={isSelectedAsset || undefined}
 	data-timeline-menu
 	class:touch-none={isSelectedAsset && canMove}
+	onpointerenter={(event) => {
+		if (
+			tools &&
+			event.pointerType !== 'touch' &&
+			(track.type === TrackType.Audio || clip.linkId != null)
+		)
+			tools.hoveredClip = clip;
+	}}
+	onpointerleave={() => {
+		if (tools?.hoveredClip === clip) tools.hoveredClip = undefined;
+	}}
 	onclick={(event) => {
 		event.stopPropagation();
 		selectAsset(event);
@@ -458,15 +471,19 @@
 		>
 	</div>
 
-	<section class="absolute bottom-0.5 left-2 z-5 max-lg:hidden [@media(any-pointer:coarse)]:hidden">
-		{#if clip.linkId != null}<span class="material-icons-outlined text-sm! pointer-events-none"
-				>link</span
-			>{/if}
+	<section class="absolute bottom-0.5 left-2 z-5">
+		{#if (clip.linkId != null && tools?.hoveredClip?.linkId === clip.linkId) || tools?.hoveredClip?.audioClipId === clip.id}
+			<span
+				transition:fade={{ duration: 150 }}
+				aria-hidden="true"
+				class="material-icons-outlined text-sm! pointer-events-none opacity-50">link</span
+			>
+		{/if}
 		<!-- Sur un plan court, la corbeille intercepterait le clic de sélection au centre. -->
 		{#if !track.locked && clipWidth >= 108}
 			<button
 				title={shortcutTitle($LL.common.delete(), montage?.DELETE_SELECTION.keys)}
-				class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100"
+				class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100 max-lg:hidden [@media(any-pointer:coarse)]:hidden"
 				onclick={(e) => {
 					e.stopPropagation();
 					editTimelineAsset('delete', track, clip.id);

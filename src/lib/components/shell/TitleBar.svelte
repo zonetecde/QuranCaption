@@ -394,7 +394,13 @@
 		<button
 			class="export"
 			aria-current={tab === ProjectEditorTabs.Export ? 'page' : undefined}
-			onclick={() => {
+			onclick={async () => {
+				if (
+					globalState.shared.wbwEdit.requestClose &&
+					!(await globalState.shared.wbwEdit.requestClose())
+				)
+					return;
+				if (!project) return;
 				clearSelection(project);
 				project.projectEditorState.currentTab = ProjectEditorTabs.Export;
 			}}

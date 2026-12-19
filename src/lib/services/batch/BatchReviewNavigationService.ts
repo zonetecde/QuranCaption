@@ -322,6 +322,8 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
  * @returns {Promise<void>} Résolution après suppression et navigation éventuelle.
  */
 export async function deleteCurrentBatchReviewProject(): Promise<void> {
+	if (globalState.shared.wbwEdit.requestClose && !(await globalState.shared.wbwEdit.requestClose()))
+		return;
 	const session = globalState.shared.batchReview;
 	const project = globalState.currentProject;
 	if (!isBatchReviewActive() || session.isNavigating || !project) return;

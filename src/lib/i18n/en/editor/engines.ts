@@ -23,6 +23,8 @@ export default {
 		cancelling: 'Stopping…',
 		acceptIssue: 'Accept “{issue}”',
 		advanced: 'Advanced options',
+		showAdvanced: 'Show advanced options',
+		hideAdvanced: 'Hide advanced options',
 		before: 'Leading margin (ms)',
 		after: 'Trailing margin (ms)',
 		align: 'Retime existing subtitles and keep translations',

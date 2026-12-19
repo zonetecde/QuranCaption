@@ -9,6 +9,8 @@
 <script lang="ts">
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { invoke } from '@tauri-apps/api/core';
+	import { fade } from 'svelte/transition';
+	import LL from '$lib/i18n/i18n-svelte';
 	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 	import { effectPreview } from '../tabs/styleEditor/effectPreview.svelte';
@@ -101,6 +103,8 @@
 	let error = $state('');
 	let mounted = false;
 	let ready = $state(false);
+	let loading = $state(false);
+	let starting = $state(false);
 	let revision = 0;
 	let page = $state<number>();
 	let submitted = '';
@@ -307,6 +311,12 @@
 	 * @returns {Promise<void>} Fin de mise à jour de l’état.
 	 */
 	function send(action: string, extra: object = {}): Promise<void> {
+		// La commande peut rester en file avant que le lecteur ne présente la première image.
+		if (action === 'load') loading = true;
+		if (action === 'toggle') starting = !starting && !status?.playing;
+		if (action === 'play') starting = true;
+		if (action === 'pause-at' || action === 'stop') starting = false;
+		if (action === 'stop') loading = false;
 		pending = pending.then(async () => {
 			try {
 				const response = await invoke<PreviewStatus>('native_preview', {
@@ -315,6 +325,7 @@
 				if (!mounted) return;
 				error = response.error;
 				if (error) {
+					loading = starting = false;
 					invalidateGeometry();
 					if (action === 'status' && globalState.currentProject && !hover)
 						globalState.getVideoPreviewState.isPlaying = response.playing;
@@ -336,6 +347,8 @@
 					status = response;
 					acceptFrame(response);
 					ready = true;
+					loading = false;
+					if (status.playing || !status.duration) starting = false;
 					if (!seeking && !hover && submittedHoverTime === undefined && status.duration) {
 						const position = timelineSecondsToMs(status.time);
 						globalState.getTimelineState.cursorPosition = position;
@@ -346,6 +359,7 @@
 				}
 			} catch (e) {
 				error = String(e);
+				loading = starting = false;
 				invalidateGeometry();
 			}
 		});
@@ -540,7 +554,22 @@
 </script>
 
 <span class="native" class:ready hidden></span>
-{#if error}<output>{formatTimelineError(error, $touchTimeline)}</output>{/if}
+{#if error}
+	<output>{formatTimelineError(error, $touchTimeline)}</output>
+{:else if loading || starting}
+	<div
+		class="pointer-events-none absolute inset-0 z-50 grid place-items-center"
+		role="status"
+		aria-label={$LL.common.loading()}
+		in:fade={{ delay: 200, duration: 100 }}
+	>
+		<div class="rounded-full bg-black/55 p-3">
+			<div
+				class="size-7 animate-spin rounded-full border-[3px] border-white/35 border-t-white"
+			></div>
+		</div>
+	</div>
+{/if}
 
 <style>
 	:global(body:has(#fullscreen-background):has(.native)) {

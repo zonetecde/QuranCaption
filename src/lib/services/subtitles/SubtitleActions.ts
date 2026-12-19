@@ -154,10 +154,11 @@ export function removeSubtitles(project: Project, target: Clip | 'selection'): v
  */
 export function subtitleOverwriteCount(): number {
 	if (globalState.currentProject?.kind !== 'recitation') return 0;
-	const start = globalState.getSubtitlesEditorState.markedSubtitleStart;
-	if (start === null) return 0;
 	const end = globalState.getTimelineState.cursorPosition;
 	const track = globalState.getRecitationTrack;
+	const marked = globalState.getSubtitlesEditorState.markedSubtitleStart;
+	const start = marked ?? track.getDefaultSubtitleStart(end);
+	if (marked === null && start === end) return 0;
 	return end > start
 		? track.getSubtitleOverlaps(start, end).length
 		: Number(!!track.getCurrentClip(start));

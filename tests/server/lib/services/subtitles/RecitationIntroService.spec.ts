@@ -29,6 +29,11 @@ import {
 	type IntroFormula
 } from '$lib/services/subtitles/RecitationIntroService';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import {
+	getAutoRealignStatus,
+	handleWordTimingHistory
+} from '$lib/services/segmentation/auto-realign.svelte';
 import { getTimelineClipLayout } from '$lib/core/timelineClipLayout';
 
 vi.mock('@tauri-apps/api/core', async (original) => ({
@@ -105,6 +110,24 @@ describe('recitation introduction', () => {
 		ProjectHistoryManager.clear();
 		vi.restoreAllMocks();
 		vi.clearAllMocks();
+	});
+
+	it('keeps existing word timings idle when the intro shifts audio and subtitles together', async () => {
+		const project = globalState.currentProject!;
+		const clip = globalState.getSubtitleTrack.clips[0] as SubtitleClip;
+		const words = clip.alignmentMetadata!.words;
+		const { history } = getProjectSession(project);
+		history.onChange = (event) => {
+			if (event) handleWordTimingHistory(project, event, true);
+		};
+		await prependRecitationIntro(project, options);
+		expect(clip.startTime).toBe(7252);
+		expect(clip.alignmentMetadata!.words).toEqual(words);
+		expect(getAutoRealignStatus(clip)).toBe('idle');
+		history.track('trim subtitle', () => clip.setEndTime(9000));
+		expect(getAutoRealignStatus(clip)).toBe('computing');
+		history.undo();
+		expect(getAutoRealignStatus(clip)).toBe('idle');
 	});
 
 	it('inserts both audios and translated subtitles, preserving source trims and relative word timings with one undo/redo', async () => {

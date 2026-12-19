@@ -18,7 +18,7 @@ import { shiftWord, relativeMs } from '$lib/core/time';
 import { downloadFileWithProgress } from '../media/DownloadWithProgress';
 import { ProjectService } from '../project/ProjectService';
 import { refreshSegmentationContextFromTrack } from '../segmentation/context';
-import { cancelWbwRealign } from '../segmentation/auto-realign.svelte';
+import { preserveShiftedWordTimings } from '../segmentation/auto-realign.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 
 export const INTRO_RECITERS = [
@@ -157,7 +157,6 @@ export async function prependRecitationIntro(
 	const offsetMs = startTime + paddingEndMs;
 	if (!Number.isSafeInteger(offsetMs)) throw new Error(copy.invalidSettings());
 	getProjectSession(project).history.track(copy.title(), () => {
-		cancelWbwRealign(subtitleTrack.clips.filter((clip) => clip instanceof SubtitleClip));
 		const visited = new Set<Style>();
 		for (const track of project.content.timeline.tracks) {
 			for (const clip of track.clips) {
@@ -182,6 +181,10 @@ export async function prependRecitationIntro(
 				}
 			}
 		}
+		preserveShiftedWordTimings(
+			project,
+			subtitleTrack.clips.filter((clip) => clip instanceof SubtitleClip)
+		);
 		for (const collection of project.content.videoStyle.styles) {
 			for (const category of collection.categories) {
 				for (const style of category.styles) shiftStyleTiming(style, offsetMs, visited);

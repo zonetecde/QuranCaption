@@ -95,6 +95,21 @@ export function handleWordTimingHistory(
 }
 
 /**
+ * Actualise la référence après un déplacement commun de l'audio et des sous-titres.
+ * @param {Project} project Projet en cours de modification.
+ * @param {SubtitleClip[]} clips Sous-titres déplacés avec leur audio.
+ * @returns {void} Conserve les repères relatifs sans relancer le calcul.
+ */
+export function preserveShiftedWordTimings(project: Project, clips: SubtitleClip[]): void {
+	cancelWbwRealign(clips);
+	const before = beforeEdit.get(project);
+	if (!before) return;
+	for (const clip of clips) {
+		if (before.has(clip)) before.set(clip, wordTimingKey(clip));
+	}
+}
+
+/**
  * Retourne le statut de re-alignement courant d'un clip.
  *
  * @param {SubtitleClip} clip Instance du clip.

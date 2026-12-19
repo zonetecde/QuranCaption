@@ -156,7 +156,7 @@
 
 <svelte:window onblur={clear} />
 <aside
-	class="library flex h-full min-h-0 flex-col bg-secondary text-primary border border-color rounded-lg overflow-hidden"
+	class="library flex h-full min-h-0 flex-col bg-secondary text-primary border border-color overflow-hidden"
 >
 	<div class="flex items-center px-3 gap-2 h-10 shrink-0">
 		{#if inspector.open === false}<StyleTarget {layer} />{:else}<span

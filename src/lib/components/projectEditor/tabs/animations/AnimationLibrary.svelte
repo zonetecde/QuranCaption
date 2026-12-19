@@ -186,7 +186,7 @@
 
 <svelte:window onblur={() => (effectPreview.value = undefined)} />
 <aside
-	class="library flex flex-col h-full min-h-0 overflow-hidden rounded-lg border border-color bg-secondary text-primary text-xs"
+	class="library flex flex-col h-full min-h-0 overflow-hidden border border-color bg-secondary text-primary text-xs"
 >
 	<header class="flex items-center px-3 gap-2 h-10 shrink-0">
 		{#if inspector.open === false}<StyleTarget {layer} />{:else}

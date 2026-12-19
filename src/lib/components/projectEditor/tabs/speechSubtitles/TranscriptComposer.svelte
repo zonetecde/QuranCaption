@@ -353,9 +353,7 @@
 
 	onMount(() => {
 		const { EDITING: keys, SUBTITLES_EDITOR: subtitles } = globalState.settings!.shortcuts;
-		const quick = globalState.shared.quickTimelineEditor;
 		const video = globalState.getVideoPreviewState;
-		const overlay = quick.active && (quick.mode === 'subtitle' || quick.mode === 'wbwTimestamp');
 		/** @returns {boolean} Le sélecteur de versets conserve ses propres commandes. */
 		const available = () => !document.querySelector('[data-quran-passage-selector]');
 		/** @returns {boolean} Le mot courant peut être déplacé ou horodaté. */
@@ -372,7 +370,7 @@
 				!event.target.closest('input, textarea, select, [contenteditable]'));
 		/** @returns {void} Rétablit la vitesse après relâchement ou perte du focus. */
 		const restoreSpeed = () => video.setTemporaryPlaybackSpeed(false);
-		const transport = { enabled: playback, overlay, allowInInput: true, priority: 10 };
+		const transport = { enabled: playback, allowInInput: true, priority: 10 };
 		return ShortcutService.registerShortcuts([
 			{
 				key: subtitles.EDIT_LAST_SUBTITLE,
@@ -405,7 +403,6 @@
 			},
 			{
 				key: keys.REMOVE_TRANSCRIPT,
-				overlay,
 				enabled: () =>
 					available() && Boolean(editedTranscript()) && !globalState.shared.wbwEdit.active,
 				onKeyDown: removeEditedTranscript
@@ -413,7 +410,6 @@
 			{
 				key: keys.SAVE_TRANSCRIPT,
 				allowOnButton: true,
-				overlay,
 				enabled: () =>
 					available() && Boolean(editedTranscript() || gap) && !globalState.shared.wbwEdit.active,
 				onKeyDown: () => void submitTranscript()
@@ -421,14 +417,12 @@
 			{
 				key: keys.WBW_STAMP,
 				allowOnButton: true,
-				overlay,
 				enabled: wbw,
 				priority: 20,
 				onKeyDown: stampManualWordByWordCurrentWordAtCursor
 			},
 			{
 				key: keys.WBW_PREVIOUS,
-				overlay,
 				enabled: wbw,
 				priority: 20,
 				repeat: true,
@@ -436,7 +430,6 @@
 			},
 			{
 				key: keys.WBW_NEXT,
-				overlay,
 				enabled: wbw,
 				priority: 20,
 				repeat: true,
@@ -470,7 +463,7 @@
 	});
 
 	onDestroy(() => {
-		if (globalState.shared.wbwEdit.active && !globalState.shared.quickTimelineEditor.active) {
+		if (globalState.shared.wbwEdit.active) {
 			exitManualWordByWordEdit();
 		}
 	});

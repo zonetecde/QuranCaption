@@ -284,7 +284,6 @@ describe('typed analytics workflow construction', () => {
 		AnalyticsService.trackQuranAuthFinished(auth, 'completed', 2);
 		AnalyticsService.trackQuranAuthDisconnected(3, 'user');
 		AnalyticsService.trackQuranBookmarkChanged('add', 'partial', 2, 1);
-		AnalyticsService.trackQuickTimelineEditorUsed('wbwTimestamp');
 
 		expect(track).toHaveBeenNthCalledWith(
 			2,
@@ -305,9 +304,6 @@ describe('typed analytics workflow construction', () => {
 			outcome: 'partial',
 			change_count: 2,
 			failed_count: 1
-		});
-		expect(track).toHaveBeenNthCalledWith(5, 'quick_timeline_editor_used', {
-			mode: 'wbwTimestamp'
 		});
 	});
 

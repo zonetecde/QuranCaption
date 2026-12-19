@@ -65,9 +65,6 @@ export default {
 				'Delete the subtitle being edited or the last one. In the style editor, delete the selection.',
 			SPLIT_SUBTITLE_EXACT:
 				'Split at the exact playhead time. In speech projects, keep the text on both sides.',
-			CLOSE: 'Return to the timeline without changing tabs.',
-			PREVIOUS: 'Open the previous subtitle in the same editing mode, outside word timing.',
-			NEXT: 'Open the next subtitle in the same editing mode, outside word timing.',
 			SELECT_ALL_SUBTITLES: 'Select all subtitles to change their style together.',
 			INSERT_BLESSING: 'Insert ﷺ at the text cursor or replace the selected text.',
 			SAVE_STYLE_PRESET: 'Confirm the current preset name and selection to save or export.',

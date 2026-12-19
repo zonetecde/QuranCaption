@@ -15,7 +15,6 @@ export default {
 		'نصيحة: اسحب مقطعًا صوتيًا فوق مقطع آخر في المخطط الزمني لدمجهما في طبقات وتشغيلهما في نفس الوقت.',
 	showWaveforms: 'إظهار الأشكال الموجية',
 	dragWordBoundary: 'اسحب حدود الكلمة',
-	closeQuickEditor: 'أغلق محرر الجدول الزمني السريع',
 	zoomOut: 'تصغير',
 	zoomIn: 'تكبير',
 	noSubtitlesInTimeline: 'لا ترجمات في الجدول الزمني',
@@ -26,7 +25,6 @@ export default {
 	moveTrackDown: 'نقل المسار إلى أسفل',
 	startTimeLabel: 'ابدأ',
 	endTimeLabel: 'نهاية',
-	quickTimelineEditor: 'محرر الجدول الزمني السريع',
 	mergeGroupArabic: 'النص الأصلي المدمج',
 	mergeGroupTranslation: 'الترجمة المدمجة',
 	mergeGroupBoth: 'فصل جميع المسارات هنا',
@@ -46,11 +44,9 @@ export default {
 	bookmarkContext: 'إشارة مرجعية',
 	editTranslationContext: 'تحرير الترجمة',
 	editWbwTimestampContext: 'تحرير الطابع الزمني WBW',
-	editWbwStyleContext: 'نمط Wbw/الترجمة',
 	connectQuranComFirst: 'قم بتوصيل موقع Quran.com أولا',
 	addVerseToCollection: 'أضف هذه الآية إلى مجموعة القرآن الكريم',
 	clickToGenerateWaveform: 'انقر لإنشاء شكل موجة (معطل افتراضيًا للصوت الطويل لتوفير الذاكرة)',
-	noTranslationEditionForClip: 'لا توجد نسخة ترجمة متاحة لهذا المقطع.',
 	touchTimeline: {
 		resourceLimit:
 			'لا يستطيع هذا الجهاز معالجة جميع الطبقات النشطة بهذه الدقة. قلّل عدد المقاطع المتزامنة أو اخفض دقة الفيديو.',

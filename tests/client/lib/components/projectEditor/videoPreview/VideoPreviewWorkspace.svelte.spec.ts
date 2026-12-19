@@ -399,7 +399,6 @@ test('updates mobile quick actions for the playhead, selection and track lock', 
 		expect(split.disabled).toBe(true);
 		view.cursorPosition = 1200;
 		await tick();
-		expect(dialog.querySelector('[data-command="EDIT_SUBTITLE_AT_CURSOR"]:disabled')).toBeTruthy();
 		expect(dialog.querySelector('[data-command="PREVIOUS_SUBTITLE"]:enabled')).toBeTruthy();
 	} finally {
 		await page.viewport(...initial);

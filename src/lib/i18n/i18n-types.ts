@@ -173,10 +173,6 @@ type RootTranslation = {
 		 */
 		dragWordBoundary: string;
 		/**
-		 * C​l​o​s​e​ ​q​u​i​c​k​ ​t​i​m​e​l​i​n​e​ ​e​d​i​t​o​r
-		 */
-		closeQuickEditor: string;
-		/**
 		 * Z​o​o​m​ ​o​u​t
 		 */
 		zoomOut: string;
@@ -216,10 +212,6 @@ type RootTranslation = {
 		 * E​n​d
 		 */
 		endTimeLabel: string;
-		/**
-		 * Q​u​i​c​k​ ​T​i​m​e​l​i​n​e​ ​E​d​i​t​o​r
-		 */
-		quickTimelineEditor: string;
 		/**
 		 * M​e​r​g​e​d​ ​s​o​u​r​c​e
 		 */
@@ -297,10 +289,6 @@ type RootTranslation = {
 		 */
 		editWbwTimestampContext: string;
 		/**
-		 * W​b​w​ ​S​t​y​l​e​/​T​r​a​n​s​l​a​t​i​o​n
-		 */
-		editWbwStyleContext: string;
-		/**
 		 * C​o​n​n​e​c​t​ ​Q​u​r​a​n​.​c​o​m​ ​f​i​r​s​t
 		 */
 		connectQuranComFirst: string;
@@ -312,10 +300,6 @@ type RootTranslation = {
 		 * C​l​i​c​k​ ​t​o​ ​g​e​n​e​r​a​t​e​ ​w​a​v​e​f​o​r​m​ ​(​d​i​s​a​b​l​e​d​ ​b​y​ ​d​e​f​a​u​l​t​ ​f​o​r​ ​l​o​n​g​ ​a​u​d​i​o​ ​t​o​ ​s​a​v​e​ ​m​e​m​o​r​y​)
 		 */
 		clickToGenerateWaveform: string;
-		/**
-		 * N​o​ ​t​r​a​n​s​l​a​t​i​o​n​ ​e​d​i​t​i​o​n​ ​i​s​ ​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​i​s​ ​c​l​i​p​.
-		 */
-		noTranslationEditionForClip: string;
 		touchTimeline: {
 			/**
 			 * T​h​i​s​ ​d​e​v​i​c​e​ ​c​a​n​n​o​t​ ​p​r​o​c​e​s​s​ ​a​l​l​ ​a​c​t​i​v​e​ ​l​a​y​e​r​s​ ​a​t​ ​t​h​i​s​ ​r​e​s​o​l​u​t​i​o​n​.​ ​R​e​d​u​c​e​ ​t​h​e​ ​n​u​m​b​e​r​ ​o​f​ ​o​v​e​r​l​a​p​p​i​n​g​ ​m​e​d​i​a​ ​c​l​i​p​s​ ​o​r​ ​l​o​w​e​r​ ​t​h​e​ ​v​i​d​e​o​ ​r​e​s​o​l​u​t​i​o​n​.
@@ -3345,10 +3329,6 @@ type RootTranslation = {
 			 */
 			manual: string;
 		};
-		/**
-		 * P​l​a​y​ ​t​h​e​ ​a​u​d​i​o​ ​u​s​i​n​g​ ​s​p​a​c​e​,​ ​a​n​d​ ​p​r​e​s​s​ ​e​n​t​e​r​ ​e​a​c​h​ ​t​i​m​e​ ​a​ ​w​o​r​d​ ​f​i​n​i​s​h​e​s​ ​b​e​i​n​g​ ​r​e​c​i​t​e​d​.​ ​G​o​ ​t​o​ ​t​h​e​ ​s​u​b​t​i​t​l​e​s​ ​e​d​i​t​o​r​ ​f​o​r​ ​m​o​r​e​ ​o​p​t​i​o​n​s​.
-		 */
-		wbwTimestampGuide: string;
 		/**
 		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​ ​i​s​|​s​u​b​t​i​t​l​e​s​ ​a​r​e​}​}​ ​m​i​s​s​i​n​g​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s​.
 		 * @param {number} count
@@ -7757,18 +7737,6 @@ type RootTranslation = {
 				 */
 				SPLIT_SUBTITLE_EXACT: string;
 				/**
-				 * R​e​t​u​r​n​ ​t​o​ ​t​h​e​ ​t​i​m​e​l​i​n​e​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​a​b​s​.
-				 */
-				CLOSE: string;
-				/**
-				 * O​p​e​n​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​s​u​b​t​i​t​l​e​ ​i​n​ ​t​h​e​ ​s​a​m​e​ ​e​d​i​t​i​n​g​ ​m​o​d​e​,​ ​o​u​t​s​i​d​e​ ​w​o​r​d​ ​t​i​m​i​n​g​.
-				 */
-				PREVIOUS: string;
-				/**
-				 * O​p​e​n​ ​t​h​e​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e​ ​i​n​ ​t​h​e​ ​s​a​m​e​ ​e​d​i​t​i​n​g​ ​m​o​d​e​,​ ​o​u​t​s​i​d​e​ ​w​o​r​d​ ​t​i​m​i​n​g​.
-				 */
-				NEXT: string;
-				/**
 				 * S​e​l​e​c​t​ ​a​l​l​ ​s​u​b​t​i​t​l​e​s​ ​t​o​ ​c​h​a​n​g​e​ ​t​h​e​i​r​ ​s​t​y​l​e​ ​t​o​g​e​t​h​e​r​.
 				 */
 				SELECT_ALL_SUBTITLES: string;
@@ -8092,22 +8060,6 @@ type RootTranslation = {
 			 */
 			EDIT_LAST_SUBTITLE: string;
 			/**
-			 * O​p​e​n​ ​S​u​b​t​i​t​l​e​ ​E​d​i​t​o​r​ ​a​t​ ​C​u​r​s​o​r
-			 */
-			EDIT_SUBTITLE_AT_CURSOR: string;
-			/**
-			 * O​p​e​n​ ​T​r​a​n​s​l​a​t​i​o​n​ ​E​d​i​t​o​r​ ​a​t​ ​C​u​r​s​o​r
-			 */
-			EDIT_TRANSLATION_AT_CURSOR: string;
-			/**
-			 * O​p​e​n​ ​W​B​W​ ​T​i​m​e​s​t​a​m​p​ ​E​d​i​t​o​r​ ​a​t​ ​C​u​r​s​o​r
-			 */
-			EDIT_WBW_TIMESTAMP_AT_CURSOR: string;
-			/**
-			 * O​p​e​n​ ​W​B​W​ ​S​t​y​l​e​/​T​r​a​n​s​l​a​t​i​o​n​ ​a​t​ ​C​u​r​s​o​r
-			 */
-			EDIT_WBW_STYLE_AT_CURSOR: string;
-			/**
 			 * S​t​a​r​t​ ​o​f​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e
 			 */
 			MARK_SUBTITLE_START: string;
@@ -8269,22 +8221,6 @@ type RootTranslation = {
 			 * E​d​i​t​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​u​n​d​e​r​ ​t​h​e​ ​c​u​r​s​o​r​,​ ​o​r​ ​t​h​e​ ​l​a​s​t​ ​o​n​e​ ​i​f​ ​n​o​n​e
 			 */
 			EDIT_LAST_SUBTITLE: string;
-			/**
-			 * O​p​e​n​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​e​d​i​t​o​r​ ​f​o​r​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​u​n​d​e​r​ ​t​h​e​ ​c​u​r​s​o​r
-			 */
-			EDIT_SUBTITLE_AT_CURSOR: string;
-			/**
-			 * O​p​e​n​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​e​d​i​t​o​r​ ​f​o​r​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​u​n​d​e​r​ ​t​h​e​ ​c​u​r​s​o​r
-			 */
-			EDIT_TRANSLATION_AT_CURSOR: string;
-			/**
-			 * O​p​e​n​ ​t​h​e​ ​W​B​W​ ​t​i​m​e​s​t​a​m​p​ ​e​d​i​t​o​r​ ​f​o​r​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​u​n​d​e​r​ ​t​h​e​ ​c​u​r​s​o​r
-			 */
-			EDIT_WBW_TIMESTAMP_AT_CURSOR: string;
-			/**
-			 * O​p​e​n​ ​W​B​W​ ​s​t​y​l​e​ ​a​n​d​ ​t​r​a​n​s​l​a​t​i​o​n​ ​e​d​i​t​i​n​g​ ​f​o​r​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​u​n​d​e​r​ ​t​h​e​ ​c​u​r​s​o​r
-			 */
-			EDIT_WBW_STYLE_AT_CURSOR: string;
 			/**
 			 * M​a​r​k​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​p​o​s​i​t​i​o​n​ ​a​s​ ​t​h​e​ ​s​t​a​r​t​ ​o​f​ ​t​h​e​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e
 			 */
@@ -15228,10 +15164,6 @@ export type TranslationFunctions = {
 		 */
 		dragWordBoundary: () => LocalizedString;
 		/**
-		 * Close quick timeline editor
-		 */
-		closeQuickEditor: () => LocalizedString;
-		/**
 		 * Zoom out
 		 */
 		zoomOut: () => LocalizedString;
@@ -15271,10 +15203,6 @@ export type TranslationFunctions = {
 		 * End
 		 */
 		endTimeLabel: () => LocalizedString;
-		/**
-		 * Quick Timeline Editor
-		 */
-		quickTimelineEditor: () => LocalizedString;
 		/**
 		 * Merged source
 		 */
@@ -15352,10 +15280,6 @@ export type TranslationFunctions = {
 		 */
 		editWbwTimestampContext: () => LocalizedString;
 		/**
-		 * Wbw Style/Translation
-		 */
-		editWbwStyleContext: () => LocalizedString;
-		/**
 		 * Connect Quran.com first
 		 */
 		connectQuranComFirst: () => LocalizedString;
@@ -15367,10 +15291,6 @@ export type TranslationFunctions = {
 		 * Click to generate waveform (disabled by default for long audio to save memory)
 		 */
 		clickToGenerateWaveform: () => LocalizedString;
-		/**
-		 * No translation edition is available for this clip.
-		 */
-		noTranslationEditionForClip: () => LocalizedString;
 		touchTimeline: {
 			/**
 			 * This device cannot process all active layers at this resolution. Reduce the number of overlapping media clips or lower the video resolution.
@@ -18338,10 +18258,6 @@ export type TranslationFunctions = {
 			 */
 			manual: () => LocalizedString;
 		};
-		/**
-		 * Play the audio using space, and press enter each time a word finishes being recited. Go to the subtitles editor for more options.
-		 */
-		wbwTimestampGuide: () => LocalizedString;
 		/**
 		 * {count} {{subtitle is|subtitles are}} missing word-by-word timestamps.
 		 */
@@ -22731,18 +22647,6 @@ export type TranslationFunctions = {
 				 */
 				SPLIT_SUBTITLE_EXACT: () => LocalizedString;
 				/**
-				 * Return to the timeline without changing tabs.
-				 */
-				CLOSE: () => LocalizedString;
-				/**
-				 * Open the previous subtitle in the same editing mode, outside word timing.
-				 */
-				PREVIOUS: () => LocalizedString;
-				/**
-				 * Open the next subtitle in the same editing mode, outside word timing.
-				 */
-				NEXT: () => LocalizedString;
-				/**
 				 * Select all subtitles to change their style together.
 				 */
 				SELECT_ALL_SUBTITLES: () => LocalizedString;
@@ -23066,22 +22970,6 @@ export type TranslationFunctions = {
 			 */
 			EDIT_LAST_SUBTITLE: () => LocalizedString;
 			/**
-			 * Open Subtitle Editor at Cursor
-			 */
-			EDIT_SUBTITLE_AT_CURSOR: () => LocalizedString;
-			/**
-			 * Open Translation Editor at Cursor
-			 */
-			EDIT_TRANSLATION_AT_CURSOR: () => LocalizedString;
-			/**
-			 * Open WBW Timestamp Editor at Cursor
-			 */
-			EDIT_WBW_TIMESTAMP_AT_CURSOR: () => LocalizedString;
-			/**
-			 * Open WBW Style/Translation at Cursor
-			 */
-			EDIT_WBW_STYLE_AT_CURSOR: () => LocalizedString;
-			/**
 			 * Start of next subtitle
 			 */
 			MARK_SUBTITLE_START: () => LocalizedString;
@@ -23243,22 +23131,6 @@ export type TranslationFunctions = {
 			 * Edit the subtitle under the cursor, or the last one if none
 			 */
 			EDIT_LAST_SUBTITLE: () => LocalizedString;
-			/**
-			 * Open the subtitle editor for the subtitle under the cursor
-			 */
-			EDIT_SUBTITLE_AT_CURSOR: () => LocalizedString;
-			/**
-			 * Open the translation editor for the subtitle under the cursor
-			 */
-			EDIT_TRANSLATION_AT_CURSOR: () => LocalizedString;
-			/**
-			 * Open the WBW timestamp editor for the subtitle under the cursor
-			 */
-			EDIT_WBW_TIMESTAMP_AT_CURSOR: () => LocalizedString;
-			/**
-			 * Open WBW style and translation editing for the subtitle under the cursor
-			 */
-			EDIT_WBW_STYLE_AT_CURSOR: () => LocalizedString;
 			/**
 			 * Mark the playhead position as the start of the next subtitle
 			 */

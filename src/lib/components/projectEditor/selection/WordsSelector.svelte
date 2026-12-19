@@ -177,7 +177,6 @@
 		state.startWordIndex = Math.min(state.startWordIndex, state.endWordIndex);
 	}
 
-	// Les boutons d'édition rapide et les raccourcis utilisent les mêmes commandes.
 	/** Sélectionne le verset chargé dans son intégralité. @returns {Promise<void>} Fin de la sélection. */
 	export async function selectAllWords(): Promise<void> {
 		const verse = await selectedVerse();
@@ -242,7 +241,6 @@
 	$effect(() => {
 		document.addEventListener('mouseup', handleGlobalWordMouseUp);
 		const { SUBTITLES_EDITOR, PREDEFINED_SUBTITLES, EDITING } = globalState.settings!.shortcuts;
-		const overlay = !!viewport.closest('[data-shortcut-overlay]');
 		const bindings: Parameters<typeof ShortcutService.registerShortcut>[0][] = [];
 		for (const [action, onKeyDown] of wordCommands) {
 			const move = action === 'SELECT_NEXT_WORD' || action === 'SELECT_PREVIOUS_WORD';
@@ -250,7 +248,6 @@
 				key: SUBTITLES_EDITOR[action],
 				allowOnButton: action === 'ADD_SUBTITLE' || action === 'MARK_SUBTITLE_START',
 				onKeyDown,
-				overlay,
 				enabled: () => !globalState.shared.wbwEdit.active || move || action === 'ADD_SUBTITLE',
 				repeat: move
 			});
@@ -259,33 +256,29 @@
 			bindings.push({
 				key: PREDEFINED_SUBTITLES[action],
 				onKeyDown,
-				overlay,
 				enabled: () => !globalState.shared.wbwEdit.active
 			});
 		}
 
-		// La timeline conserve le raccourci d'édition dans l'overlay rapide.
-		if (!overlay) {
-			bindings.push({
-				key: SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE,
-				onKeyDown: (event) => handleManualWordByWordEditShortcutKeyDown(event, wbwShortcutHandlers),
-				onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(wbwShortcutHandlers),
-				cancel: () => {
-					if (editShortcutLongPressTimer) clearTimeout(editShortcutLongPressTimer);
-					editShortcutLongPressTimer = null;
-				}
-			});
-			bindings.push({
-				key: EDITING.EXIT_SUBTITLE_EDITING,
-				enabled: () =>
-					Boolean(
-						globalState.shared.wbwEdit.active ||
-							subtitlesEditorState().editSubtitle ||
-							subtitlesEditorState().markedSubtitleStart !== null
-					),
-				onKeyDown: exitEditing
-			});
-		}
+		bindings.push({
+			key: SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE,
+			onKeyDown: (event) => handleManualWordByWordEditShortcutKeyDown(event, wbwShortcutHandlers),
+			onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(wbwShortcutHandlers),
+			cancel: () => {
+				if (editShortcutLongPressTimer) clearTimeout(editShortcutLongPressTimer);
+				editShortcutLongPressTimer = null;
+			}
+		});
+		bindings.push({
+			key: EDITING.EXIT_SUBTITLE_EDITING,
+			enabled: () =>
+				Boolean(
+					globalState.shared.wbwEdit.active ||
+						subtitlesEditorState().editSubtitle ||
+						subtitlesEditorState().markedSubtitleStart !== null
+				),
+			onKeyDown: exitEditing
+		});
 		const unregister = ShortcutService.registerShortcuts(bindings);
 		return () => {
 			document.removeEventListener('mouseup', handleGlobalWordMouseUp);
@@ -737,7 +730,6 @@
 						onmousedown={(event) => handleWordMouseDown(index, event)}
 						onmouseenter={() => handleWordMouseEnter(index)}
 						onclick={() => handleWordClick(index)}
-						data-timeline-menu={globalState.shared.quickTimelineEditor.active ? '' : undefined}
 						oncontextmenu={(event) => handleWordContextMenu(index, event)}
 						ondragstart={(event) => event.preventDefault()}
 					>

@@ -26,8 +26,6 @@ export default {
 		discard: 'Abandonner les timings mot à mot non enregistrés ?',
 		manual: 'Manuel'
 	},
-	wbwTimestampGuide:
-		'Lancez la lecture audio avec espace, et appuyez sur Entrée à chaque fois qu’un mot finit d’être récité. Allez dans l’éditeur de sous-titres pour plus d’options.',
 	wbwTimestampsMissing:
 		'Minutage mot à mot manquant pour {count} {{count:sous-titre|sous-titres}}.',
 	computeTimestamps: 'Calculer les horodatages',

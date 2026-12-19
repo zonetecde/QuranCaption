@@ -535,17 +535,6 @@ export class AnalyticsService {
 	}
 
 	/**
-	 * Tracks a quick timeline editor session opening.
-	 * @param {'translation' | 'wbw' | 'subtitle' | 'wbwTimestamp'} mode Stable editor mode.
-	 * @returns {void}
-	 */
-	static trackQuickTimelineEditorUsed(
-		mode: 'translation' | 'wbw' | 'subtitle' | 'wbwTimestamp'
-	): void {
-		this.track('quick_timeline_editor_used', { mode });
-	}
-
-	/**
 	 * Tracks media successfully added to a project.
 	 * @param {string} source Stable media source.
 	 * @param {string} mediaType Stable media type.

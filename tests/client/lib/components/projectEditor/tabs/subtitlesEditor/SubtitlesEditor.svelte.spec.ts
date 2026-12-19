@@ -8,7 +8,6 @@ import '../../../../../../../src/app.css';
 
 import SubtitlesList from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesList.svelte';
 import SubtitlesWorkspace from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesWorkspace.svelte';
-import QuickTimelineEditorOverlay from '$lib/components/projectEditor/timeline/QuickTimelineEditorOverlay.svelte';
 
 import { Quran } from '$lib/classes/quran/Quran';
 import { ProjectEditorTabs } from '$lib/classes/enums';
@@ -308,17 +307,10 @@ describe('Subtitles editor workflow', () => {
 		);
 	});
 
-	test('Enter still applies a subtitle edit after closing the quick timeline editor', async () => {
+	test('Enter applies a subtitle edit in the workspace', async () => {
 		const { workspace, clips, spies } = createRenderedFixture(1, 1);
 		globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
 		await waitForEditorReady(workspace, 1);
-
-		globalState.openQuickTimelineEditor(clips[0].id, 'subtitle');
-		const overlay = render(QuickTimelineEditorOverlay);
-		await tick();
-		globalState.closeQuickTimelineEditor();
-		overlay.unmount();
-		await tick();
 
 		globalState.getSubtitlesEditorState.editSubtitle = clips[0];
 		await tick();

@@ -25,8 +25,6 @@ export default {
 		discard: 'Discard unsaved word timings?',
 		manual: 'Manual'
 	},
-	wbwTimestampGuide:
-		'Play the audio using space, and press enter each time a word finishes being recited. Go to the subtitles editor for more options.',
 	wbwTimestampsMissing:
 		'{count:number} {{count:subtitle is|subtitles are}} missing word-by-word timestamps.',
 	computeTimestamps: 'Compute timestamps',

@@ -46,10 +46,6 @@ export default {
 		ADD_SUBTITLE: 'Ajouter un sous-titre',
 		REMOVE_LAST_SUBTITLE: 'Supprimer le dernier sous-titre',
 		EDIT_LAST_SUBTITLE: 'Modifier le sous-titre au curseur',
-		EDIT_SUBTITLE_AT_CURSOR: 'Ouvrir l’éditeur de sous-titre au curseur',
-		EDIT_TRANSLATION_AT_CURSOR: 'Ouvrir l’éditeur de traduction au curseur',
-		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Ouvrir l’éditeur de timestamps WBW au curseur',
-		EDIT_WBW_STYLE_AT_CURSOR: 'Ouvrir le style/traduction WBW au curseur',
 		MARK_SUBTITLE_START: 'Début du prochain sous-titre',
 		SET_LAST_SUBTITLE_END: 'Définir la fin du sous-titre',
 		SET_LAST_SUBTITLE_START: 'Définir le début du sous-titre',
@@ -92,12 +88,6 @@ export default {
 		ADD_SUBTITLE: 'Créer un sous-titre avec les mots sélectionnés',
 		REMOVE_LAST_SUBTITLE: 'Supprimer le sous-titre le plus récent',
 		EDIT_LAST_SUBTITLE: 'Modifier le sous-titre sous le curseur, ou le dernier si aucun',
-		EDIT_SUBTITLE_AT_CURSOR: 'Ouvrir l’éditeur pour le sous-titre sous le curseur',
-		EDIT_TRANSLATION_AT_CURSOR: 'Ouvrir l’éditeur de traduction du sous-titre sous le curseur',
-		EDIT_WBW_TIMESTAMP_AT_CURSOR:
-			'Ouvrir l’éditeur de timestamps WBW du sous-titre sous le curseur',
-		EDIT_WBW_STYLE_AT_CURSOR:
-			'Ouvrir l’édition du style et de la traduction WBW du sous-titre sous le curseur',
 		MARK_SUBTITLE_START: 'Marquer la position du curseur comme début du prochain sous-titre',
 		SET_LAST_SUBTITLE_END:
 			"Définir l'heure de fin du sous-titre à la position du curseur et ajuster le début du sous-titre suivant",

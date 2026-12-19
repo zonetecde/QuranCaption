@@ -10,7 +10,7 @@
 	import { tick } from 'svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		computeWbwTimestampsForClips,
 		isWbwTimestampClip
@@ -18,10 +18,7 @@
 	import type { Track, SubtitleTrack } from '$lib/classes/timeline/tracks';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-	import {
-		SubtitleClip,
-		type PredefinedSubtitleClip
-	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	let {
 		clip,
 		track,
@@ -35,7 +32,7 @@
 		track: Track;
 		layer: string;
 		joined: boolean;
-		openTranslation?: (id: number, mode?: 'translation' | 'wbw') => void;
+		openTranslation?: (id: number) => void;
 		editSubtitle: () => void;
 		editStyle: () => void;
 	} = $props();
@@ -63,29 +60,6 @@
 	}
 
 	/**
-	 * Ouvre l'éditeur rapide superposé à la timeline pour le clip courant.
-	 * @param {QuickTimelineEditorMode} mode Mode d'ouverture demandé.
-	 * @returns {Promise<void>}
-	 */
-	async function openQuickTimelineEditorFromContextMenu(
-		mode: QuickTimelineEditorMode
-	): Promise<void> {
-		if (!isTimedSubtitle(clip)) return;
-
-		await tick();
-
-		globalState.openQuickTimelineEditor(clip.id, mode);
-	}
-
-	/**
-	 * Ouvre l'editeur rapide de timestamps WBW sur le clip courant.
-	 * @returns {Promise<void>}
-	 */
-	async function editWbwTimestampFromContextMenu(): Promise<void> {
-		await openQuickTimelineEditorFromContextMenu('wbwTimestamp');
-	}
-
-	/**
 	 * Calcule à la demande les timestamps WBW pour ce seul sous-titre via l'API du Universal Aligner.
 	 * @returns {Promise<void>}
 	 */
@@ -110,14 +84,6 @@
 			console.error('[WBW] Failed to generate timestamps for clip:', error);
 			toast.error($LL.editor.failedToComputeWbwTimestamps(), { id: loadingToast });
 		}
-	}
-
-	/**
-	 * Ouvre l'editeur rapide de sous-titre sur le clip courant.
-	 * @returns {Promise<void>}
-	 */
-	async function editSubtitleFromQuickEditorContextMenu(): Promise<void> {
-		await openQuickTimelineEditorFromContextMenu('subtitle');
 	}
 
 	/** @returns {Promise<void>} Ajoute le verset à la collection. */
@@ -156,31 +122,16 @@
 	}
 	const keys = $derived(globalState.settings?.shortcuts.SUBTITLES_EDITOR);
 	const tab = $derived(globalState.currentProject!.projectEditorState.currentTab);
-	const quickEdit = $derived(tab === ProjectEditorTabs.Translations ? undefined : keys);
 </script>
 
 {#if openTranslation}
 	<div class="scope" dir="auto">{name}</div>
-	<Item
-		shortcut={clip.type === 'Subtitle' ? quickEdit?.EDIT_TRANSLATION_AT_CURSOR?.keys : undefined}
-		onclick={() => openTranslation?.(clip.id)}
-	>
-		<div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">translate</span
-			>{$LL.editor.editTranslationContext()}
-		</div>
-	</Item>
-	{#if clip.type === 'Subtitle'}
-		<Item
-			shortcut={quickEdit?.EDIT_WBW_STYLE_AT_CURSOR?.keys}
-			onclick={() => openTranslation?.(clip.id, 'wbw')}
-		>
+	{#if clip instanceof PredefinedSubtitleClip}<Item onclick={() => openTranslation?.(clip.id)}>
 			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">format_color_text</span
-				>{$LL.editor.editWbwStyleContext()}
+				<span class="material-icons-outlined text-sm mr-1">translate</span
+				>{$LL.editor.editTranslationContext()}
 			</div>
-		</Item>
-	{/if}
+		</Item>{/if}
 {/if}
 {#if joined}
 	<Item onclick={unmergeVisualGroupFromContextMenu}
@@ -244,30 +195,6 @@
 		><div class="btn-icon">
 			<span class="material-icons-outlined text-sm mr-1">auto_awesome</span
 			>{$LL.settings.shortcutAction.REFETCH_WBW_TIMESTAMPS()}
-		</div></Item
-	>
-{/if}
-{#if !openTranslation && clip.type === 'Subtitle'}
-	<hr />
-	<Item
-		shortcut={[
-			...(quickEdit?.EDIT_SUBTITLE_AT_CURSOR?.keys ?? []),
-			...(tab === ProjectEditorTabs.SubtitlesEditor
-				? []
-				: (quickEdit?.EDIT_LAST_SUBTITLE?.keys ?? []))
-		]}
-		onclick={editSubtitleFromQuickEditorContextMenu}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">subtitles</span
-			>{$LL.editor.editSubtitleContext()}
-		</div></Item
-	>
-	<Item
-		shortcut={quickEdit?.EDIT_WBW_TIMESTAMP_AT_CURSOR?.keys}
-		onclick={editWbwTimestampFromContextMenu}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">timeline</span
-			>{$LL.editor.editWbwTimestampContext()}
 		</div></Item
 	>
 {/if}

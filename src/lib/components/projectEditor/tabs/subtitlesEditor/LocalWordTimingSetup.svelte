@@ -69,7 +69,7 @@
 	aria-modal="true"
 	onkeydown={closeOnEscape}
 	aria-label={$localTimingLabels.localTimingTitle()}
-	class="setup flex max-h-[90dvh] w-[500px] max-w-[94vw] flex-col overflow-hidden rounded-2xl border border-color bg-secondary text-sm shadow-2xl shadow-black"
+	class="setup flex max-h-[90dvh] w-[500px] max-w-[94vw] flex-col overflow-hidden rounded-2xl border border-color bg-secondary text-sm shadow-2xl shadow-black outline-none"
 >
 	<header
 		class="flex shrink-0 items-center gap-3 border-b border-color bg-gradient-to-r from-accent to-bg-accent px-4 py-3 sm:px-6 sm:py-4"

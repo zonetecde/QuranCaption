@@ -46,10 +46,6 @@ export default {
 		ADD_SUBTITLE: 'Add Subtitle',
 		REMOVE_LAST_SUBTITLE: 'Remove Last Subtitle',
 		EDIT_LAST_SUBTITLE: 'Edit Subtitle at Cursor',
-		EDIT_SUBTITLE_AT_CURSOR: 'Open Subtitle Editor at Cursor',
-		EDIT_TRANSLATION_AT_CURSOR: 'Open Translation Editor at Cursor',
-		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Open WBW Timestamp Editor at Cursor',
-		EDIT_WBW_STYLE_AT_CURSOR: 'Open WBW Style/Translation at Cursor',
 		MARK_SUBTITLE_START: 'Start of next subtitle',
 		SET_LAST_SUBTITLE_END: 'Set Subtitle End Time',
 		SET_LAST_SUBTITLE_START: 'Set Subtitle Start Time',
@@ -93,11 +89,6 @@ export default {
 		ADD_SUBTITLE: 'Create a subtitle with selected words',
 		REMOVE_LAST_SUBTITLE: 'Delete the most recent subtitle',
 		EDIT_LAST_SUBTITLE: 'Edit the subtitle under the cursor, or the last one if none',
-		EDIT_SUBTITLE_AT_CURSOR: 'Open the subtitle editor for the subtitle under the cursor',
-		EDIT_TRANSLATION_AT_CURSOR: 'Open the translation editor for the subtitle under the cursor',
-		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Open the WBW timestamp editor for the subtitle under the cursor',
-		EDIT_WBW_STYLE_AT_CURSOR:
-			'Open WBW style and translation editing for the subtitle under the cursor',
 		MARK_SUBTITLE_START: 'Mark the playhead position as the start of the next subtitle',
 		SET_LAST_SUBTITLE_END:
 			'Set end time of subtitle at cursor position and adjust next subtitle start',

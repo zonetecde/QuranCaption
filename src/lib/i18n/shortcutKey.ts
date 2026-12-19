@@ -21,8 +21,6 @@ export function categoryLabel(id: string): string {
 			return t.batch.project();
 		case 'MONTAGE':
 			return t.editor.videoEditor();
-		case 'QUICK':
-			return t.editor.quickTimelineEditor();
 		case 'EDITING':
 			return shortcutText('editing');
 		case 'BATCH':
@@ -37,11 +35,10 @@ export function contextLabel(id: string): string {
 	const t = get(LL);
 	const video = t.editor.videoEditor();
 	const subtitles = categoryLabel('SUBTITLES_EDITOR');
-	const quick = t.editor.quickTimelineEditor();
 	const style = t.style.styleEditor();
 	const timeline = [video, subtitles, style, t.editor.export()].join(' / ');
-	const recitation = subtitles + ' / ' + quick + ' · ' + t.home.recitation();
-	const speech = subtitles + ' / ' + quick + ' · ' + t.home.speech();
+	const recitation = subtitles + ' · ' + t.home.recitation();
+	const speech = subtitles + ' · ' + t.home.speech();
 	if (id === 'SETTINGS') return shortcutText('mainWindow');
 	if (id === 'REMOVE_LAST_SUBTITLE') return recitation + ' · ' + style;
 	if (id === 'FRAME_BACKWARD' || id === 'FRAME_FORWARD' || id === 'FRAME_BY_FRAME_SCROLL')
@@ -63,14 +60,12 @@ export function contextLabel(id: string): string {
 			return [video, style, t.editor.export()].join(' / ');
 		case 'subtitles':
 			return id === 'MARK_SUBTITLE_START'
-				? subtitles + ' / ' + quick + ' (' + t.home.recitation() + ')'
+				? subtitles + ' (' + t.home.recitation() + ')'
 				: subtitles;
 		case 'recitation':
 			return recitation;
 		case 'quranTimeline':
 			return timeline + ' · ' + t.home.recitation();
-		case 'quick':
-			return quick;
 		case 'wheel':
 			return categoryLabel('TIMELINE') + ' · ' + timeline;
 		case 'video':
@@ -98,7 +93,7 @@ export function contextLabel(id: string): string {
 		case 'speechEdit':
 			return speech + ' · ' + t.editor.editingTranscript();
 		case 'speechTranslation':
-			return t.editor.translations() + ' / ' + quick + ' · ' + t.home.speech();
+			return t.editor.translations() + ' · ' + t.home.speech();
 		case 'wbw':
 			return speech + ' · ' + t.editor.wordByWordEdit();
 		case 'selection':
@@ -126,8 +121,6 @@ const timelineLabels = {
 	RENAME_TRACK: 'rename',
 	REMOVE_TRACK: 'deleteTrack',
 	HIDE_TRACK: 'hide',
-	PREVIOUS: 'previousSubtitle',
-	NEXT: 'nextSubtitle',
 	SPLIT_SUBTITLE_EXACT: 'exactSplit',
 	WBW_STAMP: 'stampWord'
 } as const;
@@ -142,7 +135,6 @@ const editorLabels = {
 	SPLIT_SELECTION: 'splitAtCursor',
 	TRACK_UP: 'moveTrackUp',
 	TRACK_DOWN: 'moveTrackDown',
-	CLOSE: 'closeQuickEditor',
 	SAVE_TRANSCRIPT: 'saveTranscriptShortcut',
 	TRANSCRIPT_NEW_LINE: 'newLineShortcut',
 	REMOVE_TRANSCRIPT: 'removeSubtitleContext',

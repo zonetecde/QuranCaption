@@ -26,8 +26,6 @@ export default {
 		discard: 'Buang waktu kata yang belum disimpan?',
 		manual: 'Manual'
 	},
-	wbwTimestampGuide:
-		'Putar audio dengan tombol Spasi dan tekan Enter setiap kali satu kata selesai dibaca. Buka editor takarir untuk opsi lainnya.',
 	wbwTimestampsMissing: '{count} takarir kehilangan timestamp kata demi kata.',
 	computeTimestamps: 'Hitung timestamp',
 	wbwTimestampsComputed: 'Penanda waktu per kata dihitung untuk {enriched} dari {total} takarir.',

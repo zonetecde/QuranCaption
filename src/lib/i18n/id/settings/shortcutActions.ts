@@ -46,10 +46,6 @@ export default {
 		ADD_SUBTITLE: 'Tambah Takarir',
 		REMOVE_LAST_SUBTITLE: 'Hapus Takarir Terakhir',
 		EDIT_LAST_SUBTITLE: 'Edit Takarir di Kursor',
-		EDIT_SUBTITLE_AT_CURSOR: 'Buka Editor Takarir di Kursor',
-		EDIT_TRANSLATION_AT_CURSOR: 'Buka Editor Terjemahan di Kursor',
-		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Buka Editor Waktu WBW di Kursor',
-		EDIT_WBW_STYLE_AT_CURSOR: 'Buka Gaya/Terjemahan WBW di Kursor',
 		MARK_SUBTITLE_START: 'Awal takarir berikutnya',
 		SET_LAST_SUBTITLE_END: 'Atur Waktu Akhir Takarir',
 		SET_LAST_SUBTITLE_START: 'Atur Waktu Awal Takarir',
@@ -92,11 +88,6 @@ export default {
 		ADD_SUBTITLE: 'Buat takarir dengan kata yang dipilih',
 		REMOVE_LAST_SUBTITLE: 'Hapus takarir yang paling baru',
 		EDIT_LAST_SUBTITLE: 'Edit takarir di bawah kursor, atau takarir terakhir jika tidak ada',
-		EDIT_SUBTITLE_AT_CURSOR: 'Buka editor untuk takarir di bawah kursor',
-		EDIT_TRANSLATION_AT_CURSOR: 'Buka editor terjemahan untuk takarir di bawah kursor',
-		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Buka editor waktu WBW untuk takarir di bawah kursor',
-		EDIT_WBW_STYLE_AT_CURSOR:
-			'Buka pengeditan gaya dan terjemahan WBW untuk takarir di bawah kursor',
 		MARK_SUBTITLE_START: 'Tandai posisi pemutaran sebagai awal takarir berikutnya',
 		SET_LAST_SUBTITLE_END:
 			'Atur waktu akhir takarir pada posisi kursor dan sesuaikan awal takarir berikutnya',

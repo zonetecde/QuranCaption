@@ -72,7 +72,7 @@ export function timelineGestures(
 			const { tracks, view, header } = read();
 			if (!tracks || !(event.target instanceof Element)) return;
 			if (event.target.closest('.timeline-toolbar, [role=dialog]')) return;
-			if (event.touches.length === 2 && !event.target.closest('[data-quick-editor]')) {
+			if (event.touches.length === 2) {
 				event.preventDefault();
 				const { distance, offset } = measure(event.touches, tracks, header);
 				pinch = {

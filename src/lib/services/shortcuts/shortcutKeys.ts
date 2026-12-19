@@ -95,11 +95,7 @@ const catalog = {
 		SET_END_TO_PREVIOUS: ['recitation', 'x'],
 		ADD_SUBTITLE: ['recitation', 'enter'],
 		REMOVE_LAST_SUBTITLE: ['subtitles', 'backspace'],
-		EDIT_LAST_SUBTITLE: ['timeline', 'e'],
-		EDIT_SUBTITLE_AT_CURSOR: ['timeline'],
-		EDIT_TRANSLATION_AT_CURSOR: ['timeline'],
-		EDIT_WBW_TIMESTAMP_AT_CURSOR: ['timeline'],
-		EDIT_WBW_STYLE_AT_CURSOR: ['timeline'],
+		EDIT_LAST_SUBTITLE: ['subtitles', 'e'],
 		MARK_SUBTITLE_START: ['subtitles', 's'],
 		SET_LAST_SUBTITLE_END: ['timeline', 'm'],
 		SET_LAST_SUBTITLE_START: ['timeline', 'n'],
@@ -119,11 +115,6 @@ const catalog = {
 		ADD_TAHMEED: ['recitation'],
 		ADD_TASLEEM: ['recitation'],
 		ADD_SADAQA: ['recitation']
-	},
-	QUICK: {
-		CLOSE: ['quick', 'escape'],
-		PREVIOUS: ['quick', 'arrowleft'],
-		NEXT: ['quick', 'arrowright']
 	},
 	EDITING: {
 		SELECT_ALL_SUBTITLES: ['style', 'ctrl+a'],
@@ -168,7 +159,6 @@ export function isWheelAction(id: string): boolean {
 }
 
 // Un mode représente des commandes pouvant recevoir le même événement avant arbitrage.
-// L’éditeur rapide masque les commandes de fond, sauf le calage en mode horodatage.
 const timelineModes = [
 	'video',
 	'style',
@@ -178,9 +168,7 @@ const timelineModes = [
 	'speechEdit',
 	'speechWbw'
 ];
-const speechModes = ['speech', 'speechEdit', 'speechWbw', 'quickSpeech', 'quickSpeechWbw'];
-const quickModes = ['quickRecitation', 'quickSpeech'];
-const timestampModes = ['quickRecitationWbw', 'quickSpeechWbw'];
+const speechModes = ['speech', 'speechEdit', 'speechWbw'];
 const modes: Record<Context, string[]> = {
 	project: timelineModes,
 	searchPanel: [...timelineModes, 'transcriptInput'],
@@ -202,38 +190,24 @@ const modes: Record<Context, string[]> = {
 	wheel: ['wheel'],
 	quranTimeline: ['video', 'style', 'export', 'recitation'],
 	subtitles: ['recitation', 'speech', 'speechEdit', 'speechWbw', 'transcriptInput'],
-	recitation: ['recitation', 'quickRecitation'],
-	speech: [...speechModes, 'transcriptInput', 'quickInput'],
-	speechEdit: ['speechEdit', 'quickSpeech'],
+	recitation: ['recitation'],
+	speech: [...speechModes, 'transcriptInput'],
+	speechEdit: ['speechEdit'],
 	speechTranslation: ['translationInput'],
-	wbw: ['speechWbw', 'quickSpeechWbw'],
-	quick: quickModes
+	wbw: ['speechWbw']
 };
 
 /** @param {string} id Commande. @returns {string[]} Modes autorisés par les gardes propres à la commande. */
 function activeModes(id: string): string[] {
 	switch (id) {
 		case 'REMOVE_LAST_SUBTITLE':
-			return ['recitation', 'quickRecitation', 'style'];
+			return ['recitation', 'style'];
 		case 'MARK_SUBTITLE_START':
-			return ['recitation', 'quickRecitation', 'speech'];
-		case 'SELECT_NEXT_WORD':
-		case 'SELECT_PREVIOUS_WORD':
-		case 'ADD_SUBTITLE':
-			return ['recitation', 'quickRecitation', 'quickRecitationWbw'];
+			return ['recitation', 'speech'];
 		case 'SAVE_TRANSCRIPT':
-			return ['speech', 'speechEdit', 'quickSpeech', 'transcriptInput', 'quickInput'];
+			return ['speech', 'speechEdit', 'transcriptInput'];
 		case 'TRANSCRIPT_NEW_LINE':
-			return ['transcriptInput', 'quickInput'];
-		case 'CLOSE':
-			return [...quickModes, ...timestampModes, 'quickInput'];
-		case 'FRAME_FORWARD':
-		case 'FRAME_BACKWARD':
-		case 'SET_LAST_SUBTITLE_START':
-		case 'SET_LAST_SUBTITLE_END':
-		case 'SET_LAST_SUBTITLE_START_TRANSFER':
-		case 'SET_LAST_SUBTITLE_END_TRANSFER':
-			return [...timelineModes, ...timestampModes];
+			return ['transcriptInput'];
 		default:
 			return modes[shortcutContext(id)];
 	}
@@ -262,7 +236,6 @@ const priorities: Partial<Record<Context, number>> = {
 
 /** @param {string} id Commande enregistrée. @returns {number} Priorité commune au routage et aux paramètres. */
 export function shortcutPriority(id: string): number {
-	if (id === 'CLOSE') return 30;
 	return priorities[shortcutContext(id)] ?? 0;
 }
 

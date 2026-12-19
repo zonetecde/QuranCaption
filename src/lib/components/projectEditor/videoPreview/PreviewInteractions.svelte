@@ -225,8 +225,8 @@
 		if (drag && e.altKey && selection && candidates.includes(selection)) return selection;
 		return candidates[0];
 	}
-	/** @param {string} id Calque. @param {PreviewFrame} source Image double-cliquée. @returns {void} */
-	function open(id: string, source: PreviewFrame): void {
+	/** @param {string} id Calque. @returns {void} */
+	function open(id: string): void {
 		if (!project) return;
 		if (
 			id.startsWith('track:') ||
@@ -235,15 +235,8 @@
 			runLayerAction(project, id, 'LAYER_REVEAL');
 			return;
 		}
-		if (!subtitles.has(id)) {
-			if (['surah-name', 'reciter-name', 'verse-number'].includes(id))
-				highlightCategory(project, 'global', id);
-			return;
-		}
-		const arabic = id === 'arabic';
-		const clip = globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(source.sampleUs / 1000);
-		highlightCategory(project, arabic ? 'arabic' : 'translation', arabic ? 'general' : id);
-		if (clip) globalState.openQuickTimelineEditor(clip.id, arabic ? 'subtitle' : 'translation');
+		if (['surah-name', 'reciter-name', 'verse-number'].includes(id))
+			highlightCategory(project, 'global', id);
 	}
 	/** @param {MouseEvent} e Clic droit ou appui long. @param {string} id Calque. @returns {void} */
 	function menu(e: MouseEvent, id: string): void {
@@ -339,7 +332,7 @@
 			) {
 				lastTap = undefined;
 				suppressTouchClick = true;
-				open(id, source);
+				open(id);
 			} else lastTap = { event, id };
 		}
 	}
@@ -402,7 +395,7 @@
 	}}
 	ondblclick={(e) => {
 		const id = hit(e);
-		if (id && frame) open(id, frame);
+		if (id && frame) open(id);
 	}}
 	oncontextmenu={(e) => {
 		if (e instanceof PointerEvent && e.pointerType === 'touch') {

@@ -7,7 +7,7 @@
 	} from '$lib/editor/selection/textSelection.svelte';
 	import TrackView from './track/Track.svelte';
 	import SubtitleClipView from './track/SubtitleClip.svelte';
-	import type { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { selectTimelineClip } from './timelineAssetClipboard.svelte';
 	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
 	import { translationTracks, type TranslationSource } from '$lib/core/tracks';
@@ -35,7 +35,7 @@
 		replaced?: ReadonlySet<number>;
 		projected?: readonly TimelinePlacement[];
 		selected: boolean;
-		open: (id: number, mode?: 'translation' | 'wbw') => void;
+		open: (id: number) => void;
 	} = $props();
 	const zoom = $derived(globalState.getTimelineState.zoom);
 	const catalog = $derived(globalState.currentProject!.content.projectTranslation);
@@ -89,11 +89,15 @@
 					style:width={timeToPixels(source.endTime - source.startTime, zoom) + 'px'}
 					ondblclick={(event) => {
 						if (event.target instanceof Element && event.target.closest('.timeline-grip')) return;
-						if (video) open(source.id);
+						if (video && source instanceof PredefinedSubtitleClip) open(source.id);
 					}}
 					onclick={(event) => {
 						if (event.target instanceof Element && event.target.closest('.timeline-grip')) return;
-						if (video && !(event instanceof PointerEvent && event.pointerType === 'touch')) {
+						if (
+							video &&
+							(!(source instanceof PredefinedSubtitleClip) ||
+								!(event instanceof PointerEvent && event.pointerType === 'touch'))
+						) {
 							selectTimelineClip(track, source.id, event.ctrlKey || event.metaKey);
 							if (timelineAssetSelection.current?.trackType === track.type)
 								textSelection(project).layer = edition.name;

@@ -15,7 +15,6 @@ export default {
 		'Tips: seret satu klip audio ke atas klip lain di linimasa untuk menumpuk dan memutar keduanya secara bersamaan.',
 	showWaveforms: 'Tampilkan bentuk gelombang',
 	dragWordBoundary: 'Geser batas kata',
-	closeQuickEditor: 'Tutup editor cepat linimasa',
 	zoomOut: 'Perkecil',
 	zoomIn: 'Perbesar',
 	noSubtitlesInTimeline: 'Tidak ada takarir di linimasa',
@@ -26,7 +25,6 @@ export default {
 	moveTrackDown: 'Pindahkan trek ke bawah',
 	startTimeLabel: 'Mulai',
 	endTimeLabel: 'Akhir',
-	quickTimelineEditor: 'Editor cepat linimasa',
 	mergeGroupArabic: 'Sumber yang digabung',
 	mergeGroupTranslation: 'Terjemahan yang digabung',
 	mergeGroupBoth: 'Pisahkan semua trek di sini',
@@ -46,12 +44,10 @@ export default {
 	bookmarkContext: 'Penanda',
 	editTranslationContext: 'Edit terjemahan',
 	editWbwTimestampContext: 'Edit penanda waktu per kata',
-	editWbwStyleContext: 'Gaya/terjemahan per kata',
 	connectQuranComFirst: 'Hubungkan ke Quran.com terlebih dahulu',
 	addVerseToCollection: 'Tambahkan ayat ini ke koleksi Quran.com',
 	clickToGenerateWaveform:
 		'Klik untuk membuat bentuk gelombang (secara bawaan dinonaktifkan untuk audio panjang guna menghemat memori)',
-	noTranslationEditionForClip: 'Tidak ada edisi terjemahan untuk klip ini.',
 	touchTimeline: {
 		resourceLimit:
 			'Perangkat ini tidak dapat memproses semua lapisan aktif pada resolusi ini. Kurangi jumlah klip yang diputar bersamaan atau turunkan resolusi video.',

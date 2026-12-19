@@ -15,7 +15,6 @@ export default {
 		'Tip: Drag one audio clip over another in the timeline to layer them and play both at the same time.',
 	showWaveforms: 'Show waveforms',
 	dragWordBoundary: 'Drag word boundary',
-	closeQuickEditor: 'Close quick timeline editor',
 	zoomOut: 'Zoom out',
 	zoomIn: 'Zoom in',
 	noSubtitlesInTimeline: 'No subtitles in timeline',
@@ -26,7 +25,6 @@ export default {
 	moveTrackDown: 'Move track down',
 	startTimeLabel: 'Start',
 	endTimeLabel: 'End',
-	quickTimelineEditor: 'Quick Timeline Editor',
 	mergeGroupArabic: 'Merged source',
 	mergeGroupTranslation: 'Merged translation',
 	mergeGroupBoth: 'Split here on all tracks',
@@ -46,12 +44,10 @@ export default {
 	bookmarkContext: 'Bookmark',
 	editTranslationContext: 'Edit translation',
 	editWbwTimestampContext: 'Edit WBW timestamp',
-	editWbwStyleContext: 'Wbw Style/Translation',
 	connectQuranComFirst: 'Connect Quran.com first',
 	addVerseToCollection: 'Add this verse to a Quran.com collection',
 	clickToGenerateWaveform:
 		'Click to generate waveform (disabled by default for long audio to save memory)',
-	noTranslationEditionForClip: 'No translation edition is available for this clip.',
 	touchTimeline: {
 		resourceLimit:
 			'This device cannot process all active layers at this resolution. Reduce the number of overlapping media clips or lower the video resolution.',

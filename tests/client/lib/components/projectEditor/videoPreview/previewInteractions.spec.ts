@@ -87,7 +87,6 @@ test.each(['recitation', 'speech'] as const)(
 		await tick();
 		const overlay = component.container.querySelector<HTMLElement>('#overlay')!;
 		expect(overlay.querySelector('[data-overlay-layer]')).toBeNull();
-		const open = vi.spyOn(globalState, 'openQuickTimelineEditor').mockImplementation(() => {});
 		const click = { bubbles: true, cancelable: true, clientX: 110, clientY: 140 };
 
 		overlay.dispatchEvent(new PointerEvent('pointermove', click));
@@ -98,14 +97,13 @@ test.each(['recitation', 'speech'] as const)(
 		await tick();
 		expect(overlay.querySelector('.subtitle-resize-frame')).toBeNull();
 		project.projectEditorState.videoPreview.isPlaying = false;
+		const tab = project.projectEditorState.currentTab;
 		ready.current = false;
 		overlay.dispatchEvent(new MouseEvent('dblclick', click));
 		overlay.dispatchEvent(new PointerEvent('pointerdown', click));
-		expect(open).not.toHaveBeenCalled();
 		ready.current = true;
 		overlay.dispatchEvent(new MouseEvent('dblclick', click));
-		expect(open).toHaveBeenCalledWith(clips[0].id, 'subtitle');
-		expect(open).toHaveBeenCalledTimes(1);
+		expect(project.projectEditorState.currentTab).toBe(tab);
 		overlay.dispatchEvent(new MouseEvent('contextmenu', click));
 		await tick();
 		expect(document.querySelector('[role=menu] button[aria-expanded]')).toBeTruthy();

@@ -64,9 +64,6 @@ export default {
 				'Hapus takarir yang diedit atau yang terakhir. Di editor gaya, hapus pilihan.',
 			SPLIT_SUBTITLE_EXACT:
 				'Potong tepat di posisi putar. Untuk proyek ceramah, pertahankan teks di kedua sisi.',
-			CLOSE: 'Kembali ke linimasa tanpa berpindah tab.',
-			PREVIOUS: 'Buka takarir sebelumnya dalam mode yang sama di luar pengaturan waktu kata.',
-			NEXT: 'Buka takarir berikutnya dalam mode yang sama di luar pengaturan waktu kata.',
 			SELECT_ALL_SUBTITLES: 'Pilih semua takarir untuk mengubah gayanya sekaligus.',
 			INSERT_BLESSING: 'Sisipkan ﷺ di kursor atau ganti teks yang dipilih.',
 			SAVE_STYLE_PRESET: 'Konfirmasi nama dan pilihan prasetel untuk disimpan atau diekspor.',

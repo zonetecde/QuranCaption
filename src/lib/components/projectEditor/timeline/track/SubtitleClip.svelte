@@ -58,7 +58,7 @@
 		showWords?: boolean;
 		edition?: string;
 		translation?: Snippet<[Snippet, (event: MouseEvent) => void, boolean, boolean]>;
-		openTranslation?: (id: number, mode?: 'translation' | 'wbw') => void;
+		openTranslation?: (id: number) => void;
 		clipIndex?: number;
 	} = $props();
 

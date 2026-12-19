@@ -27,10 +27,6 @@ import { reconcileSelection, styleSubtitles, styleVideos } from '$lib/editor/sel
 import type { ManualWordByWordDraftWord } from '$lib/services/translations/WbwHelper';
 import type { PresetLibraryState } from '$lib/components/projectEditor/tabs/styleEditor/presets/types';
 import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
-import { AnalyticsService } from '$lib/services/app/AnalyticsService';
-
-export type QuickTimelineEditorMode = 'translation' | 'wbw' | 'subtitle' | 'wbwTimestamp';
-
 export type AppPage = 'home' | 'batch-import' | 'batch-workspace';
 
 export interface BatchReviewSessionState {
@@ -68,7 +64,6 @@ class GlobalState {
 	set currentProject(project: Project | null) {
 		if (this.#currentProject === project) return;
 		if (this.#currentProject) {
-			if (this.shared.quickTimelineEditor.active) this.closeQuickTimelineEditor();
 			const zoom = this.shared.wbwEdit.previousTimelineZoom;
 			if (zoom !== null) this.getTimelineState.zoom = zoom;
 			this.shared.wbwEdit = emptyWbwEdit();
@@ -192,14 +187,6 @@ class GlobalState {
 		batchTranslationEditionName: null as string | null,
 		projectSearch: {
 			openRequest: 0
-		},
-		quickTimelineEditor: {
-			active: false,
-			clipId: null as number | null,
-			mode: null as QuickTimelineEditorMode | null,
-			previousInlineStyleMode: null as boolean | null,
-			previousEditSubtitleId: null as number | null,
-			previousPendingSplitEditNextId: null as number | null
 		},
 		translationScrollTargetClipId: null as number | null,
 		wbwEdit: emptyWbwEdit()
@@ -364,76 +351,6 @@ class GlobalState {
 
 	updateVideoPreviewUI() {
 		globalState.getTimelineState.previewRefreshToken++;
-	}
-
-	/**
-	 * Ouvre l'éditeur rapide superposé à la timeline pour un clip donné.
-	 * @param {number} clipId ID du clip à éditer.
-	 * @param {QuickTimelineEditorMode} mode Mode de l'éditeur rapide.
-	 * @returns {void}
-	 */
-	openQuickTimelineEditor(clipId: number, mode: QuickTimelineEditorMode): void {
-		if (!this.currentProject) return;
-
-		const translationsState = this.getTranslationsState;
-		const subtitlesEditorState = this.getSubtitlesEditorState;
-		if (!this.shared.quickTimelineEditor.active) {
-			AnalyticsService.trackQuickTimelineEditorUsed(mode);
-			this.shared.quickTimelineEditor.previousInlineStyleMode = translationsState.isInlineStyleMode;
-			this.shared.quickTimelineEditor.previousEditSubtitleId =
-				subtitlesEditorState.editSubtitle?.id ?? null;
-			this.shared.quickTimelineEditor.previousPendingSplitEditNextId =
-				subtitlesEditorState.pendingSplitEditNextId;
-		}
-
-		this.shared.quickTimelineEditor.active = true;
-		this.shared.quickTimelineEditor.clipId = clipId;
-		this.shared.quickTimelineEditor.mode = mode;
-		if (mode === 'wbw') {
-			const hasWbwMode =
-				translationsState.isInlineStyleMode || translationsState.isTranslationWbwMappingMode;
-			translationsState.isInlineStyleMode = hasWbwMode ? translationsState.isInlineStyleMode : true;
-			translationsState.isTranslationWbwMappingMode = hasWbwMode
-				? translationsState.isTranslationWbwMappingMode
-				: false;
-		} else {
-			translationsState.isInlineStyleMode = false;
-		}
-
-		if (mode === 'subtitle' || mode === 'wbwTimestamp') {
-			subtitlesEditorState.editSubtitle = this.getSubtitleTrack.getClipById(clipId) as
-				| SubtitleClip
-				| PredefinedSubtitleClip
-				| null;
-			subtitlesEditorState.pendingSplitEditNextId = null;
-		}
-	}
-
-	/**
-	 * Ferme l'éditeur rapide de la timeline et restaure le mode inline précédent.
-	 * @returns {void}
-	 */
-	closeQuickTimelineEditor(): void {
-		const previousInlineStyleMode = this.shared.quickTimelineEditor.previousInlineStyleMode;
-		if (this.currentProject && previousInlineStyleMode !== null) {
-			this.getTranslationsState.isInlineStyleMode = previousInlineStyleMode;
-			this.getSubtitlesEditorState.editSubtitle = (
-				this.shared.quickTimelineEditor.previousEditSubtitleId !== null
-					? (this.getSubtitleTrack.getClipById(
-							this.shared.quickTimelineEditor.previousEditSubtitleId
-						) ?? null)
-					: null
-			) as SubtitleClip | PredefinedSubtitleClip | null;
-			this.getSubtitlesEditorState.pendingSplitEditNextId =
-				this.shared.quickTimelineEditor.previousPendingSplitEditNextId;
-		}
-
-		this.shared.quickTimelineEditor.active = false;
-		this.shared.quickTimelineEditor.clipId = null;
-		this.shared.quickTimelineEditor.mode = null;
-		this.shared.quickTimelineEditor.previousInlineStyleMode = null;
-		this.shared.quickTimelineEditor.previousEditSubtitleId = null;
-		this.shared.quickTimelineEditor.previousPendingSplitEditNextId = null;
 	}
 
 	closeAllMenus() {

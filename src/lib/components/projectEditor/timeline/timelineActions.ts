@@ -12,9 +12,8 @@ import {
 	timelineMs,
 	toMs
 } from '$lib/core/time';
-import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { removeSubtitles, splitSubtitle } from '$lib/services/subtitles/SubtitleActions';
@@ -131,61 +130,6 @@ export async function handleRefetchWbwTimestamps(): Promise<void> {
 		}
 	}
 	scheduleWbwRealign([clip], { reason: 'shortcut' });
-}
-
-/** Privilégie la sélection puis le curseur puis le dernier sous-titre.
- * @returns {TimedSubtitle | null}
- */
-function resolveQuickEditableSubtitleClip(): TimedSubtitle | null {
-	if (!globalState.currentProject) return null;
-
-	const selectedSubtitles = globalState.selectedStyleSubtitles;
-	if (selectedSubtitles.length === 1 && isTimedSubtitle(selectedSubtitles[0])) {
-		return selectedSubtitles[0];
-	}
-
-	const cursorPosition = globalState.getTimelineState.cursorPosition;
-	const clipUnderCursor = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
-	if (isTimedSubtitle(clipUnderCursor)) {
-		return clipUnderCursor;
-	}
-
-	return globalState.getSubtitleTrack.clips.findLast(isTimedSubtitle) ?? null;
-}
-
-/** Ouvre la modification rapide du sous-titre.
- * @returns {void}
- */
-export function handleOpenQuickSubtitleEditor(): void {
-	const clipToEdit = resolveQuickEditableSubtitleClip();
-	if (!clipToEdit) return;
-	globalState.openQuickTimelineEditor(clipToEdit.id, 'subtitle');
-}
-
-/** Ouvre la synchronisation rapide des mots.
- * @returns {void}
- */
-export function handleOpenQuickWbwTimestampEditor(): void {
-	const clipToEdit = resolveQuickEditableSubtitleClip();
-	if (!clipToEdit) return;
-
-	globalState.openQuickTimelineEditor(clipToEdit.id, 'wbwTimestamp');
-}
-
-/** Ouvre l’éditeur rapide au curseur.
- * @param {QuickTimelineEditorMode} mode Type d’édition demandé.
- * @returns {void}
- */
-export function openQuickEditorForSubtitleAtCursor(mode: QuickTimelineEditorMode): void {
-	const cursorPosition = globalState.getTimelineState.cursorPosition;
-	const clip = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
-	if (!isTimedSubtitle(clip)) return;
-
-	if (mode === 'translation') {
-		globalState.getTranslationsState.isTranslationWbwMappingMode = false;
-		globalState.getTranslationsState.isInlineStyleMode = false;
-	}
-	globalState.openQuickTimelineEditor(clip.id, mode);
 }
 
 /** Actionne la fusion visible la plus proche du curseur.

@@ -237,9 +237,7 @@ test('keeps the context searchable and shows it with the action description on h
 });
 
 test('describes the tabs, project types and editing conditions that apply to each command', () => {
-	expect(contextLabel('SELECT_NEXT_WORD')).toMatch(
-		/Subtitles Editor.*Quick Timeline Editor.*Quran recitation/
-	);
+	expect(contextLabel('SELECT_NEXT_WORD')).toMatch(/Subtitles Editor.*Quran recitation/);
 	expect(contextLabel('TRANSCRIPT_BACKWARD')).toMatch(/Subtitles Editor.*Speech/);
 	expect(contextLabel('FRAME_FORWARD')).toMatch(
 		/Video editor.*Subtitles Editor.*Style Editor.*Export.*paused/

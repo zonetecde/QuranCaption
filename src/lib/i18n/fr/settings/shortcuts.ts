@@ -68,9 +68,6 @@ export default {
 				'Supprime le sous-titre en cours de modification ou le dernier. Dans l’éditeur de style, supprime la sélection.',
 			SPLIT_SUBTITLE_EXACT:
 				'Coupe exactement à la tête de lecture. Dans un projet de discours, conserve le texte des deux côtés.',
-			CLOSE: 'Revient à la timeline sans changer d’onglet.',
-			PREVIOUS: 'Ouvre le sous-titre précédent dans le même mode, hors calage mot à mot.',
-			NEXT: 'Ouvre le sous-titre suivant dans le même mode, hors calage mot à mot.',
 			SELECT_ALL_SUBTITLES: 'Sélectionne tous les sous-titres pour modifier leur style ensemble.',
 			INSERT_BLESSING: 'Insère ﷺ au point de saisie ou remplace le texte sélectionné.',
 			SAVE_STYLE_PRESET:

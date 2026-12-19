@@ -61,11 +61,6 @@
 			? undefined
 			: keys?.EDITOR
 	);
-	const quickEdit = $derived(
-		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Translations
-			? undefined
-			: keys?.SUBTITLES_EDITOR
-	);
 	const shortcuts = $derived($LL.settings.shortcutAction);
 	const style = $derived(
 		isStyleWorkspace(globalState.currentProject?.projectEditorState.currentTab)
@@ -215,17 +210,6 @@
 							!!context.audioId))
 				);
 			}
-			case 'EDIT_TRANSLATION_AT_CURSOR':
-				return (
-					isTimedSubtitle(current) &&
-					project.content.projectTranslation.addedTranslationEditions.some(
-						(edition) => !project.content.timeline.translations[edition.name]?.locked
-					)
-				);
-			case 'EDIT_SUBTITLE_AT_CURSOR':
-			case 'EDIT_WBW_TIMESTAMP_AT_CURSOR':
-			case 'EDIT_WBW_STYLE_AT_CURSOR':
-				return !subtitles.locked && isTimedSubtitle(current);
 			case 'REMOVE_SUBTITLE_AT_CURSOR':
 				return !subtitles.locked && !!current;
 			case 'CUT':
@@ -317,32 +301,6 @@
 						actions.handleRefetchWbwTimestamps
 					] as const
 				]),
-		[
-			'EDIT_SUBTITLE_AT_CURSOR',
-			shortcutTitle(shortcuts.EDIT_SUBTITLE_AT_CURSOR(), quickEdit?.EDIT_SUBTITLE_AT_CURSOR.keys),
-			() => actions.openQuickEditorForSubtitleAtCursor('subtitle')
-		],
-		[
-			'EDIT_TRANSLATION_AT_CURSOR',
-			shortcutTitle(
-				shortcuts.EDIT_TRANSLATION_AT_CURSOR(),
-				quickEdit?.EDIT_TRANSLATION_AT_CURSOR.keys
-			),
-			() => actions.openQuickEditorForSubtitleAtCursor('translation')
-		],
-		[
-			'EDIT_WBW_TIMESTAMP_AT_CURSOR',
-			shortcutTitle(
-				shortcuts.EDIT_WBW_TIMESTAMP_AT_CURSOR(),
-				quickEdit?.EDIT_WBW_TIMESTAMP_AT_CURSOR.keys
-			),
-			() => actions.openQuickEditorForSubtitleAtCursor('wbwTimestamp')
-		],
-		[
-			'EDIT_WBW_STYLE_AT_CURSOR',
-			shortcutTitle(shortcuts.EDIT_WBW_STYLE_AT_CURSOR(), quickEdit?.EDIT_WBW_STYLE_AT_CURSOR.keys),
-			() => actions.openQuickEditorForSubtitleAtCursor('wbw')
-		],
 		[
 			'REMOVE_SUBTITLE_AT_CURSOR',
 			shortcutTitle(

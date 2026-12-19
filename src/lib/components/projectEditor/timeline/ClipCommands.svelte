@@ -41,7 +41,6 @@
 			const owner = project;
 			if (!videoEditor) {
 				clearSelection(owner);
-				if (globalState.shared.quickTimelineEditor.active) globalState.closeQuickTimelineEditor();
 				owner.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
 				await tick();
 				if (

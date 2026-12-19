@@ -41,7 +41,7 @@
 	</button>
 {/snippet}
 
-{#if globalState.shared.wbwEdit.active && !globalState.shared.quickTimelineEditor.active}
+{#if globalState.shared.wbwEdit.active}
 	<WordTimings />
 {:else}
 	<div

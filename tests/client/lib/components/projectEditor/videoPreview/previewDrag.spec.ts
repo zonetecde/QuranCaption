@@ -237,7 +237,6 @@ test.each(['pointercancel', 'lostpointercapture', 'blur', 'destroy', 'session'])
 test('distinguishes touch taps, hold, secondary contacts and cancelled drags', async () => {
 	const { root, styles, pointer, pauseAt, history, setPreviewDrag } = await setup();
 	const initial = Number(styles.getEffectiveValue('vertical-position'));
-	const open = vi.spyOn(globalState, 'openQuickTimelineEditor').mockImplementation(() => {});
 	/** @param {string} type Phase tactile. @param {number} [y] Delta Y. @param {number} [id] Contact. @returns {void} */
 	function touch(type: string, y = 0, id = 1): void {
 		pointer(type, 0, y, root, 'touch', id);
@@ -249,7 +248,6 @@ test('distinguishes touch taps, hold, secondary contacts and cancelled drags', a
 	expect(root.querySelector('.subtitle-resize-frame.touch')).toBeTruthy();
 	touch('pointerdown');
 	touch('pointerup');
-	expect(open).toHaveBeenCalledOnce();
 	vi.useFakeTimers();
 	touch('pointerdown');
 	vi.advanceTimersByTime(550);

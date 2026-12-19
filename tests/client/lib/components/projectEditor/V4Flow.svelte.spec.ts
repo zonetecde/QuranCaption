@@ -95,7 +95,6 @@ vi.mock('$lib/services/app/DiscordService', () => ({
 vi.mock('$lib/services/app/AnalyticsService', () => ({
 	AnalyticsService: {
 		trackProjectOpened: vi.fn(),
-		trackQuickTimelineEditorUsed: vi.fn(),
 		trackProjectCreated: vi.fn(),
 		trackEditorSectionViewed: vi.fn(),
 		trackProjectEditingSessionCompleted: vi.fn(),
@@ -956,25 +955,13 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 		for (const label of ['Copy', 'Cut', 'Duplicate']) expect(menu.textContent).toContain(label);
 		if (edition !== 'arabic') {
 			const text = menu.textContent!;
-			expect(text.indexOf('Source and all translations')).toBeGreaterThan(
-				text.indexOf('Edit translation')
-			);
+			expect(text).toContain('Source and all translations');
 			expect(text.indexOf('Cut')).toBeGreaterThan(text.indexOf('Source and all translations'));
 		}
-		expect(menu.textContent?.includes('Edit translation')).toBe(edition !== 'arabic');
-		expect(menu.textContent?.includes('Edit subtitle')).toBe(edition === 'arabic');
+		expect(menu.textContent).not.toMatch(
+			/Edit translation|Edit subtitle|Edit WBW timestamp|Wbw Style\/Translation/
+		);
 		expect(menu.textContent?.includes('Unmerge Group')).toBe(edition === fr);
-		if (edition === fr) {
-			const edit = Array.from(menu.querySelectorAll<HTMLElement>('[role=menuitem]')).find((item) =>
-				item.textContent?.includes('Edit translation')
-			)!;
-			edit.click();
-			await tick();
-			expect(globalState.shared.quickTimelineEditor.mode).toBe('translation');
-			expect(globalState.shared.quickTimelineEditor.clipId).toBe(c.id);
-			globalState.closeQuickTimelineEditor();
-			await tick();
-		}
 	}
 	const toggles = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]');
 	toggles[1].click();

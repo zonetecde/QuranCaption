@@ -228,7 +228,7 @@ describe('WordsSelector', () => {
 		expect(last.className).toContain('word-first-selected');
 	});
 
-	test('extends a touch selection across words outside the quick editor', async () => {
+	test('extends a touch selection across words', async () => {
 		setupSubtitlesEditorProjectFixture({ quranSurahs: punctuationQuranFixture, initialSurah: 1 });
 		const component = render(WordsSelector);
 		await waitForWord(component, 'A1');

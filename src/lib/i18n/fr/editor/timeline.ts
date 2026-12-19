@@ -17,7 +17,6 @@ export default {
 		'Astuce : faites glisser un clip audio sur un autre dans la timeline pour les superposer et les lire simultanément.',
 	showWaveforms: 'Afficher les formes d’onde',
 	dragWordBoundary: 'Glisser la limite de mot',
-	closeQuickEditor: 'Fermer l’éditeur rapide de timeline',
 	zoomOut: 'Zoom arrière',
 	zoomIn: 'Zoom avant',
 	noSubtitlesInTimeline: 'Aucun sous-titre dans la timeline',
@@ -28,7 +27,6 @@ export default {
 	moveTrackDown: 'Déplacer la piste vers le bas',
 	startTimeLabel: 'Début',
 	endTimeLabel: 'Fin',
-	quickTimelineEditor: 'Éditeur rapide de timeline',
 	mergeGroupArabic: 'Source fusionnée',
 	mergeGroupTranslation: 'Traduction fusionnée',
 	mergeGroupBoth: 'Séparer ici sur toutes les pistes',
@@ -48,12 +46,10 @@ export default {
 	bookmarkContext: 'Marque-page',
 	editTranslationContext: 'Modifier la traduction',
 	editWbwTimestampContext: 'Modifier l’horodatage WBW',
-	editWbwStyleContext: 'Style/Traduction WBW',
 	connectQuranComFirst: 'Connectez-vous d’abord à Quran.com',
 	addVerseToCollection: 'Ajouter ce verset à une collection Quran.com',
 	clickToGenerateWaveform:
 		'Cliquez pour générer la forme d’onde (désactivé par défaut pour les longs audios afin d’économiser la mémoire)',
-	noTranslationEditionForClip: 'Aucune édition de traduction n’est disponible pour ce clip.',
 	touchTimeline: {
 		resourceLimit:
 			'Cet appareil ne peut pas traiter toutes les pistes actives à cette résolution. Réduisez le nombre de clips simultanés ou la résolution vidéo.',

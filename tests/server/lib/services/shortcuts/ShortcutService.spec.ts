@@ -74,13 +74,6 @@ describe('desktop bindings', () => {
 		['WBW_STAMP', 'SAVE_TRANSCRIPT', false],
 		['WBW_STAMP', 'TRANSCRIPT_SPEED', false],
 		['WBW_STAMP', 'REFETCH_WBW_TIMESTAMPS', false],
-		['NEXT', 'REMOVE_TRANSCRIPT', false],
-		['NEXT', 'WBW_NEXT', false],
-		['CLOSE', 'WBW_NEXT', false],
-		['CLOSE', 'FRAME_FORWARD', false],
-		['NEXT', 'FRAME_FORWARD', false],
-		['CLOSE', 'SPLIT_SUBTITLE', false],
-		['CLOSE', 'EXIT_SUBTITLE_EDITING', false],
 		['SAVE_STYLE_PRESET', 'SELECT_ALL_SUBTITLES', false],
 		['ZOOM', 'VERTICAL_SCROLL', true],
 		['ZOOM', 'PLAY_PAUSE', false]
@@ -94,8 +87,6 @@ describe('desktop bindings', () => {
 		expect(conflicts('NEXT_SUBTITLE', 'SELECT_NEXT_WORD')).toBe(false);
 		expect(conflicts('SNAP', 'MARK_SUBTITLE_START')).toBe(false);
 		expect(conflicts('COPY', 'SPLIT_SELECTION')).toBe(true);
-		expect(conflicts('NEXT', 'PREVIOUS')).toBe(true);
-		expect(conflicts('NEXT', 'MOVE_BACKWARD')).toBe(false);
 	});
 });
 

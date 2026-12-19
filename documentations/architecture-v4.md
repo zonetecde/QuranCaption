@@ -317,8 +317,7 @@ sur le segment avec le magnétisme.
 son défilement vertical. Les en-têtes et les zones de dépôt utilisent le même ordre visuel, avec V1
 juste au-dessus du séparateur et A1 juste au-dessous. Les lignes issues de `translationTracks()`
 lisent les segments de la source Coran ou Minbar. Le document conserve seulement l'ordre et les
-options de chaque édition. Un clic sur la traduction ouvre son éditeur rapide. Le réglage temporel
-se fait sur la source.
+options de chaque édition. Le réglage temporel se fait sur la source.
 
 `timelinePlacement.ts` convertit les coordonnées du pointeur dans le volet visé. Une fois le seuil
 de déplacement atteint, `timelineEdits.ts` calcule le résultat projeté, y compris les fragments et

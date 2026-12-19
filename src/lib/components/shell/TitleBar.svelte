@@ -396,7 +396,6 @@
 			aria-current={tab === ProjectEditorTabs.Export ? 'page' : undefined}
 			onclick={() => {
 				clearSelection(project);
-				if (globalState.shared.quickTimelineEditor.active) globalState.closeQuickTimelineEditor();
 				project.projectEditorState.currentTab = ProjectEditorTabs.Export;
 			}}
 		>

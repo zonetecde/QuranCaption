@@ -82,11 +82,10 @@ redimensionnement de l'aperçu recalcule son échelle sans recréer le lecteur.
   notamment accès à la coupe exacte et au transfert de mots. La sélection multiple s'applique aux
   médias du projet et aux sélections de styles.
 - Dans l'aperçu, un toucher révèle les poignées du texte, le double toucher reprend l'action du
-  double-clic et l'appui long ouvre les réglages. L'éditeur rapide réutilise les sélecteurs
-  existants. L'action `touchWordSelection.ts` s'attache au groupe de mots de chaque sélecteur de
-  sous-titres ou de traduction, dans l'éditeur rapide comme dans l'onglet complet. Elle suit les
-  éléments `data-word-index` de ce groupe uniquement et laisse défiler le texte verticalement sans
-  commencer une sélection.
+  double-clic et l'appui long ouvre les réglages. L'action `touchWordSelection.ts` s'attache au
+  groupe de mots de chaque sélecteur de sous-titres ou de traduction. Elle suit les éléments
+  `data-word-index` de ce groupe uniquement et laisse défiler le texte verticalement sans commencer
+  une sélection.
 
 ## Éditeur de sous-titres
 
@@ -130,9 +129,9 @@ carte attend la confirmation de lecture de cette révision avant de surveiller s
 ancien statut de pause ne doit pas annuler cette surveillance.
 
 Les cartes conservent leurs clés lors de la pagination. Les mots arabes et traduits partagent
-`touchWordSelection` avec l'éditeur rapide. La saisie libre et la sélection des mots utilisent les
-mêmes transactions à la souris et au doigt. L'option pour ignorer les projets QC1 reprend le filtre
-de récupération Ctrl/Cmd.
+`touchWordSelection`. La saisie libre et la sélection des mots utilisent les mêmes transactions à la
+souris et au doigt. L'option pour ignorer les projets QC1 reprend le filtre de récupération
+Ctrl/Cmd.
 
 ## Éditeur de styles
 

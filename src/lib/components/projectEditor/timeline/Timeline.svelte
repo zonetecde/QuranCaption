@@ -65,7 +65,6 @@
 	import { moveCursorByFrame } from './timelineActions';
 	import { getTimelineCustomClips } from './track/timelineCustomClip';
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import QuickTimelineEditorOverlay from './QuickTimelineEditorOverlay.svelte';
 	import VerseRuler from './VerseRuler.svelte';
 	import TimelineKeyframeMarkers from './TimelineKeyframeMarkers.svelte';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
@@ -364,7 +363,6 @@
 			selectTimelineTransition(track, planned.transition);
 	}
 
-	let editionName = $state<string>();
 	let snap = $state(true);
 	const outside = $state<Record<string, boolean>>({});
 	let paneHeight = $state(0);
@@ -489,13 +487,8 @@
 	}
 
 	/** @param {Lane} lane Édition choisie. @param {number} id Segment à éditer.
-	 * @param {'translation'|'wbw'} [mode] Texte ou styles de l’édition.
-	 * @returns {Promise<void>} Édition d'une formule ou ouverture de la carte de traduction. */
-	async function openTranslation(
-		lane: Lane,
-		id: number,
-		mode: 'translation' | 'wbw' = 'translation'
-	): Promise<void> {
+	 * @returns {Promise<void>} Édition de la traduction d'une formule. */
+	async function openTranslation(lane: Lane, id: number): Promise<void> {
 		select(lane.key);
 		if (!lane.edition || lane.flags.locked || lane.track.locked) return;
 		const source = lane.track.getClipById(id);
@@ -515,16 +508,8 @@
 				translation.setTextAndClearInlineStyles(value)
 			);
 			globalState.updateVideoPreviewUI();
-		} else if (isTimedSubtitle(source)) {
-			editionName = name;
-			globalState.getTranslationsState.isTranslationWbwMappingMode = false;
-			globalState.openQuickTimelineEditor(id, mode);
 		}
 	}
-
-	$effect(() => {
-		if (!globalState.shared.quickTimelineEditor.active) editionName = undefined;
-	});
 
 	$effect(() => {
 		const tab = project.projectEditorState.currentTab;
@@ -1240,7 +1225,7 @@
 													replaced={preview?.replaced}
 													projected={translationPreview}
 													selected={selectedLane === lane.key}
-													open={(id, mode) => void openTranslation(lane, id, mode)}
+													open={(id) => void openTranslation(lane, id)}
 												/>{/if}
 										{:else if !outside[lane.key] || track.type === TrackType.Subtitle}
 											{#if !provisional}
@@ -1344,9 +1329,6 @@
 			</div>
 		</div>
 
-		{#if globalState.shared.quickTimelineEditor.active}
-			<QuickTimelineEditorOverlay {editionName} />
-		{/if}
 		{#if desktopShortcuts}
 			<div
 				class="subtitle-resize-hint hidden absolute bottom-5 left-[calc(var(--timeline-header)+8px)] right-2 z-50 w-fit max-w-[calc(100%-var(--timeline-header)-16px)] rounded-md bg-white px-3 py-2 text-xs text-black shadow-md pointer-events-none"

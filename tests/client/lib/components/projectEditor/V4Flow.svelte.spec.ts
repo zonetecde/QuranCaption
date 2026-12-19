@@ -952,6 +952,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 		await tick();
 		const menu = document.querySelector<HTMLElement>('[role=menu]')!;
 		expect(textSelection(project).layer).toBe(edition);
+		expect(menu.textContent?.includes('Refetch WBW Timestamps')).toBe(edition === 'arabic');
 		for (const label of ['Copy', 'Cut', 'Duplicate']) expect(menu.textContent).toContain(label);
 		if (edition !== 'arabic') {
 			const text = menu.textContent!;
@@ -965,7 +966,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	}
 	const toggles = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]');
 	toggles[1].click();
-	toggles[2].click();
+	expect(toggles[2].getAttribute('aria-pressed')).toBe('true');
 	await tick();
 	container.querySelectorAll<HTMLButtonElement>('.verse')[1].click();
 	expect(state.timeline.cursorPosition).toBe(1000);
@@ -1055,6 +1056,10 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(words).toHaveLength(2);
 	expect(words[1].classList.contains('live')).toBe(true);
 	expect(words[0].offsetHeight).toBe(18);
+	await userEvent.click(toggles[2]);
+	expect(container.querySelector('.wbw-word-marker')).toBeNull();
+	await userEvent.click(toggles[2]);
+	expect(container.querySelector('.wbw-word-marker')).not.toBeNull();
 	for (const kind of ['translation', 'Subtitle']) {
 		const node = container.querySelector<HTMLElement>(
 			'[data-kind="' + kind + '"] [data-edit-clip="' + c.id + '"]'

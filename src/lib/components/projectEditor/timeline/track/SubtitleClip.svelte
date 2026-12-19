@@ -364,10 +364,10 @@
 				class="absolute bottom-0.5 left-2 z-10 material-icons-outlined text-xs! pointer-events-none"
 				>link</span
 			>{/if}
-		{#if !isResizing && showWords}
+		{#if !isResizing}
 			{#if realignStatus === 'computing'}
 				<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden">
-					<div class="wbw-bar-spinner">
+					<div class="wbw-bar-spinner" role="status" aria-label={$LL.editor.computingWordTimings()}>
 						<div
 							class="h-3 w-3 rounded-full border-2 border-white/70 border-t-transparent animate-spin"
 						></div>

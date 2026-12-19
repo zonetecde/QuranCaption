@@ -8,6 +8,8 @@
 	import toast from 'svelte-5-french-toast';
 
 	import { tick } from 'svelte';
+	import { localTimingLabels } from '$lib/i18n/localTiming';
+	import { cancelWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -43,8 +45,9 @@
 			layer
 	);
 	const canBookmarkWithQuran = $derived(() => quranAuthService.publicState.status === 'connected');
-	const isMissingWbwTimestamps = $derived(
-		isWbwTimestampClip(clip) && (clip.alignmentMetadata?.words.length ?? 0) === 0
+	const canComputeTimings = $derived(
+		isWbwTimestampClip(clip) &&
+			(clip instanceof SubtitleClip || !clip.alignmentMetadata?.words.length)
 	);
 	/** @returns {void} Supprime le segment commun après fermeture du menu. */
 	function removeSubtitle(): void {
@@ -60,17 +63,26 @@
 	}
 
 	/**
-	 * Calcule à la demande les timestamps WBW pour ce seul sous-titre via l'API du Universal Aligner.
+	 * Calcule les repères du sous-titre ciblé sans déplacer le curseur.
 	 * @returns {Promise<void>}
 	 */
 	async function generateWbwTimestampsFromContextMenu(): Promise<void> {
-		if (!isWbwTimestampClip(clip)) return;
-
+		const target = clip;
+		const project = globalState.currentProject;
+		if (!project || track.locked || !isWbwTimestampClip(target)) return;
 		await tick();
+		if (
+			target instanceof SubtitleClip &&
+			target.wbwTimestampsManuallyEdited &&
+			!(await ModalManager.confirmModal($localTimingLabels.localTimingReplace()))
+		)
+			return;
+		if (project !== globalState.currentProject || track.locked) return;
+		if (target instanceof SubtitleClip) cancelWbwRealign([target]);
 
 		const loadingToast = toast.loading($LL.editor.computingWordTimings());
 		try {
-			const { enriched } = await computeWbwTimestampsForClips([clip]);
+			const { enriched } = await computeWbwTimestampsForClips([target], { replaceManual: true });
 			if (enriched > 0) {
 				toast.success($LL.editor.wordTimingsReady(), { id: loadingToast });
 				globalState.currentProject?.detail.updateVideoDetailAttributes(
@@ -189,9 +201,12 @@
 		</div></Item
 	>
 {/if}
-{#if !openTranslation && isMissingWbwTimestamps}
+{#if !openTranslation && canComputeTimings}
 	<hr />
-	<Item shortcut={keys?.REFETCH_WBW_TIMESTAMPS?.keys} onclick={generateWbwTimestampsFromContextMenu}
+	<Item
+		disabled={track.locked}
+		shortcut={keys?.REFETCH_WBW_TIMESTAMPS?.keys}
+		onclick={generateWbwTimestampsFromContextMenu}
 		><div class="btn-icon">
 			<span class="material-icons-outlined text-sm mr-1">auto_awesome</span
 			>{$LL.settings.shortcutAction.REFETCH_WBW_TIMESTAMPS()}

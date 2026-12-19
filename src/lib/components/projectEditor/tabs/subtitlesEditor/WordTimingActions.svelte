@@ -148,13 +148,18 @@
 		{#if clip || (missing.length && canFetch)}
 			<button
 				type="button"
-				class="btn flex min-h-8 items-center gap-1.5 px-2 text-xs"
+				class="btn flex min-h-8 items-center justify-center gap-1.5 px-2 py-1 text-xs"
 				onclick={compute}
 				disabled={disabled || busy}
 			>
-				<span class="material-icons-outlined text-sm!" class:animate-spin={busy} aria-hidden="true"
-					>{busy ? 'progress_activity' : canFetch ? 'auto_awesome' : 'settings'}</span
-				>
+				{#if busy}
+					<div
+						aria-hidden="true"
+						class="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
+					></div>
+				{:else}
+					<Icon name={canFetch ? 'WandSparkles' : 'Settings'} size={16} />
+				{/if}
 				<span
 					>{busy
 						? $LL.editor.computingWordTimings()

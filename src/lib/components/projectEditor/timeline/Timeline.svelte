@@ -163,10 +163,16 @@
 					)
 				)
 	);
-	let showWords = $state(false),
-		showVerses = $state(false),
+	let showWords = $derived(project.kind === 'recitation');
+	let showVerses = $state(false),
 		pinned = $state(false);
 
+	const hasWordMarkers = $derived(
+		showWords &&
+			timeline
+				.getSubtitleTrack()
+				.clips.some((clip) => isTimedSubtitle(clip) && clip.alignmentMetadata?.words.length)
+	);
 	const ruler = $derived(
 		showVerses &&
 			project.kind === 'recitation' &&
@@ -1125,7 +1131,7 @@
 								{@const track = lane.track}
 								{@const height = lane.flags.collapsed
 									? 26
-									: showWords && !lane.edition && track.type === TrackType.Subtitle
+									: hasWordMarkers && !lane.edition && track.type === TrackType.Subtitle
 										? Math.max(rowHeight, 52)
 										: track.type === TrackType.Audio
 											? Math.max(40, rowHeight)

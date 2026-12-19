@@ -86,7 +86,7 @@ export function runLayerAction(
 	const content = project.content;
 	if (action === 'LAYER_REVEAL') {
 		chooseLayer(project, id, project.projectEditorState.timeline.cursorPosition);
-		inspector.open = inspector.layers = true;
+		inspector.open = project.projectEditorState.videoPreview.showLayers = true;
 		textSelection(project).reveal = id;
 		return;
 	}

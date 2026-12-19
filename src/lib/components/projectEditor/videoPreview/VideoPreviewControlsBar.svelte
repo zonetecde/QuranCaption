@@ -130,10 +130,13 @@
 	}
 	/** @returns {void} Ouvre la pile ou revient aux propriétés du calque. */
 	function toggleLayers(): void {
-		inspector.layers = !(inspector.layers && inspector.open !== false);
+		globalState.getVideoPreviewState.showLayers = !layersOpen;
 		inspector.open = true;
 	}
 	const owner = $derived(globalState.currentProject);
+	const layersOpen = $derived(
+		!!owner?.projectEditorState.videoPreview.showLayers && inspector.open !== false
+	);
 	const available = $derived(owner && hasLayers(owner));
 	$effect(() => {
 		const project = owner;
@@ -223,8 +226,8 @@
 			<button
 				type="button"
 				class="preview-control-btn flex items-center justify-center w-6 h-7 rounded-full"
-				class:active={inspector.layers && inspector.open !== false}
-				aria-pressed={!!inspector.layers && inspector.open !== false}
+				class:active={layersOpen}
+				aria-pressed={layersOpen}
 				data-command="TOGGLE_LAYERS"
 				aria-label={actionLabel('TOGGLE_LAYERS')}
 				title={shortcutTitle(actionLabel('TOGGLE_LAYERS'), keys?.TOGGLE_LAYERS.keys)}

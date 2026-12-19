@@ -13,9 +13,9 @@
 		data-effect-result={result.key}
 		onclick={() => {
 			inspector.libraryOpen = true;
-			globalState.presetLibrary.tab = 'effects';
+			globalState.getStylesState.libraryTab = 'effects';
 			inspector.effectSearch = '';
-			inspector.category = result.group.category;
+			globalState.getStylesState.effectCategory = result.group.category;
 			inspector.effectKey = result.key;
 			globalState.getStylesState.searchQuery = '';
 		}}

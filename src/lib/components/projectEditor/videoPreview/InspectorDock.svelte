@@ -2,7 +2,6 @@
 	import type { Snippet } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 
-	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -11,6 +10,7 @@
 
 	let { children, external = false }: { children: Snippet; external?: boolean } = $props();
 	const project = $derived(globalState.currentProject!);
+	const preview = $derived(project.projectEditorState.videoPreview);
 	const selected = $derived(selectedLayer(project));
 	const flags = $derived(selected ? layerFlags(project.content, selected) : undefined);
 	const keys = $derived(globalState.settings?.shortcuts.VIDEO_PREVIEW);
@@ -20,19 +20,19 @@
 	{#if !external}<nav>
 			<button
 				type="button"
-				aria-pressed={!inspector.layers}
-				onclick={() => (inspector.layers = false)}
+				aria-pressed={!preview.showLayers}
+				onclick={() => (preview.showLayers = false)}
 				><span class="material-icons-outlined">tune</span>{$touchTimeline.inspector()}</button
 			>
 			<button
 				type="button"
-				aria-pressed={!!inspector.layers}
+				aria-pressed={preview.showLayers}
 				title={shortcutTitle(actionLabel('TOGGLE_LAYERS'), keys?.TOGGLE_LAYERS.keys)}
-				onclick={() => (inspector.layers = true)}
+				onclick={() => (preview.showLayers = true)}
 				><span class="material-icons-outlined">layers</span>{actionLabel('TOGGLE_LAYERS')}</button
 			>
 		</nav>{/if}
-	{#if inspector.layers}<LayersPanel />
+	{#if preview.showLayers}<LayersPanel />
 	{:else}
 		{#if flags?.locked && !flags.inheritedLock}<button
 				type="button"

@@ -2,9 +2,7 @@
 	import WordStyles from './WordStyles.svelte';
 	import { wordLabels } from './wordLabels';
 	import AnimationQuick from '../animations/AnimationQuick.svelte';
-	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
-	import TextScope from '../videoEditor/TextScope.svelte';
-	import StyleTarget from './StyleTarget.svelte';
+	import LibraryHeader from './LibraryHeader.svelte';
 	import StyleElements from './StyleElements.svelte';
 	import StyleControl from './Style.svelte';
 	import EffectCategories from './EffectCategories.svelte';
@@ -26,7 +24,6 @@
 		type EffectGroup,
 		type SavedEffect
 	} from '$lib/editor/styles/styleEffects';
-	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -38,7 +35,9 @@
 	let { layer }: { layer: string } = $props();
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
-	const tab = $derived(globalState.presetLibrary.tab);
+	const preferences = $derived(project.projectEditorState.stylesEditor);
+	const tabs = ['presets', 'effects', 'elements'] as const;
+	const tab = $derived(preferences.libraryTab);
 	const scope = $derived(effectScope(project, layer));
 	const groups = $derived(availableEffects(scope));
 
@@ -101,7 +100,7 @@
 		)
 	);
 	const chosen = $derived(
-		results.find((item) => item.group.category === inspector.category) ?? results[0]
+		results.find((item) => item.group.category === preferences.effectCategory) ?? results[0]
 	);
 	const applied = $derived(sections.filter((item) => !item.disabled));
 
@@ -127,7 +126,7 @@
 		return clear;
 	});
 	$effect(() => {
-		void inspector.category;
+		void preferences.effectCategory;
 		const key = inspector.effectKey;
 		if (list && tab === 'effects') {
 			list.scrollTo(0, 0);
@@ -169,62 +168,23 @@
 
 <svelte:window onblur={clear} />
 <aside class="library flex h-full min-h-0 flex-col bg-secondary text-primary overflow-hidden">
-	<div class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[52px] shrink-0">
-		{#if inspector.open === false}<StyleTarget {layer} />{:else}<span
-				class="material-icons-outlined text-accent">grid_view</span
-			><strong class="grow text-[15px] tracking-[-0.35px]">{$copy.library()}</strong>
-		{/if}{#if tab === 'effects'}
-			<HoverPreviewToggle
-				label={$copy.hoverPreview()}
-				enabled={hover}
-				onclick={() => (hover = !hover)}
-			/>
-		{/if}
-		<button
-			type="button"
-			class="icon"
-			title={shortcutTitle(
-				$LL.common.close(),
-				settings.shortcuts.EDITING.TOGGLE_STYLE_LIBRARY.keys
-			)}
-			onclick={() => (inspector.libraryOpen = false)}
-			><span class="material-icons-outlined">close</span></button
-		>
-	</div>
-	{#if inspector.open === false}<TextScope {layer} />{/if}
-	<nav class="mx-2 flex rounded-md bg-primary p-1 gap-1">
-		{#each ['presets', 'effects', 'elements'] as id (id)}
-			<button
-				type="button"
-				aria-pressed={tab === id}
-				onclick={() => (globalState.presetLibrary.tab = id as typeof tab)}
-			>
-				{id === 'presets'
-					? $LL.editor.presetsLabel()
-					: id === 'effects'
-						? $copy.effects()
-						: $copy.elements()}
-			</button>
-		{/each}
-	</nav>
+	<LibraryHeader
+		{layer}
+		tab={tabs.indexOf(tab)}
+		onselect={(i) => (preferences.libraryTab = tabs[i])}
+		bind:hover
+		showSearch={tab === 'effects' && !!groups.length}
+		bind:search={inspector.effectSearch}
+	/>
 	{#if tab === 'elements'}
 		<StyleElements {layer} />
 	{:else if tab === 'presets'}
 		<div class="min-h-0 flex-1">
-			<PresetLibrary onBack={() => (globalState.presetLibrary.tab = 'effects')} />
+			<PresetLibrary onBack={() => (preferences.libraryTab = 'effects')} />
 		</div>
 	{:else if !groups.length}
 		<p class="p-4 text-secondary">{$copy.chooseText()}</p>
 	{:else}
-		<div class="px-2 pt-2">
-			<input
-				type="search"
-				aria-label={$LL.common.search()}
-				placeholder={$LL.common.search()}
-				bind:value={inspector.effectSearch}
-				oninput={() => (inspector.effectKey = undefined)}
-			/>
-		</div>
 		<EffectCategories
 			items={sections.map((section) => ({
 				group: section.group,
@@ -235,10 +195,10 @@
 				disabled: !results.includes(section),
 				onclick: () => {
 					inspector.effectKey = undefined;
-					inspector.category = section.group.category;
-					if (inspector.category === 'word-by-word-highlight') {
+					preferences.effectCategory = section.group.category;
+					if (preferences.effectCategory === 'word-by-word-highlight') {
 						inspector.open = true;
-						inspector.layers = false;
+						project.projectEditorState.videoPreview.showLayers = false;
 						inspector.effectSearch = '';
 					}
 				}
@@ -251,7 +211,8 @@
 					{@const { group, visible, active, current, original } = chosen}
 					{@const toggle = group.toggle && property(scope, group.toggle)}
 					{@const target = scope.styles?.target}
-					{@const focus = inspector.category === group.category ? inspector.effectKey : undefined}
+					{@const focus =
+						preferences.effectCategory === group.category ? inspector.effectKey : undefined}
 					<section data-effect-group={group.category}>
 						{#if group.category === 'word-by-word-highlight'}<WordStyles />{:else}
 							<div class="flex items-center gap-1 py-2">
@@ -411,7 +372,7 @@
 						onclick={() => {
 							inspector.effectSearch = '';
 							inspector.effectKey = undefined;
-							inspector.category = item.group.category;
+							preferences.effectCategory = item.group.category;
 						}}>{item.active?.name ?? item.title}</button
 					>
 				{:else}
@@ -495,29 +456,6 @@
 	.icon:hover {
 		color: var(--accent-primary);
 		background: var(--bg-accent);
-	}
-	nav button {
-		min-width: 0;
-		overflow-wrap: anywhere;
-		flex: 1;
-		font-size: clamp(11px, 3.8cqw, 13px);
-		padding: 5px;
-		border-radius: 4px;
-		font-weight: 600;
-	}
-	nav button[aria-pressed='true'] {
-		background: var(--bg-accent);
-		color: var(--accent-primary);
-	}
-	input {
-		background-color: var(--bg-primary);
-		color: var(--text-primary);
-		border: 1px solid var(--border-color);
-		border-radius: 5px;
-		width: 100%;
-		font-size: 12px;
-		min-width: 0;
-		height: 34px;
 	}
 	.cards {
 		display: grid;

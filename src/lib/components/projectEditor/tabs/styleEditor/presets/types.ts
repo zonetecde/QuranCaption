@@ -16,7 +16,6 @@ export type ModalMode = 'save' | 'export';
 
 /** État réactif complet de la librairie de presets (stocké dans globalState.presetLibrary). */
 export type PresetLibraryState = {
-	tab: 'presets' | 'effects' | 'elements';
 	publishMode: boolean;
 
 	// Navigation communauté

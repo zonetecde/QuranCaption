@@ -26,7 +26,6 @@ import { getProjectSession } from '../session/projectSession';
 
 type WordState = {
 	active: boolean;
-	list: boolean;
 	toolsBottom: boolean;
 	tool: 'select' | 'brush' | 'eraser';
 	selected: string[];
@@ -41,7 +40,6 @@ export function wordEditor(project: Project): WordState {
 	if (!state) {
 		const editor = $state<WordState>({
 			active: false,
-			list: false,
 			toolsBottom: false,
 			tool: 'brush',
 			selected: [],

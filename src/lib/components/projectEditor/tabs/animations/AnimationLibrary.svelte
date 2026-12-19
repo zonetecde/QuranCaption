@@ -20,15 +20,11 @@
 	import { animationKeys, animationList } from '$lib/classes/styles/definitions/animations';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import { transitionLabels } from '$lib/i18n/touchTimeline';
-	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
+	import LibraryHeader from '../styleEditor/LibraryHeader.svelte';
 	import EffectCategories from '../styleEditor/EffectCategories.svelte';
 	import { effectGroups } from '$lib/editor/styles/styleEffects';
-	import StyleTarget from '../styleEditor/StyleTarget.svelte';
-	import TextScope from '../videoEditor/TextScope.svelte';
 	import { studioLabels as studio } from '../styleEditor/studioLabels';
 	import { effectPreview, previewCombination } from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels, familyNames } from './animationLabels';
@@ -39,22 +35,27 @@
 	let { layer }: { layer: string } = $props();
 	const settings = $derived(globalState.settings!);
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
-	const tabs = $derived([
-		[0, $labels.enter()],
-		[2, $labels.loop()],
-		[1, $labels.out()],
-		[3, $studio.effects()],
-		[-1, $labels.mix()]
-	] as const);
-	const family = $derived(ui.family);
+	const preferences = $derived(scope.project.projectEditorState.stylesEditor);
+	const timing = $derived(preferences.animationTiming);
 	const effects = $derived(
 		effectGroups
 			.map((group) => animationGroups.indexOf(group))
 			.filter((f) => f >= 3 && supportsAnimation(scope, f))
 	);
+	const effectFamily = $derived(
+		effects.includes(preferences.animationEffect) ? preferences.animationEffect : effects[0]
+	);
+	const tab = $derived(
+		preferences.animationTab === 'presets'
+			? 0
+			: preferences.animationTab === 'animation' && effects.length
+				? 2
+				: 1
+	);
+	const family = $derived(tab === 0 ? -1 : tab === 1 ? timing : effectFamily);
 	const available = $derived(supportsAnimation(scope, 0));
 	let hover = $state(true);
-	let full = $state(false);
+	const full = $derived(preferences.applyAnimationAppearance);
 	let selected = $state<string>();
 	let confirmation = $state<HTMLDialogElement>();
 	$effect(() => {
@@ -165,6 +166,11 @@
 		await Settings.save();
 	}
 	$effect(() => {
+		void globalState.currentProject;
+		ui.search = '';
+		ui.favorites = false;
+	});
+	$effect(() => {
 		void scope;
 		void hover;
 		void family;
@@ -173,9 +179,6 @@
 		return () => {
 			effectPreview.value = undefined;
 		};
-	});
-	$effect(() => {
-		if (family >= 3 && available && !effects.includes(family)) ui.family = effects[0] ?? 0;
 	});
 	$effect(() => {
 		void family;
@@ -194,55 +197,27 @@
 <aside
 	class="library flex flex-col h-full min-h-0 overflow-hidden bg-secondary text-primary text-xs"
 >
-	<header class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[52px] shrink-0">
-		{#if inspector.open === false}<StyleTarget {layer} />{:else}
-			<span class="material-icons-outlined text-accent">animation</span>
-			<strong class="grow text-[15px] tracking-[-0.35px]">{$labels.title()}</strong>
-		{/if}
-		<HoverPreviewToggle
-			label={$studio.hoverPreview()}
-			enabled={hover}
-			onclick={() => (hover = !hover)}
-		/>
-		<button
-			class="material-icons-outlined"
-			type="button"
-			title={shortcutTitle(
-				$LL.common.close(),
-				settings.shortcuts.EDITING.TOGGLE_STYLE_LIBRARY.keys
-			)}
-			onclick={() => (inspector.libraryOpen = false)}>close</button
-		>
-	</header>
-	{#if inspector.open === false}<TextScope {layer} />{/if}
-	<nav>
-		{#each tabs as [id, title] (id)}
-			<button
-				type="button"
-				disabled={id === 3 && !effects.length}
-				aria-pressed={id === 3 ? family >= 3 : family === id}
-				onclick={() => browseAnimation(id === 3 ? (effects[0] ?? 3) : id)}>{title}</button
-			>
-		{/each}
-	</nav>
+	<LibraryHeader
+		{layer}
+		animations
+		{tab}
+		disabled={!effects.length}
+		bind:hover
+		onselect={(i) => browseAnimation(i === 0 ? -1 : i === 1 ? timing : effectFamily)}
+		showSearch={available}
+		bind:search={ui.search}
+		bind:favorites={ui.favorites}
+	/>
 	{#if available}
-		<div class="flex items-center gap-2 mx-3 mt-2">
-			<input
-				type="search"
-				class="min-w-0 flex-1 text-xs! h-8!"
-				aria-label={$LL.common.search()}
-				placeholder={$LL.common.search()}
-				bind:value={ui.search}
-			/>
-			<button
-				type="button"
-				class="material-icons"
-				aria-pressed={ui.favorites}
-				title={$transitionLabels.favorites()}
-				onclick={() => (ui.favorites = !ui.favorites)}
-				>{ui.favorites ? 'star' : 'star_outline'}</button
-			>
-		</div>
+		{#if family >= 0 && family < 3}
+			<div class="timing flex gap-1 mx-2 mt-2">
+				{#each [0, 2, 1] as id (id)}
+					<button type="button" aria-pressed={family === id} onclick={() => browseAnimation(id)}
+						>{$familyNames[id]}</button
+					>
+				{/each}
+			</div>
+		{/if}
 		<p class="mx-3 mt-2 text-secondary leading-relaxed">
 			{family === -1
 				? $labels.mixHint()
@@ -265,7 +240,8 @@
 						type="button"
 						class="flex-1 rounded px-2 py-2 font-semibold"
 						aria-pressed={full === look}
-						onclick={() => (full = look)}>{look ? $labels.full() : $labels.only()}</button
+						onclick={() => (preferences.applyAnimationAppearance = look)}
+						>{look ? $labels.full() : $labels.only()}</button
 					>
 				{/each}
 			</div>
@@ -393,17 +369,9 @@
 	dialog:has(.preview)::backdrop {
 		background: transparent;
 	}
-	input {
-		background-color: var(--bg-primary);
-		color: var(--text-primary);
-		border: 1px solid var(--border-color);
-		border-radius: 5px;
-	}
 	button {
 		cursor: pointer;
 	}
-	header button,
-	.material-icons,
 	.material-icons-outlined {
 		font-size: 18px;
 	}
@@ -415,21 +383,14 @@
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 	}
-	nav {
-		display: flex;
-		padding: 5px 8px;
-		gap: 3px;
-		flex-wrap: wrap;
-		border-bottom: 1px solid var(--border-color);
-	}
-	nav button {
+	.timing button {
 		flex: auto;
 		border-radius: 6px;
 		min-height: 28px;
 		padding: 4px 5px;
 		color: var(--text-secondary);
 	}
-	nav button[aria-pressed='true'] {
+	.timing button[aria-pressed='true'] {
 		color: var(--accent-primary);
 		background: var(--bg-accent);
 		font-weight: 600;

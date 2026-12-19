@@ -1,0 +1,158 @@
+<script lang="ts">
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
+	import LL from '$lib/i18n/i18n-svelte';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { transitionLabels } from '$lib/i18n/touchTimeline';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
+	import { animationLabels } from '../animations/animationLabels';
+	import TextScope from '../videoEditor/TextScope.svelte';
+	import StyleTarget from './StyleTarget.svelte';
+	import { studioLabels } from './studioLabels';
+
+	let {
+		layer,
+		animations = false,
+		tab,
+		onselect,
+		disabled = false,
+		hover = $bindable(),
+		showSearch,
+		search = $bindable(),
+		favorites = $bindable()
+	}: {
+		layer: string;
+		animations?: boolean;
+		tab: number;
+		onselect: (index: number) => void;
+		disabled?: boolean;
+		hover: boolean;
+		showSearch: boolean;
+		search: string;
+		favorites?: boolean;
+	} = $props();
+	const titles = $derived([
+		$LL.editor.presetsLabel(),
+		animations
+			? [$animationLabels.enter(), $animationLabels.loop(), $animationLabels.out()].join(' · ')
+			: $LL.editor.style(),
+		animations ? $animationLabels.animation() : $studioLabels.elements()
+	]);
+</script>
+
+<header class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[52px] shrink-0">
+	{#if inspector.open === false}
+		<StyleTarget {layer} />
+	{:else}
+		<span class="material-icons-outlined text-accent">{animations ? 'animation' : 'grid_view'}</span
+		>
+		<strong class="grow text-[15px] tracking-[-0.35px]"
+			>{animations ? $animationLabels.title() : $studioLabels.library()}</strong
+		>
+	{/if}
+	{#if animations || tab === 1}
+		<HoverPreviewToggle
+			label={$studioLabels.hoverPreview()}
+			enabled={hover}
+			onclick={() => (hover = !hover)}
+		/>
+	{/if}
+	<button
+		type="button"
+		class="icon"
+		title={shortcutTitle(
+			$LL.common.close(),
+			globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_LIBRARY.keys
+		)}
+		onclick={() => (inspector.libraryOpen = false)}
+		><span class="material-icons-outlined">close</span></button
+	>
+</header>
+{#if inspector.open === false}<TextScope {layer} />{/if}
+<nav class:animations class="mx-2 flex rounded-md bg-primary p-1 gap-1">
+	{#each titles as title, i (i)}
+		<button
+			type="button"
+			disabled={disabled && i === 2}
+			aria-pressed={tab === i}
+			onclick={() => onselect(i)}>{title}</button
+		>
+	{/each}
+</nav>
+{#if showSearch}
+	<div class="flex items-center gap-2 mx-2 mt-2">
+		<input
+			type="search"
+			aria-label={$LL.common.search()}
+			placeholder={$LL.common.search()}
+			bind:value={search}
+			oninput={() => {
+				if (!animations) inspector.effectKey = undefined;
+			}}
+		/>
+		{#if favorites !== undefined}
+			<button
+				type="button"
+				class="icon"
+				aria-pressed={favorites}
+				title={$transitionLabels.favorites()}
+				onclick={() => (favorites = !favorites)}
+				><span class="material-icons">{favorites ? 'star' : 'star_outline'}</span></button
+			>
+		{/if}
+	</div>
+{/if}
+
+<style>
+	.material-icons-outlined,
+	.material-icons {
+		font-size: 18px;
+	}
+	button:not(:disabled) {
+		cursor: pointer;
+	}
+	button:disabled {
+		opacity: 0.45;
+	}
+	.icon {
+		display: grid;
+		place-items: center;
+		flex: 0 0 26px;
+		height: 26px;
+		border-radius: 4px;
+		color: var(--text-secondary);
+	}
+	nav button {
+		min-width: 0;
+		overflow-wrap: anywhere;
+		flex: 1;
+		font-size: clamp(11px, 3.8cqw, 13px);
+		line-height: 1.5;
+		padding: 5px;
+		border-radius: 4px;
+		font-weight: 600;
+	}
+	nav.animations button:nth-child(2) {
+		text-wrap: balance;
+	}
+	@container (width < 340px) {
+		nav.animations button:nth-child(2) {
+			flex-grow: 1.2;
+		}
+	}
+	button:not(:disabled):hover,
+	button[aria-pressed='true'] {
+		background: var(--bg-accent);
+		color: var(--accent-primary);
+	}
+	input {
+		background-color: var(--bg-primary);
+		color: var(--text-primary);
+		border: 1px solid var(--border-color);
+		border-radius: 5px;
+		width: 100%;
+		font-size: 12px;
+		min-width: 0;
+		height: 34px;
+	}
+</style>

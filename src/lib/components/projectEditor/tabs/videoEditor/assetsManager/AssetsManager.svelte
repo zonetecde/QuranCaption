@@ -30,11 +30,7 @@
 		visible: boolean;
 	} = $props();
 	const compact = $derived(display.compact);
-	let source = $state<Source>('stock');
-	let recitationLoaded = $state(false);
-	$effect(() => {
-		if (!tabs.includes(source)) source = 'stock';
-	});
+	const preferences = $derived(globalState.currentProject!.projectEditorState);
 	let menu: ReturnType<typeof ContextMenu>;
 	const titles = $derived({
 		project: $workspaceMedia.media(),
@@ -51,12 +47,18 @@
 				(key !== 'link' || capabilities.youtubeDownload)
 		)
 	);
-	const context = $derived(!compact && (editable || inspector.layers));
+	const source = $derived(
+		tabs.includes(preferences.mediaSource) ? preferences.mediaSource : 'stock'
+	);
+	let recitationLoaded = $state(false);
+	$effect(() => {
+		if (source === 'recitation') recitationLoaded = true;
+	});
+	const context = $derived(!compact && (editable || preferences.videoPreview.showLayers));
 	/** Ouvre la même source depuis l’import et depuis le panneau. @param {Source} key Onglet demandé. @returns {void} */
 	export function show(key: Source): void {
-		source = key;
-		if (key === 'recitation') recitationLoaded = true;
-		inspector.layers = false;
+		preferences.mediaSource = key;
+		preferences.videoPreview.showLayers = false;
 		browsing = true;
 		if (!compact) inspector.open = true;
 	}
@@ -68,22 +70,22 @@
 			{#if context}
 				{#if editable}
 					<button
-						aria-pressed={inspecting && !inspector.layers}
+						aria-pressed={inspecting && !preferences.videoPreview.showLayers}
 						onclick={() => {
 							browsing = false;
-							inspector.layers = false;
+							preferences.videoPreview.showLayers = false;
 						}}>{$touchTimeline.inspector()}</button
 					>
 				{/if}
 				<button
-					aria-pressed={!!inspector.layers}
+					aria-pressed={preferences.videoPreview.showLayers}
 					title={shortcutTitle(
 						actionLabel('TOGGLE_LAYERS'),
 						globalState.settings?.shortcuts.VIDEO_PREVIEW.TOGGLE_LAYERS.keys
 					)}
 					onclick={() => {
 						browsing = false;
-						inspector.layers = true;
+						preferences.videoPreview.showLayers = true;
 					}}>{actionLabel('TOGGLE_LAYERS')}</button
 				>
 				<div class="flex flex-[1.4] min-w-0">

@@ -91,7 +91,6 @@ class GlobalState {
 
 	// Etat complet de la librairie de presets communautaires
 	presetLibrary: PresetLibraryState = $state({
-		tab: 'effects',
 		publishMode: false,
 
 		communitySearchQuery: '',

@@ -82,13 +82,12 @@
 	let searchInput: HTMLInputElement | undefined = $state();
 	let query = $state(''),
 		filter = $state(false);
-	let mode = $state<'all' | 'marked' | 'review'>('all');
 	$effect(() => {
 		if (globalState.shared.guidedReviewId !== null) {
-			mode = 'review';
+			editor.listMode = 'review';
 			query = '';
 			editor.minWordCount = 0;
-		} else if (!pending.length && mode === 'review') mode = 'all';
+		} else if (!pending.length && editor.listMode === 'review') editor.listMode = 'all';
 	});
 	/** @param {ClipWithTranslation} clip Passage choisi. @returns {Promise<void>} Ouvre la sélection et positionne la lecture. */
 	async function pick(clip: ClipWithTranslation): Promise<void> {
@@ -116,8 +115,8 @@
 		return allClips().filter((c) => {
 			if (!(c instanceof ClipWithTranslation)) return false;
 			if (
-				(mode === 'review' && !isClipPendingVerification(c)) ||
-				(mode === 'marked' && !c.bookmarked)
+				(editor.listMode === 'review' && !isClipPendingVerification(c)) ||
+				(editor.listMode === 'marked' && !c.bookmarked)
 			)
 				return false;
 			if (
@@ -136,7 +135,7 @@
 	});
 	$effect(() => {
 		void query;
-		void mode;
+		void editor.listMode;
 		void editor.minWordCount;
 		visibleClipCount = SUBTITLE_LIST_PAGE_SIZE;
 		if (subtitlesListElement) subtitlesListElement.scrollTop = 0;
@@ -321,14 +320,18 @@
 				>
 			</div>{/if}
 		<div class="row filters">
-			<button aria-pressed={mode === 'all'} onclick={() => (mode = 'all')}
+			<button aria-pressed={editor.listMode === 'all'} onclick={() => (editor.listMode = 'all')}
 				>{$LL.common.all()}</button
 			>
-			<button aria-pressed={mode === 'review'} onclick={() => (mode = 'review')}
+			<button
+				aria-pressed={editor.listMode === 'review'}
+				onclick={() => (editor.listMode = 'review')}
 				>{#if pending.length}<i></i>{/if}{$desk.review()}
 				{pending.length}</button
 			>
-			<button aria-pressed={mode === 'marked'} onclick={() => (mode = 'marked')}
+			<button
+				aria-pressed={editor.listMode === 'marked'}
+				onclick={() => (editor.listMode = 'marked')}
 				><span class="material-icons-outlined">flag</span>{$desk.marked()}</button
 			>
 		</div>
@@ -383,7 +386,7 @@
 						!(await globalState.shared.wbwEdit.requestClose())
 					)
 						return;
-					mode = 'review';
+					editor.listMode = 'review';
 					query = '';
 					editor.minWordCount = 0;
 					startReview();

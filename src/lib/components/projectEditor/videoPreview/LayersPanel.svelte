@@ -39,7 +39,7 @@
 		'verse-number': 'tag',
 		arabic: 'subtitles'
 	};
-	let now = $state(false);
+	const preview = $derived(project.projectEditorState.videoPreview);
 	let search = $state('');
 	let list: HTMLDivElement;
 	let menu: ReturnType<typeof ContextMenu>;
@@ -98,7 +98,7 @@
 	const filtered = $derived(
 		rows.filter(
 			(r) =>
-				(now ? visible : used).has(r.id) &&
+				(preview.layersNow ? visible : used).has(r.id) &&
 				r.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
 		)
 	);
@@ -107,7 +107,7 @@
 		const id = state.reveal;
 		if (!id) return;
 		search = '';
-		now = false;
+		preview.layersNow = false;
 		state.reveal = undefined;
 		tick().then(() =>
 			list?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
@@ -116,7 +116,7 @@
 	/** @param {string} id Calque. @param {boolean} [open] Afficher les propriétés. @returns {void} */
 	function select(id: string, open = false): void {
 		chooseLayer(project, id, project.projectEditorState.timeline.cursorPosition);
-		if (open) inspector.layers = false;
+		if (open) preview.showLayers = false;
 	}
 	/** @param {MouseEvent} e Position. @param {string} id Calque. @returns {void} */
 	function actions(e: MouseEvent, id: string): void {
@@ -212,11 +212,15 @@
 		>
 	</header>
 	<div class="modes">
-		<button type="button" aria-pressed={!now} onclick={() => (now = false)}
-			>{$layerCopy.layersAll()} · {used.size}</button
+		<button
+			type="button"
+			aria-pressed={!preview.layersNow}
+			onclick={() => (preview.layersNow = false)}>{$layerCopy.layersAll()} · {used.size}</button
 		>
-		<button type="button" aria-pressed={now} onclick={() => (now = true)}
-			>{$layerCopy.layersNow()}</button
+		<button
+			type="button"
+			aria-pressed={preview.layersNow}
+			onclick={() => (preview.layersNow = true)}>{$layerCopy.layersNow()}</button
 		>
 	</div>
 	<div

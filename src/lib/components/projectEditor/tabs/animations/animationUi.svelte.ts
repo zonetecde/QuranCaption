@@ -1,7 +1,7 @@
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 
 export const animationUi = $state({
-	family: 0,
 	search: '',
 	favorites: false,
 	focused: -1,
@@ -10,7 +10,10 @@ export const animationUi = $state({
 
 /** @param {number} family Native animation family. @returns {void} Reveal the current family and clear filters that might hide it. */
 export function browseAnimation(family: number): void {
-	animationUi.family = family;
+	const state = globalState.getStylesState;
+	state.animationTab = family === -1 ? 'presets' : family < 3 ? 'timing' : 'animation';
+	if (family >= 3) state.animationEffect = family;
+	else if (family >= 0) state.animationTiming = family;
 	animationUi.focused = family;
 	animationUi.variant = -1;
 	animationUi.search = '';

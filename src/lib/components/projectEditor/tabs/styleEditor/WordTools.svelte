@@ -5,6 +5,7 @@
 	import { onDestroy } from 'svelte';
 	const project = globalState.currentProject!;
 	const editor = wordEditor(project);
+	const styles = project.projectEditorState.stylesEditor;
 	const tools = ['select', 'brush', 'eraser'] as const;
 	const views = ['video', 'list'] as const;
 	let gesture: { pointer: number; keys: Set<string>; add: boolean } | undefined;
@@ -59,7 +60,7 @@
 />
 <nav
 	class="flex shrink-0 justify-center gap-3 text-primary"
-	class:bottom={!editor.list && editor.toolsBottom}
+	class:bottom={!styles.wordList && editor.toolsBottom}
 	data-word-tools
 >
 	<div>
@@ -85,15 +86,15 @@
 				type="button"
 				aria-label={$copy[view]()}
 				title={$copy[view]()}
-				aria-pressed={editor.list === !!i}
-				onclick={() => (editor.list = !!i)}
+				aria-pressed={styles.wordList === !!i}
+				onclick={() => (styles.wordList = !!i)}
 			>
 				<span class="material-icons-outlined">{i ? 'view_list' : 'ondemand_video'}</span><span
 					>{$copy[view]()}</span
 				></button
 			>
 		{/each}
-		{#if !editor.list}
+		{#if !styles.wordList}
 			{@const move = editor.toolsBottom ? $copy.moveUp() : $copy.moveDown()}
 			<button
 				type="button"

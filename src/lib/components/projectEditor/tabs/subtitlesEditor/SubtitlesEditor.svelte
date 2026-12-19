@@ -44,7 +44,6 @@
 	const fullscreen = $derived(globalState.getVideoPreviewState.isFullscreen);
 	let panel = $state<'settings' | 'list' | null>(null);
 	let workspace = $state<ReturnType<typeof SubtitlesWorkspace>>();
-	let tools = $state(false);
 	let preview = $state(false);
 	let modal = $state<'auto' | 'intro' | null>(null);
 
@@ -165,12 +164,19 @@
 		onPick={() => {
 			closePanel();
 			preview = false;
-			tools = false;
+			editor.showTools = false;
 		}}
 	/>
 {/snippet}
 {#snippet settings()}
-	<SubtitlesEditorSettings {compact} bind:tools onDone={closePanel} {segment} {intro} {guide} />
+	<SubtitlesEditorSettings
+		{compact}
+		bind:tools={editor.showTools}
+		onDone={closePanel}
+		{segment}
+		{intro}
+		{guide}
+	/>
 {/snippet}
 {#snippet mobileActions()}
 	<button class="launcher" onclick={() => (panel = 'list')}
@@ -180,7 +186,7 @@
 	<button
 		class="launcher"
 		onclick={() => {
-			tools = true;
+			editor.showTools = true;
 			panel = 'settings';
 		}}><span class="material-icons-outlined">tune</span>{$desk.tools()}</button
 	>
@@ -211,7 +217,7 @@
 						bind:preview
 						{segment}
 						onPanel={() => {
-							tools = false;
+							editor.showTools = false;
 							panel = 'settings';
 						}}
 						onGuide={guide}
@@ -276,7 +282,7 @@
 				role="dialog"
 				aria-label={panel === 'list'
 					? $LL.editor.subtitles()
-					: tools
+					: editor.showTools
 						? $desk.tools()
 						: $desk.inspector()}
 				use:modalSheet={closePanel}

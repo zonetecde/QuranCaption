@@ -154,9 +154,13 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	tabs[4].click();
 	await tick();
 	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
-	expect(nav.length).toBe(5);
-	expect(nav[0].ariaPressed).toBe('true');
-	nav[4].click();
+	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
+		'Presets',
+		'In · Loop · Out',
+		'Animation'
+	]);
+	expect(nav[1].ariaPressed).toBe('true');
+	nav[0].click();
 	await tick();
 	const combos = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 	expect(combos.length).toBeGreaterThanOrEqual(14);
@@ -260,11 +264,13 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(getAnimation(scope, 0)).toBeUndefined();
 	expect(getAnimation(scope, 1)).toBeUndefined();
 	history.redo();
-	nav[0].click();
+	nav[1].click();
 	await tick();
+	const timing = editor.container.querySelectorAll<HTMLButtonElement>('.library .timing button');
+	expect(timing[0].ariaPressed).toBe('true');
 	expect(editor.container.querySelectorAll('.library .sample')).toHaveLength(33);
 	for (const family of [0, 1]) {
-		nav[family ? 2 : 0].click();
+		timing[family ? 2 : 0].click();
 		await tick();
 		const cards = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 		cards[0].click();
@@ -275,7 +281,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		history.undo();
 		await tick();
 	}
-	nav[1].click();
+	timing[1].click();
 	await tick();
 	const loops = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 	expect(loops[0].title).toBe('No animation');
@@ -332,7 +338,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	history.undo();
 	await tick();
 	expect(loop.ariaPressed).toBe('true');
-	nav[0].click();
+	timing[0].click();
 	await tick();
 	editor.container.querySelectorAll<HTMLButtonElement>('.scope button')[1].click();
 	await tick();
@@ -345,7 +351,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	tabs[4].click();
 	await tick();
 	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
-	editor.container.querySelectorAll<HTMLButtonElement>('.library nav button')[3].click();
+	editor.container.querySelectorAll<HTMLButtonElement>('.library nav button')[2].click();
 	await tick();
 	const effects = editor.container.querySelectorAll<HTMLButtonElement>(
 		'.library .categories button'
@@ -426,6 +432,90 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		'#123456'
 	);
 });
+it('restores independent library and subtitle tabs per project after navigation and reopening', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	const editor = render(ProjectEditor);
+	await tick();
+	const video = ['.bin nav button:last-child', '[data-text-library]'];
+	for (const selector of video)
+		editor.container.querySelector<HTMLButtonElement>(selector)!.click();
+	await tick();
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	await tick();
+	const subtitles = [
+		'.desk .filters button:last-child',
+		'.desk .inspector nav button:nth-child(2)'
+	];
+	for (const selector of subtitles)
+		editor.container.querySelector<HTMLButtonElement>(selector)!.click();
+	await tick();
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	const styleTabs = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	expect(Array.from(styleTabs, (button) => button.textContent?.trim())).toEqual([
+		'Presets',
+		'Style',
+		'Elements'
+	]);
+	expect(styleTabs[1].ariaPressed).toBe('true');
+	const words = '.library [data-family="word-by-word-highlight"]';
+	editor.container.querySelector<HTMLButtonElement>(words)!.click();
+	await tick();
+	editor.container
+		.querySelector<HTMLButtonElement>('[data-word-tools] button[aria-label="List"]')!
+		.click();
+	await tick();
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	expect(nav[1].ariaPressed).toBe('true');
+	editor.container.querySelector<HTMLButtonElement>('.timing button:nth-child(2)')!.click();
+	await tick();
+	nav[2].click();
+	await tick();
+	editor.container.querySelector<HTMLButtonElement>(words)!.click();
+	await tick();
+	nav[1].click();
+	await tick();
+	expect(editor.container.querySelector('.timing button:nth-child(2)')?.ariaPressed).toBe('true');
+	nav[2].click();
+	await tick();
+	expect(editor.container.querySelector(words)?.ariaPressed).toBe('true');
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	expect(editor.container.querySelector(words)?.ariaPressed).toBe('true');
+	expect(
+		editor.container.querySelector('[data-word-tools] button[aria-label="List"]')?.ariaPressed
+	).toBe('true');
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	expect(editor.container.querySelector(words)?.ariaPressed).toBe('true');
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+	const file = encodeProject(project);
+	await editor.unmount();
+	const other = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = other;
+	expect(other.projectEditorState.stylesEditor.animationTab).toBe('timing');
+	expect(other.projectEditorState.stylesEditor.effectCategory).toBe('');
+	const reopened = decodeProject(file);
+	globalState.currentProject = reopened;
+	const { container } = render(ProjectEditor);
+	await tick();
+	expect(container.querySelector(words)?.ariaPressed).toBe('true');
+	reopened.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	await tick();
+	expect(container.querySelector(subtitles[0])?.ariaPressed).toBe('true');
+	expect(container.querySelector(subtitles[1])?.classList.contains('chosen')).toBe(true);
+	reopened.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	await tick();
+	for (const selector of video) expect(container.querySelector(selector)?.ariaPressed).toBe('true');
+});
+
 it('stacks word animations, toggles individual cards and clears only the current family', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();
@@ -437,7 +527,7 @@ it('stacks word animations, toggles individual cards and clears only the current
 	applyAnimation(scope, 2, { variant: 1 });
 	const { container } = render(ProjectEditor);
 	await tick();
-	container.querySelectorAll<HTMLButtonElement>('.library nav button')[3].click();
+	container.querySelectorAll<HTMLButtonElement>('.library nav button')[2].click();
 	await tick();
 	container
 		.querySelector<HTMLButtonElement>('.library [data-family="word-by-word-highlight"]')!
@@ -676,7 +766,7 @@ it('lets the video frame run independently of the overlay in Elements', async ()
 	selectPreviewLayer(project, 'arabic', 1410);
 	const { container } = render(ProjectEditor);
 	await tick();
-	globalState.presetLibrary.tab = 'elements';
+	project.projectEditorState.stylesEditor.libraryTab = 'elements';
 	await tick();
 	const overlay = container.querySelector<HTMLInputElement>(
 		'.elements [data-category="overlay"] input'
@@ -732,8 +822,13 @@ it('shares the layer stack across desktop workspaces and keeps hidden entries ac
 	modes[1].click();
 	await tick();
 	expect(container.querySelector('[data-layer="ayah-container"]')).toBeNull();
+	expect(decodeProject(encodeProject(project)).projectEditorState.videoPreview).toMatchObject({
+		showLayers: true,
+		layersNow: true
+	});
 	modes[0].click();
 	await tick();
+	expect(project.projectEditorState.videoPreview.showLayers).toBe(true);
 	const banner = container.querySelector<HTMLElement>('[data-layer="ayah-container"]')!;
 	const arabic = container.querySelector<HTMLElement>('[data-layer="arabic"]')!;
 	expect(banner).toBeTruthy();
@@ -1921,7 +2016,6 @@ it('paints across subtitle rows without seeking and erases only the selected wor
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
 	project.projectEditorState.timeline.cursorPosition = 1410;
 	selectPreviewLayer(project, 'arabic', 1410);
-	globalState.presetLibrary.tab = 'effects';
 	const { container } = render(ProjectEditor);
 	container.style.height = '100vh';
 	await tick();

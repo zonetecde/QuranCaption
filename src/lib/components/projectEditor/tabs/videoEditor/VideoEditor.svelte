@@ -34,7 +34,7 @@
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const project = $derived(globalState.currentProject!);
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
-	let texts = $state(false);
+	const preferences = $derived(project.projectEditorState);
 	let timeline: ReturnType<typeof Timeline>;
 	let sheet = $state<'media' | 'library' | 'inspect'>();
 	let expanded = $state(false);
@@ -84,24 +84,24 @@
 				].join(':')
 	);
 	const editable = $derived(!!(selectedTransition || selected || textLayer));
-	let browsing = $state(false);
 	let previous: string | undefined;
 	$effect(() => {
 		if (previous === identity) return;
 		const initial = previous === undefined;
 		previous = identity;
-		if (initial && untrack(() => inspector.layers)) return;
+		if (initial && untrack(() => preferences.videoPreview.showLayers || preferences.browseMedia))
+			return;
 		if (studioLayer) project.projectEditorState.stylesEditor.currentSelection = 'global';
-		inspector.layers = false;
-		browsing = false;
+		preferences.videoPreview.showLayers = false;
+		preferences.browseMedia = false;
 		if (editable) {
 			if (!compact) inspector.open = true;
 			else if (untrack(() => selectedTransition)) sheet = 'inspect';
 		} else if (untrack(() => sheet) === 'inspect') sheet = undefined;
 	});
 	$effect(() => {
-		if (inspector.layers) {
-			browsing = false;
+		if (preferences.videoPreview.showLayers) {
+			preferences.browseMedia = false;
 			if (compact) sheet = 'inspect';
 		}
 		if (compact && sheet === 'inspect' && inspector.open === false) sheet = undefined;
@@ -138,14 +138,16 @@
 	);
 	const left = $derived(!compact && inspector.libraryOpen);
 	const right = $derived(!compact && inspector.open !== false);
-	const inspecting = $derived(!browsing && (editable || inspector.layers));
+	const inspecting = $derived(
+		!preferences.browseMedia && (editable || preferences.videoPreview.showLayers)
+	);
 	/** Affiche un tiroir tactile ou le referme. @param {'media'|'library'|'inspect'} [next] Contenu demandé. @returns {void} */
 	function drawer(next?: 'media' | 'library' | 'inspect'): void {
 		expanded = false;
 		sheet = next;
-		inspector.layers = false;
-		browsing = false;
-		if (next === 'media') sources.show('project');
+		preferences.videoPreview.showLayers = false;
+		preferences.browseMedia = false;
+		if (next === 'media') sources.show(preferences.mediaSource);
 		if (next === 'inspect') inspector.open = true;
 	}
 	/**
@@ -164,7 +166,7 @@
 		const timer = setTimeout(() => {
 			if (!source.isConnected) return session.abort();
 			held = true;
-			holdingText = sheet === 'library' && texts;
+			holdingText = sheet === 'library' && preferences.showTextLibrary;
 			start();
 			drawer();
 		}, 270);
@@ -303,7 +305,7 @@
 					<header class="flex items-center px-3 pb-1">
 						<strong class="grow"
 							>{sheet === 'library'
-								? texts
+								? preferences.showTextLibrary
 									? $touchTimeline.texts()
 									: $transitionLabels.title()
 								: sheet === 'inspect'
@@ -328,7 +330,7 @@
 				<div class="flex-1 min-h-0" hidden={compact && sheet === 'library'}>
 					<AssetsManager
 						bind:this={sources}
-						bind:browsing
+						bind:browsing={preferences.browseMedia}
 						{editable}
 						inspecting={compact ? sheet === 'inspect' : right && !!inspecting}
 						visible={compact ? sheet === 'media' : right}
@@ -364,7 +366,8 @@
 		{/if}
 		<Timeline
 			bind:this={timeline}
-			showTextTrack={holdingText || (texts && (!compact || sheet === 'library'))}
+			showTextTrack={holdingText ||
+				(preferences.showTextLibrary && (!compact || sheet === 'library'))}
 			transitionsEnabled
 			holdMedia={compact && sheet === 'media' ? holdForDrop : undefined}
 			mediaOpen={sheet === 'media'}
@@ -374,7 +377,7 @@
 			}}
 			openInspector={editable ? () => drawer('inspect') : undefined}
 			openLibrary={(value) => {
-				texts = value;
+				preferences.showTextLibrary = value;
 				drawer('library');
 			}}
 		/>
@@ -382,7 +385,7 @@
 </div>
 {#snippet library()}
 	<TransitionLibrary
-		bind:texts
+		bind:texts={preferences.showTextLibrary}
 		beginTextDrag={(event, item) => {
 			if (event) holdForDrop(event, () => timeline.beginTextDrag(event, item));
 			else {

@@ -35,7 +35,8 @@
 	const CONTRIBUTE_URL = 'https://huggingface.co/spaces/QUD-Technologies/quranic-universal-audio';
 
 	type Mode = 'audio_segments' | 'audio_only';
-	let listen = $state(false);
+	const preferences = $derived(globalState.currentProject?.projectEditorState);
+	let listen = $derived(preferences?.listen2Quran ?? false);
 	let mode = $state<Mode>('audio_segments');
 	let recitations: Recitation[] = $state([]);
 	let requestId = 0;
@@ -127,7 +128,8 @@
 		if (isDownloading || (mode === next && listen === useListen)) return;
 		mode = next;
 		if (listen && useListen) return;
-		listen = useListen;
+		if (preferences) preferences.listen2Quran = useListen;
+		else listen = useListen;
 		selectedSlug = '';
 		selectedSurahKey = '';
 		ayahFrom = 1;

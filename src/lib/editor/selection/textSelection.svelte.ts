@@ -14,15 +14,12 @@ type Selection = {
 export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
 export const inspector = $state<{
 	open?: boolean;
-	layers?: boolean;
 	libraryOpen: boolean;
-	category: string;
 	effectKey?: StyleName;
 	effectSearch: string;
 }>({
 	libraryOpen: true,
-	effectSearch: '',
-	category: ''
+	effectSearch: ''
 });
 
 type TransitionSelection = {

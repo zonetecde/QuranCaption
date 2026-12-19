@@ -78,7 +78,6 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	globalState.settings = originalSettings;
-	styleInspector.category = '';
 	styleInspector.effectKey = undefined;
 	styleInspector.effectSearch = '';
 	timelineAssetSelection.current = null;

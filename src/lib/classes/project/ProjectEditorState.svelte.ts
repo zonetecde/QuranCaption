@@ -31,6 +31,14 @@ export class ProjectEditorState extends SerializableBase {
 		};
 	} = $state({});
 
+	// Navigation de la bibliothèque vidéo et des sources de médias.
+	assetFilter = $state('');
+	showTextLibrary = $state(false);
+	browseMedia = $state(false);
+	mediaSource = $state<'project' | 'stock' | 'recitation' | 'link'>('project');
+	stockSource = $state<'pinterest' | 'pexels' | 'pixabay'>('pinterest');
+	listen2Quran = $state(false);
+
 	// Timeline
 	timeline: TimelineState = $state(new TimelineState());
 
@@ -51,6 +59,18 @@ export class ProjectEditorState extends SerializableBase {
 }
 
 export class StylesEditorState extends SerializableBase {
+	libraryTab = $state<'presets' | 'effects' | 'elements'>('effects');
+	effectCategory = $state('');
+	wordList = $state(false);
+	compactWords = $state(false);
+	compactStyleTimeline = $state(false);
+	compactAnimationTimeline = $state(false);
+	compactAnimationInspector = $state(false);
+	animationTab = $state<'presets' | 'timing' | 'animation'>('timing');
+	animationTiming = $state(0);
+	animationEffect = $state(3);
+	applyAnimationAppearance = $state(false);
+
 	// Paramètres persistants du workflow AI Bold
 	aiBoldCustomNote: string = $state('');
 	aiBoldStartTimeMs: number = $state(0);
@@ -138,6 +158,9 @@ export class TimelineState extends SerializableBase {
  * État de la prévisualisation vidéo dans l'éditeur de projet.
  */
 export class VideoPreviewState extends SerializableBase {
+	showLayers = $state(false);
+	layersNow = $state(false);
+
 	// Indique si la prévisualisation vidéo est en pause
 	isPlaying: boolean = $state(false);
 
@@ -173,6 +196,9 @@ export class VideoPreviewState extends SerializableBase {
 }
 
 export class SubtitlesEditorState extends SerializableBase {
+	listMode = $state<'all' | 'marked' | 'review'>('all');
+	showTools = $state(false);
+	tool = $state<'length' | 'wbw' | 'rules' | null>(null);
 	workflowChosen = $state(false);
 	showListTranslations = $state(false);
 

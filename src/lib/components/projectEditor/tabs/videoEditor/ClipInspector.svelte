@@ -515,9 +515,9 @@
 			presetLibraryOpen={false}
 			openPresetLibrary={() => {
 				inspector.libraryOpen = true;
-				globalState.presetLibrary.tab = 'presets';
+				project.projectEditorState.stylesEditor.libraryTab = 'presets';
 			}}
-			closePresetLibrary={() => (globalState.presetLibrary.tab = 'effects')}
+			closePresetLibrary={() => (project.projectEditorState.stylesEditor.libraryTab = 'effects')}
 		/>
 	{:else if textLayer && !studio}
 		{@render layout()}

@@ -27,12 +27,14 @@
 
 	let { active }: { active: boolean } = $props();
 	const lib = $derived(globalState.stockMediaLibrary);
+	const preferences = $derived(globalState.currentProject?.projectEditorState);
+	const provider = $derived(preferences?.stockSource ?? lib.source);
 	let filters = $state(false);
 	let info = $state(false);
 	let saved = $state(false);
 	const favorites = $derived(globalState.settings!.persistentUiState.stockFavorites ?? []);
 	const results = $derived(
-		saved ? favorites.filter((item) => item.source === lib.source) : lib.results
+		saved ? favorites.filter((item) => item.source === provider) : lib.results
 	);
 	const columns = $derived.by(() => {
 		const lists: StockMediaResult[][] = [[], []];
@@ -144,8 +146,8 @@
 		signal: AbortSignal
 	): Promise<SearchResponse | null> {
 		const args = {
-			query: lib.searchQuery || (lib.source === 'pinterest' ? '' : 'mountain landscape'),
-			source: lib.source,
+			query: lib.searchQuery || (provider === 'pinterest' ? '' : 'mountain landscape'),
+			source: provider,
 			mediaType: lib.mediaType,
 			page,
 			perPage: pageSize,
@@ -262,8 +264,9 @@
 	}
 
 	function setSource(source: StockMediaSource) {
-		if (lib.source === source) return;
-		globalState.stockMediaLibrary.source = source;
+		if (provider === source) return;
+		if (preferences) preferences.stockSource = source;
+		else lib.source = source;
 		doSearch();
 	}
 
@@ -391,7 +394,7 @@
 		>
 			<div class="media-sources">
 				{#each sources as source (source)}
-					<button aria-pressed={lib.source === source} onclick={() => setSource(source)}>
+					<button aria-pressed={provider === source} onclick={() => setSource(source)}>
 						<b class={source}>{source === 'pinterest' ? '℗' : source === 'pexels' ? 'P' : 'px'}</b>
 						{$LL.editor[`${source}Source`]()}
 					</button>
@@ -443,9 +446,9 @@
 			<div class="text-xs text-secondary space-y-2 bg-primary rounded-lg p-3">
 				<strong>{$workspaceMedia.terms()}</strong>
 				<p>
-					{lib.source === 'pinterest'
+					{provider === 'pinterest'
 						? $LL.editor.pinterestUsageDisclaimer()
-						: $LL.editor.freeMediaUsage({ source: $LL.editor[`${lib.source}Source`]() })}
+						: $LL.editor.freeMediaUsage({ source: $LL.editor[`${provider}Source`]() })}
 				</p>
 				<div class="flex flex-wrap gap-3 text-accent">
 					{#each sources as source (source)}

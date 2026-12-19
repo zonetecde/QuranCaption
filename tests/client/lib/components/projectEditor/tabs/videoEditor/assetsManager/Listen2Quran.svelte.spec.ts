@@ -96,6 +96,7 @@ it.each([
 		.toHaveAttribute('aria-pressed', 'true');
 	await expect.element(ui.getByRole('combobox')).toHaveValue('audio_segments');
 	await ui.getByRole('button', { name: 'Listen2Quran' }).click();
+	expect(globalState.currentProject!.projectEditorState.listen2Quran).toBe(true);
 	expect(ui.container.querySelector('#qua-ayah-from')).toBeNull();
 	await ui.getByLabelText('Recitation').click();
 	expect(ui.container.textContent).not.toContain('Try Audio only');
@@ -125,7 +126,7 @@ it.each([
 			'https://listen2quraan.pages.dev/timing/yasser-al-dosari/001'
 		);
 		const [, payload, options] = vi.mocked(applyPreloadSegmentsToProject).mock.calls[0];
-		expect(options).toMatchObject({ timeOffsetMs: 3500, audioTrackId: 7 });
+		expect(options).toMatchObject({ audioClipId: 3500, timeOffsetMs: 0, audioTrackId: 7 });
 		expect(payload).toMatchObject({
 			segments: [
 				{ ref_from: '1:1:1', ref_to: '1:1:4', time_from: 0.169, time_to: 3.2 },

@@ -30,7 +30,7 @@
 	let query = $state('');
 	let searching = $state(false);
 	let grid = $state(false);
-	let filter = $state('');
+	const preferences = $derived(globalState.currentProject!.projectEditorState);
 	const speech = $derived(globalState.currentProject?.kind === 'speech');
 	const assets = $derived(globalState.currentProject!.content.assets);
 	const filters = $derived([
@@ -42,7 +42,7 @@
 	const filtered = $derived(
 		assets.filter(
 			(asset) =>
-				(!filter || asset.type === filter) &&
+				(!preferences.assetFilter || asset.type === preferences.assetFilter) &&
 				asset.fileName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
 		)
 	);
@@ -308,8 +308,8 @@
 	{/if}
 	<nav>
 		{#each filters as [type, label] (type)}<button
-				aria-pressed={type === filter}
-				onclick={() => (filter = type)}>{label}</button
+				aria-pressed={type === preferences.assetFilter}
+				onclick={() => (preferences.assetFilter = type)}>{label}</button
 			>{/each}
 	</nav>
 	{#if selectedAssets.length}
@@ -343,7 +343,7 @@
 			/>
 		{:else}
 			{#if !assets.length}
-				<div class="media-empty-state">
+				<div class="media-empty-preferences">
 					<span class="media-empty-icon material-icons-outlined">graphic_eq</span>
 					<p class="text-sm font-semibold text-primary">
 						{speech ? $LL.editor.dropFilesHere() : emptyCopy.mediaEmptyTitle()}
@@ -539,7 +539,7 @@
 		}
 	}
 
-	.media-empty-state {
+	.media-empty-preferences {
 		display: flex;
 		min-height: 12rem;
 		flex-direction: column;

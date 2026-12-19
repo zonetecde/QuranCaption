@@ -34,7 +34,6 @@ describe('style editor panel resizer', () => {
 		vi.restoreAllMocks();
 		globalState.currentProject = null;
 		globalState.settings = undefined;
-		globalState.presetLibrary.tab = 'effects';
 	});
 
 	test('uses a larger default width and bounds it while dragging', async () => {

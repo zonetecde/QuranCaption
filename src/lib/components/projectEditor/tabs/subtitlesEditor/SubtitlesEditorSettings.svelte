@@ -50,13 +50,9 @@
 			.getEffectiveValue('riwayah', clip?.id, cursor) || 'Hafs'
 	);
 	let more = $state(false);
-	let tool = $state<'length' | 'wbw' | 'rules' | null>(null);
 	const missing = $derived(getSubtitleClipsWithoutWbwTimestamps(project).length);
 	const timed = $derived(track.hasWordByWordTimestamps());
 	const canSplit = $derived(!track.locked && timed);
-	$effect(() => {
-		if (!tools) tool = null;
-	});
 	$effect(() => {
 		void clip;
 		more = false;
@@ -119,25 +115,25 @@
 		><button
 			class:chosen={tools}
 			onclick={() => {
+				if (tools) editor.tool = null;
 				tools = true;
-				tool = null;
 			}}><Icon name="Settings2" />{$desk.tools()}</button
 		>
 		{#if compact}<button class="close" aria-label={$LL.common.close()} onclick={onDone}
 				><Icon name="X" /></button
 			>{/if}
 	</nav>
-	{#key tools && tool}
+	{#key tools && editor.tool}
 		<div class="body">
-			{#if tools && tool}
+			{#if tools && editor.tool}
 				<section>
-					<button class="back" onclick={() => (tool = null)}
+					<button class="back" onclick={() => (editor.tool = null)}
 						><span class="rtl-mirror"><Icon name="ChevronLeft" /></span>{$desk.tools()}</button
 					>
-					{#if tool === 'wbw'}
+					{#if editor.tool === 'wbw'}
 						<strong>{$desk.wbw()}</strong>
 						<WordTimingActions disabled={track.locked} />
-					{:else if tool === 'length'}
+					{:else if editor.tool === 'length'}
 						<MarkLongSubtitles />
 					{:else}
 						<SplitLongSubtitles />
@@ -165,7 +161,7 @@
 						'Flag',
 						$desk.byLength(),
 						$desk.lengthHint(),
-						() => (tool = 'length'),
+						() => (editor.tool = 'length'),
 						track.locked || !globalState.getSubtitleClips.length
 					)}
 					{@render action(
@@ -174,7 +170,7 @@
 						missing
 							? missing + ' ' + $desk.missingCount() + ' · ' + $LL.editor.computeTimestamps()
 							: $desk.allTimed(),
-						() => (tool = 'wbw')
+						() => (editor.tool = 'wbw')
 					)}
 				</section>
 				<section class="group">
@@ -183,7 +179,7 @@
 						'Scissors',
 						$desk.rules(),
 						$desk.rulesHint(),
-						() => (tool = 'rules'),
+						() => (editor.tool = 'rules'),
 						!canSplit
 					)}
 					{@render action(

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { StylesEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
 	import WordTools from './WordTools.svelte';
 	import WordList from './WordList.svelte';
 	import WordInspector from './WordInspector.svelte';
@@ -48,6 +49,7 @@
 	} from '$lib/constants/projectEditor';
 
 	const project = $derived(globalState.currentProject);
+	const styles = $derived(project?.projectEditorState.stylesEditor ?? new StylesEditorState());
 	const animations = $derived(
 		project?.projectEditorState.currentTab === ProjectEditorTabs.Animations
 	);
@@ -58,15 +60,15 @@
 	const layer = $derived(selection?.layer);
 	const target = $derived(layer ?? (media || transition ? 'global' : 'arabic'));
 	let width = $state(0);
-	let compactWords = $state(false);
+	const compactWords = $derived(styles.compactWords);
 	const words = $derived(
 		project &&
 			!animations &&
 			isSubtitleLayer(project, target) &&
 			(compact
 				? compactWords
-				: globalState.presetLibrary.tab === 'effects' &&
-					inspector.category === 'word-by-word-highlight' &&
+				: styles.libraryTab === 'effects' &&
+					styles.effectCategory === 'word-by-word-highlight' &&
 					!inspector.effectSearch)
 			? wordEditor(project)
 			: undefined
@@ -79,16 +81,22 @@
 		return count ? $touchTimeline.selectedClips({ count }) : $touchTimeline.global();
 	});
 
+	let previousTarget: string | undefined;
 	$effect(() => {
 		if (!project || compact) return;
 		const state = project.projectEditorState.stylesEditor;
 		const subtitle = isSubtitleLayer(project, target);
-		const tab = untrack(() => globalState.presetLibrary.tab);
+		if (
+			previousTarget &&
+			previousTarget !== target &&
+			!animations &&
+			target !== 'overlay' &&
+			untrack(() => state.libraryTab) !== 'presets'
+		)
+			state.libraryTab = subtitle || target.startsWith('custom:') ? 'effects' : 'elements';
+		previousTarget = target;
 		inspector.effectKey = undefined;
 		inspector.effectSearch = '';
-		if (!animations && tab !== 'presets' && target !== 'overlay')
-			globalState.presetLibrary.tab =
-				subtitle || target.startsWith('custom:') ? 'effects' : 'elements';
 		if (target.startsWith('custom:') && !textStyle(project, target, 'text')) {
 			textSelection(project).layer = undefined;
 			return;
@@ -101,13 +109,14 @@
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const preview = PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview;
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
-	let animationControls = $state(false);
-	let timelineOpen = $state(false);
+	const animationControls = $derived(styles.compactAnimationInspector);
+	const timelineKey = $derived(animations ? 'compactAnimationTimeline' : 'compactStyleTimeline');
+	const timelineOpen = $derived(styles[timelineKey]);
 	const showingTimeline = $derived(compact && timelineOpen);
 	const STYLE_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.style;
 
-	/** Ouverture de la librairie de presets (état géré dans globalState). */
-	let presetLibraryOpen = $derived(!animations && globalState.presetLibrary.tab === 'presets');
+	/** Ouverture de la librairie de presets. */
+	let presetLibraryOpen = $derived(!animations && styles.libraryTab === 'presets');
 	let stylePanelWidth = $derived(
 		globalState.settings?.persistentUiState.projectEditorLayout.stylePanelWidth ??
 			DEFAULT_STYLE_PANEL_WIDTH
@@ -134,12 +143,12 @@
 
 	/** Ouvre la librairie de presets. */
 	function openPresetLibrary() {
-		globalState.presetLibrary.tab = 'presets';
+		styles.libraryTab = 'presets';
 	}
 
 	/** Ferme la librairie de presets. */
 	function closePresetLibrary() {
-		globalState.presetLibrary.tab = 'effects';
+		styles.libraryTab = 'effects';
 	}
 
 	const shortcuts = $derived(globalState.settings!.shortcuts.EDITING);
@@ -188,7 +197,7 @@
 				class:invisible={showingTimeline}
 				inert={showingTimeline ||
 					(!compact &&
-						(animations || globalState.presetLibrary.tab !== 'elements') &&
+						(animations || styles.libraryTab !== 'elements') &&
 						!!project &&
 						!!layerFlags(project.content, target).locked)}
 			>
@@ -202,7 +211,7 @@
 							type="button"
 							class="btn shrink-0 py-2"
 							aria-pressed={compactWords}
-							onclick={() => (compactWords = !compactWords)}
+							onclick={() => (styles.compactWords = !compactWords)}
 							>{$wordLabels.title()} {compactWords ? '×' : ''}</button
 						>
 					{/if}
@@ -210,7 +219,7 @@
 							<WordStyles /><WordInspector />
 						</div>{:else}
 						<StyleEditorSettings
-							revealSettings={() => (timelineOpen = false)}
+							revealSettings={() => (styles[timelineKey] = false)}
 							{presetLibraryOpen}
 							{openPresetLibrary}
 							{closePresetLibrary}
@@ -251,14 +260,18 @@
 			>
 		{/if}
 		<section class="work-area relative flex-1 min-w-0 flex flex-col min-h-0">
-			<div class="preview-area" class:editing-words={!!words} class:listing={words?.list}>
+			<div
+				class="preview-area"
+				class:editing-words={!!words}
+				class:listing={!!words && styles.wordList}
+			>
 				{#if words}
 					<div
 						class="word-overlay"
 						style:height={compact ? undefined : layout.upperSectionHeight + '%'}
 					>
 						<WordTools />
-						{#if words.list}<WordList />{/if}
+						{#if styles.wordList}<WordList />{/if}
 					</div>
 				{/if}
 				<VideoPreview showControls />
@@ -270,8 +283,8 @@
 						class="mode"
 						aria-pressed={!timelineOpen && (!animations || !animationControls)}
 						onclick={() => {
-							timelineOpen = false;
-							animationControls = false;
+							styles[timelineKey] = false;
+							if (animations) styles.compactAnimationInspector = false;
 						}}
 					>
 						<span class="material-icons text-lg">tune</span>{animations
@@ -282,15 +295,15 @@
 							class="mode"
 							aria-pressed={!timelineOpen && animationControls}
 							onclick={() => {
-								timelineOpen = false;
-								animationControls = true;
+								styles[timelineKey] = false;
+								styles.compactAnimationInspector = true;
 							}}>{$touchTimeline.inspector()}</button
 						>{/if}
 					<button
 						type="button"
 						class="mode"
 						aria-pressed={timelineOpen}
-						onclick={() => (timelineOpen = true)}
+						onclick={() => (styles[timelineKey] = true)}
 					>
 						<span class="material-icons text-lg">view_timeline</span>{$LL.editor.timeline()}
 					</button>
@@ -305,7 +318,7 @@
 							type="button"
 							class="material-icons size-11"
 							aria-label={$LL.editor.clearSelection()}
-							use:androidBackButton={() => (timelineOpen = false)}
+							use:androidBackButton={() => (styles[timelineKey] = false)}
 							onclick={() => clearSelection(globalState.currentProject!)}>deselect</button
 						>
 					{/if}

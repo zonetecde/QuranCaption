@@ -90,7 +90,7 @@
 			previousTarget &&
 			previousTarget !== target &&
 			!animations &&
-			target !== 'overlay' &&
+			!['overlay', 'surah-name', 'reciter-name'].includes(target) &&
 			untrack(() => state.libraryTab) !== 'presets'
 		)
 			state.libraryTab = subtitle || target.startsWith('custom:') ? 'effects' : 'elements';

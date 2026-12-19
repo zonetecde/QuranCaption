@@ -25,7 +25,7 @@ export default {
 	fontFiles: 'ملفات الخطوط',
 	fontImportError: 'لا يمكن استيراد ملف الخط هذا.',
 	usePreviewCursorTime: 'استخدم وقت مؤشر المعاينة',
-	arabicCalligraphyUnavailable: 'الخط العربي غير متوفر لهذا القارئ.',
+	arabicCalligraphyUnavailable: 'نص عربي عادي',
 	presetNameLabel: 'الاسم',
 	presetNamePlaceholder: 'أسلوب القرآن النظيف',
 	authorLabel: 'المؤلف',

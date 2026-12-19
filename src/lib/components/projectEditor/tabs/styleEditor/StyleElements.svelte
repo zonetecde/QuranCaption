@@ -54,7 +54,8 @@
 					{:else if item.id === 'verse-number'}
 						<span dir="ltr">2:255</span>
 					{:else if item.id === 'surah-name'}
-						<span class="surahs-font text-6xl leading-none" dir="ltr">002</span>
+						<!-- Surahs needs an explicit script and normal spacing to form the ligature. -->
+						<span class="surahs-font text-6xl leading-none tracking-normal" dir="rtl">البقرة</span>
 					{:else}
 						<span class="material-icons-outlined">mic_none</span><span class="lines"></span>
 					{/if}

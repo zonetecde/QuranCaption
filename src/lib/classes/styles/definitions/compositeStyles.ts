@@ -2,6 +2,15 @@ import { animationProperties } from './animations';
 import type { PropertyDefinition } from './types';
 import { textDefaults } from '../textProperties';
 
+export const textColor = {
+	id: 'text-color',
+	name: 'Color',
+	description: 'Change the color of the text',
+	value: '#ffffff',
+	valueType: 'color',
+	icon: 'palette'
+} as const;
+
 export default [
 	textDefaults['opacity'],
 	{
@@ -24,14 +33,7 @@ export default [
 		icon: 'format_size'
 	},
 	textDefaults['rotation'],
-	{
-		id: 'text-color',
-		name: 'Color',
-		description: 'Change the color of the text',
-		value: '#ffffff',
-		valueType: 'color',
-		icon: 'palette'
-	},
+	textColor,
 	{
 		id: 'text-transform',
 		name: 'Text Transform',

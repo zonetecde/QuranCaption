@@ -125,26 +125,22 @@
 	 */
 	function isCompositeControlVisible(subStyle: Style): boolean {
 		if (subStyle.valueType === 'animation') return false;
-		if (!display.compact && effectGroups.some((g) => g.keys.some((k) => k === subStyle.id)))
-			return false;
-		if (
-			!display.compact &&
-			isTextProperty(subStyle.id) &&
-			!(
-				subStyle.id === 'opacity' &&
-				['surah-latin-text-style', 'reciter-latin-text-style'].includes(style.id)
-			)
-		)
-			return false;
 		const prefix =
 			style.id === 'surah-latin-text-style'
 				? 'surah'
 				: style.id === 'reciter-latin-text-style'
 					? 'reciter'
 					: undefined;
-		if (!prefix) return true;
+		const element = !!prefix || style.id === 'verse-number-text-style';
+		const layout = isTextProperty(subStyle.id) && !(element && subStyle.id === 'opacity');
+		const effect = effectGroups.some((g) => g.keys.some((k) => k === subStyle.id));
+		if (!display.compact && (effect || layout)) return false;
+		if (!element) return true;
+		// Sur mobile, la composition et les effets restent accessibles même sans texte latin.
 		if (
-			['opacity', 'font-family', 'font-size', 'text-transform'].includes(subStyle.id) &&
+			prefix &&
+			!effect &&
+			!layout &&
 			!globalState.getStyleValue('global', `${prefix}-show-latin`)
 		)
 			return false;
@@ -325,6 +321,11 @@
 		return active !== style.id ? active : undefined;
 	});
 	const disabled = $derived(disabledByParent || !!conflict);
+	const groupedName = $derived(
+		showControl &&
+			(style.valueType === 'reciter' ||
+				['reciter-latin-text-style', 'surah-latin-text-style'].includes(style.id))
+	);
 
 	const fontSizeLimit = $derived.by(() => {
 		const project = globalState.currentProject;
@@ -539,7 +540,7 @@
 {/snippet}
 
 {#if headerControl}
-	<div class="flex items-center gap-1" class:opacity-50={disabled}>
+	<div class="flex items-center gap-1" class:opacity-50={disabled} inert={disabled}>
 		{@render resetButton()}
 		<StyleToggle
 			label={getStyleName(
@@ -591,13 +592,14 @@
 				: '') +
 			(showControl && style.valueType === 'number' ? ' style-control-number' : '') +
 			(disabled ? ' opacity-50 pointer-events-none' : '')}
-		inert={!!conflict}
+		inert={disabled}
 		onpointerenter={showSizeGuide}
 		onpointerleave={hideSizeGuide}
 		onpointercancel={hideSizeGuide}
 	>
-		<!-- Header -->
+		<!-- Les groupes du nom portent déjà le titre du sélecteur et de l’apparence. -->
 		<div
+			class:grouped-name={groupedName && !globalState.getStylesState.searchQuery}
 			class={'style-heading flex items-center justify-between select-none ' +
 				(showControl
 					? 'style-control-direct-header '
@@ -687,7 +689,7 @@
 
 		{#if (extended || showControl) && style.valueType !== 'boolean'}
 			<div class={showControl ? 'style-control-direct-body' : 'my-2 px-2'} transition:slide>
-				{#if !showControl || ['dimension', 'composite', 'ayah-image', 'file', 'reciter', 'time-ranges'].includes(style.valueType)}
+				{#if !showControl || (!groupedName && ['dimension', 'composite', 'ayah-image', 'file', 'time-ranges'].includes(style.valueType))}
 					<p class="text-xs text-secondary mb-2 flex items-center gap-1">
 						<span class="material-icons-outlined text-[12px]">info</span>
 						{getStyleDescription(
@@ -777,6 +779,10 @@
 {/if}
 
 <style>
+	.style-heading.grouped-name {
+		display: none;
+	}
+
 	.style-control-direct {
 		border-bottom: 1px solid color-mix(in srgb, var(--border-color) 72%, transparent);
 		background: transparent;

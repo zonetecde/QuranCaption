@@ -956,7 +956,11 @@ fn preview_geometry_matches_export() {
                 {"id":"arabic","subtitle":true,
                  "runs":[{"font":"Hafs","text":"الحمد لله الحمد لله الحمد لله"}],
                  "styles":{"font-size":200,"max-height":90,"width":25,"max-line":1,
-                           "text-color":"#ffffff","outline-enable":true,"text-outline":2}}
+                           "text-color":"#ffffff","outline-enable":true,"text-outline":2}},
+                {"id":"reciter-name","runs":[{"font":"Hafs","text":"ا"}],
+                 "styles":{"font-size":60,"text-color":"#ffffff"}},
+                {"id":"reciter-name:arabic","runs":[{"font":"Hafs","text":"ا"}],
+                 "styles":{"font-size":60,"text-color":"#ffffff","show-microphone":true}}
             ]
         }))
         .unwrap()])
@@ -973,6 +977,9 @@ fn preview_geometry_matches_export() {
     assert_eq!(layers[0]["transform"][5], 500.);
     assert_eq!(layers[1]["transform"][5], 580.);
     assert!((layers[1]["frame"][2].as_f64().unwrap() - 700.).abs() < 0.001);
+    // Le micro élargit l'encre du nom à gauche, y compris si le texte est en cache.
+    assert!(layers[4]["ink"][0].as_f64().unwrap() < layers[3]["ink"][0].as_f64().unwrap());
+    assert!(layers[4]["ink"][2].as_f64().unwrap() > layers[3]["ink"][2].as_f64().unwrap());
     let ink = &layers[2]["ink"];
     assert!((1.0..=490.).contains(&ink[2].as_f64().unwrap()));
     assert!((1.0..=100.).contains(&ink[3].as_f64().unwrap()));

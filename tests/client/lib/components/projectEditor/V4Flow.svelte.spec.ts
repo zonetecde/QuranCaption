@@ -28,6 +28,7 @@ import { get } from 'svelte/store';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import RecitersManager from '$lib/classes/quran/Reciter';
 import { Quran } from '$lib/classes/quran/Quran';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
@@ -761,6 +762,54 @@ it('keeps the dragged interval and uses the visual merge only on its target', as
 	await tick();
 	expect(inspector.textContent).toContain('3.00');
 });
+it('keeps Style open for both names and exposes separate Arabic and Latin controls', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	state.stylesEditor.libraryTab = 'effects';
+	vi.spyOn(RecitersManager, 'getReciterObject').mockReturnValue({
+		latin: project.detail.reciter,
+		arabic: 'ياسر الدوسري',
+		number: 92
+	});
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	await tick();
+	for (const kind of ['surah', 'reciter'] as const) {
+		selectPreviewLayer(project, `${kind}-name`, 1410);
+		await tick();
+		expect(state.stylesEditor.libraryTab).toBe('effects');
+		for (const family of ['outline', 'text-glow'])
+			expect(container.querySelector(`.library [data-family="${family}"]`)).toBeTruthy();
+		const panel = container.querySelector(`.dock [data-category="${kind}-name"]`)!;
+		const latin = panel.querySelector(`[data-style="${kind}-latin-text-style"]`)!;
+		expect(latin.querySelector('[data-style="opacity"]')).toBeTruthy();
+		expect(latin.querySelector('[data-style="text-color"]')).toBeTruthy();
+		expect(panel.querySelector(`[data-style="${kind}-arabic-color"]`)).toBeTruthy();
+		const slider = panel.querySelector<HTMLInputElement>(
+			`[data-style="${kind}-arabic-opacity"] input[type="range"]`
+		)!;
+		slider.value = '0.4';
+		slider.dispatchEvent(new Event('input', { bubbles: true }));
+		slider.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		const styles = project.content.videoStyle.getStylesOfTarget('global');
+		expect(styles.getEffectiveValue(`${kind}-arabic-opacity`)).toBe(0.4);
+		expect(
+			latin.querySelector<HTMLInputElement>('[data-style="opacity"] input[type="range"]')!.value
+		).toBe('1');
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(styles.getEffectiveValue(`${kind}-arabic-opacity`)).toBe(1);
+	}
+	state.stylesEditor.libraryTab = 'elements';
+	selectPreviewLayer(project, 'surah-name', 1410);
+	await tick();
+	expect(state.stylesEditor.libraryTab).toBe('elements');
+});
+
 it('lets the video frame run independently of the overlay in Elements', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();

@@ -26,7 +26,7 @@ export default {
 	fontFiles: 'Font files',
 	fontImportError: 'This font file could not be imported.',
 	usePreviewCursorTime: 'Use preview cursor time',
-	arabicCalligraphyUnavailable: 'Arabic calligraphy is not available for this reciter.',
+	arabicCalligraphyUnavailable: 'Standard Arabic text',
 	presetNameLabel: 'Name',
 	presetNamePlaceholder: 'Clean Quran style',
 	authorLabel: 'Author',

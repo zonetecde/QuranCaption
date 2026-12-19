@@ -43,8 +43,7 @@ export default {
 		'surah-size': 'Scale size of Surah Calligraphy',
 		'surah-latin-spacing': 'Adjust spacing between the Arabic Surah name and its Latin equivalent',
 		'surah-opacity': 'Adjust the opacity of the Surah name',
-		'surah-latin-text-style':
-			'Appearance shared by Arabic calligraphy and Latin text; font, font size and capitalization apply only to Latin text.',
+		'surah-latin-text-style': 'Font, color and opacity of the Latin text.',
 		'reciter-name': 'Control display of the Reciter name',
 		'show-reciter-name': 'Show or hide the Reciter name',
 		'reciter-name-always-show': 'Always show the Reciter name (ignore timing)',
@@ -55,13 +54,13 @@ export default {
 		'reciter-name-format':
 			'Format of the Reciter name display. Supported tags: <number>, <transliteration>, <arabic>, <br>.',
 		'reciter-show-arabic': 'Show the Reciter name in Arabic',
+		'show-microphone': 'Show a microphone to the left of the name',
 		'reciter-show-latin': 'Show additional Latin text (see Latin Text Format)',
 		'reciter-size': 'Size of Reciter Arabic Calligraphy Name',
 		'reciter-latin-spacing':
 			'Adjust spacing between the Arabic Reciter name and its Latin equivalent',
 		'reciter-opacity': 'Adjust the opacity of the Reciter name',
-		'reciter-latin-text-style':
-			'Appearance shared by Arabic calligraphy and Latin text; font, font size and capitalization apply only to Latin text.',
+		'reciter-latin-text-style': 'Font, color and opacity of the Latin text.',
 		'ayah-container': 'Add a decorative background image behind the ayah',
 		'show-ayah-container': 'Show the decorative frame behind the verse',
 		'ayah-container-image': 'Select a decorative container image for the ayah',
@@ -100,7 +99,7 @@ export default {
 		'speaker-latin-spacing':
 			'Adjust spacing between the Arabic Speaker name and its Latin equivalent',
 		'speaker-opacity': 'Adjust the opacity of the Speaker name',
-		'speaker-latin-text-style': 'Style for the Latin transliteration of the Speaker name',
+		'speaker-latin-text-style': 'Font, color and opacity of the Latin text.',
 		'time-ranges': 'Configure multiple appearance ranges'
 	}
 } as const;

@@ -26,7 +26,7 @@ export default {
 	fontFiles: 'Fichiers de police',
 	fontImportError: 'Ce fichier de police n’a pas pu être importé.',
 	usePreviewCursorTime: 'Utiliser le temps du curseur d’aperçu',
-	arabicCalligraphyUnavailable: 'La calligraphie arabe n’est pas disponible pour ce récitateur.',
+	arabicCalligraphyUnavailable: 'Texte arabe sans calligraphie',
 	presetNameLabel: 'Nom',
 	presetNamePlaceholder: 'Style coranique épuré',
 	authorLabel: 'Auteur',

@@ -49,6 +49,45 @@ fn macos_glyphs() {
     }
 }
 
+impl Shaped {
+    /// Dessine le micro dans le même masque que le texte, sans dépendre des polices système.
+    pub(super) fn microphone() -> Self {
+        let mut p = PathBuilder::new();
+        p.move_to(6., 5.);
+        p.cubic_to(6., 0., 14., 0., 14., 5.);
+        p.line_to(14., 10.);
+        p.cubic_to(14., 15., 6., 15., 6., 10.);
+        p.close();
+        p.move_to(2., 10.);
+        p.line_to(4., 10.);
+        p.cubic_to(4., 18., 16., 18., 16., 10.);
+        p.line_to(18., 10.);
+        p.cubic_to(18., 14., 15., 17.5, 11., 18.);
+        p.line_to(11., 21.);
+        p.line_to(14., 21.);
+        p.line_to(14., 23.);
+        p.line_to(6., 23.);
+        p.line_to(6., 21.);
+        p.line_to(9., 21.);
+        p.line_to(9., 18.);
+        p.cubic_to(5., 17.5, 2., 14., 2., 10.);
+        p.close();
+        let path = p
+            .finish()
+            .unwrap()
+            .transform(Transform::from_scale(1. / 24., 1. / 24.))
+            .unwrap();
+        Self {
+            advance: 1.,
+            baseline: -0.5,
+            height: 1.,
+            space: 0.,
+            synthetic: false,
+            paths: vec![(path, None)],
+        }
+    }
+}
+
 impl Cache {
     /// Extrait les contours en unités em une fois par texte et par face, quelle que soit la taille.
     pub(super) fn shape(

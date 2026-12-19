@@ -40,8 +40,7 @@ export default {
 		'surah-size': 'حجم مقياس خط السورة',
 		'surah-latin-spacing': 'ضبط التباعد بين اسم السورة العربي وما يعادله باللاتينية',
 		'surah-opacity': 'ضبط عتامة اسم السورة',
-		'surah-latin-text-style':
-			'مظهر مشترك بين الخط العربي والنص اللاتيني؛ نوع الخط وحجمه وحالة الأحرف تخص النص اللاتيني فقط.',
+		'surah-latin-text-style': 'خط النص اللاتيني ولونه ودرجة عتامته.',
 		'reciter-name': 'التحكم في عرض اسم المقرئ',
 		'show-reciter-name': 'إظهار أو إخفاء اسم القارئ',
 		'reciter-name-always-show': 'إظهار اسم القارئ دائما (تجاهل التوقيت)',
@@ -50,12 +49,12 @@ export default {
 		'reciter-name-format':
 			'شكل عرض اسم القارئ. العلامات المدعومة: <number>، <transliteration>، <arabic>، <br>.',
 		'reciter-show-arabic': 'إظهار اسم القارئ باللغة العربية',
+		'show-microphone': 'عرض ميكروفون على يسار الاسم',
 		'reciter-show-latin': 'إظهار نص لاتيني إضافي (راجع تنسيق النص اللاتيني)',
 		'reciter-size': 'حجم اسم القارئ بالخط العربي',
 		'reciter-latin-spacing': 'ضبط التباعد بين اسم القارئ العربي وما يعادله باللاتينية',
 		'reciter-opacity': 'ضبط عتامة اسم القارئ',
-		'reciter-latin-text-style':
-			'مظهر مشترك بين الخط العربي والنص اللاتيني؛ نوع الخط وحجمه وحالة الأحرف تخص النص اللاتيني فقط.',
+		'reciter-latin-text-style': 'خط النص اللاتيني ولونه ودرجة عتامته.',
 		'ayah-container': 'إضافة صورة خلفية مزخرفة خلف الآية',
 		'show-ayah-container': 'إظهار الإطار الزخرفي خلف الآية',
 		'ayah-container-image': 'اختيار صورة حاوية زخرفية للآية',
@@ -86,7 +85,7 @@ export default {
 		'speaker-size': 'حجم اسم المتحدث بالخط العربي',
 		'speaker-latin-spacing': 'ضبط المسافة بين اسم المتحدث بالعربية وما يقابله باللاتينية',
 		'speaker-opacity': 'ضبط عتامة اسم المتحدث',
-		'speaker-latin-text-style': 'نمط النقل بالحروف اللاتينية لاسم المتحدث',
+		'speaker-latin-text-style': 'خط النص اللاتيني ولونه ودرجة عتامته.',
 		'time-ranges': 'ضبط نطاقات ظهور متعددة'
 	}
 } as const;

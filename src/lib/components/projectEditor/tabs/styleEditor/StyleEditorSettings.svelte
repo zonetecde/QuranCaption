@@ -1,4 +1,6 @@
 <script lang="ts">
+	import RecitersManager from '$lib/classes/quran/Reciter';
+	import SpeakersManager from '$lib/classes/project/Speaker';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
@@ -431,6 +433,20 @@
 		const selectedVideos = globalState.selectedStyleVideos.length > 0;
 
 		const speech = globalState.currentProject?.kind === 'speech';
+		if (
+			[
+				'reciter-show-arabic',
+				'reciter-size',
+				'reciter-arabic-opacity',
+				'reciter-arabic-color',
+				'reciter-latin-spacing'
+			].includes(style.id)
+		) {
+			const person = speech
+				? SpeakersManager.getSpeakerObject(project.detail.speaker)
+				: RecitersManager.getReciterObject(project.detail.reciter);
+			if (!person.arabic && person.number === -1) return true;
+		}
 		const target = currentStyleTarget();
 		if (['salawat-as-symbol', 'text-orientation'].includes(style.id))
 			return !speech || target !== 'arabic';
@@ -568,9 +584,7 @@
 	 */
 	function isStyleInactiveByDependency(category: Category, style: Style): boolean {
 		return isStyleInactive(currentStyleTarget(), category.id, style.id, (key) =>
-			layout && category.ui?.panel.id === 'on-screen' && key === category.ui.headerStyle
-				? [true]
-				: getEffectiveStyleValues(key, category)
+			overlay && key === category.ui?.headerStyle ? [true] : getEffectiveStyleValues(key, category)
 		);
 	}
 
@@ -690,7 +704,8 @@
 		const stylesById = new Map(styles.map((style) => [style.id, style]));
 		const groups: StyleControlGroup[] = definitions
 			.map(({ id, styleIds }) => ({
-				label: getStyleGroupCopyKey(id),
+				label:
+					category.id === 'reciter-name' && id === 'basics' ? undefined : getStyleGroupCopyKey(id),
 				styles: styleIds.flatMap((styleId) => {
 					const style = stylesById.get(styleId);
 					if (!style) return [];
@@ -719,6 +734,10 @@
 	function isStyleDisabled(category: Category, style: Style): boolean {
 		const id = style.id === 'overlay-custom-css' ? 'overlay-svg' : category.id;
 		return (
+			(!!overlay &&
+				!!category.ui?.headerStyle &&
+				style.id !== category.ui.headerStyle &&
+				!isFeatureEnabled(category.ui.headerStyle, category)) ||
 			!!layerFlags(project.content, id).locked ||
 			!!layerFlags(project.content, layer ?? currentStyleTarget()).locked ||
 			(style.id === 'font-family' && isMushafFontLocked()) ||
@@ -771,7 +790,11 @@
 			const element = stylesContainer?.querySelector(`[data-category="${categoryId}"]`);
 			if (!element) return;
 
-			element.querySelector<HTMLButtonElement>('[aria-expanded=false]')?.click();
+			element.querySelector<HTMLButtonElement>('.section-title[aria-expanded=false]')?.click();
+			if (overlay) {
+				stylesContainer?.scrollTo({ top: 0 });
+				return;
+			}
 			element.scrollIntoView({ behavior: 'smooth', block: 'start' });
 			stylesContainer?.querySelector('.highlight')?.classList.remove('highlight');
 			element.classList.add('highlight');
@@ -823,7 +846,12 @@
 							aria-label={getPanelLabel(panel)}
 						>
 							{#if panel.id === 'layout'}
-								{@render layout?.()}
+								{@const element = overlay && getCategoriesToDisplay().find((c) => c.id === layer)}
+								{#if element && element.ui?.headerStyle && !isFeatureEnabled(element.ui.headerStyle, element)}
+									<div inert class="opacity-50">{@render layout?.()}</div>
+								{:else}
+									{@render layout?.()}
+								{/if}
 							{:else}
 								{#if panel.categoryNavigation && styleSearchQuery() === ''}
 									<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>

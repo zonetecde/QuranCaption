@@ -40,8 +40,7 @@ export default {
 		'surah-size': 'Ubah skala kaligrafi nama surah',
 		'surah-latin-spacing': 'Sesuaikan jarak antara nama surah dalam tulisan Arab dan Latin',
 		'surah-opacity': 'Sesuaikan opasitas nama surah',
-		'surah-latin-text-style':
-			'Tampilan bersama untuk kaligrafi Arab dan teks Latin; jenis huruf, ukuran, dan kapitalisasi hanya berlaku untuk teks Latin.',
+		'surah-latin-text-style': 'Jenis huruf, warna, dan opasitas teks Latin.',
 		'reciter-name': 'Atur tampilan nama qari',
 		'show-reciter-name': 'Tampilkan atau sembunyikan nama qari',
 		'reciter-name-always-show': 'Selalu tampilkan nama qari (abaikan pengaturan waktu)',
@@ -50,12 +49,12 @@ export default {
 		'reciter-name-format':
 			'Format tampilan nama qari. Tag yang didukung: <number>, <transliteration>, <arabic>, <br>.',
 		'reciter-show-arabic': 'Tampilkan nama qari dalam tulisan Arab',
+		'show-microphone': 'Tampilkan mikrofon di sebelah kiri nama',
 		'reciter-show-latin': 'Tampilkan teks Latin tambahan (lihat Format teks Latin)',
 		'reciter-size': 'Ukuran kaligrafi Arab nama qari',
 		'reciter-latin-spacing': 'Sesuaikan jarak antara nama qari dalam tulisan Arab dan Latin',
 		'reciter-opacity': 'Sesuaikan opasitas nama qari',
-		'reciter-latin-text-style':
-			'Tampilan bersama untuk kaligrafi Arab dan teks Latin; jenis huruf, ukuran, dan kapitalisasi hanya berlaku untuk teks Latin.',
+		'reciter-latin-text-style': 'Jenis huruf, warna, dan opasitas teks Latin.',
 		'ayah-container': 'Tambahkan gambar latar dekoratif di balik ayat',
 		'show-ayah-container': 'Tampilkan bingkai dekoratif di belakang ayat',
 		'ayah-container-image': 'Pilih gambar wadah dekoratif untuk ayat',
@@ -93,7 +92,7 @@ export default {
 		'speaker-size': 'Ukuran kaligrafi Arab nama pembicara',
 		'speaker-latin-spacing': 'Atur jarak antara nama pembicara dalam tulisan Arab dan Latin',
 		'speaker-opacity': 'Atur opasitas nama pembicara',
-		'speaker-latin-text-style': 'Gaya transliterasi Latin nama pembicara',
+		'speaker-latin-text-style': 'Jenis huruf, warna, dan opasitas teks Latin.',
 		'time-ranges': 'Atur beberapa rentang waktu tampil'
 	}
 } as const;

@@ -61,7 +61,7 @@ export default {
 		'surah-size': 'Ukuran',
 		'surah-latin-spacing': 'Jarak',
 		'surah-opacity': 'Opasitas',
-		'surah-latin-text-style': 'Tampilan bersama',
+		'surah-latin-text-style': 'Gaya teks Latin',
 		'reciter-name': 'Nama qari',
 		'show-reciter-name': 'Tampilkan nama qari',
 		'reciter-name-always-show': 'Selalu tampilkan',
@@ -69,11 +69,12 @@ export default {
 		'reciter-name-horizontal-position': 'Posisi horizontal',
 		'reciter-name-format': 'Format teks Latin',
 		'reciter-show-arabic': 'Tampilkan tulisan Arab',
+		'show-microphone': 'Mikrofon',
 		'reciter-show-latin': 'Tampilkan tulisan Latin',
 		'reciter-size': 'Ukuran',
 		'reciter-latin-spacing': 'Jarak',
 		'reciter-opacity': 'Opasitas',
-		'reciter-latin-text-style': 'Tampilan bersama',
+		'reciter-latin-text-style': 'Gaya teks Latin',
 		'ayah-container': 'Wadah ayat',
 		'show-ayah-container': 'Tampilkan bingkai ayat',
 		'ayah-container-image': 'Gambar wadah',
@@ -103,7 +104,7 @@ export default {
 		'speaker-size': 'Ukuran',
 		'speaker-latin-spacing': 'Jarak',
 		'speaker-opacity': 'Opasitas',
-		'speaker-latin-text-style': 'Gaya teks',
+		'speaker-latin-text-style': 'Gaya teks Latin',
 		'time-ranges': 'Rentang waktu'
 	}
 } as const;

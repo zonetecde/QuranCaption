@@ -61,7 +61,7 @@ export default {
 		'surah-size': 'Size',
 		'surah-latin-spacing': 'Spacing',
 		'surah-opacity': 'Opacity',
-		'surah-latin-text-style': 'Shared appearance',
+		'surah-latin-text-style': 'Latin text style',
 		'reciter-name': 'Reciter Name',
 		'show-reciter-name': 'Show Reciter Name',
 		'reciter-name-always-show': 'Always Show',
@@ -69,11 +69,12 @@ export default {
 		'reciter-name-horizontal-position': 'Horizontal Position',
 		'reciter-name-format': 'Latin Text Format',
 		'reciter-show-arabic': 'Show Arabic',
+		'show-microphone': 'Microphone',
 		'reciter-show-latin': 'Show Latin',
 		'reciter-size': 'Size',
 		'reciter-latin-spacing': 'Spacing',
 		'reciter-opacity': 'Opacity',
-		'reciter-latin-text-style': 'Shared appearance',
+		'reciter-latin-text-style': 'Latin text style',
 		'ayah-container': 'Ayah Container',
 		'show-ayah-container': 'Show Ayah Container',
 		'ayah-container-image': 'Container Image',
@@ -103,7 +104,7 @@ export default {
 		'speaker-size': 'Size',
 		'speaker-latin-spacing': 'Spacing',
 		'speaker-opacity': 'Opacity',
-		'speaker-latin-text-style': 'Text Styles',
+		'speaker-latin-text-style': 'Latin text style',
 		'time-ranges': 'Time Ranges'
 	}
 } as const;

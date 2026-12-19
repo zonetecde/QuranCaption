@@ -1962,7 +1962,7 @@ type RootTranslation = {
 		 */
 		usePreviewCursorTime: string;
 		/**
-		 * A​r​a​b​i​c​ ​c​a​l​l​i​g​r​a​p​h​y​ ​i​s​ ​n​o​t​ ​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​i​s​ ​r​e​c​i​t​e​r​.
+		 * S​t​a​n​d​a​r​d​ ​A​r​a​b​i​c​ ​t​e​x​t
 		 */
 		arabicCalligraphyUnavailable: string;
 		/**
@@ -5675,7 +5675,7 @@ type RootTranslation = {
 			 */
 			'surah-opacity': string;
 			/**
-			 * S​h​a​r​e​d​ ​a​p​p​e​a​r​a​n​c​e
+			 * L​a​t​i​n​ ​t​e​x​t​ ​s​t​y​l​e
 			 */
 			'surah-latin-text-style': string;
 			/**
@@ -5707,6 +5707,10 @@ type RootTranslation = {
 			 */
 			'reciter-show-arabic': string;
 			/**
+			 * M​i​c​r​o​p​h​o​n​e
+			 */
+			'show-microphone': string;
+			/**
 			 * S​h​o​w​ ​L​a​t​i​n
 			 */
 			'reciter-show-latin': string;
@@ -5723,7 +5727,7 @@ type RootTranslation = {
 			 */
 			'reciter-opacity': string;
 			/**
-			 * S​h​a​r​e​d​ ​a​p​p​e​a​r​a​n​c​e
+			 * L​a​t​i​n​ ​t​e​x​t​ ​s​t​y​l​e
 			 */
 			'reciter-latin-text-style': string;
 			/**
@@ -5843,7 +5847,7 @@ type RootTranslation = {
 			 */
 			'speaker-opacity': string;
 			/**
-			 * T​e​x​t​ ​S​t​y​l​e​s
+			 * L​a​t​i​n​ ​t​e​x​t​ ​s​t​y​l​e
 			 */
 			'speaker-latin-text-style': string;
 			/**
@@ -6461,7 +6465,7 @@ type RootTranslation = {
 			 */
 			'surah-opacity': string;
 			/**
-			 * A​p​p​e​a​r​a​n​c​e​ ​s​h​a​r​e​d​ ​b​y​ ​A​r​a​b​i​c​ ​c​a​l​l​i​g​r​a​p​h​y​ ​a​n​d​ ​L​a​t​i​n​ ​t​e​x​t​;​ ​f​o​n​t​,​ ​f​o​n​t​ ​s​i​z​e​ ​a​n​d​ ​c​a​p​i​t​a​l​i​z​a​t​i​o​n​ ​a​p​p​l​y​ ​o​n​l​y​ ​t​o​ ​L​a​t​i​n​ ​t​e​x​t​.
+			 * F​o​n​t​,​ ​c​o​l​o​r​ ​a​n​d​ ​o​p​a​c​i​t​y​ ​o​f​ ​t​h​e​ ​L​a​t​i​n​ ​t​e​x​t​.
 			 */
 			'surah-latin-text-style': string;
 			/**
@@ -6493,6 +6497,10 @@ type RootTranslation = {
 			 */
 			'reciter-show-arabic': string;
 			/**
+			 * S​h​o​w​ ​a​ ​m​i​c​r​o​p​h​o​n​e​ ​t​o​ ​t​h​e​ ​l​e​f​t​ ​o​f​ ​t​h​e​ ​n​a​m​e
+			 */
+			'show-microphone': string;
+			/**
 			 * S​h​o​w​ ​a​d​d​i​t​i​o​n​a​l​ ​L​a​t​i​n​ ​t​e​x​t​ ​(​s​e​e​ ​L​a​t​i​n​ ​T​e​x​t​ ​F​o​r​m​a​t​)
 			 */
 			'reciter-show-latin': string;
@@ -6509,7 +6517,7 @@ type RootTranslation = {
 			 */
 			'reciter-opacity': string;
 			/**
-			 * A​p​p​e​a​r​a​n​c​e​ ​s​h​a​r​e​d​ ​b​y​ ​A​r​a​b​i​c​ ​c​a​l​l​i​g​r​a​p​h​y​ ​a​n​d​ ​L​a​t​i​n​ ​t​e​x​t​;​ ​f​o​n​t​,​ ​f​o​n​t​ ​s​i​z​e​ ​a​n​d​ ​c​a​p​i​t​a​l​i​z​a​t​i​o​n​ ​a​p​p​l​y​ ​o​n​l​y​ ​t​o​ ​L​a​t​i​n​ ​t​e​x​t​.
+			 * F​o​n​t​,​ ​c​o​l​o​r​ ​a​n​d​ ​o​p​a​c​i​t​y​ ​o​f​ ​t​h​e​ ​L​a​t​i​n​ ​t​e​x​t​.
 			 */
 			'reciter-latin-text-style': string;
 			/**
@@ -6621,7 +6629,7 @@ type RootTranslation = {
 			 */
 			'speaker-opacity': string;
 			/**
-			 * S​t​y​l​e​ ​f​o​r​ ​t​h​e​ ​L​a​t​i​n​ ​t​r​a​n​s​l​i​t​e​r​a​t​i​o​n​ ​o​f​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e
+			 * F​o​n​t​,​ ​c​o​l​o​r​ ​a​n​d​ ​o​p​a​c​i​t​y​ ​o​f​ ​t​h​e​ ​L​a​t​i​n​ ​t​e​x​t​.
 			 */
 			'speaker-latin-text-style': string;
 			/**
@@ -17283,7 +17291,7 @@ export type TranslationFunctions = {
 		 */
 		usePreviewCursorTime: () => LocalizedString;
 		/**
-		 * Arabic calligraphy is not available for this reciter.
+		 * Standard Arabic text
 		 */
 		arabicCalligraphyUnavailable: () => LocalizedString;
 		/**
@@ -20947,7 +20955,7 @@ export type TranslationFunctions = {
 			 */
 			'surah-opacity': () => LocalizedString;
 			/**
-			 * Shared appearance
+			 * Latin text style
 			 */
 			'surah-latin-text-style': () => LocalizedString;
 			/**
@@ -20979,6 +20987,10 @@ export type TranslationFunctions = {
 			 */
 			'reciter-show-arabic': () => LocalizedString;
 			/**
+			 * Microphone
+			 */
+			'show-microphone': () => LocalizedString;
+			/**
 			 * Show Latin
 			 */
 			'reciter-show-latin': () => LocalizedString;
@@ -20995,7 +21007,7 @@ export type TranslationFunctions = {
 			 */
 			'reciter-opacity': () => LocalizedString;
 			/**
-			 * Shared appearance
+			 * Latin text style
 			 */
 			'reciter-latin-text-style': () => LocalizedString;
 			/**
@@ -21115,7 +21127,7 @@ export type TranslationFunctions = {
 			 */
 			'speaker-opacity': () => LocalizedString;
 			/**
-			 * Text Styles
+			 * Latin text style
 			 */
 			'speaker-latin-text-style': () => LocalizedString;
 			/**
@@ -21733,7 +21745,7 @@ export type TranslationFunctions = {
 			 */
 			'surah-opacity': () => LocalizedString;
 			/**
-			 * Appearance shared by Arabic calligraphy and Latin text; font, font size and capitalization apply only to Latin text.
+			 * Font, color and opacity of the Latin text.
 			 */
 			'surah-latin-text-style': () => LocalizedString;
 			/**
@@ -21765,6 +21777,10 @@ export type TranslationFunctions = {
 			 */
 			'reciter-show-arabic': () => LocalizedString;
 			/**
+			 * Show a microphone to the left of the name
+			 */
+			'show-microphone': () => LocalizedString;
+			/**
 			 * Show additional Latin text (see Latin Text Format)
 			 */
 			'reciter-show-latin': () => LocalizedString;
@@ -21781,7 +21797,7 @@ export type TranslationFunctions = {
 			 */
 			'reciter-opacity': () => LocalizedString;
 			/**
-			 * Appearance shared by Arabic calligraphy and Latin text; font, font size and capitalization apply only to Latin text.
+			 * Font, color and opacity of the Latin text.
 			 */
 			'reciter-latin-text-style': () => LocalizedString;
 			/**
@@ -21893,7 +21909,7 @@ export type TranslationFunctions = {
 			 */
 			'speaker-opacity': () => LocalizedString;
 			/**
-			 * Style for the Latin transliteration of the Speaker name
+			 * Font, color and opacity of the Latin text.
 			 */
 			'speaker-latin-text-style': () => LocalizedString;
 			/**

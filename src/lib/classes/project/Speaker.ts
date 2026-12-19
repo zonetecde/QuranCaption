@@ -49,7 +49,12 @@ export default class SpeakersManager {
 				this.speakers = [];
 				return;
 			}
-			this.speakers = data.filter(isSpeakerData).map((item) => new Speaker(item));
+			// Une même entrée peut exister avec et sans calligraphie dans le catalogue.
+			const names = new Map<string, Speaker>();
+			for (const item of data.filter(isSpeakerData)) {
+				if (item.number !== -1 || !names.has(item.latin)) names.set(item.latin, new Speaker(item));
+			}
+			this.speakers = [...names.values()];
 		} catch (error) {
 			console.error('Failed to load speakers:', error);
 		}

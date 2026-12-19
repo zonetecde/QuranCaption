@@ -25,7 +25,7 @@ export default {
 	fontFiles: 'File font',
 	fontImportError: 'File font ini tidak dapat diimpor.',
 	usePreviewCursorTime: 'Gunakan waktu kursor pratinjau',
-	arabicCalligraphyUnavailable: 'Kaligrafi Arab tidak tersedia untuk qari ini.',
+	arabicCalligraphyUnavailable: 'Teks Arab biasa',
 	presetNameLabel: 'Nama',
 	presetNamePlaceholder: "Gaya Al-Qur'an sederhana",
 	authorLabel: 'Pembuat',

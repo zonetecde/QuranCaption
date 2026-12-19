@@ -47,8 +47,7 @@ export default {
 		'surah-latin-spacing':
 			'Ajuster l’espacement entre le nom arabe de la sourate et son équivalent latin',
 		'surah-opacity': 'Ajuster l’opacité du nom de la sourate',
-		'surah-latin-text-style':
-			'Apparence commune à la calligraphie arabe et au texte latin ; la police, sa taille et la casse concernent uniquement le texte latin.',
+		'surah-latin-text-style': 'Police, couleur et opacité du texte latin.',
 		'reciter-name': 'Contrôler l’affichage du nom du récitateur',
 		'show-reciter-name': 'Afficher ou masquer le nom du récitateur',
 		'reciter-name-always-show': 'Toujours afficher le nom du récitateur (ignorer le minutage)',
@@ -59,13 +58,13 @@ export default {
 		'reciter-name-format':
 			'Format d’affichage du nom du récitateur. Balises prises en charge : <number>, <transliteration>, <arabic>, <br>.',
 		'reciter-show-arabic': 'Afficher le nom du récitateur en arabe',
+		'show-microphone': 'Afficher un micro à gauche du nom',
 		'reciter-show-latin': 'Afficher du texte latin supplémentaire (voir Format du texte latin)',
 		'reciter-size': 'Taille de la calligraphie arabe du nom du récitateur',
 		'reciter-latin-spacing':
 			'Ajuster l’espacement entre le nom arabe du récitateur et son équivalent latin',
 		'reciter-opacity': 'Ajuster l’opacité du nom du récitateur',
-		'reciter-latin-text-style':
-			'Apparence commune à la calligraphie arabe et au texte latin ; la police, sa taille et la casse concernent uniquement le texte latin.',
+		'reciter-latin-text-style': 'Police, couleur et opacité du texte latin.',
 		'ayah-container': 'Ajouter une image d’arrière-plan décorative derrière le verset',
 		'show-ayah-container': 'Afficher le cadre décoratif derrière le verset',
 		'ayah-container-image': 'Sélectionner une image de conteneur décorative pour le verset',
@@ -105,7 +104,7 @@ export default {
 		'speaker-latin-spacing':
 			'Espacement entre le nom arabe de l’intervenant et son équivalent latin',
 		'speaker-opacity': 'Ajuster l’opacité du nom de l’intervenant',
-		'speaker-latin-text-style': 'Style de la translittération latine du nom de l’intervenant',
+		'speaker-latin-text-style': 'Police, couleur et opacité du texte latin.',
 		'time-ranges': 'Configurer plusieurs plages d’apparition'
 	}
 } as const;

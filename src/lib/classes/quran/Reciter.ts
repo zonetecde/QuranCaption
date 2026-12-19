@@ -35,7 +35,12 @@ export default class RecitersManager {
 				this.reciters = [];
 				return;
 			}
-			this.reciters = data.filter(isReciterData).map((item) => new Reciter(item));
+			// Une même entrée peut exister avec et sans calligraphie dans le catalogue.
+			const names = new Map<string, Reciter>();
+			for (const item of data.filter(isReciterData)) {
+				if (item.number !== -1 || !names.has(item.latin)) names.set(item.latin, new Reciter(item));
+			}
+			this.reciters = [...names.values()];
 		} catch (error) {
 			console.error('Failed to load reciters:', error);
 		}

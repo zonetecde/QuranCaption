@@ -61,7 +61,7 @@ export default {
 		'surah-size': 'الحجم',
 		'surah-latin-spacing': 'تباعد',
 		'surah-opacity': 'العتامة',
-		'surah-latin-text-style': 'المظهر المشترك',
+		'surah-latin-text-style': 'نمط النص اللاتيني',
 		'reciter-name': 'اسم المقرئ',
 		'show-reciter-name': 'إظهار اسم القارئ',
 		'reciter-name-always-show': 'اعرض دائمًا',
@@ -69,11 +69,12 @@ export default {
 		'reciter-name-horizontal-position': 'الوضع الأفقي',
 		'reciter-name-format': 'تنسيق النص اللاتيني',
 		'reciter-show-arabic': 'عرض اللغة العربية',
+		'show-microphone': 'الميكروفون',
 		'reciter-show-latin': 'عرض اللاتينية',
 		'reciter-size': 'الحجم',
 		'reciter-latin-spacing': 'تباعد',
 		'reciter-opacity': 'العتامة',
-		'reciter-latin-text-style': 'المظهر المشترك',
+		'reciter-latin-text-style': 'نمط النص اللاتيني',
 		'ayah-container': 'حاوية آية',
 		'show-ayah-container': 'إظهار إطار الآية',
 		'ayah-container-image': 'صورة الحاوية',
@@ -103,7 +104,7 @@ export default {
 		'speaker-size': 'الحجم',
 		'speaker-latin-spacing': 'تباعد',
 		'speaker-opacity': 'العتامة',
-		'speaker-latin-text-style': 'أنماط النص',
+		'speaker-latin-text-style': 'نمط النص اللاتيني',
 		'time-ranges': 'النطاقات الزمنية'
 	}
 } as const;

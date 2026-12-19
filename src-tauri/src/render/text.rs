@@ -192,6 +192,7 @@ impl Atlas {
                     "line-background-enable",
                     "line-background-height",
                     "show-decorative-brackets",
+                    "show-microphone",
                 ] {
                     r.styles.get(k).hash(&mut h);
                     if r.curves.contains_key(k) {

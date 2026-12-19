@@ -1,3 +1,4 @@
+import SpeakersManager from '$lib/classes/project/Speaker';
 import { paintWords } from '$lib/editor/styles/wordStyles.svelte';
 import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
 import {
@@ -51,6 +52,51 @@ afterEach(() => {
 	globalState.currentProject = null;
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
+});
+
+it('keeps a single microphone on the visible name across keyframes and reopening', async () => {
+	const project = new Project(
+		new ProjectDetail(
+			'Lesson',
+			'Fares Abbad',
+			undefined,
+			undefined,
+			undefined,
+			null,
+			null,
+			'speech'
+		),
+		new ProjectContent(
+			new Timeline([
+				new AssetTrack(TrackType.Audio),
+				new AssetTrack(TrackType.Video),
+				new SpeechTrack(),
+				new CustomTextTrack()
+			])
+		)
+	);
+	const people = SpeakersManager.speakers;
+	try {
+		await SpeakersManager.loadSpeakers();
+		project.content.videoStyle = await VideoStyle.getDefaultVideoStyle([], 'speech');
+		const styles = project.content.videoStyle.getStylesOfTarget('global');
+		styles.setStyle('show-reciter-name', true);
+		styles.setStyle('reciter-show-arabic', true);
+		styles.setStyle('reciter-show-latin', true);
+		styles.setKeyframe('show-microphone', 0, false);
+		styles.setKeyframe('show-microphone', 1000, true);
+		styles.setKeyframe('reciter-show-latin', 0, true);
+		styles.setKeyframe('reciter-show-latin', 2000, false);
+		const preview = nativeCaptions(project, 30, [0, 3000]);
+		expect(
+			preview.map(({ rows }) =>
+				rows.filter((row) => row.styles['show-microphone']).map((row) => row.id)
+			)
+		).toEqual([[], ['reciter-name'], ['reciter-name:arabic']]);
+		expect(nativeCaptions(decodeProject(encodeProject(project)), 30, [0, 3000])).toEqual(preview);
+	} finally {
+		SpeakersManager.speakers = people;
+	}
 });
 
 it('composes a mixed speech paragraph and a trimmed translation identically after reopening', async () => {

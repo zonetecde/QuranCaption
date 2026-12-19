@@ -1,3 +1,4 @@
+import { textColor } from './compositeStyles';
 import { animationProperties } from './animations';
 import type { CategoryDefinition } from './types';
 import { textDefaults } from '../textProperties';
@@ -376,23 +377,30 @@ export default [
 				},
 				{
 					id: 'arabicCalligraphy',
-					styleIds: ['surah-show-arabic', 'surah-calligraphy-style', 'surah-size']
+					styleIds: [
+						'surah-show-arabic',
+						'surah-calligraphy-style',
+						'surah-size',
+						'surah-arabic-opacity',
+						'surah-arabic-color'
+					]
 				},
 				{
 					id: 'latinText',
-					styleIds: ['surah-show-latin', 'surah-name-format', 'surah-latin-spacing']
-				},
-				{
-					id: 'sharedAppearance',
-					styleIds: ['surah-latin-text-style']
+					styleIds: [
+						'surah-show-latin',
+						'surah-name-format',
+						'surah-latin-spacing',
+						'surah-latin-text-style'
+					]
 				},
 				{
 					id: 'layout',
-					styleIds: [
-						'surah-name-vertical-position',
-						'surah-name-horizontal-position',
-						'surah-opacity'
-					]
+					styleIds: ['surah-name-vertical-position', 'surah-name-horizontal-position']
+				},
+				{
+					id: 'sharedAppearance',
+					styleIds: ['surah-opacity']
 				},
 				{
 					id: 'timing',
@@ -477,6 +485,8 @@ export default [
 				step: 0.1,
 				icon: 'zoom_in'
 			},
+			{ ...textDefaults.opacity, id: 'surah-arabic-opacity' },
+			{ ...textColor, id: 'surah-arabic-color' },
 			{
 				id: 'surah-latin-spacing',
 				name: 'Spacing',
@@ -517,27 +527,33 @@ export default [
 			groups: [
 				{
 					id: 'basics',
-					styleIds: ['show-reciter-name', 'reciter-name']
+					styleIds: ['show-reciter-name', 'reciter-name', 'show-microphone']
 				},
 				{
 					id: 'arabicCalligraphy',
-					styleIds: ['reciter-show-arabic', 'reciter-size']
+					styleIds: [
+						'reciter-show-arabic',
+						'reciter-size',
+						'reciter-arabic-opacity',
+						'reciter-arabic-color'
+					]
 				},
 				{
 					id: 'latinText',
-					styleIds: ['reciter-show-latin', 'reciter-name-format', 'reciter-latin-spacing']
-				},
-				{
-					id: 'sharedAppearance',
-					styleIds: ['reciter-latin-text-style']
+					styleIds: [
+						'reciter-show-latin',
+						'reciter-name-format',
+						'reciter-latin-spacing',
+						'reciter-latin-text-style'
+					]
 				},
 				{
 					id: 'layout',
-					styleIds: [
-						'reciter-name-vertical-position',
-						'reciter-name-horizontal-position',
-						'reciter-opacity'
-					]
+					styleIds: ['reciter-name-vertical-position', 'reciter-name-horizontal-position']
+				},
+				{
+					id: 'sharedAppearance',
+					styleIds: ['reciter-opacity']
 				},
 				{
 					id: 'timing',
@@ -553,6 +569,14 @@ export default [
 				value: true,
 				valueType: 'boolean',
 				icon: 'visibility'
+			},
+			{
+				id: 'show-microphone',
+				name: 'Microphone',
+				description: 'Show a microphone to the left of the name',
+				value: false,
+				valueType: 'boolean',
+				icon: 'mic'
 			},
 			{
 				id: 'reciter-name-always-show',
@@ -621,6 +645,8 @@ export default [
 				step: 0.05,
 				icon: 'zoom_in'
 			},
+			{ ...textDefaults.opacity, id: 'reciter-arabic-opacity' },
+			{ ...textColor, id: 'reciter-arabic-color' },
 			{
 				id: 'reciter-latin-spacing',
 				name: 'Spacing',

@@ -147,7 +147,12 @@ export function isStyleInactive(
 		if (['surah-name-time-ranges'].includes(id) && isFeatureEnabled('surah-name-always-show'))
 			return true;
 		if (
-			['surah-calligraphy-style', 'surah-size'].includes(id) &&
+			[
+				'surah-calligraphy-style',
+				'surah-size',
+				'surah-arabic-opacity',
+				'surah-arabic-color'
+			].includes(id) &&
 			!isFeatureEnabled('surah-show-arabic')
 		)
 			return true;
@@ -173,7 +178,11 @@ export function isStyleInactive(
 			return true;
 		if (['reciter-name-time-ranges'].includes(id) && isFeatureEnabled('reciter-name-always-show'))
 			return true;
-		if (id === 'reciter-size' && !isFeatureEnabled('reciter-show-arabic')) return true;
+		if (
+			['reciter-size', 'reciter-arabic-opacity', 'reciter-arabic-color'].includes(id) &&
+			!isFeatureEnabled('reciter-show-arabic')
+		)
+			return true;
 		if (
 			['reciter-name-format', 'reciter-latin-spacing'].includes(id) &&
 			!isFeatureEnabled('reciter-show-latin')
@@ -227,6 +236,8 @@ export function isStyleInactive(
  * @returns {string} Clé du catalogue de langue.
  */
 export function styleLabelId(id: string, speech: boolean): string {
+	if (id === 'surah-arabic-opacity' || id === 'reciter-arabic-opacity') return 'opacity';
+	if (id === 'surah-arabic-color' || id === 'reciter-arabic-color') return 'text-color';
 	if (id === 'video-frame') return 'video-frame-enable';
 	if (!speech) return id;
 	return id === 'reciter-name-time-ranges' ? 'time-ranges' : id.replace('reciter-', 'speaker-');

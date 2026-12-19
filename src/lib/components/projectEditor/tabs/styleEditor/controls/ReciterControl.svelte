@@ -2,45 +2,107 @@
 	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import SpeakersManager from '$lib/classes/project/Speaker';
 	import RecitersManager from '$lib/classes/quran/Reciter';
-	import EditableText from '$lib/components/shared/EditableText.svelte';
+	import SearchableSelect from '$lib/components/shared/SearchableSelect.svelte';
+	import ModalManager from '$lib/components/modals/ModalManager';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { projectTask } from '$lib/services/providers/projectTask';
 
-	const speech = $derived(globalState.currentProject?.kind === 'speech');
+	const project = $derived(globalState.currentProject!);
+	const speech = $derived(project.kind === 'speech');
+	const name = $derived(project.detail.reciter);
+	const unset = $derived(!name || name === 'not set' || name === 'Unknown speaker');
 	const reciter = $derived(
-		speech
-			? SpeakersManager.getSpeakerObject(globalState.currentProject!.detail.speaker)
-			: RecitersManager.getReciterObject(globalState.currentProject!.detail.reciter)
+		speech ? SpeakersManager.getSpeakerObject(name) : RecitersManager.getReciterObject(name)
 	);
+	const options = $derived.by(() => {
+		const people = speech ? SpeakersManager.speakers : RecitersManager.reciters;
+		const groups = [true, false].flatMap((calligraphy) => {
+			const entries = people.filter((p) => (p.number !== -1) === calligraphy);
+			if (!entries.length) return [];
+			return [
+				{
+					value: calligraphy ? '\0glyph' : '\0text',
+					disabled: true,
+					label: calligraphy
+						? $LL.style.groupArabicCalligraphy()
+						: $LL.editor.arabicCalligraphyUnavailable()
+				},
+				...entries.map((person) => ({ value: person.latin, label: person.latin }))
+			];
+		});
+		const projects = [project.detail, ...globalState.userProjectsDetails];
+		const custom = (
+			speech
+				? SpeakersManager.getSpeakersWithCustomOnes(projects)
+				: RecitersManager.getRecitersWithCustomOnes(projects)
+		).filter((entry) => entry.isCustom && entry.label !== 'not set');
+		if (custom.length) {
+			groups.push(
+				{ value: '\0custom', label: $LL.common.custom(), disabled: true },
+				...custom.map(({ label }) => ({ value: label, label }))
+			);
+		}
+		return groups;
+	});
+
+	/** Enregistre le nom du projet dans l’historique.
+	 * @param {string} value Nom choisi ou saisi.
+	 * @returns {void}
+	 */
+	function selectName(value: string): void {
+		if (!value || value === name) return;
+		getProjectSession(project).history.track(speech ? 'change speaker' : 'change reciter', () => {
+			project.detail.reciter = value;
+		});
+		void ProjectService.saveDetail(project.detail);
+	}
+
+	/** Permet de saisir un nom absent du catalogue.
+	 * @returns {Promise<void>}
+	 */
+	async function customName(): Promise<void> {
+		const current = projectTask(project);
+		const value = await ModalManager.inputModal(
+			speech ? $LL.home.projectSpeakerPlaceholder() : $LL.home.projectReciterPlaceholder(),
+			unset || reciter.arabic ? '' : name,
+			speech ? ProjectDetail.SPEAKER_MAX_LENGTH : ProjectDetail.RECITER_MAX_LENGTH
+		);
+		if (current()) selectName(value.trim());
+	}
 </script>
 
-<div class="flex flex-col gap-x-2">
-	<EditableText
-		text={speech ? $LL.editor.speaker() : 'Enter project reciter'}
-		historyLabel={speech ? 'change speaker' : 'change reciter'}
-		bind:value={globalState.currentProject!.detail.reciter}
-		maxLength={ProjectDetail.RECITER_MAX_LENGTH}
-		placeholder={globalState.currentProject!.detail.reciter}
-		textClasses="font-semibold"
-		action={async () => {
-			await ProjectService.saveDetail(globalState.currentProject!.detail);
-		}}
-		inputType={speech ? 'speakers' : 'reciters'}
-	/>
-
-	{#if reciter.number !== -1}
-		<p
-			class:speakers-font={speech}
-			class:reciters-font={!speech}
-			class="-me-3 text-center text-3xl"
-		>
-			{reciter.number}
-		</p>
-	{:else}
-		<p class="mt-2 text-sm text-yellow-500">
-			<span class="material-icons text-[18px]! align-middle">block</span>
-			{$LL.editor.arabicCalligraphyUnavailable()}
-		</p>
-	{/if}
+<div class="flex items-center gap-2">
+	<div class="min-w-0 flex-1">
+		<SearchableSelect
+			value={unset ? '' : reciter.latin}
+			{options}
+			placeholder={speech ? $LL.home.searchSpeakers() : $LL.editor.selectReciter()}
+			searchPlaceholder={speech
+				? $LL.home.searchSpeakers()
+				: $LL.common.searchRecitersPlaceholder()}
+			onChange={selectName}
+		/>
+	</div>
+	<button
+		type="button"
+		class="btn flex items-center gap-1 px-2 py-1.5 text-xs"
+		onclick={customName}
+	>
+		<span class="material-icons-outlined text-[16px]!" aria-hidden="true">edit</span>
+		{$LL.common.custom()}
+	</button>
 </div>
+{#if !unset && reciter.arabic}
+	<div
+		class="mt-2 text-center text-3xl tracking-normal"
+		dir="rtl"
+		class:arabic={reciter.number === -1}
+		class:speakers-font={speech && reciter.number !== -1}
+		class:reciters-font={!speech && reciter.number !== -1}
+	>
+		{reciter.number === -1 ? reciter.arabic : reciter.number}
+	</div>
+{/if}

@@ -55,7 +55,8 @@
 				(compactSections &&
 					category.id !== 'general' &&
 					!custom &&
-					category.ui?.panel.id !== 'on-screen'))
+					category.ui?.panel.id !== 'on-screen' &&
+					category.ui?.panel.id !== 'overlay'))
 	);
 </script>
 
@@ -107,14 +108,33 @@
 
 		<div class="style-control-groups">
 			{#each styleGroups as group (group.label ?? group.styles.map((style) => style.id).join(':'))}
+				{@const nameToggle =
+					group.label === 'groupArabicCalligraphy' || group.label === 'groupLatinText'
+						? group.styles[0]
+						: undefined}
 				{#snippet controls()}<div class="style-control-group">
-						{#if group.label && !split && (!compactSections || styleGroups.length > 1)}
+						{#if group.label && !split && (nameToggle || !compactSections || styleGroups.length > 1)}
 							<div class="style-control-group-heading">
-								<span>{getStyleUiCopy(group.label)}</span>
+								<span
+									>{category.id === 'reciter-name' && group.label === 'groupArabicCalligraphy'
+										? $LL.editor.arabic()
+										: getStyleUiCopy(group.label)}</span
+								>
+								{#if nameToggle}
+									<div class="ms-auto" data-style={nameToggle.id}>
+										<StyleComponent
+											style={nameToggle}
+											{target}
+											headerControl
+											disabled={isStyleDisabled(category, nameToggle)}
+											applyValueSimple={(value) => (nameToggle.value = value)}
+										/>
+									</div>
+								{/if}
 							</div>
 						{/if}
 						<div class="style-control-list">
-							{#each group.styles as style (style.id)}
+							{#each nameToggle ? group.styles.slice(1) : group.styles as style (style.id)}
 								<StyleComponent
 									{style}
 									target={custom ? undefined : target}
@@ -266,7 +286,7 @@
 		letter-spacing: 0.065em;
 		text-transform: uppercase;
 	}
-	.style-control-group-heading::after {
+	.style-control-group-heading:not(:has([data-style]))::after {
 		content: '';
 		min-width: 1rem;
 		height: 1px;

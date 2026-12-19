@@ -293,6 +293,8 @@ export function nativeDecorations(
 				: fallback
 					? reciter.arabic
 					: String(reciter.number);
+		const microphone = kind === 'reciter' && value('show-microphone');
+		const onLabel = !!text.trim() && !!visible(`${kind}-show-latin`);
 		if (glyph) {
 			const arabic: Layer = {
 				curves: label.curves ? { ...label.curves } : undefined,
@@ -302,19 +304,32 @@ export function nativeDecorations(
 				runs: [{ text: glyph, font }],
 				styles: {
 					...styles,
+					...(microphone &&
+						!onLabel &&
+						visible('reciter-show-arabic') && { 'show-microphone': true }),
 					'font-family': font,
 					'font-size': fallback ? size / 2 : size,
 					'horizontal-position': x,
 					'vertical-position': y,
 					'label-gap': gap,
 					width: 100,
-					opacity: opacity * visible(`${kind}-show-arabic`)
+					'text-color': value(`${kind}-arabic-color`),
+					opacity: value(`${kind}-arabic-opacity`),
+					'group-opacity': opacity * visible(`${kind}-show-arabic`)
 				}
 			};
+			// Les effets et la composition restent communs, la typographie latine ne s'applique pas au glyphe.
+			delete arabic.styles['custom-css'];
+			delete arabic.styles['font-weight'];
+			delete arabic.styles['enable-italic'];
+			delete arabic.styles['text-transform'];
 			if (arabic.curves) {
+				delete arabic.curves['text-color'];
 				delete arabic.curves.opacity;
 				delete arabic.curves['font-size'];
 			}
+			source.curve(arabic, global.findStyle(`${kind}-arabic-opacity`), undefined, 'opacity');
+			source.curve(arabic, global.findStyle(`${kind}-arabic-color`), undefined, 'text-color');
 			source.curve(
 				arabic,
 				global.findStyle(`${kind}-size`),
@@ -326,7 +341,7 @@ export function nativeDecorations(
 				arabic,
 				global.findStyle(`${kind}-opacity`),
 				undefined,
-				'opacity',
+				'group-opacity',
 				show * visible(`${kind}-show-arabic`)
 			);
 			rows.push(arabic);
@@ -353,7 +368,7 @@ export function nativeDecorations(
 					'label-gap': gap,
 					'calligraphy-size': size,
 					'plain-name': fallback,
-
+					...(microphone && onLabel && { 'show-microphone': true }),
 					'group-opacity': opacity * visible(`${kind}-show-latin`)
 				}
 			});
@@ -379,8 +394,6 @@ export function nativeDecorations(
 		for (const axis of ['horizontal-position', 'vertical-position'] as const)
 			source.curve(label, global.findStyle(`verse-number-${axis}`), undefined, axis);
 		const { styles, curves } = label;
-		if (curves?.opacity)
-			curves['group-opacity'] = curves.opacity.map(([t, value]) => [t, showNumber * Number(value)]);
 		rows.push({
 			id,
 			z: source.z(id),
@@ -392,8 +405,7 @@ export function nativeDecorations(
 
 				'horizontal-position': value('verse-number-horizontal-position'),
 				'vertical-position': value('verse-number-vertical-position'),
-				// Le numéro cumule les opacités du groupe et de son texte.
-				'group-opacity': showNumber * Number(styles.opacity ?? 1)
+				'group-opacity': showNumber
 			}
 		});
 	}

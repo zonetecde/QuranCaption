@@ -61,7 +61,7 @@ export default {
 		'surah-size': 'Taille',
 		'surah-latin-spacing': 'Espacement',
 		'surah-opacity': 'Opacité',
-		'surah-latin-text-style': 'Apparence commune',
+		'surah-latin-text-style': 'Style du texte latin',
 		'reciter-name': 'Nom du récitateur',
 		'show-reciter-name': 'Afficher le nom du récitateur',
 		'reciter-name-always-show': 'Toujours afficher',
@@ -69,11 +69,12 @@ export default {
 		'reciter-name-horizontal-position': 'Position horizontale',
 		'reciter-name-format': 'Format du texte latin',
 		'reciter-show-arabic': 'Afficher en arabe',
+		'show-microphone': 'Micro',
 		'reciter-show-latin': 'Afficher en latin',
 		'reciter-size': 'Taille',
 		'reciter-latin-spacing': 'Espacement',
 		'reciter-opacity': 'Opacité',
-		'reciter-latin-text-style': 'Apparence commune',
+		'reciter-latin-text-style': 'Style du texte latin',
 		'ayah-container': 'Conteneur du verset',
 		'show-ayah-container': 'Afficher le cadre du verset',
 		'ayah-container-image': 'Image du conteneur',
@@ -103,7 +104,7 @@ export default {
 		'speaker-size': 'Taille',
 		'speaker-latin-spacing': 'Espacement',
 		'speaker-opacity': 'Opacité',
-		'speaker-latin-text-style': 'Styles de texte',
+		'speaker-latin-text-style': 'Style du texte latin',
 		'time-ranges': 'Plages temporelles'
 	}
 } as const;

@@ -1,3 +1,5 @@
+import RecitersManager from '$lib/classes/quran/Reciter';
+import { ProjectService } from '$lib/services/project/ProjectService';
 import { placeLayer } from '$lib/services/styles/OverlayLayerService';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
@@ -1543,6 +1545,10 @@ it('selects an element only when its switch is turned on', async () => {
 	const selection = textSelection(project);
 	selection.layer = 'surah-name';
 	const { container } = render(StyleElements, { layer: selection.layer });
+	container.classList.add('editor-shell');
+	const surah = container.querySelector('[data-category="surah-name"] .surahs-font')!;
+	expect(surah.textContent).toBe('البقرة');
+	expect(getComputedStyle(surah).letterSpacing).toBe('normal');
 	const toggle = container.querySelector<HTMLInputElement>('[data-category="verse-number"] input')!;
 	toggle.click();
 	await tick();
@@ -1551,6 +1557,95 @@ it('selects an element only when its switch is turned on', async () => {
 	toggle.click();
 	await tick();
 	expect(selection.layer).toBe('surah-name');
+});
+
+it('keeps element settings expanded and inert until enabled without flashing the inspector', async () => {
+	await page.viewport(1280, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const state = project.projectEditorState.stylesEditor;
+	state.currentSelection = 'global';
+	const styles = project.content.videoStyle.getStylesOfTarget('global');
+	const { container, rerender } = render(ClipInspector, { studio: true, textLayer: 'overlay' });
+	for (const [layer, key, field] of [
+		['overlay', 'overlay-enable', 'overlay-color'],
+		['video-frame', 'video-frame-enable', 'video-frame-color'],
+		['ayah-container', 'show-ayah-container', 'ayah-container-image'],
+		['verse-number', 'show-verse-number', 'verse-number-format'],
+		['surah-name', 'show-surah-name', 'surah-calligraphy-style'],
+		['reciter-name', 'show-reciter-name', 'show-microphone']
+	] as const) {
+		styles.setStyle(key, false);
+		textSelection(project).layer = layer;
+		await rerender({ studio: true, textLayer: layer });
+		state.scrollAndHighlight = layer;
+		await tick();
+		await tick();
+		const panel = container.querySelector(`[data-category="${layer}"]`)!;
+		expect(panel.classList.contains('highlight')).toBe(false);
+		const child = panel.querySelector<HTMLElement>(`[data-style="${field}"]`)!;
+		expect(child.inert).toBe(true);
+		if (layer === 'surah-name') {
+			expect(
+				panel.querySelector('[data-style="surah-show-arabic"] .reset')?.closest('[inert]')
+			).toBeTruthy();
+		}
+		const toggle = panel.querySelector<HTMLInputElement>('.style-category-header-control input')!;
+		expect(toggle.disabled).toBe(false);
+		toggle.click();
+		await tick();
+		expect(child.inert).toBe(false);
+	}
+	const mic = container.querySelector<HTMLInputElement>('[data-style="show-microphone"] input')!;
+	expect(mic.checked).toBe(false);
+	mic.click();
+	await tick();
+	expect(styles.getEffectiveValue('show-microphone')).toBe(true);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(styles.getEffectiveValue('show-microphone')).toBe(false);
+});
+
+it('selects a calligraphic reciter or a custom name and restores the selection on undo', async () => {
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.stylesEditor.currentSelection = 'global';
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const people = RecitersManager.reciters;
+	const save = vi.spyOn(ProjectService, 'saveDetail').mockResolvedValue();
+	const input = vi.spyOn(ModalManager, 'inputModal').mockResolvedValue('Custom reader');
+	try {
+		await RecitersManager.loadReciters();
+		textSelection(project).layer = 'reciter-name';
+		const { container } = render(ClipInspector, { studio: true, textLayer: 'reciter-name' });
+		const picker = container.querySelector('[data-style="reciter-name"]')!;
+		const field = picker.querySelector('input')!;
+		field.focus();
+		await tick();
+		const entries = [...picker.querySelectorAll('button')].filter(
+			(b) => b.textContent?.trim() === 'Fares Abbad'
+		);
+		expect(entries).toHaveLength(1);
+		await userEvent.click(entries[0]);
+		await tick();
+		expect(project.detail.reciter).toBe('Fares Abbad');
+		expect(picker.querySelector('.reciters-font')?.textContent?.trim()).toBe('103');
+		picker.querySelector<HTMLButtonElement>('.btn')!.click();
+		await tick();
+		await tick();
+		expect(project.detail.reciter).toBe('Custom reader');
+		expect(field.value).toBe('Custom reader');
+		expect(container.querySelector('[data-style="reciter-size"]')).toBeNull();
+		expect(save).toHaveBeenCalledTimes(2);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(project.detail.reciter).toBe('Fares Abbad');
+	} finally {
+		RecitersManager.reciters = people;
+		save.mockRestore();
+		input.mockRestore();
+	}
 });
 
 it('navigates from either search to inactive effect properties without changing styles', async () => {

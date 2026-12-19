@@ -1,5 +1,5 @@
 //! Ordre bidirectionnel, césure et mise en page des mots dans le repère du projet.
-use super::{key, Cache, FontSizeLimit, Layout, Line, Run, State, Upload, Word};
+use super::{key, Cache, FontSizeLimit, Layout, Line, Run, Shaped, State, Upload, Word};
 use std::sync::Arc;
 use unicode_bidi::{BidiInfo, Level};
 
@@ -221,6 +221,27 @@ impl Cache {
                 }
             }
             newline |= r.line_break && show;
+        }
+        // Sans espace de césure, le micro reste à gauche, lié au mot voisin.
+        if s.on("show-microphone") && !parts.is_empty() {
+            let at = if rtl { parts.len() } else { 0 };
+            let run = parts[at.min(parts.len() - 1)].0;
+            parts.insert(
+                at,
+                (
+                    run,
+                    key("show-microphone"),
+                    Arc::new(Shaped::microphone()),
+                    false,
+                    false,
+                    None,
+                    false,
+                    1.,
+                    0.,
+                    base_level,
+                    base_level,
+                ),
+            );
         }
         let w = width * s.num("width", 100.) / 100.;
         // La boîte de fond est indépendante du paragraphe. Seul le padding du CSS

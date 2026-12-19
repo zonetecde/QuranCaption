@@ -1,3 +1,4 @@
+import '../../../../../../../src/app.css';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -5,7 +6,7 @@ import toast from 'svelte-5-french-toast';
 
 import StyleComponent from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
 import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
-import { Style } from '$lib/classes/styles';
+import { Style, VideoStyle } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { tick } from 'svelte';
@@ -26,6 +27,42 @@ describe('direct style controls', () => {
 		vi.restoreAllMocks();
 		globalState.currentProject = null;
 		globalState.settings = originalSettings;
+	});
+
+	test('keeps calligraphy ligatures enabled and opens only one formula menu at a time', async () => {
+		const content = new ProjectContent();
+		content.videoStyle = await VideoStyle.getDefaultVideoStyle();
+		globalState.currentProject = { projectEditorState: new ProjectEditorState(), content } as never;
+		const styles = content.videoStyle.getStylesOfTarget('arabic');
+		const triggers = (['basmala-style', 'istiadha-style'] as const).map((id) => {
+			const style = styles.findStyle(id)!;
+			const { container } = render(StyleComponent, {
+				style,
+				disabled: false,
+				showControl: true,
+				applyValueSimple: (value: Style['value']) => {
+					style.value = value;
+				}
+			});
+			container.classList.add('editor-shell');
+			return container.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')!;
+		});
+		for (const trigger of triggers) {
+			trigger.click();
+			await tick();
+			expect(document.querySelectorAll('[role="listbox"]')).toHaveLength(1);
+			const option =
+				trigger.parentElement!.querySelectorAll<HTMLButtonElement>('[role="option"]')[10];
+			expect(getComputedStyle(option.children[1]).letterSpacing).toBe('normal');
+		}
+		triggers[0].click();
+		await tick();
+		expect(triggers[1].ariaExpanded).toBe('false');
+		document.querySelectorAll<HTMLButtonElement>('[role="option"]')[122].click();
+		await tick();
+		expect(triggers[0].ariaExpanded).toBe('false');
+		expect(getComputedStyle(triggers[0].children[1]).letterSpacing).toBe('normal');
+		expect(styles.findStyle('basmala-style')?.value).toBe('122');
 	});
 
 	test('renders the shared rotation slider and records its changes in history', async () => {

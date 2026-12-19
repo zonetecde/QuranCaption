@@ -1,3 +1,4 @@
+import RecitersManager from '$lib/classes/quran/Reciter';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { applyManualWordTimings } from '$lib/services/segmentation/review';
 import { projectTask } from '$lib/services/providers/projectTask';
@@ -889,6 +890,60 @@ it('keeps manual silent margins when resizing and splitting a recitation with wo
 	expect(halves).toEqual([
 		[3000, 3500],
 		[4000, 6000]
+	]);
+});
+
+it('keeps name colors and opacity curves independent while sharing effects after reopening', () => {
+	const project = decodeProject(tutorial);
+	const { videoStyle } = project.content;
+	vi.spyOn(RecitersManager, 'getReciterObject').mockReturnValue({
+		latin: project.detail.reciter,
+		arabic: 'ياسر الدوسري',
+		number: 92
+	});
+	videoStyle.getStylesOfTarget('arabic').setStyle('font-family', 'Hafs');
+	const global = videoStyle.getStylesOfTarget('global');
+	global.setStyle('show-verse-number', true);
+	const verse = global.findStyle('verse-number-text-style')!.getCompositeStyle('opacity')!;
+	verse.setKeyframe(0, 0.5);
+	verse.setKeyframe(2000, 1);
+	for (const kind of ['surah', 'reciter'] as const) {
+		global.setStyle(`${kind}-arabic-color`, '#ff0000');
+		global.setKeyframe(`${kind}-arabic-opacity`, 0, 0.25);
+		global.setKeyframe(`${kind}-arabic-opacity`, 2000, 0.75);
+		const latin = global.findStyle(`${kind}-latin-text-style`)!;
+		latin.setCompositeStyleValue('opacity', 0.6);
+		latin.setCompositeStyleValue('text-glow-enable', true);
+		latin.setCompositeStyleValue('outline-enable', true);
+		latin.getCompositeStyle('text-color')!.setKeyframe(0, '#111111');
+		latin.getCompositeStyle('text-color')!.setKeyframe(2000, '#222222');
+	}
+	const [frame] = nativeCaptions(decodeProject(encodeProject(project)), 30, [1000, 1500]);
+	for (const kind of ['surah', 'reciter']) {
+		const arabic = frame.rows.find((row) => row.id === kind + '-name:arabic')!;
+		const latin = frame.rows.find((row) => row.id === kind + '-name')!;
+		expect(arabic.styles['text-color']).toBe('#ff0000');
+		expect(arabic.curves?.['text-color']).toBeUndefined();
+		expect(arabic.curves?.opacity).toEqual([
+			[0, 0.25],
+			[2000, 0.75]
+		]);
+		expect(latin.styles.opacity).toBe(0.6);
+		expect(latin.curves?.opacity).toBeUndefined();
+		expect(latin.curves?.['text-color']).toHaveLength(2);
+		for (const row of [arabic, latin])
+			expect(row.styles).toMatchObject({
+				'group-opacity': 0.75,
+				'text-glow-enable': true,
+				'outline-enable': true
+			});
+	}
+	const number = frame.rows.find((row) => row.id === 'verse-number')!;
+	expect(number.styles['group-opacity']).toBe(1);
+	expect(number.curves?.['group-opacity']).toBeUndefined();
+	expect(number.curves?.opacity).toEqual([
+		[0, 0.5],
+		[2000, 1]
 	]);
 });
 

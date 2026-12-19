@@ -127,7 +127,8 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 				timeTo: timelineMsToSeconds(endTime),
 				words: normalizeTranscriptWordTimings(
 					this.alignmentMetadata.words,
-					toSeconds(durationMs(this.duration))
+					toSeconds(durationMs(this.duration)),
+					this.alignmentMetadata.source === 'manual'
 				)
 			};
 		}
@@ -147,7 +148,8 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 				timeTo: timelineMsToSeconds(clip.endTime),
 				words: normalizeTranscriptWordTimings(
 					clip.alignmentMetadata.words,
-					toSeconds(durationMs(clip.duration))
+					toSeconds(durationMs(clip.duration)),
+					clip.alignmentMetadata.source === 'manual'
 				)
 			};
 		}
@@ -175,9 +177,9 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 
 		const clipDurationSeconds = toSeconds(durationMs(this.duration));
 		const offset = relativeTo(timelineMs(previousStartTime), timelineMs(this.startTime));
-		const shiftedWords = this.alignmentMetadata.words.map((word, index) => ({
+		const shiftedWords = this.alignmentMetadata.words.map((word) => ({
 			...word,
-			start: index === 0 ? 0 : shiftWord(word.start, offset),
+			start: shiftWord(word.start, offset),
 			end: shiftWord(word.end, offset)
 		}));
 
@@ -185,7 +187,11 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 			...this.alignmentMetadata,
 			timeFrom: timelineMsToSeconds(this.startTime),
 			timeTo: timelineMsToSeconds(this.endTime),
-			words: normalizeTranscriptWordTimings(shiftedWords, clipDurationSeconds)
+			words: normalizeTranscriptWordTimings(
+				shiftedWords,
+				clipDurationSeconds,
+				this.alignmentMetadata.source === 'manual'
+			)
 		};
 	}
 
@@ -198,7 +204,11 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 			...this.alignmentMetadata,
 			timeFrom: timelineMsToSeconds(this.startTime),
 			timeTo: timelineMsToSeconds(this.endTime),
-			words: normalizeTranscriptWordTimings(this.alignmentMetadata.words, clipDurationSeconds)
+			words: normalizeTranscriptWordTimings(
+				this.alignmentMetadata.words,
+				clipDurationSeconds,
+				this.alignmentMetadata.source === 'manual'
+			)
 		};
 	}
 

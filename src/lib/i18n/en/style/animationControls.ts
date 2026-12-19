@@ -57,6 +57,21 @@ export default {
 		line: 'Line',
 		words: 'Word',
 		stagger: 'Stagger',
+		fadeIn: 'Fade in',
+		fadeOut: 'Fade out',
+		glowFadeOut: 'Glow decay',
+		clipFadeOut: 'Fade at clip end',
+		moveDuration: 'Travel time',
+		fadeInHelp:
+			'Time for the effect to appear. The capsule stays visible between consecutive words. Set to 0 for an instant start.',
+		fadeOutHelp:
+			'Time for the effect to fade before the word ends. The capsule fades before a pause or the final word ends. Set to 0 for an instant stop.',
+		glowFadeOutHelp:
+			'How long the glow lingers after each word. Set to 0 to turn it off immediately.',
+		clipFadeOutHelp:
+			'Fade the accumulated effect at the end of the subtitle. Set to 0 to keep it until the cut.',
+		moveDurationHelp:
+			'Time for the capsule to glide to the next word, even across lines. Set to 0 to jump directly.',
 		syncHelp:
 			'Fixed uses the duration you set. Clip spans one clip. Ayah spans the verse across clips. Word timing follows the recorded timestamps of the recited words.',
 		durationHelp:

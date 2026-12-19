@@ -12886,6 +12886,46 @@ type RootTranslation = {
 			 */
 			stagger: string;
 			/**
+			 * F​a​d​e​ ​i​n
+			 */
+			fadeIn: string;
+			/**
+			 * F​a​d​e​ ​o​u​t
+			 */
+			fadeOut: string;
+			/**
+			 * G​l​o​w​ ​d​e​c​a​y
+			 */
+			glowFadeOut: string;
+			/**
+			 * F​a​d​e​ ​a​t​ ​c​l​i​p​ ​e​n​d
+			 */
+			clipFadeOut: string;
+			/**
+			 * T​r​a​v​e​l​ ​t​i​m​e
+			 */
+			moveDuration: string;
+			/**
+			 * T​i​m​e​ ​f​o​r​ ​t​h​e​ ​e​f​f​e​c​t​ ​t​o​ ​a​p​p​e​a​r​.​ ​T​h​e​ ​c​a​p​s​u​l​e​ ​s​t​a​y​s​ ​v​i​s​i​b​l​e​ ​b​e​t​w​e​e​n​ ​c​o​n​s​e​c​u​t​i​v​e​ ​w​o​r​d​s​.​ ​S​e​t​ ​t​o​ ​0​ ​f​o​r​ ​a​n​ ​i​n​s​t​a​n​t​ ​s​t​a​r​t​.
+			 */
+			fadeInHelp: string;
+			/**
+			 * T​i​m​e​ ​f​o​r​ ​t​h​e​ ​e​f​f​e​c​t​ ​t​o​ ​f​a​d​e​ ​b​e​f​o​r​e​ ​t​h​e​ ​w​o​r​d​ ​e​n​d​s​.​ ​T​h​e​ ​c​a​p​s​u​l​e​ ​f​a​d​e​s​ ​b​e​f​o​r​e​ ​a​ ​p​a​u​s​e​ ​o​r​ ​t​h​e​ ​f​i​n​a​l​ ​w​o​r​d​ ​e​n​d​s​.​ ​S​e​t​ ​t​o​ ​0​ ​f​o​r​ ​a​n​ ​i​n​s​t​a​n​t​ ​s​t​o​p​.
+			 */
+			fadeOutHelp: string;
+			/**
+			 * H​o​w​ ​l​o​n​g​ ​t​h​e​ ​g​l​o​w​ ​l​i​n​g​e​r​s​ ​a​f​t​e​r​ ​e​a​c​h​ ​w​o​r​d​.​ ​S​e​t​ ​t​o​ ​0​ ​t​o​ ​t​u​r​n​ ​i​t​ ​o​f​f​ ​i​m​m​e​d​i​a​t​e​l​y​.
+			 */
+			glowFadeOutHelp: string;
+			/**
+			 * F​a​d​e​ ​t​h​e​ ​a​c​c​u​m​u​l​a​t​e​d​ ​e​f​f​e​c​t​ ​a​t​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​s​u​b​t​i​t​l​e​.​ ​S​e​t​ ​t​o​ ​0​ ​t​o​ ​k​e​e​p​ ​i​t​ ​u​n​t​i​l​ ​t​h​e​ ​c​u​t​.
+			 */
+			clipFadeOutHelp: string;
+			/**
+			 * T​i​m​e​ ​f​o​r​ ​t​h​e​ ​c​a​p​s​u​l​e​ ​t​o​ ​g​l​i​d​e​ ​t​o​ ​t​h​e​ ​n​e​x​t​ ​w​o​r​d​,​ ​e​v​e​n​ ​a​c​r​o​s​s​ ​l​i​n​e​s​.​ ​S​e​t​ ​t​o​ ​0​ ​t​o​ ​j​u​m​p​ ​d​i​r​e​c​t​l​y​.
+			 */
+			moveDurationHelp: string;
+			/**
 			 * F​i​x​e​d​ ​u​s​e​s​ ​t​h​e​ ​d​u​r​a​t​i​o​n​ ​y​o​u​ ​s​e​t​.​ ​C​l​i​p​ ​s​p​a​n​s​ ​o​n​e​ ​c​l​i​p​.​ ​A​y​a​h​ ​s​p​a​n​s​ ​t​h​e​ ​v​e​r​s​e​ ​a​c​r​o​s​s​ ​c​l​i​p​s​.​ ​W​o​r​d​ ​t​i​m​i​n​g​ ​f​o​l​l​o​w​s​ ​t​h​e​ ​r​e​c​o​r​d​e​d​ ​t​i​m​e​s​t​a​m​p​s​ ​o​f​ ​t​h​e​ ​r​e​c​i​t​e​d​ ​w​o​r​d​s​.
 			 */
 			syncHelp: string;
@@ -27709,6 +27749,46 @@ export type TranslationFunctions = {
 			 * Stagger
 			 */
 			stagger: () => LocalizedString;
+			/**
+			 * Fade in
+			 */
+			fadeIn: () => LocalizedString;
+			/**
+			 * Fade out
+			 */
+			fadeOut: () => LocalizedString;
+			/**
+			 * Glow decay
+			 */
+			glowFadeOut: () => LocalizedString;
+			/**
+			 * Fade at clip end
+			 */
+			clipFadeOut: () => LocalizedString;
+			/**
+			 * Travel time
+			 */
+			moveDuration: () => LocalizedString;
+			/**
+			 * Time for the effect to appear. The capsule stays visible between consecutive words. Set to 0 for an instant start.
+			 */
+			fadeInHelp: () => LocalizedString;
+			/**
+			 * Time for the effect to fade before the word ends. The capsule fades before a pause or the final word ends. Set to 0 for an instant stop.
+			 */
+			fadeOutHelp: () => LocalizedString;
+			/**
+			 * How long the glow lingers after each word. Set to 0 to turn it off immediately.
+			 */
+			glowFadeOutHelp: () => LocalizedString;
+			/**
+			 * Fade the accumulated effect at the end of the subtitle. Set to 0 to keep it until the cut.
+			 */
+			clipFadeOutHelp: () => LocalizedString;
+			/**
+			 * Time for the capsule to glide to the next word, even across lines. Set to 0 to jump directly.
+			 */
+			moveDurationHelp: () => LocalizedString;
 			/**
 			 * Fixed uses the duration you set. Clip spans one clip. Ayah spans the verse across clips. Word timing follows the recorded timestamps of the recited words.
 			 */

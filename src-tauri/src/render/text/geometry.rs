@@ -233,7 +233,7 @@ mod tests {
 
     /// Simule une primitive rectangulaire du tampon wgpu dans le repère du calque.
     fn rect(area: Color, alpha: f32) -> Instance {
-        [
+        super::super::instance([
             area,
             [0.; 4],
             [150., 250., 1., 0.],
@@ -242,8 +242,7 @@ mod tests {
             [0.; 4],
             [0.; 4],
             [0.; 4],
-            [0.; 4],
-        ]
+        ])
     }
 
     /// Les zones restent orientées et les primitives transparentes n'étendent pas la cible.

@@ -129,12 +129,16 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 		'fade-up'
 	);
 	video.getStylesOfTarget('global').setStyle('show-reciter-name', true);
+	// Une saisie manuelle peut laisser du silence avant, après et entre les mots.
+	clip.alignmentMetadata!.source = 'manual';
+	clip.wbwTimestampsManuallyEdited = true;
+	clip.alignmentMetadata!.words = [1, 1.5, 2, 3, 3.5].map((start) => ({ start, end: start + 0.5 }));
 	const [preview] = nativeCaptions(project, 30, [0, 1000]);
 	const [mp4] = nativeCaptions(decodeProject(encodeProject(project)), 30);
 	expect(mp4.rows).toEqual(preview.rows);
 	const source = preview.rows.find((r) => r.id === 'arabic')!;
 	expect(source.styles['text-direction']).toBe(false);
-	expect(source.times).toEqual([0, 1, 2, 3, 4].map((i) => [i * 1000, (i + 1) * 1000]));
+	expect(source.times).toEqual([1000, 1500, 2000, 3000, 3500].map((i) => [i, i + 500]));
 	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({ font: 'QPC2_p001', words: [3] });
 	const quote = source.runs.find((r) => r.text === 'dit')!;
 	expect(quote).toMatchObject({ bold: true });

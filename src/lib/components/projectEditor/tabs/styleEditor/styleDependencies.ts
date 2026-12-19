@@ -1,3 +1,4 @@
+import { animationList, parseAnimation } from '$lib/classes/styles/definitions/animations';
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
 import { getStyleName } from '$lib/i18n/styleMapper';
 import {
@@ -238,6 +239,18 @@ export function isStyleInactive(
 	if (category === 'word-by-word-highlight') {
 		if (id === 'wbw-enable') return false;
 		if (missingWordTimings || !isFeatureEnabled('wbw-enable')) return true;
+		if (id === 'wbw-color' || id === 'wbw-underline-thickness') {
+			const variants = id === 'wbw-color' ? [0, 1, 2, 3, 7] : [2];
+			if (
+				values('animation-11').some((value) => {
+					const animation = parseAnimation(value);
+					return animationList(animation).some(
+						(item) => item.enabled !== false && variants.includes(item.variant)
+					);
+				})
+			)
+				return false;
+		}
 
 		if (
 			isFeatureEnabled('wbw-show-current-word-only') &&

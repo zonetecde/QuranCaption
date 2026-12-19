@@ -27,10 +27,14 @@ export const animationProperties = animationKeys.map((id) => ({
 
 export type Animation = {
 	variant: number;
+	additional?: Animation[];
 	enabled?: boolean;
 	sync?: 'fixed' | 'clip' | 'ayah' | 'word';
 	duration?: number;
 	delay?: number;
+	fadeIn?: number;
+	fadeOut?: number;
+	moveDuration?: number;
 	repeat?: number;
 	pingPong?: boolean;
 	reverse?: boolean;
@@ -41,6 +45,19 @@ export type Animation = {
 	easing?: 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | [number, number, number, number];
 	wholeAyah?: boolean;
 };
+
+/** @param {Animation|null|undefined} animation Stored family. @returns {Animation[]} Individual settings in paint order. */
+export function animationList(animation?: Animation | null): Animation[] {
+	if (!animation) return [];
+	if (!animation.additional) return [animation];
+	const { additional, ...first } = animation;
+	return [first, ...additional];
+}
+
+/** @param {Animation[]} items Individual settings. @returns {Animation|undefined} One style value for the whole family. */
+export function animationStack(items: Animation[]): Animation | undefined {
+	return items.length > 1 ? { ...items[0], additional: items.slice(1) } : items[0];
+}
 
 /** @param {unknown} value Serialized style value. @returns {Animation|undefined} Empty slots deliberately suppress an inherited animation. */
 export function parseAnimation(value: unknown): Animation | undefined {
@@ -59,11 +76,32 @@ export function validAnimation(key: string, value: string): boolean {
 	try {
 		const a = parseAnimation(value);
 		if (!a || !(a.variant < animationVariantCounts[family])) return false;
+		if (a.additional !== undefined) {
+			if (
+				family < 2 ||
+				!Array.isArray(a.additional) ||
+				a.additional.length >= animationVariantCounts[family]
+			)
+				return false;
+			const variants = new Set([a.variant]);
+			for (const item of a.additional) {
+				if (
+					item.additional !== undefined ||
+					variants.has(item.variant) ||
+					!validAnimation(key, JSON.stringify(item))
+				)
+					return false;
+				variants.add(item.variant);
+			}
+		}
 		const { easing, origin, repeat, unit, sync } = a;
 		return (
 			(unit === undefined || ['block', 'line', 'word'].includes(unit)) &&
 			(sync === undefined || ['fixed', 'clip', 'ayah', 'word'].includes(sync)) &&
 			(repeat === undefined || (Number.isInteger(repeat) && repeat >= 0 && repeat <= 0xffffffff)) &&
+			[a.fadeIn, a.fadeOut, a.moveDuration].every(
+				(n) => n === undefined || (Number.isFinite(n) && n >= 0 && n <= 3600000)
+			) &&
 			[a.duration, a.delay, a.intensity, a.stagger].every(
 				(n) => n === undefined || Number.isFinite(n)
 			) &&

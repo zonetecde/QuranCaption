@@ -150,6 +150,10 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 						return index !== null && index >= start && index <= end;
 					});
 					const metadata = originals[side].alignmentMetadata;
+					const donor = originals[candidate.offset > 0 ? 1 : 0];
+					clip.wbwTimestampsManuallyEdited =
+						originals[side].wbwTimestampsManuallyEdited ||
+						(!!metadata && candidate.offset !== 0 && donor.wbwTimestampsManuallyEdited);
 					clip.alignmentMetadata = metadata
 						? {
 								...metadata,
@@ -161,9 +165,11 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 								words: words.map((word, i) => ({
 									...word,
 									start:
-										i === 0 ? 0 : Math.max(0, word.start - timelineMsToSeconds(clip.startTime)),
+										i === 0 && !clip.wbwTimestampsManuallyEdited
+											? 0
+											: Math.max(0, word.start - timelineMsToSeconds(clip.startTime)),
 									end:
-										i === words.length - 1
+										i === words.length - 1 && !clip.wbwTimestampsManuallyEdited
 											? toSeconds(durationMs(clip.duration))
 											: Math.min(
 													toSeconds(durationMs(clip.duration)),

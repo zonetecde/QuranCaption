@@ -288,7 +288,11 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 						timeFrom: timelineMsToSeconds(target.startTime),
 						timeTo: timelineMsToSeconds(target.endTime),
 						matchedText: target.text,
-						words: normalizeTranscriptWordTimings(words, toSeconds(durationMs(target.duration)))
+						words: normalizeTranscriptWordTimings(
+							words,
+							toSeconds(durationMs(target.duration)),
+							metadata.source === 'manual'
+						)
 					};
 				}
 			} else {
@@ -334,6 +338,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			parts: clip.parts,
 			translations: clip.translations,
 			startTime: clip.startTime,
+			manual: clip.wbwTimestampsManuallyEdited,
 			alignmentMetadata: clip.alignmentMetadata
 		}));
 		const candidates = [{ time: left.endTime, offset: 0 }];
@@ -378,8 +383,8 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 					end: word.end + timelineMsToSeconds(originals[side].startTime)
 				}))
 			);
+			const donor = candidate.offset > 0 ? 1 : 0;
 			if (candidate.offset !== 0) {
-				const donor = candidate.offset > 0 ? 1 : 0;
 				const count = donor === 1 ? candidate.offset : wordGroups[0].length + candidate.offset;
 				const split = await splitTranscriptTextAtWordBoundary(
 					originals[donor].parts,
@@ -414,9 +419,14 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 					if (!dragging) retimeSubtitleStyles(clip);
 					Object.assign(clip, contents[side]);
 					const metadata = originals[side].alignmentMetadata;
+					const from = candidate.offset === 0 ? originals[side] : originals[donor];
+					clip.wbwTimestampsManuallyEdited = originals[side].manual || from.manual;
+					const manual =
+						metadata?.source === 'manual' || from.alignmentMetadata?.source === 'manual';
 					clip.alignmentMetadata = metadata
 						? {
 								...metadata,
+								source: manual ? 'manual' : metadata.source,
 								matchedText: clip.text,
 								timeFrom: timelineMsToSeconds(clip.startTime),
 								timeTo: timelineMsToSeconds(clip.endTime),
@@ -428,7 +438,8 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 										start: word.start - timelineMsToSeconds(clip.startTime),
 										end: word.end - timelineMsToSeconds(clip.startTime)
 									})),
-									toSeconds(durationMs(clip.duration))
+									toSeconds(durationMs(clip.duration)),
+									manual
 								)
 							}
 						: null;
@@ -479,7 +490,8 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 								end: word.end + offset
 							}));
 						}),
-						toSeconds(durationBetween(timelineMs(startTime), timelineMs(endTime)))
+						toSeconds(durationBetween(timelineMs(startTime), timelineMs(endTime))),
+						clips.some((clip) => clip.alignmentMetadata?.source === 'manual')
 					)
 				};
 				merged.wbwTimestampsManuallyEdited = clips.some((clip) => clip.wbwTimestampsManuallyEdited);

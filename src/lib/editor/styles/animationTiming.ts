@@ -1,6 +1,11 @@
 import type { Animation } from '$lib/classes/styles/definitions/animations';
 
-export type AnimationClock = { range: number[]; ayah?: number[]; clipId?: number };
+export type AnimationClock = {
+	range: number[];
+	ayah?: number[];
+	times?: number[][];
+	clipId?: number;
+};
 export type Interval = { left: number; right: number; start: number; length: number };
 
 /** @param {Animation} a Settings. @returns {boolean} Whether the native clock uses verse bounds. */
@@ -55,6 +60,11 @@ export function animationInterval(
 	other?: Animation
 ): Interval {
 	const { start, length, delay, span } = requested(clock, a, family);
+	if (a.sync === 'word' && clock.times) {
+		const left = Math.min(length, Math.max(0, (clock.times[0]?.[0] ?? start) - start));
+		const right = Math.max(left, Math.min(length, (clock.times.at(-1)?.[1] ?? start) - start));
+		return { left, right, start, length };
+	}
 	const total = delay + span + oppositeSpan(clock, a, family, other);
 	const scale = family < 2 && total > length ? length / total : 1;
 	const offset = Math.min(length, delay * scale);

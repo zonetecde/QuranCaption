@@ -735,9 +735,8 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		let previousEnd = 0;
 
 		return words.map((word, index) => {
-			const isFirstWord = index === 0;
 			const isLastWord = index === words.length - 1;
-			const start = isFirstWord ? 0 : Math.max(previousEnd, Math.min(clipDurationS, word.start));
+			const start = Math.max(previousEnd, Math.min(clipDurationS, word.start));
 			const targetEnd = pinLastWordToEnd && isLastWord ? clipDurationS : word.end;
 			const end = Math.max(start, Math.min(clipDurationS, targetEnd));
 			previousEnd = end;
@@ -762,7 +761,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		const offset = relativeTo(timelineMs(previousStartTime), timelineMs(this.startTime));
 		const shiftedWords = this.alignmentMetadata.words.map((word, index) => ({
 			...word,
-			start: index === 0 ? 0 : shiftWord(word.start, offset),
+			start: index === 0 && !this.wbwTimestampsManuallyEdited ? 0 : shiftWord(word.start, offset),
 			end: shiftWord(word.end, offset)
 		}));
 
@@ -789,7 +788,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 			words: this.normalizeAlignmentWordsForClipDuration(
 				this.alignmentMetadata.words,
 				clipDurationS,
-				true
+				!this.wbwTimestampsManuallyEdited
 			)
 		};
 	}

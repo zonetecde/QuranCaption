@@ -1,7 +1,7 @@
 import { Project } from '$lib/classes/project/Project';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
-import { VideoStyle } from '$lib/classes/styles';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
@@ -123,14 +123,51 @@ it('keeps global, mixed, cleared and inherited slots separate across save and re
 	expect(other.styles?.findStyle('animation-2')?.keyframes).toEqual([]);
 });
 
+it('keeps word fades and capsule travel independent across selections and reopening', () => {
+	const scope = target();
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const local = { ...scope, clips: [clips[0]] };
+	const capsule = { ...defaultAnimation(11, 3), fadeIn: 0, fadeOut: 240, moveDuration: 310 };
+	applyAnimation(scope, 11, capsule);
+	for (const key of ['fadeIn', 'fadeOut', 'moveDuration']) {
+		updateAnimation(local, 11, { ...capsule, [key]: 45 });
+		expect(getAnimation({ ...scope, clips }, 11)).toBeNull();
+		expect(getProjectSession(scope.project).history.undo()).toBe(true);
+		expect(getAnimation({ ...scope, clips }, 11)).toEqual(capsule);
+	}
+	const project = decodeProject(encodeProject(scope.project));
+	expect(getAnimation(animationScope(project, 'arabic'), 11)).toEqual(capsule);
+});
+
+it('preserves independent effects across editing, undo, projects and saved combinations', () => {
+	const scope = target();
+	const lift = { ...defaultAnimation(11, 4), fadeIn: 70 };
+	const stack = { ...defaultAnimation(11, 1), additional: [lift] };
+	applyAnimation(scope, 11, stack);
+	updateAnimation(scope, 11, { ...lift, intensity: 2 });
+	expect(getAnimation(scope, 11)).toEqual({ ...stack, additional: [{ ...lift, intensity: 2 }] });
+	expect(getProjectSession(scope.project).history.undo()).toBe(true);
+	const project = decodeProject(encodeProject(scope.project));
+	expect(getAnimation(animationScope(project, 'arabic'), 11)).toEqual(stack);
+	const other = target();
+	applyCombination(other, saveCombination(scope, 'Reading')!, false);
+	expect(getAnimation(other, 11)).toEqual(stack);
+});
+
 it('targets the speech paragraph and transfers a personal composition through settings', async () => {
 	const project = new Project(
-		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, undefined, null, null, 'speech')
+		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+		await ProjectContent.getDefaultProjectContent('speech')
 	);
-	project.content.videoStyle = await VideoStyle.getDefaultVideoStyle([], 'speech');
 	const scope = animationScope(project, 'arabic');
 	applyCombination(scope, combinations[12], true);
 	expect(getAnimation(scope, 3)).toEqual({ variant: 1 });
+	applyAnimation(scope, 3, { variant: 1, additional: [{ variant: 6 }] });
+	const reopened = decodeProject(encodeProject(project));
+	expect(getAnimation(animationScope(reopened, 'arabic'), 3)).toEqual(getAnimation(scope, 3));
 	const settings = new Settings();
 	settings.animationPresets.push(saveCombination(scope, 'Lecture')!);
 	settings.animationFavorites.push(settings.animationPresets[0].id);
@@ -193,7 +230,13 @@ it('rejects invalid variants, controls and malformed definitions before loading 
 		'{"variant":8}',
 		'{"variant":3,"origin":[0]}',
 		'{"variant":2,"repeat":-1}',
-		'{"variant":2,"sync":"guess"}'
+		'{"variant":2,"sync":"guess"}',
+		'{"variant":2,"fadeIn":-1}',
+		'{"variant":2,"fadeOut":"slow"}',
+		'{"variant":2,"moveDuration":-1}',
+		'{"variant":2,"additional":[{"variant":2}]}',
+		'{"variant":2,"additional":[{"variant":8}]}',
+		'{"variant":2,"additional":[{"variant":1,"fadeIn":-1}]}'
 	]) {
 		expect(() =>
 			readStyles({ styles: [{ target: 'arabic', values: { 'animation-3': value } }] })
@@ -297,6 +340,31 @@ it('matches native edge windows and inverts both handles without changing the pa
 	expect(animationInterval(clock, resized, 0, fade).right).toBe(400);
 	expect(animationInterval({ range: [0, 3000] }, resized, 0, fade).right).toBe(500);
 	expect(animationInterval(clock, fade, 0, { ...fade, enabled: false }).right).toBe(750);
+});
+
+it('uses the recorded interval only for word timing, including the exit', () => {
+	const clock = {
+		range: [1000, 6000],
+		ayah: [0, 8000],
+		times: [
+			[2000, 2400],
+			[4300, 5000]
+		]
+	};
+	for (const family of animationKeys.keys()) {
+		const a = { variant: 1, duration: 500, delay: 100 };
+		const word = { ...a, sync: 'word' as const };
+		expect(animationInterval(clock, word, family)).toMatchObject({ left: 1000, right: 4000 });
+		expect(animationInterval({ ...clock, times: [] }, word, family)).toMatchObject({
+			left: 0,
+			right: 0
+		});
+		for (const sync of ['fixed', 'clip', 'ayah'] as const) {
+			const bar = animationInterval(clock, { ...a, sync }, family);
+			expect(bar.start).toBe(sync === 'ayah' ? 0 : 1000);
+			expect(bar.right - bar.left).toBe(sync === 'fixed' ? 500 : sync === 'clip' ? 4900 : 7900);
+		}
+	}
 });
 
 it('bounds global requests at both compressed edges without shortening the opposite fade', () => {

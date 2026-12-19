@@ -57,6 +57,21 @@ export default {
 		line: 'Ligne',
 		words: 'Mot',
 		stagger: 'Décalage',
+		fadeIn: 'Fondu d’entrée',
+		fadeOut: 'Fondu de sortie',
+		glowFadeOut: 'Extinction de la lueur',
+		clipFadeOut: 'Fondu en fin de clip',
+		moveDuration: 'Durée du déplacement',
+		fadeInHelp:
+			'Durée d’apparition de l’effet. La capsule reste visible entre deux mots enchaînés. À 0 ms, l’effet apparaît immédiatement.',
+		fadeOutHelp:
+			'Durée du fondu avant la fin du mot. La capsule s’estompe avant une pause ou à la fin du dernier mot. À 0 ms, la disparition est immédiate.',
+		glowFadeOutHelp:
+			'Durée pendant laquelle la lueur s’estompe après chaque mot. À 0 ms, elle s’éteint immédiatement.',
+		clipFadeOutHelp:
+			'L’effet cumulé s’estompe à la fin du sous-titre. À 0 ms, il reste visible jusqu’à la coupe.',
+		moveDurationHelp:
+			'Temps mis par la capsule pour rejoindre le mot suivant, même sur une autre ligne. À 0 ms, elle s’y place immédiatement.',
 		syncHelp:
 			'La durée fixe utilise le temps choisi. La durée du clip couvre un seul clip, celle du verset couvre tous ses clips. Les repères des mots suivent la récitation.',
 		durationHelp:

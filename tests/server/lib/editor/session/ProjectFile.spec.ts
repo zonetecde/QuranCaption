@@ -847,6 +847,51 @@ it('isolates identical clip IDs, alignment edits, style history and save snapsho
 	expect(copy.content.timeline.getRecitationTrack().clips[0].startTime).toBe(start + 1.125);
 });
 
+it('keeps manual silent margins when resizing and splitting a recitation with word animations', async () => {
+	const project = decodeProject(tutorial);
+	const clip = new SubtitleClip(2000, 7000, 1, 1, 0, 1, 'بسم الله', [], false, false);
+	project.content.timeline.getRecitationTrack().clips = [clip];
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	styles.setStyle('font-family', 'Hafs');
+	styles.setStyle('wbw-enable', false);
+	styles.setStyle('animation-0', '{"variant":26,"sync":"word"}');
+	expect(
+		applyManualWordTimings(
+			project,
+			clip,
+			[
+				{ location: '1:1:1', start: 1, end: 1.5 },
+				{ location: '1:1:2', start: 2, end: 4 }
+			],
+			false
+		)
+	).toBe(true);
+	clip.setStartTime(1500);
+	clip.setEndTime(7500);
+	const row = nativeCaptions(project, 30, [3200, 3300])[0].rows.find((r) => r.id === 'arabic');
+	expect(row?.ranges).toEqual([[1500, 7500]]);
+	expect(row?.times).toEqual([
+		[3000, 3500],
+		[4000, 6000]
+	]);
+	globalState.currentProject = project;
+	vi.spyOn(Quran, 'getVerse').mockResolvedValue(
+		new Verse(
+			1,
+			['بسم', 'الله', 'الرحمن', 'الرحيم'].map((w) => new Word(w, w, w))
+		)
+	);
+	const track = project.content.timeline.getRecitationTrack();
+	expect(await track.splitSubtitle(clip.id, 3500)).toBe(true);
+	const halves = nativeCaptions(project).flatMap((frame) =>
+		frame.rows.filter((r) => r.id === 'arabic').flatMap((r) => r.times ?? [])
+	);
+	expect(halves).toEqual([
+		[3000, 3500],
+		[4000, 6000]
+	]);
+});
+
 it('renders a sparse merged edition throughout the group with one lookup per layer', () => {
 	const project = decodeProject(tutorial);
 	const { timeline, projectTranslation, videoStyle } = project.content;

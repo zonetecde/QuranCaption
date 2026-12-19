@@ -14,7 +14,7 @@ use std::sync::Arc;
 /// Primitive instanciée, en coordonnées locales avant rotation du conteneur.
 struct PaintRow<'a, 'b> {
     s: &'a State<'b>,
-    slots: [Option<Sample>; 3],
+    slots: Vec<Option<Sample>>,
     pose: Pose,
     scene: Point,
     layout: Arc<Layout>,
@@ -36,7 +36,7 @@ impl PaintRow<'_, '_> {
             "double" => 3.,
             _ => 0.,
         };
-        out.push([
+        out.push(super::instance([
             area,
             self.filter,
             self.transform,
@@ -45,15 +45,14 @@ impl PaintRow<'_, '_> {
             [style, 0., 0., 0.],
             [0.; 4],
             [0.; 4],
-            [0.; 4],
-        ]);
+        ]));
     }
     /// Les fonds de ligne ont des extrémités elliptiques ou droites aux jonctions de mots.
     fn bar(&self, out: &mut Vec<Instance>, area: Color, ink: Color, ends: Point) {
         if area[3] <= 0. || area[2] <= 0. || ink[3] <= 0. {
             return;
         }
-        out.push([
+        out.push(super::instance([
             area,
             self.filter,
             self.transform,
@@ -62,8 +61,7 @@ impl PaintRow<'_, '_> {
             [0., ends[0], ends[1], 1.],
             [0.; 4],
             [0.; 4],
-            [0.; 4],
-        ]);
+        ]));
     }
     /// L'ombre externe exclut la boîte d'origine, y compris si son décalage est négatif.
     fn box_shadow(&self, out: &mut Vec<Instance>, mut area: Color, radius: f32, opacity: f32) {
@@ -80,7 +78,7 @@ impl PaintRow<'_, '_> {
         }
         area[0] += x;
         area[1] += y;
-        out.push([
+        out.push(super::instance([
             area,
             self.filter,
             self.transform,
@@ -89,8 +87,7 @@ impl PaintRow<'_, '_> {
             [0., x, y, 2.],
             [0.; 4],
             [0.; 4],
-            [0.; 4],
-        ]);
+        ]));
     }
     /// Place les fonds permanents sous l'ensemble des calques de texte.
     fn background(&self, out: &mut Vec<Instance>) {
@@ -141,8 +138,10 @@ impl PaintRow<'_, '_> {
             }
             let start = out.len();
             self.rect(out, area, alpha(ink, a), radius, 0.);
-            if let (Some(q), Some(anim)) = (out.get_mut(start), s.animation(5)) {
-                motion::panel(q, anim, false);
+            if let Some(q) = out.get_mut(start) {
+                for anim in s.animations(5) {
+                    motion::panel(q, anim, false);
+                }
             }
         }
         if border > 0. {
@@ -154,8 +153,10 @@ impl PaintRow<'_, '_> {
                 outer_radius,
                 border,
             );
-            if let (Some(q), Some(anim)) = (out.get_mut(start), s.animation(6)) {
-                motion::panel(q, anim, true);
+            if let Some(q) = out.get_mut(start) {
+                for anim in s.animations(6) {
+                    motion::panel(q, anim, true);
+                }
             }
         }
     }
@@ -168,11 +169,15 @@ impl PaintRow<'_, '_> {
             return;
         }
         let alone = !s.r.times.is_empty() && s.on("wbw-show-current-word-only");
+        let current = s.current_word();
+        if alone && current.is_none() {
+            return;
+        }
         // Une traduction peut citer les mots dans un ordre différent de celui de la récitation.
         let revealed = if !alone && s.r.id != "arabic" && s.on("wbw-reveal-on-recitation") {
             s.r.runs
                 .iter()
-                .rposition(|r| r.words.iter().any(|&w| w <= s.active))
+                .rposition(|r| r.words.iter().any(|&w| w < s.active || Some(w) == current))
         } else {
             None
         };
@@ -188,13 +193,16 @@ impl PaintRow<'_, '_> {
         }
         let mut glyphs = Vec::new();
         let mut foreground = Vec::with_capacity(l.groups);
-        let line_bg = s.animation(3);
-        let glow = s.animation(4);
-        let outline = s.animation(7);
-        let shadow = s.animation(8);
-        let neon = s.animation(9);
-        let filters = s.animation(10).filter(|_| s.on("effects-enable"));
-        let wbw = s.animation(11).filter(|_| s.on("wbw-enable"));
+        let line_bg: Vec<_> = s.animations(3).collect();
+        let glow: Vec<_> = s.animations(4).collect();
+        let outline: Vec<_> = s.animations(7).collect();
+        let shadow: Vec<_> = s.animations(8).collect();
+        let neon: Vec<_> = s.animations(9).collect();
+        let filters: Vec<_> = s
+            .animations(10)
+            .filter(|_| s.on("effects-enable"))
+            .collect();
+        let wbw: Vec<_> = s.animations(11).filter(|_| s.on("wbw-enable")).collect();
         let shadow_style = s.on("shadow-enable").then(|| {
             let y = s.num("text-shadow", 0.);
             (
@@ -204,10 +212,10 @@ impl PaintRow<'_, '_> {
             )
         });
         let stroke = s.on("outline-enable").then(|| s.ink("text-outline-color"));
-        let shimmer = self.slots[2].filter(|a| a.variant == 10);
+        let shimmer = self.slots[2..].iter().flatten().find(|a| a.variant == 10);
         let per_word = self.slots.iter().flatten().any(|a| a.unit == "word");
-        let reciting = [line_bg, glow, outline, shadow, neon, filters, wbw]
-            .iter()
+        let reciting = [&line_bg, &glow, &outline, &shadow, &neon, &filters, &wbw]
+            .into_iter()
             .flatten()
             .any(|a| a.timed)
             || self
@@ -216,13 +224,13 @@ impl PaintRow<'_, '_> {
                 .flatten()
                 .any(|a| a.unit == "word" && a.timed);
         let animating = self.slots.iter().any(Option::is_some)
-            || wbw.is_some()
-            || filters.is_some()
-            || neon.is_some();
+            || !wbw.is_empty()
+            || !filters.is_empty()
+            || !neon.is_empty();
         let rtl = s.rtl();
         let bar_height = s.num("line-background-height", 0.);
         let span = |line: &super::Line| {
-            let reading = line_bg.is_some_and(|a| a.variant == 4);
+            let reading = line_bg.iter().any(|a| a.variant == 4);
             let pad = if reading {
                 l.size * 0.15
             } else {
@@ -231,9 +239,12 @@ impl PaintRow<'_, '_> {
             s.line_span(line, pad, reading)
         };
         // Un seul parcours de haut en bas, extrémités arrondies comprises.
-        let mut remaining = line_bg
-            .filter(|a| !matches!(a.variant, 4 | 7) && l.lines.len() > 1)
-            .map(|a| a.progress * l.lines.iter().filter_map(span).map(|p| p[1]).sum::<f32>());
+        let total_width = if !line_bg.is_empty() && l.lines.len() > 1 {
+            l.lines.iter().filter_map(span).map(|p| p[1]).sum::<f32>()
+        } else {
+            0.
+        };
+        let mut traversed = 0.;
         for (line_no, line) in l.lines.iter().enumerate() {
             if line.words.is_empty() {
                 continue;
@@ -250,9 +261,9 @@ impl PaintRow<'_, '_> {
                 None,
             );
             let line_start = out.len();
-            if s.on("line-background-enable") && !line_bg.is_some_and(|a| a.variant == 7) {
+            if s.on("line-background-enable") && !(line_bg.len() == 1 && line_bg[0].variant == 7) {
                 let h = bar_height;
-                let bounds = if line_bg.is_some() {
+                let bounds = if !line_bg.is_empty() {
                     span(line)
                 } else {
                     Some([x - h * 0.5, line.width + h])
@@ -271,23 +282,29 @@ impl PaintRow<'_, '_> {
                     );
                 }
             }
-            if let (Some(q), Some(mut a)) = (out.get_mut(line_start), line_bg) {
-                if let Some(distance) = &mut remaining {
-                    let width = q[0][2];
-                    a.progress = (*distance / width).clamp(0., 1.);
-                    *distance -= width;
+            if let Some(q) = out.get_mut(line_start) {
+                let width = q[0][2];
+                for mut a in line_bg
+                    .iter()
+                    .copied()
+                    .filter(|a| !matches!(a.variant, 4 | 7))
+                {
+                    if total_width > 0. {
+                        a.progress = ((a.progress * total_width - traversed) / width).clamp(0., 1.);
+                    }
+                    if a.variant == 6 {
+                        let trim = q[0][3] * 0.88 * (1. - a.progress);
+                        q[0][1] += trim;
+                        q[0][3] -= trim;
+                    } else {
+                        motion::add_shader(q, a.shader(3, l.width));
+                    }
                 }
-                if a.variant == 6 {
-                    let trim = q[0][3] * 0.88 * (1. - a.progress);
-                    q[0][1] += trim;
-                    q[0][3] -= trim;
-                } else {
-                    q[8] = a.shader(3, l.width);
-                }
+                traversed += width;
             }
-            if line_bg.is_some_and(|a| a.variant == 7) && s.on("line-background-enable") {
+            if line_bg.iter().any(|a| a.variant == 7) && s.on("line-background-enable") {
                 let h = s.num("line-background-height", 0.);
-                if let Some([left, w]) = s.marker(line, h * 0.25) {
+                if let Some([left, _, w]) = s.marker(line, h * 0.25, None) {
                     self.bar(
                         out,
                         [
@@ -301,12 +318,14 @@ impl PaintRow<'_, '_> {
                     );
                 }
             }
-            if wbw.is_some_and(|a| a.variant == 3) {
-                if let Some([left, w]) = s.marker(line, l.size * 0.12) {
+            if let Some(&a) = wbw.iter().find(|a| a.variant == 3) {
+                if let Some([left, y, w]) =
+                    s.marker(line, l.size * 0.12, Some((&l.lines, a.move_duration)))
+                {
                     self.rect(
                         out,
-                        [left, line.y - l.size * 0.6, w, l.size * 1.2],
-                        alpha(s.ink("wbw-color"), base * 0.5),
+                        [left, y - l.size * 0.6, w, l.size * 1.2],
+                        alpha(s.ink("wbw-color"), base * 0.5 * s.word_level(s.active, a)),
                         l.size * 0.2,
                         0.,
                     );
@@ -319,8 +338,12 @@ impl PaintRow<'_, '_> {
                 let r = &s.r.runs[word.index];
                 let (i, progress) = s.highlight(r);
                 let reveal = s.reveal(r, i, progress);
-                let opacity = if !r.verse && revealed.is_some_and(|last| word.index <= last) {
-                    1.
+                let opacity = if !r.verse
+                    && i >= s.active
+                    && Some(i) != current
+                    && revealed.is_some_and(|last| word.index < last)
+                {
+                    base
                 } else {
                     s.opacity(r, i, progress, base)
                 };
@@ -371,7 +394,7 @@ impl PaintRow<'_, '_> {
                 } else {
                     [0.; 4]
                 };
-                if i == s.active && !r.verse {
+                if !r.verse && current.is_some_and(|w| r.words.contains(&w)) {
                     for pair in s.string("wbw-current-word-custom-css").split(';') {
                         if let Some((name, value)) = pair.split_once(':') {
                             let value = value.trim_end_matches("!important").trim();
@@ -411,7 +434,7 @@ impl PaintRow<'_, '_> {
                     order: word.group as f32 / l.groups.saturating_sub(1).max(1) as f32,
                     width: l.width,
                     filter_sweep: None,
-                    neon_sweep: [0.; 4],
+                    neon_sweeps: [[0.; 4]; 2],
                     extra: None,
                 };
                 let reflection = shimmer.map(|a| {
@@ -427,9 +450,17 @@ impl PaintRow<'_, '_> {
                     )
                 });
                 let begin = out.len();
-                if let Some(a) = wbw.filter(|_| !r.verse && !r.words.is_empty()) {
+                for &a in wbw
+                    .iter()
+                    .filter(|a| a.variant != 3 && !r.verse && !r.words.is_empty())
+                {
                     let accent = s.ink("wbw-color");
-                    fx.recite(a, &mut pose, &mut fill, accent, center);
+                    let level = r
+                        .words
+                        .iter()
+                        .map(|&i| s.word_level(i, a))
+                        .fold(0., f32::max);
+                    fx.recite(a, &mut pose, &mut fill, accent, center, level);
                     if a.variant == 2 && reading.active {
                         let w = word.width * reading.progress;
                         let start = word.x + if rtl { word.width - w } else { 0. };
@@ -441,19 +472,21 @@ impl PaintRow<'_, '_> {
                                 w,
                                 s.num("wbw-underline-thickness", 3.).max(1.),
                             ],
-                            alpha(accent, word_alpha),
+                            alpha(accent, word_alpha * level),
                             0.,
                             0.,
                         );
                     }
                 }
-                if let Some(a) = filters {
+                for &a in &filters {
                     fx.filter(a, &mut pose, &mut fill, &mut filter);
                 }
                 let tube = if neon_enabled {
                     let c = inline.ink("text-neon-color");
                     let radius = inline.num("text-intensity", 0.);
-                    Some(neon.map_or((c, radius), |a| fx.neon(a, c, radius, &mut fill, &mut pose)))
+                    Some(neon.iter().fold((c, radius), |(ink, r), &a| {
+                        fx.neon(a, ink, r, &mut fill, &mut pose)
+                    }))
                 } else {
                     None
                 };
@@ -566,7 +599,7 @@ impl PaintRow<'_, '_> {
                             let mut rect = area;
                             rect[0] += offset[0];
                             rect[1] += offset[1];
-                            to.push([
+                            to.push(super::instance([
                                 rect,
                                 tile.area,
                                 self.transform,
@@ -575,15 +608,17 @@ impl PaintRow<'_, '_> {
                                 filter,
                                 [0.; 4],
                                 [0.; 4],
-                                [0.; 4],
-                            ]);
+                            ]));
                         }
                     };
                     if let Some((c, offset, sigma)) = shadow_style {
-                        let (ink, at, soft) =
-                            shadow.map_or((c, offset, sigma), |a| fx.shadow(a, c, offset, sigma));
+                        let (ink, at, soft) = shadow
+                            .iter()
+                            .fold((c, offset, sigma), |(ink, at, soft), &a| {
+                                fx.shadow(a, ink, at, soft)
+                            });
                         paint(&mut glyphs, ink, at, soft + blur, 1.);
-                        if shadow.is_some_and(|a| a.variant == 4) {
+                        if shadow.iter().any(|a| a.variant == 4) {
                             paint(
                                 &mut glyphs,
                                 [1., 0.4, 0.5, c[3]],
@@ -601,7 +636,7 @@ impl PaintRow<'_, '_> {
                         // Si le filtre occupe le remplissage, le reflet néon suit ses halos.
                         if fx.filter_sweep.is_some() {
                             for q in &mut glyphs[start..] {
-                                q[8] = fx.neon_sweep;
+                                q[8..10].copy_from_slice(&fx.neon_sweeps);
                             }
                         }
                     }
@@ -613,8 +648,9 @@ impl PaintRow<'_, '_> {
                     if inline.on("text-glow-enable") {
                         let c = inline.ink("text-glow-color");
                         let radius = inline.num("text-glow-blur", 0.);
-                        let (ink, blur) =
-                            glow.map_or((c, radius), |a| fx.glow(a, c, radius, center[0]));
+                        let (ink, blur) = glow.iter().fold((c, radius), |(ink, radius), &a| {
+                            fx.glow(a, ink, radius, center[0])
+                        });
                         halo(ink, blur);
                     }
                     if let Some(glow) = &r.glow {
@@ -636,15 +672,24 @@ impl PaintRow<'_, '_> {
                     }
                     let mut fill_ink = tile.color.unwrap_or(fill);
                     if let Some(ink) = stroke {
-                        let (ink, spread, shader) =
-                            outline.map_or((ink, 0., [0.; 4]), |a| fx.outline(a, ink));
+                        let mut ink = ink;
+                        let mut spread = 0.;
+                        let mut shaders = [[0.; 4]; 2];
+                        for &a in &outline {
+                            let (color, amount, shader) = fx.outline(a, ink);
+                            ink = color;
+                            spread += amount;
+                            if shader[0] != 0. {
+                                shaders[usize::from(shaders[0][0] != 0.)] = shader;
+                            }
+                        }
                         let start = foreground.len();
                         paint(&mut foreground, ink, [0.; 2], blur, 2.);
                         if let Some(q) = foreground.get_mut(start) {
-                            q[4][3] = spread;
-                            q[8] = shader;
+                            q[4][3] = spread.min(6.);
+                            q[8..10].copy_from_slice(&shaders);
                         }
-                        if let Some(a) = outline.filter(|a| a.variant == 5) {
+                        if let Some(a) = outline.iter().find(|a| a.variant == 5) {
                             fill_ink[3] *= a.progress;
                         }
                     }
@@ -652,7 +697,11 @@ impl PaintRow<'_, '_> {
                     paint(&mut foreground, fill_ink, [0.; 2], blur, 1.);
                     if let Some(q) = foreground.get_mut(start) {
                         if tile.color.is_none() {
-                            q[8] = fx.filter_sweep.unwrap_or(fx.neon_sweep);
+                            if let Some(sweep) = fx.filter_sweep {
+                                q[8] = sweep;
+                            } else {
+                                q[8..10].copy_from_slice(&fx.neon_sweeps);
+                            }
                         }
                         // Le reflet reste indépendant des balayages néon et filtre.
                         if let Some((at, width, intensity)) = reflection {
@@ -743,7 +792,7 @@ impl Cache {
                         .map(|instance| {
                             if let Some((mut q, ink)) = instance {
                                 if s.r.id != "video-frame" {
-                                    let slots = [0, 1, 2].map(|i| s.animation(i));
+                                    let slots = s.text_slots();
                                     let pose = Pose::new(q[2])
                                         .group(&slots, "block", 0, 1, q[0], c.size, false, None);
                                     pose.apply(std::slice::from_mut(&mut q));
@@ -785,7 +834,7 @@ impl Cache {
                     s.num("opacity", 1.) * s.num("group-opacity", 1.) * s.num("show-subtitles", 1.);
                 items.push(PaintRow {
                     s,
-                    slots: [0, 1, 2].map(|i| s.animation(i)),
+                    slots: s.text_slots(),
                     pose: Pose::new(transform),
                     scene: c.size,
                     layout,

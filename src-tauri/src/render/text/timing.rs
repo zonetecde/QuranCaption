@@ -67,11 +67,16 @@ impl Easing {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Animation {
+    #[serde(default)]
+    additional: Vec<Animation>,
     variant: usize,
     enabled: Option<bool>,
     sync: Option<Sync>,
     duration: Option<f64>,
     delay: Option<f64>,
+    fade_in: Option<f64>,
+    fade_out: Option<f64>,
+    move_duration: Option<f64>,
     repeat: Option<u32>,
     ping_pong: Option<bool>,
     reverse: Option<bool>,
@@ -93,6 +98,9 @@ pub(super) struct Sample {
     pub unit: &'static str,
     pub reverse: bool,
     pub timed: bool,
+    pub move_duration: f64,
+    fade_in: Option<f64>,
+    fade_out: Option<f64>,
     raw: f32,
     easing: Easing,
 }
@@ -165,9 +173,7 @@ impl Row {
                 definitions.insert(json, shared.clone());
                 shared
             };
-            if anim.enabled == Some(false)
-                || matches!(anim.sync, Some(Sync::Word)) && self.times.is_empty()
-            {
+            if !anim.items().any(|a| a.active(!self.times.is_empty())) {
                 continue;
             }
             if self.motion.slots.len() <= i {
@@ -274,6 +280,16 @@ impl Motion {
     }
 }
 impl Animation {
+    /// Parcourt les variantes dans leur ordre d’application.
+    fn items(&self) -> impl Iterator<Item = &Animation> {
+        std::iter::once(self).chain(&self.additional)
+    }
+
+    /// Une variante masquée ou sans repères ne doit pas désactiver les autres.
+    fn active(&self, has_words: bool) -> bool {
+        self.enabled != Some(false) && (!matches!(self.sync, Some(Sync::Word)) || has_words)
+    }
+
     /// Durée et délai demandés avant réduction sur les clips courts.
     fn interval(&self, edge: bool, length: f64) -> (f64, f64) {
         if matches!(self.sync, Some(Sync::Word)) {
@@ -289,7 +305,7 @@ impl Animation {
             length - delay
         };
         // Un fondu instantané neutralise le fondu du style sans raccourcir l'autre bord.
-        if edge && self.variant == 0 && duration == 0. {
+        if edge && fixed && self.variant == 0 && duration == 0. {
             return (0., 0.);
         }
         (delay, duration.max(0.001))
@@ -302,11 +318,94 @@ impl Animation {
 }
 
 impl State<'_> {
+    /// Dose l’effet mot à mot sans décaler les repères ni le fondu du sous-titre.
+    pub(super) fn word_level(&self, i: usize, anim: Sample) -> f32 {
+        let times = &self.r.times;
+        let Some(&[mut start, mut end]) = times.get(i) else {
+            return 0.;
+        };
+        let t = self.time;
+        if end <= start || t < start {
+            return 0.;
+        }
+        let mut enter = anim.fade_in.unwrap_or(100.);
+        let exit = anim.fade_out.unwrap_or(match anim.variant {
+            1 | 6 => 0.,
+            7 => 650.,
+            _ => 120.,
+        });
+        match anim.variant {
+            // Les mots déjà révélés restent visibles jusqu'au fondu final du sous-titre.
+            1 | 6 => {
+                if let Some(range) = self.r.motion.range(self.r, t) {
+                    end = range[1];
+                }
+            }
+            3 => {
+                // Une seule apparition par suite de mots contigus, même sur plusieurs lignes.
+                for &[a, b] in times[..i].iter().rev() {
+                    if b < start {
+                        break;
+                    }
+                    start = a;
+                }
+                for &[a, b] in &times[i + 1..] {
+                    if a > end {
+                        break;
+                    }
+                    end = b;
+                }
+            }
+            7 => {
+                enter = enter.min(end - start);
+                end += exit;
+            }
+            _ => {}
+        }
+        if t >= end {
+            return 0.;
+        }
+        // Réduit proportionnellement les deux fondus sur les mots brefs.
+        let scale = ((end - start) / (enter + exit)).min(1.);
+        let up = if enter > 0. {
+            unit((t - start) / (enter * scale))
+        } else {
+            1.
+        };
+        let down = if exit > 0. {
+            unit((end - t) / (exit * scale))
+        } else {
+            1.
+        };
+        up.min(down)
+    }
+
     /// Échantillon déterministe, y compris après un saut arrière ou une coupe.
     pub(super) fn animation(&self, i: usize) -> Option<Sample> {
-        let motion = &self.r.motion;
-        let anim = motion.slot(i)?;
-        let clip = motion.range(self.r, self.time)?;
+        self.animations(i).next()
+    }
+
+    /// Conserve les deux bords puis compose toutes les boucles dans le même repère.
+    pub(super) fn text_slots(&self) -> Vec<Option<Sample>> {
+        let mut slots = vec![self.animation(0), self.animation(1)];
+        slots.extend(self.animations(2).map(Some));
+        slots
+    }
+
+    /// Évalue chaque variante avec ses propres paramètres sur la même horloge.
+    pub(super) fn animations(&self, i: usize) -> impl Iterator<Item = Sample> + '_ {
+        self.r
+            .motion
+            .slot(i)
+            .into_iter()
+            .flat_map(Animation::items)
+            .filter(move |a| a.active(!self.r.times.is_empty()))
+            .filter_map(move |a| self.sample(i, a))
+    }
+
+    /// Calcule la progression locale d’une variante active.
+    fn sample(&self, i: usize, anim: &Animation) -> Option<Sample> {
+        let clip = self.r.motion.range(self.r, self.time)?;
         let ([a, b], delay, duration, scale) = self.r.motion_interval(i, anim, clip)?;
         let edge = i < 2;
         let elapsed = if i == 1 { b - self.time } else { self.time - a };
@@ -396,6 +495,9 @@ impl State<'_> {
             },
             reverse,
             timed,
+            move_duration: anim.move_duration.unwrap_or(160.),
+            fade_in: anim.fade_in,
+            fade_out: anim.fade_out,
         })
     }
 }
@@ -411,6 +513,39 @@ mod tests {
         row.prepare_motion(Instant::now(), &mut HashMap::new())
             .unwrap();
         row
+    }
+
+    /// Le halo décroît après le mot, la capsule reste continue et les durées nulles coupent net.
+    #[test]
+    fn word_effect_fades() {
+        for (variant, enter, exit, expected) in [
+            (3, 100, 100, [0., 0.5, 1., 1., 0.5, 0., 0.]),
+            (7, 100, 200, [0., 0.5, 1., 0.5, 0., 0., 0.]),
+            (7, 0, 0, [0., 1., 0., 0., 0., 0., 0.]),
+            (0, 500, 500, [0., 1., 0., 0., 0., 0., 0.]),
+            (1, 0, 100, [0., 1., 1., 1., 1., 1., 0.5]),
+            (6, 0, 100, [0., 1., 1., 1., 1., 1., 0.5]),
+        ] {
+            let a = json!({"variant":variant,"sync":"word","fadeIn":enter,"fadeOut":exit});
+            let r = row(
+                json!({"ranges":[[0,2000]],"times":[[1000,1100],[1100,1500],[1700,1800]],
+                "styles":{"animation-11":a.to_string()}}),
+            );
+            for (time, value) in [900., 1050., 1100., 1200., 1450., 1500., 1950.]
+                .into_iter()
+                .zip(expected)
+            {
+                let s = State::new(&r, time, 0.);
+                assert_eq!(
+                    s.word_level(
+                        if variant == 3 { s.active } else { 0 },
+                        s.animation(11).unwrap()
+                    ),
+                    value,
+                    "{a} à {time}"
+                );
+            }
+        }
     }
 
     /// Les mêmes cas vérifient les poignées de l’inspecteur et les bornes du moteur.
@@ -529,6 +664,16 @@ mod tests {
         );
         for (t, v) in [(100., 0.), (110., 0.), (130., 0.5), (150., 1.), (175., 0.5)] {
             assert_eq!(State::new(&r, t, 500.).text_fade(), v);
+        }
+    }
+
+    /// Un délai couvrant tout le clip ne transforme pas le fondu en coupe instantanée.
+    #[test]
+    fn delayed_clip_fade() {
+        for family in [0, 1] {
+            let r = row(json!({"ranges":[[0,1000]],"subtitle":true,
+                "styles":{(format!("animation-{family}")):r#"{"variant":0,"sync":"clip","delay":1000}"#}}));
+            assert_eq!(State::new(&r, 500., 0.).text_fade(), 0.);
         }
     }
 

@@ -1002,7 +1002,8 @@ test('shares the library height across projects and keeps each timeline independ
 					Math.abs(rows[1].getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom)
 				)
 				.toBeLessThan(1);
-			expect(rows[0].offsetHeight).toBe(rows[1].offsetHeight);
+			// Only the resizable lane has a bottom border.
+			expect(rows[0].clientHeight).toBe(rows[1].clientHeight);
 		}
 		project.content.timeline.getSubtitleTrack().height = 60;
 		project.content.timeline.getFirstTrack(TrackType.Video).height = 140;

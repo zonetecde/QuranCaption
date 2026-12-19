@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { animationList, animationStack } from '$lib/classes/styles/definitions/animations';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
@@ -6,6 +8,7 @@
 		animationName,
 		animationVariant,
 		applyAnimation,
+		updateAnimation,
 		defaultAnimation,
 		getAnimation,
 		type Combination
@@ -50,8 +53,26 @@
 	const favorite = $derived(settings.animationFavorites.includes(id));
 	const title = $derived(name ?? animationName(family, variant));
 	const active = $derived(combo ? undefined : getAnimation(scope, family));
+	const remove = $derived(variant === 'cut' && family >= 2);
+	const targets = $derived(
+		active === null && family >= 2 ? scope.clips.map((id) => ({ ...scope, clips: [id] })) : [scope]
+	);
+	const choices = $derived(
+		targets.map((target) => animationList(target === scope ? active : getAnimation(target, family)))
+	);
+	const matches = $derived(
+		choices.map((items) => items.some((item) => animationVariant(family, item) === variant))
+	);
 	const current = $derived(
-		combo ? selected : !!active && animationVariant(family, active) === variant
+		combo ? selected : remove ? active === undefined : matches.every(Boolean)
+	);
+	const candidates = $derived(
+		choices.map((items, i) => {
+			if (remove) return undefined;
+			const next = defaultAnimation(family, variant);
+			if (family < 2) return next;
+			return animationStack(matches[i] ? items : [...items, next]);
+		})
 	);
 	let timer: ReturnType<typeof setTimeout>;
 	let patch: typeof effectPreview.value;
@@ -75,7 +96,16 @@
 		if (!hover || event.buttons || event.pointerType === 'touch') return;
 		timer = setTimeout(() => {
 			if (combo) previewCombination(scope, combo, full);
-			else previewAnimation(scope, family, defaultAnimation(family, variant));
+			else if (targets.length === 1 || remove) previewAnimation(scope, family, candidates[0]);
+			else {
+				const previews = targets.map((target, i) => {
+					if (!current && matches[i]) return;
+					previewAnimation(target, family, candidates[i]);
+					return effectPreview.value;
+				});
+				effectPreview.value = (style, clip) =>
+					clip === undefined ? undefined : previews[scope.clips.indexOf(clip)]?.(style, clip);
+			}
 			patch = effectPreview.value;
 		}, 110);
 	}
@@ -83,9 +113,23 @@
 	function select(): void {
 		clear();
 		if (onselect) return onselect();
-		applyAnimation(scope, family, defaultAnimation(family, variant));
+		if (remove) {
+			if (!current) applyAnimation(scope, family);
+			return;
+		}
+		const deselect = family >= 2 && current && typeof variant === 'number';
+		const owners = targets;
+		const present = matches;
+		const next = candidates;
+		getProjectSession(scope.project).history.track('apply text animation', () => {
+			for (const [i, owner] of owners.entries()) {
+				if (deselect) updateAnimation(owner, family, undefined, variant);
+				else if (family < 2 || !present[i]) applyAnimation(owner, family, next[i]);
+			}
+		});
 		if (!quick) {
 			animationUi.focused = family;
+			animationUi.variant = !deselect && typeof variant === 'number' ? variant : -1;
 			inspector.open = true;
 		}
 	}

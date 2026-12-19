@@ -197,7 +197,7 @@ impl Gpu {
             d.create_render_pipeline(&RenderPipelineDescriptor{
             label:Some("Caption text"),layout:None,vertex:VertexState{
                 module:&shader,entry_point:Some("vertex"),compilation_options:Default::default(),
-                buffers:&[VertexBufferLayout{array_stride:std::mem::size_of::<text::Instance>()as u64,step_mode:VertexStepMode::Instance,attributes:&vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4]}],
+                buffers:&[VertexBufferLayout{array_stride:std::mem::size_of::<text::Instance>()as u64,step_mode:VertexStepMode::Instance,attributes:&vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4,9=>Float32x4,10=>Float32x4,11=>Float32x4,12=>Float32x4,13=>Float32x4]}],
             },
             fragment:Some(FragmentState{module:&shader,entry_point:Some("fragment"),compilation_options:Default::default(),
             targets:&[Some(ColorTargetState{format,blend:Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),write_mask:ColorWrites::ALL})]}),
@@ -1000,6 +1000,96 @@ fn preview_geometry_matches_export() {
         .get("collisions")
         .is_none());
 
+    // Une seconde de silence de chaque côté et une pause entre les lignes.
+    for (id, styles, counts) in [
+        (
+            "fr",
+            json!({"wbw-reveal-on-recitation":true}),
+            [0, 1, 1, 2, 3],
+        ),
+        (
+            "arabic",
+            json!({"wbw-current-word-custom-css":"background:#ffd700"}),
+            [3, 4, 3, 4, 3],
+        ),
+        (
+            "arabic",
+            json!({"enable-wbw-highlight":true,"wbw-color":"#ff0",
+            "enable-wbw-background":true,"wbw-bg-color":"#fff",
+            "enable-wbw-underline":true,"wbw-underline-thickness":5,
+            "enable-wbw-line-background":true,"wbw-line-background-height":20,"wbw-line-background-color":"#aaa",
+            "enable-wbw-glow":true,"wbw-glow-blur":8,"wbw-glow-color":"#ff0"}),
+            [3, 9, 3, 9, 3],
+        ),
+        (
+            "arabic",
+            json!({"wbw-show-current-word-only":true,"line-background-enable":true,
+            "line-background-color":"#ff0","line-background-height":16}),
+            [0, 2, 0, 2, 0],
+        ),
+    ] {
+        let mut row = json!({"id":id,"subtitle":true,"ranges":[[0,5000]],
+            "times":[[1000,1500],[2200,2700],[3100,4000]],"styles":styles,
+            "runs":[{"font":"Hafs","text":"ا","words":[0],"lineBreak":true},
+                {"font":"Hafs","text":"ب","words":[1],"lineBreak":true},
+                {"font":"Hafs","text":"ت","words":[2]}]});
+        row["styles"]["text-color"] = json!("#ffffff");
+        row["styles"]["opacity"] = json!(0.6);
+        let scene = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(json!({
+            "start":0,"end":5000,"size":[640,360],"output":[320,180],"rows":[{"id":"global"},row]
+        })).unwrap()])
+            .unwrap();
+        for (t, count) in [500., 1250., 2100., 2500., 4800.].into_iter().zip(counts) {
+            let frame = preview
+                .frame(&scene, t, 0., Some(&mut geometry), upload())
+                .unwrap();
+            assert_eq!(frame, export.frame(&scene, t, 0., None, upload()).unwrap());
+            assert_eq!(frame.2.len(), count, "{styles} à {t}");
+            assert!(frame.2.iter().all(|q| q[3][3] <= 0.6), "{styles} à {t}");
+        }
+    }
+
+    // La capsule traverse les deux sauts de ligne sans saut de position ni perte d'opacité.
+    let capsule = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(json!({
+            "start":0,"end":5000,"size":[640,360],"output":[320,180],
+            "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,5000]],
+                "styles":{"text-color":"#ffffff","font-size":38,"max-height":240,"wbw-enable":true,
+                "wbw-color":"#ff0","animation-11":r#"{"variant":3,"sync":"word","fadeIn":200,"fadeOut":400,"moveDuration":200}"#},
+                "times":[[1000,2000],[2000,3000],[3000,4000]],
+                "runs":[{"font":"Hafs","text":"ا","words":[0],"lineBreak":true},
+                    {"font":"Hafs","text":"العالمين","words":[1],"lineBreak":true},
+                    {"font":"Hafs","text":"ب","words":[2]}]}]
+        })).unwrap()])
+        .unwrap();
+    let mut positions = Vec::new();
+    for t in [
+        1100., 1800., 2000., 2100., 2200., 3000., 3100., 3200., 3800.,
+    ] {
+        let frame = preview
+            .frame(&capsule, t, 0., Some(&mut geometry), upload())
+            .unwrap();
+        assert_eq!(
+            frame,
+            export.frame(&capsule, t, 0., None, upload()).unwrap()
+        );
+        let marker = &frame.2[0];
+        assert_eq!(
+            marker[3][3],
+            if t == 1100. || t == 3800. { 0.25 } else { 0.5 }
+        );
+        positions.push(marker[0]);
+    }
+    for i in [2, 5] {
+        assert_eq!(positions[i - 1], positions[i]);
+        assert!(positions[i][1] < positions[i + 2][1]);
+        for axis in 0..3 {
+            let middle = (positions[i][axis] + positions[i + 2][axis]) * 0.5;
+            assert!((positions[i + 1][axis] - middle).abs() < 0.001);
+        }
+    }
+
     // La sélection et les sauts ne doivent pas influencer les masques ou les animations.
     let mut scene = json!({
         "start":0,"end":1000,"size":[608,1080],"output":[1080,1920],
@@ -1012,7 +1102,8 @@ fn preview_geometry_matches_export() {
                 "line-background-enable":true,"line-background-color":"#227799","line-background-height":40,
                 "animation-5":r#"{"variant":0}"#,"background-enable":true,"background-color":"#234578",
                 "animation-6":r#"{"variant":2}"#,"border-enable":true,"border-width":4,"border-color":"#ead988",
-                "animation-11":r#"{"variant":4,"sync":"word"}"#,"wbw-enable":true},
+                "animation-11":r#"{"variant":4,"sync":"word","additional":[{"variant":1,"sync":"word"},{"variant":7,"sync":"word"}]}"#,
+                "wbw-enable":true,"wbw-color":"#ff0"},
             "curves":{"rotation":[[0,15],[1000,-15]],"scale":[[0,110],[1000,90]]},
             "times":[[0,300],[300,750],[750,1000]],
             "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0]},

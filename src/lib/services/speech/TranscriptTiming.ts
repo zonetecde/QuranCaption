@@ -1,16 +1,17 @@
 import type { TranscriptWordTiming } from '$lib/services/speech/transcription';
 
 /**
- * Normalise des timestamps mot par mot pour couvrir toute la durée du segment sans trou.
- * Le premier mot commence à 0, chaque mot reste affiché jusqu'au début réel du suivant,
- * et le dernier mot se termine exactement à la fin du segment.
+ * Borne les timestamps mot par mot. Seuls les alignements automatiques sont étendus
+ * du début à la fin du segment, sans silence entre les mots.
  * @param {TranscriptWordTiming[]} words Timings relatifs reçus du moteur.
  * @param {number} clipDurationSeconds Durée du clip en secondes.
- * @returns {TranscriptWordTiming[]} Timings bornés et continus.
+ * @param {boolean} [manual] Préserve les silences saisis manuellement.
+ * @returns {TranscriptWordTiming[]} Timings bornés, continus pour les alignements automatiques.
  */
 export function normalizeTranscriptWordTimings(
 	words: TranscriptWordTiming[],
-	clipDurationSeconds: number
+	clipDurationSeconds: number,
+	manual = false
 ): TranscriptWordTiming[] {
 	const duration = Number.isFinite(clipDurationSeconds) ? Math.max(0, clipDurationSeconds) : 0;
 	if (words.length === 0) return [];
@@ -23,6 +24,7 @@ export function normalizeTranscriptWordTimings(
 		return { ...word, start, end };
 	});
 
+	if (manual) return sanitized;
 	let sharedBoundary = 0;
 	return sanitized.map((word, index) => {
 		const isLastWord = index === sanitized.length - 1;

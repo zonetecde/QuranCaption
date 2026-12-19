@@ -478,12 +478,14 @@ fn animation_catalogue_pixels() {
             _ => 8,
         };
         for variant in 0..count {
-            let timed = matches!(
-                (family, variant),
-                (3, 4 | 7) | (4 | 7 | 8, 7) | (9, 3) | (10, 2) | (11, _)
-            );
+            let timed = |v| {
+                matches!(
+                    (family, v),
+                    (3, 4 | 7) | (4 | 7 | 8, 7) | (9, 3) | (10, 2) | (11, _)
+                )
+            };
             let mut styles = json!({
-                "font-size":52, "width":74, "max-height":115, "text-color":"#eedebb",
+                "font-size":52, "width":74, "max-height":210, "text-color":"#eedebb",
                 "wbw-color":"#44ffff", "wbw-enable":family==11, "effects-enable":family==10,
                 "line-background-enable":family==3, "line-background-color":"#227799", "line-background-height":64,
                 "text-glow-enable":family==4, "text-glow-color":"#ffeaba", "text-glow-blur":8,
@@ -496,19 +498,22 @@ fn animation_catalogue_pixels() {
             let mut render = |params: serde_json::Value| {
                 styles[format!("animation-{family}")] = json!(params.to_string());
                 let caption = from_value(json!({
-                    "start":0,"end":1000,"size":[640,360],"output":[320,180],
-                    "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,1000]],"background":[],
-                        "styles":styles,"times":[[0,300],[300,750],[750,1000]],
+                    "start":0,"end":5000,"size":[640,360],"output":[320,180],
+                    "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,5000]],"ayah":if family == 1 {[-1000,5000]} else {[0,6000]},"background":[],
+                        "styles":styles,"times":[[1000,1300],[1300,1800],[2400,2900],[3100,4000]],
                         "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0]},
                             {"font":"Hafs","text":"لِلَّهِ ","words":[1],"lineBreak":true},
-                            {"font":"Hafs","text":"رَبِّ","words":[2]}]
+                            {"font":"Hafs","text":"رَبِّ","words":[2],"lineBreak":true},
+                            {"font":"Hafs","text":"العالمين","words":[3]}]
                     }]
                 })).unwrap();
                 surface.gpu.captions(Arc::new(
                     text::Atlas::default().prepare(vec![caption]).unwrap(),
                 ));
                 let mut signatures = Vec::new();
-                for time in [18., 168., 317., 413., 683., 802., 976.] {
+                for time in [
+                    80., 815., 1130., 1580., 1920., 2310., 2660., 3380., 3790., 4100., 4870.,
+                ] {
                     surface
                         .still(&media, &buffer, time, |pixels, _, _| {
                             let mut hasher = DefaultHasher::new();
@@ -521,13 +526,72 @@ fn animation_catalogue_pixels() {
                 frames += signatures.len();
                 signatures
             };
-            let signatures =
-                render(json!({"variant":variant,"sync":if timed {"word"} else {"clip"}}));
-            if signatures.iter().all(|hash| *hash == signatures[0]) {
-                failures.push((family, variant));
+            let signatures = render(json!({"variant":variant,"sync":"clip"}));
+            if !timed(variant) {
+                for (sync, samples) in [
+                    ("clip", signatures.clone()),
+                    (
+                        "fixed",
+                        render(json!({"variant":variant,"sync":"fixed","duration":4000})),
+                    ),
+                    ("ayah", render(json!({"variant":variant,"sync":"ayah"}))),
+                ] {
+                    if samples.iter().all(|hash| *hash == samples[0]) {
+                        failures.push((family, variant, sync));
+                    }
+                }
             }
             // Une ancienne configuration temporelle ne doit laisser aucune trace en mode mot.
             let words = render(json!({"variant":variant,"sync":"word"}));
+            if words.iter().all(|hash| *hash == words[0]) {
+                failures.push((family, variant, "word"));
+            }
+            if family >= 2 && variant == 0 {
+                let (first, second) = match family {
+                    2 => (1, 2),
+                    3 | 4 => (0, 6),
+                    5 => (0, 4),
+                    6 => (1, 3),
+                    7 => (0, 3),
+                    8 => (1, 2),
+                    9 => (1, 6),
+                    _ => (1, 4),
+                };
+                let sync = if family == 11 { "word" } else { "clip" };
+                let one = json!({"variant":first,"sync":sync});
+                let two = json!({"variant":second,"sync":sync});
+                let mut both = one.clone();
+                both["additional"] = json!([two]);
+                let stacked = render(both.clone());
+                assert_ne!(stacked, render(one), "Deuxième animation {family}");
+                assert_ne!(stacked, render(two.clone()), "Première animation {family}");
+                both["enabled"] = json!(false);
+                assert_eq!(render(both), render(two), "Masquage individuel {family}");
+
+                let others: Vec<_> = (1..count)
+                    .map(|v| json!({"variant":v,"sync":if timed(v) { "word" } else { "clip" }}))
+                    .collect();
+                let all = render(json!({"variant":0,"sync":sync,"additional":others}));
+                assert!(
+                    all.iter().any(|hash| *hash != all[0]),
+                    "Cumul complet {family}"
+                );
+            }
+            if family == 11 {
+                for (field, value) in [("fadeIn", 450), ("fadeOut", 1800), ("moveDuration", 400)] {
+                    if field == "moveDuration" && variant != 3 {
+                        continue;
+                    }
+                    let adjusted = render(json!({"variant":variant,"sync":"word",(field):value}));
+                    assert_ne!(words, adjusted, "Mot à mot {variant} / {field}");
+                }
+            }
+            // Les pauses figent la progression, sauf la rémanence après le mot.
+            if (family, variant) != (11, 7) {
+                for i in [0, 4, 9] {
+                    assert_eq!(words[i], words[i + 1], "Pause {family}/{variant} à {i}");
+                }
+            }
             let stale = render(json!({"variant":variant,"sync":"word","easing":"easeIn",
                 "delay":900,"duration":50,"repeat":0,"pingPong":true,"wholeAyah":true}));
             assert_eq!(words, stale, "Paramètres masqués {family}/{variant}");

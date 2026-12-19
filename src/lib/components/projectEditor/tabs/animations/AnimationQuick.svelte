@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { animationList } from '$lib/classes/styles/definitions/animations';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
 	import {
 		animationCategories,
+		animationName,
 		defaultAnimation,
 		updateAnimation,
 		getAnimation,
@@ -34,6 +36,7 @@
 		<summary class="py-2 text-xs font-medium cursor-pointer">{$labels.animation()}</summary>
 		{#if open}
 			<div class="grid grid-cols-3 gap-1 my-2">
+				<AnimationCard {scope} {family} variant="cut" {hover} quick />
 				{#each Array(variantCount(family)) as _, variant (variant)}
 					{#if scope.styles || defaultAnimation(family, variant).sync !== 'word'}<AnimationCard
 							{scope}
@@ -44,12 +47,11 @@
 						/>{/if}
 				{/each}
 			</div>
-			{#if animation}<AnimationControls
-					{scope}
-					{family}
-					{animation}
-					quick
-				/>{:else if animation === null}<p>{$LL.style.mixedValue()}</p>{/if}
+			{#each animationList(animation) as item (item.variant)}
+				{#if animation?.additional}<strong>{animationName(family, item.variant)}</strong>{/if}
+				<AnimationControls {scope} {family} animation={item} quick />
+			{/each}
+			{#if animation === null}<p>{$LL.style.mixedValue()}</p>{/if}
 			<div class="flex items-center justify-between mt-2 text-xs text-accent">
 				<button type="button" onclick={expand}>{$labels.title()} ↗</button>
 				{#if animation !== undefined}<button

@@ -4,6 +4,8 @@ import { fromStore } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 import {
 	animationKeys,
+	animationList,
+	animationStack,
 	animationVariantCounts,
 	parseAnimation,
 	type Animation
@@ -293,6 +295,9 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 	const units = family < 3 && scope.layer !== 'ayah-container';
 	return {
 		sync: true,
+		fadeIn: family === 11,
+		fadeOut: family === 11,
+		moveDuration: family === 11 && a.variant === 3,
 		duration: sync === 'fixed' || (!edge && sync !== 'word' && a.repeat === 0),
 		delay: sync !== 'word',
 		wholeAyah:
@@ -314,6 +319,15 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 	};
 }
 
+/** @param {Animation} a Word effect. @returns {object} Durations in milliseconds shared by controls and mixed selections. */
+export function wordEffectTiming(a: Animation) {
+	return {
+		fadeIn: a.fadeIn ?? 100,
+		fadeOut: a.fadeOut ?? (a.variant === 7 ? 650 : [1, 6].includes(a.variant) ? 0 : 120),
+		moveDuration: a.variant === 3 ? (a.moveDuration ?? 160) : undefined
+	};
+}
+
 /** @param {EffectScope} scope Target. @param {number} family Native slot. @param {Animation|undefined} a Effective settings.
  * @returns {string|undefined} Compare active controls in a stable order without rewriting stored overrides. */
 function animationSignature(scope: EffectScope, family: number, a?: Animation): string | undefined {
@@ -322,10 +336,12 @@ function animationSignature(scope: EffectScope, family: number, a?: Animation): 
 	const edge = family < 2;
 	return JSON.stringify({
 		variant: a.variant,
+		additional: a.additional?.map((item) => animationSignature(scope, family, item)),
 		enabled: a.enabled ?? true,
 		sync: a.sync ?? (edge ? 'fixed' : 'clip'),
 		duration: fields.duration ? (a.duration ?? (edge ? 1000 : 500)) : undefined,
 		delay: fields.delay ? (a.delay ?? 0) : undefined,
+		...(family === 11 && wordEffectTiming(a)),
 		wholeAyah: fields.wholeAyah && !!a.wholeAyah,
 		repeat: fields.continuous ? (a.repeat ?? 1) : undefined,
 		pingPong: fields.pingPong && !!a.pingPong,
@@ -365,13 +381,16 @@ export function combinationPatch(scope: EffectScope, combo: Combination, full: b
 		if (
 			!animation ||
 			!supportsAnimation(scope, family) ||
-			(!scope.styles && animation.sync === 'word') ||
-			(scope.layer === 'ayah-container' && (animation.unit ?? 'block') !== 'block')
+			animationList(animation).some(
+				(item) =>
+					(!scope.styles && item.sync === 'word') ||
+					(scope.layer === 'ayah-container' && (item.unit ?? 'block') !== 'block')
+			)
 		)
 			continue;
 		patch[animationKeys[family]] = JSON.stringify(animation);
 		const group = animationGroups[family];
-		if (!group || animation.enabled === false) continue;
+		if (!group || animationList(animation).every((item) => item.enabled === false)) continue;
 		patch[group.toggle] = true;
 		if (family === 11 && scope.layer === 'arabic') patch['wbw-show-current-word-only'] = false;
 		if (full) {
@@ -415,8 +434,23 @@ export function applyCombination(scope: EffectScope, combo: Combination, full: b
 }
 
 /** @param {EffectScope} scope Target. @param {number} family Native slot.
- * @param {Animation|undefined} animation Edited settings. @returns {void} Leave style switches and keyframes untouched. */
-export function updateAnimation(scope: EffectScope, family: number, animation?: Animation): void {
+ * @param {Animation|undefined} animation Edited settings. @param {number} [variant] Variant to edit or remove.
+ * @returns {void} Leave other variants, style switches and keyframes untouched. */
+export function updateAnimation(
+	scope: EffectScope,
+	family: number,
+	animation?: Animation,
+	variant = animation?.variant
+): void {
+	if (family >= 2 && variant !== undefined) {
+		const items = animationList(getAnimation(scope, family));
+		const index = items.findIndex((item) => item.variant === variant);
+		if (index >= 0) {
+			if (animation) items[index] = animation;
+			else items.splice(index, 1);
+			animation = animationStack(items);
+		}
+	}
 	applyPatch(scope, { [animationKeys[family]]: animation ? JSON.stringify(animation) : '' });
 }
 

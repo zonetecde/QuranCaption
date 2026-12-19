@@ -9,7 +9,7 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 
-	import { animationKeys } from '$lib/classes/styles/definitions/animations';
+	import { animationKeys, animationList } from '$lib/classes/styles/definitions/animations';
 	import {
 		animationScope,
 		animationGroups,
@@ -49,11 +49,17 @@
 					!!scope.styles?.hasOverrideForAny(scope.clips, animationKeys[family])
 			}))
 			.filter((s) => s.animation !== undefined || s.local)
+			.flatMap((slot) =>
+				slot.animation
+					? animationList(slot.animation).map((animation) => ({ ...slot, animation }))
+					: [slot]
+			)
 			.map((slot) => {
 				const { family, animation } = slot;
 				const variant = animation && animationVariant(family, animation);
 				return {
 					...slot,
+					id: family + '-' + variant,
 					cut: variant === 'cut',
 					name:
 						variant != null
@@ -64,15 +70,25 @@
 				};
 			})
 	);
-	const selected = $derived(slots.find((s) => s.family === ui.focused) ?? slots[0]);
+	const selected = $derived(
+		slots.find((s) => s.family === ui.focused && s.animation?.variant === ui.variant) ??
+			slots.find((s) => s.family === ui.focused) ??
+			slots[0]
+	);
 	const settings = $derived(globalState.settings!);
 	let show = $state(true);
-	const familyId = $derived(selected?.family);
+	const familyId = $derived(selected?.id);
 	let saving = $state(false);
 	let query = $state('');
 	let panel = $state<HTMLDivElement>();
 	let focus = $state<StyleName>();
-	type Result = { family: number; name: string; field?: string; property?: StyleName };
+	type Result = {
+		family: number;
+		variant: number;
+		name: string;
+		field?: string;
+		property?: StyleName;
+	};
 	const results = $derived.by(() => {
 		const q = query.trim().toLocaleLowerCase();
 		const found: Result[] = [];
@@ -97,24 +113,25 @@
 		};
 		const choices: Result[] = [];
 		for (const { family, name, animation, cut } of slots) {
+			const variant = animation?.variant ?? -1;
 			if (($familyNames[family] + ' ' + name).toLocaleLowerCase().includes(q))
-				found.push({ family, name });
+				found.push({ family, variant, name });
 			if (animation && !cut) {
 				const fields = animationFields(scope, family, animation);
 				for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
 					if (!fields[key]) continue;
 					const label = $labels[fieldLabel(family, animation, key)]();
 					if (label.toLocaleLowerCase().includes(q))
-						found.push({ family, name: label, field: key });
+						found.push({ family, variant, name: label, field: key });
 					else {
 						const option = options[key]?.find((text) => text.toLocaleLowerCase().includes(q));
-						if (option) choices.push({ family, name: label + ' · ' + option, field: key });
+						if (option) choices.push({ family, variant, name: label + ' · ' + option, field: key });
 					}
 				}
 			}
 			for (const hit of effects)
 				if (hit.group === animationGroups[family])
-					found.push({ family, name: hit.name, property: hit.key });
+					found.push({ family, variant, name: hit.name, property: hit.key });
 		}
 		return [...found, ...choices];
 	});
@@ -127,6 +144,7 @@
 	async function reveal(result: Result): Promise<void> {
 		query = '';
 		ui.focused = result.family;
+		ui.variant = result.variant;
 		await tick();
 		focus = result.property;
 		await tick();
@@ -232,7 +250,7 @@
 			{/each}
 		</div>
 	{:else if selected}
-		<AnimationTimeline bind:show {scope} {slots} selected={selected.family}>
+		<AnimationTimeline bind:show {scope} {slots} selected={selected.id}>
 			{#snippet saveButton()}<button
 					type="button"
 					class="material-icons-outlined"
@@ -273,7 +291,8 @@
 						type="button"
 						class="material-icons-outlined"
 						title={$LL.common.remove()}
-						onclick={() => updateAnimation(scope, family)}>delete_outline</button
+						onclick={() => updateAnimation(scope, family, undefined, animation?.variant)}
+						>delete_outline</button
 					>{/if}
 			</div>
 			<div class="px-3 pb-3">
@@ -282,7 +301,7 @@
 						type="button"
 						onclick={() => inheritAnimation(scope, family)}>{$labels.inherit()}</button
 					>{/if}
-				{#key family}
+				{#key selected.id}
 					{#if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
 					{#if animationGroups[family]}
 						{@const group = animationGroups[family]}

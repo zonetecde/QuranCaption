@@ -27,9 +27,14 @@ export function previewEffect(
 	previewPatch(scope, effectPatch(scope, group, values));
 }
 
-/** @param {EffectScope} scope Target. @param {number} family Native slot. @param {Animation} animation Candidate.
+/** @param {EffectScope} scope Target. @param {number} family Native slot. @param {Animation} [animation] Candidate, omitted to preview removal.
  * @returns {void} Preview on the native scene without modifying the project. */
-export function previewAnimation(scope: EffectScope, family: number, animation: Animation): void {
+export function previewAnimation(scope: EffectScope, family: number, animation?: Animation): void {
+	if (!animation) {
+		const slot = property(scope, animationKeys[family]);
+		if (slot) previewPatch(scope, new Map([[slot, '']]));
+		return;
+	}
 	previewCombination(scope, { animations: { [family]: animation }, look: {} }, false);
 	if (family < 2) return;
 

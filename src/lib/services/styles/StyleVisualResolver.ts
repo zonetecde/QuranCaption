@@ -1,4 +1,8 @@
-import { animationKeys, parseAnimation } from '$lib/classes/styles/definitions/animations';
+import {
+	animationKeys,
+	animationList,
+	parseAnimation
+} from '$lib/classes/styles/definitions/animations';
 
 export type ResolveStyleValue = (styleId: string) => string | number | boolean;
 
@@ -21,7 +25,9 @@ export function isWordByWordVisualEnabled(getStyleValue: ResolveStyleValue): boo
 		currentWordCustomCss.length > 0 ||
 		animationKeys.some((key) => {
 			const animation = parseAnimation(getStyleValue(key));
-			return animation?.enabled !== false && animation?.sync === 'word';
+			return animationList(animation).some(
+				(item) => item.enabled !== false && item.sync === 'word'
+			);
 		}) ||
 		Boolean(getStyleValue('enable-wbw-current-word-opacity'))
 	);

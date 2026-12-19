@@ -173,6 +173,25 @@ describe('Style control dependencies', () => {
 			false
 		);
 		expect(isStyleInactive('global', 'overlay', 'overlay-color', () => [false], false)).toBe(true);
+		for (const key of ['wbw-color', 'wbw-underline-thickness']) {
+			for (const only of [false, true]) {
+				expect(
+					isStyleInactive(
+						'arabic',
+						'word-by-word-highlight',
+						key,
+						(id) => [
+							id === 'animation-11'
+								? '{"variant":2,"sync":"word"}'
+								: id === 'wbw-show-current-word-only'
+									? only
+									: ['show-subtitles', 'wbw-enable'].includes(id)
+						],
+						false
+					)
+				).toBe(false);
+			}
+		}
 		expect(isStyleInactive('fr', 'word-by-word-highlight', 'wbw-color', () => [true], true)).toBe(
 			true
 		);

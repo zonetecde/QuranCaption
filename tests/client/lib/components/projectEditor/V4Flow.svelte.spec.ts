@@ -5,6 +5,7 @@ import TitleBarTools from '$lib/components/shell/TitleBarTools.svelte';
 import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 import { open } from '@tauri-apps/plugin-dialog';
 import { handleQuickMergeAtCursor } from '$lib/components/projectEditor/timeline/timelineActions';
+import AnimationCard from '$lib/components/projectEditor/tabs/animations/AnimationCard.svelte';
 import { animationScope, applyAnimation, getAnimation } from '$lib/editor/styles/animations';
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
 import { selectPreviewLayer, textSelection } from '$lib/editor/selection/textSelection.svelte';
@@ -273,7 +274,9 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	}
 	nav[1].click();
 	await tick();
-	const loop = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[10];
+	const loops = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	expect(loops[0].title).toBe('No animation');
+	const loop = loops[11];
 	loop.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 	await expect.poll(() => !!effectPreview.value).toBe(true);
 	for (const key of ['animation-0', 'animation-1'] as const) {
@@ -312,6 +315,20 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		await tick();
 		expect(getAnimation(scope, 2)?.reverse).toBe(value === 'auto' ? undefined : value === 'rtl');
 	}
+	loops[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => effectPreview.value?.(scope.styles!.findStyle('animation-2')!)).toBe('');
+	expect(effectPreview.value?.(scope.styles!.findStyle('animation-0')!)).toBeUndefined();
+	expect(getAnimation(scope, 2)?.variant).toBe(10);
+	loops[0].click();
+	expect(effectPreview.value).toBeUndefined();
+	await tick();
+	expect(getAnimation(scope, 2)).toBeUndefined();
+	expect(loops[0].ariaPressed).toBe('true');
+	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	expect(getAnimation(scope, 1)?.variant).toBe(2);
+	history.undo();
+	await tick();
+	expect(loop.ariaPressed).toBe('true');
 	nav[0].click();
 	await tick();
 	editor.container.querySelectorAll<HTMLButtonElement>('.scope button')[1].click();
@@ -332,8 +349,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	);
 	expect(effects).toHaveLength(9);
 	const [clipId] = animationScope(project, 'arabic').clips;
-	const beforeHover = history.mutation;
 	for (const button of effects) {
+		const beforeHover = history.mutation;
 		expect(button.querySelector('.material-icons-outlined')?.textContent).toBeTruthy();
 		button.click();
 		await tick();
@@ -341,7 +358,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		expect(editor.container.querySelector('.library h4')?.textContent).toBe(
 			button.lastChild?.textContent
 		);
-		const card = editor.container.querySelector<HTMLButtonElement>('.library .sample')!;
+		const [none, card] = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+		expect(none.title).toBe('No animation');
 		card.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 		await expect.poll(() => !!effectPreview.value).toBe(true);
 		for (const key of ['animation-0', 'animation-1'] as const) {
@@ -352,10 +370,20 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		card.dispatchEvent(new PointerEvent('pointerleave'));
 		expect(effectPreview.value).toBeUndefined();
 		expect(history.mutation).toBe(beforeHover);
+		// A combination can already have selected this card.
+		if (card.ariaPressed !== 'true') card.click();
+		await tick();
+		expect(button.classList.contains('enabled')).toBe(true);
+		none.click();
+		await tick();
+		expect(none.ariaPressed).toBe('true');
+		expect(card.ariaPressed).toBe('false');
+		expect(button.classList.contains('enabled')).toBe(false);
+		expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
 	}
 	editor.container.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
 	await tick();
-	editor.container.querySelector<HTMLButtonElement>('.library .sample')!.click();
+	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[1].click();
 	await tick();
 	const panel = editor.container.querySelector<HTMLElement>('.inspector .overflow-y-auto')!;
 	expect(window.scrollY).toBe(0);
@@ -395,6 +423,131 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		'#123456'
 	);
 });
+it('stacks word animations, toggles individual cards and clears only the current family', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const scope = animationScope(project, 'arabic');
+	applyAnimation(scope, 2, { variant: 1 });
+	const { container } = render(ProjectEditor);
+	await tick();
+	container.querySelectorAll<HTMLButtonElement>('.library nav button')[3].click();
+	await tick();
+	container
+		.querySelector<HTMLButtonElement>('.library [data-family="word-by-word-highlight"]')!
+		.click();
+	await tick();
+	const cards = container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	for (const i of [2, 5, 8]) {
+		cards[i].click();
+		await tick();
+	}
+	expect([cards[2].ariaPressed, cards[5].ariaPressed, cards[8].ariaPressed]).toEqual([
+		'true',
+		'true',
+		'true'
+	]);
+	const rows = container.querySelectorAll<HTMLButtonElement>('[data-row="11"] .name');
+	expect(rows).toHaveLength(3);
+	rows[1].click();
+	await tick();
+	const input = container.querySelector<HTMLInputElement>(
+		'[data-field="intensity"] input[type="number"]'
+	)!;
+	input.value = '150';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	cards[8].click();
+	await tick();
+	expect(cards[8].ariaPressed).toBe('false');
+	expect(getAnimation(scope, 11)).toMatchObject({
+		variant: 1,
+		additional: [{ variant: 4, intensity: 1.5 }]
+	});
+	cards[0].click();
+	await tick();
+	expect(getAnimation(scope, 11)).toBeUndefined();
+	expect(getAnimation(scope, 2)?.variant).toBe(1);
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(cards[5].ariaPressed).toBe('true');
+	cards[2].click();
+	await tick();
+	expect(getAnimation(scope, 11)).toMatchObject({ variant: 4, intensity: 1.5 });
+});
+
+it('adds a loop only where missing and toggles it across mixed clips in one undo step', async () => {
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const scope = animationScope(project, 'arabic');
+	const clips = project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const one = { ...scope, clips: [clips[0]] };
+	const two = { ...scope, clips: [clips[1]] };
+	applyAnimation(scope, 2, { variant: 1, repeat: 4 });
+	applyAnimation(two, 2, { variant: 3 });
+	const { container } = render(AnimationCard, {
+		scope: { ...scope, clips },
+		family: 2,
+		variant: 1,
+		hover: false
+	});
+	const card = container.querySelector<HTMLButtonElement>('.sample')!;
+	card.click();
+	await tick();
+	expect(card.ariaPressed).toBe('true');
+	expect(scope.styles!.hasOverrideForAny(one.clips, 'animation-2')).toBe(false);
+	expect(getAnimation(two, 2)).toEqual({ variant: 3, additional: [{ variant: 1, repeat: 2 }] });
+	card.click();
+	await tick();
+	expect(getAnimation(one, 2)).toBeUndefined();
+	expect(getAnimation(two, 2)).toEqual({ variant: 3 });
+	getProjectSession(project).history.undo();
+	expect(getAnimation(one, 2)).toEqual({ variant: 1, repeat: 4 });
+	expect(getAnimation(two, 2)?.additional?.[0].variant).toBe(1);
+});
+
+it('edits word fades and capsule movement without changing word synchronization', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const scope = animationScope(project, 'arabic');
+	const { container } = render(ProjectEditor);
+	for (let variant = 0; variant < 8; variant++) {
+		applyAnimation(scope, 11, { variant, sync: 'word' });
+		await tick();
+		const panel = container.querySelector<HTMLElement>('aside.inspector [data-slot="11"]')!;
+		expect(panel.querySelector<HTMLSelectElement>('[data-field="sync"] select')!.disabled).toBe(
+			true
+		);
+		for (const key of ['fadeIn', 'fadeOut', 'moveDuration'] as const) {
+			const input = panel.querySelector<HTMLInputElement>(
+				`[data-field="${key}"] input[type="number"]`
+			);
+			if (key === 'moveDuration' && variant !== 3) {
+				expect(input).toBeNull();
+				continue;
+			}
+			input!.value = key === 'fadeIn' ? '0' : '320';
+			input!.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+			expect(getAnimation(scope, 11)).toMatchObject({
+				sync: 'word',
+				[key]: key === 'fadeIn' ? 0 : 320
+			});
+		}
+	}
+});
+
 it('keeps the dragged interval and uses the visual merge only on its target', async () => {
 	await page.viewport(1100, 700);
 	await prepareEditor();

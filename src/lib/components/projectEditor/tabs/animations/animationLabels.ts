@@ -32,6 +32,8 @@ export function fieldLabel(
 	a: Animation,
 	key: keyof ReturnType<typeof animationFields>
 ): keyof Labels {
+	if (key === 'fadeOut' && a.variant === 7) return 'glowFadeOut';
+	if (key === 'fadeOut' && [1, 6].includes(a.variant)) return 'clipFadeOut';
 	if (key === 'delay' && family === 1) return 'endDelay';
 	if (key === 'intensity' && family < 2 && a.variant < 8) return 'distance';
 	return key;

@@ -8,7 +8,7 @@
 		type Interval
 	} from '$lib/editor/styles/animationTiming';
 	import { decorationRanges, verseRange } from '$lib/render/nativeDecorations';
-	import { ayahRanges, subtitleTiming } from '$lib/render/nativeCaptions';
+	import { ayahRanges, nativeCaptions, subtitleTiming } from '$lib/render/nativeCaptions';
 	import type { Snippet } from 'svelte';
 	import { getAnimation, updateAnimation } from '$lib/editor/styles/animations';
 	import type { Animation } from '$lib/classes/styles/definitions/animations';
@@ -20,6 +20,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 
 	type Slot = {
+		id: string;
 		family: number;
 		animation: Animation | null | undefined;
 		local: boolean;
@@ -35,7 +36,7 @@
 	}: {
 		scope: EffectScope;
 		slots: Slot[];
-		selected: number;
+		selected: string;
 		show: boolean;
 		saveButton: Snippet;
 	} = $props();
@@ -43,7 +44,7 @@
 	let list = $state<HTMLDivElement>();
 	$effect(() => {
 		list
-			?.querySelector('[data-row="' + selected + '"]')
+			?.querySelector('[data-animation="' + selected + '"]')
 			?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
 	});
 	const timelineState = $derived(scope.project.projectEditorState.timeline);
@@ -75,7 +76,14 @@
 				: track.getClipById(scope.clips[0]);
 		if (!clip) return { range: [0, 0] };
 		const merged = track.getVisualMergeGroupForClipId(clip.id, layer);
-		return { ...subtitleTiming(clip, ayahs, merged), clipId: merged?.firstClip.id ?? clip.id };
+		const clock = subtitleTiming(clip, ayahs, merged);
+		// Reuse the projected alignments, including merged clips and translated word ranges.
+		const times = slots.some((s) => s.animation?.sync === 'word')
+			? (nativeCaptions(project, 30, [clip.startTime, clip.startTime + 0.001])[0]?.rows.find(
+					(row) => row.id === layer
+				)?.times ?? [])
+			: undefined;
+		return { ...clock, times, clipId: merged?.firstClip.id ?? clip.id };
 	});
 	let drag = $state.raw<{
 		scope: EffectScope;
@@ -166,9 +174,10 @@
 	{@render saveButton()}
 </div>
 <div class="lanes" bind:this={list}>
-	{#each slots as { family, animation, local, name, cut } (family)}
+	{#each slots as { id, family, animation, local, name, cut } (id)}
+		{@const dragging = drag?.family === family && drag.animation.variant === animation?.variant}
 		{@const disabled = animation?.enabled === false}
-		{@const active = drag?.family === family && drag.draft ? drag.draft : animation}
+		{@const active = dragging && drag?.draft ? drag.draft : animation}
 		{@const window =
 			active && !cut && duration > 0
 				? animationInterval(clip, active, family, opposite(family))
@@ -188,13 +197,22 @@
 							? $labels.ayahShort()
 							: $labels.clipShort()
 				: ''}
-		<div class="lane" data-row={family} class:chosen={selected === family} class:disabled>
+		<div
+			class="lane"
+			data-row={family}
+			data-animation={id}
+			class:chosen={selected === id}
+			class:disabled
+		>
 			<button
 				type="button"
 				class="name text-start min-w-0"
 				title={[$familyNames[family], name, detail].join(' · ')}
-				aria-pressed={selected === family}
-				onclick={() => (animationUi.focused = family)}
+				aria-pressed={selected === id}
+				onclick={() => {
+					animationUi.focused = family;
+					animationUi.variant = animation?.variant ?? -1;
+				}}
 			>
 				<span class="flex items-center gap-1"
 					><strong class="truncate max-w-[68%]" class:text-accent={local}
@@ -224,6 +242,7 @@
 							e.currentTarget.setPointerCapture(e.pointerId);
 							seeking = { start: domain[0], end: domain[1], clip };
 							animationUi.focused = family;
+							animationUi.variant = animation.variant;
 							seek(e);
 						}}
 						onpointermove={(e) => {
@@ -252,6 +271,7 @@
 										if (seeking || drag || !width || e.button !== 0) return;
 										e.currentTarget.setPointerCapture(e.pointerId);
 										animationUi.focused = family;
+										animationUi.variant = animation.variant;
 										drag = {
 											clip,
 											scope,
@@ -275,7 +295,7 @@
 							class="playhead"
 							style:left={position * 100 + '%'}
 						></div>{/if}
-					{#if drag?.family === family}<span class="readout">{title}</span>{/if}
+					{#if dragging}<span class="readout">{title}</span>{/if}
 				</div>
 			{/if}
 			{#if animation && !cut}<button

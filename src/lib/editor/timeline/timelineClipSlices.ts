@@ -157,7 +157,8 @@ async function sliceSpeechAt(
 				start: word.start - (side ? offset : 0),
 				end: word.end - (side ? offset : 0)
 			})),
-			timelineMsToSeconds(result.duration)
+			timelineMsToSeconds(result.duration),
+			metadata.source === 'manual'
 		)
 	};
 	result.clearVisualMerge();

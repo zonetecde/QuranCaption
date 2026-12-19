@@ -100,7 +100,8 @@ export class SubtitleSplitService {
 			leftEndWordIndex,
 			0,
 			timelineMsToSeconds(originalStartTime),
-			timelineMsToSeconds(splitTimeMs)
+			timelineMsToSeconds(splitTimeMs),
+			clip.wbwTimestampsManuallyEdited
 		);
 		rightClip.alignmentMetadata = WordTiming.buildAlignmentMetadata(
 			metadata,
@@ -111,7 +112,8 @@ export class SubtitleSplitService {
 			originalEndWordIndex,
 			timelineMsToSeconds(splitTimeMs) - metadata.timeFrom,
 			timelineMsToSeconds(splitTimeMs),
-			timelineMsToSeconds(originalEndTime)
+			timelineMsToSeconds(originalEndTime),
+			clip.wbwTimestampsManuallyEdited
 		);
 		rightClip.clearVisualMerge();
 		return { left, right: rightClip };

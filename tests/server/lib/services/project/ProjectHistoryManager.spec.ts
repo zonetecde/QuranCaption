@@ -751,6 +751,22 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(track.resizeBoundary(left, 'end', 3500, 'drag')).toBe(false);
 	});
 
+	it.each([0, 1])('preserves manual pauses when moving words from side %i', async (side) => {
+		const donor = [left, right][side];
+		const target = [right, left][side];
+		donor.wbwTimestampsManuallyEdited = true;
+		for (const word of donor.alignmentMetadata!.words) word.start += 0.25;
+		donor.alignmentMetadata!.words.at(-1)!.end = donor.duration / 1000 - 0.25;
+		const resize = track.createWordBoundaryResize(left.id, 'end')!;
+		expect(await resize(side ? 4000 : 2000)).toBe(true);
+		expect(target.alignmentMetadata!.words[side ? 2 : 0].start).toBe(side ? 2.25 : 0.25);
+		expect(donor.alignmentMetadata!.words[0].start).toBe(0.25);
+		expect(target.wbwTimestampsManuallyEdited).toBe(true);
+		expect(await resize(3000)).toBe(true);
+		expect(target.wbwTimestampsManuallyEdited).toBe(false);
+		expect(donor.alignmentMetadata!.words.at(-1)!.end).toBeCloseTo(donor.duration / 1000 - 0.25);
+	});
+
 	it('tracks a single shortcut transfer without an outer drag transaction', async () => {
 		expect(await track.createWordBoundaryResize(left.id, 'end')!(2000)).toBe(true);
 		expect(ProjectHistoryManager.undo()).toBe(true);

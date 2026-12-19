@@ -118,6 +118,7 @@ export class WordTiming {
 	 * @param {number} offsetS Décalage à soustraire aux timings.
 	 * @param {number} timeFromS Début absolu du clip en secondes.
 	 * @param {number} timeToS Fin absolue du clip en secondes.
+	 * @param {boolean} [manual] Préserve les silences du calage manuel.
 	 * @returns {M} Métadonnées de la nouvelle moitié.
 	 */
 	static buildAlignmentMetadata<M extends NonNullable<WordRange['alignmentMetadata']>>(
@@ -129,7 +130,8 @@ export class WordTiming {
 		endWordIndex: number,
 		offsetS: number,
 		timeFromS: number,
-		timeToS: number
+		timeToS: number,
+		manual = false
 	): M {
 		const clipDurationS = toSeconds(
 			durationBetween(timelineSeconds(timeFromS), timelineSeconds(timeToS))
@@ -147,7 +149,7 @@ export class WordTiming {
 				previousEnd = end;
 				return { ...word, start, end };
 			});
-		if (words.length) {
+		if (words.length && !manual) {
 			words[0] = { ...words[0], start: 0 };
 			words[words.length - 1] = { ...words[words.length - 1], end: clipDurationS };
 		}

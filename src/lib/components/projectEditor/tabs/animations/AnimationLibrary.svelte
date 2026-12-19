@@ -17,7 +17,7 @@
 		variantCount,
 		type Combination
 	} from '$lib/editor/styles/animations';
-	import { animationKeys } from '$lib/classes/styles/definitions/animations';
+	import { animationKeys, animationList } from '$lib/classes/styles/definitions/animations';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
@@ -88,7 +88,10 @@
 		mixes.filter(
 			(item) =>
 				matches(item.id, item.name) &&
-				(scope.styles || !Object.values(item.combo.animations).some((a) => a?.sync === 'word'))
+				(scope.styles ||
+					!Object.values(item.combo.animations)
+						.flatMap(animationList)
+						.some((a) => a.sync === 'word'))
 		)
 	);
 	const chosen = $derived(filtered.find((item) => item.id === selected));
@@ -100,7 +103,9 @@
 						? getStyleName(key, $LL)
 						: $familyNames[slot] +
 								' · ' +
-								animationName(slot, animationVariant(slot, chosen!.combo.animations[slot]!));
+								animationList(chosen!.combo.animations[slot])
+									.map((item) => animationName(slot, animationVariant(slot, item)))
+									.join(' + ');
 				})
 			: []
 	);
@@ -127,7 +132,7 @@
 							(scope.layer !== 'ayah-container' || defaultAnimation(f, v).unit !== 'word') &&
 							(scope.styles || defaultAnimation(f, v).sync !== 'word')
 					);
-					if (f < 2 && i === 0 && matches(f + '-cut', title + ' ' + animationName(f, 'cut')))
+					if (i === 0 && matches(f + '-cut', title + ' ' + animationName(f, 'cut')))
 						variants.unshift('cut');
 					return { family: f, title, variants };
 				})
@@ -148,6 +153,7 @@
 		applyCombination(scope, combo, full);
 		selected = undefined;
 		inspector.open = true;
+		ui.variant = -1;
 		ui.focused = Number(Object.keys(combo.animations).find((k) => supportsAnimation(scope, +k)));
 	}
 	/** @param {string} id Personal composition. @param {string} name Display name. @returns {Promise<void>} */
@@ -271,7 +277,7 @@
 					return {
 						group: animationGroups[id]!,
 						title: $familyNames[id],
-						enabled: !!animation && animation.enabled !== false,
+						enabled: animationList(animation).some((item) => item.enabled !== false),
 						selected: family === id,
 						onclick: () => browseAnimation(id)
 					};
@@ -339,7 +345,9 @@
 				<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
 					{$labels.replace()} · {changes.join(', ')}
 				</p>
-				{#if Object.values(chosen.combo.animations).some((a) => a?.sync === 'word') && getWordByWordHintTarget(scope)}<p
+				{#if Object.values(chosen.combo.animations)
+					.flatMap(animationList)
+					.some((a) => a.sync === 'word') && getWordByWordHintTarget(scope)}<p
 						class="text-amber-400"
 					>
 						{$labels.missing()}

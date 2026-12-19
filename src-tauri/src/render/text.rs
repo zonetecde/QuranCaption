@@ -18,7 +18,14 @@ use unicode_bidi::Level;
 type Color = [f32; 4];
 type Point = [f32; 2];
 type Styles = HashMap<String, Value>;
-pub type Instance = [Color; 9];
+pub type Instance = [Color; 14];
+
+/// Les six derniers vecteurs accueillent les effets de fragment cumulables d’une même primitive.
+fn instance(base: [Color; 8]) -> Instance {
+    let mut q = [[0.; 4]; 14];
+    q[..8].copy_from_slice(&base);
+    q
+}
 pub type Uniforms = [Color; 5];
 pub const SIDE: u32 = 2048;
 
@@ -314,11 +321,8 @@ impl<'a> State<'a> {
     /// Index temporel du mot actif, y compris les intervalles non récités.
     fn new(r: &'a Row, time: f64, fade: f64) -> Self {
         let time = r.preview_time(time);
-        let active = r
-            .times
-            .iter()
-            .position(|&[a, b]| time + 0.5 >= a && time <= b + 0.5)
-            .unwrap_or_else(|| r.times.partition_point(|p| time >= p[1] - 0.5));
+        // Pendant une pause, l'horloge pointe vers le prochain mot, sans l'activer.
+        let active = r.times.partition_point(|p| time >= p[1]);
         Self {
             part: "",
             r,
@@ -326,6 +330,11 @@ impl<'a> State<'a> {
             fade,
             active,
         }
+    }
+    /// Distingue le mot récité du prochain repère pendant un silence.
+    fn current_word(&self) -> Option<usize> {
+        let &[start, end] = self.r.times.get(self.active)?;
+        (start..end).contains(&self.time).then_some(self.active)
     }
     /// Les propriétés non redéfinies par la citation restent celles du paragraphe.
     fn inline(&self, run: &'a Run) -> Self {
@@ -458,32 +467,40 @@ impl<'a> State<'a> {
     }
     /// Renvoie la progression du surlignage du mot dans le temps média.
     fn progress(&self, i: usize) -> f32 {
+        let keep = self.on("wbw-persist-color") && !self.on("wbw-show-current-word-only");
+        self.word_fade(i, keep)
+    }
+    /// Le style individuel et le surlignage ont des réglages de persistance distincts.
+    fn word_fade(&self, i: usize, keep: bool) -> f32 {
         let Some(&[a, b]) = self.r.times.get(i) else {
             return 0.;
         };
         let t = self.time;
         let d = self.fade;
-        let keep = self.on("wbw-persist-color") && !self.on("wbw-show-current-word-only");
-        if keep && i < self.active {
-            return 1.;
-        }
-        if d <= 0. {
-            return (t >= a && (t <= b || keep && i == self.active)) as u8 as f32;
-        }
-        if keep && i == self.active {
-            return unit((t - a) / d);
-        }
-        if t < a || t > b + d {
+        if t < a || b <= a {
             return 0.;
         }
-        if t <= a + d {
-            return unit((t - a) / d);
+        if d <= 0. {
+            return (t < b || keep) as u8 as f32;
         }
-        unit(1. - (t - b) / d)
+        if t < b {
+            return unit((t - a) / d.min(b - a));
+        }
+        if keep {
+            1.
+        } else {
+            unit(1. - (t - b) / d)
+        }
     }
     /// Prend le meilleur des alignements d'une unité traduite.
     fn highlight(&self, run: &Run) -> (usize, f32) {
         let mut best = (run.words.first().copied().unwrap_or(usize::MAX), 0.);
+        if run.words.len() > 1
+            && self.on("wbw-show-current-word-only")
+            && run.words.contains(&self.active)
+        {
+            return (self.active, self.progress(self.active));
+        }
         for &i in &run.words {
             if self.r.id != "arabic"
                 && (i > self.active || i + 1 < self.active && !self.on("wbw-persist-color"))
@@ -513,14 +530,11 @@ impl<'a> State<'a> {
             } else {
                 0.
             }
-        } else if run
-            .words
-            .iter()
-            .any(|&w| w == self.active || w + 1 == self.active)
-        {
-            p
         } else {
-            0.
+            run.words
+                .iter()
+                .map(|&w| self.word_fade(w, false))
+                .fold(0., f32::max)
         }
     }
     /// Opacité d'une unité, de son numéro ou du mot isolé.
@@ -539,7 +553,7 @@ impl<'a> State<'a> {
         let t = self.time;
         if only {
             let d = self.fade.min((b - a) * 0.5);
-            return if t < a || t > b {
+            return if t < a || t >= b {
                 0.
             } else if d > 0. {
                 value * unit((t - a).min(b - t) / d)
@@ -548,14 +562,15 @@ impl<'a> State<'a> {
             };
         }
         if !always && self.on("wbw-reveal-on-recitation") {
-            if i < self.active {
-                return base;
+            // Une traduction déjà révélée ne doit pas disparaître à son second alignement.
+            if run.words.iter().any(|&w| w < self.active) {
+                return value;
             }
             if i > self.active || t < a {
                 return 0.;
             }
             if self.fade > 0. {
-                return value * unit((t - a) / self.fade);
+                return value * unit((t - a) / self.fade.min(b - a).max(0.001));
             }
         }
         value
@@ -711,7 +726,7 @@ impl Cache {
             let radius = x.min(y) * s.num("video-frame-radius", 4.).clamp(0., 50.) / 50.;
             let blur = w.min(h) * s.num("video-frame-softness", 0.).clamp(0., 5.) / 100.;
             return Ok(Some((
-                [
+                instance([
                     [0., 0., w, h],
                     [x, y, radius, blur],
                     [0., 0., 1., 0.],
@@ -720,8 +735,7 @@ impl Cache {
                     filter,
                     [0.; 4],
                     [0.; 4],
-                    [0.; 4],
-                ],
+                ]),
                 [0., 0., 1., 1.],
             )));
         }
@@ -796,7 +810,7 @@ impl Cache {
             0.,
         ];
         Ok(Some((
-            [
+            instance([
                 [-width * 0.5, -height * 0.5, width, height],
                 area,
                 tr,
@@ -805,8 +819,7 @@ impl Cache {
                 filter,
                 [0.; 4],
                 [0.; 4],
-                [0.; 4],
-            ],
+            ]),
             ink,
         )))
     }
@@ -975,6 +988,37 @@ mod tests {
             assert_eq!(State::new(&row, t, 500.).text_fade(), value);
         }
         assert_eq!(State::new(&row, 150., 500.).progress(0), 0.1);
+    }
+
+    /// Un mot bref atteint sa couleur avant le silence et ne continue pas à s'éclaircir.
+    #[test]
+    fn short_word_fades() {
+        let row: Row = serde_json::from_value(json!({"times":[[1000,1100],[1800,2000]]})).unwrap();
+        for (t, p) in [
+            (0., 0.),
+            (1050., 0.5),
+            (1100., 1.),
+            (1350., 0.5),
+            (1600., 0.),
+        ] {
+            assert_eq!(State::new(&row, t, 500.).progress(0), p);
+        }
+    }
+
+    /// La persistance de la couleur ne prolonge pas un style individuel temporaire.
+    #[test]
+    fn independent_word_styles() {
+        let row: Row = serde_json::from_value(json!({
+            "times":[[1000,1500],[2500,3000]], "runs":[{"words":[0]}],
+            "styles":{"wbw-persist-color":true,"wbw-reveal-specific-word-style":true,
+                "wbw-keep-specific-word-style":false}
+        }))
+        .unwrap();
+        for (t, visible) in [(500., 0.), (1300., 1.), (2300., 0.)] {
+            let s = State::new(&row, t, 100.);
+            let (i, p) = s.highlight(&row.runs[0]);
+            assert_eq!(s.reveal(&row.runs[0], i, p), visible);
+        }
     }
 
     /// Une unité traduite peut suivre plusieurs mots et disparaître dans les silences.

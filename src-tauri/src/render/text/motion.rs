@@ -107,7 +107,7 @@ impl Pose {
     /// Évalue le bloc, puis la ligne, puis le mot, chacun dans son propre repère.
     pub fn group(
         mut self,
-        slots: &[Option<Sample>; 3],
+        slots: &[Option<Sample>],
         unit: &str,
         index: usize,
         count: usize,
@@ -296,10 +296,8 @@ impl Pose {
 #[derive(Clone, Copy, Default)]
 pub(super) struct Reading {
     pub active: bool,
-    pub started: bool,
     pub progress: f32,
     pub first: Option<f32>,
-    trail: f32,
 }
 
 impl State<'_> {
@@ -316,13 +314,9 @@ impl State<'_> {
             // Une traduction alignée sur plusieurs mots ne se révèle qu'à la première occurrence.
             let progress = unit((self.time - a) / (b - a).max(0.001));
             r.first = Some(r.first.unwrap_or(0.).max(progress));
-            if self.time >= a {
-                r.started = true;
-                r.trail = r.trail.max(unit(1. - (self.time - b) / 650.));
-                if self.time <= b {
-                    r.active = true;
-                    r.progress = progress;
-                }
+            if a <= self.time && self.time < b {
+                r.active = true;
+                r.progress = progress;
             }
         }
         r
@@ -371,13 +365,15 @@ impl State<'_> {
         (right > left).then(|| [left, right - left])
     }
 
-    /// Trace le chemin entre le mot aligné précédent et le mot courant de la même ligne.
-    pub(super) fn marker(&self, line: &Line, pad: f32) -> Option<Point> {
-        let [a, b] = *self.r.times.get(self.active)?;
-        if self.time < a || self.time > b {
-            return None;
-        }
-        let span = |i: usize| {
+    /// Suit le mot précédent en largeur et en hauteur, y compris au changement de ligne.
+    pub(super) fn marker(
+        &self,
+        line: &Line,
+        pad: f32,
+        capsule: Option<(&[Line], f64)>,
+    ) -> Option<[f32; 3]> {
+        let [a, b] = self.r.times[self.current_word()?];
+        let span = |line: &Line, i: usize| {
             let mut left = f32::MAX;
             let mut right = f32::MIN;
             for word in &line.words {
@@ -388,10 +384,25 @@ impl State<'_> {
                 }
             }
             self.clip_bar(line, left, right)
+                .map(|[x, w]| [x, line.y, w])
         };
-        let next = span(self.active)?;
-        let last = span(self.active.saturating_sub(1)).unwrap_or(next);
-        let t = 1. - (1. - unit((self.time - a) * 3.2 / (b - a).max(0.001))).powi(3);
+        let next = span(line, self.active)?;
+        let previous = self.active.saturating_sub(1);
+        let t = if let Some((_, duration)) = capsule {
+            if duration <= 0. {
+                return Some(next);
+            }
+            let t = unit((self.time - a) / duration.min(b - a));
+            t * t * (3. - 2. * t)
+        } else {
+            1. - (1. - unit((self.time - a) * 3.2 / (b - a).max(0.001))).powi(3)
+        };
+        if t >= 1. {
+            return Some(next);
+        }
+        let last = span(line, previous)
+            .or_else(|| capsule?.0.iter().find_map(|other| span(other, previous)))
+            .unwrap_or(next);
         Some(std::array::from_fn(|i| last[i] + (next[i] - last[i]) * t))
     }
 }
@@ -402,7 +413,7 @@ pub(super) struct WordEffects {
     pub order: f32,
     pub width: f32,
     pub filter_sweep: Option<Color>,
-    pub neon_sweep: Color,
+    pub neon_sweeps: [Color; 2],
     pub extra: Option<(Color, f32)>,
 }
 impl WordEffects {
@@ -438,14 +449,18 @@ impl WordEffects {
         fill: &mut Color,
         accent: Color,
         center: Point,
+        level: f32,
     ) {
-        let r = self.reading;
-        let amount = (PI * r.progress).sin() * a.intensity;
+        let amount = level * level * (3. - 2. * level) * a.intensity;
         match a.variant {
-            0 if r.active => *fill = accent,
-            1 if r.started => *fill = accent,
-            4 if r.active => pose.matrix = pose.matrix.pre_translate(0., -15. * amount),
-            5 if r.active => pose.transform(
+            0 | 1 | 7 => {
+                *fill = mix(*fill, accent, level);
+                if a.variant == 7 && level > 0. {
+                    self.extra = Some((alpha(accent, level), 29. * level * a.intensity));
+                }
+            }
+            4 => pose.matrix = pose.matrix.pre_translate(0., -15. * amount),
+            5 => pose.transform(
                 center,
                 0.,
                 0.,
@@ -454,14 +469,7 @@ impl WordEffects {
                 0.,
                 0.,
             ),
-            6 if !r.started => pose.opacity = 0.,
-            6 if r.active => pose.opacity *= (r.first.unwrap_or(0.) * 4.).min(1.),
-            7 if r.started => {
-                if r.active {
-                    *fill = accent;
-                }
-                self.extra = Some((alpha(accent, r.trail), 29. * r.trail * a.intensity));
-            }
+            6 => pose.opacity *= level,
             _ => {}
         }
     }
@@ -568,7 +576,8 @@ impl WordEffects {
                 }
             }
             4 | 6 => {
-                self.neon_sweep = a.shader(9, self.width);
+                self.neon_sweeps[usize::from(self.neon_sweeps[0][0] != 0.)] =
+                    a.shader(9, self.width);
                 1.
             }
             5 => 0.3 + 0.7 * beat(t),
@@ -601,6 +610,13 @@ impl WordEffects {
     }
 }
 
+/// Conserve les masques déjà appliqués au même rectangle ou glyphe.
+pub(super) fn add_shader(q: &mut Instance, shader: Color) {
+    if let Some(slot) = q[8..].iter_mut().find(|v| v[0] == 0.) {
+        *slot = shader;
+    }
+}
+
 /// Anime la boîte et sa bordure séparément, sans influer sur les limites d'anticollision.
 pub(super) fn panel(q: &mut Instance, a: Sample, border: bool) {
     let t = a.progress;
@@ -630,7 +646,12 @@ pub(super) fn panel(q: &mut Instance, a: Sample, border: bool) {
             _ => {}
         }
     }
-    q[8] = a.shader(if border { 6 } else { 5 }, q[0][2]);
+    if matches!(
+        (border, a.variant),
+        (true, 0..=3 | 6 | 7) | (false, 0..=2 | 4 | 5)
+    ) {
+        add_shader(q, a.shader(if border { 6 } else { 5 }, q[0][2]));
+    }
 }
 
 /// Une phrase traduite ne redémarre pas sa révélation au second mot récité.
@@ -669,6 +690,33 @@ fn aligned_word_reveal() {
     }
 }
 
+/// Une frontière commune ne doit jamais allumer deux mots ou prolonger le dernier.
+#[test]
+fn active_word_boundaries() {
+    let row: super::Row = serde_json::from_value(serde_json::json!({
+        "times":[[1000,1100],[1100,1300],[1800,2000]],
+        "runs":[{"words":[0]},{"words":[1]},{"words":[2]}]
+    }))
+    .unwrap();
+    for (time, expected) in [
+        (999., None),
+        (1100., Some(1)),
+        (1300., None),
+        (1800., Some(2)),
+        (2000., None),
+    ] {
+        let state = State::new(&row, time, 0.);
+        for (i, run) in row.runs.iter().enumerate() {
+            assert_eq!(
+                state.reading(run).active,
+                Some(i) == expected,
+                "{time} / {i}"
+            );
+            assert_eq!(state.progress(i) > 0., Some(i) == expected);
+        }
+    }
+}
+
 /// Le filet reste continu et le numéro ne partage ni le filet ni le marqueur du dernier mot.
 #[test]
 fn reading_line_excludes_verse_number() {
@@ -696,7 +744,7 @@ fn reading_line_excludes_verse_number() {
     let state = State::new(&row, 150., 0.);
     assert_eq!(state.line_span(&line, 4., true), Some([32., 52.]));
     assert_eq!(state.line_span(&line, 4., false), Some([20., 64.]));
-    assert_eq!(state.marker(&line, 4.), Some([20., 26.]));
+    assert_eq!(state.marker(&line, 4., None), Some([20., 0., 26.]));
     assert!(!state.reading(&row.runs[2]).active);
     let prefix = Line {
         words: vec![word(2, 0.), word(0, 22.), word(1, 60.)],

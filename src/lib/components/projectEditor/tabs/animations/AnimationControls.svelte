@@ -9,6 +9,7 @@
 		updateAnimation,
 		defaultAnimation,
 		animationFields,
+		wordEffectTiming,
 		animationUnit
 	} from '$lib/editor/styles/animations';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
@@ -67,7 +68,15 @@
 {/snippet}
 
 {#snippet number(
-	key: 'duration' | 'delay' | 'repeat' | 'intensity' | 'stagger',
+	key:
+		| 'duration'
+		| 'delay'
+		| 'repeat'
+		| 'intensity'
+		| 'stagger'
+		| 'fadeIn'
+		| 'fadeOut'
+		| 'moveDuration',
 	value: number,
 	min: number,
 	max: number,
@@ -156,6 +165,14 @@
 			</div>
 		{/if}
 
+		{#if fields.fadeIn}
+			{@const timing = wordEffectTiming(a)}
+			{@render number('fadeIn', timing.fadeIn, 0, 3600000, 1000)}
+			{@render number('fadeOut', timing.fadeOut, 0, 3600000, 1000)}
+			{#if timing.moveDuration !== undefined}
+				{@render number('moveDuration', timing.moveDuration, 0, 3600000, 1000)}
+			{/if}
+		{/if}
 		{#if fields.duration}{@render number(
 				'duration',
 				a.duration ?? (edge ? 1000 : 500),

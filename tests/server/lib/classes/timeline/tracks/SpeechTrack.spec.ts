@@ -203,6 +203,22 @@ describe('SpeechTrack', () => {
 		expect(clip.translations.fr.textPart(other.id).text).toBe('other');
 	});
 
+	it('preserves manual pauses on both sides of a speech split and merge', async () => {
+		const clip = segment();
+		clip.alignmentMetadata!.source = 'manual';
+		clip.wbwTimestampsManuallyEdited = true;
+		clip.alignmentMetadata!.words[0].start = 0.5;
+		clip.alignmentMetadata!.words[1].end = 1.5;
+		clip.alignmentMetadata!.words[2].end = 2.5;
+		const words = JSON.parse(JSON.stringify(clip.alignmentMetadata!.words));
+		expect(await track.splitSubtitle(clip.id, 2000)).toBe(true);
+		const right = track.clips[1] as SpeechClip;
+		expect(clip.alignmentMetadata!.words).toEqual(words.slice(0, 2));
+		expect(right.alignmentMetadata!.words[0]).toMatchObject({ start: 0.25, end: 0.75 });
+		expect(track.mergeSubtitlesPermanently([clip, right])).toBe(true);
+		expect((track.clips[0] as SpeechClip).alignmentMetadata!.words).toEqual(words);
+	});
+
 	it('splits inside citations and verse ranges without parsing words as references', async () => {
 		expect(() => quranPart({ ...ref, startWord: 3, endWord: 6 })).toThrow(
 			'Invalid Quran reference'
@@ -471,6 +487,23 @@ describe('SpeechTrack', () => {
 		expect(track.getVisualMergeGroupForClipId(next.id)?.clips).toHaveLength(2);
 		expect(history.undo()).toBe(true);
 		expect(track.getVisualMergeGroupForClipId(next.id)).toBeNull();
+	});
+
+	it.each([0, 1])('keeps manual pauses when transferring speech from side %i', async (side) => {
+		const clips = [segment(), segment(3000)];
+		const donor = clips[side];
+		const target = clips[1 - side];
+		donor.alignmentMetadata!.source = 'manual';
+		donor.wbwTimestampsManuallyEdited = true;
+		for (const word of donor.alignmentMetadata!.words) word.start += 0.25;
+		const move = track.createWordBoundaryResize(clips[0].id, 'end')!;
+		expect(await move(side ? 4000 : 2000)).toBe(true);
+		expect(target.alignmentMetadata!.words[side ? 3 : 0].start).toBe(side ? 3.25 : 0.25);
+		expect(target.alignmentMetadata!.source).toBe('manual');
+		expect(target.wbwTimestampsManuallyEdited).toBe(true);
+		expect(await move(2999)).toBe(true);
+		expect(target.alignmentMetadata!.source).toBe('api');
+		expect(target.wbwTimestampsManuallyEdited).toBe(false);
 	});
 
 	it('moves complete timed words across a boundary and restores the original split', async () => {

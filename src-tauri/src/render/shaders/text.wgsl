@@ -18,13 +18,20 @@ struct Quad {
     @location(6) reveal: vec4f,
     @location(7) effect: vec4f,
     @location(8) axis: f32,
+    @location(9) effect2: vec4f,
+    @location(10) effect3: vec4f,
+    @location(11) effect4: vec4f,
+    @location(12) effect5: vec4f,
+    @location(13) effect6: vec4f,
 }
 
 /// Le repère du projet reste inchangé pour toutes les tailles de panneau et de sortie.
 @vertex fn vertex(@builtin(vertex_index) n: u32,
     @location(0) box_rect: vec4f, @location(1) area: vec4f, @location(2) tr: vec4f,
     @location(3) ink: vec4f, @location(4) style: vec4f, @location(5) effect: vec4f,
-    @location(6) motion: vec4f, @location(7) frame: vec4f, @location(8) animation: vec4f) -> Quad {
+    @location(6) motion: vec4f, @location(7) frame: vec4f, @location(8) animation: vec4f,
+    @location(9) effect2: vec4f, @location(10) effect3: vec4f, @location(11) effect4: vec4f,
+    @location(12) effect5: vec4f, @location(13) effect6: vec4f) -> Quad {
     let uv = vec2f(f32(n & 1u),f32(n >> 1u));
     let local = uv * box_rect.zw + (2.0 * uv - 1.0) * (3.0 * style.y + 1.0 + select(0.0,style.w,style.x==2.0));
     let point=box_rect.xy+local;
@@ -43,7 +50,12 @@ struct Quad {
     o.extent = box_rect.zw;
     o.reveal=vec4f((point-frame.xy)*frame.zw,motion.zw);
     o.effect=animation;
-    o.axis=0.5+point.x*animation.w;
+    o.axis=point.x;
+    o.effect2=effect2;
+    o.effect3=effect3;
+    o.effect4=effect4;
+    o.effect5=effect5;
+    o.effect6=effect6;
     return o;
 }
 
@@ -122,14 +134,15 @@ fn perimeter(p: vec2f, size: vec2f) -> f32 {
     return select(vertical,horizontal,edge.y<edge.x)/(2.0*(size.x+size.y));
 }
 
-/// Effect masks are independent of text reveals. Colors are still unpremultiplied here.
-fn effect_ink(q: Quad) -> vec4f {
-    let kind=i32(q.effect.x);
-    let t=q.effect.y;
-    let k=q.effect.z;
+/// Apply successive masks and highlights to the previous unpremultiplied color.
+fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
+    let kind=i32(effect.x);
+    let t=effect.y;
+    let k=effect.z;
+    let axis=0.5+q.axis*effect.w;
     var uv=q.local/q.extent;
-    if q.effect.w<0.0 {uv.x=1.0-uv.x;}
-    var ink=q.ink;
+    if effect.w<0.0 {uv.x=1.0-uv.x;}
+    var ink=previous;
     if kind>=60 && kind<68 {
         let p=perimeter(q.local,q.extent);
         switch kind {
@@ -160,7 +173,7 @@ fn effect_ink(q: Quad) -> vec4f {
             ink=vec4f(mix(ink.rgb,vec3f(0.2,0.7,0.9),0.55*k*wave),ink.a);
         }
         case 55, 72, 94, 96, 103: {
-            let x=select(uv.x,q.axis,kind!=55);
+            let x=select(uv.x,axis,kind!=55);
             let band=1.0-smoothstep(0.0,0.23,abs(x-(t*1.5-0.25)));
             var hi=vec3f(1.0);
             if kind==72 || kind==103 {hi=vec3f(1.0,0.8,0.37);}
@@ -168,7 +181,7 @@ fn effect_ink(q: Quad) -> vec4f {
             if kind==96 {hi=vec3f(0.4,0.95,1.0);}
             ink=vec4f(mix(ink.rgb,hi,clamp(k*band,0.0,1.0)),ink.a);
         }
-        case 70: {if q.axis>t {discard;}}
+        case 70: {if axis>t {discard;}}
         default: {}
     }
     return ink;
@@ -198,7 +211,13 @@ fn effect_ink(q: Quad) -> vec4f {
         return vec4f(q.ink.rgb*opacity,opacity);
     }
     var ink=q.ink;
-    if q.effect.x>0.0 {ink=effect_ink(q);}
+    if q.effect.x>0.0 {
+        let effects=array(q.effect,q.effect2,q.effect3,q.effect4,q.effect5,q.effect6);
+        for (var i=0u; i<6u; i++) {
+            if effects[i].x==0.0 {break;}
+            ink=effect_ink(q,effects[i],ink);
+        }
+    }
     // Reflet du texte dans le repère du groupe, indépendant du masque du glyphe.
     if q.style.x == 1.0 && q.filter_params.w > 0.0 {
         let distance = abs(q.local.x-q.filter_params.z)/q.filter_params.w;

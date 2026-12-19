@@ -57,6 +57,21 @@ export default {
 		line: 'Baris',
 		words: 'Kata',
 		stagger: 'Selang',
+		fadeIn: 'Durasi muncul',
+		fadeOut: 'Durasi memudar',
+		glowFadeOut: 'Pendar memudar',
+		clipFadeOut: 'Pudar di akhir klip',
+		moveDuration: 'Durasi perpindahan',
+		fadeInHelp:
+			'Waktu yang dibutuhkan efek untuk muncul. Kapsul tetap terlihat di antara kata yang dibaca tanpa jeda. Atur ke 0 agar langsung muncul.',
+		fadeOutHelp:
+			'Durasi efek memudar sebelum kata berakhir. Kapsul memudar sebelum jeda atau saat kata terakhir berakhir. Atur ke 0 agar langsung hilang.',
+		glowFadeOutHelp:
+			'Durasi pendar memudar setelah setiap kata. Atur ke 0 agar pendar langsung hilang.',
+		clipFadeOutHelp:
+			'Efek yang terkumpul memudar di akhir takarir. Atur ke 0 agar efek tetap terlihat hingga klip berakhir.',
+		moveDurationHelp:
+			'Waktu yang dibutuhkan kapsul untuk bergeser ke kata berikutnya, termasuk saat berganti baris. Atur ke 0 agar langsung berpindah.',
 		syncHelp:
 			'Durasi tetap memakai waktu yang dipilih. Klip mencakup satu klip. Ayat mencakup semua klip dalam satu ayat. Waktu kata mengikuti penanda waktu bacaan.',
 		durationHelp:

@@ -29,7 +29,7 @@ vi.mock('$lib/services/styles/StylePresetLibraryService', async (original) => ({
 	publishCommunityPreset: vi.fn()
 }));
 vi.mock('svelte-5-french-toast', () => ({ default: { error: vi.fn() } }));
-const state = globalState.presetLibrary;
+let state: typeof globalState.presetLibrary;
 
 afterEach(() => {
 	closePublishForm();
@@ -59,6 +59,7 @@ async function setup(kind: 'recitation' | 'speech' = 'recitation'): Promise<Proj
 		content.timeline.getCustomClipTrack()!.addCustomClip(category, 0, 1001);
 	}
 	globalState.currentProject = project;
+	state = globalState.presetLibrary;
 	project.projectEditorState.timeline.cursorPosition = 77;
 	project.projectEditorState.videoPreview.isPlaying = true;
 	vi.mocked(invoke)
@@ -146,6 +147,7 @@ test.each(['form', 'project'])('invalidates an in-flight image on closing the %s
 	await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce());
 	if (end === 'form') closePublishForm();
 	else globalState.currentProject = null;
+	state = globalState.presetLibrary;
 	expect(state.isGeneratingPreview).toBe(false);
 	resolve(new ArrayBuffer(4));
 	await rendering;

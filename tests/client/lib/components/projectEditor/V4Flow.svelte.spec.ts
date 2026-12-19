@@ -993,6 +993,12 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(state.timeline.cursorPosition).toBe(time);
 	await userEvent.dblClick(side);
 	expect(row.offsetWidth).toBe(193);
+	for (const pane of container.querySelectorAll('[data-pane]')) {
+		const rows = pane.querySelectorAll('[data-lane]');
+		for (const [index, lane] of rows.entries()) {
+			expect(!!lane.querySelector('.track-left-part .size')).toBe(index < rows.length - 1);
+		}
+	}
 	const bottom = row.querySelector<HTMLButtonElement>('.size')!;
 	const title = row.querySelector<HTMLButtonElement>('.title')!;
 	await userEvent.click(title);

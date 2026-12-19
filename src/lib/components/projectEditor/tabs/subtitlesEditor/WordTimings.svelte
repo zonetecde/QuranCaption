@@ -36,6 +36,7 @@
 	let { list }: { list?: Snippet } = $props();
 	const project = globalState.currentProject!;
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const leftWidth = $derived(layout.subtitlesEditorLeftPanelWidth || display.defaultLeftPanelWidth);
 	let automatic: ReturnType<typeof WordTimingActions> | undefined = $state();
 	const editor = project.projectEditorState.subtitlesEditor;
 	const player = project.projectEditorState.videoPreview;
@@ -494,12 +495,13 @@
 	>
 		<div class="workspace">
 			{#if !display.compact && list}
-				<aside class="list" style:width={layout.subtitlesEditorLeftPanelWidth + 'px'}>
+				<aside class="list" style:width={leftWidth + 'px'}>
 					{@render list()}
 				</aside>
 				<ResizableDivider
 					orientation="vertical"
 					bind:value={layout.subtitlesEditorLeftPanelWidth}
+					displayedValue={leftWidth}
 					min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.min}
 					max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.max}
 				/>

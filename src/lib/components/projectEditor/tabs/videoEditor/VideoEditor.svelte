@@ -112,15 +112,7 @@
 	const leftWidth = $derived(
 		Math.max(
 			VIDEO_PANEL_WIDTHS.min,
-			Math.min(
-				leftMax,
-				layout.videoEditorPanelWidth ||
-					(display.width <= 1080
-						? 224
-						: display.width <= 1250
-							? 242
-							: Math.min(390, display.width * 0.21))
-			)
+			Math.min(leftMax, layout.videoEditorPanelWidth || display.defaultLeftPanelWidth)
 		)
 	);
 	const rightMax = $derived(

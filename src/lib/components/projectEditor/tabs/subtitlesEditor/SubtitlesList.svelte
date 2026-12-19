@@ -78,6 +78,8 @@
 
 	const completion = $derived(globalState.currentProject!.detail.percentageCaptioned);
 	const pending = $derived(pendingReview());
+	let searching = $state(false);
+	let searchInput: HTMLInputElement | undefined = $state();
 	let query = $state(''),
 		filter = $state(false);
 	let mode = $state<'all' | 'marked' | 'review'>('all');
@@ -239,12 +241,27 @@
 
 <div class="caption-list">
 	<header>
-		<div class="row">
-			<Icon name="Subtitles" /><strong>{$LL.editor.subtitles()}</strong><small
-				>{allClips().length}</small
-			>
+		<div class="row heading">
+			<span class="text-accent"><Icon name="Subtitles" size={18} /></span>
+			<strong class="truncate">{$LL.editor.subtitles()}</strong>
+			<small>{allClips().length}</small>
+			{#if !compact}
+				<button
+					class="icon-button ms-auto"
+					aria-label={$desk.search()}
+					aria-pressed={searching}
+					onclick={async () => {
+						searching = !searching;
+						if (!searching) filter = false;
+						query = '';
+						await tick();
+						searchInput?.focus();
+					}}><Icon name="Search" /></button
+				>
+			{/if}
 			<button
-				class="chip ms-auto"
+				class="icon-button"
+				class:ms-auto={compact}
 				aria-label={$desk.newSubtitle()}
 				aria-haspopup="menu"
 				aria-expanded="false"
@@ -271,19 +288,22 @@
 			{$LL.editor.captionProgress()}<b class="ms-auto text-accent">{completion}%</b>
 		</div>
 		<progress max="100" value={completion}></progress>
-		<div class="search row">
-			<Icon name="Search" size={15} /><input
-				type="search"
-				bind:value={query}
-				placeholder={$desk.search()}
-				aria-label={$desk.search()}
-			/>
-			<button
-				title={$LL.editor.minWordsLabel()}
-				aria-pressed={filter || editor.minWordCount > 0}
-				onclick={() => (filter = !filter)}><Icon name="SlidersHorizontal" size={16} /></button
-			>
-		</div>
+		{#if searching || compact}
+			<div class="search row">
+				<Icon name="Search" size={15} /><input
+					type="search"
+					bind:this={searchInput}
+					bind:value={query}
+					placeholder={$desk.search()}
+					aria-label={$desk.search()}
+				/>
+				<button
+					title={$LL.editor.minWordsLabel()}
+					aria-pressed={filter || editor.minWordCount > 0}
+					onclick={() => (filter = !filter)}><Icon name="SlidersHorizontal" size={16} /></button
+				>
+			</div>
+		{/if}
 		{#if filter}<div class="row options">
 				<label class="row"
 					>{$LL.editor.minWordsLabel()}<input
@@ -393,21 +413,40 @@
 		gap: 7px;
 	}
 	header {
-		padding: 10px 14px;
+		padding: 0 var(--panel-pad, 14px) 10px;
+		container-type: inline-size;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 10px;
 		border-bottom: 1px solid var(--border-color);
 	}
-	strong {
-		font-size: 16px;
+	.heading {
+		height: 52px;
+		margin-bottom: -10px;
+		gap: 8px;
+		font-size: 15px;
+		letter-spacing: -0.35px;
 	}
-	small,
-	.chip {
+	.heading .icon-button {
+		width: 24px;
+	}
+	@container (width < 235px) {
+		.heading {
+			font-size: 13px;
+			gap: 4px;
+		}
+		.heading .icon-button {
+			width: 20px;
+		}
+	}
+	small {
+		border-radius: 5px;
 		background: var(--bg-accent);
-		padding: 3px 6px;
-		border-radius: 6px;
+		padding: 1px 6px;
+		font-size: 12px;
+		color: var(--text-thirdly);
 	}
-	button {
+	button:where(:not(.icon-button)) {
 		cursor: pointer;
 		display: flex;
 		align-items: center;
@@ -417,11 +456,6 @@
 	}
 	button:hover {
 		background: var(--bg-accent);
-	}
-	.chip {
-		width: 32px;
-		height: 32px;
-		justify-content: center;
 	}
 	.muted {
 		color: var(--text-secondary);

@@ -21,6 +21,7 @@
 
 	let {
 		lane,
+		resizable,
 		lanes,
 		selected,
 		select,
@@ -28,6 +29,7 @@
 		provisional
 	}: {
 		lane: Lane;
+		resizable: boolean;
 		lanes: Lane[];
 		selected: boolean;
 		select: (key: string) => void;
@@ -292,12 +294,14 @@
 		aria-haspopup="menu"
 		onclick={open}>more_horiz</button
 	>
-	<button
-		class="size touch-none"
-		aria-label={fold}
-		onpointerdown={resize}
-		ondblclick={() => change({ height: 0, collapsed: false })}
-	></button>
+	{#if resizable}
+		<button
+			class="size touch-none"
+			aria-label={fold}
+			onpointerdown={resize}
+			ondblclick={() => change({ height: 0, collapsed: false })}
+		></button>
+	{/if}
 </div>
 <ContextMenu bind:this={menu}>
 	<Item shortcut={keys?.HIDE_TRACK.keys} onclick={() => change({ hidden: !flags.hidden })}
@@ -436,14 +440,15 @@
 	.size {
 		position: absolute;
 		left: 0;
-		bottom: 0;
+		bottom: -1px;
 		height: 7px;
 		width: 100%;
 		cursor: ns-resize !important;
 	}
 	.size:hover,
 	.size:active {
-		background: #58a6ff88;
+		background: transparent;
+		box-shadow: inset 0 -1px #58a6ff;
 	}
 
 	strong {

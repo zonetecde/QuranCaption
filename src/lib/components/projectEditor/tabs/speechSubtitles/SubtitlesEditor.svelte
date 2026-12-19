@@ -18,6 +18,7 @@
 	const compact = $derived(display.compact);
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const leftWidth = $derived(layout.subtitlesEditorLeftPanelWidth || display.defaultLeftPanelWidth);
 	const splitKey = $derived(landscape ? 'subtitlesWordsWidth' : 'subtitlesWordsHeight');
 	const split = $derived(Math.min(75, Math.max(42, layout[splitKey] ?? (landscape ? 52 : 72))));
 	let panel = $state<'settings' | 'list' | null>(null);
@@ -54,7 +55,7 @@
 			<section
 				class="side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
 				class:resting={compact && panel !== 'settings'}
-				style={`width: ${layout.subtitlesEditorLeftPanelWidth}px;`}
+				style={`width: ${leftWidth}px;`}
 			>
 				{#if compact && panel === 'settings' && !fullscreen}{@render panelHeader(
 						$LL.settings.settings()
@@ -64,6 +65,7 @@
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
 					bind:value={layout.subtitlesEditorLeftPanelWidth}
+					displayedValue={leftWidth}
 					min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.min}
 					max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.max}
 					dataTestId="subtitles-left-panel-resizer"

@@ -186,13 +186,12 @@
 
 <svelte:window onblur={() => (effectPreview.value = undefined)} />
 <aside
-	class="library flex flex-col h-full min-h-0 overflow-hidden border border-color bg-secondary text-primary text-xs"
+	class="library flex flex-col h-full min-h-0 overflow-hidden bg-secondary text-primary text-xs"
 >
-	<header class="flex items-center px-3 gap-2 h-10 shrink-0">
+	<header class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[52px] shrink-0">
 		{#if inspector.open === false}<StyleTarget {layer} />{:else}
-			<span class="material-icons-outlined text-accent">animation</span><strong class="grow text-sm"
-				>{$labels.title()}</strong
-			>
+			<span class="material-icons-outlined text-accent">animation</span>
+			<strong class="grow text-[15px] tracking-[-0.35px]">{$labels.title()}</strong>
 		{/if}
 		<HoverPreviewToggle
 			label={$studio.hoverPreview()}

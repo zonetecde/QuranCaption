@@ -1158,6 +1158,7 @@
 							<!-- Track lanes -->
 							{#each pane.rows as lane, laneIndex (lane.key)}
 								{@const track = lane.track}
+								{@const resizable = laneIndex < pane.rows.length - 1}
 								{@const height = lane.flags.collapsed
 									? 26
 									: hasWordMarkers && !lane.edition && track.type === TrackType.Subtitle
@@ -1175,6 +1176,7 @@
 								{@const provisional = !timeline.tracks.includes(track)}
 								<div
 									class="lane"
+									class:resizable
 									use:observeLane
 									data-lane={lane.key}
 									data-track-id={track.id}
@@ -1212,6 +1214,7 @@
 								>
 									<TrackHeader
 										{lane}
+										{resizable}
 										{lanes}
 										{compact}
 										{provisional}
@@ -1725,6 +1728,8 @@
 		flex-basis: var(--sizing, 0px);
 		flex-shrink: 0;
 		min-height: var(--sizing, var(--row-height));
+	}
+	.lane.resizable {
 		border-bottom: 1px solid var(--timeline-track-border);
 	}
 	.lane-body {

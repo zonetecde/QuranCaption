@@ -155,13 +155,11 @@
 </script>
 
 <svelte:window onblur={clear} />
-<aside
-	class="library flex h-full min-h-0 flex-col bg-secondary text-primary border border-color overflow-hidden"
->
-	<div class="flex items-center px-3 gap-2 h-10 shrink-0">
+<aside class="library flex h-full min-h-0 flex-col bg-secondary text-primary overflow-hidden">
+	<div class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[52px] shrink-0">
 		{#if inspector.open === false}<StyleTarget {layer} />{:else}<span
 				class="material-icons-outlined text-accent">grid_view</span
-			><strong class="grow">{$copy.library()}</strong>
+			><strong class="grow text-[15px] tracking-[-0.35px]">{$copy.library()}</strong>
 		{/if}{#if tab === 'effects'}
 			<HoverPreviewToggle
 				label={$copy.hoverPreview()}

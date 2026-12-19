@@ -37,6 +37,7 @@
 	import RecitationIntroModal from './modal/RecitationIntroModal.svelte';
 
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const leftWidth = $derived(layout.subtitlesEditorLeftPanelWidth || display.defaultLeftPanelWidth);
 	const editor = $derived(globalState.getSubtitlesEditorState);
 	const welcome = $derived(!globalState.getRecitationTrack.clips.length && !editor.workflowChosen);
 	const count = $derived(pendingReview().length);
@@ -191,10 +192,11 @@
 		<div class="upper flex flex-col" style:height={layout.captionsHeight + '%'}>
 			<div class="panels flex relative min-h-0 flex-1" class:watching={compact && preview}>
 				{#if !compact}
-					<aside style:width={layout.subtitlesEditorLeftPanelWidth + 'px'}>{@render list()}</aside>
+					<aside style:width={leftWidth + 'px'}>{@render list()}</aside>
 					<DiviseurRedimensionnable
 						orientation="vertical"
 						bind:value={layout.subtitlesEditorLeftPanelWidth}
+						displayedValue={leftWidth}
 						min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.min}
 						max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.max}
 						dataTestId="subtitles-left-panel-resizer"

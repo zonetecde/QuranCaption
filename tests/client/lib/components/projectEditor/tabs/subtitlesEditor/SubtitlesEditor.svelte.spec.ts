@@ -76,6 +76,9 @@ describe('Subtitles editor workflow', () => {
 	test('keeps the translation checkbox beside the minimum word count in a standard panel', async () => {
 		const { list } = createRenderedFixture();
 		list.container.style.width = '364px';
+		const search = list.getByRole('button', { name: /Search text or verse/ });
+		await search.click();
+		await expect.element(list.getByRole('searchbox')).toHaveFocus();
 		await list.getByRole('button', { name: 'Min words' }).click();
 		const minimum = list
 			.getByRole('spinbutton', { name: 'Min words' })

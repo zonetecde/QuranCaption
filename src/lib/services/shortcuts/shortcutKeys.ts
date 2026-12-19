@@ -239,21 +239,39 @@ function activeModes(id: string): string[] {
 	}
 }
 
+// Les commandes générales restent disponibles tant qu’aucun contexte plus précis ne les masque.
+const priorities: Partial<Record<Context, number>> = {
+	batch: 5,
+	video: 10,
+	style: 10,
+	recitation: 10,
+	subtitles: 10,
+	speech: 10,
+	speechEdit: 20,
+	selection: 20,
+	videoSelection: 20,
+	transition: 25,
+	wbw: 20,
+	searchPanel: 30,
+	previewSelection: 35,
+	fullscreen: 40,
+	bin: 40,
+	track: 40,
+	drag: 50
+};
+
+/** @param {string} id Commande enregistrée. @returns {number} Priorité commune au routage et aux paramètres. */
+export function shortcutPriority(id: string): number {
+	if (id === 'CLOSE') return 30;
+	return priorities[shortcutContext(id)] ?? 0;
+}
+
 /** @param {string} a Première commande. @param {string} b Autre commande. @returns {boolean} Les deux peuvent recevoir le même événement. */
 export function conflicts(a: string, b: string): boolean {
-	const ids = [a, b];
-	// Le focus sur l’en-tête exclut le chutier et les commandes du presse-papiers.
-	if (
-		ids.some((id) => shortcutContext(id) === 'track') &&
-		ids.some((id) => ['selection', 'bin'].includes(shortcutContext(id)) || id === 'PASTE')
-	)
-		return false;
-	// Sélectionner une transition désélectionne les clips. Dupliquer et supprimer restent possibles.
-	if (
-		ids.includes('CLEAR_TRANSITION') &&
-		ids.some((id) => ['COPY', 'CUT', 'SPLIT_SELECTION', 'LINK'].includes(id))
-	)
-		return false;
+	if (shortcutPriority(a) !== shortcutPriority(b)) return false;
+	// Le chutier et un en-tête ne peuvent pas avoir le focus simultanément.
+	const contexts = [shortcutContext(a), shortcutContext(b)];
+	if (contexts.includes('track') && contexts.includes('bin')) return false;
 	const other = activeModes(b);
 	return activeModes(a).some((mode) => other.includes(mode));
 }

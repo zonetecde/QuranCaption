@@ -1241,9 +1241,27 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	markers.push({ time: 250, name: 'Manual' });
 	state.timeline.cursorPosition = 0;
 	snap.focus();
+	await userEvent.keyboard('{ArrowRight}');
+	expect(state.timeline.cursorPosition).toBe(2000);
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(state.timeline.cursorPosition).toBe(1);
+	state.timeline.cursorPosition = 0;
 	await userEvent.keyboard('s');
 	expect(container.querySelector('.subtitle-start')).toBeTruthy();
 	expect(container.querySelector('.welcome')).toBeNull();
+	snap.focus();
+	await userEvent.keyboard('{ArrowUp}');
+	await expect.poll(() => state.subtitlesEditor.endWordIndex).toBe(1);
+	await userEvent.keyboard('{ArrowDown}');
+	await expect.poll(() => state.subtitlesEditor.endWordIndex).toBe(0);
+	const space = new KeyboardEvent('keydown', {
+		key: ' ',
+		code: 'Space',
+		bubbles: true,
+		cancelable: true
+	});
+	snap.dispatchEvent(space);
+	expect(space.defaultPrevented).toBe(true);
 	await userEvent.keyboard('{Escape}');
 	expect(container.querySelector('.subtitle-start')).toBeNull();
 	state.timeline.cursorPosition = 250;
@@ -1291,6 +1309,11 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 		'[data-kind="Subtitle"] .track-left-part .title'
 	)!;
 	const clip = container.querySelector<HTMLElement>('[data-subtitle-id]')!;
+	await userEvent.click(header);
+	header.blur();
+	state.timeline.cursorPosition = 1500;
+	await userEvent.keyboard('{ArrowUp}');
+	expect(state.timeline.cursorPosition).toBe(1500);
 	await userEvent.click(clip);
 	header.focus();
 	await userEvent.keyboard('{Control>}c{/Control}');

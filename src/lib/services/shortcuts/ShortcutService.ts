@@ -1,5 +1,5 @@
 import { desktopShortcuts } from '$lib/platform/capabilities';
-import { captureKey } from './shortcutKeys';
+import { captureKey, shortcutPriority } from './shortcutKeys';
 
 interface Shortcut {
 	key: { keys: string[]; readonly id?: string };
@@ -92,7 +92,9 @@ class ShortcutService {
 			)
 				continue;
 			const priority =
-				typeof binding.priority === 'function' ? binding.priority(event) : (binding.priority ?? 0);
+				typeof binding.priority === 'function'
+					? binding.priority(event)
+					: (binding.priority ?? shortcutPriority(binding.key.id ?? ''));
 			// À priorité égale, l’identifiant stable prime sur l’ordre de montage des composants.
 			const id = binding.key.id;
 			const current = winner?.key.id;

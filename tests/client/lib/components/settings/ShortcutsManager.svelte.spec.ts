@@ -101,37 +101,43 @@ test('asks before assigning a conflicting key and identifies both commands', asy
 	expect(Settings.save).toHaveBeenCalledTimes(1);
 });
 
-test('warns when assigning the preview shortcut to a video command', async () => {
+test('allows a video command to override a general preview shortcut', async () => {
 	const ui = render(ShortcutsManager);
 	const row = ui.getByRole('row').filter({ hasText: actionLabel('ADD_TRANSITION') });
 	await row.getByRole('button', { name: formatKey('ctrl+t'), exact: true }).click();
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space' }));
-	await expect.element(ui.getByRole('dialog')).toHaveTextContent(actionLabel('PLAY_PAUSE'));
+	await expect
+		.poll(() => globalState.settings!.shortcuts.MONTAGE.ADD_TRANSITION.keys)
+		.toEqual(['space']);
+	expect(ui.container.querySelector('[role="dialog"]')).toBeNull();
 });
 
-test.each([false, true])('breaks equal priorities by action ID (reverse %s)', (reverse) => {
-	const { MONTAGE, VIDEO_PREVIEW } = globalState.settings!.shortcuts;
-	MONTAGE.ADD_TRANSITION.keys = ['space'];
-	const transition = vi.fn(),
-		playback = vi.fn();
-	let video = true;
-	const bindings = [
-		{ key: MONTAGE.ADD_TRANSITION, enabled: () => video, onKeyDown: transition },
-		{ key: VIDEO_PREVIEW.PLAY_PAUSE, priority: () => 0, onKeyDown: playback }
-	];
-	const dispose = ShortcutService.registerShortcuts(reverse ? bindings.reverse() : bindings);
-	try {
-		const press = new KeyboardEvent('keydown', { key: ' ', code: 'Space' });
-		window.dispatchEvent(press);
-		expect(transition).toHaveBeenCalledTimes(1);
-		expect(playback).not.toHaveBeenCalled();
-		video = false;
-		window.dispatchEvent(press);
-		expect(playback).toHaveBeenCalledTimes(1);
-	} finally {
-		dispose();
+test.each([false, true])(
+	'prefers the active video command over playback (reverse %s)',
+	(reverse) => {
+		const { MONTAGE, VIDEO_PREVIEW } = globalState.settings!.shortcuts;
+		MONTAGE.ADD_TRANSITION.keys = ['space'];
+		const transition = vi.fn(),
+			playback = vi.fn();
+		let video = true;
+		const bindings = [
+			{ key: MONTAGE.ADD_TRANSITION, enabled: () => video, onKeyDown: transition },
+			{ key: VIDEO_PREVIEW.PLAY_PAUSE, priority: () => 0, onKeyDown: playback }
+		];
+		const dispose = ShortcutService.registerShortcuts(reverse ? bindings.reverse() : bindings);
+		try {
+			const press = new KeyboardEvent('keydown', { key: ' ', code: 'Space' });
+			window.dispatchEvent(press);
+			expect(transition).toHaveBeenCalledTimes(1);
+			expect(playback).not.toHaveBeenCalled();
+			video = false;
+			window.dispatchEvent(press);
+			expect(playback).toHaveBeenCalledTimes(1);
+		} finally {
+			dispose();
+		}
 	}
-});
+);
 
 test('does not dispatch indistinguishable registrations until one is removed', () => {
 	const key = globalState.settings!.shortcuts.VIDEO_PREVIEW.PLAY_PAUSE;
@@ -175,7 +181,7 @@ test('records Escape inside a modal without running its shortcut', async () => {
 			.dispatchEvent(
 				new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
 			);
-		await ui.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
+		expect(ui.container.querySelector('[role="dialog"]')).toBeNull();
 		await expect
 			.poll(() => globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_FORWARD.keys)
 			.toContain('escape');

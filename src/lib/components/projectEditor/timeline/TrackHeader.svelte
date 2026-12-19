@@ -198,9 +198,11 @@
 	$effect(() => {
 		if (!desktopShortcuts || !keys) return;
 		const trackFocus = {
-			priority: 40,
 			enabled: (event: KeyboardEvent) =>
-				event.target instanceof Node && header.contains(event.target)
+				selected ||
+				(event.target instanceof Node &&
+					header.contains(event.target) &&
+					!header.closest('[data-selected-lane]:not([data-selected-lane=""])'))
 		};
 		return ShortcutService.registerShortcuts([
 			{ ...trackFocus, key: keys.RENAME_TRACK, onKeyDown: rename },

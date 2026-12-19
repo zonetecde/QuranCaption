@@ -195,6 +195,26 @@ it('applies remapped timeline keys immediately and prioritizes focused track com
 	expect(snap.ariaPressed).not.toBe(initial);
 });
 
+it('moves a selected track both ways after the header loses DOM focus', async () => {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const tracks = project.content.timeline.tracks;
+	tracks.push(new AssetTrack(TrackType.Audio));
+	const before = tracks.map((track) => track.id);
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	const header = container.querySelector<HTMLButtonElement>('[data-kind="Audio"] .title')!;
+	header.click();
+	await tick();
+	expect(header.ariaPressed).toBe('true');
+	await userEvent.keyboard('{ArrowDown}');
+	expect(tracks[1].id).toBe(before.at(-1));
+	await userEvent.keyboard('{ArrowUp}');
+	expect(tracks.map((track) => track.id)).toEqual(before);
+});
+
 it('uses only the configured wheel modifiers for zoom', () => {
 	globalState.settings = new Settings();
 	const view = globalState.getTimelineState;

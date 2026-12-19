@@ -35,7 +35,14 @@
 
 {#if family >= 3 && (!scope.styles || scope.styles.target === scope.layer) && supportsAnimation(scope, family)}
 	<details bind:open class="mt-3 border-t border-color">
-		<summary class="py-2 text-xs font-medium cursor-pointer">{$labels.animation()}</summary>
+		<summary
+			class="flex min-h-[46px] cursor-pointer list-none items-center gap-1.5 text-sm font-semibold hover:text-accent"
+		>
+			<span class="material-icons-outlined text-accent text-[18px]!" aria-hidden="true"
+				>{open ? 'expand_more' : 'chevron_right'}</span
+			>
+			{$labels.animation()}
+		</summary>
 		{#if open}
 			<div class="grid grid-cols-3 gap-1 my-2">
 				<AnimationCard {scope} {family} variant="cut" {hover} quick />

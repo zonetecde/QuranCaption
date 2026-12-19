@@ -7,6 +7,7 @@ import SpeakersManager from '$lib/classes/project/Speaker';
 import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import {
+	type ClipWithTranslation,
 	type CustomClip,
 	CustomTextClip,
 	type PredefinedSubtitleClip,
@@ -15,7 +16,8 @@ import {
 import type { Style } from '$lib/classes/styles/Style.svelte';
 import type { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import type { Project } from '$lib/classes/project/Project';
-import type { Layer } from './nativeCaptions';
+import { getInlineStyleFlagsForWordIndex } from '$lib/classes/translations/Translation.svelte';
+import type { Layer, Run } from './nativeCaptions';
 import type { StyleKeyframe, StyleName } from '$lib/classes/styles/types';
 import { Quran } from '$lib/classes/quran/Quran';
 import RecitersManager from '$lib/classes/quran/Reciter';
@@ -98,10 +100,52 @@ function composite(
 }
 
 /**
+ * @param {ClipWithTranslation} clip Occurrence du numéro. @param {string} layer Calque.
+ * @param {string} part Portion du discours ou chaîne vide pour une récitation.
+ * @param {boolean} [edit] Inclure la cible de sélection.
+ * @returns {Partial<Run>} Style et identité du numéro, indépendants du texte aligné.
+ */
+export function verseNumberRun(
+	clip: ClipWithTranslation,
+	layer: string,
+	part: string,
+	edit?: boolean
+): Partial<Run> {
+	const run = clip.verseNumberStyles[layer]?.[part];
+	return {
+		verse: layer !== 'verse-number',
+		edit: edit ? JSON.stringify([clip.id, layer, part, 0, true]) : undefined,
+		...(run && getInlineStyleFlagsForWordIndex([run], 0))
+	};
+}
+
+/**
+ * @param {NonNullable<ReturnType<typeof verseRange>>} number Occurrence du numéro superposé.
+ * @param {VerseRange} range Étendue de la vidéo. @param {string} format Modèle du numéro.
+ * @param {boolean} [edit] Inclure la cible de sélection. @returns {Run} Numéro formaté et stylé.
+ */
+export function numberOverlayRun(
+	number: NonNullable<ReturnType<typeof verseRange>>,
+	range: VerseRange,
+	format: string,
+	edit?: boolean
+): Run {
+	const bounds = range.getRangeForSurah(number.surah);
+	const text = resolveQuranTextTags(format, {
+		number: number.verse,
+		verse: number.verse,
+		surah: number.surah,
+		minRange: bounds.verseStart,
+		maxRange: bounds.verseEnd
+	});
+	return { text, ...verseNumberRun(number.first, 'verse-number', '', edit) };
+}
+
+/**
  * Regroupe les parties contiguës du même verset.
  * @param {Project} project Projet affiché.
  * @param {number} time Temps absolu en millisecondes.
- * @returns {{surah:number,verse:number|string,ranges:number[][]} | undefined} Numéro et plage du fondu.
+ * @returns {{surah:number,verse:number|string,ranges:number[][],first:SubtitleClip} | undefined} Numéro et plage du fondu.
  */
 export function verseRange(project: Project, time: number) {
 	const track = project.content.timeline.getSubtitleTrack();
@@ -110,6 +154,7 @@ export function verseRange(project: Project, time: number) {
 	if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return;
 	const verse = getDisplayedVerseNumber(anchor, time, project.content.videoStyle);
 	if (verse === '') return;
+	let first = anchor;
 	const pivot = getClipIndexById(track, anchor.id);
 	const ranges = [[anchor.startTime, anchor.endTime]];
 	for (const direction of [-1, 1]) {
@@ -131,11 +176,14 @@ export function verseRange(project: Project, time: number) {
 			)
 				break;
 			if (direction > 0) ranges[0][1] = candidate.endTime;
-			else ranges[0][0] = candidate.startTime;
+			else {
+				first = candidate;
+				ranges[0][0] = candidate.startTime;
+			}
 		}
 	}
 	if (time >= ranges[0][1]) return;
-	return { surah: anchor.surah, verse, ranges };
+	return { surah: anchor.surah, verse, ranges, first };
 }
 
 /** @param {Project} project Projet affiché. @param {string} id Décor animé.
@@ -381,15 +429,7 @@ export function nativeDecorations(
 			: undefined;
 	if (number) {
 		const id = 'verse-number';
-		const bounds = source.bounds.getRangeForSurah(number.surah);
 		const format = String(value('verse-number-format'));
-		const text = resolveQuranTextTags(format, {
-			number: number.verse,
-			verse: number.verse,
-			surah: number.surah,
-			minRange: bounds.verseStart,
-			maxRange: bounds.verseEnd
-		});
 		const label = composite(source, global.findStyle('verse-number-text-style'), time);
 		for (const axis of ['horizontal-position', 'vertical-position'] as const)
 			source.curve(label, global.findStyle(`verse-number-${axis}`), undefined, axis);
@@ -397,7 +437,7 @@ export function nativeDecorations(
 		rows.push({
 			id,
 			z: source.z(id),
-			runs: [{ text }],
+			runs: [numberOverlayRun(number, source.bounds, format, source.editWords)],
 			ranges: number.ranges,
 			curves,
 			styles: {

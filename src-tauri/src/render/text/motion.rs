@@ -304,7 +304,11 @@ impl State<'_> {
     /// Un mot traduit peut suivre plusieurs intervalles ou n'en avoir aucun.
     pub(super) fn reading(&self, run: &Run) -> Reading {
         let mut r = Reading::default();
-        if run.verse {
+        if run.verse
+            && !self
+                .animations(11)
+                .any(|a| a.variant == 2 && self.word_look(a).apply_to_verse_number)
+        {
             return r;
         }
         for &i in &run.words {

@@ -50,6 +50,7 @@ export default {
 		offset: 'Posisi vertikal',
 		keep: 'Pertahankan pada kata sebelumnya',
 		instant: 'Langsung selebar kata',
+		applyToVerseNumber: 'Terapkan juga pada nomor ayat',
 		verse: 'Selalu tampilkan nomor ayat',
 		tint: 'Warnai juga teks',
 		tail: 'Mulai memudar setelah kata',

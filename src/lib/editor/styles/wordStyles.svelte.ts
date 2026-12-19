@@ -121,12 +121,38 @@ export function wordParts(project: Project, clip: Clip, layer: string) {
 	return [];
 }
 
+/**
+ * @param {Project} project Projet ouvert. @param {Clip} clip Occurrence.
+ * @param {string} layer Calque. @param {string} part Portion du texte.
+ * @param {boolean} verse Numéro indépendant des indices des mots.
+ * @returns {object | undefined} Plage modifiable et nombre d’unités.
+ */
+function wordTarget(project: Project, clip: Clip, layer: string, part: string, verse: boolean) {
+	if (verse && clip instanceof ClipWithTranslation) {
+		const run = clip.verseNumberStyles[layer]?.[part];
+		return {
+			count: 1,
+			runs: run ? [run] : [],
+			/** @param {Run[]} runs Style du numéro. @returns {void} */
+			write: (runs: Run[]) => {
+				if (runs.length) {
+					clip.verseNumberStyles[layer] ??= {};
+					clip.verseNumberStyles[layer][part] = runs[0];
+				} else if (clip.verseNumberStyles[layer]) delete clip.verseNumberStyles[layer][part];
+			}
+		};
+	}
+	const target = wordParts(project, clip, layer).find((p) => p.id === part);
+	return target && { ...target, count: target.words.length };
+}
+
 /** @param {Project} project Document. @param {string} key Identifiant natif. @returns {Flags|undefined} Style courant après les éventuelles annulations. */
 export function readWord(project: Project, key: string): Flags | undefined {
-	const [id, layer, part, index] = JSON.parse(key);
+	const [id, layer, part, index, verse] = JSON.parse(key);
 	const clip = project.content.timeline.getSubtitleTrack().getClipById(id);
-	const target = clip && wordParts(project, clip, layer).find((p) => p.id === part);
-	if (target?.words[index]) return getInlineStyleFlagsForWordIndex(target.runs, index);
+	const target = clip && wordTarget(project, clip, layer, part, verse);
+	if (target && index >= 0 && index < target.count)
+		return getInlineStyleFlagsForWordIndex(target.runs, index);
 }
 
 /** @param {Project} project Document. @param {string[]} keys Mots parcourus.
@@ -140,19 +166,19 @@ export function paintWords(
 ): void {
 	const groups = new Map<string, Set<number>>();
 	for (const key of keys) {
-		const [id, layer, part, index] = JSON.parse(key);
-		const group = JSON.stringify([id, layer, part]);
+		const [id, layer, part, index, verse] = JSON.parse(key);
+		const group = JSON.stringify([id, layer, part, verse]);
 		if (!groups.has(group)) groups.set(group, new Set());
 		groups.get(group)!.add(index);
 	}
 	getProjectSession(project).history.track('style words', () => {
 		for (const [key, indices] of groups) {
-			const [id, layer, part] = JSON.parse(key);
+			const [id, layer, part, verse] = JSON.parse(key);
 			const clip = project.content.timeline.getSubtitleTrack().getClipById(id);
 			if (!clip || wordsLocked(project, layer)) continue;
-			const target = wordParts(project, clip, layer).find((p) => p.id === part);
+			const target = wordTarget(project, clip, layer, part, verse);
 			if (!target) continue;
-			const runs = target.words.map((_, i) => {
+			const runs = Array.from({ length: target.count }, (_, i) => {
 				let flags = getInlineStyleFlagsForWordIndex(target.runs, i);
 				if (indices.has(i)) {
 					flags =
@@ -171,7 +197,7 @@ export function paintWords(
 				}
 				return { ...flags, startWordIndex: i, endWordIndex: i };
 			});
-			target.write(normalizeTranslationInlineStyleRuns(runs, target.words.length));
+			target.write(normalizeTranslationInlineStyleRuns(runs, target.count));
 		}
 	});
 }
@@ -199,6 +225,8 @@ export function resetWords(project: Project): void {
 	getProjectSession(project).history.track('reset word styles', () => {
 		for (const clip of track.clips) {
 			if (!(clip instanceof ClipWithTranslation)) continue;
+			for (const layer of Object.keys(clip.verseNumberStyles))
+				if (!wordsLocked(project, layer)) delete clip.verseNumberStyles[layer];
 			for (const [id, tr] of Object.entries(clip.translations)) {
 				if (
 					!wordsLocked(project, id) &&

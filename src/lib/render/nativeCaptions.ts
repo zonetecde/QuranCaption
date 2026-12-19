@@ -40,7 +40,14 @@ import {
 	getMergedClipsWithoutWordOverlap,
 	hasSharedMergedTranslation
 } from './visualMergeOverlayUtils';
-import { nativeDecorations, projectAnimation, type SceneSource } from './nativeDecorations';
+import {
+	nativeDecorations,
+	projectAnimation,
+	type SceneSource,
+	verseNumberRun,
+	verseRange,
+	numberOverlayRun
+} from './nativeDecorations';
 
 type CaptionSource = SceneSource & {
 	merges: Map<string, { group: VisualMergeGroup<TimedSubtitle>; row: Layer }>;
@@ -138,7 +145,7 @@ function family(clip: Subtitle, row: Layer): string {
  * @returns {void} Segments avec temps absolus en ms.
  */
 function content(
-	sourceRevision: SceneSource,
+	sourceRevision: Pick<SceneSource, 'project' | 'subtitles' | 'editWords'>,
 	row: Layer,
 	clips: Subtitle[],
 	time: number,
@@ -153,6 +160,7 @@ function content(
 		isWordByWordVisualEnabled((k) => s[k] as string | boolean | number) &&
 		clips.every((c) => c instanceof SubtitleClip && c.alignmentMetadata?.words.length);
 	const times: number[][] = [];
+	let pendingNumber: Run | undefined;
 	const brackets =
 		arabic && s['show-decorative-brackets']
 			? getDecorativeBracketGlyphs(String(s['decorative-brackets-font-family']))
@@ -194,7 +202,6 @@ function content(
 		const originS =
 			clips.length > 1 || !source ? timelineMsToSeconds(c.startTime) : source.timeFrom;
 		const words = source?.words ?? [];
-		const base = times.length;
 		if (arabic) {
 			const parts = c.getArabicRenderParts('preview', time, arabicStyles);
 			const visible = parts.words ?? parts.text.split(/\s+/).filter(Boolean);
@@ -246,9 +253,9 @@ function content(
 			if (parts.suffix)
 				runs.push({
 					text: s['verse-number-new-line'] ? '\n' + parts.suffix.trimStart() : parts.suffix,
-					verse: true,
+					...verseNumberRun(c, id, '', sourceRevision.editWords),
 					font: parts.suffixFontFamily ?? font,
-					words: times.length > base ? [times.length - 1] : []
+					words: visible.length ? runs.at(-1)?.words : undefined
 				});
 		} else {
 			const tr = c.translations[id];
@@ -261,7 +268,6 @@ function content(
 				continue;
 			}
 			const { prefix, suffix } = verse?.getFormattedTextParts(id, c, time, videoStyle) ?? {};
-			if (prefix) runs.push({ text: prefix, verse: true });
 			const full = original instanceof SubtitleClip ? original.translations[id] : undefined;
 			const offset =
 				verse && full instanceof VerseTranslation ? verse.startWordIndex - full.startWordIndex : 0;
@@ -275,6 +281,23 @@ function content(
 				if (!w) continue;
 				links.set(i, times.length);
 				times.push([wordTimeMs(originS, w.start), wordTimeMs(originS, w.end)]);
+			}
+			// Dans une fusion, le préfixe et le dernier mot peuvent appartenir à deux clips.
+			const previous = clips[index - 1];
+			if (
+				pendingNumber &&
+				(!(previous instanceof SubtitleClip) ||
+					!continuesVerse(previous, c, c.startTime - previous.endTime))
+			)
+				pendingNumber = undefined;
+			const label = prefix || suffix;
+			if (label) {
+				pendingNumber = { ...verseNumberRun(c, id, '', sourceRevision.editWords), text: label };
+				if (prefix) runs.push(pendingNumber);
+			}
+			if (pendingNumber && c.isLastWordsOfVerse) {
+				const last = links.get(c.endWordIndex - c.startWordIndex);
+				if (last !== undefined) pendingNumber.words = [last];
 			}
 			for (const token of tokenizeTranslationText(tr.text)) {
 				const i = token.wordIndex;
@@ -295,11 +318,59 @@ function content(
 						.map((r) => links.get(r.arabicWordIndex)!)
 				});
 			}
-			if (suffix) runs.push({ text: suffix, verse: true });
+			if (pendingNumber && suffix) runs.push(pendingNumber);
+			if (c.isLastWordsOfVerse) pendingNumber = undefined;
 		}
 	}
 	if (brackets) runs.push({ text: brackets.opening, font: 'QPC2BSML' });
 	if (times.length) row.times = times;
+}
+
+/**
+ * @param {Project} project Projet ouvert. @param {Subtitle | SpeechClip} clip Occurrence listée.
+ * @param {string} id Calque. @param {ReturnType<typeof speechReferences>} [references] Citations de la piste.
+ * @returns {Run[]} Texte et cibles de l’aperçu au début du clip, sans calcul de géométrie.
+ */
+export function listCaptionRuns(
+	project: Project,
+	clip: Subtitle | SpeechClip,
+	id: string,
+	references?: ReturnType<typeof speechReferences>
+): Run[] {
+	const { videoStyle, timeline } = project.content;
+	if (id === 'verse-number') {
+		if (!(clip instanceof SubtitleClip)) return [];
+		const global = videoStyle.getStylesOfTarget('global');
+		if (!global.getEffectiveVisibilityOpacity('show-verse-number', undefined, clip.startTime))
+			return [];
+		const number = verseRange(project, clip.startTime);
+		if (!number || number.first !== clip) return [];
+		const format = String(
+			global.getEffectiveValue('verse-number-format', undefined, clip.startTime)
+		);
+		return [numberOverlayRun(number, project.detail.verseRange, format, true)];
+	}
+	if (!videoStyle.doesTargetStyleExist(id)) return [];
+	const target = videoStyle.getStylesOfTarget(id);
+	const time = clip.startTime;
+	const row: Layer = { id, styles: {}, z: 0, runs: [] };
+	for (const key of [
+		'font-family',
+		'mushaf-style',
+		'riwayah',
+		'verse-number-new-line',
+		'show-decorative-brackets',
+		'decorative-brackets-font-family',
+		'salawat-as-symbol',
+		'basmala-style',
+		'istiadha-style'
+	] as const)
+		row.styles[key] = target.getEffectiveValue(key, clip.id, time);
+	const source = { project, subtitles: timeline.getSubtitleTrack(), editWords: true };
+	if (clip instanceof SpeechClip)
+		speechContent(source, row, [clip], references ?? speechReferences([clip]), time);
+	else content(source, row, [clip], time);
+	return row.runs;
 }
 
 /** Lit les déclarations simples avec le même service que les contrôles V3.

@@ -673,6 +673,16 @@ it('edits word appearance, fades and capsule movement without changing word sync
 			get(animationLabels).word()
 		);
 		const fields = panel.querySelector<HTMLElement>('.word-fields')!;
+		const verse = Array.from(fields.querySelectorAll('label'))
+			.find((label) => label.textContent?.includes('Also apply to verse number'))
+			?.querySelector('input');
+		if (variant === 6) expect(verse).toBeUndefined();
+		else {
+			expect(verse?.checked).toBe(false);
+			verse!.click();
+			await tick();
+			expect(getAnimation(scope, 11)?.appearance?.applyToVerseNumber).toBe(true);
+		}
 		const sliders = fields.querySelectorAll<HTMLInputElement>('input[type=range]');
 		const numbers = fields.querySelectorAll<HTMLInputElement>('input[type=number]');
 		expect(sliders).toHaveLength(numbers.length);
@@ -2286,6 +2296,7 @@ it('paints across subtitle rows without seeking and erases only the selected wor
 	expect(timeline.getBoundingClientRect().top).toBe(timelineTop);
 	await userEvent.click(tools[5]);
 	expect(tools[0].getBoundingClientRect().top).toBe(left.top);
+	project.content.videoStyle.getStylesOfTarget('arabic').setStyle('show-verse-number', true);
 	await userEvent.click(tools[4]);
 	await tick();
 	const rows = container.querySelectorAll('[data-word-list] article');
@@ -2296,6 +2307,10 @@ it('paints across subtitle rows without seeking and erases only the selected wor
 	const next = rows[1].querySelector<HTMLButtonElement>('[data-word]')!;
 	const key = next.dataset.word!;
 	await userEvent.click(tools[0]);
+	const number = rows[0].querySelector<HTMLButtonElement>('.arabic [data-word]:last-of-type')!;
+	expect(JSON.parse(number.dataset.word!)[4]).toBe(true);
+	await userEvent.click(number);
+	expect(wordEditor(project).selected).toEqual([number.dataset.word]);
 	await userEvent.click(first);
 	expect(first.getAttribute('aria-pressed')).toBe('true');
 	await userEvent.click(first);

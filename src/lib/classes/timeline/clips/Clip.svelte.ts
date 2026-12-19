@@ -179,6 +179,8 @@ export class ClipWithTranslation<
 	set text(value: string) {
 		this.#text = value;
 	}
+	// Les numéros ne font pas partie des mots alignés. Une occurrence par calque et portion.
+	verseNumberStyles = $state<Record<string, Record<string, TranslationInlineStyleRun>>>({});
 	arabicInlineStyleRuns: TranslationInlineStyleRun[] = $state([]);
 	needsLongReview: boolean = $state(false); // Vrai si le segment a été marqué comme trop long.
 	needsWbwTimestampReview: boolean = $state(false); // Vrai si le segment n'a pas de timestamps WBW.
@@ -863,6 +865,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 			)
 		);
 
+		clonedClip.verseNumberStyles = $state.snapshot(this.verseNumberStyles);
 		clonedClip.arabicInlineStyleRuns = JSON.parse(JSON.stringify(this.arabicInlineStyleRuns ?? []));
 		clonedClip.needsLongReview = this.needsLongReview;
 		clonedClip.needsWbwTimestampReview = this.needsWbwTimestampReview;

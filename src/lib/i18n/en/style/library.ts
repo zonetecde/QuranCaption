@@ -47,6 +47,7 @@ export default {
 		offset: 'Vertical position',
 		keep: 'Keep on past words',
 		instant: 'Full width immediately',
+		applyToVerseNumber: 'Also apply to verse number',
 		verse: 'Always show verse number',
 		tint: 'Tint text too',
 		tail: 'Start fade-out after the word',

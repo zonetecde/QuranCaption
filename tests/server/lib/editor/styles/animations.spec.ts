@@ -11,7 +11,8 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
-import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { listCaptionRuns, nativeCaptions } from '$lib/render/nativeCaptions';
+import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
 import { beforeAll, expect, it } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
@@ -457,6 +458,68 @@ it('imports former word effects once, including clip overrides and preset settin
 	expect(readStyles(data, true)[0].getEffectiveValue('animation-11')).toBe(JSON.stringify(base));
 	styles.setStyle('animation-11', '');
 	expect(readStyles(saveStyles([styles]))[0].getEffectiveValue('animation-11')).toBe('');
+});
+
+it('styles each displayed number separately and shares the final word timing without adding a word', () => {
+	const { project } = target();
+	const { timeline, videoStyle, projectTranslation } = project.content;
+	const clip = timeline.getRecitationTrack().clips.find((c) => c instanceof SubtitleClip)!;
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	const arabic = videoStyle.getStylesOfTarget('arabic');
+	const translation = videoStyle.getStylesOfTarget(edition);
+	arabic.setStyle('font-family', 'Hafs');
+	arabic.setStyle('mushaf-style', 'Uthmani');
+	arabic.setStyle('verse-number-new-line', true);
+	translation.setStyle('verse-number-format', '[<number>] ');
+	translation.setStyle('verse-number-position', 'before');
+	for (const styles of [arabic, translation]) {
+		styles.setStyle('show-verse-number', true);
+		styles.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
+	}
+	videoStyle.getStylesOfTarget('global').setStyle('show-verse-number', true);
+	const overlay = listCaptionRuns(project, clip, 'verse-number')[0];
+	paintWords(project, [overlay.edit!], { italic: true });
+	const source = listCaptionRuns(project, clip, 'arabic');
+	const number = source.find((run) => run.verse)!;
+	expect(number.text).toBe('\n١');
+	const prefix = listCaptionRuns(project, clip, edition)[0];
+	expect(prefix.text).toBe('[1] ');
+	paintWords(project, [number.edit!], { color: '#123456' });
+	paintWords(project, [prefix.edit!], { color: '#654321' });
+	expect(readWord(project, source.find((run) => run.edit && !run.verse)!.edit!)?.color).not.toBe(
+		'#123456'
+	);
+	translation.setStyle('verse-number-position', 'after');
+	expect(listCaptionRuns(project, clip, edition).at(-1)?.edit).toBe(prefix.edit);
+	const loaded = decodeProject(encodeProject(project));
+	const frame = nativeCaptions(loaded, 30, [1000, 1100], undefined, undefined, true)[0];
+	expect(frame.rows.find((row) => row.id === 'verse-number')?.runs[0]).toMatchObject({
+		edit: overlay.edit,
+		italic: true
+	});
+	for (const [layer, key, color] of [
+		['arabic', number.edit!, '#123456'],
+		[edition, prefix.edit!, '#654321']
+	]) {
+		const row = frame.rows.find((row) => row.id === layer)!;
+		expect(row.times).toHaveLength(4);
+		expect(row.runs.find((run) => run.verse)).toMatchObject({ edit: key, color, words: [3] });
+		expect(readWord(loaded, key)?.color).toBe(color);
+	}
+	translation.setStyle('verse-number-position', 'before');
+	clip.isLastWordsOfVerse = false;
+	const partial = nativeCaptions(project, 30, [1000, 1100])[0].rows.find(
+		(row) => row.id === edition
+	)!;
+	expect(partial.runs[0].verse).toBe(true);
+	expect(partial.runs[0].words).toBeUndefined();
+	clip.isLastWordsOfVerse = true;
+	resetWords(project);
+	expect(readWord(project, number.edit!)?.color).toBeNull();
+	getProjectSession(project).history.undo();
+	expect(readWord(project, number.edit!)?.color).toBe('#123456');
+	arabic.setStyle('show-verse-number', false);
+	expect(listCaptionRuns(project, clip, 'arabic').some((run) => run.verse)).toBe(false);
 });
 
 it('keeps individual formatting independent from word timing, locking, clearing animations and undo', () => {

@@ -69,7 +69,9 @@ impl Cache {
         s: &State<'_>,
         width: f32,
     ) -> Result<Arc<Layout>, String> {
-        let only = s.animations(11).any(|a| a.variant == 13);
+        let isolated = s.animations(11).find(|a| a.variant == 13);
+        let only = isolated.is_some();
+        let include_verse = isolated.is_some_and(|a| s.word_look(a).apply_to_verse_number);
         let varying = only || s.animations(11).any(|a| a.variant == 11);
         let reveal = if varying {
             s.r.runs
@@ -98,6 +100,7 @@ impl Cache {
             factor.to_bits(),
             reveal,
             only,
+            include_verse,
             if varying { s.active + 1 } else { 0 },
             s.r.id == "arabic",
         ));
@@ -118,7 +121,7 @@ impl Cache {
         let mut has_break = false;
         for (i, r) in s.r.runs.iter().enumerate() {
             let ornament = s.on("show-decorative-brackets") && (i == 0 || i + 1 == s.r.runs.len());
-            if only && !ornament && !r.words.contains(&s.active) {
+            if only && !ornament && (!r.words.contains(&s.active) || (r.verse && !include_verse)) {
                 if r.text.chars().all(char::is_whitespace) {
                     space = true;
                 }

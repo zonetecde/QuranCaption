@@ -326,11 +326,17 @@ impl PaintRow<'_, '_> {
             if let Some(&a) = wbw.iter().find(|a| a.variant == 3) {
                 let look = s.word_look(a);
                 let h = l.size + 2. * look.padding_y.unwrap_or(l.size * 0.1);
-                if let Some([left, y, w]) = s.marker(
-                    line,
-                    look.padding_x.unwrap_or(l.size * 0.12),
-                    Some((&l.lines, a.move_duration)),
-                ) {
+                let pad = look.padding_x.unwrap_or(l.size * 0.12);
+                let marker = s.marker(line, pad, Some((&l.lines, a.move_duration)));
+                // Une capsule séparée évite de couvrir toute la traduction si le numéro la précède.
+                let numbers = line.words.iter().filter_map(|word| {
+                    let run = &s.r.runs[word.index];
+                    (look.apply_to_verse_number
+                        && run.verse
+                        && current.is_some_and(|i| run.words.contains(&i)))
+                    .then_some([word.x - pad, line.y, word.width + 2. * pad])
+                });
+                for [left, y, w] in marker.into_iter().chain(numbers) {
                     self.rect(
                         out,
                         [left, y - h * 0.5 + look.offset.unwrap_or_default(), w, h],
@@ -357,9 +363,7 @@ impl PaintRow<'_, '_> {
                     let target = s.word_look(a).opacity.unwrap_or(35.) / 100.
                         * s.num("group-opacity", 1.)
                         * s.num("show-subtitles", 1.);
-                    if !r.verse {
-                        opacity += (target - base) * s.level(r, a);
-                    }
+                    opacity += (target - base) * s.level(r, a);
                 }
                 if let Some(a) = isolated {
                     opacity *=
@@ -407,7 +411,7 @@ impl PaintRow<'_, '_> {
 
                 if let Some(c) = &r.color {
                     if reveal > 0. {
-                        fill = mix(normal, color(c), reveal);
+                        fill = mix(fill, color(c), reveal);
                     }
                 }
                 let mut word_alpha = opacity
@@ -452,7 +456,7 @@ impl PaintRow<'_, '_> {
                 };
                 let center = [left + width * 0.5, line.y];
                 let mut fx = WordEffects {
-                    reading,
+                    reading: if r.verse { Default::default() } else { reading },
                     order: word.group as f32 / l.groups.saturating_sub(1).max(1) as f32,
                     width: l.width,
                     filter_sweep: None,
@@ -475,7 +479,6 @@ impl PaintRow<'_, '_> {
                 let mut tint = r.color.is_some() && reveal > 0.;
                 for &a in wbw.iter().filter(|a| {
                     !matches!(a.variant, 3 | 6 | 10 | 11 | 13)
-                        && !r.verse
                         && !r.words.is_empty()
                         && !s.r.times.is_empty()
                 }) {
@@ -554,7 +557,7 @@ impl PaintRow<'_, '_> {
                             let adjacent = |index: usize| {
                                 line.words.get(index).is_some_and(|other| {
                                     let run = &s.r.runs[other.index];
-                                    !run.verse && s.level(run, a) > 0.
+                                    s.level(run, a) > 0.
                                 })
                             };
                             let joined = [j > 0 && adjacent(j - 1), adjacent(j + 1)];

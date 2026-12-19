@@ -1,15 +1,16 @@
 <script lang="ts">
+	import LL from '$lib/i18n/i18n-svelte';
+	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { wordsLocked, wordGesture, wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import {
-		wordParts,
-		wordsLocked,
-		wordGesture,
-		wordEditor
-	} from '$lib/editor/styles/wordStyles.svelte';
-	import {
-		getInlineStyleCss,
-		getInlineStyleFlagsForWordIndex
+		EMPTY_INLINE_STYLE_FLAGS,
+		getInlineStyleCss
 	} from '$lib/classes/translations/Translation.svelte';
+	import { corpusRevision } from '$lib/classes/quran/Quran';
+	import QPC from '$lib/services/styles/FontProvider';
+	import { listCaptionRuns } from '$lib/render/nativeCaptions';
+	import { speechReferences } from '$lib/render/speechCaptions';
 	import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { wordLabels as copy } from './wordLabels';
@@ -29,9 +30,22 @@
 			)
 			.slice(0, count)
 	);
+	const references = $derived(
+		project.kind === 'speech'
+			? speechReferences(track.clips.filter((c): c is SpeechClip => c instanceof SpeechClip))
+			: undefined
+	);
+	/** @param {SubtitleClip | PredefinedSubtitleClip | SpeechClip} clip Occurrence.
+	 * @param {string} layer Calque. @returns {ReturnType<typeof listCaptionRuns>} Fragments avec leurs polices de page. */
+	function listWords(clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip, layer: string) {
+		const runs = listCaptionRuns(project, clip, layer, references);
+		for (const font of new Set(runs.map((run) => run.font))) if (font) QPC.loadEditorPages(font);
+		return runs;
+	}
 	const layers = $derived([
 		{ name: 'arabic', author: '' },
-		...project.content.projectTranslation.addedTranslationEditions
+		...project.content.projectTranslation.addedTranslationEditions,
+		{ name: 'verse-number', author: getStyleName('verse-number', $LL) }
 	]);
 	$effect(() => {
 		const speech = clips.filter((c) => c instanceof SpeechClip);
@@ -51,9 +65,9 @@
 			</header>
 			{#each layers as edition (edition.name)}
 				{@const locked = wordsLocked(project, edition.name)}
-				{#key revision}
-					{@const parts = wordParts(project, clip, edition.name)}
-					{#if parts.some((p) => p.words.length)}
+				{#key revision + $corpusRevision}
+					{@const runs = listWords(clip, edition.name)}
+					{#if runs.some((run) => run.edit)}
 						{#if edition.name !== 'arabic'}
 							<div class="text-xs text-secondary mt-2">{edition.author || edition.name}</div>
 						{/if}
@@ -62,10 +76,11 @@
 							dir={edition.name === 'arabic' && project.kind !== 'speech' ? 'rtl' : 'auto'}
 							class:arabic={edition.name === 'arabic'}
 						>
-							{#each parts as part (part.id)}
-								{#each part.words as word, index}
-									{@const key = JSON.stringify([clip.id, edition.name, part.id, index])}
-									{@const flags = getInlineStyleFlagsForWordIndex(part.runs, index)}
+							{#each runs as run}
+								{@const key = run.edit}
+								{#if run.text.startsWith('\n')}<span class="basis-full"></span>{/if}
+								{#if key}
+									{@const flags = { ...EMPTY_INLINE_STYLE_FLAGS, ...run }}
 									<button
 										type="button"
 										data-word={key}
@@ -75,10 +90,20 @@
 											if (e.detail === 0) wordGesture(project, [key], e.ctrlKey || e.metaKey);
 										}}
 									>
-										<span style={getInlineStyleCss(flags)}>{word}</span>
+										<span
+											style={getInlineStyleCss(flags)}
+											style:font-family={run.font ? run.font + ', Hafs' : undefined}
+											>{run.text}</span
+										>
 									</button>
 									{#if flags.lineBreak}<span class="basis-full"></span>{/if}
-								{/each}
+								{:else if run.text.trim()}
+									<span style:font-family={run.font ? run.font + ', Hafs' : undefined}
+										>{run.text}</span
+									>
+								{/if}
+								{#if run.text.endsWith('\n') && run.text.length > 1}<span class="basis-full"
+									></span>{/if}
 							{/each}
 						</div>
 					{/if}

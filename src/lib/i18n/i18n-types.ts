@@ -13276,6 +13276,10 @@ type RootTranslation = {
 			 */
 			instant: string;
 			/**
+			 * A​l​s​o​ ​a​p​p​l​y​ ​t​o​ ​v​e​r​s​e​ ​n​u​m​b​e​r
+			 */
+			applyToVerseNumber: string;
+			/**
 			 * A​l​w​a​y​s​ ​s​h​o​w​ ​v​e​r​s​e​ ​n​u​m​b​e​r
 			 */
 			verse: string;
@@ -28417,6 +28421,10 @@ export type TranslationFunctions = {
 			 * Full width immediately
 			 */
 			instant: () => LocalizedString;
+			/**
+			 * Also apply to verse number
+			 */
+			applyToVerseNumber: () => LocalizedString;
 			/**
 			 * Always show verse number
 			 */

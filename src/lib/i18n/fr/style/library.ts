@@ -51,6 +51,7 @@ export default {
 		offset: 'Position verticale',
 		keep: 'Conserver sur les mots lus',
 		instant: 'Largeur entière dès le début',
+		applyToVerseNumber: 'Appliquer aussi au numéro du verset',
 		verse: 'Toujours afficher le numéro du verset',
 		tint: 'Colorer aussi le texte',
 		tail: 'Démarrer le fondu de sortie après le mot',

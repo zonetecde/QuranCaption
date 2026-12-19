@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { wordEditor, wordGesture, wordsLocked } from '$lib/editor/styles/wordStyles.svelte';
 	import { chooseLayer, selectedLayer, runLayerAction } from './layers';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -435,13 +436,16 @@
 	{/if}
 	{#if editor?.active && project && shown}
 		{#each shown.words as [key, [x, y, w, h], [a, b, c, d, e, f]]}
+			{@const [, layer, , index, verse] = JSON.parse(key)}
 			<button
 				type="button"
 				class="native-word"
 				data-word={key}
-				aria-label={$LL.editor.wordStyles() + ' ' + (JSON.parse(key)[3] + 1)}
+				aria-label={verse
+					? getStyleName('verse-number', $LL)
+					: $LL.editor.wordStyles() + ' ' + (index + 1)}
 				aria-pressed={editor.selected.includes(key)}
-				disabled={wordsLocked(project, JSON.parse(key)[1])}
+				disabled={wordsLocked(project, layer)}
 				style:width={w + 'px'}
 				style:height={h + 'px'}
 				style:transform={'matrix(' +

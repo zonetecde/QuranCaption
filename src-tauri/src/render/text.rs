@@ -70,6 +70,7 @@ struct WordAppearance {
     tint: Option<bool>,
     instant: bool,
     verse: bool,
+    apply_to_verse_number: bool,
     tail: bool,
     css: Option<String>,
 }
@@ -508,7 +509,7 @@ impl<'a> State<'a> {
             return 1.;
         }
         self.animations(11)
-            .find(|a| a.variant == 11)
+            .find(|a| a.variant == 11 && (!run.verse || self.word_look(*a).apply_to_verse_number))
             .map_or(1., |a| self.level(run, a))
     }
 }
@@ -957,6 +958,29 @@ mod tests {
             let s = State::new(&row, t, 100.);
             assert_eq!(s.reveal(&row.runs[0]), visible);
             assert_eq!(s.level(&row.runs[0], s.animation(11).unwrap()), color);
+        }
+    }
+
+    /// Chaque effet décide séparément si le numéro suit le dernier mot.
+    #[test]
+    fn verse_effect_is_opt_in() {
+        let mut row: Row = serde_json::from_value(json!({
+            "ranges":[[0,3000]], "times":[[0,1000],[1000,2000]],
+            "runs":[{"words":[1]},{"words":[1],"verse":true}],
+            "styles":{"animation-11":r#"{"variant":0,"sync":"word","additional":[{"variant":4,"sync":"word","appearance":{"applyToVerseNumber":true}}]}"#}
+        })).unwrap();
+        row.prepare_motion(std::time::Instant::now(), &mut HashMap::new())
+            .unwrap();
+        for t in [500., 1500.] {
+            let state = State::new(&row, t, 100.);
+            let mut effects = state.animations(11);
+            assert_eq!(state.level(&row.runs[1], effects.next().unwrap()), 0.);
+            let lift = effects.next().unwrap();
+            assert_eq!(
+                state.level(&row.runs[1], lift),
+                state.level(&row.runs[0], lift)
+            );
+            assert_eq!(state.level(&row.runs[1], lift) > 0., t > 1000.);
         }
     }
 

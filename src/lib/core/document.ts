@@ -453,6 +453,14 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				)
 					throw new TypeError('Invalid overlay');
 			}
+			if (
+				clip.verseNumberStyles !== undefined &&
+				(!record(clip.verseNumberStyles) ||
+					Object.values(clip.verseNumberStyles).some(
+						(parts) => !record(parts) || !validStyles(Object.values(parts))
+					))
+			)
+				throw new TypeError('Invalid verse number styles');
 			if (clip.arabicInlineStyleRuns !== undefined && !validStyles(clip.arabicInlineStyleRuns))
 				throw new TypeError('Invalid word styles');
 			if (

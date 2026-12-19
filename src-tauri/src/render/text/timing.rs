@@ -330,6 +330,9 @@ impl State<'_> {
     }
     /// Une unité traduite alignée plusieurs fois conserve la plus forte activation.
     pub(super) fn level(&self, run: &super::Run, a: Sample) -> f32 {
+        if run.verse && !self.word_look(a).apply_to_verse_number {
+            return 0.;
+        }
         run.words
             .iter()
             .map(|&i| self.word_level(i, a))

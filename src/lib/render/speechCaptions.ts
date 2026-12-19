@@ -10,9 +10,12 @@ import { speechSeparator, type QuranTranscriptReference } from '$lib/core/speech
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 import { getDecorativeBracketGlyphs } from './decorativeBrackets';
 import type { Layer, Run, Values } from './nativeCaptions';
-import type { SceneSource } from './nativeDecorations';
+import { verseNumberRun, type SceneSource } from './nativeDecorations';
 import { collapseSalawatDisplaySegments } from './salawat';
 import { translatedParts, getTranscriptReferenceRenderParts } from './transcriptReferences';
+
+type SpeechSource = Pick<SceneSource, 'project' | 'editWords' | 'preview'> &
+	Partial<Pick<SceneSource, 'curve'>>;
 
 type SpeechReferences = {
 	first: Map<string, string>;
@@ -81,7 +84,7 @@ const inlineKeys = [
 
 /**
  * Résout une catégorie au temps de la scène, y compris les surcharges du clip.
- * @param {SceneSource} source Révision explicite.
+ * @param {SpeechSource} source Révision explicite.
  * @param {Layer} row Paragraphe original ou traduction.
  * @param {number} clipId Identifiant du sous-titre.
  * @param {number} time Temps absolu en millisecondes.
@@ -89,7 +92,7 @@ const inlineKeys = [
  * @returns {{prefix:string,values:Values}} Clés pour le cache de rendu et valeurs courantes.
  */
 function inlineStyles(
-	source: SceneSource,
+	source: SpeechSource,
 	row: Layer,
 	clipId: number,
 	time: number,
@@ -110,7 +113,7 @@ function inlineStyles(
 		const preview = style && source.preview?.(style, clipId);
 		const value = preview ?? target.getEffectiveValue(key, clipId, time);
 		if (preview === undefined)
-			source.curve(row, style, target.getEffectiveKeyframes(key, clipId), prefix + key);
+			source.curve?.(row, style, target.getEffectiveKeyframes(key, clipId), prefix + key);
 		values[key] = value;
 		if (value !== undefined) row.styles[prefix + key] = value;
 	}
@@ -146,7 +149,7 @@ function translatedNumber(
 
 /**
  * Construit les fragments natifs et les correspondances temporelles de la parole.
- * @param {SceneSource} source Révision de la scène.
+ * @param {SpeechSource} source Révision de la scène.
  * @param {Layer} row Paragraphe à remplir.
  * @param {SpeechClip[]} clips Sous-titres du groupe visuel.
  * @param {SpeechReferences} refs Références de la piste.
@@ -154,7 +157,7 @@ function translatedNumber(
  * @returns {void} Fragments et timings prêts pour le moteur partagé.
  */
 export function speechContent(
-	source: SceneSource,
+	source: SpeechSource,
 	row: Layer,
 	clips: SpeechClip[],
 	refs: SpeechReferences,
@@ -264,16 +267,19 @@ export function speechContent(
 			if (number && before && fragment[0] && !fragment[0].text.trim()) runs.push(fragment.shift()!);
 			if (brackets && !refs.continuations.has(part.id + ':start'))
 				runs.push({ ...base, text: brackets.closing + ' ', font: 'QPC2BSML', words: first });
-			if (number && before) runs.push({ ...base, text: number, verse: true, words: first });
+			const verse =
+				number || part.suffix ? verseNumberRun(clip, id, part.id, source.editWords) : undefined;
+			const finalWord = last?.slice(-1);
+			if (number && before) runs.push({ ...base, ...verse, text: number, words: finalWord });
 			runs.push(...fragment);
-			if (number && !before) runs.push({ ...base, text: number, verse: true, words: last });
+			if (number && !before) runs.push({ ...base, ...verse, text: number, words: finalWord });
 			if (part.suffix)
 				runs.push({
 					...base,
 					text: part.suffix,
 					font: part.suffixFontFamily ?? 'Hafs',
-					verse: true,
-					words: last
+					...verse,
+					words: finalWord
 				});
 			if (brackets && !refs.continuations.has(part.id + ':end'))
 				runs.push({ ...base, text: ' ' + brackets.opening, font: 'QPC2BSML', words: last });

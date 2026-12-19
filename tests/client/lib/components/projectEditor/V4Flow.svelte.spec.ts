@@ -1128,7 +1128,9 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 		await tick();
 		expect(container.querySelector('.projected-translation')).toBeNull();
 		expect(c.duration).toBe(900 - index * 100);
-		expect(container.querySelector('[data-resizing-without-shift="true"]')).toBeTruthy();
+		expect(
+			container.querySelector('[data-subtitle-id="' + c.id + '"] .wbw-word-marker')
+		).toBeNull();
 		for (const caption of captions) expect(caption.offsetWidth).toBe(90 - index * 10);
 		document.dispatchEvent(new PointerEvent('pointerup', moved));
 		await tick();
@@ -1151,6 +1153,63 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(verses[0].offsetHeight).toBe(16);
 	expect(verses[2].offsetLeft - verses[1].offsetLeft).toBe(120);
 });
+
+it.each(['start', 'end'] as const)(
+	'drags the %s edge with Shift across a gap into a word transfer',
+	async (edge) => {
+		await page.viewport(1440, 900);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		project.projectEditorState.timeline.zoom = 100;
+		project.content.projectTranslation.addedTranslationEditions = [];
+		const track = project.content.timeline.getRecitationTrack();
+		const left = new SubtitleClip(1000, 2000, 1, 1, 0, 1, 'A', [], false, false);
+		const right = new SubtitleClip(2500, 3500, 1, 1, 2, 3, 'B', [], false, true);
+		for (const clip of [left, right]) {
+			clip.alignmentMetadata = {
+				source: 'local',
+				segment: 0,
+				matchedText: clip.text,
+				timeFrom: clip.startTime / 1000,
+				timeTo: clip.endTime / 1000,
+				refFrom: '1:1:' + (clip.startWordIndex + 1),
+				refTo: '1:1:' + (clip.endWordIndex + 1),
+				words: [0, 1].map((i) => ({
+					location: '1:1:' + (clip.startWordIndex + i + 1),
+					word: clip.text,
+					start: i / 2,
+					end: (i + 1) / 2
+				}))
+			};
+		}
+		track.clips = [left, right];
+		const { container } = render(ProjectEditor);
+		container.style.height = '100dvh';
+		const fromRight = edge === 'start';
+		const id = fromRight ? right.id : left.id;
+		const selector = '[data-subtitle-id="' + id + '"] .timeline-grip';
+		await expect.poll(() => container.querySelector(selector)).toBeTruthy();
+		const grip = container.querySelectorAll<HTMLElement>(selector)[fromRight ? 0 : 1];
+		const down = { bubbles: true, pointerId: 7, shiftKey: true, clientX: 500 };
+		grip.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...down, clientX: fromRight ? 480 : 520 })
+		);
+		expect([left.endTime, right.startTime]).toEqual(fromRight ? [2000, 2300] : [2200, 2500]);
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...down, clientX: fromRight ? 400 : 600 })
+		);
+		await expect.poll(() => right.startWordIndex).toBe(fromRight ? 1 : 3);
+		document.dispatchEvent(new PointerEvent('pointerup', down));
+		expect(left.alignmentMetadata?.words.length).toBe(fromRight ? 1 : 3);
+		expect(right.alignmentMetadata?.words.length).toBe(fromRight ? 3 : 1);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect([track.clips[0].endTime, track.clips[1].startTime]).toEqual([2000, 2500]);
+	}
+);
 
 it('imports a sparse SRT in the chosen language and keeps the flag after reopening', async () => {
 	await page.viewport(1280, 800);
@@ -1206,6 +1265,106 @@ it('imports a sparse SRT in the chosen language and keeps the flag after reopeni
 	} finally {
 		translationCatalog.availableTranslations = previous;
 	}
+});
+
+it.each(['direct', 'words', 'cursor', 'keep', 'touch'])(
+	'splits the clicked caption from the %s menu action',
+	async (mode) => {
+		const touch = mode === 'touch';
+		await page.viewport(touch ? 390 : 1440, 900);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		globalState.settings!.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE.keys = ['j'];
+		const track = project.content.timeline.getRecitationTrack();
+		const text = (track.clips[0] as SubtitleClip).text;
+		const count = track.clips.length;
+		const { container } = render(ProjectEditor);
+		container.style.height = '100dvh';
+		const selector = '[data-timeline-selectable-clip][data-subtitle-id]';
+		await expect.poll(() => container.querySelector(selector)).toBeTruthy();
+		project.projectEditorState.timeline.cursorPosition = 1250;
+		const nearRight = mode === 'keep';
+		container.querySelector(selector)!.dispatchEvent(
+			new MouseEvent('contextmenu', {
+				bubbles: true,
+				cancelable: true,
+				button: 2,
+				clientX: nearRight ? 1430 : 90,
+				clientY: 680
+			})
+		);
+		await tick();
+		const parent = document.querySelector<HTMLButtonElement>(
+			'[role=menuitem][aria-haspopup=menu]'
+		)!;
+		expect(parent.textContent).toContain('Split subtitle');
+		const menu = parent.closest('ul')!;
+		if (mode === 'direct') await userEvent.click(parent);
+		else {
+			if (touch) await userEvent.click(parent.nextElementSibling as HTMLElement);
+			else await userEvent.hover(parent);
+			await expect.poll(() => menu.querySelector('ul')).toBeTruthy();
+			const panel = menu.querySelector('ul')!;
+			const items = panel.querySelectorAll<HTMLButtonElement>('[role=menuitem]');
+			expect(items[0].textContent).toContain('Split by words');
+			expect(items[1].textContent).toContain('Split by words at cursor');
+			expect(items[2].textContent).toContain('Split and keep text');
+			expect(getComputedStyle(parent).borderTopRightRadius).toBe('0px');
+			expect(getComputedStyle(parent.nextElementSibling!).borderTopLeftRadius).toBe('0px');
+			if (touch) expect(panel.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+			else {
+				expect(items[0].querySelector('kbd')?.textContent).toBe('J');
+				expect(items[1].querySelector('kbd')).toBeNull();
+				expect(items[2].querySelector('kbd')?.textContent).toBe('Ctrl+D');
+				const rect = panel.getBoundingClientRect();
+				const root = menu.getBoundingClientRect();
+				if (nearRight) expect(rect.right).toBeLessThanOrEqual(root.left + 2);
+				else expect(rect.left).toBeGreaterThanOrEqual(root.right - 2);
+			}
+			if (nearRight) {
+				parent.focus();
+				await userEvent.keyboard('{ArrowRight}');
+				expect(document.activeElement).toBe(items[0]);
+				await userEvent.keyboard('{ArrowDown}');
+				expect(document.activeElement).toBe(items[1]);
+				await userEvent.keyboard('{ArrowDown}');
+				expect(document.activeElement).toBe(items[2]);
+				await userEvent.keyboard('{Enter}');
+			} else await userEvent.click(items[touch ? 2 : mode === 'cursor' ? 1 : 0]);
+		}
+		await expect.poll(() => track.clips.length).toBe(count + 1);
+		expect(menu.isConnected).toBe(false);
+		if (nearRight || touch) {
+			expect(track.clips[0]).toMatchObject({ text, endTime: 1250 });
+			expect(track.clips[1]).toMatchObject({ text, startTime: 1250 });
+		} else {
+			if (mode === 'cursor') expect(track.clips[0].endTime).toBe(1250);
+			else expect(track.clips[0].endTime).not.toBe(1250);
+			expect((track.clips[0] as SubtitleClip).text).not.toBe(text);
+		}
+	}
+);
+
+it('keeps the complete recitation text on both sides of Ctrl+D', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	const track = project.content.timeline.getRecitationTrack();
+	const text = (track.clips[0] as SubtitleClip).text;
+	const count = track.clips.length;
+	const { container } = render(ProjectEditor);
+	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	project.projectEditorState.timeline.cursorPosition = 1250;
+	await userEvent.keyboard('{Control>}d{/Control}');
+	await expect.poll(() => track.clips.length).toBe(count + 1);
+	expect(track.clips[0]).toMatchObject({ text, endTime: 1250 });
+	expect(track.clips[1]).toMatchObject({ text, startTime: 1250 });
 });
 
 it('keeps editor shortcuts active across timeline focus changes and leaves text fields alone', async () => {
@@ -1269,9 +1428,24 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	state.timeline.cursorPosition = 1000;
 	await userEvent.hover(start);
 	expect(start.matches(':hover')).toBe(true);
+	state.timeline.zoom = 100;
+	await tick();
+	const pointer = { bubbles: true, isPrimary: true, pointerId: 7, clientX: 400 };
+	start.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	start.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 450 }));
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(750);
+	start.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 425 }));
+	start.dispatchEvent(new PointerEvent('pointerup', { ...pointer, clientX: 425 }));
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(500);
+	expect(state.timeline.cursorPosition).toBe(1000);
+	expect(markers[0].time).toBe(250);
+	await userEvent.keyboard('{Control>}z{/Control}');
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(250);
+	await userEvent.keyboard('{Control>}y{/Control}');
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(500);
 	await userEvent.keyboard('{Enter}');
 	await expect.poll(() => track.clips.length).toBe(1);
-	expect(track.clips[0].startTime).toBe(250);
+	expect(track.clips[0].startTime).toBe(500);
 	await expect.poll(() => start.offsetLeft).toBeGreaterThan(manual.offsetLeft);
 	state.timeline.cursorPosition = 1500;
 	await userEvent.click(start);
@@ -1294,6 +1468,35 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	await expect.poll(() => track.clips.length).toBe(2);
 	expect(track.clips[1].startTime).toBe(track.clips[0].endTime);
 	await expect.poll(() => state.subtitlesEditor.markedSubtitleStart).toBe(2000);
+	state.timeline.cursorPosition = 750;
+	await userEvent.keyboard('s');
+	await expect.poll(() => state.subtitlesEditor.markedSubtitleStart).toBe(750);
+	expect(start.classList.contains('overwrite')).toBe(true);
+	expect(container.querySelector('.hint.warning')?.textContent).toContain('an existing subtitle');
+	state.timeline.cursorPosition = 1500;
+	await tick();
+	expect(container.querySelector('.hint.warning')?.textContent).toContain('2 existing subtitles');
+	start.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	start.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 425 }));
+	start.dispatchEvent(new PointerEvent('pointerup', { ...pointer, clientX: 425 }));
+	await tick();
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(1000);
+	expect(container.querySelector('.hint.warning')?.textContent).toContain('an existing subtitle');
+	state.timeline.cursorPosition = 2000;
+	await userEvent.keyboard('s');
+	await tick();
+	expect(start.classList.contains('overwrite')).toBe(false);
+	expect(container.querySelector('.hint.warning')).toBeNull();
+	const caption = container.querySelector<HTMLElement>(
+		'[data-timeline-selectable-clip][data-subtitle-id]'
+	)!;
+	await userEvent.click(caption);
+	expect(state.subtitlesEditor.editSubtitle?.id).toBe(Number(caption.dataset.subtitleId));
+	expect(caption.hasAttribute('data-active-item')).toBe(true);
+	await userEvent.click(caption);
+	expect(state.subtitlesEditor.editSubtitle).toBeNull();
+	expect(caption.hasAttribute('data-active-item')).toBe(false);
+	expect(caption.classList.contains('active')).toBe(false);
 	state.currentTab = ProjectEditorTabs.VideoEditor;
 	await tick();
 	expect(container.querySelector('.subtitle-start')).toBeNull();

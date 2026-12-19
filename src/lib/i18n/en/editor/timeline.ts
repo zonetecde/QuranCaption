@@ -95,7 +95,9 @@ export default {
 		transferHelp:
 			'Moving the boundary between two subtitles also moves the words it crosses. Both need word timings. For Quran recitations, both must belong to the same verse.',
 		transferWords: 'Move words with the boundary',
-		exactSplit: 'Split exactly at playhead',
+		splitByWords: 'Split by words',
+		splitKeepText: 'Split and keep text',
+		exactSplit: 'Split by words at cursor',
 		addAtCursor: 'Add at playhead',
 		gestureHint: 'Hold a clip for actions. Tap a media clip, then drag to move it. Pinch to zoom.',
 		selectMedia: 'Select media',

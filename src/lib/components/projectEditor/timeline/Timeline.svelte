@@ -8,6 +8,10 @@
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import TimelineToolbar from './TimelineToolbar.svelte';
 	import { timelineGestures, zoomAt } from './timelineGestures';
+	import {
+		markSubtitleStart,
+		subtitleOverwriteCount
+	} from '$lib/services/subtitles/SubtitleActions';
 	import { createTimelineDrag, type TimelineTools } from './timelineDrag';
 	import {
 		timeToPixels,
@@ -815,9 +819,25 @@
 	<button
 		class="timeline-marker"
 		class:subtitle-start={start}
+		class:overwrite={start && subtitleOverwriteCount() > 0}
 		title={name}
 		aria-label={name}
 		style:left={position(time) + 'px'}
+		onpointerdown={(event) => {
+			if (!start || event.button !== 0 || !event.isPrimary) return;
+			event.stopPropagation();
+			const initial = time;
+			const origin = event.clientX + timelineState().scrollX - position(initial);
+			scrub(event, {
+				label: 'move subtitle start marker',
+				keepCursor: true,
+				move: (point) => {
+					const { scrollX, zoom } = timelineState();
+					const next = pixelsToTime(point.clientX + scrollX - origin, zoom, headerWidth);
+					markSubtitleStart(Math.max(0, Math.min(totalDuration.ms, next)));
+				}
+			});
+		}}
 		onclick={() => {
 			timelineState().movePreviewTo = timelineState().cursorPosition = time;
 		}}
@@ -1334,14 +1354,6 @@
 				{/each}
 			</div>
 		</div>
-
-		{#if desktopShortcuts}
-			<div
-				class="subtitle-resize-hint hidden absolute bottom-5 left-[calc(var(--timeline-header)+8px)] right-2 z-50 w-fit max-w-[calc(100%-var(--timeline-header)-16px)] rounded-md bg-white px-3 py-2 text-xs text-black shadow-md pointer-events-none"
-			>
-				{$LL.editor.subtitleResizeShiftHint()}
-			</div>
-		{/if}
 	</div>
 </section>
 
@@ -1400,11 +1412,6 @@
 	}
 	.locked .lane-body {
 		filter: saturate(0.55);
-	}
-
-	.timeline-container:not(.compact):has(:global([data-resizing-without-shift='true']))
-		.subtitle-resize-hint {
-		display: block;
 	}
 
 	.timeline-container {
@@ -1760,11 +1767,16 @@
 		z-index: 15;
 	}
 	.timeline-marker.subtitle-start {
+		cursor: ew-resize !important;
 		z-index: 21;
 		transform: none;
 		background: #46dfb0;
 		border-color: #124e43;
 		clip-path: polygon(0 0, 100% 0, 75% 42%, 100% 78%, 18% 78%, 18% 100%, 0 100%);
+	}
+	.timeline-marker.subtitle-start.overwrite {
+		background: #ff6262;
+		border-color: #782727;
 	}
 	.timeline-ruler {
 		flex-shrink: 0;

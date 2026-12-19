@@ -6,6 +6,7 @@
 	import { SubtitleClip, isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import {
 		markSubtitleStart,
+		subtitleOverwriteCount,
 		setSubtitleBoundary,
 		splitSubtitle
 	} from '$lib/services/subtitles/SubtitleActions';
@@ -66,11 +67,14 @@
 			edit.endWordIndex !== editor.endWordIndex
 	);
 	const flagged = $derived(isClipPendingVerification(edit));
+	const overwritten = $derived(edit ? 0 : subtitleOverwriteCount());
+	const insertionStart = $derived(
+		track.getSubtitleInsertionStart(cursor, editor.markedSubtitleStart ?? undefined)
+	);
+	const addKey = $derived(shortcutLabel(keys.ADD_SUBTITLE.keys));
 	const canAdd = $derived(
 		!track.locked &&
-			(edit
-				? changed || flagged || editor.pendingSplitEditNextId != null
-				: track.getSubtitleInsertionStart(cursor, editor.markedSubtitleStart ?? undefined) !== null)
+			(edit ? changed || flagged || editor.pendingSplitEditNextId != null : insertionStart !== null)
 	);
 	/** Valide la sélection ou le point de vérification actif. @returns {Promise<void>} Fin de l'édition. */
 	export async function addSubtitle(): Promise<void> {
@@ -165,10 +169,27 @@
 						? $LL.editor.lowConfidence()
 						: $LL.editor.tooLong()} · {$desk.listen()}
 			</div>
-		{:else if compact}<div class="hint muted">{$desk.drag()}</div>
-		{:else if !edit}<div class="hint muted">
-				{$desk.from()}
-				{clock(editor.markedSubtitleStart ?? track.clips.at(-1)?.endTime ?? 0)} · {$desk.manualHint()}
+		{:else if compact && !overwritten}<div class="hint muted">{$desk.drag()}</div>
+		{:else if !edit}
+			{@const start =
+				editor.markedSubtitleStart ?? insertionStart ?? track.clips.at(-1)?.endTime ?? 0}
+			<div class="hint muted" class:warning={overwritten > 0}>
+				<span
+					>{$desk.from()}: <bdi dir="ltr">{clock(start)}</bdi> · {$desk.to()}:
+					<bdi dir="ltr">{clock(cursor, false)}</bdi>
+					·
+					{#if overwritten}
+						<span class="text-amber-400"
+							>{overwritten === 1
+								? $desk.overwriteOne()
+								: $desk.overwriteMany({ count: overwritten })}</span
+						>
+					{:else if cursor <= start}
+						<span class="text-amber-400">{$LL.editor.endTimeMustBeGreater()}</span>
+					{:else}
+						{addKey ? $desk.createHint({ key: addKey }) : $desk.manualHint()}
+					{/if}
+				</span>
 			</div>{/if}
 		<div class="range">
 			<button
@@ -206,7 +227,7 @@
 			{:else}<button
 					class="chip"
 					title={shortcutTitle(labels.MARK_SUBTITLE_START(), keys.MARK_SUBTITLE_START.keys)}
-					disabled={track.locked || !!track.getCurrentClip(cursor)}
+					disabled={track.locked}
 					onclick={() => markSubtitleStart()}><Icon name="StepBack" />{$desk.start()}</button
 				>{/if}
 			{#if compact}<button onclick={onPanel}
@@ -307,8 +328,8 @@
 							});
 							close();
 						}}
-						>{$LL.editor.splitAtCursor()}<small aria-hidden="true"
-							>{shortcutLabel(keys.SPLIT_SUBTITLE_EXACT.keys)}</small
+						>{$LL.editor.touchTimeline.exactSplit()}<small aria-hidden="true"
+							>{shortcutLabel(keys.SPLIT_SUBTITLE_AT_CURSOR.keys)}</small
 						></button
 					>
 					{#each ['start', 'end'] as edge}
@@ -742,7 +763,7 @@
 		}
 	}
 	@media (height<680px) {
-		.hint {
+		.hint:not(.warning) {
 			display: none;
 		}
 		.range {

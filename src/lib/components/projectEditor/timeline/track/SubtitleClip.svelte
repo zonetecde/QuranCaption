@@ -7,7 +7,11 @@
 	import { selectSubtitle } from '$lib/editor/selection/selection';
 	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
 	import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
-	import { selectTimelineClip, isTimelineClipSelected } from '../timelineAssetClipboard.svelte';
+	import {
+		selectTimelineClip,
+		isTimelineClipSelected,
+		selectedClipIds
+	} from '../timelineAssetClipboard.svelte';
 	import { normalizeTimeMs, relativeSeconds, toMs } from '$lib/core/time';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 	import { isTimedSubtitle, SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -209,7 +213,23 @@
 				const words = point.shiftKey || tools?.transferWords;
 				if (tools) tools.resizingSubtitleId = isTimedSubtitle(clip) && !words ? clip.id : undefined;
 				if (words && (track instanceof SubtitleTrack || track instanceof SpeechTrack)) {
-					transfer ??= track.createWordBoundaryResize(clip.id, edge);
+					if (!transfer) {
+						const neighbor = left ? track.getClipBefore(clip.id) : track.getClipAfter(clip.id);
+						const boundary = left ? neighbor?.endTime : neighbor?.startTime;
+						if (boundary === undefined) {
+							track.resizeBoundary(clip, edge, time, 'drag');
+							return;
+						}
+						// Un seul mouvement peut traverser tout le vide et atteindre un mot du voisin.
+						if ((left ? clip.startTime - boundary : boundary - clip.endTime) > 1) {
+							const limit = left ? Math.max(time, boundary) : Math.min(time, boundary);
+							track.resizeBoundary(clip, edge, limit, 'drag');
+							if (limit !== boundary) return;
+							// Terminer le redimensionnement avant de capturer la révision du transfert.
+							flushSync();
+						}
+						transfer = track.createWordBoundaryResize(clip.id, edge);
+					}
 					void transfer?.(time);
 				} else {
 					void transfer?.(null);
@@ -287,6 +307,7 @@
 			if (globalState.getSubtitlesEditorState.editSubtitle?.id === clip.id) {
 				// Si on est déjà en train de modifier ce sous-titre, on le quitte
 				globalState.getSubtitlesEditorState.editSubtitle = null;
+				if (selectedClipIds().includes(clip.id)) selectTimelineClip(track, clip.id, true);
 				return;
 			}
 			globalState.getSubtitlesEditorState.editSubtitle = clip;
@@ -335,7 +356,6 @@
 			undefined}
 		class:touch-none={isTimelineClipSelected(track, clip.id)}
 		data-timeline-menu
-		data-resizing-without-shift={isResizing}
 		class:predefined-continuity={clip instanceof PredefinedSubtitleClip &&
 			!isSelected() &&
 			!fullReviewClass}

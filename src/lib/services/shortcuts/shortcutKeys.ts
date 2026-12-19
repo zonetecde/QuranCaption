@@ -103,6 +103,7 @@ const catalog = {
 		SET_LAST_SUBTITLE_START_TRANSFER: ['timeline', 'shift+n'],
 		ADD_CUSTOM_TEXT_CLIP: ['recitation', 't'],
 		SPLIT_SUBTITLE: ['timeline', 'd'],
+		SPLIT_SUBTITLE_AT_CURSOR: ['timeline'],
 		SPLIT_SUBTITLE_EXACT: ['timeline', 'ctrl+d'],
 		REFETCH_WBW_TIMESTAMPS: ['quranTimeline', 'w'],
 		REMOVE_SUBTITLE_AT_CURSOR: ['timeline', 'delete']

@@ -96,7 +96,7 @@ export async function splitSubtitle(
 				})
 			: await project.content.timeline
 					.getRecitationTrack()
-					.splitSubtitle(clip.id, cursor, { forceExactCursor });
+					.splitSubtitle(clip.id, cursor, { forceExactCursor, duplicateText });
 	if (signal?.aborted || globalState.currentProject !== project) return;
 	if (!success) {
 		if (cursor - clip.startTime < 100 || clip.endTime - cursor < 100)
@@ -150,23 +150,39 @@ export function removeSubtitles(project: Project, target: Clip | 'selection'): v
 }
 
 /**
- * Marque au curseur le début du prochain sous-titre dans une plage libre.
+ * @returns {number} Nombre de sous-titres menacés dès le placement du drapeau ou sur la plage proposée.
+ */
+export function subtitleOverwriteCount(): number {
+	if (globalState.currentProject?.kind !== 'recitation') return 0;
+	const start = globalState.getSubtitlesEditorState.markedSubtitleStart;
+	if (start === null) return 0;
+	const end = globalState.getTimelineState.cursorPosition;
+	const track = globalState.getRecitationTrack;
+	return end > start
+		? track.getSubtitleOverlaps(start, end).length
+		: Number(!!track.getCurrentClip(start));
+}
+
+/**
+ * Marque le début du prochain sous-titre.
+ * @param {number} [time] Position en millisecondes, par défaut celle du curseur.
  * @returns {boolean} Repère enregistré dans l'état temporaire de l'éditeur.
  */
-export function markSubtitleStart(): boolean {
+export function markSubtitleStart(time?: number): boolean {
 	if (!globalState.currentProject || globalState.shared.wbwEdit.active) return false;
+	time ??= globalState.getTimelineState.cursorPosition;
 	const track = globalState.getSubtitleTrack;
-	const time = globalState.getTimelineState.cursorPosition;
 	const state = globalState.getSubtitlesEditorState;
 	if (
 		track.locked ||
 		state.editSubtitle ||
 		!Number.isFinite(time) ||
 		time < 0 ||
-		track.getCurrentClip(time)
+		(globalState.currentProject.kind !== 'recitation' && track.getCurrentClip(time))
 	)
 		return false;
-	state.markedSubtitleStart = time;
+	const { history } = getProjectSession(globalState.currentProject);
+	history.track('mark subtitle start', () => history.assign(state, 'markedSubtitleStart', time));
 	return true;
 }
 

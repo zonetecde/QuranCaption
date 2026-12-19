@@ -121,7 +121,9 @@ const timelineLabels = {
 	RENAME_TRACK: 'rename',
 	REMOVE_TRACK: 'deleteTrack',
 	HIDE_TRACK: 'hide',
-	SPLIT_SUBTITLE_EXACT: 'exactSplit',
+	SPLIT_SUBTITLE: 'splitByWords',
+	SPLIT_SUBTITLE_AT_CURSOR: 'exactSplit',
+	SPLIT_SUBTITLE_EXACT: 'splitKeepText',
 	WBW_STAMP: 'stampWord'
 } as const;
 

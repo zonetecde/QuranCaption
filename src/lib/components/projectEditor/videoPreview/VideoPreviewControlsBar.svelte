@@ -378,6 +378,12 @@
 			display: none;
 		}
 	}
+	@container (width < 380px) {
+		.playback:has(:global(.preview-settings)) .transport {
+			position: static;
+			transform: none;
+		}
+	}
 	@container (width<370px) {
 		.times {
 			display: none;

@@ -7,7 +7,13 @@ import { Duration } from '$lib/classes/timeline/Duration';
 import { getVerseWordCount } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
 
-type Labels = Record<keyof typeof subtitles.captionDesk, () => string>;
+type Labels = Record<
+	Exclude<keyof typeof subtitles.captionDesk, 'createHint' | 'overwriteMany'>,
+	() => string
+> & {
+	overwriteMany: (args: { count: number }) => string;
+	createHint: (args: { key: string }) => string;
+};
 export const desk = derived(
 	LL,
 	({ editor }) => (editor as unknown as { captionDesk: Labels }).captionDesk
@@ -24,9 +30,13 @@ export function hasNativeTiming(): boolean {
 	);
 }
 
-/** @param {number} ms Position absolue. @returns {string} Horloge du montage. */
-export function clock(ms: number): string {
-	return new Duration(ms).getFormattedTime(false, true);
+/**
+ * @param {number} ms Position absolue.
+ * @param {boolean} [showMs=true] Afficher les centièmes de seconde.
+ * @returns {string} Horloge du montage.
+ */
+export function clock(ms: number, showMs = true): string {
+	return new Duration(ms).getFormattedTime(false, showMs);
 }
 
 /** Replace la sélection sur la première plage non traitée. @returns {void} */

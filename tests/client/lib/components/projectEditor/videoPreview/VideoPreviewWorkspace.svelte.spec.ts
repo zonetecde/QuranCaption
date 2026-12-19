@@ -148,24 +148,73 @@ test('opens the actual media in the native renderer and releases it on unmount',
 });
 
 test('mutes only the native preview and restores the original audio track', async () => {
-	const project = createProject();
-	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
-	const track = project.content.timeline.getFirstTrack(TrackType.Audio);
-	const component = render(VideoPreviewWorkspace, { showControls: true });
-	const sound = component.container.querySelector<HTMLButtonElement>('.sound')!;
-	await expect
-		.poll(() => previewRequests().findLast((r) => r.action === 'load'))
-		.toMatchObject({ media: { audios: [{ path: '/recording.MKV' }] } });
-	sound.click();
-	await expect
-		.poll(() => previewRequests().findLast((r) => r.action === 'load'))
-		.toMatchObject({ media: { audios: [] } });
-	expect(track.hidden).toBeFalsy();
-	expect(track.clips).toHaveLength(1);
-	sound.click();
-	await expect
-		.poll(() => previewRequests().findLast((r) => r.action === 'load'))
-		.toMatchObject({ media: { audios: [{ path: '/recording.MKV' }] } });
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1280, 800);
+		await expect.poll(() => display.compact).toBe(false);
+		const project = createProject();
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		const track = project.content.timeline.getFirstTrack(TrackType.Audio);
+		const component = render(VideoPreviewWorkspace, { showControls: true });
+		const sound = component.container.querySelector<HTMLButtonElement>('.sound')!;
+		await expect
+			.poll(() => previewRequests().findLast((r) => r.action === 'load'))
+			.toMatchObject({ media: { audios: [{ path: '/recording.MKV' }] } });
+		sound.click();
+		await expect
+			.poll(() => previewRequests().findLast((r) => r.action === 'load'))
+			.toMatchObject({ media: { audios: [] } });
+		expect(track.hidden).toBeFalsy();
+		expect(track.clips).toHaveLength(1);
+		sound.click();
+		await expect
+			.poll(() => previewRequests().findLast((r) => r.action === 'load'))
+			.toMatchObject({ media: { audios: [{ path: '/recording.MKV' }] } });
+	} finally {
+		await page.viewport(...initial);
+	}
+});
+
+test('keeps mobile sound and ratios off the canvas and reachable from playback', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(390, 844);
+		await expect.poll(() => display.compact).toBe(true);
+		const project = createProject();
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		const { container } = render(VideoPreviewWorkspace, { showControls: true });
+		const settings = container.querySelector<HTMLButtonElement>('.playback .preview-settings')!;
+		expect(container.querySelector('#video-preview-section .preview-options')).toBeNull();
+		for (const width of [320, 390, 393, 844]) {
+			await page.viewport(width, 720);
+			await expect.poll(() => display.width).toBe(width);
+			const transport = container.querySelector('.playback .transport')!;
+			expect(transport.getBoundingClientRect().right).toBeLessThanOrEqual(
+				settings.getBoundingClientRect().left
+			);
+		}
+		settings.click();
+		await tick();
+		const mute = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')).find(
+			(item) => item.textContent?.includes('Mute preview')
+		);
+		mute!.click();
+		await tick();
+		settings.click();
+		await tick();
+		expect(document.querySelector('[role=menu]')?.textContent).toContain('Unmute preview');
+		const landscape = Array.from(
+			document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')
+		).find((item) => item.textContent?.includes('16:9'));
+		landscape!.click();
+		await tick();
+		expect(globalState.getStyle('global', 'video-dimension')?.value).toEqual({
+			width: 1920,
+			height: 1080
+		});
+	} finally {
+		await page.viewport(...initial);
+	}
 });
 
 test('exposes native playback errors in the preview', async () => {

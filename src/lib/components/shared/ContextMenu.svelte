@@ -116,9 +116,11 @@
 			)
 				return;
 			event.preventDefault();
+			const menu =
+				event.target instanceof Element ? (event.target.closest('[role=menu]') ?? node) : node;
 			const items = Array.from(
-				node.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')
-			);
+				menu.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')
+			).filter((item) => item.closest('[role=menu]') === menu);
 			const index = items.findIndex((item) => item === document.activeElement);
 			if (!items.length) return;
 			const last = items.length - 1;

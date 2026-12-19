@@ -14,7 +14,11 @@ import { recitationPlan } from '$lib/services/segmentation/audio';
 import { mixDigest } from '$lib/services/segmentation/context';
 import type { SegmentationSegment } from '$lib/services/segmentation/types';
 import { computeWbwTimestampsForClips } from '$lib/services/segmentation/review';
-import { handleWordTimingHistory } from '$lib/services/segmentation/auto-realign.svelte';
+import { applyTimelineEdit, planTimelineMove } from '$lib/editor/timeline/timelineEdits';
+import {
+	getAutoRealignStatus,
+	handleWordTimingHistory
+} from '$lib/services/segmentation/auto-realign.svelte';
 
 vi.mock('@tauri-apps/api/core', async (original) => ({
 	...(await original<typeof import('@tauri-apps/api/core')>()),
@@ -80,6 +84,30 @@ afterEach(() => {
 });
 
 describe('local word timing', () => {
+	it.each([4500, 3900])('realigns only subtitles affected by a move to %i ms', async (start) => {
+		const { clip, project, track, history } = fixture();
+		const left = new SubtitleClip(3000, 4000, 1, 1, 0, 0, 'بِسْمِ', [], false, false);
+		const right = new SubtitleClip(6500, 7400, 1, 1, 1, 1, 'اللَّهِ', [], false, false);
+		// Un décalage d'introduction peut laisser un résidu de virgule flottante.
+		right.endTime = 3800.005 + 6252;
+		track.clips = [left, clip, right];
+		history.onChange = (event) => {
+			if (event) handleWordTimingHistory(project, event, true);
+		};
+		try {
+			expect(await applyTimelineEdit(project, planTimelineMove(project, clip.id, [], start))).toBe(
+				true
+			);
+			expect(getAutoRealignStatus(clip)).toBe('computing');
+			expect(getAutoRealignStatus(right)).toBe('idle');
+			const previous = track.clips[0] as SubtitleClip;
+			expect(previous.endTime).toBe(Math.min(4000, start));
+			expect(getAutoRealignStatus(previous)).toBe(start < 4000 ? 'computing' : 'idle');
+		} finally {
+			detachEditor(project);
+		}
+	});
+
 	it('calculates only the chosen passage and records the validated words in history', async () => {
 		const { clip, project, history, audio } = fixture();
 		nativeTiming();

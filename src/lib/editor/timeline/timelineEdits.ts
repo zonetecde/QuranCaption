@@ -248,8 +248,9 @@ function position(entry: LocatedClip, track = entry.track, delta = 0): TimelineP
 		track,
 		clip: entry.clip,
 		id: entry.clip.id,
-		startTime: normalizeTimeMs(entry.startTime + delta),
-		endTime: normalizeTimeMs(entry.endTime + delta),
+		// Les voisins immobiles doivent garder leurs bornes exactes pour éviter un faux recalage.
+		startTime: delta === 0 ? entry.startTime : normalizeTimeMs(entry.startTime + delta),
+		endTime: delta === 0 ? entry.endTime : normalizeTimeMs(entry.endTime + delta),
 		sourceStart: entry.startTime,
 		linkId: entry.clip.linkId,
 		audioClipId: entry.clip.audioClipId

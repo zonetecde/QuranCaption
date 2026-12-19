@@ -211,6 +211,30 @@ describe('Subtitles editor workflow', () => {
 		expect(spies.editSubtitle).toHaveBeenCalledTimes(2);
 	});
 
+	test('shows the live subtitle range and rejects an end at or before the marked start', async () => {
+		const { workspace } = createRenderedFixture(1);
+		await waitForEditorReady(workspace, 1);
+		globalState.getSubtitlesEditorState.markedSubtitleStart = 4000;
+		const timeline = globalState.getTimelineState;
+		for (const time of [3900, 4000]) {
+			timeline.cursorPosition = time;
+			await expect
+				.element(workspace.getByText('End time must be greater than start time.'))
+				.toBeVisible();
+		}
+		timeline.cursorPosition = 4560;
+		await tick();
+		const hint = workspace.container.querySelector('.hint')!;
+		expect(hint.textContent).toContain('Start: 00:04.00 · End: 00:04 ·');
+		timeline.cursorPosition = 4999;
+		await tick();
+		expect(hint.textContent).toContain('End: 00:04 ·');
+		timeline.cursorPosition = 5000;
+		await tick();
+		expect(hint.textContent).toContain('End: 00:05 ·');
+		expect(hint.textContent).toContain('Select words and press Enter to create a subtitle.');
+	});
+
 	test('reaches verse navigation, selection, creation and custom text without a keyboard', async () => {
 		const { spies } = setupSubtitlesEditorProjectFixture({
 			initialSurah: 1,
@@ -407,6 +431,7 @@ describe('Subtitles editor workflow', () => {
 		const { workspace, clips, spies } = createRenderedFixture(1, 1, true);
 		await waitForEditorReady(workspace, 1);
 		globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys = ['J'];
+		globalState.settings!.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE_AT_CURSOR.keys = ['ctrl+j'];
 		const unregister = registerTimelineShortcuts(() => null);
 		try {
 			// Le projet léger de cette vue ne sérialise pas les snapshots d'historique.
@@ -415,7 +440,7 @@ describe('Subtitles editor workflow', () => {
 			for (const [label, key] of [
 				['Set Subtitle Start Time', 'J'],
 				['Set Subtitle End Time', 'M'],
-				['Split at cursor', formatKey('ctrl+d')]
+				['Split by words at cursor', formatKey('ctrl+j')]
 			]) {
 				const button = workspace.getByRole('button', { name: label, exact: true }).element();
 				expect(button.querySelector('small')?.textContent).toBe(key);

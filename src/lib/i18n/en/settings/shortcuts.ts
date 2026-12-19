@@ -63,8 +63,10 @@ export default {
 			NEXT_VERSE: 'Load the next verse in the word selector.',
 			REMOVE_LAST_SUBTITLE:
 				'Delete the subtitle being edited or the last one. In the style editor, delete the selection.',
-			SPLIT_SUBTITLE_EXACT:
-				'Split at the exact playhead time. In speech projects, keep the text on both sides.',
+			SPLIT_SUBTITLE: 'Split at the nearest timed word boundary.',
+			SPLIT_SUBTITLE_AT_CURSOR:
+				'Split exactly at the playhead and distribute words by their timings.',
+			SPLIT_SUBTITLE_EXACT: 'Split at the playhead and keep the full text on both sides.',
 			SELECT_ALL_SUBTITLES: 'Select all subtitles to change their style together.',
 			INSERT_BLESSING: 'Insert ﷺ at the text cursor or replace the selected text.',
 			SAVE_STYLE_PRESET: 'Confirm the current preset name and selection to save or export.',

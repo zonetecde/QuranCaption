@@ -28,6 +28,10 @@ export default {
 		editWords: 'Edit word timings',
 		choose: 'How would you like to start?',
 		manual: 'Manual segmentation',
+		overwriteOne: 'This new subtitle will overwrite part or all of an existing subtitle.',
+		overwriteMany:
+			'This new subtitle will overwrite all or part of {count:number} existing subtitles.',
+		createHint: 'Select words and press {key} to create a subtitle.',
 		manualHint: 'Select the words. Set the start, then play to the end of the phrase.',
 		aiHint: 'Use cloud or on-device alignment',
 		segmentation: 'Segmentation',

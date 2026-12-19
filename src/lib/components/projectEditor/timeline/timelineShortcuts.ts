@@ -15,10 +15,14 @@ export function registerTimelineShortcuts(tracks: () => HTMLElement | null) {
 	const tab = globalState.currentProject?.projectEditorState.currentTab;
 	const { TIMELINE: timeline, SUBTITLES_EDITOR: subtitles } = settings.shortcuts;
 	const bindings: Parameters<typeof ShortcutService.registerShortcut>[0][] = [
-		{ key: subtitles.SPLIT_SUBTITLE, onKeyDown: () => void actions.handleSplitSubtitle(false) },
+		{ key: subtitles.SPLIT_SUBTITLE, onKeyDown: () => void actions.handleSplitSubtitle('words') },
+		{
+			key: subtitles.SPLIT_SUBTITLE_AT_CURSOR,
+			onKeyDown: () => void actions.handleSplitSubtitle('cursor')
+		},
 		{
 			key: subtitles.SPLIT_SUBTITLE_EXACT,
-			onKeyDown: () => void actions.handleSplitSubtitle(true)
+			onKeyDown: () => void actions.handleSplitSubtitle('keep')
 		},
 		{
 			key: subtitles.SET_LAST_SUBTITLE_END,

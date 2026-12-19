@@ -66,8 +66,10 @@ export default {
 			NEXT_VERSE: 'Affiche le verset suivant dans le sélecteur de mots.',
 			REMOVE_LAST_SUBTITLE:
 				'Supprime le sous-titre en cours de modification ou le dernier. Dans l’éditeur de style, supprime la sélection.',
-			SPLIT_SUBTITLE_EXACT:
-				'Coupe exactement à la tête de lecture. Dans un projet de discours, conserve le texte des deux côtés.',
+			SPLIT_SUBTITLE: 'Scinde à la limite de mot la plus proche du curseur.',
+			SPLIT_SUBTITLE_AT_CURSOR:
+				'Scinde exactement au curseur et répartit les mots selon leurs horodatages.',
+			SPLIT_SUBTITLE_EXACT: 'Coupe au curseur et conserve le texte intégral des deux côtés.',
 			SELECT_ALL_SUBTITLES: 'Sélectionne tous les sous-titres pour modifier leur style ensemble.',
 			INSERT_BLESSING: 'Insère ﷺ au point de saisie ou remplace le texte sélectionné.',
 			SAVE_STYLE_PRESET:

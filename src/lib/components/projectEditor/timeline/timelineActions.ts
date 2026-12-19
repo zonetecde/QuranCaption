@@ -15,7 +15,7 @@ import {
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectEditorTabs } from '$lib/classes/enums';
-import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { type Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { removeSubtitles, splitSubtitle } from '$lib/services/subtitles/SubtitleActions';
 import ModalManager from '$lib/components/modals/ModalManager';
 import {
@@ -47,20 +47,25 @@ export function handleRemoveSubtitleAtCursor(): void {
 }
 
 /** Découpe la sélection ou le sous-titre courant.
- * @param {boolean} forceExactCursor Désactive l’alignement sur les mots.
+ * @param {Clip} [target] Sous-titre explicitement visé dans le menu contextuel.
+ * @param {'words' | 'cursor' | 'keep'} mode Frontière de mot, curseur exact ou texte dupliqué.
  * @returns {Promise<void>}
  */
-export async function handleSplitSubtitle(forceExactCursor: boolean): Promise<void> {
+export async function handleSplitSubtitle(
+	mode: 'words' | 'cursor' | 'keep',
+	target?: Clip
+): Promise<void> {
 	const project = globalState.currentProject;
 	if (!project) return;
 	const selected = globalState.selectedStyleSubtitles;
 	const clip =
-		selected.length === 1
+		target ??
+		(selected.length === 1
 			? selected[0]
-			: globalState.getSubtitleTrack.getCurrentClip(globalState.getTimelineState.cursorPosition);
+			: globalState.getSubtitleTrack.getCurrentClip(globalState.getTimelineState.cursorPosition));
 	await splitSubtitle(clip, {
-		forceExactCursor: project.kind === 'speech' || forceExactCursor,
-		duplicateText: project.kind === 'speech' && forceExactCursor,
+		forceExactCursor: mode !== 'words',
+		duplicateText: mode === 'keep',
 		clearSelection: true,
 		editParts: project.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor
 	});

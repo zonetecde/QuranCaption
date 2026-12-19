@@ -28,6 +28,10 @@ export default {
 		editWords: 'Modifier le minutage des mots',
 		choose: 'Comment souhaites-tu commencer ?',
 		manual: 'Segmentation manuelle',
+		overwriteOne: 'Le nouveau sous-titre écrasera tout ou partie d’un sous-titre existant.',
+		overwriteMany:
+			'Le nouveau sous-titre écrasera tout ou partie de {count} sous-titres existants.',
+		createHint: 'Sélectionne les mots et appuie sur {key} pour créer un sous-titre.',
 		manualHint: 'Sélectionne les mots. Définis le début, puis écoute jusqu’à la fin de la phrase.',
 		aiHint: 'Aligner dans le Cloud ou sur cet appareil',
 		segmentation: 'Segmentation',

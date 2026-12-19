@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { editorSignal } from '$lib/editor/session/projectSession';
 	import ClipCommands from '../ClipCommands.svelte';
-	import { removeSubtitles, splitSubtitle } from '$lib/services/subtitles/SubtitleActions';
+	import { handleSplitSubtitle } from '../timelineActions';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { removeSubtitles } from '$lib/services/subtitles/SubtitleActions';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
@@ -119,19 +121,6 @@
 		globalState.updateVideoPreviewUI();
 	}
 
-	/**
-	 * Coupe le clip courant depuis le menu contextuel.
-	 * Sans Ctrl, on prefere une coupe alignee sur les mots WBW.
-	 * Avec Ctrl, on force la position exacte du curseur.
-	 *
-	 * @param {MouseEvent} event Evenement de clic du menu.
-	 * @returns {Promise<void>}
-	 */
-	async function splitSubtitleFromContextMenu(event: MouseEvent): Promise<void> {
-		if (!isTimedSubtitle(clip)) return;
-
-		await splitSubtitle(clip, { forceExactCursor: event.ctrlKey || event.metaKey });
-	}
 	const keys = $derived(globalState.settings?.shortcuts.SUBTITLES_EDITOR);
 	const tab = $derived(globalState.currentProject!.projectEditorState.currentTab);
 </script>
@@ -173,13 +162,32 @@
 {/if}
 {#if clip.type === 'Subtitle'}
 	<Item
-		shortcut={[...(keys?.SPLIT_SUBTITLE?.keys ?? []), ...(keys?.SPLIT_SUBTITLE_EXACT?.keys ?? [])]}
-		onclick={splitSubtitleFromContextMenu}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">call_split</span
-			>{$LL.editor.splitSubtitleContext()}
-		</div></Item
+		disabled={track.locked}
+		submenuLabel={$LL.editor.splitSubtitleContext()}
+		onclick={() => handleSplitSubtitle('words', clip)}
 	>
+		<div class="btn-icon">
+			<span class="material-icons-outlined text-sm mr-1">call_split</span>
+			{$LL.editor.splitSubtitleContext()}
+		</div>
+		{#snippet submenu()}
+			<Item shortcut={keys?.SPLIT_SUBTITLE.keys} onclick={() => handleSplitSubtitle('words', clip)}>
+				{$touchTimeline.splitByWords()}
+			</Item>
+			<Item
+				shortcut={keys?.SPLIT_SUBTITLE_AT_CURSOR.keys}
+				onclick={() => handleSplitSubtitle('cursor', clip)}
+			>
+				{$LL.editor.touchTimeline.exactSplit()}
+			</Item>
+			<Item
+				shortcut={keys?.SPLIT_SUBTITLE_EXACT.keys}
+				onclick={() => handleSplitSubtitle('keep', clip)}
+			>
+				{$touchTimeline.splitKeepText()}
+			</Item>
+		{/snippet}
+	</Item>
 {/if}
 <Item shortcut={keys?.REMOVE_SUBTITLE_AT_CURSOR?.keys} onclick={removeSubtitle}
 	><div class="btn-icon">

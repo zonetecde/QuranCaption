@@ -1,3 +1,4 @@
+import '../../../../../src/app.css';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -28,6 +29,18 @@ afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
 	globalState.settings = originalSettings;
+});
+
+test('lists Ctrl+D with the full-text split and keeps focus on the search wrapper', async () => {
+	const ui = render(ShortcutsManager);
+	const search = ui.getByRole('searchbox');
+	ui.container.classList.add('editor-shell');
+	expect(getComputedStyle(search.element()).borderTopWidth).toBe('0px');
+	await search.fill('keep the full text');
+	expect(getComputedStyle(search.element()).outlineStyle).toBe('none');
+	await expect
+		.element(ui.getByRole('button', { name: formatKey('ctrl+d'), exact: true }))
+		.toBeVisible();
 });
 
 test('finds descriptions and recorded wheel bindings, then edits a wheel shortcut', async () => {

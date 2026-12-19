@@ -244,12 +244,12 @@
 {:else}
 	<div class="flex flex-col gap-2 h-full text-xs text-primary" data-shortcut-capture>
 		<div
-			class="flex items-center gap-2 rounded-lg border border-color bg-primary px-2 focus-within:ring-1 focus-within:ring-accent-primary"
+			class="flex items-center gap-2 rounded-lg border border-color bg-primary px-2 focus-within:border-[var(--accent-primary)]!"
 		>
 			<span class="material-icons text-lg! text-thirdly" aria-hidden="true">search</span>
 			<input
 				type="search"
-				class="min-w-0 flex-1 bg-transparent border-none p-0 h-9 text-sm focus:ring-0"
+				class="min-w-0 flex-1 bg-transparent border-none! p-0 h-9 text-sm focus:ring-0 focus:outline-none!"
 				aria-label={shortcutText('search')}
 				placeholder={shortcutText('search')}
 				value={recording === 'search' ? shortcutText('listen') : query}

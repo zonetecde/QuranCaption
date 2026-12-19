@@ -96,7 +96,9 @@ export default {
 		transferHelp:
 			'Saat batas dua subtitel digeser, kata yang dilewati berpindah ke subtitel di sebelahnya. Keduanya memerlukan waktu per kata. Untuk tilawah, keduanya harus berasal dari ayat yang sama.',
 		transferWords: 'Geser kata bersama batas',
-		exactSplit: 'Potong tepat di kursor',
+		splitByWords: 'Pisahkan berdasarkan kata',
+		splitKeepText: 'Pisahkan dan pertahankan teks',
+		exactSplit: 'Pisahkan berdasarkan kata di posisi kursor',
 		addAtCursor: 'Tambahkan di kursor',
 		gestureHint:
 			'Tekan lama klip untuk melihat tindakan. Ketuk klip media lalu seret untuk memindahkannya. Cubit untuk mengubah skala.',

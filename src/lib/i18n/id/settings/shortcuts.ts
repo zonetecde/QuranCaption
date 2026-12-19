@@ -62,8 +62,10 @@ export default {
 			NEXT_VERSE: 'Buka ayat berikutnya di pemilih kata.',
 			REMOVE_LAST_SUBTITLE:
 				'Hapus takarir yang diedit atau yang terakhir. Di editor gaya, hapus pilihan.',
+			SPLIT_SUBTITLE: 'Potong pada batas waktu kata terdekat.',
+			SPLIT_SUBTITLE_AT_CURSOR: 'Potong tepat di posisi putar dan bagi kata sesuai waktunya.',
 			SPLIT_SUBTITLE_EXACT:
-				'Potong tepat di posisi putar. Untuk proyek ceramah, pertahankan teks di kedua sisi.',
+				'Potong di posisi pemutaran dan pertahankan teks lengkap di kedua sisi.',
 			SELECT_ALL_SUBTITLES: 'Pilih semua takarir untuk mengubah gayanya sekaligus.',
 			INSERT_BLESSING: 'Sisipkan ﷺ di kursor atau ganti teks yang dipilih.',
 			SAVE_STYLE_PRESET: 'Konfirmasi nama dan pilihan prasetel untuk disimpan atau diekspor.',

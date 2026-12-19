@@ -1,5 +1,5 @@
 import { WordTiming } from '$lib/core/WordTiming';
-import { canSplit, splitClip } from '$lib/core/tracks';
+import { canSplit, overlaps, splitClip } from '$lib/core/tracks';
 import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
 import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 import {
@@ -21,6 +21,7 @@ import { SubtitleSplitService } from './subtitles/SubtitleSplitService.js';
 
 type SubtitleSplitOptions = {
 	forceExactCursor?: boolean;
+	duplicateText?: boolean;
 };
 
 /** Piste capable d'éditer, créer et découper les sous-titres. */
@@ -175,14 +176,14 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 				commit();
 			});
 		const candidate =
-			clip instanceof SubtitleClip && !options.forceExactCursor
+			clip instanceof SubtitleClip && !options.forceExactCursor && !options.duplicateText
 				? WordTiming.getNearestWordBoundarySplitCandidate(clip, splitTime)
 				: null;
 		const at = candidate?.splitTimeMs ?? splitTime;
 		if (!canSplit(clip, splitTime) || !canSplit(clip, at)) {
 			return false;
 		}
-		if (clip instanceof SubtitleClip) {
+		if (clip instanceof SubtitleClip && !options.duplicateText) {
 			const index =
 				candidate?.leftEndWordIndex ?? WordTiming.getExactCursorSplitWordIndex(clip, at);
 			if (index !== null && index < clip.endWordIndex) {
@@ -211,7 +212,50 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 	}
 
 	/**
-	 * Ajoute dans un intervalle libre un sous-titre construit depuis une plage de verset.
+	 * @param {number} startTime Début marqué.
+	 * @param {number} endTime Fin proposée.
+	 * @returns {Clip[]} Sous-titres recouverts, hors bornes simplement adjacentes.
+	 */
+	getSubtitleOverlaps(startTime: number, endTime: number): Clip[] {
+		const range = { startTime, endTime };
+		return this.clips.filter((item) => overlaps(item, range));
+	}
+
+	/**
+	 * Remplace uniquement la plage du nouveau sous-titre dans la transaction d'ajout.
+	 * @param {Clip} clip Sous-titre préparé.
+	 * @returns {void}
+	 */
+	protected insertSubtitleClip(clip: Clip): void {
+		const covered = this.getSubtitleOverlaps(clip.startTime, clip.endTime);
+		for (const item of covered) {
+			if (!(item instanceof SubtitleClip || item instanceof PredefinedSubtitleClip)) continue;
+			if (item instanceof SubtitleClip) item.clearVisualMerge();
+			const before = item.startTime < clip.startTime;
+			const after = item.endTime > clip.endTime;
+			if (!before && !after) {
+				this.removeClip(item.id);
+				continue;
+			}
+			let right;
+			if (before && after) {
+				right = SubtitleSplitService.cloneRightClip(item, item.startTime, item.endTime);
+				right.audioClipId = item.audioClipId;
+				right.linkId = item.linkId;
+				right.setStartTime(clip.endTime);
+				this.clips.splice(this.clips.indexOf(item) + 1, 0, right);
+			}
+			if (before) item.setEndTime(clip.startTime);
+			else item.setStartTime(clip.endTime);
+			retimeSubtitleStyles(item, 0, right);
+		}
+		const next = this.clips.findIndex((item) => item.startTime > clip.startTime);
+		this.clips.splice(next < 0 ? this.clips.length : next, 0, clip);
+		if (covered.length) this.normalizeVisualMerges();
+	}
+
+	/**
+	 * Ajoute un sous-titre construit depuis une plage de verset.
 	 * @param {Verse} verse Verset source du texte et des traductions.
 	 * @param {number} firstWordIndex Index du premier mot inclus.
 	 * @param {number} lastWordIndex Index du dernier mot inclus.

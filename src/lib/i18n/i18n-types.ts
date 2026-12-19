@@ -474,7 +474,15 @@ type RootTranslation = {
 			 */
 			transferWords: string;
 			/**
-			 * S​p​l​i​t​ ​e​x​a​c​t​l​y​ ​a​t​ ​p​l​a​y​h​e​a​d
+			 * S​p​l​i​t​ ​b​y​ ​w​o​r​d​s
+			 */
+			splitByWords: string;
+			/**
+			 * S​p​l​i​t​ ​a​n​d​ ​k​e​e​p​ ​t​e​x​t
+			 */
+			splitKeepText: string;
+			/**
+			 * S​p​l​i​t​ ​b​y​ ​w​o​r​d​s​ ​a​t​ ​c​u​r​s​o​r
 			 */
 			exactSplit: string;
 			/**
@@ -1402,6 +1410,20 @@ type RootTranslation = {
 			 * M​a​n​u​a​l​ ​s​e​g​m​e​n​t​a​t​i​o​n
 			 */
 			manual: string;
+			/**
+			 * T​h​i​s​ ​n​e​w​ ​s​u​b​t​i​t​l​e​ ​w​i​l​l​ ​o​v​e​r​w​r​i​t​e​ ​p​a​r​t​ ​o​r​ ​a​l​l​ ​o​f​ ​a​n​ ​e​x​i​s​t​i​n​g​ ​s​u​b​t​i​t​l​e​.
+			 */
+			overwriteOne: string;
+			/**
+			 * T​h​i​s​ ​n​e​w​ ​s​u​b​t​i​t​l​e​ ​w​i​l​l​ ​o​v​e​r​w​r​i​t​e​ ​a​l​l​ ​o​r​ ​p​a​r​t​ ​o​f​ ​{​c​o​u​n​t​}​ ​e​x​i​s​t​i​n​g​ ​s​u​b​t​i​t​l​e​s​.
+			 * @param {number} count
+			 */
+			overwriteMany: RequiredParams<'count'>;
+			/**
+			 * S​e​l​e​c​t​ ​w​o​r​d​s​ ​a​n​d​ ​p​r​e​s​s​ ​{​k​e​y​}​ ​t​o​ ​c​r​e​a​t​e​ ​a​ ​s​u​b​t​i​t​l​e​.
+			 * @param {unknown} key
+			 */
+			createHint: RequiredParams<'key'>;
 			/**
 			 * S​e​l​e​c​t​ ​t​h​e​ ​w​o​r​d​s​.​ ​S​e​t​ ​t​h​e​ ​s​t​a​r​t​,​ ​t​h​e​n​ ​p​l​a​y​ ​t​o​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​p​h​r​a​s​e​.
 			 */
@@ -7733,7 +7755,15 @@ type RootTranslation = {
 				 */
 				REMOVE_LAST_SUBTITLE: string;
 				/**
-				 * S​p​l​i​t​ ​a​t​ ​t​h​e​ ​e​x​a​c​t​ ​p​l​a​y​h​e​a​d​ ​t​i​m​e​.​ ​I​n​ ​s​p​e​e​c​h​ ​p​r​o​j​e​c​t​s​,​ ​k​e​e​p​ ​t​h​e​ ​t​e​x​t​ ​o​n​ ​b​o​t​h​ ​s​i​d​e​s​.
+				 * S​p​l​i​t​ ​a​t​ ​t​h​e​ ​n​e​a​r​e​s​t​ ​t​i​m​e​d​ ​w​o​r​d​ ​b​o​u​n​d​a​r​y​.
+				 */
+				SPLIT_SUBTITLE: string;
+				/**
+				 * S​p​l​i​t​ ​e​x​a​c​t​l​y​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​a​n​d​ ​d​i​s​t​r​i​b​u​t​e​ ​w​o​r​d​s​ ​b​y​ ​t​h​e​i​r​ ​t​i​m​i​n​g​s​.
+				 */
+				SPLIT_SUBTITLE_AT_CURSOR: string;
+				/**
+				 * S​p​l​i​t​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​a​n​d​ ​k​e​e​p​ ​t​h​e​ ​f​u​l​l​ ​t​e​x​t​ ​o​n​ ​b​o​t​h​ ​s​i​d​e​s​.
 				 */
 				SPLIT_SUBTITLE_EXACT: string;
 				/**
@@ -15465,7 +15495,15 @@ export type TranslationFunctions = {
 			 */
 			transferWords: () => LocalizedString;
 			/**
-			 * Split exactly at playhead
+			 * Split by words
+			 */
+			splitByWords: () => LocalizedString;
+			/**
+			 * Split and keep text
+			 */
+			splitKeepText: () => LocalizedString;
+			/**
+			 * Split by words at cursor
 			 */
 			exactSplit: () => LocalizedString;
 			/**
@@ -16380,6 +16418,18 @@ export type TranslationFunctions = {
 			 * Manual segmentation
 			 */
 			manual: () => LocalizedString;
+			/**
+			 * This new subtitle will overwrite part or all of an existing subtitle.
+			 */
+			overwriteOne: () => LocalizedString;
+			/**
+			 * This new subtitle will overwrite all or part of {count} existing subtitles.
+			 */
+			overwriteMany: (arg: { count: number }) => LocalizedString;
+			/**
+			 * Select words and press {key} to create a subtitle.
+			 */
+			createHint: (arg: { key: unknown }) => LocalizedString;
 			/**
 			 * Select the words. Set the start, then play to the end of the phrase.
 			 */
@@ -22643,7 +22693,15 @@ export type TranslationFunctions = {
 				 */
 				REMOVE_LAST_SUBTITLE: () => LocalizedString;
 				/**
-				 * Split at the exact playhead time. In speech projects, keep the text on both sides.
+				 * Split at the nearest timed word boundary.
+				 */
+				SPLIT_SUBTITLE: () => LocalizedString;
+				/**
+				 * Split exactly at the playhead and distribute words by their timings.
+				 */
+				SPLIT_SUBTITLE_AT_CURSOR: () => LocalizedString;
+				/**
+				 * Split at the playhead and keep the full text on both sides.
 				 */
 				SPLIT_SUBTITLE_EXACT: () => LocalizedString;
 				/**

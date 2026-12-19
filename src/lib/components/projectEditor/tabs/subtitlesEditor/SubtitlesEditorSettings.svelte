@@ -229,7 +229,7 @@
 										editParts: clip instanceof SubtitleClip
 									});
 								onDone();
-							}}>{$LL.editor.splitAtCursor()}</button
+							}}>{$LL.editor.touchTimeline.exactSplit()}</button
 						>
 						<button
 							class="chip"

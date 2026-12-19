@@ -277,12 +277,12 @@
 		[
 			'SPLIT_SUBTITLE',
 			shortcutTitle(shortcuts.SPLIT_SUBTITLE(), keys?.SUBTITLES_EDITOR.SPLIT_SUBTITLE.keys),
-			() => actions.handleSplitSubtitle(false)
+			() => actions.handleSplitSubtitle('words')
 		],
 		[
 			'SPLIT_SUBTITLE_EXACT',
-			shortcutTitle($labels.exactSplit(), keys?.SUBTITLES_EDITOR.SPLIT_SUBTITLE_EXACT.keys),
-			() => actions.handleSplitSubtitle(true)
+			shortcutTitle($labels.splitKeepText(), keys?.SUBTITLES_EDITOR.SPLIT_SUBTITLE_EXACT.keys),
+			() => actions.handleSplitSubtitle('keep')
 		],
 		[
 			'QUICK_MERGE_AT_CURSOR',
@@ -456,7 +456,7 @@
 			{@render tool(
 				'content_cut',
 				shortcuts.SPLIT_SUBTITLE(),
-				() => actions.handleSplitSubtitle(false),
+				() => actions.handleSplitSubtitle('words'),
 				false,
 				undefined,
 				'SPLIT_SUBTITLE'
@@ -473,7 +473,7 @@
 			{@render tool(
 				'call_split',
 				shortcuts.SPLIT_SUBTITLE(),
-				() => actions.handleSplitSubtitle(false),
+				() => actions.handleSplitSubtitle('words'),
 				false,
 				undefined,
 				'SPLIT_SUBTITLE'

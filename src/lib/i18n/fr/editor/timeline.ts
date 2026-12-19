@@ -98,7 +98,9 @@ export default {
 		transferHelp:
 			'Quand tu déplaces la limite entre deux sous-titres, les mots traversés passent de l’un à l’autre. Les mots doivent être horodatés. Pour le Coran, les deux sous-titres doivent appartenir au même verset.',
 		transferWords: 'Déplacer les mots avec la limite',
-		exactSplit: 'Scinder exactement au curseur',
+		splitByWords: 'Scinder par mots',
+		splitKeepText: 'Scinder en conservant le texte',
+		exactSplit: 'Scinder par mots au curseur',
 		addAtCursor: 'Ajouter au curseur',
 		gestureHint:
 			'Maintiens un clip pour voir ses actions. Touche un média puis fais-le glisser pour le déplacer. Pince pour zoomer.',

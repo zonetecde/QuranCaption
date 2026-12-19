@@ -14,7 +14,7 @@ import type { Style } from '$lib/classes/styles';
 import LL from '$lib/i18n/i18n-svelte';
 import type editor from '$lib/i18n/en/editor';
 import type { Project } from '$lib/classes/project/Project';
-import { shiftWord, relativeMs } from '$lib/core/time';
+import { shiftWord, relativeMs, normalizeTimeMs } from '$lib/core/time';
 import { downloadFileWithProgress } from '../media/DownloadWithProgress';
 import { ProjectService } from '../project/ProjectService';
 import { refreshSegmentationContextFromTrack } from '../segmentation/context';
@@ -163,8 +163,8 @@ export async function prependRecitationIntro(
 				// L'image de fond sans durée couvre déjà tout le projet, introduction comprise.
 				if (track.type === TrackType.Video && track.clips.length === 1 && clip.endTime === 0)
 					continue;
-				clip.startTime += offsetMs;
-				clip.endTime += offsetMs;
+				clip.startTime = normalizeTimeMs(clip.startTime + offsetMs);
+				clip.endTime = normalizeTimeMs(clip.endTime + offsetMs);
 				if (
 					(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 					clip.alignmentMetadata

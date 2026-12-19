@@ -28,6 +28,10 @@ export default {
 		editWords: 'Edit waktu per kata',
 		choose: 'Bagaimana Anda ingin memulai?',
 		manual: 'Segmentasi manual',
+		overwriteOne: 'Subtitel baru akan menimpa sebagian atau seluruh subtitel yang ada.',
+		overwriteMany:
+			'Subtitel baru akan menimpa sebagian atau seluruh isi {count} subtitel yang ada.',
+		createHint: 'Pilih kata dan tekan {key} untuk membuat subtitel.',
 		manualHint: 'Pilih kata dan atur awal, lalu putar hingga akhir frasa.',
 		aiHint: 'Selaraskan di cloud atau perangkat',
 		segmentation: 'Segmentasi',

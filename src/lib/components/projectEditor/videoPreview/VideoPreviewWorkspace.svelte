@@ -361,31 +361,50 @@
 />
 
 {#snippet previewOptions()}
-	<div
-		class="preview-options"
-		class:overlaid={display.compact && !globalState.getVideoPreviewState.isFullscreen}
-	>
+	{#if display.compact}
 		<button
-			class="sound"
-			aria-label={muted ? $workspaceMedia.unmute() : $workspaceMedia.mute()}
-			title={muted ? $workspaceMedia.unmute() : $workspaceMedia.mute()}
-			aria-pressed={muted}
-			onclick={() => (muted = !muted)}
+			class="preview-settings"
+			aria-haspopup="menu"
+			aria-label={$LL.editor.displayOptions()}
+			title={$LL.editor.displayOptions()}
+			onclick={(event) => formats.show(event)}
 		>
 			{#if muted}<span class="material-icons-outlined text-lg">volume_off</span>{:else}<Icon
-					name="Volume2"
+					name="Settings2"
 					size={18}
 				/>{/if}
 		</button>
-		<button
-			class="format"
-			aria-haspopup="menu"
-			title={$LL.export.orientation()}
-			onclick={(event) => formats.show(event)}>{ratio}<Icon name="ChevronDown" size={14} /></button
-		>
-	</div>
+	{:else}
+		<div class="preview-options">
+			<button
+				class="sound"
+				aria-label={muted ? $workspaceMedia.unmute() : $workspaceMedia.mute()}
+				title={muted ? $workspaceMedia.unmute() : $workspaceMedia.mute()}
+				aria-pressed={muted}
+				onclick={() => (muted = !muted)}
+			>
+				{#if muted}<span class="material-icons-outlined text-lg">volume_off</span>{:else}<Icon
+						name="Volume2"
+						size={18}
+					/>{/if}
+			</button>
+			<button
+				class="format"
+				aria-haspopup="menu"
+				title={$LL.export.orientation()}
+				onclick={(event) => formats.show(event)}
+				>{ratio}<Icon name="ChevronDown" size={14} /></button
+			>
+		</div>
+	{/if}
 {/snippet}
 <ContextMenu bind:this={formats}>
+	{#if display.compact}
+		<Item onclick={() => (muted = !muted)}>
+			<span class="material-icons-outlined text-lg">{muted ? 'volume_up' : 'volume_off'}</span>
+			{muted ? $workspaceMedia.unmute() : $workspaceMedia.mute()}
+		</Item>
+	{/if}
 	{#each ratios as [w, h] (w + ':' + h)}
 		<Item onclick={() => changeRatio(w, h)}>
 			{#if display.compact}
@@ -398,6 +417,7 @@
 				</span>
 			{/if}
 			{w}:{h}
+			{#if display.compact && ratio === w + ':' + h}<Icon name="Check" size={16} />{/if}
 		</Item>
 	{/each}
 </ContextMenu>
@@ -461,7 +481,6 @@
 		{#key globalState.currentProject}
 			<NativePreview {muted} bind:this={nativePlayer} speed={speedOverride ?? getSpeed()} />
 		{/key}
-		{#if showControls && editingVideo && display.compact && !globalState.getVideoPreviewState.isFullscreen}{@render previewOptions()}{/if}
 	</div>
 </section>
 
@@ -481,7 +500,7 @@
 	</div>
 {:else if showControls}
 	<VideoPreviewControlsBar
-		options={editingVideo && !display.compact ? previewOptions : undefined}
+		options={editingVideo ? previewOptions : undefined}
 		{togglePlayPause}
 		{setBoost}
 		nativeDuration={nativePlayer?.durationMs()}
@@ -508,27 +527,15 @@
 	.preview-options button:hover {
 		background: var(--bg-accent);
 	}
-	.overlaid {
-		position: absolute;
-		inset: 8px 10px auto;
-		justify-content: space-between;
-		flex-direction: row-reverse;
-		pointer-events: none;
-		z-index: 20;
-	}
-	.overlaid button {
-		pointer-events: auto;
-		background: #0b0f17a3;
-		color: white;
-		min-width: 35px;
-		border: 1px solid #ffffff20;
-		font-weight: 650;
-	}
-	.overlaid .format {
-		padding-inline: 10px;
+	.preview-settings {
+		display: grid;
+		place-items: center;
+		width: 30px;
+		height: 36px;
+		border-radius: 6px;
 	}
 	@container (width < 500px) {
-		.preview-options:not(.overlaid) {
+		.preview-options {
 			display: none;
 		}
 	}

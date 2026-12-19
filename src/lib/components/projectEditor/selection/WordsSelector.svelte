@@ -194,7 +194,7 @@
 		['SELECT_ALL_WORDS', selectAllWords],
 		['SET_END_TO_LAST', () => selectPunctuation(false)],
 		['SET_END_TO_PREVIOUS', () => selectPunctuation(true)],
-		['MARK_SUBTITLE_START', markSubtitleStart],
+		['MARK_SUBTITLE_START', () => markSubtitleStart()],
 		['ADD_CUSTOM_TEXT_CLIP', addCustomTextClip],
 		['REMOVE_LAST_SUBTITLE', removeLastSubtitle]
 	] as const;

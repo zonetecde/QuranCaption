@@ -496,15 +496,31 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(ProjectHistoryManager.undo()).toBe(false);
 	});
 
-	it.each([false, true])(
-		'splits at the requested time and queues the right clip (exact: %s)',
-		async (exact) => {
+	it.each(['words', 'cursor', 'keep'] as const)(
+		'splits at the requested time and queues the right clip (%s)',
+		async (mode) => {
 			globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
 			left.translations.en = new VerseTranslation('original translation', 'reviewed');
 			selectSubtitle(globalState.currentProject!, left);
 			globalState.getTimelineState.cursorPosition = 2150;
-			await handleSplitSubtitle(exact);
-			const cut = exact ? 2150 : 2000;
+			if (mode === 'keep') prepareCloudRealignment();
+			await handleSplitSubtitle(mode);
+			const cut = mode === 'words' ? 2000 : 2150;
+			const parts = track.clips.slice(0, 2) as SubtitleClip[];
+			expect(parts.map((part) => part.text)).toEqual(
+				mode === 'keep' ? ['one two', 'one two'] : ['one', 'two']
+			);
+			if (mode === 'keep') {
+				for (const part of parts) {
+					expect(part).toMatchObject({
+						startWordIndex: 0,
+						endWordIndex: 1,
+						alignmentMetadata: null
+					});
+					expect(getAutoRealignStatus(part)).toBe('computing');
+				}
+				expect(getAutoRealignStatus(right)).toBe('idle');
+			}
 			expect(track.clips).toHaveLength(3);
 			expect([left.endTime, track.clips[1].startTime]).toEqual([cut, cut]);
 			expect(globalState.getStylesState.selectedSubtitles).toHaveLength(0);
@@ -581,6 +597,62 @@ describe('Quran subtitle word boundary resizing', () => {
 			predefinedSubtitleType: 'Basmala',
 			id: left.id
 		});
+	});
+
+	it.each([
+		[
+			1500,
+			2000,
+			[
+				[1000, 1500],
+				[1500, 2000],
+				[2000, 2999],
+				[3000, 5999]
+			]
+		],
+		[
+			1500,
+			4000,
+			[
+				[1000, 1500],
+				[1500, 4000],
+				[4000, 5999]
+			]
+		],
+		[0, 6000, [[0, 6000]]]
+	] as const)(
+		'replaces only the marked interval %i–%i in one undo step',
+		(start, end, expected) => {
+			expect(markSubtitleStart(start)).toBe(true);
+			ProjectHistoryManager.resetForCurrentProject();
+			globalState.getTimelineState.cursorPosition = end;
+			expect(addSubtitlePreset('Basmala')).toBe(true);
+			expect(track.clips.map((c) => [c.startTime, c.endTime])).toEqual(expected);
+			expect(track.getCurrentClip(start)).toMatchObject({ predefinedSubtitleType: 'Basmala' });
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(globalState.getSubtitleTrack.clips.map((c) => [c.startTime, c.endTime])).toEqual([
+				[1000, 2999],
+				[3000, 5999]
+			]);
+			expect(ProjectHistoryManager.undo()).toBe(false);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(globalState.getSubtitleTrack.clips.map((c) => [c.startTime, c.endTime])).toEqual(
+				expected
+			);
+		}
+	);
+
+	it('restores previous subtitle markers and ignores repeated marks at the same time', () => {
+		const editor = globalState.getSubtitlesEditorState;
+		expect(markSubtitleStart(0)).toBe(true);
+		expect(markSubtitleStart(1500)).toBe(true);
+		expect(markSubtitleStart(1500)).toBe(true);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(editor.markedSubtitleStart).toBe(0);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(editor.markedSubtitleStart).toBeNull();
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(editor.markedSubtitleStart).toBe(0);
 	});
 
 	it('uses the marked start to add a preset inside a gap and removes it without shifting a neighbor', () => {

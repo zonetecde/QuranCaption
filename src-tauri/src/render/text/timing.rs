@@ -350,11 +350,11 @@ impl State<'_> {
             return 0.;
         }
         let look = self.word_look(anim);
-        let mut enter = anim.fade_in.unwrap_or(100.);
+        let mut enter = anim.fade_in.unwrap_or(250.);
         let exit = anim.fade_out.unwrap_or(match anim.variant {
             1 | 6 | 11 => 0.,
             7 => 650.,
-            _ => 120.,
+            _ => 250.,
         });
         match anim.variant {
             // Les mots déjà révélés restent visibles jusqu'au fondu final du sous-titre.
@@ -541,6 +541,12 @@ mod tests {
     /// Le halo décroît après le mot, la capsule reste continue et les durées nulles coupent net.
     #[test]
     fn word_effect_fades() {
+        let r = row(json!({"ranges":[[0,1000]],"times":[[0,1000]],
+            "styles":{"animation-11":r#"{"variant":0,"sync":"word"}"#}}));
+        for time in [125., 875.] {
+            let s = State::new(&r, time, 0.);
+            assert_eq!(s.word_level(0, s.animation(11).unwrap()), 0.5);
+        }
         for (variant, enter, exit, expected) in [
             (3, 100, 100, [0., 0.5, 1., 1., 0.5, 0., 0.]),
             (7, 100, 200, [0., 0.5, 1., 0.5, 0., 0., 0.]),

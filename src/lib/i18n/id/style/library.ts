@@ -55,7 +55,8 @@ export default {
 		tail: 'Mulai memudar setelah kata',
 		lift: 'Jarak angkat',
 		css: 'CSS kata aktif',
-		manual: 'Pilih kata di Gaya untuk menampilkan formatnya.',
+		manual:
+			'Terapkan gaya pada kata yang kamu pilih di Gaya → Gaya kata. Dengan animasi ini, gaya setiap kata baru muncul saat kata tersebut diucapkan.',
 		more: 'Tampilkan lagi'
 	},
 	studio: {

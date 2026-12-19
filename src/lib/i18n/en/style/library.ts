@@ -52,7 +52,8 @@ export default {
 		tail: 'Start fade-out after the word',
 		lift: 'Lift distance',
 		css: 'Current word CSS',
-		manual: 'Choose words in Style to reveal their formatting.',
+		manual:
+			'Apply styles to individual words in Style → Word styles. This animation reveals each word’s style only when that word is spoken.',
 		more: 'Show more'
 	},
 	studio: {

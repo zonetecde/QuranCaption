@@ -1,7 +1,6 @@
 <script lang="ts">
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
-	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { Animation } from '$lib/classes/styles/definitions/animations';
@@ -321,35 +320,32 @@
 								></button>
 							{/each}
 						</div>
-						<div class="grid grid-cols-4 gap-1" dir="ltr">
-							{#each curve as value, i (i)}
-								<div class="point">
-									{@render caption(
-										'point' + i,
-										['x₁', 'y₁', 'x₂', 'y₂'][i],
-										i < 2 ? $labels.firstPointHelp() : $labels.secondPointHelp()
-									)}
-									<input
+						{#each curve as value, i (i)}
+							{@const label = ['x₁', 'y₁', 'x₂', 'y₂'][i]}
+							<div class="field" dir="ltr">
+								{@render caption(
+									'point' + i,
+									label,
+									i < 2 ? $labels.firstPointHelp() : $labels.secondPointHelp()
+								)}
+								<div class="numeric">
+									<NumberControl
 										id="{prefix}-point{i}"
-										type="number"
-										min="0"
-										max="1"
-										step=".01"
-										onblur={(e) => (e.currentTarget.value = String(value))}
+										inspectorLabel={label}
+										style={{ valueMin: 0, valueMax: 1, step: 0.01 }}
+										sliderMax={1}
+										unit=""
 										{value}
-										use:inputHistory={'adjust animation curve'}
-										use:scrubNumber={0.01}
-										oninput={(e) => {
-											if (!Array.isArray(easing) || !Number.isFinite(e.currentTarget.valueAsNumber))
-												return;
+										onChange={(v) => {
+											if (!Array.isArray(easing) || v === '' || !Number.isFinite(Number(v))) return;
 											const points: typeof easing = [...easing];
-											points[i] = Math.max(0, Math.min(1, e.currentTarget.valueAsNumber));
+											points[i] = Math.max(0, Math.min(1, Number(v)));
 											change({ easing: points });
 										}}
 									/>
 								</div>
-							{/each}
-						</div>
+							</div>
+						{/each}
 					{/if}
 				{/if}
 
@@ -486,15 +482,11 @@
 	.controls :global(.style-info-trigger) {
 		overflow: clip;
 	}
-	.point input::-webkit-inner-spin-button {
-		appearance: none;
-	}
 	@media (hover: hover) and (pointer: fine) {
 		.field:not(:hover, :focus-within) :global(.style-info-trigger) {
 			opacity: 0;
 		}
 	}
-	input[type='number'],
 	select {
 		background: var(--bg-primary);
 		color: var(--text-primary);
@@ -504,21 +496,8 @@
 		min-width: 0;
 		height: 30px;
 		padding: 3px 6px;
-	}
-	input[type='number'] {
-		cursor: ew-resize;
-	}
-	select {
 		width: 100%;
 		padding-inline-end: 18px;
-	}
-	.point {
-		display: grid;
-		min-width: 0;
-		gap: 2px;
-	}
-	.point input {
-		width: 100%;
 	}
 	.pivot {
 		width: 20px;

@@ -329,8 +329,8 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 /** @param {Animation} a Word effect. @returns {object} Durations in milliseconds shared by controls and mixed selections. */
 export function wordEffectTiming(a: Animation) {
 	return {
-		fadeIn: a.fadeIn ?? 100,
-		fadeOut: a.fadeOut ?? (a.variant === 7 ? 650 : [1, 6, 11].includes(a.variant) ? 0 : 120),
+		fadeIn: a.fadeIn ?? 250,
+		fadeOut: a.fadeOut ?? (a.variant === 7 ? 650 : [1, 6, 11].includes(a.variant) ? 0 : 250),
 		moveDuration: a.variant === 3 ? (a.moveDuration ?? 160) : undefined
 	};
 }

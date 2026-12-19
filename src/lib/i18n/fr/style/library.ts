@@ -56,7 +56,8 @@ export default {
 		tail: 'Démarrer le fondu de sortie après le mot',
 		lift: 'Hauteur du déplacement',
 		css: 'CSS du mot actif',
-		manual: 'Choisis des mots dans Style pour révéler leur mise en forme.',
+		manual:
+			'Dans Style → Styles de mots, applique un style aux mots de ton choix. Cette animation révèle le style de chaque mot au moment où il est prononcé.',
 		more: 'Afficher la suite'
 	},
 	studio: {

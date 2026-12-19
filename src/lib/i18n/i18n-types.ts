@@ -13268,7 +13268,7 @@ type RootTranslation = {
 			 */
 			css: string;
 			/**
-			 * C​h​o​o​s​e​ ​w​o​r​d​s​ ​i​n​ ​S​t​y​l​e​ ​t​o​ ​r​e​v​e​a​l​ ​t​h​e​i​r​ ​f​o​r​m​a​t​t​i​n​g​.
+			 * A​p​p​l​y​ ​s​t​y​l​e​s​ ​t​o​ ​i​n​d​i​v​i​d​u​a​l​ ​w​o​r​d​s​ ​i​n​ ​S​t​y​l​e​ ​→​ ​W​o​r​d​ ​s​t​y​l​e​s​.​ ​T​h​i​s​ ​a​n​i​m​a​t​i​o​n​ ​r​e​v​e​a​l​s​ ​e​a​c​h​ ​w​o​r​d​’​s​ ​s​t​y​l​e​ ​o​n​l​y​ ​w​h​e​n​ ​t​h​a​t​ ​w​o​r​d​ ​i​s​ ​s​p​o​k​e​n​.
 			 */
 			manual: string;
 			/**
@@ -28374,7 +28374,7 @@ export type TranslationFunctions = {
 			 */
 			css: () => LocalizedString;
 			/**
-			 * Choose words in Style to reveal their formatting.
+			 * Apply styles to individual words in Style → Word styles. This animation reveals each word’s style only when that word is spoken.
 			 */
 			manual: () => LocalizedString;
 			/**

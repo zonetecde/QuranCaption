@@ -445,6 +445,39 @@ it('stacks word animations, toggles individual cards and clears only the current
 	await tick();
 	const cards = container.querySelectorAll<HTMLButtonElement>('.library .sample');
 	expect(cards).toHaveLength(15);
+	expect(container.querySelectorAll('.library .cards')).toHaveLength(1);
+	expect(container.querySelectorAll('.library .tile .style-info-trigger')).toHaveLength(1);
+	const info = cards[12].parentElement!.querySelector<HTMLButtonElement>('.style-info-trigger')!;
+	const lastLine = Array.from(info.previousElementSibling!.getClientRects()).at(-1)!;
+	const icon = info.getBoundingClientRect();
+	expect(icon.left - lastLine.right).toBeGreaterThanOrEqual(0);
+	expect(icon.left - lastLine.right).toBeLessThan(8);
+	expect(icon.top).toBeLessThan(lastLine.bottom);
+	expect(icon.bottom).toBeGreaterThan(lastLine.top);
+	const tooltip = info.nextElementSibling!;
+	info.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	expect(tooltip.matches(':popover-open')).toBe(true);
+	expect(tooltip.textContent).toContain('Word styles');
+	info.click();
+	expect(getAnimation(scope, 11)).toBeUndefined();
+	info.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+	expect(tooltip.matches(':popover-open')).toBe(false);
+	for (const [i, card] of cards.entries()) {
+		const strip = card.querySelector('.strip')!;
+		expect(strip.getBoundingClientRect().top).toBe(
+			card.getBoundingClientRect().top + card.clientTop
+		);
+		if (i)
+			expect(strip.querySelector('img')?.src).toContain('/animations/11-' + (i - 1) + '-ar.jpg');
+	}
+	for (const i of [12, 13, 14]) {
+		cards[i].click();
+		await tick();
+		expect(cards[i].ariaPressed).toBe('true');
+		cards[i].click();
+		await tick();
+		expect(cards[0].ariaPressed).toBe('true');
+	}
 	for (const i of [2, 5, 8]) {
 		cards[i].click();
 		await tick();
@@ -527,7 +560,7 @@ it('adds a loop only where missing and toggles it across mixed clips in one undo
 	expect(getAnimation(two, 2)?.additional?.[0].variant).toBe(1);
 });
 
-it('edits word fades and capsule movement without changing word synchronization', async () => {
+it('edits word appearance, fades and capsule movement without changing word synchronization', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();
 	const project = decodeProject(JSON.parse(tutorial));
@@ -544,7 +577,27 @@ it('edits word fades and capsule movement without changing word synchronization'
 		expect(panel.querySelector('[data-field="sync"]')?.textContent).toContain(
 			get(animationLabels).word()
 		);
-		expect(panel.querySelector('.word-fields')).not.toBeNull();
+		const fields = panel.querySelector<HTMLElement>('.word-fields')!;
+		const sliders = fields.querySelectorAll<HTMLInputElement>('input[type=range]');
+		const numbers = fields.querySelectorAll<HTMLInputElement>('input[type=number]');
+		expect(sliders).toHaveLength(numbers.length);
+		if (variant === 8) {
+			expect(sliders).toHaveLength(5);
+			sliders[4].value = '-12';
+			sliders[4].dispatchEvent(new Event('input', { bubbles: true }));
+			sliders[4].dispatchEvent(new Event('change', { bubbles: true }));
+			await tick();
+			expect(numbers[4].value).toBe('-12');
+			numbers[4].dispatchEvent(
+				new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 })
+			);
+			await tick();
+			expect(sliders[4].value).toBe('-11');
+			expect(getAnimation(scope, 11)?.appearance?.offset).toBe(-11);
+			getProjectSession(project).history.undo();
+			await tick();
+			expect(numbers[4].value).toBe('-12');
+		}
 		for (const key of ['fadeIn', 'fadeOut', 'moveDuration'] as const) {
 			const input = panel.querySelector<HTMLInputElement>(
 				`[data-field="${key}"] input[type="number"]`

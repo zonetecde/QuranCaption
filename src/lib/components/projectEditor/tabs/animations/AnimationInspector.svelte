@@ -267,6 +267,26 @@
 			class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden border-t border-color"
 			bind:this={panel}
 			data-slot={family}
+			onwheel={(e) => {
+				const input = e.target;
+				if (
+					!(input instanceof HTMLInputElement) ||
+					input.type !== 'number' ||
+					input.disabled ||
+					input.readOnly ||
+					input.step === 'any' ||
+					!e.deltaY ||
+					e.ctrlKey
+				)
+					return;
+				e.preventDefault();
+				const previous = input.value;
+				if (e.deltaY < 0) input.stepUp();
+				else input.stepDown();
+				if (previous === input.value) return;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+				input.dispatchEvent(new Event('change', { bubbles: true }));
+			}}
 		>
 			<div class="flex items-center gap-1 px-2 py-2">
 				<span

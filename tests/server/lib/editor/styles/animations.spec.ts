@@ -41,6 +41,7 @@ import {
 	getAnimation,
 	inheritAnimation,
 	saveCombination,
+	wordEffectTiming,
 	variantCount
 } from '$lib/editor/styles/animations';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -140,6 +141,11 @@ it('keeps global, mixed, cleared and inherited slots separate across save and re
 });
 
 it('keeps word fades and capsule travel independent across selections and reopening', () => {
+	for (let variant = 0; variant < variantCount(11); variant++) {
+		const timing = wordEffectTiming(defaultAnimation(11, variant));
+		expect(timing.fadeIn).toBe(250);
+		expect(timing.fadeOut).toBe(variant === 7 ? 650 : [1, 6, 11].includes(variant) ? 0 : 250);
+	}
 	const scope = target();
 	const clips = scope.project.content.timeline
 		.getRecitationTrack()

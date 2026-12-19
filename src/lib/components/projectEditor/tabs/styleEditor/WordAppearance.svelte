@@ -3,6 +3,7 @@
 	import { unsupportedNativeCss } from '$lib/render/nativeCss';
 	import { wordLimits, type WordAppearance } from '$lib/core/wordAppearance';
 	import type { TranslationInlineStyleFlags as Flags } from '$lib/classes/translations/Translation.svelte';
+	import NumberControl from './controls/NumberControl.svelte';
 	import { wordLabels as copy } from './wordLabels';
 
 	let {
@@ -20,39 +21,59 @@
 		change: (patch: WordAppearance) => void;
 		edit?: (patch: Partial<Flags>) => void;
 	} = $props();
+	const prefix = $props.id();
 	const remembered = $state<Record<string, string | number>>({});
 </script>
 
 {#snippet number(key: keyof typeof wordLimits, fallback: number)}
-	<div class="field">
-		{#if brush && (key === 'size' || key === 'opacity')}
-			<input
-				type="checkbox"
-				checked={look[key] !== undefined}
-				aria-label={$copy[key]()}
-				onchange={(e) => {
-					if (look[key] !== undefined) remembered[key] = look[key];
-					change({ [key]: e.currentTarget.checked ? (remembered[key] ?? fallback) : undefined });
+	{#if variant !== undefined}
+		{@const [min, max] = wordLimits[key]}
+		<div class="numeric">
+			<label for="{prefix}-{key}">{$copy[key]()}</label>
+			<NumberControl
+				id={prefix + '-' + key}
+				inspectorLabel={$copy[key]()}
+				style={{ valueMin: min, valueMax: max, step: 1 }}
+				sliderMax={max}
+				unit=""
+				value={look[key] ?? fallback}
+				onChange={(v) => {
+					if (v === '' || !Number.isFinite(Number(v))) return;
+					change({ [key]: Math.max(min, Math.min(max, Number(v))) });
 				}}
 			/>
-		{/if}<label class="grow"
-			><span>{$copy[key]()}</span><input
-				type="number"
-				min={wordLimits[key][0]}
-				max={wordLimits[key][1]}
-				value={look[key] ?? (brush ? remembered[key] : undefined) ?? fallback}
-				onchange={(e) => {
-					const input = e.currentTarget;
-					const [min, max] = wordLimits[key];
-					const value = Number.isFinite(input.valueAsNumber)
-						? Math.max(min, Math.min(max, input.valueAsNumber))
-						: fallback;
-					input.value = String(value);
-					change({ [key]: value });
-				}}
-			/></label
-		>
-	</div>
+		</div>
+	{:else}
+		<div class="field">
+			{#if brush && (key === 'size' || key === 'opacity')}
+				<input
+					type="checkbox"
+					checked={look[key] !== undefined}
+					aria-label={$copy[key]()}
+					onchange={(e) => {
+						if (look[key] !== undefined) remembered[key] = look[key];
+						change({ [key]: e.currentTarget.checked ? (remembered[key] ?? fallback) : undefined });
+					}}
+				/>
+			{/if}<label class="grow"
+				><span>{$copy[key]()}</span><input
+					type="number"
+					min={wordLimits[key][0]}
+					max={wordLimits[key][1]}
+					value={look[key] ?? (brush ? remembered[key] : undefined) ?? fallback}
+					onchange={(e) => {
+						const input = e.currentTarget;
+						const [min, max] = wordLimits[key];
+						const value = Number.isFinite(input.valueAsNumber)
+							? Math.max(min, Math.min(max, input.valueAsNumber))
+							: fallback;
+						input.value = String(value);
+						change({ [key]: value });
+					}}
+				/></label
+			>
+		</div>
+	{/if}
 {/snippet}
 {#snippet toggle(key: 'keep' | 'instant' | 'verse' | 'tint' | 'tail', fallback = false)}
 	<label
@@ -219,6 +240,15 @@
 		padding: 0.5rem 0;
 		font-size: 13px;
 		color: var(--text-primary);
+	}
+	.numeric {
+		display: grid;
+		grid-template-columns: minmax(0, 39%) minmax(0, 1fr) 80px;
+		align-items: center;
+		gap: 7px;
+		font-size: 12px;
+		color: var(--text-secondary);
+		overflow-wrap: anywhere;
 	}
 	.field,
 	label {

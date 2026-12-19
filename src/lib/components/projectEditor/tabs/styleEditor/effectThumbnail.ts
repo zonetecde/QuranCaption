@@ -48,6 +48,8 @@ export async function renderThumbnail(
 				},
 				{
 					id: arabic ? 'arabic' : 'sample',
+					// Keep the sample legible while the word effect controls its own fades.
+					subtitle: !!values['animation-11'],
 					z: 1,
 					styles: {
 						'font-family': arabic ? 'Hafs' : 'Georgia',

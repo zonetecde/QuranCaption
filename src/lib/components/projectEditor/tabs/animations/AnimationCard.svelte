@@ -13,6 +13,8 @@
 		getAnimation,
 		type Combination
 	} from '$lib/editor/styles/animations';
+	import StyleInfo from '../styleEditor/StyleInfo.svelte';
+	import { wordLabels } from '../styleEditor/wordLabels';
 	import { thumbnailSource } from '../styleEditor/effectThumbnail';
 	import type { EffectScope, SavedEffect } from '$lib/editor/styles/styleEffects';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
@@ -51,6 +53,7 @@
 	} = $props();
 	const settings = $derived(globalState.settings!);
 	const favorite = $derived(settings.animationFavorites.includes(id));
+	const revealStyles = $derived(family === 11 && variant === 11);
 	const title = $derived(name ?? animationName(family, variant));
 	const active = $derived(combo ? undefined : getAnimation(scope, family));
 	const remove = $derived(variant === 'cut' && family >= 2);
@@ -141,11 +144,12 @@
 	}
 </script>
 
-<div class="tile" class:quick>
+<div class="tile" class:quick class:revealStyles>
 	<button
 		type="button"
 		class="sample"
 		{title}
+		aria-label={revealStyles ? title : undefined}
 		aria-pressed={current}
 		onclick={select}
 		onpointerenter={audition}
@@ -160,21 +164,6 @@
 					aria-hidden="true">close</span
 				></span
 			>
-		{:else if !combo && family === 11 && variant >= 8}
-			<span class="strip"
-				><span
-					class="material-icons-outlined absolute inset-0 grid! place-items-center text-3xl! text-accent-primary"
-					aria-hidden="true"
-					>{[
-						'format_color_fill',
-						'horizontal_rule',
-						'opacity',
-						'auto_fix_high',
-						'code',
-						'filter_1'
-					][variant - 8]}</span
-				></span
-			>
 		{:else}
 			<span class="strip"
 				><img
@@ -183,12 +172,23 @@
 					loading="lazy"
 					decoding="async"
 					src={thumbnailSource(scope.layer, '/animations/' + id, thumbnail)}
-					style:--rest={family === 0 ? '-20%' : family === 1 ? '-70%' : '-35%'}
+					style:--rest={family === 0
+						? '-20%'
+						: family === 1
+							? '-70%'
+							: family === 11
+								? '-45%'
+								: '-35%'}
 				/></span
 			>
 		{/if}
-		<span class="caption">{title}</span>
+		{#if !revealStyles}<span class="caption">{title}</span>{/if}
 	</button>
+	{#if revealStyles}
+		<div class="caption">
+			<span>{title}</span>&nbsp;<StyleInfo description={$wordLabels.manual()} />
+		</div>
+	{/if}
 	{#if !quick}<button
 			type="button"
 			class="star material-icons"
@@ -204,7 +204,8 @@
 		min-width: 0;
 	}
 	.sample {
-		display: block;
+		display: flex;
+		flex-direction: column;
 		width: 100%;
 		height: 100%;
 		overflow: hidden;
@@ -216,15 +217,39 @@
 		cursor: pointer;
 	}
 	.caption {
-		display: block;
+		margin-block: auto;
 		padding: 6px 4px;
 		overflow-wrap: anywhere;
+	}
+	.revealStyles {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.revealStyles .sample,
+	.revealStyles .caption {
+		grid-area: 1 / 1;
+	}
+	.revealStyles .caption {
+		/* Keep the help button separate from the card button, below the 5:3 thumbnail. */
+		margin-block: 60% 0;
+		text-align: center;
+		align-content: center;
+		line-height: 1.15;
+		pointer-events: none;
+	}
+	.revealStyles .sample:is(:hover, [aria-pressed='true']) + .caption {
+		color: var(--accent-primary);
+	}
+	.revealStyles :global(.style-info-trigger) {
+		vertical-align: middle;
+		pointer-events: auto;
 	}
 	.quick .sample {
 		font-size: 11px;
 	}
 	.strip {
-		display: block;
+		width: 100%;
+		flex-shrink: 0;
 		position: relative;
 		overflow: hidden;
 		background: #304459;

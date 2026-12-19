@@ -57,7 +57,8 @@
 		layer && !isSubtitleLayer(project, layer) && !custom && layer !== 'global'
 	);
 	const canLayout = $derived(
-		layer &&
+		layout &&
+			layer &&
 			!['global', 'overlay', 'video-frame', 'ayah-container'].includes(layer) &&
 			(!isSubtitleLayer(project, layer) ||
 				globalState.getStylesState.getCurrentSelection() === layer)
@@ -85,7 +86,7 @@
 	);
 
 	const hits = $derived(
-		layout && layer && styleSearchQuery()
+		(layout || display.compact) && layer && styleSearchQuery()
 			? effectResults(effectScope(project, layer), styleSearchQuery(), $LL)
 			: []
 	);
@@ -185,9 +186,15 @@
 				(!display.compact && ['positioning', 'animation'].includes(category.id))
 			)
 				continue;
-			if (layout && effectGroups.some((g) => g.category === category.id)) continue;
+			if ((layout || display.compact) && effectGroups.some((g) => g.category === category.id))
+				continue;
 
-			const id = layout && panelMetadata.id === 'advanced' ? 'essentials' : panelMetadata.id;
+			const id =
+				display.compact && category.id === 'animation'
+					? 'layout'
+					: (layout || display.compact) && panelMetadata.id === 'advanced'
+						? 'essentials'
+						: panelMetadata.id;
 			const panel = panels.get(id) ?? {
 				id,
 				icon: panelMetadata.icon,
@@ -210,7 +217,7 @@
 				categoryIds: []
 			});
 		if (
-			layout &&
+			(layout || display.compact) &&
 			panels.get('essentials')?.categoryIds.includes('general') &&
 			getCategoriesToDisplay().some(
 				(c) =>
@@ -286,7 +293,7 @@
 	 * @returns {string} Libellé du panneau.
 	 */
 	function getPanelLabel(panel: StylePanel): string {
-		if (layout) {
+		if (layout || display.compact) {
 			if (panel.id === 'essentials') return $studioLabels.textTab();
 			if (panel.id === 'layout') return $studioLabels.layoutTab();
 			if (panel.id === 'quran') return $studioLabels.quranTab();
@@ -645,7 +652,7 @@
 
 		return styles.filter((style) => {
 			if (
-				layout &&
+				(layout || display.compact) &&
 				category.id === 'general' &&
 				['essentials', 'quran'].includes(panel.id) &&
 				isQuran(style) !== (panel.id === 'quran')
@@ -751,7 +758,7 @@
 	 * @returns {boolean} `true` si le panneau contient un résultat.
 	 */
 	function panelHasSearchResult(panel: StylePanel): boolean {
-		if (panel.id === 'layout') return !!layoutMatches;
+		if (layout && panel.id === 'layout') return !!layoutMatches;
 		if (panel.categoryIds.includes('general') && showHifz) return true;
 
 		return getPanelCategories(panel).some((category) => {
@@ -806,14 +813,20 @@
 </script>
 
 <div
-	class:studio={!!layout}
+	class:studio={!!layout || display.compact}
 	class="bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow"
 >
 	{#if presetLibraryOpen}
 		<PresetLibrary onBack={closePresetLibrary} />
 	{:else}
 		<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
-			<StyleEditorHeader panels={stylePanels()} {openPresetLibrary} {getPanelLabel} {selectPanel} />
+			<StyleEditorHeader
+				{layer}
+				panels={stylePanels()}
+				{openPresetLibrary}
+				{getPanelLabel}
+				{selectPanel}
+			/>
 			<div
 				class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"
 				bind:this={desktopContainer}
@@ -845,7 +858,7 @@
 							class="style-panel-content"
 							aria-label={getPanelLabel(panel)}
 						>
-							{#if panel.id === 'layout'}
+							{#if layout && panel.id === 'layout'}
 								{@const element = overlay && getCategoriesToDisplay().find((c) => c.id === layer)}
 								{#if element && element.ui?.headerStyle && !isFeatureEnabled(element.ui.headerStyle, element)}
 									<div inert class="opacity-50">{@render layout?.()}</div>
@@ -892,7 +905,7 @@
 									{@const headerStyle = getCategoryHeaderStyle(category)}
 									{#if (showHifz && category.id === 'general') || visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category)))}
 										<StyleCategoryBlock
-											compactSections={!!layout}
+											compactSections={!!layout || display.compact}
 											quran={panel.id === 'quran'}
 											{showHifz}
 											{category}

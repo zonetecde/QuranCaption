@@ -1,5 +1,6 @@
 <script lang="ts">
 	import WordAppearance from '../styleEditor/WordAppearance.svelte';
+	import { display } from '$lib/runes/display.svelte';
 	import { tick } from 'svelte';
 	import { effectResults } from '../styleEditor/styleDependencies';
 	import type { StyleName } from '$lib/classes/styles';
@@ -195,17 +196,18 @@
 >
 	<header class="flex items-center px-2 py-1 gap-2">
 		<StyleTarget {layer} />
-		<button
-			type="button"
-			class="material-icons-outlined"
-			title={shortcutTitle(
-				$LL.common.close(),
-				settings.shortcuts.EDITING.TOGGLE_STYLE_INSPECTOR.keys
-			)}
-			onclick={() => (inspector.open = false)}>close</button
-		>
+		{#if !display.compact}<button
+				type="button"
+				class="material-icons-outlined"
+				title={shortcutTitle(
+					$LL.common.close(),
+					settings.shortcuts.EDITING.TOGGLE_STYLE_INSPECTOR.keys
+				)}
+				onclick={() => (inspector.open = false)}>close</button
+			>
+		{/if}
 	</header>
-	<TextScope {layer} />
+	{#if !display.compact}<TextScope {layer} />{/if}
 
 	<div class="relative mx-2 mb-2">
 		<span class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-secondary"

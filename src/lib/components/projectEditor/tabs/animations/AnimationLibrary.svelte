@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import {
@@ -39,7 +40,7 @@
 	const timing = $derived(preferences.animationTiming);
 	const effects = $derived(
 		effectGroups
-			.map((group) => animationGroups.indexOf(group))
+			.map((group) => animationGroups.findIndex((item) => item?.category === group.category))
 			.filter((f) => f >= 3 && supportsAnimation(scope, f))
 	);
 	const effectFamily = $derived(
@@ -186,6 +187,10 @@
 		void ui.favorites;
 		if (list) {
 			list.scrollTop = 0;
+			if (display.compact) {
+				list.closest('.library')?.scrollTo(0, 0);
+				return;
+			}
 			list
 				.querySelector('.cards button[aria-pressed=true]:first-child')
 				?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
@@ -218,17 +223,17 @@
 				{/each}
 			</div>
 		{/if}
-		<p class="mx-3 mt-2 text-secondary leading-relaxed">
-			{family === -1
-				? $labels.mixHint()
-				: family === 0
-					? $labels.enterHint()
-					: family === 1
-						? $labels.outHint()
-						: family === 2
-							? $labels.loopHint()
-							: $labels.effectsHint()}
-		</p>
+		{#if !display.compact || family === -1}<p class="mx-3 mt-2 text-secondary leading-relaxed">
+				{family === -1
+					? $labels.mixHint()
+					: family === 0
+						? $labels.enterHint()
+						: family === 1
+							? $labels.outHint()
+							: family === 2
+								? $labels.loopHint()
+								: $labels.effectsHint()}
+			</p>{/if}
 		{#if family === -1}
 			<div
 				class="mode mx-3 mt-2 flex gap-1 rounded-md bg-primary p-[3px] text-xs"
@@ -294,10 +299,14 @@
 					</div>
 				{:else}<p>{$LL.style.noMatchingStyles()}</p>{/each}
 			{/if}
+			{#if display.compact && (family === -1 ? filtered.length : groups.length)}
+				<p class="text-center text-xs text-secondary py-2">{$studio.holdPreview()}</p>
+			{/if}
 		</div>
 		{#if family === -1 && chosen}
 			<dialog
 				bind:this={confirmation}
+				class:compact={display.compact}
 				aria-label={chosen.name}
 				oncancel={() => (selected = undefined)}
 				class="m-auto w-[min(28rem,92vw)] rounded-xl border border-color p-5 bg-secondary text-primary text-sm shadow-xl"
@@ -333,10 +342,18 @@
 						type="button"
 						class="flex-1 rounded-md bg-primary"
 						class:preview={!!effectPreview.value}
-						onclick={() => chosen && previewCombination(scope, chosen.combo, full)}
-						onpointerenter={() => hover && chosen && previewCombination(scope, chosen.combo, full)}
-						onpointerleave={() => (effectPreview.value = undefined)}
-						onfocus={() => hover && chosen && previewCombination(scope, chosen.combo, full)}
+						aria-pressed={display.compact ? !!effectPreview.value : undefined}
+						onclick={() => {
+							if (display.compact && effectPreview.value) effectPreview.value = undefined;
+							else if (chosen) previewCombination(scope, chosen.combo, full);
+						}}
+						onpointerenter={() =>
+							!display.compact && hover && chosen && previewCombination(scope, chosen.combo, full)}
+						onpointerleave={() => {
+							if (!display.compact) effectPreview.value = undefined;
+						}}
+						onfocus={() =>
+							!display.compact && hover && chosen && previewCombination(scope, chosen.combo, full)}
 						onblur={() => (effectPreview.value = undefined)}>{$labels.play()}</button
 					>
 					<button
@@ -363,7 +380,19 @@
 	dialog::backdrop {
 		background: rgb(0 0 0 / 55%);
 	}
-	dialog:has(.preview) {
+	dialog.compact {
+		margin-bottom: calc(12px + env(safe-area-inset-bottom));
+		max-height: 55dvh;
+	}
+	@media (orientation: landscape) {
+		dialog.compact {
+			width: 50vw;
+			margin-block: auto;
+			margin-inline-end: calc(12px + env(safe-area-inset-right));
+			max-height: 90dvh;
+		}
+	}
+	dialog:not(.compact):has(.preview) {
 		opacity: 0.1;
 	}
 	dialog:has(.preview)::backdrop {

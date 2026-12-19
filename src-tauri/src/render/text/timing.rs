@@ -272,10 +272,6 @@ impl Motion {
     pub(super) fn spans_ayah(&self, i: usize) -> bool {
         self.slot(i).is_some_and(Animation::ayah)
     }
-    /// Un panneau animé reste attaché à son sous-titre même en mode « toujours visible ».
-    pub(super) fn has_panel(&self) -> bool {
-        self.slot(5).is_some() || self.slot(6).is_some()
-    }
     /// Renvoie la définition active de la famille demandée.
     fn slot(&self, i: usize) -> Option<&Animation> {
         self.slots.get(i)?.as_deref()

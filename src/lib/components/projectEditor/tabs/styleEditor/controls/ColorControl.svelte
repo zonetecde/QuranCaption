@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pickColor } from '../../../colorPicker';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { isWindows } from '$lib/platform/capabilities';
 	import { captureColorPickerImage, samplePreviewPixel } from '$lib/platform/styleCapture';
@@ -256,6 +257,7 @@
 <div class="flex items-center gap-x-2">
 	<input
 		type="color"
+		onclick={pickColor}
 		value={String(value)}
 		class="style-color-picker"
 		oninput={(event) => applyPickerValue((event.target as HTMLInputElement).value)}

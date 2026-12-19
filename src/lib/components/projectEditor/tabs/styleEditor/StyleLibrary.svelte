@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+	import { display } from '$lib/runes/display.svelte';
+	import WordInspector from './WordInspector.svelte';
 	import WordStyles from './WordStyles.svelte';
 	import { wordLabels } from './wordLabels';
 	import AnimationQuick from '../animations/AnimationQuick.svelte';
@@ -27,7 +31,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { effectPreview, previewEffect } from './effectPreview.svelte';
+	import { effectPreview, holdPreview, previewCustom, previewEffect } from './effectPreview.svelte';
 	import { renderThumbnails, thumbnailSource } from './effectThumbnail';
 	import { studioLabels as copy } from './studioLabels';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
@@ -130,6 +134,7 @@
 		const key = inspector.effectKey;
 		if (list && tab === 'effects') {
 			list.scrollTo(0, 0);
+			if (display.compact) list.closest('.library')?.scrollTo(0, 0);
 			if (key) list.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
 		}
 	});
@@ -197,7 +202,7 @@
 					inspector.effectKey = undefined;
 					preferences.effectCategory = section.group.category;
 					if (preferences.effectCategory === 'word-by-word-highlight') {
-						inspector.open = true;
+						if (!display.compact) inspector.open = true;
 						project.projectEditorState.videoPreview.showLayers = false;
 						inspector.effectSearch = '';
 					}
@@ -214,8 +219,18 @@
 					{@const target = scope.styles?.target}
 					{@const focus =
 						preferences.effectCategory === group.category ? inspector.effectKey : undefined}
-					<section data-effect-group={group.category}>
-						{#if group.category === 'word-by-word-highlight'}<WordStyles />{:else}
+					<section
+						data-effect-group={group.category}
+						inert={display.compact &&
+							!!layerFlags(project.content, layer).locked &&
+							group.category !== 'word-by-word-highlight'}
+					>
+						{#if group.category === 'word-by-word-highlight'}
+							{#if display.compact}<WordInspector />
+								<details class="text-secondary text-xs">
+									<summary class="py-2">{$wordLabels.title()}</summary><WordStyles />
+								</details>{:else}<WordStyles />{/if}
+						{:else}
 							<div class="flex items-center gap-1 py-2">
 								<strong class="grow truncate" title={label(group)}>{chosen.title}</strong>
 								<button
@@ -242,6 +257,10 @@
 									class="card none"
 									title={$LL.common.none()}
 									aria-pressed={chosen.disabled}
+									onpointerdown={(event) =>
+										holdPreview(event, () =>
+											previewEffect(scope, group, { [group.toggle]: false })
+										)}
 									onclick={() => {
 										clear();
 										if (!chosen.disabled) toggleControl?.applyValue(false);
@@ -259,6 +278,8 @@
 											class="card"
 											title={item.name}
 											aria-pressed={selected}
+											onpointerdown={(event) =>
+												holdPreview(event, () => previewEffect(scope, group, item.values))}
 											onpointerenter={(event) => {
 												clear();
 												if (hover && event.pointerType !== 'touch' && !event.buttons)
@@ -326,24 +347,38 @@
 									type="button"
 									class="card custom"
 									aria-pressed={customSelected}
+									onpointerdown={(event) =>
+										holdPreview(event, () =>
+											previewCustom(scope, group, chosen.canRecall && !!active)
+										)}
 									onclick={() => {
 										clear();
 										if (customSelected) return toggleControl?.applyValue(false);
 										if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
 										else {
 											if (chosen.disabled) toggleControl?.applyValue(true);
-											list
-												?.querySelector<HTMLElement>(
-													'.style-control-list input,.style-control-list select'
-												)
-												?.focus();
+											if (!display.compact)
+												list
+													?.querySelector<HTMLElement>(
+														'.style-control-list input,.style-control-list select'
+													)
+													?.focus();
 										}
+										if (display.compact)
+											void tick().then(() =>
+												list
+													?.querySelector('.style-control-list')
+													?.scrollIntoView({ block: 'start' })
+											);
 									}}
 									><span class="sample material-icons-outlined">tune</span><span
 										class="block truncate px-1 py-1">{$LL.common.custom()}</span
 									></button
 								>
 							</div>
+							{#if display.compact}<p class="text-center text-xs text-secondary py-2">
+									{$copy.holdPreview()}
+								</p>{/if}
 							{#if !chosen.disabled || (focus && focus !== group.toggle)}<div
 									class="flex items-center gap-2 py-2"
 								>
@@ -364,26 +399,26 @@
 				{/key}
 			{:else if !hits.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
 		</div>
-		<footer
-			class="flex shrink-0 items-center gap-2 whitespace-nowrap border-t border-color px-3 py-1 text-xs"
-		>
-			<strong class="text-secondary">{$copy.active()}:</strong>
-			<div class="flex gap-1 overflow-x-auto">
-				{#each applied as item (item.group.category)}
-					<button
-						class="chip"
-						type="button"
-						onclick={() => {
-							inspector.effectSearch = '';
-							inspector.effectKey = undefined;
-							preferences.effectCategory = item.group.category;
-						}}>{item.active?.name ?? item.title}</button
-					>
-				{:else}
-					<span class="text-secondary">&mdash;</span>
-				{/each}
-			</div>
-		</footer>
+		{#if !display.compact || applied.length}<footer
+				class="flex shrink-0 items-center gap-2 whitespace-nowrap border-t border-color px-3 py-1 text-xs"
+			>
+				<strong class="text-secondary">{$copy.active()}:</strong>
+				<div class="flex gap-1 overflow-x-auto">
+					{#each applied as item (item.group.category)}
+						<button
+							class="chip"
+							type="button"
+							onclick={() => {
+								inspector.effectSearch = '';
+								inspector.effectKey = undefined;
+								preferences.effectCategory = item.group.category;
+							}}>{item.active?.name ?? item.title}</button
+						>
+					{:else}
+						<span class="text-secondary">&mdash;</span>
+					{/each}
+				</div>
+			</footer>{/if}
 	{/if}
 </aside>
 
@@ -505,7 +540,11 @@
 		background: var(--bg-primary);
 		font-size: 12px;
 	}
-	.card:hover,
+	@media (hover: hover) {
+		.card:hover {
+			border-color: var(--accent-primary);
+		}
+	}
 	.card[aria-pressed='true'] {
 		border-color: var(--accent-primary);
 	}

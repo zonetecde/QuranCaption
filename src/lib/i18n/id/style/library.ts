@@ -86,6 +86,7 @@ export default {
 		restore: 'Pulihkan preset awal',
 		active: 'Efek aktif',
 		hoverPreview: 'Pratinjau saat kursor diarahkan',
+		holdPreview: 'Tekan lama kartu untuk melihat pratinjau.',
 		library: 'Pustaka',
 		effects: 'Efek',
 		appearance: 'Tampilan',

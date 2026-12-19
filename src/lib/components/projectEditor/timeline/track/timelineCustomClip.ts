@@ -95,10 +95,12 @@ export class GlobalTimedOverlayTimelineClip {
 	}
 
 	getAlwaysShow(): boolean {
-		return Boolean(
-			globalState.getVideoStyle.getStylesOfTarget(this.target).findStyle(this.alwaysShowStyleId)
-				?.value
-		);
+		const value = globalState.getVideoStyle
+			.getStylesOfTarget(this.target)
+			.findStyle(this.alwaysShowStyleId)?.value;
+		return this.alwaysShowStyleId === 'background-timing'
+			? value === 'always-visible'
+			: value === true;
 	}
 
 	setStartTime(newStartTime: number) {
@@ -119,7 +121,13 @@ export class GlobalTimedOverlayTimelineClip {
 				const style = globalState.getVideoStyle
 					.getStylesOfTarget(this.target)
 					.findStyle(this.alwaysShowStyleId);
-				if (style) style.value = value as boolean;
+				if (style)
+					style.value =
+						this.alwaysShowStyleId === 'background-timing'
+							? value
+								? 'always-visible'
+								: 'custom-timing'
+							: (value as boolean);
 				globalState.updateVideoPreviewUI();
 			});
 		}
@@ -266,8 +274,12 @@ export function getTimelineCustomClips(
 	for (const stylesData of globalState.getVideoStyle.styles) {
 		if (stylesData.target === 'global' || (speech && /-(quran|citation)$/.test(stylesData.target)))
 			continue;
-		if (stylesData.findStyle('background-enable')?.value !== true) continue;
-		if (stylesData.findStyle('always-show')?.value === true) continue;
+		if (
+			!stylesData.findStyle('background-enable')?.value &&
+			!stylesData.findStyle('border-enable')?.value
+		)
+			continue;
+		if (stylesData.findStyle('background-timing')?.value !== 'custom-timing') continue;
 
 		clips.push(
 			...createTimedOverlayTimelineClips({
@@ -276,7 +288,7 @@ export function getTimelineCustomClips(
 					name: stylesData.target === 'arabic' ? get(LL).editor.arabic() : stylesData.target
 				}),
 				target: stylesData.target,
-				alwaysShowStyleId: 'always-show',
+				alwaysShowStyleId: 'background-timing',
 				rangesStyleId: 'time-ranges'
 			})
 		);

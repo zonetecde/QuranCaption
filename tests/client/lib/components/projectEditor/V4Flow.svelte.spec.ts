@@ -1994,6 +1994,163 @@ it('keeps one mobile navigation and switches between the preview, words and tool
 	}
 });
 
+it('only exposes manual background ranges in Custom Timing on mobile', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.stylesEditor.effectCategory = 'background';
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	styles.setStyle('background-enable', true);
+	const { container } = render(ProjectEditor);
+	await tick();
+	const timing = container.querySelector<HTMLSelectElement>(
+		'[data-effect-property="background-timing"] select'
+	)!;
+	expect(Array.from(timing.options, (option) => option.text)).toEqual([
+		'Follow Subtitles',
+		'Always Visible',
+		'Custom Timing'
+	]);
+	expect(timing.value).toBe('follow-subtitles');
+	for (const mode of ['custom-timing', 'always-visible', 'follow-subtitles']) {
+		timing.value = mode;
+		timing.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(styles.getEffectiveValue('background-timing')).toBe(mode);
+		expect(!!container.querySelector('[data-effect-property="time-ranges"]')).toBe(
+			mode === 'custom-timing'
+		);
+	}
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(timing.value).toBe('always-visible');
+});
+
+it('previews mobile cards only while held and consumes the release click', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	state.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	state.stylesEditor.effectCategory = 'background';
+	const { container } = render(ProjectEditor);
+	await tick();
+	const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 5 };
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	const color = styles.findStyle('background-color')!;
+	const initial = color.value;
+	const card = container.querySelector<HTMLButtonElement>('.library .relative button.card')!;
+	card.dispatchEvent(new PointerEvent('pointerdown', touch));
+	await expect.poll(() => effectPreview.value?.(color)).toBe('#0d1728');
+	expect(color.value).toBe(initial);
+	card.dispatchEvent(new PointerEvent('pointerup', touch));
+	card.dispatchEvent(new PointerEvent('click', { ...touch, detail: 1 }));
+	expect(effectPreview.value).toBeUndefined();
+	expect(color.value).toBe(initial);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	const animation = container.querySelectorAll<HTMLButtonElement>('.library button.sample')[1];
+	animation.dispatchEvent(new PointerEvent('pointerdown', touch));
+	await expect.poll(() => effectPreview.value?.(styles.findStyle('animation-0')!)).toBeTruthy();
+	animation.dispatchEvent(new PointerEvent('pointercancel', touch));
+	expect(effectPreview.value).toBeUndefined();
+	expect(state.timeline.cursorPosition).toBe(1410);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+	animation.dispatchEvent(new PointerEvent('pointerdown', touch));
+	animation.dispatchEvent(new PointerEvent('pointerup', touch));
+	animation.click();
+	expect(getAnimation(animationScope(project, 'arabic'), 0)).toBeTruthy();
+});
+
+it('keeps mobile style and animation libraries reachable across selection and rotation', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	const modes = container.querySelectorAll<HTMLButtonElement>('.style-tools .mode');
+	modes[1].click();
+	await tick();
+	const panels = container.querySelectorAll<HTMLButtonElement>('.style-panel-tabs button');
+	expect(Array.from(panels, (panel) => panel.title)).toEqual(['Text', 'Layout', 'Quran']);
+	for (const i of [1, 2, 0]) {
+		panels[i].click();
+		await tick();
+		expect(container.querySelector('.style-panel-content')?.ariaLabel).toBe(panels[i].title);
+	}
+	container.querySelector<HTMLElement>('[data-category="custom-css"] summary')!.click();
+	await expect.poll(() => container.querySelector('[data-style="custom-css"]')).toBeTruthy();
+	modes[0].click();
+	await tick();
+	const nav = container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
+		'Presets',
+		'Style',
+		'Elements'
+	]);
+	expect(nav[1].ariaPressed).toBe('true');
+	expect(container.querySelectorAll('.library .categories button')).toHaveLength(9);
+	const target = container.querySelector<HTMLSelectElement>('.targets select')!;
+	target.value = project.content.videoStyle.styles[2].target;
+	target.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(state.stylesEditor.getCurrentSelection()).toBe(target.value);
+	container.querySelector<HTMLButtonElement>('[data-family="word-by-word-highlight"]')!.click();
+	await tick();
+	expect(container.querySelector('[data-word-list] [data-word]')).toBeTruthy();
+	expect(container.querySelector('.library [data-word-inspector]')).toBeTruthy();
+	expect(state.stylesEditor.wordList).toBe(false);
+	modes[2].click();
+	await tick();
+	expect(container.querySelector('[data-word-tools]')).toBeNull();
+	container
+		.querySelector<HTMLButtonElement>('.style-tools button[aria-label="Select all" i]')!
+		.click();
+	await tick();
+	expect(state.stylesEditor.selectedSubtitles.length).toBeGreaterThan(0);
+	modes[0].click();
+	await tick();
+	nav[2].click();
+	await tick();
+	expect(container.querySelectorAll('.elements .pick')).toHaveLength(6);
+	container.querySelector<HTMLButtonElement>('[data-category="reciter-name"] .pick')!.click();
+	await tick();
+	expect(state.stylesEditor.selectedSubtitles).toHaveLength(0);
+	expect(container.querySelector('.settings-content [data-category="reciter-name"]')).toBeTruthy();
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	container.querySelector<HTMLButtonElement>('.library nav button:last-child')!.click();
+	await tick();
+	expect(container.querySelector('.library .categories')).toBeTruthy();
+	container.querySelector<HTMLButtonElement>('.library nav button')!.click();
+	await tick();
+	container.querySelector<HTMLButtonElement>('.mixes .sample')!.click();
+	await tick();
+	const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!;
+	const preview = dialog.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+	await userEvent.click(preview);
+	expect(preview.ariaPressed).toBe('true');
+	expect(getComputedStyle(dialog).opacity).toBe('1');
+	await userEvent.click(preview);
+	expect(preview.ariaPressed).toBe('false');
+	await page.viewport(844, 390);
+	await expect.poll(() => container.querySelector('.style-editor.landscape')).toBeTruthy();
+	for (const section of container.querySelectorAll('.style-tools, .library, .style-editor')) {
+		expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth + 1);
+	}
+});
+
 it('saves, reorders and deletes global word presets across projects', async () => {
 	await prepareEditor();
 	vi.mocked(Settings.save).mockRestore();

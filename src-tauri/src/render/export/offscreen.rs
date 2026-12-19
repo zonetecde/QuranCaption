@@ -455,6 +455,41 @@ fn preset_matches_png() {
     );
 }
 
+/// Le fond lié suit le fondu et la sortie du bloc, le fond permanent reste en place.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un périphérique wgpu"]
+fn subtitle_background_timing() {
+    use serde_json::{from_value, json};
+    for mode in ["follow-subtitles", "always-visible"] {
+        let scene = json!({
+            "start":0,"end":2000,"size":[320,180],"output":[320,180],
+            "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,2000]],
+                "background":[],"runs":[{"font":"Hafs","text":"الله"}],
+                "styles":{"width":80,"max-height":90,"font-size":36,
+                    "background-enable":true,"background-color":"#ff0000","background-timing":mode,
+                    "animation-0":r#"{"variant":0,"duration":500}"#,
+                    "animation-1":r#"{"variant":2,"duration":500}"#}
+            }]
+        });
+        let jpeg = preset(
+            from_value(json!({"duration":2,"videos":[],"audios":[]})).unwrap(),
+            from_value(scene).unwrap(),
+            &[0., 1000., 1999.],
+        )
+        .unwrap();
+        let strip = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+        for (frame, y) in [90, 270, 450].into_iter().enumerate() {
+            let red = strip.get_pixel(80, y)[0];
+            assert_eq!(
+                red > 200,
+                frame == 1 || mode == "always-visible",
+                "{mode} {frame} {red}"
+            );
+        }
+    }
+}
+
 /// Chaque variante doit modifier de vrais pixels au fil du temps, sur une même scène sans fondu.
 #[cfg(all(test, desktop))]
 #[test]

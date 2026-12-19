@@ -62,7 +62,8 @@ export class StylesEditorState extends SerializableBase {
 	libraryTab = $state<'presets' | 'effects' | 'elements'>('effects');
 	effectCategory = $state('');
 	wordList = $state(false);
-	compactWords = $state(false);
+	compactWordList = $state(true);
+	compactStyleInspector = $state(false);
 	compactStyleTimeline = $state(false);
 	compactAnimationTimeline = $state(false);
 	compactAnimationInspector = $state(false);

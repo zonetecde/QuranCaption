@@ -144,9 +144,12 @@ export function usedLayers(project: Project): Set<string> {
 		)
 			used.add(id);
 		else {
-			const ranges = styles.getEffectiveValue('always-show', undefined, 0)
-				? [{ startTime: 0, endTime: end }]
-				: normalizeTimedOverlayRanges(styles.getEffectiveValue('time-ranges', undefined, 0));
+			const timing = styles.getEffectiveValue('background-timing', undefined, 0);
+			if (timing === 'follow-subtitles') continue;
+			const ranges =
+				timing === 'always-visible'
+					? [{ startTime: 0, endTime: end }]
+					: normalizeTimedOverlayRanges(styles.getEffectiveValue('time-ranges', undefined, 0));
 			if (
 				ranges.some(
 					(r) =>

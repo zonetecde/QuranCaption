@@ -570,7 +570,7 @@ export default [
 				},
 				{
 					id: 'timing',
-					styleIds: ['always-show', 'time-ranges']
+					styleIds: ['background-timing', 'time-ranges']
 				},
 				{
 					id: 'advanced',
@@ -588,12 +588,13 @@ export default [
 				icon: 'toggle_on'
 			},
 			{
-				id: 'always-show',
-				name: 'Always Show',
-				description: 'Always show the background (ignore timing)',
-				value: true,
-				valueType: 'boolean',
-				icon: 'visibility'
+				id: 'background-timing',
+				name: 'Timing',
+				description: 'Choose when the subtitle background, border and shadow are visible.',
+				value: 'follow-subtitles',
+				valueType: 'select',
+				options: ['follow-subtitles', 'always-visible', 'custom-timing'],
+				icon: 'schedule'
 			},
 			{
 				id: 'time-ranges',

@@ -26,9 +26,12 @@
 >
 	{#each style.options || [] as option (`${option}`)}
 		<option value={option}>
-			{['background-overlay-mode', 'background-overlay-fade-curve', 'text-orientation'].includes(
-				style.id
-			)
+			{[
+				'background-timing',
+				'background-overlay-mode',
+				'background-overlay-fade-curve',
+				'text-orientation'
+			].includes(style.id)
 				? getStyleName(String(option), get(LL))
 				: option === 'Minimal Quran'
 					? $LL.editor.minimalQuran()

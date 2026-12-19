@@ -74,6 +74,7 @@ export default {
 		'vertical-text-alignment': 'Ratakan teks secara vertikal jika paragraf cukup tinggi',
 		background: 'Atur gaya latar belakang dan wadah takarir',
 		'background-enable': 'Aktifkan atau nonaktifkan gaya latar belakang',
+		'background-timing': 'Pilih kapan latar belakang, bingkai, dan bayangan subtitel ditampilkan.',
 		'background-color': 'Tambahkan warna latar belakang di balik teks',
 		'background-opacity': 'Atur transparansi latar belakang',
 		'border-radius': 'Bulatkan sudut latar belakang',

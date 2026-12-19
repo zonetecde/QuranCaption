@@ -88,6 +88,8 @@ export default {
 			'Aligner le texte verticalement lorsque la hauteur du paragraphe est grande',
 		background: 'Styliser l’arrière-plan et le conteneur des sous-titres',
 		'background-enable': 'Activer ou désactiver le style d’arrière-plan',
+		'background-timing':
+			'Choisissez quand afficher le fond, la bordure et l’ombre des sous-titres.',
 		'background-color': 'Ajouter une couleur d’arrière-plan derrière le texte',
 		'background-opacity': 'Contrôler la transparence de l’arrière-plan',
 		'border-radius': 'Arrondir les coins de l’arrière-plan',

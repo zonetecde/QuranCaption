@@ -1,3 +1,5 @@
+import { display } from '$lib/runes/display.svelte';
+import { holdTouch } from '../../timeline/timelineDrag';
 import { animationKeys, type Animation } from '$lib/classes/styles/definitions/animations';
 import {
 	combinationPatch,
@@ -7,6 +9,7 @@ import {
 import type { Style, StyleName } from '$lib/classes/styles';
 import {
 	property,
+	origins,
 	effectPatch,
 	type EffectScope,
 	type EffectGroup,
@@ -16,6 +19,35 @@ import {
 export const effectPreview = $state<{
 	value?: (style: Style, clip?: number) => string | number | boolean | undefined;
 }>({});
+
+/** @param {PointerEvent} down Initial contact on a card. @param {() => void} preview Temporary style or animation.
+ * @returns {void} Leave taps and scrolling alone, and consume the click following a hold. */
+export function holdPreview(down: PointerEvent, preview: () => void): void {
+	if (!display.compact || down.pointerType !== 'touch' || !down.isPrimary) return;
+	holdTouch(down, down.currentTarget as HTMLElement, 400, (signal) => {
+		preview();
+		const patch = effectPreview.value;
+		signal.addEventListener('abort', () => {
+			if (patch === effectPreview.value) effectPreview.value = undefined;
+		});
+		return true;
+	});
+}
+
+/** @param {EffectScope} scope Inspector selection. @param {EffectGroup} group Style category.
+ * @param {boolean} recall Whether the custom card restores saved values for each clip.
+ * @returns {void} Preview the custom appearance without changing the saved preset. */
+export function previewCustom(scope: EffectScope, group: EffectGroup, recall: boolean): void {
+	const patches = origins(scope, group).map((source) =>
+		effectPatch(scope, group, {
+			...(recall && source?.custom?.values),
+			[group.toggle]: true
+		})
+	);
+	if (patches.length === 1) return previewPatch(scope, patches[0]);
+	effectPreview.value = (style, clip) =>
+		clip === undefined ? undefined : patches[scope.clips.indexOf(clip)]?.get(style);
+}
 
 /** @param {EffectScope} scope Inspector selection. @param {EffectGroup} group Hovered family.
  * @param {SavedEffect['values']} values Temporary values. @returns {void} Overrides only the properties that applying the preset would change. */

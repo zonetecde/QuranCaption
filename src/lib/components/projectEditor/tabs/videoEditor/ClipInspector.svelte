@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pickColor } from '../../colorPicker';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 
 	import { AssetType, TrackType } from '$lib/classes/enums';
@@ -635,6 +636,7 @@
 								>
 								<input
 									type="color"
+									onclick={pickColor}
 									aria-label={chroma.key()}
 									value={p.color ?? '#00ff00'}
 									use:inputHistory={'chroma color'}

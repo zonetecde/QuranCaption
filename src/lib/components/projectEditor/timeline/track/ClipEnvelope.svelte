@@ -549,11 +549,8 @@
 		}
 	}
 	@media (hover: none) {
-		.envelope:not(.clip-selected) button {
+		.envelope:not(.clip-selected) button:not(.line) {
 			visibility: hidden;
-		}
-		.envelope:not(.clip-selected) .line {
-			visibility: visible;
 		}
 		.envelope:not(.clip-selected) .hit {
 			pointer-events: none;

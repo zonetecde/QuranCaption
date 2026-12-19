@@ -17,10 +17,10 @@
 		focus?: StyleName;
 	} = $props();
 	const target = $derived(scope.styles?.target);
-	const advanced = $derived(advancedEffects(group));
+	const { timing, advanced } = $derived(advancedEffects(group));
 </script>
 
-{#snippet control(key: (typeof group.keys)[number])}
+{#snippet control(key: StyleName)}
 	{@const style = property(scope, key)}
 	{@const inactive =
 		disabled ||
@@ -45,11 +45,12 @@
 	{#each group.keys as key (key)}{#if key !== group.toggle && !advanced.includes(key)}{@render control(
 				key
 			)}{/if}{/each}
+	{#each timing as key (key)}{@render control(key)}{/each}
 	{#if advanced.length && (!disabled || (focus && advanced.includes(focus)))}<details
 			open={!!focus && advanced.includes(focus)}
 		>
 			<summary>{$LL.style.groupAdvanced()}</summary>{#each advanced as key (key)}{@render control(
-					key as typeof group.toggle
+					key
 				)}{/each}
 		</details>{/if}
 </div>

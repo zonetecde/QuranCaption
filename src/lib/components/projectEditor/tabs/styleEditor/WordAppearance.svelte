@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pickColor } from '../../colorPicker';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { unsupportedNativeCss } from '$lib/render/nativeCss';
 	import { wordLimits, type WordAppearance } from '$lib/core/wordAppearance';
@@ -109,6 +110,7 @@
 		<input
 			aria-label={$copy[key]()}
 			type="color"
+			onclick={pickColor}
 			value={String(value || (brush && remembered[key]) || fallback)}
 			onchange={(e) =>
 				direct

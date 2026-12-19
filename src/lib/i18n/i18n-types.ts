@@ -5247,6 +5247,22 @@ type RootTranslation = {
 			 */
 			'background-enable': string;
 			/**
+			 * T​i​m​i​n​g
+			 */
+			'background-timing': string;
+			/**
+			 * F​o​l​l​o​w​ ​S​u​b​t​i​t​l​e​s
+			 */
+			'follow-subtitles': string;
+			/**
+			 * A​l​w​a​y​s​ ​V​i​s​i​b​l​e
+			 */
+			'always-visible': string;
+			/**
+			 * C​u​s​t​o​m​ ​T​i​m​i​n​g
+			 */
+			'custom-timing': string;
+			/**
 			 * B​a​c​k​g​r​o​u​n​d​ ​C​o​l​o​r
 			 */
 			'background-color': string;
@@ -6128,6 +6144,10 @@ type RootTranslation = {
 			 * E​n​a​b​l​e​ ​o​r​ ​d​i​s​a​b​l​e​ ​b​a​c​k​g​r​o​u​n​d​ ​s​t​y​l​i​n​g
 			 */
 			'background-enable': string;
+			/**
+			 * C​h​o​o​s​e​ ​w​h​e​n​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​b​a​c​k​g​r​o​u​n​d​,​ ​b​o​r​d​e​r​ ​a​n​d​ ​s​h​a​d​o​w​ ​a​r​e​ ​v​i​s​i​b​l​e​.
+			 */
+			'background-timing': string;
 			/**
 			 * A​d​d​ ​a​ ​b​a​c​k​g​r​o​u​n​d​ ​c​o​l​o​r​ ​b​e​h​i​n​d​ ​t​h​e​ ​t​e​x​t
 			 */
@@ -13382,6 +13402,10 @@ type RootTranslation = {
 			 */
 			hoverPreview: string;
 			/**
+			 * P​r​e​s​s​ ​a​n​d​ ​h​o​l​d​ ​a​ ​c​a​r​d​ ​t​o​ ​p​r​e​v​i​e​w​ ​i​t​.
+			 */
+			holdPreview: string;
+			/**
 			 * L​i​b​r​a​r​y
 			 */
 			library: string;
@@ -20527,6 +20551,22 @@ export type TranslationFunctions = {
 			 */
 			'background-enable': () => LocalizedString;
 			/**
+			 * Timing
+			 */
+			'background-timing': () => LocalizedString;
+			/**
+			 * Follow Subtitles
+			 */
+			'follow-subtitles': () => LocalizedString;
+			/**
+			 * Always Visible
+			 */
+			'always-visible': () => LocalizedString;
+			/**
+			 * Custom Timing
+			 */
+			'custom-timing': () => LocalizedString;
+			/**
 			 * Background Color
 			 */
 			'background-color': () => LocalizedString;
@@ -21408,6 +21448,10 @@ export type TranslationFunctions = {
 			 * Enable or disable background styling
 			 */
 			'background-enable': () => LocalizedString;
+			/**
+			 * Choose when the subtitle background, border and shadow are visible.
+			 */
+			'background-timing': () => LocalizedString;
 			/**
 			 * Add a background color behind the text
 			 */
@@ -28495,6 +28539,10 @@ export type TranslationFunctions = {
 			 * Preview on hover
 			 */
 			hoverPreview: () => LocalizedString;
+			/**
+			 * Press and hold a card to preview it.
+			 */
+			holdPreview: () => LocalizedString;
 			/**
 			 * Library
 			 */

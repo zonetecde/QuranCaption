@@ -62,6 +62,7 @@
 		'riwayah',
 		'mushaf-style',
 		'always-show',
+		'background-timing',
 		'show-ayah-container',
 		'surah-name-always-show',
 		'reciter-name-always-show'

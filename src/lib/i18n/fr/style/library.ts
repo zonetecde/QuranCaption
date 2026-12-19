@@ -87,6 +87,7 @@ export default {
 		restore: 'Rétablir le préréglage initial',
 		active: 'Effets actifs',
 		hoverPreview: 'Aperçu au survol',
+		holdPreview: 'Maintenez le doigt sur une carte pour voir l’aperçu.',
 		library: 'Bibliothèque',
 		effects: 'Effets',
 		appearance: 'Aspect',

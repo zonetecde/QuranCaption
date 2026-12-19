@@ -137,11 +137,7 @@ export function holdHelp(down: PointerEvent): void {
 	if (down.pointerType !== 'touch' || !down.isPrimary || !(down.target instanceof Element)) return;
 	const button = down.target.closest<HTMLElement>('button, label[data-help]');
 	if (!button) return;
-	const session = new AbortController();
-	const options = { capture: true, signal: session.signal };
-	let shown = false;
-	const timer = setTimeout(() => {
-		if (!button.isConnected) return session.abort();
+	holdTouch(down, button, 450, () => {
 		const command = button.dataset.command;
 		const help =
 			button.dataset.help ||
@@ -149,13 +145,35 @@ export function holdHelp(down: PointerEvent): void {
 			button.title ||
 			button.getAttribute('aria-label') ||
 			button.innerText;
-		if (!help) return;
-		shown = true;
+		if (!help) return false;
 		// La bibliothèque ne réarme pas son délai quand on réutilise le même identifiant.
 		clearTimeout(helpTimeout);
 		const id = toast(help, { id: 'editor-touch-help', duration: Infinity });
 		helpTimeout = setTimeout(() => toast.remove(id), 3000);
-	}, 450);
+		return true;
+	});
+}
+
+/** Partage le délai et l’annulation des appuis longs entre l’aide et les aperçus.
+ * @param {PointerEvent} down Contact initial.
+ * @param {HTMLElement} button Commande visée.
+ * @param {number} delay Délai en millisecondes.
+ * @param {(signal: AbortSignal) => boolean} show Indique si l’appui doit consommer le clic.
+ * @returns {void}
+ */
+export function holdTouch(
+	down: PointerEvent,
+	button: HTMLElement,
+	delay: number,
+	show: (signal: AbortSignal) => boolean
+): void {
+	const session = new AbortController();
+	const options = { capture: true, signal: session.signal };
+	let shown = false;
+	const timer = setTimeout(() => {
+		if (!button.isConnected) return session.abort();
+		shown = show(session.signal);
+	}, delay);
 	session.signal.onabort = () => clearTimeout(timer);
 	window.addEventListener(
 		'pointermove',

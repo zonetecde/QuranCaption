@@ -5,6 +5,7 @@
 	import { onDestroy } from 'svelte';
 	const project = globalState.currentProject!;
 	const editor = wordEditor(project);
+	let { listKey = 'wordList' }: { listKey?: 'compactWordList' | 'wordList' } = $props();
 	const styles = project.projectEditorState.stylesEditor;
 	const tools = ['select', 'brush', 'eraser'] as const;
 	const views = ['video', 'list'] as const;
@@ -60,7 +61,7 @@
 />
 <nav
 	class="flex shrink-0 justify-center gap-3 text-primary"
-	class:bottom={!styles.wordList && editor.toolsBottom}
+	class:bottom={!styles[listKey] && editor.toolsBottom}
 	data-word-tools
 >
 	<div>
@@ -86,15 +87,15 @@
 				type="button"
 				aria-label={$copy[view]()}
 				title={$copy[view]()}
-				aria-pressed={styles.wordList === !!i}
-				onclick={() => (styles.wordList = !!i)}
+				aria-pressed={styles[listKey] === !!i}
+				onclick={() => (styles[listKey] = !!i)}
 			>
 				<span class="material-icons-outlined">{i ? 'view_list' : 'ondemand_video'}</span><span
 					>{$copy[view]()}</span
 				></button
 			>
 		{/each}
-		{#if !styles.wordList}
+		{#if !styles[listKey]}
 			{@const move = editor.toolsBottom ? $copy.moveUp() : $copy.moveDown()}
 			<button
 				type="button"

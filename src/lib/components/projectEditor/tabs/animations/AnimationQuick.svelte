@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
+	import { studioLabels } from '../styleEditor/studioLabels';
 	import { animationList } from '$lib/classes/styles/definitions/animations';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
@@ -47,6 +49,9 @@
 						/>{/if}
 				{/each}
 			</div>
+			{#if display.compact}<p class="text-center text-xs text-secondary pb-2">
+					{$studioLabels.holdPreview()}
+				</p>{/if}
 			{#each animationList(animation) as item (item.variant)}
 				{#if animation?.additional}<strong>{animationName(family, item.variant)}</strong>{/if}
 				<AnimationControls {scope} {family} animation={item} quick />

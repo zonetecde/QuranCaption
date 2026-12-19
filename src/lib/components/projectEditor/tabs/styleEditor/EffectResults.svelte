@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { studioLabels } from './studioLabels';
@@ -13,6 +14,7 @@
 		data-effect-result={result.key}
 		onclick={() => {
 			inspector.libraryOpen = true;
+			if (display.compact) globalState.getStylesState.compactStyleInspector = false;
 			globalState.getStylesState.libraryTab = 'effects';
 			inspector.effectSearch = '';
 			globalState.getStylesState.effectCategory = result.group.category;

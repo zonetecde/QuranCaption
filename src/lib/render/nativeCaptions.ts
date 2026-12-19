@@ -376,10 +376,8 @@ function layers(
 		const ref = merged?.firstClip ?? active;
 		const row: Layer = { id, styles: {}, z: source.z(id), runs: [], subtitle: true };
 		const s = values(source, row, ref?.id ?? bg?.id, time);
-		if (
-			(s['background-enable'] || s['border-enable']) &&
-			(s['always-show'] || !source.project.content.timeline.getCustomClipTrack()?.hidden)
-		) {
+		const timingMode = s['background-timing'];
+		if (s['background-enable'] || s['border-enable']) {
 			// Keep the default RGBA fill for animated panels. Explicit CSS still takes precedence.
 			if (
 				!s['animation-5'] &&
@@ -387,11 +385,15 @@ function layers(
 				!String(s['background-color']).startsWith('#')
 			)
 				s['background-color'] = 'transparent';
-			row.background = s['always-show']
-				? []
-				: normalizeTimedOverlayRanges(s['time-ranges']).map((r) => [r.startTime, r.endTime]);
-			// Une liste vide est réservée au fond permanent dans le moteur natif.
-			if (!s['always-show'] && !row.background.length) delete row.background;
+			if (timingMode === 'custom-timing') {
+				if (!source.project.content.timeline.getCustomClipTrack()?.hidden) {
+					const ranges = normalizeTimedOverlayRanges(s['time-ranges']);
+					if (ranges.length) row.background = ranges.map((r) => [r.startTime, r.endTime]);
+				}
+			} else {
+				// Le moteur gère le fondu du sous-titre, sans ajouter celui des plages manuelles.
+				row.background = [];
+			}
 		}
 		if (ref && (merged || id === 'arabic' || ref.translations[id])) {
 			const timing = subtitleTiming(ref, source.ayahs, merged);
@@ -422,6 +424,7 @@ function layers(
 				);
 			}
 		}
+		if (!row.runs.length && timingMode === 'follow-subtitles') continue;
 		if (merged) source.merges.set(id, { group: merged, row });
 		if (row.runs.length || row.background) rows.push(row);
 	}

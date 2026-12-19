@@ -77,6 +77,7 @@ export default {
 		'vertical-text-alignment': 'Align text vertically when paragraph height is large',
 		background: 'Style the background and container of subtitles',
 		'background-enable': 'Enable or disable background styling',
+		'background-timing': 'Choose when the subtitle background, border and shadow are visible.',
 		'background-color': 'Add a background color behind the text',
 		'background-opacity': 'Control the transparency of the background',
 		'border-radius': 'Round the corners of the background',

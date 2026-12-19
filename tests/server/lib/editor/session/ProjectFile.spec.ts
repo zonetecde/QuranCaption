@@ -1,4 +1,5 @@
 import RecitersManager from '$lib/classes/quran/Reciter';
+import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { applyManualWordTimings } from '$lib/services/segmentation/review';
 import { projectTask } from '$lib/services/providers/projectTask';
@@ -848,6 +849,39 @@ it('isolates identical clip IDs, alignment edits, style history and save snapsho
 	expect(copy.content.timeline.getRecitationTrack().clips[0].startTime).toBe(start + 1.125);
 });
 
+it('follows subtitle content through slide transitions and preserves independent background timing', () => {
+	const project = decodeProject(tutorial);
+	const first = new SubtitleClip(1000, 3000, 1, 1, 0, 0, 'بسم', [], false, false);
+	const next = new SubtitleClip(3120, 5000, 1, 1, 1, 1, 'الله', [], false, false);
+	project.content.timeline.getRecitationTrack().clips = [first, next];
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	styles.setStyle('font-family', 'Hafs');
+	styles.setStyle('border-enable', true);
+	styles.setStyleForClips([first.id], 'background-enable', true);
+	styles.setStyle('animation-0', '{"variant":1,"duration":500}');
+	styles.setStyle('animation-1', '{"variant":2,"duration":500}');
+	expect(styles.findStyle('background-timing')?.value).toBe('follow-subtitles');
+	const frames = nativeCaptions(project);
+	for (const time of [0, 1000, 2999, 3000, 3060, 3120, 5000]) {
+		const frame = frames.find((f) => f.start <= time && time < f.end)!;
+		const row = frame.rows.find((r) => r.id === 'arabic');
+		if ((time >= 1000 && time < 3000) || (time >= 3120 && time < 5000))
+			expect(row?.background).toEqual([]);
+		else expect(row).toBeUndefined();
+	}
+	styles.setStyle('background-timing', 'custom-timing');
+	styles.setStyle('time-ranges', [{ startTime: 2000, endTime: 4200 }]);
+	styles.setStyleForClips([first.id], 'background-timing', 'always-visible');
+	const reopened = decodeProject(encodeProject(project));
+	const gap = nativeCaptions(reopened, 30, [3030, 3080])[0];
+	expect(gap.rows.find((r) => r.id === 'arabic')?.background).toEqual([]);
+	const [preset] = readStyles(saveStyles([styles], true), true);
+	expect(preset.getEffectiveValue('background-timing', first.id)).toBe('custom-timing');
+	styles.clearStyleForClips([first.id], 'background-timing');
+	const custom = nativeCaptions(project, 30, [3030, 3080])[0];
+	expect(custom.rows.find((r) => r.id === 'arabic')?.background).toEqual([[2000, 4200]]);
+});
+
 it('keeps manual silent margins when resizing and splitting a recitation with word animations', async () => {
 	const project = decodeProject(tutorial);
 	const clip = new SubtitleClip(2000, 7000, 1, 1, 0, 1, 'بسم الله', [], false, false);
@@ -856,6 +890,7 @@ it('keeps manual silent margins when resizing and splitting a recitation with wo
 	styles.setStyle('font-family', 'Hafs');
 	styles.setStyle('wbw-enable', false);
 	styles.setStyle('animation-0', '{"variant":26,"sync":"word"}');
+	styles.setStyle('background-enable', true);
 	expect(
 		applyManualWordTimings(
 			project,
@@ -871,6 +906,10 @@ it('keeps manual silent margins when resizing and splitting a recitation with wo
 	clip.setEndTime(7500);
 	const row = nativeCaptions(project, 30, [3200, 3300])[0].rows.find((r) => r.id === 'arabic');
 	expect(row?.ranges).toEqual([[1500, 7500]]);
+	for (const time of [1800, 3800, 6600]) {
+		const frame = nativeCaptions(project, 30, [time, time + 1])[0];
+		expect(frame.rows.find((r) => r.id === 'arabic')?.background).toEqual([]);
+	}
 	expect(row?.times).toEqual([
 		[3000, 3500],
 		[4000, 6000]

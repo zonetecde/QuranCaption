@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pickColor } from '../../colorPicker';
 	import { type Track } from '$lib/classes/timeline/tracks';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { frameRate, frameTime, playbackFps, toMs } from '$lib/core/time';
@@ -294,6 +295,7 @@
 				<input
 					class="input"
 					type="color"
+					onclick={pickColor}
 					value={transition.settings.color ?? '#000000'}
 					use:inputHistory={'edit transition color'}
 					oninput={({ currentTarget }) =>

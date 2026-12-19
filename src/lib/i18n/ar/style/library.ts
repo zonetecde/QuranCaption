@@ -83,6 +83,7 @@ export default {
 		restore: 'استعادة الإعداد الأصلي',
 		active: 'التأثيرات النشطة',
 		hoverPreview: 'معاينة عند التمرير',
+		holdPreview: 'اضغط مطولًا على البطاقة لمعاينتها.',
 		library: 'المكتبة',
 		effects: 'التأثيرات',
 		appearance: 'المظهر',

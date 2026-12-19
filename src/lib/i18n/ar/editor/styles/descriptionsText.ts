@@ -74,6 +74,7 @@ export default {
 		'vertical-text-alignment': 'محاذاة النص عموديًا عندما يكون ارتفاع الفقرة كبيرًا',
 		background: 'قم بتصميم الخلفية وحاوية الترجمة',
 		'background-enable': 'تمكين أو تعطيل تصميم الخلفية',
+		'background-timing': 'حدّد متى تظهر خلفية النص وحدودها وظلها.',
 		'background-color': 'أضف لون الخلفية خلف النص',
 		'background-opacity': 'التحكم في شفافية الخلفية',
 		'border-radius': 'قم بتدوير زوايا الخلفية',

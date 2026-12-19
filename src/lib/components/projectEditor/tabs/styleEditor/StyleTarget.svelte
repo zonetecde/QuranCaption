@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { TrackType } from '$lib/classes/enums';
+	import { display } from '$lib/runes/display.svelte';
+	import { clearSelection } from '$lib/editor/selection/selection';
+	import { isStyleWorkspace, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 	import {
 		inspector,
 		textSelection,
@@ -21,7 +23,13 @@
 	const speech = $derived(project.kind === 'speech');
 	const subtitle = $derived(isSubtitleLayer(project, layer));
 	const composition = $derived(layer === 'global');
-	const fullWidth = $derived(subtitle || composition);
+	const mobile = $derived(
+		display.compact && isStyleWorkspace(project.projectEditorState.currentTab)
+	);
+	const animations = $derived(
+		project.projectEditorState.currentTab === ProjectEditorTabs.Animations
+	);
+	const fullWidth = $derived(mobile || subtitle || composition);
 	const media = $derived(inspectedMedia());
 	const context = $derived(
 		layer === 'global'
@@ -42,6 +50,7 @@
 		if (timelineAssetSelection.current?.trackType !== TrackType.Subtitle)
 			timelineAssetSelection.current = null;
 		const selection = textSelection(project);
+		if (mobile && id && !isSubtitleLayer(project, id)) clearSelection(project);
 		if (id !== 'global') selection.beforeComposition = undefined;
 		selection.compositionId = undefined;
 		selection.layer = id;
@@ -61,14 +70,15 @@
 			};
 			select('global');
 		}
-		inspector.open = true;
+		if (mobile) project.projectEditorState.stylesEditor.compactStyleInspector = true;
+		else inspector.open = true;
 	}
 </script>
 
 <div class="targets flex items-center min-w-0 flex-1">
 	{#if !fullWidth}<strong class="truncate min-w-0 flex-1 me-2" title={context}>{context}</strong
 		>{/if}
-	{#if media?.track.type === TrackType.Video}
+	{#if !mobile && media?.track.type === TrackType.Video}
 		<button
 			type="button"
 			class="material-icons-outlined"
@@ -82,11 +92,14 @@
 		class:flex-1={fullWidth}
 		style:width={fullWidth ? '100%' : '46%'}
 		aria-label={$LL.editor.chooseTarget()}
-		value={subtitle ? layer : ''}
+		value={subtitle || mobile ? layer : ''}
 		onchange={(e) => select(e.currentTarget.value)}
 	>
-		{#if !subtitle}<option hidden disabled value=""
-				>{composition ? context : $LL.editor.subtitles()}</option
+		{#if !subtitle && (!mobile || composition || layer.startsWith('custom:') || ['overlay', 'video-frame', 'ayah-container'].includes(layer))}<option
+				hidden
+				disabled
+				value={mobile ? layer : ''}
+				>{composition || mobile ? context : $LL.editor.subtitles()}</option
 			>{/if}
 		<option value="arabic">{speech ? $LL.editor.normalText() : $LL.editor.arabic()}</option>
 		{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
@@ -94,18 +107,40 @@
 				>{[translation.language, translation.author].filter(Boolean).join(' · ')}</option
 			>
 		{/each}
+		{#if mobile}
+			<optgroup label={$copy.elements()}>
+				{#each speech ? ['reciter-name'] : ['surah-name', 'reciter-name', 'verse-number'] as id}
+					<option value={id}>{getStyleName(styleLabelId(id, speech), $LL)}</option>
+				{/each}
+				{#if animations && !speech && layer !== 'ayah-container'}<option value="ayah-container"
+						>{getStyleName('ayah-container', $LL)}</option
+					>{/if}
+			</optgroup>
+		{/if}
 	</select>
-	<button
-		type="button"
-		class="composition"
-		title={$copy.composition()}
-		aria-label={$copy.composition()}
-		aria-pressed={composition}
-		onclick={toggleComposition}
-	>
-		<span class="material-icons-outlined text-[18px]!">tune</span>
-		{#if fullWidth}<span class="composition-label">{$copy.composition()}</span>{/if}
-	</button>
+	{#if !mobile || !animations}
+		<button
+			type="button"
+			class="composition"
+			title={$copy.composition()}
+			aria-label={$copy.composition()}
+			aria-pressed={composition}
+			onclick={toggleComposition}
+		>
+			<span class="material-icons-outlined text-[18px]!">tune</span>
+			{#if fullWidth && !mobile}<span class="composition-label">{$copy.composition()}</span>{/if}
+		</button>{/if}
+	{#if mobile && subtitle && globalState.selectedStyleSubtitles.length}
+		<button
+			class="ms-1 flex items-center text-xs text-accent px-1 h-10"
+			type="button"
+			aria-label={$LL.editor.clearSelection()}
+			onclick={() => clearSelection(project)}
+			>{globalState.selectedStyleSubtitles.length}<span class="material-icons-outlined text-base!"
+				>deselect</span
+			></button
+		>
+	{/if}
 </div>
 
 <style>

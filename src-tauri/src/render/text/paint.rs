@@ -89,13 +89,17 @@ impl PaintRow<'_, '_> {
             [0.; 4],
         ]));
     }
-    /// Place les fonds permanents sous l'ensemble des calques de texte.
+    /// Le fond, la bordure et leur ombre partagent le même minutage.
     fn background(&self, out: &mut Vec<Instance>) {
         let s = self.s;
         let Some(ranges) = &s.r.background else {
             return;
         };
-        let a = fade(ranges, s.time, s.fade, false) * s.num("show-subtitles", 1.);
+        let a = if s.string("background-timing") == "follow-subtitles" {
+            self.opacity * s.text_fade()
+        } else {
+            fade(ranges, s.time, s.fade, false) * s.num("show-subtitles", 1.)
+        };
         let border = if s.on("border-enable") && s.string("border-style") != "none" {
             s.num("border-width", 0.)
         } else {
@@ -882,9 +886,7 @@ impl Cache {
             let mut images = HashMap::new();
             let mut items = Vec::new();
             for s in &states {
-                if s.num("show-subtitles", 1.) <= 0.
-                    || s.r.subtitle && s.r.runs.is_empty() && s.r.motion.has_panel()
-                {
+                if s.num("show-subtitles", 1.) <= 0. {
                     continue;
                 }
                 // Comme CustomTextTrack.getCurrentClips, retirer le clip hors de ses plages
@@ -1079,12 +1081,12 @@ impl Cache {
                         None,
                     );
                     item.background(&mut out);
-                    item.pose.apply(&mut out[start..]);
-                    if item.s.r.motion.has_panel() {
-                        let opacity = item.s.text_fade();
-                        for quad in &mut out[start..] {
-                            quad[3][3] *= opacity;
-                        }
+                    // Un fond indépendant reste en place pendant les entrées et sorties du texte.
+                    if !matches!(
+                        s.string("background-timing"),
+                        "always-visible" | "custom-timing"
+                    ) {
+                        item.pose.apply(&mut out[start..]);
                     }
                     if geometry.is_some() {
                         item.background_range = start..out.len();

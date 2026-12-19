@@ -1,4 +1,5 @@
 <script lang="ts">
+	import StyleTarget from './StyleTarget.svelte';
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -7,11 +8,13 @@
 	import type { StylePanel } from './styleEditorTypes';
 
 	let {
+		layer,
 		panels,
 		openPresetLibrary,
 		getPanelLabel,
 		selectPanel
 	}: {
+		layer?: string;
 		panels: StylePanel[];
 		openPresetLibrary: () => void;
 		getPanelLabel: (panel: StylePanel) => string;
@@ -83,7 +86,9 @@
 	}
 </script>
 
-{#if display.compact}
+{#if display.compact && layer}
+	<header class="flex gap-2 p-2"><StyleTarget {layer} /></header>
+{:else if display.compact}
 	<header class="flex items-center gap-2 px-3 pt-3 pb-2 max-lg:py-1">
 		{#if display.touchControls}
 			<button
@@ -117,7 +122,7 @@
 	class:studio={!display.compact}
 	class="space-y-2.5 max-lg:space-y-1.5 border-b border-color bg-[var(--bg-primary)]/45 px-3 pb-3"
 >
-	{#if display.compact}<div class="grid grid-cols-3 gap-1.5 max-lg:[&>button]:min-h-10">
+	{#if display.compact && !layer}<div class="grid grid-cols-3 gap-1.5 max-lg:[&>button]:min-h-10">
 			{#each ['global', 'arabic', 'translation'] as selection (selection)}
 				<button
 					type="button"
@@ -313,7 +318,7 @@
 		</div>
 	{/if}
 
-	{#if (display.compact || panels.length > 1) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
+	{#if (panels.length > 1 || (display.compact && !layer)) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
 		<div class="style-panel-tabs" aria-label={$LL.style.styleEditor()}>
 			{#each panels as panel (panel.id)}
 				<button
@@ -427,14 +432,29 @@
 	@media (width < 64rem) {
 		.style-panel-tabs {
 			display: flex;
-			overflow-x: auto;
-			scrollbar-width: thin;
+			gap: 4px;
+			padding: 4px;
+			border-radius: 6px;
+			background: var(--bg-primary);
 		}
-		.style-panel-tab {
-			min-height: 2.5rem;
-			width: auto;
-			flex-shrink: 0;
-			white-space: nowrap;
+		.style-panel-tabs .style-panel-tab {
+			flex: 1;
+			justify-content: center;
+			min-height: 38px;
+			padding: 5px;
+			border: 0;
+			border-radius: 4px;
+			background: transparent;
+			color: var(--text-primary);
+			font-size: 12px;
+			text-align: center;
+		}
+		.style-panel-tabs .style-panel-tab-active {
+			background: var(--bg-accent);
+			color: var(--accent-primary);
+		}
+		.style-panel-tabs .material-icons-outlined {
+			display: none;
 		}
 		.style-target-tab {
 			padding-inline: 0.2rem;

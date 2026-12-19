@@ -21,6 +21,7 @@
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import {
 		effectPreview,
+		holdPreview,
 		previewAnimation,
 		previewCombination
 	} from '../styleEditor/effectPreview.svelte';
@@ -98,20 +99,22 @@
 	function audition(event: PointerEvent): void {
 		clear();
 		if (!hover || event.buttons || event.pointerType === 'touch') return;
-		timer = setTimeout(() => {
-			if (combo) previewCombination(scope, combo, full);
-			else if (targets.length === 1 || remove) previewAnimation(scope, family, candidates[0]);
-			else {
-				const previews = targets.map((target, i) => {
-					if (!current && matches[i]) return;
-					previewAnimation(target, family, candidates[i]);
-					return effectPreview.value;
-				});
-				effectPreview.value = (style, clip) =>
-					clip === undefined ? undefined : previews[scope.clips.indexOf(clip)]?.(style, clip);
-			}
-			patch = effectPreview.value;
-		}, 110);
+		timer = setTimeout(preview, 110);
+	}
+	/** @returns {void} Audition this card without editing any of the selected clips. */
+	function preview(): void {
+		if (combo) previewCombination(scope, combo, full);
+		else if (targets.length === 1 || remove) previewAnimation(scope, family, candidates[0]);
+		else {
+			const previews = targets.map((target, i) => {
+				if (!current && matches[i]) return;
+				previewAnimation(target, family, candidates[i]);
+				return effectPreview.value;
+			});
+			effectPreview.value = (style, clip) =>
+				clip === undefined ? undefined : previews[scope.clips.indexOf(clip)]?.(style, clip);
+		}
+		patch = effectPreview.value;
 	}
 	/** @returns {void} Apply a single preset or show a composition's complete patch first. */
 	function select(): void {
@@ -155,6 +158,7 @@
 		aria-pressed={current}
 		onclick={select}
 		onpointerenter={audition}
+		onpointerdown={(event) => holdPreview(event, preview)}
 		onpointerleave={clear}
 		onpointercancel={clear}
 		onblur={clear}
@@ -235,7 +239,7 @@
 		line-height: 1.15;
 		pointer-events: none;
 	}
-	.revealStyles .sample:is(:hover, [aria-pressed='true']) + .caption {
+	.revealStyles .sample[aria-pressed='true'] + .caption {
 		color: var(--accent-primary);
 	}
 	.revealStyles :global(.style-info-trigger) {
@@ -286,7 +290,7 @@
 		height: 100%;
 		object-fit: cover;
 	}
-	.sample:is(:hover, :focus-visible) img:not(.still) {
+	.sample:focus-visible img:not(.still) {
 		animation: roll 1.65s steps(20, end) infinite;
 	}
 	@keyframes roll {
@@ -297,7 +301,16 @@
 			transform: translateY(-100%);
 		}
 	}
-	.sample:hover,
+	@media (hover: hover) {
+		.sample:hover img:not(.still) {
+			animation: roll 1.65s steps(20, end) infinite;
+		}
+		.sample:hover,
+		.revealStyles .sample:hover + .caption {
+			border-color: var(--accent-primary);
+			color: var(--accent-primary);
+		}
+	}
 	.sample[aria-pressed='true'] {
 		border-color: var(--accent-primary);
 		color: var(--accent-primary);

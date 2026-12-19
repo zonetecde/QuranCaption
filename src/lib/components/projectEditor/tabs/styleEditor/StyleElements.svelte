@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 
 	import { selectPreviewLayer } from '$lib/editor/selection/textSelection.svelte';
@@ -20,7 +21,13 @@
 
 	/** @param {string} id Element category. @returns {void} */
 	function selectElement(id: string): void {
-		project.projectEditorState.stylesEditor.searchQuery = '';
+		const state = project.projectEditorState.stylesEditor;
+		state.searchQuery = '';
+		if (display.compact) {
+			state.selectedSubtitles = [];
+			state.scrollPosition = 0;
+			state.compactStyleInspector = true;
+		}
 		selectPreviewLayer(project, id, project.projectEditorState.timeline.cursorPosition);
 	}
 </script>

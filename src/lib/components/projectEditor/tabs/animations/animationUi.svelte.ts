@@ -1,3 +1,4 @@
+import { display } from '$lib/runes/display.svelte';
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 
@@ -18,5 +19,8 @@ export function browseAnimation(family: number): void {
 	animationUi.variant = -1;
 	animationUi.search = '';
 	animationUi.favorites = false;
-	inspector.libraryOpen = true;
+	if (display.compact) {
+		state.compactAnimationInspector = false;
+		state.compactAnimationTimeline = false;
+	} else inspector.libraryOpen = true;
 }

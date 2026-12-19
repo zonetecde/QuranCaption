@@ -3,8 +3,6 @@
 	import WordTools from './WordTools.svelte';
 	import WordList from './WordList.svelte';
 	import WordInspector from './WordInspector.svelte';
-	import WordStyles from './WordStyles.svelte';
-	import { wordLabels } from './wordLabels';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { animationLabels } from '../animations/animationLabels';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -58,18 +56,27 @@
 	const transition = $derived(project && !compact && inspectedTransition());
 	const selection = $derived(project && textSelection(project));
 	const layer = $derived(selection?.layer);
-	const target = $derived(layer ?? (media || transition ? 'global' : 'arabic'));
+	const target = $derived(
+		compact
+			? animations && layer && ['global', 'overlay', 'video-frame'].includes(layer)
+				? 'arabic'
+				: (layer ?? 'arabic')
+			: (layer ?? (media || transition ? 'global' : 'arabic'))
+	);
+	const listKey = $derived(compact ? 'compactWordList' : 'wordList');
 	let width = $state(0);
-	const compactWords = $derived(styles.compactWords);
+	const inspectorKey = $derived(animations ? 'compactAnimationInspector' : 'compactStyleInspector');
+	const controls = $derived(styles[inspectorKey]);
+	const timelineKey = $derived(animations ? 'compactAnimationTimeline' : 'compactStyleTimeline');
+	const timelineOpen = $derived(styles[timelineKey]);
 	const words = $derived(
 		project &&
 			!animations &&
 			isSubtitleLayer(project, target) &&
-			(compact
-				? compactWords
-				: styles.libraryTab === 'effects' &&
-					styles.effectCategory === 'word-by-word-highlight' &&
-					!inspector.effectSearch)
+			(!compact || (!controls && !timelineOpen)) &&
+			styles.libraryTab === 'effects' &&
+			styles.effectCategory === 'word-by-word-highlight' &&
+			!inspector.effectSearch
 			? wordEditor(project)
 			: undefined
 	);
@@ -83,10 +90,11 @@
 
 	let previousTarget: string | undefined;
 	$effect(() => {
-		if (!project || compact) return;
+		if (!project) return;
 		const state = project.projectEditorState.stylesEditor;
 		const subtitle = isSubtitleLayer(project, target);
 		if (
+			!compact &&
 			previousTarget &&
 			previousTarget !== target &&
 			!animations &&
@@ -97,21 +105,28 @@
 		previousTarget = target;
 		inspector.effectKey = undefined;
 		inspector.effectSearch = '';
+		if (compact && !subtitle && state.selectedSubtitles.length) {
+			textSelection(project).layer = 'arabic';
+			return;
+		}
 		if (target.startsWith('custom:') && !textStyle(project, target, 'text')) {
 			textSelection(project).layer = undefined;
 			return;
 		}
 		state.currentSelection = target === 'arabic' ? 'arabic' : subtitle ? 'translation' : 'global';
 		if (subtitle && target !== 'arabic') state.currentSelectionTranslation = target;
-		if (!subtitle && target !== 'global' && !untrack(() => state.scrollAndHighlight))
+		if (!compact && !subtitle && target !== 'global' && !untrack(() => state.scrollAndHighlight))
 			state.scrollAndHighlight = target;
 	});
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const preview = PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview;
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
-	const animationControls = $derived(styles.compactAnimationInspector);
-	const timelineKey = $derived(animations ? 'compactAnimationTimeline' : 'compactStyleTimeline');
-	const timelineOpen = $derived(styles[timelineKey]);
+	$effect(() => {
+		if (compact && !animations && styles.scrollAndHighlight) {
+			styles.compactStyleTimeline = false;
+			styles.compactStyleInspector = true;
+		}
+	});
 	const showingTimeline = $derived(compact && timelineOpen);
 	const STYLE_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.style;
 
@@ -144,6 +159,7 @@
 	/** Ouvre la librairie de presets. */
 	function openPresetLibrary() {
 		styles.libraryTab = 'presets';
+		styles.compactStyleInspector = false;
 	}
 
 	/** Ferme la librairie de presets. */
@@ -201,29 +217,18 @@
 						!!project &&
 						!!layerFlags(project.content, target).locked)}
 			>
-				{#if compact && animations && project}
-					{#if animationControls}<AnimationInspector layer={target} />{:else}<AnimationLibrary
-							layer={target}
-						/>{/if}
-				{:else if compact}
-					{#if isSubtitleLayer(project!, target)}
-						<button
-							type="button"
-							class="btn shrink-0 py-2"
-							aria-pressed={compactWords}
-							onclick={() => (styles.compactWords = !compactWords)}
-							>{$wordLabels.title()} {compactWords ? '×' : ''}</button
-						>
-					{/if}
-					{#if words}<div class="overflow-y-auto px-3">
-							<WordStyles /><WordInspector />
-						</div>{:else}
+				{#if compact && controls && project}
+					{#if animations}
+						<AnimationInspector layer={target} />
+					{:else}
 						<StyleEditorSettings
-							revealSettings={() => (styles[timelineKey] = false)}
-							{presetLibraryOpen}
+							layer={target}
+							presetLibraryOpen={false}
 							{openPresetLibrary}
 							{closePresetLibrary}
-						/>{/if}{:else if project && animations}<AnimationLibrary
+						/>
+					{/if}
+				{:else if project && animations}<AnimationLibrary
 						layer={target}
 					/>{:else if project}<StyleLibrary layer={target} />{/if}
 			</section>
@@ -263,42 +268,43 @@
 			<div
 				class="preview-area"
 				class:editing-words={!!words}
-				class:listing={!!words && styles.wordList}
+				class:listing={!!words && styles[listKey]}
 			>
 				{#if words}
 					<div
 						class="word-overlay"
 						style:height={compact ? undefined : layout.upperSectionHeight + '%'}
 					>
-						<WordTools />
-						{#if styles.wordList}<WordList />{/if}
+						<WordTools {listKey} />
+						{#if styles[listKey]}<WordList />{/if}
 					</div>
 				{/if}
-				<VideoPreview showControls />
+				<VideoPreview showControls={!(compact && words && styles[listKey])} />
 			</div>
 			{#if compact}
 				<nav class="style-tools flex items-center bg-secondary text-primary border-y border-color">
 					<button
 						type="button"
 						class="mode"
-						aria-pressed={!timelineOpen && (!animations || !animationControls)}
+						aria-pressed={!timelineOpen && !controls}
 						onclick={() => {
 							styles[timelineKey] = false;
-							if (animations) styles.compactAnimationInspector = false;
+							styles[inspectorKey] = false;
 						}}
 					>
 						<span class="material-icons text-lg">tune</span>{animations
 							? $animationLabels.title()
 							: $LL.editor.style()}
 					</button>
-					{#if animations}<button
-							class="mode"
-							aria-pressed={!timelineOpen && animationControls}
-							onclick={() => {
-								styles[timelineKey] = false;
-								styles.compactAnimationInspector = true;
-							}}>{$touchTimeline.inspector()}</button
-						>{/if}
+					<button
+						type="button"
+						class="mode"
+						aria-pressed={!timelineOpen && controls}
+						onclick={() => {
+							styles[timelineKey] = false;
+							styles[inspectorKey] = true;
+						}}>{$touchTimeline.inspector()}</button
+					>
 					<button
 						type="button"
 						class="mode"
@@ -606,6 +612,120 @@
 		grid-template-rows: auto minmax(0, 1fr);
 		grid-template-areas: 'preview tools' 'preview editor';
 	}
+	.compact .settings {
+		container-type: size;
+		background: var(--bg-secondary);
+	}
+	.compact :global([data-word-tools]) {
+		padding-block: 4px;
+	}
+	.compact :global([data-word-tools] button) {
+		min-width: 38px;
+		min-height: 36px;
+		justify-content: center;
+	}
+	.compact :global([data-word-list]),
+	.compact :global([data-word-list] article) {
+		padding: 4px 8px;
+	}
+	.compact :global([data-word-list] header) {
+		margin-bottom: 0;
+	}
+	.compact :global([data-word-list] button[data-word]) {
+		touch-action: pan-y;
+	}
+	.compact .settings :global(.section-title:disabled) {
+		opacity: 1;
+	}
+	.compact .settings :global(.inspector > [data-slot]) {
+		flex: none;
+		overflow: visible;
+	}
+	.compact .settings :global(.inspector > .lanes) {
+		flex-shrink: 0;
+		max-height: 135px;
+	}
+	.compact .settings :global(.inspector) {
+		overflow-x: hidden;
+	}
+	.compact .settings :global(.inspector [data-slot] button.material-icons-outlined),
+	.compact .settings :global(.library .chip) {
+		min-height: 36px;
+		min-width: 36px;
+	}
+	.compact .settings :global([data-word-inspector]) {
+		padding-inline: 0;
+	}
+	.compact .settings :global(.inspector),
+	.compact .settings :global(.library) {
+		overflow-y: auto;
+	}
+	.compact .settings :global(.library > :is(.categories, .timing, nav, footer)) {
+		flex-shrink: 0;
+	}
+	.compact .settings :global(.library > .overflow-y-auto) {
+		flex: none;
+		overflow: visible;
+	}
+	.compact .settings :global(.library .style-control-list) {
+		scroll-margin-top: 85px;
+	}
+	.compact .settings :global(.library > nav) {
+		position: sticky;
+		top: 0;
+		z-index: 4;
+		margin-block-start: 6px;
+		box-shadow: 0 0 0 6px var(--bg-secondary);
+	}
+	.compact .settings :global(.library > nav button),
+	.compact .settings :global(.timing button),
+	.compact .settings :global(.categories button) {
+		min-height: 38px;
+		font-size: 12px;
+	}
+	.compact .settings :global(.library > .categories) {
+		padding: 6px 8px;
+		gap: 4px;
+	}
+	.compact .settings :global(.library .categories button) {
+		background: var(--bg-primary);
+		border-radius: 7px;
+	}
+	.compact .settings :global(.library .categories button[aria-pressed='true']) {
+		background: var(--bg-accent);
+	}
+	.compact .settings :global(.targets :is(select, .composition)) {
+		height: 38px;
+	}
+	.compact .settings :global(.library :is(button.card, button.sample)) {
+		user-select: none;
+		touch-action: pan-y;
+	}
+	.compact .settings :global(.library :is(button.card, button.sample) img) {
+		pointer-events: none;
+	}
+	.compact .settings :global(.library .star) {
+		opacity: 1;
+		width: 27px;
+		height: 27px;
+	}
+	.compact .settings :global(.library .manage) {
+		position: static;
+		opacity: 1;
+		justify-content: space-around;
+	}
+	.compact .settings :global(.library .relative:has(.manage) .card) {
+		height: auto;
+	}
+	.compact .settings :global(.library .icon) {
+		min-height: 36px;
+	}
+	.compact .settings :global(.elements) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+		padding: 8px;
+		font-size: 12px;
+	}
 	.compact .preview-area {
 		grid-area: preview;
 		display: flex;
@@ -627,6 +747,21 @@
 		gap: 0.35rem;
 		min-height: 2.75rem;
 		font-size: 0.8rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	@container (365px < width < 395px) {
+		.compact .settings :global(.library [data-effect-group] .cards:not(.many)) {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+		}
+	}
+	@container (height < 310px) {
+		.compact .settings :global(.library > nav) {
+			position: static;
+		}
+	}
+	.compact .style-tools:has([aria-label]) .mode span {
+		display: none;
 	}
 	.mode[aria-pressed='true'] {
 		background: var(--bg-accent);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
@@ -31,6 +32,7 @@
 		search: string;
 		favorites?: boolean;
 	} = $props();
+	let searching = $state(!!search);
 	const titles = $derived([
 		$LL.editor.presetsLabel(),
 		animations
@@ -40,46 +42,95 @@
 	]);
 </script>
 
-<header class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[52px] shrink-0">
-	{#if inspector.open === false}
-		<StyleTarget {layer} />
-	{:else}
-		<span class="material-icons-outlined text-accent">{animations ? 'animation' : 'grid_view'}</span
-		>
-		<strong class="grow text-[15px] tracking-[-0.35px]"
-			>{animations ? $animationLabels.title() : $studioLabels.library()}</strong
-		>
-	{/if}
-	{#if animations || tab === 1}
-		<HoverPreviewToggle
-			label={$studioLabels.hoverPreview()}
-			enabled={hover}
-			onclick={() => (hover = !hover)}
-		/>
-	{/if}
-	<button
-		type="button"
-		class="icon"
-		title={shortcutTitle(
-			$LL.common.close(),
-			globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_LIBRARY.keys
-		)}
-		onclick={() => (inspector.libraryOpen = false)}
-		><span class="material-icons-outlined">close</span></button
+{#if !display.compact}<header
+		class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[52px] shrink-0"
 	>
-</header>
-{#if inspector.open === false}<TextScope {layer} />{/if}
+		{#if inspector.open === false}
+			<StyleTarget {layer} />
+		{:else}
+			<span class="material-icons-outlined text-accent"
+				>{animations ? 'animation' : 'grid_view'}</span
+			>
+			<strong class="grow text-[15px] tracking-[-0.35px]"
+				>{animations ? $animationLabels.title() : $studioLabels.library()}</strong
+			>
+		{/if}
+		{#if animations || tab === 1}
+			<HoverPreviewToggle
+				label={$studioLabels.hoverPreview()}
+				enabled={hover}
+				onclick={() => (hover = !hover)}
+			/>
+		{/if}
+		<button
+			type="button"
+			class="icon"
+			title={shortcutTitle(
+				$LL.common.close(),
+				globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_LIBRARY.keys
+			)}
+			onclick={() => (inspector.libraryOpen = false)}
+			><span class="material-icons-outlined">close</span></button
+		>
+	</header>
+	{#if inspector.open === false}<TextScope {layer} />{/if}{/if}
 <nav class:animations class="mx-2 flex rounded-md bg-primary p-1 gap-1">
 	{#each titles as title, i (i)}
 		<button
 			type="button"
 			disabled={disabled && i === 2}
 			aria-pressed={tab === i}
-			onclick={() => onselect(i)}>{title}</button
+			onclick={(e) => {
+				if (display.compact) {
+					e.currentTarget.closest('.library')?.scrollTo(0, 0);
+					searching = false;
+					search = '';
+				}
+				onselect(i);
+			}}>{title}</button
 		>
 	{/each}
 </nav>
-{#if showSearch}
+{#if display.compact && (animations || tab === 1)}
+	<div class="mobile-target flex items-center gap-1 mx-2 mt-2 shrink-0">
+		{#if searching && showSearch}
+			<input
+				type="search"
+				aria-label={$LL.common.search()}
+				placeholder={$LL.common.search()}
+				bind:value={search}
+				oninput={() => {
+					if (!animations) inspector.effectKey = undefined;
+				}}
+			/>
+		{:else}
+			<StyleTarget {layer} />
+		{/if}
+		{#if showSearch}
+			<button
+				type="button"
+				class="icon material-icons-outlined"
+				aria-label={searching ? $LL.common.close() : $LL.common.search()}
+				aria-pressed={searching}
+				onclick={(e) => {
+					const row = e.currentTarget.parentElement;
+					searching = !searching;
+					search = '';
+					if (searching) queueMicrotask(() => row?.querySelector('input')?.focus());
+				}}>{searching ? 'close' : 'search'}</button
+			>
+		{/if}
+		{#if favorites !== undefined && showSearch}
+			<button
+				type="button"
+				class="icon material-icons"
+				aria-label={$transitionLabels.favorites()}
+				aria-pressed={favorites}
+				onclick={() => (favorites = !favorites)}>{favorites ? 'star' : 'star_outline'}</button
+			>
+		{/if}
+	</div>
+{:else if !display.compact && showSearch}
 	<div class="flex items-center gap-2 mx-2 mt-2">
 		<input
 			type="search"
@@ -121,6 +172,11 @@
 		height: 26px;
 		border-radius: 4px;
 		color: var(--text-secondary);
+	}
+	.mobile-target .icon {
+		flex-basis: 38px;
+		height: 38px;
+		background: var(--bg-primary);
 	}
 	nav button {
 		min-width: 0;

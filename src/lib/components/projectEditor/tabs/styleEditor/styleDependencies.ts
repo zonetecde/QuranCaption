@@ -212,7 +212,7 @@ export function isStyleInactive(
 			!isFeatureEnabled('background-enable')
 		)
 			return true;
-		if (['time-ranges'].includes(id) && isFeatureEnabled('always-show')) return true;
+		if (id === 'time-ranges' && !values('background-timing').includes('custom-timing')) return true;
 	}
 
 	const categoryEnablers: Record<string, string> = {
@@ -243,12 +243,17 @@ export function styleLabelId(id: string, speech: boolean): string {
 	return id === 'reciter-name-time-ranges' ? 'time-ranges' : id.replace('reciter-', 'speaker-');
 }
 
-/** @param {EffectGroup} group Catégorie. @returns {StyleName[]} Contrôles secondaires. */
-export function advancedEffects(group: EffectGroup): StyleName[] {
-	if (group.category === 'background')
-		return ['background-horizontal-padding', 'always-show', 'time-ranges', 'background-css'];
-
-	return [];
+/** @param {EffectGroup} group Catégorie. @returns {{timing: StyleName[], advanced: StyleName[]}} Contrôles secondaires. */
+export function advancedEffects(group: EffectGroup): {
+	timing: StyleName[];
+	advanced: StyleName[];
+} {
+	return group.category === 'background'
+		? {
+				timing: ['background-timing', 'time-ranges'],
+				advanced: ['background-horizontal-padding', 'background-css']
+			}
+		: { timing: [], advanced: [] };
 }
 
 /** @param {EffectScope} scope Sélection. @param {string} query Recherche normalisée.
@@ -257,8 +262,9 @@ export function effectResults(scope: EffectScope, query: string, labels: Transla
 	if (!query) return [];
 	return availableEffects(scope)
 		.filter((g) => g.category !== 'word-by-word-highlight')
-		.flatMap((group) =>
-			[...new Set([...group.keys, ...advancedEffects(group)])].flatMap((key) => {
+		.flatMap((group) => {
+			const { timing, advanced } = advancedEffects(group);
+			return [...new Set([...group.keys, ...timing, ...advanced])].flatMap((key) => {
 				const style = property(scope, key);
 				if (!style) return [];
 				const name = getStyleName(key, labels);
@@ -266,6 +272,6 @@ export function effectResults(scope: EffectScope, query: string, labels: Transla
 					.join(' ')
 					.toLocaleLowerCase();
 				return text.includes(query) ? [{ group, key, name }] : [];
-			})
-		);
+			});
+		});
 }

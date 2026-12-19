@@ -276,6 +276,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		cards[0].click();
 		await tick();
 		expect(getAnimation(scope, family)).toEqual({ variant: 0, duration: 0 });
+		expect(cards[0].querySelector('.strip')?.textContent).toBe('block');
 		expect(cards[0].getAttribute('aria-pressed')).toBe('true');
 		expect(cards[1].getAttribute('aria-pressed')).toBe('false');
 		history.undo();
@@ -285,6 +286,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await tick();
 	const loops = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 	expect(loops[0].title).toBe('No animation');
+	expect(loops[0].querySelector('.strip')?.textContent).toBe('block');
 	const loop = loops[11];
 	loop.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 	await expect.poll(() => !!effectPreview.value).toBe(true);
@@ -369,6 +371,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		);
 		const [none, card] = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 		expect(none.title).toBe('No animation');
+		expect(none.querySelector('.strip')?.textContent).toBe('block');
+		expect(none.querySelector('.caption')?.textContent).toBe('None');
 		card.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 		await expect.poll(() => !!effectPreview.value).toBe(true);
 		for (const key of ['animation-0', 'animation-1'] as const) {

@@ -209,6 +209,7 @@
 			{#if chosen && (!query || chosen.group.category !== 'word-by-word-highlight')}
 				{#key chosen.group.category}
 					{@const { group, visible, active, current, original } = chosen}
+					{@const customSelected = !chosen.disabled && !active && !!current}
 					{@const toggle = group.toggle && property(scope, group.toggle)}
 					{@const target = scope.styles?.target}
 					{@const focus =
@@ -246,17 +247,18 @@
 										if (!chosen.disabled) toggleControl?.applyValue(false);
 									}}
 								>
-									<span class="sample material-icons-outlined">block</span>
+									<span class="sample material-icons-outlined" aria-hidden="true">block</span>
 									<span class="block truncate px-1 py-1">{$LL.common.none()}</span>
 								</button>
 								{#each visible as item (item.id)}
 									{@const saved = item.saved}
+									{@const selected = !chosen.disabled && active?.id === item.id}
 									<div class="relative">
 										<button
 											type="button"
 											class="card"
 											title={item.name}
-											aria-pressed={!chosen.disabled && active?.id === item.id}
+											aria-pressed={selected}
 											onpointerenter={(event) => {
 												clear();
 												if (hover && event.pointerType !== 'touch' && !event.buttons)
@@ -266,6 +268,7 @@
 											onpointercancel={clear}
 											onclick={() => {
 												clear();
+												if (selected) return toggleControl?.applyValue(false);
 												applyEffect(
 													scope,
 													group,
@@ -322,9 +325,10 @@
 								<button
 									type="button"
 									class="card custom"
-									aria-pressed={!chosen.disabled && !active && !!current}
+									aria-pressed={customSelected}
 									onclick={() => {
 										clear();
+										if (customSelected) return toggleControl?.applyValue(false);
 										if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
 										else {
 											if (chosen.disabled) toggleControl?.applyValue(true);

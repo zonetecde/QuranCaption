@@ -17,6 +17,7 @@
 	import { wordLabels } from '../styleEditor/wordLabels';
 	import { thumbnailSource } from '../styleEditor/effectThumbnail';
 	import type { EffectScope, SavedEffect } from '$lib/editor/styles/styleEffects';
+	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import {
 		effectPreview,
@@ -148,8 +149,9 @@
 	<button
 		type="button"
 		class="sample"
+		class:none={variant === 'cut'}
 		{title}
-		aria-label={revealStyles ? title : undefined}
+		aria-label={revealStyles || variant === 'cut' ? title : undefined}
 		aria-pressed={current}
 		onclick={select}
 		onpointerenter={audition}
@@ -158,12 +160,7 @@
 		onblur={clear}
 	>
 		{#if variant === 'cut'}
-			<span class="strip"
-				><span
-					class="material-icons absolute inset-0 grid! place-items-center text-2xl!"
-					aria-hidden="true">close</span
-				></span
-			>
+			<span class="strip material-icons-outlined" aria-hidden="true">block</span>
 		{:else}
 			<span class="strip"
 				><img
@@ -182,7 +179,8 @@
 				/></span
 			>
 		{/if}
-		{#if !revealStyles}<span class="caption">{title}</span>{/if}
+		{#if !revealStyles}<span class="caption">{variant === 'cut' ? $LL.common.none() : title}</span
+			>{/if}
 	</button>
 	{#if revealStyles}
 		<div class="caption">
@@ -255,6 +253,27 @@
 		background: #304459;
 		aspect-ratio: 5/3;
 	}
+	.none .strip {
+		display: grid;
+		place-items: center;
+		background: transparent;
+		font-size: 26px;
+	}
+	.none[aria-pressed='true'] {
+		background: var(--bg-accent);
+		box-shadow: inset 0 0 0 1px var(--accent-primary);
+	}
+	.none[aria-pressed='true']::after {
+		content: '\2713';
+		position: absolute;
+		inset-block-start: 3px;
+		inset-inline-start: 3px;
+		border-radius: 50%;
+		background: var(--accent-primary);
+		color: var(--bg-primary);
+		width: 16px;
+		line-height: 16px;
+	}
 	img {
 		width: 100%;
 		max-width: none;
@@ -283,7 +302,7 @@
 		border-color: var(--accent-primary);
 		color: var(--accent-primary);
 	}
-	.sample[aria-pressed='true'] {
+	.sample:not(.none)[aria-pressed='true'] {
 		box-shadow: 0 0 0 1px var(--accent-primary);
 	}
 	.star {

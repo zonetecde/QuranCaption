@@ -9,6 +9,7 @@ node_modules
 # Nested .svelte-kit dirs generated when svelte-check runs from a subfolder.
 .svelte-kit/
 /build
+/debug.log
 
 # OS
 .DS_Store

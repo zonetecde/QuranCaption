@@ -334,34 +334,48 @@
 				</div>
 			{/if}
 		</div>
+		{#if display.compact}
+			<div class="grow h-full" data-tauri-drag-region></div>
+		{/if}
+		<div class="flex shrink-0 items-center gap-0">
+			<button
+				class="icon-button"
+				type="button"
+				aria-label={actionLabel('UNDO')}
+				disabled={!$projectHistoryAvailability.canUndo}
+				title={shortcutTitle(actionLabel('UNDO'), globalState.settings?.shortcuts.EDITOR.UNDO.keys)}
+				onclick={() => ProjectHistoryManager.undo()}
+			>
+				{#if display.compact}
+					<Icon name="Undo2" />
+				{:else}
+					<span class="material-icons text-[20px]!" aria-hidden="true">undo</span>
+				{/if}
+			</button>
+			<button
+				class="icon-button"
+				type="button"
+				aria-label={actionLabel('REDO')}
+				disabled={!$projectHistoryAvailability.canRedo}
+				title={shortcutTitle(actionLabel('REDO'), globalState.settings?.shortcuts.EDITOR.REDO.keys)}
+				onclick={() => ProjectHistoryManager.redo()}
+			>
+				{#if display.compact}
+					<Icon name="Redo2" />
+				{:else}
+					<span class="material-icons text-[20px]!" aria-hidden="true">redo</span>
+				{/if}
+			</button>
+		</div>
 		{#if !display.compact}
 			<div class="grow h-full" data-tauri-drag-region></div>
 			{#key project}<Navigator />{/key}
 		{/if}
 	{/if}
-	<div class="grow h-full" data-tauri-drag-region></div>
-	{#if project && display.compact}
-		<div class="flex items-center gap-0">
-			<button
-				class="icon-button"
-				type="button"
-				disabled={!$projectHistoryAvailability.canUndo}
-				title={shortcutTitle(actionLabel('UNDO'), globalState.settings?.shortcuts.EDITOR.UNDO.keys)}
-				onclick={() => ProjectHistoryManager.undo()}
-			>
-				<Icon name="Undo2" />
-			</button>
-			<button
-				class="icon-button"
-				type="button"
-				disabled={!$projectHistoryAvailability.canRedo}
-				title={shortcutTitle(actionLabel('REDO'), globalState.settings?.shortcuts.EDITOR.REDO.keys)}
-				onclick={() => ProjectHistoryManager.redo()}
-			>
-				<Icon name="Redo2" />
-			</button>
-		</div>
-	{:else if project && (tab === ProjectEditorTabs.VideoEditor || isStyleWorkspace(tab))}
+	{#if !project || !display.compact}
+		<div class="grow h-full" data-tauri-drag-region></div>
+	{/if}
+	{#if project && !display.compact && (tab === ProjectEditorTabs.VideoEditor || isStyleWorkspace(tab))}
 		<button
 			class="icon-button"
 			aria-pressed={inspector.libraryOpen}

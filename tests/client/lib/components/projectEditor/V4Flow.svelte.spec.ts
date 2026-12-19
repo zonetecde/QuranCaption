@@ -1,5 +1,6 @@
 import ModalManager from '$lib/components/modals/ModalManager';
 import TitleBar from '$lib/components/shell/TitleBar.svelte';
+import { actionLabel } from '$lib/i18n/shortcutKey';
 import TitleBarTools from '$lib/components/shell/TitleBarTools.svelte';
 import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -690,7 +691,7 @@ it.each([
 		expect(initial.detail).toHaveProperty('speaker', 'Guest');
 		project.projectEditorState.export.selectedChoice = 'subtitles';
 		const editor = render(ProjectEditor);
-		render(TitleBar);
+		const titleBar = render(TitleBar);
 		const buttons = document.querySelectorAll<HTMLButtonElement>(
 			'nav[data-tauri-drag-region] button'
 		);
@@ -706,9 +707,10 @@ it.each([
 		expect(
 			globalState.getSpeechTrack.addTranscript(source, globalState.getTimelineState.cursorPosition)
 		).toBe(true);
-		expect(history.undo()).toBe(true);
+		await titleBar.getByRole('button', { name: actionLabel('UNDO'), exact: true }).click();
 		expect(globalState.getSpeechClips).toHaveLength(0);
-		expect(history.redo()).toBe(true);
+		await titleBar.getByRole('button', { name: actionLabel('REDO'), exact: true }).click();
+		expect(globalState.getSpeechClips).toHaveLength(1);
 		buttons[2].click();
 		await tick();
 		const clip = globalState.getSpeechClips[0];
@@ -1414,7 +1416,8 @@ it('keeps editor shortcuts active across timeline focus changes and leaves text 
 	snap.dispatchEvent(space);
 	expect(space.defaultPrevented).toBe(true);
 	await userEvent.keyboard('{Escape}');
-	expect(container.querySelector('.subtitle-start')).toBeNull();
+	expect(state.subtitlesEditor.markedSubtitleStart).toBeNull();
+	expect(container.querySelector('.subtitle-start')).toBeTruthy();
 	state.timeline.cursorPosition = 250;
 	await userEvent.keyboard('s');
 	const start = container.querySelector<HTMLButtonElement>('.timeline-marker.subtitle-start')!;

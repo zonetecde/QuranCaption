@@ -306,18 +306,21 @@
 								editParts: true
 							});
 							close();
-						}}>{$LL.editor.splitAtCursor()}</button
+						}}
+						>{$LL.editor.splitAtCursor()}<small aria-hidden="true"
+							>{shortcutLabel(keys.SPLIT_SUBTITLE_EXACT.keys)}</small
+						></button
 					>
 					{#each ['start', 'end'] as edge}
+						{@const action = edge === 'start' ? 'SET_LAST_SUBTITLE_START' : 'SET_LAST_SUBTITLE_END'}
 						<button
 							class={'playback-control-button-set-' + edge}
 							onclick={() => {
 								void setSubtitleBoundary(edge === 'start' ? 'start' : 'end');
 								close();
 							}}
-							>{edge === 'start'
-								? labels.SET_LAST_SUBTITLE_START()
-								: labels.SET_LAST_SUBTITLE_END()}</button
+							>{labels[action]()}<small aria-hidden="true">{shortcutLabel(keys[action].keys)}</small
+							></button
 						>
 					{/each}
 					{#each words?.quickCommands ?? [] as [name, run]}

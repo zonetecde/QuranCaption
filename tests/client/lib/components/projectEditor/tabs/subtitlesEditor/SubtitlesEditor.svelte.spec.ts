@@ -1,3 +1,4 @@
+import { formatKey } from '$lib/i18n/shortcutKey';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { registerTimelineShortcuts } from '$lib/components/projectEditor/timeline/timelineShortcuts';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -419,6 +420,14 @@ describe('Subtitles editor workflow', () => {
 			// Le projet léger de cette vue ne sérialise pas les snapshots d'historique.
 			const menu = workspace.getByRole('button', { name: 'Actions', exact: true });
 			await menu.click();
+			for (const [label, key] of [
+				['Set Subtitle Start Time', 'J'],
+				['Set Subtitle End Time', 'M'],
+				['Split at cursor', formatKey('ctrl+d')]
+			]) {
+				const button = workspace.getByRole('button', { name: label, exact: true }).element();
+				expect(button.querySelector('small')?.textContent).toBe(key);
+			}
 			ProjectHistoryManager.ignore(() => {
 				globalState.getTimelineState.cursorPosition = 1200;
 				workspace.container

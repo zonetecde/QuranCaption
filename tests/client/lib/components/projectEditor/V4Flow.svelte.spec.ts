@@ -2009,6 +2009,22 @@ it('keeps one mobile navigation and switches between the preview, words and tool
 			setLocale(language);
 			document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
 			await tick();
+			const bar = container.querySelector<HTMLElement>('.commit')!;
+			const [start, inspector, tools, add] = Array.from(
+				bar.querySelectorAll(':scope > button'),
+				(button) => button.getBoundingClientRect()
+			);
+			const bounds = bar.getBoundingClientRect();
+			const rtl = language === 'ar';
+			expect(start.width).toBeCloseTo(add.width, 0);
+			expect(
+				((rtl ? tools.left : inspector.left) + (rtl ? inspector.right : tools.right)) / 2
+			).toBeCloseTo(bounds.left + bounds.width / 2, 0);
+			expect((rtl ? add : start).left - bounds.left).toBeLessThan(10);
+			expect(bounds.right - (rtl ? start : add).right).toBeLessThan(10);
+			const icons = container.querySelectorAll<SVGElement>('.commit > button > svg');
+			expect(icons).toHaveLength(4);
+			for (const icon of icons) expect(icon.getBoundingClientRect().width).toBeGreaterThan(0);
 			for (const row of container.querySelectorAll(
 				'.commit,.range,.transport,.subtitles-workspace header'
 			)) {
@@ -2032,10 +2048,22 @@ it('keeps one mobile navigation and switches between the preview, words and tool
 	await tick();
 	expect(container.querySelector('.right.resting')).toBeTruthy();
 	expect(container.querySelectorAll('.timeline-toolbar')).toHaveLength(1);
-	for (const button of container.querySelectorAll<HTMLButtonElement>('.launcher')) {
+	const actions = container.querySelectorAll<HTMLButtonElement>('.commit > button');
+	expect(actions[1].textContent?.trim()).toBe('Inspector');
+	expect(actions[2].textContent?.trim()).toBe('Tools');
+	expect(actions[3].classList.contains('primary')).toBe(true);
+	for (const button of [
+		actions[2],
+		actions[1],
+		...container.querySelectorAll<HTMLButtonElement>('.launcher')
+	]) {
 		button.click();
 		await tick();
 		const drawer = container.querySelector<HTMLElement>('.drawer')!;
+		if (button === actions[2] || button === actions[1])
+			expect(drawer.querySelector('nav .chosen')?.textContent?.trim()).toBe(
+				button.textContent?.trim()
+			);
 		expect(drawer.querySelector('.handle')?.clientHeight).toBeGreaterThan(0);
 		expect(drawer.scrollWidth).toBeLessThanOrEqual(drawer.clientWidth);
 		drawer.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();

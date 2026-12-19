@@ -52,6 +52,11 @@
 			editor.workflowChosen = true;
 		if (!compact || globalState.shared.wbwEdit.active) panel = null;
 	});
+	/** @param {boolean} tools Ouvrir les outils ou l’inspecteur. @returns {void} Affiche le tiroir mobile. */
+	function openSettings(tools: boolean): void {
+		editor.showTools = tools;
+		panel = 'settings';
+	}
 	/** @returns {void} Referme le tiroir actif. */
 	function closePanel(): void {
 		panel = null;
@@ -183,12 +188,8 @@
 		><Icon name="Subtitles" size={16} />{$LL.editor.subtitles()}{#if count}<b>{count}</b
 			>{/if}</button
 	>
-	<button
-		class="launcher"
-		onclick={() => {
-			editor.showTools = true;
-			panel = 'settings';
-		}}><span class="material-icons-outlined">tune</span>{$desk.tools()}</button
+	<button class="launcher" onclick={() => openSettings(true)}
+		><span class="material-icons-outlined">tune</span>{$desk.tools()}</button
 	>
 {/snippet}
 {#if globalState.shared.wbwEdit.active}
@@ -216,10 +217,7 @@
 						{welcome}
 						bind:preview
 						{segment}
-						onPanel={() => {
-							editor.showTools = false;
-							panel = 'settings';
-						}}
+						onPanel={openSettings}
 						onGuide={guide}
 					/>
 				</section>

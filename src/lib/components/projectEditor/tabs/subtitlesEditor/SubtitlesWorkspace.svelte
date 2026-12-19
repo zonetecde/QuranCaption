@@ -34,7 +34,7 @@
 		showPlaybackControls = true
 	}: {
 		compact?: boolean;
-		onPanel?: () => void;
+		onPanel?: (tools: boolean) => void;
 		onGuide?: () => void;
 		segment?: () => void;
 		preview?: boolean;
@@ -235,7 +235,11 @@
 			>
 		</div>
 	</div>
-	<div class="commit" class:invisible-area={welcome || (preview && compact)}>
+	<div
+		class="commit"
+		class:mobile-actions={compact && !guided}
+		class:invisible-area={welcome || (preview && compact)}
+	>
 		<GuidedReview bind:this={review} save={async () => words?.addSubtitle()} />
 		{#if !guided}
 			{#if edit}<button class="chip" onclick={newSubtitle}
@@ -250,11 +254,15 @@
 					disabled={track.locked}
 					onclick={() => markSubtitleStart()}><Icon name="StepBack" />{$desk.start()}</button
 				>{/if}
-			{#if compact}<button onclick={onPanel}
+			{#if compact}
+				<button onclick={() => onPanel?.(false)}
 					><Icon name="SlidersHorizontal" />{$desk.inspector()}</button
-				>{/if}
+				>
+				<button onclick={() => onPanel?.(true)}><Icon name="Settings2" />{$desk.tools()}</button>
+			{/if}
 			<button
-				class="primary ms-auto"
+				class="primary"
+				class:ms-auto={!compact}
 				disabled={!canAdd}
 				onclick={addSubtitle}
 				title={shortcutTitle(labels.ADD_SUBTITLE(), keys.ADD_SUBTITLE.keys)}
@@ -619,6 +627,10 @@
 		height: 58px;
 		border-top: 1px solid var(--border-color);
 	}
+	.mobile-actions {
+		display: grid;
+		grid-template-columns: 1fr auto auto 1fr;
+	}
 	.invisible-area {
 		display: none;
 	}
@@ -798,16 +810,14 @@
 			min-height: 12px;
 		}
 	}
-	@media (width<375px) {
+	@media (width<440px) {
 		.commit {
 			font-size: 12px;
 			padding: 3px;
 		}
 		.commit button {
-			padding-inline: 6px;
-		}
-		.commit button :global(svg) {
-			display: none;
+			padding-inline: 4px;
+			gap: 3px;
 		}
 	}
 	@media (height<680px) {

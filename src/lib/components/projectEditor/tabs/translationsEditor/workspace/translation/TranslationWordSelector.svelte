@@ -5,8 +5,6 @@
 	type TranslationWordSelectorItem = {
 		text: string;
 		wordIndex: number;
-		lineBreak?: boolean;
-		style?: string;
 	};
 
 	let {
@@ -101,7 +99,11 @@
 </script>
 
 <div
-	use:touchWordSelection={{start: handleMouseDown, extend: handleMouseEnter, finish: finishSelection}}
+	use:touchWordSelection={{
+		start: handleMouseDown,
+		extend: handleMouseEnter,
+		finish: finishSelection
+	}}
 	class="translation-style-flow select-none"
 	dir={direction}
 	onmouseup={finishSelection}
@@ -114,18 +116,12 @@
 			class={`translation-word-style text-sm transition-all duration-150 ${
 				isSelected ? 'translation-word-style-selected text-primary shadow-sm' : 'text-primary'
 			}`}
-			style={word.style ?? ''}
 			data-word-index={word.wordIndex}
 			onmousedown={(event) => handleMouseDown(word.wordIndex, event)}
 			onmouseenter={() => handleMouseEnter(word.wordIndex)}
 			ondragstart={(event) => event.preventDefault()}
 		>
 			{word.text}
-			{#if word.lineBreak}
-				<span class="material-icons translation-word-line-break" aria-hidden="true">
-					keyboard_return
-				</span>
-			{/if}
 		</button>
 	{/each}
 </div>
@@ -141,14 +137,6 @@
 		line-height: inherit;
 		min-height: 0;
 		box-shadow: none;
-	}
-
-	.translation-word-line-break {
-		margin-left: 0.1em;
-		font-size: 0.95em;
-		line-height: 0;
-		vertical-align: -0.16em;
-		color: var(--accent-primary);
 	}
 
 	.translation-style-flow {

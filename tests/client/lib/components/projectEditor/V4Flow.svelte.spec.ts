@@ -1,3 +1,6 @@
+import WordInspector from '$lib/components/projectEditor/tabs/styleEditor/WordInspector.svelte';
+import { animationLabels } from '$lib/components/projectEditor/tabs/animations/animationLabels';
+import { readWord, wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import TitleBar from '$lib/components/shell/TitleBar.svelte';
 import { actionLabel } from '$lib/i18n/shortcutKey';
@@ -441,6 +444,7 @@ it('stacks word animations, toggles individual cards and clears only the current
 		.click();
 	await tick();
 	const cards = container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	expect(cards).toHaveLength(15);
 	for (const i of [2, 5, 8]) {
 		cards[i].click();
 		await tick();
@@ -452,6 +456,16 @@ it('stacks word animations, toggles individual cards and clears only the current
 	]);
 	const rows = container.querySelectorAll<HTMLButtonElement>('[data-row="11"] .name');
 	expect(rows).toHaveLength(3);
+	rows[2].click();
+	await tick();
+	const glowColor = container.querySelector<HTMLInputElement>(
+		'[data-slot="11"] .word-fields input[type=color]'
+	)!;
+	glowColor.value = '#ca6d27';
+	glowColor.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(getAnimation(scope, 11)?.additional?.[1].appearance?.color).toBe('#ca6d27');
+	expect(getAnimation(scope, 11)?.appearance?.color).toBe('#65e6ca');
 	rows[1].click();
 	await tick();
 	const input = container.querySelector<HTMLInputElement>(
@@ -522,13 +536,15 @@ it('edits word fades and capsule movement without changing word synchronization'
 	selectPreviewLayer(project, 'arabic', 1410);
 	const scope = animationScope(project, 'arabic');
 	const { container } = render(ProjectEditor);
-	for (let variant = 0; variant < 8; variant++) {
+	for (let variant = 0; variant < 14; variant++) {
 		applyAnimation(scope, 11, { variant, sync: 'word' });
 		await tick();
 		const panel = container.querySelector<HTMLElement>('aside.inspector [data-slot="11"]')!;
-		expect(panel.querySelector<HTMLSelectElement>('[data-field="sync"] select')!.disabled).toBe(
-			true
+		expect(panel.querySelector('[data-field="sync"] select')).toBeNull();
+		expect(panel.querySelector('[data-field="sync"]')?.textContent).toContain(
+			get(animationLabels).word()
 		);
+		expect(panel.querySelector('.word-fields')).not.toBeNull();
 		for (const key of ['fadeIn', 'fadeOut', 'moveDuration'] as const) {
 			const input = panel.querySelector<HTMLInputElement>(
 				`[data-field="${key}"] input[type="number"]`
@@ -1775,4 +1791,234 @@ it('keeps one mobile navigation and switches between the preview, words and tool
 		await tick();
 		expect(container.querySelector('.drawer')).toBeNull();
 	}
+});
+
+it('saves, reorders and deletes global word presets across projects', async () => {
+	await prepareEditor();
+	vi.mocked(Settings.save).mockRestore();
+	vi.spyOn(ModalManager, 'inputModal')
+		.mockResolvedValueOnce('  ')
+		.mockResolvedValueOnce('  Gold  ')
+		.mockResolvedValueOnce('Red');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const editor = wordEditor(project);
+	const { container } = render(WordInspector);
+	const [save, unset] = container.querySelectorAll<HTMLButtonElement>('[data-word-actions] button');
+	expect(unset.textContent?.trim()).toBe('Unset all');
+	expect(save.getBoundingClientRect().right).toBeLessThan(unset.getBoundingClientRect().left);
+	await userEvent.click(save);
+	expect(globalState.settings!.wordPresets).toHaveLength(0);
+	const gold = {
+		bold: true,
+		italic: false,
+		underline: false,
+		color: '#ffbb22',
+		appearance: { outlineColor: '#223344', outlineWidth: 4, opacity: 0 }
+	};
+	editor.brush = gold;
+	await userEvent.click(save);
+	editor.brush = { bold: false, italic: false, underline: true, color: '#ff0000' };
+	await userEvent.click(save);
+	const path = '/test/v4/settings.json';
+	await expect.poll(() => JSON.parse(disk.get(path) ?? '{}').wordPresets?.length).toBe(2);
+	const [goldButton, redButton] =
+		container.querySelectorAll<HTMLButtonElement>('[data-word-preset]');
+	await userEvent.dragAndDrop(goldButton, redButton);
+	await expect.poll(() => JSON.parse(disk.get(path)!).wordPresets[0].name).toBe('Red');
+	expect(editor.brush.color).toBe('#ff0000');
+	globalState.settings = Settings.fromJSON(JSON.parse(disk.get(path)!)) as Settings;
+	const other = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = other;
+	await tick();
+	const [second, first] = container.querySelectorAll<HTMLButtonElement>(
+		'[data-word-presets] button'
+	);
+	expect(first.textContent?.trim()).toBe('Gold');
+	await userEvent.dragAndDrop(first, second);
+	await expect.poll(() => JSON.parse(disk.get(path)!).wordPresets[0].name).toBe('Gold');
+	expect(wordEditor(other).brush.color).toBe('#ff5252');
+	await userEvent.click(unset);
+	expect(wordEditor(other).brush.color).toBeFalsy();
+	await userEvent.click(first);
+	expect(wordEditor(other).brush).toEqual(gold);
+	wordEditor(other).brush.appearance!.outlineWidth = 9;
+	await userEvent.click(first);
+	expect(wordEditor(other).brush.appearance?.outlineWidth).toBe(4);
+	first.dispatchEvent(
+		new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+	);
+	await tick();
+	const remove = document.querySelector<HTMLButtonElement>('[role=menuitem]')!;
+	expect(remove.textContent).toContain('Delete');
+	await userEvent.click(remove);
+	await expect
+		.poll(() => JSON.parse(disk.get(path)!).wordPresets.map((p: { name: string }) => p.name))
+		.toEqual(['Red']);
+	expect(first.isConnected).toBe(false);
+	await userEvent.click(second);
+	expect(wordEditor(other).brush).toEqual(editor.brush);
+});
+
+it('paints across subtitle rows without seeking and erases only the selected word', async () => {
+	await page.viewport(1280, 800);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	globalState.presetLibrary.tab = 'effects';
+	const { container } = render(ProjectEditor);
+	container.style.height = '100vh';
+	await tick();
+	container.querySelector<HTMLButtonElement>('.library [data-family="effects"]')!.click();
+	await tick();
+	const video = container.querySelector('#video-preview-section')!;
+	const timeline = container.querySelector('.timeline-section')!;
+	const height = video.clientHeight;
+	const timelineTop = timeline.getBoundingClientRect().top;
+	container
+		.querySelector<HTMLButtonElement>('.library [data-family="word-by-word-highlight"]')!
+		.click();
+	await tick();
+	expect(video.clientHeight).toBe(height);
+	expect(timeline.getBoundingClientRect().top).toBe(timelineTop);
+	const tools = container.querySelectorAll<HTMLButtonElement>('[data-word-tools] button');
+	expect(tools).toHaveLength(6);
+	expect(tools[1].getAttribute('aria-pressed')).toBe('true');
+	expect(container.querySelector('.library [data-word]')).toBeNull();
+	const preview = video.getBoundingClientRect();
+	const left = tools[0].getBoundingClientRect();
+	const right = tools[5].getBoundingClientRect();
+	expect(left.top).toBeGreaterThanOrEqual(preview.top);
+	expect(left.bottom).toBeLessThan(preview.bottom);
+	expect(left.left + right.right).toBeCloseTo(preview.left + preview.right, 0);
+	await userEvent.click(tools[5]);
+	const bottom = tools[0].getBoundingClientRect();
+	expect(preview.bottom - bottom.bottom).toBeCloseTo(left.top - preview.top, 0);
+	expect(timeline.getBoundingClientRect().top).toBe(timelineTop);
+	await userEvent.click(tools[5]);
+	expect(tools[0].getBoundingClientRect().top).toBe(left.top);
+	await userEvent.click(tools[4]);
+	await tick();
+	const rows = container.querySelectorAll('[data-word-list] article');
+	expect(rows.length).toBeGreaterThan(1);
+	expect(timeline.getBoundingClientRect().top).toBe(timelineTop);
+	expect(rows[0].textContent).not.toContain('Source');
+	const first = rows[0].querySelector<HTMLButtonElement>('[data-word]')!;
+	const next = rows[1].querySelector<HTMLButtonElement>('[data-word]')!;
+	const key = next.dataset.word!;
+	await userEvent.click(tools[0]);
+	await userEvent.click(first);
+	expect(first.getAttribute('aria-pressed')).toBe('true');
+	await userEvent.click(first);
+	expect(first.getAttribute('aria-pressed')).toBe('false');
+	await userEvent.click(first);
+	next.dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+	await tick();
+	expect(wordEditor(project).selected).toHaveLength(2);
+	await userEvent.click(next);
+	expect(wordEditor(project).selected).toEqual([first.dataset.word]);
+	next.dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+	await tick();
+	container
+		.querySelector<HTMLButtonElement>('[data-word-inspector] button[aria-label="Bold"]')!
+		.click();
+	await tick();
+	expect(readWord(project, key)?.bold).toBe(true);
+	expect(readWord(project, first.dataset.word!)?.bold).toBe(true);
+	vi.spyOn(ModalManager, 'inputModal').mockResolvedValueOnce('Bold');
+	const presets = container.querySelector('[data-word-presets]')!;
+	await userEvent.click(container.querySelector<HTMLButtonElement>('[data-word-actions] button')!);
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(readWord(project, key)?.bold).toBe(false);
+	await userEvent.click(presets.querySelector('button:last-child')!);
+	expect(readWord(project, key)?.bold).toBe(true);
+	expect(readWord(project, first.dataset.word!)?.bold).toBe(true);
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(readWord(project, key)?.bold).toBe(false);
+	tools[1].click();
+	await tick();
+	await userEvent.click(next);
+	await tick();
+	expect(readWord(project, key)?.color).toBe('#ff5252');
+	expect(readWord(decodeProject(encodeProject(project)), key)?.color).toBe('#ff5252');
+	expect(getComputedStyle(next.querySelector('span')!).fontFamily).toContain('Hafs');
+	expect(parseFloat(getComputedStyle(next).fontSize)).toBeGreaterThanOrEqual(28);
+	const modes = container.querySelectorAll<HTMLButtonElement>('[data-brush-mode] button');
+	expect(modes[0].textContent).toContain('Replace styles');
+	expect(modes[0].getAttribute('aria-pressed')).toBe('true');
+	modes[1].click();
+	const [color, outline] = container.querySelectorAll<HTMLInputElement>(
+		'[data-word-inspector] .field:has(input[type="color"]) input[type="checkbox"]'
+	);
+	color.click();
+	outline.click();
+	await tick();
+	await userEvent.click(next);
+	expect(readWord(project, key)).toMatchObject({
+		color: '#ff5252',
+		appearance: { outlineColor: '#10151f' }
+	});
+	await userEvent.click(next);
+	expect(readWord(project, key)?.appearance).toBeUndefined();
+	expect(readWord(project, key)?.color).toBe('#ff5252');
+	outline.click();
+	color.click();
+	await tick();
+	await userEvent.click(next);
+	expect(readWord(project, key)?.color).toBeNull();
+	await userEvent.click(next);
+	modes[0].click();
+	color.click();
+	outline.click();
+	await tick();
+	await userEvent.click(next);
+	await userEvent.click(next);
+	expect(readWord(project, key)?.color).toBeNull();
+	expect(readWord(project, key)?.appearance?.outlineColor).toBe('#10151f');
+	await userEvent.hover(tools[1]);
+	expect(getComputedStyle(next).borderBottomColor).toBe('rgba(0, 0, 0, 0)');
+	const text = next.querySelector('span')!;
+	expect(getComputedStyle(text).textDecorationLine).toBe('none');
+	expect(parseFloat(getComputedStyle(text).webkitTextStrokeWidth)).toBeGreaterThan(0);
+	const underline = container.querySelector<HTMLButtonElement>(
+		'[data-word-inspector] button[aria-label="Underline"]'
+	)!;
+	underline.click();
+	await userEvent.click(next);
+	expect(getComputedStyle(text).textDecorationLine).toBe('underline');
+	underline.click();
+	outline.click();
+	color.click();
+	await tick();
+	await userEvent.click(next);
+	expect(readWord(project, key)?.appearance).toBeUndefined();
+	expect(readWord(project, key)?.color).toBe('#ff5252');
+	const translated = [...rows[1].querySelectorAll<HTMLButtonElement>('[data-word]')].find(
+		(button) => JSON.parse(button.dataset.word!)[1] !== 'arabic'
+	)!;
+	expect(getComputedStyle(translated.querySelector('span')!).fontFamily).toBe(
+		getComputedStyle(container).fontFamily
+	);
+	expect(parseFloat(getComputedStyle(translated).fontSize)).toBeGreaterThanOrEqual(16);
+	for (const word of [next, translated]) {
+		expect(parseFloat(getComputedStyle(word).paddingInlineStart)).toBeLessThanOrEqual(2);
+		expect(getComputedStyle(word.parentElement!).columnGap).toBe('normal');
+	}
+	await userEvent.click(translated);
+	await tick();
+	expect(readWord(project, translated.dataset.word!)?.color).toBe('#ff5252');
+	tools[2].click();
+	await tick();
+	next.click();
+	await tick();
+	expect(readWord(project, key)?.color).toBeNull();
+	tools[3].click();
+	await tick();
+	expect(container.querySelector('[data-word-list]')).toBeNull();
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(1410);
 });

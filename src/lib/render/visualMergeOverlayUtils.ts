@@ -89,6 +89,8 @@ export function getMergedClipsWithoutWordOverlap(
 		}
 
 		const clonedClip = shouldCloneClip ? clip.cloneWithTimes(clip.startTime, clip.endTime) : clip;
+		// Les copies temporaires du rendu doivent garder la cible de l'éditeur.
+		if (shouldCloneClip) clonedClip.id = clip.id;
 		const removedWords = nextStartWord - clip.startWordIndex;
 		const keptWordCount = clip.endWordIndex - nextStartWord + 1;
 

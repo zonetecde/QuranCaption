@@ -18,12 +18,7 @@
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
-	import {
-		effectResults,
-		getWordByWordHintTarget,
-		styleLabelId,
-		isStyleInactive
-	} from './styleDependencies';
+	import { effectResults, styleLabelId, isStyleInactive } from './styleDependencies';
 	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 	import type {
 		StyleControlGroup,
@@ -134,7 +129,9 @@
 	 */
 	function getCategoriesToDisplay(): Category[] {
 		const target = currentStyleTarget();
-		const categories = globalState.getVideoStyle.getStylesOfTarget(target).categories;
+		const categories = globalState.getVideoStyle
+			.getStylesOfTarget(target)
+			.categories.filter((c) => c.id !== 'word-by-word-highlight');
 		if (custom) {
 			const clip = getCustomStyleClips(project.content).find((c) => layer === 'custom:' + c.id);
 			return clip?.category ? [clip.category] : [];
@@ -543,13 +540,6 @@
 		)
 			return true;
 
-		if (
-			category.id === 'word-by-word-highlight' &&
-			['wbw-always-show-verse-number', 'wbw-show-current-word-only'].includes(style.id) &&
-			selection !== 'arabic'
-		)
-			return true;
-
 		return false;
 	}
 
@@ -577,15 +567,10 @@
 	 * @returns {boolean} `true` si le style dépend d'une fonctionnalité inactive.
 	 */
 	function isStyleInactiveByDependency(category: Category, style: Style): boolean {
-		return isStyleInactive(
-			currentStyleTarget(),
-			category.id,
-			style.id,
-			(key) =>
-				layout && category.ui?.panel.id === 'on-screen' && key === category.ui.headerStyle
-					? [true]
-					: getEffectiveStyleValues(key, category),
-			category.id === 'word-by-word-highlight' && getWordByWordHintTarget() !== null
+		return isStyleInactive(currentStyleTarget(), category.id, style.id, (key) =>
+			layout && category.ui?.panel.id === 'on-screen' && key === category.ui.headerStyle
+				? [true]
+				: getEffectiveStyleValues(key, category)
 		);
 	}
 
@@ -737,9 +722,6 @@
 			!!layerFlags(project.content, id).locked ||
 			!!layerFlags(project.content, layer ?? currentStyleTarget()).locked ||
 			(style.id === 'font-family' && isMushafFontLocked()) ||
-			(category.id === 'word-by-word-highlight' &&
-				['wbw-line-background-position', 'wbw-line-background-height'].includes(style.id) &&
-				isFeatureEnabled('line-background-enable')) ||
 			(styleSearchQuery() !== '' && isStyleInactiveByDependency(category, style))
 		);
 	}
@@ -880,7 +862,7 @@
 											: getVisibleStyles(category, panel)}
 									{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
 									{@const headerStyle = getCategoryHeaderStyle(category)}
-									{#if (showHifz && category.id === 'general') || visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
+									{#if (showHifz && category.id === 'general') || visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category)))}
 										<StyleCategoryBlock
 											compactSections={!!layout}
 											quran={panel.id === 'quran'}
@@ -892,7 +874,6 @@
 											target={custom ? layer! : currentStyleTarget()}
 											searchActive={styleSearchQuery() !== ''}
 											mushafFontLocked={isMushafFontLocked()}
-											wordByWordHint={getWordByWordHintTarget()}
 											{isStyleDisabled}
 											{getStyleUiCopy}
 										/>

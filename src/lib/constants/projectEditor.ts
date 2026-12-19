@@ -4,7 +4,6 @@ export const PROJECT_EDITOR_PANEL_WIDTHS = {
 	subtitlesLeft: { default: 0, min: 180, max: 520 },
 	subtitlesRight: { default: 300, min: 180, max: 520 },
 	translationsLeft: { default: 310, min: 200, max: 560 },
-	translationsRight: { default: 330, min: 260, max: 600 },
 	export: { default: 450, min: 280, max: 640 }
 } as const;
 
@@ -51,7 +50,6 @@ export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	subtitlesEditorRightPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.default,
 	subtitlesEditorPreviewHeight: PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.default,
 	translationsEditorLeftPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.translationsLeft.default,
-	translationsEditorRightPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.translationsRight.default,
 	exportPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.export.default
 } as const;
 

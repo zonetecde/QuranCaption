@@ -32,6 +32,7 @@ import {
 
 /** Références de la scène, calculées une fois par page ou par export. */
 export type SceneSource = {
+	editWords?: boolean;
 	preview?: (style: Style, clip?: number) => string | number | boolean | undefined;
 	project: Project;
 	subtitles: SubtitleTrack | SpeechTrack;

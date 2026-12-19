@@ -1,21 +1,10 @@
 <script lang="ts">
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
-	import {
-		getTranscriptReferenceInlineStyledSegments,
-		getTranscriptReferenceRenderParts,
-		toggleSpeechInlineStyles
-	} from '$lib/render/transcriptReferences';
+	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
 	import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-	import {
-		getInlineStyleCss,
-		getInlineStyleFlagsForWordIndex,
-		tokenizeTranslationText
-	} from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
-	import { getProjectSession } from '$lib/editor/session/projectSession';
-	import TranslationWordSelector from './translation/TranslationWordSelector.svelte';
 
 	let {
 		subtitle,
@@ -26,8 +15,6 @@
 		isPlaying?: boolean;
 		onPlaybackToggle?: () => void;
 	} = $props();
-	const project = globalState.currentProject!;
-	const translationsEditorState = $derived(project.projectEditorState.translationsEditor);
 	let renderVersion = $state(0);
 	const renderParts = $derived.by(() => {
 		void renderVersion;
@@ -40,57 +27,6 @@
 	$effect(() => {
 		for (const part of renderParts) if (part.font) QPCFontProvider.loadEditorPages(part.font);
 	});
-	const styledWords = $derived.by(() => {
-		let wordIndex = 0;
-		return renderParts.flatMap((part) => {
-			const tokens = part.isQuran
-				? [{ text: part.text, wordIndex: 0 }]
-				: tokenizeTranslationText(part.text);
-			return tokens.flatMap((token) => {
-				if (token.wordIndex === null) return [];
-				const flags = getInlineStyleFlagsForWordIndex(part.inlineStyleRuns ?? [], token.wordIndex);
-				return [
-					{
-						text: token.text,
-						wordIndex: wordIndex++,
-						lineBreak: flags.lineBreak,
-						style: part.extraCss + ' ' + getInlineStyleCss(flags)
-					}
-				];
-			});
-		});
-	});
-
-	/**
-	 * Applique les styles actifs à une plage de mots arabes avec historique.
-	 * @param {number} start Index du premier mot sélectionné.
-	 * @param {number} end Index du dernier mot sélectionné.
-	 * @returns {void}
-	 */
-	function applyInlineStyles(start: number, end: number): void {
-		const state = translationsEditorState;
-		getProjectSession(project).history.track('style arabic words', () => {
-			const byId = new Map(subtitle.parts.map((part) => [part.id, part]));
-			toggleSpeechInlineStyles(
-				renderParts,
-				start,
-				end,
-				{
-					bold: state.inlineStyleBoldEnabled,
-					italic: state.inlineStyleItalicEnabled,
-					underline: state.inlineStyleUnderlineEnabled,
-					lineBreak: state.inlineStyleLineBreakEnabled,
-					color: state.inlineStyleColorEnabled ? state.inlineStyleColorValue : null,
-					glow: state.inlineStyleGlowEnabled ? state.inlineStyleGlowColorValue : null
-				},
-				(id, runs) => {
-					byId.get(id)!.inlineStyleRuns = runs;
-				}
-			);
-		});
-		globalState.updateVideoPreviewUI();
-	}
-
 	$effect(() => {
 		if (!subtitle.parts.some((part) => part.type === 'quran')) return;
 		void prefetchTranscriptReferences([subtitle.parts])
@@ -108,29 +44,19 @@
 		dir="auto"
 		style="font-size:calc(1.5rem * var(--reading-scale,1));padding-inline:2.25rem"
 	>
-		{#if translationsEditorState.isInlineStyleMode}
-			<TranslationWordSelector
-				words={styledWords}
-				direction="auto"
-				onSelection={applyInlineStyles}
-			/>
-		{:else}
-			{#each renderParts as part (part.id)}
-				<span
-					class={part.isQuran
-						? 'rounded-md bg-emerald-500/10 px-1 text-emerald-100'
-						: part.isCitation
-							? 'rounded-md bg-amber-500/10 px-1 text-amber-100'
-							: ''}
-					style={part.extraCss}
-					dir={part.isQuran ? 'rtl' : 'auto'}
-				>
-					{#each getTranscriptReferenceInlineStyledSegments(part) as segment, segmentIndex (segmentIndex)}
-						<span style={getInlineStyleCss(segment)}>{segment.text}</span>
-					{/each}
-				</span>
-			{/each}
-		{/if}
+		{#each renderParts as part (part.id)}
+			<span
+				class={part.isQuran
+					? 'rounded-md bg-emerald-500/10 px-1 text-emerald-100'
+					: part.isCitation
+						? 'rounded-md bg-amber-500/10 px-1 text-amber-100'
+						: ''}
+				style={part.extraCss}
+				dir={part.isQuran ? 'rtl' : 'auto'}
+			>
+				{part.text}
+			</span>
+		{/each}
 	</div>
 	{#if onPlaybackToggle}
 		<button

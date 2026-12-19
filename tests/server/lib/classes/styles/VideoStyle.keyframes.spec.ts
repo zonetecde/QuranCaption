@@ -168,32 +168,8 @@ describe('Style keyframes', () => {
 });
 
 describe('Style control dependencies', () => {
-	it('preserves mixed selections and requires a WBW mapping for word controls', () => {
-		expect(isStyleInactive('global', 'overlay', 'overlay-color', () => [false, true], false)).toBe(
-			false
-		);
-		expect(isStyleInactive('global', 'overlay', 'overlay-color', () => [false], false)).toBe(true);
-		for (const key of ['wbw-color', 'wbw-underline-thickness']) {
-			for (const only of [false, true]) {
-				expect(
-					isStyleInactive(
-						'arabic',
-						'word-by-word-highlight',
-						key,
-						(id) => [
-							id === 'animation-11'
-								? '{"variant":2,"sync":"word"}'
-								: id === 'wbw-show-current-word-only'
-									? only
-									: ['show-subtitles', 'wbw-enable'].includes(id)
-						],
-						false
-					)
-				).toBe(false);
-			}
-		}
-		expect(isStyleInactive('fr', 'word-by-word-highlight', 'wbw-color', () => [true], true)).toBe(
-			true
-		);
+	it('preserves mixed selections', () => {
+		expect(isStyleInactive('global', 'overlay', 'overlay-color', () => [false, true])).toBe(false);
+		expect(isStyleInactive('global', 'overlay', 'overlay-color', () => [false])).toBe(true);
 	});
 });

@@ -1570,7 +1570,7 @@ it('navigates from either search to inactive effect properties without changing 
 	for (const [q, key] of [
 		['Border Width', 'border-width'],
 		['Glow Blur', 'text-glow-blur'],
-		['WBW Underline Thickness', 'wbw-underline-thickness']
+		['Bar Height', 'line-background-height']
 	]) {
 		for (const source of [panel, library]) {
 			const input = source.querySelector<HTMLInputElement>(

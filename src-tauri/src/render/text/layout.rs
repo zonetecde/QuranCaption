@@ -69,16 +69,13 @@ impl Cache {
         s: &State<'_>,
         width: f32,
     ) -> Result<Arc<Layout>, String> {
-        let only = !s.r.times.is_empty() && s.on("wbw-show-current-word-only");
-        let varying = only || s.on("wbw-reveal-specific-word-style");
+        let only = s.animations(11).any(|a| a.variant == 13);
+        let varying = only || s.animations(11).any(|a| a.variant == 11);
         let reveal = if varying {
             s.r.runs
                 .iter()
-                .filter(|r| r.bold || r.italic)
-                .map(|r| {
-                    let (i, p) = s.highlight(r);
-                    s.reveal(r, i, p) > 0.
-                })
+                .filter(|r| r.bold || r.italic || r.appearance.size.is_some() || r.line_break)
+                .map(|r| s.reveal(r) > 0.)
                 .collect::<Vec<_>>()
         } else {
             vec![]
@@ -100,6 +97,7 @@ impl Cache {
                 .collect::<Vec<_>>(),
             factor.to_bits(),
             reveal,
+            only,
             if varying { s.active + 1 } else { 0 },
             s.r.id == "arabic",
         ));
@@ -126,10 +124,15 @@ impl Cache {
                 }
                 continue;
             }
-            let (index, progress) = s.highlight(r);
-            let show = s.reveal(r, index, progress) > 0.;
+            let show = s.reveal(r) > 0.;
             let inline = s.inline(r);
-            let run_size = inline.num("font-size", font_size).clamp(1., 1200.);
+            let run_size = (inline.num("font-size", font_size)
+                * if show {
+                    r.appearance.size.unwrap_or(100.) / 100.
+                } else {
+                    1.
+                })
+            .clamp(1., 1200.);
             let ratio = run_size / font_size;
             let extra = inline.num("letter-spacing", 0.);
             let gap = inline.num("word-spacing", 0.);
@@ -217,7 +220,7 @@ impl Cache {
                     }
                 }
             }
-            newline |= r.line_break;
+            newline |= r.line_break && show;
         }
         let w = width * s.num("width", 100.) / 100.;
         // La boîte de fond est indépendante du paragraphe. Seul le padding du CSS
@@ -422,6 +425,12 @@ impl Cache {
                 if j > 0 && *separated {
                     offset += space;
                 }
+                let look = &s.r.runs[*run].appearance;
+                let stroke = if look.outline_color.is_some() {
+                    look.outline_width.unwrap_or(2.).clamp(0., 60.)
+                } else {
+                    stroke
+                };
                 word.tiles = self.raster(
                     gpu,
                     *k,

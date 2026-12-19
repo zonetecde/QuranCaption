@@ -161,26 +161,19 @@ impl PaintRow<'_, '_> {
         }
     }
     /// Dépose ombre, halos, contour et remplissage sans modifier le masque du mot.
-    fn draw(&self, out: &mut Vec<Instance>) {
+    fn draw(&self, out: &mut Vec<Instance>, mut frame: Option<&mut FrameGeometry>) {
         let s = self.s;
         let l = &self.layout;
         let base = self.opacity;
         if s.r.runs.is_empty() {
             return;
         }
-        let alone = !s.r.times.is_empty() && s.on("wbw-show-current-word-only");
+        let isolated = s.animations(11).find(|a| a.variant == 13);
+        let alone = isolated.is_some();
         let current = s.current_word();
         if alone && current.is_none() {
             return;
         }
-        // Une traduction peut citer les mots dans un ordre différent de celui de la récitation.
-        let revealed = if !alone && s.r.id != "arabic" && s.on("wbw-reveal-on-recitation") {
-            s.r.runs
-                .iter()
-                .rposition(|r| r.words.iter().any(|&w| w < s.active || Some(w) == current))
-        } else {
-            None
-        };
         if s.r.background.is_none() {
             let start = out.len();
             self.box_shadow(
@@ -202,7 +195,15 @@ impl PaintRow<'_, '_> {
             .animations(10)
             .filter(|_| s.on("effects-enable"))
             .collect();
-        let wbw: Vec<_> = s.animations(11).filter(|_| s.on("wbw-enable")).collect();
+        let mut wbw: Vec<_> = s.animations(11).collect();
+        // La couleur du mot actif prime sur celle des mots déjà lus.
+        wbw.sort_by_key(|a| match a.variant {
+            1 => 0,
+            0 => 2,
+            _ => 1,
+        });
+        let opacity_effect = wbw.iter().find(|a| a.variant == 10);
+        let reveal_text = wbw.iter().find(|a| a.variant == 6);
         let shadow_style = s.on("shadow-enable").then(|| {
             let y = s.num("text-shadow", 0.);
             (
@@ -319,14 +320,24 @@ impl PaintRow<'_, '_> {
                 }
             }
             if let Some(&a) = wbw.iter().find(|a| a.variant == 3) {
-                if let Some([left, y, w]) =
-                    s.marker(line, l.size * 0.12, Some((&l.lines, a.move_duration)))
-                {
+                let look = s.word_look(a);
+                let h = l.size + 2. * look.padding_y.unwrap_or(l.size * 0.1);
+                if let Some([left, y, w]) = s.marker(
+                    line,
+                    look.padding_x.unwrap_or(l.size * 0.12),
+                    Some((&l.lines, a.move_duration)),
+                ) {
                     self.rect(
                         out,
-                        [left, y - l.size * 0.6, w, l.size * 1.2],
-                        alpha(s.ink("wbw-color"), base * 0.5 * s.word_level(s.active, a)),
-                        l.size * 0.2,
+                        [left, y - h * 0.5 + look.offset.unwrap_or_default(), w, h],
+                        alpha(
+                            look.color
+                                .as_deref()
+                                .map(color)
+                                .unwrap_or_else(|| s.ink("wbw-color")),
+                            base * look.opacity.unwrap_or(50.) / 100. * s.word_level(s.active, a),
+                        ),
+                        look.radius.unwrap_or(l.size * 0.2),
                         0.,
                     );
                 }
@@ -336,21 +347,36 @@ impl PaintRow<'_, '_> {
             }
             for (j, word) in line.words.iter().enumerate() {
                 let r = &s.r.runs[word.index];
-                let (i, progress) = s.highlight(r);
-                let reveal = s.reveal(r, i, progress);
-                let opacity = if !r.verse
-                    && i >= s.active
-                    && Some(i) != current
-                    && revealed.is_some_and(|last| word.index < last)
-                {
-                    base
-                } else {
-                    s.opacity(r, i, progress, base)
-                };
+                let reveal = s.reveal(r);
+                let mut opacity = base;
+                if let Some(&a) = opacity_effect {
+                    let target = s.word_look(a).opacity.unwrap_or(35.) / 100.
+                        * s.num("group-opacity", 1.)
+                        * s.num("show-subtitles", 1.);
+                    if !r.verse {
+                        opacity += (target - base) * s.level(r, a);
+                    }
+                }
+                if let Some(a) = isolated {
+                    opacity *=
+                        s.word_level(s.active, a) * s.word_look(a).opacity.unwrap_or(100.) / 100.;
+                }
+                if let Some(&a) = reveal_text {
+                    if !s.r.times.is_empty() {
+                        let level = if r.verse && !s.word_look(a).verse && !alone {
+                            s.word_level(s.r.times.len() - 1, a)
+                        } else if !r.verse && !r.words.is_empty() {
+                            s.level(r, a)
+                        } else {
+                            1.
+                        };
+                        opacity *= level;
+                    }
+                }
                 if opacity <= 0. {
                     continue;
                 }
-                let p = if r.verse || alone { 0. } else { progress };
+                let local = &r.appearance;
                 let inline = s.inline(r);
                 let blur = inline.num("blur", 0.).max(0.);
                 let mut filter = if r.part.is_empty() {
@@ -374,9 +400,7 @@ impl PaintRow<'_, '_> {
                 } else {
                     normal
                 };
-                if p > 0. && s.on("enable-wbw-highlight") {
-                    fill = mix(fill, s.ink("wbw-color"), p);
-                }
+
                 if let Some(c) = &r.color {
                     if reveal > 0. {
                         fill = mix(normal, color(c), reveal);
@@ -388,26 +412,20 @@ impl PaintRow<'_, '_> {
                     } else {
                         inline.num("opacity", 1.)
                     };
-                let mut underline = r.underline && reveal > 0. || inline.on("underline");
-                let mut background = if p > 0. && s.on("enable-wbw-background") {
-                    alpha(s.ink("wbw-bg-color"), p)
+                let mut underline = if inline.on("underline") {
+                    1.
+                } else if r.underline {
+                    reveal
                 } else {
-                    [0.; 4]
+                    0.
                 };
-                if !r.verse && current.is_some_and(|w| r.words.contains(&w)) {
-                    for pair in s.string("wbw-current-word-custom-css").split(';') {
-                        if let Some((name, value)) = pair.split_once(':') {
-                            let value = value.trim_end_matches("!important").trim();
-                            match name.trim() {
-                                "color" => fill = color(value),
-                                "background" | "background-color" => background = color(value),
-                                "opacity" => word_alpha = value.parse().unwrap_or(word_alpha),
-                                "text-decoration" => underline = value.contains("underline"),
-                                _ => {}
-                            }
-                        }
-                    }
-                }
+                word_alpha *= 1. + (local.opacity.unwrap_or(100.) / 100. - 1.) * reveal;
+                let mut background = local.background_color.as_deref().map_or([0.; 4], |c| {
+                    alpha(
+                        color(c),
+                        reveal * local.background_opacity.unwrap_or(65.) / 100.,
+                    )
+                });
                 let reading = if reciting {
                     s.reading(r)
                 } else {
@@ -450,32 +468,139 @@ impl PaintRow<'_, '_> {
                     )
                 });
                 let begin = out.len();
-                for &a in wbw
-                    .iter()
-                    .filter(|a| a.variant != 3 && !r.verse && !r.words.is_empty())
-                {
-                    let accent = s.ink("wbw-color");
-                    let level = r
-                        .words
-                        .iter()
-                        .map(|&i| s.word_level(i, a))
-                        .fold(0., f32::max);
-                    fx.recite(a, &mut pose, &mut fill, accent, center, level);
-                    if a.variant == 2 && reading.active {
-                        let w = word.width * reading.progress;
-                        let start = word.x + if rtl { word.width - w } else { 0. };
-                        self.rect(
-                            out,
-                            [
-                                start,
-                                line.y + l.size * 0.46,
-                                w,
-                                s.num("wbw-underline-thickness", 3.).max(1.),
-                            ],
-                            alpha(accent, word_alpha * level),
-                            0.,
-                            0.,
-                        );
+                let mut tint = r.color.is_some() && reveal > 0.;
+                for &a in wbw.iter().filter(|a| {
+                    !matches!(a.variant, 3 | 6 | 10 | 11 | 13)
+                        && !r.verse
+                        && !r.words.is_empty()
+                        && !s.r.times.is_empty()
+                }) {
+                    let look = s.word_look(a);
+                    let accent = look
+                        .color
+                        .as_deref()
+                        .map(color)
+                        .unwrap_or_else(|| s.ink("wbw-color"));
+                    let level = s.level(r, a);
+                    if level <= 0. {
+                        continue;
+                    }
+                    tint |= (a.variant < 2 || a.variant == 7 && look.tint.unwrap_or(false))
+                        && look.opacity != Some(0.);
+                    fx.recite(a, &mut pose, &mut fill, accent, look, center, level);
+                    let ink = alpha(
+                        accent,
+                        word_alpha
+                            * level
+                            * look
+                                .opacity
+                                .unwrap_or(if a.variant == 8 { 55. } else { 100. })
+                            / 100.,
+                    );
+                    match a.variant {
+                        2 => {
+                            let w = word.width
+                                * if look.instant
+                                    || !reading.active
+                                    || r.words
+                                        .iter()
+                                        .any(|&i| i < s.active && look.keep == Some(true))
+                                {
+                                    1.
+                                } else {
+                                    reading.progress
+                                };
+                            let start = word.x + if rtl { word.width - w } else { 0. };
+                            self.rect(
+                                out,
+                                [
+                                    start,
+                                    line.y + look.offset.unwrap_or(l.size * 0.46),
+                                    w,
+                                    look.thickness.unwrap_or(3.),
+                                ],
+                                ink,
+                                0.,
+                                0.,
+                            );
+                        }
+                        8 | 9 => {
+                            let bar = a.variant == 9;
+                            let x = look.padding_x.unwrap_or(6.);
+                            let h = if bar {
+                                look.thickness.unwrap_or(if s.on("line-background-enable") {
+                                    s.num("line-background-height", 12.)
+                                } else {
+                                    12.
+                                })
+                            } else {
+                                word.height + 2. * look.padding_y.unwrap_or(2.)
+                            };
+                            let y = line.y
+                                + look.offset.unwrap_or(if bar {
+                                    if s.on("line-background-enable") {
+                                        s.num("line-background-position", 15.)
+                                    } else {
+                                        15.
+                                    }
+                                } else {
+                                    0.
+                                })
+                                - h * 0.5;
+                            let adjacent = |index: usize| {
+                                line.words.get(index).is_some_and(|other| {
+                                    let run = &s.r.runs[other.index];
+                                    !run.verse && s.level(run, a) > 0.
+                                })
+                            };
+                            let joined = [j > 0 && adjacent(j - 1), adjacent(j + 1)];
+                            let [left, right] = if rtl { [joined[1], joined[0]] } else { joined };
+                            let pad =
+                                [left, right]
+                                    .map(|join| if bar && join { l.size * 0.15 } else { x });
+                            self.bar(
+                                out,
+                                [word.x - pad[0], y, word.width + pad[0] + pad[1], h],
+                                ink,
+                                [left, right].map(|join| {
+                                    if bar && join {
+                                        0.
+                                    } else {
+                                        look.radius.unwrap_or(6.)
+                                    }
+                                }),
+                            );
+                        }
+                        12 => {
+                            for pair in look.css.as_deref().unwrap_or("color: #ffd17a").split(';') {
+                                if let Some((name, value)) = pair.split_once(':') {
+                                    let value = value.trim().trim_end_matches("!important").trim();
+                                    match name.trim() {
+                                        "color" => {
+                                            tint = true;
+                                            fill = mix(fill, color(value), level)
+                                        }
+                                        "background" | "background-color" => {
+                                            background = mix(background, color(value), level)
+                                        }
+                                        "opacity" => {
+                                            word_alpha *= 1.
+                                                + (value.parse::<f32>().unwrap_or(1.).clamp(0., 1.)
+                                                    - 1.)
+                                                    * level
+                                        }
+                                        "text-decoration" => {
+                                            underline +=
+                                                (if value.contains("underline") { 1. } else { 0. }
+                                                    - underline)
+                                                    * level;
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                 }
                 for &a in &filters {
@@ -491,95 +616,51 @@ impl PaintRow<'_, '_> {
                     None
                 };
                 if background[3] > 0. {
+                    let x = local.padding_x.unwrap_or(4.);
+                    let y = local.padding_y.unwrap_or(2.);
                     self.rect(
                         out,
-                        [word.x, line.y - word.height * 0.5, word.width, word.height],
-                        alpha(background, word_alpha),
-                        0.,
-                        0.,
-                    );
-                }
-                if progress > 0. && s.on("enable-wbw-line-background") && !r.verse {
-                    let (h, y) = if s.on("line-background-enable") {
-                        (
-                            s.num("line-background-height", 0.),
-                            s.num("line-background-position", 0.),
-                        )
-                    } else {
-                        (
-                            s.num("wbw-line-background-height", 0.),
-                            s.num("wbw-line-background-position", 0.),
-                        )
-                    };
-                    let pad = s.num("wbw-line-background-padding", 0.);
-                    let persist = s.on("wbw-persist-color") && !alone;
-                    let adjacent = |j: usize| {
-                        line.words.get(j).map_or(0., |w| {
-                            let run = &s.r.runs[w.index];
-                            let (other, progress) = s.highlight(run);
-                            if run.verse || !persist && (s.r.id == "arabic" || i != other) {
-                                0.
-                            } else {
-                                progress
-                            }
-                        })
-                    };
-                    let previous = j > 0 && adjacent(j - 1) > 0.;
-                    let next = if persist {
-                        adjacent(j + 1) >= 1.
-                    } else {
-                        adjacent(j + 1) > 0.
-                    };
-                    let (left, right) =
-                        if !s.on("speech") && (s.r.id == "arabic" || s.on("text-direction")) {
-                            (next, previous)
-                        } else {
-                            (previous, next)
-                        };
-                    let inset =
-                        [left, right].map(|joined| if joined { l.size * 0.15 } else { pad });
-                    self.bar(
-                        out,
                         [
-                            word.x - inset[0],
-                            line.y + y - h * 0.5,
-                            word.width + inset[0] + inset[1],
-                            h,
+                            word.x - x,
+                            line.y - word.height * 0.5 - y,
+                            word.width + 2. * x,
+                            word.height + 2. * y,
                         ],
-                        alpha(s.ink("wbw-line-background-color"), word_alpha * progress),
-                        [left, right].map(|joined| if joined { 0. } else { h * 0.5 }),
+                        alpha(background, word_alpha),
+                        local.radius.unwrap_or(5.),
+                        0.,
                     );
                 }
-                if underline || p > 0. && s.on("enable-wbw-underline") {
-                    let (ink, h, y) = if underline {
-                        (fill, l.size * 0.08, 0.30)
-                    } else {
-                        (
-                            alpha(s.ink("wbw-color"), p),
-                            s.num("wbw-underline-thickness", 1.).max(1.),
-                            0.46,
-                        )
-                    };
+                if underline > 0. {
+                    let ink = local.underline_color.as_deref().map(color).unwrap_or(fill);
+                    let h = local.thickness.unwrap_or(l.size * 0.08);
+                    let y = local.offset.unwrap_or(l.size * 0.30);
                     // Un seul segment inline reste souligné dans les espaces entre deux mots.
                     let mut left = word.x;
                     let mut right = left + word.width;
-                    if underline {
-                        if let Some(next) = line.words.get(j + 1).filter(|v| v.index == word.index)
-                        {
-                            if next.x > word.x {
-                                right = next.x;
-                            } else {
-                                left = next.x + next.width;
-                            }
+                    if let Some(next) = line.words.get(j + 1).filter(|v| v.index == word.index) {
+                        if next.x > word.x {
+                            right = next.x;
+                        } else {
+                            left = next.x + next.width;
                         }
                     }
                     self.rect(
                         out,
-                        [left, line.y + l.size * y, right - left, h],
-                        alpha(ink, word_alpha),
+                        [left, line.y + y, right - left, h],
+                        alpha(ink, word_alpha * underline),
                         0.,
                         0.,
                     );
+                }
+                if let (Some(frame), Some(key)) = (frame.as_deref_mut(), &r.edit) {
+                    if word_alpha > 0. && pose.opacity > 0. && s.text_fade() > 0. {
+                        frame.words.push((
+                            key.clone(),
+                            [word.x, line.y - word.height * 0.5, word.width, word.height],
+                            pose.affine(),
+                        ));
+                    }
                 }
                 let back = glyphs.len();
                 let front = foreground.len();
@@ -628,6 +709,18 @@ impl PaintRow<'_, '_> {
                             );
                         }
                     }
+                    if let Some(c) = &local.shadow_color {
+                        paint(
+                            &mut glyphs,
+                            alpha(
+                                color(c),
+                                reveal * local.shadow_opacity.unwrap_or(75.) / 100.,
+                            ),
+                            [local.shadow_x.unwrap_or(2.), local.shadow_y.unwrap_or(3.)],
+                            local.shadow_blur.unwrap_or(4.) + blur,
+                            1.,
+                        );
+                    }
                     if let Some((ink, radius)) = tube {
                         let start = glyphs.len();
                         for f in [1.5, 0.75, 0.375, 0.125] {
@@ -655,23 +748,38 @@ impl PaintRow<'_, '_> {
                     }
                     if let Some(glow) = &r.glow {
                         if reveal > 0. {
-                            halo(color(glow), inline.num("text-glow-blur", 10.));
+                            halo(
+                                alpha(
+                                    color(glow),
+                                    reveal * local.glow_intensity.unwrap_or(100.) / 100.,
+                                ),
+                                local.glow_radius.unwrap_or(12.),
+                            );
                         }
                     }
-                    if p > 0. && s.on("enable-wbw-glow") {
-                        halo(
-                            alpha(s.ink("wbw-glow-color"), p),
-                            s.num("wbw-glow-blur", 0.),
-                        );
-                    }
+
                     if let Some((ink, radius)) = fx.extra {
                         halo(ink, radius);
                     }
                     if pose.light() > 0. {
                         halo(fill, pose.light());
                     }
-                    let mut fill_ink = tile.color.unwrap_or(fill);
-                    if let Some(ink) = stroke {
+                    let mut fill_ink = if tint {
+                        fill
+                    } else {
+                        tile.color.unwrap_or(fill)
+                    };
+                    if let Some(ink) = local
+                        .outline_color
+                        .as_deref()
+                        .map(|c| {
+                            alpha(
+                                color(c),
+                                reveal * local.outline_opacity.unwrap_or(100.) / 100.,
+                            )
+                        })
+                        .or(stroke)
+                    {
                         let mut ink = ink;
                         let mut spread = 0.;
                         let mut shaders = [[0.; 4]; 2];
@@ -983,7 +1091,7 @@ impl Cache {
                     }
 
                     let start = out.len();
-                    item.draw(&mut out);
+                    item.draw(&mut out, geometry.as_deref_mut());
                     // Le style d'un mot peut remplacer son opacité, mais pas le fondu du calque.
                     let opacity = s.text_fade();
                     if opacity < 1. {

@@ -514,7 +514,7 @@ export default class ModalManager {
 	 */
 	static async aiBoldModal(): Promise<void> {
 		const { default: AiBoldModal } = await import(
-			'$lib/components/projectEditor/tabs/translationsEditor/modal/AiBoldModal.svelte'
+			'$lib/components/projectEditor/tabs/styleEditor/AiBoldModal.svelte'
 		);
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');

@@ -50,10 +50,7 @@
 		return playback?.clipId === clipId;
 	}
 
-	let isWbwEditingMode = $derived(
-		globalState.getTranslationsState.isInlineStyleMode ||
-			globalState.getTranslationsState.isTranslationWbwMappingMode
-	);
+	let isWbwEditingMode = $derived(globalState.getTranslationsState.isTranslationWbwMappingMode);
 
 	$effect(() => {
 		if (!playback) return;
@@ -512,43 +509,17 @@
 		</div>
 	{:else}
 		<div class="flex min-h-full p-4 max-lg:p-1.5 flex-col bg-secondary gap-y-3 h-full">
-			{#if translationsEditorState().isInlineStyleMode || translationsEditorState().isTranslationWbwMappingMode}
+			{#if translationsEditorState().isTranslationWbwMappingMode}
 				<button
 					type="button"
 					class="lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 rounded-lg bg-primary border border-color text-sm text-accent-primary px-3 min-h-10"
 					onclick={() => {
-						translationsEditorState().isInlineStyleMode = false;
 						translationsEditorState().isTranslationWbwMappingMode = false;
 					}}
 				>
-					{translationsEditorState().isInlineStyleMode
-						? $LL.editor.wordStylingActive()
-						: $LL.editor.translationWbwMapping()}
+					{$LL.editor.translationWbwMapping()}
 					<span class="material-icons">close</span>
 				</button>
-			{/if}
-			{#if translationsEditorState().isInlineStyleMode}
-				<div
-					class="sticky max-lg:hidden top-0 z-20 flex items-start justify-between gap-3 rounded-xl border border-[var(--accent-primary)]/45 bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-secondary))] px-4 py-3 text-primary shadow-lg backdrop-blur"
-				>
-					<div class="flex min-w-0 gap-3">
-						<span class="material-icons-outlined text-accent-primary">brush</span>
-						<div class="min-w-0">
-							<p class="text-sm font-semibold">{$LL.editor.wordStylingActive()}</p>
-							<p class="max-lg:hidden mt-1 text-xs leading-relaxed text-secondary">
-								{$LL.editor.wordStylesDescription()}
-							</p>
-						</div>
-					</div>
-					<div class="flex shrink-0 gap-2">
-						<button
-							class="btn-accent px-3 py-1.5 text-xs font-semibold"
-							onclick={() => (translationsEditorState().isInlineStyleMode = false)}
-						>
-							{$LL.editor.exitStyling()}
-						</button>
-					</div>
-				</div>
 			{/if}
 
 			{#if Object.keys(allowedTranslations).length === 0}

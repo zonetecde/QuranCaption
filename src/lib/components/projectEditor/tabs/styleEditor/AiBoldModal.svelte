@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { wordsLocked } from '$lib/editor/styles/wordStyles.svelte';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
-	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
+	import AiBatchOverviewCard from '../translationsEditor/modal/shared/AiBatchOverviewCard.svelte';
+	import TranslationsEditorModalShell from '../translationsEditor/modal/shared/TranslationsEditorModalShell.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import { buildVerseRangeSliderOptions } from '$lib/components/projectEditor/tabs/export/VerseRangeSlider';
 	import {
@@ -48,32 +49,27 @@
 
 	let { close }: { close: () => void } = $props();
 
-	const translationsEditorState = $derived(
-		() => globalState.currentProject!.projectEditorState.translationsEditor
+	const stylesEditorState = $derived(
+		() => globalState.currentProject!.projectEditorState.stylesEditor
 	);
 
 	const visibleEditions = $derived(() =>
 		globalState.currentProject!.content.projectTranslation.addedTranslationEditions.filter(
-			(edition) => edition.showInTranslationsEditor
+			(edition) => !wordsLocked(globalState.currentProject!, edition.name)
 		)
 	);
 
 	const selectedAiBoldEdition = $derived(
 		() =>
-			visibleEditions().find(
-				(edition) => edition.name === translationsEditorState().aiBoldEditionName
-			) ?? visibleEditions()[0]
+			visibleEditions().find((edition) => edition.name === stylesEditorState().aiBoldEditionName) ??
+			visibleEditions()[0]
 	);
 
 	const aiBoldCandidates = $derived(() => {
 		const edition = selectedAiBoldEdition();
 		const project = globalState.currentProject;
 		if (!edition || !project) return [];
-		return buildAiBoldCandidates(
-			project,
-			edition,
-			translationsEditorState().aiBoldIncludeAlreadyBolded
-		);
+		return buildAiBoldCandidates(project, edition, stylesEditorState().aiBoldIncludeAlreadyBolded);
 	});
 
 	const totalDurationMs = $derived(
@@ -90,8 +86,8 @@
 			aiBoldCandidates(),
 			globalState.settings!.aiTranslationSettings.advancedTrimModel,
 			globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-			translationsEditorState().aiBoldStartTimeMs,
-			translationsEditorState().aiBoldEndTimeMs
+			stylesEditorState().aiBoldStartTimeMs,
+			stylesEditorState().aiBoldEndTimeMs
 		)
 	);
 
@@ -106,8 +102,8 @@
 		() =>
 			aiBoldCandidates().filter(
 				(candidate) =>
-					candidate.startTime <= translationsEditorState().aiBoldEndTimeMs &&
-					candidate.endTime >= translationsEditorState().aiBoldStartTimeMs
+					candidate.startTime <= stylesEditorState().aiBoldEndTimeMs &&
+					candidate.endTime >= stylesEditorState().aiBoldStartTimeMs
 			).length
 	);
 
@@ -144,8 +140,8 @@
 	}
 
 	function persistAiBoldRange(): void {
-		translationsEditorState().aiBoldStartTimeMs = aiBoldStartTimeMs;
-		translationsEditorState().aiBoldEndTimeMs = aiBoldEndTimeMs;
+		stylesEditorState().aiBoldStartTimeMs = aiBoldStartTimeMs;
+		stylesEditorState().aiBoldEndTimeMs = aiBoldEndTimeMs;
 	}
 
 	function queueAiBoldNoteSave(): void {
@@ -368,7 +364,7 @@
 				);
 
 				const validation = validateAiBoldBatchResult(batch, response.parsed);
-				if (!isCurrent()) break;
+				if (!isCurrent() || wordsLocked(sourceProject, edition.name)) break;
 				const applyReport = applyAiBoldValidationSuccess(
 					sourceProject,
 					edition,
@@ -451,7 +447,7 @@
 				successful_segments: successfulSegments,
 				failed_segments: failedSegments,
 				estimated_cost_usd: estimate.totalEstimatedCostUsd,
-				include_already_bolded: translationsEditorState().aiBoldIncludeAlreadyBolded,
+				include_already_bolded: stylesEditorState().aiBoldIncludeAlreadyBolded,
 				custom_note_length:
 					globalState.settings!.aiTranslationSettings.aiBoldCustomNote.trim().length,
 				edition_key: edition.key,
@@ -470,15 +466,15 @@
 	onMount(async () => {
 		if (
 			!globalState.settings!.aiTranslationSettings.aiBoldCustomNote.trim() &&
-			translationsEditorState().aiBoldCustomNote.trim()
+			stylesEditorState().aiBoldCustomNote.trim()
 		) {
 			globalState.settings!.aiTranslationSettings.aiBoldCustomNote =
-				translationsEditorState().aiBoldCustomNote;
+				stylesEditorState().aiBoldCustomNote;
 			void Settings.save();
 		}
 
-		aiBoldStartTimeMs = translationsEditorState().aiBoldStartTimeMs;
-		aiBoldEndTimeMs = translationsEditorState().aiBoldEndTimeMs;
+		aiBoldStartTimeMs = stylesEditorState().aiBoldStartTimeMs;
+		aiBoldEndTimeMs = stylesEditorState().aiBoldEndTimeMs;
 		syncSelectionWindow(true);
 		persistAiBoldRange();
 
@@ -506,8 +502,8 @@
 	$effect(() => {
 		const visible = visibleEditions();
 		if (visible.length === 0) return;
-		if (!visible.some((edition) => edition.name === translationsEditorState().aiBoldEditionName)) {
-			translationsEditorState().aiBoldEditionName = visible[0].name;
+		if (!visible.some((edition) => edition.name === stylesEditorState().aiBoldEditionName)) {
+			stylesEditorState().aiBoldEditionName = visible[0].name;
 		}
 	});
 
@@ -578,11 +574,9 @@
 			<label class="block space-y-2">
 				<span class="text-sm font-medium text-secondary">{$LL.editor.targetEdition()}</span>
 				<select
-					value={translationsEditorState().aiBoldEditionName}
+					value={stylesEditorState().aiBoldEditionName}
 					onchange={(event) =>
-						(translationsEditorState().aiBoldEditionName = (
-							event.target as HTMLSelectElement
-						).value)}
+						(stylesEditorState().aiBoldEditionName = (event.target as HTMLSelectElement).value)}
 					class="w-full rounded-lg border border-color bg-secondary px-3 py-2.5 text-sm text-primary"
 				>
 					{#each visibleEditions() as edition (edition.key)}
@@ -625,9 +619,9 @@
 		>
 			<input
 				type="checkbox"
-				checked={translationsEditorState().aiBoldIncludeAlreadyBolded}
+				checked={stylesEditorState().aiBoldIncludeAlreadyBolded}
 				onchange={(event) =>
-					(translationsEditorState().aiBoldIncludeAlreadyBolded = (
+					(stylesEditorState().aiBoldIncludeAlreadyBolded = (
 						event.target as HTMLInputElement
 					).checked)}
 				class="h-4 w-4 rounded"

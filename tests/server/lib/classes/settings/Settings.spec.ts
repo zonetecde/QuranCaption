@@ -52,6 +52,32 @@ describe('loading partial editor layout settings', () => {
 		}
 	);
 
+	it('moves personal timed word styles to animation combinations once', async () => {
+		const effectPresets = [
+			{
+				id: 'word',
+				name: 'Glow',
+				category: 'word-by-word-highlight',
+				values: { 'enable-wbw-glow': true, 'wbw-glow-color': '#fedabc' }
+			},
+			{ id: 'other', name: 'Frame', category: 'border', values: {} }
+		];
+		vi.mocked(readTextFile).mockResolvedValue(
+			JSON.stringify({ ...new Settings().toJSON(), effectPresets })
+		);
+		await Settings.load();
+		const stored = globalState.settings!;
+		expect(stored.effectPresets).toEqual([effectPresets[1]]);
+		expect(stored.animationPresets[0].animations[11]).toMatchObject({
+			variant: 7,
+			sync: 'word',
+			appearance: { color: '#fedabc' }
+		});
+		vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(stored.toJSON()));
+		await Settings.load();
+		expect(globalState.settings!.animationPresets).toHaveLength(1);
+	});
+
 	it('keeps the malformed file if the backup fails', async () => {
 		vi.mocked(readTextFile).mockResolvedValue('');
 		const backupError = new Error('Backup failed');

@@ -43,17 +43,6 @@ function group(
 	};
 }
 
-const wordDefaults = catalog
-	.find((c) => c.id === 'word-by-word-highlight')!
-	.styles.filter((item) => item.id !== 'wbw-enable');
-const wordLooks: Record<string, Values> = {
-	highlight: { 'enable-wbw-highlight': true },
-	progressive: { 'enable-wbw-highlight': true, 'wbw-persist-color': true, 'wbw-color': '#65e6ca' },
-	reveal: { 'wbw-reveal-on-recitation': true },
-	only: { 'wbw-show-current-word-only': true },
-	underline: { 'enable-wbw-underline': true, 'wbw-color': '#73ceff' },
-	wordGlow: { 'enable-wbw-glow': true, 'wbw-glow-color': '#ffb341', 'wbw-glow-blur': 22 }
-};
 export const effectGroups = [
 	group(
 		'background',
@@ -110,16 +99,7 @@ export const effectGroups = [
 		crisp: [0, 115, 146],
 		matte: [0, 82, 76]
 	}),
-	group(
-		'word-by-word-highlight',
-		wordDefaults.map((item) => item.id),
-		Object.fromEntries(
-			Object.entries(wordLooks).map(([name, patch]) => [
-				name,
-				wordDefaults.map((item) => patch[item.id] ?? (item.value as Value))
-			])
-		)
-	)
+	group('word-by-word-highlight', ['wbw-color'], {})
 ];
 export type EffectGroup = (typeof effectGroups)[number];
 export type EffectScope = {
@@ -228,11 +208,6 @@ export function availableEffects(scope: EffectScope) {
 export function effectPatch(scope: EffectScope, group: EffectGroup, values: Values) {
 	const patch = new Map<Style, Value>();
 	for (const key of group.keys) {
-		if (
-			scope.layer !== 'arabic' &&
-			(key === 'wbw-show-current-word-only' || key === 'wbw-always-show-verse-number')
-		)
-			continue;
 		const style = property(scope, key);
 		const value = values[key];
 		if (style && value !== undefined) patch.set(style, value);

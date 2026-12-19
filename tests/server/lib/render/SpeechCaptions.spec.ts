@@ -1,3 +1,4 @@
+import { paintWords } from '$lib/editor/styles/wordStyles.svelte';
 import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
 import {
 	applyStylePresetToProject,
@@ -21,7 +22,6 @@ import { VideoStyle } from '$lib/classes/styles';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import {
 	getTranscriptReferenceRenderParts,
-	toggleSpeechInlineStyles,
 	translatedParts
 } from '$lib/render/transcriptReferences';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
@@ -96,30 +96,32 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	const video = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
 	project.content.videoStyle = video;
 	video.getStylesOfTarget('arabic').setStyle('wbw-enable', true);
-	video.getStylesOfTarget('arabic').setStyle('enable-wbw-highlight', true);
+	video
+		.getStylesOfTarget('arabic')
+		.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
 	video.getStylesOfTarget('arabic').setStyle('text-orientation', 'ltr');
 	video.getStylesOfTarget('arabic-citation').setStyleForClips([clip.id], 'text-color', '#452dee');
 	video.getStylesOfTarget('English-citation').setStyle('font-size', 66);
 	video.getStylesOfTarget('English').setStyle('wbw-enable', true);
-	video.getStylesOfTarget('English').setStyle('enable-wbw-highlight', true);
+	video
+		.getStylesOfTarget('English')
+		.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
 	const flags = { bold: true, italic: false, underline: false };
-	toggleSpeechInlineStyles(
-		getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs'),
-		1,
-		2,
-		flags,
-		(id, runs) => {
-			clip.parts.find((part) => part.id === id)!.inlineStyleRuns = runs;
-		}
+	paintWords(
+		project,
+		[
+			JSON.stringify([clip.id, 'arabic', said.id, 0]),
+			JSON.stringify([clip.id, 'arabic', verse.id, 1])
+		],
+		{ ...flags, appearance: { size: 120, outlineColor: '#102030' } }
 	);
-	toggleSpeechInlineStyles(
-		translatedParts(translations, clip, 'English', tr),
-		3,
-		4,
-		flags,
-		(id, runs) => {
-			tr.parts[id].inlineStyleRuns = runs;
-		}
+	paintWords(
+		project,
+		[
+			JSON.stringify([clip.id, 'English', verse.id, 1]),
+			JSON.stringify([clip.id, 'English', last.id, 0])
+		],
+		flags
 	);
 	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', false);
 	expect(
@@ -142,7 +144,11 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({ font: 'QPC2_p001', words: [3] });
 	const quote = source.runs.find((r) => r.text === 'dit')!;
 	expect(quote).toMatchObject({ bold: true });
-	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({ bold: true });
+	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({
+		bold: true,
+		appearance: { size: 120, outlineColor: '#102030' }
+	});
+	expect(source.runs.find((r) => r.text === 'ﭑ')).toMatchObject({ bold: false });
 	expect(source.runs.find((r) => r.text === 'fin')).toMatchObject({ bold: false });
 	expect(source.styles[quote.part + 'text-color']).toBe('#452dee');
 	const translated = preview.rows.find((r) => r.id === 'English')!;
@@ -232,7 +238,9 @@ it('merges source clips and preserves the times of every word in the salawat sym
 	const video = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
 	project.content.videoStyle = video;
 	video.getStylesOfTarget('arabic').setStyle('wbw-enable', true);
-	video.getStylesOfTarget('arabic').setStyle('enable-wbw-highlight', true);
+	video
+		.getStylesOfTarget('arabic')
+		.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
 	video.getStylesOfTarget('arabic').setStyle('salawat-as-symbol', true);
 	const frames = nativeCaptions(project, 30);
 	const source = frames[0].rows.find((r) => r.id === 'arabic')!;

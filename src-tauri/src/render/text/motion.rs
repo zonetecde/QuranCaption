@@ -58,7 +58,7 @@ impl Sample {
 #[derive(Clone, Copy)]
 pub(super) struct Pose {
     pub matrix: Transform,
-    opacity: f32,
+    pub(super) opacity: f32,
     blur: f32,
     light: f32,
     mask: Point,
@@ -389,7 +389,7 @@ impl State<'_> {
         let next = span(line, self.active)?;
         let previous = self.active.saturating_sub(1);
         let t = if let Some((_, duration)) = capsule {
-            if duration <= 0. {
+            if duration <= 0. || self.r.times[previous][1] < a {
                 return Some(next);
             }
             let t = unit((self.time - a) / duration.min(b - a));
@@ -448,28 +448,37 @@ impl WordEffects {
         pose: &mut Pose,
         fill: &mut Color,
         accent: Color,
+        look: &super::WordAppearance,
         center: Point,
         level: f32,
     ) {
         let amount = level * level * (3. - 2. * level) * a.intensity;
         match a.variant {
             0 | 1 | 7 => {
-                *fill = mix(*fill, accent, level);
+                if a.variant != 7 || look.tint.unwrap_or(false) {
+                    *fill = mix(*fill, accent, level * look.opacity.unwrap_or(100.) / 100.);
+                }
                 if a.variant == 7 && level > 0. {
-                    self.extra = Some((alpha(accent, level), 29. * level * a.intensity));
+                    self.extra = Some((
+                        alpha(accent, level * look.glow_intensity.unwrap_or(100.) / 100.),
+                        look.glow_radius.unwrap_or(22.) * level * a.intensity,
+                    ));
                 }
             }
-            4 => pose.matrix = pose.matrix.pre_translate(0., -15. * amount),
+            4 => {
+                pose.matrix = pose
+                    .matrix
+                    .pre_translate(0., -look.lift.unwrap_or(15.) * amount)
+            }
             5 => pose.transform(
                 center,
                 0.,
                 0.,
-                1. + 0.12 * amount,
-                1. + 0.12 * amount,
+                1. + (look.size.unwrap_or(112.) * 0.01 - 1.) * amount,
+                1. + (look.size.unwrap_or(112.) * 0.01 - 1.) * amount,
                 0.,
                 0.,
             ),
-            6 => pose.opacity *= level,
             _ => {}
         }
     }
@@ -712,7 +721,7 @@ fn active_word_boundaries() {
                 Some(i) == expected,
                 "{time} / {i}"
             );
-            assert_eq!(state.progress(i) > 0., Some(i) == expected);
+            assert_eq!(state.current_word(), expected);
         }
     }
 }

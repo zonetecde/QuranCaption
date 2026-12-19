@@ -31,7 +31,7 @@ export type { TranslationInlineStyleRun } from '$lib/core/speechParts';
 
 export type TranslationInlineStyleFlags = Pick<
 	TranslationInlineStyleRun,
-	'bold' | 'italic' | 'underline' | 'lineBreak' | 'color' | 'glow'
+	'bold' | 'italic' | 'underline' | 'lineBreak' | 'color' | 'glow' | 'appearance'
 >;
 
 export type TranslationInlineTextSegment = {
@@ -42,6 +42,7 @@ export type TranslationInlineTextSegment = {
 	lineBreak?: boolean;
 	color?: string | null;
 	glow?: string | null;
+	appearance?: TranslationInlineStyleFlags['appearance'];
 };
 
 export type TranslationWbwRange = {
@@ -120,7 +121,25 @@ export function getInlineStyleCss(flags: TranslationInlineStyleFlags): string {
 			`text-shadow: 0 0 5px ${flags.glow}, 0 0 10px ${flags.glow}, 0 0 20px ${flags.glow};`
 		);
 	}
-	return parts.join(' ');
+	const a = flags.appearance;
+	if (a) {
+		if (a.size) parts.push(`font-size:${a.size}%`);
+		if (a.opacity !== undefined) parts.push(`opacity:${Math.max(0.15, a.opacity / 100)}`);
+		if (a.backgroundColor)
+			parts.push(
+				`background:color-mix(in srgb,${a.backgroundColor} ${a.backgroundOpacity ?? 65}%,transparent);border-radius:${(a.radius ?? 5) / 3}px`
+			);
+		if (a.outlineColor)
+			parts.push(
+				`-webkit-text-stroke:${(a.outlineWidth ?? 2) / 3}px color-mix(in srgb,${a.outlineColor} ${a.outlineOpacity ?? 100}%,transparent);paint-order:stroke fill`
+			);
+		if (a.underlineColor) parts.push(`text-decoration-color:${a.underlineColor}`);
+		if (a.shadowColor)
+			parts.push(
+				`filter:drop-shadow(${(a.shadowX ?? 2) / 3}px ${(a.shadowY ?? 3) / 3}px ${(a.shadowBlur ?? 4) / 3}px ${a.shadowColor})`
+			);
+	}
+	return parts.join('; ');
 }
 
 /**
@@ -143,7 +162,8 @@ export function getInlineStyleFlagsForWordIndex(
 				underline: run.underline,
 				lineBreak: Boolean(run.lineBreak),
 				color: run.color ?? null,
-				glow: run.glow ?? null
+				glow: run.glow ?? null,
+				...(run.appearance ? { appearance: run.appearance } : {})
 			};
 		}
 	}
@@ -270,7 +290,8 @@ function hasInlineStyle(flags: TranslationInlineStyleFlags): boolean {
 		flags.underline ||
 		flags.lineBreak ||
 		Boolean(flags.color) ||
-		Boolean(flags.glow)
+		Boolean(flags.glow) ||
+		!!Object.keys(flags.appearance ?? {}).length
 	);
 }
 
@@ -287,7 +308,8 @@ function sameInlineStyleFlags(
 		left.underline === right.underline &&
 		Boolean(left.lineBreak) === Boolean(right.lineBreak) &&
 		(left.color ?? null) === (right.color ?? null) &&
-		(left.glow ?? null) === (right.glow ?? null)
+		(left.glow ?? null) === (right.glow ?? null) &&
+		JSON.stringify(left.appearance) === JSON.stringify(right.appearance)
 	);
 }
 
@@ -301,7 +323,8 @@ function cloneInlineStyleFlags(flags: TranslationInlineStyleFlags): TranslationI
 		underline: Boolean(flags.underline),
 		...(flags.lineBreak ? { lineBreak: true } : {}),
 		color: typeof flags.color === 'string' && flags.color.trim().length > 0 ? flags.color : null,
-		...(typeof flags.glow === 'string' && flags.glow.trim().length > 0 ? { glow: flags.glow } : {})
+		...(typeof flags.glow === 'string' && flags.glow.trim().length > 0 ? { glow: flags.glow } : {}),
+		...(flags.appearance ? { appearance: { ...flags.appearance } } : {})
 	};
 }
 
@@ -326,7 +349,8 @@ function createInlineStyleRun(
 		underline: flags.underline,
 		...(flags.lineBreak ? { lineBreak: true } : {}),
 		color: flags.color ?? null,
-		...(flags.glow ? { glow: flags.glow } : {})
+		...(flags.glow ? { glow: flags.glow } : {}),
+		...(flags.appearance ? { appearance: { ...flags.appearance } } : {})
 	};
 }
 
@@ -463,6 +487,51 @@ export function normalizeTranslationInlineStyleRuns(
 }
 
 /**
+ * @param {TranslationInlineStyleFlags} current Existing word formatting.
+ * @param {Partial<TranslationInlineStyleFlags>} brush Enabled styles and their settings.
+ * @returns {TranslationInlineStyleFlags} Toggle each matching style, keeping unrelated styles intact.
+ */
+export function toggleInlineStyleFlags(
+	current: TranslationInlineStyleFlags,
+	brush: Partial<TranslationInlineStyleFlags>
+): TranslationInlineStyleFlags {
+	const next = { ...current };
+	const appearance = { ...current.appearance };
+	for (const key of ['bold', 'italic', 'lineBreak'] as const)
+		if (brush[key]) next[key] = !current[key];
+	if (brush.color) next.color = current.color === brush.color ? null : brush.color;
+
+	// Each decoration and its settings form one toggle, including zero opacity or offsets.
+	for (const [key, ...settings] of [
+		['underline', 'underlineColor', 'thickness', 'offset'],
+		['glow', 'glowRadius', 'glowIntensity'],
+		['outlineColor', 'outlineWidth', 'outlineOpacity'],
+		['backgroundColor', 'backgroundOpacity', 'paddingX', 'paddingY', 'radius'],
+		['shadowColor', 'shadowX', 'shadowY', 'shadowBlur', 'shadowOpacity'],
+		['size'],
+		['opacity']
+	] as const) {
+		const direct = key === 'underline' || key === 'glow';
+		const value = direct ? brush[key] : brush.appearance?.[key];
+		if (value == null || value === false) continue;
+		const previous = direct ? current[key] : appearance[key];
+		const remove =
+			previous === value && settings.every((k) => appearance[k] === brush.appearance?.[k]);
+		if (key === 'underline') next.underline = !remove;
+		else if (key === 'glow') next.glow = remove ? null : brush.glow;
+		else if (remove) delete appearance[key];
+		else Object.assign(appearance, { [key]: value });
+		for (const k of settings) {
+			if (remove || brush.appearance?.[k] === undefined) delete appearance[k];
+			else Object.assign(appearance, { [k]: brush.appearance[k] });
+		}
+	}
+	if (Object.keys(appearance).length) next.appearance = appearance;
+	else delete next.appearance;
+	return next;
+}
+
+/**
  * Toggles selected style flags over a word range and returns normalized runs.
  * Only flags set to true in `toggledFlags` are toggled.
  */
@@ -490,7 +559,8 @@ export function toggleTranslationInlineStyleRuns(
 				underline: run.underline,
 				lineBreak: Boolean(run.lineBreak),
 				color: run.color ?? null,
-				glow: run.glow ?? null
+				glow: run.glow ?? null,
+				...(run.appearance ? { appearance: run.appearance } : {})
 			};
 		}
 	}
@@ -505,16 +575,7 @@ export function toggleTranslationInlineStyleRuns(
 	);
 
 	for (let index = selectionStart; index <= selectionEnd; index++) {
-		if (toggledFlags.bold) states[index].bold = !states[index].bold;
-		if (toggledFlags.italic) states[index].italic = !states[index].italic;
-		if (toggledFlags.underline) states[index].underline = !states[index].underline;
-		if (toggledFlags.lineBreak) states[index].lineBreak = !states[index].lineBreak;
-		if (toggledFlags.color) {
-			states[index].color = states[index].color === toggledFlags.color ? null : toggledFlags.color;
-		}
-		if (toggledFlags.glow) {
-			states[index].glow = states[index].glow === toggledFlags.glow ? null : toggledFlags.glow;
-		}
+		states[index] = toggleInlineStyleFlags(states[index], toggledFlags);
 	}
 
 	return normalizeTranslationInlineStyleRuns(
@@ -548,7 +609,8 @@ export function buildTranslationInlineTextSegments(
 				underline: run.underline,
 				lineBreak: Boolean(run.lineBreak),
 				color: run.color ?? null,
-				glow: run.glow ?? null
+				glow: run.glow ?? null,
+				...(run.appearance ? { appearance: run.appearance } : {})
 			};
 		}
 	}
@@ -626,7 +688,8 @@ export function replaceBoldWordIndexesInInlineStyleRuns(
 				underline: run.underline,
 				lineBreak: Boolean(run.lineBreak),
 				color: run.color ?? null,
-				glow: run.glow ?? null
+				glow: run.glow ?? null,
+				...(run.appearance ? { appearance: run.appearance } : {})
 			};
 		}
 	}
@@ -783,6 +846,12 @@ export class SpeechTranslation extends TranslationProgress {
 }
 
 export class Translation extends TranslationProgress {
+	inlineStyleRuns: TranslationInlineStyleRun[] = $state([]);
+
+	/** @returns {void} Removes all inline emphasis styles without affecting word timing. */
+	clearInlineStyles(): void {
+		this.inlineStyleRuns = [];
+	}
 	text = $state('');
 	type: 'verse' | 'predefined' | 'other' = 'other';
 
@@ -803,10 +872,10 @@ export class Translation extends TranslationProgress {
 	}
 
 	/**
-	 * Default text update path for translations without inline style support.
-	 * VerseTranslation overrides this to also clear inline styles.
+	 * Clears word indices only when the text changes.
 	 */
 	setTextAndClearInlineStyles(text: string): void {
+		if (this.text !== text) this.clearInlineStyles();
 		this.text = text;
 	}
 }
@@ -841,9 +910,6 @@ export class VerseTranslation extends Translation {
 		this.selection.isBruteForce = value;
 	}
 
-	// Non-overlapping style runs indexed on trimmed translation words.
-	inlineStyleRuns: TranslationInlineStyleRun[] = $state([]);
-
 	// Ranges associant les mots arabes aux unités de traduction trim.
 	wbwRanges: TranslationWbwRange[] = $state([]);
 
@@ -854,13 +920,6 @@ export class VerseTranslation extends Translation {
 
 		this.selection = quranSelection(getTranslationTrimUnitCount(text) - 1);
 		this.type = 'verse';
-	}
-
-	/**
-	 * Removes all inline emphasis styles.
-	 */
-	clearInlineStyles(): void {
-		this.inlineStyleRuns = [];
 	}
 
 	/**

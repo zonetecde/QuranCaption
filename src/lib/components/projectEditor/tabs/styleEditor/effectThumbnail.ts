@@ -30,6 +30,7 @@ export async function renderThumbnail(
 	frameTimes?: number[],
 	arabic = false
 ): Promise<string> {
+	const revealStyles = String(values['animation-11'] ?? '').includes('"variant":11');
 	const words = frameTimes || values['wbw-enable'];
 	const jpeg = await invoke<ArrayBuffer>('render_preset_preview', {
 		media: { duration: 1, videos: [], audios: [] },
@@ -61,6 +62,7 @@ export async function renderThumbnail(
 					runs: words
 						? (arabic ? ['واحد ', 'اثنان ', 'ثلاثة'] : ['One ', 'Two ', 'Go']).map((text, i) => ({
 								text,
+								...(revealStyles ? { color: '#75f5e4', underline: true } : {}),
 								words: [i]
 							}))
 						: [{ text: arabic ? 'واحد' : 'Aa' }],

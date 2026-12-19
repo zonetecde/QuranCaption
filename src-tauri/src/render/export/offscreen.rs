@@ -475,6 +475,7 @@ fn animation_catalogue_pixels() {
         let count = match family {
             0 | 1 => 32,
             2 => 16,
+            11 => 14,
             _ => 8,
         };
         for variant in 0..count {
@@ -501,10 +502,10 @@ fn animation_catalogue_pixels() {
                     "start":0,"end":5000,"size":[640,360],"output":[320,180],
                     "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,5000]],"ayah":if family == 1 {[-1000,5000]} else {[0,6000]},"background":[],
                         "styles":styles,"times":[[1000,1300],[1300,1800],[2400,2900],[3100,4000]],
-                        "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0]},
+                        "runs":[{"font":"Hafs","text":"الْحَمْدُ ","words":[0],"color":"#da5f98"},
                             {"font":"Hafs","text":"لِلَّهِ ","words":[1],"lineBreak":true},
                             {"font":"Hafs","text":"رَبِّ","words":[2],"lineBreak":true},
-                            {"font":"Hafs","text":"العالمين","words":[3]}]
+                            {"font":"Hafs","text":"العالمين","words":[3],"color":"#ff4455"}]
                     }]
                 })).unwrap();
                 surface.gpu.captions(Arc::new(

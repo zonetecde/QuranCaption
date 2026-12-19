@@ -1,4 +1,6 @@
 <script lang="ts">
+	import WordStyles from './WordStyles.svelte';
+	import { wordLabels } from './wordLabels';
 	import AnimationQuick from '../animations/AnimationQuick.svelte';
 	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
 	import TextScope from '../videoEditor/TextScope.svelte';
@@ -49,9 +51,11 @@
 	const sections = $derived(
 		groups.map((group) => {
 			const title =
-				group.category === 'effects'
-					? $copy.filters()
-					: $copy[group.category as keyof typeof $copy]();
+				group.category === 'word-by-word-highlight'
+					? $wordLabels.title()
+					: group.category === 'effects'
+						? $copy.filters()
+						: $copy[group.category as keyof typeof $copy]();
 			const current = effectValues(scope, group);
 			const items = [
 				...group.presets.map(({ name, values }) => ({
@@ -61,9 +65,11 @@
 					saved: undefined as SavedEffect | undefined
 				})),
 				...settings.effectPresets
-					.filter((p) => p.category === group.category)
+					.filter(
+						(p) => group.category !== 'word-by-word-highlight' && p.category === group.category
+					)
 					.map((saved) => ({ ...saved, saved }))
-			].filter((item) => layer === 'arabic' || !item.values['wbw-show-current-word-only']);
+			];
 			const sources = origins(scope, group);
 			const original = items.find((item) => sources.every((source) => source?.id === item.id));
 			const active =
@@ -75,7 +81,7 @@
 				current,
 				original,
 				canRecall: sources.every((source) => !!source?.custom),
-				disabled: effectDisabled(scope, group),
+				disabled: group.category === 'word-by-word-highlight' || effectDisabled(scope, group),
 				group,
 				title,
 				items,
@@ -86,7 +92,14 @@
 		})
 	);
 
-	const results = $derived(sections.filter((item) => item.visible.length));
+	const results = $derived(
+		sections.filter(
+			(item) =>
+				item.visible.length ||
+				(item.group.category === 'word-by-word-highlight' &&
+					item.title.toLocaleLowerCase().includes(query))
+		)
+	);
 	const chosen = $derived(
 		results.find((item) => item.group.category === inspector.category) ?? results[0]
 	);
@@ -94,7 +107,7 @@
 
 	/** @param {EffectGroup} group Effect family. @returns {string} Localized inspector label. */
 	function label(group: EffectGroup): string {
-		if (group.category === 'word-by-word-highlight') return $copy['word-by-word-highlight']();
+		if (group.category === 'word-by-word-highlight') return $wordLabels.title();
 		return group.category === 'effects' ? $copy.filters() : getStyleName(group.category, $LL);
 	}
 
@@ -219,162 +232,169 @@
 				tooltip: label(section.group),
 				enabled: !section.disabled,
 				selected: section === chosen,
-				disabled: !section.visible.length,
+				disabled: !results.includes(section),
 				onclick: () => {
 					inspector.effectKey = undefined;
 					inspector.category = section.group.category;
+					if (inspector.category === 'word-by-word-highlight') {
+						inspector.open = true;
+						inspector.layers = false;
+						inspector.effectSearch = '';
+					}
 				}
 			}))}
 		/>
 		<div class="flex-1 overflow-x-hidden overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
 			<EffectResults results={hits} />
-			{#if chosen}
+			{#if chosen && (!query || chosen.group.category !== 'word-by-word-highlight')}
 				{#key chosen.group.category}
 					{@const { group, visible, active, current, original } = chosen}
 					{@const toggle = group.toggle && property(scope, group.toggle)}
 					{@const target = scope.styles?.target}
 					{@const focus = inspector.category === group.category ? inspector.effectKey : undefined}
 					<section data-effect-group={group.category}>
-						<div class="flex items-center gap-1 py-2">
-							<strong class="grow truncate" title={label(group)}>{chosen.title}</strong>
-							<button
-								type="button"
-								class="icon"
-								disabled={!current || (!!group.toggle && !current[group.toggle])}
-								title={$LL.style.savePreset()}
-								onclick={() => save(group)}><span class="material-icons-outlined">add</span></button
-							>
-							{#if toggle}<StyleControl
-									bind:this={toggleControl}
-									style={toggle}
-									{target}
-									headerControl
-									disabled={false}
-									applyValueSimple={(v) => (toggle.value = v)}
-								/>{/if}
-						</div>
-						<h5>{$copy.quick()}</h5>
-						<div class="cards" class:many={visible.length > 3}>
-							<button
-								type="button"
-								class="card none"
-								title={$LL.common.none()}
-								aria-pressed={chosen.disabled}
-								onclick={() => {
-									clear();
-									if (!chosen.disabled) toggleControl?.applyValue(false);
-								}}
-							>
-								<span class="sample material-icons-outlined">block</span>
-								<span class="block truncate px-1 py-1">{$LL.common.none()}</span>
-							</button>
-							{#each visible as item (item.id)}
-								{@const saved = item.saved}
-								<div class="relative">
-									<button
-										type="button"
-										class="card"
-										title={item.name}
-										aria-pressed={!chosen.disabled && active?.id === item.id}
-										onpointerenter={(event) => {
-											clear();
-											if (hover && event.pointerType !== 'touch' && !event.buttons)
-												timer = setTimeout(() => previewEffect(scope, group, item.values), 110);
-										}}
-										onpointerleave={clear}
-										onpointercancel={clear}
-										onclick={() => {
-											clear();
-											applyEffect(
-												scope,
-												group,
-												item.values,
-												item.id,
-												false,
-												!active && (!chosen.disabled || !!original) ? chosen.items : undefined
-											);
-										}}
-									>
-										<img
-											class="sample"
-											alt=""
-											src={thumbnailSource(layer, '/effects/' + item.id, saved?.thumbnail)}
-										/><span class="block truncate px-1 py-1">{item.name}</span>
-									</button>
-									{#if saved}
-										<div class="manage">
-											<button
-												type="button"
-												class="icon"
-												title={$LL.common.edit()}
-												onclick={() => save(group, saved)}
-												><span class="material-icons-outlined">edit</span></button
-											>
-											<button
-												type="button"
-												class="icon"
-												disabled={!current || (!!group.toggle && !current[group.toggle])}
-												title={$LL.style.updatePreset()}
-												onclick={() => current && update(saved, current)}
-												><span class="material-icons-outlined">save</span></button
-											>
-											<button
-												type="button"
-												class="icon"
-												title={$LL.common.delete()}
-												onclick={async () => {
-													if (
-														await ModalManager.confirmModal(
-															$LL.common.delete() + ' · ' + saved.name + '?'
-														)
-													) {
-														settings.effectPresets = settings.effectPresets.filter(
-															(p) => p.id !== saved.id
-														);
-														await Settings.save();
-													}
-												}}><span class="material-icons-outlined">delete_outline</span></button
-											>
-										</div>
-									{/if}
-								</div>{/each}
-							<button
-								type="button"
-								class="card custom"
-								aria-pressed={!chosen.disabled && !active && !!current}
-								onclick={() => {
-									clear();
-									if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
-									else {
-										if (chosen.disabled) toggleControl?.applyValue(true);
-										list
-											?.querySelector<HTMLElement>(
-												'.style-control-list input,.style-control-list select'
-											)
-											?.focus();
-									}
-								}}
-								><span class="sample material-icons-outlined">tune</span><span
-									class="block truncate px-1 py-1">{$LL.common.custom()}</span
-								></button
-							>
-						</div>
-						{#if !chosen.disabled || (focus && focus !== group.toggle)}<div
-								class="flex items-center gap-2 pt-2"
-								class:pb-2={group.category !== 'word-by-word-highlight'}
-							>
-								<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
-								{#if !active && original}<button
-										type="button"
-										class="icon material-icons-outlined"
-										title={$copy.restore() + ' · ' + original.name}
-										onclick={() => applyEffect(scope, group, original.values, original.id, true)}
-										>restart_alt</button
-									>{/if}
+						{#if group.category === 'word-by-word-highlight'}<WordStyles />{:else}
+							<div class="flex items-center gap-1 py-2">
+								<strong class="grow truncate" title={label(group)}>{chosen.title}</strong>
+								<button
+									type="button"
+									class="icon"
+									disabled={!current || (!!group.toggle && !current[group.toggle])}
+									title={$LL.style.savePreset()}
+									onclick={() => save(group)}
+									><span class="material-icons-outlined">add</span></button
+								>
+								{#if toggle}<StyleControl
+										bind:this={toggleControl}
+										style={toggle}
+										{target}
+										headerControl
+										disabled={false}
+										applyValueSimple={(v) => (toggle.value = v)}
+									/>{/if}
 							</div>
-							<EffectControls {scope} {group} {focus} disabled={chosen.disabled} />
+							<h5>{$copy.quick()}</h5>
+							<div class="cards" class:many={visible.length > 3}>
+								<button
+									type="button"
+									class="card none"
+									title={$LL.common.none()}
+									aria-pressed={chosen.disabled}
+									onclick={() => {
+										clear();
+										if (!chosen.disabled) toggleControl?.applyValue(false);
+									}}
+								>
+									<span class="sample material-icons-outlined">block</span>
+									<span class="block truncate px-1 py-1">{$LL.common.none()}</span>
+								</button>
+								{#each visible as item (item.id)}
+									{@const saved = item.saved}
+									<div class="relative">
+										<button
+											type="button"
+											class="card"
+											title={item.name}
+											aria-pressed={!chosen.disabled && active?.id === item.id}
+											onpointerenter={(event) => {
+												clear();
+												if (hover && event.pointerType !== 'touch' && !event.buttons)
+													timer = setTimeout(() => previewEffect(scope, group, item.values), 110);
+											}}
+											onpointerleave={clear}
+											onpointercancel={clear}
+											onclick={() => {
+												clear();
+												applyEffect(
+													scope,
+													group,
+													item.values,
+													item.id,
+													false,
+													!active && (!chosen.disabled || !!original) ? chosen.items : undefined
+												);
+											}}
+										>
+											<img
+												class="sample"
+												alt=""
+												src={thumbnailSource(layer, '/effects/' + item.id, saved?.thumbnail)}
+											/><span class="block truncate px-1 py-1">{item.name}</span>
+										</button>
+										{#if saved}
+											<div class="manage">
+												<button
+													type="button"
+													class="icon"
+													title={$LL.common.edit()}
+													onclick={() => save(group, saved)}
+													><span class="material-icons-outlined">edit</span></button
+												>
+												<button
+													type="button"
+													class="icon"
+													disabled={!current || (!!group.toggle && !current[group.toggle])}
+													title={$LL.style.updatePreset()}
+													onclick={() => current && update(saved, current)}
+													><span class="material-icons-outlined">save</span></button
+												>
+												<button
+													type="button"
+													class="icon"
+													title={$LL.common.delete()}
+													onclick={async () => {
+														if (
+															await ModalManager.confirmModal(
+																$LL.common.delete() + ' · ' + saved.name + '?'
+															)
+														) {
+															settings.effectPresets = settings.effectPresets.filter(
+																(p) => p.id !== saved.id
+															);
+															await Settings.save();
+														}
+													}}><span class="material-icons-outlined">delete_outline</span></button
+												>
+											</div>
+										{/if}
+									</div>{/each}
+								<button
+									type="button"
+									class="card custom"
+									aria-pressed={!chosen.disabled && !active && !!current}
+									onclick={() => {
+										clear();
+										if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
+										else {
+											if (chosen.disabled) toggleControl?.applyValue(true);
+											list
+												?.querySelector<HTMLElement>(
+													'.style-control-list input,.style-control-list select'
+												)
+												?.focus();
+										}
+									}}
+									><span class="sample material-icons-outlined">tune</span><span
+										class="block truncate px-1 py-1">{$LL.common.custom()}</span
+									></button
+								>
+							</div>
+							{#if !chosen.disabled || (focus && focus !== group.toggle)}<div
+									class="flex items-center gap-2 py-2"
+								>
+									<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
+									{#if !active && original}<button
+											type="button"
+											class="icon material-icons-outlined"
+											title={$copy.restore() + ' · ' + original.name}
+											onclick={() => applyEffect(scope, group, original.values, original.id, true)}
+											>restart_alt</button
+										>{/if}
+								</div>
+								<EffectControls {scope} {group} {focus} disabled={chosen.disabled} />
+							{/if}
+							<AnimationQuick {scope} category={group.category} {hover} />
 						{/if}
-						<AnimationQuick {scope} category={group.category} {hover} />
 					</section>
 				{/key}
 			{:else if !hits.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}

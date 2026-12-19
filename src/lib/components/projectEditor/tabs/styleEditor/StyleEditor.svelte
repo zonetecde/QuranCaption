@@ -1,4 +1,10 @@
 <script lang="ts">
+	import WordTools from './WordTools.svelte';
+	import WordList from './WordList.svelte';
+	import WordInspector from './WordInspector.svelte';
+	import WordStyles from './WordStyles.svelte';
+	import { wordLabels } from './wordLabels';
+	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { animationLabels } from '../animations/animationLabels';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
@@ -52,6 +58,19 @@
 	const layer = $derived(selection?.layer);
 	const target = $derived(layer ?? (media || transition ? 'global' : 'arabic'));
 	let width = $state(0);
+	let compactWords = $state(false);
+	const words = $derived(
+		project &&
+			!animations &&
+			isSubtitleLayer(project, target) &&
+			(compact
+				? compactWords
+				: globalState.presetLibrary.tab === 'effects' &&
+					inspector.category === 'word-by-word-highlight' &&
+					!inspector.effectSearch)
+			? wordEditor(project)
+			: undefined
+	);
 	const right = $derived(inspector.open ?? true);
 	const hiddenScope = $derived.by(() => {
 		if (!project || right || inspector.libraryOpen || !isSubtitleLayer(project, target))
@@ -178,12 +197,24 @@
 							layer={target}
 						/>{/if}
 				{:else if compact}
-					<StyleEditorSettings
-						revealSettings={() => (timelineOpen = false)}
-						{presetLibraryOpen}
-						{openPresetLibrary}
-						{closePresetLibrary}
-					/>{:else if project && animations}<AnimationLibrary
+					{#if isSubtitleLayer(project!, target)}
+						<button
+							type="button"
+							class="btn shrink-0 py-2"
+							aria-pressed={compactWords}
+							onclick={() => (compactWords = !compactWords)}
+							>{$wordLabels.title()} {compactWords ? '×' : ''}</button
+						>
+					{/if}
+					{#if words}<div class="overflow-y-auto px-3">
+							<WordStyles /><WordInspector />
+						</div>{:else}
+						<StyleEditorSettings
+							revealSettings={() => (timelineOpen = false)}
+							{presetLibraryOpen}
+							{openPresetLibrary}
+							{closePresetLibrary}
+						/>{/if}{:else if project && animations}<AnimationLibrary
 						layer={target}
 					/>{:else if project}<StyleLibrary layer={target} />{/if}
 			</section>
@@ -219,8 +250,17 @@
 				></button
 			>
 		{/if}
-		<section class="work-area flex-1 min-w-0 flex flex-col min-h-0">
-			<div class="preview-area">
+		<section class="work-area relative flex-1 min-w-0 flex flex-col min-h-0">
+			<div class="preview-area" class:editing-words={!!words} class:listing={words?.list}>
+				{#if words}
+					<div
+						class="word-overlay"
+						style:height={compact ? undefined : layout.upperSectionHeight + '%'}
+					>
+						<WordTools />
+						{#if words.list}<WordList />{/if}
+					</div>
+				{/if}
 				<VideoPreview showControls />
 			</div>
 			{#if compact}
@@ -300,7 +340,8 @@
 				/>
 				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
 					<InspectorDock
-						>{#if animations && !media && target !== 'overlay' && target !== 'video-frame'}<AnimationInspector
+						>{#if words}<WordInspector
+							/>{:else if animations && !media && target !== 'overlay' && target !== 'video-frame'}<AnimationInspector
 								layer={target}
 							/>{:else if transition}
 							<TransitionInspector selected={transition} />
@@ -325,6 +366,32 @@
 </div>
 
 <style>
+	.word-overlay {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		z-index: 1;
+	}
+	.preview-area:not(.listing) .word-overlay {
+		position: absolute;
+		inset: 0 0 auto;
+		pointer-events: none;
+	}
+	.compact .preview-area.editing-words {
+		display: grid;
+		grid-template-rows: minmax(0, 1fr) auto;
+	}
+	.compact .preview-area .word-overlay,
+	.compact .editing-words :global(#video-preview-section) {
+		position: relative;
+		grid-area: 1 / 1;
+		height: 100% !important;
+	}
+	.listing :global(#video-preview-section) {
+		display: none;
+	}
+
 	:global(html:has(.style-editor:not(.compact))) {
 		overflow-y: hidden;
 	}

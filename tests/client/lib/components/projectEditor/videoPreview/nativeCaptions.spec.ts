@@ -15,7 +15,7 @@ import { nativeCaptions } from '$lib/render/nativeCaptions';
 import { nativeMedia } from '$lib/render/nativeProject';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { encodeProject, decodeProject } from '$lib/editor/session/projectFile';
-import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { Translation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 
 afterEach(() => {
@@ -291,11 +291,13 @@ test('uses the frozen Arabic and translated word timings and interpolates overri
 	);
 	const styles = project.content.videoStyle;
 	styles.getStylesOfTarget('fr').setStyle('wbw-enable', true);
-	styles.getStylesOfTarget('fr').setStyle('enable-wbw-highlight', true);
+	styles
+		.getStylesOfTarget('fr')
+		.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
 	const arabic = styles.getStylesOfTarget('arabic');
 	arabic.setStyle('font-family', 'Hafs');
 	arabic.setStyle('wbw-enable', true);
-	arabic.setStyle('enable-wbw-highlight', true);
+	arabic.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
 	arabic.overrides[clip.id] = { opacity: 0.2 };
 	arabic.setKeyframe('opacity', 0, 0.2, [clip.id]);
 	arabic.setKeyframe('opacity', 100, 1, [clip.id]);
@@ -536,6 +538,36 @@ test('projects real word alignment for an animated marker independently of WBW s
 	const [first, second] = nativeCaptions(project);
 	expect(first.rows.find((r) => r.id === 'arabic')?.times).toEqual([[10, 120]]);
 	expect(second.rows.find((r) => r.id === 'arabic')?.times).toBeUndefined();
+});
+
+test('keeps untimed translation words selectable and exports their formatting without editing metadata', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const clip = globalState.getSubtitleTrack.clips[0] as SubtitleClip;
+	project.content.projectTranslation.addedTranslationEditions.push(
+		new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
+	);
+	project.content.videoStyle.styles.push(new StylesData('fr'));
+	const tr = new Translation('Un— mot', 'reviewed');
+	clip.translations.fr = tr;
+	tr.inlineStyleRuns = [
+		{
+			startWordIndex: 1,
+			endWordIndex: 1,
+			bold: true,
+			italic: false,
+			underline: false,
+			color: '#ff5252'
+		}
+	];
+	const preview = nativeCaptions(project, 30, undefined, undefined, undefined, true)[0].rows.find(
+		(r) => r.id === 'fr'
+	)!;
+	const exported = nativeCaptions(project)[0].rows.find((r) => r.id === 'fr')!;
+	expect(preview.runs[1].edit).toBe(JSON.stringify([clip.id, 'fr', '', 1]));
+	expect(exported.runs[1]).toMatchObject({ text: 'mot', bold: true, color: '#ff5252' });
+	expect(exported.runs.map((r) => r.text).join('')).toBe('Un—mot');
+	expect(exported.runs).toEqual(preview.runs.map(({ edit, ...run }) => run));
 });
 
 test('projects overlapping source and edition ranges identically for preview and export', () => {

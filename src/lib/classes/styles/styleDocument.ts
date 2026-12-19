@@ -1,4 +1,4 @@
-import { validAnimation } from './definitions/animations';
+import { validAnimation, wordAnimations } from './definitions/animations';
 import { Category } from './Category.svelte';
 import { StylesData } from './StylesData.svelte';
 import type { Style } from './Style.svelte';
@@ -128,14 +128,25 @@ export function readStyles(data: Data, preset = false): StylesData[] {
 			row.target,
 			loadStyleCategoryDefinitions(row.target === 'global' ? 'global' : 'subtitle')
 		);
+		const legacy = Object.keys(row.values ?? {}).some(
+			(key) => key.includes('wbw-') && !['wbw-enable', 'wbw-color'].includes(key)
+		);
+		const values = legacy
+			? { ...row.values, 'animation-11': wordAnimations(row.values) }
+			: row.values;
 		restore(
-			row,
+			{ ...row, values },
 			target.categories.flatMap((c) => c.styles)
 		);
 		if (preset) return target;
 		if (row.quickPresets) target.quickPresets = row.quickPresets;
 		for (const [clip, props] of Object.entries(row.overrides ?? {})) {
-			for (const [name, v] of Object.entries(props)) {
+			const localWords =
+				legacy && Object.keys(props).some((key) => key.includes('wbw-') || key === 'animation-11');
+			const overrides = localWords
+				? { ...props, 'animation-11': wordAnimations({ ...row.values, ...props }) }
+				: props;
+			for (const [name, v] of Object.entries(overrides)) {
 				const id = name as StyleName;
 				const definition = target.findStyle(id);
 				if (!definition) continue;

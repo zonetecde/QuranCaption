@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
 	import AddTranslationModal from './modal/AddTranslationModal.svelte';
-	import TranslationInlineStylePanel from './TranslationInlineStylePanel.svelte';
+	import ModalManager from '$lib/components/modals/ModalManager';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { MediaQuery } from 'svelte/reactivity';
 	import TranslationsEditorSettings from './leftPanel/TranslationsEditorSettings.svelte';
 	import Workspace from './workspace/Workspace.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -23,11 +22,9 @@
 	const AddModal = speech ? AddLanguage : AddTranslationModal;
 	let aiTranslationEdition = $state<Edition | null>(null);
 	let addTranslationModalVisibility = $state(false);
-	const pinnedStyles = new MediaQuery('(width >= 96rem)');
-	let panel = $state<'settings' | 'styles' | null>(null);
-	const drawer = $derived(
-		panel === 'settings' ? display.compact : panel === 'styles' && !pinnedStyles.current
-	);
+	let panel = $state<'settings' | null>(null);
+	const drawer = $derived(panel === 'settings' && display.compact);
+	const mapping = globalState.getTranslationsState;
 	let textSize = $state(0);
 	const visibleEditions = $derived(
 		globalState.getProjectTranslation.addedTranslationEditions.filter(
@@ -158,13 +155,21 @@
 						disabled={textSize >= 4}
 						onclick={() => textSize++}>text_increase</button
 					>
+				</nav>
+			{/if}
+			{#if !speech}
+				<nav class="flex items-center justify-end gap-2 p-2 text-xs">
 					<button
-						class="material-icons size-11"
-						type="button"
-						aria-label={$LL.editor.wordStyles()}
-						class:text-accent-primary={globalState.getTranslationsState.isInlineStyleMode ||
-							globalState.getTranslationsState.isTranslationWbwMappingMode}
-						onclick={() => (panel = 'styles')}>brush</button
+						class="btn px-3 py-2"
+						class:text-accent-primary={mapping.isTranslationWbwMappingMode}
+						aria-pressed={mapping.isTranslationWbwMappingMode}
+						title={$LL.editor.translationWbwMappingDescription()}
+						onclick={() =>
+							(mapping.isTranslationWbwMappingMode = !mapping.isTranslationWbwMappingMode)}
+						>{$LL.editor.translationWbwMapping()}</button
+					>
+					<button class="btn px-3 py-2" onclick={() => void ModalManager.aiWbwTranslationModal()}
+						>{$LL.editor.aiWbwTranslationAssistant()}</button
 					>
 				</nav>
 			{/if}
@@ -174,36 +179,6 @@
 			/>
 		</section>
 	</section>
-
-	<DiviseurRedimensionnable
-		orientation="vertical"
-		bind:value={
-			globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorRightPanelWidth
-		}
-		min={PROJECT_EDITOR_PANEL_WIDTHS.translationsRight.min}
-		max={PROJECT_EDITOR_PANEL_WIDTHS.translationsRight.max}
-		reverse
-		class="hidden 2xl:block"
-		dataTestId="translations-right-panel-resizer"
-	/>
-	<section
-		class:drawer={drawer && panel === 'styles'}
-		class="end-0 hidden 2xl:flex flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex-col border-s border-color border-t ms-1 rounded-lg bg-secondary"
-		style={`width: ${globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorRightPanelWidth}px;`}
-	>
-		{#if drawer && panel === 'styles'}{@render drawerHeader($LL.editor.wordStyles())}{/if}
-		<TranslationInlineStylePanel />
-	</section>
-
-	<button
-		class="hidden lg:flex 2xl:hidden absolute end-0 top-0 z-20 size-9 items-center justify-center rounded-s-md border border-color bg-secondary text-primary"
-		type="button"
-		onclick={() => (panel = 'styles')}
-		aria-label={$LL.editor.wordStyles()}
-		title={$LL.editor.wordStyles()}
-	>
-		<span class="material-icons">tune</span>
-	</button>
 </div>
 
 {#if addTranslationModalVisibility}

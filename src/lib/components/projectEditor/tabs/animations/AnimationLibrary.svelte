@@ -124,7 +124,7 @@
 				Array.from({ length: f < 2 ? 4 : 1 }, (_, i) => {
 					const title = f < 2 ? categories[i] : $familyNames[f];
 					const variants: (number | 'cut')[] = Array.from(
-						{ length: f === 2 ? variantCount(f) : 8 },
+						{ length: f < 2 ? 8 : variantCount(f) },
 						(_, j) => 8 * i + j
 					).filter(
 						(v) =>
@@ -312,10 +312,26 @@
 				{#each groups as group (group.title)}
 					<h4>{group.title}</h4>
 					<div class="cards">
-						{#each group.variants as variant (group.family + '-' + variant)}
+						{#each group.variants.filter((v) => group.family !== 11 || v === 'cut' || v < 11) as variant (group.family + '-' + variant)}
 							<AnimationCard {scope} family={group.family} {variant} {hover} />
 						{/each}
 					</div>
+					{#if group.family === 11 && group.variants.some((v) => v !== 'cut' && v >= 11)}
+						<details
+							open={!!query ||
+								ui.favorites ||
+								(ui.variant !== undefined && ui.focused === 11 && ui.variant >= 11)}
+						>
+							<summary class="py-3 cursor-pointer text-sm font-semibold"
+								>{$LL.style.groupAdvanced()}</summary
+							>
+							<div class="cards">
+								{#each group.variants.filter((v) => v !== 'cut' && v >= 11) as variant (variant)}
+									<AnimationCard {scope} family={group.family} {variant} {hover} />
+								{/each}
+							</div>
+						</details>
+					{/if}
 				{:else}<p>{$LL.style.noMatchingStyles()}</p>{/each}
 			{/if}
 		</div>

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { getSubtitleClipsWithoutWbwTimestamps } from '$lib/services/segmentation/review';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { studioLabels } from './studioLabels';
@@ -21,7 +20,6 @@
 		searchActive,
 		showHifz,
 		mushafFontLocked,
-		wordByWordHint,
 		quran = false,
 		isStyleDisabled,
 		getStyleUiCopy
@@ -36,16 +34,9 @@
 		showHifz: boolean;
 		mushafFontLocked: boolean;
 		quran?: boolean;
-		wordByWordHint: 'arabic' | 'translation' | null;
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
 	} = $props();
-	const missingTimings = $derived(
-		category.id === 'word-by-word-highlight' &&
-			target === 'arabic' &&
-			globalState.currentProject?.kind === 'recitation' &&
-			getSubtitleClipsWithoutWbwTimestamps(globalState.currentProject).length > 0
-	);
 	const custom = $derived(target.startsWith('custom:'));
 	const split = $derived(
 		compactSections &&
@@ -112,23 +103,6 @@
 				<span class="material-icons-outlined text-sm">lock</span>
 				<p>{getStyleUiCopy('fontControlledByMushaf')}</p>
 			</div>
-		{/if}
-
-		{#if category.id === 'word-by-word-highlight' && wordByWordHint}
-			<div class="style-inline-hint style-inline-hint-warning">
-				<span class="material-icons-outlined text-sm">info</span>
-				<div>
-					{#if wordByWordHint === 'translation'}
-						<p>{$LL.style.translationWbwMissingMappingInfo()}</p>
-					{:else}
-						<p>{$LL.style.wbwMissingInfo()}</p>
-						<p class="mt-1">{$LL.style.wbwStep1()}</p>
-						<p class="mt-1">{$LL.style.wbwStep2()}</p>
-					{/if}
-				</div>
-			</div>
-		{:else if missingTimings}
-			<p class="style-inline-hint style-inline-hint-warning">{$LL.style.wbwMissingInfo()}</p>
 		{/if}
 
 		<div class="style-control-groups">
@@ -311,10 +285,5 @@
 		color: var(--text-secondary);
 		font-size: 0.7rem;
 		line-height: 1.35;
-	}
-	.style-inline-hint-warning {
-		border-color: rgb(251 191 36 / 35%);
-		background: rgb(245 158 11 / 9%);
-		color: var(--text-primary);
 	}
 </style>

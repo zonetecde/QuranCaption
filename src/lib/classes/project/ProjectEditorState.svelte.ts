@@ -51,6 +51,12 @@ export class ProjectEditorState extends SerializableBase {
 }
 
 export class StylesEditorState extends SerializableBase {
+	// Paramètres persistants du workflow AI Bold
+	aiBoldCustomNote: string = $state('');
+	aiBoldStartTimeMs: number = $state(0);
+	aiBoldEndTimeMs: number = $state(0);
+	aiBoldIncludeAlreadyBolded: boolean = $state(true);
+	aiBoldEditionName: string = $state('');
 	// Indique la position du scroll dans l'éditeur de styles
 	scrollPosition: number = $state(0);
 
@@ -222,25 +228,9 @@ export class TranslationsEditorState extends SerializableBase {
 	// Indique la position du scroll dans l'éditeur de traductions
 	scrollPosition: number = $state(0);
 
-	// Indique si le mode de style en ligne est activé et quels styles sont activés
-	isInlineStyleMode: boolean = $state(false);
 	isTranslationWbwMappingMode: boolean = $state(false);
 	translationWbwActiveArabicWordIndex: number = $state(0);
-	inlineStyleBoldEnabled: boolean = $state(false);
-	inlineStyleItalicEnabled: boolean = $state(false);
-	inlineStyleUnderlineEnabled: boolean = $state(false);
-	inlineStyleLineBreakEnabled: boolean = $state(false);
-	inlineStyleColorEnabled: boolean = $state(false);
-	inlineStyleColorValue: string = $state('#f59e0b');
-	inlineStyleGlowEnabled: boolean = $state(false);
-	inlineStyleGlowColorValue: string = $state('#ffffff');
 
-	// Paramètres persistants du workflow AI Bold
-	aiBoldCustomNote: string = $state('');
-	aiBoldStartTimeMs: number = $state(0);
-	aiBoldEndTimeMs: number = $state(0);
-	aiBoldIncludeAlreadyBolded: boolean = $state(true);
-	aiBoldEditionName: string = $state('');
 	aiWbwTranslationStartTimeMs: number = $state(0);
 	aiWbwTranslationEndTimeMs: number = $state(0);
 	aiWbwTranslationEditionName: string = $state('');

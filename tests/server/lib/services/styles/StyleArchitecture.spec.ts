@@ -161,17 +161,15 @@ describe('style architecture modules', () => {
 
 	it('resolves WBW activation independently from its adapters', () => {
 		const values: Record<string, string | number | boolean> = {
-			'enable-wbw-highlight': false,
-			'enable-wbw-underline': false,
-			'enable-wbw-glow': false,
-			'wbw-reveal-specific-word-style': false,
-			'wbw-reveal-on-recitation': false,
-			'enable-wbw-background': false,
-			'enable-wbw-line-background': false,
 			'wbw-show-current-word-only': false,
-			'wbw-current-word-custom-css': 'opacity: .8',
-			'enable-wbw-current-word-opacity': false
+			'wbw-current-word-custom-css': 'opacity: .8'
 		};
+		expect(isWordByWordVisualEnabled((id) => values[id] ?? false)).toBe(false);
+		values['animation-11'] = JSON.stringify({
+			variant: 12,
+			sync: 'word',
+			appearance: { css: 'opacity: .8' }
+		});
 		expect(isWordByWordVisualEnabled((id) => values[id] ?? false)).toBe(true);
 	});
 

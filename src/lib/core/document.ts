@@ -1,3 +1,4 @@
+import { validWordAppearance } from './wordAppearance';
 import { validClipParameters, validTextFades } from './clipParameters';
 import { durationBetweenMs, sourceMs } from './time';
 import {
@@ -87,7 +88,8 @@ function validStyles(runs: unknown): boolean {
 				typeof run.underline === 'boolean' &&
 				(run.lineBreak === undefined || typeof run.lineBreak === 'boolean') &&
 				(run.color == null || typeof run.color === 'string') &&
-				(run.glow == null || typeof run.glow === 'string')
+				(run.glow == null || typeof run.glow === 'string') &&
+				validWordAppearance(run.appearance)
 		)
 	);
 }
@@ -451,6 +453,8 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				)
 					throw new TypeError('Invalid overlay');
 			}
+			if (clip.arabicInlineStyleRuns !== undefined && !validStyles(clip.arabicInlineStyleRuns))
+				throw new TypeError('Invalid word styles');
 			if (
 				clip.type !== 'speech-segment' &&
 				clip.translations !== undefined &&
@@ -459,6 +463,7 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 						(t) =>
 							!record(t) ||
 							typeof t.text !== 'string' ||
+							(t.inlineStyleRuns !== undefined && !validStyles(t.inlineStyleRuns)) ||
 							(kind === 'recitation' &&
 								('parts' in t ||
 									(t.type === 'verse'

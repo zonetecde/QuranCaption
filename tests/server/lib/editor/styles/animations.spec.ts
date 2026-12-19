@@ -1,3 +1,11 @@
+import {
+	wordGesture,
+	wordEditor,
+	paintWords,
+	readWord,
+	resetWords,
+	wordParts
+} from '$lib/editor/styles/wordStyles.svelte';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -14,7 +22,7 @@ import {
 	parseAnimation,
 	type Animation
 } from '$lib/classes/styles/definitions/animations';
-import { readStyles } from '$lib/classes/styles/styleDocument';
+import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
 import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -50,7 +58,7 @@ function target(): EffectScope {
 }
 
 it.each(locales)(
-	'resolves all 120 labels, both directions and all combinations in %s',
+	'resolves all 126 labels, both directions and all combinations in %s',
 	(locale) => {
 		loadLocale(locale);
 		setLocale(locale);
@@ -64,7 +72,7 @@ it.each(locales)(
 				if (family !== 1) count++;
 			}
 		}
-		expect(count).toBe(120);
+		expect(count).toBe(126);
 		for (const index of combinations.keys()) expect(combinationName(index).trim()).toBeTruthy();
 	}
 );
@@ -76,13 +84,21 @@ it('limits full looks to declared properties and groups each application into on
 	for (const combo of combinations) {
 		const plain = combinationPatch(scope, combo, false);
 		const full = combinationPatch(scope, combo, true);
-		expect(full).toEqual({ ...plain, ...combo.look });
+		const { 'wbw-color': color, ...other } = combo.look;
+		const word = color
+			? { ...combo.animations[11], appearance: { ...combo.animations[11]?.appearance, color } }
+			: undefined;
+		expect(full).toEqual({
+			...plain,
+			...other,
+			...(word ? { 'animation-11': JSON.stringify(word) } : {})
+		});
 		expect(full).not.toHaveProperty('font-family');
 		expect(full).not.toHaveProperty('vertical-position');
 		applyCombination(scope, combo, true);
 		for (const [slot, animation] of Object.entries(combo.animations))
-			expect(getAnimation(scope, Number(slot))).toEqual(animation);
-		for (const [key, value] of Object.entries(combo.look))
+			expect(getAnimation(scope, Number(slot))).toEqual(slot === '11' && word ? word : animation);
+		for (const [key, value] of Object.entries(other))
 			expect(scope.styles!.getEffectiveValue(key as keyof typeof combo.look)).toBe(value);
 		expect(history.undo()).toBe(true);
 		expect(encodeProject(scope.project).content).toEqual(before);
@@ -130,7 +146,13 @@ it('keeps word fades and capsule travel independent across selections and reopen
 		.clips.slice(0, 2)
 		.map((c) => c.id);
 	const local = { ...scope, clips: [clips[0]] };
-	const capsule = { ...defaultAnimation(11, 3), fadeIn: 0, fadeOut: 240, moveDuration: 310 };
+	const capsule = {
+		...defaultAnimation(11, 3),
+		appearance: { color: '#776644', opacity: 65, paddingY: 4 },
+		fadeIn: 0,
+		fadeOut: 240,
+		moveDuration: 310
+	};
 	applyAnimation(scope, 11, capsule);
 	for (const key of ['fadeIn', 'fadeOut', 'moveDuration']) {
 		updateAnimation(local, 11, { ...capsule, [key]: 45 });
@@ -144,7 +166,7 @@ it('keeps word fades and capsule travel independent across selections and reopen
 
 it('preserves independent effects across editing, undo, projects and saved combinations', () => {
 	const scope = target();
-	const lift = { ...defaultAnimation(11, 4), fadeIn: 70 };
+	const lift = { ...defaultAnimation(11, 4), appearance: { lift: 18 }, fadeIn: 70 };
 	const stack = { ...defaultAnimation(11, 1), additional: [lift] };
 	applyAnimation(scope, 11, stack);
 	updateAnimation(scope, 11, { ...lift, intensity: 2 });
@@ -272,8 +294,7 @@ it('edits only the animation even when its effect is disabled or keyframed', () 
 	expect(history.redo()).toBe(true);
 	expect(getAnimation(scope, 4)?.intensity).toBe(2);
 	const wbw = defaultAnimation(11, 2);
-	applyAnimation(scope, 11, wbw);
-	styles.setStyle('wbw-show-current-word-only', true);
+	applyAnimation(scope, 11, { ...wbw, additional: [defaultAnimation(11, 13)] });
 	const clips = scope.project.content.timeline
 		.getRecitationTrack()
 		.clips.slice(0, 2)
@@ -281,7 +302,7 @@ it('edits only the animation even when its effect is disabled or keyframed', () 
 	updateAnimation({ ...scope, clips }, 11, { ...wbw, enabled: false });
 	updateAnimation({ ...scope, clips }, 11, { ...wbw, enabled: true });
 	for (const clip of clips) {
-		expect(styles.getEffectiveValue('wbw-show-current-word-only', clip)).toBe(true);
+		expect(getAnimation({ ...scope, clips: [clip] }, 11)?.additional?.[0].variant).toBe(13);
 		expect(styles.hasOverrideForAny([clip], 'wbw-enable')).toBe(false);
 	}
 });
@@ -393,4 +414,111 @@ it('bounds global requests at both compressed edges without shortening the oppos
 			).toBe(extent);
 		}
 	}
+});
+
+it('imports former word effects once, including clip overrides and preset settings', () => {
+	const values = {
+		'wbw-enable': true,
+		'enable-wbw-highlight': true,
+		'wbw-persist-color': true,
+		'wbw-color': '#f0d427',
+		'wbw-reveal-on-recitation': true,
+		'enable-wbw-line-background': true,
+		'wbw-line-background-height': 120,
+		'animation-11': JSON.stringify({ variant: 6, sync: 'word', fadeIn: 55 })
+	};
+	const data = {
+		styles: [
+			{
+				target: 'arabic',
+				values,
+				overrides: {
+					1: { 'wbw-enable': false, 'animation-11': '' },
+					2: { 'wbw-show-current-word-only': true, 'enable-wbw-highlight': false }
+				}
+			}
+		]
+	};
+	const [styles] = readStyles(data);
+	const base = parseAnimation(styles.getEffectiveValue('animation-11'))!;
+	expect(base.fadeIn).toBe(55);
+	expect(base.additional?.map((a) => a.variant)).toEqual([1, 9]);
+	expect(base.additional?.[0].appearance?.color).toBe('#f0d427');
+	expect(styles.getEffectiveValue('animation-11', 1)).toBe('');
+	expect(
+		parseAnimation(styles.getEffectiveValue('animation-11', 2))?.additional?.map((a) => a.variant)
+	).toEqual([9, 13]);
+	expect(readStyles(data, true)[0].getEffectiveValue('animation-11')).toBe(JSON.stringify(base));
+	styles.setStyle('animation-11', '');
+	expect(readStyles(saveStyles([styles]))[0].getEffectiveValue('animation-11')).toBe('');
+});
+
+it('keeps individual formatting independent from word timing, locking, clearing animations and undo', () => {
+	const scope = target();
+	const { project } = scope;
+	const track = project.content.timeline.getRecitationTrack();
+	const clip = track.clips.find((c) =>
+		wordParts(project, c, 'arabic').some((p) => p.words.length >= 2)
+	)!;
+	const keys = [0, 1].map((i) => JSON.stringify([clip.id, 'arabic', '', i]));
+	const editor = wordEditor(project);
+	editor.tool = 'brush';
+	const appearance = {
+		size: 130,
+		opacity: 65,
+		outlineWidth: 3,
+		outlineColor: '#102030',
+		shadowColor: '#2e4050',
+		backgroundOpacity: 45,
+		backgroundColor: '#123456'
+	};
+	editor.brush = { bold: true, italic: false, underline: true, color: '#123abc', appearance };
+	wordGesture(project, keys);
+	paintWords(project, [keys[1]], { appearance: { size: 160 } });
+	const second = readWord(project, keys[1]);
+	expect(second?.appearance).toEqual({ ...appearance, size: 160 });
+	expect(readWord(project, keys[0])?.appearance).toEqual(appearance);
+	const reopened = decodeProject(encodeProject(project));
+	expect(readWord(reopened, keys[1])).toEqual(second);
+	applyAnimation(scope, 11, defaultAnimation(11, 11));
+	applyAnimation(scope, 11);
+	expect(readWord(project, keys[1])).toEqual(second);
+	track.locked = true;
+	editor.tool = 'eraser';
+	wordGesture(project, keys);
+	expect(readWord(project, keys[1])).toEqual(second);
+	track.locked = false;
+	resetWords(project);
+	expect(readWord(project, keys[1])?.color).toBeNull();
+	getProjectSession(project).history.undo();
+	expect(readWord(project, keys[1])).toEqual(second);
+});
+it('toggles enabled brush styles once per word and keeps decoration settings together', () => {
+	const { project } = target();
+	const clip = project.content.timeline
+		.getRecitationTrack()
+		.clips.find((c) => wordParts(project, c, 'arabic').some((p) => p.words.length >= 2))!;
+	const keys = [0, 1].map((i) => JSON.stringify([clip.id, 'arabic', '', i]));
+	const editor = wordEditor(project);
+	editor.brushMode = 'toggle';
+	wordGesture(project, [keys[0]]);
+	const appearance = { outlineColor: '#123456', outlineWidth: 3, opacity: 0 };
+	editor.brush = { bold: true, italic: false, underline: false, color: '#123abc', appearance };
+	wordGesture(project, [...keys, keys[0]]);
+	expect(readWord(project, keys[0])).toMatchObject({ bold: true, color: '#123abc', appearance });
+	editor.brush.appearance = { outlineWidth: 7, opacity: 0 };
+	wordGesture(project, keys);
+	for (const key of keys) {
+		expect(readWord(project, key)).toMatchObject({ bold: false, color: null });
+		expect(readWord(project, key)?.appearance).toEqual({
+			outlineColor: '#123456',
+			outlineWidth: 3
+		});
+	}
+	getProjectSession(project).history.undo();
+	expect(readWord(project, keys[1])?.appearance).toEqual(appearance);
+	editor.brush.appearance = appearance;
+	wordGesture(project, keys);
+	expect(readWord(project, keys[0])?.appearance).toBeUndefined();
+	expect(readWord(project, keys[1])?.color).toBeNull();
 });

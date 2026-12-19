@@ -126,7 +126,8 @@ test('keeps the translation workspace and zoom while switching panels and rotati
 		const workspace = editor.container.querySelector<HTMLElement>('#translations-workspace')!;
 		await editor.getByRole('button', { name: 'Zoom in' }).click();
 		expect(getComputedStyle(workspace).getPropertyValue('--reading-scale').trim()).toBe('1.125');
-		await editor.getByRole('button', { name: 'Word Styles', exact: true }).click();
+		expect(editor.container.querySelector('[aria-label="Word Styles"]')).toBeNull();
+		await editor.getByRole('button', { name: 'Translations', exact: true }).click();
 		expect(editor.container.querySelectorAll('.drawer')).toHaveLength(1);
 		await page.viewport(844, 390);
 		await expect

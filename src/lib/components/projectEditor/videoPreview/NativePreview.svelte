@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { invoke } from '@tauri-apps/api/core';
 	import { fade } from 'svelte/transition';
@@ -140,7 +141,8 @@
 				startTime: globalState.getExportState.videoStartTime,
 				endTime: globalState.getExportState.videoEndTime
 			},
-			effectPreview.value
+			effectPreview.value,
+			wordEditor(globalState.currentProject!).active
 		);
 		// Pendant le geste, le texte saisi suit le pointeur et les autres restent en place.
 		if (previewDrag?.offsets) {

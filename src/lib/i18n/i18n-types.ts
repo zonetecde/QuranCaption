@@ -12600,6 +12600,30 @@ type RootTranslation = {
 			 */
 			f11v7: string;
 			/**
+			 * W​o​r​d​ ​B​a​c​k​g​r​o​u​n​d
+			 */
+			f11v8: string;
+			/**
+			 * R​e​a​d​i​n​g​ ​B​a​r
+			 */
+			f11v9: string;
+			/**
+			 * W​o​r​d​ ​O​p​a​c​i​t​y
+			 */
+			f11v10: string;
+			/**
+			 * R​e​v​e​a​l​ ​W​o​r​d​ ​S​t​y​l​e​s
+			 */
+			f11v11: string;
+			/**
+			 * C​u​r​r​e​n​t​ ​W​o​r​d​ ​C​S​S
+			 */
+			f11v12: string;
+			/**
+			 * C​u​r​r​e​n​t​ ​W​o​r​d​ ​O​n​l​y
+			 */
+			f11v13: string;
+			/**
 			 * C​r​o​s​s​i​n​g
 			 */
 			mix0: string;
@@ -13033,6 +13057,224 @@ type RootTranslation = {
 			 * E​n​a​b​l​e​d
 			 */
 			enabled: string;
+		};
+		wordStyles: {
+			/**
+			 * W​o​r​d​ ​s​t​y​l​e​s
+			 */
+			title: string;
+			/**
+			 * S​e​l​e​c​t
+			 */
+			select: string;
+			/**
+			 * B​r​u​s​h
+			 */
+			brush: string;
+			/**
+			 * E​r​a​s​e​r
+			 */
+			eraser: string;
+			/**
+			 * V​i​d​e​o
+			 */
+			video: string;
+			/**
+			 * L​i​s​t
+			 */
+			list: string;
+			/**
+			 * C​l​i​c​k​ ​o​r​ ​d​r​a​g​ ​o​v​e​r​ ​w​o​r​d​s​.​ ​C​t​r​l​ ​+​ ​c​l​i​c​k​ ​a​d​d​s​ ​t​o​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​.
+			 */
+			hint: string;
+			/**
+			 * W​i​t​h​ ​B​r​u​s​h​,​ ​c​h​o​o​s​e​ ​s​t​y​l​e​s​ ​i​n​ ​t​h​e​ ​i​n​s​p​e​c​t​o​r​,​ ​t​h​e​n​ ​c​l​i​c​k​ ​w​o​r​d​s​ ​i​n​ ​t​h​e​ ​v​i​d​e​o​ ​p​r​e​v​i​e​w​.
+			 */
+			brushHint: string;
+			/**
+			 * U​s​e​ ​S​e​l​e​c​t​ ​t​o​ ​e​d​i​t​ ​s​e​v​e​r​a​l​ ​w​o​r​d​s​ ​t​o​g​e​t​h​e​r​ ​a​n​d​ ​E​r​a​s​e​r​ ​t​o​ ​c​l​e​a​r​ ​t​h​e​i​r​ ​s​t​y​l​e​s​.
+			 */
+			toolsHint: string;
+			/**
+			 * S​w​i​t​c​h​ ​f​r​o​m​ ​V​i​d​e​o​ ​t​o​ ​L​i​s​t​ ​t​o​ ​b​r​o​w​s​e​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​o​u​t​ ​m​o​v​i​n​g​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+			 */
+			viewsHint: string;
+			/**
+			 * T​o​g​g​l​e​ ​s​t​y​l​e​s
+			 */
+			toggle: string;
+			/**
+			 * R​e​p​l​a​c​e​ ​s​t​y​l​e​s
+			 */
+			replace: string;
+			/**
+			 * C​l​i​c​k​ ​a​g​a​i​n​ ​t​o​ ​r​e​m​o​v​e​ ​a​ ​m​a​t​c​h​i​n​g​ ​s​t​y​l​e​.​ ​U​n​c​h​e​c​k​e​d​ ​s​t​y​l​e​s​ ​s​t​a​y​ ​a​s​ ​t​h​e​y​ ​a​r​e​.
+			 */
+			toggleHelp: string;
+			/**
+			 * A​p​p​l​y​ ​o​n​l​y​ ​t​h​e​ ​c​h​e​c​k​e​d​ ​s​t​y​l​e​s​ ​a​n​d​ ​r​e​m​o​v​e​ ​a​l​l​ ​o​t​h​e​r​s​.
+			 */
+			replaceHelp: string;
+			/**
+			 * C​o​p​y​ ​t​o​ ​b​r​u​s​h
+			 */
+			pick: string;
+			/**
+			 * M​o​v​e​ ​t​o​o​l​s​ ​t​o​ ​t​h​e​ ​t​o​p
+			 */
+			moveUp: string;
+			/**
+			 * M​o​v​e​ ​t​o​o​l​s​ ​t​o​ ​t​h​e​ ​b​o​t​t​o​m
+			 */
+			moveDown: string;
+			/**
+			 * C​l​e​a​r​ ​s​e​l​e​c​t​i​o​n
+			 */
+			clear: string;
+			/**
+			 * U​n​s​e​t​ ​a​l​l
+			 */
+			reset: string;
+			/**
+			 * C​o​l​o​r
+			 */
+			color: string;
+			/**
+			 * B​o​l​d
+			 */
+			bold: string;
+			/**
+			 * I​t​a​l​i​c
+			 */
+			italic: string;
+			/**
+			 * U​n​d​e​r​l​i​n​e
+			 */
+			underline: string;
+			/**
+			 * B​r​e​a​k​ ​a​f​t​e​r​ ​w​o​r​d
+			 */
+			lineBreak: string;
+			/**
+			 * S​i​z​e​ ​(​%​)
+			 */
+			size: string;
+			/**
+			 * O​p​a​c​i​t​y​ ​(​%​)
+			 */
+			opacity: string;
+			/**
+			 * B​a​c​k​g​r​o​u​n​d
+			 */
+			backgroundColor: string;
+			/**
+			 * B​a​c​k​g​r​o​u​n​d​ ​o​p​a​c​i​t​y​ ​(​%​)
+			 */
+			backgroundOpacity: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​p​a​d​d​i​n​g
+			 */
+			paddingX: string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​p​a​d​d​i​n​g
+			 */
+			paddingY: string;
+			/**
+			 * C​o​r​n​e​r​ ​r​a​d​i​u​s
+			 */
+			radius: string;
+			/**
+			 * O​u​t​l​i​n​e
+			 */
+			outlineColor: string;
+			/**
+			 * W​i​d​t​h
+			 */
+			outlineWidth: string;
+			/**
+			 * O​u​t​l​i​n​e​ ​o​p​a​c​i​t​y​ ​(​%​)
+			 */
+			outlineOpacity: string;
+			/**
+			 * G​l​o​w
+			 */
+			glow: string;
+			/**
+			 * G​l​o​w​ ​r​a​d​i​u​s
+			 */
+			glowRadius: string;
+			/**
+			 * G​l​o​w​ ​s​t​r​e​n​g​t​h​ ​(​%​)
+			 */
+			glowIntensity: string;
+			/**
+			 * S​h​a​d​o​w
+			 */
+			shadowColor: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​o​f​f​s​e​t
+			 */
+			shadowX: string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​o​f​f​s​e​t
+			 */
+			shadowY: string;
+			/**
+			 * B​l​u​r
+			 */
+			shadowBlur: string;
+			/**
+			 * S​h​a​d​o​w​ ​o​p​a​c​i​t​y​ ​(​%​)
+			 */
+			shadowOpacity: string;
+			/**
+			 * U​n​d​e​r​l​i​n​e​ ​c​o​l​o​r
+			 */
+			underlineColor: string;
+			/**
+			 * T​h​i​c​k​n​e​s​s
+			 */
+			thickness: string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​p​o​s​i​t​i​o​n
+			 */
+			offset: string;
+			/**
+			 * K​e​e​p​ ​o​n​ ​p​a​s​t​ ​w​o​r​d​s
+			 */
+			keep: string;
+			/**
+			 * F​u​l​l​ ​w​i​d​t​h​ ​i​m​m​e​d​i​a​t​e​l​y
+			 */
+			instant: string;
+			/**
+			 * A​l​w​a​y​s​ ​s​h​o​w​ ​v​e​r​s​e​ ​n​u​m​b​e​r
+			 */
+			verse: string;
+			/**
+			 * T​i​n​t​ ​t​e​x​t​ ​t​o​o
+			 */
+			tint: string;
+			/**
+			 * S​t​a​r​t​ ​f​a​d​e​-​o​u​t​ ​a​f​t​e​r​ ​t​h​e​ ​w​o​r​d
+			 */
+			tail: string;
+			/**
+			 * L​i​f​t​ ​d​i​s​t​a​n​c​e
+			 */
+			lift: string;
+			/**
+			 * C​u​r​r​e​n​t​ ​w​o​r​d​ ​C​S​S
+			 */
+			css: string;
+			/**
+			 * C​h​o​o​s​e​ ​w​o​r​d​s​ ​i​n​ ​S​t​y​l​e​ ​t​o​ ​r​e​v​e​a​l​ ​t​h​e​i​r​ ​f​o​r​m​a​t​t​i​n​g​.
+			 */
+			manual: string;
+			/**
+			 * S​h​o​w​ ​m​o​r​e
+			 */
+			more: string;
 		};
 		studio: {
 			/**
@@ -27464,6 +27706,30 @@ export type TranslationFunctions = {
 			 */
 			f11v7: () => LocalizedString;
 			/**
+			 * Word Background
+			 */
+			f11v8: () => LocalizedString;
+			/**
+			 * Reading Bar
+			 */
+			f11v9: () => LocalizedString;
+			/**
+			 * Word Opacity
+			 */
+			f11v10: () => LocalizedString;
+			/**
+			 * Reveal Word Styles
+			 */
+			f11v11: () => LocalizedString;
+			/**
+			 * Current Word CSS
+			 */
+			f11v12: () => LocalizedString;
+			/**
+			 * Current Word Only
+			 */
+			f11v13: () => LocalizedString;
+			/**
 			 * Crossing
 			 */
 			mix0: () => LocalizedString;
@@ -27897,6 +28163,224 @@ export type TranslationFunctions = {
 			 * Enabled
 			 */
 			enabled: () => LocalizedString;
+		};
+		wordStyles: {
+			/**
+			 * Word styles
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Select
+			 */
+			select: () => LocalizedString;
+			/**
+			 * Brush
+			 */
+			brush: () => LocalizedString;
+			/**
+			 * Eraser
+			 */
+			eraser: () => LocalizedString;
+			/**
+			 * Video
+			 */
+			video: () => LocalizedString;
+			/**
+			 * List
+			 */
+			list: () => LocalizedString;
+			/**
+			 * Click or drag over words. Ctrl + click adds to the selection.
+			 */
+			hint: () => LocalizedString;
+			/**
+			 * With Brush, choose styles in the inspector, then click words in the video preview.
+			 */
+			brushHint: () => LocalizedString;
+			/**
+			 * Use Select to edit several words together and Eraser to clear their styles.
+			 */
+			toolsHint: () => LocalizedString;
+			/**
+			 * Switch from Video to List to browse subtitles without moving the playhead.
+			 */
+			viewsHint: () => LocalizedString;
+			/**
+			 * Toggle styles
+			 */
+			toggle: () => LocalizedString;
+			/**
+			 * Replace styles
+			 */
+			replace: () => LocalizedString;
+			/**
+			 * Click again to remove a matching style. Unchecked styles stay as they are.
+			 */
+			toggleHelp: () => LocalizedString;
+			/**
+			 * Apply only the checked styles and remove all others.
+			 */
+			replaceHelp: () => LocalizedString;
+			/**
+			 * Copy to brush
+			 */
+			pick: () => LocalizedString;
+			/**
+			 * Move tools to the top
+			 */
+			moveUp: () => LocalizedString;
+			/**
+			 * Move tools to the bottom
+			 */
+			moveDown: () => LocalizedString;
+			/**
+			 * Clear selection
+			 */
+			clear: () => LocalizedString;
+			/**
+			 * Unset all
+			 */
+			reset: () => LocalizedString;
+			/**
+			 * Color
+			 */
+			color: () => LocalizedString;
+			/**
+			 * Bold
+			 */
+			bold: () => LocalizedString;
+			/**
+			 * Italic
+			 */
+			italic: () => LocalizedString;
+			/**
+			 * Underline
+			 */
+			underline: () => LocalizedString;
+			/**
+			 * Break after word
+			 */
+			lineBreak: () => LocalizedString;
+			/**
+			 * Size (%)
+			 */
+			size: () => LocalizedString;
+			/**
+			 * Opacity (%)
+			 */
+			opacity: () => LocalizedString;
+			/**
+			 * Background
+			 */
+			backgroundColor: () => LocalizedString;
+			/**
+			 * Background opacity (%)
+			 */
+			backgroundOpacity: () => LocalizedString;
+			/**
+			 * Horizontal padding
+			 */
+			paddingX: () => LocalizedString;
+			/**
+			 * Vertical padding
+			 */
+			paddingY: () => LocalizedString;
+			/**
+			 * Corner radius
+			 */
+			radius: () => LocalizedString;
+			/**
+			 * Outline
+			 */
+			outlineColor: () => LocalizedString;
+			/**
+			 * Width
+			 */
+			outlineWidth: () => LocalizedString;
+			/**
+			 * Outline opacity (%)
+			 */
+			outlineOpacity: () => LocalizedString;
+			/**
+			 * Glow
+			 */
+			glow: () => LocalizedString;
+			/**
+			 * Glow radius
+			 */
+			glowRadius: () => LocalizedString;
+			/**
+			 * Glow strength (%)
+			 */
+			glowIntensity: () => LocalizedString;
+			/**
+			 * Shadow
+			 */
+			shadowColor: () => LocalizedString;
+			/**
+			 * Horizontal offset
+			 */
+			shadowX: () => LocalizedString;
+			/**
+			 * Vertical offset
+			 */
+			shadowY: () => LocalizedString;
+			/**
+			 * Blur
+			 */
+			shadowBlur: () => LocalizedString;
+			/**
+			 * Shadow opacity (%)
+			 */
+			shadowOpacity: () => LocalizedString;
+			/**
+			 * Underline color
+			 */
+			underlineColor: () => LocalizedString;
+			/**
+			 * Thickness
+			 */
+			thickness: () => LocalizedString;
+			/**
+			 * Vertical position
+			 */
+			offset: () => LocalizedString;
+			/**
+			 * Keep on past words
+			 */
+			keep: () => LocalizedString;
+			/**
+			 * Full width immediately
+			 */
+			instant: () => LocalizedString;
+			/**
+			 * Always show verse number
+			 */
+			verse: () => LocalizedString;
+			/**
+			 * Tint text too
+			 */
+			tint: () => LocalizedString;
+			/**
+			 * Start fade-out after the word
+			 */
+			tail: () => LocalizedString;
+			/**
+			 * Lift distance
+			 */
+			lift: () => LocalizedString;
+			/**
+			 * Current word CSS
+			 */
+			css: () => LocalizedString;
+			/**
+			 * Choose words in Style to reveal their formatting.
+			 */
+			manual: () => LocalizedString;
+			/**
+			 * Show more
+			 */
+			more: () => LocalizedString;
 		};
 		studio: {
 			/**

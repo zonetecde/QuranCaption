@@ -1,4 +1,5 @@
 <script lang="ts">
+	import WordAppearance from '../styleEditor/WordAppearance.svelte';
 	import { tick } from 'svelte';
 	import { effectResults } from '../styleEditor/styleDependencies';
 	import type { StyleName } from '$lib/classes/styles';
@@ -303,7 +304,20 @@
 					>{/if}
 				{#key selected.id}
 					{#if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
-					{#if animationGroups[family]}
+					{#if family === 11 && animation}
+						<details open class="border-t border-color">
+							<summary class="py-3 cursor-pointer font-semibold">{$studio.appearance()}</summary>
+							<WordAppearance
+								variant={animation.variant}
+								look={animation.appearance}
+								change={(patch) =>
+									updateAnimation(scope, family, {
+										...animation,
+										appearance: { ...animation.appearance, ...patch }
+									})}
+							/>
+						</details>
+					{:else if family !== 11 && animationGroups[family]}
 						{@const group = animationGroups[family]}
 						{@const toggle = property(scope, group.toggle)}
 						{#if toggle}

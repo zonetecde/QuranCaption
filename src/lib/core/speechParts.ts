@@ -10,6 +10,7 @@ export type TranslationInlineStyleRun = {
 	lineBreak?: boolean;
 	color?: string | null;
 	glow?: string | null;
+	appearance?: import('./wordAppearance').WordAppearance;
 };
 
 export type QuranTranscriptReference = {

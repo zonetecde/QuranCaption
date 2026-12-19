@@ -2,13 +2,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { StyleName } from '$lib/classes/styles';
 	import { property, type EffectGroup, type EffectScope } from '$lib/editor/styles/styleEffects';
-	import {
-		advancedEffects,
-		getWordByWordHintTarget,
-		isStyleInactive,
-		supportsEffectKey
-	} from './styleDependencies';
-	import WordTimingActions from '../subtitlesEditor/WordTimingActions.svelte';
+	import { advancedEffects, isStyleInactive } from './styleDependencies';
 	import StyleControl from './Style.svelte';
 
 	let {
@@ -24,9 +18,6 @@
 	} = $props();
 	const target = $derived(scope.styles?.target);
 	const advanced = $derived(advancedEffects(group));
-	const hint = $derived(
-		group.category === 'word-by-word-highlight' && getWordByWordHintTarget(scope)
-	);
 </script>
 
 {#snippet control(key: (typeof group.keys)[number])}
@@ -34,44 +25,22 @@
 	{@const inactive =
 		disabled ||
 		(!!scope.styles &&
-			isStyleInactive(
-				target!,
-				group.category,
-				key,
-				(id) =>
-					(scope.clips.length ? scope.clips : [undefined]).map((clip) =>
-						scope.styles!.getEffectiveValue(id as typeof key, clip)
-					),
-				false
+			isStyleInactive(target!, group.category, key, (id) =>
+				(scope.clips.length ? scope.clips : [undefined]).map((clip) =>
+					scope.styles!.getEffectiveValue(id as typeof key, clip)
+				)
 			))}
-	{#if style && supportsEffectKey(scope.layer, key) && (key === focus || !inactive)}
+	{#if style && (key === focus || !inactive)}
 		<div data-effect-property={key} class:focused={key === focus} inert={inactive}>
 			<StyleControl
 				{style}
 				{target}
 				showControl
-				disabled={inactive ||
-					(['wbw-line-background-height', 'wbw-line-background-position'].includes(key) &&
-						!!scope.styles?.getEffectiveValue('line-background-enable', scope.clips[0]))}
+				disabled={inactive}
 				applyValueSimple={(v) => (style.value = v)}
 			/>
 		</div>{/if}
 {/snippet}
-{#if hint}
-	<p class="text-xs text-secondary pb-2">
-		{#if hint === 'arabic'}
-			{$LL.style.wbwMissingInfo()}
-			{#if scope.project.kind === 'recitation'}
-				<WordTimingActions
-					inline
-					disabled={scope.project.content.timeline.getRecitationTrack().locked}
-				/>
-			{/if}
-		{:else}
-			{$LL.style.translationWbwMissingMappingInfo()}
-		{/if}
-	</p>
-{/if}
 <div class="style-control-list">
 	{#each group.keys as key (key)}{#if key !== group.toggle && !advanced.includes(key)}{@render control(
 				key

@@ -1,3 +1,6 @@
+import { wordEditor, readWord } from '$lib/editor/styles/wordStyles.svelte';
+import WordTools from '$lib/components/projectEditor/tabs/styleEditor/WordTools.svelte';
+import { userEvent } from '@vitest/browser/context';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { tick } from 'svelte';
@@ -141,3 +144,50 @@ test.each(['recitation', 'speech'] as const)(
 		);
 	}
 );
+
+test('paints the transformed word from the presented frame without seeking or dragging its layer', async () => {
+	const content = await ProjectContent.getDefaultProjectContent('recitation');
+	const clip = new PredefinedSubtitleClip(0, 1000, 'Other', 'سلام عليكم');
+	content.timeline.getSubtitleTrack().clips = [clip];
+	const project = new Project(new ProjectDetail('Words', ''), content);
+	globalState.currentProject = project;
+	const key = JSON.stringify([clip.id, 'arabic', '', 1]);
+	const frame = {
+		sampleUs: 250000,
+		pauseAt: vi.fn(),
+		setPreviewDrag: vi.fn(),
+		...projectGeometry(
+			{
+				width: 500,
+				height: 500,
+				layers: [],
+				words: [[key, [10, 20, 60, 30], [0, 1, -1, 0, 180, 90]]]
+			},
+			{ rect: [0, 0, 500, 500], clip: [0, 0, 500, 500], size: [500, 500] },
+			1
+		)
+	};
+	render(WordTools);
+	const editor = wordEditor(project);
+	expect(editor.tool).toBe('brush');
+	editor.tool = 'select';
+	const view = render(PreviewInteractions, {
+		target: document.body.appendChild(document.createElement('div')),
+		context: new Map([[previewGeometryKey, () => frame]])
+	});
+	await tick();
+	const button = view.container.querySelector<HTMLButtonElement>('.native-word')!;
+	expect(button.style.transform).toBe('matrix(0, 1, -1, 0, 160, 100)');
+	await userEvent.click(button);
+	expect(button.getAttribute('aria-pressed')).toBe('true');
+	await userEvent.click(button);
+	expect(button.getAttribute('aria-pressed')).toBe('false');
+	editor.tool = 'brush';
+	await userEvent.click(button);
+	await tick();
+	expect(readWord(project, key)?.color).toBe('#ff5252');
+	expect(frame.pauseAt).not.toHaveBeenCalled();
+	expect(frame.setPreviewDrag).not.toHaveBeenCalled();
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(readWord(project, key)?.color).toBeNull();
+});

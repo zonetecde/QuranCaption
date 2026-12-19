@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { wordEditor, wordGesture, wordsLocked } from '$lib/editor/styles/wordStyles.svelte';
 	import { chooseLayer, selectedLayer, runLayerAction } from './layers';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { getContext, onDestroy } from 'svelte';
@@ -31,6 +32,7 @@
 	const geometry = getContext<PreviewGeometry | undefined>(previewGeometryKey);
 	const frame = $derived(geometry?.());
 	const project = $derived(globalState.currentProject);
+	const editor = $derived(project && wordEditor(project));
 	const preview = $derived(project?.projectEditorState.videoPreview);
 	const subtitles = $derived(
 		new Set([
@@ -380,9 +382,11 @@
 		(!!hovered &&
 			!hovered.startsWith('track:') &&
 			!['overlay', 'overlay-svg', 'video-frame'].includes(hovered))}
-	onpointerdowncapture={down}
+	onpointerdowncapture={(e) => {
+		if (!editor?.active) down(e);
+	}}
 	onpointermove={(e) => {
-		if (!press && e.pointerType !== 'touch') {
+		if (!editor?.active && !press && e.pointerType !== 'touch') {
 			hovered = hit(e, true);
 		}
 	}}
@@ -394,10 +398,15 @@
 		if (suppressTouchClick && e.cancelable) e.preventDefault();
 	}}
 	ondblclick={(e) => {
+		if (editor?.active) return;
 		const id = hit(e);
 		if (id && frame) open(id);
 	}}
 	oncontextmenu={(e) => {
+		if (editor?.active) {
+			e.preventDefault();
+			return;
+		}
 		if (e instanceof PointerEvent && e.pointerType === 'touch') {
 			e.preventDefault();
 			return;
@@ -424,7 +433,26 @@
 				></div>{/if}
 		</div>
 	{/if}
-	{#if shown && focused}
+	{#if editor?.active && project && shown}
+		{#each shown.words as [key, [x, y, w, h], [a, b, c, d, e, f]]}
+			<button
+				type="button"
+				class="native-word"
+				data-word={key}
+				aria-label={$LL.editor.wordStyles() + ' ' + (JSON.parse(key)[3] + 1)}
+				aria-pressed={editor.selected.includes(key)}
+				disabled={wordsLocked(project, JSON.parse(key)[1])}
+				style:width={w + 'px'}
+				style:height={h + 'px'}
+				style:transform={'matrix(' +
+					[a, b, c, d, e + a * x + c * y, f + b * x + d * y].join(',') +
+					')'}
+				onclick={(event) => {
+					if (event.detail === 0) wordGesture(project!, [key], event.ctrlKey || event.metaKey);
+				}}
+			></button>
+		{/each}
+	{:else if shown && focused}
 		{#each shown.layers as layer (layer.id)}
 			{@const text =
 				subtitles.has(layer.id) ||
@@ -455,6 +483,25 @@
 </div>
 
 <style>
+	.native-word {
+		position: absolute;
+		top: 0;
+		left: 0;
+		transform-origin: 0 0;
+		cursor: crosshair;
+		touch-action: none;
+		border-radius: 5px;
+	}
+	.native-word:enabled:hover {
+		outline: 1px solid var(--accent-primary);
+	}
+	.native-word[aria-pressed='true'] {
+		outline: 3px solid var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
+	}
+	.native-word:disabled {
+		cursor: not-allowed;
+	}
 	#overlay {
 		touch-action: none;
 	}

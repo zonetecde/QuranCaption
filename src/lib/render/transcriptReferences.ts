@@ -11,14 +11,9 @@ import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 import type { Verse } from '$lib/classes/quran/Quran';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
 import {
-	buildTranslationInlineTextSegments,
-	getInlineStyleFlagsForWordIndex,
 	getTranslationWordCount,
-	toggleTranslationInlineStyleRuns,
-	type TranslationInlineStyleFlags,
 	type SpeechTranslation,
-	type TranslationInlineStyleRun,
-	type TranslationInlineTextSegment
+	type TranslationInlineStyleRun
 } from '$lib/classes/translations/Translation.svelte';
 import {
 	getCachedTranscriptVerse,
@@ -41,48 +36,6 @@ export type TranscriptReferenceRenderPart = {
 	quranReference?: QuranTranscriptReference;
 	extraCss: string;
 };
-
-/**
- * Applique une sélection de l'éditeur aux indices locaux de chaque portion traversée.
- * @param {TranscriptReferenceRenderPart[]} rendered Portions affichées dans l'ordre de sélection.
- * @param {number} start Premier mot inclus.
- * @param {number} end Dernier mot inclus.
- * @param {TranslationInlineStyleFlags} flags Styles à basculer.
- * @param {(id: string, runs: TranslationInlineStyleRun[]) => void} setRuns Écriture dans l'historique de l'éditeur.
- * @returns {void} Met à jour les seules portions sélectionnées.
- */
-export function toggleSpeechInlineStyles(
-	rendered: TranscriptReferenceRenderPart[],
-	start: number,
-	end: number,
-	flags: TranslationInlineStyleFlags,
-	setRuns: (id: string, runs: TranslationInlineStyleRun[]) => void
-): void {
-	let offset = 0;
-	for (const { id, styleUnitCount, inlineStyleRuns } of rendered) {
-		const first = Math.max(0, Math.min(start, end) - offset);
-		const last = Math.min(styleUnitCount - 1, Math.max(start, end) - offset);
-		if (first <= last)
-			setRuns(
-				id,
-				toggleTranslationInlineStyleRuns(inlineStyleRuns ?? [], styleUnitCount, first, last, flags)
-			);
-		offset += styleUnitCount;
-	}
-}
-
-/**
- * Applique les styles locaux en conservant une seule unité de sélection par passage Quran.
- * @param {TranscriptReferenceRenderPart} part Portion du texte source.
- * @returns {TranslationInlineTextSegment[]} Segments rendus avec leurs styles.
- */
-export function getTranscriptReferenceInlineStyledSegments(
-	part: TranscriptReferenceRenderPart
-): TranslationInlineTextSegment[] {
-	const runs = part.inlineStyleRuns ?? [];
-	if (part.isQuran) return [{ text: part.text, ...getInlineStyleFlagsForWordIndex(runs, 0) }];
-	return buildTranslationInlineTextSegments(part.text, runs);
-}
 
 /**
  * Retourne le texte et la police d'une plage Quran prête à afficher.

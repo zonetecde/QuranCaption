@@ -6,35 +6,22 @@
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import {
-		getInlineStyleCss,
-		getInlineStyleFlagsForWordIndex,
 		getTranslationTrimUnits,
-		tokenizeTranslationText,
-		type QuranTranslationSegment,
-		type TranslationInlineStyleFlags
+		type QuranTranslationSegment
 	} from '$lib/classes/translations/Translation.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { type QuranPart, referenceKey } from '$lib/core/speechParts';
-	import { translatedParts, toggleSpeechInlineStyles } from '$lib/render/transcriptReferences';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { onDestroy } from 'svelte';
 	import {
 		WbwTranslationService,
 		type WbwTranslationLanguageCode
 	} from '$lib/services/translations/WbwTranslationService';
-	import TranslationWordSelector from './TranslationWordSelector.svelte';
 
 	const project = globalState.currentProject!;
 	const { history } = getProjectSession(project);
 	onDestroy(finishQuranRangeDrag);
-
-	type StyledTranslationWord = {
-		text: string;
-		wordIndex: number;
-		flags: TranslationInlineStyleFlags;
-		style: string;
-	};
 
 	let {
 		edition,
@@ -50,12 +37,8 @@
 			project.content.timeline.translations[edition.name]?.locked === true
 	);
 	const copy = $derived($LL.translations);
-	const translationsEditorState = $derived(() => project.projectEditorState.translationsEditor);
 	const translation = $derived(() => subtitle.getTranslation(edition));
 	const direction = $derived(() => (edition.direction === 'rtl' ? 'rtl' : 'ltr'));
-	const rendered = $derived(
-		translatedParts(project.content.projectTranslation, subtitle, edition.name, translation())
-	);
 	const hasAnchors = $derived(subtitle.parts.some((part) => part.type !== 'text'));
 	const resolvedText = $derived(() =>
 		project.content.projectTranslation.resolveStructuredTranslationText(
@@ -372,55 +355,6 @@
 		});
 	}
 
-	/**
-	 * Retourne les mots stylables de la traduction finale résolue.
-	 * @returns {StyledTranslationWord[]} Liste de mots et leurs styles actuels.
-	 */
-	function getStyledWords(): StyledTranslationWord[] {
-		const words: StyledTranslationWord[] = [];
-		for (const part of rendered) {
-			for (const token of tokenizeTranslationText(part.text)) {
-				if (!token.isWord || token.wordIndex === null) continue;
-				const flags = getInlineStyleFlagsForWordIndex(part.inlineStyleRuns ?? [], token.wordIndex);
-				words.push({
-					text: token.text,
-					wordIndex: words.length,
-					flags,
-					style: getInlineStyleCss(flags)
-				});
-			}
-		}
-		return words;
-	}
-
-	/**
-	 * Applique les styles actifs du panneau droit sur une plage de mots résolus.
-	 * @param {number} start Index de début.
-	 * @param {number} end Index de fin.
-	 * @returns {void}
-	 */
-	function applyInlineStyles(start: number, end: number): void {
-		if (locked) return;
-		const flags: TranslationInlineStyleFlags = {
-			bold: translationsEditorState().inlineStyleBoldEnabled,
-			italic: translationsEditorState().inlineStyleItalicEnabled,
-			underline: translationsEditorState().inlineStyleUnderlineEnabled,
-			lineBreak: translationsEditorState().inlineStyleLineBreakEnabled,
-			color: translationsEditorState().inlineStyleColorEnabled
-				? translationsEditorState().inlineStyleColorValue
-				: null,
-			glow: translationsEditorState().inlineStyleGlowEnabled
-				? translationsEditorState().inlineStyleGlowColorValue
-				: null
-		};
-		history.track('style translation words', () => {
-			toggleSpeechInlineStyles(rendered, start, end, flags, (id, runs) => {
-				translation().parts[id].inlineStyleRuns = runs;
-			});
-		});
-		globalState.updateVideoPreviewUI();
-	}
-
 	$effect(() => {
 		for (const anchor of subtitle.parts) {
 			if (anchor.type !== 'quran') continue;
@@ -487,170 +421,22 @@
 		</div>
 	{/if}
 
-	{#if translationsEditorState().isInlineStyleMode}
-		<div class="mt-4 rounded-lg border border-color bg-secondary p-3">
-			<TranslationWordSelector
-				words={getStyledWords()}
-				direction={direction()}
-				onSelection={applyInlineStyles}
-			/>
-		</div>
-	{:else}
-		<div class="mt-4 space-y-3" dir={direction()}>
-			{#each subtitle.parts as anchor, anchorIndex (anchor.id)}
-				{#if anchor.type === 'text'}
-					{@const optional = hasAnchors && !anchor.text.trim()}
-					{@const label = getFreeTextLabel(anchorIndex, subtitle.parts.length - 1)}
-					{#if !optional || translation().textPart(anchor.id).text || optionalIds.includes(anchor.id)}
-						<div class="relative">
-							<label class="block">
-								<span
-									class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-thirdly"
-									>{label}</span
-								>
-								<textarea
-									readonly={locked}
-									value={translation().textPart(anchor.id).text ?? ''}
-									oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
-									title={desktopShortcuts
-										? shortcutTitle(
-												actionLabel('INSERT_BLESSING'),
-												globalState.settings?.shortcuts.EDITING.INSERT_BLESSING.keys
-											)
-										: undefined}
-									onkeydown={desktopShortcuts
-										? (event) =>
-												handleBlessingShortcut(event, (value) => updateText(anchor.id, value))
-										: undefined}
-									rows={hasAnchors ? 2 : 4}
-									class="w-full scroll-my-4 resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
-									placeholder={$LL.translations.enterTranslationHere()}
-								></textarea>
-							</label>
-							{#if optional}
-								<button
-									type="button"
-									class="absolute right-0 -top-1 rounded p-0.5 text-thirdly opacity-15 transition hover:bg-secondary hover:opacity-70"
-									aria-label={$LL.common.remove() + ' ' + label}
-									onclick={() => removeOptionalFreeText(anchor.id)}
-								>
-									<span class="material-icons text-sm">close</span>
-								</button>
-							{/if}
-						</div>
-					{:else}
-						<button
-							type="button"
-							class="mx-auto flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-thirdly opacity-30 transition hover:bg-secondary hover:opacity-100"
-							aria-label={$LL.translations.add() + ' ' + label}
-							onclick={() => (optionalIds = [...optionalIds, anchor.id])}
-						>
-							<span class="material-icons text-sm">add</span>{label}
-						</button>
-					{/if}
-				{:else if anchor.type === 'citation'}
-					<div class="rounded-xl border border-amber-500/35 bg-amber-500/8 p-3" dir={direction()}>
-						<div class="mb-2 flex items-center justify-between gap-3">
-							<div class="flex items-center gap-2">
-								<span class="material-icons-outlined text-amber-300">format_quote</span>
-								<div>
-									<p class="text-sm font-semibold text-primary">{copy.quotationBlock()}</p>
-								</div>
-							</div>
-						</div>
-						<textarea
-							readonly={locked}
-							value={translation().textPart(anchor.id).text ?? ''}
-							oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
-							title={desktopShortcuts
-								? shortcutTitle(
-										actionLabel('INSERT_BLESSING'),
-										globalState.settings?.shortcuts.EDITING.INSERT_BLESSING.keys
-									)
-								: undefined}
-							onkeydown={desktopShortcuts
-								? (event) => handleBlessingShortcut(event, (value) => updateText(anchor.id, value))
-								: undefined}
-							rows="3"
-							class="w-full scroll-my-4 resize-y rounded-lg border border-amber-500/25 bg-secondary px-3 py-2 text-sm text-primary"
-							placeholder={$LL.translations.enterTranslationHere()}
-						></textarea>
-					</div>
-				{:else}
-					{@const reference = anchor.reference}
-					{@const quranOriginal = getQuranOriginal(anchor)}
-					{@const units = getTranslationTrimUnits(quranOriginal)}
-					{@const settings = getQuranSettings(anchor)}
-					{@const quranWbwWords = getQuranWbwWords(anchor)}
-					{@const isFullVerse = reference?.startWord === null}
-					{@const lastUnitIndex = Math.max(0, units.length - 1)}
-					{@const hasCustomQuranRange =
-						settings.startUnitIndex > 0 || settings.endUnitIndex < lastUnitIndex}
-					{@const showQuranRangeSelector =
-						!isFullVerse || hasCustomQuranRange || expandedFullVerseAnchorIds.includes(anchor.id)}
-					<div
-						class="rounded-xl border border-emerald-500/35 bg-emerald-500/8 p-3"
-						dir={direction()}
-					>
-						<div class="flex flex-wrap items-center justify-between gap-3">
-							<div>
-								<p class="text-sm font-semibold text-primary">
-									{copy.quranPassage()}
-									{reference?.surah}:{reference?.verse}
-									{#if isFullVerse}
-										<span class="font-normal text-thirdly"> ({copy.fullVerse()})</span>
-									{:else}
-										<span class="ml-2 text-xs font-normal text-thirdly">
-											{copy.wordsRange({
-												start: reference?.startWord ?? 1,
-												end: reference?.endWord ?? 1
-											})}
-										</span>
-									{/if}
-								</p>
-								{#if !isFullVerse}
-									{#if quranWbwWords.length > 0}
-										<div
-											class="mt-0.5 flex max-w-xl flex-wrap items-center gap-x-1 text-[11px] text-thirdly opacity-65"
-											dir={WbwTranslationService.getLanguageDirection(getQuranWbwLanguageCode())}
-										>
-											<span class="material-icons-outlined text-xs! opacity-70">translate</span>
-											<span>{quranWbwWords.join(' · ')}</span>
-										</div>
-									{/if}
-								{/if}
-							</div>
-							<div class="flex items-center gap-3">
-								{#if isFullVerse && !showQuranRangeSelector}
-									<button
-										type="button"
-										class="flex items-center gap-1 text-xs text-thirdly opacity-55 transition hover:text-primary hover:opacity-100"
-										onclick={() => showFullVerseRangeSelector(anchor.id)}
-									>
-										<span class="material-icons text-sm">tune</span>
-										{copy.editQuranRange()}
-									</button>
-								{/if}
-								<label class="flex cursor-pointer items-center gap-2 text-xs text-secondary">
-									<input
-										type="checkbox"
-										checked={settings.isBruteForce}
-										disabled={locked}
-										onchange={(event) => setQuranManualMode(anchor, event.currentTarget.checked)}
-									/>
-									{copy.manualTranslation()}
-								</label>
-							</div>
-						</div>
-
-						{#if !quranOriginal && !settings.isBruteForce}
-							<p class="mt-3 text-sm text-thirdly">{copy.quranTranslationMissing()}</p>
-						{:else if settings.isBruteForce}
+	<div class="mt-4 space-y-3" dir={direction()}>
+		{#each subtitle.parts as anchor, anchorIndex (anchor.id)}
+			{#if anchor.type === 'text'}
+				{@const optional = hasAnchors && !anchor.text.trim()}
+				{@const label = getFreeTextLabel(anchorIndex, subtitle.parts.length - 1)}
+				{#if !optional || translation().textPart(anchor.id).text || optionalIds.includes(anchor.id)}
+					<div class="relative">
+						<label class="block">
+							<span
+								class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-thirdly"
+								>{label}</span
+							>
 							<textarea
 								readonly={locked}
-								aria-label={copy.manualTranslation()}
-								value={settings.manualText}
-								oninput={(event) => updateQuranManualText(anchor, event.currentTarget.value)}
+								value={translation().textPart(anchor.id).text ?? ''}
+								oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
 								title={desktopShortcuts
 									? shortcutTitle(
 											actionLabel('INSERT_BLESSING'),
@@ -659,79 +445,214 @@
 									: undefined}
 								onkeydown={desktopShortcuts
 									? (event) =>
-											handleBlessingShortcut(event, (value) => updateQuranManualText(anchor, value))
+											handleBlessingShortcut(event, (value) => updateText(anchor.id, value))
 									: undefined}
-								rows="3"
-								class="mt-3 w-full resize-y rounded-lg border border-emerald-500/25 bg-secondary px-3 py-2 text-sm text-primary"
+								rows={hasAnchors ? 2 : 4}
+								class="w-full scroll-my-4 resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
+								placeholder={$LL.translations.enterTranslationHere()}
 							></textarea>
-						{:else if isFullVerse && !showQuranRangeSelector}
-							<div class="mt-3 rounded-lg border border-emerald-400/35 bg-emerald-500/7 px-4 py-3">
-								<p class="whitespace-pre-line text-sm font-medium leading-relaxed text-primary">
-									{getSelectedQuranText(anchor)}
-								</p>
-							</div>
-						{:else}
-							<div class="mt-3 rounded-lg border border-color bg-secondary p-3">
-								<p class="mb-2 text-xs font-semibold text-thirdly">{copy.editQuranRange()}</p>
-								<div
-									class="flex select-none flex-wrap items-center gap-y-1"
-									role="presentation"
-									onpointerup={finishQuranRangeDrag}
-								>
-									{#each units as unit, unitIndex (`${anchor.id}-${unitIndex}-${unit.text}`)}
-										{@const isSelected =
-											settings.startUnitIndex <= unitIndex && unitIndex <= settings.endUnitIndex}
-										{@const isFirstSelected = isSelected && unitIndex === settings.startUnitIndex}
-										{@const isLastSelected = isSelected && unitIndex === settings.endUnitIndex}
-										{@const isSingleSelected =
-											isSelected && settings.startUnitIndex === settings.endUnitIndex}
-										{@const selectedEdgeClass =
-											direction() === 'rtl'
-												? isLastSelected
-													? 'translation-word-last-selected'
-													: isFirstSelected
-														? 'translation-word-first-selected'
-														: 'translation-word-middle-selected'
-												: isLastSelected
-													? 'translation-word-first-selected'
-													: isFirstSelected
-														? 'translation-word-last-selected'
-														: 'translation-word-middle-selected'}
-										<button
-											type="button"
-											class="translation-word max-sm:min-h-10 touch-none cursor-pointer border-2 border-transparent px-1 py-1 text-sm transition-all duration-200 {isSelected
-												? `translation-word-selected text-[var(--text-on-selected-word)] ${
-														isSingleSelected
-															? 'translation-word-first-selected translation-word-last-selected'
-															: selectedEdgeClass
-													}`
-												: 'translation-word-not-selected rounded-md text-secondary'}"
-											onpointerdown={(event) => beginQuranRangeDrag(anchor, unitIndex, event)}
-											onpointerenter={(event) => {
-												if (event.isPrimary) extendQuranRangeDrag(anchor, unitIndex);
-											}}
-											onkeydown={(event) => {
-												if (event.key === 'Enter' || event.key === ' ') {
-													event.preventDefault();
-													selectSingleQuranUnit(anchor, unitIndex);
-												}
-											}}
-											ondragstart={(event) => event.preventDefault()}
-										>
-											{unit.text}
-										</button>
-									{/each}
-								</div>
-								<p class="mt-3 whitespace-pre-line text-sm font-medium text-primary">
-									{getSelectedQuranText(anchor)}
-								</p>
-							</div>
+						</label>
+						{#if optional}
+							<button
+								type="button"
+								class="absolute right-0 -top-1 rounded p-0.5 text-thirdly opacity-15 transition hover:bg-secondary hover:opacity-70"
+								aria-label={$LL.common.remove() + ' ' + label}
+								onclick={() => removeOptionalFreeText(anchor.id)}
+							>
+								<span class="material-icons text-sm">close</span>
+							</button>
 						{/if}
 					</div>
+				{:else}
+					<button
+						type="button"
+						class="mx-auto flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-thirdly opacity-30 transition hover:bg-secondary hover:opacity-100"
+						aria-label={$LL.translations.add() + ' ' + label}
+						onclick={() => (optionalIds = [...optionalIds, anchor.id])}
+					>
+						<span class="material-icons text-sm">add</span>{label}
+					</button>
 				{/if}
-			{/each}
-		</div>
-	{/if}
+			{:else if anchor.type === 'citation'}
+				<div class="rounded-xl border border-amber-500/35 bg-amber-500/8 p-3" dir={direction()}>
+					<div class="mb-2 flex items-center justify-between gap-3">
+						<div class="flex items-center gap-2">
+							<span class="material-icons-outlined text-amber-300">format_quote</span>
+							<div>
+								<p class="text-sm font-semibold text-primary">{copy.quotationBlock()}</p>
+							</div>
+						</div>
+					</div>
+					<textarea
+						readonly={locked}
+						value={translation().textPart(anchor.id).text ?? ''}
+						oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
+						title={desktopShortcuts
+							? shortcutTitle(
+									actionLabel('INSERT_BLESSING'),
+									globalState.settings?.shortcuts.EDITING.INSERT_BLESSING.keys
+								)
+							: undefined}
+						onkeydown={desktopShortcuts
+							? (event) => handleBlessingShortcut(event, (value) => updateText(anchor.id, value))
+							: undefined}
+						rows="3"
+						class="w-full scroll-my-4 resize-y rounded-lg border border-amber-500/25 bg-secondary px-3 py-2 text-sm text-primary"
+						placeholder={$LL.translations.enterTranslationHere()}
+					></textarea>
+				</div>
+			{:else}
+				{@const reference = anchor.reference}
+				{@const quranOriginal = getQuranOriginal(anchor)}
+				{@const units = getTranslationTrimUnits(quranOriginal)}
+				{@const settings = getQuranSettings(anchor)}
+				{@const quranWbwWords = getQuranWbwWords(anchor)}
+				{@const isFullVerse = reference?.startWord === null}
+				{@const lastUnitIndex = Math.max(0, units.length - 1)}
+				{@const hasCustomQuranRange =
+					settings.startUnitIndex > 0 || settings.endUnitIndex < lastUnitIndex}
+				{@const showQuranRangeSelector =
+					!isFullVerse || hasCustomQuranRange || expandedFullVerseAnchorIds.includes(anchor.id)}
+				<div class="rounded-xl border border-emerald-500/35 bg-emerald-500/8 p-3" dir={direction()}>
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<div>
+							<p class="text-sm font-semibold text-primary">
+								{copy.quranPassage()}
+								{reference?.surah}:{reference?.verse}
+								{#if isFullVerse}
+									<span class="font-normal text-thirdly"> ({copy.fullVerse()})</span>
+								{:else}
+									<span class="ml-2 text-xs font-normal text-thirdly">
+										{copy.wordsRange({
+											start: reference?.startWord ?? 1,
+											end: reference?.endWord ?? 1
+										})}
+									</span>
+								{/if}
+							</p>
+							{#if !isFullVerse}
+								{#if quranWbwWords.length > 0}
+									<div
+										class="mt-0.5 flex max-w-xl flex-wrap items-center gap-x-1 text-[11px] text-thirdly opacity-65"
+										dir={WbwTranslationService.getLanguageDirection(getQuranWbwLanguageCode())}
+									>
+										<span class="material-icons-outlined text-xs! opacity-70">translate</span>
+										<span>{quranWbwWords.join(' · ')}</span>
+									</div>
+								{/if}
+							{/if}
+						</div>
+						<div class="flex items-center gap-3">
+							{#if isFullVerse && !showQuranRangeSelector}
+								<button
+									type="button"
+									class="flex items-center gap-1 text-xs text-thirdly opacity-55 transition hover:text-primary hover:opacity-100"
+									onclick={() => showFullVerseRangeSelector(anchor.id)}
+								>
+									<span class="material-icons text-sm">tune</span>
+									{copy.editQuranRange()}
+								</button>
+							{/if}
+							<label class="flex cursor-pointer items-center gap-2 text-xs text-secondary">
+								<input
+									type="checkbox"
+									checked={settings.isBruteForce}
+									disabled={locked}
+									onchange={(event) => setQuranManualMode(anchor, event.currentTarget.checked)}
+								/>
+								{copy.manualTranslation()}
+							</label>
+						</div>
+					</div>
+
+					{#if !quranOriginal && !settings.isBruteForce}
+						<p class="mt-3 text-sm text-thirdly">{copy.quranTranslationMissing()}</p>
+					{:else if settings.isBruteForce}
+						<textarea
+							readonly={locked}
+							aria-label={copy.manualTranslation()}
+							value={settings.manualText}
+							oninput={(event) => updateQuranManualText(anchor, event.currentTarget.value)}
+							title={desktopShortcuts
+								? shortcutTitle(
+										actionLabel('INSERT_BLESSING'),
+										globalState.settings?.shortcuts.EDITING.INSERT_BLESSING.keys
+									)
+								: undefined}
+							onkeydown={desktopShortcuts
+								? (event) =>
+										handleBlessingShortcut(event, (value) => updateQuranManualText(anchor, value))
+								: undefined}
+							rows="3"
+							class="mt-3 w-full resize-y rounded-lg border border-emerald-500/25 bg-secondary px-3 py-2 text-sm text-primary"
+						></textarea>
+					{:else if isFullVerse && !showQuranRangeSelector}
+						<div class="mt-3 rounded-lg border border-emerald-400/35 bg-emerald-500/7 px-4 py-3">
+							<p class="whitespace-pre-line text-sm font-medium leading-relaxed text-primary">
+								{getSelectedQuranText(anchor)}
+							</p>
+						</div>
+					{:else}
+						<div class="mt-3 rounded-lg border border-color bg-secondary p-3">
+							<p class="mb-2 text-xs font-semibold text-thirdly">{copy.editQuranRange()}</p>
+							<div
+								class="flex select-none flex-wrap items-center gap-y-1"
+								role="presentation"
+								onpointerup={finishQuranRangeDrag}
+							>
+								{#each units as unit, unitIndex (`${anchor.id}-${unitIndex}-${unit.text}`)}
+									{@const isSelected =
+										settings.startUnitIndex <= unitIndex && unitIndex <= settings.endUnitIndex}
+									{@const isFirstSelected = isSelected && unitIndex === settings.startUnitIndex}
+									{@const isLastSelected = isSelected && unitIndex === settings.endUnitIndex}
+									{@const isSingleSelected =
+										isSelected && settings.startUnitIndex === settings.endUnitIndex}
+									{@const selectedEdgeClass =
+										direction() === 'rtl'
+											? isLastSelected
+												? 'translation-word-last-selected'
+												: isFirstSelected
+													? 'translation-word-first-selected'
+													: 'translation-word-middle-selected'
+											: isLastSelected
+												? 'translation-word-first-selected'
+												: isFirstSelected
+													? 'translation-word-last-selected'
+													: 'translation-word-middle-selected'}
+									<button
+										type="button"
+										class="translation-word max-sm:min-h-10 touch-none cursor-pointer border-2 border-transparent px-1 py-1 text-sm transition-all duration-200 {isSelected
+											? `translation-word-selected text-[var(--text-on-selected-word)] ${
+													isSingleSelected
+														? 'translation-word-first-selected translation-word-last-selected'
+														: selectedEdgeClass
+												}`
+											: 'translation-word-not-selected rounded-md text-secondary'}"
+										onpointerdown={(event) => beginQuranRangeDrag(anchor, unitIndex, event)}
+										onpointerenter={(event) => {
+											if (event.isPrimary) extendQuranRangeDrag(anchor, unitIndex);
+										}}
+										onkeydown={(event) => {
+											if (event.key === 'Enter' || event.key === ' ') {
+												event.preventDefault();
+												selectSingleQuranUnit(anchor, unitIndex);
+											}
+										}}
+										ondragstart={(event) => event.preventDefault()}
+									>
+										{unit.text}
+									</button>
+								{/each}
+							</div>
+							<p class="mt-3 whitespace-pre-line text-sm font-medium text-primary">
+								{getSelectedQuranText(anchor)}
+							</p>
+						</div>
+					{/if}
+				</div>
+			{/if}
+		{/each}
+	</div>
 </div>
 
 <style>

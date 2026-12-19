@@ -27,13 +27,6 @@
 		'show-verse-number'
 	];
 	const arabicStyleIds: StyleName[] = ['riwayah', 'mushaf-style', 'show-decorative-brackets'];
-	const wbwStyleIds: StyleName[] = [
-		'wbw-enable',
-		'wbw-show-current-word-only',
-		'wbw-reveal-on-recitation',
-		'enable-wbw-highlight',
-		'wbw-color'
-	];
 
 	let { target }: { target: string } = $props();
 	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state();
@@ -45,11 +38,7 @@
 
 	const entries = $derived.by((): StyleMenuEntry[] => {
 		const targetStyles = globalState.getVideoStyle.getStylesOfTarget(target);
-		const wbwStyles = wbwStyleIds.flatMap((styleId) => {
-			if (target !== 'arabic' && styleId === 'wbw-show-current-word-only') return [];
-			const style = targetStyles.findStyle(styleId);
-			return style ? [style] : [];
-		});
+
 		const styleIds: StyleName[] =
 			globalState.currentProject?.kind === 'speech'
 				? sharedStyleIds
@@ -81,19 +70,7 @@
 				}
 			];
 		});
-		return [
-			...(wbwStyles.length > 0
-				? [
-						{
-							id: 'wbw-effect',
-							labelId: 'word-by-word-highlight',
-							icon: 'lyrics',
-							styles: wbwStyles
-						}
-					]
-				: []),
-			...styleEntries
-		];
+		return styleEntries;
 	});
 	const activeEntry = $derived(entries.find((entry) => entry.id === activeEntryId));
 

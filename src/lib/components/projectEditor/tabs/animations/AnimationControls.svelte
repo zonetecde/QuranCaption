@@ -15,6 +15,7 @@
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
 	import { animationLabels as labels, fieldLabel } from './animationLabels';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
+	import WordTimingActions from '../subtitlesEditor/WordTimingActions.svelte';
 	import MarkMissingWbwTimestamps from '../subtitlesEditor/MarkMissingWbwTimestamps.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	let {
@@ -123,23 +124,23 @@
 		<summary>{$labels.timing()}</summary>
 		<div class="field" data-field="sync">
 			{@render caption('sync', $labels.sync(), $labels.syncHelp())}
-			<select
-				id="{prefix}-sync"
-				value={sync}
-				disabled={timedOnly}
-				onchange={(e) =>
-					change({
-						sync: e.currentTarget.value as Animation['sync'],
-						wholeAyah: undefined,
-						delay: e.currentTarget.value === 'word' ? 0 : a.delay,
-						repeat: e.currentTarget.value === 'word' ? 1 : a.repeat
-					})}
-			>
-				<option value="fixed">{$labels.fixed()}</option>
-				<option value="clip">{$labels.clip()}</option>
-				{#if ayah}<option value="ayah">{$labels.ayah()}</option>{/if}
-				{#if scope.styles}<option value="word">{$labels.word()}</option>{/if}
-			</select>
+			{#if timedOnly}<span class="text-secondary">{$labels.word()}</span>{:else}
+				<select
+					id="{prefix}-sync"
+					value={sync}
+					onchange={(e) =>
+						change({
+							sync: e.currentTarget.value as Animation['sync'],
+							wholeAyah: undefined,
+							delay: e.currentTarget.value === 'word' ? 0 : a.delay,
+							repeat: e.currentTarget.value === 'word' ? 1 : a.repeat
+						})}
+				>
+					<option value="fixed">{$labels.fixed()}</option>
+					<option value="clip">{$labels.clip()}</option>
+					{#if ayah}<option value="ayah">{$labels.ayah()}</option>{/if}
+					{#if scope.styles}<option value="word">{$labels.word()}</option>{/if}
+				</select>{/if}
 		</div>
 		{#if hint}
 			<div class="rounded-md p-2 bg-primary text-xs">
@@ -154,7 +155,12 @@
 					>
 				{:else}
 					<p>{$labels.missing()}</p>
-					{#if ayah}<MarkMissingWbwTimestamps />{:else}<button
+					{#if ayah && family === 11}
+						<WordTimingActions
+							inline
+							disabled={scope.project.content.timeline.getRecitationTrack().locked}
+						/>
+					{:else if ayah}<MarkMissingWbwTimestamps />{:else}<button
 							type="button"
 							class="text-accent"
 							onclick={() =>

@@ -1,3 +1,4 @@
+import { validWordAppearance, type WordAppearance } from '$lib/core/wordAppearance';
 /** Native slots are shared by the style catalogue, renderer and personal compositions. */
 export const animationKeys = [
 	'animation-0',
@@ -14,7 +15,7 @@ export const animationKeys = [
 	'animation-11'
 ] as const;
 
-export const animationVariantCounts = [32, 32, 16, 8, 8, 8, 8, 8, 8, 8, 8, 8] as const;
+export const animationVariantCounts = [32, 32, 16, 8, 8, 8, 8, 8, 8, 8, 8, 14] as const;
 
 export const animationProperties = animationKeys.map((id) => ({
 	id,
@@ -27,6 +28,7 @@ export const animationProperties = animationKeys.map((id) => ({
 
 export type Animation = {
 	variant: number;
+	appearance?: WordAppearance;
 	additional?: Animation[];
 	enabled?: boolean;
 	sync?: 'fixed' | 'clip' | 'ayah' | 'word';
@@ -96,6 +98,7 @@ export function validAnimation(key: string, value: string): boolean {
 		}
 		const { easing, origin, repeat, unit, sync } = a;
 		return (
+			validWordAppearance(a.appearance) &&
 			(unit === undefined || ['block', 'line', 'word'].includes(unit)) &&
 			(sync === undefined || ['fixed', 'clip', 'ayah', 'word'].includes(sync)) &&
 			(repeat === undefined || (Number.isInteger(repeat) && repeat >= 0 && repeat <= 0xffffffff)) &&
@@ -118,4 +121,74 @@ export function validAnimation(key: string, value: string): boolean {
 	} catch {
 		return false;
 	}
+}
+
+/** @param {Record<string, unknown>} values Valeurs de la cible après application des éventuelles surcharges.
+ * @returns {string} Convertit les anciens effets synchronisés une seule fois, sans écraser une variante personnalisée. */
+export function wordAnimations(values: Record<string, unknown>): string {
+	const slot = values['animation-11'] ?? '';
+	if (typeof slot !== 'string' || !validAnimation('animation-11', slot))
+		throw new TypeError('Invalid style value: animation-11');
+	const items = animationList(parseAnimation(slot));
+	if (!values['wbw-enable'])
+		return values['wbw-enable'] === false && items.length
+			? JSON.stringify(animationStack(items.map((item) => ({ ...item, enabled: false }))))
+			: slot;
+	const keep = !!values['wbw-persist-color'];
+	const color = String(values['wbw-color'] ?? '#facc15');
+	for (const item of items) {
+		if (item.appearance) continue;
+		if ([0, 1, 2, 3, 7].includes(item.variant)) item.appearance = { color };
+		if (item.variant === 2)
+			item.appearance = { color, thickness: Number(values['wbw-underline-thickness'] ?? 5) };
+		if (item.variant === 7) item.appearance = { color, tint: true, glowRadius: 29 };
+	}
+	/** @param {number} variant Effet équivalent. @param {WordAppearance} appearance Réglages du style précédent.
+	 * @returns {void} Ajoute les effets absents de la pile. */
+	function add(variant: number, appearance: WordAppearance): void {
+		if (!items.some((item) => item.variant === variant))
+			items.push({ variant, sync: 'word', appearance });
+	}
+	if (values['enable-wbw-highlight']) add(keep ? 1 : 0, { color });
+	if (values['enable-wbw-underline'])
+		add(2, {
+			color,
+			keep,
+			instant: true,
+			thickness: Number(values['wbw-underline-thickness'] ?? 5)
+		});
+	if (values['wbw-reveal-on-recitation'])
+		add(6, { verse: !!values['wbw-always-show-verse-number'] });
+	if (values['enable-wbw-glow'])
+		add(7, {
+			keep,
+			color: String(values['wbw-glow-color'] ?? '#facc15'),
+			glowRadius: Number(values['wbw-glow-blur'] ?? 10)
+		});
+	if (values['enable-wbw-background'])
+		add(8, { keep, color: String(values['wbw-bg-color'] ?? '#2d2a14'), opacity: 100 });
+	if (values['enable-wbw-line-background']) {
+		const shared = values['line-background-enable'];
+		const thickness = Number(
+			values[shared ? 'line-background-height' : 'wbw-line-background-height'] ?? 50
+		);
+		add(9, {
+			keep,
+			color: String(values['wbw-line-background-color'] ?? '#facc15'),
+			thickness,
+			radius: thickness / 2,
+			paddingX: Number(values['wbw-line-background-padding'] ?? 0),
+			offset: Number(
+				values[shared ? 'line-background-position' : 'wbw-line-background-position'] ?? 15
+			)
+		});
+	}
+	if (values['enable-wbw-current-word-opacity'])
+		add(10, { keep, opacity: Number(values['wbw-current-word-opacity'] ?? 1) * 100 });
+	if (values['wbw-reveal-specific-word-style'])
+		add(11, { keep: values['wbw-keep-specific-word-style'] !== false });
+	const css = String(values['wbw-current-word-custom-css'] ?? '').trim();
+	if (css) add(12, { css });
+	if (values['wbw-show-current-word-only']) add(13, {});
+	return JSON.stringify(animationStack(items)) ?? '';
 }

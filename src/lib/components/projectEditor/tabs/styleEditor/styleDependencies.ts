@@ -1,4 +1,3 @@
-import { animationList, parseAnimation } from '$lib/classes/styles/definitions/animations';
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
 import { getStyleName } from '$lib/i18n/styleMapper';
 import {
@@ -9,7 +8,6 @@ import {
 } from '$lib/editor/styles/styleEffects';
 import type { StyleName } from '$lib/classes/styles';
 import type { StylesData } from '$lib/classes/styles/StylesData.svelte';
-import { globalState } from '$lib/runes/globalState.svelte';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { ClipWithTranslation, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
@@ -36,39 +34,24 @@ export function lineConstraint(styles: StylesData, clips: number[], time: number
 		return 'verse-number-new-line';
 }
 
-/** @param {EffectScope} [scope] For animations, require timings on each affected subtitle.
+/** @param {EffectScope} scope For animations, require timings on each affected subtitle.
  * @returns {'arabic'|'translation'|null} Missing timing source for this target. */
-export function getWordByWordHintTarget(scope?: EffectScope): 'arabic' | 'translation' | null {
-	if (scope) {
-		if (!scope.styles) return null;
-		const track = scope.project.content.timeline.getSubtitleTrack();
-		const selected = scope.clips.length ? new Set(scope.clips) : undefined;
-		const affected = track.clips.filter(
-			(c) => (!selected || selected.has(c.id)) && isTimedSubtitle(c)
-		);
-		if (
-			!affected.length ||
-			affected.some(
-				(c) =>
-					isTimedSubtitle(c) && (c.needsWbwTimestampReview || !c.alignmentMetadata?.words.length)
-			)
-		)
-			return 'arabic';
-		if (scope.layer !== 'arabic' && !affected.every((c) => hasMapping(c, scope.layer)))
-			return 'translation';
-		return null;
-	}
-	const target = globalState.getStylesState.currentSelection;
-	if (target === 'arabic' && !globalState.getSubtitleTrack.hasWordByWordTimestamps())
-		return 'arabic';
+export function getWordByWordHintTarget(scope: EffectScope): 'arabic' | 'translation' | null {
+	if (!scope.styles) return null;
+	const track = scope.project.content.timeline.getSubtitleTrack();
+	const selected = scope.clips.length ? new Set(scope.clips) : undefined;
+	const affected = track.clips.filter(
+		(c) => (!selected || selected.has(c.id)) && isTimedSubtitle(c)
+	);
 	if (
-		target === 'translation' &&
-		!globalState.getSubtitleTrack.clips.some((c) =>
-			hasMapping(c, globalState.getStylesState.currentSelectionTranslation)
+		!affected.length ||
+		affected.some(
+			(c) => isTimedSubtitle(c) && (c.needsWbwTimestampReview || !c.alignmentMetadata?.words.length)
 		)
-	) {
+	)
+		return 'arabic';
+	if (scope.layer !== 'arabic' && !affected.every((c) => hasMapping(c, scope.layer)))
 		return 'translation';
-	}
 	return null;
 }
 
@@ -88,15 +71,13 @@ function hasMapping(clip: Clip, target: string): boolean {
  * @param {string} category Catégorie affichée.
  * @param {string} id Identifiant du contrôle.
  * @param {(key:string)=>unknown[]} values Valeurs effectives des clips sélectionnés.
- * @param {boolean} missingWordTimings Le mode mot à mot manque de données.
  * @returns {boolean} Vrai si le contrôle doit être masqué ou désactivé.
  */
 export function isStyleInactive(
 	target: string,
 	category: string,
 	id: string,
-	values: (key: string) => unknown[],
-	missingWordTimings: boolean
+	values: (key: string) => unknown[]
 ): boolean {
 	/** Une sélection mixte doit garder ses contrôles.
 	 * @param {string} key Identifiant du prérequis.
@@ -236,79 +217,6 @@ export function isStyleInactive(
 	const enabler = categoryEnablers[category];
 	if (enabler && id !== enabler && !isFeatureEnabled(enabler)) return true;
 
-	if (category === 'word-by-word-highlight') {
-		if (id === 'wbw-enable') return false;
-		if (missingWordTimings || !isFeatureEnabled('wbw-enable')) return true;
-		if (id === 'wbw-color' || id === 'wbw-underline-thickness') {
-			const variants = id === 'wbw-color' ? [0, 1, 2, 3, 7] : [2];
-			if (
-				values('animation-11').some((value) => {
-					const animation = parseAnimation(value);
-					return animationList(animation).some(
-						(item) => item.enabled !== false && variants.includes(item.variant)
-					);
-				})
-			)
-				return false;
-		}
-
-		if (
-			isFeatureEnabled('wbw-show-current-word-only') &&
-			![
-				'wbw-show-current-word-only',
-				'wbw-current-word-custom-css',
-				'enable-wbw-current-word-opacity',
-				'wbw-current-word-opacity',
-				'enable-wbw-line-background',
-				'wbw-line-background-color',
-				'wbw-line-background-position',
-				'wbw-line-background-height',
-				'wbw-line-background-padding'
-			].includes(id)
-		)
-			return true;
-
-		if (id === 'wbw-current-word-opacity') {
-			return !isFeatureEnabled('enable-wbw-current-word-opacity');
-		}
-		if (id === 'wbw-color') {
-			return !isFeatureEnabled('enable-wbw-highlight') && !isFeatureEnabled('enable-wbw-underline');
-		}
-		if (id === 'wbw-persist-color') {
-			return ![
-				'enable-wbw-highlight',
-				'enable-wbw-underline',
-				'enable-wbw-glow',
-				'enable-wbw-background',
-				'enable-wbw-line-background',
-				'enable-wbw-current-word-opacity'
-			].some((styleId) => isFeatureEnabled(styleId));
-		}
-		if (id === 'wbw-bg-color') return !isFeatureEnabled('enable-wbw-background');
-		if (
-			[
-				'wbw-line-background-color',
-				'wbw-line-background-position',
-				'wbw-line-background-height',
-				'wbw-line-background-padding'
-			].includes(id)
-		) {
-			return !isFeatureEnabled('enable-wbw-line-background');
-		}
-		if (id === 'wbw-underline-thickness') {
-			return !isFeatureEnabled('enable-wbw-underline');
-		}
-		if (['wbw-glow-color', 'wbw-glow-blur'].includes(id)) {
-			return !isFeatureEnabled('enable-wbw-glow');
-		}
-		if (id === 'wbw-always-show-verse-number') {
-			return !isFeatureEnabled('wbw-reveal-on-recitation');
-		}
-		if (id === 'wbw-keep-specific-word-style') {
-			return !isFeatureEnabled('wbw-reveal-specific-word-style');
-		}
-	}
-
 	return false;
 }
 
@@ -328,35 +236,25 @@ export function styleLabelId(id: string, speech: boolean): string {
 export function advancedEffects(group: EffectGroup): StyleName[] {
 	if (group.category === 'background')
 		return ['background-horizontal-padding', 'always-show', 'time-ranges', 'background-css'];
-	if (group.category === 'word-by-word-highlight')
-		return [
-			'wbw-reveal-specific-word-style',
-			'wbw-keep-specific-word-style',
-			'wbw-current-word-custom-css'
-		];
-	return [];
-}
 
-/** @param {string} layer Cible. @param {string} key Propriété. @returns {boolean} Disponible dans cette langue. */
-export function supportsEffectKey(layer: string, key: string): boolean {
-	return (
-		layer === 'arabic' ||
-		!['wbw-show-current-word-only', 'wbw-always-show-verse-number'].includes(key)
-	);
+	return [];
 }
 
 /** @param {EffectScope} scope Sélection. @param {string} query Recherche normalisée.
  * @param {TranslationFunctions} labels Libellés. @returns {Array} Propriétés accessibles dans la bibliothèque. */
 export function effectResults(scope: EffectScope, query: string, labels: TranslationFunctions) {
 	if (!query) return [];
-	return availableEffects(scope).flatMap((group) =>
-		[...new Set([...group.keys, ...advancedEffects(group)])].flatMap((key) => {
-			if (!supportsEffectKey(scope.layer, key)) return [];
-			const style = property(scope, key);
-			if (!style) return [];
-			const name = getStyleName(key, labels);
-			const text = [name, style.name, key, key.replaceAll('-', ' ')].join(' ').toLocaleLowerCase();
-			return text.includes(query) ? [{ group, key, name }] : [];
-		})
-	);
+	return availableEffects(scope)
+		.filter((g) => g.category !== 'word-by-word-highlight')
+		.flatMap((group) =>
+			[...new Set([...group.keys, ...advancedEffects(group)])].flatMap((key) => {
+				const style = property(scope, key);
+				if (!style) return [];
+				const name = getStyleName(key, labels);
+				const text = [name, style.name, key, key.replaceAll('-', ' ')]
+					.join(' ')
+					.toLocaleLowerCase();
+				return text.includes(query) ? [{ group, key, name }] : [];
+			})
+		);
 }

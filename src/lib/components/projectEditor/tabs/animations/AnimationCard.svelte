@@ -160,9 +160,25 @@
 					aria-hidden="true">close</span
 				></span
 			>
+		{:else if !combo && family === 11 && variant >= 8}
+			<span class="strip"
+				><span
+					class="material-icons-outlined absolute inset-0 grid! place-items-center text-3xl! text-accent-primary"
+					aria-hidden="true"
+					>{[
+						'format_color_fill',
+						'horizontal_rule',
+						'opacity',
+						'auto_fix_high',
+						'code',
+						'filter_1'
+					][variant - 8]}</span
+				></span
+			>
 		{:else}
 			<span class="strip"
 				><img
+					class:still={combo && 'still' in combo && combo.still}
 					alt=""
 					loading="lazy"
 					decoding="async"
@@ -221,7 +237,12 @@
 		position: absolute;
 		inset: 0;
 	}
-	.sample:is(:hover, :focus-visible) img {
+	img.still {
+		transform: none;
+		height: 100%;
+		object-fit: cover;
+	}
+	.sample:is(:hover, :focus-visible) img:not(.still) {
 		animation: roll 1.65s steps(20, end) infinite;
 	}
 	@keyframes roll {

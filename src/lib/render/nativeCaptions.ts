@@ -55,6 +55,7 @@ type CaptionSource = SceneSource & {
 type Subtitle = SubtitleClip | PredefinedSubtitleClip;
 export type Values = Record<string, unknown>;
 export type Run = Partial<TranslationInlineStyleFlags> & {
+	edit?: string;
 	part?: string;
 	text: string;
 	font?: string;
@@ -159,9 +160,34 @@ function content(
 	if (brackets) runs.push({ text: brackets.closing, font: 'QPC2BSML' });
 	for (const [index, c] of clips.entries()) {
 		const font = arabic ? family(c, row) : undefined;
+		const original = sourceRevision.editWords ? sourceRevision.subtitles.getClipById(c.id) : c;
 		if (c instanceof PredefinedSubtitleClip) {
 			const text = arabic ? c.getText(time, arabicStyles) : c.translations[id]?.getText();
-			if (text) runs.push({ text, font });
+			if (text) {
+				const styles = arabic ? c.arabicInlineStyleRuns : c.translations[id]?.inlineStyleRuns;
+				if (!sourceRevision.editWords && !styles?.length) runs.push({ text, font });
+				else {
+					let index = 0;
+					const tokens = arabic
+						? text
+								.split(/(\s+)/)
+								.filter(Boolean)
+								.map((text) => ({ text, wordIndex: text.trim() ? index++ : null }))
+						: tokenizeTranslationText(c.translations[id].text);
+					for (const { text, wordIndex } of tokens) {
+						if (wordIndex === null) runs.push({ text, font });
+						else
+							runs.push({
+								text,
+								font,
+								...getInlineStyleFlagsForWordIndex(styles ?? [], wordIndex),
+								edit: sourceRevision.editWords
+									? JSON.stringify([c.id, id, '', wordIndex])
+									: undefined
+							});
+					}
+				}
+			}
 			continue;
 		}
 		const source = c.alignmentMetadata;
@@ -192,7 +218,22 @@ function content(
 							.filter(Boolean)
 					: [unique[i + Math.max(0, unique.length - visible.length)]].filter(Boolean);
 				if (i || index) runs.push({ text: ' ', font });
-				const run: Run = { text, font, ...flags };
+				const run: Run = {
+					text,
+					font,
+					...flags,
+					edit: sourceRevision.editWords
+						? JSON.stringify([
+								c.id,
+								id,
+								'',
+								indexes[0] +
+									(original instanceof SubtitleClip
+										? c.startWordIndex - original.startWordIndex
+										: 0)
+							])
+						: undefined
+				};
 				if (timed && timing.length) {
 					run.words = [times.length];
 					times.push([
@@ -214,40 +255,46 @@ function content(
 			if (!tr) continue;
 			if (index && !runs.at(-1)?.text.endsWith('—') && !/[\u3040-\u9fff]/u.test(tr.text))
 				runs.push({ text: ' ' });
-			if (!(tr instanceof VerseTranslation)) {
+			const verse = tr instanceof VerseTranslation ? tr : undefined;
+			if (!verse && !sourceRevision.editWords && !tr.inlineStyleRuns?.length) {
 				runs.push({ text: tr.getText() });
 				continue;
 			}
-			const { prefix, suffix } = tr.getFormattedTextParts(id, c, time, videoStyle);
+			const { prefix, suffix } = verse?.getFormattedTextParts(id, c, time, videoStyle) ?? {};
 			if (prefix) runs.push({ text: prefix, verse: true });
-			const ranges = timed
-				? tr.getNormalizedWbwRanges(c.text.split(' ').filter(Boolean).length)
-				: [];
-			if (ranges.length) {
-				const links = new Map<number, number>();
-				for (const i of [...new Set(ranges.map((r) => r.arabicWordIndex))].sort((a, b) => a - b)) {
-					const w = words[i];
-					if (!w) continue;
-					links.set(i, times.length);
-					times.push([wordTimeMs(originS, w.start), wordTimeMs(originS, w.end)]);
+			const full = original instanceof SubtitleClip ? original.translations[id] : undefined;
+			const offset =
+				verse && full instanceof VerseTranslation ? verse.startWordIndex - full.startWordIndex : 0;
+			const ranges =
+				timed && verse
+					? verse.getNormalizedWbwRanges(c.text.split(' ').filter(Boolean).length)
+					: [];
+			const links = new Map<number, number>();
+			for (const i of [...new Set(ranges.map((r) => r.arabicWordIndex))].sort((a, b) => a - b)) {
+				const w = words[i];
+				if (!w) continue;
+				links.set(i, times.length);
+				times.push([wordTimeMs(originS, w.start), wordTimeMs(originS, w.end)]);
+			}
+			for (const token of tokenizeTranslationText(tr.text)) {
+				const i = token.wordIndex;
+				if (i === null) {
+					// L’espace inséré après un tiret sert uniquement à sélectionner le mot suivant.
+					const text = runs.at(-1)?.text.endsWith('—') ? token.text.replace(/^ /, '') : token.text;
+					if (text) runs.push({ text });
+					continue;
 				}
-				for (const token of tokenizeTranslationText(tr.text)) {
-					const i = token.wordIndex;
-					if (i === null) {
-						runs.push({ text: token.text });
-						continue;
-					}
-					runs.push({
-						text: token.text,
-						...getInlineStyleFlagsForWordIndex(tr.inlineStyleRuns ?? [], i),
-						words: ranges
-							.filter(
-								(r) => i >= r.startUnitIndex && i <= r.endUnitIndex && links.has(r.arabicWordIndex)
-							)
-							.map((r) => links.get(r.arabicWordIndex)!)
-					});
-				}
-			} else runs.push(...tr.getInlineStyledSegments());
+				runs.push({
+					text: token.text,
+					edit: sourceRevision.editWords ? JSON.stringify([c.id, id, '', i + offset]) : undefined,
+					...getInlineStyleFlagsForWordIndex(tr.inlineStyleRuns ?? [], i),
+					words: ranges
+						.filter(
+							(r) => i >= r.startUnitIndex && i <= r.endUnitIndex && links.has(r.arabicWordIndex)
+						)
+						.map((r) => links.get(r.arabicWordIndex)!)
+				});
+			}
 			if (suffix) runs.push({ text: suffix, verse: true });
 		}
 	}
@@ -268,8 +315,6 @@ function values(source: SceneSource, row: Layer, clip: number | undefined, time:
 		for (const item of category.styles) {
 			const k = item.id as StyleName;
 			if (item.valueType === 'composite') continue;
-			if (category.id === 'word-by-word-highlight' && k !== 'wbw-enable' && !result['wbw-enable'])
-				continue;
 			if (
 				category.id === 'effects' &&
 				k !== 'effects-enable' &&
@@ -493,6 +538,7 @@ export function ayahRanges(clips: readonly Clip[]): Map<number, [number, number]
  * @param {number} fps Cadence de la vidéo.
  * @param {[number, number]} [range] Fenêtre de prévisualisation en millisecondes.
  * @param {SceneSource['preview']} [preview] Temporary values supplied only by the viewer.
+ * @param {boolean} [editWords] Inclure les cibles de l’outil de mise en forme.
  * @param {Interval} [bounds] Plage du montage utilisée pour les références affichées.
  * @returns {object[]} Intervalles et images clés en temps absolu.
  */
@@ -501,7 +547,8 @@ export function nativeCaptions(
 	fps = 30,
 	range?: [number, number],
 	bounds?: Interval,
-	preview?: SceneSource['preview']
+	preview?: SceneSource['preview'],
+	editWords = false
 ) {
 	const rate = frameRate(fps);
 	const { videoStyle: video, timeline, projectTranslation } = project.content;
@@ -541,6 +588,7 @@ export function nativeCaptions(
 		),
 		end: timeline.getLongestTrackDuration().ms,
 		preview,
+		editWords,
 		/** Limite la courbe au plan en gardant les deux voisines nécessaires à l'interpolation.
 		 * @param {Pick<Layer,'curves'>} row Calque cible. @param {Style|undefined} style Propriété.
 		 * @param {StyleKeyframe[]} [keys] Courbe locale ou globale. @param {string} [name] Clé native.

@@ -817,8 +817,8 @@ fn preview_geometry_matches_export() {
         "rows": [
             {"id":"global", "styles":{"anti-collision":true, "spacing":20}},
             {"id":"arabic", "subtitle":true,
-                "styles":{"text-color":"#ffffff","max-height":100,"wbw-show-current-word-only":true},
-                "times":[[0,99],[100,299]],
+                "styles":{"text-color":"#ffffff","max-height":100,"animation-11":r#"{"variant":13,"sync":"word","fadeIn":0,"fadeOut":0}"#},
+                "ranges":[[0,300]],"times":[[0,99],[100,299]],
                 "runs":[{"font":"Hafs","text":"ا","words":[0]}, {"font":"Hafs","text":"الْحَمْدُ","words":[1]}]},
             {"id":"en","subtitle":true, "background":[],
                 "styles":{"text-color":"#ffffff","max-height":100,"background-enable":true,
@@ -1004,33 +1004,29 @@ fn preview_geometry_matches_export() {
     for (id, styles, counts) in [
         (
             "fr",
-            json!({"wbw-reveal-on-recitation":true}),
+            json!({"animation-11":r#"{"variant":6,"sync":"word"}"#}),
             [0, 1, 1, 2, 3],
         ),
         (
             "arabic",
-            json!({"wbw-current-word-custom-css":"background:#ffd700"}),
+            json!({"wbw-enable":true,"animation-11":json!({"variant":12,"sync":"word","appearance":{"css":"background:#ffd700"}}).to_string()}),
             [3, 4, 3, 4, 3],
         ),
         (
             "arabic",
-            json!({"enable-wbw-highlight":true,"wbw-color":"#ff0",
-            "enable-wbw-background":true,"wbw-bg-color":"#fff",
-            "enable-wbw-underline":true,"wbw-underline-thickness":5,
-            "enable-wbw-line-background":true,"wbw-line-background-height":20,"wbw-line-background-color":"#aaa",
-            "enable-wbw-glow":true,"wbw-glow-blur":8,"wbw-glow-color":"#ff0"}),
+            json!({"wbw-enable":true,"wbw-color":"#ff0","animation-11":json!({"variant":0,"sync":"word","additional":[{"variant":8,"sync":"word"},{"variant":2,"sync":"word"},{"variant":9,"sync":"word"},{"variant":7,"sync":"word","fadeOut":0}]}).to_string()}),
             [3, 9, 3, 9, 3],
         ),
         (
             "arabic",
-            json!({"wbw-show-current-word-only":true,"line-background-enable":true,
+            json!({"animation-11":r#"{"variant":13,"sync":"word"}"#,"line-background-enable":true,
             "line-background-color":"#ff0","line-background-height":16}),
             [0, 2, 0, 2, 0],
         ),
     ] {
         let mut row = json!({"id":id,"subtitle":true,"ranges":[[0,5000]],
             "times":[[1000,1500],[2200,2700],[3100,4000]],"styles":styles,
-            "runs":[{"font":"Hafs","text":"ا","words":[0],"lineBreak":true},
+            "runs":[{"font":"Hafs","text":"ا","edit":"first","words":[0],"lineBreak":true},
                 {"font":"Hafs","text":"ب","words":[1],"lineBreak":true},
                 {"font":"Hafs","text":"ت","words":[2]}]});
         row["styles"]["text-color"] = json!("#ffffff");
@@ -1046,9 +1042,42 @@ fn preview_geometry_matches_export() {
                 .unwrap();
             assert_eq!(frame, export.frame(&scene, t, 0., None, upload()).unwrap());
             assert_eq!(frame.2.len(), count, "{styles} à {t}");
+            if t == 1250. {
+                assert_eq!(
+                    serde_json::to_value(&geometry).unwrap()["words"][0][0],
+                    "first"
+                );
+            }
             assert!(frame.2.iter().all(|q| q[3][3] <= 0.6), "{styles} à {t}");
         }
     }
+
+    // Le mot reste sélectionnable sans repères. Chaque décoration conserve son propre canal.
+    let styled=text::Atlas::default().prepare(vec![serde_json::from_value(json!({
+ "start":0,"end":5000,"size":[640,360],"output":[320,180],
+ "rows":[{"id":"global"},{"id":"arabic","subtitle":true,"ranges":[[0,5000]],
+ "styles":{"text-color":"#ffffff","font-size":38,"max-height":240},
+ "runs":[{"font":"Hafs","text":"ا","edit":"styled","color":"#ff0000","underline":true,"glow":"#00ff00",
+ "appearance":{"size":120,"opacity":50,"backgroundColor":"#0000ff","backgroundOpacity":40,"outlineColor":"#ff0000","outlineWidth":2,"shadowColor":"#000000","shadowOpacity":50,"thickness":4,"glowRadius":14}}]}]
+})).unwrap()]).unwrap();
+    let frame = preview
+        .frame(&styled, 1000., 0., Some(&mut geometry), upload())
+        .unwrap();
+    assert_eq!(
+        frame,
+        export.frame(&styled, 1000., 0., None, upload()).unwrap()
+    );
+    assert_eq!(frame.2.len(), 8);
+    assert_eq!(frame.2[0][3], [0., 0., 1., 0.2]);
+    assert_eq!(frame.2[1][0][3], 4.);
+    assert_eq!(frame.2[2][3][3], 0.25);
+    assert_eq!(frame.2[3][4][1], 14.);
+    assert_eq!(frame.2[6][4][0], 2.);
+    assert_eq!(frame.2[7][3], [1., 0., 0., 0.5]);
+    assert_eq!(
+        serde_json::to_value(&geometry).unwrap()["words"][0][0],
+        "styled"
+    );
 
     // La capsule traverse les deux sauts de ligne sans saut de position ni perte d'opacité.
     let capsule = text::Atlas::default()

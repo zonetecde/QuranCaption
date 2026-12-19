@@ -69,6 +69,8 @@ impl Easing {
 pub(super) struct Animation {
     #[serde(default)]
     additional: Vec<Animation>,
+    #[serde(default)]
+    appearance: super::WordAppearance,
     variant: usize,
     enabled: Option<bool>,
     sync: Option<Sync>,
@@ -318,6 +320,25 @@ impl Animation {
 }
 
 impl State<'_> {
+    /// Chaque variante conserve sa propre apparence dans une composition.
+    pub(super) fn word_look(&self, a: Sample) -> &super::WordAppearance {
+        &self
+            .r
+            .motion
+            .slot(11)
+            .unwrap()
+            .items()
+            .find(|item| item.variant == a.variant)
+            .unwrap()
+            .appearance
+    }
+    /// Une unité traduite alignée plusieurs fois conserve la plus forte activation.
+    pub(super) fn level(&self, run: &super::Run, a: Sample) -> f32 {
+        run.words
+            .iter()
+            .map(|&i| self.word_level(i, a))
+            .fold(0., f32::max)
+    }
     /// Dose l’effet mot à mot sans décaler les repères ni le fondu du sous-titre.
     pub(super) fn word_level(&self, i: usize, anim: Sample) -> f32 {
         let times = &self.r.times;
@@ -328,15 +349,17 @@ impl State<'_> {
         if end <= start || t < start {
             return 0.;
         }
+        let look = self.word_look(anim);
         let mut enter = anim.fade_in.unwrap_or(100.);
         let exit = anim.fade_out.unwrap_or(match anim.variant {
-            1 | 6 => 0.,
+            1 | 6 | 11 => 0.,
             7 => 650.,
             _ => 120.,
         });
         match anim.variant {
             // Les mots déjà révélés restent visibles jusqu'au fondu final du sous-titre.
-            1 | 6 => {
+            _ if matches!(anim.variant, 1 | 6) || look.keep.unwrap_or(anim.variant == 11) => {
+                enter = enter.min(end - start);
                 if let Some(range) = self.r.motion.range(self.r, t) {
                     end = range[1];
                 }
@@ -356,7 +379,7 @@ impl State<'_> {
                     end = b;
                 }
             }
-            7 => {
+            _ if anim.variant == 7 || look.tail => {
                 enter = enter.min(end - start);
                 end += exit;
             }

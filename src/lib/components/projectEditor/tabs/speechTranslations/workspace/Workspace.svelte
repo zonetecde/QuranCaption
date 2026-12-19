@@ -223,28 +223,6 @@
 		</div>
 	{:else}
 		<div class="flex min-h-full p-1 sm:p-4 flex-col bg-secondary gap-y-4">
-			{#if translationsEditorState().isInlineStyleMode}
-				<div
-					class="sticky top-0 z-20 flex items-start justify-between gap-3 rounded-xl border border-[var(--accent-primary)]/45 bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-secondary))] px-4 py-3 text-primary shadow-lg backdrop-blur"
-				>
-					<div class="flex min-w-0 gap-3">
-						<span class="material-icons-outlined text-accent-primary">brush</span>
-						<div class="min-w-0">
-							<p class="text-sm font-semibold">{$LL.editor.wordStylingActive()}</p>
-							<p class="mt-1 text-xs leading-relaxed text-secondary">
-								{$LL.editor.wordStylesDescription()}
-							</p>
-						</div>
-					</div>
-					<button
-						class="btn-accent px-3 py-1.5 text-xs font-semibold"
-						onclick={() => (translationsEditorState().isInlineStyleMode = false)}
-					>
-						{$LL.editor.exitStyling()}
-					</button>
-				</div>
-			{/if}
-
 			{#if subtitlesToShow().length === 0}
 				<NoTranslationsToShow />
 			{:else}

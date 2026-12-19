@@ -7,8 +7,8 @@ import Settings from '$lib/classes/settings/Settings.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { decodeProject } from '$lib/editor/session/projectFile';
 import { globalState } from '$lib/runes/globalState.svelte';
-import EffectControls from '$lib/components/projectEditor/tabs/styleEditor/EffectControls.svelte';
-import { effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
+import AnimationControls from '$lib/components/projectEditor/tabs/animations/AnimationControls.svelte';
+import { effectScope } from '$lib/editor/styles/styleEffects';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import SubtitlesEditorSettings from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesEditorSettings.svelte';
 import type { LocalSegmentationStatus } from '$lib/services/segmentation/types';
@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 it.each([true, false])(
-	'computes only missing timings from Style with model ready: %s',
+	'computes only missing timings from Animations with model ready: %s',
 	async (installed) => {
 		loadLocale('en');
 		setLocale('en');
@@ -68,10 +68,10 @@ it.each([true, false])(
 			if (command === 'prepare_recitation_engine') ready = true;
 			return 1;
 		});
-		const view = render(EffectControls, {
+		const view = render(AnimationControls, {
 			scope: effectScope(project, 'arabic'),
-			group: effectGroups.find((g) => g.category === 'word-by-word-highlight')!,
-			disabled: false
+			family: 11,
+			animation: { variant: 0, sync: 'word' }
 		});
 		const action = view.getByRole('button', { name: 'Calculate missing word timings' });
 		await action.click();

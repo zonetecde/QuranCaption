@@ -240,7 +240,7 @@ export function speechContent(
 					continue;
 				}
 				if (part.words && wordIndex) fragment.push({ text: ' ' });
-				const unit = original && part.isQuran ? 0 : wordIndex;
+				const unit = wordIndex;
 				const indexes = original
 					? current < words.length
 						? [start + current]
@@ -251,6 +251,7 @@ export function speechContent(
 				fragment.push({
 					...base,
 					text,
+					edit: source.editWords ? JSON.stringify([clip.id, id, part.id, unit]) : undefined,
 					...getInlineStyleFlagsForWordIndex(part.inlineStyleRuns ?? [], unit),
 					words: indexes
 				});

@@ -5,14 +5,10 @@
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { type Edition } from '$lib/classes/translations/Edition';
 	import {
-		getInlineStyleCss,
-		getInlineStyleFlagsForWordIndex,
 		getTranslationTrimUnitCount,
 		getTranslationTrimUnits,
 		sliceTranslationTrimUnits,
 		tokenizeTranslationText,
-		type TranslationInlineStyleFlags,
-		type TranslationInlineTextSegment,
 		VerseTranslation
 	} from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -46,7 +42,6 @@
 	});
 
 	let translationsEditorState = $derived(() => project.projectEditorState.translationsEditor);
-	let isInlineStyleMode = $derived(() => translationsEditorState().isInlineStyleMode);
 	let isTranslationWbwMappingMode = $derived(
 		() =>
 			translation() instanceof VerseTranslation &&
@@ -170,8 +165,6 @@
 	type TranslationWordItem = {
 		text: string;
 		wordIndex: number;
-		flags: TranslationInlineStyleFlags;
-		style: string;
 	};
 
 	let arabicWordCount = $derived(
@@ -210,40 +203,7 @@
 	});
 
 	/**
-	 * Retourne les toggles de style actuellement actifs dans le panneau de droite.
-	 */
-	function getCurrentInlineStyleFlags(): TranslationInlineStyleFlags {
-		return {
-			bold: translationsEditorState().inlineStyleBoldEnabled,
-			italic: translationsEditorState().inlineStyleItalicEnabled,
-			underline: translationsEditorState().inlineStyleUnderlineEnabled,
-			lineBreak: translationsEditorState().inlineStyleLineBreakEnabled,
-			color: translationsEditorState().inlineStyleColorEnabled
-				? translationsEditorState().inlineStyleColorValue
-				: null,
-			glow: translationsEditorState().inlineStyleGlowEnabled
-				? translationsEditorState().inlineStyleGlowColorValue
-				: null
-		};
-	}
-
-	/**
-	 * Indique si au moins un style (bold/italic/underline/new line/color/glow) est actif.
-	 */
-	function hasActiveInlineStyleFlags(): boolean {
-		const flags = getCurrentInlineStyleFlags();
-		return (
-			flags.bold ||
-			flags.italic ||
-			flags.underline ||
-			Boolean(flags.lineBreak) ||
-			Boolean(flags.color) ||
-			Boolean(flags.glow)
-		);
-	}
-
-	/**
-	 * Tokenize la traduction trimmee et annote chaque mot avec ses styles inline.
+	 * Tokenize la traduction trimmee pour les correspondances.
 	 */
 	function getTrimmedTranslationWords(): TranslationWordItem[] {
 		const tokens = tokenizeTranslationText(translation().text);
@@ -253,26 +213,8 @@
 			)
 			.map((token) => ({
 				text: token.text,
-				wordIndex: token.wordIndex,
-				flags: getInlineStyleFlagsForWordIndex(
-					translation().inlineStyleRuns ?? [],
-					token.wordIndex
-				),
-				lineBreak: getInlineStyleFlagsForWordIndex(
-					translation().inlineStyleRuns ?? [],
-					token.wordIndex
-				).lineBreak,
-				style: getInlineStyleCss(
-					getInlineStyleFlagsForWordIndex(translation().inlineStyleRuns ?? [], token.wordIndex)
-				)
+				wordIndex: token.wordIndex
 			}));
-	}
-
-	/**
-	 * Construit la liste de segments texte/styles pour le rendu final de la traduction.
-	 */
-	function getStyledSegments(): TranslationInlineTextSegment[] {
-		return translation().getInlineStyledSegments();
 	}
 
 	/**
@@ -398,27 +340,11 @@
 		translationsEditorState().translationWbwActiveArabicWordIndex = 0;
 	}
 
-	/**
-	 * Applique (toggle) les styles actifs à la sélection courante puis nettoie la sélection.
-	 */
-	function applyInlineStylesFromSelection(startWordIndex: number, endWordIndex: number): void {
-		if (locked) return;
-		if (translation().type !== 'verse' || !isInlineStyleMode()) return;
-		const flags = getCurrentInlineStyleFlags();
-		// Rien a appliquer si aucun toggle n'est actif dans le panneau.
-		if (!hasActiveInlineStyleFlags()) return;
-
-		ProjectHistoryManager.track('style translation words', () => {
-			translation().toggleInlineStyles(startWordIndex, endWordIndex, flags);
-		});
-	}
-
 	function beginWordSelectionEditing(): void {
 		if (locked) return;
 		if (
 			translation().type !== 'verse' ||
 			!translation().isBruteForce ||
-			isInlineStyleMode() ||
 			isTranslationWbwMappingMode()
 		)
 			return;
@@ -427,7 +353,7 @@
 
 	function wordClicked(i: number): void {
 		if (locked) return;
-		if (translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()) {
+		if (translation().type === 'verse' && !isTranslationWbwMappingMode()) {
 			beginWordSelectionEditing();
 			if (i < translation().startWordIndex) {
 				// Si le mot est avant le début de la traduction, on le sélectionne
@@ -464,7 +390,7 @@
 
 	function handleMouseDown(i: number, event: MouseEvent): void {
 		if (locked) return;
-		if (translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()) {
+		if (translation().type === 'verse' && !isTranslationWbwMappingMode()) {
 			event.preventDefault();
 			ProjectHistoryManager.begin('trim translation');
 			beginWordSelectionEditing();
@@ -477,12 +403,7 @@
 
 	function handleMouseEnter(i: number): void {
 		if (locked) return;
-		if (
-			isDragging &&
-			translation().type === 'verse' &&
-			!isInlineStyleMode() &&
-			!isTranslationWbwMappingMode()
-		) {
+		if (isDragging && translation().type === 'verse' && !isTranslationWbwMappingMode()) {
 			beginWordSelectionEditing();
 			const startIndex = Math.min(dragStartIndex, i);
 			const endIndex = Math.max(dragStartIndex, i);
@@ -663,7 +584,7 @@
 			</div>
 		</div>
 
-		{#if translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()}
+		{#if translation().type === 'verse' && !isTranslationWbwMappingMode()}
 			<!-- Affiche la traduction complète du verset mot à mot -->
 			<div
 				class="flex flex-row original-words select-none flex-wrap items-center gap-y-1 duration-300 {translation()
@@ -729,7 +650,7 @@
 
 		<!-- Indicateur de sélection - toujours visible -->
 		<div class="p-2 bg-secondary border border-color rounded-md relative">
-			{#if translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()}
+			{#if translation().type === 'verse' && !isTranslationWbwMappingMode()}
 				<!-- toggle: brute force -->
 				<label
 					class="manual-edit absolute top-1 end-1.75 text-primary opacity-40 hover:opacity-100 duration-200 cursor-pointer"
@@ -748,9 +669,7 @@
 			<p class="text-xs text-thirdly mb-1">
 				{isTranslationWbwMappingMode()
 					? $LL.editor.translationWbwMapping()
-					: isInlineStyleMode()
-						? $LL.editor.styledSubtitleTranslation()
-						: $LL.editor.subtitleTranslation()}
+					: $LL.editor.subtitleTranslation()}
 			</p>
 
 			{#if translation().type === 'verse' && isTranslationWbwMappingMode()}
@@ -795,28 +714,13 @@
 						</div>
 					{/each}
 				</div>
-			{:else if translation().type === 'verse' && isInlineStyleMode()}
-				<TranslationWordSelector
-					words={getTrimmedTranslationWords()}
-					direction={translationDirection()}
-					onSelection={applyInlineStylesFromSelection}
-				/>
 			{:else if translation().type === 'verse' && !translation().isBruteForce}
 				<p
 					class="reading-text text-sm font-medium whitespace-pre-line"
 					dir={translationDirection()}
 					ondblclick={() => setManualEdit(true)}
 				>
-					{#each getStyledSegments() as segment, index (`${index}-${segment.text}`)}
-						<span style={getInlineStyleCss(segment)}>
-							{segment.text}
-							{#if segment.lineBreak}
-								<span class="material-icons translation-inline-line-break" aria-hidden="true">
-									keyboard_return
-								</span>
-							{/if}
-						</span>
-					{/each}
+					{translation().text}
 				</p>
 			{:else}
 				<!-- prettier-ignore -->
@@ -926,12 +830,5 @@
 		right: 0;
 		height: 2px;
 		background: linear-gradient(90deg, transparent, rgba(249, 115, 22, 0.6), transparent);
-	}
-
-	.translation-inline-line-break {
-		margin-left: 0.12em;
-		font-size: 0.95em;
-		vertical-align: -0.16em;
-		color: var(--accent-primary);
 	}
 </style>

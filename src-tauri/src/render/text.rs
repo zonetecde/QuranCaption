@@ -43,7 +43,42 @@ pub struct Caption {
 
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
+struct WordAppearance {
+    size: Option<f32>,
+    opacity: Option<f32>,
+    outline_width: Option<f32>,
+    outline_opacity: Option<f32>,
+    background_opacity: Option<f32>,
+    padding_x: Option<f32>,
+    padding_y: Option<f32>,
+    radius: Option<f32>,
+    glow_radius: Option<f32>,
+    glow_intensity: Option<f32>,
+    shadow_blur: Option<f32>,
+    shadow_x: Option<f32>,
+    shadow_y: Option<f32>,
+    shadow_opacity: Option<f32>,
+    thickness: Option<f32>,
+    offset: Option<f32>,
+    lift: Option<f32>,
+    outline_color: Option<String>,
+    background_color: Option<String>,
+    underline_color: Option<String>,
+    shadow_color: Option<String>,
+    color: Option<String>,
+    keep: Option<bool>,
+    tint: Option<bool>,
+    instant: bool,
+    verse: bool,
+    tail: bool,
+    css: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
 struct Run {
+    edit: Option<String>,
+    appearance: WordAppearance,
     part: String,
     text: String,
     font: Option<String>,
@@ -124,6 +159,9 @@ impl Atlas {
                         run.bold,
                         run.italic,
                         run.line_break,
+                        run.appearance.size.map(f32::to_bits),
+                        run.appearance.outline_color.is_some(),
+                        run.appearance.outline_width.map(f32::to_bits),
                         run.verse,
                         &run.words,
                     )
@@ -154,8 +192,6 @@ impl Atlas {
                     "line-background-enable",
                     "line-background-height",
                     "show-decorative-brackets",
-                    "wbw-show-current-word-only",
-                    "wbw-reveal-specific-word-style",
                 ] {
                     r.styles.get(k).hash(&mut h);
                     if r.curves.contains_key(k) {
@@ -465,115 +501,14 @@ impl<'a> State<'a> {
             })
             .fold(0., f32::max)
     }
-    /// Renvoie la progression du surlignage du mot dans le temps média.
-    fn progress(&self, i: usize) -> f32 {
-        let keep = self.on("wbw-persist-color") && !self.on("wbw-show-current-word-only");
-        self.word_fade(i, keep)
-    }
-    /// Le style individuel et le surlignage ont des réglages de persistance distincts.
-    fn word_fade(&self, i: usize, keep: bool) -> f32 {
-        let Some(&[a, b]) = self.r.times.get(i) else {
-            return 0.;
-        };
-        let t = self.time;
-        let d = self.fade;
-        if t < a || b <= a {
-            return 0.;
-        }
-        if d <= 0. {
-            return (t < b || keep) as u8 as f32;
-        }
-        if t < b {
-            return unit((t - a) / d.min(b - a));
-        }
-        if keep {
-            1.
-        } else {
-            unit(1. - (t - b) / d)
-        }
-    }
-    /// Prend le meilleur des alignements d'une unité traduite.
-    fn highlight(&self, run: &Run) -> (usize, f32) {
-        let mut best = (run.words.first().copied().unwrap_or(usize::MAX), 0.);
-        if run.words.len() > 1
-            && self.on("wbw-show-current-word-only")
-            && run.words.contains(&self.active)
-        {
-            return (self.active, self.progress(self.active));
-        }
-        for &i in &run.words {
-            if self.r.id != "arabic"
-                && (i > self.active || i + 1 < self.active && !self.on("wbw-persist-color"))
-            {
-                continue;
-            }
-            let p = self.progress(i);
-            if best.1 == 0. || p > best.1 {
-                best = (i, p);
-            }
-        }
-        best
-    }
-    /// Module le style spécifique, séparément de la révélation du texte.
-    fn reveal(&self, run: &Run, i: usize, p: f32) -> f32 {
-        if i == usize::MAX
-            || !self.on("wbw-reveal-specific-word-style")
-            || self.on("wbw-show-current-word-only")
-        {
+    /// Le style manuel reste visible hors animation ou en l'absence de correspondance.
+    fn reveal(&self, run: &Run) -> f32 {
+        if run.words.is_empty() {
             return 1.;
         }
-        if self.on("wbw-keep-specific-word-style") {
-            if run.words.iter().any(|&w| w < self.active) {
-                1.
-            } else if run.words.contains(&self.active) {
-                p
-            } else {
-                0.
-            }
-        } else {
-            run.words
-                .iter()
-                .map(|&w| self.word_fade(w, false))
-                .fold(0., f32::max)
-        }
-    }
-    /// Opacité d'une unité, de son numéro ou du mot isolé.
-    fn opacity(&self, run: &Run, i: usize, p: f32, base: f32) -> f32 {
-        let Some(&[a, b]) = self.r.times.get(i) else {
-            return base;
-        };
-        let only = self.on("wbw-show-current-word-only");
-        let always = run.verse && self.on("wbw-always-show-verse-number") && !only;
-        let start = if always { 1. } else { base };
-        let value = if self.on("enable-wbw-current-word-opacity") {
-            start + (self.num("wbw-current-word-opacity", 1.) - start) * p
-        } else {
-            start
-        };
-        let t = self.time;
-        if only {
-            let d = self.fade.min((b - a) * 0.5);
-            return if t < a || t >= b {
-                0.
-            } else if d > 0. {
-                value * unit((t - a).min(b - t) / d)
-            } else {
-                value
-            };
-        }
-        if !always && self.on("wbw-reveal-on-recitation") {
-            // Une traduction déjà révélée ne doit pas disparaître à son second alignement.
-            if run.words.iter().any(|&w| w < self.active) {
-                return value;
-            }
-            if i > self.active || t < a {
-                return 0.;
-            }
-            if self.fade > 0. {
-                return value * unit((t - a) / self.fade.min(b - a).max(0.001));
-            }
-        }
-        value
+        self.animations(11)
+            .find(|a| a.variant == 11)
+            .map_or(1., |a| self.level(run, a))
     }
 }
 
@@ -987,13 +922,15 @@ mod tests {
         for (t, value) in [(50., 0.), (100., 1.), (150., 1.), (1099., 1.), (1101., 0.)] {
             assert_eq!(State::new(&row, t, 500.).text_fade(), value);
         }
-        assert_eq!(State::new(&row, 150., 500.).progress(0), 0.1);
+        assert!(State::new(&row, 150., 500.).animation(11).is_none());
     }
 
     /// Un mot bref atteint sa couleur avant le silence et ne continue pas à s'éclaircir.
     #[test]
     fn short_word_fades() {
-        let row: Row = serde_json::from_value(json!({"times":[[1000,1100],[1800,2000]]})).unwrap();
+        let mut row:Row=serde_json::from_value(json!({"ranges":[[0,3000]],"times":[[1000,1100],[1800,2000]],"styles":{"animation-11":r#"{"variant":0,"sync":"word","fadeIn":500,"fadeOut":500,"appearance":{"tail":true}}"#}})).unwrap();
+        row.prepare_motion(std::time::Instant::now(), &mut HashMap::new())
+            .unwrap();
         for (t, p) in [
             (0., 0.),
             (1050., 0.5),
@@ -1001,23 +938,24 @@ mod tests {
             (1350., 0.5),
             (1600., 0.),
         ] {
-            assert_eq!(State::new(&row, t, 500.).progress(0), p);
+            let state = State::new(&row, t, 500.);
+            assert_eq!(state.word_level(0, state.animation(11).unwrap()), p);
         }
     }
 
     /// La persistance de la couleur ne prolonge pas un style individuel temporaire.
     #[test]
     fn independent_word_styles() {
-        let row: Row = serde_json::from_value(json!({
-            "times":[[1000,1500],[2500,3000]], "runs":[{"words":[0]}],
-            "styles":{"wbw-persist-color":true,"wbw-reveal-specific-word-style":true,
-                "wbw-keep-specific-word-style":false}
-        }))
-        .unwrap();
-        for (t, visible) in [(500., 0.), (1300., 1.), (2300., 0.)] {
+        let mut row:Row=serde_json::from_value(json!({
+"ranges":[[0,4000]],"times":[[1000,1500],[2500,3000]],"runs":[{"words":[0]}],
+"styles":{"animation-11":r#"{"variant":1,"sync":"word","additional":[{"variant":11,"sync":"word","appearance":{"keep":false}}]}"#}
+})).unwrap();
+        row.prepare_motion(std::time::Instant::now(), &mut HashMap::new())
+            .unwrap();
+        for (t, visible, color) in [(500., 0., 0.), (1300., 1., 1.), (2300., 0., 1.)] {
             let s = State::new(&row, t, 100.);
-            let (i, p) = s.highlight(&row.runs[0]);
-            assert_eq!(s.reveal(&row.runs[0], i, p), visible);
+            assert_eq!(s.reveal(&row.runs[0]), visible);
+            assert_eq!(s.level(&row.runs[0], s.animation(11).unwrap()), color);
         }
     }
 
@@ -1026,19 +964,21 @@ mod tests {
     fn translated_unit_tracks_multiple_words() {
         let mut row: Row = serde_json::from_value(json!({
             "id": "fr", "times": [[0, 100], [150, 250], [250, 350]],
-            "styles": {"wbw-show-current-word-only": true, "wbw-persist-color": true},
+            "ranges": [[0, 1000]],
+            "styles": {"animation-11": r#"{"variant":13,"sync":"word","fadeIn":20,"fadeOut":20}"#},
             "runs": [{"text": "Au nom", "words": [0, 1]}]
         }))
         .unwrap();
+        row.prepare_motion(std::time::Instant::now(), &mut HashMap::new())
+            .unwrap();
         for (t, opacity) in [(50., 0.8), (120., 0.), (160., 0.4), (200., 0.8), (300., 0.)] {
             let state = State::new(&row, t, 20.);
             let run = &row.runs[0];
-            let (i, p) = state.highlight(run);
-            assert_eq!(state.opacity(run, i, p, 0.8), opacity);
+            assert_eq!(
+                state.level(run, state.animation(11).unwrap()) * 0.8,
+                opacity
+            );
         }
-        row.styles
-            .insert("wbw-show-current-word-only".into(), json!(false));
-        assert_eq!(State::new(&row, 300., 20.).highlight(&row.runs[0]).1, 1.);
     }
 
     /// Contrôle les paramètres réellement envoyés au shader de composition.

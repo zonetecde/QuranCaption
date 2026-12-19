@@ -20,6 +20,7 @@ export type FrameGeometry = {
 	width: number;
 	height: number;
 	layers: Layer[];
+	words?: [string, Box, Layer['transform']][];
 	collisions?: string[];
 };
 export type PreviewView = { rect: number[]; clip: number[]; size: number[] };
@@ -161,6 +162,7 @@ export function projectGeometry(
 		top: rect[1],
 		width: geometry.width,
 		height: geometry.height,
+		words: geometry.words ?? [],
 		collisions: geometry.collisions ?? []
 	};
 }

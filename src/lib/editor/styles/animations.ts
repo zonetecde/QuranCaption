@@ -53,6 +53,7 @@ export type Combination = { animations: Partial<Record<number, Animation>>; look
 export type SavedCombination = Combination & {
 	id: string;
 	name: string;
+	still?: boolean;
 	thumbnail?: SavedEffect['thumbnail'];
 };
 
@@ -95,6 +96,12 @@ export function combinationName(index: number): string {
 export function defaultAnimation(family: number, variant: number | 'cut'): Animation {
 	if (variant === 'cut') return { variant: 0, duration: 0 };
 	const animation: Animation = { variant };
+	if (family === 11 && [1, 2, 7].includes(variant)) {
+		animation.appearance =
+			variant === 7
+				? { color: '#ffb341', glowRadius: 22, tint: false }
+				: { color: variant === 1 ? '#65e6ca' : '#73ceff' };
+	}
 	if (family < 2) animation.duration = 1000;
 	if (animationUnit(family, animation) === 'word') animation.unit = 'word';
 	if (
@@ -323,7 +330,7 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 export function wordEffectTiming(a: Animation) {
 	return {
 		fadeIn: a.fadeIn ?? 100,
-		fadeOut: a.fadeOut ?? (a.variant === 7 ? 650 : [1, 6].includes(a.variant) ? 0 : 120),
+		fadeOut: a.fadeOut ?? (a.variant === 7 ? 650 : [1, 6, 11].includes(a.variant) ? 0 : 120),
 		moveDuration: a.variant === 3 ? (a.moveDuration ?? 160) : undefined
 	};
 }
@@ -336,6 +343,7 @@ function animationSignature(scope: EffectScope, family: number, a?: Animation): 
 	const edge = family < 2;
 	return JSON.stringify({
 		variant: a.variant,
+		appearance: a.appearance,
 		additional: a.additional?.map((item) => animationSignature(scope, family, item)),
 		enabled: a.enabled ?? true,
 		sync: a.sync ?? (edge ? 'fixed' : 'clip'),
@@ -388,12 +396,22 @@ export function combinationPatch(scope: EffectScope, combo: Combination, full: b
 			)
 		)
 			continue;
-		patch[animationKeys[family]] = JSON.stringify(animation);
+		const color = full && family === 11 ? combo.look['wbw-color'] : undefined;
+		patch[animationKeys[family]] = JSON.stringify(
+			typeof color === 'string'
+				? animationStack(
+						animationList(animation).map((item) => ({
+							...item,
+							appearance: { ...item.appearance, color }
+						}))
+					)
+				: animation
+		);
 		const group = animationGroups[family];
 		if (!group || animationList(animation).every((item) => item.enabled === false)) continue;
 		patch[group.toggle] = true;
-		if (family === 11 && scope.layer === 'arabic') patch['wbw-show-current-word-only'] = false;
-		if (full) {
+
+		if (full && family !== 11) {
 			for (const key of group.keys) {
 				if (key !== group.toggle && combo.look[key] !== undefined && property(scope, key))
 					patch[key] = combo.look[key];
@@ -478,12 +496,11 @@ export function saveCombination(scope: EffectScope, name: string): SavedCombinat
 		if (!animation) continue;
 		animations[family] = animation;
 		const group = animationGroups[family];
-		if (!group) continue;
+		if (!group || family === 11) continue;
 		const values = effectValues(scope, group);
 		if (!values) continue;
 		for (const key of group.keys) {
-			if (key !== group.toggle && (family !== 11 || key.endsWith('-color')))
-				look[key] = values[key];
+			if (key !== group.toggle) look[key] = values[key];
 		}
 	}
 	if (!Object.keys(animations).length) return;

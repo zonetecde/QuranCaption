@@ -47,7 +47,7 @@ async function fixture(kind: 'recitation' | 'speech', count: number, translation
 		.getCustomClipTrack()!
 		.addCustomClip(VideoStyleFactory.createCustomCategory(), 0, 2000);
 	return new Project(
-		new ProjectDetail('Test', 'Auteur', undefined, undefined, undefined, null, null, kind),
+		new ProjectDetail('Test', 'Auteur', undefined, undefined, null, null, kind),
 		content
 	);
 }

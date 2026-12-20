@@ -173,6 +173,13 @@
 		};
 	});
 
+	// La boucle d’affichage lit ces valeurs hors du graphe réactif. Les garder abonnées
+	// évite de réévaluer les sous-titres à chaque trame quand la scène est inchangée.
+	$effect(() => {
+		void captionData;
+		void sceneMedia;
+	});
+
 	/**
 	 * Publie la dernière scène au rythme de l'affichage, sans accumuler de commandes.
 	 * @param {number} now Temps du navigateur en millisecondes.

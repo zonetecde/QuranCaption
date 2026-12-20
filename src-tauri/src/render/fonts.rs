@@ -115,13 +115,22 @@ pub(super) fn asset(path: &str) -> Result<Vec<u8>, String> {
             };
         }
         return debug_fonts!(
-            "Hafs.ttf", "Surahs.ttf", "Surahs2.ttf", "ScheherazadeNew-Regular.ttf",
-            "IndoPak.ttf", "Basmalah-1-to-122.ttf", "Elgharib-istieadha.ttf",
-            "reciters/reciters.ttf", "speakers/speakers.ttf",
-            "QPC1/fonts/QPC1BSML.ttf", "QPC2/fonts/QPC2BSML.ttf",
-            "fonts/zain/Zain-ExtraLight.ttf", "fonts/zain/Zain-Light.ttf",
-            "fonts/zain/Zain-Regular.ttf", "fonts/zain/Zain-Bold.ttf",
-            "fonts/zain/Zain-ExtraBold.ttf", "fonts/zain/Zain-Black.ttf",
+            "Hafs.ttf",
+            "Surahs.ttf",
+            "Surahs2.ttf",
+            "ScheherazadeNew-Regular.ttf",
+            "IndoPak.ttf",
+            "Basmalah-1-to-122.ttf",
+            "Elgharib-istieadha.ttf",
+            "reciters/reciters.ttf",
+            "QPC1/fonts/QPC1BSML.ttf",
+            "QPC2/fonts/QPC2BSML.ttf",
+            "fonts/zain/Zain-ExtraLight.ttf",
+            "fonts/zain/Zain-Light.ttf",
+            "fonts/zain/Zain-Regular.ttf",
+            "fonts/zain/Zain-Bold.ttf",
+            "fonts/zain/Zain-ExtraBold.ttf",
+            "fonts/zain/Zain-Black.ttf",
         );
     }
     #[cfg(all(any(test, debug_assertions), not(target_os = "android")))]
@@ -172,7 +181,6 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
         "basmalah" => asset("Basmalah-1-to-122.ttf")?,
         "elgharib-istieadha" => asset("Elgharib-istieadha.ttf")?,
         "reciters" => asset("reciters/reciters.ttf")?,
-        "speakers" => asset("speakers/speakers.ttf")?,
         "surahs" => asset("Surahs.ttf")?,
         "surahs2" => asset("Surahs2.ttf")?,
         "qpc1bsml" => asset("QPC1/fonts/QPC1BSML.ttf")?,

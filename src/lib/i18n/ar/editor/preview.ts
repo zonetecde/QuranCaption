@@ -18,7 +18,8 @@ export default {
 		'يمكنك فقط تمكين "التكرار حتى النهاية" إذا كان هذا هو المقطع الوحيد في المسار.',
 	antiCollisionNotice: 'تم تفعيل نمط منع التصادم',
 	antiCollisionNoticeHelpEnabled:
-		'تم تمكينه. يمكنه نقل الترجمات تلقائيًا والتداخل مع التخطيط الدقيق الذي تريده. يمكنك تعطيله في اللوحة اليسرى.',
+		'مفعّل. يحرّك الترجمة تلقائيًا لمنع التداخل. عطّله لإبقاء الترجمة في الموضع الذي اخترته.',
+	disableAntiCollision: 'تعطيل منع التداخل',
 	antiCollisionNoticeHelpAlternative: 'الحل الآخر لمنع تداخل الترجمة هو استخدام الأنماط',
 	antiCollisionNoticeHelpAnd: 'و',
 	antiCollisionNoticeHelpTargets: 'لكل من اللغة العربية والترجمات.',

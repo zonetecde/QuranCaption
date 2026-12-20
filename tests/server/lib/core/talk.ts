@@ -19,7 +19,7 @@ export function fixture(): ProjectFile {
 	return {
 		version: 4,
 		kind: 'test-talk',
-		detail: { id: 42, name: 'Conférence', projectType: 'Studio' },
+		detail: { id: 42, name: 'Conférence' },
 		preferences: {},
 		content: {
 			assets: [{ id: 10, filePath: 'media' }],

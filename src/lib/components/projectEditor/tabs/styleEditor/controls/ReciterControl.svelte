@@ -100,8 +100,7 @@
 		class="mt-2 text-center text-3xl tracking-normal"
 		dir="rtl"
 		class:arabic={reciter.number === -1}
-		class:speakers-font={speech && reciter.number !== -1}
-		class:reciters-font={!speech && reciter.number !== -1}
+		class:reciters-font={reciter.number !== -1}
 	>
 		{reciter.number === -1 ? reciter.arabic : reciter.number}
 	</div>

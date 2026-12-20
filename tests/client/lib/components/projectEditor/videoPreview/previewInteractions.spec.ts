@@ -34,16 +34,7 @@ test.each(['recitation', 'speech'] as const)(
 	'uses the presented %s frame for targeting, order and snapping',
 	async (kind) => {
 		const content = await ProjectContent.getDefaultProjectContent(kind);
-		const detail = new ProjectDetail(
-			'Geometry',
-			'',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			kind
-		);
+		const detail = new ProjectDetail('Geometry', '', undefined, undefined, null, null, kind);
 		const clips =
 			kind === 'speech'
 				? [new SpeechClip(0, 1000, 'Hello'), new SpeechClip(1000, 2000, 'Next')]

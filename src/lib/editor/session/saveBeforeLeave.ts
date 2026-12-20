@@ -1,3 +1,4 @@
+import { scheduleThumbnail } from '$lib/services/project/projectThumbnail';
 import ExportQueue from '$lib/services/export/ExportQueue';
 import ExportService from '$lib/services/export/ExportService';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -92,7 +93,11 @@ export function startAutosave(project: Project) {
 		}
 	}
 
-	history.onMutation = schedule;
+	scheduleThumbnail(project);
+	history.onMutation = () => {
+		schedule();
+		scheduleThumbnail(project);
+	};
 	const interval = setInterval(() => {
 		// La lecture seule déplace le curseur sans justifier une écriture du projet.
 		if (
@@ -109,6 +114,7 @@ export function startAutosave(project: Project) {
 		stop(): void {
 			controller.abort();
 			history.onMutation = undefined;
+			scheduleThumbnail(project, true);
 			clearInterval(interval);
 			clearScheduled();
 		}

@@ -468,26 +468,26 @@ export class AnalyticsService {
 
 	/**
 	 * Tracks a successfully created project.
-	 * @param {string | undefined} projectType Stable project type.
+	 * @param {string | undefined} projectKind Project kind.
 	 * @param {boolean} hasCustomReciter Whether a custom reciter was entered.
 	 * @returns {void}
 	 */
-	static trackProjectCreated(projectType?: string, hasCustomReciter = false): void {
+	static trackProjectCreated(projectKind?: string, hasCustomReciter = false): void {
 		this.track('project_created', {
-			project_type: projectType,
+			project_type: projectKind,
 			has_custom_reciter: hasCustomReciter
 		});
 	}
 
 	/**
 	 * Tracks a project opened in the editor.
-	 * @param {string | undefined} projectType Stable project type.
+	 * @param {string | undefined} projectKind Project kind.
 	 * @param {boolean} isBatchProject Whether the project belongs to a batch.
 	 * @returns {void}
 	 */
-	static trackProjectOpened(projectType?: string, isBatchProject = false): void {
+	static trackProjectOpened(projectKind?: string, isBatchProject = false): void {
 		this.track('project_opened', {
-			project_type: projectType,
+			project_type: projectKind,
 			is_batch_project: isBatchProject
 		});
 	}

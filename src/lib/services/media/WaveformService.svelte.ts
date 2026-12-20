@@ -4,6 +4,13 @@ let _refreshVersion = $state(0);
 const peaksCache: Map<string, number[]> = new Map();
 
 export class WaveformService {
+	/** Réutilise les pics de la timeline sans relancer le décodage.
+	 * @param {string} path Chemin du média.
+	 * @returns {number[] | undefined} Pics déjà disponibles. */
+	static cachedPeaks(path: string) {
+		return peaksCache.get(path);
+	}
+
 	static get refreshVersion() {
 		return _refreshVersion;
 	}

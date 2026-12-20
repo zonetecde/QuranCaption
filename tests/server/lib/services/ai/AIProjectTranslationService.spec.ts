@@ -108,16 +108,7 @@ function createProject(): Project {
 		])
 	];
 	return new Project(
-		new ProjectDetail(
-			'AI translation test',
-			'speaker',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			'speech'
-		),
+		new ProjectDetail('AI translation test', 'speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([new SpeechTrack()]), [], undefined, videoStyle)
 	);
 }

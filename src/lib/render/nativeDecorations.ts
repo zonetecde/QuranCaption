@@ -314,9 +314,9 @@ export function nativeDecorations(
 			kind === 'surah'
 				? resolveQuranTextTags(format, { ...tags, number: surah })
 				: resolveQuranTextTags(format, {
-						number: reciter.number,
+						number: speech && reciter.number === -1 ? '' : reciter.number,
 						transliteration: reciter.latin,
-						arabic: reciter.arabic
+						arabic: speech ? reciter.arabic || reciter.latin : reciter.arabic
 					});
 		const x = Number(value(`${id}-horizontal-position`));
 		const y = Number(value(`${id}-vertical-position`));
@@ -332,9 +332,7 @@ export function nativeDecorations(
 					: 'Surahs'
 				: fallback
 					? 'Hafs'
-					: speech
-						? 'Speakers'
-						: 'Reciters';
+					: 'Reciters';
 		const glyph =
 			kind === 'surah'
 				? String(surah).padStart(3, '0')

@@ -18,7 +18,8 @@ export default {
 		'You can only enable "Loop until the end" if this is the only clip in the track.',
 	antiCollisionNotice: 'Anti-collision style is enabled',
 	antiCollisionNoticeHelpEnabled:
-		'is enabled. It can automatically move subtitles and interfere with the exact layout you want. You can disable it in the left panel.',
+		'is enabled. It automatically moves subtitles to prevent overlap. Turn it off to keep subtitles where you place them.',
+	disableAntiCollision: 'Disable anti-collision',
 	antiCollisionNoticeHelpAlternative:
 		'Another solution to prevent subtitle overlap is to use the styles',
 	antiCollisionNoticeHelpAnd: 'and',

@@ -2,9 +2,6 @@ export default {
 	backup: 'Backup',
 	errorImportingStyles: 'Error importing styles',
 	stylesFileInvalid: 'Your styles file is either invalid or corrupted.',
-	projectsOrganized: 'The projects have been organized into sub-categories.',
-	organizingProjects: 'Organizing Projects...',
-	organizeProjectFolders: 'Organize Project Folders',
 	projectBackup: 'Project and Batch Backup',
 	backupDescription:
 		'Export all projects and batches into one backup file, or import a full backup later. Your data is always stored locally on your machine.',

@@ -1,3 +1,12 @@
+import { invoke } from '@tauri-apps/api/core';
+import {
+	scheduleThumbnail,
+	readThumbnail,
+	deleteThumbnail
+} from '$lib/services/project/projectThumbnail';
+import { WaveformService } from '$lib/services/media/WaveformService.svelte';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { Status } from '$lib/classes/project/Status';
 import WordInspector from '$lib/components/projectEditor/tabs/styleEditor/WordInspector.svelte';
 import { animationLabels } from '$lib/components/projectEditor/tabs/animations/animationLabels';
 import { readWord, wordEditor } from '$lib/editor/styles/wordStyles.svelte';
@@ -26,8 +35,8 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { ProjectEditorTabs } from '$lib/classes/enums';
-import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import RecitersManager from '$lib/classes/quran/Reciter';
 import { Quran } from '$lib/classes/quran/Quran';
@@ -987,7 +996,9 @@ it('shares the layer stack across desktop workspaces and keeps hidden entries ac
 	parent.name = 'Decorations';
 	parent.locked = true;
 	await tick();
-	const inherited = banner.querySelector<HTMLButtonElement>('button[aria-label*="Inherited lock"]')!;
+	const inherited = banner.querySelector<HTMLButtonElement>(
+		'button[aria-label*="Inherited lock"]'
+	)!;
 	expect(inherited.disabled).toBe(false);
 	expect(inherited.title).toContain('Unlock track · Decorations');
 	inherited.click();
@@ -1058,7 +1069,16 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 	project.projectEditorState.export.selectedChoice = 'subtitles';
 	const session = getProjectSession(project);
 	const created = await ProjectService.createEmptyProject({ name: 'New project', reciter: 'Test' });
+	const detail = globalState.userProjectsDetails.find((p) => p.id === created.detail.id)!;
+	detail.starred = true;
+	detail.reciter = 'Edited';
+	detail.status = Status.EXPORTED;
+	await ProjectService.saveDetail(detail, false);
 	const empty = await ProjectService.load(created.detail.id);
+	expect(empty.detail.starred).toBe(true);
+	expect(empty.detail.reciter).toBe('Edited');
+	expect(empty.detail.status.status).toBe(Status.EXPORTED.status);
+	expect(empty.detail.updatedAt).toEqual(created.detail.updatedAt);
 	expect(empty.content.videoStyle.styles.map((styles) => styles.target)).toEqual([
 		'global',
 		'arabic'
@@ -1325,7 +1345,7 @@ it.each([
 		).toBe('en-test');
 		const copy = await ProjectService.duplicate(saved.detail.id);
 		expect(copy.kind).toBe('speech');
-		expect(copy.detail.projectType).toBe(project.detail.projectType);
+		expect(copy.detail.starred).toBe(project.detail.starred);
 		expect(copy.detail.id).not.toBe(project.detail.id);
 		globalState.currentProject = copy;
 		const restored = globalState.getSpeechClips[0];
@@ -3123,3 +3143,58 @@ it.each([390, 1440])(
 		expect(tr.text).toBe('New wording');
 	}
 );
+
+it('coalesces home previews, skips metadata and preserves the last image on failure', async () => {
+	await prepareEditor();
+	const project = await ProjectService.createEmptyProject({
+		name: 'Portrait',
+		kind: 'speech',
+		videoDimensions: { width: 1080, height: 1920 }
+	});
+	const id = project.detail.id;
+	const asset = new Asset();
+	asset.filePath = '/test/portrait.jpg';
+	asset.type = AssetType.Image;
+	asset.id = 7;
+	project.content.assets.push(asset);
+	const video = project.content.timeline.getMediaTrack(TrackType.Video);
+	video.clips = [new AssetClip(0, 6000, asset.id)];
+	const ipc = vi.mocked(invoke);
+	ipc.mockClear();
+	ipc.mockResolvedValueOnce(new Uint8Array([255, 216, 255, 217]).buffer);
+	for (let i = 0; i < 20; i++) scheduleThumbnail(project);
+	scheduleThumbnail(project, true);
+	await vi.waitFor(async () =>
+		expect((await readThumbnail(id))?.jpeg).toContain('data:image/jpeg')
+	);
+	expect(ipc).toHaveBeenCalledOnce();
+	expect(ipc).toHaveBeenCalledWith(
+		'render_preset_preview',
+		expect.objectContaining({
+			timeMs: 3000,
+			caption: expect.objectContaining({ output: [270, 480] })
+		})
+	);
+	const original = await readThumbnail(id);
+	project.detail.starred = true;
+	project.detail.name = 'Renamed';
+	scheduleThumbnail(project, true);
+	await new Promise((resolve) => setTimeout(resolve, 80));
+	expect(ipc).toHaveBeenCalledOnce();
+	asset.filePath = '/test/missing.jpg';
+	ipc.mockRejectedValueOnce(new Error('Missing media'));
+	scheduleThumbnail(project, true);
+	await vi.waitFor(() => expect(ipc).toHaveBeenCalledTimes(2));
+	expect(await readThumbnail(id)).toEqual(original);
+	video.clips = [];
+	asset.type = AssetType.Audio;
+	project.content.timeline.getMediaTrack(TrackType.Audio).clips = [
+		new AssetClip(0, 6000, asset.id)
+	];
+	vi.spyOn(WaveformService, 'cachedPeaks').mockReturnValue([0, 0.5, 1]);
+	scheduleThumbnail(project, true);
+	await vi.waitFor(async () => expect((await readThumbnail(id))?.peaks).toHaveLength(96));
+	expect(ipc).toHaveBeenCalledTimes(2);
+	await deleteThumbnail(id);
+	expect(await readThumbnail(id)).toBeUndefined();
+});

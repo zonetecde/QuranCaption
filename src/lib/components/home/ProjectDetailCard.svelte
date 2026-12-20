@@ -1,8 +1,10 @@
 <script lang="ts">
-	import { getSpeakerDisplayName } from '$lib/services/speech/SpeakerLibrary';
 	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
-	import LL from '$lib/i18n/i18n-svelte';
+	import Icon from '../shared/Icon.svelte';
+	import ProjectThumbnail from './ProjectThumbnail.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
@@ -10,12 +12,10 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import EditableText from '../shared/EditableText.svelte';
 	import ModalManager from '../modals/ModalManager';
-	import ProjectTypeSelector from './ProjectTypeSelector.svelte';
 	import { Status } from '$lib/classes/project/Status';
 	import { slide } from 'svelte/transition';
 	import { openProject } from '$lib/editor/session/openProject';
 	import { discordService } from '$lib/services/app/DiscordService';
-	import { onDestroy } from 'svelte';
 	import Exporter from '$lib/services/export/Exporter';
 	import toast from 'svelte-5-french-toast';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
@@ -24,32 +24,47 @@
 
 	let {
 		projectDetail = $bindable(),
+		featured = false,
 		draggable = false,
 		isActiveDrag = false,
-		onProjectDragStart,
-		onProjectDragEnd
+		onProjectDragStart
 	}: {
 		projectDetail: ProjectDetail;
+		featured?: boolean;
 		draggable?: boolean;
 		isActiveDrag?: boolean;
 		onProjectDragStart?: (projectDetail: ProjectDetail, event: PointerEvent) => void;
-		onProjectDragEnd?: () => void;
 	} = $props();
 
-	let isDragging = $state(false);
 	let isListView = $derived(
 		(globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
 	);
-	const projectThumbnailCount = 11;
-	let prominentSurahId = $derived(projectDetail.getProminentSurah());
-	const thumbnailUrl = `/thumbnails/${(Math.abs(projectDetail.id - 1) % projectThumbnailCount) + 1}.jpg`;
+	const person = $derived(
+		['not set', 'Unknown speaker'].includes(projectDetail.reciter)
+			? $LL.home.library.unassigned()
+			: projectDetail.reciter
+	);
+	const elapsed = $derived(Math.max(0, Date.now() - projectDetail.updatedAt.getTime()));
+	const age = $derived(
+		new Intl.RelativeTimeFormat($locale, { numeric: 'auto', style: 'short' }).format(
+			-Math.floor(elapsed / (elapsed < 3600000 ? 60000 : elapsed < 86400000 ? 3600000 : 86400000)),
+			elapsed < 3600000 ? 'minute' : elapsed < 86400000 ? 'hour' : 'day'
+		)
+	);
+	let statusMenu: ReturnType<typeof ContextMenu>;
+	let showProjectDetails = $state(false);
 
-	$effect(() => {
-		// Keep the local visual state aligned with the homepage drag lifecycle.
-		if (!isActiveDrag && isDragging) {
-			isDragging = false;
+	/** Enregistre le favori sans déplacer la date de montage.
+	 * @returns {Promise<void>} Persistance du résumé. */
+	async function toggleStar() {
+		projectDetail.starred = !projectDetail.starred;
+		try {
+			await ProjectService.saveDetail(projectDetail, false);
+		} catch (error) {
+			projectDetail.starred = !projectDetail.starred;
+			toast.error(error instanceof Error ? error.message : String(error));
 		}
-	});
+	}
 
 	async function deleteProjectButtonClick(e: MouseEvent) {
 		if (e.button !== 0) return; // Only handle left click
@@ -101,310 +116,216 @@
 		}
 	}
 
-	onDestroy(() => {
-		if (typeof window !== 'undefined') {
-			window.removeEventListener('click', handleWindowClick);
-		}
-	});
-
 	async function openProjectButtonClick() {
 		if (await openProject(projectDetail.id)) discordService.setEditingState();
 	}
-
-	// Gestion du menu de statut
-	let showStatusMenu = $state(false);
-	const statuses: Status[] = Object.values(Status).filter((v) => v instanceof Status) as Status[];
-
-	async function selectStatus(s: Status) {
-		projectDetail.status = s;
-		showStatusMenu = false;
-		await ProjectService.saveDetail(projectDetail, false);
-	}
-
-	function toggleStatusMenu(e: MouseEvent) {
-		e.stopPropagation();
-		showStatusMenu = !showStatusMenu;
-	}
-
-	function handleWindowClick() {
-		showStatusMenu = false;
-	}
-
-	// Fermer en cliquant dehors
-	if (typeof window !== 'undefined') {
-		window.addEventListener('click', handleWindowClick);
-	}
-
-	// Gestion de l'affichage des détails du projet
-	let showProjectDetails = $state(false);
-
-	function toggleProjectDetails(e: MouseEvent) {
-		e.stopPropagation();
-		showProjectDetails = !showProjectDetails;
-	}
-
-	/**
-	 * Starts the custom pointer-driven drag used by the homepage explorer.
-	 */
-	function handlePointerDragStart(event: PointerEvent) {
-		if (event.button !== 0 || !draggable) return;
-		const target = event.target;
-		if (
-			target instanceof HTMLElement &&
-			target.closest('[data-no-drag], button, input, textarea, select, a, [contenteditable="true"]')
-		) {
-			return;
-		}
-		event.stopPropagation();
-		event.preventDefault();
-		isDragging = true;
-		onProjectDragStart?.(projectDetail, event);
-	}
-
-	function handleDragHandlePointerDown(event: PointerEvent) {
-		if (event.button !== 0 || !draggable) return;
-		event.stopPropagation();
-		event.preventDefault();
-		isDragging = true;
-		onProjectDragStart?.(projectDetail, event);
-	}
-
-	function handlePointerDragEnd() {
-		if (!draggable) return;
-		isDragging = false;
-		onProjectDragEnd?.();
-	}
 </script>
 
-<div
-	class={`group relative bg-secondary backdrop-blur-[10px] border border-[var(--border-color)] rounded-xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] flex flex-col justify-between transition-all duration-300 ${
-		draggable ? 'hover:-translate-y-1 hover:shadow-2xl' : 'hover:shadow-2xl'
-	} ${isDragging ? 'scale-[0.98] opacity-70 cursor-grabbing' : ''}`}
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape') showProjectDetails = false;
+	}}
+/>
+<article
+	class:featured
+	class:list={!featured && isListView}
+	class:opacity-60={isActiveDrag}
 	data-project-card={projectDetail.id}
 >
-	<div>
-		{#if globalState.settings!.persistentUiState.projectCardView === 'grid'}
-			<section
-				dir="ltr"
-				class={`relative h-40 w-full rounded-t-lg bg-cover bg-center object-cover ${
-					draggable ? 'cursor-grab active:cursor-grabbing' : ''
-				}`}
-				style={`background-image: url('${thumbnailUrl}')`}
-				onpointerdown={handlePointerDragStart}
-			>
-				<div
-					class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/10 transition-all duration-300 group-hover:backdrop-blur-[3px]"
-				></div>
-				<div class="relative flex h-full items-center justify-center text-white">
-					{#if prominentSurahId}
-						<span
-							class="surahs-font text-7xl leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
-							aria-hidden="true"
-						>
-							{prominentSurahId.toString().padStart(3, '0')}
-						</span>
-					{/if}
-					{#if projectDetail.reciter !== 'not set'}
-						<span
-							data-project-reciter
-							dir="auto"
-							class="absolute bottom-3 start-1/2 max-w-[70%] -translate-x-1/2 truncate text-center text-sm font-semibold drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
-						>
-							{projectDetail.kind === 'speech'
-								? getSpeakerDisplayName(projectDetail.speaker)
-								: projectDetail.reciter}
-						</span>
-					{/if}
-					<span
-						class="absolute bottom-1.5 start-1.5 text-xs font-medium drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] bg-black/60 rounded-md px-1"
-					>
-						{projectDetail.duration.getFormattedTime(false)}
-					</span>
-				</div>
-				<div class="absolute end-3 top-3">
-					<ProjectTypeSelector
-						{projectDetail}
-						variant="badge"
-						onBeforeOpen={() => (showStatusMenu = false)}
-					/>
-				</div>
-			</section>
+	<button
+		class="open"
+		aria-label={(featured ? $LL.home.library.resume() : $LL.home.openProject()) +
+			' ' +
+			projectDetail.name}
+		onclick={openProjectButtonClick}
+		oncontextmenu={(event) => contextMenu?.show(event)}
+		onpointerdown={(event) => {
+			if (draggable && event.button === 0 && event.pointerType === 'mouse') {
+				event.preventDefault();
+				onProjectDragStart?.(projectDetail, event);
+			}
+		}}
+	></button>
+	<section class="thumb" dir="ltr">
+		<ProjectThumbnail detail={projectDetail} />
+		{#if !featured}
+			<span class="duration">{projectDetail.duration.getFormattedTime(false)}</span>
+			{#if projectDetail.kind === 'speech'}<span class="speech"
+					><Icon name="Mic" size={12} />{$LL.home.library.speechTab()}</span
+				>{/if}
 		{/if}
-		<div class="relative mt-4 px-4 pb-4">
-			<div class="flex justify-between items-start mb-2">
-				<EditableText
-					text={$LL.home.projectNamePlaceholder()}
-					bind:value={projectDetail.name}
-					maxLength={ProjectDetail.NAME_MAX_LENGTH}
-					placeholder={projectDetail.name}
-					parentClasses="text-accent max-w-[80%]"
-					textClasses="text-lg font-semibold truncate"
-					action={async () => {
-						await ProjectService.saveDetail(projectDetail); // Sauvegarde le projet
-					}}
-				/>
-
-				<div class="relative">
-					<button
-						class="bg-transparent cursor-pointer text-xs group hover:-translate-x-3 rtl:hover:translate-x-3 flex items-center gap-2 me-0 duration-300 relative"
-						onclick={toggleStatusMenu}
-						type="button"
-					>
-						<span
-							class="w-3 h-3 rounded-full inline-block duration-300 rtl:order-1"
-							style={`background-color: ${projectDetail.status.color}`}
-						></span>
-						{getStatusLabel(projectDetail.status, get(LL))}
-						<span
-							class="material-icons-outlined text-[10px] w-10 duration-300 absolute start-full top-1/2 -translate-y-1/2 scale-75 pointer-events-none opacity-0 group-hover:opacity-60 group-hover:scale-100 group-hover:-translate-x-2 rtl:group-hover:translate-x-2"
-							aria-hidden="true">arrow_drop_down</span
-						>
-					</button>
-					{#if showStatusMenu}
-						<ul
-							class="absolute top-full end-0 mt-1 w-40 rounded-md border border-[var(--border-color)] bg-[var(--bg-secondary)] shadow-xl py-1 z-20 backdrop-blur-sm"
-							data-no-drag
-							onpointerdown={(event) => event.stopPropagation()}
-						>
-							{#each statuses as s (s.status)}
-								<li
-									class={`flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer select-none transition-colors hover:bg-white/5 rounded-sm ${s === projectDetail.status ? 'bg-white/10' : ''}`}
-									onclick={() => selectStatus(s)}
-								>
-									<span class="w-3 h-3 rounded-full" style={`background-color: ${s.color}`}
-									></span>{getStatusLabel(s, get(LL))}
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
+	</section>
+	{#if featured}
+		<div class="veil"></div>
+		<div class="copy">
+			<div class="kicker flex items-center gap-2">
+				<Icon name="RotateCcw" size={15} />{$LL.home.library.continueEditing()}
 			</div>
-			<div class="flex items-center gap-x-1 text-xs text-[var(--text-secondary)] -mb-1.5">
-				{projectDetail.kind === 'speech' ? $LL.home.speakerLabel() : $LL.home.reciterLabel()}
-				<EditableText
-					text={projectDetail.kind === 'speech'
-						? $LL.home.projectSpeakerPlaceholder()
-						: $LL.home.projectReciterPlaceholder()}
-					bind:value={projectDetail.reciter}
-					maxLength={projectDetail.kind === 'speech'
-						? ProjectDetail.SPEAKER_MAX_LENGTH
-						: ProjectDetail.RECITER_MAX_LENGTH}
-					placeholder={projectDetail.reciter}
-					textClasses="font-semibold"
-					action={async () => {
-						await ProjectService.saveDetail(projectDetail); // Sauvegarde le projet
-					}}
-					inputType={projectDetail.kind === 'speech' ? 'speakers' : 'reciters'}
-				/>
-			</div>
-			{#if globalState.settings!.persistentUiState.projectCardView === 'list'}
-				<ProjectTypeSelector {projectDetail} onBeforeOpen={() => (showStatusMenu = false)} />
-			{/if}
-
-			<p class="text-xs text-[var(--text-secondary)] mb-1">
-				{$LL.home.durationLabel()}
-				{projectDetail.duration.getFormattedTime(false)}
+			<h2 dir="auto" class="truncate">{projectDetail.name}</h2>
+			<p class="truncate">
+				{person} · {projectDetail.duration.getFormattedTime(false)}<span class="max-lg:hidden">
+					· {age}</span
+				>
 			</p>
-			<p class="text-xs text-[var(--text-secondary)] mb-3 verserange">
-				{#if projectDetail.kind === 'speech'}{$LL.home.speech()}{:else}{$LL.home.versesLabel()}
-					<span class="font-medium text-[var(--text-primary)]"
-						>{projectDetail.verseRange.toString()}</span
-					>{/if}
-			</p>
-
-			<!-- Bouton discret pour basculer les détails -->
-			<button
-				class={'absolute bottom-0 end-0 p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] opacity-60 hover:opacity-100 transition-all duration-200  cursor-pointer ' +
-					(showProjectDetails ? ' translate-y-2' : '')}
-				onclick={toggleProjectDetails}
-				type="button"
-				title={showProjectDetails ? $LL.home.hideDetails() : $LL.home.showDetails()}
+			<span class="resume inline-flex items-center gap-2"
+				><Icon name="Play" size={15} />{$LL.home.library.resume()}</span
 			>
-				<span
-					class={'material-icons-outlined text-sm transition-transform duration-200 ' +
-						(showProjectDetails ? '-rotate-180' : '')}
+		</div>
+		<button
+			class="fold"
+			title={$LL.home.collapse()}
+			onclick={() => {
+				if (globalState.settings) {
+					globalState.settings.persistentUiState.homeResumeCollapsed = true;
+					void Settings.save();
+				}
+			}}><span class="material-icons-outlined">expand_less</span></button
+		>
+	{:else}
+		<div class="desc">
+			<div class="flex items-center justify-between gap-1">
+				<strong dir="auto" class="truncate">{projectDetail.name}</strong>
+				<button
+					class="more"
+					aria-label={$LL.common.actions()}
+					aria-haspopup="menu"
+					onclick={(e) => contextMenu?.show(e)}><Icon name="Ellipsis" /></button
 				>
-					expand_more
-				</span>
-			</button>
-
-			{#if showProjectDetails}
-				<div
-					class="project-details space-y-2 mt-3 pb-3 pt-3 border-t border-[var(--border-color)]"
-					transition:slide={{ duration: 300 }}
+			</div>
+			<div data-project-reciter dir="auto" class="by truncate">{person}</div>
+			<div class="below flex items-center gap-2">
+				<button class="flex items-center gap-1.5 truncate" onclick={(e) => statusMenu.show(e)}
+					><span
+						class="size-1.5 rounded-full shrink-0"
+						style:background={projectDetail.status.color}
+					></span>{getStatusLabel(projectDetail.status, $LL)}</button
 				>
-					<div>
+				<span class="truncate">· {age}</span>
+			</div>
+		</div>
+	{/if}
+	<button
+		class="star"
+		class:yes={projectDetail.starred}
+		aria-label={projectDetail.starred ? $LL.home.library.unstar() : $LL.home.library.star()}
+		aria-pressed={projectDetail.starred}
+		onclick={toggleStar}
+		><span class="material-icons">{projectDetail.starred ? 'star' : 'star_outline'}</span></button
+	>
+	{#if featured}<button
+			class="more banner-menu"
+			aria-label={$LL.common.actions()}
+			onclick={(e) => contextMenu?.show(e)}><Icon name="Ellipsis" /></button
+		>{/if}
+</article>
+{#if showProjectDetails}
+	<div class="modal-wrapper">
+		<div
+			class="bg-secondary rounded-xl border border-color p-5 space-y-3 w-[420px] max-w-full max-h-[85dvh] overflow-auto"
+		>
+			<div class="flex justify-between">
+				<strong>{$LL.home.showDetails()}</strong><button
+					aria-label={$LL.common.close()}
+					onclick={() => (showProjectDetails = false)}><Icon name="X" /></button
+				>
+			</div>
+			<EditableText
+				text={$LL.home.projectNamePlaceholder()}
+				bind:value={projectDetail.name}
+				maxLength={ProjectDetail.NAME_MAX_LENGTH}
+				placeholder={projectDetail.name}
+				parentClasses="text-accent max-w-[80%]"
+				textClasses="text-lg font-semibold truncate"
+				action={async () => {
+					await ProjectService.saveDetail(projectDetail, false);
+				}}
+			/>
+			<div class="text-sm text-secondary">
+				{projectDetail.kind === 'speech' ? $LL.home.speakerLabel() : $LL.home.reciterLabel()}
+			</div>
+			<EditableText
+				text={projectDetail.kind === 'speech'
+					? $LL.home.projectSpeakerPlaceholder()
+					: $LL.home.projectReciterPlaceholder()}
+				bind:value={projectDetail.reciter}
+				maxLength={projectDetail.kind === 'speech'
+					? ProjectDetail.SPEAKER_MAX_LENGTH
+					: ProjectDetail.RECITER_MAX_LENGTH}
+				placeholder={projectDetail.reciter}
+				textClasses="font-semibold"
+				action={async () => {
+					await ProjectService.saveDetail(projectDetail, false);
+				}}
+				inputType={projectDetail.kind === 'speech' ? 'speakers' : 'reciters'}
+			/>
+			<div>{$LL.home.durationLabel()} {projectDetail.duration.getFormattedTime(false)}</div>
+			{#if projectDetail.kind === 'recitation'}<div>
+					{$LL.home.versesLabel()}
+					{projectDetail.verseRange.toString()}
+				</div>{/if}
+			<div>{$LL.home.createdLabel()} {projectDetail.createdAt.toLocaleDateString()}</div>
+			<div>{$LL.home.updatedLabel()} {projectDetail.updatedAt.toLocaleDateString()}</div>
+			<div
+				class="project-details space-y-2 mt-3 pb-3 pt-3 border-t border-[var(--border-color)]"
+				transition:slide={{ duration: 300 }}
+			>
+				<div>
+					<div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1">
+						<span
+							>{projectDetail.kind === 'speech'
+								? $LL.editor.transcriptionProgress()
+								: $LL.home.captioning()}</span
+						>
+						<span class="font-medium text-[var(--text-primary)]"
+							>{projectDetail.percentageCaptioned}%</span
+						>
+					</div>
+					<div class="bg-[var(--border-color)] rounded h-2 overflow-hidden">
+						<div
+							class="bg-[var(--accent-primary)] h-full rounded transition-all duration-300 ease-in-out"
+							style="width: {projectDetail.percentageCaptioned}%;"
+						></div>
+					</div>
+				</div>
+				<div class="space-y-2">
+					{#each Object.entries(projectDetail.translations) as [id, { label: language, percentage }] (id)}
 						<div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1">
-							<span
-								>{projectDetail.kind === 'speech'
-									? $LL.editor.transcriptionProgress()
-									: $LL.home.captioning()}</span
-							>
-							<span class="font-medium text-[var(--text-primary)]"
-								>{projectDetail.percentageCaptioned}%</span
-							>
+							<span>{$LL.home.translationProgress({ language })} </span>
+							<span class="font-medium text-[var(--text-primary)]">{percentage}%</span>
 						</div>
 						<div class="bg-[var(--border-color)] rounded h-2 overflow-hidden">
 							<div
 								class="bg-[var(--accent-primary)] h-full rounded transition-all duration-300 ease-in-out"
-								style="width: {projectDetail.percentageCaptioned}%;"
+								style="width: {percentage}%;"
 							></div>
 						</div>
-					</div>
-					<div class="space-y-2">
-						{#each Object.entries(projectDetail.translations) as [id, { label: language, percentage }] (id)}
-							<div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1">
-								<span>{$LL.home.translationProgress({ language })} </span>
-								<span class="font-medium text-[var(--text-primary)]">{percentage}%</span>
-							</div>
-							<div class="bg-[var(--border-color)] rounded h-2 overflow-hidden">
-								<div
-									class="bg-[var(--accent-primary)] h-full rounded transition-all duration-300 ease-in-out"
-									style="width: {percentage}%;"
-								></div>
-							</div>
-						{/each}
-					</div>
+					{/each}
 				</div>
-			{/if}
+			</div>
 		</div>
 	</div>
-	<div class="mt-auto pt-3 border-t border-[var(--border-color)] px-4 pb-4">
-		<div class="flex justify-between items-center text-xs text-[var(--text-secondary)] mb-2">
-			<span>{$LL.home.createdLabel()} {projectDetail.createdAt.toLocaleDateString()}</span>
-			<span>{$LL.home.updatedLabel()} {projectDetail.updatedAt.toLocaleDateString()}</span>
-		</div>
-
-		<div class={`flex items-center gap-x-2 ${isListView ? 'justify-end' : ''}`}>
-			{#if isListView && draggable}
-				<button
-					class="h-8 w-8 pt-1 rounded-[4px] border border-[var(--border-color)] bg-[var(--bg-primary)]/40 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-primary)]/70 hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing"
-					type="button"
-					title={$LL.home.dragCard()}
-					onpointerdown={handleDragHandlePointerDown}
-				>
-					<span class="material-icons-outlined text-[14px] leading-none">drag_indicator</span>
-				</button>
-			{/if}
-			<button
-				class={`btn-accent text-xs py-2 ${isListView ? 'flex-1 h-full' : 'flex-grow'}`}
-				onclick={openProjectButtonClick}
-			>
-				{$LL.home.openProject()}
-			</button>
-			<button
-				class="btn btn-secondary btn-sm p-1.5 flex items-center"
-				aria-label={$LL.common.actions()}
-				aria-haspopup="menu"
-				onclick={(event) => contextMenu?.show(event)}
-			>
-				<span class="material-icons-outlined text-sm">more_horiz</span>
-			</button>
-		</div>
-	</div>
-</div>
-
+{/if}
+<ContextMenu bind:this={statusMenu}>
+	{#each Status.getAllStatuses() as status (status.status)}
+		<Item
+			onclick={async () => {
+				projectDetail.status = status;
+				await ProjectService.saveDetail(projectDetail, false);
+			}}
+			><span class="inline-block size-2 me-2 rounded-full" style:background={status.color}
+			></span>{getStatusLabel(status, $LL)}</Item
+		>
+	{/each}
+</ContextMenu>
 <ContextMenu bind:this={contextMenu}>
+	<Item onclick={openProjectButtonClick}>{$LL.home.openProject()}</Item>
+	<Item onclick={() => (showProjectDetails = true)}>{$LL.home.showDetails()}</Item>
+	<Item onclick={toggleStar}
+		>{projectDetail.starred ? $LL.home.library.unstar() : $LL.home.library.star()}</Item
+	>
+	{#if featured}<Item onclick={(e) => statusMenu.show(e)}
+			>{getStatusLabel(projectDetail.status, $LL)}</Item
+		>{/if}
 	<Item onclick={exportProjectButtonClick}
 		><div class="btn-icon">
 			<span class="material-icons-outlined text-sm me-1">file_download</span
@@ -431,15 +352,271 @@
 </ContextMenu>
 
 <style>
-	.rotate-180 {
-		transform: rotate(180deg);
+	article {
+		position: relative;
+		min-width: 0;
+		isolation: isolate;
 	}
-
-	.verserange {
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
+	button {
+		position: relative;
+		cursor: pointer;
+		z-index: 2;
+	}
+	.open {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border-radius: 10px;
+	}
+	.thumb {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 16/9;
 		overflow: hidden;
+		border-radius: 10px;
+	}
+	.duration,
+	.speech,
+	.star,
+	.fold,
+	.banner-menu {
+		position: absolute;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		padding: 2px 5px;
+		color: white;
+		background: #060b13bb;
+		border-radius: 5px;
+		font-weight: 600;
+		font-size: 11px;
+	}
+	.duration {
+		bottom: 8px;
+		inset-inline-end: 8px;
+	}
+	.speech {
+		top: 8px;
+		inset-inline-start: 8px;
+	}
+	.star,
+	.fold,
+	.banner-menu {
+		top: 8px;
+		inset-inline-end: 8px;
+		width: 27px;
+		height: 27px;
+	}
+	.star span,
+	.fold span {
+		font-size: 17px;
+	}
+	.star.yes {
+		color: #ffda80;
+	}
+	.desc {
+		min-width: 0;
+		padding-top: 7px;
+	}
+	.desc strong {
+		font-size: 15px;
+		font-weight: 600;
+		letter-spacing: -0.4px;
+	}
+	.more {
+		height: 26px;
+		width: 27px;
+		color: var(--text-secondary);
+	}
+	.by {
+		font-size: 12.5px;
+		text-align: start;
+	}
+	.below {
+		font-size: 11.5px;
+		color: var(--text-secondary);
+		margin-top: 5px;
+		line-height: 22px;
+	}
+	.below button {
+		color: var(--text-primary);
+	}
+	.list {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+	}
+	.list .thumb {
+		width: 140px;
+		flex: none;
+	}
+	.list .desc {
+		flex: 1;
+		padding: 0;
+	}
+	.list .star {
+		inset-inline-start: 8px;
+		inset-inline-end: auto;
+		top: auto;
+		bottom: 6px;
+	}
+	.featured {
+		border-radius: 14px;
+		overflow: hidden;
+		height: clamp(195px, 15.8vw, 285px);
+		background: #121f31;
+		color: white;
+		display: flex;
+		align-items: center;
+	}
+	.featured .thumb {
+		position: absolute;
+		inset-inline-end: 0;
+		width: 62%;
+		mask-image: linear-gradient(to right, transparent, #000 22%);
+		height: 100%;
+		border-radius: 0;
+	}
+	.featured:dir(rtl) .thumb {
+		left: 0;
+		right: auto;
+		mask-image: linear-gradient(to left, transparent, #000 22%);
+	}
+	.veil {
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(90deg, #121f31 18%, #121f31f2 32%, #121f3180 55%, #07131d11 84%),
+			linear-gradient(transparent 62%, #07101d66);
+	}
+	.veil:dir(rtl) {
+		transform: scaleX(-1);
+	}
+	.copy {
+		position: relative;
+		padding-inline: 3.5%;
+		max-width: 65%;
+	}
+	.kicker {
+		text-transform: uppercase;
+		letter-spacing: 1.35px;
+		font-size: 10.5px;
+		color: #93ccff;
+		font-weight: 700;
+	}
+	h2 {
+		font-size: clamp(25px, 2.45vw, 44px);
+		font-weight: 700;
+		letter-spacing: -1.3px;
+		margin: 6px 0 2px;
+	}
+	.resume {
+		font-weight: 600;
+		background: #f1f6ff;
+		color: #101927;
+		border-radius: 7px;
+		padding: 9px 16px;
+		margin-top: 22px;
+	}
+	.featured .star {
+		inset-inline-end: 44px;
+	}
+	.banner-menu {
+		inset-inline-end: 78px;
+		color: white;
+	}
+	@media (hover: hover) {
+		article:not(:hover, :focus-within) .star:not(.yes),
+		article:not(:hover, :focus-within) .banner-menu {
+			opacity: 0;
+		}
+		.open:hover ~ .desc strong {
+			color: var(--accent-primary);
+		}
+	}
+	@media (hover: none) {
+		.star:not(.yes) {
+			display: none;
+		}
+	}
+	@media (max-width: 760px) {
+		.featured {
+			height: 158px;
+			border-radius: 11px;
+		}
+		.featured .thumb {
+			width: 51%;
+		}
+		.copy {
+			max-width: 62%;
+			padding-inline: 16px;
+		}
+		.kicker {
+			font-size: 9px;
+			letter-spacing: 1px;
+		}
+		h2 {
+			font-size: 21px;
+			letter-spacing: -0.6px;
+		}
+		.copy p {
+			font-size: 11px;
+		}
+		.resume {
+			font-size: 12px;
+			padding: 7px 12px;
+			margin-top: 15px;
+		}
+		.thumb {
+			border-radius: 8px;
+		}
+		.star,
+		.fold,
+		.banner-menu {
+			top: 5px;
+			inset-inline-end: 5px;
+			width: 24px;
+			height: 24px;
+		}
+		.featured .star {
+			inset-inline-end: 61px;
+		}
+		.banner-menu {
+			inset-inline-end: 33px;
+		}
+		.speech,
+		.duration {
+			font-size: 9.5px;
+			padding: 2px 4px;
+		}
+		.speech {
+			top: 5px;
+			inset-inline-start: 5px;
+		}
+		.duration {
+			bottom: 5px;
+			inset-inline-end: 5px;
+		}
+		.desc {
+			padding-top: 5px;
+		}
+		.desc strong {
+			font-size: 13px;
+		}
+		.by {
+			font-size: 11px;
+		}
+		.below {
+			font-size: 10px;
+			gap: 5px;
+			margin-top: 1px;
+		}
+		.list .thumb {
+			width: 105px;
+		}
+		.list {
+			gap: 10px;
+		}
 	}
 </style>

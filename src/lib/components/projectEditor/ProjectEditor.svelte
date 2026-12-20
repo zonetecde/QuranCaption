@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
@@ -176,10 +177,11 @@
 				editingSessionActiveStartedAt = Date.now();
 			}
 		};
-		AnalyticsService.trackProjectOpened(
-			project.detail.projectType,
-			project.detail.batchId !== null
-		);
+		if (project.detail.batchId === null && globalState.settings) {
+			globalState.settings.persistentUiState.homeResumeId = project.detail.id;
+			void Settings.save();
+		}
+		AnalyticsService.trackProjectOpened(project.kind, project.detail.batchId !== null);
 		ProjectHistoryManager.resetForCurrentProject();
 		const autosave = startAutosave(project);
 		window.addEventListener('blur', autosave.flush);
@@ -206,7 +208,7 @@
 				editingSessionDurationMs += Date.now() - editingSessionActiveStartedAt;
 			}
 			AnalyticsService.trackProjectEditingSessionCompleted(editingSessionDurationMs, {
-				project_type: project.detail.projectType,
+				project_type: project.kind,
 				is_batch_project: project.detail.batchId !== null,
 				asset_count: project.content.assets.length
 			});

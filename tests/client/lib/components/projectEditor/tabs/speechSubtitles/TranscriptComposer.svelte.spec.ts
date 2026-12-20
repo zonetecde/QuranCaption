@@ -51,7 +51,7 @@ describe('speech transcript composer', () => {
 		seedSubtitlesEditorQuranFixture();
 		globalState.settings = new Settings();
 		globalState.currentProject = new Project(
-			new ProjectDetail('Lesson', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+			new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
 			new ProjectContent(new Timeline([new SpeechTrack(), new AssetTrack(TrackType.Audio)]))
 		);
 		vi.spyOn(globalState, 'updateVideoPreviewUI').mockImplementation(() => undefined);

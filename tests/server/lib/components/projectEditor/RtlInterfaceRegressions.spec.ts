@@ -32,9 +32,10 @@ describe('RTL interface regressions', () => {
 	test('mirrors project card editing and status interactions', () => {
 		expect(editableText).not.toMatch(/<button[^>]*dir="auto"/);
 		expect(editableText).toMatch(/<h4 dir="auto"/);
-		expect(projectCard).toContain('rtl:hover:translate-x-3');
-		expect(projectCard).toContain('rtl:order-1');
-		expect(projectCard).toContain('rtl:group-hover:translate-x-2');
+		expect(projectCard).toContain('data-project-reciter dir="auto"');
+		expect(projectCard).toMatch(/\.veil:dir\(rtl\)\s*\{\s*transform: scaleX\(-1\)/);
+		expect(projectCard).toContain('inset-inline-end:');
+		expect(projectCard).not.toMatch(/\b(?:margin|padding)-(left|right):/);
 	});
 
 	test('uses direction-independent spacing in the editor navigation', () => {

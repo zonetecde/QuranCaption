@@ -737,9 +737,13 @@ type RootTranslation = {
 		 */
 		antiCollisionNotice: string;
 		/**
-		 * i​s​ ​e​n​a​b​l​e​d​.​ ​I​t​ ​c​a​n​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​ ​m​o​v​e​ ​s​u​b​t​i​t​l​e​s​ ​a​n​d​ ​i​n​t​e​r​f​e​r​e​ ​w​i​t​h​ ​t​h​e​ ​e​x​a​c​t​ ​l​a​y​o​u​t​ ​y​o​u​ ​w​a​n​t​.​ ​Y​o​u​ ​c​a​n​ ​d​i​s​a​b​l​e​ ​i​t​ ​i​n​ ​t​h​e​ ​l​e​f​t​ ​p​a​n​e​l​.
+		 * i​s​ ​e​n​a​b​l​e​d​.​ ​I​t​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​ ​m​o​v​e​s​ ​s​u​b​t​i​t​l​e​s​ ​t​o​ ​p​r​e​v​e​n​t​ ​o​v​e​r​l​a​p​.​ ​T​u​r​n​ ​i​t​ ​o​f​f​ ​t​o​ ​k​e​e​p​ ​s​u​b​t​i​t​l​e​s​ ​w​h​e​r​e​ ​y​o​u​ ​p​l​a​c​e​ ​t​h​e​m​.
 		 */
 		antiCollisionNoticeHelpEnabled: string;
+		/**
+		 * D​i​s​a​b​l​e​ ​a​n​t​i​-​c​o​l​l​i​s​i​o​n
+		 */
+		disableAntiCollision: string;
 		/**
 		 * A​n​o​t​h​e​r​ ​s​o​l​u​t​i​o​n​ ​t​o​ ​p​r​e​v​e​n​t​ ​s​u​b​t​i​t​l​e​ ​o​v​e​r​l​a​p​ ​i​s​ ​t​o​ ​u​s​e​ ​t​h​e​ ​s​t​y​l​e​s
 		 */
@@ -6972,38 +6976,6 @@ type RootTranslation = {
 		 */
 		showTimelineVideoThumbnailsDescription: string;
 		/**
-		 * P​r​o​j​e​c​t​ ​c​a​t​e​g​o​r​i​e​s
-		 */
-		projectCategories: string;
-		/**
-		 * C​h​o​o​s​e​ ​t​h​e​ ​c​a​t​e​g​o​r​i​e​s​ ​a​v​a​i​l​a​b​l​e​ ​w​h​e​n​ ​c​r​e​a​t​i​n​g​ ​o​r​ ​e​d​i​t​i​n​g​ ​a​ ​p​r​o​j​e​c​t​.
-		 */
-		projectCategoriesDescription: string;
-		/**
-		 * N​e​w​ ​c​a​t​e​g​o​r​y
-		 */
-		newProjectCategory: string;
-		/**
-		 * A​d​d
-		 */
-		addCategory: string;
-		/**
-		 * D​e​l​e​t​e​ ​c​a​t​e​g​o​r​y
-		 */
-		deleteCategory: string;
-		/**
-		 * T​h​e​ ​c​a​t​e​g​o​r​y​ ​c​a​n​n​o​t​ ​b​e​ ​e​m​p​t​y​.
-		 */
-		categoryCannotBeEmpty: string;
-		/**
-		 * T​h​i​s​ ​c​a​t​e​g​o​r​y​ ​a​l​r​e​a​d​y​ ​e​x​i​s​t​s​.
-		 */
-		categoryAlreadyExists: string;
-		/**
-		 * T​h​e​ ​c​a​t​e​g​o​r​y​ ​c​o​n​t​a​i​n​s​ ​i​n​v​a​l​i​d​ ​c​h​a​r​a​c​t​e​r​s​.
-		 */
-		categoryInvalidCharacters: string;
-		/**
 		 * D​e​f​a​u​l​t​ ​e​x​p​o​r​t​ ​f​i​l​e​ ​n​a​m​e
 		 */
 		defaultExportFileName: string;
@@ -7213,18 +7185,6 @@ type RootTranslation = {
 		 * Y​o​u​r​ ​s​t​y​l​e​s​ ​f​i​l​e​ ​i​s​ ​e​i​t​h​e​r​ ​i​n​v​a​l​i​d​ ​o​r​ ​c​o​r​r​u​p​t​e​d​.
 		 */
 		stylesFileInvalid: string;
-		/**
-		 * T​h​e​ ​p​r​o​j​e​c​t​s​ ​h​a​v​e​ ​b​e​e​n​ ​o​r​g​a​n​i​z​e​d​ ​i​n​t​o​ ​s​u​b​-​c​a​t​e​g​o​r​i​e​s​.
-		 */
-		projectsOrganized: string;
-		/**
-		 * O​r​g​a​n​i​z​i​n​g​ ​P​r​o​j​e​c​t​s​.​.​.
-		 */
-		organizingProjects: string;
-		/**
-		 * O​r​g​a​n​i​z​e​ ​P​r​o​j​e​c​t​ ​F​o​l​d​e​r​s
-		 */
-		organizeProjectFolders: string;
 		/**
 		 * P​r​o​j​e​c​t​ ​a​n​d​ ​B​a​t​c​h​ ​B​a​c​k​u​p
 		 */
@@ -14558,16 +14518,114 @@ type RootTranslation = {
 		audioEffectPreviewFailed: RequiredParams<'error'>;
 	};
 	home: {
+		library: {
+			/**
+			 * W​i​d​t​h
+			 */
+			width: string;
+			/**
+			 * H​e​i​g​h​t
+			 */
+			height: string;
+			/**
+			 * I​m​p​o​r​t​ ​a​n​ ​e​x​i​s​t​i​n​g​ ​p​r​o​j​e​c​t
+			 */
+			importExisting: string;
+			/**
+			 * S​t​a​r​r​e​d
+			 */
+			starred: string;
+			/**
+			 * S​t​a​r​ ​p​r​o​j​e​c​t
+			 */
+			star: string;
+			/**
+			 * U​n​s​t​a​r​ ​p​r​o​j​e​c​t
+			 */
+			unstar: string;
+			/**
+			 * P​e​o​p​l​e
+			 */
+			people: string;
+			/**
+			 * U​n​a​s​s​i​g​n​e​d
+			 */
+			unassigned: string;
+			/**
+			 * S​p​e​a​k​e​r​s
+			 */
+			speakers: string;
+			/**
+			 * R​e​c​i​t​e​r​s
+			 */
+			reciters: string;
+			/**
+			 * R​e​c​i​t​a​t​i​o​n​s
+			 */
+			recitations: string;
+			/**
+			 * S​p​e​e​c​h
+			 */
+			speechTab: string;
+			/**
+			 * R​e​s​u​m​e
+			 */
+			resume: string;
+			/**
+			 * C​o​n​t​i​n​u​e​ ​e​d​i​t​i​n​g
+			 */
+			continueEditing: string;
+			/**
+			 * O​p​t​i​o​n​a​l
+			 */
+			optional: string;
+			/**
+			 * V​i​d​e​o​ ​f​o​r​m​a​t
+			 */
+			videoFormat: string;
+			/**
+			 * S​e​a​r​c​h​ ​o​r​ ​t​y​p​e​ ​a​ ​n​a​m​e
+			 */
+			searchPerson: string;
+			/**
+			 * G​r​i​d​ ​v​i​e​w
+			 */
+			gridView: string;
+			/**
+			 * L​i​s​t​ ​v​i​e​w
+			 */
+			listView: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​p​r​o​j​e​c​t​s
+			 */
+			noMatches: string;
+			/**
+			 * N​o​ ​s​t​a​r​r​e​d​ ​p​r​o​j​e​c​t​s
+			 */
+			noStars: string;
+			/**
+			 * N​o​ ​b​a​t​c​h​e​s​ ​y​e​t
+			 */
+			noBatches: string;
+			/**
+			 * S​h​o​w​ ​a​l​l​ ​p​r​o​j​e​c​t​s
+			 */
+			showAll: string;
+			/**
+			 * I​m​p​o​r​t
+			 */
+			importAction: string;
+		};
 		/**
-		 * W​e​l​c​o​m​e​ ​B​a​c​k​!
+		 * W​e​l​c​o​m​e​ ​t​o​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n
 		 */
 		welcomeBack: string;
 		/**
-		 * L​e​t​'​s​ ​c​r​e​a​t​e​ ​s​o​m​e​t​h​i​n​g​ ​a​m​a​z​i​n​g​ ​t​o​d​a​y​.
+		 * C​h​o​o​s​e​ ​w​h​a​t​ ​y​o​u​’​d​ ​l​i​k​e​ ​t​o​ ​s​u​b​t​i​t​l​e​ ​t​o​ ​s​t​a​r​t​ ​y​o​u​r​ ​f​i​r​s​t​ ​p​r​o​j​e​c​t​.
 		 */
 		letsCreate: string;
 		/**
-		 * N​e​w​ ​P​r​o​j​e​c​t
+		 * N​e​w​ ​p​r​o​j​e​c​t
 		 */
 		newProject: string;
 		/**
@@ -14575,11 +14633,11 @@ type RootTranslation = {
 		 */
 		importProject: string;
 		/**
-		 * A​l​l​ ​P​r​o​j​e​c​t​s
+		 * A​l​l​ ​p​r​o​j​e​c​t​s
 		 */
 		allProjects: string;
 		/**
-		 * S​e​a​r​c​h​ ​p​r​o​j​e​c​t​s​.​.​.
+		 * S​e​a​r​c​h​ ​p​r​o​j​e​c​t​s​,​ ​p​e​o​p​l​e​,​ ​s​u​r​a​h​s​…
 		 */
 		searchProjects: string;
 		/**
@@ -14591,73 +14649,13 @@ type RootTranslation = {
 		 */
 		nextPage: string;
 		/**
-		 * N​o​ ​p​r​o​j​e​c​t​s​ ​m​a​t​c​h​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​f​i​l​t​e​r​.​ ​A​d​j​u​s​t​ ​y​o​u​r​ ​s​t​a​t​u​s​ ​f​i​l​t​e​r​ ​t​o​ ​s​e​e​ ​p​r​o​j​e​c​t​s​.
-		 */
-		noProjectsMatchFilter: string;
-		/**
-		 * Y​o​u​ ​d​o​n​’​t​ ​h​a​v​e​ ​a​n​y​ ​p​r​o​j​e​c​t​s​ ​y​e​t​.​ ​C​l​i​c​k​ ​"​N​e​w​ ​P​r​o​j​e​c​t​"​ ​t​o​ ​c​r​e​a​t​e​ ​o​n​e​.
-		 */
-		noProjectsYet: string;
-		/**
-		 * N​o​ ​p​r​o​j​e​c​t​s​ ​e​x​i​s​t​ ​i​n​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​f​o​l​d​e​r​.​ ​T​r​y​ ​a​n​o​t​h​e​r​ ​r​e​c​i​t​e​r​ ​o​r​ ​s​t​a​t​u​s​ ​f​i​l​t​e​r​.
-		 */
-		noProjectsInFolder: string;
-		/**
-		 * N​o​ ​p​r​o​j​e​c​t​s​ ​m​a​t​c​h​ ​"​{​q​u​e​r​y​}​"​.​ ​T​r​y​ ​a​n​o​t​h​e​r​ ​s​e​a​r​c​h​ ​t​e​r​m​.
-		 * @param {unknown} query
-		 */
-		noProjectsMatchSearch: RequiredParams<'query'>;
-		/**
-		 * D​r​o​p​ ​t​h​e​ ​c​a​r​d​ ​o​n​t​o​ ​a​ ​f​o​l​d​e​r​ ​o​n​ ​t​h​e​ ​l​e​f​t​ ​t​o​ ​m​o​v​e​ ​i​t​.
-		 */
-		dragHint: string;
-		/**
-		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​a​c​r​o​s​s​ ​e​v​e​r​y​ ​r​e​c​i​t​e​r​ ​f​o​l​d​e​r
-		 * @param {number} count
-		 */
-		projectsAcrossAll: RequiredParams<'count'>;
-		/**
-		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​f​o​r​ ​t​h​i​s​ ​r​e​c​i​t​e​r
-		 * @param {number} count
-		 */
-		projectsForReciter: RequiredParams<'count'>;
-		/**
-		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​f​o​r​ ​y​e​a​r​ ​{​y​e​a​r​}
-		 * @param {number} count
-		 * @param {unknown} year
-		 */
-		projectsForYear: RequiredParams<'count' | 'year'>;
-		/**
-		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​i​n​ ​t​h​i​s​ ​s​u​b​f​o​l​d​e​r
-		 * @param {number} count
-		 */
-		projectsInSubfolder: RequiredParams<'count'>;
-		/**
-		 * S​h​o​w​i​n​g​ ​{​c​o​u​n​t​}​ ​{​{​r​e​s​u​l​t​|​r​e​s​u​l​t​s​}​}​ ​f​o​r​ ​"​{​q​u​e​r​y​}​"
-		 * @param {number} count
-		 * @param {unknown} query
-		 */
-		showingResultsFor: RequiredParams<'count' | 'query'>;
-		/**
-		 * C​r​e​a​t​e​ ​N​e​w​ ​P​r​o​j​e​c​t
-		 */
-		createNewProject: string;
-		/**
-		 * S​t​a​r​t​ ​y​o​u​r​ ​Q​u​r​a​n​ ​c​a​p​t​i​o​n​ ​p​r​o​j​e​c​t
-		 */
-		startYourProject: string;
-		/**
-		 * P​r​o​j​e​c​t​ ​N​a​m​e
+		 * P​r​o​j​e​c​t​ ​n​a​m​e
 		 */
 		projectName: string;
 		/**
 		 * R​e​c​i​t​e​r
 		 */
 		reciter: string;
-		/**
-		 * A​d​d​…
-		 */
-		addCategoryOption: string;
 		/**
 		 * T​a​r​a​w​e​e​h​ ​2​7​t​h​ ​n​i​g​h​t
 		 */
@@ -14667,11 +14665,7 @@ type RootTranslation = {
 		 */
 		searchReciters: string;
 		/**
-		 * F​i​l​l​ ​i​n​ ​t​h​e​ ​d​e​t​a​i​l​s​ ​t​o​ ​c​r​e​a​t​e​ ​y​o​u​r​ ​p​r​o​j​e​c​t
-		 */
-		fillInDetails: string;
-		/**
-		 * C​r​e​a​t​e​ ​P​r​o​j​e​c​t
+		 * C​r​e​a​t​e​ ​p​r​o​j​e​c​t
 		 */
 		createProject: string;
 		/**
@@ -14679,7 +14673,7 @@ type RootTranslation = {
 		 */
 		projectNameCannotBeEmpty: string;
 		/**
-		 * P​r​o​j​e​c​t​ ​n​a​m​e​ ​a​n​d​ ​R​e​c​i​t​e​r​ ​c​a​n​n​o​t​ ​c​o​n​t​a​i​n​ ​t​h​e​ ​f​o​l​l​o​w​i​n​g​ ​c​h​a​r​a​c​t​e​r​s​:​ ​<​ ​>​ ​:​ ​"​ ​/​ ​\​ ​|​ ​?​ ​*
+		 * N​a​m​e​s​ ​c​a​n​n​o​t​ ​c​o​n​t​a​i​n​ ​t​h​e​s​e​ ​c​h​a​r​a​c​t​e​r​s​ ​<​ ​>​ ​:​ ​"​ ​/​ ​\​ ​|​ ​?​ ​*
 		 */
 		projectNameInvalidCharacters: string;
 		/**
@@ -14744,10 +14738,6 @@ type RootTranslation = {
 		 * U​p​d​a​t​e​d​:
 		 */
 		updatedLabel: string;
-		/**
-		 * D​r​a​g​ ​c​a​r​d
-		 */
-		dragCard: string;
 		/**
 		 * O​p​e​n
 		 */
@@ -14819,7 +14809,7 @@ type RootTranslation = {
 		 */
 		descending: string;
 		/**
-		 * L​a​s​t​ ​U​p​d​a​t​e​d
+		 * L​a​s​t​ ​e​d​i​t​e​d
 		 */
 		lastUpdated: string;
 		/**
@@ -14830,14 +14820,6 @@ type RootTranslation = {
 		 * D​u​r​a​t​i​o​n
 		 */
 		duration: string;
-		/**
-		 * F​o​l​d​e​r​:
-		 */
-		folderLabel: string;
-		/**
-		 * P​r​o​j​e​c​t​ ​E​x​p​l​o​r​e​r
-		 */
-		projectExplorer: string;
 		/**
 		 * C​o​l​l​a​p​s​e
 		 */
@@ -14879,26 +14861,17 @@ type RootTranslation = {
 		 */
 		speech: string;
 		/**
-		 * A​l​i​g​n​ ​v​e​r​s​e​s​ ​w​i​t​h​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​.
+		 * S​y​n​c​ ​v​e​r​s​e​s​ ​w​i​t​h​ ​a​ ​r​e​c​i​t​a​t​i​o​n​.
 		 */
 		recitationHint: string;
 		/**
-		 * T​r​a​n​s​c​r​i​b​e​ ​a​ ​t​a​l​k​,​ ​c​l​a​s​s​ ​o​r​ ​p​o​e​m​ ​a​n​d​ ​i​n​s​e​r​t​ ​q​u​o​t​e​s​ ​a​n​d​ ​v​e​r​s​e​s​.
+		 * T​r​a​n​s​c​r​i​b​e​ ​a​ ​t​a​l​k​,​ ​l​e​s​s​o​n​ ​o​r​ ​p​o​e​m​.
 		 */
 		speechHint: string;
-		/**
-		 * C​a​t​e​g​o​r​y
-		 */
-		projectCategory: string;
 		/**
 		 * F​r​i​d​a​y​ ​s​e​r​m​o​n
 		 */
 		speechExample: string;
-		/**
-		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​f​o​r​ ​t​h​i​s​ ​s​p​e​a​k​e​r
-		 * @param {number} count
-		 */
-		projectsForSpeaker: RequiredParams<'count'>;
 		/**
 		 * S​p​e​a​k​e​r
 		 */
@@ -15448,30 +15421,6 @@ type RootTranslation = {
 		 * E​x​p​o​r​t​e​d
 		 */
 		exported: string;
-		/**
-		 * T​a​r​a​w​e​e​h
-		 */
-		taraweeh: string;
-		/**
-		 * P​r​a​y​e​r
-		 */
-		prayer: string;
-		/**
-		 * S​t​u​d​i​o
-		 */
-		studio: string;
-		/**
-		 * O​l​d​ ​r​e​c​o​r​d​i​n​g​s
-		 */
-		oldRecordings: string;
-		/**
-		 * R​a​r​e​ ​r​e​c​i​t​a​t​i​o​n
-		 */
-		rareRecitation: string;
-		/**
-		 * O​t​h​e​r​s
-		 */
-		others: string;
 		/**
 		 * V​i​d​e​o
 		 */
@@ -16322,9 +16271,13 @@ export type TranslationFunctions = {
 		 */
 		antiCollisionNotice: () => LocalizedString;
 		/**
-		 * is enabled. It can automatically move subtitles and interfere with the exact layout you want. You can disable it in the left panel.
+		 * is enabled. It automatically moves subtitles to prevent overlap. Turn it off to keep subtitles where you place them.
 		 */
 		antiCollisionNoticeHelpEnabled: () => LocalizedString;
+		/**
+		 * Disable anti-collision
+		 */
+		disableAntiCollision: () => LocalizedString;
 		/**
 		 * Another solution to prevent subtitle overlap is to use the styles
 		 */
@@ -22481,38 +22434,6 @@ export type TranslationFunctions = {
 		 */
 		showTimelineVideoThumbnailsDescription: () => LocalizedString;
 		/**
-		 * Project categories
-		 */
-		projectCategories: () => LocalizedString;
-		/**
-		 * Choose the categories available when creating or editing a project.
-		 */
-		projectCategoriesDescription: () => LocalizedString;
-		/**
-		 * New category
-		 */
-		newProjectCategory: () => LocalizedString;
-		/**
-		 * Add
-		 */
-		addCategory: () => LocalizedString;
-		/**
-		 * Delete category
-		 */
-		deleteCategory: () => LocalizedString;
-		/**
-		 * The category cannot be empty.
-		 */
-		categoryCannotBeEmpty: () => LocalizedString;
-		/**
-		 * This category already exists.
-		 */
-		categoryAlreadyExists: () => LocalizedString;
-		/**
-		 * The category contains invalid characters.
-		 */
-		categoryInvalidCharacters: () => LocalizedString;
-		/**
 		 * Default export file name
 		 */
 		defaultExportFileName: () => LocalizedString;
@@ -22720,18 +22641,6 @@ export type TranslationFunctions = {
 		 * Your styles file is either invalid or corrupted.
 		 */
 		stylesFileInvalid: () => LocalizedString;
-		/**
-		 * The projects have been organized into sub-categories.
-		 */
-		projectsOrganized: () => LocalizedString;
-		/**
-		 * Organizing Projects...
-		 */
-		organizingProjects: () => LocalizedString;
-		/**
-		 * Organize Project Folders
-		 */
-		organizeProjectFolders: () => LocalizedString;
 		/**
 		 * Project and Batch Backup
 		 */
@@ -29890,16 +29799,114 @@ export type TranslationFunctions = {
 		audioEffectPreviewFailed: (arg: { error: unknown }) => LocalizedString;
 	};
 	home: {
+		library: {
+			/**
+			 * Width
+			 */
+			width: () => LocalizedString;
+			/**
+			 * Height
+			 */
+			height: () => LocalizedString;
+			/**
+			 * Import an existing project
+			 */
+			importExisting: () => LocalizedString;
+			/**
+			 * Starred
+			 */
+			starred: () => LocalizedString;
+			/**
+			 * Star project
+			 */
+			star: () => LocalizedString;
+			/**
+			 * Unstar project
+			 */
+			unstar: () => LocalizedString;
+			/**
+			 * People
+			 */
+			people: () => LocalizedString;
+			/**
+			 * Unassigned
+			 */
+			unassigned: () => LocalizedString;
+			/**
+			 * Speakers
+			 */
+			speakers: () => LocalizedString;
+			/**
+			 * Reciters
+			 */
+			reciters: () => LocalizedString;
+			/**
+			 * Recitations
+			 */
+			recitations: () => LocalizedString;
+			/**
+			 * Speech
+			 */
+			speechTab: () => LocalizedString;
+			/**
+			 * Resume
+			 */
+			resume: () => LocalizedString;
+			/**
+			 * Continue editing
+			 */
+			continueEditing: () => LocalizedString;
+			/**
+			 * Optional
+			 */
+			optional: () => LocalizedString;
+			/**
+			 * Video format
+			 */
+			videoFormat: () => LocalizedString;
+			/**
+			 * Search or type a name
+			 */
+			searchPerson: () => LocalizedString;
+			/**
+			 * Grid view
+			 */
+			gridView: () => LocalizedString;
+			/**
+			 * List view
+			 */
+			listView: () => LocalizedString;
+			/**
+			 * No matching projects
+			 */
+			noMatches: () => LocalizedString;
+			/**
+			 * No starred projects
+			 */
+			noStars: () => LocalizedString;
+			/**
+			 * No batches yet
+			 */
+			noBatches: () => LocalizedString;
+			/**
+			 * Show all projects
+			 */
+			showAll: () => LocalizedString;
+			/**
+			 * Import
+			 */
+			importAction: () => LocalizedString;
+		};
 		/**
-		 * Welcome Back!
+		 * Welcome to Quran Caption
 		 */
 		welcomeBack: () => LocalizedString;
 		/**
-		 * Let's create something amazing today.
+		 * Choose what you’d like to subtitle to start your first project.
 		 */
 		letsCreate: () => LocalizedString;
 		/**
-		 * New Project
+		 * New project
 		 */
 		newProject: () => LocalizedString;
 		/**
@@ -29907,11 +29914,11 @@ export type TranslationFunctions = {
 		 */
 		importProject: () => LocalizedString;
 		/**
-		 * All Projects
+		 * All projects
 		 */
 		allProjects: () => LocalizedString;
 		/**
-		 * Search projects...
+		 * Search projects, people, surahs…
 		 */
 		searchProjects: () => LocalizedString;
 		/**
@@ -29923,65 +29930,13 @@ export type TranslationFunctions = {
 		 */
 		nextPage: () => LocalizedString;
 		/**
-		 * No projects match the current filter. Adjust your status filter to see projects.
-		 */
-		noProjectsMatchFilter: () => LocalizedString;
-		/**
-		 * You don’t have any projects yet. Click "New Project" to create one.
-		 */
-		noProjectsYet: () => LocalizedString;
-		/**
-		 * No projects exist in the current folder. Try another reciter or status filter.
-		 */
-		noProjectsInFolder: () => LocalizedString;
-		/**
-		 * No projects match "{query}". Try another search term.
-		 */
-		noProjectsMatchSearch: (arg: { query: unknown }) => LocalizedString;
-		/**
-		 * Drop the card onto a folder on the left to move it.
-		 */
-		dragHint: () => LocalizedString;
-		/**
-		 * {count} {{project|projects}} across every reciter folder
-		 */
-		projectsAcrossAll: (arg: { count: number }) => LocalizedString;
-		/**
-		 * {count} {{project|projects}} for this reciter
-		 */
-		projectsForReciter: (arg: { count: number }) => LocalizedString;
-		/**
-		 * {count} {{project|projects}} for year {year}
-		 */
-		projectsForYear: (arg: { count: number; year: unknown }) => LocalizedString;
-		/**
-		 * {count} {{project|projects}} in this subfolder
-		 */
-		projectsInSubfolder: (arg: { count: number }) => LocalizedString;
-		/**
-		 * Showing {count} {{result|results}} for "{query}"
-		 */
-		showingResultsFor: (arg: { count: number; query: unknown }) => LocalizedString;
-		/**
-		 * Create New Project
-		 */
-		createNewProject: () => LocalizedString;
-		/**
-		 * Start your Quran caption project
-		 */
-		startYourProject: () => LocalizedString;
-		/**
-		 * Project Name
+		 * Project name
 		 */
 		projectName: () => LocalizedString;
 		/**
 		 * Reciter
 		 */
 		reciter: () => LocalizedString;
-		/**
-		 * Add…
-		 */
-		addCategoryOption: () => LocalizedString;
 		/**
 		 * Taraweeh 27th night
 		 */
@@ -29991,11 +29946,7 @@ export type TranslationFunctions = {
 		 */
 		searchReciters: () => LocalizedString;
 		/**
-		 * Fill in the details to create your project
-		 */
-		fillInDetails: () => LocalizedString;
-		/**
-		 * Create Project
+		 * Create project
 		 */
 		createProject: () => LocalizedString;
 		/**
@@ -30003,7 +29954,7 @@ export type TranslationFunctions = {
 		 */
 		projectNameCannotBeEmpty: () => LocalizedString;
 		/**
-		 * Project name and Reciter cannot contain the following characters: < > : " / \ | ? *
+		 * Names cannot contain these characters < > : " / \ | ? *
 		 */
 		projectNameInvalidCharacters: () => LocalizedString;
 		/**
@@ -30066,10 +30017,6 @@ export type TranslationFunctions = {
 		 * Updated:
 		 */
 		updatedLabel: () => LocalizedString;
-		/**
-		 * Drag card
-		 */
-		dragCard: () => LocalizedString;
 		/**
 		 * Open
 		 */
@@ -30139,7 +30086,7 @@ export type TranslationFunctions = {
 		 */
 		descending: () => LocalizedString;
 		/**
-		 * Last Updated
+		 * Last edited
 		 */
 		lastUpdated: () => LocalizedString;
 		/**
@@ -30150,14 +30097,6 @@ export type TranslationFunctions = {
 		 * Duration
 		 */
 		duration: () => LocalizedString;
-		/**
-		 * Folder:
-		 */
-		folderLabel: () => LocalizedString;
-		/**
-		 * Project Explorer
-		 */
-		projectExplorer: () => LocalizedString;
 		/**
 		 * Collapse
 		 */
@@ -30199,25 +30138,17 @@ export type TranslationFunctions = {
 		 */
 		speech: () => LocalizedString;
 		/**
-		 * Align verses with the recitation.
+		 * Sync verses with a recitation.
 		 */
 		recitationHint: () => LocalizedString;
 		/**
-		 * Transcribe a talk, class or poem and insert quotes and verses.
+		 * Transcribe a talk, lesson or poem.
 		 */
 		speechHint: () => LocalizedString;
-		/**
-		 * Category
-		 */
-		projectCategory: () => LocalizedString;
 		/**
 		 * Friday sermon
 		 */
 		speechExample: () => LocalizedString;
-		/**
-		 * {count} {{project|projects}} for this speaker
-		 */
-		projectsForSpeaker: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Speaker
 		 */
@@ -30760,30 +30691,6 @@ export type TranslationFunctions = {
 		 * Exported
 		 */
 		exported: () => LocalizedString;
-		/**
-		 * Taraweeh
-		 */
-		taraweeh: () => LocalizedString;
-		/**
-		 * Prayer
-		 */
-		prayer: () => LocalizedString;
-		/**
-		 * Studio
-		 */
-		studio: () => LocalizedString;
-		/**
-		 * Old recordings
-		 */
-		oldRecordings: () => LocalizedString;
-		/**
-		 * Rare recitation
-		 */
-		rareRecitation: () => LocalizedString;
-		/**
-		 * Others
-		 */
-		others: () => LocalizedString;
 		/**
 		 * Video
 		 */

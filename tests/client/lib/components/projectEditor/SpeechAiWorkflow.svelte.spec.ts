@@ -52,7 +52,7 @@ beforeEach(() => {
 	audio.clips.push(new AssetClip(0, 4000, asset.id));
 	track = new SpeechTrack();
 	project = new Project(
-		new ProjectDetail('Lecture', 'Test', undefined, undefined, undefined, null, null, 'speech'),
+		new ProjectDetail('Lecture', 'Test', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([audio, track]), [asset])
 	);
 	project.content.videoStyle.styles = [

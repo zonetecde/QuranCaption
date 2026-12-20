@@ -1,0 +1,1815 @@
+{
+  "columns": 22,
+  "people": {
+    "recitation:Abd-Al-Raheem Alqawsh": {
+      "x": 0,
+      "y": 0
+    },
+    "recitation:Abdelfatah Hartout": {
+      "x": 1,
+      "y": 0
+    },
+    "recitation:Abdel-Fatteh Al-Shaei": {
+      "x": 2,
+      "y": 0
+    },
+    "recitation:Abdelkarim Edghouch": {
+      "x": 3,
+      "y": 0
+    },
+    "recitation:Abdelmoutalib Ben-Achour": {
+      "x": 4,
+      "y": 0
+    },
+    "recitation:Abderrahim Naboulssi": {
+      "x": 5,
+      "y": 0
+    },
+    "recitation:Abdessamad Hamdan": {
+      "x": 6,
+      "y": 0
+    },
+    "recitation:Abdul Aadi Aylan": {
+      "x": 7,
+      "y": 0,
+      "way2quran": "abdulbadi-ghailan"
+    },
+    "recitation:Abdul Ainain Shuaisha": {
+      "x": 8,
+      "y": 0
+    },
+    "recitation:Abdul Al-Aziz Al-Aseeri": {
+      "x": 9,
+      "y": 0,
+      "way2quran": "abdul-aziz-al-asiri"
+    },
+    "recitation:Abdul Al-Aziz Al-Zahrani": {
+      "x": 10,
+      "y": 0,
+      "way2quran": "abdulaziz-al-zahrani"
+    },
+    "recitation:Abdulaziz Al-Ahmad": {
+      "x": 11,
+      "y": 0
+    },
+    "recitation:Abdulaziz Al-Karani": {
+      "x": 12,
+      "y": 0
+    },
+    "recitation:Abdul Aziz Al-Turki": {
+      "x": 13,
+      "y": 0,
+      "way2quran": "abdulaziz-al-turki"
+    },
+    "recitation:Abdulaziz Azzahrani": {
+      "x": 14,
+      "y": 0
+    },
+    "recitation:Abdulbari Athobaity": {
+      "x": 15,
+      "y": 0
+    },
+    "recitation:Abdulbari Muhammad": {
+      "x": 16,
+      "y": 0
+    },
+    "recitation:Abdulbasit Abdussamad": {
+      "x": 17,
+      "y": 0
+    },
+    "recitation:Abdulghani Abdullah": {
+      "x": 18,
+      "y": 0,
+      "way2quran": "abdul-ghani-abdullah"
+    },
+    "recitation:Abdulhadi Al-Kurdi": {
+      "x": 19,
+      "y": 0,
+      "way2quran": "abdul-hadi-al-kurdi"
+    },
+    "recitation:Abdulhadi Kanakeri": {
+      "x": 20,
+      "y": 0
+    },
+    "recitation:Abdulkaber Al-Hadidi": {
+      "x": 21,
+      "y": 0
+    },
+    "recitation:Abdullah Al-Buaijan": {
+      "x": 0,
+      "y": 1
+    },
+    "recitation:Abdullah Al-Buraimi": {
+      "x": 1,
+      "y": 1
+    },
+    "recitation:Abdullah Al-Johany": {
+      "x": 2,
+      "y": 1
+    },
+    "recitation:Abdullah Al-Kandari": {
+      "x": 3,
+      "y": 1
+    },
+    "recitation:Abdullah Al-Khalaf": {
+      "x": 4,
+      "y": 1
+    },
+    "recitation:Abdullah Al-Mattrod": {
+      "x": 5,
+      "y": 1
+    },
+    "recitation:Abdullah Almunsalih": {
+      "x": 6,
+      "y": 1,
+      "way2quran": "abdullah-suleiman-al-mansalah"
+    },
+    "recitation:Abdullah Al-Musa": {
+      "x": 7,
+      "y": 1,
+      "way2quran": "abdullah-al-musa"
+    },
+    "recitation:Abdullah Al-Qarafi": {
+      "x": 8,
+      "y": 1,
+      "way2quran": "abdullah-al-qarafi"
+    },
+    "recitation:Abdullah Basfar": {
+      "x": 9,
+      "y": 1
+    },
+    "recitation:Abdullah Fahmi": {
+      "x": 10,
+      "y": 1
+    },
+    "recitation:Abdullah Ghailan": {
+      "x": 11,
+      "y": 1
+    },
+    "recitation:Abdullahi Abba Zaria": {
+      "x": 12,
+      "y": 1
+    },
+    "recitation:Abdullah Kamel": {
+      "x": 13,
+      "y": 1
+    },
+    "recitation:Abdullah Khayat": {
+      "x": 14,
+      "y": 1
+    },
+    "recitation:Abdullaziz Al-Hakami": {
+      "x": 15,
+      "y": 1
+    },
+    "recitation:Abdulmajeed Al-Arkani": {
+      "x": 16,
+      "y": 1
+    },
+    "recitation:Abdulmajeed Alserehy": {
+      "x": 17,
+      "y": 1
+    },
+    "recitation:Abdulmohsen Al-Askar": {
+      "x": 18,
+      "y": 1
+    },
+    "recitation:Abdulmohsen Al-Harthy": {
+      "x": 19,
+      "y": 1
+    },
+    "recitation:Abdulmohsen Al-Qasim": {
+      "x": 20,
+      "y": 1
+    },
+    "recitation:Abdulmohsin Al-Obaikan": {
+      "x": 21,
+      "y": 1
+    },
+    "recitation:Abdulmojib Benkiran": {
+      "x": 0,
+      "y": 2
+    },
+    "recitation:Abdulqawi Abdulmajid": {
+      "x": 1,
+      "y": 2
+    },
+    "recitation:Abdulrahman Al-Awsi": {
+      "x": 2,
+      "y": 2,
+      "way2quran": "abdul-rahman-al-awsi"
+    },
+    "recitation:Abdulrahman Al-Juraidy": {
+      "x": 3,
+      "y": 2
+    },
+    "recitation:Abdulrahman Al-Majed": {
+      "x": 4,
+      "y": 2
+    },
+    "recitation:Abdulrahman Aloosi": {
+      "x": 5,
+      "y": 2
+    },
+    "recitation:Abdulrahman Al-Shihri": {
+      "x": 6,
+      "y": 2
+    },
+    "recitation:Abdulrahman Assudais": {
+      "x": 7,
+      "y": 2
+    },
+    "recitation:Abdulrahman Benmoussa": {
+      "x": 8,
+      "y": 2
+    },
+    "recitation:Abdulrahman Mosad": {
+      "x": 9,
+      "y": 2
+    },
+    "recitation:Abdulrasheed Soufi": {
+      "x": 10,
+      "y": 2
+    },
+    "recitation:Abdulwadod Haneef": {
+      "x": 11,
+      "y": 2
+    },
+    "recitation:Abdulwali Al-Arkani": {
+      "x": 12,
+      "y": 2
+    },
+    "recitation:Abo-Alyah Aljawarani": {
+      "x": 13,
+      "y": 2
+    },
+    "recitation:Abu Bakr Ashatri": {
+      "x": 14,
+      "y": 2
+    },
+    "recitation:Adel Al-Kalbany": {
+      "x": 15,
+      "y": 2
+    },
+    "recitation:Adel Rayan": {
+      "x": 16,
+      "y": 2
+    },
+    "recitation:Adil Muslim": {
+      "x": 17,
+      "y": 2
+    },
+    "recitation:Ahmad Al-Ajmi": {
+      "x": 18,
+      "y": 2
+    },
+    "recitation:Ahmad Al-Hawashy": {
+      "x": 19,
+      "y": 2
+    },
+    "recitation:Ahmad Alnufais": {
+      "x": 20,
+      "y": 2
+    },
+    "recitation:Ahmad Alobied": {
+      "x": 21,
+      "y": 2
+    },
+    "recitation:Ahmad Bin Ali Taleb": {
+      "x": 0,
+      "y": 3,
+      "way2quran": "ahmed-bin-talib-hamid"
+    },
+    "recitation:Ahmed abdRahman Darar": {
+      "x": 1,
+      "y": 3
+    },
+    "recitation:Ahmed Al-Blyhed": {
+      "x": 2,
+      "y": 3
+    },
+    "recitation:Ahmed Al-Hadad": {
+      "x": 3,
+      "y": 3
+    },
+    "recitation:Ahmed Al-Hammadi": {
+      "x": 4,
+      "y": 3
+    },
+    "recitation:Ahmed Ali Alhuthaifi": {
+      "x": 5,
+      "y": 3
+    },
+    "recitation:Ahmed Al-Swailem": {
+      "x": 6,
+      "y": 3,
+      "way2quran": "ahmed-najeeb-al-suwailem"
+    },
+    "recitation:Ahmed Al-Tarabolsi": {
+      "x": 7,
+      "y": 3
+    },
+    "recitation:Ahmed Al-Tohamy": {
+      "x": 8,
+      "y": 3
+    },
+    "recitation:Ahmed Amer": {
+      "x": 9,
+      "y": 3
+    },
+    "recitation:Ahmed Elkhaldi": {
+      "x": 10,
+      "y": 3
+    },
+    "recitation:Ahmed El Shafei": {
+      "x": 11,
+      "y": 3
+    },
+    "recitation:Ahmed Kadhir": {
+      "x": 12,
+      "y": 3
+    },
+    "recitation:Ahmed Khalil Shahin": {
+      "x": 13,
+      "y": 3
+    },
+    "recitation:Ahmed Neana": {
+      "x": 14,
+      "y": 3
+    },
+    "recitation:Ahmed Saber": {
+      "x": 15,
+      "y": 3
+    },
+    "recitation:Ahmed Saud": {
+      "x": 16,
+      "y": 3
+    },
+    "recitation:Ahmed Taher": {
+      "x": 17,
+      "y": 3
+    },
+    "recitation:Akhil Hayy": {
+      "x": 18,
+      "y": 3
+    },
+    "recitation:Akram Alalaqmi": {
+      "x": 19,
+      "y": 3
+    },
+    "recitation:Al-Amin Qunaiwa": {
+      "x": 20,
+      "y": 3
+    },
+    "recitation:Alashri Omran": {
+      "x": 21,
+      "y": 3
+    },
+    "recitation:Al-Dokali Muhammad": {
+      "x": 0,
+      "y": 4
+    },
+    "recitation:Alfateh Alzubair": {
+      "x": 1,
+      "y": 4
+    },
+    "recitation:Alhasan Baraeia": {
+      "x": 2,
+      "y": 4
+    },
+    "recitation:Al-Husseini Al-Azzazy": {
+      "x": 3,
+      "y": 4
+    },
+    "recitation:Ali Abu Hashim": {
+      "x": 4,
+      "y": 4
+    },
+    "recitation:Ali Ahmed Mulla": {
+      "x": 5,
+      "y": 4
+    },
+    "recitation:Ali Al-Huthaifi": {
+      "x": 6,
+      "y": 4
+    },
+    "recitation:Ali Hajjaj Alsouasi": {
+      "x": 7,
+      "y": 4
+    },
+    "recitation:Ali Ibn Abdur-Rahman Al-Hudhaifi": {
+      "x": 8,
+      "y": 4,
+      "way2quran": "ali-abdul-rahman-al-hudhaifi"
+    },
+    "recitation:Ali Jaber": {
+      "x": 9,
+      "y": 4
+    },
+    "recitation:Al-Nurin Muhammad Siddique": {
+      "x": 10,
+      "y": 4,
+      "way2quran": "noreen-muhammad-siddiq"
+    },
+    "recitation:Al-Sayyid Metwaly": {
+      "x": 11,
+      "y": 4,
+      "way2quran": "alsayed-metwally"
+    },
+    "recitation:Al-Waleed Al-Shamsan": {
+      "x": 12,
+      "y": 4,
+      "way2quran": "al-waleed-al-shamsan"
+    },
+    "recitation:Al-Zain Mohammad": {
+      "x": 13,
+      "y": 4
+    },
+    "recitation:Amine Addali": {
+      "x": 14,
+      "y": 4
+    },
+    "recitation:Anas Al-Amadi": {
+      "x": 15,
+      "y": 4
+    },
+    "recitation:Anas Al-Malik": {
+      "x": 16,
+      "y": 4,
+      "way2quran": "anas-bin-saleh-al-malik"
+    },
+    "recitation:Anas Al-Meeman": {
+      "x": 17,
+      "y": 4,
+      "way2quran": "anas-al-maiman"
+    },
+    "recitation:Anas Jellhoum": {
+      "x": 18,
+      "y": 4
+    },
+    "recitation:Ayman Al-Deeb": {
+      "x": 19,
+      "y": 4
+    },
+    "recitation:Ayman Swed": {
+      "x": 20,
+      "y": 4
+    },
+    "recitation:Azubair Al-Arkani": {
+      "x": 21,
+      "y": 4
+    },
+    "recitation:Badr Al-Mishary": {
+      "x": 0,
+      "y": 5
+    },
+    "recitation:Badr Al-Nafees": {
+      "x": 1,
+      "y": 5
+    },
+    "recitation:Badr Al-Turki": {
+      "x": 2,
+      "y": 5
+    },
+    "recitation:Bandar Baleela": {
+      "x": 3,
+      "y": 5
+    },
+    "recitation:Bandar Noman": {
+      "x": 4,
+      "y": 5
+    },
+    "recitation:Daoud Hamza": {
+      "x": 5,
+      "y": 5
+    },
+    "recitation:Fahad Al-Bwardi": {
+      "x": 6,
+      "y": 5
+    },
+    "recitation:Fahad Al-Kandari": {
+      "x": 7,
+      "y": 5
+    },
+    "recitation:Fahd Al-Otaibi": {
+      "x": 8,
+      "y": 5,
+      "way2quran": "fahd-al-atyby"
+    },
+    "recitation:Fahd Matar": {
+      "x": 9,
+      "y": 5
+    },
+    "recitation:Fahd Qahl": {
+      "x": 10,
+      "y": 5
+    },
+    "recitation:Faisal Al-Ghazawi": {
+      "x": 11,
+      "y": 5
+    },
+    "recitation:Faisal Al-Hajri": {
+      "x": 12,
+      "y": 5,
+      "way2quran": "faisal-alhajri"
+    },
+    "recitation:Fares Abbad": {
+      "x": 13,
+      "y": 5
+    },
+    "recitation:Fatih Seferagic": {
+      "x": 14,
+      "y": 5,
+      "way2quran": "fatih-sefercik"
+    },
+    "recitation:Fawaz Al-Kaabi": {
+      "x": 15,
+      "y": 5
+    },
+    "recitation:Fouad Al-Khamri": {
+      "x": 16,
+      "y": 5
+    },
+    "recitation:Ghassan Al-Shorbagi": {
+      "x": 17,
+      "y": 5
+    },
+    "recitation:Hadi Al-Askar": {
+      "x": 18,
+      "y": 5,
+      "way2quran": "hadi-al-askar"
+    },
+    "recitation:Hafez Ishak Danish": {
+      "x": 19,
+      "y": 5
+    },
+    "recitation:Haitham Al-Dakhin": {
+      "x": 20,
+      "y": 5,
+      "way2quran": "haitham-al-dukhin"
+    },
+    "recitation:Haitham Al-Jadaani": {
+      "x": 21,
+      "y": 5
+    },
+    "recitation:Hamad Daghriry": {
+      "x": 0,
+      "y": 6
+    },
+    "recitation:Hamdi Attaher": {
+      "x": 1,
+      "y": 6
+    },
+    "recitation:Hamid Al-Houti": {
+      "x": 2,
+      "y": 6
+    },
+    "recitation:Hamza Al-Majali": {
+      "x": 3,
+      "y": 6,
+      "way2quran": "hamza-al-majali"
+    },
+    "recitation:Hani Arrifai": {
+      "x": 4,
+      "y": 6
+    },
+    "recitation:Hasan Saleh": {
+      "x": 5,
+      "y": 6
+    },
+    "recitation:Hassan Elfadili": {
+      "x": 6,
+      "y": 6
+    },
+    "recitation:Hatem Al-Malky": {
+      "x": 7,
+      "y": 6
+    },
+    "recitation:Hatem Farid": {
+      "x": 8,
+      "y": 6
+    },
+    "recitation:Hazza Albalushi": {
+      "x": 9,
+      "y": 6
+    },
+    "recitation:Hicham Elharraz": {
+      "x": 10,
+      "y": 6,
+      "way2quran": "hisham-al-haraz"
+    },
+    "recitation:Hossein Najm Din": {
+      "x": 11,
+      "y": 6
+    },
+    "recitation:Hussein Al-Sheikh": {
+      "x": 12,
+      "y": 6
+    },
+    "recitation:Ibrahim Al-Akhdar": {
+      "x": 13,
+      "y": 6
+    },
+    "recitation:Ibrahim Al-Asiri": {
+      "x": 14,
+      "y": 6
+    },
+    "recitation:Ibrahim Al-Jarmy": {
+      "x": 15,
+      "y": 6
+    },
+    "recitation:Ibrahim Al-Jebreen": {
+      "x": 16,
+      "y": 6
+    },
+    "recitation:Ibrahim Al-Qarjawi": {
+      "x": 17,
+      "y": 6
+    },
+    "recitation:Ibrahim Al-Saadan": {
+      "x": 18,
+      "y": 6,
+      "way2quran": "ibrahim-al-saadan"
+    },
+    "recitation:Ibrahim Al-Shashai": {
+      "x": 19,
+      "y": 6,
+      "way2quran": "ibrahim-al-shashae"
+    },
+    "recitation:Ibrahim Dousari": {
+      "x": 20,
+      "y": 6
+    },
+    "recitation:Ibrahim Jabrati": {
+      "x": 21,
+      "y": 6
+    },
+    "recitation:Idriss Abkar": {
+      "x": 0,
+      "y": 7
+    },
+    "recitation:Ilyas Hajry": {
+      "x": 1,
+      "y": 7
+    },
+    "recitation:Imad Hafiz": {
+      "x": 2,
+      "y": 7
+    },
+    "recitation:Islam Sobhi": {
+      "x": 3,
+      "y": 7
+    },
+    "recitation:Ismail Al-Izzi": {
+      "x": 4,
+      "y": 7
+    },
+    "recitation:Issam Abdelaziz Aowid": {
+      "x": 5,
+      "y": 7
+    },
+    "recitation:Izz Al-Din Amami": {
+      "x": 6,
+      "y": 7,
+      "way2quran": "ezzedine-al-awami"
+    },
+    "recitation:Jabel Al-Qaytan": {
+      "x": 7,
+      "y": 7,
+      "way2quran": "jaber-al-qaitan"
+    },
+    "recitation:Jamaan Alosaimi": {
+      "x": 8,
+      "y": 7
+    },
+    "recitation:Jamal Al-Zaili": {
+      "x": 9,
+      "y": 7
+    },
+    "recitation:Jamal Shaker": {
+      "x": 10,
+      "y": 7
+    },
+    "recitation:Jazza Al-Suwaileh": {
+      "x": 11,
+      "y": 7
+    },
+    "recitation:Kamel Yousef Al-Bahtimi": {
+      "x": 12,
+      "y": 7
+    },
+    "recitation:Khaled Al-Ghamdi": {
+      "x": 13,
+      "y": 7
+    },
+    "recitation:Khaled Al-Hosani": {
+      "x": 14,
+      "y": 7
+    },
+    "recitation:Khaled Al-Qahtani": {
+      "x": 15,
+      "y": 7
+    },
+    "recitation:Khaled Al-Shuraimi": {
+      "x": 16,
+      "y": 7,
+      "way2quran": "khalid-al-shrymy"
+    },
+    "recitation:Khaled Al-Wahaibi": {
+      "x": 17,
+      "y": 7,
+      "way2quran": "khaled-al-wahaibi"
+    },
+    "recitation:Khalid Abdulkafi": {
+      "x": 18,
+      "y": 7
+    },
+    "recitation:Khalid Al-Jalil": {
+      "x": 19,
+      "y": 7
+    },
+    "recitation:Khalid Almohana": {
+      "x": 20,
+      "y": 7
+    },
+    "recitation:Khalid Areyaei": {
+      "x": 21,
+      "y": 7
+    },
+    "recitation:Khalid Riad": {
+      "x": 0,
+      "y": 8
+    },
+    "recitation:Khalifa Atnieji": {
+      "x": 1,
+      "y": 8
+    },
+    "recitation:Khalil Didi": {
+      "x": 2,
+      "y": 8
+    },
+    "recitation:Laayoun Al-Kouchi": {
+      "x": 3,
+      "y": 8
+    },
+    "recitation:Lafi Al-Oni": {
+      "x": 4,
+      "y": 8
+    },
+    "recitation:Maher Al-Mueaqly": {
+      "x": 5,
+      "y": 8
+    },
+    "recitation:Maher Shakhashero": {
+      "x": 6,
+      "y": 8
+    },
+    "recitation:Mahmoud Abu Al-Wafa Al-Saeedi": {
+      "x": 7,
+      "y": 8
+    },
+    "recitation:Mahmoud Ali Albanna": {
+      "x": 8,
+      "y": 8
+    },
+    "recitation:Mahmoud Elshemy": {
+      "x": 9,
+      "y": 8
+    },
+    "recitation:Mahmoud Khalil Al-Hussary": {
+      "x": 10,
+      "y": 8
+    },
+    "recitation:Mahmoud Rifai": {
+      "x": 11,
+      "y": 8
+    },
+    "recitation:Majed Al-Zamil": {
+      "x": 12,
+      "y": 8
+    },
+    "recitation:Majid Aleaql": {
+      "x": 13,
+      "y": 8
+    },
+    "recitation:Malek Chibat Al-Hamd": {
+      "x": 14,
+      "y": 8,
+      "way2quran": "malik-shibah-al-hamad"
+    },
+    "recitation:Mansoor Az-Zahrani": {
+      "x": 15,
+      "y": 8
+    },
+    "recitation:Mansour Al-Salmi": {
+      "x": 16,
+      "y": 8
+    },
+    "recitation:Mevlan Kurtishi": {
+      "x": 17,
+      "y": 8
+    },
+    "recitation:Mishary Alafasi": {
+      "x": 18,
+      "y": 8
+    },
+    "recitation:Moftah Assultany": {
+      "x": 19,
+      "y": 8
+    },
+    "recitation:Mohamed Obada": {
+      "x": 20,
+      "y": 8
+    },
+    "recitation:Mohamed Shahboun": {
+      "x": 21,
+      "y": 8,
+      "way2quran": "muhammad-shahboun"
+    },
+    "recitation:Mohammed Abdel-Wahhab Al-Tantawi": {
+      "x": 0,
+      "y": 9
+    },
+    "recitation:Mohammed Abdulhakim": {
+      "x": 1,
+      "y": 9
+    },
+    "recitation:Mohammed Hady Toure": {
+      "x": 2,
+      "y": 9
+    },
+    "recitation:Mohsen Al-Yami": {
+      "x": 3,
+      "y": 9
+    },
+    "recitation:Mouad Ait-Elaine": {
+      "x": 4,
+      "y": 9
+    },
+    "recitation:Mouad Assal": {
+      "x": 5,
+      "y": 9
+    },
+    "recitation:Mousa Bilal": {
+      "x": 6,
+      "y": 9
+    },
+    "recitation:Muammar Al-Indonesi": {
+      "x": 7,
+      "y": 9
+    },
+    "recitation:Muhammad Abdullkarem": {
+      "x": 8,
+      "y": 9
+    },
+    "recitation:Muhammad Abdul Salam Abu Sneina": {
+      "x": 9,
+      "y": 9
+    },
+    "recitation:Muhammad Alarfaj": {
+      "x": 10,
+      "y": 9
+    },
+    "recitation:Muhammad Al-Barrak": {
+      "x": 11,
+      "y": 9
+    },
+    "recitation:Muhammad Aldhas": {
+      "x": 12,
+      "y": 9
+    },
+    "recitation:Muhammad Al-Ghazali": {
+      "x": 13,
+      "y": 9,
+      "way2quran": "muhammad-al-ghazali"
+    },
+    "recitation:Muhammad Al-Iraoui": {
+      "x": 14,
+      "y": 9
+    },
+    "recitation:Muhammad Alkrini": {
+      "x": 15,
+      "y": 9
+    },
+    "recitation:Muhammad Al-Laythi": {
+      "x": 16,
+      "y": 9
+    },
+    "recitation:Muhammad Al-Luhaidan": {
+      "x": 17,
+      "y": 9
+    },
+    "recitation:Muhammad Al-Manshid": {
+      "x": 18,
+      "y": 9
+    },
+    "recitation:Muhammad Al-Muhasny": {
+      "x": 19,
+      "y": 9
+    },
+    "recitation:Muhammad Al-Naqidan": {
+      "x": 20,
+      "y": 9
+    },
+    "recitation:Muhammad Al-Subail": {
+      "x": 21,
+      "y": 9
+    },
+    "recitation:Muhammad Attia Hasab": {
+      "x": 0,
+      "y": 10
+    },
+    "recitation:Muhammad Ayyub": {
+      "x": 1,
+      "y": 10
+    },
+    "recitation:Muhammad Dibirov": {
+      "x": 2,
+      "y": 10,
+      "way2quran": "muhammad-dybyrwf"
+    },
+    "recitation:Muhammad Elhodairi": {
+      "x": 3,
+      "y": 10
+    },
+    "recitation:Muhammad Elkantaoui": {
+      "x": 4,
+      "y": 10
+    },
+    "recitation:Muhammad Hassan": {
+      "x": 5,
+      "y": 10
+    },
+    "recitation:Muhammad Jebril": {
+      "x": 6,
+      "y": 10
+    },
+    "recitation:Muhammad Khairul Anuar": {
+      "x": 7,
+      "y": 10
+    },
+    "recitation:Muhammad Khalil Al-Qari": {
+      "x": 8,
+      "y": 10
+    },
+    "recitation:Muhammad Mahmoud Tablawi": {
+      "x": 9,
+      "y": 10
+    },
+    "recitation:Muhammad Othman Khan": {
+      "x": 10,
+      "y": 10
+    },
+    "recitation:Muhammad Qstali": {
+      "x": 11,
+      "y": 10
+    },
+    "recitation:Muhammad Rashad Al-Shareef": {
+      "x": 12,
+      "y": 10
+    },
+    "recitation:Muhammad Refaat": {
+      "x": 13,
+      "y": 10
+    },
+    "recitation:Muhammad Saleh Shah": {
+      "x": 14,
+      "y": 10
+    },
+    "recitation:Muhammad Siddiq Al-Minshawi": {
+      "x": 15,
+      "y": 10
+    },
+    "recitation:Muhammad Taha Hindawi": {
+      "x": 16,
+      "y": 10
+    },
+    "recitation:Mustafa Al-Lahoni": {
+      "x": 17,
+      "y": 10
+    },
+    "recitation:Mustafa bin Raad Al-Azzawi": {
+      "x": 18,
+      "y": 10
+    },
+    "recitation:Mustafa Ismail": {
+      "x": 19,
+      "y": 10
+    },
+    "recitation:Nabil Al-Awadi": {
+      "x": 20,
+      "y": 10
+    },
+    "recitation:Nabil Arrifai": {
+      "x": 21,
+      "y": 10
+    },
+    "recitation:Naif Al-Faisal": {
+      "x": 0,
+      "y": 11
+    },
+    "recitation:Nasser Al-Obaid": {
+      "x": 1,
+      "y": 11
+    },
+    "recitation:Nasser Alqatami": {
+      "x": 2,
+      "y": 11
+    },
+    "recitation:Nasser Al-Saeed": {
+      "x": 3,
+      "y": 11
+    },
+    "recitation:Nayef Al-Salem": {
+      "x": 4,
+      "y": 11
+    },
+    "recitation:Neamah Al-Hassan": {
+      "x": 5,
+      "y": 11,
+      "way2quran": "namah-alhassan"
+    },
+    "recitation:Okasha Kamina": {
+      "x": 6,
+      "y": 11
+    },
+    "recitation:Omar Al-Anzi": {
+      "x": 7,
+      "y": 11
+    },
+    "recitation:Omar Al-Nabrawy": {
+      "x": 8,
+      "y": 11,
+      "way2quran": "omar-anwar-al-nabrawi"
+    },
+    "recitation:Omar Al-Qazabri": {
+      "x": 9,
+      "y": 11
+    },
+    "recitation:Osman Bostanci": {
+      "x": 10,
+      "y": 11
+    },
+    "recitation:Othman Al-Ansari": {
+      "x": 11,
+      "y": 11,
+      "way2quran": "othman-al-ansari"
+    },
+    "recitation:Othman Musaddaq Al-Haddad": {
+      "x": 12,
+      "y": 11,
+      "way2quran": "othman-mshal-al-hdad"
+    },
+    "recitation:Peshawa Qadr Al-Kurdi": {
+      "x": 13,
+      "y": 11
+    },
+    "recitation:Qasim Fadael": {
+      "x": 14,
+      "y": 11
+    },
+    "recitation:Raad Al-Kurdi": {
+      "x": 15,
+      "y": 11
+    },
+    "recitation:Rachid Belaalia": {
+      "x": 16,
+      "y": 11
+    },
+    "recitation:Rachid Ifrad": {
+      "x": 17,
+      "y": 11
+    },
+    "recitation:Ragheb Mustafa Ghaloush": {
+      "x": 18,
+      "y": 11,
+      "way2quran": "raghib-mostafa-ghalwash"
+    },
+    "recitation:Ramadan Shakour": {
+      "x": 19,
+      "y": 11
+    },
+    "recitation:Rami Aldeais": {
+      "x": 20,
+      "y": 11,
+      "way2quran": "rami-al-dais"
+    },
+    "recitation:Rashid Al-Qulaib": {
+      "x": 21,
+      "y": 11
+    },
+    "recitation:Saad Al-Ghamdi": {
+      "x": 0,
+      "y": 12
+    },
+    "recitation:Saad Azouit": {
+      "x": 1,
+      "y": 12,
+      "way2quran": "saad-ezzaouit"
+    },
+    "recitation:Saad Mohammad": {
+      "x": 2,
+      "y": 12
+    },
+    "recitation:Saber Abdulhakam": {
+      "x": 3,
+      "y": 12
+    },
+    "recitation:Saeed Al-Khateeb": {
+      "x": 4,
+      "y": 12
+    },
+    "recitation:Sahl Yassin": {
+      "x": 5,
+      "y": 12
+    },
+    "recitation:Said Alkady": {
+      "x": 6,
+      "y": 12
+    },
+    "recitation:Said Dibbah": {
+      "x": 7,
+      "y": 12,
+      "way2quran": "said-dabbah"
+    },
+    "recitation:Salah Al-Hashim": {
+      "x": 8,
+      "y": 12
+    },
+    "recitation:Salah Al-Musli": {
+      "x": 9,
+      "y": 12
+    },
+    "recitation:Salah Anajar": {
+      "x": 10,
+      "y": 12
+    },
+    "recitation:Salah Baothman": {
+      "x": 11,
+      "y": 12
+    },
+    "recitation:Salah Bukhatir": {
+      "x": 12,
+      "y": 12
+    },
+    "recitation:Saleh Al-Ansari": {
+      "x": 13,
+      "y": 12,
+      "way2quran": "saleh-al-ansari"
+    },
+    "recitation:Saleh Al-Habdan": {
+      "x": 14,
+      "y": 12
+    },
+    "recitation:Saleh Alsahood": {
+      "x": 15,
+      "y": 12
+    },
+    "recitation:Saleh Al-Talib": {
+      "x": 16,
+      "y": 12
+    },
+    "recitation:Saleh Al-Tami": {
+      "x": 17,
+      "y": 12
+    },
+    "recitation:Saleh Al-Tawala": {
+      "x": 18,
+      "y": 12,
+      "way2quran": "saleh-al-tawala"
+    },
+    "recitation:Salman Al-Utaibi": {
+      "x": 19,
+      "y": 12,
+      "way2quran": "slman-al-atyby"
+    },
+    "recitation:Samer Islam": {
+      "x": 20,
+      "y": 12
+    },
+    "recitation:Sami Al-Dosari": {
+      "x": 21,
+      "y": 12
+    },
+    "recitation:Sami Al-Hasn": {
+      "x": 0,
+      "y": 13
+    },
+    "recitation:Saud Al-Fayez": {
+      "x": 1,
+      "y": 13
+    },
+    "recitation:Saud Al-Jama'ah": {
+      "x": 2,
+      "y": 13
+    },
+    "recitation:Saud Ashuraim": {
+      "x": 3,
+      "y": 13
+    },
+    "recitation:Sayeed Ramadan": {
+      "x": 4,
+      "y": 13
+    },
+    "recitation:Sayeed Said": {
+      "x": 5,
+      "y": 13
+    },
+    "recitation:Shaban Sayyad": {
+      "x": 6,
+      "y": 13
+    },
+    "recitation:Shahat Anwar": {
+      "x": 7,
+      "y": 13
+    },
+    "recitation:Shahat Muhammad Anwar": {
+      "x": 8,
+      "y": 13
+    },
+    "recitation:Shareef Mustafa": {
+      "x": 9,
+      "y": 13
+    },
+    "recitation:Shaya Al-Tamimi": {
+      "x": 10,
+      "y": 13,
+      "way2quran": "shaya-al-tamimi"
+    },
+    "recitation:Shirazad Taher": {
+      "x": 11,
+      "y": 13
+    },
+    "recitation:Slaah Al-Budair": {
+      "x": 12,
+      "y": 13
+    },
+    "recitation:Sultan Arukan": {
+      "x": 13,
+      "y": 13
+    },
+    "recitation:Taha Al-Fashni": {
+      "x": 14,
+      "y": 13,
+      "way2quran": "taha-al-fashni"
+    },
+    "recitation:Tamer Islam": {
+      "x": 15,
+      "y": 13
+    },
+    "recitation:Tamim Al-Rimi": {
+      "x": 16,
+      "y": 13,
+      "way2quran": "tamim-al-raimi"
+    },
+    "recitation:Tareq Daawob": {
+      "x": 17,
+      "y": 13,
+      "way2quran": "tariq-daoub"
+    },
+    "recitation:Tariq Muhammad": {
+      "x": 18,
+      "y": 13
+    },
+    "recitation:Tawfeeq As-Sayegh": {
+      "x": 19,
+      "y": 13
+    },
+    "recitation:Tawfiq Al-Nouri": {
+      "x": 20,
+      "y": 13
+    },
+    "recitation:Turki Al-Rumaih": {
+      "x": 21,
+      "y": 13
+    },
+    "recitation:Umair Shamim": {
+      "x": 0,
+      "y": 14
+    },
+    "recitation:Ustaz Zamri": {
+      "x": 1,
+      "y": 14
+    },
+    "recitation:Wadie Elyamani": {
+      "x": 2,
+      "y": 14
+    },
+    "recitation:Wahid Abdussalam Bali": {
+      "x": 3,
+      "y": 14
+    },
+    "recitation:Walid Al-Dulaimi": {
+      "x": 4,
+      "y": 14
+    },
+    "recitation:Walid Al-Naihi": {
+      "x": 5,
+      "y": 14
+    },
+    "recitation:Walid Atef": {
+      "x": 6,
+      "y": 14
+    },
+    "recitation:Wassel Almethen": {
+      "x": 7,
+      "y": 14
+    },
+    "recitation:Wishear Hayder Arbili": {
+      "x": 8,
+      "y": 14
+    },
+    "recitation:Yahya Hawa": {
+      "x": 9,
+      "y": 14
+    },
+    "recitation:Yasser Al-Dosari": {
+      "x": 10,
+      "y": 14
+    },
+    "recitation:Yasser Al-Failakawi": {
+      "x": 11,
+      "y": 14
+    },
+    "recitation:Yasser Al-Mazroui": {
+      "x": 12,
+      "y": 14
+    },
+    "recitation:Yasser Al-Qurashi": {
+      "x": 13,
+      "y": 14
+    },
+    "recitation:Yasser Salama": {
+      "x": 14,
+      "y": 14
+    },
+    "recitation:Yasser Sarhan Al-Deeb": {
+      "x": 15,
+      "y": 14
+    },
+    "recitation:Yassin Al-Jazairi": {
+      "x": 16,
+      "y": 14
+    },
+    "recitation:Younes Souilas": {
+      "x": 17,
+      "y": 14
+    },
+    "recitation:Yousef Al-Aidarous": {
+      "x": 18,
+      "y": 14,
+      "way2quran": "youssef-al-aidarous"
+    },
+    "recitation:Yousef Al-Soqair": {
+      "x": 19,
+      "y": 14,
+      "way2quran": "yousef-bin-muhammad-al-saqir"
+    },
+    "recitation:Yousef As-Saeed": {
+      "x": 20,
+      "y": 14
+    },
+    "recitation:Youssef Abkar": {
+      "x": 21,
+      "y": 14
+    },
+    "recitation:Youssef Achewaie": {
+      "x": 0,
+      "y": 15
+    },
+    "recitation:Youssef Assayed": {
+      "x": 1,
+      "y": 15
+    },
+    "recitation:Youssef Edghouch": {
+      "x": 2,
+      "y": 15
+    },
+    "recitation:Youssef Kalou": {
+      "x": 3,
+      "y": 15,
+      "way2quran": "yusuf-kalo"
+    },
+    "recitation:Youssef Nouh Ahmed": {
+      "x": 4,
+      "y": 15
+    },
+    "recitation:Zaid bin Misfer Al-Bahri": {
+      "x": 5,
+      "y": 15,
+      "way2quran": "zayd-bin-musfir-al-bahri"
+    },
+    "recitation:Zakaria Hamama": {
+      "x": 6,
+      "y": 15
+    },
+    "recitation:Zaki Daghistani": {
+      "x": 7,
+      "y": 15
+    },
+    "recitation:Zayed Alatteah": {
+      "x": 8,
+      "y": 15
+    },
+    "speech:Omar Suleiman": {
+      "x": 9,
+      "y": 15
+    },
+    "speech:Nouman Ali Khan": {
+      "x": 10,
+      "y": 15
+    },
+    "speech:Mufti Menk": {
+      "x": 11,
+      "y": 15
+    },
+    "speech:Yasir Qadhi": {
+      "x": 12,
+      "y": 15
+    },
+    "speech:Haifaa Younis": {
+      "x": 13,
+      "y": 15
+    },
+    "speech:Yasmin Mogahed": {
+      "x": 14,
+      "y": 15
+    },
+    "speech:Abdul Nasir Jangda": {
+      "x": 15,
+      "y": 15
+    },
+    "speech:Suhaib Webb": {
+      "x": 16,
+      "y": 15
+    },
+    "speech:Siraj Wahhaj": {
+      "x": 17,
+      "y": 15
+    },
+    "speech:Khalid Yasin": {
+      "x": 18,
+      "y": 15
+    },
+    "speech:Zaynab Ansari": {
+      "x": 19,
+      "y": 15
+    },
+    "speech:Suleiman Hani": {
+      "x": 20,
+      "y": 15
+    },
+    "speech:Mokhtar Maghraoui": {
+      "x": 21,
+      "y": 15
+    },
+    "speech:Yaser Birjas": {
+      "x": 0,
+      "y": 16
+    },
+    "speech:Khalid Latif": {
+      "x": 1,
+      "y": 16
+    },
+    "speech:Maryam Amir": {
+      "x": 2,
+      "y": 16
+    },
+    "speech:Hussain Kamani": {
+      "x": 3,
+      "y": 16
+    },
+    "speech:Saad Tasleem": {
+      "x": 4,
+      "y": 16
+    },
+    "speech:Mikaeel Ahmed Smith": {
+      "x": 5,
+      "y": 16
+    },
+    "speech:Tom Facchine": {
+      "x": 6,
+      "y": 16
+    },
+    "speech:Abdullah Oduro": {
+      "x": 7,
+      "y": 16
+    },
+    "speech:Majed Mahmoud": {
+      "x": 8,
+      "y": 16
+    },
+    "speech:Ovamir Anjum": {
+      "x": 9,
+      "y": 16
+    },
+    "speech:Rania Awaad": {
+      "x": 10,
+      "y": 16
+    },
+    "speech:Joe Bradford": {
+      "x": 11,
+      "y": 16
+    },
+    "speech:Hosai Mojaddidi": {
+      "x": 12,
+      "y": 16
+    },
+    "speech:Mustafa Umar": {
+      "x": 13,
+      "y": 16
+    },
+    "speech:Ieasha Prime": {
+      "x": 14,
+      "y": 16
+    },
+    "speech:Altaf Husain": {
+      "x": 15,
+      "y": 16
+    },
+    "speech:Mobeen Vaid": {
+      "x": 16,
+      "y": 16
+    },
+    "speech:Sabeel Ahmed": {
+      "x": 17,
+      "y": 16
+    },
+    "speech:Naeem Baig": {
+      "x": 18,
+      "y": 16
+    },
+    "speech:Jawad Ahmed": {
+      "x": 19,
+      "y": 16
+    },
+    "speech:Khalid Griggs": {
+      "x": 20,
+      "y": 16
+    },
+    "speech:Rami Kawas": {
+      "x": 21,
+      "y": 16
+    },
+    "speech:Sameera Ahmed": {
+      "x": 0,
+      "y": 17
+    },
+    "speech:Asif Hirani": {
+      "x": 1,
+      "y": 17
+    },
+    "speech:Yousuf Raza": {
+      "x": 2,
+      "y": 17
+    },
+    "speech:Kaiser Aslam": {
+      "x": 3,
+      "y": 17
+    },
+    "speech:Daoud Nassimi": {
+      "x": 4,
+      "y": 17
+    },
+    "speech:Yousef Bakeer": {
+      "x": 5,
+      "y": 17
+    },
+    "speech:Carl Sharif El-Tobgui": {
+      "x": 6,
+      "y": 17
+    },
+    "speech:Hatem Bazian": {
+      "x": 7,
+      "y": 17
+    },
+    "speech:Fahad Tasleem": {
+      "x": 8,
+      "y": 17
+    },
+    "speech:Farhan Siddiqi": {
+      "x": 9,
+      "y": 17
+    },
+    "speech:Isa ibn Matta": {
+      "x": 10,
+      "y": 17
+    },
+    "speech:Ismael Essa": {
+      "x": 11,
+      "y": 17
+    },
+    "speech:Arqum Rashid": {
+      "x": 12,
+      "y": 17
+    },
+    "speech:Farhan Abdul Azeez": {
+      "x": 13,
+      "y": 17
+    },
+    "speech:Tariq Musleh": {
+      "x": 14,
+      "y": 17
+    },
+    "speech:Mohamed AbuTaleb": {
+      "x": 15,
+      "y": 17
+    },
+    "speech:Abdulazeez Abdulraheem": {
+      "x": 16,
+      "y": 17
+    },
+    "speech:Suzy Ismail": {
+      "x": 17,
+      "y": 17
+    },
+    "speech:Mohamed Rida Beshir": {
+      "x": 18,
+      "y": 17
+    },
+    "speech:Paul Williams": {
+      "x": 19,
+      "y": 17
+    },
+    "speech:Abdalla Idris Ali": {
+      "x": 20,
+      "y": 17
+    },
+    "speech:Suhail Mulla": {
+      "x": 21,
+      "y": 17
+    },
+    "speech:Youssra Kamel Kandil": {
+      "x": 0,
+      "y": 18
+    },
+    "speech:Abdul Wahab Waheed": {
+      "x": 1,
+      "y": 18
+    },
+    "speech:Daniel Hernandez": {
+      "x": 2,
+      "y": 18
+    },
+    "speech:Lobna Mulla": {
+      "x": 3,
+      "y": 18
+    },
+    "speech:Saadia Z. Yunus": {
+      "x": 4,
+      "y": 18
+    },
+    "speech:Dawud Walid": {
+      "x": 5,
+      "y": 18
+    },
+    "speech:Joram van Klaveren": {
+      "x": 6,
+      "y": 18
+    },
+    "speech:Ali Sulaiman Ali": {
+      "x": 7,
+      "y": 18
+    },
+    "speech:Danial Farrukh": {
+      "x": 8,
+      "y": 18
+    },
+    "speech:Rameez Abid": {
+      "x": 9,
+      "y": 18
+    },
+    "speech:Abdul Rahman Waheed": {
+      "x": 10,
+      "y": 18
+    },
+    "speech:Nahela Morales": {
+      "x": 11,
+      "y": 18
+    },
+    "speech:Dalia Mogahed": {
+      "x": 12,
+      "y": 18
+    },
+    "speech:Margari Hill": {
+      "x": 13,
+      "y": 18
+    },
+    "speech:Mohammad Qatanani": {
+      "x": 14,
+      "y": 18
+    },
+    "speech:Hadia Zarzour": {
+      "x": 15,
+      "y": 18
+    },
+    "speech:Amal Ali": {
+      "x": 16,
+      "y": 18
+    },
+    "speech:Mohamed Moussa": {
+      "x": 17,
+      "y": 18
+    },
+    "speech:Rami Bleibel": {
+      "x": 18,
+      "y": 18
+    },
+    "speech:Omar Hedroug": {
+      "x": 19,
+      "y": 18
+    },
+    "speech:Muslema Purmul": {
+      "x": 20,
+      "y": 18
+    },
+    "speech:Hanan Hashem": {
+      "x": 21,
+      "y": 18
+    },
+    "speech:Suheil Laher": {
+      "x": 0,
+      "y": 19
+    },
+    "speech:Aisha El-Amin": {
+      "x": 1,
+      "y": 19
+    },
+    "speech:Al Ameen Siddique": {
+      "x": 2,
+      "y": 19
+    },
+    "speech:Fahad Khan": {
+      "x": 3,
+      "y": 19
+    },
+    "speech:Rizwan Ali": {
+      "x": 4,
+      "y": 19
+    },
+    "speech:Basyouny Nehela": {
+      "x": 5,
+      "y": 19
+    },
+    "speech:Akram Kassab": {
+      "x": 6,
+      "y": 19
+    },
+    "speech:Duaa Haggag": {
+      "x": 7,
+      "y": 19
+    },
+    "speech:Haitham Alzamareeh": {
+      "x": 8,
+      "y": 19
+    },
+    "speech:Main Alqudah": {
+      "x": 9,
+      "y": 19
+    },
+    "speech:Madiha Saeed": {
+      "x": 10,
+      "y": 19
+    },
+    "speech:Eaman Attia": {
+      "x": 11,
+      "y": 19
+    },
+    "speech:Dalia Fahmy": {
+      "x": 12,
+      "y": 19
+    },
+    "speech:Maryam Masud": {
+      "x": 13,
+      "y": 19
+    },
+    "speech:Hamzah Elhabashy": {
+      "x": 14,
+      "y": 19
+    },
+    "speech:Yassine Daoud": {
+      "x": 15,
+      "y": 19
+    },
+    "speech:Iman Saymeh": {
+      "x": 16,
+      "y": 19
+    },
+    "speech:Saima Sandhu": {
+      "x": 17,
+      "y": 19
+    },
+    "speech:Noor Salem": {
+      "x": 18,
+      "y": 19
+    },
+    "speech:Mohsin Ansari": {
+      "x": 19,
+      "y": 19
+    },
+    "speech:Gyasi McKinzie": {
+      "x": 20,
+      "y": 19
+    }
+  }
+}

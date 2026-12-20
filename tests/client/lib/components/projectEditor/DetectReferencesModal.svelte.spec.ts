@@ -81,16 +81,7 @@ beforeEach(() => {
 	const track = new SpeechTrack();
 	track.clips = [clip];
 	globalState.currentProject = new Project(
-		new ProjectDetail(
-			'Detection',
-			'speaker',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			'speech'
-		),
+		new ProjectDetail('Detection', 'speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([track]))
 	);
 	vi.mocked(detectProjectReferences).mockResolvedValue(makePlan());

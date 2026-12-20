@@ -51,16 +51,7 @@ beforeEach(() => {
 	track = new SpeechTrack();
 	track.clips = [new SpeechClip(1000, 3000, 'He read a massage.')];
 	project = new Project(
-		new ProjectDetail(
-			'Corrections',
-			'speaker',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			'speech'
-		),
+		new ProjectDetail('Corrections', 'speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([track]))
 	);
 	globalState.currentProject = project;

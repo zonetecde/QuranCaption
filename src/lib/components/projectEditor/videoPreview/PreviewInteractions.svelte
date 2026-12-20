@@ -4,7 +4,7 @@
 	import { chooseLayer, selectedLayer, runLayerAction } from './layers';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { getContext, onDestroy } from 'svelte';
-	import { isStyleWorkspace } from '$lib/classes/enums';
+	import { isStyleWorkspace, ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
@@ -481,7 +481,7 @@
 				></span>
 			{/if}
 		{/each}
-		{#if collisions.length}
+		{#if collisions.length && project?.projectEditorState.currentTab === ProjectEditorTabs.Style}
 			<div class="anti-collision-drag-notice" role="status">{$LL.editor.antiCollisionNotice()}</div>
 		{/if}
 	{/if}

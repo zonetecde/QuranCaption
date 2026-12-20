@@ -86,13 +86,6 @@
 }
 
 @font-face {
-	font-family: 'Speakers';
-	src: url('/speakers/speakers.ttf') format('truetype');
-	font-weight: normal;
-	font-style: normal;
-}
-
-@font-face {
 	font-family: 'Reciters';
 	src: url('/reciters/reciters.ttf') format('truetype');
 	font-weight: normal;
@@ -118,10 +111,6 @@
 	src: url('/QPC2/fonts/QPC2BSML.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
-}
-
-.speakers-font {
-	font-family: 'Speakers', sans-serif;
 }
 
 .reciters-font {

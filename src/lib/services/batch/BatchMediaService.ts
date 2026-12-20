@@ -1,3 +1,4 @@
+import { scheduleThumbnail } from '../project/projectThumbnail';
 import { insertMedia, planMediaInsertion } from '$lib/editor/media/mediaInsertion';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { capabilities } from '$lib/platform/capabilities';
@@ -314,6 +315,8 @@ export class BatchMediaService {
 			project.detail.updateTimestamp();
 			report(98, 'saving');
 			await ProjectService.save(project);
+			if (project.detail.batchOrder !== null && project.detail.batchOrder <= 4)
+				scheduleThumbnail(project);
 			projectSaved = true;
 			item.media.resolvedAssetPath = finalPath;
 			item.media.assetId = asset.id;

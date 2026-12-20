@@ -25,7 +25,6 @@ import {
 } from '$lib/constants/projectEditor';
 import { restoreShortcuts } from '$lib/services/shortcuts/shortcutKeys';
 import { desktopShortcuts } from '$lib/platform/capabilities';
-import { PROJECT_TYPE_OPTIONS } from '$lib/classes/project/projectType';
 
 import type { SavedCombination } from '$lib/editor/styles/animations';
 import type { SavedEffect } from '$lib/editor/styles/styleEffects';
@@ -107,7 +106,6 @@ export type DefaultValuesSettings = {
 	exportFileNameFormat: string;
 	youtubeVideoTitle: string;
 	youtubeVideoDescription: string;
-	projectCategories: string[];
 	showTimelineVideoThumbnails: boolean;
 };
 
@@ -155,6 +153,8 @@ export default class Settings extends SerializableBase {
 		homeSortAscending: false,
 		homeExplorerSelection: DEFAULT_HOME_EXPLORER_SELECTION as ExplorerSelection,
 		homeExplorerVisible: true,
+		homeResumeId: null as number | null,
+		homeResumeCollapsed: false,
 		showWaveforms: true,
 		previewSnapping: true,
 		transcriptFontSize: 16,
@@ -247,7 +247,6 @@ export default class Settings extends SerializableBase {
 		exportFileNameFormat: DEFAULT_EXPORT_FILE_NAME_FORMAT,
 		youtubeVideoTitle: '',
 		youtubeVideoDescription: '',
-		projectCategories: [...PROJECT_TYPE_OPTIONS],
 		showTimelineVideoThumbnails: true
 	});
 
@@ -419,7 +418,6 @@ export default class Settings extends SerializableBase {
 				exportFileNameFormat: DEFAULT_EXPORT_FILE_NAME_FORMAT,
 				youtubeVideoTitle: '',
 				youtubeVideoDescription: '',
-				projectCategories: [...PROJECT_TYPE_OPTIONS],
 				showTimelineVideoThumbnails: true
 			};
 			shouldSave = true;
@@ -434,16 +432,6 @@ export default class Settings extends SerializableBase {
 			}
 			if (typeof settings.defaultValuesSettings.youtubeVideoDescription !== 'string') {
 				settings.defaultValuesSettings.youtubeVideoDescription = '';
-				shouldSave = true;
-			}
-			if (
-				!Array.isArray(settings.defaultValuesSettings.projectCategories) ||
-				settings.defaultValuesSettings.projectCategories.length === 0 ||
-				settings.defaultValuesSettings.projectCategories.some(
-					(category) => typeof category !== 'string' || !category.trim()
-				)
-			) {
-				settings.defaultValuesSettings.projectCategories = [...PROJECT_TYPE_OPTIONS];
 				shouldSave = true;
 			}
 			if (typeof settings.defaultValuesSettings.showTimelineVideoThumbnails !== 'boolean') {

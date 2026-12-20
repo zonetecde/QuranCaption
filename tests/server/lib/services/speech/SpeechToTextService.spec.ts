@@ -228,7 +228,6 @@ describe('transcribing timeline audio', () => {
 				'speaker',
 				undefined,
 				undefined,
-				undefined,
 				null,
 				null,
 				'speech'

@@ -57,16 +57,7 @@ beforeEach(() => {
 	initializeClassRegistry();
 	track = new SpeechTrack();
 	project = new Project(
-		new ProjectDetail(
-			'References',
-			'speaker',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			'speech'
-		),
+		new ProjectDetail('References', 'speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([track]))
 	);
 	globalState.currentProject = project;

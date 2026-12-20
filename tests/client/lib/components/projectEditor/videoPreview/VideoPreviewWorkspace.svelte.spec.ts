@@ -46,16 +46,17 @@ vi.mock(
 );
 
 const captionLayers = vi.hoisted(() => [] as string[]);
-const useRealCaptions = vi.hoisted(() => ({ enabled: false }));
+const useRealCaptions = vi.hoisted(() => ({ enabled: false, calls: 0 }));
 vi.mock('$lib/render/nativeCaptions', async (importOriginal) => {
 	const { nativeCaptions } = await importOriginal<typeof import('$lib/render/nativeCaptions')>();
 	return {
-		nativeCaptions: (...args: Parameters<typeof nativeCaptions>) =>
-			useRealCaptions.enabled
-				? nativeCaptions(...args)
-				: captionLayers.length
-					? [{ rows: captionLayers.map((id) => ({ id })) }]
-					: []
+		nativeCaptions: (...args: Parameters<typeof nativeCaptions>) => {
+			if (useRealCaptions.enabled) {
+				useRealCaptions.calls++;
+				return nativeCaptions(...args);
+			}
+			return captionLayers.length ? [{ rows: captionLayers.map((id) => ({ id })) }] : [];
+		}
 	};
 });
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
@@ -119,10 +120,46 @@ afterEach(() => {
 	cleanup();
 	inspector.open = undefined;
 	useRealCaptions.enabled = false;
+	useRealCaptions.calls = 0;
 	globalState.uiState.showVideoPreview = originalShowVideoPreview;
 	vi.restoreAllMocks();
 	globalState.currentProject = null;
 	globalState.settings = originalSettings;
+});
+
+test('only shows the notice in Style and disables anti-collision without dismissing it', async () => {
+	const project = createProject();
+	const styles = project.content.videoStyle.getStylesOfTarget('global');
+	styles.categories[0].styles.push(
+		new Style({ id: 'anti-collision', value: true, valueType: 'boolean' })
+	);
+	ProjectHistoryManager.resetForCurrentProject();
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const { container } = render(VideoPreviewWorkspace, { showControls: false });
+	container.querySelector<HTMLElement>('#video-preview-section')!.style.height = '90vh';
+	expect(container.querySelector('#anti-collision-help')).toBeNull();
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	const help = container.querySelector('#anti-collision-help')!;
+	expect(help.textContent?.replace(/\s+/g, ' ')).toContain(
+		'Style → Composition → General → Subtitles Anti-Collision'
+	);
+	await page
+		.elementLocator(container.querySelector('[aria-controls="anti-collision-help"]')!)
+		.hover();
+	const button = help.querySelector('button')!;
+	expect(button.checkVisibility()).toBe(true);
+	await page.elementLocator(button).click();
+	await tick();
+	expect(globalState.getStyleValue('global', 'anti-collision')).toBe(false);
+	expect(container.querySelector('#anti-collision-help')).toBeNull();
+	expect(globalState.settings?.persistentUiState.showAntiCollisionNotice).toBe(true);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	await tick();
+	expect(container.querySelector('#anti-collision-help')).not.toBeNull();
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	expect(container.querySelector('#anti-collision-help')).toBeNull();
 });
 
 test('opens the actual media in the native renderer and releases it on unmount', async () => {
@@ -269,6 +306,14 @@ test('coalesces rapid framing, chroma key and text picker updates without reload
 	await expect
 		.poll(() => previewRequests())
 		.toContainEqual(expect.objectContaining({ action: 'load' }));
+
+	// Un lecteur en pause ne doit pas reconstruire les sous-titres à chaque trame.
+	await new Promise(requestAnimationFrame);
+	const calls = useRealCaptions.calls;
+	expect(calls).toBeGreaterThan(0);
+	await new Promise(requestAnimationFrame);
+	await new Promise(requestAnimationFrame);
+	expect(useRealCaptions.calls).toBe(calls);
 
 	let releasePaint: () => void = () => undefined;
 	vi.mocked(invoke).mockImplementation(async (command, args) => {
@@ -945,7 +990,7 @@ test('hides recitation imports when moving from a recitation to a speech project
 		container.style.cssText = 'width:100%;height:90vh';
 		await page.getByRole('button', { name: 'Quran recitation', exact: true }).click();
 		globalState.currentProject = new Project(
-			new ProjectDetail('Speech', '', undefined, undefined, undefined, null, null, 'speech'),
+			new ProjectDetail('Speech', '', undefined, undefined, null, null, 'speech'),
 			await ProjectContent.getDefaultProjectContent('speech')
 		);
 		await tick();

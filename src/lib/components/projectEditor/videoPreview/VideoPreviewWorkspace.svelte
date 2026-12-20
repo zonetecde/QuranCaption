@@ -2,7 +2,7 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
-	import { asDimensionValue } from '$lib/services/styles/StyleMutationService';
+	import { applyStyleMutation, asDimensionValue } from '$lib/services/styles/StyleMutationService';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -77,6 +77,7 @@
 		$LL.editor as unknown as {
 			antiCollisionNotice: () => string;
 			antiCollisionNoticeHelpEnabled: () => string;
+			disableAntiCollision: () => string;
 			antiCollisionNoticeHelpAlternative: () => string;
 			antiCollisionNoticeHelpAnd: () => string;
 			antiCollisionNoticeHelpTargets: () => string;
@@ -84,9 +85,27 @@
 	);
 
 	let showAntiCollisionNotice = $derived(
-		Boolean(globalState.settings?.persistentUiState.showAntiCollisionNotice) &&
+		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style &&
+			Boolean(globalState.settings?.persistentUiState.showAntiCollisionNotice) &&
 			Boolean(globalState.getStyleValue('global', 'anti-collision'))
 	);
+
+	/** Désactive l’anti-collision avec la même portée que le réglage de composition.
+	 * @returns {void}
+	 */
+	function disableAntiCollision(): void {
+		const style = globalState.getStyle('global', 'anti-collision');
+		applyStyleMutation({
+			videoStyle: globalState.getVideoStyle,
+			style,
+			target: 'global',
+			clipIds: [],
+			time: globalState.getTimelineState.cursorPosition,
+			value: false,
+			applyBaseValue: (value) => (style.value = value)
+		});
+		globalState.updateVideoPreviewUI();
+	}
 
 	/**
 	 * Masque définitivement l'avertissement d'anti-collision et sauvegarde ce choix.
@@ -439,6 +458,7 @@
 			{#if showAntiCollisionNotice}
 				<AntiCollisionNotice
 					copy={antiCollisionNoticeCopy}
+					onDisable={disableAntiCollision}
 					onDismiss={dismissAntiCollisionNotice}
 				/>
 			{/if}

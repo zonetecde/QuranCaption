@@ -196,7 +196,6 @@ export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<
 	// Polices toujours disponibles (embarquées dans l'app)
 	const builtin = [
 		'Scheherazade New',
-		'Speakers',
 		'Hafs',
 		'IndoPak',
 		'Reciters',

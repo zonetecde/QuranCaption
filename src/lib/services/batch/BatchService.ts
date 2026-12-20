@@ -12,7 +12,6 @@ import type { ValidatedBatchRow } from '$lib/services/batch/batchCsv';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { pruneOrphanedQuaCache } from '$lib/services/quran/QuaAudioCache';
-import { DEFAULT_PROJECT_TYPE } from '$lib/classes/project/projectType';
 import { join } from '@tauri-apps/api/path';
 import { exists, readDir, readTextFile, remove } from '@tauri-apps/plugin-fs';
 import { runAutoSegmentationFromImportedJsonForProject } from '../segmentation/run-imported';
@@ -373,7 +372,6 @@ export class BatchService {
 				const project = await ProjectService.createEmptyProject({
 					name: row.projectName,
 					reciter: row.reciter,
-					projectType: DEFAULT_PROJECT_TYPE,
 					batchId: batch.id,
 					batchOrder: row.order
 				});

@@ -17,11 +17,11 @@ describe('ProjectDetailCard direction', () => {
 		const projectDetail = new ProjectDetail('Tutorial Project', 'Yasser Al-Dosari');
 		const component = render(ProjectDetailCard, { projectDetail });
 		const thumbnail = component.container.querySelector('section');
-		const reciter = thumbnail?.querySelector('[data-project-reciter]');
+		const reciter = component.container.querySelector('[data-project-reciter]');
 
 		expect(thumbnail?.getAttribute('dir')).toBe('ltr');
 		expect(reciter?.getAttribute('dir')).toBe('auto');
 		expect(component.container.querySelector('button[dir="auto"]')).toBeNull();
-		expect(component.container.querySelector('button h4[dir="auto"]')).not.toBeNull();
+		expect(component.container.querySelector('strong[dir="auto"]')).not.toBeNull();
 	});
 });

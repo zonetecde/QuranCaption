@@ -6,7 +6,7 @@ import Settings from '$lib/classes/settings/Settings.svelte';
 import { Quran } from '$lib/classes/quran/Quran';
 import { globalState } from '$lib/runes/globalState.svelte';
 
-describe('ProjectDetail project type', () => {
+describe('ProjectDetail', () => {
 	const originalSettings = globalState.settings;
 
 	afterEach(() => {
@@ -18,45 +18,13 @@ describe('ProjectDetail project type', () => {
 		expect(ProjectDetail.NAME_MAX_LENGTH).toBe(150);
 	});
 
-	it('defaults new projects to Others', () => {
+	it('preserves favorites without changing the last edit time', () => {
 		const detail = new ProjectDetail('Night 27', 'Muhammad Al Luhaidan');
-
-		expect(detail.projectType).toBe('Others');
-	});
-
-	it('loads old serialized projects without projectType as Others', () => {
-		const detail = new ProjectDetail('Night 27', 'Muhammad Al Luhaidan');
-		const serialized = detail.toJSON() as Record<string, unknown>;
-		delete serialized.projectType;
-
-		const restored = ProjectDetail.fromJSON(serialized) as ProjectDetail;
-
-		expect(restored.projectType).toBe('Others');
-	});
-
-	it('preserves custom project categories from serialized data', () => {
-		const detail = new ProjectDetail('Night 27', 'Muhammad Al Luhaidan');
-		const serialized = {
-			...(detail.toJSON() as Record<string, unknown>),
-			projectType: 'Personal favorites'
-		};
-
-		const restored = ProjectDetail.fromJSON(serialized) as ProjectDetail;
-
-		expect(restored.projectType).toBe('Personal favorites');
-	});
-
-	it('matches search queries against the project type', () => {
-		const detail = new ProjectDetail(
-			'Taraweeh 27th night',
-			'Muhammad Al Luhaidan',
-			undefined,
-			undefined,
-			'Rare recitation'
-		);
-
-		expect(detail.matchSearchQuery('rare')).toBe(true);
-		expect(detail.matchSearchQuery('recitation')).toBe(true);
+		expect(detail.starred).toBe(false);
+		detail.starred = true;
+		const restored = detail.clone();
+		expect(restored.starred).toBe(true);
+		expect(restored.updatedAt).toEqual(detail.updatedAt);
 	});
 
 	it('loads old serialized projects without batch metadata', () => {

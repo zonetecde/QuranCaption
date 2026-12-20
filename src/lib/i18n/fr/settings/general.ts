@@ -11,15 +11,6 @@ export default {
 	showTimelineVideoThumbnails: 'Afficher les miniatures vidéo dans la timeline',
 	showTimelineVideoThumbnailsDescription:
 		'Extrayez et affichez des frames dans les clips de la timeline. Désactivez cette option pour réduire l’utilisation du processeur et du disque.',
-	projectCategories: 'Catégories de projet',
-	projectCategoriesDescription:
-		'Choisissez les catégories disponibles lors de la création ou de la modification d’un projet.',
-	newProjectCategory: 'Nouvelle catégorie',
-	addCategory: 'Ajouter',
-	deleteCategory: 'Supprimer la catégorie',
-	categoryCannotBeEmpty: 'La catégorie ne peut pas être vide.',
-	categoryAlreadyExists: 'Cette catégorie existe déjà.',
-	categoryInvalidCharacters: 'La catégorie contient des caractères non autorisés.',
 	defaultExportFileName: 'Nom de fichier d’export par défaut',
 	defaultExportFileNameDescription:
 		'Personnalisez le format utilisé lorsque le champ Nom du fichier vidéo est vide.',

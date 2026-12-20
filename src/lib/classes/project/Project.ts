@@ -9,7 +9,7 @@ export type ProjectKind = 'recitation' | 'speech';
 export class Project extends SerializableBase {
 	static override __ignoredProperties = ['kind'] as const;
 
-	/** @returns {ProjectKind} Nature indépendante de la catégorie choisie par l'utilisateur. */
+	/** @returns {ProjectKind} Nature du projet, récitation ou discours. */
 	get kind(): ProjectKind {
 		return this.detail.kind;
 	}

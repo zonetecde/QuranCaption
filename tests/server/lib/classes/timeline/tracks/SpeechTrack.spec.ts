@@ -39,7 +39,7 @@ describe('SpeechTrack', () => {
 		initializeClassRegistry();
 		track = new SpeechTrack();
 		project = new Project(
-			new ProjectDetail('Lesson', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+			new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
 			new ProjectContent(new Timeline([track, new AssetTrack(TrackType.Audio)]))
 		);
 		globalState.currentProject = project;

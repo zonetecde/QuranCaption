@@ -1,0 +1,67 @@
+import { expect, it, vi } from 'vitest';
+import { invoke } from '@tauri-apps/api/core';
+import { TrackType } from '$lib/classes/enums';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { AssetClip, Clip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import type { Layer } from '$lib/render/nativeCaptions';
+import { scheduleThumbnail } from '$lib/services/project/projectThumbnail';
+
+vi.mock('@tauri-apps/api/core', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/core')>()),
+	invoke: vi.fn()
+}));
+vi.mock('$lib/platform/appData', () => ({ v4Path: vi.fn().mockResolvedValue('test.preview') }));
+vi.mock('@tauri-apps/plugin-fs', () => ({ exists: vi.fn().mockResolvedValue(false) }));
+
+it.each(['recitation', 'speech'] as const)(
+	'freezes the central %s subtitle outside fades without changing the project',
+	async (kind) => {
+		const content = await ProjectContent.getDefaultProjectContent(kind);
+		const project = new Project(
+			new ProjectDetail('Test', 'Name', undefined, undefined, null, null, kind),
+			content
+		);
+		const asset = content.addAssetHeadless('image.png')!;
+		const second = new AssetClip(4800, 8000, asset.id);
+		second.adjustments.fadeIn = 500;
+		content.timeline.getTrack(TrackType.Video).clips = [
+			new AssetClip(0, 4800, asset.id),
+			second,
+			new AssetClip(8000, 10000, asset.id)
+		];
+		const text =
+			kind === 'speech'
+				? new SpeechClip(5300, 5900, 'Hello')
+				: new PredefinedSubtitleClip(5300, 5900, 'Other', 'سلام');
+		content.timeline.getSubtitleTrack().clips = [
+			new Clip(4900, 5100, 'Silence'),
+			kind === 'speech'
+				? new SpeechClip(5100, 5250, 'Fade')
+				: new PredefinedSubtitleClip(5100, 5250, 'Other', 'نص'),
+			text
+		];
+		const styles = content.videoStyle.getStylesOfTarget('arabic');
+		const entry = JSON.stringify({ variant: 2, duration: 900 });
+		styles.setStyle('animation-0', entry);
+		styles.setStyle('animation-1', JSON.stringify({ variant: 0, duration: 200 }));
+		if (kind === 'speech') {
+			styles.setKeyframe('opacity', 5400, 1);
+			styles.setKeyframe('opacity', 5800, 0);
+		}
+		const render = vi.mocked(invoke).mockClear().mockResolvedValue(new ArrayBuffer(0));
+		scheduleThumbnail(project, true);
+		await vi.waitFor(() =>
+			expect(render).toHaveBeenCalledWith('render_preset_preview', expect.anything())
+		);
+		const scene = render.mock.calls.at(-1)![1] as { timeMs: number; caption: { rows: Layer[] } };
+		expect(scene.timeMs).toBe(kind === 'speech' ? 5400 : 5600);
+		const row = scene.caption.rows.find((row) => row.subtitle)!;
+		expect(row.runs.length).toBeGreaterThan(0);
+		expect(row.styles).not.toHaveProperty('animation-0');
+		expect(row.styles).not.toHaveProperty('animation-1');
+		expect(styles.getEffectiveValue('animation-0', text.id)).toBe(entry);
+	}
+);

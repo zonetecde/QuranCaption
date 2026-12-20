@@ -1,3 +1,4 @@
+import { deleteThumbnail, scheduleThumbnail } from './projectThumbnail';
 import { withMediaRemoval } from '$lib/platform/mediaRemoval';
 import { type ProjectKind, Project } from '$lib/classes/project/Project';
 import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
@@ -19,7 +20,6 @@ import {
 } from '$lib/services/quran/QuaAudioCache';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
 import type { ImportedProjectPayload } from '$lib/classes/project/importedProject';
-import { DEFAULT_PROJECT_TYPE, type ProjectType } from '$lib/classes/project/projectType';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
@@ -54,7 +54,6 @@ export interface CreateEmptyProjectOptions {
 	kind?: ProjectKind;
 	speaker?: string;
 	reciter?: string;
-	projectType?: ProjectType;
 	batchId?: number | null;
 	batchOrder?: number | null;
 	videoDimensions?: { width: number; height: number };
@@ -240,7 +239,6 @@ export class ProjectService {
 				(options.kind === 'speech' ? options.speaker : options.reciter)?.trim() ?? '',
 				undefined,
 				undefined,
-				options.projectType ?? DEFAULT_PROJECT_TYPE,
 				options.batchId ?? null,
 				options.batchOrder ?? null,
 				options.kind
@@ -295,7 +293,11 @@ export class ProjectService {
 		const project = await this.load(detail.id);
 
 		// Met à jour les détails du projet
-		Object.assign(project.detail, detail.clone());
+		// Les champs réactifs sont des accesseurs et ne sont pas copiés par Object.assign.
+		project.detail.name = detail.name;
+		project.detail.reciter = detail.reciter;
+		project.detail.starred = detail.starred;
+		project.detail.status = detail.status;
 
 		// Sauvegarde le projet complet
 		await ProjectService.saveAndIndex(project, updateUpdateAt);
@@ -345,6 +347,7 @@ export class ProjectService {
 			const results = await Promise.allSettled(
 				ids.map((projectId, i) =>
 					this.store.delete(projectId, async (snapshot) => {
+						await deleteThumbnail(projectId).catch(console.warn);
 						if (snapshot) referencedQuaCache ||= projectJsonReferencesQuaCache(snapshot);
 						globalState.userProjectsDetails = globalState.userProjectsDetails.filter(
 							(p) => p.id !== projectId
@@ -457,6 +460,9 @@ export class ProjectService {
 			);
 			const duplicate = decodeProject(JSON.parse(data));
 			await this.save(duplicate);
+			const preview = await v4Path('projects', projectId + '.preview');
+			if (await exists(preview))
+				await copyFile(preview, await v4Path('projects', id + '.preview')).catch(console.warn);
 			return duplicate;
 		} catch (error) {
 			if (await exists(destination)) await remove(destination, { recursive: true });
@@ -716,6 +722,7 @@ export class ProjectService {
 			rawProject.detail.id = projectId;
 			const projectObject = decodeProject(rawProject);
 			await ProjectService.saveAndIndex(projectObject);
+			scheduleThumbnail(projectObject);
 		} catch (error) {
 			if (!assetsPathExisted && (await exists(assetsPath))) {
 				await remove(assetsPath, { recursive: true });
@@ -731,7 +738,8 @@ export class ProjectService {
 	static async importProject(json: ImportedProjectPayload) {
 		const projectObject = decodeProject(json);
 		projectObject.detail.id = await this.freshId();
-		await ProjectService.saveAndIndex(projectObject); // Enregistre le projet importé sur le disque
+		await ProjectService.saveAndIndex(projectObject);
+		scheduleThumbnail(projectObject);
 	}
 
 	/**

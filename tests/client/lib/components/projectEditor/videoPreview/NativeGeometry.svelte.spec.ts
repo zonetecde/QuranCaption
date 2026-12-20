@@ -80,7 +80,7 @@ afterEach(() => {
 async function prepare(kind: 'recitation' | 'speech') {
 	const content = await ProjectContent.getDefaultProjectContent(kind);
 	const project = new Project(
-		new ProjectDetail('Preview', 'Reciter', undefined, undefined, undefined, null, null, kind),
+		new ProjectDetail('Preview', 'Reciter', undefined, undefined, null, null, kind),
 		content
 	);
 	const clip =
@@ -461,16 +461,7 @@ test.each(['recitation', 'speech'] as const)(
 		response = { ...first, presented: revision, viewRevision, presentation: 3 };
 		await expect.poll(box).toBeTruthy();
 		const previousProject = revision;
-		const detail = new ProjectDetail(
-			'Reopened',
-			'Reciter',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			kind
-		);
+		const detail = new ProjectDetail('Reopened', 'Reciter', undefined, undefined, null, null, kind);
 		detail.id = project.detail.id;
 		globalState.currentProject = new Project(
 			detail,

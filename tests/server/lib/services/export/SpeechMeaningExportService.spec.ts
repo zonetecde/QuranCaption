@@ -41,7 +41,7 @@ beforeEach(() => {
 	track = new SpeechTrack();
 	track.clips = segments.map((segment) => new SpeechClip(segment.start, segment.end, segment.text));
 	project = new Project(
-		new ProjectDetail('Talk', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+		new ProjectDetail('Talk', 'Speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([track]))
 	);
 	globalState.currentProject = project;

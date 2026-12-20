@@ -12,11 +12,6 @@ import type { SubtitleClip } from '../timeline/clips/Clip.svelte';
 import type { ExportState } from './ProjectEditorState.svelte';
 import type { AssetTrack, SubtitleTrack } from '../timeline/tracks';
 import { Quran } from '../quran/Quran';
-import {
-	DEFAULT_PROJECT_TYPE,
-	normalizeProjectType,
-	type ProjectType
-} from '$lib/classes/project/projectType';
 import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
 
 export class ProjectDetail extends SerializableBase {
@@ -48,7 +43,7 @@ export class ProjectDetail extends SerializableBase {
 
 	name: string;
 	reciter: string;
-	projectType: ProjectType;
+	starred = $state(false);
 	createdAt: Date;
 	updatedAt: Date;
 	batchId: number | null;
@@ -68,17 +63,15 @@ export class ProjectDetail extends SerializableBase {
 	 * @param reciter Nom du réciteur
 	 * @param createdAt Date de création éventuelle
 	 * @param updatedAt Date de modification éventuelle
-	 * @param projectType Type du projet
 	 * @param batchId Identifiant éventuel du batch parent
 	 * @param batchOrder Position éventuelle dans le batch parent
-	 * @param {ProjectKind} kind Nature indépendante de la catégorie du projet
+	 * @param {ProjectKind} kind Nature du projet
 	 */
 	constructor(
 		name: string,
 		reciter: string,
 		createdAt?: Date,
 		updatedAt?: Date,
-		projectType: ProjectType = DEFAULT_PROJECT_TYPE,
 		batchId: number | null = null,
 		batchOrder: number | null = null,
 		kind: ProjectKind = 'recitation'
@@ -90,7 +83,6 @@ export class ProjectDetail extends SerializableBase {
 
 		this.name = $state(name);
 		this.reciter = $state(reciter || (kind === 'speech' ? 'Unknown speaker' : 'not set'));
-		this.projectType = $state(normalizeProjectType(projectType));
 		this.createdAt = $state(createdAt || new Date());
 		this.updatedAt = $state(updatedAt || new Date());
 		this.batchId = $state(batchId);
@@ -175,7 +167,7 @@ export class ProjectDetail extends SerializableBase {
 	}
 
 	matchSearchQuery(searchQuery: string): boolean {
-		const normalizedProjectInfo = `${this.name} ${this.reciter} ${this.projectType} ${this.verseRange.toString()}`;
+		const normalizedProjectInfo = `${this.name} ${this.reciter} ${this.verseRange.toString()}`;
 		return this.normalize(normalizedProjectInfo).includes(this.normalize(searchQuery));
 	}
 
@@ -237,7 +229,6 @@ export class ProjectDetail extends SerializableBase {
 		const detail = super.fromJSON.call(this, data) as T;
 		if (detail instanceof ProjectDetail) {
 			detail.reciter = detail.reciter || 'not set';
-			detail.projectType = normalizeProjectType(detail.projectType);
 			detail.batchId = detail.batchId ?? null;
 			detail.batchOrder = detail.batchOrder ?? null;
 		}

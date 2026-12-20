@@ -1,3 +1,4 @@
+import { scheduleThumbnail } from '../project/projectThumbnail';
 import { importStylePreset } from '$lib/services/styles/StylePresetApplicationService';
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -139,6 +140,8 @@ export class BatchStyleService {
 				const project = await this.loadProject(item.projectId);
 				await this.applyPreset(project, preset);
 				await this.saveProject(project);
+				if (project.detail.batchOrder !== null && project.detail.batchOrder <= 4)
+					scheduleThumbnail(project);
 				item.style.status = 'completed';
 				item.style.progress = 100;
 				item.style.appliedAt = new Date();

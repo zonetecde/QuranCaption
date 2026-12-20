@@ -44,6 +44,13 @@
 	const project = $derived(globalState.currentProject);
 	const tab = $derived(project?.projectEditorState.currentTab);
 	let menu = $state(false);
+	let search = $state<HTMLInputElement>();
+	let searching = $state(false);
+	const showSearch = $derived(
+		!globalState.currentProject &&
+			globalState.currentPage === 'home' &&
+			!!(globalState.userProjectsDetails.length || globalState.userBatchDetails.length)
+	);
 	let maximized = $state(false);
 	let trigger = $state<HTMLButtonElement>();
 	let popup = $state<HTMLDivElement>();
@@ -159,7 +166,16 @@
 <svelte:window
 	onclick={handleClickOutside}
 	onkeydown={(event) => {
-		if (event.key === 'Escape') menu = false;
+		if (event.key === 'Escape') {
+			menu = false;
+			searching = false;
+			search?.blur();
+		}
+		if (showSearch && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+			event.preventDefault();
+			searching = true;
+			requestAnimationFrame(() => search?.focus());
+		}
 	}}
 />
 {#snippet extras()}
@@ -281,6 +297,7 @@
 	data-tauri-drag-region
 	class:mac={macShortcuts}
 	class:editing={!!project}
+	class:library={!project && globalState.currentPage === 'home'}
 	class="relative shrink-0 flex items-center z-50 bg-titlebar"
 >
 	<button class="brand" onclick={home} title={$LL.batch.backToHome()}>
@@ -372,7 +389,29 @@
 			{#key project}<Navigator />{/key}
 		{/if}
 	{/if}
-	{#if !project || !display.compact}
+	{#if showSearch}
+		{#if display.compact && !searching}
+			<button
+				class="icon-button ms-auto"
+				aria-label={$LL.home.searchProjects()}
+				onclick={() => {
+					searching = true;
+					requestAnimationFrame(() => search?.focus());
+				}}><Icon name="Search" /></button
+			>
+		{:else}
+			<label class="home-search"
+				><Icon name="Search" size={16} /><input
+					type="search"
+					bind:this={search}
+					bind:value={globalState.uiState.searchQuery}
+					placeholder={$LL.home.searchProjects()}
+					onblur={() => (searching = false)}
+				/>{#if !display.compact}<kbd>{macShortcuts ? '⌘' : 'Ctrl'} K</kbd>{/if}</label
+			>
+		{/if}
+	{/if}
+	{#if (!project && !showSearch) || !display.compact}
 		<div class="grow h-full" data-tauri-drag-region></div>
 	{/if}
 	{#if project && !display.compact && (tab === ProjectEditorTabs.VideoEditor || isStyleWorkspace(tab))}
@@ -459,6 +498,46 @@
 <ExportMonitor />
 
 <style>
+	.home-search {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		position: absolute;
+		inset-inline-start: 50%;
+		transform: translateX(-50%);
+		background: var(--bg-primary);
+		color: var(--text-secondary);
+		width: min(28vw, 440px);
+		padding: 0 10px;
+		border: 1px solid var(--border-color);
+		border-radius: 8px;
+		z-index: 2;
+	}
+	.home-search:dir(rtl) {
+		transform: translateX(50%);
+	}
+	.home-search input {
+		font-size: 12px;
+		padding: 0;
+		border: none;
+		box-shadow: none;
+		background: none;
+		min-width: 0;
+		height: 34px;
+		flex: 1;
+	}
+	kbd {
+		font: 11px var(--font-ui);
+		border: 1px solid var(--border-color);
+		border-radius: 4px;
+		padding: 2px 5px;
+	}
+	@media (max-width: 1023px) {
+		.home-search {
+			width: 93%;
+		}
+	}
+
 	header {
 		height: var(--titlebar-height);
 		padding-inline: 12px 0;
@@ -619,6 +698,13 @@
 		}
 	}
 	@media (width < 64rem) {
+		header.library {
+			height: 54px;
+		}
+		header.library .brand {
+			font-size: 14px;
+		}
+
 		header,
 		header.mac {
 			height: max(46px, calc(58px * var(--density)));

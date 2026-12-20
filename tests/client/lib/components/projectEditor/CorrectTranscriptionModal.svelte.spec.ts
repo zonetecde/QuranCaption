@@ -68,16 +68,7 @@ beforeEach(() => {
 	const audioTrack = new AssetTrack(TrackType.Audio);
 	audioTrack.clips = [new AssetClip(0, 10000, 1)];
 	project = new Project(
-		new ProjectDetail(
-			'Corrections',
-			'speaker',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			'speech'
-		),
+		new ProjectDetail('Corrections', 'speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([track, audioTrack]))
 	);
 	const asset = new Asset();

@@ -11,14 +11,6 @@ export default {
 	showTimelineVideoThumbnails: 'Tampilkan thumbnail video di linimasa',
 	showTimelineVideoThumbnailsDescription:
 		'Ekstrak dan tampilkan frame video di dalam klip linimasa. Nonaktifkan opsi ini untuk mengurangi penggunaan CPU dan disk.',
-	projectCategories: 'Kategori proyek',
-	projectCategoriesDescription: 'Pilih kategori yang tersedia saat membuat atau mengedit proyek.',
-	newProjectCategory: 'Kategori baru',
-	addCategory: 'Tambah',
-	deleteCategory: 'Hapus kategori',
-	categoryCannotBeEmpty: 'Kategori tidak boleh kosong.',
-	categoryAlreadyExists: 'Kategori ini sudah ada.',
-	categoryInvalidCharacters: 'Kategori berisi karakter yang tidak valid.',
 	defaultExportFileName: 'Nama bawaan file ekspor',
 	defaultExportFileNameDescription:
 		'Sesuaikan format yang digunakan saat kolom Nama File Video dibiarkan kosong.',

@@ -63,7 +63,7 @@ beforeEach(() => {
 	const audio = new AssetTrack(TrackType.Audio);
 	audio.clips.push(new AssetClip(0, 10000, asset.id));
 	globalState.currentProject = new Project(
-		new ProjectDetail('Lecture', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+		new ProjectDetail('Lecture', 'Speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([new SpeechTrack(), audio]), [asset])
 	);
 });

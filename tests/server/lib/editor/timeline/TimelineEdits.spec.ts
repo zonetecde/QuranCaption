@@ -78,16 +78,7 @@ function fixture() {
 	const movie = asset(101, AssetType.Video, 8_000);
 	const sound = asset(102, AssetType.Audio, 12_000);
 	const project = new Project(
-		new ProjectDetail(
-			'Discours',
-			'Intervenant',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			'speech'
-		),
+		new ProjectDetail('Discours', 'Intervenant', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(timeline, [movie, sound])
 	);
 	return { project, timeline, subtitles, v2, v1, a1, a2, movie, sound };
@@ -725,7 +716,7 @@ it.each(['recitation', 'speech'] as const)(
 		const sound = asset(102, AssetType.Audio, 8000);
 		const timeline = new Timeline([source, new CustomTextTrack(), hidden, video, audio]);
 		const project = new Project(
-			new ProjectDetail('Scene', 'Voice', undefined, undefined, undefined, null, null, kind),
+			new ProjectDetail('Scene', 'Voice', undefined, undefined, null, null, kind),
 			new ProjectContent(timeline, [movie, sound])
 		);
 		timeline.analysisTrackId = audio.id;

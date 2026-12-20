@@ -18,7 +18,8 @@ export default {
 		'Kamu hanya bisa mengaktifkan "Loop until the end" jika ini satu-satunya klip di track.',
 	antiCollisionNotice: 'Gaya anti-tabrakan diaktifkan',
 	antiCollisionNoticeHelpEnabled:
-		'sedang aktif. Gaya ini dapat memindahkan takarir secara otomatis dan mengganggu tata letak persis yang Anda inginkan. Anda dapat menonaktifkannya di panel kiri.',
+		'aktif. Fitur ini menggeser takarir secara otomatis agar tidak tumpang tindih. Nonaktifkan untuk mempertahankan posisi yang Anda pilih.',
+	disableAntiCollision: 'Nonaktifkan pencegahan tumpang tindih',
 	antiCollisionNoticeHelpAlternative:
 		'Solusi lain untuk mencegah takarir bertumpuk adalah menggunakan gaya',
 	antiCollisionNoticeHelpAnd: 'dan',

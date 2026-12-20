@@ -18,7 +18,8 @@ export default {
 		'Vous ne pouvez activer « Boucler jusqu’à la fin » que si c’est le seul clip de la piste.',
 	antiCollisionNotice: 'Le style anti-collision est activé',
 	antiCollisionNoticeHelpEnabled:
-		'est activé. Il peut déplacer automatiquement les sous-titres et perturber la mise en page précise souhaitée. Vous pouvez le désactiver dans le panneau de gauche.',
+		'est activée. Elle déplace automatiquement les sous-titres pour éviter les chevauchements. Désactivez-la pour conserver leur position.',
+	disableAntiCollision: 'Désactiver l’anti-collision',
 	antiCollisionNoticeHelpAlternative:
 		'Une autre solution pour éviter le chevauchement des sous-titres consiste à utiliser les styles',
 	antiCollisionNoticeHelpAnd: 'et',

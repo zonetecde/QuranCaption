@@ -191,7 +191,7 @@ it('preserves independent effects across editing, undo, projects and saved combi
 
 it('targets the speech paragraph and transfers a personal composition through settings', async () => {
 	const project = new Project(
-		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
 		await ProjectContent.getDefaultProjectContent('speech')
 	);
 	const scope = animationScope(project, 'arabic');

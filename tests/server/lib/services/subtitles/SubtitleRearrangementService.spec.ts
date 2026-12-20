@@ -190,16 +190,7 @@ beforeEach(() => {
 	initializeClassRegistry();
 	track = new SpeechTrack();
 	project = new Project(
-		new ProjectDetail(
-			'Rearrangement',
-			'speaker',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			'speech'
-		),
+		new ProjectDetail('Rearrangement', 'speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([track]))
 	);
 	globalState.currentProject = project;

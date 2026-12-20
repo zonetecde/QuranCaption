@@ -10,14 +10,6 @@ export default {
 	showTimelineVideoThumbnails: 'عرض الصور المصغرة للفيديو في المخطط الزمني',
 	showTimelineVideoThumbnailsDescription:
 		'استخراج وعرض إطارات الفيديو داخل مقاطع الجدول الزمني. قم بتعطيل هذا لتقليل استخدام وحدة المعالجة المركزية والقرص.',
-	projectCategories: 'فئات المشروع',
-	projectCategoriesDescription: 'اختر الفئات المتاحة عند إنشاء مشروع أو تحريره.',
-	newProjectCategory: 'فئة جديدة',
-	addCategory: 'أضف',
-	deleteCategory: 'حذف الفئة',
-	categoryCannotBeEmpty: 'لا يمكن أن تكون الفئة فارغة.',
-	categoryAlreadyExists: 'هذه الفئة موجودة بالفعل.',
-	categoryInvalidCharacters: 'تحتوي الفئة على أحرف غير صالحة.',
 	defaultExportFileName: 'الاسم الافتراضي لملف التصدير',
 	defaultExportFileNameDescription:
 		'قم بتخصيص التنسيق المستخدم عندما يتم ترك حقل اسم ملف الفيديو فارغًا.',

@@ -44,7 +44,7 @@ async function setup(kind: 'recitation' | 'speech' = 'recitation'): Promise<Proj
 	setLocale('en');
 	initializeClassRegistry();
 	const content = await ProjectContent.getDefaultProjectContent(kind);
-	const detail = new ProjectDetail('Preset', '', undefined, undefined, undefined, null, null, kind);
+	const detail = new ProjectDetail('Preset', '', undefined, undefined, null, null, kind);
 	const project = new Project(detail, content);
 	content.timeline.getSubtitleTrack().clips =
 		kind === 'speech'

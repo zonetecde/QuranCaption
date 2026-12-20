@@ -2,9 +2,6 @@ export default {
 	backup: 'Cadangan',
 	errorImportingStyles: 'Kesalahan saat impor gaya',
 	stylesFileInvalid: 'File gaya Anda tidak valid atau rusak.',
-	projectsOrganized: 'Proyek telah dikelompokkan ke dalam subkategori.',
-	organizingProjects: 'Sedang merapikan proyek...',
-	organizeProjectFolders: 'Rapikan folder proyek',
 	projectBackup: 'Backup proyek dan batch',
 	backupDescription:
 		'Ekspor semua proyek dan batch ke satu file backup, atau impor backup penuh nanti. Data Anda selalu disimpan secara lokal di perangkat Anda.',

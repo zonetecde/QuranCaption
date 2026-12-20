@@ -225,10 +225,7 @@ impl Cache {
             .map_or(0.25, |v| v as f32 * em);
         // Les polices système Microsoft réservent l'interligne dans leurs métriques Windows.
         let mut baseline = (face.ascender() as f32 + face.descender() as f32) * em * 0.5;
-        if face.line_gap() > 0
-            && !rtl
-            && !matches!(name, "Surahs" | "Surahs2" | "Reciters" | "Speakers")
-        {
+        if face.line_gap() > 0 && !rtl && !matches!(name, "Surahs" | "Surahs2" | "Reciters") {
             if let Some(os2) = face.tables().os2 {
                 baseline =
                     (os2.windows_ascender() as f32 + os2.windows_descender() as f32) * em * 0.5;

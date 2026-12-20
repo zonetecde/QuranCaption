@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProjectThumbnail from '../home/ProjectThumbnail.svelte';
 	import type { BatchDetail } from '$lib/classes/project/Batch';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -18,9 +19,11 @@
 	let isListView = $derived(
 		(globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
 	);
-	const batchThumbnailCount = 11;
-	let thumbnailUrl = $derived(
-		`/thumbnails/${(Math.abs(batchDetail.id - 1) % batchThumbnailCount) + 1}.jpg`
+	const covers = $derived(
+		globalState.userProjectsDetails
+			.filter((p) => p.batchId === batchDetail.id)
+			.sort((a, b) => (a.batchOrder ?? 0) - (b.batchOrder ?? 0))
+			.slice(0, 4)
 	);
 
 	/**
@@ -140,19 +143,13 @@
 	<div>
 		{#if !isListView}
 			<div
-				class="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-t-lg bg-cover bg-center bg-white/80"
-				style={`background-image: url('${thumbnailUrl}')`}
+				class="grid aspect-video overflow-hidden rounded-t-lg bg-primary"
+				class:grid-cols-2={covers.length > 1}
 			>
-				<div
-					class="absolute inset-0 bg-black/25 transition-all duration-300 group-hover:backdrop-blur-[3px]"
-				></div>
-				<span class="material-icons relative text-6xl! text-white drop-shadow-lg">dynamic_feed</span
-				>
-				<span
-					class="absolute end-3 top-3 rounded-full border border-[var(--accent-primary)] bg-[var(--bg-secondary)]/90 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]"
-				>
-					{$LL.batch.batch()}
-				</span>
+				{#each covers as detail (detail.id)}<div class="relative min-h-0">
+						<ProjectThumbnail {detail} />
+					</div>
+				{:else}<span class="material-icons place-self-center text-4xl!">layers</span>{/each}
 			</div>
 		{/if}
 

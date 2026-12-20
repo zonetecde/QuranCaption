@@ -56,16 +56,7 @@ afterEach(() => {
 
 it('keeps a single microphone on the visible name across keyframes and reopening', async () => {
 	const project = new Project(
-		new ProjectDetail(
-			'Lesson',
-			'Fares Abbad',
-			undefined,
-			undefined,
-			undefined,
-			null,
-			null,
-			'speech'
-		),
+		new ProjectDetail('Lesson', 'Omar Suleiman', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(
 			new Timeline([
 				new AssetTrack(TrackType.Audio),
@@ -78,6 +69,12 @@ it('keeps a single microphone on the visible name across keyframes and reopening
 	const people = SpeakersManager.speakers;
 	try {
 		await SpeakersManager.loadSpeakers();
+		expect(SpeakersManager.speakers).toHaveLength(100);
+		expect(SpeakersManager.speakers.every((person) => person.number === -1)).toBe(true);
+		expect(
+			SpeakersManager.speakers.every((person) => /\p{Script=Arabic}/u.test(person.arabic))
+		).toBe(true);
+		expect(SpeakersManager.getSpeakerObject('نعمان علي خان').latin).toBe('Nouman Ali Khan');
 		project.content.videoStyle = await VideoStyle.getDefaultVideoStyle([], 'speech');
 		const styles = project.content.videoStyle.getStylesOfTarget('global');
 		styles.setStyle('show-reciter-name', true);
@@ -88,6 +85,12 @@ it('keeps a single microphone on the visible name across keyframes and reopening
 		styles.setKeyframe('reciter-show-latin', 0, true);
 		styles.setKeyframe('reciter-show-latin', 2000, false);
 		const preview = nativeCaptions(project, 30, [0, 3000]);
+		expect(preview[0].rows.find((r) => r.id === 'reciter-name')?.runs).toEqual([
+			{ text: 'Omar Suleiman' }
+		]);
+		expect(preview[0].rows.find((r) => r.id === 'reciter-name:arabic')?.runs).toEqual([
+			{ text: 'عمر سليمان', font: 'Hafs' }
+		]);
 		expect(
 			preview.map(({ rows }) =>
 				rows.filter((row) => row.styles['show-microphone']).map((row) => row.id)
@@ -102,7 +105,7 @@ it('keeps a single microphone on the visible name across keyframes and reopening
 it('composes a mixed speech paragraph and a trimmed translation identically after reopening', async () => {
 	const track = new SpeechTrack();
 	const project = new Project(
-		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(
 			new Timeline([
 				new AssetTrack(TrackType.Audio),
@@ -240,7 +243,7 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 it('keeps reference selectors specific to speech', async () => {
 	const video = await VideoStyle.getDefaultVideoStyle([], 'speech');
 	const state = new Project(
-		new ProjectDetail('T', 'S', undefined, undefined, undefined, null, null, 'speech'),
+		new ProjectDetail('T', 'S', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([new SpeechTrack()]))
 	).projectEditorState.stylesEditor;
 	state.currentSelection = 'arabic';
@@ -256,7 +259,7 @@ it('keeps reference selectors specific to speech', async () => {
 it('merges source clips and preserves the times of every word in the salawat symbol', async () => {
 	const track = new SpeechTrack();
 	const project = new Project(
-		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
 		new ProjectContent(
 			new Timeline([
 				new AssetTrack(TrackType.Audio),

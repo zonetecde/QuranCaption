@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { inheritedLockLabel } from '../timeline/timelineLanes';
 	import { createTimelineDrag } from '../timeline/timelineDrag';
 	import { AssetType, TrackType } from '$lib/classes/enums';
 	import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -233,7 +234,11 @@
 		class:dragging={!!drag}
 	>
 		{#each filtered as { id, icon, label, flags } (id)}
-			{@const lock = flags.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}
+			{@const lock = flags.inheritedLock
+				? inheritedLockLabel(project, id, $touchTimeline)
+				: flags.locked
+					? $layerCopy.layerUnlock()
+					: $layerCopy.layerLock()}
 			{@const hide = flags.hidden ? $layerCopy.layerShow() : $layerCopy.layerHide()}
 			<div
 				role="option"
@@ -281,8 +286,8 @@
 					type="button"
 					title={shortcutTitle(lock, keys?.LAYER_LOCK.keys)}
 					aria-label={lock}
-					disabled={flags.inheritedLock}
-					class:locked={flags.locked}
+					class:muted={flags.inheritedLock}
+					class:locked={flags.locked && !flags.inheritedLock}
 					onclick={() => runLayerAction(project, id, 'LAYER_LOCK')}
 					><span class="material-icons-outlined">{flags.locked ? 'lock' : 'lock_open'}</span
 					></button

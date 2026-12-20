@@ -1,3 +1,5 @@
+import toast from 'svelte-5-french-toast';
+import { translationLock } from '$lib/editor/translations/translationEdits';
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { selectTimelineClip, inspector } from './timelineAssetClipboard.svelte';
 import { TrackType } from '$lib/classes/enums';
@@ -36,6 +38,35 @@ export type Lane = {
 /** @param {Lane} lane Ligne de montage. @returns {string} Nom personnalisé ou numéro de piste. */
 export function laneName(lane: Lane): string {
 	return lane.flags.name || lane.label;
+}
+
+/**
+ * @param {Project} project Document ouvert.
+ * @param {string} id Calque ou édition.
+ * @param {TimelineLabels} labels Libellés de la timeline.
+ * @returns {string} Piste à déverrouiller, ou chaîne vide sans dépendance.
+ */
+export function inheritedLockLabel(project: Project, id: string, labels: TimelineLabels): string {
+	const { timeline } = project.content;
+	let reason: string;
+	if (id.startsWith('custom:') || ['surah-name', 'reciter-name', 'ayah-container'].includes(id)) {
+		const parent = id.startsWith('custom:')
+			? timeline.tracks.find(
+					(track) => track.type === TrackType.CustomClip && track.getClipById(Number(id.slice(7)))
+				)
+			: timeline.getCustomClipTrack();
+		const lane = timelineLanes(project, timeline.tracks, true, labels).find(
+			(row) => row.track === parent
+		);
+		if (!lane) return '';
+		reason = labels.unlock() + ' · ' + laneName(lane);
+	} else reason = translationLock(project, id === 'arabic' ? undefined : [id]);
+	return reason ? labels.inheritedLock() + ' · ' + reason : '';
+}
+
+/** @param {string} message Consigne localisée. @returns {void} Affiche une seule notification. */
+export function explainInheritedLock(message: string): void {
+	toast.error(message, { id: 'subtitle-track-lock' });
 }
 
 /** Crée un texte libre avec les mêmes styles et la même édition que les calques personnalisés.

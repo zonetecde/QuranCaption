@@ -26,7 +26,9 @@ import {
 } from '$lib/services/styles/OverlayLayerService';
 import { inspectedMedia, selectTimelineClip } from '../timeline/timelineAssetClipboard.svelte';
 import LL from '$lib/i18n/i18n-svelte';
-import { derived } from 'svelte/store';
+import { derived, get } from 'svelte/store';
+import { touchTimeline } from '$lib/i18n/touchTimeline';
+import { inheritedLockLabel, explainInheritedLock } from '../timeline/timelineLanes';
 
 export const layerCopy = derived(LL, (t) => t.editor as unknown as Record<string, () => string>);
 export const layerActions = {
@@ -88,6 +90,10 @@ export function runLayerAction(
 		chooseLayer(project, id, project.projectEditorState.timeline.cursorPosition);
 		inspector.open = project.projectEditorState.videoPreview.showLayers = true;
 		textSelection(project).reveal = id;
+		return;
+	}
+	if (action === 'LAYER_LOCK' && layerFlags(content, id).inheritedLock) {
+		explainInheritedLock(inheritedLockLabel(project, id, get(touchTimeline)));
 		return;
 	}
 	if (action === 'LAYER_LOCK' || action === 'LAYER_HIDE')

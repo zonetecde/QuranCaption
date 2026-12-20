@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
@@ -16,28 +17,29 @@
 		{@const lock = action === 'LAYER_LOCK'}
 		{@const hide = action === 'LAYER_HIDE'}
 		<Item
-			disabled={(flags.inheritedLock && lock) ||
-				(flags.locked && !lock && !hide && action !== 'LAYER_REVEAL')}
+			disabled={flags.locked && !lock && !hide && action !== 'LAYER_REVEAL'}
 			shortcut={keys?.[action]?.keys}
 			onclick={() =>
 				runLayerAction(project, layerId, action, visible ?? textSelection(project).presented)}
 		>
 			<span class="material-icons-outlined"
-				>{lock && flags.locked
+				>{lock && flags.locked && !flags.inheritedLock
 					? 'lock_open'
 					: hide && flags.hidden
 						? 'visibility'
 						: layerActions[action]}</span
 			>
-			{lock
-				? flags.locked
-					? $layerCopy.layerUnlock()
-					: $layerCopy.layerLock()
-				: hide
-					? flags.hidden
-						? $layerCopy.layerShow()
-						: $layerCopy.layerHide()
-					: actionLabel(action)}
+			{lock && flags.inheritedLock
+				? $touchTimeline.inheritedLock()
+				: lock
+					? flags.locked
+						? $layerCopy.layerUnlock()
+						: $layerCopy.layerLock()
+					: hide
+						? flags.hidden
+							? $layerCopy.layerShow()
+							: $layerCopy.layerHide()
+						: actionLabel(action)}
 		</Item>
 	{/if}
 {/each}

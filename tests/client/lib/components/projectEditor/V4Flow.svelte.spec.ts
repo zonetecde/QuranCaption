@@ -983,6 +983,19 @@ it('shares the layer stack across desktop workspaces and keeps hidden entries ac
 	const banner = container.querySelector<HTMLElement>('[data-layer="ayah-container"]')!;
 	const arabic = container.querySelector<HTMLElement>('[data-layer="arabic"]')!;
 	expect(banner).toBeTruthy();
+	const parent = project.content.timeline.getCustomClipTrack()!;
+	parent.name = 'Decorations';
+	parent.locked = true;
+	await tick();
+	const inherited = banner.querySelector<HTMLButtonElement>('button[aria-label*="Inherited lock"]')!;
+	expect(inherited.disabled).toBe(false);
+	expect(inherited.title).toContain('Unlock track · Decorations');
+	inherited.click();
+	await tick();
+	expect(parent.locked).toBe(true);
+	expect(project.content.layerFlags['ayah-container']?.locked).toBeFalsy();
+	parent.locked = false;
+	await tick();
 	const from = banner.getBoundingClientRect();
 	const to = arabic.getBoundingClientRect();
 	const pointer = {

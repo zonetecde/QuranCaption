@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { placeLayer } from '$lib/services/styles/OverlayLayerService';
@@ -16,7 +15,13 @@
 	import { deleteTimelineTrack } from '$lib/editor/timeline/timelineEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { addFreeText, laneName, type Lane } from './timelineLanes';
+	import {
+		addFreeText,
+		laneName,
+		inheritedLockLabel,
+		explainInheritedLock,
+		type Lane
+	} from './timelineLanes';
 	import { createTimelineDrag } from './timelineDrag';
 	import toast from 'svelte-5-french-toast';
 
@@ -77,20 +82,14 @@
 	);
 	const inherited = $derived(
 		!flags.locked && track.type === TrackType.Subtitle
-			? translationLock(project, lane.edition ? [lane.edition.name] : undefined)
+			? inheritedLockLabel(project, lane.edition?.name ?? 'arabic', $labels)
 			: ''
 	);
-	const lock = $derived(
-		inherited
-			? $labels.inheritedLock() + ' · ' + inherited
-			: flags.locked
-				? $labels.unlock()
-				: $labels.lock()
-	);
+	const lock = $derived(inherited || (flags.locked ? $labels.unlock() : $labels.lock()));
 
 	/** @returns {void} Indique la dépendance ou bascule uniquement le verrou explicite. */
 	function toggleLock(): void {
-		if (inherited) toast.error(lock, { id: 'subtitle-track-lock' });
+		if (inherited) explainInheritedLock(inherited);
 		else change({ locked: !flags.locked });
 	}
 	const fold = $derived(flags.collapsed ? $labels.expand() : $labels.collapse());

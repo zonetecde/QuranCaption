@@ -44,12 +44,15 @@ export async function loadEditorProject(source: number | Promise<Project>): Prom
 export async function openProject(source: number | Promise<Project>): Promise<boolean> {
 	const current = beginProjectOpening();
 	try {
-		const project = await loadEditorProject(source);
+		let project = await loadEditorProject(source);
 		if (
 			globalState.shared.wbwEdit.requestClose &&
 			!(await globalState.shared.wbwEdit.requestClose())
 		)
 			return false;
+		// Une action de la bibliothèque peut arriver pendant la préparation des styles.
+		while (current() && typeof source === 'number' && ProjectService.needsReload(project))
+			project = await loadEditorProject(source);
 		if (!current()) return false;
 		globalState.currentProject = project;
 		return true;

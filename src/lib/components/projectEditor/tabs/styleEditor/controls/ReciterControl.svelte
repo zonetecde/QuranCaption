@@ -57,7 +57,7 @@
 		getProjectSession(project).history.track(speech ? 'change speaker' : 'change reciter', () => {
 			project.detail.reciter = value;
 		});
-		void ProjectService.saveDetail(project.detail);
+		void ProjectService.saveAndIndex(project);
 	}
 
 	/** Permet de saisir un nom absent du catalogue.

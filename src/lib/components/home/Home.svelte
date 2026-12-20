@@ -14,7 +14,8 @@
 	import { Status } from '$lib/classes/project/Status';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { VersionService } from '$lib/services/app/VersionService.svelte';
-	import { parseProjectsBackup, ProjectService } from '$lib/services/project/ProjectService';
+	import { changeProjectDetail } from './changeProjectDetail';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
@@ -273,14 +274,8 @@
 	async function handleProjectDrop(target: ExplorerSelection) {
 		const project = draggingProject;
 		clearDragState();
-		if (
-			project &&
-			'reciter' in target &&
-			target.kind === project.kind &&
-			project.reciter !== target.reciter
-		) {
-			project.reciter = target.reciter;
-			await ProjectService.saveDetail(project, false);
+		if (project && 'reciter' in target && target.kind === project.kind) {
+			await changeProjectDetail(project.id, { reciter: target.reciter });
 		}
 	}
 
@@ -433,9 +428,7 @@
 							'projects' in json &&
 							'batches' in json
 						) {
-							const backup = parseProjectsBackup(json);
-							await ProjectService.importProjectsBackup(backup.projects);
-							await BatchService.importBatchesBackup(backup.batches);
+							await BatchService.restoreBackup(json);
 						} else {
 							await ProjectService.importProject(json);
 						}

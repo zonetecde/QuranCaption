@@ -1070,10 +1070,11 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 	const session = getProjectSession(project);
 	const created = await ProjectService.createEmptyProject({ name: 'New project', reciter: 'Test' });
 	const detail = globalState.userProjectsDetails.find((p) => p.id === created.detail.id)!;
-	detail.starred = true;
-	detail.reciter = 'Edited';
-	detail.status = Status.EXPORTED;
-	await ProjectService.saveDetail(detail, false);
+	await Promise.all([
+		ProjectService.updateLibrary(detail.id, 'toggleStar'),
+		ProjectService.updateLibrary(detail.id, { reciter: 'Edited' }),
+		ProjectService.updateLibrary(detail.id, { status: Status.EXPORTED })
+	]);
 	const empty = await ProjectService.load(created.detail.id);
 	expect(empty.detail.starred).toBe(true);
 	expect(empty.detail.reciter).toBe('Edited');

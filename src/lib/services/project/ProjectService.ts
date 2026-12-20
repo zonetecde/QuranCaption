@@ -1,8 +1,8 @@
 import { deleteThumbnail, scheduleThumbnail } from './projectThumbnail';
 import { withMediaRemoval } from '$lib/platform/mediaRemoval';
 import { type ProjectKind, Project } from '$lib/classes/project/Project';
-import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
-import { readProjectFile } from '$lib/core/document';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import { readProjectFile, type ProjectFile } from '$lib/core/document';
 import { decodeProject, encodeProject, editorCodec } from '$lib/editor/session/projectFile';
 import { ProjectStore } from '$lib/core/ProjectStore';
 import { projectFiles } from '$lib/platform/atomicWrite';
@@ -24,6 +24,12 @@ import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { applySubtitleCreationLayout } from '$lib/classes/styles/VideoStyleFactory';
+
+export type LibraryChange =
+	| 'toggleStar'
+	| { name: string }
+	| { reciter: string }
+	| { status: ProjectDetail['status'] };
 
 export type ProjectVideoFormat = 'landscape' | 'portrait' | 'square';
 export type ProjectVideoQuality = '720p' | '1080p' | '1440p' | '2160p';
@@ -164,6 +170,8 @@ export class ProjectService {
 	private static projectsFolder: string = 'projects/';
 	private static assetsFolder: string = 'assets/';
 	private static detailsLoadConcurrency = 16;
+	// La réservation native des médias précède l'entrée de la suppression dans ProjectStore.
+	private static readonly deletions = new Map<number, Promise<void>>();
 	private static readonly store = new ProjectStore(
 		projectFiles(() => this.getProjectsFolderPath()),
 		editorCodec
@@ -278,29 +286,43 @@ export class ProjectService {
 			getProjectSession(project).history.ignore(() => project.detail.updateTimestamp());
 		const summary = project.detail.clone();
 		await this.save(project);
+		this.index(summary);
+	}
+
+	/** @param {ProjectDetail} summary Résumé publié. @returns {void} */
+	private static index(summary: ProjectDetail): void {
 		const index = globalState.userProjectsDetails.findIndex((p) => p.id === summary.id);
 		if (index < 0) globalState.userProjectsDetails.unshift(summary);
 		else globalState.userProjectsDetails[index] = summary;
 	}
 
 	/**
-	 * Sauvegarde les détails d'un projet.
-	 * @param detail Les détails du projet à sauvegarder
+	 * Applique uniquement le champ demandé à la dernière version persistée.
+	 * @param {number} id Projet de la bibliothèque.
+	 * @param {LibraryChange} change Action demandée depuis l'accueil.
+	 * @returns {Promise<void>} Mise à jour du fichier puis de la bibliothèque.
 	 */
-	static async saveDetail(detail: ProjectDetail, updateUpdateAt: boolean = true): Promise<void> {
-		const owner = projectOf(detail);
-		if (owner?.detail === detail) return ProjectService.saveAndIndex(owner, updateUpdateAt);
-		const project = await this.load(detail.id);
+	static async updateLibrary(id: number, change: LibraryChange): Promise<void> {
+		const active = globalState.currentProject;
+		if (active?.detail.id === id) {
+			// Une saisie terminée après l'ouverture doit partager la révision de l'autosauvegarde.
+			if (change === 'toggleStar') active.detail.starred = !active.detail.starred;
+			else Object.assign(active.detail, change);
+			return this.saveAndIndex(active, false);
+		}
+		const data = await this.store.updateDetail(id, (detail, kind) => {
+			if (change === 'toggleStar') detail.starred = !detail.starred;
+			else if ('reciter' in change)
+				detail[kind === 'speech' ? 'speaker' : 'reciter'] = change.reciter;
+			else if ('name' in change) detail.name = change.name;
+			else detail.status = { status: change.status.status, color: change.status.color };
+		});
+		this.index(ProjectDetail.fromJSON<ProjectDetail>(data));
+	}
 
-		// Met à jour les détails du projet
-		// Les champs réactifs sont des accesseurs et ne sont pas copiés par Object.assign.
-		project.detail.name = detail.name;
-		project.detail.reciter = detail.reciter;
-		project.detail.starred = detail.starred;
-		project.detail.status = detail.status;
-
-		// Sauvegarde le projet complet
-		await ProjectService.saveAndIndex(project, updateUpdateAt);
+	/** @param {Project} project Projet en cours d'ouverture. @returns {boolean} Lecture à renouveler. */
+	static needsReload(project: Project): boolean {
+		return this.deletions.has(project.detail.id) || this.store.needsReload(project);
 	}
 
 	/**
@@ -314,6 +336,7 @@ export class ProjectService {
 		onlyDetail: boolean = false,
 		customFolder?: string
 	): Promise<Project> {
+		if (!customFolder && this.deletions.has(projectId)) await this.deletions.get(projectId);
 		const store = customFolder
 			? new ProjectStore(
 					projectFiles(() => this.ensureFolder(customFolder)),
@@ -331,29 +354,42 @@ export class ProjectService {
 	 * @returns {Promise<void>} Fin de la suppression.
 	 */
 	static async delete(projectId: number): Promise<void> {
-		await this.deleteMany([projectId]);
+		const pending = this.deletions.get(projectId);
+		if (pending) return pending;
+		const deletion = this.deleteMany([projectId]);
+		this.deletions.set(projectId, deletion);
+		try {
+			await deletion;
+		} finally {
+			this.deletions.delete(projectId);
+		}
 	}
 
 	/**
 	 * Vérifie les dossiers de tout le lot avant de supprimer ses fichiers.
 	 * @param {number[]} ids Projets à supprimer.
 	 * @param {boolean} [sweepQuaCache] Nettoyer le cache après l'ensemble des suppressions.
+	 * @param {number} [batchId] Restreindre la suppression aux membres actuels du lot.
 	 * @returns {Promise<void>} Fin des suppressions et libération des réservations.
 	 */
-	static async deleteMany(ids: number[], sweepQuaCache = true): Promise<void> {
+	static async deleteMany(ids: number[], sweepQuaCache = true, batchId?: number): Promise<void> {
 		const paths = await Promise.all(ids.map((id) => this.getAssetFolderForProject(id)));
 		let referencedQuaCache = false;
 		await withMediaRemoval(paths, async () => {
 			const results = await Promise.allSettled(
 				ids.map((projectId, i) =>
-					this.store.delete(projectId, async (snapshot) => {
-						await deleteThumbnail(projectId).catch(console.warn);
-						if (snapshot) referencedQuaCache ||= projectJsonReferencesQuaCache(snapshot);
-						globalState.userProjectsDetails = globalState.userProjectsDetails.filter(
-							(p) => p.id !== projectId
-						);
-						if (await exists(paths[i])) await remove(paths[i], { recursive: true });
-					})
+					this.store.delete(
+						projectId,
+						async (snapshot) => {
+							await deleteThumbnail(projectId).catch(console.warn);
+							if (snapshot) referencedQuaCache ||= projectJsonReferencesQuaCache(snapshot);
+							globalState.userProjectsDetails = globalState.userProjectsDetails.filter(
+								(p) => p.id !== projectId
+							);
+							if (await exists(paths[i])) await remove(paths[i], { recursive: true });
+						},
+						batchId === undefined ? undefined : (file) => file.detail.batchId === batchId
+					)
 				)
 			);
 			for (const result of results) if (result.status === 'rejected') throw result.reason;
@@ -366,6 +402,7 @@ export class ProjectService {
 	 * Met à jour la liste des projets de l'utilisateur dans le globalState.
 	 */
 	static async loadUserProjectsDetails() {
+		const before = new Map(globalState.userProjectsDetails.map((p) => [p.id, p]));
 		try {
 			// Récupère le chemin absolu vers le dossier contenant les projets
 			const projectsPath = await v4Path(this.projectsFolder);
@@ -390,8 +427,15 @@ export class ProjectService {
 				this.detailsLoadConcurrency,
 				(fileName) => this.readProjectDetailFromFile(fileName)
 			);
-			// Ignore les fichiers invalides/corrompus tout en gardant les projets valides.
-			const projects = loaded.filter((project): project is ProjectDetail => project !== null);
+			// Les publications terminées pendant le parcours priment sur les lectures antérieures.
+			const byId = new Map<number, ProjectDetail>();
+			for (const project of loaded) if (project) byId.set(project.id, project);
+			for (const project of globalState.userProjectsDetails) {
+				if (before.get(project.id) !== project) byId.set(project.id, project);
+				before.delete(project.id);
+			}
+			for (const removed of before.keys()) byId.delete(removed);
+			const projects = [...byId.values()];
 
 			// Trie les projets par date de création décroissante
 			projects.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
@@ -432,10 +476,21 @@ export class ProjectService {
 	 * @returns The exact duplicated project instance
 	 */
 	static async duplicate(projectId: number): Promise<Project> {
-		const file = encodeProject(await this.load(projectId));
+		if (this.deletions.has(projectId)) await this.deletions.get(projectId);
+		return this.store.withFile(projectId, (file) => this.copyProject(file));
+	}
+
+	/**
+	 * @param {ProjectFile} file Document privé de la copie, lu sous réservation du projet source.
+	 * @returns {Promise<Project>} Copie autonome avec ses propres médias.
+	 */
+	private static async copyProject(file: ProjectFile): Promise<Project> {
+		const projectId = file.detail.id;
 		const id = await this.freshId();
 		Object.assign(file.detail, {
 			id,
+			batchId: null,
+			batchOrder: null,
 			name: (file.detail.name + ' (Copy)').slice(0, ProjectDetail.NAME_MAX_LENGTH),
 			createdAt: new Date().toISOString(),
 			updatedAt: new Date().toISOString()
@@ -459,7 +514,7 @@ export class ProjectService {
 				typeof value === 'string' ? (copies.get(value.replaceAll('\\', '/')) ?? value) : value
 			);
 			const duplicate = decodeProject(JSON.parse(data));
-			await this.save(duplicate);
+			await this.saveAndIndex(duplicate, false);
 			const preview = await v4Path('projects', projectId + '.preview');
 			if (await exists(preview))
 				await copyFile(preview, await v4Path('projects', id + '.preview')).catch(console.warn);
@@ -719,10 +774,7 @@ export class ProjectService {
 				);
 			}
 
-			rawProject.detail.id = projectId;
-			const projectObject = decodeProject(rawProject);
-			await ProjectService.saveAndIndex(projectObject);
-			scheduleThumbnail(projectObject);
+			await this.importStandalone(rawProject, projectId);
 		} catch (error) {
 			if (!assetsPathExisted && (await exists(assetsPath))) {
 				await remove(assetsPath, { recursive: true });
@@ -736,10 +788,36 @@ export class ProjectService {
 	 * @param json Le contenu JSON du projet
 	 */
 	static async importProject(json: ImportedProjectPayload) {
+		await this.importStandalone(json);
+	}
+
+	/**
+	 * @param {ImportedProjectPayload} json Document individuel, sans manifeste de lot.
+	 * @param {number} [id] Identifiant réservé pour les médias du paquet.
+	 * @returns {Promise<void>} Projet autonome enregistré et indexé.
+	 */
+	private static async importStandalone(json: ImportedProjectPayload, id?: number): Promise<void> {
 		const projectObject = decodeProject(json);
-		projectObject.detail.id = await this.freshId();
+		Object.assign(projectObject.detail, {
+			id: id ?? (await this.freshId()),
+			batchId: null,
+			batchOrder: null
+		});
 		await ProjectService.saveAndIndex(projectObject);
 		scheduleThumbnail(projectObject);
+	}
+
+	/**
+	 * @param {number} id Projet restauré.
+	 * @param {number} batchId Manifeste écrit durant la même restauration.
+	 * @param {number} order Position dans ce manifeste.
+	 * @returns {Promise<void>} Rattachement après publication du lot.
+	 */
+	static async attachRestoredProject(id: number, batchId: number, order: number): Promise<void> {
+		await this.store.updateDetail(id, (detail) => {
+			detail.batchId = batchId;
+			detail.batchOrder = order;
+		});
 	}
 
 	/**
@@ -748,6 +826,7 @@ export class ProjectService {
 	 * @returns An object containing the import results
 	 */
 	static async importProjectsBackup(projects: ImportedProjectPayload[]): Promise<{
+		members: Map<number, number>;
 		imported: number;
 		skipped: number;
 		invalid: number;
@@ -770,7 +849,7 @@ export class ProjectService {
 		let imported = 0;
 		let skipped = 0;
 		let invalid = 0;
-		const seenBackupIds = new Set<number>();
+		const members = new Map<number, number>();
 
 		for (const rawProject of projects) {
 			const projectId = rawProject?.detail?.id;
@@ -780,16 +859,19 @@ export class ProjectService {
 				continue;
 			}
 
-			if (existingIds.has(projectId) || seenBackupIds.has(projectId)) {
+			if (existingIds.has(projectId)) {
 				skipped++;
 				continue;
 			}
 
 			try {
 				const projectObject = decodeProject(rawProject);
+				// Un manifeste refusé ou déjà présent ne doit pas masquer le projet restauré.
+				const { batchId } = projectObject.detail;
+				projectObject.detail.batchId = projectObject.detail.batchOrder = null;
 				await this.save(projectObject);
 				existingIds.add(projectId);
-				seenBackupIds.add(projectId);
+				if (batchId !== null) members.set(projectId, batchId);
 				imported++;
 			} catch (error) {
 				console.warn(`Failed to import backup project ${projectId}:`, error);
@@ -797,8 +879,6 @@ export class ProjectService {
 			}
 		}
 
-		await this.loadUserProjectsDetails();
-
-		return { imported, skipped, invalid };
+		return { imported, skipped, invalid, members };
 	}
 }

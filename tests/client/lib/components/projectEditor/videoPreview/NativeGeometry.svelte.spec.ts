@@ -93,149 +93,155 @@ async function prepare(kind: 'recitation' | 'speech') {
 	return project;
 }
 
-test('drags a translation from its presented position before moving Arabic', async () => {
-	const project = await prepare('recitation');
-	globalState.settings!.persistentUiState.previewSnapping = false;
-	const { videoStyle, timeline, projectTranslation } = project.content;
-	const clip = timeline.getSubtitleTrack().clips[0] as PredefinedSubtitleClip;
-	clip.translations.fr = new Translation('Louange à Allah', 'completed by default');
-	projectTranslation.addedTranslationEditions.push(
-		new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
-	);
-	videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles('fr'));
-	const fr = videoStyle.getStylesOfTarget('fr');
-	fr.setStyle('vertical-position', 46);
-	fr.setStyle('horizontal-position', 17);
-	fr.setStyle('max-height', 245);
-	const arabic = videoStyle.getStylesOfTarget('arabic');
-	arabic.setStyle('vertical-position', -96);
-	const global = videoStyle.getStylesOfTarget('global');
-	global.setStyle('anti-collision', true);
-	global.setStyle('spacing', 10);
-	const geometry: FrameGeometry = {
-		...scene,
-		layers: [
-			{
-				...scene.layers[0],
-				transform: [1, 0, 0, 1, 960, 444],
-				frame: [-768, -72, 1536, 144],
-				collisionY: 0
-			},
-			{
-				id: 'fr',
-				transform: [1, 0, 0, 1, 960, 648.5],
-				frame: [-768, -122.5, 1536, 245],
-				ink: [-500, -115, 1000, 60],
-				background: null,
-				opacity: 1,
-				collisionY: 62.5
-			}
-		]
-	};
-	let revision = 0,
-		viewRevision = 0;
-	let presented: number | undefined;
-	let rows: Layer[] = [];
-	vi.mocked(invoke).mockImplementation(async (_, args) => {
-		const request = (
-			args as {
-				request?: { revision?: number; viewRevision?: number; captions?: { rows: Layer[] }[] };
-			}
-		)?.request;
-		if (request?.revision) revision = request.revision;
-		if (request?.viewRevision) viewRevision = request.viewRevision;
-		if (request?.captions) rows = request.captions[0].rows;
-		return {
-			error: '',
-			time: presented && presented < revision ? 0.8 : 0.5,
-			duration: 2,
-			playing: false,
-			viewRevision,
-			presented: presented ?? revision,
-			presentation: presented ?? revision,
-			geometryId: presented ?? revision,
-			geometry: structuredClone(geometry),
-			sampleUs: 500000
-		} as never;
-	});
-	sessionStorage.setItem(diagnostic, '1');
-	const { container } = render(VideoPreviewWorkspace, { showControls: false });
-	// Les deux calques doivent être dans la portion visible, même en viewport mobile.
-	container.querySelector<HTMLElement>('#video-preview-section')!.style.height = '240px';
-	window.dispatchEvent(new Event('resize'));
-	await expect.poll(() => container.querySelector('[data-native-layer="fr"]')).toBeTruthy();
-	const overlay = container.querySelector<HTMLElement>('#overlay')!;
-	const rect = overlay.getBoundingClientRect();
-	const scale = rect.height / 1080;
-	/** @param {string} type Événement du geste. @param {number} dy Mouvement logique. @returns {void} */
-	function pointer(type: string, dy: number): void {
-		overlay.dispatchEvent(
-			new PointerEvent(type, {
-				bubbles: true,
-				pointerId: 1,
-				pointerType: 'mouse',
-				clientX: rect.left + 800 * scale,
-				clientY: rect.top + (560 + dy) * scale
-			})
+test.each([ProjectEditorTabs.Style, ProjectEditorTabs.VideoEditor])(
+	'drags a translation from its presented position before moving Arabic in %s',
+	async (tab) => {
+		const project = await prepare('recitation');
+		project.projectEditorState.currentTab = tab;
+		globalState.settings!.persistentUiState.previewSnapping = false;
+		const { videoStyle, timeline, projectTranslation } = project.content;
+		const clip = timeline.getSubtitleTrack().clips[0] as PredefinedSubtitleClip;
+		clip.translations.fr = new Translation('Louange à Allah', 'completed by default');
+		projectTranslation.addedTranslationEditions.push(
+			new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
 		);
+		videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles('fr'));
+		const fr = videoStyle.getStylesOfTarget('fr');
+		fr.setStyle('vertical-position', 46);
+		fr.setStyle('horizontal-position', 17);
+		fr.setStyle('max-height', 245);
+		const arabic = videoStyle.getStylesOfTarget('arabic');
+		arabic.setStyle('vertical-position', -96);
+		const global = videoStyle.getStylesOfTarget('global');
+		global.setStyle('anti-collision', true);
+		global.setStyle('spacing', 10);
+		const geometry: FrameGeometry = {
+			...scene,
+			layers: [
+				{
+					...scene.layers[0],
+					transform: [1, 0, 0, 1, 960, 444],
+					frame: [-768, -72, 1536, 144],
+					collisionY: 0
+				},
+				{
+					id: 'fr',
+					transform: [1, 0, 0, 1, 960, 648.5],
+					frame: [-768, -122.5, 1536, 245],
+					ink: [-500, -115, 1000, 60],
+					background: null,
+					opacity: 1,
+					collisionY: 62.5
+				}
+			]
+		};
+		let revision = 0,
+			viewRevision = 0;
+		let presented: number | undefined;
+		let rows: Layer[] = [];
+		vi.mocked(invoke).mockImplementation(async (_, args) => {
+			const request = (
+				args as {
+					request?: { revision?: number; viewRevision?: number; captions?: { rows: Layer[] }[] };
+				}
+			)?.request;
+			if (request?.revision) revision = request.revision;
+			if (request?.viewRevision) viewRevision = request.viewRevision;
+			if (request?.captions) rows = request.captions[0].rows;
+			return {
+				error: '',
+				time: presented && presented < revision ? 0.8 : 0.5,
+				duration: 2,
+				playing: false,
+				viewRevision,
+				presented: presented ?? revision,
+				presentation: presented ?? revision,
+				geometryId: presented ?? revision,
+				geometry: structuredClone(geometry),
+				sampleUs: 500000
+			} as never;
+		});
+		sessionStorage.setItem(diagnostic, '1');
+		const { container } = render(VideoPreviewWorkspace, { showControls: false });
+		// Les deux calques doivent être dans la portion visible, même en viewport mobile.
+		container.querySelector<HTMLElement>('#video-preview-section')!.style.height = '240px';
+		window.dispatchEvent(new Event('resize'));
+		await expect.poll(() => container.querySelector('[data-native-layer="fr"]')).toBeTruthy();
+		const overlay = container.querySelector<HTMLElement>('#overlay')!;
+		const rect = overlay.getBoundingClientRect();
+		const scale = rect.height / 1080;
+		/** @param {string} type Événement du geste. @param {number} dy Mouvement logique. @returns {void} */
+		function pointer(type: string, dy: number): void {
+			overlay.dispatchEvent(
+				new PointerEvent(type, {
+					bubbles: true,
+					pointerId: 1,
+					pointerType: 'mouse',
+					clientX: rect.left + 800 * scale,
+					clientY: rect.top + (560 + dy) * scale
+				})
+			);
+		}
+		pointer('pointerdown', 0);
+		geometry.collisions = ['arabic', 'fr'];
+		pointer('pointermove', -19.75);
+		expect(fr.getEffectiveValue('vertical-position')).toBe(89);
+		await expect
+			.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
+			.toMatchObject({ target: 'fr' });
+		expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(89);
+		expect(global.getEffectiveValue('anti-collision')).toBe(true);
+		await expect.poll(() => overlay.querySelectorAll('.position-drag-collision').length).toBe(2);
+		expect(!!overlay.querySelector('.anti-collision-drag-notice')).toBe(
+			tab === ProjectEditorTabs.Style
+		);
+		// Rust présente le mouvement précédent alors que le suivant est déjà en vol.
+		presented = revision;
+		pointer('pointermove', 10.25);
+		await expect.poll(() => revision).toBeGreaterThan(presented);
+		const intermediate = revision;
+		pointer('pointermove', 20.25);
+		await expect.poll(() => revision).toBeGreaterThan(intermediate);
+		geometry.collisions = [];
+		geometry.layers[1].transform[5] = 659;
+		presented = intermediate;
+		await expect
+			.poll(() => overlay.querySelector<HTMLElement>('[data-preview-handle="fr"]')?.style.transform)
+			.toContain('960, 659)');
+		expect(overlay.querySelector('.anti-collision-drag-notice')).toBeNull();
+		expect(project.projectEditorState.timeline.cursorPosition).toBe(500);
+		presented = undefined;
+		expect(fr.getEffectiveValue('horizontal-position')).toBe(17);
+		expect(fr.getEffectiveValue('vertical-position')).toBe(129);
+		geometry.layers[1].collisionY = 0;
+		geometry.layers[1].transform[5] = 669;
+		pointer('pointerup', 20);
+		await expect
+			.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
+			.toBeUndefined();
+		expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(129);
+		expect(arabic.getEffectiveValue('vertical-position')).toBe(-96);
+		await expect
+			.poll(() =>
+				container.querySelector('[data-native-layer="fr"]')?.getAttribute('data-collision-y')
+			)
+			.toBe('0');
+		// Le deuxième geste part du vide sous le texte, à l'intérieur du cadre bleu.
+		pointer('pointerdown', 120);
+		pointer('pointermove', 110);
+		expect(fr.getEffectiveValue('vertical-position')).toBe(119);
+		await expect
+			.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
+			.toMatchObject({ target: 'fr' });
+		pointer('pointercancel', 110);
+		await expect
+			.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
+			.toBeUndefined();
+		expect(fr.getEffectiveValue('vertical-position')).toBe(129);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(fr.getEffectiveValue('vertical-position')).toBe(46);
 	}
-	pointer('pointerdown', 0);
-	geometry.collisions = ['arabic', 'fr'];
-	pointer('pointermove', -19.75);
-	expect(fr.getEffectiveValue('vertical-position')).toBe(89);
-	await expect
-		.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
-		.toMatchObject({ target: 'fr' });
-	expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(89);
-	expect(global.getEffectiveValue('anti-collision')).toBe(true);
-	await expect.poll(() => overlay.querySelectorAll('.position-drag-collision').length).toBe(2);
-	expect(overlay.querySelector('.anti-collision-drag-notice')).toBeTruthy();
-	// Rust présente le mouvement précédent alors que le suivant est déjà en vol.
-	presented = revision;
-	pointer('pointermove', 10.25);
-	await expect.poll(() => revision).toBeGreaterThan(presented);
-	const intermediate = revision;
-	pointer('pointermove', 20.25);
-	await expect.poll(() => revision).toBeGreaterThan(intermediate);
-	geometry.collisions = [];
-	geometry.layers[1].transform[5] = 659;
-	presented = intermediate;
-	await expect
-		.poll(() => overlay.querySelector<HTMLElement>('[data-preview-handle="fr"]')?.style.transform)
-		.toContain('960, 659)');
-	expect(overlay.querySelector('.anti-collision-drag-notice')).toBeNull();
-	expect(project.projectEditorState.timeline.cursorPosition).toBe(500);
-	presented = undefined;
-	expect(fr.getEffectiveValue('horizontal-position')).toBe(17);
-	expect(fr.getEffectiveValue('vertical-position')).toBe(129);
-	geometry.layers[1].collisionY = 0;
-	geometry.layers[1].transform[5] = 669;
-	pointer('pointerup', 20);
-	await expect
-		.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
-		.toBeUndefined();
-	expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(129);
-	expect(arabic.getEffectiveValue('vertical-position')).toBe(-96);
-	await expect
-		.poll(() =>
-			container.querySelector('[data-native-layer="fr"]')?.getAttribute('data-collision-y')
-		)
-		.toBe('0');
-	// Le deuxième geste part du vide sous le texte, à l'intérieur du cadre bleu.
-	pointer('pointerdown', 120);
-	pointer('pointermove', 110);
-	expect(fr.getEffectiveValue('vertical-position')).toBe(119);
-	await expect
-		.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
-		.toMatchObject({ target: 'fr' });
-	pointer('pointercancel', 110);
-	await expect
-		.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
-		.toBeUndefined();
-	expect(fr.getEffectiveValue('vertical-position')).toBe(129);
-	expect(getProjectSession(project).history.undo()).toBe(true);
-	expect(fr.getEffectiveValue('vertical-position')).toBe(46);
-});
+);
 
 test.each(['move', 'resize'])(
 	'pauses only on a real %s and keys the presented sample',

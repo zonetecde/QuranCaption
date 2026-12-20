@@ -1,3 +1,7 @@
+import { BatchService } from '$lib/services/batch/BatchService';
+import { Status } from '$lib/classes/project/Status';
+import { openProject } from '$lib/editor/session/openProject';
+import { filterStandaloneProjects } from '$lib/components/home/homeExplorer';
 import RecitersManager from '$lib/classes/quran/Reciter';
 import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
@@ -21,7 +25,7 @@ import toast from 'svelte-5-french-toast';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { rename, writeTextFile } from '@tauri-apps/plugin-fs';
+import { readTextFile, rename, writeTextFile } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { Project } from '$lib/classes/project/Project';
@@ -57,6 +61,10 @@ import { nativeMedia } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
 import tutorial from '../../../../fixtures/projects/1774428451900961.json';
 
+vi.mock('$lib/services/project/projectThumbnail', () => ({
+	scheduleThumbnail: vi.fn(),
+	deleteThumbnail: vi.fn(async () => {})
+}));
 const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock('@tauri-apps/plugin-fs', async (load) => ({
 	...(await load<typeof import('@tauri-apps/plugin-fs')>()),
@@ -67,8 +75,12 @@ vi.mock('@tauri-apps/plugin-fs', async (load) => ({
 			.filter((k) => k.startsWith(path + '/'))
 			.map((k) => ({ name: k.slice(path.length + 1), isFile: true })),
 	copyFile: async (from: string, to: string) => disk.set(to, disk.get(from)!),
-	readTextFile: async (path: string) => disk.get(path),
-	remove: async (path: string) => disk.delete(path),
+	readTextFile: vi.fn(async (path: string) => disk.get(path)),
+	remove: async (path: string, options?: { recursive?: boolean }) => {
+		if (options?.recursive)
+			for (const file of disk.keys()) if (file.startsWith(path + '/')) disk.delete(file);
+		disk.delete(path);
+	},
 	writeTextFile: vi.fn(async (path: string, value: string) => {
 		disk.set(path, value);
 	}),
@@ -80,7 +92,7 @@ vi.mock('@tauri-apps/plugin-fs', async (load) => ({
 vi.mock('@tauri-apps/api/path', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/path')>()),
 	appDataDir: async () => '/test',
-	join: async (...parts: string[]) => parts.join('/').replaceAll('//', '/')
+	join: async (...parts: string[]) => parts.join('/').replaceAll('//', '/').replace(/[/]+$/, '')
 }));
 vi.mock('@tauri-apps/api/core', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/core')>()),
@@ -202,6 +214,8 @@ it('keeps animated captions and SRT cues out of leading, internal and trailing g
 
 it('keeps private media and the styled banner in a duplicate and a simulated archive', async () => {
 	const project = decodeProject(tutorial);
+	project.detail.batchId = 49123;
+	project.detail.batchOrder = 4;
 	const folder = await ProjectService.getAssetFolderForProject(project.detail.id);
 	disk.set(folder, '');
 	disk.set(folder + '/audio.mp3', 'audio');
@@ -211,6 +225,9 @@ it('keeps private media and the styled banner in a duplicate and a simulated arc
 		folder + '/banner.png';
 	await ProjectService.saveAndIndex(project);
 	const copy = await ProjectService.duplicate(project.detail.id);
+	expect(copy.detail.batchId).toBeNull();
+	expect(copy.detail.batchOrder).toBeNull();
+	expect((await ProjectService.load(project.detail.id)).detail.batchId).toBe(49123);
 	expect(copy.detail.id).not.toBe(project.detail.id);
 	expect(copy.content.assets[0].filePath).toBe(
 		(await ProjectService.getAssetFolderForProject(copy.detail.id)) + '/audio.mp3'
@@ -248,6 +265,213 @@ it('keeps private media and the styled banner in a duplicate and a simulated arc
 			'/' +
 			manifest.linkedImages[0].fileName
 	);
+});
+
+/** @returns {ReturnType<typeof encodeProject>} Document membre d'un lot de test. */
+function batchMember(): ReturnType<typeof encodeProject> {
+	const p = decodeProject(tutorial);
+	p.detail.batchId = 49123;
+	p.detail.batchOrder = 4;
+	return encodeProject(p);
+}
+
+it.each(['json', 'qc'])(
+	'makes a single .%s project from a batch reachable without the original batch',
+	async (format) => {
+		const data = batchMember();
+		if (format === 'json') await ProjectService.importProject(data);
+		else {
+			vi.mocked(invoke).mockResolvedValueOnce({
+				version: 1,
+				project: data,
+				assets: data.content.assets.map(({ id }: { id: number }) => ({
+					id,
+					fileName: id + '.mp4',
+					size: 1
+				}))
+			});
+			await ProjectService.importProjectPackage('standalone.qc');
+		}
+		await ProjectService.loadUserProjectsDetails();
+		const [summary] = globalState.userProjectsDetails;
+		expect(summary).toBeDefined();
+		expect(filterStandaloneProjects([summary])).toHaveLength(1);
+		expect(summary.batchOrder).toBeNull();
+		expect(summary.id).not.toBe(data.detail.id);
+		expect(data.detail.batchId).toBe(49123);
+	}
+);
+
+it('restores matching members, excludes local files and detaches them on dissolution', async () => {
+	const data = batchMember();
+	const local = decodeProject(tutorial);
+	local.detail.id = 999;
+	await ProjectService.saveAndIndex(local);
+	const batch = {
+		version: 1,
+		id: 49123,
+		name: 'Batch',
+		createdAt: new Date().toISOString(),
+		updatedAt: new Date().toISOString(),
+		projects: [
+			{ projectId: data.detail.id, order: 4 },
+			{ projectId: 999, order: 5 }
+		],
+		selectedProjectIds: [999]
+	};
+	const result = await BatchService.restoreBackup({
+		version: 2,
+		projects: [data, encodeProject(local)],
+		batches: [batch]
+	});
+	expect(result.projectResult).toMatchObject({ imported: 1, skipped: 1 });
+	expect((await ProjectService.load(data.detail.id)).detail).toMatchObject({
+		batchId: 49123,
+		batchOrder: 4
+	});
+	const restored = await BatchService.load(batch.id);
+	expect(restored.projects.map((p) => p.projectId)).toEqual([data.detail.id]);
+	expect(restored.selectedProjectIds).toEqual([]);
+	const other = batchMember();
+	other.detail.id = 888;
+	await BatchService.restoreBackup({ version: 2, projects: [other], batches: [batch] });
+	expect((await ProjectService.load(888)).detail.batchId).toBeNull();
+	await BatchService.dissolve(batch.id);
+	expect((await ProjectService.load(data.detail.id)).detail).toMatchObject({
+		batchId: null,
+		batchOrder: null
+	});
+});
+
+it('does not leave a failed attachment in the restored manifest', async () => {
+	const data = batchMember();
+	const batch = {
+		version: 1,
+		id: 49123,
+		name: 'Batch',
+		createdAt: new Date().toISOString(),
+		updatedAt: new Date().toISOString(),
+		projects: [{ projectId: data.detail.id, order: 4 }],
+		selectedProjectIds: [data.detail.id]
+	};
+	vi.spyOn(ProjectService, 'attachRestoredProject').mockRejectedValueOnce(new Error('disk full'));
+	const { batchResult } = await BatchService.restoreBackup({
+		version: 2,
+		projects: [data],
+		batches: [batch]
+	});
+	expect(batchResult.invalid).toBe(1);
+	expect((await BatchService.load(batch.id)).projects).toEqual([]);
+	expect(filterStandaloneProjects(globalState.userProjectsDetails)).toHaveLength(1);
+});
+
+it('keeps restored children accessible without a manifest and ignores unrelated batch deletions', async () => {
+	const data = batchMember();
+	await BatchService.restoreBackup({ version: 2, projects: [data], batches: [] });
+	await ProjectService.deleteMany([data.detail.id], false, 49123);
+	expect((await ProjectService.load(data.detail.id)).detail.batchId).toBeNull();
+});
+
+it.each(['recitation', 'speech'] as const)(
+	'serializes library changes, immediate opening and editor saves for %s',
+	async (kind) => {
+		const project = await ProjectService.createEmptyProject({ name: 'First', kind });
+		const { id, updatedAt } = project.detail;
+		const changes = [
+			ProjectService.updateLibrary(id, 'toggleStar'),
+			ProjectService.updateLibrary(id, { name: 'Renamed' }),
+			ProjectService.updateLibrary(id, { reciter: 'Person' }),
+			ProjectService.updateLibrary(id, { status: Status.TO_REVIEW })
+		];
+		const opening = openProject(id);
+		await Promise.all(changes);
+		expect(await opening).toBe(true);
+		const editing = globalState.currentProject!;
+		expect(editing.detail.updatedAt).toEqual(updatedAt);
+		editing.content.timeline.markers = [{ time: 0, name: 'Edit' }];
+		await ProjectService.saveAndIndex(editing);
+		const reopened = await ProjectService.load(id);
+		expect(reopened.detail).toMatchObject({
+			name: 'Renamed',
+			reciter: 'Person',
+			starred: true,
+			status: Status.TO_REVIEW
+		});
+		expect(reopened.content.timeline.markers).toEqual(editing.content.timeline.markers);
+		const saving = ProjectService.saveAndIndex(editing);
+		await ProjectService.updateLibrary(id, 'toggleStar');
+		await saving;
+		await ProjectService.saveAndIndex(editing);
+		expect((await ProjectService.load(id)).detail.starred).toBe(false);
+	}
+);
+
+it('rechecks the loaded revision after a click during opening and rejects an older session', async () => {
+	const project = decodeProject(tutorial);
+	await ProjectService.saveAndIndex(project);
+	const { id } = project.detail;
+	const opening = openProject(id);
+	await ProjectService.updateLibrary(id, 'toggleStar');
+	expect(await opening).toBe(true);
+	expect(globalState.currentProject!.detail.starred).toBe(true);
+	await ProjectService.saveAndIndex(globalState.currentProject!);
+	await expect(ProjectService.save(project)).rejects.toThrow('Stale project revision');
+});
+
+it('publishes only successful changes, including when a duplicate is queued', async () => {
+	const project = decodeProject(tutorial);
+	await ProjectService.saveAndIndex(project);
+	const { id, name } = project.detail;
+	vi.mocked(rename).mockRejectedValueOnce(new Error('disk full'));
+	const failed = ProjectService.updateLibrary(id, { name: 'Rejected' });
+	const saved = ProjectService.updateLibrary(id, 'toggleStar');
+	const copy = ProjectService.duplicate(id);
+	await expect(failed).rejects.toThrow('disk full');
+	await saved;
+	expect(globalState.userProjectsDetails.find((p) => p.id === id)).toMatchObject({
+		name,
+		starred: true
+	});
+	expect((await copy).detail.starred).toBe(true);
+	await Promise.all([ProjectService.updateLibrary(id, 'toggleStar'), ProjectService.delete(id)]);
+	expect(globalState.userProjectsDetails.some((p) => p.id === id)).toBe(false);
+	await expect(ProjectService.updateLibrary(id, 'toggleStar')).rejects.toThrow();
+});
+
+it('retains a newer favorite when another file holds up the library refresh', async () => {
+	const first = decodeProject(tutorial);
+	const slow = decodeProject(tutorial);
+	slow.detail.id = 999;
+	await ProjectService.saveAndIndex(first);
+	await ProjectService.saveAndIndex(slow);
+	let resume!: () => void;
+	const blocked = new Promise<void>((resolve) => (resume = resolve));
+	vi.mocked(readTextFile)
+		.mockClear()
+		.mockImplementation(async (path) => {
+			if (String(path).endsWith('/999.json')) await blocked;
+			return disk.get(String(path))!;
+		});
+	const refresh = ProjectService.loadUserProjectsDetails();
+	await vi.waitFor(() => expect(readTextFile).toHaveBeenCalledTimes(2));
+	await ProjectService.updateLibrary(first.detail.id, 'toggleStar');
+	resume();
+	await refresh;
+	expect(globalState.userProjectsDetails.find((p) => p.id === first.detail.id)?.starred).toBe(true);
+});
+
+it('finishes copying private media before a concurrent deletion removes the source', async () => {
+	const project = decodeProject(tutorial);
+	const { id } = project.detail;
+	const folder = await ProjectService.getAssetFolderForProject(id);
+	disk.set(folder, '');
+	disk.set(folder + '/audio.mp3', 'audio');
+	project.content.assets[0].filePath = folder + '/audio.mp3';
+	await ProjectService.saveAndIndex(project);
+	const [copy] = await Promise.all([ProjectService.duplicate(id), ProjectService.delete(id)]);
+	expect(disk.get(copy.content.assets[0].filePath)).toBe('audio');
+	expect(disk.has(folder + '/audio.mp3')).toBe(false);
+	expect(globalState.userProjectsDetails.map((p) => p.id)).toEqual([copy.detail.id]);
 });
 
 it('refuses unversioned projects before overwriting or importing anything', async () => {
@@ -303,7 +527,7 @@ it('includes pending edits when saving metadata from the editor', async () => {
 	await ProjectService.saveAndIndex(project);
 	project.detail.reciter = 'Updated';
 	project.content.assets[0].filePath = 'edited.mp3';
-	await ProjectService.saveDetail(project.detail);
+	await ProjectService.saveAndIndex(project);
 	const loaded = await ProjectService.load(project.detail.id);
 	expect(loaded.detail.reciter).toBe('Updated');
 	expect(loaded.content.assets[0].filePath).toBe('edited.mp3');
@@ -327,7 +551,10 @@ it('reserves the entire batch before deleting projects and releases acquired fol
 it('refuses late saves from deleted sessions even if the same identifier is reused', async () => {
 	const old = decodeProject(tutorial);
 	await ProjectService.saveAndIndex(old);
+	const opening = openProject(old.detail.id);
 	await ProjectService.delete(old.detail.id);
+	expect(await opening).toBe(false);
+	expect(globalState.currentProject).toBeNull();
 	await expect(ProjectService.saveAndIndex(old)).rejects.toThrow('Stale project revision');
 	expect(globalState.userProjectsDetails).toHaveLength(0);
 	await expect(ProjectService.load(old.detail.id)).rejects.toThrow('not found');
@@ -417,10 +644,14 @@ it('keeps the submitted revision and leaves the previous export queue untouched'
 	expect((await ExportService.loadProject(id)).detail.name).toBe(tutorial.detail.name);
 });
 
-it('groups edits during playback and persists continuous edits, undo and redo', async () => {
+it('autosaves continuous edits, undo and redo after opening during a favorite change', async () => {
+	const initial = decodeProject(tutorial);
+	await ProjectService.saveAndIndex(initial);
+	const favorite = ProjectService.updateLibrary(initial.detail.id, 'toggleStar');
+	expect(await openProject(initial.detail.id)).toBe(true);
+	await favorite;
+	const project = globalState.currentProject!;
 	vi.useFakeTimers();
-	const project = decodeProject(tutorial);
-	globalState.currentProject = project;
 	const { history } = getProjectSession(project);
 	const save = vi.spyOn(ProjectService, 'saveAndIndex');
 	const autosave = startAutosave(project);
@@ -441,6 +672,7 @@ it('groups edits during playback and persists continuous edits, undo and redo', 
 		project.projectEditorState.timeline.cursorPosition += 100;
 		await vi.advanceTimersByTimeAsync(15000);
 		expect(save).toHaveBeenCalledTimes(3);
+		expect((await ProjectService.load(project.detail.id)).detail.starred).toBe(true);
 	} finally {
 		autosave.stop();
 		vi.useRealTimers();

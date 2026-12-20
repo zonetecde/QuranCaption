@@ -10,6 +10,7 @@ const batchMocks = vi.hoisted(() => ({
 	loadUserBatchesDetails: vi.fn(async () => [])
 }));
 const projectMocks = vi.hoisted(() => ({
+	needsReload: () => false,
 	load: vi.fn(),
 	saveAndIndex: vi.fn(async (_project: Project) => undefined)
 }));

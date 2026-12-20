@@ -10,7 +10,7 @@ import {
 import { Utilities } from '$lib/core/Utilities';
 import type { ValidatedBatchRow } from '$lib/services/batch/batchCsv';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { ProjectService } from '$lib/services/project/ProjectService';
+import { ProjectService, parseProjectsBackup } from '$lib/services/project/ProjectService';
 import { pruneOrphanedQuaCache } from '$lib/services/quran/QuaAudioCache';
 import { join } from '@tauri-apps/api/path';
 import { exists, readDir, readTextFile, remove } from '@tauri-apps/plugin-fs';
@@ -90,11 +90,31 @@ export class BatchService {
 	}
 
 	/**
+	 * @param {unknown} payload Sauvegarde complète sélectionnée dans l'accueil ou les paramètres.
+	 * @returns {Promise<object>} Bilans de restauration des projets et des lots.
+	 */
+	static async restoreBackup(payload: unknown) {
+		const backup = parseProjectsBackup(payload);
+		const projectResult = await ProjectService.importProjectsBackup(backup.projects);
+		try {
+			const batchResult = await this.importBatchesBackup(backup.batches, projectResult.members);
+			return { projectResult, batchResult };
+		} finally {
+			// Ne pas exposer les nouveaux projets avant la fin des rattachements.
+			await ProjectService.loadUserProjectsDetails();
+		}
+	}
+
+	/**
 	 * Importe des manifests de batch sans écraser ceux déjà présents.
 	 * @param {Record<string, unknown>[]} batches Données Batch désérialisées du backup.
+	 * @param {Map<number, number>} members Lots demandés par les projets réellement importés.
 	 * @returns {Promise<{ imported: number; skipped: number; invalid: number }>} Résultat d'import.
 	 */
-	static async importBatchesBackup(batches: Record<string, unknown>[]): Promise<{
+	static async importBatchesBackup(
+		batches: Record<string, unknown>[],
+		members: Map<number, number>
+	): Promise<{
 		imported: number;
 		skipped: number;
 		invalid: number;
@@ -108,7 +128,7 @@ export class BatchService {
 				.map((entry) => Number.parseInt(entry.name!.replace('.json', ''), 10))
 				.filter(Number.isFinite)
 		);
-		const seenBackupIds = new Set<number>();
+
 		let imported = 0;
 		let skipped = 0;
 		let invalid = 0;
@@ -118,15 +138,40 @@ export class BatchService {
 				invalid++;
 				continue;
 			}
-			if (existingIds.has(batchId) || seenBackupIds.has(batchId)) {
+			if (existingIds.has(batchId)) {
 				skipped++;
 				continue;
 			}
 			try {
 				const batch = Batch.fromJSON(rawBatch) as Batch;
+				const ids = new Set<number>();
+				batch.projects = batch.projects.filter(({ projectId, order }) => {
+					if (
+						members.get(projectId) !== batchId ||
+						!Number.isSafeInteger(order) ||
+						ids.has(projectId)
+					)
+						return false;
+					ids.add(projectId);
+					return true;
+				});
+				batch.selectedProjectIds = batch.selectedProjectIds?.filter((id) => ids.has(id)) ?? null;
 				await this.save(batch);
 				existingIds.add(batchId);
-				seenBackupIds.add(batchId);
+				const linked = new Set<number>();
+				try {
+					for (const item of batch.projects) {
+						await ProjectService.attachRestoredProject(item.projectId, batchId, item.order);
+						linked.add(item.projectId);
+					}
+				} catch (error) {
+					// Le reste demeure autonome si une écriture échoue au milieu du lot.
+					batch.projects = batch.projects.filter((item) => linked.has(item.projectId));
+					batch.selectedProjectIds =
+						batch.selectedProjectIds?.filter((id) => linked.has(id)) ?? null;
+					await this.save(batch);
+					throw error;
+				}
 				imported++;
 			} catch (error) {
 				console.warn(`Failed to import backup batch ${batchId}:`, error);
@@ -256,7 +301,8 @@ export class BatchService {
 		const batch = await this.load(batchId);
 		await ProjectService.deleteMany(
 			batch.projects.map((project) => project.projectId),
-			false
+			false,
+			batchId
 		);
 		await pruneOrphanedQuaCache();
 		await remove(filePath);
@@ -281,10 +327,11 @@ export class BatchService {
 		);
 		await Promise.all(
 			projects.map((project) => {
+				if (project.detail.batchId !== batchId) return;
 				project.detail.batchId = null;
 				project.detail.batchOrder = null;
 				project.detail.updateTimestamp();
-				return ProjectService.save(project);
+				return ProjectService.saveAndIndex(project, false);
 			})
 		);
 		await remove(filePath);
@@ -307,7 +354,8 @@ export class BatchService {
 			batch.projects
 				.filter((project) => selectedIds.has(project.projectId))
 				.map((project) => project.projectId),
-			false
+			false,
+			batch.id
 		);
 		await pruneOrphanedQuaCache();
 		batch.projects = batch.projects.filter((project) => !selectedIds.has(project.projectId));

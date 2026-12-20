@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+	import { changeProjectDetail } from './changeProjectDetail';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import Icon from '../shared/Icon.svelte';
 	import ProjectThumbnail from './ProjectThumbnail.svelte';
@@ -54,18 +55,6 @@
 	let statusMenu: ReturnType<typeof ContextMenu>;
 	let showProjectDetails = $state(false);
 
-	/** Enregistre le favori sans déplacer la date de montage.
-	 * @returns {Promise<void>} Persistance du résumé. */
-	async function toggleStar() {
-		projectDetail.starred = !projectDetail.starred;
-		try {
-			await ProjectService.saveDetail(projectDetail, false);
-		} catch (error) {
-			projectDetail.starred = !projectDetail.starred;
-			toast.error(error instanceof Error ? error.message : String(error));
-		}
-	}
-
 	async function deleteProjectButtonClick(e: MouseEvent) {
 		if (e.button !== 0) return; // Only handle left click
 		if (
@@ -100,13 +89,7 @@
 		if (e.button !== 0) return; // Only handle left click
 		const loadingToast = toast.loading(get(LL).home.duplicatingProject());
 		try {
-			const duplicatedProject = await ProjectService.duplicate(projectDetail.id);
-
-			// Add to UI
-			globalState.userProjectsDetails = [
-				duplicatedProject.detail,
-				...globalState.userProjectsDetails
-			];
+			await ProjectService.duplicate(projectDetail.id);
 			AnalyticsService.trackProjectDuplicated();
 
 			toast.success(get(LL).home.projectDuplicated(), { id: loadingToast });
@@ -209,7 +192,7 @@
 		class:yes={projectDetail.starred}
 		aria-label={projectDetail.starred ? $LL.home.library.unstar() : $LL.home.library.star()}
 		aria-pressed={projectDetail.starred}
-		onclick={toggleStar}
+		onclick={() => changeProjectDetail(projectDetail.id, 'toggleStar')}
 		><span class="material-icons">{projectDetail.starred ? 'star' : 'star_outline'}</span></button
 	>
 	{#if featured}<button
@@ -231,14 +214,13 @@
 			</div>
 			<EditableText
 				text={$LL.home.projectNamePlaceholder()}
-				bind:value={projectDetail.name}
+				bind:value={
+					() => projectDetail.name, (name) => changeProjectDetail(projectDetail.id, { name })
+				}
 				maxLength={ProjectDetail.NAME_MAX_LENGTH}
 				placeholder={projectDetail.name}
 				parentClasses="text-accent max-w-[80%]"
 				textClasses="text-lg font-semibold truncate"
-				action={async () => {
-					await ProjectService.saveDetail(projectDetail, false);
-				}}
 			/>
 			<div class="text-sm text-secondary">
 				{projectDetail.kind === 'speech' ? $LL.home.speakerLabel() : $LL.home.reciterLabel()}
@@ -247,15 +229,15 @@
 				text={projectDetail.kind === 'speech'
 					? $LL.home.projectSpeakerPlaceholder()
 					: $LL.home.projectReciterPlaceholder()}
-				bind:value={projectDetail.reciter}
+				bind:value={
+					() => projectDetail.reciter,
+					(reciter) => changeProjectDetail(projectDetail.id, { reciter })
+				}
 				maxLength={projectDetail.kind === 'speech'
 					? ProjectDetail.SPEAKER_MAX_LENGTH
 					: ProjectDetail.RECITER_MAX_LENGTH}
 				placeholder={projectDetail.reciter}
 				textClasses="font-semibold"
-				action={async () => {
-					await ProjectService.saveDetail(projectDetail, false);
-				}}
 				inputType={projectDetail.kind === 'speech' ? 'speakers' : 'reciters'}
 			/>
 			<div>{$LL.home.durationLabel()} {projectDetail.duration.getFormattedTime(false)}</div>
@@ -307,11 +289,7 @@
 {/if}
 <ContextMenu bind:this={statusMenu}>
 	{#each Status.getAllStatuses() as status (status.status)}
-		<Item
-			onclick={async () => {
-				projectDetail.status = status;
-				await ProjectService.saveDetail(projectDetail, false);
-			}}
+		<Item onclick={() => changeProjectDetail(projectDetail.id, { status })}
 			><span class="inline-block size-2 me-2 rounded-full" style:background={status.color}
 			></span>{getStatusLabel(status, $LL)}</Item
 		>
@@ -320,7 +298,7 @@
 <ContextMenu bind:this={contextMenu}>
 	<Item onclick={openProjectButtonClick}>{$LL.home.openProject()}</Item>
 	<Item onclick={() => (showProjectDetails = true)}>{$LL.home.showDetails()}</Item>
-	<Item onclick={toggleStar}
+	<Item onclick={() => changeProjectDetail(projectDetail.id, 'toggleStar')}
 		>{projectDetail.starred ? $LL.home.library.unstar() : $LL.home.library.star()}</Item
 	>
 	{#if featured}<Item onclick={(e) => statusMenu.show(e)}

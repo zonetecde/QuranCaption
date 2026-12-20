@@ -139,12 +139,14 @@ describe('BatchService persistence', () => {
 
 	it('imports batch manifests non-destructively', async () => {
 		const batch = new Batch('Imported batch');
-		const firstImport = await BatchService.importBatchesBackup([
-			batch.toJSON() as Record<string, unknown>
-		]);
-		const secondImport = await BatchService.importBatchesBackup([
-			batch.toJSON() as Record<string, unknown>
-		]);
+		const firstImport = await BatchService.importBatchesBackup(
+			[batch.toJSON() as Record<string, unknown>],
+			new Map()
+		);
+		const secondImport = await BatchService.importBatchesBackup(
+			[batch.toJSON() as Record<string, unknown>],
+			new Map()
+		);
 
 		expect(firstImport).toEqual({ imported: 1, skipped: 0, invalid: 0 });
 		expect(secondImport).toEqual({ imported: 0, skipped: 1, invalid: 0 });
@@ -175,7 +177,7 @@ describe('BatchService persistence', () => {
 		await BatchService.delete(batch.id);
 
 		expect(deleteProject).toHaveBeenCalledOnce();
-		expect(deleteProject).toHaveBeenCalledWith([456], false);
+		expect(deleteProject).toHaveBeenCalledWith([456], false, batch.id);
 		expect(storage.has(`/app-data/batches/${batch.id}.json`)).toBe(false);
 	});
 
@@ -206,7 +208,7 @@ describe('BatchService persistence', () => {
 		const loadProject = vi
 			.spyOn(ProjectService, 'load')
 			.mockImplementation(async (projectId) => projects.get(projectId) as never);
-		const saveProject = vi.spyOn(ProjectService, 'save').mockResolvedValue();
+		const saveProject = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
 		const deleteProject = vi.spyOn(ProjectService, 'deleteMany').mockResolvedValue();
 		vi.spyOn(ProjectService, 'loadUserProjectsDetails').mockResolvedValue([]);
 		await BatchService.save(batch);
@@ -244,7 +246,7 @@ describe('BatchService persistence', () => {
 
 		await BatchService.deleteProjects(batch, [20]);
 
-		expect(deleteProject).toHaveBeenCalledWith([20], false);
+		expect(deleteProject).toHaveBeenCalledWith([20], false, batch.id);
 		expect(
 			(await BatchService.load(batch.id)).projects.map((project) => project.projectId)
 		).toEqual([10]);

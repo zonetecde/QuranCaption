@@ -1,3 +1,5 @@
+import { page } from '@vitest/browser/context';
+import toast from 'svelte-5-french-toast';
 import '../../../../../src/app.css';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -119,3 +121,54 @@ test('uses local portraits by project kind and keeps initials for custom names o
 			?.textContent?.trim()
 	).toBe('MA');
 });
+
+test.each([390, 1440])(
+	'keeps the previous favorite visible after a failed write at %i px',
+	async (width) => {
+		await page.viewport(width, 850);
+		globalState.settings = new Settings();
+		const project = new ProjectDetail('Visible', 'Person');
+		globalState.userProjectsDetails = [project];
+		vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+		vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
+		vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
+		const write = vi
+			.spyOn(ProjectService, 'updateLibrary')
+			.mockRejectedValue(new Error('disk full'));
+		const notify = vi.spyOn(toast, 'error').mockReturnValue('error');
+		const { container } = render(Home);
+		const star = container.querySelector<HTMLButtonElement>('button.star')!;
+		star.click();
+		await vi.waitFor(() => expect(notify).toHaveBeenCalledWith('disk full'));
+		expect(write).toHaveBeenCalledWith(project.id, 'toggleStar');
+		expect(star.getAttribute('aria-pressed')).toBe('false');
+		expect(globalState.userProjectsDetails[0].starred).toBe(false);
+	}
+);
+
+test.each(['recitation', 'speech'] as const)(
+	'drops a %s project onto another person without mutating its card before persistence',
+	async (kind) => {
+		await page.viewport(1440, 900);
+		globalState.settings = new Settings();
+		const source = new ProjectDetail('Start', 'First', undefined, undefined, null, null, kind);
+		const target = new ProjectDetail('End', 'Second', undefined, undefined, null, null, kind);
+		globalState.userProjectsDetails = [source, target];
+		vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+		vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
+		vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
+		const write = vi.spyOn(ProjectService, 'updateLibrary').mockResolvedValue();
+		const { container } = render(Home);
+		const card = container.querySelector('[data-project-card="' + source.id + '"] .open')!;
+		const person = container.querySelector('[data-explorer-node="' + kind + ':Second"]')!;
+		vi.spyOn(document, 'elementFromPoint').mockReturnValue(person);
+		expect(person).not.toBeNull();
+		card.dispatchEvent(
+			new PointerEvent('pointerdown', { pointerType: 'mouse', button: 0, bubbles: true })
+		);
+		window.dispatchEvent(new PointerEvent('pointermove', { clientX: 45 }));
+		window.dispatchEvent(new PointerEvent('pointerup', { clientX: 45 }));
+		expect(write).toHaveBeenCalledWith(source.id, { reciter: 'Second' });
+		expect(source.reciter).toBe('First');
+	}
+);

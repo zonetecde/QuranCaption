@@ -1654,7 +1654,7 @@ it('selects a calligraphic reciter or a custom name and restores the selection o
 	project.projectEditorState.stylesEditor.currentSelection = 'global';
 	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
 	const people = RecitersManager.reciters;
-	const save = vi.spyOn(ProjectService, 'saveDetail').mockResolvedValue();
+	const save = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
 	const input = vi.spyOn(ModalManager, 'inputModal').mockResolvedValue('Custom reader');
 	try {
 		await RecitersManager.loadReciters();

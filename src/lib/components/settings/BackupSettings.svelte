@@ -3,7 +3,7 @@
 	import { withSelectedFile } from '$lib/platform/files';
 	import Exporter from '$lib/services/export/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { ProjectService, parseProjectsBackup } from '$lib/services/project/ProjectService';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
@@ -51,9 +51,9 @@
 
 		try {
 			const rawContent = await withSelectedFile(file, readTextFile);
-			const backup = parseProjectsBackup(JSON.parse(rawContent.toString()));
-			const projectResult = await ProjectService.importProjectsBackup(backup.projects);
-			const batchResult = await BatchService.importBatchesBackup(backup.batches);
+			const { projectResult, batchResult } = await BatchService.restoreBackup(
+				JSON.parse(rawContent.toString())
+			);
 
 			importSummary = get(LL).settings.backupImportFinished();
 

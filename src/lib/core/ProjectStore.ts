@@ -77,14 +77,21 @@ export class ProjectStore<P extends object> {
 	}
 
 	/**
+	 * Réserve le fichier pendant toute l'opération, y compris la copie des médias privés.
+	 * @param {number} id Identifiant du projet.
+	 * @param {(file: ProjectFile) => Promise<T>} operation Traitement sans remise en file du même projet.
+	 * @returns {Promise<T>} Résultat du traitement.
+	 */
+	withFile<T>(id: number, operation: (file: ProjectFile) => Promise<T>): Promise<T> {
+		return this.enqueue(id, async () => operation(await this.read(id)));
+	}
+
+	/**
 	 * @param {number} id Identifiant du fichier.
 	 * @returns {Promise<ProjectFile['detail']>} Résumé sans instancier l'éditeur.
 	 */
 	detail(id: number): Promise<ProjectFile['detail']> {
-		return this.enqueue(id, async () => {
-			const { detail, kind } = await this.read(id);
-			return { ...detail, kind };
-		});
+		return this.withFile(id, async ({ detail, kind }) => ({ ...detail, kind }));
 	}
 
 	/**
@@ -92,8 +99,7 @@ export class ProjectStore<P extends object> {
 	 * @returns {Promise<P>} Nouvelle instance liée à la révision lue.
 	 */
 	load(id: number): Promise<P> {
-		return this.enqueue(id, async () => {
-			const file = await this.read(id);
+		return this.withFile(id, async (file) => {
 			const project = this.codec.decode(file);
 			this.loaded.set(project, {
 				id,
@@ -103,6 +109,39 @@ export class ProjectStore<P extends object> {
 			});
 			return project;
 		});
+	}
+
+	/**
+	 * Modifie le dernier résumé sans réencoder le montage ni libérer la file entre lecture et écriture.
+	 * @param {number} id Identifiant du fichier.
+	 * @param {(detail: ProjectFile['detail'], kind: string) => void} edit Modification synchrone.
+	 * @returns {Promise<ProjectFile['detail']>} Résumé publié.
+	 */
+	updateDetail(
+		id: number,
+		edit: (detail: ProjectFile['detail'], kind: string) => void
+	): Promise<ProjectFile['detail']> {
+		return this.withFile(id, async (file) => {
+			edit(file.detail, file.kind);
+			if (file.detail.id !== id) throw new TypeError('Project ID mismatch');
+			const snapshot = JSON.stringify(readProjectFile(file, this.codec.kind));
+			await this.files.write(id, snapshot);
+			this.directory.versions.set(id, (this.directory.versions.get(id) ?? 0) + 1);
+			return { ...file.detail, kind: file.kind };
+		});
+	}
+
+	/**
+	 * @param {P} project Instance en cours d'ouverture.
+	 * @returns {boolean} Une opération reste en file ou a remplacé le fichier depuis sa lecture.
+	 */
+	needsReload(project: P): boolean {
+		const source = this.loaded.get(project);
+		return (
+			!!source &&
+			(this.directory.pending.has(source.id) ||
+				source.version !== (this.directory.versions.get(source.id) ?? 0))
+		);
 	}
 
 	/**
@@ -146,14 +185,20 @@ export class ProjectStore<P extends object> {
 	 * Invalide les anciennes sessions dès que le fichier est retiré.
 	 * @param {number} id Identifiant du fichier.
 	 * @param {(snapshot?: string) => Promise<void>} [cleanup] Nettoyage des ressources associées.
+	 * @param {(file: ProjectFile) => boolean} [matches] Vérifie le propriétaire avant suppression.
 	 * @returns {Promise<void>} Retrait du projet et de ses ressources.
 	 */
-	delete(id: number, cleanup?: (snapshot?: string) => Promise<void>): Promise<void> {
+	delete(
+		id: number,
+		cleanup?: (snapshot?: string) => Promise<void>,
+		matches?: (file: ProjectFile) => boolean
+	): Promise<void> {
 		return this.enqueue(id, async () => {
 			const snapshot = (await this.files.exists(id)) ? await this.files.read(id) : undefined;
 			if (snapshot !== undefined) {
 				const file = readProjectFile(JSON.parse(snapshot), this.codec.kind);
 				if (file.detail.id !== id) throw new TypeError('Project ID mismatch');
+				if (matches && !matches(file)) return;
 				await this.files.remove(id);
 			}
 			this.directory.versions.set(id, (this.directory.versions.get(id) ?? 0) + 1);

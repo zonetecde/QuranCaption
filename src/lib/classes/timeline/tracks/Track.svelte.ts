@@ -39,6 +39,7 @@ export class Track extends SerializableBase {
 	hidden = $state(false);
 	collapsed = $state(false);
 	freeSubtitle = $state(false);
+	footnoteEdition = $state('');
 
 	/**
 	 * Initialise une piste vide du type demandé.

@@ -1,3 +1,4 @@
+import { syncTextTrackStyles } from '../styles/textTrackStyles';
 import { History, type Synchronous } from '$lib/core/History';
 import type { Project } from '$lib/classes/project/Project';
 import { ProjectSession } from '$lib/core/ProjectSession';
@@ -49,6 +50,12 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 				const track = timeline.getSubtitleTrack();
 				return !track.locked && !timeline.translations[String(edition)]?.locked;
 			};
+		};
+		const { history } = session;
+		history.beforeCommit = (changes) => {
+			syncTextTrackStyles(project, changes, history);
+			if (project.kind === 'recitation')
+				project.content.projectTranslation?.alignNotes?.(project, changes);
 		};
 		owners.set(session.history, project);
 		project.detail = session.document.detail;

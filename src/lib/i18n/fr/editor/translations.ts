@@ -78,14 +78,5 @@ export default {
 	chooseLanguageAndTranslation: 'Choisissez une langue et une traduction',
 	moreCount: '+{count} de plus',
 	translationsSelected: '{count} {{count:traduction sélectionnée|traductions sélectionnées}}',
-	importFromTxt: 'Importer depuis TXT',
-	loadCustomTranslation: 'Charger une traduction personnalisée',
-	importingTxt: 'Importation TXT en cours...',
-	browseAndImportTxt: 'Parcourir et importer TXT',
-	formatExpected: 'Format attendu',
-	txtFormatDescription: 'Chaque ligne doit suivre le format :',
-	txtSampleLine1: '1|1|Au nom d’Allah, le Tout Miséricordieux, le Très Miséricordieux.',
-	txtSampleLine2: '1|2|Louange à Allah, Seigneur de l’univers.',
-	txtSampleLine3: '1|3|Le Tout Miséricordieux, le Très Miséricordieux,',
 	availableCount: '{count} {{count:disponible|disponibles}}'
 } as const;

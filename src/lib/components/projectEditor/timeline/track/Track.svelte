@@ -29,6 +29,7 @@
 		track = $bindable(),
 		edition,
 		nextEdition,
+		noteJoins,
 		children,
 		showWords = true,
 		visibleSubtitles,
@@ -41,6 +42,7 @@
 		track: Track;
 		edition?: string;
 		nextEdition?: string;
+		noteJoins?: { top: Set<number>; bottom: Set<number> };
 		children?: Snippet;
 		showWords?: boolean;
 		visibleSubtitles?: ReturnType<Track['getClipsInRange']>;
@@ -134,7 +136,7 @@
 						style="top: {((total - 1 - laneIndex) * 100) / total}%; height: {100 / total}%;"
 					>
 						<div class="relative h-full">
-							<CustomClipComponent {clip} {track} />
+							<CustomClipComponent {clip} {track} {noteJoins} />
 						</div>
 					</div>
 				{/each}

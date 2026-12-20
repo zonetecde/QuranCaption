@@ -11,7 +11,11 @@ import {
 } from '$lib/services/translations/translationCatalog.svelte';
 import { fetchSurah } from '$lib/services/providers/translations';
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
+vi.mock('@tauri-apps/api/core', () => ({
+	invoke: vi.fn(),
+	Channel: class {},
+	isTauri: () => false
+}));
 
 it('isolates providers, refreshes after seven days and shares an immutable edition across projects', async () => {
 	const row = {
@@ -54,7 +58,14 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 				synced: Date.now(),
 				items:
 					provider === 'enc'
-						? [{ ...enc, version: lastVersion }]
+						? [
+								{ ...enc, version: lastVersion },
+								...['aa', 'ff', 'rn', 'mdh', 'mos', 'nqo'].map((language) => ({
+									...enc,
+									id: 'enc-' + language,
+									language
+								}))
+							]
 						: provider === 'qc'
 							? [qc]
 							: [qpc, qpc1]
@@ -98,6 +109,17 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 		throw Error(command);
 	});
 	await localLibrary();
+	for (const [code, name, flag] of [
+		['aa', 'Afar', 'dj'],
+		['ff', 'Fulah', 'sn'],
+		['rn', 'Rundi', 'bi'],
+		['mdh', 'Maguindanaon', 'ph'],
+		['mos', 'Mossi', 'bf'],
+		['nqo', 'N’Ko', 'gn']
+	]) {
+		expect(translationCatalog.getEdition('enc-' + code)?.language).toBe(name);
+		expect(translationCatalog.availableTranslations[name].flag).toBe('/flags/' + flag + '.png');
+	}
 	await packBytes('qpc2', 'verse-mapping.json');
 	expect(library.progress.qpc2).toBeUndefined();
 	await syncLibrary();
@@ -110,7 +132,9 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 	expect(a).toBe(b);
 	expect(downloads).toBe(1);
 	const result = await fetchSurah({ edition, surah: 1 }, {});
-	expect(result[0].text).toBe(original);
+	expect(result[0].text).toBe(original.replace(' [3]', ''));
+	const withNotes = await fetchSurah({ edition: { ...edition, includeNotes: true }, surah: 1 }, {});
+	expect(withNotes[0].text).toBe(original.replace(' [3]', '³'));
 	result[0].text = 'edited';
 	expect(a.verses[0].translation).toBe(original);
 	expect(a.verses[0].footnotes).toBe('[3] …');

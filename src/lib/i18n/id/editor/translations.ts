@@ -78,14 +78,5 @@ export default {
 	chooseLanguageAndTranslation: 'Pilih bahasa dan terjemahan',
 	moreCount: '+{count} lainnya',
 	translationsSelected: '{count} terjemahan dipilih',
-	importFromTxt: 'Impor dari TXT',
-	loadCustomTranslation: 'Muat terjemahan khusus',
-	importingTxt: 'Mengimpor TXT...',
-	browseAndImportTxt: 'Pilih dan impor TXT',
-	formatExpected: 'Format yang diperlukan',
-	txtFormatDescription: 'Setiap baris harus mengikuti format berikut:',
-	txtSampleLine1: '1|1|Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.',
-	txtSampleLine2: '1|2|Segala puji bagi Allah, Tuhan seluruh alam.',
-	txtSampleLine3: '1|3|Yang Maha Pengasih, Maha Penyayang.',
 	availableCount: '{count} tersedia'
 } as const;

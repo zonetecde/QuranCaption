@@ -1,1038 +1,500 @@
 <script lang="ts">
-	import { translationLock } from '$lib/editor/translations/translationEdits';
-	import ModalManager from '$lib/components/modals/ModalManager';
-	import {
-		translationCatalog,
-		library,
-		editionText,
-		type TranslationLanguageData
-	} from '$lib/services/translations/translationCatalog.svelte';
+	import { annotatedVerse, type EditionNotes } from '$lib/services/translations/footnotes';
+	import { onDestroy } from 'svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { withSelectedFile } from '$lib/platform/files';
-	import { Edition } from '$lib/classes/translations/Edition';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { display } from '$lib/runes/display.svelte';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { open } from '@tauri-apps/plugin-dialog';
-	import { readTextFile } from '@tauri-apps/plugin-fs';
-	import { onMount } from 'svelte';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import {
+		editionText,
+		library,
+		syncLibrary,
+		translationCatalog
+	} from '$lib/services/translations/translationCatalog.svelte';
+	import { languageOrder, type Verses } from '$lib/services/translations/editionImport';
+	import type { Edition } from '$lib/classes/translations/Edition';
+	import ModalManager from '$lib/components/modals/ModalManager';
 	import toast from 'svelte-5-french-toast';
-	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
-
-	let { close } = $props();
-	const project = globalState.currentProject!;
-	const isCurrent = projectTask(project);
-	let selectedTranslations: Edition[] = $state([]);
-	let inspectedEdition = $state<string>();
-	let searchQuery: string = $state('');
-	let translationPreviews: Record<string, Record<string, string>> = $state({});
-	let isLoadingPreview = $state(0);
-	let isImportingTxt = $state(false);
-	let showTxtImportHelp = $state(false);
-	let txtImportError: string | null = $state(null);
-	let notes = $state<Record<string, Record<string, string>>>({});
-	type AvailableTranslationsMap = Record<string, TranslationLanguageData>;
-
-	// Helper function to check if a translation is selected
-	function isTranslationSelected(translation: Edition): boolean {
-		return selectedTranslations.some((t) => t.name === translation.name);
-	}
-
-	// Toggle translation selection
-	function toggleTranslationSelection(translation: Edition) {
-		if (isTranslationSelected(translation)) {
-			// Remove from selection
-			selectedTranslations = selectedTranslations.filter((t) => t.name !== translation.name);
-			delete translationPreviews[translation.name];
-		} else {
-			// Add to selection
-			const selection = $state({ ...translation });
-			selectedTranslations = [...selectedTranslations, selection];
-			// Load preview for this translation
-			loadTranslationPreview(selection);
-		}
-	}
-
-	/**
-	 * Prépare les textes et notes de l’édition sélectionnée sans modifier le projet.
-	 * @param {Edition} translation Instantané de la sélection.
-	 * @returns {Promise<void>} Fin de la préparation.
-	 */
-	async function loadTranslationPreview(translation: Edition) {
-		if (translationPreviews[translation.name]) return; // Already loaded
-
-		isLoadingPreview++;
-		try {
-			const preview =
-				await project.content.projectTranslation.getAllProjectSubtitlesTranslationsForProject(
-					project,
-					translation,
-					undefined,
-					{ isCurrent }
-				);
-			if (!isCurrent() || !isTranslationSelected(translation)) return;
-			const source = await editionText(translation);
-			notes[translation.name] = Object.fromEntries(
-				source.verses.filter((r) => r.footnotes).map((r) => [r.sura + ':' + r.aya, r.footnotes])
-			);
-			translationPreviews[translation.name] = preview;
-		} catch (error) {
-			if (!isCurrent() || !isTranslationSelected(translation)) return;
-			console.error('Translation preview', translation.key, translation.version, error);
-			delete translationPreviews[translation.name];
-			selectedTranslations = selectedTranslations.filter((t) => t.name !== translation.name);
-			const copy = get(LL).settings;
-			const resource = error instanceof Error && error.message === 'resource_verses';
-			const reason = String(resource ? error.cause : error);
-			const errors = copy.mediaDependencies.error;
-			if (!resource) toast.error(copy.resources.previewFailed());
-			else if (
-				/^(integrity|checksum|size|verses|edition|columns|header|receipt|info)$/.test(reason)
-			)
-				toast.error(errors.verification());
-			else if (/404|unknown/.test(reason)) toast.error(errors.catalogue_changed());
-			else if (/request|https?:|timed? out|network/i.test(reason)) toast.error(errors.network());
-			else toast.error(errors.installation());
-		} finally {
-			isLoadingPreview--;
-		}
-	}
-
-	/**
-	 * Filtre un groupe de traductions selon la recherche courante.
-	 * @param translationsMap Les traductions a filtrer.
-	 * @returns Les traductions filtrées.
-	 */
-	function filterTranslationsMap(
-		translationsMap: AvailableTranslationsMap
-	): AvailableTranslationsMap {
-		if (!searchQuery) return translationsMap;
-
-		const filtered: AvailableTranslationsMap = {};
-		const query = searchQuery.toLowerCase();
-
-		for (const [language, data] of Object.entries(translationsMap)) {
-			if (language.toLowerCase().includes(query)) {
-				filtered[language] = data;
-				continue;
-			}
-
-			const matchingTranslations = data.translations.filter((translation) =>
-				[translation.author, translation.title, translation.provider].some((v) =>
-					v?.toLowerCase().includes(query)
-				)
-			);
-			if (matchingTranslations.length === 0) continue;
-
-			filtered[language] = {
-				...data,
-				translations: matchingTranslations
-			};
-		}
-
-		return filtered;
-	}
-
-	const activeFilteredTranslations = $derived(() =>
-		filterTranslationsMap(translationCatalog.availableTranslations)
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import { labels as l } from './labels';
+	import Glyph from './Glyph.svelte';
+	import Preview from './Preview.svelte';
+	import Personal from './Personal.svelte';
+	import Request from './Request.svelte';
+	import './catalog.css';
+	let { close }: { close: () => void } = $props();
+	const project = globalState.currentProject!,
+		translations = project.content.projectTranslation;
+	const speech = project.kind === 'speech';
+	const mobile = $derived(display.compact);
+	const refs = $derived(translations.projectRefs(project));
+	const groups = $derived(translationCatalog.availableTranslations);
+	const codes = $derived(
+		Object.fromEntries(
+			Object.entries(groups).map(([name, g]) => [name, g.translations[0]?.languageCode ?? ''])
+		)
 	);
-	async function addTranslationButtonClick() {
-		if (selectedTranslations.length > 0) {
-			try {
-				if (
-					!isCurrent() ||
-					selectedTranslations.some((translation) => !translationPreviews[translation.name])
-				) {
-					toast.error(get(LL).translations.failedToAddTranslations());
-					return;
-				}
-				const lock = translationLock(
-					project,
-					selectedTranslations.map((e) => e.name)
-				);
-				if (lock) {
-					toast.error(lock);
-					return;
-				}
-				const selected: Edition[] = [];
-				const translations = project.content.projectTranslation;
-				for (const edition of selectedTranslations) {
-					if (
-						!translations.addedTranslationEditions.some((e) => e.name === edition.name) ||
-						(await ModalManager.confirmModal(
-							get(LL).translations.translationAdded({ author: edition.author })
-						))
-					)
-						selected.push(edition);
-					if (!isCurrent()) return;
-				}
-				const added = await translations.addEditions(project, selected, translationPreviews, true);
-				const changed = translationLock(
-					project,
-					selected.map((e) => e.name)
-				);
-				if (changed) {
-					toast.error(changed);
-					return;
-				}
-				for (const translation of added) {
-					AnalyticsService.trackTranslationAdded(
-						translation.provider === 'QuranEnc.com' ? 'quranenc' : 'quran_caption',
-						translation.language,
-						translation.key
-					);
-				}
-				close();
-			} catch (error) {
-				toast.error(get(LL).translations.failedToAddTranslations());
-				console.error('Error adding translations:', error);
-			}
-		}
+	const order = $derived(languageOrder(Object.keys(groups), navigator.language, $locale, codes));
+	const filters = ['all', 'recent', 'installed', 'mine'] as const;
+	const icons = ['book-open', 'rotate-ccw-clock', 'circle-check', 'inbox'];
+	type Page = 'list' | 'blank' | 'json' | 'request';
+	let page = $state<Page>('list'),
+		detail = $state(false),
+		queue = $state(false),
+		query = $state(''),
+		language = $state(''),
+		focus = $state(''),
+		busy = $state(false),
+		error = $state('');
+	let selected = $state<Edition[]>([]),
+		expanded = $state<Record<string, boolean>>({}),
+		filter = $state<(typeof filters)[number]>('all');
+	const controller = new AbortController();
+	onDestroy(() => controller.abort());
+	let recent = $state<string[]>([]);
+	try {
+		const saved = JSON.parse(localStorage.getItem('qc-v4-recent-editions') ?? '[]');
+		if (Array.isArray(saved)) recent = [...new Set(saved)];
+	} catch {
+		/* Stockage privé désactivé. */
 	}
-
-	function cleanTxtLine(line: string): string {
-		// Keep the verse line exactly as provided by user (including verse numbers in text).
-		return line.replace(/^\uFEFF/, '').trim();
+	/** @param {string} value Libellé. @returns {string} Recherche sans diacritiques. */
+	function norm(value: string) {
+		return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
 	}
-
-	async function importTranslationFromTxt() {
-		showTxtImportHelp = true;
-		txtImportError = null;
-
-		if (isImportingTxt) return;
-
+	/** @param {Edition} e Édition. @returns {boolean} Disponible localement. */
+	function installed(e: Edition) {
+		return e.personal === 'local' || !!library.installed[e.key]?.item;
+	}
+	/** @param {Edition} e Édition. @returns {boolean} Déjà présente. */
+	function used(e: Edition) {
+		return translations.addedTranslationEditions.some((a) =>
+			speech ? a.language === e.language : a.name === e.name
+		);
+	}
+	/** @param {string} code Code ISO. @returns {string} Nom natif. */
+	function native(code: string) {
 		try {
-			isImportingTxt = true;
-
-			const selection = await open({
-				multiple: false,
-				directory: false,
-				filters: [{ name: 'Text', extensions: ['txt'] }]
-			});
-
-			if (!selection || Array.isArray(selection) || !isCurrent()) return;
-
-			const quranSubtitles = globalState.getSubtitleClips.filter(
-				(subtitle) => subtitle.surah > 0 && subtitle.verse > 0
-			);
-
-			if (quranSubtitles.length === 0) {
-				throw new Error('No Quran verses found in this project.');
-			}
-
-			const surahSet = new Set<number>(quranSubtitles.map((subtitle) => subtitle.surah));
-			if (surahSet.size !== 1) {
-				throw new Error(
-					'TXT import supports only one surah at a time. Please use a project containing a single surah.'
-				);
-			}
-
-			const surah = Array.from(surahSet)[0];
-			const neededVerseNumbers = Array.from(
-				new Set<number>(quranSubtitles.map((subtitle) => subtitle.verse))
-			).sort((a, b) => a - b);
-
-			const rawFile = await withSelectedFile(selection, readTextFile);
-			const normalized = rawFile.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-			const lines = normalized.split('\n');
-			if (lines.length > 0 && lines[lines.length - 1].trim() === '') {
-				lines.pop();
-			}
-			const cleanedLines = lines.map(cleanTxtLine);
-
-			const missingVerses: number[] = [];
-			const downloadedTranslations: Record<string, string> = {};
-
-			for (const verse of neededVerseNumbers) {
-				const txtLine = cleanedLines[verse - 1];
-				if (!txtLine || txtLine.trim() === '') {
-					missingVerses.push(verse);
-					continue;
-				}
-				downloadedTranslations[`${surah}:${verse}`] = txtLine;
-			}
-
-			if (missingVerses.length > 0) {
-				throw new Error(`Missing lines for verses: ${missingVerses.join(', ')}`);
-			}
-
-			const availableLanguages = Object.keys(translationCatalog.availableTranslations);
-			if (availableLanguages.length === 0) {
-				throw new Error(get(LL).editor.noTranslationsAvailable());
-			}
-			const language = await ModalManager.inputModal(
-				get(LL).common.language(),
-				'',
-				undefined,
-				get(LL).common.language(),
-				availableLanguages.sort()
-			);
-			if (!language || !isCurrent()) return;
-			const direction =
-				translationCatalog.availableTranslations[language]?.translations?.[0]?.direction || 'ltr';
-
-			const now = new Date();
-			const uniqueSuffix = now.getTime();
-			const formattedTime = now.toLocaleTimeString([], {
-				hour: '2-digit',
-				minute: '2-digit',
-				second: '2-digit'
-			});
-
-			const edition = new Edition(
-				`txt-manual-${uniqueSuffix}`,
-				`txt-manual-${uniqueSuffix}`,
-				`TXT Import S${surah} (${formattedTime})`,
-				language,
-				direction,
-				'manual-txt-import',
-				'Manual txt import (one line per verse, without basmala)',
-				'',
-				''
-			);
-
-			if (!isCurrent()) return;
-			const added = await project.content.projectTranslation.addEditions(project, [edition], {
-				[edition.name]: downloadedTranslations
-			});
-
-			if (added.length) {
-				AnalyticsService.trackTranslationAdded('manual_txt', edition.language);
-			}
-
-			toast.success(
-				get(LL).translations.txtImportSuccess({ count: neededVerseNumbers.length, surah })
-			);
-			close();
-		} catch (error: unknown) {
-			txtImportError =
-				error && typeof error === 'object' && 'message' in error
-					? String((error as { message?: unknown }).message ?? '')
-					: get(LL).translations.failedToImportTxt();
-			if (!txtImportError) {
-				txtImportError = get(LL).translations.failedToImportTxt();
-			}
-			toast.error(txtImportError);
-			console.error('Error importing txt translation:', error);
-		} finally {
-			isImportingTxt = false;
+			return new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? '';
+		} catch {
+			return '';
 		}
 	}
-
-	let recentTranslations: Edition[] = $state([]);
-
-	onMount(() => {
-		// Récupérer les éditions de traduction des 10 derniers projets ouverts (pour avoir des traductions récentes)
-		const recentProjects = globalState.userProjectsDetails
-			.filter((p) => p.updatedAt)
-			.sort((a, b) => b.updatedAt!.getTime() - a.updatedAt!.getTime())
-			.slice(0, 10);
-
-		const recentEditionsSet = new Set<string>();
-		for (const projectDetail of recentProjects) {
-			if (projectDetail.id === globalState.currentProject?.detail.id) continue; // Skip current project
-
-			for (const editionName of Object.keys(projectDetail.translations)) {
-				if (!recentEditionsSet.has(editionName)) {
-					const edition = translationCatalog.getEdition(editionName);
-					if (edition) {
-						recentTranslations.push(edition);
-						recentEditionsSet.add(editionName);
+	const matches = $derived(
+		order.ordered
+			.map((name) => ({
+				name,
+				items: groups[name].translations.filter(
+					(e) =>
+						(filter === 'all' ||
+							(filter === 'recent'
+								? recent.includes(e.key)
+								: filter === 'mine'
+									? e.personal === 'local'
+									: installed(e))) &&
+						(!query ||
+							norm(
+								[
+									e.language,
+									order.display[name],
+									e.languageCode,
+									native(e.languageCode ?? ''),
+									e.title,
+									e.author,
+									e.provider
+								].join(' ')
+							).includes(norm(query)))
+				)
+			}))
+			.filter((g) => g.items.length)
+	);
+	const visible = $derived(matches.filter((g) => !language || language === g.name));
+	const items = $derived(visible.flatMap((g) => g.items));
+	const sections = $derived.by(() => {
+		if (filter !== 'all' || language || query || !recent.length) return visible;
+		const byKey = new Map(items.map((e) => [e.key, e]));
+		const latest = recent.flatMap((key) => byKey.get(key) ?? []).slice(0, 3);
+		return latest.length ? [{ name: '', items: latest }, ...visible] : visible;
+	});
+	let include = $state<Record<string, boolean>>({});
+	const inspected = $derived(items.find((e) => e.name === focus));
+	const current = $derived(inspected ?? selected[0] ?? items[0]);
+	const previews = $derived(
+		inspected && !selected.some((e) => e.key === inspected.key)
+			? [...selected, inspected]
+			: selected.length
+				? selected
+				: current && installed(current)
+					? [current]
+					: []
+	);
+	$effect(() => {
+		if (detail && (!mobile || !current)) detail = false;
+	});
+	const needs = $derived(selected.some((e) => !installed(e)));
+	/** @param {Edition} e Édition. @returns {void} Sélection indépendante des filtres. */
+	function toggle(e: Edition) {
+		if (busy || (speech && used(e))) return;
+		selected = selected.some((a) => a.name === e.name)
+			? selected.filter((a) => a.name !== e.name)
+			: [...selected.filter((a) => !speech || a.language !== e.language), e];
+		focus = selected.some((a) => a.name === e.name) ? e.name : '';
+	}
+	/** @returns {void} Dépile la vue active. */
+	function back() {
+		if (busy) {
+			close();
+			return;
+		}
+		if (queue) queue = false;
+		else if (detail) detail = false;
+		else if (page !== 'list') {
+			page = 'list';
+			error = '';
+		} else close();
+	}
+	/** @param {Edition} e Édition. @returns {Promise<void>} Télécharge sans changer le montage. */
+	async function install(e: Edition) {
+		try {
+			await editionText(e);
+		} catch {
+			if (!controller.signal.aborted) toast.error($l.failed());
+		}
+	}
+	/** @param {Edition[]} choices Sélection. @param {Verses} [values] Texte privé. @returns {Promise<void>} Prépare les éditions avant une commande commune. */
+	async function add(choices: Edition[], values?: Verses) {
+		if (busy || !choices.length) return;
+		const { signal } = controller,
+			currentTask = projectTask(project);
+		const notes: Record<string, EditionNotes> = {};
+		const texts: Record<string, Verses> = {},
+			editions: Edition[] = [];
+		busy = true;
+		error = '';
+		try {
+			for (const choice of choices) {
+				if (
+					used(choice) &&
+					!(await ModalManager.confirmModal(
+						$LL.translations.translationAdded({ author: choice.author })
+					))
+				)
+					continue;
+				if (signal.aborted || !currentTask()) return;
+				const e = { ...choice };
+				const source: Verses = {};
+				if (!values) {
+					const resource = await editionText(e);
+					if (signal.aborted || !currentTask()) return;
+					Object.assign(e, translationCatalog.getEdition(e.key) ?? e);
+					e.includeNotes = !!include[e.key];
+					const relevant = new Set(refs);
+					for (const row of resource.verses) {
+						const ref = row.sura + ':' + row.aya;
+						if (!relevant.has(ref)) continue;
+						const entry = annotatedVerse(row, e.includeNotes);
+						source[ref] = entry.text;
+						if (entry.notes.length) (notes[e.name] ??= {})[ref] = entry.notes;
 					}
 				}
+				texts[e.name] = values
+					? Object.fromEntries(refs.filter((k) => values[k]).map((k) => [k, values[k]]))
+					: source;
+				editions.push(e);
 			}
+			if (!editions.length || signal.aborted || !currentTask()) return;
+			const lock = translationLock(
+				project,
+				editions.map((e) => (speech ? translations.getLanguageKey(e.language) : e.name))
+			);
+			if (lock) {
+				error = lock;
+				return;
+			}
+			const added = speech
+				? await translations.addLanguages(project, editions, texts, signal, notes)
+				: await translations.addEditions(project, editions, texts, true, false, signal, notes);
+			if (!added.length) throw Error();
+			for (const e of added)
+				if (e.provider)
+					AnalyticsService.trackTranslationAdded(
+						e.provider === 'QuranEnc.com' ? 'quranenc' : 'quran_caption',
+						e.language,
+						e.key
+					);
+			try {
+				localStorage.setItem(
+					'qc-v4-recent-editions',
+					JSON.stringify(
+						[
+							...new Set([
+								...added.filter((e) => e.provider || e.personal === 'local').map((e) => e.key),
+								...recent
+							])
+						].slice(0, 20)
+					)
+				);
+			} catch {
+				/* Facultatif. */
+			}
+			if (!signal.aborted) {
+				toast.success(added.map((e) => e.author).join(' · '));
+				close();
+			}
+		} catch {
+			if (!signal.aborted) error = $LL.translations.failedToAddTranslations();
+		} finally {
+			busy = false;
 		}
-	});
+	}
 </script>
 
-{#snippet editionCard(edition: Edition)}
-	{@const selected = isTranslationSelected(edition)}
-	{@const author = edition.author || edition.title}
-	{@const provenance = [
-		edition.provider,
-		edition.version && $LL.common.version() + ' ' + edition.version
-	]
-		.filter(Boolean)
-		.join(' · ')}
-	{@const showDetails = inspectedEdition === edition.key}
-	<div
-		class="rounded-lg border border-color bg-secondary transition-colors hover:border-accent-primary {selected
-			? 'border-accent-primary bg-[rgba(88,166,255,0.1)]'
-			: ''}"
-	>
-		<div class="relative px-3 pt-3 pb-2">
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && !busy) {
+			e.preventDefault();
+			back();
+		}
+	}}
+/>
+{#snippet actions()}
+	<div class="tools">
+		{#each ['blank', 'json', 'request'] as key, i}
 			<button
-				type="button"
-				class="absolute inset-0 w-full cursor-pointer rounded-lg hover:transform-none! hover:bg-[rgba(88,166,255,0.05)]"
-				aria-label={author}
-				aria-pressed={selected}
-				onclick={() => toggleTranslationSelection(edition)}
-			></button>
-			<div class="pointer-events-none relative flex items-start gap-1">
-				<span class="min-w-0 break-words text-sm font-semibold text-primary">{author}</span>
-				<button
-					type="button"
-					class="pointer-events-auto -my-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded text-thirdly hover:bg-accent hover:text-primary"
-					title={provenance}
-					aria-label={$LL.common.details() + ' · ' + author}
-					aria-expanded={showDetails}
-					onclick={() => (inspectedEdition = showDetails ? undefined : edition.key)}
-				>
-					<span class="material-icons text-[15px]!" aria-hidden="true">info_outline</span>
-				</button>
-				<span
-					class="material-icons ms-auto shrink-0 text-[18px]! {selected
-						? 'text-accent-primary'
-						: 'text-thirdly'}"
-					aria-hidden="true">{selected ? 'check_circle' : 'radio_button_unchecked'}</span
-				>
-			</div>
-			<span
-				class="pointer-events-none relative mt-1 block text-end text-[11px] leading-5 text-thirdly"
+				disabled={busy}
+				onclick={() => {
+					page = key as Page;
+					error = '';
+					queue = false;
+				}}
+				><Glyph name={['file-pen-line', 'file-braces', 'message-square-plus'][i]} />{key === 'blank'
+					? mobile
+						? $l.short()
+						: $l.blank()
+					: key === 'json'
+						? $l.json()
+						: $l.request()}</button
 			>
-				{library.progress[edition.key] !== undefined
-					? library.progress[edition.key] + '%'
-					: library.installed[edition.key]?.item
-						? $LL.settings.mediaDependencies.state.installed()
-						: $LL.settings.mediaDependencies.install()}
-			</span>
-		</div>
-		{#if showDetails}
-			<div class="space-y-1 border-t border-color px-3 py-2 text-xs text-thirdly">
-				<p>{provenance}</p>
-				{#if edition.title && edition.title !== author}
-					<p class="text-secondary">{edition.title}</p>
-				{/if}
-				{#if edition.source}
-					<p class="break-words">{edition.source}</p>
-				{/if}
-			</div>
-		{/if}
+		{/each}
 	</div>
 {/snippet}
-
+{#snippet flag(name: string)}<img
+		src={groups[name]?.flag ?? '/flags/language.svg'}
+		alt=""
+	/>{/snippet}
+{#snippet preview()}{#if previews.length}<Preview
+			editions={previews}
+			{refs}
+			languages={order.display}
+			bind:include
+		/>{/if}{/snippet}
 <div
-	use:androidBackButton={() => {
-		if (!isImportingTxt) close();
-	}}
-	class="add-translation bg-secondary border-color border rounded-2xl w-[800px] h-[700px] max-w-full max-h-full shadow-2xl shadow-black flex flex-col relative overflow-hidden"
+	class="edition-page"
+	class:mobile
+	style:height={mobile && display.visibleHeight ? display.visibleHeight + 'px' : undefined}
+	use:androidBackButton={back}
 >
-	<!-- Header with gradient background -->
-	<div
-		class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color"
-	>
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-3">
-				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
-					<span class="material-icons text-black text-lg">translate</span>
-				</div>
-				<div>
-					<h2 class="text-xl max-lg:text-base font-bold text-primary">
-						{$LL.translations.addTranslation()}
-					</h2>
-					<p class="text-sm text-thirdly max-lg:hidden">
-						{$LL.editor.chooseLanguageAndTranslation()}
-					</p>
-				</div>
-			</div>
-
-			<!-- Close button -->
-			<button
-				class="w-8 h-8 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary cursor-pointer"
-				onclick={close}
-			>
-				<span class="material-icons text-lg">close</span>
-			</button>
-		</div>
-	</div>
-	<!-- Search bar -->
-	<div class="px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color bg-primary">
-		<div class="flex max-lg:flex-col max-lg:items-stretch items-center gap-3 max-lg:gap-1">
-			<div class="relative flex-1 min-w-0">
-				<input
-					type="text"
-					placeholder={$LL.translations.searchLanguagesOrAuthors()}
-					bind:value={searchQuery}
-					class="w-full pe-4 py-3 bg-secondary border border-color rounded-xl text-primary focus:border-accent-primary focus:outline-none focus:ring-2 focus:ring-accent-primary focus:ring-opacity-20 transition-all duration-200"
-					style="padding-inline-start: 40px; "
-				/>
-
-				<span
-					class="material-icons absolute start-3 top-1/2 transform -translate-y-1/2 text-thirdly"
-					>search</span
-				>
-			</div>
-		</div>
-
-		{#if recentTranslations.length > 0 && !searchQuery}
-			<div class="recent mt-3 flex items-start gap-3 max-lg:mt-1 max-lg:items-center">
-				<div class="flex shrink-0 items-center gap-2 pt-1">
-					<span class="material-icons text-accent-primary text-sm">history</span>
-					<span class="text-sm font-medium text-primary max-lg:sr-only"
-						>{$LL.editor.recentTranslations()}</span
-					>
-				</div>
-				<div
-					class="flex flex-1 flex-wrap justify-end gap-2 max-lg:flex-nowrap max-lg:justify-start max-lg:overflow-x-auto max-lg:whitespace-nowrap"
-				>
-					{#each recentTranslations.slice(0, 8) as translation (translation.key)}
-						{@const isSelected = isTranslationSelected(translation)}
-
-						<button
-							class="px-3 py-1.5 text-xs bg-secondary border border-color rounded-lg hover:border-accent-primary transition-all duration-200 flex items-center gap-1.5
-							       {isSelected ? 'border-accent-primary bg-[rgba(88,166,255,0.1)]' : ''}"
-							onclick={() => toggleTranslationSelection(translation)}
+	<section class="sheet">
+		<header>
+			{#if page !== 'list' || detail}<button onclick={back} aria-label={$l.back()}
+					><Glyph name="arrow-left" /></button
+				>{:else}<span><Glyph name="languages" size={21} /></span>{/if}
+			<h1>{detail ? $l.preview() : page === 'list' ? $l.add() : $l[page]()}</h1>
+			{#if page === 'list' && !mobile && !detail}{@render actions()}{/if}
+			<button aria-label={$LL.common.close()} onclick={close}><Glyph name="x" /></button>
+		</header>
+		{#if error}<div class="notice" role="alert">{error}</div>{/if}
+		<div class="catalog" class:empty={!previews.length} hidden={page !== 'list' || detail}>
+			{#if !mobile}<aside class="rail">
+					<h3><Glyph name="library" />{$l.library()}</h3>
+					{#each filters as id, i}<button
+							class:active={filter === id}
+							onclick={() => {
+								filter = id;
+								language = '';
+							}}><Glyph name={icons[i]} />{$l[id]()}</button
+						>{/each}
+					{#if matches.length}<h4>{$l.languages()}</h4>
+						<button class:active={!language} onclick={() => (language = '')}
+							><Glyph name="globe" />{$l.every()}</button
 						>
-							{#if isSelected}
-								<span class="material-icons text-accent-primary" style="font-size: 12px;"
-									>check_circle</span
-								>
-							{:else}
-								<span class="material-icons text-thirdly opacity-50" style="font-size: 12px;"
-									>add_circle_outline</span
-								>
-							{/if}
-							<span class="text-primary font-medium">{translation.author}</span>
-						</button>
-					{/each}
-					{#if recentTranslations.length > 8}
-						<span class="px-2 py-1.5 text-xs text-thirdly bg-accent rounded-lg border border-color">
-							{$LL.editor.moreCount({ count: recentTranslations.length - 8 })}
-						</span>
+						{#each matches as g}<button
+								class:active={language === g.name}
+								onclick={() => {
+									language = g.name;
+									expanded[g.name] = true;
+								}}
+								>{@render flag(g.name)}<span>{order.display[g.name]}</span><small
+									>{g.items.length}</small
+								></button
+							>{/each}
 					{/if}
+				</aside>{/if}
+			<main>
+				<div class="search">
+					<label
+						><Glyph name="search" size={17} /><input
+							type="search"
+							placeholder={$l.search()}
+							bind:value={query}
+							oninput={() => (language = '')}
+						/></label
+					>
+					{#if mobile}<select aria-label={$l.library()} bind:value={filter}
+							>{#each filters as f}<option value={f}>{$l[f]()}</option>{/each}</select
+						>{/if}
 				</div>
-			</div>
-		{/if}
-	</div>
-	<!-- Content area -->
-	<div class="flex-1 min-h-0 overflow-hidden">
-		{#if selectedTranslations.length > 0}
-			<!-- Two column layout: Selection + Preview -->
-			<div class="h-full flex max-lg:flex-col max-lg:overflow-y-auto">
-				<!-- Left column: Selection -->
-				<div
-					class="w-1/2 max-lg:w-full max-lg:overflow-visible max-lg:shrink-0 border-e border-color overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2"
-				>
-					<div class="mb-4">
-						<h3 class="text-lg font-semibold text-primary mb-2">
-							{$LL.translations.availableTranslations()}
-						</h3>
-						<p class="text-sm text-thirdly">
-							{$LL.editor.translationsSelected({ count: selectedTranslations.length })}
-						</p>
-					</div>
-
-					<div class="space-y-4">
-						<!-- Import from TXT section -->
-						<div class="bg-accent border border-color rounded-lg overflow-hidden">
-							<!-- TXT Import header -->
-							<div
-								class="flex items-center gap-3 p-3 bg-gradient-to-r from-bg-secondary to-bg-accent border-b border-color"
+				{#if mobile}{@render actions()}{/if}
+				<div class="rows">
+					{#each sections as g, i (g.name)}
+						{@const open =
+							expanded[g.name] ??
+							(order.priority.has(g.name) ||
+								!!query ||
+								!!language ||
+								filter !== 'all' ||
+								i === 0 ||
+								g === visible[0])}
+						{#if i && order.priority.has(sections[i - 1].name) && !order.priority.has(g.name) && !query}<h4
 							>
-								<span class="material-icons text-accent-primary">note_add</span>
-								<div>
-									<h4 class="font-semibold text-primary">{$LL.editor.importFromTxt()}</h4>
-									<p class="text-xs text-thirdly">{$LL.editor.loadCustomTranslation()}</p>
-								</div>
-							</div>
-
-							<!-- TXT Import button -->
-							<div class="p-3">
-								<button
-									class="w-full p-3 bg-secondary border border-color rounded-lg hover:border-accent-primary hover:bg-[rgba(88,166,255,0.05)] transition-all duration-200 text-start flex items-center justify-between group"
-									onclick={importTranslationFromTxt}
-									disabled={isImportingTxt}
-								>
-									<div class="flex items-center gap-2">
-										<span
-											class="material-icons text-thirdly group-hover:text-accent-primary transition-colors duration-200"
+								{$l.other()}
+							</h4>{/if}
+						<div class="group">
+							<button class="lang" aria-expanded={open} onclick={() => (expanded[g.name] = !open)}
+								>{#if g.name}{@render flag(g.name)}{order.display[g.name]}{:else}<Glyph
+										name="rotate-ccw-clock"
+									/>{$l.recent()}{/if}<b>{g.items.length}</b>
+								<Glyph name={open ? 'chevron-up' : 'chevron-down'} /></button
+							>
+							{#if open}{#each g.items as e (e.key)}
+									{@const checked = selected.some((s) => s.name === e.name)}
+									<div class="entry" class:viewed={!mobile && current?.key === e.key} class:checked>
+										<button
+											class="pick"
+											aria-pressed={checked}
+											disabled={busy || (speech && used(e))}
+											onclick={() => toggle(e)}
 										>
-											{isImportingTxt ? 'hourglass_top' : 'upload_file'}
-										</span>
-										<span
-											class="font-medium text-primary group-hover:text-accent-primary transition-colors duration-200 text-sm"
-										>
-											{isImportingTxt ? $LL.editor.importingTxt() : $LL.editor.browseAndImportTxt()}
-										</span>
-									</div>
-									<span
-										class="material-icons rtl-mirror text-thirdly text-sm opacity-50 group-hover:opacity-100 transition-opacity"
-									>
-										chevron_right
-									</span>
-								</button>
-
-								{#if showTxtImportHelp}
-									<div class="mt-3 p-3 bg-accent border border-color rounded-lg">
-										<p class="text-xs text-secondary font-medium mb-2">
-											{$LL.editor.formatExpected()}
-										</p>
-										<p class="text-xs text-thirdly">
-											{$LL.editor.txtFormatDescription()}
-										</p>
-										<div
-											class="mt-2 text-xs text-thirdly font-mono leading-relaxed bg-secondary rounded p-2 border border-color"
-										>
-											<p>{$LL.editor.txtSampleLine1()}</p>
-											<p>{$LL.editor.txtSampleLine2()}</p>
-											<p>{$LL.editor.txtSampleLine3()}</p>
-										</div>
-										{#if txtImportError}
-											<p class="mt-2 text-xs text-red-400 font-medium">{txtImportError}</p>
-										{/if}
-									</div>
-								{/if}
-							</div>
-						</div>
-						{#each Object.keys(activeFilteredTranslations()) as language (language)}
-							{@const translationFlag = activeFilteredTranslations()[language].flag}
-							{@const translations = activeFilteredTranslations()[language].translations}
-
-							<!-- Language section -->
-							<div class="bg-accent border border-color rounded-lg overflow-hidden">
-								<!-- Language header -->
-								<div
-									class="flex items-center gap-3 p-3 bg-gradient-to-r from-bg-secondary to-bg-accent border-b border-color"
-								>
-									<img src={translationFlag} alt={language} class="w-6 h-5 object-contain" />
-									<div>
-										<h4 class="font-semibold text-primary">{language}</h4>
-										<p class="text-xs text-thirdly">
-											{$LL.editor.availableCount({ count: translations.length })}
-										</p>
-									</div>
-								</div>
-
-								<!-- Translations -->
-								<div class="p-3 space-y-2">
-									{#each translations as translationDetail (translationDetail.key)}
-										{@render editionCard(translationDetail)}
-									{/each}
-								</div>
-							</div>
-						{/each}
-					</div>
-				</div>
-
-				<!-- Right column: Preview -->
-				<div
-					class="w-1/2 max-lg:w-full max-lg:overflow-visible max-lg:shrink-0 overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2"
-				>
-					<div class="mb-4">
-						<h3 class="text-lg font-semibold text-primary mb-2">
-							{$LL.editor.translationPreviews()}
-						</h3>
-						<p class="text-sm text-thirdly">
-							{$LL.editor.previewDescription()}
-						</p>
-					</div>
-
-					{#if isLoadingPreview}
-						<!-- Loading state -->
-						<div class="flex items-center justify-center py-12">
-							<div class="text-center">
-								<div
-									class="w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"
-								></div>
-								<p class="text-sm text-thirdly">{$LL.editor.translationPreview()}</p>
-							</div>
-						</div>
-					{:else if selectedTranslations.length === 0}
-						<!-- Empty state -->
-						<div class="flex items-center justify-center py-12">
-							<div class="text-center">
-								<div
-									class="w-12 h-12 bg-accent rounded-full flex items-center justify-center mb-3 mx-auto"
-								>
-									<span class="material-icons text-thirdly">translate</span>
-								</div>
-								<p class="text-sm text-thirdly">{$LL.editor.selectTranslationsForPreview()}</p>
-							</div>
-						</div>{:else if selectedTranslations.length === 1}
-						<!-- Single translation - Full preview -->
-						{@const translation = selectedTranslations[0]}
-						{@const preview = translationPreviews[translation.name] || {}}
-
-						<div class="mb-4">
-							<div class="flex items-center gap-2 mb-2">
-								<span class="material-icons text-accent-primary text-sm">translate</span>
-								<h4 class="font-medium text-primary">
-									{translation.author} · {translation.provider} · v{translation.version}
-								</h4>
-							</div>
-						</div>
-
-						{#if Object.keys(preview).length === 0}
-							<div class="flex items-center justify-center py-12">
-								<div class="text-center">
-									<div
-										class="w-12 h-12 bg-accent rounded-full flex items-center justify-center mb-3 mx-auto"
-									>
-										<span class="material-icons text-thirdly">translate</span>
-									</div>
-									<p class="text-sm text-thirdly">{$LL.editor.noVersesForTranslation()}</p>
-								</div>
-							</div>
-						{:else}
-							<!-- Full translation preview -->
-							<div class="space-y-3">
-								{#each Object.entries(preview) as [verseKey, translationText] (verseKey)}
-									{@const [surah, verse] =
-										verseKey.split(':').length === 2 ? verseKey.split(':') : [null, null]}
-									<div
-										class="bg-secondary border border-color rounded-lg p-4 hover:border-accent-primary transition-all duration-200"
-									>
-										<!-- Verse reference -->
-										<div class="flex items-center gap-2 mb-2">
+											<span class="box"
+												>{#if checked || used(e)}<Glyph name="check" size={13} />{/if}</span
+											>
 											<span
-												class="bg-accent-primary text-black px-2 py-1 rounded-md text-xs font-semibold"
-											>
-												{verseKey}
-											</span>
-											{#if surah && verse}
-												<span class="text-xs text-thirdly"
-													>{$LL.translations.surahAndVerse({
-														surah: Number(surah),
-														verse: Number(verse)
-													})}</span
-												>
-											{/if}
-										</div>
-
-										<!-- Translation text -->
-										<p
-											class="text-sm text-primary leading-relaxed whitespace-pre-wrap"
-											dir={translation.direction === 'rtl' ? 'rtl' : 'ltr'}
+												><strong dir="auto">{e.author || e.title}</strong><small
+													>{e.provider ?? $l.mine()}
+													{#if !g.name}· {@render flag(e.language)}{order.display[e.language]}
+													{:else if recent.includes(e.key)}
+														· <Glyph name="rotate-ccw-clock" size={11} />{$l.recent()}{/if}</small
+												></span
+											></button
 										>
-											{translationText}
-										</p>
-										{#if notes[translation.name]?.[verseKey]}<details
-												class="text-xs text-secondary mt-2 whitespace-pre-wrap"
-											>
-												<summary>{$LL.settings.resources.notes()}</summary>{notes[translation.name][
-													verseKey
-												]}
-											</details>{/if}
+										{#if used(e)}<small>{$l.added()}</small>{:else if installed(e)}<small
+												class="ok"
+												title={$l.installed()}
+												><Glyph name="circle-check" size={13} />{mobile
+													? ''
+													: $l.installed()}</small
+											>{:else}<button
+												class="install"
+												disabled={library.progress[e.key] !== undefined}
+												onclick={() => install(e)}
+												><Glyph name="download" size={13} />{library.progress[e.key] !== undefined
+													? library.progress[e.key] + '%'
+													: $l.install()}</button
+											>{/if}
+										<button
+											class="eye"
+											aria-label={$l.preview() + ' · ' + e.author}
+											onclick={() => {
+												focus = e.name;
+												detail = mobile;
+											}}><Glyph name="eye" /></button
+										>
 									</div>
-								{/each}
-							</div>
-						{/if}
+								{/each}{/if}
+						</div>
 					{:else}
-						<!-- Multiple translations - Condensed preview showing first 3 verses max per translation -->
-						<div class="space-y-4">
-							{#each selectedTranslations as translation (translation.key)}
-								{@const preview = translationPreviews[translation.name] || {}}
-								<div class="border border-color rounded-lg p-4 bg-secondary">
-									<div class="flex items-center gap-2 mb-3">
-										<span class="material-icons text-accent-primary text-sm">translate</span>
-										<h4 class="font-medium text-primary">
-											{translation.author} · {translation.provider} · v{translation.version}
-										</h4>
-										{#if Object.keys(preview).length > 0}
-											<span class="text-xs text-thirdly bg-accent px-2 py-1 rounded">
-												{$LL.editor.versesCount({ count: Object.keys(preview).length })}
-											</span>
-										{/if}
-									</div>
-
-									{#if Object.keys(preview).length === 0}
-										<p class="text-xs text-thirdly italic">{$LL.editor.loadingPreview()}</p>
-									{:else}
-										<!-- Show max 3 verses per translation in condensed mode -->
-										<div class="space-y-2">
-											{#each Object.entries(preview).slice(0, 3) as [verseKey, translationText] (verseKey)}
-												<div class="bg-accent rounded p-3 border border-color">
-													<div class="flex items-center gap-2 mb-2">
-														<span
-															class="bg-accent-primary text-black px-2 py-1 rounded text-xs font-semibold"
-														>
-															{verseKey}
-														</span>
-													</div>
-													<!-- Truncate long texts in condensed mode -->
-													<p class="text-xs text-primary leading-relaxed line-clamp-2">
-														{translationText.length > 120
-															? translationText.substring(0, 120) + '...'
-															: translationText}
-													</p>
-												</div>
-											{/each}
-											{#if Object.keys(preview).length > 3}
-												<div class="text-center">
-													<span class="text-xs text-thirdly bg-bg-secondary px-3 py-1 rounded-full">
-														{$LL.editor.moreVersesCount({ count: Object.keys(preview).length - 3 })}
-													</span>
-												</div>
-											{/if}
-										</div>
-									{/if}
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</div>
-			</div>
-		{:else}
-			<!-- Original single column layout when no translation selected -->
-			<div class="h-full overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2 space-y-4">
-				{#if Object.keys(activeFilteredTranslations()).length === 0}
-					<!-- Empty state -->
-					<div class="flex flex-col items-center justify-center h-full text-center">
-						<div class="w-16 h-16 bg-accent rounded-full flex items-center justify-center mb-4">
-							<span class="material-icons text-thirdly text-2xl">search_off</span>
-						</div>
-						<h3 class="text-lg font-semibold text-primary mb-2">
-							{$LL.editor.noTranslationsFoundModal()}
-						</h3>
-						<p class="text-thirdly max-w-md">
-							{#if searchQuery}
-								{$LL.editor.noTranslationsMatchSearch()}
-							{:else}
-								{$LL.editor.noTranslationsAvailable()}
-							{/if}
-						</p>
-						{#if searchQuery}
-							<button class="btn mt-4 px-4 py-2" onclick={() => (searchQuery = '')}>
-								{$LL.editor.clearSearch()}
-							</button>
-						{/if}
-					</div>
-				{:else}
-					<!-- Import from TXT section at top (hidden when searching) -->
-					{#if !searchQuery}
-						<div class="bg-accent border border-color rounded-xl overflow-hidden">
-							<!-- TXT Import header -->
-							<div
-								class="flex items-center gap-3 p-4 bg-gradient-to-r from-bg-secondary to-bg-accent border-b border-color"
-							>
-								<span class="material-icons text-accent-primary">note_add</span>
-								<div>
-									<h3 class="font-bold text-lg text-primary">{$LL.editor.importFromTxt()}</h3>
-									<p class="text-sm text-thirdly">{$LL.editor.loadCustomTranslation()}</p>
-								</div>
-							</div>
-
-							<!-- TXT Import button -->
-							<div class="p-4">
-								<button
-									class="w-full p-4 bg-secondary border border-color rounded-lg hover:border-accent-primary hover:bg-[rgba(88,166,255,0.05)] transition-all duration-200 text-start flex items-center justify-between group"
-									onclick={importTranslationFromTxt}
-									disabled={isImportingTxt}
+						<div class="nothing">
+							{#if filter === 'mine'}{query ? $l.none() : $l.emptyMine()}<button
+									onclick={() => (page = 'json')}><Glyph name="file-braces" />{$l.json()}</button
 								>
-									<div class="flex items-center gap-2">
-										<span
-											class="material-icons text-thirdly group-hover:text-accent-primary transition-colors duration-200"
-										>
-											{isImportingTxt ? 'hourglass_top' : 'upload_file'}
-										</span>
-										<span
-											class="font-medium text-primary group-hover:text-accent-primary transition-colors duration-200"
-										>
-											{isImportingTxt ? $LL.editor.importingTxt() : $LL.editor.browseAndImportTxt()}
-										</span>
-									</div>
-									<span
-										class="material-icons rtl-mirror text-thirdly opacity-50 group-hover:opacity-100 transition-opacity"
-									>
-										chevron_right
-									</span>
-								</button>
-
-								{#if showTxtImportHelp}
-									<div class="mt-3 p-3 bg-accent border border-color rounded-lg">
-										<p class="text-xs text-secondary font-medium mb-2">
-											{$LL.editor.formatExpected()}
-										</p>
-										<p class="text-xs text-thirdly">
-											{$LL.editor.txtFormatDescription()}
-										</p>
-										<div
-											class="mt-2 text-xs text-thirdly font-mono leading-relaxed bg-secondary rounded p-2 border border-color"
-										>
-											<p>{$LL.editor.txtSampleLine1()}</p>
-											<p>{$LL.editor.txtSampleLine2()}</p>
-											<p>{$LL.editor.txtSampleLine3()}</p>
-										</div>
-										{#if txtImportError}
-											<p class="mt-2 text-xs text-red-400 font-medium">{txtImportError}</p>
-										{/if}
-									</div>
-								{/if}
-							</div>
-						</div>
-					{/if}
-
-					{#each Object.keys(activeFilteredTranslations()) as language (language)}
-						{@const translationFlag = activeFilteredTranslations()[language].flag}
-						{@const translations = activeFilteredTranslations()[language].translations}
-
-						<!-- Language section -->
-						<div class="bg-accent border border-color rounded-xl overflow-hidden">
-							<!-- Language header -->
-							<div
-								class="flex items-center gap-3 p-4 bg-gradient-to-r from-bg-secondary to-bg-accent border-b border-color"
-							>
-								<div class="relative">
-									<img src={translationFlag} alt={language} class="w-8 h-6 object-contain" />
-								</div>
-								<div>
-									<h3 class="font-bold text-lg text-primary">{language}</h3>
-									<p class="text-sm text-thirdly">
-										{$LL.editor.availableCount({ count: translations.length })}
-									</p>
-								</div>
-							</div>
-
-							<!-- Translations grid -->
-							<div class="p-4">
-								<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-									{#each translations as translationDetail (translationDetail.key)}
-										{@render editionCard(translationDetail)}
-									{/each}
-								</div>
-							</div>
+							{:else if filter === 'recent'}{query ? $l.none() : $l.emptyRecent()}
+							{:else if filter === 'installed'}{query ? $l.none() : $l.emptyInstalled()}
+							{:else if library.syncing}{$LL.common.loading()}
+							{:else}{$l.none()}
+								{#if query.trim()}<button onclick={() => (page = 'request')}>{$l.request()}</button
+									>{/if}
+								{#if library.failures.enc || library.failures.qc}<button
+										onclick={() => syncLibrary(true).catch(() => (error = $l.failed()))}
+										>{$LL.common.retry()}</button
+									>{/if}
+							{/if}
 						</div>
 					{/each}
-				{/if}
-			</div>
-		{/if}
-	</div>
-	<!-- Footer with action buttons -->
-	<div class="border-t border-color bg-primary px-6 py-4 max-lg:px-3 max-lg:py-2">
-		<div class="flex items-center justify-between max-lg:flex-col gap-1">
-			<div class="selection-summary flex items-center gap-2 text-sm text-thirdly">
-				{#if selectedTranslations.length > 0}
-					<span class="material-icons text-accent-secondary">check_circle</span>
-					<span>
-						{$LL.editor.selectedCount({ count: selectedTranslations.length })}
-						<strong class="text-accent-primary">{selectedTranslations.length}</strong>
-						{#if selectedTranslations.length === 1}
-							(<strong class="text-accent-primary">{selectedTranslations[0].author}</strong>)
-						{/if}
-					</span>
-				{:else}
-					<span class="material-icons">info</span>
-					<span>{$LL.translations.pleaseSelectTranslations()}</span>
-				{/if}
-			</div>
-
-			<div class="flex gap-3">
-				<button
-					class="btn px-6 max-lg:px-3 py-2.5 font-medium"
-					onclick={close}
-					disabled={isImportingTxt}
-				>
-					{$LL.common.cancel()}
-				</button>
-				<button
-					class="btn-accent px-6 max-lg:px-3 py-2.5 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-					onclick={addTranslationButtonClick}
-					disabled={selectedTranslations.length === 0 || isImportingTxt || isLoadingPreview > 0}
-				>
-					<span class="material-icons text-lg">add</span>
-					{$LL.translations.addTranslation()}
-				</button>
-			</div>
+				</div>
+			</main>
+			{#if !mobile && !detail && page === 'list'}{@render preview()}{/if}
 		</div>
-	</div>
+		{#if page === 'list'}
+			{#if detail}{@render preview()}{/if}
+			{#if queue}<div class="queue">
+					{#each selected as e}<button onclick={() => toggle(e)}
+							>{e.author}<Glyph name="x" /></button
+						>{/each}<button onclick={() => (queue = false)}>{$LL.common.close()}</button>
+				</div>{/if}
+			<footer>
+				{#if detail && current}<button
+						class="primary"
+						disabled={busy || (speech && used(current))}
+						onclick={() => toggle(current)}
+						>{selected.some((e) => e.name === current.name) ? '✓' : '+'} {current.author}</button
+					>
+				{:else}
+					<div class="summary">
+						{#if selected.length}<button onclick={() => (queue = !queue)}
+								>{selected.length} {$l.selected()} <Glyph name="chevron-up" /></button
+							>{#if !mobile}{#each selected.slice(0, 2) as e}<button
+										class="chip"
+										onclick={() => toggle(e)}
+										>{@render flag(e.language)}{e.author}<Glyph name="x" /></button
+									>{/each}{/if}
+						{:else}<Glyph name="list-checks" />{$l.choose()}{/if}
+					</div>
+					{#if !mobile}<button onclick={close}>{$LL.common.cancel()}</button>{/if}
+					<button class="primary" disabled={!selected.length || busy} onclick={() => add(selected)}
+						><Glyph name={needs ? 'download' : 'plus'} />{busy
+							? $LL.common.loading()
+							: needs
+								? $l.both()
+								: mobile
+									? $LL.translations.add()
+									: $l.add()}{selected.length > 1 ? ' (' + selected.length + ')' : ''}</button
+					>
+				{/if}
+			</footer>
+		{:else if page === 'request'}<Request
+				initial={query}
+				language={language || order.device || ''}
+				{close}
+			/>
+		{:else}<Personal
+				json={page === 'json'}
+				{refs}
+				{busy}
+				{order}
+				{codes}
+				{add}
+				initial={language || order.device || order.ordered[0]}
+				{back}
+				installed={(e) => {
+					page = 'list';
+					filter = 'mine';
+					query = '';
+					language = '';
+					focus = e.key;
+				}}
+			/>
+		{/if}
+	</section>
 </div>
-
-<style>
-	@media (width < 64rem) {
-		.add-translation {
-			container-type: size;
-		}
-		@container (height < 32rem) {
-			.recent,
-			.selection-summary {
-				display: none;
-			}
-		}
-	}
-
-	/* Custom scrollbar */
-	.overflow-y-auto::-webkit-scrollbar {
-		width: 8px;
-	}
-
-	.overflow-y-auto::-webkit-scrollbar-track {
-		background: var(--bg-secondary);
-		border-radius: 4px;
-	}
-
-	.overflow-y-auto::-webkit-scrollbar-thumb {
-		background: var(--timeline-scrollbar);
-		border-radius: 4px;
-		transition: background 0.2s ease;
-	}
-
-	.overflow-y-auto::-webkit-scrollbar-thumb:hover {
-		background: var(--timeline-scrollbar-hover);
-	}
-	/* Line clamp utility for text truncation */
-	.line-clamp-2 {
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-	}
-
-	/* Smooth animations */
-	@keyframes slideInUp {
-		from {
-			opacity: 0;
-			transform: translateY(20px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	.bg-secondary {
-		animation: slideInUp 0.3s ease-out;
-	}
-
-	/* Enhanced gradient backgrounds */
-	.bg-gradient-to-r.from-accent.to-bg-accent {
-		background: linear-gradient(135deg, var(--bg-accent) 0%, var(--bg-secondary) 100%);
-	}
-
-	.bg-gradient-to-r.from-bg-secondary.to-bg-accent {
-		background: linear-gradient(90deg, var(--bg-secondary) 0%, var(--bg-accent) 100%);
-	}
-
-	/* Enhanced hover effects */
-	button:hover {
-		transform: translateY(-1px);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-	}
-
-	.btn-accent:hover {
-		box-shadow: 0 4px 16px rgba(88, 166, 255, 0.3);
-	}
-
-	/* Flag image enhancements */
-	img[alt] {
-		object-fit: cover;
-		transition: transform 0.2s ease;
-	}
-
-	img[alt]:hover {
-		transform: scale(1.1);
-	}
-
-	/* Enhanced focus states */
-	input:focus {
-		transform: translateY(-1px);
-		box-shadow: 0 4px 12px rgba(88, 166, 255, 0.2);
-	}
-
-	/* Better disabled state */
-	button:disabled {
-		transform: none !important;
-		box-shadow: none !important;
-	}
-</style>

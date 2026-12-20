@@ -1,3 +1,4 @@
+import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import {
 	wordGesture,
 	wordEditor,
@@ -448,6 +449,22 @@ it('round trips stacked word effects and local overrides in the current format',
 	expect(restored.getEffectiveValue('animation-11', 1)).toBe('');
 	expect(restored.getEffectiveValue('animation-11', 2)).toBe(local);
 	expect(readStyles(saved, true)[0].getEffectiveValue('animation-11', 2)).toBe(slot);
+});
+
+it('prefixes a translation according to its own first word even across Arabic fragments', () => {
+	const { project } = target();
+	const { timeline, videoStyle, projectTranslation } = project.content;
+	const clip = timeline.getRecitationTrack().clips.find((c) => c instanceof SubtitleClip)!;
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	const styles = videoStyle.getStylesOfTarget(edition);
+	styles.setStyle('show-verse-number', true);
+	styles.setStyle('verse-number-position', 'before');
+	styles.setStyle('verse-number-format', '[<number>] ');
+	clip.startWordIndex = 1;
+	expect(listCaptionRuns(project, clip, edition)[0].text).toBe('[1] ');
+	clip.startWordIndex = 0;
+	(clip.translations[edition] as VerseTranslation).selectRange('First then last', 1, 2);
+	expect(listCaptionRuns(project, clip, edition).some((run) => run.verse)).toBe(false);
 });
 
 it('styles each displayed number separately and shares the final word timing without adding a word', () => {

@@ -15,7 +15,20 @@
 	const clipIds = $derived(textClipIds(project, layer));
 </script>
 
-{#if subtitle}
+{#if layer.startsWith('custom:')}
+	<div class="scope">
+		<button
+			type="button"
+			aria-pressed={!selection.localText}
+			onclick={() => (selection.localText = false)}>{$copy.wholeTrack()}</button
+		>
+		<button
+			type="button"
+			aria-pressed={!!selection.localText}
+			onclick={() => (selection.localText = true)}>{$copy.selectedTextClip()}</button
+		>
+	</div>
+{:else if subtitle}
 	<div class="scope">
 		<button type="button" aria-pressed={!clipIds.length} onclick={() => (selection.local = false)}
 			>{$copy.global()}</button

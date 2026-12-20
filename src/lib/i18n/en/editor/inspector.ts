@@ -12,6 +12,8 @@ export default {
 		composition: 'Composition',
 		inspectHint: 'Select text, video, an image or audio in the timeline or preview.',
 		global: 'Global',
+		wholeTrack: 'Entire track',
+		selectedTextClip: 'Selected clip',
 		selectedClips: 'Selected Clips ({count:number})',
 		editTextStyle: 'Edit Text Style',
 		center: 'Center',

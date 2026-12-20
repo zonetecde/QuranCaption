@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { customTextClip, resetTextOverride } from '$lib/editor/styles/textTrackStyles';
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import TextScope from './TextScope.svelte';
 	import type { Snippet } from 'svelte';
@@ -47,6 +48,7 @@
 	const videoStyle = $derived(project.content.videoStyle);
 	const subtitle = $derived(isSubtitleLayer(project, layer));
 	const custom = $derived(layer.startsWith('custom:') && !subtitle);
+	const customClip = $derived(custom ? customTextClip(project, layer) : undefined);
 	const styles = $derived(subtitle ? videoStyle.getStylesOfTarget(layer) : undefined);
 	const selection = $derived(textSelection(project));
 	const selected = $derived(selectedTextClipIds(project, layer));
@@ -149,7 +151,8 @@
 			for (const id of ids) {
 				const style = textStyle(project, layer, id);
 				if (!style) continue;
-				if (styles && clipIds.length) {
+				if (customClip && selection.localText) resetTextOverride(customClip, style);
+				else if (styles && clipIds.length) {
 					styles.clearStyleForClips(clipIds, id);
 					for (const ms of styles.getKeyframeTimes(id, clipIds))
 						styles.removeKeyframe(id, ms, clipIds);
@@ -264,12 +267,16 @@
 	{@const previous = times.findLast((t) => t < time)}
 	{@const next = times.find((t) => t > time)}
 	{@const active = times.includes(time)}
-	{@const local = !!clipIds.length && (!!styles?.hasOverrideForAny(clipIds, id) || !!times.length)}
+	{@const inherited = customClip?.inheritedStyles.some((s) => s.id === id)}
+	{@const local =
+		(inherited && selection.localText) ||
+		(!!clipIds.length && (!!styles?.hasOverrideForAny(clipIds, id) || !!times.length))}
 	{@const overridden =
-		!clipIds.length &&
-		selected.length &&
-		(styles?.hasOverrideForAny(selected, id) ||
-			selected.some((clip) => styles?.overrideKeyframes[clip]?.[id]?.length))}
+		(inherited && !selection.localText) ||
+		(!clipIds.length &&
+			selected.length &&
+			(styles?.hasOverrideForAny(selected, id) ||
+				selected.some((clip) => styles?.overrideKeyframes[clip]?.[id]?.length)))}
 	{@const label = getStyleName(id, $LL)}
 	{@const caption =
 		id === 'horizontal-position'
@@ -290,8 +297,10 @@
 				<button
 					type="button"
 					class="local"
-					title={$copy.selectedClips({ count: selected.length })}
-					onclick={() => (selection.local = true)}
+					title={custom
+						? $copy.selectedTextClip()
+						: $copy.selectedClips({ count: selected.length })}
+					onclick={() => (custom ? (selection.localText = true) : (selection.local = true))}
 				>
 					{$LL.style.localOverride()}
 				</button>

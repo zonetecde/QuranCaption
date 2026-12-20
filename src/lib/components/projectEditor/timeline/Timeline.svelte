@@ -64,6 +64,8 @@
 		SubtitleClip,
 		PredefinedSubtitleClip,
 		CustomClip,
+		CustomTextClip,
+		ClipWithTranslation,
 		markClipAsVerified
 	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import { CustomTextTrack, type Track } from '$lib/classes/timeline/tracks';
@@ -248,7 +250,7 @@
 		const boundary = trackBoundary(pane, TrackType.CustomClip, event.clientY);
 		const id = boundary?.id ?? Number(row?.dataset.lane);
 		const track = timeline.tracks.find((t) => t.id === id);
-		if (!(track instanceof CustomTextTrack)) return;
+		if (!(track instanceof CustomTextTrack) || (track.footnoteEdition && !boundary)) return;
 		if (!boundary || (display.compact && !track.clips.length))
 			return track.locked ? undefined : { track, start, template };
 		const index = timeline.tracks.indexOf(track) + (boundary.edge === 'below' ? 1 : 0);
@@ -269,7 +271,9 @@
 	export function beginTextDrag(down: PointerEvent | undefined, template: TextTemplate): void {
 		if (!transitionsEnabled) return;
 		if (!down) {
-			const track = timeline.tracks.find((t) => t.type === TrackType.CustomClip && !t.locked);
+			const track = timeline.tracks.find(
+				(t) => t.type === TrackType.CustomClip && !t.footnoteEdition && !t.locked
+			);
 			if (track) insertText(project, track, timelineState().cursorPosition, template);
 			return;
 		}
@@ -445,6 +449,37 @@
 			$labels
 		)
 	);
+	// Raccorde uniquement les clips liés et alignés sur deux lignes voisines.
+	const noteJoins = $derived.by(() => {
+		const top = new Set<number>();
+		const bottom = new Set<number>();
+		let previous = new Map<number, number>();
+		for (const [index, lane] of lanes.entries()) {
+			if (!lane.track.footnoteEdition) continue;
+			const above = lanes[index - 1];
+			const current = new Map<number, number>();
+			for (const clip of lane.track.clips) {
+				if (!(clip instanceof CustomTextClip) || !clip.translationNote) continue;
+				const source = clip.translationNote.source;
+				const parent = above.edition ? source : previous.get(source);
+				if (parent === undefined) continue;
+				const target = above.track.getClipById(parent);
+				if (
+					!target ||
+					target.startTime !== clip.startTime ||
+					target.endTime !== clip.endTime ||
+					(above.edition &&
+						!(target instanceof ClipWithTranslation && target.translations?.[above.edition.name]))
+				)
+					continue;
+				top.add(clip.id);
+				bottom.add(parent);
+				current.set(source, clip.id);
+			}
+			previous = current;
+		}
+		return { top, bottom };
+	});
 	const panes = $derived(
 		['picture', 'audio'].map((name) => ({
 			name,
@@ -1274,6 +1309,7 @@
 													{track}
 													edition={lane.edition}
 													previousEdition={pane.rows[laneIndex - 1]?.edition?.name}
+													joinedNotes={noteJoins.bottom}
 													{nextEdition}
 													visible={visibleSubtitles}
 													replaced={preview?.replaced}
@@ -1284,6 +1320,7 @@
 										{:else if !outside[lane.key] || track.type === TrackType.Subtitle}
 											{#if !provisional}
 												<TrackComponent
+													{noteJoins}
 													{nextEdition}
 													{visibleSubtitles}
 													{showWords}
@@ -1317,7 +1354,7 @@
 																{thumbnailRangeEndMs}
 															/>
 														{:else if placement.clip instanceof CustomClip}
-															<CustomClipComponent clip={placement.clip} {track} />
+															<CustomClipComponent clip={placement.clip} {track} {noteJoins} />
 														{:else if track.type === TrackType.Subtitle}
 															{@const clip = placement.clip as
 																| TimedSubtitle
@@ -1432,13 +1469,13 @@
 		box-shadow: inset 0 0 0 2px #cceaff;
 		background: color-mix(in srgb, var(--fill), #85bdff 22%);
 	}
-	.lane :global(.caption.joined-top) {
+	.lane :global(.joined-top) {
 		top: 0;
 		border-top-width: 0;
 		border-top-left-radius: 0;
 		border-top-right-radius: 0;
 	}
-	.lane :global(.caption.joined-bottom) {
+	.lane :global(.joined-bottom) {
 		/* Recouvre le séparateur de piste uniquement sous le segment traduit. */
 		bottom: -1px;
 		border-bottom-width: 0;

@@ -1,3 +1,4 @@
+import { annotatedVerse } from '../translations/footnotes';
 import type { Edition } from '$lib/classes/translations/Edition';
 import { editionText } from '../translations/translationCatalog.svelte';
 import { checkRequest, type RequestOptions } from './request';
@@ -12,10 +13,10 @@ export async function fetchSurah(
 	{ edition, surah }: { edition: Edition; surah: number },
 	options: RequestOptions
 ): Promise<Array<{ verse: number; text: string }>> {
-	if (!edition.provider) return [];
+	if (!edition.provider && edition.personal !== 'local') return [];
 	const source = await editionText(edition);
 	checkRequest(options);
 	return source.verses
 		.filter((row) => row.sura === surah)
-		.map((row) => ({ verse: row.aya, text: row.translation }));
+		.map((row) => ({ verse: row.aya, text: annotatedVerse(row, !!edition.includeNotes).text }));
 }

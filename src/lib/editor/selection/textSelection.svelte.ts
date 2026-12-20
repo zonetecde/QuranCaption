@@ -1,9 +1,8 @@
+import { customTextClip, selections } from '../styles/textTrackStyles';
 import { display } from '$lib/runes/display.svelte';
 import { ProjectEditorTabs, isStyleWorkspace, TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName } from '$lib/classes/styles';
-import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 
 type Selection = {
 	project: Project;
@@ -37,7 +36,8 @@ export function usesTimelineSelection(project: Project): boolean {
 }
 
 export type FontSizeLimit = 'box' | { lines: number };
-type TextSelection = {
+export type TextSelection = {
+	localText?: boolean;
 	compositionId?: string;
 	presented?: string[];
 	reveal?: string;
@@ -47,7 +47,6 @@ type TextSelection = {
 	fittedFontSize?: number;
 	fontSizeLimit?: FontSizeLimit;
 };
-const selections = new WeakMap<Project, TextSelection>();
 
 /** @param {Project} project Document ouvert. @returns {TextSelection} Portée et calque hors historique. */
 export function textSelection(project: Project): TextSelection {
@@ -138,10 +137,12 @@ export function textStyle(project: Project, id: string, name: StyleName): Style 
 	const video = project.content.videoStyle;
 	if (isSubtitleLayer(project, id)) return video.getStylesOfTarget(id).findStyle(name);
 	if (id.startsWith('custom:')) {
-		const clip = getCustomStyleClips(project.content).find(
-			(clip) => clip.id === Number(id.slice(7))
-		);
-		if (!(clip instanceof CustomTextClip)) return;
+		const clip = customTextClip(project, id);
+		if (!clip) return;
+		if (!textSelection(project).localText) {
+			const inherited = clip.inheritedStyles.find((s) => s.id === name);
+			if (inherited) return inherited;
+		}
 		const children = clip.category?.getCompositeStyle()?.value;
 		return (
 			clip.category?.getStyle(name) ??

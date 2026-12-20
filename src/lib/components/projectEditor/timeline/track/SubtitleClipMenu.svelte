@@ -113,7 +113,7 @@
 {/if}
 {#if openTranslation}<hr />
 	<div class="scope">{$LL.editor.touchTimeline.timingSource()}</div>{/if}
-<ClipCommands {track} id={clip.id} />
+<ClipCommands {track} id={clip.id} edition={layer} />
 {#if !openTranslation && tab === ProjectEditorTabs.Style && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
 	<Item onclick={() => editStyle()}
 		><div class="btn-icon">

@@ -22,10 +22,9 @@ export default {
 		'{count} {{count:segment de traduction découpé|segments de traduction découpés}} par l’IA.',
 	resetAllStylesConfirm:
 		'Êtes-vous sûr de vouloir réinitialiser tous les styles à leurs valeurs par défaut ?',
-	txtImportSuccess:
-		'Traduction TXT importée avec succès ({count} {{count:verset|versets}} de la sourate {surah}).',
+
 	failedToAddTranslations: 'Échec de l’ajout des traductions au projet',
-	failedToImportTxt: 'Échec de l’importation de la traduction depuis le fichier txt.',
+
 	addTranslation: 'Ajouter une traduction',
 	searchLanguagesOrAuthors: 'Rechercher des langues ou des auteurs...',
 	surahAndVerse: 'Sourate {surah}, Verset {verse}',

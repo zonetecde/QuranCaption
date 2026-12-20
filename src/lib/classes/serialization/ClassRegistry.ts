@@ -70,6 +70,7 @@ export function initializeClassRegistry() {
 	SerializableBase.registerClass('SubtitleClip', SubtitleClip);
 	SerializableBase.registerClass('CustomClip', CustomClip);
 	SerializableBase.registerClass('CustomTextClip', CustomTextClip);
+	SerializableBase.registerChildClass(CustomTextClip, 'inheritedStyles', Style);
 	SerializableBase.registerClass('Asset', Asset);
 
 	// Classes de projet

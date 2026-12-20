@@ -6,6 +6,8 @@
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
+		detachableFootnotes,
+		unbindTimelineFootnotes,
 		canBindTimelineSubtitles,
 		canUnbindTimelineSubtitles,
 		bindTimelineSubtitles,
@@ -24,7 +26,7 @@
 	import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 	import { type Track } from '$lib/classes/timeline/tracks';
 
-	let { track, id }: { track: Track; id: number } = $props();
+	let { track, id, edition }: { track: Track; id: number; edition?: string } = $props();
 	const project = $derived(globalState.currentProject!);
 	const videoEditor = $derived(
 		project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor
@@ -64,6 +66,13 @@
 			>{$labels[action]()}
 		</div></Item
 	>{/if}
+{#if detachableFootnotes(project, id, edition).length}
+	<Item onclick={() => unbindTimelineFootnotes(project, id, edition)}>
+		<div class="btn-icon">
+			<span class="material-icons-outlined">link_off</span>{$labels.unbindFootnotes()}
+		</div>
+	</Item>
+{/if}
 {#if canBind}<Item onclick={() => bindTimelineSubtitles(project, selectedClipIds())}
 		><div class="btn-icon">{$labels.bindSubtitles()}</div></Item
 	>

@@ -12,6 +12,8 @@ export default {
 		composition: 'التركيب',
 		inspectHint: 'حدّد نصًا أو فيديو أو صورة أو صوتًا في الخط الزمني أو المعاينة.',
 		global: 'عام',
+		wholeTrack: 'المسار بالكامل',
+		selectedTextClip: 'المقطع المحدد',
 		selectedClips: 'المقاطع المحددة ({count})',
 		editTextStyle: 'تعديل نمط النص',
 		center: 'وسط',

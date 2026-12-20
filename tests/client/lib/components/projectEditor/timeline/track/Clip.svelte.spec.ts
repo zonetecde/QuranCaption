@@ -1254,6 +1254,12 @@ it('targets one edition of the same language from the source formula in portrait
 		source.translations[name] = new PredefinedSubtitleTranslation(name + ' translation');
 	}
 	globalState.getSubtitleTrack.clips = [source];
+	const notes = new CustomTextTrack();
+	notes.footnoteEdition = 'english-two';
+	const note = notes.addCustomClip(VideoStyleFactory.createCustomCategory(), 0, 1000);
+	note.translationNote = { edition: notes.footnoteEdition, source: source.id, original: '¹ Note' };
+	timeline.tracks.push(notes);
+	timeline.addTrack(new CustomTextTrack());
 	project.content.overlayLayerOrder = ['english-one', 'english-two'];
 	ProjectHistoryManager.resetForCurrentProject();
 	const input = vi.spyOn(ModalManager, 'inputModal').mockResolvedValue('Revised');
@@ -1263,6 +1269,14 @@ it('targets one edition of the same language from the source formula in portrait
 		const rows = container.querySelectorAll<HTMLElement>('[data-kind=translation]');
 		expect(rows).toHaveLength(2);
 		expect(rows[0].dataset.lane).toBe('translation:english-two');
+		const noteLane = rows[1].nextElementSibling!;
+		expect(noteLane.getAttribute('data-lane')).toBe(String(notes.id));
+		expect(rows[1].querySelector('.joined-bottom')).toBeTruthy();
+		expect(noteLane.querySelector('.joined-top')).toBeTruthy();
+		note.translationNote = undefined;
+		await tick();
+		expect(rows[1].querySelector('.joined-bottom')).toBeNull();
+		expect(noteLane.querySelector('.joined-top')).toBeNull();
 		const button = rows[0].querySelector<HTMLButtonElement>('.lane-body button')!;
 		expect(button.textContent).toBe('english-two translation');
 		button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -1502,6 +1516,44 @@ it('edits global text layout and local mixed keyframes without changing other cl
 	expect(project.projectEditorState.stylesEditor.scrollAndHighlight).toBe('text');
 });
 
+it('keeps a local text position while editing the track and resets it to the latest shared value', async () => {
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const a = new CustomTextClip(VideoStyleFactory.createCustomCategory());
+	const b = new CustomTextClip(VideoStyleFactory.createCustomCategory());
+	globalState.getCustomClipTrack.clips = [a, b];
+	ProjectHistoryManager.resetForCurrentProject();
+	textSelection(project).layer = 'custom:' + a.id;
+	const { container } = render(ClipInspector, { textLayer: 'custom:' + a.id });
+	await tick();
+	const scope = container.querySelectorAll<HTMLButtonElement>('.scope button');
+	const row = container.querySelector<HTMLElement>('[data-property=horizontal-position]')!;
+	const input = row.querySelector<HTMLInputElement>('input[type=number]')!;
+	scope[1].click();
+	await tick();
+	input.value = '15';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	input.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	scope[0].click();
+	await tick();
+	expect(input.value).not.toBe('15');
+	input.value = '61';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	input.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(a.category!.getStyle('horizontal-position')!.value).toBe(15);
+	expect(b.category!.getStyle('horizontal-position')!.value).toBe(61);
+	scope[1].click();
+	await tick();
+	expect(input.value).toBe('15');
+	row.querySelector<HTMLButtonElement>('.reset')!.click();
+	await tick();
+	expect(input.value).toBe('61');
+});
+
 it('keeps independent fades on custom text and opens the correct item in Styles', async () => {
 	globalState.settings = new Settings();
 	const project = globalState.currentProject!;
@@ -1515,7 +1567,11 @@ it('keeps independent fades on custom text and opens the correct item in Styles'
 	ProjectHistoryManager.resetForCurrentProject();
 	const { container, unmount } = render(ClipInspector, { textLayer: 'custom:' + second.id });
 	await tick();
-	expect(container.querySelector('.scope')).toBeNull();
+	const scope = container.querySelectorAll<HTMLButtonElement>('.scope button');
+	expect(scope[0].getAttribute('aria-pressed')).toBe('true');
+	scope[1].click();
+	await tick();
+	expect(textSelection(project).localText).toBe(true);
 	const fade = container.querySelector<HTMLInputElement>(
 		'[data-property=fadeOut] input[type=number]'
 	)!;

@@ -95,7 +95,7 @@
 	function selected(index: number): boolean {
 		return mapping
 			? links.some((r) => r.startUnitIndex <= index && r.endUnitIndex >= index)
-			: !!verse &&
+			: !!verse?.text &&
 					!verse.isBruteForce &&
 					index >= verse.startWordIndex &&
 					index <= verse.endWordIndex;
@@ -103,7 +103,11 @@
 	/** @param {number} index Mot pressé. @returns {number} Début de la plage affichée puis validée au clic. */
 	function clickStart(index: number): number {
 		if (verse?.isBruteForce) return 0;
-		if (!verse || index < verse.startWordIndex || (index <= verse.endWordIndex && last === index))
+		if (
+			!verse?.text ||
+			index < verse.startWordIndex ||
+			(index <= verse.endWordIndex && last === index)
+		)
 			return index;
 		return verse.startWordIndex;
 	}

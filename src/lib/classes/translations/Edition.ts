@@ -1,6 +1,8 @@
 export class Edition {
 	provider?: 'QuranEnc.com' | 'Quran Caption';
 	languageCode?: string;
+	includeNotes?: boolean;
+	personal?: 'blank' | 'project' | 'local';
 
 	constructor(
 		public key: string,

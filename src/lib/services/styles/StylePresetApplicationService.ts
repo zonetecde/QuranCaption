@@ -155,6 +155,7 @@ function additions(content: ProjectContent, data: VideoStyleFileData, projectId?
 					content.timeline.tracks.find(
 						(t) =>
 							t.type === track.type &&
+							!t.footnoteEdition &&
 							!t.freeSubtitle &&
 							!t.isLocked() &&
 							(!index ||

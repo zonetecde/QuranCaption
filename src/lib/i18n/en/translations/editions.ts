@@ -20,10 +20,9 @@ export default {
 		'Are you sure you want to reset all inline styles? This will remove all custom text formatting.',
 	aiTrimmedSegments: 'AI trimmed {count:number} translation {{count:segment|segments}}.',
 	resetAllStylesConfirm: 'Are you sure you want to reset all styles to their default values?',
-	txtImportSuccess:
-		'TXT translation imported successfully ({count:number} {{count:verse|verses}} from surah {surah}).',
+
 	failedToAddTranslations: 'Failed to add translations to project',
-	failedToImportTxt: 'Failed to import translation from txt.',
+
 	addTranslation: 'Add Translation',
 	searchLanguagesOrAuthors: 'Search languages or authors...',
 	surahAndVerse: 'Surah {surah}, Verse {verse}',

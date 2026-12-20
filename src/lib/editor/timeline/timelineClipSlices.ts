@@ -2,6 +2,7 @@ import {
 	AssetClip,
 	ClipWithTranslation,
 	CustomClip,
+	CustomTextClip,
 	PredefinedSubtitleClip,
 	SubtitleClip,
 	type Clip
@@ -37,6 +38,7 @@ export function moveClipTo(clip: Clip, startTime: number, endTime: number): void
 	clip.duration = durationBetweenMs(startTime, endTime);
 	if (clip instanceof CustomClip && clip.category)
 		retimeStyleKeys(clip.category.styles, clip, delta);
+	if (clip instanceof CustomTextClip) retimeStyleKeys(clip.inheritedStyles, clip, delta);
 	if (
 		(clip instanceof SpeechClip ||
 			clip instanceof SubtitleClip ||
@@ -63,6 +65,7 @@ export function identifyClipCopy(clip: Clip, id: number): void {
 	clip.id = id;
 	// Une copie manuelle n’est plus l’élément lié au preset.
 	if (clip.presetOrigin) delete clip.presetOrigin;
+	if (clip instanceof CustomTextClip) clip.translationNote = undefined;
 	if (clip instanceof SpeechClip) Object.assign(clip, duplicateSpeechContent(clip));
 	if (clip instanceof CustomClip && clip.category) {
 		clip.category.id = `custom-text-${id}`;

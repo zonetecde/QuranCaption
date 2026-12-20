@@ -74,6 +74,7 @@ export default {
 		link: 'Tautkan media',
 		unlink: 'Lepas tautan media',
 		bindSubtitles: 'Tautkan takarir',
+		unbindFootnotes: 'Lepas catatan kaki terjemahan',
 		unbindSubtitles: 'Lepas semua takarir',
 		duplicate: 'Gandakan di kursor',
 		marker: 'Penanda',

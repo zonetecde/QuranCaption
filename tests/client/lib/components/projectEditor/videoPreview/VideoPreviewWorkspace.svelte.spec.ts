@@ -1311,7 +1311,7 @@ test('drops a title on a text lane, edits its content and undoes both changes', 
 		await vi.waitFor(() => expect(track.clips.length).toBe(1));
 		const text = container.querySelector<HTMLTextAreaElement>('[data-text-content]')!;
 		expect(text).toBeTruthy();
-		expect(container.querySelector('.scope')).toBeNull();
+		expect(container.querySelector('.scope button')?.getAttribute('aria-pressed')).toBe('true');
 		const before = text.value;
 		text.value = 'New title';
 		text.dispatchEvent(new Event('input', { bubbles: true }));

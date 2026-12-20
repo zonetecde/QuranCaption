@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+	import { customTextClip, resetTextOverride } from '$lib/editor/styles/textTrackStyles';
 	import StyleInfo from './StyleInfo.svelte';
 	import { VideoStyle, type Style, type StyleName } from '$lib/classes/styles';
 	import {
@@ -85,7 +86,8 @@
 	}
 
 	let {
-		style,
+		style: original,
+		customLayer,
 		descriptionId,
 		compositeId,
 		target,
@@ -96,6 +98,7 @@
 		applyValueSimple
 	}: {
 		style: Style;
+		customLayer?: string;
 		descriptionId?: string;
 		compositeId?: StyleName;
 		target?: string;
@@ -107,6 +110,13 @@
 	} = $props();
 
 	type StyleValue = Style['value'];
+	const project = $derived(globalState.currentProject);
+	const customClip = $derived(
+		project && customLayer ? customTextClip(project, customLayer) : undefined
+	);
+	const localText = $derived(!!customClip && !!project && !!textSelection(project).localText);
+	const inherited = $derived(customClip?.inheritedStyles.find((s) => s.id === original.id));
+	const style = $derived(localText ? original : (inherited ?? original));
 
 	onMount(() => {
 		// Par défaut fermé
@@ -344,7 +354,7 @@
 		selectedClipIds.length > 0 ? getEffectiveForSelection().mixed : false
 	);
 	const isOverridden = $derived(() =>
-		selectedClipIds.length > 0 ? getEffectiveForSelection().overridden : false
+		selectedClipIds.length > 0 ? getEffectiveForSelection().overridden : !!inherited
 	);
 
 	let inputValue: StyleValue = $state(untrack(() => style.getValueAt(getKeyframeCursorTime())));
@@ -363,7 +373,7 @@
 				clipIds: selectedClipIds,
 				time: getKeyframeCursorTime(),
 				value: v,
-				applyBaseValue: applyValueSimple
+				applyBaseValue: style === original ? applyValueSimple : (next) => (style.value = next)
 			});
 			return mutationResult;
 		});
@@ -373,6 +383,12 @@
 
 	/** @returns {Promise<void>} Restore the factory value and clear its curve without replacing sibling properties. */
 	async function reset(): Promise<void> {
+		if (customClip && localText && original.id !== 'text') {
+			const clip = customClip;
+			ProjectHistoryManager.track('reset text override', () => resetTextOverride(clip, original));
+			globalState.updateVideoPreviewUI();
+			return;
+		}
 		if (selectedClipIds.length) return clearOverride();
 		const project = globalState.currentProject!;
 		const current = projectTask(project);
@@ -522,7 +538,7 @@
 </script>
 
 {#snippet resetButton()}
-	{@const local = selectedClipIds.length > 0}
+	{@const local = selectedClipIds.length > 0 || (localText && original.id !== 'text')}
 	{#if local ? isOverridden() || isMixed() : !display.compact && (headerControl || showControl) && !['composite', 'reciter'].includes(style.valueType)}
 		<button
 			type="button"
@@ -646,7 +662,7 @@
 							{disabled}
 							onChange={applyValue}
 						/>
-					{:else if selectedClipIds.length > 0}
+					{:else if selectedClipIds.length > 0 || inherited}
 						{#if getEffectiveForSelection().mixed}
 							<span
 								title={getStyleUiCopy('mixedValue')}
@@ -655,7 +671,7 @@
 								<span class="material-icons-outlined text-[12px]">scatter_plot</span>
 								<span class:sr-only={!display.compact}>{getStyleUiCopy('mixedValue')}</span>
 							</span>
-						{:else if getEffectiveForSelection().overridden}
+						{:else if isOverridden()}
 							<span
 								title={getStyleUiCopy('localOverride')}
 								class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/40 flex items-center gap-1 cursor-auto"
@@ -752,6 +768,7 @@
 						{#each (style.value as Style[]).filter(isCompositeControlVisible) as subStyle (subStyle.id)}
 							<StyleComponent
 								style={subStyle}
+								{customLayer}
 								compositeId={target === 'global' ? (style.id as StyleName) : undefined}
 								disabled={false}
 								showControl

@@ -78,14 +78,5 @@ export default {
 	chooseLanguageAndTranslation: 'Choose a language and translation',
 	moreCount: '+{count} more',
 	translationsSelected: '{count:number} {{count:translation|translations}} selected',
-	importFromTxt: 'Import from TXT',
-	loadCustomTranslation: 'Load custom translation',
-	importingTxt: 'Importing TXT...',
-	browseAndImportTxt: 'Browse and import TXT',
-	formatExpected: 'Format expected',
-	txtFormatDescription: 'Each line should follow the format:',
-	txtSampleLine1: '1|1|In the name of Allah, the Entirely Merciful, the Especially Merciful.',
-	txtSampleLine2: '1|2|[All] praise is [due] to Allah, Lord of the worlds',
-	txtSampleLine3: '1|3|The Entirely Merciful, the Especially Merciful',
 	availableCount: '{count} available'
 } as const;

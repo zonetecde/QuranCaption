@@ -1,4 +1,8 @@
-import { Channel, invoke } from '@tauri-apps/api/core';
+import { exists, readDir, readTextFile, mkdir } from '@tauri-apps/plugin-fs';
+import { atomicWrite } from '$lib/platform/atomicWrite';
+import { v4Path } from '$lib/platform/appData';
+import { allRefs, type Verses } from './editionImport';
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { Edition } from '$lib/classes/translations/Edition';
 import { getChineseMetadataLanguage } from './ChineseTranslationHelper';
 import languages from './translationLanguages.json';
@@ -25,14 +29,25 @@ export type Resource = {
 type Provider = 'enc' | 'qc' | 'packs';
 type Catalog = { synced: number; items: Resource[] };
 type Inventory = Record<string, { bytes: number; item: Resource | null }>;
-type Verse = { sura: number; aya: number; translation: string; footnotes: string };
+export type Verse = { sura: number; aya: number; translation: string; footnotes: string };
 type LocalText = { version: string; verses: Verse[] };
 
 const providers: Provider[] = ['enc', 'qc', 'packs'];
 const week = 7 * 24 * 60 * 60 * 1000;
 const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+// Ces noms manquent dans les données linguistiques de certains WebView.
+// Conserver les clés utilisées par les formules et les drapeaux du catalogue.
+const editionLanguages: Record<string, string> = {
+	aa: 'Afar',
+	ff: 'Fulah',
+	rn: 'Rundi',
+	mdh: 'Maguindanaon',
+	mos: 'Mossi',
+	nqo: 'N’Ko'
+};
 const country: Record<string, string> = flags;
 const metadata: Record<string, (typeof languages)['English']> = languages;
+const personal = new Map<string, Edition>();
 const pending = new Map<string, Promise<void>>();
 const checked = new Set<string>();
 const texts = new Map<string, Promise<LocalText>>();
@@ -82,7 +97,7 @@ export const translationCatalog = $state({
 function asEdition(row: Resource): Edition {
 	let language = row.language;
 	try {
-		language = languageNames.of(row.language) ?? language;
+		language = editionLanguages[row.language] ?? languageNames.of(row.language) ?? language;
 	} catch {
 		/* Code ISO sans correspondance Intl. */
 	}
@@ -118,6 +133,8 @@ function rebuild(): void {
 			(groups[edition.language] ??= phrases(edition.language)).translations.push(edition);
 		}
 	}
+	for (const edition of personal.values())
+		(groups[edition.language] ??= phrases(edition.language)).translations.push(edition);
 	translationCatalog.availableTranslations = Object.fromEntries(
 		Object.entries(groups).sort(([a], [b]) => a.localeCompare(b))
 	);
@@ -142,7 +159,11 @@ async function catalog(provider: Provider, refresh: boolean): Promise<void> {
 
 /** @returns {Promise<void>} Charge une seule fois les instantanés du disque. */
 export function localLibrary(): Promise<void> {
-	return (loading ??= Promise.all([inventory(), ...providers.map((p) => catalog(p, false))])
+	return (loading ??= Promise.all([
+		loadPersonal(),
+		inventory(),
+		...providers.map((p) => catalog(p, false))
+	])
 		.then(() => {
 			library.ready = true;
 		})
@@ -283,6 +304,19 @@ export async function packJson<T>(id: string, name: string): Promise<T> {
 	return JSON.parse(new TextDecoder().decode(await packBytes(id, name)));
 }
 
+/**
+ * Lecture sans installation, réparation ni écriture dans le cache permanent.
+ * @param {Edition} edition Édition consultée.
+ * @returns {Promise<LocalText>} Source en mémoire.
+ */
+export async function previewEdition(edition: Edition): Promise<LocalText> {
+	if (edition.personal === 'local') return editionText(edition);
+	const id = edition.key;
+	if (library.installed[id]?.item)
+		return texts.get(id) ?? invoke<LocalText>('resource_verses', { id });
+	return invoke<LocalText>('resource_preview', { id });
+}
+
 /** @param {Edition} edition Source choisie. @returns {Promise<LocalText>} Édition complète partagée entre les projets. */
 export function editionText(edition: Edition): Promise<LocalText> {
 	const id = edition.key;
@@ -290,6 +324,17 @@ export function editionText(edition: Edition): Promise<LocalText> {
 	if (existing) return existing;
 	const task = (async () => {
 		await localLibrary();
+		if (edition.personal === 'local') {
+			if (!personal.has(id)) throw Error('Missing local edition');
+			const values: Verses = JSON.parse(await readTextFile(await v4Path('editions', id + '.json')));
+			return {
+				version: edition.version,
+				verses: allRefs().map((ref) => {
+					const [sura, aya] = ref.split(':').map(Number);
+					return { sura, aya, translation: values[ref], footnotes: '' };
+				})
+			};
+		}
 		if (!library.installed[id]?.item) await installResource(id);
 		try {
 			return await invoke<LocalText>('resource_verses', { id });
@@ -303,4 +348,51 @@ export function editionText(edition: Edition): Promise<LocalText> {
 	});
 	texts.set(id, task);
 	return task;
+}
+
+/** @returns {Promise<void>} Les métadonnées sont publiées en dernier pour ignorer les installations interrompues. */
+async function loadPersonal() {
+	if (!isTauri()) return;
+	const dir = await v4Path('editions');
+	if (!(await exists(dir))) return;
+	for (const f of await readDir(dir)) {
+		if (!/^local-[a-f0-9-]{36}\.meta$/.test(f.name)) continue;
+		try {
+			const e: Edition = JSON.parse(await readTextFile(await v4Path('editions', f.name)));
+			if (
+				e.personal === 'local' &&
+				e.key + '.meta' === f.name &&
+				e.name === e.key &&
+				(await exists(await v4Path('editions', e.key + '.json')))
+			)
+				personal.set(e.key, e);
+		} catch {
+			continue;
+		}
+	}
+	rebuild();
+}
+/** @param {Edition} edition Identité locale unique. @param {Verses} values Document complet. @returns {Promise<void>} Installation privée indépendante des catalogues réseau. */
+export async function installPersonal(edition: Edition, values: Verses) {
+	const id = edition.key;
+	if (
+		!/^local-[a-f0-9-]{36}$/.test(id) ||
+		edition.personal !== 'local' ||
+		edition.name !== id ||
+		allRefs().some((k) => !values[k]?.trim())
+	)
+		throw Error('Invalid edition');
+	await mkdir(await v4Path('editions'), { recursive: true });
+	const path = await v4Path('editions', id + '.json');
+	if (await exists(path)) throw Error('Duplicate edition');
+	await atomicWrite(path, JSON.stringify(values));
+	try {
+		await atomicWrite(await v4Path('editions', id + '.meta'), JSON.stringify(edition));
+	} catch (e) {
+		const { remove } = await import('@tauri-apps/plugin-fs');
+		await remove(path).catch(() => {});
+		throw e;
+	}
+	personal.set(id, edition);
+	rebuild();
 }

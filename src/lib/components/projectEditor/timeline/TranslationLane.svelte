@@ -25,6 +25,7 @@
 		edition,
 		previousEdition,
 		nextEdition,
+		joinedNotes,
 		visible,
 		replaced,
 		projected,
@@ -35,6 +36,7 @@
 		edition: Edition;
 		previousEdition?: string;
 		nextEdition?: string;
+		joinedNotes: ReadonlySet<number>;
 		visible: ReturnType<SubtitleTrack['getClipsInRange']>;
 		replaced?: ReadonlySet<number>;
 		projected?: readonly TimelinePlacement[];
@@ -87,7 +89,9 @@
 						: !(
 								globalState.shared.wbwEdit.active && globalState.shared.wbwEdit.clipId === source.id
 							)}
-					class:joined-bottom={nextEdition && !!source.translations?.[nextEdition]}
+					class:joined-bottom={nextEdition
+						? !!source.translations?.[nextEdition]
+						: joinedNotes.has(source.id)}
 					class:joined-left={joinedLeft}
 					class:joined-right={joinedRight}
 					class:active={video ? highlighted.has(source.id) : selected && source.id === active}
@@ -127,7 +131,9 @@
 			<div
 				class="caption projected-translation"
 				class:joined-top={!previousEdition || !!source.translations?.[previousEdition]}
-				class:joined-bottom={nextEdition && !!source.translations?.[nextEdition]}
+				class:joined-bottom={nextEdition
+					? !!source.translations?.[nextEdition]
+					: joinedNotes.has(source.id)}
 				inert
 				dir="auto"
 				style:left={timeToPixels(placement.startTime, zoom) + 'px'}

@@ -307,7 +307,8 @@ function content(
 					!continuesVerse(previous, c, c.startTime - previous.endTime))
 			)
 				pendingNumber = undefined;
-			const label = prefix || suffix;
+			// Un seul préfixe pour les fragments du même verset fusionnés à l’écran.
+			const label = (pendingNumber ? undefined : prefix) || suffix;
 			if (label) {
 				pendingNumber = { ...verseNumberRun(c, id, '', sourceRevision.editWords), text: label };
 				if (prefix) runs.push(pendingNumber);

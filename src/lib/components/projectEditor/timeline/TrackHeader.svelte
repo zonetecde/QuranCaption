@@ -54,7 +54,8 @@
 				? other.edition
 				: !other.edition &&
 					other.track.type === track.type &&
-					other.track.freeSubtitle === track.freeSubtitle
+					other.track.freeSubtitle === track.freeSubtitle &&
+					(track.footnoteEdition ? other.track === track : !other.track.footnoteEdition)
 		)
 	);
 	const index = $derived(group.indexOf(lane));

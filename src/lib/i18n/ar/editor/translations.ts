@@ -78,14 +78,5 @@ export default {
 	chooseLanguageAndTranslation: 'اختر اللغة والترجمة',
 	moreCount: '+{count} المزيد',
 	translationsSelected: 'تم تحديد ترجمات {count}',
-	importFromTxt: 'استيراد من TXT',
-	loadCustomTranslation: 'تحميل الترجمة المخصصة',
-	importingTxt: 'جارٍ استيراد النص...',
-	browseAndImportTxt: 'تصفح واستيراد TXT',
-	formatExpected: 'التنسيق متوقع',
-	txtFormatDescription: 'يجب أن يتبع كل سطر التنسيق:',
-	txtSampleLine1: '1|1|بسم الله الرحمن الرحيم خاصة.',
-	txtSampleLine2: '1|2|[الحمد لله رب العالمين]',
-	txtSampleLine3: '1|3|الرحمن الرحيم خاصة',
 	availableCount: '{count} متاح'
 } as const;

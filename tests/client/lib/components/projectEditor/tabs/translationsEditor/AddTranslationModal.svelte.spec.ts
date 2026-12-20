@@ -26,10 +26,25 @@ vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async 
 vi.mock('@tauri-apps/api/core', async (original) => ({
 	...(await original<typeof import('@tauri-apps/api/core')>()),
 	invoke: vi.fn(async (command: string) => {
-		if (command === 'resource_verses')
+		if (command === 'resource_verses' || command === 'resource_preview')
 			return {
 				version: '1',
-				verses: [{ sura: 20, aya: 3, translation: 'ولهذا قال', footnotes: '' }]
+				verses: [
+					{
+						sura: 1,
+						aya: 4,
+						translation: 'Maître[12] du Jour de la rétribution.',
+						footnotes: '[12] Explication.'
+					},
+					{
+						sura: 1,
+						aya: 5,
+						translation:
+							'C’est Toi seul que nous adorons, et c’est Toi seul dont nous implorons secours.',
+						footnotes: ''
+					},
+					{ sura: 20, aya: 3, translation: 'ولهذا قال', footnotes: '' }
+				]
 			};
 		if (command === 'resource_list') return { 'qc-arabic': { item: { version: '1' } } };
 		if (command === 'resource_catalog') return { items: [], synced: 1 };
@@ -46,6 +61,7 @@ afterEach(() => {
 });
 
 test('uses the catalogue RTL direction when adding a translation and restores it on redo', async () => {
+	await page.viewport(1350, 840);
 	const track = new SubtitleTrack();
 	track.clips = [new SubtitleClip(0, 1000, 20, 3, 0, 0, 'آية', [], true, true)];
 	const project = new Project(
@@ -79,21 +95,10 @@ test('uses the catalogue RTL direction when adding a translation and restores it
 	const modal = render(AddTranslationModal, { close });
 
 	const card = modal.getByRole('button', { name: /^Tafsir Al-Saadi/ });
-	const details = modal.getByRole('button', { name: /^Details · Tafsir Al-Saadi/ });
-	expect(modal.container.textContent).not.toContain(edition.title);
-	await expect.element(modal.getByText('Installed', { exact: true })).toBeVisible();
-	const authorBounds = modal
-		.getByText(edition.author, { exact: true })
-		.element()
-		.getBoundingClientRect();
-	const detailsBounds = details.element().getBoundingClientRect();
-	expect(detailsBounds.left).toBeGreaterThanOrEqual(authorBounds.right);
-	expect(detailsBounds.top).toBeLessThan(authorBounds.bottom);
-	await expect.element(details).toHaveAttribute('title', 'Quran Caption · Version 1');
-	await details.click();
+	await modal.getByRole('button', { name: /Project preview · Tafsir/ }).click();
+	await modal.getByRole('button', { name: 'Edition details' }).hover();
 	await expect.element(modal.getByText(edition.source, { exact: true })).toBeVisible();
 	await expect.element(card).toHaveAttribute('aria-pressed', 'false');
-	await details.click();
 	await card.click();
 	await expect.element(modal.getByText(/ولهذا قال/)).toBeVisible();
 	await modal.getByRole('button', { name: /Add Translation/i }).click();
@@ -156,5 +161,204 @@ test('keeps the translation workspace and zoom while switching panels and rotati
 		cleanup();
 		globalState.settings = settings;
 		await page.viewport(...initial);
+	}
+});
+
+test('lists the three latest available editions above the device language only in All', async () => {
+	await page.viewport(1350, 840);
+	loadLocale('en');
+	setLocale('en');
+	initializeClassRegistry();
+	globalState.currentProject = new Project(
+		new ProjectDetail('Recent', ''),
+		new ProjectContent(new Timeline([new SubtitleTrack()]))
+	);
+	const translations = ['A', 'B', 'C', 'D'].map(
+		(key) => new Edition(key, key, key, 'English', 'ltr', '', '', '', '')
+	);
+	translationCatalog.availableTranslations = {
+		English: { ...translationCatalog.getTranslationMetadata('English'), translations }
+	};
+	const key = 'qc-v4-recent-editions';
+	const previous = localStorage.getItem(key);
+	try {
+		localStorage.setItem(key, JSON.stringify(['D', 'missing', 'B', 'D', 'A', 'C']));
+		const { container } = render(AddTranslationModal, { close: vi.fn() });
+		const groups = container.querySelectorAll('.rows .group');
+		expect(groups).toHaveLength(2);
+		expect(groups[0].querySelector('.lang')?.textContent).toContain('Recent');
+		expect([...groups[0].querySelectorAll('strong')].map((e) => e.textContent)).toEqual([
+			'D',
+			'B',
+			'A'
+		]);
+		expect(groups[1].querySelector('.lang')?.textContent).toContain('English');
+		expect(container.textContent).not.toContain('Device language');
+		container.querySelectorAll<HTMLButtonElement>('.rail button')[1].click();
+		await expect.poll(() => container.querySelectorAll('.rows .group').length).toBe(1);
+		expect(container.querySelectorAll('.pick')).toHaveLength(4);
+	} finally {
+		if (previous === null) localStorage.removeItem(key);
+		else localStorage.setItem(key, previous);
+	}
+});
+
+test('keeps selection and restores the list on mobile', async () => {
+	await page.viewport(1870, 900);
+	loadLocale('en');
+	setLocale('en');
+	initializeClassRegistry();
+	const { Quran } = await import('$lib/classes/quran/Quran');
+	await Quran.load();
+	const track = new SubtitleTrack();
+	track.clips = [4, 5].map(
+		(v, i) => new SubtitleClip(i * 1200, (i + 1) * 1200, 1, v, 0, 2, 'آية', [], true, true)
+	);
+	const project = new Project(
+		new ProjectDetail('Al-Fatihah', ''),
+		new ProjectContent(new Timeline([track]))
+	);
+	globalState.currentProject = project;
+	const { library } = await import('$lib/services/translations/translationCatalog.svelte');
+	const catalog: typeof translationCatalog.availableTranslations = {};
+	for (const [name, code, ...authors] of [
+		['French', 'fr', 'Muhammad Hamidullah', 'Rachid Maach', 'Noor International Center'],
+		[
+			'English',
+			'en',
+			'Mustafa Khattab',
+			'Saheeh International',
+			'Marmaduke Pickthall',
+			'Abdullah Yusuf Ali'
+		],
+		['Albanian', 'sq', 'Hasan Nahi'],
+		['Azerbaijani', 'az', 'Alikhan Musayev'],
+		['Bengali', 'bn', 'Bengali'],
+		['Bosnian', 'bs', 'Bosnian'],
+		['Chinese', 'zh', 'Chinese'],
+		['Dutch', 'nl', 'Dutch'],
+		['German', 'de', 'German'],
+		['Indonesian', 'id', 'Indonesian'],
+		['Italian', 'it', 'Italian']
+	]) {
+		const translations = authors.map((a, i) => {
+			const key = code + '-' + i;
+			const e = new Edition(key, key, a, name, 'ltr', '', '', '', '');
+			e.provider = i === 0 ? 'Quran Caption' : 'QuranEnc.com';
+			e.languageCode = code;
+			if (i < 2) library.installed[key] = { bytes: 1, item: { version: '1' } as never };
+			return e;
+		});
+		catalog[name] = { ...translationCatalog.getTranslationMetadata(name), translations };
+	}
+	translationCatalog.availableTranslations = catalog;
+	const lang = vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-CA');
+	const { container } = render(AddTranslationModal, { close: vi.fn() });
+	const root = container.querySelector<HTMLElement>('.edition-page')!;
+	await expect.poll(() => root.querySelector('.verse p')?.textContent).toContain('Maître');
+	container.style.height = '100dvh';
+	const { invoke } = await import('@tauri-apps/api/core');
+	const rail = root.querySelectorAll<HTMLButtonElement>('.rail button');
+	for (const i of [1, 3]) {
+		rail[i].click();
+		await expect
+			.poll(() => root.querySelector('.nothing')?.textContent)
+			.toContain(i === 1 ? 'No recent' : 'No personal');
+		expect(root.querySelectorAll('.nothing button')).toHaveLength(i === 1 ? 0 : 1);
+	}
+	rail[0].click();
+	await expect.poll(() => root.querySelectorAll('.pick').length).toBeGreaterThan(2);
+	const choices = root.querySelectorAll<HTMLButtonElement>('.pick');
+	choices[0].click();
+	choices[2].click();
+	await expect.poll(() => root.querySelector('.verse')?.querySelectorAll('p').length).toBe(2);
+	expect(invoke).toHaveBeenCalledWith('resource_preview', { id: 'fr-2' });
+	expect(invoke).not.toHaveBeenCalledWith('resource_install', expect.anything());
+	const checkbox = root.querySelector<HTMLInputElement>('.note-option input')!;
+	expect(checkbox.checked).toBe(false);
+	expect(checkbox.parentElement?.textContent).toContain(
+		'Include translation footnotes in the video'
+	);
+	const summaries = root.querySelectorAll<HTMLElement>('.edition-options > section');
+	expect(summaries[1].offsetLeft).toBeGreaterThan(summaries[0].offsetLeft);
+	expect(summaries[1].offsetTop).toBe(summaries[0].offsetTop);
+	expect(root.querySelector('.verse')?.textContent).not.toContain('[12]');
+	checkbox.click();
+	await expect.poll(() => root.querySelector('.verse p')?.textContent).toContain('¹²');
+	await document.fonts.ready;
+	choices[2].click();
+	choices[0].click();
+	await document.fonts.ready;
+	await page.viewport(390, 844);
+	await expect.poll(() => root.classList.contains('mobile')).toBe(true);
+	root.querySelector<HTMLButtonElement>('.pick')!.click();
+	root.querySelector<HTMLButtonElement>('.eye')!.click();
+	await expect.poll(() => root.querySelector('.catalog')?.hasAttribute('hidden')).toBe(true);
+	root.querySelector<HTMLButtonElement>('header button')!.click();
+	await expect.poll(() => root.querySelector('.pick')?.getAttribute('aria-pressed')).toBe('true');
+	lang.mockRestore();
+	const picks = root.querySelectorAll<HTMLButtonElement>('.pick');
+	picks[1].click();
+	await expect.poll(() => root.querySelectorAll('.pick[aria-pressed=true]').length).toBe(2);
+	root.querySelectorAll<HTMLButtonElement>('.tools button')[1].click();
+	await expect.poll(() => root.querySelector('.drop')).toBeTruthy();
+	const transfer = new DataTransfer();
+	transfer.items.add(
+		new File([JSON.stringify([{ surah: 1, verse: 4, text: 'Only four' }])], 'partial.json')
+	);
+	root.querySelector('.drop')!.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer }));
+	await expect.poll(() => root.querySelector('.accept')).toBeTruthy();
+	const submit = root.querySelector<HTMLButtonElement>('footer .primary')!;
+	expect(submit.disabled).toBe(true);
+	root.querySelector<HTMLInputElement>('.accept input')!.click();
+	await expect.poll(() => submit.disabled).toBe(false);
+	submit.click();
+	await expect
+		.poll(() => project.content.projectTranslation.addedTranslationEditions.length)
+		.toBe(1);
+	const [entry] = project.content.projectTranslation.addedTranslationEditions;
+	expect(entry.personal).toBe('project');
+	expect((track.clips[1] as SubtitleClip).translations[entry.name]).toMatchObject({
+		text: '',
+		isBruteForce: true
+	});
+});
+
+test('keeps form data after failure and omits the hidden link on retry', async () => {
+	loadLocale('en');
+	setLocale('en');
+	const { default: Request } = await import(
+		'$lib/components/projectEditor/tabs/translationsEditor/modal/Request.svelte'
+	);
+	const post = vi
+		.spyOn(window, 'fetch')
+		.mockRejectedValueOnce(Error('offline'))
+		.mockResolvedValueOnce(Response.json({ ok: true }, { status: 201 }));
+	try {
+		const { container } = render(Request, {
+			initial: 'Author',
+			language: 'French',
+			close: vi.fn()
+		});
+		const link = container.querySelector<HTMLInputElement>('input[type=url]')!;
+		link.value = 'https://example.com/hidden';
+		link.dispatchEvent(new Event('input', { bubbles: true }));
+		const send = container.querySelector<HTMLButtonElement>('footer .primary')!;
+		send.click();
+		await expect.poll(() => container.querySelector('[role=alert]')).toBeTruthy();
+		expect(link.value).toBe('https://example.com/hidden');
+		container.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+		await expect.poll(() => container.querySelector('input[type=url]')).toBeNull();
+		send.click();
+		send.click();
+		await expect.poll(() => container.querySelector('form')).toBeNull();
+		expect(post).toHaveBeenCalledTimes(2);
+		expect(JSON.parse(String(post.mock.calls[1][1]?.body))).toEqual({
+			title: 'Author',
+			language: 'French',
+			source: { type: 'none', acknowledged: true }
+		});
+	} finally {
+		post.mockRestore();
 	}
 });

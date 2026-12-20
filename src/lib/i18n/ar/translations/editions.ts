@@ -19,9 +19,9 @@ export default {
 		'هل أنت متأكد أنك تريد إعادة تعيين كافة الأنماط المضمنة؟ سيؤدي هذا إلى إزالة كافة تنسيقات النص المخصصة.',
 	aiTrimmedSegments: 'عدد مقاطع الترجمة التي قسّمها الذكاء الاصطناعي: {count}.',
 	resetAllStylesConfirm: 'هل أنت متأكد أنك تريد إعادة تعيين كافة الأنماط إلى قيمها الافتراضية؟',
-	txtImportSuccess: 'تم استيراد ترجمة TXT بنجاح (آيات {count} من سورة {surah}).',
+
 	failedToAddTranslations: 'فشلت إضافة الترجمات إلى المشروع',
-	failedToImportTxt: 'فشل استيراد الترجمة من النص.',
+
 	addTranslation: 'أضف الترجمة',
 	searchLanguagesOrAuthors: 'البحث عن اللغات أو المؤلفين...',
 	surahAndVerse: 'سورة {surah}، الآية {verse}',

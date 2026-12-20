@@ -80,6 +80,8 @@ export class History {
 		}
 	}
 
+	/** Finalise les dépendances dans la même commande, après les éventuelles sous-commandes. */
+	beforeCommit?: (changes: ReadonlyMap<object, ReadonlyMap<PropertyKey, unknown>>) => void;
 	onChange?: (event?: 'begin' | 'commit' | 'restore') => void;
 	/** Signale les écritures directes, les commandes validées et les annulations/rétablissements. */
 	onMutation?: () => void;
@@ -307,7 +309,7 @@ export class History {
 	 * @param {unknown} value Valeur brute ou proxy renvoyé par la session.
 	 * @returns {unknown} Référence commune pour les comparaisons d'identité.
 	 */
-	private identity(value: unknown): unknown {
+	identity(value: unknown): unknown {
 		return value && typeof value === 'object' ? (this.observed.get(value) ?? value) : value;
 	}
 
@@ -367,6 +369,8 @@ export class History {
 
 	/** Fusionne les modifications locales dans la transaction parente ou dans l'historique. @returns {void} */
 	commit(): void {
+		if (this.frames.length === 1 && this.frames[0].changes.size)
+			this.beforeCommit?.(this.frames[0].changes);
 		const frame = this.frames.pop();
 		if (!frame) return;
 		const parent = this.frames.at(-1);

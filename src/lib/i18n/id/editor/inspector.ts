@@ -12,6 +12,8 @@ export default {
 		composition: 'Komposisi',
 		inspectHint: 'Pilih teks, video, gambar, atau audio di linimasa atau pratinjau.',
 		global: 'Global',
+		wholeTrack: 'Seluruh trek',
+		selectedTextClip: 'Klip terpilih',
 		selectedClips: 'Klip terpilih ({count})',
 		editTextStyle: 'Edit gaya teks',
 		center: 'Tengah',

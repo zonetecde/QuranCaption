@@ -33,9 +33,11 @@
 
 	let {
 		clip = $bindable(),
+		noteJoins,
 		track = $bindable()
 	}: {
 		clip: TimelineCustomClipLike;
+		noteJoins?: { top: Set<number>; bottom: Set<number> };
 		track: Track;
 	} = $props();
 
@@ -138,6 +140,8 @@
 		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
 		: ''}"
 	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
+	class:joined-top={sourceId !== null && noteJoins?.top.has(sourceId)}
+	class:joined-bottom={sourceId !== null && noteJoins?.bottom.has(sourceId)}
 	data-edit-clip={sourceId ?? undefined}
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
@@ -168,7 +172,7 @@
 >
 	<div class="absolute inset-0 z-5 flex overflow-hidden px-2 py-2">
 		<div class="flex items-center w-full">
-			{#if sourceId !== null && track.getClipById(sourceId)?.audioClipId != null}<span
+			{#if (clip instanceof CustomTextClip && clip.translationNote) || (sourceId !== null && track.getClipById(sourceId)?.audioClipId != null)}<span
 					class="material-icons-outlined text-sm!">link</span
 				>{/if}
 			<span class="text-xs text-[var(--text-secondary)] font-medium">

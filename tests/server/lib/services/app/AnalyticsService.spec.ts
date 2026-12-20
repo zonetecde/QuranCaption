@@ -40,7 +40,7 @@ describe('analytics privacy sanitizer', () => {
 			project_name: 'Private project',
 			context: 'post_export',
 			model: 'my private custom model',
-			edition_key: 'txt-manual-123456',
+			edition_key: 'local-123456',
 			has_custom_reciter: true,
 			subtitles_count: 12,
 			url_source_count: 2,
@@ -61,7 +61,7 @@ describe('analytics privacy sanitizer', () => {
 		expect(sanitized).toEqual({
 			context: 'post_export',
 			model: 'custom',
-			edition_source: 'manual_txt',
+			edition_source: 'custom',
 			has_custom_reciter: true,
 			subtitles_count: 12,
 			url_source_count: 2,
@@ -89,7 +89,7 @@ describe('analytics privacy sanitizer', () => {
 
 		AnalyticsService.trackTranslationAdded('quranenc', 'English');
 		AnalyticsService.trackTranslationAdded('quran_caption', 'French');
-		AnalyticsService.trackTranslationAdded('manual_txt', 'English');
+		AnalyticsService.trackTranslationAdded('custom', 'English');
 
 		expect(track).toHaveBeenNthCalledWith(1, 'translation_added', {
 			edition_source: 'quranenc',
@@ -100,7 +100,7 @@ describe('analytics privacy sanitizer', () => {
 			edition_language: 'fr'
 		});
 		expect(track).toHaveBeenNthCalledWith(3, 'translation_added', {
-			edition_source: 'manual_txt',
+			edition_source: 'custom',
 			edition_language: 'en'
 		});
 	});

@@ -13,6 +13,8 @@ export default {
 		inspectHint:
 			'Sélectionnez un texte, une vidéo, une image ou un son dans la timeline ou l’aperçu.',
 		global: 'Global',
+		wholeTrack: 'Toute la piste',
+		selectedTextClip: 'Clip sélectionné',
 		selectedClips: 'Clips sélectionnés ({count})',
 		editTextStyle: 'Modifier le style du texte',
 		center: 'Centre',

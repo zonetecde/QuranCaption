@@ -73,6 +73,7 @@ export default {
 		link: 'ربط الوسائط',
 		unlink: 'فصل الوسائط',
 		bindSubtitles: 'ربط الترجمة بالصوت',
+		unbindFootnotes: 'فصل حواشي الترجمة',
 		unbindSubtitles: 'فصل جميع الترجمات عن الصوت',
 		duplicate: 'تكرار عند المؤشر',
 		marker: 'علامة',

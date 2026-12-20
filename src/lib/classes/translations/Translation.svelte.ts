@@ -1251,7 +1251,7 @@ export class VerseTranslation extends Translation {
 		const position = value('verse-number-position');
 
 		if (
-			((subtitle.startWordIndex === 0 && position === 'before') ||
+			((this.startWordIndex === 0 && position === 'before') ||
 				(subtitle.isLastWordsOfVerse && position === 'after')) &&
 			(showVerseNumber ?? value('show-verse-number'))
 		) {
@@ -1269,7 +1269,7 @@ export class VerseTranslation extends Translation {
 				number: verseNumber
 			});
 
-			if (position === 'before' && subtitle.startWordIndex === 0) {
+			if (position === 'before') {
 				return {
 					prefix: format,
 					text,

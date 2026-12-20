@@ -2,7 +2,6 @@
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import toast from 'svelte-5-french-toast';
 	import CollapsedPanel from '../../CollapsedPanel.svelte';
-	import { fade } from 'svelte/transition';
 	import AddTranslationModal from './modal/AddTranslationModal.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { display } from '$lib/runes/display.svelte';
@@ -17,13 +16,11 @@
 	import { PROJECT_EDITOR_PANEL_WIDTHS as widths } from '$lib/constants/projectEditor';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import type { Edition } from '$lib/classes/translations/Edition';
-	import AddLanguage from '../speechTranslations/modal/AddTranslationModal.svelte';
 	import { navigation } from './navigation.svelte';
 	import { labels } from './labels';
 
 	const nav = navigation(globalState.currentProject!);
 	const editor = nav.editor;
-	const AddModal = nav.speech ? AddLanguage : AddTranslationModal;
 	const layout = globalState.settings!.persistentUiState.projectEditorLayout;
 	let previousTop = 0;
 	let readingWidth = $state(0);
@@ -55,12 +52,8 @@
 		close();
 		adding = nav.catalog.addedTranslationEditions.length;
 	}
-	/** @returns {void} Affiche les passages à découper après l’ajout d’une édition. */
-	function finishAdding(): void {
-		if (!nav.speech && adding !== null && nav.catalog.addedTranslationEditions.length > adding) {
-			nav.edition = '';
-			nav.filter(nav.pending);
-		}
+	/** @returns {void} Retrouve la vue conservée pendant la consultation. */
+	function finishAdding() {
 		adding = null;
 	}
 	/** @param {Event} event Défilement de la zone de lecture. @returns {void} */
@@ -125,7 +118,11 @@
 		bind:sizes
 		{close}
 	/>{/snippet}
-<div class="translation-desk">
+<div
+	class="translation-desk"
+	inert={adding !== null}
+	style:display={adding !== null && !compact ? 'none' : undefined}
+>
 	<div class="audio-player invisible absolute inset-0 pointer-events-none overflow-hidden" inert>
 		<VideoPreview showControls={false} />
 	</div>
@@ -280,9 +277,7 @@
 		</div>
 	{/if}
 </div>
-{#if adding !== null}<div class="modal-wrapper" transition:fade>
-		<AddModal close={finishAdding} />
-	</div>{/if}
+{#if adding !== null}<AddTranslationModal close={finishAdding} />{/if}
 
 <style>
 	:global(:is(.theme-polar-ice, .theme-desert-gold, .theme-vintage-paper, .theme-minimal-zen))

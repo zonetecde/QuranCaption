@@ -76,6 +76,7 @@ export default {
 		link: 'Lier les médias',
 		unlink: 'Délier les médias',
 		bindSubtitles: 'Lier les sous-titres',
+		unbindFootnotes: 'Délier les notes de traduction',
 		unbindSubtitles: 'Délier tous les sous-titres',
 		duplicate: 'Dupliquer au curseur',
 		marker: 'Repère',

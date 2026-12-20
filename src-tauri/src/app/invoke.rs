@@ -31,6 +31,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::quran_resources::resource_install,
         crate::quran_resources::resource_read,
         crate::quran_resources::resource_verses,
+        crate::quran_resources::resource_preview,
         crate::quran_resources::resource_remove,
         crate::ai::trim::run_advanced_ai_trim_batch_streaming,
         crate::ai::trim::prepare_manual_ai_prompt,

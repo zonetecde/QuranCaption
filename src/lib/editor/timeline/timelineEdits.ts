@@ -172,14 +172,14 @@ function previewId(edit: Edit, key: string): number {
  * Étend une sélection aux groupes média et, selon la commande, aux sous-titres dépendants.
  * @param {Edit} edit Projet indexé pour cette commande.
  * @param {readonly number[]} ids Identifiants dans l'ordre de sélection.
- * @param {boolean} subtitles Inclure les sous-titres des audios sélectionnés.
+ * @param {boolean|'move'} subtitles Inclure les sous-titres liés aux audios et, en déplacement, leurs notes.
  * @param {boolean} links Inclure tous les membres des liens média.
  * @returns {LocatedClip[]} Clips dans l'ordre des cibles puis des dépendances.
  */
 function selectedClips(
 	edit: Edit,
 	ids: readonly number[],
-	subtitles = false,
+	subtitles: boolean | 'move' = false,
 	links = true
 ): LocatedClip[] {
 	const selected = new Map<number, LocatedClip>();
@@ -188,6 +188,14 @@ function selectedClips(
 		const entry = edit.originals.get(id);
 		if (!entry) return [];
 		selected.set(id, entry);
+		if (
+			subtitles === 'move' &&
+			entry.clip instanceof CustomTextClip &&
+			entry.clip.translationNote
+		) {
+			const source = edit.originals.get(entry.clip.translationNote.source);
+			if (source) selected.set(source.clip.id, source);
+		}
 		if (links && entry.clip.linkId != null) groups.add(entry.clip.linkId);
 	}
 	for (const entry of edit.originals.values()) {
@@ -201,6 +209,18 @@ function selectedClips(
 			}
 		}
 	}
+	// L'audio peut avoir ajouté le sous-titre après le passage sur sa note.
+	if (subtitles === 'move') {
+		for (const entry of edit.originals.values()) {
+			const { clip } = entry;
+			if (
+				clip instanceof CustomTextClip &&
+				clip.translationNote &&
+				selected.has(clip.translationNote.source)
+			)
+				selected.set(clip.id, entry);
+		}
+	}
 	return [...selected.values()];
 }
 
@@ -211,7 +231,7 @@ export function selectionTouchesLockedSubtitles(project: Project, ids: readonly 
 	const source = project.content.timeline.getSubtitleTrack();
 	return (
 		source.isLocked() &&
-		selectedClips(timelineEdit(project), ids, true).some(({ track }) => track === source)
+		selectedClips(timelineEdit(project), ids, 'move').some(({ track }) => track === source)
 	);
 }
 
@@ -240,7 +260,7 @@ export function timelineSnapPoints(
 	const excluded = new Set(
 		clipId === undefined
 			? []
-			: selectedClips(edit, [clipId, ...ids], true).map((item) => item.clip.id)
+			: selectedClips(edit, [clipId, ...ids], 'move').map((item) => item.clip.id)
 	);
 	const points: number[] = [];
 	for (const { clip, startTime, effectiveEnd } of edit.originals.values())
@@ -299,7 +319,9 @@ function slice(entry: LocatedClip, span: Span, id: number, track = entry.track):
 function compatible(left: Track, right: Track): boolean {
 	return (
 		left.type === right.type &&
-		(left.type !== TrackType.CustomClip || !!left.freeSubtitle === !!right.freeSubtitle)
+		(left.type !== TrackType.CustomClip ||
+			(!!left.freeSubtitle === !!right.freeSubtitle &&
+				left.footnoteEdition === right.footnoteEdition))
 	);
 }
 
@@ -445,6 +467,17 @@ function overwrite(edit: Edit, destinations: readonly TimelinePlacement[]): bool
 		const endTime = entry.effectiveEnd;
 		if (!ranges.some((range) => overlaps(range, { startTime: entry.startTime, endTime }))) continue;
 		if (protectedClip(edit, entry)) return false;
+		// Une note entraînée par son sous-titre ne doit pas écraser un texte indépendant.
+		if (
+			destinations.some(
+				(item) =>
+					item.track === entry.track &&
+					item.clip instanceof CustomTextClip &&
+					item.clip.translationNote &&
+					overlaps(item, { startTime: entry.startTime, endTime })
+			)
+		)
+			return false;
 		const remaining: Span[] = [];
 		const minimum = entry.clip instanceof AssetClip ? MINIMUM_CLIP_MS : 0.001;
 		let start = entry.startTime;
@@ -637,7 +670,7 @@ export function planTimelineMove(
 	const edit = timelineEdit(project);
 	const anchor = edit.originals.get(clipId);
 	if (!anchor) return null;
-	const entries = selectedClips(edit, [clipId, ...ids], true);
+	const entries = selectedClips(edit, [clipId, ...ids], 'move');
 	if (!canEditClips(project, entries)) return null;
 	const destination = target ? resolveTarget(edit, target, anchor.track) : anchor.track;
 	if (!destination || destination.type !== anchor.track.type) return null;
@@ -657,6 +690,12 @@ export function planTimelineMove(
 		const index = peers.indexOf(entry.track);
 		const track = index < 0 ? entry.track : peers[index + trackDelta];
 		if (!track || track.locked) return null;
+		if (
+			track !== entry.track &&
+			(track.footnoteEdition ||
+				(entry.clip instanceof CustomTextClip && entry.clip.translationNote))
+		)
+			return null;
 		if (
 			track.type === TrackType.CustomClip &&
 			!track.freeSubtitle &&
@@ -1566,6 +1605,39 @@ export function unbindTimelineSubtitles(project: Project, id: number): boolean {
 	if (!canEditClips(project, entries)) return false;
 	getProjectSession(project).history.track('unbind timeline subtitles', () => {
 		for (const { clip } of entries) clip.audioClipId = null;
+	});
+	return true;
+}
+
+/**
+ * @param {Project} project Projet propriétaire.
+ * @param {number} id Note ou sous-titre ciblé.
+ * @param {string} [edition] Limite le détachement à la traduction ciblée.
+ * @returns {LocatedClip[]} Notes détachables ensemble sur les pistes modifiables.
+ */
+export function detachableFootnotes(project: Project, id: number, edition?: string): LocatedClip[] {
+	const notes = [...timelineEdit(project).originals.values()].filter(
+		({ clip }) =>
+			clip instanceof CustomTextClip &&
+			clip.translationNote &&
+			(clip.id === id ||
+				(clip.translationNote.source === id && clip.translationNote.edition === edition))
+	);
+	return canEditClips(project, notes) ? notes : [];
+}
+
+/**
+ * @param {Project} project Projet propriétaire.
+ * @param {number} id Note ou sous-titre ciblé.
+ * @param {string} [edition] Traduction ciblée.
+ * @returns {boolean} Liens retirés sans modifier les clips ni leurs liens audio.
+ */
+export function unbindTimelineFootnotes(project: Project, id: number, edition?: string): boolean {
+	const notes = detachableFootnotes(project, id, edition);
+	if (!notes.length) return false;
+	getProjectSession(project).history.track('unbind translation footnotes', () => {
+		for (const { clip } of notes)
+			if (clip instanceof CustomTextClip) clip.translationNote = undefined;
 	});
 	return true;
 }

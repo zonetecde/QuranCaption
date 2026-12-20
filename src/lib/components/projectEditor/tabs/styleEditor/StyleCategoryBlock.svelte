@@ -140,6 +140,7 @@
 								<StyleComponent
 									{style}
 									target={custom ? undefined : target}
+									customLayer={custom ? target : undefined}
 									descriptionId={custom && style.id === 'text' ? 'custom-text' : undefined}
 									showControl
 									disabled={isStyleDisabled(category, style)}

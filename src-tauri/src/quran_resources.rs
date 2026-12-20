@@ -346,9 +346,91 @@ struct Verse {
     footnotes: String,
 }
 
+/// Retire les repères éditoriaux vérifiés, jamais les appels de notes ou les nombres du texte.
+fn strip_verse_number(id: &str, aya: usize, text: &mut String) {
+    static PREFIX: OnceLock<regex::Regex> = OnceLock::new();
+    static UYGHUR: OnceLock<regex::Regex> = OnceLock::new();
+    let prefix = PREFIX.get_or_init(|| {
+        regex::Regex::new(r"^\s*([0-9૦-૯]{1,3})(?:[,-]\s*([0-9]{1,3}))?([.,:]|\s|$)\s*").unwrap()
+    });
+    if id == "enc-uyghur_saleh" {
+        // Certains versets groupés comportent une borne manquante ou un tiret arabe.
+        let number = UYGHUR.get_or_init(|| {
+            regex::Regex::new(r"(^\(([0-9]+)\):?\s*)|(\s*\([ \u200D]*[ـ-]? *([0-9]+)(?:\s*[ـ-]\s*([0-9]*))?\s*\)\s*)([.؟!،]*(?: ئ)?)$").unwrap()
+        });
+        if let Some(m) = number.captures(text) {
+            let start: Option<usize> = m
+                .get(2)
+                .or_else(|| m.get(4))
+                .and_then(|n| n.as_str().parse().ok());
+            let end = m.get(5).and_then(|n| n.as_str().parse().ok()).or(start);
+            if let (Some(a), Some(b)) = (start, end) {
+                if (a.min(b)..=a.max(b)).contains(&aya) {
+                    let marker = m.get(1).or_else(|| m.get(3)).unwrap();
+                    text.replace_range(marker.range(), "");
+                }
+            }
+        }
+        return;
+    }
+    // Une édition peule colle exceptionnellement le numéro au mot suivant.
+    if id == "enc-fulani_rwwad" && aya == 31 && text.starts_with("31wii ") {
+        text.drain(..2);
+        return;
+    }
+    if !text
+        .trim_start()
+        .starts_with(|c: char| c.is_ascii_digit() || ('૦'..='૯').contains(&c))
+    {
+        return;
+    }
+    let Some(m) = prefix.captures(text) else {
+        return;
+    };
+    let start = m[1].chars().fold(0usize, |n, c| {
+        n * 10 + c as usize
+            - if c.is_ascii_digit() {
+                '0' as usize
+            } else {
+                '૦' as usize
+            }
+    });
+    let end = m
+        .get(2)
+        .and_then(|n| n.as_str().parse().ok())
+        .unwrap_or(start);
+    if !(start..=end).contains(&aya) || end > 286 {
+        return;
+    }
+    if m.get(2).is_some() && !matches!(id, "enc-tamil_baqavi" | "enc-turkish_shaban") {
+        return;
+    }
+    let offset = m.get(0).unwrap().end();
+    let rest = &text[offset..];
+    if rest.is_empty() || rest.starts_with(|c: char| c.is_numeric()) {
+        return;
+    }
+    // Les préfixes sans point sont isolés : ne pas confondre « 5 jours » et un numéro.
+    let isolated = matches!(
+        (id, aya),
+        ("enc-spanish_garcia" | "qc-es-garcia-tanzil", 88)
+            | ("enc-tamil_baqavi", 18 | 23)
+            | ("enc-turkish_shaban", 92 | 93 | 218 | 219)
+            | ("enc-dutch_center", 79)
+            | ("enc-fulani_rwwad", 92)
+            | ("enc-lingala_zakaria", 67)
+            | ("enc-maguindanao_rwwad", 1)
+            | ("enc-spanish_montada_eu" | "enc-spanish_montada_latin", 236)
+            | ("enc-wolof", 30)
+    );
+    if &m[3] == "." || isolated {
+        text.drain(..offset);
+    }
+}
+
 /// Conserve le CSV original sur disque et restitue texte et notes séparément.
 fn verses(item: &Item, bytes: &[u8]) -> Result<Vec<Verse>> {
-    let rows: Vec<Verse> = if let Some(key) = item.id.strip_prefix("enc-") {
+    let mut rows: Vec<Verse> = if let Some(key) = item.id.strip_prefix("enc-") {
         let mut reader = csv::ReaderBuilder::new()
             .has_headers(false)
             .from_reader(bytes);
@@ -395,6 +477,9 @@ fn verses(item: &Item, bytes: &[u8]) -> Result<Vec<Verse>> {
         })
     {
         return Err("verses".into());
+    }
+    for row in &mut rows {
+        strip_verse_number(&item.id, row.aya, &mut row.translation);
     }
     Ok(rows)
 }
@@ -705,6 +790,59 @@ async fn pages(
     Ok(())
 }
 
+/// Retrouve uniquement une ressource du catalogue validé sur disque.
+fn catalog_item(base: &Path, provider: &str, id: &str) -> Result<Item> {
+    let bytes = fs::read(base.join(format!("{provider}.json"))).map_err(err)?;
+    let catalog: Catalog = serde_json::from_slice(&bytes).map_err(err)?;
+    catalog
+        .items
+        .into_iter()
+        .find(|i| i.id == id)
+        .ok_or("unknown".into())
+}
+
+/// Construit l'URL d'une édition, sans accepter d'adresse du client.
+fn edition_url(item: &Item) -> Result<String> {
+    if item.id.starts_with("enc-") && !item.file.contains(['/', '\\', '?', '#']) {
+        Ok(format!("https://quranenc.com/downloads/csv/{}", item.file))
+    } else if let Some(key) = item.id.strip_prefix("qc-") {
+        Ok(format!("{QC}/{key}"))
+    } else {
+        Err("edition".into())
+    }
+}
+
+/// Applique les mêmes limites et contrôles pour l'aperçu et l'installation.
+async fn checked_download(
+    item: &Item,
+    url: String,
+    progress: Option<&Channel<usize>>,
+) -> Result<(Vec<u8>, String)> {
+    let bytes = get(&url, item.size.min(64 * 1024 * 1024), |n| {
+        if let Some(channel) = progress {
+            let _ = channel.send(n);
+        }
+    })
+    .await?;
+    let sha = hash(&bytes);
+    if bytes.len() != item.size || (!item.sha256.is_empty() && item.sha256 != sha) {
+        return Err("integrity".into());
+    }
+    Ok((bytes, sha))
+}
+
+/// Lit en mémoire une édition distante sans créer de fichier ni changer l'inventaire.
+#[tauri::command]
+pub async fn resource_preview(app: tauri::AppHandle, id: String) -> Result<Value> {
+    if !valid(&id) {
+        return Err("id".into());
+    }
+    let provider = if id.starts_with("enc-") { "enc" } else { "qc" };
+    let item = catalog_item(&root(&app)?, provider, &id)?;
+    let (bytes, _) = checked_download(&item, edition_url(&item)?, None).await?;
+    Ok(json!({"version":item.version,"verses":verses(&item,&bytes)?}))
+}
+
 /// Installe depuis le catalogue de confiance. La copie précédente reste active jusqu'à validation complète.
 #[tauri::command]
 pub async fn resource_install(
@@ -726,12 +864,7 @@ pub async fn resource_install(
     } else {
         "qc"
     };
-    let lookup = |source: &str| -> Option<Item> {
-        let catalog: Catalog =
-            serde_json::from_slice(&fs::read(base.join(format!("{source}.json"))).ok()?).ok()?;
-        catalog.items.into_iter().find(|i| i.id == id)
-    };
-    let mut item = lookup(provider).ok_or("unknown")?;
+    let mut item = catalog_item(&base, provider, &id)?;
     let previous = active(&base, &id).ok();
     // Une mise à jour inachevée ne doit pas rendre le dernier pack valide inutilisable hors ligne.
     if pack && !force {
@@ -760,10 +893,8 @@ pub async fn resource_install(
             return Err("pack".into());
         }
         format!("{id}-{}.zip", item.version)
-    } else if provider == "enc" {
-        format!("https://quranenc.com/downloads/csv/{}", item.file)
     } else {
-        format!("{QC}/{}", &id[3..])
+        edition_url(&item)?
     };
     let folder = base.join(&id);
     let cached = pack
@@ -776,21 +907,7 @@ pub async fn resource_install(
         }
     }
     if !cached {
-        let download = |url: String| {
-            let item = &item;
-            let progress = &progress;
-            async move {
-                let bytes = get(&url, item.size.min(64 * 1024 * 1024), |n| {
-                    let _ = progress.send(n);
-                })
-                .await?;
-                let sha = hash(&bytes);
-                if bytes.len() != item.size || (!item.sha256.is_empty() && item.sha256 != sha) {
-                    return Err("integrity".into());
-                }
-                Ok((bytes, sha))
-            }
-        };
+        let download = |url: String| checked_download(&item, url, Some(&progress));
         let (bytes, sha) = if pack {
             with_mirror(|base| download(format!("{base}/{file}"))).await?
         } else {
@@ -901,6 +1018,30 @@ mod tests {
         assert!(!pages_unchanged(path, &receipt));
     }
 
+    /// Vérifie les marqueurs relevés dans les deux catalogues et les références à conserver.
+    #[test]
+    fn edition_numbering() {
+        for (id, aya, raw, expected) in [
+            ("enc-french_montada", 5, "5. Nous[5]", "Nous[5]"),
+            ("enc-gujarati_omari", 12, "૧૨. શબ્દ", "શબ્દ"),
+            ("enc-indonesian_sabiq", 1, "1.Dengan", "Dengan"),
+            ("qc-es-garcia-tanzil", 88, "88, Coman", "Coman"),
+            ("enc-turkish_shaban", 93, "92-93: Rabbine", "Rabbine"),
+            ("enc-tamil_baqavi", 38, "37, 38. உரை", "உரை"),
+            ("enc-uyghur_saleh", 161, "سۆز(160ـ161).", "سۆز."),
+            ("enc-uyghur_saleh", 29, "سۆز(30 ـ 29).", "سۆز."),
+            ("enc-uyghur_saleh", 2, "(2)(سۆز)", "(سۆز)"),
+            ("enc-swahili_barawani", 5, "Moto. [5]", "Moto. [5]"),
+            ("enc-other", 5, "5.12 kg", "5.12 kg"),
+            ("enc-other", 5, "6. Autre (5)", "6. Autre (5)"),
+            ("enc-other", 5, "5 jours", "5 jours"),
+        ] {
+            let mut text = raw.to_owned();
+            strip_verse_number(id, aya, &mut text);
+            assert_eq!(text, expected, "{id}");
+        }
+    }
+
     /// Vérifie une vraie édition en local lorsque le fichier d'audit est fourni.
     #[test]
     fn original_csv() {
@@ -918,11 +1059,51 @@ mod tests {
             let raw = fs::read(path).unwrap();
             assert_eq!(raw.len(), row.size);
             let parsed = verses(&row, &raw).unwrap();
+            let mut reader = csv::ReaderBuilder::new()
+                .has_headers(false)
+                .from_reader(raw.as_slice());
+            let changes = reader
+                .records()
+                .skip(2)
+                .zip(&parsed)
+                .filter(|(r, v)| r.as_ref().unwrap()[3] != v.translation)
+                .count();
+            if changes > 0 {
+                println!("{}: {}", row.id, changes);
+            }
+            assert!(parsed.iter().all(|v| !v.translation.trim().is_empty()));
             if row.id == "enc-english_saheeh" {
                 assert!(parsed[0].translation.contains("Allāh,[2]"));
                 assert!(parsed[0].footnotes.contains("[3]"));
             }
             assert!(verses(&row, &raw[..raw.len() / 2]).is_err());
+        }
+    }
+
+    /// Contrôle les fichiers JSON du catalogue Quran Caption lorsqu'ils sont disponibles localement.
+    #[test]
+    fn original_json() {
+        let Some(dir) = std::env::var_os("QC_RESOURCE_FIXTURES") else {
+            return;
+        };
+        let dir = PathBuf::from(dir);
+        if !dir.join("qc.json").exists() {
+            return;
+        }
+        let catalog = serde_json::from_slice(&fs::read(dir.join("qc.json")).unwrap()).unwrap();
+        for row in editions("qc", catalog).unwrap() {
+            let raw = fs::read(dir.join(format!("{}.qc", &row.id[3..]))).unwrap();
+            assert_eq!(hash(&raw), row.sha256);
+            let parsed = verses(&row, &raw).unwrap();
+            assert!(parsed.iter().all(|v| !v.translation.trim().is_empty()));
+            if row.id == "qc-es-garcia-tanzil" {
+                assert!(parsed
+                    .iter()
+                    .find(|v| v.sura == 5 && v.aya == 88)
+                    .unwrap()
+                    .translation
+                    .starts_with("Coman"));
+            }
         }
     }
 

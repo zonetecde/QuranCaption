@@ -24,7 +24,7 @@ export type BatchAnalyticsStage =
 	| 'youtube_chapters_export'
 	| 'subtitle_json_export';
 
-export type AnalyticsEditionSource = 'quranenc' | 'quran_caption' | 'manual_txt' | 'custom';
+export type AnalyticsEditionSource = 'quranenc' | 'quran_caption' | 'custom';
 
 export type BatchStageTerminalCounts = {
 	total: number;
@@ -153,7 +153,6 @@ function normalizeAnalyticsModel(value: unknown): string {
  */
 function classifyAnalyticsEdition(value: string): AnalyticsEditionSource {
 	const editionKey = value.trim().toLowerCase();
-	if (editionKey.startsWith('txt-manual-')) return 'manual_txt';
 	if (/^qc-[a-z0-9_-]+$/.test(editionKey)) return 'quran_caption';
 	if (/^enc-[a-z0-9_-]+$/.test(editionKey)) return 'quranenc';
 	return 'custom';

@@ -2,6 +2,11 @@ import {
 	translationCatalog,
 	editionText
 } from '$lib/services/translations/translationCatalog.svelte';
+import {
+	alignTranslationNotes,
+	syncTranslationNotes
+} from '$lib/services/translations/translationNotes';
+import type { EditionNotes } from '$lib/services/translations/footnotes';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { isTimedSubtitle, SpeechClip } from '../timeline/clips/SpeechClip.svelte';
 import {
@@ -35,9 +40,48 @@ import { projectTask } from '$lib/services/providers/projectTask';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import type { StylesData } from '../styles/StylesData.svelte';
 
+/**
+ * @param {Edition} edition Source de la piste.
+ * @param {string} text Texte de référence.
+ * @param {boolean} full Verset entier.
+ * @returns {VerseTranslation} Les fragments personnels attendent une sélection explicite.
+ */
+function initialVerse(edition: Edition, text: string, full: boolean) {
+	if (!text && edition.personal) {
+		const manual = new VerseTranslation('', 'to translate');
+		manual.isBruteForce = true;
+
+		return manual;
+	}
+	if (edition.personal && !full) {
+		return new VerseTranslation('', 'to review');
+	}
+	return new VerseTranslation(text, full ? 'completed by default' : 'to review');
+}
+
 export class ProjectTranslation extends SerializableBase {
 	#source?: ProjectTranslation;
 	#chapters = new WeakMap<typeof fetchSurah, Map<string, Map<number, string>>>();
+
+	/**
+	 * @param {Project} project Projet propriétaire.
+	 * @param {ReadonlyMap<object,ReadonlyMap<PropertyKey,unknown>>} changes Écritures de la commande.
+	 * @returns {void} Suit le résultat final du découpage, propagation comprise.
+	 */
+	alignNotes(project: Project, changes: ReadonlyMap<object, ReadonlyMap<PropertyKey, unknown>>) {
+		if (!this.addedTranslationEditions.some((e) => e.includeNotes)) return;
+		for (const [target, fields] of changes) {
+			if (
+				(target instanceof VerseTranslation &&
+					(fields.has('text') || fields.has('manuallyEdited') || fields.has('status'))) ||
+				(target instanceof SubtitleClip &&
+					(fields.has('startTime') || fields.has('endTime') || fields.has('translations')))
+			) {
+				alignTranslationNotes(project, changes);
+				return;
+			}
+		}
+	}
 
 	private TEXT_NO_TRANSLATION_AVAILABLE = 'No translation found';
 
@@ -55,8 +99,22 @@ export class ProjectTranslation extends SerializableBase {
 		this.versesTranslations = $state({});
 	}
 
+	/** @param {Project} project Document courant. @returns {string[]} Références distinctes dans l'ordre de lecture. */
+	projectRefs(project: Project) {
+		const refs = new Set<string>();
+		for (const clip of project.content.timeline.getSubtitleTrack().clips) {
+			if (clip instanceof SubtitleClip) refs.add(clip.getVerseKey());
+			else if (clip instanceof SpeechClip)
+				for (const part of clip.parts)
+					if (part.type === 'quran') refs.add(part.reference.surah + ':' + part.reference.verse);
+		}
+		return [...refs];
+	}
 	getVerseTranslation(edition: Edition, verseKey: string): string {
-		return this.versesTranslations[edition.name]?.[verseKey] || this.TEXT_NO_TRANSLATION_AVAILABLE;
+		return (
+			this.versesTranslations[edition.name]?.[verseKey] ||
+			(edition.personal ? '' : this.TEXT_NO_TRANSLATION_AVAILABLE)
+		);
 	}
 
 	/**
@@ -76,9 +134,17 @@ export class ProjectTranslation extends SerializableBase {
 		options: RequestOptions = {}
 	): Promise<string> {
 		checkRequest(options);
+		if (edition.personal === 'blank' || edition.personal === 'project')
+			return this.versesTranslations[edition.name]?.[surah + ':' + verse] ?? '';
 		let cache = this.#chapters.get(provider);
 		if (!cache) this.#chapters.set(provider, (cache = new Map()));
-		const key = JSON.stringify([edition.key, edition.name, edition.version, surah]);
+		const key = JSON.stringify([
+			edition.key,
+			edition.name,
+			edition.version,
+			edition.includeNotes,
+			surah
+		]);
 		let chapter = cache.get(key);
 		if (!chapter) {
 			const verses = await request(provider, { edition, surah }, options);
@@ -181,7 +247,9 @@ export class ProjectTranslation extends SerializableBase {
 		editions: Edition[],
 		texts: Record<string, Record<string, string>>,
 		replaceExisting = false,
-		headless = false
+		headless = false,
+		signal?: AbortSignal,
+		notes?: Record<string, EditionNotes>
 	): Promise<Edition[]> {
 		const { timeline } = project.content;
 		if (
@@ -193,7 +261,7 @@ export class ProjectTranslation extends SerializableBase {
 		const isCurrent = projectTask(project, headless);
 		const prepared: { edition: Edition; styles?: StylesData }[] = [];
 		for (const edition of editions) {
-			if (timeline.translations[edition.name]?.locked) continue;
+			if (timeline.translations[edition.name]?.locked) return [];
 			if (!replaceExisting && this.addedTranslationEditions.some((e) => e.name === edition.name))
 				continue;
 			if (!isCurrent()) return [];
@@ -205,6 +273,7 @@ export class ProjectTranslation extends SerializableBase {
 		if (
 			!isCurrent() ||
 			timeline.getSubtitleTrack().locked ||
+			signal?.aborted ||
 			prepared.some(({ edition }) => timeline.translations[edition.name]?.locked)
 		)
 			return [];
@@ -212,6 +281,7 @@ export class ProjectTranslation extends SerializableBase {
 			for (const { edition, styles } of prepared) {
 				if (styles) project.content.videoStyle.styles.push(styles);
 				this.applyEdition(project, edition, texts[edition.name]);
+				if (notes) syncTranslationNotes(project, edition.name, notes[edition.name] ?? {});
 			}
 			return prepared.map(({ edition }) => edition);
 		});
@@ -271,7 +341,8 @@ export class ProjectTranslation extends SerializableBase {
 			// Récupère la traduction à partir du dictionnaire de traductions téléchargées
 			const verseKey = subtitle.getVerseKey();
 			const translationText =
-				downloadedTranslations[verseKey] || this.TEXT_NO_TRANSLATION_AVAILABLE;
+				downloadedTranslations[verseKey] ||
+				(edition.personal ? '' : this.TEXT_NO_TRANSLATION_AVAILABLE);
 
 			if (!this.versesTranslations[edition.name]) {
 				this.versesTranslations[edition.name] = {};
@@ -280,9 +351,10 @@ export class ProjectTranslation extends SerializableBase {
 			this.versesTranslations[edition.name][verseKey] = translationText;
 
 			// Ajoute la traduction à l'objet de traduction du clip
-			subtitle.translations[edition.name] = new VerseTranslation(
+			subtitle.translations[edition.name] = initialVerse(
+				edition,
 				translationText,
-				subtitle.isFullVerse ? 'completed by default' : 'to review'
+				subtitle.isFullVerse
 			);
 		}
 
@@ -329,6 +401,11 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	getPredefinedSubtitleTranslation(edition: Edition, type: string): PredefinedSubtitleTranslation {
+		if (edition.personal) {
+			const manual = new PredefinedSubtitleTranslation('');
+			manual.status = 'to translate';
+			return manual;
+		}
 		const lang = translationCatalog.getTranslationMetadata(edition.language);
 		if (!lang) {
 			return new PredefinedSubtitleTranslation('');
@@ -360,7 +437,7 @@ export class ProjectTranslation extends SerializableBase {
 	 * @param {string} language Nom de la langue affichée.
 	 * @returns {string} Clé compatible avec les traductions et les styles vidéo.
 	 */
-	private getLanguageKey(language: string): string {
+	getLanguageKey(language: string): string {
 		return `language-${language
 			.normalize('NFKD')
 			.replace(/\p{M}/gu, '')
@@ -374,11 +451,35 @@ export class ProjectTranslation extends SerializableBase {
 	 * @param {readonly SpeechPart[]} sourceText Portions du sous-titre.
 	 * @returns {SpeechTranslation} Traduction structurée prête à être éditée.
 	 */
-	createTranslationForText(sourceText: readonly SpeechPart[]): SpeechTranslation {
-		return new SpeechTranslation(
+	createTranslationForText(
+		sourceText: readonly SpeechPart[],
+		edition?: Edition
+	): SpeechTranslation {
+		const result = new SpeechTranslation(
 			sourceText,
 			isCompleteQuranOnlySubtitle(sourceText) ? 'completed by default' : 'to translate'
 		);
+		if (
+			edition?.quranEdition?.personal === 'blank' ||
+			edition?.quranEdition?.personal === 'project'
+		) {
+			for (const part of sourceText)
+				if (
+					part.type === 'quran' &&
+					!this.versesTranslations[edition.name]?.[
+						part.reference.surah + ':' + part.reference.verse
+					]
+				) {
+					result.status = 'to translate';
+					result.quranPart(part.id).selection = {
+						startUnitIndex: 0,
+						endUnitIndex: 0,
+						isBruteForce: true,
+						manualText: ''
+					};
+				}
+		}
+		return result;
 	}
 
 	/**
@@ -392,7 +493,7 @@ export class ProjectTranslation extends SerializableBase {
 		return Object.fromEntries(
 			this.addedTranslationEditions.map((language) => [
 				language.name,
-				this.createTranslationForText(sourceText)
+				this.createTranslationForText(sourceText, language)
 			])
 		);
 	}
@@ -411,7 +512,8 @@ export class ProjectTranslation extends SerializableBase {
 		language: string,
 		quranEdition: Edition,
 		options: RequestOptions = {},
-		reset = false
+		reset = false,
+		staged?: { texts: Record<string, string>; commit: (() => void)[] }
 	): Promise<Edition | null> {
 		if (project.content.projectTranslation !== this || project.kind !== 'speech') return null;
 		const { timeline } = project.content;
@@ -423,7 +525,8 @@ export class ProjectTranslation extends SerializableBase {
 		if (quranEdition.provider) {
 			const source = await editionText(quranEdition);
 			const current = translationCatalog.getEdition(quranEdition.key);
-			if (current?.version === source.version) quranEdition = current;
+			if (current?.version === source.version)
+				quranEdition = { ...current, includeNotes: quranEdition.includeNotes };
 			checkRequest(options);
 			if (!valid()) return null;
 		}
@@ -446,11 +549,13 @@ export class ProjectTranslation extends SerializableBase {
 		const clips = getSpeechTrack(project).clips.filter(
 			(clip): clip is SpeechClip => clip.type === 'Subtitle'
 		);
-		const downloaded: Record<string, string> = {};
+		const downloaded: Record<string, string> = staged?.texts ?? {};
+		if (reset && quranEdition.personal === 'project')
+			Object.assign(downloaded, this.versesTranslations[name]);
 		for (const part of clips.flatMap((clip) => clip.parts)) {
 			if (part.type !== 'quran') continue;
 			const reference = part.reference;
-			if (downloaded[reference.surah + ':' + reference.verse]) continue;
+			if (staged || downloaded[reference.surah + ':' + reference.verse]) continue;
 			if (!valid()) return null;
 			checkRequest(options);
 			const { surah, verse } = reference;
@@ -470,16 +575,71 @@ export class ProjectTranslation extends SerializableBase {
 		checkRequest(options);
 		if (!valid() || timeline.getSubtitleTrack().locked || timeline.translations[name]?.locked)
 			return null;
-		return history.track(reset ? 'reset translation language' : 'add translation language', () => {
+		/** @returns {void} Publication synchrone des ressources préparées. */
+		const commit = () => {
 			this.versesTranslations[name] = { ...this.versesTranslations[name], ...downloaded };
 			for (const subtitle of clips)
-				subtitle.translations[name] = this.createTranslationForText(subtitle.parts);
+				subtitle.translations[name] = this.createTranslationForText(subtitle.parts, edition);
 			if (!existing) this.addedTranslationEditions.push({ ...edition });
 			else existing.quranEdition = { ...quranEdition };
 			project.content.videoStyle.styles.push(...styles);
 			this.updateProjectPercentage(project, edition);
-			return this.getEditionFromName(name);
+		};
+		if (staged) {
+			staged.commit.push(commit);
+			return edition;
+		}
+		history.track(reset ? 'reset translation language' : 'add translation language', commit);
+		return this.getEditionFromName(name);
+	}
+
+	/**
+	 * @param {Project} project Montage de discours.
+	 * @param {Edition[]} editions Une édition par langue.
+	 * @param {Record<string,Record<string,string>>} texts Références personnelles.
+	 * @param {AbortSignal} signal Fermeture du catalogue.
+	 * @returns {Promise<Edition[]>} Langues ajoutées dans une seule commande.
+	 */
+	async addLanguages(
+		project: Project,
+		editions: Edition[],
+		texts: Record<string, Record<string, string>>,
+		signal: AbortSignal,
+		notes?: Record<string, EditionNotes>
+	) {
+		const valid = projectTask(project);
+		const commit: (() => void)[] = [];
+		const names = new Set<string>();
+		for (const e of editions) {
+			if (!valid() || signal.aborted || names.has(e.language)) return [];
+			names.add(e.language);
+			const added = await this.addLanguage(
+				project,
+				e.language,
+				e,
+				{ signal, isCurrent: valid },
+				false,
+				{ texts: texts[e.name] ?? {}, commit }
+			);
+			if (!added) return [];
+		}
+		if (
+			!valid() ||
+			signal.aborted ||
+			commit.length !== editions.length ||
+			project.content.timeline.getSubtitleTrack().locked ||
+			editions.some(
+				(e) => project.content.timeline.translations[this.getLanguageKey(e.language)]?.locked
+			)
+		)
+			return [];
+		getProjectSession(project).history.track('add translation languages', () => {
+			for (const apply of commit) apply();
+			if (notes)
+				for (const e of editions)
+					syncTranslationNotes(project, this.getLanguageKey(e.language), notes[e.name] ?? {});
 		});
+		return editions;
 	}
 
 	/**
@@ -510,7 +670,7 @@ export class ProjectTranslation extends SerializableBase {
 		let missing = false;
 		for (const edition of editions) {
 			const source = edition.quranEdition;
-			if (!source) continue;
+			if (!source || source.personal === 'blank' || source.personal === 'project') continue;
 			const references = new Map<string, { surah: number; verse: number }>();
 			for (const clip of clips) {
 				const translation = clip.translations[edition.name];
@@ -671,6 +831,7 @@ export class ProjectTranslation extends SerializableBase {
 		)
 			return;
 		getProjectSession(project).history.track('remove translation', () => {
+			syncTranslationNotes(project, edition.name, {});
 			delete timeline.translations[edition.name];
 			project.content.overlayLayerOrder = project.content.overlayLayerOrder.filter(
 				(id) => id !== edition.name
@@ -704,7 +865,7 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	/**
-	 * Réutilise les textes enregistrés (y compris les imports TXT hors ligne) et le cache du fournisseur.
+	 * Réutilise les textes enregistrés (y compris les imports JSON hors ligne) et le cache du fournisseur.
 	 * @returns {ProjectTranslation} Brouillon dont seules les traductions validées seront intégrées.
 	 */
 	prepareClipTranslations(): ProjectTranslation {
@@ -744,9 +905,10 @@ export class ProjectTranslation extends SerializableBase {
 				// Ajoute la traduction à l'objet translations
 				this.versesTranslations[translationEdition.name][surah + ':' + verse] = translation;
 
-				translations[translationEdition.name] = new VerseTranslation(
+				translations[translationEdition.name] = initialVerse(
+					translationEdition,
 					translation,
-					isFullVerse ? 'completed by default' : 'to review'
+					isFullVerse
 				);
 			}
 		}

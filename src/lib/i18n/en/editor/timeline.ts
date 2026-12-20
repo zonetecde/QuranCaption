@@ -74,6 +74,7 @@ export default {
 		link: 'Link media',
 		unlink: 'Unlink media',
 		bindSubtitles: 'Bind subtitles',
+		unbindFootnotes: 'Unbind translation footnotes',
 		unbindSubtitles: 'Unbind all subtitles',
 		duplicate: 'Duplicate at playhead',
 		marker: 'Marker',

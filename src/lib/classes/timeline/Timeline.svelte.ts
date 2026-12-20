@@ -171,7 +171,8 @@ export class Timeline extends SerializableBase {
 	 */
 	getCustomClipTrack(requireUnique = false): CustomTextTrack | undefined {
 		const tracks = this.tracks.filter(
-			(track) => track.type === TrackType.CustomClip && !track.freeSubtitle
+			(track) =>
+				track.type === TrackType.CustomClip && !track.freeSubtitle && !track.footnoteEdition
 		) as CustomTextTrack[];
 		return requireUnique && tracks.length ? selectTrack(tracks, TrackType.CustomClip) : tracks[0];
 	}

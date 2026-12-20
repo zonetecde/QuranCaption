@@ -20,9 +20,9 @@ export default {
 		'Yakin ingin mengatur ulang semua gaya sebaris? Semua pemformatan teks khusus akan dihapus.',
 	aiTrimmedSegments: 'AI memangkas {count} segmen terjemahan.',
 	resetAllStylesConfirm: 'Yakin ingin mengembalikan semua gaya ke pengaturan bawaan?',
-	txtImportSuccess: 'Terjemahan TXT berhasil diimpor ({count} ayat dari surah {surah}).',
+
 	failedToAddTranslations: 'Gagal menambahkan terjemahan ke proyek',
-	failedToImportTxt: 'Gagal mengimpor terjemahan dari berkas TXT.',
+
 	addTranslation: 'Tambah terjemahan',
 	searchLanguagesOrAuthors: 'Cari bahasa atau author...',
 	surahAndVerse: 'Surah {surah}, ayat {verse}',

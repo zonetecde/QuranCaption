@@ -93,6 +93,7 @@ export function importCustomStyleClips(
 		let track = timeline.tracks.find(
 			(t) =>
 				t instanceof CustomTextTrack &&
+				!t.footnoteEdition &&
 				!t.freeSubtitle &&
 				!t.locked &&
 				!t.clips.some((c) => clip.startTime < c.endTime && clip.endTime > c.startTime)

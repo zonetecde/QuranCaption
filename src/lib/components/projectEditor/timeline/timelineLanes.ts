@@ -171,8 +171,12 @@ export function timelineLanes(
 				flags: timeline.translations[name] ?? {}
 			});
 	}
+	for (const track of tracks)
+		if (track.footnoteEdition && track.clips.length)
+			append(track, get(LL).settings.resources.notes());
 	let number = 0;
 	for (const track of tracks.filter((t) => t.type === TrackType.CustomClip)) {
+		if (track.footnoteEdition) continue;
 		if (track.freeSubtitle) append(track, labels.freeText() + ' ' + ++number);
 		else if (overlays || track.clips.length) append(track, track.getName());
 	}

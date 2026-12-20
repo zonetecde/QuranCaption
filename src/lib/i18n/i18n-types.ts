@@ -398,6 +398,10 @@ type RootTranslation = {
 			 */
 			bindSubtitles: string;
 			/**
+			 * U​n​b​i​n​d​ ​t​r​a​n​s​l​a​t​i​o​n​ ​f​o​o​t​n​o​t​e​s
+			 */
+			unbindFootnotes: string;
+			/**
 			 * U​n​b​i​n​d​ ​a​l​l​ ​s​u​b​t​i​t​l​e​s
 			 */
 			unbindSubtitles: string;
@@ -569,6 +573,14 @@ type RootTranslation = {
 			 * G​l​o​b​a​l
 			 */
 			global: string;
+			/**
+			 * E​n​t​i​r​e​ ​t​r​a​c​k
+			 */
+			wholeTrack: string;
+			/**
+			 * S​e​l​e​c​t​e​d​ ​c​l​i​p
+			 */
+			selectedTextClip: string;
 			/**
 			 * S​e​l​e​c​t​e​d​ ​C​l​i​p​s​ ​(​{​c​o​u​n​t​}​)
 			 * @param {number} count
@@ -2322,42 +2334,6 @@ type RootTranslation = {
 		 * @param {number} count
 		 */
 		translationsSelected: RequiredParams<'count'>;
-		/**
-		 * I​m​p​o​r​t​ ​f​r​o​m​ ​T​X​T
-		 */
-		importFromTxt: string;
-		/**
-		 * L​o​a​d​ ​c​u​s​t​o​m​ ​t​r​a​n​s​l​a​t​i​o​n
-		 */
-		loadCustomTranslation: string;
-		/**
-		 * I​m​p​o​r​t​i​n​g​ ​T​X​T​.​.​.
-		 */
-		importingTxt: string;
-		/**
-		 * B​r​o​w​s​e​ ​a​n​d​ ​i​m​p​o​r​t​ ​T​X​T
-		 */
-		browseAndImportTxt: string;
-		/**
-		 * F​o​r​m​a​t​ ​e​x​p​e​c​t​e​d
-		 */
-		formatExpected: string;
-		/**
-		 * E​a​c​h​ ​l​i​n​e​ ​s​h​o​u​l​d​ ​f​o​l​l​o​w​ ​t​h​e​ ​f​o​r​m​a​t​:
-		 */
-		txtFormatDescription: string;
-		/**
-		 * 1​|​1​|​I​n​ ​t​h​e​ ​n​a​m​e​ ​o​f​ ​A​l​l​a​h​,​ ​t​h​e​ ​E​n​t​i​r​e​l​y​ ​M​e​r​c​i​f​u​l​,​ ​t​h​e​ ​E​s​p​e​c​i​a​l​l​y​ ​M​e​r​c​i​f​u​l​.
-		 */
-		txtSampleLine1: string;
-		/**
-		 * 1​|​2​|​[​A​l​l​]​ ​p​r​a​i​s​e​ ​i​s​ ​[​d​u​e​]​ ​t​o​ ​A​l​l​a​h​,​ ​L​o​r​d​ ​o​f​ ​t​h​e​ ​w​o​r​l​d​s
-		 */
-		txtSampleLine2: string;
-		/**
-		 * 1​|​3​|​T​h​e​ ​E​n​t​i​r​e​l​y​ ​M​e​r​c​i​f​u​l​,​ ​t​h​e​ ​E​s​p​e​c​i​a​l​l​y​ ​M​e​r​c​i​f​u​l
-		 */
-		txtSampleLine3: string;
 		/**
 		 * {​c​o​u​n​t​}​ ​a​v​a​i​l​a​b​l​e
 		 * @param {unknown} count
@@ -10899,6 +10875,284 @@ type RootTranslation = {
 		};
 	};
 	translations: {
+		catalog: {
+			/**
+			 * L​i​b​r​a​r​y
+			 */
+			library: string;
+			/**
+			 * A​l​l​ ​e​d​i​t​i​o​n​s
+			 */
+			all: string;
+			/**
+			 * R​e​c​e​n​t
+			 */
+			recent: string;
+			/**
+			 * I​n​s​t​a​l​l​e​d
+			 */
+			installed: string;
+			/**
+			 * M​y​ ​e​d​i​t​i​o​n​s
+			 */
+			mine: string;
+			/**
+			 * L​a​n​g​u​a​g​e​s
+			 */
+			languages: string;
+			/**
+			 * A​l​l​ ​l​a​n​g​u​a​g​e​s
+			 */
+			every: string;
+			/**
+			 * O​t​h​e​r​ ​l​a​n​g​u​a​g​e​s
+			 */
+			other: string;
+			/**
+			 * B​l​a​n​k​ ​t​r​a​n​s​l​a​t​i​o​n
+			 */
+			blank: string;
+			/**
+			 * B​l​a​n​k
+			 */
+			short: string;
+			/**
+			 * I​m​p​o​r​t​ ​J​S​O​N
+			 */
+			json: string;
+			/**
+			 * R​e​q​u​e​s​t​ ​e​d​i​t​i​o​n
+			 */
+			request: string;
+			/**
+			 * S​e​a​r​c​h​ ​l​a​n​g​u​a​g​e​s​ ​o​r​ ​a​u​t​h​o​r​s
+			 */
+			search: string;
+			/**
+			 * P​r​o​j​e​c​t​ ​p​r​e​v​i​e​w
+			 */
+			preview: string;
+			/**
+			 * E​d​i​t​i​o​n​ ​d​e​t​a​i​l​s
+			 */
+			more: string;
+			/**
+			 * A​d​d​e​d
+			 */
+			added: string;
+			/**
+			 * I​n​s​t​a​l​l
+			 */
+			install: string;
+			/**
+			 * I​n​s​t​a​l​l​ ​&​ ​a​d​d
+			 */
+			both: string;
+			/**
+			 * S​e​l​e​c​t​ ​o​n​e​ ​o​r​ ​m​o​r​e​ ​e​d​i​t​i​o​n​s
+			 */
+			choose: string;
+			/**
+			 * S​e​l​e​c​t​e​d
+			 */
+			selected: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​e​d​i​t​i​o​n​s
+			 */
+			none: string;
+			/**
+			 * N​o​ ​Q​u​r​a​n​ ​v​e​r​s​e​s​ ​i​n​ ​t​h​i​s​ ​p​r​o​j​e​c​t
+			 */
+			emptyProject: string;
+			/**
+			 * M​a​n​u​a​l​ ​e​n​t​r​y
+			 */
+			manual: string;
+			/**
+			 * M​y​ ​t​r​a​n​s​l​a​t​i​o​n
+			 */
+			own: string;
+			/**
+			 * W​r​i​t​e​ ​y​o​u​r​ ​o​w​n​ ​t​r​a​n​s​l​a​t​i​o​n
+			 */
+			write: string;
+			/**
+			 * E​a​c​h​ ​s​u​b​t​i​t​l​e​ ​s​t​a​r​t​s​ ​e​m​p​t​y​ ​i​n​ ​m​a​n​u​a​l​ ​e​d​i​t​i​n​g​ ​m​o​d​e​.​ ​N​o​ ​w​o​r​d​s​ ​a​r​e​ ​p​r​e​s​e​l​e​c​t​e​d​.
+			 */
+			hint: string;
+			/**
+			 * L​a​n​g​u​a​g​e
+			 */
+			language: string;
+			/**
+			 * E​d​i​t​i​o​n​ ​n​a​m​e
+			 */
+			name: string;
+			/**
+			 * O​p​t​i​o​n​a​l
+			 */
+			optional: string;
+			/**
+			 * T​h​i​s​ ​p​r​o​j​e​c​t
+			 */
+			project: string;
+			/**
+			 * F​u​l​l​ ​e​d​i​t​i​o​n
+			 */
+			full: string;
+			/**
+			 * O​n​l​y​ ​t​h​e​ ​v​e​r​s​e​s​ ​i​n​ ​t​h​i​s​ ​p​r​o​j​e​c​t​ ​a​r​e​ ​n​e​e​d​e​d​.​ ​E​x​t​r​a​ ​v​e​r​s​e​s​ ​a​r​e​ ​i​g​n​o​r​e​d​.
+			 */
+			projectHelp: string;
+			/**
+			 * 1​1​4​ ​s​u​r​a​h​s​ ​·​ ​6​,​2​3​6​ ​v​e​r​s​e​s​.​ ​I​n​s​t​a​l​l​ ​l​o​c​a​l​l​y​ ​f​o​r​ ​r​e​u​s​e​ ​a​c​r​o​s​s​ ​p​r​o​j​e​c​t​s​.
+			 */
+			fullHelp: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​J​S​O​N​ ​f​i​l​e
+			 */
+			pick: string;
+			/**
+			 * o​r​ ​d​r​o​p​ ​i​t​ ​h​e​r​e
+			 */
+			drop: string;
+			/**
+			 * D​o​w​n​l​o​a​d​ ​t​e​m​p​l​a​t​e
+			 */
+			template: string;
+			/**
+			 * M​a​t​c​h​e​d​ ​v​e​r​s​e​s
+			 */
+			matched: string;
+			/**
+			 * I​g​n​o​r​e​d
+			 */
+			extra: string;
+			/**
+			 * M​i​s​s​i​n​g​ ​v​e​r​s​e​s
+			 */
+			missing: string;
+			/**
+			 * L​e​a​v​e​ ​m​i​s​s​i​n​g​ ​v​e​r​s​e​s​ ​e​m​p​t​y​ ​f​o​r​ ​m​a​n​u​a​l​ ​e​n​t​r​y
+			 */
+			agree: string;
+			/**
+			 * E​x​p​e​c​t​e​d​ ​a​ ​U​T​F​-​8​ ​J​S​O​N​ ​a​r​r​a​y
+			 */
+			format: string;
+			/**
+			 * E​x​p​e​c​t​e​d​ ​e​x​a​c​t​l​y​ ​s​u​r​a​h​,​ ​v​e​r​s​e​,​ ​t​e​x​t​ ​a​t​ ​e​n​t​r​y
+			 */
+			entry: string;
+			/**
+			 * I​n​v​a​l​i​d​ ​v​e​r​s​e​ ​a​t​ ​e​n​t​r​y
+			 */
+			reference: string;
+			/**
+			 * D​u​p​l​i​c​a​t​e​ ​v​e​r​s​e​ ​a​t​ ​e​n​t​r​y
+			 */
+			duplicate: string;
+			/**
+			 * E​m​p​t​y​ ​o​r​ ​i​n​v​a​l​i​d​ ​t​e​x​t​ ​a​t​ ​e​n​t​r​y
+			 */
+			empty: string;
+			/**
+			 * E​d​i​t​i​o​n​ ​n​a​m​e​ ​o​r​ ​t​r​a​n​s​l​a​t​o​r
+			 */
+			translator: string;
+			/**
+			 * D​i​g​i​t​a​l​ ​s​o​u​r​c​e
+			 */
+			digital: string;
+			/**
+			 * S​h​a​r​e​ ​t​e​x​t​ ​w​e​ ​c​a​n​ ​c​o​p​y​.​ ​P​D​F​s​,​ ​p​h​o​t​o​s​,​ ​s​c​r​e​e​n​s​h​o​t​s​ ​a​n​d​ ​s​c​a​n​s​ ​c​a​n​n​o​t​ ​b​e​ ​u​s​e​d​.
+			 */
+			help: string;
+			/**
+			 * L​i​n​k
+			 */
+			link: string;
+			/**
+			 * A​p​p
+			 */
+			app: string;
+			/**
+			 * F​i​l​e
+			 */
+			file: string;
+			/**
+			 * W​e​b​ ​p​a​g​e​ ​o​r​ ​d​i​r​e​c​t​ ​T​X​T​ ​/​ ​J​S​O​N​ ​l​i​n​k
+			 */
+			url: string;
+			/**
+			 * A​p​p​ ​n​a​m​e​ ​o​r​ ​l​i​n​k
+			 */
+			appName: string;
+			/**
+			 * W​h​e​r​e​ ​t​o​ ​f​i​n​d​ ​i​t
+			 */
+			details: string;
+			/**
+			 * I​ ​d​o​n​’​t​ ​h​a​v​e​ ​a​ ​s​o​u​r​c​e​.​ ​I​ ​u​n​d​e​r​s​t​a​n​d​ ​t​h​i​s​ ​e​d​i​t​i​o​n​ ​m​a​y​ ​n​o​t​ ​b​e​ ​a​d​d​e​d​.
+			 */
+			without: string;
+			/**
+			 * E​m​a​i​l
+			 */
+			email: string;
+			/**
+			 * O​n​l​y​ ​u​s​e​d​ ​i​f​ ​w​e​ ​n​e​e​d​ ​m​o​r​e​ ​d​e​t​a​i​l​s​.​ ​P​u​b​l​i​c​a​t​i​o​n​ ​i​s​ ​n​o​t​ ​g​u​a​r​a​n​t​e​e​d​.
+			 */
+			privacy: string;
+			/**
+			 * S​e​n​d​ ​r​e​q​u​e​s​t
+			 */
+			send: string;
+			/**
+			 * R​e​q​u​e​s​t​ ​r​e​c​e​i​v​e​d
+			 */
+			sent: string;
+			/**
+			 * P​l​e​a​s​e​ ​c​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			failed: string;
+			/**
+			 * C​h​e​c​k​ ​y​o​u​r​ ​i​n​f​o​r​m​a​t​i​o​n​ ​a​n​d​ ​s​o​u​r​c​e​ ​f​i​l​e​.
+			 */
+			invalid: string;
+			/**
+			 * T​o​o​ ​m​a​n​y​ ​r​e​q​u​e​s​t​s​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
+			 */
+			slow: string;
+			/**
+			 * I​n​c​l​u​d​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​f​o​o​t​n​o​t​e​s​ ​i​n​ ​t​h​e​ ​v​i​d​e​o
+			 */
+			includeNotes: string;
+			/**
+			 * N​o​ ​r​e​c​e​n​t​ ​e​d​i​t​i​o​n​s
+			 */
+			emptyRecent: string;
+			/**
+			 * N​o​ ​p​e​r​s​o​n​a​l​ ​e​d​i​t​i​o​n​s
+			 */
+			emptyMine: string;
+			/**
+			 * N​o​ ​i​n​s​t​a​l​l​e​d​ ​e​d​i​t​i​o​n​s
+			 */
+			emptyInstalled: string;
+			/**
+			 * V​e​r​s​e​s
+			 */
+			verses: string;
+			/**
+			 * B​a​c​k
+			 */
+			back: string;
+			/**
+			 * A​d​d​ ​t​r​a​n​s​l​a​t​i​o​n
+			 */
+			add: string;
+		};
 		/**
 		 * T​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​{​a​u​t​h​o​r​}​ ​i​s​ ​a​l​r​e​a​d​y​ ​a​d​d​e​d​.​ ​D​o​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​r​e​s​e​t​ ​i​t​?​ ​Y​o​u​r​ ​c​u​r​r​e​n​t​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​f​o​r​ ​t​h​i​s​ ​a​u​t​h​o​r​ ​w​i​l​l​ ​b​e​ ​c​l​e​a​r​e​d​.
 		 * @param {unknown} author
@@ -10966,19 +11220,9 @@ type RootTranslation = {
 		 */
 		resetAllStylesConfirm: string;
 		/**
-		 * T​X​T​ ​t​r​a​n​s​l​a​t​i​o​n​ ​i​m​p​o​r​t​e​d​ ​s​u​c​c​e​s​s​f​u​l​l​y​ ​(​{​c​o​u​n​t​}​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}​ ​f​r​o​m​ ​s​u​r​a​h​ ​{​s​u​r​a​h​}​)​.
-		 * @param {number} count
-		 * @param {unknown} surah
-		 */
-		txtImportSuccess: RequiredParams<'count' | 'surah'>;
-		/**
 		 * F​a​i​l​e​d​ ​t​o​ ​a​d​d​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​t​o​ ​p​r​o​j​e​c​t
 		 */
 		failedToAddTranslations: string;
-		/**
-		 * F​a​i​l​e​d​ ​t​o​ ​i​m​p​o​r​t​ ​t​r​a​n​s​l​a​t​i​o​n​ ​f​r​o​m​ ​t​x​t​.
-		 */
-		failedToImportTxt: string;
 		/**
 		 * A​d​d​ ​T​r​a​n​s​l​a​t​i​o​n
 		 */
@@ -16162,6 +16406,10 @@ export type TranslationFunctions = {
 			 */
 			bindSubtitles: () => LocalizedString;
 			/**
+			 * Unbind translation footnotes
+			 */
+			unbindFootnotes: () => LocalizedString;
+			/**
 			 * Unbind all subtitles
 			 */
 			unbindSubtitles: () => LocalizedString;
@@ -16333,6 +16581,14 @@ export type TranslationFunctions = {
 			 * Global
 			 */
 			global: () => LocalizedString;
+			/**
+			 * Entire track
+			 */
+			wholeTrack: () => LocalizedString;
+			/**
+			 * Selected clip
+			 */
+			selectedTextClip: () => LocalizedString;
 			/**
 			 * Selected Clips ({count})
 			 */
@@ -18056,42 +18312,6 @@ export type TranslationFunctions = {
 		 * {count} {{translation|translations}} selected
 		 */
 		translationsSelected: (arg: { count: number }) => LocalizedString;
-		/**
-		 * Import from TXT
-		 */
-		importFromTxt: () => LocalizedString;
-		/**
-		 * Load custom translation
-		 */
-		loadCustomTranslation: () => LocalizedString;
-		/**
-		 * Importing TXT...
-		 */
-		importingTxt: () => LocalizedString;
-		/**
-		 * Browse and import TXT
-		 */
-		browseAndImportTxt: () => LocalizedString;
-		/**
-		 * Format expected
-		 */
-		formatExpected: () => LocalizedString;
-		/**
-		 * Each line should follow the format:
-		 */
-		txtFormatDescription: () => LocalizedString;
-		/**
-		 * 1|1|In the name of Allah, the Entirely Merciful, the Especially Merciful.
-		 */
-		txtSampleLine1: () => LocalizedString;
-		/**
-		 * 1|2|[All] praise is [due] to Allah, Lord of the worlds
-		 */
-		txtSampleLine2: () => LocalizedString;
-		/**
-		 * 1|3|The Entirely Merciful, the Especially Merciful
-		 */
-		txtSampleLine3: () => LocalizedString;
 		/**
 		 * {count} available
 		 */
@@ -26509,6 +26729,284 @@ export type TranslationFunctions = {
 		};
 	};
 	translations: {
+		catalog: {
+			/**
+			 * Library
+			 */
+			library: () => LocalizedString;
+			/**
+			 * All editions
+			 */
+			all: () => LocalizedString;
+			/**
+			 * Recent
+			 */
+			recent: () => LocalizedString;
+			/**
+			 * Installed
+			 */
+			installed: () => LocalizedString;
+			/**
+			 * My editions
+			 */
+			mine: () => LocalizedString;
+			/**
+			 * Languages
+			 */
+			languages: () => LocalizedString;
+			/**
+			 * All languages
+			 */
+			every: () => LocalizedString;
+			/**
+			 * Other languages
+			 */
+			other: () => LocalizedString;
+			/**
+			 * Blank translation
+			 */
+			blank: () => LocalizedString;
+			/**
+			 * Blank
+			 */
+			short: () => LocalizedString;
+			/**
+			 * Import JSON
+			 */
+			json: () => LocalizedString;
+			/**
+			 * Request edition
+			 */
+			request: () => LocalizedString;
+			/**
+			 * Search languages or authors
+			 */
+			search: () => LocalizedString;
+			/**
+			 * Project preview
+			 */
+			preview: () => LocalizedString;
+			/**
+			 * Edition details
+			 */
+			more: () => LocalizedString;
+			/**
+			 * Added
+			 */
+			added: () => LocalizedString;
+			/**
+			 * Install
+			 */
+			install: () => LocalizedString;
+			/**
+			 * Install & add
+			 */
+			both: () => LocalizedString;
+			/**
+			 * Select one or more editions
+			 */
+			choose: () => LocalizedString;
+			/**
+			 * Selected
+			 */
+			selected: () => LocalizedString;
+			/**
+			 * No matching editions
+			 */
+			none: () => LocalizedString;
+			/**
+			 * No Quran verses in this project
+			 */
+			emptyProject: () => LocalizedString;
+			/**
+			 * Manual entry
+			 */
+			manual: () => LocalizedString;
+			/**
+			 * My translation
+			 */
+			own: () => LocalizedString;
+			/**
+			 * Write your own translation
+			 */
+			write: () => LocalizedString;
+			/**
+			 * Each subtitle starts empty in manual editing mode. No words are preselected.
+			 */
+			hint: () => LocalizedString;
+			/**
+			 * Language
+			 */
+			language: () => LocalizedString;
+			/**
+			 * Edition name
+			 */
+			name: () => LocalizedString;
+			/**
+			 * Optional
+			 */
+			optional: () => LocalizedString;
+			/**
+			 * This project
+			 */
+			project: () => LocalizedString;
+			/**
+			 * Full edition
+			 */
+			full: () => LocalizedString;
+			/**
+			 * Only the verses in this project are needed. Extra verses are ignored.
+			 */
+			projectHelp: () => LocalizedString;
+			/**
+			 * 114 surahs · 6,236 verses. Install locally for reuse across projects.
+			 */
+			fullHelp: () => LocalizedString;
+			/**
+			 * Choose a JSON file
+			 */
+			pick: () => LocalizedString;
+			/**
+			 * or drop it here
+			 */
+			drop: () => LocalizedString;
+			/**
+			 * Download template
+			 */
+			template: () => LocalizedString;
+			/**
+			 * Matched verses
+			 */
+			matched: () => LocalizedString;
+			/**
+			 * Ignored
+			 */
+			extra: () => LocalizedString;
+			/**
+			 * Missing verses
+			 */
+			missing: () => LocalizedString;
+			/**
+			 * Leave missing verses empty for manual entry
+			 */
+			agree: () => LocalizedString;
+			/**
+			 * Expected a UTF-8 JSON array
+			 */
+			format: () => LocalizedString;
+			/**
+			 * Expected exactly surah, verse, text at entry
+			 */
+			entry: () => LocalizedString;
+			/**
+			 * Invalid verse at entry
+			 */
+			reference: () => LocalizedString;
+			/**
+			 * Duplicate verse at entry
+			 */
+			duplicate: () => LocalizedString;
+			/**
+			 * Empty or invalid text at entry
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Edition name or translator
+			 */
+			translator: () => LocalizedString;
+			/**
+			 * Digital source
+			 */
+			digital: () => LocalizedString;
+			/**
+			 * Share text we can copy. PDFs, photos, screenshots and scans cannot be used.
+			 */
+			help: () => LocalizedString;
+			/**
+			 * Link
+			 */
+			link: () => LocalizedString;
+			/**
+			 * App
+			 */
+			app: () => LocalizedString;
+			/**
+			 * File
+			 */
+			file: () => LocalizedString;
+			/**
+			 * Web page or direct TXT / JSON link
+			 */
+			url: () => LocalizedString;
+			/**
+			 * App name or link
+			 */
+			appName: () => LocalizedString;
+			/**
+			 * Where to find it
+			 */
+			details: () => LocalizedString;
+			/**
+			 * I don’t have a source. I understand this edition may not be added.
+			 */
+			without: () => LocalizedString;
+			/**
+			 * Email
+			 */
+			email: () => LocalizedString;
+			/**
+			 * Only used if we need more details. Publication is not guaranteed.
+			 */
+			privacy: () => LocalizedString;
+			/**
+			 * Send request
+			 */
+			send: () => LocalizedString;
+			/**
+			 * Request received
+			 */
+			sent: () => LocalizedString;
+			/**
+			 * Please check your connection and try again.
+			 */
+			failed: () => LocalizedString;
+			/**
+			 * Check your information and source file.
+			 */
+			invalid: () => LocalizedString;
+			/**
+			 * Too many requests. Try again later.
+			 */
+			slow: () => LocalizedString;
+			/**
+			 * Include translation footnotes in the video
+			 */
+			includeNotes: () => LocalizedString;
+			/**
+			 * No recent editions
+			 */
+			emptyRecent: () => LocalizedString;
+			/**
+			 * No personal editions
+			 */
+			emptyMine: () => LocalizedString;
+			/**
+			 * No installed editions
+			 */
+			emptyInstalled: () => LocalizedString;
+			/**
+			 * Verses
+			 */
+			verses: () => LocalizedString;
+			/**
+			 * Back
+			 */
+			back: () => LocalizedString;
+			/**
+			 * Add translation
+			 */
+			add: () => LocalizedString;
+		};
 		/**
 		 * The translation {author} is already added. Do you want to reset it? Your current translations for this author will be cleared.
 		 */
@@ -26570,17 +27068,9 @@ export type TranslationFunctions = {
 		 */
 		resetAllStylesConfirm: () => LocalizedString;
 		/**
-		 * TXT translation imported successfully ({count} {{verse|verses}} from surah {surah}).
-		 */
-		txtImportSuccess: (arg: { count: number; surah: unknown }) => LocalizedString;
-		/**
 		 * Failed to add translations to project
 		 */
 		failedToAddTranslations: () => LocalizedString;
-		/**
-		 * Failed to import translation from txt.
-		 */
-		failedToImportTxt: () => LocalizedString;
 		/**
 		 * Add Translation
 		 */

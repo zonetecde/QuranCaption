@@ -1083,6 +1083,9 @@ export class CustomClip extends Clip {
 }
 
 export class CustomTextClip extends CustomClip {
+	// Valeurs de piste masquées par une personnalisation locale, une par propriété.
+	inheritedStyles = $state<Style[]>([]);
+	translationNote = $state.raw<{ edition: string; source: number; original: string }>();
 	/** @returns {string} Contenu du texte personnalisé. */
 	getText(): string {
 		return String(this.category?.getStyle('text')?.value ?? '');

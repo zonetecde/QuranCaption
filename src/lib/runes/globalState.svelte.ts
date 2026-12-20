@@ -373,6 +373,8 @@ function reflectChange(project: Project, change: ProjectChange): void {
 			reviewed: false
 		});
 		history.assign(state, 'searchQuery', '');
+		history.assign(state, 'rangeFilter', '');
+		history.assign(state, 'editionFilter', '');
 		return;
 	}
 	if (change !== 'style') reconcileSelection(project, change === 'replaced');

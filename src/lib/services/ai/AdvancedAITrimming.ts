@@ -9,6 +9,8 @@ import type { Edition } from '$lib/classes/translations/Edition';
 import type { Project } from '$lib/classes/project/Project';
 import {
 	getTranslationTrimUnits,
+	sliceTranslationTrimUnits,
+	shiftTranslationAnnotations,
 	type VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
 import {
@@ -915,13 +917,45 @@ function applyAdvancedTrimValidationSuccessInternal(
 			const nextText = resultTextByIndex.get(index);
 			if (!verseTranslation || typeof nextText !== 'string') continue;
 
+			const source = success.candidate.sourceTranslation;
+			const offset = verseTranslation.startWordIndex;
+			const exact =
+				!verseTranslation.isBruteForce &&
+				verseTranslation.text ===
+					sliceTranslationTrimUnits(source, offset, verseTranslation.endWordIndex);
+			const annotations = {
+				inlineStyleRuns: verseTranslation.inlineStyleRuns,
+				wbwRanges: verseTranslation.wbwRanges
+			};
 			verseTranslation.setTextAndClearInlineStyles(nextText);
+			verseTranslation.manuallyEdited = false;
 			verseTranslation.isBruteForce = false;
+			verseTranslation.tryRecalculateTranslationIndexes(source);
+			if (
+				exact &&
+				!verseTranslation.isBruteForce &&
+				nextText ===
+					sliceTranslationTrimUnits(
+						source,
+						verseTranslation.startWordIndex,
+						verseTranslation.endWordIndex
+					)
+			) {
+				Object.assign(
+					verseTranslation,
+					shiftTranslationAnnotations(
+						annotations,
+						verseTranslation.startWordIndex - offset,
+						verseTranslation.endWordIndex - verseTranslation.startWordIndex + 1
+					)
+				);
+			}
 			appliedSegments++;
 		}
 
-		for (const verseTranslation of verseTranslations) {
-			verseTranslation?.tryRecalculateTranslationIndexes(success.candidate.sourceTranslation);
+		for (const [index, verseTranslation] of verseTranslations.entries()) {
+			if (!aiSegmentIndexes.has(index))
+				verseTranslation?.tryRecalculateTranslationIndexes(success.candidate.sourceTranslation);
 		}
 
 		const ruleReport = collectAdvancedTrimRuleErrors(

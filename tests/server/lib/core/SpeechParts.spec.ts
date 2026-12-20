@@ -95,7 +95,11 @@ describe('Speech part identity', () => {
 		verse.startWordIndex = 1;
 		const selection = speech.getOrCreateQuranSegment(id, 2);
 		selection.startUnitIndex = 1;
-		expect(selection).toMatchObject(verse.selection);
+		expect(selection).toMatchObject({
+			startUnitIndex: verse.startWordIndex,
+			endUnitIndex: verse.endWordIndex,
+			isBruteForce: verse.isBruteForce
+		});
 		expect(speech.toJSON().parts).toEqual({
 			[text.id]: { type: 'text', text: '' },
 			[quote.id]: { type: 'citation', text: '' },
@@ -104,7 +108,11 @@ describe('Speech part identity', () => {
 		expect(speech.toJSON()).not.toHaveProperty('text');
 		expect(speech.toJSON()).not.toHaveProperty('startWordIndex');
 		expect(verse.toJSON()).not.toHaveProperty('parts');
-		expect(verse.clone().selection).toEqual(verse.selection);
+		expect(verse.clone()).toMatchObject({
+			startWordIndex: 1,
+			endWordIndex: 2,
+			isBruteForce: false
+		});
 		expect(() => speech.textPart(id)).toThrow(TypeError);
 		expect(() => speech.getOrCreateQuranSegment(quote.id, 2)).toThrow(TypeError);
 	});

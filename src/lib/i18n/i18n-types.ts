@@ -1433,6 +1433,11 @@ type RootTranslation = {
 			 */
 			createHint: RequiredParams<'key'>;
 			/**
+			 * C​h​a​n​g​e​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​ ​a​n​d​ ​p​r​e​s​s​ ​{​k​e​y​}​ ​t​o​ ​c​o​n​f​i​r​m​.
+			 * @param {unknown} key
+			 */
+			editHint: RequiredParams<'key'>;
+			/**
 			 * S​e​l​e​c​t​ ​t​h​e​ ​w​o​r​d​s​.​ ​S​e​t​ ​t​h​e​ ​s​t​a​r​t​,​ ​t​h​e​n​ ​p​l​a​y​ ​t​o​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​p​h​r​a​s​e​.
 			 */
 			manualHint: string;
@@ -2005,6 +2010,156 @@ type RootTranslation = {
 		 * M​i​n​i​m​a​l​ ​Q​u​r​a​n
 		 */
 		minimalQuran: string;
+		translationDesk: {
+			/**
+			 * C​o​n​t​i​n​u​o​u​s
+			 */
+			continuous: string;
+			/**
+			 * F​o​c​u​s
+			 */
+			focus: string;
+			/**
+			 * B​y​ ​s​u​b​t​i​t​l​e
+			 */
+			bySubtitle: string;
+			/**
+			 * B​y​ ​v​e​r​s​e
+			 */
+			byVerse: string;
+			/**
+			 * E​d​i​t​i​o​n​s
+			 */
+			editions: string;
+			/**
+			 * P​r​o​j​e​c​t​ ​t​r​a​n​s​l​a​t​i​o​n​s
+			 */
+			project: string;
+			/**
+			 * T​r​i​m​ ​w​i​t​h​ ​A​I
+			 */
+			trim: string;
+			/**
+			 * C​h​o​o​s​e​ ​t​h​e​ ​e​d​i​t​i​o​n​ ​a​n​d​ ​p​a​s​s​a​g​e​s​ ​t​o​ ​a​d​j​u​s​t​.
+			 */
+			trimHint: string;
+			/**
+			 * L​i​n​k​ ​w​o​r​d​s
+			 */
+			link: string;
+			/**
+			 * O​p​t​i​o​n​a​l​.​ ​L​i​n​k​ ​t​r​a​n​s​l​a​t​e​d​ ​w​o​r​d​s​ ​t​o​ ​A​r​a​b​i​c​ ​w​o​r​d​s​ ​f​o​r​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​d​i​s​p​l​a​y​ ​a​n​d​ ​h​i​g​h​l​i​g​h​t​i​n​g​.
+			 */
+			linkHint: string;
+			/**
+			 * E​x​i​t​ ​l​i​n​k​i​n​g
+			 */
+			exit: string;
+			/**
+			 * G​a​p​s​ ​&​ ​o​v​e​r​l​a​p​s
+			 */
+			issues: string;
+			/**
+			 * F​i​n​d​ ​m​i​s​s​i​n​g​ ​o​r​ ​d​u​p​l​i​c​a​t​e​d​ ​w​o​r​d​s​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​r​e​v​i​e​w​ ​s​t​a​t​u​s​.
+			 */
+			issuesHint: string;
+			/**
+			 * U​n​a​s​s​i​g​n​e​d​ ​w​o​r​d​s
+			 */
+			gap: string;
+			/**
+			 * R​e​p​e​a​t​e​d​ ​w​o​r​d​s
+			 */
+			duplicate: string;
+			/**
+			 * P​a​r​t
+			 */
+			part: string;
+			/**
+			 * R​e​v​i​e​w​ ​p​r​o​g​r​e​s​s
+			 */
+			progress: string;
+			/**
+			 * Y​o​u​’​r​e​ ​v​i​e​w​i​n​g​ ​o​n​l​y​ ​s​u​b​t​i​t​l​e​s​ ​t​h​a​t​ ​n​e​e​d​ ​t​r​i​m​m​i​n​g​.
+			 */
+			trimmingOnly: string;
+			/**
+			 * R​e​v​i​e​w​ ​s​u​b​t​i​t​l​e​s
+			 */
+			review: string;
+			/**
+			 * R​e​v​i​e​w​ ​&​ ​n​e​x​t
+			 */
+			next: string;
+			/**
+			 * S​e​a​r​c​h​ ​t​e​x​t​ ​o​r​ ​v​e​r​s​e​…
+			 */
+			search: string;
+			/**
+			 * V​e​r​s​e​s​ ​s​p​l​i​t​ ​a​c​r​o​s​s​ ​s​u​b​t​i​t​l​e​s
+			 */
+			split: string;
+			/**
+			 * M​a​n​u​a​l​ ​t​e​x​t
+			 */
+			manual: string;
+			/**
+			 * A​l​l​ ​v​i​s​i​b​l​e​ ​e​d​i​t​i​o​n​s
+			 */
+			all: string;
+			/**
+			 * W​o​r​k​s​p​a​c​e​ ​o​n​l​y​.​ ​V​i​d​e​o​ ​v​i​s​i​b​i​l​i​t​y​ ​i​s​ ​s​e​t​ ​i​n​ ​S​t​y​l​e​.
+			 */
+			visible: string;
+			/**
+			 * C​e​n​t​e​r​ ​t​e​x​t
+			 */
+			centerText: string;
+			/**
+			 * W​o​r​d​ ​m​e​a​n​i​n​g​s
+			 */
+			meanings: string;
+			/**
+			 * P​l​a​y​ ​o​n​ ​s​e​l​e​c​t​i​o​n
+			 */
+			play: string;
+			/**
+			 * D​i​s​p​l​a​y
+			 */
+			display: string;
+			/**
+			 * D​r​a​g​ ​t​o​ ​s​e​l​e​c​t​ ​a​ ​p​a​s​s​a​g​e​.​ ​T​a​p​ ​a​ ​w​o​r​d​ ​t​o​ ​a​d​j​u​s​t​ ​t​h​e​ ​e​n​d​.
+			 */
+			help: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​s​u​b​t​i​t​l​e​s
+			 */
+			empty: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​n​ ​e​d​i​t​i​o​n
+			 */
+			choose: string;
+			/**
+			 * A​I​ ​a​s​s​i​s​t​a​n​t
+			 */
+			ai: string;
+			/**
+			 * A​l​l​ ​e​d​i​t​i​o​n​s​ ​a​r​e​ ​h​i​d​d​e​n
+			 */
+			hidden: string;
+			/**
+			 * O​v​e​r​l​a​p​p​i​n​g​ ​A​r​a​b​i​c​ ​p​a​s​s​a​g​e​s
+			 */
+			arabicOverlap: string;
+			/**
+			 * S​h​o​w​s​ ​c​o​n​s​e​c​u​t​i​v​e​ ​s​u​b​t​i​t​l​e​s​ ​t​h​a​t​ ​s​h​a​r​e​ ​o​n​e​ ​o​r​ ​m​o​r​e​ ​A​r​a​b​i​c​ ​w​o​r​d​s​ ​f​r​o​m​ ​t​h​e​ ​s​a​m​e​ ​v​e​r​s​e​.​ ​E​x​a​c​t​ ​r​e​p​e​t​i​t​i​o​n​s​ ​a​r​e​ ​e​x​c​l​u​d​e​d​.
+			 */
+			arabicOverlapHint: string;
+			/**
+			 * C​o​p​y​ ​p​r​e​v​i​o​u​s​ ​r​e​p​e​t​i​t​i​o​n
+			 */
+			repeat: string;
+		};
 		/**
 		 * T​r​a​n​s​l​a​t​i​o​n​ ​t​e​x​t
 		 */
@@ -7248,6 +7403,18 @@ type RootTranslation = {
 		 */
 		huggingFaceCreateToken: string;
 		/**
+		 * S​i​g​n​ ​i​n​ ​t​o​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​o​r​ ​c​r​e​a​t​e​ ​a​n​ ​a​c​c​o​u​n​t​.
+		 */
+		huggingFaceSignInStep: string;
+		/**
+		 * N​a​m​e​ ​y​o​u​r​ ​t​o​k​e​n​,​ ​t​h​e​n​ ​c​l​i​c​k​ ​“​C​r​e​a​t​e​ ​t​o​k​e​n​”​.
+		 */
+		huggingFaceNameToken: string;
+		/**
+		 * C​o​p​y​ ​t​h​e​ ​t​o​k​e​n​ ​a​n​d​ ​p​a​s​t​e​ ​i​t​ ​b​e​l​o​w​.
+		 */
+		huggingFacePasteToken: string;
+		/**
 		 * H​o​w​ ​t​o​ ​c​r​e​a​t​e​ ​a​ ​t​o​k​e​n
 		 */
 		huggingFaceTokenGuide: string;
@@ -7671,6 +7838,14 @@ type RootTranslation = {
 				 * D​i​s​m​i​s​s​ ​t​h​e​ ​s​e​a​r​c​h​ ​p​a​n​e​l​,​ ​e​v​e​n​ ​w​h​i​l​e​ ​t​y​p​i​n​g​.
 				 */
 				CLOSE_SEARCH: string;
+				/**
+				 * S​h​o​w​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​s​u​b​t​i​t​l​e​ ​o​r​ ​v​e​r​s​e​ ​i​n​ ​F​o​c​u​s​ ​m​o​d​e​.
+				 */
+				FOCUS_PREVIOUS_SUBTITLE: string;
+				/**
+				 * S​h​o​w​ ​t​h​e​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e​ ​o​r​ ​v​e​r​s​e​ ​i​n​ ​F​o​c​u​s​ ​m​o​d​e​.
+				 */
+				FOCUS_NEXT_SUBTITLE: string;
 				/**
 				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​t​o​ ​t​h​e​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e​.
 				 */
@@ -16806,6 +16981,10 @@ export type TranslationFunctions = {
 			 */
 			createHint: (arg: { key: unknown }) => LocalizedString;
 			/**
+			 * Change the selection and press {key} to confirm.
+			 */
+			editHint: (arg: { key: unknown }) => LocalizedString;
+			/**
 			 * Select the words. Set the start, then play to the end of the phrase.
 			 */
 			manualHint: () => LocalizedString;
@@ -17366,6 +17545,156 @@ export type TranslationFunctions = {
 		 * Minimal Quran
 		 */
 		minimalQuran: () => LocalizedString;
+		translationDesk: {
+			/**
+			 * Continuous
+			 */
+			continuous: () => LocalizedString;
+			/**
+			 * Focus
+			 */
+			focus: () => LocalizedString;
+			/**
+			 * By subtitle
+			 */
+			bySubtitle: () => LocalizedString;
+			/**
+			 * By verse
+			 */
+			byVerse: () => LocalizedString;
+			/**
+			 * Editions
+			 */
+			editions: () => LocalizedString;
+			/**
+			 * Project translations
+			 */
+			project: () => LocalizedString;
+			/**
+			 * Trim with AI
+			 */
+			trim: () => LocalizedString;
+			/**
+			 * Choose the edition and passages to adjust.
+			 */
+			trimHint: () => LocalizedString;
+			/**
+			 * Link words
+			 */
+			link: () => LocalizedString;
+			/**
+			 * Optional. Link translated words to Arabic words for word-by-word display and highlighting.
+			 */
+			linkHint: () => LocalizedString;
+			/**
+			 * Exit linking
+			 */
+			exit: () => LocalizedString;
+			/**
+			 * Gaps & overlaps
+			 */
+			issues: () => LocalizedString;
+			/**
+			 * Find missing or duplicated words without changing review status.
+			 */
+			issuesHint: () => LocalizedString;
+			/**
+			 * Unassigned words
+			 */
+			gap: () => LocalizedString;
+			/**
+			 * Repeated words
+			 */
+			duplicate: () => LocalizedString;
+			/**
+			 * Part
+			 */
+			part: () => LocalizedString;
+			/**
+			 * Review progress
+			 */
+			progress: () => LocalizedString;
+			/**
+			 * You’re viewing only subtitles that need trimming.
+			 */
+			trimmingOnly: () => LocalizedString;
+			/**
+			 * Review subtitles
+			 */
+			review: () => LocalizedString;
+			/**
+			 * Review & next
+			 */
+			next: () => LocalizedString;
+			/**
+			 * Search text or verse…
+			 */
+			search: () => LocalizedString;
+			/**
+			 * Verses split across subtitles
+			 */
+			split: () => LocalizedString;
+			/**
+			 * Manual text
+			 */
+			manual: () => LocalizedString;
+			/**
+			 * All visible editions
+			 */
+			all: () => LocalizedString;
+			/**
+			 * Workspace only. Video visibility is set in Style.
+			 */
+			visible: () => LocalizedString;
+			/**
+			 * Center text
+			 */
+			centerText: () => LocalizedString;
+			/**
+			 * Word meanings
+			 */
+			meanings: () => LocalizedString;
+			/**
+			 * Play on selection
+			 */
+			play: () => LocalizedString;
+			/**
+			 * Display
+			 */
+			display: () => LocalizedString;
+			/**
+			 * Drag to select a passage. Tap a word to adjust the end.
+			 */
+			help: () => LocalizedString;
+			/**
+			 * No matching subtitles
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Choose an edition
+			 */
+			choose: () => LocalizedString;
+			/**
+			 * AI assistant
+			 */
+			ai: () => LocalizedString;
+			/**
+			 * All editions are hidden
+			 */
+			hidden: () => LocalizedString;
+			/**
+			 * Overlapping Arabic passages
+			 */
+			arabicOverlap: () => LocalizedString;
+			/**
+			 * Shows consecutive subtitles that share one or more Arabic words from the same verse. Exact repetitions are excluded.
+			 */
+			arabicOverlapHint: () => LocalizedString;
+			/**
+			 * Copy previous repetition
+			 */
+			repeat: () => LocalizedString;
+		};
 		/**
 		 * Translation text
 		 */
@@ -22556,6 +22885,18 @@ export type TranslationFunctions = {
 		 */
 		huggingFaceCreateToken: () => LocalizedString;
 		/**
+		 * Sign in to Hugging Face or create an account.
+		 */
+		huggingFaceSignInStep: () => LocalizedString;
+		/**
+		 * Name your token, then click “Create token”.
+		 */
+		huggingFaceNameToken: () => LocalizedString;
+		/**
+		 * Copy the token and paste it below.
+		 */
+		huggingFacePasteToken: () => LocalizedString;
+		/**
 		 * How to create a token
 		 */
 		huggingFaceTokenGuide: () => LocalizedString;
@@ -22975,6 +23316,14 @@ export type TranslationFunctions = {
 				 * Dismiss the search panel, even while typing.
 				 */
 				CLOSE_SEARCH: () => LocalizedString;
+				/**
+				 * Show the previous subtitle or verse in Focus mode.
+				 */
+				FOCUS_PREVIOUS_SUBTITLE: () => LocalizedString;
+				/**
+				 * Show the next subtitle or verse in Focus mode.
+				 */
+				FOCUS_NEXT_SUBTITLE: () => LocalizedString;
 				/**
 				 * Move the playhead to the next subtitle.
 				 */

@@ -33,6 +33,10 @@ export class Project extends SerializableBase {
 				'to translate': true,
 				'to review': true,
 				'ai translated': true,
+				'ai error': true,
+				error: true,
+				undefined: true,
+				'completed by default': true,
 				reviewed: true
 			};
 		// L'hydratation rattache la session une fois le graphe reconstitué.

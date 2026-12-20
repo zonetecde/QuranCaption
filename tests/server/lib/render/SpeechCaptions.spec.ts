@@ -118,6 +118,7 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
 	const last = textPart('fin');
 	const tr = new SpeechTranslation([first, said, verse, last], 'reviewed');
+	tr.manuallyEdited = true;
 	tr.textPart(first.id).text = 'Begin';
 	tr.textPart(said.id).text = 'quoted';
 	tr.textPart(last.id).text = 'end';
@@ -182,7 +183,10 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	clip.wbwTimestampsManuallyEdited = true;
 	clip.alignmentMetadata!.words = [1, 1.5, 2, 3, 3.5].map((start) => ({ start, end: start + 0.5 }));
 	const [preview] = nativeCaptions(project, 30, [0, 1000]);
-	const [mp4] = nativeCaptions(decodeProject(encodeProject(project)), 30);
+	const reopened = decodeProject(encodeProject(project));
+	const [reloaded] = reopened.content.timeline.getSubtitleTrack().clips;
+	expect((reloaded as SpeechClip).translations.English.manuallyEdited).toBe(true);
+	const [mp4] = nativeCaptions(reopened, 30);
 	expect(mp4.rows).toEqual(preview.rows);
 	const source = preview.rows.find((r) => r.id === 'arabic')!;
 	expect(source.styles['text-direction']).toBe(false);

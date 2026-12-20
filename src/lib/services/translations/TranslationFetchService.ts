@@ -9,7 +9,6 @@ import { type Edition } from '$lib/classes/translations/Edition';
 import { type Project } from '$lib/classes/project/Project';
 import { type ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import {
-	sliceTranslationTrimUnits,
 	type TranslationStatus,
 	type VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
@@ -195,15 +194,15 @@ export async function fetchTranslationsFromOtherProjects(
 				edition,
 				sourceClip.getVerseKey()
 			);
-			target.setTextAndClearInlineStyles(
-				(source.isBruteForce
-					? source.text
-					: sliceTranslationTrimUnits(fullVerse, source.startWordIndex, source.endWordIndex)) ||
-					source.text
-			);
-			target.startWordIndex = source.startWordIndex;
-			target.endWordIndex = source.endWordIndex;
-			target.isBruteForce = source.isBruteForce;
+			if (!source.isBruteForce && fullVerse) {
+				target.selectRange(fullVerse, source.startWordIndex, source.endWordIndex);
+			} else {
+				target.setTextAndClearInlineStyles(source.text);
+				target.startWordIndex = source.startWordIndex;
+				target.endWordIndex = source.endWordIndex;
+				target.isBruteForce = source.isBruteForce;
+			}
+			target.manuallyEdited = false;
 			target.status = 'fetched';
 			if (source.isBruteForce) {
 				target.tryRecalculateTranslationIndexes(fullVerse);

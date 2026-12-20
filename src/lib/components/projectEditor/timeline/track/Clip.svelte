@@ -84,6 +84,9 @@
 		if (!clipAsset) throw new Error(`Missing asset ${clipAssetId} for clip ${clip.id}`);
 		return clipAsset;
 	});
+	const letters = $derived(Array.from(asset.fileName));
+	const tail = $derived(Math.min(18, Math.floor(clipWidth / 16), Math.floor(letters.length / 2)));
+	const middle = $derived(letters.length - tail);
 	let file = $derived(`${convertFileSrc(asset.filePath)}?v=${asset.mediaReloadToken}`);
 
 	const isSelectedVideo = $derived(() => {
@@ -466,9 +469,13 @@
 		</div>
 	{/if}
 	<div class="pointer-events-none absolute inset-x-1 top-1 z-5 flex">
-		<span class="truncate rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white font-medium"
-			>{asset.fileName}</span
+		<span
+			class="clip-name truncate rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white font-medium"
+			title={asset.fileName}
 		>
+			<span class="overflow-hidden text-ellipsis">{letters.slice(0, middle).join('')}</span>
+			<span class="shrink-0">{letters.slice(middle).join('')}</span>
+		</span>
 	</div>
 
 	<section class="absolute bottom-0.5 left-2 z-5">
@@ -608,6 +615,18 @@
 {/if}
 
 <style>
+	.clip-name {
+		display: flex;
+		direction: ltr;
+		white-space: pre;
+		max-width: min(100%, 20rem);
+		pointer-events: auto;
+		opacity: 0.6;
+		transition: opacity 0.15s;
+	}
+	.clip-name:hover {
+		opacity: 1;
+	}
 	.clip-waveform > :global(div::part(canvases)),
 	.clip-waveform > :global(div::part(progress)) {
 		transform: scaleY(var(--waveform-gain));

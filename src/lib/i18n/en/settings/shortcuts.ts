@@ -22,6 +22,8 @@ export default {
 			REDO: 'Reapply the last edit you undid.',
 			SEARCH: 'Open project search to find a verse or passage.',
 			CLOSE_SEARCH: 'Dismiss the search panel, even while typing.',
+			FOCUS_PREVIOUS_SUBTITLE: 'Show the previous subtitle or verse in Focus mode.',
+			FOCUS_NEXT_SUBTITLE: 'Show the next subtitle or verse in Focus mode.',
 			NEXT_SUBTITLE: 'Move the playhead to the next subtitle.',
 			PREVIOUS_SUBTITLE: 'Move the playhead to the previous subtitle.',
 			SETTINGS: 'Open the application preferences.',

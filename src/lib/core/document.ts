@@ -137,7 +137,10 @@ function checkSpeechContent(clip: ClipData, editions: ReadonlySet<string>, ids: 
 			tr.type !== 'speech' ||
 			!record(tr.parts) ||
 			Object.keys(tr.parts).length !== parts.size ||
-			Object.keys(tr).some((key) => !['type', 'status', 'reviewReason', 'parts'].includes(key))
+			(tr.manuallyEdited !== undefined && typeof tr.manuallyEdited !== 'boolean') ||
+			Object.keys(tr).some(
+				(key) => !['type', 'status', 'reviewReason', 'manuallyEdited', 'parts'].includes(key)
+			)
 		)
 			throw new TypeError('Invalid speech translation');
 		for (const [id, source] of parts) {

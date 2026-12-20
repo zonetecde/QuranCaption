@@ -22,6 +22,8 @@ export default {
 			REDO: 'Rétablit la dernière modification annulée.',
 			SEARCH: 'Ouvre la recherche pour retrouver un verset ou un passage du projet.',
 			CLOSE_SEARCH: 'Ferme le panneau de recherche, même pendant la saisie.',
+			FOCUS_PREVIOUS_SUBTITLE: 'Affiche le sous-titre ou le verset précédent en mode Focus.',
+			FOCUS_NEXT_SUBTITLE: 'Affiche le sous-titre ou le verset suivant en mode Focus.',
 			NEXT_SUBTITLE: 'Place la tête de lecture sur le sous-titre suivant.',
 			PREVIOUS_SUBTITLE: 'Place la tête de lecture sur le sous-titre précédent.',
 			SETTINGS: 'Ouvre les préférences de l’application.',

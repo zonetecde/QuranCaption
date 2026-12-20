@@ -432,8 +432,10 @@
 		void send('toggle');
 	}
 
+	let marker: HTMLSpanElement;
 	onMount(() => {
-		const preview = document.getElementById('preview')!;
+		// Le lecteur peut être momentanément hors du document pendant un changement de projet.
+		const preview = marker.parentElement!.querySelector<HTMLElement>('#preview')!;
 		let emptySince: number | undefined;
 		let previous = '',
 			raf = 0,
@@ -555,7 +557,7 @@
 	});
 </script>
 
-<span class="native" class:ready hidden></span>
+<span bind:this={marker} class="native" class:ready hidden></span>
 {#if error}
 	<output>{formatTimelineError(error, $touchTimeline)}</output>
 {:else if loading || starting}

@@ -1,199 +1,300 @@
 <script lang="ts">
+	import CollapsedPanel from '../../CollapsedPanel.svelte';
 	import { fade } from 'svelte/transition';
 	import AddTranslationModal from './modal/AddTranslationModal.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { display } from '$lib/runes/display.svelte';
-	import { androidBackButton } from '$lib/platform/android/back';
-	import TranslationsEditorSettings from './leftPanel/TranslationsEditorSettings.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import List from './leftPanel/TranslationsEditorSettings.svelte';
+	import Inspector from './rightPanel/Inspector.svelte';
 	import Workspace from './workspace/Workspace.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
+	import Divider from '../../ResizableDivider.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { PROJECT_EDITOR_PANEL_WIDTHS } from '$lib/constants/projectEditor';
+	import { PROJECT_EDITOR_PANEL_WIDTHS as widths } from '$lib/constants/projectEditor';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
-
 	import type { Edition } from '$lib/classes/translations/Edition';
-	import SpeechSettings from '../speechTranslations/leftPanel/TranslationsEditorSettings.svelte';
-	import SpeechWorkspace from '../speechTranslations/workspace/Workspace.svelte';
 	import AddLanguage from '../speechTranslations/modal/AddTranslationModal.svelte';
-	import AskIAModal from '../speechTranslations/modal/AskIAModal.svelte';
-	const speech = globalState.currentProject!.kind === 'speech';
-	const EditorWorkspace = speech ? SpeechWorkspace : Workspace;
-	const AddModal = speech ? AddLanguage : AddTranslationModal;
-	let aiTranslationEdition = $state<Edition | null>(null);
-	let addTranslationModalVisibility = $state(false);
-	let panel = $state<'settings' | null>(null);
-	const drawer = $derived(panel === 'settings' && display.compact);
-	const mapping = globalState.getTranslationsState;
-	let textSize = $state(0);
-	const visibleEditions = $derived(
-		globalState.getProjectTranslation.addedTranslationEditions.filter(
-			(edition) => edition.showInTranslationsEditor
-		)
-	);
-	const progress = $derived(
-		visibleEditions.length === 1
-			? Math.round(
-					globalState.currentProject!.detail.translations[visibleEditions[0].name]?.percentage ?? 0
-				)
-			: null
-	);
+	import { navigation } from './navigation.svelte';
+	import { labels } from './labels';
 
-	/** Ferme le volet au-dessus du texte sans remonter l'éditeur. @returns {void} */
-	function closeDrawer(): void {
+	const nav = navigation(globalState.currentProject!);
+	const editor = nav.editor;
+	const AddModal = nav.speech ? AddLanguage : AddTranslationModal;
+	const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+	let previousTop = 0;
+	let readingWidth = $state(0);
+	const canCenter = $derived(readingWidth > 580 && !nav.speech);
+	let barHeight = $state(0);
+	let barHidden = $state(false);
+	const autoHide = $derived(!editor.focus && !!nav.current && nav.visible.length > 0);
+	let adding = $state<number | null>(null),
+		choosing = $state(false),
+		tools = $state(false),
+		sizes = $state([0, 0]);
+	let panel = $state<'list' | 'settings' | null>(null);
+	const compact = $derived(display.compact);
+	const aiTitle = $derived(nav.speech ? $LL.translations.translateVideoWithAi() : $labels.trim());
+	$effect(() => {
+		if (!compact) panel = null;
+	});
+	/** @returns {void} Ferme le volet mobile. */
+	function close(): void {
 		panel = null;
+	}
+	/** @returns {void} Ouvre le catalogue du projet. */
+	function add(): void {
+		close();
+		adding = nav.catalog.addedTranslationEditions.length;
+	}
+	/** @returns {void} Affiche les passages à découper après l’ajout d’une édition. */
+	function finishAdding(): void {
+		if (!nav.speech && adding !== null && nav.catalog.addedTranslationEditions.length > adding) {
+			nav.edition = '';
+			nav.filter(nav.pending);
+		}
+		adding = null;
+	}
+	/** @param {Event} event Défilement de la zone de lecture. @returns {void} */
+	function scrollWorkspace(event: Event): void {
+		const pane = event.target;
+		if (!(pane instanceof HTMLElement) || pane.parentElement?.id !== 'translations-workspace')
+			return;
+		const top = pane.scrollTop;
+		if (top <= 0 || top < previousTop) barHidden = false;
+		else if (top > previousTop && top > barHeight) barHidden = true;
+		previousTop = top;
+	}
+	/** @param {number} id Sous-titre choisi. @returns {void} */
+	function go(id: number): void {
+		close();
+		nav.jump(id);
+	}
+	/** @param {Edition} [edition] Cible explicite de la configuration IA. @returns {void} */
+	function ai(edition?: Edition): void {
+		close();
+		const editions = nav.catalog.addedTranslationEditions;
+		if (!editions.length) {
+			add();
+			return;
+		}
+		if (!edition && editions.length > 1) {
+			choosing = true;
+			return;
+		}
+		choosing = false;
+		void ModalManager.askTranslationModal(edition ?? editions[0]);
+	}
+	/** @returns {void} Ouvre les éditions ou affiche le panneau masqué. */
+	function settings(): void {
+		if (compact) panel = 'settings';
+		else editor.hideSettings = false;
+		tools = false;
 	}
 </script>
 
 <svelte:window
-	onkeydown={(event) => {
-		if (event.key === 'Escape' && drawer && !document.querySelector('.modal-wrapper'))
-			closeDrawer();
+	onkeydown={(e) => {
+		if (e.key === 'Escape') {
+			panel = null;
+			choosing = false;
+		}
 	}}
 />
-
-{#snippet drawerHeader(title: string)}
-	<div class="flex shrink-0 items-center justify-between bg-secondary ps-4 border-b border-color">
-		<strong class="text-sm text-primary">{title}</strong>
-		<button
-			class="material-icons size-11"
-			type="button"
-			aria-label={$LL.common.close()}
-			onclick={closeDrawer}>close</button
-		>
-	</div>
-{/snippet}
-
-<div class="relative flex-grow w-full max-w-full flex overflow-hidden h-full min-h-0">
-	<!-- La lecture d'un verset requiert une surface mesurable pour le lecteur natif. -->
+{#snippet list()}<List {nav} {go} {close} />{/snippet}
+{#snippet inspector()}<Inspector
+		{canCenter}
+		{nav}
+		{add}
+		{ai}
+		bind:tools
+		bind:sizes
+		{close}
+	/>{/snippet}
+<div class="translation-desk">
 	<div class="audio-player invisible absolute inset-0 pointer-events-none overflow-hidden" inert>
 		<VideoPreview showControls={false} />
 	</div>
-	{#if drawer}
-		<button
-			type="button"
-			class="absolute inset-0 z-30 bg-black/45"
-			use:androidBackButton={closeDrawer}
-			aria-label={$LL.common.close()}
-			onclick={closeDrawer}
-		></button>
+	{#if !compact && !editor.hideList}
+		<aside style:width={layout.translationsEditorLeftPanelWidth + 'px'}>{@render list()}</aside>
+		<Divider
+			orientation="vertical"
+			bind:value={layout.translationsEditorLeftPanelWidth}
+			min={widths.translationsLeft.min}
+			max={widths.translationsLeft.max}
+			dataTestId="translations-left-panel-resizer"
+		/>
+	{:else if !compact}
+		<CollapsedPanel
+			icon="subtitles"
+			label={$LL.editor.subtitles()}
+			onclick={() => (editor.hideList = false)}
+		/>
 	{/if}
-	<section
-		class:drawer={drawer && panel === 'settings'}
-		class="start-0 max-lg:hidden flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
-		style={`width: ${globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorLeftPanelWidth}px;`}
+	<main
+		bind:clientWidth={readingWidth}
+		style:--bar-space={autoHide ? barHeight + 'px' : '0px'}
+		class:centered={canCenter && editor.centerText}
+		onscrollcapture={scrollWorkspace}
+		inert={!!panel}
+		style:--reading-scale={1 + sizes[0] * 0.125}
+		style:--translation-scale={1 + sizes[1] * 0.125}
 	>
-		{#if drawer && panel === 'settings'}{@render drawerHeader($LL.editor.translations())}{/if}
-		{#if speech}
-			<SpeechSettings
-				setAddTranslationModalVisibility={(visible: boolean) =>
-					(addTranslationModalVisibility = visible)}
-				setAiTranslationEdition={(edition: Edition) => {
-					panel = null;
-					aiTranslationEdition = edition;
-				}}
-			/>
-		{:else}
-			<TranslationsEditorSettings
-				setAddTranslationModalVisibility={(visible: boolean) =>
-					(addTranslationModalVisibility = visible)}
-			/>
-		{/if}
-	</section>
-	<DiviseurRedimensionnable
-		orientation="vertical"
-		bind:value={
-			globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorLeftPanelWidth
-		}
-		min={PROJECT_EDITOR_PANEL_WIDTHS.translationsLeft.min}
-		max={PROJECT_EDITOR_PANEL_WIDTHS.translationsLeft.max}
-		class="max-lg:hidden"
-		dataTestId="translations-left-panel-resizer"
-	/>
-	<section class="flex-1 min-w-0 flex flex-row max-h-full min-h-0">
-		<section
-			class="w-full min-w-0 flex flex-col min-h-0"
-			inert={drawer}
-			style:--reading-scale={display.compact ? 1 + textSize * 0.125 : 1}
+		<nav
+			bind:offsetHeight={barHeight}
+			class:retracted={autoHide && barHidden}
+			onfocusin={() => (barHidden = false)}
 		>
-			{#if display.compact}
-				<nav
-					class="flex shrink-0 items-center justify-between bg-secondary text-primary border-b border-color"
+			{#if compact}
+				<button class="side" aria-label={$LL.editor.subtitles()} onclick={() => (panel = 'list')}
+					><Icon name="List" /></button
 				>
-					<button
-						class="material-icons size-11"
-						type="button"
-						aria-label={$LL.editor.translations()}
-						onclick={() => (panel = 'settings')}>tune</button
-					>
-					<button
-						class="material-icons size-11"
-						type="button"
-						aria-label={$LL.translations.addTranslation()}
-						onclick={() => (addTranslationModalVisibility = true)}>add</button
-					>
-					{#if progress !== null}
-						<progress
-							class="w-12 min-w-0 accent-[var(--accent-primary)]"
-							max="100"
-							value={progress}
-							aria-label={$LL.editor.reviewProgress({ progress })}
-						></progress>
-						<span class="text-xs tabular-nums">{progress}%</span>
-					{/if}
-					<button
-						class="material-icons size-11 disabled:opacity-40"
-						type="button"
-						aria-label={$LL.editor.zoomOut()}
-						disabled={textSize <= -1}
-						onclick={() => textSize--}>text_decrease</button
-					>
-					<button
-						class="material-icons size-11 disabled:opacity-40"
-						type="button"
-						aria-label={$LL.editor.zoomIn()}
-						disabled={textSize >= 4}
-						onclick={() => textSize++}>text_increase</button
-					>
-				</nav>
 			{/if}
-			{#if !speech}
-				<nav class="flex items-center justify-end gap-2 p-2 text-xs">
+			<div class="modes">
+				<button aria-pressed={!editor.focus} onclick={() => (editor.focus = false)}
+					><Icon name="List" size={15} />{$labels.continuous()}</button
+				>
+				<button aria-pressed={editor.focus} onclick={() => (editor.focus = true)}
+					><Icon name="Maximize" size={15} />{$labels.focus()}</button
+				>
+			</div>
+			{#if nav.reviewing && !nav.speech && nav.visible.length && nav.current}
+				<div class="review-notice">
+					{$labels.trimmingOnly()}
 					<button
-						class="btn px-3 py-2"
-						class:text-accent-primary={mapping.isTranslationWbwMappingMode}
-						aria-pressed={mapping.isTranslationWbwMappingMode}
-						title={$LL.editor.translationWbwMappingDescription()}
-						onclick={() =>
-							(mapping.isTranslationWbwMappingMode = !mapping.isTranslationWbwMappingMode)}
-						>{$LL.editor.translationWbwMapping()}</button
+						onclick={() => {
+							nav.edition = '';
+							nav.filter();
+						}}>{$LL.editor.showAllSubtitles()}</button
 					>
-					<button class="btn px-3 py-2" onclick={() => void ModalManager.aiWbwTranslationModal()}
-						>{$LL.editor.aiWbwTranslationAssistant()}</button
-					>
-				</nav>
+				</div>
 			{/if}
-			<EditorWorkspace
-				setAddTranslationModalVisibility={(visible: boolean) =>
-					(addTranslationModalVisibility = visible)}
-			/>
-		</section>
-	</section>
+			<button
+				class="ai ms-auto"
+				class:speech={nav.speech}
+				aria-label={aiTitle}
+				title={aiTitle}
+				onclick={() => ai()}><Icon name="WandSparkles" size={16} /><span>{aiTitle}</span></button
+			>
+			{#if compact}
+				<button
+					class="side"
+					aria-label={$LL.editor.translations()}
+					onclick={() => (panel = 'settings')}><Icon name="Settings2" /></button
+				>
+			{/if}
+		</nav>
+		{#if editor.isTranslationWbwMappingMode && !nav.speech}
+			<div class="banner" title={$LL.editor.translationWbwMappingDescription()}>
+				<Icon name="Link2" />{$labels.link()}<button
+					onclick={() => void ModalManager.aiWbwTranslationModal()}
+					aria-label={$LL.editor.aiWbwTranslationAssistant()}><Icon name="WandSparkles" /></button
+				><button class="ms-auto" onclick={() => (editor.isTranslationWbwMappingMode = false)}
+					><Icon name="X" />{$labels.exit()}</button
+				>
+			</div>
+		{:else if nav.checking || (nav.speech && nav.reviewing)}
+			<div class="banner">
+				{nav.checking ? $labels.issues() : $labels.review()} · {nav.filtered.length}
+				<button class="ms-auto" onclick={() => nav.filter()}
+					><Icon name="X" />{$LL.common.all()}</button
+				>
+			</div>
+		{/if}
+		<Workspace {nav} {add} open={settings} />
+	</main>
+	{#if !compact && !editor.hideSettings}
+		<Divider
+			orientation="vertical"
+			bind:value={layout.translationsEditorRightPanelWidth}
+			min={widths.subtitlesRight.min}
+			max={widths.subtitlesRight.max}
+			reverse
+			dataTestId="translations-right-panel-resizer"
+		/>
+		<aside style:width={layout.translationsEditorRightPanelWidth + 'px'}>
+			{@render inspector()}
+		</aside>
+	{:else if !compact}
+		<CollapsedPanel
+			right
+			icon="translate"
+			label={$LL.editor.translations()}
+			onclick={() => (editor.hideSettings = false)}
+		/>
+	{/if}
+	{#if compact && panel}
+		<div class="modal-wrapper">
+			<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={close}></button>
+			<div
+				class="drawer"
+				role="dialog"
+				aria-label={panel === 'list' ? $LL.editor.subtitles() : $LL.editor.translations()}
+				use:modalSheet={close}
+			>
+				<div class="handle"></div>
+				{#if panel === 'list'}{@render list()}{:else}{@render inspector()}{/if}
+			</div>
+		</div>
+	{/if}
+	{#if choosing}
+		<div class="modal-wrapper">
+			<button
+				class="absolute inset-0"
+				aria-label={$LL.common.close()}
+				onclick={() => (choosing = false)}
+			></button>
+			<div
+				class="choose"
+				role="dialog"
+				aria-label={$labels.choose()}
+				use:modalSheet={() => (choosing = false)}
+			>
+				<h3 class="flex items-center justify-between font-semibold">
+					{aiTitle}<button aria-label={$LL.common.close()} onclick={() => (choosing = false)}
+						><Icon name="X" /></button
+					>
+				</h3>
+				<p class="text-secondary mb-2">{$labels.choose()}</p>
+				{#each nav.catalog.addedTranslationEditions as e (e.name)}<button
+						class="w-full text-start"
+						onclick={() => ai(e)}
+						><Icon name="Languages" />{e.language} · {e.author || e.name}</button
+					>{/each}
+			</div>
+		</div>
+	{/if}
 </div>
-
-{#if addTranslationModalVisibility}
-	<div class="modal-wrapper" transition:fade>
-		<AddModal close={() => (addTranslationModalVisibility = false)} />
-	</div>
-{/if}
-
-{#if aiTranslationEdition}
-	<div class="modal-wrapper" transition:fade>
-		<AskIAModal edition={aiTranslationEdition} close={() => (aiTranslationEdition = null)} />
-	</div>
-{/if}
+{#if adding !== null}<div class="modal-wrapper" transition:fade>
+		<AddModal close={finishAdding} />
+	</div>{/if}
 
 <style>
+	:global(:is(.theme-polar-ice, .theme-desert-gold, .theme-vintage-paper, .theme-minimal-zen))
+		.translation-desk {
+		--translation-warning: var(--color-amber-800);
+		--translation-done: var(--color-emerald-800);
+	}
+	.translation-desk {
+		--translation-link: var(--color-purple-400);
+		--translation-warning: var(--color-amber-400);
+		--translation-done: var(--color-emerald-400);
+		display: flex;
+		isolation: isolate;
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+		position: relative;
+		overflow: hidden;
+		background: var(--bg-primary);
+		color: var(--text-primary);
+	}
+	/* L’espacement négatif de l’éditeur superpose les signes du texte coranique. */
+	.translation-desk :global(.arabic),
+	.translation-desk :global([dir='rtl']) {
+		letter-spacing: normal;
+	}
 	.audio-player {
 		width: 5rem;
 		height: 7rem;
@@ -201,13 +302,166 @@
 	.audio-player :global(#video-preview-section) {
 		height: 100%;
 	}
-
-	.drawer {
-		position: absolute;
-		top: 0;
-		z-index: 31;
+	aside {
+		flex: none;
+		max-width: 29%;
+		min-height: 0;
+		overflow: hidden;
+	}
+	main.centered {
+		--source-align: center;
+		--source-margin: -40px 90px 6px;
+	}
+	main {
+		background: color-mix(in srgb, var(--bg-primary) 55%, var(--bg-secondary));
 		display: flex;
-		width: min(94%, 24rem) !important;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		container-type: inline-size;
+	}
+	nav,
+	.modes,
+	button,
+	.banner {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		font-size: 13px;
+	}
+	nav {
+		flex: none;
 		background: var(--bg-secondary);
+		min-height: 48px;
+		padding: 6px 10px;
+		border-bottom: 1px solid var(--border-color);
+		/* La barre glisse au-dessus des passages sans redimensionner la liste virtuelle. */
+		margin-bottom: calc(-1 * var(--bar-space));
+	}
+	nav,
+	.banner {
+		position: relative;
+		z-index: 1;
+		transition: transform 0.18s ease-out;
+	}
+	nav.retracted {
+		transform: translateY(-100%);
+	}
+	nav:not(.retracted) + .banner {
+		transform: translateY(var(--bar-space));
+	}
+	.review-notice {
+		flex: 1;
+		text-align: center;
+		font-size: 12px;
+		color: var(--text-secondary);
+	}
+	.review-notice button {
+		display: inline;
+		padding: 0;
+		min-height: 0;
+		font-size: inherit;
+		color: var(--accent-primary);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.review-notice button:hover {
+		color: var(--color-blue-400);
+		background: transparent;
+	}
+	@container (max-width: 860px) {
+		nav {
+			flex-wrap: wrap;
+		}
+		.review-notice {
+			order: 1;
+			flex-basis: 100%;
+		}
+	}
+	button {
+		padding: 5px 8px;
+		min-height: 30px;
+		color: var(--text-secondary);
+		border-radius: 6px;
+		justify-content: center;
+		transition: background 0.15s;
+	}
+	button:hover {
+		background: var(--bg-accent);
+	}
+	.side,
+	.ai {
+		color: var(--accent-primary);
+	}
+	.modes {
+		background: var(--bg-primary);
+		padding: 3px;
+		border-radius: 8px;
+		gap: 2px;
+	}
+	button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 20%, transparent);
+		font-weight: 600;
+	}
+	.banner {
+		flex-wrap: wrap;
+		padding: 4px 12px;
+		background: color-mix(in srgb, var(--translation-link) 14%, var(--bg-secondary));
+	}
+	.drawer,
+	.choose {
+		position: relative;
+		background: var(--bg-secondary);
+		height: min(78dvh, 100%) !important;
+		overflow: hidden !important;
+		padding-top: 18px;
+	}
+	.choose {
+		padding: 20px;
+		max-height: 70dvh;
+		width: min(420px, 95vw);
+		height: auto !important;
+		overflow: auto !important;
+		border-radius: 12px;
+		font-size: 14px;
+		overflow-wrap: anywhere;
+	}
+	.choose button {
+		justify-content: start;
+		padding: 12px;
+	}
+	@container (max-width:580px) {
+		.modes :global(svg) {
+			display: none;
+		}
+		nav {
+			gap: 3px;
+			padding: 4px;
+		}
+		button {
+			font-size: 12px;
+			padding: 4px 7px;
+			min-height: 36px;
+		}
+		.side {
+			min-width: 34px;
+		}
+		.ai {
+			gap: 4px;
+		}
+		.modes button {
+			min-height: 30px;
+		}
+	}
+	@container (max-width:430px) {
+		.speech span {
+			display: none;
+		}
+	}
+	@container (max-width:365px) {
+		.ai span {
+			display: none;
+		}
 	}
 </style>

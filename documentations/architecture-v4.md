@@ -127,7 +127,7 @@ classDiagram
     SpeechTranslationPart --> "1" SpeechPart : id stable
     SpeechTranslationPart *-- "0..1" QuranTranslationSegment : passage
     QuranTranslationSegment ..> QuranSelection : reprend les bornes
-    VerseTranslation *-- QuranSelection
+    VerseTranslation : startWordIndex, endWordIndex, isBruteForce
 ```
 
 `TranslationProgress` regroupe le statut, le motif de relecture et le calcul des filtres.
@@ -139,6 +139,22 @@ chaque entrée doit correspondre à la source. L'ordre de `SpeechClip.parts` dé
 compris si un même verset apparaît deux fois. `QuranSelection` exprime des unités de l'édition
 traduite, distinctes des mots arabes. La récitation conserve ses champs de sélection à plat dans le
 fichier.
+
+L’onglet Translations partage la navigation entre Continu et Focus, les volets du bureau et les
+feuilles mobiles. Les préférences et la dernière position sont rattachées au projet. La liste et le
+texte montent uniquement les passages proches de la fenêtre visible. La visibilité des éditions dans
+cet espace est indépendante des pistes du rendu.
+
+Les bornes de récitation sont des champs réactifs directs pour que l’historique n’enregistre chaque
+écriture qu’une fois. Les plages de style et les liens sont indexés localement. Un changement
+d’extrait les décale et les intersecte avec les occurrences conservées. Le champ `manuallyEdited`
+permet de distinguer une édition humaine d’une simple validation.
+
+Le diagnostic « Verse coverage » dans `editor/translations/coverage.ts` regroupe les passages
+coraniques contigus dans l’ordre de la piste avant les filtres. Un redémarrage sépare les
+occurrences. Les extrémités non récitées et les textes personnalisés ne produisent pas d’alerte. Le
+contrôle ne modifie aucun statut. La correction proposée affiche le nouveau texte du voisin et passe
+par `editTranslations` pour une seule édition, avec les verrous et l’historique du projet.
 
 Le catalogue public des éditions est partagé. Les langues activées, les textes enregistrés et le
 cache de chapitres par fournisseur appartiennent au projet. Une coupe ou une segmentation prépare

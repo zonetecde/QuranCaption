@@ -22,6 +22,8 @@ export default {
 			REDO: 'Terapkan kembali perubahan yang dibatalkan.',
 			SEARCH: 'Buka pencarian ayat atau bagian dalam proyek.',
 			CLOSE_SEARCH: 'Tutup panel pencarian saat mengetik sekalipun.',
+			FOCUS_PREVIOUS_SUBTITLE: 'Tampilkan subtitel atau ayat sebelumnya dalam mode Fokus.',
+			FOCUS_NEXT_SUBTITLE: 'Tampilkan subtitel atau ayat berikutnya dalam mode Fokus.',
 			NEXT_SUBTITLE: 'Pindahkan posisi putar ke takarir berikutnya.',
 			PREVIOUS_SUBTITLE: 'Pindahkan posisi putar ke takarir sebelumnya.',
 			SETTINGS: 'Buka pengaturan aplikasi.',

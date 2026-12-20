@@ -26,6 +26,9 @@
 	import { fade } from 'svelte/transition';
 
 	const compact = $derived(display.compact);
+	const showTransport = $derived(
+		!compact && !globalState.settings!.persistentUiState.subtitlesPlaybackControlsCollapsed
+	);
 
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import Transport from './SubtitleTransport.svelte';
@@ -256,10 +259,7 @@
 					{/if}
 				</aside>
 			</div>
-			{#if !compact && !globalState.settings!.persistentUiState.subtitlesPlaybackControlsCollapsed}<Transport
-					{compact}
-					bind:preview
-				/>{/if}
+			{#if showTransport}<Transport {compact} bind:preview />{/if}
 		</div>
 		<DiviseurRedimensionnable
 			orientation="horizontal"

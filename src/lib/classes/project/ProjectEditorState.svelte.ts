@@ -252,11 +252,17 @@ export class SubtitlesEditorState extends SerializableBase {
 }
 
 export class TranslationsEditorState extends SerializableBase {
-	// Indique la position du scroll dans l'éditeur de traductions
-	scrollPosition: number = $state(0);
+	focus = $state(false);
+	focusByVerse = $state(true);
+	centerText = $state(false);
+	showMeanings = $state(true);
+	editionFilter = $state('');
+	rangeFilter = $state<'split' | 'partial' | 'manual' | 'issues' | 'gap' | 'duplicate' | ''>('');
+	playOnSelection = $state(false);
+	hideList = $state(false);
+	hideSettings = $state(false);
 
 	isTranslationWbwMappingMode: boolean = $state(false);
-	translationWbwActiveArabicWordIndex: number = $state(0);
 
 	aiWbwTranslationStartTimeMs: number = $state(0);
 	aiWbwTranslationEndTimeMs: number = $state(0);
@@ -264,24 +270,25 @@ export class TranslationsEditorState extends SerializableBase {
 
 	// Dernier sous-titre lu dans l'éditeur de traductions pour reprendre là où on s'est arrêté
 	lastReadClipId: number | null = $state(null);
-	lastReadUpdatedAt: string | null = $state(null);
 
 	// Indique le filtre actuellement appliqué dans l'éditeur de traductions
 	filters: { [statut: string]: boolean } = $state({
 		'to review': true,
 		'ai error': true,
 		error: true,
-		'ai trimmed': true,
-		'automatically trimmed': true,
+		'ai trimmed': false,
+		'automatically trimmed': false,
 		fetched: false,
-		reviewed: true,
-		'completed by default': false
+		reviewed: false,
+		'completed by default': false,
+		undefined: false
 	});
 
 	searchQuery: string = $state('');
 	onlyShowOverlappingSubtitles: boolean = $state(false);
 
 	checkOnlyFilters(list: string[]) {
+		this.rangeFilter = '';
 		for (const key of list) {
 			if (!(key in this.filters)) this.filters[key] = false;
 		}

@@ -34,6 +34,7 @@ export default {
 		overwriteMany:
 			'This new subtitle will overwrite all or part of {count:number} existing subtitles.',
 		createHint: 'Select words and press {key} to create a subtitle.',
+		editHint: 'Change the selection and press {key} to confirm.',
 		manualHint: 'Select the words. Set the start, then play to the end of the phrase.',
 		aiHint: 'Use cloud or on-device alignment',
 		segmentation: 'Segmentation',

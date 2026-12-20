@@ -117,6 +117,10 @@ const catalog = {
 		ADD_TASLEEM: ['recitation'],
 		ADD_SADAQA: ['recitation']
 	},
+	TRANSLATIONS: {
+		FOCUS_PREVIOUS_SUBTITLE: ['translationFocus', 'arrowleft'],
+		FOCUS_NEXT_SUBTITLE: ['translationFocus', 'arrowright', 'enter']
+	},
 	EDITING: {
 		SELECT_ALL_SUBTITLES: ['style', 'ctrl+a'],
 		TOGGLE_STYLE_LIBRARY: ['style'],
@@ -194,6 +198,7 @@ const modes: Record<Context, string[]> = {
 	recitation: ['recitation'],
 	speech: [...speechModes, 'transcriptInput'],
 	speechEdit: ['speechEdit'],
+	translationFocus: ['translationFocus'],
 	speechTranslation: ['translationInput'],
 	wbw: ['speechWbw']
 };
@@ -221,6 +226,7 @@ const priorities: Partial<Record<Context, number>> = {
 	style: 10,
 	recitation: 10,
 	subtitles: 10,
+	translationFocus: 10,
 	speech: 10,
 	speechEdit: 20,
 	selection: 20,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CollapsedPanel from '../../CollapsedPanel.svelte';
 	import { StylesEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
 	import WordTools from './WordTools.svelte';
 	import WordList from './WordList.svelte';
@@ -254,17 +255,15 @@
 				/>
 			{/if}
 		{:else}
-			<button
-				class="rail"
-				type="button"
+			<CollapsedPanel
+				icon="grid_view"
+				label={$studioLabels.library()}
 				title={shortcutTitle(
 					presetLibraryOpen ? $studioLabels.library() : $studioLabels.seeEffects(),
 					shortcuts.TOGGLE_STYLE_LIBRARY.keys
 				)}
 				onclick={() => (inspector.libraryOpen = true)}
-				><span class="material-icons-outlined">grid_view</span><span>{$studioLabels.library()}</span
-				></button
-			>
+			/>
 		{/if}
 		<section class="work-area relative flex-1 min-w-0 flex flex-col min-h-0">
 			<div
@@ -374,13 +373,13 @@
 					>
 				</div>
 			{:else}
-				<button
-					class="rail"
-					type="button"
+				<CollapsedPanel
+					right
+					icon="tune"
+					label={hiddenScope}
 					title={shortcutTitle($touchTimeline.inspector(), shortcuts.TOGGLE_STYLE_INSPECTOR.keys)}
 					onclick={() => (inspector.open = true)}
-					><span class="material-icons-outlined">tune</span><span>{hiddenScope}</span></button
-				>
+				/>
 			{/if}
 		{/if}
 	</div>
@@ -581,23 +580,6 @@
 		border: 0;
 	}
 
-	.rail {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		width: 32px;
-		padding-top: 10px;
-		gap: 8px;
-		color: var(--text-secondary);
-		background: var(--bg-secondary);
-		font-size: 12px;
-	}
-	.rail:hover {
-		color: var(--accent-primary);
-	}
-	.rail span:last-child {
-		writing-mode: vertical-rl;
-	}
 	.preview-area,
 	.timeline-area,
 	.compact .work-area {

@@ -21,6 +21,8 @@ export function categoryLabel(id: string): string {
 			return t.batch.project();
 		case 'MONTAGE':
 			return t.editor.videoEditor();
+		case 'TRANSLATIONS':
+			return t.editor.translations();
 		case 'EDITING':
 			return shortcutText('editing');
 		case 'BATCH':
@@ -92,6 +94,8 @@ export function contextLabel(id: string): string {
 			return speech;
 		case 'speechEdit':
 			return speech + ' · ' + t.editor.editingTranscript();
+		case 'translationFocus':
+			return t.editor.translations();
 		case 'speechTranslation':
 			return t.editor.translations() + ' · ' + t.home.speech();
 		case 'wbw':
@@ -107,6 +111,8 @@ export function contextLabel(id: string): string {
 
 const timelineLabels = {
 	CENTER_PLAYHEAD: 'centerPlayhead',
+	FOCUS_PREVIOUS_SUBTITLE: 'previousSubtitle',
+	FOCUS_NEXT_SUBTITLE: 'nextSubtitle',
 	NEXT_SUBTITLE: 'nextSubtitle',
 	PREVIOUS_SUBTITLE: 'previousSubtitle',
 	DUPLICATE: 'duplicate',

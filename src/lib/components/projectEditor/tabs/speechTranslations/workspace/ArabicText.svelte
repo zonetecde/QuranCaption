@@ -3,18 +3,10 @@
 	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
 	import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
+
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 
-	let {
-		subtitle,
-		isPlaying = false,
-		onPlaybackToggle
-	}: {
-		subtitle: SpeechClip;
-		isPlaying?: boolean;
-		onPlaybackToggle?: () => void;
-	} = $props();
+	let { subtitle }: { subtitle: SpeechClip } = $props();
 	let renderVersion = $state(0);
 	const renderParts = $derived.by(() => {
 		void renderVersion;
@@ -42,14 +34,14 @@
 	<div
 		class="noto-sans-arabic text-start leading-[1.9] text-primary"
 		dir="auto"
-		style="font-size:calc(1.5rem * var(--reading-scale,1));padding-inline:2.25rem"
+		style="font-size:calc(1.5rem * var(--reading-scale,1));"
 	>
 		{#each renderParts as part (part.id)}
 			<span
 				class={part.isQuran
-					? 'rounded-md bg-emerald-500/10 px-1 text-emerald-100'
+					? 'rounded-md bg-emerald-500/10 px-1 text-primary'
 					: part.isCitation
-						? 'rounded-md bg-amber-500/10 px-1 text-amber-100'
+						? 'rounded-md bg-amber-500/10 px-1 text-primary'
 						: ''}
 				style={part.extraCss}
 				dir={part.isQuran ? 'rtl' : 'auto'}
@@ -58,27 +50,4 @@
 			</span>
 		{/each}
 	</div>
-	{#if onPlaybackToggle}
-		<button
-			type="button"
-			class="absolute end-1 top-1 flex size-10 items-center justify-center rounded-full bg-accent text-primary opacity-70 transition-opacity hover:opacity-100"
-			aria-label={$LL.settings.shortcutAction.PLAY_PAUSE()}
-			data-translation-playback-clip-id={subtitle.id}
-			onclick={onPlaybackToggle}
-		>
-			<span class="material-icons text-lg">{isPlaying ? 'pause' : 'play_arrow'}</span>
-		</button>
-	{/if}
 </div>
-
-<style>
-	.noto-sans-arabic {
-		font-family: 'Noto Sans Arabic', sans-serif;
-	}
-
-	.noto-sans-arabic :global(.translation-style-flow),
-	.noto-sans-arabic :global(.translation-word-style) {
-		font-size: inherit;
-		line-height: inherit;
-	}
-</style>

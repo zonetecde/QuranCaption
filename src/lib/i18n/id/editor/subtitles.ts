@@ -34,6 +34,7 @@ export default {
 		overwriteMany:
 			'Subtitel baru akan menimpa sebagian atau seluruh isi {count} subtitel yang ada.',
 		createHint: 'Pilih kata dan tekan {key} untuk membuat subtitel.',
+		editHint: 'Ubah pilihan lalu tekan {key} untuk mengonfirmasi.',
 		manualHint: 'Pilih kata dan atur awal, lalu putar hingga akhir frasa.',
 		aiHint: 'Selaraskan di cloud atau perangkat',
 		segmentation: 'Segmentasi',

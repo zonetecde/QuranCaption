@@ -192,13 +192,15 @@
 						: $LL.editor.tooLong()} · {$desk.listen()}
 			</div>
 		{:else if compact && !overwritten}<div class="hint muted">{$desk.drag()}</div>
-		{:else if !edit}
+		{:else}
 			<div class="hint muted" class:warning={overwritten > 0}>
 				<span
-					>{$desk.from()}: <bdi dir="ltr">{clock(start)}</bdi> · {$desk.to()}:
-					<bdi dir="ltr">{clock(cursor, false)}</bdi>
+					>{$desk.from()}: <bdi dir="ltr">{clock(edit?.startTime ?? start)}</bdi> · {$desk.to()}:
+					<bdi dir="ltr">{edit ? clock(edit.endTime) : clock(cursor, false)}</bdi>
 					·
-					{#if overwritten}
+					{#if edit}
+						{$desk.editHint({ key: addKey || $desk.save() })}
+					{:else if overwritten}
 						<span class="text-amber-400"
 							>{overwritten === 1
 								? $desk.overwriteOne()
@@ -210,7 +212,8 @@
 						{addKey ? $desk.createHint({ key: addKey }) : $desk.manualHint()}
 					{/if}
 				</span>
-			</div>{/if}
+			</div>
+		{/if}
 		<div class="range">
 			<button
 				title={labels.SELECT_PREVIOUS_WORD()}
@@ -434,6 +437,8 @@
 		padding: 8px 18px;
 		background: var(--bg-secondary);
 		height: 54px;
+	}
+	header {
 		border-block-end: 1px solid var(--border-color);
 	}
 	button {

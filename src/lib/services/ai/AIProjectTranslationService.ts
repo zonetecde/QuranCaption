@@ -881,6 +881,7 @@ export function applyAIProjectTranslationResults(
 				continue;
 			}
 			updateTranslatedParts(candidate.translation, success);
+			candidate.translation.manuallyEdited = false;
 			candidate.translation.status = success.reviewReason ? 'to review' : 'ai translated';
 			candidate.translation.reviewReason = success.reviewReason ?? '';
 		}

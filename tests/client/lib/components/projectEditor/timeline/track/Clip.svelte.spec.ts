@@ -1318,7 +1318,11 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 	const project = globalState.currentProject!;
 	const { timeline } = project.content;
 	const asset = new Asset();
-	asset.type = AssetType.Image;
+	asset.type = AssetType.Video;
+	asset.metadata.timelineStreams = [
+		{ type: 'video', startMs: 0, durationMs: 10000 },
+		{ type: 'audio', startMs: 0, durationMs: 10000 }
+	];
 	asset.duration = new Duration(10000);
 	project.content.assets.push(asset);
 	const state = globalState.getTimelineState;
@@ -1330,7 +1334,7 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 	container.style.height = '800px';
 	const bin = document.createElement('button');
 	bin.dataset.binAsset = String(asset.id);
-	bin.textContent = 'Overlay.png';
+	bin.textContent = 'Overlay.mp4';
 	container.append(bin);
 	const row = container.querySelector<HTMLElement>('[data-kind=Video]')!;
 	await vi.waitFor(() => expect(row.offsetHeight).toBeGreaterThan(32));
@@ -1341,12 +1345,36 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 	const y = row.getBoundingClientRect().top + 4;
 	const pointer = { bubbles: true, isPrimary: true, pointerType: 'mouse', pointerId: 18 };
 	const move = { ...pointer, clientX: x, clientY: y };
+	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	document.dispatchEvent(new PointerEvent('pointermove', move));
+	await tick();
+	expect(container.querySelector('[data-provisional]')).toBeNull();
+	expect(container.querySelector('.target')?.getAttribute('data-lane')).toBe(String(base.id));
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	base.clips = [new AssetClip(0, 1000, asset.id)];
+	await tick();
+	const audio = container.querySelector<HTMLElement>('[data-kind=Audio]')!;
+	const audioMove = { ...move, clientY: audio.getBoundingClientRect().bottom - 4 };
+	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	document.dispatchEvent(new PointerEvent('pointermove', audioMove));
+	await tick();
+	expect(container.querySelector('[data-provisional]')).toBeNull();
+	expect(container.querySelector('.target')?.getAttribute('data-lane')).toBe(audio.dataset.lane);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	globalState.getAudioTrack.clips = [new AssetClip(0, 1000, asset.id)];
+	await tick();
+	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	document.dispatchEvent(new PointerEvent('pointermove', audioMove));
+	await tick();
+	expect(container.querySelector('[data-provisional][data-kind=Audio]')).toBeTruthy();
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	await tick();
 	ProjectHistoryManager.resetForCurrentProject();
 	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
 	expect(document.querySelector('.timeline-media-preview')).toBeNull();
 	document.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 30, clientY: 10 }));
 	const preview = document.querySelector<HTMLElement>('.timeline-media-preview')!;
-	expect(preview.textContent).toBe('Overlay.png');
+	expect(preview.textContent).toBe('Overlay.mp4');
 	expect(preview.getBoundingClientRect().left).toBe(42);
 	expect(getComputedStyle(preview).pointerEvents).toBe('none');
 	document.dispatchEvent(new PointerEvent('pointermove', move));
@@ -1372,7 +1400,7 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 	expect(
 		timeline.tracks.find((track) => track.id === Number(provisional))?.clips[0]?.startTime
 	).toBe(1300);
-	expect(base.clips).toHaveLength(0);
+	expect(base.clips).toHaveLength(1);
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect(timeline.tracks).toHaveLength(original);
 	expect(ProjectHistoryManager.redo()).toBe(true);

@@ -91,22 +91,34 @@
 			>
 		{/if}
 		{#if isExpanded && !status?.valid}
-			<input
-				type="password"
-				class="min-w-0 flex-1 p-2 rounded-lg bg-secondary"
-				placeholder={copy.huggingFaceTokenPlaceholder()}
-				bind:value={token}
-				disabled={isLoading}
-				onkeydown={(e) => e.key === 'Enter' && void connect()}
-			/>
-			<button class="btn-accent p-2" disabled={isLoading || !token.trim()} onclick={connect}
-				>{copy.huggingFaceConnect()}</button
-			>
-			<button
-				class="text-accent"
-				onclick={() => openUrl('https://huggingface.co/settings/tokens/new?tokenType=read')}
-				>{copy.huggingFaceCreateToken()}</button
-			>
+			<div class="w-full border-t border-color pt-3">
+				<ol class="list-decimal space-y-1.5 ps-5 text-secondary">
+					<li>
+						<button
+							class="text-accent font-semibold hover:underline"
+							onclick={() => openUrl('https://huggingface.co/settings/tokens/new?tokenType=read')}
+							>{copy.huggingFaceCreateToken()}</button
+						>
+					</li>
+					<li>{copy.huggingFaceSignInStep()}</li>
+					<li>{copy.huggingFaceNameToken()}</li>
+					<li>{copy.huggingFacePasteToken()}</li>
+				</ol>
+				<div class="mt-3 flex gap-2">
+					<input
+						type="password"
+						aria-label={copy.huggingFacePasteToken()}
+						class="min-w-0 flex-1 p-2 rounded-lg bg-secondary"
+						placeholder={copy.huggingFaceTokenPlaceholder()}
+						bind:value={token}
+						disabled={isLoading}
+						onkeydown={(e) => e.key === 'Enter' && void connect()}
+					/>
+					<button class="btn-accent p-2" disabled={isLoading || !token.trim()} onclick={connect}
+						>{copy.huggingFaceConnect()}</button
+					>
+				</div>
+			</div>
 		{/if}
 		{#if error || (status?.configured && !status.valid)}<p class="text-red-400" role="alert">
 				{error || copy.huggingFaceInvalidTokenFallback()}

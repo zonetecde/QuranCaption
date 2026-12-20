@@ -72,8 +72,11 @@
 
 	const AI_TRANSLATION_WORKER_COUNT = 3;
 
-	let { edition, isRunning = $bindable(false) }: { edition: Edition; isRunning?: boolean } =
-		$props();
+	let {
+		edition,
+		includeReviewed = $bindable(false),
+		isRunning = $bindable(false)
+	}: { edition: Edition; includeReviewed: boolean; isRunning?: boolean } = $props();
 
 	let advancedCandidates: AdvancedTrimVerseCandidate[] = $state([]);
 	let advancedBatches: AdvancedTrimBatch[] = $state([]);
@@ -190,11 +193,7 @@
 	}
 
 	function refreshCandidates(resetRange: boolean, project: Project): void {
-		advancedCandidates = buildAdvancedTrimVerseCandidates(
-			edition,
-			aiSettings().advancedAlsoAskReviewed,
-			project
-		);
+		advancedCandidates = buildAdvancedTrimVerseCandidates(edition, includeReviewed, project);
 		syncSelectionWindow(resetRange);
 		refreshBatchPreview();
 	}
@@ -202,6 +201,7 @@
 	$effect(() => {
 		const project = globalState.currentProject;
 		if (!project) return;
+		void includeReviewed;
 		untrack(() => refreshCandidates(true, project));
 	});
 
@@ -548,6 +548,16 @@
 </script>
 
 <div class="space-y-6">
+	<label class="flex items-center gap-3 text-sm text-secondary"
+		><input
+			type="checkbox"
+			disabled={isRunning}
+			bind:checked={includeReviewed}
+		/>{$LL.editor.manualAi.includeReviewed()}</label
+	>
+	{#if getTotalVerses() === 1}<p class="text-sm text-secondary">
+			{$LL.editor.eligibleVerses()} · <bdi>{advancedCandidates[0].verseKey}</bdi>
+		</p>{/if}
 	{#if getTotalVerses() === 0}
 		<div class="flex flex-col items-center justify-center py-16 text-center">
 			<div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-500/20">

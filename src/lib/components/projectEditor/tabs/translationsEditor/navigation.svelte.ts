@@ -1,0 +1,360 @@
+import { untrack } from 'svelte';
+import type { Project } from '$lib/classes/project/Project';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { VerseTranslation, SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
+import type { Edition } from '$lib/classes/translations/Edition';
+import {
+	coverage,
+	translationRows,
+	type Passage,
+	type Row
+} from '$lib/editor/translations/coverage';
+import { synchronizeBatchTranslationEditorFilters } from '$lib/services/batch/BatchTranslationService';
+
+export type Criterion = Project['projectEditorState']['translationsEditor']['rangeFilter'];
+/**
+ * @param {Project} project Projet ouvert.
+ * @returns {object} Navigation commune au bureau et au téléphone.
+ */
+export function navigation(project: Project) {
+	const editor = project.projectEditorState.translationsEditor;
+	const { timeline, projectTranslation: catalog } = project.content;
+	const speech = project.kind === 'speech';
+	const track = timeline.getSubtitleTrack();
+	const statuses = speech
+		? [
+				'to translate',
+				'to review',
+				'ai translated',
+				'reviewed',
+				'ai error',
+				'error',
+				'completed by default',
+				'undefined'
+			]
+		: [
+				'to review',
+				'ai error',
+				'error',
+				'ai trimmed',
+				'automatically trimmed',
+				'fetched',
+				'reviewed',
+				'completed by default',
+				'undefined'
+			];
+	const pending = speech
+		? ['to review', 'ai error', 'error', 'undefined']
+		: ['to review', 'ai error', 'error'];
+	const aiStatuses = ['ai trimmed', 'ai error', 'error'];
+	const partialStatuses = ['to review', 'ai error', 'error', 'reviewed', 'automatically trimmed'];
+	const rows = $derived(
+		translationRows(
+			track.clips.filter(
+				(c): c is Passage =>
+					c instanceof SubtitleClip ||
+					c instanceof PredefinedSubtitleClip ||
+					c instanceof SpeechClip
+			)
+		)
+	);
+	const visible = $derived(
+		catalog.addedTranslationEditions.filter((e) => e.showInTranslationsEditor)
+	);
+
+	let pinned = $state<number | null>(null);
+	let target = $state<{ id: number } | null>(null);
+	const scope = $derived(
+		visible.some((e) => e.name === editor.editionFilter)
+			? visible.filter((e) => e.name === editor.editionFilter)
+			: visible
+	);
+	const query = $derived(editor.searchQuery.trim().toLowerCase());
+	const all = $derived(
+		!editor.rangeFilter &&
+			!editor.onlyShowOverlappingSubtitles &&
+			statuses.every((s) => editor.filters[s])
+	);
+	const reviewing = $derived(
+		!editor.rangeFilter &&
+			!editor.onlyShowOverlappingSubtitles &&
+			statuses.every((s) => !!editor.filters[s] === pending.includes(s))
+	);
+	const checking = $derived(
+		editor.rangeFilter === 'issues' ||
+			editor.rangeFilter === 'gap' ||
+			editor.rangeFilter === 'duplicate'
+	);
+	const context = $derived.by(() => {
+		const ids = new Set<number>();
+		for (const row of rows)
+			if (row.overlap !== null) {
+				ids.add(row.clip.id);
+				ids.add(rows[row.index - 1].clip.id);
+			}
+		return ids;
+	});
+	const problems = $derived.by(() => {
+		const map = new Map<number, Map<string, Set<string>>>();
+		for (const row of rows) {
+			if (row.part !== 1 || row.parts.length < 2) continue;
+			for (const e of scope) {
+				const report = coverage(
+					row.parts,
+					e,
+					catalog.versesTranslations[e.name]?.[row.reference] ?? ''
+				);
+				for (const p of report)
+					for (const i of p.indices) {
+						const id = row.parts[i].id;
+						if (!map.has(id)) map.set(id, new Map());
+						const editions = map.get(id)!;
+						if (!editions.has(e.name)) editions.set(e.name, new Set());
+						editions.get(e.name)!.add(p.kind);
+					}
+			}
+		}
+		return map;
+	});
+	/** @param {Passage} clip Passage examiné. @param {Edition} e Édition. @returns {string} Texte affiché. */
+	function text(clip: Passage, e: Edition): string {
+		const t = clip.translations[e.name];
+		if (!t) return '';
+		return t instanceof SpeechTranslation && clip instanceof SpeechClip
+			? catalog.resolveStructuredTranslationText(e, clip, t)
+			: t instanceof SpeechTranslation
+				? ''
+				: t.text;
+	}
+	const unfinished = $derived(
+		new Set(
+			rows
+				.filter(({ clip }) =>
+					scope.some((e) => {
+						const t = clip.translations[e.name];
+						return t && pending.includes(t.status);
+					})
+				)
+				.map((r) => r.clip.id)
+		)
+	);
+	/** @param {Row} row Passage. @param {Edition} edition Édition examinée. @param {Criterion} kind Filtre. @returns {boolean} Correspondance pour cette édition. */
+	function matches(row: Row, edition: Edition, kind: Criterion): boolean {
+		const t = row.clip.translations[edition.name];
+		if (!t) return false;
+		if (kind === 'manual')
+			return t.manuallyEdited || (t instanceof VerseTranslation && t.isBruteForce);
+		if (kind === 'split') return row.group.size > 1;
+		if (kind === 'gap' || kind === 'duplicate' || kind === 'issues') {
+			const kinds = problems.get(row.clip.id)?.get(edition.name);
+			return !!kinds && (kind === 'issues' || kinds.has(kind));
+		}
+		return true;
+	}
+	/** @param {Criterion} kind Préréglage. @returns {string[]} Statuts à cocher dans les éditions ciblées. */
+	function presetStatuses(kind: Criterion): string[] {
+		if (!kind) return statuses;
+		if (kind === 'partial') return partialStatuses;
+		const found = new Set<string>();
+		for (const row of rows)
+			for (const e of scope)
+				if (matches(row, e, kind)) found.add(row.clip.translations[e.name].status);
+		return [...found];
+	}
+	const filtered = $derived.by(() => {
+		const passages = rows;
+		const editions = scope;
+		const filters = { ...editor.filters };
+		const kind = editor.rangeFilter;
+		const overlap = editor.onlyShowOverlappingSubtitles;
+		const search = query;
+		/** @param {Row} row Passage examiné. @returns {boolean} Correspondance avec les filtres actifs. */
+		function include(row: Row): boolean {
+			const { clip, reference } = row;
+			if (speech && clip.id === pinned) return true;
+			if (overlap && !context.has(clip.id)) return false;
+
+			const sourceMatch =
+				!search ||
+				(/^\d+:\d+$/.test(search)
+					? reference === search ||
+						(clip instanceof SpeechClip &&
+							clip.parts.some(
+								(part) =>
+									part.type === 'quran' &&
+									part.reference &&
+									part.reference.surah + ':' + part.reference.verse === search
+							))
+					: reference.includes(search) || clip.text.toLowerCase().includes(search));
+			if (!editions.length) return sourceMatch && !kind;
+			return editions.some((e) => {
+				const t = clip.translations[e.name];
+				if (!t || !filters[t.status] || !matches(row, e, kind)) return false;
+				return sourceMatch || text(clip, e).toLowerCase().includes(search);
+			});
+		}
+		if (speech) return passages.filter(include);
+
+		// Figer les passages, sans figer leur contenu, jusqu’au prochain changement de filtre.
+		return untrack(() => {
+			const result: Row[] = [];
+			for (let start = 0; start < passages.length; ) {
+				const end = start + passages[start].group.size;
+				const group = passages.slice(start, end);
+				if (group.some(include)) result.push(...group);
+				start = end;
+			}
+			return result;
+		});
+	});
+	const indices = $derived(new Map(filtered.map((row, i) => [row.clip.id, i])));
+	const index = $derived.by(() => {
+		const id = editor.lastReadClipId;
+		if (id === null) return 0;
+		const exact = indices.get(id);
+		if (exact !== undefined) return exact;
+		const previous = rows.findIndex((r) => r.clip.id === id);
+		const next = filtered.findIndex((r) => r.index >= previous);
+		return next >= 0 ? next : Math.max(0, filtered.length - 1);
+	});
+	const current = $derived(filtered[index] as Row | undefined);
+	/** @param {number} id Sous-titre à activer. @param {boolean} scroll Déplacer la vue. @returns {void} */
+	function select(id: number, scroll = true): void {
+		if (editor.lastReadClipId !== id) {
+			editor.lastReadClipId = id;
+		}
+		if (scroll) target = { id };
+	}
+	/** @returns {void} Partage les filtres communs avec le lot. */
+	function sync(): void {
+		pinned = null;
+		if (project.detail.batchId !== null && !speech)
+			void synchronizeBatchTranslationEditorFilters(project.detail.batchId, project);
+	}
+	/** @param {string[]} list Statuts actifs. @param {Criterion} kind Diagnostic. @returns {void} */
+	function filter(list = statuses, kind: Criterion = ''): void {
+		editor.searchQuery = '';
+		editor.onlyShowOverlappingSubtitles = false;
+		editor.checkOnlyFilters(list);
+		editor.rangeFilter = kind;
+		sync();
+	}
+	/** @param {number} id Passage demandé hors filtre. @returns {void} */
+	function jump(id: number): void {
+		if (!filtered.some((r) => r.clip.id === id)) {
+			editor.editionFilter = '';
+			filter();
+		}
+		select(id);
+	}
+	/** @returns {void} Ouvre la vérification sur le premier passage en attente. */
+	function review(): void {
+		filter(pending);
+		editor.focus = true;
+		const first = filtered.find((r) => unfinished.has(r.clip.id));
+		if (first) select(first.clip.id);
+	}
+	/** @param {Row} row Passage affiché. @returns {boolean} Toutes les éditions ciblées sont terminées. */
+	function isComplete(row: Row): boolean {
+		return (
+			scope.length > 0 &&
+			scope.every((e) => {
+				const t = row.clip.translations[e.name];
+				return t?.isStatusComplete() || t?.status === 'ai translated';
+			})
+		);
+	}
+	return {
+		editor,
+		project,
+		catalog,
+		speech,
+		statuses,
+		pending,
+		select,
+		sync,
+		filter,
+		jump,
+		review,
+		isComplete,
+		get target() {
+			return target;
+		},
+		get rows() {
+			return rows;
+		},
+		get filtered() {
+			return filtered;
+		},
+		get current() {
+			return current;
+		},
+		get index() {
+			return index;
+		},
+		get visible() {
+			return visible;
+		},
+		get scope() {
+			return scope;
+		},
+		get unfinished() {
+			return unfinished;
+		},
+		get problems() {
+			return problems;
+		},
+		get all() {
+			return all;
+		},
+		get checking() {
+			return checking;
+		},
+		get reviewing() {
+			return reviewing;
+		},
+		get criterion() {
+			return editor.rangeFilter;
+		},
+		get preset() {
+			if (editor.rangeFilter) return editor.rangeFilter;
+			if (reviewing) return 'review';
+			if (!speech && statuses.every((s) => !!editor.filters[s] === aiStatuses.includes(s)))
+				return 'ai';
+			return statuses.every((s) => editor.filters[s]) ? '' : 'custom';
+		},
+		set preset(value: Criterion | 'ai' | 'review' | 'custom') {
+			if (value === 'custom') return;
+			editor.onlyShowOverlappingSubtitles = false;
+			if (value === 'ai' || value === 'review')
+				editor.checkOnlyFilters(value === 'ai' ? aiStatuses : pending);
+			else {
+				editor.checkOnlyFilters(presetStatuses(value));
+				editor.rangeFilter = value;
+			}
+			sync();
+		},
+		get edition() {
+			return scope.length === 1 && scope[0].name === editor.editionFilter
+				? editor.editionFilter
+				: '';
+		},
+		set edition(value: string) {
+			editor.editionFilter = value;
+			const kind = editor.rangeFilter;
+			if (kind) {
+				editor.checkOnlyFilters(presetStatuses(kind));
+				editor.rangeFilter = kind;
+				sync();
+			}
+		},
+		get pinned() {
+			return pinned;
+		},
+		set pinned(id: number | null) {
+			pinned = id;
+		}
+	};
+}
+export type Navigation = ReturnType<typeof navigation>;

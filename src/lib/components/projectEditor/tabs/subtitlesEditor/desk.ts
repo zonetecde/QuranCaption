@@ -8,11 +8,12 @@ import { getVerseWordCount } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
 
 type Labels = Record<
-	Exclude<keyof typeof subtitles.captionDesk, 'createHint' | 'overwriteMany'>,
+	Exclude<keyof typeof subtitles.captionDesk, 'createHint' | 'editHint' | 'overwriteMany'>,
 	() => string
 > & {
 	overwriteMany: (args: { count: number }) => string;
 	createHint: (args: { key: string }) => string;
+	editHint: (args: { key: string }) => string;
 };
 export const desk = derived(
 	LL,

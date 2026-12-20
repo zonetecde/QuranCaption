@@ -1,4 +1,6 @@
 <script lang="ts">
+	import TranslationWordSelector from '../../../translationsEditor/workspace/translation/TranslationWordSelector.svelte';
+	import { statuses } from '../../../translationsEditor/labels';
 	import { shortcutTitle, actionLabel } from '$lib/i18n/shortcutKey';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
@@ -6,6 +8,7 @@
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import {
+		shiftTranslationAnnotations,
 		getTranslationTrimUnits,
 		type QuranTranslationSegment
 	} from '$lib/classes/translations/Translation.svelte';
@@ -13,7 +16,7 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { type QuranPart, referenceKey } from '$lib/core/speechParts';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
-	import { onDestroy } from 'svelte';
+
 	import {
 		WbwTranslationService,
 		type WbwTranslationLanguageCode
@@ -21,7 +24,6 @@
 
 	const project = globalState.currentProject!;
 	const { history } = getProjectSession(project);
-	onDestroy(finishQuranRangeDrag);
 
 	let {
 		edition,
@@ -52,10 +54,6 @@
 	let quranWbwWordsByKey = $state<Record<string, string[]>>({});
 	let optionalIds = $state<string[]>([]);
 	let expandedFullVerseAnchorIds = $state<string[]>([]);
-
-	let quranDragAnchorId = $state<string | null>(null);
-	let quranDragStartIndex = $state(-1);
-	let quranDragHistoryActive = false;
 
 	/**
 	 * Retourne le libellé d'une zone libre selon sa position autour des ancres.
@@ -131,7 +129,12 @@
 		history.track('edit structured translation', () => {
 			translation().textPart(id).text = value;
 			clearRanges(id);
-			translation().updateStatus('reviewed', edition, project);
+			translation().manuallyEdited = true;
+			translation().updateStatus(
+				resolvedText().trim() ? 'reviewed' : 'to translate',
+				edition,
+				project
+			);
 			globalState.updateVideoPreviewUI();
 		});
 	}
@@ -255,69 +258,23 @@
 	function updateQuranRange(anchor: QuranPart, startUnitIndex: number, endUnitIndex: number): void {
 		if (locked) return;
 		const settings = getMutableQuranSettings(anchor);
-		settings.startUnitIndex = Math.min(startUnitIndex, endUnitIndex);
-		settings.endUnitIndex = Math.max(startUnitIndex, endUnitIndex);
+		const part = translation().parts[anchor.id];
+		Object.assign(
+			part,
+			shiftTranslationAnnotations(
+				part,
+				startUnitIndex - settings.startUnitIndex,
+				endUnitIndex - startUnitIndex + 1
+			)
+		);
+		settings.startUnitIndex = startUnitIndex;
+		settings.endUnitIndex = endUnitIndex;
 		settings.isBruteForce = false;
-		clearRanges(anchor.id);
+		translation().manuallyEdited = true;
 		translation().status = 'reviewed';
 		project.content.projectTranslation.updateProjectPercentage(project, edition);
 		translation().reviewReason = '';
 		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Démarre la sélection par glissement d'une traduction Quran.
-	 * @param {QuranPart} anchor Ancre Quran concernée.
-	 * @param {number} unitIndex Index du premier mot.
-	 * @param {PointerEvent} event Événement souris.
-	 * @returns {void}
-	 */
-	function beginQuranRangeDrag(anchor: QuranPart, unitIndex: number, event: PointerEvent): void {
-		if (locked) return;
-		if (!event.isPrimary || event.button !== 0 || quranDragHistoryActive) return;
-		(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
-		event.preventDefault();
-		history.begin('select Quran translation range');
-		quranDragHistoryActive = true;
-		quranDragAnchorId = anchor.id;
-		quranDragStartIndex = unitIndex;
-		updateQuranRange(anchor, unitIndex, unitIndex);
-	}
-
-	/**
-	 * Étend la sélection Quran jusqu'au mot survolé.
-	 * @param {QuranPart} anchor Ancre Quran concernée.
-	 * @param {number} unitIndex Index actuellement survolé.
-	 * @returns {void}
-	 */
-	function extendQuranRangeDrag(anchor: QuranPart, unitIndex: number): void {
-		if (quranDragAnchorId !== anchor.id || quranDragStartIndex < 0) return;
-		updateQuranRange(anchor, quranDragStartIndex, unitIndex);
-	}
-
-	/**
-	 * Termine la transaction de sélection Quran en cours.
-	 * @returns {void}
-	 */
-	function finishQuranRangeDrag(): void {
-		quranDragAnchorId = null;
-		quranDragStartIndex = -1;
-		if (!quranDragHistoryActive) return;
-		history.commit();
-		quranDragHistoryActive = false;
-	}
-
-	/**
-	 * Sélectionne un seul mot Quran au clavier.
-	 * @param {QuranPart} anchor Ancre Quran concernée.
-	 * @param {number} unitIndex Index du mot.
-	 * @returns {void}
-	 */
-	function selectSingleQuranUnit(anchor: QuranPart, unitIndex: number): void {
-		if (locked) return;
-		history.track('select Quran translation range', () => {
-			updateQuranRange(anchor, unitIndex, unitIndex);
-		});
 	}
 
 	/**
@@ -330,9 +287,10 @@
 		if (locked) return;
 		history.track('toggle manual Quran translation', () => {
 			const settings = getMutableQuranSettings(anchor);
-			if (manual && !settings.manualText) settings.manualText = getSelectedQuranText(anchor);
+			const before = getSelectedQuranText(anchor);
+			if (manual && !settings.manualText) settings.manualText = before;
 			settings.isBruteForce = manual;
-			clearRanges(anchor.id);
+			if (before !== getSelectedQuranText(anchor)) clearRanges(anchor.id);
 			translation().updateStatus('to translate', edition, project);
 		});
 		globalState.updateVideoPreviewUI();
@@ -350,12 +308,18 @@
 			const settings = getMutableQuranSettings(anchor);
 			settings.manualText = value;
 			clearRanges(anchor.id);
-			translation().updateStatus('reviewed', edition, project);
+			translation().manuallyEdited = true;
+			translation().updateStatus(
+				resolvedText().trim() ? 'reviewed' : 'to translate',
+				edition,
+				project
+			);
 			globalState.updateVideoPreviewUI();
 		});
 	}
 
 	$effect(() => {
+		if (!project.projectEditorState.translationsEditor.showMeanings) return;
 		for (const anchor of subtitle.parts) {
 			if (anchor.type !== 'quran') continue;
 
@@ -364,43 +328,41 @@
 	});
 </script>
 
-<svelte:window
-	onpointerup={finishQuranRangeDrag}
-	onpointercancel={finishQuranRangeDrag}
-	onblur={finishQuranRangeDrag}
-/>
-
-<div class="rounded-xl border border-color bg-accent p-2 sm:p-4 transition-colors">
+<div class="rounded-xl border border-color bg-secondary p-2 sm:p-4 transition-colors">
 	<div class="flex flex-wrap items-center gap-3 border-b border-color pb-3">
 		{#if translationCatalog.getTranslationMetadata(edition.language)?.flag}
 			<img
 				src={translationCatalog.getTranslationMetadata(edition.language)!.flag}
 				alt={edition.language}
-				class="h-5 w-5 rounded-sm"
+				class="h-3.5 w-5 rounded-sm"
 			/>
 		{/if}
-		<div class="min-w-0">
+		<div class="min-w-0 flex-1">
 			<p class="text-sm font-semibold text-primary">{edition.language}</p>
 			<p class="truncate text-xs text-thirdly">{edition.quranEdition?.author ?? ''}</p>
 		</div>
 		<div class="ms-auto flex items-center gap-2">
-			<span
-				class="rounded-full border px-2 py-1 text-xs {translation().status === 'ai translated'
-					? 'border-blue-500/30 bg-blue-500/15 text-blue-300'
-					: translation().status === 'to review'
-						? 'border-yellow-500/30 bg-yellow-500/15 text-yellow-300'
-						: translation().isStatusComplete()
-							? 'border-green-500/30 bg-green-500/15 text-green-300'
-							: 'border-orange-500/30 bg-orange-500/15 text-orange-300'}"
+			<button
+				type="button"
+				class="rounded-md px-2 py-1 text-xs"
+				style:color={translation().isStatusComplete()
+					? 'var(--translation-done)'
+					: translation().status === 'ai translated'
+						? 'var(--accent-primary)'
+						: 'var(--translation-warning)'}
+				disabled={locked || !resolvedText().trim()}
+				title={translation().status === 'reviewed'
+					? $LL.editor.toReview()
+					: $LL.translations.markAsReviewed()}
+				onclick={() =>
+					history.track('review translation', () =>
+						translation().updateStatus(
+							translation().status === 'reviewed' ? 'to review' : 'reviewed',
+							edition,
+							project
+						)
+					)}>{$statuses[translation().status]}</button
 			>
-				{translation().getFilterStatus() === 'ai translated'
-					? copy.aiTranslatedStatus()
-					: translation().status === 'to review'
-						? $LL.status.toReview()
-						: translation().getFilterStatus() === 'reviewed'
-							? copy.manuallyTranslatedStatus()
-							: $LL.editor.toReview()}
-			</span>
 		</div>
 	</div>
 
@@ -531,7 +493,7 @@
 								{/if}
 							</p>
 							{#if !isFullVerse}
-								{#if quranWbwWords.length > 0}
+								{#if project.projectEditorState.translationsEditor.showMeanings && quranWbwWords.length > 0}
 									<div
 										class="mt-0.5 flex max-w-xl flex-wrap items-center gap-x-1 text-[11px] text-thirdly opacity-65"
 										dir={WbwTranslationService.getLanguageDirection(getQuranWbwLanguageCode())}
@@ -595,55 +557,16 @@
 					{:else}
 						<div class="mt-3 rounded-lg border border-color bg-secondary p-3">
 							<p class="mb-2 text-xs font-semibold text-thirdly">{copy.editQuranRange()}</p>
-							<div
-								class="flex select-none flex-wrap items-center gap-y-1"
-								role="presentation"
-								onpointerup={finishQuranRangeDrag}
-							>
-								{#each units as unit, unitIndex (`${anchor.id}-${unitIndex}-${unit.text}`)}
-									{@const isSelected =
-										settings.startUnitIndex <= unitIndex && unitIndex <= settings.endUnitIndex}
-									{@const isFirstSelected = isSelected && unitIndex === settings.startUnitIndex}
-									{@const isLastSelected = isSelected && unitIndex === settings.endUnitIndex}
-									{@const isSingleSelected =
-										isSelected && settings.startUnitIndex === settings.endUnitIndex}
-									{@const selectedEdgeClass =
-										direction() === 'rtl'
-											? isLastSelected
-												? 'translation-word-last-selected'
-												: isFirstSelected
-													? 'translation-word-first-selected'
-													: 'translation-word-middle-selected'
-											: isLastSelected
-												? 'translation-word-first-selected'
-												: isFirstSelected
-													? 'translation-word-last-selected'
-													: 'translation-word-middle-selected'}
-									<button
-										type="button"
-										class="translation-word max-sm:min-h-10 touch-none cursor-pointer border-2 border-transparent px-1 py-1 text-sm transition-all duration-200 {isSelected
-											? `translation-word-selected text-[var(--text-on-selected-word)] ${
-													isSingleSelected
-														? 'translation-word-first-selected translation-word-last-selected'
-														: selectedEdgeClass
-												}`
-											: 'translation-word-not-selected rounded-md text-secondary'}"
-										onpointerdown={(event) => beginQuranRangeDrag(anchor, unitIndex, event)}
-										onpointerenter={(event) => {
-											if (event.isPrimary) extendQuranRangeDrag(anchor, unitIndex);
-										}}
-										onkeydown={(event) => {
-											if (event.key === 'Enter' || event.key === ' ') {
-												event.preventDefault();
-												selectSingleQuranUnit(anchor, unitIndex);
-											}
-										}}
-										ondragstart={(event) => event.preventDefault()}
-									>
-										{unit.text}
-									</button>
-								{/each}
-							</div>
+							<TranslationWordSelector
+								direction={direction()}
+								disabled={locked}
+								words={units.map((unit, wordIndex) => ({ text: unit.text, wordIndex }))}
+								isWordSelected={(i) => i >= settings.startUnitIndex && i <= settings.endUnitIndex}
+								onSelection={(start, end) =>
+									history.track('select Quran translation range', () =>
+										updateQuranRange(anchor, start, end)
+									)}
+							/>
 							<p class="mt-3 whitespace-pre-line text-sm font-medium text-primary">
 								{getSelectedQuranText(anchor)}
 							</p>
@@ -654,55 +577,3 @@
 		{/each}
 	</div>
 </div>
-
-<style>
-	textarea,
-	.translation-word {
-		font-size: calc(0.875rem * var(--reading-scale, 1));
-	}
-	@media (max-width: 640px) {
-		textarea {
-			font-size: max(1rem, calc(1rem * var(--reading-scale, 1)));
-		}
-	}
-	.translation-word {
-		border-left: 0 solid var(--accent-primary);
-		border-right: 0 solid var(--accent-primary);
-	}
-
-	.translation-word-selected {
-		background-color: var(--selected-word-bg);
-		border-top: 2px solid var(--accent-primary);
-		border-bottom: 2px solid var(--accent-primary);
-	}
-
-	.translation-word-first-selected {
-		border-right: 2px solid var(--accent-primary);
-		border-left: 0 solid var(--accent-primary);
-		border-radius: 0 8px 8px 0;
-	}
-
-	.translation-word-last-selected {
-		border-left: 2px solid var(--accent-primary);
-		border-right: 0 solid var(--accent-primary);
-		border-radius: 8px 0 0 8px;
-	}
-
-	.translation-word-first-selected.translation-word-last-selected {
-		border: 2px solid var(--accent-primary);
-		border-radius: 8px;
-	}
-
-	.translation-word-selected:hover {
-		position: relative;
-		z-index: 10;
-		background: var(--bg-accent);
-		color: var(--text-primary);
-	}
-
-	.translation-word-not-selected:hover {
-		background-color: var(--bg-accent);
-		border-color: var(--border-color);
-		color: var(--text-primary);
-	}
-</style>

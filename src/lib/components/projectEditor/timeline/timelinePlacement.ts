@@ -299,7 +299,12 @@ export function timelinePlacement(
 							edge = previousEdge;
 						else {
 							const boundary = trackBoundary(pane, kind, y);
-							if (boundary) edge = { type: kind, edge: boundary.edge };
+							if (
+								boundary &&
+								(kind === TrackType.CustomClip ||
+									timeline.tracks.some((t) => t.id === boundary.id && t.clips.length))
+							)
+								edge = { type: kind, edge: boundary.edge };
 						}
 					}
 				}

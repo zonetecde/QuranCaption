@@ -747,6 +747,7 @@ export function normalizeTranslationWbwRanges(
 abstract class TranslationProgress extends SerializableBase {
 	status: TranslationStatus = $state('undefined');
 	reviewReason = $state('');
+	manuallyEdited = $state(false);
 
 	isStatusComplete(): boolean {
 		return COMPLETE_TRANSLATION_STATUSES.includes(this.status);
@@ -880,35 +881,81 @@ export class Translation extends TranslationProgress {
 	}
 }
 
-export class VerseTranslation extends Translation {
-	// Le fichier de récitation conserve ses bornes à plat via les accesseurs ci-dessous.
-	static override __ignoredProperties = ['selection'];
-	selection = $state<QuranSelection>(quranSelection(0));
+type Annotations = Pick<SpeechTranslationPart, 'inlineStyleRuns' | 'wbwRanges'>;
 
-	/** @returns {number} Premier mot sélectionné dans l'édition. */
-	get startWordIndex(): number {
-		return this.selection.startUnitIndex;
+/**
+ * Conserve les occurrences communes aux deux extraits, y compris les mots répétés.
+ * @param {Annotations} source Annotations au début du geste.
+ * @param {number} offset Décalage de la nouvelle origine dans l'ancien extrait.
+ * @param {number} count Nombre d'unités retenues.
+ * @returns {Required<Annotations>} Plages locales de la nouvelle sélection.
+ */
+export function shiftTranslationAnnotations(
+	source: Annotations,
+	offset: number,
+	count: number
+): Required<Annotations> {
+	return {
+		inlineStyleRuns: (source.inlineStyleRuns ?? [])
+			.map((run) => ({
+				...run,
+				startWordIndex: Math.max(0, run.startWordIndex - offset),
+				endWordIndex: Math.min(count - 1, run.endWordIndex - offset)
+			}))
+			.filter((run) => run.startWordIndex <= run.endWordIndex),
+		wbwRanges: (source.wbwRanges ?? [])
+			.map((run) => ({
+				...run,
+				startUnitIndex: Math.max(0, run.startUnitIndex - offset),
+				endUnitIndex: Math.min(count - 1, run.endUnitIndex - offset)
+			}))
+			.filter((run) => run.startUnitIndex <= run.endUnitIndex)
+	};
+}
+
+export class VerseTranslation extends Translation {
+	/** Copie une reprise sans partager les annotations modifiables.
+	 * @param {VerseTranslation} previous Traduction précédente.
+	 * @returns {void}
+	 */
+	copySelectionFrom(previous: VerseTranslation): void {
+		this.manuallyEdited = previous.manuallyEdited;
+		this.text = previous.text;
+		this.startWordIndex = previous.startWordIndex;
+		this.endWordIndex = previous.endWordIndex;
+		this.isBruteForce = previous.isBruteForce;
+		this.copyInlineStylesFrom(previous);
+		this.wbwRanges = previous.wbwRanges.map((r) => ({ ...r }));
 	}
-	/** @param {number} value Premier mot inclus. @returns {void} */
-	set startWordIndex(value: number) {
-		this.selection.startUnitIndex = value;
+
+	/**
+	 * Sélectionne un extrait en préservant ses styles et ses liens valides.
+	 * @param {string} source Traduction complète.
+	 * @param {number} start Première unité incluse.
+	 * @param {number} end Dernière unité incluse.
+	 * @returns {void}
+	 */
+	selectRange(source: string, start: number, end: number): void {
+		const text = sliceTranslationTrimUnits(source, start, end);
+		if (
+			!this.isBruteForce &&
+			this.text === sliceTranslationTrimUnits(source, this.startWordIndex, this.endWordIndex)
+		) {
+			Object.assign(
+				this,
+				shiftTranslationAnnotations(this, start - this.startWordIndex, end - start + 1)
+			);
+			this.text = text;
+		} else this.setTextAndClearInlineStyles(text);
+		this.startWordIndex = start;
+		this.endWordIndex = end;
+		this.isBruteForce = false;
 	}
-	/** @returns {number} Dernier mot sélectionné dans l'édition. */
-	get endWordIndex(): number {
-		return this.selection.endUnitIndex;
-	}
-	/** @param {number} value Dernier mot inclus. @returns {void} */
-	set endWordIndex(value: number) {
-		this.selection.endUnitIndex = value;
-	}
-	/** @returns {boolean} Si la saisie manuelle remplace la sélection. */
-	get isBruteForce(): boolean {
-		return this.selection.isBruteForce;
-	}
-	/** @param {boolean} value Mode de saisie manuelle. @returns {void} */
-	set isBruteForce(value: boolean) {
-		this.selection.isBruteForce = value;
-	}
+
+	// Un seul champ observé par borne pour éviter une double entrée dans le journal.
+	startWordIndex = $state(0);
+	endWordIndex = $state(0);
+	isBruteForce = $state(false);
 
 	// Ranges associant les mots arabes aux unités de traduction trim.
 	wbwRanges: TranslationWbwRange[] = $state([]);
@@ -918,7 +965,7 @@ export class VerseTranslation extends Translation {
 
 		if (text === undefined) return; // déserialisation
 
-		this.selection = quranSelection(getTranslationTrimUnitCount(text) - 1);
+		this.endWordIndex = Math.max(0, getTranslationTrimUnitCount(text) - 1);
 		this.type = 'verse';
 	}
 

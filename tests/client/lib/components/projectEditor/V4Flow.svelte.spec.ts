@@ -16,7 +16,8 @@ import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import '../../../../../src/app.css';
 import { Edition } from '$lib/classes/translations/Edition';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
+import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
+import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import Exporter from '$lib/services/export/Exporter';
 import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
 import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
@@ -2461,4 +2462,426 @@ it('paints across subtitle rows without seeking and erases only the selected wor
 	await tick();
 	expect(container.querySelector('[data-word-list]')).toBeNull();
 	expect(project.projectEditorState.timeline.cursorPosition).toBe(1410);
+});
+
+it('translations desk keeps complete verses until the filters change or the tab reopens', async () => {
+	await page.viewport(1440, 910);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	const clips = data.content.timeline.tracks[1].clips;
+	const middle = clips.at(-2);
+	const first = structuredClone(middle);
+	first.id = clips.at(-3).id;
+	first.startTime = clips.at(-3).startTime;
+	first.endTime = middle.startTime;
+	first.duration = first.endTime - first.startTime;
+	first.endWordIndex = 1;
+	middle.startWordIndex = 2;
+	clips.at(-1).startWordIndex = middle.endWordIndex;
+	clips[clips.length - 3] = first;
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Translations;
+	state.translationsEditor.checkOnlyFilters(['to review', 'ai error', 'error']);
+	const [edition] = project.content.projectTranslation.addedTranslationEditions;
+	const [a, b, c] = globalState.getSubtitleClips.slice(-3);
+	a.translations[edition.name].status = 'to review';
+	b.translations[edition.name].status = 'to review';
+	c.translations[edition.name].status = 'reviewed';
+	const root = render(ProjectEditor).container;
+	root.style.height = '100dvh';
+	await tick();
+	const cards = '[data-translation-clip-id]';
+	const parts = root.querySelectorAll<HTMLElement>(cards);
+	expect(parts).toHaveLength(3);
+	for (const [i, part] of parts.entries()) {
+		const label = i + 1 + '/3';
+		expect(part.querySelector('header')?.textContent).toContain(label);
+		expect(root.querySelectorAll('.entry')[i].textContent).toContain(label);
+		if (i)
+			expect(part.getBoundingClientRect().top).toBe(parts[i - 1].getBoundingClientRect().bottom);
+	}
+	root
+		.querySelector<HTMLButtonElement>(`[data-translation-clip-id="${b.id}"] .translation-word`)!
+		.click();
+	await tick();
+	expect(b.translations[edition.name].status).toBe('reviewed');
+	expect(root.querySelectorAll(cards)).toHaveLength(3);
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	await tick();
+	state.currentTab = ProjectEditorTabs.Translations;
+	await tick();
+	expect(root.querySelectorAll(cards)).toHaveLength(3);
+	root
+		.querySelector<HTMLButtonElement>(`[data-translation-clip-id="${a.id}"] .translation-word`)!
+		.click();
+	await tick();
+	expect(a.translations[edition.name].status).toBe('reviewed');
+	expect(root.querySelectorAll(cards)).toHaveLength(3);
+	expect(root.querySelectorAll('.entry')).toHaveLength(3);
+	state.translationsEditor.searchQuery = '1:7';
+	await tick();
+	expect(root.querySelectorAll(cards)).toHaveLength(0);
+	state.translationsEditor.searchQuery = '';
+	await tick();
+	expect(root.querySelectorAll(cards)).toHaveLength(0);
+});
+
+it('translations desk advances only after the current subtitle or whole verse is complete', async () => {
+	await page.viewport(1440, 910);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	const clips = data.content.timeline.tracks[1].clips;
+	clips[1].verse = clips[0].verse;
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Translations;
+	const editor = state.translationsEditor;
+	editor.focusByVerse = false;
+	editor.focus = true;
+	editor.checkOnlyFilters(['reviewed', 'to review', 'automatically trimmed']);
+	const [a, b, c] = globalState.getSubtitleClips;
+	const [edition] = project.content.projectTranslation.addedTranslationEditions;
+	const first = a.translations[edition.name];
+	const second = b.translations[edition.name];
+	first.status = second.status = 'to review';
+	c.translations[edition.name].status = 'reviewed';
+	editor.lastReadClipId = a.id;
+	const root = render(ProjectEditor).container;
+	await tick();
+	const next = root.querySelector<HTMLButtonElement>('#translations-workspace footer .btn-accent')!;
+	expect(next.disabled).toBe(true);
+	await userEvent.keyboard('{ArrowRight}{Enter}');
+	expect(editor.lastReadClipId).toBe(a.id);
+	first.status = 'reviewed';
+	await tick();
+	expect(next.disabled).toBe(false);
+	await userEvent.keyboard('{Enter}');
+	await tick();
+	expect(editor.lastReadClipId).toBe(b.id);
+	expect(next.disabled).toBe(true);
+	editor.lastReadClipId = a.id;
+	editor.focusByVerse = true;
+	await tick();
+	expect(next.disabled).toBe(true);
+	expect(next.textContent).not.toContain('1/2');
+	await userEvent.keyboard('{ArrowRight}{Enter}');
+	expect(editor.lastReadClipId).toBe(a.id);
+	second.status = 'automatically trimmed';
+	await tick();
+	expect(next.disabled).toBe(false);
+	await userEvent.keyboard('{ArrowRight}');
+	await tick();
+	expect(editor.lastReadClipId).toBe(c.id);
+	expect(second.status).toBe('automatically trimmed');
+});
+
+it('translations desk uses the same passages in continuous and focus', async () => {
+	await page.viewport(1440, 910);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	delete data.preferences.translationsEditor.filters;
+	const catalog = data.content.projectTranslation;
+	const [en] = catalog.addedTranslationEditions;
+	const fr = 'qc-fr-hamidullah';
+	catalog.addedTranslationEditions.push({
+		...en,
+		name: fr,
+		key: fr,
+		language: 'French',
+		author: 'Muhammad Hamidullah'
+	});
+	catalog.versesTranslations[fr] = structuredClone(catalog.versesTranslations[en.name]);
+	for (const clip of data.content.timeline.tracks[1].clips)
+		clip.translations[fr] = structuredClone(clip.translations[en.name]);
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+
+	state.currentTab = ProjectEditorTabs.Translations;
+	vi.spyOn(WbwTranslationService, 'getWordsForRange').mockResolvedValue([
+		'One',
+		'Two',
+		'Three',
+		'Four'
+	]);
+	const history = getProjectSession(project).history;
+	const [first, second] = globalState.getSubtitleClips.slice(-2);
+	const neighbor = second.translations[en.name] as VerseTranslation;
+	neighbor.status = 'to review';
+	neighbor.reviewReason = 'Check wording';
+	first.translations[fr].manuallyEdited = true;
+	const initial = neighbor.toJSON();
+
+	expect(
+		Object.keys(state.translationsEditor.filters).filter((s) => state.translationsEditor.filters[s])
+	).toEqual(['to review', 'ai error', 'error']);
+	const editor = render(ProjectEditor);
+	const root = editor.container;
+	root.style.height = '100dvh';
+	await tick();
+	expect(root.querySelector('[data-translation-clip-id]')).toBeTruthy();
+	/** @param {string} selector Sélecteur du contrôle. @param {number} index Position. @returns {HTMLButtonElement} Bouton affiché. */
+	const button = (selector: string, index = 0) =>
+		root.querySelectorAll<HTMLButtonElement>(selector)[index];
+	expect(root.querySelector('.translation-desk nav .side')).toBeNull();
+	button('.list header .ms-auto').click();
+	button('.inspector nav .close').click();
+	await tick();
+	expect(root.querySelectorAll('.translation-desk > .rail')).toHaveLength(2);
+	button('.translation-desk > .rail').click();
+	button('.translation-desk > .rail.right').click();
+	await tick();
+	expect(root.querySelectorAll('.translation-desk > aside')).toHaveLength(2);
+	button('.review-notice button').click();
+	await tick();
+	expect(Object.values(state.translationsEditor.filters).every(Boolean)).toBe(true);
+	expect(root.querySelector('.review-notice')).toBeNull();
+	const pane = root.querySelector<HTMLElement>('#translations-workspace .passages')!;
+	const bar = root.querySelector<HTMLElement>('.translation-desk main nav')!;
+	await expect.poll(() => pane.clientHeight).toBe(bar.parentElement!.clientHeight);
+	const paneHeight = pane.clientHeight;
+	pane.scrollTop = 180;
+	await expect
+		.poll(() => bar.getBoundingClientRect().top - bar.parentElement!.getBoundingClientRect().top)
+		.toBe(-bar.offsetHeight);
+	expect(pane.clientHeight).toBe(paneHeight);
+	pane.scrollTop -= 5;
+	await expect
+		.poll(() => bar.getBoundingClientRect().top - bar.parentElement!.getBoundingClientRect().top)
+		.toBe(0);
+	pane.scrollTop = 0;
+	button('.list .search button').click();
+	await tick();
+	const advanced = root.querySelector('.advanced')!;
+	expect(advanced.querySelectorAll('use[href$="#ChevronDown"]')).toHaveLength(2);
+	expect(advanced.textContent).not.toContain('Unknown');
+	const presets = advanced.querySelectorAll('select')[1];
+	for (const [preset, checked] of [
+		['ai', ['ai error', 'error', 'ai trimmed']],
+		['partial', ['to review', 'ai error', 'error', 'automatically trimmed', 'reviewed']],
+		['review', ['to review', 'ai error', 'error']],
+		['manual', ['reviewed']],
+		['split', ['reviewed', 'to review', 'automatically trimmed']],
+		[
+			'',
+			[
+				'to review',
+				'ai error',
+				'error',
+				'ai trimmed',
+				'automatically trimmed',
+				'fetched',
+				'reviewed',
+				'completed by default'
+			]
+		]
+	] as const) {
+		presets.value = preset;
+		presets.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(presets.value).toBe(preset);
+		expect(advanced.querySelectorAll('input:checked')).toHaveLength(checked.length);
+		for (const status of checked) expect(state.translationsEditor.filters[status]).toBe(true);
+	}
+	await userEvent.hover(button('.advanced .style-info-trigger'));
+	expect(advanced.querySelector('[role="tooltip"]')?.matches(':popover-open')).toBe(true);
+	button('.list .search button').click();
+	await tick();
+	root.querySelectorAll<HTMLButtonElement>('.entry')[6].click();
+	await expect
+		.poll(() => bar.getBoundingClientRect().top - bar.parentElement!.getBoundingClientRect().top)
+		.toBe(-bar.offsetHeight);
+	root.querySelectorAll<HTMLButtonElement>('.modes button')[1].click();
+	await expect
+		.poll(() => bar.getBoundingClientRect().top - bar.parentElement!.getBoundingClientRect().top)
+		.toBe(0);
+	await expect
+		.poll(() => root.querySelector('.focused .meanings')?.textContent?.trim())
+		.toBe('One Two Three Four');
+	const center = root.querySelector<HTMLInputElement>('.focus-mode + label input')!;
+	expect(center.checked).toBe(false);
+	const words = root.querySelector<HTMLElement>('.focused .words')!;
+	const meanings = root.querySelector<HTMLElement>('.focused .meanings')!;
+	expect(getComputedStyle(words).justifyContent).toBe('flex-start');
+	expect(getComputedStyle(meanings).textAlign).toBe('left');
+	center.click();
+	await tick();
+	expect(getComputedStyle(words).justifyContent).toBe('center');
+	expect(getComputedStyle(meanings).textAlign).toBe('center');
+	center.click();
+	await tick();
+	const translationWord = button('.focused .translation-word');
+	expect(getComputedStyle(translationWord).fontSize).toBe('16px');
+	button('.size-control button', 1).click();
+	await tick();
+	expect(getComputedStyle(meanings).fontSize).toBe('15.75px');
+	expect(getComputedStyle(translationWord).fontSize).toBe('16px');
+	button('.size-control button', 3).click();
+	await tick();
+	expect(getComputedStyle(translationWord).fontSize).toBe('18px');
+	expect(getComputedStyle(meanings).fontSize).toBe('15.75px');
+	button('.size-control button').click();
+	button('.size-control button', 2).click();
+	await tick();
+	expect(button('.focus-mode button').getAttribute('aria-pressed')).toBe('true');
+	expect(root.querySelectorAll('section.focused')).toHaveLength(2);
+	button('.focus-mode button', 1).click();
+	await tick();
+	await userEvent.keyboard('{ArrowRight}');
+	expect(state.translationsEditor.lastReadClipId).toBe(second.id);
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(state.translationsEditor.lastReadClipId).toBe(first.id);
+	button('.focus-mode button').click();
+	await tick();
+	expect(root.querySelectorAll('section.focused')).toHaveLength(2);
+	expect(root.querySelector('#translations-workspace footer small')?.textContent?.trim()).toBe(
+		'7 / 7'
+	);
+	expect(button('#translations-workspace footer .btn-accent').disabled).toBe(true);
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(root.querySelectorAll('section.focused')).toHaveLength(1);
+	expect(state.translationsEditor.lastReadClipId).toBe(globalState.getSubtitleClips[5].id);
+	await userEvent.keyboard('{ArrowRight}');
+	expect(root.querySelectorAll('section.focused')).toHaveLength(2);
+	root.querySelectorAll<HTMLButtonElement>('.entry')[7].click();
+	await tick();
+	expect(state.translationsEditor.lastReadClipId).toBe(second.id);
+	expect(root.querySelectorAll('section.focused')).toHaveLength(2);
+	button('.focus-mode button', 1).click();
+	await tick();
+	expect(root.querySelectorAll('section.focused')).toHaveLength(1);
+	await userEvent.keyboard('{ArrowLeft}');
+	const focusKeys = globalState.settings!.shortcuts.TRANSLATIONS;
+	focusKeys.FOCUS_NEXT_SUBTITLE.keys = ['j'];
+	await tick();
+	expect(button('#translations-workspace footer .btn-accent').title.toLowerCase()).toContain('j');
+	await userEvent.keyboard('{ArrowRight}');
+	expect(state.translationsEditor.lastReadClipId).toBe(first.id);
+	await userEvent.keyboard('j');
+	expect(state.translationsEditor.lastReadClipId).toBe(second.id);
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(root.querySelectorAll('#wbw-translation-language option')).toHaveLength(7);
+	const secondWord = button('.focused .words button', 1);
+	const tooltip = secondWord.querySelector<HTMLElement>('[role="tooltip"]')!;
+	expect(getComputedStyle(tooltip).display).toBe('none');
+	await userEvent.hover(secondWord);
+	expect(getComputedStyle(tooltip).display).toBe('block');
+	expect(tooltip.textContent).toBe('Two');
+	expect(tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+		secondWord.getBoundingClientRect().top + 1
+	);
+	globalState.settings!.persistentUiState.wbwTranslationLanguage = 'ur';
+	await expect.poll(() => root.querySelector<HTMLElement>('.focused .meanings')?.dir).toBe('rtl');
+	expect(secondWord.querySelector<HTMLElement>('[role="tooltip"]')?.dir).toBe('rtl');
+	globalState.settings!.persistentUiState.wbwTranslationLanguage = 'en';
+	const arabic = root.querySelector<HTMLElement>('.focused .words .arabic')!;
+	expect(arabic.textContent).toBe('صِرَٰطَ');
+	expect(getComputedStyle(arabic).letterSpacing).toBe('normal');
+	const pressed = button('.focused .translation-word', 4);
+	pressed.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+	await tick();
+	expect(pressed.parentElement!.querySelectorAll('.chosen')).toHaveLength(5);
+	pressed.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+	await tick();
+	expect(pressed.parentElement!.querySelectorAll('.chosen')).toHaveLength(5);
+	const firstWord = button('.focused .translation-word');
+	const middleWord = button('.focused .translation-word', 1);
+	const lastWord = button('.focused .translation-word', 4);
+	expect(getComputedStyle(firstWord).borderStartStartRadius).toBe('8px');
+	expect(getComputedStyle(middleWord).borderStartStartRadius).toBe('0px');
+	expect(getComputedStyle(lastWord).borderStartEndRadius).toBe('8px');
+	expect(firstWord.getBoundingClientRect().right).toBe(middleWord.getBoundingClientRect().left);
+	expect(getComputedStyle(middleWord).borderInlineStartWidth).toBe('0px');
+	expect(parseFloat(getComputedStyle(middleWord).paddingInlineStart)).toBe(
+		parseFloat(getComputedStyle(document.documentElement).fontSize) / 4
+	);
+	expect(getComputedStyle(middleWord).borderInlineEndWidth).toBe('0px');
+	firstWord.click();
+	await tick();
+	expect(getComputedStyle(firstWord).borderRadius).toBe('8px');
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect((first.translations[en.name] as VerseTranslation).endWordIndex).toBe(4);
+	expect((first.translations[fr] as VerseTranslation).endWordIndex).toBe(6);
+	expect(neighbor.startWordIndex).toBe(5);
+	expect(neighbor.status).toBe('automatically trimmed');
+	expect(history.undo()).toBe(true);
+	expect(neighbor.toJSON()).toEqual(initial);
+	await tick();
+	// Une traduction déjà validée reste intacte, même en cas de trou.
+	neighbor.status = 'reviewed';
+	button('.focused .translation-word', 4).click();
+	await tick();
+	expect(neighbor.startWordIndex).toBe(7);
+	neighbor.status = 'to review';
+	const filters = state.translationsEditor;
+	filters.editionFilter = fr;
+	filters.rangeFilter = 'gap';
+	await tick();
+	expect(root.querySelectorAll('.entry')).toHaveLength(0);
+	filters.editionFilter = en.name;
+	await tick();
+	expect(root.querySelectorAll('.entry')).toHaveLength(2);
+	filters.rangeFilter = '';
+	await tick();
+	filters.editionFilter = '';
+
+	await page.viewport(1040, 800);
+	button('.modes button').click();
+	await tick();
+	const card = root.querySelector<HTMLElement>('#translations-workspace section.current')!;
+	expect(getComputedStyle(card).boxShadow).toBe('none');
+	expect(getComputedStyle(card.querySelector('.translation-word')!).fontSize).toBe('14px');
+	await expect
+		.poll(() => getComputedStyle(card.querySelector('.words')!).justifyContent)
+		.toBe('flex-start');
+	expect(card.querySelector('.words')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+		card.querySelector('header')!.getBoundingClientRect().bottom
+	);
+	await expect.poll(() => card.querySelector('.meanings')).toBeTruthy();
+	expect(getComputedStyle(card.querySelector('.meanings')!).textAlign).toBe('left');
+	expect(root.querySelector('.inspector')?.textContent).not.toContain('Center text');
+	await page.viewport(390, 844);
+	await expect.poll(() => root.querySelector('.translation-desk > aside')).toBeNull();
+	expect(getComputedStyle(root.querySelector('.current .words .arabic')!).letterSpacing).toBe(
+		'normal'
+	);
+	root.querySelectorAll<HTMLButtonElement>('.side')[1].click();
+	await tick();
+	button('.drawer nav button', 1).click();
+	await tick();
+	Array.from(root.querySelectorAll<HTMLButtonElement>('.action'))
+		.find((b) => b.textContent?.includes('Link words'))!
+		.click();
+	await tick();
+	expect(state.translationsEditor.isTranslationWbwMappingMode).toBe(true);
+	const mapped = first.translations[en.name] as VerseTranslation;
+	const before = JSON.stringify(mapped.wbwRanges);
+	button('.current .words button', 1).click();
+	await tick();
+	button('.current .translation-word', 1).click();
+	await tick();
+	expect(JSON.stringify(mapped.wbwRanges)).not.toBe(before);
+	button('.banner button', 1).click();
+	await tick();
+	expect(state.translationsEditor.isTranslationWbwMappingMode).toBe(false);
+	button('.ai').click();
+	await tick();
+	expect(root.querySelectorAll('.choose button')).toHaveLength(3);
+	button('.choose button').click();
+	for (const language of ['ar', 'id', 'fr', 'en'] as const) {
+		loadLocale(language);
+		setLocale(language);
+		root.dir = language === 'ar' ? 'rtl' : 'ltr';
+		root.classList.toggle('theme-polar-ice', language === 'ar' || language === 'fr');
+		await page.viewport(360, 780);
+		await tick();
+		expect(root.scrollWidth).toBeLessThanOrEqual(360);
+	}
 });

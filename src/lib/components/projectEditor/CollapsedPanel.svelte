@@ -1,0 +1,44 @@
+<script lang="ts">
+	let {
+		label,
+		icon,
+		right = false,
+		title = label,
+		onclick
+	}: {
+		label: string;
+		icon: string;
+		right?: boolean;
+		title?: string;
+		onclick: () => void;
+	} = $props();
+</script>
+
+<button class="rail" class:right type="button" {title} {onclick}>
+	<span class="material-icons-outlined" aria-hidden="true">{icon}</span><span>{label}</span>
+</button>
+
+<style>
+	.rail {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 32px;
+		padding-top: 10px;
+		gap: 8px;
+		color: var(--text-secondary);
+		background: var(--bg-secondary);
+		font-size: 12px;
+		border-right: 1px solid var(--border-color);
+	}
+	.rail.right {
+		border-right: 0;
+		border-left: 1px solid var(--border-color);
+	}
+	.rail:hover {
+		color: var(--accent-primary);
+	}
+	.rail span:last-child {
+		writing-mode: vertical-rl;
+	}
+</style>

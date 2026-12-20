@@ -104,6 +104,7 @@ function showReviewProject(
 		if (scope === 'flagged') {
 			const editor = project.projectEditorState.translationsEditor;
 			editor.checkOnlyFilters(['to review', 'ai error', 'error', 'undefined']);
+			editor.editionFilter = editionName;
 			editor.searchQuery = '';
 			editor.onlyShowOverlappingSubtitles = false;
 			const firstPending = getProjectSubtitleClips(project).find((clip) => {

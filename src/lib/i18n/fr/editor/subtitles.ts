@@ -34,6 +34,7 @@ export default {
 		overwriteMany:
 			'Le nouveau sous-titre écrasera tout ou partie de {count} sous-titres existants.',
 		createHint: 'Sélectionne les mots et appuie sur {key} pour créer un sous-titre.',
+		editHint: 'Modifie la sélection et appuie sur {key} pour valider.',
 		manualHint: 'Sélectionne les mots. Définis le début, puis écoute jusqu’à la fin de la phrase.',
 		aiHint: 'Aligner dans le Cloud ou sur cet appareil',
 		segmentation: 'Segmentation',

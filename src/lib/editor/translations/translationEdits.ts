@@ -1,4 +1,9 @@
-import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Edition } from '$lib/classes/translations/Edition';
+import {
+	VerseTranslation,
+	getTranslationTrimUnitCount
+} from '$lib/classes/translations/Translation.svelte';
+import { SubtitleClip, type ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import type { Synchronous } from '$lib/core/History';
 import LL from '$lib/i18n/i18n-svelte';
@@ -43,4 +48,66 @@ export function editTranslations<T>(
 	)
 		throw new Error(get(LL).translations.aiTranslationSourceChanged());
 	return history.track<T>(label, apply);
+}
+
+/**
+ * Valide la traduction et propage sa limite dans la même transaction, même hors écran.
+ * @param {Project} project Projet propriétaire.
+ * @param {ClipWithTranslation} clip Passage validé.
+ * @param {Edition} edition Édition modifiée.
+ * @returns {void}
+ */
+export function reviewTranslation(
+	project: Project,
+	clip: ClipWithTranslation,
+	edition: Edition
+): void {
+	const { timeline, projectTranslation } = project.content;
+	if (timeline.getSubtitleTrack().locked || timeline.translations[edition.name]?.locked) return;
+	const current = clip.translations[edition.name];
+	current.updateStatus('reviewed', edition, project);
+	if (!(clip instanceof SubtitleClip) || !(current instanceof VerseTranslation)) return;
+	const clips = timeline.getRecitationTrack().clips;
+	const index = clips.indexOf(clip);
+	if (index < 0) return;
+	let previous = clip;
+	let from = current;
+	for (let i = index + 1; i < clips.length; i++) {
+		const next = clips[i];
+		if (!(next instanceof SubtitleClip)) continue;
+		if (next.getVerseKey() !== clip.getVerseKey()) break;
+		const target = next.translations[edition.name];
+		if (
+			!(target instanceof VerseTranslation) ||
+			(target.isStatusComplete() && target.status !== 'automatically trimmed')
+		)
+			break;
+		if (
+			next.startWordIndex === previous.startWordIndex &&
+			next.endWordIndex === previous.endWordIndex
+		) {
+			target.copySelectionFrom(from);
+			target.updateStatus('reviewed', edition, project);
+			previous = next;
+			from = target;
+			continue;
+		}
+		if (from.isBruteForce || previous.endWordIndex + 1 !== next.startWordIndex) break;
+		const source = projectTranslation.versesTranslations[edition.name]?.[clip.getVerseKey()];
+		if (!source) break;
+		const last = getTranslationTrimUnitCount(source) - 1;
+		// Une plage intégrale ne donne aucune frontière de découpage.
+		const start =
+			from.startWordIndex === 0 && from.endWordIndex === last ? 0 : from.endWordIndex + 1;
+		if (start > last) break;
+		const end = target.endWordIndex < start ? last : Math.min(last, target.endWordIndex);
+		target.selectRange(source, start, end);
+		target.manuallyEdited = false;
+		target.updateStatus(
+			next.isLastWordsOfVerse ? 'automatically trimmed' : 'to review',
+			edition,
+			project
+		);
+		break;
+	}
 }

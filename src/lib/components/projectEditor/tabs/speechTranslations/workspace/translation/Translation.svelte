@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import TranslationWordSelector from '../../../translationsEditor/workspace/translation/TranslationWordSelector.svelte';
 	import { statuses } from '../../../translationsEditor/labels';
 	import { shortcutTitle, actionLabel } from '$lib/i18n/shortcutKey';
@@ -34,20 +35,13 @@
 		previousSubtitle?: SpeechClip;
 	} = $props();
 
-	const locked = $derived(
-		project.content.timeline.getSubtitleTrack().locked ||
-			project.content.timeline.translations[edition.name]?.locked === true
-	);
+	const locked = $derived(translationLock(project, [edition.name]));
 	const copy = $derived($LL.translations);
 	const translation = $derived(() => subtitle.getTranslation(edition));
 	const direction = $derived(() => (edition.direction === 'rtl' ? 'rtl' : 'ltr'));
 	const hasAnchors = $derived(subtitle.parts.some((part) => part.type !== 'text'));
-	const resolvedText = $derived(() =>
-		project.content.projectTranslation.resolveStructuredTranslationText(
-			edition,
-			subtitle,
-			translation()
-		)
+	const complete = $derived(
+		project.content.projectTranslation.hasSpeechTranslation(edition, subtitle, translation())
 	);
 
 	const requestedQuranWbwRanges = new Set<string>();
@@ -125,16 +119,12 @@
 	 * @returns {void}
 	 */
 	function updateText(id: string, value: string): void {
-		if (locked) return;
+		if (locked || translation().textPart(id).text === value) return;
 		history.track('edit structured translation', () => {
 			translation().textPart(id).text = value;
 			clearRanges(id);
 			translation().manuallyEdited = true;
-			translation().updateStatus(
-				resolvedText().trim() ? 'reviewed' : 'to translate',
-				edition,
-				project
-			);
+			translation().updateStatus(complete ? 'reviewed' : 'to translate', edition, project);
 			globalState.updateVideoPreviewUI();
 		});
 	}
@@ -271,9 +261,7 @@
 		settings.endUnitIndex = endUnitIndex;
 		settings.isBruteForce = false;
 		translation().manuallyEdited = true;
-		translation().status = 'reviewed';
-		project.content.projectTranslation.updateProjectPercentage(project, edition);
-		translation().reviewReason = '';
+		translation().updateStatus(complete ? 'reviewed' : 'to translate', edition, project);
 		globalState.updateVideoPreviewUI();
 	}
 
@@ -290,8 +278,10 @@
 			const before = getSelectedQuranText(anchor);
 			if (manual && !settings.manualText) settings.manualText = before;
 			settings.isBruteForce = manual;
-			if (before !== getSelectedQuranText(anchor)) clearRanges(anchor.id);
-			translation().updateStatus('to translate', edition, project);
+			if (before !== getSelectedQuranText(anchor)) {
+				clearRanges(anchor.id);
+				translation().updateStatus('to translate', edition, project);
+			}
 		});
 		globalState.updateVideoPreviewUI();
 	}
@@ -309,11 +299,7 @@
 			settings.manualText = value;
 			clearRanges(anchor.id);
 			translation().manuallyEdited = true;
-			translation().updateStatus(
-				resolvedText().trim() ? 'reviewed' : 'to translate',
-				edition,
-				project
-			);
+			translation().updateStatus(complete ? 'reviewed' : 'to translate', edition, project);
 			globalState.updateVideoPreviewUI();
 		});
 	}
@@ -327,6 +313,8 @@
 		}
 	});
 </script>
+
+{#if locked}<p class="text-xs text-secondary py-1">{locked}</p>{/if}
 
 <div class="rounded-xl border border-color bg-secondary p-2 sm:p-4 transition-colors">
 	<div class="flex flex-wrap items-center gap-3 border-b border-color pb-3">
@@ -350,7 +338,7 @@
 					: translation().status === 'ai translated'
 						? 'var(--accent-primary)'
 						: 'var(--translation-warning)'}
-				disabled={locked || !resolvedText().trim()}
+				disabled={!!locked || !complete}
 				title={translation().status === 'reviewed'
 					? $LL.editor.toReview()
 					: $LL.translations.markAsReviewed()}
@@ -374,7 +362,7 @@
 			<button
 				type="button"
 				class="btn px-3 py-2 text-xs disabled:opacity-50"
-				disabled={locked || !resolvedText().trim()}
+				disabled={!!locked || !complete}
 				onclick={() =>
 					history.track('review translation', () =>
 						translation().updateStatus('reviewed', edition, project)
@@ -396,7 +384,7 @@
 								>{label}</span
 							>
 							<textarea
-								readonly={locked}
+								readonly={!!locked}
 								value={translation().textPart(anchor.id).text ?? ''}
 								oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
 								title={desktopShortcuts
@@ -446,7 +434,7 @@
 						</div>
 					</div>
 					<textarea
-						readonly={locked}
+						readonly={!!locked}
 						value={translation().textPart(anchor.id).text ?? ''}
 						oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
 						title={desktopShortcuts
@@ -519,7 +507,7 @@
 								<input
 									type="checkbox"
 									checked={settings.isBruteForce}
-									disabled={locked}
+									disabled={!!locked}
 									onchange={(event) => setQuranManualMode(anchor, event.currentTarget.checked)}
 								/>
 								{copy.manualTranslation()}
@@ -531,7 +519,7 @@
 						<p class="mt-3 text-sm text-thirdly">{copy.quranTranslationMissing()}</p>
 					{:else if settings.isBruteForce}
 						<textarea
-							readonly={locked}
+							readonly={!!locked}
 							aria-label={copy.manualTranslation()}
 							value={settings.manualText}
 							oninput={(event) => updateQuranManualText(anchor, event.currentTarget.value)}
@@ -559,7 +547,7 @@
 							<p class="mb-2 text-xs font-semibold text-thirdly">{copy.editQuranRange()}</p>
 							<TranslationWordSelector
 								direction={direction()}
-								disabled={locked}
+								disabled={!!locked}
 								words={units.map((unit, wordIndex) => ({ text: unit.text, wordIndex }))}
 								isWordSelected={(i) => i >= settings.startUnitIndex && i <= settings.endUnitIndex}
 								onSelection={(start, end) =>

@@ -1,6 +1,9 @@
-import { getProjectSubtitleClips } from '$lib/editor/translations/translationEdits';
+import {
+	assertTranslationsUnlocked,
+	editTranslations,
+	getProjectSubtitleClips
+} from '$lib/editor/translations/translationEdits';
 import { translationTracks } from '$lib/core/tracks';
-import { getProjectSession } from '$lib/editor/session/projectSession';
 import { checkRequest } from '../providers/request';
 import { projectTask } from '../providers/projectTask';
 import { type SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -92,6 +95,7 @@ export async function fetchTranslationsFromOtherProjects(
 	options: FetchTranslationsOptions
 ): Promise<FetchTranslationResult> {
 	const { targetProject, edition, sourceProjectDetails, onProgress } = options;
+	assertTranslationsUnlocked(targetProject, [edition.name]);
 	const task = { isCurrent: projectTask(targetProject, !options.editor), signal: options.signal };
 	checkRequest(task);
 	const updates: {
@@ -186,39 +190,46 @@ export async function fetchTranslationsFromOtherProjects(
 	}
 	if (reportedProgress < 100) onProgress?.(100);
 
+	assertTranslationsUnlocked(targetProject, [edition.name]);
 	checkRequest(task);
-	return getProjectSession(targetProject).history.track('fetch translations', () => {
-		for (const { targetClip, sourceClip, source } of updates) {
-			const target = targetClip.translations[edition.name] as VerseTranslation;
-			const fullVerse = targetProject.content.projectTranslation.getVerseTranslation(
-				edition,
-				sourceClip.getVerseKey()
-			);
-			if (!source.isBruteForce && fullVerse) {
-				target.selectRange(fullVerse, source.startWordIndex, source.endWordIndex);
-			} else {
-				target.setTextAndClearInlineStyles(source.text);
-				target.startWordIndex = source.startWordIndex;
-				target.endWordIndex = source.endWordIndex;
-				target.isBruteForce = source.isBruteForce;
+	return editTranslations(
+		targetProject,
+		'fetch translations',
+		[edition.name],
+		updates.map((u) => u.targetClip),
+		() => {
+			for (const { targetClip, sourceClip, source } of updates) {
+				const target = targetClip.translations[edition.name] as VerseTranslation;
+				const fullVerse = targetProject.content.projectTranslation.getVerseTranslation(
+					edition,
+					sourceClip.getVerseKey()
+				);
+				if (!source.isBruteForce && fullVerse) {
+					target.selectRange(fullVerse, source.startWordIndex, source.endWordIndex);
+				} else {
+					target.setTextAndClearInlineStyles(source.text);
+					target.startWordIndex = source.startWordIndex;
+					target.endWordIndex = source.endWordIndex;
+					target.isBruteForce = source.isBruteForce;
+				}
+				target.manuallyEdited = false;
+				target.status = 'fetched';
+				if (source.isBruteForce) {
+					target.tryRecalculateTranslationIndexes(fullVerse);
+				}
+				changedIds.add(targetClip.id);
 			}
-			target.manuallyEdited = false;
-			target.status = 'fetched';
-			if (source.isBruteForce) {
-				target.tryRecalculateTranslationIndexes(fullVerse);
+			if (changedIds.size > 0) {
+				markInvalidAdvancedTrimTranslations(edition, {
+					project: targetProject,
+					shouldCheckTranslation: (_translation, subtitle) => changedIds.has(subtitle.id)
+				});
 			}
-			changedIds.add(targetClip.id);
+			targetProject.content.projectTranslation.updateProjectPercentage(targetProject, edition);
+			return {
+				fetched: changedIds.size,
+				review: getProjectTranslationReviewCounts(targetProject, edition.name)
+			};
 		}
-		if (changedIds.size > 0) {
-			markInvalidAdvancedTrimTranslations(edition, {
-				project: targetProject,
-				shouldCheckTranslation: (_translation, subtitle) => changedIds.has(subtitle.id)
-			});
-		}
-		targetProject.content.projectTranslation.updateProjectPercentage(targetProject, edition);
-		return {
-			fetched: changedIds.size,
-			review: getProjectTranslationReviewCounts(targetProject, edition.name)
-		};
-	});
+	);
 }

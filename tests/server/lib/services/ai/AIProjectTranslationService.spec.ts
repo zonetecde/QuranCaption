@@ -162,19 +162,17 @@ describe('AIProjectTranslationService', () => {
 		project.projectEditorState.translationsEditor.searchQuery = 'previous search';
 		project.projectEditorState.translationsEditor.filters = { 'to translate': true };
 		ProjectHistoryManager.resetForCurrentProject();
-		const report = validateAIProjectTranslationBatch(batch, {
-			i: [
+		const report = {
+			errors: [],
+			validItems: [
 				{
-					i: subtitle.id,
-					f: [],
-					c: [],
-					q: [],
-					issue: 'The source phrase is garbled. Listen and correct it first.'
+					candidate: batch.candidates[0],
+					partTexts: {},
+					quranRanges: {},
+					reviewReason: 'The source phrase is garbled. Listen and correct it first.'
 				}
 			]
-		});
-		expect(report.errors).toEqual([]);
-		expect(report.validItems).toHaveLength(1);
+		};
 		expect(translation.status).toBe('to translate');
 		expect(
 			resolveAIProjectTranslationSuccessContext(
@@ -361,7 +359,7 @@ describe('AIProjectTranslationService', () => {
 				i: [
 					{
 						i: batch.candidates[0].subtitle.id,
-						f: [location === 'free text' ? 'O Allah, [unclear phrase].' : '', ' then ', ''],
+						f: [location === 'free text' ? 'O Allah, [unclear phrase].' : 'He said ', ' then ', ''],
 						c: [{ i: 'citation-1', t: location === 'citation' ? '[inaudible]' : 'Quoted words' }],
 						q: [{ i: 'quran-0', s: 0, e: 1 }],
 						issue: ''
@@ -395,11 +393,16 @@ describe('AIProjectTranslationService', () => {
 		project.content.timeline.getFirstTrack(TrackType.Subtitle).clips.push(candidate.subtitle);
 		project.content.projectTranslation.addedTranslationEditions = [edition];
 		globalState.currentProject = project;
-		const report = validateAIProjectTranslationBatch(batch, {
-			i: [
-				{ i: candidate.subtitle.id, f: [], c: [], q: [], issue: 'Source wording needs checking.' }
+		const report = {
+			validItems: [
+				{
+					candidate,
+					partTexts: {},
+					quranRanges: {},
+					reviewReason: 'Source wording needs checking.'
+				}
 			]
-		});
+		};
 		applyAIProjectTranslationResults(globalState.currentProject!, edition, report.validItems, {
 			retryErrors: true,
 			overwriteAiTranslated: true,
@@ -411,6 +414,7 @@ describe('AIProjectTranslationService', () => {
 	});
 
 	test.each([
+		{ issue: 'No proposal', f: [], c: [], q: [] },
 		{ issue: null, f: [], c: [], q: [] },
 		{ issue: 12, f: [], c: [], q: [] },
 		{ issue: 'Unclear source', f: ['Partial translation'], c: [], q: [] },
@@ -519,7 +523,7 @@ describe('AIProjectTranslationService', () => {
 			i: [
 				{
 					i: 0,
-					f: ['', ' then ', ''],
+					f: ['He said ', ' then ', ''],
 					c: [{ i: 'citation-1', t: 'Actions are judged by intentions.' }],
 					q: [{ i: 'quran-0', s: 1, e: 3 }]
 				}
@@ -757,7 +761,7 @@ describe('AIProjectTranslationService', () => {
 			i: [
 				{
 					i: subtitleId,
-					f: ['', ' then he recalled ', ''],
+					f: ['He said ', ' then he recalled ', ''],
 					c: [{ i: 'citation-1', t: 'Actions are judged by intentions.' }],
 					q: [{ i: 'quran-0', s: 1, e: 3 }]
 				}
@@ -773,6 +777,19 @@ describe('AIProjectTranslationService', () => {
 		expect(report.validItems[0].partTexts[batch.candidates[0].anchors[1].i]).toBe(
 			'Actions are judged by intentions.'
 		);
+	});
+
+	test('rejects a missing required speech slot while allowing empty optional slots', () => {
+		const batch = createBatch();
+		const item = {
+			i: batch.candidates[0].subtitle.id,
+			f: [' ', ' then ', ''],
+			c: [{ i: 'citation-1', t: 'Quotation' }],
+			q: [{ i: 'quran-0', s: 1, e: 3 }]
+		};
+		expect(validateAIProjectTranslationBatch(batch, { i: [item] }).validItems).toHaveLength(0);
+		item.f[0] = 'He said';
+		expect(validateAIProjectTranslationBatch(batch, { i: [item] }).validItems).toHaveLength(1);
 	});
 
 	test('rejects missing anchors and generated marker braces', () => {
@@ -818,7 +835,7 @@ describe('AIProjectTranslationService', () => {
 			i: [
 				{
 					i: subtitleId,
-					f: ['', '', ''],
+					f: ['He said ', ' then ', ''],
 					c: [{ i: 'citation-1', t: 'Actions are judged by intentions.' }],
 					q: [{ i: 'quran-0', s: 2, e: 12 }]
 				}
@@ -838,7 +855,7 @@ describe('AIProjectTranslationService', () => {
 			i: [
 				{
 					i: subtitleId,
-					f: ['', ' then he recalled ', ''],
+					f: ['He said ', ' then he recalled ', ''],
 					c: [{ i: 'citation-1', t: 'Actions are judged by intentions.' }],
 					q: [{ i: 'quran-0', s: 1, e: 3 }]
 				}
@@ -885,7 +902,7 @@ describe('AIProjectTranslationService', () => {
 				edition,
 				report.validItems[0]
 			)
-		).toBe('there is no then he recalled Actions are judged by intentions.');
+		).toBe('He said there is no then he recalled Actions are judged by intentions.');
 
 		const applied = applyAIProjectTranslationResults(
 			globalState.currentProject!,
@@ -915,7 +932,7 @@ describe('AIProjectTranslationService', () => {
 			i: [
 				{
 					i: partialId,
-					f: ['', ' then ', ''],
+					f: ['He said ', ' then ', ''],
 					c: [{ i: 'citation-1', t: 'the narration' }],
 					q: [{ i: 'quran-0', s: 1, e: 3 }]
 				}
@@ -1008,7 +1025,7 @@ describe('AIProjectTranslationService', () => {
 			i: [
 				{
 					i: subtitleId,
-					f: ['', '', ''],
+					f: ['He said ', ' then ', ''],
 					c: [{ i: 'citation-1', t: 'Actions are judged by intentions.' }],
 					q: [{ i: 'quran-0', s: 0, e: 1 }]
 				}

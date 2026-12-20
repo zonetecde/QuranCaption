@@ -108,6 +108,15 @@ describe('SpeechTrack', () => {
 		tr.textPart(first.id).text = 'un';
 		tr.textPart(second.id).text = 'deux';
 		clip.translations.fr = tr;
+		project.content.timeline.translations.fr = { locked: true };
+		expect(
+			track.editTranscript(
+				clip,
+				clip.parts.filter((part) => part.id !== first.id)
+			)
+		).toBe(false);
+		expect(tr.textPart(first.id).text).toBe('un');
+		project.content.timeline.translations.fr.locked = false;
 		const { history } = getProjectSession(project);
 		expect(
 			track.editTranscript(

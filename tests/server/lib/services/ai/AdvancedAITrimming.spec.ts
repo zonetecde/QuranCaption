@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	applyAdvancedTrimValidationSuccess,
+	buildAdvancedTrimVerseCandidates,
 	buildAdvancedTrimBatches,
 	type AdvancedTrimValidationSuccess,
 	type AdvancedTrimVerseCandidate,
@@ -57,8 +58,7 @@ function createCandidate(index: number, wordCount: number): AdvancedTrimVerseCan
 		startTime: index * 1000,
 		endTime: (index + 1) * 1000,
 		subtitles: [],
-		coverageOnlyTexts: [],
-		hasFullVerseCoverage: false,
+		partialRecitation: false,
 		sourceTranslation: 'word '.repeat(wordCount).trim(),
 		wordCount,
 		segments: [],
@@ -177,7 +177,7 @@ describe('AdvancedAITrimming batches', () => {
 			...createCandidate(0, 2),
 			verseKey: '1:1',
 			sourceTranslation: 'Source words',
-			hasFullVerseCoverage: true,
+			partialRecitation: true,
 			subtitles: [subtitle],
 			segments: [
 				{
@@ -214,7 +214,7 @@ describe('AdvancedAITrimming batches', () => {
 			...createCandidate(0, 2),
 			verseKey: '1:1',
 			sourceTranslation: 'Source words',
-			hasFullVerseCoverage: true,
+			partialRecitation: true,
 			subtitles: [lockedSubtitle, pendingSubtitle],
 			segments: [
 				{
@@ -242,7 +242,7 @@ describe('AdvancedAITrimming batches', () => {
 
 		expect(batch.request.verses[0]).toEqual({
 			verseKey: '1:1',
-			hasFullVerseCoverage: true,
+			partialRecitation: true,
 			translation: '0:Source 1:words',
 			segments: [
 				{
@@ -276,7 +276,7 @@ describe('AdvancedAITrimming batches', () => {
 			...createCandidate(0, 2),
 			verseKey: '1:1',
 			sourceTranslation: 'Source words',
-			hasFullVerseCoverage: true,
+			partialRecitation: true,
 			subtitles: [subtitle],
 			segments: [
 				{
@@ -296,7 +296,24 @@ describe('AdvancedAITrimming batches', () => {
 			verses: [{ verseKey: '1:1', segments: [{ i: 0, text: '0:Source 1:words' }] }]
 		});
 
-		expect(validation.validVerses[0].result.segments[0].text).toBe('Source words');
+		expect(validation.validVerses[0].result.segments[0]).toMatchObject({
+			text: 'Source words',
+			start: 0
+		});
+		for (const [source, trimmed, expected, start] of [
+			['Hi, Hi,', '1:Hi,', 'Hi,', 1],
+			['同同字', '1:同 2:字', '同字', 1],
+			['one two three', '1:one 2:two', 'one two', undefined],
+			['at 10:30', '10:30', '10:30', undefined]
+		] as const) {
+			candidate.sourceTranslation = source;
+			const answer = validateAdvancedTrimBatchResult(batch, {
+				verses: [{ verseKey: '1:1', segments: [{ i: 0, trimmed }] }]
+			});
+			const segment = answer.validVerses[0].result.segments[0];
+			expect(segment.text).toBe(expected);
+			expect(segment.start).toBe(start);
+		}
 	});
 
 	it.each(['Source words', 'Source invented'])(
@@ -336,4 +353,121 @@ describe('AdvancedAITrimming batches', () => {
 			expect(translation.toJSON()).toEqual(before);
 		}
 	);
+});
+
+it.each(['indexed', 'plain', 'context'])(
+	'review audit - respects %s segment identity',
+	(scenario) => {
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		const source = scenario !== 'context' ? 'one two two' : 'one two two three';
+		const a = new VerseTranslation(source, 'reviewed');
+		const b = new VerseTranslation(source, 'to review');
+		a.selectRange(source, 0, 1);
+		a.isBruteForce = scenario === 'context';
+		a.manuallyEdited = true;
+		const project = projectWithTranslation(edition, a);
+		const track = project.content.timeline.getRecitationTrack();
+		const first = track.clips[0] as SubtitleClip;
+		first.isLastWordsOfVerse = false;
+		const second = new SubtitleClip(1000, 2000, 1, 1, 2, 3, 'ثلاثة أربعة', [], false, true, {
+			[edition.name]: b
+		});
+		track.clips.push(second);
+		const subs = [first, second];
+		const candidate: AdvancedTrimVerseCandidate = {
+			...createCandidate(0, source.split(' ').length),
+			sourceTranslation: source,
+			subtitles: subs,
+			segments: subs.map((subtitle, i) => ({
+				i,
+				arabic: subtitle.text,
+				wordByWordEnglish: [],
+				needsAi: i === 1,
+				lockedRange: i === 0 && !a.isBruteForce ? [0, 1] : null,
+				existingText: subtitle.translations[edition.name].text,
+				subtitle
+			}))
+		};
+		const [batch] = buildAdvancedTrimBatches([candidate], '', 'none', 0, Infinity);
+		const validation = validateAdvancedTrimBatchResult(batch, {
+			verses: [
+				{
+					verseKey: '1:1',
+					segments: [
+						{
+							i: 1,
+							text:
+								scenario === 'context' ? '2:two 3:three' : scenario === 'plain' ? 'two' : '2:two'
+						}
+					]
+				}
+			]
+		});
+		expect(validation.validVerses).toHaveLength(1);
+		const before = a.toJSON();
+		applyAdvancedTrimValidationSuccess(edition, validation.validVerses, project);
+		if (scenario === 'context') expect(a.toJSON()).toEqual(before);
+		else expect(b.startWordIndex).toBe(2);
+	}
+);
+
+it('review audit - does not demand text from outside a partial recitation', () => {
+	const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+	const source = 'one two three four';
+	const tr = new VerseTranslation(source, 'to review');
+	const project = projectWithTranslation(edition, tr);
+	const subtitle = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	subtitle.startWordIndex = 1;
+	subtitle.endWordIndex = 2;
+	subtitle.isLastWordsOfVerse = false;
+	const candidate: AdvancedTrimVerseCandidate = {
+		...createCandidate(0, 4),
+		sourceTranslation: source,
+		subtitles: [subtitle],
+		segments: [
+			{
+				i: 0,
+				arabic: subtitle.text,
+				wordByWordEnglish: [],
+				needsAi: true,
+				lockedRange: null,
+				existingText: tr.text,
+				subtitle
+			}
+		]
+	};
+	const [batch] = buildAdvancedTrimBatches([candidate], '', 'none', 0, Infinity);
+	const validation = validateAdvancedTrimBatchResult(batch, {
+		verses: [{ verseKey: '1:1', segments: [{ i: 0, text: 'two three' }] }]
+	});
+	expect(validation.validVerses).toHaveLength(1);
+	const result = applyAdvancedTrimValidationSuccess(edition, validation.validVerses, project);
+	expect(result.erroredSegments).toBe(0);
+});
+
+it('keeps repeated occurrences separate even when they share a verse key', () => {
+	const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+	const source = 'one two three';
+	const project = projectWithTranslation(edition, new VerseTranslation(source, 'to review'));
+	project.content.projectTranslation.versesTranslations[edition.name] = { '1:1': source };
+	const track = project.content.timeline.getRecitationTrack();
+	track.clips.push(
+		new SubtitleClip(1000, 2000, 1, 1, 1, 1, 'نص', [], false, false, {
+			[edition.name]: new VerseTranslation(source, 'to review')
+		})
+	);
+	const candidates = buildAdvancedTrimVerseCandidates(edition, false, project);
+	expect(candidates.map((c) => c.partialRecitation)).toEqual([false, true]);
+	expect(buildAdvancedTrimBatches(candidates, '', 'none', 0, Infinity)).toHaveLength(2);
+	project.content.timeline.translations[edition.name] = { locked: true };
+	expect(() =>
+		applyAdvancedTrimValidationSuccess(
+			edition,
+			[
+				{ candidate: candidates[0], result: { verseKey: '1:1', segments: [{ i: 0, text: 'one' }] } }
+			],
+			project
+		)
+	).toThrow(/Unlock track/);
+	expect(candidates[0].subtitles[0].translations[edition.name].text).toBe(source);
 });

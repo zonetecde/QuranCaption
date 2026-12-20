@@ -23,6 +23,40 @@ export function getProjectSubtitleClips(project: Project): SubtitleClip[] {
 }
 
 /**
+ * @param {Project} project Document propriétaire.
+ * @param {readonly string[]} [editions] Pistes visées, y compris lors d'une opération groupée.
+ * @returns {string} Consigne localisée ou chaîne vide si la modification est possible.
+ */
+export function translationLock(project: Project, editions?: readonly string[]): string {
+	const { timeline, projectTranslation } = project.content;
+	const source = timeline.getSubtitleTrack();
+	const id = source.locked
+		? undefined
+		: (editions ?? Object.keys(timeline.translations)).find(
+				(name) => timeline.translations[name]?.locked
+			);
+	if (!source.locked && !id) return '';
+	const labels = get(LL).editor;
+	const edition = id && projectTranslation.addedTranslationEditions.find((e) => e.name === id);
+	const name =
+		(id && timeline.translations[id]?.name) ||
+		(edition
+			? [edition.language, edition.author || edition.title || id].join(' · ')
+			: id || source.name || labels.subtitles());
+	return labels.touchTimeline.unlock() + ' · ' + name;
+}
+
+/**
+ * @param {Project} project Document propriétaire.
+ * @param {readonly string[]} [editions] Pistes modifiées.
+ * @returns {void} Refuse une opération avant le chargement ou l'écriture.
+ */
+export function assertTranslationsUnlocked(project: Project, editions?: readonly string[]): void {
+	const message = translationLock(project, editions);
+	if (message) throw new Error(message);
+}
+
+/**
  * Écarte tout le lot si une cible appartient à une autre copie ou a quitté la piste.
  * @param {Project} project Projet qui a fourni les candidats.
  * @param {string} label Libellé de la commande.
@@ -41,12 +75,7 @@ export function editTranslations<T>(
 	const { history } = getProjectSession(project);
 	const clips = new Set(getProjectSubtitleClips(project));
 	if (targets.some((clip) => !clips.has(clip))) throw new Error('Stale subtitle selection');
-	const { timeline } = project.content;
-	if (
-		timeline.getSubtitleTrack().locked ||
-		editions.some((id) => timeline.translations[id]?.locked)
-	)
-		throw new Error(get(LL).translations.aiTranslationSourceChanged());
+	assertTranslationsUnlocked(project, editions);
 	return history.track<T>(label, apply);
 }
 

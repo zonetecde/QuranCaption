@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
@@ -268,9 +269,14 @@
 
 		const runBatches = [...batches];
 		resetRunState();
+		const lock = translationLock(sourceProject);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
 		let valid = projectTask(sourceProject);
 		/** @returns {boolean} Le lot peut encore être appliqué dans la session d'origine. */
-		const isCurrent = () => isOpen() && valid();
+		const isCurrent = () => isOpen() && valid() && !translationLock(sourceProject);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
@@ -377,6 +383,8 @@
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
+		const blocked = translationLock(sourceProject);
+		if (blocked) toast.error(blocked);
 		if (!isCurrent()) return;
 		latestSummary = get(LL).editor.aiSemanticSplitRunSummary({
 			successful: successfulSegments,

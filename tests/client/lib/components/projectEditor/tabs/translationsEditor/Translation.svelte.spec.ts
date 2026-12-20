@@ -94,3 +94,51 @@ describe('translation editor card', () => {
 		);
 	});
 });
+
+test.each(['pointercancel', 'unmount'])(
+	'cancelling a touch drag via %s discards the preview',
+	(end) => {
+		const target = document.createElement('div');
+		document.body.append(target);
+		const onSelection = vi.fn();
+		try {
+			render(TranslationWordSelector, {
+				target,
+				props: {
+					words: [
+						{ text: 'First', wordIndex: 4 },
+						{ text: 'Last', wordIndex: 5 }
+					],
+					onSelection
+				}
+			});
+			const [first, last] = target.querySelectorAll('button');
+			for (const [type, button] of [
+				['pointerdown', first],
+				['pointermove', last],
+				[end, last]
+			] as const) {
+				if (type === 'unmount') {
+					cleanup();
+					break;
+				}
+				const r = button.getBoundingClientRect();
+				first.dispatchEvent(
+					new PointerEvent(type, {
+						bubbles: true,
+						cancelable: true,
+						pointerType: 'touch',
+						pointerId: 2,
+						isPrimary: true,
+						clientX: r.left + 3,
+						clientY: r.top + 3
+					})
+				);
+			}
+			expect(onSelection).not.toHaveBeenCalled();
+		} finally {
+			target.remove();
+			cleanup();
+		}
+	}
+);

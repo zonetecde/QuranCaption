@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import type { Project } from '$lib/classes/project/Project';
@@ -322,7 +323,15 @@
 		resetRunState();
 		const sourceProject = globalState.currentProject;
 		if (!sourceProject) return;
-		let isCurrent = projectTask(sourceProject);
+		const tracks = [edition.name];
+		const lock = translationLock(sourceProject, tracks);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
+		let valid = projectTask(sourceProject);
+		/** @returns {boolean} Session et pistes encore modifiables. */
+		const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
 		isRunning = true;
 		activeBatchIds = new Set<string>(batches.map((batch) => batch.batchId));
 		addActivity(
@@ -395,7 +404,7 @@
 						validation.validVerses,
 						sourceProject
 					);
-					isCurrent = projectTask(sourceProject);
+					valid = projectTask(sourceProject);
 					const validationFailedVerses = batch.verses.length - validation.validVerses.length;
 
 					if (validationFailedVerses === 0 && applyReport.erroredVerses === 0) {
@@ -472,6 +481,8 @@
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
+		const blocked = translationLock(sourceProject, tracks);
+		if (blocked) toast.error(blocked);
 		if (!isCurrent()) return;
 		latestRunStats = {
 			totalBatches: batches.length,

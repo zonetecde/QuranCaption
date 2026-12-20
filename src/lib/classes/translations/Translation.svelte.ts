@@ -771,10 +771,11 @@ abstract class TranslationProgress extends SerializableBase {
 	 * @returns {void}
 	 */
 	updateStatus(status: TranslationStatus, edition: Edition, project: Project): void {
+		const changed = this.status !== status;
 		this.status = status;
 		if (status !== 'to review') this.reviewReason = '';
 
-		project.content.projectTranslation.updateProjectPercentage(project, edition);
+		if (changed) project.content.projectTranslation.updateProjectPercentage(project, edition);
 	}
 }
 

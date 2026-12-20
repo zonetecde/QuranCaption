@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { reviewTranslation } from '$lib/editor/translations/translationEdits';
+	import { translationLock, reviewTranslation } from '$lib/editor/translations/translationEdits';
 	import { tick } from 'svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import {
@@ -32,10 +32,8 @@
 		previousSubtitle?: SubtitleClip;
 	} = $props();
 	const project = globalState.currentProject!;
-	const { timeline, projectTranslation } = project.content;
-	const locked = $derived(
-		timeline.getSubtitleTrack().locked || timeline.translations[edition.name]?.locked === true
-	);
+	const { projectTranslation } = project.content;
+	const locked = $derived(translationLock(project, [edition.name]));
 	const t = $derived(subtitle.getTranslation(edition));
 	const verse = $derived(t instanceof VerseTranslation ? t : null);
 	const source = $derived(
@@ -86,6 +84,7 @@
 	const links = $derived(ranges.filter((r) => r.arabicWordIndex === active));
 	const priorLinks = $derived(ranges.filter((r) => r.arabicWordIndex === active - 1));
 	let input = $state<HTMLInputElement | HTMLTextAreaElement>();
+	let editing = $derived(!!verse?.isBruteForce);
 	let last = -1;
 
 	/** @param {string} title Libellé de la commande. @param {() => void} apply Modification locale. @returns {void} */
@@ -96,10 +95,14 @@
 	function selected(index: number): boolean {
 		return mapping
 			? links.some((r) => r.startUnitIndex <= index && r.endUnitIndex >= index)
-			: !!verse && index >= verse.startWordIndex && index <= verse.endWordIndex;
+			: !!verse &&
+					!verse.isBruteForce &&
+					index >= verse.startWordIndex &&
+					index <= verse.endWordIndex;
 	}
 	/** @param {number} index Mot pressé. @returns {number} Début de la plage affichée puis validée au clic. */
 	function clickStart(index: number): number {
+		if (verse?.isBruteForce) return 0;
 		if (!verse || index < verse.startWordIndex || (index <= verse.endWordIndex && last === index))
 			return index;
 		return verse.startWordIndex;
@@ -126,24 +129,20 @@
 			reviewTranslation(project, subtitle, edition);
 		});
 	}
-	/** @returns {void} Passe de la sélection au texte libre ou rétablit l’extrait source. */
+	/** @returns {void} Ouvre le champ sans modifier le document. */
 	function manual(): void {
 		if (!verse || locked) return;
-		const target = verse;
-		edit('toggle manual translation edit', () => {
-			if (target.isBruteForce)
-				target.selectRange(source, target.startWordIndex, target.endWordIndex);
-			else target.isBruteForce = true;
-			reviewTranslation(project, subtitle, edition);
-		});
-		void tick().then(() => input?.focus());
+		editing = !editing;
+		if (editing) void tick().then(() => input?.focus());
 	}
 	/** @param {string} value Texte saisi, avec sauts de ligne échappés. @returns {void} */
 	function update(value: string): void {
+		const text = verse ? value : value.replace(/\\n/g, '\n');
+		if (text === t.text) return;
 		edit('edit translation text', () => {
 			if (verse) verse.isBruteForce = true;
 			t.manuallyEdited = true;
-			t.setTextAndClearInlineStyles(value.replace(/\\n/g, '\n'));
+			t.setTextAndClearInlineStyles(text);
 			if (t.text.trim()) reviewTranslation(project, subtitle, edition);
 			else t.updateStatus('to review', edition, project);
 		});
@@ -161,14 +160,16 @@
 	}
 </script>
 
+{#if locked}<p class="text-xs text-secondary py-1">{locked}</p>{/if}
+
 {#snippet pencil()}
 	{#if verse}
 		<button
 			class="manual"
-			aria-pressed={verse.isBruteForce}
+			aria-pressed={editing}
 			aria-label={$LL.editor.manuallyEdit()}
 			title={$LL.editor.manuallyEdit()}
-			disabled={locked || (!source && !!verse.isBruteForce)}
+			disabled={!!locked || (!source && editing)}
 			onclick={manual}><span class="material-icons-outlined">edit</span></button
 		>
 	{/if}
@@ -185,17 +186,17 @@
 			{#if repeated instanceof VerseTranslation}<button
 					title={$labels.repeat()}
 					aria-label={$labels.repeat()}
-					disabled={locked}
+					disabled={!!locked}
 					onclick={repeat}><Icon name="Copy" size={15} /></button
 				>{/if}
-			{#if verse.isBruteForce || !source}{@render pencil()}{/if}
+			{#if editing || !source}{@render pencil()}{/if}
 		{/if}
 		<button
 			class="status"
 			class:complete={t.isStatusComplete()}
 			title={t.reviewReason ||
 				(t.status === 'reviewed' ? $LL.editor.toReview() : $LL.translations.markAsReviewed())}
-			disabled={locked || !t.text.trim()}
+			disabled={!!locked || !t.text.trim()}
 			onclick={() =>
 				edit('review translation', () =>
 					t.status === 'reviewed'
@@ -207,7 +208,7 @@
 		>
 	</header>
 	{#if t.reviewReason}<p class="text-xs text-secondary mb-2" dir="auto">{t.reviewReason}</p>{/if}
-	{#if verse && (mapping || (!verse.isBruteForce && source))}
+	{#if verse && (mapping || (!editing && source))}
 		{#if mapping}
 			<div class="flex flex-wrap gap-2 text-xs mb-2 items-center">
 				<span class="flex items-center gap-2" dir="ltr">
@@ -215,12 +216,12 @@
 					{#if meaning}<bdi class="text-secondary">{meaning}</bdi>{/if}
 				</span>
 				<button
-					disabled={locked || !links.length}
+					disabled={!!locked || !links.length}
 					onclick={() => edit('clear translation wbw mapping', () => verse?.clearWbwRange(active))}
 					>{$LL.editor.clearCurrentWbwMapping()}</button
 				>
 				<button
-					disabled={locked || !verse.wbwRanges.length}
+					disabled={!!locked || !verse.wbwRanges.length}
 					onclick={() => edit('clear all translation wbw mappings', () => verse?.clearWbwRanges())}
 					>{$LL.editor.clearAllWbwMappings()}</button
 				>
@@ -237,7 +238,7 @@
 			{words}
 			{direction}
 			{mapping}
-			disabled={locked}
+			disabled={!!locked}
 			clickStart={mapping ? undefined : clickStart}
 			isWordSelected={selected}
 			isPrevious={(index) =>
@@ -247,15 +248,15 @@
 			onSelection={select}
 			trailing={mapping ? undefined : pencil}
 		/>
-	{:else if verse && !verse.isBruteForce}
-		<button class="plain" dir={direction} disabled={locked} onclick={manual}
+	{:else if verse && !editing}
+		<button class="plain" dir={direction} disabled={!!locked} onclick={manual}
 			>{t.text || $LL.translations.enterTranslationHere()}</button
 		>
 	{:else if verse}
 		<textarea
 			rows="2"
 			bind:this={input}
-			readonly={locked}
+			readonly={!!locked}
 			value={t.text}
 			oninput={(event) => update(event.currentTarget.value)}
 			dir={direction}
@@ -265,7 +266,7 @@
 	{:else}
 		<input
 			bind:this={input}
-			readonly={locked}
+			readonly={!!locked}
 			type="text"
 			value={t.text.replace(/\r?\n/g, '\\n')}
 			oninput={(event) => update(event.currentTarget.value)}

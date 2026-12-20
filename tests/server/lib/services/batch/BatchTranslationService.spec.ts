@@ -149,7 +149,10 @@ function createProject(id: number, waitForDownload: () => Promise<void>): Projec
 	};
 	return {
 		detail: { id },
-		content: { projectTranslation },
+		content: {
+			projectTranslation,
+			timeline: { getSubtitleTrack: () => ({ locked: false }), translations: {} }
+		},
 		save: vi.fn(async () => undefined)
 	} as unknown as Project;
 }
@@ -259,6 +262,8 @@ describe('BatchTranslationService', () => {
 		await stale;
 		expect(sourceProject.projectEditorState.translationsEditor.filters.reviewed).toBe(true);
 		expect(projectMocks.save).toHaveBeenCalledTimes(4);
+		sourceProject.projectEditorState.translationsEditor.rangeFilter = 'manual';
+		sourceProject.projectEditorState.translationsEditor.editionFilter = 'second';
 		sourceProject.projectEditorState.translationsEditor.searchQuery = '1:2';
 		sourceProject.projectEditorState.translationsEditor.onlyShowOverlappingSubtitles = true;
 		await synchronizeBatchTranslationEditorFilters(10, sourceProject);
@@ -269,6 +274,8 @@ describe('BatchTranslationService', () => {
 				error: true
 			});
 			expect(project.projectEditorState.translationsEditor.searchQuery).toBe('1:2');
+			expect(project.projectEditorState.translationsEditor.rangeFilter).toBe('manual');
+			expect(project.projectEditorState.translationsEditor.editionFilter).toBe('second');
 			expect(project.projectEditorState.translationsEditor.onlyShowOverlappingSubtitles).toBe(true);
 		}
 		expect(projectMocks.save).toHaveBeenCalledTimes(6);

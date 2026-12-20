@@ -1,3 +1,4 @@
+import { translationLock } from '$lib/editor/translations/translationEdits';
 import { getVerseWordCount, getVerseCount, parseVerseKey } from '$lib/core/quran';
 import { TrackType } from '$lib/classes/enums';
 import { timelineAtSource, timelineMs, sourceMs, toMs } from '$lib/core/time';
@@ -116,7 +117,8 @@ async function runNativeSegmentationCore(
 
 	// 2. Alerte d'écrasement
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
-	if (subtitleTrack.locked) return { status: 'cancelled' };
+	const lock = translationLock(project);
+	if (lock) return { status: 'failed', message: lock };
 	if (subtitleTrack.clips.length > 0) {
 		const confirmOverwrite = await options.confirmOverwrite?.();
 		if (!confirmOverwrite || !isCurrent()) return { status: 'cancelled' };
@@ -218,7 +220,7 @@ async function runNativeSegmentationCore(
 			segmentsApplied++;
 		}
 
-		if (!isCurrent()) {
+		if (!isCurrent() || translationLock(project)) {
 			return { status: 'cancelled' };
 		}
 		if (!built.length) throw new Error(get(LL).editor.segmentationFailed());

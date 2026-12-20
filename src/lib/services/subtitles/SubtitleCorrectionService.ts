@@ -1,3 +1,4 @@
+import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { requestSpeech } from '../providers/speech';
 import { projectTask } from '../providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
@@ -51,6 +52,7 @@ function getCopy(): SubtitleCorrectionCopy {
  * @returns {void}
  */
 function assertCurrent(plan: SubtitleCorrectionPlan): void {
+	assertTranslationsUnlocked(plan.project);
 	const track = getSpeechTrack(plan.project);
 	if (
 		!plan.isCurrent() ||
@@ -78,6 +80,7 @@ export async function detectSubtitleCorrections(
 	convertArabicPhonetics: boolean = true
 ): Promise<SubtitleCorrectionPlan> {
 	const copy = getCopy();
+	assertTranslationsUnlocked(project);
 	const settings = { ...providerSettings };
 	if (!manual && !settings.openAiApiKey.trim()) throw new Error(copy.keyRequired());
 	const plan: SubtitleCorrectionPlan = {

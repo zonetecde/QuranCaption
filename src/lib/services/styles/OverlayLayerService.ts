@@ -9,6 +9,7 @@ import { editDocument } from '$lib/editor/session/projectSession';
 export function isClipLocked(content: ProjectContent, track: Track, id: number): boolean {
 	return (
 		track.locked ||
+		(track.type === TrackType.Subtitle && content.timeline.hasLockedTranslation()) ||
 		(track.type === TrackType.CustomClip && !!content.layerFlags['custom:' + id]?.locked)
 	);
 }

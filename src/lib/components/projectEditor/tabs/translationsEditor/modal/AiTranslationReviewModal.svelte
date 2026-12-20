@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
@@ -224,7 +225,15 @@
 		resetRunState();
 		const sourceProject = globalState.currentProject;
 		if (!sourceProject) return;
-		const isCurrent = projectTask(sourceProject);
+		const tracks = [...new Set(candidates.map((c) => c.edition.name))];
+		const lock = translationLock(sourceProject, tracks);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
+		const valid = projectTask(sourceProject);
+		/** @returns {boolean} Session et pistes encore modifiables. */
+		const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
@@ -322,6 +331,8 @@
 		);
 
 		try {
+			const blocked = translationLock(sourceProject, tracks);
+			if (blocked) toast.error(blocked);
 			if (!isCurrent()) return;
 			markedSegments = applyAiTranslationReviewIssues(sourceProject, issues);
 			globalState.getTranslationsState.checkOnlyFilters(['to review']);

@@ -2100,7 +2100,15 @@ type RootTranslation = {
 			 */
 			review: string;
 			/**
-			 * R​e​v​i​e​w​ ​&​ ​n​e​x​t
+			 * S​u​b​t​i​t​l​e​s​ ​i​n​c​l​u​d​i​n​g​ ​c​o​n​t​e​x​t
+			 */
+			withContext: string;
+			/**
+			 * F​i​n​i​s​h​ ​r​e​v​i​e​w​i​n​g​ ​t​h​i​s​ ​p​a​s​s​a​g​e​ ​t​o​ ​c​o​n​t​i​n​u​e​.
+			 */
+			finishReview: string;
+			/**
+			 * N​e​x​t
 			 */
 			next: string;
 			/**
@@ -17647,7 +17655,15 @@ export type TranslationFunctions = {
 			 */
 			review: () => LocalizedString;
 			/**
-			 * Review & next
+			 * Subtitles including context
+			 */
+			withContext: () => LocalizedString;
+			/**
+			 * Finish reviewing this passage to continue.
+			 */
+			finishReview: () => LocalizedString;
+			/**
+			 * Next
 			 */
 			next: () => LocalizedString;
 			/**

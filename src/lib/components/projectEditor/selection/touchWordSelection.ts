@@ -2,6 +2,7 @@ type WordSelection = {
 	start: (index: number, event: MouseEvent) => void;
 	extend: (index: number) => void;
 	finish: () => void;
+	cancel: () => void;
 };
 
 /**
@@ -67,10 +68,14 @@ export function touchWordSelection(node: HTMLElement, selection: WordSelection) 
 	 */
 	function finish(event: PointerEvent): void {
 		if (!press || press.pointerId !== event.pointerId) return;
-		if (!active && event.type === 'pointerup') selection.start(first, press);
-		if (active || event.type === 'pointerup') selection.finish();
-		active = false;
+		const start = press;
 		press = undefined;
+		const dragging = active;
+		active = false;
+		if (event.type === 'pointerup') {
+			if (!dragging) selection.start(first, start);
+			selection.finish();
+		} else if (dragging) selection.cancel();
 	}
 	node.addEventListener('pointerup', finish, options);
 	node.addEventListener('pointercancel', finish, options);
@@ -79,7 +84,7 @@ export function touchWordSelection(node: HTMLElement, selection: WordSelection) 
 		destroy() {
 			events.abort();
 			node.style.touchAction = previousTouchAction;
-			if (active) selection.finish();
+			if (active) selection.cancel();
 		}
 	};
 }

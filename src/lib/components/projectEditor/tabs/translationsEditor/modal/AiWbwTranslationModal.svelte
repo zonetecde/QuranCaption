@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
@@ -395,7 +396,15 @@
 		resetRunState();
 		const sourceProject = globalState.currentProject;
 		if (!sourceProject) return;
-		let isCurrent = projectTask(sourceProject);
+		const tracks = [edition.name];
+		const lock = translationLock(sourceProject, tracks);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
+		let valid = projectTask(sourceProject);
+		/** @returns {boolean} Session et pistes encore modifiables. */
+		const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
@@ -487,7 +496,7 @@
 						edition,
 						validation.validSegments
 					);
-					isCurrent = projectTask(sourceProject);
+					valid = projectTask(sourceProject);
 					const validationFailedSegments = batch.segments.length - validation.validSegments.length;
 
 					if (validationFailedSegments === 0 && applyReport.erroredSegments === 0) {
@@ -547,6 +556,8 @@
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
+		const blocked = translationLock(sourceProject, tracks);
+		if (blocked) toast.error(blocked);
 		if (!isCurrent()) return;
 		latestSummary = get(LL).editor.aiWbwTranslationRunSummary({
 			successful: successfulSegments,

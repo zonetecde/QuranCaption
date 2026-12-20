@@ -63,6 +63,7 @@
 	let subtitlesEditorState = $derived(() => globalState.getSubtitlesEditorState);
 	let isWordDragging = $state(false);
 	let didWordDrag = $state(false);
+	let beforeDrag: [number, number];
 	let dragStartWordIndex = $state(-1);
 	let suppressNextWordClick = $state(false);
 	let wordContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
@@ -492,6 +493,8 @@
 
 		if (event.button !== 0) return;
 		event.preventDefault();
+		const state = subtitlesEditorState();
+		beforeDrag = [state.startWordIndex, state.endWordIndex];
 		isWordDragging = true;
 		didWordDrag = false;
 		dragStartWordIndex = wordIndex;
@@ -697,7 +700,14 @@
 		use:touchWordSelection={{
 			start: handleWordMouseDown,
 			extend: handleWordMouseEnter,
-			finish: stopWordDrag
+			finish: stopWordDrag,
+			cancel: () => {
+				if (!isWordDragging) return;
+				const state = subtitlesEditorState();
+				[state.startWordIndex, state.endWordIndex] = beforeDrag;
+				didWordDrag = false;
+				stopWordDrag();
+			}
 		}}
 		onmouseleave={stopWordDrag}
 	>

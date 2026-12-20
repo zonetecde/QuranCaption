@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { onDestroy, untrack } from 'svelte';
 	import type { Edition } from '$lib/classes/translations/Edition';
@@ -100,8 +101,7 @@
 			verses.map((verse) => [
 				verse.verseKey,
 				verse.sourceTranslation,
-				verse.hasFullVerseCoverage,
-				verse.coverageOnlyTexts,
+				verse.partialRecitation,
 				verse.subtitles.map((subtitle) => [
 					subtitle.id,
 					subtitle.startTime,
@@ -118,6 +118,8 @@
 
 	/** Vérifie que les réponses concernent toujours les mêmes sous-titres. @returns {void} */
 	function assertSourceUnchanged(): void {
+		const lock = sourceProject && translationLock(sourceProject, [edition.name]);
+		if (lock) throw new Error(lock);
 		if (
 			globalState.currentProject !== sourceProject ||
 			!sourceProject ||
@@ -133,6 +135,8 @@
 	async function preparePrompts(): Promise<void> {
 		if (preparing || applying || !globalState.currentProject) return;
 		sourceProject = globalState.currentProject;
+		error = translationLock(sourceProject, [edition.name]);
+		if (error) return;
 		candidates = buildAdvancedTrimVerseCandidates(edition, includeReviewed, sourceProject);
 		const runBatches = [...batches];
 		if (!runBatches.length) {

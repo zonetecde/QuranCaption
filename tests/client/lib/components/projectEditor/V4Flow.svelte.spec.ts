@@ -2886,6 +2886,9 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	neighbor.status = 'ai error';
 	await tick();
 	expect(flag.textContent?.trim()).toBe('1');
+	expect(root.querySelector('.banner')?.textContent).toMatch(
+		/Translation issues · 1 · Subtitles including context\s*· 2/
+	);
 	expect(root.querySelector('.entry [title="AI error"]')).toBeTruthy();
 	neighbor.status = 'to review';
 	filters.rangeFilter = '';
@@ -2971,3 +2974,139 @@ it('translations desk uses the same passages in continuous and focus', async () 
 		expect(root.scrollWidth).toBeLessThanOrEqual(360);
 	}
 });
+
+it.each([
+	[390, 844],
+	[1440, 900]
+])('review audit - do not auto-review missing speech parts on %i x %i', async (width, height) => {
+	await page.viewport(width, height);
+	await prepareEditor();
+	const close = vi.fn();
+	const modal = render(CreateProjectModal, { close });
+	const ll = get(LL);
+	await modal.getByRole('button', { name: new RegExp(ll.home.speech()) }).click();
+	await modal.getByPlaceholder(ll.home.speechExample()).fill('Friday');
+	await modal.getByPlaceholder(ll.home.searchSpeakers()).fill('Guest');
+	await modal.getByRole('button', { name: new RegExp(ll.home.createProject()) }).click();
+	await expect.poll(() => close.mock.calls.length).toBe(1);
+	await modal.unmount();
+	const project = globalState.currentProject!;
+	expect(project.kind).toBe('speech');
+	expect(() => project.content.timeline.getRecitationTrack()).toThrow('Expected recitation track');
+	expect(project.detail.speaker).toBe('Guest');
+	project.projectEditorState.export.selectedChoice = 'subtitles';
+	const editor = render(ProjectEditor);
+	const titleBar = render(TitleBar);
+	const buttons = document.querySelectorAll<HTMLButtonElement>(
+		'nav[data-tauri-drag-region] button'
+	);
+	buttons[1].click();
+	await tick();
+	expect(editor.container.querySelector('textarea')).toBeTruthy();
+	const catalog = project.content.projectTranslation;
+
+	globalState.getTimelineState.cursorPosition = 3000;
+	const quote = citationPart('10:30');
+	const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
+	const source = [textPart('Intro '), quote, textPart(' then '), verse, textPart(' end')];
+	expect(
+		globalState.getSpeechTrack.addTranscript(source, globalState.getTimelineState.cursorPosition)
+	).toBe(true);
+	await titleBar.getByRole('button', { name: actionLabel('UNDO'), exact: true }).click();
+	expect(globalState.getSpeechClips).toHaveLength(0);
+	await titleBar.getByRole('button', { name: actionLabel('REDO'), exact: true }).click();
+	expect(globalState.getSpeechClips).toHaveLength(1);
+	buttons[2].click();
+	await tick();
+	const clip = globalState.getSpeechClips[0];
+	const edition = new Edition('en-test', 'en-test', 'Test', 'English', 'ltr', 'test', '', '', '');
+	vi.spyOn(catalog, 'downloadVerseTranslation').mockResolvedValue('In the name of Allah');
+	const lang = (await catalog.addLanguage(project, 'English', edition))!;
+	expect(lang?.quranEdition?.name).toBe('en-test');
+	expect(clip.translations[lang.name]).toBeInstanceOf(SpeechTranslation);
+	await tick();
+	const fields = editor.container.querySelectorAll<HTMLTextAreaElement>(
+		'[data-translation-clip-id] textarea'
+	);
+	expect(fields.length).toBeGreaterThanOrEqual(4);
+	fields[0].value = 'Opening ';
+	fields[0].dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	const translation = clip.translations[lang.name];
+	expect(translation.parts[quote.id]).toMatchObject({ text: '' });
+	expect(translation.status).not.toBe('reviewed');
+	expect(project.detail.translations[lang.name].percentage).toBe(0);
+	for (const field of Array.from(fields).slice(1)) {
+		field.value = 'Translated';
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+	}
+	expect(translation.status).toBe('reviewed');
+	expect(project.detail.translations[lang.name].percentage).toBe(100);
+	fields[1].value = ' ';
+	fields[1].dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	expect(translation.status).toBe('to translate');
+	expect(project.detail.translations[lang.name].percentage).toBe(0);
+});
+
+it.each([390, 1440])(
+	'opens manual editing without approval and undoes only real edits at %i',
+	async (width) => {
+		await page.viewport(width, 844);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
+		const editor = project.projectEditorState.translationsEditor;
+		const [edition] = project.content.projectTranslation.addedTranslationEditions;
+		const first = globalState.getSubtitleClips.at(-2)!;
+		const tr = first.translations[edition.name];
+		tr.status = 'to review';
+		tr.reviewReason = 'Check the wording';
+		editor.lastReadClipId = first.id;
+		editor.checkOnlyFilters(['to review']);
+		const root = render(ProjectEditor).container;
+		await tick();
+		const card = root.querySelector<HTMLElement>('[data-translation-clip-id="' + first.id + '"]')!;
+		expect(card.querySelector('textarea')).toBeNull();
+		card.querySelector<HTMLButtonElement>('.manual')!.click();
+		await tick();
+		expect(card.querySelector('textarea')).not.toBeNull();
+		const history = getProjectSession(project).history;
+		const before = JSON.stringify(first.translations);
+		const neighbor = globalState.getSubtitleClips.at(-1)!;
+		const untouched = JSON.stringify(neighbor.translations);
+		expect([tr.status, tr.reviewReason]).toEqual(['to review', 'Check the wording']);
+		const field = card.querySelector('textarea')!;
+		field.focus();
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		field.blur();
+		card.querySelector<HTMLButtonElement>('.manual')!.click();
+		await tick();
+		expect(card.querySelector('textarea')).toBeNull();
+		expect(JSON.stringify(first.translations)).toBe(before);
+		expect(JSON.stringify(neighbor.translations)).toBe(untouched);
+		expect(history.canUndo).toBe(false);
+		card.querySelector<HTMLButtonElement>('.manual')!.click();
+		await tick();
+		const input = card.querySelector('textarea')!;
+		input.value = 'New wording';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(tr).toMatchObject({ status: 'reviewed', reviewReason: '', text: 'New wording' });
+		expect(history.undo()).toBe(true);
+		expect(JSON.stringify(first.translations)).toBe(before);
+		expect(history.redo()).toBe(true);
+		await tick();
+		const restored = card.querySelector('textarea')!;
+		restored.value = ' ';
+		restored.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(tr.status).toBe('to review');
+		expect(card.querySelector<HTMLButtonElement>('.status')!.disabled).toBe(true);
+		expect(history.undo()).toBe(true);
+		expect(tr.text).toBe('New wording');
+	}
+);

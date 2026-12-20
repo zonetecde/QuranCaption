@@ -3,7 +3,7 @@ import {
 	editionText
 } from '$lib/services/translations/translationCatalog.svelte';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
-import { isTimedSubtitle, type SpeechClip } from '../timeline/clips/SpeechClip.svelte';
+import { isTimedSubtitle, SpeechClip } from '../timeline/clips/SpeechClip.svelte';
 import {
 	isCompleteQuranOnlySubtitle,
 	type SpeechPart,
@@ -202,7 +202,12 @@ export class ProjectTranslation extends SerializableBase {
 				styles: await project.content.videoStyle.prepareStylesForEdition(edition)
 			});
 		}
-		if (!isCurrent()) return [];
+		if (
+			!isCurrent() ||
+			timeline.getSubtitleTrack().locked ||
+			prepared.some(({ edition }) => timeline.translations[edition.name]?.locked)
+		)
+			return [];
 		return getProjectSession(project).history.track('add translations', () => {
 			for (const { edition, styles } of prepared) {
 				if (styles) project.content.videoStyle.styles.push(styles);
@@ -309,7 +314,12 @@ export class ProjectTranslation extends SerializableBase {
 			if (!(translation instanceof VerseTranslation || translation instanceof SpeechTranslation))
 				continue;
 			total++;
-			if (translation.isStatusComplete() || translation.status === 'ai translated') completed++;
+			if (
+				(translation.isStatusComplete() || translation.status === 'ai translated') &&
+				(!(translation instanceof SpeechTranslation) ||
+					(clip instanceof SpeechClip && this.hasSpeechTranslation(edition, clip, translation)))
+			)
+				completed++;
 		}
 		const label = edition.title || edition.author;
 		const percentage = Math.floor(total > 0 ? (completed / total) * 100 : 0);
@@ -458,7 +468,8 @@ export class ProjectTranslation extends SerializableBase {
 			? []
 			: await project.content.videoStyle.prepareSpeechStylesForEdition(edition);
 		checkRequest(options);
-		if (!valid()) return null;
+		if (!valid() || timeline.getSubtitleTrack().locked || timeline.translations[name]?.locked)
+			return null;
 		return history.track(reset ? 'reset translation language' : 'add translation language', () => {
 			this.versesTranslations[name] = { ...this.versesTranslations[name], ...downloaded };
 			for (const subtitle of clips)
@@ -565,6 +576,29 @@ export class ProjectTranslation extends SerializableBase {
 			resolved += speechSeparator(resolved, text) + text;
 		}
 		return resolved;
+	}
+
+	/**
+	 * @param {Edition} edition Langue cible.
+	 * @param {SpeechClip} clip Discours source.
+	 * @param {SpeechTranslation} translation Portions traduites.
+	 * @returns {boolean} Chaque portion requise a un texte, officiel ou saisi.
+	 */
+	hasSpeechTranslation(
+		edition: Edition,
+		clip: SpeechClip,
+		translation: SpeechTranslation
+	): boolean {
+		let filled = false;
+		for (const part of clip.parts) {
+			const text =
+				part.type === 'quran'
+					? this.resolveSpeechQuranText(edition.name, translation, part)
+					: translation.textPart(part.id).text;
+			if (text.trim()) filled = true;
+			else if (part.type !== 'text' || part.text.trim()) return false;
+		}
+		return filled;
 	}
 
 	/**

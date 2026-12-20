@@ -129,13 +129,24 @@ export function navigation(project: Project) {
 				? ''
 				: t.text;
 	}
+	/** @param {Passage} clip Sous-titre. @param {Edition} e Langue. @returns {string} Statut effectif des portions requises. */
+	function status(clip: Passage, e: Edition) {
+		const t = clip.translations[e.name];
+		return clip instanceof SpeechClip &&
+			t instanceof SpeechTranslation &&
+			(t.isStatusComplete() || t.status === 'ai translated') &&
+			!catalog.hasSpeechTranslation(e, clip, t)
+			? 'to translate'
+			: t?.status;
+	}
+	let revision = $state(0);
 	const unfinished = $derived(
 		new Set(
 			rows
 				.filter(({ clip }) =>
 					scope.some((e) => {
 						const t = clip.translations[e.name];
-						return t && pending.includes(t.status);
+						return t && pending.includes(status(clip, e));
 					})
 				)
 				.map((r) => r.clip.id)
@@ -160,11 +171,11 @@ export function navigation(project: Project) {
 		if (kind === 'partial') return partialStatuses;
 		const found = new Set<string>();
 		for (const row of rows)
-			for (const e of scope)
-				if (matches(row, e, kind)) found.add(row.clip.translations[e.name].status);
+			for (const e of scope) if (matches(row, e, kind)) found.add(status(row.clip, e));
 		return [...found];
 	}
 	const filtered = $derived.by(() => {
+		void revision;
 		const passages = rows;
 		const editions = scope;
 		const filters = { ...editor.filters };
@@ -192,7 +203,7 @@ export function navigation(project: Project) {
 			if (!editions.length) return sourceMatch && !kind;
 			return editions.some((e) => {
 				const t = clip.translations[e.name];
-				if (!t || !filters[t.status] || !matches(row, e, kind)) return false;
+				if (!t || !filters[status(clip, e)] || !matches(row, e, kind)) return false;
 				return sourceMatch || text(clip, e).toLowerCase().includes(search);
 			});
 		}
@@ -230,6 +241,7 @@ export function navigation(project: Project) {
 	}
 	/** @returns {void} Partage les filtres communs avec le lot. */
 	function sync(): void {
+		revision++;
 		pinned = null;
 		if (project.detail.batchId !== null && !speech)
 			void synchronizeBatchTranslationEditorFilters(project.detail.batchId, project);
@@ -263,7 +275,10 @@ export function navigation(project: Project) {
 			scope.length > 0 &&
 			scope.every((e) => {
 				const t = row.clip.translations[e.name];
-				return t?.isStatusComplete() || t?.status === 'ai translated';
+				return (
+					(t?.isStatusComplete() || t?.status === 'ai translated') &&
+					status(row.clip, e) !== 'to translate'
+				);
 			})
 		);
 	}
@@ -280,6 +295,7 @@ export function navigation(project: Project) {
 		jump,
 		review,
 		isComplete,
+		status,
 		get target() {
 			return target;
 		},

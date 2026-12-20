@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
 		translationCatalog,
@@ -146,6 +147,14 @@
 					toast.error(get(LL).translations.failedToAddTranslations());
 					return;
 				}
+				const lock = translationLock(
+					project,
+					selectedTranslations.map((e) => e.name)
+				);
+				if (lock) {
+					toast.error(lock);
+					return;
+				}
 				const selected: Edition[] = [];
 				const translations = project.content.projectTranslation;
 				for (const edition of selectedTranslations) {
@@ -159,6 +168,14 @@
 					if (!isCurrent()) return;
 				}
 				const added = await translations.addEditions(project, selected, translationPreviews, true);
+				const changed = translationLock(
+					project,
+					selected.map((e) => e.name)
+				);
+				if (changed) {
+					toast.error(changed);
+					return;
+				}
 				for (const translation of added) {
 					AnalyticsService.trackTranslationAdded(
 						translation.provider === 'QuranEnc.com' ? 'quranenc' : 'quran_caption',

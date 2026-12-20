@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import type { Edition } from '$lib/classes/translations/Edition';
@@ -44,7 +45,8 @@
 		toast.promise(fetchPromise, {
 			loading: LL_.editor.fetchingTranslations(),
 			success: () => LL_.editor.successfullyFetched(),
-			error: LL_.editor.failedToFetchTranslations()
+			error: () =>
+				translationLock(project, [edition.name]) || LL_.editor.failedToFetchTranslations()
 		});
 	}
 

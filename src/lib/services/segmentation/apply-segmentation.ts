@@ -1,3 +1,4 @@
+import { translationLock } from '$lib/editor/translations/translationEdits';
 import { reviewAlignment } from './quality';
 import {
 	absoluteAt,
@@ -375,9 +376,7 @@ async function processCrossVerseSegment(
 		confidence,
 		isLowConfidence,
 		needsCoverageReview,
-		segmentationSource,
-		includeWbwTimestamps,
-		modelName
+		includeWbwTimestamps
 	} = params;
 
 	const segmentWords = getSegmentWords(segment);
@@ -574,7 +573,8 @@ export async function applySegmentationResponseToProject(
 	if (!isCurrent()) return { status: 'cancelled' };
 	const { history } = getProjectSession(project);
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
-	if (subtitleTrack.locked) return { status: 'cancelled' };
+	const lock = translationLock(project);
+	if (lock) return { status: 'failed', message: lock };
 	const audio = project.content.timeline.getMediaTrack(TrackType.Audio, params.audioTrackId);
 	const sourceIds = new Set(params.audioClipIds);
 	const sources = sourceIds.size
@@ -613,7 +613,8 @@ export async function applySegmentationResponseToProject(
 			(params.confirmDraft &&
 				!(await params.confirmDraft({ clips, rejected, warning: response.warning }))) ||
 			!isCurrent() ||
-			subtitleTrack.locked
+			subtitleTrack.locked ||
+			project.content.timeline.hasLockedTranslation()
 		)
 			return { status: 'cancelled' };
 		return history.track('align existing subtitles', (): AutoSegmentationResult => {
@@ -848,7 +849,8 @@ export async function applySegmentationResponseToProject(
 		(params.confirmDraft &&
 			!(await params.confirmDraft({ clips: builtClips, rejected, warning: response.warning }))) ||
 		!isCurrent() ||
-		subtitleTrack.locked
+		subtitleTrack.locked ||
+		project.content.timeline.hasLockedTranslation()
 	)
 		return { status: 'cancelled' };
 	return history.track('apply subtitles', (): AutoSegmentationResult => {

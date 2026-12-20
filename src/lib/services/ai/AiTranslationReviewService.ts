@@ -1,3 +1,4 @@
+import { translationRows, comparableRange } from '$lib/editor/translations/coverage';
 import { nativeAi, type AiInput } from '../providers/ai';
 import { request, type Provider, type RequestOptions } from '../providers/request';
 
@@ -120,28 +121,25 @@ function buildIndexedTranslation(text: string): string {
 export function buildAiTranslationReviewCandidates(
 	project: Project
 ): AiTranslationReviewVerseCandidate[] {
-	const subtitles = getProjectSubtitleClips(project);
+	const occurrences = translationRows(getProjectSubtitleClips(project)).filter(
+		(row) => row.part === 1
+	);
 	const projectTranslation = project.content.projectTranslation;
 	const candidates: AiTranslationReviewVerseCandidate[] = [];
 	let segmentId = 0;
 
 	for (const edition of projectTranslation.addedTranslationEditions) {
-		const grouped = new Map<string, SubtitleClip[]>();
-		for (const subtitle of subtitles) {
-			const clips = grouped.get(subtitle.getVerseKey());
-			if (clips) clips.push(subtitle);
-			else grouped.set(subtitle.getVerseKey(), [subtitle]);
-		}
-
-		for (const [verseKey, verseSubtitles] of grouped) {
+		for (const { reference: verseKey, parts: verseSubtitles } of occurrences) {
 			const sourceTranslation = projectTranslation.getVerseTranslation(edition, verseKey).trim();
 			if (!sourceTranslation || sourceTranslation === 'No translation found') continue;
 
+			const count = getTranslationTrimUnits(sourceTranslation).length;
 			const segments = verseSubtitles
 				.map((subtitle) => {
 					const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
 					if (!translation?.text.trim()) return null;
 
+					const custom = !comparableRange(translation, sourceTranslation, count);
 					const segment: AiTranslationReviewSegment = {
 						id: segmentId++,
 						edition,
@@ -151,10 +149,8 @@ export function buildAiTranslationReviewCandidates(
 						wordByWordEnglish: subtitle.wbwTranslation ?? [],
 						isFullVerse: subtitle.isFullVerse,
 						selectedTranslation: translation.text,
-						selectedRange: translation.isBruteForce
-							? null
-							: [translation.startWordIndex, translation.endWordIndex],
-						isCustomText: translation.isBruteForce,
+						selectedRange: custom ? null : [translation.startWordIndex, translation.endWordIndex],
+						isCustomText: custom,
 						subtitle,
 						translation
 					};
@@ -169,7 +165,7 @@ export function buildAiTranslationReviewCandidates(
 				verseKey,
 				sourceTranslation,
 				wordCount:
-					getTranslationTrimUnits(sourceTranslation).length +
+					count +
 					segments.reduce(
 						(total, segment) => total + getTranslationTrimUnits(segment.selectedTranslation).length,
 						0

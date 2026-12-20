@@ -1,3 +1,4 @@
+import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { Edition } from '$lib/classes/translations/Edition';
@@ -132,7 +133,7 @@ export async function synchronizeBatchTranslationEditorFilters(
 ): Promise<void> {
 	const source = sourceProject.projectEditorState.translationsEditor;
 	const filters = { ...source.filters };
-	const { searchQuery, onlyShowOverlappingSubtitles } = source;
+	const { searchQuery, onlyShowOverlappingSubtitles, rangeFilter, editionFilter } = source;
 	const serialized = JSON.stringify(filters);
 	const batch = await BatchService.load(batchId);
 	for (const item of batch.projects) {
@@ -143,20 +144,33 @@ export async function synchronizeBatchTranslationEditorFilters(
 		// Une recherche plus récente a pu être saisie pendant le chargement du lot.
 		if (
 			source.searchQuery !== searchQuery ||
+			source.rangeFilter !== rangeFilter ||
+			source.editionFilter !== editionFilter ||
 			source.onlyShowOverlappingSubtitles !== onlyShowOverlappingSubtitles ||
 			JSON.stringify(source.filters) !== serialized
 		)
 			return;
 		if (project !== sourceProject) {
 			const target = project.projectEditorState.translationsEditor;
+			const edition =
+				editionFilter &&
+				project.content.projectTranslation.addedTranslationEditions.some(
+					(e) => e.name === editionFilter && e.showInTranslationsEditor
+				)
+					? editionFilter
+					: '';
 			if (
 				JSON.stringify(target.filters) === serialized &&
 				target.searchQuery === searchQuery &&
+				target.rangeFilter === rangeFilter &&
+				target.editionFilter === edition &&
 				target.onlyShowOverlappingSubtitles === onlyShowOverlappingSubtitles
 			)
 				continue;
 			target.filters = { ...filters };
 			target.searchQuery = searchQuery;
+			target.rangeFilter = rangeFilter;
+			target.editionFilter = edition;
 			target.onlyShowOverlappingSubtitles = onlyShowOverlappingSubtitles;
 		}
 		await ProjectService.save(project);
@@ -271,6 +285,7 @@ export class BatchTranslationService {
 					this.onUpdate?.(item, edition.name, 'adding');
 					await this.saveBatch(batch);
 
+					assertTranslationsUnlocked(project, [edition.name]);
 					const translations =
 						await project.content.projectTranslation.getAllProjectSubtitlesTranslationsForProject(
 							project,
@@ -483,6 +498,7 @@ export class BatchTranslationService {
 						batch: batchIndex + 1,
 						segments: splitBatch.segments.length
 					});
+					assertTranslationsUnlocked(project);
 					const response = await runAiSubtitleSplitBatchStreaming({
 						apiKey: aiSettings.openAiApiKey.trim(),
 						endpoint: aiSettings.textAiApiEndpoint.trim(),
@@ -594,6 +610,7 @@ export class BatchTranslationService {
 					result.skipped++;
 					return;
 				}
+				assertTranslationsUnlocked(project, [edition.name]);
 				const candidates = buildAdvancedTrimVerseCandidates(
 					edition,
 					aiSettings.advancedAlsoAskReviewed,
@@ -626,6 +643,7 @@ export class BatchTranslationService {
 						batch: batchIndex + 1,
 						verses: trimBatch.verses.length
 					});
+					assertTranslationsUnlocked(project, [edition.name]);
 					const response = await runAdvancedTrimBatchStreaming({
 						apiKey: aiSettings.openAiApiKey.trim(),
 						endpoint: aiSettings.textAiApiEndpoint.trim(),

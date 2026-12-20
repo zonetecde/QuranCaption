@@ -1,3 +1,4 @@
+import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { requestSpeech } from '../providers/speech';
 import type { RequestOptions } from '../providers/request';
 import type { Project } from '$lib/classes/project/Project';
@@ -186,8 +187,16 @@ export function getEligibleAIProjectTranslationSubtitles(
 ): SpeechClip[] {
 	return speechClips(project)
 		.filter((subtitle) => {
-			if (isCompleteQuranOnlySubtitle(subtitle.parts)) return false;
 			const translation = subtitle.translations[edition.name];
+			if (!translation) return false;
+			const complete = project.content.projectTranslation.hasSpeechTranslation(
+				edition,
+				subtitle,
+				translation
+			);
+			if (isCompleteQuranOnlySubtitle(subtitle.parts) && complete) return false;
+			if (!complete && (translation.isStatusComplete() || translation.status === 'ai translated'))
+				return true;
 			return Boolean(translation && shouldTranslate(translation, options));
 		})
 		.sort((left, right) => left.startTime - right.startTime);
@@ -423,6 +432,7 @@ export async function buildAIProjectTranslationBatches(
 	options: AIProjectTranslationOptions,
 	task: RequestOptions = {}
 ): Promise<AIProjectTranslationBatch[]> {
+	assertTranslationsUnlocked(project, [edition.name]);
 	const limits = getAiBatchLimits(providerSettings, true);
 	await Promise.all([
 		MinimalQuranProvider.prefetch(),
@@ -434,6 +444,7 @@ export async function buildAIProjectTranslationBatches(
 		)
 	]);
 	const subtitles = getEligibleAIProjectTranslationSubtitles(project, edition, options);
+	assertTranslationsUnlocked(project, [edition.name]);
 	const candidates = await Promise.all(
 		subtitles.map((subtitle) => buildCandidate(project, subtitle, edition, options))
 	);
@@ -587,25 +598,18 @@ export function validateAIProjectTranslationBatch(
 			errors.push(copy.invalidItem());
 			continue;
 		}
-		// Accepte encore les avertissements de prompts copiés avant l'ajout des propositions.
-		if (
-			issue.trim() &&
-			[item.f, item.c, item.q].every((value) => Array.isArray(value) && value.length === 0)
-		) {
-			validItems.push({
-				candidate,
-				partTexts: {},
-				quranRanges: {},
-				reviewReason: issue.trim()
-			});
-			continue;
-		}
-
 		const freeTexts = item.f;
 		if (
 			!Array.isArray(freeTexts) ||
 			freeTexts.length !== candidate.textIds.length ||
-			!freeTexts.every(isSafeGeneratedText)
+			!freeTexts.every(isSafeGeneratedText) ||
+			candidate.textIds.some(
+				(id, i) =>
+					!freeTexts[i].trim() &&
+					candidate.subtitle.parts.some(
+						(part) => part.id === id && part.type === 'text' && part.text.trim()
+					)
+			)
 		) {
 			errors.push(copy.invalidFreeTexts({ id }));
 			continue;
@@ -842,10 +846,8 @@ export function applyAIProjectTranslationResults(
 ): AIProjectTranslationApplyReport {
 	const { history } = getProjectSession(project);
 	const available = new Set(speechClips(project));
-	const { timeline } = project.content;
+	assertTranslationsUnlocked(project, [edition.name]);
 	if (
-		timeline.getSubtitleTrack().locked ||
-		timeline.translations[edition.name]?.locked ||
 		[...successes.map(({ candidate }) => candidate), ...failures].some(
 			(candidate) =>
 				!available.has(candidate.subtitle) ||
@@ -882,7 +884,15 @@ export function applyAIProjectTranslationResults(
 			}
 			updateTranslatedParts(candidate.translation, success);
 			candidate.translation.manuallyEdited = false;
-			candidate.translation.status = success.reviewReason ? 'to review' : 'ai translated';
+			candidate.translation.status = success.reviewReason
+				? 'to review'
+				: project.content.projectTranslation.hasSpeechTranslation(
+							edition,
+							candidate.subtitle,
+							candidate.translation
+					  )
+					? 'ai translated'
+					: 'ai error';
 			candidate.translation.reviewReason = success.reviewReason ?? '';
 		}
 		const pendingReviews = speechClips(project).filter(

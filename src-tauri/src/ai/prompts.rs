@@ -32,7 +32,7 @@ Boundary and overlap decisions:
 
 Context and coverage:
 - needsAi=false segments are immutable anchors. Use lockedRange and do not return them.
-- If hasFullVerseCoverage=true, partial segments need not cover the verse. Never assign the full translation to a fragment for coverage.
+- If partialRecitation=true, cover only the recited portion, without gaps inside it. Never assign the full translation to a fragment for coverage.
 - Otherwise, the union of locked and requested spans should cover the source. Attach only unaligned punctuation or neutral filler to the nearest span; never content from another Arabic clause.
 
 Output exactly one {i,text} for every and only needsAi=true segment. Verify verbatim contiguous copying, semantic boundaries, required predicates and connectors, minimal overlaps, repetition, and applicable coverage. Return JSON only.
@@ -313,7 +313,7 @@ pub fn build_user_prompt(batch: &AdvancedTrimBatchPayload) -> Result<String, Str
          Output shape must be exactly {{\"verses\":[{{\"verseKey\":\"...\",\"segments\":[{{\"i\":0,\"text\":\"...\"}}]}}]}}.\n\
          The translation uses `index:unit` entries. Copy only the unit values after the first colon into `text`, never the numeric prefixes. Preserve each selected value verbatim; for Chinese or other text without spaces, do not insert spaces between characters.\n\
          Return only segments where needsAi=true. Treat needsAi=false segments and their inclusive lockedRange as immutable context.\n\
-         Use hasFullVerseCoverage to apply the conditional coverage rule.\n\n\
+         Use partialRecitation to apply the conditional coverage rule.\n\n\
          Batch JSON:\n{}",
         batch_json
     ))
@@ -598,7 +598,7 @@ TERMINOLOGY AND CONTEXT
 
 INPUT AND OUTPUT CONTRACT
 - The input timeline contains editable and read-only items in chronological order. i is a batch-local identifier, not a project id. Return every editable i exactly once and no read-only item.
-- Read each item's parts in order. k=t is free text: its integer i identifies its output f slot. Include every slot, including empty ones, in the same order. k=c is a citation: its string i identifies the output c entry. k=q is Quran: its string i identifies an editable output q range when applicable. IDs for anchors are local to their item.
+- Read each item's parts in order. k=t is free text: its integer i identifies its output f slot. Include every slot in the same order. Only blank source slots may have an empty translation. k=c is a citation: its string i identifies the output c entry. k=q is Quran: its string i identifies an editable output q range when applicable. IDs for anchors are local to their item.
 - Keep every anchor in its original relative order. Translate free text in f and citation wording in c. You may distribute grammar and punctuation among that item's free-text slots, but never shift meaning into or out of a protected anchor.
 - Output exactly {"i":[{"i":0,"f":["..."],"c":[{"i":"citation-0","t":"..."}],"q":[{"i":"quran-1","s":0,"e":3}],"issue":""}]}. Use empty c and q arrays when appropriate. Include every citation once and every unlocked partial Quran range once.
 - issue is an empty string for a faithful translation. For an uncertain reconstruction, fill f, c and q using the same complete structure as any other translation, and add a brief, specific issue stating that it is a contextual guess requiring audio verification. Never return empty arrays instead of a proposal. Write issue in input.language (the application's UI language); subtitle translations use the requested target language. The application fills the editable translation with your proposal and marks it for review. Review notices belong ONLY in issue: NEVER put placeholders such as [unclear phrase], [inaudible], editorial explanations or uncertainty notes in f or c.

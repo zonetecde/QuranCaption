@@ -167,3 +167,28 @@ describe('reviewing consecutive translations', () => {
 		expect(b.translations.en).toMatchObject({ text: source, status: 'to review' });
 	});
 });
+
+it.each(['reviewed', 'to review'] as const)(
+	'only recalculates a manual neighbor returned to review, status %s',
+	(status) => {
+		const a = part(0, 1, 0, 1),
+			b = part(2, 3, 2, 4);
+		const t = b.translations.en as VerseTranslation;
+		t.status = status;
+		t.manuallyEdited = true;
+		t.isBruteForce = true;
+		t.text = 'My own wording';
+		t.wbwRanges = [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 1 }];
+		const before = t.toJSON();
+		reviewTranslation(recitation(a, b), a, en);
+		if (status === 'reviewed') expect(t.toJSON()).toEqual(before);
+		else
+			expect(t).toMatchObject({
+				text: 'two three four',
+				isBruteForce: false,
+				manuallyEdited: false,
+				status: 'automatically trimmed',
+				wbwRanges: []
+			});
+	}
+);

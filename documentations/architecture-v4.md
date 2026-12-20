@@ -150,11 +150,22 @@ Les bornes de récitation sont des champs réactifs directs pour que l’histori
 d’extrait les décale et les intersecte avec les occurrences conservées. Le champ `manuallyEdited`
 permet de distinguer une édition humaine d’une simple validation.
 
-Le diagnostic « Verse coverage » dans `editor/translations/coverage.ts` regroupe les passages
-coraniques contigus dans l’ordre de la piste avant les filtres. Un redémarrage sépare les
-occurrences. Les extrémités non récitées et les textes personnalisés ne produisent pas d’alerte. Le
-contrôle ne modifie aucun statut. La correction proposée affiche le nouveau texte du voisin et passe
-par `editTranslations` pour une seule édition, avec les verrous et l’historique du projet.
+Les drapeaux de l’éditeur, Fetch et le découpage IA partagent les contrôles de plages de
+`editor/translations/coverage.ts`. Une reprise ou une discontinuité démarre une nouvelle occurrence.
+Les bords non récités et les textes personnalisés ne créent pas de lacunes. Les drapeaux évoluent en
+direct. En récitation, le filtre conserve le verset entier et fige les résultats jusqu’à sa
+réapplication ou à la réouverture de l’espace de travail.
+
+Le crayon ouvre un champ local. Une modification effective ou une validation explicite appelle
+`reviewTranslation` dans la transaction de l’utilisateur. Le voisin validé reste protégé. Le
+remettre à vérifier autorise son recalcul immédiat au prochain ajustement du passage précédent. Les
+segments fournis comme contexte à l’IA restent en lecture seule. Les indices contigus conformes à la
+source priment sur la recherche textuelle. Une référence répétée passe dans un lot distinct afin que
+la réponse identifie une seule occurrence.
+
+Pour le discours, `hasSpeechTranslation` exige chaque texte source non vide, chaque citation et
+chaque passage coranique résolu, y compris par l’édition officielle. Les zones vides autour des
+ancres restent facultatives. La validation, la progression et les cibles IA suivent cette règle.
 
 Le catalogue public des éditions est partagé. Les langues activées, les textes enregistrés et le
 cache de chapitres par fournisseur appartiennent au projet. Une coupe ou une segmentation prépare

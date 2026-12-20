@@ -46,6 +46,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		/** @returns {boolean} La piste appartient toujours à la session capturée. */
 		const isCurrent = () =>
 			!this.locked &&
+			!project.content.timeline.hasLockedTranslation() &&
 			checkpoint() &&
 			this.clips === clips &&
 			Object.is(project.content.timeline.getRecitationTrack(), this);

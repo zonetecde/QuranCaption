@@ -21,8 +21,8 @@
 	import SpeechTranslation from '../../speechTranslations/workspace/translation/Translation.svelte';
 
 	let { nav, add, open }: { nav: Navigation; add: () => void; open: () => void } = $props();
-	const project = globalState.currentProject!;
-	const editor = project.projectEditorState.translationsEditor;
+	const project = $derived(nav.project);
+	const editor = $derived(nav.editor);
 	const names = Quran.getSurahsNames();
 	const byVerse = $derived(editor.focus && editor.focusByVerse && !nav.speech);
 	const pages = $derived(byVerse ? nav.filtered.filter((row) => row.position === 1) : nav.filtered);
@@ -109,7 +109,7 @@
 		});
 	});
 	$effect(() => {
-		const id = editor.lastReadClipId;
+		void editor.lastReadClipId;
 		void editor.focus;
 		void editor.focusByVerse;
 		void editor.hideList;
@@ -202,8 +202,7 @@
 			{#if editor.focus && (!byVerse || row.position === 1)}{@render arrow(-1)}{/if}
 			<strong dir="ltr"
 				>{#if editor.focus && clip instanceof SubtitleClip}{names[clip.surah - 1]
-						?.transliteration ?? ''} ·{' '}
-				{/if}{row.reference}</strong
+						?.transliteration ?? ''} ·&nbsp;{/if}{row.reference}</strong
 			>
 			{#if row.group.size > 1}<span class="text-accent-primary text-xs"
 					>{editor.focus ? $labels.part() : ''} {row.position}/{row.group.size}</span
@@ -290,11 +289,13 @@
 			{#if !editor.isTranslationWbwMappingMode}<button
 					class="btn-accent ms-auto"
 					title={shortcutTitle(
-						nav.scope.map((e) => e.language + ' · ' + (e.author || e.name)).join(', '),
+						!canAdvance && pages[pageIndex + 1]
+							? $labels.finishReview()
+							: nav.scope.map((e) => e.language + ' · ' + (e.author || e.name)).join(', '),
 						focusKeys?.FOCUS_NEXT_SUBTITLE.keys
 					)}
 					disabled={!canAdvance}
-					onclick={() => move(1)}><Icon name="Check" />{$labels.next()}</button
+					onclick={() => move(1)}>{$labels.next()}<Icon name="ChevronRight" /></button
 				>{/if}
 		</footer>
 	{:else}

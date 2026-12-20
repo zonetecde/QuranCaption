@@ -112,7 +112,8 @@
 	use:touchWordSelection={{
 		start: handleMouseDown,
 		extend: handleMouseEnter,
-		finish: finishSelection
+		finish: finishSelection,
+		cancel: resetSelection
 	}}
 	class="translation-style-flow select-none"
 	class:mapping

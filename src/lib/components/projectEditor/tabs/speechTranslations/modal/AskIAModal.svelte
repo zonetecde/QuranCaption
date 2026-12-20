@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import AiBatchSummary from '$lib/components/ai/AiBatchSummary.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
@@ -153,14 +154,20 @@
 			if (!batches.length) throw new Error(copy.aiTranslationNoEligible());
 			totalBatches = batches.length;
 			for (const [index, batch] of batches.entries()) {
-				if (disposed || !manualValid?.()) throw new Error(copy.aiTranslationSourceChanged());
+				if (disposed || !manualValid?.())
+					throw new Error(
+						translationLock(project, [edition.name]) || copy.aiTranslationSourceChanged()
+					);
 				/**
 				 * Vérifie le format du lot et conserve les erreurs de traduction individuelles.
 				 * @param {unknown} response Réponse du chat.
 				 * @returns {ReturnType<typeof validateAIProjectTranslationBatch>} Traductions vérifiées et erreurs.
 				 */
 				function validate(response: unknown): ReturnType<typeof validateAIProjectTranslationBatch> {
-					if (disposed || !manualValid?.()) throw new Error(copy.aiTranslationSourceChanged());
+					if (disposed || !manualValid?.())
+						throw new Error(
+							translationLock(project, [edition.name]) || copy.aiTranslationSourceChanged()
+						);
 					if (!response || !Array.isArray((response as { i?: unknown }).i))
 						throw new Error(manualCopy.invalidJson());
 					return validateAIProjectTranslationBatch(batch, response);
@@ -210,7 +217,10 @@
 	async function applyManualTranslation(): Promise<void> {
 		if (isRunning || !manualSession.ready || hasFinished) return;
 		try {
-			if (!manualValid?.()) throw new Error(copy.aiTranslationSourceChanged());
+			if (!manualValid?.())
+				throw new Error(
+					translationLock(project, [edition.name]) || copy.aiTranslationSourceChanged()
+				);
 			const report = applyAIProjectTranslationResults(
 				project,
 				edition,
@@ -263,7 +273,9 @@
 	/** Traduit les passages en parallèle puis applique les résultats validés. @returns {Promise<void>} */
 	async function translateVideo(): Promise<void> {
 		if (isRunning || !providerConfigured()) return;
-		const isCurrent = projectTask(project);
+		const valid = projectTask(project);
+		/** @returns {boolean} Session inchangée et pistes disponibles. */
+		const isCurrent = () => valid() && !translationLock(project, [edition.name]);
 		const runOptions = { ...options };
 		const provider = { ...settings() };
 		isRunning = true;

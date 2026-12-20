@@ -1,10 +1,9 @@
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { getProjectSession } from '$lib/editor/session/projectSession';
 import { nativeAi, type AiInput } from '../providers/ai';
 import { request, type Provider, type RequestOptions } from '../providers/request';
 
-import { overlapProblems } from '$lib/editor/translations/coverage';
+import { translationRows, rangeProblems, comparableRange } from '$lib/editor/translations/coverage';
 import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Edition } from '$lib/classes/translations/Edition';
 import type { Project } from '$lib/classes/project/Project';
@@ -38,8 +37,7 @@ export type AdvancedTrimVerseCandidate = {
 	startTime: number;
 	endTime: number;
 	subtitles: SubtitleClip[];
-	coverageOnlyTexts: string[];
-	hasFullVerseCoverage: boolean;
+	partialRecitation: boolean;
 	sourceTranslation: string;
 	wordCount: number;
 	segments: AdvancedTrimSegment[];
@@ -48,7 +46,7 @@ export type AdvancedTrimVerseCandidate = {
 
 export type AdvancedTrimBatchVersePayload = {
 	verseKey: string;
-	hasFullVerseCoverage: boolean;
+	partialRecitation: boolean;
 	translation: string;
 	segments: Array<{
 		i: number;
@@ -94,6 +92,7 @@ export type AdvancedTrimVerseResult = {
 	segments: Array<{
 		i: number;
 		text: string;
+		start?: number;
 	}>;
 };
 
@@ -189,27 +188,6 @@ function charsToTokens(charCount: number): number {
 	return Math.max(1, Math.ceil(charCount / 4));
 }
 
-function mergeWordRanges(
-	ranges: Array<{ start: number; end: number }>
-): Array<{ start: number; end: number }> {
-	if (ranges.length === 0) return [];
-
-	const sorted = [...ranges].sort((left, right) => left.start - right.start);
-	const merged: Array<{ start: number; end: number }> = [{ ...sorted[0] }];
-
-	for (let i = 1; i < sorted.length; i++) {
-		const current = sorted[i];
-		const previous = merged[merged.length - 1];
-		if (current.start <= previous.end + 1) {
-			previous.end = Math.max(previous.end, current.end);
-		} else {
-			merged.push({ ...current });
-		}
-	}
-
-	return merged;
-}
-
 /**
  * Vérifie les règles de cohérence des traductions trimmées pour un verset.
  *
@@ -272,12 +250,27 @@ function collectAdvancedTrimRuleErrors(
 		}
 	}
 
-	const comparable = verseTranslations.map((t, i) => (erroredIndexes.has(i) ? null : t));
-	for (const issue of overlapProblems(candidate.subtitles, comparable)) {
+	const comparable = verseTranslations.map((t, i) =>
+		erroredIndexes.has(i) || !comparableRange(t, candidate.sourceTranslation, candidate.wordCount)
+			? null
+			: t
+	);
+	for (const issue of rangeProblems(candidate.subtitles, comparable, candidate.wordCount)) {
+		const affected = issue.indices.filter((i) => checkedIndexes.has(i));
+		if (!affected.length) continue;
+		for (const i of affected) erroredIndexes.add(i);
+		if (issue.kind === 'gap') {
+			for (const index of affected)
+				verseErrors.push(
+					get(LL).translations.aiResponseErrors.incomplete({
+						verse: candidate.verseKey,
+						index: String(index + 1),
+						notice: markNotice
+					})
+				);
+			continue;
+		}
 		const [left, right] = issue.indices;
-		if (!checkedIndexes.has(left) && !checkedIndexes.has(right)) continue;
-		erroredIndexes.add(left);
-		erroredIndexes.add(right);
 		verseErrors.push(
 			issue.kind === 'duplicate'
 				? candidate.verseKey +
@@ -295,97 +288,6 @@ function collectAdvancedTrimRuleErrors(
 		);
 	}
 
-	if (!candidate.hasFullVerseCoverage) {
-		const coveredRanges: Array<{ start: number; end: number; checkedIndex?: number }> = [];
-
-		for (let index = 0; index < candidate.subtitles.length; index++) {
-			const verseTranslation = verseTranslations[index];
-			const candidateSegment = candidate.segments[index];
-			if (!verseTranslation) continue;
-
-			if (!checkedIndexes.has(index)) {
-				if (!verseTranslation.isBruteForce) {
-					coveredRanges.push({
-						start: verseTranslation.startWordIndex,
-						end: verseTranslation.endWordIndex
-					});
-				}
-				continue;
-			}
-
-			if (erroredIndexes.has(index) || verseTranslation.isBruteForce) continue;
-			coveredRanges.push({
-				start: verseTranslation.startWordIndex,
-				end: verseTranslation.endWordIndex,
-				checkedIndex: candidateSegment.i
-			});
-		}
-
-		const mergedRanges = mergeWordRanges(
-			coveredRanges.map((range) => ({ start: range.start, end: range.end }))
-		);
-		const totalSourceWords = splitWords(candidate.sourceTranslation).length;
-		const uncoveredRanges: Array<{ start: number; end: number }> = [];
-		let cursor = 0;
-
-		for (const range of mergedRanges) {
-			if (range.start > cursor) {
-				uncoveredRanges.push({ start: cursor, end: range.start - 1 });
-			}
-			cursor = Math.max(cursor, range.end + 1);
-		}
-		if (cursor < totalSourceWords) {
-			uncoveredRanges.push({ start: cursor, end: totalSourceWords - 1 });
-		}
-
-		if (uncoveredRanges.length > 0) {
-			const mappedCheckedRanges = coveredRanges
-				.filter(
-					(range): range is { start: number; end: number; checkedIndex: number } =>
-						typeof range.checkedIndex === 'number'
-				)
-				.sort((left, right) => left.start - right.start);
-
-			for (const uncoveredRange of uncoveredRanges) {
-				const nearbyIndexes = new Set<number>();
-				let previousCheckedRange: { start: number; end: number; checkedIndex: number } | null =
-					null;
-				let nextCheckedRange: { start: number; end: number; checkedIndex: number } | null = null;
-
-				for (const range of mappedCheckedRanges) {
-					if (range.end < uncoveredRange.start) {
-						previousCheckedRange = range;
-						continue;
-					}
-					if (range.start > uncoveredRange.end) {
-						nextCheckedRange = range;
-						break;
-					}
-				}
-
-				if (previousCheckedRange) nearbyIndexes.add(previousCheckedRange.checkedIndex);
-				if (nextCheckedRange) nearbyIndexes.add(nextCheckedRange.checkedIndex);
-				if (nearbyIndexes.size === 0) {
-					for (const index of checkedIndexes) {
-						if (!erroredIndexes.has(index)) nearbyIndexes.add(index);
-					}
-				}
-
-				for (const index of nearbyIndexes) {
-					if (erroredIndexes.has(index)) continue;
-					erroredIndexes.add(index);
-					verseErrors.push(
-						get(LL).translations.aiResponseErrors.incomplete({
-							verse: candidate.verseKey,
-							index: String(index + 1),
-							notice: markNotice
-						})
-					);
-				}
-			}
-		}
-	}
-
 	return {
 		erroredIndexes,
 		remapFailedIndexes,
@@ -399,7 +301,7 @@ function buildRequestPayload(verses: AdvancedTrimVerseCandidate[]): {
 	return {
 		verses: verses.map((verse) => ({
 			verseKey: verse.verseKey,
-			hasFullVerseCoverage: verse.hasFullVerseCoverage,
+			partialRecitation: verse.partialRecitation,
 			translation: splitWords(verse.sourceTranslation)
 				.map((word, index) => `${index}:${word}`)
 				.join(' '),
@@ -467,55 +369,18 @@ export function buildAdvancedTrimVerseCandidates(
 ): AdvancedTrimVerseCandidate[] {
 	const projectTranslation = project.content.projectTranslation;
 	const subtitleClips = getProjectSubtitleClips(project);
-	const allSubtitlesByVerse = new Map<string, SubtitleClip[]>();
-	const grouped = new Map<
-		string,
-		{
-			index: number;
-			subtitles: SubtitleClip[];
-		}
-	>();
-
-	for (let i = 0; i < subtitleClips.length; i++) {
-		const subtitle = subtitleClips[i];
-		const verseKey = subtitle.getVerseKey();
-		const allSubtitles = allSubtitlesByVerse.get(verseKey);
-		if (allSubtitles) {
-			allSubtitles.push(subtitle);
-		} else {
-			allSubtitlesByVerse.set(verseKey, [subtitle]);
-		}
-
-		if (subtitle.isFullVerse) continue;
-
-		const bucket = grouped.get(verseKey);
-		if (bucket) {
-			bucket.subtitles.push(subtitle);
-		} else {
-			grouped.set(verseKey, {
-				index: i,
-				subtitles: [subtitle]
-			});
-		}
-	}
-
-	return Array.from(grouped.entries())
-		.map(([verseKey, entry]) => {
-			const allVerseSubtitles = allSubtitlesByVerse.get(verseKey) ?? entry.subtitles;
+	return translationRows(subtitleClips)
+		.filter((row) => row.part === 1 && !row.parts[0].isFullVerse)
+		.map(({ index, parts: subtitles, reference: verseKey }) => {
 			const sourceTranslation = projectTranslation.getVerseTranslation(edition, verseKey);
 			const wordCount = splitWords(sourceTranslation).length;
-			const segments = entry.subtitles.map((subtitle, segmentIndex) => {
+			const segments = subtitles.map((subtitle, segmentIndex) => {
 				const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
 				const isComplete = translation?.isStatusComplete() ?? false;
 				const hasValidLockedRange =
 					!includeReviewed &&
 					isComplete &&
-					!translation?.isBruteForce &&
-					Number.isInteger(translation?.startWordIndex) &&
-					Number.isInteger(translation?.endWordIndex) &&
-					translation!.startWordIndex >= 0 &&
-					translation!.startWordIndex <= translation!.endWordIndex &&
-					translation!.endWordIndex < wordCount;
+					comparableRange(translation, sourceTranslation, wordCount);
 
 				return {
 					i: segmentIndex,
@@ -529,24 +394,14 @@ export function buildAdvancedTrimVerseCandidates(
 					subtitle
 				};
 			});
-			const isAlreadyReviewed = isVerseAlreadyReviewed(entry.subtitles, edition);
-			const coverageOnlyTexts = allVerseSubtitles
-				.filter((subtitle) => subtitle.isFullVerse)
-				.map((subtitle) => {
-					const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
-					return translation?.text ?? '';
-				})
-				.filter((text) => text.trim().length > 0);
-			const hasFullVerseCoverage = allVerseSubtitles.some((subtitle) => subtitle.isFullVerse);
-
+			const isAlreadyReviewed = isVerseAlreadyReviewed(subtitles, edition);
 			return {
-				index: entry.index,
+				index,
 				verseKey,
-				startTime: Math.min(...allVerseSubtitles.map((subtitle) => subtitle.startTime)),
-				endTime: Math.max(...allVerseSubtitles.map((subtitle) => subtitle.endTime)),
-				subtitles: entry.subtitles,
-				coverageOnlyTexts,
-				hasFullVerseCoverage,
+				startTime: subtitles[0].startTime,
+				endTime: subtitles.at(-1)!.endTime,
+				subtitles,
+				partialRecitation: subtitles[0].startWordIndex > 0 || !subtitles.at(-1)!.isLastWordsOfVerse,
 				sourceTranslation,
 				wordCount,
 				segments,
@@ -600,7 +455,8 @@ export function buildAdvancedTrimBatches(
 		const verseWordCount = Math.max(candidate.wordCount, 1);
 		const wouldOverflow = current.length > 0 && currentWordCount + verseWordCount > batchWordLimit;
 
-		if (wouldOverflow) {
+		// Le fournisseur identifie chaque réponse par sa référence dans le lot.
+		if (wouldOverflow || current.some((v) => v.verseKey === candidate.verseKey)) {
 			pushCurrentBatch();
 		}
 
@@ -733,6 +589,12 @@ export function validateAdvancedTrimBatchResult(
 			continue;
 		}
 
+		if (result.segments.some((segment) => !segment || typeof segment !== 'object')) {
+			errors.push(
+				get(LL).translations.aiResponseErrors.invalidSegments({ verse: candidate.verseKey })
+			);
+			continue;
+		}
 		const sortedSegments = [...result.segments].sort((left, right) => {
 			const leftIndex = Number((left as Record<string, unknown>).i);
 			const rightIndex = Number((right as Record<string, unknown>).i);
@@ -740,11 +602,12 @@ export function validateAdvancedTrimBatchResult(
 		});
 		let isValid = true;
 		const seenIndexes = new Set<number>();
+		const decoded: AdvancedTrimVerseResult['segments'] = [];
 
 		for (let index = 0; index < sortedSegments.length; index++) {
 			const segment = sortedSegments[index] as Record<string, unknown>;
 			const returnedIndex = Number(segment.i);
-			const returnedText = getAiSegmentText(segment);
+			const decodedSegment = getAiSegment(segment, candidate.sourceTranslation);
 
 			if (!Number.isInteger(returnedIndex) || !aiSegmentIndexes.has(returnedIndex)) {
 				errors.push(
@@ -769,7 +632,8 @@ export function validateAdvancedTrimBatchResult(
 			}
 			seenIndexes.add(returnedIndex);
 
-			if (returnedText.length === 0) {
+			decoded.push({ i: returnedIndex, ...decodedSegment });
+			if (decodedSegment.text.length === 0) {
 				errors.push(
 					get(LL).translations.aiResponseErrors.emptyText({
 						verse: candidate.verseKey,
@@ -794,10 +658,7 @@ export function validateAdvancedTrimBatchResult(
 			candidate,
 			result: {
 				verseKey: result.verseKey,
-				segments: sortedSegments.map((segment) => ({
-					i: Number((segment as Record<string, unknown>).i),
-					text: getAiSegmentText(segment as Record<string, unknown>)
-				}))
+				segments: decoded
 			}
 		});
 	}
@@ -812,11 +673,30 @@ export function validateAdvancedTrimBatchResult(
  * Lit le texte d'un segment IA, avec compatibilité pour certains fournisseurs.
  *
  * @param {Record<string, unknown>} segment Segment renvoyé par le fournisseur IA.
- * @returns {string} Texte extrait du segment.
+ * @param {string} source Traduction indexée dans la requête.
+ * @returns {{text: string, start?: number}} Texte et position vérifiée, si fournie.
  */
-function getAiSegmentText(segment: Record<string, unknown>): string {
+function getAiSegment(
+	segment: Record<string, unknown>,
+	source: string
+): { text: string; start?: number } {
 	const value = typeof segment.text === 'string' ? segment.text : segment.trimmed;
-	return typeof value === 'string' ? value.trim().replace(/(^|\s)\d+:/g, '$1') : '';
+	if (typeof value !== 'string') return { text: '' };
+	const raw = value.trim();
+	const indexed = raw.split(/\s+/).map((token) => /^(\d+):(.+)$/.exec(token));
+	if (!indexed.some(Boolean)) return { text: raw };
+	const units = splitWords(source);
+	const start = Number(indexed[0]?.[1]);
+	if (
+		indexed.every(
+			(match, i) => match && Number(match[1]) === start + i && match[2] === units[start + i]
+		)
+	) {
+		return { text: sliceTranslationTrimUnits(source, start, start + indexed.length - 1), start };
+	}
+	// Un nombre suivi de deux-points peut faire partie du texte source (heure, référence).
+	if (source.includes(raw)) return { text: raw };
+	return { text: raw.replace(/(^|\s)\d+:/g, '$1') };
 }
 
 /**
@@ -879,7 +759,7 @@ function applyAdvancedTrimValidationSuccessInternal(
 			success.candidate.segments.filter((segment) => segment.needsAi).map((segment) => segment.i)
 		);
 		const resultTextByIndex = new Map(
-			success.result.segments.map((segment) => [segment.i, segment.text] as const)
+			success.result.segments.map((segment) => [segment.i, segment] as const)
 		);
 
 		for (let index = 0; index < success.candidate.subtitles.length; index++) {
@@ -888,7 +768,8 @@ function applyAdvancedTrimValidationSuccessInternal(
 			verseTranslations[index] = verseTranslation ?? null;
 			if (!aiSegmentIndexes.has(index)) continue;
 
-			const nextText = resultTextByIndex.get(index);
+			const result = resultTextByIndex.get(index);
+			const nextText = result?.text;
 			if (!verseTranslation || typeof nextText !== 'string') continue;
 
 			const source = success.candidate.sourceTranslation;
@@ -904,7 +785,25 @@ function applyAdvancedTrimValidationSuccessInternal(
 			verseTranslation.setTextAndClearInlineStyles(nextText);
 			verseTranslation.manuallyEdited = false;
 			verseTranslation.isBruteForce = false;
-			verseTranslation.tryRecalculateTranslationIndexes(source);
+			if (result?.start !== undefined) {
+				verseTranslation.startWordIndex = result.start;
+				verseTranslation.endWordIndex = result.start + getTranslationTrimUnits(nextText).length - 1;
+			} else {
+				const previous = verseTranslations[index - 1];
+				const next = success.candidate.segments[index + 1];
+				if (
+					previous &&
+					!previous.isBruteForce &&
+					subtitle.startWordIndex > success.candidate.subtitles[index - 1].endWordIndex
+				)
+					verseTranslation.startWordIndex = previous.endWordIndex + 1;
+				else if (next?.lockedRange && next.subtitle.startWordIndex > subtitle.endWordIndex)
+					verseTranslation.startWordIndex = Math.max(
+						0,
+						next.lockedRange[0] - getTranslationTrimUnits(nextText).length
+					);
+				verseTranslation.tryRecalculateTranslationIndexes(source);
+			}
 			if (
 				exact &&
 				!verseTranslation.isBruteForce &&
@@ -927,11 +826,6 @@ function applyAdvancedTrimValidationSuccessInternal(
 			appliedSegments++;
 		}
 
-		for (const [index, verseTranslation] of verseTranslations.entries()) {
-			if (!aiSegmentIndexes.has(index))
-				verseTranslation?.tryRecalculateTranslationIndexes(success.candidate.sourceTranslation);
-		}
-
 		const ruleReport = collectAdvancedTrimRuleErrors(
 			success.candidate,
 			verseTranslations,
@@ -950,6 +844,7 @@ function applyAdvancedTrimValidationSuccessInternal(
 				erroredSegments++;
 			} else {
 				verseTranslation.status = 'ai trimmed';
+				verseTranslation.reviewReason = '';
 				alignedSegments++;
 			}
 		}
@@ -985,7 +880,7 @@ export function markInvalidAdvancedTrimTranslations(
 	options: AdvancedTrimErrorMarkOptions
 ): AdvancedTrimErrorMarkReport {
 	const { project } = options;
-	return getProjectSession(project).history.track('mark invalid translation trims', () => {
+	return editTranslations(project, 'mark invalid translation trims', [edition.name], [], () => {
 		const report = markInvalidAdvancedTrimTranslationsInternal(edition, options);
 		if (report.markedSegments)
 			project.content.projectTranslation.updateProjectPercentage(project, edition);
@@ -1026,7 +921,7 @@ function markInvalidAdvancedTrimTranslationsInternal(
 			)
 				continue;
 
-			verseTranslation.tryRecalculateTranslationIndexes(candidate.sourceTranslation);
+			if (verseTranslation.isBruteForce) continue;
 			checkedIndexes.add(index);
 			checkedSegments++;
 		}

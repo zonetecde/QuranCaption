@@ -85,10 +85,7 @@ function continues(left: SubtitleClip, right: SubtitleClip): boolean {
  * @param {(VerseTranslation | null)[]} ranges Traductions comparables.
  * @returns {Problem[]} Chevauchements incohérents dans les deux sens.
  */
-export function overlapProblems(
-	parts: SubtitleClip[],
-	ranges: (VerseTranslation | null)[]
-): Problem[] {
+function overlapProblems(parts: SubtitleClip[], ranges: (VerseTranslation | null)[]): Problem[] {
 	const problems: Problem[] = [];
 	for (let i = 0; i < parts.length; i++) {
 		const left = ranges[i];
@@ -109,6 +106,30 @@ export function overlapProblems(
 }
 
 /**
+ * @param {VerseTranslation | undefined | null} t Passage à vérifier.
+ * @param {string} source Traduction de référence.
+ * @param {number} count Nombre d'unités de la source.
+ * @returns {boolean} Les bornes désignent exactement le texte enregistré.
+ */
+export function comparableRange(
+	t: VerseTranslation | undefined | null,
+	source: string,
+	count: number
+): boolean {
+	return (
+		!!t &&
+		!t.isBruteForce &&
+		Number.isInteger(t.startWordIndex) &&
+		Number.isInteger(t.endWordIndex) &&
+		t.startWordIndex >= 0 &&
+		t.endWordIndex >= t.startWordIndex &&
+		t.endWordIndex < count &&
+		t.text.trim().replace(/\s+/g, ' ') ===
+			sliceTranslationTrimUnits(source, t.startWordIndex, t.endWordIndex)
+	);
+}
+
+/**
  * Ne compare que des extraits vérifiables de la même édition. Les bords non récités sont exclus.
  * @param {SubtitleClip[]} parts Occurrence continue.
  * @param {Edition} edition Édition examinée.
@@ -119,23 +140,29 @@ export function coverage(parts: SubtitleClip[], edition: Edition, source: string
 	const units = getTranslationTrimUnits(source);
 	const ranges = parts.map((clip) => {
 		const t = clip.translations[edition.name];
-		return t instanceof VerseTranslation &&
-			!t.isBruteForce &&
-			t.startWordIndex >= 0 &&
-			t.endWordIndex >= t.startWordIndex &&
-			t.endWordIndex < units.length &&
-			t.text.trim().replace(/\s+/g, ' ') ===
-				sliceTranslationTrimUnits(source, t.startWordIndex, t.endWordIndex)
-			? t
-			: null;
+		return t instanceof VerseTranslation && comparableRange(t, source, units.length) ? t : null;
 	});
+	return rangeProblems(parts, ranges, units.length);
+}
+
+/**
+ * @param {SubtitleClip[]} parts Occurrence continue.
+ * @param {(VerseTranslation | null)[]} ranges Plages comparables, sans les textes personnalisés.
+ * @param {number} count Nombre d'unités de la source.
+ * @returns {Problem[]} Anomalies dans les limites récitées.
+ */
+export function rangeProblems(
+	parts: SubtitleClip[],
+	ranges: (VerseTranslation | null)[],
+	count: number
+): Problem[] {
 	const problems = overlapProblems(parts, ranges);
 	if ((parts.length > 1 || parts[0]?.isFullVerse) && ranges.every(Boolean)) {
-		const owners = new Uint8Array(units.length);
+		const owners = new Uint8Array(count);
 		for (const range of ranges) owners.fill(1, range!.startWordIndex, range!.endWordIndex + 1);
 		const first = parts[0].startWordIndex === 0 ? 0 : owners.indexOf(1);
 		const last = parts.at(-1)!.isLastWordsOfVerse
-			? units.length - 1
+			? count - 1
 			: Math.max(...ranges.map((r) => r!.endWordIndex));
 		for (let i = first; i <= last; i++) {
 			if (owners[i]) continue;

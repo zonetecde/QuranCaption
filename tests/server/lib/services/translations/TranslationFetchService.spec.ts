@@ -1,3 +1,5 @@
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { setLocale } from '$lib/i18n/i18n-svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const projectMocks = vi.hoisted(() => ({ load: vi.fn() }));
@@ -44,8 +46,13 @@ function createProject(id: number, clips: SubtitleClip[]): Project {
 		kind: 'recitation',
 		detail: { id, translations: {} },
 		content: {
-			timeline: { getRecitationTrack: () => ({ clips }) },
+			timeline: {
+				getRecitationTrack: () => ({ clips }),
+				getSubtitleTrack: () => ({ clips }),
+				translations: {}
+			},
 			projectTranslation: {
+				addedTranslationEditions: [edition],
 				getVerseTranslation: () => 'High priority full verse text',
 				updateProjectPercentage: vi.fn()
 			}
@@ -219,3 +226,38 @@ describe('TranslationFetchService', () => {
 		});
 	});
 });
+
+beforeEach(() => {
+	loadLocale('en');
+	setLocale('en');
+});
+it.each(['source', 'edition', 'during load'])(
+	'review audit - respects an existing %s track lock during Fetch',
+	async (lock) => {
+		const clip = createClip('Keep this', 'to review');
+		const project = createProject(1, [clip]);
+		const track = project.content.timeline.getRecitationTrack();
+		track.locked = lock === 'source';
+		Object.assign(project.content.timeline, {
+			getRecitationTrack: () => track,
+			getSubtitleTrack: () => track,
+			translations: { [edition.name]: { locked: lock === 'edition' } }
+		});
+		projectMocks.load.mockReset().mockImplementation(async () => {
+			track.locked = true;
+			return createProject(2, [createClip('High priority full verse text', 'reviewed')]);
+		});
+		await expect(
+			fetchTranslationsFromOtherProjects({
+				targetProject: project,
+				edition,
+				sourceProjectDetails: [createDetail(2, '2026-01-02')]
+			})
+		).rejects.toThrow(/Unlock track/i);
+		expect(projectMocks.load).toHaveBeenCalledTimes(lock === 'during load' ? 1 : 0);
+		expect(clip.translations[edition.name]).toMatchObject({
+			text: 'Keep this',
+			status: 'to review'
+		});
+	}
+);

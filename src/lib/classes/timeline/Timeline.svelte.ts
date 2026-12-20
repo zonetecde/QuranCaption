@@ -82,7 +82,11 @@ export class Timeline extends SerializableBase {
 		const clear = [...survivors.values()].filter((group) => group.length === 1).flat();
 		if (
 			clear.some(({ track }) => track.locked) ||
-			this.tracks.some((track) => track.locked && track.clips.some((clip) => removed.has(clip.id)))
+			this.tracks.some(
+				(track) =>
+					(track.locked || (track.type === TrackType.Subtitle && this.hasLockedTranslation())) &&
+					track.clips.some((clip) => removed.has(clip.id))
+			)
 		)
 			return false;
 		for (const { clip } of clear) clip.linkId = null;
@@ -97,6 +101,11 @@ export class Timeline extends SerializableBase {
 			}
 		}
 		return true;
+	}
+
+	/** @returns {boolean} Une modification de la source toucherait une traduction verrouillée. */
+	hasLockedTranslation(): boolean {
+		return Object.values(this.translations).some((track) => track.locked);
 	}
 
 	/** @returns {SubtitleTrack | SpeechTrack} Piste source des deux éditeurs. */

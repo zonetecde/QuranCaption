@@ -1,3 +1,5 @@
+import { translationLock } from '$lib/editor/translations/translationEdits';
+import toast from 'svelte-5-french-toast';
 import type { Edition } from '$lib/classes/translations/Edition';
 import type { Project } from '$lib/classes/project/Project';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -16,11 +18,22 @@ export async function confirmTranslationEdit(
 	edition: Edition,
 	action: 'reset' | 'remove'
 ): Promise<void> {
+	const reason = translationLock(project, [edition.name]);
+	if (reason) {
+		toast.error(reason);
+		return;
+	}
 	const valid = projectTask(project);
 	const messages = get(LL).translations;
 	const prompt =
 		action === 'reset' ? messages.translationResetConfirm : messages.translationRemoveConfirm;
-	if (!(await ModalManager.confirmModal(prompt({ author: edition.author }))) || !valid()) return;
+	if (!(await ModalManager.confirmModal(prompt({ author: edition.author })))) return;
+	const lock = translationLock(project, [edition.name]);
+	if (lock) {
+		toast.error(lock);
+		return;
+	}
+	if (!valid()) return;
 	const translations = project.content.projectTranslation;
 	if (action === 'reset') await translations.resetTranslation(project, edition);
 	else translations.removeTranslation(project, edition);

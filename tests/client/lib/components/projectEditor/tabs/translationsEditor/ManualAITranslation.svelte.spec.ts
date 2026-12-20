@@ -514,11 +514,14 @@ test('keeps accepted batches when the next reply must be regenerated, then cance
 });
 
 test.each([
-	['missing coverage', ['Source', 'Source']],
-	['unmappable text', ['Source words', 'Source invented']]
-])(
+	['missing tail', ['Source', 'words'], 'Source words missing', 'ai trimmed'],
+	['duplicate', ['Source words', 'words'], 'Source words', 'ai error'],
+	['duplicate and missing tail', ['Source', 'Source'], 'Source words', 'ai error'],
+	['unmappable text', ['Source words', 'Source invented'], 'Source words', 'ai trimmed']
+] as const)(
 	'accepts content errors and marks only affected translations on application: %s',
-	async (_, texts) => {
+	async (_, texts, source, first) => {
+		setupProject(source);
 		const close = vi.fn();
 		const component = render(AskIAModal, { close, edition });
 		await component.getByRole('tab', { name: 'Without API key' }).click();
@@ -526,7 +529,7 @@ test.each([
 		await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 		await component
 			.getByRole('textbox', { name: '2. Paste the full reply here' })
-			.fill(reply('1:1', texts));
+			.fill(reply('1:1', [...texts]));
 		expect(
 			globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].status)
 		).toEqual(['to review', 'to review']);
@@ -534,7 +537,7 @@ test.each([
 		await expect.poll(() => close.mock.calls.length).toBe(1);
 		expect(
 			globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].status)
-		).toEqual(['ai trimmed', 'ai error']);
+		).toEqual([first, 'ai error']);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(
 			globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].status)
@@ -542,7 +545,7 @@ test.each([
 		expect(ProjectHistoryManager.redo()).toBe(true);
 		expect(
 			globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].status)
-		).toEqual(['ai trimmed', 'ai error']);
+		).toEqual([first, 'ai error']);
 	}
 );
 
@@ -671,4 +674,15 @@ test('supports keyboard tabs and keeps retry controls reachable in a narrow wind
 	await expect.element(component.getByRole('button', { name: 'Copy retry prompt' })).toBeVisible();
 	const shell = component.container.firstElementChild as HTMLElement;
 	expect(shell.scrollWidth).toBeLessThanOrEqual(shell.clientWidth);
+});
+
+test('blocks a locked translation before preparing AI prompts', async () => {
+	const project = globalState.currentProject!;
+	project.content.timeline.translations[edition.name] = { locked: true, name: 'French editing' };
+	const modal = render(AskIAModal, { close: vi.fn(), edition });
+	await modal.getByRole('tab', { name: 'Without API key' }).click();
+	const calls = vi.mocked(invoke).mock.calls.length;
+	await modal.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
+	expect(modal.container.textContent).toContain('Unlock track · French editing');
+	expect(vi.mocked(invoke).mock.calls.length).toBe(calls);
 });

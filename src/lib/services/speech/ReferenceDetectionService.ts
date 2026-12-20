@@ -1,3 +1,4 @@
+import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { toSeconds, durationBetween, timelineMs } from '$lib/core/time';
 import { requestSpeech } from '../providers/speech';
 import { projectTask } from '../providers/projectTask';
@@ -90,6 +91,7 @@ function normalizeWord(text: string): string {
  * @returns {void}
  */
 function assertCurrent(plan: ReferenceDetectionPlan): void {
+	assertTranslationsUnlocked(plan.project);
 	if (!plan.isCurrent()) throw new Error(getReferenceDetectionCopy().sourceChanged());
 }
 
@@ -178,6 +180,7 @@ export async function detectProjectReferences(
 	manual?: ManualAiSession
 ): Promise<ReferenceDetectionPlan> {
 	const copy = getReferenceDetectionCopy();
+	assertTranslationsUnlocked(project);
 	const settings = { ...providerSettings };
 	if (!manual && !settings.openAiApiKey.trim()) throw new Error(copy.keyRequired());
 	if (!options.detectQuran && !options.detectCitations) throw new Error(copy.chooseCategory());

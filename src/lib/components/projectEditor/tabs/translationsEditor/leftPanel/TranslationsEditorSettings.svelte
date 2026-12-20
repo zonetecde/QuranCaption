@@ -154,7 +154,7 @@
 						>{nav.rows.filter(({ clip }) =>
 							nav.scope.some((e) => {
 								const t = clip.translations[e.name];
-								return t && t.status === s;
+								return t && nav.status(clip, e) === s;
 							})
 						).length}</span
 					></label

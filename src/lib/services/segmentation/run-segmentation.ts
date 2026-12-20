@@ -1,3 +1,4 @@
+import { translationLock } from '$lib/editor/translations/translationEdits';
 import { request } from '../providers/request';
 import { projectTask } from '../providers/projectTask';
 import { segmentationProviders } from './providers';
@@ -65,7 +66,8 @@ export async function runAutoSegmentationForProject(
 	if (!plan.audios.length)
 		return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
-	if (subtitleTrack.locked) return { status: 'cancelled' };
+	const lock = translationLock(project);
+	if (lock) return { status: 'failed', message: lock };
 	if (subtitleTrack.clips.length > 0) {
 		if (executionOptions.headless && executionOptions.overwriteExistingSubtitles !== true) {
 			return { status: 'cancelled' };

@@ -48,6 +48,8 @@ function fixture(): Project {
 			videoStyle: new VideoStyle(),
 			timeline: {
 				getRecitationTrack: () => ({ clips: [] }),
+				getSubtitleTrack: () => ({ clips: [] }),
+				translations: {},
 				getMediaTrack: () => ({ clips: [] })
 			}
 		}

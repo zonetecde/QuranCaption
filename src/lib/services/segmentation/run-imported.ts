@@ -1,3 +1,4 @@
+import { translationLock } from '$lib/editor/translations/translationEdits';
 import { projectTask } from '../providers/projectTask';
 import { parseImportedSegmentationJson } from './parsing';
 
@@ -38,7 +39,8 @@ async function runAutoSegmentationFromImportedJsonCore(
 	const isCurrent = () => !options.signal?.aborted && valid();
 	const audioLaneIndex = options.audioLaneIndex ?? 0;
 	const audioTrackId = options.audioTrackId;
-	if (project.content.timeline.getRecitationTrack().locked) return { status: 'cancelled' };
+	const lock = translationLock(project);
+	if (lock) return { status: 'failed', message: lock };
 
 	const audioInfo = getAutoSegmentationAudioInfo(project, audioLaneIndex, audioTrackId);
 	const riwayah = audioInfo?.riwayah;

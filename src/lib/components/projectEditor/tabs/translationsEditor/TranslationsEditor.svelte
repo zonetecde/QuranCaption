@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
+	import toast from 'svelte-5-french-toast';
 	import CollapsedPanel from '../../CollapsedPanel.svelte';
 	import { fade } from 'svelte/transition';
 	import AddTranslationModal from './modal/AddTranslationModal.svelte';
@@ -45,6 +47,11 @@
 	}
 	/** @returns {void} Ouvre le catalogue du projet. */
 	function add(): void {
+		const lock = translationLock(nav.project, []);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
 		close();
 		adding = nav.catalog.addedTranslationEditions.length;
 	}
@@ -83,8 +90,14 @@
 			choosing = true;
 			return;
 		}
+		const target = edition ?? editions[0];
+		const lock = translationLock(nav.project, [target.name]);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
 		choosing = false;
-		void ModalManager.askTranslationModal(edition ?? editions[0]);
+		void ModalManager.askTranslationModal(target);
 	}
 	/** @returns {void} Ouvre les éditions ou affiche le panneau masqué. */
 	function settings(): void {
@@ -196,7 +209,8 @@
 			</div>
 		{:else if nav.checking || (nav.speech && nav.reviewing)}
 			<div class="banner">
-				{nav.checking ? $labels.issues() : $labels.review()} · {nav.filtered.length}
+				{#if nav.checking}{$labels.issues()} · {nav.problems.size} · {$labels.withContext()}{:else}{$labels.review()}{/if}
+				· {nav.filtered.length}
 				<button class="ms-auto" onclick={() => nav.filter()}
 					><Icon name="X" />{$LL.common.all()}</button
 				>

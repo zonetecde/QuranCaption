@@ -42,7 +42,12 @@
 				category.id === 'custom-css' ||
 				(category.id === 'general' && target !== 'global'))
 	);
-	let expanded = $state<Record<string, boolean>>({ groupTypography: true, groupBasics: true });
+	let expanded = $state<Record<string, boolean>>({
+		groupTypography: true,
+		groupSpacing: true,
+		groupBasics: true,
+		groupVerseNumber: true
+	});
 	let folded = $state<boolean>();
 	const collapsible = $derived(!display.compact && !searchActive);
 	const closed = $derived(

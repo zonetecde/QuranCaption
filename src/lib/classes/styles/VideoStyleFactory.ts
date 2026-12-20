@@ -40,7 +40,7 @@ export function subtitleLayout(
 	const original = target === 'arabic';
 	const speech = kind === 'speech';
 	return {
-		'fit-text-to-box': speech || !original || portrait,
+		'fit-text-to-box': original && (speech || portrait),
 		'font-size': original ? (portrait ? 60 : 90) : portrait ? 40 : 60,
 		'vertical-position': speech
 			? original

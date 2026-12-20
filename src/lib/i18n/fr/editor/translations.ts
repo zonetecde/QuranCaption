@@ -9,6 +9,8 @@ export default {
 		trim: 'Ajuster avec l’IA',
 		trimHint: 'Choisissez l’édition et les passages à ajuster.',
 		link: 'Relier les mots',
+		previousWord: 'Mot précédent',
+		nextWord: 'Mot suivant',
 		linkHint:
 			'Facultatif. Reliez les mots traduits aux mots arabes pour l’affichage et la surbrillance mot à mot.',
 		exit: 'Quitter l’association',

@@ -469,6 +469,24 @@ it('restores independent library and subtitle tabs per project after navigation 
 		'Elements'
 	]);
 	expect(styleTabs[1].ariaPressed).toBe('true');
+	const panels = editor.container.querySelectorAll<HTMLButtonElement>('.style-panel-tabs button');
+	for (const [i, titles] of [
+		[1, ['Transform', 'Layout']],
+		[2, ['Verse number']],
+		[0, ['Typography', 'Spacing']]
+	] as const) {
+		panels[i].click();
+		await tick();
+		const panel = editor.container.querySelector('.style-panel-content')!;
+		const sections = Array.from(
+			panel.querySelectorAll('details[open] summary'),
+			(s) => s.textContent
+		);
+		for (const title of titles) expect(sections).toContainEqual(expect.stringContaining(title));
+	}
+	expect(
+		editor.container.querySelector<HTMLDetailsElement>('[data-category="custom-css"] details')?.open
+	).toBe(false);
 	const words = '.library [data-family="word-by-word-highlight"]';
 	editor.container.querySelector<HTMLButtonElement>(words)!.click();
 	await tick();
@@ -2881,6 +2899,32 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	button('.current .translation-word', 1).click();
 	await tick();
 	expect(JSON.stringify(mapped.wbwRanges)).not.toBe(before);
+	const arabicButtons = root.querySelectorAll<HTMLButtonElement>('.current .words button');
+	const controls = Array.from(root.querySelectorAll<HTMLButtonElement>('.current .card button'));
+	const prevWord = controls.find((b) => b.textContent?.trim() === 'Previous word')!;
+	const nextWord = controls.find((b) => b.textContent?.trim() === 'Next word')!;
+	expect(arabicButtons[2].classList.contains('active')).toBe(true);
+	const meaning = root.querySelector('.current .card b.arabic + bdi')!;
+	expect(meaning.textContent).toBe('Three');
+	expect(meaning.getBoundingClientRect().left).toBeGreaterThan(
+		meaning.previousElementSibling!.getBoundingClientRect().right
+	);
+	expect(button('.current .translation-word', 1).classList.contains('used')).toBe(true);
+	prevWord.click();
+	await tick();
+	expect(meaning.textContent).toBe('Two');
+	expect(button('.current .translation-word', 1).classList.contains('chosen')).toBe(true);
+	nextWord.click();
+	await tick();
+	button('.current .translation-word', 2).click();
+	await tick();
+	expect(nextWord.disabled).toBe(true);
+	expect(button('.current .translation-word', 1).classList.contains('used')).toBe(false);
+	expect(button('.current .translation-word', 2).classList.contains('used')).toBe(true);
+	arabicButtons[0].click();
+	await tick();
+	expect(prevWord.disabled).toBe(true);
+	expect(root.querySelector('.current .translation-word.used')).toBeNull();
 	button('.banner button', 1).click();
 	await tick();
 	expect(state.translationsEditor.isTranslationWbwMappingMode).toBe(false);

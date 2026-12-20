@@ -7,10 +7,12 @@
 	let {
 		subtitle,
 		overlapEndWordIndex,
+		meaning = $bindable(),
 		active = $bindable()
 	}: {
 		subtitle: SubtitleClip | PredefinedSubtitleClip;
 		overlapEndWordIndex: number | null;
+		meaning?: string;
 		active: number;
 	} = $props();
 	const editor = globalState.getTranslationsState;
@@ -21,7 +23,7 @@
 	let meanings = $state<string[]>([]);
 	$effect(() => {
 		meanings = [];
-		if (!editor.showMeanings || !(subtitle instanceof SubtitleClip)) return;
+		if ((!editor.showMeanings && !linking) || !(subtitle instanceof SubtitleClip)) return;
 		let live = true;
 		void WbwTranslationService.getWordsForRange(
 			language,
@@ -37,6 +39,9 @@
 		return () => {
 			live = false;
 		};
+	});
+	$effect(() => {
+		meaning = linking ? meanings[active ?? 0] : undefined;
 	});
 	const mapped = $derived(
 		new Set(

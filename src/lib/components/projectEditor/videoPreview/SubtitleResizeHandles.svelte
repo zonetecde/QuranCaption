@@ -5,9 +5,16 @@
 		touch,
 		controls,
 		vertical,
+		subtitle,
 		collision
-	}: { layer: Layer; touch: boolean; controls: boolean; vertical: boolean; collision: boolean } =
-		$props();
+	}: {
+		layer: Layer;
+		touch: boolean;
+		controls: boolean;
+		vertical: boolean;
+		subtitle: boolean;
+		collision: boolean;
+	} = $props();
 	const matrix = $derived(
 		'matrix(' +
 			layer.transform.join(',') +
@@ -55,7 +62,7 @@
 	style:height={layer.frame[3] + 'px'}
 >
 	{#if controls}
-		{#each [...resizeEdges, ...resizeHandles].filter((handle) => vertical || !handle.direction.y) as handle (handle.className)}
+		{#each [...resizeEdges, ...resizeHandles].filter((handle) => vertical || !handle.direction.y || (subtitle && !handle.direction.x && !handle.className.includes('edge'))) as handle (handle.className)}
 			<span
 				class={handle.className +
 					' ' +
@@ -164,6 +171,8 @@
 
 	.subtitle-resize-top,
 	.subtitle-resize-bottom {
+		background: var(--accent-primary);
+		border-color: white;
 		left: 50%;
 	}
 

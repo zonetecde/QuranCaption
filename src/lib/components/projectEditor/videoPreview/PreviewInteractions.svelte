@@ -465,6 +465,7 @@
 				<SubtitleResizeHandles
 					layer={layer.native}
 					touch={touchLayer === layer.id}
+					subtitle={subtitles.has(layer.id)}
 					vertical={layer.id === focused && fitsHeight()}
 					collision={collisions.includes(layer.id)}
 					controls={layer.id === focused}

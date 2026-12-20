@@ -51,12 +51,32 @@ export function prepareGesture(
 		);
 	}
 	const { history } = getProjectSession(project);
-	const origins = (clipIds.length ? clipIds : [undefined]).map((clipId) => ({
-		ids: clipId === undefined ? [] : [clipId],
-		x: value(horizontal, clipId),
-		y: value(vertical, clipId) || (resize ? native.frame[3] : 0),
-		written: new Map<Style, number>()
-	}));
+	const fit = subtitle && resize?.y ? style('fit-text-to-box') : undefined;
+	const origins = (clipIds.length ? clipIds : [undefined]).map((clipId) => {
+		const enableFit = fit && !value(fit, clipId);
+		return {
+			ids: clipId === undefined ? [] : [clipId],
+			x: value(horizontal, clipId),
+			// Sans ajustement, la hauteur enregistrée ne correspond pas au cadre affiché.
+			y: enableFit ? native.frame[3] : value(vertical, clipId) || (resize ? native.frame[3] : 0),
+			enableFit,
+			written: new Map<Style, number>()
+		};
+	});
+	/** @param {Style} item Propriété. @param {number[]} ids Portée. @param {number | boolean} next Valeur. @returns {void} */
+	function write(item: Style, ids: number[], next: number | boolean): void {
+		applyStyleMutation({
+			videoStyle,
+			style: item,
+			target,
+			clipIds: ids,
+			time,
+			value: next,
+			applyBaseValue: (v) => {
+				item.value = v;
+			}
+		});
+	}
 	let started = false;
 	/** Applique le même delta à chaque valeur de départ sans écraser les écarts locaux.
 	 * @param {Style} item Style à modifier.
@@ -64,7 +84,7 @@ export function prepareGesture(
 	 * @returns {void}
 	 */
 	function apply(item: Style, delta: number): void {
-		for (const { ids, x, y, written } of origins) {
+		for (const { ids, x, y, enableFit, written } of origins) {
 			const compensate = item === vertical && !resize && !nudge && native.collisionY;
 			const origin = item === horizontal ? x : y + (compensate || 0);
 			const min = resize && item === vertical ? 1 : (item.valueMin ?? -Infinity);
@@ -78,18 +98,9 @@ export function prepareGesture(
 			)
 				continue;
 			if (!started) start();
+			if (item === vertical && previous === undefined && enableFit && fit) write(fit, ids, true);
 			written.set(item, next);
-			applyStyleMutation({
-				videoStyle,
-				style: item,
-				target,
-				clipIds: ids,
-				time,
-				value: next,
-				applyBaseValue: (v) => {
-					item.value = v;
-				}
-			});
+			write(item, ids, next);
 		}
 	}
 	/** @returns {void} Arrête la lecture à la première modification effective. */

@@ -38,6 +38,7 @@
 	});
 	const canAdvance = $derived(!!pages[pageIndex + 1] && focusRows.every(nav.isComplete));
 	let active = $state<Record<number, number>>({});
+	let meanings = $state<Record<number, string | undefined>>({});
 	let focusPane = $state<HTMLElement>();
 	let save: ReturnType<typeof setTimeout>;
 	let playback = $state<{ clipId: number; started: boolean } | null>(null);
@@ -227,6 +228,7 @@
 				<ArabicText
 					subtitle={clip}
 					overlapEndWordIndex={row.overlap}
+					bind:meaning={meanings[clip.id]}
 					bind:active={active[clip.id]}
 				/>
 			{/if}
@@ -239,7 +241,8 @@
 					<Translation
 						{edition}
 						subtitle={clip}
-						active={active[clip.id] ?? 0}
+						bind:active={active[clip.id]}
+						meaning={meanings[clip.id]}
 						previousSubtitle={previous instanceof SubtitleClip ? previous : undefined}
 					/>
 				{/if}

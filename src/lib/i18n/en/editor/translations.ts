@@ -9,6 +9,8 @@ export default {
 		trim: 'Trim with AI',
 		trimHint: 'Choose the edition and passages to adjust.',
 		link: 'Link words',
+		previousWord: 'Previous word',
+		nextWord: 'Next word',
 		linkHint:
 			'Optional. Link translated words to Arabic words for word-by-word display and highlighting.',
 		exit: 'Exit linking',

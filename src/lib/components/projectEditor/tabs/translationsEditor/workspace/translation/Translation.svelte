@@ -21,11 +21,13 @@
 	let {
 		edition,
 		subtitle,
-		active = 0,
+		meaning,
+		active: activeWord = $bindable(),
 		previousSubtitle
 	}: {
 		edition: Edition;
 		subtitle: SubtitleClip | PredefinedSubtitleClip;
+		meaning?: string;
 		active?: number;
 		previousSubtitle?: SubtitleClip;
 	} = $props();
@@ -78,13 +80,11 @@
 			? previous
 			: null
 	);
-	const links = $derived(
-		mapping
-			? verse!
-					.getNormalizedWbwRanges(subtitle.text.split(/\s+/).length)
-					.filter((r) => r.arabicWordIndex === active)
-			: []
-	);
+	const arabicWords = $derived(subtitle.text.split(/\s+/).filter(Boolean));
+	const active = $derived(activeWord ?? 0);
+	const ranges = $derived(mapping ? verse!.getNormalizedWbwRanges(arabicWords.length) : []);
+	const links = $derived(ranges.filter((r) => r.arabicWordIndex === active));
+	const priorLinks = $derived(ranges.filter((r) => r.arabicWordIndex === active - 1));
 	let input = $state<HTMLInputElement | HTMLTextAreaElement>();
 	let last = -1;
 
@@ -109,9 +109,11 @@
 		if (!verse || locked) return;
 		const target = verse;
 		if (mapping) {
+			const adding = !selected(start);
 			edit('set translation wbw mapping', () =>
-				target.setWbwUnitRangeSelection(active, start, end, !selected(start))
+				target.setWbwUnitRangeSelection(active, start, end, adding)
 			);
+			if (adding && active + 1 < arabicWords.length) activeWord = active + 1;
 			return;
 		}
 		if (start === end) {
@@ -208,7 +210,10 @@
 	{#if verse && (mapping || (!verse.isBruteForce && source))}
 		{#if mapping}
 			<div class="flex flex-wrap gap-2 text-xs mb-2 items-center">
-				<b class="arabic text-lg" dir="rtl">{subtitle.text.split(/\s+/)[active]}</b>
+				<span class="flex items-center gap-2" dir="ltr">
+					<b class="arabic text-lg" dir="rtl">{arabicWords[active]}</b>
+					{#if meaning}<bdi class="text-secondary">{meaning}</bdi>{/if}
+				</span>
 				<button
 					disabled={locked || !links.length}
 					onclick={() => edit('clear translation wbw mapping', () => verse?.clearWbwRange(active))}
@@ -219,6 +224,13 @@
 					onclick={() => edit('clear all translation wbw mappings', () => verse?.clearWbwRanges())}
 					>{$LL.editor.clearAllWbwMappings()}</button
 				>
+				<button disabled={active === 0} onclick={() => (activeWord = active - 1)}
+					>{$labels.previousWord()}</button
+				>
+				<button
+					disabled={active + 1 >= arabicWords.length}
+					onclick={() => (activeWord = active + 1)}>{$labels.nextWord()}</button
+				>
 			</div>
 		{/if}
 		<TranslationWordSelector
@@ -228,7 +240,10 @@
 			disabled={locked}
 			clickStart={mapping ? undefined : clickStart}
 			isWordSelected={selected}
-			previous={used}
+			isPrevious={(index) =>
+				mapping
+					? priorLinks.some((r) => r.startUnitIndex <= index && r.endUnitIndex >= index)
+					: !!used && index >= used.startWordIndex && index <= used.endWordIndex}
 			onSelection={select}
 			trailing={mapping ? undefined : pencil}
 		/>

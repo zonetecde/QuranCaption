@@ -9,6 +9,8 @@ export default {
 		trim: 'Pangkas dengan AI',
 		trimHint: 'Pilih edisi dan bagian yang akan disesuaikan.',
 		link: 'Tautkan kata',
+		previousWord: 'Kata sebelumnya',
+		nextWord: 'Kata berikutnya',
 		linkHint: 'Opsional. Tautkan kata terjemahan ke kata Arab untuk tampilan dan sorotan per kata.',
 		exit: 'Keluar dari penautan',
 		issues: 'Masalah terjemahan',

@@ -11,7 +11,7 @@
 		words,
 		direction = 'ltr',
 		mapping = false,
-		previous = null,
+		isPrevious,
 		disabled = false,
 		trailing,
 		clickStart,
@@ -21,7 +21,7 @@
 		words: TranslationWordSelectorItem[];
 		direction?: 'ltr' | 'rtl';
 		mapping?: boolean;
-		previous?: { startWordIndex: number; endWordIndex: number } | null;
+		isPrevious?: (wordIndex: number) => boolean;
 		disabled?: boolean;
 		trailing?: Snippet;
 		clickStart?: (index: number) => number;
@@ -128,9 +128,7 @@
 			type="button"
 			class="translation-word"
 			class:chosen={isSelected}
-			class:used={previous &&
-				word.wordIndex >= previous.startWordIndex &&
-				word.wordIndex <= previous.endWordIndex}
+			class:used={isPrevious?.(word.wordIndex)}
 			{disabled}
 			aria-pressed={isSelected}
 			onclick={(event) => {
@@ -190,6 +188,9 @@
 	}
 	.translation-word.used:not(.chosen) {
 		background: color-mix(in srgb, var(--color-yellow-500) 10%, transparent);
+	}
+	.mapping .translation-word.used:not(.chosen) {
+		color: var(--translation-warning);
 	}
 	.translation-word.used.chosen {
 		background: color-mix(in srgb, var(--translation-link) 30%, transparent);

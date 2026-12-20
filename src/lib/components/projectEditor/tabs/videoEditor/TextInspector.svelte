@@ -439,10 +439,7 @@
 	{/if}
 	{#each sections as section (section.icon)}
 		{#if section.visible.length}
-			<details
-				open={!embedded || section === sections[0] || !!globalState.getStylesState.searchQuery}
-				ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}
-			>
+			<details open ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}>
 				<summary>
 					<span class={'material-icons-outlined arrow' + (embedded ? ' text-[16px]!' : '')}
 						>chevron_right</span

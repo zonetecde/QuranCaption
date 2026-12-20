@@ -2048,6 +2048,14 @@ type RootTranslation = {
 			 */
 			link: string;
 			/**
+			 * P​r​e​v​i​o​u​s​ ​w​o​r​d
+			 */
+			previousWord: string;
+			/**
+			 * N​e​x​t​ ​w​o​r​d
+			 */
+			nextWord: string;
+			/**
 			 * O​p​t​i​o​n​a​l​.​ ​L​i​n​k​ ​t​r​a​n​s​l​a​t​e​d​ ​w​o​r​d​s​ ​t​o​ ​A​r​a​b​i​c​ ​w​o​r​d​s​ ​f​o​r​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​d​i​s​p​l​a​y​ ​a​n​d​ ​h​i​g​h​l​i​g​h​t​i​n​g​.
 			 */
 			linkHint: string;
@@ -17586,6 +17594,14 @@ export type TranslationFunctions = {
 			 * Link words
 			 */
 			link: () => LocalizedString;
+			/**
+			 * Previous word
+			 */
+			previousWord: () => LocalizedString;
+			/**
+			 * Next word
+			 */
+			nextWord: () => LocalizedString;
 			/**
 			 * Optional. Link translated words to Arabic words for word-by-word display and highlighting.
 			 */

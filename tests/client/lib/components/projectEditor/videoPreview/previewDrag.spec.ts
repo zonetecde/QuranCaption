@@ -36,7 +36,7 @@ afterEach(() => {
 
 /** Monte les interactions sans aucun support HTML de texte.
  * @param {string} [id] Calque de la trame.
- * @param {boolean} [fit] Activer les poignées de hauteur.
+ * @param {boolean} [fit] Activer l’ajustement du texte.
  * @returns {Promise<object>} Éditeur, commandes et pointeur.
  */
 async function setup(id = 'arabic', fit = true) {
@@ -313,10 +313,37 @@ test('keeps rapid nudges while waiting for Rust but drops the cached frame on se
 	expect(styles.getEffectiveValue('horizontal-position')).toBe(x + 18);
 });
 
+test.each(['arabic', 'fr.srt'])(
+	'enables fitting only on vertical resize from the visible height of %s',
+	async (id) => {
+		const { root, styles, pointer, history } = await setup(id, false);
+		const height = styles.getEffectiveValue('max-height');
+		const top = root.querySelector('.subtitle-resize-top')!;
+		const bottom = root.querySelector('.subtitle-resize-bottom')!;
+		expect(styles.getEffectiveValue('fit-text-to-box')).toBe(false);
+		expect(root.querySelector('.subtitle-resize-bottom-right')).toBeNull();
+		pointer('pointerdown', 0, 0, top);
+		pointer('pointerup');
+		expect(styles.getEffectiveValue('fit-text-to-box')).toBe(false);
+		pointer('pointerdown', 0, 0, top);
+		pointer('pointermove', 5, 0);
+		expect(styles.getEffectiveValue('fit-text-to-box')).toBe(true);
+		pointer('pointercancel');
+		expect(styles.getEffectiveValue('fit-text-to-box')).toBe(false);
+		pointer('pointerdown', 0, 0, bottom);
+		pointer('pointermove', -5, 0);
+		pointer('pointerup');
+		expect(styles.getEffectiveValue('max-height')).toBe(140);
+		expect(styles.getEffectiveValue('fit-text-to-box')).toBe(true);
+		expect(history.undo()).toBe(true);
+		expect(styles.getEffectiveValue('fit-text-to-box')).toBe(false);
+		expect(styles.getEffectiveValue('max-height')).toBe(height);
+	}
+);
+
 test('preserves selection through hover and only nudges with preview focus', async () => {
 	const { project, styles, root, pointer, history } = await setup('arabic', false);
-	expect(root.querySelectorAll('.subtitle-resize-handle')).toHaveLength(2);
-	expect(root.querySelector('.subtitle-resize-bottom')).toBeNull();
+	expect(root.querySelectorAll('.subtitle-resize-handle')).toHaveLength(4);
 	const selected = textSelection(project);
 	pointer('pointerdown');
 	pointer('pointerup');

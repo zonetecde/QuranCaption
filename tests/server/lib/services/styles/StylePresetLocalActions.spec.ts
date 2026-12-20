@@ -86,7 +86,7 @@ describe('local style preset updates', () => {
 		globalState.settings = undefined;
 	});
 
-	it('updates only the selected preset and preserves its identity and custom content', async () => {
+	it('updates only the selected preset and preserves its identity without adding private content', async () => {
 		globalState.getStylesState.activeLocalPresetId = original.id;
 		globalState.getVideoStyle.getStylesOfTarget('arabic').findStyle('font-size')!.value = 120;
 		const clip = new CustomTextClip(new Category({ id: 'custom-text-test', styles: [] }));
@@ -108,9 +108,8 @@ describe('local style preset updates', () => {
 			createdAt: original.createdAt
 		});
 		expect(presets[0].updatedAt).not.toBe(original.updatedAt);
-		expect(presets[0].data.customClips[0].id).toBe(clip.id);
-		expect(presets[0].data.customClips[1].id).toBe(another.clips[0].id);
-		expect(presets[0].data.imageClips?.[0].filePath).toBe('logo.png');
+		expect(presets[0].data.customClips).toEqual([]);
+		expect(presets[0].data.imageClips).toEqual([]);
 		const savedStyle = readStyles(presets[0].data.videoStyle);
 		expect(savedStyle.find((t) => t.target === 'arabic')!.findStyle('font-size')?.value).toBe(120);
 		expect(presets[1]).toEqual({ ...original, id: 2, name: 'Azur' });

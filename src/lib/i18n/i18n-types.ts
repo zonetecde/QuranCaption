@@ -12192,6 +12192,230 @@ type RootTranslation = {
 		verseWasUpdated: RequiredParams<'changes' | 'verseKey'>;
 	};
 	style: {
+		studioPresets: {
+			/**
+			 * S​u​r​a​h​ ​n​a​m​e
+			 */
+			surah: string;
+			/**
+			 * R​e​c​i​t​e​r​ ​n​a​m​e
+			 */
+			reciter: string;
+			/**
+			 * C​S​S​ ​p​r​o​p​e​r​t​i​e​s​ ​o​m​i​t​t​e​d​ ​f​r​o​m​ ​t​h​i​s​ ​p​r​e​s​e​t
+			 */
+			cssOmitted: string;
+			/**
+			 * C​o​m​m​u​n​i​t​y
+			 */
+			community: string;
+			/**
+			 * M​y​ ​p​r​e​s​e​t​s
+			 */
+			mine: string;
+			/**
+			 * S​a​v​e​ ​l​o​c​a​l​l​y
+			 */
+			local: string;
+			/**
+			 * P​u​b​l​i​s​h
+			 */
+			publish: string;
+			/**
+			 * P​r​i​v​a​t​e​ ​·​ ​O​n​ ​t​h​i​s​ ​d​e​v​i​c​e
+			 */
+			private: string;
+			/**
+			 * R​e​n​a​m​e
+			 */
+			rename: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c​ ​p​r​e​v​i​e​w
+			 */
+			preview: string;
+			/**
+			 * H​o​v​e​r​ ​t​o​ ​p​r​e​v​i​e​w​ ​·​ ​C​l​i​c​k​ ​t​o​ ​c​o​n​f​i​g​u​r​e
+			 */
+			hover: string;
+			/**
+			 * H​o​l​d​ ​t​o​ ​p​r​e​v​i​e​w​ ​·​ ​T​a​p​ ​t​o​ ​c​o​n​f​i​g​u​r​e
+			 */
+			hold: string;
+			/**
+			 * C​o​m​p​a​r​e
+			 */
+			compare: string;
+			/**
+			 * A​p​p​l​y​ ​p​r​e​s​e​t
+			 */
+			apply: string;
+			/**
+			 * R​e​p​o​r​t​ ​p​r​e​s​e​t
+			 */
+			report: string;
+			/**
+			 * R​e​p​o​r​t​ ​s​e​n​t
+			 */
+			reported: string;
+			/**
+			 * F​o​r​m​a​t​ ​&​ ​r​e​s​o​l​u​t​i​o​n
+			 */
+			format: string;
+			/**
+			 * Y​o​u​r​ ​p​r​o​j​e​c​t
+			 */
+			project: string;
+			/**
+			 * S​t​y​l​e​ ​f​r​o​m​ ​p​r​e​s​e​t
+			 */
+			from: string;
+			/**
+			 * A​u​t​o​ ​m​a​t​c​h
+			 */
+			auto: string;
+			/**
+			 * K​e​e​p​ ​c​u​r​r​e​n​t​ ​s​t​y​l​e
+			 */
+			keep: string;
+			/**
+			 * S​o​u​r​c​e​ ​t​e​x​t
+			 */
+			source: string;
+			/**
+			 * T​r​a​n​s​l​a​t​i​o​n​ ​s​t​y​l​e​s
+			 */
+			translations: string;
+			/**
+			 * V​i​s​u​a​l​ ​e​f​f​e​c​t​s
+			 */
+			effects: string;
+			/**
+			 * A​n​i​m​a​t​i​o​n​s
+			 */
+			animations: string;
+			/**
+			 * W​o​r​d​ ​b​y​ ​w​o​r​d
+			 */
+			words: string;
+			/**
+			 * L​a​y​o​u​t​ ​&​ ​p​o​s​i​t​i​o​n
+			 */
+			layout: string;
+			/**
+			 * O​n​-​s​c​r​e​e​n​ ​e​l​e​m​e​n​t​s
+			 */
+			elements: string;
+			/**
+			 * L​a​y​e​r​ ​o​r​d​e​r
+			 */
+			layers: string;
+			/**
+			 * I​m​a​g​e​s​ ​&​ ​c​u​s​t​o​m​ ​t​e​x​t
+			 */
+			personal: string;
+			/**
+			 * E​n​t​i​r​e​ ​p​r​o​j​e​c​t
+			 */
+			entire: string;
+			/**
+			 * O​r​i​g​i​n​a​l​ ​t​i​m​i​n​g
+			 */
+			original: string;
+			/**
+			 * R​e​l​a​t​i​v​e​ ​t​o​ ​p​r​o​j​e​c​t​ ​d​u​r​a​t​i​o​n
+			 */
+			relative: string;
+			/**
+			 * D​e​t​a​i​l​s
+			 */
+			details: string;
+			/**
+			 * C​o​n​t​e​n​t
+			 */
+			content: string;
+			/**
+			 * R​e​v​i​e​w
+			 */
+			review: string;
+			/**
+			 * I​ ​c​a​n​ ​r​e​d​i​s​t​r​i​b​u​t​e​ ​t​h​e​ ​c​o​v​e​r​ ​a​n​d​ ​a​l​l​ ​s​e​l​e​c​t​e​d​ ​r​e​s​o​u​r​c​e​s​.
+			 */
+			rights: string;
+			/**
+			 * F​o​n​t​s​ ​&​ ​r​e​s​o​u​r​c​e​s
+			 */
+			fonts: string;
+			/**
+			 * R​e​p​l​a​c​e​ ​i​m​p​o​r​t​e​d​ ​f​o​n​t​s​ ​w​i​t​h​ ​S​c​h​e​h​e​r​a​z​a​d​e​ ​N​e​w
+			 */
+			replace: string;
+			/**
+			 * T​h​i​s​ ​f​o​n​t​ ​i​s​ ​i​n​c​o​m​p​a​t​i​b​l​e​ ​w​i​t​h​ ​t​h​e​ ​p​r​o​j​e​c​t​’​s​ ​r​e​c​i​t​a​t​i​o​n​.​ ​T​h​e​ ​p​r​o​j​e​c​t​ ​k​e​e​p​s​ ​i​t​s​ ​c​u​r​r​e​n​t​ ​f​o​n​t​.
+			 */
+			reading: string;
+			/**
+			 * L​o​c​k​e​d​ ​l​a​y​e​r​s​ ​k​e​e​p​ ​t​h​e​i​r​ ​s​t​y​l​e​s​.
+			 */
+			locked: string;
+			/**
+			 * T​e​x​t
+			 */
+			text: string;
+			/**
+			 * Q​u​r​a​n
+			 */
+			quran: string;
+			/**
+			 * Q​u​o​t​e
+			 */
+			citation: string;
+			/**
+			 * T​e​m​p​o​r​a​r​y​ ​s​a​m​p​l​e
+			 */
+			sample: string;
+			/**
+			 * A​y​a​h​ ​b​a​n​n​e​r
+			 */
+			banner: string;
+			/**
+			 * P​u​b​l​i​c​ ​t​h​u​m​b​n​a​i​l
+			 */
+			cover: string;
+			/**
+			 * O​f​f​l​i​n​e​ ​·​ ​Y​o​u​r​ ​p​r​e​s​e​t​s​ ​a​r​e​ ​a​v​a​i​l​a​b​l​e
+			 */
+			offline: string;
+			/**
+			 * T​h​i​s​ ​p​r​e​s​e​t​ ​w​a​s​ ​d​e​s​i​g​n​e​d​ ​f​o​r​ ​{​p​r​e​s​e​t​}​ ​v​i​d​e​o​s​.​ ​Y​o​u​r​ ​p​r​o​j​e​c​t​ ​i​s​ ​{​p​r​o​j​e​c​t​}​.
+			 * @param {unknown} preset
+			 * @param {unknown} project
+			 */
+			warning: RequiredParams<'preset' | 'project'>;
+			/**
+			 * R​e​a​d​y
+			 */
+			ready: string;
+			/**
+			 * U​n​a​b​l​e​ ​t​o​ ​p​r​e​p​a​r​e​ ​t​h​i​s​ ​p​r​e​s​e​t​.
+			 */
+			failed: string;
+			/**
+			 * A​ ​p​r​e​s​e​t​ ​a​l​r​e​a​d​y​ ​h​a​s​ ​t​h​i​s​ ​n​a​m​e​.
+			 */
+			duplicate: string;
+			/**
+			 * A​l​l
+			 */
+			all: string;
+			/**
+			 * S​h​o​w​ ​m​o​r​e
+			 */
+			more: string;
+			/**
+			 * L​i​k​e
+			 */
+			like: string;
+		};
 		/**
 		 * S​t​y​l​e​ ​E​d​i​t​o​r
 		 */
@@ -27486,6 +27710,228 @@ export type TranslationFunctions = {
 		verseWasUpdated: (arg: { changes: unknown; verseKey: unknown }) => LocalizedString;
 	};
 	style: {
+		studioPresets: {
+			/**
+			 * Surah name
+			 */
+			surah: () => LocalizedString;
+			/**
+			 * Reciter name
+			 */
+			reciter: () => LocalizedString;
+			/**
+			 * CSS properties omitted from this preset
+			 */
+			cssOmitted: () => LocalizedString;
+			/**
+			 * Community
+			 */
+			community: () => LocalizedString;
+			/**
+			 * My presets
+			 */
+			mine: () => LocalizedString;
+			/**
+			 * Save locally
+			 */
+			local: () => LocalizedString;
+			/**
+			 * Publish
+			 */
+			publish: () => LocalizedString;
+			/**
+			 * Private · On this device
+			 */
+			private: () => LocalizedString;
+			/**
+			 * Rename
+			 */
+			rename: () => LocalizedString;
+			/**
+			 * Automatic preview
+			 */
+			preview: () => LocalizedString;
+			/**
+			 * Hover to preview · Click to configure
+			 */
+			hover: () => LocalizedString;
+			/**
+			 * Hold to preview · Tap to configure
+			 */
+			hold: () => LocalizedString;
+			/**
+			 * Compare
+			 */
+			compare: () => LocalizedString;
+			/**
+			 * Apply preset
+			 */
+			apply: () => LocalizedString;
+			/**
+			 * Report preset
+			 */
+			report: () => LocalizedString;
+			/**
+			 * Report sent
+			 */
+			reported: () => LocalizedString;
+			/**
+			 * Format & resolution
+			 */
+			format: () => LocalizedString;
+			/**
+			 * Your project
+			 */
+			project: () => LocalizedString;
+			/**
+			 * Style from preset
+			 */
+			from: () => LocalizedString;
+			/**
+			 * Auto match
+			 */
+			auto: () => LocalizedString;
+			/**
+			 * Keep current style
+			 */
+			keep: () => LocalizedString;
+			/**
+			 * Source text
+			 */
+			source: () => LocalizedString;
+			/**
+			 * Translation styles
+			 */
+			translations: () => LocalizedString;
+			/**
+			 * Visual effects
+			 */
+			effects: () => LocalizedString;
+			/**
+			 * Animations
+			 */
+			animations: () => LocalizedString;
+			/**
+			 * Word by word
+			 */
+			words: () => LocalizedString;
+			/**
+			 * Layout & position
+			 */
+			layout: () => LocalizedString;
+			/**
+			 * On-screen elements
+			 */
+			elements: () => LocalizedString;
+			/**
+			 * Layer order
+			 */
+			layers: () => LocalizedString;
+			/**
+			 * Images & custom text
+			 */
+			personal: () => LocalizedString;
+			/**
+			 * Entire project
+			 */
+			entire: () => LocalizedString;
+			/**
+			 * Original timing
+			 */
+			original: () => LocalizedString;
+			/**
+			 * Relative to project duration
+			 */
+			relative: () => LocalizedString;
+			/**
+			 * Details
+			 */
+			details: () => LocalizedString;
+			/**
+			 * Content
+			 */
+			content: () => LocalizedString;
+			/**
+			 * Review
+			 */
+			review: () => LocalizedString;
+			/**
+			 * I can redistribute the cover and all selected resources.
+			 */
+			rights: () => LocalizedString;
+			/**
+			 * Fonts & resources
+			 */
+			fonts: () => LocalizedString;
+			/**
+			 * Replace imported fonts with Scheherazade New
+			 */
+			replace: () => LocalizedString;
+			/**
+			 * This font is incompatible with the project’s recitation. The project keeps its current font.
+			 */
+			reading: () => LocalizedString;
+			/**
+			 * Locked layers keep their styles.
+			 */
+			locked: () => LocalizedString;
+			/**
+			 * Text
+			 */
+			text: () => LocalizedString;
+			/**
+			 * Quran
+			 */
+			quran: () => LocalizedString;
+			/**
+			 * Quote
+			 */
+			citation: () => LocalizedString;
+			/**
+			 * Temporary sample
+			 */
+			sample: () => LocalizedString;
+			/**
+			 * Ayah banner
+			 */
+			banner: () => LocalizedString;
+			/**
+			 * Public thumbnail
+			 */
+			cover: () => LocalizedString;
+			/**
+			 * Offline · Your presets are available
+			 */
+			offline: () => LocalizedString;
+			/**
+			 * This preset was designed for {preset} videos. Your project is {project}.
+			 */
+			warning: (arg: { preset: unknown; project: unknown }) => LocalizedString;
+			/**
+			 * Ready
+			 */
+			ready: () => LocalizedString;
+			/**
+			 * Unable to prepare this preset.
+			 */
+			failed: () => LocalizedString;
+			/**
+			 * A preset already has this name.
+			 */
+			duplicate: () => LocalizedString;
+			/**
+			 * All
+			 */
+			all: () => LocalizedString;
+			/**
+			 * Show more
+			 */
+			more: () => LocalizedString;
+			/**
+			 * Like
+			 */
+			like: () => LocalizedString;
+		};
 		/**
 		 * Style Editor
 		 */

@@ -47,6 +47,7 @@ type ArabicRenderParts = {
 };
 
 export class Clip extends SerializableBase {
+	presetOrigin?: string;
 	id: number;
 	startTime: number = $state(0);
 	endTime: number = $state(0);

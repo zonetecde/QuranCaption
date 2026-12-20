@@ -9,6 +9,7 @@ export type CommunityPresetOrientation = 'landscape' | 'portrait' | 'square';
 export type CommunityPresetSort = 'newest' | 'most_downloaded' | 'most_liked';
 
 export type CommunityStylePreset = {
+	product: VideoStyleFileData['product'];
 	id: string;
 	name: string;
 	authorName: string;
@@ -56,6 +57,8 @@ export type PublishCommunityPresetParams = {
 	resolution: { width: number; height: number };
 	style: VideoStyleFileData;
 	preview: Blob;
+	files: Map<string, Uint8Array>;
+	signal?: AbortSignal;
 };
 
 /**
@@ -112,10 +115,12 @@ async function assertOk(response: Response): Promise<void> {
  * Lists public community style presets.
  *
  * @param {CommunityPresetListParams} params Query filters and pagination.
+ * @param {AbortSignal} [signal] Cancel a superseded search.
  * @returns {Promise<CommunityStylePreset[]>} Matching community presets.
  */
 export async function listCommunityPresets(
-	params: CommunityPresetListParams = {}
+	params: CommunityPresetListParams = {},
+	signal?: AbortSignal
 ): Promise<CommunityStylePreset[]> {
 	const url = buildCommunityUrl('/presets');
 	if (params.search?.trim()) url.searchParams.set('search', params.search.trim());
@@ -127,20 +132,31 @@ export async function listCommunityPresets(
 	url.searchParams.set('limit', String(params.limit ?? 100));
 	url.searchParams.set('offset', String(params.offset ?? 0));
 
-	const response = await fetch(url);
+	const response = await fetch(url, { signal });
 	await assertOk(response);
 	const data = (await response.json()) as { presets?: CommunityStylePreset[] };
-	return Array.isArray(data.presets) ? data.presets : [];
+	return Array.isArray(data.presets)
+		? data.presets.map((preset) => ({
+				...preset,
+				previewUrl: url.origin + url.pathname + '/' + encodeURIComponent(preset.id) + '/preview'
+			}))
+		: [];
 }
 
 /**
  * Downloads an import-compatible style preset payload.
  *
  * @param {string} id Community preset id.
+ * @param {AbortSignal} [signal] Cancel a superseded selection.
  * @returns {Promise<VideoStyleFileData>} Style data ready for importStylePreset.
  */
-export async function getCommunityPresetStyle(id: string): Promise<VideoStyleFileData> {
-	const response = await fetch(buildCommunityUrl(`/presets/${encodeURIComponent(id)}/style`));
+export async function getCommunityPresetStyle(
+	id: string,
+	signal?: AbortSignal
+): Promise<VideoStyleFileData> {
+	const response = await fetch(buildCommunityUrl(`/presets/${encodeURIComponent(id)}/style`), {
+		signal
+	});
 	await assertOk(response);
 	return (await response.json()) as VideoStyleFileData;
 }
@@ -218,10 +234,13 @@ export async function publishCommunityPreset(
 		'style.json'
 	);
 	form.append('preview', params.preview, 'preview.jpg');
+	for (const [name, bytes] of params.files)
+		form.append(name, new Blob([Uint8Array.from(bytes)]), name);
 
 	const response = await fetch(buildCommunityUrl('/presets'), {
 		method: 'POST',
-		body: form
+		body: form,
+		signal: params.signal
 	});
 	await assertOk(response);
 	return (await response.json()) as CommunityStylePreset;
@@ -244,4 +263,33 @@ export async function getStyleLibraryDeviceId(): Promise<string> {
 	}
 
 	return settings.persistentUiState.styleLibraryDeviceId;
+}
+
+/** @param {CommunityStylePreset} preset Catalogue propriétaire. @param {string} file Référence vérifiée. @returns {Promise<Uint8Array>} Fichier non partagé avec un autre produit. */
+export async function presetFile(preset: CommunityStylePreset, file: string) {
+	const response = await fetch(
+		buildApiUrl(
+			'/products/' +
+				preset.product +
+				'/presets/' +
+				encodeURIComponent(preset.id) +
+				'/' +
+				encodeURIComponent(file)
+		)
+	);
+	await assertOk(response);
+	return new Uint8Array(await response.arrayBuffer());
+}
+
+/** @param {CommunityStylePreset} preset Preset acquis ou signalé. @param {'acquire'|'report'} action Événement idempotent. @returns {Promise<void>} Confirmation serveur. */
+export async function presetEvent(preset: CommunityStylePreset, action: 'acquire' | 'report') {
+	const url = buildApiUrl(
+		'/products/' + preset.product + '/presets/' + encodeURIComponent(preset.id) + '/' + action
+	);
+	await assertOk(
+		await fetch(url, {
+			method: 'POST',
+			headers: { 'X-Style-Library-Device-Id': await getStyleLibraryDeviceId() }
+		})
+	);
 }

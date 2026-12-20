@@ -1,7 +1,6 @@
 import { AssetType, TrackType } from '$lib/classes/enums';
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
-import { SerializableBase } from '$lib/classes/serialization/SerializableBase';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetTrack } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import { validClipParameters } from '$lib/core/clipParameters';
@@ -37,7 +36,14 @@ export function exportImageClips(content: ProjectContent, included: Set<number>)
 		.map((clip) => {
 			const track = content.timeline.tracks.find((t) => t.clips.includes(clip))!;
 			return {
-				...SerializableBase.data(clip, new Set(['assetId', 'linkId', 'audioClipId'])),
+				id: clip.id,
+				startTime: clip.startTime,
+				endTime: clip.endTime,
+				adjustments: clip.adjustments,
+				curves: clip.curves,
+				animateImageZoom: clip.animateImageZoom,
+				imageZoomEnd: clip.imageZoomEnd,
+				loopUntilAudioEnd: clip.loopUntilAudioEnd,
 				filePath: content.getAssetById(clip.assetId).filePath,
 				trackId: track.id,
 				hidden: track.hidden,
@@ -77,6 +83,7 @@ export function importImageClips(
 			content.assets.find((a) => a.filePath === image.filePath && a.type === AssetType.Image) ??
 			content.addAssetHeadless(image)!;
 		const clip = new AssetClip(startTime, endTime, asset.id);
+		if (typeof raw.presetOrigin === 'string') clip.presetOrigin = raw.presetOrigin;
 		clip.adjustments = JSON.parse(JSON.stringify(adjustments ?? {}));
 		clip.curves = JSON.parse(JSON.stringify(curves ?? {}));
 		clip.loopUntilAudioEnd = raw.loopUntilAudioEnd === true;

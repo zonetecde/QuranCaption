@@ -1,3 +1,4 @@
+import { getRiwayahForFontFamily } from '$lib/services/quran/RiwayahProvider';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/globalState.svelte';
 import ExportFileService from '$lib/services/export/ExportFileService';
@@ -16,30 +17,6 @@ import { getImageClips } from '$lib/services/styles/imageClips';
  */
 export function getCurrentResolution(): DimensionValue {
 	return asDimensionValue(globalState.getStyle('global', 'video-dimension')?.value);
-}
-
-/**
- * Formate une résolution pour affichage compact.
- *
- * @param {DimensionValue} resolution Dimensions de la vidéo.
- * @returns {string} Label lisible (ex: "1080p Landscape").
- */
-export function getResolutionLabel(resolution: DimensionValue): string {
-	const { width, height } = resolution;
-	const minDimension = Math.min(width, height);
-	const orientation = width >= height ? 'Landscape' : 'Portrait';
-	const standardQualities: Record<number, string> = {
-		720: '720p',
-		1080: '1080p',
-		1440: '1440p',
-		2160: '2160p'
-	};
-
-	if (standardQualities[minDimension]) {
-		return `${standardQualities[minDimension]} ${orientation}`;
-	}
-
-	return `${width}x${height}`;
 }
 
 /**
@@ -93,6 +70,7 @@ export function buildLocalPreset(
 		name,
 		createdAt: now,
 		updatedAt: now,
+		sourceProjectId: globalState.currentProject?.detail.id,
 		resolution: getCurrentResolution(),
 		data: buildStyleData(includedClipIds)
 	};
@@ -136,17 +114,6 @@ export function getPublishTags(input: string): string[] {
 				.filter(Boolean)
 		)
 	].slice(0, 12);
-}
-
-/**
- * Vérifie si deux ensembles de nombres sont égaux.
- *
- * @param {Set<number>} a Premier ensemble.
- * @param {Set<number>} b Second ensemble.
- * @returns {boolean} True si les ensembles contiennent les mêmes éléments.
- */
-export function setsEqual(a: Set<number>, b: Set<number>): boolean {
-	return a.size === b.size && [...a].every((id) => b.has(id));
 }
 
 /**
@@ -206,6 +173,7 @@ export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<
 	];
 	const isBuiltin = (font: string) =>
 		builtin.includes(font) ||
+		!!getRiwayahForFontFamily(font) ||
 		font.startsWith('QPC1') ||
 		font.startsWith('QPC2') ||
 		/^p\d+-v4$/.test(font);
@@ -214,5 +182,7 @@ export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<
 	if (toCheck.length === 0) return [];
 
 	const systemFonts = await invoke<string[]>('get_system_fonts');
-	return toCheck.filter((f) => !systemFonts.includes(f));
+	return toCheck.filter(
+		(f) => !systemFonts.includes(f) && !f.startsWith('QCImported-') && !/^QPC|^KFGQPC/.test(f)
+	);
 }

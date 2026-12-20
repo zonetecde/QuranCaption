@@ -87,6 +87,7 @@ export function importCustomStyleClips(
 			startTime,
 			endTime
 		);
+		if (typeof raw.presetOrigin === 'string') clip.presetOrigin = raw.presetOrigin;
 		clip.adjustments = { ...raw.adjustments };
 		ids.set('custom:' + raw.id, ['custom:' + clip.id]);
 		let track = timeline.tracks.find(

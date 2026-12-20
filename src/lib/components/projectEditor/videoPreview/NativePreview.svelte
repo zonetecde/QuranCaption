@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { invoke } from '@tauri-apps/api/core';
@@ -72,7 +73,9 @@
 
 	/** @returns {object|undefined} Cibles correspondant au dernier échantillon présenté. */
 	export function interactionGeometry() {
-		return current && projected ? { ...projected, sampleUs, pauseAt, setPreviewDrag } : undefined;
+		return !globalState.presetLibrary.preview && current && projected
+			? { ...projected, sampleUs, pauseAt, setPreviewDrag }
+			: undefined;
 	}
 
 	/** Écarte les réponses en vol et force la prochaine lecture complète. @returns {void} */
@@ -114,9 +117,41 @@
 	let submittedHoverTime: number | undefined;
 	let submittedAuditionEnd: number | undefined;
 	let playAfterHover: number | undefined;
-	const hover = $derived(
+	const transitionHover = $derived(
 		transitionUi.hover?.project === globalState.currentProject ? transitionUi.hover : undefined
 	);
+	const presetMode = $derived(
+		globalState.presetLibrary.preview &&
+			!transitionHover &&
+			!globalState.getVideoPreviewState.isPlaying
+			? globalState.presetLibrary.previewMode
+			: undefined
+	);
+	const hover = $derived.by(() => {
+		if (!presetMode) return transitionHover;
+		const track = globalState.presetLibrary.preview!.content.timeline.getSubtitleTrack();
+		const cursor = globalState.getTimelineState.cursorPosition;
+		let nearest: ClipWithTranslation | undefined;
+		let distance = Infinity;
+		for (const clip of track.clips) {
+			if (
+				!(clip instanceof ClipWithTranslation) ||
+				clip.endTime <= clip.startTime ||
+				!clip.text.trim()
+			)
+				continue;
+			if (clip.startTime <= cursor && cursor < clip.endTime) return undefined;
+			const gap = Math.max(clip.startTime - cursor, cursor - clip.endTime);
+			if (gap < distance) {
+				nearest = clip;
+				distance = gap;
+			}
+		}
+		if (!nearest) return undefined;
+		// Seule la surface vidéo se déplace, comme lors du survol d'une transition.
+		const range = track.getVisualMergeGroupForClipId(nearest.id) ?? nearest;
+		return { time: (range.startTime + range.endTime) / 2, auditionEnd: undefined };
+	});
 	let unstableSources = '';
 	let lastSourceChange = 0;
 	let sceneBusy = false;
@@ -134,7 +169,7 @@
 		if (page === undefined) return '';
 		void globalState.getTimelineState.previewRefreshToken;
 		const captions = nativeCaptions(
-			globalState.currentProject!,
+			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
 			[page - 3000, page + PAGE_MS + 3000],
 			{
@@ -144,6 +179,14 @@
 			effectPreview.value,
 			wordEditor(globalState.currentProject!).active
 		);
+		if (presetMode === 'hover') {
+			const time = hover?.time ?? globalState.getTimelineState.cursorPosition;
+			const active = captions.find(({ start, end }) => start <= time && time < end);
+			// -1 rejoue la plage complète avec les animations combinées du sous-titre.
+			for (const row of active?.rows ?? []) {
+				if (row.subtitle && row.ranges) row.styles['preview-motion'] = -1;
+			}
+		}
 		// Pendant le geste, le texte saisi suit le pointeur et les autres restent en place.
 		if (previewDrag?.offsets) {
 			const { timeMs, target, offsets } = previewDrag;
@@ -154,7 +197,11 @@
 		return JSON.stringify(captions);
 	});
 	const sceneMedia = $derived.by(() => {
-		const media = nativeMedia(globalState.currentProject!, fps, hover);
+		const media = nativeMedia(
+			globalState.presetLibrary.preview ?? globalState.currentProject!,
+			fps,
+			transitionHover
+		);
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
 		// Seule la scène de prévisualisation est muette, les pistes restent intactes à l’export.
 		if (muted) media.audios = [];
@@ -302,6 +349,10 @@
 		current = false;
 		const version = ++seekVersion;
 		queued = setTimeout(() => {
+			if (presetMode && hover) {
+				seeking = false;
+				return;
+			}
 			void positionPlayer('seek', time).finally(() => {
 				if (version === seekVersion) seeking = false;
 			});

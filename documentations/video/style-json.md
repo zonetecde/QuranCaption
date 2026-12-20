@@ -55,8 +55,14 @@ propres aux habillages globaux restent gérées par `TimedOverlayRanges`.
 
 `services/styles/imageClips.ts` gère les images des pistes vidéo incluses dans un preset. Les logos
 permanents utilisent la durée de l'audio. Le réglage `naturalSize` conserve la taille d'origine et
-`aboveOverlay` permet d'insérer le média parmi les calques de texte. Les presets référencent les
-fichiers image par chemin. Pour les transporter, utiliser l'archive de projet.
+`aboveOverlay` permet d'insérer le média parmi les calques de texte. Les presets V4 séparent les
+deux produits et excluent la riwaya et les surcharges de clips. Ils conservent les déclarations CSS
+compatibles avec le moteur natif et autonomes. Le formulaire signale les propriétés écartées. La
+sélection est filtrée avant la collecte des images et polices. Le manifeste portable les référence
+par empreinte SHA-256. Seul l’export autonome inclut les fichiers dans le JSON. Les copies locales
+utilisent le dossier durable V4 `preset-files/<produit>` et les polices importées de QC. L’aperçu
+appelle la même opération sur une copie du projet. Après préparation, la confirmation applique le
+format, les styles et les éléments retenus en une transaction d’historique.
 
 ## Sélection et édition
 

@@ -185,7 +185,7 @@
 		<StyleElements {layer} />
 	{:else if tab === 'presets'}
 		<div class="min-h-0 flex-1">
-			<PresetLibrary onBack={() => (preferences.libraryTab = 'effects')} />
+			{#key project}<PresetLibrary onBack={() => (preferences.libraryTab = 'effects')} />{/key}
 		</div>
 	{:else if !groups.length}
 		<p class="p-4 text-secondary">{$copy.chooseText()}</p>

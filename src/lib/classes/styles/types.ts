@@ -59,7 +59,26 @@ export type ClipStyleOverrides = {
 	};
 };
 
+export const presetGroups = [
+	'source',
+	'translations',
+	'effects',
+	'animations',
+	'words',
+	'layout',
+	'elements',
+	'layers'
+] as const;
+export type PresetGroup = (typeof presetGroups)[number];
+export type PresetProduct = 'quran-caption-v4' | 'minbar-caption-v4';
+export type PresetTranslation = { name: string; language: string; label: string; rtl: boolean };
 export interface VideoStyleFileData {
+	product: PresetProduct;
+	key: string;
+	duration: number;
+	groups: PresetGroup[];
+	translations: PresetTranslation[];
+	resources: string[];
 	imageClips?: Array<Record<string, unknown>>;
 	overlayLayerOrder?: string[];
 	videoStyle: Record<string, unknown>;

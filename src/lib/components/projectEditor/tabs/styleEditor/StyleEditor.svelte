@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PublishForm from './presets/components/PublishForm.svelte';
 	import CollapsedPanel from '../../CollapsedPanel.svelte';
 	import { StylesEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
 	import WordTools from './WordTools.svelte';
@@ -83,7 +84,8 @@
 			? wordEditor(project)
 			: undefined
 	);
-	const right = $derived(inspector.open ?? true);
+	const publishing = $derived(globalState.presetLibrary.publishMode && !animations);
+	const right = $derived(publishing || (inspector.open ?? true));
 	const hiddenScope = $derived.by(() => {
 		if (!project || right || inspector.libraryOpen || !isSubtitleLayer(project, target))
 			return $touchTimeline.inspector();
@@ -216,11 +218,13 @@
 				class:invisible={showingTimeline}
 				inert={showingTimeline ||
 					(!compact &&
-						(animations || styles.libraryTab !== 'elements') &&
+						(animations || styles.libraryTab === 'effects') &&
 						!!project &&
 						!!layerFlags(project.content, target).locked)}
 			>
-				{#if compact && controls && project}
+				{#if showingTimeline && presetLibraryOpen}
+					<!-- Quitter le tiroir annule aussi la projection native. -->
+				{:else if compact && controls && project}
 					{#if animations}
 						<AnimationInspector layer={target} />
 					{:else}
@@ -359,18 +363,21 @@
 					dataTestId="inspector-resizer"
 				/>
 				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
-					<InspectorDock
-						>{#if words}<WordInspector
-							/>{:else if animations && !media && target !== 'overlay' && target !== 'video-frame'}<AnimationInspector
-								layer={target}
-							/>{:else if transition}
-							<TransitionInspector selected={transition} />
-						{:else}<ClipInspector
-								studio
-								textLayer={target}
-								selected={media && !layer ? media : undefined}
-							/>{/if}</InspectorDock
-					>
+					{#if publishing}<PublishForm />{/if}
+					<div class="h-full" hidden={publishing}>
+						<InspectorDock
+							>{#if words}<WordInspector
+								/>{:else if animations && !media && target !== 'overlay' && target !== 'video-frame'}<AnimationInspector
+									layer={target}
+								/>{:else if transition}
+								<TransitionInspector selected={transition} />
+							{:else}<ClipInspector
+									studio
+									textLayer={target}
+									selected={media && !layer ? media : undefined}
+								/>{/if}</InspectorDock
+						>
+					</div>
 				</div>
 			{:else}
 				<CollapsedPanel

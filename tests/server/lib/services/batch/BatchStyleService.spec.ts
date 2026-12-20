@@ -56,7 +56,16 @@ const preset = {
 	createdAt: new Date().toISOString(),
 	updatedAt: new Date().toISOString(),
 	resolution: { width: 1920, height: 1080 },
-	data: { videoStyle: {}, customClips: [] }
+	data: {
+		product: 'quran-caption-v4',
+		key: 'test',
+		duration: 0,
+		groups: [],
+		translations: [],
+		resources: [],
+		videoStyle: {},
+		customClips: []
+	}
 } satisfies SavedVideoStylePreset;
 
 describe('BatchStyleService', () => {

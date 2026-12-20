@@ -1,5 +1,10 @@
+import { normalizeTimedOverlayRanges } from './TimedOverlayRanges';
+import { editionInfo, presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
+import type { PresetGroup } from '$lib/classes/styles/types';
+import { getRiwayahForFontFamily, isNonHafsRiwayah } from '../quran/RiwayahProvider';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import type { StyleName } from '$lib/classes/styles/types';
-import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
+import { readStyles } from '$lib/classes/styles/styleDocument';
 import { importImageClips } from './imageClips';
 import type { Project } from '$lib/classes/project/Project';
 import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
@@ -20,17 +25,80 @@ type ApplyStylePresetOptions = {
  * @returns {string[]} Identifiants de traductions disponibles.
  */
 export function getPresetTranslationTargets(data: VideoStyleFileData): string[] {
-	const styles = Array.isArray(data.videoStyle.styles) ? data.videoStyle.styles : [];
-	return styles.flatMap((candidate) => {
-		if (!candidate || typeof candidate !== 'object') return [];
-		const target = (candidate as { target?: unknown }).target;
-		return typeof target === 'string' &&
-			target !== 'arabic' &&
-			target !== 'global' &&
-			!/-(quran|citation)$/.test(target)
-			? [target]
-			: [];
-	});
+	return data.translations.map((t) => t.name);
+}
+
+/** @param {ProjectContent} content Destination. @param {VideoStyleFileData} data Preset.
+ * @returns {Record<string,string>} Affectations uniques par priorité globale, chaîne vide pour conserver le style. */
+export function autoMatch(
+	content: ProjectContent,
+	data: VideoStyleFileData
+): Record<string, string> {
+	const tracks = content.projectTranslation.addedTranslationEditions.map(editionInfo);
+	const available = [...data.translations];
+	const map: Record<string, string> = Object.fromEntries(tracks.map((t) => [t.name, '']));
+	for (const key of ['name', 'language', 'rtl'] as const) {
+		for (const track of tracks) {
+			if (map[track.name] || (key === 'language' && !track.language)) continue;
+			const i = available.findIndex((source) => source[key] === track[key]);
+			if (i >= 0) map[track.name] = available.splice(i, 1)[0].name;
+		}
+	}
+	return map;
+}
+
+/** @param {string} target Cible. @param {string} category Catégorie du catalogue.
+ * @param {string} id Propriété, dont les animations déclarées dans la catégorie de position.
+ * @returns {PresetGroup} Groupe éditable. */
+export function presetGroup(target: string, category: string, id: string): PresetGroup {
+	if (id === 'animation-11') return 'words';
+	if (id.startsWith('animation-')) return 'animations';
+	if (target === 'global')
+		return category === 'general'
+			? 'layout'
+			: ['overlay', 'video-frame'].includes(category)
+				? 'effects'
+				: 'elements';
+	if (category === 'animation') return 'animations';
+	if (category === 'word-by-word-highlight') return 'words';
+	if (category === 'positioning') return 'layout';
+	if (!['general', 'text'].includes(category)) return 'effects';
+	return /^arabic(?:-quran|-citation)?$/.test(target) ? 'source' : 'translations';
+}
+
+/** @param {Record<string,unknown>} raw Élément temporel. @param {number} from Durée source. @param {number} to Durée cible.
+ * @returns {number[]} Intervalle limité au montage, ou durée source sur un montage vide. */
+export function presetInterval(raw: Record<string, unknown>, from: number, to: number) {
+	const end = to || from || Number(raw.endTime);
+	if (raw.timing === 'entire') return [0, end];
+	const factor = raw.timing === 'relative' && from ? end / from : 1;
+	return [
+		Math.min(end, Number(raw.startTime) * factor),
+		Math.min(end, Number(raw.endTime) * factor)
+	];
+}
+
+/** @param {ProjectContent} content Document. @param {VideoStyleFileData} data Preset.
+ * @returns {Record<string,unknown>[][]} Éléments à insérer, sans doublons déjà présents. */
+function additions(content: ProjectContent, data: VideoStyleFileData) {
+	const duration = content.timeline.getLongestTrackDuration().ms;
+	const clips = content.timeline.tracks.flatMap((t) => t.clips);
+	const existing = new Set(clips.map((c) => c.presetOrigin));
+	return [data.customClips, data.imageClips ?? []].map((clips, index) =>
+		clips.flatMap((raw) => {
+			if (Number(raw.endTime) < Number(raw.startTime)) throw new TypeError('Invalid text interval');
+			const presetOrigin = data.product + ':' + data.key + ':' + index + ':' + raw.id;
+			const [startTime, endTime] = presetInterval(raw, data.duration, duration);
+			if (existing.has(presetOrigin) || (endTime <= startTime && duration > 0)) return [];
+			return [{ ...raw, startTime, endTime, presetOrigin, loopUntilAudioEnd: false }];
+		})
+	);
+}
+
+/** @param {unknown} font Police proposée. @param {unknown} reading Lecture du projet. @returns {boolean} Compatibilité de la lecture. */
+export function incompatible(font: unknown, reading: unknown): boolean {
+	const required = getRiwayahForFontFamily(font);
+	return required ? required !== reading : isNonHafsRiwayah(reading);
 }
 
 /**
@@ -41,59 +109,73 @@ export function getPresetTranslationTargets(data: VideoStyleFileData): string[] 
 export function applyStylePresetToProject(options: ApplyStylePresetOptions): void {
 	const content = options.projectContent;
 	const existing = getOverlayLayerOrder(content);
-	const { videoStyle } = content;
-	const imported = readStyles(options.data.videoStyle, true);
-	const projectTranslations = options.projectContent.projectTranslation.addedTranslationEditions;
-
-	const speech = videoStyle.styles.some(({ target }) => target === 'arabic-quran');
-	for (const importedStyles of imported) {
+	const data = options.data;
+	const speech = content.timeline.tracks.some((t) => t instanceof SpeechTrack);
+	if (data.product !== presetProduct(speech ? 'speech' : 'recitation'))
+		throw new TypeError('Invalid preset product');
+	const projectTranslations = content.projectTranslation.addedTranslationEditions;
+	const assignments = { ...autoMatch(content, data), ...options.translationAssignments };
+	const rows = data.videoStyle.styles as { target: string; values: Record<string, unknown> }[];
+	for (const [destination, origin] of Object.entries({
+		global: 'global',
+		arabic: 'arabic',
+		...assignments
+	})) {
 		if (
-			speech &&
-			/-(quran|citation)$/.test(importedStyles.target) &&
-			videoStyle.styles.some(({ target }) => target === importedStyles.target)
-		) {
-			replaceTargetStyles(content, importedStyles.target, importedStyles);
-			continue;
-		}
-		if (
-			speech &&
-			importedStyles.target === 'arabic' &&
-			/^QPC/.test(String(importedStyles.findStyle('font-family')?.value))
+			!origin ||
+			(!['global', 'arabic'].includes(destination) &&
+				!projectTranslations.some((e) => e.name === destination))
 		)
-			importedStyles.setStyle('font-family', 'Scheherazade New');
-		if (importedStyles.target === 'arabic' || importedStyles.target === 'global') {
-			replaceTargetStyles(content, importedStyles.target, importedStyles);
 			continue;
-		}
-		if (projectTranslations.some((translation) => translation.name === importedStyles.target)) {
-			replaceTargetStyles(content, importedStyles.target, importedStyles);
+		for (const suffix of speech && destination !== 'global' ? ['', '-quran', '-citation'] : ['']) {
+			const row = rows.find((r) => r.target === origin + suffix);
+			if (!row) continue;
+			const values = { ...row.values };
+			if (destination === 'global') {
+				for (const [id, ranges] of Object.entries(values)) {
+					if (!id.endsWith('-time-ranges') || !Array.isArray(ranges)) continue;
+					const to = content.timeline.getLongestTrackDuration().ms;
+					values[id] = normalizeTimedOverlayRanges(
+						ranges.map((range) => {
+							const [startTime, endTime] = presetInterval(range, data.duration, to);
+							return { startTime, endTime };
+						})
+					);
+				}
+			}
+			const [copied] = readStyles(
+				{ styles: [{ ...row, values, target: destination + suffix }] },
+				true
+			);
+			replaceTargetStyles(content, destination + suffix, copied, data.groups, row.values);
 		}
 	}
-
-	for (const [destination, origin] of Object.entries(options.translationAssignments ?? {})) {
-		for (const suffix of speech ? ['', '-quran', '-citation'] : ['']) {
-			const target = destination + suffix;
-			const source = origin + suffix;
-			const sourceStyles = imported.find((styles) => styles.target === source);
-			if (!sourceStyles) continue;
-			const [copied] = readStyles(saveStyles([sourceStyles], true));
-			copied.target = target;
-			replaceTargetStyles(content, target, copied);
+	const [texts, images] = additions(content, data);
+	const textIds = importCustomStyleClips(content, texts);
+	const imageIds = importImageClips(content, images);
+	// Les éléments déjà importés participent aussi aux changements d'ordre ultérieurs.
+	for (const track of content.timeline.tracks)
+		for (const clip of track.clips) {
+			const prefix = data.product + ':' + data.key + ':';
+			if (!clip.presetOrigin?.startsWith(prefix)) continue;
+			const [kind, id] = clip.presetOrigin.slice(prefix.length).split(':');
+			if (kind === '0' && data.customClips.some((c) => String(c.id) === id))
+				textIds.set('custom:' + id, ['custom:' + clip.id]);
+			const image = kind === '1' && data.imageClips?.find((c) => String(c.id) === id);
+			if (image) imageIds.set('track:' + image.trackId, ['track:' + track.id]);
 		}
-	}
-
-	const textIds = importCustomStyleClips(options.projectContent, options.data.customClips ?? []);
-	const imageIds = importImageClips(options.projectContent, options.data.imageClips ?? []);
+	if (!data.groups.includes('layers')) return;
 	const presetOrder = Array.isArray(options.data.overlayLayerOrder)
 		? options.data.overlayLayerOrder.flatMap((id) => {
 				if (typeof id !== 'string') return [];
 				if (/^(custom|track):/.test(id)) return textIds.get(id) ?? imageIds.get(id) ?? [];
 				const targets = projectTranslations
-					.filter(
-						(edition) => (options.translationAssignments?.[edition.name] ?? edition.name) === id
-					)
+					.filter((edition) => assignments[edition.name] === id)
 					.map((edition) => edition.name);
-				return targets.length || options.translationAssignments?.[id] ? targets : [id];
+				return data.translations.some((e) => e.name === id) ||
+					projectTranslations.some((e) => e.name === id)
+					? targets
+					: [id];
 			})
 		: [];
 	// Seuls les calques communs et modifiables échangent leurs emplacements.
@@ -120,9 +202,16 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
  * @param {ProjectContent} content Document cible.
  * @param {string} target Cible à remplacer.
  * @param {StylesData} styles Nouvelles valeurs.
+ * @param {PresetGroup[]} groups Groupes inclus. @param {Record<string,unknown>} values Valeurs présentes.
  * @returns {void}
  */
-function replaceTargetStyles(content: ProjectContent, target: string, styles: StylesData): void {
+function replaceTargetStyles(
+	content: ProjectContent,
+	target: string,
+	styles: StylesData,
+	groups: PresetGroup[],
+	values: Record<string, unknown>
+): void {
 	const { videoStyle } = content;
 	if (layerFlags(content, target.replace(/-(quran|citation)$/, '')).locked) return;
 	const index = videoStyle.styles.findIndex((candidate) => candidate.target === target);
@@ -130,16 +219,32 @@ function replaceTargetStyles(content: ProjectContent, target: string, styles: St
 	else {
 		// Les identifiants de clips ne sont valides que dans le projet de destination.
 		const previous = videoStyle.styles[index];
-		if (target === 'global') {
-			for (const category of styles.categories) {
-				category.styles = category.styles.map((style) => {
-					const id = style.id === 'overlay-custom-css' ? 'overlay-svg' : category.id;
-					return layerFlags(content, id).locked
-						? (previous.findStyle(style.id as StyleName) ?? style)
-						: style;
-				});
-			}
+		const reading = previous.findStyle('riwayah')?.value;
+		// Ne pas mettre en cache la police importée avant le remplacement des valeurs incompatibles.
+		const font = values['font-family'];
+		const keepFont =
+			incompatible(font, reading) ||
+			(content.timeline.tracks.some((t) => t instanceof SpeechTrack) &&
+				target !== 'arabic-quran' &&
+				/^QPC/.test(String(font)));
+		for (const category of styles.categories) {
+			category.styles = category.styles.map((style) => {
+				const id = style.id;
+				const locked =
+					target === 'global' &&
+					layerFlags(content, id === 'overlay-custom-css' ? 'overlay-svg' : category.id).locked;
+				if (id === 'video-dimension') return style;
+				const keep =
+					locked ||
+					id === 'reciter-name' ||
+					id === 'riwayah' ||
+					(keepFont && (id === 'font-family' || id === 'mushaf-style')) ||
+					!groups.includes(presetGroup(target, category.id, id)) ||
+					(!(id in values) && style.valueType !== 'animation');
+				return keep ? (previous.findStyle(id as StyleName) ?? style) : style;
+			});
 		}
+		styles.quickPresets = previous.quickPresets;
 		styles.overrides = previous.overrides;
 		styles.overrideKeyframes = previous.overrideKeyframes;
 		videoStyle.styles[index] = styles;
@@ -159,6 +264,7 @@ export async function importStylePreset(
 	editor?: { presetId: number | null; translationAssignments: Record<string, string> }
 ): Promise<boolean> {
 	if (editor && !editorSignal(project)) return false;
+	if (data.product !== presetProduct(project.kind)) throw new TypeError('Invalid preset product');
 	const { content } = project;
 	const { history } = getProjectSession(project);
 	history.track('import styles', () => {

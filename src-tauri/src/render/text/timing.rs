@@ -1,5 +1,5 @@
 //! Horloge locale des animations. Le temps du montage reste la référence pour les clés manuelles.
-use super::{unit, Deserialize, Row, State};
+use super::{unit, Deserialize, HoverClock, Row, State};
 use std::{collections::HashMap, sync::Arc, time::Instant};
 
 #[derive(Clone, Copy, Deserialize)]
@@ -139,16 +139,16 @@ impl Sample {
 #[derive(Default)]
 pub(super) struct Motion {
     slots: Vec<Option<Arc<Animation>>>,
-    hover: Option<Instant>,
+    hover: Option<HoverClock>,
 }
 
 impl Row {
     /// Décode chaque définition une fois à la réception de la scène.
     pub(super) fn prepare_motion(
         &mut self,
-        now: Instant,
+        hover: &mut Option<HoverClock>,
         definitions: &mut HashMap<String, Arc<Animation>>,
-    ) -> Result<bool, String> {
+    ) -> Result<(), String> {
         for (key, value) in self
             .styles
             .iter_mut()
@@ -183,9 +183,10 @@ impl Row {
             }
             self.motion.slots[i] = Some(anim);
         }
-        let hover = self.styles.contains_key("preview-motion") && !self.motion.slots.is_empty();
-        self.motion.hover = hover.then_some(now);
-        Ok(hover)
+        if self.styles.contains_key("preview-motion") && !self.motion.slots.is_empty() {
+            self.motion.hover = Some(hover.get_or_insert_with(Default::default).clone());
+        }
+        Ok(())
     }
     /// Partage avec le survol la réduction des durées lorsque les deux bords se chevauchent.
     fn motion_interval(
@@ -228,13 +229,18 @@ impl Row {
     }
     /// Isole l'aperçu du pointeur des autres calques, de l'audio et de la tête de lecture.
     pub(super) fn preview_time(&self, t: f64) -> f64 {
-        let Some(start) = self.motion.hover else {
+        let Some(start) = &self.motion.hover else {
             return t;
         };
         let Some([a, b]) = self.motion.range(self, t) else {
             return t;
         };
-        let elapsed = start.elapsed().as_secs_f64() * 1000.;
+        let elapsed = start
+            .get()
+            .map(Instant::elapsed)
+            .unwrap_or_default()
+            .as_secs_f64()
+            * 1000.;
         let edge = self.styles["preview-motion"].as_u64();
         if edge == Some(1) {
             if let Some(([_, end], delay, duration, scale)) = self
@@ -532,8 +538,7 @@ mod tests {
     /// Construit une ligne comme à la réception de la scène.
     fn row(data: Value) -> Row {
         let mut row: Row = serde_json::from_value(data).unwrap();
-        row.prepare_motion(Instant::now(), &mut HashMap::new())
-            .unwrap();
+        row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         row
     }
 
@@ -662,6 +667,35 @@ mod tests {
         }
     }
 
+    /// Un saut vers le milieu d'un sous-titre garde l'entrée intacte jusqu'à la présentation.
+    #[test]
+    fn preset_hover_waits_for_first_frame() {
+        let caption = serde_json::from_value(json!({
+            "start":4000, "end":6000, "fps":30, "size":[1080,1920], "output":[1080,1920],
+            "rows":(["arabic", "translation"].map(|id| json!({
+                "id":id, "subtitle":true, "ranges":[[4000,6000]],
+                "styles":{"preview-motion":-1, "animation-0":r#"{"variant":0,"duration":200}"#}
+            })))
+        }))
+        .unwrap();
+        let atlas = super::super::Atlas::default()
+            .prepare(vec![caption])
+            .unwrap();
+        let rows = &atlas.at(5000.).unwrap().rows;
+        let clock = atlas.hover.as_ref().unwrap();
+        for r in rows {
+            assert_eq!(r.preview_time(5000.), 4000.);
+            assert!(Arc::ptr_eq(clock, r.motion.hover.as_ref().unwrap()));
+        }
+        assert!(clock.get().is_none());
+        clock
+            .set(Instant::now() - std::time::Duration::from_millis(100))
+            .unwrap();
+        for r in rows {
+            assert!(r.preview_time(5000.) >= 4100.);
+        }
+    }
+
     /// Le survol commence dans la sortie, même si l'entrée comprime sa durée.
     #[test]
     fn exit_preview_starts_in_motion() {
@@ -669,12 +703,15 @@ mod tests {
             let mut r = row(json!({"ranges":[[0,end]],"styles":{"preview-motion":1,
                 "animation-0":r#"{"variant":1}"#,"animation-1":r#"{"variant":2}"#}}));
             assert!((start..end).contains(&r.preview_time(100.)));
-            r.motion.hover =
-                Some(Instant::now() - std::time::Duration::from_millis((end - start) as u64 + 500));
+            let elapsed = std::time::Duration::from_millis((end - start) as u64);
+            let now = Instant::now();
+            r.motion.hover = Some(Arc::new(
+                (now - elapsed - std::time::Duration::from_millis(500)).into(),
+            ));
             assert_eq!(r.preview_time(100.), end);
-            r.motion.hover = Some(
-                Instant::now() - std::time::Duration::from_millis((end - start) as u64 + 1000),
-            );
+            r.motion.hover = Some(Arc::new(
+                (now - elapsed - std::time::Duration::from_secs(1)).into(),
+            ));
             assert!((start..end).contains(&r.preview_time(100.)));
         }
         let cut = row(json!({"ranges":[[0,6000]],"styles":{"preview-motion":1,

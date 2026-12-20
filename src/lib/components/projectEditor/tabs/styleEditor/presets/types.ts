@@ -12,11 +12,15 @@ export type {
 	CommunityStylePreset
 };
 
-export type ModalMode = 'save' | 'export';
-
 /** État réactif complet de la librairie de presets (stocké dans globalState.presetLibrary). */
 export type PresetLibraryState = {
 	publishMode: boolean;
+	preview?: import('$lib/classes/project/Project').Project;
+	publication?: import('$lib/classes/styles').VideoStyleFileData;
+	previewLabel?: string;
+	previewMode?: 'hover' | 'apply';
+	autoPreview?: boolean;
+	mine?: boolean;
 
 	// Navigation communauté
 	communitySearchQuery: string;
@@ -36,16 +40,11 @@ export type PresetLibraryState = {
 	publishAuthorName: string;
 	publishDescription: string;
 	publishTags: string;
-	publishPreviewBlob: Blob | null;
-	publishPreviewUrl: string;
-	publishError: string | null;
-	isGeneratingPreview: boolean;
-	isPublishing: boolean;
-	lastPreviewClipId: number | null;
-	includedCustomClipIds: Set<number>;
-	lastCapturedInclusion: Set<number> | null;
 
 	// Presets locaux
 	localSearchQuery: string;
-	modalMode: ModalMode | null;
 };
+
+export type Card =
+	| CommunityStylePreset
+	| import('$lib/classes/settings/Settings.svelte').SavedVideoStylePreset;

@@ -8,7 +8,10 @@ const serviceMocks = vi.hoisted(() => ({
 	normalizeInterruptedSegmentation: vi.fn(async () => false),
 	loadUserBatchesDetails: vi.fn(async () => [])
 }));
-const projectServiceMocks = vi.hoisted(() => ({ load: vi.fn() }));
+const projectServiceMocks = vi.hoisted(() => ({
+	load: vi.fn(),
+	needsReload: vi.fn().mockReturnValue(false)
+}));
 const segmentationMocks = vi.hoisted(() => ({
 	inspect: vi.fn(),
 	reconcile: vi.fn(async () => false),
@@ -313,9 +316,25 @@ describe('BatchWorkspace media import', () => {
 				createdAt: new Date().toISOString(),
 				updatedAt: new Date().toISOString(),
 				resolution: { width: 1920, height: 1080 },
-				data: { videoStyle: {}, customClips: [] }
+				data: {
+					product: 'quran-caption-v4',
+					key: 'test',
+					duration: 0,
+					groups: [],
+					translations: [],
+					resources: [],
+					videoStyle: {},
+					customClips: []
+				}
 			}
 		];
+		const preset = globalState.settings.savedVideoStylePresets[0];
+		globalState.settings.savedVideoStylePresets.push({
+			...preset,
+			id: 11,
+			name: 'Minbar only',
+			data: { ...preset.data, product: 'minbar-caption-v4' }
+		});
 		globalActionMocks.styleRun.mockResolvedValue({
 			active: 0,
 			completed: 2,
@@ -337,6 +356,7 @@ describe('BatchWorkspace media import', () => {
 			.click();
 		const modal = component.container.querySelector('[role="dialog"]')!;
 		expect(modal.textContent).toContain('1 selected project');
+		expect(modal.textContent).not.toContain('Minbar only');
 		const applyButton = modal.querySelector<HTMLButtonElement>('.btn-accent')!;
 		expect(applyButton.disabled).toBe(true);
 		await modal.querySelector<HTMLInputElement>('input[type="radio"]')!.click();

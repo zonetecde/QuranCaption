@@ -115,18 +115,19 @@ struct Row {
     motion: timing::Motion,
 }
 
+type HoverClock = Arc<std::sync::OnceLock<std::time::Instant>>;
+
 #[derive(Default)]
 pub struct Atlas {
     captions: Vec<Caption>,
-    pub(super) hovering: bool,
+    pub(super) hover: Option<HoverClock>,
 }
 
 impl Atlas {
     /// Valide le projet, puis prépare une signature indépendante des couleurs et du temps de lecture.
     pub fn prepare(&self, mut captions: Vec<Caption>) -> Result<Self, String> {
-        let mut hovering = false;
+        let mut hover = None;
         let mut definitions = HashMap::new();
-        let now = std::time::Instant::now();
         for c in &mut captions {
             if !c.rate.valid()
                 || c.output.iter().any(|&v| !(2..=8192).contains(&v))
@@ -137,7 +138,7 @@ impl Atlas {
             }
             c.rows.sort_by_key(|r| r.z);
             for r in &mut c.rows {
-                hovering |= r.prepare_motion(now, &mut definitions)?;
+                r.prepare_motion(&mut hover, &mut definitions)?;
                 // Les libellés ont une largeur fixe de 700 unités logiques, sauf surcharge explicite.
                 if !r.subtitle
                     && matches!(
@@ -226,7 +227,7 @@ impl Atlas {
                 r.geometry = h.finish();
             }
         }
-        Ok(Self { captions, hovering })
+        Ok(Self { captions, hover })
     }
     /// Résolution vidéo réelle, distincte de la surface affichée et alignée pour le 4:2:0.
     pub fn output(&self, default: [u32; 2]) -> [u32; 2] {
@@ -931,8 +932,7 @@ mod tests {
     #[test]
     fn short_word_fades() {
         let mut row:Row=serde_json::from_value(json!({"ranges":[[0,3000]],"times":[[1000,1100],[1800,2000]],"styles":{"animation-11":r#"{"variant":0,"sync":"word","fadeIn":500,"fadeOut":500,"appearance":{"tail":true}}"#}})).unwrap();
-        row.prepare_motion(std::time::Instant::now(), &mut HashMap::new())
-            .unwrap();
+        row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         for (t, p) in [
             (0., 0.),
             (1050., 0.5),
@@ -952,8 +952,7 @@ mod tests {
 "ranges":[[0,4000]],"times":[[1000,1500],[2500,3000]],"runs":[{"words":[0]}],
 "styles":{"animation-11":r#"{"variant":1,"sync":"word","additional":[{"variant":11,"sync":"word","appearance":{"keep":false}}]}"#}
 })).unwrap();
-        row.prepare_motion(std::time::Instant::now(), &mut HashMap::new())
-            .unwrap();
+        row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         for (t, visible, color) in [(500., 0., 0.), (1300., 1., 1.), (2300., 0., 1.)] {
             let s = State::new(&row, t, 100.);
             assert_eq!(s.reveal(&row.runs[0]), visible);
@@ -969,8 +968,7 @@ mod tests {
             "runs":[{"words":[1]},{"words":[1],"verse":true}],
             "styles":{"animation-11":r#"{"variant":0,"sync":"word","additional":[{"variant":4,"sync":"word","appearance":{"applyToVerseNumber":true}}]}"#}
         })).unwrap();
-        row.prepare_motion(std::time::Instant::now(), &mut HashMap::new())
-            .unwrap();
+        row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         for t in [500., 1500.] {
             let state = State::new(&row, t, 100.);
             let mut effects = state.animations(11);
@@ -994,8 +992,7 @@ mod tests {
             "runs": [{"text": "Au nom", "words": [0, 1]}]
         }))
         .unwrap();
-        row.prepare_motion(std::time::Instant::now(), &mut HashMap::new())
-            .unwrap();
+        row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
         for (t, opacity) in [(50., 0.8), (120., 0.), (160., 0.4), (200., 0.8), (300., 0.)] {
             let state = State::new(&row, t, 20.);
             let run = &row.runs[0];

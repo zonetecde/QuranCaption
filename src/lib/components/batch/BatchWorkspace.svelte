@@ -316,7 +316,11 @@
 						Math.max(projects.length, 1)
 				)
 	);
-	let savedStylePresets = $derived(globalState.settings?.savedVideoStylePresets ?? []);
+	let savedStylePresets = $derived(
+		globalState.settings?.savedVideoStylePresets.filter(
+			(p) => p.data.product === 'quran-caption-v4'
+		) ?? []
+	);
 	let selectedStylePreset = $derived(
 		savedStylePresets.find((preset) => preset.id === selectedStylePresetId) ?? null
 	);

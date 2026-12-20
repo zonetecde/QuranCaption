@@ -22,6 +22,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 import { Duration } from '$lib/classes/timeline/Duration';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
@@ -281,6 +282,73 @@ test('passes clip gain above 100% on load and on changes', async () => {
 		.toMatchObject({ composition: { clips: { [clip.id]: { volume: 200, balance: -40 } } } });
 	expect(previewRequests().filter((r) => r.action === 'load')).toHaveLength(1);
 });
+
+test.each([
+	[0, 0.4],
+	[650, 0.4],
+	[1050, 1.5],
+	[2000, 1.5],
+	[1450, undefined]
+])(
+	'previews combined preset motion at %i ms without moving the playhead',
+	async (cursor, midpoint) => {
+		useRealCaptions.enabled = true;
+		const project = createProject();
+		const { timeline, videoStyle } = project.content;
+		timeline.getSubtitleTrack().clips = [
+			new PredefinedSubtitleClip(200, 600, 'Other', 'نص'),
+			new PredefinedSubtitleClip(800, 900, 'Other', ''),
+			new PredefinedSubtitleClip(1200, 1800, 'Other', 'مثال')
+		];
+		const motion = {
+			'animation-0': '{"variant":1}',
+			'animation-2': '{"variant":3}',
+			'animation-1': '{"variant":2}'
+		};
+		const styles = Object.entries(motion).map(
+			([id, value]) => new Style({ id, value, valueType: 'animation' })
+		);
+		videoStyle.styles.push(new StylesData('arabic', [new Category({ id: 'text', styles })]));
+		globalState.getTimelineState.cursorPosition = cursor;
+		globalState.getTimelineState.movePreviewTo = cursor;
+		render(VideoPreviewWorkspace, { showControls: false });
+		await expect
+			.poll(() => previewRequests())
+			.toContainEqual(expect.objectContaining({ action: 'load' }));
+		const ui = globalState.presetLibrary;
+		ui.previewMode = 'hover';
+		initializeClassRegistry();
+		ui.preview = project.clone();
+		await expect
+			.poll(() => previewRequests())
+			.toContainEqual(
+				expect.objectContaining({
+					...(midpoint === undefined ? {} : { action: 'seek', time: midpoint, scrub: true }),
+					captions: expect.arrayContaining([
+						expect.objectContaining({
+							start: cursor <= 650 ? 200 : 1200,
+							rows: expect.arrayContaining([
+								expect.objectContaining({
+									id: 'arabic',
+									styles: expect.objectContaining({ ...motion, 'preview-motion': -1 })
+								})
+							])
+						})
+					])
+				})
+			);
+		expect(globalState.getTimelineState.cursorPosition).toBe(cursor);
+		expect(globalState.getVideoPreviewState.isPlaying).toBe(false);
+		ui.preview = undefined;
+		if (midpoint !== undefined)
+			await expect
+				.poll(() => previewRequests().findLast((r) => r.action === 'seek'))
+				.toMatchObject({ time: cursor / 1000, scrub: false });
+		await expect
+			.poll(() => JSON.stringify(previewRequests().findLast((r) => 'captions' in r && r.captions)))
+			.not.toContain('preview-motion');
+	}
+);
 
 test('coalesces rapid framing, chroma key and text picker updates without reloading playback', async () => {
 	useRealCaptions.enabled = true;
@@ -673,11 +741,11 @@ test('replays the same passage from its first millisecond without pausing anothe
 test('keeps all preview layers and avoids repainting while a preset is rendered offscreen', async () => {
 	createProject();
 	const library = globalState.presetLibrary;
-	const originalSelection = library.includedCustomClipIds;
+	const originalSelection = library.publication;
 	captionLayers.push('arabic', 'custom:3', 'custom:42');
 	try {
-		library.includedCustomClipIds = new Set([42]);
-		library.isGeneratingPreview = true;
+		library.publication = globalState.getVideoStyle.exportStylesData(new Set([42]));
+		library.publishMode = true;
 		render(VideoPreviewWorkspace, { showControls: false });
 		await expect
 			.poll(() => vi.mocked(invoke).mock.calls)
@@ -690,7 +758,7 @@ test('keeps all preview layers and avoids repainting while a preset is rendered 
 					})
 				}
 			]);
-		library.isGeneratingPreview = false;
+		library.publishMode = false;
 		await new Promise(requestAnimationFrame);
 		expect(vi.mocked(invoke).mock.calls).not.toContainEqual([
 			'native_preview',
@@ -698,8 +766,8 @@ test('keeps all preview layers and avoids repainting while a preset is rendered 
 		]);
 	} finally {
 		captionLayers.length = 0;
-		library.isGeneratingPreview = false;
-		library.includedCustomClipIds = originalSelection;
+		library.publishMode = false;
+		library.publication = originalSelection;
 	}
 });
 

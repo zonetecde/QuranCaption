@@ -32,7 +32,13 @@
 		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor
 	);
 	const dimensions = $derived(globalState.getStyle('global', 'video-dimension'));
-	const size = $derived(asDimensionValue(dimensions?.value));
+	const size = $derived(
+		asDimensionValue(
+			globalState.presetLibrary.preview?.content.videoStyle
+				.getStylesOfTarget('global')
+				.findStyle('video-dimension')?.value ?? dimensions?.value
+		)
+	);
 	const ratios = [
 		[16, 9],
 		[9, 16],
@@ -143,6 +149,7 @@
 	let fullscreenControlsTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
 		const _ = [
+			size,
 			globalState.settings?.persistentUiState.projectEditorLayout.upperSectionHeight,
 			globalState.settings?.persistentUiState.projectEditorLayout.subtitlesEditorPreviewHeight,
 			globalState.settings?.persistentUiState.projectEditorLayout.subtitlesEditorRightPanelWidth
@@ -240,7 +247,7 @@
 		const previewContainer = document.getElementById('preview-container');
 		const preview = document.getElementById('preview');
 
-		const outputDimension = globalState.getStyle('global', 'video-dimension')!.value as {
+		const outputDimension = size as {
 			width: number;
 			height: number;
 		};
@@ -442,12 +449,24 @@
 </ContextMenu>
 <section
 	dir="ltr"
-	class="overflow-hidden min-h-0"
+	class="relative overflow-hidden min-h-0"
 	id="video-preview-section"
 	style={showControls
 		? `height: ${globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;`
 		: ''}
 >
+	{#if globalState.presetLibrary.preview}
+		<div
+			class="pointer-events-none absolute top-1 inset-x-1 gap-1 z-50 flex justify-between text-xs text-white"
+		>
+			<span dir="auto" class="truncate rounded bg-black/70 px-2 py-1"
+				>{globalState.presetLibrary.previewLabel}</span
+			>
+			<span class="whitespace-nowrap rounded bg-black/70 px-2 py-1"
+				>{size.width} × {size.height}</span
+			>
+		</div>
+	{/if}
 	<div
 		dir="ltr"
 		class="w-full h-full flex flex-col relative overflow-hidden background-primary"
@@ -464,6 +483,7 @@
 			{/if}
 			<!-- Contient l'affichage des sous-titres et de tout les autres style -->
 			<PreviewInteractions />
+
 			{#if frame && frame.width > 0 && frame.height > 0}
 				<svg
 					data-preview-geometry

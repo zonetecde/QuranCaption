@@ -705,7 +705,7 @@ fn aligned_word_reveal() {
         "runs":[{"words":[0,1]},{"words":[2]}]
     }))
     .unwrap();
-    row.prepare_motion(std::time::Instant::now(), &mut Default::default())
+    row.prepare_motion(&mut None, &mut Default::default())
         .unwrap();
     let pose = Pose::new([50., 75., 0., 1.]);
     for (time, expected) in [

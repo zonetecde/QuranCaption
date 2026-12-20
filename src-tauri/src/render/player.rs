@@ -113,7 +113,7 @@ pub fn run(
         if platform::RETIRED.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
         }
-        let hovering = gpu.atlas.hovering;
+        let hovering = gpu.atlas.hover.is_some();
         let mut restyle = false;
         let mut scrub_done = None;
         match rx.recv_timeout(Duration::from_millis(if playing || dirty {
@@ -300,6 +300,10 @@ pub fn run(
         })();
         let mut s = status.lock().unwrap();
         if let Some(geometry) = presented {
+            // Le décodage du premier plan après un saut ne doit pas consommer le fondu d'entrée.
+            if let Some(clock) = &gpu.atlas.hover {
+                clock.get_or_init(Instant::now);
+            }
             if s.presentation == 0 {
                 log::info!("first frame presented at {now:.3}s");
             }

@@ -71,14 +71,21 @@ class GlobalState {
 			// Les requêtes encore en vol restent liées à la bibliothèque du projet quitté.
 			this.presetLibrary = {
 				...this.presetLibrary,
+				preview: undefined,
+				previewMode: undefined,
+				publication: undefined,
+				publishMode: false,
+				mine: false,
+				communitySearchQuery: '',
+				localSearchQuery: '',
+				likedPresetIds: new Set(),
 				communityPresets: [],
 				popularTags: [],
 				selectedTag: '',
 				communityError: null,
 				isLoadingCommunity: false,
 				downloadingPresetId: null,
-				likingPresetId: null,
-				isPublishing: false
+				likingPresetId: null
 			};
 			detachEditor(this.#currentProject);
 		}
@@ -109,17 +116,8 @@ class GlobalState {
 		publishAuthorName: '',
 		publishDescription: '',
 		publishTags: '',
-		publishPreviewBlob: null,
-		publishPreviewUrl: '',
-		publishError: null,
-		isGeneratingPreview: false,
-		isPublishing: false,
-		lastPreviewClipId: null,
-		includedCustomClipIds: new Set<number>(),
-		lastCapturedInclusion: null,
 
-		localSearchQuery: '',
-		modalMode: null
+		localSearchQuery: ''
 	});
 
 	// Etat complet de la librairie de medias stock (Pexels / Pixabay)

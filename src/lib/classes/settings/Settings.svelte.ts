@@ -121,6 +121,9 @@ export type SubtitleExportSettings = {
 export type SavedVideoStylePreset = {
 	id: number;
 	communityPresetId?: string;
+	sourceProjectId?: number;
+	thumbnail?: string;
+	authorName?: string;
 	name: string;
 	createdAt: string;
 	updatedAt: string;

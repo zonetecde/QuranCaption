@@ -814,7 +814,7 @@
 	class="bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow"
 >
 	{#if presetLibraryOpen}
-		<PresetLibrary onBack={closePresetLibrary} />
+		{#key project}<PresetLibrary onBack={closePresetLibrary} />{/key}
 	{:else}
 		<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
 			<StyleEditorHeader

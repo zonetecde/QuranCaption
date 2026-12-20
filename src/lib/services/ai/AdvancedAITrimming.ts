@@ -4,6 +4,7 @@ import { getProjectSession } from '$lib/editor/session/projectSession';
 import { nativeAi, type AiInput } from '../providers/ai';
 import { request, type Provider, type RequestOptions } from '../providers/request';
 
+import { overlapProblems } from '$lib/editor/translations/coverage';
 import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Edition } from '$lib/classes/translations/Edition';
 import type { Project } from '$lib/classes/project/Project';
@@ -188,15 +189,6 @@ function charsToTokens(charCount: number): number {
 	return Math.max(1, Math.ceil(charCount / 4));
 }
 
-function rangesOverlap(
-	leftStart: number,
-	leftEnd: number,
-	rightStart: number,
-	rightEnd: number
-): boolean {
-	return leftStart <= rightEnd && rightStart <= leftEnd;
-}
-
 function mergeWordRanges(
 	ranges: Array<{ start: number; end: number }>
 ): Array<{ start: number; end: number }> {
@@ -280,45 +272,27 @@ function collectAdvancedTrimRuleErrors(
 		}
 	}
 
-	for (let leftIndex = 0; leftIndex < candidate.subtitles.length; leftIndex++) {
-		if (erroredIndexes.has(leftIndex)) continue;
-		const leftSubtitle = candidate.subtitles[leftIndex];
-		const leftTranslation = verseTranslations[leftIndex];
-		if (!leftTranslation) continue;
-
-		for (let rightIndex = leftIndex + 1; rightIndex < candidate.subtitles.length; rightIndex++) {
-			if (erroredIndexes.has(rightIndex)) continue;
-			const rightSubtitle = candidate.subtitles[rightIndex];
-			const rightTranslation = verseTranslations[rightIndex];
-			if (!rightTranslation) continue;
-
-			const hasArabicOverlap = rangesOverlap(
-				leftSubtitle.startWordIndex,
-				leftSubtitle.endWordIndex,
-				rightSubtitle.startWordIndex,
-				rightSubtitle.endWordIndex
-			);
-			if (!hasArabicOverlap) continue;
-
-			const hasTranslationOverlap = rangesOverlap(
-				leftTranslation.startWordIndex,
-				leftTranslation.endWordIndex,
-				rightTranslation.startWordIndex,
-				rightTranslation.endWordIndex
-			);
-
-			if (!hasTranslationOverlap) {
-				erroredIndexes.add(leftIndex);
-				erroredIndexes.add(rightIndex);
-				verseErrors.push(
-					get(LL).translations.aiResponseErrors.overlap({
+	const comparable = verseTranslations.map((t, i) => (erroredIndexes.has(i) ? null : t));
+	for (const issue of overlapProblems(candidate.subtitles, comparable)) {
+		const [left, right] = issue.indices;
+		if (!checkedIndexes.has(left) && !checkedIndexes.has(right)) continue;
+		erroredIndexes.add(left);
+		erroredIndexes.add(right);
+		verseErrors.push(
+			issue.kind === 'duplicate'
+				? candidate.verseKey +
+						' · ' +
+						get(LL).editor.translationDesk.duplicate() +
+						' · ' +
+						(left + 1) +
+						' / ' +
+						(right + 1)
+				: get(LL).translations.aiResponseErrors.overlap({
 						verse: candidate.verseKey,
-						left: String(leftIndex + 1),
-						right: String(rightIndex + 1)
+						left: String(left + 1),
+						right: String(right + 1)
 					})
-				);
-			}
-		}
+		);
 	}
 
 	if (!candidate.hasFullVerseCoverage) {

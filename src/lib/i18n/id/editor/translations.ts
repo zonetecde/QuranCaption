@@ -11,8 +11,10 @@ export default {
 		link: 'Tautkan kata',
 		linkHint: 'Opsional. Tautkan kata terjemahan ke kata Arab untuk tampilan dan sorotan per kata.',
 		exit: 'Keluar dari penautan',
-		issues: 'Celah dan tumpang tindih',
-		issuesHint: 'Cari kata yang terlewat atau berulang tanpa mengubah status tinjauan.',
+		issues: 'Masalah terjemahan',
+		issuesHint:
+			'Kata hilang atau berulang, tumpang tindih teks Arab yang tidak sesuai, dan kesalahan AI',
+		mismatch: 'Tumpang tindih teks Arab tidak muncul dalam terjemahan',
 		gap: 'Kata belum digunakan',
 		duplicate: 'Kata berulang',
 		part: 'Bagian',

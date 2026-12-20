@@ -12,8 +12,9 @@ export default {
 		linkHint:
 			'Optional. Link translated words to Arabic words for word-by-word display and highlighting.',
 		exit: 'Exit linking',
-		issues: 'Gaps & overlaps',
-		issuesHint: 'Find missing or duplicated words without changing review status.',
+		issues: 'Translation issues',
+		issuesHint: 'Missing or repeated words, inconsistent Arabic overlaps and AI errors',
+		mismatch: 'Arabic overlap missing in the translation',
 		gap: 'Unassigned words',
 		duplicate: 'Repeated words',
 		part: 'Part',

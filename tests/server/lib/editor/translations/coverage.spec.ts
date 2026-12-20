@@ -53,6 +53,15 @@ describe('verse coverage', () => {
 		expect(rows.map((r) => r.parts.length)).toEqual([2, 2, 1, 1, 1]);
 		expect(rows[3].overlap).toBeNull();
 	});
+	it('allows translated repetitions only where the Arabic overlaps', () => {
+		const a = part(0, 1, 0, 2);
+		const b = part(1, 3, 2, 4);
+		expect(translationRows([a, b])[0].parts).toEqual([a, b]);
+		expect(coverage([a, b], en, source)).toEqual([]);
+		(b.translations.en as VerseTranslation).selectRange(source, 3, 4);
+		expect(coverage([a, b], en, source)).toEqual([{ kind: 'mismatch', indices: [0, 1] }]);
+		expect(b.translations.en.status).toBe('reviewed');
+	});
 	it('limits diagnostics to comparable bounds', () => {
 		const a = part(1, 1, 1, 1),
 			b = part(2, 2, 3, 3);

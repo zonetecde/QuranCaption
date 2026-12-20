@@ -2056,13 +2056,17 @@ type RootTranslation = {
 			 */
 			exit: string;
 			/**
-			 * G​a​p​s​ ​&​ ​o​v​e​r​l​a​p​s
+			 * T​r​a​n​s​l​a​t​i​o​n​ ​i​s​s​u​e​s
 			 */
 			issues: string;
 			/**
-			 * F​i​n​d​ ​m​i​s​s​i​n​g​ ​o​r​ ​d​u​p​l​i​c​a​t​e​d​ ​w​o​r​d​s​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​r​e​v​i​e​w​ ​s​t​a​t​u​s​.
+			 * M​i​s​s​i​n​g​ ​o​r​ ​r​e​p​e​a​t​e​d​ ​w​o​r​d​s​,​ ​i​n​c​o​n​s​i​s​t​e​n​t​ ​A​r​a​b​i​c​ ​o​v​e​r​l​a​p​s​ ​a​n​d​ ​A​I​ ​e​r​r​o​r​s
 			 */
 			issuesHint: string;
+			/**
+			 * A​r​a​b​i​c​ ​o​v​e​r​l​a​p​ ​m​i​s​s​i​n​g​ ​i​n​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n
+			 */
+			mismatch: string;
 			/**
 			 * U​n​a​s​s​i​g​n​e​d​ ​w​o​r​d​s
 			 */
@@ -17591,13 +17595,17 @@ export type TranslationFunctions = {
 			 */
 			exit: () => LocalizedString;
 			/**
-			 * Gaps & overlaps
+			 * Translation issues
 			 */
 			issues: () => LocalizedString;
 			/**
-			 * Find missing or duplicated words without changing review status.
+			 * Missing or repeated words, inconsistent Arabic overlaps and AI errors
 			 */
 			issuesHint: () => LocalizedString;
+			/**
+			 * Arabic overlap missing in the translation
+			 */
+			mismatch: () => LocalizedString;
 			/**
 			 * Unassigned words
 			 */

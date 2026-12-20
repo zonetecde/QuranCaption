@@ -43,8 +43,7 @@ export function translationRows(clips: Passage[]): Row[] {
 				clip.endWordIndex !== previous.endWordIndex)
 				? previous.endWordIndex
 				: null;
-		if (!same || previous.isLastWordsOfVerse || previous.endWordIndex + 1 !== clip.startWordIndex)
-			parts = [];
+		if (!same || !continues(previous, clip)) parts = [];
 		if (clip instanceof SubtitleClip) parts.push(clip);
 		return {
 			clip,
@@ -59,7 +58,55 @@ export function translationRows(clips: Passage[]): Row[] {
 	});
 }
 
-type Problem = { kind: 'gap' | 'duplicate'; start: number; end: number; indices: number[] };
+type Problem = {
+	kind: 'gap' | 'duplicate' | 'mismatch';
+	indices: number[];
+	start?: number;
+	end?: number;
+};
+
+/**
+ * @param {SubtitleClip} left Passage précédent.
+ * @param {SubtitleClip} right Passage suivant du même verset.
+ * @returns {boolean} La récitation avance sans saut ni reprise intégrale.
+ */
+function continues(left: SubtitleClip, right: SubtitleClip): boolean {
+	return (
+		!left.isLastWordsOfVerse &&
+		right.startWordIndex >= left.startWordIndex &&
+		right.startWordIndex <= left.endWordIndex + 1 &&
+		right.endWordIndex > left.endWordIndex
+	);
+}
+
+/**
+ * Compare les positions, même lorsque le même mot apparaît plusieurs fois.
+ * @param {SubtitleClip[]} parts Extraits ordonnés du verset.
+ * @param {(VerseTranslation | null)[]} ranges Traductions comparables.
+ * @returns {Problem[]} Chevauchements incohérents dans les deux sens.
+ */
+export function overlapProblems(
+	parts: SubtitleClip[],
+	ranges: (VerseTranslation | null)[]
+): Problem[] {
+	const problems: Problem[] = [];
+	for (let i = 0; i < parts.length; i++) {
+		const left = ranges[i];
+		if (!left || left.isBruteForce) continue;
+		for (let j = i + 1; j < parts.length; j++) {
+			if (!continues(parts[j - 1], parts[j])) break;
+			const right = ranges[j];
+			if (!right || right.isBruteForce) continue;
+			const arabic = parts[j].startWordIndex <= parts[i].endWordIndex;
+			const start = Math.max(left.startWordIndex, right.startWordIndex);
+			const end = Math.min(left.endWordIndex, right.endWordIndex);
+			if (arabic && start > end) problems.push({ kind: 'mismatch', indices: [i, j] });
+			if (!arabic && start <= end)
+				problems.push({ kind: 'duplicate', start, end, indices: [i, j] });
+		}
+	}
+	return problems;
+}
 
 /**
  * Ne compare que des extraits vérifiables de la même édition. Les bords non récités sont exclus.
@@ -70,7 +117,6 @@ type Problem = { kind: 'gap' | 'duplicate'; start: number; end: number; indices:
  */
 export function coverage(parts: SubtitleClip[], edition: Edition, source: string) {
 	const units = getTranslationTrimUnits(source);
-	const problems: Problem[] = [];
 	const ranges = parts.map((clip) => {
 		const t = clip.translations[edition.name];
 		return t instanceof VerseTranslation &&
@@ -83,32 +129,22 @@ export function coverage(parts: SubtitleClip[], edition: Edition, source: string
 			? t
 			: null;
 	});
-	if (parts.length > 1 && ranges.every(Boolean)) {
-		const owners = units.map(() => [] as number[]);
-		ranges.forEach((range, index) => {
-			for (let i = range!.startWordIndex; i <= range!.endWordIndex; i++) owners[i].push(index);
-		});
-		const first = parts[0].startWordIndex === 0 ? 0 : owners.findIndex((o) => o.length > 0);
+	const problems = overlapProblems(parts, ranges);
+	if ((parts.length > 1 || parts[0]?.isFullVerse) && ranges.every(Boolean)) {
+		const owners = new Uint8Array(units.length);
+		for (const range of ranges) owners.fill(1, range!.startWordIndex, range!.endWordIndex + 1);
+		const first = parts[0].startWordIndex === 0 ? 0 : owners.indexOf(1);
 		const last = parts.at(-1)!.isLastWordsOfVerse
 			? units.length - 1
 			: Math.max(...ranges.map((r) => r!.endWordIndex));
 		for (let i = first; i <= last; i++) {
-			if (owners[i].length === 1) continue;
-			const kind = owners[i].length ? 'duplicate' : 'gap';
-			const prev = problems.at(-1);
-			if (prev?.kind === kind && prev.end === i - 1) {
-				prev.end = i;
-				continue;
-			}
-			problems.push({ kind, start: i, end: i, indices: [] });
-		}
-		for (const p of problems) {
-			p.indices = ranges.flatMap((r, i) =>
-				r!.startWordIndex <= p.end + (p.kind === 'gap' ? 1 : 0) &&
-				r!.endWordIndex >= p.start - (p.kind === 'gap' ? 1 : 0)
-					? [i]
-					: []
+			if (owners[i]) continue;
+			const start = i;
+			while (i < last && !owners[i + 1]) i++;
+			const indices = ranges.flatMap((r, index) =>
+				r!.startWordIndex === i + 1 || r!.endWordIndex === start - 1 ? [index] : []
 			);
+			problems.push({ kind: 'gap', start, end: i, indices });
 		}
 	}
 	return problems;

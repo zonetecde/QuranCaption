@@ -73,7 +73,7 @@
 			>
 			{#if !nav.speech}<button
 					class:chosen={nav.checking}
-					title={$labels.issues()}
+					title={$labels.issuesHint()}
 					aria-label={$labels.issues()}
 					onclick={() => nav.filter(nav.statuses, 'issues')}
 					><Icon name="Flag" size={14} />{nav.problems.size}</button
@@ -164,6 +164,7 @@
 	{/if}
 	<Passages {nav} list
 		>{#snippet children(row)}
+			{@const issues = nav.problems.get(row.clip.id)}
 			<button
 				class="entry"
 				class:chosen={row.clip.id === nav.current?.clip.id}
@@ -176,8 +177,16 @@
 							: ''}</b
 					>
 					{#if nav.unfinished.has(row.clip.id)}<i title={$LL.editor.toReview()}></i>{/if}
-					{#if nav.problems.has(row.clip.id)}<span title={$labels.issues()}
-							><Icon name="Flag" size={12} /></span
+					{#if issues}
+						{@const reasons = new Set([...issues.values()].flatMap((kinds) => [...kinds]))}
+						<span
+							title={[...reasons]
+								.map((kind) =>
+									kind === 'ai error'
+										? $LL.editor.aiError()
+										: $labels[kind as 'gap' | 'duplicate' | 'mismatch']()
+								)
+								.join(' · ')}><Icon name="Flag" size={12} /></span
 						>{/if}
 					<span class="ms-auto text-[11px] tabular-nums" dir="ltr"
 						>{clock(row.clip.startTime)} – {clock(row.clip.endTime)}</span

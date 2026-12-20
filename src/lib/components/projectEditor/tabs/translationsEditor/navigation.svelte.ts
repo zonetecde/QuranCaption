@@ -97,22 +97,24 @@ export function navigation(project: Project) {
 	});
 	const problems = $derived.by(() => {
 		const map = new Map<number, Map<string, Set<string>>>();
+		/** @param {number} id Sous-titre. @param {string} name Édition. @param {string} kind Motif. @returns {void} */
+		function flag(id: number, name: string, kind: string): void {
+			if (!map.has(id)) map.set(id, new Map());
+			const editions = map.get(id)!;
+			if (!editions.has(name)) editions.set(name, new Set());
+			editions.get(name)!.add(kind);
+		}
 		for (const row of rows) {
-			if (row.part !== 1 || row.parts.length < 2) continue;
 			for (const e of scope) {
+				if (row.clip.translations[e.name]?.status === 'ai error')
+					flag(row.clip.id, e.name, 'ai error');
+				if (row.part !== 1 || (row.parts.length === 1 && !row.parts[0].isFullVerse)) continue;
 				const report = coverage(
 					row.parts,
 					e,
 					catalog.versesTranslations[e.name]?.[row.reference] ?? ''
 				);
-				for (const p of report)
-					for (const i of p.indices) {
-						const id = row.parts[i].id;
-						if (!map.has(id)) map.set(id, new Map());
-						const editions = map.get(id)!;
-						if (!editions.has(e.name)) editions.set(e.name, new Set());
-						editions.get(e.name)!.add(p.kind);
-					}
+				for (const p of report) for (const i of p.indices) flag(row.parts[i].id, e.name, p.kind);
 			}
 		}
 		return map;

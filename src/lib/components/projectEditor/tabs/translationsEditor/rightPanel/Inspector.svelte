@@ -1,11 +1,7 @@
 <script lang="ts">
-	import { ProjectService } from '$lib/services/project/ProjectService';
-	import { markInvalidAdvancedTrimTranslations } from '$lib/services/ai/AdvancedAITrimming';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/translations/WbwTranslationService';
-	import toast from 'svelte-5-french-toast';
 	import { display } from '$lib/runes/display.svelte';
-	import { get } from 'svelte/store';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -35,59 +31,8 @@
 		sizes: number[];
 	} = $props();
 	let fetchOnly = $state(false);
-	let isMarkingTranslationErrors = $state(false);
 	const editions = $derived(nav.catalog.addedTranslationEditions);
 	const editor = $derived(nav.editor);
-	/**
-	 * Marque les traductions dont les ranges ne respectent pas les règles de trim.
-	 *
-	 * @returns {Promise<void>} Promesse résolue après la vérification.
-	 */
-	async function markTranslationErrors(): Promise<void> {
-		const project = globalState.currentProject;
-		if (!project || isMarkingTranslationErrors) return;
-
-		isMarkingTranslationErrors = true;
-		try {
-			let checkedSegments = 0;
-			let markedSegments = 0;
-			let erroredVerses = 0;
-
-			for (const edition of project.content.projectTranslation.addedTranslationEditions) {
-				if (
-					project.content.timeline.getSubtitleTrack().locked ||
-					project.content.timeline.translations[edition.name]?.locked
-				)
-					continue;
-				const report = markInvalidAdvancedTrimTranslations(edition, { project });
-				checkedSegments += report.checkedSegments;
-				markedSegments += report.markedSegments;
-				erroredVerses += report.erroredVerses;
-			}
-
-			nav.filter(['error']);
-			close();
-			if (project !== globalState.currentProject) return;
-			await ProjectService.saveAndIndex(project, false);
-
-			if (markedSegments > 0) {
-				toast.success(
-					get(LL).editor.markedTranslationErrors({
-						marked: markedSegments,
-						checked: checkedSegments,
-						verses: erroredVerses
-					})
-				);
-			} else {
-				toast.success(get(LL).translations.checkedSegmentsNoErrors({ count: checkedSegments }));
-			}
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			toast.error(get(LL).editor.failedToMarkErrors({ error: message }));
-		} finally {
-			isMarkingTranslationErrors = false;
-		}
-	}
 </script>
 
 <div class="inspector">
@@ -165,26 +110,6 @@
 						disabled={!nav.unfinished.size}
 					/>
 					{#if !nav.speech}
-						<ToolAction
-							icon="Flag"
-							title={$labels.issues()}
-							hint={$labels.issuesHint()}
-							run={() => {
-								nav.filter(nav.statuses, 'issues');
-								tools = false;
-								if (nav.filtered.length) nav.select(nav.filtered[0].clip.id);
-								close();
-							}}
-						/>
-						<ToolAction
-							icon="List"
-							title={isMarkingTranslationErrors
-								? $LL.editor.checkingTranslations()
-								: $LL.editor.markTranslationErrors()}
-							hint={$LL.editor.checkWordCoverage()}
-							run={markTranslationErrors}
-							disabled={isMarkingTranslationErrors || !editions.length}
-						/>
 						<ToolAction
 							icon="WandSparkles"
 							title={$LL.editor.reviewTranslationsWithAi()}

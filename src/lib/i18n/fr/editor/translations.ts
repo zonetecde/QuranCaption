@@ -12,8 +12,9 @@ export default {
 		linkHint:
 			'Facultatif. Reliez les mots traduits aux mots arabes pour l’affichage et la surbrillance mot à mot.',
 		exit: 'Quitter l’association',
-		issues: 'Oublis et doublons',
-		issuesHint: 'Repérez les mots oubliés ou répétés sans changer la validation.',
+		issues: 'Problèmes de traduction',
+		issuesHint: 'Mots manquants ou répétés, chevauchements arabes incohérents et erreurs IA',
+		mismatch: 'Chevauchement arabe absent de la traduction',
 		gap: 'Mots non attribués',
 		duplicate: 'Mots en double',
 		part: 'Partie',

@@ -1,3 +1,4 @@
+import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import {
 	wordOffsetSeconds,
 	timelineMsToSeconds,
@@ -94,7 +95,8 @@ export async function rearrangeProjectSubtitles(
 	 */
 	function assertCurrent(): void {
 		signal.throwIfAborted();
-		if (track.locked || !isCurrent() || getSpeechTrack(project) !== track)
+		assertTranslationsUnlocked(project);
+		if (!isCurrent() || getSpeechTrack(project) !== track)
 			throw new Error(copy.rearrangeSourceChanged());
 	}
 	assertCurrent();

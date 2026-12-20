@@ -134,6 +134,7 @@ export function markLongSegmentsForReview(
 	minWords: number,
 	maxWords: number
 ): number {
+	if (project.content.timeline.getSubtitleTrack().isLocked()) return 0;
 	return getProjectSession(project).history.track('review subtitles', () => {
 		const lowerBound = Math.max(1, Math.min(minWords, maxWords));
 		const upperBound = Math.max(lowerBound, Math.max(minWords, maxWords));
@@ -162,6 +163,7 @@ export function markLongSegmentsForReview(
  * @param {Project} project Projet de récitation cible.
  */
 export function clearLongSegmentsReview(project: Project): void {
+	if (project.content.timeline.getSubtitleTrack().isLocked()) return;
 	return getProjectSession(project).history.track('review subtitles', () => {
 		for (const clip of getProjectSubtitleClips(project)) {
 			clip.needsLongReview = false;
@@ -268,7 +270,7 @@ export async function computeWbwTimestampsForClips(
 		return (
 			!!snapshot &&
 			!signal.aborted &&
-			!track.locked &&
+			!track.isLocked() &&
 			project!.content.timeline.getRecitationTrack() === track &&
 			track.clips.includes(clip) &&
 			snapshot.key === wordTimingKey(clip) &&
@@ -425,7 +427,7 @@ async function computeCloudTimings(
 	if (!project || project.kind !== 'recitation') return 0;
 	const { timeline } = project.content;
 	const track = timeline.getRecitationTrack();
-	if (track.locked || clips.some((clip) => !track.clips.includes(clip))) return 0;
+	if (track.isLocked() || clips.some((clip) => !track.clips.includes(clip))) return 0;
 	const { history } = getProjectSession(project);
 	const { source, audioId, mix } = project.content.segmentationContext;
 	if (
@@ -504,7 +506,7 @@ async function computeCloudTimings(
 	);
 	const enrichedSegments = response.segments ?? [];
 	while (history.inTransaction && !opts.signal.aborted) await history.whenIdle(opts.signal);
-	if (!validMix() || track.locked) return 0;
+	if (!validMix() || track.isLocked()) return 0;
 
 	let enriched = 0;
 	history.track('compute wbw timestamps', () => {
@@ -584,6 +586,7 @@ export function applyManualWordTimings(
 ): boolean {
 	if (
 		projectOf(clip) !== project ||
+		project.content.timeline.getSubtitleTrack().isLocked() ||
 		!project.content.timeline.getSubtitleTrack().clips.includes(clip)
 	)
 		return false;

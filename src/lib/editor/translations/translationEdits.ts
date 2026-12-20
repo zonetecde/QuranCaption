@@ -1,3 +1,4 @@
+import { lockedTranslation } from '$lib/core/tracks';
 import type { Edition } from '$lib/classes/translations/Edition';
 import {
 	VerseTranslation,
@@ -30,19 +31,18 @@ export function getProjectSubtitleClips(project: Project): SubtitleClip[] {
 export function translationLock(project: Project, editions?: readonly string[]): string {
 	const { timeline, projectTranslation } = project.content;
 	const source = timeline.getSubtitleTrack();
-	const id = source.locked
-		? undefined
-		: (editions ?? Object.keys(timeline.translations)).find(
-				(name) => timeline.translations[name]?.locked
-			);
+	const id = source.locked ? undefined : lockedTranslation(timeline.translations, editions);
 	if (!source.locked && !id) return '';
 	const labels = get(LL).editor;
-	const edition = id && projectTranslation.addedTranslationEditions.find((e) => e.name === id);
-	const name =
-		(id && timeline.translations[id]?.name) ||
-		(edition
-			? [edition.language, edition.author || edition.title || id].join(' · ')
-			: id || source.name || labels.subtitles());
+	const edition = id
+		? projectTranslation.addedTranslationEditions.find((e) => e.name === id)
+		: undefined;
+	const name = id
+		? timeline.translations[id]?.name ||
+			[edition?.language, edition?.author || edition?.title].filter(Boolean).join(' · ') ||
+			labels.translations()
+		: source.name ||
+			(project.kind === 'speech' ? labels.touchTimeline.source() : labels.touchTimeline.quran());
 	return labels.touchTimeline.unlock() + ' · ' + name;
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 	import { flushSync } from 'svelte';
 	import { isTimedSubtitle, SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
@@ -63,6 +64,7 @@
 	/** @param {Junction} edge Frontière. @param {string} id Calque. @param {boolean} split Séparer.
 	 * @returns {void} Applique la commande dans la session propriétaire. */
 	function change(edge: Junction, id: string, split: boolean): void {
+		if (id === '*' && notifySubtitleLock(globalState.currentProject!)) return;
 		if (split) track.splitVisualMergeBetween(edge.left, edge.right, id);
 		else track.applyVisualMerge([edge.left, edge.right], id);
 		globalState.updateVideoPreviewUI();
@@ -142,6 +144,7 @@
 			<Item
 				onclick={() => {
 					if (
+						!notifySubtitleLock(globalState.currentProject!) &&
 						track instanceof SpeechTrack &&
 						current?.left instanceof SpeechClip &&
 						current.right instanceof SpeechClip

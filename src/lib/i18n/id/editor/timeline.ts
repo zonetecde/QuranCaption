@@ -61,6 +61,7 @@ export default {
 		quran: "Al-Qur'an",
 		rename: 'Ganti nama trek',
 		lock: 'Kunci trek',
+		inheritedLock: 'Kunci turunan',
 		unlock: 'Buka kunci trek',
 		hide: 'Sembunyikan trek',
 		show: 'Tampilkan trek',

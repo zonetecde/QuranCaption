@@ -1,7 +1,7 @@
 import { bindAnalyzedSubtitles } from '$lib/editor/subtitles/subtitleBindings';
 import type { CustomTextTrack } from './tracks/CustomTextTrack.svelte';
 import type { SpeechTrack } from './tracks/SpeechTrack.svelte';
-import { subtitleTrack, selectTrack, validateTracks } from '$lib/core/tracks';
+import { lockedTranslation, subtitleTrack, selectTrack, validateTracks } from '$lib/core/tracks';
 import type { Asset } from '../media/Asset.svelte';
 import { AssetClip, type Clip } from './clips/Clip.svelte';
 import { Duration } from './Duration';
@@ -105,7 +105,7 @@ export class Timeline extends SerializableBase {
 
 	/** @returns {boolean} Une modification de la source toucherait une traduction verrouillée. */
 	hasLockedTranslation(): boolean {
-		return Object.values(this.translations).some((track) => track.locked);
+		return lockedTranslation(this.translations) !== undefined;
 	}
 
 	/** @returns {SubtitleTrack | SpeechTrack} Piste source des deux éditeurs. */

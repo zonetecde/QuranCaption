@@ -1,6 +1,5 @@
 import { untrack } from 'svelte';
 import type { Project } from '$lib/classes/project/Project';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { VerseTranslation, SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
 import type { Edition } from '$lib/classes/translations/Edition';
@@ -49,16 +48,7 @@ export function navigation(project: Project) {
 		: ['to review', 'ai error', 'error'];
 	const aiStatuses = ['ai trimmed', 'ai error', 'error'];
 	const partialStatuses = ['to review', 'ai error', 'error', 'reviewed', 'automatically trimmed'];
-	const rows = $derived(
-		translationRows(
-			track.clips.filter(
-				(c): c is Passage =>
-					c instanceof SubtitleClip ||
-					c instanceof PredefinedSubtitleClip ||
-					c instanceof SpeechClip
-			)
-		)
-	);
+	const rows = $derived(translationRows(track.clips));
 	const visible = $derived(
 		catalog.addedTranslationEditions.filter((e) => e.showInTranslationsEditor)
 	);

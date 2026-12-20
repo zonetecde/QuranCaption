@@ -43,7 +43,7 @@
 	const timeline = project.projectEditorState.timeline;
 	const keys = $derived(globalState.settings?.shortcuts);
 	const clip = $derived(getActiveManualWordByWordClip());
-	const locked = $derived(project.content.timeline.getSubtitleTrack().locked);
+	const locked = $derived(project.content.timeline.getSubtitleTrack().isLocked());
 	const duration = $derived(clip ? getSubtitleClipDurationSeconds(clip) : 0);
 	const relative = $derived(
 		clip ? Math.min(duration, Math.max(0, (timeline.cursorPosition - clip.startTime) / 1000)) : 0

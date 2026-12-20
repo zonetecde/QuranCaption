@@ -1,3 +1,4 @@
+import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 import { applyRecitationSubtitles } from '../tabs/videoEditor/assetsManager/insertMedia';
 import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
@@ -9,6 +10,7 @@ import { timelineStreams } from '$lib/classes/timeline/tracks/AssetTrack.svelte'
 import { pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 import {
 	applyTimelineEdit,
+	selectionTouchesLockedSubtitles,
 	planTimelineDrop,
 	planTimelineMove,
 	planTimelineTrim,
@@ -152,7 +154,7 @@ export function timelinePlacement(
 		if (hold) return hold(down, () => start(down, true));
 		const node = down.target.closest<HTMLElement>('[data-edit-clip]');
 		const edition = node?.dataset.edition;
-		if (edition && (down.pointerType === 'touch' || timeline.translations[edition]?.locked)) return;
+		if (edition && down.pointerType === 'touch') return;
 		if (
 			!bin &&
 			(!node ||
@@ -181,7 +183,7 @@ export function timelinePlacement(
 			if (touch && !handle && (!isTimelineClipSelected(lane, clip.id) || additive)) return;
 			selectTimelineClip(lane, clip.id, down.button === 0 && additive && !handle, true);
 			if (
-				lane.locked ||
+				(lane.locked && lane.type !== TrackType.Subtitle) ||
 				(additive && !handle) ||
 				node?.dataset.editClip === undefined ||
 				node.hasAttribute('data-static')
@@ -197,7 +199,11 @@ export function timelinePlacement(
 		)
 			return;
 		// Le simple clic sur une traduction reste géré par sa piste.
-		if (edition && (!clip || !lane || lane.locked || additive)) return;
+		if (
+			edition &&
+			(!clip || !lane || (lane.locked && lane.type !== TrackType.Subtitle) || additive)
+		)
+			return;
 		const ids =
 			edition && clip && lane && !isTimelineClipSelected(lane, clip.id)
 				? [clip.id]
@@ -370,6 +376,12 @@ export function timelinePlacement(
 						Math.hypot(event.clientX - down.clientX, handle ? 0 : event.clientY - down.clientY) < 6
 					)
 						return;
+					if (clip && selectionTouchesLockedSubtitles(project, ids)) {
+						suppressTimelineClick();
+						clear();
+						notifySubtitleLock(project);
+						return;
+					}
 					active = true;
 					if (bin && asset) {
 						mediaPreview = bin.cloneNode(true) as HTMLElement;

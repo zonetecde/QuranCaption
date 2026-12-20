@@ -27,6 +27,15 @@ export class Track extends SerializableBase {
 	name = $state('');
 	height = $state(0);
 	locked = $state(false);
+
+	/** @returns {boolean} Verrou effectif pour une modification structurelle de la piste. */
+	isLocked(): boolean {
+		return (
+			this.locked ||
+			(this.type === TrackType.Subtitle &&
+				!!projectOf(this)?.content.timeline.hasLockedTranslation())
+		);
+	}
 	hidden = $state(false);
 	collapsed = $state(false);
 	freeSubtitle = $state(false);

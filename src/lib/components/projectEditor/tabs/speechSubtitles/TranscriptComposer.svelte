@@ -19,7 +19,11 @@
 	import StructuredTranscriptEditor from './transcriptComposer/StructuredTranscriptEditor.svelte';
 	import TranscriptBand from './TranscriptBand.svelte';
 	import type { TranscriptBandSelection } from '$lib/services/speech/TranscriptBandService';
-	import { finishSubtitleEdit, markSubtitleStart } from '$lib/services/subtitles/SubtitleActions';
+	import {
+		finishSubtitleEdit,
+		markSubtitleStart,
+		notifySubtitleLock
+	} from '$lib/services/subtitles/SubtitleActions';
 	import { movePlayhead } from '../../timeline/timelineActions';
 	import { deleteTimelineClips } from '$lib/editor/timeline/timelineEdits';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
@@ -114,6 +118,7 @@
 	 * @returns {Promise<void>} Promesse résolue après l'ouverture du mode WBW.
 	 */
 	async function openManualTimestamps(): Promise<void> {
+		if (!globalState.currentProject || notifySubtitleLock(globalState.currentProject)) return;
 		const clip = editedTranscript();
 		if (!(clip instanceof SpeechClip)) return;
 		const parts = submittedParts();
@@ -230,6 +235,7 @@
 	 * @returns {void}
 	 */
 	export function handleEditSubtitleShortcut(): void {
+		if (!globalState.currentProject || notifySubtitleLock(globalState.currentProject)) return;
 		const track = globalState.getSpeechTrack;
 		const time = globalState.getTimelineState.cursorPosition;
 		const clip = track.getCurrentClip(time);
@@ -238,7 +244,6 @@
 			else editorState().editSubtitle = clip;
 			return;
 		}
-		if (track.locked) return;
 		const range = track.getTranscriptGap(time);
 		if (!range) return;
 		if (gap?.start === range.start && gap.end === range.end) {
@@ -275,6 +280,7 @@
 	 * @returns {Promise<void>} Promesse résolue après l'enregistrement.
 	 */
 	async function submitTranscript(keepEditing: boolean = false): Promise<void> {
+		if (!globalState.currentProject || notifySubtitleLock(globalState.currentProject)) return;
 		const clip = editedTranscript();
 		if (keepEditing && !clip) return;
 
@@ -346,6 +352,7 @@
 	 * @returns {void}
 	 */
 	function removeEditedTranscript(): void {
+		if (!globalState.currentProject || notifySubtitleLock(globalState.currentProject)) return;
 		const clip = editedTranscript();
 		const project = globalState.currentProject;
 		if (!clip || !project || !deleteTimelineClips(project, [clip.id], false)) return;

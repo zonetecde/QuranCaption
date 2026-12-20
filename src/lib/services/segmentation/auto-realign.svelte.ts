@@ -48,7 +48,7 @@ export function restoreWordTimings(clip: SubtitleClip): void {
 	const project = projectOf(clip);
 	if (
 		!project ||
-		project.content.timeline.getRecitationTrack().locked ||
+		project.content.timeline.getRecitationTrack().isLocked() ||
 		!canRestoreWordTimings(clip)
 	)
 		return;
@@ -130,7 +130,7 @@ export function handleWordTimingHistory(
 	}
 	const before = beforeEdit.get(project);
 	beforeEdit.delete(project);
-	if (!before || track.locked) return;
+	if (!before || track.isLocked()) return;
 	const changed = track.clips.filter((clip): clip is SubtitleClip => {
 		if (!(clip instanceof SubtitleClip)) return false;
 		const prior = before.get(clip);

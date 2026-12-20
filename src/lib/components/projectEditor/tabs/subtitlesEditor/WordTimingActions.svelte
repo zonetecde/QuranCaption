@@ -135,7 +135,7 @@
 			}
 			if (
 				globalState.currentProject !== doc ||
-				doc.content.timeline.getRecitationTrack().locked ||
+				doc.content.timeline.getRecitationTrack().isLocked() ||
 				!localTargets?.length
 			)
 				return;

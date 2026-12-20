@@ -34,7 +34,7 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 		edge: 'start' | 'end'
 	): ((timeMs: number | null) => Promise<boolean>) | null {
 		const index = this.clips.findIndex((clip) => clip.id === clipId);
-		if (index === -1) return null;
+		if (this.isLocked() || index === -1) return null;
 		const leftIndex = edge === 'start' ? index - 1 : index;
 		const left = this.clips[leftIndex];
 		const right = this.clips[leftIndex + 1];

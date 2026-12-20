@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { tick } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -72,7 +73,7 @@
 	const start = $derived(editor.markedSubtitleStart ?? track.getDefaultSubtitleStart(cursor));
 	const addKey = $derived(shortcutLabel(keys.ADD_SUBTITLE.keys));
 	const canAdd = $derived(
-		!track.locked &&
+		!track.isLocked() &&
 			(edit
 				? changed || flagged || editor.pendingSplitEditNextId != null
 				: track.getSubtitleInsertionStart(cursor, start) !== null)
@@ -80,7 +81,7 @@
 	/** Valide la sélection ou le point de vérification actif. @returns {Promise<void>} Fin de l'édition. */
 	export async function addSubtitle(): Promise<void> {
 		if (welcome) editor.workflowChosen = true;
-		if (track.locked) return;
+		if (track.isLocked()) return;
 		if (flagged && !guided && !changed && edit) {
 			startReview(edit.startTime - 1);
 			await tick();
@@ -184,7 +185,8 @@
 		>
 			<WordsSelector bind:this={words} onConfirm={addSubtitle} {compact} />
 		</div>
-		{#if flagged}<div class="hint">
+		{#if track.isLocked()}<div class="hint warning">{translationLock(project)}</div>
+		{:else if flagged}<div class="hint">
 				<span class="material-icons-outlined">error_outline</span>{edit?.needsCoverageReview
 					? $desk.possibleGap()
 					: edit?.needsReview
@@ -254,7 +256,7 @@
 			{:else}<button
 					class="chip"
 					title={shortcutTitle(labels.MARK_SUBTITLE_START(), keys.MARK_SUBTITLE_START.keys)}
-					disabled={track.locked}
+					disabled={track.isLocked()}
 					onclick={() => markSubtitleStart()}><Icon name="StepBack" />{$desk.start()}</button
 				>{/if}
 			{#if compact}
@@ -372,7 +374,7 @@
 						'',
 						!track.getCurrentClip(cursor)
 					)}
-					{#each ['start', 'end'] as edge}
+					{#each ['start', 'end'] as edge (edge)}
 						{@const action = edge === 'start' ? 'SET_LAST_SUBTITLE_START' : 'SET_LAST_SUBTITLE_END'}
 						{@render actionRow(
 							labels[action](),
@@ -385,7 +387,7 @@
 							'playback-control-button-set-' + edge
 						)}
 					{/each}
-					{#each words?.quickCommands ?? [] as [name, run]}
+					{#each words?.quickCommands ?? [] as [name, run] (name)}
 						{#if name in keys}
 							{@render actionRow(
 								labels[name](),

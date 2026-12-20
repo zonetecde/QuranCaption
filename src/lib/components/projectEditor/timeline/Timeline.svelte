@@ -1,4 +1,6 @@
 <script lang="ts">
+	import toast from 'svelte-5-french-toast';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
@@ -501,7 +503,12 @@
 	 * @returns {Promise<void>} Édition de la traduction d'une formule. */
 	async function openTranslation(lane: Lane, id: number): Promise<void> {
 		select(lane.key);
-		if (!lane.edition || lane.flags.locked || lane.track.locked) return;
+		if (!lane.edition) return;
+		const lock = translationLock(project, [lane.edition.name]);
+		if (lock) {
+			toast.error(lock, { id: 'subtitle-track-lock' });
+			return;
+		}
 		const source = lane.track.getClipById(id);
 		const name = lane.edition.name;
 		if (source instanceof PredefinedSubtitleClip) {
@@ -514,7 +521,13 @@
 				undefined,
 				'multiline'
 			);
-			if (value == null || !valid() || value === translation.text) return;
+			if (value == null || value === translation.text) return;
+			const blocked = translationLock(project, [name]);
+			if (blocked) {
+				toast.error(blocked, { id: 'subtitle-track-lock' });
+				return;
+			}
+			if (!valid()) return;
 			getProjectSession(project).history.track('edit formula translation', () =>
 				translation.setTextAndClearInlineStyles(value)
 			);
@@ -653,7 +666,7 @@
 			timelineState().cursorPosition
 		);
 		if (
-			globalState.getSubtitleTrack.locked ||
+			globalState.getSubtitleTrack.isLocked() ||
 			!(isTimedSubtitle(clipUnderCursor) || clipUnderCursor instanceof PredefinedSubtitleClip)
 		) {
 			return;
@@ -1189,7 +1202,7 @@
 											(draggingText && track.type === TrackType.CustomClip))}
 									class:target={draft?.plan?.targetTrack === track && !lane.edition}
 									class:dim={lane.flags.hidden}
-									class:locked={lane.flags.locked}
+									class:locked={lane.edition ? lane.flags.locked || track.locked : track.isLocked()}
 									onpointerdowncapture={(event) => {
 										if (
 											lane.edition &&
@@ -1222,7 +1235,7 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
-										{#if track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed && !lane.flags.locked && !globalState.shared.wbwEdit.active}
+										{#if track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed && !lane.flags.locked && !track.locked && !globalState.shared.wbwEdit.active}
 											<MergeControls
 												track={timeline.getSubtitleTrack()}
 												target={lane.edition?.name ?? 'arabic'}

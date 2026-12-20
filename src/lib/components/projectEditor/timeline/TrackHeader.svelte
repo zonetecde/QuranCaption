@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { placeLayer } from '$lib/services/styles/OverlayLayerService';
@@ -74,7 +75,24 @@
 				? 'visibility_off'
 				: 'visibility'
 	);
-	const lock = $derived(flags.locked ? $labels.unlock() : $labels.lock());
+	const inherited = $derived(
+		!flags.locked && track.type === TrackType.Subtitle
+			? translationLock(project, lane.edition ? [lane.edition.name] : undefined)
+			: ''
+	);
+	const lock = $derived(
+		inherited
+			? $labels.inheritedLock() + ' · ' + inherited
+			: flags.locked
+				? $labels.unlock()
+				: $labels.lock()
+	);
+
+	/** @returns {void} Indique la dépendance ou bascule uniquement le verrou explicite. */
+	function toggleLock(): void {
+		if (inherited) toast.error(lock, { id: 'subtitle-track-lock' });
+		else change({ locked: !flags.locked });
+	}
 	const fold = $derived(flags.collapsed ? $labels.expand() : $labels.collapse());
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
 	const drag = createTimelineDrag();
@@ -270,13 +288,14 @@
 			<strong class="block truncate" dir="auto">{laneName(lane)}</strong>
 		</div>
 	</button>
-	{#if !compact || flags.locked}
+	{#if !compact || flags.locked || inherited}
 		<button
 			class="material-icons-outlined"
-			class:on={flags.locked}
+			class:on={!!flags.locked || !!inherited}
+			class:inherited={!!inherited}
+			aria-label={lock}
 			title={lock}
-			onclick={() => change({ locked: !flags.locked })}
-			>{flags.locked ? 'lock' : 'lock_open'}</button
+			onclick={toggleLock}>{flags.locked || inherited ? 'lock' : 'lock_open'}</button
 		>
 	{/if}
 	{#if !compact || flags.hidden}
@@ -309,7 +328,7 @@
 			<span class="material-icons-outlined">{icon}</span>{visibility}
 		</div></Item
 	>
-	<Item onclick={() => change({ locked: !flags.locked })}><div class="btn-icon">{lock}</div></Item>
+	<Item onclick={toggleLock}><div class="btn-icon">{lock}</div></Item>
 	<Item onclick={() => change({ collapsed: !flags.collapsed })}
 		><div class="btn-icon">{fold}</div></Item
 	>
@@ -469,6 +488,10 @@
 		inset: 0;
 		width: 100%;
 		font-size: 0 !important;
+	}
+	button.inherited {
+		opacity: 0.55;
+		cursor: help;
 	}
 	.compact button.on {
 		position: absolute;

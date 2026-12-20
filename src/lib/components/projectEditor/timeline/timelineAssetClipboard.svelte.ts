@@ -1,3 +1,4 @@
+import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 import { display } from '$lib/runes/display.svelte';
 import type { TimelineClipboard } from '$lib/editor/timeline/timelineClipboard';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -8,6 +9,7 @@ import type { TrackTransition } from '$lib/core/transitions';
 import { removeTransition } from '$lib/editor/timeline/timelineTransitions';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {
+	selectionTouchesLockedSubtitles,
 	copyTimelineClips,
 	deleteTimelineClips,
 	pasteTimelineClips,
@@ -193,7 +195,10 @@ export function editTimelineAsset(
 	const data = action === 'delete' ? null : copyTimelineClips(project, ids);
 	if (!data && action !== 'delete') return false;
 	if (action !== 'copy') {
-		if (!deleteTimelineClips(project, ids)) return false;
+		if (!deleteTimelineClips(project, ids)) {
+			if (selectionTouchesLockedSubtitles(project, ids)) notifySubtitleLock(project);
+			return false;
+		}
 		timelineAssetSelection.current = null;
 		syncTextLayer(project);
 		globalState.updateVideoPreviewUI();
@@ -218,7 +223,16 @@ export function pasteTimelineAsset(
 		: clipboard && canPasteTimelineAsset()
 			? pasteTimelineClips(project, clipboard.data, time, target)
 			: null;
-	if (!ids?.length) return false;
+	if (!ids?.length) {
+		if (
+			target?.type === TrackType.Subtitle ||
+			(duplicate
+				? selectionTouchesLockedSubtitles(project, selectedClipIds())
+				: clipboard?.data.clips.some(({ track }) => track.type === TrackType.Subtitle))
+		)
+			notifySubtitleLock(project);
+		return false;
+	}
 	const lane = project.content.timeline.tracks.find((t) => t.clips.some((c) => c.id === ids[0]))!;
 	timelineAssetSelection.current = {
 		project,
@@ -261,6 +275,10 @@ export function toggleMediaLink(): void {
 /** @returns {Promise<void>} Coupe groupée au curseur de la session visible. */
 export async function splitSelection(): Promise<void> {
 	const project = globalState.currentProject;
+	if (project && selectionTouchesLockedSubtitles(project, selectedClipIds())) {
+		notifySubtitleLock(project);
+		return;
+	}
 	if (
 		project &&
 		(await splitTimelineClips(

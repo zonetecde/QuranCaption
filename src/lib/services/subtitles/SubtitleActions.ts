@@ -1,3 +1,4 @@
+import { translationLock } from '$lib/editor/translations/translationEdits';
 import type { Project } from '$lib/classes/project/Project';
 import {
 	editorSignal,
@@ -23,6 +24,14 @@ import {
 	moveManualWordByWordSelectedWordStartToCursor
 } from '$lib/services/translations/WbwHelper';
 
+/** @param {Project} project Document concerné.
+ * @returns {boolean} La commande est refusée et la piste à déverrouiller est indiquée. */
+export function notifySubtitleLock(project: Project): boolean {
+	const message = translationLock(project);
+	if (message && typeof window !== 'undefined') toast.error(message, { id: 'subtitle-track-lock' });
+	return !!message;
+}
+
 /**
  * Déplace une borne et son voisin au curseur, ou transfère les mots de part et d'autre.
  * @param {'start'|'end'} edge Borne à modifier.
@@ -33,7 +42,7 @@ export async function setSubtitleBoundary(
 	edge: 'start' | 'end',
 	transferWords = false
 ): Promise<void> {
-	if (!globalState.currentProject) return;
+	if (!globalState.currentProject || notifySubtitleLock(globalState.currentProject)) return;
 	const start = edge === 'start';
 	if (globalState.shared.wbwEdit.active) {
 		if (start) moveManualWordByWordSelectedWordStartToCursor();
@@ -81,7 +90,7 @@ export async function splitSubtitle(
 	const project = globalState.currentProject;
 	if (!project || !(isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip)) return;
 	const track = project.content.timeline.getSubtitleTrack();
-	if (!track.clips.includes(clip)) return;
+	if (!track.clips.includes(clip) || notifySubtitleLock(project)) return;
 	const cursor = project.projectEditorState.timeline.cursorPosition;
 	if (cursor <= clip.startTime || cursor >= clip.endTime) {
 		toast.error(get(LL).editor.cursorMustBeInsideSubtitle());
@@ -99,6 +108,7 @@ export async function splitSubtitle(
 					.splitSubtitle(clip.id, cursor, { forceExactCursor, duplicateText });
 	if (signal?.aborted || globalState.currentProject !== project) return;
 	if (!success) {
+		if (notifySubtitleLock(project)) return;
 		if (cursor - clip.startTime < 100 || clip.endTime - cursor < 100)
 			toast.error(get(LL).editor.clipsTooShort());
 		return;
@@ -124,7 +134,7 @@ export function removeSubtitles(project: Project, target: Clip | 'selection'): v
 	const track = project.content.timeline.getSubtitleTrack();
 	const styles = project.projectEditorState.stylesEditor;
 	const clips = target === 'selection' ? styles.selectedSubtitles : [target];
-	if (!clips.length || track.locked) return;
+	if (!clips.length || notifySubtitleLock(project)) return;
 	const owned = new Set(track.clips);
 	if (clips.some((clip) => !owned.has(clip))) return;
 	const ids = new Set(clips.map((clip) => clip.id));
@@ -175,7 +185,7 @@ export function markSubtitleStart(time?: number): boolean {
 	const track = globalState.getSubtitleTrack;
 	const state = globalState.getSubtitlesEditorState;
 	if (
-		track.locked ||
+		notifySubtitleLock(globalState.currentProject) ||
 		state.editSubtitle ||
 		!Number.isFinite(time) ||
 		time < 0 ||
@@ -197,7 +207,7 @@ export function addSubtitlePreset(preset: PredefinedSubtitleType): boolean {
 	if (project?.kind !== 'recitation') return false;
 	const state = globalState.getSubtitlesEditorState;
 	const track = globalState.getRecitationTrack;
-	if (track.locked) return false;
+	if (notifySubtitleLock(project)) return false;
 	const end = globalState.getTimelineState.cursorPosition;
 	const { history } = getProjectSession(project);
 	const added = history.track('add predefined subtitle', () => {
@@ -239,6 +249,7 @@ export function applySubtitlePreset(
 	clip: SubtitleClip | PredefinedSubtitleClip,
 	preset: Exclude<PredefinedSubtitleType, 'Other'>
 ): void {
+	if (!globalState.currentProject || notifySubtitleLock(globalState.currentProject)) return;
 	ProjectHistoryManager.track('edit subtitle type', () => {
 		globalState.getRecitationTrack.editSubtitleToSpecial(clip, preset);
 		finishSubtitleEdit(clip.id);

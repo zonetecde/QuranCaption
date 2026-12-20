@@ -85,7 +85,7 @@
 		const current = clip;
 		if (saving || !project) return;
 		if (!current || globalState.shared.wbwEdit.active) return save();
-		if (globalState.getRecitationTrack.locked) return;
+		if (globalState.getRecitationTrack.isLocked()) return;
 		saving = true;
 		try {
 			if (changed) {
@@ -109,7 +109,7 @@
 {#if clip && !globalState.shared.wbwEdit.active}
 	<div class="guided-review">
 		<strong class="sr-only">{$LL.editor.segmentsRemaining({ count: pending.length })}</strong>
-		{#each issues as issue}
+		{#each issues as issue (issue)}
 			<button
 				type="button"
 				class="rounded px-2 py-1"
@@ -134,7 +134,7 @@
 		>
 		<button
 			class="btn-accent px-2 py-1 rounded"
-			disabled={saving || globalState.getRecitationTrack.locked}
+			disabled={saving || globalState.getRecitationTrack.isLocked()}
 			onclick={confirm}
 			>{!changed && issues.length > 1
 				? copy.acceptIssue({ issue: labels[selected] })

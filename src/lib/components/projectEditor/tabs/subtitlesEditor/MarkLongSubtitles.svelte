@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -25,6 +26,7 @@
 	 * Marque en rose tous les segments dépassant le seuil courant.
 	 */
 	function handleMarkLongSegments(): void {
+		if (notifySubtitleLock(globalState.currentProject!)) return;
 		const markedCount = markLongSegmentsForReview(
 			globalState.currentProject!,
 			globalState.getSubtitlesEditorState.longSegmentMinWords,
@@ -42,7 +44,8 @@
 	 * Efface tous les marquages roses de segments longs.
 	 */
 	function handleClearLongSegments(): void {
-		clearLongSegmentsReview(globalState.currentProject!);
+		if (!notifySubtitleLock(globalState.currentProject!))
+			clearLongSegmentsReview(globalState.currentProject!);
 	}
 </script>
 

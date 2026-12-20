@@ -85,6 +85,7 @@ export class History {
 	onMutation?: () => void;
 	/** Détermine les racines éditables indépendantes d'un document. */
 	guardInstance?: (instance: object) => MutationGuard | undefined;
+	guardChild?: (parent: object, key: PropertyKey) => MutationGuard | undefined;
 	private readonly guards = new WeakMap<object, GuardScope>();
 
 	/** @returns {number} Compteur monotone des changements, gestes et restaurations compris. */
@@ -197,7 +198,12 @@ export class History {
 	private inheritGuard(target: object, key: PropertyKey, child: unknown): void {
 		const inherited = this.guards.get(target);
 		if (!inherited || !child || typeof child !== 'object') return;
-		const scope = inherited.field === undefined ? { ...inherited, field: key } : inherited;
+		const allows = this.guardChild?.(target, key);
+		const scope = allows
+			? { allows }
+			: inherited.field === undefined
+				? { ...inherited, field: key }
+				: inherited;
 		this.guards.set(child, scope);
 		const observed = this.observed.get(child);
 		if (observed) this.guards.set(observed, scope);

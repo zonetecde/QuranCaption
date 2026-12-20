@@ -150,6 +150,16 @@ Les bornes de récitation sont des champs réactifs directs pour que l’histori
 d’extrait les décale et les intersecte avec les occurrences conservées. Le champ `manuallyEdited`
 permet de distinguer une édition humaine d’une simple validation.
 
+Seul le verrou explicite de chaque piste est enregistré. Une commande structurelle utilise
+`track.isLocked()` pour protéger la source et les timings dès qu’une édition est verrouillée. Une
+commande limitée à une édition utilise `translationLock(project, [edition.name])`. Elle vérifie son
+propre verrou et le verrou explicite de la source, sans propager le verrou des autres langues. Les
+modifications de visibilité restent indépendantes. Les commandes asynchrones revérifient les verrous
+avant de publier leurs résultats.
+
+L’éditeur et les traitements IA regroupent la piste complète avec `translationRows` avant d’exclure
+les formules prédéfinies. Une formule intercalée sépare deux occurrences du même verset.
+
 Les drapeaux de l’éditeur, Fetch et le découpage IA partagent les contrôles de plages de
 `editor/translations/coverage.ts`. Une reprise ou une discontinuité démarre une nouvelle occurrence.
 Les bords non récités et les textes personnalisés ne créent pas de lacunes. Les drapeaux évoluent en

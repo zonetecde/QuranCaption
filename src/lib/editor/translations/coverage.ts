@@ -1,4 +1,8 @@
-import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import {
+	SubtitleClip,
+	PredefinedSubtitleClip,
+	type Clip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { Edition } from '$lib/classes/translations/Edition';
 import {
@@ -21,10 +25,14 @@ export type Row = {
 
 /**
  * Sépare les reprises de lecture et les extraits discontinus avant tout filtrage.
- * @param {Passage[]} clips Sous-titres dans l'ordre de la piste.
+ * @param {Clip[]} clips Sous-titres dans l'ordre de la piste.
  * @returns {Row[]} Contexte stable de chaque passage.
  */
-export function translationRows(clips: Passage[]): Row[] {
+export function translationRows(track: Clip[]): Row[] {
+	const clips = track.filter(
+		(c): c is Passage =>
+			c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip || c instanceof SpeechClip
+	);
 	let group = { size: 0 };
 	let parts: SubtitleClip[] = [];
 	return clips.map((clip, index) => {

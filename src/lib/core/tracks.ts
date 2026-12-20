@@ -20,6 +20,16 @@ export function translationTracks<T>(clips: TranslationSource<T>[], editions: st
 	}));
 }
 
+/** @param {Record<string, { locked?: boolean }>} flags Verrous explicites des éditions.
+ * @param {readonly string[]} [editions] Éditions ciblées, toutes pour une modification de la source.
+ * @returns {string | undefined} Première édition verrouillée. */
+export function lockedTranslation(
+	flags: Record<string, { locked?: boolean }>,
+	editions: readonly string[] = Object.keys(flags)
+): string | undefined {
+	return editions.find((id) => flags[id]?.locked);
+}
+
 type SelectableTrack = Exclude<TrackType, 'Subtitle'>;
 
 /**

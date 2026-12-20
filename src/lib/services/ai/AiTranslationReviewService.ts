@@ -9,10 +9,7 @@ import {
 	getTranslationTrimUnits,
 	type VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
-import {
-	getProjectSubtitleClips,
-	editTranslations
-} from '$lib/editor/translations/translationEdits';
+import { editTranslations } from '$lib/editor/translations/translationEdits';
 import type { AdvancedTrimUsage } from './AdvancedAITrimming';
 
 export type AiTranslationReviewReason =
@@ -121,7 +118,8 @@ function buildIndexedTranslation(text: string): string {
 export function buildAiTranslationReviewCandidates(
 	project: Project
 ): AiTranslationReviewVerseCandidate[] {
-	const occurrences = translationRows(getProjectSubtitleClips(project)).filter(
+	if (project.kind !== 'recitation') return [];
+	const occurrences = translationRows(project.content.timeline.getRecitationTrack().clips).filter(
 		(row) => row.part === 1
 	);
 	const projectTranslation = project.content.projectTranslation;

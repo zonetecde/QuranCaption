@@ -61,6 +61,7 @@ export default {
 		quran: 'Quran',
 		rename: 'Rename track',
 		lock: 'Lock track',
+		inheritedLock: 'Inherited lock',
 		unlock: 'Unlock track',
 		hide: 'Hide track',
 		show: 'Show track',

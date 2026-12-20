@@ -73,10 +73,21 @@ export function layerFlags(
 	id: string
 ): Flags & { inheritedLock?: boolean } {
 	const { timeline } = content;
-	if (id === 'arabic') return timeline.tracks.find((t) => t.type === TrackType.Subtitle) ?? {};
+	const source = timeline.tracks.find((t) => t.type === TrackType.Subtitle);
+	if (id === 'arabic') {
+		if (source && !source.locked && timeline.hasLockedTranslation())
+			return { hidden: source.hidden, locked: true, inheritedLock: true };
+		return source ?? {};
+	}
 	if (id.startsWith('track:'))
 		return timeline.tracks.find((t) => t.id === Number(id.slice(6))) ?? {};
 	const flags = timeline.translations[id] ?? content.layerFlags[id] ?? {};
+	if (
+		source?.locked &&
+		!flags.locked &&
+		content.projectTranslation.addedTranslationEditions.some((e) => e.name === id)
+	)
+		return { ...flags, locked: true, inheritedLock: true };
 	// Les éléments globaux temporisés partagent la première piste de décoration.
 	const timed = id === 'surah-name' || id === 'reciter-name' || id === 'ayah-container';
 	if (
@@ -109,7 +120,8 @@ export function toggleLayer(content: ProjectContent, id: string, key: keyof Flag
 	const flags = layerFlags(content, id);
 	if (key === 'locked' && flags.inheritedLock) return;
 	editDocument(content, 'toggle layer ' + key, () => {
-		if (id === 'arabic' || id.startsWith('track:')) flags[key] = !flags[key];
+		if (id === 'arabic') content.timeline.getSubtitleTrack()[key] = !flags[key];
+		else if (id.startsWith('track:')) flags[key] = !flags[key];
 		else {
 			const store = content.projectTranslation.addedTranslationEditions.some((e) => e.name === id)
 				? content.timeline.translations

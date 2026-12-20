@@ -95,13 +95,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 	addTranscript(text: string | readonly SpeechPart[], end: number, start?: number): boolean {
 		const parts = typeof text === 'string' ? [textPart(text.trim())] : this.prepareParts(text);
 		const project = this.owningProject();
-		if (
-			!project ||
-			this.locked ||
-			project.content.timeline.hasLockedTranslation() ||
-			!speechText(parts).trim()
-		)
-			return false;
+		if (!project || this.isLocked() || !speechText(parts).trim()) return false;
 		const from = start ?? this.getDefaultSubtitleStart(end);
 		if (
 			!Number.isFinite(end) ||
@@ -126,13 +120,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 	/** @param {SpeechClip} clip Segment ciblé. @param {string | readonly SpeechPart[]} text Texte simple ou portions identifiées. @returns {boolean} Mise à jour réussie. */
 	editTranscript(clip: SpeechClip, text: string | readonly SpeechPart[]): boolean {
 		const project = this.owningProject();
-		if (
-			!project ||
-			this.locked ||
-			project.content.timeline.hasLockedTranslation() ||
-			!this.clips.includes(clip)
-		)
-			return false;
+		if (!project || this.isLocked() || !this.clips.includes(clip)) return false;
 		// Une chaîne littérale ne peut remplacer les portions d'un montage structuré.
 		if (typeof text === 'string' && (clip.parts.length !== 1 || clip.parts[0].type !== 'text'))
 			return false;
@@ -247,13 +235,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		const project = this.owningProject();
 		const index = this.clips.findIndex((clip) => clip.id === clipId);
 		const clip = this.clips[index];
-		if (
-			!project ||
-			this.locked ||
-			project.content.timeline.hasLockedTranslation() ||
-			!(clip instanceof SpeechClip)
-		)
-			return false;
+		if (!project || this.isLocked() || !(clip instanceof SpeechClip)) return false;
 		const { history } = getProjectSession(project);
 		const valid = projectTask(project);
 		if (!Number.isFinite(cursor)) return false;
@@ -276,6 +258,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		// Une référence non résolue ne doit jamais être remplacée par une simple suite de mots.
 		if (
 			(metadata && last !== null && !parts) ||
+			this.isLocked() ||
 			!valid() ||
 			this.owningProject() !== project ||
 			this.clips[index] !== clip
@@ -335,7 +318,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		edge: 'start' | 'end'
 	): ((timeMs: number | null) => Promise<boolean>) | null {
 		const project = this.owningProject();
-		if (!project) return null;
+		if (!project || this.isLocked()) return null;
 		const { history } = getProjectSession(project);
 		const dragging = history.inTransaction;
 		const index = this.clips.findIndex((clip) => clip.id === clipId);
@@ -385,7 +368,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		 */
 		return async (timeMs: number | null): Promise<boolean> => {
 			const currentRevision = ++revision;
-			if (!valid()) return false;
+			if (this.isLocked() || !valid()) return false;
 			if (timeMs === null || !Number.isFinite(timeMs)) return false;
 			const target = timeMs;
 			const candidate = candidates.reduce((best, item) =>
@@ -426,6 +409,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 				else absoluteWords[1].unshift(...transferred);
 			}
 			if (
+				this.isLocked() ||
 				!valid() ||
 				project !== this.owningProject() ||
 				currentRevision !== revision ||
@@ -483,7 +467,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 	 */
 	mergeSubtitlesPermanently(selection: SpeechClip[]): boolean {
 		const project = this.owningProject();
-		if (!project || this.locked || project.content.timeline.hasLockedTranslation()) return false;
+		if (!project || this.isLocked()) return false;
 		const selected = this.getVisualMergeSelection(selection);
 		if (!selected || new Set(selected.clips.map((clip) => clip.audioClipId)).size > 1) return false;
 

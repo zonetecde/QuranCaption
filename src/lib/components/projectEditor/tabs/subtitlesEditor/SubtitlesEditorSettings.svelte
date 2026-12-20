@@ -53,7 +53,7 @@
 	let more = $state(false);
 	const missing = $derived(getSubtitleClipsWithoutWbwTimestamps(project).length);
 	const timed = $derived(track.hasWordByWordTimestamps());
-	const canSplit = $derived(!track.locked && timed);
+	const canSplit = $derived(!track.isLocked() && timed);
 	$effect(() => {
 		void clip;
 		more = false;
@@ -62,7 +62,7 @@
 	function resize(edge: 'start' | 'end', time: number): void {
 		if (
 			clip &&
-			!track.locked &&
+			!track.isLocked() &&
 			Number.isFinite(time) &&
 			time >= 0 &&
 			track.resizeBoundary(clip, edge, time, 'cursor')
@@ -80,7 +80,7 @@
 	/** @returns {void} Épingle un passage sans modifier ses alertes. */
 	function mark(): void {
 		const current = clip;
-		if (current && !track.locked)
+		if (current && !track.isLocked())
 			getProjectSession(project).history.track('bookmark subtitle', () => {
 				current.bookmarked = !current.bookmarked;
 			});
@@ -127,7 +127,7 @@
 					>
 					{#if editor.tool === 'wbw'}
 						<strong>{$desk.wbw()}</strong>
-						<WordTimingActions disabled={track.locked} />
+						<WordTimingActions disabled={track.isLocked()} />
 					{:else if editor.tool === 'length'}
 						<MarkLongSubtitles />
 					{:else}
@@ -157,7 +157,7 @@
 						$desk.byLength(),
 						$desk.lengthHint(),
 						() => (editor.tool = 'length'),
-						track.locked || !globalState.getSubtitleClips.length
+						track.isLocked() || !globalState.getSubtitleClips.length
 					)}
 					{@render action(
 						'Clock',
@@ -203,7 +203,7 @@
 							aria-pressed={clip.bookmarked}
 							title={$desk.mark()}
 							onclick={mark}
-							disabled={track.locked}><span class="material-icons-outlined">flag</span></button
+							disabled={track.isLocked()}><span class="material-icons-outlined">flag</span></button
 						>
 						<button aria-label={$LL.common.actions()} onclick={() => (more = !more)}
 							><Icon name="Ellipsis" /></button
@@ -212,7 +212,7 @@
 					{#if more}
 						<button
 							class="chip"
-							disabled={track.locked || cursor <= clip.startTime || cursor >= clip.endTime}
+							disabled={track.isLocked() || cursor <= clip.startTime || cursor >= clip.endTime}
 							onclick={() => {
 								if (clip)
 									void splitSubtitle(clip, {
@@ -224,7 +224,7 @@
 						>
 						<button
 							class="chip"
-							disabled={track.locked}
+							disabled={track.isLocked()}
 							onclick={() => {
 								if (clip) removeSubtitles(project, clip);
 								onDone();
@@ -270,12 +270,12 @@
 						>
 					</div>
 					<div class="row">
-						{#each ['start', 'end'] as side}
+						{#each ['start', 'end'] as side (side)}
 							{@const edge = side === 'start' ? 'start' : 'end'}
 							<div class="field">
 								<label
 									>{edge === 'start' ? $desk.from() : $desk.to()}<input
-										disabled={track.locked}
+										disabled={track.isLocked()}
 										dir="ltr"
 										value={clock(edge === 'start' ? clip.startTime : clip.endTime)}
 										onchange={(e) => commit(e.currentTarget, edge)}
@@ -286,7 +286,7 @@
 								>
 								<button
 									class="chip"
-									disabled={track.locked ||
+									disabled={track.isLocked() ||
 										(edge === 'start' ? cursor >= clip.endTime : cursor <= clip.startTime)}
 									onclick={() => resize(edge, cursor)}
 									><Icon name={edge === 'start' ? 'StepBack' : 'StepForward'} size={15} />{edge ===
@@ -311,13 +311,13 @@
 						</div>
 						{#if clip instanceof SubtitleClip}<button
 								class="chip"
-								disabled={track.locked}
+								disabled={track.isLocked()}
 								onclick={async () => {
 									if (clip instanceof SubtitleClip) await openManualWordByWordEdit(clip);
 									if (globalState.shared.wbwEdit.active) onDone();
 								}}><Icon name="AudioLines" />{$desk.editWords()}</button
 							>{/if}
-						<WordTimingActions {clip} disabled={track.locked} />
+						<WordTimingActions {clip} disabled={track.isLocked()} />
 					</section>
 				{/if}
 				{#if pending.length && globalState.shared.guidedReviewId !== null}

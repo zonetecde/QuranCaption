@@ -346,6 +346,10 @@ type RootTranslation = {
 			 */
 			lock: string;
 			/**
+			 * I​n​h​e​r​i​t​e​d​ ​l​o​c​k
+			 */
+			inheritedLock: string;
+			/**
 			 * U​n​l​o​c​k​ ​t​r​a​c​k
 			 */
 			unlock: string;
@@ -15928,6 +15932,10 @@ export type TranslationFunctions = {
 			 * Lock track
 			 */
 			lock: () => LocalizedString;
+			/**
+			 * Inherited lock
+			 */
+			inheritedLock: () => LocalizedString;
 			/**
 			 * Unlock track
 			 */

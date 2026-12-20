@@ -157,7 +157,7 @@
 					{#if ayah && family === 11}
 						<WordTimingActions
 							inline
-							disabled={scope.project.content.timeline.getRecitationTrack().locked}
+							disabled={scope.project.content.timeline.getRecitationTrack().isLocked()}
 						/>
 					{:else if ayah}<MarkMissingWbwTimestamps />{:else}<button
 							type="button"

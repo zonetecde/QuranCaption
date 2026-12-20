@@ -66,7 +66,7 @@
 	async function generateWbwTimestampsFromContextMenu(): Promise<void> {
 		const target = clip;
 		const project = globalState.currentProject;
-		if (!project || track.locked || !canRequestWordTimings(project, target)) return;
+		if (!project || track.isLocked() || !canRequestWordTimings(project, target)) return;
 		await tick();
 		await requestWordTimings(project, target);
 	}
@@ -132,7 +132,7 @@
 {/if}
 {#if clip.type === 'Subtitle'}
 	<Item
-		disabled={track.locked}
+		disabled={track.isLocked()}
 		submenuLabel={$LL.editor.splitSubtitleContext()}
 		onclick={() => handleSplitSubtitle('words', clip)}
 	>
@@ -182,7 +182,7 @@
 {#if !openTranslation && canComputeTimings}
 	<hr />
 	<Item
-		disabled={track.locked || timingRequests.has(clip as SubtitleClip | PredefinedSubtitleClip)}
+		disabled={track.isLocked() || timingRequests.has(clip as SubtitleClip | PredefinedSubtitleClip)}
 		shortcut={keys?.REFETCH_WBW_TIMESTAMPS?.keys}
 		onclick={generateWbwTimestampsFromContextMenu}
 		><div class="btn-icon">

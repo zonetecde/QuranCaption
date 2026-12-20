@@ -408,7 +408,7 @@
 			const editor = subtitlesEditorState();
 			const end = project.projectEditorState.timeline.cursorPosition;
 			const start = editor.markedSubtitleStart;
-			if (subtitleTrack.locked) return;
+			if (subtitleTrack.isLocked()) return;
 			if (subtitleTrack.getSubtitleInsertionStart(end, start ?? undefined) === null) {
 				toast.error(get(LL).editor.endTimeMustBeGreater());
 				return;

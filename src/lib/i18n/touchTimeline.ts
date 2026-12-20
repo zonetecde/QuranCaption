@@ -12,6 +12,7 @@ export const workspaceMedia = derived(
 export type TimelineLabels = TranslationFunctions['editor']['touchTimeline'];
 
 type TouchHelp = Record<
+	| 'inheritedLock'
 	| 'holdHint'
 	| 'multipleHelp'
 	| 'previewSnapHelp'

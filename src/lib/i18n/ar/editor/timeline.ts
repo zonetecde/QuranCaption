@@ -60,6 +60,7 @@ export default {
 		quran: 'القرآن',
 		rename: 'إعادة تسمية المسار',
 		lock: 'قفل المسار',
+		inheritedLock: 'قفل موروث',
 		unlock: 'إلغاء قفل المسار',
 		hide: 'إخفاء المسار',
 		show: 'إظهار المسار',

@@ -204,6 +204,17 @@ function selectedClips(
 	return [...selected.values()];
 }
 
+/** @param {Project} project Document de la sélection.
+ * @param {readonly number[]} ids Clips demandés, avant extension aux médias liés.
+ * @returns {boolean} La sélection touche la structure verrouillée des sous-titres. */
+export function selectionTouchesLockedSubtitles(project: Project, ids: readonly number[]): boolean {
+	const source = project.content.timeline.getSubtitleTrack();
+	return (
+		source.isLocked() &&
+		selectedClips(timelineEdit(project), ids, true).some(({ track }) => track === source)
+	);
+}
+
 /** @param {Project} project Document cible. @param {LocatedClip[]} entries Sélection et dépendances.
  * @returns {boolean} Une commande groupée doit pouvoir modifier toute la sélection. */
 function canEditClips(project: Project, entries: LocatedClip[]): boolean {
@@ -506,7 +517,7 @@ function applyAudioCuts(edit: Edit): boolean {
 			!edit.replacements.has(id)
 		)
 			continue;
-		if (entry.track.locked) return false;
+		if (entry.track.isLocked()) return false;
 		edit.replacements.set(id, fragments);
 	}
 	return true;
@@ -557,7 +568,7 @@ function cleanMediaLinks(edit: Edit): boolean {
 	for (const group of groups.values()) {
 		if (group.length !== 1) continue;
 		const candidate = group[0];
-		if (candidate.track.locked) return false;
+		if (candidate.track.isLocked()) return false;
 		candidate.linkId = null;
 		if (!edit.replacements.has(candidate.clip.id)) edit.replacements.set(candidate.clip.id, group);
 	}
@@ -899,7 +910,12 @@ function commitPlan(
 	label = 'edit timeline',
 	pastedTransitions: readonly TrackTransition[] = []
 ): boolean {
-	if (plan.project !== project || !plan.current()) return false;
+	if (
+		plan.project !== project ||
+		!plan.current() ||
+		[...plan.clips.keys()].some((track) => track.isLocked())
+	)
+		return false;
 	const { history } = getProjectSession(project);
 	const { timeline, videoStyle } = project.content;
 	const placements = [...plan.clips.values()].flat();
@@ -1145,7 +1161,7 @@ export async function splitTimelineClips(
 	for (const entry of entries) {
 		const { clip, track, startTime, effectiveEnd } = entry;
 		if (clip.audioClipId != null && affected.has(clip.audioClipId)) continue;
-		if (track.locked || at - startTime < MINIMUM_CLIP_MS || effectiveEnd - at < MINIMUM_CLIP_MS)
+		if (track.isLocked() || at - startTime < MINIMUM_CLIP_MS || effectiveEnd - at < MINIMUM_CLIP_MS)
 			return false;
 		const left = slice(entry, { startTime, endTime: at }, clip.id);
 		const right = slice(entry, { startTime: at, endTime: effectiveEnd }, Utilities.randomId());
@@ -1473,7 +1489,7 @@ export function unlinkTimelineClips(project: Project, ids: readonly number[]): b
  */
 function bindingTarget(edit: Edit, ids: readonly number[]): { id: number; clips: Clip[] } | null {
 	const entries = selectedClips(edit, ids, false, false);
-	if (entries.some(({ track }) => track.locked)) return null;
+	if (entries.some(({ track }) => track.isLocked())) return null;
 	const audios = entries.filter(
 		({ track, clip }) => track.type === TrackType.Audio && clip instanceof AssetClip
 	);

@@ -1,3 +1,4 @@
+import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { projectTask } from '../providers/projectTask';
 import { join } from '@tauri-apps/api/path';
 import { exists } from '@tauri-apps/plugin-fs';
@@ -105,12 +106,12 @@ export async function prependRecitationIntro(
 	) {
 		throw new Error(copy.invalidSettings());
 	}
+	assertTranslationsUnlocked(project);
 	const valid = projectTask(project);
 	const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (
 		audioTrack.locked ||
-		subtitleTrack.locked ||
 		project.content.timeline.tracks.some((track) => track.locked && track.clips.length)
 	)
 		throw new Error(copy.projectChanged());
@@ -135,6 +136,7 @@ export async function prependRecitationIntro(
 			throw new Error(copy.downloadError());
 		prepared.push({ asset, formula });
 	}
+	assertTranslationsUnlocked(project);
 	if (!valid()) throw new Error(copy.projectChanged());
 	let startTime = paddingStartMs;
 	const intro = prepared.map(({ asset, formula }) => {

@@ -112,7 +112,7 @@
 	const cursor = $derived(globalState.getTimelineState.cursorPosition);
 	const current = $derived(subtitles.getCurrentClip(cursor));
 	const canTransfer = $derived(
-		!subtitles.locked && subtitles.clips.some((_, i) => transferable(i))
+		!subtitles.isLocked() && subtitles.clips.some((_, i) => transferable(i))
 	);
 
 	/** @param {number} index Position du segment de gauche.
@@ -137,7 +137,7 @@
 	/** @param {boolean} start Début du segment plutôt que fin.
 	 * @returns {boolean} La borne peut être déplacée au curseur. */
 	function canSetBoundary(start: boolean): boolean {
-		if (subtitles.locked) return false;
+		if (subtitles.isLocked()) return false;
 		if (globalState.shared.wbwEdit.active) return true;
 		if (tools.transferWords) {
 			if (
@@ -193,7 +193,7 @@
 				const selection = globalState.selectedStyleSubtitles;
 				const clip = selection.length === 1 ? selection[0] : current;
 				return (
-					!subtitles.locked &&
+					!subtitles.isLocked() &&
 					(isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip) &&
 					subtitles.clips.includes(clip) &&
 					canSplit(clip, cursor)
@@ -203,12 +203,12 @@
 				return !subtitles.locked && !!actions.quickMergeTarget(tracks);
 			case 'REFETCH_WBW_TIMESTAMPS':
 				return (
-					!subtitles.locked &&
+					!subtitles.isLocked() &&
 					canRequestWordTimings(project, current) &&
 					!timingRequests.has(current)
 				);
 			case 'REMOVE_SUBTITLE_AT_CURSOR':
-				return !subtitles.locked && !!current;
+				return !subtitles.isLocked() && !!current;
 			case 'CUT':
 			case 'DELETE_SELECTION':
 				return !!selectionRange;
@@ -564,7 +564,7 @@
 				{/each}
 				{#if style && globalState.selectedStyleSubtitles.length}
 					<button
-						disabled={subtitles.locked}
+						disabled={subtitles.isLocked()}
 						class="min-h-12 rounded-lg px-2 py-2 leading-snug"
 						onclick={() => {
 							open = false;

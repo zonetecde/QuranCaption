@@ -1,3 +1,5 @@
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { deleteTimelineClips } from '$lib/editor/timeline/timelineEdits';
 import {
 	textPart,
 	citationPart,
@@ -44,6 +46,25 @@ describe('SpeechTrack', () => {
 		vi.spyOn(globalState, 'updateVideoPreviewUI').mockImplementation(() => undefined);
 		ProjectHistoryManager.resetForCurrentProject();
 	});
+	it('protects speech timings and linked audio under an edition lock', async () => {
+		const timeline = project.content.timeline;
+		const audio = timeline.getMediaTrack(TrackType.Audio);
+		const sound = new AssetClip(0, 4000, 7);
+		const clip = new SpeechClip(0, 2000, [textPart('a b c')]);
+		clip.audioClipId = sound.id;
+		track.clips.push(clip);
+		audio.clips.push(sound);
+		timeline.translations.en = { locked: true };
+		expect(track.editTranscript(clip, 'changed')).toBe(false);
+		expect(track.addTranscript('another', 3000, 2100)).toBe(false);
+		expect(await track.splitSubtitle(clip.id, 1000, { forceExactCursor: true })).toBe(false);
+		expect(deleteTimelineClips(project, [sound.id])).toBe(false);
+		expect(audio.clips).toHaveLength(1);
+		expect(track.clips).toHaveLength(1);
+		timeline.translations.en.locked = false;
+		expect(track.editTranscript(clip, 'changed')).toBe(true);
+	});
+
 	afterEach(() => {
 		globalState.currentProject = null;
 		vi.restoreAllMocks();

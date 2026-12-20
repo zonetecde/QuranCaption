@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 	import { fade } from 'svelte/transition';
 	import {
 		isSubtitleLayer,
@@ -213,7 +214,7 @@
 	 * @returns {void}
 	 */
 	function resize(event: PointerEvent, edge: 'start' | 'end'): void {
-		if (locked) return;
+		if (notifySubtitleLock(globalState.currentProject!)) return;
 		const left = edge === 'start';
 		const origin = left ? clip.startTime : clip.endTime;
 		let transfer: ReturnType<SubtitleTrack['createWordBoundaryResize']> = null;
@@ -278,7 +279,10 @@
 	function showMenu(e: MouseEvent): void {
 		e.preventDefault();
 		e.stopPropagation();
-		if (locked) return;
+		if (locked || (!edition && track.isLocked())) {
+			notifySubtitleLock(globalState.currentProject!);
+			return;
+		}
 		selectTimelineClip(track, clip.id, false, true);
 		if (edition) textSelection(globalState.currentProject!).layer = edition;
 		// Évite de monter tous les menus invisibles à chaque défilement.
@@ -303,7 +307,6 @@
 	function handleClipClick(event: MouseEvent) {
 		if (event instanceof PointerEvent && event.pointerType === 'touch')
 			selectTimelineClip(track, clip.id, !!tools?.multiple);
-		if (track.locked) return;
 		if (globalState.getTimelineState.wasCursorDragged) {
 			globalState.getTimelineState.wasCursorDragged = false;
 			return;
@@ -311,6 +314,7 @@
 
 		const currentTab = globalState.currentProject!.projectEditorState.currentTab;
 		if (currentTab === ProjectEditorTabs.SubtitlesEditor) {
+			if (notifySubtitleLock(globalState.currentProject!)) return;
 			editSubtitle();
 		} else {
 			clipClicked(event);
@@ -346,7 +350,7 @@
 {/snippet}
 
 {#snippet grips()}
-	{#each edges as edge}
+	{#each edges as edge (edge)}
 		<span
 			class="timeline-grip touch-none h-full w-1 absolute top-0 bottom-0 z-10"
 			class:left-0={edge === 'start'}
@@ -410,7 +414,7 @@
 				>link</span
 			>{/if}
 		{#if !isResizing}
-			{#if !locked && clip instanceof SubtitleClip && canRestoreWordTimings(clip)}
+			{#if !track.isLocked() && clip instanceof SubtitleClip && canRestoreWordTimings(clip)}
 				<button
 					type="button"
 					transition:fade={{ duration: 180 }}

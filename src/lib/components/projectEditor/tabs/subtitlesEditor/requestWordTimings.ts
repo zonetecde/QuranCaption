@@ -60,7 +60,7 @@ export async function requestWordTimings(
 	const visible = () =>
 		!session?.aborted &&
 		globalState.currentProject === project &&
-		!track.locked &&
+		!track.isLocked() &&
 		track.clips.includes(clip) &&
 		(active?.() ?? true);
 	/** @returns {boolean} Le remplacement porte toujours sur les mêmes repères. */

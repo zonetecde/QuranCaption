@@ -28,12 +28,27 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 		session.history.guardInstance = (target) => {
 			if (!('clips' in target) || !('locked' in target)) return;
 			return (field) =>
-				!target.locked ||
+				!('isLocked' in target && typeof target.isLocked === 'function'
+					? target.isLocked()
+					: target.locked) ||
 				field === 'locked' ||
 				field === 'hidden' ||
 				field === 'collapsed' ||
 				field === 'name' ||
 				field === 'height';
+		};
+		// Les dictionnaires du clip sont modifiables par édition, indépendamment des autres traductions.
+		session.history.guardChild = (parent, key) => {
+			if (
+				(key !== 'translations' && key !== 'visualMerges' && key !== 'verseNumberStyles') ||
+				!('startTime' in parent)
+			)
+				return;
+			return (edition) => {
+				const timeline = project.content.timeline;
+				const track = timeline.getSubtitleTrack();
+				return !track.locked && !timeline.translations[String(edition)]?.locked;
+			};
 		};
 		owners.set(session.history, project);
 		project.detail = session.document.detail;

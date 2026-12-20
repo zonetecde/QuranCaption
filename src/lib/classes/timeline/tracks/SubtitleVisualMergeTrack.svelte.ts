@@ -42,7 +42,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 * @returns {void}
 	 */
 	override removeClip(id: number): void {
-		if (this.locked) return;
+		if (this.isLocked()) return;
 		const index = this.clips.findIndex((clip) => clip.id === id);
 		if (index < 0) return;
 		editDocument(this, 'remove subtitle clip', () => {
@@ -163,8 +163,8 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 						...(content?.projectTranslation.addedTranslationEditions.map((e) => e.name) ?? [])
 					]
 				: [target];
-		return ids.some((id) =>
-			id === 'arabic' ? this.locked : content?.timeline.translations[id]?.locked
+		return ids.some(
+			(id) => this.locked || (id !== 'arabic' && content?.timeline.translations[id]?.locked)
 		)
 			? []
 			: ids;
@@ -268,7 +268,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	): void {
 		const index = this.clips.indexOf(subtitle);
 		const project = projectOf(this);
-		if (this.locked || index < 0 || project?.kind === 'speech') return;
+		if (this.isLocked() || index < 0 || project?.kind === 'speech') return;
 		if (
 			subtitle instanceof PredefinedSubtitleClip &&
 			subtitle.predefinedSubtitleType === presetChoice
@@ -326,7 +326,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	): boolean {
 		const project = projectOf(this);
 		if (
-			this.locked ||
+			this.isLocked() ||
 			!project ||
 			!project.content.timeline.tracks.includes(this) ||
 			!this.clips.includes(clip)
@@ -424,7 +424,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 * @returns {number | null} Début valide de la plage.
 	 */
 	getSubtitleInsertionStart(endTime: number, requestedStart?: number): number | null {
-		if (this.locked || !Number.isFinite(endTime)) return null;
+		if (this.isLocked() || !Number.isFinite(endTime)) return null;
 		const start = requestedStart ?? this.getDefaultSubtitleStart(endTime);
 		return start >= 0 && start < endTime ? start : null;
 	}
@@ -518,6 +518,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 				| 'cannotShiftBackward'
 		) => void
 	): boolean {
+		if (this.isLocked()) return false;
 		return editDocument(this, 'shift subtitles', () => {
 			if (!Number.isFinite(offsetMs) || !Number.isFinite(fromMs)) {
 				onIssue?.('cannotShiftInvalidTiming');

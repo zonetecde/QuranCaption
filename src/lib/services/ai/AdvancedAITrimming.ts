@@ -13,10 +13,7 @@ import {
 	shiftTranslationAnnotations,
 	type VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
-import {
-	getProjectSubtitleClips,
-	editTranslations
-} from '$lib/editor/translations/translationEdits';
+import { editTranslations } from '$lib/editor/translations/translationEdits';
 
 export type AdvancedTrimModel = string;
 export type AdvancedTrimReasoningEffort = 'none' | 'low' | 'medium' | 'high';
@@ -368,8 +365,8 @@ export function buildAdvancedTrimVerseCandidates(
 	project: Project
 ): AdvancedTrimVerseCandidate[] {
 	const projectTranslation = project.content.projectTranslation;
-	const subtitleClips = getProjectSubtitleClips(project);
-	return translationRows(subtitleClips)
+	if (project.kind !== 'recitation') return [];
+	return translationRows(project.content.timeline.getRecitationTrack().clips)
 		.filter((row) => row.part === 1 && !row.parts[0].isFullVerse)
 		.map(({ index, parts: subtitles, reference: verseKey }) => {
 			const sourceTranslation = projectTranslation.getVerseTranslation(edition, verseKey);

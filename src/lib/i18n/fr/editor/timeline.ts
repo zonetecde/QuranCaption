@@ -63,6 +63,7 @@ export default {
 		quran: 'Coran',
 		rename: 'Renommer la piste',
 		lock: 'Verrouiller la piste',
+		inheritedLock: 'Verrouillage hérité',
 		unlock: 'Déverrouiller la piste',
 		hide: 'Masquer la piste',
 		show: 'Afficher la piste',

@@ -1122,11 +1122,12 @@ it('keeps media and subtitle labels and untouched clip elements during an overwr
 	document.dispatchEvent(new PointerEvent('pointermove', { ...down, clientX: down.clientX + 300 }));
 	await vi.waitFor(() => {
 		const previews = Array.from(container.querySelectorAll('[data-kind=Video] .projected'));
-		expect(previews.map((el) => el.querySelector('span.font-medium')?.textContent)).toEqual([
-			'Interview.mp4',
-			'Moving.mp4',
-			'Interview.mp4'
-		]);
+		const names = ['Interview.mp4', 'Moving.mp4', 'Interview.mp4'];
+		const labels = previews.map((el) => el.querySelector<HTMLElement>('.clip-name')!);
+		expect(labels.map((label) => label.title)).toEqual(names);
+		expect(
+			labels.map((label) => Array.from(label.children, (part) => part.textContent).join(''))
+		).toEqual(names);
 		const caption = container.querySelector(`.projected [data-subtitle-id="${subtitle.id}"]`);
 		expect(caption?.querySelector('p.arabic')?.textContent?.trim()).toBe(subtitle.text);
 		expect(caption?.textContent).not.toContain('Translation kept on screen');
@@ -1279,8 +1280,26 @@ it('targets one edition of the same language from the source formula in portrait
 		await vi.waitFor(() =>
 			expect(rows[0].querySelector('button[title="Unlock track"]')).toBeTruthy()
 		);
+		const sourceLock = container.querySelector<HTMLButtonElement>(
+			'[data-kind="Subtitle"] button.inherited'
+		)!;
+		expect(sourceLock.title).toContain('English · Author');
+		sourceLock.click();
+		expect(globalState.getSubtitleTrack.locked).toBe(false);
+		expect(rows[1].querySelector('button.inherited')).toBeNull();
+		const sibling = rows[1].querySelector<HTMLButtonElement>('.lane-body button')!;
+		input.mockImplementationOnce(async () => {
+			globalState.getSubtitleTrack.locked = true;
+			return 'Stale';
+		});
+		sibling.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		await vi.waitFor(() => expect(rows[1].querySelector('button.inherited')).toBeTruthy());
+		expect(source.translations['english-one'].text).toBe('english-one translation');
+		expect(rows[0].querySelector('button[title="Unlock track"]')).toBeTruthy();
+		globalState.getSubtitleTrack.locked = false;
+		await vi.waitFor(() => expect(rows[1].querySelector('button.inherited')).toBeNull());
 		button.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch' }));
-		expect(input).toHaveBeenCalledTimes(1);
+		expect(input).toHaveBeenCalledTimes(2);
 	} finally {
 		input.mockRestore();
 	}

@@ -438,6 +438,35 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		'#123456'
 	);
 });
+it('navigates between matching style and animation categories in both directions', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	const { container } = render(ProjectEditor);
+	await tick();
+	const categories = Array.from(
+		container.querySelectorAll<HTMLElement>('.library [data-family]'),
+		(button) => button.dataset.family
+	);
+	expect(categories).toHaveLength(9);
+	for (const category of categories) {
+		const selector = '.library [data-family="' + category + '"]';
+		container.querySelector<HTMLButtonElement>(selector)!.click();
+		await tick();
+		for (const tab of [ProjectEditorTabs.Animations, ProjectEditorTabs.Style]) {
+			container
+				.querySelector<HTMLButtonElement>('.library [data-effect-link="' + category + '"]')!
+				.click();
+			await tick();
+			expect(state.currentTab).toBe(tab);
+			expect(container.querySelector(selector)?.getAttribute('aria-pressed')).toBe('true');
+		}
+	}
+});
+
 it('restores independent library and subtitle tabs per project after navigation and reopening', async () => {
 	await page.viewport(1440, 900);
 	await prepareEditor();

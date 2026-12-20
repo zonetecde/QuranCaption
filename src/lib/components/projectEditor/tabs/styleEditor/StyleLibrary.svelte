@@ -393,8 +393,8 @@
 								</div>
 								<EffectControls {scope} {group} {focus} disabled={chosen.disabled} />
 							{/if}
-							<AnimationQuick {scope} category={group.category} {hover} />
 						{/if}
+						<AnimationQuick {scope} category={group.category} />
 					</section>
 				{/key}
 			{:else if !hits.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}

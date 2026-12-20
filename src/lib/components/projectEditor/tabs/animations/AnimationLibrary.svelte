@@ -30,6 +30,7 @@
 	import { effectPreview, previewCombination } from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels, familyNames } from './animationLabels';
 	import { animationUi as ui, browseAnimation } from './animationUi.svelte';
+	import AnimationQuick from './AnimationQuick.svelte';
 	import AnimationCard from './AnimationCard.svelte';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
 
@@ -301,6 +302,9 @@
 			{/if}
 			{#if display.compact && (family === -1 ? filtered.length : groups.length)}
 				<p class="text-center text-xs text-secondary py-2">{$studio.holdPreview()}</p>
+			{/if}
+			{#if family >= 3 && !query && !ui.favorites && animationGroups[family]}
+				<AnimationQuick {scope} category={animationGroups[family].category} />
 			{/if}
 		</div>
 		{#if family === -1 && chosen}

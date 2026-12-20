@@ -144,11 +144,29 @@ pub(super) fn asset(path: &str) -> Result<Vec<u8>, String> {
     Err(format!("asset: {path}"))
 }
 
-/// Lit exclusivement une entrée de la bibliothèque de polices importées.
+/// Lit les polices de prévisualisation par empreinte sans les installer.
 fn imported(id: &str) -> Result<Vec<u8>, String> {
-    let dir = crate::storage::v4_dir(APP.get().ok_or("app")?)
-        .map_err(err)?
-        .join("imported-fonts");
+    let dir = crate::storage::v4_dir(APP.get().ok_or("app")?).map_err(err)?;
+    if let Some(hash) = id
+        .strip_prefix("0-")
+        .filter(|h| h.len() == 64 && h.bytes().all(|c| c.is_ascii_hexdigit()))
+    {
+        for product in ["quran-caption-v4", "minbar-caption-v4"] {
+            for ext in ["ttf", "otf"] {
+                let path = dir
+                    .join("preset-files")
+                    .join(product)
+                    .join(format!("{hash}.{ext}"));
+                if path
+                    .metadata()
+                    .is_ok_and(|m| m.is_file() && m.len() <= LIMIT as u64)
+                {
+                    return fs::read(path).map_err(err);
+                }
+            }
+        }
+    }
+    let dir = dir.join("imported-fonts");
     let prefix = format!("{id}__");
     for entry in fs::read_dir(dir).map_err(err)?.flatten() {
         if entry.file_name().to_string_lossy().starts_with(&prefix)

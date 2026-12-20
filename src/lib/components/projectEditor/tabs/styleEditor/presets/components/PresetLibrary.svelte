@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -7,13 +7,23 @@
 	import { studioPresets as copy } from '$lib/i18n/studioPresets';
 	import type { Card } from '../types';
 	import type { VideoStyleFileData } from '$lib/classes/styles';
-	import Settings, { type SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
+	import { type SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 	import { presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { loadPopularTags, loadCommunity, download } from '../actions/communityActions';
+	import {
+		cancelListing,
+		loadPopularTags,
+		loadCommunity,
+		download
+	} from '../actions/communityActions';
 	import { openPublishForm, closePublishForm } from '../actions/publishActions';
 	import { buildStyleData, getCustomClipsForUI } from '../actions/presetUtils';
-	import { deletePreset, updatePreset, exportPortable } from '../actions/localActions';
+	import {
+		persistPresets,
+		deletePreset,
+		updatePreset,
+		exportPortable
+	} from '../actions/localActions';
 	import { importStylesFromFile, resetStyles } from '../actions/importActions';
 	import PresetDraft from './PresetDraft.svelte';
 	import PublishForm from './PublishForm.svelte';
@@ -113,12 +123,15 @@
 	}
 	/** @param {SavedVideoStylePreset} item Preset privé. @returns {Promise<void>} Renommage sans écrasement. */
 	async function rename(item: SavedVideoStylePreset) {
+		const previous = globalState.settings!.savedVideoStylePresets;
 		const next = (await ModalManager.inputModal($copy.rename(), item.name, 120))?.trim();
 		if (!next) return;
 		if (local.some((p) => p.id !== item.id && p.name.toLowerCase() === next.toLowerCase()))
 			return void toast.error($copy.duplicate());
-		item.name = next;
-		await Settings.save();
+		await persistPresets(
+			previous,
+			previous.map((p) => (p.id === item.id ? { ...p, name: next } : p))
+		);
 		clear();
 	}
 	/** @returns {void} Ferme uniquement la vue active. */
@@ -144,9 +157,19 @@
 			ui.mine,
 			offline
 		];
+		cancelListing();
+		untrack(() => {
+			if (mode === 'hover') clear();
+		});
 		if (ui.mine || offline) return;
+		ui.nextCursor = null;
+		ui.communityPresets = [];
+		ui.isLoadingCommunity = true;
 		const timer = setTimeout(() => void loadCommunity(), 250);
-		return () => clearTimeout(timer);
+		return () => {
+			clearTimeout(timer);
+			cancelListing();
+		};
 	});
 </script>
 
@@ -202,29 +225,31 @@
 			{#if !ui.mine && (offline || ui.communityError)}
 				<div class="message">
 					{offline ? $copy.offline() : $LL.style.communitySectionError()}<button
-						onclick={() => void loadCommunity()}>{$LL.common.retry()}</button
+						onclick={() => void loadCommunity(!!ui.nextCursor)}>{$LL.common.retry()}</button
 					>
 				</div>
-			{:else if !ui.mine && ui.isLoadingCommunity && !cards.length}<div class="message">
-					{$LL.common.loading()}
-				</div>
-			{:else if !cards.length}<div class="message">
-					{ui.mine
-						? local.length
-							? $LL.style.noLocalPresetsFound()
-							: $LL.style.noLocalPresets()
-						: $LL.style.noCommunityPresets()}
-					{#if !ui.mine && ui.communitySearchQuery}{$LL.style.noCommunityPresetsMessage()}{/if}
-				</div>
-			{:else}
-				<div class="cards">
-					{#each cards as item (item.id)}<PresetCard {item} {choose} {leave} {manage} />{/each}
-				</div>
-				{#if !ui.mine && cards.length % 100 === 0}<button
-						disabled={ui.isLoadingCommunity}
-						onclick={() => loadCommunity(true)}>{$copy.more()}</button
-					>{/if}
 			{/if}
+			{#if cards.length || ui.mine || !(offline || ui.communityError)}
+				{#if !ui.mine && ui.isLoadingCommunity && !cards.length}<div class="message">
+						{$LL.common.loading()}
+					</div>
+				{:else if !cards.length}<div class="message">
+						{ui.mine
+							? local.length
+								? $LL.style.noLocalPresetsFound()
+								: $LL.style.noLocalPresets()
+							: $LL.style.noCommunityPresets()}
+						{#if !ui.mine && ui.communitySearchQuery}{$LL.style.noCommunityPresetsMessage()}{/if}
+					</div>
+				{:else}
+					<div class="cards">
+						{#each cards as item (item.id)}<PresetCard {item} {choose} {leave} {manage} />{/each}
+					</div>
+					{#if !ui.mine && ui.nextCursor && !ui.communityError && !offline}<button
+							disabled={ui.isLoadingCommunity}
+							onclick={() => loadCommunity(true)}>{$copy.more()}</button
+						>{/if}
+				{/if}{/if}
 		</div>
 		{#if ui.autoPreview !== false}<footer>
 				{display.compact ? $copy.hold() : $copy.hover()}
@@ -236,7 +261,9 @@
 					{@const item = menu}
 					<strong>{item.name}</strong>
 					{#if !item.communityPresetId}
-						<button onclick={() => rename(item)}>{$copy.rename()}</button>
+						<button onclick={() => rename(item).catch((e) => toast.error(String(e)))}
+							>{$copy.rename()}</button
+						>
 						<button
 							onclick={() => {
 								openPublishForm(item);
@@ -260,7 +287,7 @@
 					>
 					<button
 						onclick={() => {
-							void deletePreset(item);
+							void deletePreset(item).catch((e) => toast.error(String(e)));
 							clear();
 						}}>{$LL.common.delete()}</button
 					>

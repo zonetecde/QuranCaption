@@ -46,7 +46,7 @@ export type CommunityPresetListParams = {
 	orientation?: CommunityPresetOrientation | 'all';
 	sort?: CommunityPresetSort;
 	limit?: number;
-	offset?: number;
+	cursor?: string;
 };
 
 export type PublishCommunityPresetParams = {
@@ -116,12 +116,12 @@ async function assertOk(response: Response): Promise<void> {
  *
  * @param {CommunityPresetListParams} params Query filters and pagination.
  * @param {AbortSignal} [signal] Cancel a superseded search.
- * @returns {Promise<CommunityStylePreset[]>} Matching community presets.
+ * @returns {Promise<object>} Results and the cursor for the next page, if any.
  */
 export async function listCommunityPresets(
 	params: CommunityPresetListParams = {},
 	signal?: AbortSignal
-): Promise<CommunityStylePreset[]> {
+): Promise<{ items: CommunityStylePreset[]; nextCursor: string | null }> {
 	const url = buildCommunityUrl('/presets');
 	if (params.search?.trim()) url.searchParams.set('search', params.search.trim());
 	if (params.tag?.trim()) url.searchParams.set('tag', params.tag.trim());
@@ -130,17 +130,22 @@ export async function listCommunityPresets(
 	}
 	if (params.sort) url.searchParams.set('sort', params.sort);
 	url.searchParams.set('limit', String(params.limit ?? 100));
-	url.searchParams.set('offset', String(params.offset ?? 0));
+	if (params.cursor) url.searchParams.set('cursor', params.cursor);
 
 	const response = await fetch(url, { signal });
 	await assertOk(response);
-	const data = (await response.json()) as { presets?: CommunityStylePreset[] };
-	return Array.isArray(data.presets)
-		? data.presets.map((preset) => ({
-				...preset,
-				previewUrl: url.origin + url.pathname + '/' + encodeURIComponent(preset.id) + '/preview'
-			}))
-		: [];
+	const data = (await response.json()) as {
+		presets: CommunityStylePreset[];
+		nextCursor: string | null;
+	};
+	if (!Array.isArray(data.presets)) throw Error('Invalid preset page');
+	return {
+		nextCursor: data.nextCursor,
+		items: data.presets.map((preset) => ({
+			...preset,
+			previewUrl: url.origin + url.pathname + '/' + encodeURIComponent(preset.id) + '/preview'
+		}))
+	};
 }
 
 /**
@@ -265,8 +270,8 @@ export async function getStyleLibraryDeviceId(): Promise<string> {
 	return settings.persistentUiState.styleLibraryDeviceId;
 }
 
-/** @param {CommunityStylePreset} preset Catalogue propriétaire. @param {string} file Référence vérifiée. @returns {Promise<Uint8Array>} Fichier non partagé avec un autre produit. */
-export async function presetFile(preset: CommunityStylePreset, file: string) {
+/** @param {CommunityStylePreset} preset Catalogue propriétaire. @param {string} file Référence vérifiée. @param {AbortSignal} signal Annulation. @returns {Promise<Uint8Array>} Fichier non partagé avec un autre produit. */
+export async function presetFile(preset: CommunityStylePreset, file: string, signal: AbortSignal) {
 	const response = await fetch(
 		buildApiUrl(
 			'/products/' +
@@ -275,7 +280,8 @@ export async function presetFile(preset: CommunityStylePreset, file: string) {
 				encodeURIComponent(preset.id) +
 				'/' +
 				encodeURIComponent(file)
-		)
+		),
+		{ signal }
 	);
 	await assertOk(response);
 	return new Uint8Array(await response.arrayBuffer());

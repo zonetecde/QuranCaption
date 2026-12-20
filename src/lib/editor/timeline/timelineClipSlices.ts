@@ -61,6 +61,8 @@ export function moveClipTo(clip: Clip, startTime: number, endTime: number): void
 export function identifyClipCopy(clip: Clip, id: number): void {
 	if (clip.id === id) return;
 	clip.id = id;
+	// Une copie manuelle n’est plus l’élément lié au preset.
+	if (clip.presetOrigin) delete clip.presetOrigin;
 	if (clip instanceof SpeechClip) Object.assign(clip, duplicateSpeechContent(clip));
 	if (clip instanceof CustomClip && clip.category) {
 		clip.category.id = `custom-text-${id}`;

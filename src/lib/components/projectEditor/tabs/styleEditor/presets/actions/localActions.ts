@@ -1,8 +1,9 @@
-import { mkdir, writeFile } from '@tauri-apps/plugin-fs';
+import { presetElements } from '$lib/services/styles/StylePresetApplicationService';
+import { remove, mkdir, writeFile } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
 import type { VideoStyleFileData } from '$lib/classes/styles';
 import { presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
-import { coverImage, presetScene } from '$lib/services/styles/presetScene';
+import { coverImage, presetCoverTimes, presetScene } from '$lib/services/styles/presetScene';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import {
 	globals,
@@ -28,6 +29,45 @@ import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
+let writing = false;
+
+/** @param {SavedVideoStylePreset[]} previous Liste observée avant les opérations asynchrones.
+ * @param {SavedVideoStylePreset[]} next Remplacement complet.
+ * @returns {Promise<void>} Publie uniquement après confirmation du disque. */
+export async function persistPresets(
+	previous: SavedVideoStylePreset[],
+	next: SavedVideoStylePreset[]
+) {
+	const settings = globalState.settings;
+	if (writing || !settings || settings.savedVideoStylePresets !== previous)
+		throw Error(get(LL).common.retry());
+	writing = true;
+	try {
+		await Settings.save(next);
+		if (settings.savedVideoStylePresets === previous) settings.savedVideoStylePresets = next;
+		for (const { thumbnail } of previous)
+			if (thumbnail && !next.some((p) => p.thumbnail === thumbnail))
+				await discardThumbnail(thumbnail);
+	} finally {
+		writing = false;
+	}
+}
+
+/** @param {string} path Miniature créée par l’application. @returns {Promise<void>} Retire uniquement les fichiers privés inutilisés. */
+export async function discardThumbnail(path: string) {
+	const name = path.split(/[\\/]/).pop()!;
+	if (
+		!/^[a-f0-9-]{36}\.jpg$/.test(name) ||
+		globalState.settings?.savedVideoStylePresets.some((p) => p.thumbnail === path)
+	)
+		return;
+	try {
+		if (path === (await v4Path('preset-thumbnails', name))) await remove(path);
+	} catch (e) {
+		console.warn(e);
+	}
+}
+
 /**
  * Insère ou remplace un preset local dans les paramètres.
  *
@@ -51,6 +91,7 @@ export async function storeLocalPreset(
 				: !item.communityPresetId &&
 					item.name.trim().toLowerCase() === preset.name.trim().toLowerCase())
 	);
+	const previous = settings.savedVideoStylePresets;
 	const nextPresets = [...settings.savedVideoStylePresets];
 
 	if (existingIndex !== -1) {
@@ -76,14 +117,7 @@ export async function storeLocalPreset(
 		nextPresets.unshift(preset);
 	}
 
-	const previous = settings.savedVideoStylePresets;
-	settings.savedVideoStylePresets = nextPresets;
-	try {
-		await Settings.save();
-	} catch (error) {
-		settings.savedVideoStylePresets = previous;
-		throw error;
-	}
+	await persistPresets(previous, nextPresets);
 	return nextPresets[existingIndex === -1 ? 0 : existingIndex];
 }
 
@@ -104,9 +138,14 @@ export async function savePreset(
 ): Promise<boolean> {
 	const project = globalState.currentProject;
 	const item = buildLocalPreset(name.trim(), includedClipIds);
-	if (selection) item.data = selection;
+	if (selection) {
+		selection.sourceProjectId = project?.detail.id;
+		item.data = selection;
+	}
 	item.thumbnail = thumbnail;
-	const stored = await storeLocalPreset(item);
+	const stored = await storeLocalPreset(item).finally(async () => {
+		if (thumbnail) await discardThumbnail(thumbnail);
+	});
 	if (!stored || !project || project !== globalState.currentProject) return false;
 	project.projectEditorState.stylesEditor.activeLocalPresetId = stored.id;
 	AnalyticsService.trackStylePresetSaved({
@@ -134,17 +173,15 @@ export async function updatePreset(): Promise<void> {
 	if (!project || preset.communityPresetId || preset.data.product !== presetProduct(project.kind))
 		return;
 	const current = projectTask(project);
+	const previous = settings.savedVideoStylePresets;
 	const old = preset.data;
 	// Les identifiants locaux d’un autre montage pourraient désigner des éléments privés sans rapport.
-	const includedClipIds = new Set(
-		preset.sourceProjectId === project.detail.id
-			? [...old.customClips, ...(old.imageClips ?? [])].map((c) => Number(c.id))
-			: []
+	const selected = new Map(
+		presetElements(project.content, old)
+			.flat()
+			.flatMap(({ raw, match }) => (match ? [[match.clip.id, raw] as const] : []))
 	);
-	for (const track of project.content.timeline.tracks)
-		for (const clip of track.clips)
-			if (clip.presetOrigin?.startsWith(old.product + ':' + old.key + ':'))
-				includedClipIds.add(clip.id);
+	const includedClipIds = new Set(selected.keys());
 	const captured = buildStyleData(includedClipIds);
 	captured.key = old.key;
 	captured.groups = old.groups;
@@ -155,43 +192,45 @@ export async function updatePreset(): Promise<void> {
 		delete globals(captured)['ayah-container-image'];
 		delete globals(captured)['show-ayah-container'];
 	}
+	const layers = new Map<string, string>();
 	for (const c of [...captured.customClips, ...(captured.imageClips ?? [])]) {
-		const clip = project.content.timeline.tracks
-			.flatMap((t) => t.clips)
-			.find((item) => item.id === c.id);
-		const original = clip?.presetOrigin?.startsWith(old.product + ':' + old.key + ':')
-			? Number(clip.presetOrigin.split(':').at(-1))
-			: c.id;
-		const previous = [...old.customClips, ...(old.imageClips ?? [])].find(
-			(item) => item.id === original
-		);
-		if (previous) {
-			c.timing = previous.timing;
-			captured.overlayLayerOrder = captured.overlayLayerOrder?.map((layer) =>
-				layer === 'custom:' + c.id ? 'custom:' + original : layer
-			);
-			c.id = original;
-		}
+		const previous = selected.get(Number(c.id))!;
+		layers.set('custom:' + c.id, 'custom:' + previous.id);
+		c.id = previous.id;
+		c.timing = previous.timing;
 	}
+	captured.overlayLayerOrder = captured.overlayLayerOrder?.map((id) => layers.get(id) ?? id);
 	const { data: portable, files } = await packPreset(prune(captured));
 	const data = await materialize(portable, async (key) => files.get(key)!);
+	data.sourceProjectId = old.sourceProjectId;
 	if (!current()) return;
 	let thumbnail = preset.thumbnail;
 	const signal = editorSignal(project);
 	if (thumbnail && signal) {
 		const { project: scene } = await presetScene(project, data, {}, signal, true);
-		const image = await coverImage(scene, globalState.getTimelineState.cursorPosition, signal);
+		const image = await coverImage(
+			scene,
+			presetCoverTimes(project)[0] ?? globalState.getTimelineState.cursorPosition,
+			signal
+		);
 		if (!current()) return;
 		thumbnail = await saveThumbnail(image);
 	}
-	if (!current()) return;
+	if (!current()) {
+		if (thumbnail && thumbnail !== preset.thumbnail) await discardThumbnail(thumbnail);
+		return;
+	}
 	const resolution = getCurrentResolution();
-	settings.savedVideoStylePresets = settings.savedVideoStylePresets.map((item) =>
-		item.id === preset.id
-			? { ...item, data, thumbnail, resolution, updatedAt: new Date().toISOString() }
-			: item
-	);
-	await Settings.save();
+	await persistPresets(
+		previous,
+		previous.map((item) =>
+			item.id === preset.id
+				? { ...item, data, thumbnail, resolution, updatedAt: new Date().toISOString() }
+				: item
+		)
+	).finally(async () => {
+		if (thumbnail && thumbnail !== preset.thumbnail) await discardThumbnail(thumbnail);
+	});
 	toast.success(get(LL).style.stylePresetSaved());
 }
 
@@ -233,12 +272,13 @@ export async function deletePreset(preset: SavedVideoStylePreset): Promise<void>
 	);
 	if (!confirmed || !globalState.settings) return;
 
-	globalState.settings.savedVideoStylePresets = globalState.settings.savedVideoStylePresets.filter(
-		(item) => item.id !== preset.id
+	const previous = globalState.settings.savedVideoStylePresets;
+	await persistPresets(
+		previous,
+		previous.filter((item) => item.id !== preset.id)
 	);
 	if (globalState.currentProject?.projectEditorState.stylesEditor.activeLocalPresetId === preset.id)
 		globalState.getStylesState.activeLocalPresetId = null;
-	await Settings.save();
 	toast.success(get(LL).style.stylePresetDeleted());
 }
 

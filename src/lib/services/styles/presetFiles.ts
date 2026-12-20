@@ -1,4 +1,6 @@
-import { exists, mkdir, readFile, writeFile } from '@tauri-apps/plugin-fs';
+import { get } from 'svelte/store';
+import { studioPresets } from '$lib/i18n/studioPresets';
+import { exists, mkdir, readFile, writeFile, readDir, remove, rename } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
 import type { VideoStyleFileData, DimensionValue } from '$lib/classes/styles/types';
 import { presetGroups } from '$lib/classes/styles/types';
@@ -11,7 +13,44 @@ import { presetGroup } from './StylePresetApplicationService';
 
 type Data = Record<string, unknown>;
 const asset = /^[a-f0-9]{64}\.(png|webp|jpg|ttf|otf)$/;
-const requests = new Map<string, Promise<number>>();
+type Transfer<T> = { controller: AbortController; readers: number; task: Promise<T> };
+const requests = new Map<string, Transfer<number>>();
+
+/** @param {Map} pool Requêtes en cours.
+ * @param {string} key Identifiant de ressource.
+ * @param {AbortSignal} signal Annulation du lecteur.
+ * @param {Function} start Chargement commun.
+ * @returns {Promise<T>} Chaque lecteur se détache sans annuler les autres. */
+export async function sharedTransfer<T>(
+	pool: Map<string, Transfer<T>>,
+	key: string,
+	signal: AbortSignal | undefined,
+	start: (active: AbortSignal) => Promise<T>
+): Promise<T> {
+	signal?.throwIfAborted();
+	let entry = pool.get(key);
+	if (!entry || entry.controller.signal.aborted) {
+		const controller = new AbortController();
+		const task = start(controller.signal).finally(() => {
+			if (pool.get(key)?.controller === controller) pool.delete(key);
+		});
+		entry = { controller, task, readers: 0 };
+		pool.set(key, entry);
+	}
+	const pending = entry;
+	pending.readers++;
+	let cancel: () => void;
+	const cancelled = new Promise<never>((_, reject) => {
+		cancel = () => reject(signal?.reason);
+	});
+	signal?.addEventListener('abort', cancel!, { once: true });
+	try {
+		return await Promise.race([pending.task, cancelled]);
+	} finally {
+		signal?.removeEventListener('abort', cancel!);
+		if (!--pending.readers) pending.controller.abort();
+	}
+}
 
 /** @param {VideoStyleFileData} data Preset. @returns {Data} Valeurs générales. */
 export function globals(data: VideoStyleFileData): Data {
@@ -194,6 +233,7 @@ function references(data: VideoStyleFileData): [Data, string][] {
  * @returns {Promise<object>} Manifeste portable et fichiers dédupliqués. */
 export async function packPreset(source: VideoStyleFileData, fallback = false) {
 	const data = prune(JSON.parse(JSON.stringify(source)));
+	delete data.sourceProjectId;
 	const files = new Map<string, Uint8Array>();
 	const names = new Map<string, string>();
 	for (const [row, key] of references(data)) {
@@ -202,15 +242,23 @@ export async function packPreset(source: VideoStyleFileData, fallback = false) {
 			row[key] = 'Scheherazade New';
 			continue;
 		}
-		const path = font
-			? (await QPCFontProvider.loadImportedFonts()).find((f) => f.family === row[key])?.path
-			: String(row[key]);
+		const bundled =
+			font &&
+			source.resources.find(
+				(name) => /\.(otf|ttf)$/.test(name) && row[key] === 'QCImported-0-' + name.slice(0, 64)
+			);
+		const path = bundled
+			? await v4Path('preset-files', source.product, bundled)
+			: font
+				? (await QPCFontProvider.loadImportedFonts()).find((f) => f.family === row[key])?.path
+				: String(row[key]);
 		if (!path) throw Error(String(row[key]));
 		const ext = path
 			.split('.')
 			.pop()!
 			.toLowerCase()
 			.replace(/^jpeg$/, 'jpg');
+		if (font && !['ttf', 'otf'].includes(ext)) throw Error(get(studioPresets).fontFormat());
 		if (names.has(path)) {
 			row[key] = names.get(path);
 			continue;
@@ -235,6 +283,7 @@ export function validatePreset(data: VideoStyleFileData): void {
 		!Array.isArray(data.imageClips) ||
 		!Array.isArray(data.customClips) ||
 		!Array.isArray(data.translations) ||
+		data.sourceProjectId !== undefined ||
 		!Array.isArray(data.resources)
 	)
 		throw Error('Invalid preset');
@@ -319,6 +368,8 @@ export function validatePreset(data: VideoStyleFileData): void {
 		checkPresetCss(row, row.target === 'global' ? undefined : collections[i]);
 	}
 	checkPresetCss(data.customClips);
+	const ids = [...data.customClips, ...data.imageClips].map((c) => c.id);
+	if (new Set(ids).size !== ids.length) throw Error('Duplicate clip id');
 	for (const c of [...data.customClips, ...(data.imageClips ?? [])]) {
 		if (
 			!Number.isSafeInteger(c.id) ||
@@ -338,11 +389,98 @@ export function validatePreset(data: VideoStyleFileData): void {
 	}
 }
 
+/**
+ * @param {string} path Destination privée.
+ * @param {Uint8Array} bytes Ressource vérifiée.
+ * @returns {Promise<void>} Ne laisse jamais de fichier partiel à son emplacement final.
+ */
+async function storeBytes(path: string, bytes: Uint8Array) {
+	const temp = path + '.' + crypto.randomUUID() + '.tmp';
+	try {
+		await writeFile(temp, bytes);
+		await rename(temp, path);
+	} catch (error) {
+		await remove(temp).catch(() => {});
+		throw error;
+	}
+}
+
+/** @param {VideoStyleFileData} data Sélection matérialisée. @param {AbortSignal} [signal] Fermeture de la configuration.
+ * @returns {Promise<VideoStyleFileData>} Copie autonome pour les projets, historiques et exports. */
+export async function projectResources(data: VideoStyleFileData, signal?: AbortSignal) {
+	if (!data.resources?.length) return data;
+	const result: VideoStyleFileData = JSON.parse(JSON.stringify(data));
+	for (const [row, key] of references(result)) {
+		signal?.throwIfAborted();
+		const font = key.endsWith('font-family');
+		const name = result.resources.find(
+			(n) =>
+				asset.test(n) &&
+				(font ? 'QCImported-0-' + n.slice(0, 64) === row[key] : String(row[key]).endsWith(n))
+		);
+		if (!name) throw Error('Missing resource');
+		const path = await v4Path('preset-files', result.product, name);
+		const bytes = await readFile(path);
+		if (!name.startsWith(await digest(bytes))) throw Error('Invalid checksum');
+		if (font) {
+			const id = '0-' + name.slice(0, 64);
+			await QPCFontProvider.restoreImportedFontFile(
+				path,
+				id + '__Preset.' + name.split('.')[1],
+				'QCImported-' + id
+			);
+		} else {
+			const destination = await v4Path('project-images', name);
+			if (
+				!(await exists(destination)) ||
+				!name.startsWith(await digest(await readFile(destination)))
+			) {
+				await mkdir(await v4Path('project-images'), { recursive: true });
+				await storeBytes(destination, bytes);
+			}
+			row[key] = destination;
+		}
+	}
+	return result;
+}
+
+/** @param {Array} presets Bibliothèque persistée.
+ * @returns {Promise<void>} Collecte uniquement dans les répertoires réservés aux presets. */
+export async function cleanPresetCache(
+	presets: { thumbnail?: string; data: VideoStyleFileData }[]
+) {
+	for (const parts of [
+		['preset-thumbnails'],
+		['preset-files', 'quran-caption-v4'],
+		['preset-files', 'minbar-caption-v4']
+	]) {
+		const dir = await v4Path(...parts);
+		if (!(await exists(dir))) continue;
+		const names = new Set(
+			presets.filter((p) => p.data.product === parts[1]).flatMap((p) => p.data.resources)
+		);
+		for (const file of await readDir(dir)) {
+			if (
+				!file.isFile ||
+				names.has(file.name) ||
+				!(
+					asset.test(file.name) ||
+					/^[\da-f-]{36}\.jpg$/.test(file.name) ||
+					/\.[\da-f-]{36}\.tmp$/.test(file.name)
+				)
+			)
+				continue;
+			const path = await v4Path(...parts, file.name);
+			if (!presets.some((p) => p.thumbnail === path)) await remove(path).catch(console.warn);
+		}
+	}
+}
+
 /** @param {VideoStyleFileData} data Manifeste. @param {Function} [load] Lecture d'un fichier absent. @param {AbortSignal} [signal] Annulation.
  * @returns {Promise<VideoStyleFileData>} Copie locale durable indépendante des caches du projet. */
 export async function materialize(
 	data: VideoStyleFileData,
-	load?: (name: string) => Promise<Uint8Array>,
+	load?: (name: string, signal: AbortSignal) => Promise<Uint8Array>,
 	signal?: AbortSignal
 ): Promise<VideoStyleFileData> {
 	const result: VideoStyleFileData = JSON.parse(JSON.stringify(data));
@@ -353,31 +491,21 @@ export async function materialize(
 		signal?.throwIfAborted();
 		const path = await v4Path('preset-files', data.product, name);
 		const ext = name.split('.')[1];
-		let pending = requests.get(path);
-		if (!pending) {
-			pending = (async () => {
-				let bytes = (await exists(path)) ? await readFile(path) : undefined;
-				if (!bytes || !name.startsWith(await digest(bytes))) {
-					if (!load) throw Error('Missing resource');
-					bytes = Uint8Array.from(await load(name));
-					if (!name.startsWith(await digest(bytes))) throw Error('Invalid checksum');
-					await check(bytes, ext);
-					await mkdir(await v4Path('preset-files', data.product), { recursive: true });
-					await writeFile(path, bytes);
-				}
-				if (/^(ttf|otf)$/.test(ext)) {
-					const id = '0-' + name.slice(0, 64);
-					await QPCFontProvider.restoreImportedFontFile(
-						path,
-						id + '__Preset.' + ext,
-						'QCImported-' + id
-					);
-				}
-				return bytes.length;
-			})().finally(() => requests.delete(path));
-			requests.set(path, pending);
-		}
-		total += await pending;
+		total += await sharedTransfer(requests, path, signal, async (active) => {
+			let bytes = (await exists(path)) ? await readFile(path) : undefined;
+			if (!bytes || !name.startsWith(await digest(bytes))) {
+				active.throwIfAborted();
+				if (!load) throw Error('Missing resource');
+				bytes = Uint8Array.from(await load(name, active));
+				active.throwIfAborted();
+				if (!name.startsWith(await digest(bytes))) throw Error('Invalid checksum');
+				await check(bytes, ext);
+				active.throwIfAborted();
+				await mkdir(await v4Path('preset-files', data.product), { recursive: true });
+				await storeBytes(path, bytes);
+			}
+			return bytes.length;
+		});
 		if (total > 32 * 1048576) throw Error('Preset too large');
 		for (const [row, k] of refs) if (row[k] === name) row[k] = path;
 	}

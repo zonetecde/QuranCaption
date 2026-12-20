@@ -6,7 +6,8 @@ import {
 import { isAIReasoningMode, type AIReasoningMode } from '$lib/services/ai/AIReasoning';
 import { baseLocale, isLocale } from '$lib/i18n/i18n-util';
 import { SerializableBase } from '../serialization/SerializableBase';
-import { writeTextFile, readTextFile, exists, copyFile, mkdir } from '@tauri-apps/plugin-fs';
+import { atomicWrite } from '$lib/platform/atomicWrite';
+import { readTextFile, exists, copyFile, mkdir } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
 import { join } from '@tauri-apps/api/path';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -121,7 +122,6 @@ export type SubtitleExportSettings = {
 export type SavedVideoStylePreset = {
 	id: number;
 	communityPresetId?: string;
-	sourceProjectId?: number;
 	thumbnail?: string;
 	authorName?: string;
 	name: string;
@@ -287,12 +287,20 @@ export default class Settings extends SerializableBase {
 	/**
 	 * Sauvegarde les paramètres de l'application.
 	 */
-	static async save() {
-		const contents = JSON.stringify((globalState.settings ?? new Settings()).toJSON(), null, 2);
-		// Empêche une écriture plus lente de rétablir les raccourcis précédents.
+	static async save(presets?: SavedVideoStylePreset[]) {
+		const settings = globalState.settings ?? new Settings();
 		const save = this.pendingSave.then(async () => {
 			const filePath = await v4Path(this.settingsFile);
-			await writeTextFile(filePath, contents);
+			const snapshot = settings.toJSON();
+			await atomicWrite(
+				filePath,
+				JSON.stringify(
+					presets ? { ...snapshot, savedVideoStylePresets: presets } : snapshot,
+					null,
+					2
+				)
+			);
+			if (presets) settings.savedVideoStylePresets = presets;
 		});
 		this.pendingSave = save.catch(() => {});
 		return save;
@@ -345,6 +353,15 @@ export default class Settings extends SerializableBase {
 		}
 
 		const settings = Settings.fromJSON(settingsData) as Settings;
+		if (
+			typeof window !== 'undefined' &&
+			window.parent === window &&
+			location.pathname !== '/exporter' &&
+			'__TAURI_INTERNALS__' in window
+		) {
+			const { cleanPresetCache } = await import('$lib/services/styles/presetFiles');
+			await cleanPresetCache(settings.savedVideoStylePresets).catch(console.warn);
+		}
 		let shouldSave = false;
 
 		// Répare la mise en page avant de l'exposer aux composants.

@@ -79,6 +79,7 @@ export interface VideoStyleFileData {
 	groups: PresetGroup[];
 	translations: PresetTranslation[];
 	resources: string[];
+	sourceProjectId?: number;
 	imageClips?: Array<Record<string, unknown>>;
 	overlayLayerOrder?: string[];
 	videoStyle: Record<string, unknown>;

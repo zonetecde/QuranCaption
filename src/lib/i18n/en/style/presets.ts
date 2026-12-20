@@ -1,5 +1,7 @@
 export default {
 	studioPresets: {
+		fontFormat:
+			'Presets support TTF and OTF fonts. For WOFF or WOFF2, import a TTF or OTF version or select replacement with Scheherazade New.',
 		surah: 'Surah name',
 		reciter: 'Reciter name',
 		cssOmitted: 'CSS properties omitted from this preset',

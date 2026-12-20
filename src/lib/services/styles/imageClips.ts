@@ -61,7 +61,7 @@ export function importImageClips(
 ): Map<string, string[]> {
 	const ids = new Map<string, string[]>();
 	if (!images.length) return ids;
-	const tracks = new Map<string, AssetTrack>();
+	const tracks = new Map<string, AssetTrack[]>();
 	for (const raw of images) {
 		const trackId = 'track:' + raw.trackId;
 		const { filePath, startTime, endTime, adjustments, curves } = raw;
@@ -90,17 +90,25 @@ export function importImageClips(
 		clip.animateImageZoom = raw.animateImageZoom === true;
 		if (typeof raw.imageZoomEnd === 'number' && Number.isFinite(raw.imageZoomEnd))
 			clip.imageZoomEnd = raw.imageZoomEnd;
-		let track = tracks.get(trackId);
+		const lanes = tracks.get(trackId) ?? [];
+		let track = lanes.find(
+			(t) => !t.clips.some((c) => startTime < c.endTime && endTime > c.startTime)
+		);
 		if (!track) {
 			track = new AssetTrack(TrackType.Video);
 			if (typeof raw.name === 'string') track.name = raw.name;
 			track.hidden = raw.hidden === true;
 			track.locked = raw.locked === true;
 			content.timeline.addTrack(track);
-			tracks.set(trackId, track);
+			lanes.push(track);
+			tracks.set(trackId, lanes);
 		}
 		track.clips.push(clip);
-		ids.set(trackId, ['track:' + track.id]);
+		track.clips.sort((a, b) => a.startTime - b.startTime);
+		ids.set(
+			trackId,
+			lanes.map((t) => 'track:' + t.id)
+		);
 	}
 	return ids;
 }

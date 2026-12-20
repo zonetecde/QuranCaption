@@ -1,5 +1,7 @@
 export default {
 	studioPresets: {
+		fontFormat:
+			'تدعم الأنماط خطوط TTF وOTF. لخطوط WOFF وWOFF2 استورد نسخة TTF أو OTF أو اختر الاستبدال بخط Scheherazade New.',
 		surah: 'اسم السورة',
 		reciter: 'اسم القارئ',
 		cssOmitted: 'خصائص CSS المستبعدة من هذا النمط',

@@ -9,22 +9,25 @@ import {
 	listCommunityPresets,
 	type CommunityStylePreset
 } from '$lib/services/styles/StylePresetLibraryService';
-import { storeLocalPreset, saveThumbnail } from './localActions';
+import { discardThumbnail, storeLocalPreset, saveThumbnail } from './localActions';
 import { buildCommunityPresetData } from './presetUtils';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
-import { materialize } from '$lib/services/styles/presetFiles';
+import { materialize, sharedTransfer } from '$lib/services/styles/presetFiles';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import { presetScene } from '$lib/services/styles/presetScene';
 import type { VideoStyleFileData } from '$lib/classes/styles';
+/** @returns {void} Annule aussi pendant le délai de recherche. */
+export function cancelListing() {
+	listing?.abort();
+}
 let listing: AbortController | undefined;
 const loads = new Map<
 	string,
-	{ request: AbortController; readers: number; task: Promise<VideoStyleFileData> }
+	{ controller: AbortController; readers: number; task: Promise<VideoStyleFileData> }
 >();
-
 /**
  * Charge la liste des presets communauté depuis l'API publique.
  *
@@ -33,29 +36,35 @@ const loads = new Map<
  */
 export async function loadCommunity(more = false): Promise<void> {
 	const state = globalState.presetLibrary;
+	if (more && (!state.nextCursor || state.isLoadingCommunity)) return;
+	const project = globalState.currentProject;
 	listing?.abort();
 	listing = new AbortController();
 	const { signal } = listing;
 	state.isLoadingCommunity = true;
 	state.communityError = null;
 	try {
-		const items = await listCommunityPresets(
+		const { items, nextCursor } = await listCommunityPresets(
 			{
 				search: state.communitySearchQuery,
 				tag: state.selectedTag,
 				orientation: state.selectedOrientation,
 				sort: state.selectedSort,
 				limit: 100,
-				offset: more ? state.communityPresets.length : 0
+				cursor: more ? state.nextCursor! : undefined
 			},
 			signal
 		);
-		if (!signal.aborted)
-			state.communityPresets = more ? [...state.communityPresets, ...items] : items;
+		if (signal.aborted || project !== globalState.currentProject) return;
+		state.nextCursor = nextCursor;
+		state.communityPresets = [
+			...new Map(
+				(more ? [...state.communityPresets, ...items] : items).map((p) => [p.id, p])
+			).values()
+		];
 	} catch (error) {
 		if (signal.aborted) return;
 		state.communityError = error instanceof Error ? error.message : String(error);
-		state.communityPresets = [];
 	} finally {
 		if (!signal.aborted) state.isLoadingCommunity = false;
 	}
@@ -77,36 +86,11 @@ export async function loadPopularTags(): Promise<void> {
 
 /** @param {CommunityStylePreset} preset Sélection. @param {AbortSignal} signal Annulation. @returns {Promise<VideoStyleFileData>} Style et ressources vérifiés. */
 export async function download(preset: CommunityStylePreset, signal: AbortSignal) {
-	const key = preset.product + ':' + preset.id;
-	let entry = loads.get(key);
-	if (!entry || entry.request.signal.aborted) {
-		const request = new AbortController();
-		const task = getCommunityPresetStyle(preset.id, request.signal)
-			.then((data) => {
-				if (data.product !== preset.product) throw Error('Invalid product');
-				return materialize(data, (name) => presetFile(preset, name), request.signal);
-			})
-			.finally(() => {
-				if (loads.get(key)?.request === request) loads.delete(key);
-			});
-		entry = { request, readers: 0, task };
-		loads.set(key, entry);
-	}
-	const pending = entry;
-	pending.readers++;
-	/** @returns {void} Arrête la requête si aucun autre aperçu ou enregistrement ne l'utilise. */
-	function release() {
-		if (!--pending.readers) pending.request.abort();
-	}
-	signal.addEventListener('abort', release, { once: true });
-	try {
-		const result = await pending.task;
-		signal.throwIfAborted();
-		return result;
-	} finally {
-		signal.removeEventListener('abort', release);
-		if (!signal.aborted) release();
-	}
+	return sharedTransfer(loads, preset.product + ':' + preset.id, signal, async (active) => {
+		const data = await getCommunityPresetStyle(preset.id, active);
+		if (data.product !== preset.product) throw Error('Invalid product');
+		return materialize(data, (name, fileSignal) => presetFile(preset, name, fileSignal), active);
+	});
 }
 
 /** @param {CommunityStylePreset} preset Carte de la communauté. @returns {Promise<void>} Copie hors ligne sans application. */
@@ -116,6 +100,7 @@ export async function bookmark(preset: CommunityStylePreset) {
 	const state = globalState.presetLibrary;
 	if (state.downloadingPresetId) return;
 	state.downloadingPresetId = preset.id;
+	let thumbnail: string | undefined;
 	try {
 		const signal = editorSignal(project);
 		if (!signal) return;
@@ -124,8 +109,8 @@ export async function bookmark(preset: CommunityStylePreset) {
 		if (!current()) return;
 		const item = buildCommunityPresetData(preset, data);
 		item.authorName = preset.authorName;
-		item.thumbnail = await saveThumbnail(
-			new Blob([Uint8Array.from(await presetFile(preset, 'preview'))])
+		item.thumbnail = thumbnail = await saveThumbnail(
+			new Blob([Uint8Array.from(await presetFile(preset, 'preview', signal))])
 		);
 		if (current() && (await storeLocalPreset(item))) {
 			void presetEvent(preset, 'acquire').catch(console.warn);
@@ -134,6 +119,7 @@ export async function bookmark(preset: CommunityStylePreset) {
 	} catch (error) {
 		toast.error(String(error));
 	} finally {
+		if (thumbnail) await discardThumbnail(thumbnail);
 		state.downloadingPresetId = null;
 	}
 }

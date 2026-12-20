@@ -6,6 +6,8 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
 
 vi.mock('@tauri-apps/plugin-fs', () => ({
+	rename: vi.fn(),
+	remove: vi.fn(),
 	copyFile: vi.fn(async () => undefined),
 	exists: vi.fn(async () => true),
 	mkdir: vi.fn(async () => undefined),
@@ -86,7 +88,7 @@ describe('loading partial editor layout settings', () => {
 		expect(exists).toHaveBeenCalledExactlyOnceWith('/test-settings/v4/settings.json');
 		expect(readTextFile).not.toHaveBeenCalled();
 		expect(writeTextFile).toHaveBeenCalledWith(
-			'/test-settings/v4/settings.json',
+			expect.stringMatching(/settings\.json\..+\.tmp$/),
 			expect.any(String)
 		);
 		expect(mkdir).toHaveBeenCalledWith('/test-settings/v4', { recursive: true });

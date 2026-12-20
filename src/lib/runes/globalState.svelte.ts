@@ -79,6 +79,7 @@ class GlobalState {
 				communitySearchQuery: '',
 				localSearchQuery: '',
 				likedPresetIds: new Set(),
+				nextCursor: null,
 				communityPresets: [],
 				popularTags: [],
 				selectedTag: '',

@@ -12194,6 +12194,10 @@ type RootTranslation = {
 	style: {
 		studioPresets: {
 			/**
+			 * P​r​e​s​e​t​s​ ​s​u​p​p​o​r​t​ ​T​T​F​ ​a​n​d​ ​O​T​F​ ​f​o​n​t​s​.​ ​F​o​r​ ​W​O​F​F​ ​o​r​ ​W​O​F​F​2​,​ ​i​m​p​o​r​t​ ​a​ ​T​T​F​ ​o​r​ ​O​T​F​ ​v​e​r​s​i​o​n​ ​o​r​ ​s​e​l​e​c​t​ ​r​e​p​l​a​c​e​m​e​n​t​ ​w​i​t​h​ ​S​c​h​e​h​e​r​a​z​a​d​e​ ​N​e​w​.
+			 */
+			fontFormat: string;
+			/**
 			 * S​u​r​a​h​ ​n​a​m​e
 			 */
 			surah: string;
@@ -27711,6 +27715,10 @@ export type TranslationFunctions = {
 	};
 	style: {
 		studioPresets: {
+			/**
+			 * Presets support TTF and OTF fonts. For WOFF or WOFF2, import a TTF or OTF version or select replacement with Scheherazade New.
+			 */
+			fontFormat: () => LocalizedString;
 			/**
 			 * Surah name
 			 */

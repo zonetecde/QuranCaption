@@ -7,7 +7,9 @@ import type { StyleName } from '$lib/classes/styles/types';
 import { readStyles } from '$lib/classes/styles/styleDocument';
 import { importImageClips } from './imageClips';
 import type { Project } from '$lib/classes/project/Project';
-import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
+import { AssetTrack, CustomTextTrack, type Track } from '$lib/classes/timeline/tracks';
+import { TrackType } from '$lib/classes/enums';
+import { editorSignal, projectOf, getProjectSession } from '$lib/editor/session/projectSession';
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import type { StylesData, VideoStyleFileData } from '$lib/classes/styles';
 import { importCustomStyleClips } from './ProjectStyleContentService';
@@ -15,6 +17,7 @@ import { applyLayerOrder, getOverlayLayerOrder, layerFlags } from './OverlayLaye
 
 type ApplyStylePresetOptions = {
 	projectContent: ProjectContent;
+	projectId?: number;
 	data: VideoStyleFileData;
 	translationAssignments?: Record<string, string>;
 };
@@ -78,19 +81,105 @@ export function presetInterval(raw: Record<string, unknown>, from: number, to: n
 	];
 }
 
+/**
+ * @param {ProjectContent} content Montage courant.
+ * @param {VideoStyleFileData} data Sélection du preset.
+ * @param {number} [projectId] Identité explicite pour une copie de prévisualisation.
+ * @returns {Array} Une seule correspondance par élément, y compris les originaux locaux.
+ */
+export function presetElements(
+	content: ProjectContent,
+	data: VideoStyleFileData,
+	projectId = projectOf(content)?.detail.id
+) {
+	const source = data.sourceProjectId !== undefined && data.sourceProjectId === projectId;
+	type Match = { track: Track; clip: Track['clips'][number] };
+	const ids = new Map<string, Match>(),
+		origins = new Map<string, Match>();
+	for (const track of content.timeline.tracks) {
+		if (![TrackType.Video, TrackType.CustomClip].includes(track.type)) continue;
+		const kind = track.type === TrackType.Video ? 1 : 0;
+		for (const clip of track.clips) {
+			const item = { track, clip };
+			if (source) ids.set(kind + ':' + clip.id, item);
+			if (clip.presetOrigin && !origins.has(clip.presetOrigin))
+				origins.set(clip.presetOrigin, item);
+		}
+	}
+	return [data.customClips, data.imageClips ?? []].map((rows, index) =>
+		rows.map((raw) => {
+			const key = index + ':' + raw.id;
+			const presetOrigin = data.product + ':' + data.key + ':' + key;
+			const match = ids.get(key) ?? origins.get(presetOrigin);
+			return { raw, presetOrigin, match };
+		})
+	);
+}
+
 /** @param {ProjectContent} content Document. @param {VideoStyleFileData} data Preset.
- * @returns {Record<string,unknown>[][]} Éléments à insérer, sans doublons déjà présents. */
-function additions(content: ProjectContent, data: VideoStyleFileData) {
+ * @param {number} [projectId] Projet dont provient la copie.
+ * @returns {Record<string,unknown>[][]} Éléments absents après ajustement des intervalles existants. */
+function additions(content: ProjectContent, data: VideoStyleFileData, projectId?: number) {
 	const duration = content.timeline.getLongestTrackDuration().ms;
-	const clips = content.timeline.tracks.flatMap((t) => t.clips);
-	const existing = new Set(clips.map((c) => c.presetOrigin));
-	return [data.customClips, data.imageClips ?? []].map((clips, index) =>
-		clips.flatMap((raw) => {
+	const elements = presetElements(content, data, projectId);
+	// Comparer les intervalles transformés, sans réserver les anciennes positions des clips déplacés.
+	const moving = new Set<number>();
+	const changes = elements.map((rows, index) =>
+		rows.map((item) => {
+			const { raw, match } = item;
 			if (Number(raw.endTime) < Number(raw.startTime)) throw new TypeError('Invalid text interval');
-			const presetOrigin = data.product + ':' + data.key + ':' + index + ':' + raw.id;
 			const [startTime, endTime] = presetInterval(raw, data.duration, duration);
-			if (existing.has(presetOrigin) || (endTime <= startTime && duration > 0)) return [];
-			return [{ ...raw, startTime, endTime, presetOrigin, loopUntilAudioEnd: false }];
+			if (match && endTime > startTime) {
+				const { track, clip } = match;
+				if (
+					!track.isLocked() &&
+					!layerFlags(content, index ? 'track:' + track.id : 'custom:' + clip.id).locked &&
+					(clip.startTime !== startTime || clip.endTime !== endTime)
+				)
+					moving.add(clip.id);
+			}
+			return { ...item, startTime, endTime };
+		})
+	);
+	return changes.map((rows, index) =>
+		rows.flatMap(({ raw, presetOrigin, match, startTime, endTime }) => {
+			if (endTime <= startTime && duration > 0) return [];
+			if (!match) return [{ ...raw, startTime, endTime, presetOrigin, loopUntilAudioEnd: false }];
+			const { clip, track } = match;
+			if (!moving.delete(clip.id)) return [];
+			const overlaps = (c: typeof clip) =>
+				c.id !== clip.id && !moving.has(c.id) && startTime < c.endTime && endTime > c.startTime;
+			let destination = track;
+			if (track.clips.some(overlaps)) {
+				destination =
+					content.timeline.tracks.find(
+						(t) =>
+							t.type === track.type &&
+							!t.freeSubtitle &&
+							!t.isLocked() &&
+							(!index ||
+								(t.name === track.name &&
+									t.hidden === track.hidden &&
+									!t.transitions.length &&
+									t.clips.every((c) =>
+										c.presetOrigin?.startsWith(data.product + ':' + data.key + ':')
+									))) &&
+							!t.clips.some(overlaps)
+					) ?? (index ? new AssetTrack(TrackType.Video) : new CustomTextTrack());
+				if (!content.timeline.tracks.includes(destination)) {
+					destination.name = track.name;
+					destination.hidden = track.hidden;
+					content.timeline.addTrack(destination);
+				}
+				track.clips = track.clips.filter((c) => c !== clip);
+				destination.clips.push(clip);
+			}
+			clip.startTime = startTime;
+			clip.endTime = endTime;
+			clip.duration = endTime - startTime;
+			if ('loopUntilAudioEnd' in clip) clip.loopUntilAudioEnd = false;
+			destination.clips.sort((a, b) => a.startTime - b.startTime);
+			return [];
 		})
 	);
 }
@@ -150,21 +239,20 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 			replaceTargetStyles(content, destination + suffix, copied, data.groups, row.values);
 		}
 	}
-	const [texts, images] = additions(content, data);
-	const textIds = importCustomStyleClips(content, texts);
-	const imageIds = importImageClips(content, images);
-	// Les éléments déjà importés participent aussi aux changements d'ordre ultérieurs.
-	for (const track of content.timeline.tracks)
-		for (const clip of track.clips) {
-			const prefix = data.product + ':' + data.key + ':';
-			if (!clip.presetOrigin?.startsWith(prefix)) continue;
-			const [kind, id] = clip.presetOrigin.slice(prefix.length).split(':');
-			if (kind === '0' && data.customClips.some((c) => String(c.id) === id))
-				textIds.set('custom:' + id, ['custom:' + clip.id]);
-			const image = kind === '1' && data.imageClips?.find((c) => String(c.id) === id);
-			if (image) imageIds.set('track:' + image.trackId, ['track:' + track.id]);
-		}
+	const [texts, images] = additions(content, data, options.projectId);
+	importCustomStyleClips(content, texts);
+	importImageClips(content, images);
 	if (!data.groups.includes('layers')) return;
+	const textIds = new Map<string, string[]>(),
+		imageIds = new Map<string, string[]>();
+	const [custom, pictures] = presetElements(content, data, options.projectId);
+	for (const { raw, match } of custom)
+		if (match) textIds.set('custom:' + raw.id, ['custom:' + match.clip.id]);
+	for (const { raw, match } of pictures)
+		if (match) {
+			const key = 'track:' + raw.trackId;
+			imageIds.set(key, [...(imageIds.get(key) ?? []), 'track:' + match.track.id]);
+		}
 	const presetOrder = Array.isArray(options.data.overlayLayerOrder)
 		? options.data.overlayLayerOrder.flatMap((id) => {
 				if (typeof id !== 'string') return [];
@@ -261,10 +349,22 @@ function replaceTargetStyles(
 export async function importStylePreset(
 	project: Project,
 	data: VideoStyleFileData,
-	editor?: { presetId: number | null; translationAssignments: Record<string, string> }
+	editor?: {
+		presetId: number | null;
+		translationAssignments: Record<string, string>;
+		signal?: AbortSignal;
+	}
 ): Promise<boolean> {
-	if (editor && !editorSignal(project)) return false;
+	const signal = editorSignal(project);
+	if (editor && (!signal || editor.signal?.aborted)) return false;
 	if (data.product !== presetProduct(project.kind)) throw new TypeError('Invalid preset product');
+	if (data.resources?.length) {
+		const current = getProjectSession(project).history.checkpoint();
+		const { projectResources } = await import('./presetFiles');
+		data = await projectResources(data, editor?.signal);
+		if (!current() || (editor && (!signal || signal.aborted || editor.signal?.aborted)))
+			return false;
+	}
 	const { content } = project;
 	const { history } = getProjectSession(project);
 	history.track('import styles', () => {

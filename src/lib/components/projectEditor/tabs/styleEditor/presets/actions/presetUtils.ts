@@ -1,3 +1,4 @@
+import { packPreset, materialize } from '$lib/services/styles/presetFiles';
 import { getRiwayahForFontFamily } from '$lib/services/quran/RiwayahProvider';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -70,9 +71,11 @@ export function buildLocalPreset(
 		name,
 		createdAt: now,
 		updatedAt: now,
-		sourceProjectId: globalState.currentProject?.detail.id,
 		resolution: getCurrentResolution(),
-		data: buildStyleData(includedClipIds)
+		data: {
+			...buildStyleData(includedClipIds),
+			sourceProjectId: globalState.currentProject?.detail.id
+		}
 	};
 }
 
@@ -185,4 +188,30 @@ export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<
 	return toCheck.filter(
 		(f) => !systemFonts.includes(f) && !f.startsWith('QCImported-') && !/^QPC|^KFGQPC/.test(f)
 	);
+}
+
+/** @param {VideoStyleFileData} selection Éléments cochés.
+ * @param {boolean} creating Générer un paquet portable.
+ * @param {boolean} fallback Remplacer les polices personnelles.
+ * @param {AbortSignal} signal Annulation de cette configuration.
+ * @returns {Promise<object>} Ressources communes à la prévisualisation et à la confirmation. */
+export async function prepareSelection(
+	selection: VideoStyleFileData,
+	creating: boolean,
+	fallback: boolean,
+	signal: AbortSignal
+) {
+	const bundle = creating ? await packPreset(selection, fallback) : undefined;
+	signal.throwIfAborted();
+	let data = bundle
+		? await materialize(bundle.data, async (key) => bundle.files.get(key)!, signal)
+		: selection;
+	const absent = await checkMissingFonts(data);
+	if (!creating && absent.length)
+		data = JSON.parse(
+			JSON.stringify(data, (k, v) =>
+				k.endsWith('font-family') && absent.includes(v) ? 'Scheherazade New' : v
+			)
+		);
+	return { data, bundle, absent };
 }

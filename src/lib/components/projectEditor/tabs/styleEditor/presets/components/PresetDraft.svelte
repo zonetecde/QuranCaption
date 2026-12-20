@@ -21,9 +21,7 @@
 		packPreset,
 		personal,
 		globals,
-		resolution,
-		materialize,
-		validatePreset
+		resolution
 	} from '$lib/services/styles/presetFiles';
 	import {
 		presetScene,
@@ -42,7 +40,7 @@
 	import {
 		getDefaultPresetName,
 		getCurrentResolution,
-		checkMissingFonts
+		prepareSelection
 	} from '../actions/presetUtils';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import toast from 'svelte-5-french-toast';
@@ -218,23 +216,9 @@
 	async function prepare(signal: AbortSignal) {
 		const current = projectTask(project);
 		try {
-			let data = choices;
-			const bundle = creating ? await packPreset(data, fallback) : undefined;
-			if (bundle) {
-				validatePreset(bundle.data);
-				data = await materialize(bundle.data, async (key) => bundle.files.get(key)!, signal);
-			}
-			signal.throwIfAborted();
-			const absent = await checkMissingFonts(data);
+			const { data, bundle, absent } = await prepareSelection(choices, creating, fallback, signal);
 			signal.throwIfAborted();
 			missing = absent;
-			if (!creating && absent.length) {
-				data = JSON.parse(
-					JSON.stringify(data, (k, v) =>
-						k.endsWith('font-family') && absent.includes(v) ? 'Scheherazade New' : v
-					)
-				);
-			}
 			const { project: scene, temporary } = await presetScene(
 				project,
 				data,
@@ -335,6 +319,7 @@
 				if (
 					!(await importStylePreset(project, data, {
 						presetId: localId,
+						signal: controller.signal,
 						translationAssignments: mapping
 					}))
 				)

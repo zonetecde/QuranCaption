@@ -88,7 +88,12 @@ export async function presetScene(
 				.setStyle('font-family', getRiwayahFontFamily(reading));
 	}
 	signal.throwIfAborted();
-	applyStylePresetToProject({ projectContent: content, data, translationAssignments: assignments });
+	applyStylePresetToProject({
+		projectContent: content,
+		projectId: source.detail.id,
+		data,
+		translationAssignments: assignments
+	});
 	const temporary = variant && showVariant(project, variant, time, sample);
 	await prepareRenderResources(project, signal);
 	signal.throwIfAborted();

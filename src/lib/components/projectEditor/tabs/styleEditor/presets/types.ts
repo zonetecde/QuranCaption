@@ -27,6 +27,7 @@ export type PresetLibraryState = {
 	selectedTag: string;
 	selectedOrientation: CommunityPresetOrientation | 'all';
 	selectedSort: CommunityPresetSort;
+	nextCursor?: string | null;
 	communityPresets: CommunityStylePreset[];
 	popularTags: CommunityPresetTag[];
 	isLoadingCommunity: boolean;

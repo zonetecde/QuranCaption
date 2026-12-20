@@ -45,7 +45,7 @@ vi.mock('$lib/services/export/prepareRender', () => ({ prepareRenderResources: v
 vi.mock('$lib/services/styles/StylePresetLibraryService', async (original) => ({
 	...(await original<typeof import('$lib/services/styles/StylePresetLibraryService')>()),
 	publishCommunityPreset: vi.fn(),
-	listCommunityPresets: vi.fn(async () => []),
+	listCommunityPresets: vi.fn(async () => ({ items: [], nextCursor: null })),
 	getPopularTags: vi.fn(async () => [])
 }));
 vi.mock('svelte-5-french-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
@@ -308,3 +308,20 @@ test('saves privately without a network request and publishes from the restored 
 		project.content.videoStyle.getStylesOfTarget('global').findStyle('video-dimension')?.value
 	).toEqual({ width: 800, height: 800 });
 });
+
+test.each(['recitation', 'speech'] as const)(
+	'previews %s source elements once on a detached timeline',
+	async (kind) => {
+		const project = await setup(kind);
+		const [first] = project.content.timeline.getCustomClipTrack()!.clips;
+		const data = project.content.videoStyle.exportStylesData(new Set([first.id]), project.content);
+		data.sourceProjectId = project.detail.id;
+		data.customClips[0].timing = 'original';
+		data.customClips[0].endTime = 700;
+		const scene = await presetScene(project, data, {}, new AbortController().signal);
+		const clips = scene.project.content.timeline.tracks.flatMap((t) => t.clips);
+		expect(clips.filter((c) => c.presetOrigin)).toHaveLength(0);
+		expect(clips.find((c) => c.id === first.id)?.endTime).toBe(700);
+		expect(first.endTime).toBe(1001);
+	}
+);

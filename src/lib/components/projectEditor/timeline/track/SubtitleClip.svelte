@@ -59,6 +59,7 @@
 		placement,
 		showWords = true,
 		edition,
+		nextEdition,
 		translation,
 		openTranslation,
 		clipIndex = -1
@@ -68,6 +69,7 @@
 		placement?: TimelinePlacement;
 		showWords?: boolean;
 		edition?: string;
+		nextEdition?: string;
 		translation?: Snippet<[Snippet, (event: MouseEvent) => void, boolean, boolean]>;
 		openTranslation?: (id: number) => void;
 		clipIndex?: number;
@@ -367,6 +369,7 @@
 {:else}
 	<div
 		data-subtitle-id={clip.id}
+		class:joined-bottom={nextEdition && !!clip.translations[nextEdition]}
 		data-timeline-selectable-clip
 		data-edit-clip={clip.id}
 		data-active-item={(isTimelineClipSelected(track, clip.id) &&
@@ -619,6 +622,7 @@
 		/* Laisser visible le contour intérieur de sélection. */
 		--inset: 2px;
 	}
+	.joined-bottom .restore-timings,
 	.joined-right .restore-timings {
 		border-bottom-right-radius: 0;
 	}

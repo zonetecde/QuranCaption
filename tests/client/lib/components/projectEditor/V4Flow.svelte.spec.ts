@@ -1423,6 +1423,32 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(
 		container.querySelector('[data-lane="translation:qc-fr-hamidullah"] strong')?.textContent
 	).toBe('Muhammad Hamidullah');
+	const stack = container.querySelectorAll<HTMLElement>('.caption[data-edit-clip="' + a.id + '"]');
+	expect(stack).toHaveLength(3);
+	for (const [index, block] of stack.entries()) {
+		const style = getComputedStyle(block);
+		expect(style.borderTopLeftRadius).toBe(index === 0 ? '5px' : '0px');
+		expect(style.borderBottomRightRadius).toBe(index === 2 ? '5px' : '0px');
+		expect(style.borderTopWidth).toBe(index === 0 ? '1px' : '0px');
+		expect(style.borderBottomWidth).toBe(index === 2 ? '1px' : '0px');
+		if (index) {
+			const above = stack[index - 1].getBoundingClientRect();
+			const rect = block.getBoundingClientRect();
+			expect(rect.top).toBeCloseTo(above.bottom);
+			expect(rect.left).toBeCloseTo(above.left);
+			expect(rect.right).toBeCloseTo(above.right);
+		}
+	}
+	const translations = a.translations;
+	const middle = stack[1].dataset.edition!;
+	a.translations = { [middle]: translations[middle] };
+	await tick();
+	expect(getComputedStyle(stack[1]).borderBottomRightRadius).toBe('5px');
+	a.translations = {};
+	await tick();
+	expect(getComputedStyle(stack[0]).borderBottomRightRadius).toBe('5px');
+	a.translations = translations;
+	await tick();
 	const source = container.querySelector<HTMLButtonElement>(
 		'[data-kind="Subtitle"] .timeline-quick-merge-button'
 	)!;

@@ -23,6 +23,8 @@
 	let {
 		track,
 		edition,
+		previousEdition,
+		nextEdition,
 		visible,
 		replaced,
 		projected,
@@ -31,6 +33,8 @@
 	}: {
 		track: Track;
 		edition: Edition;
+		previousEdition?: string;
+		nextEdition?: string;
 		visible: ReturnType<SubtitleTrack['getClipsInRange']>;
 		replaced?: ReadonlySet<number>;
 		projected?: readonly TimelinePlacement[];
@@ -78,6 +82,12 @@
 					data-timeline-menu
 					oncontextmenu={context}
 					class="caption"
+					class:joined-top={previousEdition
+						? !!source.translations?.[previousEdition]
+						: !(
+								globalState.shared.wbwEdit.active && globalState.shared.wbwEdit.clipId === source.id
+							)}
+					class:joined-bottom={nextEdition && !!source.translations?.[nextEdition]}
 					class:joined-left={joinedLeft}
 					class:joined-right={joinedRight}
 					class:active={video ? highlighted.has(source.id) : selected && source.id === active}
@@ -116,6 +126,8 @@
 		{#if translation}
 			<div
 				class="caption projected-translation"
+				class:joined-top={!previousEdition || !!source.translations?.[previousEdition]}
+				class:joined-bottom={nextEdition && !!source.translations?.[nextEdition]}
 				inert
 				dir="auto"
 				style:left={timeToPixels(placement.startTime, zoom) + 'px'}

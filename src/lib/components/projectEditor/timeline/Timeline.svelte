@@ -1171,6 +1171,7 @@
 							<!-- Track lanes -->
 							{#each pane.rows as lane, laneIndex (lane.key)}
 								{@const track = lane.track}
+								{@const nextEdition = pane.rows[laneIndex + 1]?.edition?.name}
 								{@const resizable = laneIndex < pane.rows.length - 1}
 								{@const height = lane.flags.collapsed
 									? 26
@@ -1272,6 +1273,8 @@
 											{#if !outside[lane.key]}<TranslationLane
 													{track}
 													edition={lane.edition}
+													previousEdition={pane.rows[laneIndex - 1]?.edition?.name}
+													{nextEdition}
 													visible={visibleSubtitles}
 													replaced={preview?.replaced}
 													projected={translationPreview}
@@ -1281,6 +1284,7 @@
 										{:else if !outside[lane.key] || track.type === TrackType.Subtitle}
 											{#if !provisional}
 												<TrackComponent
+													{nextEdition}
 													{visibleSubtitles}
 													{showWords}
 													{track}
@@ -1318,7 +1322,13 @@
 															{@const clip = placement.clip as
 																| TimedSubtitle
 																| PredefinedSubtitleClip}
-															<SubtitleClipComponent {clip} {track} {placement} {showWords} />
+															<SubtitleClipComponent
+																{clip}
+																{track}
+																{placement}
+																{showWords}
+																{nextEdition}
+															/>
 														{/if}
 													</div>
 												{/if}
@@ -1421,6 +1431,19 @@
 	.lane :global(.caption[data-active-item]) {
 		box-shadow: inset 0 0 0 2px #cceaff;
 		background: color-mix(in srgb, var(--fill), #85bdff 22%);
+	}
+	.lane :global(.caption.joined-top) {
+		top: 0;
+		border-top-width: 0;
+		border-top-left-radius: 0;
+		border-top-right-radius: 0;
+	}
+	.lane :global(.caption.joined-bottom) {
+		/* Recouvre le séparateur de piste uniquement sous le segment traduit. */
+		bottom: -1px;
+		border-bottom-width: 0;
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
 	}
 	.lane :global(.caption.joined-left) {
 		border-left-color: transparent;

@@ -28,6 +28,7 @@
 	let {
 		track = $bindable(),
 		edition,
+		nextEdition,
 		children,
 		showWords = true,
 		visibleSubtitles,
@@ -39,6 +40,7 @@
 	}: {
 		track: Track;
 		edition?: string;
+		nextEdition?: string;
 		children?: Snippet;
 		showWords?: boolean;
 		visibleSubtitles?: ReturnType<Track['getClipsInRange']>;
@@ -173,6 +175,7 @@
 								bind:clip={track.clips[clipIndex] as TimedSubtitle}
 								{track}
 								{showWords}
+								{nextEdition}
 								{clipIndex}
 							/>
 						{/if}

@@ -113,7 +113,7 @@ export function formatYouTubeChapterLine(
  * @param {string | null} formatOverride Format imposé à la place du réglage du projet.
  * @param {boolean} intro Insère la carte d'introduction avant la première récitation.
  * @param {TimeRange[]} [intervals] Plages figées par le moniteur lors de l'export.
- * @returns {Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number }>} Contenu et métadonnées de l'export.
+ * @returns {Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number; durationMs:number }>} Contenu et métadonnées de l'export.
  */
 export async function generateYouTubeChapters(
 	project: Project,
@@ -122,7 +122,13 @@ export async function generateYouTubeChapters(
 	formatOverride: string | null = null,
 	intro = false,
 	intervals?: TimeRange[]
-): Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number }> {
+): Promise<{
+	content: string;
+	chapterCount: number;
+	exportStart: number;
+	exportEnd: number;
+	durationMs: number;
+}> {
 	const exportSettings = project.projectEditorState.export;
 	const subtitleTrack = project.content.timeline.getSubtitleTrack();
 	const subtitlesClips = subtitleTrack.clips.filter(
@@ -196,7 +202,7 @@ export async function generateYouTubeChapters(
 		if (chapterGroupKey === lastChapterGroupKey) continue;
 		lastChapterGroupKey = chapterGroupKey;
 		const timeFormatted =
-			chapters.length === 0 && !offset
+			chapters.length === 0
 				? '0:00'
 				: formatTimeForYouTube(offset + mapTimeToExportRanges(clip.startTime, retained));
 		const values = await getYouTubeChapterFormatValues(
@@ -213,11 +219,17 @@ export async function generateYouTubeChapters(
 
 	// Génère le contenu du fichier
 	let fileContent = 'YouTube Chapters:\n\n';
-	if (offset && chapters.length) fileContent += '0:00 Quran Caption\n';
+
 	for (const chapter of chapters) {
 		fileContent += `${chapter}\n`;
 	}
-	return { content: fileContent, chapterCount: chapters.length, exportStart, exportEnd };
+	return {
+		content: fileContent,
+		chapterCount: chapters.length,
+		exportStart,
+		exportEnd,
+		durationMs: offset + retained.reduce((sum, r) => sum + r.end - r.start, 0)
+	};
 }
 
 /**
@@ -285,4 +297,18 @@ function formatTimeForYouTube(timeMs: number): string {
 	} else {
 		return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 	}
+}
+
+/** @param {string} text Chapitres éditables. @param {number} durationMs Durée de la sortie.
+ * @returns {boolean} Repères absents, trop proches ou dans le désordre.
+ */
+export function chapterWarning(text: string, durationMs: number): boolean {
+	const times = Array.from(text.matchAll(/(?:^|\s)(\d+(?::[0-5]\d){1,2})(?=\s|$)/gm), (match) =>
+		match[1].split(':').reduce((n, value) => n * 60 + Number(value), 0)
+	);
+	return (
+		times.length < 3 ||
+		times[0] !== 0 ||
+		times.some((t, i) => (times[i + 1] ?? durationMs / 1000) - t < 10)
+	);
 }

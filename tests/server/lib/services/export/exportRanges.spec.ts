@@ -8,6 +8,17 @@ import {
 } from '$lib/services/export/exportRanges';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 
+it('merges a long ordered recitation without changing clip order', () => {
+	const clips = Array.from(
+		{ length: 6000 },
+		(_, i) => new SubtitleClip(i * 2000, i * 2000 + 1000, 1, 1, 0, 0, 'a', [], true, true)
+	);
+	expect(getRecitationRangesForExport(clips, 0, 12000000, 3000, 350)).toEqual([
+		{ start: 0, end: 11999350 }
+	]);
+	expect(clips[0].startTime).toBe(0);
+});
+
 describe('excludeTimeRanges', () => {
 	it('removes multiple overlapping ranges from retained export segments', () => {
 		expect(
@@ -85,4 +96,12 @@ describe('subtitle image capture range', () => {
 		).toEqual([3000]);
 		expect(getSubtitleImageCaptureTimings([], 0, 4000)).toEqual([]);
 	});
+});
+
+it('does not turn a gap touching two clips into recitation', () => {
+	const clips = [
+		new SubtitleClip(0, 1000, 1, 1, 0, 0, 'a', [], true, true),
+		new SubtitleClip(3000, 4000, 1, 2, 0, 0, 'b', [], true, true)
+	];
+	expect(getRecitationRangesForExport(clips, 1000, 3000, 3000, 350)).toEqual([]);
 });

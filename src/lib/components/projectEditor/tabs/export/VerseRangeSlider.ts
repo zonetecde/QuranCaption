@@ -84,3 +84,26 @@ export function exportVerseOptions(clips: SubtitleClip[]): VerseRangeSliderOptio
 		}))
 	);
 }
+
+/** Cherche l'intervalle le plus proche, avec priorité à la borne demandée en cas d'égalité.
+ * @param {VerseRangeSliderOption[]} units Occurrences ou sous-titres ordonnés.
+ * @param {number} ms Position du curseur.
+ * @param {'start'|'end'} edge Borne à modifier.
+ * @returns {number} Index ciblé ou -1.
+ */
+export function unitAtCursor(
+	units: VerseRangeSliderOption[],
+	ms: number,
+	edge: 'start' | 'end'
+): number {
+	let index = -1;
+	let distance = Infinity;
+	for (const [i, unit] of units.entries()) {
+		const gap = Math.max(0, unit.startTime - ms, ms - unit.endTime);
+		if (gap < distance || (gap === distance && edge === 'start')) {
+			distance = gap;
+			index = i;
+		}
+	}
+	return index;
+}

@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 use std::fs;
 use std::io::{BufReader, BufWriter, Read, Write};
-use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
@@ -146,17 +145,11 @@ fn validate_project_package_manifest(manifest: &ProjectPackageManifest) -> Resul
     Ok(())
 }
 
-/// Construit le chemin temporaire utilisé avant de finaliser un paquet.
-fn project_package_temp_path(path: &std::path::Path) -> PathBuf {
-    let mut temp_path = path.as_os_str().to_os_string();
-    temp_path.push(".part");
-    PathBuf::from(temp_path)
-}
-
 /// Empaquette un projet JSON et ses fichiers media dans une archive ZIP.
 #[tauri::command]
 pub fn pack_project_archive(
     destination: String,
+    overwrite: Option<bool>,
     project_json: String,
     assets: Vec<ProjectPackageAssetInput>,
     linked_images: Vec<ProjectPackageStyleImageInput>,
@@ -280,10 +273,11 @@ pub fn pack_project_archive(
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    let temp_path = project_package_temp_path(&output_path);
-
-    let result = (|| -> Result<(), String> {
-        let output = fs::File::create(&temp_path).map_err(|error| error.to_string())?;
+    let mut temporary =
+        tempfile::NamedTempFile::new_in(output_path.parent().unwrap_or(std::path::Path::new(".")))
+            .map_err(|error| error.to_string())?;
+    {
+        let output = temporary.as_file_mut();
         let mut archive = ZipWriter::new(BufWriter::new(output));
         let options =
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
@@ -345,26 +339,11 @@ pub fn pack_project_archive(
 
         archive
             .finish()
-            .map_err(|error| format!("Unable to finalize project package: {}", error))?;
-        Ok(())
-    })();
-
-    if let Err(error) = result {
-        let _ = fs::remove_file(&temp_path);
-        return Err(error);
+            .map_err(|error| error.to_string())?
+            .flush()
+            .map_err(|error| error.to_string())?;
     }
-
-    if output_path.exists() {
-        if let Err(error) = fs::remove_file(&output_path) {
-            let _ = fs::remove_file(&temp_path);
-            return Err(error.to_string());
-        }
-    }
-    if let Err(error) = fs::rename(&temp_path, &output_path) {
-        let _ = fs::remove_file(&temp_path);
-        return Err(error.to_string());
-    }
-    Ok(())
+    super::files::publish_export(temporary, &output_path, overwrite.unwrap_or(false))
 }
 
 /// Décompresse un paquet `.qc` dans le dossier d'assets d'un nouveau projet.
@@ -531,6 +510,7 @@ mod tests {
         let project = serde_json::json!({"type": "speech", "title": "خطبة"});
         pack_project_archive(
             archive.clone(),
+            None,
             project.to_string(),
             vec![ProjectPackageAssetInput {
                 id: 7,
@@ -541,6 +521,29 @@ mod tests {
             vec![],
         )
         .unwrap();
+        let saved = fs::read(&archive).unwrap();
+        assert_eq!(
+            pack_project_archive(
+                archive.clone(),
+                None,
+                project.to_string(),
+                vec![],
+                vec![],
+                vec![]
+            )
+            .unwrap_err(),
+            "EXPORT_EXISTS"
+        );
+        assert!(pack_project_archive(
+            archive.clone(),
+            Some(true),
+            "invalid".into(),
+            vec![],
+            vec![],
+            vec![]
+        )
+        .is_err());
+        assert_eq!(fs::read(&archive).unwrap(), saved);
         let manifest =
             unpack_project_archive(archive, output.to_string_lossy().into_owned()).unwrap();
         assert_eq!(manifest.project, project);

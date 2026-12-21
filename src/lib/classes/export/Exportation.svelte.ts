@@ -61,6 +61,9 @@ export default class Exportation extends SerializableBase {
 	outputCodec = '';
 	audioKbps = 0;
 	renderStartedAt = '';
+	manualPause = $state(false);
+	pausedAt = $state<number | null>(null);
+	pausedMs = $state(0);
 	intervals: { start: number; end: number }[] = [];
 	preferences?: Pick<
 		ExportSettings,
@@ -161,6 +164,9 @@ export default class Exportation extends SerializableBase {
 	toJSON(): Record<string, unknown> {
 		const data = super.toJSON();
 		delete data.exportLogs;
+		delete data.manualPause;
+		delete data.pausedAt;
+		delete data.pausedMs;
 		return data;
 	}
 

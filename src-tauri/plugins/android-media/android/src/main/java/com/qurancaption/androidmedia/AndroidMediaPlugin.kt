@@ -593,6 +593,15 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** Lit le nom attribué après une éventuelle collision chez le fournisseur. */
+    @Command
+    fun exportDisplayName(invoke: Invoke) {
+        runInBackground(invoke, "Failed to read export name") {
+            val uri = invoke.parseArgs(OpenUriArgs::class.java).uri
+            JSObject().apply { put("name", resolveDisplayName(uri)) }
+        }
+    }
+
     /**
      * Ouvre une URI Android dans l'application associée à son type MIME.
      *

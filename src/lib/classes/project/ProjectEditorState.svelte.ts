@@ -340,10 +340,12 @@ export class ExportState extends SerializableBase {
 	ytbChaptersTranslationEditionName: string = $state('');
 
 	// Indique la partie de la vidéo à exporter
+	rangeInitialized = $state(false);
 	exportRangeMode: 'time' | 'verse' | 'meaning' = $state('time');
 	meaningMaxDurationSeconds: number = $state(60);
 	includeAllMeaningVerses: boolean = $state(false);
 	meaningRanges: MeaningExportRange[] = $state([]);
+	meaningAdjustments = $state<Record<string, ExportSkipRange>>({});
 	meaningSource: string = $state('');
 	selectedMeaningRangeIds: string[] = $state([]);
 	videoStartTime: number = $state(0);

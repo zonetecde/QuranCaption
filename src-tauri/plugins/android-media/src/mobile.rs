@@ -180,6 +180,15 @@ impl<R: Runtime> AndroidMedia<R> {
             .map_err(Into::into)
     }
 
+    /// Interroge le fournisseur après publication.
+    pub fn export_display_name(&self, uri: String) -> Result<String> {
+        #[derive(serde::Deserialize)]
+        struct DisplayName { name: String }
+        self.0.run_mobile_plugin::<DisplayName>(
+            "exportDisplayName", OpenUriRequest { uri, mime_type: String::new() },
+        ).map(|response| response.name).map_err(Into::into)
+    }
+
     /// Ouvre une URI Android dans l'application capable de lire son type MIME.
     pub fn open_uri(&self, uri: String, mime_type: String) -> Result<bool> {
         self.0

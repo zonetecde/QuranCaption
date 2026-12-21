@@ -631,15 +631,21 @@ export class ProjectService {
 	 * Exporte un projet et tous ses assets locaux dans un fichier `.qc`.
 	 * @param {Project} project Projet à empaqueter.
 	 * @param {string} destination Chemin du fichier `.qc` à créer.
+	 * @param {boolean} overwrite Remplacement confirmé.
 	 * @returns {Promise<void>} Promesse résolue lorsque le paquet est écrit.
 	 */
-	static async exportProjectPackage(project: Project, destination: string): Promise<void> {
+	static async exportProjectPackage(
+		project: Project,
+		destination: string,
+		overwrite = false
+	): Promise<void> {
 		const projectPayload = encodeProject(project);
 		const { assets, linkedImages, fonts } = await this.getProjectPackageFiles(
 			project,
 			projectPayload
 		);
 		await invoke('pack_project_archive', {
+			overwrite,
 			destination,
 			projectJson: JSON.stringify(projectPayload),
 			assets,

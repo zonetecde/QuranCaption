@@ -155,7 +155,11 @@ export default class ModalManager {
 		}
 	}
 
-	static async confirmModal(text: string, yesNo: boolean = false): Promise<boolean> {
+	static async confirmModal(
+		text: string,
+		yesNo: boolean = false,
+		alternative?: { confirm: string; label: string; choose: () => void }
+	): Promise<boolean> {
 		return new Promise<boolean>((resolve) => {
 			// Créer un conteneur pour le modal
 			const container = document.createElement('div');
@@ -168,6 +172,7 @@ export default class ModalManager {
 				props: {
 					text: text,
 					yesNo: yesNo,
+					alternative,
 					resolve: (result: boolean) => {
 						// Nettoyer et résoudre
 						unmount(confirm);

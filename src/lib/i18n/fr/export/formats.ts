@@ -1,5 +1,13 @@
 export default {
 	desk: {
+		noRecitation:
+			'Aucune récitation dans la plage retenue. Modifiez la sélection ou les exclusions.',
+		collision: 'Ce fichier existe déjà',
+		replaceFile: 'Remplacer',
+		keepBoth: 'Conserver les deux',
+		invalidValue: 'Valeur incorrecte',
+		chapterWarning:
+			'YouTube attend au moins trois repères à partir de zéro, avec dix secondes minimum par chapitre.',
 		back: 'Retour au montage',
 		thumbnail: 'Miniature',
 		range: 'Plage',

@@ -7,6 +7,8 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import ModalManager from '../modals/ModalManager';
 	import Icon from '../shared/Icon.svelte';
+	import StyleToggle from '../projectEditor/tabs/styleEditor/controls/StyleToggle.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { clock } from '$lib/components/projectEditor/tabs/subtitlesEditor/desk';
 	import { onMount, onDestroy } from 'svelte';
 	import toast from 'svelte-5-french-toast';
@@ -468,6 +470,9 @@
 				{@const failed = exportation.currentState === ExportState.Error}
 				{@const ongoing = exportation.isOnGoing()}
 				{@const video = exportation.exportKind === ExportKind.Video}
+				{@const paused = ongoing && exportation.pausedAt != null}
+				{@const automatic = paused && !exportation.manualPause}
+				{@const renderTime = (exportation.pausedAt ?? currentTime) - exportation.pausedMs}
 				{@const ext =
 					exportation.exportKind === ExportKind.Image
 						? 'PNG'
@@ -510,13 +515,31 @@
 									{:else}{exportation.exportLabel || $LL.export.textExport()}{/if}</span
 								>
 								<span class="status"
-									><span class="material-icons">{getStateIcon(exportation.currentState)}</span
-									>{stateLabels[exportation.currentState]}
+									><span class="material-icons"
+										>{paused ? 'pause_circle' : getStateIcon(exportation.currentState)}</span
+									>{automatic
+										? $LL.exporterMonitor.waitingForPrevious()
+										: paused
+											? $LL.exporterMonitor.paused()
+											: stateLabels[exportation.currentState]}
 									{#if elapsed !== null}{' · '}{formatDuration(elapsed)}{/if}
 									{#if ongoing && !pending}{' · '}{Math.round(progress)}%{/if}
 								</span></button
 							>
 						</div>
+						{#if video && ongoing && !pending && !automatic}
+							{@const action = paused
+								? $LL.exporterMonitor.resumeVideo()
+								: $LL.exporterMonitor.pauseVideo()}
+							<button
+								title={action}
+								aria-label={action}
+								onclick={() => {
+									exportation.manualPause = !paused;
+									void ExportQueue.processExportQueue();
+								}}><span class="material-icons">{paused ? 'play_arrow' : 'pause'}</span></button
+							>
+						{/if}
 						{#if done}<button
 								class="reveal"
 								title={isAndroid ? monitorMessage('openFile') : exportation.finalFilePath}
@@ -545,7 +568,7 @@
 						>
 					</div>
 					{#if ongoing && !pending}
-						{@const eta = getEstimatedRemainingMs(exportation, currentTime)}
+						{@const eta = paused ? null : getEstimatedRemainingMs(exportation, renderTime)}
 						<div class="meter">
 							<progress value={progress} max="100" aria-label={$LL.export.progressLabel()}
 							></progress>
@@ -557,7 +580,7 @@
 								><span
 									>{$LL.export.exportTime()}
 									{formatDuration(
-										getExportElapsedMs(exportation, currentTime)
+										getExportElapsedMs(exportation, renderTime)
 									)}{#if eta !== null}{' · '}{formatDuration(eta)}
 										{$LL.export.estimated()}{/if}</span
 								>
@@ -665,6 +688,23 @@
 			{/each}
 		</div>
 		<div class="bottom">
+			{#if !isAndroid && globalState.settings}
+				{@const preferences = globalState.settings.exportSettings}
+				<StyleToggle
+					id="parallel-video-exports"
+					label={$LL.exporterMonitor.parallelVideoExports()}
+					checked={preferences.parallelVideoExports}
+					mixed={false}
+					onChange={(enabled) => {
+						preferences.parallelVideoExports = enabled;
+						void ExportQueue.processExportQueue();
+						void Settings.save();
+					}}
+				/>
+				<label class="cursor-pointer" for="parallel-video-exports">
+					{$LL.exporterMonitor.parallelVideoExports()}
+				</label>
+			{/if}
 			{#if finished.some((job) => youtubePublications[job.exportId]?.status !== 'uploading')}
 				<button
 					class="ms-auto"

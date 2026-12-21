@@ -1,3 +1,4 @@
+import { videoEncoding } from './videoEncoding';
 import {
 	frameRate,
 	normalizeTimeMs,
@@ -112,11 +113,13 @@ export async function prepareRender(
 	const state = project.projectEditorState.export;
 	const subtitles = project.content.timeline.getSubtitleTrack();
 	await prepareRenderResources(project);
-	const fps = exportData.fps || 30;
+	const imageJob = exportData.exportKind === ExportKind.Image;
+	const fps = imageJob ? 30 : exportData.fps;
+	const encoding = videoEncoding(state, exportData.preferences?.videoCodec, fps);
+	if (!imageJob && encoding.invalid) throw new Error(encoding.invalid);
 	const media = nativeMedia(project, fps);
 	const exportStart = normalizeTimeMs(exportData.videoStartTime || 0);
 	const exportEnd = normalizeTimeMs(exportData.videoEndTime || timelineSecondsToMs(media.duration));
-	const imageJob = exportData.exportKind === ExportKind.Image;
 	const exportRanges =
 		imageJob && exportEnd > exportStart
 			? [{ start: exportStart, end: exportEnd }]
@@ -161,12 +164,7 @@ export async function prepareRender(
 		...(!images
 			? {
 					dimensions: [width, height],
-					encoder: state.encoder,
-					bitrate: state.bitrate,
-					preset: state.preset,
-					crf: state.crf,
-					keyframes: state.keyframes,
-					audioKbps: state.audioKbps
+					...encoding.options
 				}
 			: {}),
 		path: destination,
@@ -181,7 +179,7 @@ export async function prepareRender(
 				? preferences.quranCaptionPromotionPosition
 				: null,
 		profile: preferences?.performanceProfile ?? 'balanced',
-		codec: preferences?.videoCodec ?? 'h264'
+		codec: state.exportWithoutBackground ? 'h264' : (preferences?.videoCodec ?? 'h264')
 	};
 	if (output.promotion) totalDuration += promotionDuration(totalDuration);
 

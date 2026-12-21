@@ -112,12 +112,17 @@
 		}
 	});
 
-	import { generateYouTubeChapters } from '$lib/services/export/youtubeChapters';
+	import { chapterWarning, generateYouTubeChapters } from '$lib/services/export/youtubeChapters';
 	const opts = $derived(globalState.getExportState);
 	const pref = $derived(globalState.settings!.exportSettings);
 	const editions = $derived(globalState.getProjectTranslation.addedTranslationEditions);
 	const withTranslation = $derived(opts.ytbChaptersFormat.includes('<verse-translation>'));
 	let text = $state('');
+	let durationMs = $state(0);
+	import { promotionDuration } from '$lib/services/export/exportRanges';
+	const warning = $derived(
+		($LL.export.desk as unknown as { chapterWarning: () => string }).chapterWarning()
+	);
 	let field: HTMLTextAreaElement;
 	let error = $state('');
 	const choices = $derived([
@@ -140,6 +145,10 @@
 		error = '';
 		void JSON.stringify(opts.skipRanges);
 		void opts.exportWithoutBackground;
+		const outro =
+			pref.includeQuranCaptionPromotion &&
+			pref.quranCaptionPromotionPosition === 'end' &&
+			!opts.exportWithoutBackground;
 		void generateYouTubeChapters(
 			project,
 			opts.ytbChaptersChoice,
@@ -148,7 +157,9 @@
 			pref.includeQuranCaptionPromotion && pref.quranCaptionPromotionPosition === 'start'
 		)
 			.then((result) => {
-				if (active) text = result.content.replace(/^YouTube Chapters:\s*/, '').trim();
+				if (!active) return;
+				durationMs = result.durationMs + (outro ? promotionDuration(result.durationMs) : 0);
+				text = result.content.replace(/^YouTube Chapters:\s*/, '').trim();
 			})
 			.catch((reason) => {
 				if (active) {
@@ -187,6 +198,9 @@
 		bind:value={text}
 	></textarea>
 	<p>{error || $LL.export.youtubeIntegrationDescription()}</p>
+	{#if !error && durationMs && chapterWarning(text, durationMs)}<small role="status"
+			>{warning}</small
+		>{/if}
 </div>
 <aside class="right">
 	<h2>{chapterCopy.chapterFormat()}</h2>

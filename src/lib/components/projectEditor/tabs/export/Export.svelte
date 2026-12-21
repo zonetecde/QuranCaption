@@ -45,14 +45,16 @@
 		else document.getElementById('export-mode')?.click();
 	}}
 >
-	{#if choice === 'subtitles'}<ExportSubtitles />
-	{:else if choice === 'chapters' && globalState.currentProject?.kind !== 'speech'}<ExportYtbChapters
-		/>
-	{:else if choice === 'project'}<ExportProjectData />
-	{:else if choice === 'images' && !isAndroid}<ExportImages />
-	{:else if choice === 'thumbnail' && globalState.currentProject?.kind !== 'speech'}<ExportSettings
-		/>
-	{:else}<ExportVideo />{/if}
+	{#key globalState.currentProject}
+		{#if choice === 'subtitles'}<ExportSubtitles />
+		{:else if choice === 'chapters' && globalState.currentProject?.kind !== 'speech'}<ExportYtbChapters
+			/>
+		{:else if choice === 'project'}<ExportProjectData />
+		{:else if choice === 'images' && !isAndroid}<ExportImages />
+		{:else if choice === 'thumbnail' && globalState.currentProject?.kind !== 'speech'}<ExportSettings
+			/>
+		{:else}<ExportVideo />{/if}
+	{/key}
 	<div class="split a">
 		<Divider
 			orientation="vertical"

@@ -243,3 +243,52 @@ mod tests {
         assert_eq!(copy_progress_percent(0, 0), 100);
     }
 }
+
+/// Publie le fichier complet sans écraser un homonyme créé entre-temps.
+pub(super) fn publish_export(
+    file: tempfile::NamedTempFile,
+    path: &std::path::Path,
+    overwrite: bool,
+) -> Result<(), String> {
+    file.as_file().sync_all().map_err(|e| e.to_string())?;
+    let result = if overwrite {
+        file.persist(path)
+    } else {
+        file.persist_noclobber(path)
+    };
+    result.map(|_| ()).map_err(|e| {
+        if !overwrite && e.error.kind() == std::io::ErrorKind::AlreadyExists {
+            "EXPORT_EXISTS".to_owned()
+        } else {
+            e.to_string()
+        }
+    })
+}
+
+/// Écrit les exports texte à côté du fichier cible avant publication atomique.
+#[tauri::command]
+pub fn save_export_file(location: String, content: String, overwrite: bool) -> Result<(), String> {
+    use std::io::Write;
+    let path = std::path::Path::new(&location);
+    let mut file = tempfile::NamedTempFile::new_in(path.parent().ok_or("Invalid export path")?)
+        .map_err(|e| e.to_string())?;
+    file.write_all(content.as_bytes())
+        .map_err(|e| e.to_string())?;
+    publish_export(file, path, overwrite)
+}
+
+/// Vérifie le refus de collision et le remplacement sur fichiers réels.
+#[test]
+fn export_collision() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.json");
+    let name = path.to_string_lossy().to_string();
+    save_export_file(name.clone(), "original".into(), false).unwrap();
+    assert_eq!(
+        save_export_file(name.clone(), "copy".into(), false).unwrap_err(),
+        "EXPORT_EXISTS"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "original");
+    save_export_file(name, "replacement".into(), true).unwrap();
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "replacement");
+}

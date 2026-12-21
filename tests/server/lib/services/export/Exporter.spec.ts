@@ -494,6 +494,58 @@ describe('Native project rendering', () => {
 		}
 	});
 
+	it('pauses only the newer video in FIFO mode and preserves manual pauses', async () => {
+		const previous = globalState.settings;
+		const settings = new Settings();
+		globalState.settings = settings;
+		const jobs = [4, 3, 2, 1].map(
+			(exportId) =>
+				({
+					exportId,
+					exportKind: ExportKind.Video,
+					currentState: ExportState.WaitingForRecord
+				}) as Exportation
+		);
+		const queue = ExportQueue as unknown as {
+			openExportWindow: (id: string) => Promise<void>;
+			processExportQueue: () => Promise<void>;
+		};
+		const open = vi.spyOn(queue, 'openExportWindow').mockResolvedValue();
+		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+		vi.spyOn(ExportService, 'currentlyExportingProjects').mockImplementation(() =>
+			jobs.filter((job) => job.currentState !== ExportState.Exported)
+		);
+		try {
+			await queue.processExportQueue();
+			await queue.processExportQueue();
+			await queue.processExportQueue();
+			expect(open.mock.calls).toEqual([['1'], ['2']]);
+			const pause = vi.spyOn(core, 'invoke').mockResolvedValue(true);
+			settings.exportSettings.parallelVideoExports = false;
+			await queue.processExportQueue();
+			expect(pause).toHaveBeenLastCalledWith('set_export_paused', { exportId: '2', paused: true });
+			jobs[3].currentState = ExportState.Exported;
+			await queue.processExportQueue();
+			expect(pause).toHaveBeenLastCalledWith('set_export_paused', { exportId: '2', paused: false });
+			expect(open).toHaveBeenCalledTimes(2);
+			jobs[2].currentState = ExportState.Exported;
+			await queue.processExportQueue();
+			await queue.processExportQueue();
+			expect(open.mock.calls).toEqual([['1'], ['2'], ['3']]);
+			jobs[1].manualPause = true;
+			await queue.processExportQueue();
+			settings.exportSettings.parallelVideoExports = true;
+			await queue.processExportQueue();
+			expect(open).toHaveBeenLastCalledWith('4');
+			expect(pause).toHaveBeenLastCalledWith('set_export_paused', { exportId: '3', paused: true });
+			jobs[1].manualPause = false;
+			await queue.processExportQueue();
+			expect(pause).toHaveBeenLastCalledWith('set_export_paused', { exportId: '3', paused: false });
+		} finally {
+			globalState.settings = previous;
+		}
+	});
+
 	it('advances to the next project without a capture window', async () => {
 		const prior = globalState.exportations;
 		const item = {
@@ -1074,6 +1126,150 @@ it.each([false, true])(
 			'<timestamp> V<verse-number>',
 			true
 		);
-		expect(intro.content).toContain('0:00 Quran Caption\n0:03 V1\n0:10 V3');
+		expect(intro.content).toContain('0:00 V1\n0:10 V3');
 	}
 );
+
+it('keeps a previous JSON export intact when the same name is reused', async () => {
+	const existing = '/exports/discours.json';
+	vi.spyOn(path, 'join').mockImplementation(async (...parts) => parts.join('/'));
+	vi.spyOn(fs, 'exists').mockImplementation(async (file) => file === existing);
+	vi.spyOn(ExportService, 'constrainFilePathLength').mockImplementation(async (file) => file);
+	const writes: string[] = [];
+	vi.spyOn(core, 'invoke').mockImplementation(async (cmd, args) => {
+		if (cmd === 'save_export_file') {
+			expect(args).toMatchObject({ overwrite: false, content: '{}' });
+			writes.push((args as { location: string }).location);
+			if (writes.length === 1) throw 'EXPORT_EXISTS';
+		}
+		return undefined as never;
+	});
+	await ExportFileService.saveTextFileToFolder(
+		'discours.json',
+		'{}',
+		'/exports',
+		'Subtitle JSON',
+		false
+	);
+	expect(writes).toEqual(['/exports/discours-1.json', '/exports/discours-2.json']);
+});
+
+it('checks chapter order, first timestamp, spacing and final duration without editing titles', async () => {
+	const { chapterWarning } = await import('$lib/services/export/youtubeChapters');
+	const valid = '0:00 A\n0:15 B\n0:25 C';
+	expect(chapterWarning(valid, 35000)).toBe(false);
+	for (const text of [
+		valid.slice(7),
+		valid.replace('0:00', '0:01'),
+		valid.replace('0:15', '0:26'),
+		valid.replace('0:15', '0:16')
+	])
+		expect(chapterWarning(text, 40000)).toBe(true);
+	expect(chapterWarning(valid, 34999)).toBe(true);
+});
+
+it('preserves fractional fps and rejects invalid active settings before encoding', async () => {
+	const { videoEncoding } = await import('$lib/services/export/videoEncoding');
+	const { ExportState } = await import('$lib/classes/project/ProjectEditorState.svelte');
+	const opts = new ExportState();
+	opts.fps = 29.97;
+	expect(videoEncoding(opts).invalid).toBeUndefined();
+	for (const keyframes of [1.5, -1, 61, NaN]) {
+		opts.keyframes = keyframes;
+		expect(videoEncoding(opts).invalid).toBe('keyframes');
+	}
+	opts.exportWithoutBackground = true;
+	expect(videoEncoding(opts).options.keyframes).toBe(0);
+	expect(videoEncoding(opts).invalid).toBeUndefined();
+});
+
+it('reopens the time selection and sends both intervals and fractional fps to the renderer', async () => {
+	initializeClassRegistry();
+	const track = new SubtitleTrack();
+	track.clips = [new SubtitleClip(0, 10000, 1, 1, 0, 0, 'A', [], true, true)];
+	const project = new Project(
+		new ProjectDetail('Range', ''),
+		new ProjectContent(
+			new Timeline([
+				track,
+				new AssetTrack(TrackType.Audio),
+				new AssetTrack(TrackType.Video),
+				new CustomTextTrack()
+			])
+		)
+	);
+	project.content.videoStyle.styles.push(
+		new StylesData('arabic', []),
+		new StylesData('global', [
+			new Category({
+				id: 'dimensions',
+				styles: [new Style({ id: 'video-dimension', value: { width: 1920, height: 1080 } })]
+			})
+		])
+	);
+	Object.assign(project.projectEditorState.export, {
+		rangeInitialized: true,
+		videoStartTime: 2000,
+		videoEndTime: 8000,
+		skipRanges: [{ startTime: 4000, endTime: 5000 }],
+		fps: 29.97,
+		encoder: 'software',
+		crf: 18,
+		keyframes: 2,
+		audioKbps: 128
+	});
+	const restored = decodeProject(encodeProject(project));
+	const state = restored.projectEditorState.export;
+	expect(state.rangeInitialized).toBe(true);
+	const { prepareRender } = await import('$lib/services/export/prepareRender');
+	const captions = await import('$lib/render/nativeCaptions');
+	vi.spyOn(captions, 'nativeCaptions').mockReturnValue([]);
+	const { output, totalDuration } = await prepareRender(
+		restored,
+		{ ...state, exportKind: ExportKind.Video } as unknown as Exportation,
+		'range.mp4'
+	);
+	expect(output).toMatchObject({
+		fps: 30000,
+		fpsDenominator: 1001,
+		encoder: 'software',
+		crf: 18,
+		keyframes: 2,
+		audioKbps: 128,
+		ranges: [
+			{ start: 2000, end: 4000 },
+			{ start: 5000, end: 8000 }
+		]
+	});
+	expect(totalDuration).toBe(5000);
+});
+
+it('limits multilingual preview generation to the page and keeps all cues for the file', async () => {
+	initializeClassRegistry();
+	const { generateSubtitles } = await import('$lib/services/export/subtitleContent');
+	const track = new SubtitleTrack();
+	const project = new Project(
+		new ProjectDetail('Pages', ''),
+		new ProjectContent(new Timeline([track]))
+	);
+	const options = new Settings().subtitleExportSettings;
+	options.includedTarget = { fr: true, en: true, id: true };
+	project.content.videoStyle.styles.push(new StylesData('arabic', []));
+	for (const name of Object.keys(options.includedTarget)) {
+		project.content.projectTranslation.addedTranslationEditions.push(
+			new Edition(name, name, '', name, 'ltr', '', '', '', '')
+		);
+		project.content.videoStyle.styles.push(new StylesData(name, []));
+	}
+	track.clips = Array.from({ length: 101 }, (_, i) => {
+		const clip = new SubtitleClip(i * 1000, i * 1000 + 1000, 1, 1, 0, 0, 'A', [], true, true);
+		for (const name of Object.keys(options.includedTarget))
+			clip.translations[name] = new VerseTranslation(name + i, 'reviewed');
+		return clip;
+	});
+	const result = await generateSubtitles(project, options, { start: 50, size: 50 });
+	const full = await generateSubtitles(project, options);
+	expect(result.subtitles).toEqual(full.subtitles.slice(50, 100));
+	expect(full.fileContent).toContain('id100');
+	expect(track.clips).toHaveLength(101);
+});

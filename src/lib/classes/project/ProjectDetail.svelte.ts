@@ -187,7 +187,7 @@ export class ProjectDetail extends SerializableBase {
 		fileNameFormat = ''
 	): string {
 		// Si un nom de fichier personnalisé est défini, l'utiliser
-		const customFileName = exportState.customFileName.trim();
+		const customFileName = exportState.customFileName.trim().replace(/\.(mp4|mov|webm)$/i, '');
 		if (customFileName) {
 			const sanitized = customFileName.replace(/[/\\:*?"<>|]/g, '_');
 			return sanitized;

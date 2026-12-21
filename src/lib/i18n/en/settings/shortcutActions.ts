@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'Shortcuts to insert pre-defined subtitle clips'
 	},
 	shortcutAction: {
+		EXPORT_START: 'Set export start',
+		EXPORT_END: 'Set export end',
 		TOGGLE_LAYERS: 'Layers',
 		LAYER_FRONT: 'Bring to Front',
 		LAYER_FORWARD: 'Bring Forward',

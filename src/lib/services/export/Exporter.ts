@@ -250,13 +250,16 @@ export default class Exporter {
 	 */
 	static async exportSubtitles(source: Project, options: SubtitleExportSettings) {
 		const projectName = ExportFileService.getProjectNameForFile(source);
-		const customFileName = options.customFileName.trim().replace(/[/\\:*?"<>|]/g, '_');
+		const customFileName = options.customFileName
+			.trim()
+			.replace(/\.(srt|vtt)$/i, '')
+			.replace(/[/\\:*?"<>|]/g, '_');
 		const { fileContent, settings, count } = await generateSubtitles(source, options);
 		const extension = settings.format.toLowerCase();
 		const fileName = customFileName
 			? `${customFileName}.${extension}`
 			: `qurancaption_subtitles_${projectName}.${extension}`;
-		await ExportFileService.saveTextFile(fileName, fileContent, 'Subtitles');
+		if (!(await ExportFileService.saveTextFile(fileName, fileContent, 'Subtitles'))) return;
 		AnalyticsService.trackSubtitlesExport(
 			settings.format,
 			settings.includedTargets,
@@ -320,8 +323,11 @@ export default class Exporter {
 			await join(exportFolder, fileName)
 		);
 
-		await ProjectService.exportProjectPackage(projectData, filePath);
-		await ExportFileService.trackExportedFile(filePath, get(LL).home.exportProject());
+		const result = await ExportFileService.destination(filePath, true, (path, overwrite) =>
+			ProjectService.exportProjectPackage(projectData, path, overwrite)
+		);
+		if (result)
+			await ExportFileService.trackExportedFile(result.path, get(LL).home.exportProject());
 	}
 
 	/**
@@ -427,7 +433,10 @@ export default class Exporter {
 		}
 
 		const projectName = ExportFileService.getProjectNameForFile(project);
-		const customFileName = state.customFileName.trim().replace(/[/\\:*?"<>|]/g, '_');
+		const customFileName = state.customFileName
+			.trim()
+			.replace(/\.txt$/i, '')
+			.replace(/[/\\:*?"<>|]/g, '_');
 		const fileName = customFileName
 			? `${customFileName}.txt`
 			: `qurancaption_chapters_${projectName}.txt`;
@@ -504,16 +513,12 @@ export default class Exporter {
 			exportFilePath = await ExportService.constrainFilePathLength(
 				root + '-' + suffix++ + '.' + videoExtension
 			);
-		const allowOverwrite = !isAndroid && (await exists(exportFilePath));
-		if (allowOverwrite) {
-			const confirmOverwrite = await ModalManager.confirmModal(
-				get(LL).export.overwriteExistingVideo(),
-				true
-			);
-			if (!confirmOverwrite) {
-				return;
-			}
-		}
+		const destination = isAndroid
+			? { path: exportFilePath, overwrite: false }
+			: await ExportFileService.destination(exportFilePath, true);
+		if (!destination) return;
+		exportFilePath = destination.path;
+		const allowOverwrite = destination.overwrite;
 
 		// Génère un ID d'export unique.
 		const exportId = Utilities.randomId().toString();

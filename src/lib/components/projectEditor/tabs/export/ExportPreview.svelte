@@ -20,6 +20,10 @@
 	} from './VerseRangeSlider';
 	import type { ExportSkipRange } from '$lib/classes/project/ProjectEditorState.svelte';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import { unitAtCursor } from './VerseRangeSlider';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import toast from 'svelte-5-french-toast';
 	import { onDestroy } from 'svelte';
 	let {
 		ranges,
@@ -71,6 +75,33 @@
 	});
 	let snap = $state(true);
 	type Edge = 'start' | 'end';
+	const keys = $derived(globalState.settings?.shortcuts?.TIMELINE);
+	$effect(() => {
+		if (!keys || disabled || (!byTime && !imageUnits && opts.exportRangeMode !== 'verse')) return;
+		return ShortcutService.registerShortcuts([
+			{ key: keys.EXPORT_START, onKeyDown: () => mark('start') },
+			{ key: keys.EXPORT_END, onKeyDown: () => mark('end') }
+		]);
+	});
+
+	/** @param {Edge} edge Borne à placer au curseur sans déplacement ni magnétisme. @returns {void} */
+	function mark(edge: Edge): void {
+		const ms = timeline.cursorPosition;
+		const index = units ? unitAtCursor(units, ms, edge) : -1;
+		const start = edge === 'start';
+		const value = units ? units[index][start ? 'startTime' : 'endTime'] : ms;
+		if (value < 0 || value > duration || (start ? value >= rangeEnd : value <= rangeStart)) {
+			toast($LL.export.desk.empty());
+			return;
+		}
+		if (imageUnits) {
+			if (start) imageStart = index;
+			else imageEnd = index;
+		} else
+			ProjectHistoryManager.track('trim export', () => {
+				opts[start ? 'videoStartTime' : 'videoEndTime'] = value;
+			});
+	}
 	let moving:
 		| {
 				id: number;
@@ -290,7 +321,10 @@
 		data-edge={edge}
 		data-skip={i}
 		aria-label={label}
-		title={units ? label : label + ' · ' + clock(ms)}
+		title={shortcutTitle(
+			units ? label : label + ' · ' + clock(ms),
+			skip ? undefined : keys?.[edge === 'start' ? 'EXPORT_START' : 'EXPORT_END']?.keys
+		)}
 		style:left={pct(ms)}
 		onkeydown={(ev) => {
 			if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;

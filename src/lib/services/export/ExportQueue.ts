@@ -1,3 +1,5 @@
+import { exists } from '@tauri-apps/plugin-fs';
+import { videoEncoding } from './videoEncoding';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
 	getCurrentWindow,
@@ -53,15 +55,38 @@ export default class ExportQueue {
 	 * @returns {Promise<void>} Inscription de la demande.
 	 */
 	static async enqueue(project: Project, options: AddExportOptions): Promise<void> {
+		if (options.exportKind !== ExportKind.Image) {
+			const { invalid } = videoEncoding(
+				project.projectEditorState.export,
+				options.preferences?.videoCodec
+			);
+			if (invalid)
+				throw new Error(
+					(get(LL).export.desk as unknown as { invalidValue: () => string }).invalidValue() +
+						' · ' +
+						invalid
+				);
+		}
 		if (project.kind === 'speech') project.projectEditorState.export.exportOnlyRecitation = false;
 		const id = project.detail.id;
 		const exportId = String(id);
-		const destination = await ExportService.constrainFilePathLength(options.finalFilePath);
-		try {
-			await invoke('reserve_export_media', { exportId, paths: mediaPaths(project), destination });
-		} catch (error) {
-			if (error === 'MEDIA_IN_USE') throw new Error(get(LL).exporterMonitor.mediaInUse());
-			throw error;
+		let destination = await ExportService.constrainFilePathLength(options.finalFilePath);
+		const base = destination;
+		const dot = options.exportKind === ExportKind.Image ? base.length : base.lastIndexOf('.');
+		for (let n = 1; ; ) {
+			try {
+				await invoke('reserve_export_media', { exportId, paths: mediaPaths(project), destination });
+				break;
+			} catch (error) {
+				if (error === 'MEDIA_IN_USE') throw new Error(get(LL).exporterMonitor.mediaInUse());
+				if (error !== 'EXPORT_FILE_EXISTS') throw error;
+				options = { ...options, allowOverwrite: false };
+				do {
+					destination = await ExportService.constrainFilePathLength(
+						base.slice(0, dot) + '-' + n++ + base.slice(dot)
+					);
+				} while (!isAndroid && (await exists(destination)));
+			}
 		}
 		try {
 			await this.ensureBackgroundWorkersStarted();
@@ -126,22 +151,40 @@ export default class ExportQueue {
 	/** Sérialise le démarrage, y compris pendant l'écriture de l'index.
 	 * @returns {Promise<void>} Fin de la tentative.
 	 */
-	private static async processExportQueue() {
+	static async processExportQueue() {
 		if (ExportQueue.isQueueTickRunning) return;
 		ExportQueue.isQueueTickRunning = true;
 		let nextExport: Exportation | undefined;
 
 		try {
+			const parallel =
+				!isAndroid && globalState.settings?.exportSettings.parallelVideoExports !== false;
+			const active = ExportService.currentlyExportingProjects()
+				.filter(
+					(item) =>
+						item.exportKind === ExportKind.Video &&
+						item.currentState !== ExportState.WaitingForRecord
+				)
+				.reverse();
+			// Les pauses manuelles survivent aux changements de priorité de la file.
+			for (const [index, item] of active.entries()) {
+				const paused = !!item.manualPause || (!parallel && index > 0);
+				if (paused === (item.pausedAt != null)) continue;
+				const applied = await invoke<boolean>('set_export_paused', {
+					exportId: String(item.exportId),
+					paused
+				});
+				if (!applied) continue;
+				if (paused) item.pausedAt = Date.now();
+				else {
+					item.pausedMs += Math.max(0, Date.now() - item.pausedAt!);
+					item.pausedAt = null;
+				}
+			}
 			if (
-				isAndroid
-					? ExportQueue.hasActiveVideoExport()
-					: ExportQueue.draining.size +
-							ExportService.currentlyExportingProjects().filter(
-								(item) =>
-									item.exportKind === ExportKind.Video &&
-									item.currentState !== ExportState.WaitingForRecord
-							).length >=
-						2
+				parallel
+					? active.length + ExportQueue.draining.size >= 2
+					: ExportQueue.hasActiveVideoExport()
 			)
 				return;
 

@@ -4,6 +4,7 @@ import { projectTask } from '../providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { get } from 'svelte/store';
 
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import type exportCopy from '$lib/i18n/en/export';
@@ -21,17 +22,23 @@ export type MeaningExportRange = {
 	context: string;
 };
 /** Identifie le texte et les bornes analysés sans conserver de seconde transcription.
- * @param {Project} project Projet de discours.
+ * @param {Project} project Projet analysé.
  * @returns {string} Empreinte des segments de la piste.
  */
 export function meaningSource(project: Project): string {
 	const source = JSON.stringify(
-		getSpeechTrack(project).clips.map((c) => [
-			c.id,
-			c.startTime,
-			c.endTime,
-			c instanceof SpeechClip ? c.text : ''
-		])
+		project.content.timeline
+			.getSubtitleTrack()
+			.clips.map((c) => [
+				c.id,
+				c.startTime,
+				c.endTime,
+				c instanceof SpeechClip
+					? c.text
+					: c instanceof SubtitleClip
+						? [c.getVerseKey(), c.text]
+						: ''
+			])
 	);
 	let hash = 2166136261;
 	for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);

@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'Raccourcis pour insérer des clips de sous-titres prédéfinis'
 	},
 	shortcutAction: {
+		EXPORT_START: 'Définir le début de l’export',
+		EXPORT_END: 'Définir la fin de l’export',
 		TOGGLE_LAYERS: 'Calques',
 		LAYER_FRONT: 'Mettre au premier plan',
 		LAYER_FORWARD: 'Avancer',

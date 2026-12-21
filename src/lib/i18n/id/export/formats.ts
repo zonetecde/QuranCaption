@@ -1,5 +1,12 @@
 export default {
 	desk: {
+		noRecitation: 'Tidak ada bacaan tersisa. Ubah rentang pilihan atau pengecualian.',
+		collision: 'File sudah ada',
+		replaceFile: 'Ganti',
+		keepBoth: 'Simpan keduanya',
+		invalidValue: 'Nilai tidak valid',
+		chapterWarning:
+			'YouTube memerlukan minimal tiga penanda mulai dari nol dengan durasi minimal sepuluh detik per bab.',
 		back: 'Kembali ke editor',
 		thumbnail: 'Gambar mini',
 		range: 'Rentang',

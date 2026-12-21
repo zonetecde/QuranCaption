@@ -59,6 +59,8 @@ export default {
 			TRACK_UP: 'Move the track up one position in its group.',
 			TRACK_DOWN: 'Move the track down one position in its group.',
 			HIDE_TRACK: 'Hide the track or show it again.',
+			EXPORT_START: 'Use the playhead in Video (time or verse) or Images (subtitle).',
+			EXPORT_END: 'Use the playhead in Video (time or verse) or Images (subtitle).',
 			CENTER_PLAYHEAD:
 				'Scroll the timeline to center the playhead without changing the current time.',
 			PREVIOUS_VERSE: 'Load the previous verse in the word selector.',

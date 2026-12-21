@@ -471,3 +471,12 @@ pub async fn is_android_export_notification_cancelled(
         Ok(false)
     }
 }
+
+/// Lit le nom effectivement attribué au document exporté.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn android_export_name(app_handle: tauri::AppHandle, uri: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        app_handle.android_media().export_display_name(uri).map_err(|e| e.to_string())
+    }).await.map_err(|e| e.to_string())?
+}

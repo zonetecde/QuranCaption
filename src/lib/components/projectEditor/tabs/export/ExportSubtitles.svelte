@@ -58,6 +58,15 @@
 			? SubtitleFileContentGenerator.formatSRTTime
 			: SubtitleFileContentGenerator.formatVTTTime
 	);
+	const pageSize = 50;
+	let page = $state(0);
+	const timedClips = $derived(
+		project.content.timeline
+			.getSubtitleTrack()
+			.clips.filter((c) => isTimedSubtitle(c) || c instanceof PredefinedSubtitleClip)
+	);
+	const lastPage = $derived(Math.max(0, Math.ceil(timedClips.length / pageSize) - 1));
+	const offset = $derived(Math.min(page, lastPage) * pageSize);
 	let preview = $state<
 		{ startTimeMs: number; endTimeMs: number; runs: { text: string; font: string }[] }[]
 	>([]);
@@ -75,16 +84,15 @@
 		const version = settings.arabicTextFormat === 'V1' ? '1' : '2';
 		const usePages = qpc;
 		const source = project;
+		const start = offset;
+		const clips = timedClips.slice(start, start + pageSize);
 		let active = true;
 		busy = true;
 		error = '';
 		const timer = setTimeout(async () => {
 			try {
-				const result = await generateSubtitles(source, settings);
+				const result = await generateSubtitles(source, settings, { start, size: pageSize });
 				if (!active) return;
-				const clips = source.content.timeline
-					.getSubtitleTrack()
-					.clips.filter((c) => isTimedSubtitle(c) || c instanceof PredefinedSubtitleClip);
 				const fonts = new Set<string>();
 				const cues = await Promise.all(
 					result.subtitles.map(async (cue, i) => {
@@ -227,14 +235,27 @@
 	</section>
 </aside>
 <div class="center copy">
+	{#if lastPage > 0}
+		<nav class="flex items-center justify-center gap-3" dir="ltr">
+			<button disabled={!offset || busy} onclick={() => (page = offset / pageSize - 1)}
+				>‹ {offset ? Math.max(1, offset - pageSize + 1) + '–' + offset : ''}</button
+			>
+			<bdi>{offset / pageSize + 1} / {lastPage + 1}</bdi>
+			<button disabled={page >= lastPage || busy} onclick={() => page++}
+				>{page < lastPage
+					? offset + pageSize + 1 + '–' + Math.min(timedClips.length, offset + 2 * pageSize)
+					: ''} ›</button
+			>
+		</nav>
+	{/if}
 	{#if busy && !preview.length}<p>{$LL.common.loading()}</p>
 	{:else if error}<p role="alert">{error}</p>
 		<button onclick={() => retry++}>{$LL.common.retry()}</button>
 	{:else}{#each preview as cue, i}<section>
 				<bdi dir="ltr"
-					>{#if opts.subtitleFormat === 'SRT'}{i + 1}{'  '}{/if}{timestamp(cue.startTimeMs)} --> {timestamp(
-						cue.endTimeMs
-					)}</bdi
+					>{#if opts.subtitleFormat === 'SRT'}{offset + i + 1}{'  '}{/if}{timestamp(
+						cue.startTimeMs
+					)} --> {timestamp(cue.endTimeMs)}</bdi
 				>
 				<div dir={cue.runs[0]?.font ? 'rtl' : 'auto'}>
 					{#each cue.runs as run}

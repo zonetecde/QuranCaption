@@ -1,3 +1,7 @@
+import { exists } from '@tauri-apps/plugin-fs';
+import ModalManager from '$lib/components/modals/ModalManager';
+import { get } from 'svelte/store';
+import LL from '$lib/i18n/i18n-svelte';
 import { isAndroid } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
@@ -8,6 +12,47 @@ import { Utilities } from '$lib/core/Utilities';
 import type { Project } from '$lib/classes/project/Project';
 
 export default class ExportFileService {
+	/** Choisit un nom libre et retente si une autre publication gagne la course.
+	 * @param {string} path Destination demandée.
+	 * @param {boolean} interactive Proposer le remplacement.
+	 * @param {Function} [publish] Publication atomique du texte ou du paquet.
+	 * @returns {Promise<{path:string,overwrite:boolean}|null>} Destination effective ou annulation.
+	 */
+	static async destination(
+		path: string,
+		interactive: boolean,
+		publish?: (path: string, overwrite: boolean) => Promise<void>
+	) {
+		const dot = path.lastIndexOf('.');
+		let candidate = path;
+		let overwrite = false;
+		if (interactive && (await exists(path))) {
+			const d = get(LL).export.desk as unknown as Record<string, () => string>;
+			let keep = false;
+			overwrite = await ModalManager.confirmModal(d.collision() + '\n' + path, false, {
+				confirm: d.replaceFile(),
+				label: d.keepBoth(),
+				choose: () => {
+					keep = true;
+				}
+			});
+			if (!overwrite && !keep) return null;
+		}
+		for (let n = 1; ; n++) {
+			if (overwrite || !(await exists(candidate))) {
+				try {
+					await publish?.(candidate, overwrite);
+					return { path: candidate, overwrite };
+				} catch (error) {
+					if (overwrite || error !== 'EXPORT_EXISTS') throw error;
+				}
+			}
+			candidate = await ExportService.constrainFilePathLength(
+				path.slice(0, dot) + '-' + n + path.slice(dot)
+			);
+		}
+	}
+
 	static sanitizeFileName(value: string): string {
 		return value.replace(/[/\\:*?"<>|]/g, '_').trim() || 'export';
 	}
@@ -32,6 +77,11 @@ export default class ExportFileService {
 		displayFileName?: string,
 		fileBytes: number | null = null
 	): Promise<string> {
+		if (isAndroid && filePath.startsWith('content://'))
+			displayFileName = await invoke<string>('android_export_name', { uri: filePath }).catch(
+				() => displayFileName
+			);
+		else if (isAndroid) displayFileName = undefined;
 		const fileName = displayFileName ?? filePath.split(/[/\\]/).at(-1)!;
 		const exportId = Utilities.randomId();
 		const item = new Exportation(
@@ -102,10 +152,13 @@ export default class ExportFileService {
 		const filePath = await ExportService.constrainFilePathLength(
 			await join(exportFolder, fileName)
 		);
-		await invoke('save_file', { location: filePath, content });
-		if (!trackInExportMonitor) return filePath;
+		const result = await this.destination(filePath, trackInExportMonitor, (location, overwrite) =>
+			invoke<void>('save_export_file', { location, content, overwrite })
+		);
+		if (!result) return '';
+		if (!trackInExportMonitor) return result.path;
 		return this.trackExportedFile(
-			filePath,
+			result.path,
 			exportLabel,
 			undefined,
 			new TextEncoder().encode(content).length

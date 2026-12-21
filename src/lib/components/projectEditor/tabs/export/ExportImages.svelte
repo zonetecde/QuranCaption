@@ -12,15 +12,15 @@
 
 	let starting = $state(false);
 	onMount(() => {
-		if (!globalState.getExportState.videoEndTime) {
-			ProjectHistoryManager.track('initialize image export range', () => {
-				globalState.getExportState.videoEndTime =
+		if (!opts.videoEndTime && !opts.videoStartTime && !opts.rangeInitialized) {
+			ProjectHistoryManager.ignore(() => {
+				opts.videoEndTime =
 					globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
 			});
 		}
 		// Élargir la plage vidéo aux sous-titres entiers sans modifier le montage.
 		const first = units.findIndex((unit) => unit.endTime > opts.videoStartTime);
-		const last = units.findLastIndex((unit) => unit.startTime < opts.videoEndTime);
+		const last = units.findLastIndex((unit) => unit.startTime < (opts.videoEndTime || Infinity));
 		if (first >= 0 && last >= first) {
 			start = first;
 			end = last;
@@ -74,7 +74,7 @@
 						: clip instanceof PredefinedSubtitleClip
 							? clip.predefinedSubtitleType
 							: '#' + (i + 1),
-				newOccurrence: !(clip instanceof SubtitleClip && clip.startWordIndex > 0),
+				newOccurrence: true,
 				startTime: clip.startTime,
 				endTime: clip.endTime
 			}))

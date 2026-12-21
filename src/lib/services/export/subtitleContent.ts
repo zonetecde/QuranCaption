@@ -21,17 +21,40 @@ import SubtitleFileContentGenerator from '$lib/classes/export/SubtitleFileConten
 import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 import IndopakQuranProvider from '$lib/services/quran/IndopakQuranProvider';
-import type { Project } from '$lib/classes/project/Project';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 
 /**
  * Prépare une révision SRT ou VTT sans ouvrir de dialogue ni enregistrer un export.
  * @param {Project} source Projet à exporter.
  * @param {SubtitleExportSettings} options Format et langues demandées.
+ * @param {{start:number, size:number}} [page] Limite la génération à une page de prévisualisation.
  * @returns {Promise<object>} Contenu avec les paramètres effectivement utilisés.
  */
-export async function generateSubtitles(source: Project, options: SubtitleExportSettings) {
-	const project = source.clone();
+export async function generateSubtitles(
+	source: Project,
+	options: SubtitleExportSettings,
+	page?: { start: number; size: number }
+) {
+	let project: Project;
+	if (page) {
+		// Isoler la page avant la sérialisation des clips et des traductions.
+		const track = source.kind === 'speech' ? new SpeechTrack() : new SubtitleTrack();
+		const { timeline, projectTranslation, videoStyle } = source.content;
+		track.clips = timeline
+			.getSubtitleTrack()
+			.clips.filter((c) => isTimedSubtitle(c) || c instanceof PredefinedSubtitleClip)
+			.slice(page.start, page.start + page.size)
+			.map((c) => c.clone());
+		project = new Project(
+			source.detail.clone(),
+			new ProjectContent(new Timeline([track]), [], projectTranslation.clone(), videoStyle.clone())
+		);
+	} else project = source.clone();
 	const { videoStyle, timeline, projectTranslation } = project.content;
 	const clips = timeline.getSubtitleTrack().clips;
 	const es = { ...options };

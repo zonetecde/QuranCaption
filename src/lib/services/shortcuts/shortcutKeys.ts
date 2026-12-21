@@ -72,6 +72,8 @@ const catalog = {
 		VERTICAL_SCROLL: ['wheel', 'wheel'],
 		FRAME_BY_FRAME_SCROLL: ['wheel', 'alt+wheel'],
 		CENTER_PLAYHEAD: ['timeline'],
+		EXPORT_START: ['timeline', 'i'],
+		EXPORT_END: ['timeline', 'o'],
 		TOGGLE_VERSE_RULER: ['timeline'],
 		TOGGLE_WORD_TIMINGS: ['timeline'],
 		PIN_MERGE_CONTROLS: ['timeline'],

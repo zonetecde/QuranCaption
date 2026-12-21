@@ -2,7 +2,10 @@ use crate::utils::path::normalize_output_path;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{LazyLock, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Condvar, LazyLock, Mutex,
+    },
 };
 
 #[derive(Default)]
@@ -16,6 +19,7 @@ struct Reservation {
     inputs: Vec<PathBuf>,
     output: PathBuf,
     running: bool,
+    pause: Arc<ExportPause>,
 }
 
 static MEDIA: LazyLock<Mutex<Reservations>> = LazyLock::new(Default::default);
@@ -78,17 +82,58 @@ pub fn reserve_export_media(
             inputs,
             output,
             running: false,
+            pause: Arc::default(),
         },
     );
     Ok(())
 }
 
+/// Partagée dès la réservation pour accepter une pause pendant l'initialisation.
+#[derive(Debug, Default)]
+pub(crate) struct ExportPause {
+    paused: Mutex<bool>,
+    ready: Condvar,
+}
+
+impl ExportPause {
+    /// Réveille le rendu à la reprise ou à l'annulation.
+    pub(crate) fn set(&self, paused: bool) {
+        *self.paused.lock().unwrap() = paused;
+        if !paused {
+            self.ready.notify_all();
+        }
+    }
+
+    /// Attend entre deux blocs sans retenir le verrou global des exports.
+    pub(crate) fn wait(&self, cancel: &AtomicBool) -> Result<(), String> {
+        let mut paused = self.paused.lock().unwrap();
+        while *paused && !cancel.load(Ordering::Acquire) {
+            paused = self.ready.wait(paused).unwrap();
+        }
+        if cancel.load(Ordering::Acquire) {
+            return Err("EXPORT_CANCELLED".into());
+        }
+        Ok(())
+    }
+}
+
+/// Suspend ou reprend uniquement le rendu désigné, sans fermer son encodeur.
+#[tauri::command]
+pub fn set_export_paused(export_id: String, paused: bool) -> bool {
+    let media = MEDIA.lock().unwrap();
+    let Some(job) = media.jobs.get(&export_id) else {
+        return false;
+    };
+    job.pause.set(paused);
+    true
+}
+
 /// Un coordinateur fermé ou annulé ne peut plus démarrer le moteur.
-pub(crate) fn start(id: &str) -> Result<(), String> {
+pub(crate) fn start(id: &str) -> Result<Arc<ExportPause>, String> {
     let mut media = MEDIA.lock().unwrap();
     let job = media.jobs.get_mut(id).ok_or("EXPORT_CANCELLED")?;
     job.running = true;
-    Ok(())
+    Ok(job.pause.clone())
 }
 
 /// Le moteur est le seul à pouvoir libérer ses sources une fois le rendu commencé.
@@ -132,6 +177,31 @@ pub fn end_media_removal(token: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Vérifie la pause avant lancement, la reprise et l'annulation pendant l'attente.
+    #[test]
+    fn pause_resume_and_cancel() {
+        use std::{sync::mpsc, time::Duration};
+        let cancel = Arc::new(AtomicBool::new(false));
+        reserve_export_media("pause-test".into(), vec![], "pause-test.mp4".into()).unwrap();
+        assert!(set_export_paused("pause-test".into(), true));
+        let pause = start("pause-test").unwrap();
+        for canceled in [false, true] {
+            pause.set(true);
+            let (tx, rx) = mpsc::channel();
+            let gate = pause.clone();
+            let flag = cancel.clone();
+            let worker = std::thread::spawn(move || tx.send(gate.wait(&flag)).unwrap());
+            assert!(rx.recv_timeout(Duration::from_millis(30)).is_err());
+            cancel.store(canceled, Ordering::Release);
+            assert!(set_export_paused("pause-test".into(), false));
+            let result = rx.recv_timeout(Duration::from_secs(2)).unwrap();
+            assert_eq!(result.is_err(), canceled);
+            worker.join().unwrap();
+        }
+        finished("pause-test");
+        assert!(!set_export_paused("pause-test".into(), true));
+    }
 
     /// Deux demandes partagent une source, une annulation ne déverrouille pas l'autre.
     #[test]

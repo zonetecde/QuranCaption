@@ -26,6 +26,7 @@ use std::sync::{atomic::AtomicU32, LazyLock};
 struct Job {
     cancel: Arc<AtomicBool>,
     done: AtomicU32,
+    pause: Arc<reservations::ExportPause>,
 }
 static JOBS: LazyLock<Mutex<HashMap<String, Arc<Job>>>> = LazyLock::new(Default::default);
 
@@ -70,6 +71,7 @@ pub fn cancel_export(export_id: String) -> bool {
     let jobs = JOBS.lock().unwrap();
     if let Some(job) = jobs.get(&export_id) {
         job.cancel.store(true, Ordering::Release);
+        job.pause.set(false);
         return true;
     }
     // Fermer la réservation sous le verrou du démarrage interdit tout lancement tardif.
@@ -96,15 +98,18 @@ pub async fn render_project(
     output: Output,
 ) -> Result<String, String> {
     fonts::init(&app);
-    let job = Arc::new(Job::default());
-    {
+    let job = {
         let mut jobs = JOBS.lock().unwrap();
         if jobs.contains_key(&export_id) {
             return Err("duplicate export".into());
         }
-        reservations::start(&export_id)?;
+        let job = Arc::new(Job {
+            pause: reservations::start(&export_id)?,
+            ..Job::default()
+        });
         jobs.insert(export_id.clone(), job.clone());
-    }
+        job
+    };
     let started = Instant::now();
     log::info!(
         "export: {} fps, codec={}, profile={}, ranges={}, captions={}",
@@ -118,6 +123,7 @@ pub async fn render_project(
         if output.alpha {
             media.videos.retain(|clip| clip.foreground());
         }
+        job.pause.wait(&job.cancel)?;
         media.resolve(false)?;
         let atlas = text::Atlas::default().prepare(captions)?;
         run(media, Arc::new(atlas), output, &job)
@@ -144,6 +150,19 @@ fn run(
     job: &Job,
 ) -> Result<String, String> {
     let fps = out.rate;
+    let software = out.encoder.as_deref() == Some("software");
+    let invalid_software = software
+        && ((!out.bitrate.is_some_and(|v| v > 0.) && out.crf.is_some_and(|v| v > 51))
+            || !matches!(out.preset.as_deref(), None | Some("veryfast" | "fast" | "medium" | "slow")));
+    if out.audio_kbps.is_some_and(|v| !matches!(v, 96 | 128 | 192 | 256 | 320))
+        || (!out.alpha && (invalid_software
+            || out.keyframes.is_some_and(|v| v > 60)
+            || out.bitrate.is_some_and(|v| v != 0. && !(0.1..=200.).contains(&v))
+            || !matches!(out.codec.as_str(), "h264" | "h265")
+            || !matches!(out.encoder.as_deref(), None | Some("auto" | "software"))))
+    {
+        return Err("Invalid export encoding".into());
+    }
     if !fps.valid()
         || out.ranges.is_empty()
         || out
@@ -330,7 +349,6 @@ fn run(
             }
             filters.push("unpremultiply=inplace=1".into());
         } else {
-            let software = out.encoder.as_deref() == Some("software");
             let mut encoding = if software {
                 let preset = match out.preset.as_deref() {
                     Some("fast") => "fast",
@@ -411,9 +429,7 @@ fn run(
     let mut segment = 0;
     let mut elapsed = 0_u64;
     for n in 0..count {
-        if job.cancel.load(Ordering::Acquire) {
-            return Err("EXPORT_CANCELLED".into());
-        }
+        job.pause.wait(&job.cancel)?;
         let frame_us = fps.time_us(n);
         let t = time::seconds(frame_us) - lead;
         let card = if extra == 0. {

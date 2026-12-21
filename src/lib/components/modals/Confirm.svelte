@@ -6,10 +6,12 @@
 	let {
 		text,
 		yesNo = false,
+		alternative,
 		resolve
 	}: {
 		text: string;
 		yesNo?: boolean;
+		alternative?: { confirm: string; label: string; choose: () => void };
 		resolve: (result: boolean) => void;
 	} = $props();
 </script>
@@ -39,7 +41,7 @@
 	</div>
 
 	<!-- Action buttons -->
-	<div class="flex justify-end gap-3">
+	<div class="flex flex-wrap justify-end gap-3">
 		<button
 			class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105"
 			onclick={(e) => {
@@ -49,6 +51,13 @@
 		>
 			{yesNo ? $LL.common.no() : $LL.common.cancel()}
 		</button>
+		{#if alternative}<button
+				class="btn px-4"
+				onclick={() => {
+					alternative.choose();
+					resolve(false);
+				}}>{alternative.label}</button
+			>{/if}
 		<button
 			class="btn-accent px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105
 			       shadow-lg hover:shadow-xl"
@@ -57,7 +66,7 @@
 				resolve(true);
 			}}
 		>
-			{yesNo ? $LL.common.yes() : $LL.common.confirm()}
+			{alternative?.confirm ?? (yesNo ? $LL.common.yes() : $LL.common.confirm())}
 		</button>
 	</div>
 </div>

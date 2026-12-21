@@ -527,6 +527,7 @@ export function applyExportProgress(data: ExportProgress): void {
 		}
 
 		if (data.finalFilePath) exportation.finalFilePath = data.finalFilePath;
+		if (data.finalFileName) exportation.finalFileName = data.finalFileName;
 		exportation.percentageProgress = data.progress;
 		exportation.currentState = data.currentState;
 		exportation.currentTreatedTime = data.currentTime;
@@ -552,7 +553,10 @@ export function applyExportProgress(data: ExportProgress): void {
 		if (data.currentState === ExportState.Exported) {
 			const startMs = parseIsoDateMs(exportation.renderStartedAt || exportation.date);
 			if (startMs !== null) {
-				exportation.totalExportTimeMs = Math.max(0, Date.now() - startMs);
+				exportation.totalExportTimeMs = Math.max(
+					0,
+					(exportation.pausedAt ?? Date.now()) - startMs - exportation.pausedMs
+				);
 			}
 
 			if (exportation.exportKind === ExportKind.Video) {
@@ -601,6 +605,7 @@ export function applyExportProgress(data: ExportProgress): void {
 }
 
 export interface ExportProgress {
+	finalFileName?: string;
 	finalFilePath?: string;
 	videoLength?: number;
 	exportId: number;

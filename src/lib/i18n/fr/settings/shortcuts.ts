@@ -62,6 +62,8 @@ export default {
 			TRACK_UP: 'Monte la piste d’un rang dans son groupe.',
 			TRACK_DOWN: 'Descend la piste d’un rang dans son groupe.',
 			HIDE_TRACK: 'Masque la piste ou la rend à nouveau visible.',
+			EXPORT_START: 'Utilise le curseur dans Vidéo (temps ou verset) ou Images (sous-titre).',
+			EXPORT_END: 'Utilise le curseur dans Vidéo (temps ou verset) ou Images (sous-titre).',
 			CENTER_PLAYHEAD:
 				'Fait défiler la timeline pour centrer la tête de lecture sans changer sa position dans le temps.',
 			PREVIOUS_VERSE: 'Affiche le verset précédent dans le sélecteur de mots.',

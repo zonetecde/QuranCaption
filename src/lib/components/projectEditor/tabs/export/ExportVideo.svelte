@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { videoEncoding } from '$lib/services/export/videoEncoding';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -93,11 +94,29 @@
 	};
 	let reviewCopy = $derived($LL.export as unknown as ExportReviewCopy);
 	import { meaningSource } from '$lib/services/export/SpeechMeaningExportService';
+	const exportVerses = $derived(exportVerseOptions(globalState.getSubtitleClips));
 	const stale = $derived(
-		speech && !!opts.meaningRanges.length && opts.meaningSource !== meaningSource(project)
+		!!opts.meaningRanges.length && opts.meaningSource !== meaningSource(project)
 	);
-	let meaningRanges = $derived(stale ? [] : opts.meaningRanges);
-	let selectedMeaningRangeId = $state<string | null>(null);
+	const meaningRanges = $derived(
+		stale
+			? []
+			: opts.meaningRanges.map((range) => {
+					const adjustment = opts.meaningAdjustments[range.id];
+					if (!adjustment || !('startKey' in range)) return range;
+					const { startTime, endTime } = adjustment;
+					const { start, end } = getVerseRangeSliderIndexes(exportVerses, startTime, endTime);
+					return {
+						...range,
+						startTime,
+						endTime,
+						startKey: exportVerses[start].key,
+						endKey: exportVerses[end].key,
+						durationMs: endTime - startTime,
+						exceedsMaxDuration: endTime - startTime > opts.meaningMaxDurationSeconds * 1000
+					};
+				})
+	);
 	let selectedMeaningRangeIds = $derived(opts.selectedMeaningRangeIds ?? []);
 	const selectedRanges = $derived(
 		meaningRanges.filter((range) => selectedMeaningRangeIds.includes(range.id))
@@ -106,15 +125,7 @@
 	let meaningMissingVerseCount = $state(0);
 	let isGeneratingMeaningRanges = $state(false);
 	let exportReviewAcknowledged = $state(false);
-	let exportReviewCounts = $derived.by(() => {
-		const intervals = kept.map((r) => ({ startTime: r.start, endTime: r.end }));
-		const counts = {
-			lowConfidence: 0,
-			missingWords: 0,
-			translations: 0,
-			firstTranslation: -1,
-			firstSubtitle: -1
-		};
+	const diagnostics = $derived.by(() => {
 		const visibleTranslationEditions =
 			globalState.getProjectTranslation.addedTranslationEditions.filter(
 				(edition) =>
@@ -122,22 +133,12 @@
 						?.value === true
 			);
 
+		const issues = [];
 		for (const clip of globalState.getSubtitleTrack.clips) {
-			if (
-				!(clip instanceof ClipWithTranslation) ||
-				!intervals.some(
-					({ startTime, endTime }) => clip.endTime > startTime && clip.startTime < endTime
-				)
-			)
-				continue;
-
-			if (clip.hasBeenVerified !== true) {
-				if ((clip.needsReview || clip.needsCoverageReview) && counts.firstSubtitle < 0)
-					counts.firstSubtitle = clip.startTime;
-				if (clip.needsReview) counts.lowConfidence += 1;
-				if (clip.needsCoverageReview) counts.missingWords += 1;
-			}
-
+			if (!(clip instanceof ClipWithTranslation)) continue;
+			const lowConfidence = !clip.hasBeenVerified && clip.needsReview;
+			const missingWords = !clip.hasBeenVerified && clip.needsCoverageReview;
+			let translations = 0;
 			for (const edition of visibleTranslationEditions) {
 				const translation = clip.translations[edition.name];
 				if (
@@ -146,12 +147,41 @@
 						translation instanceof SpeechTranslation &&
 						!globalState.getProjectTranslation.hasSpeechTranslation(edition, clip, translation))
 				) {
-					if (counts.firstTranslation < 0) counts.firstTranslation = clip.startTime;
-					counts.translations += 1;
+					translations++;
 				}
 			}
+			if (lowConfidence || missingWords || translations)
+				issues.push({
+					start: clip.startTime,
+					end: clip.endTime,
+					lowConfidence,
+					missingWords,
+					translations
+				});
 		}
-
+		return issues.sort((a, b) => a.start - b.start);
+	});
+	const exportReviewCounts = $derived.by(() => {
+		const counts = {
+			lowConfidence: 0,
+			missingWords: 0,
+			translations: 0,
+			firstTranslation: -1,
+			firstSubtitle: -1
+		};
+		const intervals = [...kept].sort((a, b) => a.start - b.start);
+		let i = 0;
+		for (const issue of diagnostics) {
+			while (i < intervals.length && intervals[i].end <= issue.start) i++;
+			if (!intervals[i]) break;
+			if (intervals[i].start >= issue.end) continue;
+			if (issue.lowConfidence) counts.lowConfidence++;
+			if (issue.missingWords) counts.missingWords++;
+			counts.translations += issue.translations;
+			if (counts.firstSubtitle < 0 && (issue.lowConfidence || issue.missingWords))
+				counts.firstSubtitle = issue.start;
+			if (counts.firstTranslation < 0 && issue.translations) counts.firstTranslation = issue.start;
+		}
 		return counts;
 	});
 	let hasExportReviewIssues = $derived(
@@ -159,7 +189,6 @@
 			exportReviewCounts.missingWords > 0 ||
 			exportReviewCounts.translations > 0
 	);
-	const exportVerses = $derived(exportVerseOptions(globalState.getSubtitleClips));
 
 	/** @returns {{start: number; end: number}} Bornes de la sélection courante. */
 	function getVerseIndexesFromTime() {
@@ -174,10 +203,7 @@
 	function setExportRangeMode(mode: ExportRangeMode): void {
 		ProjectHistoryManager.track('set export range mode', () => {
 			globalState.getExportState.exportRangeMode = mode;
-			if (mode !== 'meaning') {
-				selectedMeaningRangeId = null;
-				opts.selectedMeaningRangeIds = [];
-			}
+			if (mode !== 'meaning') opts.selectedMeaningRangeIds = [];
 			if (mode === 'verse' && exportVerses.length) alignVerseRange();
 		});
 	}
@@ -216,13 +242,7 @@
 	async function generateMeaningRanges(): Promise<void> {
 		if (isGeneratingMeaningRanges) return;
 		if (speech) {
-			const previous = meaningRanges;
-			const sourceProject = globalState.currentProject;
 			await ModalManager.meaningExportModal();
-			if (sourceProject === globalState.currentProject && previous !== meaningRanges) {
-				selectedMeaningRangeId = null;
-				opts.selectedMeaningRangeIds = [];
-			}
 			return;
 		}
 
@@ -236,7 +256,7 @@
 		const maxDuration = globalState.getExportState.meaningMaxDurationSeconds;
 		const includeAll = globalState.getExportState.includeAllMeaningVerses;
 		isGeneratingMeaningRanges = true;
-		selectedMeaningRangeId = null;
+
 		opts.selectedMeaningRangeIds = [];
 		meaningSkippedRangeCount = 0;
 		meaningMissingVerseCount = 0;
@@ -316,7 +336,9 @@
 			}
 			assertSourceUnchanged();
 			history.track('generate meaning export ranges', () => {
+				sourceProject.projectEditorState.export.meaningAdjustments = {};
 				sourceProject.projectEditorState.export.meaningRanges = validation.ranges;
+				sourceProject.projectEditorState.export.meaningSource = meaningSource(sourceProject);
 			});
 			meaningSkippedRangeCount = validation.skippedCount;
 			meaningMissingVerseCount = validation.missingVerseKeys.length;
@@ -343,35 +365,21 @@
 			display.compact ||
 			(event instanceof PointerEvent && event.pointerType === 'touch');
 		const isSelected = selectedMeaningRangeIds.includes(range.id);
-		let nextSelectedIds: string[];
-		let activeRange: MeaningExportRange | undefined;
 
-		if (!isMultiSelect) {
-			nextSelectedIds = [range.id];
-			activeRange = range;
-		} else if (isSelected) {
-			nextSelectedIds = selectedMeaningRangeIds.filter((id) => id !== range.id);
-			activeRange =
-				selectedMeaningRangeId === range.id
-					? meaningRanges.find((candidate) => candidate.id === nextSelectedIds.at(-1))
-					: meaningRanges.find((candidate) => candidate.id === selectedMeaningRangeId);
-		} else {
-			nextSelectedIds = [...selectedMeaningRangeIds, range.id];
-			activeRange = range;
-		}
-
-		opts.selectedMeaningRangeIds = nextSelectedIds;
-		selectedMeaningRangeId = activeRange?.id ?? null;
+		const nextSelectedIds = !isMultiSelect
+			? [range.id]
+			: isSelected
+				? selectedMeaningRangeIds.filter((id) => id !== range.id)
+				: [...selectedMeaningRangeIds, range.id];
+		const activeRange = meaningRanges.find((candidate) => candidate.id === nextSelectedIds.at(-1));
+		ProjectHistoryManager.track('select meaning export range', () => {
+			opts.selectedMeaningRangeIds = nextSelectedIds;
+			if (!activeRange) return;
+			opts.videoStartTime = activeRange.startTime;
+			opts.videoEndTime = activeRange.endTime;
+		});
 		if (!activeRange) return;
 		globalState.getTimelineState.movePreviewTo = activeRange.startTime;
-
-		ProjectHistoryManager.track('select meaning export range', () => {
-			globalState.getExportState.videoStartTime = activeRange.startTime;
-			globalState.getExportState.videoEndTime = activeRange.endTime;
-		});
-		const indexes = getVerseIndexesFromTime();
-		verseStartIndex = indexes.start;
-		verseEndIndex = indexes.end;
 	}
 
 	/**
@@ -391,6 +399,15 @@
 		await Exporter.queueVideoRanges(sourceProject, selectedRanges);
 	}
 
+	/** Mémorise le réglage de la carte sans modifier la proposition générée. @returns {void} */
+	function saveMeaningAdjustment(): void {
+		if (opts.exportRangeMode !== 'meaning' || selectedRanges.length !== 1) return;
+		opts.meaningAdjustments[selectedRanges[0].id] = {
+			startTime: opts.videoStartTime,
+			endTime: opts.videoEndTime
+		};
+	}
+
 	/**
 	 * Déplace la borne de début de la plage de versets.
 	 * @param {number} index Index du verset choisi.
@@ -403,7 +420,8 @@
 
 		ProjectHistoryManager.track('set export verse range start', () => {
 			verseStartIndex = nextIndex;
-			globalState.getExportState.videoStartTime = verse.startTime;
+			opts.videoStartTime = verse.startTime;
+			saveMeaningAdjustment();
 		});
 	}
 
@@ -419,7 +437,8 @@
 
 		ProjectHistoryManager.track('set export verse range end', () => {
 			verseEndIndex = nextIndex;
-			globalState.getExportState.videoEndTime = verse.endTime;
+			opts.videoEndTime = verse.endTime;
+			saveMeaningAdjustment();
 		});
 	}
 
@@ -571,12 +590,21 @@
 	}
 
 	onMount(() => {
-		if (!exportVerses.length || opts.exportRangeMode === 'verse') return;
+		if (opts.exportRangeMode === 'meaning' && selectedRanges.length === 1) {
+			const [range] = selectedRanges;
+			ProjectHistoryManager.ignore(() => {
+				opts.videoStartTime = range.startTime;
+				opts.videoEndTime = range.endTime;
+			});
+		}
+		if (opts.rangeInitialized) return;
 		ProjectHistoryManager.ignore(() => {
-			opts.exportRangeMode = 'verse';
-			// Conserver le début et la fin de la vidéo si toute la timeline est sélectionnée.
-			if (opts.videoStartTime || (opts.videoEndTime && opts.videoEndTime !== duration))
-				alignVerseRange();
+			opts.rangeInitialized = true;
+			if (exportVerses.length && opts.exportRangeMode === 'time' && !opts.skipRanges.length) {
+				opts.exportRangeMode = 'verse';
+				if (opts.videoStartTime || (opts.videoEndTime && opts.videoEndTime !== duration))
+					alignVerseRange();
+			}
 		});
 	});
 
@@ -604,24 +632,15 @@
 	});
 
 	$effect(() => {
-		if (globalState.getExportState.exportRangeMode !== 'verse') return;
+		if (opts.exportRangeMode === 'time' || !exportVerses.length) return;
 		const indexes = getVerseIndexesFromTime();
 		verseStartIndex = indexes.start;
 		verseEndIndex = indexes.end;
 	});
 
 	$effect(() => {
-		void exportReviewCounts.lowConfidence;
-		void JSON.stringify(kept);
-		void JSON.stringify(
-			globalState.getSubtitleTrack.clips.map((c) =>
-				c instanceof ClipWithTranslation ? [c.id, c.hasBeenVerified, c.translations] : null
-			)
-		);
-		void exportReviewCounts.missingWords;
-		void exportReviewCounts.translations;
-		void globalState.getExportState.videoStartTime;
-		void globalState.getExportState.videoEndTime;
+		void exportReviewCounts;
+		void kept;
 		exportReviewAcknowledged = false;
 	});
 
@@ -657,7 +676,12 @@
 	import card from '../../../../../../src-tauri/resources/qc-promotion.svg.in?raw';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	const pref = $derived(globalState.settings!.exportSettings);
-	const d = $derived($LL.export.desk);
+	const d = $derived(
+		$LL.export.desk as typeof $LL.export.desk & {
+			invalidValue: () => string;
+			noRecitation: () => string;
+		}
+	);
 	const duration = $derived(
 		project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
 	);
@@ -688,9 +712,7 @@
 	);
 	const selection = $derived(
 		opts.exportRangeMode === 'meaning'
-			? selectedRanges.length === 1
-				? [{ startTime: opts.videoStartTime, endTime: opts.videoEndTime }]
-				: selectedRanges
+			? selectedRanges
 			: [{ startTime: opts.videoStartTime, endTime: opts.videoEndTime }]
 	);
 	const groups = $derived(selection.map((r) => retainedRanges(project, r.startTime, r.endTime)));
@@ -707,12 +729,14 @@
 					)
 				: 0)
 	);
+	const invalid = $derived(videoEncoding(opts, pref.videoCodec).invalid);
 	const valid = $derived(
 		groups.length > 0 &&
 			groups.every((g) => g.length) &&
-			selection.every((r) => r.endTime <= duration) &&
-			opts.fps >= 1 &&
-			opts.fps <= 120 &&
+			selection.every(
+				(r) => r.startTime >= 0 && r.endTime > r.startTime && r.endTime <= duration
+			) &&
+			!invalid &&
 			(opts.exportRangeMode !== 'time' ||
 				opts.skipRanges.every((r) => r.endTime > r.startTime && r.startTime >= 0))
 	);
@@ -842,8 +866,9 @@
 							type="button"
 							class="flex-col rounded-md border px-2 py-2 text-xs font-medium transition-colors {range.exceedsMaxDuration
 								? 'border-red-500 bg-red-500/10 text-red-300 hover:bg-red-500/20'
-								: 'border-color bg-secondary text-secondary hover:border-accent-primary hover:text-primary'} {selectedMeaningRangeId ===
-								range.id || selectedMeaningRangeIds.includes(range.id)
+								: 'border-color bg-secondary text-secondary hover:border-accent-primary hover:text-primary'} {selectedMeaningRangeIds.includes(
+								range.id
+							)
 								? 'ring-2 ring-accent-primary ring-offset-1 ring-offset-secondary'
 								: ''}"
 							aria-pressed={selectedMeaningRangeIds.includes(range.id)}
@@ -897,7 +922,7 @@
 			<p class="text-thirdly text-sm">{$LL.editor.noSubtitleFallback()}</p>
 		{/if}
 
-		{#if globalState.getExportState.exportRangeMode === 'meaning' && selectedMeaningRangeIds.length === 1 && exportVerses.length > 0}
+		{#if opts.exportRangeMode === 'meaning' && selectedRanges.length === 1 && exportVerses.length > 0}
 			<div class="mt-3 rounded-lg border border-color bg-secondary px-4 py-5">
 				<div class="mb-5 text-center font-mono text-sm font-medium text-accent-primary">
 					{rangeCopy.selectedVerseRange({
@@ -1035,10 +1060,11 @@
 		</div>
 		<label class="pair"
 			>{d.fps()}<input type="number" min="1" max="120" step="any" bind:value={opts.fps} /></label
-		>
+		>{#if invalid === 'fps'}<small role="alert" class="danger-color">{d.invalidValue()} 1–120</small
+			>{/if}
 	</section>
 	<section>
-		<details open={opts.addRandomBackground}>
+		<details open={opts.addRandomBackground || (!!invalid && invalid !== 'fps')}>
 			<summary>{$LL.export.advancedSettings()}</summary>
 			<label class="pair"
 				>{$LL.export.exportWithoutBackground()}<input
@@ -1054,7 +1080,9 @@
 							value="webm_vp9_alpha">{$LL.export.webmVp9()}</option
 						></select
 					></label
-				>
+				>{#if invalid === 'format'}<small role="alert" class="danger-color"
+						>{d.invalidValue()}
+					</small>{/if}
 			{:else}
 				<label
 					>{$LL.export.videoCodec()}<select
@@ -1064,13 +1092,17 @@
 							>H.265 / HEVC · MP4</option
 						></select
 					></label
-				>
+				>{#if invalid === 'format'}<small role="alert" class="danger-color"
+						>{d.invalidValue()}
+					</small>{/if}
 				{#if !isAndroid}<label
 						>{d.encoder()}<select bind:value={opts.encoder}
 							><option value="auto">Auto</option><option value="software">{d.software()}</option
 							></select
 						></label
-					>{/if}
+					>{#if invalid === 'encoder'}<small role="alert" class="danger-color"
+							>{d.invalidValue()}
+						</small>{/if}{/if}
 				<label class="pair"
 					>{d.rate()}<input
 						min="0"
@@ -1079,17 +1111,23 @@
 						type="number"
 						bind:value={opts.bitrate}
 					/></label
-				><small>0 = Auto</small>
+				>{#if invalid === 'bitrate'}<small role="alert" class="danger-color"
+						>{d.invalidValue()} 0 / 0.1–200</small
+					>{/if}<small>0 = Auto</small>
 				{#if opts.encoder === 'software' && !isAndroid}
 					{#if !opts.bitrate}<label class="pair"
 							>CRF<input type="number" min="0" max="51" bind:value={opts.crf} /></label
-						>{/if}
+						>{#if invalid === 'crf'}<small role="alert" class="danger-color"
+								>{d.invalidValue()} 0, 1, … 51</small
+							>{/if}{/if}
 					<label
 						>{d.speed()}<select bind:value={opts.preset}
 							>{#each ['veryfast', 'fast', 'medium', 'slow'] as speed}<option>{speed}</option
 								>{/each}</select
 						></label
-					>{/if}
+					>{#if invalid === 'preset'}<small role="alert" class="danger-color"
+							>{d.invalidValue()}
+						</small>{/if}{/if}
 				<label class="pair"
 					>{d.keyframes()}<input
 						type="number"
@@ -1097,14 +1135,18 @@
 						max="60"
 						bind:value={opts.keyframes}
 					/></label
-				>
+				>{#if invalid === 'keyframes'}<small role="alert" class="danger-color"
+						>{d.invalidValue()} 0, 1, … 60</small
+					>{/if}
 			{/if}
 			<label
 				>Audio (kbps)<select bind:value={opts.audioKbps}
 					>{#each [96, 128, 192, 256, 320] as rate}<option value={rate}>{rate}</option
 						>{/each}</select
 				></label
-			>
+			>{#if invalid === 'audio'}<small role="alert" class="danger-color"
+					>{d.invalidValue()} kbps</small
+				>{/if}
 			{#if !opts.exportWithoutBackground}<details open={opts.addRandomBackground}>
 					<summary>{d.misc()}</summary>
 					<label class="pair"
@@ -1140,7 +1182,13 @@
 	</section>
 </aside>
 <footer>
-	{#if !valid}<p role="alert">{d.empty()}</p>{/if}
+	{#if !valid && !invalid}<p role="alert">
+			{groups.some((group) => !group.length) && marked > 0
+				? opts.exportOnlyRecitation
+					? d.noRecitation()
+					: $LL.export.noContentAfterSkips()
+				: d.empty()}
+		</p>{/if}
 	{#if hasExportReviewIssues}
 		<div class="warning" role="alert">
 			{#if exportReviewCounts.firstSubtitle >= 0}

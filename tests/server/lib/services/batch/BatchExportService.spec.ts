@@ -307,6 +307,7 @@ describe('BatchExportService', () => {
 				return {
 					content: `chapters-${project.detail.id}`,
 					chapterCount: 1,
+					durationMs: 0,
 					exportStart: 0,
 					exportEnd: 0
 				};

@@ -1,5 +1,12 @@
 export default {
 	desk: {
+		noRecitation: 'No recitation remains. Change the selection or the excluded ranges.',
+		collision: 'File already exists',
+		replaceFile: 'Replace',
+		keepBoth: 'Keep both',
+		invalidValue: 'Invalid value',
+		chapterWarning:
+			'YouTube chapters need at least three timestamps, starting at zero, with each chapter lasting at least ten seconds.',
 		back: 'Back to editor',
 		thumbnail: 'Thumbnail',
 		range: 'Range',

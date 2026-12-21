@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'Pintasan untuk menyisipkan klip takarir siap pakai'
 	},
 	shortcutAction: {
+		EXPORT_START: 'Atur awal ekspor',
+		EXPORT_END: 'Atur akhir ekspor',
 		TOGGLE_LAYERS: 'Lapisan',
 		LAYER_FRONT: 'Bawa ke Paling Depan',
 		LAYER_FORWARD: 'Majukan',

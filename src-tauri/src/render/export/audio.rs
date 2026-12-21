@@ -123,9 +123,7 @@ pub(super) fn mix(
     let total = audio_sample(total_us);
     let mut start = 0;
     while start < total {
-        if job.cancel.load(Ordering::Acquire) {
-            return Err("EXPORT_CANCELLED".into());
-        }
+        job.pause.wait(&job.cancel)?;
         // Un bloc s'arrête aux changements d'ensemble actif, pour borner les décodeurs
         // au nombre réel de sources simultanées, même dans un projet à coupes rapprochées.
         while pending.peek().is_some_and(|span| span.start <= start) {

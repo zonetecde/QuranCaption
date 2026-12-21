@@ -33,19 +33,22 @@ export function getRecitationRangesForExport(
 	minimumSilenceMs: number,
 	cutMarginMs: number
 ): TimeRange[] {
-	const orderedClips = [...clips].sort((a, b) => a.startTime - b.startTime);
-	const quranClips = orderedClips.filter(
-		(clip) =>
-			(clip instanceof SubtitleClip ||
-				(clip instanceof PredefinedSubtitleClip &&
-					RETAINED_PREDEFINED_RECITATION_TYPES.has(clip.predefinedSubtitleType))) &&
-			clip.endTime >= rangeStart &&
-			clip.startTime <= rangeEnd
-	);
+	const orderedClips = clips.every((c, i) => !i || clips[i - 1].startTime <= c.startTime)
+		? clips
+		: [...clips].sort((a, b) => a.startTime - b.startTime);
+	let separatorEnd = -Infinity;
 	const ranges: TimeRange[] = [];
 	const clampedMinimumSilenceMs = Math.max(0, minimumSilenceMs);
 
-	for (const clip of quranClips) {
+	for (const clip of orderedClips) {
+		if (clip.startTime >= rangeEnd) break;
+		if (clip.endTime <= rangeStart || clip.endTime <= clip.startTime) continue;
+		if (clip instanceof PredefinedSubtitleClip) {
+			if (!RETAINED_PREDEFINED_RECITATION_TYPES.has(clip.predefinedSubtitleType)) {
+				separatorEnd = Math.max(separatorEnd, clip.endTime);
+				continue;
+			}
+		} else if (!(clip instanceof SubtitleClip)) continue;
 		const start = Math.max(rangeStart, clip.startTime);
 		const end = Math.min(rangeEnd, clip.endTime);
 		const current = ranges.at(-1);
@@ -54,14 +57,7 @@ export function getRecitationRangesForExport(
 			continue;
 		}
 
-		const containsPredefinedText = orderedClips.some(
-			(candidate) =>
-				candidate instanceof PredefinedSubtitleClip &&
-				!RETAINED_PREDEFINED_RECITATION_TYPES.has(candidate.predefinedSubtitleType) &&
-				candidate.startTime <= start &&
-				candidate.endTime >= current.end
-		);
-		if (!containsPredefinedText && start - current.end < clampedMinimumSilenceMs) {
+		if (separatorEnd < current.end && start - current.end < clampedMinimumSilenceMs) {
 			current.end = Math.max(current.end, end);
 		} else {
 			ranges.push({ start, end });

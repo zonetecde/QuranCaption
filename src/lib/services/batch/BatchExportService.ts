@@ -435,6 +435,9 @@ export class BatchExportService {
 						DEFAULT_RECITATION_MINIMUM_SILENCE_MS;
 				}
 				const exportId = await this.queueProject(exportProject, outputPath, options);
+				item.export.outputPath =
+					globalState.exportations.find((job) => job.exportId === exportId)?.finalFilePath ??
+					outputPath;
 				await this.waitForExport(exportId, (progress) => {
 					item.export.progress = progress;
 					void this.persist(batch);

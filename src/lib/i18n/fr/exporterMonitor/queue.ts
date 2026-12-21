@@ -30,6 +30,11 @@ export default {
 	failedToOpenExportLogs:
 		'Impossible d’ouvrir le fichier de logs d’export. Il n’existe peut-être pas encore.',
 	capturedFrames: 'Images capturées',
+	pauseVideo: 'Suspendre',
+	resumeVideo: 'Reprendre',
+	paused: 'En pause',
+	waitingForPrevious: 'En attente de l’export précédent',
+	parallelVideoExports: 'Exporter en parallèle',
 	exportsMonitor: 'Moniteur d’exports',
 	closeExportMonitor: 'Fermer le moniteur d’exports',
 	exportFolderSizeLabel: 'Cache des exports :',

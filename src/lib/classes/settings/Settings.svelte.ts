@@ -95,6 +95,7 @@ export type AITranslationSettings = {
 export type ExportSettings = {
 	batchSizeMode: 'auto' | 'fixed';
 	batchSize: number;
+	parallelVideoExports: boolean;
 	parallelCaptureWorkers: number;
 	videoCodec: 'h264' | 'h265';
 	performanceProfile: PerformanceProfile;
@@ -140,6 +141,7 @@ export default class Settings extends SerializableBase {
 	private static readonly DEFAULT_EXPORT_SETTINGS: ExportSettings = {
 		batchSizeMode: 'auto',
 		batchSize: 64,
+		parallelVideoExports: true,
 		parallelCaptureWorkers: 4,
 		videoCodec: 'h264',
 		performanceProfile: 'balanced',
@@ -658,6 +660,12 @@ export default class Settings extends SerializableBase {
 		if (typeof settings.exportSettings.randomBackgroundFolder !== 'string') {
 			settings.exportSettings.randomBackgroundFolder =
 				Settings.DEFAULT_EXPORT_SETTINGS.randomBackgroundFolder;
+			shouldSave = true;
+		}
+
+		if (typeof settings.exportSettings.parallelVideoExports !== 'boolean') {
+			settings.exportSettings.parallelVideoExports =
+				Settings.DEFAULT_EXPORT_SETTINGS.parallelVideoExports;
 			shouldSave = true;
 		}
 

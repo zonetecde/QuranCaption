@@ -8017,6 +8017,14 @@ type RootTranslation = {
 				 */
 				HIDE_TRACK: string;
 				/**
+				 * U​s​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​i​n​ ​V​i​d​e​o​ ​(​t​i​m​e​ ​o​r​ ​v​e​r​s​e​)​ ​o​r​ ​I​m​a​g​e​s​ ​(​s​u​b​t​i​t​l​e​)​.
+				 */
+				EXPORT_START: string;
+				/**
+				 * U​s​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​i​n​ ​V​i​d​e​o​ ​(​t​i​m​e​ ​o​r​ ​v​e​r​s​e​)​ ​o​r​ ​I​m​a​g​e​s​ ​(​s​u​b​t​i​t​l​e​)​.
+				 */
+				EXPORT_END: string;
+				/**
 				 * S​c​r​o​l​l​ ​t​h​e​ ​t​i​m​e​l​i​n​e​ ​t​o​ ​c​e​n​t​e​r​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​t​i​m​e​.
 				 */
 				CENTER_PLAYHEAD: string;
@@ -8219,6 +8227,14 @@ type RootTranslation = {
 			PREDEFINED_SUBTITLES: string;
 		};
 		shortcutAction: {
+			/**
+			 * S​e​t​ ​e​x​p​o​r​t​ ​s​t​a​r​t
+			 */
+			EXPORT_START: string;
+			/**
+			 * S​e​t​ ​e​x​p​o​r​t​ ​e​n​d
+			 */
+			EXPORT_END: string;
 			/**
 			 * L​a​y​e​r​s
 			 */
@@ -10226,6 +10242,30 @@ type RootTranslation = {
 		 */
 		overwriteExistingVideo: string;
 		desk: {
+			/**
+			 * N​o​ ​r​e​c​i​t​a​t​i​o​n​ ​r​e​m​a​i​n​s​.​ ​C​h​a​n​g​e​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​ ​o​r​ ​t​h​e​ ​e​x​c​l​u​d​e​d​ ​r​a​n​g​e​s​.
+			 */
+			noRecitation: string;
+			/**
+			 * F​i​l​e​ ​a​l​r​e​a​d​y​ ​e​x​i​s​t​s
+			 */
+			collision: string;
+			/**
+			 * R​e​p​l​a​c​e
+			 */
+			replaceFile: string;
+			/**
+			 * K​e​e​p​ ​b​o​t​h
+			 */
+			keepBoth: string;
+			/**
+			 * I​n​v​a​l​i​d​ ​v​a​l​u​e
+			 */
+			invalidValue: string;
+			/**
+			 * Y​o​u​T​u​b​e​ ​c​h​a​p​t​e​r​s​ ​n​e​e​d​ ​a​t​ ​l​e​a​s​t​ ​t​h​r​e​e​ ​t​i​m​e​s​t​a​m​p​s​,​ ​s​t​a​r​t​i​n​g​ ​a​t​ ​z​e​r​o​,​ ​w​i​t​h​ ​e​a​c​h​ ​c​h​a​p​t​e​r​ ​l​a​s​t​i​n​g​ ​a​t​ ​l​e​a​s​t​ ​t​e​n​ ​s​e​c​o​n​d​s​.
+			 */
+			chapterWarning: string;
 			/**
 			 * B​a​c​k​ ​t​o​ ​e​d​i​t​o​r
 			 */
@@ -15890,6 +15930,26 @@ type RootTranslation = {
 		 * F​r​a​m​e​s​ ​c​a​p​t​u​r​e​d
 		 */
 		capturedFrames: string;
+		/**
+		 * P​a​u​s​e
+		 */
+		pauseVideo: string;
+		/**
+		 * R​e​s​u​m​e
+		 */
+		resumeVideo: string;
+		/**
+		 * P​a​u​s​e​d
+		 */
+		paused: string;
+		/**
+		 * W​a​i​t​i​n​g​ ​f​o​r​ ​p​r​e​v​i​o​u​s​ ​e​x​p​o​r​t
+		 */
+		waitingForPrevious: string;
+		/**
+		 * E​x​p​o​r​t​ ​i​n​ ​p​a​r​a​l​l​e​l
+		 */
+		parallelVideoExports: string;
 		/**
 		 * E​x​p​o​r​t​s​ ​M​o​n​i​t​o​r
 		 */
@@ -24200,6 +24260,14 @@ export type TranslationFunctions = {
 				 */
 				HIDE_TRACK: () => LocalizedString;
 				/**
+				 * Use the playhead in Video (time or verse) or Images (subtitle).
+				 */
+				EXPORT_START: () => LocalizedString;
+				/**
+				 * Use the playhead in Video (time or verse) or Images (subtitle).
+				 */
+				EXPORT_END: () => LocalizedString;
+				/**
 				 * Scroll the timeline to center the playhead without changing the current time.
 				 */
 				CENTER_PLAYHEAD: () => LocalizedString;
@@ -24402,6 +24470,14 @@ export type TranslationFunctions = {
 			PREDEFINED_SUBTITLES: () => LocalizedString;
 		};
 		shortcutAction: {
+			/**
+			 * Set export start
+			 */
+			EXPORT_START: () => LocalizedString;
+			/**
+			 * Set export end
+			 */
+			EXPORT_END: () => LocalizedString;
 			/**
 			 * Layers
 			 */
@@ -26352,6 +26428,30 @@ export type TranslationFunctions = {
 		 */
 		overwriteExistingVideo: () => LocalizedString;
 		desk: {
+			/**
+			 * No recitation remains. Change the selection or the excluded ranges.
+			 */
+			noRecitation: () => LocalizedString;
+			/**
+			 * File already exists
+			 */
+			collision: () => LocalizedString;
+			/**
+			 * Replace
+			 */
+			replaceFile: () => LocalizedString;
+			/**
+			 * Keep both
+			 */
+			keepBoth: () => LocalizedString;
+			/**
+			 * Invalid value
+			 */
+			invalidValue: () => LocalizedString;
+			/**
+			 * YouTube chapters need at least three timestamps, starting at zero, with each chapter lasting at least ten seconds.
+			 */
+			chapterWarning: () => LocalizedString;
 			/**
 			 * Back to editor
 			 */
@@ -31895,6 +31995,26 @@ export type TranslationFunctions = {
 		 * Frames captured
 		 */
 		capturedFrames: () => LocalizedString;
+		/**
+		 * Pause
+		 */
+		pauseVideo: () => LocalizedString;
+		/**
+		 * Resume
+		 */
+		resumeVideo: () => LocalizedString;
+		/**
+		 * Paused
+		 */
+		paused: () => LocalizedString;
+		/**
+		 * Waiting for previous export
+		 */
+		waitingForPrevious: () => LocalizedString;
+		/**
+		 * Export in parallel
+		 */
+		parallelVideoExports: () => LocalizedString;
 		/**
 		 * Exports Monitor
 		 */

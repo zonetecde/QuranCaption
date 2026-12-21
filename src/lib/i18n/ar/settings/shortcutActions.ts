@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'اختصارات لإدراج مقاطع الترجمة المحددة مسبقًا'
 	},
 	shortcutAction: {
+		EXPORT_START: 'تحديد بداية التصدير',
+		EXPORT_END: 'تحديد نهاية التصدير',
 		TOGGLE_LAYERS: 'الطبقات',
 		LAYER_FRONT: 'إحضار إلى المقدمة',
 		LAYER_FORWARD: 'تقديم خطوة',

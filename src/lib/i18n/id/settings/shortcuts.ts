@@ -59,6 +59,8 @@ export default {
 			TRACK_UP: 'Naikkan trek satu posisi di grupnya.',
 			TRACK_DOWN: 'Turunkan trek satu posisi di grupnya.',
 			HIDE_TRACK: 'Sembunyikan atau tampilkan kembali trek.',
+			EXPORT_START: 'Gunakan posisi putar di Video (waktu atau ayat) atau Gambar (subtitel).',
+			EXPORT_END: 'Gunakan posisi putar di Video (waktu atau ayat) atau Gambar (subtitel).',
 			CENTER_PLAYHEAD: 'Gulir linimasa agar penunjuk berada di tengah tanpa mengubah waktu.',
 			PREVIOUS_VERSE: 'Buka ayat sebelumnya di pemilih kata.',
 			NEXT_VERSE: 'Buka ayat berikutnya di pemilih kata.',

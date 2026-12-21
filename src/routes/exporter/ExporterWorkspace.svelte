@@ -94,7 +94,14 @@
 				currentState: ExportState.Exported,
 				progress: 100,
 				currentTime: totalDuration,
-				...(isAndroid && { finalFilePath: result })
+				...(isAndroid && {
+					finalFilePath: result,
+					finalFileName: result.startsWith('content://')
+						? await invoke<string>('android_export_name', { uri: result }).catch(
+								() => exportData?.finalFileName
+							)
+						: result.split('/').at(-1)
+				})
 			});
 		} catch (e) {
 			finished = true;

@@ -21,6 +21,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
             any(windows, target_os = "macos", target_os = "android")
         ))]
         crate::render::export::cancel_export,
+        crate::exports::reservations::set_export_paused,
         #[cfg(all(
             feature = "native-preview",
             any(windows, target_os = "macos", target_os = "android")
@@ -62,6 +63,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         #[cfg(target_os = "android")]
         crate::android::export::publish_android_export,
         #[cfg(target_os = "android")]
+        crate::android::export::android_export_name,
+        #[cfg(target_os = "android")]
         crate::android::export::open_android_export,
         #[cfg(target_os = "android")]
         crate::android::export::share_android_export,
@@ -91,6 +94,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::storage::files::get_new_file_path,
         crate::storage::files::save_binary_file,
         crate::storage::files::save_file,
+        crate::storage::files::save_export_file,
         crate::storage::project_archive::pack_project_archive,
         crate::storage::project_archive::unpack_project_archive,
         crate::storage::files::copy_file,

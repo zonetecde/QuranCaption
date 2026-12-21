@@ -70,6 +70,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         #[cfg(target_os = "android")]
         crate::android::export::pick_android_background_folder,
         #[cfg(target_os = "android")]
+        crate::android::export::pick_android_export_folder,
+        #[cfg(target_os = "android")]
         crate::android::export::set_android_export_keep_screen_on,
         #[cfg(target_os = "android")]
         crate::android::export::set_android_landscape_allowed,
@@ -108,7 +110,6 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::media::system_fonts::get_system_fonts,
         crate::media::system_fonts::get_system_font_sources,
         crate::storage::explorer::open_directory,
-        crate::exports::cache::manage_export_cache,
         crate::storage::explorer::open_explorer_with_file_selected,
         crate::media::metadata::get_video_dimensions,
         crate::media::metadata::timeline_streams,

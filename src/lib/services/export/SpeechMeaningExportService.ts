@@ -20,6 +20,24 @@ export type MeaningExportRange = {
 	title: string;
 	context: string;
 };
+/** Identifie le texte et les bornes analysés sans conserver de seconde transcription.
+ * @param {Project} project Projet de discours.
+ * @returns {string} Empreinte des segments de la piste.
+ */
+export function meaningSource(project: Project): string {
+	const source = JSON.stringify(
+		getSpeechTrack(project).clips.map((c) => [
+			c.id,
+			c.startTime,
+			c.endTime,
+			c instanceof SpeechClip ? c.text : ''
+		])
+	);
+	let hash = 2166136261;
+	for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);
+	return String(hash);
+}
+
 export type MeaningExportSegment = { id: number; start: number; end: number; text: string };
 export type MeaningExportCopy = { [K in keyof typeof exportCopy.meaning]: () => string };
 

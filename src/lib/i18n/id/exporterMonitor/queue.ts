@@ -33,7 +33,7 @@ export default {
 	closeExportMonitor: 'Tutup monitor ekspor',
 	exportFolderSizeLabel: 'Cache ekspor:',
 	openExportFolder: 'Buka folder cache ekspor',
-	failedToOpenExportFolder: 'Folder cache ekspor tidak dapat dibuka',
+	failedToOpenExportFolder: 'Folder ekspor tidak dapat dibuka',
 	clearExportCache: 'Bersihkan cache',
 	exportCacheCleared: '{size} MB file ekspor sementara telah dihapus.',
 	exportCacheClearIncomplete:

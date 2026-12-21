@@ -68,6 +68,7 @@ impl Cache {
         gpu: &Upload<'_>,
         s: &State<'_>,
         width: f32,
+        density_limit: f32,
     ) -> Result<Arc<Layout>, String> {
         let isolated = s.animations(11).find(|a| a.variant == 13);
         let only = isolated.is_some();
@@ -85,14 +86,24 @@ impl Cache {
         } else {
             vec![]
         };
-        // Les calligraphies réduites restent nettes en rastérisant directement à leur taille finale.
-        let small = s.r.runs.len() == 1
+        // Deux échantillons par axe à la taille affichée. Les paliers évitent de
+        // recréer les masques à chaque image d'une animation de zoom.
+        let pixels = s.scale().abs() * gpu.viewport_width / width;
+        let density = if pixels > 1.5 {
+            4.
+        } else if pixels > 0.5 {
+            2.
+        } else if s.r.runs.len() == 1
             && matches!(
                 s.r.runs[0].font.as_deref(),
                 Some("Elgharib-istieadha" | "Basmalah")
             )
-            && s.scale() < 1.;
-        let factor = if small { s.scale().max(0.01) } else { 1. };
+        {
+            // Les petites calligraphies restent lisibles à leur taille finale.
+            (2. * pixels).max(0.01)
+        } else {
+            1.
+        };
         let speech = s.on("speech");
         let id = key((
             s.r.geometry,
@@ -100,7 +111,7 @@ impl Cache {
                 .iter()
                 .map(|name| (name, s.num(name, 0.).to_bits()))
                 .collect::<Vec<_>>(),
-            factor.to_bits(),
+            density.to_bits(),
             reveal,
             only,
             include_verse,
@@ -475,18 +486,8 @@ impl Cache {
                 } else {
                     stroke
                 };
-                word.tiles = self.raster(
-                    gpu,
-                    *k,
-                    shaped,
-                    (size * factor).ceil().min(size),
-                    stroke * factor,
-                )?;
-                if small {
-                    for tile in &mut word.tiles {
-                        tile.origin = tile.origin.map(|v| v / factor);
-                    }
-                }
+                word.tiles =
+                    self.raster(gpu, *k, shaped, size, stroke, density.min(density_limit))?;
                 if let Some(source) = s.r.runs[*run].font.as_deref() {
                     if source.starts_with("QPC1_p") || source == "qaloon10" {
                         // La ligne de ces familles s'aligne sur la métrique inférieure de la fonte.
@@ -554,7 +555,6 @@ impl Cache {
         }
         let result = Arc::new(Layout {
             font_size_limit,
-            mask_scale: factor,
             groups,
             lines,
             size,

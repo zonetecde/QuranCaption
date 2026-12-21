@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { Quran } from '$lib/classes/quran/Quran';
 import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
 import {
 	DEFAULT_YTB_CHAPTERS_FORMAT,
 	formatYouTubeChapterLine,
+	generateYouTubeChapters,
 	type YouTubeChapterFormatValues
 } from '$lib/services/export/youtubeChapters';
 import Exporter, {
@@ -631,8 +633,8 @@ describe('Project video export range', () => {
 		expect(resolveProjectVideoExportRange(1_250, 5_250, 10_000)).toEqual([1_250, 5_250]);
 	});
 
-	it('uses the full audio duration when the project range is shorter than one second', () => {
-		expect(resolveProjectVideoExportRange(500, 1_400, 10_000)).toEqual([0, 10_000]);
+	it('preserves short ranges and defaults only an unset range to the full duration', () => {
+		expect(resolveProjectVideoExportRange(500, 1_400, 10_000)).toEqual([500, 1400]);
 		expect(resolveProjectVideoExportRange(0, 0, 10_000)).toEqual([0, 10_000]);
 	});
 });
@@ -693,7 +695,7 @@ describe('Random export backgrounds', () => {
 		expect(selectRandomBackgroundCandidate(entries, 0.99)).toBe('second.mp4');
 	});
 
-	it('does nothing when the option is disabled or the video track is not empty', async () => {
+	it('does nothing when the option is disabled', async () => {
 		const disabled = createRandomBackgroundProjectFixture({ addRandomBackground: false });
 		const disabledReader = vi.fn(async () => []);
 		await prepareRandomBackgroundProject(disabled.project, 'pool', {
@@ -701,16 +703,115 @@ describe('Random export backgrounds', () => {
 		});
 		expect(disabled.videoTrack.clips).toHaveLength(0);
 		expect(disabledReader).not.toHaveBeenCalled();
+	});
 
-		const existing = createRandomBackgroundProjectFixture({
+	it.each([AssetType.Video, AssetType.Image])(
+		'replaces every visible video only in the export copy using %s',
+		async (type) => {
+			const { project, videoTrack, addAssetHeadless } = createRandomBackgroundProjectFixture({
+				videoClips: [new AssetClip(0, 9000, 4)]
+			});
+			const timeline = project.content.timeline;
+			const second = new AssetTrack(TrackType.Video);
+			second.clips = [new AssetClip(0, 2000, 5)];
+			timeline.addTrack(second);
+			const audio = timeline.tracks.filter((t) => t.type === TrackType.Audio).map((t) => t.id);
+			project.content.overlayLayerOrder = ['overlay', 'arabic', 'track:' + second.id];
+			addAssetHeadless.mockReturnValue({
+				id: 42,
+				type,
+				exists: true,
+				checkExistence: vi.fn(),
+				ensureDurationLoaded: vi.fn(),
+				hasDurationLoadError: () => false
+			});
+			await prepareRandomBackgroundProject(project, 'pool', {
+				readDirectory: async () => [
+					{
+						name: type === AssetType.Video ? 'clip.mp4' : 'image.png',
+						isFile: true,
+						isDirectory: false
+					}
+				],
+				joinPath: async (_, name) => name
+			});
+			const visible = timeline.tracks.filter((t) => t.type === TrackType.Video && !t.hidden);
+			expect(visible).toHaveLength(1);
+			expect(visible[0].clips[0]).toMatchObject({
+				assetId: 42,
+				loopUntilAudioEnd: type === AssetType.Video
+			});
+			expect(project.content.overlayLayerOrder[0]).toBe('track:' + visible[0].id);
+			expect(videoTrack.clips[0]).toMatchObject({ assetId: 4 });
+			expect(timeline.getLongestTrackDurationIgnoringLoopedVideo().ms).toBe(9000);
+			expect(timeline.tracks.filter((t) => t.type === TrackType.Audio).map((t) => t.id)).toEqual(
+				audio
+			);
+		}
+	);
+
+	it('projects just the chosen loop, keeping the source, audio and original video duration', async () => {
+		initializeClassRegistry();
+		const top = new AssetTrack(TrackType.Video);
+		const base = new AssetTrack(TrackType.Video);
+		const sound = new AssetTrack(TrackType.Audio);
+		top.clips = [new AssetClip(0, 9000, 1)];
+		base.clips = [new AssetClip(0, 4000, 2)];
+		sound.clips = [new AssetClip(0, 5000, 3)];
+		const source = new Project(
+			new ProjectDetail('Pool', ''),
+			new ProjectContent(new Timeline([top, base, sound, new SubtitleTrack()]))
+		);
+		source.content.videoStyle.styles.push(new StylesData('global'));
+		source.projectEditorState.export.addRandomBackground = true;
+		const copy = source.clone();
+		const replacement = {
+			id: 4,
+			filePath: 'loop.mp4',
+			type: AssetType.Video,
+			exists: true,
+			checkExistence: vi.fn(),
+			ensureDurationLoaded: vi.fn(),
+			hasDurationLoadError: () => false
+		};
+		copy.content.assets = [
+			{ id: 1, filePath: 'top.mp4', type: AssetType.Video },
+			{ id: 2, filePath: 'base.mp4', type: AssetType.Video },
+			{ id: 3, filePath: 'voice.mp3', type: AssetType.Audio },
+			replacement
+		] as unknown as typeof copy.content.assets;
+		vi.spyOn(copy.content, 'addAssetHeadless').mockReturnValue(copy.content.assets[3]);
+		await prepareRandomBackgroundProject(copy, 'pool', {
+			readDirectory: async () => [{ name: 'loop.mp4', isFile: true, isDirectory: false }],
+			joinPath: async () => 'loop.mp4'
+		});
+		const media = nativeMedia(copy);
+		expect(media.videos).toHaveLength(1);
+		expect(media.videos[0]).toMatchObject({ path: 'loop.mp4', repeat: true, start: 0, end: 9 });
+		expect(media.audios.map((a) => a.path)).toEqual(['voice.mp3']);
+		expect(
+			source.content.timeline.tracks.filter((t) => t.type === TrackType.Video && !t.hidden)
+		).toHaveLength(2);
+	});
+
+	it('keeps the montage exportable when a saved random background has no configured folder', async () => {
+		const { project, videoTrack } = createRandomBackgroundProjectFixture({
 			videoClips: [new AssetClip(0, 100, 4)]
 		});
-		const existingReader = vi.fn(async () => []);
-		await prepareRandomBackgroundProject(existing.project, 'pool', {
-			readDirectory: existingReader
+		const readDirectory = vi.fn(async () => []);
+		expect(await prepareRandomBackgroundProject(project, '  ', { readDirectory })).toBe(true);
+		expect(readDirectory).not.toHaveBeenCalled();
+		expect(project.projectEditorState.export.addRandomBackground).toBe(false);
+		expect(videoTrack.clips[0]).toMatchObject({ assetId: 4 });
+	});
+
+	it('preserves existing video when the replacement file is unavailable', async () => {
+		const { project, videoTrack } = createRandomBackgroundProjectFixture({
+			videoClips: [new AssetClip(0, 100, 4)]
 		});
-		expect(existing.videoTrack.clips).toHaveLength(1);
-		expect(existingReader).not.toHaveBeenCalled();
+		await prepareRandomBackgroundProject(project, 'pool', { readDirectory: async () => [] });
+		expect(videoTrack.hidden).toBe(false);
+		expect(videoTrack.clips[0]).toMatchObject({ assetId: 4 });
 	});
 
 	it('falls back silently for an empty, inaccessible, or invalid pool', async () => {
@@ -932,3 +1033,47 @@ describe('Batch backup', () => {
 		expect(backup.batches.map((savedBatch: Batch) => savedBatch.id)).toEqual([123]);
 	});
 });
+
+it.each([false, true])(
+	'omits skipped chapters and subtracts overlapping cuts once (recitation only %s)',
+	async (recitation) => {
+		const track = new SubtitleTrack();
+		track.clips = [1, 2, 3].map(
+			(v) => new SubtitleClip((v - 1) * 10000, v * 10000, 1, v, 0, 0, 'test', [], true, true, {})
+		);
+		const project = new Project(
+			new ProjectDetail('Chapters', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		const state = project.projectEditorState.export;
+		state.videoStartTime = 1000;
+		state.videoEndTime = 30000;
+		state.skipRanges = [
+			{ startTime: 8000, endTime: 16000 },
+			{ startTime: 13000, endTime: 22000 }
+		];
+		vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+			ok: true,
+			json: async () => ({})
+		} as Response);
+		vi.spyOn(Quran, 'getVerse').mockResolvedValue(undefined);
+		const result = await generateYouTubeChapters(
+			project,
+			'Each Verse',
+			recitation,
+			'<timestamp> V<verse-number>'
+		);
+		expect(result.chapterCount).toBe(2);
+		expect(result.content).toContain('0:00 V1');
+		expect(result.content).not.toContain('V2');
+		expect(result.content).toContain('0:07 V3');
+		const intro = await generateYouTubeChapters(
+			project,
+			'Each Verse',
+			recitation,
+			'<timestamp> V<verse-number>',
+			true
+		);
+		expect(intro.content).toContain('0:00 Quran Caption\n0:03 V1\n0:10 V3');
+	}
+);

@@ -107,24 +107,125 @@
 			trackActiveSection();
 		};
 	});
+	import { isAndroid } from '$lib/platform/capabilities';
+	type ExportChoiceId = 'video' | 'subtitles' | 'chapters' | 'project' | 'thumbnail' | 'images';
+
+	const choices: { id: ExportChoiceId; label: () => string; icon: string; hint: () => string }[] =
+		$derived([
+			{
+				id: 'video',
+				label: () => $LL.export.videoExportOption(),
+				icon: 'Clapperboard',
+				hint: () => $LL.export.videoExportDescription()
+			},
+			{
+				id: 'subtitles',
+				label: () => $LL.export.subtitlesExportOption(),
+				icon: 'Subtitles',
+				hint: () => $LL.export.subtitlesExportDescription()
+			},
+			{
+				id: 'chapters',
+				label: () => $LL.export.youtubeChaptersOption(),
+				icon: 'List',
+				hint: () => $LL.export.youtubeChaptersDescription()
+			},
+			{
+				id: 'project',
+				label: () => $LL.export.projectDataOption(),
+				icon: 'FolderOpen',
+				hint: () => $LL.export.projectDataDescription()
+			},
+			{
+				id: 'images',
+				label: () => $LL.export.imageExportOption(),
+				icon: 'Images',
+				hint: () => $LL.export.imageExportDescription()
+			},
+			{
+				id: 'thumbnail',
+				label: () => $LL.export.desk.thumbnail(),
+				icon: 'Image',
+				hint: () => $LL.export.thumbnailOpen()
+			}
+		]);
+
+	const availableChoices = $derived(
+		choices.filter(
+			({ id }) =>
+				(!isAndroid || id !== 'images') &&
+				(globalState.currentProject?.kind !== 'speech' || (id !== 'chapters' && id !== 'thumbnail'))
+		)
+	);
+	const selectedChoice = $derived(
+		!availableChoices.some((choice) => choice.id === globalState.getExportState.selectedChoice)
+			? 'video'
+			: globalState.getExportState.selectedChoice
+	);
+	/** @param {ExportChoiceId} id Destination disponible. @returns {void} */
+	function select(id: ExportChoiceId) {
+		globalState.getExportState.selectedChoice = id;
+	}
+
+	const exporting = $derived(
+		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Export
+	);
 </script>
 
-<nav data-tauri-drag-region>
-	{#each tabs as tab (tab.value)}
-		<button
-			title={tab.name}
-			aria-current={globalState.currentProject!.projectEditorState.currentTab === tab.value
-				? 'page'
-				: undefined}
-			type="button"
-			onclick={() => setActiveTab(tab.value)}
-		>
-			<Icon name={tab.icon} size={display.compact ? 19 : 17} /><span>{tab.name}</span></button
-		>
-	{/each}
+<nav class:exporting data-tauri-drag-region>
+	{#if exporting}
+		{#if display.compact}<select
+				aria-label={$LL.export.exportType()}
+				value={selectedChoice}
+				onchange={(event) => select(event.currentTarget.value as ExportChoiceId)}
+				>{#each availableChoices as c}<option value={c.id}>{c.label()}</option>{/each}</select
+			>
+		{:else}{#each availableChoices as c}<button
+					type="button"
+					data-choice={c.id}
+					title={c.label()}
+					aria-current={selectedChoice === c.id ? 'page' : undefined}
+					onclick={() => select(c.id)}
+					><Icon name={c.icon} size={16} /><span>{c.label()}</span></button
+				>{/each}{/if}
+	{:else}{#each tabs as tab (tab.value)}
+			<button
+				title={tab.name}
+				aria-current={globalState.currentProject!.projectEditorState.currentTab === tab.value
+					? 'page'
+					: undefined}
+				type="button"
+				onclick={() => setActiveTab(tab.value)}
+			>
+				<Icon name={tab.icon} size={display.compact ? 19 : 17} /><span>{tab.name}</span></button
+			>
+		{/each}{/if}
 </nav>
 
 <style>
+	.exporting button[aria-current],
+	select {
+		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+		color: var(--accent-primary);
+	}
+	select {
+		appearance: auto;
+		cursor: pointer;
+		margin: auto;
+		padding: 5px 16px;
+		border-radius: 6px;
+		font-size: 13px;
+	}
+	option {
+		background: var(--bg-secondary);
+	}
+	@media (width<64rem) {
+		nav.exporting {
+			height: 40px;
+			border-bottom: 1px solid var(--border-color);
+		}
+	}
+
 	nav {
 		display: flex;
 		align-items: stretch;

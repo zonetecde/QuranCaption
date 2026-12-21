@@ -1131,6 +1131,8 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 		}
 		if (index > 0) expect(track.clips).toHaveLength(count + 1);
 	}
+	document.querySelector<HTMLButtonElement>('[data-choice="subtitles"]')!.click();
+	await tick();
 	const right = track.clips[1] as SubtitleClip;
 	window.dispatchEvent(new Event('blur'));
 	await expect.poll(() => session.history.dirty).toBe(false);
@@ -1146,6 +1148,10 @@ it('edits one V4 project across six tabs, reopens it and exports Arabic and tran
 		startTime: right.startTime
 	});
 	const restored = render(ProjectEditor);
+	// Une réouverture sur l'export SRT ne doit pas placer le lecteur sous les panneaux.
+	expect(restored.container.querySelector('#video-preview-section')!.getClientRects()).toHaveLength(
+		0
+	);
 	const edition = reopened.content.projectTranslation.addedTranslationEditions[0].name;
 	const include = restored.container.querySelector<HTMLInputElement>('#include-' + edition)!;
 	if (!include.checked) include.click();
@@ -1372,6 +1378,13 @@ it.each([
 		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(
 			ProjectEditorTabs.Export
 		);
+		expect(globalState.getExportState.selectedChoice).toBe('video');
+		const picker = document.querySelector<HTMLSelectElement>('nav.exporting select');
+		if (picker) {
+			picker.value = 'subtitles';
+			picker.dispatchEvent(new Event('change', { bubbles: true }));
+		} else document.querySelector<HTMLButtonElement>('[data-choice="subtitles"]')!.click();
+		await tick();
 		expect(globalState.getExportState.selectedChoice).toBe('subtitles');
 		const include = editor.container.querySelector<HTMLInputElement>('#include-' + lang.name);
 		expect(include).toBeTruthy();

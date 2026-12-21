@@ -49,6 +49,15 @@ pub struct Output {
     ranges: Vec<Range>,
     codec: String,
     profile: String,
+    dimensions: Option<[u32; 2]>,
+    #[cfg(target_os = "android")]
+    folder: Option<String>,
+    encoder: Option<String>,
+    preset: Option<String>,
+    crf: Option<u32>,
+    bitrate: Option<f64>,
+    keyframes: Option<u32>,
+    audio_kbps: Option<u32>,
     promotion: Option<String>,
     alpha: bool,
     images: Option<Vec<f64>>,
@@ -200,7 +209,7 @@ fn run(
         job,
     )?;
     let audio_progress = if sound.is_some() { 50 } else { 0 };
-    let [width, height] = atlas.output([1920, 1080]);
+    let [width, height] = out.dimensions.unwrap_or_else(|| atlas.output([1920, 1080]));
     let Offscreen {
         mut gpu,
         view,
@@ -321,13 +330,40 @@ fn run(
             }
             filters.push("unpremultiply=inplace=1".into());
         } else {
-            args.extend(platform::encoder(
+            let software = out.encoder.as_deref() == Some("software");
+            let mut encoding = if software {
+                let preset = match out.preset.as_deref() {
+                    Some("fast") => "fast",
+                    Some("medium") => "medium",
+                    Some("slow") => "slow",
+                    _ => "veryfast",
+                };
+                let name = if out.codec == "h265" { "libx265" } else { "libx264" };
+                vec!["-c:v".into(), name.into(), "-preset".into(), preset.into()]
+            } else { platform::encoder(
                 &out.codec,
                 &out.profile,
                 width,
                 height,
                 fps,
-            )?);
+            )? };
+            if let Some(rate) = out.bitrate.filter(|rate| *rate > 0.) {
+                for option in ["-crf", "-b:v", "-maxrate", "-bufsize", "-cq", "-global_quality", "-rc"] {
+                    if let Some(i) = encoding.iter().position(|v| v == option) {
+                        encoding.drain(i..i+2);
+                    }
+                }
+                encoding.extend(["-b:v".into(), format!("{}k", (rate.clamp(0.1, 200.) * 1000.) as u32)]);
+            } else if software {
+                encoding.extend(["-crf".into(), out.crf.unwrap_or(16).min(51).to_string()]);
+            }
+            if let Some(seconds) = out.keyframes.filter(|v| *v > 0).or(software.then_some(2)) {
+                if let Some(i) = encoding.iter().position(|v| v == "-g") {
+                    encoding.drain(i..i+2);
+                }
+                encoding.extend(["-g".into(), (fps.rounded()*seconds.min(60)).to_string()]);
+            }
+            args.extend(encoding);
             if !gpu_yuv {
                 filters.push("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".into());
             }
@@ -446,6 +482,9 @@ fn run(
         std::fs::rename(&temp.0, &base).map_err(err)?;
         return Ok(out.path);
     }
+    #[cfg(target_os = "android")]
+    return platform::publish(&temp.0, &out.path, out.folder);
+    #[cfg(not(target_os = "android"))]
     platform::publish(&temp.0, &out.path)
 }
 
@@ -483,7 +522,7 @@ fn inspector_export() {
         "aac",
         source.to_str().unwrap(),
     ]);
-    let mut media: media::ProjectMedia = from_value(json!({
+    let scene = json!({
         "fps":10, "duration":1, "transition":"none", "transitionMs":0,
         "videos":[{"id":1, "path":source, "start":0, "end":1, "offset":0, "image":false, "repeat":false,
           "appearance":{"volume":100, "balance":0, "fadeIn":400, "fadeOut":0, "settings":{
@@ -494,7 +533,8 @@ fn inspector_export() {
           }}}],
         "audios":[{"id":2, "path":source, "start":0, "end":1, "offset":0, "image":false, "repeat":false,
           "appearance":{"volume":100, "balance":-100, "fadeIn":0, "fadeOut":0}}]
-    })).unwrap();
+    });
+    let mut media: media::ProjectMedia = from_value(scene.clone()).unwrap();
     media.resolve(false).unwrap();
     // La bannière doit cumuler son opacité, le zoom entrant et le fondu sortant.
     let banner = dir.path().join("banner.png");
@@ -517,7 +557,8 @@ fn inspector_export() {
         "codec":"h264", "profile":"balanced", "alpha":false, "overwrite":false}),
     )
     .unwrap();
-    run(media, Arc::new(atlas), out, &Job::default()).unwrap();
+    let atlas = Arc::new(atlas);
+    run(media, atlas.clone(), out, &Job::default()).unwrap();
 
     let file = path.to_str().unwrap();
     let rgb = ffmpeg(&[
@@ -541,6 +582,28 @@ fn inspector_export() {
             .fold(0., f32::max)
     };
     assert!(peak(0) > 0.02 && peak(4) < 0.005);
+
+    // Le redimensionnement et la carte ne changent ni le cadrage ni la durée utile.
+    let mut media: media::ProjectMedia = from_value(scene).unwrap();
+    media.resolve(false).unwrap();
+    let scaled = dir.path().join("scaled.mp4");
+    let out = from_value(json!({
+        "path":scaled, "fps":10, "ranges":[{"start":0,"end":1000}],
+        "codec":"h264", "profile":"balanced", "alpha":false, "overwrite":false,
+        "dimensions":[640,480], "encoder":"software", "preset":"fast",
+        "audioKbps":128, "crf":15, "keyframes":1, "promotion":"start"
+    })).unwrap();
+    run(media, atlas, out, &Job::default()).unwrap();
+    let scaled_rgb = ffmpeg(&[
+        "-v", "error", "-i", scaled.to_str().unwrap(), "-map", "0:v",
+        "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
+    ]);
+    assert_eq!(scaled_rgb.len(), 41 * 640 * 480 * 3);
+    let sample = |frame: usize, x: usize| scaled_rgb[((frame * 480 + 240) * 640 + x) * 3];
+    assert!(sample(35, 200) > 190);
+    assert!(sample(39, 200) < 10 && sample(39, 440) > 190);
+    assert!(sample(33, 200) < sample(35, 200));
+
 }
 
 /// Réutilise les décodeurs, gains, fondus et transitions de l’export sans couper les silences.

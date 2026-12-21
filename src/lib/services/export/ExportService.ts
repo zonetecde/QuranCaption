@@ -1,3 +1,4 @@
+import { outputDimensions, retainedRanges, promotionDuration } from './exportRanges';
 import { durationMs, toSeconds } from '$lib/core/time';
 import { isAndroid } from '$lib/platform/capabilities';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -144,13 +145,6 @@ export default class ExportService {
 	}
 
 	/**
-	 * @returns {Promise<string>} Dossier de travail des exports de cette version.
-	 */
-	static async getVideoCacheFolder(): Promise<string> {
-		return v4Path(this.exportFolder, 'qurancaption-export-cache');
-	}
-
-	/**
 	 * Ajoute un projet à la liste des exports en cours.
 	 * @param {Project} project Projet à ajouter.
 	 * @param {AddExportOptions} options Destination validée, préférences et métadonnées.
@@ -177,12 +171,11 @@ export default class ExportService {
 			verseCounts,
 			project.projectEditorState.export.skipRanges
 		);
-		const videoDimensions = (project.content.videoStyle
-			.getStylesOfTarget('global')
-			?.findStyle('video-dimension')?.value as {
-			width: number;
-			height: number;
-		}) ?? { width: 1920, height: 1080 };
+		const videoDimensions =
+			options.exportKind === ExportKind.Image
+				? (project.content.videoStyle.getStylesOfTarget('global').findStyle('video-dimension')!
+						.value as { width: number; height: number })
+				: outputDimensions(project);
 		const video = (options.exportKind ?? ExportKind.Video) === ExportKind.Video;
 		const exportation = new Exportation(
 			project.detail.id,
@@ -191,10 +184,13 @@ export default class ExportService {
 			videoDimensions,
 			project.projectEditorState.export.videoStartTime,
 			project.projectEditorState.export.videoEndTime,
-			VerseRange.getVerseRangeFromClips(
-				subtitleClips,
-				project.projectEditorState.export.videoStartTime,
-				project.projectEditorState.export.videoEndTime
+			(video
+				? VerseRange.forVideo(subtitleClips, project.projectEditorState.export)
+				: VerseRange.getVerseRangeFromClips(
+						subtitleClips,
+						project.projectEditorState.export.videoStartTime,
+						project.projectEditorState.export.videoEndTime
+					)
 			).toString(),
 			video || isAndroid ? ExportState.WaitingForRecord : ExportState.Initializing,
 			project.projectEditorState.export.fps,
@@ -206,6 +202,19 @@ export default class ExportService {
 			options.sourceProjectId ?? null,
 			reflectionContext
 		);
+		const intervals = video
+			? retainedRanges(project, exportation.videoStartTime, exportation.videoEndTime)
+			: [];
+		if (video && intervals.length) {
+			const duration = intervals.reduce((sum, r) => sum + r.end - r.start, 0);
+			exportation.videoLength =
+				duration +
+				(options.preferences?.includeQuranCaptionPromotion &&
+				!project.projectEditorState.export.exportWithoutBackground
+					? promotionDuration(duration)
+					: 0);
+			exportation.intervals = intervals;
+		}
 		exportation.startAnalytics({
 			video_duration_seconds: toSeconds(durationMs(exportation.videoLength)),
 			video_width: videoDimensions.width,
@@ -225,6 +234,21 @@ export default class ExportService {
 			is_batch_export: Boolean(options.exportLabel)
 		});
 
+		exportation.androidFolder = isAndroid
+			? (globalState.settings?.persistentUiState.androidExportFolder ?? '')
+			: '';
+		exportation.sourceName = project.detail.name;
+		exportation.sourceKind = project.kind;
+		exportation.outputCodec = !video
+			? 'PNG'
+			: project.projectEditorState.export.exportWithoutBackground
+				? project.projectEditorState.export.transparentExportFormat === 'mov_prores_4444'
+					? 'ProRes 4444'
+					: 'VP9'
+				: options.preferences?.videoCodec === 'h265'
+					? 'H.265'
+					: 'H.264';
+		exportation.audioKbps = video ? project.projectEditorState.export.audioKbps : 0;
 		exportation.allowOverwrite = options.allowOverwrite ?? false;
 		exportation.preferences = options.preferences;
 		try {
@@ -526,7 +550,7 @@ export function applyExportProgress(data: ExportProgress): void {
 			exportation.currentBatchSize = null;
 		}
 		if (data.currentState === ExportState.Exported) {
-			const startMs = parseIsoDateMs(exportation.date);
+			const startMs = parseIsoDateMs(exportation.renderStartedAt || exportation.date);
 			if (startMs !== null) {
 				exportation.totalExportTimeMs = Math.max(0, Date.now() - startMs);
 			}

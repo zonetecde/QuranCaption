@@ -5,9 +5,7 @@
 			"debugApplicationIdSuffix": ".unified"
 		},
 		"resources": [
-			"resources/notifications/**/*",
-			"resources/quran_caption_intro.png",
-			"resources/quran_caption_intro_phone.png"
+			"resources/notifications/**/*"
 		],
 		"createUpdaterArtifacts": false
 	},

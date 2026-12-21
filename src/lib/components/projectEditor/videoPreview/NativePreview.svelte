@@ -23,6 +23,7 @@
 		type PreviewView,
 		type PreviewDrag
 	} from './helpers/previewGeometry';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { nativeMedia } from '$lib/render/nativeProject';
 	import { transitionUi } from '../timeline/timelineTransitions.svelte';
 	import { onMount, untrack } from 'svelte';
@@ -202,6 +203,9 @@
 			fps,
 			transitionHover
 		);
+		// Les deux minutes de montage supplémentaires ne font pas partie de la source exportable.
+		if (globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Export)
+			media.playbackDuration = media.duration;
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
 		// Seule la scène de prévisualisation est muette, les pistes restent intactes à l’export.
 		if (muted) media.audios = [];

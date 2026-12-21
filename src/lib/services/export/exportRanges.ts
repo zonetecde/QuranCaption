@@ -1,3 +1,4 @@
+import type { Project } from '$lib/classes/project/Project';
 import {
 	PredefinedSubtitleClip,
 	SubtitleClip,
@@ -155,4 +156,49 @@ export function getSubtitleImageCaptureTimings(
 		)
 		.sort((a, b) => a.startTime - b.startTime)
 		.map((clip) => Math.max(clip.startTime, clip.endTime - 1));
+}
+
+/** @param {Project} project Projet source. @param {number} start Début inclus. @param {number} end Fin exclue.
+ * @param {boolean} only Récitation uniquement. @returns {TimeRange[]} Intervalles réellement lus. */
+export function retainedRanges(
+	project: Project,
+	start: number,
+	end: number,
+	only = project.projectEditorState.export.exportOnlyRecitation
+): TimeRange[] {
+	const state = project.projectEditorState.export;
+	if (!(end > start && start >= 0)) return [];
+	const segments =
+		only && project.kind !== 'speech'
+			? getRecitationRangesForExport(
+					project.content.timeline.getSubtitleTrack().clips,
+					start,
+					end,
+					state.recitationMinimumSilenceMs ?? 3000,
+					state.recitationCutMarginMs ?? 350
+				)
+			: [{ start, end }];
+	return excludeTimeRanges(
+		segments,
+		(state.exportRangeMode === 'time' || !state.exportRangeMode
+			? (state.skipRanges ?? [])
+			: []
+		).map((r) => ({ start: r.startTime, end: r.endTime }))
+	);
+}
+/** @param {number} ms Durée retenue. @returns {number} Durée ajoutée après fondu. */
+export function promotionDuration(ms: number): number {
+	return ms > 0 ? 3500 - Math.min(400, ms / 2) : 0;
+}
+/** @param {Project} project Projet source. @returns {{width:number,height:number}} Dimensions paires de sortie. */
+export function outputDimensions(project: Project) {
+	const { width, height } = project.content.videoStyle
+		.getStylesOfTarget('global')
+		.findStyle('video-dimension')!.value as { width: number; height: number };
+	const size = project.projectEditorState.export.outputSize;
+	const scale = size ? size / Math.min(width, height) : 1;
+	return {
+		width: Math.round((width * scale) / 2) * 2,
+		height: Math.round((height * scale) / 2) * 2
+	};
 }

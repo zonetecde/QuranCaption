@@ -257,7 +257,9 @@ export class BatchExportService {
 					exportOnlyRecitation,
 					surahCount === 1
 						? '<timestamp> Verse <verse-number>'
-						: '<timestamp> Surah <surah-number>, Verse <verse-number>'
+						: '<timestamp> Surah <surah-number>, Verse <verse-number>',
+					globalState.settings?.exportSettings?.includeQuranCaptionPromotion &&
+						globalState.settings.exportSettings.quranCaptionPromotionPosition === 'start'
 				);
 				if (chapters.chapterCount === 0) throw new Error('SUBTITLES_MISSING');
 				const outputPath = await this.reserveOutputPath(

@@ -248,7 +248,7 @@ pub(super) fn append_args(
             "-c:a",
             codec,
             "-b:a",
-            "256k",
+            &format!("{}k", out.audio_kbps.unwrap_or(256).clamp(64, 320)),
             "-ar",
             "48000",
         ]

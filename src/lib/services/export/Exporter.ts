@@ -1,3 +1,4 @@
+import type { TimeRange } from './exportRanges';
 import type { SubtitleExportSettings } from '$lib/classes/settings/Settings.svelte';
 import { getProjectSubtitleClips } from '$lib/editor/translations/translationEdits';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -9,6 +10,7 @@ import { isAndroid } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/globalState.svelte';
 import ExportQueue from '$lib/services/export/ExportQueue';
+import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Utilities } from '$lib/core/Utilities';
 import ExportService from '$lib/services/export/ExportService';
@@ -110,22 +112,25 @@ export function createRandomBackgroundClip(
  * @param {Project} project Clone du projet à préparer.
  * @param {string} folder Dossier global contenant la pool de médias.
  * @param {RandomBackgroundPreparationOptions} options Piste cible et accès au dossier.
- * @returns {Promise<void>} Promesse résolue même si la pool ne peut pas être utilisée.
+ * @returns {Promise<void | boolean>} Succès ou absence de média exploitable.
  */
 export async function prepareRandomBackgroundProject(
 	project: Project,
 	folder: string,
 	options: RandomBackgroundPreparationOptions = {}
-): Promise<void> {
+): Promise<void | boolean> {
 	const exportState = project.projectEditorState.export;
 	if (!exportState.addRandomBackground || exportState.exportWithoutBackground) return;
 
 	const folderPath = folder.trim();
-	if (!folderPath) return;
+	// Sans dossier configuré, conserver les pistes de la copie, y compris pour un lot.
+	if (!folderPath) {
+		exportState.addRandomBackground = false;
+		return true;
+	}
 
 	const { timeline } = project.content;
-	if (timeline.tracks.some((t) => t.type === TrackType.Video && t.clips.length)) return;
-	const videoTrack = timeline.getMediaTrack(TrackType.Video, options.videoTrackId);
+	const videos = timeline.tracks.filter((track) => track.type === TrackType.Video);
 	const audioDurationMs = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
 
 	let entries: readonly RandomBackgroundDirectoryEntry[];
@@ -154,7 +159,21 @@ export async function prepareRandomBackgroundProject(
 			if (!asset.exists || asset.hasDurationLoadError()) return;
 		}
 
-		videoTrack.clips = [createRandomBackgroundClip(asset.id, asset.type, audioDurationMs)];
+		// Travailler uniquement sur le clone d'export. Masquer les anciens plans préserve
+		// la durée du montage, même lorsque la vidéo dépasse la dernière piste audio.
+		const background = createRandomBackgroundClip(asset.id, asset.type, audioDurationMs);
+		const target = videos.length
+			? timeline.getMediaTrack(TrackType.Video, options.videoTrackId)
+			: null;
+		const videoTrack = target && !target.clips.length ? target : new AssetTrack(TrackType.Video);
+		if (videoTrack !== target) timeline.addTrack(videoTrack);
+		for (const track of videos) track.hidden = track.id !== videoTrack.id;
+		videoTrack.clips = [background];
+		const key = 'track:' + videoTrack.id;
+		const order = project.content.overlayLayerOrder;
+		if (order?.length)
+			project.content.overlayLayerOrder = [key, ...order.filter((id) => id !== key)];
+		return true;
 	} catch {
 		// Une pool indisponible ou un média illisible ne doit pas bloquer l'export.
 		return;
@@ -162,11 +181,11 @@ export async function prepareRandomBackgroundProject(
 }
 
 /**
- * Conserve la plage d'export d'un projet si elle dure au moins une seconde.
+ * Conserve la plage d'export d'un projet même si elle dure moins d’une seconde.
  * @param {number} videoStartTime Début d'export enregistré en millisecondes.
  * @param {number} videoEndTime Fin d'export enregistrée en millisecondes.
  * @param {number} audioDuration Durée audio totale en millisecondes.
- * @returns {[number, number]} Plage enregistrée ou plage audio complète si elle est invalide.
+ * @returns {[number, number]} Plage enregistrée ou plage complète en l’absence de sélection.
  */
 export function resolveProjectVideoExportRange(
 	videoStartTime: number,
@@ -180,10 +199,11 @@ export function resolveProjectVideoExportRange(
 		Number.isFinite(videoEndTime) &&
 		videoStartTime >= 0 &&
 		videoEndTime <= audioDuration &&
-		videoEndTime - videoStartTime >= 1000
+		videoEndTime > videoStartTime
 	)
 		return [videoStartTime, videoEndTime];
-	return [0, audioDuration];
+	if (!videoStartTime && !videoEndTime) return [0, audioDuration];
+	throw new Error('INVALID_EXPORT_DURATION');
 }
 
 /**
@@ -193,15 +213,10 @@ export function resolveProjectVideoExportRange(
 function capturePreferences(): Exportation['preferences'] {
 	const settings = globalState.settings?.exportSettings;
 	if (!settings) return;
-	const {
-		videoCodec,
-		performanceProfile,
-		includeQuranCaptionPromotion,
-		quranCaptionPromotionPosition
-	} = settings;
+	const { videoCodec, includeQuranCaptionPromotion, quranCaptionPromotionPosition } = settings;
 	return {
 		videoCodec,
-		performanceProfile,
+		performanceProfile: 'balanced',
 		includeQuranCaptionPromotion,
 		quranCaptionPromotionPosition
 	};
@@ -251,7 +266,7 @@ export default class Exporter {
 	}
 
 	/** @param {Project} projectData Document à encoder. @returns {Promise<void>} Fin de l'export JSON. */
-	static async exportProjectData(projectData: Project) {
+	static async exportProjectData(projectData: Project, name = '') {
 		if (!projectData) {
 			console.error('No project data available for export.');
 			return;
@@ -259,7 +274,9 @@ export default class Exporter {
 
 		const json = JSON.stringify(encodeProject(projectData), null, 2);
 		const projectName = ExportFileService.getProjectNameForFile(projectData);
-		const fileName = `qurancaption_project_${projectName}.json`;
+		const fileName = name.trim()
+			? ExportFileService.sanitizeFileName(name.replace(/\.json$/i, '')) + '.json'
+			: `qurancaption_project_${projectName}.json`;
 		await ExportFileService.saveTextFile(fileName, json, 'Project data');
 	}
 
@@ -268,7 +285,7 @@ export default class Exporter {
 	 * @param {Project | null | undefined} project Projet à exporter.
 	 * @returns {Promise<void>} Promesse résolue lorsque le paquet est enregistré.
 	 */
-	static async exportProjectPackage(project: Project): Promise<void> {
+	static async exportProjectPackage(project: Project, name = ''): Promise<void> {
 		const projectData = project.clone();
 
 		if (!projectData) {
@@ -277,7 +294,9 @@ export default class Exporter {
 		}
 
 		const projectName = ExportFileService.getProjectNameForFile(projectData);
-		const fileName = `qurancaption_project_${projectName}.qc`;
+		const fileName = name.trim()
+			? ExportFileService.sanitizeFileName(name.replace(/\.qc$/i, '')) + '.qc'
+			: `qurancaption_project_${projectName}.qc`;
 		if (isAndroid) {
 			const temporary = await join(
 				await ProjectService.ensureFolder(ExportService.exportFolder),
@@ -287,7 +306,8 @@ export default class Exporter {
 				await ProjectService.exportProjectPackage(projectData, temporary);
 				const uri = await invoke<string>('publish_android_export', {
 					sourcePath: temporary,
-					destinationUri: fileName
+					destinationUri: fileName,
+					folder: globalState.settings?.persistentUiState.androidExportFolder
 				});
 				await ExportFileService.trackExportedFile(uri, get(LL).home.exportProject(), fileName);
 			} finally {
@@ -308,7 +328,7 @@ export default class Exporter {
 	 * Exporte les sous-titres édités et les données de chaque mot.
 	 * @returns {Promise<void>}
 	 */
-	static async exportSubtitlesJson(project: Project): Promise<void> {
+	static async exportSubtitlesJson(project: Project, name = ''): Promise<void> {
 		if (!project) {
 			console.error('No project data available for subtitle JSON export.');
 			return;
@@ -328,10 +348,12 @@ export default class Exporter {
 			}
 			const { content } = generateSubtitlesJson(projectData);
 			const projectName = ExportFileService.getProjectNameForFile(projectData);
-			const fileName = `qurancaption_subtitles_data_${projectName}.json`;
+			const fileName = name.trim()
+				? ExportFileService.sanitizeFileName(name.replace(/\.json$/i, '')) + '.json'
+				: `qurancaption_subtitles_data_${projectName}.json`;
 			await ExportFileService.saveTextFile(fileName, content, 'Subtitle JSON');
 		} catch (error) {
-			console.error('Unable to export subtitle JSON:', error);
+			throw error;
 		}
 	}
 
@@ -385,11 +407,20 @@ export default class Exporter {
 	 * Exporte les chapitres YouTube du projet courant.
 	 * @returns {Promise<void>} Promesse résolue après l'écriture du fichier.
 	 */
-	static async exportYtbChapters(source: Project): Promise<void> {
+	static async exportYtbChapters(source: Project, edited?: string): Promise<void> {
 		const project = source.clone();
 		const state = project.projectEditorState.export;
 		const choice = state.ytbChaptersChoice;
-		const result = await generateYouTubeChapters(project, choice, state.exportOnlyRecitation);
+		if (project.kind === 'speech') return;
+		const preferences = globalState.settings?.exportSettings;
+		const result = await generateYouTubeChapters(
+			project,
+			choice,
+			state.exportOnlyRecitation,
+			null,
+			preferences?.includeQuranCaptionPromotion &&
+				preferences.quranCaptionPromotionPosition === 'start'
+		);
 		if (result.chapterCount === 0) {
 			console.error('No subtitle clips available for export.');
 			return;
@@ -400,7 +431,7 @@ export default class Exporter {
 		const fileName = customFileName
 			? `${customFileName}.txt`
 			: `qurancaption_chapters_${projectName}.txt`;
-		await ExportFileService.saveTextFile(fileName, result.content, 'YouTube chapters');
+		await ExportFileService.saveTextFile(fileName, edited ?? result.content, 'YouTube chapters');
 		AnalyticsService.trackYtbChaptersExport(
 			choice,
 			result.chapterCount,
@@ -411,10 +442,19 @@ export default class Exporter {
 
 	/**
 	 * Lance un export PNG des sous-titres sur une copie isolée du projet.
+	 * @param {Project} sourceProject Projet à exporter.
+	 * @param {TimeRange} [range] Plage de sous-titres entiers.
 	 * @returns {Promise<void>} Promesse résolue après l'ouverture de la fenêtre d'export.
 	 */
-	static async exportImages(sourceProject: Project): Promise<void> {
+	static async exportImages(sourceProject: Project, range?: TimeRange): Promise<void> {
 		const project = sourceProject.clone();
+		if (range) {
+			project.projectEditorState.export.videoStartTime = range.start;
+			project.projectEditorState.export.videoEndTime = range.end;
+		}
+		project.projectEditorState.export.exportOnlyRecitation = false;
+		project.projectEditorState.export.skipRanges = [];
+		project.projectEditorState.export.exportWithoutBackground = false;
 		const preferences = capturePreferences();
 		const exportId = Utilities.randomId().toString();
 		project.detail.id = Number(exportId);
@@ -450,9 +490,20 @@ export default class Exporter {
 			) +
 			'.' +
 			videoExtension;
-		const exportFilePath = await ExportService.constrainFilePathLength(
+		let exportFilePath = await ExportService.constrainFilePathLength(
 			await join(await ExportService.getExportFolder(), exportFileName)
 		);
+		const root = exportFilePath.slice(0, -videoExtension.length - 1);
+		let suffix = 1;
+		while (
+			globalState.exportations.some(
+				(job) => job.isOnGoing() && job.finalFilePath.toLowerCase() === exportFilePath.toLowerCase()
+			) ||
+			(suffix > 1 && !isAndroid && (await exists(exportFilePath)))
+		)
+			exportFilePath = await ExportService.constrainFilePathLength(
+				root + '-' + suffix++ + '.' + videoExtension
+			);
 		const allowOverwrite = !isAndroid && (await exists(exportFilePath));
 		if (allowOverwrite) {
 			const confirmOverwrite = await ModalManager.confirmModal(
@@ -468,7 +519,12 @@ export default class Exporter {
 		const exportId = Utilities.randomId().toString();
 		if (isAndroid) await Exporter.requestExportNotificationPermission();
 
-		await prepareRandomBackgroundProject(project, options.randomBackgroundFolder);
+		if (
+			project.projectEditorState.export.addRandomBackground &&
+			!project.projectEditorState.export.exportWithoutBackground &&
+			!(await prepareRandomBackgroundProject(project, options.randomBackgroundFolder))
+		)
+			throw new Error(get(LL).export.desk.pool());
 		project.detail.id = Number(exportId); // L'ID du projet est l'ID d'export
 
 		await ExportQueue.enqueue(project, {
@@ -480,7 +536,7 @@ export default class Exporter {
 	}
 
 	/**
-	 * Ajoute plusieurs plages vidéo du même projet à la file d'export séquentielle.
+	 * Ajoute plusieurs plages vidéo du même projet à la file d'export.
 	 * @param {Project} sourceProject Projet source à cloner pour chaque plage.
 	 * @param {ReadonlyArray<{ startTime: number; endTime: number }>} ranges Plages à exporter dans l'ordre.
 	 * @returns {Promise<void>} Promesse résolue après l'ajout de toutes les plages.
@@ -498,7 +554,11 @@ export default class Exporter {
 				: 'mov'
 			: 'mp4';
 		const exportFolder = await ExportService.getExportFolder();
-		const reservedPaths = new Set<string>();
+		const reservedPaths = new Set(
+			globalState.exportations
+				.filter((job) => job.isOnGoing())
+				.map((job) => job.finalFilePath.toLowerCase())
+		);
 
 		for (const range of requestedRanges) {
 			const project = revision.clone();
@@ -521,8 +581,8 @@ export default class Exporter {
 				fileName = `${baseFileName}${suffix}.${videoExtension}`;
 				filePath = await ExportService.constrainFilePathLength(await join(exportFolder, fileName));
 				collisionSuffix += 1;
-			} while (reservedPaths.has(filePath) || (await exists(filePath)));
-			reservedPaths.add(filePath);
+			} while (reservedPaths.has(filePath.toLowerCase()) || (await exists(filePath)));
+			reservedPaths.add(filePath.toLowerCase());
 
 			await Exporter.queueProjectVideo(project, filePath, options);
 		}
@@ -544,7 +604,12 @@ export default class Exporter {
 		const exportLabel = project.detail.name;
 		const exportId = Utilities.randomId();
 		if (isAndroid) await Exporter.requestExportNotificationPermission();
-		await prepareRandomBackgroundProject(project, options.randomBackgroundFolder);
+		if (
+			project.projectEditorState.export.addRandomBackground &&
+			!project.projectEditorState.export.exportWithoutBackground &&
+			!(await prepareRandomBackgroundProject(project, options.randomBackgroundFolder))
+		)
+			throw new Error(get(LL).export.desk.pool());
 		const exportSettings = project.projectEditorState.export;
 		const [videoStartTime, videoEndTime] = resolveProjectVideoExportRange(
 			exportSettings.videoStartTime,

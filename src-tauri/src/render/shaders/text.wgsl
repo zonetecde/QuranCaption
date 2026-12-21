@@ -251,7 +251,8 @@ fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
                     m+=weights[x]*weights[y]*mask_at((q.local+delta)*q.style.z,q.area);
                 }
             }
-        }else if step>1.55 {
+        }else if step*q.style.z>1.55 {
+            // Le pas du filtre se mesure en texels du masque, pas en unités du projet.
             let d=vec2f(0.25*step);
             let e=vec2f(d.x,-d.y);
             m=0.25*(mask_at((q.local+d)*q.style.z,q.area)+mask_at((q.local-d)*q.style.z,q.area)+mask_at((q.local+e)*q.style.z,q.area)+mask_at((q.local-e)*q.style.z,q.area));

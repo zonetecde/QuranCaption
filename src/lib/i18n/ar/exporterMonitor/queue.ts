@@ -31,7 +31,7 @@ export default {
 	closeExportMonitor: 'إغلاق مراقب التصدير',
 	exportFolderSizeLabel: 'ذاكرة التخزين المؤقت للتصدير:',
 	openExportFolder: 'فتح مجلد التخزين المؤقت للتصدير',
-	failedToOpenExportFolder: 'تعذر فتح مجلد التخزين المؤقت للتصدير',
+	failedToOpenExportFolder: 'تعذر فتح مجلد التصدير',
 	clearExportCache: 'مسح التخزين المؤقت',
 	exportCacheCleared: 'تم حذف {size} ميغابايت من ملفات التصدير المؤقتة.',
 	exportCacheClearIncomplete:

@@ -23,14 +23,10 @@ export default {
 	chooseExportLocation: 'Choose where your exported videos will be saved.',
 	exportButton: 'Export Video',
 	startExportDescription: 'Start the video export process with your selected time range',
-	exportLowConfidenceReviewWarning:
-		'Warning: your project contains {count:number} low-confidence {{count:subtitle|subtitles}}.',
-	exportMissingWordsReviewWarning:
-		'Warning: your project contains {count:number} {{count:subtitle|subtitles}} with missing words.',
-	exportTranslationReviewWarning:
-		'Warning: your project contains {count:number} {{count:translation that needs|translations that need}} review.',
-	exportReviewAcknowledgement:
-		'I understand that my video may contain errors if I do not review these issues.',
+	exportLowConfidenceReviewWarning: '{count:number} low-confidence {{count:subtitle|subtitles}}',
+	exportMissingWordsReviewWarning: '{count:number} {{count:subtitle|subtitles}} with missing words',
+	exportTranslationReviewWarning: '{count:number} {{count:translation|translations}} to review',
+	exportReviewAcknowledgement: 'Export anyway without reviewing',
 	advancedSettings: 'Advanced Settings',
 	controlExportPerformance: 'Configure recitation filtering, background, codec, and performance.',
 	exportOnlyRecitation: 'Export only recitation',
@@ -47,14 +43,14 @@ export default {
 	background: 'Background',
 	addRandomBackground: 'Add random background to the video',
 	addRandomBackgroundDescription:
-		'Only works when the video track is empty. A random image or video will be used for the export.',
+		'Replace all video tracks for this export only with a random still image or looping video from the folder.',
 	selectRandomBackgroundFolder: 'Select background pool folder',
 	randomBackgroundFolderDescription:
 		'Images and videos directly inside this folder can be selected randomly for each export.',
 	exportWithoutBackground: 'Export without background',
 	rendersOnlyOverlay: 'Renders only the overlay with transparency (alpha).',
 	transparentExportFormat: 'Transparent export format',
-	movQtrleRecommended: 'MOV (QTRLE alpha) — Recommended',
+	movQtrleRecommended: 'MOV (ProRes 4444 alpha) — Recommended',
 	webmVp9: 'WEBM (VP9 alpha)',
-	movQtrleCompatibility: 'MOV (QTRLE alpha) improves compatibility with editing tools.'
+	movQtrleCompatibility: 'MOV (ProRes 4444 alpha) improves compatibility with editing tools.'
 } as const;

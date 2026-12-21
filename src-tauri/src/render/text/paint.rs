@@ -725,8 +725,8 @@ impl PaintRow<'_, '_> {
                     let area = [
                         word.x + tile.origin[0],
                         line.y + tile.origin[1],
-                        tile.area[2] / l.mask_scale,
-                        tile.area[3] / l.mask_scale,
+                        tile.area[2] / tile.mask_scale,
+                        tile.area[3] / tile.mask_scale,
                     ];
                     let paint = |to: &mut Vec<Instance>,
                                  ink: Color,
@@ -742,7 +742,7 @@ impl PaintRow<'_, '_> {
                                 tile.area,
                                 self.transform,
                                 alpha(ink, word_alpha),
-                                [channel, sigma, l.mask_scale, 0.],
+                                [channel, sigma, tile.mask_scale, 0.],
                                 filter,
                                 [0.; 4],
                                 [0.; 4],
@@ -945,7 +945,9 @@ impl Cache {
             .chain((card > 0.).then_some(&promotion))
             .map(|r| State::new(r, t, fade_ms))
             .collect();
-        'attempt: for attempt in 0..2 {
+        // Si un atlas vide ne suffit pas, réduire le suréchantillonnage de la scène.
+        // Les dispositions ainsi obtenues restent en cache pour les images suivantes.
+        'attempt: for (attempt, limit) in [4., 4., 2., 1.].into_iter().enumerate() {
             let mut images = HashMap::new();
             let mut items = Vec::new();
             for s in &states {
@@ -975,12 +977,12 @@ impl Cache {
                             None
                         })
                 } else {
-                    self.layout(&gpu, s, c.size[0]).map(Some)
+                    self.layout(&gpu, s, c.size[0], limit).map(Some)
                 };
                 let layout = match result {
                     Ok(Some(l)) => l,
                     Ok(None) => continue,
-                    Err(e) if e == "atlas" && attempt == 0 => {
+                    Err(e) if e == "atlas" && attempt < 3 => {
                         self.masks.clear();
                         self.layouts.clear();
                         self.x = 0;

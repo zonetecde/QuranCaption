@@ -1,10 +1,11 @@
 export default {
 	exportImages: 'Export images',
 	imageExportDescription:
-		'Export one PNG per subtitle intersecting the selected range, at its end minus 1 ms, with maximum style opacity and the background. Each export creates a separate numbered image folder.',
+		'Each selected subtitle is saved as a separate PNG with its background. A verse split across several subtitles produces one image per subtitle.',
 	generateThumbnail: 'Generate thumbnail',
+	blankCanvas: 'Blank canvas',
 	thumbnailDescription:
-		'The button below opens Quran Thumbnails, a website by @sadaalayat on Discord for quickly creating thumbnails. Your project details will be filled in automatically.',
+		'Quran Thumbnails opens in your browser with your template and project details prefilled. Created by @sadaalayat on Discord.',
 	thumbnailSummary: 'Thumbnail details',
 	thumbnailTranslationLanguage: 'Translation language',
 	thumbnailOpen: 'Open Quran Thumbnails',

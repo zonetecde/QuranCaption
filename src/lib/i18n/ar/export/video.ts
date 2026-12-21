@@ -23,11 +23,10 @@ export default {
 	chooseExportLocation: 'اختر المكان الذي سيتم حفظ مقاطع الفيديو المصدرة الخاصة بك.',
 	exportButton: 'تصدير الفيديو',
 	startExportDescription: 'ابدأ عملية تصدير الفيديو بالنطاق الزمني الذي حددته',
-	exportLowConfidenceReviewWarning: 'تنبيه: عدد المقاطع ذات الثقة المنخفضة في المشروع: {count}.',
-	exportMissingWordsReviewWarning: 'تنبيه: عدد المقاطع التي تنقصها كلمات في المشروع: {count}.',
-	exportTranslationReviewWarning: 'تنبيه: عدد الترجمات التي تحتاج إلى مراجعة في المشروع: {count}.',
-	exportReviewAcknowledgement:
-		'أدرك أن الفيديو الخاص بي قد يحتوي على أخطاء إذا لم أراجع هذه المشكلات.',
+	exportLowConfidenceReviewWarning: 'مقاطع منخفضة الثقة: {count}',
+	exportMissingWordsReviewWarning: 'مقاطع تنقصها كلمات: {count}',
+	exportTranslationReviewWarning: 'ترجمات تحتاج إلى مراجعة: {count}',
+	exportReviewAcknowledgement: 'التصدير على أي حال دون مراجعة',
 	advancedSettings: 'الإعدادات المتقدمة',
 	controlExportPerformance: 'تكوين تصفية التلاوة، والخلفية، والترميز، والأداء.',
 	exportOnlyRecitation: 'تصدير التلاوة فقط',
@@ -43,14 +42,14 @@ export default {
 	background: 'الخلفية',
 	addRandomBackground: 'إضافة خلفية عشوائية للفيديو',
 	addRandomBackgroundDescription:
-		'يعمل فقط عندما يكون مسار الفيديو فارغًا. سيتم استخدام صورة أو فيديو عشوائي للتصدير.',
+		'استبدل جميع مسارات الفيديو في هذا التصدير فقط بصورة ثابتة أو مقطع فيديو متكرر يُختار عشوائيًا من المجلد.',
 	selectRandomBackgroundFolder: 'حدد مجلد تجمع الخلفية',
 	randomBackgroundFolderDescription:
 		'يمكن اختيار الصور ومقاطع الفيديو مباشرة داخل هذا المجلد بشكل عشوائي لكل عملية تصدير.',
 	exportWithoutBackground: 'تصدير بدون خلفية',
 	rendersOnlyOverlay: 'يعرض فقط التراكب بالشفافية (alpha).',
 	transparentExportFormat: 'تنسيق تصدير شفاف',
-	movQtrleRecommended: 'MOV (QTRLE ألفا) - مستحسن',
+	movQtrleRecommended: 'MOV (ProRes 4444 ألفا) - مستحسن',
 	webmVp9: 'ويب إم (VP9 ألفا)',
-	movQtrleCompatibility: 'يعمل MOV (QTRLE alpha) على تحسين التوافق مع أدوات التحرير.'
+	movQtrleCompatibility: 'يعمل MOV (ProRes 4444 alpha) على تحسين التوافق مع أدوات التحرير.'
 } as const;

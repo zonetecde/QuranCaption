@@ -1,25 +1,24 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
-	import { normalizeTimeMs } from '$lib/core/time';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import Exporter from '$lib/services/export/Exporter';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import Settings, { type PerformanceProfile } from '$lib/classes/settings/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { slide } from 'svelte/transition';
+
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import TimeInput from './TimeInput.svelte';
-	import Style from '../styleEditor/Style.svelte';
-	import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
+
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { open } from '@tauri-apps/plugin-dialog';
-	import type { ExportSkipRange } from '$lib/classes/project/ProjectEditorState.svelte';
 	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 	import VerseRangeSlider from './VerseRangeSlider.svelte';
+	import { exportVerseOptions, getVerseRangeSliderIndexes } from './VerseRangeSlider';
 	import {
 		buildMeaningExportPrompts,
 		buildMeaningExportVerses,
@@ -35,21 +34,12 @@
 
 	import { display } from '$lib/runes/display.svelte';
 
+	const project = $derived(globalState.currentProject!);
+	const opts = $derived(globalState.getExportState);
 	const speech = $derived(globalState.currentProject?.kind === 'speech');
 	const speechCopy = $derived($LL.export.meaning);
-	type VideoCodec = 'h264' | 'h265';
+
 	type ExportRangeMode = 'time' | 'verse' | 'meaning';
-	type ExportVerseOption = {
-		key: string;
-		surah: number;
-		startTime: number;
-		endTime: number;
-	};
-
-	const performanceProfileIds: PerformanceProfile[] = ['balanced', 'max_quality'];
-	const videoCodecIds: VideoCodec[] = ['h264', 'h265'];
-
-	let showAdvancedSettings = $state(false);
 	let verseStartIndex = $state(0);
 	let verseEndIndex = $state(0);
 	let skipCopy = $derived(
@@ -102,18 +92,13 @@
 		exportReviewAcknowledgement: () => string;
 	};
 	let reviewCopy = $derived($LL.export as unknown as ExportReviewCopy);
-	type QuranCaptionPromotionCopy = {
-		quranCaptionPromotion: () => string;
-		addQuranCaptionPromotion: () => string;
-		quranCaptionPromotionDescription: () => string;
-		quranCaptionPromotionPosition: () => string;
-		quranCaptionPromotionAtStart: () => string;
-		quranCaptionPromotionAtEnd: () => string;
-	};
-	let promotionCopy = $derived($LL.export as unknown as QuranCaptionPromotionCopy);
-	let meaningRanges = $derived(globalState.getExportState.meaningRanges);
+	import { meaningSource } from '$lib/services/export/SpeechMeaningExportService';
+	const stale = $derived(
+		speech && !!opts.meaningRanges.length && opts.meaningSource !== meaningSource(project)
+	);
+	let meaningRanges = $derived(stale ? [] : opts.meaningRanges);
 	let selectedMeaningRangeId = $state<string | null>(null);
-	let selectedMeaningRangeIds = $state<string[]>([]);
+	let selectedMeaningRangeIds = $derived(opts.selectedMeaningRangeIds ?? []);
 	const selectedRanges = $derived(
 		meaningRanges.filter((range) => selectedMeaningRangeIds.includes(range.id))
 	);
@@ -122,25 +107,20 @@
 	let isGeneratingMeaningRanges = $state(false);
 	let exportReviewAcknowledged = $state(false);
 	let exportReviewCounts = $derived.by(() => {
-		const intervals =
-			speech && globalState.getExportState.exportRangeMode === 'meaning'
-				? selectedRanges
-				: [
-						{
-							startTime: globalState.getExportState.videoStartTime,
-							endTime: globalState.getExportState.videoEndTime
-						}
-					];
-		const counts = { lowConfidence: 0, missingWords: 0, translations: 0 };
-		const visibleTranslationEditions = new Set(
-			globalState.getProjectTranslation.addedTranslationEditions
-				.filter(
-					(edition) =>
-						globalState.getVideoStyle.getStylesOfTarget(edition.name).findStyle('show-subtitles')
-							?.value === true
-				)
-				.map((edition) => edition.name)
-		);
+		const intervals = kept.map((r) => ({ startTime: r.start, endTime: r.end }));
+		const counts = {
+			lowConfidence: 0,
+			missingWords: 0,
+			translations: 0,
+			firstTranslation: -1,
+			firstSubtitle: -1
+		};
+		const visibleTranslationEditions =
+			globalState.getProjectTranslation.addedTranslationEditions.filter(
+				(edition) =>
+					globalState.getVideoStyle.getStylesOfTarget(edition.name).findStyle('show-subtitles')
+						?.value === true
+			);
 
 		for (const clip of globalState.getSubtitleTrack.clips) {
 			if (
@@ -152,12 +132,21 @@
 				continue;
 
 			if (clip.hasBeenVerified !== true) {
+				if ((clip.needsReview || clip.needsCoverageReview) && counts.firstSubtitle < 0)
+					counts.firstSubtitle = clip.startTime;
 				if (clip.needsReview) counts.lowConfidence += 1;
 				if (clip.needsCoverageReview) counts.missingWords += 1;
 			}
 
-			for (const [editionName, translation] of Object.entries(clip.translations)) {
-				if (visibleTranslationEditions.has(editionName) && !translation.isStatusComplete()) {
+			for (const edition of visibleTranslationEditions) {
+				const translation = clip.translations[edition.name];
+				if (
+					!translation?.isStatusComplete() ||
+					(clip instanceof SpeechClip &&
+						translation instanceof SpeechTranslation &&
+						!globalState.getProjectTranslation.hasSpeechTranslation(edition, clip, translation))
+				) {
+					if (counts.firstTranslation < 0) counts.firstTranslation = clip.startTime;
 					counts.translations += 1;
 				}
 			}
@@ -170,54 +159,11 @@
 			exportReviewCounts.missingWords > 0 ||
 			exportReviewCounts.translations > 0
 	);
-	const exportVerses = $derived.by(() => {
-		const verses: ExportVerseOption[] = [];
-		if (speech) return verses;
-		const clips = [...globalState.getSubtitleClips].sort((a, b) => a.startTime - b.startTime);
+	const exportVerses = $derived(exportVerseOptions(globalState.getSubtitleClips));
 
-		for (const clip of clips) {
-			const key = `${clip.surah}:${clip.verse}`;
-			const previous = verses.at(-1);
-			if (previous?.key === key) {
-				previous.startTime = Math.min(previous.startTime, clip.startTime);
-				previous.endTime = Math.max(previous.endTime, clip.endTime);
-				continue;
-			}
-
-			verses.push({ key, surah: clip.surah, startTime: clip.startTime, endTime: clip.endTime });
-		}
-
-		return verses;
-	});
-
-	/**
-	 * Retrouve les index de versets correspondant à la plage temporelle actuelle.
-	 * @returns {{ start: number; end: number }} Index de début et de fin bornés.
-	 */
-	function getVerseIndexesFromTime(): { start: number; end: number } {
-		if (exportVerses.length === 0) return { start: 0, end: 0 };
-
-		const exactStart = exportVerses.findIndex(
-			(verse) => verse.startTime === globalState.getExportState.videoStartTime
-		);
-		const overlappingStart = exportVerses.findIndex(
-			(verse) => verse.endTime >= globalState.getExportState.videoStartTime
-		);
-		const start =
-			exactStart >= 0
-				? exactStart
-				: overlappingStart >= 0
-					? overlappingStart
-					: exportVerses.length - 1;
-		const exactEnd = exportVerses.findLastIndex(
-			(verse) => verse.endTime === globalState.getExportState.videoEndTime
-		);
-		const overlappingEnd = exportVerses.findLastIndex(
-			(verse) => verse.startTime <= globalState.getExportState.videoEndTime
-		);
-		const matchingEnd = exactEnd >= 0 ? exactEnd : overlappingEnd;
-
-		return { start, end: Math.max(start, matchingEnd) };
+	/** @returns {{start: number; end: number}} Bornes de la sélection courante. */
+	function getVerseIndexesFromTime() {
+		return getVerseRangeSliderIndexes(exportVerses, opts.videoStartTime, opts.videoEndTime);
 	}
 
 	/**
@@ -230,15 +176,9 @@
 			globalState.getExportState.exportRangeMode = mode;
 			if (mode !== 'meaning') {
 				selectedMeaningRangeId = null;
-				selectedMeaningRangeIds = [];
+				opts.selectedMeaningRangeIds = [];
 			}
-			if (mode !== 'verse' || exportVerses.length === 0) return;
-
-			const indexes = getVerseIndexesFromTime();
-			verseStartIndex = indexes.start;
-			verseEndIndex = indexes.end;
-			globalState.getExportState.videoStartTime = exportVerses[indexes.start].startTime;
-			globalState.getExportState.videoEndTime = exportVerses[indexes.end].endTime;
+			if (mode === 'verse' && exportVerses.length) alignVerseRange();
 		});
 	}
 
@@ -281,7 +221,7 @@
 			await ModalManager.meaningExportModal();
 			if (sourceProject === globalState.currentProject && previous !== meaningRanges) {
 				selectedMeaningRangeId = null;
-				selectedMeaningRangeIds = [];
+				opts.selectedMeaningRangeIds = [];
 			}
 			return;
 		}
@@ -297,7 +237,7 @@
 		const includeAll = globalState.getExportState.includeAllMeaningVerses;
 		isGeneratingMeaningRanges = true;
 		selectedMeaningRangeId = null;
-		selectedMeaningRangeIds = [];
+		opts.selectedMeaningRangeIds = [];
 		meaningSkippedRangeCount = 0;
 		meaningMissingVerseCount = 0;
 
@@ -397,7 +337,11 @@
 	 * @returns {void}
 	 */
 	function selectMeaningRange(range: MeaningExportRange, event: MouseEvent): void {
-		const isMultiSelect = event.ctrlKey || event.metaKey || (speech && display.compact);
+		const isMultiSelect =
+			event.ctrlKey ||
+			event.metaKey ||
+			display.compact ||
+			(event instanceof PointerEvent && event.pointerType === 'touch');
 		const isSelected = selectedMeaningRangeIds.includes(range.id);
 		let nextSelectedIds: string[];
 		let activeRange: MeaningExportRange | undefined;
@@ -416,9 +360,10 @@
 			activeRange = range;
 		}
 
-		selectedMeaningRangeIds = nextSelectedIds;
+		opts.selectedMeaningRangeIds = nextSelectedIds;
 		selectedMeaningRangeId = activeRange?.id ?? null;
 		if (!activeRange) return;
+		globalState.getTimelineState.movePreviewTo = activeRange.startTime;
 
 		ProjectHistoryManager.track('select meaning export range', () => {
 			globalState.getExportState.videoStartTime = activeRange.startTime;
@@ -434,6 +379,7 @@
 	 * @returns {Promise<void>} Promesse résolue après la mise en file des exports.
 	 */
 	async function startVideoExport(): Promise<void> {
+		if (!valid) return;
 		if (globalState.getExportState.exportRangeMode !== 'meaning' || selectedRanges.length < 2) {
 			await Exporter.exportVideo(globalState.currentProject!);
 			return;
@@ -494,36 +440,20 @@
 	}
 
 	/**
-	 * Ajoute une zone ignorée d'une seconde à la position du curseur.
+	 * Centre la nouvelle exclusion dans la plage disponible.
 	 * @returns {void}
 	 */
 	function addSkipRange(): void {
-		const startTime = Math.max(0, normalizeTimeMs(globalState.getTimelineState.cursorPosition));
+		// Après la première exclusion, centrer les suivantes dans le plus grand espace libre.
+		const free = excludeTimeRanges(
+			[{ start: opts.videoStartTime, end: Math.min(duration, opts.videoEndTime) }],
+			opts.skipRanges.map(({ startTime, endTime }) => ({ start: startTime, end: endTime }))
+		).sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+		if (!free || free.end - free.start < 2) return;
+		const length = Math.min(1000, Math.floor((free.end - free.start) / 2));
+		const startTime = Math.floor((free.start + free.end - length) / 2);
 		ProjectHistoryManager.track('add export skip range', () => {
-			globalState.getExportState.skipRanges.push({ startTime, endTime: startTime + 1000 });
-		});
-	}
-
-	/**
-	 * Place une borne de zone ignorée sur le curseur de la timeline.
-	 * @param {ExportSkipRange} range Zone ignorée à modifier.
-	 * @param {'start' | 'end'} boundary Borne à déplacer.
-	 * @returns {void}
-	 */
-	function setSkipBoundary(range: ExportSkipRange, boundary: 'start' | 'end'): void {
-		const cursorTime = Math.max(0, normalizeTimeMs(globalState.getTimelineState.cursorPosition));
-		ProjectHistoryManager.track(`set export skip ${boundary}`, () => {
-			if (boundary === 'start') {
-				range.startTime = cursorTime;
-				if (range.startTime >= range.endTime) range.endTime = range.startTime + 1000;
-				return;
-			}
-
-			range.endTime = cursorTime;
-			if (range.endTime <= range.startTime) {
-				range.startTime = Math.max(0, range.endTime - 1000);
-				if (range.endTime === range.startTime) range.endTime += 1000;
-			}
+			opts.skipRanges.push({ startTime, endTime: startTime + length });
 		});
 	}
 
@@ -538,27 +468,20 @@
 		});
 	}
 
-	/**
-	 * Sauvegarde le profil de performance global de l'export video.
-	 * @param {PerformanceProfile} profile Profil selectionne.
-	 * @returns {Promise<void>}
+	/** Demande le dossier avant d'activer le remplacement des vidéos.
+	 * @param {HTMLInputElement} input Case de l'option.
+	 * @returns {Promise<void>} Fin du choix du dossier.
 	 */
-	async function savePerformanceProfile(profile: PerformanceProfile): Promise<void> {
-		if (!globalState.settings) return;
-		globalState.settings.exportSettings.performanceProfile = profile;
-		await Settings.save();
-	}
-
-	/**
-	 * Active ou désactive l'ajout d'un arrière-plan aléatoire pour les exports vidéo.
-	 * @param {boolean} enabled Nouvel état de l'option.
-	 * @returns {void}
-	 */
-	function setAddRandomBackground(enabled: boolean): void {
-		if (globalState.getExportState.addRandomBackground === enabled) return;
-
+	async function setAddRandomBackground(input: HTMLInputElement): Promise<void> {
+		const enabled = input.checked;
+		const source = project;
+		if (enabled && !pref.randomBackgroundFolder.trim()) {
+			input.checked = false;
+			await selectRandomBackgroundFolder();
+			if (source !== project || !pref.randomBackgroundFolder.trim()) return;
+		}
 		ProjectHistoryManager.track('toggle random export background', () => {
-			globalState.getExportState.addRandomBackground = enabled;
+			opts.addRandomBackground = enabled;
 		});
 	}
 
@@ -640,17 +563,42 @@
 		});
 	}
 
-	// Initialize export state values if not set
+	/** @returns {void} Aligne la plage sur les limites des versets sélectionnés. */
+	function alignVerseRange(): void {
+		const indexes = getVerseIndexesFromTime();
+		opts.videoStartTime = exportVerses[indexes.start].startTime;
+		opts.videoEndTime = exportVerses[indexes.end].endTime;
+	}
+
+	onMount(() => {
+		if (!exportVerses.length || opts.exportRangeMode === 'verse') return;
+		ProjectHistoryManager.ignore(() => {
+			opts.exportRangeMode = 'verse';
+			// Conserver le début et la fin de la vidéo si toute la timeline est sélectionnée.
+			if (opts.videoStartTime || (opts.videoEndTime && opts.videoEndTime !== duration))
+				alignVerseRange();
+		});
+	});
+
+	// Un ancien projet peut avoir conservé l'option sans dossier associé.
+	$effect(() => {
+		if (opts.addRandomBackground && !pref.randomBackgroundFolder.trim()) {
+			ProjectHistoryManager.ignore(() => {
+				opts.addRandomBackground = false;
+			});
+			toast(d.noFolder());
+		}
+	});
 	$effect(() => {
 		if (!globalState.getExportState.videoStartTime) {
 			globalState.getExportState.videoStartTime = 0;
 		}
-		if (!globalState.getExportState.videoEndTime) {
+		if (!globalState.getExportState.videoEndTime && !globalState.getExportState.videoStartTime) {
 			const endTime =
 				globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo()
-					.ms || 1000;
+					.ms;
 			ProjectHistoryManager.ignore(() => {
-				globalState.getExportState.videoEndTime = endTime;
+				opts.videoEndTime = endTime;
 			});
 		}
 	});
@@ -664,26 +612,18 @@
 
 	$effect(() => {
 		void exportReviewCounts.lowConfidence;
+		void JSON.stringify(kept);
+		void JSON.stringify(
+			globalState.getSubtitleTrack.clips.map((c) =>
+				c instanceof ClipWithTranslation ? [c.id, c.hasBeenVerified, c.translations] : null
+			)
+		);
 		void exportReviewCounts.missingWords;
 		void exportReviewCounts.translations;
 		void globalState.getExportState.videoStartTime;
 		void globalState.getExportState.videoEndTime;
 		exportReviewAcknowledged = false;
 	});
-
-	// Helper function to format duration for display
-	function formatDuration(ms: number): string {
-		const totalSeconds = Math.floor(ms / 1000);
-		const hours = Math.floor(totalSeconds / 3600);
-		const minutes = Math.floor((totalSeconds % 3600) / 60);
-		const seconds = totalSeconds % 60;
-
-		if (hours > 0) {
-			return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-		} else {
-			return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-		}
-	}
 
 	/**
 	 * Formate une plage sémantique avec une notation courte et sa durée réelle.
@@ -702,713 +642,623 @@
 		const durationLabel = `${durationSeconds.toFixed(durationSeconds >= 10 ? 1 : 2)}s`;
 		return `${rangeLabel} (${durationLabel})`;
 	}
+
+	import ExportPreview from './ExportPreview.svelte';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
+	import { clock } from '../subtitlesEditor/desk';
+	import {
+		excludeTimeRanges,
+		retainedRanges,
+		promotionDuration,
+		outputDimensions
+	} from '$lib/services/export/exportRanges';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import card from '../../../../../../src-tauri/resources/qc-promotion.svg.in?raw';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
+	const pref = $derived(globalState.settings!.exportSettings);
+	const d = $derived($LL.export.desk);
+	const duration = $derived(
+		project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
+	);
+	const dim = $derived(
+		project.content.videoStyle ? outputDimensions(project) : { width: 1920, height: 1080 }
+	);
+	const ratio = $derived.by(() => {
+		let a = dim.width,
+			b = dim.height;
+		while (b) [a, b] = [b, a % b];
+		return dim.width / a + ':' + dim.height / a;
+	});
+	const extension = $derived(
+		!opts.exportWithoutBackground
+			? 'mp4'
+			: opts.transparentExportFormat === 'mov_prores_4444'
+				? 'mov'
+				: 'webm'
+	);
+	const codec = $derived(
+		extension === 'mp4'
+			? pref.videoCodec === 'h264'
+				? 'H.264'
+				: 'H.265'
+			: extension === 'mov'
+				? 'ProRes 4444'
+				: 'VP9'
+	);
+	const selection = $derived(
+		opts.exportRangeMode === 'meaning'
+			? selectedRanges.length === 1
+				? [{ startTime: opts.videoStartTime, endTime: opts.videoEndTime }]
+				: selectedRanges
+			: [{ startTime: opts.videoStartTime, endTime: opts.videoEndTime }]
+	);
+	const groups = $derived(selection.map((r) => retainedRanges(project, r.startTime, r.endTime)));
+	const kept = $derived(groups.flat());
+	const marked = $derived(selection.reduce((n, r) => n + r.endTime - r.startTime, 0));
+	const net = $derived(kept.reduce((n, r) => n + r.end - r.start, 0));
+	const promo = $derived(!opts.exportWithoutBackground && pref.includeQuranCaptionPromotion);
+	const total = $derived(
+		net +
+			(promo
+				? groups.reduce(
+						(n, g) => n + promotionDuration(g.reduce((m, r) => m + r.end - r.start, 0)),
+						0
+					)
+				: 0)
+	);
+	const valid = $derived(
+		groups.length > 0 &&
+			groups.every((g) => g.length) &&
+			selection.every((r) => r.endTime <= duration) &&
+			opts.fps >= 1 &&
+			opts.fps <= 120 &&
+			(opts.exportRangeMode !== 'time' ||
+				opts.skipRanges.every((r) => r.endTime > r.startTime && r.startTime >= 0))
+	);
+	let busy = $state(false);
+	const art = $derived.by(() => {
+		const k = Math.max(1200 / dim.width, 800 / dim.height);
+		const w = dim.width * k,
+			h = dim.height * k;
+		return (
+			'data:image/svg+xml;charset=utf-8,' +
+			encodeURIComponent(
+				card
+					.replaceAll('{width}', String(w))
+					.replaceAll('{height}', String(h))
+					.replaceAll('{left}', String(-w / 2))
+					.replaceAll('{top}', String(-h / 2))
+			)
+		);
+	});
+	$effect(() => {
+		if (!exportVerses.length && opts.exportRangeMode === 'verse') opts.exportRangeMode = 'time';
+		if (speech) opts.exportOnlyRecitation = false;
+	});
 </script>
 
-<!-- Export Video Configuration -->
-<div
-	class="flex h-full min-h-0 flex-col rounded-lg border border-color bg-secondary p-3 lg:p-6 pb-2 lg:pb-2"
-	transition:slide
->
-	<div class="min-h-0 flex-1 overflow-y-auto -mx-3 px-3 lg:-mx-6 lg:px-6">
-		<!-- Section Title -->
-		<div class="hidden lg:block mb-6">
-			<h3 class="text-lg font-semibold text-primary mb-2">{$LL.export.exportVideo()}</h3>
-			<p class="text-thirdly text-sm">
-				{$LL.export.configureExportSettings()}
-			</p>
+<aside class="left">
+	<h2>
+		<Icon name="Scissors" />{$LL.export.exportRange()}<button
+			class="ms-auto"
+			onclick={() => {
+				setExportRangeMode(exportVerses.length ? 'verse' : 'time');
+				opts.videoStartTime = 0;
+				opts.videoEndTime = duration;
+				opts.skipRanges = [];
+			}}>{d.reset()}</button
+		>
+	</h2>
+	<section>
+		<div class="seg">
+			{#each !exportVerses.length ? ['time', 'meaning'] : ['verse', 'time', 'meaning'] as mode}<button
+					aria-pressed={opts.exportRangeMode === mode}
+					onclick={() => setExportRangeMode(mode as ExportRangeMode)}
+					>{mode === 'time'
+						? rangeCopy.timeRangeMode()
+						: mode === 'verse'
+							? rangeCopy.verseRangeMode()
+							: speech
+								? speechCopy.mode()
+								: meaningCopy.meaningRangeMode()}</button
+				>{/each}
 		</div>
-
-		<!-- Time Range Selection -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.exportRange()}</h4>
-
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<div
-					class="mb-4 grid {speech
-						? 'grid-cols-2'
-						: 'grid-cols-3'} gap-1 rounded-lg border border-color bg-primary p-1"
-				>
-					<button
-						type="button"
-						class="rounded-md px-3 py-2 text-sm font-semibold transition-colors {globalState
-							.getExportState.exportRangeMode === 'time'
-							? 'bg-accent-primary text-[var(--text-on-accent)]'
-							: 'text-secondary hover:bg-accent hover:text-primary'}"
-						onclick={() => setExportRangeMode('time')}
-					>
-						{rangeCopy.timeRangeMode()}
-					</button>
-					{#if !speech}<button
-							type="button"
-							class="rounded-md px-3 py-2 text-sm font-semibold transition-colors {globalState
-								.getExportState.exportRangeMode === 'verse'
-								? 'bg-accent-primary text-[var(--text-on-accent)]'
-								: 'text-secondary hover:bg-accent hover:text-primary'}"
-							onclick={() => setExportRangeMode('verse')}
-						>
-							{rangeCopy.verseRangeMode()}
-						</button>{/if}
-					<button
-						type="button"
-						class="rounded-md px-3 py-2 text-sm font-semibold transition-colors {globalState
-							.getExportState.exportRangeMode === 'meaning'
-							? 'bg-accent-primary text-[var(--text-on-accent)]'
-							: 'text-secondary hover:bg-accent hover:text-primary'}"
-						onclick={() => setExportRangeMode('meaning')}
-					>
-						{speech ? speechCopy.mode() : meaningCopy.meaningRangeMode()}
-					</button>
-				</div>
-
-				{#if globalState.getExportState.exportRangeMode === 'time'}
-					<p class="text-thirdly text-sm mb-4">{$LL.export.selectTimeRange()}</p>
-					<div class="grid grid-cols-1 grid-rows-2 gap-4">
-						<TimeInput
-							boundary="start"
-							label={$LL.export.startTime()}
-							bind:value={globalState.getExportState.videoStartTime}
-						/>
-						<TimeInput
-							boundary="end"
-							label={$LL.export.endTime()}
-							bind:value={globalState.getExportState.videoEndTime}
-						/>
-					</div>
-				{:else if globalState.getExportState.exportRangeMode === 'meaning'}
-					{#if speech}
-						<p class="mb-4 text-sm text-thirdly">{speechCopy.description()}</p>
-						<button
-							type="button"
-							class="btn-accent w-full px-4 py-2.5"
-							disabled={!globalState.getSpeechClips.length}
-							onclick={() => void generateMeaningRanges()}>{speechCopy.generate()}</button
-						>
-						{#if meaningRanges.length && !display.compact}<p class="mt-2 text-xs text-thirdly">
-								{speechCopy.selectionHint()}
-							</p>{/if}
-					{:else}
-						<p class="text-thirdly mb-4 text-sm">{meaningCopy.meaningRangeDescription()}</p>
-						<div class="space-y-3">
-							<div class="flex items-center justify-between gap-3">
-								<label for="meaning-max-duration" class="text-sm text-secondary">
-									{meaningCopy.maxDuration()}
-								</label>
-								<input
-									id="meaning-max-duration"
-									type="number"
-									min="1"
-									step="1"
-									class="input h-10 w-28"
-									value={globalState.getExportState.meaningMaxDurationSeconds}
-									disabled={isGeneratingMeaningRanges}
-									onchange={(event) =>
-										setMeaningMaxDuration((event.currentTarget as HTMLInputElement).valueAsNumber)}
-								/>
-							</div>
-							<p class="text-thirdly text-xs">{meaningCopy.maxDurationDescription()}</p>
-							<label class="flex cursor-pointer items-start gap-2 text-sm text-secondary">
-								<input
-									type="checkbox"
-									class="mt-0.5"
-									checked={globalState.getExportState.includeAllMeaningVerses}
-									disabled={isGeneratingMeaningRanges}
-									onchange={(event) =>
-										setIncludeAllMeaningVerses((event.currentTarget as HTMLInputElement).checked)}
-								/>
-								<span>
-									<span class="block font-medium">{meaningCopy.includeAllMeaningVerses()}</span>
-									<span class="mt-0.5 block text-xs text-thirdly">
-										{meaningCopy.includeAllMeaningVersesDescription()}
-										<strong class="font-semibold text-secondary">
-											{meaningCopy.includeAllMeaningVersesRecommendation()}
-										</strong>
-									</span>
-								</span>
-							</label>
-							<button
-								type="button"
-								class="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent-primary px-3 py-2 text-sm font-semibold text-[var(--text-on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-								disabled={isGeneratingMeaningRanges || globalState.getSubtitleClips.length === 0}
-								onclick={() => void generateMeaningRanges()}
-							>
-								{isGeneratingMeaningRanges
-									? meaningCopy.generatingMeaningRanges()
-									: meaningCopy.generateMeaningRanges()}
-							</button>
-						</div>
-					{/if}
-					{#if meaningRanges.length > 0}
-						<div class="mt-4 grid {speech ? 'grid-cols-1' : 'grid-cols-3'} gap-2">
-							{#each meaningRanges as range (range.id)}
-								<button
-									type="button"
-									class="rounded-md border px-2 py-2 text-xs font-medium transition-colors {range.exceedsMaxDuration
-										? 'border-red-500 bg-red-500/10 text-red-300 hover:bg-red-500/20'
-										: 'border-color bg-secondary text-secondary hover:border-accent-primary hover:text-primary'} {selectedMeaningRangeId ===
-										range.id || selectedMeaningRangeIds.includes(range.id)
-										? 'ring-2 ring-accent-primary ring-offset-1 ring-offset-secondary'
-										: ''}"
-									aria-pressed={selectedMeaningRangeIds.includes(range.id)}
-									title={range.exceedsMaxDuration ? meaningCopy.meaningRangeOverLimit() : undefined}
-									onclick={(event) => selectMeaningRange(range, event)}
-								>
-									{formatMeaningRangeLabel(range)}
-									{#if 'context' in range}<span class="block text-thirdly">{range.context}</span
-										>{/if}
-								</button>
-							{/each}
-						</div>
-					{:else if !isGeneratingMeaningRanges}
-						<p class="mt-4 text-thirdly text-sm">
-							{speech ? speechCopy.empty() : meaningCopy.meaningRangesEmpty()}
-						</p>
-					{/if}
-
-					{#if meaningSkippedRangeCount > 0}
-						<p class="mt-2 text-xs text-thirdly">
-							{meaningCopy.meaningRangesSkipped({ count: meaningSkippedRangeCount })}
-						</p>
-					{/if}
-					{#if meaningMissingVerseCount > 0}
-						<p class="mt-2 text-xs text-red-300">
-							{meaningCopy.meaningRangesMissingVerses({ count: meaningMissingVerseCount })}
-						</p>
-					{/if}
-				{:else if exportVerses.length > 0}
-					<p class="text-thirdly text-sm mb-4">{rangeCopy.selectVerseRange()}</p>
-					<div class="rounded-lg border border-color bg-secondary px-4 py-5">
-						<VerseRangeSlider
-							editRangeLabel
-							verses={exportVerses}
-							startIndex={verseStartIndex}
-							endIndex={verseEndIndex}
-							startLabel={$LL.export.startTime()}
-							endLabel={$LL.export.endTime()}
-							onStartInput={handleVerseStartInput}
-							onEndInput={handleVerseEndInput}
-							onDragStart={beginVerseRangeChange}
-							onDragEnd={commitVerseRangeChange}
-						/>
-					</div>
-				{:else}
-					<p class="text-thirdly text-sm">{$LL.editor.noSubtitleFallback()}</p>
-				{/if}
-
-				{#if globalState.getExportState.exportRangeMode === 'meaning' && selectedMeaningRangeIds.length === 1 && exportVerses.length > 0}
-					<div class="mt-3 rounded-lg border border-color bg-secondary px-4 py-5">
-						<div class="mb-5 text-center font-mono text-sm font-medium text-accent-primary">
-							{rangeCopy.selectedVerseRange({
-								start: exportVerses[verseStartIndex].key,
-								end: exportVerses[verseEndIndex].key
-							})}
-						</div>
-						<VerseRangeSlider
-							verses={exportVerses}
-							startIndex={verseStartIndex}
-							endIndex={verseEndIndex}
-							startLabel={$LL.export.startTime()}
-							endLabel={$LL.export.endTime()}
-							onStartInput={handleVerseStartInput}
-							onEndInput={handleVerseEndInput}
-							onDragStart={beginVerseRangeChange}
-							onDragEnd={commitVerseRangeChange}
-						/>
-					</div>
-				{:else if globalState.getExportState.exportRangeMode !== 'meaning'}
-					<div class="mt-3 flex flex-col items-center justify-between">
-						<button
-							type="button"
-							class="w-full inline-flex items-center gap-1.5 rounded-md border border-violet-500/40 bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-300 transition-colors hover:bg-violet-500/20"
-							onclick={addSkipRange}
-						>
-							<span class="material-icons text-[17px]!">add</span>
-							{skipCopy.addSkip()}
-						</button>
-
-						{#if (globalState.getExportState.skipRanges ?? []).length > 0}
-							<div class="mt-3 space-y-2 w-full">
-								{#each globalState.getExportState.skipRanges ?? [] as range, index (range)}
-									<div class="rounded-md border border-violet-500/35 bg-violet-500/10 p-2.5">
-										<div class="mb-2 flex items-center justify-between gap-2">
-											<span class="text-xs font-medium text-violet-300">
-												{skipCopy.skip()}
-												{index + 1} · {formatDuration(range.startTime)}–{formatDuration(
-													range.endTime
-												)}
-											</span>
-											<button
-												type="button"
-												class="material-icons rounded p-0.5 text-base text-thirdly transition-colors hover:bg-violet-500/20 hover:text-violet-300"
-												title={skipCopy.removeSkip()}
-												onclick={() => removeSkipRange(index)}>close</button
-											>
-										</div>
-										<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-											<button
-												type="button"
-												class="rounded border border-violet-500/30 bg-secondary px-2 py-1.5 text-xs text-secondary transition-colors hover:border-violet-400 hover:text-violet-300"
-												onclick={() => setSkipBoundary(range, 'start')}
-											>
-												{skipCopy.setSkipStartToCursor()}
-											</button>
-											<button
-												type="button"
-												class="rounded border border-violet-500/30 bg-secondary px-2 py-1.5 text-xs text-secondary transition-colors hover:border-violet-400 hover:text-violet-300"
-												onclick={() => setSkipBoundary(range, 'end')}
-											>
-												{skipCopy.setSkipEndToCursor()}
-											</button>
-										</div>
-									</div>
-								{/each}
-							</div>
-						{/if}
-					</div>
-				{/if}
-
-				<!-- Export summary -->
-				<div class="mt-4 space-y-3 rounded-lg border border-color bg-secondary p-3">
-					<div class="flex items-center justify-between text-sm">
-						<span class="text-secondary">{$LL.export.exportDuration()}</span>
-						<span class="text-accent-primary font-medium">
-							{formatDuration(
-								Math.max(
-									0,
-									(globalState.getExportState.videoEndTime || 0) -
-										(globalState.getExportState.videoStartTime || 0)
-								)
-							)}
-						</span>
-					</div>
-
-					<div class="flex items-center justify-between border-t border-color pt-3 text-sm">
-						<span class="text-secondary min-w-[150px]">{$LL.export.exportVerseRange()}</span>
-						<span class="text-accent-primary font-medium">
-							{globalState.exportVerseRange.toString()}
-						</span>
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">
-				{$LL.export.videoQualityOrientation()}
-			</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<p class="text-thirdly text-sm mb-4">
-					{$LL.export.setResolutionOrientation()}
-				</p>
-
-				<Style
-					style={globalState.getStyle('global', 'video-dimension')!}
-					target="global"
-					applyValueSimple={(v) => {
-						globalState.getStyle('global', 'video-dimension')!.value = v as {
-							width: number;
-							height: number;
-						};
-					}}
-					disabled={false}
+		{#if opts.exportRangeMode === 'time'}
+			<div class="pair">
+				<TimeInput boundary="start" label={d.start()} bind:value={opts.videoStartTime} /><TimeInput
+					boundary="end"
+					label={d.end()}
+					bind:value={opts.videoEndTime}
 				/>
 			</div>
-		</div>
-
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.performanceSettings()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<div class="flex flex-col gap-3">
-					<p class="text-thirdly text-sm leading-snug">
-						{$LL.export.setFpsDescription()}
-					</p>
-					<input
-						type="number"
-						min="5"
-						max="60"
-						step="any"
-						class="input w-full h-10"
-						bind:value={globalState.getExportState.fps}
-					/>
-				</div>
-			</div>
-		</div>
-
-		<!-- Video Filename & Export Location -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.videoFileName()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<div class="flex flex-col gap-6">
-					<div>
-						<p class="text-thirdly text-sm mb-4">
-							{$LL.export.enterFileName()}
-						</p>
-
-						<div class="flex flex-col gap-2">
-							<input
-								type="text"
-								class="input w-full"
-								placeholder={globalState.generateExportFileName()}
-								bind:value={globalState.getExportState.customFileName}
-								onfocus={() => {
-									if (!globalState.getExportState.customFileName.trim()) {
-										globalState.getExportState.customFileName =
-											globalState.generateExportFileName() ?? '';
-									}
-								}}
-							/>
-							<p class="text-thirdly text-xs italic">
-								{$LL.export.extensionAddedAutomatically()}
-							</p>
-						</div>
-					</div>
-
-					<div class="border-t border-color pt-4">
-						<ExportFolderPicker description={$LL.export.chooseExportLocation()} />
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<section class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">
-				{$LL.export.recitationContent()}
-			</h4>
-			<div class="rounded-lg border border-color bg-secondary p-4 bg-accent">
-				<label class="flex items-start gap-3 cursor-pointer select-none">
-					<input
-						type="checkbox"
-						class="mt-0.5 h-4 w-4 rounded border border-color bg-secondary accent-[var(--accent-primary)]"
-						checked={globalState.getExportState.exportOnlyRecitation}
-						onchange={(event) =>
-							setExportOnlyRecitation((event.currentTarget as HTMLInputElement).checked)}
-					/>
-					<span class="text-sm text-primary">
-						{$LL.export.exportOnlyRecitation()}
-						<span class="block text-xs text-thirdly mt-1">
-							{$LL.export.exportOnlyRecitationDescription()}
-						</span>
-					</span>
-				</label>
-
-				{#if globalState.getExportState.exportOnlyRecitation}
-					<div class="mt-4 border-t border-color pt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-						<div>
-							<label
-								class="block text-sm font-medium text-primary mb-2 sm:min-h-10"
-								for="recitation-cut-margin"
-							>
-								{$LL.export.recitationCutMargin()}
-							</label>
-							<input
-								id="recitation-cut-margin"
-								type="number"
-								min="0"
-								step="50"
-								class="input w-full h-10"
-								value={globalState.getExportState.recitationCutMarginMs}
-								onchange={(event) =>
-									setRecitationCutMargin((event.currentTarget as HTMLInputElement).valueAsNumber)}
-							/>
-							<p class="text-xs text-thirdly mt-2">
-								{$LL.export.recitationCutMarginDescription()}
-							</p>
-						</div>
-						<div>
-							<label
-								class="block text-sm font-medium text-primary mb-2 sm:min-h-10"
-								for="recitation-minimum-silence"
-							>
-								{$LL.export.recitationMinimumSilence()}
-							</label>
-							<input
-								id="recitation-minimum-silence"
-								type="number"
-								min="0"
-								step="100"
-								class="input w-full h-10"
-								value={globalState.getExportState.recitationMinimumSilenceMs}
-								onchange={(event) =>
-									setRecitationMinimumSilence(
-										(event.currentTarget as HTMLInputElement).valueAsNumber
-									)}
-							/>
-							<p class="text-xs text-thirdly mt-2">
-								{$LL.export.recitationMinimumSilenceDescription()}
-							</p>
-						</div>
-					</div>
-				{/if}
-			</div>
-		</section>
-
-		<section class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">
-				{promotionCopy.quranCaptionPromotion()}
-			</h4>
-			<div class="rounded-lg border border-color bg-secondary p-4 bg-accent">
-				<label class="flex items-start gap-3 cursor-pointer select-none">
-					<input
-						type="checkbox"
-						class="mt-0.5 h-4 w-4 rounded border border-color bg-secondary accent-[var(--accent-primary)]"
-						checked={globalState.settings?.exportSettings.includeQuranCaptionPromotion ?? false}
-						onchange={(event) =>
-							setQuranCaptionPromotionEnabled((event.currentTarget as HTMLInputElement).checked)}
-					/>
-					<span class="text-sm text-primary">
-						{promotionCopy.addQuranCaptionPromotion()}
-						<span class="block text-xs text-thirdly mt-1">
-							{promotionCopy.quranCaptionPromotionDescription()}
-						</span>
-					</span>
-				</label>
-
-				{#if globalState.settings?.exportSettings.includeQuranCaptionPromotion}
-					<div class="mt-4 border-t border-color pt-4">
-						<label
-							class="block text-sm font-medium text-primary mb-2"
-							for="quran-caption-promotion-position"
-						>
-							{promotionCopy.quranCaptionPromotionPosition()}
-						</label>
-						<select
-							id="quran-caption-promotion-position"
-							class="input w-full"
-							value={globalState.settings?.exportSettings.quranCaptionPromotionPosition ?? 'end'}
-							onchange={(event) =>
-								setQuranCaptionPromotionPosition(
-									(event.currentTarget as HTMLSelectElement).value as 'start' | 'end'
-								)}
-						>
-							<option value="start">{promotionCopy.quranCaptionPromotionAtStart()}</option>
-							<option value="end">{promotionCopy.quranCaptionPromotionAtEnd()}</option>
-						</select>
-					</div>
-				{/if}
-			</div>
-		</section>
-
-		<div class="mt-5">
-			<button
-				type="button"
-				class="w-full flex items-center justify-between rounded-lg border border-color bg-accent px-4 py-3 text-start transition-colors hover:bg-primary/60"
-				onclick={() => {
-					showAdvancedSettings = !showAdvancedSettings;
-				}}
-				aria-expanded={showAdvancedSettings}
-			>
-				<div>
-					<p class="text-sm font-medium text-primary">{$LL.export.advancedSettings()}</p>
-					<p class="text-xs text-thirdly">
-						{$LL.export.controlExportPerformance()}
-					</p>
-				</div>
-				<span
-					class="material-icons text-secondary transition-transform duration-200"
-					style={`transform: rotate(${showAdvancedSettings ? 180 : 0}deg);`}
+		{:else if globalState.getExportState.exportRangeMode === 'meaning'}
+			{#if speech}
+				<p class="mb-4 text-sm text-thirdly">{speechCopy.description()}</p>
+				<button
+					type="button"
+					class="btn-accent w-full px-4 py-2.5"
+					disabled={!globalState.getSpeechClips.length}
+					onclick={() => void generateMeaningRanges()}>{speechCopy.generate()}</button
 				>
-					expand_more
-				</span>
-			</button>
-
-			{#if showAdvancedSettings}
-				<div class="mt-3 rounded-lg border border-color bg-accent p-4" transition:slide>
-					<div class="mb-4">
-						<h4 class="text-base font-medium text-secondary mb-1">
-							{$LL.export.exportPerformance()}
-						</h4>
-						<p class="text-thirdly text-sm">
-							{$LL.export.chooseCpuUsage()}
-						</p>
-					</div>
-
-					{#if globalState.settings}
-						<div class="mb-4 rounded-lg border border-color bg-secondary p-4">
-							<label class="block text-sm font-medium text-primary mb-2" for="video-codec">
-								{$LL.export.videoCodec()}
-							</label>
-							<select
-								id="video-codec"
-								class="input w-full"
-								bind:value={globalState.settings.exportSettings.videoCodec}
-								disabled={globalState.getExportState.exportWithoutBackground}
-								onchange={() => void Settings.save()}
-							>
-								{#each videoCodecIds as codec (codec)}
-									<option value={codec}>
-										{codec === 'h264'
-											? $LL.export.h264Compatibility()
-											: $LL.export.h265SmallerFiles()}
-									</option>
-								{/each}
-							</select>
-							<p class="text-xs text-thirdly mt-2">
-								{$LL.export.videoCodecDescription()}
-							</p>
-						</div>
-
-						<div class="grid grid-cols-1 gap-3">
-							{#each performanceProfileIds as id (id)}
-								{@const label = id === 'balanced' ? $LL.export.balanced() : $LL.export.lowCpu()}
-								{@const desc =
-									id === 'balanced'
-										? $LL.export.balancedDescription()
-										: $LL.export.lowCpuDescription()}
-								<button
-									type="button"
-									class="rounded-xl border p-4 text-start transition-colors"
-									class:border-accent-primary={globalState.settings.exportSettings
-										.performanceProfile === id}
-									class:bg-secondary={globalState.settings.exportSettings.performanceProfile === id}
-									class:border-color={globalState.settings.exportSettings.performanceProfile !== id}
-									onclick={() => void savePerformanceProfile(id)}
-								>
-									<div class="flex items-center justify-between gap-3">
-										<p class="text-sm font-medium text-primary">{label}</p>
-										{#if globalState.settings.exportSettings.performanceProfile === id}
-											<span class="material-icons text-accent-primary text-lg">check_circle</span>
-										{/if}
-									</div>
-									<p class="mt-1 text-xs text-thirdly">{desc}</p>
-								</button>
-							{/each}
-						</div>
-					{/if}
-
-					<div class="mb-4 mt-4">
-						<h4 class="text-base font-medium text-secondary mb-1">{$LL.export.background()}</h4>
-						<label class="mt-2 flex cursor-pointer select-none items-start gap-3">
-							<input
-								type="checkbox"
-								class="mt-0.5 h-4 w-4 rounded border border-color bg-secondary accent-[var(--accent-primary)] disabled:cursor-not-allowed"
-								disabled={globalState.getExportState.exportWithoutBackground}
-								checked={globalState.getExportState.addRandomBackground}
-								onchange={(event) =>
-									setAddRandomBackground((event.currentTarget as HTMLInputElement).checked)}
-							/>
-							<span class="text-sm text-primary">
-								{randomBackgroundCopy.addRandomBackground()}
-								<span class="mt-1 block text-xs text-thirdly">
-									{randomBackgroundCopy.addRandomBackgroundDescription()}
-								</span>
-							</span>
+				{#if meaningRanges.length && !display.compact}<p class="mt-2 text-xs text-thirdly">
+						{speechCopy.selectionHint()}
+					</p>{/if}
+			{:else}
+				<p class="text-thirdly mb-4 text-sm">{meaningCopy.meaningRangeDescription()}</p>
+				<div class="space-y-3">
+					<div class="flex items-center justify-between gap-3">
+						<label for="meaning-max-duration" class="text-sm text-secondary">
+							{meaningCopy.maxDuration()}
 						</label>
-
-						{#if globalState.getExportState.addRandomBackground}
-							<div class="mt-3 space-y-2">
-								<button
-									type="button"
-									class="btn-accent w-full px-3 py-2 text-sm"
-									onclick={() => void selectRandomBackgroundFolder()}
-								>
-									<span class="material-icons-outlined me-2 align-middle text-base"
-										>folder_open</span
-									>
-									{randomBackgroundCopy.selectRandomBackgroundFolder()}
-								</button>
-								{#if globalState.settings?.exportSettings.randomBackgroundFolder}
-									<p
-										class="break-all text-xs text-secondary"
-										title={globalState.settings.exportSettings.randomBackgroundFolder}
-									>
-										{globalState.settings.exportSettings.randomBackgroundFolder}
-									</p>
-								{/if}
-								<p class="text-xs text-thirdly">
-									{randomBackgroundCopy.randomBackgroundFolderDescription()}
-								</p>
-							</div>
-						{/if}
-
-						<label class="mt-2 flex items-start gap-3 cursor-pointer select-none">
-							<input
-								type="checkbox"
-								class="mt-0.5 h-4 w-4 rounded border border-color bg-secondary accent-[var(--accent-primary)]"
-								bind:checked={globalState.getExportState.exportWithoutBackground}
-							/>
-							<span class="text-sm text-primary">
-								{$LL.export.exportWithoutBackground()}
-								<span class="block text-xs text-thirdly mt-1">
-									{$LL.export.rendersOnlyOverlay()}
-								</span>
-							</span>
-						</label>
-
-						{#if globalState.getExportState.exportWithoutBackground}
-							<div class="">
-								<label class="block text-sm text-primary mb-2" for="transparent-export-format">
-									{$LL.export.transparentExportFormat()}
-								</label>
-								<select
-									id="transparent-export-format"
-									class="input w-full"
-									bind:value={globalState.getExportState.transparentExportFormat}
-								>
-									<option value="mov_prores_4444">{$LL.export.movQtrleRecommended()}</option>
-									<option value="webm_vp9_alpha">{$LL.export.webmVp9()}</option>
-								</select>
-								<p class="text-xs text-thirdly mt-2">
-									{$LL.export.movQtrleCompatibility()}
-								</p>
-							</div>
-						{/if}
+						<input
+							id="meaning-max-duration"
+							type="number"
+							min="1"
+							step="1"
+							class="input h-10 w-28"
+							value={globalState.getExportState.meaningMaxDurationSeconds}
+							disabled={isGeneratingMeaningRanges}
+							onchange={(event) =>
+								setMeaningMaxDuration((event.currentTarget as HTMLInputElement).valueAsNumber)}
+						/>
 					</div>
+					<p class="text-thirdly text-xs">{meaningCopy.maxDurationDescription()}</p>
+					<label class="flex cursor-pointer items-start gap-2 text-sm text-secondary">
+						<input
+							type="checkbox"
+							class="mt-0.5"
+							checked={globalState.getExportState.includeAllMeaningVerses}
+							disabled={isGeneratingMeaningRanges}
+							onchange={(event) =>
+								setIncludeAllMeaningVerses((event.currentTarget as HTMLInputElement).checked)}
+						/>
+						<span>
+							<span class="block font-medium">{meaningCopy.includeAllMeaningVerses()}</span>
+							<span class="mt-0.5 block text-xs text-thirdly">
+								{meaningCopy.includeAllMeaningVersesDescription()}
+								<strong class="font-semibold text-secondary">
+									{meaningCopy.includeAllMeaningVersesRecommendation()}
+								</strong>
+							</span>
+						</span>
+					</label>
+					<button
+						type="button"
+						class="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent-primary px-3 py-2 text-sm font-semibold text-[var(--text-on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+						disabled={isGeneratingMeaningRanges || globalState.getSubtitleClips.length === 0}
+						onclick={() => void generateMeaningRanges()}
+					>
+						{isGeneratingMeaningRanges
+							? meaningCopy.generatingMeaningRanges()
+							: meaningCopy.generateMeaningRanges()}
+					</button>
 				</div>
 			{/if}
-		</div>
-	</div>
+			{#if meaningRanges.length > 0}
+				<div class="mt-4 grid grid-cols-1 gap-2">
+					{#each meaningRanges as range (range.id)}
+						<button
+							type="button"
+							class="flex-col rounded-md border px-2 py-2 text-xs font-medium transition-colors {range.exceedsMaxDuration
+								? 'border-red-500 bg-red-500/10 text-red-300 hover:bg-red-500/20'
+								: 'border-color bg-secondary text-secondary hover:border-accent-primary hover:text-primary'} {selectedMeaningRangeId ===
+								range.id || selectedMeaningRangeIds.includes(range.id)
+								? 'ring-2 ring-accent-primary ring-offset-1 ring-offset-secondary'
+								: ''}"
+							aria-pressed={selectedMeaningRangeIds.includes(range.id)}
+							title={range.exceedsMaxDuration ? meaningCopy.meaningRangeOverLimit() : undefined}
+							onclick={(event) => selectMeaningRange(range, event)}
+						>
+							{formatMeaningRangeLabel(range)}<bdi class="block"
+								>{clock(range.startTime)} → {clock(range.endTime)}</bdi
+							>
+							{#if 'context' in range}<span class="block text-thirdly">{range.context}</span>{/if}
+						</button>
+					{/each}
+				</div>
+			{:else if !isGeneratingMeaningRanges}
+				<p class="mt-4 text-thirdly text-sm">
+					{stale
+						? speechCopy.sourceChanged()
+						: speech
+							? speechCopy.empty()
+							: meaningCopy.meaningRangesEmpty()}
+				</p>
+			{/if}
 
-	<!-- Export Button -->
-	<div class="flex flex-shrink-0 flex-col items-center border-t border-color pt-2">
-		{#if hasExportReviewIssues}
-			<div
-				class="max-lg:max-h-[12dvh] max-lg:overflow-auto mb-2 w-full rounded-md border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-600 dark:text-red-400"
-				role="alert"
-			>
-				{#if exportReviewCounts.lowConfidence > 0}
-					<p>
-						{reviewCopy.exportLowConfidenceReviewWarning({
-							count: exportReviewCounts.lowConfidence
-						})}
-					</p>
-				{/if}
-				{#if exportReviewCounts.missingWords > 0}
-					<p>
-						{reviewCopy.exportMissingWordsReviewWarning({
-							count: exportReviewCounts.missingWords
-						})}
-					</p>
-				{/if}
-				{#if exportReviewCounts.translations > 0}
-					<p>
-						{reviewCopy.exportTranslationReviewWarning({ count: exportReviewCounts.translations })}
-					</p>
-				{/if}
-				<label class="mt-2 flex cursor-pointer items-start gap-2 text-start font-normal">
-					<input
-						type="checkbox"
-						class="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-primary)]"
-						bind:checked={exportReviewAcknowledged}
-					/>
-					<span>{reviewCopy.exportReviewAcknowledgement()}</span>
-				</label>
+			{#if meaningSkippedRangeCount > 0}
+				<p class="mt-2 text-xs text-thirdly">
+					{meaningCopy.meaningRangesSkipped({ count: meaningSkippedRangeCount })}
+				</p>
+			{/if}
+			{#if meaningMissingVerseCount > 0}
+				<p class="mt-2 text-xs text-red-300">
+					{meaningCopy.meaningRangesMissingVerses({ count: meaningMissingVerseCount })}
+				</p>
+			{/if}
+		{:else if exportVerses.length > 0}
+			<p class="text-thirdly text-sm mb-4">{rangeCopy.selectVerseRange()}</p>
+			<div class="rounded-lg border border-color bg-secondary px-4 py-5">
+				<VerseRangeSlider
+					editRangeLabel
+					verses={exportVerses}
+					startIndex={verseStartIndex}
+					endIndex={verseEndIndex}
+					startLabel={$LL.export.startTime()}
+					endLabel={$LL.export.endTime()}
+					onStartInput={handleVerseStartInput}
+					onEndInput={handleVerseEndInput}
+					onDragStart={beginVerseRangeChange}
+					onDragEnd={commitVerseRangeChange}
+				/>
+			</div>
+		{:else}
+			<p class="text-thirdly text-sm">{$LL.editor.noSubtitleFallback()}</p>
+		{/if}
+
+		{#if globalState.getExportState.exportRangeMode === 'meaning' && selectedMeaningRangeIds.length === 1 && exportVerses.length > 0}
+			<div class="mt-3 rounded-lg border border-color bg-secondary px-4 py-5">
+				<div class="mb-5 text-center font-mono text-sm font-medium text-accent-primary">
+					{rangeCopy.selectedVerseRange({
+						start: exportVerses[verseStartIndex].key,
+						end: exportVerses[verseEndIndex].key
+					})}
+				</div>
+				<VerseRangeSlider
+					verses={exportVerses}
+					startIndex={verseStartIndex}
+					endIndex={verseEndIndex}
+					startLabel={$LL.export.startTime()}
+					endLabel={$LL.export.endTime()}
+					onStartInput={handleVerseStartInput}
+					onEndInput={handleVerseEndInput}
+					onDragStart={beginVerseRangeChange}
+					onDragEnd={commitVerseRangeChange}
+				/>
 			</div>
 		{/if}
-		<button
-			class="btn-accent px-6 py-1.5 lg:py-3 font-medium disabled:cursor-not-allowed disabled:opacity-50"
-			disabled={(hasExportReviewIssues && !exportReviewAcknowledged) ||
-				(speech &&
-					globalState.getExportState.exportRangeMode === 'meaning' &&
-					!selectedRanges.length)}
-			onclick={() => void startVideoExport()}
+	</section>
+	{#if opts.exportRangeMode === 'time'}<section>
+			<strong class="flex items-center gap-2"
+				><Icon name="Scissors" />{d.skip()}<small class="ms-auto">{opts.skipRanges.length}</small
+				></strong
+			>
+			{#each opts.skipRanges as range, i}<div class="pair">
+					<TimeInput
+						compact
+						boundary="start"
+						label={d.start() + ' ' + (i + 1)}
+						bind:value={range.startTime}
+					/><TimeInput
+						compact
+						boundary="end"
+						label={d.end() + ' ' + (i + 1)}
+						bind:value={range.endTime}
+					/><button title={skipCopy.removeSkip()} onclick={() => removeSkipRange(i)}>✕</button>
+				</div>{/each}
+			<button class="add" onclick={addSkipRange}>＋ {skipCopy.addSkip()}</button>
+		</section>{/if}
+	{#if !speech}<section>
+			<label class="pair"
+				><strong class="flex items-center gap-2"
+					><Icon name="AudioLines" />{$LL.export.exportOnlyRecitation()}</strong
+				><input
+					type="checkbox"
+					checked={opts.exportOnlyRecitation}
+					onchange={(event) => setExportOnlyRecitation(event.currentTarget.checked)}
+				/></label
+			>
+			<p>{$LL.export.exportOnlyRecitationDescription()}</p>
+			{#if opts.exportOnlyRecitation}<label
+					>{$LL.export.recitationMinimumSilence()}<input
+						type="number"
+						min="0"
+						value={opts.recitationMinimumSilenceMs}
+						onchange={(ev) => setRecitationMinimumSilence(ev.currentTarget.valueAsNumber)}
+					/></label
+				><label
+					>{$LL.export.recitationCutMargin()}<input
+						type="number"
+						min="0"
+						value={opts.recitationCutMarginMs}
+						onchange={(ev) => setRecitationCutMargin(ev.currentTarget.valueAsNumber)}
+					/></label
+				>{/if}
+		</section>{/if}
+	<section>
+		<label class="pair"
+			><strong class="flex items-center gap-2"><Icon name="Image" />{d.card()}</strong><input
+				type="checkbox"
+				aria-label={$LL.export.addQuranCaptionPromotion()}
+				disabled={opts.exportWithoutBackground}
+				checked={promo}
+				onchange={(ev) => setQuranCaptionPromotionEnabled(ev.currentTarget.checked)}
+			/></label
 		>
-			{globalState.getExportState.exportRangeMode === 'meaning' && selectedRanges.length > 1
+		<p>
+			{opts.exportWithoutBackground
+				? $LL.export.rendersOnlyOverlay()
+				: $LL.export.quranCaptionPromotionDescription()}
+		</p>
+		{#if promo}<label
+				>{$LL.export.quranCaptionPromotionPosition()}<select
+					value={pref.quranCaptionPromotionPosition}
+					onchange={(ev) =>
+						setQuranCaptionPromotionPosition(ev.currentTarget.value as 'start' | 'end')}
+					><option value="start">{$LL.export.quranCaptionPromotionAtStart()}</option><option
+						value="end">{$LL.export.quranCaptionPromotionAtEnd()}</option
+					></select
+				></label
+			>
+			<img class="max-h-48 w-full rounded-md object-contain" src={art} alt={d.card()} />
+		{/if}
+	</section>
+	<section>
+		<strong>{d.selection()}</strong>
+		<div class="pair"><small>{d.marked()}</small><bdi>{clock(marked)}</bdi></div>
+		{#if marked > net}
+			<div class="pair danger-color">
+				<span>{d.removed()}</span><bdi dir="ltr">−{clock(marked - net)}</bdi>
+			</div>
+		{/if}
+		<div class="pair"><small>{d.output()}</small><bdi>{clock(total)}</bdi></div>
+	</section>
+</aside>
+{#if project.content.videoStyle}<ExportPreview ranges={kept} verses={exportVerses} />{/if}
+<aside class="right">
+	<h2><Icon name="SlidersHorizontal" />{d.settings()}</h2>
+	<section>
+		<label
+			>{$LL.export.exportFileName()}<span class="relative"
+				><input
+					placeholder={project.detail.name}
+					bind:value={opts.customFileName}
+					onchange={() =>
+						(opts.customFileName = opts.customFileName.replace(/\.(mp4|mov|webm)$/i, ''))}
+				/><small class="absolute end-3 top-2.5">.{extension}</small></span
+			></label
+		>
+		<ExportFolderPicker />
+	</section>
+	<section>
+		<label
+			>{d.resolution()}<select bind:value={opts.outputSize}
+				><option value={0}>{d.projectResolution()}</option
+				>{#each [360, 480, 720, 1080, 1440, 2160] as size}<option value={size}
+						>{size}p{size === 1080 ? ' · Full HD' : size === 2160 ? ' · 4K' : ''}</option
+					>{/each}</select
+			></label
+		>
+		<div class="pair">
+			<small>{dim.width} × {dim.height} px</small><small>{ratio} · {d.ratio()}</small>
+		</div>
+		<label class="pair"
+			>{d.fps()}<input type="number" min="1" max="120" step="any" bind:value={opts.fps} /></label
+		>
+	</section>
+	<section>
+		<details open={opts.addRandomBackground}>
+			<summary>{$LL.export.advancedSettings()}</summary>
+			<label class="pair"
+				>{$LL.export.exportWithoutBackground()}<input
+					type="checkbox"
+					bind:checked={opts.exportWithoutBackground}
+				/></label
+			>
+			{#if opts.exportWithoutBackground}
+				<p>{$LL.export.rendersOnlyOverlay()}</p>
+				<label
+					>{$LL.export.transparentExportFormat()}<select bind:value={opts.transparentExportFormat}
+						><option value="mov_prores_4444">{$LL.export.movQtrleRecommended()}</option><option
+							value="webm_vp9_alpha">{$LL.export.webmVp9()}</option
+						></select
+					></label
+				>
+			{:else}
+				<label
+					>{$LL.export.videoCodec()}<select
+						bind:value={pref.videoCodec}
+						onchange={() => void Settings.save()}
+						><option value="h264">H.264 / AVC · MP4</option><option value="h265"
+							>H.265 / HEVC · MP4</option
+						></select
+					></label
+				>
+				{#if !isAndroid}<label
+						>{d.encoder()}<select bind:value={opts.encoder}
+							><option value="auto">Auto</option><option value="software">{d.software()}</option
+							></select
+						></label
+					>{/if}
+				<label class="pair"
+					>{d.rate()}<input
+						min="0"
+						max="200"
+						step="0.1"
+						type="number"
+						bind:value={opts.bitrate}
+					/></label
+				><small>0 = Auto</small>
+				{#if opts.encoder === 'software' && !isAndroid}
+					{#if !opts.bitrate}<label class="pair"
+							>CRF<input type="number" min="0" max="51" bind:value={opts.crf} /></label
+						>{/if}
+					<label
+						>{d.speed()}<select bind:value={opts.preset}
+							>{#each ['veryfast', 'fast', 'medium', 'slow'] as speed}<option>{speed}</option
+								>{/each}</select
+						></label
+					>{/if}
+				<label class="pair"
+					>{d.keyframes()}<input
+						type="number"
+						min="0"
+						max="60"
+						bind:value={opts.keyframes}
+					/></label
+				>
+			{/if}
+			<label
+				>Audio (kbps)<select bind:value={opts.audioKbps}
+					>{#each [96, 128, 192, 256, 320] as rate}<option value={rate}>{rate}</option
+						>{/each}</select
+				></label
+			>
+			{#if !opts.exportWithoutBackground}<details open={opts.addRandomBackground}>
+					<summary>{d.misc()}</summary>
+					<label class="pair"
+						>{randomBackgroundCopy.addRandomBackground()}<input
+							type="checkbox"
+							checked={opts.addRandomBackground}
+							onchange={(ev) =>
+								setAddRandomBackground(ev.currentTarget).catch((err) => toast.error(String(err)))}
+						/></label
+					>
+					{#if opts.addRandomBackground}<p>
+							{randomBackgroundCopy.addRandomBackgroundDescription()}
+						</p>
+						<button class="break-all" onclick={selectRandomBackgroundFolder}
+							>{pref.randomBackgroundFolder ||
+								randomBackgroundCopy.selectRandomBackgroundFolder()}</button
+						>{/if}
+				</details>{/if}
+		</details>
+		<small
+			>{extension.toUpperCase()} · {codec} · {extension === 'mp4' && opts.encoder === 'auto'
+				? 'Auto'
+				: d.software()}</small
+		>
+	</section>
+	<section>
+		<strong>{d.summary()}</strong>
+		<div class="pair"><small>{$LL.export.videoExportOption()}</small>{codec} · {opts.fps} fps</div>
+		<div class="pair">
+			<small>Audio</small>{extension === 'webm' ? 'Opus' : 'AAC'} · {opts.audioKbps} kbps
+		</div>
+		<div class="pair"><small>{d.files()}</small>{groups.length} × {extension.toUpperCase()}</div>
+	</section>
+</aside>
+<footer>
+	{#if !valid}<p role="alert">{d.empty()}</p>{/if}
+	{#if hasExportReviewIssues}
+		<div class="warning" role="alert">
+			{#if exportReviewCounts.firstSubtitle >= 0}
+				<div class="pair">
+					<div>
+						{#if exportReviewCounts.lowConfidence}<div>
+								{reviewCopy.exportLowConfidenceReviewWarning({
+									count: exportReviewCounts.lowConfidence
+								})}
+							</div>{/if}
+						{#if exportReviewCounts.missingWords}<div>
+								{reviewCopy.exportMissingWordsReviewWarning({
+									count: exportReviewCounts.missingWords
+								})}
+							</div>{/if}
+					</div>
+					<button
+						onclick={() => {
+							globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstSubtitle;
+							project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+						}}>{$LL.common.review()} →</button
+					>
+				</div>
+			{/if}
+			{#if exportReviewCounts.translations}
+				<div class="pair">
+					<span
+						>{reviewCopy.exportTranslationReviewWarning({
+							count: exportReviewCounts.translations
+						})}</span
+					>
+					<button
+						onclick={() => {
+							globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstTranslation;
+							project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
+						}}>{$LL.common.review()} →</button
+					>
+				</div>
+			{/if}
+			<label class="flex cursor-pointer items-center gap-2 py-1 text-start">
+				<input type="checkbox" class="h-4 w-4 shrink-0" bind:checked={exportReviewAcknowledged} />
+				{reviewCopy.exportReviewAcknowledgement()}
+			</label>
+		</div>
+	{/if}
+	<div class="action">
+		<div class="pair"><small>{d.duration()}</small><bdi>{clock(total)}</bdi></div>
+		<button
+			class="primary"
+			disabled={!valid || busy || (hasExportReviewIssues && !exportReviewAcknowledged)}
+			onclick={async () => {
+				busy = true;
+				try {
+					await startVideoExport();
+				} catch (err) {
+					toast.error(String(err));
+				} finally {
+					busy = false;
+				}
+			}}
+			><Icon name="Upload" />{groups.length > 1
 				? speech
 					? speechCopy.exportSelected()
 					: meaningCopy.exportAll()
-				: $LL.export.exportButton()}
-		</button>
-		<p class="hidden lg:block text-thirdly text-xs mt-2 text-center">
-			{$LL.export.startExportDescription()}
-		</p>
+				: $LL.export.exportButton()}</button
+		>
 	</div>
-</div>
+</footer>
+
+<style>
+	details[open] {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	summary {
+		font-weight: 600;
+		cursor: pointer;
+		list-style: none;
+		padding-block: 6px;
+	}
+	summary:after {
+		content: '⌄';
+		float: inline-end;
+	}
+	details[open] > summary:after {
+		content: '⌃';
+	}
+	.add {
+		background: var(--active);
+		min-height: 36px !important;
+	}
+	.warning {
+		background: #ffb74720;
+		border: 1px solid #ffb74750;
+		border-radius: 8px;
+		padding: 4px 10px;
+		font-size: 12.5px;
+	}
+	.warning .pair {
+		color: #ffbe60;
+	}
+	.warning button {
+		padding-inline: 5px;
+		white-space: nowrap;
+	}
+	.action {
+		display: grid;
+		gap: 10px;
+	}
+	@media (width<64rem) {
+		.action {
+			grid-template-columns: 1fr 1.4fr;
+			align-items: center;
+		}
+		.action .pair {
+			display: grid;
+			gap: 1px;
+		}
+	}
+</style>

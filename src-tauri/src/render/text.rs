@@ -527,6 +527,7 @@ struct Shaped {
 #[derive(Clone)]
 struct Tile {
     area: Color,
+    mask_scale: f32,
     origin: Point,
     color: Option<Color>,
 }
@@ -557,7 +558,6 @@ enum FontSizeLimit {
 
 struct Layout {
     font_size_limit: Option<FontSizeLimit>,
-    mask_scale: f32,
     groups: usize,
     lines: Vec<Line>,
     size: f32,
@@ -569,7 +569,7 @@ struct Layout {
 pub struct Cache {
     paths: HashMap<u64, Arc<Shaped>>,
     images: HashMap<String, (Color, Point, Color)>,
-    masks: HashMap<(u64, u32, u32), Vec<Tile>>,
+    masks: HashMap<(u64, u32, u32, u32), Vec<Tile>>,
     layouts: HashMap<u64, Arc<Layout>>,
     x: u32,
     y: u32,
@@ -625,6 +625,15 @@ impl Cache {
         self.x += width;
         self.shelf = self.shelf.max(height);
         Ok(area)
+    }
+
+    /// Étend le champ de la carte au ratio de sortie autour de sa zone utile 1200 × 800.
+    fn promotion_svg([w, h]: Point) -> String {
+        let scale = (1200.0 / w).max(800.0 / h);
+        let (width, height) = (w * scale, h * scale);
+        let (left, top) = (-width / 2.0, -height / 2.0);
+        format!(include_str!("../../resources/qc-promotion.svg.in"),
+            width = width, height = height, left = left, top = top)
     }
 
     /// Rasterise le décor vectoriel intégré, sans ouvrir de fichier ni charger de sous-image.
@@ -693,8 +702,19 @@ impl Cache {
         };
         let (area, [iw, ih], ink) = if let Some(v) = self.images.get(path) {
             *v
-        } else if svg {
-            let Some(buf) = Self::overlay_svg(path, size) else {
+        } else if svg || s.r.id == "qc-promotion" {
+            // Le décor de la carte remplit le cadre, son contenu reste centré et entier.
+            let card;
+            let source = if svg {
+                path
+            } else {
+                card = Self::promotion_svg(size);
+                &card
+            };
+            let Some(buf) = Self::overlay_svg(source, size) else {
+                if !svg {
+                    return Err("qc-promotion".into());
+                }
                 return Ok(None);
             };
             let area = self.store_pixels(gpu, buf.width(), buf.height(), buf.data())?;
@@ -702,14 +722,7 @@ impl Cache {
             self.images.insert(path.to_owned(), entry);
             entry
         } else {
-            let picture = if s.r.id == "qc-promotion" {
-                let bytes: &[u8] = if w >= h {
-                    include_bytes!("../../resources/quran_caption_intro.png")
-                } else {
-                    include_bytes!("../../resources/quran_caption_intro_phone.png")
-                };
-                image::load_from_memory(bytes)
-            } else if s.r.id == "ayah-container" && !path.contains(['/', '\\']) && path != ".." {
+            let picture = if s.r.id == "ayah-container" && !path.contains(['/', '\\']) && path != ".." {
                 image::load_from_memory(&fonts::asset(&format!("ayah-container/{path}"))?)
             } else {
                 image::open(super::platform::local(path.to_owned())?)
@@ -730,11 +743,7 @@ impl Cache {
         let mut width = w * s.num("box-width", 100.) / 100.;
         let mut height = h * s.num("box-height", 100.) / 100.;
         if !s.on("stretch") {
-            let k = if s.r.id == "qc-promotion" {
-                (width / iw).max(height / ih)
-            } else {
-                (width / iw).min(height / ih)
-            };
+            let k = (width / iw).min(height / ih);
             width = iw * k;
             height = ih * k;
         }
@@ -764,6 +773,7 @@ impl Cache {
 }
 
 pub struct Upload<'a> {
+    pub viewport_width: f32,
     pub queue: &'a wgpu::Queue,
     pub texture: &'a wgpu::Texture,
 }
@@ -1071,5 +1081,22 @@ mod tests {
             )
             .unwrap();
         assert!(word.advance > 0. && word.height > 0. && !word.paths.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod promotion_tests {
+    use super::Cache;
+
+    #[test]
+    fn promotion_fills_all_output_ratios() {
+        for [w, h] in [[320, 180], [180, 320], [224, 224], [168, 210], [420, 180], [100, 400]] {
+            let size = [w as f32, h as f32];
+            let svg = Cache::promotion_svg(size);
+            let pixels = Cache::overlay_svg(&svg, size).expect("promotion");
+            assert_eq!((pixels.width(), pixels.height()), (w, h));
+            assert!(pixels.data().chunks_exact(4).all(|p| p[3] == 255));
+            assert!(pixels.data().chunks_exact(4).any(|p| p[0] > 220));
+        }
     }
 }

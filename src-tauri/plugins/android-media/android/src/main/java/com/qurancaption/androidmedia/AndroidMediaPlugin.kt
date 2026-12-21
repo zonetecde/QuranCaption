@@ -109,12 +109,14 @@ class ExecuteFfprobeArgs {
 
 @InvokeArg
 class PublishFileArgs {
+    var folder: String? = null
     lateinit var sourcePath: String
     lateinit var destinationUri: String
 }
 
 @InvokeArg
 class SaveDownloadFileArgs {
+    var folder: String? = null
     lateinit var fileName: String
     lateinit var content: String
 }
@@ -586,7 +588,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             require(source.isFile) { "Source file does not exist: ${args.sourcePath}" }
 
             BufferedInputStream(FileInputStream(source), COPY_BUFFER_SIZE).use { input ->
-                writeFileToDownloads(resolveDisplayName(args.destinationUri), input)
+                writeFileToDownloads(resolveDisplayName(args.destinationUri), input, args.folder)
             }
         }
     }
@@ -721,6 +723,36 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** Ouvre le sélecteur système de destination. @param invoke Requête Tauri. */
+    @Command
+    fun pickExportFolder(invoke: Invoke) {
+        hostActivity.runOnUiThread {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+            }
+            startActivityForResult(invoke, intent, "exportFolderResult")
+        }
+    }
+
+    /** Conserve les droits de lecture et d’écriture du dossier choisi.
+     * @param invoke Requête initiale. @param result Choix Android. */
+    @ActivityCallback
+    fun exportFolderResult(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            invoke.resolve(JSObject().apply { put("path", "") })
+            return
+        }
+        try {
+            hostActivity.contentResolver.takePersistableUriPermission(uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            invoke.resolve(JSObject().apply { put("path", uri.toString()) })
+        } catch (error: SecurityException) {
+            reject(invoke, "Folder access denied", error)
+        }
+    }
+
     /**
      * Ouvre le sélecteur Android de dossiers pour la pool d'arrière-plans.
      *
@@ -761,7 +793,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
 
         runInBackground(invoke, "Failed to save file to Downloads") {
             ByteArrayInputStream(args.content.toByteArray(Charsets.UTF_8)).use { input ->
-                writeFileToDownloads(args.fileName, input)
+                writeFileToDownloads(args.fileName, input, args.folder)
             }
         }
     }
@@ -1183,14 +1215,14 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
      * @param input Flux source, fermé par l'appelant.
      * @return Réponse contenant l'URI publique ou le chemin créé.
      */
-    private fun writeFileToDownloads(fileName: String, input: InputStream): JSObject {
+    private fun writeFileToDownloads(fileName: String, input: InputStream, folderName: String?): JSObject {
         val extension = File(fileName).extension.lowercase(Locale.ROOT).take(16)
         val ending = if (extension.isEmpty()) "" else ".${sanitizeFileName(extension)}"
         val safeName = sanitizeFileName(File(fileName).nameWithoutExtension)
             .take(MAX_FILENAME_LENGTH - ending.length) + ending
         val mimeType = when (extension) {
             "json" -> "application/json"
-            "qc" -> "application/zip"
+            "qc" -> "application/octet-stream"
             "srt" -> "application/x-subrip"
             "vtt" -> "text/vtt"
             "txt" -> "text/plain"
@@ -1201,8 +1233,25 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
                 ?: "application/octet-stream"
         }
 
+        if (folderName?.startsWith("content://") == true) {
+            val tree = Uri.parse(folderName)
+            val resolver = hostActivity.contentResolver
+            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            val created = DocumentsContract.createDocument(resolver, parent, mimeType, safeName)
+                ?: error("Unable to create document in selected folder")
+            try {
+                val stream = resolver.openOutputStream(created, "w") ?: error("Unable to write document")
+                stream.use { input.copyTo(it, COPY_BUFFER_SIZE) }
+            } catch (error: Exception) {
+                runCatching { DocumentsContract.deleteDocument(resolver, created) }
+                throw error
+            }
+            return JSObject().apply { put("uri", created.toString()) }
+        }
+        require(folderName.isNullOrEmpty() || folderName == "Quran Caption" || folderName == "Video")
+        val subfolder = folderName.orEmpty()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), subfolder)
             require(folder.isDirectory || folder.mkdirs()) { "Unable to create public Downloads" }
             val destination = createAvailableFile(folder, safeName)
             try {
@@ -1222,7 +1271,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + subfolder)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = hostActivity.contentResolver

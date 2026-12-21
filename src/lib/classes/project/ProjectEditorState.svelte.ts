@@ -344,6 +344,8 @@ export class ExportState extends SerializableBase {
 	meaningMaxDurationSeconds: number = $state(60);
 	includeAllMeaningVerses: boolean = $state(false);
 	meaningRanges: MeaningExportRange[] = $state([]);
+	meaningSource: string = $state('');
+	selectedMeaningRangeIds: string[] = $state([]);
 	videoStartTime: number = $state(0);
 	videoEndTime: number = $state(0);
 	skipRanges: ExportSkipRange[] = $state([]);
@@ -355,6 +357,13 @@ export class ExportState extends SerializableBase {
 	addRandomBackground: boolean = $state(false);
 	transparentExportFormat: 'mov_prores_4444' | 'webm_vp9_alpha' = $state('mov_prores_4444');
 	customFileName: string = $state('');
+	outputSize = $state(0);
+	encoder = $state('auto');
+	bitrate = $state(0);
+	keyframes = $state(0);
+	audioKbps = $state(256);
+	crf = $state(16);
+	preset = $state('veryfast');
 }
 
 SerializableBase.registerChildClass(ProjectEditorState, 'timeline', TimelineState);

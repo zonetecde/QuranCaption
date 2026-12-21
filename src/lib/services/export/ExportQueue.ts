@@ -53,6 +53,7 @@ export default class ExportQueue {
 	 * @returns {Promise<void>} Inscription de la demande.
 	 */
 	static async enqueue(project: Project, options: AddExportOptions): Promise<void> {
+		if (project.kind === 'speech') project.projectEditorState.export.exportOnlyRecitation = false;
 		const id = project.detail.id;
 		const exportId = String(id);
 		const destination = await ExportService.constrainFilePathLength(options.finalFilePath);
@@ -131,11 +132,23 @@ export default class ExportQueue {
 		let nextExport: Exportation | undefined;
 
 		try {
-			if (ExportQueue.hasActiveVideoExport()) return;
+			if (
+				isAndroid
+					? ExportQueue.hasActiveVideoExport()
+					: ExportQueue.draining.size +
+							ExportService.currentlyExportingProjects().filter(
+								(item) =>
+									item.exportKind === ExportKind.Video &&
+									item.currentState !== ExportState.WaitingForRecord
+							).length >=
+						2
+			)
+				return;
 
 			nextExport = ExportQueue.getNextPendingExport();
 			if (!nextExport) return;
 
+			nextExport.renderStartedAt = new Date().toISOString();
 			nextExport.currentState = ExportState.Initializing;
 			nextExport.percentageProgress = 0;
 			nextExport.currentTreatedTime = 0;

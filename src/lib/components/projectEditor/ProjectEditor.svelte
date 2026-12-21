@@ -224,7 +224,12 @@
 
 <div class="flex flex-col h-full bg-secondary min-h-0 overflow-hidden">
 	{#if display.compact}
-		<div class="shrink-0 max-lg:order-last">
+		<div
+			class="shrink-0 {globalState.currentProject!.projectEditorState.currentTab !==
+			ProjectEditorTabs.Export
+				? 'max-lg:order-last'
+				: ''}"
+		>
 			<Navigator />
 		</div>
 	{/if}
@@ -249,7 +254,8 @@
 		<Export />
 	{/if}
 
-	<div class="contents" bind:this={viewer}>
+	<!-- Le lecteur reste monté, mais ne prend aucune place si l'onglet n'a pas d'aperçu. -->
+	<div class:contents={!!preview.anchor} hidden={!preview.anchor} bind:this={viewer}>
 		<VideoPreviewWorkspace showControls={preview.showControls} />
 	</div>
 

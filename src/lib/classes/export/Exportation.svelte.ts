@@ -54,6 +54,14 @@ const ANALYTICS_EXPORT_STAGES: Record<ExportState, string> = {
 export default class Exportation extends SerializableBase {
 	exportId: number;
 	allowOverwrite = false;
+	androidFolder = '';
+	sourceName = '';
+	sourceKind = '';
+	fileBytes: number | null = null;
+	outputCodec = '';
+	audioKbps = 0;
+	renderStartedAt = '';
+	intervals: { start: number; end: number }[] = [];
 	preferences?: Pick<
 		ExportSettings,
 		| 'videoCodec'

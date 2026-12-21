@@ -24,14 +24,10 @@ export default {
 	chooseExportLocation: 'Pilih lokasi penyimpanan video hasil ekspor Anda.',
 	exportButton: 'Ekspor Video',
 	startExportDescription: 'Mulai proses ekspor video dengan rentang waktu yang Anda pilih',
-	exportLowConfidenceReviewWarning:
-		'Perhatian: proyek Anda memiliki {count} takarir dengan kepercayaan rendah.',
-	exportMissingWordsReviewWarning:
-		'Perhatian: proyek Anda memiliki {count} takarir dengan kata-kata yang hilang.',
-	exportTranslationReviewWarning:
-		'Perhatian: proyek Anda memiliki {count} terjemahan yang perlu ditinjau.',
-	exportReviewAcknowledgement:
-		'Saya memahami bahwa proyek saya mungkin berisi kesalahan jika saya tidak meninjau masalah ini.',
+	exportLowConfidenceReviewWarning: '{count} takarir dengan kepercayaan rendah',
+	exportMissingWordsReviewWarning: '{count} takarir dengan kata yang hilang',
+	exportTranslationReviewWarning: '{count} terjemahan perlu ditinjau',
+	exportReviewAcknowledgement: 'Tetap ekspor tanpa meninjau',
 	advancedSettings: 'Pengaturan lanjutan',
 	controlExportPerformance: 'Atur filter tilawah, latar belakang, codec, dan performa.',
 	exportOnlyRecitation: 'Ekspor hanya tilawah',
@@ -50,15 +46,15 @@ export default {
 	background: 'Latar belakang',
 	addRandomBackground: 'Tambahkan latar belakang acak ke video',
 	addRandomBackgroundDescription:
-		'Hanya berfungsi jika trek video kosong. Gambar atau video acak akan digunakan untuk ekspor.',
+		'Ganti semua trek video hanya untuk ekspor ini dengan gambar diam atau video berulang yang dipilih secara acak dari folder.',
 	selectRandomBackgroundFolder: 'Pilih folder kumpulan latar belakang',
 	randomBackgroundFolderDescription:
 		'Gambar dan video yang berada langsung di folder ini dapat dipilih secara acak untuk setiap ekspor.',
 	exportWithoutBackground: 'Ekspor tanpa latar belakang',
 	rendersOnlyOverlay: 'Hanya merender overlay dengan transparansi (alpha).',
 	transparentExportFormat: 'Format ekspor transparan',
-	movQtrleRecommended: 'MOV (QTRLE alpha) — Direkomendasikan',
+	movQtrleRecommended: 'MOV (ProRes 4444 alpha) — Direkomendasikan',
 	webmVp9: 'WEBM (VP9 alfa)',
 	movQtrleCompatibility:
-		'MOV (QTRLE alpha) memberi kompatibilitas yang lebih baik dengan tool editing.'
+		'MOV (ProRes 4444 alpha) memberi kompatibilitas yang lebih baik dengan tool editing.'
 } as const;

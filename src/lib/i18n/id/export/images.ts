@@ -1,10 +1,11 @@
 export default {
 	exportImages: 'Ekspor gambar',
 	imageExportDescription:
-		'Ekspor satu PNG per takarir yang beririsan dengan rentang pilihan, pada waktu akhir dikurangi 1 md, dengan opasitas gaya maksimum dan latar belakang. Setiap ekspor membuat folder gambar bernomor tersendiri.',
+		'Setiap takarir yang dipilih disimpan sebagai PNG terpisah beserta latarnya. Ayat yang terbagi menjadi beberapa takarir menghasilkan satu gambar per takarir.',
 	generateThumbnail: 'Buat thumbnail',
+	blankCanvas: 'Kanvas kosong',
 	thumbnailDescription:
-		'Tombol di bawah membuka Quran Thumbnails, situs buatan @sadaalayat di Discord untuk membuat thumbnail dengan cepat. Detail proyek Anda akan diisi secara otomatis.',
+		'Quran Thumbnails akan terbuka di peramban dengan templat pilihan dan detail proyek Anda. Situs ini dibuat oleh @sadaalayat di Discord.',
 	thumbnailSummary: 'Detail thumbnail',
 	thumbnailTranslationLanguage: 'Bahasa terjemahan',
 	thumbnailOpen: 'Buka Quran Thumbnails',

@@ -6,7 +6,7 @@ import type { Timeline } from '../timeline/Timeline.svelte';
 import { TrackType } from '../enums';
 import { Utilities } from '$lib/core/Utilities';
 import { Duration } from '../timeline/Duration';
-import { VerseRange } from '../quran/VerseRange.svelte';
+import { VerseRange, type VideoVerseSelection } from '../quran/VerseRange.svelte';
 import { Status } from './Status';
 import type { SubtitleClip } from '../timeline/clips/Clip.svelte';
 import type { ExportState } from './ProjectEditorState.svelte';
@@ -177,12 +177,12 @@ export class ProjectDetail extends SerializableBase {
 
 	/**
 	 * Génère, en fonction des paramètres d'export actuels, le nom du fichier d'export.
-	 * @param {Pick<ExportState, 'customFileName' | 'videoStartTime' | 'videoEndTime'>} exportState Paramètres d'export à utiliser.
+	 * @param {VideoVerseSelection & Pick<ExportState, 'customFileName'>} exportState Paramètres d'export à utiliser.
 	 * @param {SubtitleClip[]} subtitleClips Sous-titres du projet à utiliser pour calculer la plage.
 	 * @param {string} [fileNameFormat] Modèle fixé à la soumission du lot.
 	 */
 	generateExportFileName(
-		exportState: Pick<ExportState, 'customFileName' | 'videoStartTime' | 'videoEndTime'>,
+		exportState: VideoVerseSelection & Pick<ExportState, 'customFileName'>,
 		subtitleClips: SubtitleClip[],
 		fileNameFormat = ''
 	): string {
@@ -198,12 +198,8 @@ export class ProjectDetail extends SerializableBase {
 				this.name +
 				(this.speaker && this.speaker !== 'Unknown speaker' ? ' (' + this.speaker + ')' : '')
 			).replace(/[/\\:*?"<>|]/g, '_');
-		const verseRange = VerseRange.getVerseRangeFromClips(
-			subtitleClips,
-			exportState.videoStartTime,
-			exportState.videoEndTime
-		);
-		const surahNumbers = verseRange.parts.map((part) => part.surah);
+		const verseRange = VerseRange.forVideo(subtitleClips, exportState);
+		const surahNumbers = [...new Set(verseRange.parts.map((part) => part.surah))];
 		const values = {
 			project_name: this.name,
 			reciter: this.reciter,

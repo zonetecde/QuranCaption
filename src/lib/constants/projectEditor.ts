@@ -51,7 +51,10 @@ export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	subtitlesEditorPreviewHeight: PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.default,
 	translationsEditorLeftPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.translationsLeft.default,
 	translationsEditorRightPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.default,
-	exportPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.export.default
+	exportPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.export.default,
+	exportLeft: 0,
+	exportRight: 0,
+	exportPreview: 75
 } as const;
 
 export type ProjectEditorLayout = {

@@ -579,13 +579,15 @@ export class ProjectService {
 	}
 
 	/**
-	 * Exporte un projet et tous ses assets locaux dans un fichier `.qc`.
+	 * Recense les fichiers du paquet pour son aperçu et son écriture.
 	 * @param {Project} project Projet à empaqueter.
-	 * @param {string} destination Chemin du fichier `.qc` à créer.
-	 * @returns {Promise<void>} Promesse résolue lorsque le paquet est écrit.
+	 * @param {unknown} projectPayload Données sérialisées à parcourir pour les polices.
+	 * @returns {Promise<object>} Médias, images de style et polices importées.
 	 */
-	static async exportProjectPackage(project: Project, destination: string): Promise<void> {
-		const projectPayload = encodeProject(project);
+	static async getProjectPackageFiles(
+		project: Project,
+		projectPayload: unknown = encodeProject(project)
+	) {
 		const assets: ProjectPackageAssetDescriptor[] = project.content.assets.map((asset, index) => ({
 			id: asset.id,
 			sourcePath: asset.filePath,
@@ -622,6 +624,21 @@ export class ProjectService {
 			fonts.push({ family, sourcePath: font.path, fileName });
 		}
 
+		return { assets, linkedImages, fonts };
+	}
+
+	/**
+	 * Exporte un projet et tous ses assets locaux dans un fichier `.qc`.
+	 * @param {Project} project Projet à empaqueter.
+	 * @param {string} destination Chemin du fichier `.qc` à créer.
+	 * @returns {Promise<void>} Promesse résolue lorsque le paquet est écrit.
+	 */
+	static async exportProjectPackage(project: Project, destination: string): Promise<void> {
+		const projectPayload = encodeProject(project);
+		const { assets, linkedImages, fonts } = await this.getProjectPackageFiles(
+			project,
+			projectPayload
+		);
 		await invoke('pack_project_archive', {
 			destination,
 			projectJson: JSON.stringify(projectPayload),

@@ -25,14 +25,11 @@ export default {
 	exportButton: 'Exporter la vidéo',
 	startExportDescription:
 		'Lancer le processus d’export vidéo avec la plage temporelle sélectionnée',
-	exportLowConfidenceReviewWarning:
-		'Attention : votre projet contient {count} {{count:sous-titre|sous-titres}} à faible confiance.',
+	exportLowConfidenceReviewWarning: '{count} {{count:sous-titre|sous-titres}} à faible confiance',
 	exportMissingWordsReviewWarning:
-		'Attention : votre projet contient {count} {{count:sous-titre|sous-titres}} avec des mots manquants.',
-	exportTranslationReviewWarning:
-		'Attention : votre projet contient {count} {{count:traduction à vérifier|traductions à vérifier}}.',
-	exportReviewAcknowledgement:
-		'Je comprends que ma vidéo peut contenir des erreurs si je ne vérifie pas ces problèmes.',
+		'{count} {{count:sous-titre|sous-titres}} avec des mots manquants',
+	exportTranslationReviewWarning: '{count} {{count:traduction|traductions}} à vérifier',
+	exportReviewAcknowledgement: 'Exporter quand même sans vérifier',
 	advancedSettings: 'Paramètres avancés',
 	controlExportPerformance:
 		'Configurez le filtrage de la récitation, l’arrière-plan, le codec et les performances.',
@@ -51,14 +48,15 @@ export default {
 	background: 'Arrière-plan',
 	addRandomBackground: 'Ajouter un arrière-plan aléatoire à la vidéo',
 	addRandomBackgroundDescription:
-		'Fonctionne uniquement lorsque la piste vidéo est vide. Une image ou une vidéo aléatoire sera utilisée pour l’export.',
+		'Remplace toutes les pistes vidéo pour cet export uniquement par une image fixe ou une vidéo en boucle choisie au hasard dans le dossier.',
 	selectRandomBackgroundFolder: 'Sélectionner le dossier de la pool d’arrière-plans',
 	randomBackgroundFolderDescription:
 		'Les images et vidéos placées directement dans ce dossier peuvent être choisies aléatoirement pour chaque export.',
 	exportWithoutBackground: 'Exporter sans arrière-plan',
 	rendersOnlyOverlay: 'Rend uniquement la superposition avec transparence (alpha).',
 	transparentExportFormat: 'Format d’export transparent',
-	movQtrleRecommended: 'MOV (QTRLE alpha) — Recommandé',
+	movQtrleRecommended: 'MOV (ProRes 4444 alpha) — Recommandé',
 	webmVp9: 'WEBM (VP9 alpha)',
-	movQtrleCompatibility: 'MOV (QTRLE alpha) améliore la compatibilité avec les outils de montage.'
+	movQtrleCompatibility:
+		'MOV (ProRes 4444 alpha) améliore la compatibilité avec les outils de montage.'
 } as const;

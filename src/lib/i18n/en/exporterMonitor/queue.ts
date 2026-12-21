@@ -32,7 +32,7 @@ export default {
 	closeExportMonitor: 'Close export monitor',
 	exportFolderSizeLabel: 'Export cache:',
 	openExportFolder: 'Open export cache folder',
-	failedToOpenExportFolder: 'Unable to open the export cache folder',
+	failedToOpenExportFolder: 'Unable to open the export folder',
 	clearExportCache: 'Clear Cache',
 	exportCacheCleared: '{size:string} MB of temporary export files removed.',
 	exportCacheClearIncomplete:

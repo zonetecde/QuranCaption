@@ -3,7 +3,12 @@ import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Quran } from '$lib/classes/quran/Quran';
 import type { Project } from '$lib/classes/project/Project';
 import type { Edition } from '$lib/classes/translations/Edition';
-import { getRecitationRangesForExport, mapTimeToExportRanges } from './exportRanges';
+import {
+	type TimeRange,
+	retainedRanges,
+	promotionDuration,
+	mapTimeToExportRanges
+} from './exportRanges';
 
 export const DEFAULT_YTB_CHAPTERS_FORMAT = '<timestamp> Surah <surah-number>, Verse <verse-number>';
 
@@ -106,13 +111,17 @@ export function formatYouTubeChapterLine(
  * @param {YouTubeChaptersChoice} choice Regroupement par sourate, verset, hizb, juz ou rubʿ.
  * @param {boolean} exportOnlyRecitation Force le retrait des silences et passages hors récitation.
  * @param {string | null} formatOverride Format imposé à la place du réglage du projet.
+ * @param {boolean} intro Insère la carte d'introduction avant la première récitation.
+ * @param {TimeRange[]} [intervals] Plages figées par le moniteur lors de l'export.
  * @returns {Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number }>} Contenu et métadonnées de l'export.
  */
 export async function generateYouTubeChapters(
 	project: Project,
 	choice: YouTubeChaptersChoice,
 	exportOnlyRecitation: boolean = false,
-	formatOverride: string | null = null
+	formatOverride: string | null = null,
+	intro = false,
+	intervals?: TimeRange[]
 ): Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number }> {
 	const exportSettings = project.projectEditorState.export;
 	const subtitleTrack = project.content.timeline.getSubtitleTrack();
@@ -145,48 +154,26 @@ export async function generateYouTubeChapters(
 		console.error('Unable to load Quran division metadata:', error);
 	}
 
-	/**
-	 * Indique si un clip chevauche la plage d'export enregistrée.
-	 * @param {SubtitleClip} clip Clip à vérifier.
-	 * @returns {boolean} Vrai lorsque le clip appartient à la plage.
-	 */
-	const clipWithinExportRange = (clip: SubtitleClip): boolean => {
-		if (clip.endTime <= exportStart) return false;
-		if (hasEndBound && clip.startTime >= exportEnd) return false;
-		return true;
-	};
 	const recitationRangeEnd = hasEndBound
 		? exportEnd
 		: subtitleTrack.clips.reduce((maxEnd, clip) => Math.max(maxEnd, clip.endTime), exportStart);
-	const recitationRanges =
-		exportOnlyRecitation || exportSettings.exportOnlyRecitation
-			? getRecitationRangesForExport(
-					subtitleTrack.clips,
-					exportStart,
-					recitationRangeEnd,
-					exportSettings.recitationMinimumSilenceMs ?? 3000,
-					exportSettings.recitationCutMarginMs ?? 350
-				)
-			: null;
-
-	/**
-	 * Convertit un temps source vers le temps effectif des chapitres.
-	 * @param {number} timeMs Temps source en millisecondes.
-	 * @returns {string} Timestamp au format YouTube.
-	 */
-	const getTimeFormatted = (timeMs: number): string =>
-		formatTimeForYouTube(
-			recitationRanges
-				? mapTimeToExportRanges(timeMs, recitationRanges)
-				: Math.max(0, timeMs - exportStart)
-		);
-
+	const retained = intervals?.length
+		? intervals
+		: retainedRanges(
+				project,
+				exportStart,
+				recitationRangeEnd,
+				exportOnlyRecitation || exportSettings.exportOnlyRecitation
+			);
+	const offset =
+		intro && (intervals?.length || !exportSettings.exportWithoutBackground)
+			? promotionDuration(retained.reduce((sum, r) => sum + r.end - r.start, 0))
+			: 0;
 	const chapters: string[] = [];
 	let lastChapterGroupKey: string | null = null;
-
 	for (const clip of subtitlesClips) {
 		if (!(clip instanceof SubtitleClip)) continue;
-		if (!clipWithinExportRange(clip)) continue;
+		if (!retained.some(({ start, end }) => clip.endTime > start && clip.startTime < end)) continue;
 
 		const verseKey = `${clip.surah}:${clip.verse}`;
 		const divisionNumber =
@@ -208,7 +195,10 @@ export async function generateYouTubeChapters(
 
 		if (chapterGroupKey === lastChapterGroupKey) continue;
 		lastChapterGroupKey = chapterGroupKey;
-		const timeFormatted = chapters.length === 0 ? '0:00' : getTimeFormatted(clip.startTime);
+		const timeFormatted =
+			chapters.length === 0 && !offset
+				? '0:00'
+				: formatTimeForYouTube(offset + mapTimeToExportRanges(clip.startTime, retained));
 		const values = await getYouTubeChapterFormatValues(
 			clip,
 			timeFormatted,
@@ -223,6 +213,7 @@ export async function generateYouTubeChapters(
 
 	// Génère le contenu du fichier
 	let fileContent = 'YouTube Chapters:\n\n';
+	if (offset && chapters.length) fileContent += '0:00 Quran Caption\n';
 	for (const chapter of chapters) {
 		fileContent += `${chapter}\n`;
 	}

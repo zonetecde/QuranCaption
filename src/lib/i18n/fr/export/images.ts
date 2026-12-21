@@ -1,10 +1,11 @@
 export default {
 	exportImages: 'Exporter les images',
 	imageExportDescription:
-		'Exporte un PNG par sous-titre intersectant la plage sélectionnée, à sa fin moins 1 ms, avec l’opacité maximale du style et le fond. Chaque export crée un dossier distinct d’images numérotées.',
+		'Chaque sous-titre sélectionné est enregistré en PNG avec son arrière-plan. Un verset découpé en plusieurs sous-titres produit une image par sous-titre.',
 	generateThumbnail: 'Générer une miniature',
+	blankCanvas: 'Canevas vierge',
 	thumbnailDescription:
-		'Le bouton ci-dessous ouvre Quran Thumbnails, un site créé par @sadaalayat sur Discord pour réaliser rapidement des miniatures. Les informations de votre projet seront préremplies automatiquement.',
+		'Quran Thumbnails s’ouvre dans ton navigateur avec le modèle choisi et les informations du projet préremplies. Site créé par @sadaalayat sur Discord.',
 	thumbnailSummary: 'Informations de la miniature',
 	thumbnailTranslationLanguage: 'Langue de traduction',
 	thumbnailOpen: 'Ouvrir Quran Thumbnails',

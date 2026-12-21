@@ -60,13 +60,14 @@ pub async fn save_android_download_file(
     app_handle: tauri::AppHandle,
     file_name: String,
     content: String,
+    folder: Option<String>,
 ) -> Result<String, String> {
     #[cfg(target_os = "android")]
     {
         return tokio::task::spawn_blocking(move || {
             app_handle
                 .android_media()
-                .save_text_file_to_downloads(file_name, content)
+                .save_text_file_to_downloads(file_name, content,folder)
                 .map_err(|error| error.to_string())
         })
         .await
@@ -75,6 +76,7 @@ pub async fn save_android_download_file(
 
     #[cfg(not(target_os = "android"))]
     {
+        let _ = folder;
         let safe_file_name = std::path::Path::new(&file_name)
             .file_name()
             .ok_or_else(|| "Invalid download file name".to_string())?;
@@ -98,13 +100,14 @@ pub async fn publish_android_export(
     app_handle: tauri::AppHandle,
     source_path: String,
     destination_uri: String,
+    folder: Option<String>,
 ) -> Result<String, String> {
     #[cfg(target_os = "android")]
     {
         return tokio::task::spawn_blocking(move || {
             app_handle
                 .android_media()
-                .publish_file(source_path, destination_uri)
+                .publish_file(source_path, destination_uri, folder)
                 .map_err(|error| error.to_string())
         })
         .await
@@ -113,6 +116,7 @@ pub async fn publish_android_export(
 
     #[cfg(not(target_os = "android"))]
     {
+        let _ = folder;
         let destination_path = destination_uri
             .strip_prefix("file://")
             .unwrap_or(&destination_uri);
@@ -243,6 +247,15 @@ pub async fn pick_android_background_folder(
         let _ = app_handle;
         Err("Background folder picker is only available on Android".to_string())
     }
+}
+
+/// Choisit une destination persistante pour les exports Android.
+/// @param app_handle Fenêtre de sélection. @returns URI du dossier ou chaîne vide.
+#[tauri::command]
+pub async fn pick_android_export_folder(app_handle: tauri::AppHandle) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        app_handle.android_media().pick_export_folder().map_err(|error| error.to_string())
+    }).await.map_err(|error| error.to_string())?
 }
 
 /// Maintient l'écran Android allumé pendant le rendu visible.

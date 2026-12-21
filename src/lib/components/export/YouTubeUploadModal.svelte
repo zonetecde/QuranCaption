@@ -157,7 +157,12 @@
 			const generated = await generateYouTubeChapters(
 				project,
 				exportSettings.ytbChaptersChoice,
-				exportSettings.exportOnlyRecitation
+				exportSettings.exportOnlyRecitation,
+				null,
+				exportation.preferences?.includeQuranCaptionPromotion &&
+					exportation.preferences.quranCaptionPromotionPosition === 'start' &&
+					exportation.finalFileName.toLowerCase().endsWith('.mp4'),
+				exportation.intervals
 			);
 			if (generated.chapterCount === 0) {
 				error = message('youtubeChaptersUnavailable');

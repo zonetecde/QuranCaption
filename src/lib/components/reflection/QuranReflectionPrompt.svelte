@@ -435,7 +435,7 @@
 	});
 </script>
 
-{#if visible && examplesReady && context && selectedSurah && selectedSpan}
+{#if visible && !globalState.uiState.showExportMonitor && examplesReady && context && selectedSurah && selectedSpan}
 	<aside
 		aria-labelledby="quran-reflection-title"
 		aria-live="polite"

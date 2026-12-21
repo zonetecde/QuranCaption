@@ -70,8 +70,6 @@
 	const timeline = $derived(project.content.timeline);
 	const view = $derived(project.projectEditorState.timeline);
 	const current = $derived(timeline.markers.find((m) => m.time === view.cursorPosition));
-	const rangeEnd = $derived(timeline.getLongestTrackDuration().ms);
-	const exportState = $derived(globalState.getExportState);
 	const selection = $derived(selectedClipIds().length > 0);
 	const link = $derived(linkAction());
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
@@ -148,30 +146,7 @@
 				consider(clip.endTime);
 			}
 		for (const m of timeline.markers) consider(m.time);
-		consider(globalState.getExportState.videoStartTime);
-		consider(globalState.getExportState.videoEndTime);
 		if (direction < 0 || target !== timeline.getPlaybackDuration().ms) return target;
-	}
-
-	/** @param {'i'|'o'|'clear'} edge Borne d’export à poser ou réinitialiser. @returns {void} */
-	function range(edge: 'i' | 'o' | 'clear'): void {
-		const state = globalState.getExportState;
-		const end = timeline.getLongestTrackDuration().ms;
-		const cursor = view.cursorPosition;
-		if ((edge === 'i' && cursor >= end) || (edge === 'o' && (cursor <= 0 || cursor > end))) return;
-		getProjectSession(project).history.track('set export range', () => {
-			state.exportRangeMode = 'time';
-			if (edge === 'clear') {
-				state.videoStartTime = 0;
-				state.videoEndTime = end;
-			} else if (edge === 'i') {
-				state.videoStartTime = cursor;
-				if (state.videoEndTime <= cursor) state.videoEndTime = end;
-			} else {
-				state.videoEndTime = cursor;
-				if (state.videoStartTime >= cursor) state.videoStartTime = 0;
-			}
-		});
 	}
 
 	const controls = $derived(globalState.settings?.shortcuts.TIMELINE);
@@ -243,14 +218,12 @@
 				priority: 20,
 				onKeyDown: () => void splitSelection()
 			},
-			{ key: keys.CLEAR_RANGE, onKeyDown: () => range('clear') },
+
 			{ key: keys.PREVIOUS_POINT, onKeyDown: () => point(-1) },
 			{ key: keys.NEXT_POINT, onKeyDown: () => point(1) },
 			{ key: keys.SNAP, priority, onKeyDown: () => (snap = !snap) },
 			{ key: keys.LINK, priority, enabled: () => !!link, onKeyDown: toggleMediaLink },
-			{ key: keys.MARKER, priority, onKeyDown: () => void mark() },
-			{ key: keys.MARK_IN, priority, onKeyDown: () => range('i') },
-			{ key: keys.MARK_OUT, priority, onKeyDown: () => range('o') }
+			{ key: keys.MARKER, priority, onKeyDown: () => void mark() }
 		]);
 	});
 </script>
@@ -434,33 +407,6 @@
 			onclick={(e) => markers?.show(e)}>bookmarks</button
 		>
 	{/if}
-	<button
-		class="material-icons-outlined"
-		data-command="MARK_IN"
-		disabled={display.compact &&
-			(view.cursorPosition >= rangeEnd || view.cursorPosition === exportState.videoStartTime)}
-		title={shortcutTitle($labels.markIn(), keys?.MARK_IN.keys)}
-		onclick={() => range('i')}>first_page</button
-	>
-	<button
-		class="material-icons-outlined"
-		data-command="MARK_OUT"
-		disabled={display.compact &&
-			(view.cursorPosition <= 0 ||
-				view.cursorPosition > rangeEnd ||
-				view.cursorPosition === exportState.videoEndTime)}
-		title={shortcutTitle($labels.markOut(), keys?.MARK_OUT.keys)}
-		onclick={() => range('o')}>last_page</button
-	>
-	<button
-		class="material-icons-outlined"
-		data-command="CLEAR_RANGE"
-		disabled={display.compact &&
-			!exportState.videoStartTime &&
-			(!exportState.videoEndTime || exportState.videoEndTime === rangeEnd)}
-		title={shortcutTitle($labels.clearRange(), keys?.CLEAR_RANGE.keys)}
-		onclick={() => range('clear')}>deselect</button
-	>
 	{#if selection}
 		{#if display.compact}<button
 				class="material-icons-outlined"

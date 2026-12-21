@@ -504,12 +504,6 @@
 		audioShare ?? paneSizes[1] / Math.max(1, paneSizes[0] + paneSizes[1])
 	);
 	const divider = createTimelineDrag();
-	const range = $derived(
-		project.projectEditorState.currentTab === ProjectEditorTabs.Export ||
-			globalState.getExportState.videoStartTime > 0 ||
-			(globalState.getExportState.videoEndTime > 0 &&
-				globalState.getExportState.videoEndTime !== longestClipEnd.ms)
-	);
 
 	/** @param {string} key Identifiant de la ligne. @returns {Promise<void>} Défile uniquement dans le volet de destination. */
 	async function reveal(key: string): Promise<void> {
@@ -1385,42 +1379,6 @@
 									? 1
 									: 0};"
 							></div>
-
-							<!-- Export range overlay when in Export tab -->
-							{#if range}
-								<div
-									class="export-range-overlay"
-									style="left: {position(globalState.getExportState.videoStartTime)}px;
-							   width: {timeToPixels(
-										globalState.getExportState.videoEndTime -
-											globalState.getExportState.videoStartTime,
-										timelineState().zoom
-									)}px;"
-								></div>
-								<div
-									class="export-range-border export-start"
-									style="left: {position(globalState.getExportState.videoStartTime)}px;"
-								></div>
-								<div
-									class="export-range-border export-end"
-									style="left: {position(globalState.getExportState.videoEndTime)}px;"
-								></div>
-								{#each globalState.getExportState.skipRanges ?? [] as range (range)}
-									<div
-										class="skip-range-overlay"
-										style="left: {position(range.startTime)}px;
-								width: {timeToPixels(Math.max(0, range.endTime - range.startTime), timelineState().zoom)}px;"
-									></div>
-									<div
-										class="skip-range-border skip-start"
-										style="left: {position(range.startTime)}px;"
-									></div>
-									<div
-										class="skip-range-border skip-end"
-										style="left: {position(range.endTime)}px;"
-									></div>
-								{/each}
-							{/if}
 						</div>
 					</div>
 				{/each}
@@ -1887,87 +1845,5 @@
 		background: var(--timeline-cursor);
 		z-index: 12;
 		pointer-events: none;
-	}
-
-	/* Export Range Visualization */
-	.export-range-overlay {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		background: rgba(34, 197, 94, 0.3);
-		border: 1px solid rgba(34, 197, 94, 0.4);
-		border-radius: 4px;
-		z-index: 0;
-		pointer-events: none;
-	}
-
-	.export-range-border {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		width: 3px;
-		background: #22c55e;
-		z-index: 0;
-		pointer-events: none;
-		box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
-	}
-
-	.export-range-border.export-start {
-		border-radius: 3px 0 0 3px;
-	}
-
-	.export-range-border.export-end {
-		border-radius: 0 3px 3px 0;
-		margin-left: -3px;
-	}
-
-	.export-range-border::after {
-		content: '';
-		position: absolute;
-		top: -6px;
-		left: -3px;
-		width: 9px;
-		height: 12px;
-		background: #22c55e;
-		clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
-		box-shadow: 0 2px 6px rgba(34, 197, 94, 0.4);
-	}
-
-	.skip-range-overlay {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		background: rgba(168, 85, 247, 0.28);
-		border: 1px solid rgba(168, 85, 247, 0.55);
-		border-radius: 4px;
-		z-index: 1;
-		pointer-events: none;
-	}
-
-	.skip-range-border {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		width: 3px;
-		background: #a855f7;
-		z-index: 1;
-		pointer-events: none;
-		box-shadow: 0 0 8px rgba(168, 85, 247, 0.65);
-	}
-
-	.skip-range-border.skip-end {
-		margin-left: -3px;
-	}
-
-	.skip-range-border::after {
-		content: '';
-		position: absolute;
-		top: -6px;
-		left: -3px;
-		width: 9px;
-		height: 12px;
-		background: #a855f7;
-		clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
-		box-shadow: 0 2px 6px rgba(168, 85, 247, 0.5);
 	}
 </style>

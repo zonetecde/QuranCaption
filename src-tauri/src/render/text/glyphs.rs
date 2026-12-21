@@ -254,8 +254,9 @@ impl Cache {
         word: &Shaped,
         size: f32,
         stroke: f32,
+        density: f32,
     ) -> Result<Vec<Tile>, String> {
-        let k = (id, size.to_bits(), stroke.to_bits());
+        let k = (id, size.to_bits(), stroke.to_bits(), density.to_bits());
         if let Some(v) = self.masks.get(&k) {
             return Ok(v.clone());
         }
@@ -277,11 +278,18 @@ impl Cache {
                 bounds[3] = bounds[3].max(b.bottom() * size);
             }
             let bold = if word.synthetic { size * 0.025 } else { 0. };
-            let pad = (stroke + bold).ceil() + 2.;
+            // Arrondir dans le repère du projet pour garder la même géométrie pendant un zoom.
+            let pad = (stroke + bold).ceil();
             let left = bounds[0].floor() - pad;
             let top = bounds[1].floor() - pad;
-            let width = (bounds[2].ceil() - left + pad) as u32;
-            let height = (bounds[3].ceil() - top + pad) as u32;
+            let width = bounds[2].ceil() - left + pad;
+            let height = bounds[3].ceil() - top + pad;
+            // Limiter chaque masque à l'atlas en gardant deux pixels de garde par côté.
+            let scale = density.min(((SIDE as f32 - 4.) / width.max(height)).floor().max(1.));
+            let (stroke, bold) = (stroke * scale, bold * scale);
+            let (left, top) = (left * scale - 2., top * scale - 2.);
+            let width = (width * scale).ceil() as u32 + 4;
+            let height = (height * scale).ceil() as u32 + 4;
             if width > SIDE || height > SIDE {
                 return Err(format!("mask {width}x{height}"));
             }
@@ -290,7 +298,7 @@ impl Cache {
                 blend_mode: BlendMode::Plus,
                 ..Default::default()
             };
-            let tr = Transform::from_row(size, 0., 0., size, -left, -top);
+            let tr = Transform::from_row(size * scale, 0., 0., size * scale, -left, -top);
             for (path, _) in paths {
                 let path = path.clone().transform(tr).ok_or("glyph")?;
                 for (w, red, green) in [(stroke * 2. + bold, 0, 255), (bold, 255, 0)] {
@@ -321,7 +329,8 @@ impl Cache {
             }
             tiles.push(Tile {
                 area: self.store_pixels(gpu, width, height, mask.data())?,
-                origin: [left, top + (word.baseline * size).round()],
+                mask_scale: scale,
+                origin: [left / scale, top / scale + (word.baseline * size).round()],
                 color: ink,
             });
             first = end;

@@ -8,7 +8,10 @@ import {
 	wordTimeMs
 } from '$lib/core/time';
 import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-import { formatTranscriptReferencesForExport } from '$lib/services/speech/TranscriptReferenceService';
+import {
+	validateTranscriptQuranReferences,
+	formatTranscriptReferencesForExport
+} from '$lib/services/speech/TranscriptReferenceService';
 import {
 	getTranscriptReferenceRenderParts,
 	translatedParts
@@ -32,6 +35,16 @@ export async function generateSubtitles(source: Project, options: SubtitleExport
 	const { videoStyle, timeline, projectTranslation } = project.content;
 	const clips = timeline.getSubtitleTrack().clips;
 	const es = { ...options };
+	if (project.kind === 'speech') {
+		let references = false;
+		for (const clip of clips)
+			if (clip instanceof SpeechClip && clip.parts.some((p) => p.type === 'quran')) {
+				references = true;
+				const issue = await validateTranscriptQuranReferences(clip.parts);
+				if (issue) throw new Error(issue);
+			}
+		if (!references) es.arabicTextFormat = 'Plain';
+	}
 	const projectTargets = new Set([
 		'arabic',
 		...projectTranslation.addedTranslationEditions.map((edition) => edition.name)
@@ -156,7 +169,7 @@ export async function generateSubtitles(source: Project, options: SubtitleExport
 
 	const fileContent = SubtitleFileContentGenerator.generateSubtitleFile(subtitles, settings.format);
 
-	return { fileContent, settings, count: subtitles.length };
+	return { fileContent, settings, count: subtitles.length, subtitles };
 }
 
 /**

@@ -7,9 +7,10 @@ import {
 } from '$lib/core/time';
 import IndopakQuranProvider from '$lib/services/quran/IndopakQuranProvider';
 import {
-	excludeTimeRanges,
-	getSubtitleImageCaptureTimings,
-	getRecitationRangesForExport
+	retainedRanges,
+	promotionDuration,
+	outputDimensions,
+	getSubtitleImageCaptureTimings
 } from './exportRanges';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import SpeakersManager from '$lib/classes/project/Speaker';
@@ -114,29 +115,12 @@ export async function prepareRender(
 	const fps = exportData.fps || 30;
 	const media = nativeMedia(project, fps);
 	const exportStart = normalizeTimeMs(exportData.videoStartTime || 0);
-	const exportEnd =
-		exportData.videoEndTime > exportStart
-			? normalizeTimeMs(exportData.videoEndTime)
-			: timelineSecondsToMs(media.duration);
-	const recitationRanges = state.exportOnlyRecitation
-		? getRecitationRangesForExport(
-				subtitles.clips,
-				exportStart,
-				exportEnd,
-				state.recitationMinimumSilenceMs ?? 3000,
-				state.recitationCutMarginMs ?? 350
-			)
-		: [{ start: exportStart, end: exportEnd }];
-	if (recitationRanges.length === 0) {
-		throw new Error(get(LL).export.noRecitationInExportRange());
-	}
-	const exportRanges = excludeTimeRanges(
-		recitationRanges,
-		(state.skipRanges ?? []).map((range) => ({
-			start: range.startTime,
-			end: range.endTime
-		}))
-	);
+	const exportEnd = normalizeTimeMs(exportData.videoEndTime || timelineSecondsToMs(media.duration));
+	const imageJob = exportData.exportKind === ExportKind.Image;
+	const exportRanges =
+		imageJob && exportEnd > exportStart
+			? [{ start: exportStart, end: exportEnd }]
+			: retainedRanges(project, exportStart, exportEnd);
 	if (exportRanges.length === 0) {
 		const exportCopy = get(LL).export;
 		throw new Error(exportCopy.noContentAfterSkips());
@@ -145,8 +129,18 @@ export async function prepareRender(
 	const preferences = exportData.preferences;
 	const captions = nativeCaptions(project, fps, undefined, {
 		startTime: exportStart,
-		endTime: exportEnd
+		endTime: imageJob ? timelineSecondsToMs(media.duration) : exportEnd
 	});
+	// À la dernière milliseconde, le fondu de sortie masquerait le sous-titre du PNG.
+	if (imageJob) {
+		for (const caption of captions) {
+			for (const row of caption.rows) {
+				if (!row.subtitle) continue;
+				delete row.styles['animation-0'];
+				delete row.styles['animation-1'];
+			}
+		}
+	}
 	const images =
 		exportData.exportKind === ExportKind.Image
 			? getSubtitleImageCaptureTimings(
@@ -162,8 +156,21 @@ export async function prepareRender(
 			: null;
 	if (images && !images.length) throw new Error(get(LL).editor.noSubtitlesInTimeline());
 
+	const { width, height } = outputDimensions(project);
 	const output = {
+		...(!images
+			? {
+					dimensions: [width, height],
+					encoder: state.encoder,
+					bitrate: state.bitrate,
+					preset: state.preset,
+					crf: state.crf,
+					keyframes: state.keyframes,
+					audioKbps: state.audioKbps
+				}
+			: {}),
 		path: destination,
+		...(exportData.androidFolder ? { folder: exportData.androidFolder } : {}),
 		...frameRate(fps),
 		ranges: exportRanges,
 		images,
@@ -176,7 +183,7 @@ export async function prepareRender(
 		profile: preferences?.performanceProfile ?? 'balanced',
 		codec: preferences?.videoCodec ?? 'h264'
 	};
-	if (output.promotion) totalDuration += 3500 - Math.min(400, totalDuration / 2);
+	if (output.promotion) totalDuration += promotionDuration(totalDuration);
 
 	return { media, captions, output, totalDuration };
 }

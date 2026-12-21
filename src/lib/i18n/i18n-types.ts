@@ -10075,22 +10075,22 @@ type RootTranslation = {
 		 */
 		startExportDescription: string;
 		/**
-		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​l​o​w​-​c​o​n​f​i​d​e​n​c​e​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​.
+		 * {​c​o​u​n​t​}​ ​l​o​w​-​c​o​n​f​i​d​e​n​c​e​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}
 		 * @param {number} count
 		 */
 		exportLowConfidenceReviewWarning: RequiredParams<'count'>;
 		/**
-		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​w​i​t​h​ ​m​i​s​s​i​n​g​ ​w​o​r​d​s​.
+		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​w​i​t​h​ ​m​i​s​s​i​n​g​ ​w​o​r​d​s
 		 * @param {number} count
 		 */
 		exportMissingWordsReviewWarning: RequiredParams<'count'>;
 		/**
-		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​{​{​t​r​a​n​s​l​a​t​i​o​n​ ​t​h​a​t​ ​n​e​e​d​s​|​t​r​a​n​s​l​a​t​i​o​n​s​ ​t​h​a​t​ ​n​e​e​d​}​}​ ​r​e​v​i​e​w​.
+		 * {​c​o​u​n​t​}​ ​{​{​t​r​a​n​s​l​a​t​i​o​n​|​t​r​a​n​s​l​a​t​i​o​n​s​}​}​ ​t​o​ ​r​e​v​i​e​w
 		 * @param {number} count
 		 */
 		exportTranslationReviewWarning: RequiredParams<'count'>;
 		/**
-		 * I​ ​u​n​d​e​r​s​t​a​n​d​ ​t​h​a​t​ ​m​y​ ​v​i​d​e​o​ ​m​a​y​ ​c​o​n​t​a​i​n​ ​e​r​r​o​r​s​ ​i​f​ ​I​ ​d​o​ ​n​o​t​ ​r​e​v​i​e​w​ ​t​h​e​s​e​ ​i​s​s​u​e​s​.
+		 * E​x​p​o​r​t​ ​a​n​y​w​a​y​ ​w​i​t​h​o​u​t​ ​r​e​v​i​e​w​i​n​g
 		 */
 		exportReviewAcknowledgement: string;
 		/**
@@ -10146,7 +10146,7 @@ type RootTranslation = {
 		 */
 		addRandomBackground: string;
 		/**
-		 * O​n​l​y​ ​w​o​r​k​s​ ​w​h​e​n​ ​t​h​e​ ​v​i​d​e​o​ ​t​r​a​c​k​ ​i​s​ ​e​m​p​t​y​.​ ​A​ ​r​a​n​d​o​m​ ​i​m​a​g​e​ ​o​r​ ​v​i​d​e​o​ ​w​i​l​l​ ​b​e​ ​u​s​e​d​ ​f​o​r​ ​t​h​e​ ​e​x​p​o​r​t​.
+		 * R​e​p​l​a​c​e​ ​a​l​l​ ​v​i​d​e​o​ ​t​r​a​c​k​s​ ​f​o​r​ ​t​h​i​s​ ​e​x​p​o​r​t​ ​o​n​l​y​ ​w​i​t​h​ ​a​ ​r​a​n​d​o​m​ ​s​t​i​l​l​ ​i​m​a​g​e​ ​o​r​ ​l​o​o​p​i​n​g​ ​v​i​d​e​o​ ​f​r​o​m​ ​t​h​e​ ​f​o​l​d​e​r​.
 		 */
 		addRandomBackgroundDescription: string;
 		/**
@@ -10170,7 +10170,7 @@ type RootTranslation = {
 		 */
 		transparentExportFormat: string;
 		/**
-		 * M​O​V​ ​(​Q​T​R​L​E​ ​a​l​p​h​a​)​ ​—​ ​R​e​c​o​m​m​e​n​d​e​d
+		 * M​O​V​ ​(​P​r​o​R​e​s​ ​4​4​4​4​ ​a​l​p​h​a​)​ ​—​ ​R​e​c​o​m​m​e​n​d​e​d
 		 */
 		movQtrleRecommended: string;
 		/**
@@ -10178,7 +10178,7 @@ type RootTranslation = {
 		 */
 		webmVp9: string;
 		/**
-		 * M​O​V​ ​(​Q​T​R​L​E​ ​a​l​p​h​a​)​ ​i​m​p​r​o​v​e​s​ ​c​o​m​p​a​t​i​b​i​l​i​t​y​ ​w​i​t​h​ ​e​d​i​t​i​n​g​ ​t​o​o​l​s​.
+		 * M​O​V​ ​(​P​r​o​R​e​s​ ​4​4​4​4​ ​a​l​p​h​a​)​ ​i​m​p​r​o​v​e​s​ ​c​o​m​p​a​t​i​b​i​l​i​t​y​ ​w​i​t​h​ ​e​d​i​t​i​n​g​ ​t​o​o​l​s​.
 		 */
 		movQtrleCompatibility: string;
 		/**
@@ -10225,6 +10225,176 @@ type RootTranslation = {
 		 * A​n​ ​e​x​p​o​r​t​e​d​ ​v​i​d​e​o​ ​w​i​t​h​ ​t​h​e​ ​s​a​m​e​ ​n​a​m​e​ ​a​l​r​e​a​d​y​ ​e​x​i​s​t​s​.​ ​I​t​ ​w​i​l​l​ ​b​e​ ​o​v​e​r​w​r​i​t​t​e​n​.​ ​C​o​n​t​i​n​u​e​?
 		 */
 		overwriteExistingVideo: string;
+		desk: {
+			/**
+			 * B​a​c​k​ ​t​o​ ​e​d​i​t​o​r
+			 */
+			back: string;
+			/**
+			 * T​h​u​m​b​n​a​i​l
+			 */
+			thumbnail: string;
+			/**
+			 * R​a​n​g​e
+			 */
+			range: string;
+			/**
+			 * O​u​t​p​u​t
+			 */
+			output: string;
+			/**
+			 * O​u​t​p​u​t​ ​s​e​t​t​i​n​g​s
+			 */
+			settings: string;
+			/**
+			 * E​x​p​o​r​t​ ​p​r​e​v​i​e​w
+			 */
+			preview: string;
+			/**
+			 * P​l​a​y​ ​s​e​l​e​c​t​i​o​n
+			 */
+			play: string;
+			/**
+			 * E​x​p​o​r​t​ ​t​i​m​e​l​i​n​e
+			 */
+			timeline: string;
+			/**
+			 * R​e​s​e​t
+			 */
+			reset: string;
+			/**
+			 * S​k​i​p​ ​r​a​n​g​e​s
+			 */
+			skip: string;
+			/**
+			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​c​a​r​d
+			 */
+			card: string;
+			/**
+			 * P​r​e​v​i​e​w​ ​c​a​r​d
+			 */
+			promo: string;
+			/**
+			 * S​e​l​e​c​t​i​o​n
+			 */
+			selection: string;
+			/**
+			 * M​a​r​k​e​d
+			 */
+			marked: string;
+			/**
+			 * R​e​m​o​v​e​d
+			 */
+			removed: string;
+			/**
+			 * S​a​v​e​ ​t​o
+			 */
+			save: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​f​o​l​d​e​r​…
+			 */
+			folder: string;
+			/**
+			 * R​e​s​o​l​u​t​i​o​n
+			 */
+			resolution: string;
+			/**
+			 * P​r​o​j​e​c​t​ ​r​e​s​o​l​u​t​i​o​n
+			 */
+			projectResolution: string;
+			/**
+			 * P​r​o​j​e​c​t​ ​r​a​t​i​o
+			 */
+			ratio: string;
+			/**
+			 * F​r​a​m​e​ ​r​a​t​e
+			 */
+			fps: string;
+			/**
+			 * E​n​c​o​d​e​r
+			 */
+			encoder: string;
+			/**
+			 * S​o​f​t​w​a​r​e
+			 */
+			software: string;
+			/**
+			 * T​a​r​g​e​t​ ​b​i​t​r​a​t​e​ ​(​M​b​p​s​)
+			 */
+			rate: string;
+			/**
+			 * S​p​e​e​d
+			 */
+			speed: string;
+			/**
+			 * K​e​y​f​r​a​m​e​s​ ​(​s​)
+			 */
+			keyframes: string;
+			/**
+			 * M​i​s​c​e​l​l​a​n​e​o​u​s
+			 */
+			misc: string;
+			/**
+			 * E​x​p​o​r​t​ ​s​u​m​m​a​r​y
+			 */
+			summary: string;
+			/**
+			 * F​i​l​e​s
+			 */
+			files: string;
+			/**
+			 * O​u​t​p​u​t​ ​d​u​r​a​t​i​o​n
+			 */
+			duration: string;
+			/**
+			 * t​r​a​n​s​l​a​t​i​o​n​s​ ​t​o​ ​r​e​v​i​e​w
+			 */
+			review: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​v​a​l​i​d​ ​r​a​n​g​e
+			 */
+			empty: string;
+			/**
+			 * N​o​ ​r​a​n​d​o​m​ ​b​a​c​k​g​r​o​u​n​d​ ​f​o​l​d​e​r​ ​s​e​l​e​c​t​e​d​.​ ​K​e​e​p​i​n​g​ ​t​h​e​ ​v​i​d​e​o​s​ ​i​n​ ​y​o​u​r​ ​t​i​m​e​l​i​n​e​.
+			 */
+			noFolder: string;
+			/**
+			 * N​o​ ​r​e​a​d​a​b​l​e​ ​b​a​c​k​g​r​o​u​n​d​ ​i​n​ ​t​h​i​s​ ​f​o​l​d​e​r
+			 */
+			pool: string;
+			/**
+			 * S​R​T​ ​a​n​d​ ​V​T​T​ ​d​o​ ​n​o​t​ ​e​m​b​e​d​ ​p​a​g​e​ ​f​o​n​t​s​.​ ​I​n​s​t​a​l​l​ ​t​h​e​m​ ​i​n​ ​y​o​u​r​ ​p​l​a​y​e​r​.
+			 */
+			qpc: string;
+			/**
+			 * T​r​a​n​s​c​r​i​p​t​i​o​n
+			 */
+			source: string;
+			/**
+			 * S​p​e​e​c​h​ ​s​e​g​m​e​n​t​s​,​ ​p​o​r​t​i​o​n​s​,​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​n​d​ ​t​i​m​i​n​g​s
+			 */
+			data: string;
+			/**
+			 * C​h​e​c​k​ ​m​e​d​i​a​,​ ​f​i​l​e​ ​n​a​m​e​s​ ​a​n​d​ ​l​i​n​k​s​ ​b​e​f​o​r​e​ ​s​h​a​r​i​n​g​.
+			 */
+			share: string;
+			/**
+			 * I​n​s​e​r​t​ ​f​i​e​l​d
+			 */
+			insert: string;
+			/**
+			 * I​n​c​l​u​d​e​d
+			 */
+			included: string;
+			/**
+			 * S​t​a​r​t
+			 */
+			start: string;
+			/**
+			 * E​n​d
+			 */
+			end: string;
+		};
 		/**
 		 * E​x​p​o​r​t​ ​t​y​p​e
 		 */
@@ -10274,7 +10444,7 @@ type RootTranslation = {
 		 */
 		exportImages: string;
 		/**
-		 * E​x​p​o​r​t​ ​o​n​e​ ​P​N​G​ ​p​e​r​ ​s​u​b​t​i​t​l​e​ ​i​n​t​e​r​s​e​c​t​i​n​g​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​r​a​n​g​e​,​ ​a​t​ ​i​t​s​ ​e​n​d​ ​m​i​n​u​s​ ​1​ ​m​s​,​ ​w​i​t​h​ ​m​a​x​i​m​u​m​ ​s​t​y​l​e​ ​o​p​a​c​i​t​y​ ​a​n​d​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​.​ ​E​a​c​h​ ​e​x​p​o​r​t​ ​c​r​e​a​t​e​s​ ​a​ ​s​e​p​a​r​a​t​e​ ​n​u​m​b​e​r​e​d​ ​i​m​a​g​e​ ​f​o​l​d​e​r​.
+		 * E​a​c​h​ ​s​e​l​e​c​t​e​d​ ​s​u​b​t​i​t​l​e​ ​i​s​ ​s​a​v​e​d​ ​a​s​ ​a​ ​s​e​p​a​r​a​t​e​ ​P​N​G​ ​w​i​t​h​ ​i​t​s​ ​b​a​c​k​g​r​o​u​n​d​.​ ​A​ ​v​e​r​s​e​ ​s​p​l​i​t​ ​a​c​r​o​s​s​ ​s​e​v​e​r​a​l​ ​s​u​b​t​i​t​l​e​s​ ​p​r​o​d​u​c​e​s​ ​o​n​e​ ​i​m​a​g​e​ ​p​e​r​ ​s​u​b​t​i​t​l​e​.
 		 */
 		imageExportDescription: string;
 		/**
@@ -10282,7 +10452,11 @@ type RootTranslation = {
 		 */
 		generateThumbnail: string;
 		/**
-		 * T​h​e​ ​b​u​t​t​o​n​ ​b​e​l​o​w​ ​o​p​e​n​s​ ​Q​u​r​a​n​ ​T​h​u​m​b​n​a​i​l​s​,​ ​a​ ​w​e​b​s​i​t​e​ ​b​y​ ​@​s​a​d​a​a​l​a​y​a​t​ ​o​n​ ​D​i​s​c​o​r​d​ ​f​o​r​ ​q​u​i​c​k​l​y​ ​c​r​e​a​t​i​n​g​ ​t​h​u​m​b​n​a​i​l​s​.​ ​Y​o​u​r​ ​p​r​o​j​e​c​t​ ​d​e​t​a​i​l​s​ ​w​i​l​l​ ​b​e​ ​f​i​l​l​e​d​ ​i​n​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+		 * B​l​a​n​k​ ​c​a​n​v​a​s
+		 */
+		blankCanvas: string;
+		/**
+		 * Q​u​r​a​n​ ​T​h​u​m​b​n​a​i​l​s​ ​o​p​e​n​s​ ​i​n​ ​y​o​u​r​ ​b​r​o​w​s​e​r​ ​w​i​t​h​ ​y​o​u​r​ ​t​e​m​p​l​a​t​e​ ​a​n​d​ ​p​r​o​j​e​c​t​ ​d​e​t​a​i​l​s​ ​p​r​e​f​i​l​l​e​d​.​ ​C​r​e​a​t​e​d​ ​b​y​ ​@​s​a​d​a​a​l​a​y​a​t​ ​o​n​ ​D​i​s​c​o​r​d​.
 		 */
 		thumbnailDescription: string;
 		/**
@@ -15733,7 +15907,7 @@ type RootTranslation = {
 		 */
 		openExportFolder: string;
 		/**
-		 * U​n​a​b​l​e​ ​t​o​ ​o​p​e​n​ ​t​h​e​ ​e​x​p​o​r​t​ ​c​a​c​h​e​ ​f​o​l​d​e​r
+		 * U​n​a​b​l​e​ ​t​o​ ​o​p​e​n​ ​t​h​e​ ​e​x​p​o​r​t​ ​f​o​l​d​e​r
 		 */
 		failedToOpenExportFolder: string;
 		/**
@@ -26030,19 +26204,19 @@ export type TranslationFunctions = {
 		 */
 		startExportDescription: () => LocalizedString;
 		/**
-		 * Warning: your project contains {count} low-confidence {{subtitle|subtitles}}.
+		 * {count} low-confidence {{subtitle|subtitles}}
 		 */
 		exportLowConfidenceReviewWarning: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Warning: your project contains {count} {{subtitle|subtitles}} with missing words.
+		 * {count} {{subtitle|subtitles}} with missing words
 		 */
 		exportMissingWordsReviewWarning: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Warning: your project contains {count} {{translation that needs|translations that need}} review.
+		 * {count} {{translation|translations}} to review
 		 */
 		exportTranslationReviewWarning: (arg: { count: number }) => LocalizedString;
 		/**
-		 * I understand that my video may contain errors if I do not review these issues.
+		 * Export anyway without reviewing
 		 */
 		exportReviewAcknowledgement: () => LocalizedString;
 		/**
@@ -26098,7 +26272,7 @@ export type TranslationFunctions = {
 		 */
 		addRandomBackground: () => LocalizedString;
 		/**
-		 * Only works when the video track is empty. A random image or video will be used for the export.
+		 * Replace all video tracks for this export only with a random still image or looping video from the folder.
 		 */
 		addRandomBackgroundDescription: () => LocalizedString;
 		/**
@@ -26122,7 +26296,7 @@ export type TranslationFunctions = {
 		 */
 		transparentExportFormat: () => LocalizedString;
 		/**
-		 * MOV (QTRLE alpha) — Recommended
+		 * MOV (ProRes 4444 alpha) — Recommended
 		 */
 		movQtrleRecommended: () => LocalizedString;
 		/**
@@ -26130,7 +26304,7 @@ export type TranslationFunctions = {
 		 */
 		webmVp9: () => LocalizedString;
 		/**
-		 * MOV (QTRLE alpha) improves compatibility with editing tools.
+		 * MOV (ProRes 4444 alpha) improves compatibility with editing tools.
 		 */
 		movQtrleCompatibility: () => LocalizedString;
 		/**
@@ -26177,6 +26351,176 @@ export type TranslationFunctions = {
 		 * An exported video with the same name already exists. It will be overwritten. Continue?
 		 */
 		overwriteExistingVideo: () => LocalizedString;
+		desk: {
+			/**
+			 * Back to editor
+			 */
+			back: () => LocalizedString;
+			/**
+			 * Thumbnail
+			 */
+			thumbnail: () => LocalizedString;
+			/**
+			 * Range
+			 */
+			range: () => LocalizedString;
+			/**
+			 * Output
+			 */
+			output: () => LocalizedString;
+			/**
+			 * Output settings
+			 */
+			settings: () => LocalizedString;
+			/**
+			 * Export preview
+			 */
+			preview: () => LocalizedString;
+			/**
+			 * Play selection
+			 */
+			play: () => LocalizedString;
+			/**
+			 * Export timeline
+			 */
+			timeline: () => LocalizedString;
+			/**
+			 * Reset
+			 */
+			reset: () => LocalizedString;
+			/**
+			 * Skip ranges
+			 */
+			skip: () => LocalizedString;
+			/**
+			 * Quran Caption card
+			 */
+			card: () => LocalizedString;
+			/**
+			 * Preview card
+			 */
+			promo: () => LocalizedString;
+			/**
+			 * Selection
+			 */
+			selection: () => LocalizedString;
+			/**
+			 * Marked
+			 */
+			marked: () => LocalizedString;
+			/**
+			 * Removed
+			 */
+			removed: () => LocalizedString;
+			/**
+			 * Save to
+			 */
+			save: () => LocalizedString;
+			/**
+			 * Choose another folder…
+			 */
+			folder: () => LocalizedString;
+			/**
+			 * Resolution
+			 */
+			resolution: () => LocalizedString;
+			/**
+			 * Project resolution
+			 */
+			projectResolution: () => LocalizedString;
+			/**
+			 * Project ratio
+			 */
+			ratio: () => LocalizedString;
+			/**
+			 * Frame rate
+			 */
+			fps: () => LocalizedString;
+			/**
+			 * Encoder
+			 */
+			encoder: () => LocalizedString;
+			/**
+			 * Software
+			 */
+			software: () => LocalizedString;
+			/**
+			 * Target bitrate (Mbps)
+			 */
+			rate: () => LocalizedString;
+			/**
+			 * Speed
+			 */
+			speed: () => LocalizedString;
+			/**
+			 * Keyframes (s)
+			 */
+			keyframes: () => LocalizedString;
+			/**
+			 * Miscellaneous
+			 */
+			misc: () => LocalizedString;
+			/**
+			 * Export summary
+			 */
+			summary: () => LocalizedString;
+			/**
+			 * Files
+			 */
+			files: () => LocalizedString;
+			/**
+			 * Output duration
+			 */
+			duration: () => LocalizedString;
+			/**
+			 * translations to review
+			 */
+			review: () => LocalizedString;
+			/**
+			 * Select a valid range
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * No random background folder selected. Keeping the videos in your timeline.
+			 */
+			noFolder: () => LocalizedString;
+			/**
+			 * No readable background in this folder
+			 */
+			pool: () => LocalizedString;
+			/**
+			 * SRT and VTT do not embed page fonts. Install them in your player.
+			 */
+			qpc: () => LocalizedString;
+			/**
+			 * Transcription
+			 */
+			source: () => LocalizedString;
+			/**
+			 * Speech segments, portions, translations and timings
+			 */
+			data: () => LocalizedString;
+			/**
+			 * Check media, file names and links before sharing.
+			 */
+			share: () => LocalizedString;
+			/**
+			 * Insert field
+			 */
+			insert: () => LocalizedString;
+			/**
+			 * Included
+			 */
+			included: () => LocalizedString;
+			/**
+			 * Start
+			 */
+			start: () => LocalizedString;
+			/**
+			 * End
+			 */
+			end: () => LocalizedString;
+		};
 		/**
 		 * Export type
 		 */
@@ -26226,7 +26570,7 @@ export type TranslationFunctions = {
 		 */
 		exportImages: () => LocalizedString;
 		/**
-		 * Export one PNG per subtitle intersecting the selected range, at its end minus 1 ms, with maximum style opacity and the background. Each export creates a separate numbered image folder.
+		 * Each selected subtitle is saved as a separate PNG with its background. A verse split across several subtitles produces one image per subtitle.
 		 */
 		imageExportDescription: () => LocalizedString;
 		/**
@@ -26234,7 +26578,11 @@ export type TranslationFunctions = {
 		 */
 		generateThumbnail: () => LocalizedString;
 		/**
-		 * The button below opens Quran Thumbnails, a website by @sadaalayat on Discord for quickly creating thumbnails. Your project details will be filled in automatically.
+		 * Blank canvas
+		 */
+		blankCanvas: () => LocalizedString;
+		/**
+		 * Quran Thumbnails opens in your browser with your template and project details prefilled. Created by @sadaalayat on Discord.
 		 */
 		thumbnailDescription: () => LocalizedString;
 		/**
@@ -31564,7 +31912,7 @@ export type TranslationFunctions = {
 		 */
 		openExportFolder: () => LocalizedString;
 		/**
-		 * Unable to open the export cache folder
+		 * Unable to open the export folder
 		 */
 		failedToOpenExportFolder: () => LocalizedString;
 		/**

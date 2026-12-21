@@ -148,13 +148,13 @@ impl<R: Runtime> AndroidMedia<R> {
     }
 
     /// Publie un fichier local dans Download sous le nom de destination proposé.
-    pub fn publish_file(&self, source_path: String, destination_uri: String) -> Result<String> {
+    pub fn publish_file(&self, source_path: String, destination_uri: String,folder:Option<String>) -> Result<String> {
         self.0
             .run_mobile_plugin::<PublishFileResponse>(
                 "publishFile",
                 PublishFileRequest {
                     source_path,
-                    destination_uri,
+                    destination_uri,folder,
                 },
             )
             .map(|response| response.uri)
@@ -169,12 +169,12 @@ impl<R: Runtime> AndroidMedia<R> {
     pub fn save_text_file_to_downloads(
         &self,
         file_name: String,
-        content: String,
+        content: String,folder:Option<String>,
     ) -> Result<String> {
         self.0
             .run_mobile_plugin::<SaveDownloadFileResponse>(
                 "saveTextFileToDownloads",
-                SaveDownloadFileRequest { file_name, content },
+                SaveDownloadFileRequest { file_name, content,folder },
             )
             .map(|response| response.uri)
             .map_err(Into::into)
@@ -216,6 +216,12 @@ impl<R: Runtime> AndroidMedia<R> {
             .run_mobile_plugin::<PickBackgroundFolderResponse>("pickBackgroundFolder", ())
             .map(|response| response.path)
             .map_err(Into::into)
+    }
+
+    /// Ouvre le sélecteur SAF pour une destination accessible en écriture.
+    pub fn pick_export_folder(&self) -> Result<String> {
+        self.0.run_mobile_plugin::<PickBackgroundFolderResponse>("pickExportFolder", ())
+            .map(|response| response.path).map_err(Into::into)
     }
 
     /// Active ou désactive le maintien de l'écran pendant un export.

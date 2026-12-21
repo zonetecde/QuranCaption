@@ -647,6 +647,7 @@ impl Gpu {
                 card,
                 geometry.as_deref_mut(),
                 text::Upload {
+                    viewport_width: view.rect[2],
                     queue: &self.queue,
                     texture: &self.text.mask,
                 },
@@ -839,6 +840,7 @@ fn preview_geometry_matches_export() {
     let mut export = text::Cache::default();
     let mut geometry = text::FrameGeometry::default();
     let upload = || text::Upload {
+        viewport_width: 320.,
         queue: &gpu.queue,
         texture: &gpu.text.mask,
     };
@@ -901,6 +903,10 @@ fn preview_geometry_matches_export() {
             let layer = &serde_json::to_value(&geometry).unwrap()["layers"][2];
             assert_eq!(layer["frame"], layer["background"]);
             assert_eq!(layer["opacity"], if t == 110. { 1. } else { 0.5 });
+            if t == 110. {
+                // Les glyphes agrandis doivent être rastérisés au-delà de leur taille logique.
+                assert!(visible.2.iter().any(|q| q[4][0] == 1. && q[4][2] >= 2.));
+            }
             if fit {
                 assert_eq!(layer["frame"], json!([-152., -25., 304., 50.]));
                 assert!(layer["fittedFontSize"].as_f64().unwrap() < 50.);
@@ -1205,6 +1211,7 @@ fn animation_projection_cost() {
     )
     .unwrap();
     let upload = || text::Upload {
+        viewport_width: 320.,
         queue: &gpu.queue,
         texture: &gpu.text.mask,
     };

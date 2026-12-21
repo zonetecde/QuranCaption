@@ -7,7 +7,10 @@
 	import AiAccessTabs from '../../ai/AiAccessTabs.svelte';
 	import ManualAiWorkflow from '../../ai/ManualAiWorkflow.svelte';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
-	import { generateMeaningExportRanges } from '$lib/services/export/SpeechMeaningExportService';
+	import {
+		generateMeaningExportRanges,
+		meaningSource
+	} from '$lib/services/export/SpeechMeaningExportService';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import TranslationsEditorModalShell from '$lib/components/projectEditor/tabs/translationsEditor/modal/shared/TranslationsEditorModalShell.svelte';
 
@@ -83,6 +86,8 @@
 			result.assertCurrent();
 			getProjectSession(project).history.track('apply meaning export ranges', () => {
 				project.projectEditorState.export.exportRangeMode = 'meaning';
+				project.projectEditorState.export.meaningSource = meaningSource(project);
+				project.projectEditorState.export.selectedMeaningRangeIds = [];
 				project.projectEditorState.export.meaningRanges = result!.ranges.map((range) => ({
 					...range,
 					durationMs: range.endTime - range.startTime,

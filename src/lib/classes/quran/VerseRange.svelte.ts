@@ -1,6 +1,10 @@
 import { SerializableBase } from '../serialization/SerializableBase';
 import { Quran } from './Quran';
+import type { ExportState } from '../project/ProjectEditorState.svelte';
 import type { SubtitleClip } from '../timeline/clips/Clip.svelte';
+
+export type VideoVerseSelection = Pick<ExportState, 'videoStartTime' | 'videoEndTime'> &
+	Partial<Pick<ExportState, 'exportRangeMode' | 'skipRanges'>>;
 
 type VersePart = {
 	surah: number;
@@ -63,16 +67,44 @@ export class VerseRange extends SerializableBase {
 		return new VerseRange(parts);
 	}
 
+	/**
+	 * Regroupe uniquement les numéros consécutifs retenus pour le nom et le suivi de la vidéo.
+	 * @param {SubtitleClip[]} clips Sous-titres coraniques du projet.
+	 * @param {VideoVerseSelection} state Sélection vidéo et coupes éventuelles.
+	 * @returns {VerseRange} Plages disjointes sans doublons de sous-titres.
+	 */
+	static forVideo(clips: SubtitleClip[], state: VideoVerseSelection): VerseRange {
+		const skips = (state.exportRangeMode ?? 'time') === 'time' ? state.skipRanges : [];
+		// Sans sélection enregistrée, l'export par lot couvre le projet entier.
+		const end = state.videoEndTime || Infinity;
+		const parts: VersePart[] = [];
+		const retained = clips.filter((clip) => {
+			if (clip.endTime <= state.videoStartTime || clip.startTime >= end) return false;
+			// Une reprise au milieu d'un sous-titre coupé ne réintroduit pas sa fin isolée.
+			const start = Math.max(clip.startTime, state.videoStartTime);
+			return !skips?.some((skip) => skip.startTime <= start && start < skip.endTime);
+		});
+		retained.sort((a, b) => a.surah - b.surah || a.verse - b.verse);
+		for (const { surah, verse } of retained) {
+			const last = parts.at(-1);
+			if (last?.surah === surah && verse <= last.verseEnd + 1) last.verseEnd = verse;
+			else parts.push({ surah, verseStart: verse, verseEnd: verse });
+		}
+		return new VerseRange(parts);
+	}
+
 	public toString(): string {
 		if (this.parts.length === 0) {
 			return 'none';
 		}
 
 		return this.parts
-			.map(
-				(part) =>
-					`Surah ${Quran.getSurahsNames()[part.surah - 1].transliteration}: ${part.verseStart}${part.verseEnd !== part.verseStart ? '-' + part.verseEnd : ''}`
-			)
+			.map((part, i) => {
+				const range =
+					part.verseStart + (part.verseEnd !== part.verseStart ? '-' + part.verseEnd : '');
+				if (this.parts[i - 1]?.surah === part.surah) return range;
+				return `Surah ${Quran.getSurahsNames()[part.surah - 1].transliteration}: ${range}`;
+			})
 			.join(', ');
 	}
 

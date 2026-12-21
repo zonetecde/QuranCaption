@@ -46,9 +46,9 @@ describe('RTL interface regressions', () => {
 	});
 
 	test('keeps the export monitor anchored below its physical title bar button', () => {
-		expect(exportMonitor).toContain('lg:absolute lg:top-12 lg:right-4');
+		expect(exportMonitor).toContain('inset-inline-end: 16px');
 		expect(exportMonitor).not.toContain('lg:end-4');
-		expect(exportMonitor).toContain('max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0');
+		expect(exportMonitor).toContain('inset: auto 0 0');
 	});
 
 	test('keeps the existing word selector ordering from being reversed twice', () => {

@@ -179,9 +179,9 @@ pub fn encoder(
 }
 
 /// Le plugin publie avec un nom disponible dans les téléchargements.
-pub fn publish(path: &std::path::Path, out: &str) -> Result<String, String> {
+pub fn publish(path: &std::path::Path, out: &str, folder: Option<String>) -> Result<String, String> {
     plugin()
-        .publish_file(path.to_string_lossy().into_owned(), out.to_owned())
+        .publish_file(path.to_string_lossy().into_owned(), out.to_owned(), folder)
         .map_err(err)
 }
 

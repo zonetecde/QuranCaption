@@ -54,7 +54,7 @@ export default class SubtitleFileContentGenerator {
 	/**
 	 * Formate le temps en millisecondes au format SRT (HH:MM:SS,mmm)
 	 */
-	private static formatSRTTime(timeMs: number): string {
+	public static formatSRTTime(timeMs: number): string {
 		const totalSeconds = Math.floor(timeMs / 1000);
 		const milliseconds = Math.floor(timeMs % 1000);
 		const hours = Math.floor(totalSeconds / 3600);
@@ -67,7 +67,7 @@ export default class SubtitleFileContentGenerator {
 	/**
 	 * Formate le temps en millisecondes au format VTT (HH:MM:SS.mmm)
 	 */
-	private static formatVTTTime(timeMs: number): string {
+	public static formatVTTTime(timeMs: number): string {
 		const totalSeconds = Math.floor(timeMs / 1000);
 		const milliseconds = Math.floor(timeMs % 1000);
 		const hours = Math.floor(totalSeconds / 3600);

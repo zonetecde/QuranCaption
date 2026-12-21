@@ -12,7 +12,7 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
-	import { clearSelection } from '$lib/editor/selection/selection';
+
 	import {
 		DEFAULT_PROJECT_EDITOR_LAYOUT,
 		DEFAULT_VIDEO_TIMELINE_HEIGHT
@@ -161,6 +161,10 @@
 				onKeyDown: () => ModalManager.settingsModal()
 			});
 	});
+	let previousTab: ProjectEditorTabs = ProjectEditorTabs.VideoEditor;
+	$effect(() => {
+		if (project && tab && tab !== ProjectEditorTabs.Export) previousTab = tab;
+	});
 </script>
 
 <svelte:window
@@ -272,26 +276,30 @@
 				</div>
 			{/if}
 		</button>
-		<button
-			id="export-button"
-			class="w-10 cursor-pointer rounded-full hover:bg-gray-700 relative"
-			type="button"
-			onclick={() => {
-				globalState.uiState.showExportMonitor = !globalState.uiState.showExportMonitor;
-				menu = false;
-			}}
-		>
-			<span class="material-icons pt-2">file_download</span>
-
-			{#if ExportService.currentlyExportingProjects().length > 0}
-				<p
-					class="absolute top-0.5 -right-1 w-4 flex items-center pt-0.5 justify-center text-xs h-4 rounded-full bg-blue-400 outline outline-blue-600 animate-pulse"
-				>
-					{ExportService.currentlyExportingProjects().length}
-				</p>
-			{/if}
-		</button>
 	</div>
+{/snippet}
+{#snippet monitor()}
+	{@const count = ExportService.currentlyExportingProjects().length}
+	{@const label =
+		$LL.exporterMonitor.exportsMonitor() +
+		(count ? ' · ' + $LL.export.inProgressCount({ count }) : '')}
+	<button
+		id="export-button"
+		class="icon-button utility relative"
+		aria-label={label}
+		title={label}
+		aria-expanded={globalState.uiState.showExportMonitor}
+		type="button"
+		onclick={() => {
+			globalState.uiState.showExportMonitor = !globalState.uiState.showExportMonitor;
+			menu = false;
+		}}
+	>
+		<span class="material-icons" aria-hidden="true">file_download</span>
+		{#if count}
+			<span class="activity" aria-hidden="true">{count > 1 ? count : ''}</span>
+		{/if}
+	</button>
 {/snippet}
 <header
 	data-tauri-drag-region
@@ -354,36 +362,42 @@
 		{#if display.compact}
 			<div class="grow h-full" data-tauri-drag-region></div>
 		{/if}
-		<div class="flex shrink-0 items-center gap-0">
-			<button
-				class="icon-button"
-				type="button"
-				aria-label={actionLabel('UNDO')}
-				disabled={!$projectHistoryAvailability.canUndo}
-				title={shortcutTitle(actionLabel('UNDO'), globalState.settings?.shortcuts.EDITOR.UNDO.keys)}
-				onclick={() => ProjectHistoryManager.undo()}
-			>
-				{#if display.compact}
-					<Icon name="Undo2" />
-				{:else}
-					<span class="material-icons text-[20px]!" aria-hidden="true">undo</span>
-				{/if}
-			</button>
-			<button
-				class="icon-button"
-				type="button"
-				aria-label={actionLabel('REDO')}
-				disabled={!$projectHistoryAvailability.canRedo}
-				title={shortcutTitle(actionLabel('REDO'), globalState.settings?.shortcuts.EDITOR.REDO.keys)}
-				onclick={() => ProjectHistoryManager.redo()}
-			>
-				{#if display.compact}
-					<Icon name="Redo2" />
-				{:else}
-					<span class="material-icons text-[20px]!" aria-hidden="true">redo</span>
-				{/if}
-			</button>
-		</div>
+		{#if tab !== ProjectEditorTabs.Export}<div class="flex shrink-0 items-center gap-0">
+				<button
+					class="icon-button"
+					type="button"
+					aria-label={actionLabel('UNDO')}
+					disabled={!$projectHistoryAvailability.canUndo}
+					title={shortcutTitle(
+						actionLabel('UNDO'),
+						globalState.settings?.shortcuts.EDITOR.UNDO.keys
+					)}
+					onclick={() => ProjectHistoryManager.undo()}
+				>
+					{#if display.compact}
+						<Icon name="Undo2" />
+					{:else}
+						<span class="material-icons text-[20px]!" aria-hidden="true">undo</span>
+					{/if}
+				</button>
+				<button
+					class="icon-button"
+					type="button"
+					aria-label={actionLabel('REDO')}
+					disabled={!$projectHistoryAvailability.canRedo}
+					title={shortcutTitle(
+						actionLabel('REDO'),
+						globalState.settings?.shortcuts.EDITOR.REDO.keys
+					)}
+					onclick={() => ProjectHistoryManager.redo()}
+				>
+					{#if display.compact}
+						<Icon name="Redo2" />
+					{:else}
+						<span class="material-icons text-[20px]!" aria-hidden="true">redo</span>
+					{/if}
+				</button>
+			</div>{/if}
 		{#if !display.compact}
 			<div class="grow h-full" data-tauri-drag-region></div>
 			{#key project}<Navigator />{/key}
@@ -430,7 +444,7 @@
 		>
 	{/if}
 	<button
-		class="icon-button"
+		class="icon-button utility"
 		type="button"
 		title={shortcutTitle(
 			actionLabel('SETTINGS'),
@@ -440,11 +454,12 @@
 		aria-haspopup="dialog"
 		aria-expanded={globalState.uiState.isSettingsOpen}
 	>
-		<Icon name="Settings" />
+		<span class="material-icons" aria-hidden="true">settings</span>
 	</button>
 
 	{#if project}
-		<button
+		{@render monitor()}<button
+			id="export-mode"
 			class="export"
 			aria-current={tab === ProjectEditorTabs.Export ? 'page' : undefined}
 			onclick={async () => {
@@ -454,15 +469,21 @@
 				)
 					return;
 				if (!project) return;
-				clearSelection(project);
-				project.projectEditorState.currentTab = ProjectEditorTabs.Export;
+				if (tab === ProjectEditorTabs.Export) project.projectEditorState.currentTab = previousTab;
+				else {
+					previousTab = project.projectEditorState.currentTab;
+					project.projectEditorState.export.selectedChoice = 'video';
+					project.projectEditorState.currentTab = ProjectEditorTabs.Export;
+				}
 			}}
 		>
-			{#if !display.compact}<Icon name="Upload" />{/if}{$LL.status.export()}
-			{#if ExportService.currentlyExportingProjects().length}
-				({ExportService.currentlyExportingProjects().length}){/if}
+			{#if tab === ProjectEditorTabs.Export}<Icon name="ChevronLeft" />{display.compact
+					? $LL.common.back()
+					: $LL.export.desk.back()}{:else}{#if !display.compact}<Icon
+						name="Upload"
+					/>{/if}{$LL.status.export()}{/if}
 		</button>
-	{:else}{@render extras()}{/if}
+	{:else}{@render monitor()}{@render extras()}{/if}
 	{#if capabilities.windowControls && !macShortcuts && !display.compact}
 		<div class="window" dir="ltr">
 			<button onclick={minimizeButtonClick} aria-label={$workspaceMedia.minimize()}
@@ -636,6 +657,32 @@
 		display: grid;
 		place-items: center;
 		width: 30px;
+	}
+	header .icon-button.utility {
+		width: 38px;
+		height: 38px;
+		border-radius: 8px;
+		color: var(--text-primary);
+	}
+	.utility .material-icons {
+		font-size: 23px;
+	}
+	.activity {
+		position: absolute;
+		top: 1px;
+		inset-inline-end: 0;
+		min-width: 14px;
+		padding-inline: 3px;
+		border-radius: 12px;
+		background: var(--accent-primary);
+		color: var(--text-on-accent);
+		font: 700 10px/14px system-ui;
+	}
+	.activity:empty {
+		top: 4px;
+		inset-inline-end: 4px;
+		min-width: 8px;
+		height: 8px;
 	}
 	header .icon-button[aria-pressed='false'] {
 		opacity: 0.5;

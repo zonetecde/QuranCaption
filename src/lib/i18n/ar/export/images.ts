@@ -1,10 +1,11 @@
 export default {
 	exportImages: 'تصدير الصور',
 	imageExportDescription:
-		'تصدير صورة PNG لكل مقطع ترجمة يتداخل مع النطاق المحدد، قبل نهايته بمقدار 1 مللي ثانية، بأقصى عتامة للنمط ومع الخلفية. ينشئ كل تصدير مجلدًا منفصلًا للصور المرقمة.',
+		'يُحفظ كل مقطع محدد كصورة PNG مستقلة مع الخلفية. إذا قُسّمت الآية إلى عدة مقاطع فستُحفظ صورة لكل مقطع.',
 	generateThumbnail: 'إنشاء صورة مصغرة',
+	blankCanvas: 'لوحة فارغة',
 	thumbnailDescription:
-		'يفتح الزر أدناه موقع Quran Thumbnails الذي أنشأه @sadaalayat على Discord لإنشاء الصور المصغرة بسرعة. ستتم تعبئة تفاصيل مشروعك تلقائيًا.',
+		'يفتح موقع Quran Thumbnails في متصفحك مع القالب المختار وتفاصيل مشروعك. أنشأ الموقع @sadaalayat على Discord.',
 	thumbnailSummary: 'تفاصيل الصورة المصغرة',
 	thumbnailTranslationLanguage: 'لغة الترجمة',
 	thumbnailOpen: 'فتح Quran Thumbnails',

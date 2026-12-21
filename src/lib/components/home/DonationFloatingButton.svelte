@@ -194,7 +194,7 @@
 	}
 </script>
 
-{#if isPromptVisible && !globalState.uiState.showReflectionPrompt}
+{#if isPromptVisible && !globalState.uiState.showReflectionPrompt && !globalState.uiState.showExportMonitor}
 	<section
 		class="support-prompt fixed bottom-3 end-3 xl:bottom-5 xl:end-5 z-20 w-[420px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100vh-1.5rem)] overflow-auto rounded-2xl"
 	>

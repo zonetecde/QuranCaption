@@ -167,6 +167,7 @@ export default class Settings extends SerializableBase {
 		dismissedHomepageMessageFingerprint: '',
 		donationPromptImpressions: 0,
 		videoExportFolder: '',
+		androidExportFolder: '',
 		wbwTranslationLanguage: 'en' as WbwTranslationLanguageCode,
 		styleLibraryDeviceId: '',
 		showAntiCollisionNotice: true,

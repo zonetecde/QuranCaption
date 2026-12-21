@@ -40,6 +40,7 @@ pub(crate) struct CancelFfmpegResponse {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PublishFileRequest {
+    pub(crate) folder: Option<String>,
     pub(crate) source_path: String,
     pub(crate) destination_uri: String,
 }
@@ -52,6 +53,7 @@ pub(crate) struct PublishFileResponse {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SaveDownloadFileRequest {
+    pub(crate) folder: Option<String>,
     pub(crate) file_name: String,
     pub(crate) content: String,
 }

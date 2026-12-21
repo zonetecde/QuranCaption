@@ -3,7 +3,7 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount } from 'svelte';
-	import { slide } from 'svelte/transition';
+
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -35,239 +35,262 @@
 		}
 		void Settings.save();
 	});
+
+	import { generateSubtitles } from '$lib/services/export/subtitleContent';
+	import SubtitleFileContentGenerator from '$lib/classes/export/SubtitleFileContentGenerator';
+	import QPC from '$lib/services/styles/FontProvider';
+	import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { formatTranscriptReferencesForExport } from '$lib/services/speech/TranscriptReferenceService';
+	import toast from 'svelte-5-french-toast';
+	const opts = $derived(globalState.settings!.subtitleExportSettings);
+	const project = $derived(globalState.currentProject!);
+	const hasVerse = $derived(
+		!speech || globalState.getSpeechClips.some((c) => c.parts.some((p) => p.type === 'quran'))
+	);
+	const qpc = $derived(hasVerse && opts.includedTarget.arabic && opts.arabicTextFormat !== 'Plain');
+	const d = $derived($LL.export.desk);
+	let retry = $state(0);
+	let busy = $state(false);
+	let error = $state('');
+	const timestamp = $derived(
+		opts.subtitleFormat === 'SRT'
+			? SubtitleFileContentGenerator.formatSRTTime
+			: SubtitleFileContentGenerator.formatVTTTime
+	);
+	let preview = $state<
+		{ startTimeMs: number; endTimeMs: number; runs: { text: string; font: string }[] }[]
+	>([]);
+	$effect(() => {
+		void retry;
+		// Seul le séparateur des millisecondes change avec le format.
+		const settings = $state.snapshot({
+			includedTarget: opts.includedTarget,
+			exportVerseNumbers: opts.exportVerseNumbers,
+			exportArabicAyahParentheses: opts.exportArabicAyahParentheses,
+			arabicTextFormat: opts.arabicTextFormat,
+			subtitleFormat: 'SRT' as const,
+			customFileName: ''
+		});
+		const version = settings.arabicTextFormat === 'V1' ? '1' : '2';
+		const usePages = qpc;
+		const source = project;
+		let active = true;
+		busy = true;
+		error = '';
+		const timer = setTimeout(async () => {
+			try {
+				const result = await generateSubtitles(source, settings);
+				if (!active) return;
+				const clips = source.content.timeline
+					.getSubtitleTrack()
+					.clips.filter((c) => isTimedSubtitle(c) || c instanceof PredefinedSubtitleClip);
+				const fonts = new Set<string>();
+				const cues = await Promise.all(
+					result.subtitles.map(async (cue, i) => {
+						const clip = clips[i];
+						const runs: { text: string; font: string }[] = [];
+						let text = cue.text;
+						if (hasVerse && settings.includedTarget.arabic && clip instanceof SpeechClip) {
+							for (const part of clip.parts) {
+								if (part.type !== 'quran') continue;
+								const str = await formatTranscriptReferencesForExport(
+									[part],
+									settings.arabicTextFormat,
+									!!settings.exportVerseNumbers.arabic,
+									!!settings.exportArabicAyahParentheses
+								);
+								const at = text.indexOf(str);
+								if (at < 0) continue;
+								const font = usePages
+									? QPC.getFontNameForVerse(part.reference.surah, part.reference.verse, version)
+									: 'Hafs';
+								if (usePages) fonts.add(font);
+								runs.push({ text: text.slice(0, at), font: '' }, { text: str, font });
+								text = text.slice(at + str.length);
+							}
+						} else if (
+							settings.includedTarget.arabic &&
+							(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip)
+						) {
+							const start = result.settings.includedTargets.indexOf('arabic');
+							const lines = text.split('\n');
+							const arabic = lines[start];
+							if (arabic) {
+								let font = 'Hafs';
+								if (usePages && clip instanceof SubtitleClip) {
+									font = QPC.getFontNameForVerse(clip.surah, clip.verse, version);
+									fonts.add(font);
+								} else if (clip instanceof PredefinedSubtitleClip) {
+									// Les formules prédéfinies ont leur propre police, indépendante de la page.
+									if (
+										usePages &&
+										(arabic === QPC.getBasmalaGlyph(version) ||
+											arabic === QPC.getIstiadhahGlyph(version))
+									)
+										font = 'QPC' + version + 'BSML';
+									else if (usePages && arabic === QPC.getSadaqaGlyph()) font = 'QPC2BSML';
+									else if (clip.predefinedSubtitleType === 'Basmala' && arabic !== clip.text)
+										font = 'Basmalah';
+									else if (clip.predefinedSubtitleType === "Isti'adha" && arabic !== clip.text)
+										font = 'Elgharib-istieadha';
+								}
+								if (start > 0)
+									runs.push({ text: lines.slice(0, start).join('\n') + '\n', font: '' });
+								runs.push({ text: arabic, font });
+								text = lines.length > start + 1 ? '\n' + lines.slice(start + 1).join('\n') : '';
+							}
+						}
+						runs.push({ text, font: '' });
+						return { startTimeMs: cue.startTimeMs, endTimeMs: cue.endTimeMs, runs };
+					})
+				);
+				if (!active) return;
+				for (const family of fonts) {
+					if (!active) return;
+					QPC.loadEditorPages(family);
+					await QPC.fontLoadPromises.get(family);
+					if (!QPC.loadedFonts.has(family)) throw new Error(family);
+				}
+				if (active) preview = cues;
+			} catch (reason) {
+				if (active) error = String(reason);
+			} finally {
+				if (active) busy = false;
+			}
+		}, 100);
+		return () => {
+			active = false;
+			clearTimeout(timer);
+		};
+	});
 </script>
 
-<!-- Export Subtitles Configuration -->
-<div
-	class="flex h-full min-h-0 flex-col rounded-lg border border-color bg-secondary p-6 pb-2"
-	transition:slide
->
-	<div class="min-h-0 flex-1 overflow-y-auto -mx-6 px-6">
-		<!-- Section Title -->
-		<div class="mb-6">
-			<h3 class="text-lg font-semibold text-primary mb-2">{$LL.export.exportSubtitlesHeading()}</h3>
-			<p class="text-thirdly text-sm">
-				{$LL.export.exportSubtitlesDescription()}
-			</p>
+<aside class="left">
+	<h2>{$LL.export.subtitlesExportOption()}</h2>
+	<section>
+		<strong>{$LL.export.formatColumn()}</strong>
+		<div class="seg">
+			{#each ['SRT', 'VTT'] as format}<button
+					aria-pressed={opts.subtitleFormat === format}
+					onclick={() => {
+						opts.subtitleFormat = format as 'SRT' | 'VTT';
+						void Settings.save();
+					}}>{format === 'VTT' ? 'WebVTT' : format}</button
+				>{/each}
 		</div>
-
-		<!-- Subtitle Format Selection -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.subtitleFormat()}</h4>
-			<p class="text-thirdly text-sm mb-3">{$LL.export.subtitleFormatDescription()}</p>
-			<div class="flex gap-4">
-				<label class="flex items-center gap-2 cursor-pointer group">
-					<input
-						type="radio"
-						name="subtitle-format"
-						value="SRT"
-						bind:group={globalState.settings!.subtitleExportSettings.subtitleFormat}
+	</section>
+	<section>
+		<strong>{$LL.export.contentSelection()}</strong>
+		{#each subtitleExportTargets as target}
+			<label class="pair"
+				>{target === 'arabic'
+					? speech
+						? $LL.editor.transcription()
+						: $LL.export.arabicText()
+					: $LL.export.translationAuthor({
+							author: globalState.getProjectTranslation.getEditionFromName(target).author
+						})}<input
+					type="checkbox"
+					id="include-{target}"
+					bind:checked={opts.includedTarget[target]}
+					onchange={() => void Settings.save()}
+				/></label
+			>
+			{#if opts.includedTarget[target] && hasVerse}
+				<label class="pair ms-3"
+					>{$LL.export.includeVerseNumbers()}<input
+						type="checkbox"
+						bind:checked={opts.exportVerseNumbers[target]}
 						onchange={() => void Settings.save()}
-						class="w-4 h-4 text-accent-primary"
-					/>
-					<span class="text-secondary group-hover:text-primary transition-colors">
-						SRT
-						<span class="text-thirdly text-xs block">{$LL.export.srtFormat()}</span>
-					</span>
-				</label>
-				<label class="flex items-center gap-2 cursor-pointer group">
-					<input
-						type="radio"
-						name="subtitle-format"
-						value="VTT"
-						bind:group={globalState.settings!.subtitleExportSettings.subtitleFormat}
-						onchange={() => void Settings.save()}
-						class="w-4 h-4 text-accent-primary"
-					/>
-					<span class="text-secondary group-hover:text-primary transition-colors">
-						VTT
-						<span class="text-thirdly text-xs block">{$LL.export.vttFormat()}</span>
-					</span>
-				</label>
-			</div>
-		</div>
-
-		<!-- Content Selection -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.contentSelection()}</h4>
-			<p class="text-thirdly text-sm mb-4">
-				{$LL.export.contentSelectionDescription()}
-			</p>
-
-			<div class="space-y-4">
-				{#each subtitleExportTargets as target (target)}
-					{@const included = globalState.settings!.subtitleExportSettings.includedTarget[target]}
-					<div class="bg-accent rounded-lg p-4 border border-color">
-						<!-- Main content checkbox -->
-						<div class="flex items-start gap-3 mb-3">
-							<input
-								type="checkbox"
-								bind:checked={globalState.settings!.subtitleExportSettings.includedTarget[target]}
-								onchange={() => void Settings.save()}
-								class="w-4 h-4 mt-0.5 rounded"
-								id="include-{target}"
-							/>
-							<div class="flex-1">
-								<label for="include-{target}" class="cursor-pointer">
-									<span class="text-secondary font-medium capitalize">
-										{target === 'arabic'
-											? speech
-												? $LL.editor.transcription()
-												: $LL.export.arabicText()
-											: $LL.export.translationAuthor({
-													author:
-														globalState.getProjectTranslation.getEditionFromName(target).author
-												})}
-									</span>
-									<p class="text-thirdly text-xs mt-1">
-										{target === 'arabic'
-											? speech
-												? $LL.editor.transcriptionHelpText()
-												: $LL.export.arabicTextDescription()
-											: $LL.export.translationByAuthor({
-													author:
-														globalState.getProjectTranslation.getEditionFromName(target).author
-												})}
-									</p>
-								</label>
-							</div>
-						</div>
-
-						<!-- Verse numbers option -->
-						<div class="ms-7 {!included ? 'opacity-50 pointer-events-none' : ''}">
-							<div class="flex items-start gap-3">
-								<input
-									type="checkbox"
-									bind:checked={
-										globalState.settings!.subtitleExportSettings.exportVerseNumbers[target]
-									}
-									class="w-4 h-4 mt-0.5 rounded"
-									id="verse-numbers-{target}"
-									disabled={!included}
-									onchange={() => void Settings.save()}
-								/>
-								<div class="flex-1">
-									<label for="verse-numbers-{target}" class="cursor-pointer">
-										<span class="text-secondary text-sm">{$LL.export.includeVerseNumbers()}</span>
-										<p class="text-thirdly text-xs mt-1">
-											{#if target === 'arabic'}
-												{$LL.export.includeVerseNumbersAtEnd()}
-											{:else}
-												{$LL.export.includeVerseNumbersAtStart()}
-											{/if}
-										</p>
-									</label>
-								</div>
-							</div>
-						</div>
-
-						{#if speech && target === 'arabic'}
-							<label class="flex items-center gap-3 text-secondary text-sm cursor-pointer">
-								<input
-									type="checkbox"
-									bind:checked={
-										globalState.settings!.subtitleExportSettings.exportArabicAyahParentheses
-									}
-									onchange={() => void Settings.save()}
-								/>
-								{$LL.editor.styleName['show-decorative-brackets']()} ﴿ ﴾
-							</label>
-						{/if}
-						<!-- Arabic text format option (only for Arabic) -->
-						{#if target === 'arabic'}
-							<div class="mt-4 {!included ? 'opacity-50 pointer-events-none' : ''}">
-								<div class="space-y-2">
-									<span class="text-secondary text-sm font-medium"
-										>{$LL.export.arabicTextFormat()}</span
-									>
-									<p class="text-thirdly text-xs mb-3">
-										{$LL.export.arabicTextFormatDescription()}
-									</p>
-									<div class="flex gap-2">
-										{#each ['Plain', 'V1', 'V2'] as format (format)}
-											<label class="flex-1">
-												<input
-													type="radio"
-													name="arabic-format"
-													value={format}
-													bind:group={globalState.settings!.subtitleExportSettings.arabicTextFormat}
-													class="sr-only"
-													disabled={!included}
-													onchange={() => void Settings.save()}
-												/>
-												<div
-													class="cursor-pointer rounded-lg border px-3 py-2 text-center flex flex-col items-center justify-center text-sm font-medium transition-all duration-200 h-full {globalState
-														.settings!.subtitleExportSettings.arabicTextFormat === format
-														? 'bg-accent-primary text-black border-accent-primary'
-														: 'bg-accent border-color text-secondary hover:border-accent-primary hover:text-primary'}"
-												>
-													{format === 'Plain' ? 'Plain' : `QPC ${format}`}
-													<div
-														class="text-xs mt-1 {globalState.settings!.subtitleExportSettings
-															.arabicTextFormat === format
-															? 'text-black/80'
-															: 'text-thirdly'}"
-													>
-														{arabicFormatDescriptions[format as 'Plain' | 'V1' | 'V2']()}
-													</div>
-												</div>
-											</label>
-										{/each}
-									</div>
-								</div>
-							</div>
-						{/if}
-					</div>
-				{/each}
-			</div>
-		</div>
-
-		<!-- Export Filename -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.exportFileName()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<p class="text-thirdly text-sm mb-4">
-					{$LL.export.enterExportFileName()}
-				</p>
-
-				<div class="flex flex-col gap-2">
-					<input
-						type="text"
-						class="input w-full"
-						placeholder={globalState.generateExportFileName()}
-						bind:value={globalState.settings!.subtitleExportSettings.customFileName}
-						onchange={() => void Settings.save()}
-					/>
-					<p class="text-thirdly text-xs italic">
-						{$LL.export.fileExtensionAddedAutomatically()}
-					</p>
+					/></label
+				>
+			{/if}
+		{/each}
+		{#if hasVerse && speech}<label class="pair"
+				>{$LL.editor.styleName['show-decorative-brackets']()} ﴿ ﴾<input
+					type="checkbox"
+					bind:checked={opts.exportArabicAyahParentheses}
+					onchange={() => void Settings.save()}
+				/></label
+			>{/if}
+		{#if hasVerse && opts.includedTarget.arabic}<label
+				>{$LL.export.arabicTextFormat()}<select
+					bind:value={opts.arabicTextFormat}
+					onchange={() => void Settings.save()}
+					>{#each ['Plain', 'V1', 'V2'] as f}<option value={f}
+							>{f === 'Plain' ? arabicFormatDescriptions.Plain() : 'QPC ' + f}</option
+						>{/each}</select
+				></label
+			>{/if}
+		{#if qpc}<p>{d.qpc()}</p>{/if}
+	</section>
+</aside>
+<div class="center copy">
+	{#if busy && !preview.length}<p>{$LL.common.loading()}</p>
+	{:else if error}<p role="alert">{error}</p>
+		<button onclick={() => retry++}>{$LL.common.retry()}</button>
+	{:else}{#each preview as cue, i}<section>
+				<bdi dir="ltr"
+					>{#if opts.subtitleFormat === 'SRT'}{i + 1}{'  '}{/if}{timestamp(cue.startTimeMs)} --> {timestamp(
+						cue.endTimeMs
+					)}</bdi
+				>
+				<div dir={cue.runs[0]?.font ? 'rtl' : 'auto'}>
+					{#each cue.runs as run}
+						<!-- Les symboles de QPC1BSML sont déjà encodés dans l'ordre visuel. -->
+						<span
+							dir={run.font === 'QPC1BSML' ? 'ltr' : undefined}
+							style:font-family={run.font}
+							class:glyph={!!run.font}>{run.text}</span
+						>{/each}
 				</div>
-			</div>
-		</div>
-
-		<!-- Export Folder -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.exportFolder()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<ExportFolderPicker />
-			</div>
-		</div>
-	</div>
-
-	<!-- Export Button -->
-	<div class="flex flex-shrink-0 flex-col items-center border-t border-color pt-2">
-		<button
-			class="btn-accent px-6 py-3 font-medium"
-			onclick={() =>
-				Exporter.exportSubtitles(
-					globalState.currentProject!,
-					globalState.settings!.subtitleExportSettings
-				)}
-		>
-			{$LL.export.exportSubtitlesHeading()}
-		</button>
-		<p class="text-thirdly text-xs mt-2 text-center">
-			{$LL.export.exportSubtitlesButtonDescription()}
-		</p>
-	</div>
+			</section>{/each}{/if}
 </div>
+<aside class="right">
+	<h2>{d.settings()}</h2>
+	<section>
+		<label
+			>{$LL.export.exportFileName()}<input
+				placeholder={'qurancaption_subtitles_' +
+					project.detail.name +
+					'.' +
+					opts.subtitleFormat.toLowerCase()}
+				bind:value={opts.customFileName}
+				onchange={() => void Settings.save()}
+			/></label
+		><ExportFolderPicker />
+	</section>
+</aside>
+<footer>
+	<div class="pair">{d.output()}<strong>{opts.subtitleFormat}</strong></div>
+	<button
+		class="primary"
+		disabled={busy ||
+			!!error ||
+			!preview.length ||
+			!subtitleExportTargets.some((t) => opts.includedTarget[t])}
+		onclick={() =>
+			Exporter.exportSubtitles(project, opts).catch((reason) => toast.error(String(reason)))}
+		>{$LL.export.exportSubtitlesHeading()}</button
+	>
+</footer>
+
+<style>
+	.copy section div {
+		white-space: pre-wrap;
+		font-size: 16px;
+		line-height: 1.9;
+	}
+	.copy section div[dir='auto'] {
+		unicode-bidi: plaintext;
+	}
+	.glyph {
+		font-size: 26px;
+	}
+	.copy bdi,
+	.copy button {
+		font-size: 12px;
+		color: var(--blue);
+	}
+</style>

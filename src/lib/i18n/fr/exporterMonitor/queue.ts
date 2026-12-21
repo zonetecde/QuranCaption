@@ -34,7 +34,7 @@ export default {
 	closeExportMonitor: 'Fermer le moniteur d’exports',
 	exportFolderSizeLabel: 'Cache des exports :',
 	openExportFolder: 'Ouvrir le dossier du cache des exports',
-	failedToOpenExportFolder: 'Impossible d’ouvrir le dossier du cache des exports',
+	failedToOpenExportFolder: 'Impossible d’ouvrir le dossier des exports',
 	clearExportCache: 'Vider le cache',
 	exportCacheCleared: '{size} Mo de fichiers temporaires d’export supprimés.',
 	exportCacheClearIncomplete:

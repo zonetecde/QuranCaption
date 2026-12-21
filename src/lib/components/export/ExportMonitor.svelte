@@ -3,16 +3,18 @@
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
-	import { exists, mkdir } from '@tauri-apps/plugin-fs';
+	import { exists, mkdir, readDir, stat } from '@tauri-apps/plugin-fs';
 	import { invoke } from '@tauri-apps/api/core';
 	import ModalManager from '../modals/ModalManager';
-	import { slide } from 'svelte/transition';
+	import Icon from '../shared/Icon.svelte';
+	import { clock } from '$lib/components/projectEditor/tabs/subtitlesEditor/desk';
 	import { onMount, onDestroy } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { get } from 'svelte/store';
-	import { openUrl } from '@tauri-apps/plugin-opener';
+	import { join } from '@tauri-apps/api/path';
+	import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 	import { getFfmpegUpdateCommands } from '$lib/services/media/FfmpegUpdateHelp';
 	import ExportQueue from '$lib/services/export/ExportQueue';
 	import ExportService, { getExportStateLabels } from '$lib/services/export/ExportService';
@@ -41,9 +43,6 @@
 		$LL;
 		return getExportStateLabels();
 	});
-	let exportFolderSize = $state<number | null>(null);
-	let clearingExportCache = $state(false);
-	let lastExportFolderSizeRefresh = 0;
 
 	/**
 	 * Résout un message localisé ajouté au moniteur d'exports.
@@ -56,74 +55,12 @@
 	}
 
 	/**
-	 * Formate une taille de stockage avec une unité lisible.
-	 * @param {number} bytes Taille en octets.
-	 * @returns {string} Taille formatée.
-	 */
-	function formatStorageSize(bytes: number): string {
-		if (bytes === 0) return '0 B';
-		const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-		const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-		return `${parseFloat((bytes / 1024 ** unitIndex).toFixed(1))} ${units[unitIndex]}`;
-	}
-
-	/**
-	 * Mesure ou vide les caches connus du moniteur.
-	 * @param {boolean} clear Supprime les caches inactifs si vrai.
-	 * @returns {Promise<{ bytes: number; failed: boolean }>} Taille mesurée ou libérée et état de l'opération.
-	 */
-	async function manageExportCache(clear: boolean): Promise<{ bytes: number; failed: boolean }> {
-		const cacheFolders = [await ExportService.getVideoCacheFolder()];
-		return invoke('manage_export_cache', {
-			cacheFolders,
-			activeExportIds: globalState.exportations
-				.filter((exp) => exp.isOnGoing())
-				.map((exp) => String(exp.exportId)),
-			clear
-		});
-	}
-
-	/**
-	 * Actualise la taille du dossier de travail des exports.
-	 * @returns {Promise<void>} Promesse résolue après le calcul.
-	 */
-	async function refreshExportFolderSize(): Promise<void> {
-		lastExportFolderSizeRefresh = Date.now();
-		try {
-			exportFolderSize = (await manageExportCache(false)).bytes;
-		} catch {
-			exportFolderSize = null;
-		}
-	}
-
-	/**
-	 * Supprime les caches inactifs et affiche le nombre de mégaoctets libérés.
-	 * @returns {Promise<void>} Promesse résolue après le nettoyage et son affichage.
-	 */
-	async function clearExportCache(): Promise<void> {
-		if (clearingExportCache) return;
-		clearingExportCache = true;
-		try {
-			const { bytes, failed } = await manageExportCache(true);
-			const size = (bytes / 1_000_000).toLocaleString(get(locale), { maximumFractionDigits: 6 });
-			const messages = get(LL).exporterMonitor;
-			if (failed) toast.error(messages.exportCacheClearIncomplete({ size }));
-			else toast.success(messages.exportCacheCleared({ size }));
-		} catch {
-			toast.error(get(LL).exporterMonitor.exportCacheClearIncomplete({ size: '0' }));
-		} finally {
-			await refreshExportFolderSize();
-			clearingExportCache = false;
-		}
-	}
-
-	/**
-	 * Ouvre le dossier de travail des exports dans le gestionnaire de fichiers.
+	 * Ouvre la destination des fichiers exportés.
 	 * @returns {Promise<void>} Promesse résolue après l'ouverture.
 	 */
 	async function openExportFolder(): Promise<void> {
 		try {
-			const directoryPath = await ExportService.getVideoCacheFolder();
+			const directoryPath = await ExportService.getExportFolder();
 			await mkdir(directoryPath, { recursive: true });
 			await invoke('open_directory', { directoryPath });
 		} catch {
@@ -187,7 +124,7 @@
 	 * Retourne l'indice d'étape principal (1..3) selon l'état courant.
 	 */
 	function getStepIndex(state: ExportState): number | null {
-		return getStepInfo(state)?.current ?? null;
+		return state === ExportState.Initializing ? 1 : state === ExportState.CreatingVideo ? 2 : null;
 	}
 
 	/**
@@ -199,7 +136,7 @@
 		const stepIndex = getStepIndex(exportation.currentState);
 
 		if (!snapshot) {
-			const startMs = parseDateMs(exportation.date, now);
+			const startMs = parseDateMs(exportation.renderStartedAt || exportation.date, now);
 			snapshot = {
 				exportStartMs: startMs,
 				stepStartMs: now,
@@ -271,17 +208,6 @@
 		return exportation.exportKind === ExportKind.Text;
 	}
 
-	function getStepInfo(state: ExportState): { current: number; total: number } | null {
-		switch (state) {
-			case ExportState.Initializing:
-				return { current: 1, total: 2 };
-			case ExportState.CreatingVideo:
-				return { current: 2, total: 2 };
-			default:
-				return null;
-		}
-	}
-
 	function getFileExtension(fileName: string): string {
 		const trimmed = (fileName || '').trim();
 		const dotIndex = trimmed.lastIndexOf('.');
@@ -289,21 +215,6 @@
 			return 'FILE';
 		}
 		return trimmed.slice(dotIndex + 1).toUpperCase();
-	}
-
-	/**
-	 * Retourne le libelle de taille du batch courant pendant le rendu video.
-	 */
-	function getCurrentBatchSizeLabel(exportation: Exportation): string {
-		if (
-			exportation.currentState !== ExportState.AddingSubtitles &&
-			exportation.currentState !== ExportState.CreatingVideo
-		) {
-			return '';
-		}
-
-		const batchSize = exportation.currentBatchSize;
-		return typeof batchSize === 'number' && batchSize > 0 ? `${batchSize}` : '';
 	}
 
 	/**
@@ -316,12 +227,6 @@
 	/**
 	 * Formate un suffixe de type "(x/N)" pour les étapes répétées par segment.
 	 */
-	function getSegmentLabel(current: number, total: number): string {
-		if (total <= 1) return '';
-		const safeCurrent = Math.max(1, Math.min(total, current || 1));
-		return ` (${safeCurrent}/${total})`;
-	}
-
 	// Fonction pour obtenir la couleur selon l'état
 	function getStateColor(state: ExportState): string {
 		switch (state) {
@@ -403,23 +308,41 @@
 
 	/** Ouvre le fichier avec le gestionnaire du système ou la feuille de partage Android.
 	 * @param {Exportation} item Entrée du moniteur.
-	 * @param {boolean} [share] Propose de partager le document.
+	 * @param {'open'|'share'|'reveal'} [action] Ouvre le résultat, le partage ou le montre dans son dossier.
 	 * @returns {Promise<void>} Fin de la demande.
 	 */
-	async function openExportedFile(item: Exportation, share = false): Promise<void> {
+	async function openExportedFile(
+		item: Exportation,
+		action: 'open' | 'share' | 'reveal' = 'open'
+	): Promise<void> {
 		const filePath = item.finalFilePath;
 		try {
 			if (isAndroid) {
 				if (
-					await invoke<boolean>(share ? 'share_android_export' : 'open_android_export', {
-						uri: filePath,
-						mimeType: getMimeType(item.finalFileName)
-					})
+					await invoke<boolean>(
+						action === 'share' ? 'share_android_export' : 'open_android_export',
+						{
+							uri: filePath,
+							mimeType: getMimeType(item.finalFileName)
+						}
+					)
 				)
 					return;
 			} else if (await exists(filePath)) {
-				await invoke('open_explorer_with_file_selected', { filePath });
-				return;
+				if (action === 'reveal') {
+					await invoke('open_explorer_with_file_selected', { filePath });
+					return;
+				}
+				// Un export d'images contient un PNG numéroté par sous-titre.
+				if (item.exportKind === ExportKind.Image && (await stat(filePath)).isDirectory) {
+					const first = (await readDir(filePath))
+						.filter((entry) => entry.isFile && /\.png$/i.test(entry.name))
+						.map((entry) => entry.name)
+						.sort()[0];
+					if (first) return await openPath(await join(filePath, first));
+				} else if (/\.(mp4|mov|webm|png|srt|vtt|txt|json)$/i.test(filePath)) {
+					return await openPath(filePath);
+				}
 			}
 		} catch (error) {
 			console.error('Unable to open exported file:', error);
@@ -461,31 +384,9 @@
 	}
 
 	// Lifecycle hooks pour gérer l'intervalle
-	/**
-	 * Ouvre le fichier de log d'un export dans l'application associée.
-	 * @param {number} exportId Identifiant de l'export affiché.
-	 * @returns {Promise<void>} Promesse résolue après l'ouverture ou l'affichage de l'erreur.
-	 */
-	async function openExportLogs(exportId: number): Promise<void> {
-		try {
-			await ExportService.openExportLogs(exportId);
-		} catch {
-			toast.error(monitorMessage('failedToOpenExportLogs'));
-		}
-	}
-
 	onMount(() => {
-		if (!isAndroid) void refreshExportFolderSize();
-		// Mettre à jour le temps actuel toutes les secondes
 		intervalId = setInterval(() => {
 			currentTime = Date.now();
-			if (
-				globalState.uiState.showExportMonitor &&
-				!clearingExportCache &&
-				currentTime - lastExportFolderSizeRefresh >= 10_000
-			) {
-				if (!isAndroid) void refreshExportFolderSize();
-			}
 		}, 1000);
 	});
 
@@ -495,364 +396,196 @@
 			clearInterval(intervalId);
 		}
 	});
+
+	const jobs = $derived(globalState.exportations);
+	const active = $derived(jobs.filter((job) => job.isOnGoing()));
+	const finished = $derived(jobs.filter((job) => !job.isOnGoing()));
+	let activeOnly = $state(false);
+	let expanded = $state<number | null>(null);
+	const visible = $derived(activeOnly ? active : [...active, ...finished]);
+	$effect(() => {
+		if (!globalState.uiState.showExportMonitor || !active.length) activeOnly = false;
+		if (!globalState.uiState.showExportMonitor) expanded = null;
+	});
+	/** @param {Exportation} item Export à déplier ou replier. @returns {void} */
+	function details(item: Exportation) {
+		expanded = expanded === item.exportId ? null : item.exportId;
+	}
+	/** @param {Exportation} item Demande à retirer. @returns {Promise<void>} Annule le travail ou retire uniquement son historique. */
+	async function dismiss(item: Exportation) {
+		if (item.isOnGoing()) {
+			if (
+				!(await ModalManager.confirmModal(get(LL).exporterMonitor.cancelExportConfirm())) ||
+				!item.isOnGoing()
+			)
+				return;
+			await ExportQueue.cancel(item);
+		} else {
+			globalState.exportations = jobs.filter((job) => job !== item);
+			exportTimingSnapshots.delete(item.exportId);
+			if (expanded === item.exportId) expanded = null;
+		}
+		await ExportService.saveExports();
+	}
 </script>
 
 {#if globalState.uiState.showExportMonitor}
 	<div
-		use:androidBackButton={() => (globalState.uiState.showExportMonitor = false)}
-		class="compact-scale flex flex-col max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-h-[90dvh] max-lg:pb-[env(safe-area-inset-bottom)] lg:absolute lg:top-12 lg:right-4 lg:w-[650px] lg:max-h-[500px] bg-gray-900 border border-gray-700 rounded-lg shadow-2xl z-[999] overflow-hidden"
+		class="monitor"
 		role="dialog"
 		aria-labelledby="export-monitor-title"
-		transition:slide={{ duration: isAndroid ? 0 : 400 }}
+		use:androidBackButton={() => (globalState.uiState.showExportMonitor = false)}
 	>
-		<!-- Header -->
-		<div class="flex items-center justify-between p-4 border-b border-gray-700">
-			<div class="flex items-center gap-2">
-				<span class="material-icons text-blue-400">download</span>
-				<h3 id="export-monitor-title" class="text-lg font-semibold text-white">
-					{$LL.exporterMonitor.exportsMonitor()}
-				</h3>
-				<div class="bg-blue-500 text-white text-xs px-2 py-1 rounded-full">
-					{globalState.exportations.length}
-				</div>
-			</div>
-			<div class="flex items-center gap-2">
-				{#if !isAndroid}
-					<div class="flex items-center gap-1 text-xs text-gray-300 whitespace-nowrap">
-						<span class="material-icons text-sm text-blue-300">storage</span>
-						<span>{$LL.exporterMonitor.exportFolderSizeLabel()}</span>
-						<span class="font-medium text-white">
-							{exportFolderSize === null ? '—' : formatStorageSize(exportFolderSize)}
-						</span>
-					</div>
-					<button
-						class="flex text-gray-400 hover:text-white transition-colors cursor-pointer"
-						onclick={openExportFolder}
-						title={$LL.exporterMonitor.openExportFolder()}
-						aria-label={$LL.exporterMonitor.openExportFolder()}
-					>
-						<span class="material-icons text-xl">folder_open</span>
-					</button>{/if}
-				<button
-					class="flex text-gray-400 hover:text-white transition-colors cursor-pointer"
-					onclick={() => (globalState.uiState.showExportMonitor = false)}
-					aria-label={$LL.exporterMonitor.closeExportMonitor()}
-				>
-					<span class="material-icons">close</span>
-				</button>
-			</div>
-		</div>
-
-		{#if globalState.exportations.length > 0}
-			{#if isAndroid}<p class="px-4 pt-2 text-xs text-gray-300">
-					{monitorMessage('downloadsHint')}
-				</p>{/if}
-			<!-- Exports List -->
-			<div
-				class="min-h-0 lg:max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-track-gray-800 scrollbar-thumb-gray-600"
+		<div class="heading">
+			<Icon name="ListChecks" size={20} />
+			<h3 id="export-monitor-title">{$LL.exporterMonitor.exportsMonitor()}</h3>
+			<span class="count">{jobs.length}</span>
+			{#if !isAndroid}<button
+					class="ms-auto"
+					onclick={openExportFolder}
+					title={$LL.export.exportFolder()}><Icon name="FolderOpen" /></button
+				>{/if}
+			<button
+				class:ms-auto={isAndroid}
+				aria-label={$LL.exporterMonitor.closeExportMonitor()}
+				onclick={() => (globalState.uiState.showExportMonitor = false)}><Icon name="X" /></button
 			>
-				{#each globalState.exportations as exportation (exportation.exportId)}
-					<div class="p-2 border-b border-gray-800 last:border-b-0 relative">
-						<!-- delete cross -->
+		</div>
+		{#if active.length}
+			<div class="filters">
+				<button aria-pressed={!activeOnly} onclick={() => (activeOnly = false)}
+					>{$LL.export.desk.files()} · {jobs.length}</button
+				><button aria-pressed={activeOnly} onclick={() => (activeOnly = true)}
+					>{$LL.export.inProgressCount({ count: active.length })}</button
+				>
+			</div>
+		{/if}
+		<div class="jobs">
+			{#each visible as exportation (exportation.exportId)}
+				{@const pending = exportation.currentState === ExportState.WaitingForRecord}
+				{@const done = exportation.currentState === ExportState.Exported}
+				{@const elapsed = done ? getStoredTotalExportMs(exportation) : null}
+				{@const failed = exportation.currentState === ExportState.Error}
+				{@const ongoing = exportation.isOnGoing()}
+				{@const video = exportation.exportKind === ExportKind.Video}
+				{@const ext =
+					exportation.exportKind === ExportKind.Image
+						? 'PNG'
+						: getFileExtension(exportation.finalFileName)}
+				{@const open = expanded === exportation.exportId}
+				{@const publication = youtubePublications[exportation.exportId]}
+				{@const progress = clampProgress(exportation.percentageProgress)}
+				<article class:ongoing class:done class:failed class:pending class:open>
+					<div class="line">
+						<div class="kind">
+							<Icon
+								name={video
+									? 'Clapperboard'
+									: exportation.exportKind === ExportKind.Image
+										? 'Images'
+										: 'List'}
+								size={18}
+							/><b>{ext}</b>
+						</div>
+						<div class="description">
+							{#if done && ext !== 'QC'}
+								<button
+									class="filename"
+									title={monitorMessage('openFile')}
+									onclick={() => openExportedFile(exportation)}
+								>
+									<strong dir="auto">{exportation.finalFileName}</strong>
+								</button>
+							{:else}
+								<strong title={exportation.finalFileName} dir="auto"
+									>{exportation.finalFileName}</strong
+								>
+							{/if}
+							<button class="summary" aria-expanded={open} onclick={() => details(exportation)}>
+								<span class="meta">
+									{#if !isTextExport(exportation)}{exportation.videoDimensions.width} × {exportation
+											.videoDimensions.height}{#if video}{' · '}{exportation.fps} fps · {clock(
+												exportation.videoLength
+											)}{/if}
+									{:else}{exportation.exportLabel || $LL.export.textExport()}{/if}</span
+								>
+								<span class="status"
+									><span class="material-icons">{getStateIcon(exportation.currentState)}</span
+									>{stateLabels[exportation.currentState]}
+									{#if elapsed !== null}{' · '}{formatDuration(elapsed)}{/if}
+									{#if ongoing && !pending}{' · '}{Math.round(progress)}%{/if}
+								</span></button
+							>
+						</div>
+						{#if done}<button
+								class="reveal"
+								title={isAndroid ? monitorMessage('openFile') : exportation.finalFilePath}
+								aria-label={monitorMessage('openFile')}
+								onclick={() => openExportedFile(exportation, isAndroid ? 'open' : 'reveal')}
+								>{#if isAndroid && !video}<span class="material-icons">open_in_new</span>
+								{:else}<Icon name={isAndroid ? 'Play' : 'FolderOpen'} />{/if}</button
+							>
+							{#if isAndroid}<button
+									onclick={() => openExportedFile(exportation, 'share')}
+									aria-label={monitorMessage('shareFile')}
+									><span class="material-icons">share</span></button
+								>{/if}{/if}
 						<button
-							class="absolute top-2 end-2 text-gray-400 hover:text-white transition-colors cursor-pointer"
-							onclick={async (e) => {
-								e.stopPropagation();
-
-								if (exportation.isOnGoing()) {
-									const resp = await ModalManager.confirmModal(
-										$LL.exporterMonitor.cancelExportConfirm()
-									);
-
-									if (resp && exportation.isOnGoing()) {
-										await ExportQueue.cancel(exportation);
-										await ExportService.saveExports();
-									}
-								} else {
-									// Remove from the list if not ongoing
-									globalState.exportations = globalState.exportations.filter(
-										(e) => e.exportId !== exportation.exportId
-									);
-									void ExportService.saveExports().catch(console.error);
-								}
-							}}
-							title={exportation.isOnGoing()
-								? $LL.exporterMonitor.cancelExport()
-								: $LL.common.remove()}
+							aria-expanded={open}
+							aria-label={exportation.finalFileName}
+							onclick={() => details(exportation)}><Icon name="ChevronDown" /></button
 						>
-							<span class="material-icons">
-								{#if exportation.isOnGoing()}
-									cancel
-								{:else}
-									delete
-								{/if}
-							</span>
-						</button>
-
-						<!-- Export Header -->
-						<div class="flex items-start justify-between mb-2">
-							<div class="flex-1 min-w-0">
-								<h4 class="text-white font-medium truncate mb-1" title={exportation.finalFileName}>
-									{exportation.finalFileName}
-								</h4>
-								{#if isTextExport(exportation) && exportation.exportLabel}
-									<div class="text-xs text-gray-400 truncate">{exportation.exportLabel}</div>
-								{/if}
-								<div class="flex items-center justify-between gap-2 text-sm">
-									<div class="flex items-center gap-2 min-w-0">
-										<span class="material-icons text-xs {getStateColor(exportation.currentState)}">
-											{getStateIcon(exportation.currentState)}
-										</span>
-										<span class={getStateColor(exportation.currentState)}>
-											{stateLabels[exportation.currentState]}
-										</span>
-									</div>
-									{#if exportation.currentState === ExportState.Exported && getStoredTotalExportMs(exportation) !== null}
-										<span class="text-xs text-gray-300 ms-auto whitespace-nowrap">
-											{$LL.export.totalLabel()}
-											<span class="monospaced"
-												>{formatCurrentTime(getExportElapsedMs(exportation, currentTime))}</span
-											>
-										</span>
-									{/if}
-								</div>
+						<button
+							class="dismiss"
+							title={ongoing ? $LL.exporterMonitor.cancelExport() : $LL.common.remove()}
+							disabled={publication?.status === 'uploading'}
+							onclick={() => dismiss(exportation)}
+							><span class="material-icons-outlined">{ongoing ? 'stop_circle' : 'close'}</span
+							></button
+						>
+					</div>
+					{#if ongoing && !pending}
+						{@const eta = getEstimatedRemainingMs(exportation, currentTime)}
+						<div class="meter">
+							<progress value={progress} max="100" aria-label={$LL.export.progressLabel()}
+							></progress>
+							<div class="meta">
+								<span
+									>{formatCurrentTime(exportation.currentTreatedTime)} / {formatDuration(
+										exportation.videoLength
+									)}</span
+								><span
+									>{$LL.export.exportTime()}
+									{formatDuration(
+										getExportElapsedMs(exportation, currentTime)
+									)}{#if eta !== null}{' · '}{formatDuration(eta)}
+										{$LL.export.estimated()}{/if}</span
+								>
 							</div>
 						</div>
-
-						<!-- Progress Bar (only if in progress) -->
-						{#if exportation.isOnGoing()}
-							<div class="mb-2">
-								<div class="flex items-center justify-between text-xs text-gray-400 mb-1">
-									<span>{$LL.export.progressLabel()}</span>
-									<span>{Math.round(clampProgress(exportation.percentageProgress))}%</span>
-								</div>
-								<div class="w-full bg-gray-700 rounded-full h-2 overflow-hidden">
-									<div
-										class:duration-300={!isAndroid}
-										class="h-2 ease-out bg-gradient-to-r from-blue-400 to-purple-300"
-										style="width: {clampProgress(exportation.percentageProgress)}%"
-									></div>
-								</div>
-								{#if exportation.hasSecondarySegmentProgress}
-									<div class="mt-2">
-										<div class="flex items-center justify-between text-xs text-gray-400 mb-1">
-											<span>
-												{$LL.export.processingBgVideo()}{getSegmentLabel(
-													exportation.processingBackgroundCurrentSegment,
-													exportation.processingBackgroundTotalSegments
-												)}
-											</span>
-											<span
-												>{Math.round(
-													clampProgress(exportation.processingBackgroundProgress)
-												)}%</span
-											>
-										</div>
-										<div class="w-full bg-gray-700 rounded-full h-1.5 overflow-hidden">
-											<div
-												class:duration-300={!isAndroid}
-												class="h-1.5 ease-out bg-gradient-to-r from-orange-400 to-amber-300"
-												style="width: {clampProgress(exportation.processingBackgroundProgress)}%"
-											></div>
-										</div>
-									</div>
-									<div class="mt-2">
-										<div class="flex items-center justify-between text-xs text-gray-400 mb-1">
-											<span>
-												{$LL.export.mergingFiles()}{getSegmentLabel(
-													exportation.mergingFilesCurrentSegment,
-													exportation.mergingFilesTotalSegments
-												)}
-											</span>
-											<span>{Math.round(clampProgress(exportation.mergingFilesProgress))}%</span>
-										</div>
-										<div class="w-full bg-gray-700 rounded-full h-1.5 overflow-hidden">
-											<div
-												class:duration-300={!isAndroid}
-												class="h-1.5 ease-out bg-gradient-to-r from-cyan-400 to-sky-300"
-												style="width: {clampProgress(exportation.mergingFilesProgress)}%"
-											></div>
-										</div>
-									</div>
-								{:else}
-									<div class="flex items-center justify-between text-xs text-gray-500 mt-1">
-										<span>
-											{#if exportation.exportKind !== ExportKind.Image && getStepInfo(exportation.currentState)}
-												{$LL.export.stepOf({
-													current: getStepInfo(exportation.currentState)?.current ?? 1,
-													total: getStepInfo(exportation.currentState)?.total ?? 1
-												})}
-											{:else}
-												{$LL.export.progressLabel()}
-											{/if}
-										</span>
-									</div>
+					{/if}
+					{#if open}
+						<div class="info">
+							<bdi>{new Date(exportation.date).toLocaleString($locale)}</bdi>
+							{#if video && elapsed !== null}
+								<span>{$LL.export.exportTime()} <bdi>{formatDuration(elapsed)}</bdi></span>
+							{/if}
+							{#if !isTextExport(exportation)}
+								<bdi>
+									{exportation.videoDimensions.width} × {exportation.videoDimensions
+										.height}{#if video}{' · '}{exportation.fps} fps{/if}
+								</bdi>
+								<span
+									>{exportation.outputCodec || ext}{#if exportation.audioKbps}
+										· {ext === 'WEBM' ? 'Opus' : 'AAC'} {exportation.audioKbps} kbps{/if}</span
+								>
+								{#if exportation.verseRange && exportation.verseRange !== 'none'}
+									<bdi class="verses">{exportation.verseRange}</bdi>
 								{/if}
-								<div class="flex justify-between text-xs text-gray-400 mt-1">
-									{#if exportation.currentState === ExportState.CapturingFrames}
-										<div>
-											{monitorMessage('capturedFrames')}:
-											<span class="monospaced"
-												>{exportation.capturedFrames} / {exportation.totalCaptureFrames ??
-													'—'}</span
-											>
-										</div>
-									{:else if exportation.currentTreatedTime > 0}
-										<div>
-											{$LL.export.processedTime()}
-											<span class="monospaced"
-												>{formatCurrentTime(exportation.currentTreatedTime)} / {formatDuration(
-													exportation.videoLength
-												)}</span
-											>
-											{getCurrentBatchSizeLabel(exportation)
-												? `- Current batch size: ${getCurrentBatchSizeLabel(exportation)}`
-												: ''}
-										</div>
-									{:else}
-										<div>
-											{$LL.export.processedTime()}
-											<span class="monospaced"
-												>0:00 / {formatDuration(exportation.videoLength)}</span
-											>
-										</div>
-									{/if}
-									<div class="ms-auto">
-										{$LL.export.exportTime()}<span class="monospaced"
-											>{' '}
-											{formatCurrentTime(getExportElapsedMs(exportation, currentTime))}
-										</span>{#if getEstimatedRemainingMs(exportation, currentTime) !== null}
-											<span class="monospaced">
-												{' '}({formatCurrentTime(
-													getEstimatedRemainingMs(exportation, currentTime) || 0
-												)}
-												{$LL.export.estimated()})
-											</span>
-										{:else}
-											<span class="monospaced">
-												{' '}{$LL.export.emptyEstimated()}
-											</span>
-										{/if}
-									</div>
-								</div>
-							</div>
-						{/if}
-
-						<!-- Export Details -->
-						{#if isTextExport(exportation)}
-							<div class="grid grid-cols-2 grid-rows-1 gap-2 text-xs">
-								<div class="bg-gray-800/50 rounded-lg p-1">
-									<div class="text-gray-400 mb-1 text-center">{$LL.export.typeColumn()}</div>
-									<div class="text-white font-mono text-center">
-										{exportation.exportLabel || $LL.export.textExport()}
-									</div>
-								</div>
-
-								<div class="bg-gray-800/50 rounded-lg p-1">
-									<div class="text-gray-400 mb-1 text-center">{$LL.export.formatColumn()}</div>
-									<div class="text-white font-mono text-center">
-										{getFileExtension(exportation.finalFileName)}
-									</div>
-								</div>
-							</div>
-						{:else}
-							<div class="grid grid-cols-4 grid-rows-1 gap-2 text-xs">
-								<div class="bg-gray-800/50 rounded-lg p-1">
-									<div class="text-gray-400 mb-1 text-center">
-										{$LL.export.dimensionsColumn()}
-									</div>
-									<div class="text-white font-mono text-center">
-										{exportation.videoDimensions.width}×{exportation.videoDimensions.height}
-									</div>
-								</div>
-
-								<div class="bg-gray-800/50 rounded-lg p-1">
-									<div class="text-gray-400 mb-1 text-center">
-										{$LL.export.durationColumn()}
-									</div>
-									<div class="text-white font-mono text-center">
-										{formatDuration(exportation.videoLength)}
-									</div>
-								</div>
-
-								<div class="bg-gray-800/50 rounded-lg p-1 col-span-2">
-									<div class="text-gray-400 mb-1 text-center">{$LL.export.versesColumn()}</div>
-									<div class="text-white truncate text-center" title={exportation.verseRange}>
-										{exportation.verseRange}
-									</div>
-								</div>
-							</div>
-						{/if}
-
-						{#if !isTextExport(exportation)}
-							<div
-								class="mt-1 flex justify-end absolute end-2 bottom-2 gap-1 opacity-20 hover:opacity-100 transition-opacity"
-							>
-								<button
-									type="button"
-									class="relative flex size-7 items-center justify-center rounded-md border border-gray-700 bg-gray-800/40 text-gray-400 transition-colors hover:bg-gray-800 hover:text-cyan-300 cursor-pointer"
-									onclick={() => openExportLogs(exportation.exportId)}
-									title={monitorMessage('openExportLogs')}
-									aria-label={monitorMessage('openExportLogs')}
-								>
-									<span class="material-icons text-[16px]">terminal</span>
-								</button>
-							</div>
-						{/if}
-
-						<!-- Error Message (if error) -->
-						{#if exportation.currentState === ExportState.Error && exportation.errorLog}
-							<div class="mt-2 p-1 bg-red-900/30 border border-red-700 rounded-lg">
-								<div class="flex items-center justify-between text-red-400 text-sm mb-1">
-									<div class="flex items-center gap-2">
-										<span class="material-icons text-sm">error</span>
-										<span class="font-medium">{$LL.export.exportErrorTitle()}</span>
-									</div>
-									<button
-										class="text-xs px-2 py-0.5 rounded border border-red-600 hover:bg-red-800/30 transition-colors cursor-pointer flex items-center gap-1"
-										onclick={() => copyErrorLog(exportation.errorLog)}
-										title={$LL.export.copyExportError()}
-									>
-										<span class="material-icons text-[14px]">content_copy</span>
-										{$LL.export.copyErrorButton()}
-									</button>
-								</div>
-								<div
-									class="text-red-300 text-xs font-mono bg-red-950/50 p-1 rounded overflow-auto max-h-[100px]"
-								>
-									{#if exportation.errorLog.includes('allocate memory')}
-										<p>{$LL.exporterMonitor.memoryHelp()}</p>
-									{/if}
-
-									{#if exportation.errorLog}
-										{@const updateCommands = getFfmpegUpdateCommands(
-											exportation.errorLog,
-											globalThis.navigator?.userAgent ?? ''
-										)}
-										{#if updateCommands}
-											<p class="mb-1 font-sans text-sm">
-												{monitorMessage('ffmpegUpdateHelp')}
-											</p>
-											<pre class="mb-2 whitespace-pre-wrap break-words">{updateCommands}</pre>
-										{/if}
-									{/if}
-
-									<pre class="whitespace-pre-wrap break-words">{formatTimelineError(
-											exportation.errorLog,
-											$touchTimeline
-										)}</pre>
-								</div>
-							</div>
-						{/if}
-
-						<!-- Export Success Info (if completed) -->
-						{#if exportation.currentState === ExportState.Exported}
-							{@const publication = youtubePublications[exportation.exportId]}
-							<div class="mt-2 p-1 bg-green-900/10 border border-green-600/30 rounded-lg">
-								<div class="flex items-center gap-2 text-green-200 text-sm mb-1">
-									<span class="material-icons text-sm">check_circle</span>
-									<span class="font-medium">{$LL.export.exportCompleted()}</span>
-									{#if !isAndroid && exportation.exportKind === ExportKind.Video}
+							{/if}
+							<div class="path" dir="auto">{exportation.finalFilePath}</div>
+							<div class="tools">
+								{#if done}{#if !isAndroid && exportation.exportKind === ExportKind.Video}
 										{#if publication?.status === 'uploading'}
 											<span class="ms-auto text-[11px] text-green-100/60">
 												{monitorMessage('youtubePublishing')} · {publication.progress}%
@@ -878,101 +611,356 @@
 											</button>
 										{/if}
 									{/if}
-								</div>
-								<div
-									class="text-green-100/80 text-xs flex gap-x-2"
-									title={exportation.finalFilePath}
-								>
-									{#if isAndroid}
-										<button
-											class="flex items-center gap-1 py-2"
-											onclick={() => openExportedFile(exportation)}
-										>
-											<span class="material-icons text-base">open_in_new</span>{monitorMessage(
-												'openFile'
-											)}
-										</button>
-										<button
-											class="flex items-center gap-1 py-2"
-											onclick={() => openExportedFile(exportation, true)}
-										>
-											<span class="material-icons text-base">share</span>{monitorMessage(
-												'shareFile'
-											)}
-										</button>
-									{:else}
-										📁<button
-											class="select-text! truncate cursor-pointer"
-											onclick={() => openExportedFile(exportation)}
-										>
-											{exportation.finalFilePath}</button
-										>{/if}
-								</div>
-								{#if publication?.error}
-									<p
-										class="mt-1 text-xs"
-										class:text-amber-300={publication.status === 'published'}
-										class:text-red-300={publication.status === 'failed'}
-									>
-										{publication.error}
-									</p>
-								{/if}
-							</div>
-						{/if}
-					</div>
-				{/each}
-			</div>
-		{:else}
-			<div class="p-3 text-center flex items-center flex-col py-10 gap-y-2">
-				<span class="material-icons text-[30px]!">info</span>
-				<p>{$LL.export.noOngoingExports()}</p>
-			</div>
-		{/if}
 
-		<!-- Footer Actions -->
-		<div class="p-3 border-t border-gray-700 bg-gray-800/50">
-			<div class="flex items-center justify-between">
-				<div class="text-xs text-gray-400">
-					{$LL.export.inProgressCount({
-						count: globalState.exportations.filter((e) => e.isOnGoing()).length
-					})}
-				</div>
-				<div class="flex items-center gap-4">
-					{#if !isAndroid}<button
-							class="text-xs text-gray-400 hover:text-white transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50"
-							onclick={clearExportCache}
-							disabled={clearingExportCache}
-						>
-							{$LL.exporterMonitor.clearExportCache()}
-						</button>{/if}
-					{#if globalState.exportations.some((e) => !e.isOnGoing())}
-						<button
-							class="text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
-							onclick={() => {
-								// Remove completed/error/canceled exports
-								globalState.exportations = globalState.exportations.filter((e) => e.isOnGoing());
-								void ExportService.saveExports().catch(console.error);
-							}}
-						>
-							{$LL.export.clearCompleted()}
-						</button>
+									{#if publication?.error}<p>{publication.error}</p>{/if}{/if}
+							</div>
+						</div>
 					{/if}
-				</div>
-			</div>
+					{#if exportation.currentState === ExportState.Error && exportation.errorLog}
+						<div class="mt-2 p-1 bg-red-900/30 border border-red-700 rounded-lg">
+							<div class="flex items-center justify-between text-red-400 text-sm mb-1">
+								<div class="flex items-center gap-2">
+									<span class="material-icons text-sm">error</span>
+									<span class="font-medium">{$LL.export.exportErrorTitle()}</span>
+								</div>
+								<button
+									class="text-xs px-2 py-0.5 rounded border border-red-600 hover:bg-red-800/30 transition-colors cursor-pointer flex items-center gap-1"
+									onclick={() => copyErrorLog(exportation.errorLog)}
+									title={$LL.export.copyExportError()}
+								>
+									<span class="material-icons text-[14px]">content_copy</span>
+									{$LL.export.copyErrorButton()}
+								</button>
+							</div>
+							<div
+								class="text-red-300 text-xs font-mono bg-red-950/50 p-1 rounded overflow-auto max-h-[100px]"
+							>
+								{#if exportation.errorLog.includes('allocate memory')}
+									<p>{$LL.exporterMonitor.memoryHelp()}</p>
+								{/if}
+
+								{#if exportation.errorLog}
+									{@const updateCommands = getFfmpegUpdateCommands(
+										exportation.errorLog,
+										globalThis.navigator?.userAgent ?? ''
+									)}
+									{#if updateCommands}
+										<p class="mb-1 font-sans text-sm">
+											{monitorMessage('ffmpegUpdateHelp')}
+										</p>
+										<pre class="mb-2 whitespace-pre-wrap break-words">{updateCommands}</pre>
+									{/if}
+								{/if}
+
+								<pre class="whitespace-pre-wrap break-words">{formatTimelineError(
+										exportation.errorLog,
+										$touchTimeline
+									)}</pre>
+							</div>
+						</div>
+					{/if}
+				</article>
+			{:else}
+				<div class="empty"><Icon name="ListChecks" size={32} />{$LL.export.noOngoingExports()}</div>
+			{/each}
+		</div>
+		<div class="bottom">
+			{#if finished.some((job) => youtubePublications[job.exportId]?.status !== 'uploading')}
+				<button
+					class="ms-auto"
+					onclick={() => {
+						globalState.exportations = jobs.filter(
+							(item) =>
+								item.isOnGoing() || youtubePublications[item.exportId]?.status === 'uploading'
+						);
+						exportTimingSnapshots.clear();
+						void ExportService.saveExports().catch(console.error);
+					}}>{$LL.export.clearCompleted()}</button
+				>
+			{/if}
 		</div>
 	</div>
 {/if}
 
 <style>
-	.scrollbar-thin {
-		scrollbar-width: thin;
+	.monitor {
+		position: fixed;
+		inset-block-start: calc(var(--titlebar-height, 56px) + 6px);
+		inset-inline-end: 16px;
+		z-index: 999;
+		display: flex;
+		flex-direction: column;
+		width: min(560px, 96vw);
+		max-height: min(78dvh, 740px);
+		background: var(--bg-secondary);
+		color: var(--text-primary);
+		border-radius: 13px;
+		border: 1px solid var(--border-color);
+		box-shadow: 0 12px 55px #0006;
+		overflow: hidden;
+		font-size: 13px;
+		--soft: color-mix(in srgb, var(--accent-primary) 12%, transparent);
 	}
-
-	.scrollbar-track-gray-800 {
-		scrollbar-color: #374151 #1f2937;
+	.heading,
+	.bottom,
+	.line,
+	.filters,
+	.tools,
+	.status,
+	.meta,
+	button,
+	.kind,
+	.empty {
+		display: flex;
+		align-items: center;
 	}
-
-	.scrollbar-thumb-gray-600 {
-		scrollbar-color: #4b5563 #374151;
+	.heading,
+	.bottom,
+	.filters {
+		padding: 10px 16px;
+		gap: 9px;
+		border-bottom: 1px solid var(--border-color);
+		flex: none;
+	}
+	.heading {
+		color: var(--accent-primary);
+	}
+	h3 {
+		font-size: 15px;
+		color: var(--text-primary);
+		font-weight: 600;
+	}
+	.count {
+		background: var(--soft);
+		border-radius: 7px;
+		padding: 2px 8px;
+		font-size: 12px;
+	}
+	.filters {
+		padding-block: 7px;
+	}
+	button {
+		color: var(--text-secondary);
+		border-radius: 7px;
+		min-height: 32px;
+		min-width: 32px;
+		padding: 0 7px;
+		justify-content: center;
+		cursor: pointer;
+		gap: 5px;
+		font-size: 12px;
+	}
+	button:hover,
+	.filters button[aria-pressed='true'],
+	.reveal {
+		color: var(--accent-primary);
+		background: var(--soft);
+	}
+	.dismiss:hover,
+	.ongoing .dismiss {
+		color: #fa8383;
+	}
+	button:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+	.jobs {
+		overflow: auto;
+		overscroll-behavior: contain;
+	}
+	article {
+		padding: 14px 15px;
+		border-bottom: 1px solid var(--border-color);
+		--tone: var(--text-thirdly);
+	}
+	article:last-child {
+		border-bottom: 0;
+	}
+	article.open {
+		background: var(--bg-primary);
+	}
+	.ongoing {
+		--tone: var(--accent-primary);
+	}
+	.done {
+		--tone: #36bf99;
+	}
+	.failed {
+		--tone: #ef7878;
+	}
+	.pending {
+		--tone: #dfab52;
+	}
+	.line {
+		gap: 4px;
+	}
+	.description {
+		display: flex;
+		min-width: 0;
+		align-items: start;
+		flex-direction: column;
+		flex: 1;
+		gap: 4px;
+		text-align: start;
+		padding-inline: 8px;
+		color: var(--text-primary);
+	}
+	.description button {
+		padding: 0;
+		min-width: 0;
+		min-height: 0;
+		max-width: 100%;
+		background: none;
+		color: inherit;
+	}
+	.filename:hover,
+	.filename:focus-visible {
+		color: var(--accent-primary);
+		text-decoration: underline;
+	}
+	.summary {
+		flex-direction: column;
+		align-items: start;
+		gap: 4px;
+	}
+	strong {
+		font-size: 13px;
+	}
+	.description strong,
+	.description .meta {
+		display: block;
+		max-width: 100%;
+		text-overflow: ellipsis;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	.meta {
+		color: var(--text-thirdly);
+		font-size: 12px;
+		justify-content: space-between;
+	}
+	.status {
+		color: var(--tone);
+		font-weight: 500;
+		gap: 4px;
+	}
+	.monitor .material-icons,
+	.monitor .material-icons-outlined {
+		font-size: 17px;
+	}
+	.status .material-icons {
+		font-size: 14px;
+	}
+	.kind {
+		width: 45px;
+		height: 53px;
+		justify-content: center;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 10px;
+		letter-spacing: 0.3px;
+		background: var(--soft);
+		color: var(--accent-primary);
+		border-radius: 8px;
+	}
+	button[aria-expanded='true']:not(.summary) {
+		transform: rotate(180deg);
+	}
+	.meter {
+		margin: 8px 7px 0 57px;
+		font-variant-numeric: tabular-nums;
+	}
+	progress {
+		display: block;
+		appearance: none;
+		width: 100%;
+		height: 5px;
+		border-radius: 4px;
+		overflow: hidden;
+		margin-bottom: 6px;
+	}
+	progress::-webkit-progress-bar {
+		background: var(--border-color);
+	}
+	progress::-webkit-progress-value {
+		background: var(--accent-primary);
+		transition: width 0.25s;
+	}
+	.info {
+		margin-top: 12px;
+		padding: 12px;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 7px;
+		background: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		border-radius: 9px;
+		color: var(--text-secondary);
+		font-size: 12px;
+		overflow-wrap: anywhere;
+	}
+	.verses,
+	.path,
+	.tools {
+		grid-column: 1/-1;
+	}
+	.path {
+		user-select: text;
+		color: var(--text-thirdly);
+	}
+	.tools {
+		flex-wrap: wrap;
+	}
+	.tools button {
+		color: var(--accent-primary);
+	}
+	.bottom {
+		border-top: 1px solid var(--border-color);
+		border-bottom: 0;
+		padding-block: 6px;
+	}
+	.bottom:empty,
+	.tools:empty {
+		display: none;
+	}
+	.empty {
+		flex-direction: column;
+		gap: 12px;
+		color: var(--text-thirdly);
+		padding: 50px 10px;
+	}
+	@media (width<64rem) {
+		.monitor {
+			inset: auto 0 0;
+			width: 100%;
+			max-height: calc(var(--visible-height, 100dvh) - 70px);
+			border-radius: 16px 16px 0 0;
+			padding-bottom: env(safe-area-inset-bottom);
+		}
+		article {
+			padding: 12px 9px;
+		}
+		.line {
+			gap: 0;
+		}
+		.kind {
+			width: 38px;
+			height: 48px;
+		}
+		.meter {
+			margin: 10px 5px 0;
+		}
+		.line > button {
+			min-height: 40px;
+		}
+		.meta {
+			font-size: 11px;
+		}
+		.description strong {
+			font-size: 12.5px;
+		}
+		.heading {
+			padding: 9px 14px;
+		}
 	}
 </style>

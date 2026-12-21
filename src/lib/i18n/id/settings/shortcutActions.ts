@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'Pintasan untuk menyisipkan klip takarir siap pakai'
 	},
 	shortcutAction: {
+		TOGGLE_START_EXTENSION: 'Tinggi panel kiri',
+		TOGGLE_END_EXTENSION: 'Tinggi panel kanan',
 		EXPORT_START: 'Atur awal ekspor',
 		EXPORT_END: 'Atur akhir ekspor',
 		TOGGLE_LAYERS: 'Lapisan',
@@ -71,6 +73,8 @@ export default {
 		PREVIOUS_MARKED_SEGMENT: 'Ke segmen bertanda sebelumnya'
 	},
 	shortcutActionDesc: {
+		TOGGLE_START_EXTENSION: 'Perpanjang panel kiri hingga ke bawah atau pulihkan tingginya',
+		TOGGLE_END_EXTENSION: 'Perpanjang panel kanan hingga ke bawah atau pulihkan tingginya',
 		TOGGLE_STYLE_LIBRARY: 'Tampilkan atau sembunyikan pustaka gaya dan efek',
 		TOGGLE_STYLE_INSPECTOR: 'Tampilkan atau sembunyikan inspektur gaya',
 		MOVE_FORWARD: 'Majukan pratinjau 2 detik',

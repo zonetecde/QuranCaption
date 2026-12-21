@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import CloseButton from '$lib/components/shared/CloseButton.svelte';
@@ -54,7 +55,7 @@
 			<span class="material-icons-outlined text-accent"
 				>{animations ? 'animation' : 'grid_view'}</span
 			>
-			<strong class="grow text-[15px] tracking-[-0.35px]"
+			<strong class="grow truncate text-[15px] tracking-[-0.35px]"
 				>{animations ? $animationLabels.title() : $studioLabels.library()}</strong
 			>
 		{/if}
@@ -65,6 +66,8 @@
 				onclick={() => (hover = !hover)}
 			/>
 		{/if}
+
+		<PanelExtension />
 		<CloseButton
 			label={shortcutTitle(
 				$LL.common.close(),

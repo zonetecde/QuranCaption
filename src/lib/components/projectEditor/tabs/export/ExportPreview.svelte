@@ -365,7 +365,7 @@
 		{/if}
 	</div>
 {/snippet}
-<div class="export-timeline">
+<div class="export-timeline layout-contents">
 	<TimelineRow>
 		<Timeline
 			exportRange={{ start: rangeStart, end: rangeEnd, duration }}

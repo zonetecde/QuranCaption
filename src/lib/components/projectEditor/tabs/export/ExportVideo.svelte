@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { videoEncoding } from '$lib/services/export/videoEncoding';
 	import { onMount } from 'svelte';
@@ -774,6 +775,8 @@
 				opts.skipRanges = [];
 			}}>{d.reset()}</button
 		>
+
+		<PanelExtension />
 	</h2>
 	<section>
 		<div class="seg" use:choiceKeys>
@@ -1034,246 +1037,249 @@
 	</section>
 </aside>
 {#if project.content.videoStyle}<ExportPreview ranges={kept} verses={exportVerses} />{/if}
-<aside class="right">
-	<h2><Icon name="SlidersHorizontal" />{d.settings()}</h2>
-	<section>
-		<label
-			>{$LL.export.exportFileName()}<span class="relative"
-				><input
-					placeholder={project.detail.name}
-					bind:value={opts.customFileName}
-					onchange={() =>
-						(opts.customFileName = opts.customFileName.replace(/\.(mp4|mov|webm)$/i, ''))}
-				/><small class="absolute end-3 top-2.5">.{extension}</small></span
-			></label
-		>
-		<ExportFolderPicker />
-	</section>
-	<section>
-		<label
-			>{d.resolution()}<select bind:value={opts.outputSize}
-				><option value={0}>{d.projectResolution()}</option
-				>{#each [360, 480, 720, 1080, 1440, 2160] as size}<option value={size}
-						>{size}p{size === 1080 ? ' Full HD' : size === 2160 ? ' 4K' : ''}</option
-					>{/each}</select
-			></label
-		>
-		<div class="pair">
-			<small>{dim.width} × {dim.height} px</small><small>{ratio} {d.ratio()}</small>
-		</div>
-		<label class="pair"
-			>{d.fps()}<input type="number" min="1" max="120" step="any" bind:value={opts.fps} /></label
-		>{#if invalid === 'fps'}<small role="alert" class="danger-color">{d.invalidValue()} 1–120</small
-			>{/if}
-	</section>
-	<section>
-		<details open={opts.addRandomBackground || (!!invalid && invalid !== 'fps')}>
-			<summary>{$LL.export.advancedSettings()}</summary>
-			<label class="pair"
-				>{$LL.export.exportWithoutBackground()}<input
-					type="checkbox"
-					role="switch"
-					bind:checked={opts.exportWithoutBackground}
-				/></label
-			>
-			{#if opts.exportWithoutBackground}
-				<p>{$LL.export.rendersOnlyOverlay()}</p>
-				<label
-					>{$LL.export.transparentExportFormat()}<select bind:value={opts.transparentExportFormat}
-						><option value="mov_prores_4444">{$LL.export.movQtrleRecommended()}</option><option
-							value="webm_vp9_alpha">{$LL.export.webmVp9()}</option
-						></select
-					></label
-				>{#if invalid === 'format'}<small role="alert" class="danger-color"
-						>{d.invalidValue()}
-					</small>{/if}
-			{:else}
-				<label
-					>{$LL.export.videoCodec()}<select
-						bind:value={pref.videoCodec}
-						onchange={() => void Settings.save()}
-						><option value="h264">H.264 / AVC MP4</option><option value="h265"
-							>H.265 / HEVC MP4</option
-						></select
-					></label
-				>{#if invalid === 'format'}<small role="alert" class="danger-color"
-						>{d.invalidValue()}
-					</small>{/if}
-				{#if !isAndroid}<label
-						>{d.encoder()}<select bind:value={opts.encoder}
-							><option value="auto">Auto</option><option value="software">{d.software()}</option
-							></select
-						></label
-					>{#if invalid === 'encoder'}<small role="alert" class="danger-color"
-							>{d.invalidValue()}
-						</small>{/if}{/if}
-				<label class="pair"
-					>{d.rate()}<input
-						min="0"
-						max="200"
-						step="0.1"
-						type="number"
-						bind:value={opts.bitrate}
-					/></label
-				>{#if invalid === 'bitrate'}<small role="alert" class="danger-color"
-						>{d.invalidValue()} 0 / 0.1–200</small
-					>{/if}<small>0 = Auto</small>
-				{#if opts.encoder === 'software' && !isAndroid}
-					{#if !opts.bitrate}<label class="pair"
-							>CRF<input type="number" min="0" max="51" bind:value={opts.crf} /></label
-						>{#if invalid === 'crf'}<small role="alert" class="danger-color"
-								>{d.invalidValue()} 0, 1, … 51</small
-							>{/if}{/if}
-					<label
-						>{d.speed()}<select bind:value={opts.preset}
-							>{#each ['veryfast', 'fast', 'medium', 'slow'] as speed}<option>{speed}</option
-								>{/each}</select
-						></label
-					>{#if invalid === 'preset'}<small role="alert" class="danger-color"
-							>{d.invalidValue()}
-						</small>{/if}{/if}
-				<label class="pair"
-					>{d.keyframes()}<input
-						type="number"
-						min="0"
-						max="60"
-						bind:value={opts.keyframes}
-					/></label
-				>{#if invalid === 'keyframes'}<small role="alert" class="danger-color"
-						>{d.invalidValue()} 0, 1, … 60</small
-					>{/if}
-			{/if}
+<div class="contents output-stack">
+	<aside class="right">
+		<h2><Icon name="SlidersHorizontal" />{d.settings()}<PanelExtension end push /></h2>
+		<section>
 			<label
-				>Audio (kbps)<select bind:value={opts.audioKbps}
-					>{#each [96, 128, 192, 256, 320] as rate}<option value={rate}>{rate}</option
+				>{$LL.export.exportFileName()}<span class="relative"
+					><input
+						placeholder={project.detail.name}
+						bind:value={opts.customFileName}
+						onchange={() =>
+							(opts.customFileName = opts.customFileName.replace(/\.(mp4|mov|webm)$/i, ''))}
+					/><small class="absolute end-3 top-2.5">.{extension}</small></span
+				></label
+			>
+			<ExportFolderPicker />
+		</section>
+		<section>
+			<label
+				>{d.resolution()}<select bind:value={opts.outputSize}
+					><option value={0}>{d.projectResolution()}</option
+					>{#each [360, 480, 720, 1080, 1440, 2160] as size}<option value={size}
+							>{size}p{size === 1080 ? ' Full HD' : size === 2160 ? ' 4K' : ''}</option
 						>{/each}</select
 				></label
-			>{#if invalid === 'audio'}<small role="alert" class="danger-color"
-					>{d.invalidValue()} kbps</small
+			>
+			<div class="pair">
+				<small>{dim.width} × {dim.height} px</small><small>{ratio} {d.ratio()}</small>
+			</div>
+			<label class="pair"
+				>{d.fps()}<input type="number" min="1" max="120" step="any" bind:value={opts.fps} /></label
+			>{#if invalid === 'fps'}<small role="alert" class="danger-color"
+					>{d.invalidValue()} 1–120</small
 				>{/if}
-			{#if !opts.exportWithoutBackground}<details open={opts.addRandomBackground}>
-					<summary>{d.misc()}</summary>
-					<label class="pair"
-						>{randomBackgroundCopy.addRandomBackground()}<input
-							type="checkbox"
-							role="switch"
-							checked={opts.addRandomBackground}
-							onchange={(ev) =>
-								setAddRandomBackground(ev.currentTarget).catch((err) => toast.error(String(err)))}
-						/></label
-					>
-					{#if opts.addRandomBackground}<p>
-							{randomBackgroundCopy.addRandomBackgroundDescription()}
-						</p>
-						<button class="break-all" onclick={selectRandomBackgroundFolder}
-							>{pref.randomBackgroundFolder ||
-								randomBackgroundCopy.selectRandomBackgroundFolder()}</button
-						>{/if}
-				</details>{/if}
-		</details>
-		<small
-			>{extension.toUpperCase()}
-			{codec}
-			{extension === 'mp4' && opts.encoder === 'auto' ? 'Auto' : d.software()}</small
-		>
-	</section>
-	<section>
-		<strong>{d.summary()}</strong>
-		<div class="pair"><small>{$LL.export.videoExportOption()}</small>{codec} {opts.fps} fps</div>
-		<div class="pair">
-			<small>Audio</small>{extension === 'webm' ? 'Opus' : 'AAC'}
-			{opts.audioKbps} kbps
-		</div>
-		<div class="pair"><small>{d.files()}</small>{groups.length} × {extension.toUpperCase()}</div>
-	</section>
-</aside>
-<footer>
-	{#if !valid && !invalid}<p role="alert">
-			{groups.some((group) => !group.length) && marked > 0
-				? opts.exportOnlyRecitation
-					? d.noRecitation()
-					: $LL.export.noContentAfterSkips()
-				: d.empty()}
-		</p>{/if}
-	{#if hasExportReviewIssues}
-		<div class="warning" role="alert">
-			<details open>
-				<summary
-					>{$LL.common.review()}
-					<bdi
-						>{exportReviewCounts.lowConfidence +
-							exportReviewCounts.missingWords +
-							exportReviewCounts.translations}</bdi
-					></summary
+		</section>
+		<section>
+			<details open={opts.addRandomBackground || (!!invalid && invalid !== 'fps')}>
+				<summary>{$LL.export.advancedSettings()}</summary>
+				<label class="pair"
+					>{$LL.export.exportWithoutBackground()}<input
+						type="checkbox"
+						role="switch"
+						bind:checked={opts.exportWithoutBackground}
+					/></label
 				>
-				{#if exportReviewCounts.firstSubtitle >= 0}
-					<div class="pair">
-						<div>
-							{#if exportReviewCounts.lowConfidence}<div>
-									{reviewCopy.exportLowConfidenceReviewWarning({
-										count: exportReviewCounts.lowConfidence
-									})}
-								</div>{/if}
-							{#if exportReviewCounts.missingWords}<div>
-									{reviewCopy.exportMissingWordsReviewWarning({
-										count: exportReviewCounts.missingWords
-									})}
-								</div>{/if}
-						</div>
-						<button
-							onclick={() => {
-								globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstSubtitle;
-								project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
-							}}>{$LL.common.review()} →</button
-						>
-					</div>
+				{#if opts.exportWithoutBackground}
+					<p>{$LL.export.rendersOnlyOverlay()}</p>
+					<label
+						>{$LL.export.transparentExportFormat()}<select bind:value={opts.transparentExportFormat}
+							><option value="mov_prores_4444">{$LL.export.movQtrleRecommended()}</option><option
+								value="webm_vp9_alpha">{$LL.export.webmVp9()}</option
+							></select
+						></label
+					>{#if invalid === 'format'}<small role="alert" class="danger-color"
+							>{d.invalidValue()}
+						</small>{/if}
+				{:else}
+					<label
+						>{$LL.export.videoCodec()}<select
+							bind:value={pref.videoCodec}
+							onchange={() => void Settings.save()}
+							><option value="h264">H.264 / AVC MP4</option><option value="h265"
+								>H.265 / HEVC MP4</option
+							></select
+						></label
+					>{#if invalid === 'format'}<small role="alert" class="danger-color"
+							>{d.invalidValue()}
+						</small>{/if}
+					{#if !isAndroid}<label
+							>{d.encoder()}<select bind:value={opts.encoder}
+								><option value="auto">Auto</option><option value="software">{d.software()}</option
+								></select
+							></label
+						>{#if invalid === 'encoder'}<small role="alert" class="danger-color"
+								>{d.invalidValue()}
+							</small>{/if}{/if}
+					<label class="pair"
+						>{d.rate()}<input
+							min="0"
+							max="200"
+							step="0.1"
+							type="number"
+							bind:value={opts.bitrate}
+						/></label
+					>{#if invalid === 'bitrate'}<small role="alert" class="danger-color"
+							>{d.invalidValue()} 0 / 0.1–200</small
+						>{/if}<small>0 = Auto</small>
+					{#if opts.encoder === 'software' && !isAndroid}
+						{#if !opts.bitrate}<label class="pair"
+								>CRF<input type="number" min="0" max="51" bind:value={opts.crf} /></label
+							>{#if invalid === 'crf'}<small role="alert" class="danger-color"
+									>{d.invalidValue()} 0, 1, … 51</small
+								>{/if}{/if}
+						<label
+							>{d.speed()}<select bind:value={opts.preset}
+								>{#each ['veryfast', 'fast', 'medium', 'slow'] as speed}<option>{speed}</option
+									>{/each}</select
+							></label
+						>{#if invalid === 'preset'}<small role="alert" class="danger-color"
+								>{d.invalidValue()}
+							</small>{/if}{/if}
+					<label class="pair"
+						>{d.keyframes()}<input
+							type="number"
+							min="0"
+							max="60"
+							bind:value={opts.keyframes}
+						/></label
+					>{#if invalid === 'keyframes'}<small role="alert" class="danger-color"
+							>{d.invalidValue()} 0, 1, … 60</small
+						>{/if}
 				{/if}
-				{#if exportReviewCounts.translations}
-					<div class="pair">
-						<span
-							>{reviewCopy.exportTranslationReviewWarning({
-								count: exportReviewCounts.translations
-							})}</span
+				<label
+					>Audio (kbps)<select bind:value={opts.audioKbps}
+						>{#each [96, 128, 192, 256, 320] as rate}<option value={rate}>{rate}</option
+							>{/each}</select
+					></label
+				>{#if invalid === 'audio'}<small role="alert" class="danger-color"
+						>{d.invalidValue()} kbps</small
+					>{/if}
+				{#if !opts.exportWithoutBackground}<details open={opts.addRandomBackground}>
+						<summary>{d.misc()}</summary>
+						<label class="pair"
+							>{randomBackgroundCopy.addRandomBackground()}<input
+								type="checkbox"
+								role="switch"
+								checked={opts.addRandomBackground}
+								onchange={(ev) =>
+									setAddRandomBackground(ev.currentTarget).catch((err) => toast.error(String(err)))}
+							/></label
 						>
-						<button
-							onclick={() => {
-								globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstTranslation;
-								project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
-							}}>{$LL.common.review()} →</button
-						>
-					</div>
-				{/if}
+						{#if opts.addRandomBackground}<p>
+								{randomBackgroundCopy.addRandomBackgroundDescription()}
+							</p>
+							<button class="break-all" onclick={selectRandomBackgroundFolder}
+								>{pref.randomBackgroundFolder ||
+									randomBackgroundCopy.selectRandomBackgroundFolder()}</button
+							>{/if}
+					</details>{/if}
 			</details>
-			<label class="flex cursor-pointer items-center gap-2 py-1 text-start">
-				<input type="checkbox" class="h-4 w-4 shrink-0" bind:checked={exportReviewAcknowledged} />
-				{reviewCopy.exportReviewAcknowledgement()}
-			</label>
+			<small
+				>{extension.toUpperCase()}
+				{codec}
+				{extension === 'mp4' && opts.encoder === 'auto' ? 'Auto' : d.software()}</small
+			>
+		</section>
+		<section>
+			<strong>{d.summary()}</strong>
+			<div class="pair"><small>{$LL.export.videoExportOption()}</small>{codec} {opts.fps} fps</div>
+			<div class="pair">
+				<small>Audio</small>{extension === 'webm' ? 'Opus' : 'AAC'}
+				{opts.audioKbps} kbps
+			</div>
+			<div class="pair"><small>{d.files()}</small>{groups.length} × {extension.toUpperCase()}</div>
+		</section>
+	</aside>
+	<footer>
+		{#if !valid && !invalid}<p role="alert">
+				{groups.some((group) => !group.length) && marked > 0
+					? opts.exportOnlyRecitation
+						? d.noRecitation()
+						: $LL.export.noContentAfterSkips()
+					: d.empty()}
+			</p>{/if}
+		{#if hasExportReviewIssues}
+			<div class="warning" role="alert">
+				<details open>
+					<summary
+						>{$LL.common.review()}
+						<bdi
+							>{exportReviewCounts.lowConfidence +
+								exportReviewCounts.missingWords +
+								exportReviewCounts.translations}</bdi
+						></summary
+					>
+					{#if exportReviewCounts.firstSubtitle >= 0}
+						<div class="pair">
+							<div>
+								{#if exportReviewCounts.lowConfidence}<div>
+										{reviewCopy.exportLowConfidenceReviewWarning({
+											count: exportReviewCounts.lowConfidence
+										})}
+									</div>{/if}
+								{#if exportReviewCounts.missingWords}<div>
+										{reviewCopy.exportMissingWordsReviewWarning({
+											count: exportReviewCounts.missingWords
+										})}
+									</div>{/if}
+							</div>
+							<button
+								onclick={() => {
+									globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstSubtitle;
+									project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+								}}>{$LL.common.review()} →</button
+							>
+						</div>
+					{/if}
+					{#if exportReviewCounts.translations}
+						<div class="pair">
+							<span
+								>{reviewCopy.exportTranslationReviewWarning({
+									count: exportReviewCounts.translations
+								})}</span
+							>
+							<button
+								onclick={() => {
+									globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstTranslation;
+									project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
+								}}>{$LL.common.review()} →</button
+							>
+						</div>
+					{/if}
+				</details>
+				<label class="flex cursor-pointer items-center gap-2 py-1 text-start">
+					<input type="checkbox" class="h-4 w-4 shrink-0" bind:checked={exportReviewAcknowledged} />
+					{reviewCopy.exportReviewAcknowledgement()}
+				</label>
+			</div>
+		{/if}
+		<div class="action">
+			<div class="pair"><small>{d.duration()}</small><bdi>{clock(total)}</bdi></div>
+			<button
+				class="primary"
+				aria-busy={busy}
+				disabled={!valid || busy || (hasExportReviewIssues && !exportReviewAcknowledged)}
+				onclick={async () => {
+					busy = true;
+					try {
+						await startVideoExport();
+					} catch (err) {
+						toast.error(String(err));
+					} finally {
+						busy = false;
+					}
+				}}
+				><Icon name="Upload" />{groups.length > 1
+					? speech
+						? speechCopy.exportSelected()
+						: meaningCopy.exportAll()
+					: $LL.export.exportButton()}</button
+			>
 		</div>
-	{/if}
-	<div class="action">
-		<div class="pair"><small>{d.duration()}</small><bdi>{clock(total)}</bdi></div>
-		<button
-			class="primary"
-			aria-busy={busy}
-			disabled={!valid || busy || (hasExportReviewIssues && !exportReviewAcknowledged)}
-			onclick={async () => {
-				busy = true;
-				try {
-					await startVideoExport();
-				} catch (err) {
-					toast.error(String(err));
-				} finally {
-					busy = false;
-				}
-			}}
-			><Icon name="Upload" />{groups.length > 1
-				? speech
-					? speechCopy.exportSelected()
-					: meaningCopy.exportAll()
-				: $LL.export.exportButton()}</button
-		>
-	</div>
-</footer>
+	</footer>
+</div>
 
 <style>
 	details[open] {

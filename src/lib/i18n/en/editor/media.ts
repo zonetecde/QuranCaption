@@ -1,5 +1,7 @@
 export default {
 	workspaceMedia: {
+		extendPanel: 'Extend panel to bottom',
+		restorePanel: 'Restore panel height',
 		append: 'Add at end',
 		mute: 'Mute preview',
 		unmute: 'Unmute preview',

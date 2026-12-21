@@ -220,10 +220,10 @@
 	bind:clientHeight={height}
 	style:--split={split + '%'}
 >
-	<section class="work-area">
-		<div class="preview-area">
+	<section class="work-area" class:timeline-layout={!compact}>
+		<div class="preview-area layout-contents">
 			{#if !compact}
-				<section class="assets" hidden={!left} style:width={grid.left + 'px'}>
+				<section class="assets panel-start" hidden={!left} style:width={grid.left + 'px'}>
 					<div
 						class="min-h-0"
 						style:height={'calc(' + (100 - layout.libraryHeightPercent) + '% - 1px)'}
@@ -246,6 +246,7 @@
 				{#if left}
 					<DiviseurRedimensionnable
 						orientation="vertical"
+						class="split-start"
 						bind:value={layout.videoEditorPanelWidth}
 						displayedValue={grid.left}
 						min={220}
@@ -260,13 +261,14 @@
 				{/if}
 			{/if}
 
-			<div class="workspace-viewer viewer flex flex-col min-w-0 min-h-0 flex-1">
+			<div class="panel-center workspace-viewer viewer flex flex-col min-w-0 min-h-0 flex-1">
 				<VideoPreview showControls />
 			</div>
 			{#if right}
 				<DiviseurRedimensionnable
 					orientation="vertical"
 					reverse
+					class="split-end"
 					bind:value={layout.inspectorWidth}
 					displayedValue={grid.right}
 					min={250}
@@ -281,7 +283,7 @@
 				/>
 			{/if}
 			<div
-				class="dock"
+				class="dock panel-end"
 				class:drawer={compact}
 				hidden={compact ? !sheet : !right}
 				class:expanded
@@ -385,7 +387,7 @@
 
 <style>
 	.video-editor,
-	.work-area,
+	.compact .work-area,
 	.preview-area,
 	.assets,
 	.dock {
@@ -416,6 +418,8 @@
 		display: none;
 	}
 	.work-area {
+		min-width: 0;
+		min-height: 0;
 		flex: 1;
 	}
 	.video-editor:not(.compact) .preview-area {

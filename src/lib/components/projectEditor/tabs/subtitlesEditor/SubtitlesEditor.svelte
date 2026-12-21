@@ -42,6 +42,12 @@
 
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const grid = $derived(workspaceWidths(layout, display.width));
+	let centerHeight = $state(0);
+	const previewHeight = $derived(
+		compact || !centerHeight
+			? layout.subtitlesEditorPreviewHeight + '%'
+			: (centerHeight * layout.subtitlesEditorPreviewHeight) / 100 + 'px'
+	);
 
 	const editor = $derived(globalState.getSubtitlesEditorState);
 	const welcome = $derived(!globalState.getRecitationTrack.clips.length && !editor.workflowChosen);
@@ -200,17 +206,25 @@
 {#if globalState.shared.wbwEdit.active}
 	<WordTimings {list} />
 {:else}
-	<div class="desk flex flex-col w-full h-full min-h-0 overflow-hidden" class:compact>
+	<div
+		class:timeline-layout={!compact}
+		class="desk flex flex-col w-full h-full min-h-0 overflow-hidden"
+		class:compact
+	>
 		<div
-			class="upper flex flex-col"
+			class="layout-contents upper flex flex-col"
 			class:flex-1={!compact}
 			style:height={compact ? layout.captionsHeight + '%' : undefined}
 		>
-			<div class="panels flex relative min-h-0 flex-1" class:watching={compact && preview}>
+			<div
+				class="layout-contents panels flex relative min-h-0 flex-1"
+				class:watching={compact && preview}
+			>
 				{#if !compact}
-					<aside style:width={grid.left + 'px'}>{@render list()}</aside>
+					<aside class="panel-start" style:width={grid.left + 'px'}>{@render list()}</aside>
 					<DiviseurRedimensionnable
 						orientation="vertical"
+						class="split-start"
 						bind:value={layout.videoEditorPanelWidth}
 						displayedValue={grid.left}
 						min={220}
@@ -218,7 +232,11 @@
 						dataTestId="subtitles-left-panel-resizer"
 					/>
 				{/if}
-				<section class="flex flex-col flex-1 min-w-0 bg-primary" inert={fullscreen}>
+				<section
+					bind:clientHeight={centerHeight}
+					class="panel-center flex flex-col flex-1 min-w-0 bg-primary"
+					inert={fullscreen}
+				>
 					<SubtitlesWorkspace
 						bind:this={workspace}
 						{compact}
@@ -233,6 +251,7 @@
 				{#if !compact}
 					<DiviseurRedimensionnable
 						orientation="vertical"
+						class="split-end"
 						bind:value={layout.inspectorWidth}
 						displayedValue={grid.right}
 						min={250}
@@ -242,20 +261,21 @@
 					/>
 				{/if}
 				<aside
-					class="right"
+					class="right panel-end"
 					class:resting={!preview && !fullscreen}
 					style:width={grid.right + 'px'}
 				>
 					<div
 						class="subtitles-preview"
 						inert={!preview && !fullscreen}
-						style:height={layout.subtitlesEditorPreviewHeight + '%'}
+						style:height={previewHeight}
 					>
 						<VideoPreview />
 					</div>
 					{#if !compact}
 						{#if preview}<DiviseurRedimensionnable
 								orientation="horizontal"
+								referenceSize={compact ? undefined : centerHeight}
 								bind:value={layout.subtitlesEditorPreviewHeight}
 								min={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.min}
 								max={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.max}

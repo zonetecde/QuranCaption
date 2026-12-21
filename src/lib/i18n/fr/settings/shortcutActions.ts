@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'Raccourcis pour insérer des clips de sous-titres prédéfinis'
 	},
 	shortcutAction: {
+		TOGGLE_START_EXTENSION: 'Hauteur du panneau gauche',
+		TOGGLE_END_EXTENSION: 'Hauteur du panneau droit',
 		EXPORT_START: 'Définir le début de l’export',
 		EXPORT_END: 'Définir la fin de l’export',
 		TOGGLE_LAYERS: 'Calques',
@@ -71,6 +73,8 @@ export default {
 		PREVIOUS_MARKED_SEGMENT: 'Aller au segment marqué précédent'
 	},
 	shortcutActionDesc: {
+		TOGGLE_START_EXTENSION: 'Étendre le panneau gauche jusqu’en bas ou rétablir sa hauteur',
+		TOGGLE_END_EXTENSION: 'Étendre le panneau droit jusqu’en bas ou rétablir sa hauteur',
 		TOGGLE_STYLE_LIBRARY: 'Afficher ou masquer la bibliothèque de styles et d’effets',
 		TOGGLE_STYLE_INSPECTOR: 'Afficher ou masquer l’inspecteur de styles',
 		MOVE_FORWARD: "Avance l'aperçu de 2 secondes",

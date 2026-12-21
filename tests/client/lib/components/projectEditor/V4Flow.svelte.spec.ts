@@ -1,3 +1,4 @@
+import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
 import { invoke } from '@tauri-apps/api/core';
 import {
 	scheduleThumbnail,
@@ -3350,9 +3351,19 @@ it('keeps edit and export framing separate and restores auto fit on request', as
 	const rail = container.querySelector<HTMLElement>('.rail')!;
 	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(1100);
 	const initial = rail.offsetWidth;
+	const panel = container.querySelector<HTMLButtonElement>('.panel-extension.end')!;
+	panel.click();
+	await expect.poll(() => rail.offsetWidth).toBeLessThan(initial);
+	panel.click();
+	await expect.poll(() => rail.offsetWidth).toBe(initial);
 	container.querySelector<HTMLButtonElement>('.zoom button:last-child')!.click();
 	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(initial);
 	const manual = rail.offsetWidth;
+	panel.click();
+	await tick();
+	expect(rail.offsetWidth).toBe(manual);
+	panel.click();
+	await tick();
 	state.timeline.cursorPosition = 14000;
 	toggle.click();
 	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(520);
@@ -3413,6 +3424,7 @@ it('retains the collapsed video panels independently of Style and restores both 
 	container.querySelector<HTMLButtonElement>('.video-editor nav button.icon-button')!.click();
 	await tick();
 	expect(container.querySelectorAll('.video-editor button.rail')).toHaveLength(2);
+	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetWidth).toBe(1440);
 	state.currentTab = ProjectEditorTabs.Style;
 	await tick();
 	expect(container.querySelector('.style-editor button.rail')).toBeNull();
@@ -3423,4 +3435,166 @@ it('retains the collapsed video panels independently of Style and restores both 
 	rails.forEach((button) => button.click());
 	await tick();
 	expect(container.querySelector('.video-editor button.rail')).toBeNull();
+	expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('true');
+	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetWidth).toBe(1137);
+});
+
+it.each(['recitation', 'speech'] as const)(
+	'fits every desktop panel layout without moving the %s preview',
+	async (kind) => {
+		const speech = kind === 'speech';
+		await page.viewport(speech ? 1024 : 1440, speech ? 768 : 900);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = speech
+			? await ProjectService.createEmptyProject({
+					name: 'Layout',
+					kind,
+					videoDimensions: { width: 1920, height: 1080 }
+				})
+			: decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		const state = project.projectEditorState;
+		state.currentTab = ProjectEditorTabs.VideoEditor;
+		const { container } = render(ProjectEditor);
+		container.style.height = 'calc(100dvh - 58px)';
+		if (speech) {
+			loadLocale('ar');
+			setLocale('ar');
+			container.dir = 'rtl';
+			container.classList.add('theme-polar-ice');
+		}
+		try {
+			for (const [tab, initial] of [
+				[ProjectEditorTabs.VideoEditor, 1],
+				[ProjectEditorTabs.Style, 3],
+				[ProjectEditorTabs.Animations, 3],
+				[ProjectEditorTabs.SubtitlesEditor, 0],
+				[ProjectEditorTabs.Export, 0]
+			] as const) {
+				state.currentTab = tab;
+				await tick();
+				if (!speech && tab === ProjectEditorTabs.SubtitlesEditor)
+					container
+						.querySelector<HTMLButtonElement>('.panel-transport button[aria-pressed]:last-child')
+						?.click();
+				await new Promise(requestAnimationFrame);
+				await new Promise(requestAnimationFrame);
+				const buttons = container.querySelectorAll<HTMLButtonElement>('.panel-extension');
+				expect(buttons).toHaveLength(2);
+				const start = container.querySelector<HTMLButtonElement>('.panel-extension:not(.end)')!;
+				const end = container.querySelector<HTMLButtonElement>('.panel-extension.end')!;
+				expect(start.ariaPressed).toBe(String(!!(initial & 1)));
+				expect(end.ariaPressed).toBe(String(!!(initial & 2)));
+				const preview = container.querySelector<HTMLElement>('#preview')!;
+				const frame = preview.getBoundingClientRect().toJSON();
+				const timeline = container.querySelector<HTMLElement>('.timeline-row')!;
+				const grid = container.querySelector<HTMLElement>('.timeline-layout')!;
+				for (const mask of [0, 1, 3, 2]) {
+					if (start.ariaPressed !== String(!!(mask & 1))) start.click();
+					if (end.ariaPressed !== String(!!(mask & 2))) end.click();
+					await tick();
+					await new Promise(requestAnimationFrame);
+					expect(container.querySelector('#preview')).toBe(preview);
+					expect(preview.getBoundingClientRect().toJSON()).toEqual(frame);
+					expect(container.querySelector('.timeline-row')).toBe(timeline);
+					const left = grid
+						.querySelector<HTMLElement>('.panel-start,.left')!
+						.getBoundingClientRect();
+					const right = grid
+						.querySelector<HTMLElement>('.panel-end,.output-stack')!
+						.getBoundingClientRect();
+					const row = timeline.getBoundingClientRect();
+					expect(row.width).toBe(
+						grid.clientWidth - (mask & 1 ? left.width + 1 : 0) - (mask & 2 ? right.width + 1 : 0)
+					);
+					expect(row.left).toBe(
+						speech ? (mask & 2 ? right.right + 1 : 0) : mask & 1 ? left.right + 1 : 0
+					);
+					expect(left.bottom === row.bottom).toBe(!!(mask & 1));
+					expect(right.bottom === row.bottom).toBe(!!(mask & 2));
+					const tools = timeline.querySelector<HTMLElement>('.timeline-toolbar,.range-tools')!;
+					expect(tools.scrollWidth).toBeLessThanOrEqual(tools.clientWidth + 1);
+				}
+			}
+			state.export.selectedChoice = 'images';
+			await tick();
+			expect(container.querySelector('.panel-extension.end')?.ariaPressed).toBe('true');
+			expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('false');
+			state.export.selectedChoice = 'subtitles';
+			await tick();
+			expect(container.querySelector('.panel-extension')).toBeNull();
+			state.currentTab = ProjectEditorTabs.Translations;
+			await tick();
+			expect(container.querySelector('.panel-extension')).toBeNull();
+			state.currentTab = ProjectEditorTabs.VideoEditor;
+			for (const [width, height] of [
+				[390, 844],
+				[844, 390]
+			]) {
+				await page.viewport(width, height);
+				await expect.poll(() => container.querySelector('.panel-extension')).toBeNull();
+				expect(container.querySelector('.timeline-layout')).toBeNull();
+			}
+			expect(getProjectSession(project).history.canUndo).toBe(false);
+		} finally {
+			setLocale('en');
+		}
+	},
+	30000
+);
+
+it('keeps the visible playhead anchored and shares only sizes across desktop workspaces', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	state.timeline.zoom = 60;
+	state.timeline.cursorPosition = 18000;
+	state.timeline.scrollX = 860;
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	const tracks = container.querySelector<HTMLElement>('#timeline')!;
+	await expect.poll(() => tracks.scrollLeft).toBe(860);
+	const cursor = container.querySelector<HTMLElement>('.playhead-ruler')!;
+	const x = cursor.getBoundingClientRect().left;
+	container.querySelector<HTMLButtonElement>('.panel-extension:not(.end)')!.click();
+	await expect.poll(() => cursor.getBoundingClientRect().left).toBeCloseTo(x, 0);
+	expect(tracks.scrollLeft).toBe(557);
+	expect(state.timeline.zoom).toBe(60);
+	expect(state.timeline.cursorPosition).toBe(18000);
+	const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+	expect(layout.styleExtensions).toBe(2);
+	expect(layout.animationExtensions).toBe(3);
+	container
+		.querySelector<HTMLElement>('[data-testid="timeline-height-resizer"]')!
+		.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+	container
+		.querySelector<HTMLElement>('[data-testid="style-panel-resizer"]')!
+		.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	expect(container.querySelector<HTMLElement>('.panel-start')!.offsetWidth).toBe(322);
+	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetHeight).toBe(326);
+	await page.viewport(1024, 768);
+	await page.viewport(1440, 900);
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	expect(container.querySelector<HTMLElement>('.panel-start')!.offsetWidth).toBe(322);
+	expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('false');
+	document.querySelector<HTMLButtonElement>('.project .name')!.click();
+	await tick();
+	Array.from(document.querySelectorAll<HTMLButtonElement>('.project .popup > button'))
+		.find((button) => button.textContent?.includes('Reset layout'))!
+		.click();
+	await tick();
+	expect(globalState.settings!.persistentUiState.projectEditorLayout).toEqual(
+		DEFAULT_PROJECT_EDITOR_LAYOUT
+	);
+	expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('true');
+	expect(getProjectSession(project).history.canUndo).toBe(false);
 });

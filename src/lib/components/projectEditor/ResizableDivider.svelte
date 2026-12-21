@@ -16,6 +16,7 @@
 		reverse?: boolean;
 		persist?: boolean;
 		displayedValue?: number;
+		referenceSize?: number;
 		class?: string;
 		dataTestId?: string;
 	};
@@ -30,6 +31,7 @@
 		reverse = false,
 		persist = true,
 		displayedValue,
+		referenceSize,
 		class: className = '',
 		dataTestId
 	}: Props = $props();
@@ -93,7 +95,7 @@
 		isDragging = true;
 		resizeStartPosition = getPointerPosition(event);
 		resizeStartValue = currentValue;
-		resizeContainerSize = getContainerSize(event.currentTarget as HTMLElement);
+		resizeContainerSize = referenceSize || getContainerSize(event.currentTarget as HTMLElement);
 		previousBodyCursor = document.body.style.cursor;
 		previousBodyUserSelect = document.body.style.userSelect;
 		document.body.style.cursor = orientation === 'vertical' ? 'col-resize' : 'row-resize';

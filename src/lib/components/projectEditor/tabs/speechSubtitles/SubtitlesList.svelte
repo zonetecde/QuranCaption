@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { Clip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -149,7 +150,10 @@
 	<div
 		class="flex h-10 shrink-0 items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3"
 	>
-		<h3 class="m-0 hidden text-sm font-semibold text-[var(--text-primary)] xl:block">
+		<h3
+			title={$LL.editor.transcriptSegments()}
+			class="m-0 hidden lg:me-1 lg:truncate text-sm font-semibold text-[var(--text-primary)] xl:block"
+		>
 			{$LL.editor.transcriptSegments()}
 		</h3>
 
@@ -170,6 +174,7 @@
 		>
 			{filteredClips().length}
 		</div>
+		<PanelExtension />
 	</div>
 
 	<div

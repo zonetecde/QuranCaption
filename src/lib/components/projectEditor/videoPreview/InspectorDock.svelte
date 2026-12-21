@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { toggleComposition } from '../tabs/styleEditor/StyleTarget.svelte';
 	import { studioLabels } from '../tabs/styleEditor/studioLabels';
@@ -22,33 +23,36 @@
 </script>
 
 <div class="dock">
-	{#if !external}<nav class:style>
-			<button
-				type="button"
-				aria-pressed={!preview.showLayers && !composition}
-				onclick={() => {
-					preview.showLayers = false;
-					if (composition) toggleComposition();
-				}}><span class="material-icons-outlined">tune</span>{$touchTimeline.inspector()}</button
-			>
-			{#if style}
+	{#if !external}<div class="inspector-tabs flex items-center bg-secondary pe-1">
+			<nav class:style>
 				<button
 					type="button"
-					aria-pressed={!preview.showLayers && composition}
+					aria-pressed={!preview.showLayers && !composition}
 					onclick={() => {
 						preview.showLayers = false;
-						if (!composition) toggleComposition();
-					}}>{$studioLabels.composition()}</button
+						if (composition) toggleComposition();
+					}}><span class="material-icons-outlined">tune</span>{$touchTimeline.inspector()}</button
 				>
-			{/if}
-			<button
-				type="button"
-				aria-pressed={preview.showLayers}
-				title={shortcutTitle(actionLabel('TOGGLE_LAYERS'), keys?.TOGGLE_LAYERS.keys)}
-				onclick={() => (preview.showLayers = true)}
-				><span class="material-icons-outlined">layers</span>{actionLabel('TOGGLE_LAYERS')}</button
-			>
-		</nav>{/if}
+				{#if style}
+					<button
+						type="button"
+						aria-pressed={!preview.showLayers && composition}
+						onclick={() => {
+							preview.showLayers = false;
+							if (!composition) toggleComposition();
+						}}>{$studioLabels.composition()}</button
+					>
+				{/if}
+				<button
+					type="button"
+					aria-pressed={preview.showLayers}
+					title={shortcutTitle(actionLabel('TOGGLE_LAYERS'), keys?.TOGGLE_LAYERS.keys)}
+					onclick={() => (preview.showLayers = true)}
+					><span class="material-icons-outlined">layers</span>{actionLabel('TOGGLE_LAYERS')}</button
+				>
+			</nav>
+			<PanelExtension end />
+		</div>{/if}
 	{#if preview.showLayers}<LayersPanel />
 	{:else}
 		{#if flags?.locked && !flags.inheritedLock}<button
@@ -69,10 +73,14 @@
 		min-height: 0;
 		gap: 4px;
 	}
-	nav {
-		display: flex;
+	.inspector-tabs {
 		border-bottom: 1px solid var(--border-color);
-		min-height: 44px;
+	}
+	nav {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		min-height: 43px;
 	}
 	button {
 		flex: 1;
@@ -88,7 +96,9 @@
 		cursor: pointer;
 	}
 	nav.style button {
-		flex: 1 0 auto;
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	nav.style span {
 		display: none;

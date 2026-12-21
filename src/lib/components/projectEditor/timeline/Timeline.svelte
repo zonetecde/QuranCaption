@@ -165,29 +165,59 @@
 		memory.origin = pixelsToTime(timelineTracksDiv.scrollLeft, view.zoom);
 		memory.zoom = view.zoom;
 	}
-	/** Recalcule la vue sans déplacer le curseur ni les bornes. @returns {void} */
-	function fit(): void {
-		if (!exportRange || !timelineTracksDiv || !tracksViewportWidth) return;
-		const { start, end, duration } = exportRange;
-		const width = tracksViewportWidth - headerWidth;
-		const clips = timeline.getSubtitleTrack().clips;
-		const framing = fitTimeline(width, duration, clips, start, end);
-		output.minimum = Math.min(0.2, Math.max(0.0001, ((width - 32) * 1000) / Math.max(1, duration)));
-		output.zoom = memory.zoom ?? framing.zoom;
-		const x =
-			memory.origin === undefined ? framing.scrollX : timeToPixels(memory.origin, output.zoom);
+	/** Recalcule la vue sans déplacer le curseur ni les bornes.
+	 * @param {number} [anchor] Défilement provisoire après redimensionnement.
+	 * @returns {void}
+	 */
+	function fit(anchor?: number): void {
+		if (!timelineTracksDiv || !tracksViewportWidth) return;
+		let x = anchor;
+		if (exportRange) {
+			const { start, end, duration } = exportRange;
+			const width = tracksViewportWidth - headerWidth;
+			const clips = timeline.getSubtitleTrack().clips;
+			const framing = fitTimeline(width, duration, clips, start, end);
+			output.minimum = Math.min(
+				0.2,
+				Math.max(0.0001, ((width - 32) * 1000) / Math.max(1, duration))
+			);
+			output.zoom = memory.zoom ?? framing.zoom;
+			x =
+				memory.origin === undefined
+					? framing.scrollX
+					: (anchor ?? timeToPixels(memory.origin, output.zoom));
+		}
+		if (x === undefined) return;
 		void tick().then(() => {
-			if (timelineTracksDiv) {
+			if (timelineTracksDiv?.isConnected) {
 				timelineTracksDiv.scrollLeft = x;
 				syncScroll();
 			}
 		});
 	}
+	let previousFrame: { left: number; width: number; header: number } | undefined;
 	$effect(() => {
-		if (!exportRange || !tracksViewportWidth) return;
-		void headerWidth;
-		void exportRange.duration;
-		untrack(fit);
+		if (!timelineTracksDiv || !tracksViewportWidth) return;
+		const width = tracksViewportWidth;
+		const header = headerWidth;
+		const left = timelineTracksDiv.getBoundingClientRect().left;
+		const compactWindow = display.compact;
+		void exportRange?.duration;
+		untrack(() => {
+			const before = previousFrame;
+			previousFrame = compactWindow ? undefined : { left, width, header };
+			let anchor: number | undefined;
+			if (before && width !== before.width && (!exporting || manual)) {
+				// Garder le curseur à son abscisse écran sans rappeler un curseur volontairement hors champ.
+				const time = timeToPixels(timelineState().cursorPosition, view.zoom);
+				const offset = before.header + time - view.scrollX;
+				if (offset >= before.header && offset <= before.width) {
+					const target = Math.min(width - 12, Math.max(header + 12, before.left + offset - left));
+					anchor = time + header - target;
+				}
+			}
+			fit(anchor);
+		});
 	});
 	$effect(() => {
 		if (exporting) timelineMemory(project, false).previewCursor = timelineState().cursorPosition;
@@ -708,7 +738,7 @@
 		 */
 		function clearHeader(event: PointerEvent): void {
 			if (!selectedLane || !(event.target instanceof Element)) return;
-			if (event.target.closest('.track-left-part.selected')) return;
+			if (event.target.closest('.track-left-part.selected, .panel-extension')) return;
 			selectedLane = '';
 		}
 		window.addEventListener('pointerdown', clearHeader, true);
@@ -1102,6 +1132,7 @@
 	>
 		{#snippet navigation()}
 			<TimelineNavigation
+				narrow={!display.compact && tracksViewportWidth > 0 && tracksViewportWidth < 760}
 				{canCenter}
 				{selectionRange}
 				{openLibrary}
@@ -1541,6 +1572,14 @@
 		pointer-events: none;
 		overflow: hidden;
 		z-index: 24;
+	}
+	@container tracks (width < 620px) {
+		.range-tools :global(button span) {
+			display: none;
+		}
+		.zoom input {
+			max-width: 66px;
+		}
 	}
 	.range-tools {
 		display: flex;

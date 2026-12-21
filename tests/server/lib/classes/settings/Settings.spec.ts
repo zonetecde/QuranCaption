@@ -301,7 +301,13 @@ describe('loading partial editor layout settings', () => {
 			exportLandscapeSheet: 40,
 			videoPanels: 3,
 			stylePanels: 1,
-			animationPanels: 2
+			animationPanels: 2,
+			videoExtensions: 2,
+			styleExtensions: 1,
+			animationExtensions: 0,
+			subtitleExtensions: 2,
+			speechExtensions: 1,
+			exportExtensions: 3
 		};
 		Object.assign(saved.persistentUiState.projectEditorLayout, layout);
 		vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(saved));

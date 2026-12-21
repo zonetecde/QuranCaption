@@ -14,7 +14,15 @@
 	} = $props();
 </script>
 
-<button class="rail" class:right type="button" {title} {onclick}>
+<button
+	class="rail"
+	class:panel-start={!right}
+	class:panel-end={right}
+	class:right
+	type="button"
+	{title}
+	{onclick}
+>
 	<span class="material-icons-outlined" aria-hidden="true">{icon}</span><span>{label}</span>
 </button>
 

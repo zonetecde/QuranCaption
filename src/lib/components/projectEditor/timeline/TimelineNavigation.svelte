@@ -50,6 +50,7 @@
 		center,
 		canCenter,
 		selectionRange,
+		narrow = false,
 		transitionsEnabled = false,
 		zoomControls,
 		openLibrary
@@ -62,6 +63,7 @@
 		center: () => void;
 		canCenter: boolean;
 		selectionRange: { startTime: number; endTime: number } | null;
+		narrow?: boolean;
 		transitionsEnabled?: boolean;
 		zoomControls?: Snippet;
 		openLibrary?: (texts: boolean) => void;
@@ -238,10 +240,14 @@
 >
 	<button
 		class="add"
+		aria-label={$workspaceMedia.addTrack()}
 		aria-haspopup="menu"
 		title={$workspaceMedia.addTrack()}
 		onclick={(e) => menu?.show(e)}
-		><Icon name="Plus" size={15} />{$workspaceMedia.addTrack()}{#if !display.compact}<Icon
+		><Icon
+			name="Plus"
+			size={15}
+		/>{#if !narrow}{$workspaceMedia.addTrack()}{/if}{#if !display.compact && !narrow}<Icon
 				name="ChevronDown"
 				size={12}
 			/>{/if}</button
@@ -292,7 +298,7 @@
 			aria-pressed={snap}
 			onclick={() => (snap = !snap)}><Icon name="Magnet" size={16} /></button
 		>{/if}
-	{#if mobileVideo}
+	{#if mobileVideo || narrow}
 		<button
 			class="more"
 			aria-label={$LL.common.actions()}
@@ -312,12 +318,12 @@
 	{/if}
 	{@render zoomControls?.()}
 </nav>
-{#if mobileVideo}
+{#if mobileVideo || narrow}
 	<ContextMenu bind:this={more}>
 		<li class="navigation-actions" onpointerdowncapture={holdHelp}>
 			{@render navigationActions()}
 		</li>
-		{@const verses = globalState.getSubtitleClips}
+		{@const verses = narrow ? [] : globalState.getSubtitleClips}
 		{#each verses as clip, index}
 			{@const previous = verses[index - 1]}
 			{#if !previous || previous.surah !== clip.surah || previous.verse !== clip.verse}
@@ -521,7 +527,7 @@
 		margin: 0 5px;
 		flex: none;
 	}
-	@media (width>=64rem) and (width<1230px) {
+	@container tracks (width < 920px) {
 		nav {
 			gap: 1px;
 			padding: 0 6px;
@@ -541,6 +547,15 @@
 		padding: 0 9px;
 		gap: 7px;
 		font-size: 13px;
+	}
+	@container tracks (width < 760px) {
+		nav:not(.mobile) .add {
+			padding-inline: 5px;
+		}
+		nav .more {
+			margin-left: 0;
+			font-variant-numeric: tabular-nums;
+		}
 	}
 	nav.mobile {
 		order: 5;

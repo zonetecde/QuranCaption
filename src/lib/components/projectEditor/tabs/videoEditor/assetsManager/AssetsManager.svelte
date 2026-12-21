@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import CloseButton from '$lib/components/shared/CloseButton.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
@@ -112,7 +113,9 @@
 					>
 				{/each}
 			{/if}
-			{#if !display.compact}<CloseButton
+			{#if !display.compact}
+				<PanelExtension end />
+				<CloseButton
 					label={$LL.common.close() + ' ' + $workspaceMedia.right()}
 					onclick={() => (inspector.open = false)}
 				/>{/if}

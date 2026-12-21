@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import Exporter from '$lib/services/export/Exporter';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -107,6 +108,8 @@
 				end = units.length - 1;
 			}}>{d.reset()}</button
 		>
+
+		<PanelExtension />
 	</h2>
 	<section>
 		{#if units.length}
@@ -138,18 +141,20 @@
 		bind:imageEnd={end}
 		ranges={count ? [range] : []}
 	/>{/if}
-<aside class="right">
-	<h2>{d.settings()}</h2>
-	<section><ExportFolderPicker /></section>
-	<section>
-		<strong>PNG</strong>
-		<div class="pair">{d.files()}<b>{count}</b></div>
-		<div class="pair">{$LL.export.dimensionsColumn()}<b>{dim.width} × {dim.height}</b></div>
-	</section>
-</aside>
-<footer>
-	<div class="pair">{d.selection()}<b>{count} PNG</b></div>
-	<button class="primary" onclick={exportImages} disabled={starting || !count}
-		>{copy.exportImages()}</button
-	>
-</footer>
+<div class="contents output-stack">
+	<aside class="right">
+		<h2>{d.settings()}<PanelExtension end push /></h2>
+		<section><ExportFolderPicker /></section>
+		<section>
+			<strong>PNG</strong>
+			<div class="pair">{d.files()}<b>{count}</b></div>
+			<div class="pair">{$LL.export.dimensionsColumn()}<b>{dim.width} × {dim.height}</b></div>
+		</section>
+	</aside>
+	<footer>
+		<div class="pair">{d.selection()}<b>{count} PNG</b></div>
+		<button class="primary" onclick={exportImages} disabled={starting || !count}
+			>{copy.exportImages()}</button
+		>
+	</footer>
+</div>

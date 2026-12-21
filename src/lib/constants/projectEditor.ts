@@ -27,6 +27,13 @@ export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	videoPanels: 0,
 	stylePanels: 0,
 	animationPanels: 0,
+	// Extension jusqu’en bas, 1 pour le début de ligne et 2 pour la fin.
+	videoExtensions: 1,
+	subtitleExtensions: 0,
+	speechExtensions: 0,
+	styleExtensions: 3,
+	animationExtensions: 3,
+	exportExtensions: 0,
 	catalogPreview: 0,
 	exportSheet: 0,
 	exportLandscapeSheet: 0

@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'Shortcuts to insert pre-defined subtitle clips'
 	},
 	shortcutAction: {
+		TOGGLE_START_EXTENSION: 'Left panel height',
+		TOGGLE_END_EXTENSION: 'Right panel height',
 		EXPORT_START: 'Set export start',
 		EXPORT_END: 'Set export end',
 		TOGGLE_LAYERS: 'Layers',
@@ -71,6 +73,8 @@ export default {
 		PREVIOUS_MARKED_SEGMENT: 'Go to Previous Marked Segment'
 	},
 	shortcutActionDesc: {
+		TOGGLE_START_EXTENSION: 'Extend the left panel to the bottom or restore its height',
+		TOGGLE_END_EXTENSION: 'Extend the right panel to the bottom or restore its height',
 		TOGGLE_STYLE_LIBRARY: 'Show or hide the style and effects library',
 		TOGGLE_STYLE_INSPECTOR: 'Show or hide the style inspector',
 		MOVE_FORWARD: 'Move preview forward by 2 seconds',

@@ -14,18 +14,20 @@
 	);
 </script>
 
-{#if !display.compact}<Divider
-		orientation="horizontal"
-		reverse
-		bind:value={layout.timelineHeight}
-		displayedValue={height}
-		min={180}
-		{max}
-		dataTestId="timeline-height-resizer"
-	/>{/if}
-<div
-	class={display.compact ? 'contents' : 'timeline-row flex flex-col min-h-0 shrink-0'}
-	style:height={display.compact ? undefined : height + 'px'}
->
-	{@render children()}
+<div class={display.compact ? 'contents' : 'timeline-bottom'}>
+	{#if !display.compact}<Divider
+			orientation="horizontal"
+			reverse
+			bind:value={layout.timelineHeight}
+			displayedValue={height}
+			min={180}
+			{max}
+			dataTestId="timeline-height-resizer"
+		/>{/if}
+	<div
+		class={display.compact ? 'contents' : 'timeline-row flex flex-col min-h-0 shrink-0'}
+		style:height={display.compact ? undefined : height + 'px'}
+	>
+		{@render children()}
+	</div>
 </div>

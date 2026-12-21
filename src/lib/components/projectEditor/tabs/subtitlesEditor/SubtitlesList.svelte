@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 
 	import {
@@ -279,6 +280,8 @@
 					{/snippet}
 				</Item>
 			</ContextMenu>
+
+			<PanelExtension />
 			{#if compact}<button aria-label={$LL.common.close()} onclick={onPick}
 					><Icon name="X" /></button
 				>{/if}

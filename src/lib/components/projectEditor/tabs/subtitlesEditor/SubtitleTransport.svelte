@@ -21,7 +21,7 @@
 	});
 </script>
 
-<div class="transport border-color" class:border-t={!compact} dir="ltr">
+<div class="panel-transport transport border-color" class:border-t={!compact} dir="ltr">
 	<span
 		>{clock(time)}{#if !compact}<small> / {clock(length)}</small>{/if}</span
 	>

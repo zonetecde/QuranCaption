@@ -45,6 +45,7 @@
 <div
 	class="export-desk"
 	class:output
+	class:timeline-layout={temporal && !display.compact}
 	class:temporal
 	class:expanded
 	bind:clientHeight={height}
@@ -142,9 +143,12 @@
 		--blue: var(--accent-primary);
 		--active: color-mix(in srgb, var(--blue) 16%, var(--bg-secondary));
 		display: grid;
-		grid-template-columns: var(--left) 1px minmax(0, 1fr) 1px var(--right);
-		grid-template-rows: minmax(0, 1fr) auto;
-		grid-template-areas: 'l a c b r' 'l a c b f';
+		--workspace-columns: var(--left) 1px minmax(0, 1fr) 1px var(--right);
+		&:where(:not(.timeline-layout)) {
+			grid-template-columns: var(--workspace-columns);
+			grid-template-rows: minmax(0, 1fr) auto;
+			grid-template-areas: 'l a c b r' 'l a c b f';
+		}
 		height: 100%;
 		min-height: 0;
 		background: var(--bg-primary);
@@ -366,9 +370,21 @@
 	}
 
 	@media (width>=64rem) {
-		.temporal {
-			grid-template-areas: 'l a c b r' 'l a c b f' 't t t t t';
-			grid-template-rows: minmax(0, 1fr) auto auto;
+		.temporal :global(aside h2) {
+			padding-inline: clamp(8px, 12% - 17px, 18px);
+			gap: 6px;
+		}
+		.temporal :global(.output-stack) {
+			grid-area: r;
+			display: flex;
+			flex-direction: column;
+			min-height: 0;
+		}
+		.temporal :global(aside.right) {
+			flex: 1;
+		}
+		.temporal :global(footer) {
+			flex: none;
 		}
 	}
 	@media (width<64rem) {

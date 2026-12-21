@@ -1270,6 +1270,49 @@ select {
 		--panel-header: 42px;
 	}
 }
+/* Les lignes centrales restent fixes. Seules les limites des volets changent. */
+.extend-start {
+	--workspace-areas: 'l a c b r' 'l a f f f' 'l a t t t';
+}
+.extend-end {
+	--workspace-areas: 'l a c b r' 'f f f b r' 't t t b r';
+}
+.extend-start.extend-end {
+	--workspace-areas: 'l a c b r' 'l a f b r' 'l a t b r';
+}
+.timeline-layout:not(.compact) {
+	display: grid;
+	grid-template-columns: var(--workspace-columns, auto auto minmax(0, 1fr) auto auto);
+	grid-template-rows: minmax(0, 1fr) auto auto;
+	grid-template-areas: var(--workspace-areas, 'l a c b r' 'f f f f f' 't t t t t');
+}
+.timeline-layout:not(.compact) .layout-contents {
+	display: contents;
+}
+.timeline-layout .panel-start {
+	grid-area: l;
+}
+.timeline-layout .split-start {
+	grid-area: a;
+}
+.timeline-layout .panel-center {
+	grid-area: c;
+}
+.timeline-layout .split-end {
+	grid-area: b;
+}
+.timeline-layout .panel-end {
+	grid-area: r;
+}
+.timeline-layout .panel-transport {
+	grid-area: f;
+}
+.timeline-bottom {
+	container: tracks / inline-size;
+	grid-area: t;
+	min-width: 0;
+	min-height: 0;
+}
 .workspace-viewer {
 	display: flex;
 	flex-direction: column;

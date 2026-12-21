@@ -1,5 +1,7 @@
 export default {
 	workspaceMedia: {
+		extendPanel: 'تمديد اللوحة إلى الأسفل',
+		restorePanel: 'استعادة ارتفاع اللوحة',
 		append: 'إضافة في النهاية',
 		mute: 'كتم صوت المعاينة',
 		unmute: 'تشغيل صوت المعاينة',

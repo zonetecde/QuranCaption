@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'اختصارات لإدراج مقاطع الترجمة المحددة مسبقًا'
 	},
 	shortcutAction: {
+		TOGGLE_START_EXTENSION: 'ارتفاع اللوحة اليمنى',
+		TOGGLE_END_EXTENSION: 'ارتفاع اللوحة اليسرى',
 		EXPORT_START: 'تحديد بداية التصدير',
 		EXPORT_END: 'تحديد نهاية التصدير',
 		TOGGLE_LAYERS: 'الطبقات',
@@ -71,6 +73,8 @@ export default {
 		PREVIOUS_MARKED_SEGMENT: 'الانتقال إلى المقطع المحدد السابق'
 	},
 	shortcutActionDesc: {
+		TOGGLE_START_EXTENSION: 'تمديد اللوحة اليمنى إلى الأسفل أو استعادة ارتفاعها',
+		TOGGLE_END_EXTENSION: 'تمديد اللوحة اليسرى إلى الأسفل أو استعادة ارتفاعها',
 		TOGGLE_STYLE_LIBRARY: 'إظهار مكتبة الأنماط والتأثيرات أو إخفاؤها',
 		TOGGLE_STYLE_INSPECTOR: 'إظهار لوحة خصائص النمط أو إخفاؤها',
 		MOVE_FORWARD: 'نقل المعاينة للأمام بمقدار ثانيتين',

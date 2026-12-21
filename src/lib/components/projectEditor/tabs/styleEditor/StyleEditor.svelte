@@ -173,6 +173,7 @@
 
 <div
 	class="style-editor flex-col h-full flex-grow w-full max-w-full flex overflow-hidden min-h-0"
+	class:timeline-layout={!compact}
 	class:h-full={compact}
 	class:flex-1={!compact}
 	bind:clientHeight={height}
@@ -180,10 +181,10 @@
 	class:landscape
 	style:--preview-height={split + '%'}
 >
-	<div class={compact ? 'contents' : 'flex flex-1 min-h-0'}>
+	<div class="contents">
 		{#if compact || inspector.libraryOpen}
 			<section
-				class="settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col"
+				class="panel-start settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col"
 				style:width={compact ? undefined : grid.left + 'px'}
 				class:invisible={showingTimeline}
 				inert={showingTimeline ||
@@ -212,6 +213,7 @@
 			{#if !compact}
 				<DiviseurRedimensionnable
 					orientation="vertical"
+					class="split-start"
 					bind:value={layout.videoEditorPanelWidth}
 					displayedValue={grid.left}
 					min={220}
@@ -240,7 +242,7 @@
 				onclick={() => (inspector.libraryOpen = true)}
 			/>
 		{/if}
-		<section class="work-area relative flex-1 min-w-0 flex flex-col min-h-0">
+		<section class="panel-center work-area relative flex-1 min-w-0 flex flex-col min-h-0">
 			<div
 				class="preview-area workspace-viewer"
 				class:editing-words={!!words}
@@ -312,13 +314,14 @@
 				<DiviseurRedimensionnable
 					orientation="vertical"
 					reverse
+					class="split-end"
 					bind:value={layout.inspectorWidth}
 					displayedValue={grid.right}
 					min={250}
 					max={grid.rightMax}
 					dataTestId="inspector-resizer"
 				/>
-				<div class="shrink-0 min-h-0" style:width={grid.right + 'px'}>
+				<div class="panel-end shrink-0 min-h-0" style:width={grid.right + 'px'}>
 					{#if publishing}<PublishForm />{/if}
 					<div class="h-full" hidden={publishing}>
 						<InspectorDock

@@ -17,6 +17,12 @@
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const grid = $derived(workspaceWidths(layout, display.width));
+	let centerHeight = $state(0);
+	const previewHeight = $derived(
+		compact || !centerHeight
+			? layout.subtitlesEditorPreviewHeight + '%'
+			: (centerHeight * layout.subtitlesEditorPreviewHeight) / 100 + 'px'
+	);
 
 	const splitKey = $derived(landscape ? 'subtitlesWordsWidth' : 'subtitlesWordsHeight');
 	const split = $derived(Math.min(75, Math.max(42, layout[splitKey] ?? (landscape ? 52 : 72))));
@@ -45,14 +51,15 @@
 	<WordTimings />
 {:else}
 	<div
+		class:timeline-layout={!compact}
 		class:compact
 		class:landscape
 		style:--split={split / 100}
 		class="flex-grow w-full max-w-full flex flex-col overflow-hidden h-full min-h-0"
 	>
-		<div class:flex-row-reverse={!compact} class="panels flex min-h-0 flex-1 overflow-hidden">
+		<div class="layout-contents panels flex min-h-0 flex-1 overflow-hidden">
 			<section
-				class="side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
+				class="panel-end side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
 				class:resting={compact && panel !== 'settings'}
 				style={`width: ${grid.right}px;`}
 			>
@@ -63,6 +70,7 @@
 			</section>
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
+					class="split-end"
 					bind:value={layout.inspectorWidth}
 					displayedValue={grid.right}
 					min={250}
@@ -72,7 +80,8 @@
 				/>
 			{/if}
 			<section
-				class="work-area flex-1 min-w-0 flex flex-col min-h-0 bg-primary"
+				bind:clientHeight={centerHeight}
+				class="panel-center work-area flex-1 min-w-0 flex flex-col min-h-0 bg-primary"
 				inert={compact && (panel !== null || fullscreen)}
 			>
 				<SubtitlesWorkspace onPanel={(value) => (panel = value)} />
@@ -90,6 +99,7 @@
 			</section>
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
+					class="split-start"
 					bind:value={layout.videoEditorPanelWidth}
 					displayedValue={grid.left}
 					min={220}
@@ -99,7 +109,7 @@
 			<section
 				class:resting={!showingList}
 				inert={!showingList}
-				class="side review flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex flex-col border border-color rounded-lg border-l-0 relative"
+				class="panel-start side review flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex flex-col border border-color rounded-lg border-l-0 relative"
 				style={`width: ${grid.left}px;`}
 			>
 				{#if compact && showingList && !fullscreen}{@render panelHeader(
@@ -107,7 +117,7 @@
 					)}{/if}
 				<div
 					class="subtitles-preview relative shrink-0 overflow-hidden"
-					style={`height: ${layout.subtitlesEditorPreviewHeight}%;`}
+					style:height={previewHeight}
 				>
 					<VideoPreview showControls={compact && showingList} />
 					{#if !compact}
@@ -125,6 +135,7 @@
 
 				<DiviseurRedimensionnable
 					orientation="horizontal"
+					referenceSize={compact ? undefined : centerHeight}
 					bind:value={layout.subtitlesEditorPreviewHeight}
 					min={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.min}
 					max={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.max}

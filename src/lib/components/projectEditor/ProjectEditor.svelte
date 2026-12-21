@@ -31,7 +31,31 @@
 		timelineAssetSelection
 	} from './timeline/timelineAssetClipboard.svelte';
 
-	// Le lecteur natif appartient à l'éditeur. Seul son emplacement change avec l'onglet.
+	const extensionKey = $derived.by(() => {
+		const project = globalState.currentProject;
+		if (display.compact || !project) return;
+		const state = project.projectEditorState;
+		switch (state.currentTab) {
+			case ProjectEditorTabs.VideoEditor:
+				return 'videoExtensions';
+			case ProjectEditorTabs.Style:
+				return 'styleExtensions';
+			case ProjectEditorTabs.Animations:
+				return 'animationExtensions';
+			case ProjectEditorTabs.SubtitlesEditor:
+				if (!globalState.shared.wbwEdit.active)
+					return project.kind === 'speech' ? 'speechExtensions' : 'subtitleExtensions';
+				break;
+			case ProjectEditorTabs.Export:
+				if (project.content.videoStyle && ['video', 'images'].includes(state.export.selectedChoice))
+					return 'exportExtensions';
+		}
+	});
+	const extensions = $derived(
+		extensionKey ? globalState.settings!.persistentUiState.projectEditorLayout[extensionKey] : 0
+	);
+	setContext('panel-extension', () => extensionKey);
+
 	const panelKey = $derived.by(() => {
 		const tab = globalState.currentProject?.projectEditorState.currentTab;
 		if (display.compact) return;
@@ -57,6 +81,13 @@
 			void Settings.save();
 		}
 	});
+	const startOpen = $derived(!panelKey || inspector.libraryOpen);
+	const endOpen = $derived(
+		!panelKey ||
+			inspector.open !== false ||
+			(panelKey === 'stylePanels' && globalState.presetLibrary.publishMode)
+	);
+	// Le lecteur natif appartient à l'éditeur. Seul son emplacement change avec l'onglet.
 	const preview = $state<PreviewSlot>({ showControls: false });
 	setContext(VideoPreviewWorkspace, preview);
 	let viewer = $state<HTMLDivElement>();
@@ -259,7 +290,11 @@
 	});
 </script>
 
-<div class="flex flex-col h-full bg-secondary min-h-0 overflow-hidden">
+<div
+	class="flex flex-col h-full bg-secondary min-h-0 overflow-hidden"
+	class:extend-start={startOpen && !!(extensions & 1)}
+	class:extend-end={endOpen && !!(extensions & 2)}
+>
 	{#if display.compact}
 		<div class="shrink-0 max-lg:order-last">
 			<Navigator />

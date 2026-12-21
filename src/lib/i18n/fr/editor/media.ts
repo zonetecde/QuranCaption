@@ -1,5 +1,7 @@
 export default {
 	workspaceMedia: {
+		extendPanel: 'Étendre le panneau jusqu’en bas',
+		restorePanel: 'Rétablir la hauteur du panneau',
 		append: 'Ajouter à la fin',
 		mute: 'Couper le son de l’aperçu',
 		unmute: 'Réactiver le son de l’aperçu',

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import CloseButton from '$lib/components/shared/CloseButton.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { workspaceMedia, touchTimeline } from '$lib/i18n/touchTimeline';
@@ -281,6 +282,8 @@
 				aria-pressed={grid}
 				onclick={() => (grid = !grid)}><Icon name={grid ? 'List' : 'LayoutGrid'} /></button
 			>
+
+			<PanelExtension />
 			<CloseButton
 				label={$LL.common.close() + ' ' + $workspaceMedia.left()}
 				onclick={() => (inspector.libraryOpen = false)}

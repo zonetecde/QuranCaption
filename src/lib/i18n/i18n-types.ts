@@ -846,6 +846,14 @@ type RootTranslation = {
 		subtitleIndividualStyles: string;
 		workspaceMedia: {
 			/**
+			 * E​x​t​e​n​d​ ​p​a​n​e​l​ ​t​o​ ​b​o​t​t​o​m
+			 */
+			extendPanel: string;
+			/**
+			 * R​e​s​t​o​r​e​ ​p​a​n​e​l​ ​h​e​i​g​h​t
+			 */
+			restorePanel: string;
+			/**
 			 * A​d​d​ ​a​t​ ​e​n​d
 			 */
 			append: string;
@@ -8228,6 +8236,14 @@ type RootTranslation = {
 		};
 		shortcutAction: {
 			/**
+			 * L​e​f​t​ ​p​a​n​e​l​ ​h​e​i​g​h​t
+			 */
+			TOGGLE_START_EXTENSION: string;
+			/**
+			 * R​i​g​h​t​ ​p​a​n​e​l​ ​h​e​i​g​h​t
+			 */
+			TOGGLE_END_EXTENSION: string;
+			/**
 			 * S​e​t​ ​e​x​p​o​r​t​ ​s​t​a​r​t
 			 */
 			EXPORT_START: string;
@@ -8469,6 +8485,14 @@ type RootTranslation = {
 			PREVIOUS_MARKED_SEGMENT: string;
 		};
 		shortcutActionDesc: {
+			/**
+			 * E​x​t​e​n​d​ ​t​h​e​ ​l​e​f​t​ ​p​a​n​e​l​ ​t​o​ ​t​h​e​ ​b​o​t​t​o​m​ ​o​r​ ​r​e​s​t​o​r​e​ ​i​t​s​ ​h​e​i​g​h​t
+			 */
+			TOGGLE_START_EXTENSION: string;
+			/**
+			 * E​x​t​e​n​d​ ​t​h​e​ ​r​i​g​h​t​ ​p​a​n​e​l​ ​t​o​ ​t​h​e​ ​b​o​t​t​o​m​ ​o​r​ ​r​e​s​t​o​r​e​ ​i​t​s​ ​h​e​i​g​h​t
+			 */
+			TOGGLE_END_EXTENSION: string;
 			/**
 			 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​t​h​e​ ​s​t​y​l​e​ ​a​n​d​ ​e​f​f​e​c​t​s​ ​l​i​b​r​a​r​y
 			 */
@@ -17176,6 +17200,14 @@ export type TranslationFunctions = {
 		subtitleIndividualStyles: () => LocalizedString;
 		workspaceMedia: {
 			/**
+			 * Extend panel to bottom
+			 */
+			extendPanel: () => LocalizedString;
+			/**
+			 * Restore panel height
+			 */
+			restorePanel: () => LocalizedString;
+			/**
 			 * Add at end
 			 */
 			append: () => LocalizedString;
@@ -24475,6 +24507,14 @@ export type TranslationFunctions = {
 		};
 		shortcutAction: {
 			/**
+			 * Left panel height
+			 */
+			TOGGLE_START_EXTENSION: () => LocalizedString;
+			/**
+			 * Right panel height
+			 */
+			TOGGLE_END_EXTENSION: () => LocalizedString;
+			/**
 			 * Set export start
 			 */
 			EXPORT_START: () => LocalizedString;
@@ -24716,6 +24756,14 @@ export type TranslationFunctions = {
 			PREVIOUS_MARKED_SEGMENT: () => LocalizedString;
 		};
 		shortcutActionDesc: {
+			/**
+			 * Extend the left panel to the bottom or restore its height
+			 */
+			TOGGLE_START_EXTENSION: () => LocalizedString;
+			/**
+			 * Extend the right panel to the bottom or restore its height
+			 */
+			TOGGLE_END_EXTENSION: () => LocalizedString;
 			/**
 			 * Show or hide the style and effects library
 			 */

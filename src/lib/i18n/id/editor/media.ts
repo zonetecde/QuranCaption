@@ -1,5 +1,7 @@
 export default {
 	workspaceMedia: {
+		extendPanel: 'Perpanjang panel hingga ke bawah',
+		restorePanel: 'Pulihkan tinggi panel',
 		append: 'Tambahkan di akhir',
 		mute: 'Bisukan pratinjau',
 		unmute: 'Aktifkan suara pratinjau',

@@ -171,7 +171,12 @@
 			searching = false;
 			search?.blur();
 		}
-		if (showSearch && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+		if (
+			!globalState.uiState.isSettingsOpen &&
+			showSearch &&
+			(event.ctrlKey || event.metaKey) &&
+			event.key.toLowerCase() === 'k'
+		) {
 			event.preventDefault();
 			searching = true;
 			requestAnimationFrame(() => search?.focus());

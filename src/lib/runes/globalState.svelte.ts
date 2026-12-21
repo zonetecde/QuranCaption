@@ -150,7 +150,15 @@ class GlobalState {
 		filteredProjects: [] as ProjectDetail[],
 		searchQuery: '',
 		openSettingsSectionDirectly: false,
+		feedbackSource: 'settings_support' as
+			| 'support_prompt'
+			| 'settings_support'
+			| 'donation_post_export',
 		settingsTab: 'support' as
+			| 'idea'
+			| 'bug'
+			| 'review'
+			| 'hugging-face'
 			| 'user-interface'
 			| 'shortcuts'
 			| 'theme'

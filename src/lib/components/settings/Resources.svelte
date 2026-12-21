@@ -101,12 +101,12 @@
 					></progress>
 				{:else}
 					<div class="flex flex-wrap gap-2">
-						{#if item}<button class="btn text-sm" onclick={() => change(id)}
+						{#if item}<button class="pref-action primary" onclick={() => change(id)}
 								>{installed?.item ? media.repair() : media.install()}
 								{size.format((item.size + item.fonts) / 1e6)}</button
 							>{/if}
 						{#if installed && id !== 'qpc2'}<button
-								class="btn text-sm"
+								class="pref-action"
 								onclick={() => change(id, true)}>{copy.remove()}</button
 							>{/if}
 					</div>

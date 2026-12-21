@@ -561,6 +561,11 @@ body {
 	user-select: none;
 }
 
+/* Les notifications restent au-dessus des modales et de la prévisualisation plein écran. */
+.toaster {
+	z-index: 10002 !important;
+}
+
 .toaster.desktop-toasts .app-toast {
 	background: var(--bg-secondary);
 	color: var(--text-primary);

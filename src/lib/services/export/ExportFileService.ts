@@ -139,6 +139,7 @@ export default class ExportFileService {
 				content,
 				folder: globalState.settings?.persistentUiState.androidExportFolder
 			});
+			if (!uri) return '';
 			return trackInExportMonitor
 				? this.trackExportedFile(
 						uri,

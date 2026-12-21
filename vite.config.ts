@@ -5,9 +5,13 @@ import { defineConfig } from 'vite';
 const vitestBrowserHeadless =
 	Reflect.get(globalThis, 'process')?.env?.VITEST_BROWSER_HEADLESS !== 'false';
 
-const android = Reflect.get(globalThis, 'process')?.env?.TAURI_ENV_PLATFORM === 'android';
+const platform = Reflect.get(globalThis, 'process')?.env?.TAURI_ENV_PLATFORM;
+const android = platform === 'android';
+const windows = platform === 'windows';
 
 export default defineConfig({
+	// Android résout les modules Tauri autrement. Ne pas partager les dépendances précompilées.
+	cacheDir: windows ? 'node_modules/.vite-windows' : undefined,
 	resolve: {
 		alias: android
 			? {
@@ -23,6 +27,7 @@ export default defineConfig({
 	envPrefix: ['VITE_', 'TAURI_ENV_PLATFORM'],
 	plugins: [tailwindcss(), sveltekit()],
 	server: {
+		...(windows && { port: 1420, strictPort: true }),
 		watch: {
 			ignored: ['**/src-tauri/target/**']
 		}

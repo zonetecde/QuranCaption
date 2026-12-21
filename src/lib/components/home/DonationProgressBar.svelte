@@ -6,7 +6,7 @@
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 
-	let { suppressed = false }: { suppressed?: boolean } = $props();
+	let { suppressed = false, inline = false }: { suppressed?: boolean; inline?: boolean } = $props();
 
 	const DONATION_API_URL = 'https://api.qurancaption.com/donation/progress';
 	const CACHE_MS = 5 * 60 * 1000;
@@ -89,7 +89,7 @@
 	}
 
 	$effect(() => {
-		if (shouldShowBanner()) {
+		if (inline || shouldShowBanner()) {
 			void loadProgress();
 		} else {
 			isVisible = false;
@@ -97,7 +97,16 @@
 	});
 </script>
 
-{#if isVisible && !isLoading && !suppressed && !globalState.uiState.showReflectionPrompt}
+{#if inline}
+	{#if isVisible && !isLoading}
+		<div class="goal">
+			<strong>{$LL.donation.monthlyGoal()}</strong><span dir="ltr"
+				><b>{currentAmount} $</b> / {goal} $</span
+			>
+		</div>
+		<div class="meter"><div style:width={percentage + '%'}></div></div>
+	{/if}
+{:else if isVisible && !isLoading && !suppressed && !globalState.uiState.showReflectionPrompt}
 	<div class="donation-banner fixed z-[900]">
 		<div class="banner-content p-3.5 sm:p-4">
 			<div class="flex items-start gap-3">
@@ -170,6 +179,26 @@
 {/if}
 
 <style>
+	.goal {
+		display: flex;
+		justify-content: space-between;
+		margin: 20px 0 12px;
+		font-size: 13px;
+	}
+	.goal b {
+		color: #e55a94;
+	}
+	.meter {
+		height: 5px;
+		border-radius: 4px;
+		background: var(--bg-accent);
+		margin-bottom: 24px;
+		overflow: hidden;
+	}
+	.meter div {
+		background: #ff96b9;
+		height: 100%;
+	}
 	.donation-banner {
 		bottom: 0;
 		left: 50%;

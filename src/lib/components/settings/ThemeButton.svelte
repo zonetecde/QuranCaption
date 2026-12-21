@@ -41,6 +41,7 @@
 	class:border-accent-primary={isSelected}
 	class:border-color={!isSelected}
 	class:bg-accent={isSelected}
+	aria-pressed={isSelected}
 	onclick={selectTheme}
 >
 	<div

@@ -30,8 +30,7 @@ export default {
 	showOsNotifications:
 		'Tampilkan notifikasi OS saat ekspor video, segmentasi AI, atau pemangkasan AI selesai.',
 	taskbarAttention: 'Sinyal perhatian taskbar tetap aktif meskipun notifikasi desktop dimatikan.',
-	aboutDescription:
-		'Quran Caption adalah aplikasi desktop yang mengubah bacaan Quran menjadi video bercaption yang indah. Aplikasi ini menggabungkan pemrosesan audio dengan teks Quran untuk membuat video takarir berkualitas profesional untuk dibagikan, dipelajari, dan dakwah.',
+	aboutDescription: 'Buat video tilawah dan ceramah dengan takarir di komputer atau ponsel.',
 	versionLabel: 'Versi {version}',
 	defaultValues: 'Nilai bawaan',
 	defaultValuesDescription:

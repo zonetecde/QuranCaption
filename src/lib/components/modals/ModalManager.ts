@@ -213,6 +213,7 @@ export default class ModalManager {
 
 	static async settingsModal(): Promise<void> {
 		const { globalState } = await import('$lib/runes/globalState.svelte');
+		globalState.uiState.settingsTab = 'support';
 		globalState.uiState.openSettingsSectionDirectly = false;
 		globalState.uiState.isSettingsOpen = !globalState.uiState.isSettingsOpen;
 	}

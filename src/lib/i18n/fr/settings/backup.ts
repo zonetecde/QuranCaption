@@ -4,17 +4,15 @@ export default {
 	stylesFileInvalid: 'Votre fichier de styles est invalide ou corrompu.',
 	projectBackup: 'Sauvegarde de projets et batches',
 	backupDescription:
-		'Exportez tous les projets et batches dans un seul fichier de sauvegarde, ou importez une sauvegarde complète ultérieurement. Vos données sont toujours stockées localement sur votre machine.',
+		'Conservez vos projets et vos lots dans un fichier JSON avant de réinstaller l’application.',
 	openProjectsFolder: 'Ouvrir le dossier des projets',
-	exportAllProjects: 'Exporter tous les projets et batches',
-	exportAllProjectsDescription:
-		'Créez une sauvegarde JSON contenant tous les projets et batches actuellement stockés dans l’application.',
+	exportAllProjects: 'Créer une sauvegarde',
+	exportAllProjectsDescription: 'Les médias sources sont à conserver séparément.',
 	useBeforeReinstalling:
 		'Utilisez ceci avant de réinstaller l’application, de changer de machine ou de conserver une copie hors ligne complète de votre bibliothèque de projets.',
 	exportingBackup: 'Export de la sauvegarde...',
-	importBackup: 'Importer une sauvegarde',
-	importBackupDescription:
-		'Chargez tous les projets et batches depuis un fichier JSON de sauvegarde. Les nouveaux éléments seront ajoutés sans supprimer les existants.',
+	importBackup: 'Restaurer une sauvegarde',
+	importBackupDescription: 'Ajoutez les éléments manquants sans supprimer les projets existants.',
 	importNonDestructive:
 		'L’importation est non destructive — tout nouveau projet ou batch trouvé dans la sauvegarde sera ajouté sans supprimer les existants.',
 	importingBackup: 'Importation de la sauvegarde...',

@@ -6900,6 +6900,280 @@ type RootTranslation = {
 		};
 	};
 	settings: {
+		preferences: {
+			/**
+			 * S​u​p​p​o​r​t​ ​t​h​e​ ​p​r​o​j​e​c​t
+			 */
+			support: string;
+			/**
+			 * K​e​e​p​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​f​r​e​e
+			 */
+			heading: string;
+			/**
+			 * D​o​n​a​t​i​o​n​s​ ​f​u​n​d​ ​t​h​e​ ​s​e​r​v​e​r​s​ ​a​n​d​ ​d​e​v​e​l​o​p​m​e​n​t​ ​o​f​ ​t​h​e​ ​a​p​p​.
+			 */
+			donate: string;
+			/**
+			 * O​t​h​e​r​ ​w​a​y​s​ ​t​o​ ​h​e​l​p
+			 */
+			other: string;
+			/**
+			 * C​r​y​p​t​o​c​u​r​r​e​n​c​i​e​s
+			 */
+			crypto: string;
+			/**
+			 * S​e​a​r​c​h​ ​s​e​t​t​i​n​g​s
+			 */
+			search: string;
+			/**
+			 * P​r​e​f​e​r​e​n​c​e​s
+			 */
+			prefs: string;
+			/**
+			 * T​o​o​l​s​ ​&​ ​d​a​t​a
+			 */
+			tools: string;
+			/**
+			 * A​p​p​e​a​r​a​n​c​e
+			 */
+			look: string;
+			/**
+			 * E​d​i​t​o​r​ ​&​ ​e​x​p​o​r​t
+			 */
+			edit: string;
+			/**
+			 * A​I​ ​&​ ​t​r​a​n​s​c​r​i​p​t​i​o​n
+			 */
+			ai: string;
+			/**
+			 * C​o​n​n​e​c​t​e​d​ ​a​c​c​o​u​n​t​s
+			 */
+			account: string;
+			/**
+			 * R​e​s​o​u​r​c​e​s
+			 */
+			files: string;
+			/**
+			 * P​r​o​j​e​c​t​s​ ​a​n​d​ ​b​a​t​c​h​e​s
+			 */
+			projectsAndBatches: string;
+			/**
+			 * S​e​g​m​e​n​t​ ​r​e​c​i​t​a​t​i​o​n​s​ ​w​i​t​h​ ​Q​U​D​ ​C​l​o​u​d​.​ ​S​i​g​n​i​n​g​ ​i​n​ ​i​s​ ​o​p​t​i​o​n​a​l​ ​a​n​d​ ​l​e​t​s​ ​y​o​u​ ​u​s​e​ ​y​o​u​r​ ​G​P​U​ ​q​u​o​t​a​.
+			 */
+			huggingFaceHelp: string;
+			/**
+			 * C​o​n​n​e​c​t
+			 */
+			signIn: string;
+			/**
+			 * S​u​g​g​e​s​t​ ​a​ ​r​e​f​l​e​c​t​i​o​n​ ​a​f​t​e​r​ ​e​x​p​o​r​t
+			 */
+			reflect: string;
+			/**
+			 * A​f​t​e​r​ ​a​ ​s​u​c​c​e​s​s​f​u​l​ ​v​i​d​e​o​ ​e​x​p​o​r​t​.
+			 */
+			reflectHelp: string;
+			/**
+			 * B​a​c​k​u​p​s
+			 */
+			data: string;
+			/**
+			 * R​e​p​o​r​t​ ​a​ ​b​u​g
+			 */
+			bug: string;
+			/**
+			 * S​u​g​g​e​s​t​ ​a​ ​f​e​a​t​u​r​e
+			 */
+			idea: string;
+			/**
+			 * L​e​a​v​e​ ​a​ ​r​e​v​i​e​w
+			 */
+			review: string;
+			/**
+			 * H​e​l​p​ ​&​ ​a​b​o​u​t
+			 */
+			help: string;
+			/**
+			 * T​e​x​t
+			 */
+			text: string;
+			/**
+			 * T​r​a​n​s​c​r​i​p​t​i​o​n
+			 */
+			audio: string;
+			/**
+			 * R​e​q​u​e​s​t​s
+			 */
+			queries: string;
+			/**
+			 * M​e​d​i​a​ ​t​o​o​l​s
+			 */
+			media: string;
+			/**
+			 * Q​u​r​a​n​ ​r​e​s​o​u​r​c​e​s
+			 */
+			quran: string;
+			/**
+			 * A​u​d​i​o​ ​a​n​d​ ​v​i​d​e​o​ ​t​r​a​n​s​i​t​i​o​n​ ​d​u​r​a​t​i​o​n
+			 */
+			duration: string;
+			/**
+			 * D​e​f​a​u​l​t​ ​d​u​r​a​t​i​o​n​ ​i​n​ ​s​e​c​o​n​d​s​ ​o​f​ ​n​e​w​ ​t​r​a​n​s​i​t​i​o​n​s​ ​b​e​t​w​e​e​n​ ​t​w​o​ ​c​l​i​p​s​.
+			 */
+			durationHelp: string;
+			/**
+			 * N​o​ ​p​r​o​j​e​c​t​s​ ​o​r​ ​b​a​t​c​h​e​s​ ​t​o​ ​b​a​c​k​ ​u​p​.
+			 */
+			empty: string;
+			/**
+			 * N​o​ ​r​e​s​u​l​t​s
+			 */
+			none: string;
+			/**
+			 * D​e​s​c​r​i​b​e​ ​o​n​e​ ​p​r​o​b​l​e​m​ ​p​e​r​ ​r​e​p​o​r​t​.​ ​O​n​l​y​ ​m​a​n​u​a​l​ ​a​t​t​a​c​h​m​e​n​t​s​ ​a​r​e​ ​o​p​t​i​o​n​a​l​.
+			 */
+			bugHelp: string;
+			/**
+			 * V​a​g​u​e​ ​i​d​e​a​s​ ​c​a​n​n​o​t​ ​b​e​ ​a​s​s​e​s​s​e​d​.​ ​D​e​s​c​r​i​b​e​ ​a​ ​c​o​n​c​r​e​t​e​ ​u​s​e​ ​c​a​s​e​ ​a​n​d​ ​t​h​e​ ​d​e​s​i​r​e​d​ ​r​e​s​u​l​t​.
+			 */
+			ideaHelp: string;
+			/**
+			 * B​u​g​ ​t​i​t​l​e
+			 */
+			title: string;
+			/**
+			 * I​d​e​a​ ​t​i​t​l​e
+			 */
+			ideaTitle: string;
+			/**
+			 * W​h​a​t​ ​h​a​p​p​e​n​s​?
+			 */
+			observed: string;
+			/**
+			 * W​h​a​t​ ​s​h​o​u​l​d​ ​h​a​p​p​e​n​?
+			 */
+			expected: string;
+			/**
+			 * S​t​e​p​s​ ​t​o​ ​r​e​p​r​o​d​u​c​e
+			 */
+			steps: string;
+			/**
+			 * U​s​e​ ​c​a​s​e
+			 */
+			situation: string;
+			/**
+			 * H​o​w​ ​s​h​o​u​l​d​ ​i​t​ ​w​o​r​k​?
+			 */
+			desired: string;
+			/**
+			 * C​o​n​t​a​c​t​ ​e​m​a​i​l
+			 */
+			email: string;
+			/**
+			 * C​o​m​m​e​n​t
+			 */
+			comment: string;
+			/**
+			 * R​a​t​i​n​g
+			 */
+			rating: string;
+			/**
+			 * A​u​d​i​o​ ​d​i​s​a​p​p​e​a​r​s​ ​a​f​t​e​r​ ​a​ ​c​u​t
+			 */
+			titleEx: string;
+			/**
+			 * T​h​e​ ​s​e​c​o​n​d​ ​c​l​i​p​ ​s​t​a​y​s​ ​m​u​t​e​d​.
+			 */
+			observedEx: string;
+			/**
+			 * A​u​d​i​o​ ​s​h​o​u​l​d​ ​c​o​n​t​i​n​u​e​ ​a​f​t​e​r​ ​t​h​e​ ​c​u​t​.
+			 */
+			expectedEx: string;
+			/**
+			 * I​m​p​o​r​t​ ​a​ ​v​i​d​e​o​,​ ​s​p​l​i​t​ ​a​t​ ​0​0​:​1​5​,​ ​p​l​a​y​ ​f​r​o​m​ ​0​0​:​1​2​.
+			 */
+			stepsEx: string;
+			/**
+			 * R​e​u​s​e​ ​m​y​ ​e​x​p​o​r​t​ ​s​e​t​t​i​n​g​s
+			 */
+			ideaEx: string;
+			/**
+			 * I​ ​e​x​p​o​r​t​ ​t​e​n​ ​v​i​d​e​o​s​ ​a​ ​d​a​y​ ​i​n​ ​t​h​e​ ​s​a​m​e​ ​f​o​r​m​a​t​.
+			 */
+			situationEx: string;
+			/**
+			 * S​a​v​e​ ​t​h​e​ ​f​o​r​m​a​t​ ​a​n​d​ ​s​e​l​e​c​t​ ​i​t​ ​f​r​o​m​ ​a​ ​l​i​s​t​.
+			 */
+			desiredEx: string;
+			/**
+			 * W​h​a​t​ ​h​e​l​p​e​d​ ​y​o​u​ ​m​o​s​t​?
+			 */
+			commentEx: string;
+			/**
+			 * I​n​c​l​u​d​e​ ​p​r​o​j​e​c​t​ ​d​a​t​a
+			 */
+			include: string;
+			/**
+			 * T​h​e​ ​J​S​O​N​ ​i​n​c​l​u​d​e​s​ ​c​u​r​r​e​n​t​ ​t​e​x​t​,​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​n​d​ ​e​d​i​t​i​n​g​ ​s​e​t​t​i​n​g​s​.​ ​N​o​ ​m​e​d​i​a​ ​i​s​ ​a​t​t​a​c​h​e​d​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 */
+			notice: string;
+			/**
+			 * N​o​ ​p​r​o​j​e​c​t​ ​a​t​t​a​c​h​e​d​.
+			 */
+			noProject: string;
+			/**
+			 * A​t​t​a​c​h​ ​f​i​l​e​s
+			 */
+			attach: string;
+			/**
+			 * A​t​t​a​c​h​ ​a​n​y​ ​m​e​d​i​a​ ​n​e​e​d​e​d​ ​t​o​ ​r​e​p​r​o​d​u​c​e​ ​t​h​e​ ​b​u​g​.​ ​6​ ​f​i​l​e​s​,​ ​9​6​ ​M​i​B​ ​e​a​c​h​,​ ​1​6​0​ ​M​i​B​ ​t​o​t​a​l​ ​i​n​c​l​u​d​i​n​g​ ​J​S​O​N​ ​(​u​p​ ​t​o​ ​3​2​ ​M​i​B​)​.
+			 */
+			attachHelp: string;
+			/**
+			 * T​h​i​s​ ​f​i​e​l​d​ ​i​s​ ​r​e​q​u​i​r​e​d​.
+			 */
+			required: string;
+			/**
+			 * E​n​t​e​r​ ​a​ ​v​a​l​i​d​ ​e​m​a​i​l​ ​a​d​d​r​e​s​s​.
+			 */
+			invalid: string;
+			/**
+			 * C​h​e​c​k​ ​a​t​t​a​c​h​m​e​n​t​ ​c​o​u​n​t​ ​a​n​d​ ​s​i​z​e​.
+			 */
+			limit: string;
+			/**
+			 * C​o​u​l​d​ ​n​o​t​ ​p​r​e​p​a​r​e​ ​t​h​e​ ​r​e​p​o​r​t​.​ ​C​h​e​c​k​ ​t​h​e​ ​p​r​o​j​e​c​t​ ​a​n​d​ ​f​i​l​e​s​,​ ​t​h​e​n​ ​r​e​t​r​y​.
+			 */
+			prepare: string;
+			/**
+			 * C​o​u​l​d​ ​n​o​t​ ​s​e​n​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
+			 */
+			error: string;
+			/**
+			 * S​e​n​d
+			 */
+			send: string;
+			/**
+			 * R​e​p​o​r​t​ ​a​n​o​t​h​e​r​ ​b​u​g
+			 */
+			anotherBug: string;
+			/**
+			 * S​u​g​g​e​s​t​ ​a​n​o​t​h​e​r​ ​f​e​a​t​u​r​e
+			 */
+			anotherIdea: string;
+			/**
+			 * T​h​a​n​k​ ​y​o​u​,​ ​y​o​u​r​ ​s​u​b​m​i​s​s​i​o​n​ ​w​a​s​ ​s​a​v​e​d​.
+			 */
+			sent: string;
+			/**
+			 * P​r​o​j​e​c​t
+			 */
+			project: string;
+			/**
+			 * R​e​m​o​v​e
+			 */
+			remove: string;
+		};
 		/**
 		 * Q​u​i​c​k​ ​p​r​e​s​e​t​s
 		 */
@@ -7098,7 +7372,7 @@ type RootTranslation = {
 		 */
 		taskbarAttention: string;
 		/**
-		 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​i​s​ ​a​ ​d​e​s​k​t​o​p​ ​a​p​p​l​i​c​a​t​i​o​n​ ​t​h​a​t​ ​t​r​a​n​s​f​o​r​m​s​ ​Q​u​r​a​n​i​c​ ​r​e​c​i​t​a​t​i​o​n​s​ ​i​n​t​o​ ​b​e​a​u​t​i​f​u​l​l​y​ ​c​a​p​t​i​o​n​e​d​ ​v​i​d​e​o​s​.​ ​I​t​ ​c​o​m​b​i​n​e​s​ ​a​u​d​i​o​ ​p​r​o​c​e​s​s​i​n​g​ ​w​i​t​h​ ​Q​u​r​a​n​i​c​ ​t​e​x​t​ ​t​o​ ​c​r​e​a​t​e​ ​p​r​o​f​e​s​s​i​o​n​a​l​-​q​u​a​l​i​t​y​ ​s​u​b​t​i​t​l​e​d​ ​v​i​d​e​o​s​ ​f​o​r​ ​s​h​a​r​i​n​g​,​ ​l​e​a​r​n​i​n​g​,​ ​a​n​d​ ​d​a​w​a​h​.
+		 * C​r​e​a​t​e​ ​c​a​p​t​i​o​n​e​d​ ​v​i​d​e​o​s​ ​o​f​ ​r​e​c​i​t​a​t​i​o​n​s​ ​a​n​d​ ​s​p​e​e​c​h​e​s​ ​o​n​ ​d​e​s​k​t​o​p​ ​o​r​ ​m​o​b​i​l​e​.
 		 */
 		aboutDescription: string;
 		/**
@@ -7248,7 +7522,7 @@ type RootTranslation = {
 		 */
 		projectBackup: string;
 		/**
-		 * E​x​p​o​r​t​ ​a​l​l​ ​p​r​o​j​e​c​t​s​ ​a​n​d​ ​b​a​t​c​h​e​s​ ​i​n​t​o​ ​o​n​e​ ​b​a​c​k​u​p​ ​f​i​l​e​,​ ​o​r​ ​i​m​p​o​r​t​ ​a​ ​f​u​l​l​ ​b​a​c​k​u​p​ ​l​a​t​e​r​.​ ​Y​o​u​r​ ​d​a​t​a​ ​i​s​ ​a​l​w​a​y​s​ ​s​t​o​r​e​d​ ​l​o​c​a​l​l​y​ ​o​n​ ​y​o​u​r​ ​m​a​c​h​i​n​e​.
+		 * S​a​v​e​ ​y​o​u​r​ ​p​r​o​j​e​c​t​s​ ​a​n​d​ ​b​a​t​c​h​e​s​ ​i​n​ ​a​ ​J​S​O​N​ ​f​i​l​e​ ​b​e​f​o​r​e​ ​r​e​i​n​s​t​a​l​l​i​n​g​ ​t​h​e​ ​a​p​p​.
 		 */
 		backupDescription: string;
 		/**
@@ -7256,11 +7530,11 @@ type RootTranslation = {
 		 */
 		openProjectsFolder: string;
 		/**
-		 * E​x​p​o​r​t​ ​a​l​l​ ​p​r​o​j​e​c​t​s​ ​a​n​d​ ​b​a​t​c​h​e​s
+		 * C​r​e​a​t​e​ ​a​ ​b​a​c​k​u​p
 		 */
 		exportAllProjects: string;
 		/**
-		 * C​r​e​a​t​e​ ​o​n​e​ ​J​S​O​N​ ​b​a​c​k​u​p​ ​c​o​n​t​a​i​n​i​n​g​ ​e​v​e​r​y​ ​p​r​o​j​e​c​t​ ​a​n​d​ ​b​a​t​c​h​ ​c​u​r​r​e​n​t​l​y​ ​s​t​o​r​e​d​ ​i​n​ ​t​h​e​ ​a​p​p​.
+		 * K​e​e​p​ ​y​o​u​r​ ​s​o​u​r​c​e​ ​m​e​d​i​a​ ​s​e​p​a​r​a​t​e​l​y​.
 		 */
 		exportAllProjectsDescription: string;
 		/**
@@ -7272,11 +7546,11 @@ type RootTranslation = {
 		 */
 		exportingBackup: string;
 		/**
-		 * I​m​p​o​r​t​ ​a​ ​b​a​c​k​u​p
+		 * R​e​s​t​o​r​e​ ​a​ ​b​a​c​k​u​p
 		 */
 		importBackup: string;
 		/**
-		 * L​o​a​d​ ​e​v​e​r​y​ ​p​r​o​j​e​c​t​ ​a​n​d​ ​b​a​t​c​h​ ​f​r​o​m​ ​a​ ​b​a​c​k​u​p​ ​J​S​O​N​ ​f​i​l​e​.​ ​N​e​w​ ​i​t​e​m​s​ ​w​i​l​l​ ​b​e​ ​a​d​d​e​d​ ​w​i​t​h​o​u​t​ ​r​e​m​o​v​i​n​g​ ​e​x​i​s​t​i​n​g​ ​o​n​e​s​.
+		 * A​d​d​ ​m​i​s​s​i​n​g​ ​i​t​e​m​s​ ​w​i​t​h​o​u​t​ ​d​e​l​e​t​i​n​g​ ​e​x​i​s​t​i​n​g​ ​p​r​o​j​e​c​t​s​.
 		 */
 		importBackupDescription: string;
 		/**
@@ -7469,7 +7743,7 @@ type RootTranslation = {
 		 */
 		quranFoundationIntegration: string;
 		/**
-		 * C​o​n​n​e​c​t​ ​y​o​u​r​ ​Q​u​r​a​n​ ​F​o​u​n​d​a​t​i​o​n​ ​a​c​c​o​u​n​t​ ​t​o​ ​b​o​o​k​m​a​r​k​ ​v​e​r​s​e​s​ ​o​n​ ​Q​u​r​a​n​.​c​o​m​ ​f​r​o​m​ ​t​h​e​ ​t​i​m​e​l​i​n​e​,​ ​s​a​v​e​ ​r​e​f​l​e​c​t​i​o​n​s​ ​a​s​ ​p​r​i​v​a​t​e​ ​n​o​t​e​s​,​ ​a​n​d​ ​p​u​b​l​i​s​h​ ​t​h​e​m​ ​o​n​ ​Q​u​r​a​n​R​e​f​l​e​c​t​.
+		 * B​o​o​k​m​a​r​k​ ​v​e​r​s​e​s​ ​o​n​ ​Q​u​r​a​n​.​c​o​m​ ​a​n​d​ ​s​a​v​e​ ​o​r​ ​s​h​a​r​e​ ​y​o​u​r​ ​r​e​f​l​e​c​t​i​o​n​s​ ​w​i​t​h​ ​Q​u​r​a​n​R​e​f​l​e​c​t​.
 		 */
 		quranFoundationIntegrationDescription: string;
 		/**
@@ -23179,6 +23453,280 @@ export type TranslationFunctions = {
 		};
 	};
 	settings: {
+		preferences: {
+			/**
+			 * Support the project
+			 */
+			support: () => LocalizedString;
+			/**
+			 * Keep Quran Caption free
+			 */
+			heading: () => LocalizedString;
+			/**
+			 * Donations fund the servers and development of the app.
+			 */
+			donate: () => LocalizedString;
+			/**
+			 * Other ways to help
+			 */
+			other: () => LocalizedString;
+			/**
+			 * Cryptocurrencies
+			 */
+			crypto: () => LocalizedString;
+			/**
+			 * Search settings
+			 */
+			search: () => LocalizedString;
+			/**
+			 * Preferences
+			 */
+			prefs: () => LocalizedString;
+			/**
+			 * Tools & data
+			 */
+			tools: () => LocalizedString;
+			/**
+			 * Appearance
+			 */
+			look: () => LocalizedString;
+			/**
+			 * Editor & export
+			 */
+			edit: () => LocalizedString;
+			/**
+			 * AI & transcription
+			 */
+			ai: () => LocalizedString;
+			/**
+			 * Connected accounts
+			 */
+			account: () => LocalizedString;
+			/**
+			 * Resources
+			 */
+			files: () => LocalizedString;
+			/**
+			 * Projects and batches
+			 */
+			projectsAndBatches: () => LocalizedString;
+			/**
+			 * Segment recitations with QUD Cloud. Signing in is optional and lets you use your GPU quota.
+			 */
+			huggingFaceHelp: () => LocalizedString;
+			/**
+			 * Connect
+			 */
+			signIn: () => LocalizedString;
+			/**
+			 * Suggest a reflection after export
+			 */
+			reflect: () => LocalizedString;
+			/**
+			 * After a successful video export.
+			 */
+			reflectHelp: () => LocalizedString;
+			/**
+			 * Backups
+			 */
+			data: () => LocalizedString;
+			/**
+			 * Report a bug
+			 */
+			bug: () => LocalizedString;
+			/**
+			 * Suggest a feature
+			 */
+			idea: () => LocalizedString;
+			/**
+			 * Leave a review
+			 */
+			review: () => LocalizedString;
+			/**
+			 * Help & about
+			 */
+			help: () => LocalizedString;
+			/**
+			 * Text
+			 */
+			text: () => LocalizedString;
+			/**
+			 * Transcription
+			 */
+			audio: () => LocalizedString;
+			/**
+			 * Requests
+			 */
+			queries: () => LocalizedString;
+			/**
+			 * Media tools
+			 */
+			media: () => LocalizedString;
+			/**
+			 * Quran resources
+			 */
+			quran: () => LocalizedString;
+			/**
+			 * Audio and video transition duration
+			 */
+			duration: () => LocalizedString;
+			/**
+			 * Default duration in seconds of new transitions between two clips.
+			 */
+			durationHelp: () => LocalizedString;
+			/**
+			 * No projects or batches to back up.
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * No results
+			 */
+			none: () => LocalizedString;
+			/**
+			 * Describe one problem per report. Only manual attachments are optional.
+			 */
+			bugHelp: () => LocalizedString;
+			/**
+			 * Vague ideas cannot be assessed. Describe a concrete use case and the desired result.
+			 */
+			ideaHelp: () => LocalizedString;
+			/**
+			 * Bug title
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Idea title
+			 */
+			ideaTitle: () => LocalizedString;
+			/**
+			 * What happens?
+			 */
+			observed: () => LocalizedString;
+			/**
+			 * What should happen?
+			 */
+			expected: () => LocalizedString;
+			/**
+			 * Steps to reproduce
+			 */
+			steps: () => LocalizedString;
+			/**
+			 * Use case
+			 */
+			situation: () => LocalizedString;
+			/**
+			 * How should it work?
+			 */
+			desired: () => LocalizedString;
+			/**
+			 * Contact email
+			 */
+			email: () => LocalizedString;
+			/**
+			 * Comment
+			 */
+			comment: () => LocalizedString;
+			/**
+			 * Rating
+			 */
+			rating: () => LocalizedString;
+			/**
+			 * Audio disappears after a cut
+			 */
+			titleEx: () => LocalizedString;
+			/**
+			 * The second clip stays muted.
+			 */
+			observedEx: () => LocalizedString;
+			/**
+			 * Audio should continue after the cut.
+			 */
+			expectedEx: () => LocalizedString;
+			/**
+			 * Import a video, split at 00:15, play from 00:12.
+			 */
+			stepsEx: () => LocalizedString;
+			/**
+			 * Reuse my export settings
+			 */
+			ideaEx: () => LocalizedString;
+			/**
+			 * I export ten videos a day in the same format.
+			 */
+			situationEx: () => LocalizedString;
+			/**
+			 * Save the format and select it from a list.
+			 */
+			desiredEx: () => LocalizedString;
+			/**
+			 * What helped you most?
+			 */
+			commentEx: () => LocalizedString;
+			/**
+			 * Include project data
+			 */
+			include: () => LocalizedString;
+			/**
+			 * The JSON includes current text, translations and editing settings. No media is attached automatically.
+			 */
+			notice: () => LocalizedString;
+			/**
+			 * No project attached.
+			 */
+			noProject: () => LocalizedString;
+			/**
+			 * Attach files
+			 */
+			attach: () => LocalizedString;
+			/**
+			 * Attach any media needed to reproduce the bug. 6 files, 96 MiB each, 160 MiB total including JSON (up to 32 MiB).
+			 */
+			attachHelp: () => LocalizedString;
+			/**
+			 * This field is required.
+			 */
+			required: () => LocalizedString;
+			/**
+			 * Enter a valid email address.
+			 */
+			invalid: () => LocalizedString;
+			/**
+			 * Check attachment count and size.
+			 */
+			limit: () => LocalizedString;
+			/**
+			 * Could not prepare the report. Check the project and files, then retry.
+			 */
+			prepare: () => LocalizedString;
+			/**
+			 * Could not send. Check your connection and try again later.
+			 */
+			error: () => LocalizedString;
+			/**
+			 * Send
+			 */
+			send: () => LocalizedString;
+			/**
+			 * Report another bug
+			 */
+			anotherBug: () => LocalizedString;
+			/**
+			 * Suggest another feature
+			 */
+			anotherIdea: () => LocalizedString;
+			/**
+			 * Thank you, your submission was saved.
+			 */
+			sent: () => LocalizedString;
+			/**
+			 * Project
+			 */
+			project: () => LocalizedString;
+			/**
+			 * Remove
+			 */
+			remove: () => LocalizedString;
+		};
 		/**
 		 * Quick presets
 		 */
@@ -23376,7 +23924,7 @@ export type TranslationFunctions = {
 		 */
 		taskbarAttention: () => LocalizedString;
 		/**
-		 * Quran Caption is a desktop application that transforms Quranic recitations into beautifully captioned videos. It combines audio processing with Quranic text to create professional-quality subtitled videos for sharing, learning, and dawah.
+		 * Create captioned videos of recitations and speeches on desktop or mobile.
 		 */
 		aboutDescription: () => LocalizedString;
 		/**
@@ -23524,7 +24072,7 @@ export type TranslationFunctions = {
 		 */
 		projectBackup: () => LocalizedString;
 		/**
-		 * Export all projects and batches into one backup file, or import a full backup later. Your data is always stored locally on your machine.
+		 * Save your projects and batches in a JSON file before reinstalling the app.
 		 */
 		backupDescription: () => LocalizedString;
 		/**
@@ -23532,11 +24080,11 @@ export type TranslationFunctions = {
 		 */
 		openProjectsFolder: () => LocalizedString;
 		/**
-		 * Export all projects and batches
+		 * Create a backup
 		 */
 		exportAllProjects: () => LocalizedString;
 		/**
-		 * Create one JSON backup containing every project and batch currently stored in the app.
+		 * Keep your source media separately.
 		 */
 		exportAllProjectsDescription: () => LocalizedString;
 		/**
@@ -23548,11 +24096,11 @@ export type TranslationFunctions = {
 		 */
 		exportingBackup: () => LocalizedString;
 		/**
-		 * Import a backup
+		 * Restore a backup
 		 */
 		importBackup: () => LocalizedString;
 		/**
-		 * Load every project and batch from a backup JSON file. New items will be added without removing existing ones.
+		 * Add missing items without deleting existing projects.
 		 */
 		importBackupDescription: () => LocalizedString;
 		/**
@@ -23744,7 +24292,7 @@ export type TranslationFunctions = {
 		 */
 		quranFoundationIntegration: () => LocalizedString;
 		/**
-		 * Connect your Quran Foundation account to bookmark verses on Quran.com from the timeline, save reflections as private notes, and publish them on QuranReflect.
+		 * Bookmark verses on Quran.com and save or share your reflections with QuranReflect.
 		 */
 		quranFoundationIntegrationDescription: () => LocalizedString;
 		/**

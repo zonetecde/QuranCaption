@@ -4,17 +4,15 @@ export default {
 	stylesFileInvalid: 'File gaya Anda tidak valid atau rusak.',
 	projectBackup: 'Backup proyek dan batch',
 	backupDescription:
-		'Ekspor semua proyek dan batch ke satu file backup, atau impor backup penuh nanti. Data Anda selalu disimpan secara lokal di perangkat Anda.',
+		'Simpan proyek dan kelompok Anda dalam berkas JSON sebelum menginstal ulang aplikasi.',
 	openProjectsFolder: 'Buka folder proyek',
-	exportAllProjects: 'Ekspor semua proyek dan batch',
-	exportAllProjectsDescription:
-		'Buat satu backup JSON yang berisi semua proyek dan batch yang saat ini tersimpan di aplikasi.',
+	exportAllProjects: 'Buat cadangan',
+	exportAllProjectsDescription: 'Simpan media sumber secara terpisah.',
 	useBeforeReinstalling:
 		'Gunakan ini sebelum menginstal ulang aplikasi, pindah perangkat, atau menyimpan salinan offline penuh dari pustaka proyek Anda.',
 	exportingBackup: 'Sedang mengekspor backup...',
-	importBackup: 'Impor backup',
-	importBackupDescription:
-		'Muat semua proyek dan batch dari file backup JSON. Item baru akan ditambahkan tanpa menghapus yang sudah ada.',
+	importBackup: 'Pulihkan cadangan',
+	importBackupDescription: 'Tambahkan item yang belum ada tanpa menghapus proyek yang sudah ada.',
 	importNonDestructive:
 		'Impor bersifat non-destruktif — proyek dan batch baru yang ditemukan di backup akan ditambahkan tanpa menghapus yang sudah ada.',
 	importingBackup: 'Sedang mengimpor backup...',

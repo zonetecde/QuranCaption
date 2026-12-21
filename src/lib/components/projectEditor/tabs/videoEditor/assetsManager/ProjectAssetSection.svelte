@@ -77,6 +77,7 @@
 	onMount(async () => {
 		if (!capabilities.fileDrop) return;
 		unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+			if (globalState.uiState.isSettingsOpen) return;
 			if (event.payload.type === 'over') {
 				if (!globalState.currentProject!.projectEditorState.showDropScreen)
 					globalState.currentProject!.projectEditorState.showDropScreen = true;

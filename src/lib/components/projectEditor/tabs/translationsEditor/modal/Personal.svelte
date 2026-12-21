@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readFile, stat } from '@tauri-apps/plugin-fs';
@@ -151,7 +152,8 @@
 	onMount(() => {
 		if (!json || !('__TAURI_INTERNALS__' in window)) return;
 		const stop = getCurrentWebview().onDragDropEvent((e) => {
-			if (e.payload.type === 'drop' && e.payload.paths[0]) void load(e.payload.paths[0]);
+			if (!globalState.uiState.isSettingsOpen && e.payload.type === 'drop' && e.payload.paths[0])
+				void load(e.payload.paths[0]);
 		});
 		return () => {
 			generation++;

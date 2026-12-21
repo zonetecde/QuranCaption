@@ -2,7 +2,6 @@
 	import 'material-icons/iconfont/material-icons.css';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
-	import SupportFeedbackModal from '$lib/components/home/modals/SupportFeedbackModal.svelte';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { DONATION_WALLETS } from '$lib/constants/donation';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -18,12 +17,6 @@
 
 	let isPromptVisible = $state(false);
 	let selectedQuoteIndex = $state(0);
-	let supportModalTab = $state<'review' | 'feedback'>('feedback');
-	let supportModalSource = $state<'support_prompt' | 'settings_support' | 'donation_post_export'>(
-		'donation_post_export'
-	);
-	let isSupportModalOpen = $state(false);
-
 	let hasInitializedExportSnapshot = false;
 	const previousExportStates = new Map<number, ExportState>();
 
@@ -121,7 +114,6 @@
 	$effect(() => {
 		if (!globalState.uiState.showReflectionPrompt) return;
 		isPromptVisible = false;
-		isSupportModalOpen = false;
 	});
 
 	async function dismissPrompt(action: 'close' | 'remind_later') {
@@ -188,9 +180,11 @@
 
 	function openFeedbackModal() {
 		AnalyticsService.trackSupportPanelCtaClicked(SUPPORT_PANEL_CONTEXT, 'feedback');
-		supportModalTab = 'feedback';
-		supportModalSource = 'donation_post_export';
-		isSupportModalOpen = true;
+		isPromptVisible = false;
+		globalState.uiState.feedbackSource = 'donation_post_export';
+		globalState.uiState.settingsTab = 'idea';
+		globalState.uiState.openSettingsSectionDirectly = true;
+		globalState.uiState.isSettingsOpen = true;
 	}
 </script>
 
@@ -330,16 +324,6 @@
 			</div>
 		</div>
 	</section>
-{/if}
-
-{#if isSupportModalOpen && !globalState.uiState.showReflectionPrompt}
-	<SupportFeedbackModal
-		initialTab={supportModalTab}
-		source={supportModalSource}
-		close={() => {
-			isSupportModalOpen = false;
-		}}
-	/>
 {/if}
 
 <style>

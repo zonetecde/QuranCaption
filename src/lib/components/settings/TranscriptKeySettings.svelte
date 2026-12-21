@@ -48,7 +48,10 @@
 		<p class="mt-2 text-sm text-secondary">{settingsCopy.manualWorkflowHint()}</p>
 	</div>
 	{#each providers as provider (provider)}
-		<section class="space-y-3 rounded-xl border border-color bg-primary p-4">
+		<section
+			data-setting={provider}
+			class="space-y-3 rounded-xl border border-color bg-primary p-4"
+		>
 			<label class="block space-y-2">
 				<span class="text-sm font-medium text-secondary"
 					>{provider === 'groq' ? settingsCopy.groqApiKey() : settingsCopy.elevenLabsApiKey()}</span

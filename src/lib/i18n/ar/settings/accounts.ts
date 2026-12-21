@@ -28,7 +28,7 @@ export default {
 	huggingFaceValidationFailed: 'تعذر التحقق من حساب Hugging Face.',
 	quranFoundationIntegration: 'تكامل مؤسسة القرآن',
 	quranFoundationIntegrationDescription:
-		'قم بتوصيل حساب مؤسسة القرآن الخاص بك لوضع إشارة مرجعية على الآيات على موقع Quran.com من الجدول الزمني، وحفظ التأملات كملاحظات خاصة، ونشرها على موقع QuranReflect.',
+		'أضف الآيات إلى المفضلة على Quran.com واحفظ تدبراتك أو شاركها على QuranReflect.',
 	hideReflectionPromptAfterExport: 'لا تظهر مطالبة الانعكاس بعد التصدير',
 	hideReflectionPromptAfterExportDescription:
 		'إخفاء مطالبة الانعكاس التي تظهر بعد تصدير الفيديو بنجاح.',

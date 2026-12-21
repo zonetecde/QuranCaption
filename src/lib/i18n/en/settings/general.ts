@@ -31,8 +31,7 @@ export default {
 		'Show OS notifications when video exports, AI segmentation, or AI trimming finish.',
 	taskbarAttention:
 		'The taskbar attention signal stays enabled even when desktop notifications are off.',
-	aboutDescription:
-		'Quran Caption is a desktop application that transforms Quranic recitations into beautifully captioned videos. It combines audio processing with Quranic text to create professional-quality subtitled videos for sharing, learning, and dawah.',
+	aboutDescription: 'Create captioned videos of recitations and speeches on desktop or mobile.',
 	versionLabel: 'Version {version}',
 	defaultValues: 'Default Values',
 	defaultValuesDescription: 'Choose the values used automatically when a field is left empty.',

@@ -29,7 +29,7 @@ export default {
 	huggingFaceValidationFailed: 'Impossible de vérifier le compte Hugging Face.',
 	quranFoundationIntegration: 'Intégration Quran Foundation',
 	quranFoundationIntegrationDescription:
-		'Connectez votre compte Quran Foundation pour ajouter des versets aux favoris Quran.com depuis la timeline, enregistrer des réflexions en notes privées et les publier sur QuranReflect.',
+		'Ajoutez des favoris sur Quran.com et enregistrez ou partagez vos réflexions avec QuranReflect.',
 	hideReflectionPromptAfterExport: 'Ne plus afficher le prompt de réflexion après l’export',
 	hideReflectionPromptAfterExportDescription:
 		'Masquer le prompt de réflexion qui apparaît après un export vidéo réussi.',

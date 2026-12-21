@@ -10,5 +10,5 @@ export default {
 		'Laissez un avis, demandez une fonctionnalité, signalez un bug ou rejoignez la communauté.',
 	leaveReview: 'Laisser un avis',
 	featureBug: 'Fonctionnalité / Bug',
-	joinDiscord: 'Rejoindre Discord'
+	joinDiscord: 'Rejoindre le Discord'
 } as const;

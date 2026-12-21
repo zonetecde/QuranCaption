@@ -28,7 +28,7 @@ export default {
 	huggingFaceValidationFailed: 'Akun Hugging Face tidak dapat diperiksa.',
 	quranFoundationIntegration: 'Integrasi Quran Foundation',
 	quranFoundationIntegrationDescription:
-		'Hubungkan akun Quran Foundation untuk menyimpan ayat ke bookmark Quran.com dari linimasa, menyimpan refleksi sebagai catatan pribadi, dan memublikasikannya di QuranReflect.',
+		'Tandai ayat di Quran.com dan simpan atau bagikan tadabur Anda melalui QuranReflect.',
 	hideReflectionPromptAfterExport: 'Jangan tampilkan prompt refleksi setelah ekspor',
 	hideReflectionPromptAfterExportDescription:
 		'Sembunyikan prompt refleksi yang muncul setelah ekspor video berhasil.',

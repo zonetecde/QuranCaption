@@ -28,7 +28,7 @@ export default {
 	huggingFaceValidationFailed: 'Could not check the Hugging Face account.',
 	quranFoundationIntegration: 'Quran Foundation Integration',
 	quranFoundationIntegrationDescription:
-		'Connect your Quran Foundation account to bookmark verses on Quran.com from the timeline, save reflections as private notes, and publish them on QuranReflect.',
+		'Bookmark verses on Quran.com and save or share your reflections with QuranReflect.',
 	hideReflectionPromptAfterExport: 'Do not show the reflection prompt after export',
 	hideReflectionPromptAfterExportDescription:
 		'Hide the reflection prompt that appears after a successful video export.',

@@ -8,5 +8,5 @@ export default {
 	contactMessage: 'اترك تعليقًا أو اطلب ميزة أو أبلغ عن خطأ أو انضم إلى المجتمع.',
 	leaveReview: 'ترك التعليق',
 	featureBug: 'ميزة / علة',
-	joinDiscord: 'انضم إلى الفتنة'
+	joinDiscord: 'انضم إلى ديسكورد'
 } as const;

@@ -1,3 +1,4 @@
+import preferences from './settings/preferences';
 import ai from './settings/ai';
 import general from './settings/general';
 import keyboard from './settings/keyboard';
@@ -12,6 +13,7 @@ import shortcutActions from './settings/shortcutActions';
 import aiBatches from './settings/aiBatches';
 
 export default {
+	...preferences,
 	...ai,
 	...general,
 	...keyboard,

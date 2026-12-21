@@ -127,6 +127,7 @@
 	 */
 	async function setupDragDrop(): Promise<void> {
 		unlistenDrop = await getCurrentWebview().onDragDropEvent((event) => {
+			if (globalState.uiState.isSettingsOpen) return;
 			if (globalState.shared.autoSegmentationOpen) return;
 			if (event.payload.type === 'over') {
 				globalState.currentProject!.projectEditorState.showDropScreen = true;

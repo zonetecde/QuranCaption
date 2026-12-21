@@ -2,63 +2,24 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import OpenAISettingsFields from '$lib/components/ai/OpenAISettingsFields.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import HuggingFaceAccountSettings from './HuggingFaceAccountSettings.svelte';
-
-	let activeTab = $state<'ai' | 'hugging-face'>('ai');
-	let copy = $derived($LL.settings);
-
 	function persistSettings(): void {
 		void Settings.save();
 	}
 </script>
 
 <div class="space-y-5">
-	<h3 class="text-lg font-medium text-primary">{copy.apiKeys()}</h3>
-
-	<div class="flex rounded-xl border border-color bg-primary p-1" role="tablist">
-		<button
-			type="button"
-			role="tab"
-			aria-selected={activeTab === 'ai'}
-			class="flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
-			class:bg-accent-primary={activeTab === 'ai'}
-			class:text-black={activeTab === 'ai'}
-			class:text-secondary={activeTab !== 'ai'}
-			onclick={() => (activeTab = 'ai')}
-		>
-			{$LL.settings.aiKey()}
-		</button>
-		<button
-			type="button"
-			role="tab"
-			aria-selected={activeTab === 'hugging-face'}
-			class="flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
-			class:bg-accent-primary={activeTab === 'hugging-face'}
-			class:text-black={activeTab === 'hugging-face'}
-			class:text-secondary={activeTab !== 'hugging-face'}
-			onclick={() => (activeTab = 'hugging-face')}
-		>
-			{copy.huggingFaceAccount()}
-		</button>
+	<div>
+		<p class="mt-1 text-sm text-thirdly">
+			{$LL.common.aiKeyDescription()}
+		</p>
 	</div>
 
-	{#if activeTab === 'ai'}
-		<div>
-			<h3 class="text-lg font-medium text-primary">{$LL.settings.aiKey()}</h3>
-			<p class="mt-1 text-sm text-thirdly">
-				{$LL.common.aiKeyDescription()}
-			</p>
-		</div>
-
-		<div class="rounded-xl border border-color bg-primary p-4">
-			<OpenAISettingsFields
-				showAdvancedTrimToggle={true}
-				onSettingsChanged={persistSettings}
-				onBatchSettingsChanged={persistSettings}
-				onCandidatesChanged={persistSettings}
-			/>
-		</div>
-	{:else}
-		<HuggingFaceAccountSettings />
-	{/if}
+	<div class="text-sm">
+		<OpenAISettingsFields
+			showAdvancedTrimToggle={true}
+			onSettingsChanged={persistSettings}
+			onBatchSettingsChanged={persistSettings}
+			onCandidatesChanged={persistSettings}
+		/>
+	</div>
 </div>

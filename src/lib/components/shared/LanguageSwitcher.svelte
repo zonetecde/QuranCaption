@@ -5,6 +5,7 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 
+	const id = $props.id();
 	/**
 	 * Applies and persists the selected application language.
 	 * @param {Locales} lang Selected application locale.
@@ -20,16 +21,17 @@
 </script>
 
 <div class="flex flex-col gap-1.5">
-	<label for="language-switcher" class="text-xs text-thirdly">{$LL.common.language()}</label>
+	<label for={id} class="text-xs text-thirdly">{$LL.common.language()}</label>
 	<div class="relative">
 		<select
-			id="language-switcher"
+			{id}
+			aria-label={$LL.common.language()}
 			class="w-full appearance-none rounded-lg border border-color bg-secondary px-3 py-2 pe-8 text-sm text-primary"
 			value={$locale}
 			onchange={(e) => switchLanguage((e.target as HTMLSelectElement).value as Locales)}
 		>
 			{#each languageOptions as option (option.value)}
-				<option value={option.value}>{option.label}</option>
+				<option class="bg-primary text-primary" value={option.value}>{option.label}</option>
 			{/each}
 		</select>
 		<span

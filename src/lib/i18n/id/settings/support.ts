@@ -9,5 +9,5 @@ export default {
 	contactMessage: 'Beri review, request fitur, laporkan bug, atau gabung ke komunitas.',
 	leaveReview: 'Beri Ulasan',
 	featureBug: 'Fitur / Bug',
-	joinDiscord: 'Gabung Discord'
+	joinDiscord: 'Bergabung di Discord'
 } as const;

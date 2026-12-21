@@ -1,3 +1,8 @@
+import Exporter from '$lib/services/export/Exporter';
+import ExportFileService from '$lib/services/export/ExportFileService';
+import { Batch } from '$lib/classes/project/Batch';
+import { VersionService } from '$lib/services/app/VersionService.svelte';
+import { reportProject, createDraft, deliver } from '$lib/services/app/feedback';
 import { BatchService } from '$lib/services/batch/BatchService';
 import { Status } from '$lib/classes/project/Status';
 import { openProject } from '$lib/editor/session/openProject';
@@ -1392,4 +1397,63 @@ it.each(['Basmala', "Isti'adha", 'normal'] as const)('[QC review] formula %s', (
 			const qpc = nativeCaptions(project, 30, [1200, 1250])[0].rows.find((r) => r.id === 'arabic')!;
 			expect(qpc.times).toEqual(type === 'Basmala' ? undefined : row.times);
 		}
+});
+
+it('distinguishes empty, cancelled, failed and saved backups and restores batches without projects', async () => {
+	loadLocale('en');
+	setLocale('en');
+	const save = vi.spyOn(ExportFileService, 'saveTextFile');
+	expect(await Exporter.backupAllProjects()).toBe('empty');
+	expect(save).not.toHaveBeenCalled();
+	await BatchService.save(new Batch('Local batch', [], 901));
+	save.mockResolvedValueOnce('');
+	expect(await Exporter.backupAllProjects()).toBe('cancelled');
+	save.mockRejectedValueOnce(new Error('disk'));
+	await expect(Exporter.backupAllProjects()).rejects.toThrow('disk');
+	save.mockResolvedValueOnce('backup.json');
+	expect(await Exporter.backupAllProjects()).toBe('saved');
+	const file = JSON.parse(save.mock.calls.at(-1)![1]);
+	expect(file.projects).toEqual([]);
+	disk.clear();
+	const restored = await BatchService.restoreBackup(file);
+	expect(restored.batchResult.imported).toBe(1);
+	expect((await BatchService.load(901)).name).toBe('Local batch');
+});
+it('captures unsaved edits without asset paths or credentials and retries only for the same project', async () => {
+	const p = decodeProject(tutorial);
+	p.detail.name = 'Unsaved';
+	p.content.assets[0].filePath = 'C:/private/local/audio.mp3';
+	p.content.assets[0].metadata = { apiKey: 'sensitive', token: 'sensitive' };
+	const json = await reportProject(p).text();
+	expect(json).not.toContain('private/local');
+	expect(json).not.toContain('sensitive');
+	expect(decodeProject(JSON.parse(json)).detail.name).toBe('Unsaved');
+	const draft = createDraft();
+	draft.values = {
+		title: 'Test',
+		observed: 'what',
+		expected: 'expected',
+		steps: 'steps',
+		email: 'test@example.org'
+	};
+	vi.spyOn(VersionService, 'getAppVersion').mockResolvedValue('4');
+	const network = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'));
+	await deliver('bug', draft, 'settings_support', p, () => null);
+	expect(network).not.toHaveBeenCalled();
+	expect(draft.error).toBe('prepare');
+	await deliver('bug', draft, 'settings_support', p, () => p);
+	expect(draft.error).toBe('error');
+	expect(draft.values.title).toBe('Test');
+	network.mockResolvedValueOnce(Response.json({ id: draft.id }));
+	await Promise.all([
+		deliver('bug', draft, 'settings_support', p, () => p),
+		deliver('bug', draft, 'settings_support', p, () => p)
+	]);
+	expect(network).toHaveBeenCalledTimes(2);
+	expect(draft.sent).toBe(true);
+	const form = network.mock.calls[1][1]!.body as FormData;
+	expect(form.getAll('attachment')).toHaveLength(0);
+	expect(decodeProject(JSON.parse(await (form.get('project') as Blob).text())).detail.name).toBe(
+		'Unsaved'
+	);
 });

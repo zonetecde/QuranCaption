@@ -3,18 +3,15 @@ export default {
 	errorImportingStyles: 'Error importing styles',
 	stylesFileInvalid: 'Your styles file is either invalid or corrupted.',
 	projectBackup: 'Project and Batch Backup',
-	backupDescription:
-		'Export all projects and batches into one backup file, or import a full backup later. Your data is always stored locally on your machine.',
+	backupDescription: 'Save your projects and batches in a JSON file before reinstalling the app.',
 	openProjectsFolder: 'Open projects folder',
-	exportAllProjects: 'Export all projects and batches',
-	exportAllProjectsDescription:
-		'Create one JSON backup containing every project and batch currently stored in the app.',
+	exportAllProjects: 'Create a backup',
+	exportAllProjectsDescription: 'Keep your source media separately.',
 	useBeforeReinstalling:
 		'Use this before reinstalling the app, changing machine, or keeping a full offline copy of your project library.',
 	exportingBackup: 'Exporting backup...',
-	importBackup: 'Import a backup',
-	importBackupDescription:
-		'Load every project and batch from a backup JSON file. New items will be added without removing existing ones.',
+	importBackup: 'Restore a backup',
+	importBackupDescription: 'Add missing items without deleting existing projects.',
 	importNonDestructive:
 		'Import is non-destructive — any new projects and batches found in the backup will be added without removing existing ones.',
 	importingBackup: 'Importing backup...',

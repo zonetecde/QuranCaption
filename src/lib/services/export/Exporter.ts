@@ -365,19 +365,15 @@ export default class Exporter {
 
 	static async backupAllProjects() {
 		const projectsDetails = globalState.userProjectsDetails;
-		if (!projectsDetails || projectsDetails.length === 0) {
-			console.error('No projects available for backup.');
-			return;
-		}
+		const batches = await BatchService.loadAll();
+		if (!projectsDetails.length && !batches.length) return 'empty';
 
 		const projects: Project[] = [];
 		for (const project of projectsDetails) {
 			const json = await ProjectService.load(project.id);
 			projects.push(json);
 		}
-		const batches = await BatchService.loadAll();
-
-		await ExportFileService.saveTextFile(
+		const path = await ExportFileService.saveTextFile(
 			`qurancaption_backup_${Date.now()}.json`,
 			JSON.stringify({
 				version: 2,
@@ -386,6 +382,7 @@ export default class Exporter {
 			}),
 			get(LL).settings.projectBackup()
 		);
+		return path ? 'saved' : 'cancelled';
 	}
 
 	/**

@@ -397,7 +397,6 @@
 				</button>
 			</div>{/if}
 		{#if !display.compact}
-			<div class="grow h-full" data-tauri-drag-region></div>
 			{#key project}<Navigator />{/key}
 		{/if}
 	{/if}
@@ -423,7 +422,7 @@
 			>
 		{/if}
 	{/if}
-	{#if (!project && !showSearch) || !display.compact}
+	{#if !project && (!showSearch || !display.compact)}
 		<div class="grow h-full" data-tauri-drag-region></div>
 	{/if}
 	<button
@@ -768,27 +767,14 @@
 		gap: 6px;
 	}
 	@media (width>=64rem) {
-		.editing {
-			position: relative;
-		}
-		.editing :global(nav[data-tauri-drag-region]) {
-			position: absolute;
-			left: 50%;
-			transform: translateX(-50%);
-			width: calc(100% - 720px);
-			justify-content: center;
-		}
 		.editing .project {
-			max-width: clamp(72px, calc(100vw - 1500px), 136px);
+			max-width: clamp(160px, 16vw, 320px);
+		}
+		.editing .name {
+			font-size: 14px;
 		}
 	}
 	@media (64rem<=width<1530px) {
-		.editing :global(nav[data-tauri-drag-region]) {
-			width: calc(100% - 616px);
-		}
-		.editing .project {
-			max-width: 136px;
-		}
 		.export {
 			margin-inline-start: 2px;
 			padding: 0 9px;
@@ -797,12 +783,6 @@
 	@media (64rem<=width<1200px) {
 		.editing .window button {
 			width: 30px;
-		}
-		.editing :global(nav[data-tauri-drag-region]) {
-			width: calc(100% - 552px);
-		}
-		.editing .project {
-			max-width: 88px;
 		}
 	}
 </style>

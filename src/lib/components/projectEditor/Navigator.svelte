@@ -309,6 +309,8 @@
 	@media (width>=64rem) {
 		nav {
 			container-type: inline-size;
+			flex: 1;
+			justify-content: center;
 		}
 		button {
 			flex: 0 1 auto;
@@ -316,24 +318,26 @@
 		button span {
 			animation: reveal 140ms ease-out;
 		}
-		@container (width < 700px) {
+		@container (width < 780px) {
 			button {
 				padding-inline: 6px;
+				gap: 5px;
 				font-size: 13px;
 			}
 		}
 		@container (width < 620px) {
-			button :global(svg) {
-				display: none;
-			}
 			button {
 				font-size: 12px;
-				padding-inline: 5px;
+				padding-inline: clamp(5px, calc(5cqi - 17px), 10px);
+				gap: 4px;
+			}
+			.exporting button :global(svg) {
+				display: none;
 			}
 		}
-		@container (width < 520px) {
-			button {
-				padding-inline: 3px;
+		@container (width < 450px) {
+			button :global(svg) {
+				display: none;
 			}
 		}
 	}

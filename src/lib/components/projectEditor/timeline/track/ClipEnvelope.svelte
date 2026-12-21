@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { getContext as readContext } from 'svelte';
+	const view = readContext<() => number>('timeline-zoom');
+	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
 	import { isClipLocked } from '$lib/services/styles/OverlayLayerService';
 
 	import type { CustomTextClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -54,9 +57,7 @@
 	const crossing = $derived(fadeCrossing(fades, duration));
 	const keys = $derived(audio?.curves.volumePercent ?? []);
 	const crowded = $derived(
-		Math.abs(
-			timeToPixels(duration - fades.fadeIn - fades.fadeOut, globalState.getTimelineState.zoom)
-		) < 28
+		Math.abs(timeToPixels(duration - fades.fadeIn - fades.fadeOut, timelineZoom)) < 28
 	);
 	const deleteKey = $derived(globalState.settings?.shortcuts.MONTAGE.DELETE_SELECTION);
 	const [, minimum, maximum] = clipParameters.volumePercent;

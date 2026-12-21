@@ -131,7 +131,7 @@
 				<dt class="text-thirdly">{$LL.editor.surah()}</dt>
 				<dd class="text-primary">
 					{thumbnailSurah
-						? `${thumbnailSurah} · ${Quran.surahs[thumbnailSurah - 1]?.name ?? ''}`
+						? `${thumbnailSurah} ${Quran.surahs[thumbnailSurah - 1]?.name ?? ''}`
 						: $LL.editor.notSet()}
 				</dd>
 			</div>

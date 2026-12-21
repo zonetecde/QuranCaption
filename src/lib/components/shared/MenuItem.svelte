@@ -76,8 +76,16 @@
 			async (event) => {
 				if (disabled || event.isComposing || !(event.target instanceof Element)) return;
 				const parent = row.querySelector<HTMLButtonElement>('[role=menuitem]')!;
-				const enter = event.key === 'ArrowRight' && event.target === parent;
-				if (!enter && !(expanded && (event.key === 'ArrowLeft' || event.key === 'Escape'))) return;
+				const rtl = row.matches(':dir(rtl)');
+				const enter = event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') && event.target === parent;
+				if (
+					!enter &&
+					!(
+						expanded &&
+						(event.key === (rtl ? 'ArrowRight' : 'ArrowLeft') || event.key === 'Escape')
+					)
+				)
+					return;
 				event.preventDefault();
 				event.stopPropagation();
 				clearTimeout(timer);

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
+	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -12,18 +14,24 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const grid = $derived(workspaceWidths(layout, display.width));
 	const opts = $derived(globalState.getExportState);
 	const choice = $derived(opts.selectedChoice);
 	let output = $state(false);
-	let width = $state(1440);
-	const left = $derived(
-		Math.min(width * 0.32, layout.exportLeft || Math.max(298, Math.min(366, width * 0.21)))
-	);
-	const right = $derived(
-		Math.min(width * 0.32, layout.exportRight || Math.max(306, Math.min(384, width * 0.215)))
-	);
+	let expanded = $state(false);
+	const temporal = $derived(choice === 'video' || choice === 'images');
+	let height = $state(0);
+	const landscape = $derived(display.compact && display.orientation === 'landscape');
+	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
+	const split = $derived(previewSplit(layout[splitKey], display.width, height));
+	const sheetKey = $derived(landscape ? 'exportLandscapeSheet' : 'exportSheet');
+	const sheet = $derived(Math.min(70, Math.max(24, layout[sheetKey] || 46)));
+
+	const left = $derived(grid.left),
+		right = $derived(grid.right);
 	$effect(() => {
 		void choice;
+		expanded = false;
 		output = false;
 		if (
 			(isAndroid && choice === 'images') ||
@@ -37,11 +45,16 @@
 <div
 	class="export-desk"
 	class:output
-	bind:clientWidth={width}
+	class:temporal
+	class:expanded
+	bind:clientHeight={height}
+	style:--split={split + '%'}
+	style:--sheet={sheet + '%'}
 	style:--left={left + 'px'}
 	style:--right={right + 'px'}
 	use:androidBackButton={() => {
-		if (output) output = false;
+		if (temporal && expanded) expanded = false;
+		else if (!temporal && output) output = false;
 		else document.getElementById('export-mode')?.click();
 	}}
 >
@@ -58,10 +71,10 @@
 	<div class="split a">
 		<Divider
 			orientation="vertical"
-			min={260}
-			max={Math.min(width * 0.32, 550)}
+			min={220}
+			max={grid.leftMax}
 			displayedValue={left}
-			bind:value={layout.exportLeft}
+			bind:value={layout.videoEditorPanelWidth}
 			dataTestId="export-panel-resizer"
 		/>
 	</div>
@@ -69,20 +82,53 @@
 		<Divider
 			orientation="vertical"
 			reverse
-			min={260}
-			max={Math.min(width * 0.32, 550)}
+			min={250}
+			max={grid.rightMax}
 			displayedValue={right}
-			bind:value={layout.exportRight}
+			bind:value={layout.inspectorWidth}
 		/>
 	</div>
+	{#if display.compact && temporal}
+		<Divider
+			orientation={landscape ? 'vertical' : 'horizontal'}
+			unit="percent"
+			bind:value={layout[splitKey]}
+			displayedValue={split}
+			min={28}
+			max={65}
+			class="preview-divider"
+		/>
+		{#if expanded}
+			<Divider
+				orientation="horizontal"
+				reverse
+				unit="percent"
+				bind:value={layout[sheetKey]}
+				displayedValue={sheet}
+				min={24}
+				max={70}
+				class="sheet-divider"
+			/>
+		{/if}
+	{/if}
 	<div class="panels">
-		<button aria-pressed={!output} onclick={() => (output = false)}
+		<button
+			aria-pressed={!output && (!temporal || expanded)}
+			onclick={() => {
+				expanded = output || !expanded;
+				output = false;
+			}}
 			><Icon name={choice === 'thumbnail' ? 'Image' : 'Scissors'} />{choice === 'thumbnail'
 				? $LL.export.thumbnailTemplates()
 				: choice === 'video' || choice === 'images'
 					? $LL.export.desk.range()
 					: $LL.export.contentSelection()}</button
-		><button aria-pressed={output} onclick={() => (output = true)}
+		><button
+			aria-pressed={output && (!temporal || expanded)}
+			onclick={() => {
+				expanded = !output || !expanded;
+				output = true;
+			}}
 			><Icon name="SlidersHorizontal" />{choice === 'thumbnail'
 				? $LL.export.thumbnailSummary()
 				: $LL.export.desk.output()}</button
@@ -152,7 +198,7 @@
 		grid-area: f;
 		padding-block: 14px;
 		border-top: 1px solid var(--line);
-		max-height: 40dvh;
+		max-height: min(36dvh, 220px);
 		overflow: auto;
 		gap: 10px;
 	}
@@ -163,7 +209,7 @@
 		padding: 0 18px;
 		font-size: 14px;
 		font-weight: 600;
-		min-height: 51px;
+		min-height: var(--panel-header);
 		border-bottom: 1px solid var(--line);
 	}
 	.export-desk :global(aside svg) {
@@ -172,22 +218,26 @@
 	.export-desk :global(aside p),
 	.export-desk :global(small) {
 		color: var(--text-thirdly);
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		line-height: 1.55;
 	}
 	.export-desk :global(:is(aside, footer) button),
 	.panels button {
 		cursor: pointer;
 		min-height: 32px;
-		font-size: 12.5px;
-		border-radius: 6px;
+		font-size: var(--ui-label);
+		border-radius: var(--ui-radius);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		gap: 7px;
 		color: var(--blue);
 	}
-	.export-desk :global(:is(aside, footer) button:hover),
+	.export-desk :global(:is(aside, footer) button:enabled:hover) {
+		background: var(--bg-accent);
+		color: var(--text-primary);
+	}
+
 	.export-desk :global(button[aria-pressed='true']),
 	.panels button[aria-pressed='true'] {
 		background: var(--active);
@@ -201,7 +251,7 @@
 		width: 100%;
 	}
 	.export-desk :global(:is(aside, footer) button:disabled) {
-		opacity: 0.5;
+		opacity: 0.38;
 		cursor: default;
 	}
 	.export-desk :global(.pair) {
@@ -216,7 +266,7 @@
 		flex-direction: column;
 		gap: 7px;
 		min-width: 0;
-		font-size: 12.5px;
+		font-size: var(--ui-label);
 		color: var(--text-secondary);
 	}
 	.export-desk :global(aside label.pair) {
@@ -233,11 +283,11 @@
 		) {
 		background: var(--bg-primary);
 		border: 1px solid var(--line);
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 		padding: 0 10px;
 		width: 100%;
 		min-width: 0;
-		height: 38px;
+		height: var(--control-height);
 		color: var(--text-primary);
 		font-size: 13px;
 	}
@@ -251,31 +301,6 @@
 	}
 	.export-desk :global(aside .pair > input[type='number']) {
 		width: 44%;
-	}
-	.export-desk :global(aside input[type='checkbox']) {
-		appearance: none;
-		flex: none;
-		width: 34px;
-		height: 19px;
-		border-radius: 20px;
-		background: var(--bg-accent);
-		border: 1px solid var(--line);
-		padding: 2px;
-		cursor: pointer;
-	}
-	.export-desk :global(aside input[type='checkbox']::before) {
-		display: block;
-		content: '';
-		height: 13px;
-		width: 13px;
-		border-radius: 50%;
-		background: var(--text-primary);
-	}
-	.export-desk :global(aside input:checked) {
-		background: var(--blue);
-	}
-	.export-desk :global(aside input:checked::before) {
-		margin-inline-start: auto;
 	}
 	.export-desk :global(.seg) {
 		display: flex;
@@ -337,6 +362,77 @@
 			grid-template-columns: 1fr 44%;
 			grid-template-areas: 'c p' 'c l' 'c f';
 			grid-template-rows: 36px 1fr auto;
+		}
+	}
+
+	@media (width>=64rem) {
+		.temporal {
+			grid-template-areas: 'l a c b r' 'l a c b f' 't t t t t';
+			grid-template-rows: minmax(0, 1fr) auto auto;
+		}
+	}
+	@media (width<64rem) {
+		.temporal {
+			position: relative;
+			grid-template-areas: 'c' 'd' 't' 'p' 'f';
+			grid-template-rows: var(--split) 1px minmax(0, 1fr) 40px auto;
+		}
+		.temporal :global(.preview-divider) {
+			grid-area: d;
+		}
+		.temporal :global(aside) {
+			display: none;
+		}
+		.temporal.expanded:not(.output) :global(aside.left),
+		.temporal.expanded.output :global(aside.right) {
+			display: block;
+			position: absolute;
+			grid-area: 1/1/5/-1;
+			inset: auto 0 40px;
+			height: var(--sheet);
+			z-index: 42;
+			border-radius: 16px 16px 0 0;
+			box-shadow: 0 -8px 24px #0004;
+		}
+		.temporal :global(.sheet-divider) {
+			position: absolute;
+			grid-area: 1/1/5/-1;
+			inset: auto 0 calc(var(--sheet) + 40px);
+			z-index: 43;
+		}
+		.temporal :global(.sheet-divider::after) {
+			content: '';
+			position: absolute;
+			top: 3px;
+			left: 45%;
+			width: 10%;
+			height: 4px;
+			background: var(--text-thirdly);
+			border-radius: 8px;
+		}
+		.temporal :global(footer) {
+			max-height: 20dvh;
+			padding: 6px 12px;
+		}
+		.temporal :global(footer .action) {
+			display: flex;
+			gap: 12px;
+			align-items: center;
+		}
+		.temporal :global(footer .action .pair) {
+			flex: none;
+		}
+	}
+	@media (width<64rem) and (orientation: landscape) {
+		.temporal {
+			grid-template-columns: var(--split) 1px minmax(0, 1fr);
+			grid-template-areas: 'c d t' 'c d p' 'c d f';
+			grid-template-rows: minmax(0, 1fr) 38px auto;
+		}
+		.temporal.expanded:not(.output) :global(aside.left),
+		.temporal.expanded.output :global(aside.right),
+		.temporal :global(.sheet-divider) {
+			grid-area: 1/3/3/4;
 		}
 	}
 </style>

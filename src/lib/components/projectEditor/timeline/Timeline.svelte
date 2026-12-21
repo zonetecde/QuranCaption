@@ -9,7 +9,7 @@
 
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import TimelineToolbar from './TimelineToolbar.svelte';
-	import { timelineGestures, zoomAt } from './timelineGestures';
+	import { timelineMemory, timelineGestures, zoomAt } from './timelineGestures';
 	import {
 		markSubtitleStart,
 		subtitleOverwriteCount
@@ -18,6 +18,7 @@
 	import {
 		timeToPixels,
 		pixelsToTime,
+		fitTimeline,
 		timelineRanges
 	} from '$lib/editor/timeline/timelineGeometry';
 	import { display } from '$lib/runes/display.svelte';
@@ -46,7 +47,7 @@
 		timelineAssetSelection
 	} from './timelineAssetClipboard.svelte';
 	import { touchTimeline as labels, transitionLabels } from '$lib/i18n/touchTimeline';
-	import { onMount, setContext, tick } from 'svelte';
+	import { onMount, setContext, tick, untrack, type Snippet } from 'svelte';
 	import TrackComponent from './track/Track.svelte';
 	import ClipComponent from './track/Clip.svelte';
 	import CustomClipComponent from './track/CustomClip.svelte';
@@ -88,6 +89,9 @@
 	} from './timelineTransitions.svelte';
 
 	let {
+		exportRange,
+		rangeOverlay,
+		rangeActions,
 		subtitleActions,
 		transitionsEnabled = false,
 		showTextTrack = false,
@@ -97,6 +101,9 @@
 		openLibrary,
 		openInspector
 	}: {
+		exportRange?: { start?: number; end?: number; duration: number };
+		rangeOverlay?: Snippet<[number, number]>;
+		rangeActions?: Snippet;
 		subtitleActions?: import('svelte').Snippet;
 		transitionsEnabled?: boolean;
 		showTextTrack?: boolean;
@@ -122,7 +129,7 @@
 
 	$effect(() => {
 		const project = globalState.currentProject;
-		if (project) project.detail.duration = longestClipEnd;
+		if (project && !exporting) project.detail.duration = longestClipEnd;
 	});
 
 	let timelineState = $derived(
@@ -144,6 +151,47 @@
 	);
 	const project = $derived(globalState.currentProject!);
 	const timeline = $derived(project.content.timeline);
+	const exporting = $derived(!!exportRange);
+	const memory = $derived(timelineMemory(project, exporting));
+	const output = $state({ zoom: 1, scrollX: 0, minimum: 0.0001, onZoom: remember });
+	const view = $derived(exporting ? output : timelineState());
+	setContext('timeline-zoom', () => view.zoom);
+	let manual = $state(false);
+	let pendingScroll: number | undefined;
+	/** Mémorise uniquement un geste de cadrage. @returns {void} */
+	function remember(): void {
+		if (!exporting || !timelineTracksDiv) return;
+		manual = true;
+		memory.origin = pixelsToTime(timelineTracksDiv.scrollLeft, view.zoom);
+		memory.zoom = view.zoom;
+	}
+	/** Recalcule la vue sans déplacer le curseur ni les bornes. @returns {void} */
+	function fit(): void {
+		if (!exportRange || !timelineTracksDiv || !tracksViewportWidth) return;
+		const { start, end, duration } = exportRange;
+		const width = tracksViewportWidth - headerWidth;
+		const clips = timeline.getSubtitleTrack().clips;
+		const framing = fitTimeline(width, duration, clips, start, end);
+		output.minimum = Math.min(0.2, Math.max(0.0001, ((width - 32) * 1000) / Math.max(1, duration)));
+		output.zoom = memory.zoom ?? framing.zoom;
+		const x =
+			memory.origin === undefined ? framing.scrollX : timeToPixels(memory.origin, output.zoom);
+		void tick().then(() => {
+			if (timelineTracksDiv) {
+				timelineTracksDiv.scrollLeft = x;
+				syncScroll();
+			}
+		});
+	}
+	$effect(() => {
+		if (!exportRange || !tracksViewportWidth) return;
+		void headerWidth;
+		void exportRange.duration;
+		untrack(fit);
+	});
+	$effect(() => {
+		if (exporting) timelineMemory(project, false).previewCursor = timelineState().cursorPosition;
+	});
 	const markedStart = $derived(
 		project.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor
 			? (project.projectEditorState.subtitlesEditor.markedSubtitleStart ??
@@ -194,9 +242,11 @@
 	 * @returns {number} Position absolue en pixels.
 	 */
 	function position(ms: number): number {
-		return timeToPixels(ms, timelineState().zoom, headerWidth);
+		return timeToPixels(ms, view.zoom, headerWidth);
 	}
-	const timelineWidth = $derived(position(totalDuration.ms));
+	const timelineWidth = $derived(
+		position(exportRange?.duration ?? totalDuration.ms) + (exporting ? 24 : 0)
+	);
 	let timelineDiv: HTMLDivElement | null = null;
 	let timelineTracksDiv: HTMLDivElement | null = $state(null);
 	let tracksViewport: HTMLDivElement | null = null;
@@ -206,16 +256,32 @@
 	const visibleSubtitles = $derived(
 		timeline.getSubtitleTrack().getClipsInRange(visibleRangeStartMs, visibleRangeEndMs)
 	);
+	const overviewPath = $derived.by(() => {
+		let path = '',
+			end = -1;
+		for (const { clip } of visibleSubtitles) {
+			const x = Math.round(position(clip.startTime));
+			const right = Math.max(x + 1, Math.round(position(clip.endTime)));
+			if (right <= end) continue;
+			path += 'M' + x + ' 1H' + right + 'V9H' + x + 'Z';
+			end = right;
+		}
+		return path;
+	});
+	const overview = $derived(exporting && (view.zoom < 2 || visibleSubtitles.length > 300));
+
 	let thumbnailRangeStartMs = $state(0);
 	let thumbnailRangeEndMs = $state(0);
 	const visibleSeconds = $derived.by(() => {
 		const startSecond = Math.max(0, Math.floor(timelineMsToSeconds(visibleRangeStartMs)));
 		const endSecond = Math.min(
-			totalDuration.toSeconds(),
+			exportRange ? exportRange.duration / 1000 : totalDuration.toSeconds(),
 			Math.ceil(timelineMsToSeconds(visibleRangeEndMs))
 		);
-		const count = Math.max(0, endSecond - startSecond + 1);
-		return Array.from({ length: count }, (_, index) => startSecond + index);
+		const step = view.zoom < 2 ? getTimestampInterval(view.zoom) : 1;
+		const start = Math.floor(startSecond / step) * step;
+		const count = Math.max(0, Math.floor((endSecond - start) / step) + 1);
+		return Array.from({ length: count }, (_, index) => start + index * step);
 	});
 	const draftTransitions = $derived(
 		transitionsEnabled && draft?.plan ? projectedTransitions(draft.plan) : undefined
@@ -238,7 +304,7 @@
 		if (!pane || !tracksViewport?.contains(pane)) return;
 		const left = event.clientX - pane.getBoundingClientRect().left + pane.scrollLeft - headerWidth;
 		if (left < 0) return;
-		const start = Math.round(pixelsToTime(left, timelineState().zoom));
+		const start = Math.round(pixelsToTime(left, view.zoom));
 		const row = node?.closest<HTMLElement>('[data-lane]');
 		if (textDraft?.lane) {
 			const preview = pane
@@ -566,7 +632,13 @@
 
 	$effect(() => {
 		const tab = project.projectEditorState.currentTab;
-		if (isStyleWorkspace(tab) || tab === ProjectEditorTabs.VideoEditor) return;
+		if (
+			exporting ||
+			tab === ProjectEditorTabs.Export ||
+			isStyleWorkspace(tab) ||
+			tab === ProjectEditorTabs.VideoEditor
+		)
+			return;
 		clearTransitionSelection();
 		selectedLane = '';
 		timelineAssetSelection.current = null;
@@ -583,7 +655,7 @@
 		knownTracks = new Set(tracks.map((track) => track.id));
 	});
 
-	$effect(() => registerTimelineShortcuts(() => timelineTracksDiv));
+	$effect(() => (exporting ? undefined : registerTimelineShortcuts(() => timelineTracksDiv)));
 
 	/**
 	 * Ajuste le zoom de la timeline avec la même logique que la molette.
@@ -595,18 +667,19 @@
 		if (!timelineTracksDiv || draft) return;
 		const state = timelineState();
 		const width = timelineTracksDiv.clientWidth - headerWidth;
-		const cursor = timeToPixels(state.cursorPosition, state.zoom) - timelineTracksDiv.scrollLeft;
+		const cursor = timeToPixels(state.cursorPosition, view.zoom) - timelineTracksDiv.scrollLeft;
 		const offset =
 			x === undefined
 				? cursor >= 0 && cursor <= width
 					? cursor
 					: width / 2
 				: Math.max(0, x - timelineTracksDiv.getBoundingClientRect().left - headerWidth);
-		const anchor = pixelsToTime(timelineTracksDiv.scrollLeft + offset, state.zoom);
-		void zoomAt(timelineTracksDiv, state, state.zoom * Math.pow(1.25, direction), anchor, offset);
+		const anchor = pixelsToTime(timelineTracksDiv.scrollLeft + offset, view.zoom);
+		void zoomAt(timelineTracksDiv, view, view.zoom * Math.pow(1.25, direction), anchor, offset);
 	}
 
 	$effect(() => {
+		if (exporting) return;
 		// Synchronisation des clips bouclés
 		if (globalState.currentProject) {
 			const timeline = globalState.currentProject.content.timeline;
@@ -642,17 +715,19 @@
 		// Restitue le scroll
 		if (timelineTracksDiv) {
 			tracksViewportWidth = timelineTracksDiv.clientWidth;
-			let left = timelineState().scrollX;
-			if (markedStart !== null) {
-				// Décale la vue restaurée juste assez pour montrer le drapeau et le curseur ensemble.
-				const flag = position(markedStart);
-				const min = Math.max(flag, cursorPixelPosition) + 14 - tracksViewportWidth;
-				const max = Math.min(flag, cursorPixelPosition) - headerWidth;
-				if (min <= max) left = Math.min(max, Math.max(min, left));
-			}
-			timelineTracksDiv.scrollLeft = left;
-			syncScroll();
-
+			manual = memory.zoom !== undefined;
+			const left = view.scrollX;
+			const saved = memory;
+			void tick().then(() => {
+				if (!timelineTracksDiv) return;
+				if (!exporting) {
+					timelineTracksDiv.scrollLeft = left;
+					syncScroll();
+				}
+				tracksViewport
+					?.querySelectorAll<HTMLElement>('[data-pane]')
+					.forEach((pane) => (pane.scrollTop = saved.vertical[pane.dataset.pane!] ?? 0));
+			});
 			tracksResizeObserver = new ResizeObserver((entries) => {
 				const [entry] = entries;
 				if (!entry) return;
@@ -674,12 +749,12 @@
 	});
 
 	$effect(() => {
-		const scrollX = timelineState().scrollX;
+		const scrollX = view.scrollX;
 		const range = timelineRanges(
 			scrollX,
 			tracksViewportWidth,
 			headerWidth,
-			timelineState().zoom,
+			view.zoom,
 			totalDuration.ms
 		);
 		thumbnailRangeStartMs = range.start;
@@ -690,7 +765,15 @@
 
 	$effect(() => {
 		// Une écoute ou un déplacement ne constitue pas une validation de la récitation.
-		if (globalState.currentProject?.kind === 'recitation') return;
+		if (
+			exporting ||
+			project.projectEditorState.currentTab === ProjectEditorTabs.Export ||
+			globalState.currentProject?.kind === 'recitation'
+		)
+			return;
+		// Le retour d’un aperçu ne valide pas le segment écouté.
+		if (memory.previewCursor === timelineState().cursorPosition) return;
+		memory.previewCursor = undefined;
 		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(
 			timelineState().cursorPosition
 		);
@@ -711,8 +794,7 @@
 	);
 	const canCenter = $derived(
 		Math.abs(
-			Math.max(0, cursorPixelPosition - (tracksViewportWidth + headerWidth) / 2) -
-				timelineState().scrollX
+			Math.max(0, cursorPixelPosition - (tracksViewportWidth + headerWidth) / 2) - view.scrollX
 		) > 1
 	);
 	let lastPlaybackScroll: number | undefined;
@@ -758,7 +840,7 @@
 		if (zoom >= 10) return 10; // Toutes les 10 secondes
 		if (zoom >= 5) return 15; // Toutes les 15 secondes
 		if (zoom >= 2) return 30; // Toutes les 30 secondes
-		return 60; // Chaque minute
+		return 60 * Math.max(1, Math.ceil(1 / zoom));
 	}
 
 	// Fonction pour determiner si on doit afficher un timestamp a cette position
@@ -781,15 +863,15 @@
 			)
 		)
 			return;
-		clearTransitionSelection();
+		if (!exporting) clearTransitionSelection();
 		const x = event.clientX - timelineTracksDiv.getBoundingClientRect().left;
 		if (x < headerWidth) return;
 		const state = timelineState();
 		state.cursorPosition = Math.max(
 			1,
 			Math.min(
-				totalDuration.ms,
-				pixelsToTime(x + timelineTracksDiv.scrollLeft, state.zoom, headerWidth)
+				exportRange?.duration ?? totalDuration.ms,
+				pixelsToTime(x + timelineTracksDiv.scrollLeft, view.zoom, headerWidth)
 			)
 		);
 		state.movePreviewTo = state.cursorPosition;
@@ -805,7 +887,11 @@
 		const left = timelineTracksDiv.scrollLeft;
 		if (timelineDiv) timelineDiv.scrollLeft = left;
 		tracksViewport?.querySelectorAll('[data-pane]').forEach((pane) => (pane.scrollLeft = left));
-		timelineState().scrollX = left;
+		view.scrollX = left;
+		if (exporting && pendingScroll !== undefined && Math.abs(left - pendingScroll) > 0.5) {
+			remember();
+			pendingScroll = left;
+		}
 	}
 
 	/**
@@ -836,7 +922,9 @@
 			if (!timelineTracksDiv) return;
 
 			event.preventDefault();
+			const left = timelineTracksDiv.scrollLeft;
 			timelineTracksDiv.scrollLeft += event.deltaX || event.deltaY;
+			if (timelineTracksDiv.scrollLeft !== left) remember();
 			return;
 		}
 
@@ -861,8 +949,23 @@
 		if (!isTimelineWheelAction('VERTICAL_SCROLL', event)) return;
 
 		event.preventDefault();
-		const pane = event.target instanceof Element ? event.target.closest('[data-pane]') : null;
+		const pane = exporting
+			? Array.from(tracksViewport?.querySelectorAll('[data-pane]') ?? []).find((el) => {
+					const { top, bottom } = el.getBoundingClientRect();
+					return event.clientY >= top && event.clientY < bottom;
+				})
+			: event.target instanceof Element
+				? event.target.closest('[data-pane]')
+				: null;
 		if (pane) pane.scrollTop += delta;
+	}
+	/** Ne branche aucun écouteur de montage dans la vue d'export.
+	 * @param {HTMLElement} node Surface des pistes.
+	 * @param {Parameters<typeof timelinePlacement>[1]} options Contrôleur de montage.
+	 * @returns {ReturnType<typeof timelinePlacement>|undefined} Nettoyage des gestes.
+	 */
+	function placement(node: HTMLElement, options: Parameters<typeof timelinePlacement>[1]) {
+		if (!exporting) return timelinePlacement(node, options);
 	}
 </script>
 
@@ -878,7 +981,7 @@
 			if (!start || event.button !== 0 || !event.isPrimary) return;
 			event.stopPropagation();
 			const initial = time;
-			const origin = event.clientX + timelineState().scrollX - position(initial);
+			const origin = event.clientX + view.scrollX - position(initial);
 			scrub(event, {
 				label: 'move subtitle start marker',
 				keepCursor: true,
@@ -932,7 +1035,7 @@
 {#snippet zoomControls()}
 	<div class="zoom" class:video-zoom={display.compact && !!openMedia}>
 		<button
-			disabled={display.compact && timelineState().zoom <= 0.2}
+			disabled={view.zoom <= (exporting ? output.minimum : 0.2)}
 			title={$LL.editor.zoomOut()}
 			onclick={() => adjustTimelineZoom(-1)}><Icon name="Minus" size={16} /></button
 		>
@@ -940,29 +1043,24 @@
 			<input
 				aria-label={$LL.editor.zoomIn()}
 				type="range"
-				min={Math.log(0.2)}
+				min={Math.log(exporting ? output.minimum : 0.2)}
 				max={Math.log(100)}
 				step=".01"
-				value={Math.log(timelineState().zoom)}
+				value={Math.log(view.zoom)}
 				oninput={(event) =>
 					adjustTimelineZoom(
-						(event.currentTarget.valueAsNumber - Math.log(timelineState().zoom)) / Math.log(1.25)
+						(event.currentTarget.valueAsNumber - Math.log(view.zoom)) / Math.log(1.25)
 					)}
 			/>
 		{/if}
 		<button
-			disabled={display.compact && timelineState().zoom >= 100}
+			disabled={view.zoom >= 100}
 			title={$LL.editor.zoomIn()}
 			onclick={() => adjustTimelineZoom(1)}><Icon name="Plus" size={16} /></button
 		>
 	</div>
 {/snippet}
-<section
-	dir="ltr"
-	class="relative overflow-hidden min-w-0 timeline-section flex-1 min-h-0"
-	style="height: {100 -
-		globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
->
+<section dir="ltr" class="relative overflow-hidden min-w-0 timeline-section h-full flex-1 min-h-0">
 	{#if dragPoint && transitionUi.drag && !transitionDraft}
 		<div
 			class="pointer-events-none fixed z-[1300] rounded-md border border-color bg-primary px-2 py-1 text-xs text-primary"
@@ -981,7 +1079,7 @@
 		</div>
 	{/if}
 	<div
-		use:timelinePlacement={() => ({
+		use:placement={() => ({
 			holdMedia,
 			header: headerWidth,
 			snap,
@@ -992,7 +1090,7 @@
 		})}
 		use:timelineGestures={() => ({
 			tracks: timelineTracksDiv,
-			view: timelineState(),
+			view,
 			header: headerWidth
 		})}
 		class="timeline-container select-none"
@@ -1017,7 +1115,26 @@
 				{transitionsEnabled}
 			/>
 		{/snippet}
-		{#if display.touchControls}
+		{#if exporting}
+			<div class="range-tools">
+				{@render rangeActions?.()}
+				<button
+					class="fit"
+					title={$LL.export.desk.fitAll()}
+					aria-label={$LL.export.desk.fitAll()}
+					aria-pressed={!manual}
+					onclick={() => {
+						memory.zoom = memory.origin = undefined;
+						manual = false;
+						fit();
+					}}
+					><Icon name="Maximize" size={16} />{#if !display.compact}<span
+							>{$LL.export.desk.fitAll()}</span
+						>{/if}</button
+				>
+				{@render zoomControls()}
+			</div>
+		{:else if display.touchControls}
 			<TimelineToolbar
 				{subtitleActions}
 				moreNavigation={subtitleActions ? navigation : undefined}
@@ -1031,7 +1148,7 @@
 				bind:snap>{@render zoomControls()}</TimelineToolbar
 			>
 		{/if}
-		{#if !subtitleActions}{@render navigation()}{/if}
+		{#if !exporting && !subtitleActions}{@render navigation()}{/if}
 		<!-- Timeline Header -->
 		<div
 			class="timeline-ruler"
@@ -1041,8 +1158,7 @@
 		>
 			<div
 				class="ruler-content touch-none"
-				style:--tick={(getTimestampInterval(timelineState().zoom) * timelineState().zoom) / 10 +
-					'px'}
+				style:--tick={(getTimestampInterval(view.zoom) * view.zoom) / 10 + 'px'}
 				onpointerdown={(event) => {
 					if (
 						event.pointerType !== 'touch' ||
@@ -1083,12 +1199,12 @@
 				{/if}
 				<!-- Time markers -->
 				{#each visibleSeconds as i (i)}
-					{#if shouldShowTimestamp(i, timelineState().zoom)}
+					{#if shouldShowTimestamp(i, view.zoom)}
 						<div
 							class="time-marker"
 							class:first={i === 0}
-							class:major={getTimestampInterval(timelineState().zoom) >= 10 &&
-								i % (getTimestampInterval(timelineState().zoom) * 2) === 0}
+							class:major={getTimestampInterval(view.zoom) >= 10 &&
+								i % (getTimestampInterval(view.zoom) * 2) === 0}
 							style="left: {position(timelineSecondsToMs(i))}px;"
 						>
 							<div class="time-label z-5">
@@ -1099,23 +1215,23 @@
 					{/if}
 				{/each}
 
-				<TimelineKeyframeMarkers
-					times={globalState.getAllStyleKeyframeTimes()}
-					zoom={timelineState().zoom}
-					offset={headerWidth}
-				/>
+				{#if !exporting}<TimelineKeyframeMarkers
+						times={globalState.getAllStyleKeyframeTimes()}
+						zoom={view.zoom}
+						offset={headerWidth}
+					/>
 
-				{#each timeline.markers as marker (marker.time)}
-					{@render timelineMarker(marker.time, marker.name)}
-				{/each}
-				{#if markedStart !== null}
-					{@render timelineMarker(
-						markedStart,
-						$LL.settings.shortcutAction.MARK_SUBTITLE_START(),
-						true
-					)}
-				{/if}
-				<!-- Playhead cursor in ruler -->
+					{#each timeline.markers as marker (marker.time)}
+						{@render timelineMarker(marker.time, marker.name)}
+					{/each}
+					{#if markedStart !== null}
+						{@render timelineMarker(
+							markedStart,
+							$LL.settings.shortcutAction.MARK_SUBTITLE_START(),
+							true
+						)}
+					{/if}
+				{/if}<!-- Playhead cursor in ruler -->
 				<div
 					class="playhead-ruler"
 					style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor ? 1 : 0};"
@@ -1128,6 +1244,17 @@
 		<!-- Timeline Tracks Area -->
 		<div
 			class="timeline-tracks"
+			onpointerdowncapture={(event) => {
+				if (exporting && (event.pointerType === 'touch' || event.target === timelineTracksDiv))
+					pendingScroll = event.currentTarget.scrollLeft;
+			}}
+			onpointerupcapture={() => (pendingScroll = undefined)}
+			ontouchmove={() => {
+				if (exporting && timelineTracksDiv) pendingScroll ??= timelineTracksDiv.scrollLeft;
+			}}
+			ontouchend={() => {
+				pendingScroll = undefined;
+			}}
 			onscroll={syncScroll}
 			id="timeline"
 			data-selected-lane={selectedLane}
@@ -1146,6 +1273,9 @@
 				style:width={tracksViewportWidth + 'px'}
 			>
 				{@render headerResize()}
+				{#if rangeOverlay}<div class="range-overlay">
+						{@render rangeOverlay(view.zoom, view.scrollX)}
+					</div>{/if}
 				{#each panes as pane, i (pane.name)}
 					{#if i}
 						<button
@@ -1173,6 +1303,7 @@
 						class="pane"
 						data-pane={pane.name}
 						onscroll={(e) => {
+							memory.vertical[pane.name] = e.currentTarget.scrollTop;
 							if (timelineTracksDiv && e.currentTarget.scrollLeft !== timelineTracksDiv.scrollLeft)
 								e.currentTarget.scrollLeft = timelineTracksDiv.scrollLeft;
 						}}
@@ -1191,7 +1322,7 @@
 								{#each visibleSeconds as i (i)}
 									<div
 										class="grid-line"
-										class:major={shouldShowTimestamp(i, timelineState().zoom)}
+										class:major={shouldShowTimestamp(i, view.zoom)}
 										style="left: {position(timelineSecondsToMs(i))}px;"
 									></div>
 								{/each}
@@ -1219,6 +1350,7 @@
 								{@const provisional = !timeline.tracks.includes(track)}
 								<div
 									class="lane"
+									inert={exporting}
 									class:resizable
 									use:observeLane
 									data-lane={lane.key}
@@ -1256,6 +1388,7 @@
 									style:--row-height={height + 'px'}
 								>
 									<TrackHeader
+										readOnly={exporting}
 										{lane}
 										{resizable}
 										{lanes}
@@ -1265,7 +1398,7 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
-										{#if track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed && !lane.flags.locked && !track.locked && !globalState.shared.wbwEdit.active}
+										{#if !exporting && track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed && !lane.flags.locked && !track.locked && !globalState.shared.wbwEdit.active}
 											<MergeControls
 												track={timeline.getSubtitleTrack()}
 												target={lane.edition?.name ?? 'arabic'}
@@ -1279,7 +1412,7 @@
 												data-text-draft
 												class="pointer-events-none absolute inset-y-1 z-40 truncate rounded border px-2 py-1 text-xs"
 												style:left={position(textDraft.start) + 'px'}
-												style:width={timeToPixels(3000, timelineState().zoom) + 'px'}
+												style:width={timeToPixels(3000, view.zoom) + 'px'}
 												style:background="color-mix(in srgb, var(--lane-color) 45%, transparent)"
 												style:border-color="var(--lane-color)"
 											>
@@ -1298,7 +1431,19 @@
 													: undefined}
 											/>
 										{/if}
-										{#if lane.edition}
+										{#if overview && track.type === TrackType.Subtitle}
+											{#if !outside[lane.key]}
+												<svg
+													class="overview"
+													width="100%"
+													height="100%"
+													preserveAspectRatio="none"
+													viewBox="0 0 {Math.max(1, timelineWidth)} 10"
+												>
+													<path d={overviewPath} />
+												</svg>
+											{/if}
+										{:else if lane.edition}
 											{#if !outside[lane.key]}<TranslationLane
 													{track}
 													edition={lane.edition}
@@ -1334,7 +1479,7 @@
 														style:left={position(placement.startTime) + 'px'}
 														style:width={timeToPixels(
 															placement.endTime - placement.startTime,
-															timelineState().zoom
+															view.zoom
 														) + 'px'}
 														inert
 													>
@@ -1388,6 +1533,55 @@
 </section>
 
 <style>
+	.range-overlay {
+		position: absolute;
+		inset: 0 0 0 var(--timeline-header);
+		pointer-events: none;
+		overflow: hidden;
+		z-index: 24;
+	}
+	.range-tools {
+		display: flex;
+		align-items: center;
+		height: 46px;
+		padding: 0 10px;
+		gap: 8px;
+		background: var(--bg-secondary);
+		color: var(--text-secondary);
+	}
+	@media (width<64rem) {
+		.range-tools {
+			height: var(--toolbar-height, 44px);
+		}
+	}
+	.fit {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 32px;
+		min-width: 32px;
+		padding-inline: 6px;
+		justify-content: center;
+		border-radius: var(--ui-radius);
+		font-size: var(--ui-label);
+	}
+	.fit:hover {
+		background: var(--bg-accent);
+		color: var(--text-primary);
+	}
+	.fit[aria-pressed='true'] {
+		color: var(--accent-primary);
+	}
+	.timeline-section {
+		height: 100%;
+	}
+	.overview {
+		position: absolute;
+		inset: 0;
+		fill: var(--lane-color);
+		opacity: 0.62;
+	}
+
 	.header-resize {
 		position: absolute;
 		inset-block: 0;

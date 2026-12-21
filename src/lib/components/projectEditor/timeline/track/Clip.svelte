@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { getContext as readContext } from 'svelte';
+	const view = readContext<() => number>('timeline-zoom');
+	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
 	import { usesTimelineSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { selectVideo } from '$lib/editor/selection/selection';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
@@ -63,7 +66,7 @@
 	let contextTime = 0;
 	let canMoveLeft = $state(false);
 	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
-	const clipWidth = $derived(clip.getWidth(globalState.getTimelineState.zoom));
+	const clipWidth = $derived(clip.getWidth(timelineZoom));
 
 	const visualStartMs = $derived(placement?.startTime ?? track.getVisualClipStartTime(clipIndex));
 	const visibleDurationMs = $derived(
@@ -138,7 +141,7 @@
 			sourceDurationMs: asset.duration.ms,
 			viewportStartMs: thumbnailRangeStartMs,
 			viewportEndMs: thumbnailRangeEndMs,
-			zoom: globalState.getTimelineState.zoom,
+			zoom: timelineZoom,
 			loop: clip.loopUntilAudioEnd
 		});
 		const filePath = asset.filePath;
@@ -348,10 +351,7 @@
 			: 'border-[var(--timeline-video-clip-border)] bg-[var(--timeline-video-clip-color)]') +
 		(isSelectedVideo() ? ' bg-[var(--video-clip-selection)]!' : '') +
 		(canMove ? ' cursor-move' : '')}
-	style="width: {clipWidth}px; left: {timeToPixels(
-		visualStartMs,
-		globalState.getTimelineState.zoom
-	)}px;"
+	style="width: {clipWidth}px; left: {timeToPixels(visualStartMs, timelineZoom)}px;"
 	data-edit-clip={clip.id}
 	data-static={!canMove || undefined}
 	data-timeline-selectable-clip
@@ -380,10 +380,7 @@
 		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
 		contextTime =
 			track.getVisualClipStartTime(clipIndex) +
-			pixelsToTime(
-				e.clientX - e.currentTarget.getBoundingClientRect().left,
-				globalState.getTimelineState.zoom
-			);
+			pixelsToTime(e.clientX - e.currentTarget.getBoundingClientRect().left, timelineZoom);
 		if (!menuRequested) {
 			menuRequested = true;
 			flushSync();
@@ -426,7 +423,7 @@
 						.filter((t) => t >= 0 && (!visibleDurationMs || t < visibleDurationMs))
 				)
 			]}
-			zoom={globalState.getTimelineState.zoom}
+			zoom={timelineZoom}
 			offset={0}
 		/>
 	{/if}

@@ -158,7 +158,7 @@
 
 <div class="flex items-center px-3 py-1 gap-1 border-t border-color">
 	<strong class="flex-1"
-		>{$labels.active()} · {timed.filter((s) => s.animation?.enabled !== false).length}</strong
+		>{$labels.active()} {timed.filter((s) => s.animation?.enabled !== false).length}</strong
 	>
 	{#if duration > 0}<span class="text-secondary" dir="ltr"
 			>{(duration / 1000).toFixed(2)} {$LL.common.sec()}</span
@@ -218,7 +218,7 @@
 					><strong class="truncate max-w-[68%]" class:text-accent={local}
 						>{$familyNames[family]}</strong
 					>
-					{#if detail}<span class="truncate text-secondary">· {detail}</span>{/if}</span
+					{#if detail}<span class="truncate text-secondary"> {detail}</span>{/if}</span
 				>
 				<span class="block truncate">{name}</span>
 			</button>

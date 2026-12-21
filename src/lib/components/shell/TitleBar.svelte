@@ -11,13 +11,9 @@
 	import Icon from '../shared/Icon.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
-	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 
-	import {
-		DEFAULT_PROJECT_EDITOR_LAYOUT,
-		DEFAULT_VIDEO_TIMELINE_HEIGHT
-	} from '$lib/constants/projectEditor';
-	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
+	import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import UserSettings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import { macShortcuts } from '$lib/services/shortcuts/shortcutKeys';
 
@@ -282,7 +278,7 @@
 	{@const count = ExportService.currentlyExportingProjects().length}
 	{@const label =
 		$LL.exporterMonitor.exportsMonitor() +
-		(count ? ' · ' + $LL.export.inProgressCount({ count }) : '')}
+		(count ? ' ' + $LL.export.inProgressCount({ count }) : '')}
 	<button
 		id="export-button"
 		class="icon-button utility relative"
@@ -332,10 +328,8 @@
 							globalState.settings!.persistentUiState.projectEditorLayout = {
 								...DEFAULT_PROJECT_EDITOR_LAYOUT
 							};
-							project.projectEditorState.timeline.videoTimelineHeight =
-								DEFAULT_VIDEO_TIMELINE_HEIGHT;
-							inspector.libraryOpen = true;
-							inspector.open = !display.compact;
+							project.projectEditorState.translationsEditor.hideList = false;
+							project.projectEditorState.translationsEditor.hideSettings = false;
 							menu = false;
 							void UserSettings.save();
 						}}
@@ -362,7 +356,11 @@
 		{#if display.compact}
 			<div class="grow h-full" data-tauri-drag-region></div>
 		{/if}
-		{#if tab !== ProjectEditorTabs.Export}<div class="flex shrink-0 items-center gap-0">
+		{#if !display.compact || tab !== ProjectEditorTabs.Export}<div
+				class="flex shrink-0 items-center gap-0"
+				class:invisible={tab === ProjectEditorTabs.Export}
+				inert={tab === ProjectEditorTabs.Export}
+			>
 				<button
 					class="icon-button"
 					type="button"
@@ -428,21 +426,6 @@
 	{#if (!project && !showSearch) || !display.compact}
 		<div class="grow h-full" data-tauri-drag-region></div>
 	{/if}
-	{#if project && !display.compact && (tab === ProjectEditorTabs.VideoEditor || isStyleWorkspace(tab))}
-		<button
-			class="icon-button"
-			aria-pressed={inspector.libraryOpen}
-			title={$workspaceMedia.left()}
-			onclick={() => (inspector.libraryOpen = !inspector.libraryOpen)}
-			><Icon name="PanelLeft" /></button
-		>
-		<button
-			class="icon-button"
-			aria-pressed={inspector.open !== false}
-			title={$workspaceMedia.right()}
-			onclick={() => (inspector.open = inspector.open === false)}><Icon name="PanelRight" /></button
-		>
-	{/if}
 	<button
 		class="icon-button utility"
 		type="button"
@@ -477,11 +460,18 @@
 				}
 			}}
 		>
-			{#if tab === ProjectEditorTabs.Export}<Icon name="ChevronLeft" />{display.compact
+			<span
+				aria-hidden={tab !== ProjectEditorTabs.Export}
+				class:invisible={tab !== ProjectEditorTabs.Export}
+				><Icon name="ChevronLeft" />{display.width < 1530
 					? $LL.common.back()
-					: $LL.export.desk.back()}{:else}{#if !display.compact}<Icon
-						name="Upload"
-					/>{/if}{$LL.status.export()}{/if}
+					: $LL.export.desk.back()}</span
+			>
+			<span
+				aria-hidden={tab === ProjectEditorTabs.Export}
+				class:invisible={tab === ProjectEditorTabs.Export}
+				>{#if !display.compact}<Icon name="Upload" />{/if}{$LL.status.export()}</span
+			>
 		</button>
 	{:else}{@render monitor()}{@render extras()}{/if}
 	{#if capabilities.windowControls && !macShortcuts && !display.compact}
@@ -650,7 +640,6 @@
 	.extras :global(#tools-popover) {
 		inset-inline: 0 auto;
 	}
-	header .icon-button[aria-pressed],
 	header:not(.editing) .icon-button {
 		background: transparent;
 		color: var(--text-secondary);
@@ -684,9 +673,6 @@
 		min-width: 8px;
 		height: 8px;
 	}
-	header .icon-button[aria-pressed='false'] {
-		opacity: 0.5;
-	}
 	.popup > button:hover,
 	.name:hover,
 	header .icon-button:hover,
@@ -695,14 +681,15 @@
 	}
 	.export {
 		margin-inline-start: 8px;
-		background: #499aff;
-		color: #061a31;
+		display: grid;
+		background: var(--accent-primary);
+		color: var(--text-on-accent);
 		height: 34px;
 		padding: 0 17px;
 		font-weight: 650;
 	}
 	.export:hover {
-		background: #72b4ff;
+		filter: brightness(1.09);
 	}
 	.window {
 		display: flex;
@@ -732,7 +719,7 @@
 			gap: 2px;
 		}
 	}
-	@media (max-width: 1280px) {
+	@media (max-width: 1529px) {
 		.editing .brand strong,
 		.project:before {
 			display: none;
@@ -773,7 +760,6 @@
 			max-width: none;
 		}
 		.export {
-			background: #59a7ff;
 			height: 33px;
 			padding: 0 11px;
 			font-size: 13px;
@@ -781,6 +767,52 @@
 		}
 		.popup > button {
 			min-height: 40px;
+		}
+	}
+
+	.export span {
+		grid-area: 1/1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+	}
+	@media (width>=64rem) {
+		.editing {
+			position: relative;
+		}
+		.editing :global(nav[data-tauri-drag-region]) {
+			position: absolute;
+			left: 50%;
+			transform: translateX(-50%);
+			width: calc(100% - 720px);
+			justify-content: center;
+		}
+		.editing .project {
+			max-width: clamp(72px, calc(100vw - 1500px), 136px);
+		}
+	}
+	@media (64rem<=width<1530px) {
+		.editing :global(nav[data-tauri-drag-region]) {
+			width: calc(100% - 616px);
+		}
+		.editing .project {
+			max-width: 136px;
+		}
+		.export {
+			margin-inline-start: 2px;
+			padding: 0 9px;
+		}
+	}
+	@media (64rem<=width<1200px) {
+		.editing .window button {
+			width: 30px;
+		}
+		.editing :global(nav[data-tauri-drag-region]) {
+			width: calc(100% - 552px);
+		}
+		.editing .project {
+			max-width: 88px;
 		}
 	}
 </style>

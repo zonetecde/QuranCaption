@@ -300,7 +300,7 @@
 				<option value={0} disabled>{toolsCopy.chooseTimelineAudio()}</option>
 				{#each audioClipOptions as option (option.clip.id)}
 					<option value={option.clip.id}>
-						{option.track.name || 'A' + (option.trackIndex + 1)} · #{option.index + 1} ·
+						{option.track.name || 'A' + (option.trackIndex + 1)} #{option.index + 1}
 						{option.asset.fileName}
 					</option>
 				{/each}

@@ -20,9 +20,14 @@
 		total: number;
 	};
 	type ErrorKey =
-		'unavailable' | 'busy' | 'catalogue_changed' | 'network' | 'verification' | 'installation';
+		| 'unavailable'
+		| 'busy'
+		| 'catalogue_changed'
+		| 'network'
+		| 'verification'
+		| 'installation';
 
-	const names = { media: 'FFmpeg · FFprobe', 'yt-dlp': 'yt-dlp', deno: 'Deno' };
+	const names = { media: 'FFmpeg FFprobe', 'yt-dlp': 'yt-dlp', deno: 'Deno' };
 	let tools = $state<Tool[]>([]);
 	let checking = $state(false);
 	let checkedUpdates = $state(false);
@@ -133,7 +138,7 @@
 				<span class="text-xs font-medium text-secondary" aria-live="polite">
 					{copy.state[tool.state]()}
 					{#if tool.installedVersion}
-						· <bdi>{tool.installedVersion}</bdi>{/if}
+						<bdi>{tool.installedVersion}</bdi>{/if}
 				</span>
 			</div>
 
@@ -156,7 +161,8 @@
 			{:else if tool.state !== 'detected' && (!onRequiredState || tool.state !== 'installed')}
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<span class="text-xs text-secondary">
-						<bdi>{tool.availableVersion}</bdi> · {sizes.format(tool.size / 1_000_000)}
+						<bdi>{tool.availableVersion}</bdi>
+						{sizes.format(tool.size / 1_000_000)}
 					</span>
 					<button
 						type="button"

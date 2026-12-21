@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import Exporter from '$lib/services/export/Exporter';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -178,7 +179,7 @@
 	<h2>{$LL.export.subtitlesExportOption()}</h2>
 	<section>
 		<strong>{$LL.export.formatColumn()}</strong>
-		<div class="seg">
+		<div class="seg" use:choiceKeys>
 			{#each ['SRT', 'VTT'] as format}<button
 					aria-pressed={opts.subtitleFormat === format}
 					onclick={() => {
@@ -209,6 +210,7 @@
 				<label class="pair ms-3"
 					>{$LL.export.includeVerseNumbers()}<input
 						type="checkbox"
+						role="switch"
 						bind:checked={opts.exportVerseNumbers[target]}
 						onchange={() => void Settings.save()}
 					/></label
@@ -218,6 +220,7 @@
 		{#if hasVerse && speech}<label class="pair"
 				>{$LL.editor.styleName['show-decorative-brackets']()} ﴿ ﴾<input
 					type="checkbox"
+					role="switch"
 					bind:checked={opts.exportArabicAyahParentheses}
 					onchange={() => void Settings.save()}
 				/></label

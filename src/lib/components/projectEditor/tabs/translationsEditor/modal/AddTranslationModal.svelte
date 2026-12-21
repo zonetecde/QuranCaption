@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { annotatedVerse, type EditionNotes } from '$lib/services/translations/footnotes';
-	import { onDestroy } from 'svelte';
+	import { tick, onDestroy } from 'svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -28,7 +28,25 @@
 	const project = globalState.currentProject!,
 		translations = project.content.projectTranslation;
 	const speech = project.kind === 'speech';
-	const mobile = $derived(display.compact);
+	const mobile = $derived(display.width < 1100);
+	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const grid = $derived(workspaceWidths(layout, display.width));
+	import { workspaceWidths } from '$lib/constants/projectEditor';
+	import Divider from '../../../ResizableDivider.svelte';
+	const maxPreview = $derived(Math.max(320, display.width - grid.left - 400));
+	const previewWidth = $derived(
+		Math.min(
+			maxPreview,
+			Math.max(320, layout.catalogPreview || Math.round((display.width - grid.left) * 0.4375))
+		)
+	);
+	let trigger: HTMLElement | undefined;
+	const opener = document.activeElement;
+	onDestroy(() => {
+		if (opener instanceof HTMLElement)
+			void tick().then(() => opener.focus({ preventScroll: true }));
+	});
+
 	const refs = $derived(translations.projectRefs(project));
 	const groups = $derived(translationCatalog.availableTranslations);
 	const codes = $derived(
@@ -163,6 +181,7 @@
 			page = 'list';
 			error = '';
 		} else close();
+		void tick().then(() => trigger?.focus({ preventScroll: true }));
 	}
 	/** @param {Edition} e Édition. @returns {Promise<void>} Télécharge sans changer le montage. */
 	async function install(e: Edition) {
@@ -273,7 +292,8 @@
 		{#each ['blank', 'json', 'request'] as key, i}
 			<button
 				disabled={busy}
-				onclick={() => {
+				onclick={(event) => {
+					trigger = event.currentTarget;
 					page = key as Page;
 					error = '';
 					queue = false;
@@ -316,7 +336,13 @@
 			<button aria-label={$LL.common.close()} onclick={close}><Glyph name="x" /></button>
 		</header>
 		{#if error}<div class="notice" role="alert">{error}</div>{/if}
-		<div class="catalog" class:empty={!previews.length} hidden={page !== 'list' || detail}>
+		<div
+			style:--start={grid.left + 'px'}
+			style:--end={previewWidth + 'px'}
+			class="catalog"
+			class:empty={!previews.length}
+			hidden={page !== 'list' || detail}
+		>
 			{#if !mobile}<aside class="rail">
 					<h3><Glyph name="library" />{$l.library()}</h3>
 					{#each filters as id, i}<button
@@ -418,7 +444,8 @@
 										<button
 											class="eye"
 											aria-label={$l.preview() + ' · ' + e.author}
-											onclick={() => {
+											onclick={(event) => {
+												trigger = event.currentTarget;
 												focus = e.name;
 												detail = mobile;
 											}}><Glyph name="eye" /></button
@@ -446,7 +473,20 @@
 					{/each}
 				</div>
 			</main>
-			{#if !mobile && !detail && page === 'list'}{@render preview()}{/if}
+			{#if !mobile && !detail && page === 'list'}
+				<Divider
+					orientation="vertical"
+					reverse
+					min={320}
+					max={maxPreview}
+					displayedValue={previewWidth}
+					bind:value={layout.catalogPreview}
+				/>
+				{#if previews.length}{@render preview()}{:else}<div class="right nothing">
+						<strong dir="auto">{project.detail.name}</strong>
+						<p><Glyph name="eye" /> {$l.preview()}</p>
+					</div>{/if}
+			{/if}
 		</div>
 		{#if page === 'list'}
 			{#if detail}{@render preview()}{/if}

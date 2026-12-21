@@ -219,7 +219,7 @@
 				{#if editions.length}
 					<select bind:value={opts.ytbChaptersTranslationEditionName}>
 						{#each editions as edition}<option value={edition.name}
-								>{edition.language} · {edition.author}</option
+								>{edition.language} {edition.author}</option
 							>{/each}
 					</select>
 				{:else}

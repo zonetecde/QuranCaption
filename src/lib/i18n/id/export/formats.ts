@@ -1,5 +1,6 @@
 export default {
 	desk: {
+		fitAll: 'Tampilkan semua',
 		noRecitation: 'Tidak ada bacaan tersisa. Ubah rentang pilihan atau pengecualian.',
 		collision: 'File sudah ada',
 		replaceFile: 'Ganti',

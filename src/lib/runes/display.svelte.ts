@@ -7,9 +7,6 @@ class Display {
 	private readonly coarsePointer = new MediaQuery('(any-pointer: coarse)');
 	width = $derived(innerWidth.current ?? 0);
 	height = $derived(innerHeight.current ?? 0);
-	defaultLeftPanelWidth = $derived(
-		this.width <= 1080 ? 224 : this.width <= 1250 ? 242 : Math.min(390, this.width * 0.21)
-	);
 	// Le clavier réduit la zone visible sans devoir remplacer le layout de l'éditeur.
 	compact = $derived(this.narrowViewport.current);
 	mode = $derived<'compact' | 'expanded'>(this.compact ? 'compact' : 'expanded');

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import BatchProgressBar from './BatchProgressBar.svelte';
+	import Progress from '../shared/Progress.svelte';
 
 	let {
 		summary,
@@ -15,9 +15,9 @@
 <section class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4">
 	<div class="flex flex-wrap justify-between gap-2 text-sm text-[var(--text-secondary)]">
 		<span>{summary}</span>
-		<span>{detail ? `${detail} · ` : ''}{progress}%</span>
+		<span>{detail ? `${detail} ` : ''}{progress}%</span>
 	</div>
 	<div class="mt-3">
-		<BatchProgressBar {progress} />
+		<Progress {progress} />
 	</div>
 </section>

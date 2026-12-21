@@ -10243,6 +10243,10 @@ type RootTranslation = {
 		overwriteExistingVideo: string;
 		desk: {
 			/**
+			 * F​i​t​ ​a​l​l
+			 */
+			fitAll: string;
+			/**
 			 * N​o​ ​r​e​c​i​t​a​t​i​o​n​ ​r​e​m​a​i​n​s​.​ ​C​h​a​n​g​e​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​ ​o​r​ ​t​h​e​ ​e​x​c​l​u​d​e​d​ ​r​a​n​g​e​s​.
 			 */
 			noRecitation: string;
@@ -26428,6 +26432,10 @@ export type TranslationFunctions = {
 		 */
 		overwriteExistingVideo: () => LocalizedString;
 		desk: {
+			/**
+			 * Fit all
+			 */
+			fitAll: () => LocalizedString;
 			/**
 			 * No recitation remains. Change the selection or the excluded ranges.
 			 */

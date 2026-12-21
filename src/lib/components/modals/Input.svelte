@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { androidBackButton } from '$lib/platform/android/back';
+	import Dialog from '../shared/Dialog.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount, untrack } from 'svelte';
-	import { fade } from 'svelte/transition';
 	import AutocompleteInput from '../shared/AutocompleteInput.svelte';
 	import SpeakersManager from '$lib/classes/project/Speaker';
 	import RecitersManager from '$lib/classes/quran/Reciter';
@@ -53,17 +52,13 @@
 	}
 </script>
 
-<div
-	use:androidBackButton={handleCancel}
-	class="bg-secondary border border-color rounded-2xl w-[500px] max-w-[90vw] p-6 shadow-2xl shadow-black/50 flex flex-col relative backdrop-blur-sm"
-	transition:fade
->
+<Dialog close={handleCancel}>
 	<!-- Header with icon -->
 	<div class="flex items-center gap-3 mb-6">
 		<div class="flex items-center justify-center w-10 h-10 bg-accent rounded-full">
 			<span class="material-icons text-lg text-accent">edit</span>
 		</div>
-		<h2 class="text-lg font-semibold text-primary">{text}</h2>
+		<h2 id="dialog-heading" class="text-lg font-semibold text-primary">{text}</h2>
 	</div>
 
 	<!-- Content -->
@@ -139,13 +134,13 @@
 	<!-- Action buttons -->
 	<div class="flex justify-end gap-3">
 		<button
-			class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105"
+			class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200"
 			onclick={handleCancel}
 		>
 			{$LL.common.cancel()}
 		</button>
 		<button
-			class="btn-accent px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105
+			class="btn-accent px-6 py-2.5 text-sm font-medium transition-all duration-200
 			       shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed
 			       disabled:hover:scale-100"
 			onclick={handleConfirm}
@@ -154,4 +149,4 @@
 			{$LL.common.confirm()}
 		</button>
 	</div>
-</div>
+</Dialog>

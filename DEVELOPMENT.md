@@ -3,6 +3,22 @@
 Use `qc/v4` for the shared Windows, macOS and Android application. The editor uses Svelte 5,
 TypeScript and Tailwind CSS. Tauri 2 hosts the WebView, Rust services and the wgpu renderer.
 
+## Editor controls
+
+Use `workspaceWidths(layout, display.width)` for desktop columns and `previewSplit` for compact
+layouts. Bind dividers to the preferred dimension and pass its clamped size as `displayedValue`.
+Place the viewer in `.workspace-viewer` and the desktop tracks in `TimelineRow`. Supply
+`exportRange` and the two range snippets to `Timeline` for read-only navigation. Only explicit zoom
+or pan changes the export framing saved for the open project.
+
+Use native buttons with `.btn`, `.btn-accent` or `.icon-button`, an accessible name and
+`aria-pressed` for persistent choices. Use `use:choiceKeys` on exclusive button groups. Use
+`CloseButton`, `FavoriteButton`, `ContextMenu` and `MenuItem` for common actions, `Progress` for
+percentages and `Dialog` for short modal forms. Use a checkbox for inclusion and add `role="switch"`
+for an immediate setting. Use the theme tokens in `app.css` for controls, including
+`--panel-header`, `--control-height`, `--ui-label` and `--ui-meta`. Leave timeline and video content
+typography to their renderers.
+
 ## Start locally
 
 Use Node 22 (as in Verify), npm, Git LFS, stable Rust and the Tauri prerequisites for your host. Run

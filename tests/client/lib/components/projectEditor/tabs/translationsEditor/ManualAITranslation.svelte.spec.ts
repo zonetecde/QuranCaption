@@ -9,11 +9,12 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { listen } from '@tauri-apps/api/event';
 import { Edition } from '$lib/classes/translations/Edition';
 import { Project } from '$lib/classes/project/Project';
+import { VideoStyle } from '$lib/classes/styles';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
-import { TrackType } from '$lib/classes/enums';
+import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
@@ -360,6 +361,10 @@ test.each(['missing-key', 'quota-error', 'success'])(
 				arabic: 'Source'
 			}
 		]);
+		globalState.currentProject!.content.videoStyle = await VideoStyle.getDefaultVideoStyle(
+			globalState.getProjectTranslation.addedTranslationEditions
+		);
+		globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.Export;
 		globalState.getExportState.exportRangeMode = 'meaning';
 		globalState.settings!.persistentUiState.videoExportFolder = 'C:/exports';
 		globalState.settings!.aiTranslationSettings.openAiApiKey =

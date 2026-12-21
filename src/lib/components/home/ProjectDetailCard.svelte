@@ -146,9 +146,8 @@
 			</div>
 			<h2 dir="auto" class="truncate">{projectDetail.name}</h2>
 			<p class="truncate">
-				{person} · {projectDetail.duration.getFormattedTime(false)}<span class="max-lg:hidden">
-					· {age}</span
-				>
+				{person}
+				{projectDetail.duration.getFormattedTime(false)}<span class="max-lg:hidden"> {age}</span>
 			</p>
 			<span class="resume inline-flex items-center gap-2"
 				><Icon name="Play" size={15} />{$LL.home.library.resume()}</span
@@ -183,7 +182,7 @@
 						style:background={projectDetail.status.color}
 					></span>{getStatusLabel(projectDetail.status, $LL)}</button
 				>
-				<span class="truncate">· {age}</span>
+				<span class="truncate"> {age}</span>
 			</div>
 		</div>
 	{/if}

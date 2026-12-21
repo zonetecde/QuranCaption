@@ -1,13 +1,10 @@
 <script lang="ts">
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
-	import Divider from '../../ResizableDivider.svelte';
+	import Timeline from '../../timeline/Timeline.svelte';
+	import TimelineRow from '../../TimelineRow.svelte';
+
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { nativeMedia } from '$lib/render/nativeProject';
-	import { speechWaveform } from '$lib/services/speech/waveform';
-	import { WaveformService } from '$lib/services/media/WaveformService.svelte';
-	import { loadTimelineVideoThumbnailPaths } from '../../timeline/track/timelineVideoThumbnails';
-	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { clock } from '../subtitlesEditor/desk';
 	import { excludeTimeRanges, type TimeRange } from '$lib/services/export/exportRanges';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -39,14 +36,13 @@
 		imageEnd?: number;
 	} = $props();
 	const project = $derived(globalState.currentProject!);
-	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const opts = $derived(globalState.getExportState);
 	const player = $derived(globalState.getVideoPreviewState);
 	const timeline = $derived(globalState.getTimelineState);
 	const duration = $derived(
 		Math.max(1, project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms)
 	);
-	const media = $derived(nativeMedia(project));
+
 	const verses = $derived(suppliedVerses ?? exportVerseOptions(globalState.getSubtitleClips));
 	const units = $derived(imageUnits ?? (opts.exportRangeMode === 'verse' ? verses : undefined));
 	const byTime = $derived(!imageUnits && opts.exportRangeMode === 'time');
@@ -54,25 +50,11 @@
 	const rangeStart = $derived(imageUnits ? ranges[0]?.start : opts.videoStartTime);
 	const rangeEnd = $derived(imageUnits ? ranges[0]?.end : opts.videoEndTime);
 	const skipped = $derived(excludeTimeRanges([{ start: 0, end: duration }], ranges));
-	let ready = $state(0);
-	const wave = $derived.by(() => {
-		void ready;
-		return speechWaveform(0, duration, media.audios, 640);
-	});
-	let frames = $state<string[]>([]);
 	let rail: HTMLDivElement;
+	let tap: number | undefined;
 	let playing = $state(false);
 	let index = 0;
 	let started = false;
-	const surahs = $derived.by(() => {
-		const spans: VerseRangeSliderOption[] = [];
-		for (const verse of verses) {
-			const last = spans.at(-1);
-			if (last?.surah === verse.surah) last.endTime = verse.endTime;
-			else spans.push({ ...verse });
-		}
-		return spans;
-	});
 	let snap = $state(true);
 	type Edge = 'start' | 'end';
 	const keys = $derived(globalState.settings?.shortcuts?.TIMELINE);
@@ -112,36 +94,6 @@
 				points: number[];
 		  }
 		| undefined;
-	$effect(() => {
-		const plan = media;
-		void Promise.allSettled(plan.audios.map((a) => WaveformService.getPeaks(a.path))).then(() => {
-			if (current) ready++;
-		});
-		let current = true;
-		const slots = Array.from({ length: 12 }, (_, i) => {
-			const time = (duration * i) / 12000;
-			const video = plan.videos.findLast((v) => time >= v.start && time < v.end);
-			return { video, ms: video ? Math.round((time - video.start + video.offset) * 1000) : 0 };
-		});
-		const timer = setTimeout(async () => {
-			const result = slots.map(({ video }) => (video?.image ? convertFileSrc(video.path) : ''));
-			for (const v of plan.videos.filter((v) => !v.image)) {
-				const paths = await loadTimelineVideoThumbnailPaths(
-					v.path,
-					slots.filter((s) => s.video === v).map((s) => s.ms),
-					v.reload
-				).catch(() => new Map());
-				slots.forEach(({ video, ms }, i) => {
-					if (video === v && paths.has(ms)) result[i] = convertFileSrc(paths.get(ms)!);
-				});
-			}
-			if (current) frames = result;
-		}, 100);
-		return () => {
-			current = false;
-			clearTimeout(timer);
-		};
-	});
 	/** @param {number} time Position en ms. @returns {string} Abscisse sur la piste. */
 	function pct(time: number) {
 		return (time * 100) / duration + '%';
@@ -221,6 +173,10 @@
 	/** @param {PointerEvent} event Début d'un déplacement. @returns {void} */
 	function begin(event: PointerEvent) {
 		if (moving || event.button !== 0) return;
+		if (event.pointerType === 'touch') {
+			tap = event.isPrimary ? event.pointerId : undefined;
+			if (!event.isPrimary || !(event.target as Element).closest('button')) return;
+		}
 		const target = (event.target as Element).closest('button');
 		const edge = target?.dataset.edge as Edge | undefined;
 		const skip = opts.skipRanges[Number(target?.dataset.skip)];
@@ -309,7 +265,7 @@
 {#snippet handle(edge: Edge, skip?: ExportSkipRange, i?: number)}
 	{@const ms = edge === 'start' ? (skip?.startTime ?? rangeStart) : (skip?.endTime ?? rangeEnd)}
 	{@const label =
-		(i === undefined ? '' : $LL.export.desk.skip() + ' ' + (i + 1) + ' · ') +
+		(i === undefined ? '' : $LL.export.desk.skip() + ' ' + (i + 1) + ' ') +
 		(units
 			? edge === 'start'
 				? $LL.export.desk.start()
@@ -322,7 +278,7 @@
 		data-skip={i}
 		aria-label={label}
 		title={shortcutTitle(
-			units ? label : label + ' · ' + clock(ms),
+			units ? label : label + ' ' + clock(ms),
 			skip ? undefined : keys?.[edge === 'start' ? 'EXPORT_START' : 'EXPORT_END']?.keys
 		)}
 		style:left={pct(ms)}
@@ -338,279 +294,136 @@
 	>
 {/snippet}
 
-<div class="center stage" style:--top={layout.exportPreview + '%'}>
-	<div class="viewer"><VideoPreview showControls /></div>
-	<div class="separator">
-		<Divider
-			orientation="horizontal"
-			unit="percent"
-			min={40}
-			max={82}
-			bind:value={layout.exportPreview}
-		/>
-	</div>
-	<div class="tracks">
-		<div class="timeline-actions">
-			<b>{$LL.export.desk.timeline()}</b>
-			<small>🟦 {$LL.export.desk.included()}　▧ {$LL.export.skip()}</small>
-			<button
-				class="play"
-				disabled={!ranges.length}
-				title={$LL.export.desk.play()}
-				aria-label={$LL.export.desk.play()}
-				aria-pressed={playing}
-				onclick={preview}
-			>
-				<Icon name={playing ? 'Pause' : 'Play'} size={15} />
-				<span>{$LL.export.desk.play()}</span>
-			</button>
+<div class="center stage workspace-viewer"><VideoPreview showControls /></div>
+{#snippet rangeActions()}
+	<button
+		class="play"
+		disabled={!ranges.length}
+		title={$LL.export.desk.play()}
+		aria-label={$LL.export.desk.play()}
+		aria-pressed={playing}
+		onclick={preview}
+	>
+		<Icon name={playing ? 'Pause' : 'Play'} size={15} />
+		<span>{$LL.export.desk.play()}</span>
+	</button>
 
-			<button
-				class="snap"
-				aria-pressed={snap}
-				title={$touchTimeline.snap()}
-				aria-label={$touchTimeline.snap()}
-				onclick={() => (snap = !snap)}><Icon name="Magnet" size={16} /></button
-			>
-		</div>
-		<div class="pair ticks" dir="ltr">
-			{#each [0, 1, 2, 3, 4, 5] as i}<span>{clock((duration * i) / 5, false)}</span>{/each}
-		</div>
-		<div
-			class="rail"
-			class:with-verses={verses.length > 0}
-			dir="ltr"
-			bind:this={rail}
-			role="group"
-			aria-label={$LL.export.desk.timeline()}
-			onpointerdown={begin}
-			onpointermove={move}
-			onlostpointercapture={finish}
-		>
-			{#if verses.length}
-				<div class="clips surahs">
-					{#each surahs as v}
-						{@const label = $LL.editor.surah() + ' ' + v.surah}
-						<span
-							style:left={pct(v.startTime)}
-							style:width={pct(v.endTime - v.startTime)}
-							title={label}
-						>
-							<bdi><span class="prefix">{$LL.editor.surah()}{' '}</span>{v.surah}</bdi>
-						</span>
-					{/each}
-				</div>
-				<div class="clips">
-					{#each verses as v}
-						<span
-							style:left={pct(v.startTime)}
-							style:width={pct(v.endTime - v.startTime)}
-							title={v.key}
-						>
-							<bdi>{v.key.split(':')[1]}</bdi>
-						</span>
-					{/each}
-				</div>
-			{:else}
-				<div class="clips">
-					{#each globalState.getSubtitleTrack.clips as c, i}
-						<span style:left={pct(c.startTime)} style:width={pct(c.endTime - c.startTime)}
-							>#{i + 1}</span
-						>
-					{/each}
-				</div>
+	<button
+		class="snap"
+		aria-pressed={snap}
+		title={$touchTimeline.snap()}
+		aria-label={$touchTimeline.snap()}
+		onclick={() => (snap = !snap)}><Icon name="Magnet" size={16} /></button
+	>
+{/snippet}
+{#snippet rangeOverlay(zoom: number, scroll: number)}
+	<div
+		class="rail"
+		style:width={(duration * zoom) / 1000 + 'px'}
+		style:left={-scroll + 'px'}
+		dir="ltr"
+		bind:this={rail}
+		role="group"
+		aria-label={$LL.export.desk.timeline()}
+		onpointerdown={begin}
+		onpointerup={(event) => {
+			if (
+				!moving &&
+				tap === event.pointerId &&
+				event.pointerType === 'touch' &&
+				!(event.target as Element).closest('button')
+			) {
+				const rect = rail.getBoundingClientRect();
+				const scale = duration / rect.width;
+				timeline.movePreviewTo = timeline.cursorPosition = snapTime(
+					Math.round((event.clientX - rect.left) * scale),
+					snap ? timelineSnapPoints(project, undefined, []) : [],
+					6 * scale,
+					0,
+					duration
+				);
+			}
+		}}
+		onpointermove={move}
+		onlostpointercapture={finish}
+	>
+		{#each skipped as r}<div
+				class="cut"
+				class:outside={r.end <= rangeStart || r.start >= rangeEnd}
+				style:left={pct(r.start)}
+				style:width={pct(r.end - r.start)}
+			></div>{/each}
+		{#if !disabled}
+			{@render handle('start')}
+			{@render handle('end')}
+			{#if byTime}
+				{#each opts.skipRanges as skip, i}
+					{@render handle('start', skip, i)}
+					{@render handle('end', skip, i)}
+				{/each}
 			{/if}
-			<div class="frames">
-				{#each frames as src}<div
-						style:background-image={src ? 'url("' + src + '")' : 'none'}
-					></div>{/each}
-			</div>
-			<svg viewBox="0 0 1920 28" preserveAspectRatio="none" aria-hidden="true"
-				><path stroke="#9297de" stroke-width="2.6" d={wave} /></svg
-			>
-			{#each skipped as r}<div
-					class="cut"
-					class:outside={r.end <= rangeStart || r.start >= rangeEnd}
-					style:left={pct(r.start)}
-					style:width={pct(r.end - r.start)}
-				></div>{/each}
-			{#if !disabled}
-				{@render handle('start')}
-				{@render handle('end')}
-				{#if byTime}
-					{#each opts.skipRanges as skip, i}
-						{@render handle('start', skip, i)}
-						{@render handle('end', skip, i)}
-					{/each}
-				{/if}
-			{/if}
-			<div class="cursor" style:left={pct(timeline.cursorPosition)}></div>
-		</div>
+		{/if}
 	</div>
+{/snippet}
+<div class="export-timeline">
+	<TimelineRow>
+		<Timeline
+			exportRange={{ start: rangeStart, end: rangeEnd, duration }}
+			{rangeOverlay}
+			{rangeActions}
+		/>
+	</TimelineRow>
 </div>
 
 <style>
 	.stage {
-		display: grid;
-		grid-template-rows: minmax(0, min(var(--top), 100% - 166px)) 1px 1fr;
-		height: 100%;
 		overflow: hidden !important;
 	}
-	.viewer,
-	.tracks {
+	.export-timeline {
+		grid-area: t;
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
-	}
-	.viewer {
-		overflow: hidden;
-	}
-	.viewer :global(#video-preview-section) {
-		height: 100% !important;
-	}
-	.tracks {
-		grid-row: 3;
-		container-type: inline-size;
 		min-width: 0;
 	}
-	.stage {
-		grid-template-columns: minmax(0, 1fr);
+	.rail {
+		position: absolute;
+		inset-block: 0;
+		pointer-events: auto;
+		cursor: crosshair;
+		touch-action: pan-x pan-y;
+		border-block: 2px solid var(--accent-primary);
 	}
-	.separator {
+	.play,
+	.snap {
 		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		z-index: 3;
-		background: var(--line);
-	}
-	.timeline-actions {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		white-space: nowrap;
-	}
-	.timeline-actions small {
-		margin-inline-start: auto;
-		padding-inline-end: 12px;
-		border-inline-end: 1px solid var(--line);
-	}
-	.timeline-actions button {
-		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		gap: 6px;
-		min-width: 32px;
-		height: 32px;
-		border-radius: 6px;
-		color: var(--text-secondary);
-		font-size: 12.5px;
-		cursor: pointer;
+		min-width: 34px;
+		height: 34px;
+		padding-inline: 6px;
+		border-radius: var(--ui-radius);
+		font-size: var(--ui-label);
 	}
-	.timeline-actions .play {
-		padding-inline: 8px;
-		color: var(--blue);
+	:is(.play, .snap):enabled:hover {
+		color: var(--text-primary);
+		background: var(--bg-accent);
 	}
-	.timeline-actions button:hover,
-	.timeline-actions button[aria-pressed='true'] {
-		background: var(--active);
-		color: var(--blue);
+	button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		background: var(--active-surface);
 	}
-	.timeline-actions button:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
-	@container (width < 490px) {
-		.timeline-actions b {
-			display: none;
-		}
-		.timeline-actions small {
-			margin-inline: 0 auto;
-			border: 0;
-			padding: 0;
-		}
-	}
-	@container (width < 325px) {
+	@media (width<64rem) {
 		.play span {
 			display: none;
 		}
-	}
-	.tracks {
-		background: var(--bg-secondary);
-		padding: 8px 24px 16px;
-		gap: 8px;
-		user-select: none;
-	}
-	.ticks {
-		font-size: 11px;
-		color: var(--text-thirdly);
-		border-bottom: 1px dashed var(--line);
-	}
-	.rail {
-		display: grid;
-		grid-template-rows: minmax(16px, 24%) 36fr 40fr;
-		min-height: 0;
-		flex: 1;
-		position: relative;
-		background: var(--bg-primary);
-		touch-action: none;
-		border-radius: 6px;
-	}
-	.rail.with-verses {
-		grid-template-rows: minmax(16px, 16%) minmax(17px, 18%) 30fr 36fr;
-	}
-	.rail svg {
-		width: 100%;
-		height: 100%;
-	}
-	.frames,
-	.clips {
-		display: flex;
-		position: relative;
-		min-height: 0;
-		overflow: hidden;
-	}
-	.frames div {
-		flex: 1;
-		background: center/cover;
-	}
-	.clips.surahs {
-		z-index: 4;
-		border-bottom: 1px solid var(--bg-primary);
-		color: var(--blue);
-		font-weight: 600;
-	}
-	.clips {
-		z-index: 1;
-	}
-	.clips > span {
-		container-type: inline-size;
-		white-space: nowrap;
-		position: absolute;
-		height: 100%;
-		border-radius: 4px;
-		text-align: center;
-		background: var(--active);
-		overflow: hidden;
-		border-inline-end: 1px solid var(--bg-primary);
-		font-size: 11px;
-		align-content: center;
-	}
-	.clips bdi {
-		font-size: clamp(9px, 72cqw, 12px);
-	}
-	@container (width < 74px) {
-		.prefix {
-			display: none;
-		}
-	}
-	@container (width < 10px) {
-		bdi {
-			visibility: hidden;
+		.rail button {
+			width: 26px;
 		}
 	}
 	.cut,
-	.rail button,
-	.cursor {
+	.rail button {
 		position: absolute;
 		inset-block: 0;
 	}
@@ -622,19 +435,19 @@
 		background: #080c149e;
 	}
 	.rail button {
-		--grip: var(--blue);
+		--grip: var(--accent-primary);
 		z-index: 2;
-		transform: translateX(-100%);
+		pointer-events: auto;
 		width: 20px;
-		border-right: 2px solid var(--grip);
+		border-left: 2px solid var(--grip);
 		cursor: ew-resize;
 		touch-action: none;
 		padding: 0;
 	}
 	.rail button[data-edge='end'] {
-		transform: none;
-		border-right: none;
-		border-left: 2px solid var(--grip);
+		transform: translateX(-100%);
+		border-left: none;
+		border-right: 2px solid var(--grip);
 	}
 	.rail button span {
 		position: absolute;
@@ -654,45 +467,5 @@
 	}
 	.rail button[data-skip] span {
 		top: 65%;
-	}
-	.cursor {
-		z-index: 5;
-		width: 2px;
-		background: #ff6868;
-		top: -16px;
-		pointer-events: none;
-	}
-	.cursor:before {
-		content: '';
-		position: absolute;
-		left: -5px;
-		border: 6px solid transparent;
-		border-top-color: #ff6868;
-	}
-	@media (width<64rem) {
-		.stage {
-			grid-template-rows: minmax(0, 1fr) 0 88px;
-		}
-		.separator,
-		.rail:not(.with-verses) .clips,
-		.frames {
-			display: none;
-		}
-		.tracks {
-			padding: 2px 18px 5px;
-			gap: 2px;
-		}
-		.stage:has(.surahs) {
-			grid-template-rows: minmax(0, 1fr) 0 118px;
-		}
-		.rail {
-			grid-template-rows: 1fr;
-		}
-		.rail.with-verses {
-			grid-template-rows: 15px 15px 1fr;
-		}
-		.rail button {
-			width: 21px;
-		}
 	}
 </style>

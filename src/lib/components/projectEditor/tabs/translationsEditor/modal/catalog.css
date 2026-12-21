@@ -53,7 +53,7 @@
 	& button {
 		font: inherit;
 		font-weight: 500;
-		min-height: 33px;
+		min-height: var(--control-height);
 		padding: 0 10px;
 		border-radius: 6px;
 		cursor: pointer;
@@ -340,8 +340,14 @@
 		color: var(--ink);
 		font-weight: 500;
 	}
-	&:not(.mobile) .catalog.empty {
-		grid-template-columns: 17% 1fr;
+	&:not(.mobile) header {
+		height: var(--panel-header);
+	}
+	&:not(.mobile) footer .primary {
+		min-width: 170px;
+	}
+	&:not(.mobile) .catalog {
+		grid-template-columns: var(--start) minmax(0, 1fr) 1px var(--end);
 	}
 	& .catalog.empty .nothing {
 		align-content: center;

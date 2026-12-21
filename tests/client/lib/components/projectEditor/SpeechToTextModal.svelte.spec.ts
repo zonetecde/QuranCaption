@@ -249,7 +249,7 @@ test('passes segmentation preferences to the workflow and disables duplicate sub
 	vi.mocked(transcribeProjectAudio).mock.calls[0][4]('waiting', 0.5);
 	await expect
 		.element(component.getByRole('status'))
-		.toHaveTextContent('Waiting before retrying… · 40%');
+		.toHaveTextContent('Waiting before retrying… 40%');
 	finish({ count: 2 });
 	await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
 });

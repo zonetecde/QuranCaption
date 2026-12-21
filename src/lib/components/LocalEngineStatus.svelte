@@ -84,7 +84,7 @@
 	{#if status.state === 'ready'}
 		{#if !details}<p class="text-teal-400">✓ {$LL.editor.readyToUse()}</p>{/if}
 	{:else if status.state === 'downloading'}
-		<p>{copy.prepare()} · {status.progress}%</p>
+		<p>{copy.prepare()} {status.progress}%</p>
 		<progress class="w-full" aria-label={copy.prepare()} value={status.progress} max="100"
 		></progress>
 		{#if download}

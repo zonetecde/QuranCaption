@@ -167,7 +167,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
 	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
 		'Presets',
-		'In · Loop · Out',
+		'In Loop Out',
 		'Animation'
 	]);
 	expect(nav[1].ariaPressed).toBe('true');
@@ -1498,7 +1498,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	c.endTime = 3000;
 	a.duration = b.duration = c.duration = 1000;
 	state.timeline.zoom = 100;
-	state.timeline.videoTimelineHeight = 414;
+	globalState.settings!.persistentUiState.projectEditorLayout.timelineHeight = 414;
 	const { container } = render(ProjectEditor);
 	container.style.height = 'calc(100vh - 40px)';
 	const history = getProjectSession(project).history;
@@ -3322,4 +3322,101 @@ it('coalesces home previews, skips metadata and preserves the last image on fail
 	expect(ipc).toHaveBeenCalledTimes(2);
 	await deleteThumbnail(id);
 	expect(await readThumbnail(id)).toBeUndefined();
+});
+
+it('keeps edit and export framing separate and restores auto fit on request', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	state.timeline.zoom = 48;
+	state.timeline.scrollX = 520;
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
+	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(520);
+	toggle.click();
+	await tick();
+	expect(document.querySelectorAll('nav [data-choice]')).toHaveLength(6);
+	expect(container.querySelector('.lane[inert]')).toBeTruthy();
+	const rail = container.querySelector<HTMLElement>('.rail')!;
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(1100);
+	const initial = rail.offsetWidth;
+	container.querySelector<HTMLButtonElement>('.zoom button:last-child')!.click();
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(initial);
+	const manual = rail.offsetWidth;
+	state.timeline.cursorPosition = 14000;
+	toggle.click();
+	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(520);
+	expect(state.timeline.zoom).toBe(48);
+	expect(state.timeline.cursorPosition).toBe(14000);
+	toggle.click();
+	await expect.poll(() => container.querySelector<HTMLElement>('.rail')?.offsetWidth).toBe(manual);
+	container.querySelector<HTMLButtonElement>('.fit')!.click();
+	await expect.poll(() => container.querySelector<HTMLElement>('.rail')?.offsetWidth).toBe(initial);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+});
+
+it('keeps a speech clip unreviewed after seeking in the four export destinations', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	const project = await ProjectService.createEmptyProject({
+		name: 'Speech',
+		kind: 'speech',
+		videoDimensions: { width: 1920, height: 1080 }
+	});
+	globalState.currentProject = project;
+	const clip = new SpeechClip(2000, 4000, 'Speech sample');
+	clip.hasBeenVerified = false;
+	globalState.getSpeechTrack.clips = [clip];
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
+	toggle.click();
+	await tick();
+	expect(
+		Array.from(document.querySelectorAll('nav [data-choice]'), (el) =>
+			el.getAttribute('data-choice')
+		)
+	).toEqual(['video', 'subtitles', 'project', 'images']);
+	state.timeline.cursorPosition = 3000;
+	await tick();
+	expect(clip.hasBeenVerified).toBe(false);
+	toggle.click();
+	await tick();
+	expect(clip.hasBeenVerified).toBe(false);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+});
+
+it('retains the collapsed video panels independently of Style and restores both locally', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	container.querySelector<HTMLButtonElement>('.assets header button:last-child')!.click();
+	container.querySelector<HTMLButtonElement>('.video-editor nav button.icon-button')!.click();
+	await tick();
+	expect(container.querySelectorAll('.video-editor button.rail')).toHaveLength(2);
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	expect(container.querySelector('.style-editor button.rail')).toBeNull();
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	await tick();
+	const rails = container.querySelectorAll<HTMLButtonElement>('.video-editor button.rail');
+	expect(rails).toHaveLength(2);
+	rails.forEach((button) => button.click());
+	await tick();
+	expect(container.querySelector('.video-editor button.rail')).toBeNull();
 });

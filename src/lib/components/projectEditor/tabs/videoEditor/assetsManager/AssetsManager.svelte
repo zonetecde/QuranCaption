@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import CloseButton from '$lib/components/shared/CloseButton.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -66,7 +68,7 @@
 
 <div class="media-dock">
 	{#if !compact || !inspecting}
-		<nav>
+		<nav use:choiceKeys>
 			{#if context}
 				{#if editable}
 					<button
@@ -110,6 +112,10 @@
 					>
 				{/each}
 			{/if}
+			{#if !display.compact}<CloseButton
+					label={$LL.common.close() + ' ' + $workspaceMedia.right()}
+					onclick={() => (inspector.open = false)}
+				/>{/if}
 		</nav>
 	{/if}
 	<section hidden={!inspecting}>
@@ -145,7 +151,8 @@
 	}
 	nav {
 		display: flex;
-		min-height: 45px;
+		min-height: var(--panel-header);
+		align-items: center;
 		border-bottom: 1px solid var(--border-color);
 		padding: 0 6px;
 	}
@@ -187,7 +194,7 @@
 	}
 	@media (max-height: 820px) {
 		nav {
-			min-height: 39px;
+			min-height: var(--panel-header);
 		}
 	}
 </style>

@@ -12,7 +12,7 @@
 
 <section
 	class="subtitles-workspace relative flex min-h-0 flex-col overflow-hidden rounded-lg border border-color bg-primary shadow-lg"
-	style="height: {globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
+	style:height="100%"
 >
 	{#if display.compact}
 		<nav class="flex shrink-0 justify-around items-center border-b border-color gap-1 bg-secondary">

@@ -8,10 +8,6 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import StyleEditor from '$lib/components/projectEditor/tabs/styleEditor/StyleEditor.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
-import {
-	DEFAULT_STYLE_PANEL_WIDTH,
-	PROJECT_EDITOR_PANEL_WIDTHS
-} from '$lib/constants/projectEditor';
 import { globalState } from '$lib/runes/globalState.svelte';
 
 vi.mock('$lib/components/projectEditor/timeline/Timeline.svelte', async () => ({
@@ -27,7 +23,7 @@ vi.mock('$lib/components/projectEditor/tabs/styleEditor/StyleEditorSettings.svel
 }));
 
 describe('style editor panel resizer', () => {
-	const stylePanelWidths = PROJECT_EDITOR_PANEL_WIDTHS.style;
+	const stylePanelWidths = { min: 220, max: 560 };
 
 	afterEach(() => {
 		cleanup();
@@ -36,15 +32,13 @@ describe('style editor panel resizer', () => {
 		globalState.settings = undefined;
 	});
 
-	test('uses a larger default width and bounds it while dragging', async () => {
+	test('uses a shared default width and bounds it while dragging', async () => {
 		await page.viewport(1440, 900);
 		await expect.poll(() => display.compact).toBe(false);
 		const settings = new Settings();
 		globalState.settings = settings;
 		vi.spyOn(Settings, 'save').mockResolvedValue();
-		expect(settings.persistentUiState.projectEditorLayout.stylePanelWidth).toBe(
-			DEFAULT_STYLE_PANEL_WIDTH
-		);
+		expect(settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth).toBe(0);
 
 		const component = render(StyleEditor);
 		const resizer = component.getByTestId('style-panel-resizer').element();
@@ -53,38 +47,36 @@ describe('style editor panel resizer', () => {
 			new PointerEvent('pointerdown', {
 				bubbles: true,
 				button: 0,
-				clientX: DEFAULT_STYLE_PANEL_WIDTH
+				clientX: 302
 			})
 		);
 		document.dispatchEvent(
 			new PointerEvent('pointermove', {
 				bubbles: true,
-				clientX: DEFAULT_STYLE_PANEL_WIDTH + 120
+				clientX: 302 + 120
 			})
 		);
-		expect(settings.persistentUiState.projectEditorLayout.stylePanelWidth).toBe(
-			DEFAULT_STYLE_PANEL_WIDTH + 120
-		);
+		expect(settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth).toBe(302 + 120);
 
 		document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: -200 }));
-		expect(settings.persistentUiState.projectEditorLayout.stylePanelWidth).toBe(
+		expect(settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth).toBe(
 			stylePanelWidths.min
 		);
 
 		document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 1000 }));
-		expect(settings.persistentUiState.projectEditorLayout.stylePanelWidth).toBe(
+		expect(settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth).toBe(
 			stylePanelWidths.max
 		);
 
 		document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
 
 		resizer.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Home' }));
-		expect(settings.persistentUiState.projectEditorLayout.stylePanelWidth).toBe(
+		expect(settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth).toBe(
 			stylePanelWidths.min
 		);
 
 		resizer.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
-		expect(settings.persistentUiState.projectEditorLayout.stylePanelWidth).toBe(
+		expect(settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth).toBe(
 			stylePanelWidths.min + 20
 		);
 	});
@@ -104,7 +96,7 @@ test('keeps the preview, timeline and inspector mounted from portrait to desktop
 		const settings = root.querySelector<HTMLElement>('.settings')!;
 		const preview = root.querySelector<HTMLElement>('.preview-area')!;
 		const timeline = root.querySelector<HTMLElement>('.timeline-area')!;
-		expect(preview.offsetHeight).toBeCloseTo(196, 0);
+		await expect.poll(() => preview.offsetHeight).toBeCloseTo(265, 0);
 		expect(settings.offsetHeight).toBeGreaterThan(300);
 		expect(timeline.inert).toBe(true);
 		await editor.getByRole('button', { name: /Timeline/ }).click();

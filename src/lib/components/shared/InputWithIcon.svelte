@@ -3,7 +3,7 @@
 	import 'material-icons/iconfont/material-icons.css';
 
 	let {
-		placeholder = 'Search...',
+		placeholder = $LL.common.search(),
 		icon = 'search',
 		classes = '',
 		value = $bindable()
@@ -16,6 +16,7 @@
 
 	/**
 	 * Efface la valeur de l'input.
+	 * @returns {void}
 	 */
 	function clearValue(): void {
 		value = '';
@@ -27,7 +28,13 @@
 		class="material-icons-outlined absolute start-3 top-1/2 transform -translate-y-1/2 text-[var(--text-secondary)]"
 		>{icon}</span
 	>
-	<input class={'ps-11! pe-9! ' + classes} {placeholder} type="text" bind:value />
+	<input
+		class={'ps-11! pe-9! ' + classes}
+		{placeholder}
+		aria-label={placeholder}
+		type="text"
+		bind:value
+	/>
 	{#if value}
 		<button
 			type="button"

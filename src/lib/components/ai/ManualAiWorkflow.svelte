@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Progress from '../shared/Progress.svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { type ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
@@ -126,19 +127,7 @@
 					onclick={() => session.cancel()}>{$LL.common.cancel()}</button
 				>
 			</div>
-			<div
-				class="h-1 overflow-hidden rounded-full bg-primary"
-				role="progressbar"
-				aria-label={copy.validated()}
-				aria-valuenow={displayedProgress}
-				aria-valuemin="0"
-				aria-valuemax="100"
-			>
-				<div
-					class="h-full rounded-full bg-accent-primary transition-all"
-					style:width={`${displayedProgress}%`}
-				></div>
-			</div>
+			<Progress progress={displayedProgress} label={copy.validated()} />
 			<nav class="flex gap-2 overflow-x-auto pb-1" aria-label={copy.responses()}>
 				{#each session.steps as entry, index (index)}
 					<button

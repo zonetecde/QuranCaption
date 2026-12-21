@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { getContext as readContext } from 'svelte';
+	const view = readContext<() => number>('timeline-zoom');
+	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
 	import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 	import { fade } from 'svelte/transition';
 	import {
@@ -79,7 +82,7 @@
 	let menuRequested = $state(false);
 
 	let positionLeft = $derived(() => {
-		return timeToPixels(clip.startTime, globalState.getTimelineState.zoom);
+		return timeToPixels(clip.startTime, timelineZoom);
 	});
 
 	// Détecte s'il existe des overrides de style pour ce clip (utilise VideoStyle)
@@ -225,9 +228,7 @@
 			move: (point) => {
 				const time = Math.max(
 					1,
-					normalizeTimeMs(
-						origin + pixelsToTime(point.clientX - event.clientX, globalState.getTimelineState.zoom)
-					)
+					normalizeTimeMs(origin + pixelsToTime(point.clientX - event.clientX, timelineZoom))
 				);
 				const words = point.shiftKey || tools?.transferWords;
 				if (tools) tools.resizingSubtitleId = isTimedSubtitle(clip) && !words ? clip.id : undefined;
@@ -395,7 +396,7 @@
 			globalState.currentProject!.projectEditorState.currentTab === 'Video editor'
 				? 'cursor-pointer'
 				: '')}
-		style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
+		style="width: {clip.getWidth(timelineZoom)}px; left: {positionLeft()}px;"
 		oncontextmenu={showMenu}
 		onclick={handleClipClick}
 		onpointerenter={(event) => {

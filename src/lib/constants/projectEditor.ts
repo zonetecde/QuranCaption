@@ -1,25 +1,9 @@
-export const PROJECT_EDITOR_PANEL_WIDTHS = {
-	video: { default: 0, min: 220, max: 560 },
-	style: { default: 413, min: 244, max: 560, expandedMin: 340 },
-	subtitlesLeft: { default: 0, min: 180, max: 520 },
-	subtitlesRight: { default: 300, min: 180, max: 520 },
-	translationsLeft: { default: 286, min: 200, max: 560 },
-	export: { default: 450, min: 280, max: 640 }
-} as const;
-
 export const PROJECT_EDITOR_TIMELINE_HEIGHT = { default: 55.5, min: 22, max: 84 } as const;
 export const PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT = {
 	default: 30,
 	min: 10,
 	max: 80
 } as const;
-
-export const PROJECT_EDITOR_STYLE_SECTION_HEIGHTS = {
-	preview: { default: 28, min: 20, max: 36 },
-	timeline: { default: 10, min: 7, max: 14 }
-} as const;
-
-export const PROJECT_EDITOR_VIDEO_TIMELINE_HEIGHT = { min: 7, max: 40 } as const;
 
 export const SUBTITLE_PLAYBACK_SPEEDS = {
 	normal: [0.75, 1, 1.5, 1.75, 2],
@@ -28,35 +12,66 @@ export const SUBTITLE_PLAYBACK_SPEEDS = {
 
 export const PROJECT_EDITOR_SUBTITLES_WORDS_HEIGHT = { default: 72, min: 35, max: 75 } as const;
 
-export const DEFAULT_STYLE_PANEL_WIDTH = PROJECT_EDITOR_PANEL_WIDTHS.style.default;
-
-export const DEFAULT_VIDEO_TIMELINE_HEIGHT = 306;
-
 export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	libraryHeightPercent: 40,
 	captionsHeight: 64,
-	upperSectionHeight: PROJECT_EDITOR_TIMELINE_HEIGHT.default,
 	subtitlesWordsHeight: PROJECT_EDITOR_SUBTITLES_WORDS_HEIGHT.default,
 	subtitlesWordsWidth: 52,
-	stylePreviewHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview.default,
-	styleTimelineHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.timeline.default,
-	videoEditorPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.video.default,
+	videoEditorPanelWidth: 0,
+	timelineHeight: 0,
 	inspectorWidth: 0,
 	timelineHeaderWidth: 0,
 	videoPreviewHeightPercent: 0,
 	videoPreviewWidthPercent: 46,
-	stylePanelWidth: DEFAULT_STYLE_PANEL_WIDTH,
-	subtitlesEditorLeftPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.default,
-	subtitlesEditorRightPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.default,
 	subtitlesEditorPreviewHeight: PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.default,
-	translationsEditorLeftPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.translationsLeft.default,
-	translationsEditorRightPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.default,
-	exportPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.export.default,
-	exportLeft: 0,
-	exportRight: 0,
-	exportPreview: 75
+	videoPanels: 0,
+	stylePanels: 0,
+	animationPanels: 0,
+	catalogPreview: 0,
+	exportSheet: 0,
+	exportLandscapeSheet: 0
 } as const;
 
 export type ProjectEditorLayout = {
 	-readonly [Key in keyof typeof DEFAULT_PROJECT_EDITOR_LAYOUT]: number;
 };
+
+/**
+ * Réduit ensemble les volets sans modifier les préférences.
+ * @param {ProjectEditorLayout} layout Dimensions demandées.
+ * @param {number} width Largeur disponible en pixels.
+ * @returns {{left:number,right:number,leftMax:number,rightMax:number}} Dimensions et limites affichées.
+ */
+export function workspaceWidths(layout: ProjectEditorLayout, width: number) {
+	const budget = Math.max(470, width - 482);
+	const left = Math.max(
+		220,
+		Math.min(560, layout.videoEditorPanelWidth || Math.min(390, Math.round(width * 0.21)))
+	);
+	const right = Math.max(
+		250,
+		Math.min(560, layout.inspectorWidth || Math.min(435, Math.ceil(width * 0.23)))
+	);
+	const scale = Math.min(1, (budget - 470) / Math.max(1, left + right - 470));
+	const start = 220 + Math.round((left - 220) * scale);
+	const end = 250 + Math.round((right - 250) * scale);
+	return {
+		left: start,
+		right: end,
+		leftMax: Math.min(560, budget - end),
+		rightMax: Math.min(560, budget - start)
+	};
+}
+
+/**
+ * @param {number} preferred Part réservée au lecteur dans cette orientation.
+ * @param {number} width Largeur disponible en pixels.
+ * @param {number} height Hauteur disponible en pixels.
+ * @returns {number} Pourcentage affiché, transport compris.
+ */
+export function previewSplit(preferred: number, width: number, height: number): number {
+	return Math.min(
+		65,
+		Math.max(28, preferred || (((width * 9) / 16 + 46) / Math.max(1, height)) * 100)
+	);
+}

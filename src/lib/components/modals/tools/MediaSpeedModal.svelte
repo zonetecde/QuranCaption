@@ -195,7 +195,8 @@
 					{#each clipOptions as { clip, asset, index, trackType } (clip.id)}
 						<option value={`clip:${clip.id}`}>
 							{trackType === TrackType.Audio ? $LL.status.audio() : $LL.status.video()}
-							#{index + 1} · {asset.fileName}
+							#{index + 1}
+							{asset.fileName}
 						</option>
 					{/each}
 				</optgroup>

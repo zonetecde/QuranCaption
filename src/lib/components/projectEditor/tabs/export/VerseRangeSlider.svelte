@@ -13,7 +13,7 @@
 	type SurahSegment = {
 		start: number;
 		end: number;
-		color: string;
+		surah: number;
 	};
 	const boundaries = ['start', 'end'] as const;
 	type Boundary = (typeof boundaries)[number];
@@ -80,14 +80,9 @@
 	);
 	const segments = $derived.by(() => {
 		const result: SurahSegment[] = [];
-		const surahs = [...new Set(verses.map((verse) => verse.surah))];
-
 		for (let index = 0; index < verses.length; index += 1) {
 			const previous = result.at(-1);
 			const surah = verses[index].surah;
-			const colorIndex = surahs.indexOf(surah);
-			const color = `hsl(${(colorIndex * 137.508) % 360} 72% 55%)`;
-
 			if (index > 0 && verses[index - 1].surah === surah && previous) {
 				previous.end = index === lastIndex ? 100 : ((index + 0.5) / denominator) * 100;
 				continue;
@@ -96,7 +91,7 @@
 			result.push({
 				start: index === 0 ? 0 : ((index - 0.5) / denominator) * 100,
 				end: index === lastIndex ? 100 : ((index + 0.5) / denominator) * 100,
-				color
+				surah
 			});
 		}
 
@@ -358,6 +353,9 @@
 					{/if}
 				{/each}
 			</div>
+			{#if editingBoundary && invalidVerse}<p role="alert" class="text-sm text-red-500">
+					{$LL.export.desk.invalidValue()}
+				</p>{/if}
 		{:else if showRangeLabel}
 			<div class="mb-5 text-center font-mono text-sm font-medium text-accent-primary">
 				{selectedRangeLabel}
@@ -366,6 +364,7 @@
 
 		<div
 			bind:this={rail}
+			dir="ltr"
 			class="relative h-3 w-full touch-none cursor-pointer select-none rounded-full"
 			role="presentation"
 			onpointerdown={handlePointerDown}
@@ -381,7 +380,8 @@
 						<div
 							class="absolute inset-y-0"
 							style="left: {selectedStart}%; width: {selectedEnd -
-								selectedStart}%; background: {segment.color};"
+								selectedStart}%; background:var(--accent-primary); border-right:1px solid var(--bg-primary);"
+							title={$LL.editor.surah() + ' ' + segment.surah}
 						></div>
 					{/if}
 				{/each}
@@ -390,7 +390,7 @@
 			<button
 				type="button"
 				data-boundary="end"
-				class="absolute top-1/2 z-10 h-6 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--bg-primary)] bg-[var(--accent-primary)] shadow-md outline-none transition-transform hover:scale-110 focus:ring-2 focus:ring-[var(--accent-primary)]"
+				class="absolute top-1/2 z-10 h-6 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--bg-primary)] bg-[var(--accent-primary)] shadow-md outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 				style="left: {endPosition}%"
 				role="slider"
 				aria-label={endLabel}
@@ -403,7 +403,7 @@
 			<button
 				type="button"
 				data-boundary="start"
-				class="absolute top-1/2 z-20 h-6 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--bg-primary)] bg-[var(--accent-primary)] shadow-md outline-none transition-transform hover:scale-110 focus:ring-2 focus:ring-[var(--accent-primary)]"
+				class="absolute top-1/2 z-20 h-6 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--bg-primary)] bg-[var(--accent-primary)] shadow-md outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
 				style="left: {startPosition}%"
 				role="slider"
 				aria-label={startLabel}
@@ -416,3 +416,13 @@
 		</div>
 	</div>
 </div>
+
+<style>
+	@media (any-pointer: coarse) {
+		[data-boundary]::before {
+			content: '';
+			position: absolute;
+			inset: -9px -10px;
+		}
+	}
+</style>

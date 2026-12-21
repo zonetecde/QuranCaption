@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -8,10 +9,7 @@
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import {
-		PROJECT_EDITOR_PANEL_WIDTHS,
-		SUBTITLE_PLAYBACK_SPEEDS
-	} from '$lib/constants/projectEditor';
+	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -36,7 +34,8 @@
 	let { list }: { list?: Snippet } = $props();
 	const project = globalState.currentProject!;
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
-	const leftWidth = $derived(layout.subtitlesEditorLeftPanelWidth || display.defaultLeftPanelWidth);
+	const grid = $derived(workspaceWidths(layout, display.width));
+
 	let automatic: ReturnType<typeof WordTimingActions> | undefined = $state();
 	const editor = project.projectEditorState.subtitlesEditor;
 	const player = project.projectEditorState.videoPreview;
@@ -495,15 +494,15 @@
 	>
 		<div class="workspace">
 			{#if !display.compact && list}
-				<aside class="list" style:width={leftWidth + 'px'}>
+				<aside class="list" style:width={grid.left + 'px'}>
 					{@render list()}
 				</aside>
 				<ResizableDivider
 					orientation="vertical"
-					bind:value={layout.subtitlesEditorLeftPanelWidth}
-					displayedValue={leftWidth}
-					min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.min}
-					max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.max}
+					bind:value={layout.videoEditorPanelWidth}
+					displayedValue={grid.left}
+					min={220}
+					max={grid.leftMax}
 				/>
 			{/if}
 			<div class="center">
@@ -634,11 +633,12 @@
 				<ResizableDivider
 					orientation="vertical"
 					reverse
-					bind:value={layout.subtitlesEditorRightPanelWidth}
-					min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.min}
-					max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.max}
+					bind:value={layout.inspectorWidth}
+					displayedValue={grid.right}
+					min={250}
+					max={grid.rightMax}
 				/>
-				<aside class="inspector" style:width={layout.subtitlesEditorRightPanelWidth + 'px'}>
+				<aside class="inspector" style:width={grid.right + 'px'}>
 					<div class="bar">
 						<b>{$wordTimingLabels.timeline()}</b><span class="fill"></span><small>{reference}</small
 						>

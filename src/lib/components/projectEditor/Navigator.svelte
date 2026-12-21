@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { clearSelection } from '$lib/editor/selection/selection';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -172,7 +173,7 @@
 	);
 </script>
 
-<nav class:exporting data-tauri-drag-region>
+<nav use:choiceKeys class:exporting data-tauri-drag-region>
 	{#if exporting}
 		{#if display.compact}<select
 				aria-label={$LL.export.exportType()}
@@ -190,6 +191,7 @@
 				>{/each}{/if}
 	{:else}{#each tabs as tab (tab.value)}
 			<button
+				data-tab
 				title={tab.name}
 				aria-current={globalState.currentProject!.projectEditorState.currentTab === tab.value
 					? 'page'
@@ -203,7 +205,6 @@
 </nav>
 
 <style>
-	.exporting button[aria-current],
 	select {
 		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
 		color: var(--accent-primary);
@@ -221,7 +222,7 @@
 	}
 	@media (width<64rem) {
 		nav.exporting {
-			height: 40px;
+			height: var(--mobile-nav-height, 56px);
 			border-bottom: 1px solid var(--border-color);
 		}
 	}
@@ -302,6 +303,43 @@
 		button[aria-current]::after {
 			inset: -1px 26% auto;
 			border-radius: 0 0 3px 3px;
+		}
+	}
+
+	@media (width>=64rem) {
+		nav {
+			container-type: inline-size;
+		}
+		button {
+			flex: 0 1 auto;
+		}
+		button span {
+			animation: reveal 140ms ease-out;
+		}
+		@container (width < 700px) {
+			button {
+				padding-inline: 6px;
+				font-size: 13px;
+			}
+		}
+		@container (width < 620px) {
+			button :global(svg) {
+				display: none;
+			}
+			button {
+				font-size: 12px;
+				padding-inline: 5px;
+			}
+		}
+		@container (width < 520px) {
+			button {
+				padding-inline: 3px;
+			}
+		}
+	}
+	@keyframes reveal {
+		from {
+			opacity: 0;
 		}
 	}
 </style>

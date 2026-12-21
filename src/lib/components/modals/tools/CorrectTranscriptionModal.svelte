@@ -388,10 +388,8 @@
 								>
 									<div class="flex flex-wrap items-center justify-between gap-3">
 										<p class="monospaced text-xs text-secondary">
-											#{warning.id} · {new Duration(warning.clip.startTime).getFormattedTime(
-												false,
-												true
-											)}
+											#{warning.id}
+											{new Duration(warning.clip.startTime).getFormattedTime(false, true)}
 										</p>
 										<div class="flex items-center gap-2">
 											<button

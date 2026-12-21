@@ -150,9 +150,9 @@
 	$effect(() => {
 		const _ = [
 			size,
-			globalState.settings?.persistentUiState.projectEditorLayout.upperSectionHeight,
+			globalState.settings?.persistentUiState.projectEditorLayout.timelineHeight,
 			globalState.settings?.persistentUiState.projectEditorLayout.subtitlesEditorPreviewHeight,
-			globalState.settings?.persistentUiState.projectEditorLayout.subtitlesEditorRightPanelWidth
+			globalState.settings?.persistentUiState.projectEditorLayout.inspectorWidth
 		];
 
 		resizeVideoToFitScreen();
@@ -451,9 +451,7 @@
 	dir="ltr"
 	class="relative overflow-hidden min-h-0"
 	id="video-preview-section"
-	style={showControls
-		? `height: ${globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;`
-		: ''}
+	style:height="100%"
 >
 	{#if globalState.presetLibrary.preview}
 		<div

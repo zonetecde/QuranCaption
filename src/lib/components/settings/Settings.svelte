@@ -384,6 +384,7 @@
 								</div>
 								<input
 									type="checkbox"
+									role="switch"
 									class="h-5 w-5 accent-accent-primary"
 									bind:checked={globalState.settings.persistentUiState.dimmedModalBackdrop}
 									onchange={() => Settings.save()}
@@ -450,6 +451,7 @@
 							</div>
 							<input
 								type="checkbox"
+								role="switch"
 								class="h-5 w-5 accent-accent-primary"
 								bind:checked={globalState.settings!.persistentUiState.desktopNotificationsEnabled}
 								onchange={() => Settings.save()}

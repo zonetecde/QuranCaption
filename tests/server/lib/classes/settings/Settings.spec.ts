@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyFile, exists, mkdir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import Settings from '$lib/classes/settings/Settings.svelte';
-import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
+import { DEFAULT_PROJECT_EDITOR_LAYOUT, workspaceWidths } from '$lib/constants/projectEditor';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
 
@@ -288,29 +288,29 @@ describe('loading partial editor layout settings', () => {
 		);
 	});
 
-	it.each([[31, 12, 31, 12]])(
-		'loads compact layout %i/%i without losing desktop settings',
-		async (preview, timeline, expectedPreview, expectedTimeline) => {
-			const saved = new Settings();
-			saved.appVersion = '1.2.62';
-			saved.persistentUiState.editorPanelScalePercent = -25;
-			Object.assign(saved.persistentUiState.projectEditorLayout, {
-				stylePanelWidth: 510,
-				stylePreviewHeight: preview,
-				styleTimelineHeight: timeline
-			});
-			vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(saved));
-			await Settings.load();
-			expect(globalState.settings!.persistentUiState).toMatchObject({
-				editorPanelScalePercent: -25,
-				projectEditorLayout: {
-					stylePanelWidth: 510,
-					stylePreviewHeight: expectedPreview,
-					styleTimelineHeight: expectedTimeline
-				}
-			});
-		}
-	);
+	it('loads portrait and landscape preferences independently of the desktop panels', async () => {
+		const saved = new Settings();
+		saved.appVersion = '1.2.62';
+		saved.persistentUiState.editorPanelScalePercent = -25;
+		const layout = {
+			inspectorWidth: 510,
+			timelineHeight: 320,
+			videoPreviewHeightPercent: 31,
+			videoPreviewWidthPercent: 46,
+			exportSheet: 55,
+			exportLandscapeSheet: 40,
+			videoPanels: 3,
+			stylePanels: 1,
+			animationPanels: 2
+		};
+		Object.assign(saved.persistentUiState.projectEditorLayout, layout);
+		vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(saved));
+		await Settings.load();
+		expect(globalState.settings!.persistentUiState).toMatchObject({
+			editorPanelScalePercent: -25,
+			projectEditorLayout: layout
+		});
+	});
 
 	it('repairs individual dimensions while preserving custom widths and other settings', async () => {
 		const saved = {
@@ -318,7 +318,7 @@ describe('loading partial editor layout settings', () => {
 			appVersion: '3.7.80',
 			persistentUiState: {
 				language: 'fr',
-				projectEditorLayout: { videoEditorPanelWidth: null, stylePanelWidth: 510 }
+				projectEditorLayout: { videoEditorPanelWidth: null, inspectorWidth: 510 }
 			}
 		};
 		vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(saved));
@@ -327,8 +327,20 @@ describe('loading partial editor layout settings', () => {
 
 		expect(globalState.settings!.persistentUiState.projectEditorLayout).toEqual({
 			...DEFAULT_PROJECT_EDITOR_LAYOUT,
-			stylePanelWidth: 510
+			inspectorWidth: 510
 		});
 		expect(globalState.settings!.persistentUiState.language).toBe('fr');
 	});
+});
+
+it('keeps the preferred widths after fitting both panels in a narrow window', () => {
+	const layout = new Settings().persistentUiState.projectEditorLayout;
+	expect(workspaceWidths(layout, 1440)).toMatchObject({ left: 302, right: 332 });
+	layout.videoEditorPanelWidth = 466;
+	layout.inspectorWidth = 489;
+	for (const width of [1024, 1280, 1366]) {
+		const { left, right } = workspaceWidths(layout, width);
+		expect(width - left - right - 2).toBeGreaterThanOrEqual(480);
+	}
+	expect(workspaceWidths(layout, 1920)).toMatchObject({ left: 466, right: 489 });
 });

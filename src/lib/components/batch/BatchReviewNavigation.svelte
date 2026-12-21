@@ -134,7 +134,7 @@
 	</button>
 	<span class="max-w-64 truncate px-2 text-sm font-medium text-primary">
 		{globalState.currentProject?.detail.name ?? ''}{reviewKind === 'translation' && editionName
-			? ` · ${batch?.projects.find((project) => project.projectId === currentId)?.translations[editionName]?.editionAuthor ?? editionName}`
+			? ` ${batch?.projects.find((project) => project.projectId === currentId)?.translations[editionName]?.editionAuthor ?? editionName}`
 			: ''}
 	</span>
 	<span

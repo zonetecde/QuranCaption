@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	clampTimelineZoom,
+	fitTimeline,
 	pixelsToTime,
 	timeToPixels,
 	timelineRanges
@@ -36,4 +37,19 @@ describe('timeline geometry', () => {
 			last: 120000
 		});
 	});
+});
+
+it('fits two hours with no captions below the normal zoom floor', () => {
+	const fit = fitTimeline(320, 7200000, []);
+	expect(fit.zoom).toBeCloseTo(0.04);
+	expect(fit.scrollX).toBe(0);
+	expect(timeToPixels(7200000, fit.zoom)).toBeCloseTo(288);
+});
+it('keeps silence between captions and extends the viewport to the selected bounds', () => {
+	const clips = [
+		{ startTime: 30000, endTime: 40000 },
+		{ startTime: 85000, endTime: 90000 }
+	];
+	expect(fitTimeline(632, 120000, clips)).toEqual({ zoom: 10, scrollX: 284 });
+	expect(fitTimeline(832, 120000, clips, 20000, 100000)).toEqual({ zoom: 10, scrollX: 184 });
 });

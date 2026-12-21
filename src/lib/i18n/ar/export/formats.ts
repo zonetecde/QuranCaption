@@ -1,5 +1,6 @@
 export default {
 	desk: {
+		fitAll: 'عرض الكل',
 		noRecitation: 'لا توجد تلاوة في النطاق المتبقي. غيّر التحديد أو نطاقات الاستبعاد.',
 		collision: 'الملف موجود بالفعل',
 		replaceFile: 'استبدال',

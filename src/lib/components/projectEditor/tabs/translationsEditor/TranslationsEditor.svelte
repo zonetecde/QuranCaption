@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import toast from 'svelte-5-french-toast';
 	import CollapsedPanel from '../../CollapsedPanel.svelte';
@@ -13,7 +15,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import Divider from '../../ResizableDivider.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { PROJECT_EDITOR_PANEL_WIDTHS as widths } from '$lib/constants/projectEditor';
+
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import { navigation } from './navigation.svelte';
@@ -21,7 +23,8 @@
 
 	const nav = navigation(globalState.currentProject!);
 	const editor = nav.editor;
-	const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const grid = $derived(workspaceWidths(layout, display.width));
 	let previousTop = 0;
 	let readingWidth = $state(0);
 	const canCenter = $derived(readingWidth > 580 && !nav.speech);
@@ -128,12 +131,13 @@
 		<VideoPreview showControls={false} />
 	</div>
 	{#if !compact && !editor.hideList}
-		<aside style:width={layout.translationsEditorLeftPanelWidth + 'px'}>{@render list()}</aside>
+		<aside style:width={grid.left + 'px'}>{@render list()}</aside>
 		<Divider
 			orientation="vertical"
-			bind:value={layout.translationsEditorLeftPanelWidth}
-			min={widths.translationsLeft.min}
-			max={widths.translationsLeft.max}
+			bind:value={layout.videoEditorPanelWidth}
+			displayedValue={grid.left}
+			min={220}
+			max={grid.leftMax}
 			dataTestId="translations-left-panel-resizer"
 		/>
 	{:else if !compact}
@@ -163,7 +167,7 @@
 					><Icon name="List" /></button
 				>
 			{/if}
-			<div class="modes">
+			<div class="modes" use:choiceKeys>
 				<button aria-pressed={!editor.focus} onclick={() => (editor.focus = false)}
 					><Icon name="List" size={15} />{$labels.continuous()}</button
 				>
@@ -233,13 +237,14 @@
 	{#if !compact && !editor.hideSettings}
 		<Divider
 			orientation="vertical"
-			bind:value={layout.translationsEditorRightPanelWidth}
-			min={widths.subtitlesRight.min}
-			max={widths.subtitlesRight.max}
+			bind:value={layout.inspectorWidth}
+			displayedValue={grid.right}
+			min={250}
+			max={grid.rightMax}
 			reverse
 			dataTestId="translations-right-panel-resizer"
 		/>
-		<aside style:width={layout.translationsEditorRightPanelWidth + 'px'}>
+		<aside style:width={grid.right + 'px'}>
 			{@render inspector()}
 		</aside>
 	{:else if !compact}
@@ -356,7 +361,7 @@
 	nav {
 		flex: none;
 		background: var(--bg-secondary);
-		min-height: 48px;
+		min-height: var(--panel-header);
 		padding: 6px 10px;
 		border-bottom: 1px solid var(--border-color);
 		/* La barre glisse au-dessus des passages sans redimensionner la liste virtuelle. */

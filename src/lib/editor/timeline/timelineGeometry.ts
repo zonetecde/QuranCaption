@@ -24,11 +24,12 @@ export function pixelsToTime(px: number, zoom: number, origin = 0): number {
 /**
  * Borne le zoom pour les boutons, la molette et le pincement.
  * @param {number} zoom Échelle demandée.
+ * @param {number} [minimum] Plancher adapté aux longues sélections.
  * @returns {number} Échelle admissible.
  */
-export function clampTimelineZoom(zoom: number): number {
+export function clampTimelineZoom(zoom: number, minimum = 0.2): number {
 	// À exactement 10 px/s le rendu historique de la timeline est instable.
-	return zoom === 10 ? 10.01 : Math.max(0.2, Math.min(100, zoom));
+	return zoom === 10 ? 10.01 : Math.max(minimum, Math.min(100, zoom));
 }
 
 /**
@@ -58,4 +59,29 @@ export function timelineRanges(
 		first: Math.max(0, base - step),
 		last: Math.min(duration, base + viewport + 2 * step)
 	};
+}
+
+/**
+ * Cadre les sous-titres et les bornes, silences compris, sans écrire dans le projet.
+ * @param {number} width Largeur hors en-têtes.
+ * @param {number} duration Durée utile en ms.
+ * @param {readonly {startTime:number,endTime:number}[]} clips Sous-titres ordonnés.
+ * @param {number} [start] Borne initiale en ms.
+ * @param {number} [end] Borne finale en ms.
+ * @returns {{zoom:number,scrollX:number}} Échelle et origine en pixels.
+ */
+export function fitTimeline(
+	width: number,
+	duration: number,
+	clips: readonly { startTime: number; endTime: number }[],
+	start?: number,
+	end?: number
+) {
+	const first = Math.max(0, Math.min(clips[0]?.startTime ?? 0, start ?? Infinity));
+	const last = Math.max(clips.at(-1)?.endTime ?? duration, end ?? 0);
+	const zoom = Math.max(
+		0.0001,
+		Math.min(100, (Math.max(1, width - 32) * 1000) / Math.max(1, last - first))
+	);
+	return { zoom, scrollX: Math.max(0, Math.round(timeToPixels(first, zoom) - 16)) };
 }

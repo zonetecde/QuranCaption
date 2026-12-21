@@ -157,7 +157,7 @@
 		if (timing) parts.push(batchMessage('segmentationPipelineTiming', { count: timing }));
 		if (waitingTiming)
 			parts.push(batchMessage('segmentationPipelineWaitingTiming', { count: waitingTiming }));
-		return parts.join(' · ');
+		return parts.join(' ');
 	});
 	let showStyleModal = $state(false);
 	let showBackgroundModal = $state(false);
@@ -1825,9 +1825,8 @@
 								>{preset.name}</span
 							>
 							<span class="block text-xs text-[var(--text-thirdly)]">
-								{preset.resolution.width} × {preset.resolution.height} · {new Date(
-									preset.updatedAt
-								).toLocaleDateString()}
+								{preset.resolution.width} × {preset.resolution.height}
+								{new Date(preset.updatedAt).toLocaleDateString()}
 							</span>
 						</span>
 					</label>

@@ -162,7 +162,7 @@
 			: (placeholder ?? $LL.common.selectOption())}
 		autocomplete="off"
 		{disabled}
-		class="w-full rounded-xl border border-color bg-bg-secondary px-4 py-3 text-primary text-sm placeholder:text-thirdly disabled:opacity-50 disabled:cursor-not-allowed"
+		class="w-full rounded-[var(--ui-radius)] border border-color bg-bg-secondary px-4 py-3 text-primary text-sm placeholder:text-thirdly disabled:opacity-50 disabled:cursor-not-allowed"
 		onfocus={openDropdown}
 		onclick={openDropdown}
 		oninput={(event) => {
@@ -175,7 +175,7 @@
 
 	{#if isOpen}
 		<div
-			class="absolute start-0 end-0 top-full mt-1 {maxHeightClass} overflow-auto rounded-xl border border-color bg-primary shadow-xl z-100"
+			class="absolute start-0 end-0 top-full mt-1 {maxHeightClass} overflow-auto rounded-[var(--ui-radius)] border border-color bg-primary shadow-xl z-100"
 		>
 			{#if filteredOptions.length === 0}
 				<p class="px-4 py-3 text-sm text-thirdly">{emptyMessage ?? $LL.common.noOptions()}</p>

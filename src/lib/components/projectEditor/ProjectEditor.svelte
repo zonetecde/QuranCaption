@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
+	import { inspector, textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { startAutosave } from '$lib/editor/session/saveBeforeLeave';
@@ -32,6 +32,31 @@
 	} from './timeline/timelineAssetClipboard.svelte';
 
 	// Le lecteur natif appartient à l'éditeur. Seul son emplacement change avec l'onglet.
+	const panelKey = $derived.by(() => {
+		const tab = globalState.currentProject?.projectEditorState.currentTab;
+		if (display.compact) return;
+		if (tab === ProjectEditorTabs.VideoEditor) return 'videoPanels';
+		if (tab === ProjectEditorTabs.Style) return 'stylePanels';
+		if (tab === ProjectEditorTabs.Animations) return 'animationPanels';
+	});
+	$effect.pre(() => {
+		const key = panelKey;
+		const layout = globalState.settings?.persistentUiState.projectEditorLayout;
+		if (!layout) return;
+		const flags = key ? untrack(() => layout[key]) : 0;
+		inspector.libraryOpen = !(flags & 1);
+		inspector.open = key ? !(flags & 2) : undefined;
+	});
+	$effect(() => {
+		const key = panelKey;
+		const layout = globalState.settings?.persistentUiState.projectEditorLayout;
+		if (!key || !layout) return;
+		const flags = (inspector.libraryOpen ? 0 : 1) + (inspector.open === false ? 2 : 0);
+		if (untrack(() => layout[key]) !== flags) {
+			layout[key] = flags;
+			void Settings.save();
+		}
+	});
 	const preview = $state<PreviewSlot>({ showControls: false });
 	setContext(VideoPreviewWorkspace, preview);
 	let viewer = $state<HTMLDivElement>();
@@ -103,8 +128,9 @@
 			tab === ProjectEditorTabs.Export;
 
 		const canEdit = $derived(
-			tab === ProjectEditorTabs.VideoEditor ||
-				timelineAssetSelection.current?.trackType !== 'Subtitle'
+			tab !== ProjectEditorTabs.Export &&
+				(tab === ProjectEditorTabs.VideoEditor ||
+					timelineAssetSelection.current?.trackType !== 'Subtitle')
 		);
 
 		/** @returns {boolean} Une sélection de texte reste prioritaire sur les clips. */
@@ -113,8 +139,18 @@
 		}
 
 		return ShortcutService.registerShortcuts([
-			{ key: editor.UNDO, onKeyDown: () => ProjectHistoryManager.undo(), repeat: true },
-			{ key: editor.REDO, onKeyDown: () => ProjectHistoryManager.redo(), repeat: true },
+			{
+				key: editor.UNDO,
+				enabled: () => tab !== ProjectEditorTabs.Export,
+				onKeyDown: () => ProjectHistoryManager.undo(),
+				repeat: true
+			},
+			{
+				key: editor.REDO,
+				enabled: () => tab !== ProjectEditorTabs.Export,
+				onKeyDown: () => ProjectHistoryManager.redo(),
+				repeat: true
+			},
 			{
 				key: editor.SEARCH,
 				enabled: () => !searchOverlayVisible || !searchOverlay?.containsFocus(),
@@ -190,6 +226,7 @@
 		// Désélectionner les clips lors d'un clic dans une zone vide.
 		const handleGlobalClick = (e: MouseEvent) => {
 			if (
+				project.projectEditorState.currentTab !== ProjectEditorTabs.Export &&
 				e.button === 0 &&
 				e.target instanceof Element &&
 				e.target.closest('.tracks-content') &&
@@ -224,12 +261,7 @@
 
 <div class="flex flex-col h-full bg-secondary min-h-0 overflow-hidden">
 	{#if display.compact}
-		<div
-			class="shrink-0 {globalState.currentProject!.projectEditorState.currentTab !==
-			ProjectEditorTabs.Export
-				? 'max-lg:order-last'
-				: ''}"
-		>
+		<div class="shrink-0 max-lg:order-last">
 			<Navigator />
 		</div>
 	{/if}

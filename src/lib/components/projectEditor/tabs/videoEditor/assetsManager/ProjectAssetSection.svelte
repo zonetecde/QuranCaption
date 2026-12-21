@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CloseButton from '$lib/components/shared/CloseButton.svelte';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { workspaceMedia, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
 	import { addToEditorTimeline } from './insertMedia';
@@ -279,6 +281,10 @@
 				aria-pressed={grid}
 				onclick={() => (grid = !grid)}><Icon name={grid ? 'List' : 'LayoutGrid'} /></button
 			>
+			<CloseButton
+				label={$LL.common.close() + ' ' + $workspaceMedia.left()}
+				onclick={() => (inspector.libraryOpen = false)}
+			/>
 		</header>
 		<div class="import">
 			<button class="grow" onclick={addAssetButtonClick}
@@ -428,7 +434,7 @@
 		flex-shrink: 0;
 	}
 	header {
-		height: 52px;
+		height: var(--panel-header);
 		font-size: 15px;
 		letter-spacing: -0.35px;
 	}

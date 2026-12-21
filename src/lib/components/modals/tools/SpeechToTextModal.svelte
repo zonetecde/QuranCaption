@@ -196,9 +196,10 @@
 					<select class={inputClass} bind:value={selectedClipId} disabled={!audioOptions.length}>
 						{#each audioOptions as option (option.clip.id)}
 							<option value={option.clip.id}
-								>{option.trackLabel} · {option.asset!.fileName} ({(
-									option.clip.startTime / 1000
-								).toFixed(1)}–{(option.clip.endTime / 1000).toFixed(1)} s)</option
+								>{option.trackLabel}
+								{option.asset!.fileName} ({(option.clip.startTime / 1000).toFixed(1)}–{(
+									option.clip.endTime / 1000
+								).toFixed(1)} s)</option
 							>
 						{/each}
 					</select>
@@ -349,7 +350,7 @@
 			</fieldset>
 			{#if busy}
 				<div role="status" class="space-y-2 text-sm text-secondary">
-					<p>{copy[phase]()} · {progress}%</p>
+					<p>{copy[phase]()} {progress}%</p>
 					<progress max="100" value={progress} aria-label={copy[phase]()} class="w-full"></progress>
 					<p class="text-xs text-thirdly">{copy.cancelHint()}</p>
 				</div>

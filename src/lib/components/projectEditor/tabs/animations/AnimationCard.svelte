@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import { animationList, animationStack } from '$lib/classes/styles/definitions/animations';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -190,13 +191,12 @@
 			<span>{title}</span>&nbsp;<StyleInfo description={$wordLabels.manual()} />
 		</div>
 	{/if}
-	{#if !quick}<button
-			type="button"
-			class="star material-icons"
-			aria-pressed={favorite}
-			title={$transitionLabels.favorites()}
-			onclick={toggleFavorite}>{favorite ? 'star' : 'star_outline'}</button
-		>{/if}
+	{#if !quick}<FavoriteButton
+			floating
+			label={$transitionLabels.favorites()}
+			active={favorite}
+			onclick={toggleFavorite}
+		/>{/if}
 </div>
 
 <style>
@@ -312,27 +312,9 @@
 	.sample:not(.none)[aria-pressed='true'] {
 		box-shadow: 0 0 0 1px var(--accent-primary);
 	}
-	.star {
-		position: absolute;
-		top: 3px;
-		inset-inline-end: 3px;
-		display: grid;
-		place-items: center;
-		width: 22px;
-		height: 22px;
-		background: #0a1423aa;
-		font-size: 16px;
-		border-radius: 50%;
-		color: white;
-		opacity: 0;
-		cursor: pointer;
-	}
-	.tile:hover .star,
-	.star:focus-visible,
-	.star[aria-pressed='true'] {
-		opacity: 1;
-	}
-	.star[aria-pressed='true'] {
-		color: #ffcf74;
+	@media (prefers-reduced-motion: reduce) {
+		.sample:is(:hover, :focus-visible) img {
+			animation: none;
+		}
 	}
 </style>

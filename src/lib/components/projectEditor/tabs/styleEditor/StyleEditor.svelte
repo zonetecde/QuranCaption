@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
+	import TimelineRow from '../../TimelineRow.svelte';
 	import PublishForm from './presets/components/PublishForm.svelte';
 	import CollapsedPanel from '../../CollapsedPanel.svelte';
 	import { StylesEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
@@ -41,13 +43,6 @@
 	import StyleEditorSettings from './StyleEditorSettings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
-	import {
-		DEFAULT_STYLE_PANEL_WIDTH,
-		PROJECT_EDITOR_STYLE_SECTION_HEIGHTS,
-		PROJECT_EDITOR_PANEL_WIDTHS,
-		PROJECT_EDITOR_TIMELINE_HEIGHT
-	} from '$lib/constants/projectEditor';
-
 	const project = $derived(globalState.currentProject);
 	const styles = $derived(project?.projectEditorState.stylesEditor ?? new StylesEditorState());
 	const animations = $derived(
@@ -68,7 +63,7 @@
 				: (layer ?? (media || transition ? 'global' : 'arabic'))
 	);
 	const listKey = $derived(compact ? 'compactWordList' : 'wordList');
-	let width = $state(0);
+	let height = $state(0);
 	const inspectorKey = $derived(animations ? 'compactAnimationInspector' : 'compactStyleInspector');
 	const controls = $derived(styles[inspectorKey]);
 	const timelineKey = $derived(animations ? 'compactAnimationTimeline' : 'compactStyleTimeline');
@@ -124,8 +119,9 @@
 			state.scrollAndHighlight = target;
 	});
 	const landscape = $derived(compact && display.orientation === 'landscape');
-	const preview = PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview;
+	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const grid = $derived(workspaceWidths(layout, display.width));
 	$effect(() => {
 		if (compact && !animations && styles.scrollAndHighlight) {
 			styles.compactStyleTimeline = false;
@@ -133,34 +129,8 @@
 		}
 	});
 	const showingTimeline = $derived(compact && timelineOpen);
-	const STYLE_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.style;
-
-	/** Ouverture de la librairie de presets. */
-	let presetLibraryOpen = $derived(!animations && styles.libraryTab === 'presets');
-	let stylePanelWidth = $derived(
-		globalState.settings?.persistentUiState.projectEditorLayout.stylePanelWidth ??
-			DEFAULT_STYLE_PANEL_WIDTH
-	);
-	let stylePanelMinWidth = $derived(
-		presetLibraryOpen ? STYLE_PANEL_WIDTHS.expandedMin : STYLE_PANEL_WIDTHS.min
-	);
-	const libraryMax = $derived(
-		Math.max(stylePanelMinWidth, Math.min(STYLE_PANEL_WIDTHS.max, width - (right ? 710 : 350)))
-	);
-	let displayedStylePanelWidth = $derived(
-		Math.max(stylePanelMinWidth, Math.min(libraryMax, stylePanelWidth))
-	);
-
-	const inspectorMax = $derived(
-		Math.max(
-			300,
-			Math.min(560, width - (inspector.libraryOpen ? displayedStylePanelWidth : 32) - 330)
-		)
-	);
-	const inspectorWidth = $derived(
-		Math.max(300, Math.min(layout.inspectorWidth || width * 0.23, inspectorMax))
-	);
-
+	const presetLibraryOpen = $derived(!animations && styles.libraryTab === 'presets');
+	const split = $derived(previewSplit(layout[splitKey], display.width, height));
 	/** Ouvre la librairie de presets. */
 	function openPresetLibrary() {
 		styles.libraryTab = 'presets';
@@ -201,20 +171,20 @@
 	});
 </script>
 
-<div class={compact ? 'contents' : 'flex flex-col min-h-0 flex-1 h-full w-full'}>
-	<div
-		class="style-editor flex-grow w-full max-w-full flex overflow-hidden min-h-0"
-		class:h-full={compact}
-		class:flex-1={!compact}
-		bind:clientWidth={width}
-		class:compact
-		class:landscape
-		style:--preview-height={layout.stylePreviewHeight + '%'}
-	>
+<div
+	class="style-editor flex-col h-full flex-grow w-full max-w-full flex overflow-hidden min-h-0"
+	class:h-full={compact}
+	class:flex-1={!compact}
+	bind:clientHeight={height}
+	class:compact
+	class:landscape
+	style:--preview-height={split + '%'}
+>
+	<div class={compact ? 'contents' : 'flex flex-1 min-h-0'}>
 		{#if compact || inspector.libraryOpen}
 			<section
 				class="settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col"
-				style:width={compact ? undefined : displayedStylePanelWidth + 'px'}
+				style:width={compact ? undefined : grid.left + 'px'}
 				class:invisible={showingTimeline}
 				inert={showingTimeline ||
 					(!compact &&
@@ -242,18 +212,19 @@
 			{#if !compact}
 				<DiviseurRedimensionnable
 					orientation="vertical"
-					bind:value={layout.stylePanelWidth}
-					displayedValue={displayedStylePanelWidth}
-					min={stylePanelMinWidth}
-					max={libraryMax}
+					bind:value={layout.videoEditorPanelWidth}
+					displayedValue={grid.left}
+					min={220}
+					max={grid.leftMax}
 					dataTestId="style-panel-resizer"
 				/>
-			{:else if !landscape}
+			{:else}
 				<DiviseurRedimensionnable
-					orientation="horizontal"
-					bind:value={layout.stylePreviewHeight}
-					min={preview.min}
-					max={preview.max}
+					orientation={landscape ? 'vertical' : 'horizontal'}
+					bind:value={layout[splitKey]}
+					displayedValue={split}
+					min={28}
+					max={65}
 					unit="percent"
 					dataTestId="style-preview-resizer"
 				/>
@@ -271,14 +242,14 @@
 		{/if}
 		<section class="work-area relative flex-1 min-w-0 flex flex-col min-h-0">
 			<div
-				class="preview-area"
+				class="preview-area workspace-viewer"
 				class:editing-words={!!words}
 				class:listing={!!words && styles[listKey]}
 			>
 				{#if words}
 					<div
 						class="word-overlay"
-						style:height={compact ? undefined : layout.upperSectionHeight + '%'}
+						style:height={compact ? undefined : styles[listKey] ? '100%' : 'calc(100% - 76px)'}
 					>
 						<WordTools {listKey} />
 						{#if styles[listKey]}<WordList />{/if}
@@ -334,22 +305,7 @@
 						>
 					{/if}
 				</nav>
-			{:else}
-				<DiviseurRedimensionnable
-					orientation="horizontal"
-					bind:value={layout.upperSectionHeight}
-					min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
-					max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
-					unit="percent"
-				/>
 			{/if}
-			<div
-				class="timeline-area"
-				class:invisible={compact && !timelineOpen}
-				inert={compact && !timelineOpen}
-			>
-				<Timeline transitionsEnabled={!compact} />
-			</div>
 		</section>
 		{#if !compact && project}
 			{#if right}
@@ -357,12 +313,12 @@
 					orientation="vertical"
 					reverse
 					bind:value={layout.inspectorWidth}
-					displayedValue={inspectorWidth}
-					min={300}
-					max={inspectorMax}
+					displayedValue={grid.right}
+					min={250}
+					max={grid.rightMax}
 					dataTestId="inspector-resizer"
 				/>
-				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
+				<div class="shrink-0 min-h-0" style:width={grid.right + 'px'}>
 					{#if publishing}<PublishForm />{/if}
 					<div class="h-full" hidden={publishing}>
 						<InspectorDock
@@ -390,6 +346,15 @@
 			{/if}
 		{/if}
 	</div>
+	<TimelineRow>
+		<div
+			class="timeline-area"
+			class:invisible={compact && !timelineOpen}
+			inert={compact && !timelineOpen}
+		>
+			<Timeline transitionsEnabled={!compact} />
+		</div>
+	</TimelineRow>
 </div>
 
 <style>
@@ -402,7 +367,7 @@
 	}
 	.preview-area:not(.listing) .word-overlay {
 		position: absolute;
-		inset: 0 0 auto;
+		inset: 14px 0 auto;
 		pointer-events: none;
 	}
 	.compact .preview-area.editing-words {
@@ -587,7 +552,6 @@
 		border: 0;
 	}
 
-	.preview-area,
 	.timeline-area,
 	.compact .work-area {
 		display: contents;
@@ -599,9 +563,12 @@
 		grid-template-areas: 'preview' 'divider' 'tools' 'editor';
 	}
 	.compact.landscape {
-		grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+		grid-template-columns: var(--preview-height) auto minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 1fr);
-		grid-template-areas: 'preview tools' 'preview editor';
+		grid-template-areas: 'preview divider tools' 'preview divider editor';
+	}
+	.compact :global([data-testid='style-preview-resizer']) {
+		grid-area: divider;
 	}
 	.compact .settings {
 		container-type: size;

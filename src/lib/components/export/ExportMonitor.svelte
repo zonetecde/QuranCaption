@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Progress from '../shared/Progress.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -456,7 +457,7 @@
 		{#if active.length}
 			<div class="filters">
 				<button aria-pressed={!activeOnly} onclick={() => (activeOnly = false)}
-					>{$LL.export.desk.files()} · {jobs.length}</button
+					>{$LL.export.desk.files()} {jobs.length}</button
 				><button aria-pressed={activeOnly} onclick={() => (activeOnly = true)}
 					>{$LL.export.inProgressCount({ count: active.length })}</button
 				>
@@ -509,7 +510,7 @@
 							<button class="summary" aria-expanded={open} onclick={() => details(exportation)}>
 								<span class="meta">
 									{#if !isTextExport(exportation)}{exportation.videoDimensions.width} × {exportation
-											.videoDimensions.height}{#if video}{' · '}{exportation.fps} fps · {clock(
+											.videoDimensions.height}{#if video}{' '}{exportation.fps} fps {clock(
 												exportation.videoLength
 											)}{/if}
 									{:else}{exportation.exportLabel || $LL.export.textExport()}{/if}</span
@@ -522,8 +523,8 @@
 										: paused
 											? $LL.exporterMonitor.paused()
 											: stateLabels[exportation.currentState]}
-									{#if elapsed !== null}{' · '}{formatDuration(elapsed)}{/if}
-									{#if ongoing && !pending}{' · '}{Math.round(progress)}%{/if}
+									{#if elapsed !== null}{' '}{formatDuration(elapsed)}{/if}
+									{#if ongoing && !pending}{' '}{Math.round(progress)}%{/if}
 								</span></button
 							>
 						</div>
@@ -570,8 +571,7 @@
 					{#if ongoing && !pending}
 						{@const eta = paused ? null : getEstimatedRemainingMs(exportation, renderTime)}
 						<div class="meter">
-							<progress value={progress} max="100" aria-label={$LL.export.progressLabel()}
-							></progress>
+							<Progress {progress} label={$LL.export.progressLabel()} />
 							<div class="meta">
 								<span
 									>{formatCurrentTime(exportation.currentTreatedTime)} / {formatDuration(
@@ -581,7 +581,7 @@
 									>{$LL.export.exportTime()}
 									{formatDuration(
 										getExportElapsedMs(exportation, renderTime)
-									)}{#if eta !== null}{' · '}{formatDuration(eta)}
+									)}{#if eta !== null}{' '}{formatDuration(eta)}
 										{$LL.export.estimated()}{/if}</span
 								>
 							</div>
@@ -596,11 +596,11 @@
 							{#if !isTextExport(exportation)}
 								<bdi>
 									{exportation.videoDimensions.width} × {exportation.videoDimensions
-										.height}{#if video}{' · '}{exportation.fps} fps{/if}
+										.height}{#if video}{' '}{exportation.fps} fps{/if}
 								</bdi>
 								<span
 									>{exportation.outputCodec || ext}{#if exportation.audioKbps}
-										· {ext === 'WEBM' ? 'Opus' : 'AAC'} {exportation.audioKbps} kbps{/if}</span
+										{ext === 'WEBM' ? 'Opus' : 'AAC'} {exportation.audioKbps} kbps{/if}</span
 								>
 								{#if exportation.verseRange && exportation.verseRange !== 'none'}
 									<bdi class="verses">{exportation.verseRange}</bdi>
@@ -611,7 +611,8 @@
 								{#if done}{#if !isAndroid && exportation.exportKind === ExportKind.Video}
 										{#if publication?.status === 'uploading'}
 											<span class="ms-auto text-[11px] text-green-100/60">
-												{monitorMessage('youtubePublishing')} · {publication.progress}%
+												{monitorMessage('youtubePublishing')}
+												{publication.progress}%
 											</span>
 										{:else if publication?.status === 'published'}
 											<button
@@ -909,22 +910,6 @@
 	.meter {
 		margin: 8px 7px 0 57px;
 		font-variant-numeric: tabular-nums;
-	}
-	progress {
-		display: block;
-		appearance: none;
-		width: 100%;
-		height: 5px;
-		border-radius: 4px;
-		overflow: hidden;
-		margin-bottom: 6px;
-	}
-	progress::-webkit-progress-bar {
-		background: var(--border-color);
-	}
-	progress::-webkit-progress-value {
-		background: var(--accent-primary);
-		transition: width 0.25s;
 	}
 	.info {
 		margin-top: 12px;

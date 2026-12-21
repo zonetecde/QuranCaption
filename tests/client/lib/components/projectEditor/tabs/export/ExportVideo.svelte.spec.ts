@@ -16,10 +16,13 @@ import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Export
 import ExportService from '$lib/services/export/ExportService';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { TrackType } from '$lib/classes/enums';
-import { Style } from '$lib/classes/styles';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetType, ProjectEditorTabs } from '$lib/classes/enums';
+import { Style, VideoStyle } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -27,6 +30,10 @@ import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
 import { appDataDir, join } from '@tauri-apps/api/path';
 
+vi.mock('@tauri-apps/api/core', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/core')>()),
+	convertFileSrc: () => 'about:blank'
+}));
 vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
 }));
@@ -67,24 +74,31 @@ vi.mock('$lib/components/projectEditor/tabs/styleEditor/Style.svelte', async () 
 
 /**
  * Installe un projet distinct pour vérifier que les options promotionnelles restent globales.
- * @returns {void}
+ * @returns {Promise<void>} Projet initialisé.
  */
-function openProject(): void {
+async function openProject(): Promise<void> {
+	const assets = [AssetType.Audio, AssetType.Video].map((type, index) =>
+		Object.assign(new Asset(), { type, id: index + 1 })
+	);
 	globalState.currentProject = {
-		projectEditorState: new ProjectEditorState(),
+		projectEditorState: Object.assign(new ProjectEditorState(), {
+			currentTab: ProjectEditorTabs.Export
+		}),
 		detail: { generateExportFileName: () => 'video' },
-		content: {
-			timeline: new Timeline([
+		content: new ProjectContent(
+			new Timeline([
 				new SubtitleTrack(),
 				new AssetTrack(TrackType.Audio),
 				new AssetTrack(TrackType.Video)
 			]),
-			projectTranslation: { addedTranslationEditions: [] }
-		}
+			assets,
+			undefined,
+			await VideoStyle.getDefaultVideoStyle()
+		)
 	} as never;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	vi.mocked(exists).mockResolvedValue(true);
 	vi.mocked(appDataDir).mockResolvedValue('/test-settings');
 	vi.mocked(join).mockImplementation(async (...parts: string[]) => parts.join('/'));
@@ -94,7 +108,7 @@ beforeEach(() => {
 	globalState.settings.appVersion = '3.7.70';
 	vi.spyOn(VersionService, 'getAppVersion').mockResolvedValue('3.7.70');
 	vi.spyOn(globalState, 'getStyle').mockReturnValue(new Style({ id: 'font-size', value: 42 }));
-	openProject();
+	await openProject();
 });
 
 afterEach(() => {
@@ -211,9 +225,7 @@ test('opens finished videos, text and the first rendered PNG by name, excluding 
 	globalState.uiState.showExportMonitor = true;
 	try {
 		const { container } = render(ExportMonitor);
-		expect(container.querySelector('.summary .meta')?.textContent).toContain(
-			'1280 × 720 · 30 fps · '
-		);
+		expect(container.querySelector('.summary .meta')?.textContent).toContain('1280 × 720 30 fps ');
 		const filenames = container.querySelectorAll<HTMLButtonElement>('.filename');
 		expect(Array.from(filenames, (button) => button.textContent?.trim())).toEqual(
 			files.slice(0, 3)
@@ -231,7 +243,7 @@ test('opens finished videos, text and the first rendered PNG by name, excluding 
 		await userEvent.click(container.querySelector<HTMLButtonElement>('button[aria-expanded]')!);
 		const info = container.querySelector('.info')?.textContent;
 		expect(info).toContain(get(LL).export.exportTime() + ' 2:51');
-		expect(info).toContain('1280 × 720 · 30 fps');
+		expect(info).toContain('1280 × 720 30 fps');
 		expect(info).toContain('H.264');
 		expect(info).toContain('/out/video.mp4');
 		expect(info).toContain('Surah Al-Mulk: 5-11, 14-20');
@@ -298,8 +310,8 @@ test('groups verse fragments and snaps range and skip handles to individual clip
 		]
 	});
 	const rail = document.querySelector<HTMLElement>('.rail')!;
-	expect(rail.querySelectorAll('.surahs > span')).toHaveLength(2);
-	expect(rail.querySelectorAll('[title="1:1"]')).toHaveLength(2);
+	expect(document.querySelector('.timeline-ruler')).toBeTruthy();
+	expect(document.querySelectorAll('.lane[inert]').length).toBeGreaterThan(0);
 	vi.spyOn(rail, 'setPointerCapture').mockImplementation(() => {});
 	rail.style.width = '1000px';
 	/** @param {string} selector Borne à déplacer. @param {number} dx Déplacement en pixels. @returns {void} */
@@ -425,7 +437,7 @@ test('edits both verse boundaries across surahs and rejects invalid or reversed 
 test('persists promotion activation and position across projects and application restarts', async () => {
 	const copy = get(LL).export;
 	let component = render(ExportVideo);
-	const enabled = component.getByRole('checkbox', {
+	const enabled = component.getByRole('switch', {
 		name: copy.addQuranCaptionPromotion(),
 		exact: false
 	});
@@ -448,12 +460,10 @@ test('persists promotion activation and position across projects and application
 	expect(globalState.getExportState.toJSON()).not.toHaveProperty('quranCaptionPromotionPosition');
 
 	cleanup();
-	openProject();
+	await openProject();
 	component = render(ExportVideo);
 	await expect
-		.element(
-			component.getByRole('checkbox', { name: copy.addQuranCaptionPromotion(), exact: false })
-		)
+		.element(component.getByRole('switch', { name: copy.addQuranCaptionPromotion(), exact: false }))
 		.toBeChecked();
 	await expect
 		.element(component.getByRole('combobox', { name: copy.quranCaptionPromotionPosition() }))
@@ -469,7 +479,7 @@ test('persists promotion activation and position across projects and application
 		quranCaptionPromotionPosition: 'start'
 	});
 	await component
-		.getByRole('checkbox', { name: copy.addQuranCaptionPromotion(), exact: false })
+		.getByRole('switch', { name: copy.addQuranCaptionPromotion(), exact: false })
 		.click();
 	await vi.waitFor(() => expect(writeTextFile).toHaveBeenCalledTimes(3));
 	expect(JSON.parse(vi.mocked(writeTextFile).mock.calls.at(-1)![1]).exportSettings).toMatchObject({

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { workspaceWidths } from '$lib/constants/projectEditor';
+	import TimelineRow from '../../TimelineRow.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
@@ -7,18 +9,15 @@
 	import SubtitlesList from './SubtitlesList.svelte';
 	import WordTimings from '../subtitlesEditor/WordTimings.svelte';
 	import SubtitlesWorkspace from './SubtitlesWorkspace.svelte';
-	import {
-		PROJECT_EDITOR_PANEL_WIDTHS,
-		PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT,
-		PROJECT_EDITOR_TIMELINE_HEIGHT
-	} from '$lib/constants/projectEditor';
+	import { PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT } from '$lib/constants/projectEditor';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	const compact = $derived(display.compact);
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
-	const leftWidth = $derived(layout.subtitlesEditorLeftPanelWidth || display.defaultLeftPanelWidth);
+	const grid = $derived(workspaceWidths(layout, display.width));
+
 	const splitKey = $derived(landscape ? 'subtitlesWordsWidth' : 'subtitlesWordsHeight');
 	const split = $derived(Math.min(75, Math.max(42, layout[splitKey] ?? (landscape ? 52 : 72))));
 	let panel = $state<'settings' | 'list' | null>(null);
@@ -51,11 +50,11 @@
 		style:--split={split / 100}
 		class="flex-grow w-full max-w-full flex flex-col overflow-hidden h-full min-h-0"
 	>
-		<div class="panels flex min-h-0 flex-1 overflow-hidden">
+		<div class:flex-row-reverse={!compact} class="panels flex min-h-0 flex-1 overflow-hidden">
 			<section
 				class="side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
 				class:resting={compact && panel !== 'settings'}
-				style={`width: ${leftWidth}px;`}
+				style={`width: ${grid.right}px;`}
 			>
 				{#if compact && panel === 'settings' && !fullscreen}{@render panelHeader(
 						$LL.settings.settings()
@@ -64,11 +63,12 @@
 			</section>
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
-					bind:value={layout.subtitlesEditorLeftPanelWidth}
-					displayedValue={leftWidth}
-					min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.min}
-					max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.max}
-					dataTestId="subtitles-left-panel-resizer"
+					bind:value={layout.inspectorWidth}
+					displayedValue={grid.right}
+					min={250}
+					max={grid.rightMax}
+					reverse
+					dataTestId="subtitles-right-panel-resizer"
 				/>
 			{/if}
 			<section
@@ -86,30 +86,21 @@
 						unit="percent"
 						dataTestId="subtitles-words-resizer"
 					/>
-				{:else}
-					<DiviseurRedimensionnable
-						orientation="horizontal"
-						bind:value={layout.upperSectionHeight}
-						min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
-						max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
-						unit="percent"
-					/>
-				{/if}
-				<Timeline />
+					<Timeline />{/if}
 			</section>
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
-					bind:value={layout.subtitlesEditorRightPanelWidth}
-					min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.min}
-					max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.max}
-					reverse
-					dataTestId="subtitles-right-panel-resizer"
+					bind:value={layout.videoEditorPanelWidth}
+					displayedValue={grid.left}
+					min={220}
+					max={grid.leftMax}
+					dataTestId="subtitles-left-panel-resizer"
 				/>{/if}
 			<section
 				class:resting={!showingList}
 				inert={!showingList}
 				class="side review flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex flex-col border border-color rounded-lg border-l-0 relative"
-				style={`width: ${layout.subtitlesEditorRightPanelWidth}px;`}
+				style={`width: ${grid.left}px;`}
 			>
 				{#if compact && showingList && !fullscreen}{@render panelHeader(
 						$LL.editor.videoPreview() + ' · ' + $LL.editor.subtitles()
@@ -146,6 +137,7 @@
 				</div>
 			</section>
 		</div>
+		{#if !compact}<TimelineRow><Timeline /></TimelineRow>{/if}
 	</div>
 {/if}
 

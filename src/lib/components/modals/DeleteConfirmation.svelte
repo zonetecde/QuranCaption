@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { androidBackButton } from '$lib/platform/android/back';
+	import Dialog from '../shared/Dialog.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { slide } from 'svelte/transition';
 
 	let {
 		text,
@@ -16,18 +15,15 @@
 	let alsoDeleteFromDisk = $state(false);
 </script>
 
-<div
-	use:androidBackButton={() => resolve({ confirmed: false, deleteFile: false })}
-	class="bg-secondary border border-color rounded-2xl w-[500px] max-w-[90vw] p-6 shadow-2xl shadow-black/50
-	       flex flex-col relative backdrop-blur-sm"
-	transition:slide
->
+<Dialog close={() => resolve({ confirmed: false, deleteFile: false })}>
 	<!-- Header with icon -->
 	<div class="flex items-center gap-3 mb-4">
 		<div class="flex items-center justify-center w-10 h-10 bg-red-500/20 rounded-full">
 			<span class="material-icons text-lg text-red-400">delete</span>
 		</div>
-		<h2 class="text-lg font-semibold text-primary">{$LL.editor.removeAsset()}</h2>
+		<h2 id="dialog-heading" class="text-lg font-semibold text-primary">
+			{$LL.editor.removeAsset()}
+		</h2>
 	</div>
 
 	<!-- Divider -->
@@ -62,7 +58,7 @@
 	<!-- Action buttons -->
 	<div class="flex justify-end gap-3">
 		<button
-			class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105"
+			class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200"
 			onclick={(e) => {
 				e.stopPropagation();
 				resolve({ confirmed: false, deleteFile: false });
@@ -71,7 +67,7 @@
 			{$LL.common.cancel()}
 		</button>
 		<button
-			class="px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105
+			class="px-6 py-2.5 text-sm font-medium transition-all duration-200
 			       shadow-lg hover:shadow-xl rounded-lg text-white
 				   bg-red-500 hover:bg-red-600"
 			onclick={(e) => {
@@ -82,4 +78,4 @@
 			{$LL.common.remove()}
 		</button>
 	</div>
-</div>
+</Dialog>

@@ -1078,16 +1078,16 @@ test('hides recitation imports when moving from a recitation to a speech project
 	}
 });
 
-test('shares the library height across projects and keeps each timeline independent', async () => {
+test('shares the library split and timeline height across projects', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	try {
 		await page.viewport(1440, 900);
 		const project = createProject();
 		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
 		vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
-		const layout = project.projectEditorState.timeline;
+		const layout = globalState.settings!.persistentUiState.projectEditorLayout;
 		project.content.timeline.tracks.push(new AssetTrack(TrackType.Audio));
-		expect(layout.videoTimelineHeight).toBe(306);
+		expect(layout.timelineHeight).toBe(0);
 		const { container } = render(VideoEditor);
 		container.style.cssText = 'width:100%;height:90vh';
 
@@ -1097,7 +1097,7 @@ test('shares the library height across projects and keeps each timeline independ
 		const initialHeight = timeline.getBoundingClientRect().height;
 		expect(initialHeight).toBeCloseTo(306, 0);
 		const initialPanel = panel.getBoundingClientRect().height;
-		expect(initialPanel).toBeCloseTo(container.clientHeight * 0.4, 0);
+		expect(initialPanel).toBeCloseTo((container.clientHeight - 307) * 0.4, 0);
 		const start = divider.getBoundingClientRect().top;
 		divider.dispatchEvent(
 			new PointerEvent('pointerdown', { button: 0, clientY: start, bubbles: true })
@@ -1120,9 +1120,12 @@ test('shares the library height across projects and keeps each timeline independ
 		}
 		project.content.timeline.getSubtitleTrack().height = 60;
 		project.content.timeline.getFirstTrack(TrackType.Video).height = 140;
-		layout.videoTimelineHeight = 460;
+		layout.timelineHeight = 460;
 		await tick();
-		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialPanel + 80, 0);
+		expect(panel.getBoundingClientRect().height).toBeCloseTo(
+			((container.clientHeight - 461) * layout.libraryHeightPercent) / 100,
+			0
+		);
 		const picture = container.querySelectorAll<HTMLElement>('[data-pane=picture] [data-lane]');
 		await expect
 			.poll(() => picture[0].offsetHeight / (picture[0].offsetHeight + picture[1].offsetHeight))
@@ -1132,8 +1135,11 @@ test('shares the library height across projects and keeps each timeline independ
 		const next = createProject();
 		vi.spyOn(next.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
 		await tick();
-		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialPanel + 80, 0);
-		expect(timeline.getBoundingClientRect().height).toBeCloseTo(306, 0);
+		expect(panel.getBoundingClientRect().height).toBeCloseTo(
+			((container.clientHeight - 461) * layout.libraryHeightPercent) / 100,
+			0
+		);
+		expect(timeline.getBoundingClientRect().height).toBeCloseTo(460, 0);
 		globalState.currentProject = project;
 		await tick();
 		expect(timeline.getBoundingClientRect().height).toBeCloseTo(460, 0);

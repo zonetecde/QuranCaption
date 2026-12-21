@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
+	import CloseButton from '$lib/components/shared/CloseButton.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -36,14 +39,14 @@
 	const titles = $derived([
 		$LL.editor.presetsLabel(),
 		animations
-			? [$animationLabels.enter(), $animationLabels.loop(), $animationLabels.out()].join(' · ')
+			? [$animationLabels.enter(), $animationLabels.loop(), $animationLabels.out()].join(' ')
 			: $LL.editor.style(),
 		animations ? $animationLabels.animation() : $studioLabels.elements()
 	]);
 </script>
 
 {#if !display.compact}<header
-		class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[52px] shrink-0"
+		class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[var(--panel-header)] shrink-0"
 	>
 		{#if inspector.open === false}
 			<StyleTarget {layer} />
@@ -62,19 +65,16 @@
 				onclick={() => (hover = !hover)}
 			/>
 		{/if}
-		<button
-			type="button"
-			class="icon"
-			title={shortcutTitle(
+		<CloseButton
+			label={shortcutTitle(
 				$LL.common.close(),
 				globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_LIBRARY.keys
 			)}
 			onclick={() => (inspector.libraryOpen = false)}
-			><span class="material-icons-outlined">close</span></button
-		>
+		/>
 	</header>
 	{#if inspector.open === false}<TextScope {layer} />{/if}{/if}
-<nav class:animations class="mx-2 flex rounded-md bg-primary p-1 gap-1">
+<nav use:choiceKeys class:animations class="mx-2 flex rounded-md bg-primary p-1 gap-1">
 	{#each titles as title, i (i)}
 		<button
 			type="button"
@@ -121,13 +121,11 @@
 			>
 		{/if}
 		{#if favorites !== undefined && showSearch}
-			<button
-				type="button"
-				class="icon material-icons"
-				aria-label={$transitionLabels.favorites()}
-				aria-pressed={favorites}
-				onclick={() => (favorites = !favorites)}>{favorites ? 'star' : 'star_outline'}</button
-			>
+			<FavoriteButton
+				label={$transitionLabels.favorites()}
+				active={favorites}
+				onclick={() => (favorites = !favorites)}
+			/>
 		{/if}
 	</div>
 {:else if !display.compact && showSearch}
@@ -142,21 +140,17 @@
 			}}
 		/>
 		{#if favorites !== undefined}
-			<button
-				type="button"
-				class="icon"
-				aria-pressed={favorites}
-				title={$transitionLabels.favorites()}
+			<FavoriteButton
+				label={$transitionLabels.favorites()}
+				active={favorites}
 				onclick={() => (favorites = !favorites)}
-				><span class="material-icons">{favorites ? 'star' : 'star_outline'}</span></button
-			>
+			/>
 		{/if}
 	</div>
 {/if}
 
 <style>
-	.material-icons-outlined,
-	.material-icons {
+	.material-icons-outlined {
 		font-size: 18px;
 	}
 	button:not(:disabled) {
@@ -207,8 +201,8 @@
 		border: 1px solid var(--border-color);
 		border-radius: 5px;
 		width: 100%;
-		font-size: 12px;
+		font-size: var(--ui-label);
 		min-width: 0;
-		height: 34px;
+		height: var(--control-height);
 	}
 </style>

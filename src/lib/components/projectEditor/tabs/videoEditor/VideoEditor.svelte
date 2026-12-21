@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
+	import TimelineRow from '../../TimelineRow.svelte';
 	import {
 		timelineAssetSelection,
 		isSubtitleLayer,
@@ -27,13 +29,32 @@
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
 	import AssetsManager from './assetsManager/AssetsManager.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { PROJECT_EDITOR_PANEL_WIDTHS } from '$lib/constants/projectEditor';
 
-	const VIDEO_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.video;
+	import CollapsedPanel from '../../CollapsedPanel.svelte';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+	$effect(() => {
+		const keys = globalState.settings?.shortcuts.EDITING;
+		if (compact || !keys) return;
+		return ShortcutService.registerShortcuts([
+			{
+				key: keys.TOGGLE_STYLE_LIBRARY,
+				onKeyDown: () => {
+					inspector.libraryOpen = !inspector.libraryOpen;
+				}
+			},
+			{
+				key: keys.TOGGLE_STYLE_INSPECTOR,
+				onKeyDown: () => {
+					inspector.open = !right;
+				}
+			}
+		]);
+	});
 	const compact = $derived(display.compact);
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const project = $derived(globalState.currentProject!);
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const grid = $derived(workspaceWidths(layout, display.width));
 	const preferences = $derived(project.projectEditorState);
 	let timeline: ReturnType<typeof Timeline>;
 	let sheet = $state<'media' | 'library' | 'inspect'>();
@@ -42,22 +63,8 @@
 	let sheetOffset = $state(0);
 	let sources: ReturnType<typeof AssetsManager>;
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
-	const sizes = $derived(project.projectEditorState.timeline);
 	let height = $state(0);
-	const maxTimelineHeight = $derived(Math.max(150, height - 180));
-	const timelineHeight = $derived(
-		height ? Math.min(sizes.videoTimelineHeight, maxTimelineHeight) : sizes.videoTimelineHeight
-	);
-	const upperHeight = $derived('calc(100% - ' + timelineHeight + 'px - 1px)');
-	const split = $derived(
-		Math.min(
-			65,
-			Math.max(
-				28,
-				layout[splitKey] || (((display.width * 9) / 16 + 46) / Math.max(1, height)) * 100
-			)
-		)
-	);
+	const split = $derived(previewSplit(layout[splitKey], display.width, height));
 	const selected = $derived(inspectedMedia());
 	const selectionState = $derived(project && textSelection(project));
 	const studioLayer = $derived(
@@ -95,7 +102,7 @@
 		preferences.videoPreview.showLayers = false;
 		preferences.browseMedia = false;
 		if (editable) {
-			if (!compact) inspector.open = true;
+			if (!compact && !initial) inspector.open = true;
 			else if (untrack(() => selectedTransition)) sheet = 'inspect';
 		} else if (untrack(() => sheet) === 'inspect') sheet = undefined;
 	});
@@ -106,36 +113,6 @@
 		}
 		if (compact && sheet === 'inspect' && inspector.open === false) sheet = undefined;
 	});
-	const leftMax = $derived(
-		Math.min(VIDEO_PANEL_WIDTHS.max, Math.min(display.width * 0.35, display.width - 585))
-	);
-	const leftWidth = $derived(
-		Math.max(
-			VIDEO_PANEL_WIDTHS.min,
-			Math.min(leftMax, layout.videoEditorPanelWidth || display.defaultLeftPanelWidth)
-		)
-	);
-	const rightMax = $derived(
-		Math.min(
-			560,
-			display.width * 0.35,
-			display.width - (inspector.libraryOpen ? leftWidth : 0) - 325
-		)
-	);
-	const rightWidth = $derived(
-		Math.max(
-			250,
-			Math.min(
-				rightMax,
-				layout.inspectorWidth ||
-					(display.width <= 1080
-						? 253
-						: display.width <= 1250
-							? 285
-							: Math.min(435, display.width * 0.23))
-			)
-		)
-	);
 	const left = $derived(!compact && inspector.libraryOpen);
 	const right = $derived(!compact && inspector.open !== false);
 	const inspecting = $derived(
@@ -243,48 +220,64 @@
 	bind:clientHeight={height}
 	style:--split={split + '%'}
 >
-	{#if !compact}
-		<section class="assets" hidden={!left} style:width={leftWidth + 'px'}>
-			<div
-				class="min-h-0"
-				style:height={'calc(' + (100 - layout.libraryHeightPercent) + '% - 1px)'}
-			>
-				<ProjectAssetSection openSource={(source) => sources.show(source)} />
-			</div>
-			<DiviseurRedimensionnable
-				orientation="horizontal"
-				bind:value={layout.libraryHeightPercent}
-				reverse
-				unit="percent"
-				min={15}
-				max={75}
-				dataTestId="video-panel-height-resizer"
-			/>
-			<div class="min-h-0 flex-1 overflow-hidden" id="video-lower-panel">{@render library()}</div>
-		</section>
-		{#if left}
-			<DiviseurRedimensionnable
-				orientation="vertical"
-				bind:value={layout.videoEditorPanelWidth}
-				displayedValue={leftWidth}
-				min={VIDEO_PANEL_WIDTHS.min}
-				max={leftMax}
-				dataTestId="video-panel-resizer"
-			/>
-		{/if}
-	{/if}
 	<section class="work-area">
-		<div class="preview-area" style:height={compact ? undefined : upperHeight}>
-			<div class="viewer flex flex-col min-w-0 min-h-0 flex-1"><VideoPreview showControls /></div>
+		<div class="preview-area">
+			{#if !compact}
+				<section class="assets" hidden={!left} style:width={grid.left + 'px'}>
+					<div
+						class="min-h-0"
+						style:height={'calc(' + (100 - layout.libraryHeightPercent) + '% - 1px)'}
+					>
+						<ProjectAssetSection openSource={(source) => sources.show(source)} />
+					</div>
+					<DiviseurRedimensionnable
+						orientation="horizontal"
+						bind:value={layout.libraryHeightPercent}
+						reverse
+						unit="percent"
+						min={15}
+						max={75}
+						dataTestId="video-panel-height-resizer"
+					/>
+					<div class="min-h-0 flex-1 overflow-hidden" id="video-lower-panel">
+						{@render library()}
+					</div>
+				</section>
+				{#if left}
+					<DiviseurRedimensionnable
+						orientation="vertical"
+						bind:value={layout.videoEditorPanelWidth}
+						displayedValue={grid.left}
+						min={220}
+						max={grid.leftMax}
+						dataTestId="video-panel-resizer"
+					/>
+				{:else}<CollapsedPanel
+						icon="folder"
+						label={$workspaceMedia.project()}
+						onclick={() => (inspector.libraryOpen = true)}
+					/>
+				{/if}
+			{/if}
+
+			<div class="workspace-viewer viewer flex flex-col min-w-0 min-h-0 flex-1">
+				<VideoPreview showControls />
+			</div>
 			{#if right}
 				<DiviseurRedimensionnable
 					orientation="vertical"
 					reverse
 					bind:value={layout.inspectorWidth}
-					displayedValue={rightWidth}
+					displayedValue={grid.right}
 					min={250}
-					max={rightMax}
+					max={grid.rightMax}
 					dataTestId="inspector-resizer"
+				/>
+			{:else if !compact}<CollapsedPanel
+					right
+					icon="tune"
+					label={$touchTimeline.inspector()}
+					onclick={() => (inspector.open = true)}
 				/>
 			{/if}
 			<div
@@ -293,7 +286,7 @@
 				hidden={compact ? !sheet : !right}
 				class:expanded
 				style:transform={compact && sheetOffset ? 'translateY(' + sheetOffset + 'px)' : undefined}
-				style:width={compact ? undefined : rightWidth + 'px'}
+				style:width={compact ? undefined : grid.right + 'px'}
 			>
 				{#if compact && sheet}
 					<div
@@ -353,34 +346,26 @@
 				unit="percent"
 				dataTestId="video-preview-resizer"
 			/>
-		{:else}
-			<DiviseurRedimensionnable
-				orientation="horizontal"
-				bind:value={sizes.videoTimelineHeight}
-				persist={false}
-				reverse
-				displayedValue={timelineHeight}
-				min={150}
-				max={maxTimelineHeight}
-			/>
 		{/if}
-		<Timeline
-			bind:this={timeline}
-			showTextTrack={holdingText ||
-				(preferences.showTextLibrary && (!compact || sheet === 'library'))}
-			transitionsEnabled
-			holdMedia={compact && sheet === 'media' ? holdForDrop : undefined}
-			mediaOpen={sheet === 'media'}
-			openMedia={(stock) => {
-				drawer('media');
-				if (stock) sources.show('stock');
-			}}
-			openInspector={editable ? () => drawer('inspect') : undefined}
-			openLibrary={(value) => {
-				preferences.showTextLibrary = value;
-				drawer('library');
-			}}
-		/>
+		<TimelineRow
+			><Timeline
+				bind:this={timeline}
+				showTextTrack={holdingText ||
+					(preferences.showTextLibrary && (!compact || sheet === 'library'))}
+				transitionsEnabled
+				holdMedia={compact && sheet === 'media' ? holdForDrop : undefined}
+				mediaOpen={sheet === 'media'}
+				openMedia={(stock) => {
+					drawer('media');
+					if (stock) sources.show('stock');
+				}}
+				openInspector={editable ? () => drawer('inspect') : undefined}
+				openLibrary={(value) => {
+					preferences.showTextLibrary = value;
+					drawer('library');
+				}}
+			/>
+		</TimelineRow>
 	</section>
 </div>
 {#snippet library()}
@@ -433,18 +418,8 @@
 	.work-area {
 		flex: 1;
 	}
-	.viewer {
-		background: var(--bg-primary);
-		padding: 14px 14px 0;
-		overflow: hidden;
-	}
-	.viewer :global(#video-preview-section) {
+	.video-editor:not(.compact) .preview-area {
 		flex: 1;
-		overflow: visible;
-	}
-	.viewer :global(.playback) {
-		margin: 13px -14px 0;
-		width: calc(100% + 28px);
 	}
 	/* Les anciennes WebView Android ne prennent pas en charge scrollbar-width. */
 	.compact :global(*) {

@@ -55,9 +55,10 @@
 			{#each Object.entries(providers) as [key, label]}
 				{@const catalog = library.catalogs[key as keyof typeof providers]}
 				<div>
-					<bdi>{label}</bdi> · {catalog?.items.length ?? 0} · {copy.synced()} · {catalog?.synced
-						? new Date(catalog.synced).toLocaleString($locale)
-						: '—'}
+					<bdi>{label}</bdi>
+					{catalog?.items.length ?? 0}
+					{copy.synced()}
+					{catalog?.synced ? new Date(catalog.synced).toLocaleString($locale) : '—'}
 					{#if library.failures[key]}<span class="text-red-400" role="alert"
 							>{media.error.network()}</span
 						>{/if}
@@ -78,7 +79,7 @@
 		<article class="space-y-2 rounded-xl border border-color bg-primary p-4">
 			<h4 class="font-semibold"><bdi>{names[id] ?? entry?.title ?? id}</bdi></h4>
 			{#if entry?.author}<p class="text-xs text-secondary break-words">
-					<bdi>{entry.author} · {entry.language} · {entry.source}</bdi>
+					<bdi>{entry.author} {entry.language} {entry.source}</bdi>
 				</p>{/if}
 			<div class="flex flex-wrap gap-2 justify-between items-center text-xs text-secondary">
 				<span
@@ -86,9 +87,10 @@
 						? media.state.installed()
 						: installed
 							? media.state.incompatible()
-							: media.state.missing()} · {size.format((installed?.bytes ?? 0) / 1e6)}
+							: media.state.missing()}
+					{size.format((installed?.bytes ?? 0) / 1e6)}
 					{#if entry}
-						· v{entry.version}{/if}</span
+						v{entry.version}{/if}</span
 				>
 				{#if library.progress[id] !== undefined}
 					<span>{library.progress[id]} %</span><progress
@@ -100,9 +102,8 @@
 				{:else}
 					<div class="flex flex-wrap gap-2">
 						{#if item}<button class="btn text-sm" onclick={() => change(id)}
-								>{installed?.item ? media.repair() : media.install()} · {size.format(
-									(item.size + item.fonts) / 1e6
-								)}</button
+								>{installed?.item ? media.repair() : media.install()}
+								{size.format((item.size + item.fonts) / 1e6)}</button
 							>{/if}
 						{#if installed && id !== 'qpc2'}<button
 								class="btn text-sm"

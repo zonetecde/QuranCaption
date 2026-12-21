@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { getContext as readContext } from 'svelte';
+	const view = readContext<() => number>('timeline-zoom');
+	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import ClipEnvelope from './ClipEnvelope.svelte';
@@ -43,7 +46,7 @@
 
 	let positionLeft = $derived(() => {
 		// Si le custom text est visible sur toute la vidéo, on force le début à 0.
-		return always ? 0 : timeToPixels(clip.startTime, globalState.getTimelineState.zoom);
+		return always ? 0 : timeToPixels(clip.startTime, timelineZoom);
 	});
 
 	let contextMenu: ReturnType<typeof ContextMenu> | null = $state(null);
@@ -108,10 +111,7 @@
 		drag(event, {
 			label: edge ? 'resize custom clip' : 'move custom clip',
 			move: (point) => {
-				const delta = pixelsToTime(
-					point.clientX - event.clientX,
-					globalState.getTimelineState.zoom
-				);
+				const delta = pixelsToTime(point.clientX - event.clientX, timelineZoom);
 				const target = getSnappedTimelineCustomClipTime(
 					Math.max(0, normalizeTimeMs(origin + delta)),
 					String(clip.id),
@@ -139,7 +139,7 @@
 		: 'cursor-move'} {isTimelineClipSelected(track, sourceId)
 		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
 		: ''}"
-	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
+	style="width: {clip.getWidth(timelineZoom)}px; left: {positionLeft()}px;"
 	class:joined-top={sourceId !== null && noteJoins?.top.has(sourceId)}
 	class:joined-bottom={sourceId !== null && noteJoins?.bottom.has(sourceId)}
 	data-edit-clip={sourceId ?? undefined}
@@ -150,10 +150,7 @@
 		selectTimelineClip(track, sourceId, false, true);
 		contextTime =
 			(always ? 0 : clip.startTime) +
-			pixelsToTime(
-				e.clientX - e.currentTarget.getBoundingClientRect().left,
-				globalState.getTimelineState.zoom
-			);
+			pixelsToTime(e.clientX - e.currentTarget.getBoundingClientRect().left, timelineZoom);
 		if (!menuRequested) {
 			menuRequested = true;
 			flushSync();

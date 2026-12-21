@@ -1185,7 +1185,7 @@ it('previews and commits linked streams at a shared scroll offset in separately 
 	state.zoom = 100;
 	ProjectHistoryManager.resetForCurrentProject();
 	const { container } = render(TimelineView);
-	container.style.height = '800px';
+	container.style.height = '600px';
 	const tracks = container.querySelector<HTMLElement>('#timeline')!;
 	const picture = container.querySelector<HTMLElement>('[data-pane=picture]')!;
 	const audio = container.querySelector<HTMLElement>('[data-pane=audio]')!;

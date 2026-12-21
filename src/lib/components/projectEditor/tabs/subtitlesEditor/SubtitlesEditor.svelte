@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { workspaceWidths } from '$lib/constants/projectEditor';
+	import TimelineRow from '../../TimelineRow.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { display } from '$lib/runes/display.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
@@ -17,7 +19,6 @@
 	import SubtitlesWorkspace from './SubtitlesWorkspace.svelte';
 	import { getDroppedJsonPath } from './drop';
 	import {
-		PROJECT_EDITOR_PANEL_WIDTHS,
 		PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT,
 		PROJECT_EDITOR_TIMELINE_HEIGHT
 	} from '$lib/constants/projectEditor';
@@ -40,7 +41,8 @@
 	import RecitationIntroModal from './modal/RecitationIntroModal.svelte';
 
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
-	const leftWidth = $derived(layout.subtitlesEditorLeftPanelWidth || display.defaultLeftPanelWidth);
+	const grid = $derived(workspaceWidths(layout, display.width));
+
 	const editor = $derived(globalState.getSubtitlesEditorState);
 	const welcome = $derived(!globalState.getRecitationTrack.clips.length && !editor.workflowChosen);
 	const count = $derived(pendingReview().length);
@@ -199,16 +201,20 @@
 	<WordTimings {list} />
 {:else}
 	<div class="desk flex flex-col w-full h-full min-h-0 overflow-hidden" class:compact>
-		<div class="upper flex flex-col" style:height={layout.captionsHeight + '%'}>
+		<div
+			class="upper flex flex-col"
+			class:flex-1={!compact}
+			style:height={compact ? layout.captionsHeight + '%' : undefined}
+		>
 			<div class="panels flex relative min-h-0 flex-1" class:watching={compact && preview}>
 				{#if !compact}
-					<aside style:width={leftWidth + 'px'}>{@render list()}</aside>
+					<aside style:width={grid.left + 'px'}>{@render list()}</aside>
 					<DiviseurRedimensionnable
 						orientation="vertical"
-						bind:value={layout.subtitlesEditorLeftPanelWidth}
-						displayedValue={leftWidth}
-						min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.min}
-						max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.max}
+						bind:value={layout.videoEditorPanelWidth}
+						displayedValue={grid.left}
+						min={220}
+						max={grid.leftMax}
 						dataTestId="subtitles-left-panel-resizer"
 					/>
 				{/if}
@@ -227,9 +233,10 @@
 				{#if !compact}
 					<DiviseurRedimensionnable
 						orientation="vertical"
-						bind:value={layout.subtitlesEditorRightPanelWidth}
-						min={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.min}
-						max={PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.max}
+						bind:value={layout.inspectorWidth}
+						displayedValue={grid.right}
+						min={250}
+						max={grid.rightMax}
 						reverse
 						dataTestId="subtitles-right-panel-resizer"
 					/>
@@ -237,7 +244,7 @@
 				<aside
 					class="right"
 					class:resting={!preview && !fullscreen}
-					style:width={layout.subtitlesEditorRightPanelWidth + 'px'}
+					style:width={grid.right + 'px'}
 				>
 					<div
 						class="subtitles-preview"
@@ -261,15 +268,17 @@
 			</div>
 			{#if showTransport}<Transport {compact} bind:preview />{/if}
 		</div>
-		<DiviseurRedimensionnable
-			orientation="horizontal"
-			bind:value={layout.captionsHeight}
-			min={35}
-			max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
-			unit="percent"
-			dataTestId="subtitles-words-resizer"
-		/>
-		<Timeline subtitleActions={compact ? mobileActions : undefined} />
+		{#if compact}
+			<DiviseurRedimensionnable
+				orientation="horizontal"
+				bind:value={layout.captionsHeight}
+				min={35}
+				max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
+				unit="percent"
+				dataTestId="subtitles-words-resizer"
+			/>
+			<Timeline subtitleActions={mobileActions} />{:else}<TimelineRow><Timeline /></TimelineRow
+			>{/if}
 	</div>
 	{#if compact && panel}
 		<div class="modal-wrapper">
@@ -330,6 +339,10 @@
 
 <style>
 	.upper {
+		flex: 1;
+		min-height: 0;
+	}
+	.compact .upper {
 		flex: none;
 	}
 	aside,
@@ -340,7 +353,6 @@
 		min-height: 0;
 	}
 	aside {
-		max-width: 29%;
 		flex: none;
 	}
 	.subtitles-preview {

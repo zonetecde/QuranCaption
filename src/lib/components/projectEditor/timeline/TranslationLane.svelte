@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { getContext as readContext } from 'svelte';
+	const view = readContext<() => number>('timeline-zoom');
+	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
 	import {
 		textSelection,
 		selectedTextClipIds,
@@ -43,7 +46,7 @@
 		selected: boolean;
 		open: (id: number) => void;
 	} = $props();
-	const zoom = $derived(globalState.getTimelineState.zoom);
+	const zoom = $derived(timelineZoom);
 	const catalog = $derived(globalState.currentProject!.content.projectTranslation);
 	type Source = TranslationSource<SpeechTranslation | Translation>;
 	const indices = $derived(new Map(visible.map(({ clip, clipIndex }) => [clip.id, clipIndex])));

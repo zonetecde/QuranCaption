@@ -4,7 +4,7 @@ import { translationCatalog } from '$lib/services/translations/translationCatalo
 import { page } from '@vitest/browser/context';
 import TranslationsEditor from '$lib/components/projectEditor/tabs/translationsEditor/TranslationsEditor.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import '../../../../../../../src/app.css';
 import { Project } from '$lib/classes/project/Project';
@@ -53,10 +53,15 @@ vi.mock('@tauri-apps/api/core', async (original) => ({
 	})
 }));
 
+const originalSettings = globalState.settings;
+beforeEach(() => {
+	globalState.settings = new Settings();
+});
 const originalTranslations = translationCatalog.availableTranslations;
 
 afterEach(() => {
 	cleanup();
+	globalState.settings = originalSettings;
 	globalState.currentProject = null;
 	translationCatalog.availableTranslations = originalTranslations;
 	ProjectHistoryManager.resetForCurrentProject();
@@ -271,10 +276,14 @@ test('keeps selection and restores the list on mobile', async () => {
 	rail[0].click();
 	await expect.poll(() => root.querySelectorAll('.pick').length).toBeGreaterThan(2);
 	const choices = root.querySelectorAll<HTMLButtonElement>('.pick');
+	const rows = root.querySelector<HTMLElement>('.rows')!;
+	const before = rows.getBoundingClientRect();
 	choices[0].click();
 	choices[2].click();
 	await expect.poll(() => root.querySelector('.verse')?.querySelectorAll('p').length).toBe(2);
 	expect(invoke).toHaveBeenCalledWith('resource_preview', { id: 'fr-2' });
+	expect(rows.getBoundingClientRect().width).toBe(before.width);
+	expect(rows.getBoundingClientRect().x).toBe(before.x);
 	expect(invoke).not.toHaveBeenCalledWith('resource_install', expect.anything());
 	const checkbox = root.querySelector<HTMLInputElement>('.note-option input')!;
 	expect(checkbox.checked).toBe(false);
@@ -298,6 +307,7 @@ test('keeps selection and restores the list on mobile', async () => {
 	await expect.poll(() => root.querySelector('.catalog')?.hasAttribute('hidden')).toBe(true);
 	root.querySelector<HTMLButtonElement>('header button')!.click();
 	await expect.poll(() => root.querySelector('.pick')?.getAttribute('aria-pressed')).toBe('true');
+	await expect.poll(() => document.activeElement).toBe(root.querySelector('.eye'));
 	lang.mockRestore();
 	const picks = root.querySelectorAll<HTMLButtonElement>('.pick');
 	picks[1].click();

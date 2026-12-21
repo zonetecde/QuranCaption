@@ -1,5 +1,6 @@
 export default {
 	desk: {
+		fitAll: 'Tout cadrer',
 		noRecitation:
 			'Aucune récitation dans la plage retenue. Modifiez la sélection ou les exclusions.',
 		collision: 'Ce fichier existe déjà',

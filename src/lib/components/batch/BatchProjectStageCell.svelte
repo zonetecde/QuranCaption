@@ -5,7 +5,7 @@
 		BatchSegmentationActivity,
 		BatchSegmentationLiveStatus
 	} from '$lib/services/batch/BatchSegmentationService';
-	import BatchProgressBar from './BatchProgressBar.svelte';
+	import Progress from '../shared/Progress.svelte';
 	import {
 		batchMessage,
 		getBatchMediaActivityLabel,
@@ -43,7 +43,7 @@
 			</div>
 			{#if translationState.status === 'adding' || translationState.status === 'fetching'}
 				<div class="mt-2">
-					<BatchProgressBar progress={translationState.progress} />
+					<Progress progress={translationState.progress} />
 				</div>
 			{/if}
 			{#if translationState.review.total > 0}
@@ -79,7 +79,7 @@
 		</div>
 		{#if project.segmentation.status === 'processing'}
 			<div class="mt-2">
-				<BatchProgressBar
+				<Progress
 					progress={project.segmentation.progress}
 					indeterminate={segmentationLive?.indeterminate}
 				/>
@@ -103,10 +103,10 @@
 				{batchMessage('segmentationIssues', {
 					count: project.segmentation.review.pending
 				})}
-				· {batchMessage('segmentationCoverageCount', {
+				{batchMessage('segmentationCoverageCount', {
 					count: project.segmentation.review.coverage
 				})}
-				· {batchMessage('segmentationLowConfidenceCount', {
+				{batchMessage('segmentationLowConfidenceCount', {
 					count: project.segmentation.review.lowConfidence
 				})}
 			</p>
@@ -122,7 +122,7 @@
 			<span>{project.media.progress}%</span>
 		</div>
 		<div class="mt-2">
-			<BatchProgressBar progress={project.media.progress} />
+			<Progress progress={project.media.progress} />
 		</div>
 		{#if project.media.mode}
 			<p class="mt-2 text-xs text-[var(--text-thirdly)]">

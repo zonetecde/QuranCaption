@@ -6,7 +6,27 @@ import {
 } from '$lib/editor/timeline/timelineGeometry';
 import { suppressTimelineClick } from './timelineDrag';
 
-type View = { zoom: number; scrollX: number };
+type View = { zoom: number; scrollX: number; minimum?: number; onZoom?: () => void };
+type Memory = {
+	previewCursor?: number;
+	origin?: number;
+	zoom?: number;
+	vertical: Record<string, number>;
+};
+const views = new WeakMap<object, { edit: Memory; export: Memory }>();
+/**
+ * @param {object} project Instance ouverte du projet.
+ * @param {boolean} exporting Vue en lecture seule.
+ * @returns {Memory} Cadrage de session de la vue active.
+ */
+export function timelineMemory(project: object, exporting: boolean): Memory {
+	let pair = views.get(project);
+	if (!pair) {
+		pair = { edit: { vertical: {} }, export: { vertical: {} } };
+		views.set(project, pair);
+	}
+	return exporting ? pair.export : pair.edit;
+}
 
 /**
  * Garde l'instant visé sous le point de contact après mise à jour des dimensions Svelte.
@@ -24,11 +44,12 @@ export async function zoomAt(
 	anchor: number,
 	offset: number
 ): Promise<void> {
-	view.zoom = clampTimelineZoom(zoom);
+	view.zoom = clampTimelineZoom(zoom, view.minimum);
 	await tick();
 	if (!tracks.isConnected) return;
 	tracks.scrollLeft = timeToPixels(anchor, view.zoom) - offset;
 	view.scrollX = tracks.scrollLeft;
+	view.onZoom?.();
 }
 
 /**

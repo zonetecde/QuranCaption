@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
@@ -119,17 +121,11 @@
 					>
 				{/if}
 			</button>
-			<button
-				type="button"
-				class="row-action"
-				class:favorited={settings.favorites.includes(item.id)}
-				aria-label={$labels.favorite()}
-				aria-pressed={settings.favorites.includes(item.id)}
+			<FavoriteButton
+				label={$labels.favorite()}
+				active={settings.favorites.includes(item.id)}
 				onclick={() => toggleTransitionFavorite(item)}
-				><span class="material-icons-outlined text-sm" aria-hidden="true"
-					>{settings.favorites.includes(item.id) ? 'star' : 'star_border'}</span
-				></button
-			>
+			/>
 			<button
 				type="button"
 				class="row-action"
@@ -144,7 +140,7 @@
 
 <div class="library">
 	<header>
-		<div class="modes">
+		<div class="modes" use:choiceKeys>
 			<button
 				type="button"
 				aria-pressed={!texts}
@@ -174,17 +170,11 @@
 						transitionUi.hover = undefined;
 					}}
 				/>
-				<button
-					type="button"
-					class="row-action"
-					class:favorited={favoritesOnly}
-					aria-label={$labels.favorites()}
-					title={$labels.favorites()}
-					aria-pressed={favoritesOnly}
+				<FavoriteButton
+					label={$labels.favorites()}
+					active={favoritesOnly}
 					onclick={() => (favoritesOnly = !favoritesOnly)}
-				>
-					<span class="material-icons-outlined text-base" aria-hidden="true">star</span>
-				</button>
+				/>
 			</div>
 		{/if}
 		<input
@@ -312,8 +302,8 @@
 		grid-column: 1 / -1;
 		width: 100%;
 		min-width: 0;
-		height: 1.8rem;
-		font-size: 0.8rem;
+		height: var(--control-height);
+		font-size: var(--ui-label);
 	}
 	.list {
 		flex: 1;
@@ -375,11 +365,10 @@
 		color: var(--text-secondary);
 		cursor: pointer;
 	}
-	.row-action:hover,
-	.favorited {
-		color: var(--accent-primary);
+	.row-action:hover {
+		background: var(--bg-accent);
+		color: var(--text-primary);
 	}
-
 	.demo {
 		display: grid;
 		place-items: center;
@@ -429,9 +418,6 @@
 		background: none;
 		box-shadow: none;
 		color: #b9d1eb;
-	}
-	.favorited {
-		color: #ffcb6b;
 	}
 	@container (width<265px) {
 		.modes button {

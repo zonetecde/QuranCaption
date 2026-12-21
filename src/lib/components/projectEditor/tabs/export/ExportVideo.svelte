@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { videoEncoding } from '$lib/services/export/videoEncoding';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
@@ -257,7 +258,6 @@
 		const includeAll = globalState.getExportState.includeAllMeaningVerses;
 		isGeneratingMeaningRanges = true;
 
-		opts.selectedMeaningRangeIds = [];
 		meaningSkippedRangeCount = 0;
 		meaningMissingVerseCount = 0;
 
@@ -336,6 +336,7 @@
 			}
 			assertSourceUnchanged();
 			history.track('generate meaning export ranges', () => {
+				sourceProject.projectEditorState.export.selectedMeaningRangeIds = [];
 				sourceProject.projectEditorState.export.meaningAdjustments = {};
 				sourceProject.projectEditorState.export.meaningRanges = validation.ranges;
 				sourceProject.projectEditorState.export.meaningSource = meaningSource(sourceProject);
@@ -775,7 +776,7 @@
 		>
 	</h2>
 	<section>
-		<div class="seg">
+		<div class="seg" use:choiceKeys>
 			{#each !exportVerses.length ? ['time', 'meaning'] : ['verse', 'time', 'meaning'] as mode}<button
 					aria-pressed={opts.exportRangeMode === mode}
 					onclick={() => setExportRangeMode(mode as ExportRangeMode)}
@@ -970,6 +971,7 @@
 					><Icon name="AudioLines" />{$LL.export.exportOnlyRecitation()}</strong
 				><input
 					type="checkbox"
+					role="switch"
 					checked={opts.exportOnlyRecitation}
 					onchange={(event) => setExportOnlyRecitation(event.currentTarget.checked)}
 				/></label
@@ -995,6 +997,7 @@
 		<label class="pair"
 			><strong class="flex items-center gap-2"><Icon name="Image" />{d.card()}</strong><input
 				type="checkbox"
+				role="switch"
 				aria-label={$LL.export.addQuranCaptionPromotion()}
 				disabled={opts.exportWithoutBackground}
 				checked={promo}
@@ -1051,12 +1054,12 @@
 			>{d.resolution()}<select bind:value={opts.outputSize}
 				><option value={0}>{d.projectResolution()}</option
 				>{#each [360, 480, 720, 1080, 1440, 2160] as size}<option value={size}
-						>{size}p{size === 1080 ? ' · Full HD' : size === 2160 ? ' · 4K' : ''}</option
+						>{size}p{size === 1080 ? ' Full HD' : size === 2160 ? ' 4K' : ''}</option
 					>{/each}</select
 			></label
 		>
 		<div class="pair">
-			<small>{dim.width} × {dim.height} px</small><small>{ratio} · {d.ratio()}</small>
+			<small>{dim.width} × {dim.height} px</small><small>{ratio} {d.ratio()}</small>
 		</div>
 		<label class="pair"
 			>{d.fps()}<input type="number" min="1" max="120" step="any" bind:value={opts.fps} /></label
@@ -1069,6 +1072,7 @@
 			<label class="pair"
 				>{$LL.export.exportWithoutBackground()}<input
 					type="checkbox"
+					role="switch"
 					bind:checked={opts.exportWithoutBackground}
 				/></label
 			>
@@ -1088,8 +1092,8 @@
 					>{$LL.export.videoCodec()}<select
 						bind:value={pref.videoCodec}
 						onchange={() => void Settings.save()}
-						><option value="h264">H.264 / AVC · MP4</option><option value="h265"
-							>H.265 / HEVC · MP4</option
+						><option value="h264">H.264 / AVC MP4</option><option value="h265"
+							>H.265 / HEVC MP4</option
 						></select
 					></label
 				>{#if invalid === 'format'}<small role="alert" class="danger-color"
@@ -1152,6 +1156,7 @@
 					<label class="pair"
 						>{randomBackgroundCopy.addRandomBackground()}<input
 							type="checkbox"
+							role="switch"
 							checked={opts.addRandomBackground}
 							onchange={(ev) =>
 								setAddRandomBackground(ev.currentTarget).catch((err) => toast.error(String(err)))}
@@ -1167,16 +1172,17 @@
 				</details>{/if}
 		</details>
 		<small
-			>{extension.toUpperCase()} · {codec} · {extension === 'mp4' && opts.encoder === 'auto'
-				? 'Auto'
-				: d.software()}</small
+			>{extension.toUpperCase()}
+			{codec}
+			{extension === 'mp4' && opts.encoder === 'auto' ? 'Auto' : d.software()}</small
 		>
 	</section>
 	<section>
 		<strong>{d.summary()}</strong>
-		<div class="pair"><small>{$LL.export.videoExportOption()}</small>{codec} · {opts.fps} fps</div>
+		<div class="pair"><small>{$LL.export.videoExportOption()}</small>{codec} {opts.fps} fps</div>
 		<div class="pair">
-			<small>Audio</small>{extension === 'webm' ? 'Opus' : 'AAC'} · {opts.audioKbps} kbps
+			<small>Audio</small>{extension === 'webm' ? 'Opus' : 'AAC'}
+			{opts.audioKbps} kbps
 		</div>
 		<div class="pair"><small>{d.files()}</small>{groups.length} × {extension.toUpperCase()}</div>
 	</section>
@@ -1191,43 +1197,53 @@
 		</p>{/if}
 	{#if hasExportReviewIssues}
 		<div class="warning" role="alert">
-			{#if exportReviewCounts.firstSubtitle >= 0}
-				<div class="pair">
-					<div>
-						{#if exportReviewCounts.lowConfidence}<div>
-								{reviewCopy.exportLowConfidenceReviewWarning({
-									count: exportReviewCounts.lowConfidence
-								})}
-							</div>{/if}
-						{#if exportReviewCounts.missingWords}<div>
-								{reviewCopy.exportMissingWordsReviewWarning({
-									count: exportReviewCounts.missingWords
-								})}
-							</div>{/if}
+			<details open>
+				<summary
+					>{$LL.common.review()}
+					<bdi
+						>{exportReviewCounts.lowConfidence +
+							exportReviewCounts.missingWords +
+							exportReviewCounts.translations}</bdi
+					></summary
+				>
+				{#if exportReviewCounts.firstSubtitle >= 0}
+					<div class="pair">
+						<div>
+							{#if exportReviewCounts.lowConfidence}<div>
+									{reviewCopy.exportLowConfidenceReviewWarning({
+										count: exportReviewCounts.lowConfidence
+									})}
+								</div>{/if}
+							{#if exportReviewCounts.missingWords}<div>
+									{reviewCopy.exportMissingWordsReviewWarning({
+										count: exportReviewCounts.missingWords
+									})}
+								</div>{/if}
+						</div>
+						<button
+							onclick={() => {
+								globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstSubtitle;
+								project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+							}}>{$LL.common.review()} →</button
+						>
 					</div>
-					<button
-						onclick={() => {
-							globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstSubtitle;
-							project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
-						}}>{$LL.common.review()} →</button
-					>
-				</div>
-			{/if}
-			{#if exportReviewCounts.translations}
-				<div class="pair">
-					<span
-						>{reviewCopy.exportTranslationReviewWarning({
-							count: exportReviewCounts.translations
-						})}</span
-					>
-					<button
-						onclick={() => {
-							globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstTranslation;
-							project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
-						}}>{$LL.common.review()} →</button
-					>
-				</div>
-			{/if}
+				{/if}
+				{#if exportReviewCounts.translations}
+					<div class="pair">
+						<span
+							>{reviewCopy.exportTranslationReviewWarning({
+								count: exportReviewCounts.translations
+							})}</span
+						>
+						<button
+							onclick={() => {
+								globalState.getTimelineState.movePreviewTo = exportReviewCounts.firstTranslation;
+								project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
+							}}>{$LL.common.review()} →</button
+						>
+					</div>
+				{/if}
+			</details>
 			<label class="flex cursor-pointer items-center gap-2 py-1 text-start">
 				<input type="checkbox" class="h-4 w-4 shrink-0" bind:checked={exportReviewAcknowledged} />
 				{reviewCopy.exportReviewAcknowledgement()}
@@ -1238,6 +1254,7 @@
 		<div class="pair"><small>{d.duration()}</small><bdi>{clock(total)}</bdi></div>
 		<button
 			class="primary"
+			aria-busy={busy}
 			disabled={!valid || busy || (hasExportReviewIssues && !exportReviewAcknowledged)}
 			onclick={async () => {
 				busy = true;
@@ -1289,7 +1306,7 @@
 		font-size: 12.5px;
 	}
 	.warning .pair {
-		color: #ffbe60;
+		color: var(--text-primary);
 	}
 	.warning button {
 		padding-inline: 5px;

@@ -1,5 +1,6 @@
 export default {
 	desk: {
+		fitAll: 'Fit all',
 		noRecitation: 'No recitation remains. Change the selection or the excluded ranges.',
 		collision: 'File already exists',
 		replaceFile: 'Replace',

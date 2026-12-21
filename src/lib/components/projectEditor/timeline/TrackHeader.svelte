@@ -26,6 +26,7 @@
 	import toast from 'svelte-5-french-toast';
 
 	let {
+		readOnly = false,
 		lane,
 		resizable,
 		lanes,
@@ -34,6 +35,7 @@
 		compact,
 		provisional
 	}: {
+		readOnly?: boolean;
 		lane: Lane;
 		resizable: boolean;
 		lanes: Lane[];
@@ -216,7 +218,7 @@
 	let header: HTMLElement;
 	const keys = $derived(globalState.settings?.shortcuts.MONTAGE);
 	$effect(() => {
-		if (!desktopShortcuts || !keys) return;
+		if (readOnly || !desktopShortcuts || !keys) return;
 		const trackFocus = {
 			enabled: (event: KeyboardEvent) =>
 				selected ||
@@ -288,95 +290,98 @@
 			<strong class="block truncate" dir="auto">{laneName(lane)}</strong>
 		</div>
 	</button>
-	{#if !compact || flags.locked || inherited}
+	{#if !readOnly}
+		{#if !compact || flags.locked || inherited}
+			<button
+				class="material-icons-outlined"
+				class:on={!!flags.locked || !!inherited}
+				class:inherited={!!inherited}
+				aria-label={lock}
+				title={lock}
+				onclick={toggleLock}>{flags.locked || inherited ? 'lock' : 'lock_open'}</button
+			>
+		{/if}
+		{#if !compact || flags.hidden}
+			<button
+				class="material-icons-outlined"
+				class:on={flags.hidden}
+				title={shortcutTitle(visibility, keys?.HIDE_TRACK.keys)}
+				onclick={() => change({ hidden: !flags.hidden })}>{icon}</button
+			>
+		{/if}
 		<button
 			class="material-icons-outlined"
-			class:on={!!flags.locked || !!inherited}
-			class:inherited={!!inherited}
-			aria-label={lock}
-			title={lock}
-			onclick={toggleLock}>{flags.locked || inherited ? 'lock' : 'lock_open'}</button
+			aria-label={$labels.tracks()}
+			title={$labels.tracks()}
+			aria-haspopup="menu"
+			onclick={open}>more_horiz</button
 		>
-	{/if}
-	{#if !compact || flags.hidden}
-		<button
-			class="material-icons-outlined"
-			class:on={flags.hidden}
-			title={shortcutTitle(visibility, keys?.HIDE_TRACK.keys)}
-			onclick={() => change({ hidden: !flags.hidden })}>{icon}</button
-		>
-	{/if}
-	<button
-		class="material-icons-outlined"
-		aria-label={$labels.tracks()}
-		title={$labels.tracks()}
-		aria-haspopup="menu"
-		onclick={open}>more_horiz</button
-	>
-	{#if resizable}
-		<button
-			class="size touch-none"
-			aria-label={fold}
-			onpointerdown={resize}
-			ondblclick={() => change({ height: 0, collapsed: false })}
-		></button>
+		{#if resizable}
+			<button
+				class="size touch-none"
+				aria-label={fold}
+				onpointerdown={resize}
+				ondblclick={() => change({ height: 0, collapsed: false })}
+			></button>
+		{/if}
 	{/if}
 </div>
-<ContextMenu bind:this={menu}>
-	<Item shortcut={keys?.HIDE_TRACK.keys} onclick={() => change({ hidden: !flags.hidden })}
-		><div class="btn-icon">
-			<span class="material-icons-outlined">{icon}</span>{visibility}
-		</div></Item
-	>
-	<Item onclick={toggleLock}><div class="btn-icon">{lock}</div></Item>
-	<Item onclick={() => change({ collapsed: !flags.collapsed })}
-		><div class="btn-icon">{fold}</div></Item
-	>
-	<Item shortcut={keys?.RENAME_TRACK.keys} onclick={rename}
-		><div class="btn-icon">{$labels.rename()}</div></Item
-	>
-	{#if audio || video}
-		<Item onclick={choose}
-			><div class="btn-icon">{primary ? '✓ ' : ''}{$labels.analysis()}</div></Item
-		>
-	{/if}
-	{#if audio}
-		<Item
-			onclick={() =>
-				(globalState.settings!.persistentUiState.showWaveforms =
-					!globalState.settings!.persistentUiState.showWaveforms)}
+{#if !readOnly}<ContextMenu bind:this={menu}>
+		<Item shortcut={keys?.HIDE_TRACK.keys} onclick={() => change({ hidden: !flags.hidden })}
 			><div class="btn-icon">
-				{globalState.settings!.persistentUiState.showWaveforms
-					? '✓ '
-					: ''}{$LL.editor.showWaveforms()}
+				<span class="material-icons-outlined">{icon}</span>{visibility}
 			</div></Item
 		>
-	{:else if video}
-		<Item
-			onclick={() => (globalState.uiState.showVideoPreview = !globalState.uiState.showVideoPreview)}
-			><div class="btn-icon">
-				{globalState.uiState.showVideoPreview ? '✓ ' : ''}{$LL.editor.showVideoPreview()}
-			</div></Item
+		<Item onclick={toggleLock}><div class="btn-icon">{lock}</div></Item>
+		<Item onclick={() => change({ collapsed: !flags.collapsed })}
+			><div class="btn-icon">{fold}</div></Item
 		>
-	{:else if track.freeSubtitle && !flags.locked}
-		<Item onclick={() => addFreeText(project, track, globalState.getTimelineState.cursorPosition)}
-			><div class="btn-icon">+ {$LL.editor.customText()}</div></Item
+		<Item shortcut={keys?.RENAME_TRACK.keys} onclick={rename}
+			><div class="btn-icon">{$labels.rename()}</div></Item
 		>
-	{/if}
-	{#if !flags.locked}
-		{#if index > 0 && !group[index - 1].flags.locked}<Item
-				shortcut={keys?.TRACK_UP.keys}
-				onclick={() => move(-1)}><div class="btn-icon">{$LL.editor.moveTrackUp()}</div></Item
-			>{/if}
-		{#if index < group.length - 1 && !group[index + 1].flags.locked}<Item
-				shortcut={keys?.TRACK_DOWN.keys}
-				onclick={() => move(1)}><div class="btn-icon">{$LL.editor.moveTrackDown()}</div></Item
-			>{/if}
-		{#if removable}<Item shortcut={keys?.REMOVE_TRACK.keys} onclick={remove}
-				><div class="btn-icon">{$labels.deleteTrack()}</div></Item
-			>{/if}
-	{/if}
-</ContextMenu>
+		{#if audio || video}
+			<Item onclick={choose}
+				><div class="btn-icon">{primary ? '✓ ' : ''}{$labels.analysis()}</div></Item
+			>
+		{/if}
+		{#if audio}
+			<Item
+				onclick={() =>
+					(globalState.settings!.persistentUiState.showWaveforms =
+						!globalState.settings!.persistentUiState.showWaveforms)}
+				><div class="btn-icon">
+					{globalState.settings!.persistentUiState.showWaveforms
+						? '✓ '
+						: ''}{$LL.editor.showWaveforms()}
+				</div></Item
+			>
+		{:else if video}
+			<Item
+				onclick={() =>
+					(globalState.uiState.showVideoPreview = !globalState.uiState.showVideoPreview)}
+				><div class="btn-icon">
+					{globalState.uiState.showVideoPreview ? '✓ ' : ''}{$LL.editor.showVideoPreview()}
+				</div></Item
+			>
+		{:else if track.freeSubtitle && !flags.locked}
+			<Item onclick={() => addFreeText(project, track, globalState.getTimelineState.cursorPosition)}
+				><div class="btn-icon">+ {$LL.editor.customText()}</div></Item
+			>
+		{/if}
+		{#if !flags.locked}
+			{#if index > 0 && !group[index - 1].flags.locked}<Item
+					shortcut={keys?.TRACK_UP.keys}
+					onclick={() => move(-1)}><div class="btn-icon">{$LL.editor.moveTrackUp()}</div></Item
+				>{/if}
+			{#if index < group.length - 1 && !group[index + 1].flags.locked}<Item
+					shortcut={keys?.TRACK_DOWN.keys}
+					onclick={() => move(1)}><div class="btn-icon">{$LL.editor.moveTrackDown()}</div></Item
+				>{/if}
+			{#if removable}<Item shortcut={keys?.REMOVE_TRACK.keys} onclick={remove}
+					><div class="btn-icon">{$labels.deleteTrack()}</div></Item
+				>{/if}
+		{/if}
+	</ContextMenu>{/if}
 
 <style>
 	.track-left-part {

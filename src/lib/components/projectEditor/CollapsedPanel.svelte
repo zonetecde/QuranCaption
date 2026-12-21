@@ -24,16 +24,17 @@
 		flex-direction: column;
 		align-items: center;
 		width: 32px;
+		flex: none;
 		padding-top: 10px;
 		gap: 8px;
 		color: var(--text-secondary);
 		background: var(--bg-secondary);
 		font-size: 12px;
-		border-right: 1px solid var(--border-color);
+		border-inline-end: 1px solid var(--border-color);
 	}
 	.rail.right {
-		border-right: 0;
-		border-left: 1px solid var(--border-color);
+		border-inline-end: 0;
+		border-inline-start: 1px solid var(--border-color);
 	}
 	.rail:hover {
 		color: var(--accent-primary);

@@ -158,6 +158,7 @@ export default class Settings extends SerializableBase {
 		homeSortAscending: false,
 		homeExplorerSelection: DEFAULT_HOME_EXPLORER_SELECTION as ExplorerSelection,
 		homeExplorerVisible: true,
+		homeExplorerWidth: 0,
 		homeResumeId: null as number | null,
 		homeResumeCollapsed: false,
 		showWaveforms: true,

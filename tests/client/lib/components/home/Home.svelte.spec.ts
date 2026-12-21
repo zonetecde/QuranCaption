@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { page } from '@vitest/browser/context';
 import toast from 'svelte-5-french-toast';
 import '../../../../../src/app.css';
@@ -36,6 +37,41 @@ test('shows local projects while updates and batches are still pending after a r
 	globalState.userProjectsDetails = [project];
 	await expect.element(getByText('Local project', { exact: true })).toBeVisible();
 	expect(container.querySelector('.skeleton-block')).toBeNull();
+});
+
+test('resizes the desktop explorer and restores its width from the collapsed rail', async () => {
+	await page.viewport(1440, 900);
+	globalState.settings = new Settings();
+	globalState.userProjectsDetails = [new ProjectDetail('Visible', 'Person')];
+	vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+	vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
+	vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
+	const { container } = render(Home);
+	const sidebar = container.querySelector('nav')!;
+	const divider = container.querySelector('[role=separator]')!;
+	const width = sidebar.clientWidth + 40;
+	divider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200 }));
+	document.dispatchEvent(new PointerEvent('pointermove', { clientX: 240 }));
+	document.dispatchEvent(new PointerEvent('pointerup'));
+	await expect.poll(() => sidebar.clientWidth).toBe(width);
+	expect(globalState.settings.persistentUiState.homeExplorerWidth).toBe(width);
+	const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+	sidebar.dispatchEvent(event);
+	await tick();
+	expect(event.defaultPrevented).toBe(true);
+	document.querySelector<HTMLButtonElement>('.context-menu [role=menuitem]')!.click();
+	await tick();
+	const rail = container.querySelector<HTMLButtonElement>('button.rail')!;
+	expect(rail.clientWidth).toBeLessThanOrEqual(32);
+	expect(container.querySelector('[role=separator]')).toBeNull();
+	expect(globalState.settings.persistentUiState.homeExplorerVisible).toBe(false);
+	rail.click();
+	await expect.poll(() => container.querySelector('nav')?.clientWidth).toBe(width);
+	await page.viewport(390, 844);
+	await expect.poll(() => container.querySelector('nav.compact')).toBeTruthy();
+	expect(container.querySelector('[role=separator], button.rail')).toBeNull();
+	await page.viewport(1440, 900);
+	await expect.poll(() => container.querySelector('nav')?.clientWidth).toBe(width);
 });
 
 test.each([0, 1])('offers three actions on first launch and preselects mode %i', async (index) => {

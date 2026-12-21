@@ -823,6 +823,9 @@ button[aria-busy='true'] {
 	color: var(--text-primary);
 	font-size: 0.8125rem;
 	line-height: 1.3;
+}
+
+.context-menu[role='menu']:focus-visible {
 	outline: none;
 }
 

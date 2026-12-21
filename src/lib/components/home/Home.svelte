@@ -21,6 +21,9 @@
 
 	import ModalManager from '../modals/ModalManager';
 	import Icon from '../shared/Icon.svelte';
+	import CollapsedPanel from '../projectEditor/CollapsedPanel.svelte';
+	import ResizableDivider from '../projectEditor/ResizableDivider.svelte';
+	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import ContextMenu from '../shared/ContextMenu.svelte';
 	import Item from '../shared/MenuItem.svelte';
 	import Welcome from './Welcome.svelte';
@@ -84,6 +87,12 @@
 		}[currentSortProperty]
 	);
 	const prefs = $derived(globalState.settings?.persistentUiState);
+	const explorerMax = $derived(Math.min(480, Math.round(display.width * 0.36)));
+	const explorerWidth = $derived(
+		prefs?.homeExplorerWidth
+			? Math.max(220, Math.min(explorerMax, prefs.homeExplorerWidth))
+			: Math.max(225, Math.min(280, Math.round(display.width * 0.174)))
+	);
 	const list = $derived(prefs?.projectCardView === 'list');
 	const projects = $derived(filterStandaloneProjects(globalState.userProjectsDetails));
 	const batches = $derived(globalState.userBatchDetails);
@@ -464,7 +473,7 @@
 {#if loading && empty}
 	<div class="library flex h-full overflow-hidden motion-safe:animate-pulse" aria-busy="true">
 		{#if !compact && isExplorerVisible}
-			<div class="w-[clamp(225px,17.4vw,280px)] shrink-0 border-e border-color px-[13px]">
+			<div class="shrink-0 border-e border-color px-[13px]" style:width={explorerWidth + 'px'}>
 				<div class="grid gap-[3px] py-[22px] border-b border-color">
 					{#each Array(3) as _, i (i)}
 						<div class="h-[39px] rounded-lg bg-current/10"></div>
@@ -532,17 +541,33 @@
 			newBatch={newBatchButtonClick}
 		/>
 	{/snippet}
-	<div class="library flex h-full">
-		{#if !compact && isExplorerVisible}{@render sidebar()}{/if}
+	<div class="library flex h-full" style:--explorer-width={explorerWidth + 'px'}>
+		{#if !compact}
+			{#if isExplorerVisible}
+				{@render sidebar()}
+				{#if prefs}
+					<ResizableDivider
+						orientation="vertical"
+						bind:value={prefs.homeExplorerWidth}
+						displayedValue={explorerWidth}
+						min={220}
+						max={explorerMax}
+					/>
+				{/if}
+			{:else}
+				<CollapsedPanel
+					icon="folder"
+					label={$workspaceMedia.left()}
+					title={$LL.home.expand()}
+					onclick={() => (isExplorerVisible = true)}
+				/>
+			{/if}
+		{/if}
 		<div
 			class="content flex min-w-0 flex-1 flex-col overflow-y-auto *:shrink-0"
 			bind:this={content}
 		>
 			<div class="heading flex items-center">
-				{#if !compact && !isExplorerVisible}<button
-						title={$LL.home.expand()}
-						onclick={() => (isExplorerVisible = true)}><Icon name="PanelLeft" /></button
-					>{/if}
 				<h1 {title}>{title}</h1>
 				<span class="count">{count}</span>
 				<div class="flex items-center ms-auto gap-2 shrink-0">

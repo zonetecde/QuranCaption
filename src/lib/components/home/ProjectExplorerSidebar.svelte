@@ -2,6 +2,9 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { modalSheet } from '../shared/modalSheet.svelte';
+	import ContextMenu from '../shared/ContextMenu.svelte';
+	import Item from '../shared/MenuItem.svelte';
+	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import Icon from '../shared/Icon.svelte';
 	import ClickableLink from './ClickableLink.svelte';
 	import portraits from './portraits.json';
@@ -28,6 +31,7 @@
 	// L'identifiant de l'explorateur sépare les homonymes des deux catalogues.
 	const photos: Record<string, { x: number; y: number; way2quran?: string }> = portraits.people;
 	let photosAvailable = $state(true);
+	let menu = $state<ReturnType<typeof ContextMenu>>();
 	let open = $state(false);
 	let query = $state('');
 	let searching = $state(false);
@@ -152,7 +156,7 @@
 		{/if}
 	{/each}
 {/snippet}
-<nav class:compact>
+<nav class:compact oncontextmenu={(event) => menu?.show(event)}>
 	<div class="links">
 		{#each items as item (item.kind)}
 			{#if compact && item.kind === 'batches'}<button
@@ -180,6 +184,14 @@
 		</div>
 	{/if}
 </nav>
+{#if !compact}
+	<ContextMenu bind:this={menu}>
+		<Item onclick={collapse}>
+			<span class="material-icons-outlined" aria-hidden="true">close</span>
+			{$LL.common.close()} · {$workspaceMedia.left()}
+		</Item>
+	</ContextMenu>
+{/if}
 {#if open && compact}
 	<div class="modal-wrapper">
 		<div use:modalSheet={close} class="bg-secondary p-5">
@@ -195,12 +207,11 @@
 
 <style>
 	nav {
-		width: clamp(225px, 17.4vw, 280px);
+		width: var(--explorer-width);
 		flex: none;
 		display: flex;
 		flex-direction: column;
 		background: color-mix(in srgb, var(--bg-secondary) 65%, var(--bg-primary));
-		border-inline-end: 1px solid var(--border-color);
 		padding: 0 13px;
 	}
 	button,

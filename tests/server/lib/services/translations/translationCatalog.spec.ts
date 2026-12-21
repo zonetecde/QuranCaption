@@ -118,7 +118,7 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 		['nqo', 'N’Ko', 'gn']
 	]) {
 		expect(translationCatalog.getEdition('enc-' + code)?.language).toBe(name);
-		expect(translationCatalog.availableTranslations[name].flag).toBe('/flags/' + flag + '.png');
+		expect(translationCatalog.availableTranslations[name].flag).toBe('/ui/flags/' + flag + '.png');
 	}
 	await packBytes('qpc2', 'verse-mapping.json');
 	expect(library.progress.qpc2).toBeUndefined();
@@ -157,9 +157,9 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 	expect(refreshes).toBe(before + 1);
 	expect(downloads).toBe(4);
 	expect(translationCatalog.getEdition('qc-a')?.version).toBe('2');
-	expect(translationCatalog.getTranslationMetadata('French').flag).toBe('/flags/fr.png');
-	expect(translationCatalog.getTranslationMetadata('Urdu (Latin)').flag).toBe('/flags/pk.png');
-	expect(translationCatalog.getTranslationMetadata('Unknown').flag).toBe('/flags/language.svg');
+	expect(translationCatalog.getTranslationMetadata('French').flag).toBe('/ui/flags/fr.png');
+	expect(translationCatalog.getTranslationMetadata('Urdu (Latin)').flag).toBe('/ui/flags/pk.png');
+	expect(translationCatalog.getTranslationMetadata('Unknown').flag).toBe('/ui/flags/language.svg');
 	for (const name of ['json', 'binary']) {
 		const bytes = await packBytes('qc-a', name);
 		expect(bytes).toBeInstanceOf(ArrayBuffer);

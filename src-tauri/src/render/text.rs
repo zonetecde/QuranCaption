@@ -723,7 +723,7 @@ impl Cache {
             entry
         } else {
             let picture = if s.r.id == "ayah-container" && !path.contains(['/', '\\']) && path != ".." {
-                image::load_from_memory(&fonts::asset(&format!("ayah-container/{path}"))?)
+                image::load_from_memory(&fonts::asset(&format!("styles/ayah-container/{path}"))?)
             } else {
                 image::open(super::platform::local(path.to_owned())?)
             }

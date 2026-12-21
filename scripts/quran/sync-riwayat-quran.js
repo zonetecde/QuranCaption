@@ -500,7 +500,7 @@ async function syncRiwayah(hafsSource, config) {
 
 	for (let surah = 1; surah <= 114; surah++) {
 		const hafsSurah = JSON.parse(
-			await readFile(path.resolve(ROOT_DIR, `static/quran/${surah}.json`), 'utf8')
+			await readFile(path.resolve(ROOT_DIR, `static/quran/chapters/${surah}.json`), 'utf8')
 		);
 		const surahMapping = mapping.hafs_to_riwayah[String(surah)];
 		for (const verse of Object.keys(surahMapping)) verses[`${surah}:${verse}`] = { words: [] };

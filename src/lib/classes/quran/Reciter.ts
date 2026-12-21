@@ -29,7 +29,7 @@ export default class RecitersManager {
 
 	static async loadReciters() {
 		try {
-			const response = await fetch('/reciters/reciters.json');
+			const response = await fetch('/people/reciters.json');
 			const data: unknown = await response.json();
 			if (!Array.isArray(data)) {
 				this.reciters = [];

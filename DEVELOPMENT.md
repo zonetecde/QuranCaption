@@ -104,10 +104,19 @@ Use [the style catalogue](documentations/video/style-json.md) for shared metadat
 scene at the same time in preview and [native export](documentations/video/video-export.md). Verify
 any new media input is reserved while queued and rendering.
 
-`static/` holds bundled web assets. `resources/` contains pack inputs. `src-tauri/resources/` holds
-native assets selected by Tauri manifests. Update the pinned sizes and hashes in
-`src-tauri/src/segmentation/qrtt.json` when changing the local engine. Android ships a separate
-resource list. Check [Quran resources](documentations/distribution/quran-resources.md) and the
+Bundled web assets live under `static/`. Keep the favicon at the root and group the rest by use.
+
+- `fonts/` contains bundled fonts and their licenses. Keep CSS and the native renderer in sync.
+- `ui/` contains icons, flags and interface images.
+- `people/` contains reciter and speaker catalogs and the portrait sheet.
+- `quran/` contains the chapter index, chapters, division metadata, localized surah names and
+  offline data.
+- `styles/` contains verse banners and generated effect and animation previews.
+
+`resources/` contains pack inputs. `src-tauri/resources/` holds native assets selected by Tauri
+manifests. Update the pinned sizes and hashes in `src-tauri/src/segmentation/qrtt.json` when
+changing the local engine. Android ships a separate resource list. Check
+[Quran resources](documentations/distribution/quran-resources.md) and the
 [translation inventory](documentations/distribution/translation-inventory.md) before changing
 offline content. In `scripts/quran/`, the sync scripts update the IndoPak and riwayat data,
 `sort-reciters.js` orders reciter metadata and `quran-packs.py` prepares packs for publication. In

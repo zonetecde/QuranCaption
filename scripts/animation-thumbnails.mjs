@@ -58,9 +58,12 @@ try {
 		}
 		return images;
 	});
-	await mkdir('static/animations', { recursive: true });
+	await mkdir('static/styles/animations', { recursive: true });
 	for (const [name, url] of Object.entries(images))
-		await writeFile('static/animations/' + name + '.jpg', Buffer.from(url.split(',')[1], 'base64'));
+		await writeFile(
+			'static/styles/animations/' + name + '.jpg',
+			Buffer.from(url.split(',')[1], 'base64')
+		);
 	console.log(Object.keys(images).length);
 } finally {
 	await browser.close();

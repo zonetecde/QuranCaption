@@ -49,16 +49,16 @@
 	<p>{$t.donate()}</p>
 	<div class="actions">
 		<button onclick={() => openSupportLink('https://www.paypal.me/rayanestaszewski', 'PayPal')}
-			><svg aria-hidden="true"><use href="/settings-icons.svg#PayPal" /></svg> PayPal ↗</button
+			><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#PayPal" /></svg> PayPal ↗</button
 		>
 		<button onclick={() => openSupportLink('https://ko-fi.com/vzero', 'Ko-fi')}
-			><svg aria-hidden="true"><use href="/settings-icons.svg#Coffee" /></svg> Ko-fi ↗</button
+			><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#Coffee" /></svg> Ko-fi ↗</button
 		>
 	</div>
 </div>
 <DonationProgressBar inline />
 {#if brief}<button class="more" onclick={() => go('support')}
-		><svg aria-hidden="true"><use href="/settings-icons.svg#Heart" /></svg>{$t.crypto()} · {$t.other()}<span
+		><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#Heart" /></svg>{$t.crypto()} · {$t.other()}<span
 			class="ms-auto rtl-mirror">›</span
 		></button
 	>
@@ -72,7 +72,7 @@
 			title={wallet.address}
 			onclick={() => copyWalletAddress(wallet.address, wallet.label)}
 		>
-			<svg aria-hidden="true"><use href={'/settings-icons.svg#' + wallet.label} /></svg>
+			<svg aria-hidden="true"><use href={'/ui/icons/settings-icons.svg#' + wallet.label} /></svg>
 			<span><b>{wallet.label}</b><small>{wallet.network}</small></span><code dir="ltr"
 				>{wallet.address.slice(0, 10)}…{wallet.address.slice(-8)}</code
 			><Icon name="Copy" size={15} /></button
@@ -82,21 +82,22 @@
 		<b>{$t.other()}</b><button onclick={() => go('review')}>☆ {$t.review()}</button><button
 			onclick={() => go('idea')}>{$t.idea()}</button
 		><button onclick={openDiscord}
-			><svg aria-hidden="true"><use href="/settings-icons.svg#Discord" /></svg>Discord</button
+			><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#Discord" /></svg
+			>Discord</button
 		>
 	</div>
 {/if}
 
 <style>
 	.hero {
-		background: #12233e url('/support.webp') right center/cover no-repeat;
+		background: #12233e url('/ui/support.webp') right center/cover no-repeat;
 		border-radius: 9px;
 		padding: 27px 26px;
 		color: white;
 		box-shadow: inset 0 0 0 1px #ffffff12;
 	}
 	.hero:dir(rtl) {
-		background-image: linear-gradient(to left, #0f213dfa, #10244588), url('/support.webp');
+		background-image: linear-gradient(to left, #0f213dfa, #10244588), url('/ui/support.webp');
 	}
 	h2 {
 		font-size: 23px;
@@ -205,7 +206,7 @@
 	@media (width<64rem) {
 		.hero {
 			background-image:
-				linear-gradient(90deg, #0f213dfa, #102445c2 48%, #11244503 84%), url('/support.webp');
+				linear-gradient(90deg, #0f213dfa, #102445c2 48%, #11244503 84%), url('/ui/support.webp');
 			padding: 18px 15px;
 		}
 		h2 {

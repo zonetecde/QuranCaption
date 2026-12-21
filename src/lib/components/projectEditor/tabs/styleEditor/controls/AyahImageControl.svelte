@@ -58,7 +58,7 @@
 						: 'border-color hover:border-accent/50')}
 			>
 				<img
-					src={'/ayah-container/' + image}
+					src={'/styles/ayah-container/' + image}
 					alt={image}
 					class="h-full w-full object-cover"
 					loading="lazy"

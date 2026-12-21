@@ -20,9 +20,12 @@ try {
 			}
 		return images;
 	});
-	await mkdir('static/effects', { recursive: true });
+	await mkdir('static/styles/effects', { recursive: true });
 	for (const [name, url] of Object.entries(images))
-		await writeFile('static/effects/' + name + '.jpg', Buffer.from(url.split(',')[1], 'base64'));
+		await writeFile(
+			'static/styles/effects/' + name + '.jpg',
+			Buffer.from(url.split(',')[1], 'base64')
+		);
 	console.log(Object.keys(images).length);
 } finally {
 	await browser.close();

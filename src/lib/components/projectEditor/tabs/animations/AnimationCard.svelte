@@ -172,7 +172,7 @@
 					alt=""
 					loading="lazy"
 					decoding="async"
-					src={thumbnailSource(scope.layer, '/animations/' + id, thumbnail)}
+					src={thumbnailSource(scope.layer, '/styles/animations/' + id, thumbnail)}
 					style:--rest={family === 0
 						? '-20%'
 						: family === 1

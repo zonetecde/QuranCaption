@@ -96,7 +96,7 @@ Pour régénérer les vignettes intégrées après un changement de preset ou du
 l’application de développement Windows avec
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9421` dans un terminal temporaire
 puis exécuter `node scripts/effect-thumbnails.mjs` à la racine. Fermer cette instance après la
-génération et versionner les JPEG de `static/effects/`.
+génération et versionner les JPEG de `static/styles/effects/`.
 
 ## Animations de texte
 
@@ -160,8 +160,8 @@ au temps courant.
    assertions de catalogue dans `tests/server/lib/editor/styles/animations.spec.ts`.
 5. Avec l’application de développement Windows lancée sur le port 5173 et le port de débogage
    WebView2 temporaire 9421 indiqué plus haut, exécuter `node scripts/animation-thumbnails.mjs`.
-   Vérifier les JPEG de `static/animations/` puis fermer l’instance de débogage. Chaque bande de
-   vingt images est produite par `render_preset_preview`. Les cartes chargent les bandes à la
+   Vérifier les JPEG de `static/styles/animations/` puis fermer l’instance de débogage. Chaque bande
+   de vingt images est produite par `render_preset_preview`. Les cartes chargent les bandes à la
    demande et ne les animent qu’au survol ou au focus clavier. Le texte et les repères de la
    vignette sont des données de démonstration isolées du projet.
 6. Lancer `npm run verify`, `npm run i18n:audit`, les tests navigateur de l’éditeur et les tests

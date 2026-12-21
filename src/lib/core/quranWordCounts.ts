@@ -1,4 +1,4 @@
-// Nombre de mots par verset dans static/quran/{sourate}.json, vérifié contre le corpus en test.
+// Nombre de mots par verset dans static/quran/chapters/{sourate}.json, vérifié contre le corpus en test.
 // prettier-ignore
 export const wordCounts: readonly (readonly number[])[] = [
 	[4,4,2,3,4,3,9],

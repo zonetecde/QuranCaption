@@ -5,8 +5,8 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Lire le fichier /reciters/reciters.json
-const reciterPath = path.join(__dirname, '../..', 'static', 'reciters', 'reciters.json');
+// Lire le fichier /people/reciters.json
+const reciterPath = path.join(__dirname, '../..', 'static', 'people', 'reciters.json');
 const reciters = JSON.parse(fs.readFileSync(reciterPath, 'utf8'));
 
 console.log(`Nombre total de récitateurs avant tri: ${reciters.length}`);
@@ -37,7 +37,7 @@ reciters.slice(-10).forEach((reciter, index) => {
 // Écrire le fichier trié
 fs.writeFileSync(reciterPath, JSON.stringify(reciters, null, '\t'), 'utf8');
 console.log(
-	`\nFichier /reciters/reciters.json trié avec succès! Total: ${reciters.length} récitateurs`
+	`\nFichier /people/reciters.json trié avec succès! Total: ${reciters.length} récitateurs`
 );
 
 // Afficher les récitateurs avec un numéro assigné

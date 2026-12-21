@@ -52,12 +52,12 @@ const supportedTranslationLanguages: SupportedSurahTranslationLanguage[] = [
 ];
 
 const supportedSurahTranslationUrls: Record<SupportedSurahTranslationLanguage, string> = {
-	English: '/translations/surahNames/en.json',
-	Spanish: '/translations/surahNames/es.json',
-	French: '/translations/surahNames/fr.json',
-	Bengali: '/translations/surahNames/bn.json',
-	ChineseSimplified: '/translations/surahNames/zh.json',
-	ChineseTraditional: '/translations/surahNames/zh_hant.json'
+	English: '/quran/surah-names/en.json',
+	Spanish: '/quran/surah-names/es.json',
+	French: '/quran/surah-names/fr.json',
+	Bengali: '/quran/surah-names/bn.json',
+	ChineseSimplified: '/quran/surah-names/zh.json',
+	ChineseTraditional: '/quran/surah-names/zh_hant.json'
 };
 
 const surahTranslationTagLanguages: Record<string, SupportedSurahTranslationLanguage> = {

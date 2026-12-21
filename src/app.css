@@ -6,7 +6,7 @@
 
 @font-face {
 	font-family: 'Scheherazade New';
-	src: url('/ScheherazadeNew-Regular.ttf') format('truetype');
+	src: url('/fonts/scheherazade/ScheherazadeNew-Regular.ttf') format('truetype');
 	font-display: swap;
 }
 
@@ -54,61 +54,61 @@
 
 @font-face {
 	font-family: 'Hafs';
-	src: url('/Hafs.ttf') format('truetype');
+	src: url('/fonts/quran/Hafs.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
 	font-family: 'Basmalah';
-	src: url('/Basmalah-1-to-122.ttf') format('truetype');
+	src: url('/fonts/quran/Basmalah-1-to-122.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
 	font-family: 'Elgharib-istieadha';
-	src: url('/Elgharib-istieadha.ttf') format('truetype');
+	src: url('/fonts/quran/Elgharib-istieadha.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
 	font-family: 'IndoPak';
-	src: url('/IndoPak.ttf') format('truetype');
+	src: url('/fonts/quran/IndoPak.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
 	font-family: 'QPC1BSML';
-	src: url('/QPC1/fonts/QPC1BSML.ttf') format('truetype');
+	src: url('/fonts/quran/QPC1BSML.ttf') format('truetype');
 }
 
 @font-face {
 	font-family: 'Reciters';
-	src: url('/reciters/reciters.ttf') format('truetype');
+	src: url('/fonts/quran/reciters.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
 	font-family: 'Surahs';
-	src: url('/Surahs.ttf') format('truetype');
+	src: url('/fonts/quran/Surahs.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
 	font-family: 'Surahs2';
-	src: url('/Surahs2.ttf') format('truetype');
+	src: url('/fonts/quran/Surahs2.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
 }
 
 @font-face {
 	font-family: 'QPC2BSML';
-	src: url('/QPC2/fonts/QPC2BSML.ttf') format('truetype');
+	src: url('/fonts/quran/QPC2BSML.ttf') format('truetype');
 	font-weight: normal;
 	font-style: normal;
 }

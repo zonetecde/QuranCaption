@@ -115,16 +115,16 @@ pub(super) fn asset(path: &str) -> Result<Vec<u8>, String> {
             };
         }
         return debug_fonts!(
-            "Hafs.ttf",
-            "Surahs.ttf",
-            "Surahs2.ttf",
-            "ScheherazadeNew-Regular.ttf",
-            "IndoPak.ttf",
-            "Basmalah-1-to-122.ttf",
-            "Elgharib-istieadha.ttf",
-            "reciters/reciters.ttf",
-            "QPC1/fonts/QPC1BSML.ttf",
-            "QPC2/fonts/QPC2BSML.ttf",
+            "fonts/quran/Hafs.ttf",
+            "fonts/quran/Surahs.ttf",
+            "fonts/quran/Surahs2.ttf",
+            "fonts/scheherazade/ScheherazadeNew-Regular.ttf",
+            "fonts/quran/IndoPak.ttf",
+            "fonts/quran/Basmalah-1-to-122.ttf",
+            "fonts/quran/Elgharib-istieadha.ttf",
+            "fonts/quran/reciters.ttf",
+            "fonts/quran/QPC1BSML.ttf",
+            "fonts/quran/QPC2BSML.ttf",
             "fonts/zain/Zain-ExtraLight.ttf",
             "fonts/zain/Zain-Light.ttf",
             "fonts/zain/Zain-Regular.ttf",
@@ -193,16 +193,16 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
     let lower = name.to_ascii_lowercase();
     let mut index = 0;
     let data = match lower.as_str() {
-        "scheherazade new" => asset("ScheherazadeNew-Regular.ttf")?,
-        "hafs" => asset("Hafs.ttf")?,
-        "indopak" => asset("IndoPak.ttf")?,
-        "basmalah" => asset("Basmalah-1-to-122.ttf")?,
-        "elgharib-istieadha" => asset("Elgharib-istieadha.ttf")?,
-        "reciters" => asset("reciters/reciters.ttf")?,
-        "surahs" => asset("Surahs.ttf")?,
-        "surahs2" => asset("Surahs2.ttf")?,
-        "qpc1bsml" => asset("QPC1/fonts/QPC1BSML.ttf")?,
-        "qpc2bsml" => asset("QPC2/fonts/QPC2BSML.ttf")?,
+        "scheherazade new" => asset("fonts/scheherazade/ScheherazadeNew-Regular.ttf")?,
+        "hafs" => asset("fonts/quran/Hafs.ttf")?,
+        "indopak" => asset("fonts/quran/IndoPak.ttf")?,
+        "basmalah" => asset("fonts/quran/Basmalah-1-to-122.ttf")?,
+        "elgharib-istieadha" => asset("fonts/quran/Elgharib-istieadha.ttf")?,
+        "reciters" => asset("fonts/quran/reciters.ttf")?,
+        "surahs" => asset("fonts/quran/Surahs.ttf")?,
+        "surahs2" => asset("fonts/quran/Surahs2.ttf")?,
+        "qpc1bsml" => asset("fonts/quran/QPC1BSML.ttf")?,
+        "qpc2bsml" => asset("fonts/quran/QPC2BSML.ttf")?,
         "warsh10" | "qaloon10" | "shouba8" | "doori9" | "soosi9" | "bazzi7" | "qumbul7" => {
             let riwayah = lower.trim_end_matches(|c: char| c.is_ascii_digit());
             quran_resources::asset(

@@ -303,7 +303,7 @@
 											<img
 												class="sample"
 												alt=""
-												src={thumbnailSource(layer, '/effects/' + item.id, saved?.thumbnail)}
+												src={thumbnailSource(layer, '/styles/effects/' + item.id, saved?.thumbnail)}
 											/><span class="block truncate px-1 py-1">{item.name}</span>
 										</button>
 										{#if saved}

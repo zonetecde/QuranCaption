@@ -3,5 +3,5 @@
 </script>
 
 <svg aria-hidden="true" width={size} height={size} class="shrink-0 pointer-events-none"
-	><use href={'/editor-icons.svg#' + name} /></svg
+	><use href={'/ui/icons/editor-icons.svg#' + name} /></svg
 >

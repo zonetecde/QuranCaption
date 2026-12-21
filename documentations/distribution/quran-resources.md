@@ -52,8 +52,8 @@ Les entrées QuranEnc sans CSV exploitable ou avec des métadonnées invalides s
 réponse vide ou contenant moins de la moitié des éditions précédentes ne remplace pas le catalogue
 QuranEnc. Si une édition Quran Caption a changé derrière son URL stable, l’application actualise le
 catalogue et retente une fois le transfert seulement si l’empreinte a changé. Les drapeaux de
-[FlagCDN](https://flagcdn.com/) sont embarqués dans `static/flags`. `translationFlags.json` associe
-les langues à ces images. Un globe représente les autres langues.
+[FlagCDN](https://flagcdn.com/) sont embarqués dans `static/ui/flags`. `translationFlags.json`
+associe les langues à ces images. Un globe représente les autres langues.
 
 `src-tauri/src/quran_resources.rs` utilise `app_local_data_dir()/quran-resources`. Une demande
 simultanée pour la même ressource partage son transfert. Les fichiers sont vérifiés avant le
@@ -101,7 +101,7 @@ La bibliothèque compte 78 éditions QuranEnc et 13 éditions Quran Caption, don
 Les scripts de `scripts/quran/` s'exécutent depuis la racine du dépôt. `npm run sync:indopak-quran`
 et `npm run sync:riwayat-quran` mettent à jour leurs jeux de données. Examiner les changements de
 textes, tables et polices avant publication. `sort-reciters.js` trie par nom latin le catalogue
-embarqué `static/reciters/reciters.json`.
+embarqué `static/people/reciters.json`.
 
 `quran-packs.py` lit les JSON et TTF de `resources/<pack>/`. Les WOFF2 de référence des riwayat
 restent hors du ZIP. Pour QPC, le script inscrit les tailles et empreintes des 604 pages dans

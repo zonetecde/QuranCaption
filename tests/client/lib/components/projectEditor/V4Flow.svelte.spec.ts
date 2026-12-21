@@ -623,7 +623,9 @@ it('stacks word animations, toggles individual cards and clears only the current
 			card.getBoundingClientRect().top + card.clientTop
 		);
 		if (i)
-			expect(strip.querySelector('img')?.src).toContain('/animations/11-' + (i - 1) + '-ar.jpg');
+			expect(strip.querySelector('img')?.src).toContain(
+				'/styles/animations/11-' + (i - 1) + '-ar.jpg'
+			);
 	}
 	for (const i of [12, 13, 14]) {
 		cards[i].click();

@@ -57,7 +57,7 @@
 					{:else if item.id === 'video-frame'}
 						<span class="material-icons-outlined text-4xl">crop_16_9</span>
 					{:else if item.id === 'ayah-container'}
-						<img alt="" src="/ayah-container/banniere_20.png" />
+						<img alt="" src="/styles/ayah-container/banniere_20.png" />
 					{:else if item.id === 'verse-number'}
 						<span dir="ltr">2:255</span>
 					{:else if item.id === 'surah-name'}

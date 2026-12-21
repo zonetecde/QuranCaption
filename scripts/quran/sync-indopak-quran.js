@@ -6,7 +6,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const ROOT_DIR = path.resolve(__dirname, '../..');
-const QURAN_DIR = path.join(ROOT_DIR, 'static', 'quran');
+const QURAN_DIR = path.join(ROOT_DIR, 'static', 'quran', 'chapters');
 
 const QURAN_CAPTION_BASE_URL = 'https://qurancaption.com';
 const QDC_DIRECT_BASE_URL = 'https://api.qurancdn.com/api/qdc';
@@ -174,7 +174,7 @@ async function updateChapterFile(chapterId) {
 }
 
 async function main() {
-	console.log('Sync IndoPak text into static/quran/*.json');
+	console.log('Sync IndoPak text into static/quran/chapters/*.json');
 	let totalUpdated = 0;
 	let totalFallback = 0;
 	let totalMissingVerses = 0;

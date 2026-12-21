@@ -214,7 +214,7 @@ export class Quran {
 		}
 		if (surah.verses.length === 0) {
 			// Charge la sourate depuis le fichier JSON
-			const response = await fetch(`/quran/${id}.json`);
+			const response = await fetch(`/quran/chapters/${id}.json`);
 			const data = (await response.json()) as Record<string, RawVerse>;
 			const verses: Verse[] = Object.entries(data).map(([verseId, verseData]) =>
 				Verse.fromJson(verseId, verseData)

@@ -310,7 +310,7 @@
 	</div>
 {/snippet}
 {#snippet flag(name: string)}<img
-		src={groups[name]?.flag ?? '/flags/language.svg'}
+		src={groups[name]?.flag ?? '/ui/flags/language.svg'}
 		alt=""
 	/>{/snippet}
 {#snippet preview()}{#if previews.length}<Preview

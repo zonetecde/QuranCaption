@@ -85,7 +85,7 @@ const QUA_CATALOG_TTL_MS: Record<QuaCatalogKind, number> = {
 /** Fichier de cache persistant (dans le dossier V4). */
 const QUA_CATALOG_CACHE_FILE = 'qua-recitations-cache.json';
 /** Seed embarqué dans `static/` pour éviter un premier chargement réseau bloquant. */
-const QUA_BUNDLED_CATALOG_CACHE_URL = '/qua/qua-recitations-cache.json';
+const QUA_BUNDLED_CATALOG_CACHE_URL = '/quran/qua-recitations-cache.json';
 
 export class QuranicUniversalAudioService {
 	/** Tier 1 — cache mémoire : survit aux bascules de mode et ré-ouvertures du panneau. */

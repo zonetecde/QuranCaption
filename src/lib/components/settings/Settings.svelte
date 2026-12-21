@@ -224,7 +224,7 @@
 							onclick={() => go(id)}
 						>
 							<svg width="17" height="17" aria-hidden="true"
-								><use href={'/settings-icons.svg#' + icon} /></svg
+								><use href={'/ui/icons/settings-icons.svg#' + icon} /></svg
 							>{names[key]()}
 							{#if mobile}<span class="ms-auto rtl-mirror"><Icon name="ChevronRight" /></span>{/if}
 						</button>

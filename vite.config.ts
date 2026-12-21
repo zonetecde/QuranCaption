@@ -27,7 +27,6 @@ export default defineConfig({
 	envPrefix: ['VITE_', 'TAURI_ENV_PLATFORM'],
 	plugins: [tailwindcss(), sveltekit()],
 	server: {
-		...(windows && { port: 1420, strictPort: true }),
 		watch: {
 			ignored: ['**/src-tauri/target/**']
 		}

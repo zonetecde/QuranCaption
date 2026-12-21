@@ -118,7 +118,7 @@
 							>
 								{#if photo}
 									<img
-										src="/portraits.webp"
+										src="/people/portraits.webp"
 										alt=""
 										draggable="false"
 										class="absolute max-w-none"

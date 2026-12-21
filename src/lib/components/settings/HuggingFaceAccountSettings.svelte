@@ -129,7 +129,9 @@
 	<h3 class="pref-heading">Hugging Face</h3>
 	<p class="pref-desc">{$preferences.huggingFaceHelp()}</p>
 	<div class="pref-row">
-		<svg width="19" height="19" aria-hidden="true"><use href="/settings-icons.svg#User" /></svg>
+		<svg width="19" height="19" aria-hidden="true"
+			><use href="/ui/icons/settings-icons.svg#User" /></svg
+		>
 		<div class="font-medium">
 			{#if isLoading}
 				{$LL.common.loading()}

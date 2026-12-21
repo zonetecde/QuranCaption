@@ -41,10 +41,10 @@ async function getQuranDivisionMap(choice: QuranDivisionChoice): Promise<Map<str
 
 	const path =
 		choice === 'Each Hizb'
-			? '/quran-metadata/quran-metadata-hizb.json'
+			? '/quran/metadata/hizb.json'
 			: choice === 'Each Juz'
-				? '/quran-metadata/quran-metadata-juz.json'
-				: '/quran-metadata/quran-metadata-rub.json';
+				? '/quran/metadata/juz.json'
+				: '/quran/metadata/rub.json';
 	const promise = fetch(path)
 		.then(async (response) => {
 			if (!response.ok)

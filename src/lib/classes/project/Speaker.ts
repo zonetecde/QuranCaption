@@ -43,7 +43,7 @@ export default class SpeakersManager {
 	 */
 	static async loadSpeakers() {
 		try {
-			const response = await fetch('/speakers/speakers.json');
+			const response = await fetch('/people/speakers.json');
 			const data: unknown = await response.json();
 			if (!Array.isArray(data)) {
 				this.speakers = [];

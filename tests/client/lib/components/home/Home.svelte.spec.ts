@@ -143,7 +143,7 @@ test('uses local portraits by project kind and keeps initials for custom names o
 	});
 	const images = container.querySelectorAll('.avatar img');
 	expect(images).toHaveLength(2);
-	expect(images[0].getAttribute('src')).toBe('/portraits.webp');
+	expect(images[0].getAttribute('src')).toBe('/people/portraits.webp');
 	expect(
 		container
 			.querySelector('[data-explorer-node="recitation:Omar Suleiman"] .avatar')

@@ -72,7 +72,7 @@ function phrases(language: string): TranslationLanguageData {
 	const code = country[key ?? name];
 	return {
 		...metadata[key ?? 'English'],
-		flag: code ? '/flags/' + code + '.png' : '/flags/language.svg',
+		flag: code ? '/ui/flags/' + code + '.png' : '/ui/flags/language.svg',
 		translations: []
 	};
 }

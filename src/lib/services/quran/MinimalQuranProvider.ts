@@ -13,7 +13,7 @@ async function loadVerses(): Promise<Record<string, string[]>> {
 	if (versesCache) return versesCache;
 	if (loadingPromise) return loadingPromise;
 
-	loadingPromise = fetch('/minimal-quran/verses.json')
+	loadingPromise = fetch('/quran/minimal-verses.json')
 		.then(async (response) => {
 			if (!response.ok) throw new Error(`Failed to load Minimal Quran verses: ${response.status}`);
 			const payload = (await response.json()) as MinimalQuranPayload;

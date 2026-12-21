@@ -31,7 +31,8 @@
 <p class="pref-desc">{$LL.settings.aboutDescription()}</p>
 {#each entries as [icon, id]}
 	<button class="pref-entry" onclick={() => (id === 'discord' ? openDiscord() : go(id))}>
-		<svg width="18" height="18" aria-hidden="true"><use href={'/settings-icons.svg#' + icon} /></svg
+		<svg width="18" height="18" aria-hidden="true"
+			><use href={'/ui/icons/settings-icons.svg#' + icon} /></svg
 		>
 		<span>{id === 'discord' ? $LL.settings.joinDiscord() : $t[id]()}</span>
 		<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>

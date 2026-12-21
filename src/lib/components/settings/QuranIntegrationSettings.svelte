@@ -47,7 +47,7 @@
 	<h3 class="pref-heading">Quran.com</h3>
 	<p class="pref-desc">{$LL.settings.quranFoundationIntegrationDescription()}</p>
 	<div class="pref-row">
-		<img src="/qdc-icon-gold.svg" alt="" width="19" height="19" class="shrink-0" />
+		<img src="/ui/icons/qdc-icon-gold.svg" alt="" width="19" height="19" class="shrink-0" />
 		<div>
 			<p class="font-medium">
 				{publicState.status === 'connected'

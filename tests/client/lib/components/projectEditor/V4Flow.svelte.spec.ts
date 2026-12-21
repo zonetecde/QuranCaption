@@ -2834,8 +2834,8 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	const button = (selector: string, index = 0) =>
 		root.querySelectorAll<HTMLButtonElement>(selector)[index];
 	expect(root.querySelector('.translation-desk nav .side')).toBeNull();
-	button('.list header .ms-auto').click();
-	button('.inspector nav .close').click();
+	await panelAction(root, false, true);
+	await panelAction(root, true, true);
 	await tick();
 	expect(root.querySelectorAll('.translation-desk > .rail')).toHaveLength(2);
 	button('.translation-desk > .rail').click();
@@ -3331,6 +3331,29 @@ it('coalesces home previews, skips metadata and preserves the last image on fail
 	expect(await readThumbnail(id)).toBeUndefined();
 });
 
+/**
+ * @param {HTMLElement} root Éditeur rendu.
+ * @param {boolean} end Volet de fin de ligne.
+ * @param {boolean} close Fermer au lieu de basculer la hauteur.
+ * @returns {Promise<void>} Application du choix dans le menu contextuel.
+ */
+async function panelAction(root: HTMLElement, end: boolean, close = false): Promise<void> {
+	const panel = root.querySelector<HTMLElement>(
+		end
+			? '.panel-end:not(.rail),.export-desk > .output-stack'
+			: '.panel-start:not(.rail),.export-desk > aside.left'
+	)!;
+	const target = panel.querySelector('header,nav,h2') ?? panel;
+	const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+	target.dispatchEvent(event);
+	await tick();
+	expect(event.defaultPrevented).toBe(true);
+	const items = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
+	expect(items.length).toBe(root.querySelector('.translation-desk') ? 1 : 2);
+	items[close ? items.length - 1 : 0].click();
+	await tick();
+}
+
 it('keeps edit and export framing separate and restores auto fit on request', async () => {
 	await page.viewport(1440, 900);
 	await prepareEditor();
@@ -3353,18 +3376,17 @@ it('keeps edit and export framing separate and restores auto fit on request', as
 	const rail = container.querySelector<HTMLElement>('.rail')!;
 	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(1100);
 	const initial = rail.offsetWidth;
-	const panel = container.querySelector<HTMLButtonElement>('.panel-extension.end')!;
-	panel.click();
+	await panelAction(container, true);
 	await expect.poll(() => rail.offsetWidth).toBeLessThan(initial);
-	panel.click();
+	await panelAction(container, true);
 	await expect.poll(() => rail.offsetWidth).toBe(initial);
 	container.querySelector<HTMLButtonElement>('.zoom button:last-child')!.click();
 	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(initial);
 	const manual = rail.offsetWidth;
-	panel.click();
+	await panelAction(container, true);
 	await tick();
 	expect(rail.offsetWidth).toBe(manual);
-	panel.click();
+	await panelAction(container, true);
 	await tick();
 	state.timeline.cursorPosition = 14000;
 	toggle.click();
@@ -3439,8 +3461,14 @@ it('retains the collapsed video panels independently of Style and restores both 
 	state.currentTab = ProjectEditorTabs.VideoEditor;
 	const { container } = render(ProjectEditor);
 	container.style.height = '842px';
-	container.querySelector<HTMLButtonElement>('.assets header button:last-child')!.click();
-	container.querySelector<HTMLButtonElement>('.video-editor nav button.icon-button')!.click();
+	const tabs = container.querySelector<HTMLElement>('.media-dock nav')!;
+	expect(tabs.querySelector('.icon-button')).toBeNull();
+	const active = tabs.querySelector<HTMLElement>('[aria-pressed=true]')!;
+	expect(
+		Math.abs(tabs.getBoundingClientRect().bottom - active.getBoundingClientRect().bottom)
+	).toBeLessThanOrEqual(1);
+	await panelAction(container, false, true);
+	await panelAction(container, true, true);
 	await tick();
 	expect(container.querySelectorAll('.video-editor button.rail')).toHaveLength(2);
 	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetWidth).toBe(1440);
@@ -3454,7 +3482,7 @@ it('retains the collapsed video panels independently of Style and restores both 
 	rails.forEach((button) => button.click());
 	await tick();
 	expect(container.querySelector('.video-editor button.rail')).toBeNull();
-	expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('true');
+	expect(!!container.querySelector('.extend-start')).toBe(true);
 	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetWidth).toBe(1137);
 });
 
@@ -3499,19 +3527,18 @@ it.each(['recitation', 'speech'] as const)(
 						?.click();
 				await new Promise(requestAnimationFrame);
 				await new Promise(requestAnimationFrame);
-				const buttons = container.querySelectorAll<HTMLButtonElement>('.panel-extension');
-				expect(buttons).toHaveLength(2);
-				const start = container.querySelector<HTMLButtonElement>('.panel-extension:not(.end)')!;
-				const end = container.querySelector<HTMLButtonElement>('.panel-extension.end')!;
-				expect(start.ariaPressed).toBe(String(!!(initial & 1)));
-				expect(end.ariaPressed).toBe(String(!!(initial & 2)));
+				expect(container.querySelector('.panel-extension')).toBeNull();
+				expect(!!container.querySelector('.extend-start')).toBe(!!(initial & 1));
+				expect(!!container.querySelector('.extend-end')).toBe(!!(initial & 2));
 				const preview = container.querySelector<HTMLElement>('#preview')!;
 				const frame = preview.getBoundingClientRect().toJSON();
 				const timeline = container.querySelector<HTMLElement>('.timeline-row')!;
 				const grid = container.querySelector<HTMLElement>('.timeline-layout')!;
 				for (const mask of [0, 1, 3, 2]) {
-					if (start.ariaPressed !== String(!!(mask & 1))) start.click();
-					if (end.ariaPressed !== String(!!(mask & 2))) end.click();
+					if (!!container.querySelector('.extend-start') !== !!(mask & 1))
+						await panelAction(container, false);
+					if (!!container.querySelector('.extend-end') !== !!(mask & 2))
+						await panelAction(container, true);
 					await tick();
 					await new Promise(requestAnimationFrame);
 					expect(container.querySelector('#preview')).toBe(preview);
@@ -3535,11 +3562,19 @@ it.each(['recitation', 'speech'] as const)(
 					const tools = timeline.querySelector<HTMLElement>('.timeline-toolbar,.range-tools')!;
 					expect(tools.scrollWidth).toBeLessThanOrEqual(tools.clientWidth + 1);
 				}
+				await panelAction(container, false, true);
+				await panelAction(container, true, true);
+				expect(grid.querySelectorAll('button.rail')).toHaveLength(2);
+				expect(timeline.offsetWidth).toBe(grid.clientWidth);
+				for (const rail of grid.querySelectorAll<HTMLButtonElement>('button.rail')) rail.click();
+				await tick();
+				expect(grid.querySelectorAll('button.rail')).toHaveLength(0);
+				expect(container.querySelector('.extend-end')).toBeTruthy();
 			}
 			state.export.selectedChoice = 'images';
 			await tick();
-			expect(container.querySelector('.panel-extension.end')?.ariaPressed).toBe('true');
-			expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('false');
+			expect(!!container.querySelector('.extend-end')).toBe(true);
+			expect(!!container.querySelector('.extend-start')).toBe(false);
 			state.export.selectedChoice = 'subtitles';
 			await tick();
 			expect(container.querySelector('.panel-extension')).toBeNull();
@@ -3552,7 +3587,7 @@ it.each(['recitation', 'speech'] as const)(
 				[844, 390]
 			]) {
 				await page.viewport(width, height);
-				await expect.poll(() => container.querySelector('.panel-extension')).toBeNull();
+				await expect.poll(() => container.querySelector('.timeline-layout')).toBeNull();
 				expect(container.querySelector('.timeline-layout')).toBeNull();
 			}
 			expect(getProjectSession(project).history.canUndo).toBe(false);
@@ -3581,7 +3616,7 @@ it('keeps the visible playhead anchored and shares only sizes across desktop wor
 	await expect.poll(() => tracks.scrollLeft).toBe(860);
 	const cursor = container.querySelector<HTMLElement>('.playhead-ruler')!;
 	const x = cursor.getBoundingClientRect().left;
-	container.querySelector<HTMLButtonElement>('.panel-extension:not(.end)')!.click();
+	await panelAction(container, false);
 	await expect.poll(() => cursor.getBoundingClientRect().left).toBeCloseTo(x, 0);
 	expect(tracks.scrollLeft).toBe(557);
 	expect(state.timeline.zoom).toBe(60);
@@ -3611,7 +3646,7 @@ it('keeps the visible playhead anchored and shares only sizes across desktop wor
 	state.currentTab = ProjectEditorTabs.Style;
 	await tick();
 	expect(container.querySelector<HTMLElement>('.panel-start')!.offsetWidth).toBe(322);
-	expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('false');
+	expect(!!container.querySelector('.extend-start')).toBe(false);
 	document.querySelector<HTMLButtonElement>('.project .name')!.click();
 	await tick();
 	Array.from(document.querySelectorAll<HTMLButtonElement>('.project .popup > button'))
@@ -3621,7 +3656,7 @@ it('keeps the visible playhead anchored and shares only sizes across desktop wor
 	expect(globalState.settings!.persistentUiState.projectEditorLayout).toEqual(
 		DEFAULT_PROJECT_EDITOR_LAYOUT
 	);
-	expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('true');
+	expect(!!container.querySelector('.extend-start')).toBe(true);
 	expect(getProjectSession(project).history.canUndo).toBe(false);
 });
 

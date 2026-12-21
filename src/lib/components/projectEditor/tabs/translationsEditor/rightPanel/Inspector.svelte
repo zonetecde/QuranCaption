@@ -47,14 +47,9 @@
 				fetchOnly = false;
 			}}><Icon name="Settings2" />{$desk.tools()}</button
 		>
-		<button
-			class="close"
-			aria-label={$LL.common.close()}
-			onclick={() => {
-				if (!display.compact) editor.hideSettings = true;
-				close();
-			}}><Icon name="X" size={15} /></button
-		>
+		{#if display.compact}<button class="close" aria-label={$LL.common.close()} onclick={close}
+				><Icon name="X" size={15} /></button
+			>{/if}
 	</nav>
 	{#key tools}
 		<div class="body">

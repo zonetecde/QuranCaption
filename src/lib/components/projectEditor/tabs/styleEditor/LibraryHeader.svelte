@@ -1,14 +1,10 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
-	import CloseButton from '$lib/components/shared/CloseButton.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
-	import { globalState } from '$lib/runes/globalState.svelte';
 	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
 	import { animationLabels } from '../animations/animationLabels';
 	import TextScope from '../videoEditor/TextScope.svelte';
@@ -66,15 +62,6 @@
 				onclick={() => (hover = !hover)}
 			/>
 		{/if}
-
-		<PanelExtension />
-		<CloseButton
-			label={shortcutTitle(
-				$LL.common.close(),
-				globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_LIBRARY.keys
-			)}
-			onclick={() => (inspector.libraryOpen = false)}
-		/>
 	</header>
 	{#if inspector.open === false}<TextScope {layer} />{/if}{/if}
 <nav use:choiceKeys class:animations class="mx-2 flex rounded-md bg-primary p-1 gap-1">

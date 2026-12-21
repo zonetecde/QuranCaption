@@ -27,14 +27,11 @@
 	<header>
 		<div class="flex items-center gap-2 font-semibold">
 			<span class="text-accent-primary"><Icon name="Subtitles" /></span
-			>{$LL.editor.subtitles()}<small>{nav.filtered.length}</small><button
-				class="ms-auto"
-				aria-label={$LL.common.close()}
-				onclick={() => {
-					if (!compact) editor.hideList = true;
-					close();
-				}}><Icon name="X" size={15} /></button
-			>
+			>{$LL.editor.subtitles()}<small>{nav.filtered.length}</small>{#if compact}<button
+					class="ms-auto"
+					aria-label={$LL.common.close()}
+					onclick={close}><Icon name="X" size={15} /></button
+				>{/if}
 		</div>
 		<div class="mt-2 flex justify-between text-xs text-secondary">
 			{$labels.progress()}<b class="text-accent-primary" dir="ltr">{done} / {nav.rows.length}</b>

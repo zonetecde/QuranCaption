@@ -131,7 +131,7 @@
 		<VideoPreview showControls={false} />
 	</div>
 	{#if !compact && !editor.hideList}
-		<aside style:width={grid.left + 'px'}>{@render list()}</aside>
+		<aside class="panel-start" style:width={grid.left + 'px'}>{@render list()}</aside>
 		<Divider
 			orientation="vertical"
 			bind:value={() => grid.left, (value) => grid.setLeft(value)}
@@ -243,7 +243,7 @@
 			reverse
 			dataTestId="translations-right-panel-resizer"
 		/>
-		<aside style:width={grid.right + 'px'}>
+		<aside class="panel-end" style:width={grid.right + 'px'}>
 			{@render inspector()}
 		</aside>
 	{:else if !compact}

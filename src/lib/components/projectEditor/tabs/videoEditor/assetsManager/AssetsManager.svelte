@@ -1,7 +1,5 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
-	import CloseButton from '$lib/components/shared/CloseButton.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -113,12 +111,6 @@
 					>
 				{/each}
 			{/if}
-			{#if !display.compact}
-				<PanelExtension end />
-				<CloseButton
-					label={$LL.common.close() + ' ' + $workspaceMedia.right()}
-					onclick={() => (inspector.open = false)}
-				/>{/if}
 		</nav>
 	{/if}
 	<section hidden={!inspecting}>
@@ -158,6 +150,15 @@
 		align-items: center;
 		border-bottom: 1px solid var(--border-color);
 		padding: 0 6px;
+	}
+	@media (width>=64rem) {
+		nav {
+			align-items: stretch;
+			padding: 0;
+		}
+		nav button {
+			font-weight: 600;
+		}
 	}
 	button {
 		display: flex;

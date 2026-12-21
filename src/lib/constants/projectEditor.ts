@@ -25,6 +25,9 @@ export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	videoPreviewWidthPercent: 46,
 	subtitlesEditorPreviewHeight: PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.default,
 	videoPanels: 0,
+	subtitlePanels: 0,
+	speechPanels: 0,
+	exportPanels: 0,
 	stylePanels: 0,
 	animationPanels: 0,
 	// Extension jusqu’en bas, 1 pour le début de ligne et 2 pour la fin.

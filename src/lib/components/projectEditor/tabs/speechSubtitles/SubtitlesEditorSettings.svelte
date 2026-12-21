@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 
 	import LL from '$lib/i18n/i18n-svelte';
@@ -26,7 +25,6 @@
 		<h2 class="text-xl font-bold text-primary lg:min-w-0 lg:truncate">
 			{$LL.editor.transcription()}
 		</h2>
-		<PanelExtension end />
 	</div>
 
 	<div class="space-y-3">

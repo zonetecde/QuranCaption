@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { pickColor } from '../../colorPicker';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 
@@ -465,18 +466,18 @@
 				<span class="material-icons-outlined text-accent">tune</span>
 				<strong class="grow">{$copy.inspector()}</strong>{/if}
 
-			<button
-				class="ms-auto"
-				type="button"
-				aria-label={$LL.common.close()}
-				title={shortcutTitle(
-					$LL.common.close(),
-					studio ? globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_INSPECTOR.keys : undefined
-				)}
-				onclick={() => (inspector.open = false)}
-			>
-				<span class="material-icons-outlined">close</span>
-			</button>
+			{#if display.compact}<button
+					class="ms-auto"
+					type="button"
+					aria-label={$LL.common.close()}
+					title={shortcutTitle(
+						$LL.common.close(),
+						studio ? globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_INSPECTOR.keys : undefined
+					)}
+					onclick={() => (inspector.open = false)}
+				>
+					<span class="material-icons-outlined">close</span>
+				</button>{/if}
 		</header>{/if}
 	{#if studio && textLayer}<TextScope layer={textLayer} />{/if}
 
@@ -536,13 +537,6 @@
 				<button type="button" dir="ltr" title={$copy.centerPlayhead()} onclick={() => seek(0)}
 					>{new Duration(duration).getFormattedTime(false, true)}</button
 				>
-				{#if !studio}<button
-						class="max-lg:hidden!"
-						type="button"
-						aria-label={$LL.common.close()}
-						onclick={() => (inspector.open = false)}
-						><span class="material-icons-outlined">close</span></button
-					>{/if}
 			</div>
 			<div class="scroll">
 				{#if locked}<p>{$copy.locked()}</p>{:else if !inside}<p>{$copy.animationHint()}</p>{/if}

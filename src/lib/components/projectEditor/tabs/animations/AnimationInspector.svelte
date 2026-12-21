@@ -5,9 +5,7 @@
 	import { effectResults } from '../styleEditor/styleDependencies';
 	import type { StyleName } from '$lib/classes/styles';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 
@@ -196,16 +194,6 @@
 >
 	<header class="flex items-center px-2 py-1 gap-2">
 		<StyleTarget {layer} />
-		{#if !display.compact}<button
-				type="button"
-				class="material-icons-outlined"
-				title={shortcutTitle(
-					$LL.common.close(),
-					settings.shortcuts.EDITING.TOGGLE_STYLE_INSPECTOR.keys
-				)}
-				onclick={() => (inspector.open = false)}>close</button
-			>
-		{/if}
 	</header>
 	{#if !display.compact}<TextScope {layer} />{/if}
 

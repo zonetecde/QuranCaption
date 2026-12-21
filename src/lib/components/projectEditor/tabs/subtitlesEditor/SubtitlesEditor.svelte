@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelRails from '../../PanelRails.svelte';
 	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import TimelineRow from '../../TimelineRow.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
@@ -211,6 +212,7 @@
 		class="desk flex flex-col w-full h-full min-h-0 overflow-hidden"
 		class:compact
 	>
+		{#if !compact}<PanelRails />{/if}
 		<div
 			class="layout-contents upper flex flex-col"
 			class:flex-1={!compact}

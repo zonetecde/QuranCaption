@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelMenu from './PanelMenu.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { inspector, textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
@@ -54,11 +55,14 @@
 	const extensions = $derived(
 		extensionKey ? globalState.settings!.persistentUiState.projectEditorLayout[extensionKey] : 0
 	);
-	setContext('panel-extension', () => extensionKey);
+	let panelMenu = $state<ReturnType<typeof PanelMenu>>();
 
 	const panelKey = $derived.by(() => {
 		const tab = globalState.currentProject?.projectEditorState.currentTab;
 		if (display.compact) return;
+		if (tab === ProjectEditorTabs.Export) return 'exportPanels';
+		if (tab === ProjectEditorTabs.SubtitlesEditor && extensionKey)
+			return globalState.currentProject?.kind === 'speech' ? 'speechPanels' : 'subtitlePanels';
 		if (tab === ProjectEditorTabs.VideoEditor) return 'videoPanels';
 		if (tab === ProjectEditorTabs.Style) return 'stylePanels';
 		if (tab === ProjectEditorTabs.Animations) return 'animationPanels';
@@ -292,9 +296,15 @@
 
 <div
 	class="flex flex-col h-full bg-secondary min-h-0 overflow-hidden"
+	oncontextmenu={(event) => panelMenu?.show(event)}
 	class:extend-start={startOpen && !!(extensions & 1)}
 	class:extend-end={endOpen && !!(extensions & 2)}
 >
+	{#if !display.compact && (panelKey || globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Translations)}
+		{#key globalState.currentProject?.projectEditorState.currentTab}
+			<PanelMenu bind:this={panelMenu} field={extensionKey} {startOpen} {endOpen} />
+		{/key}
+	{/if}
 	{#if display.compact}
 		<div class="shrink-0 max-lg:order-last">
 			<Navigator />

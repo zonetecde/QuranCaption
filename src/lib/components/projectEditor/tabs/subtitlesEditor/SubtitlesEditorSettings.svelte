@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import ToolAction from '../ToolAction.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
@@ -116,7 +115,6 @@
 			}}><Icon name="Settings2" />{$desk.tools()}</button
 		>
 
-		<PanelExtension end />
 		{#if compact}<button class="close" aria-label={$LL.common.close()} onclick={onDone}
 				><Icon name="X" /></button
 			>{/if}
@@ -382,6 +380,11 @@
 		font-weight: 550;
 		border-bottom: 2px solid transparent;
 		border-radius: 0;
+	}
+	@media (width>=64rem) {
+		nav {
+			padding-inline: 0;
+		}
 	}
 	nav .close {
 		flex: 0;

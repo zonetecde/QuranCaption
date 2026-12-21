@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { toggleComposition } from '../tabs/styleEditor/StyleTarget.svelte';
 	import { studioLabels } from '../tabs/styleEditor/studioLabels';
@@ -23,7 +22,7 @@
 </script>
 
 <div class="dock">
-	{#if !external}<div class="inspector-tabs flex items-center bg-secondary pe-1">
+	{#if !external}<div class="inspector-tabs flex items-center bg-secondary">
 			<nav class:style>
 				<button
 					type="button"
@@ -51,7 +50,6 @@
 					><span class="material-icons-outlined">layers</span>{actionLabel('TOGGLE_LAYERS')}</button
 				>
 			</nav>
-			<PanelExtension end />
 		</div>{/if}
 	{#if preview.showLayers}<LayersPanel />
 	{:else}

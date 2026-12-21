@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelRails from '../../PanelRails.svelte';
 	import { workspaceWidths, previewSplit } from '$lib/constants/projectEditor';
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -70,6 +71,7 @@
 		else document.getElementById('export-mode')?.click();
 	}}
 >
+	{#if !display.compact}<PanelRails />{/if}
 	{#key globalState.currentProject}
 		{#if choice === 'subtitles'}<ExportSubtitles />
 		{:else if choice === 'chapters' && globalState.currentProject?.kind !== 'speech'}<ExportYtbChapters
@@ -152,7 +154,8 @@
 		--blue: var(--accent-primary);
 		--active: color-mix(in srgb, var(--blue) 16%, var(--bg-secondary));
 		display: grid;
-		--workspace-columns: var(--left) 1px minmax(0, 1fr) 1px var(--right);
+		--workspace-columns: var(--start-columns, var(--left) 1px) minmax(0, 1fr)
+			var(--end-columns, 1px var(--right));
 		&:where(:not(.timeline-layout)) {
 			grid-template-columns: var(--workspace-columns);
 			grid-template-rows: minmax(0, 1fr) auto;
@@ -163,6 +166,24 @@
 		background: var(--bg-primary);
 		font-size: var(--ui-label);
 		color: var(--text-primary);
+	}
+	.export-desk:has(> :global(button.panel-start)) {
+		--start-columns: auto 0px;
+	}
+	.export-desk:has(> :global(button.panel-end)) {
+		--end-columns: 0px auto;
+	}
+	.export-desk > :global(button.panel-start) {
+		grid-area: l;
+	}
+	.export-desk > :global(button.panel-end) {
+		grid-area: r;
+	}
+	.export-desk:has(> :global(button.panel-start)) > :global(aside.left),
+	.export-desk:has(> :global(button.panel-start)) > .a,
+	.export-desk:has(> :global(button.panel-end)) > :global(:is(aside.right, .output-stack, footer)),
+	.export-desk:has(> :global(button.panel-end)) > .b {
+		display: none !important;
 	}
 	.split {
 		display: flex;

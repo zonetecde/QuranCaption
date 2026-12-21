@@ -687,7 +687,7 @@
 		 */
 		function clearHeader(event: PointerEvent): void {
 			if (!selectedLane || !(event.target instanceof Element)) return;
-			if (event.target.closest('.track-left-part.selected, .panel-extension')) return;
+			if (event.target.closest('.track-left-part.selected, .context-menu')) return;
 			selectedLane = '';
 		}
 		window.addEventListener('pointerdown', clearHeader, true);

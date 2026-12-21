@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { pickColor } from '../../colorPicker';
 	import { type Track } from '$lib/classes/timeline/tracks';
 	import Settings from '$lib/classes/settings/Settings.svelte';
@@ -132,12 +133,12 @@
 			><span class="material-icons-outlined text-base text-accent" aria-hidden="true">gradient</span
 			>{$labels.title()}</strong
 		>
-		<button
-			type="button"
-			class="material-icons-outlined text-lg"
-			aria-label={$LL.common.close()}
-			onclick={() => (inspector.open = false)}>close</button
-		>
+		{#if display.compact}<button
+				type="button"
+				class="material-icons-outlined text-lg"
+				aria-label={$LL.common.close()}
+				onclick={() => (inspector.open = false)}>close</button
+			>{/if}
 	</header>
 	<fieldset
 		disabled={track.locked}

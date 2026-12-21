@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { videoEncoding } from '$lib/services/export/videoEncoding';
 	import { onMount } from 'svelte';
@@ -775,8 +774,6 @@
 				opts.skipRanges = [];
 			}}>{d.reset()}</button
 		>
-
-		<PanelExtension />
 	</h2>
 	<section>
 		<div class="seg" use:choiceKeys>
@@ -1039,7 +1036,7 @@
 {#if project.content.videoStyle}<ExportPreview ranges={kept} verses={exportVerses} />{/if}
 <div class="contents output-stack">
 	<aside class="right">
-		<h2><Icon name="SlidersHorizontal" />{d.settings()}<PanelExtension end push /></h2>
+		<h2><Icon name="SlidersHorizontal" />{d.settings()}</h2>
 		<section>
 			<label
 				>{$LL.export.exportFileName()}<span class="relative"

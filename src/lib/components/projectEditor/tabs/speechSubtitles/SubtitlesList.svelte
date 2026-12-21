@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { Clip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -174,7 +173,6 @@
 		>
 			{filteredClips().length}
 		</div>
-		<PanelExtension />
 	</div>
 
 	<div

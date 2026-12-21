@@ -1265,9 +1265,8 @@ test('inspects the selected stream, edits local keys and keeps the preview mount
 		await tick();
 		expect(container.querySelector('[data-property=balance]')).toBeTruthy();
 		expect(container.querySelector('[data-property=zoom]')).toBeNull();
-		container
-			.querySelector<HTMLButtonElement>('aside.inspector button[aria-label="Close"]')!
-			.click();
+		expect(container.querySelector('aside.inspector button[aria-label="Close"]')).toBeNull();
+		inspector.open = false;
 		await tick();
 		expect(container.querySelector('aside.inspector')).toBeNull();
 		await page.viewport(390, 844);

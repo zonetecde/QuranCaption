@@ -1289,6 +1289,10 @@ select {
 .timeline-layout:not(.compact) .layout-contents {
 	display: contents;
 }
+.timeline-layout:has(> button.panel-start) .layout-contents :is(.panel-start, .split-start),
+.timeline-layout:has(> button.panel-end) .layout-contents :is(.panel-end, .split-end) {
+	display: none !important;
+}
 .timeline-layout .panel-start {
 	grid-area: l;
 }

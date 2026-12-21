@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PanelRails from '../../PanelRails.svelte';
 	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import TimelineRow from '../../TimelineRow.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -57,6 +58,7 @@
 		style:--split={split / 100}
 		class="flex-grow w-full max-w-full flex flex-col overflow-hidden h-full min-h-0"
 	>
+		{#if !compact}<PanelRails />{/if}
 		<div class="layout-contents panels flex min-h-0 flex-1 overflow-hidden">
 			<section
 				class="panel-end side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"

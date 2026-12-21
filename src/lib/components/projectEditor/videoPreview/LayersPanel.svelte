@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { tick } from 'svelte';
 	import { inheritedLockLabel } from '../timeline/timelineLanes';
 	import { createTimelineDrag } from '../timeline/timelineDrag';
@@ -208,9 +209,12 @@
 				aria-label={$LL.common.search()}
 			/></label
 		>
-		<button type="button" title={$LL.common.close()} onclick={() => (inspector.open = false)}
-			><span class="material-icons-outlined">close</span></button
-		>
+		{#if display.compact}<button
+				type="button"
+				title={$LL.common.close()}
+				onclick={() => (inspector.open = false)}
+				><span class="material-icons-outlined">close</span></button
+			>{/if}
 	</header>
 	<div class="modes">
 		<button

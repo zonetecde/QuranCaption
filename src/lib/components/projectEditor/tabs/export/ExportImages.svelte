@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import Exporter from '$lib/services/export/Exporter';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -108,8 +107,6 @@
 				end = units.length - 1;
 			}}>{d.reset()}</button
 		>
-
-		<PanelExtension />
 	</h2>
 	<section>
 		{#if units.length}
@@ -143,7 +140,7 @@
 	/>{/if}
 <div class="contents output-stack">
 	<aside class="right">
-		<h2>{d.settings()}<PanelExtension end push /></h2>
+		<h2>{d.settings()}</h2>
 		<section><ExportFolderPicker /></section>
 		<section>
 			<strong>PNG</strong>

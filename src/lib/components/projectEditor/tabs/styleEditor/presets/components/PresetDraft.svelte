@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PanelExtension from '$lib/components/projectEditor/PanelExtension.svelte';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
@@ -374,8 +373,6 @@
 					onkeyup={() => (comparing = false)}
 					onblur={() => (comparing = false)}>{$copy.compare()}</button
 				>{:else if publish}<small>{step + 1} / 3</small>{/if}
-
-			{#if publish}<PanelExtension end />{/if}
 		</header>
 		{#if publish}
 			<nav>

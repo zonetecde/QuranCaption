@@ -883,7 +883,7 @@
 	 * @returns {void}
 	 */
 	function syncScroll(): void {
-		if (!timelineTracksDiv) return;
+		if (!timelineTracksDiv?.isConnected) return;
 		const left = timelineTracksDiv.scrollLeft;
 		if (timelineDiv) timelineDiv.scrollLeft = left;
 		tracksViewport?.querySelectorAll('[data-pane]').forEach((pane) => (pane.scrollLeft = left));
@@ -1303,6 +1303,8 @@
 						class="pane"
 						data-pane={pane.name}
 						onscroll={(e) => {
+							// Un dernier événement peut arriver après le changement d'onglet.
+							if (!e.currentTarget.isConnected) return;
 							memory.vertical[pane.name] = e.currentTarget.scrollTop;
 							if (timelineTracksDiv && e.currentTarget.scrollLeft !== timelineTracksDiv.scrollLeft)
 								e.currentTarget.scrollLeft = timelineTracksDiv.scrollLeft;

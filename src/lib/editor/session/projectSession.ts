@@ -59,6 +59,8 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 		const { history } = session;
 		history.beforeCommit = (changes) => {
 			syncTextTrackStyles(project, changes, history);
+			if (project.kind === 'speech')
+				project.content.projectTranslation?.reviewSpeechChanges?.(project, changes);
 			if (project.kind === 'recitation') {
 				// Seule la conséquence d'une commande déjà autorisée sur le parent traverse le verrou.
 				aligningNotes = true;

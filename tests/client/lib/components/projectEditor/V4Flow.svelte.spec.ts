@@ -1882,7 +1882,12 @@ it('imports a sparse SRT in the chosen language and keeps the flag after reopeni
 			translationCatalog.getTranslationMetadata('French').flag
 		);
 		expect(lane.querySelectorAll('[data-edit-clip]')).toHaveLength(1);
-		expect(lane.querySelector('[data-edit-clip]')?.textContent).toBe('extrait');
+		const second = reopened.content.timeline.getRecitationTrack().clips[1] as SubtitleClip;
+		const imported = second.translations[filename];
+		expect(imported.text).toBe('extrait');
+		expect(lane.querySelector('[data-edit-clip]')?.textContent).toBe(
+			imported.getText(filename, second)
+		);
 	} finally {
 		translationCatalog.availableTranslations = previous;
 	}

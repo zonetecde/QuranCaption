@@ -121,6 +121,26 @@ function owner(group: SubtitleClip[], edition: string, marker: string, changes: 
 }
 
 /**
+ * @param {SubtitleClip[]} group Fragments de la même récitation.
+ * @param {string} edition Traduction concernée.
+ * @param {string} line Note du fournisseur.
+ * @param {string} original Verset officiel.
+ * @returns {boolean} Appel explicite absent de tous les fragments renseignés et ajustés.
+ */
+function omitted(group: SubtitleClip[], edition: string, line: string, original?: string): boolean {
+	const marker = line.match(/^[⁰¹²³⁴⁵⁶⁷⁸⁹]+/)?.[0];
+	if (!marker || !original?.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)?.includes(marker)) return false;
+	return group.every((clip) => {
+		const tr = clip.translations[edition];
+		return (
+			!!tr?.text.trim() &&
+			(tr.manuallyEdited || tr.status === 'reviewed' || tr.status === 'automatically trimmed') &&
+			!tr.text.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)?.includes(marker)
+		);
+	});
+}
+
+/**
  * @param {Project} project Projet de récitation.
  * @param {Changes} changes Modifications de texte ou de temps, avant clôture de la commande.
  * @returns {void} Conserve le clip et son style lors du déplacement. Un appel ambigu garde sa position.
@@ -131,7 +151,7 @@ export function alignTranslationNotes(project: Project, changes: Changes) {
 		(track): track is CustomTextTrack => track instanceof CustomTextTrack
 	);
 
-	const { verseNotes, dismissedNotes } = project.content.projectTranslation;
+	const { verseNotes, dismissedNotes, versesTranslations } = project.content.projectTranslation;
 	const groups = new Map<number, SubtitleClip[]>();
 	let group: SubtitleClip[] = [];
 	for (const clip of timeline.getRecitationTrack().clips) {
@@ -181,6 +201,11 @@ export function alignTranslationNotes(project: Project, changes: Changes) {
 				: []
 		)
 	);
+	// Les notes personnalisées sont prioritaires lors du regroupement de répétitions.
+	linked.sort(
+		(a, b) =>
+			Number(a.clip.getText() === a.link.original) - Number(b.clip.getText() === b.link.original)
+	);
 	const handled = new Map<SubtitleClip[], Map<string, Set<string>>>();
 	for (const { track, clip, link } of linked) {
 		const source = groups.has(link.source) ? link.source : replacement(link.source)?.id;
@@ -205,8 +230,20 @@ export function alignTranslationNotes(project: Project, changes: Changes) {
 		handled.set(fragments, byEdition);
 		const seen = byEdition.get(link.edition) ?? new Set<string>();
 		byEdition.set(link.edition, seen);
+		const automatic = clip.getText() === link.original;
 		const targets = new Map<SubtitleClip, string[]>();
 		for (const line of link.original.split(lineBreak)) {
+			if (
+				automatic &&
+				(seen.has(line) ||
+					omitted(
+						fragments,
+						link.edition,
+						line,
+						versesTranslations[link.edition]?.[current.getVerseKey()]
+					))
+			)
+				continue;
 			seen.add(line);
 			const marker = line.match(/^[⁰¹²³⁴⁵⁶⁷⁸⁹]+/)?.[0];
 			const position = available.find((note) => note.text === line)!.position;
@@ -220,6 +257,12 @@ export function alignTranslationNotes(project: Project, changes: Changes) {
 			const lines = targets.get(target) ?? [];
 			lines.push(line);
 			targets.set(target, lines);
+		}
+		if (!targets.size) {
+			track.clips.splice(track.clips.indexOf(clip), 1);
+			removed.add('custom:' + clip.id);
+			delete project.content.layerFlags['custom:' + clip.id];
+			continue;
 		}
 		if (!clip.category) continue;
 		if (targets.size > 1 && clip.getText() !== link.original) {
@@ -260,7 +303,8 @@ export function alignTranslationNotes(project: Project, changes: Changes) {
 				moveClipTo(moved, startTime, endTime);
 				destination.clips.sort((a, b) => a.startTime - b.startTime);
 			}
-			if (parts.length > 1) moved.category!.getStyle('text')!.value = original;
+			if (automatic && original !== link.original)
+				moved.category!.getStyle('text')!.value = original;
 			moved.translationNote = { edition: link.edition, source: target.id, original };
 		}
 	}
@@ -281,12 +325,16 @@ export function alignTranslationNotes(project: Project, changes: Changes) {
 			for (const { text, position } of entries) {
 				if (
 					handled.get(fragments)?.get(edition)?.has(text) ||
+					omitted(fragments, edition, text, versesTranslations[edition]?.[first.getVerseKey()]) ||
 					fragments.some((c) =>
 						ignored?.[c.id]?.some((value) => value.split(lineBreak).includes(text))
 					)
 				)
 					continue;
-				const target = estimatedOwner(fragments, position);
+				const marker = text.match(/^[⁰¹²³⁴⁵⁶⁷⁸⁹]+/)?.[0];
+				const target =
+					(marker && owner(fragments, edition, marker, changes)) ||
+					estimatedOwner(fragments, position);
 				if (!target) continue;
 				const lines = pending.get(target) ?? [];
 				lines.push(text);

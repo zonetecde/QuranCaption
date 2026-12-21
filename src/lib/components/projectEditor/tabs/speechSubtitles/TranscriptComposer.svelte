@@ -49,7 +49,7 @@
 	type Draft = { parts: SpeechPart[]; selection: TranscriptBandSelection | null };
 	let past = $state.raw<Draft[]>([]),
 		future = $state.raw<Draft[]>([]);
-	const revisions = new Set<number>();
+	let session = {};
 	let savedDraft: SpeechPart[] | null = null;
 	/** @param {boolean} redo Sens de navigation. @returns {void} Restaure le brouillon ou la transaction du projet. */
 	function step(redo: boolean): void {
@@ -89,15 +89,15 @@
 	function resetHistory(): void {
 		past = [];
 		future = [];
-		revisions.clear();
+		session = {};
 		savedDraft = null;
 	}
-	/** @returns {void} Annule seulement les sauvegardes consécutives du segment courant. */
+	/** @returns {void} Annule seulement les sauvegardes du segment courant. */
 	function discard(): void {
 		if (editedTranscript() && globalState.currentProject) {
 			if (notifySubtitleLock(globalState.currentProject)) return;
 			const { history } = getProjectSession(globalState.currentProject);
-			while (revisions.has(history.revision) && history.undo()) {}
+			history.cancelSession(session);
 			globalState.updateVideoPreviewUI();
 		}
 		cancelEditing();
@@ -417,14 +417,25 @@
 			return success;
 		};
 		const { history } = getProjectSession(globalState.currentProject);
-		const before = history.revision;
-		const success = selectionAlignment
-			? history.track('edit transcript from transcript band', editTranscript)
+		// Seule la frappe dans un même champ est regroupée.
+		const field =
+			clip &&
+			!selectedTranscriptSelection &&
+			parts.length === clip.parts.length &&
+			parts.every((p, i) => p.id === clip.parts[i].id && p.type === clip.parts[i].type)
+				? parts.find((p, i) => {
+						const old = clip.parts[i];
+						return p.type !== 'quran' && old.type !== 'quran' && p.text !== old.text;
+					})?.id
+				: undefined;
+		const success = clip
+			? history.track(
+					selectionAlignment ? 'edit transcript from transcript band' : 'edit transcript',
+					editTranscript,
+					{ session, field }
+				)
 			: editTranscript();
-
 		if (!success) return;
-
-		if (clip && before !== history.revision) revisions.add(history.revision);
 		savedDraft = transcriptParts;
 		selectedTranscriptSelection = null;
 		lastSavedParts = clip instanceof SpeechClip ? clip.parts : null;

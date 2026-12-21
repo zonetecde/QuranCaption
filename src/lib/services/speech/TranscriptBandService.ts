@@ -59,6 +59,15 @@ export type TranscriptBandSelection = {
 
 type BandClip = Pick<SpeechClip, 'id' | 'startTime' | 'endTime' | 'parts' | 'alignmentMetadata'>;
 
+export type TranscriptBandCache = WeakMap<
+	BandClip['parts'],
+	Pick<BandClip, 'id' | 'startTime' | 'endTime'> & {
+		timings?: TranscriptWordTiming[];
+		base?: number;
+		words: TranscriptBandWord[];
+	}
+>;
+
 type MutableTranscriptPart = Omit<TranscriptReferenceLogicalPart, 'wordCount'> & {
 	wordCount: number | null;
 };
@@ -141,30 +150,42 @@ async function resolveTranscriptParts(
  *
  * @param {ReadonlyArray<BandClip>} clips Sous-titres du projet, avec ou sans timestamps WBW.
  * @param {AITranscriptionResult | null} sourceResult Dernier résultat nettoyé éventuel.
+ * @param {TranscriptBandCache} [cache] Portions inchangées de cette instance de la bande.
  * @returns {Promise<TranscriptBandWord[]>} Mots aplatis avec timestamps absolus et structure source.
  */
 export async function buildTranscriptBandWords(
 	clips: ReadonlyArray<BandClip>,
-	sourceResult: AITranscriptionResult | null = null
+	sourceResult: AITranscriptionResult | null = null,
+	cache?: TranscriptBandCache
 ): Promise<TranscriptBandWord[]> {
-	const assignedWords = await buildAssignedTranscriptBandWords(clips);
+	const assignedWords = await buildAssignedTranscriptBandWords(clips, cache);
 	if (!sourceResult) return assignedWords;
 
 	const sourceWords = buildRawTranscriptBandWords(sourceResult);
 	if (sourceWords.length === 0) return assignedWords;
-	return sourceWords
-		.map((word) => mergeTranscriptBandAssignment(word, assignedWords))
-		.map((word, globalIndex) => ({ ...word, globalIndex }));
+	// Les deux listes sont triées par début. Garder les mots longs jusqu'à leur fin réelle.
+	const active = new Set<TranscriptBandWord>();
+	let cursor = 0;
+	return sourceWords.map((word, globalIndex) => {
+		while (cursor < assignedWords.length && assignedWords[cursor].startMs <= word.endMs + 250)
+			active.add(assignedWords[cursor++]);
+		for (const candidate of active)
+			if (candidate.endMs < word.startMs - 250) active.delete(candidate);
+		word.globalIndex = globalIndex;
+		return mergeTranscriptBandAssignment(word, active);
+	});
 }
 
 /**
  * Construit la bande à partir des mots encore présents dans les sous-titres.
  *
  * @param {ReadonlyArray<BandClip>} clips Sous-titres du projet, avec ou sans timestamps WBW.
+ * @param {TranscriptBandCache} [cache] Index local par séquence de portions.
  * @returns {Promise<TranscriptBandWord[]>} Mots associés à leurs clips.
  */
 async function buildAssignedTranscriptBandWords(
-	clips: ReadonlyArray<BandClip>
+	clips: ReadonlyArray<BandClip>,
+	cache?: TranscriptBandCache
 ): Promise<TranscriptBandWord[]> {
 	const orderedClips = clips
 		.slice()
@@ -172,6 +193,22 @@ async function buildAssignedTranscriptBandWords(
 	const words: TranscriptBandWord[] = [];
 
 	for (const clip of orderedClips) {
+		const { id, startTime, endTime, alignmentMetadata } = clip;
+		const timings = alignmentMetadata?.words;
+		const base = alignmentMetadata?.timeFrom;
+		const saved = cache?.get(clip.parts);
+		if (
+			saved &&
+			saved.id === id &&
+			saved.startTime === startTime &&
+			saved.endTime === endTime &&
+			saved.timings === timings &&
+			saved.base === base
+		) {
+			for (const word of saved.words) words.push(word);
+			continue;
+		}
+		const first = words.length;
 		let sourceWords = clip.alignmentMetadata?.words ?? [];
 		const estimatedTiming = sourceWords.length === 0;
 		if (estimatedTiming) {
@@ -236,6 +273,7 @@ async function buildAssignedTranscriptBandWords(
 				sourceWordIndex += 1;
 			}
 		}
+		cache?.set(clip.parts, { id, startTime, endTime, timings, base, words: words.slice(first) });
 	}
 
 	return words
@@ -287,40 +325,31 @@ function buildRawTranscriptBandWords(result: AITranscriptionResult): TranscriptB
  * Rattache un mot brut au sous-titre qui le contient encore, si possible.
  *
  * @param {TranscriptBandWord} sourceWord Mot brut à rattacher.
- * @param {TranscriptBandWord[]} assignedWords Mots issus des sous-titres actuels.
+ * @param {Set<TranscriptBandWord>} assignedWords Mots issus des sous-titres actuels.
  * @returns {TranscriptBandWord} Mot brut enrichi ou marqué comme non assigné.
  */
 function mergeTranscriptBandAssignment(
 	sourceWord: TranscriptBandWord,
-	assignedWords: TranscriptBandWord[]
+	assignedWords: Set<TranscriptBandWord>
 ): TranscriptBandWord {
 	const sourceText = normalizeTranscriptBandWord(sourceWord.text);
-	const candidates = assignedWords
-		.map((candidate) => {
-			const overlapMs =
-				Math.min(sourceWord.endMs, candidate.endMs) -
-				Math.max(sourceWord.startMs, candidate.startMs);
-			const distanceMs = Math.min(
-				Math.abs(sourceWord.startMs - candidate.startMs),
-				Math.abs(sourceWord.endMs - candidate.endMs)
-			);
-			return {
-				candidate,
-				overlapMs,
-				distanceMs,
-				textMatch: normalizeTranscriptBandWord(candidate.text) === sourceText
-			};
-		})
-		.filter(
-			({ overlapMs, textMatch, distanceMs }) => textMatch && (overlapMs > 0 || distanceMs <= 250)
-		)
-		.sort(
-			(left, right) =>
-				Number(right.textMatch) - Number(left.textMatch) ||
-				right.overlapMs - left.overlapMs ||
-				left.distanceMs - right.distanceMs
+	let assignment: TranscriptBandWord | undefined;
+	let bestOverlap = -Infinity;
+	let bestDistance = Infinity;
+	for (const candidate of assignedWords) {
+		const overlap =
+			Math.min(sourceWord.endMs, candidate.endMs) - Math.max(sourceWord.startMs, candidate.startMs);
+		const distance = Math.min(
+			Math.abs(sourceWord.startMs - candidate.startMs),
+			Math.abs(sourceWord.endMs - candidate.endMs)
 		);
-	const assignment = candidates[0]?.candidate;
+		if (overlap <= 0 && distance > 250) continue;
+		if (overlap < bestOverlap || (overlap === bestOverlap && distance >= bestDistance)) continue;
+		if (normalizeTranscriptBandWord(candidate.text) !== sourceText) continue;
+		assignment = candidate;
+		bestOverlap = overlap;
+		bestDistance = distance;
+	}
 	if (!assignment) return sourceWord;
 
 	return {
@@ -361,11 +390,11 @@ export function getTranscriptBandClipRange(
 	clipId: number | null
 ): { startIndex: number; endIndex: number } | null {
 	if (clipId === null) return null;
-	const clipWords = words.filter((word) => word.clipId === clipId);
-	if (clipWords.length === 0) return null;
+	const first = words.find((word) => word.clipId === clipId);
+	if (!first) return null;
 	return {
-		startIndex: clipWords[0].globalIndex,
-		endIndex: clipWords[clipWords.length - 1].globalIndex
+		startIndex: first.globalIndex,
+		endIndex: words.findLast((word) => word.clipId === clipId)!.globalIndex
 	};
 }
 

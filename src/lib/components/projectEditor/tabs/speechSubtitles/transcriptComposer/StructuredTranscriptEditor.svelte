@@ -7,7 +7,7 @@
 	import { desk } from '../../subtitlesEditor/desk';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { getTranscriptReferenceLogicalParts } from '$lib/services/speech/TranscriptReferenceService';
-	import { textPart } from '$lib/core/speechParts';
+	import { sliceWordRuns, textPart } from '$lib/core/speechParts';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { Quran } from '$lib/classes/quran/Quran';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -147,6 +147,23 @@
 			}
 			const before = { ...part, text: left };
 			const after = { ...part, text: right, id: left ? textPart().id : part.id };
+			if (part.inlineStyleRuns?.length) {
+				const words = Array.from(part.text.matchAll(/\S+/gu));
+				const from = words.filter((w) => w.index + w[0].length <= start).length;
+				const to = words.filter((w) => w.index < end).length;
+				before.inlineStyleRuns = sliceWordRuns(
+					part.inlineStyleRuns,
+					0,
+					words.filter((w) => w.index < start).length
+				);
+				after.inlineStyleRuns = sliceWordRuns(
+					part.inlineStyleRuns,
+					words.filter((w) => w.index + w[0].length <= end).length,
+					Infinity
+				);
+				if (anchor.type === 'citation' && anchor.text)
+					anchor.inlineStyleRuns = sliceWordRuns(part.inlineStyleRuns, from, to);
+			}
 			parts.splice(
 				index,
 				1,

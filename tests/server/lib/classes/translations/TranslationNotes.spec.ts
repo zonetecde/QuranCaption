@@ -59,6 +59,78 @@ async function setup(split = false) {
 	return { p, timeline, source, first, second, e, track, note, history, trim, tr };
 }
 
+it('audit - two repetitions replaced by one keep a single automatic note', async () => {
+	const { source, first, history, timeline } = await setup();
+	const verse = new Verse(
+		4,
+		['a', 'b', 'c'].map((w) => new Word(w, w, w))
+	);
+	expect(await source.addSubtitle(verse, 0, 2, 1, 2000, 1000)).toBe(true);
+	const linked = () =>
+		timeline.tracks.flatMap((t) =>
+			t.clips.filter((c) => c instanceof CustomTextClip && c.translationNote)
+		);
+	expect(linked()).toHaveLength(2);
+	const next = new SubtitleClip(0, 2000, 1, 4, 0, 2, 'a', [], true, true);
+	next.translations = first.translations;
+	history.track('replace segments', () => {
+		source.clips = [next];
+	});
+	expect(linked()).toHaveLength(1);
+});
+
+it('audit - changing a partial verse does not leave a footnote outside the recited words', async () => {
+	const { first, source, history, track, e } = await setup();
+	const verse = new Verse(
+		4,
+		['a', 'b', 'c'].map((w) => new Word(w, w, w))
+	);
+	expect(await source.editSubtitle(first, verse, 1, 2, 1)).toBe(true);
+	const kept = source.clips[0] as SubtitleClip;
+	history.track('trim to the translated end', () => {
+		kept.translations[e.name].text = 'last';
+		kept.translations[e.name].manuallyEdited = true;
+	});
+	expect(track.clips).toHaveLength(0);
+	expect(history.undo()).toBe(true);
+	expect(track.clips).toHaveLength(1);
+	expect(history.redo()).toBe(true);
+	expect(track.clips).toHaveLength(0);
+});
+
+it('rechecks the marker when a temporary empty fragment is filled', async () => {
+	const { first, history, track, e } = await setup();
+	const tr = first.translations[e.name];
+	history.track('start replacement', () => {
+		tr.manuallyEdited = true;
+		tr.text = '';
+	});
+	expect(track.clips).toHaveLength(1);
+	history.track('retain last word', () => {
+		tr.text = 'last';
+	});
+	expect(track.clips).toHaveLength(0);
+	history.track('restore marker', () => {
+		tr.text = 'First¹ last';
+	});
+	expect(track.clips).toHaveLength(1);
+});
+
+it('retains a linked note during empty input and when its wording is customized', async () => {
+	const { first, history, track, note, e } = await setup();
+	history.track('temporary empty input', () => {
+		first.translations[e.name].manuallyEdited = true;
+		first.translations[e.name].text = '';
+	});
+	expect(track.clips).toHaveLength(1);
+	note.setStyle('text', 'Custom');
+	history.track('remove marker', () => {
+		first.translations[e.name].text = 'last';
+	});
+	expect(track.clips[0]).toBe(note);
+	expect(note.getText()).toBe('Custom');
+});
+
 it('does not leave an automatic note pointing to a deleted subtitle after reopening', async () => {
 	const { p, source, first } = await setup();
 	expect(deleteTimelineClips(p, [first.id])).toBe(true);

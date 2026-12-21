@@ -7,6 +7,7 @@
 		buildTranscriptBandWords,
 		createTranscriptBandSelection,
 		getTranscriptBandClipRange,
+		type TranscriptBandCache,
 		type TranscriptBandSelection,
 		type TranscriptBandWord
 	} from '$lib/services/speech/TranscriptBandService';
@@ -23,12 +24,15 @@
 
 	let { editedClipId, selectionResetKey, onSelectRange }: Props = $props();
 
-	let words = $state<TranscriptBandWord[]>([]);
+	let words = $state.raw<TranscriptBandWord[]>([]);
 	let selectedRange = $state<{ startIndex: number; endIndex: number } | null>(null);
 	let dragStartIndex: number | null = null;
+	const batch = 100;
+	let from = $state(0);
+	let until = $state(batch * 2);
 	const groups = $derived.by(() => {
 		const result: TranscriptBandWord[][] = [];
-		for (const word of words) {
+		for (const word of words.slice(from, until)) {
 			const previous = result.at(-1);
 			if (
 				previous &&
@@ -46,12 +50,12 @@
 	let moving = false;
 	let loading = $state(false);
 	let initializedClipId = $state<number | null | undefined>(undefined);
-	let initializedWords = $state<TranscriptBandWord[] | null>(null);
+	let initializedWords = $state.raw<TranscriptBandWord[] | null>(null);
 	let lastSelectionResetKey = $state<number | null>(null);
 	let lastAutoScrolledClipId = $state<number | null>(null);
 	let bandElement = $state<HTMLDivElement | null>(null);
-	let wordElements = $state<(HTMLButtonElement | null)[]>([]);
 	let buildRequest = 0;
+	const cache: TranscriptBandCache = new WeakMap();
 
 	// Lire tous les segments avant la première attente asynchrone afin de suivre aussi les éditions en fin de piste.
 	const subtitleClips = $derived(() =>
@@ -81,7 +85,7 @@
 		loading = true;
 		const request = ++buildRequest;
 		const clips = subtitleClips();
-		void buildTranscriptBandWords(clips, rawTranscription())
+		void buildTranscriptBandWords(clips, rawTranscription(), cache)
 			.then((nextWords) => {
 				if (request !== buildRequest) return;
 				loading = false;
@@ -112,6 +116,8 @@
 		initializedClipId = currentClipId;
 		initializedWords = currentWords;
 		selectedRange = getTranscriptBandClipRange(currentWords, currentClipId);
+		from = Math.max(0, (selectedRange?.startIndex ?? 0) - batch);
+		until = Math.max(batch * 2, (selectedRange?.endIndex ?? 0) + batch);
 		if (currentClipId === null) return;
 		let cancelled = false;
 		void tick().then(() => {
@@ -131,15 +137,34 @@
 		if (clipId === lastAutoScrolledClipId) return;
 		lastAutoScrolledClipId = clipId;
 		void tick().then(() => {
-			if (!pending) center(getTranscriptBandClipRange(words, clipId));
+			if (!pending && clipId === lastAutoScrolledClipId)
+				center(getTranscriptBandClipRange(words, clipId));
 		});
 	});
 
 	/** @param {typeof selectedRange} range Sélection à recentrer. @returns {void} */
 	function center(range: typeof selectedRange): void {
 		if (!range || !bandElement) return;
-		const first = wordElements[range.startIndex]?.getBoundingClientRect();
-		const last = wordElements[range.endIndex]?.getBoundingClientRect();
+		if (range.startIndex < from || range.endIndex >= until) {
+			from = Math.max(0, range.startIndex - batch);
+			until = range.endIndex + batch;
+			const current = words;
+			void tick().then(() => {
+				if (
+					words === current &&
+					!pending &&
+					lastAutoScrolledClipId === current[range.startIndex]?.clipId
+				)
+					center(range);
+			});
+			return;
+		}
+		const first = bandElement
+			.querySelector('[data-word-index="' + range.startIndex + '"]')
+			?.getBoundingClientRect();
+		const last = bandElement
+			.querySelector('[data-word-index="' + range.endIndex + '"]')
+			?.getBoundingClientRect();
 		if (!first || !last) return;
 		const box = bandElement.getBoundingClientRect();
 		bandElement.scrollBy({
@@ -147,6 +172,25 @@
 			top: (first.top + last.bottom - box.top - box.bottom) / 2
 		});
 	}
+	/** @returns {Promise<void>} Ajoute une page au bord atteint, en conservant le premier mot visible au même endroit. */
+	async function reveal(): Promise<void> {
+		const el = bandElement;
+		if (!el || loading) return;
+		const vertical = el.scrollHeight > el.clientHeight + 1;
+		const offset = vertical ? el.scrollTop : el.scrollLeft;
+		const extent = vertical ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
+		if (extent - offset < 100 && until < words.length) until += batch;
+		if (offset >= 100 || !from) return;
+		const first = el.querySelector('[data-word-index="' + from + '"]');
+		if (!first) return;
+		const before = first.getBoundingClientRect();
+		from = Math.max(0, from - batch);
+		await tick();
+		if (!first.isConnected) return;
+		const after = first.getBoundingClientRect();
+		el.scrollBy({ left: after.left - before.left, top: after.top - before.top });
+	}
+
 	/** @returns {void} Abandonne le geste sans écrire dans le brouillon. */
 	function reset(): void {
 		pending = false;
@@ -255,6 +299,7 @@
 			<div
 				class="transcript-band"
 				bind:this={bandElement}
+				onscroll={reveal}
 				role="presentation"
 				use:touchWordSelection={{ start, extend, finish, cancel: reset }}
 				onwheel={(event) => {
@@ -285,7 +330,6 @@
 								class:playing={word.clipId !== null && word.clipId === activePlaybackClipId}
 								data-word-index={i}
 								aria-pressed={chosen}
-								bind:this={wordElements[i]}
 								onmousedown={(event) => start(i, event)}
 								onmouseenter={() => extend(i)}
 								onclick={(event) => {

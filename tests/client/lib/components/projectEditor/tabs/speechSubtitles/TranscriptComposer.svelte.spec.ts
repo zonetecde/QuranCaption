@@ -71,6 +71,111 @@ describe('speech transcript composer', () => {
 		return { root, history, ll };
 	}
 
+	test('audit - preserve original word styling after quoting a selection', async () => {
+		const { root } = await mountComposer(1280);
+		const part = textPart('one two three');
+		part.inlineStyleRuns = [
+			{ startWordIndex: 2, endWordIndex: 2, bold: true, italic: false, underline: false }
+		];
+		globalState.getSpeechTrack.addTranscript([part], 3000, 0);
+		const clip = globalState.getSpeechClips[0];
+		globalState.getSubtitlesEditorState.editSubtitle = clip;
+		await tick();
+		const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+		input.focus();
+		input.setSelectionRange(4, 7);
+		await page.getByRole('button', { name: 'Insert quotation' }).click();
+		await tick();
+		expect(clip.parts.map((p) => p.type)).toEqual(['text', 'citation', 'text']);
+		expect(clip.parts[2].inlineStyleRuns?.[0]?.startWordIndex).toBe(0);
+	});
+
+	test('audit - Cancel restores a transcript after a long editing session', async () => {
+		const { root } = await mountComposer(1280);
+		globalState.getSpeechTrack.addTranscript('Before', 3000, 0);
+		const clip = globalState.getSpeechClips[0];
+		globalState.getSubtitlesEditorState.editSubtitle = clip;
+		await tick();
+		const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+		input.focus();
+		for (let i = 1; i <= 105; i++) {
+			input.value = 'a'.repeat(i);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+		}
+		expect(clip.text).toBe('a'.repeat(105));
+		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+		expect(clip.text).toBe('Before');
+		const { history } = getProjectSession(globalState.currentProject!);
+		expect(history.redo()).toBe(true);
+		expect(clip.text).toBe('a'.repeat(105));
+		expect(history.undo()).toBe(true);
+		expect(clip.text).toBe('Before');
+		expect(history.undo()).toBe(true);
+		expect(globalState.getSpeechClips).toHaveLength(0);
+	});
+
+	test('cancel restores the initial parts across more than 100 separate field edits', async () => {
+		const { root } = await mountComposer(1280);
+		globalState.getSpeechTrack.addTranscript(
+			[textPart('Before'), citationPart('Quote'), textPart('After')],
+			3000,
+			0
+		);
+		const clip = globalState.getSpeechClips[0];
+		globalState.getSubtitlesEditorState.editSubtitle = clip;
+		await tick();
+		const original = JSON.stringify(clip.parts);
+		const fields = root.querySelectorAll<HTMLTextAreaElement>('textarea');
+		for (let i = 0; i < 105; i++) {
+			const field = fields[i % 2];
+			field.value = 'change ' + i;
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+		}
+		expect(clip.text).toContain('104');
+		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+		expect(JSON.stringify(clip.parts)).toBe(original);
+	});
+
+	test('loads neighbouring words when scrolling in a long speech', async () => {
+		const { root } = await mountComposer(1280);
+		const track = globalState.getSpeechTrack;
+		for (let i = 0; i < 50; i++)
+			track.addTranscript(
+				'one two three four five six seven eight nine ten',
+				(i + 1) * 1000,
+				i * 1000
+			);
+		globalState.getSubtitlesEditorState.editSubtitle = globalState.getSpeechClips[25];
+		await expect.poll(() => root.querySelector('[data-word-index="250"]')).toBeTruthy();
+		const band = root.querySelector<HTMLElement>('.transcript-band')!;
+		expect(band.querySelectorAll('.transcript-word').length).toBeLessThan(500);
+		band.scrollLeft = band.scrollWidth;
+		band.dispatchEvent(new Event('scroll'));
+		await expect.poll(() => !!band.querySelector('[data-word-index="400"]')).toBe(true);
+		band.scrollLeft = 0;
+		band.dispatchEvent(new Event('scroll'));
+		await expect.poll(() => !!band.querySelector('[data-word-index="100"]')).toBe(true);
+	});
+
+	test('cancel leaves a separate command intact', async () => {
+		const { root, history } = await mountComposer(1280);
+		globalState.getSpeechTrack.addTranscript('Before', 3000, 0);
+		const clip = globalState.getSpeechClips[0];
+		globalState.getSubtitlesEditorState.editSubtitle = clip;
+		await tick();
+		const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+		input.value = 'After';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		history.track('bookmark', () => {
+			clip.bookmarked = true;
+		});
+		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+		expect(clip.bookmarked).toBe(true);
+		expect(clip.text).toBe('Before');
+	});
 	test('quotes only the selected text and undoes the insertion in a creation draft', async () => {
 		const { root } = await mountComposer(1280);
 		const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;

@@ -10,6 +10,7 @@ import {
 	isCompleteQuranOnlySubtitle,
 	type SpeechPart,
 	type QuranPart,
+	referenceKey,
 	speechSeparator
 } from '$lib/core/speechParts';
 
@@ -93,9 +94,10 @@ export class ProjectTranslation extends SerializableBase {
 					(fields.has('manuallyEdited') ||
 						fields.has('status') ||
 						(fields.has('text') &&
-							String(fields.get('text'))
-								.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)
-								?.join() !== target.text.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)?.join()))) ||
+							((!String(fields.get('text')).trim() && !!target.text.trim()) ||
+								String(fields.get('text'))
+									.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)
+									?.join() !== target.text.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)?.join())))) ||
 				(target instanceof SubtitleClip &&
 					[
 						'startTime',
@@ -111,6 +113,45 @@ export class ProjectTranslation extends SerializableBase {
 				return;
 			}
 		}
+	}
+
+	/**
+	 * Réévalue les sources modifiées une seule fois par commande, y compris les corrections IA.
+	 * @param {Project} project Projet de discours.
+	 * @param {ReadonlyMap<object,ReadonlyMap<PropertyKey,unknown>>} changes Valeurs avant édition.
+	 * @returns {void}
+	 */
+	reviewSpeechChanges(
+		project: Project,
+		changes: ReadonlyMap<object, ReadonlyMap<PropertyKey, unknown>>
+	): void {
+		const affected = new Set<Edition>();
+		for (const [clip, fields] of changes) {
+			const old = fields.get('parts');
+			if (!(clip instanceof SpeechClip) || !Array.isArray(old)) continue;
+			/** @param {SpeechPart[]} parts Portions ordonnées. @returns {string} Identités et contenu hors mise en forme. */
+			const source = (parts: SpeechPart[]) =>
+				JSON.stringify(
+					parts.flatMap((p) => {
+						const value =
+							p.type === 'quran' ? referenceKey(p.reference) : p.text.trim().replace(/\s+/gu, ' ');
+						return value ? [[p.id, p.type, value]] : [];
+					})
+				);
+			if (source(old) === source(clip.parts)) continue;
+			for (const edition of this.addedTranslationEditions) {
+				const tr = clip.translations[edition.name];
+				if (
+					!tr ||
+					changes.get(tr)?.has('status') ||
+					(!tr.isStatusComplete() && tr.status !== 'ai translated')
+				)
+					continue;
+				tr.status = 'to review';
+				affected.add(edition);
+			}
+		}
+		for (const edition of affected) this.updateProjectPercentage(project, edition);
 	}
 
 	private TEXT_NO_TRANSLATION_AVAILABLE = 'No translation found';

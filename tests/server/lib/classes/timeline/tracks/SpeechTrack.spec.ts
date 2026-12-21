@@ -476,6 +476,69 @@ describe('SpeechTrack', () => {
 		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
 	});
 
+	it('audit - restoring the whole verse cannot leave a reviewed fragment', () => {
+		const part = quranPart({ ...ref, startWord: 2, endWord: 3 });
+		const catalog = project.content.projectTranslation;
+		const fr = new Edition('fr', 'fr', 'Test', 'French', 'ltr', '', '', '', '');
+		catalog.addedTranslationEditions = [fr];
+		catalog.versesTranslations.fr = { '1:1': 'one two three four' };
+		expect(track.addTranscript([part], 3000)).toBe(true);
+		const clip = track.clips[0] as SpeechClip;
+		const tr = clip.translations.fr;
+		Object.assign(tr.getOrCreateQuranSegment(part.id, 3), { startUnitIndex: 1, endUnitIndex: 2 });
+		tr.updateStatus('reviewed', fr, project);
+		const full = { ...part, reference: ref };
+		expect(track.editTranscript(clip, [full])).toBe(true);
+		const text = catalog.resolveSpeechQuranText('fr', tr, full);
+		expect(text).toBe('one two three four');
+		expect(tr.status).toBe('to review');
+		expect(project.detail.translations.fr.percentage).toBe(0);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(catalog.resolveSpeechQuranText('fr', tr, part)).toBe('two three');
+		expect(tr.status).toBe('reviewed');
+	});
+
+	it('audit - shortening the speech in the band flags the retained translation', async () => {
+		const { buildTranscriptBandWords, createTranscriptBandSelection } = await import(
+			'$lib/services/speech/TranscriptBandService'
+		);
+		const part = textPart('one two three four');
+		const catalog = project.content.projectTranslation;
+		const fr = new Edition('fr', 'fr', 'Test', 'French', 'ltr', '', '', '', '');
+		catalog.addedTranslationEditions = [fr];
+		expect(track.addTranscript([part], 3000)).toBe(true);
+		const clip = track.clips[0] as SpeechClip;
+		const tr = clip.translations.fr;
+		tr.textPart(part.id).text = 'un deux trois quatre';
+		tr.updateStatus('reviewed', fr, project);
+		const words = await buildTranscriptBandWords([clip]);
+		const selection = createTranscriptBandSelection(words, 1, 2, clip.id);
+		expect(track.editTranscript(clip, selection.parts)).toBe(true);
+		expect(clip.text).toBe('two three');
+		expect(tr.status).toBe('to review');
+		expect(tr.textPart(part.id).text).toBe('un deux trois quatre');
+		expect(project.detail.translations.fr.percentage).toBe(0);
+	});
+
+	it('ignores whitespace but reopens AI translations after a source correction', () => {
+		const part = citationPart('one two');
+		const catalog = project.content.projectTranslation;
+		const fr = new Edition('fr', 'fr', 'Test', 'French', 'ltr', '', '', '', '');
+		catalog.addedTranslationEditions = [fr];
+		track.addTranscript([part], 3000);
+		const clip = track.clips[0] as SpeechClip;
+		const tr = clip.translations.fr;
+		tr.textPart(part.id).text = 'un deux';
+		tr.updateStatus('ai translated', fr, project);
+		track.editTranscript(clip, [{ ...part, text: 'one  two' }]);
+		expect(tr.status).toBe('ai translated');
+		getProjectSession(project).history.track('correct source', () =>
+			clip.setParts([{ ...part, text: 'two' }])
+		);
+		expect(tr.status).toBe('to review');
+		expect(tr.textPart(part.id).text).toBe('un deux');
+	});
+
 	it('reopens every completed edition when a full speech verse becomes a word range', () => {
 		const part = quranPart(ref);
 		const catalog = project.content.projectTranslation;

@@ -175,6 +175,37 @@ describe('TranscriptBandService', () => {
 		expect(words.map((word) => word.clipId)).toEqual([10, null, 20]);
 	});
 
+	it('keeps long overlaps, stable ties and the inclusive 250 ms window across pauses', async () => {
+		const words = await buildTranscriptBandWords(
+			[
+				createClip(1, 0, 'long', [{ word: 'long', start: 0, end: 4 }]),
+				createClip(2, 500, 'brief', [{ word: 'brief', start: 0, end: 0.1 }]),
+				createClip(3, 0, 'long', [{ word: 'long', start: 0, end: 4 }]),
+				createClip(4, 20000, 'الله', [{ word: 'الله', start: 0, end: 0.1 }])
+			],
+			{
+				language: 'ar',
+				device: 'groq',
+				model: 'whisper-large-v3',
+				wordTimestampsAvailable: true,
+				segments: [
+					{
+						start: 0,
+						end: 24.251,
+						text: 'long long الله الله',
+						words: [
+							{ word: 'long', start: 2, end: 2.5 },
+							{ word: 'long', start: 3, end: 3.1 },
+							{ word: 'الله', start: 19.75, end: 19.85 },
+							{ word: 'الله', start: 24.151, end: 24.251 }
+						]
+					}
+				]
+			}
+		);
+		expect(words.map((w) => w.clipId)).toEqual([1, 1, 4, null]);
+	});
+
 	it('does not assign a removed raw word to a nearby different word', async () => {
 		const words = await buildTranscriptBandWords(
 			[createClip(10, 1400, 'kept', [{ word: 'kept', start: 0, end: 0.4 }])],

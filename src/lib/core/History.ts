@@ -1,6 +1,7 @@
 const missing = Symbol('missing');
 type Changes = Map<object, Map<PropertyKey, unknown>>;
-type Action = { label: string; changes: Changes };
+type EditGroup = { session: object; field?: string };
+type Action = { label: string; changes: Changes; group?: EditGroup };
 type Entry = Action & { revision: number };
 type MutationGuard = (key: PropertyKey) => boolean;
 type GuardScope = { allows: MutationGuard; field?: PropertyKey };
@@ -46,6 +47,7 @@ export class History {
 	}
 
 	private readonly undoStack: Entry[] = [];
+	private readonly sessionStarts = new WeakMap<object, Changes>();
 	private readonly redoStack: Entry[] = [];
 	private readonly frames: Action[] = [];
 	private readonly observed = new WeakMap<object, object>();
@@ -383,8 +385,27 @@ export class History {
 		}
 		if (parent) return;
 		if (frame.changes.size) {
-			this.undoStack.push({ ...frame, revision: this.current });
-			if (this.undoStack.length > 100) this.undoStack.shift();
+			const previous = this.undoStack.at(-1);
+			if (
+				frame.group?.field &&
+				previous?.group?.session === frame.group.session &&
+				previous.group.field === frame.group.field &&
+				!this.redoStack.length
+			) {
+				for (const [target, fields] of frame.changes)
+					for (const [key, before] of fields) remember(previous.changes, target, key, before);
+			} else this.undoStack.push({ ...frame, revision: this.current });
+			if (this.undoStack.length > 100) {
+				const oldest = this.undoStack.shift()!;
+				// Garder les seules valeurs initiales, même si la saisie alterne entre plusieurs champs.
+				if (oldest.group) {
+					const { session } = oldest.group;
+					const start = this.sessionStarts.get(session) ?? new Map();
+					for (const [target, fields] of oldest.changes)
+						for (const [key, value] of fields) remember(start, target, key, value);
+					this.sessionStarts.set(session, start);
+				}
+			}
 			this.redoStack.length = 0;
 			this.current = ++this.sequence;
 		}
@@ -431,10 +452,12 @@ export class History {
 	 * Exécute une commande atomique.
 	 * @param {string} label Libellé.
 	 * @param {() => T} mutate Mutation.
+	 * @param {EditGroup} [group] Identité commune aux saisies successives d'un même champ.
 	 * @returns {T} Résultat de la commande.
 	 */
-	track<T>(label: string, mutate: Synchronous<T>): T {
+	track<T>(label: string, mutate: Synchronous<T>, group?: EditGroup): T {
 		this.begin(label);
+		if (group) this.frames.at(-1)!.group = group;
 		try {
 			const result = mutate();
 			this.commit();
@@ -492,6 +515,34 @@ export class History {
 		this.onChange?.('restore');
 		this.onMutation?.();
 		return true;
+	}
+
+	/**
+	 * Annule les saisies de la session sans dépiler les commandes indépendantes.
+	 * @param {object} session Identité locale de l'éditeur.
+	 * @returns {void}
+	 */
+	cancelSession(session: object): void {
+		if (this.inTransaction) return;
+		while (this.undoStack.at(-1)?.group?.session === session) this.undo();
+		// Une commande intercalée reste en place. Ne restaurer que les champs
+		// qui n'ont pas été réécrits ensuite par une autre commande.
+		const restore: Changes = this.sessionStarts.get(session) ?? new Map();
+		this.sessionStarts.delete(session);
+		if (!restore.size && !this.undoStack.some((entry) => entry.group?.session === session)) return;
+		for (const entry of this.undoStack) {
+			for (const [target, fields] of entry.changes)
+				for (const [key, value] of fields) {
+					if (entry.group?.session === session) remember(restore, target, key, value);
+					else restore.get(target)?.delete(key);
+				}
+		}
+		if (!restore.size) return;
+		this.track('cancel editing session', () => {
+			for (const [target, fields] of restore)
+				for (const key of fields.keys()) this.capture(target, key);
+			this.swap(restore);
+		});
 	}
 
 	/** @returns {boolean} Commande annulée. */

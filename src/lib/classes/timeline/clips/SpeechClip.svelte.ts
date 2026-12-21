@@ -73,8 +73,20 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 				1;
 			if (old.inlineStyleRuns)
 				part.inlineStyleRuns = sliceWordRuns(old.inlineStyleRuns, offset, end);
-			for (const tr of Object.values(this.translations)) {
+			for (const [edition, tr] of Object.entries(this.translations)) {
 				const translated = tr.parts[id];
+				// Une sélection officielle sans personnalisation peut reprendre le verset entier.
+				if (
+					part.reference.startWord === null &&
+					translated?.type === 'quran' &&
+					translated.selection &&
+					!translated.selection.isBruteForce &&
+					!translated.selection.manualText &&
+					!translated.inlineStyleRuns?.length &&
+					!translated.wbwRanges?.length &&
+					resolve?.(edition, tr, part)
+				)
+					delete translated.selection;
 				if (translated?.wbwRanges)
 					translated.wbwRanges = sliceWordLinks(translated.wbwRanges, offset, end);
 			}

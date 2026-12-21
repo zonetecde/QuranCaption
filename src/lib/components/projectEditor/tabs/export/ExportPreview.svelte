@@ -51,7 +51,6 @@
 	const rangeEnd = $derived(imageUnits ? ranges[0]?.end : opts.videoEndTime);
 	const skipped = $derived(excludeTimeRanges([{ start: 0, end: duration }], ranges));
 	let rail: HTMLDivElement;
-	let tap: number | undefined;
 	let playing = $state(false);
 	let index = 0;
 	let started = false;
@@ -84,16 +83,15 @@
 				opts[start ? 'videoStartTime' : 'videoEndTime'] = value;
 			});
 	}
-	let moving:
-		| {
-				id: number;
-				x: number;
-				origin: number;
-				edge?: Edge;
-				skip?: ExportSkipRange;
-				points: number[];
-		  }
-		| undefined;
+	let moving = $state.raw<{
+		id: number;
+		x: number;
+		origin: number;
+		edge?: Edge;
+		skip?: ExportSkipRange;
+		points: number[];
+		scale: number;
+	}>();
 	/** @param {number} time Position en ms. @returns {string} Abscisse sur la piste. */
 	function pct(time: number) {
 		return (time * 100) / duration + '%';
@@ -173,11 +171,9 @@
 	/** @param {PointerEvent} event Début d'un déplacement. @returns {void} */
 	function begin(event: PointerEvent) {
 		if (moving || event.button !== 0) return;
-		if (event.pointerType === 'touch') {
-			tap = event.isPrimary ? event.pointerId : undefined;
-			if (!event.isPrimary || !(event.target as Element).closest('button')) return;
-		}
-		const target = (event.target as Element).closest('button');
+		const target = (event.target as Element).closest<HTMLButtonElement>('button[data-edge]');
+		if (event.pointerType === 'touch' && (!event.isPrimary || !target)) return;
+		if (!target && event.clientX < rail.parentElement!.getBoundingClientRect().left) return;
 		const edge = target?.dataset.edge as Edge | undefined;
 		const skip = opts.skipRanges[Number(target?.dataset.skip)];
 		const origin = edge === 'start' ? (skip?.startTime ?? rangeStart) : (skip?.endTime ?? rangeEnd);
@@ -187,30 +183,57 @@
 			points.push(rangeStart, rangeEnd);
 			if (byTime) for (const range of opts.skipRanges) points.push(range.startTime, range.endTime);
 		}
-		moving = { id: event.pointerId, x: event.clientX, origin, edge, skip, points };
+		moving = {
+			id: event.pointerId,
+			x: event.clientX,
+			origin,
+			edge,
+			skip,
+			points,
+			scale: duration / rail.getBoundingClientRect().width
+		};
 		if (edge && !imageUnits) ProjectHistoryManager.begin('trim export');
 		else if (!edge) move(event);
 	}
 	/** @param {PointerEvent} event Geste sur la piste. @returns {void} */
 	function move(event: PointerEvent) {
 		if (!moving || event.pointerId !== moving.id) return;
-		const rect = rail.getBoundingClientRect();
-		const scale = duration / rect.width;
+		const { scale } = moving;
 		if (moving.edge) {
 			// Conserver le décalage entre le point d'appui et le bord exact de la poignée.
 			const ms = moving.origin + Math.round((event.clientX - moving.x) * scale);
 			if (units) moveUnitEdge(moving.edge, ms);
 			else setEdge(moving.edge, ms, moving.skip, moving.points, 6 * scale);
 		} else {
-			const ms = Math.round((event.clientX - rect.left) * scale);
-			timeline.movePreviewTo = timeline.cursorPosition = snapTime(
-				ms,
-				moving.points,
-				6 * scale,
-				0,
-				duration
-			);
+			seek(event, moving.points);
 		}
+	}
+	/** Le clic natif distingue un appui court du défilement et du pincement.
+	 * @param {MouseEvent} event Point de visée dans les pistes.
+	 * @param {number[]} [points] Repères calculés au début d'un glissement à la souris.
+	 * @returns {void}
+	 */
+	function seek(event: MouseEvent, points?: number[]): void {
+		if (!points && event.clientX < rail.parentElement!.getBoundingClientRect().left) return;
+		const rect = rail.getBoundingClientRect();
+		const scale = duration / rect.width;
+		timeline.movePreviewTo = timeline.cursorPosition = snapTime(
+			Math.round((event.clientX - rect.left) * scale),
+			points ?? (snap ? timelineSnapPoints(project, undefined, []) : []),
+			6 * scale,
+			0,
+			duration
+		);
+	}
+	/** Annule une poignée interrompue, notamment au passage à deux doigts. @returns {void} */
+	function cancel(): void {
+		if (!moving) return;
+		if (moving.edge) {
+			if (imageUnits) moveUnitEdge(moving.edge, moving.origin);
+			else ProjectHistoryManager.cancel();
+		}
+		if (rail.hasPointerCapture(moving.id)) rail.releasePointerCapture(moving.id);
+		moving = undefined;
 	}
 	/** @param {PointerEvent} event Fin du geste. @returns {void} */
 	function finish(event: PointerEvent) {
@@ -326,24 +349,7 @@
 		role="group"
 		aria-label={$LL.export.desk.timeline()}
 		onpointerdown={begin}
-		onpointerup={(event) => {
-			if (
-				!moving &&
-				tap === event.pointerId &&
-				event.pointerType === 'touch' &&
-				!(event.target as Element).closest('button')
-			) {
-				const rect = rail.getBoundingClientRect();
-				const scale = duration / rect.width;
-				timeline.movePreviewTo = timeline.cursorPosition = snapTime(
-					Math.round((event.clientX - rect.left) * scale),
-					snap ? timelineSnapPoints(project, undefined, []) : [],
-					6 * scale,
-					0,
-					duration
-				);
-			}
-		}}
+		onpointercancel={cancel}
 		onpointermove={move}
 		onlostpointercapture={finish}
 	>
@@ -365,10 +371,22 @@
 		{/if}
 	</div>
 {/snippet}
-<div class="export-timeline layout-contents">
+<div
+	class="export-timeline layout-contents"
+	ontouchstartcapture={(event) => {
+		if (event.touches.length > 1) cancel();
+	}}
+>
 	<TimelineRow>
 		<Timeline
-			exportRange={{ start: rangeStart, end: rangeEnd, duration }}
+			exportRange={{
+				start: rangeStart,
+				end: rangeEnd,
+				duration,
+				dragging: !!moving?.edge,
+				begin,
+				seek
+			}}
 			{rangeOverlay}
 			{rangeActions}
 		/>
@@ -389,9 +407,8 @@
 	.rail {
 		position: absolute;
 		inset-block: 0;
-		pointer-events: auto;
-		cursor: crosshair;
-		touch-action: pan-x pan-y;
+		/* Les pistes reçoivent le défilement natif. Seules les poignées le capturent. */
+		pointer-events: none;
 		border-block: 2px solid var(--accent-primary);
 	}
 	.play,

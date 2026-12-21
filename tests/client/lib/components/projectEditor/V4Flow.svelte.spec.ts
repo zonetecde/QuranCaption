@@ -1,3 +1,5 @@
+import type {} from '@vitest/browser/providers/playwright';
+import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -31,7 +33,7 @@ import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/T
 import Exporter from '$lib/services/export/Exporter';
 import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
 import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent, cdp } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -3376,8 +3378,8 @@ it('keeps edit and export framing separate and restores auto fit on request', as
 	expect(getProjectSession(project).history.canUndo).toBe(false);
 });
 
-it('keeps a speech clip unreviewed after seeking in the four export destinations', async () => {
-	await page.viewport(1440, 900);
+it('keeps Speech playback from Export read-only across destinations and resumes review in the editor', async () => {
+	await page.viewport(390, 844);
 	await prepareEditor();
 	const project = await ProjectService.createEmptyProject({
 		name: 'Speech',
@@ -3386,28 +3388,45 @@ it('keeps a speech clip unreviewed after seeking in the four export destinations
 	});
 	globalState.currentProject = project;
 	const clip = new SpeechClip(2000, 4000, 'Speech sample');
+	clip.needsReview = true;
 	clip.hasBeenVerified = false;
 	globalState.getSpeechTrack.clips = [clip];
 	const state = project.projectEditorState;
-	state.currentTab = ProjectEditorTabs.VideoEditor;
-	render(TitleBar);
+	state.currentTab = ProjectEditorTabs.Export;
 	const { container } = render(ProjectEditor);
-	container.style.height = '842px';
-	const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
-	toggle.click();
+	container.style.height = '780px';
 	await tick();
-	expect(
-		Array.from(document.querySelectorAll('nav [data-choice]'), (el) =>
-			el.getAttribute('data-choice')
-		)
-	).toEqual(['video', 'subtitles', 'project', 'images']);
-	state.timeline.cursorPosition = 3000;
+	state.videoPreview.isPlaying = true;
+	for (const choice of ['subtitles', 'project', 'video', 'images', 'subtitles'] as const) {
+		state.export.selectedChoice = choice;
+		await tick();
+		state.timeline.cursorPosition += 450;
+		await tick();
+		expect(clip.hasBeenVerified).toBe(false);
+	}
+	state.timeline.cursorPosition = 2600;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
 	await tick();
-	expect(clip.hasBeenVerified).toBe(false);
-	toggle.click();
+	state.timeline.cursorPosition = 2850;
 	await tick();
-	expect(clip.hasBeenVerified).toBe(false);
+	state.videoPreview.isPlaying = false;
+	await tick();
+	for (const tab of [
+		ProjectEditorTabs.Style,
+		ProjectEditorTabs.Animations,
+		ProjectEditorTabs.VideoEditor
+	]) {
+		state.currentTab = tab;
+		await tick();
+		expect(clip.hasBeenVerified).toBe(false);
+		expect(clip.needsReview).toBe(true);
+	}
 	expect(getProjectSession(project).history.canUndo).toBe(false);
+	state.timeline.cursorPosition = 1000;
+	await tick();
+	state.timeline.cursorPosition = 3100;
+	await tick();
+	expect(clip.hasBeenVerified).toBe(true);
 });
 
 it('retains the collapsed video panels independently of Style and restores both locally', async () => {
@@ -3581,7 +3600,14 @@ it('keeps the visible playhead anchored and shares only sizes across desktop wor
 	expect(container.querySelector<HTMLElement>('.panel-start')!.offsetWidth).toBe(322);
 	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetHeight).toBe(326);
 	await page.viewport(1024, 768);
+	await expect
+		.poll(() => container.querySelector<HTMLElement>('.panel-start')!.offsetWidth)
+		.toBe(292);
+	expect(layout.videoEditorPanelWidth).toBe(322);
 	await page.viewport(1440, 900);
+	await expect
+		.poll(() => container.querySelector<HTMLElement>('.panel-start')!.offsetWidth)
+		.toBe(322);
 	state.currentTab = ProjectEditorTabs.Style;
 	await tick();
 	expect(container.querySelector<HTMLElement>('.panel-start')!.offsetWidth).toBe(322);
@@ -3597,4 +3623,267 @@ it('keeps the visible playhead anchored and shares only sizes across desktop wor
 	);
 	expect(container.querySelector('.panel-extension:not(.end)')?.ariaPressed).toBe('true');
 	expect(getProjectSession(project).history.canUndo).toBe(false);
+});
+
+it.each(['video', 'subtitles', 'project', 'images'])(
+	'does not verify a Speech subtitle on return from %s after keyboard navigation',
+	async (choice) => {
+		await page.viewport(1440, 900);
+		await prepareEditor();
+		const project = await ProjectService.createEmptyProject({
+			name: 'Speech',
+			kind: 'speech',
+			videoDimensions: { width: 1920, height: 1080 }
+		});
+		globalState.currentProject = project;
+		const clip = new SpeechClip(2000, 4000, 'Speech sample');
+		clip.hasBeenVerified = false;
+		clip.needsReview = true;
+		globalState.getSpeechTrack.clips = [clip];
+		const state = project.projectEditorState;
+		state.currentTab = ProjectEditorTabs.VideoEditor;
+		render(TitleBar);
+		const { container } = render(ProjectEditor);
+		container.style.height = '842px';
+		const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
+		toggle.click();
+		await tick();
+		expect(
+			Array.from(document.querySelectorAll('nav [data-choice]'), (el) =>
+				el.getAttribute('data-choice')
+			)
+		).toEqual(['video', 'subtitles', 'project', 'images']);
+		document.querySelector<HTMLButtonElement>(`nav [data-choice="${choice}"]`)!.click();
+		await tick();
+		expect(state.export.selectedChoice).toBe(choice);
+		await userEvent.keyboard('{ArrowUp}');
+		await tick();
+		expect(state.timeline.cursorPosition).toBeGreaterThanOrEqual(clip.startTime);
+		expect(state.timeline.cursorPosition).toBeLessThan(clip.endTime);
+		await tick();
+		expect(clip.hasBeenVerified).toBe(false);
+		toggle.click();
+		await tick();
+		expect(clip.hasBeenVerified).toBe(false);
+		expect(clip.needsReview).toBe(true);
+		expect(getProjectSession(project).history.canUndo).toBe(false);
+	}
+);
+
+it('keeps the end handle under the pointer during a drag in fit mode', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	// Le média continue après le dernier sous-titre.
+	project.content.timeline.getSubtitleTrack().clips.splice(2);
+
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
+
+	toggle.click();
+	await tick();
+
+	const rail = container.querySelector<HTMLElement>('.rail')!;
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(1100);
+	const opts = globalState.getExportState;
+	const duration = project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+	opts.exportRangeMode = 'time';
+	opts.videoStartTime = 0;
+	opts.videoEndTime = duration;
+	await tick();
+	await new Promise(requestAnimationFrame);
+	const end = rail.querySelector<HTMLButtonElement>('[data-edge="end"]')!;
+	/** @returns {number} Position de la poignée dans le document. */
+	const edgeX = () => end.getBoundingClientRect().x;
+	const x = edgeX();
+
+	// Vitest peut réduire son iframe. Chromium reçoit les coordonnées du document parent.
+	const frame = window.frameElement?.getBoundingClientRect();
+	const zoom = frame ? frame.width / innerWidth : 1;
+	const session = cdp();
+	/** @param {string} type Phase du geste. @param {number} dx Déplacement en pixels. @returns {Promise<unknown>} Envoi à Chromium. */
+	const drag = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', dx: number) =>
+		session.send('Input.dispatchMouseEvent', {
+			type,
+			button: 'left',
+			buttons: type === 'mouseReleased' ? 0 : 1,
+			clickCount: 1,
+			x: (frame?.x ?? 0) + (x + 10 + dx) * zoom,
+			y: (frame?.y ?? 0) + (end.getBoundingClientRect().y + 30) * zoom
+		});
+	const width = rail.offsetWidth;
+	await drag('mousePressed', 0);
+	try {
+		await drag('mouseMoved', -150);
+		await new Promise(requestAnimationFrame);
+		expect(rail.offsetWidth).toBe(width);
+		await drag('mouseMoved', -300);
+		await tick();
+		await new Promise(requestAnimationFrame);
+		expect(rail.offsetWidth).toBe(width);
+		expect(opts.videoEndTime).toBeLessThan(duration);
+		expect(Math.abs(edgeX() - (x - 300))).toBeLessThan(8);
+	} finally {
+		await drag('mouseReleased', -300);
+	}
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(width);
+	expect(container.querySelector('.fit')?.ariaPressed).toBe('true');
+});
+it('a 5 px drag moves a proportionally reduced divider by 5 px', async () => {
+	await page.viewport(1024, 800);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+	layout.videoEditorPanelWidth = 390;
+	layout.inspectorWidth = 435;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const { container } = render(ProjectEditor);
+	container.style.height = '742px';
+	await tick();
+	const grip = container.querySelector<HTMLElement>('[data-testid="video-panel-resizer"]')!;
+	/** @returns {number} Largeur présentée par le séparateur. */
+	const getWidth = () => Number(grip.getAttribute('aria-valuenow'));
+	const start = getWidth();
+	expect(start).toBe(254);
+	grip.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: start, bubbles: true }));
+	document.dispatchEvent(new PointerEvent('pointermove', { clientX: start - 5 }));
+	document.dispatchEvent(new PointerEvent('pointerup', { clientX: start - 5 }));
+	await tick();
+	const other = container.querySelector<HTMLElement>('[data-testid="inspector-resizer"]')!;
+	expect(getWidth()).toBeCloseTo(start - 5, 0);
+	expect(other.getAttribute('aria-valuenow')).toBe('288');
+	container.dir = 'rtl';
+	other.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+	await tick();
+	expect(other.getAttribute('aria-valuenow')).toBe('268');
+	expect(getWidth()).toBe(249);
+	grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+	await tick();
+	expect(getWidth()).toBe(220);
+	grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+	await tick();
+	expect(getWidth()).toBe(274);
+	await page.viewport(1440, 900);
+	await expect.poll(() => Number(grip.getAttribute('aria-valuemax'))).toBe(560);
+	expect(getWidth()).toBe(274);
+	expect(other.getAttribute('aria-valuenow')).toBe('268');
+});
+it('allows vertical touch scrolling over both headers and clip bodies in mobile export without seeking during a swipe or pinch', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	for (const kind of [TrackType.Audio, TrackType.Video] as const)
+		for (let i = 0; i < 9; i++) project.content.timeline.tracks.push(new AssetTrack(kind));
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '780px';
+	document.querySelector<HTMLButtonElement>('#export-mode')!.click();
+	await expect
+		.poll(() => container.querySelector<HTMLElement>('[data-pane="picture"]')?.clientHeight ?? 0)
+		.toBeGreaterThan(40);
+	const pane = container.querySelector<HTMLElement>('[data-pane="picture"]')!;
+	const audio = container.querySelector<HTMLElement>('[data-pane="audio"]')!;
+	const cursor = project.projectEditorState.timeline.cursorPosition;
+	// Vitest peut réduire son iframe. Chromium reçoit les coordonnées du document parent.
+	const frame = window.frameElement?.getBoundingClientRect();
+	const session = cdp();
+	/** @param {number} n Délai en ms. @returns {Promise<void>} Attente des événements natifs. */
+	const wait = (n: number) => new Promise<void>((resolve) => setTimeout(resolve, n));
+	const zoom = frame ? frame.width / innerWidth : 1;
+	/** @param {number} x Abscisse. @param {number} y Ordonnée. @returns {{x:number,y:number}} Point dans la fenêtre Chromium. */
+	const point = (x: number, y: number) => ({
+		x: (frame?.x ?? 0) + x * zoom,
+		y: (frame?.y ?? 0) + y * zoom
+	});
+	/** @param {HTMLElement} pane Groupe de pistes. @param {number} x Abscisse. @returns {Promise<number>} Décalage après le balayage. */
+	const swipe = async (pane: HTMLElement, x: number) => {
+		const start = pane.getBoundingClientRect().bottom - 20;
+		pane.scrollTop = 0;
+		await wait(100);
+		await session.send('Input.dispatchTouchEvent', {
+			type: 'touchStart',
+			touchPoints: [point(x, start)]
+		});
+		for (let i = 1; i <= 8; i++) {
+			await session.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [point(x, start - i * 14)]
+			});
+			await wait(28);
+		}
+		await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		await wait(350);
+		return pane.scrollTop;
+	};
+	expect(pane.scrollHeight).toBeGreaterThan(pane.clientHeight);
+	const body = await swipe(pane, 186);
+	const header = await swipe(pane, 34);
+	expect(header).toBeGreaterThan(0);
+	expect(body).toBeGreaterThan(0);
+	expect(await swipe(audio, 186)).toBeGreaterThan(0);
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(cursor);
+	const y = pane.getBoundingClientRect().bottom - 20;
+	const rail = container.querySelector<HTMLElement>('.rail')!;
+	const width = rail.offsetWidth;
+	const opts = globalState.getExportState;
+	const end = opts.videoEndTime;
+	await session.send('Input.dispatchTouchEvent', {
+		type: 'touchStart',
+		touchPoints: [point(155, y), point(225, y)]
+	});
+	await session.send('Input.dispatchTouchEvent', {
+		type: 'touchMove',
+		touchPoints: [point(100, y), point(280, y)]
+	});
+	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(width * 2);
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(cursor);
+	expect(opts.videoEndTime).toBe(end);
+	await session.send('Input.dispatchTouchEvent', {
+		type: 'touchStart',
+		touchPoints: [point(205, y)]
+	});
+	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect.poll(() => project.projectEditorState.timeline.cursorPosition).toBeGreaterThan(0);
+});
+
+it('remembers the last inertial scroll position when returning to the export timeline', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Export;
+	const { container } = render(ProjectEditor);
+	container.style.height = '780px';
+	const tracks = container.querySelector<HTMLElement>('#timeline')!;
+	await expect.poll(() => tracks.clientWidth).toBe(390);
+	for (let i = 0; i < 4; i++) {
+		container.querySelector<HTMLButtonElement>('.zoom button:last-child')!.click();
+		await tick();
+	}
+	await expect.poll(() => tracks.scrollWidth).toBeGreaterThan(600);
+	tracks.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+	tracks.scrollLeft = 80;
+	tracks.dispatchEvent(new Event('scroll'));
+	tracks.dispatchEvent(new TouchEvent('touchend', { bubbles: true }));
+	// La dernière notification du moteur de défilement arrive après le lever du doigt.
+	tracks.scrollLeft = 170;
+	tracks.dispatchEvent(new Event('scroll'));
+	tracks.dispatchEvent(new Event('scrollend'));
+	state.export.selectedChoice = 'project';
+	await tick();
+	state.export.selectedChoice = 'video';
+	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(170);
 });

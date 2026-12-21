@@ -39,6 +39,7 @@
 	let isDragging = $state(false);
 	let resizeStartPosition = 0;
 	let resizeStartValue = 0;
+	let resizeDirection = 1;
 	let resizeContainerSize = 1;
 	let previousBodyCursor = '';
 	let previousBodyUserSelect = '';
@@ -85,6 +86,15 @@
 	}
 
 	/**
+	 * @param {Event} event Interaction sur le séparateur.
+	 * @returns {number} Sens du mouvement dans la direction locale du panneau.
+	 */
+	function direction(event: Event): number {
+		const rtl = orientation === 'vertical' && (event.currentTarget as Element).matches(':dir(rtl)');
+		return reverse !== rtl ? -1 : 1;
+	}
+
+	/**
 	 * Démarre le redimensionnement du séparateur.
 	 * @param {PointerEvent} event Événement initial du pointeur.
 	 * @returns {void}
@@ -94,6 +104,7 @@
 
 		isDragging = true;
 		resizeStartPosition = getPointerPosition(event);
+		resizeDirection = direction(event);
 		resizeStartValue = currentValue;
 		resizeContainerSize = referenceSize || getContainerSize(event.currentTarget as HTMLElement);
 		previousBodyCursor = document.body.style.cursor;
@@ -114,9 +125,7 @@
 	function resize(event: PointerEvent): void {
 		if (!isDragging) return;
 
-		const direction =
-			reverse !== (orientation === 'vertical' && document.documentElement.dir === 'rtl') ? -1 : 1;
-		const pixelDelta = (getPointerPosition(event) - resizeStartPosition) * direction;
+		const pixelDelta = (getPointerPosition(event) - resizeStartPosition) * resizeDirection;
 		const delta = unit === 'percent' ? (pixelDelta / resizeContainerSize) * 100 : pixelDelta;
 		value = clampValue(resizeStartValue + delta);
 	}
@@ -145,21 +154,20 @@
 	 * @returns {void}
 	 */
 	function handleKeydown(event: KeyboardEvent): void {
+		const sign = direction(event);
 		const keyboardStep = step ?? (unit === 'percent' ? 2 : 20);
-		const direction =
-			reverse !== (orientation === 'vertical' && document.documentElement.dir === 'rtl') ? -1 : 1;
 		let nextValue: number | null = null;
 
 		if (event.key === 'Home') nextValue = min;
 		else if (event.key === 'End') nextValue = max;
 		else if (orientation === 'vertical' && event.key === 'ArrowLeft')
-			nextValue = currentValue - keyboardStep * direction;
+			nextValue = currentValue - keyboardStep * sign;
 		else if (orientation === 'vertical' && event.key === 'ArrowRight')
-			nextValue = currentValue + keyboardStep * direction;
+			nextValue = currentValue + keyboardStep * sign;
 		else if (orientation === 'horizontal' && event.key === 'ArrowUp')
-			nextValue = currentValue - keyboardStep * direction;
+			nextValue = currentValue - keyboardStep * sign;
 		else if (orientation === 'horizontal' && event.key === 'ArrowDown')
-			nextValue = currentValue + keyboardStep * direction;
+			nextValue = currentValue + keyboardStep * sign;
 
 		if (nextValue === null) return;
 		event.preventDefault();

@@ -71,8 +71,7 @@
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
 					class="split-end"
-					bind:value={layout.inspectorWidth}
-					displayedValue={grid.right}
+					bind:value={() => grid.right, (value) => grid.setRight(value)}
 					min={250}
 					max={grid.rightMax}
 					reverse
@@ -100,8 +99,7 @@
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
 					class="split-start"
-					bind:value={layout.videoEditorPanelWidth}
-					displayedValue={grid.left}
+					bind:value={() => grid.left, (value) => grid.setLeft(value)}
 					min={220}
 					max={grid.leftMax}
 					dataTestId="subtitles-left-panel-resizer"

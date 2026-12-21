@@ -47,7 +47,7 @@ export type ProjectEditorLayout = {
  * Réduit ensemble les volets sans modifier les préférences.
  * @param {ProjectEditorLayout} layout Dimensions demandées.
  * @param {number} width Largeur disponible en pixels.
- * @returns {{left:number,right:number,leftMax:number,rightMax:number}} Dimensions et limites affichées.
+ * @returns Dimensions, limites et commandes de redimensionnement des volets.
  */
 export function workspaceWidths(layout: ProjectEditorLayout, width: number) {
 	const budget = Math.max(470, width - 482);
@@ -61,10 +61,24 @@ export function workspaceWidths(layout: ProjectEditorLayout, width: number) {
 	);
 	const scale = Math.min(1, (budget - 470) / Math.max(1, left + right - 470));
 	const start = 220 + Math.round((left - 220) * scale);
-	const end = 250 + Math.round((right - 250) * scale);
+	const end = scale < 1 ? budget - start : right;
 	return {
+		// Un geste part des deux tailles affichées. Conserver une préférence encore
+		// réduite en face ferait appliquer une deuxième fois le facteur de réduction.
 		left: start,
+		/** @param {number} value Largeur demandée en pixels. @returns {void} */
+		setLeft(value: number): void {
+			if (value === start) return;
+			if (end !== right) layout.inspectorWidth = end;
+			layout.videoEditorPanelWidth = value;
+		},
 		right: end,
+		/** @param {number} value Largeur demandée en pixels. @returns {void} */
+		setRight(value: number): void {
+			if (value === end) return;
+			if (start !== left) layout.videoEditorPanelWidth = start;
+			layout.inspectorWidth = value;
+		},
 		leftMax: Math.min(560, budget - end),
 		rightMax: Math.min(560, budget - start)
 	};

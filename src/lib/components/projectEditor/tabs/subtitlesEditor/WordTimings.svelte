@@ -499,8 +499,7 @@
 				</aside>
 				<ResizableDivider
 					orientation="vertical"
-					bind:value={layout.videoEditorPanelWidth}
-					displayedValue={grid.left}
+					bind:value={() => grid.left, (value) => grid.setLeft(value)}
 					min={220}
 					max={grid.leftMax}
 				/>
@@ -633,8 +632,7 @@
 				<ResizableDivider
 					orientation="vertical"
 					reverse
-					bind:value={layout.inspectorWidth}
-					displayedValue={grid.right}
+					bind:value={() => grid.right, (value) => grid.setRight(value)}
 					min={250}
 					max={grid.rightMax}
 				/>

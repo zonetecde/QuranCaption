@@ -5,6 +5,7 @@
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import Divider from '../../ResizableDivider.svelte';
+	import { timelineMemory } from '../../timeline/timelineView.svelte';
 	import ExportVideo from './ExportVideo.svelte';
 	import ExportSettings from './ExportSettings.svelte';
 	import ExportImages from './ExportImages.svelte';
@@ -17,6 +18,18 @@
 	const grid = $derived(workspaceWidths(layout, display.width));
 	const opts = $derived(globalState.getExportState);
 	const choice = $derived(opts.selectedChoice);
+	// Toutes les destinations partagent le curseur, même celles sans timeline.
+	$effect(() => {
+		const project = globalState.currentProject;
+		if (project?.kind !== 'speech') return;
+		return () => {
+			const { timeline, videoPreview } = project.projectEditorState;
+			timelineMemory(project, false).preview = {
+				cursor: timeline.cursorPosition,
+				playing: videoPreview.isPlaying
+			};
+		};
+	});
 	let output = $state(false);
 	let expanded = $state(false);
 	const temporal = $derived(choice === 'video' || choice === 'images');
@@ -27,8 +40,6 @@
 	const sheetKey = $derived(landscape ? 'exportLandscapeSheet' : 'exportSheet');
 	const sheet = $derived(Math.min(70, Math.max(24, layout[sheetKey] || 46)));
 
-	const left = $derived(grid.left),
-		right = $derived(grid.right);
 	$effect(() => {
 		void choice;
 		expanded = false;
@@ -51,8 +62,8 @@
 	bind:clientHeight={height}
 	style:--split={split + '%'}
 	style:--sheet={sheet + '%'}
-	style:--left={left + 'px'}
-	style:--right={right + 'px'}
+	style:--left={grid.left + 'px'}
+	style:--right={grid.right + 'px'}
 	use:androidBackButton={() => {
 		if (temporal && expanded) expanded = false;
 		else if (!temporal && output) output = false;
@@ -74,8 +85,7 @@
 			orientation="vertical"
 			min={220}
 			max={grid.leftMax}
-			displayedValue={left}
-			bind:value={layout.videoEditorPanelWidth}
+			bind:value={() => grid.left, (value) => grid.setLeft(value)}
 			dataTestId="export-panel-resizer"
 		/>
 	</div>
@@ -85,8 +95,7 @@
 			reverse
 			min={250}
 			max={grid.rightMax}
-			displayedValue={right}
-			bind:value={layout.inspectorWidth}
+			bind:value={() => grid.right, (value) => grid.setRight(value)}
 		/>
 	</div>
 	{#if display.compact && temporal}

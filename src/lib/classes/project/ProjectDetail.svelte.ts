@@ -12,7 +12,7 @@ import type { SubtitleClip } from '../timeline/clips/Clip.svelte';
 import type { ExportState } from './ProjectEditorState.svelte';
 import type { AssetTrack, SubtitleTrack } from '../timeline/tracks';
 import { Quran } from '../quran/Quran';
-import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
+import { formatVideoName } from '$lib/constants/export';
 
 export class ProjectDetail extends SerializableBase {
 	static NAME_MAX_LENGTH: number = 150;
@@ -187,17 +187,19 @@ export class ProjectDetail extends SerializableBase {
 		fileNameFormat = ''
 	): string {
 		// Si un nom de fichier personnalisé est défini, l'utiliser
-		const customFileName = exportState.customFileName.trim().replace(/\.(mp4|mov|webm)$/i, '');
+		const customFileName = exportState.customFileName
+			.trim()
+			.replace(/(?:\.(?:mp4|mov|webm))+$/i, '');
 		if (customFileName) {
 			const sanitized = customFileName.replace(/[/\\:*?"<>|]/g, '_');
 			return sanitized;
 		}
 
 		if (this.kind === 'speech')
-			return (
-				this.name +
-				(this.speaker && this.speaker !== 'Unknown speaker' ? ' (' + this.speaker + ')' : '')
-			).replace(/[/\\:*?"<>|]/g, '_');
+			return formatVideoName(fileNameFormat, {
+				project_name: this.name,
+				speaker: this.speaker === 'Unknown speaker' ? '' : this.speaker.trim()
+			});
 		const verseRange = VerseRange.forVideo(subtitleClips, exportState);
 		const surahNumbers = [...new Set(verseRange.parts.map((part) => part.surah))];
 		const values = {
@@ -210,12 +212,7 @@ export class ProjectDetail extends SerializableBase {
 				.join(', '),
 			surah_number: surahNumbers.join(', ')
 		};
-		const format = fileNameFormat.trim() || DEFAULT_EXPORT_FILE_NAME_FORMAT;
-		const finalFileName = Object.entries(values).reduce(
-			(fileName, [placeholder, value]) => fileName.replaceAll(`{${placeholder}}`, value),
-			format
-		);
-		return finalFileName.replace(/[/\\:*?"<>|]/g, '');
+		return formatVideoName(fileNameFormat, values);
 	}
 
 	static override fromJSON<T extends SerializableBase>(

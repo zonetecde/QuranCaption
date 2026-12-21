@@ -14,7 +14,10 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
 import type { VideoStyleFileData } from '../styles';
-import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
+import {
+	DEFAULT_EXPORT_FILE_NAME_FORMAT,
+	DEFAULT_SPEECH_FILE_NAME_FORMAT
+} from '$lib/constants/export';
 import type { ExplorerSelection, HomeSortProperty } from '$lib/components/home/homeExplorer';
 import {
 	WBW_TRANSLATION_LANGUAGES,
@@ -106,6 +109,7 @@ export type ExportSettings = {
 
 export type DefaultValuesSettings = {
 	exportFileNameFormat: string;
+	speechFileNameFormat: string;
 	youtubeVideoTitle: string;
 	youtubeVideoDescription: string;
 	showTimelineVideoThumbnails: boolean;
@@ -252,6 +256,7 @@ export default class Settings extends SerializableBase {
 
 	defaultValuesSettings = $state<DefaultValuesSettings>({
 		exportFileNameFormat: DEFAULT_EXPORT_FILE_NAME_FORMAT,
+		speechFileNameFormat: DEFAULT_SPEECH_FILE_NAME_FORMAT,
 		youtubeVideoTitle: '',
 		youtubeVideoDescription: '',
 		showTimelineVideoThumbnails: true
@@ -440,12 +445,17 @@ export default class Settings extends SerializableBase {
 		if (!settings.defaultValuesSettings || typeof settings.defaultValuesSettings !== 'object') {
 			settings.defaultValuesSettings = {
 				exportFileNameFormat: DEFAULT_EXPORT_FILE_NAME_FORMAT,
+				speechFileNameFormat: DEFAULT_SPEECH_FILE_NAME_FORMAT,
 				youtubeVideoTitle: '',
 				youtubeVideoDescription: '',
 				showTimelineVideoThumbnails: true
 			};
 			shouldSave = true;
 		} else {
+			if (!settings.defaultValuesSettings.speechFileNameFormat?.trim()) {
+				settings.defaultValuesSettings.speechFileNameFormat = DEFAULT_SPEECH_FILE_NAME_FORMAT;
+				shouldSave = true;
+			}
 			if (!settings.defaultValuesSettings.exportFileNameFormat?.trim()) {
 				settings.defaultValuesSettings.exportFileNameFormat = DEFAULT_EXPORT_FILE_NAME_FORMAT;
 				shouldSave = true;

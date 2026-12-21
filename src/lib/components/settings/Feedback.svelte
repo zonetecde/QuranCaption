@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale } from '$lib/i18n/i18n-svelte';
 	import { preferences as t } from '$lib/i18n/preferences';
 	import type { Project } from '$lib/classes/project/Project';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -6,6 +7,7 @@
 	import {
 		attach,
 		attachPaths,
+		validEmail,
 		createDraft,
 		deliver,
 		type Draft,
@@ -18,7 +20,7 @@
 	import { onMount, tick } from 'svelte';
 	let {
 		type,
-		draft,
+		draft = $bindable(),
 		owner,
 		source
 	}: {
@@ -37,7 +39,7 @@
 				? (['title', 'situation', 'desired'] as const)
 				: (['comment'] as const)
 	);
-	const invalid = $derived(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.values.email?.trim() || ''));
+	const invalid = $derived(!validEmail(draft.values.email) || draft.field === 'email');
 	onMount(() => {
 		if (type !== 'bug' || !capabilities.fileDrop || !isTauri()) return;
 		const stop = getCurrentWebview().onDragDropEvent((e) => {
@@ -71,6 +73,7 @@
 		if (draft.busy || draft.sent) return;
 		const form = event.currentTarget as HTMLFormElement;
 		checked = true;
+		draft.field = '';
 		if (
 			invalid ||
 			fields.some((k) => !draft.values[k]?.trim()) ||
@@ -84,8 +87,21 @@
 				?.focus();
 			return;
 		}
+		if (draft.error === 'conflict') {
+			draft.id = crypto.randomUUID();
+			draft.pending = null;
+			draft.error = '';
+		}
 		await deliver(type, draft, source, owner, () => globalState.currentProject);
-		if (!draft.sent) return;
+		if (!draft.sent) {
+			await tick();
+			form
+				.querySelector<HTMLElement>(
+					'.stars[data-invalid=true] button, [aria-invalid=true], .drop[data-invalid=true] button, .submit'
+				)
+				?.focus();
+			return;
+		}
 		if (type === 'review') AnalyticsService.trackReview(draft.rating, source);
 		else AnalyticsService.trackSupportFeedback(type === 'bug' ? 'bug' : 'feature', source);
 	}
@@ -107,20 +123,25 @@
 					class="stars"
 					role="group"
 					aria-label={$t.rating()}
-					data-invalid={checked && !draft.rating}
+					data-invalid={checked && (!draft.rating || draft.field === 'rating')}
 				>
 					{#each [1, 2, 3, 4, 5] as n}<button
 							type="button"
 							aria-label={n + ' / 5'}
 							aria-pressed={draft.rating === n}
 							class:on={draft.rating >= n}
-							onclick={() => (draft.rating = n)}>★</button
+							onclick={() => {
+								draft.rating = n;
+								draft.field = '';
+							}}>★</button
 						>{/each}
 				</div>
-				{#if checked && !draft.rating}<small role="alert">{$t.required()}</small>{/if}
+				{#if checked && (!draft.rating || draft.field === 'rating')}<small role="alert"
+						>{$t.required()}</small
+					>{/if}
 			{:else}<p>ⓘ {type === 'idea' ? $t.ideaHelp() : $t.bugHelp()}</p>{/if}
 			{#each fields as key}
-				{@const missing = checked && !draft.values[key]?.trim()}
+				{@const missing = checked && (!draft.values[key]?.trim() || draft.field === key)}
 				<label class:half={key === 'observed' || key === 'expected'}
 					>{key === 'title' && type === 'idea' ? $t.ideaTitle() : $t[key]()}
 					{#if key === 'title'}<input
@@ -129,6 +150,7 @@
 							maxlength="180"
 							aria-invalid={missing}
 							placeholder={type === 'idea' ? $t.ideaEx() : $t.titleEx()}
+							oninput={() => (draft.field = '')}
 							bind:value={draft.values[key]}
 						/>
 					{:else}<textarea
@@ -137,6 +159,7 @@
 							maxlength="8000"
 							aria-invalid={missing}
 							placeholder={$t[`${key}Ex`]()}
+							oninput={() => (draft.field = '')}
 							bind:value={draft.values[key]}
 						></textarea>{/if}
 					{#if missing}<small role="alert">{$t.required()}</small>{/if}</label
@@ -150,6 +173,7 @@
 				</div>
 				<div
 					class="drop"
+					data-invalid={draft.error === 'fileRejected' || draft.error === 'limit'}
 					role="group"
 					ondragover={(e) => e.preventDefault()}
 					ondrop={(e) => {
@@ -187,11 +211,26 @@
 					required
 					maxlength="254"
 					aria-invalid={checked && invalid}
+					oninput={() => (draft.field = '')}
 					bind:value={draft.values.email}
 				/>{#if checked && invalid}<small role="alert">{$t.invalid()}</small>{/if}</label
 			>
-			{#if draft.error}<small role="alert">{$t[draft.error]()}</small>{/if}
-			<button class="submit" type="submit">{draft.busy ? '…' : $t.send()}</button>
+			{#if draft.error}<small role="alert"
+					>{$t[draft.error]()}
+					{#if draft.error === 'rate' && draft.retryAfter}{new Intl.NumberFormat($locale, {
+							style: 'unit',
+							unit: 'second'
+						}).format(draft.retryAfter)}{/if}</small
+				>{/if}
+			<button class="submit" type="submit"
+				>{draft.busy
+					? '…'
+					: draft.error === 'conflict'
+						? $t.sendNew()
+						: draft.pending || draft.error
+							? $t.retrySend()
+							: $t.send()}</button
+			>
 		</fieldset>
 	</form>
 {/if}

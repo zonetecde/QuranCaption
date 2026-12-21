@@ -1450,10 +1450,135 @@ it('captures unsaved edits without asset paths or credentials and retries only f
 		deliver('bug', draft, 'settings_support', p, () => p)
 	]);
 	expect(network).toHaveBeenCalledTimes(2);
+	expect(network.mock.calls[0][1]!.body).toBe(network.mock.calls[1][1]!.body);
 	expect(draft.sent).toBe(true);
 	const form = network.mock.calls[1][1]!.body as FormData;
 	expect(form.getAll('attachment')).toHaveLength(0);
 	expect(decodeProject(JSON.parse(await (form.get('project') as Blob).text())).detail.name).toBe(
 		'Unsaved'
 	);
+});
+
+it.each(['recitation', 'speech'] as const)(
+	'[QC review] preserves the technical stream offsets needed to reproduce a sync bug in %s',
+	async (kind) => {
+		const { AssetType } = await import('$lib/classes/enums');
+		const { timelineStreams } = await import('$lib/classes/timeline/tracks/AssetTrack.svelte');
+		const file = encodeProject(await ProjectService.createEmptyProject({ name: 'review', kind }));
+		file.content.assets = encodeProject(decodeProject(tutorial)).content.assets;
+		const p = decodeProject(file);
+		const asset = p.content.assets[0];
+		asset.type = AssetType.Video;
+		asset.fileName = 'sample.mp4';
+		asset.filePath = '/private-path/sample.mp4';
+		asset.duration.ms = 8000;
+		asset.metadata = {
+			apiKey: 'secret-value',
+			timelineStreams: [
+				{ type: 'video', startMs: 0, durationMs: 8000 },
+				{ type: 'audio', startMs: 300, durationMs: 7700, sourceStartMs: 125 }
+			]
+		};
+		const json = await reportProject(p).text();
+		expect(json).not.toContain('private-path');
+		expect(json).not.toContain('secret-value');
+		const restored = decodeProject(JSON.parse(json));
+		expect(timelineStreams(restored.content.assets[0])).toEqual(timelineStreams(asset));
+		Object.assign((asset.metadata.timelineStreams as object[])[0], {
+			extra: { url: 'https://private.example' }
+		});
+		(asset.metadata.timelineStreams as object[]).push({
+			type: 'audio',
+			startMs: -1,
+			durationMs: 100
+		});
+		const sanitized = await reportProject(p).text();
+		expect(sanitized).not.toContain('private.example');
+		expect(timelineStreams(decodeProject(JSON.parse(sanitized)).content.assets[0])).toEqual(
+			timelineStreams(restored.content.assets[0])
+		);
+		expect(asset.metadata.apiKey).toBe('secret-value');
+	}
+);
+
+it('[QC review] keeps a retry safe when the user edits a report after a lost response', async () => {
+	const draft = createDraft();
+	draft.values = {
+		title: 'Original',
+		observed: 'Video freezes',
+		expected: 'Video plays',
+		steps: 'Press play',
+		email: 'test@example.org'
+	};
+	const version = vi.spyOn(VersionService, 'getAppVersion').mockResolvedValue('4');
+	const originalId = draft.id;
+	const send = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Lost response'));
+	try {
+		await deliver('bug', draft, 'settings_support', null, () => null);
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(draft.sent).toBe(false);
+		draft.values.title = 'Updated';
+		draft.files = [new File(['evidence'], 'sample.txt')];
+		// The current server acknowledges the original ID without storing changed content.
+		send.mockImplementation(async (_url, init) => {
+			const report = JSON.parse(String((init!.body as FormData).get('report')));
+			return Response.json({ id: report.id }, { status: report.id === originalId ? 200 : 201 });
+		});
+		await deliver('bug', draft, 'settings_support', null, () => null);
+		if (draft.sent) {
+			const body = send.mock.calls[1][1]!.body as FormData;
+			const report = JSON.parse(String(body.get('report')));
+			expect(report.title).toBe('Updated');
+			expect(body.getAll('attachment')).toHaveLength(1);
+			expect(report.id).not.toBe(originalId);
+		} else {
+			expect(draft.values.title).toBe('Updated');
+			expect(draft.files).toHaveLength(1);
+		}
+	} finally {
+		send.mockRestore();
+		version.mockRestore();
+	}
+});
+
+it.each([
+	[400, 'badReport'],
+	[409, 'conflict'],
+	[413, 'limit'],
+	[429, 'rate'],
+	[500, 'serverError'],
+	[507, 'storageFull'],
+	[504, 'timedOut']
+] as const)('preserves a failed review on HTTP %i', async (status, error) => {
+	const draft = createDraft();
+	draft.values = { email: 'test@example.org', comment: 'Good' };
+	draft.rating = 5;
+	vi.spyOn(VersionService, 'getAppVersion').mockResolvedValue('4');
+	const network = vi
+		.spyOn(globalThis, 'fetch')
+		.mockResolvedValueOnce(Response.json({ field: 'email', retryAfter: 30 }, { status }));
+	await deliver('review', draft, 'settings_support', null, () => null);
+	expect(draft.error).toBe(error);
+	expect(draft.values.comment).toBe('Good');
+	expect(draft.rating).toBe(5);
+	expect(draft.busy).toBe(false);
+	expect((network.mock.calls[0][1]!.body as FormData).has('project')).toBe(false);
+	if (status === 429) expect(draft.retryAfter).toBe(30);
+	if (status === 400) expect(draft.field).toBe('email');
+});
+
+it('does not clear a draft when the project changes before the server replies', async () => {
+	const project = decodeProject(tutorial);
+	const draft = createDraft();
+	draft.values = { email: 'test@example.org', title: 'Idea', situation: 'a', desired: 'b' };
+	vi.spyOn(VersionService, 'getAppVersion').mockResolvedValue('4');
+	let changed = false;
+	const send = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => {
+		changed = true;
+		return Response.json({ id: draft.id });
+	});
+	await deliver('idea', draft, 'settings_support', project, () => (changed ? null : project));
+	expect((send.mock.calls[0][1]!.body as FormData).has('project')).toBe(false);
+	expect(draft.sent).toBe(false);
+	expect(draft.values.title).toBe('Idea');
 });

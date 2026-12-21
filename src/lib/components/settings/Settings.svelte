@@ -28,8 +28,12 @@
 	type Tab = typeof globalState.uiState.settingsTab;
 	const mobile = $derived(display.compact);
 	const ui = globalState.uiState;
-	const drafts = $state({ bug: createDraft(), idea: createDraft(), review: createDraft() });
-	const owner = untrack(() => globalState.currentProject);
+	const owner = $derived(globalState.currentProject);
+	const drafts = $derived.by(() => {
+		const project = owner;
+		let forms = $state({ bug: createDraft(), idea: createDraft(), review: createDraft() });
+		return { project, forms };
+	});
 	const source = untrack(() => ui.feedbackSource);
 	onDestroy(() => {
 		ui.feedbackSource = 'settings_support';
@@ -269,7 +273,7 @@
 					</div>{/if}
 				{#if tab === 'support'}<Support {go} />
 				{:else if root === 'theme'}<Appearance />
-				{:else if tab === 'default-values'}<DefaultValuesSettings />
+				{:else if tab === 'default-values'}{#key owner}<DefaultValuesSettings />{/key}
 				{:else if tab === 'shortcuts' && desktopShortcuts}{#key $locale}<ShortcutsManager />{/key}
 				{:else if tab === 'ai-key'}<AiKeySettings />
 				{:else if tab === 'transcript-key'}<TranscriptKeySettings />
@@ -280,7 +284,12 @@
 				{:else if tab === 'resources'}<Resources />
 				{:else if tab === 'backup'}<BackupSettings />
 				{:else if tab === 'bug' || tab === 'idea' || tab === 'review'}
-					{#key tab}<Feedback type={tab} draft={drafts[tab]} {owner} {source} />{/key}
+					{#key drafts}{#key tab}<Feedback
+								type={tab}
+								bind:draft={drafts.forms[tab]}
+								owner={drafts.project}
+								{source}
+							/>{/key}{/key}
 				{:else}
 					<About {go} />
 				{/if}

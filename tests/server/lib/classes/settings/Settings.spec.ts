@@ -33,6 +33,18 @@ describe('loading partial editor layout settings', () => {
 		vi.clearAllMocks();
 	});
 
+	it('keeps the Quran model and restores the independent Speech model after saving', async () => {
+		const settings = new Settings();
+		settings.defaultValuesSettings.exportFileNameFormat = 'Q-{surah}';
+		settings.defaultValuesSettings.speechFileNameFormat = 'S-{speaker}';
+		vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(settings.toJSON()));
+		await Settings.load();
+		expect(globalState.settings!.defaultValuesSettings).toMatchObject({
+			exportFileNameFormat: 'Q-{surah}',
+			speechFileNameFormat: 'S-{speaker}'
+		});
+	});
+
 	it.each(['\0\0\0', '{"persistentUiState":'])(
 		'backs up malformed settings (%j) before saving defaults',
 		async (fileContent) => {

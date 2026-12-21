@@ -203,9 +203,11 @@ class GlobalState {
 	generateExportFileName(): string {
 		return (
 			this.currentProject?.detail.generateExportFileName(
-				this.getExportState,
+				{ ...this.getExportState, customFileName: '' },
 				this.getSubtitleClips,
-				this.settings?.defaultValuesSettings.exportFileNameFormat
+				this.settings?.defaultValuesSettings[
+					this.currentProject.kind === 'speech' ? 'speechFileNameFormat' : 'exportFileNameFormat'
+				]
 			) ?? ''
 		);
 	}

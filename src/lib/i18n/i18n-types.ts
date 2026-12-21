@@ -7154,6 +7154,46 @@ type RootTranslation = {
 			 */
 			send: string;
 			/**
+			 * T​h​e​ ​f​i​r​s​t​ ​s​u​b​m​i​s​s​i​o​n​ ​m​a​y​ ​h​a​v​e​ ​a​r​r​i​v​e​d​.​ ​S​e​n​d​ ​t​h​i​s​ ​v​e​r​s​i​o​n​ ​w​i​t​h​ ​a​ ​n​e​w​ ​r​e​f​e​r​e​n​c​e​?
+			 */
+			conflict: string;
+			/**
+			 * S​e​n​d​ ​a​s​ ​n​e​w
+			 */
+			sendNew: string;
+			/**
+			 * R​e​t​r​y
+			 */
+			retrySend: string;
+			/**
+			 * C​h​e​c​k​ ​t​h​e​ ​r​e​p​o​r​t​ ​f​i​e​l​d​s​.
+			 */
+			badReport: string;
+			/**
+			 * A​ ​f​i​l​e​ ​w​a​s​ ​r​e​j​e​c​t​e​d​.​ ​R​e​m​o​v​e​ ​o​r​ ​r​e​p​l​a​c​e​ ​i​t​.
+			 */
+			fileRejected: string;
+			/**
+			 * T​h​e​ ​p​r​o​j​e​c​t​ ​w​a​s​ ​r​e​j​e​c​t​e​d​.​ ​C​h​e​c​k​ ​i​t​ ​b​e​f​o​r​e​ ​r​e​t​r​y​i​n​g​.
+			 */
+			projectRejected: string;
+			/**
+			 * T​o​o​ ​m​a​n​y​ ​a​t​t​e​m​p​t​s​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
+			 */
+			rate: string;
+			/**
+			 * S​e​r​v​e​r​ ​s​t​o​r​a​g​e​ ​i​s​ ​f​u​l​l​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
+			 */
+			storageFull: string;
+			/**
+			 * T​h​e​ ​s​e​r​v​e​r​ ​c​o​u​l​d​ ​n​o​t​ ​p​r​o​c​e​s​s​ ​t​h​e​ ​r​e​q​u​e​s​t​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
+			 */
+			serverError: string;
+			/**
+			 * T​h​e​ ​r​e​q​u​e​s​t​ ​t​i​m​e​d​ ​o​u​t​.​ ​R​e​t​r​y​ ​t​o​ ​c​o​n​f​i​r​m​ ​r​e​c​e​i​p​t​.
+			 */
+			timedOut: string;
+			/**
 			 * R​e​p​o​r​t​ ​a​n​o​t​h​e​r​ ​b​u​g
 			 */
 			anotherBug: string;
@@ -23706,6 +23746,46 @@ export type TranslationFunctions = {
 			 * Send
 			 */
 			send: () => LocalizedString;
+			/**
+			 * The first submission may have arrived. Send this version with a new reference?
+			 */
+			conflict: () => LocalizedString;
+			/**
+			 * Send as new
+			 */
+			sendNew: () => LocalizedString;
+			/**
+			 * Retry
+			 */
+			retrySend: () => LocalizedString;
+			/**
+			 * Check the report fields.
+			 */
+			badReport: () => LocalizedString;
+			/**
+			 * A file was rejected. Remove or replace it.
+			 */
+			fileRejected: () => LocalizedString;
+			/**
+			 * The project was rejected. Check it before retrying.
+			 */
+			projectRejected: () => LocalizedString;
+			/**
+			 * Too many attempts. Try again later.
+			 */
+			rate: () => LocalizedString;
+			/**
+			 * Server storage is full. Try again later.
+			 */
+			storageFull: () => LocalizedString;
+			/**
+			 * The server could not process the request. Try again later.
+			 */
+			serverError: () => LocalizedString;
+			/**
+			 * The request timed out. Retry to confirm receipt.
+			 */
+			timedOut: () => LocalizedString;
 			/**
 			 * Report another bug
 			 */

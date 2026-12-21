@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import { videoFileExtension } from '$lib/constants/export';
 	import { videoEncoding } from '$lib/services/export/videoEncoding';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
@@ -695,13 +696,7 @@
 		while (b) [a, b] = [b, a % b];
 		return dim.width / a + ':' + dim.height / a;
 	});
-	const extension = $derived(
-		!opts.exportWithoutBackground
-			? 'mp4'
-			: opts.transparentExportFormat === 'mov_prores_4444'
-				? 'mov'
-				: 'webm'
-	);
+	const extension = $derived(videoFileExtension(opts));
 	const codec = $derived(
 		extension === 'mp4'
 			? pref.videoCodec === 'h264'
@@ -1041,7 +1036,7 @@
 			<label
 				>{$LL.export.exportFileName()}<span class="relative"
 					><input
-						placeholder={project.detail.name}
+						placeholder={globalState.generateExportFileName()}
 						bind:value={opts.customFileName}
 						onchange={() =>
 							(opts.customFileName = opts.customFileName.replace(/\.(mp4|mov|webm)$/i, ''))}

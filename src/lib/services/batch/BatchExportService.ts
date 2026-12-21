@@ -1,3 +1,4 @@
+import { videoFileExtension } from '$lib/constants/export';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { TrackType } from '$lib/classes/enums';
 import { type Batch, type BatchProjectItem } from '$lib/classes/project/Batch';
@@ -405,21 +406,20 @@ export class BatchExportService {
 			await this.persist(batch);
 			try {
 				await this.saveProject(project);
-				const extension = project.projectEditorState.export.exportWithoutBackground
-					? project.projectEditorState.export.transparentExportFormat === 'webm_vp9_alpha'
-						? 'webm'
-						: 'mov'
-					: 'mp4';
-				const subtitleClips = project.content.timeline
-					.getRecitationTrack()
-					.clips.filter((clip): clip is SubtitleClip => clip.type === 'Subtitle');
+				const extension = videoFileExtension(project.projectEditorState.export);
+				const subtitleClips =
+					project.detail.kind === 'speech'
+						? []
+						: project.content.timeline
+								.getRecitationTrack()
+								.clips.filter((clip): clip is SubtitleClip => clip.type === 'Subtitle');
 				const outputPath = await this.reserveOutputPath(
 					outputFolder,
 					sanitizeBatchExportFileName(
 						project.detail.generateExportFileName(
 							project.projectEditorState.export,
 							subtitleClips,
-							options.fileNameFormat
+							options.fileNameFormats[project.detail.kind]
 						)
 					),
 					extension,

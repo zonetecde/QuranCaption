@@ -136,3 +136,17 @@ describe('ProjectDetail', () => {
 		);
 	});
 });
+
+it('uses the Speech format without empty parentheses and respects custom filenames', () => {
+	const detail = new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech');
+	const state = { videoStartTime: 0, videoEndTime: 1000, customFileName: '' };
+	expect(detail.generateExportFileName(state, [])).toBe('Lesson (Speaker)');
+	expect(detail.generateExportFileName(state, [], 'MY:{project_name}-{speaker}.mp4.mp4')).toBe(
+		'MY_Lesson-Speaker'
+	);
+	detail.speaker = 'Unknown speaker';
+	expect(detail.generateExportFileName(state, [])).toBe('Lesson');
+	expect(
+		detail.generateExportFileName({ ...state, customFileName: 'Other.mov.mp4' }, [], 'Ignored')
+	).toBe('Other');
+});

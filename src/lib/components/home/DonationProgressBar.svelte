@@ -1,13 +1,4 @@
-<script lang="ts">
-	import 'material-icons/iconfont/material-icons.css';
-	import { globalState } from '$lib/runes/globalState.svelte';
-	import Settings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
-	import toast from 'svelte-5-french-toast';
-
-	let { suppressed = false, inline = false }: { suppressed?: boolean; inline?: boolean } = $props();
-
+<script module lang="ts">
 	const DONATION_API_URL = 'https://api.qurancaption.com/donation/progress';
 	const CACHE_MS = 5 * 60 * 1000;
 	const BANNER_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000;
@@ -17,6 +8,42 @@
 		goal: number;
 		updatedAt: string;
 	};
+
+	const goals = new Map<string, { request: Promise<DonationData>; expires: number }>();
+
+	/** @param {string} product Objectif du produit. @returns {Promise<DonationData>} Progression partagée pendant cinq minutes après réception. */
+	export function donationProgress(
+		product: 'quran-caption' | 'minbar-caption' = 'quran-caption'
+	): Promise<DonationData> {
+		const cached = goals.get(product);
+		if (cached && Date.now() < cached.expires) return cached.request;
+		const request = fetch(DONATION_API_URL + '?product=' + product)
+			.then(async (response) => {
+				if (!response.ok) throw new Error('HTTP ' + response.status);
+				const data: DonationData = await response.json();
+				if (!Number.isFinite(data.currentAmount) || !Number.isFinite(data.goal) || data.goal <= 0)
+					throw Error();
+				goals.set(product, { request, expires: Date.now() + CACHE_MS });
+				return data;
+			})
+			.catch((error) => {
+				goals.delete(product);
+				throw error;
+			});
+		goals.set(product, { request, expires: Infinity });
+		return request;
+	}
+</script>
+
+<script lang="ts">
+	import 'material-icons/iconfont/material-icons.css';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import Settings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
+	import LL from '$lib/i18n/i18n-svelte';
+	import { get } from 'svelte/store';
+	import toast from 'svelte-5-french-toast';
+
+	let { suppressed = false, inline = false }: { suppressed?: boolean; inline?: boolean } = $props();
 
 	let currentAmount = $state(0);
 	let goal = $state(250);
@@ -32,16 +59,10 @@
 		return new Intl.DateTimeFormat(lang, { month: 'long' }).format(new Date());
 	});
 
-	let lastFetchTime = 0;
-	let cachedData: DonationData | null = null;
-
-	async function fetchProgress() {
+	/** @returns {Promise<void>} Charge la progression partagée sans masquer les liens de soutien. */
+	async function loadProgress() {
 		try {
-			const response = await fetch(DONATION_API_URL);
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			const data = (await response.json()) as DonationData;
-			cachedData = data;
-			lastFetchTime = Date.now();
+			const data = await donationProgress();
 			currentAmount = data.currentAmount;
 			goal = data.goal;
 		} catch {
@@ -49,16 +70,6 @@
 		} finally {
 			isLoading = false;
 		}
-	}
-
-	async function loadProgress() {
-		if (cachedData && Date.now() - lastFetchTime < CACHE_MS) {
-			currentAmount = cachedData.currentAmount;
-			goal = cachedData.goal;
-			isLoading = false;
-			return;
-		}
-		await fetchProgress();
 	}
 
 	function shouldShowBanner(): boolean {

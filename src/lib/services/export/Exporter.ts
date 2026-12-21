@@ -1,3 +1,4 @@
+import { videoFileExtension } from '$lib/constants/export';
 import type { TimeRange } from './exportRanges';
 import type { SubtitleExportSettings } from '$lib/classes/settings/Settings.svelte';
 import { getProjectSubtitleClips } from '$lib/editor/translations/translationEdits';
@@ -229,7 +230,10 @@ export function captureVideoOptions() {
 	return {
 		preferences: capturePreferences(),
 		randomBackgroundFolder: globalState.settings?.exportSettings.randomBackgroundFolder ?? '',
-		fileNameFormat: globalState.settings?.defaultValuesSettings.exportFileNameFormat ?? ''
+		fileNameFormats: {
+			speech: globalState.settings?.defaultValuesSettings.speechFileNameFormat ?? '',
+			recitation: globalState.settings?.defaultValuesSettings.exportFileNameFormat ?? ''
+		}
 	};
 }
 
@@ -483,16 +487,12 @@ export default class Exporter {
 	static async exportVideo(sourceProject: Project) {
 		const project = sourceProject.clone();
 		const options = captureVideoOptions();
-		const videoExtension = project.projectEditorState.export.exportWithoutBackground
-			? project.projectEditorState.export.transparentExportFormat === 'webm_vp9_alpha'
-				? 'webm'
-				: 'mov'
-			: 'mp4';
+		const videoExtension = videoFileExtension(project.projectEditorState.export);
 		const exportFileName =
 			project.detail.generateExportFileName(
 				project.projectEditorState.export,
 				getProjectSubtitleClips(project),
-				options.fileNameFormat
+				options.fileNameFormats[project.kind]
 			) +
 			'.' +
 			videoExtension;
@@ -550,11 +550,7 @@ export default class Exporter {
 		const revision = sourceProject.clone();
 		const options = captureVideoOptions();
 		const requestedRanges = ranges.map(({ startTime, endTime }) => ({ startTime, endTime }));
-		const videoExtension = revision.projectEditorState.export.exportWithoutBackground
-			? revision.projectEditorState.export.transparentExportFormat === 'webm_vp9_alpha'
-				? 'webm'
-				: 'mov'
-			: 'mp4';
+		const videoExtension = videoFileExtension(revision.projectEditorState.export);
 		const exportFolder = await ExportService.getExportFolder();
 		const reservedPaths = new Set(
 			globalState.exportations
@@ -572,7 +568,7 @@ export default class Exporter {
 			const baseFileName = project.detail.generateExportFileName(
 				project.projectEditorState.export,
 				subtitleClips,
-				options.fileNameFormat
+				options.fileNameFormats[project.kind]
 			);
 
 			let collisionSuffix = 0;

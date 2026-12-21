@@ -1,6 +1,11 @@
 <script lang="ts">
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
+	import {
+		DEFAULT_EXPORT_FILE_NAME_FORMAT,
+		DEFAULT_SPEECH_FILE_NAME_FORMAT,
+		formatVideoName,
+		videoFileExtension
+	} from '$lib/constants/export';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { preferences } from '$lib/i18n/preferences';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -26,6 +31,10 @@
 		}
 	);
 
+	let selected = $state<'speech' | 'recitation'>();
+	const kind = $derived(selected ?? globalState.currentProject?.kind ?? 'recitation');
+	const speech = $derived(kind === 'speech');
+	const key = $derived(speech ? 'speechFileNameFormat' : 'exportFileNameFormat');
 	const placeholders = [
 		{ token: '{project_name}', description: 'placeholderProjectName' },
 		{ token: '{reciter}', description: 'placeholderReciter' },
@@ -41,8 +50,10 @@
 	async function saveExportFileNameFormat(): Promise<void> {
 		const settings = globalState.settings;
 		if (!settings) return;
-		if (!settings.defaultValuesSettings.exportFileNameFormat.trim()) {
-			settings.defaultValuesSettings.exportFileNameFormat = DEFAULT_EXPORT_FILE_NAME_FORMAT;
+		if (!settings.defaultValuesSettings[key].trim()) {
+			settings.defaultValuesSettings[key] = speech
+				? DEFAULT_SPEECH_FILE_NAME_FORMAT
+				: DEFAULT_EXPORT_FILE_NAME_FORMAT;
 		}
 		await Settings.save();
 	}
@@ -63,7 +74,7 @@
 			format.selectionEnd ?? format.value.length,
 			'end'
 		);
-		globalState.settings!.defaultValuesSettings.exportFileNameFormat = format.value;
+		globalState.settings!.defaultValuesSettings[key] = format.value;
 		format.focus();
 		void Settings.save();
 	}
@@ -129,19 +140,34 @@
 				{copy.defaultExportFileName()}
 			</label>
 			<p class="text-sm text-thirdly">{copy.defaultExportFileNameDescription()}</p>
+			<div class="flex flex-wrap gap-2">
+				{#each ['recitation', 'speech'] as option}
+					<button
+						type="button"
+						class="rounded-md bg-accent px-3 py-2 text-sm"
+						class:text-accent-primary={kind === option}
+						aria-pressed={kind === option}
+						onclick={() => (selected = option === 'speech' ? 'speech' : 'recitation')}
+					>
+						{option === 'speech' ? $LL.home.speech() : $LL.home.recitation()}
+					</button>
+				{/each}
+			</div>
 			<input
 				id="default-export-file-name"
 				bind:this={format}
 				type="text"
 				class="input w-full"
-				bind:value={globalState.settings!.defaultValuesSettings.exportFileNameFormat}
+				bind:value={globalState.settings!.defaultValuesSettings[key]}
 				onchange={saveExportFileNameFormat}
 			/>
 			<div class="flex flex-wrap gap-2 my-3">
-				{#each placeholders as placeholder (placeholder.token)}
+				{#each speech ? [placeholders[0], { token: '{speaker}', description: 'speaker' } as const] : placeholders as placeholder (placeholder.token)}
 					<button
 						class="rounded-md bg-accent px-3 py-2 text-xs font-semibold"
-						title={copy[placeholder.description]()}
+						title={placeholder.description === 'speaker'
+							? $LL.home.speaker()
+							: copy[placeholder.description]()}
 						onclick={() => insert(placeholder.token)}>{placeholder.token}</button
 					>
 				{/each}
@@ -149,16 +175,22 @@
 			<output
 				class="block bg-accent rounded-md p-3 text-sm text-accent-primary break-all"
 				dir="auto"
-				>{globalState.generateExportFileName() ||
-					(
-						globalState.settings!.defaultValuesSettings.exportFileNameFormat ||
-						DEFAULT_EXPORT_FILE_NAME_FORMAT
-					)
-						.replaceAll('{project_name}', $preferences.project())
-						.replaceAll('{surah}', 'Al-Fatiha')
-						.replaceAll('{reciter}', copy.placeholderReciter())
-						.replaceAll('{verse_range}', '1-7')
-						.replaceAll('{surah_number}', '1')}.mp4</output
+				>{globalState.currentProject?.kind === kind
+					? globalState.generateExportFileName()
+					: formatVideoName(
+							globalState.settings!.defaultValuesSettings[key],
+							speech
+								? { project_name: $preferences.project(), speaker: $LL.home.speaker() }
+								: {
+										project_name: $preferences.project(),
+										surah: 'Al-Fatiha',
+										reciter: copy.placeholderReciter(),
+										verse_range: '1-7',
+										surah_number: '1'
+									}
+						)}.{videoFileExtension(
+					globalState.currentProject?.kind === kind ? globalState.getExportState : undefined
+				)}</output
 			>
 		</div>
 	</div>

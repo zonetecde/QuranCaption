@@ -1,12 +1,16 @@
 <script lang="ts">
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
-	import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { type QuranPart } from '$lib/core/speechParts';
+	import {
+		WbwTranslationService,
+		type WbwTranslationLanguageCode
+	} from '$lib/services/translations/WbwTranslationService';
 	import { globalState } from '$lib/runes/globalState.svelte';
 
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 
-	let { subtitle }: { subtitle: SpeechClip } = $props();
+	let { anchor }: { anchor: QuranPart } = $props();
 	let renderVersion = $state(0);
 	const renderParts = $derived.by(() => {
 		void renderVersion;
@@ -14,40 +18,68 @@
 			globalState.getStyle('arabic-quran', 'mushaf-style')?.value ?? 'Uthmani'
 		);
 		const fontFamily = String(globalState.getStyle('arabic-quran', 'font-family')?.value ?? 'QPC2');
-		return getTranscriptReferenceRenderParts(subtitle.parts, mushafStyle, fontFamily);
+		return getTranscriptReferenceRenderParts([anchor], mushafStyle, fontFamily, false);
 	});
 	$effect(() => {
 		for (const part of renderParts) if (part.font) QPCFontProvider.loadEditorPages(part.font);
 	});
 	$effect(() => {
-		if (!subtitle.parts.some((part) => part.type === 'quran')) return;
-		void prefetchTranscriptReferences([subtitle.parts])
+		void prefetchTranscriptReferences([[anchor]])
 			.then(() => {
 				// Les glyphes QPC sont chargés après le verset et ne sont pas réactifs.
 				renderVersion += 1;
 			})
 			.catch((reason) => console.error(reason));
 	});
+	/**
+	 * Retourne la langue WBW choisie dans les paramètres de l'éditeur.
+	 * @returns {WbwTranslationLanguageCode} Code de langue WBW à utiliser.
+	 */
+	function getQuranWbwLanguageCode(): WbwTranslationLanguageCode {
+		return globalState.settings?.persistentUiState.wbwTranslationLanguage ?? 'en';
+	}
+
+	let meanings = $state<string[]>([]);
+	$effect(() => {
+		const { surah, verse, startWord, endWord } = anchor.reference;
+		meanings = [];
+		if (
+			!globalState.currentProject?.projectEditorState.translationsEditor.showMeanings ||
+			startWord === null ||
+			endWord === null
+		)
+			return;
+		let active = true;
+		void WbwTranslationService.getWordsForRange(
+			getQuranWbwLanguageCode(),
+			surah,
+			verse,
+			startWord - 1,
+			endWord - 1
+		)
+			.then((words) => {
+				if (active) meanings = words.filter((word) => word.trim());
+			})
+			.catch(console.error);
+		return () => {
+			active = false;
+		};
+	});
 </script>
 
-<div class="relative rounded-xl border border-color bg-accent/70 p-2 sm:p-4">
+{#each renderParts as part (part.id)}
 	<div
-		class="noto-sans-arabic text-start leading-[1.9] text-primary"
-		dir="auto"
-		style="font-size:calc(1.5rem * var(--reading-scale,1));"
+		class="noto-sans-arabic"
+		style:font-size="calc(28px * var(--reading-scale,1))"
+		style={part.extraCss}
+		dir="rtl"
 	>
-		{#each renderParts as part (part.id)}
-			<span
-				class={part.isQuran
-					? 'rounded-md bg-emerald-500/10 px-1 text-primary'
-					: part.isCitation
-						? 'rounded-md bg-amber-500/10 px-1 text-primary'
-						: ''}
-				style={part.extraCss}
-				dir={part.isQuran ? 'rtl' : 'auto'}
-			>
-				{part.text}
-			</span>
-		{/each}
+		{part.text}
 	</div>
-</div>
+{/each}
+{#if meanings.length}<div
+		class="text-xs text-thirdly"
+		dir={WbwTranslationService.getLanguageDirection(getQuranWbwLanguageCode())}
+	>
+		{meanings.join(' · ')}
+	</div>{/if}

@@ -26,6 +26,7 @@
 	let readingWidth = $state(0);
 	const canCenter = $derived(readingWidth > 580 && !nav.speech);
 	let barHeight = $state(0);
+	let preview = $state(false);
 	let barHidden = $state(false);
 	const autoHide = $derived(!editor.focus && !!nav.current && nav.visible.length > 0);
 	let adding = $state<number | null>(null),
@@ -152,6 +153,7 @@
 		style:--translation-scale={1 + sizes[1] * 0.125}
 	>
 		<nav
+			class:speechBar={nav.speech}
 			bind:offsetHeight={barHeight}
 			class:retracted={autoHide && barHidden}
 			onfocusin={() => (barHidden = false)}
@@ -180,8 +182,21 @@
 					>
 				</div>
 			{/if}
+			{#if nav.speech && nav.current && nav.visible.length}
+				<button
+					class="preview ms-auto"
+					aria-pressed={preview}
+					aria-label={preview ? $LL.common.edit() : $labels.preview()}
+					title={preview ? $LL.common.edit() : $labels.preview()}
+					onclick={() => (preview = !preview)}
+					><Icon name="Eye" size={16} /><span
+						>{preview ? $LL.common.edit() : $labels.preview()}</span
+					></button
+				>
+			{/if}
 			<button
-				class="ai ms-auto"
+				class="ai"
+				class:ms-auto={!nav.speech || !nav.current || !nav.visible.length}
 				class:speech={nav.speech}
 				aria-label={aiTitle}
 				title={aiTitle}
@@ -213,7 +228,7 @@
 				>
 			</div>
 		{/if}
-		<Workspace {nav} {add} open={settings} />
+		<Workspace {preview} {nav} {add} open={settings} />
 	</main>
 	{#if !compact && !editor.hideSettings}
 		<Divider
@@ -250,7 +265,7 @@
 		</div>
 	{/if}
 	{#if choosing}
-		<div class="modal-wrapper">
+		<div class="modal-wrapper bg-black/40">
 			<button
 				class="absolute inset-0"
 				aria-label={$LL.common.close()}
@@ -395,7 +410,7 @@
 		justify-content: center;
 		transition: background 0.15s;
 	}
-	button:hover {
+	button:hover:not(.modal-wrapper > button) {
 		background: var(--bg-accent);
 	}
 	.side,
@@ -428,6 +443,8 @@
 	}
 	.choose {
 		padding: 20px;
+		border: 1px solid var(--border-color);
+		box-shadow: var(--shadow-ui);
 		max-height: 70dvh;
 		width: min(420px, 95vw);
 		height: auto !important;
@@ -470,6 +487,28 @@
 	}
 	@container (max-width:365px) {
 		.ai span {
+			display: none;
+		}
+	}
+	.speechBar {
+		padding: 9px 16px;
+		gap: 14px;
+	}
+	.speechBar .ai {
+		border-inline-start: 1px solid var(--border-color);
+		border-radius: 0;
+		padding-inline-start: 16px;
+	}
+	@container (max-width:680px) {
+		.speechBar {
+			padding: 5px;
+			gap: 2px;
+		}
+		.speechBar .ai {
+			padding-inline-start: 8px;
+		}
+		.speechBar .ai span,
+		.preview span {
 			display: none;
 		}
 	}

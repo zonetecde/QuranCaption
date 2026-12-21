@@ -17,12 +17,18 @@
 	import Passages from '../Passages.svelte';
 	import ArabicText from './ArabicText.svelte';
 	import Translation from './translation/Translation.svelte';
-	import SpeechText from '../../speechTranslations/workspace/ArabicText.svelte';
-	import SpeechTranslation from '../../speechTranslations/workspace/translation/Translation.svelte';
+	import { recitationPlan } from '$lib/services/segmentation/audio';
+	import SpeechCard from '../../speechTranslations/workspace/SpeechCard.svelte';
 
-	let { nav, add, open }: { nav: Navigation; add: () => void; open: () => void } = $props();
+	let {
+		nav,
+		add,
+		open,
+		preview
+	}: { preview: boolean; nav: Navigation; add: () => void; open: () => void } = $props();
 	const project = $derived(nav.project);
 	const editor = $derived(nav.editor);
+	const audios = $derived(nav.speech ? recitationPlan(project).audios : []);
 	const names = Quran.getSurahsNames();
 	const byVerse = $derived(editor.focus && editor.focusByVerse && !nav.speech);
 	const pages = $derived(byVerse ? nav.filtered.filter((row) => row.position === 1) : nav.filtered);
@@ -198,45 +204,50 @@
 			if (!e.currentTarget.contains(e.relatedTarget as Node)) nav.pinned = null;
 		}}
 	>
-		<header>
-			{#if editor.focus && (!byVerse || row.position === 1)}{@render arrow(-1)}{/if}
-			<strong dir="ltr"
-				>{#if editor.focus && clip instanceof SubtitleClip}{names[clip.surah - 1]
-						?.transliteration ?? ''} ·&nbsp;{/if}{row.reference}</strong
-			>
-			{#if row.group.size > 1}<span class="text-accent-primary text-xs"
-					>{editor.focus ? $labels.part() : ''} {row.position}/{row.group.size}</span
-				>{/if}
-			{#if editor.focus && (!byVerse || row.position === 1)}{@render arrow(1)}{/if}
-			<button
-				class="play"
-				class:playing
-				aria-pressed={playing}
-				aria-label={$LL.settings.shortcutAction.PLAY_PAUSE()}
-				data-translation-playback-clip-id={clip.id}
-				onclick={() => {
-					nav.select(clip.id, false);
-					toggleSubtitlePlayback(clip);
-				}}><Icon name={playing ? 'Pause' : 'Play'} size={16} /></button
-			>
-		</header>
-		<div class="source">
-			{#if clip instanceof SpeechClip}
-				<SpeechText subtitle={clip} />
-			{:else}
+		{#if clip instanceof SpeechClip}
+			<SpeechCard
+				{nav}
+				{names}
+				{audios}
+				subtitle={clip}
+				reference={row.reference}
+				{playing}
+				play={() => toggleSubtitlePlayback(clip)}
+				{preview}
+			/>
+		{:else}
+			<header>
+				{#if editor.focus && (!byVerse || row.position === 1)}{@render arrow(-1)}{/if}
+				<strong dir="ltr"
+					>{#if editor.focus && clip instanceof SubtitleClip}{names[clip.surah - 1]
+							?.transliteration ?? ''} ·&nbsp;{/if}{row.reference}</strong
+				>
+				{#if row.group.size > 1}<span class="text-accent-primary text-xs"
+						>{editor.focus ? $labels.part() : ''} {row.position}/{row.group.size}</span
+					>{/if}
+				{#if editor.focus && (!byVerse || row.position === 1)}{@render arrow(1)}{/if}
+				<button
+					class="play"
+					class:playing
+					aria-pressed={playing}
+					aria-label={$LL.settings.shortcutAction.PLAY_PAUSE()}
+					data-translation-playback-clip-id={clip.id}
+					onclick={() => {
+						nav.select(clip.id, false);
+						toggleSubtitlePlayback(clip);
+					}}><Icon name={playing ? 'Pause' : 'Play'} size={16} /></button
+				>
+			</header>
+			<div class="source">
 				<ArabicText
 					subtitle={clip}
 					overlapEndWordIndex={row.overlap}
 					bind:meaning={meanings[clip.id]}
 					bind:active={active[clip.id]}
 				/>
-			{/if}
-		</div>
-		{#each nav.visible as edition (edition.name)}
-			{#if clip.translations[edition.name]}
-				{#if clip instanceof SpeechClip}
-					<SpeechTranslation {edition} subtitle={clip} />
-				{:else}
+			</div>
+			{#each nav.visible as edition (edition.name)}
+				{#if clip.translations[edition.name]}
 					<Translation
 						{edition}
 						subtitle={clip}
@@ -245,16 +256,16 @@
 						previousSubtitle={previous instanceof SubtitleClip ? previous : undefined}
 					/>
 				{/if}
-			{/if}
-		{/each}
-		{#if editor.focus && (!byVerse || row.position === row.group.size) && clip instanceof SubtitleClip && !editor.isTranslationWbwMappingMode}<p
-				class="text-secondary text-center text-xs opacity-60"
-			>
-				{$labels.help()}
-			</p>{/if}
+			{/each}
+			{#if editor.focus && (!byVerse || row.position === row.group.size) && clip instanceof SubtitleClip && !editor.isTranslationWbwMappingMode}<p
+					class="text-secondary text-center text-xs opacity-60"
+				>
+					{$labels.help()}
+				</p>{/if}
+		{/if}
 	</section>
 {/snippet}
-<div id="translations-workspace" class="flex flex-col min-h-0 flex-1">
+<div class:speechDesk={nav.speech} id="translations-workspace" class="flex flex-col min-h-0 flex-1">
 	{#if !nav.visible.length || !nav.current}
 		<div class="m-auto flex flex-col items-center gap-4 p-5 text-center text-secondary">
 			<Icon name="Languages" size={32} />
@@ -280,11 +291,14 @@
 		</div>
 	{:else if editor.focus}
 		<div class="relative overflow-auto flex flex-col min-h-0 flex-1" bind:this={focusPane}>
-			<div class="my-auto">
+			<div class="my-auto" class:wrap={nav.speech}>
 				{#each focusRows as row (row.clip.id)}{@render passage(row)}{/each}
 			</div>
 		</div>
 		<footer>
+			{#if nav.speech && !canAdvance && pages[pageIndex + 1]}<small class="text-secondary"
+					>{$labels.finishReview()}</small
+				>{/if}
 			{@render arrow(-1)}{@render arrow(1)}<small dir="ltr">{pageIndex + 1} / {pages.length}</small>
 			{#if !editor.isTranslationWbwMappingMode}<button
 					class="btn-accent ms-auto"
@@ -386,8 +400,44 @@
 	.focused .source {
 		margin: 18px 0 4px;
 	}
-	section.speech .source {
-		margin: 0;
+	section.speech {
+		padding: 0;
+		gap: 0;
+		background: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		max-width: 1072px;
+		overflow: clip;
+		overflow-wrap: anywhere;
+	}
+	section.speech.current {
+		border-color: color-mix(in srgb, var(--accent-primary) 44%, var(--border-color));
+	}
+	.speechDesk .wrap {
+		padding: 0 28px 20px;
+	}
+	.speechDesk .my-auto {
+		padding-block: 14px;
+	}
+	#translations-workspace.speechDesk > :global(.passages) {
+		padding-top: calc(22px + var(--bar-space));
+	}
+	@container (max-width:680px) {
+		.speechDesk .wrap {
+			padding: 0 9px 14px;
+		}
+		.speechDesk .my-auto {
+			padding-block: 10px;
+		}
+		#translations-workspace.speechDesk > :global(.passages) {
+			padding-top: calc(11px + var(--bar-space));
+		}
+		.speechDesk footer {
+			flex-wrap: wrap;
+		}
+		.speechDesk footer small:first-child {
+			width: 100%;
+			text-align: center;
+		}
 	}
 	button {
 		padding: 6px;

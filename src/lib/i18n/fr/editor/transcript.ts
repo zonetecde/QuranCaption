@@ -1,4 +1,13 @@
 export default {
+	speechComposer: {
+		title: 'Transcription',
+		source: 'Transcription source',
+		hint: 'Sélectionnez le premier et le dernier mot ou faites glisser',
+		selected: 'mots sélectionnés',
+		subtitle: 'Sous-titre',
+		empty: 'Aucune transcription source disponible',
+		none: 'Aucune sourate trouvée'
+	},
 	transcriptionWorkflowHint:
 		'Suivez ces quatre étapes dans l’ordre pour créer les sous-titres de votre vidéo.',
 	unknownSpeaker: 'Intervenant inconnu',

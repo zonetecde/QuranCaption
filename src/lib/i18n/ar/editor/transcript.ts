@@ -1,4 +1,13 @@
 export default {
+	speechComposer: {
+		title: 'النص',
+		source: 'النص الأصلي',
+		hint: 'حدّد أول كلمة وآخر كلمة أو اسحب للتحديد',
+		selected: 'كلمات محددة',
+		subtitle: 'مقطع',
+		empty: 'لا يتوفر نص أصلي',
+		none: 'لم يتم العثور على سورة'
+	},
 	transcriptionWorkflowHint: 'اتبع هذه الخطوات الأربع بالترتيب لإنشاء ترجمة نصية للفيديو.',
 	unknownSpeaker: 'متحدث غير معروف',
 	quranReferenceInvalid: 'مرجع قرآني غير صالح: {reference}.',

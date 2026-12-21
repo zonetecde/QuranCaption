@@ -476,6 +476,34 @@ describe('SpeechTrack', () => {
 		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
 	});
 
+	it('reopens every completed edition when a full speech verse becomes a word range', () => {
+		const part = quranPart(ref);
+		const catalog = project.content.projectTranslation;
+		catalog.addedTranslationEditions = ['fr', 'en'].map(
+			(id) => new Edition(id, id, id, id, 'ltr', '', '', '', '')
+		);
+		expect(track.addTranscript([part], 3000)).toBe(true);
+		const clip = track.clips[0] as SpeechClip;
+		clip.translations.en.status = 'reviewed';
+		for (const edition of catalog.addedTranslationEditions) {
+			catalog.versesTranslations[edition.name] = { '1:1': 'one two three four' };
+			catalog.updateProjectPercentage(project, edition);
+		}
+		const partial = { ...part, reference: { ...ref, startWord: 2, endWord: 3 } };
+		expect(track.editTranscript(clip, [partial])).toBe(true);
+		for (const id of ['fr', 'en']) {
+			expect(clip.translations[id].status).toBe('to review');
+			expect(project.detail.translations[id].percentage).toBe(0);
+		}
+		const { history } = getProjectSession(project);
+		history.undo();
+		expect(clip.translations.fr.status).toBe('completed by default');
+		expect(clip.translations.en.status).toBe('reviewed');
+		expect(project.detail.translations.fr.percentage).toBe(100);
+		history.redo();
+		expect(clip.translations.fr.status).toBe('to review');
+	});
+
 	it('preserves a manual override on range edits and drops it when replacing the verse', () => {
 		const part = quranPart(ref);
 		const clip = segment(0, [part]);

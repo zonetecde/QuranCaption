@@ -1,4 +1,13 @@
 export default {
+	speechComposer: {
+		title: 'Transcript',
+		source: 'Source transcript',
+		hint: 'Select the first and last words, or drag',
+		selected: 'words selected',
+		subtitle: 'Subtitle',
+		empty: 'No source transcript available',
+		none: 'No matching surah'
+	},
 	transcriptionWorkflowHint:
 		'Follow these four steps in order to create quality subtitles for your video.',
 	unknownSpeaker: 'Unknown speaker',

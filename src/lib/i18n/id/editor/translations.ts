@@ -1,5 +1,16 @@
 export default {
 	translationDesk: {
+		preview: 'Pratinjau',
+		original: 'Asli',
+		speech: 'Ucapan',
+		addText: 'Tambah teks',
+		useEdition: 'Gunakan edisi',
+		reopen: 'Buka lagi',
+		manualMode: 'Manual',
+		selected: 'Kata terpilih',
+		missing: 'Terjemahan belum ada',
+		discard: 'Hapus teks ini?',
+		mark: 'Tandai ditinjau',
 		continuous: 'Berkelanjutan',
 		focus: 'Fokus',
 		bySubtitle: 'Per subtitel',

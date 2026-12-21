@@ -217,7 +217,8 @@ export function getTranslationTrimUnits(text: string): TranslationTrimUnit[] {
 	const normalizedText = text.replace(/\u00A0/g, ' ');
 
 	if (!hasCjkText(normalizedText)) {
-		return Array.from(normalizedText.matchAll(/\S+/g)).map((match) => ({
+		// Le cadratin termine le mot précédent sans décaler les positions dans le texte source.
+		return Array.from(normalizedText.matchAll(/[^\s—]+—?|—/g)).map((match) => ({
 			text: match[0],
 			startIndex: match.index ?? 0,
 			endIndex: (match.index ?? 0) + match[0].length
@@ -270,10 +271,7 @@ export function sliceTranslationTrimUnits(
 	const end = Math.max(start, Math.min(units.length - 1, endWordIndex));
 
 	if (!hasCjkText(text)) {
-		return units
-			.slice(start, end + 1)
-			.map((unit) => unit.text)
-			.join(' ');
+		return text.slice(units[start].startIndex, units[end].endIndex).replace(/\s+/g, ' ');
 	}
 
 	const sliceEnd = units[end + 1]?.startIndex ?? text.length;
@@ -359,7 +357,7 @@ function createInlineStyleRun(
  * and assigns incremental word indexes to selectable tokens only.
  */
 export function tokenizeTranslationText(text: string): TranslationTextToken[] {
-	if (hasCjkText(text)) {
+	if (hasCjkText(text) || text.includes('—')) {
 		const units = getTranslationTrimUnits(text);
 		const tokens: TranslationTextToken[] = [];
 		let cursor = 0;

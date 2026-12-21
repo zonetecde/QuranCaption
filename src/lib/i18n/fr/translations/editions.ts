@@ -13,7 +13,7 @@ export default {
 	liveResponseCopied: 'Réponse en direct copiée.',
 	checkedSegmentsNoErrors:
 		'{count} {{count:segment de traduction vérifié|segments de traduction vérifiés}}. Aucune erreur détectée.',
-	enterTranslationHere: 'Saisissez votre traduction ici... (utilisez \\n pour un saut de ligne)',
+	enterTranslationHere: 'Saisissez votre traduction ici...',
 	streamingResponsePlaceholder: 'La réponse en streaming apparaîtra ici...',
 	searchTranslations: 'Rechercher des traductions...',
 	resetInlineStylesConfirm:

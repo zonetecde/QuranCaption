@@ -13,6 +13,7 @@ import type {
 	TranscriptWordTiming
 } from '$lib/services/speech/transcription';
 import {
+	sliceWordRuns,
 	citationPart,
 	quranPart,
 	textPart,
@@ -413,11 +414,19 @@ export function serializeTranscriptBandSelection(
 				part &&
 				first.clipId === editedClipId &&
 				!originals.has(part.id) &&
-				group.length === first.partWordCount &&
-				group.every((w, i) => w.partWordIndex === i)
+				group.every((w, i) => w.partWordIndex === first.partWordIndex + i)
 			) {
 				originals.add(part.id);
-				return JSON.parse(JSON.stringify(part)) as SpeechPart;
+				if (group.length === first.partWordCount && first.partWordIndex === 0)
+					return JSON.parse(JSON.stringify(part)) as SpeechPart;
+				const portion = { ...serializeTranscriptBandGroup(group), id: part.id };
+				if (part.type !== 'quran' && part.inlineStyleRuns)
+					portion.inlineStyleRuns = sliceWordRuns(
+						part.inlineStyleRuns,
+						first.partWordIndex,
+						first.partWordIndex + group.length
+					);
+				return portion;
 			}
 			return serializeTranscriptBandGroup(group);
 		})

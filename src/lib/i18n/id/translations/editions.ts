@@ -13,7 +13,7 @@ export default {
 	liveResponseCopied: 'Respons live berhasil disalin.',
 	checkedSegmentsNoErrors:
 		'Pemeriksaan {count} segmen terjemahan selesai. Tidak ditemukan kesalahan.',
-	enterTranslationHere: 'Masukkan terjemahan di sini... (gunakan \\n untuk ganti baris)',
+	enterTranslationHere: 'Masukkan terjemahan di sini...',
 	streamingResponsePlaceholder: 'Respons akan muncul secara bertahap di sini...',
 	searchTranslations: 'Cari terjemahan...',
 	resetInlineStylesConfirm:

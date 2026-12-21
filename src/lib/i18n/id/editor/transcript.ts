@@ -1,4 +1,13 @@
 export default {
+	speechComposer: {
+		title: 'Transkrip',
+		source: 'Transkrip sumber',
+		hint: 'Pilih kata pertama dan terakhir atau seret',
+		selected: 'kata dipilih',
+		subtitle: 'Subtitel',
+		empty: 'Transkrip sumber tidak tersedia',
+		none: 'Surah tidak ditemukan'
+	},
 	transcriptionWorkflowHint:
 		'Ikuti empat langkah ini secara berurutan untuk membuat takarir berkualitas untuk videomu.',
 	unknownSpeaker: 'Pembicara tidak diketahui',

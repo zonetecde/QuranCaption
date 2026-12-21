@@ -71,6 +71,100 @@ describe('speech transcript composer', () => {
 		return { root, history, ll };
 	}
 
+	test('quotes only the selected text and undoes the insertion in a creation draft', async () => {
+		const { root } = await mountComposer(1280);
+		const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+		await page.getByRole('textbox').fill('Before, quote!\nAfter.');
+		input.setSelectionRange(8, 14);
+		await page.getByRole('button', { name: 'Insert quotation' }).click();
+		const fields = () => Array.from(root.querySelectorAll('textarea'), (el) => el.value);
+		expect(fields()).toEqual(['Before, ', 'quote!', '\nAfter.']);
+		expect(document.activeElement).toBe(root.querySelector('.transcript-quotation-input'));
+		root.querySelector<HTMLButtonElement>('footer .history button')!.click();
+		await tick();
+		expect(fields()).toEqual(['Before, quote!\nAfter.']);
+		root.querySelectorAll<HTMLButtonElement>('footer .history button')[1].click();
+		await tick();
+		expect(fields()).toEqual(['Before, ', 'quote!', '\nAfter.']);
+	});
+	test('isolates shortcuts in inputs and in the verse dialog and cancels autosaves', async () => {
+		const { root } = await mountComposer(1280);
+		const track = globalState.getSpeechTrack;
+		track.addTranscript('Before', 3000, 0);
+		const clip = globalState.getSpeechClips[0];
+		globalState.getSubtitlesEditorState.editSubtitle = clip;
+		await tick();
+		ShortcutService.init();
+		try {
+			const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+			await page.getByRole('textbox').fill('After');
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }));
+			expect(clip.text).toBe('After');
+			await page.getByRole('button', { name: 'Insert verse' }).click();
+			document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }));
+			expect(track.clips).toHaveLength(1);
+			const dialog = root.querySelector('dialog')!;
+			dialog.dispatchEvent(new Event('cancel'));
+			await tick();
+			await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+			expect(clip.text).toBe('Before');
+		} finally {
+			ShortcutService.cleanup();
+		}
+	});
+	test('discards a pending range on cancellation and navigation', async () => {
+		const { root, history } = await mountComposer(1280);
+		const track = globalState.getSpeechTrack;
+		track.addTranscript('one two', 1500, 0);
+		track.addTranscript('three four', 3000, 1500);
+		globalState.getSubtitlesEditorState.editSubtitle = globalState.getSpeechClips[0];
+		await expect.poll(() => root.querySelectorAll('.transcript-word').length).toBe(4);
+		const unchanged = history.checkpoint();
+		const word = root.querySelector<HTMLButtonElement>('.transcript-word')!;
+		word.click();
+		await tick();
+		root.querySelector<HTMLButtonElement>('.apply + button')!.click();
+		await tick();
+		expect(root.querySelector('.apply')).toBeNull();
+		word.click();
+		await tick();
+		globalState.getSubtitlesEditorState.editSubtitle = globalState.getSpeechClips[1];
+		await tick();
+		expect(root.querySelector('.apply')).toBeNull();
+		expect(unchanged()).toBe(true);
+	});
+	test('keeps exact timing offsets and identity through Apply, Save and Undo', async () => {
+		const { root, history } = await mountComposer(1280);
+		const track = globalState.getSpeechTrack;
+		const part = citationPart('first last');
+		track.addTranscript([part], 3000, 0);
+		const clip = globalState.getSpeechClips[0];
+		const last = { word: 'last', start: 1.2, end: 2.8 };
+		clip.alignmentMetadata = {
+			source: 'manual',
+			timeFrom: 0,
+			timeTo: 3,
+			words: [{ word: 'first', start: 0, end: 1 }, last]
+		};
+		globalState.getSubtitlesEditorState.editSubtitle = clip;
+		await expect.poll(() => root.querySelectorAll('.transcript-word').length).toBe(2);
+		const word = page.getByRole('button', { name: 'last', exact: true });
+		track.locked = true;
+		await word.click();
+		await page.getByRole('button', { name: 'Apply', exact: true }).click();
+		expect(clip.text).toBe('first last');
+		track.locked = false;
+		await word.click();
+		await page.getByRole('button', { name: 'Apply', exact: true }).click();
+		const unchanged = history.checkpoint();
+		await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+		expect(unchanged()).toBe(true);
+		expect(clip.parts[1]).toEqual({ ...part, text: 'last' });
+		expect(clip.alignmentMetadata?.words).toEqual([last]);
+		expect(history.undo()).toBe(true);
+		expect(clip.text).toBe('first last');
+		expect(clip.alignmentMetadata?.words).toHaveLength(2);
+	});
 	test('uses live transcript bindings only in the composer during text entry', async () => {
 		const { root } = await mountComposer(1280);
 		const keys = globalState.settings!.shortcuts.EDITING;
@@ -246,6 +340,7 @@ describe('speech transcript composer', () => {
 				await tick();
 				const lastWord = page.getByRole('button', { name: 'Two', exact: true });
 				await lastWord.click();
+				await page.getByRole('button', { name: 'Apply', exact: true }).click();
 				await tick();
 				expect(clip.parts.find((part) => part.type === 'citation')?.id).toBe(second.id);
 				expect(clip.parts.at(-1)?.id).toBe(trailingSlot.id);
@@ -255,7 +350,7 @@ describe('speech transcript composer', () => {
 		}
 	);
 
-	test('applies one edit at the end of a word drag and restores all portions with one undo', async () => {
+	test('applies one edit after confirming a word drag and restores all portions with one undo', async () => {
 		const { root, history } = await mountComposer(1280);
 		const first = citationPart('Left');
 		const last = citationPart('Right');
@@ -279,6 +374,8 @@ describe('speech transcript composer', () => {
 		buttons[3].dispatchEvent(new MouseEvent('mouseenter'));
 		window.dispatchEvent(new MouseEvent('mouseup'));
 		await tick();
+		expect(unchanged()).toBe(true);
+		await page.getByRole('button', { name: 'Apply', exact: true }).click();
 		expect(clip.text).toBe('one two Right');
 		expect(clip.parts.find((part) => part.type === 'citation')?.id).toBe(last.id);
 		expect(history.undo()).toBe(true);
@@ -342,10 +439,13 @@ describe('speech transcript composer', () => {
 		await page.getByRole('textbox').nth(1).fill('Quote');
 		await page.getByRole('button', { name: /Insert verse/ }).click();
 		await page.getByRole('button', { name: 'W1V1-2', exact: true }).click();
-		await page.getByRole('button', { name: 'Apply', exact: true }).first().click();
+		await page
+			.getByRole('dialog')
+			.getByRole('button', { name: 'Insert verse', exact: true })
+			.click();
 		await tick();
 		const last = document.querySelector<HTMLTextAreaElement>('#transcript-text')!;
-		if (width < 1024) await page.getByRole('button', { name: 'Apply', exact: true }).click();
+		if (width < 1024) await page.getByRole('button', { name: 'Add subtitle', exact: true }).click();
 		else last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 		await tick();
 		expect(globalState.getSpeechClips).toHaveLength(1);

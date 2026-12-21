@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
-	import { display } from '$lib/runes/display.svelte';
+	import { actionLabel } from '$lib/i18n/shortcutKey';
+	import { tick } from 'svelte';
+	import { speech } from '../labels';
+	import { desk } from '../../subtitlesEditor/desk';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { getTranscriptReferenceLogicalParts } from '$lib/services/speech/TranscriptReferenceService';
+	import { textPart } from '$lib/core/speechParts';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { Quran } from '$lib/classes/quran/Quran';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -21,22 +27,23 @@
 	type Props = {
 		value: SpeechPart[];
 		isEditing: boolean;
-		creatingInGap?: boolean;
+		undo: () => void;
+		redo: () => void;
+		canUndo: boolean;
+		canRedo: boolean;
 		onCancelEditing: () => void;
 		onSubmit: (keepEditing?: boolean) => void | Promise<void>;
 		onEditTimestamps?: () => void | Promise<void>;
 		onRemove?: () => void;
 	};
 
-	const INSERT_BUTTON_CLASS =
-		'flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold text-primary transition';
-	const FONT_SIZE_BUTTON_CLASS =
-		'flex h-7 w-7 cursor-pointer items-center justify-center text-secondary transition hover:bg-accent hover:text-primary disabled:cursor-default disabled:opacity-40';
-
 	let {
 		value = $bindable(),
 		isEditing,
-		creatingInGap = false,
+		undo,
+		redo,
+		canUndo,
+		canRedo,
 		onCancelEditing,
 		onSubmit,
 		onEditTimestamps,
@@ -51,15 +58,14 @@
 	} | null>(null);
 
 	const copy = $derived($LL.editor);
-	const transcriptDirection = $derived(() => getTranscriptDirection());
-	const transcriptInputHeight = $derived(
-		48 + Math.ceil(Math.max(0, transcriptFontSize - 16) * 1.5)
+	const count = $derived(
+		getTranscriptReferenceLogicalParts(value).reduce(
+			(total, part) => total + (part.wordCount ?? 0),
+			0
+		)
 	);
-	const transcriptFontStyle = $derived(`font-size: ${transcriptFontSize}px !important`);
-	const transcriptInputStyle = $derived(
-		`${transcriptFontStyle}; height: ${transcriptInputHeight}px !important; min-height: ${transcriptInputHeight}px !important; max-height: ${transcriptInputHeight}px !important`
-	);
-	const transcriptBlockStyle = $derived(`height: ${transcriptInputHeight}px`);
+	let paper: HTMLDivElement;
+	let field: HTMLTextAreaElement | undefined;
 	$effect(() => {
 		void Quran.load();
 	});
@@ -104,20 +110,56 @@
 	}
 
 	/**
-	 * Détermine le sens du composeur depuis le premier contenu textuel affiché.
-	 * @returns {'ltr' | 'rtl'} Sens de lecture des blocs.
+	 * Replace le curseur après le rendu de la portion.
+	 * @param {string} [id] Champ cible.
+	 * @param {number} [offset] Position dans le champ.
+	 * @returns {Promise<void>}
 	 */
-	function getTranscriptDirection(): 'ltr' | 'rtl' {
-		const displayText = value.map((part) => (part.type === 'quran' ? 'ا' : part.text)).join('');
-		const firstStrongCharacter = displayText.match(
-			/[\p{Script=Arabic}\p{Script=Hebrew}\p{L}]/u
-		)?.[0];
-		return firstStrongCharacter &&
-			/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(firstStrongCharacter)
-			? 'rtl'
-			: 'ltr';
+	async function restore(id = field?.dataset.part, offset?: number): Promise<void> {
+		await tick();
+		const target = Array.from(paper?.querySelectorAll('textarea') ?? []).find(
+			(el) => el.dataset.part === id
+		);
+		target?.focus();
+		if (target && offset !== undefined) target.setSelectionRange(offset, offset);
 	}
-
+	/**
+	 * Insère au curseur sans supprimer le texte sélectionné lors de l'ajout d'un verset.
+	 * @param {SpeechPart} anchor Portion à insérer.
+	 * @returns {void}
+	 */
+	function insert(anchor: SpeechPart): void {
+		const parts = value.slice();
+		const index = parts.findIndex((p) => p.id === field?.dataset.part);
+		const part = parts[index];
+		if (field && part && part.type !== 'quran') {
+			const start = field.selectionStart;
+			const end = anchor.type === 'citation' && part.type === 'text' ? field.selectionEnd : start;
+			const left = part.text.slice(0, start),
+				right = part.text.slice(end);
+			if (anchor.type === 'citation') {
+				anchor.text = part.text.slice(start, end);
+				if (part.type === 'text' && !left && !right && anchor.text) {
+					replacePart(part.id, { ...part, type: 'citation' });
+					void restore(part.id, anchor.text.length);
+					return;
+				}
+			}
+			const before = { ...part, text: left };
+			const after = { ...part, text: right, id: left ? textPart().id : part.id };
+			parts.splice(
+				index,
+				1,
+				...(left || !right ? [before] : []),
+				anchor,
+				...(right ? [after] : [])
+			);
+		} else parts.push(anchor);
+		updateDraft(parts);
+		const next = value[value.findIndex((p) => p.id === anchor.id) + 1];
+		if (anchor.type === 'citation') void restore(anchor.id, anchor.text.length);
+		else void restore(next.id, 0);
+	}
 	/**
 	 * Ouvre un brouillon de passage sans créer de référence provisoire dans le projet.
 	 * @param {SpeechPart} [part] Passage existant ou insertion en fin de segment.
@@ -144,11 +186,13 @@
 		verseEditor = null;
 		if (!pending || pending.source !== value) return;
 		if (!pending.targetId) {
-			updateDraft([...value, quranPart(reference)]);
+			insert(quranPart(reference));
 			return;
 		}
 		const target = value.find((part) => part.id === pending.targetId);
 		if (target?.type === 'quran') replacePart(target.id, { ...target, reference });
+		const following = value[value.findIndex((p) => p.id === pending.targetId) + 1];
+		void restore(field?.dataset.part ?? following?.id);
 	}
 
 	/**
@@ -173,189 +217,278 @@
 	}
 </script>
 
-<div
-	data-structured-transcript-editor
-	class:touch={display.touchControls || display.compact}
-	class="flex grow shrink-0 flex-col gap-3"
->
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<div class="flex flex-wrap items-center gap-2">
-			<label
-				for="transcript-text"
-				class="flex items-center gap-2 text-sm font-semibold text-primary"
-			>
-				<span class="material-icons text-base text-accent-primary">notes</span>
-				{$LL.editor.transcriptText()}
-			</label>
-			<div class="flex items-center overflow-hidden rounded-lg border border-color bg-secondary">
-				<button
-					type="button"
-					class={FONT_SIZE_BUTTON_CLASS}
-					aria-label={copy.decreaseTranscriptTextSize()}
-					title={copy.decreaseTranscriptTextSize()}
-					disabled={transcriptFontSize <= 12}
-					onclick={() => changeTranscriptFontSize(-2)}
-				>
-					<span class="material-icons text-base">text_decrease</span>
-				</button>
-				<button
-					type="button"
-					class={`${FONT_SIZE_BUTTON_CLASS} border-s border-color`}
-					aria-label={copy.increaseTranscriptTextSize()}
-					title={copy.increaseTranscriptTextSize()}
-					disabled={transcriptFontSize >= 32}
-					onclick={() => changeTranscriptFontSize(2)}
-				>
-					<span class="material-icons text-base">text_increase</span>
-				</button>
-			</div>
-			{#if isEditing}
-				<div class="ms-1 flex items-center gap-2 text-xs font-semibold text-accent-primary">
-					<span class="material-icons text-sm">edit</span>
-					{creatingInGap ? copy.addTranscript() : copy.editingTranscript()}
-					<button
-						type="button"
-						class="cursor-pointer rounded-md border border-color bg-secondary px-2 py-1 text-xs font-semibold text-secondary transition hover:bg-accent hover:text-primary"
-						onclick={onCancelEditing}
-						aria-label={copy.exitEditing()}
-					>
-						{copy.exitEditing()}
-					</button>
-				</div>
-			{/if}
-		</div>
-
-		<div class="flex flex-wrap items-center justify-end gap-2">
-			{#if isEditing && onRemove}
-				<button
-					type="button"
-					class={`${INSERT_BUTTON_CLASS} border-color bg-secondary hover:bg-accent`}
-					onclick={onRemove}
-					onkeydown={(event) => {
-						if (event.key === 'Enter') event.stopPropagation();
-					}}
-				>
-					<span class="material-icons-outlined text-sm">delete_outline</span>
-					{copy.removeSubtitleContext()}
-				</button>
-			{/if}
-			<button
-				type="button"
-				class={`${INSERT_BUTTON_CLASS} border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20`}
-				onclick={() => openVerseSelector()}
-			>
-				<span class="material-icons text-sm text-emerald-400">menu_book</span>
-				{copy.insertVerse()}
-			</button>
-			<button
-				type="button"
-				class={`${INSERT_BUTTON_CLASS} border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20`}
-				onclick={() => (value = withTextSlots([...value, citationPart()]))}
-			>
-				<span class="material-icons-outlined text-sm text-amber-400">format_quote</span>
-				{copy.insertQuotation()}
-			</button>
-
-			{#if isEditing}
-				{#if onEditTimestamps}
-					<button
-						type="button"
-						class={`${INSERT_BUTTON_CLASS} border-color bg-secondary hover:bg-accent`}
-						onclick={onEditTimestamps}
-						onkeydown={(event) => {
-							if (event.key === 'Enter') event.stopPropagation();
-						}}
-					>
-						<span class="material-icons-outlined text-sm">timer</span>
-						{$LL.editor.editWbwTimestampContext()}
-					</button>
-				{/if}
-			{/if}
-		</div>
-	</div>
-
-	<div
-		class="min-h-32 lg:min-h-48 flex-1 overflow-y-auto rounded-xl border border-color bg-secondary p-3 outline-none transition focus-within:border-[var(--accent-primary)]"
-	>
-		<!-- Recréer les champs force Chromium à recalculer `field-sizing: content`. -->
-		{#key transcriptFontSize}
-			<div class="flex flex-wrap items-start gap-2" dir={transcriptDirection()}>
-				{#each value as part, index (part.id)}
-					{#if part.type === 'text'}
-						<TranscriptPartInput
-							id={index === value.length - 1 ? 'transcript-text' : undefined}
-							value={part.text}
-							compactWhenEmpty={value.length > 1 && !part.text}
-							placeholder={value.length === 1 ? $LL.editor.transcriptPlaceholder() : ''}
-							inputStyle={transcriptInputStyle}
-							blockStyle={transcriptBlockStyle}
-							convertLabel={copy.convertToQuotation()}
-							onConvert={() => replacePart(part.id, { ...part, type: 'citation' })}
-							onInput={(text) => replacePart(part.id, { ...part, text })}
-							onKeydown={handleTranscriptKeydown}
-						/>
-					{:else}
-						<TranscriptAnchorBlock
-							anchor={part}
-							inputStyle={transcriptInputStyle}
-							blockStyle={transcriptBlockStyle}
-							fontStyle={transcriptFontStyle}
-							onOpenQuran={() => openVerseSelector(part)}
-							onUpdateQuotation={(text) => {
-								if (part.type === 'citation') replacePart(part.id, { ...part, text });
-							}}
-							convertQuotationToTextLabel={copy.convertQuotationToText()}
-							onConvertToText={(text) =>
-								replacePart(part.id, {
-									type: 'text',
-									id: part.id,
-									text,
-									inlineStyleRuns: part.inlineStyleRuns
-								})}
-							onRemove={() => replacePart(part.id, null)}
-							onKeydown={handleTranscriptKeydown}
-						/>
-					{/if}
-				{/each}
-			</div>
-		{/key}
-
-		{#if verseEditor}
-			<QuranPassageSelector
-				reference={verseEditor.reference}
-				title={copy.selectQuranPassage()}
-				onCancel={() => (verseEditor = null)}
-				onApply={applyVerseSelection}
-			/>
-		{/if}
-	</div>
-	{#if !desktopShortcuts || !globalState.settings!.shortcuts.EDITING.SAVE_TRANSCRIPT.keys.length || display.touchControls || display.compact || (isEditing && creatingInGap)}
+{#snippet history()}
+	<div class="history">
 		<button
-			type="button"
-			class={`${INSERT_BUTTON_CLASS} self-end border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20`}
-			onclick={() => void onSubmit()}
+			aria-label={actionLabel('UNDO') + ' · ' + $speech.title()}
+			disabled={!canUndo}
+			onclick={undo}><Icon name="Undo2" size={16} /></button
 		>
-			{isEditing && !creatingInGap ? copy.confirmEditing() : $LL.common.apply()}
-		</button>
-	{/if}
-</div>
+		<button
+			aria-label={actionLabel('REDO') + ' · ' + $speech.title()}
+			disabled={!canRedo}
+			onclick={redo}><Icon name="Redo2" size={16} /></button
+		>
+	</div>
+{/snippet}
+<section data-structured-transcript-editor style:--zoom={transcriptFontSize / 16}>
+	<header>
+		<label for="transcript-text"
+			><span class="material-icons-outlined text-accent-primary">notes</span
+			>{$speech.title()}</label
+		>
+		<div class="zoom">
+			<button
+				aria-label={copy.decreaseTranscriptTextSize()}
+				disabled={transcriptFontSize <= 12}
+				onclick={() => changeTranscriptFontSize(-2)}>A−</button
+			>
+			<button
+				aria-label={$desk.reset()}
+				onclick={() => changeTranscriptFontSize(16 - transcriptFontSize)}
+				>{Math.round((transcriptFontSize / 16) * 100)}%</button
+			>
+			<button
+				aria-label={copy.increaseTranscriptTextSize()}
+				disabled={transcriptFontSize >= 32}
+				onclick={() => changeTranscriptFontSize(2)}>A+</button
+			>
+		</div>
+		{@render history()}
+		<div class="tools">
+			<button onclick={() => openVerseSelector()}
+				><Icon name="BookOpen" size={16} />{copy.insertVerse()}</button
+			>
+			<button onclick={() => insert(citationPart())}
+				><span class="material-icons-outlined">format_quote</span>{copy.insertQuotation()}</button
+			>
+		</div>
+	</header>
+	<div
+		class="paper"
+		bind:this={paper}
+		onfocusin={(event) => {
+			if (event.target instanceof HTMLTextAreaElement) field = event.target;
+		}}
+	>
+		{#each value as part, index (part.id)}
+			{#if part.type === 'text'}
+				<TranscriptPartInput
+					partId={part.id}
+					id={index === value.length - 1 ? 'transcript-text' : undefined}
+					value={part.text}
+					placeholder={value.length === 1 ? $LL.editor.transcriptPlaceholder() : ''}
+					convertLabel={copy.convertToQuotation()}
+					onConvert={() => replacePart(part.id, { ...part, type: 'citation' })}
+					onInput={(text) => replacePart(part.id, { ...part, text })}
+					onKeydown={handleTranscriptKeydown}
+				/>
+			{:else}
+				<TranscriptAnchorBlock
+					anchor={part}
+					onOpenQuran={() => openVerseSelector(part)}
+					onUpdateQuotation={(text) => {
+						if (part.type === 'citation') replacePart(part.id, { ...part, text });
+					}}
+					convertQuotationToTextLabel={copy.convertQuotationToText()}
+					onConvertToText={(text) =>
+						replacePart(part.id, {
+							type: 'text',
+							id: part.id,
+							text,
+							inlineStyleRuns: part.inlineStyleRuns
+						})}
+					onRemove={() => replacePart(part.id, null)}
+					onKeydown={handleTranscriptKeydown}
+				/>
+			{/if}
+		{/each}
+	</div>
+	<!-- Le champ vide se replie au flou. Garder la cible sous le pointeur jusqu'au clic. -->
+	<footer role="presentation" onmousedown={(event) => event.preventDefault()}>
+		{@render history()}
+		{#if onEditTimestamps}<button onclick={onEditTimestamps}
+				><span class="material-icons-outlined">timer</span>{$desk.wbw()}</button
+			>{/if}
+		<small>{count} {$LL.editor.words().toLocaleLowerCase()}</small>
+		<div class="actions">
+			{#if onRemove}<button onclick={onRemove} aria-label={copy.removeSubtitleContext()}
+					><Icon name="Trash2" size={16} /></button
+				>{/if}
+			<button class="cancel" onclick={onCancelEditing}>{$LL.common.cancel()}</button>
+			<button class="save" onclick={() => void onSubmit()}
+				><Icon name="Check" size={15} />{isEditing ? $desk.save() : $desk.add()}</button
+			>
+		</div>
+	</footer>
+</section>
+{#if verseEditor}
+	<QuranPassageSelector
+		reference={verseEditor.reference}
+		editing={!!verseEditor.targetId}
+		title={verseEditor.targetId ? copy.selectQuranPassage() : copy.insertVerse()}
+		onCancel={() => {
+			verseEditor = null;
+			void restore();
+		}}
+		onApply={applyVerseSelection}
+	/>
+{/if}
 
 <style>
-	/* Rendre les actions de survol accessibles sans pointeur fin. */
-	.touch :global(.group\/transcript-block:has(> button.absolute)) {
-		margin-bottom: 5rem;
+	section {
+		border: 1px solid var(--border-color);
+		border-radius: 10px;
+		background: var(--bg-secondary);
 	}
-	.touch :global(.group\/transcript-block > button.absolute) {
-		opacity: 1;
-		pointer-events: auto;
-		height: 2.5rem;
-		min-width: 2.5rem;
+	header,
+	footer,
+	label,
+	.tools,
+	.history,
+	.zoom,
+	.actions,
+	button {
+		display: flex;
+		align-items: center;
+		gap: 7px;
 	}
-	.touch :global(.group\/transcript-block > button.absolute.bg-red-500) {
-		top: calc(100% + 2.5rem);
+	header,
+	footer {
+		padding: 10px 16px;
+		flex-wrap: wrap;
+		min-height: 60px;
+		color: var(--text-secondary);
 	}
-	.touch :global([data-quran-passage-selector]) {
-		position: fixed;
-		z-index: 100;
+	header {
+		border-bottom: 1px solid var(--border-color);
+		gap: 15px;
+	}
+	footer {
+		border-top: 1px solid var(--border-color);
+		min-height: 56px;
+	}
+	label {
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--text-primary);
+	}
+	.material-icons-outlined {
+		font-size: 18px;
+	}
+	button {
+		border-radius: 6px;
+		min-height: 34px;
+		padding: 0 10px;
+		font-size: 13px;
+		justify-content: center;
+	}
+	button:hover {
+		background: var(--bg-accent);
+	}
+	button:disabled {
+		opacity: 0.36;
+	}
+	.zoom {
+		gap: 0;
+		background: var(--bg-primary);
+		border-radius: 6px;
+	}
+	.zoom button,
+	.history button {
+		padding: 0 7px;
+		min-height: 30px;
+	}
+	.zoom button:nth-child(2),
+	small {
+		font-size: 12px;
+	}
+	.tools,
+	.actions {
+		margin-inline-start: auto;
+	}
+	.tools button {
+		--tone: var(--speech-green);
+		color: var(--tone);
+		background: color-mix(in srgb, var(--tone) 12%, var(--bg-primary));
+		border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
+	}
+	.tools button + button {
+		--tone: var(--speech-gold);
+	}
+	.paper {
+		padding: 14px 21px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-height: clamp(125px, 38.6cqh, 330px);
+		font-size: calc(18px * var(--zoom));
+	}
+	.save {
+		background: var(--accent-primary);
+		color: var(--bg-primary);
+		font-weight: 600;
+		padding: 0 15px;
+		min-height: 36px;
+	}
+	header .history {
+		display: none;
+	}
+	footer .history {
+		border-inline-end: 1px solid var(--border-color);
+		padding-inline-end: 6px;
+	}
+	@container (min-width:681px) and (max-height:560px) {
+		.paper {
+			padding-block: 10px;
+			gap: 7px;
+		}
+	}
+	@container (max-width:680px) {
+		header,
+		footer {
+			padding: 8px;
+			gap: 5px;
+			min-height: 46px;
+		}
+		label {
+			font-size: 13px;
+		}
+		header .history {
+			display: flex;
+		}
+		footer .history,
+		small {
+			display: none;
+		}
+		.zoom {
+			margin-inline-start: auto;
+			background: none;
+		}
+		.tools {
+			width: 100%;
+		}
+		.tools button {
+			flex: 1;
+		}
+		button,
+		.zoom button,
+		.history button {
+			font-size: 12px;
+			padding: 0 4px;
+		}
+		.actions,
+		.history {
+			gap: 3px;
+		}
+		.save {
+			padding: 0 9px;
+		}
+		.paper {
+			padding: 10px 9px;
+			font-size: calc(16px * var(--zoom));
+			gap: 5px;
+			min-height: 120px;
+		}
 	}
 </style>

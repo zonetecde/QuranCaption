@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import TranscriptComposer from './TranscriptComposer.svelte';
-	import TranscriptionToolbar from './TranscriptionToolbar.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { stampManualWordByWordCurrentWordAtCursor } from '$lib/services/translations/WbwHelper';
@@ -51,8 +50,6 @@
 				onclick={() => video.togglePlayPause()}>{video.isPlaying ? 'pause' : 'play_arrow'}</button
 			>
 		</nav>
-	{:else}
-		<TranscriptionToolbar />
 	{/if}
 	<div class="min-h-0 flex-1">
 		<TranscriptComposer bind:this={composer} />

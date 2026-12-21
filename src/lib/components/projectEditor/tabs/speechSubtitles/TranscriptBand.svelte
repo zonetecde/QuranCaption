@@ -12,6 +12,9 @@
 	} from '$lib/services/speech/TranscriptBandService';
 	import { tick } from 'svelte';
 
+	import { speech } from './labels';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { touchWordSelection } from '../../selection/touchWordSelection';
 	type Props = {
 		editedClipId: number | null;
 		selectionResetKey: number;
@@ -22,9 +25,26 @@
 
 	let words = $state<TranscriptBandWord[]>([]);
 	let selectedRange = $state<{ startIndex: number; endIndex: number } | null>(null);
-	let dragStartIndex = $state<number | null>(null);
-	let isDragging = $state(false);
-	let didDrag = $state(false);
+	let dragStartIndex: number | null = null;
+	const groups = $derived.by(() => {
+		const result: TranscriptBandWord[][] = [];
+		for (const word of words) {
+			const previous = result.at(-1);
+			if (
+				previous &&
+				previous[0].clipId === word.clipId &&
+				previous[0].partIndex === word.partIndex
+			)
+				previous.push(word);
+			else result.push([word]);
+		}
+		return result;
+	});
+	let pending = $state(false),
+		collapsed = $state(false);
+	let anchor: number | null = null;
+	let moving = false;
+	let loading = $state(false);
 	let initializedClipId = $state<number | null | undefined>(undefined);
 	let initializedWords = $state<TranscriptBandWord[] | null>(null);
 	let lastSelectionResetKey = $state<number | null>(null);
@@ -54,20 +74,23 @@
 	$effect(() => {
 		if (selectionResetKey === lastSelectionResetKey) return;
 		lastSelectionResetKey = selectionResetKey;
-		selectedRange = null;
+		reset();
 	});
 
 	$effect(() => {
+		loading = true;
 		const request = ++buildRequest;
 		const clips = subtitleClips();
 		void buildTranscriptBandWords(clips, rawTranscription())
 			.then((nextWords) => {
 				if (request !== buildRequest) return;
+				loading = false;
 				words = nextWords;
 				lastAutoScrolledClipId = null;
 			})
 			.catch(() => {
 				if (request === buildRequest) {
+					loading = false;
 					words = [];
 					lastAutoScrolledClipId = null;
 				}
@@ -84,14 +107,15 @@
 
 		// Les indices du geste précédent ne désignent plus les mêmes mots.
 		dragStartIndex = null;
-		isDragging = false;
+		pending = false;
+		anchor = null;
 		initializedClipId = currentClipId;
 		initializedWords = currentWords;
 		selectedRange = getTranscriptBandClipRange(currentWords, currentClipId);
 		if (currentClipId === null) return;
 		let cancelled = false;
 		void tick().then(() => {
-			if (!cancelled) centerClipWords(currentClipId);
+			if (!cancelled) center(selectedRange);
 		});
 		return () => {
 			cancelled = true;
@@ -100,236 +124,366 @@
 
 	$effect(() => {
 		const clipId = activePlaybackClipId;
-		if (clipId === null) {
+		if (clipId === null || pending || collapsed) {
 			lastAutoScrolledClipId = null;
 			return;
 		}
 		if (clipId === lastAutoScrolledClipId) return;
 		lastAutoScrolledClipId = clipId;
 		void tick().then(() => {
-			centerClipWords(clipId);
+			if (!pending) center(getTranscriptBandClipRange(words, clipId));
 		});
 	});
 
-	/**
-	 * Centre visuellement le groupe de mots d'un sous-titre dans la bande.
-	 *
-	 * @param {number} clipId Identifiant du sous-titre à centrer.
-	 * @returns {void}
-	 */
-	function centerClipWords(clipId: number): void {
-		const range = getTranscriptBandClipRange(words, clipId);
-		const firstElement = range ? wordElements[range.startIndex] : null;
-		const lastElement = range ? wordElements[range.endIndex] : null;
-		if (!bandElement || !firstElement || !lastElement) return;
-
-		const bandRect = bandElement.getBoundingClientRect();
-		const firstRect = firstElement.getBoundingClientRect();
-		const lastRect = lastElement.getBoundingClientRect();
-		const groupCenter = (firstRect.left + firstRect.right + lastRect.left + lastRect.right) / 4;
+	/** @param {typeof selectedRange} range Sélection à recentrer. @returns {void} */
+	function center(range: typeof selectedRange): void {
+		if (!range || !bandElement) return;
+		const first = wordElements[range.startIndex]?.getBoundingClientRect();
+		const last = wordElements[range.endIndex]?.getBoundingClientRect();
+		if (!first || !last) return;
+		const box = bandElement.getBoundingClientRect();
 		bandElement.scrollBy({
-			left: groupCenter - (bandRect.left + bandRect.right) / 2,
-			behavior: 'smooth'
+			left: (first.left + last.right - box.left - box.right) / 2,
+			top: (first.top + last.bottom - box.top - box.bottom) / 2
 		});
 	}
-
-	/**
-	 * Sélectionne une plage de mots après un clic ou un glissement.
-	 *
-	 * @param {number} startIndex Index global de départ.
-	 * @param {number} endIndex Index global de fin.
-	 * @returns {void}
-	 */
-	function selectRange(startIndex: number, endIndex: number): void {
-		const normalizedStart = Math.min(startIndex, endIndex);
-		const normalizedEnd = Math.max(startIndex, endIndex);
-		selectedRange = { startIndex: normalizedStart, endIndex: normalizedEnd };
-		onSelectRange(
-			createTranscriptBandSelection(words, normalizedStart, normalizedEnd, editedClipId)
-		);
+	/** @returns {void} Abandonne le geste sans écrire dans le brouillon. */
+	function reset(): void {
+		pending = false;
+		anchor = null;
+		dragStartIndex = null;
+		selectedRange = getTranscriptBandClipRange(words, editedClipId);
 	}
-
-	/**
-	 * Applique le comportement de sélection progressive du sélecteur de mots historique.
-	 *
-	 * @param {number} index Index global du mot ciblé.
-	 * @returns {void}
-	 */
-	function selectWord(index: number): void {
-		if (!selectedRange) {
-			selectRange(index, index);
-			return;
-		}
-
-		if (index < selectedRange.startIndex) {
-			selectRange(index, index);
-		} else if (index > selectedRange.endIndex) {
-			selectRange(selectedRange.startIndex, index);
-		} else if (index === selectedRange.endIndex) {
-			selectRange(index, index);
-		} else {
-			selectRange(selectedRange.startIndex, index);
-		}
-	}
-
-	/**
-	 * Démarre une sélection glissée dans le transcript.
-	 *
-	 * @param {MouseEvent} event Événement de la souris.
-	 * @param {number} index Index global du mot pressé.
-	 * @returns {void}
-	 */
-	function handleMouseDown(event: MouseEvent, index: number): void {
-		if (event.button !== 0) return;
+	/** @param {number} index Mot visé. @param {MouseEvent} event Contact initial. @returns {void} */
+	function start(index: number, event: MouseEvent): void {
+		if (event.button !== 0 || loading) return;
 		event.preventDefault();
-		dragStartIndex = index;
-		isDragging = true;
-		didDrag = false;
+		const handle = (event.target as HTMLElement)?.closest?.('.handle');
+		dragStartIndex =
+			handle && selectedRange
+				? index === selectedRange.startIndex
+					? selectedRange.endIndex
+					: selectedRange.startIndex
+				: index;
+		moving = !!handle;
+		pending = true;
+		if (!moving && anchor === null) selectedRange = { startIndex: index, endIndex: index };
 	}
-
-	/**
-	 * Étend la sélection pendant un glissement.
-	 *
-	 * @param {number} index Index global survolé.
-	 * @returns {void}
-	 */
-	function handleMouseEnter(index: number): void {
-		if (!isDragging || dragStartIndex === null) return;
-		didDrag = true;
-		// Pendant le geste, mettre en évidence les mots sans encore supprimer les portions hors plage.
+	/** @param {number} index Mot survolé. @returns {void} */
+	function extend(index: number): void {
+		if (dragStartIndex === null) return;
+		moving = true;
 		selectedRange = {
 			startIndex: Math.min(dragStartIndex, index),
 			endIndex: Math.max(dragStartIndex, index)
 		};
 	}
-
-	/**
-	 * Termine un glissement de sélection.
-	 *
-	 * @returns {void}
-	 */
-	function handleMouseUp(): void {
-		if (isDragging && didDrag && selectedRange)
-			selectRange(selectedRange.startIndex, selectedRange.endIndex);
-		isDragging = false;
+	/** @returns {void} Deux appuis successifs définissent les deux bornes dans les deux sens. */
+	function finish(): void {
+		if (dragStartIndex === null) return;
+		if (!moving && anchor !== null) extend(anchor);
+		anchor = moving ? null : dragStartIndex;
 		dragStartIndex = null;
-		if (didDrag) setTimeout(() => (didDrag = false), 0);
 	}
-
-	/**
-	 * Retourne la couleur de base correspondant à la nature du mot.
-	 *
-	 * @param {TranscriptBandWord} word Mot à afficher.
-	 * @returns {string} Classes CSS de la catégorie du mot.
-	 */
-	function getWordClass(word: TranscriptBandWord): string {
-		if (word.clipId === null) {
-			return 'border-transparent text-thirdly opacity-65 hover:border-color hover:bg-accent';
-		}
-		if (word.kind === 'quran') {
-			return 'border-transparent bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/25';
-		}
-		if (word.kind === 'citation') {
-			return 'border-transparent bg-amber-500/10 text-amber-200 hover:bg-amber-500/25';
-		}
-		return 'border-transparent text-primary hover:border-color hover:bg-accent';
+	/** @returns {void} Transmet uniquement la sélection confirmée sur le même segment. */
+	function apply(): void {
+		if (
+			!pending ||
+			!selectedRange ||
+			loading ||
+			initializedClipId !== editedClipId ||
+			selectionResetKey !== lastSelectionResetKey
+		)
+			return;
+		onSelectRange(
+			createTranscriptBandSelection(
+				words,
+				selectedRange.startIndex,
+				selectedRange.endIndex,
+				editedClipId
+			)
+		);
+		reset();
 	}
 </script>
 
-<svelte:window onmouseup={handleMouseUp} />
-
-<section class="min-w-0 shrink-0 space-y-2 rounded-xl border border-color bg-secondary/80 p-3">
-	<div class="flex items-center gap-2 text-sm font-semibold text-primary">
-		<span class="material-icons text-base text-accent-primary">notes</span>
-		{$LL.editor.transcriptText()}
-	</div>
-
-	<div
-		bind:this={bandElement}
-		class="transcript-band min-w-0 overflow-x-auto overflow-y-hidden rounded-lg border border-color bg-primary px-3 py-2"
-		dir="rtl"
-		aria-label={$LL.editor.transcriptText()}
-	>
-		<div class="flex min-w-max flex-nowrap items-center gap-0 whitespace-nowrap py-1">
-			{#each words as word (word.id)}
-				{@const isSelected =
-					selectedRange !== null &&
-					word.globalIndex >= selectedRange.startIndex &&
-					word.globalIndex <= selectedRange.endIndex}
-				{@const isSelectionStart = isSelected && word.globalIndex === selectedRange?.startIndex}
-				{@const isSelectionEnd = isSelected && word.globalIndex === selectedRange?.endIndex}
-				{@const isPlaybackActive = word.clipId === activePlaybackClipId}
-				{@const selectionBoundaryClass =
-					isSelectionStart && isSelectionEnd
-						? 'transcript-word-selection-single'
-						: isSelectionStart
-							? 'transcript-word-selection-start'
-							: isSelectionEnd
-								? 'transcript-word-selection-end'
-								: ''}
-				<button
-					type="button"
-					bind:this={wordElements[word.globalIndex]}
-					class={`transcript-word -mx-px shrink-0 rounded-md border px-2 py-1 text-lg leading-relaxed transition ${getWordClass(word)} ${isSelected ? 'transcript-word-selected' : ''} ${isSelected && word.kind === 'plain' ? 'transcript-word-selected-plain' : ''} ${isPlaybackActive ? 'transcript-word-playback-active' : ''} ${selectionBoundaryClass}`}
-					onmousedown={(event) => handleMouseDown(event, word.globalIndex)}
-					onmouseenter={() => handleMouseEnter(word.globalIndex)}
-					onclick={() => {
-						if (!didDrag) selectWord(word.globalIndex);
-						didDrag = false;
-					}}
-					ondragstart={(event) => event.preventDefault()}
-				>
-					{word.text}
-				</button>
-			{/each}
+<svelte:window
+	onmouseup={finish}
+	onblur={() => {
+		if (dragStartIndex !== null) reset();
+	}}
+/>
+<section>
+	<header>
+		<span class="text-accent-primary"><Icon name="AudioLines" size={18} /></span>
+		<strong>{$speech.source()}</strong>
+		<small>{$speech.hint()}</small>
+		<button
+			class="count"
+			onclick={() => {
+				collapsed = false;
+				void tick().then(() => center(selectedRange));
+			}}
+			>{selectedRange ? selectedRange.endIndex - selectedRange.startIndex + 1 : 0}
+			{$speech.selected()}</button
+		>
+		{#if pending}
+			<button class="apply" disabled={loading} onclick={apply}>{$LL.common.apply()}</button>
+			<button aria-label={$LL.common.cancel()} onclick={reset}><Icon name="X" size={16} /></button>
+		{:else}
+			<button
+				aria-label={$speech.source()}
+				aria-expanded={!collapsed}
+				onclick={() => {
+					collapsed = !collapsed;
+					if (!collapsed) void tick().then(() => center(selectedRange));
+				}}
+				><span style:transform={collapsed ? '' : 'rotate(180deg)'}
+					><Icon name="ChevronDown" size={16} /></span
+				></button
+			>
+		{/if}
+	</header>
+	{#if !collapsed}
+		<div class="line">
+			<button
+				class="arrow"
+				aria-label={$LL.common.back()}
+				onclick={() => bandElement?.scrollBy({ left: -240 })}
+				><Icon name="ChevronLeft" size={16} /></button
+			>
+			<div
+				class="transcript-band"
+				bind:this={bandElement}
+				role="presentation"
+				use:touchWordSelection={{ start, extend, finish, cancel: reset }}
+				onwheel={(event) => {
+					if (!bandElement || event.ctrlKey || bandElement.scrollWidth <= bandElement.clientWidth)
+						return;
+					if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+						event.preventDefault();
+						bandElement.scrollLeft += event.deltaY;
+					}
+				}}
+			>
+				{#each groups as group (group[0].id)}
+					<span
+						class="portion"
+						dir={group[0].kind === 'quran' || /\p{Script=Arabic}/u.test(group[0].text)
+							? 'rtl'
+							: 'auto'}
+					>
+						{#each group as word (word.id)}
+							{@const i = word.globalIndex}
+							{@const chosen =
+								!!selectedRange && i >= selectedRange.startIndex && i <= selectedRange.endIndex}
+							<button
+								class="transcript-word"
+								class:chosen
+								class:verse={word.kind === 'quran'}
+								class:quote={word.kind === 'citation'}
+								class:playing={word.clipId !== null && word.clipId === activePlaybackClipId}
+								data-word-index={i}
+								aria-pressed={chosen}
+								bind:this={wordElements[i]}
+								onmousedown={(event) => start(i, event)}
+								onmouseenter={() => extend(i)}
+								onclick={(event) => {
+									if (!event.detail) {
+										start(i, event);
+										finish();
+									}
+								}}
+							>
+								{#if i === selectedRange?.startIndex}<span class="handle first"></span>{/if}
+								{word.text}
+								{#if i === selectedRange?.endIndex}<span class="handle last"></span>{/if}
+							</button>
+						{/each}</span
+					>
+				{:else}<span class="p-2 text-sm">{loading ? $LL.common.loading() : $speech.empty()}</span
+					>{/each}
+			</div>
+			<button
+				class="arrow"
+				aria-label={$LL.common.next()}
+				onclick={() => bandElement?.scrollBy({ left: 240 })}
+				><Icon name="ChevronRight" size={16} /></button
+			>
 		</div>
-	</div>
+	{/if}
 </section>
 
 <style>
+	section {
+		margin-top: 15px;
+		color: var(--text-secondary);
+	}
+	header,
+	.line,
+	.transcript-band,
+	button {
+		display: flex;
+		align-items: center;
+	}
+	header {
+		gap: 8px;
+		min-height: 44px;
+		font-size: 12px;
+		flex-wrap: wrap;
+	}
+	strong {
+		font-size: 13px;
+		color: var(--text-primary);
+	}
+	small {
+		font-size: 12px;
+	}
+	button {
+		min-height: 32px;
+		padding: 0 6px;
+	}
+	button:hover {
+		color: var(--accent-primary);
+	}
+	.count {
+		margin-inline-start: auto;
+		color: var(--accent-primary);
+	}
+	.apply,
+	.apply:hover {
+		border-radius: 5px;
+		background: var(--accent-primary);
+		color: var(--bg-primary);
+	}
+	.line {
+		border: 1px solid var(--border-color);
+		border-radius: 8px;
+		background: var(--bg-secondary);
+		padding: 0 5px;
+	}
 	.transcript-band {
-		scrollbar-color: var(--accent-primary) var(--bg-secondary);
-	}
-
-	.transcript-word {
-		font-family: 'Noto Sans Arabic', sans-serif;
+		overflow-x: auto;
+		flex: 1;
+		min-width: 0;
+		padding: 13px 5px;
 		user-select: none;
+		scrollbar-width: none;
+		direction: ltr;
 	}
-
-	.transcript-word-selected {
+	.portion {
+		display: flex;
+		flex: none;
+		align-items: center;
+	}
+	.transcript-word {
 		position: relative;
+		flex: none;
+		padding: 0 4px;
+		font-size: 15px;
+		height: 38px;
+		white-space: nowrap;
+		color: var(--text-thirdly);
+	}
+	.chosen,
+	.playing {
+		background: color-mix(in srgb, var(--accent-primary) 19%, transparent);
+		color: var(--text-primary);
+	}
+	.verse {
+		color: var(--speech-green);
+		font:
+			24px Hafs,
+			serif;
+	}
+	.quote {
+		color: var(--speech-gold);
+		font-style: italic;
+	}
+	.handle {
+		position: absolute;
+		width: 14px;
+		height: 100%;
+		border-radius: 5px;
 		z-index: 1;
-		border-top: 2px solid var(--accent-primary) !important;
-		border-bottom: 2px solid var(--accent-primary) !important;
-		border-inline-start: 2px solid transparent !important;
-		border-inline-end: 2px solid transparent !important;
-		border-radius: 0;
+		cursor: ew-resize;
 	}
-
-	.transcript-word-selected-plain {
-		background-color: var(--selected-word-bg) !important;
-		color: var(--text-on-selected-word) !important;
+	.first {
+		inset-inline-start: 0;
+		border-inline-start: 2px solid var(--accent-primary);
 	}
-
-	.transcript-word-playback-active {
-		background-color: color-mix(in srgb, var(--accent-primary) 10%, transparent) !important;
-		box-shadow: inset 0 -2px var(--accent-primary);
+	.last {
+		inset-inline-end: 0;
+		border-inline-end: 2px solid var(--accent-primary);
 	}
-
-	.transcript-word-selection-start {
-		border-inline-start: 2px solid var(--accent-primary) !important;
-		border-start-start-radius: 12px;
-		border-end-start-radius: 12px;
+	.handle::before {
+		content: '';
+		position: absolute;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--accent-primary);
 	}
-
-	.transcript-word-selection-end {
-		border-inline-end: 2px solid var(--accent-primary) !important;
-		border-start-end-radius: 12px;
-		border-end-end-radius: 12px;
+	.first::before {
+		inset-inline-start: -4px;
+		top: -3px;
 	}
-
-	.transcript-word-selection-single {
-		border: 2px solid var(--accent-primary) !important;
-		border-radius: 12px;
+	.last::before {
+		inset-inline-end: -4px;
+		bottom: -3px;
+	}
+	@container (min-width:681px) and (max-height:560px) {
+		section {
+			margin-top: 5px;
+		}
+		header {
+			min-height: 36px;
+		}
+		.transcript-band {
+			padding-block: 9px;
+		}
+	}
+	@container (max-width:680px) {
+		section {
+			margin-top: 6px;
+		}
+		header {
+			font-size: 11px;
+			gap: 3px;
+			min-height: 40px;
+		}
+		strong {
+			font-size: 12px;
+		}
+		small,
+		.arrow {
+			display: none;
+		}
+		.transcript-band {
+			flex-wrap: wrap;
+			max-height: 158px;
+			overflow-y: auto;
+			padding: 8px 3px;
+		}
+		.portion {
+			display: contents;
+		}
+		.portion[dir='rtl'] {
+			display: flex;
+			flex-wrap: wrap;
+			max-width: 100%;
+		}
+		.transcript-word {
+			font-size: 13px;
+			min-height: 35px;
+			height: auto;
+			padding: 0 3px;
+			max-width: 100%;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+		.verse {
+			font-size: 21px;
+		}
 	}
 </style>

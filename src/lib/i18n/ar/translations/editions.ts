@@ -12,7 +12,7 @@ export default {
 	noEligibleVerseBatch: 'لم يتم العثور على دفعة آية مؤهلة للنطاق المحدد.',
 	liveResponseCopied: 'تم نسخ الرد المباشر.',
 	checkedSegmentsNoErrors: 'عدد مقاطع الترجمة التي تم التحقق منها: {count}. لم تُكتشف أخطاء.',
-	enterTranslationHere: 'أدخل ترجمتك هنا... (استخدم \\n لفاصل الأسطر)',
+	enterTranslationHere: 'أدخل ترجمتك هنا...',
 	streamingResponsePlaceholder: 'ستظهر الاستجابة المتدفقة هنا...',
 	searchTranslations: 'بحث في الترجمات...',
 	resetInlineStylesConfirm:

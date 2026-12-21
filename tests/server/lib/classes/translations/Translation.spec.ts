@@ -7,6 +7,7 @@ import {
 	normalizeTranslationInlineStyleRuns,
 	replaceBoldWordIndexesInInlineStyleRuns,
 	sliceTranslationTrimUnits,
+	tokenizeTranslationText,
 	toggleTranslationInlineStyleRuns,
 	VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
@@ -26,11 +27,14 @@ describe('VerseTranslation.tryRecalculateTranslationIndexes', () => {
 		expect(translation.endWordIndex).toBe(9);
 	});
 
-	it('accepts a contiguous fuzzy match above 95% similarity for tiny formatting differences', () => {
-		const source = 'confirming what came before it—a guide for the mindful';
+	it.each([
+		['–', 5],
+		['—', 6]
+	] as const)('aligns a space added after %s with the original word indices', (dash, end) => {
+		const source = 'confirming what came before it' + dash + 'a guide for the mindful';
 
 		const translation = new VerseTranslation(
-			'confirming what came before it— a guide',
+			'confirming what came before it' + dash + ' a guide',
 			'to review'
 		);
 		translation.startWordIndex = 0;
@@ -40,7 +44,7 @@ describe('VerseTranslation.tryRecalculateTranslationIndexes', () => {
 
 		expect(translation.isBruteForce).toBe(false);
 		expect(translation.startWordIndex).toBe(0);
-		expect(translation.endWordIndex).toBe(5);
+		expect(translation.endWordIndex).toBe(end);
 	});
 
 	it('keeps AI Error fallback when no exact or fuzzy contiguous range is close enough', () => {
@@ -125,6 +129,36 @@ describe('translation trim units', () => {
 			'拉',
 			'，'
 		]);
+	});
+
+	it('selects either side of an em dash without inserting a space in the translation', () => {
+		const text = 'In the Name of Allah—the Most Compassionate, Most Merciful.';
+		const units = getTranslationTrimUnits(text);
+		expect(units.slice(4, 6)).toEqual([
+			{ text: 'Allah—', startIndex: 15, endIndex: 21 },
+			{ text: 'the', startIndex: 21, endIndex: 24 }
+		]);
+		expect(sliceTranslationTrimUnits(text, 0, 4)).toBe('In the Name of Allah—');
+		expect(sliceTranslationTrimUnits(text, 5, 6)).toBe('the Most');
+		expect(sliceTranslationTrimUnits(text, 0, 9)).toBe(text);
+		const tokens = tokenizeTranslationText(text);
+		expect(tokens.map((token) => token.text).join('')).toBe(text);
+		expect(tokens.find((token) => token.wordIndex === 5)?.text).toBe('the');
+		const translation = new VerseTranslation(text, 'to review');
+		translation.selectRange(text, 4, 5);
+		expect(translation.text).toBe('Allah—the');
+	});
+
+	it('preserves ordinary hyphens, en dashes and repeated em dash boundaries', () => {
+		const text = 'well-known 1–2 one—two—three';
+		expect(getTranslationTrimUnits(text).map((unit) => unit.text)).toEqual([
+			'well-known',
+			'1–2',
+			'one—',
+			'two—',
+			'three'
+		]);
+		expect(sliceTranslationTrimUnits(text, 2, 4)).toBe('one—two—three');
 	});
 
 	it('keeps space-separated text behavior', () => {

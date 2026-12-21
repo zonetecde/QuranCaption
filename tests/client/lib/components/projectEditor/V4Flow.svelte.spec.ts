@@ -1205,9 +1205,13 @@ it.each([
 		globalState.getTimelineState.cursorPosition = 3000;
 		const quote = citationPart('10:30');
 		const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
+		const full = { ...verse, reference: { ...verse.reference, startWord: null, endWord: null } };
 		const source = [textPart('Intro '), quote, textPart(' then '), verse, textPart(' end')];
 		expect(
-			globalState.getSpeechTrack.addTranscript(source, globalState.getTimelineState.cursorPosition)
+			globalState.getSpeechTrack.addTranscript(
+				source.map((part) => (part.id === verse.id ? full : part)),
+				globalState.getTimelineState.cursorPosition
+			)
 		).toBe(true);
 		await titleBar.getByRole('button', { name: actionLabel('UNDO'), exact: true }).click();
 		expect(globalState.getSpeechClips).toHaveLength(0);
@@ -1217,15 +1221,25 @@ it.each([
 		await tick();
 		const clip = globalState.getSpeechClips[0];
 		const edition = new Edition('en-test', 'en-test', 'Test', 'English', 'ltr', 'test', '', '', '');
-		vi.spyOn(catalog, 'downloadVerseTranslation').mockResolvedValue('In the name of Allah');
+		vi.spyOn(catalog, 'downloadVerseTranslation').mockResolvedValue(
+			'In the name of Allah—the Most Merciful.'
+		);
 		const lang = (await catalog.addLanguage(project, 'English', edition))!;
 		expect(lang?.quranEdition?.name).toBe('en-test');
 		expect(clip.translations[lang.name]).toBeInstanceOf(SpeechTranslation);
 		await tick();
+		const card = editor.container.querySelector<HTMLElement>('[data-translation-clip-id]')!;
+		expect(card.querySelector('.tools')?.textContent).toContain(ll.translations.fullVerse());
+		expect(card.querySelector('.translation-word')).toBeNull();
+		expect(globalState.getSpeechTrack.editTranscript(clip, source)).toBe(true);
+		await tick();
+		expect(card.querySelector('.tools')?.textContent).toContain(ll.editor.toReview());
+		expect(card.querySelector('.tools')?.textContent).not.toContain(ll.translations.fullVerse());
 		const fields = editor.container.querySelectorAll<HTMLTextAreaElement>(
 			'[data-translation-clip-id] textarea'
 		);
 		expect(fields.length).toBeGreaterThanOrEqual(4);
+		expect(fields[0].placeholder).toBe('Enter your translation here...');
 		fields[0].value = 'Opening ';
 		fields[0].dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
@@ -1235,9 +1249,57 @@ it.each([
 		const translation = clip.translations[lang.name];
 		expect(translation.parts[quote.id]).toEqual({ type: 'citation', text: 'a quotation' });
 		expect(clip.parts[3]).toEqual(verse);
-		history.track('partial translation', () => {
-			translation.getOrCreateQuranSegment(verse.id, 4).endUnitIndex = 2;
-		});
+		const before = JSON.stringify(translation);
+		for (const apply of [false, true]) {
+			if (apply) {
+				expect(card.querySelector('.translation-word')).toBeNull();
+				card.querySelector<HTMLButtonElement>('.tools button')!.click();
+				await tick();
+			}
+			const words = card.querySelectorAll<HTMLButtonElement>('.translation-word');
+			expect(words).toHaveLength(8);
+			expect(words[4].textContent?.trim()).toBe('Allah—');
+			expect(words[5].textContent?.trim()).toBe('the');
+			const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 5 };
+			for (const [index, selected] of [
+				[4, [0, 1, 2, 3, 4]],
+				[4, [4]],
+				[6, [4, 5, 6]],
+				[0, [0]]
+			] as const) {
+				const word = words[index];
+				if (width === 390) {
+					word.dispatchEvent(new PointerEvent('pointerdown', touch));
+					word.dispatchEvent(new PointerEvent('pointerup', touch));
+				} else {
+					word.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+					await tick();
+					expect(words[0].ariaPressed).toBe(String(selected[0] === 0));
+					word.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+				}
+				await tick();
+				expect(Array.from(words).flatMap((w, i) => (w.ariaPressed === 'true' ? [i] : []))).toEqual(
+					selected
+				);
+			}
+			if (width === 390) {
+				for (const word of [words[0], words[2]]) {
+					word.dispatchEvent(new PointerEvent('pointerdown', touch));
+					word.dispatchEvent(new PointerEvent('pointerup', touch));
+				}
+			} else {
+				words[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+				words[2].dispatchEvent(new MouseEvent('mouseenter'));
+				words[2].dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+			}
+			await tick();
+			expect(JSON.stringify(translation)).toBe(before);
+			const actions = card.querySelectorAll<HTMLButtonElement>('.tools button');
+			actions[apply ? 2 : 1].click();
+			await tick();
+			if (!apply) expect(JSON.stringify(translation)).toBe(before);
+		}
+		expect(translation.getQuranSegment(verse.id, 7).endUnitIndex).toBe(2);
 		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
 			'In the name'
 		);
@@ -1261,6 +1323,16 @@ it.each([
 		manual.click();
 		catalog.versesTranslations[lang.name]['1:1'] = savedVerse;
 		await tick();
+		const preview = editor.container.querySelector<HTMLButtonElement>(
+			'.translation-desk .preview'
+		)!;
+		preview.click();
+		await tick();
+		expect(card.querySelector('.reading')?.textContent).toContain('Opening a quotation');
+		expect(card.querySelector('.reading mark')).toBeTruthy();
+		preview.click();
+		await tick();
+		expect(card.querySelector('textarea')?.value).toBe('Opening ');
 		buttons[3].click();
 		await tick();
 		expect(project.content.videoStyle.styles.map((item) => item.target)).toEqual(
@@ -3023,6 +3095,14 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	button('.ai').click();
 	await tick();
 	expect(root.querySelectorAll('.choose button')).toHaveLength(3);
+	const chooser = root.querySelector<HTMLElement>('.choose')!;
+	const backdrop = button('.modal-wrapper > button');
+	expect(getComputedStyle(chooser).borderTopWidth).toBe('1px');
+	await userEvent.hover(chooser);
+	const background = getComputedStyle(backdrop).backgroundColor;
+	await userEvent.hover(backdrop, { position: { x: 4, y: 4 } });
+	await Promise.all(backdrop.getAnimations().map((animation) => animation.finished));
+	expect(getComputedStyle(backdrop).backgroundColor).toBe(background);
 	button('.choose button').click();
 	for (const language of ['ar', 'id', 'fr', 'en'] as const) {
 		loadLocale(language);

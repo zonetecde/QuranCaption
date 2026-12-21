@@ -1,5 +1,16 @@
 export default {
 	translationDesk: {
+		preview: 'معاينة',
+		original: 'الأصل',
+		speech: 'كلام',
+		addText: 'إضافة نص',
+		useEdition: 'استخدام الطبعة',
+		reopen: 'إعادة فتح',
+		manualMode: 'يدوي',
+		selected: 'كلمات محددة',
+		missing: 'ترجمة ناقصة',
+		discard: 'هل تريد حذف هذا النص؟',
+		mark: 'اعتماد',
 		continuous: 'متواصل',
 		focus: 'تركيز',
 		bySubtitle: 'حسب المقطع',

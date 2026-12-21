@@ -1,5 +1,16 @@
 export default {
 	translationDesk: {
+		preview: 'Aperçu',
+		original: 'Original',
+		speech: 'Discours',
+		addText: 'Ajouter du texte',
+		useEdition: 'Utiliser l’édition',
+		reopen: 'Rouvrir',
+		manualMode: 'Manuel',
+		selected: 'Mots choisis',
+		missing: 'Traduction manquante',
+		discard: 'Supprimer ce texte ?',
+		mark: 'Valider',
 		continuous: 'Continu',
 		focus: 'Focus',
 		bySubtitle: 'Par sous-titre',

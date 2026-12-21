@@ -2032,6 +2032,50 @@ type RootTranslation = {
 		minimalQuran: string;
 		translationDesk: {
 			/**
+			 * P​r​e​v​i​e​w
+			 */
+			preview: string;
+			/**
+			 * O​r​i​g​i​n​a​l
+			 */
+			original: string;
+			/**
+			 * S​p​e​e​c​h
+			 */
+			speech: string;
+			/**
+			 * A​d​d​ ​t​e​x​t
+			 */
+			addText: string;
+			/**
+			 * U​s​e​ ​e​d​i​t​i​o​n
+			 */
+			useEdition: string;
+			/**
+			 * R​e​o​p​e​n
+			 */
+			reopen: string;
+			/**
+			 * M​a​n​u​a​l
+			 */
+			manualMode: string;
+			/**
+			 * S​e​l​e​c​t​e​d​ ​w​o​r​d​s
+			 */
+			selected: string;
+			/**
+			 * M​i​s​s​i​n​g​ ​t​r​a​n​s​l​a​t​i​o​n
+			 */
+			missing: string;
+			/**
+			 * R​e​m​o​v​e​ ​t​h​i​s​ ​t​e​x​t​?
+			 */
+			discard: string;
+			/**
+			 * M​a​r​k​ ​r​e​v​i​e​w​e​d
+			 */
+			mark: string;
+			/**
 			 * C​o​n​t​i​n​u​o​u​s
 			 */
 			continuous: string;
@@ -3794,6 +3838,36 @@ type RootTranslation = {
 		 * B​a​c​k​ ​t​o​ ​a​s​s​e​t​s
 		 */
 		backToAssets: string;
+		speechComposer: {
+			/**
+			 * T​r​a​n​s​c​r​i​p​t
+			 */
+			title: string;
+			/**
+			 * S​o​u​r​c​e​ ​t​r​a​n​s​c​r​i​p​t
+			 */
+			source: string;
+			/**
+			 * S​e​l​e​c​t​ ​t​h​e​ ​f​i​r​s​t​ ​a​n​d​ ​l​a​s​t​ ​w​o​r​d​s​,​ ​o​r​ ​d​r​a​g
+			 */
+			hint: string;
+			/**
+			 * w​o​r​d​s​ ​s​e​l​e​c​t​e​d
+			 */
+			selected: string;
+			/**
+			 * S​u​b​t​i​t​l​e
+			 */
+			subtitle: string;
+			/**
+			 * N​o​ ​s​o​u​r​c​e​ ​t​r​a​n​s​c​r​i​p​t​ ​a​v​a​i​l​a​b​l​e
+			 */
+			empty: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​s​u​r​a​h
+			 */
+			none: string;
+		};
 		/**
 		 * F​o​l​l​o​w​ ​t​h​e​s​e​ ​f​o​u​r​ ​s​t​e​p​s​ ​i​n​ ​o​r​d​e​r​ ​t​o​ ​c​r​e​a​t​e​ ​q​u​a​l​i​t​y​ ​s​u​b​t​i​t​l​e​s​ ​f​o​r​ ​y​o​u​r​ ​v​i​d​e​o​.
 		 */
@@ -11207,7 +11281,7 @@ type RootTranslation = {
 		 */
 		checkedSegmentsNoErrors: RequiredParams<'count'>;
 		/**
-		 * E​n​t​e​r​ ​y​o​u​r​ ​t​r​a​n​s​l​a​t​i​o​n​ ​h​e​r​e​.​.​.​ ​(​u​s​e​ ​\​n​ ​f​o​r​ ​l​i​n​e​ ​b​r​e​a​k​)
+		 * E​n​t​e​r​ ​y​o​u​r​ ​t​r​a​n​s​l​a​t​i​o​n​ ​h​e​r​e​.​.​.
 		 */
 		enterTranslationHere: string;
 		/**
@@ -11306,7 +11380,7 @@ type RootTranslation = {
 		 */
 		freeTextAfter: string;
 		/**
-		 * Q​u​r​a​n​ ​p​a​s​s​a​g​e
+		 * Q​u​r​a​n
 		 */
 		quranPassage: string;
 		/**
@@ -11318,7 +11392,7 @@ type RootTranslation = {
 		 */
 		manualTranslation: string;
 		/**
-		 * E​d​i​t​ ​t​r​a​n​s​l​a​t​e​d​ ​r​a​n​g​e
+		 * S​e​l​e​c​t​ ​w​o​r​d​s
 		 */
 		editQuranRange: string;
 		/**
@@ -18024,6 +18098,50 @@ export type TranslationFunctions = {
 		minimalQuran: () => LocalizedString;
 		translationDesk: {
 			/**
+			 * Preview
+			 */
+			preview: () => LocalizedString;
+			/**
+			 * Original
+			 */
+			original: () => LocalizedString;
+			/**
+			 * Speech
+			 */
+			speech: () => LocalizedString;
+			/**
+			 * Add text
+			 */
+			addText: () => LocalizedString;
+			/**
+			 * Use edition
+			 */
+			useEdition: () => LocalizedString;
+			/**
+			 * Reopen
+			 */
+			reopen: () => LocalizedString;
+			/**
+			 * Manual
+			 */
+			manualMode: () => LocalizedString;
+			/**
+			 * Selected words
+			 */
+			selected: () => LocalizedString;
+			/**
+			 * Missing translation
+			 */
+			missing: () => LocalizedString;
+			/**
+			 * Remove this text?
+			 */
+			discard: () => LocalizedString;
+			/**
+			 * Mark reviewed
+			 */
+			mark: () => LocalizedString;
+			/**
 			 * Continuous
 			 */
 			continuous: () => LocalizedString;
@@ -19741,6 +19859,36 @@ export type TranslationFunctions = {
 		 * Back to assets
 		 */
 		backToAssets: () => LocalizedString;
+		speechComposer: {
+			/**
+			 * Transcript
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Source transcript
+			 */
+			source: () => LocalizedString;
+			/**
+			 * Select the first and last words, or drag
+			 */
+			hint: () => LocalizedString;
+			/**
+			 * words selected
+			 */
+			selected: () => LocalizedString;
+			/**
+			 * Subtitle
+			 */
+			subtitle: () => LocalizedString;
+			/**
+			 * No source transcript available
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * No matching surah
+			 */
+			none: () => LocalizedString;
+		};
 		/**
 		 * Follow these four steps in order to create quality subtitles for your video.
 		 */
@@ -27068,7 +27216,7 @@ export type TranslationFunctions = {
 		 */
 		checkedSegmentsNoErrors: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Enter your translation here... (use \n for line break)
+		 * Enter your translation here...
 		 */
 		enterTranslationHere: () => LocalizedString;
 		/**
@@ -27164,7 +27312,7 @@ export type TranslationFunctions = {
 		 */
 		freeTextAfter: () => LocalizedString;
 		/**
-		 * Quran passage
+		 * Quran
 		 */
 		quranPassage: () => LocalizedString;
 		/**
@@ -27176,7 +27324,7 @@ export type TranslationFunctions = {
 		 */
 		manualTranslation: () => LocalizedString;
 		/**
-		 * Edit translated range
+		 * Select words
 		 */
 		editQuranRange: () => LocalizedString;
 		/**

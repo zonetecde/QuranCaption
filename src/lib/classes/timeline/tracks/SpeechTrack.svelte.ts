@@ -7,7 +7,13 @@ import {
 	timelineMs
 } from '$lib/core/time';
 import { projectTask } from '$lib/services/providers/projectTask';
-import { type SpeechPart, speechText, textPart, withTextSlots } from '$lib/core/speechParts';
+import {
+	type SpeechPart,
+	referenceKey,
+	speechText,
+	textPart,
+	withTextSlots
+} from '$lib/core/speechParts';
 import { TrackType } from '../../enums';
 import type { Clip } from '../clips/Clip.svelte';
 import { SpeechClip } from '../clips/SpeechClip.svelte';
@@ -133,9 +139,22 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		getProjectSession(project).history.track('edit transcript', () => {
 			for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
 			const words = retainedSpeechTimings(clip, next);
-			clip.setParts(next, (edition, tr, part) =>
-				project.content.projectTranslation.resolveSpeechQuranText(edition, tr, part)
-			);
+			const catalog = project.content.projectTranslation;
+			const rangeChanged = next.some((part) => {
+				if (part.type !== 'quran' || part.reference.startWord === null) return false;
+				const old = clip.parts.find((p) => p.id === part.id);
+				return (
+					old?.type !== 'quran' || referenceKey(old.reference) !== referenceKey(part.reference)
+				);
+			});
+			clip.setParts(next, (edition, tr, part) => catalog.resolveSpeechQuranText(edition, tr, part));
+			if (rangeChanged) {
+				for (const edition of catalog.addedTranslationEditions) {
+					const tr = clip.translations[edition.name];
+					if (tr?.isStatusComplete() || tr?.status === 'ai translated')
+						tr.updateStatus('to review', edition, project);
+				}
+			}
 			if (!words.length) {
 				clip.wbwTimestampsManuallyEdited = false;
 			}

@@ -1,270 +1,482 @@
 <script lang="ts">
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { Quran, type Verse } from '$lib/classes/quran/Quran';
-	import AutocompleteInput from '$lib/components/shared/AutocompleteInput.svelte';
+	import { Quran, type Verse, type Surah } from '$lib/classes/quran/Quran';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { QuranTranscriptReference } from '$lib/core/speechParts';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, tick } from 'svelte';
+	import TranslationWordSelector from '../../translationsEditor/workspace/translation/TranslationWordSelector.svelte';
+	import { speech } from '../labels';
 
-	type Props = {
+	let {
+		reference,
+		title,
+		editing,
+		onCancel,
+		onApply
+	}: {
 		reference: QuranTranscriptReference;
 		title: string;
+		editing: boolean;
 		onCancel: () => void;
-		onApply: (reference: QuranTranscriptReference) => void;
-	};
-
-	let { reference, title, onCancel, onApply }: Props = $props();
-
-	const initialReference = untrack(() => ({ ...reference }));
-	const initialSurah = Quran.getSurahsNames().find((surah) => surah.id === initialReference.surah);
-
-	let selectedSurah = $state(initialReference.surah);
-	let selectedVerse = $state(initialReference.verse);
-	let surahSearchValue = $state(
-		initialSurah ? `${initialSurah.id}. ${initialSurah.transliteration}` : ''
+		onApply: (ref: QuranTranscriptReference) => void;
+	} = $props();
+	const initial = untrack(() => ({ ...reference }));
+	let dialog: HTMLDialogElement;
+	let surahs = $state.raw<Surah[]>([]);
+	let surah = $state(initial.surah);
+	let number = $state(String(initial.verse));
+	let verse = $state.raw<Verse>();
+	let failed = $state(false);
+	let query = $state<string | null>(null);
+	let cursor = $state(0);
+	let first = $state<number | null>(null);
+	let start = $state(0),
+		end = $state(0);
+	let words: HTMLDivElement;
+	const verseNumber = $derived(Number(number) || 0);
+	const max = $derived(Quran.getVerseCount(surah));
+	const current = $derived(surahs.find((item) => item.id === surah));
+	const direct = $derived(
+		digits(query ?? '')
+			.trim()
+			.match(/^(\d+)\s*:\s*(\d+)$/)
 	);
-	let selectedVerseData: Verse | null = $state(null);
-	let selectedStartWord = $state(0);
-	let selectedEndWord = $state(0);
-	let quranReady = $state(false);
-	let verseLoadRequest = 0;
-
-	const surahSuggestions = $derived(() =>
-		(quranReady ? Quran.getSurahsNames() : []).map(
-			(surah) => `${surah.id}. ${surah.transliteration}`
+	const results = $derived(
+		surahs.filter((item) =>
+			direct
+				? item.id === Number(direct[1]) &&
+					Number(direct[2]) >= 1 &&
+					Number(direct[2]) <= Quran.getVerseCount(item.id)
+				: item.id.toString().startsWith(digits(query ?? '').trim()) ||
+					normalize(item.name + item.arabic).includes(normalize(query ?? ''))
 		)
 	);
-	const selectedSurahVerseCount = $derived(() =>
-		quranReady ? Quran.getVerseCount(selectedSurah) : 0
-	);
-
+	/** @param {string} value Saisie numérique. @returns {string} Chiffres latins. */
+	function digits(value: string): string {
+		return value.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) % 16));
+	}
+	/** @param {string} value Nom recherché. @returns {string} Nom sans accents ni séparateurs. */
+	function normalize(value: string): string {
+		return digits(value)
+			.normalize('NFD')
+			.toLowerCase()
+			.replace(/[\p{M}\s’'-]/gu, '')
+			.replace(/ٱ/g, 'ا');
+	}
 	onMount(() => {
-		void loadSelectedVerse(initialReference.startWord, initialReference.endWord);
+		dialog.showModal();
+		void Quran.load()
+			.then(() => (surahs = Quran.getSurahs()))
+			.catch(() => (failed = true));
 	});
-
-	/**
-	 * Charge le verset sélectionné et initialise sa plage de mots.
-	 * @param {number | null} startWord Premier mot stocké, en base 1.
-	 * @param {number | null} endWord Dernier mot stocké, en base 1.
-	 * @returns {Promise<void>}
-	 */
-	async function loadSelectedVerse(
-		startWord: number | null,
-		endWord: number | null
-	): Promise<void> {
-		const request = ++verseLoadRequest;
-		selectedVerseData = null;
-		await Quran.load();
-		quranReady = true;
-		const verse = (await Quran.getVerse(selectedSurah, selectedVerse)) ?? null;
-		if (request !== verseLoadRequest) return;
-		selectedVerseData = verse;
-		selectedStartWord = Math.max(0, Math.min((startWord ?? 1) - 1, (verse?.words.length ?? 1) - 1));
-		selectedEndWord = Math.max(
-			selectedStartWord,
-			Math.min((endWord ?? verse?.words.length ?? 1) - 1, (verse?.words.length ?? 1) - 1)
+	let initialRange = true;
+	$effect(() => {
+		const id = surah,
+			index = Number(number);
+		verse = undefined;
+		first = null;
+		if (!surahs.length) return;
+		failed = !/^\d+$/.test(number) || !Number.isInteger(index) || index < 1 || index > max;
+		if (failed) return;
+		let active = true;
+		void Quran.getVerse(id, index)
+			.then((data) => {
+				if (!active) return;
+				if (!data?.words.length) {
+					failed = true;
+					return;
+				}
+				initialRange = initialRange && id === initial.surah && index === initial.verse;
+				start = initialRange ? (initial.startWord ?? 1) - 1 : 0;
+				end = initialRange ? (initial.endWord ?? data.words.length) - 1 : data.words.length - 1;
+				initialRange = false;
+				verse = data;
+				void tick().then(() => {
+					if (active && words) {
+						words.scrollTop = 0;
+						if (start) words.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
+					}
+				});
+			})
+			.catch(() => {
+				if (active) failed = true;
+			});
+		return () => {
+			active = false;
+		};
+	});
+	/** @param {Surah} item Sourate choisie. @returns {void} */
+	function choose(item: Surah): void {
+		const next = direct ? String(Number(direct[2])) : '1';
+		query = null;
+		if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+		surah = item.id;
+		number = next;
+	}
+	/** @param {KeyboardEvent} event Navigation des suggestions. @returns {void} */
+	function searchKey(event: KeyboardEvent): void {
+		if (event.key === 'Enter' && query?.trim() && results[cursor]) {
+			event.preventDefault();
+			choose(results[cursor]);
+			return;
+		}
+		if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+		event.preventDefault();
+		cursor = Math.max(
+			0,
+			Math.min(results.length - 1, cursor + (event.key === 'ArrowDown' ? 1 : -1))
+		);
+		void tick().then(() =>
+			dialog.querySelector('.highlight')?.scrollIntoView({ block: 'nearest' })
 		);
 	}
-
-	/**
-	 * Applique une sourate choisie dans l'autocomplétion.
-	 * @param {string} value Libellé au format `ID. Nom`.
-	 * @returns {void}
-	 */
-	function selectSurahSuggestion(value: string): void {
-		const match = value.match(/^(\d+)\./);
-		if (!match) return;
-		changeSelectedSurah(Number(match[1]));
-		const surah = Quran.getSurahsNames().find((item) => item.id === selectedSurah);
-		surahSearchValue = surah ? `${surah.id}. ${surah.transliteration}` : value;
-	}
-
-	/**
-	 * Change la sourate du sélecteur.
-	 * @param {number} surah Numéro de sourate.
-	 * @returns {void}
-	 */
-	function changeSelectedSurah(surah: number): void {
-		selectedSurah = surah;
-		selectedVerse = 1;
-		void loadSelectedVerse(null, null);
-	}
-
-	/**
-	 * Change le verset du sélecteur.
-	 * @param {number} verse Numéro de verset.
-	 * @returns {void}
-	 */
-	function changeSelectedVerse(verse: number): void {
-		selectedVerse = Math.max(1, Math.min(verse, selectedSurahVerseCount() || 1));
-		void loadSelectedVerse(null, null);
-	}
-
-	/**
-	 * Étend ou redémarre la plage de mots à partir du mot choisi.
-	 * @param {number} index Index du mot dans le verset.
-	 * @returns {void}
-	 */
-	function selectVerseWord(index: number): void {
-		if (index < selectedStartWord) {
-			selectedStartWord = index;
-		} else if (index > selectedEndWord) {
-			selectedEndWord = index;
+	/** @param {number} a Premier mot du geste. @param {number} b Dernier mot du geste. @returns {void} */
+	function select(a: number, b: number): void {
+		if (a === b && first !== null) {
+			start = Math.min(first, a);
+			end = Math.max(first, a);
+			first = null;
 		} else {
-			selectedStartWord = index;
-			selectedEndWord = index;
+			start = a;
+			end = b;
+			first = a === b ? a : null;
 		}
 	}
-
-	/**
-	 * Transmet la référence et la plage de mots actuellement sélectionnées.
-	 * @returns {void}
-	 */
-	function applySelection(): void {
-		if (!selectedVerseData?.words.length) return;
-		const isFullVerse =
-			selectedStartWord === 0 && selectedEndWord === selectedVerseData.words.length - 1;
+	/** @returns {void} Conserve les bornes inclusives en base 1 et les versets entiers sans bornes. */
+	function apply(): void {
+		if (!verse || query !== null || !dialog.open) return;
+		const full = start === 0 && end === verse.words.length - 1;
+		dialog.close();
 		onApply({
-			surah: selectedSurah,
-			verse: selectedVerse,
-			startWord: isFullVerse ? null : selectedStartWord + 1,
-			endWord: isFullVerse ? null : selectedEndWord + 1
+			surah,
+			verse: verse.id,
+			startWord: full ? null : start + 1,
+			endWord: full ? null : end + 1
 		});
 	}
 </script>
 
-<div
+<dialog
+	bind:this={dialog}
+	data-shortcut-capture
 	data-quran-passage-selector
 	use:androidBackButton={onCancel}
-	class="absolute inset-0 z-30 flex min-h-0 flex-col bg-black/45 backdrop-blur-md"
+	aria-label={title}
+	oncancel={onCancel}
 >
-	<div
-		class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-color bg-primary px-5 py-4"
-	>
-		<p class="flex items-center gap-2 text-base font-semibold text-primary">
-			<span class="material-icons text-xl text-accent-primary">menu_book</span>
-			{title}
-		</p>
-		<div class="flex items-center gap-2">
-			<button
-				type="button"
-				class="cursor-pointer rounded-lg border border-color bg-secondary px-3 py-2 text-sm font-semibold text-secondary transition hover:bg-accent hover:text-primary"
-				onclick={onCancel}
-			>
-				{$LL.common.cancel()}
-			</button>
-			<button
-				type="button"
-				class="cursor-pointer rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-black transition hover:brightness-110"
-				onclick={applySelection}
-			>
-				{$LL.common.apply()}
-			</button>
-		</div>
-	</div>
-
-	<div class="min-h-0 flex-1 overflow-y-auto bg-primary/95 px-5 py-4">
-		<div
-			class="-mx-5 -mt-4 mb-4 flex flex-wrap items-end gap-3 border-b border-color bg-secondary px-5 py-3"
+	<header>
+		<Icon name="BookOpen" />{title}<button
+			class="ms-auto"
+			aria-label={$LL.common.close()}
+			onclick={onCancel}><Icon name="X" /></button
 		>
-			<div class="w-72 max-w-full">
-				<span class="mb-1 block text-xs font-semibold text-secondary">
-					{$LL.editor.surahLabel()}
-				</span>
-				<AutocompleteInput
-					showEverything
-					clearOnFocus
-					bind:value={surahSearchValue}
-					suggestions={surahSuggestions()}
-					placeholder={$LL.editor.searchSurah()}
-					icon="menu_book"
-					onSelect={selectSurahSuggestion}
-				/>
+	</header>
+	<div class="body">
+		<div class="find">
+			<div class="relative min-w-0 flex-1">
+				<label
+					>{$LL.editor.surahLabel()}
+					<input
+						placeholder={$LL.editor.searchSurah()}
+						value={query ??
+							(current ? current.id + '. ' + current.name + ' · ' + current.arabic : '')}
+						onfocus={(event) => {
+							event.currentTarget.select();
+							cursor = 0;
+							if (query === null) query = '';
+						}}
+						oninput={(event) => {
+							query = event.currentTarget.value;
+							cursor = 0;
+						}}
+						onkeydown={searchKey}
+						onblur={() => {
+							if (query?.trim() && direct && results.length) choose(results[0]);
+							else if (!query?.trim()) query = null;
+						}}
+					/>
+				</label>
+				{#if query !== null}
+					<div
+						class="suggestions"
+						role="listbox"
+						tabindex="-1"
+						aria-label={$LL.editor.searchSurah()}
+						onmousedown={(event) => event.preventDefault()}
+					>
+						{#each results as item, i (item.id)}
+							<button
+								role="option"
+								aria-selected={i === cursor}
+								class:highlight={i === cursor}
+								tabindex="-1"
+								onclick={() => choose(item)}
+								>{item.id}. {item.name} · {item.arabic}{direct ? ' ' + direct[0] : ''}</button
+							>
+						{:else}<p class="p-3">{$speech.none()}</p>{/each}
+					</div>
+				{/if}
 			</div>
-			<span class="pb-2 text-xl font-bold text-thirdly">:</span>
-			<label class="w-20 text-xs font-semibold text-secondary">
-				<span class="mb-1 block">{$LL.editor.verseLabel()}</span>
-				<input
-					type="number"
-					min="1"
-					max={selectedSurahVerseCount() || 1}
-					value={selectedVerse}
-					class="w-full rounded-lg border border-color bg-accent px-2 py-2 text-center text-sm font-semibold text-primary"
-					onchange={(event) => changeSelectedVerse(Number(event.currentTarget.value))}
-				/>
-			</label>
-		</div>
-
-		<div class="pt-4">
-			{#if selectedVerseData}
-				<div class="flex flex-row-reverse flex-wrap content-center justify-start py-2">
-					{#each selectedVerseData.words as word, wordIndex (wordIndex)}
-						{@const isSelected = selectedStartWord <= wordIndex && wordIndex <= selectedEndWord}
-						{@const isFirstSelected = isSelected && wordIndex === selectedStartWord}
-						{@const isLastSelected = isSelected && wordIndex === selectedEndWord}
-						{@const isSingleSelected = isFirstSelected && isLastSelected}
-						<button
-							type="button"
-							class={`verse-selector-word arabic -mx-px cursor-pointer border-2 border-transparent px-3 py-2 text-3xl leading-relaxed transition ${
-								isSelected
-									? `verse-selector-word-selected text-[var(--text-on-selected-word)] ${
-											isSingleSelected
-												? 'verse-selector-word-first verse-selector-word-last'
-												: isLastSelected
-													? 'verse-selector-word-first'
-													: isFirstSelected
-														? 'verse-selector-word-last'
-														: 'verse-selector-word-middle'
-										}`
-									: 'rounded-lg text-primary hover:border-color hover:bg-accent'
-							}`}
-							onclick={() => selectVerseWord(wordIndex)}
-						>
-							{word.arabic}
-						</button>
-					{/each}
+			<div>
+				<label for="speech-verse">{$LL.editor.verseLabel()}</label>
+				<div class="flex items-center" dir="ltr">
+					<button
+						disabled={verseNumber <= 1}
+						aria-label={$LL.common.back()}
+						onclick={() => (number = String(Math.min(max, verseNumber - 1)))}
+						><Icon name="ChevronLeft" /></button
+					>
+					<input
+						id="speech-verse"
+						inputmode="numeric"
+						value={number}
+						onfocus={(event) => event.currentTarget.select()}
+						oninput={(event) => (number = digits(event.currentTarget.value))}
+						onkeydown={(event) => {
+							if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+								event.preventDefault();
+								number = String(
+									Math.max(1, Math.min(max, verseNumber + (event.key === 'ArrowUp' ? 1 : -1)))
+								);
+							}
+							if (event.key === 'Enter') event.currentTarget.blur();
+						}}
+					/>
+					<button
+						disabled={verseNumber >= max}
+						aria-label={$LL.common.next()}
+						onclick={() => (number = String(Math.max(1, verseNumber + 1)))}
+						><Icon name="ChevronRight" /></button
+					>
 				</div>
-			{:else}
-				<div class="flex min-h-28 items-center justify-center text-sm text-thirdly">
-					{$LL.common.loading()}
-				</div>
-			{/if}
+			</div>
 		</div>
+		<div class="flex items-center justify-between gap-2">
+			<strong>{current?.name} <bdi dir="ltr">{surah}:{number}</bdi></strong>
+			<button
+				class="restore"
+				disabled={!verse}
+				onclick={() => {
+					first = null;
+					start = 0;
+					end = (verse?.words.length ?? 1) - 1;
+				}}><Icon name="RotateCcw" size={14} />{$LL.translations.fullVerse()}</button
+			>
+		</div>
+		<div class="words" bind:this={words}>
+			{#if verse}
+				{#key verse}
+					<TranslationWordSelector
+						direction="rtl"
+						words={verse.words.map((word, wordIndex) => ({ text: word.arabic, wordIndex }))}
+						isWordSelected={(i) => i >= start && i <= end}
+						onSelection={select}
+					/>
+				{/key}
+			{:else}{failed
+					? $LL.editor.quranReferenceInvalid({ reference: surah + ':' + number })
+					: $LL.common.loading()}{/if}
+		</div>
+		<small>{$speech.hint()}</small>
 	</div>
-</div>
+	<footer>
+		{#if verse}<small
+				>{$LL.translations.wordsRange({ start: start + 1, end: end + 1 })} / {verse.words
+					.length}</small
+			>{/if}
+		<button class="ms-auto" onclick={onCancel}>{$LL.common.cancel()}</button>
+		<button class="confirm" disabled={!verse || query !== null} onclick={apply}
+			><Icon name="Check" size={15} />{editing
+				? $LL.common.apply()
+				: $LL.editor.insertVerse()}</button
+		>
+	</footer>
+</dialog>
 
 <style>
-	.verse-selector-word-selected {
-		background-color: var(--selected-word-bg);
-		border-top-color: var(--accent-primary);
-		border-bottom-color: var(--accent-primary);
-	}
-
-	.verse-selector-word-first {
-		border-left-color: var(--accent-primary);
-		border-radius: 12px 0 0 12px;
-	}
-
-	.verse-selector-word-last {
-		border-right-color: var(--accent-primary);
-		border-radius: 0 12px 12px 0;
-	}
-
-	.verse-selector-word-middle {
-		border-right-color: transparent;
-		border-left-color: transparent;
-		border-radius: 0;
-	}
-
-	.verse-selector-word-first.verse-selector-word-last {
-		border-color: var(--accent-primary);
-		border-radius: 12px;
-	}
-
-	.verse-selector-word-selected:hover {
-		position: relative;
-		z-index: 1;
-		background-color: var(--bg-accent);
+	dialog {
+		position: fixed;
+		inset: 0;
+		margin: auto;
+		width: min(710px, 96vw);
+		max-width: 100vw;
+		max-height: calc(100dvh - 40px);
+		padding: 0;
+		background: var(--bg-secondary);
 		color: var(--text-primary);
+		border: 1px solid var(--border-color);
+		border-radius: 14px;
+		overflow: hidden;
+		--green: var(--speech-green);
+	}
+	dialog[open] {
+		display: flex;
+		flex-direction: column;
+	}
+	dialog::backdrop {
+		background: #020811ad;
+		backdrop-filter: blur(4px);
+	}
+	header,
+	footer,
+	.find,
+	button {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	header,
+	footer {
+		padding: 14px 20px;
+		flex: none;
+	}
+	header {
+		border-bottom: 1px solid var(--border-color);
+		font-weight: 600;
+	}
+	footer {
+		border-top: 1px solid var(--border-color);
+	}
+	.body {
+		padding: 18px 21px;
+		display: flex;
+		min-height: 0;
+		flex-direction: column;
+		gap: 11px;
+		overflow: auto;
+	}
+	.find {
+		font-size: 12px;
+		align-items: end;
+		gap: 12px;
+		margin-bottom: 7px;
+	}
+	label,
+	small {
+		font-size: 12px;
+		color: var(--text-secondary);
+	}
+	input,
+	.words,
+	.suggestions {
+		background: color-mix(in srgb, var(--bg-primary) 75%, var(--bg-secondary));
+		border-radius: 7px;
+	}
+	input {
+		display: block;
+		width: 100%;
+		margin-top: 5px;
+		height: 40px;
+		padding: 0 10px;
+		border: 1px solid var(--border-color);
+		font-size: 13px;
+		color: var(--text-primary);
+	}
+	#speech-verse {
+		width: 60px;
+		text-align: center;
+		font-size: 15px;
+	}
+	button {
+		font-size: 13px;
+		justify-content: center;
+		min-height: 34px;
+		padding: 0 9px;
+		border-radius: 6px;
+		gap: 6px;
+		color: var(--text-secondary);
+	}
+	button:disabled {
+		opacity: 0.42;
+	}
+	.confirm:enabled:hover {
+		background: var(--accent-primary);
+		filter: brightness(1.08);
+	}
+	button:enabled:hover,
+	.highlight {
+		background: var(--bg-accent);
+	}
+	.suggestions {
+		position: absolute;
+		inset-inline: 0;
+		top: 100%;
+		z-index: 2;
+		max-height: min(230px, 35dvh);
+		overflow: auto;
+		border: 1px solid var(--border-color);
+	}
+	.suggestions button {
+		justify-content: start;
+		width: 100%;
+		text-align: start;
+	}
+	strong {
+		font-size: 14px;
+		color: var(--green);
+	}
+	.restore {
+		background: color-mix(in srgb, var(--accent-primary) 13%, transparent);
+		color: var(--accent-primary);
+	}
+	.confirm {
+		background: var(--accent-primary);
+		color: var(--bg-primary);
+		font-weight: 600;
+		padding: 0 14px;
+	}
+	.words {
+		min-height: 88px;
+		padding: 15px 20px;
+		overflow: auto;
+		--word-size: 30px;
+		--selected-word-bg: color-mix(in srgb, var(--green) 18%, transparent);
+		--text-on-selected-word: var(--text-primary);
+	}
+	.words :global(.translation-style-flow) {
+		justify-content: center;
+		--selection: var(--green);
+		font-family: Hafs, serif;
+	}
+	.words :global(button.translation-word) {
+		font-family: Hafs, serif;
+		padding: 0 6px;
+		line-height: 1.65;
+	}
+	.words :global(button.chosen:hover:not(:disabled)) {
+		background: var(--selected-word-bg);
+	}
+	@media (max-width: 680px) {
+		dialog {
+			width: 100%;
+			margin: auto 0 0;
+			max-height: calc(100dvh - 20px);
+			border-radius: 14px 14px 0 0;
+		}
+		header,
+		footer {
+			padding: 10px 12px;
+		}
+		footer {
+			padding-bottom: max(10px, env(safe-area-inset-bottom));
+		}
+		.body {
+			padding: 13px;
+		}
+		.words {
+			--word-size: 25px;
+			padding: 10px 6px;
+		}
+		.find {
+			gap: 4px;
+		}
+		#speech-verse {
+			width: 46px;
+		}
+		button {
+			padding: 0 6px;
+			min-height: 38px;
+		}
 	}
 </style>

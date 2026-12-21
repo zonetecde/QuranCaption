@@ -10,10 +10,10 @@
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { normalizeTranscriptWordTimings } from '$lib/services/speech/TranscriptTiming';
 	import type { TranscriptAlignmentMetadata } from '$lib/services/speech/transcription';
-	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
+	import TranscriptionToolbar from './TranscriptionToolbar.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { onDestroy, onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import StructuredTranscriptEditor from './transcriptComposer/StructuredTranscriptEditor.svelte';
@@ -27,7 +27,10 @@
 	import { movePlayhead } from '../../timeline/timelineActions';
 	import { deleteTimelineClips } from '$lib/editor/timeline/timelineEdits';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
-	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import {
+		ProjectHistoryManager,
+		projectHistoryAvailability
+	} from '$lib/services/project/ProjectHistoryManager';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import {
 		ensureManualWordByWordEditStateIsValid,
@@ -36,8 +39,6 @@
 		handleManualWordByWordEditShortcutKeyDown,
 		handleManualWordByWordEditShortcutKeyUp,
 		openManualWordByWordEdit,
-		moveManualWordByWordSelection,
-		stampManualWordByWordCurrentWordAtCursor,
 		type ManualWbwShortcutHandlers
 	} from '$lib/services/translations/WbwHelper';
 
@@ -45,6 +46,62 @@
 	let transcriptParts = $state.raw<SpeechPart[]>([textPart()]);
 	let loadedEditId: number | null = $state(null);
 	let gap: { start: number; end: number } | null = $state(null);
+	type Draft = { parts: SpeechPart[]; selection: TranscriptBandSelection | null };
+	let past = $state.raw<Draft[]>([]),
+		future = $state.raw<Draft[]>([]);
+	const revisions = new Set<number>();
+	let savedDraft: SpeechPart[] | null = null;
+	/** @param {boolean} redo Sens de navigation. @returns {void} Restaure le brouillon ou la transaction du projet. */
+	function step(redo: boolean): void {
+		if (editedTranscript()) {
+			if (redo) ProjectHistoryManager.redo();
+			else ProjectHistoryManager.undo();
+			return;
+		}
+		const stack = redo ? future : past;
+		const draft = stack.at(-1);
+		if (!draft) return;
+		const current = { parts: transcriptParts, selection: selectedTranscriptSelection };
+		if (redo) {
+			future = future.slice(0, -1);
+			past = [...past, current];
+		} else {
+			past = past.slice(0, -1);
+			future = [...future, current];
+		}
+		transcriptParts = draft.parts;
+		selectedTranscriptSelection = draft.selection;
+		transcriptBandSelectionResetKey++;
+	}
+	/** @param {SpeechPart[]} parts Nouvelle saisie locale. @returns {void} */
+	function change(parts: SpeechPart[]): void {
+		if (!editedTranscript()) {
+			past = [
+				...past.slice(-99),
+				{ parts: transcriptParts, selection: selectedTranscriptSelection }
+			];
+			future = [];
+		}
+		transcriptParts = parts;
+		transcriptBandSelectionResetKey++;
+	}
+	/** @returns {void} Isole les actions de chaque session de saisie. */
+	function resetHistory(): void {
+		past = [];
+		future = [];
+		revisions.clear();
+		savedDraft = null;
+	}
+	/** @returns {void} Annule seulement les sauvegardes consécutives du segment courant. */
+	function discard(): void {
+		if (editedTranscript() && globalState.currentProject) {
+			if (notifySubtitleLock(globalState.currentProject)) return;
+			const { history } = getProjectSession(globalState.currentProject);
+			while (revisions.has(history.revision) && history.undo()) {}
+			globalState.updateVideoPreviewUI();
+		}
+		cancelEditing();
+	}
 	let lastSavedParts: SpeechPart[] | null = null;
 	let selectedTranscriptSelection = $state.raw<TranscriptBandSelection | null>(null);
 	let transcriptBandSelectionResetKey = $state(0);
@@ -73,6 +130,8 @@
 		const clip = editedTranscript();
 		const parts = clip?.parts ?? null;
 		if (clip && (clip.id !== loadedEditId || parts !== lastSavedParts)) {
+			if (loadedEditId !== clip.id) resetHistory();
+			savedDraft = null;
 			loadedEditId = clip.id;
 			gap = null;
 			editorState().markedSubtitleStart = null;
@@ -83,6 +142,7 @@
 		}
 
 		if (!clip && loadedEditId !== null) {
+			resetHistory();
 			loadedEditId = null;
 			selectedTranscriptSelection = null;
 			transcriptParts = [textPart()];
@@ -103,6 +163,7 @@
 		editorState().pendingSplitEditNextId = null;
 		selectedTranscriptSelection = null;
 		transcriptBandSelectionResetKey += 1;
+		resetHistory();
 		loadedEditId = null;
 		gap = null;
 		editorState().markedSubtitleStart = null;
@@ -121,12 +182,12 @@
 		if (!globalState.currentProject || notifySubtitleLock(globalState.currentProject)) return;
 		const clip = editedTranscript();
 		if (!(clip instanceof SpeechClip)) return;
-		const parts = submittedParts();
+		const parts = submittedParts(clip);
 		if (!speechText(parts).trim()) {
 			toast.error(get(LL).editor.transcriptCannotBeEmpty());
 			return;
 		}
-		if (parts !== clip.parts) {
+		if (parts !== clip.parts && savedDraft !== transcriptParts) {
 			if (!globalState.getSpeechTrack.editTranscript(clip, parts)) return;
 			globalState.updateVideoPreviewUI();
 		}
@@ -166,7 +227,7 @@
 			}
 			let end = index + 1;
 			while (end < original.length && isEmptySlot(original[end])) end++;
-			result.push(...original.slice(start, end));
+			result.push(...original.slice(start, index), part, ...original.slice(index + 1, end));
 		}
 		return withTextSlots(result);
 	}
@@ -178,8 +239,13 @@
 	 */
 	function handleTranscriptBandSelection(selection: TranscriptBandSelection): void {
 		const clip = editedTranscript();
-		if ((!clip && !gap) || !selection.parts.length) return;
-		transcriptParts = clip ? keepTextSlots(clip.parts, selection.parts) : selection.parts;
+		if (
+			!selection.parts.length ||
+			!globalState.currentProject ||
+			notifySubtitleLock(globalState.currentProject)
+		)
+			return;
+		change(clip ? keepTextSlots(clip.parts, selection.parts) : selection.parts);
 		selectedTranscriptSelection = { ...selection, parts: transcriptParts };
 		void submitTranscript(true);
 	}
@@ -214,8 +280,10 @@
 				start: Math.max(0, Math.min(durationS, wordOffsetSeconds(word.startMs, clip.startTime))),
 				end: Math.max(0, Math.min(durationS, wordOffsetSeconds(word.endMs, clip.startTime)))
 			})),
-			durationS
+			durationS,
+			true
 		);
+		if (words.some((word) => word.end <= word.start)) return null;
 
 		return {
 			source: 'manual',
@@ -236,6 +304,7 @@
 	 */
 	export function handleEditSubtitleShortcut(): void {
 		if (!globalState.currentProject || notifySubtitleLock(globalState.currentProject)) return;
+		if (!editedTranscript() && speechText(transcriptParts).trim()) return;
 		const track = globalState.getSpeechTrack;
 		const time = globalState.getTimelineState.cursorPosition;
 		const clip = track.getCurrentClip(time);
@@ -256,7 +325,10 @@
 
 	/** Marque le début de la prochaine saisie au curseur. @returns {void} */
 	export function handleMarkTranscriptStart(): void {
-		if (markSubtitleStart()) gap = null;
+		if (markSubtitleStart()) {
+			gap = null;
+			transcriptBandSelectionResetKey++;
+		}
 	}
 
 	/**
@@ -284,7 +356,7 @@
 		const clip = editedTranscript();
 		if (keepEditing && !clip) return;
 
-		const parts = submittedParts(keepEditing ? (clip ?? undefined) : undefined);
+		const parts = submittedParts(clip ?? undefined);
 		const normalizedText = speechText(parts).trim();
 
 		if (!normalizedText) {
@@ -296,7 +368,11 @@
 			keepEditing && clip instanceof SpeechClip
 				? buildSelectionAlignmentMetadata(clip, selectedTranscriptSelection, normalizedText)
 				: null;
-		if (clip instanceof SpeechClip && clip.parts === parts && !selectionAlignment) {
+		if (
+			clip instanceof SpeechClip &&
+			(clip.parts === parts || transcriptParts === savedDraft) &&
+			!selectionAlignment
+		) {
 			if (!keepEditing && !finishSubtitleEdit(clip.id)) cancelEditing();
 			return;
 		}
@@ -312,6 +388,20 @@
 				const added = history.track('add transcript', () => {
 					const start = gap?.start ?? editorState().markedSubtitleStart ?? undefined;
 					if (!globalState.getSpeechTrack.addTranscript(parts, end, start)) return false;
+					if (selectedTranscriptSelection) {
+						const created = globalState.getSpeechClips.find((item) => item.endTime === end);
+						if (created) {
+							const metadata = buildSelectionAlignmentMetadata(
+								created,
+								selectedTranscriptSelection,
+								normalizedText
+							);
+							if (metadata) {
+								created.alignmentMetadata = metadata;
+								created.wbwTimestampsManuallyEdited = true;
+							}
+						}
+					}
 					history.assign(editorState(), 'markedSubtitleStart', end);
 					return true;
 				});
@@ -326,12 +416,17 @@
 			}
 			return success;
 		};
+		const { history } = getProjectSession(globalState.currentProject);
+		const before = history.revision;
 		const success = selectionAlignment
-			? ProjectHistoryManager.track('edit transcript from transcript band', editTranscript)
+			? history.track('edit transcript from transcript band', editTranscript)
 			: editTranscript();
 
 		if (!success) return;
 
+		if (clip && before !== history.revision) revisions.add(history.revision);
+		savedDraft = transcriptParts;
+		selectedTranscriptSelection = null;
 		lastSavedParts = clip instanceof SpeechClip ? clip.parts : null;
 		globalState.updateVideoPreviewUI();
 		if (keepEditing) return;
@@ -342,6 +437,7 @@
 		editorState().pendingSplitEditNextId = null;
 		selectedTranscriptSelection = null;
 		transcriptBandSelectionResetKey += 1;
+		resetHistory();
 		loadedEditId = null;
 		gap = null;
 		transcriptParts = [textPart()];
@@ -365,8 +461,6 @@
 		const video = globalState.getVideoPreviewState;
 		/** @returns {boolean} Le sélecteur de versets conserve ses propres commandes. */
 		const available = () => !document.querySelector('[data-quran-passage-selector]');
-		/** @returns {boolean} Le mot courant peut être déplacé ou horodaté. */
-		const wbw = () => globalState.shared.wbwEdit.active && available();
 		/**
 		 * Limite les commandes de lecture aux champs du transcript pendant la saisie.
 		 * @param {KeyboardEvent} event Touche reçue.
@@ -403,7 +497,7 @@
 							editorState().markedSubtitleStart !== null ||
 							globalState.shared.wbwEdit.active
 					),
-				onKeyDown: cancelEditing
+				onKeyDown: discard
 			},
 			{
 				key: subtitles.MARK_SUBTITLE_START,
@@ -418,31 +512,9 @@
 			},
 			{
 				key: keys.SAVE_TRANSCRIPT,
-				allowOnButton: true,
 				enabled: () =>
 					available() && Boolean(editedTranscript() || gap) && !globalState.shared.wbwEdit.active,
 				onKeyDown: () => void submitTranscript()
-			},
-			{
-				key: keys.WBW_STAMP,
-				allowOnButton: true,
-				enabled: wbw,
-				priority: 20,
-				onKeyDown: stampManualWordByWordCurrentWordAtCursor
-			},
-			{
-				key: keys.WBW_PREVIOUS,
-				enabled: wbw,
-				priority: 20,
-				repeat: true,
-				onKeyDown: () => moveManualWordByWordSelection(-1)
-			},
-			{
-				key: keys.WBW_NEXT,
-				enabled: wbw,
-				priority: 20,
-				repeat: true,
-				onKeyDown: () => moveManualWordByWordSelection(1)
 			},
 			{
 				...transport,
@@ -470,71 +542,66 @@
 			}
 		]);
 	});
-
-	onDestroy(() => {
-		if (globalState.shared.wbwEdit.active) {
-			exitManualWordByWordEdit();
-		}
-	});
 </script>
 
-<div class="flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-2 lg:gap-6 lg:p-8">
-	{#if globalState.shared.wbwEdit.active}
-		<section class="flex flex-col gap-4 rounded-xl border border-yellow-400/30 bg-secondary p-4">
-			<div class="flex items-start justify-between gap-3">
-				<p>
-					{shortcutTitle(
-						actionLabel('WBW_STAMP'),
-						globalState.settings!.shortcuts.EDITING.WBW_STAMP.keys
-					)}
-				</p>
-				<button
-					type="button"
-					class="shrink-0 cursor-pointer rounded-lg border border-color p-2 hover:bg-accent"
-					onclick={cancelEditing}
-					aria-label={$LL.common.close()}
-				>
-					<span class="material-icons-outlined">close</span>
-				</button>
-			</div>
-			<div class="flex flex-wrap gap-2 text-2xl" dir="auto" data-manual-wbw-words>
-				{#each globalState.shared.wbwEdit.draftWords as word, index (index)}
-					<button
-						type="button"
-						class="cursor-pointer rounded-lg border px-3 py-2"
-						class:border-yellow-400={index === globalState.shared.wbwEdit.currentWordIndex}
-						class:bg-accent={index === globalState.shared.wbwEdit.currentWordIndex}
-						aria-current={index === globalState.shared.wbwEdit.currentWordIndex
-							? 'step'
-							: undefined}
-						onclick={() => {
-							globalState.shared.wbwEdit.currentWordIndex = index;
-						}}
-					>
-						{word.word}
-					</button>
-				{/each}
-			</div>
-		</section>
-	{:else}
+<div class="composer">
+	<TranscriptionToolbar
+		clip={editedTranscript()}
+		{gap}
+		onNew={() => {
+			cancelEditing();
+			void tick().then(() =>
+				document.querySelector<HTMLTextAreaElement>('#transcript-text')?.focus()
+			);
+		}}
+		busy={!editedTranscript() && !!speechText(transcriptParts).trim()}
+	/>
+	<div class="scroll">
 		{#key loadedEditId}
 			<StructuredTranscriptEditor
-				bind:value={transcriptParts}
-				isEditing={Boolean(editedTranscript() || gap)}
-				creatingInGap={Boolean(gap)}
-				onCancelEditing={cancelEditing}
+				bind:value={() => transcriptParts, change}
+				isEditing={!!editedTranscript()}
+				undo={() => step(false)}
+				redo={() => step(true)}
+				canUndo={editedTranscript() ? $projectHistoryAvailability.canUndo : !!past.length}
+				canRedo={editedTranscript() ? $projectHistoryAvailability.canRedo : !!future.length}
+				onCancelEditing={discard}
 				onSubmit={submitTranscript}
-				onEditTimestamps={editedTranscript() instanceof SpeechClip
-					? openManualTimestamps
-					: undefined}
+				onEditTimestamps={editedTranscript() ? openManualTimestamps : undefined}
 				onRemove={editedTranscript() ? removeEditedTranscript : undefined}
 			/>
 		{/key}
-
 		<TranscriptBand
 			editedClipId={editedTranscript()?.id ?? null}
 			selectionResetKey={transcriptBandSelectionResetKey}
 			onSelectRange={handleTranscriptBandSelection}
 		/>
-	{/if}
+	</div>
 </div>
+
+<style>
+	.composer {
+		height: 100%;
+		container-type: size;
+		display: flex;
+		flex-direction: column;
+		--speech-green: color-mix(in srgb, var(--color-emerald-400) 73%, var(--text-primary));
+		--speech-gold: color-mix(in srgb, var(--color-amber-400) 73%, var(--text-primary));
+	}
+	.scroll {
+		min-height: 0;
+		overflow: auto;
+		padding: 21px 24px;
+		flex: 1;
+	}
+	@container (max-width:680px) {
+		.scroll {
+			padding: 10px;
+		}
+	}
+	@container (max-height:560px) {
+		.scroll {
+			padding-block: 10px;
+		}
+	}
+</style>

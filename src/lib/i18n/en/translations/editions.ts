@@ -13,7 +13,7 @@ export default {
 	liveResponseCopied: 'Live response copied.',
 	checkedSegmentsNoErrors:
 		'Checked {count:number} translation {{count:segment|segments}}. No errors found.',
-	enterTranslationHere: 'Enter your translation here... (use \\n for line break)',
+	enterTranslationHere: 'Enter your translation here...',
 	streamingResponsePlaceholder: 'Streaming response will appear here...',
 	searchTranslations: 'Search translations...',
 	resetInlineStylesConfirm:

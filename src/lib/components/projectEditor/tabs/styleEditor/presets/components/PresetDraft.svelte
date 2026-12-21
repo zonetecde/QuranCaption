@@ -387,7 +387,7 @@
 			{#if applying}
 				<section>
 					<strong class="name">{title}</strong>
-					{#if community}<p>{community.authorName} · {community.description}</p>{/if}
+					{#if community}<p>{community.authorName} {community.description}</p>{/if}
 					{#if original.width !== dims.width || original.height !== dims.height}
 						<p class="warning">
 							{$copy.warning({
@@ -473,7 +473,7 @@
 							>
 								<option value="">{$copy.keep()}</option>
 								{#each source.translations as from}<option value={from.name}
-										>{from.language} · {from.label}</option
+										>{from.language} {from.label}</option
 									>{/each}
 							</select></label
 						>
@@ -527,7 +527,7 @@
 					</section>
 				{/if}
 				<section>
-					{#if step === 2}<strong>{ui.publishName} · {ui.publishAuthorName}</strong>
+					{#if step === 2}<strong>{ui.publishName} {ui.publishAuthorName}</strong>
 						<p>{ui.publishDescription}</p>
 						<p>{ui.publishTags}</p>{/if}
 					<div class="line">
@@ -590,11 +590,12 @@
 						>{/if}
 					{#if keepReadingFont}<p class="warning">{$copy.reading()}</p>{/if}
 					{#if selection.omitted.length}
-						<p class="warning">{$copy.cssOmitted()} · <bdi>{selection.omitted.join(', ')}</bdi></p>
+						<p class="warning">{$copy.cssOmitted()} <bdi>{selection.omitted.join(', ')}</bdi></p>
 					{/if}
 					{#if prepared?.bundle}
 						{#each [...prepared.bundle.files] as [key, bytes]}<p>
-								{key.slice(-9)} · {Math.ceil(bytes.length / 1024)} KB
+								{key.slice(-9)}
+								{Math.ceil(bytes.length / 1024)} KB
 							</p>{/each}
 						<p>
 							Σ {Math.ceil(

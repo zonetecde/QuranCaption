@@ -180,7 +180,7 @@
 					<input
 						placeholder={$LL.editor.searchSurah()}
 						value={query ??
-							(current ? current.id + '. ' + current.name + ' · ' + current.arabic : '')}
+							(current ? current.id + '. ' + current.name + ' ' + current.arabic : '')}
 						onfocus={(event) => {
 							event.currentTarget.select();
 							cursor = 0;
@@ -212,7 +212,7 @@
 								class:highlight={i === cursor}
 								tabindex="-1"
 								onclick={() => choose(item)}
-								>{item.id}. {item.name} · {item.arabic}{direct ? ' ' + direct[0] : ''}</button
+								>{item.id}. {item.name} {item.arabic}{direct ? ' ' + direct[0] : ''}</button
 							>
 						{:else}<p class="p-3">{$speech.none()}</p>{/each}
 					</div>

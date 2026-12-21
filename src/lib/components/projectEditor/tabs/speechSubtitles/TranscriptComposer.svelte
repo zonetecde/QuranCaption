@@ -602,6 +602,7 @@
 	.scroll {
 		min-height: 0;
 		overflow: auto;
+		scroll-padding-bottom: var(--panel-header);
 		padding: 21px 24px;
 		flex: 1;
 	}

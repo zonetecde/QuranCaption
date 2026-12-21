@@ -41,6 +41,10 @@ import { buildMeaningExportVerses } from '$lib/services/export/MeaningExportRang
 vi.mock('$lib/services/ai/AiWbwTranslationMappingService', { spy: true });
 vi.mock('$lib/services/ai/AiSubtitleSplittingService', { spy: true });
 vi.mock('$lib/services/export/MeaningExportRangeService', { spy: true });
+// L’aperçu déclenche des requêtes natives de polices étrangères au protocole IA testé ici.
+vi.mock('$lib/components/projectEditor/tabs/export/ExportPreview.svelte', async () => ({
+	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
+}));
 vi.mock('$lib/components/projectEditor/tabs/styleEditor/Style.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
 }));

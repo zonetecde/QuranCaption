@@ -261,7 +261,7 @@
 		border-color: var(--blue);
 	}
 	.copy p {
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		color: var(--text-thirdly);
 		margin-top: 8px;
 	}

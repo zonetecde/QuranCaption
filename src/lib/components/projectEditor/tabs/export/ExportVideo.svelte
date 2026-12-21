@@ -1303,7 +1303,7 @@
 		border: 1px solid #ffb74750;
 		border-radius: 8px;
 		padding: 4px 10px;
-		font-size: 12.5px;
+		font-size: var(--ui-label);
 	}
 	.warning .pair {
 		color: var(--text-primary);

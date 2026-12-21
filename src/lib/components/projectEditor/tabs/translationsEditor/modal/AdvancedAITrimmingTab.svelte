@@ -567,7 +567,7 @@
 		/>{$LL.editor.manualAi.includeReviewed()}</label
 	>
 	{#if getTotalVerses() === 1}<p class="text-sm text-secondary">
-			{$LL.editor.eligibleVerses()} · <bdi>{advancedCandidates[0].verseKey}</bdi>
+			{$LL.editor.eligibleVerses()} <bdi>{advancedCandidates[0].verseKey}</bdi>
 		</p>{/if}
 	{#if getTotalVerses() === 0}
 		<div class="flex flex-col items-center justify-center py-16 text-center">

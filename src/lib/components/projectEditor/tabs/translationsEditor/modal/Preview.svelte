@@ -10,7 +10,7 @@
 	import type { Verses } from '$lib/services/translations/editionImport';
 	import { annotatedVerse } from '$lib/services/translations/footnotes';
 	import { labels as l } from './labels';
-	import Glyph from './Glyph.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let {
@@ -92,7 +92,7 @@
 </script>
 
 <aside class="right" bind:this={panel}>
-	<div class="phead"><Glyph name="book-open" /><strong>{$l.preview()}</strong></div>
+	<div class="phead"><Icon name="BookOpen" /><strong>{$l.preview()}</strong></div>
 	{#snippet hero(s: number)}
 		<div class="hero">
 			<div>
@@ -128,7 +128,8 @@
 				<div class="by">
 					<img src={translationCatalog.getTranslationMetadata(e.language).flag} alt="" />{languages[
 						e.language
-					] ?? e.language} · {e.provider ?? $l.mine()}
+					] ?? e.language}
+					{e.provider ?? $l.mine()}
 				</div>
 				{#if !speech && data?.notes}<label class="note-option"
 						><input type="checkbox" bind:checked={include[e.key]} />{$l.includeNotes()}</label

@@ -219,7 +219,8 @@
 		: 'h-[92vh] xl:h-[80vh] w-[clamp(1200px,96vw,1700px)] max-w-[90vw] xl:max-w-[66vw]'}
 	bodyClass="min-h-0 overflow-y-auto"
 >
-	{#snippet subtitle()}{edition.author || edition.title || edition.name} · {edition.language}{/snippet}
+	{#snippet subtitle()}{edition.author || edition.title || edition.name}
+		{edition.language}{/snippet}
 	{#snippet afterHeader()}
 		<AiAccessTabs
 			bind:manual={manualMode}
@@ -233,7 +234,7 @@
 			class={preparing || session.ready ? 'hidden' : 'space-y-5 p-5 pb-0'}
 		>
 			{#if candidates.length === 1}<p class="text-sm text-secondary">
-					{$LL.editor.eligibleVerses()} · <bdi>{candidates[0].verseKey}</bdi>
+					{$LL.editor.eligibleVerses()} <bdi>{candidates[0].verseKey}</bdi>
 				</p>{/if}
 			{#if candidates.length > 1}
 				<VerseRangeSlider

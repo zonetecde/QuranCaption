@@ -175,8 +175,7 @@
 						<div class="tag">
 							<Icon name="BookOpen" size={14} />{$LL.translations.quranPassage()}
 							<bdi dir="ltr">{ref.surah}:{ref.verse}</bdi>
-							<span class="text-thirdly font-normal">· {names[ref.surah - 1]?.transliteration}</span
-							>
+							<span class="text-thirdly font-normal"> {names[ref.surah - 1]?.transliteration}</span>
 							{#if ref.startWord !== null}<span
 									>{$LL.translations.wordsRange({
 										start: ref.startWord,

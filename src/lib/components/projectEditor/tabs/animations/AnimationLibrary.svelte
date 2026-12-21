@@ -105,7 +105,7 @@
 					return slot < 0
 						? getStyleName(key, $LL)
 						: $familyNames[slot] +
-								' · ' +
+								' ' +
 								animationList(chosen!.combo.animations[slot])
 									.map((item) => animationName(slot, animationVariant(slot, item)))
 									.join(' + ');
@@ -332,7 +332,8 @@
 				</div>
 
 				<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
-					{$labels.replace()} · {changes.join(', ')}
+					{$labels.replace()}
+					{changes.join(', ')}
 				</p>
 				{#if Object.values(chosen.combo.animations)
 					.flatMap(animationList)

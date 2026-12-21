@@ -119,7 +119,7 @@
 		{#if details.provider}
 			<p>
 				{details.provider}{#if details.version}
-					· v{details.version}{/if}
+					v{details.version}{/if}
 			</p>
 			{#if details.source}<p class="source" dir="auto">{details.source}</p>{/if}
 		{/if}

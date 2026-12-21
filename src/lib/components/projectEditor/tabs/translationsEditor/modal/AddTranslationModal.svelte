@@ -19,7 +19,7 @@
 	import toast from 'svelte-5-french-toast';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { labels as l } from './labels';
-	import Glyph from './Glyph.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import Preview from './Preview.svelte';
 	import Personal from './Personal.svelte';
 	import Request from './Request.svelte';
@@ -56,7 +56,7 @@
 	);
 	const order = $derived(languageOrder(Object.keys(groups), navigator.language, $locale, codes));
 	const filters = ['all', 'recent', 'installed', 'mine'] as const;
-	const icons = ['book-open', 'rotate-ccw-clock', 'circle-check', 'inbox'];
+	const icons = ['BookOpen', 'RotateCcwClock', 'CircleCheck', 'Inbox'];
 	type Page = 'list' | 'blank' | 'json' | 'request';
 	let page = $state<Page>('list'),
 		detail = $state(false),
@@ -268,7 +268,7 @@
 				/* Facultatif. */
 			}
 			if (!signal.aborted) {
-				toast.success(added.map((e) => e.author).join(' · '));
+				toast.success(added.map((e) => e.author).join(' '));
 				close();
 			}
 		} catch {
@@ -298,7 +298,7 @@
 					error = '';
 					queue = false;
 				}}
-				><Glyph name={['file-pen-line', 'file-braces', 'message-square-plus'][i]} />{key === 'blank'
+				><Icon name={['FilePenLine', 'FileBraces', 'MessageSquarePlus'][i]} />{key === 'blank'
 					? mobile
 						? $l.short()
 						: $l.blank()
@@ -329,11 +329,11 @@
 	<section class="sheet">
 		<header>
 			{#if page !== 'list' || detail}<button onclick={back} aria-label={$l.back()}
-					><Glyph name="arrow-left" /></button
-				>{:else}<span><Glyph name="languages" size={21} /></span>{/if}
+					><Icon name="ArrowLeft" /></button
+				>{:else}<span><Icon name="Languages" size={21} /></span>{/if}
 			<h1>{detail ? $l.preview() : page === 'list' ? $l.add() : $l[page]()}</h1>
 			{#if page === 'list' && !mobile && !detail}{@render actions()}{/if}
-			<button aria-label={$LL.common.close()} onclick={close}><Glyph name="x" /></button>
+			<button aria-label={$LL.common.close()} onclick={close}><Icon name="X" /></button>
 		</header>
 		{#if error}<div class="notice" role="alert">{error}</div>{/if}
 		<div
@@ -344,17 +344,17 @@
 			hidden={page !== 'list' || detail}
 		>
 			{#if !mobile}<aside class="rail">
-					<h3><Glyph name="library" />{$l.library()}</h3>
+					<h3><Icon name="Library" />{$l.library()}</h3>
 					{#each filters as id, i}<button
 							class:active={filter === id}
 							onclick={() => {
 								filter = id;
 								language = '';
-							}}><Glyph name={icons[i]} />{$l[id]()}</button
+							}}><Icon name={icons[i]} />{$l[id]()}</button
 						>{/each}
 					{#if matches.length}<h4>{$l.languages()}</h4>
 						<button class:active={!language} onclick={() => (language = '')}
-							><Glyph name="globe" />{$l.every()}</button
+							><Icon name="Globe" />{$l.every()}</button
 						>
 						{#each matches as g}<button
 								class:active={language === g.name}
@@ -371,7 +371,7 @@
 			<main>
 				<div class="search">
 					<label
-						><Glyph name="search" size={17} /><input
+						><Icon name="Search" size={17} /><input
 							type="search"
 							placeholder={$l.search()}
 							bind:value={query}
@@ -399,10 +399,10 @@
 							</h4>{/if}
 						<div class="group">
 							<button class="lang" aria-expanded={open} onclick={() => (expanded[g.name] = !open)}
-								>{#if g.name}{@render flag(g.name)}{order.display[g.name]}{:else}<Glyph
-										name="rotate-ccw-clock"
+								>{#if g.name}{@render flag(g.name)}{order.display[g.name]}{:else}<Icon
+										name="RotateCcwClock"
 									/>{$l.recent()}{/if}<b>{g.items.length}</b>
-								<Glyph name={open ? 'chevron-up' : 'chevron-down'} /></button
+								<Icon name={open ? 'ChevronUp' : 'ChevronDown'} /></button
 							>
 							{#if open}{#each g.items as e (e.key)}
 									{@const checked = selected.some((s) => s.name === e.name)}
@@ -414,14 +414,14 @@
 											onclick={() => toggle(e)}
 										>
 											<span class="box"
-												>{#if checked || used(e)}<Glyph name="check" size={13} />{/if}</span
+												>{#if checked || used(e)}<Icon name="Check" size={13} />{/if}</span
 											>
 											<span
 												><strong dir="auto">{e.author || e.title}</strong><small
 													>{e.provider ?? $l.mine()}
-													{#if !g.name}· {@render flag(e.language)}{order.display[e.language]}
+													{#if !g.name}{@render flag(e.language)}{order.display[e.language]}
 													{:else if recent.includes(e.key)}
-														· <Glyph name="rotate-ccw-clock" size={11} />{$l.recent()}{/if}</small
+														<Icon name="RotateCcwClock" size={11} />{$l.recent()}{/if}</small
 												>{#if blocked(e.language, e.key)}<small class="language-used"
 														>{$l.languageUsed()}</small
 													>{/if}</span
@@ -430,14 +430,12 @@
 										{#if used(e)}<small>{$l.added()}</small>{:else if installed(e)}<small
 												class="ok"
 												title={$l.installed()}
-												><Glyph name="circle-check" size={13} />{mobile
-													? ''
-													: $l.installed()}</small
+												><Icon name="CircleCheck" size={13} />{mobile ? '' : $l.installed()}</small
 											>{:else}<button
 												class="install"
 												disabled={library.progress[e.key] !== undefined}
 												onclick={() => install(e)}
-												><Glyph name="download" size={13} />{library.progress[e.key] !== undefined
+												><Icon name="Download" size={13} />{library.progress[e.key] !== undefined
 													? library.progress[e.key] + '%'
 													: $l.install()}</button
 											>{/if}
@@ -448,7 +446,7 @@
 												trigger = event.currentTarget;
 												focus = e.name;
 												detail = mobile;
-											}}><Glyph name="eye" /></button
+											}}><Icon name="Eye" /></button
 										>
 									</div>
 								{/each}{/if}
@@ -456,7 +454,7 @@
 					{:else}
 						<div class="nothing">
 							{#if filter === 'mine'}{query ? $l.none() : $l.emptyMine()}<button
-									onclick={() => (page = 'json')}><Glyph name="file-braces" />{$l.json()}</button
+									onclick={() => (page = 'json')}><Icon name="FileBraces" />{$l.json()}</button
 								>
 							{:else if filter === 'recent'}{query ? $l.none() : $l.emptyRecent()}
 							{:else if filter === 'installed'}{query ? $l.none() : $l.emptyInstalled()}
@@ -484,15 +482,14 @@
 				/>
 				{#if previews.length}{@render preview()}{:else}<div class="right nothing">
 						<strong dir="auto">{project.detail.name}</strong>
-						<p><Glyph name="eye" /> {$l.preview()}</p>
+						<p><Icon name="Eye" /> {$l.preview()}</p>
 					</div>{/if}
 			{/if}
 		</div>
 		{#if page === 'list'}
 			{#if detail}{@render preview()}{/if}
 			{#if queue}<div class="queue">
-					{#each selected as e}<button onclick={() => toggle(e)}
-							>{e.author}<Glyph name="x" /></button
+					{#each selected as e}<button onclick={() => toggle(e)}>{e.author}<Icon name="X" /></button
 						>{/each}<button onclick={() => (queue = false)}>{$LL.common.close()}</button>
 				</div>{/if}
 			<footer>
@@ -505,17 +502,17 @@
 				{:else}
 					<div class="summary">
 						{#if selected.length}<button onclick={() => (queue = !queue)}
-								>{selected.length} {$l.selected()} <Glyph name="chevron-up" /></button
+								>{selected.length} {$l.selected()} <Icon name="ChevronUp" /></button
 							>{#if !mobile}{#each selected.slice(0, 2) as e}<button
 										class="chip"
 										onclick={() => toggle(e)}
-										>{@render flag(e.language)}{e.author}<Glyph name="x" /></button
+										>{@render flag(e.language)}{e.author}<Icon name="X" /></button
 									>{/each}{/if}
-						{:else}<Glyph name="list-checks" />{$l.choose()}{/if}
+						{:else}<Icon name="ListChecks" />{$l.choose()}{/if}
 					</div>
 					{#if !mobile}<button onclick={close}>{$LL.common.cancel()}</button>{/if}
 					<button class="primary" disabled={!selected.length || busy} onclick={() => add(selected)}
-						><Glyph name={needs ? 'download' : 'plus'} />{busy
+						><Icon name={needs ? 'Download' : 'Plus'} />{busy
 							? $LL.common.loading()
 							: needs
 								? $l.both()

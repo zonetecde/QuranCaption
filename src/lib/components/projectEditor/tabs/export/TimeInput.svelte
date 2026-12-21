@@ -52,7 +52,7 @@
 <style>
 	input {
 		padding-inline: 6px 26px !important;
-		font-size: 12px !important;
+		font-size: var(--ui-meta) !important;
 		font-variant-numeric: tabular-nums;
 	}
 </style>

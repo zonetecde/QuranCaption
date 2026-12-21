@@ -1332,12 +1332,16 @@ it.each([
 		const preview = editor.container.querySelector<HTMLButtonElement>(
 			'.translation-desk .preview'
 		)!;
+		const toolbar = preview.closest('nav')!;
+		const toolbarHeight = toolbar.offsetHeight;
 		preview.click();
 		await tick();
+		expect(toolbar.offsetHeight).toBe(toolbarHeight);
 		expect(card.querySelector('.reading')?.textContent).toContain('Opening a quotation');
 		expect(card.querySelector('.reading mark')).toBeTruthy();
 		preview.click();
 		await tick();
+		expect(toolbar.offsetHeight).toBe(toolbarHeight);
 		expect(card.querySelector('textarea')?.value).toBe('Opening ');
 		buttons[3].click();
 		await tick();
@@ -3037,7 +3041,7 @@ it('translations desk uses the same passages in continuous and focus', async () 
 	await tick();
 	expect(flag.textContent?.trim()).toBe('1');
 	expect(root.querySelector('.banner')?.textContent).toMatch(
-		/Translation issues · 1 · Subtitles including context\s*· 2/
+		/Translation issues\s+1\s+Subtitles including context\s+2/
 	);
 	expect(root.querySelector('.entry [title="AI error"]')).toBeTruthy();
 	neighbor.status = 'to review';

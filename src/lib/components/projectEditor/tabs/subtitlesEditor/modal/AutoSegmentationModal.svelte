@@ -236,15 +236,14 @@
 							clip.needsLongReview && $LL.editor.tooLong()
 						]
 							.filter(Boolean)
-							.join(' · ')}</span
+							.join(' ')}</span
 					>
 					<time>{new Duration(clip.startTime).getFormattedTime(false)}</time>
 				</div>
 			{/each}
 			{#each draft.rejected as rejected}<p class="text-yellow-400">
-					{copy.rejected()} · {new Duration((rejected.time_from ?? 0) * 1000).getFormattedTime(
-						false
-					)}
+					{copy.rejected()}
+					{new Duration((rejected.time_from ?? 0) * 1000).getFormattedTime(false)}
 					{rejected.error ?? ''}
 				</p>{/each}
 			{#if draft.warning}<p role="status">{draft.warning}</p>{/if}
@@ -257,14 +256,13 @@
 				</p>{/if}
 		{:else if running}
 			<h3 aria-live="polite">
-				{Reflect.get(phases, stage) ?? $LL.editor.processingAudio()} · {new Duration(
-					elapsed * 1000
-				).getFormattedTime(false)}
+				{Reflect.get(phases, stage) ?? $LL.editor.processingAudio()}
+				{new Duration(elapsed * 1000).getFormattedTime(false)}
 			</h3>
 			<progress max="100" value={percent ?? undefined}></progress>
 			<p>
-				{mode === 'api' ? 'QUD Technologies' : 'QuranReciteToText'} · {reading &&
-					PROJECT_RIWAYAH[reading]}
+				{mode === 'api' ? 'QUD Technologies' : 'QuranReciteToText'}
+				{reading && PROJECT_RIWAYAH[reading]}
 			</p>
 		{:else}
 			<div class="source bg-primary rounded-xl">
@@ -273,7 +271,7 @@
 					<select aria-label={copy.tracks()} bind:value={trackId}
 						><option value={undefined}>{copy.tracks()}</option>{#each tracks as track, i}<option
 								value={track.id}
-								disabled={track.hidden}>A{i + 1}{track.hidden ? ' · ' + copy.muted() : ''}</option
+								disabled={track.hidden}>A{i + 1}{track.hidden ? ' ' + copy.muted() : ''}</option
 							>{/each}</select
 					>
 				</div>
@@ -349,13 +347,13 @@
 				{#if mode === 'api'}
 					<HuggingFaceAccountSettings badge />
 					<small>
-						QUD Technologies · Quranic Universal Aligner ·
+						QUD Technologies Quranic Universal Aligner
 						<button
 							type="button"
 							class="text-accent-primary hover:underline"
 							onclick={() => openUrl('https://qud.dev')}>qud.dev</button
 						>
-						·
+
 						<button
 							type="button"
 							class="text-accent-primary hover:underline"

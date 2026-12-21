@@ -225,8 +225,9 @@
 			</div>
 		{:else if nav.checking || (nav.speech && nav.reviewing)}
 			<div class="banner">
-				{#if nav.checking}{$labels.issues()} · {nav.problems.size} · {$labels.withContext()}{:else}{$labels.review()}{/if}
-				· {nav.filtered.length}
+				{#if nav.checking}{$labels.issues()} <bdi>{nav.problems.size}</bdi>
+					{$labels.withContext()}{:else}{$labels.review()}{/if}
+				{nav.filtered.length}
 				<button class="ms-auto" onclick={() => nav.filter()}
 					><Icon name="X" />{$LL.common.all()}</button
 				>
@@ -290,8 +291,7 @@
 				<p class="text-secondary mb-2">{$labels.choose()}</p>
 				{#each nav.catalog.addedTranslationEditions as e (e.name)}<button
 						class="w-full text-start"
-						onclick={() => ai(e)}
-						><Icon name="Languages" />{e.language} · {e.author || e.name}</button
+						onclick={() => ai(e)}><Icon name="Languages" />{e.language} {e.author || e.name}</button
 					>{/each}
 			</div>
 		</div>
@@ -356,7 +356,7 @@
 		display: flex;
 		align-items: center;
 		gap: 7px;
-		font-size: 13px;
+		font-size: var(--ui-label);
 	}
 	nav {
 		flex: none;
@@ -382,7 +382,7 @@
 	.review-notice {
 		flex: 1;
 		text-align: center;
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		color: var(--text-secondary);
 	}
 	.review-notice button {
@@ -395,7 +395,7 @@
 		text-underline-offset: 2px;
 	}
 	.review-notice button:hover {
-		color: var(--color-blue-400);
+		color: var(--text-primary);
 		background: transparent;
 	}
 	@container (max-width: 860px) {
@@ -411,7 +411,7 @@
 		padding: 5px 8px;
 		min-height: 30px;
 		color: var(--text-secondary);
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 		justify-content: center;
 		transition: background 0.15s;
 	}
@@ -471,7 +471,7 @@
 			padding: 4px;
 		}
 		button {
-			font-size: 12px;
+			font-size: var(--ui-meta);
 			padding: 4px 7px;
 			min-height: 36px;
 		}
@@ -496,7 +496,7 @@
 		}
 	}
 	.speechBar {
-		padding: 9px 16px;
+		padding-inline: 16px;
 		gap: 14px;
 	}
 	.speechBar .ai {
@@ -506,7 +506,7 @@
 	}
 	@container (max-width:680px) {
 		.speechBar {
-			padding: 5px;
+			padding-inline: 5px;
 			gap: 2px;
 		}
 		.speechBar .ai {

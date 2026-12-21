@@ -127,7 +127,7 @@
 						found.push({ family, variant, name: label, field: key });
 					else {
 						const option = options[key]?.find((text) => text.toLocaleLowerCase().includes(q));
-						if (option) choices.push({ family, variant, name: label + ' · ' + option, field: key });
+						if (option) choices.push({ family, variant, name: label + ' ' + option, field: key });
 					}
 				}
 			}

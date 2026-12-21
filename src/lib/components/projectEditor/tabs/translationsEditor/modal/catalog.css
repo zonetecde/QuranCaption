@@ -13,7 +13,7 @@
 	min-height: 0;
 	min-width: 0;
 	color: var(--ink);
-	font-size: 13px;
+	font-size: var(--ui-label);
 	letter-spacing: normal;
 	line-height: 1.45;
 	& [hidden] {
@@ -55,7 +55,7 @@
 		font-weight: 500;
 		min-height: var(--control-height);
 		padding: 0 10px;
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 		cursor: pointer;
 		text-align: start;
 		justify-content: center;
@@ -188,8 +188,14 @@
 		border: 1px solid var(--line);
 		background: color-mix(in srgb, var(--bg-primary) 75%, var(--base));
 		padding: 8px 11px;
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 		min-width: 0;
+	}
+	& .search label,
+	& .search select {
+		min-height: var(--control-height);
+		padding-block: 5px;
+		background: var(--bg-primary);
 	}
 	& .search label {
 		color: var(--dim);
@@ -218,7 +224,7 @@
 		appearance: auto;
 		max-width: 38%;
 		padding: 6px;
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		background: var(--bg-accent);
 	}
 	& .rows {
@@ -263,7 +269,7 @@
 	& .entry {
 		display: flex;
 		align-items: center;
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 		height: 59px;
 		gap: 8px;
 		padding-inline-end: 6px;
@@ -416,7 +422,7 @@
 	& .verse > b {
 		display: block;
 		color: var(--blue);
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		margin: 16px 0 0;
 	}
 	& .verse > b + p {
@@ -466,7 +472,7 @@
 	& .by {
 		margin: 4px 0 14px;
 		color: var(--dim);
-		font-size: 12px;
+		font-size: var(--ui-meta);
 	}
 	& .by img {
 		width: 15px;
@@ -477,7 +483,7 @@
 		overflow-wrap: anywhere;
 		max-height: 160px;
 		overflow: auto;
-		font-size: 12px;
+		font-size: var(--ui-meta);
 	}
 	& summary {
 		cursor: pointer;
@@ -516,7 +522,7 @@
 		flex: 1;
 		min-width: 0;
 		color: var(--dim);
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		overflow: hidden;
 	}
 	& button.primary {
@@ -533,7 +539,7 @@
 	}
 	& .chip {
 		background: var(--bg-accent);
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		max-width: 220px;
 		overflow: hidden;
 	}
@@ -667,7 +673,7 @@
 	& header > span {
 		padding: 6px;
 		background: var(--hover);
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 	}
 	& .catalog {
 		display: flex;
@@ -680,7 +686,7 @@
 	}
 	& .tools button {
 		padding: 0 4px;
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		gap: 5px;
 		line-height: 1.15;
 		flex: auto;
@@ -691,10 +697,10 @@
 	& .search label {
 		height: 40px;
 		padding: 7px;
-		font-size: 12px;
+		font-size: var(--ui-meta);
 	}
 	& .search input {
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		text-overflow: ellipsis;
 	}
 	& .search select {
@@ -715,7 +721,7 @@
 	}
 	& .entry .pick {
 		gap: 10px;
-		font-size: 12.5px;
+		font-size: var(--ui-label);
 	}
 	& .entry .eye {
 		width: 38px;
@@ -729,7 +735,7 @@
 		min-height: 64px;
 	}
 	& .summary {
-		font-size: 12px;
+		font-size: var(--ui-meta);
 	}
 	& button.primary {
 		min-width: 120px;

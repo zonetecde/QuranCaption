@@ -190,7 +190,7 @@
 	.caption {
 		color: var(--text-primary);
 		padding: 8px 6px;
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		overflow-wrap: anywhere;
 	}
 	.selected {
@@ -266,7 +266,7 @@
 			display: none;
 		}
 		.action {
-			font-size: 13px;
+			font-size: var(--ui-label);
 			padding: 9px 16px;
 		}
 	}

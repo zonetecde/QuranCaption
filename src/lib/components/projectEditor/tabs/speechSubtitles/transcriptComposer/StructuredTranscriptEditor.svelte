@@ -372,9 +372,9 @@
 	}
 	header,
 	footer {
-		padding: 10px 16px;
+		padding: 5px 16px;
 		flex-wrap: wrap;
-		min-height: 60px;
+		min-height: var(--panel-header);
 		color: var(--text-secondary);
 	}
 	header {
@@ -383,7 +383,9 @@
 	}
 	footer {
 		border-top: 1px solid var(--border-color);
-		min-height: 56px;
+		position: sticky;
+		bottom: 0;
+		background: var(--bg-secondary);
 	}
 	label {
 		font-size: 14px;
@@ -394,10 +396,10 @@
 		font-size: 18px;
 	}
 	button {
-		border-radius: 6px;
-		min-height: 34px;
+		border-radius: var(--ui-radius);
+		min-height: var(--control-height);
 		padding: 0 10px;
-		font-size: 13px;
+		font-size: var(--ui-label);
 		justify-content: center;
 	}
 	button:hover {
@@ -409,7 +411,7 @@
 	.zoom {
 		gap: 0;
 		background: var(--bg-primary);
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 	}
 	.zoom button,
 	.history button {
@@ -418,7 +420,7 @@
 	}
 	.zoom button:nth-child(2),
 	small {
-		font-size: 12px;
+		font-size: var(--ui-meta);
 	}
 	.tools,
 	.actions {
@@ -443,7 +445,7 @@
 	}
 	.save {
 		background: var(--accent-primary);
-		color: var(--bg-primary);
+		color: var(--text-on-accent);
 		font-weight: 600;
 		padding: 0 15px;
 		min-height: 36px;
@@ -464,12 +466,12 @@
 	@container (max-width:680px) {
 		header,
 		footer {
-			padding: 8px;
+			padding: 5px 8px;
 			gap: 5px;
-			min-height: 46px;
+			min-height: 48px;
 		}
 		label {
-			font-size: 13px;
+			font-size: var(--ui-label);
 		}
 		header .history {
 			display: flex;
@@ -491,7 +493,7 @@
 		button,
 		.zoom button,
 		.history button {
-			font-size: 12px;
+			font-size: var(--ui-meta);
 			padding: 0 4px;
 		}
 		.actions,
@@ -506,6 +508,12 @@
 			font-size: calc(16px * var(--zoom));
 			gap: 5px;
 			min-height: 120px;
+		}
+	}
+	@container (max-height:400px) {
+		.paper {
+			min-height: 64px;
+			padding-block: 6px;
 		}
 	}
 </style>

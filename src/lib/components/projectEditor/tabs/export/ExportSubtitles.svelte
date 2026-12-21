@@ -314,7 +314,7 @@
 	}
 	.copy bdi,
 	.copy button {
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		color: var(--blue);
 	}
 </style>

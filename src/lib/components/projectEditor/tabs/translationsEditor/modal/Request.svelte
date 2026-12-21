@@ -3,7 +3,7 @@
 	import { buildApiUrl } from '$lib/services/styles/StylePresetLibraryService';
 	import { labels as l } from './labels';
 	import LL from '$lib/i18n/i18n-svelte';
-	import Glyph from './Glyph.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	let {
 		initial,
 		language: preselect,
@@ -101,7 +101,7 @@
 						>{$l.appName()}<input required maxlength="200" bind:value={app} /></label
 					><label>{$l.details()}<textarea maxlength="800" bind:value={details}></textarea></label>
 				{:else}<label
-						>TXT / JSON · 5 MB<input
+						>TXT / JSON 5 MB<input
 							type="file"
 							accept=".txt,.json"
 							onchange={(e) => (attachment = e.currentTarget.files?.[0])}
@@ -110,12 +110,8 @@
 			{/if}
 			<label class="accept"><input type="checkbox" bind:checked={without} />{$l.without()}</label>
 			<label
-				>{$l.email()} · {$l.optional()}<input
-					type="email"
-					dir="ltr"
-					maxlength="254"
-					bind:value={email}
-				/></label
+				>{$l.email()}
+				{$l.optional()}<input type="email" dir="ltr" maxlength="254" bind:value={email} /></label
 			>
 			<p>{$l.privacy()}</p>
 			{#if error}<div class="notice" role="alert">{error}</div>{/if}
@@ -127,7 +123,7 @@
 					!language.trim() ||
 					!title.trim() ||
 					(!without && type === 'file' && !attachment)}
-				><Glyph name="send" />{busy ? $LL.common.loading() : $l.send()}</button
+				><Icon name="Send" />{busy ? $LL.common.loading() : $l.send()}</button
 			>
 		</footer>
 	</form>

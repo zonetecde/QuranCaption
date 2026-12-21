@@ -220,7 +220,7 @@
 				{#if editor.focus && (!byVerse || row.position === 1)}{@render arrow(-1)}{/if}
 				<strong dir="ltr"
 					>{#if editor.focus && clip instanceof SubtitleClip}{names[clip.surah - 1]
-							?.transliteration ?? ''} ·&nbsp;{/if}{row.reference}</strong
+							?.transliteration ?? ''}&ensp;{/if}{row.reference}</strong
 				>
 				{#if row.group.size > 1}<span class="text-accent-primary text-xs"
 						>{editor.focus ? $labels.part() : ''} {row.position}/{row.group.size}</span
@@ -305,7 +305,7 @@
 					title={shortcutTitle(
 						!canAdvance && pages[pageIndex + 1]
 							? $labels.finishReview()
-							: nav.scope.map((e) => e.language + ' · ' + (e.author || e.name)).join(', '),
+							: nav.scope.map((e) => e.language + ' ' + (e.author || e.name)).join(', '),
 						focusKeys?.FOCUS_NEXT_SUBTITLE.keys
 					)}
 					disabled={!canAdvance}

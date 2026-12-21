@@ -238,13 +238,13 @@ describe('Subtitles editor workflow', () => {
 		timeline.cursorPosition = 4560;
 		await tick();
 		const hint = workspace.container.querySelector('.hint')!;
-		expect(hint.textContent).toContain('Start: 00:04.00 · End: 00:04 ·');
+		expect(hint.textContent).toMatch(/Start: 00:04\.00\s+End: 00:04\s/);
 		timeline.cursorPosition = 4999;
 		await tick();
-		expect(hint.textContent).toContain('End: 00:04 ·');
+		expect(hint.textContent).toMatch(/End: 00:04\s/);
 		timeline.cursorPosition = 5000;
 		await tick();
-		expect(hint.textContent).toContain('End: 00:05 ·');
+		expect(hint.textContent).toMatch(/End: 00:05\s/);
 		expect(hint.textContent).toContain('Select words and press Enter to create a subtitle.');
 	});
 

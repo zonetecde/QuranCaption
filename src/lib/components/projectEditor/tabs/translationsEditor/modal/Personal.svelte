@@ -22,7 +22,7 @@
 	import { labels as l } from './labels';
 	import LL from '$lib/i18n/i18n-svelte';
 	import Preview from './Preview.svelte';
-	import Glyph from './Glyph.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import toast from 'svelte-5-french-toast';
 	let {
 		blocked,
@@ -216,7 +216,7 @@
 				ondrop={(e) => {
 					e.preventDefault();
 					if (e.dataTransfer?.files[0]) load(e.dataTransfer.files[0]);
-				}}><Glyph name="upload" size={23} />{name || $l.pick()}<small>{$l.drop()}</small></button
+				}}><Icon name="Upload" size={23} />{name || $l.pick()}<small>{$l.drop()}</small></button
 			>
 			<button
 				class="install"
@@ -224,23 +224,23 @@
 				onclick={() =>
 					ExportFileService.saveTextFile('translation.json', template(targets), 'JSON')
 						.then((path) => toast.success(path))
-						.catch(() => (error = $l.invalid()))}><Glyph name="download" />{$l.template()}</button
+						.catch(() => (error = $l.invalid()))}><Icon name="Download" />{$l.template()}</button
 			>
 			<details>
 				<summary>JSON</summary>
 				<pre dir="ltr">{template(targets.slice(0, 1))}</pre>
 			</details>
 			{#if values}
-				<p>{$l.matched()} · {report.matched} / {targets.length} · {$l.extra()} · {report.extra}</p>
+				<p>{$l.matched()} {report.matched} / {targets.length} {$l.extra()} {report.extra}</p>
 				{#if report.missing.length}<details>
-						<summary>{$l.missing()} · {report.missing.length}</summary>
+						<summary>{$l.missing()} {report.missing.length}</summary>
 						<p dir="ltr">{report.missing.join(', ')}</p>
 					</details>
 					{#if !full && report.matched}<label class="accept"
 							><input type="checkbox" bind:checked={agree} />{$l.agree()}</label
 						>{/if}{/if}
 				{#if !full && complete}<button onclick={() => (full = true)}
-						>{$l.install()} · {$l.full()}</button
+						>{$l.install()} {$l.full()}</button
 					>{/if}
 			{/if}
 		{:else}<h2>{$l.write()}</h2>
@@ -248,7 +248,7 @@
 		<label
 			>{$l.language()}<select bind:value={choice}>
 				{#each order.ordered as lang}<option disabled={!full && blocked(lang)} value={lang}
-						>{order.display[lang]}{!full && blocked(lang) ? ' · ' + $l.languageUsed() : ''}</option
+						>{order.display[lang]}{!full && blocked(lang) ? ' ' + $l.languageUsed() : ''}</option
 					>{/each}
 				<option value="">{$l.otherLanguage()}</option></select
 			></label
@@ -266,7 +266,7 @@
 			</div>{:else if language && !validName}<div class="notice">{$l.invalid()}</div>{/if}
 		<label
 			>{$l.name()}
-			{full ? '' : '· ' + $l.optional()}<input
+			{full ? '' : ' ' + $l.optional()}<input
 				maxlength="120"
 				bind:value={title}
 				placeholder={$l.own()}

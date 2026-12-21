@@ -84,7 +84,7 @@
 				onclick={() => (advanced = !advanced)}
 				><span class="truncate"
 					>{[
-						nav.edition ? nav.scope[0].language + ' · ' + (nav.scope[0].author || nav.edition) : '',
+						nav.edition ? nav.scope[0].language + ' ' + (nav.scope[0].author || nav.edition) : '',
 						nav.criterion
 							? nav.criterion === 'partial'
 								? $LL.editor.showPartialVerses()
@@ -96,7 +96,7 @@
 							.map((s) => $statuses[s])
 					]
 						.filter(Boolean)
-						.join(' · ')}</span
+						.join(' ')}</span
 				></button
 			>{/if}
 	</header>
@@ -108,7 +108,7 @@
 					bind:value={nav.edition}
 					onchange={() => (nav.pinned = null)}
 					><option value="">{$labels.all()}</option>{#each nav.visible as e (e.name)}<option
-							value={e.name}>{e.language} · {e.author || e.name}</option
+							value={e.name}>{e.language} {e.author || e.name}</option
 						>{/each}</select
 				><span class="absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none text-secondary"
 					><Icon name="ChevronDown" size={15} /></span
@@ -172,9 +172,7 @@
 			>
 				<span class="flex w-full items-center gap-1 text-xs"
 					><b dir="ltr"
-						>{row.reference}{row.group.size > 1
-							? ' · ' + row.position + '/' + row.group.size
-							: ''}</b
+						>{row.reference}{row.group.size > 1 ? ' ' + row.position + '/' + row.group.size : ''}</b
 					>
 					{#if nav.unfinished.has(row.clip.id)}<i title={$LL.editor.toReview()}></i>{/if}
 					{#if issues}
@@ -186,7 +184,7 @@
 										? $LL.editor.aiError()
 										: $labels[kind as 'gap' | 'duplicate' | 'mismatch']()
 								)
-								.join(' · ')}><Icon name="Flag" size={12} /></span
+								.join(' ')}><Icon name="Flag" size={12} /></span
 						>{/if}
 					<span class="ms-auto text-[11px] tabular-nums" dir="ltr"
 						>{clock(row.clip.startTime)} – {clock(row.clip.endTime)}</span

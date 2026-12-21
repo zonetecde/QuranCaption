@@ -59,7 +59,7 @@
 							)
 						})}
 				>
-					{$desk.auto()} · <bdi>{auto === 'em' ? fallback + ' em' : fallback + ' px'}</bdi>
+					{$desk.auto()} <bdi>{auto === 'em' ? fallback + ' em' : fallback + ' px'}</bdi>
 				</button>
 			{:else}
 				<NumberControl

@@ -102,7 +102,7 @@
 					<ToolAction
 						icon="ListChecks"
 						title={$labels.review()}
-						hint={nav.unfinished.size + ' · ' + $LL.editor.toReview()}
+						hint={nav.unfinished.size + ' ' + $LL.editor.toReview()}
 						run={() => {
 							nav.review();
 							close();

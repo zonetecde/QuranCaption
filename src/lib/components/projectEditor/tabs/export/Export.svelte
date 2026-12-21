@@ -148,7 +148,7 @@
 		height: 100%;
 		min-height: 0;
 		background: var(--bg-primary);
-		font-size: 13px;
+		font-size: var(--ui-label);
 		color: var(--text-primary);
 	}
 	.split {
@@ -289,7 +289,7 @@
 		min-width: 0;
 		height: var(--control-height);
 		color: var(--text-primary);
-		font-size: 13px;
+		font-size: var(--ui-label);
 	}
 	.export-desk :global(aside select) {
 		appearance: auto;

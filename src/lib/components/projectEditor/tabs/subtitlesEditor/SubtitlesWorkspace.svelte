@@ -175,7 +175,7 @@
 	{/if}
 	<div class="selection" class:invisible-area={welcome || (preview && compact)}>
 		<div class="caption-label">
-			{guided ? $desk.guided() : edit ? $desk.edit() : $desk.newSubtitle()} ·
+			{guided ? $desk.guided() : edit ? $desk.edit() : $desk.newSubtitle()}
 			<b dir="ltr">{editor.selectedSurah}:{editor.selectedVerse}</b>
 		</div>
 		<div
@@ -191,15 +191,16 @@
 					? $desk.possibleGap()
 					: edit?.needsReview
 						? $LL.editor.lowConfidence()
-						: $LL.editor.tooLong()} · {$desk.listen()}
+						: $LL.editor.tooLong()}
+				{$desk.listen()}
 			</div>
 		{:else if compact && !overwritten}<div class="hint muted">{$desk.drag()}</div>
 		{:else}
 			<div class="hint muted" class:warning={overwritten > 0}>
 				<span
-					>{$desk.from()}: <bdi dir="ltr">{clock(edit?.startTime ?? start)}</bdi> · {$desk.to()}:
+					>{$desk.from()}: <bdi dir="ltr">{clock(edit?.startTime ?? start)}</bdi>
+					{$desk.to()}:
 					<bdi dir="ltr">{edit ? clock(edit.endTime) : clock(cursor, false)}</bdi>
-					·
 					{#if edit}
 						{$desk.editHint({ key: addKey || $desk.save() })}
 					{:else if overwritten}
@@ -418,7 +419,7 @@
 		height: 100%;
 		position: relative;
 		background: var(--bg-primary);
-		font-size: 13px;
+		font-size: var(--ui-label);
 		color: var(--text-primary);
 	}
 	header,
@@ -436,9 +437,9 @@
 	header,
 	.commit {
 		flex: none;
-		padding: 8px 18px;
+		padding: 5px 16px;
 		background: var(--bg-secondary);
-		height: 54px;
+		height: var(--panel-header);
 	}
 	header {
 		border-block-end: 1px solid var(--border-color);
@@ -490,13 +491,13 @@
 	.picker :global(.compact input) {
 		border: 0;
 		background: var(--bg-accent);
-		font-size: 13px;
+		font-size: var(--ui-label);
 		height: 32px;
 	}
 	.picker :global(.compact > div:last-child > button) {
 		width: 34px;
 		font-size: 19px;
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 	}
 	.picker :global(.compact input[type='number']) {
 		width: 37px;
@@ -516,7 +517,7 @@
 	}
 	.picker :global(.compact > div:last-child) {
 		background: var(--bg-accent);
-		border-radius: 6px;
+		border-radius: var(--ui-radius);
 	}
 	.selection {
 		display: flex;
@@ -606,7 +607,7 @@
 		color: var(--text-primary);
 	}
 	.hint {
-		font-size: 12px;
+		font-size: var(--ui-meta);
 		color: #ffbb56;
 		text-align: center;
 		margin-top: 12px;
@@ -631,7 +632,6 @@
 		border-radius: 0;
 	}
 	.commit {
-		height: 58px;
 		border-top: 1px solid var(--border-color);
 	}
 	.mobile-actions {
@@ -727,7 +727,7 @@
 		font-weight: 600;
 	}
 	.welcome small {
-		font-size: 13px;
+		font-size: var(--ui-label);
 		color: var(--text-secondary);
 		display: block;
 		font-weight: 400;
@@ -819,7 +819,7 @@
 	}
 	@media (width<440px) {
 		.commit {
-			font-size: 12px;
+			font-size: var(--ui-meta);
 			padding: 3px;
 		}
 		.commit button {

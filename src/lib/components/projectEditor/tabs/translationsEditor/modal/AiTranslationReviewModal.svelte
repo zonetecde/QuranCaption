@@ -272,11 +272,11 @@
 				);
 				worker.batchId = batch.batchId;
 				worker.batchLabel = batchLabel;
-				worker.detail = `${batchSegmentCount} ${get(LL).editor.segments()} · ${batch.wordCount} ${get(LL).editor.words()}`;
+				worker.detail = `${batchSegmentCount} ${get(LL).editor.segments()} ${batch.wordCount} ${get(LL).editor.words()}`;
 				worker.step = 'queued';
 				worker.reasoning = '';
 				worker.response = '';
-				addActivity('queued', `${batchLabel} · ${worker.detail}`, 'info', batch.batchId);
+				addActivity('queued', `${batchLabel} ${worker.detail}`, 'info', batch.batchId);
 
 				try {
 					const response =

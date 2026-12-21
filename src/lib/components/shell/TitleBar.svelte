@@ -318,7 +318,7 @@
 				/></button
 			>
 			{#if menu}
-				<div class="popup" bind:this={popup}>
+				<div class="popup project-menu" bind:this={popup}>
 					{#if isBatchReviewActive()}<BatchReviewNavigation />{/if}
 					<button onclick={rename}
 						><span class="material-icons-outlined">edit</span>{$workspaceMedia.rename()}</button
@@ -578,8 +578,7 @@
 	}
 	.brand,
 	.name,
-	.export,
-	.popup > button {
+	.export {
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -626,14 +625,6 @@
 		min-width: 230px;
 		max-width: 90vw;
 	}
-	.popup > button {
-		font-size: 13px;
-		padding: 7px 10px;
-		width: 100%;
-	}
-	.popup > button span {
-		font-size: 17px;
-	}
 	.popup .extras {
 		border-top: 1px solid var(--border-color);
 	}
@@ -673,7 +664,6 @@
 		min-width: 8px;
 		height: 8px;
 	}
-	.popup > button:hover,
 	.name:hover,
 	header .icon-button:hover,
 	.window button:hover {

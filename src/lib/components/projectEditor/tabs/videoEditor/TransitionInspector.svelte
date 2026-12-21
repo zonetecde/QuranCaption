@@ -198,7 +198,8 @@
 			</label>
 		</div>
 		{#if maximum !== undefined}<p class="text-xs text-secondary">
-				{$labels.maxDuration()} · {Number((maximum / 1000).toFixed(3))} s
+				{$labels.maxDuration()}
+				{Number((maximum / 1000).toFixed(3))} s
 			</p>{/if}
 		<label class="control"
 			>{$labels.alignment()}
@@ -273,8 +274,8 @@
 				{@const key = parameter.id as 'angle' | 'softness' | 'strength'}
 				<label class="control">
 					<span
-						>{$labels[parameter.label as 'direction' | 'softness' | 'strength']()} · {transition
-							.settings[key] ?? parameter.value}</span
+						>{$labels[parameter.label as 'direction' | 'softness' | 'strength']()}
+						{transition.settings[key] ?? parameter.value}</span
 					>
 					<input
 						type="range"

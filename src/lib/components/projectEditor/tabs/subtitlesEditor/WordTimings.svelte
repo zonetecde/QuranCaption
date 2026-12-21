@@ -512,7 +512,7 @@
 						/>{/if}
 					<b>{display.compact ? $wordTimingLabels.timeline() : $LL.editor.wordByWordEdit()}</b>
 					{#if !display.compact}<small class="ref"
-							>{surahName ? surahName + ' · ' : ''}{reference}</small
+							>{surahName ? surahName + ' ' : ''}{reference}</small
 						>{/if}
 					<span class="fill"></span>
 					{#if display.compact}
@@ -575,7 +575,7 @@
 									? $wordTimingLabels.tapInstruction()
 									: $wordTimingLabels.instruction({ key: stampKey })}
 							{#if !display.compact && startKey && selected === 0 && (!times.length || complete)}
-								· {$wordTimingLabels.startHint({ key: startKey })}{/if}
+								{$wordTimingLabels.startHint({ key: startKey })}{/if}
 						</p>
 					</div>
 				</div>

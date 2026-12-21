@@ -2,6 +2,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
+import ModalManager from '$lib/components/modals/ModalManager';
 import SettingsModal from '$lib/components/settings/Settings.svelte';
 import DonationProgressBar, {
 	donationProgress
@@ -16,6 +17,7 @@ const ui = globalState.uiState;
 const original = globalState.settings;
 const tab = ui.settingsTab;
 const direct = ui.openSettingsSectionDirectly;
+const open = ui.isSettingsOpen;
 beforeEach(() => {
 	loadLocale('en');
 	setLocale('en');
@@ -30,6 +32,7 @@ afterEach(async () => {
 	globalState.settings = original;
 	ui.settingsTab = tab;
 	ui.openSettingsSectionDirectly = direct;
+	ui.isSettingsOpen = open;
 	setLocale('en');
 	await page.viewport(1440, 900);
 });
@@ -39,13 +42,16 @@ test('isolates drafts, focuses invalid email and confirms a changed retry withou
 	const warn = vi.spyOn(console, 'warn');
 	const requests: FormData[] = [];
 	vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-		const body = init?.body as FormData;
+		if (!(init?.body instanceof FormData)) return new Response(null, { status: 503 });
+		const body = init.body;
 		requests.push(body);
 		if (requests.length === 1) throw Error('offline');
 		return Response.json({ id: JSON.parse(String(body.get('report'))).id }, { status: 201 });
 	});
-	ui.settingsTab = 'bug';
-	const view = render(SettingsModal, { resolve: vi.fn() });
+	await ModalManager.settingsModal();
+	expect(ui.settingsTab).toBe('support');
+	let view = render(SettingsModal, { resolve: vi.fn() });
+	await view.getByRole('button', { name: 'Report a bug', exact: true }).click();
 	for (const label of ['Bug title', 'What happens?', 'What should happen?', 'Steps to reproduce'])
 		await view.getByLabelText(label).fill('example');
 	const email = view.getByPlaceholder('name@example.com');
@@ -68,6 +74,14 @@ test('isolates drafts, focuses invalid email and confirms a changed retry withou
 	ui.settingsTab = 'bug';
 	await tick();
 	await view.getByRole('button', { name: 'Send', exact: true }).click();
+	await expect.element(view.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+	await ModalManager.settingsModal();
+	cleanup();
+	await ModalManager.settingsModal();
+	view = render(SettingsModal, { resolve: vi.fn() });
+	await expect.element(view.getByLabelText('Bug title')).toHaveValue('example');
+	await expect.element(view.getByPlaceholder('name@example.com')).toHaveValue('test@example.org');
+	await expect.element(view.getByText(/a\.txt/)).toBeVisible();
 	await view.getByLabelText('Bug title').fill('Edited');
 	await view.getByRole('button', { name: 'Retry', exact: true }).click();
 	expect(requests).toHaveLength(1);
@@ -138,5 +152,11 @@ test('preserves input on a compact RTL form when a request fails', async () => {
 	await expect
 		.element(view.getByRole('alert'))
 		.toHaveTextContent(new Intl.NumberFormat('ar', { style: 'unit', unit: 'second' }).format(42));
-	expect(view.container.querySelector('textarea')?.value).toBe('فكرة');
+	cleanup();
+	await ModalManager.settingsModal();
+	const reopened = render(SettingsModal, { resolve: vi.fn() });
+	expect(reopened.container.querySelector('textarea')?.value).toBe('فكرة');
+	await expect
+		.element(reopened.getByRole('alert'))
+		.toHaveTextContent(new Intl.NumberFormat('ar', { style: 'unit', unit: 'second' }).format(42));
 });

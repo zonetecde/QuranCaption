@@ -29,7 +29,6 @@
 		owner: Project | null;
 		source: typeof globalState.uiState.feedbackSource;
 	} = $props();
-	let checked = $state(false);
 	let title = $state<HTMLInputElement>();
 	let picker = $state<HTMLInputElement>();
 	const fields = $derived(
@@ -62,7 +61,6 @@
 	}
 	/** @returns {Promise<void>} Démarre un nouvel envoi sans toucher aux autres brouillons. */
 	async function startAnother() {
-		checked = false;
 		Object.assign(draft, createDraft());
 		await tick();
 		title?.focus();
@@ -72,7 +70,7 @@
 		event.preventDefault();
 		if (draft.busy || draft.sent) return;
 		const form = event.currentTarget as HTMLFormElement;
-		checked = true;
+		draft.checked = true;
 		draft.field = '';
 		if (
 			invalid ||
@@ -123,7 +121,7 @@
 					class="stars"
 					role="group"
 					aria-label={$t.rating()}
-					data-invalid={checked && (!draft.rating || draft.field === 'rating')}
+					data-invalid={draft.checked && (!draft.rating || draft.field === 'rating')}
 				>
 					{#each [1, 2, 3, 4, 5] as n}<button
 							type="button"
@@ -136,12 +134,12 @@
 							}}>★</button
 						>{/each}
 				</div>
-				{#if checked && (!draft.rating || draft.field === 'rating')}<small role="alert"
+				{#if draft.checked && (!draft.rating || draft.field === 'rating')}<small role="alert"
 						>{$t.required()}</small
 					>{/if}
 			{:else}<p>ⓘ {type === 'idea' ? $t.ideaHelp() : $t.bugHelp()}</p>{/if}
 			{#each fields as key}
-				{@const missing = checked && (!draft.values[key]?.trim() || draft.field === key)}
+				{@const missing = draft.checked && (!draft.values[key]?.trim() || draft.field === key)}
 				<label class:half={key === 'observed' || key === 'expected'}
 					>{key === 'title' && type === 'idea' ? $t.ideaTitle() : $t[key]()}
 					{#if key === 'title'}<input
@@ -210,10 +208,10 @@
 					placeholder="name@example.com"
 					required
 					maxlength="254"
-					aria-invalid={checked && invalid}
+					aria-invalid={draft.checked && invalid}
 					oninput={() => (draft.field = '')}
 					bind:value={draft.values.email}
-				/>{#if checked && invalid}<small role="alert">{$t.invalid()}</small>{/if}</label
+				/>{#if draft.checked && invalid}<small role="alert">{$t.invalid()}</small>{/if}</label
 			>
 			{#if draft.error}<small role="alert"
 					>{$t[draft.error]()}

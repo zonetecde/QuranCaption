@@ -20,12 +20,13 @@ export function validEmail(email = '') {
 	return email.trim().length <= 254 && emailPattern.test(email.trim());
 }
 
-/** @returns {Draft} Brouillon privé de cette ouverture des paramètres. */
+/** @returns {Draft} Brouillon en mémoire, sans écriture sur disque. */
 export function createDraft() {
 	return {
 		id: crypto.randomUUID(),
 		values: {} as Record<string, string>,
 		rating: 0,
+		checked: false,
 		files: [] as File[],
 		busy: false,
 		sent: false,

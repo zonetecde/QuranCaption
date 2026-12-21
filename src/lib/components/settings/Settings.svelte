@@ -1,3 +1,10 @@
+<script module lang="ts">
+	import type { Draft } from '$lib/services/app/feedback';
+
+	// L'accueil utilise l'état d'interface. Un projet fermé peut libérer ses pièces jointes.
+	const sessionDrafts = new WeakMap<object, { bug: Draft; idea: Draft }>();
+</script>
+
 <script lang="ts">
 	import { tick, onDestroy, untrack } from 'svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
@@ -31,7 +38,14 @@
 	const owner = $derived(globalState.currentProject);
 	const drafts = $derived.by(() => {
 		const project = owner;
-		let forms = $state({ bug: createDraft(), idea: createDraft(), review: createDraft() });
+		const key = project ?? ui;
+		const saved = sessionDrafts.get(key);
+		let forms = $state({
+			bug: saved?.bug ?? createDraft(),
+			idea: saved?.idea ?? createDraft(),
+			review: createDraft()
+		});
+		sessionDrafts.set(key, { bug: forms.bug, idea: forms.idea });
 		return { project, forms };
 	});
 	const source = untrack(() => ui.feedbackSource);

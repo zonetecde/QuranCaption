@@ -2,10 +2,7 @@ import {
 	translationCatalog,
 	editionText
 } from '$lib/services/translations/translationCatalog.svelte';
-import {
-	alignTranslationNotes,
-	syncTranslationNotes
-} from '$lib/services/translations/translationNotes';
+import { alignTranslationNotes } from '$lib/services/translations/translationNotes';
 import type { EditionNotes } from '$lib/services/translations/footnotes';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { isTimedSubtitle, SpeechClip } from '../timeline/clips/SpeechClip.svelte';
@@ -61,21 +58,54 @@ function initialVerse(edition: Edition, text: string, full: boolean) {
 
 export class ProjectTranslation extends SerializableBase {
 	#source?: ProjectTranslation;
-	#chapters = new WeakMap<typeof fetchSurah, Map<string, Map<number, string>>>();
+	#chapters = new WeakMap<
+		typeof fetchSurah,
+		Map<string, Map<number, Awaited<ReturnType<typeof fetchSurah>>[number]>>
+	>();
 
+	verseNotes = $state<Record<string, EditionNotes>>({});
+	dismissedNotes = $state<Record<string, Record<number, string[]>>>({});
+
+	/** @param {object|undefined} link Lien supprimé volontairement. @returns {void} Mémorise le choix pour cette occurrence seulement. */
+	dismissNote(link?: { edition: string; source: number; original: string }) {
+		if (!link) return;
+		this.dismissedNotes[link.edition] ??= {};
+		const bySource = this.dismissedNotes[link.edition];
+		bySource[link.source] = [...(bySource[link.source] ?? []), link.original];
+	}
 	/**
 	 * @param {Project} project Projet propriétaire.
 	 * @param {ReadonlyMap<object,ReadonlyMap<PropertyKey,unknown>>} changes Écritures de la commande.
 	 * @returns {void} Suit le résultat final du découpage, propagation comprise.
 	 */
 	alignNotes(project: Project, changes: ReadonlyMap<object, ReadonlyMap<PropertyKey, unknown>>) {
-		if (!this.addedTranslationEditions.some((e) => e.includeNotes)) return;
+		const history = getProjectSession(project).history;
+		const notes = history.identity(this.verseNotes);
+		const replaced = [...changes.keys()].some((target) => history.identity(target) === notes);
+		if (!replaced && !Object.keys(this.verseNotes).length) return;
+		const track = project.content.timeline.getRecitationTrack();
 		for (const [target, fields] of changes) {
 			if (
+				replaced ||
+				history.identity(target) === history.identity(track.clips) ||
+				(target === track && fields.has('clips')) ||
 				(target instanceof VerseTranslation &&
-					(fields.has('text') || fields.has('manuallyEdited') || fields.has('status'))) ||
+					(fields.has('manuallyEdited') ||
+						fields.has('status') ||
+						(fields.has('text') &&
+							String(fields.get('text'))
+								.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)
+								?.join() !== target.text.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)?.join()))) ||
 				(target instanceof SubtitleClip &&
-					(fields.has('startTime') || fields.has('endTime') || fields.has('translations')))
+					[
+						'startTime',
+						'endTime',
+						'translations',
+						'startWordIndex',
+						'endWordIndex',
+						'verse',
+						'surah'
+					].some((k) => fields.has(k)))
 			) {
 				alignTranslationNotes(project, changes);
 				return;
@@ -124,6 +154,7 @@ export class ProjectTranslation extends SerializableBase {
 	 * @param edition L'édition de traduction à utiliser
 	 * @param {typeof fetchSurah} provider Adaptateur de téléchargement.
 	 * @param {RequestOptions} options Progression et validité de la demande.
+	 * @param {EditionNotes} [notes] Annotations du verset à intégrer dans la même commande.
 	 * @returns La traduction ou 'No translation found' si non trouvée
 	 */
 	async downloadVerseTranslation(
@@ -131,7 +162,8 @@ export class ProjectTranslation extends SerializableBase {
 		surah: number,
 		verse: number,
 		provider = fetchSurah,
-		options: RequestOptions = {}
+		options: RequestOptions = {},
+		notes?: EditionNotes
 	): Promise<string> {
 		checkRequest(options);
 		if (edition.personal === 'blank' || edition.personal === 'project')
@@ -148,10 +180,12 @@ export class ProjectTranslation extends SerializableBase {
 		let chapter = cache.get(key);
 		if (!chapter) {
 			const verses = await request(provider, { edition, surah }, options);
-			chapter = new Map(verses.map(({ verse, text }) => [verse, text]));
+			chapter = new Map(verses.map((row) => [row.verse, row]));
 			if (chapter.size) cache.set(key, chapter);
 		}
-		return chapter?.get(verse) || this.TEXT_NO_TRANSLATION_AVAILABLE;
+		const row = chapter.get(verse);
+		if (notes && row?.notes?.length) notes[surah + ':' + verse] = row.notes;
+		return row?.text || this.TEXT_NO_TRANSLATION_AVAILABLE;
 	}
 
 	/**
@@ -160,20 +194,22 @@ export class ProjectTranslation extends SerializableBase {
 	 * @param {Edition} edition Édition à télécharger.
 	 * @param {typeof fetchSurah} provider Source des versets.
 	 * @param {RequestOptions} options Progression et annulation de la tâche.
+	 * @param {EditionNotes} [notes] Notes demandées pour le projet.
 	 * @returns {Promise<Record<string, string>>} Textes indexés par verset ou type prédéfini.
 	 */
 	async getAllProjectSubtitlesTranslationsForProject(
 		project: Project,
 		edition: Edition,
 		provider = fetchSurah,
-		options: RequestOptions = {}
+		options: RequestOptions = {},
+		notes?: EditionNotes
 	): Promise<Record<string, string>> {
 		if (provider === fetchSurah && edition.provider) {
 			const source = await editionText(edition);
 			// Les nouvelles sélections doivent créditer la révision effectivement téléchargée.
 			const current = translationCatalog.getEdition(edition.key);
 			if (current && current.version === source.version && edition.version !== source.version)
-				Object.assign(edition, current);
+				Object.assign(edition, current, { includeNotes: edition.includeNotes });
 			checkRequest(options);
 		}
 		const translations: { [key: string]: string } = {};
@@ -223,7 +259,8 @@ export class ProjectTranslation extends SerializableBase {
 				surah,
 				verse,
 				provider,
-				task
+				task,
+				notes
 			);
 			checkRequest(task);
 			onProgress?.(Math.round((++completed * 100) / versesInProject.size));
@@ -281,7 +318,10 @@ export class ProjectTranslation extends SerializableBase {
 			for (const { edition, styles } of prepared) {
 				if (styles) project.content.videoStyle.styles.push(styles);
 				this.applyEdition(project, edition, texts[edition.name]);
-				if (notes) syncTranslationNotes(project, edition.name, notes[edition.name] ?? {});
+				if (edition.includeNotes)
+					this.verseNotes[edition.name] =
+						notes?.[edition.name] ?? this.verseNotes[edition.name] ?? {};
+				else delete this.verseNotes[edition.name];
 			}
 			return prepared.map(({ edition }) => edition);
 		});
@@ -440,9 +480,9 @@ export class ProjectTranslation extends SerializableBase {
 	getLanguageKey(language: string): string {
 		return `language-${language
 			.normalize('NFKD')
-			.replace(/\p{M}/gu, '')
+			.replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
 			.toLowerCase()
-			.replace(/[^\p{L}\p{N}]+/gu, '-')
+			.replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
 			.replace(/^-|-$/g, '')}`;
 	}
 
@@ -517,7 +557,10 @@ export class ProjectTranslation extends SerializableBase {
 	): Promise<Edition | null> {
 		if (project.content.projectTranslation !== this || project.kind !== 'speech') return null;
 		const { timeline } = project.content;
-		const existing = this.addedTranslationEditions.find((entry) => entry.language === language);
+		const key = this.getLanguageKey(language);
+		if (!/\p{L}/u.test(language) || language in Object.prototype) return null;
+		const existing = this.addedTranslationEditions.find((entry) => entry.name === key);
+		quranEdition = { ...quranEdition, includeNotes: false };
 		if (existing && (!reset || timeline.translations[existing.name]?.locked)) return existing;
 		if (timeline.getSubtitleTrack().locked) return null;
 		const { history } = getProjectSession(project);
@@ -525,12 +568,11 @@ export class ProjectTranslation extends SerializableBase {
 		if (quranEdition.provider) {
 			const source = await editionText(quranEdition);
 			const current = translationCatalog.getEdition(quranEdition.key);
-			if (current?.version === source.version)
-				quranEdition = { ...current, includeNotes: quranEdition.includeNotes };
+			if (current?.version === source.version) quranEdition = { ...current, includeNotes: false };
 			checkRequest(options);
 			if (!valid()) return null;
 		}
-		const name = existing?.name ?? this.getLanguageKey(language);
+		const name = key;
 		const edition =
 			existing ??
 			new Edition(
@@ -573,13 +615,25 @@ export class ProjectTranslation extends SerializableBase {
 			? []
 			: await project.content.videoStyle.prepareSpeechStylesForEdition(edition);
 		checkRequest(options);
-		if (!valid() || timeline.getSubtitleTrack().locked || timeline.translations[name]?.locked)
+		if (
+			!valid() ||
+			timeline.getSubtitleTrack().locked ||
+			timeline.translations[name]?.locked ||
+			this.addedTranslationEditions.find((e) => e.name === name) !== existing
+		)
 			return null;
 		/** @returns {void} Publication synchrone des ressources préparées. */
 		const commit = () => {
 			this.versesTranslations[name] = { ...this.versesTranslations[name], ...downloaded };
-			for (const subtitle of clips)
-				subtitle.translations[name] = this.createTranslationForText(subtitle.parts, edition);
+			for (const subtitle of clips) {
+				const previous = subtitle.translations[name];
+				const next = this.createTranslationForText(subtitle.parts, edition);
+				if (previous instanceof SpeechTranslation) {
+					for (const [id, part] of Object.entries(previous.parts))
+						if (part.type !== 'quran' || part.selection?.isBruteForce) next.parts[id] = part;
+				}
+				subtitle.translations[name] = next;
+			}
 			if (!existing) this.addedTranslationEditions.push({ ...edition });
 			else existing.quranEdition = { ...quranEdition };
 			project.content.videoStyle.styles.push(...styles);
@@ -604,15 +658,14 @@ export class ProjectTranslation extends SerializableBase {
 		project: Project,
 		editions: Edition[],
 		texts: Record<string, Record<string, string>>,
-		signal: AbortSignal,
-		notes?: Record<string, EditionNotes>
+		signal: AbortSignal
 	) {
 		const valid = projectTask(project);
 		const commit: (() => void)[] = [];
 		const names = new Set<string>();
 		for (const e of editions) {
-			if (!valid() || signal.aborted || names.has(e.language)) return [];
-			names.add(e.language);
+			if (!valid() || signal.aborted || names.has(this.getLanguageKey(e.language))) return [];
+			names.add(this.getLanguageKey(e.language));
 			const added = await this.addLanguage(
 				project,
 				e.language,
@@ -627,6 +680,7 @@ export class ProjectTranslation extends SerializableBase {
 			!valid() ||
 			signal.aborted ||
 			commit.length !== editions.length ||
+			this.addedTranslationEditions.some((e) => names.has(e.name)) ||
 			project.content.timeline.getSubtitleTrack().locked ||
 			editions.some(
 				(e) => project.content.timeline.translations[this.getLanguageKey(e.language)]?.locked
@@ -635,9 +689,6 @@ export class ProjectTranslation extends SerializableBase {
 			return [];
 		getProjectSession(project).history.track('add translation languages', () => {
 			for (const apply of commit) apply();
-			if (notes)
-				for (const e of editions)
-					syncTranslationNotes(project, this.getLanguageKey(e.language), notes[e.name] ?? {});
 		});
 		return editions;
 	}
@@ -686,7 +737,13 @@ export class ProjectTranslation extends SerializableBase {
 				const key = surah + ':' + verse;
 				if (this.versesTranslations[edition.name]?.[key]) continue;
 				checkRequest(options);
-				const text = await this.downloadVerseTranslation(source, surah, verse, fetchSurah, options);
+				const text = await this.downloadVerseTranslation(
+					{ ...source, includeNotes: false },
+					surah,
+					verse,
+					fetchSurah,
+					options
+				);
 				checkRequest(options);
 				if (
 					!this.addedTranslationEditions.includes(edition) ||
@@ -807,14 +864,24 @@ export class ProjectTranslation extends SerializableBase {
 		}
 		// Une actualisation du catalogue ne doit jamais muter l’édition du projet avant validation.
 		const selection = { ...edition };
+		const notes: EditionNotes = {};
 		const translations = await this.getAllProjectSubtitlesTranslationsForProject(
 			project,
 			selection,
 			fetchSurah,
-			{ isCurrent }
+			{ isCurrent },
+			notes
 		);
 		if (isCurrent())
-			await this.addEditions(project, [selection], { [selection.name]: translations }, true);
+			await this.addEditions(
+				project,
+				[selection],
+				{ [selection.name]: translations },
+				true,
+				false,
+				undefined,
+				{ [selection.name]: notes }
+			);
 	}
 
 	/**
@@ -831,7 +898,8 @@ export class ProjectTranslation extends SerializableBase {
 		)
 			return;
 		getProjectSession(project).history.track('remove translation', () => {
-			syncTranslationNotes(project, edition.name, {});
+			delete this.verseNotes[edition.name];
+			delete this.dismissedNotes[edition.name];
 			delete timeline.translations[edition.name];
 			project.content.overlayLayerOrder = project.content.overlayLayerOrder.filter(
 				(id) => id !== edition.name
@@ -892,11 +960,19 @@ export class ProjectTranslation extends SerializableBase {
 		if (this.addedTranslationEditions.length > 0) {
 			for (const translationEdition of this.addedTranslationEditions) {
 				const source = this.#source ?? this;
+				if (translationEdition.includeNotes) this.verseNotes[translationEdition.name] ??= {};
 				const stored = source.versesTranslations[translationEdition.name]?.[surah + ':' + verse];
 				const translation =
 					stored && stored !== this.TEXT_NO_TRANSLATION_AVAILABLE
 						? stored
-						: await source.downloadVerseTranslation(translationEdition, surah, verse);
+						: await source.downloadVerseTranslation(
+								translationEdition,
+								surah,
+								verse,
+								fetchSurah,
+								{},
+								this.verseNotes[translationEdition.name]
+							);
 
 				if (!this.versesTranslations[translationEdition.name]) {
 					this.versesTranslations[translationEdition.name] = {};
@@ -923,6 +999,11 @@ export class ProjectTranslation extends SerializableBase {
 	applyDownloadedVerses(project: Project): void {
 		const target = project.content.projectTranslation;
 		for (const edition of this.addedTranslationEditions) {
+			const notes = this.verseNotes[edition.name];
+			if (notes) {
+				target.verseNotes[edition.name] ??= {};
+				Object.assign(target.verseNotes[edition.name], notes);
+			}
 			const texts = this.versesTranslations[edition.name];
 			if (texts) {
 				target.versesTranslations[edition.name] ??= {};

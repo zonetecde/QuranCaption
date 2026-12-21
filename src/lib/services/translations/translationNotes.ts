@@ -1,89 +1,28 @@
-import { durationBetweenMs } from '$lib/core/time';
+import { moveClipTo } from '$lib/editor/timeline/timelineClipSlices';
 import { readText, saveText } from '$lib/classes/styles/styleDocument';
 import type { Project } from '$lib/classes/project/Project';
 import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+
 import { CustomTextTrack } from '$lib/classes/timeline/tracks/CustomTextTrack.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { getVerseWordCount } from '$lib/core/quran';
-import type { EditionNotes } from './footnotes';
 
-/**
- * Regroupe les notes d'une édition par sous-titre dans la commande d'ajout.
- * Une note déjà modifiée ou verrouillée reste sous le contrôle de l'utilisateur.
- * @param {Project} project Projet cible.
- * @param {string} edition Identifiant de piste.
- * @param {EditionNotes} notes Notes à placer par verset.
- * @returns {void}
- */
-export function syncTranslationNotes(project: Project, edition: string, notes: EditionNotes) {
-	const { timeline } = project.content;
-	const tracks = timeline.tracks.filter(
-		(track): track is CustomTextTrack => track instanceof CustomTextTrack
-	);
-	const pending = new Map<number, string>();
-	if (Object.keys(notes).length) {
-		for (const source of timeline.getSubtitleTrack().clips) {
-			const lines: string[] = [];
-			/** Sans alignement bilingue, répartit les appels au prorata des mots récités.
-			 * @param {number} s Sourate. @param {number} v Verset. @param {number} [start] Premier mot.
-			 * @param {number} [end] Dernier mot. @returns {void} */
-			function collect(s: number, v: number, start = 0, end = Infinity) {
-				const count = getVerseWordCount(s, v);
-				for (const note of notes[s + ':' + v] ?? []) {
-					const index = Math.min(count - 1, Math.floor(count * note.position));
-					if (index >= start && index <= end) lines.push(note.text);
-				}
-			}
-			if (source instanceof SubtitleClip) {
-				if (source.isFullVerse) collect(source.surah, source.verse);
-				else collect(source.surah, source.verse, source.startWordIndex, source.endWordIndex);
-			} else if (source instanceof SpeechClip) {
-				for (const part of source.parts)
-					if (part.type === 'quran') {
-						const r = part.reference;
-						collect(r.surah, r.verse, (r.startWord ?? 1) - 1, (r.endWord ?? Infinity) - 1);
-					}
-			}
-			if (!lines.length) continue;
-			pending.set(source.id, lines.join('\n'));
-		}
-	}
-
-	const removed = new Set<string>();
-	for (const track of tracks) {
-		for (const clip of [...track.clips]) {
-			if (!(clip instanceof CustomTextClip) || clip.translationNote?.edition !== edition) continue;
-			const source = clip.translationNote.source;
-			const text = pending.get(source);
-			pending.delete(source);
-			if (track.locked || clip.getText() !== clip.translationNote.original) continue;
-			if (text && clip.category) {
-				clip.category.getStyle('text')!.value = text;
-				clip.translationNote = { edition, source, original: text };
-				continue;
-			}
-			if (clip.category) removed.add(clip.category.id);
-			track.clips.splice(track.clips.indexOf(clip), 1);
-		}
-	}
-	if (removed.size)
-		project.content.overlayLayerOrder = project.content.overlayLayerOrder.filter(
-			(id) => !removed.has(id)
-		);
-	if (!pending.size) {
-		for (const track of tracks)
-			if (track.footnoteEdition === edition && !track.locked && !track.clips.length)
-				timeline.tracks.splice(timeline.tracks.indexOf(track), 1);
-		return;
-	}
+/** @param {Project} project Projet de récitation. @param {CustomTextTrack[]} tracks Pistes disponibles.
+ * @param {string} edition Édition cible. @param {Map<SubtitleClip,string[]>} pending Nouvelles notes par fragment.
+ * @returns {void} */
+function createNotes(
+	project: Project,
+	tracks: CustomTextTrack[],
+	edition: string,
+	pending: Map<SubtitleClip, string[]>
+) {
+	if (!pending.size) return;
 	const dimensions = project.content.videoStyle
 		.getStylesOfTarget('global')
 		.findStyle('video-dimension')?.value as { height: number };
 	const height = dimensions?.height || 1080;
-	for (const source of timeline.getSubtitleTrack().clips) {
-		const original = pending.get(source.id);
-		if (!original) continue;
+	for (const [source, lines] of pending) {
+		const original = lines.join('\n');
 		const { startTime, endTime } = source;
 		const track = noteTrack(project, tracks, edition, startTime, endTime);
 		const level = tracks.filter((t) =>
@@ -114,31 +53,47 @@ export function syncTranslationNotes(project: Project, edition: string, notes: E
 /** @param {Project} project Projet cible. @param {CustomTextTrack[]} tracks Pistes disponibles.
  * @param {string} edition Traduction propriétaire.
  * @param {number} startTime Début. @param {number} endTime Fin.
+ * @param {CustomTextTrack} [preferred] Visibilité et verrou à conserver.
  * @returns {CustomTextTrack} Piste libre sur la plage de la note. */
 function noteTrack(
 	project: Project,
 	tracks: CustomTextTrack[],
 	edition: string,
 	startTime: number,
-	endTime: number
+	endTime: number,
+	preferred = tracks.find((t) => t.footnoteEdition === edition)
 ) {
 	const { timeline } = project.content;
 	const free = tracks.find(
 		(t) =>
 			t.footnoteEdition === edition &&
-			!t.locked &&
-			!t.hidden &&
+			t.locked === (preferred?.locked ?? false) &&
+			t.hidden === (preferred?.hidden ?? false) &&
 			!t.clips.some((c) => c.startTime < endTime && startTime < c.endTime)
 	);
 	const track = free ?? new CustomTextTrack();
 	if (!free) {
 		track.footnoteEdition = edition;
+		track.hidden = preferred?.hidden ?? false;
+		track.locked = preferred?.locked ?? false;
 		timeline.addTrack(track);
 		tracks.push(track);
 	}
 	return track;
 }
 
+const lineBreak = /\n(?=[⁰¹²³⁴⁵⁶⁷⁸⁹]+ )/;
+
+/** @param {SubtitleClip[]} fragments Occurrence du verset. @param {number} position Position relative de la note.
+ * @returns {SubtitleClip|undefined} Fragment estimé en l'absence de découpage explicite. */
+function estimatedOwner(fragments: SubtitleClip[], position: number) {
+	const first = fragments[0];
+	const count = getVerseWordCount(first.surah, first.verse);
+	const index = Math.min(count - 1, Math.floor(count * position));
+	return fragments.find(
+		(c) => c.isFullVerse || (c.startWordIndex <= index && c.endWordIndex >= index)
+	);
+}
 type Changes = ReadonlyMap<object, ReadonlyMap<PropertyKey, unknown>>;
 
 /**
@@ -175,83 +130,178 @@ export function alignTranslationNotes(project: Project, changes: Changes) {
 	const tracks = timeline.tracks.filter(
 		(track): track is CustomTextTrack => track instanceof CustomTextTrack
 	);
-	const linked = tracks.flatMap((track) =>
-		track.locked
-			? []
-			: track.clips.flatMap((clip) =>
-					clip instanceof CustomTextClip && clip.translationNote
-						? [{ track, clip, link: clip.translationNote }]
-						: []
-				)
-	);
-	if (!linked.length) return;
+
+	const { verseNotes, dismissedNotes } = project.content.projectTranslation;
 	const groups = new Map<number, SubtitleClip[]>();
 	let group: SubtitleClip[] = [];
 	for (const clip of timeline.getRecitationTrack().clips) {
-		if (!(clip instanceof SubtitleClip)) continue;
+		if (!(clip instanceof SubtitleClip)) {
+			group = [];
+			continue;
+		}
 		const previous = group.at(-1);
 		if (
 			previous &&
 			(previous.getVerseKey() !== clip.getVerseKey() ||
-				clip.startWordIndex <= previous.startWordIndex)
+				clip.startWordIndex <= previous.endWordIndex)
 		)
 			group = [];
 		group.push(clip);
 		groups.set(clip.id, group);
 	}
-	for (const { track, clip, link } of linked) {
-		const fragments = groups.get(link.source);
-		if (!fragments || !clip.category || timeline.translations[link.edition]?.locked) continue;
-		const current = fragments.find((c) => c.id === link.source)!;
-		const relevant = fragments.some(
-			(c) => changes.has(c.translations[link.edition]) || changes.has(c)
+	const removed = new Set<string>();
+	const occurrences = new Set(groups.values());
+	const previousClips = changes.get(timeline.getRecitationTrack())?.get('clips');
+	const previous = new Map<number, SubtitleClip>();
+	for (const fields of changes.values())
+		for (const old of fields.values()) if (old instanceof SubtitleClip) previous.set(old.id, old);
+	if (Array.isArray(previousClips))
+		for (const old of previousClips) if (old instanceof SubtitleClip) previous.set(old.id, old);
+	/** @param {number} source Identifiant avant découpage. @returns {SubtitleClip|undefined} Remplacement au même endroit du même verset. */
+	function replacement(source: number) {
+		const old = previous.get(source);
+		return (
+			old &&
+			timeline
+				.getRecitationTrack()
+				.clips.find(
+					(c): c is SubtitleClip =>
+						c instanceof SubtitleClip &&
+						c.getVerseKey() === old.getVerseKey() &&
+						c.startTime < old.endTime &&
+						c.endTime > old.startTime &&
+						!previous.has(c.id)
+				)
 		);
-		if (!relevant) continue;
+	}
+	const linked = tracks.flatMap((track) =>
+		track.clips.flatMap((clip) =>
+			clip instanceof CustomTextClip && clip.translationNote
+				? [{ track, clip, link: clip.translationNote }]
+				: []
+		)
+	);
+	const handled = new Map<SubtitleClip[], Map<string, Set<string>>>();
+	for (const { track, clip, link } of linked) {
+		const source = groups.has(link.source) ? link.source : replacement(link.source)?.id;
+		const fragments = source === undefined ? undefined : groups.get(source);
+		const available = fragments && verseNotes[link.edition]?.[fragments[0].getVerseKey()];
+		if (
+			!fragments ||
+			!available?.length ||
+			!link.original.split(lineBreak).every((line) => available.some((note) => note.text === line))
+		) {
+			if (clip.getText() !== link.original) {
+				clip.translationNote = undefined;
+				continue;
+			}
+			track.clips.splice(track.clips.indexOf(clip), 1);
+			removed.add('custom:' + clip.id);
+			delete project.content.layerFlags['custom:' + clip.id];
+			continue;
+		}
+		const current = fragments.find((c) => c.id === source)!;
+		const byEdition = handled.get(fragments) ?? new Map<string, Set<string>>();
+		handled.set(fragments, byEdition);
+		const seen = byEdition.get(link.edition) ?? new Set<string>();
+		byEdition.set(link.edition, seen);
 		const targets = new Map<SubtitleClip, string[]>();
-		for (const line of link.original.split(/\n(?=[⁰¹²³⁴⁵⁶⁷⁸⁹]+ )/)) {
+		for (const line of link.original.split(lineBreak)) {
+			seen.add(line);
 			const marker = line.match(/^[⁰¹²³⁴⁵⁶⁷⁸⁹]+/)?.[0];
-			const target = (marker && owner(fragments, link.edition, marker, changes)) || current;
+			const position = available.find((note) => note.text === line)!.position;
+			const fields = changes.get(current);
+			const recut =
+				source !== link.source || fields?.has('startWordIndex') || fields?.has('endWordIndex');
+			const target =
+				(marker && owner(fragments, link.edition, marker, changes)) ||
+				(recut && estimatedOwner(fragments, position)) ||
+				current;
 			const lines = targets.get(target) ?? [];
 			lines.push(line);
 			targets.set(target, lines);
 		}
-		const split = targets.size > 1;
-		// Une note réécrite à la main ne doit pas être reconstruite à partir du fournisseur.
-		if (split && clip.getText() !== link.original) continue;
-		let first = true;
-		for (const [target, lines] of targets) {
+		if (!clip.category) continue;
+		if (targets.size > 1 && clip.getText() !== link.original) {
+			targets.clear();
+			targets.set(current, [link.original]);
+		}
+		// Copier avant le premier déplacement pour ne pas décaler deux fois les courbes.
+		const parts = [...targets];
+		const [first] = parts;
+		for (const [target, lines] of parts.reverse()) {
 			const { startTime, endTime } = target;
-			if (!split && target === current && startTime === clip.startTime && endTime === clip.endTime)
+			const original = lines.join('\n');
+			if (
+				link.source === target.id &&
+				original === link.original &&
+				startTime === clip.startTime &&
+				endTime === clip.endTime
+			)
 				continue;
 			let moved = clip;
-			if (first) {
+			if (target === first[0]) {
 				track.clips.splice(track.clips.indexOf(clip), 1);
-				const destination = noteTrack(
-					project,
-					[track, ...tracks.filter((t) => t !== track)],
-					link.edition,
-					startTime,
-					endTime
-				);
-				if (!tracks.includes(destination)) tracks.push(destination);
-				clip.startTime = startTime;
-				clip.endTime = endTime;
-				clip.duration = durationBetweenMs(startTime, endTime);
+				const destination = noteTrack(project, tracks, link.edition, startTime, endTime, track);
+				moveClipTo(clip, startTime, endTime);
 				destination.clips.push(clip);
 				destination.clips.sort((a, b) => a.startTime - b.startTime);
-				first = false;
 			} else {
-				const destination = noteTrack(project, tracks, link.edition, startTime, endTime);
+				const destination = noteTrack(project, tracks, link.edition, startTime, endTime, track);
 				moved = destination.addCustomClip(
 					readText(saveText(clip.category), true),
-					startTime,
-					endTime
+					clip.startTime,
+					clip.endTime
 				);
+				moved.inheritedStyles = clip.inheritedStyles.map((s) => s.clone());
 				moved.adjustments = { ...clip.adjustments };
+				const flags = project.content.layerFlags['custom:' + clip.id];
+				if (flags) project.content.layerFlags['custom:' + moved.id] = { ...flags };
+				moveClipTo(moved, startTime, endTime);
+				destination.clips.sort((a, b) => a.startTime - b.startTime);
 			}
-			const original = lines.join('\n');
-			if (split) moved.category!.getStyle('text')!.value = original;
+			if (parts.length > 1) moved.category!.getStyle('text')!.value = original;
 			moved.translationNote = { edition: link.edition, source: target.id, original };
 		}
 	}
+	for (const [edition, notes] of Object.entries(verseNotes)) {
+		const pending = new Map<SubtitleClip, string[]>();
+		const ignored = dismissedNotes[edition];
+		if (ignored)
+			for (const source of Object.keys(ignored))
+				if (!groups.has(+source)) {
+					const next = replacement(+source);
+					if (next) ignored[next.id] = [...(ignored[next.id] ?? []), ...ignored[+source]];
+					delete ignored[+source];
+				}
+		for (const fragments of occurrences) {
+			const first = fragments[0];
+			const entries = notes[first.getVerseKey()];
+			if (!entries) continue;
+			for (const { text, position } of entries) {
+				if (
+					handled.get(fragments)?.get(edition)?.has(text) ||
+					fragments.some((c) =>
+						ignored?.[c.id]?.some((value) => value.split(lineBreak).includes(text))
+					)
+				)
+					continue;
+				const target = estimatedOwner(fragments, position);
+				if (!target) continue;
+				const lines = pending.get(target) ?? [];
+				lines.push(text);
+				pending.set(target, lines);
+			}
+		}
+		createNotes(project, tracks, edition, pending);
+	}
+	for (const track of tracks)
+		if (track.footnoteEdition && !verseNotes[track.footnoteEdition] && !track.clips.length) {
+			timeline.tracks.splice(timeline.tracks.indexOf(track), 1);
+			removed.add('track:' + track.id);
+		}
+	if (removed.size)
+		project.content.overlayLayerOrder = project.content.overlayLayerOrder.filter(
+			(id) => !removed.has(id)
+		);
 }

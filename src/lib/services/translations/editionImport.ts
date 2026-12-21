@@ -61,16 +61,29 @@ export function languageOrder(
 	locale: string,
 	codes: Record<string, string>
 ) {
-	const base = new Intl.Locale(system || 'und');
-	const systemName = new Intl.DisplayNames(['en'], { type: 'language' }).of(base.language);
-	const device =
-		names.find((n) => codes[n]?.toLowerCase() === base.baseName.toLowerCase()) ??
-		names.find(
-			(n) => codes[n]?.toLowerCase() === base.language + '-' + base.maximize().script?.toLowerCase()
-		) ??
-		names.find((n) => n === systemName || codes[n]?.split('-')[0] === base.language);
+	/** @param {string} value Locale système ou d'interface. @returns {Intl.Locale|undefined} Locale BCP 47 valide. */
+	function parseLocale(value: string) {
+		try {
+			return new Intl.Locale(value.trim().split(/[.@]/)[0].replaceAll('_', '-'));
+		} catch {
+			return undefined;
+		}
+	}
+	names = [...new Set(names)];
+	locale = parseLocale(locale)?.baseName ?? 'en';
+	const base = parseLocale(system) ?? new Intl.Locale('und');
+	const systemName =
+		base.language && new Intl.DisplayNames(['en'], { type: 'language' }).of(base.language);
+	const device = !base.language
+		? undefined
+		: (names.find((n) => codes[n]?.toLowerCase() === base.baseName.toLowerCase()) ??
+			names.find(
+				(n) =>
+					codes[n]?.toLowerCase() === base.language + '-' + base.maximize().script?.toLowerCase()
+			) ??
+			names.find((n) => n === systemName || codes[n]?.split('-')[0] === base.language));
 	const labels = new Intl.DisplayNames([locale], { type: 'language' });
-	const display: Record<string, string> = {};
+	const display: Record<string, string> = Object.create(null);
 	for (const n of names) {
 		display[n] = n;
 		try {

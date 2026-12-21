@@ -466,7 +466,11 @@ function overwrite(edit: Edit, destinations: readonly TimelinePlacement[]): bool
 		if (!ranges || edit.replacements.has(id)) continue;
 		const endTime = entry.effectiveEnd;
 		if (!ranges.some((range) => overlaps(range, { startTime: entry.startTime, endTime }))) continue;
-		if (protectedClip(edit, entry)) return false;
+		if (
+			protectedClip(edit, entry) ||
+			(entry.clip instanceof CustomTextClip && entry.clip.translationNote)
+		)
+			return false;
 		// Une note entraînée par son sous-titre ne doit pas écraser un texte indépendant.
 		if (
 			destinations.some(
@@ -670,7 +674,13 @@ export function planTimelineMove(
 	const edit = timelineEdit(project);
 	const anchor = edit.originals.get(clipId);
 	if (!anchor) return null;
-	const entries = selectedClips(edit, [clipId, ...ids], 'move');
+	// Les notes protégées suivent le parent à la clôture de la commande.
+	const entries = selectedClips(edit, [clipId, ...ids], 'move').filter(
+		(entry) =>
+			entry === anchor ||
+			!(entry.clip instanceof CustomTextClip && entry.clip.translationNote) ||
+			canEditClips(project, [entry])
+	);
 	if (!canEditClips(project, entries)) return null;
 	const destination = target ? resolveTarget(edit, target, anchor.track) : anchor.track;
 	if (!destination || destination.type !== anchor.track.type) return null;
@@ -704,6 +714,18 @@ export function planTimelineMove(
 			return null;
 		if (track === entry.track && delta === 0) continue;
 		const placement = position(entry, track, delta);
+		if (
+			entry !== anchor &&
+			entry.clip instanceof CustomTextClip &&
+			entry.clip.translationNote &&
+			track.clips.some(
+				(c) =>
+					c.startTime < placement.endTime &&
+					c.endTime > placement.startTime &&
+					!entries.some((e) => e.clip === c)
+			)
+		)
+			continue;
 		if (placement.endTime <= placement.startTime && entry.clip instanceof AssetClip)
 			placement.endTime = normalizeTimeMs(entry.effectiveEnd + delta);
 		moving.push(placement);
@@ -1013,6 +1035,16 @@ function commitPlan(
 		return [{ item, delta, styles: item.styles ?? captureStyles(project, item.clip.id) }];
 	});
 	history.track(label, () => {
+		for (const track of editedTracks)
+			if (track.footnoteEdition)
+				for (const clip of track.clips)
+					if (
+						removed.has(clip.id) &&
+						clip instanceof CustomTextClip &&
+						clip.translationNote &&
+						!removed.has(clip.translationNote.source)
+					)
+						project.content.projectTranslation.dismissNote(clip.translationNote);
 		if (
 			touchesSubtitles &&
 			(subtitleTrack instanceof SubtitleTrack || subtitleTrack instanceof SpeechTrack)
@@ -1637,7 +1669,10 @@ export function unbindTimelineFootnotes(project: Project, id: number, edition?: 
 	if (!notes.length) return false;
 	getProjectSession(project).history.track('unbind translation footnotes', () => {
 		for (const { clip } of notes)
-			if (clip instanceof CustomTextClip) clip.translationNote = undefined;
+			if (clip instanceof CustomTextClip) {
+				project.content.projectTranslation.dismissNote(clip.translationNote);
+				clip.translationNote = undefined;
+			}
 	});
 	return true;
 }

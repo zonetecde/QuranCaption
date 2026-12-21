@@ -14,12 +14,14 @@
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let {
+		speech = false,
 		editions,
 		refs,
 		values,
 		languages,
 		include = $bindable({})
 	}: {
+		speech?: boolean;
 		editions: Edition[];
 		refs: string[];
 		values?: Verses;
@@ -128,7 +130,7 @@
 						e.language
 					] ?? e.language} · {e.provider ?? $l.mine()}
 				</div>
-				{#if data?.notes}<label class="note-option"
+				{#if !speech && data?.notes}<label class="note-option"
 						><input type="checkbox" bind:checked={include[e.key]} />{$l.includeNotes()}</label
 					>{/if}
 				{#if !values && !data}
@@ -159,9 +161,11 @@
 				{#if line || values}
 					{#if editions.length > 1}<b dir="auto">{e.author}</b>{/if}
 					<p dir="auto">
-						{line ? annotatedVerse(line, !!include[e.key]).text : (values?.[ref] ?? $l.manual())}
+						{line
+							? annotatedVerse(line, !speech && !!include[e.key]).text
+							: (values?.[ref] ?? $l.manual())}
 					</p>
-					{#if line?.footnotes && include[e.key]}{#each annotatedVerse(line, true).notes as note}<small
+					{#if !speech && line?.footnotes && include[e.key]}{#each annotatedVerse(line, true).notes as note}<small
 								dir="auto">{note.text}</small
 							>{/each}{/if}
 				{/if}

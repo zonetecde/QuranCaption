@@ -12,11 +12,16 @@ import { checkRequest, type RequestOptions } from './request';
 export async function fetchSurah(
 	{ edition, surah }: { edition: Edition; surah: number },
 	options: RequestOptions
-): Promise<Array<{ verse: number; text: string }>> {
+): Promise<
+	Array<{ verse: number; text: string; notes?: ReturnType<typeof annotatedVerse>['notes'] }>
+> {
 	if (!edition.provider && edition.personal !== 'local') return [];
 	const source = await editionText(edition);
 	checkRequest(options);
 	return source.verses
 		.filter((row) => row.sura === surah)
-		.map((row) => ({ verse: row.aya, text: annotatedVerse(row, !!edition.includeNotes).text }));
+		.map((row) => {
+			const { text, notes } = annotatedVerse(row, !!edition.includeNotes);
+			return notes.length ? { verse: row.aya, text, notes } : { verse: row.aya, text };
+		});
 }

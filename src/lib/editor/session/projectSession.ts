@@ -26,12 +26,17 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 			detail: project.detail,
 			content: project.content
 		});
+		let aligningNotes = false;
 		session.history.guardInstance = (target) => {
 			if (!('clips' in target) || !('locked' in target)) return;
 			return (field) =>
 				!('isLocked' in target && typeof target.isLocked === 'function'
 					? target.isLocked()
 					: target.locked) ||
+				(aligningNotes &&
+					field === 'clips' &&
+					'footnoteEdition' in target &&
+					!!target.footnoteEdition) ||
 				field === 'locked' ||
 				field === 'hidden' ||
 				field === 'collapsed' ||
@@ -54,8 +59,15 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 		const { history } = session;
 		history.beforeCommit = (changes) => {
 			syncTextTrackStyles(project, changes, history);
-			if (project.kind === 'recitation')
-				project.content.projectTranslation?.alignNotes?.(project, changes);
+			if (project.kind === 'recitation') {
+				// Seule la conséquence d'une commande déjà autorisée sur le parent traverse le verrou.
+				aligningNotes = true;
+				try {
+					project.content.projectTranslation?.alignNotes?.(project, changes);
+				} finally {
+					aligningNotes = false;
+				}
+			}
 		};
 		owners.set(session.history, project);
 		project.detail = session.document.detail;

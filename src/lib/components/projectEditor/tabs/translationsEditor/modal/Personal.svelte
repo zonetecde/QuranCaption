@@ -25,6 +25,8 @@
 	import Glyph from './Glyph.svelte';
 	import toast from 'svelte-5-french-toast';
 	let {
+		blocked,
+		languageKey,
 		json,
 		refs,
 		busy,
@@ -35,6 +37,8 @@
 		installed,
 		add
 	}: {
+		blocked: (language: string) => boolean;
+		languageKey: (name: string) => string;
 		json: boolean;
 		refs: string[];
 		busy: boolean;
@@ -45,7 +49,9 @@
 		installed: (e: Edition) => void;
 		add: (e: Edition[], v: Verses) => Promise<void>;
 	} = $props();
-	let language = $state(untrack(() => initial ?? '')),
+	let custom = $state(''),
+		direction = $state<'ltr' | 'rtl'>('ltr'),
+		choice = $state(untrack(() => initial ?? '')),
 		title = $state(''),
 		full = $state(false),
 		agree = $state(false),
@@ -53,6 +59,20 @@
 		values = $state<Verses>(),
 		error = $state(''),
 		loading = $state(false);
+	const typed = $derived(custom.trim().normalize('NFC').replace(/\s+/g, ' '));
+	const known = $derived(
+		choice ||
+			order.ordered.find((n) =>
+				[n, order.display[n], codes[n]].some((v) => v && languageKey(v) === languageKey(typed))
+			)
+	);
+	const language = $derived(known || typed);
+	const validName = $derived(
+		/\p{L}/u.test(language) &&
+			!(language in Object.prototype) &&
+			!/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(language)
+	);
+	const duplicate = $derived(!full && blocked(language));
 	const corpus = allRefs();
 	const targets = $derived(full ? corpus : refs);
 	const report = $derived(coverage(targets, values ?? {}));
@@ -60,7 +80,8 @@
 	const ready = $derived(
 		!loading &&
 			!busy &&
-			!!language.trim() &&
+			validName &&
+			!duplicate &&
 			(!json ||
 				(!!values &&
 					(full
@@ -81,7 +102,7 @@
 			key,
 			label,
 			language,
-			items[0]?.direction ?? 'ltr',
+			items[0]?.direction ?? direction,
 			'',
 			'',
 			label,
@@ -225,11 +246,24 @@
 		{:else}<h2>{$l.write()}</h2>
 			<p>{$l.hint()}</p>{/if}
 		<label
-			>{$l.language()}{#if order.ordered.length}<select bind:value={language}
-					>{#each order.ordered as lang}<option value={lang}>{order.display[lang]}</option
-						>{/each}</select
-				>{:else}<input bind:value={language} />{/if}</label
+			>{$l.language()}<select bind:value={choice}>
+				{#each order.ordered as lang}<option disabled={!full && blocked(lang)} value={lang}
+						>{order.display[lang]}{!full && blocked(lang) ? ' · ' + $l.languageUsed() : ''}</option
+					>{/each}
+				<option value="">{$l.otherLanguage()}</option></select
+			></label
 		>
+		{#if !choice}
+			<label>{$l.otherLanguage()}<input bind:value={custom} dir="auto" maxlength="80" /></label>
+			{#if !known}<label
+					>{$l.direction()}<select bind:value={direction}
+						><option value="ltr">LTR</option><option value="rtl">RTL</option></select
+					></label
+				>{/if}
+		{/if}
+		{#if duplicate}<div class="notice" role="status">
+				{$l.languageUsed()}
+			</div>{:else if language && !validName}<div class="notice">{$l.invalid()}</div>{/if}
 		<label
 			>{$l.name()}
 			{full ? '' : '· ' + $l.optional()}<input

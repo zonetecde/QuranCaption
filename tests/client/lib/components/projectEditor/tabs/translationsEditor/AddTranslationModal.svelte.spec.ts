@@ -1,3 +1,5 @@
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { quranPart } from '$lib/core/speechParts';
 import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 import { page } from '@vitest/browser/context';
 import TranslationsEditor from '$lib/components/projectEditor/tabs/translationsEditor/TranslationsEditor.svelte';
@@ -360,5 +362,88 @@ test('keeps form data after failure and omits the hidden link on retry', async (
 		});
 	} finally {
 		post.mockRestore();
+	}
+});
+
+test('keeps provider notes out of Speech and explains unavailable languages on mobile', async () => {
+	await page.viewport(390, 844);
+	loadLocale('en');
+	setLocale('en');
+	initializeClassRegistry();
+	const project = new Project(
+		new ProjectDetail('Speech', '', undefined, undefined, null, null, 'speech'),
+		await ProjectContent.getDefaultProjectContent('speech')
+	);
+	globalState.currentProject = project;
+	const q = quranPart({ surah: 1, verse: 4, startWord: null, endWord: null });
+	project.content.timeline.getSubtitleTrack().clips.push(new SpeechClip(0, 2000, [q]));
+	const edition = new Edition('qc-arabic', 'qc-arabic', 'Author', 'Arabic', 'rtl', '', '', '', '1');
+	edition.provider = 'Quran Caption';
+	edition.includeNotes = true;
+	const { localLibrary } = await import('$lib/services/translations/translationCatalog.svelte');
+	await localLibrary();
+	translationCatalog.availableTranslations = {
+		Arabic: {
+			...translationCatalog.getTranslationMetadata('Arabic'),
+			translations: [edition, { ...edition, key: 'qc-other', name: 'qc-other', author: 'Other' }]
+		}
+	};
+	const lang = vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US@posix');
+	try {
+		const close = vi.fn();
+		const { container } = render(AddTranslationModal, { close });
+		container.style.height = '100dvh';
+		const root = container.querySelector<HTMLElement>('.edition-page')!;
+		await expect.poll(() => root.classList.contains('mobile')).toBe(true);
+		const picks = root.querySelectorAll<HTMLButtonElement>('.pick');
+		picks[0].click();
+		const other = Array.from(picks).find((p) => p.textContent?.includes('Other'))!;
+		await expect.poll(() => other.disabled).toBe(true);
+		expect(other.textContent).toContain('Only one track');
+		expect(root.querySelector<HTMLButtonElement>('.install')?.disabled).toBe(false);
+		root.querySelector<HTMLButtonElement>('.eye')!.click();
+		await expect
+			.poll(() => root.querySelector('.verse p')?.textContent)
+			.toContain('Maître du Jour');
+		expect(root.querySelector('.note-option')).toBeNull();
+		root.querySelector<HTMLButtonElement>('header button')!.click();
+		await expect.poll(() => root.querySelector('.catalog')?.hasAttribute('hidden')).toBe(false);
+		root.querySelector<HTMLButtonElement>('footer .primary')!.click();
+		await expect.poll(() => close.mock.calls.length).toBe(1);
+		expect(
+			project.content.projectTranslation.versesTranslations['language-arabic']['1:4']
+		).toContain('Maître du Jour');
+		expect(project.content.timeline.tracks.some((t) => t.footnoteEdition)).toBe(false);
+		root.querySelector<HTMLButtonElement>('.tools button')!.click();
+		await expect
+			.poll(() => root.querySelector('option[value="Arabic"]')?.hasAttribute('disabled'))
+			.toBe(true);
+		const select = root.querySelector<HTMLSelectElement>('.personal select')!;
+		select.value = '';
+		select.dispatchEvent(new Event('change'));
+		await expect.poll(() => root.querySelector('input[maxlength="80"]')).toBeTruthy();
+		const field = root.querySelector<HTMLInputElement>('input[maxlength="80"]')!;
+		field.value = 'ARABIC';
+		field.dispatchEvent(new Event('input'));
+		await expect.poll(() => root.querySelector('.notice')?.textContent).toContain('Only one track');
+		field.value = 'New language';
+		field.dispatchEvent(new Event('input'));
+		await expect.poll(() => root.querySelector('option[value="rtl"]')).toBeTruthy();
+		const direction = root.querySelector<HTMLOptionElement>('option[value="rtl"]')!
+			.parentElement as HTMLSelectElement;
+		direction.value = 'rtl';
+		direction.dispatchEvent(new Event('change'));
+		await expect
+			.poll(() => root.querySelector<HTMLButtonElement>('footer .primary')?.disabled)
+			.toBe(false);
+		root.querySelector<HTMLButtonElement>('footer .primary')!.click();
+		await expect
+			.poll(() => project.content.projectTranslation.addedTranslationEditions.at(-1)?.language)
+			.toBe('New language');
+		expect(project.content.projectTranslation.addedTranslationEditions.at(-1)?.direction).toBe(
+			'rtl'
+		);
+	} finally {
+		lang.mockRestore();
 	}
 });

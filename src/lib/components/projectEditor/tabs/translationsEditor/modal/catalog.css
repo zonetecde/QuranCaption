@@ -250,6 +250,16 @@
 		border-radius: 4px;
 		color: var(--text-secondary);
 	}
+	& .entry:has(.language-used) {
+		height: auto;
+		min-height: 59px;
+		padding-block: 6px;
+	}
+	& .pick .language-used {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-align: start;
+	}
 	& .entry {
 		display: flex;
 		align-items: center;

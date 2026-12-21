@@ -106,21 +106,30 @@ it('adds speech languages together without replacing free text or citations', as
 		p,
 		[blank, imported],
 		{ a: {}, b: { '1:4': 'Translation' } },
-		new AbortController().signal,
-		{ b: { '1:4': [{ text: '¹ Note', position: 0.5 }] } }
+		new AbortController().signal
 	);
+	expect(p.content.timeline.tracks.some((t) => t.footnoteEdition)).toBe(false);
 	expect(
-		(
-			p.content.timeline.tracks.find((t) => t.footnoteEdition === 'language-french')!
-				.clips[0] as CustomTextClip
-		).getText()
-	).toBe('¹ Note');
+		await tr.addLanguages(
+			p,
+			[{ ...imported, language: ' FRÉNCH ' }],
+			{},
+			new AbortController().signal
+		)
+	).toEqual([]);
 	expect(added).toHaveLength(2);
 	expect(clip.translations['language-english'].quranPart(q.id).selection).toMatchObject({
 		isBruteForce: true,
 		manualText: ''
 	});
 	expect(clip.text).toContain('Intro');
+	const translation = clip.translations['language-french'];
+	translation.textPart(clip.parts[0].id).text = '[1] Intro¹';
+	translation.textPart(clip.parts[1].id).text = '[2] Quote²';
+	await tr.resetTranslation(p, tr.addedTranslationEditions.find((e) => e.language === 'French')!);
+	expect(clip.translations['language-french'].textPart(clip.parts[0].id).text).toBe('[1] Intro¹');
+	expect(clip.translations['language-french'].textPart(clip.parts[1].id).text).toBe('[2] Quote²');
+	await getProjectSession(p).history.undo();
 	const reopened = decodeProject(encodeProject(p));
 	expect(
 		reopened.content.projectTranslation.addedTranslationEditions[0].quranEdition?.personal
@@ -285,7 +294,8 @@ it('moves a footnote with its source until explicitly detached, including after 
 	const track = timeline.tracks.find((t) => t.footnoteEdition === 'b')!;
 	const note = track.clips[0] as CustomTextClip;
 	track.locked = true;
-	expect(planTimelineMove(p, source.id, [], 1500)).toBeNull();
+	expect(planTimelineMove(p, source.id, [], 1500)).not.toBeNull();
+	expect(planTimelineMove(p, note.id, [], 1500)).toBeNull();
 	expect(unbindTimelineFootnotes(p, note.id)).toBe(false);
 	track.locked = false;
 	expect(await applyTimelineEdit(p, planTimelineMove(p, source.id, [], 1500))).toBe(true);

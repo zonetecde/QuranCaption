@@ -82,7 +82,7 @@ it('reopens all 6236 references after a cold start, preserving other editions an
 	expect(refs).toHaveLength(6236);
 	const values = parseEdition(template(refs).replaceAll('""', '"test"'));
 	const id = 'local-' + crypto.randomUUID();
-	const e = new Edition(id, id, 'Test', 'English', 'ltr', '', '', '', '');
+	const e = new Edition(id, id, 'Test', 'Langue privée', 'rtl', '', '', '', '');
 	e.personal = 'local';
 	const catalog = await import('$lib/services/translations/translationCatalog.svelte');
 	await catalog.installPersonal(e, values);
@@ -103,7 +103,7 @@ it('reopens all 6236 references after a cold start, preserving other editions an
 	const reopened = await import('$lib/services/translations/translationCatalog.svelte');
 	await reopened.localLibrary();
 	const local = reopened.translationCatalog.getEdition(id)!;
-	expect(local.author).toBe('Test');
+	expect(local).toMatchObject({ author: 'Test', language: 'Langue privée', direction: 'rtl' });
 	expect((await reopened.editionText(local)).verses.at(-1)).toMatchObject({
 		sura: 114,
 		aya: 6,

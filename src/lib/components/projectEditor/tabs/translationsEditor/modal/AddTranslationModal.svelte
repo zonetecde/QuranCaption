@@ -68,10 +68,19 @@
 	function installed(e: Edition) {
 		return e.personal === 'local' || !!library.installed[e.key]?.item;
 	}
-	/** @param {Edition} e Édition. @returns {boolean} Déjà présente. */
+	/** @param {string} language Langue cible. @param {string} [except] Sélection courante. @returns {boolean} Doublon Speech. */
+	function blocked(language: string, except?: string) {
+		return (
+			speech &&
+			[...translations.addedTranslationEditions, ...selected.filter((e) => e.key !== except)].some(
+				(a) => translations.getLanguageKey(a.language) === translations.getLanguageKey(language)
+			)
+		);
+	}
+	/** @param {Edition} e Édition proposée. @returns {boolean} Présence dans le projet. */
 	function used(e: Edition) {
 		return translations.addedTranslationEditions.some((a) =>
-			speech ? a.language === e.language : a.name === e.name
+			speech ? a.quranEdition?.key === e.key : a.name === e.name
 		);
 	}
 	/** @param {string} code Code ISO. @returns {string} Nom natif. */
@@ -136,10 +145,10 @@
 	const needs = $derived(selected.some((e) => !installed(e)));
 	/** @param {Edition} e Édition. @returns {void} Sélection indépendante des filtres. */
 	function toggle(e: Edition) {
-		if (busy || (speech && used(e))) return;
+		if (busy || blocked(e.language, e.key)) return;
 		selected = selected.some((a) => a.name === e.name)
 			? selected.filter((a) => a.name !== e.name)
-			: [...selected.filter((a) => !speech || a.language !== e.language), e];
+			: [...selected, e];
 		focus = selected.some((a) => a.name === e.name) ? e.name : '';
 	}
 	/** @returns {void} Dépile la vue active. */
@@ -189,7 +198,7 @@
 					const resource = await editionText(e);
 					if (signal.aborted || !currentTask()) return;
 					Object.assign(e, translationCatalog.getEdition(e.key) ?? e);
-					e.includeNotes = !!include[e.key];
+					e.includeNotes = !speech && !!include[e.key];
 					const relevant = new Set(refs);
 					for (const row of resource.verses) {
 						const ref = row.sura + ':' + row.aya;
@@ -214,7 +223,7 @@
 				return;
 			}
 			const added = speech
-				? await translations.addLanguages(project, editions, texts, signal, notes)
+				? await translations.addLanguages(project, editions, texts, signal)
 				: await translations.addEditions(project, editions, texts, true, false, signal, notes);
 			if (!added.length) throw Error();
 			for (const e of added)
@@ -285,6 +294,7 @@
 		alt=""
 	/>{/snippet}
 {#snippet preview()}{#if previews.length}<Preview
+			{speech}
 			editions={previews}
 			{refs}
 			languages={order.display}
@@ -374,7 +384,7 @@
 										<button
 											class="pick"
 											aria-pressed={checked}
-											disabled={busy || (speech && used(e))}
+											disabled={busy || blocked(e.language, e.key)}
 											onclick={() => toggle(e)}
 										>
 											<span class="box"
@@ -386,7 +396,9 @@
 													{#if !g.name}· {@render flag(e.language)}{order.display[e.language]}
 													{:else if recent.includes(e.key)}
 														· <Glyph name="rotate-ccw-clock" size={11} />{$l.recent()}{/if}</small
-												></span
+												>{#if blocked(e.language, e.key)}<small class="language-used"
+														>{$l.languageUsed()}</small
+													>{/if}</span
 											></button
 										>
 										{#if used(e)}<small>{$l.added()}</small>{:else if installed(e)}<small
@@ -446,7 +458,7 @@
 			<footer>
 				{#if detail && current}<button
 						class="primary"
-						disabled={busy || (speech && used(current))}
+						disabled={busy || blocked(current.language, current.key)}
 						onclick={() => toggle(current)}
 						>{selected.some((e) => e.name === current.name) ? '✓' : '+'} {current.author}</button
 					>
@@ -479,6 +491,8 @@
 				{close}
 			/>
 		{:else}<Personal
+				{blocked}
+				languageKey={translations.getLanguageKey}
 				json={page === 'json'}
 				{refs}
 				{busy}

@@ -75,6 +75,11 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 							if (appliedVerses && !appliedVerses.has(verse)) continue;
 							source.versesTranslations[edition] ??= {};
 							source.versesTranslations[edition][verse] = text;
+							const notes = prepared.verseNotes[edition]?.[verse];
+							if (notes) {
+								source.verseNotes[edition] ??= {};
+								source.verseNotes[edition][verse] = notes;
+							}
 						}
 					}
 					commit();

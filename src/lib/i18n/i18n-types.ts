@@ -11125,6 +11125,18 @@ type RootTranslation = {
 			 */
 			slow: string;
 			/**
+			 * O​t​h​e​r​ ​l​a​n​g​u​a​g​e
+			 */
+			otherLanguage: string;
+			/**
+			 * T​e​x​t​ ​d​i​r​e​c​t​i​o​n
+			 */
+			direction: string;
+			/**
+			 * O​n​l​y​ ​o​n​e​ ​t​r​a​c​k​ ​p​e​r​ ​l​a​n​g​u​a​g​e​ ​i​n​ ​S​p​e​e​c​h​.
+			 */
+			languageUsed: string;
+			/**
 			 * I​n​c​l​u​d​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​f​o​o​t​n​o​t​e​s​ ​i​n​ ​t​h​e​ ​v​i​d​e​o
 			 */
 			includeNotes: string;
@@ -26978,6 +26990,18 @@ export type TranslationFunctions = {
 			 * Too many requests. Try again later.
 			 */
 			slow: () => LocalizedString;
+			/**
+			 * Other language
+			 */
+			otherLanguage: () => LocalizedString;
+			/**
+			 * Text direction
+			 */
+			direction: () => LocalizedString;
+			/**
+			 * Only one track per language in Speech.
+			 */
+			languageUsed: () => LocalizedString;
 			/**
 			 * Include translation footnotes in the video
 			 */

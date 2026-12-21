@@ -150,7 +150,13 @@
 						</div>
 					</div>{/snippet}
 				{#if split}{@const key = group.label ?? category.id}
-					<details bind:open={expanded[key]}>
+					<details
+						open={expanded[key]}
+						ontoggle={(event) => {
+							// Le navigateur peut livrer le changement après la fermeture du panneau.
+							if (event.currentTarget.isConnected) expanded[key] = event.currentTarget.open;
+						}}
+					>
 						<summary
 							><span class="material-icons-outlined text-accent text-[16px]!"
 								>{expanded[key] ? 'expand_more' : 'chevron_right'}</span

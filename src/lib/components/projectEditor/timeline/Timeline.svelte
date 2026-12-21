@@ -181,7 +181,9 @@
 	const maxHeader = $derived(
 		Math.max(174, Math.min(420, Math.round((tracksViewportWidth || 1200) * 0.36)))
 	);
-	const headerWidth = $derived(
+	// Réserver la poignée avant le temps zéro sans modifier la largeur mémorisée des pistes.
+	const exportGrip = $derived(exporting ? 16 : 0);
+	const trackHeaderWidth = $derived(
 		compact
 			? display.compact
 				? 55
@@ -199,6 +201,7 @@
 					)
 				)
 	);
+	const headerWidth = $derived(trackHeaderWidth + exportGrip);
 	let showWords = $derived(project.kind === 'recitation');
 	let showVerses = $state(false),
 		pinned = $state(false);
@@ -998,7 +1001,7 @@
 				if (e.button !== 0 || !e.isPrimary) return;
 				e.stopPropagation();
 				e.currentTarget.setPointerCapture(e.pointerId);
-				const start = headerWidth;
+				const start = trackHeaderWidth;
 				const previous = layout.timelineHeaderWidth;
 				sizeHeader(e, {
 					keepCursor: true,
@@ -1086,6 +1089,7 @@
 		class:invalid={draft !== null && !draft.plan}
 		class:compact
 		class:touch={display.touchControls}
+		style:--export-grip={exportGrip + 'px'}
 		style:--timeline-header={headerWidth + 'px'}
 		onwheel={desktopShortcuts ? handleMouseWheelWheeling : undefined}
 	>
@@ -1540,8 +1544,8 @@
 		position: absolute;
 		inset: 0 0 0 var(--timeline-header);
 		pointer-events: none;
-		overflow: hidden;
-		z-index: 24;
+		clip-path: inset(0 0 0 calc(-1 * var(--export-grip)));
+		z-index: 27;
 	}
 	@container tracks (width < 620px) {
 		.range-tools :global(button span) {
@@ -1596,7 +1600,7 @@
 	.header-resize {
 		position: absolute;
 		inset-block: 0;
-		left: calc(var(--timeline-header) - 8px);
+		left: calc(var(--timeline-header) - var(--export-grip) - 8px);
 		width: 8px;
 		z-index: 27;
 		cursor: col-resize !important;

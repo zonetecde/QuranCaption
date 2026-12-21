@@ -3732,7 +3732,11 @@ it('keeps the end handle under the pointer during a drag in fit mode', async () 
 	opts.videoEndTime = duration;
 	await tick();
 	await new Promise(requestAnimationFrame);
+	const start = rail.querySelector<HTMLButtonElement>('[data-edge="start"]')!;
 	const end = rail.querySelector<HTMLButtonElement>('[data-edge="end"]')!;
+	const first = start.getBoundingClientRect();
+	expect(first.right).toBeCloseTo(rail.getBoundingClientRect().left, 0);
+	expect(document.elementFromPoint(first.left + 5, first.top + 10)).toBe(start);
 	/** @returns {number} Position de la poignée dans le document. */
 	const edgeX = () => end.getBoundingClientRect().x;
 	const x = edgeX();
@@ -3767,6 +3771,20 @@ it('keeps the end handle under the pointer during a drag in fit mode', async () 
 		await drag('mouseReleased', -300);
 	}
 	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(width);
+	opts.videoStartTime = 1000;
+	opts.skipRanges = [{ startTime: 3000, endTime: 5000 }];
+	await tick();
+	const frameBox = rail.querySelector('.range-frame')!.getBoundingClientRect();
+	const skipBox = rail.querySelector('.cut:not(.outside)')!.getBoundingClientRect();
+	expect(frameBox.left).toBeGreaterThan(rail.getBoundingClientRect().left);
+	expect(frameBox.right).toBeLessThan(rail.getBoundingClientRect().right);
+	for (const handle of rail.querySelectorAll<HTMLButtonElement>('[data-edge]')) {
+		const box = handle.getBoundingClientRect();
+		const range = handle.hasAttribute('data-skip') ? skipBox : frameBox;
+		expect(box.height).toBe(rail.getBoundingClientRect().height);
+		if (handle.dataset.edge === 'start') expect(box.right).toBeCloseTo(range.left, 0);
+		else expect(box.left).toBeCloseTo(range.right, 0);
+	}
 	expect(container.querySelector('.fit')?.ariaPressed).toBe('true');
 });
 it('a 5 px drag moves a proportionally reduced divider by 5 px', async () => {

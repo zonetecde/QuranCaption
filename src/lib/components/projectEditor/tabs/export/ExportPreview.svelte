@@ -313,7 +313,7 @@
 			ProjectHistoryManager.track('trim export', () =>
 				units ? moveUnitEdge(edge, ms, step) : setEdge(edge, ms + step * 10, skip)
 			);
-		}}><span>Ⅱ</span></button
+		}}>Ⅱ</button
 	>
 {/snippet}
 
@@ -353,6 +353,13 @@
 		onpointermove={move}
 		onlostpointercapture={finish}
 	>
+		{#if !disabled}
+			<div
+				class="range-frame"
+				style:left={pct(rangeStart)}
+				style:width={pct(rangeEnd - rangeStart)}
+			></div>
+		{/if}
 		{#each skipped as r}<div
 				class="cut"
 				class:outside={r.end <= rangeStart || r.start >= rangeEnd}
@@ -409,6 +416,10 @@
 		inset-block: 0;
 		/* Les pistes reçoivent le défilement natif. Seules les poignées le capturent. */
 		pointer-events: none;
+	}
+	.range-frame {
+		position: absolute;
+		inset-block: 0;
 		border-block: 2px solid var(--accent-primary);
 	}
 	.play,
@@ -435,9 +446,6 @@
 		.play span {
 			display: none;
 		}
-		.rail button {
-			width: 26px;
-		}
 	}
 	.cut,
 	.rail button {
@@ -455,34 +463,20 @@
 		--grip: var(--accent-primary);
 		z-index: 2;
 		pointer-events: auto;
-		width: 20px;
-		border-left: 2px solid var(--grip);
+		width: var(--export-grip);
 		cursor: ew-resize;
 		touch-action: none;
 		padding: 0;
-	}
-	.rail button[data-edge='end'] {
-		transform: translateX(-100%);
-		border-left: none;
-		border-right: 2px solid var(--grip);
-	}
-	.rail button span {
-		position: absolute;
-		inset: 40% -1px 0 5px;
-		align-content: center;
-		border-radius: 4px 0 0 4px;
 		background: var(--grip);
 		color: #10243a;
 		font-size: 10px;
-	}
-	.rail button[data-edge='end'] span {
-		inset-inline: -1px 5px;
 		border-radius: 0 4px 4px 0;
+	}
+	.rail button[data-edge='start'] {
+		transform: translateX(-100%);
+		border-radius: 4px 0 0 4px;
 	}
 	.rail button[data-skip] {
 		--grip: #ffbf66;
-	}
-	.rail button[data-skip] span {
-		top: 65%;
 	}
 </style>

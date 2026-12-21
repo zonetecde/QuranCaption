@@ -391,7 +391,7 @@
 		align-items: center;
 		gap: 2px;
 		height: 100%;
-		width: var(--timeline-header);
+		width: calc(var(--timeline-header) - var(--export-grip, 0px));
 		z-index: 25;
 		background: var(--bg-secondary);
 		border-right: 1px solid var(--timeline-track-border);

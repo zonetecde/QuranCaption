@@ -216,20 +216,24 @@
 			<div class="flex flex-wrap justify-end gap-2 mt-3">
 				<button
 					type="button"
-					class="btn"
+					class="btn px-4 py-2 min-h-11 max-sm:w-full"
 					disabled={checkState === 'checking'}
 					onclick={() => VersionService.checkForUpdates(mode === 'history')}
 				>
 					{$t.checkForUpdates()}
 				</button>
 				{#if VersionService.updateError === 'restart'}
-					<button type="button" class="btn-accent" onclick={() => VersionService.retryRestart()}>
+					<button
+						type="button"
+						class="btn-accent px-4 py-2 min-h-11 max-sm:w-full"
+						onclick={() => VersionService.retryRestart()}
+					>
 						{$t.restartUpdate()}
 					</button>
 				{:else if active}
 					<button
 						type="button"
-						class="btn-accent"
+						class="btn-accent px-4 py-2 min-h-11 max-sm:w-full"
 						disabled={checkState === 'checking'}
 						onclick={() => VersionService.startUpdate(active)}
 					>

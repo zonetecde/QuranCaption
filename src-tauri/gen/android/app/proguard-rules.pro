@@ -22,3 +22,9 @@
 -keep class com.qurancaption.recitation.** { *; }
 -keep interface com.qurancaption.recitation.Qrtt { *; }
 -keep class com.sun.jna.** { *; }
+
+# JNA retains desktop window helpers that are unused on Android.
+-dontwarn java.awt.Component
+-dontwarn java.awt.GraphicsEnvironment
+-dontwarn java.awt.HeadlessException
+-dontwarn java.awt.Window

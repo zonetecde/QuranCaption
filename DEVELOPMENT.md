@@ -147,10 +147,8 @@ behavior intentionally changes.
 
 ## Builds and releases
 
-[Verify](.github/workflows/verify.yml) runs on pushes and pull requests.
-[Desktop release](.github/workflows/build.yml) is manually dispatched for Windows and macOS and
-checks the `QC-` tag against `src-tauri/tauri.conf.json`.
-[Media tools](.github/workflows/publish-windows-media-tools.yml) have their own release. Check the
-checkout ref before using [Android](.github/workflows/build-android.yml) or
-[Minbar](.github/workflows/build-mc.yml). These workflows explicitly select `mobile-qc` and
-`minbar-caption` respectively.
+[Verify](.github/workflows/verify.yml) runs on pushes and pull requests. Use
+[V4 releases](documentations/distribution/releases-v4.md) to launch a private build from the
+administration, write the changelog and authorize each distribution channel separately.
+[Media tools](.github/workflows/publish-windows-media-tools.yml) have their own release. The old
+desktop, Android and Minbar workflows remain available for historical branches.

@@ -487,3 +487,182 @@ it('keeps variant visibility and links across a manifest round-trip', async () =
 	v.editions = ['en'];
 	await expect(overlay(p, v)).rejects.toThrow('MISSING_EDITION');
 });
+
+it('keeps the visible project intact if the second field of a batch undo conflicts', async () => {
+	const { p, b, ctx, h } = await setup('recitation');
+	ctx.writeScope = 'selectedScope';
+	p.projectEditorState.export.videoCodec = 'h264';
+	h.track('batch export settings', () => {
+		p.projectEditorState.export.videoCodec = 'h265';
+		p.projectEditorState.export.fps = 50;
+	});
+	await flushEdits();
+	await ProjectService.saveAndIndex(p);
+	const local = await ProjectService.load(b);
+	expect(local.projectEditorState.export.fps).toBe(50);
+	expect(local.projectEditorState.export.videoCodec).toBe('h265');
+	local.projectEditorState.export.videoCodec = 'h264';
+	await ProjectService.saveAndIndex(local);
+	const visible = (globalState.currentProject = await ProjectService.load(b));
+	ctx.currentProjectId = b;
+	bindEdits(visible);
+	expect(previousEdit(true, true)).toBe(true);
+	await flushEdits();
+	expect(collective.report.join()).toContain('CONFLICT');
+	const persisted = await ProjectService.load(b);
+	for (const target of [persisted, visible]) {
+		expect(target.projectEditorState.export.videoCodec).toBe('h264');
+		expect(target.projectEditorState.export.fps).toBe(50);
+	}
+	visible.projectEditorState.export.videoCodec = 'h265';
+	const stamp = visible.detail.updatedAt.getTime();
+	vi.mocked(ProjectService.saveAndIndex).mockRejectedValueOnce(new Error('disk'));
+	expect(previousEdit(true, true)).toBe(true);
+	await flushEdits();
+	expect(collective.report.join()).toContain('disk');
+	expect(visible.projectEditorState.export.fps).toBe(50);
+	expect(visible.detail.updatedAt.getTime()).toBe(stamp);
+	expect(getProjectSession(visible).history.canUndo).toBe(false);
+	expect(previousEdit(true, true)).toBe(true);
+	await flushEdits();
+	expect(visible.projectEditorState.export.fps).toBe(26);
+	expect((await ProjectService.load(b)).projectEditorState.export.fps).toBe(26);
+	expect(previousEdit(false, true)).toBe(true);
+	await flushEdits();
+	expect(visible.projectEditorState.export.fps).toBe(50);
+	expect((await ProjectService.load(p.detail.id)).projectEditorState.export.fps).toBe(50);
+});
+
+it('preserves an existing French edition while adding English and undoing only English', async () => {
+	const { p, b, ctx, h } = await setup('recitation');
+	const target = await ProjectService.load(b);
+	await target.content.projectTranslation.addEditions(
+		target,
+		[edition('fr.1', 'French')],
+		{},
+		false,
+		true
+	);
+	target.content.videoStyle.getStylesOfTarget('fr.1').setStyle('font-size', 56);
+	await ProjectService.saveAndIndex(target);
+	ctx.writeScope = 'selectedScope';
+	await p.content.projectTranslation.addEditions(
+		p,
+		[edition('fr.1', 'French'), edition('en.1', 'English')],
+		{}
+	);
+	await flushEdits();
+	/** @param {Project} doc Projet. @returns {string[]} Éditions présentes. */
+	const names = (doc: Project) =>
+		doc.content.projectTranslation.addedTranslationEditions.map((e) => e.name).sort();
+	const changed = await ProjectService.load(b);
+	expect(names(changed)).toEqual(['en.1', 'fr.1']);
+	expect(changed.content.videoStyle.getStylesOfTarget('fr.1').findStyle('font-size')?.value).toBe(
+		56
+	);
+	h.undo();
+	await flushEdits();
+	expect(names(await ProjectService.load(b))).toEqual(['fr.1']);
+});
+
+it('shares a preset imported on the bound project only with the selected members', async () => {
+	const { importStylePreset } = await import('$lib/services/styles/StylePresetApplicationService');
+	const { p, b, c, ctx } = await setup('recitation');
+	const reference = await ProjectService.load(c);
+	/** @param {Project} doc Projet. @returns {unknown} Taille du texte arabe. */
+	const size = (doc: Project) =>
+		doc.content.videoStyle.getStylesOfTarget('arabic').findStyle('font-size')?.value;
+	const target = await ProjectService.load(b);
+	await target.content.projectTranslation.addEditions(
+		target,
+		[edition('fr.1', 'French')],
+		{},
+		false,
+		true
+	);
+	target.content.videoStyle.getStylesOfTarget('fr.1').setStyle('font-size', 42);
+	await ProjectService.saveAndIndex(target);
+	await reference.content.projectTranslation.addEditions(
+		reference,
+		[edition('en.1', 'English')],
+		{},
+		false,
+		true
+	);
+	reference.content.videoStyle.getStylesOfTarget('en.1').setStyle('font-size', 56);
+	const original = size(reference);
+	const next = original === 77 ? 79 : 77;
+	reference.content.videoStyle.getStylesOfTarget('arabic').setStyle('font-size', next);
+	reference.content.videoStyle
+		.getStylesOfTarget('global')
+		.setStyle('video-dimension', { width: 720, height: 1280 });
+	const track = reference.content.timeline.getCustomClipTrack()!;
+	insertText(reference, track, 0, { kind: 'basic', name: 'Test', icon: 'title' });
+	const data = reference.content.videoStyle.exportStylesData(
+		new Set([track.clips[0].id]),
+		reference.content
+	);
+	ctx.writeScope = 'selectedScope';
+	// Use the common service, without the UI-only preset ID or a live editor signal.
+	expect(await importStylePreset(p, data)).toBe(true);
+	await flushEdits();
+	expect(size(p)).toBe(next);
+	expect(size(await ProjectService.load(c))).toBe(original);
+	const changed = await ProjectService.load(b);
+	expect(size(changed)).toBe(next);
+	expect(
+		changed.content.videoStyle.getStylesOfTarget('global').findStyle('video-dimension')?.value
+	).toEqual({ width: 720, height: 1280 });
+	const origin = changed.content.timeline.getCustomClipTrack()?.clips[0]?.presetOrigin;
+	expect(origin).toBeTruthy();
+	expect(changed.content.videoStyle.getStylesOfTarget('fr.1').findStyle('font-size')?.value).toBe(
+		56
+	);
+	getProjectSession(p).history.undo();
+	await flushEdits();
+	const restored = await ProjectService.load(b);
+	expect(size(restored)).toBe(original);
+	expect(
+		restored.content.videoStyle.getStylesOfTarget('global').findStyle('video-dimension')?.value
+	).toEqual({ width: 1920, height: 1080 });
+	expect(restored.content.timeline.getCustomClipTrack()?.clips).toHaveLength(0);
+	getProjectSession(p).history.redo();
+	await flushEdits();
+	expect(
+		(await ProjectService.load(b)).content.timeline.getCustomClipTrack()?.clips[0]?.presetOrigin
+	).toBe(origin);
+	expect(restored.content.videoStyle.getStylesOfTarget('fr.1').findStyle('font-size')?.value).toBe(
+		42
+	);
+});
+
+it('updates the variant source timestamp in the library after a batch rename', async () => {
+	const { editRow } = await import('$lib/services/batch/editRow');
+	const { batch, b } = await setup('recitation');
+	const item = batch.projects.find((row) => row.projectId === b)!;
+	const source = await ProjectService.load(b);
+	const stamp = Date.UTC(2025, 0, 1);
+	source.detail.updatedAt = new Date(stamp);
+	await ProjectService.saveAndIndex(source);
+	const previous = globalState.userProjectsDetails;
+	try {
+		globalState.userProjectsDetails = [source.detail.clone()];
+		// Keep the real saveAndIndex and replace only persistence for this test.
+		vi.mocked(ProjectService.saveAndIndex).mockRestore();
+		vi.spyOn(ProjectService, 'save').mockResolvedValue(undefined);
+		await editRow(batch, item, 'renameRows', {
+			value: 'New name',
+			edition: '',
+			visible: true,
+			status: 0,
+			settings: globalState.settings!,
+			personalId: '',
+			language: ''
+		});
+		const indexed = globalState.userProjectsDetails.find((d) => d.id === b)!;
+		expect(indexed.name).toBe('New name');
+		expect(indexed.updatedAt.getTime()).toBeGreaterThan(stamp);
+	} finally {
+		globalState.userProjectsDetails = previous;
+	}
+});

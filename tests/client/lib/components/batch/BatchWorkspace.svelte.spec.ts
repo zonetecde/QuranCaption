@@ -193,6 +193,9 @@ function createProject(
 	};
 }
 
+import { open } from '@tauri-apps/plugin-dialog';
+import ModalManager from '$lib/components/modals/ModalManager';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { tick } from 'svelte';
 import { batchView } from '$lib/components/batch/batchView.svelte';
 /** @param {Element} root Composant affiché. @param {string} group Famille. @param {string} action Commande. @returns {Promise<void>} Configuration ouverte. */
@@ -314,6 +317,83 @@ describe('BatchWorkspace media import', () => {
 		await tick();
 		expect(container.querySelector<HTMLButtonElement>('.run')?.disabled).toBe(true);
 		expect(translationMocks.synchronizeVisibility).not.toHaveBeenCalled();
+	});
+	test('asks before sharing one segmentation file across projects and respects cancellation', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const batch = new Batch(
+			'Batch',
+			[1, 2].map((id) => createProject(id, 'completed', { kind: 'file', value: id + '.mp3' })),
+			95
+		);
+		batch.selectedProjectIds = [1, 2];
+		serviceMocks.load.mockResolvedValue(batch);
+		globalState.currentBatchId = 95;
+		globalState.settings = new Settings();
+		const confirm = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(false);
+		try {
+			vi.mocked(open).mockResolvedValueOnce('timing.json');
+			const { container } = render(BatchWorkspace);
+			await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(2));
+			await launch(container, 'subtitlesGroup', 'importSeg');
+			await vi.waitFor(() =>
+				expect(confirm).toHaveBeenCalledWith(
+					expect.stringMatching(/same segmentation JSON.*Project 1.*Project 2/s)
+				)
+			);
+			expect(projectServiceMocks.load).not.toHaveBeenCalled();
+		} finally {
+			confirm.mockRestore();
+		}
+	});
+	test('invalidates a completed variant on a destination change even with an unchanged timestamp', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const item = createProject(1, 'completed', { kind: 'file', value: '1.mp3' });
+		const batch = new Batch('Batch', [item], 95);
+		batch.selectedProjectIds = [1];
+		const detail = new ProjectDetail('Project 1', '');
+		detail.id = 1;
+		const previous = globalState.userProjectsDetails;
+		globalState.userProjectsDetails = [detail];
+		try {
+			batch.variants = [
+				{
+					id: 1,
+					name: 'FR',
+					folder: 'out',
+					pattern: '{name} - {variant}',
+					editions: null,
+					presetId: null,
+					fps: 0,
+					matching: { mode: 'matchAuto', choices: {} },
+					outputs: {
+						1: {
+							...createDefaultBatchExportState(),
+							status: 'completed',
+							sourceStamp: detail.updatedAt.getTime(),
+							destinationKey: JSON.stringify(['out', 'Project 1 - FR']),
+							outputPath: 'out/Project 1 - FR (2).mp4'
+						}
+					}
+				}
+			];
+			serviceMocks.load.mockResolvedValue(batch);
+			globalState.currentBatchId = 95;
+			globalState.settings = new Settings();
+			const { container } = render(BatchWorkspace);
+			await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(1));
+			container.querySelectorAll<HTMLButtonElement>('nav button[aria-pressed]')[1].click();
+			await tick();
+			expect(container.querySelector('.scene .row span')?.textContent).toContain('✓');
+			const input = container.querySelector<HTMLInputElement>('.options input')!;
+			input.value = 'EN';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+			expect(container.querySelector('.scene .row span')?.textContent).toContain('Export again');
+		} finally {
+			globalState.userProjectsDetails = previous;
+		}
 	});
 	test('keeps variant drafts across tabs and changes the explicit scope without writing projects', async () => {
 		loadLocale('en');

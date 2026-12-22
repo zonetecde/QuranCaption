@@ -97,6 +97,8 @@ export default {
 	timingRows: 'Utiliser les timings du catalogue',
 	imageRows: 'Exporter les images',
 	dataRows: 'Exporter les données des projets',
+	confirmSharedSeg:
+		'Appliquer le même fichier JSON de segmentation à tous ces projets ? Vérifiez que leurs minutages correspondent.',
 	importSeg: 'Associer une segmentation JSON',
 	moveUp: 'Monter dans le batch',
 	copyRows: 'Copier',

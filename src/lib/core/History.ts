@@ -453,6 +453,29 @@ export class History {
 		});
 	}
 
+	/**
+	 * Rejoue une commande externe sans ajouter une seconde entrée aux piles locales.
+	 * @param {() => void} mutate Modifications synchrones.
+	 * @returns {() => void} Restauration en cas d’échec de sauvegarde sans saisie intermédiaire.
+	 */
+	replayExternal(mutate: () => void): () => void {
+		if (this.inTransaction) throw Error('CONFLICT');
+		const changes: Changes = new Map();
+		this.frames.push({ label: 'external', changes });
+		try {
+			mutate();
+		} catch (error) {
+			this.swap(changes);
+			throw error;
+		} finally {
+			this.frames.pop();
+		}
+		const current = this.checkpoint();
+		return () => {
+			if (current()) this.swap(changes);
+		};
+	}
+
 	/** Annule la transaction la plus interne. @returns {void} */
 	cancel(): void {
 		const frame = this.frames.pop();

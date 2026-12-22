@@ -51,7 +51,16 @@ export async function setBatchBackground(
 	if (!current() || !asset.exists || asset.hasDurationLoadError()) return false;
 	const { content } = project;
 	const videoTrack = content.timeline.getMediaTrack(TrackType.Video);
-	if (videoTrack.locked || videoTrack.clips.some((clip) => clip.linkId != null)) return false;
+	if (
+		videoTrack.locked ||
+		videoTrack.clips.some(
+			(clip) =>
+				clip.linkId != null ||
+				(clip instanceof AssetClip &&
+					content.getAssetById(clip.assetId)?.metadata.batchPrimaryMedia)
+		)
+	)
+		return false;
 	const endTime =
 		type === AssetType.Image
 			? 0
@@ -85,7 +94,7 @@ export class BatchStyleService {
 	 */
 	constructor(options: BatchStyleServiceOptions = {}) {
 		this.loadProject = options.loadProject ?? ProjectService.load.bind(ProjectService);
-		this.saveProject = options.saveProject ?? ProjectService.save.bind(ProjectService);
+		this.saveProject = options.saveProject ?? ProjectService.saveAndIndex.bind(ProjectService);
 		this.saveBatch = options.saveBatch ?? BatchService.save.bind(BatchService);
 		this.applyPreset =
 			options.applyPreset ??

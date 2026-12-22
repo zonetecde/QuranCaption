@@ -102,6 +102,7 @@ export type BatchExportStatus = 'not_started' | 'queued' | 'processing' | 'compl
 
 export interface BatchExportState {
 	sourceStamp?: number;
+	destinationKey?: string;
 	stale?: boolean;
 	status: BatchExportStatus;
 	progress: number;

@@ -473,6 +473,18 @@
 			if (key === 'importEdition' || key === 'importSeg') {
 				const file = await open({ filters: [{ name: 'JSON', extensions: ['json'] }] });
 				if (typeof file !== 'string') return;
+				if (
+					key === 'importSeg' &&
+					items.length > 1 &&
+					!(await ModalManager.confirmModal(
+						m('confirmSharedSeg') +
+							' (' +
+							items.length +
+							')\n' +
+							items.map((p) => p.projectName).join('\n')
+					))
+				)
+					return;
 				json = await withSelectedFile(file, readTextFile);
 			}
 			const options = {
@@ -700,7 +712,8 @@
 			for (const id of targets) {
 				try {
 					const project = await ProjectService.load(id);
-					if (await setBatchBackground(project, filePath, type)) await ProjectService.save(project);
+					if (await setBatchBackground(project, filePath, type))
+						await ProjectService.saveAndIndex(project);
 					else failed++;
 				} catch {
 					failed++;

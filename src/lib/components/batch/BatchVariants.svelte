@@ -54,17 +54,32 @@
 		include = $state(false);
 	let variant = $derived(variants[index]),
 		enabled = $derived(variants.filter((v) => v.enabled !== false));
-	/** @param {BatchVariant} v Variante. @param {number} id Identifiant du projet.
-	 * @returns {boolean} Sortie dont la source ou la configuration a changé. */
-	function stale(v: BatchVariant, id: number): boolean {
-		const output = v.outputs[id];
+	/**
+	 * Identifie la destination demandée avant ajout éventuel d'un suffixe anti-collision.
+	 * @param {BatchVariant} v Variante. @param {BatchProjectItem} item Projet.
+	 * @returns {string} Dossier et nom calculé.
+	 */
+	function destination(v: BatchVariant, item: BatchProjectItem): string {
+		const folder = isAndroid
+			? globalState.settings?.persistentUiState.androidExportFolder
+			: v.folder;
+		return JSON.stringify([folder, variantName(item, v)]);
+	}
+	/** @param {BatchVariant} v Variante. @param {BatchProjectItem} item Projet.
+	 * @param {number} [stamp] Date du document chargé lors du précontrôle.
+	 * @returns {boolean} Sortie dont la source ou la destination a changé. */
+	function stale(v: BatchVariant, item: BatchProjectItem, stamp?: number): boolean {
+		const output = v.outputs[item.projectId];
 		return (
 			output?.status === 'completed' &&
 			(!!output.stale ||
-				(!!output.sourceStamp &&
-					globalState.userProjectsDetails.some(
-						(p) => p.id === id && p.updatedAt.getTime() > output.sourceStamp!
-					)))
+				!output.sourceStamp ||
+				output.destinationKey !== destination(v, item) ||
+				output.sourceStamp !==
+					(stamp ??
+						globalState.userProjectsDetails
+							.find((p) => p.id === item.projectId)
+							?.updatedAt.getTime()))
 		);
 	}
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -179,11 +194,17 @@
 			const mobileFolder = isAndroid ? await ExportService.getExportFolder() : null;
 			const paths = new Set<string>();
 			const planner = new BatchExportService();
-			const jobs: { item: BatchProjectItem; v: BatchVariant; path: string; stamp: number }[] = [];
+			const jobs: {
+				item: BatchProjectItem;
+				v: BatchVariant;
+				path: string;
+				stamp: number;
+				destinationKey: string;
+			}[] = [];
 			for (const item of [...items])
 				for (const v of enabled) {
 					if (stop) return;
-					if (mode === 'stale' && !stale(v, item.projectId)) continue;
+					if (mode === 'stale' && v.outputs[item.projectId]?.status !== 'completed') continue;
 					if (mode === 'failed' && v.outputs[item.projectId]?.status !== 'failed') continue;
 					try {
 						const [entry] = await inspectBatchExportEligibility([item]);
@@ -211,9 +232,8 @@
 						);
 						const previous = v.outputs[item.projectId];
 						if (
-							mode === 'all' &&
 							previous?.status === 'completed' &&
-							!stale(v, item.projectId) &&
+							!stale(v, item, p.detail.updatedAt.getTime()) &&
 							previous.outputPath &&
 							(isAndroid && previous.outputPath.startsWith('content://')
 								? await invoke<string>('android_export_name', { uri: previous.outputPath }).catch(
@@ -231,7 +251,13 @@
 							paths
 						);
 						if (path !== original) report.push(m('conflicting') + ' · ' + original + ' → ' + path);
-						jobs.push({ item, v, path, stamp: p.detail.updatedAt.getTime() });
+						jobs.push({
+							item,
+							v,
+							path,
+							destinationKey: destination(v, item),
+							stamp: p.detail.updatedAt.getTime()
+						});
 					} catch (e) {
 						report.push(item.projectName + ' · ' + v.name + ' · ' + String(e));
 					}
@@ -252,11 +278,12 @@
 				))
 			)
 				return;
-			for (const [i, { item, v, path, stamp }] of jobs.entries()) {
+			for (const [i, { item, v, path, stamp, destinationKey }] of jobs.entries()) {
 				if (stop) return;
 				v.outputs[item.projectId] = createDefaultBatchExportState();
 				const output = v.outputs[item.projectId];
 				output.sourceStamp = stamp;
+				output.destinationKey = destinationKey;
 				message = i + 1 + ' / ' + jobs.length + ' · ' + item.projectName + ' · ' + v.name;
 				try {
 					const [entry] = await inspectBatchExportEligibility([item]);
@@ -265,6 +292,7 @@
 						!p ||
 						p.detail.batchId !== batch.id ||
 						p.detail.updatedAt.getTime() !== stamp ||
+						output.destinationKey !== destination(v, item) ||
 						(await exists(path)) ||
 						(entry.reason && !(include && entry.reason === 'SUBTITLES_MISSING'))
 					)
@@ -353,7 +381,7 @@
 			{#each items as item (item.projectId)}<div class="row">
 					<strong>{item.projectName}</strong>{#each enabled as v (v.id)}<span
 							title={variantName(item, v)}
-							>{v.name} · {stale(v, item.projectId)
+							>{v.name} · {stale(v, item)
 								? m('staleRows')
 								: v.outputs[item.projectId]?.status === 'failed'
 									? m('failed')

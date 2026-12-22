@@ -14,6 +14,7 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { TrackType, AssetType } from '$lib/classes/enums';
+import { Asset } from '$lib/classes/media/Asset.svelte';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -90,6 +91,19 @@ describe('BatchStyleService', () => {
 		expect(track.clips).toHaveLength(0);
 		expect(project.content.assets).toHaveLength(0);
 		expect(history.undo()).toBe(false);
+	});
+	it('protects the primary video even after unlinking its audio', async () => {
+		const track = new AssetTrack(TrackType.Video);
+		const asset = new Asset('primary.mp4');
+		asset.metadata.batchPrimaryMedia = true;
+		track.clips = [new AssetClip(0, 1000, asset.id)];
+		const project = new Project(
+			new ProjectDetail('Primary', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		project.content.addAssetHeadless(asset);
+		expect(await setBatchBackground(project, 'picture.png', AssetType.Image)).toBe(false);
+		expect(track.clips).toMatchObject([{ assetId: asset.id }]);
 	});
 	it('replaces a background lane and restores its transitions on undo', async () => {
 		const track = new AssetTrack(TrackType.Video);

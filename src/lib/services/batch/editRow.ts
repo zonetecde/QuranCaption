@@ -245,7 +245,10 @@ export async function editRow(
 				throw new Error('UNKNOWN_COMMAND');
 		}
 	});
-	await ProjectService.saveAndIndex(project, false);
+	await ProjectService.saveAndIndex(
+		project,
+		!['syncEditor', 'syncFilters', 'statusRows', 'detachRows'].includes(action)
+	);
 	if (action === 'removeEdition') delete item.translations[edition];
 	item.projectName = detail.name;
 	item.reciter = detail.reciter;

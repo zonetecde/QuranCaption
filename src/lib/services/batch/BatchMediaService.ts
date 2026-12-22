@@ -331,7 +331,7 @@ export class BatchMediaService {
 			item.durationMs = project.detail.duration.ms;
 			project.detail.updateTimestamp();
 			report(98, 'saving');
-			await ProjectService.save(project);
+			await ProjectService.saveAndIndex(project, false);
 			if (
 				project.kind === 'recitation' &&
 				project.detail.batchOrder !== null &&

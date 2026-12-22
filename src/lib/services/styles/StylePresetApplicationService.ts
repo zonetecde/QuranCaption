@@ -339,6 +339,12 @@ function replaceTargetStyles(
 	}
 }
 
+// Disponible uniquement pendant la commande synchrone, après résolution des ressources.
+export const importingPreset = new WeakMap<
+	Project,
+	Pick<ApplyStylePresetOptions, 'data' | 'translationAssignments'>
+>();
+
 /**
  * Load the catalogue before opening one history transaction, including the local preset choice.
  * @param {Project} project Owning document.
@@ -368,18 +374,28 @@ export async function importStylePreset(
 	}
 	const { content } = project;
 	const { history } = getProjectSession(project);
-	history.track('import styles', () => {
-		applyStylePresetToProject({
-			projectContent: content,
+	const translationAssignments = editor?.translationAssignments ?? batchAssignments;
+	if (history.command)
+		importingPreset.set(project, {
 			data,
-			translationAssignments: editor?.translationAssignments ?? batchAssignments
+			translationAssignments: translationAssignments && { ...translationAssignments }
 		});
-		if (editor)
-			history.assign(
-				project.projectEditorState.stylesEditor,
-				'activeLocalPresetId',
-				editor.presetId
-			);
-	});
+	try {
+		history.track('import styles', () => {
+			applyStylePresetToProject({
+				projectContent: content,
+				data,
+				translationAssignments
+			});
+			if (editor)
+				history.assign(
+					project.projectEditorState.stylesEditor,
+					'activeLocalPresetId',
+					editor.presetId
+				);
+		});
+	} finally {
+		importingPreset.delete(project);
+	}
 	return true;
 }

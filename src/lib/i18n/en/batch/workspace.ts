@@ -96,6 +96,8 @@ export default {
 	timingRows: 'Use catalogue timings',
 	imageRows: 'Export images',
 	dataRows: 'Export project data',
+	confirmSharedSeg:
+		'Apply the same segmentation JSON file to all these projects? Check that their timings match.',
 	importSeg: 'Attach segmentation JSON',
 	moveUp: 'Move up in batch',
 	copyRows: 'Copy',

@@ -96,6 +96,8 @@ export default {
 	timingRows: 'استخدام توقيت الدليل',
 	imageRows: 'تصدير الصور',
 	dataRows: 'تصدير بيانات المشاريع',
+	confirmSharedSeg:
+		'هل تريد تطبيق ملف تقسيم JSON نفسه على كل هذه المشاريع؟ تأكد من تطابق التوقيتات.',
 	importSeg: 'ربط ملف تقسيم JSON',
 	moveUp: 'نقل إلى أعلى الدفعة',
 	copyRows: 'نسخ',

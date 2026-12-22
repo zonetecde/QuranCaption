@@ -32,11 +32,15 @@ import { durationBetweenMs } from '$lib/core/time';
 import { copyFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { readText, saveText } from '$lib/classes/styles/styleDocument';
+import {
+	importingPreset,
+	applyStylePresetToProject
+} from '../styles/StylePresetApplicationService';
 import type { History } from '$lib/core/History';
 
 type Values = Record<string, unknown>;
 type Change = { key: string; before: unknown; after: unknown };
-type Job = { applied: Map<number, Change[]>; batchId: number };
+type Job = { applied: Map<number, Change[]>; batchId: number; retryOf?: Job };
 const settings = [
 	'videoCodec',
 	'fps',
@@ -142,7 +146,9 @@ function same(a: unknown, b: unknown): boolean {
 function capture(p: Project, label: string): Values {
 	const out: Values = {};
 	const { content } = p;
-	if (label === 'move layer') out[JSON.stringify(['order'])] = getOverlayLayerOrder(content);
+	const preset = label === 'import styles';
+	if (label === 'move layer' || preset)
+		out[JSON.stringify(['order'])] = getOverlayLayerOrder(content);
 	if (editionLabels.has(label))
 		for (const e of content.projectTranslation.addedTranslationEditions)
 			out[JSON.stringify(['edition', e.name])] =
@@ -150,14 +156,14 @@ function capture(p: Project, label: string): Values {
 	if (label === 'batch export settings')
 		for (const key of settings)
 			out[JSON.stringify(['export', key])] = Reflect.get(p.projectEditorState.export, key);
-	if (styles.has(label)) {
+	if (styles.has(label) || preset) {
 		for (const target of content.videoStyle.styles) {
 			for (const category of target.categories)
 				for (const property of category.styles) {
 					if (
 						property.valueType === 'composite' ||
-						['riwayah', 'reciter-name', 'video-dimension'].includes(property.id) ||
-						property.id.endsWith('-time-ranges')
+						['riwayah', 'reciter-name'].includes(property.id) ||
+						(!preset && (property.id === 'video-dimension' || property.id.endsWith('-time-ranges')))
 					)
 						continue;
 					for (const field of ['value', 'keyframes', 'quickPreset'] as const)
@@ -169,7 +175,7 @@ function capture(p: Project, label: string): Values {
 			for (const e of content.projectTranslation.addedTranslationEditions)
 				out[JSON.stringify(['visible', e.name])] = !!layerFlags(content, e.name).hidden;
 	}
-	if (media.has(label) || label.startsWith('clip ')) {
+	if (preset || media.has(label) || label.startsWith('clip ')) {
 		const ids = new Set(getImageClips(content).map((c) => c.id));
 		const images = new Map(exportImageClips(content, ids).map((r) => [r.id, r]));
 		const texts = new Map(
@@ -208,14 +214,21 @@ function capture(p: Project, label: string): Values {
 					}
 					if (clip.linkId != null || !ids.has(clip.id)) continue;
 					const row = images.get(clip.id);
-					out[JSON.stringify(['image', clip.id])] = row;
+					out[JSON.stringify(['image', clip.id])] = row && {
+						...row,
+						presetOrigin: clip.presetOrigin
+					};
 				} else if (
 					clip instanceof CustomClip &&
 					clip.category &&
 					!Reflect.get(track, 'footnoteEdition') &&
 					!Reflect.get(track, 'freeSubtitle')
 				) {
-					out[JSON.stringify(['text', clip.id])] = texts.get(clip.id);
+					const row = texts.get(clip.id);
+					out[JSON.stringify(['text', clip.id])] = row && {
+						...row,
+						presetOrigin: clip.presetOrigin
+					};
 				}
 			}
 	}
@@ -508,21 +521,33 @@ function enqueue(work: () => Promise<void>): void {
 		});
 	const current = pending;
 	void current.then(() => {
-		if (current === pending) collective.busy = false;
+		if (current === pending) {
+			collective.busy = false;
+			// Actualiser les boutons après une éventuelle remise en attente des projets en conflit.
+			bound?.onChange?.();
+		}
 	});
 }
 /** @param {Job} job Commande. @param {number[]} ids Portée figée. @param {number} source Identifiant visible. @param {number} duration Durée initiale.
  * @param {Map<string,number>} origins Pistes d'habillage avec une identité unique.
+ * @param {object} [preset] Preset avec ses ressources et correspondances.
  * @returns {Promise<void>} Seules les écritures réussies entrent dans le journal. */
 async function distribute(
 	job: Job,
 	ids: number[],
 	source: number,
 	duration: number,
-	origins: Map<string, number>
+	origins: Map<string, number>,
+	preset?: ReturnType<typeof importingPreset.get>
 ): Promise<void> {
 	const batch = await BatchService.load(job.batchId);
 	const changes = job.applied.get(source)!;
+	const sourceClips = new Map<string, string>();
+	if (preset)
+		for (const change of changes) {
+			const origin = (change.after as Values | undefined)?.presetOrigin;
+			if (typeof origin === 'string') sourceClips.set(origin, change.key);
+		}
 	for (const id of ids) {
 		if (id === source) continue;
 		if (!batch.projects.some((item) => item.projectId === id)) {
@@ -532,6 +557,28 @@ async function distribute(
 		try {
 			const p = await ProjectService.load(id);
 			if (p.detail.batchId !== batch.id || p.kind !== batch.kind) throw Error('MEMBERSHIP_CHANGED');
+			if (preset) {
+				const before = capture(p, 'import styles');
+				getProjectSession(p).history.track('import styles', () =>
+					applyStylePresetToProject({ projectContent: p.content, ...preset })
+				);
+				const applied = differences(before, capture(p, 'import styles'));
+				if (applied.length) {
+					await ProjectService.saveAndIndex(p);
+					job.applied.set(id, applied);
+					for (const change of applied) {
+						const origin = (change.after as Values | undefined)?.presetOrigin;
+						if (!origin || change.before !== undefined) continue;
+						const matching = typeof origin === 'string' && sourceClips.get(origin);
+						if (!matching) continue;
+						const [kind, local] = JSON.parse(matching);
+						(batch.sharedElements[kind + ':' + source + ':' + local] ??= { [source]: local })[id] =
+							JSON.parse(change.key)[1];
+					}
+				}
+				collective.report.push('✓ ' + p.detail.name);
+				continue;
+			}
 			const links = batch.sharedElements;
 			const prepared: { change: Change; row?: Values; link?: string }[] = [];
 			for (const change of changes) {
@@ -567,6 +614,8 @@ async function distribute(
 				}
 				if (kind === 'edition') {
 					if (change.after) {
+						if (p.content.projectTranslation.addedTranslationEditions.some((e) => e.name === local))
+							continue;
 						const e = structuredClone(change.after as { edition: Edition }).edition;
 						await addEdition(p, e);
 						prepared.push({ change: { ...change, after: editionState(p, local) } });
@@ -601,6 +650,7 @@ async function distribute(
 					change: { ...change, after, key: JSON.stringify([kind, link[id], ...path]) }
 				});
 			}
+			if (!prepared.length) continue;
 			const applied = getProjectSession(p).history.track('batch edit', () =>
 				prepared.map(({ row, change }) =>
 					JSON.parse(change.key)[0] === 'edition' && change.after
@@ -645,9 +695,16 @@ function replay(job: Job, reverse: boolean, except?: number): void {
 		to = reverse ? redo : undo;
 	if (from.at(-1) !== job) return;
 	from.pop();
-	to.push(job);
+	// Réunir les réussites des nouvelles tentatives pour un rétablissement unique.
+	const completed = job.retryOf && job.retryOf === to.at(-1) ? job.retryOf : job;
+	if (completed === job) to.push(job);
 	enqueue(async () => {
-		const batch = await BatchService.load(job.batchId);
+		const failed: Job = { batchId: job.batchId, applied: new Map(), retryOf: completed };
+		const batch = await BatchService.load(job.batchId).catch((error) => {
+			if (to.at(-1) === job) to.pop();
+			from.push(job);
+			throw error;
+		});
 		let changed = false;
 		for (const [id, changes] of job.applied) {
 			if (id === except) continue;
@@ -656,25 +713,46 @@ function replay(job: Job, reverse: boolean, except?: number): void {
 				const p = visible?.detail.id === id ? visible : await ProjectService.load(id);
 				if (p.detail.batchId !== job.batchId) throw Error('MEMBERSHIP_CHANGED');
 				const h = getProjectSession(p).history;
-				const mutate = () => {
+				const rollback = h.replayExternal(() => {
+					// Un preset peut créer des calques. Valider leur ordre avant les insertions et suppressions.
+					const order =
+						changes.length > 1
+							? changes.find((change) => change.key === JSON.stringify(['order']))
+							: undefined;
+					if (order && !same(getOverlayLayerOrder(p.content), reverse ? order.after : order.before))
+						throw Error('CONFLICT');
 					for (const change of reverse ? [...changes].reverse() : changes) {
+						if (change === order) continue;
 						const [kind, local, field] = JSON.parse(change.key);
 						const value = reverse ? change.before : change.after;
 						if ((kind === 'image' || kind === 'text' || kind === 'video') && !field && value)
 							insert(p, kind, value as Values, local);
 						else apply(p, change, reverse, true);
 					}
-				};
-				if (p === visible) {
-					h.ignore(mutate);
-					projectChanged(p, 'style');
-				} else h.track('batch replay', mutate);
-				await ProjectService.saveAndIndex(p);
+					if (order) {
+						const next = (reverse ? order.before : order.after) as string[];
+						const current = getOverlayLayerOrder(p.content);
+						if (current.some((name, i) => layerFlags(p.content, name).locked && next[i] !== name))
+							throw Error('LOCKED');
+						applyLayerOrder(p.content, [...next]);
+					}
+					p.detail.updateTimestamp();
+				});
+				try {
+					await ProjectService.saveAndIndex(p, false);
+				} catch (error) {
+					rollback();
+					throw error;
+				}
+				if (p === visible) projectChanged(p, 'style');
+				completed.applied.set(id, changes);
 				if (changes.some((c) => JSON.parse(c.key)[0] === 'edition'))
 					changed =
 						refreshEditions(p, batch.projects.find((item) => item.projectId === id)!) || changed;
 				collective.report.push('✓ ' + p.detail.name);
 			} catch (e) {
+				failed.applied.set(id, changes);
+				completed.applied.delete(id);
 				collective.report.push(
 					(batch.projects.find((item) => item.projectId === id)?.projectName ?? id) +
 						' · ' +
@@ -682,6 +760,8 @@ function replay(job: Job, reverse: boolean, except?: number): void {
 				);
 			}
 		}
+		if (!completed.applied.size && to.at(-1) === completed) to.pop();
+		if (failed.applied.size) from.push(failed);
 		if (changed) await BatchService.save(batch);
 	});
 }
@@ -695,6 +775,7 @@ export function bindEdits(
 	command = undefined;
 	bound.command = (label) => {
 		if (
+			!importingPreset.has(p) &&
 			!editionLabels.has(label) &&
 			!styles.has(label) &&
 			!media.has(label) &&
@@ -723,7 +804,8 @@ export function bindEdits(
 				collective.report = [String(e)];
 				return;
 			}
-			if (!changes.length) return;
+			const preset = importingPreset.get(p);
+			if (!changes.length && !preset) return;
 			const source = p.detail.id;
 			const origins = new Map(
 				p.content.timeline.tracks
@@ -736,20 +818,23 @@ export function bindEdits(
 			redo.length = 0;
 			command = job;
 			enqueue(async () => {
-				const confirmKey = changes.some(
-					(c) => JSON.parse(c.key)[0] === 'video' && JSON.parse(c.key).length === 2 && !c.before
-				)
-					? 'visualOnly'
+				const confirmKey = preset
+					? ''
 					: changes.some(
 								(c) =>
-									['image', 'video', 'text'].includes(JSON.parse(c.key)[0]) &&
-									JSON.parse(c.key).length === 2 &&
-									!c.after
+									JSON.parse(c.key)[0] === 'video' && JSON.parse(c.key).length === 2 && !c.before
 						  )
-						? 'removeShared'
-						: '';
+						? 'visualOnly'
+						: changes.some(
+									(c) =>
+										['image', 'video', 'text'].includes(JSON.parse(c.key)[0]) &&
+										JSON.parse(c.key).length === 2 &&
+										!c.after
+							  )
+							? 'removeShared'
+							: '';
 				if (confirmKey && !(await confirm?.(confirmKey, ids.length - 1))) return;
-				await distribute(job, ids, source, duration, origins);
+				await distribute(job, ids, source, duration, origins, preset);
 			});
 			return (reverse) => replay(job, reverse, source);
 		};

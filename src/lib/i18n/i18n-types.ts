@@ -9426,6 +9426,10 @@ type RootTranslation = {
 		 */
 		dataRows: string;
 		/**
+		 * A​p​p​l​y​ ​t​h​e​ ​s​a​m​e​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​J​S​O​N​ ​f​i​l​e​ ​t​o​ ​a​l​l​ ​t​h​e​s​e​ ​p​r​o​j​e​c​t​s​?​ ​C​h​e​c​k​ ​t​h​a​t​ ​t​h​e​i​r​ ​t​i​m​i​n​g​s​ ​m​a​t​c​h​.
+		 */
+		confirmSharedSeg: string;
+		/**
 		 * A​t​t​a​c​h​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​J​S​O​N
 		 */
 		importSeg: string;
@@ -26446,6 +26450,10 @@ export type TranslationFunctions = {
 		 * Export project data
 		 */
 		dataRows: () => LocalizedString;
+		/**
+		 * Apply the same segmentation JSON file to all these projects? Check that their timings match.
+		 */
+		confirmSharedSeg: () => LocalizedString;
 		/**
 		 * Attach segmentation JSON
 		 */

@@ -96,6 +96,8 @@ export default {
 	timingRows: 'Gunakan waktu katalog',
 	imageRows: 'Ekspor gambar',
 	dataRows: 'Ekspor data proyek',
+	confirmSharedSeg:
+		'Terapkan berkas JSON segmentasi yang sama ke semua proyek ini? Pastikan waktunya sesuai.',
 	importSeg: 'Tautkan segmentasi JSON',
 	moveUp: 'Naikkan dalam batch',
 	copyRows: 'Salin',

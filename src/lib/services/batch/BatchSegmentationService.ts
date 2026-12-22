@@ -260,7 +260,8 @@ export class BatchSegmentationService {
 		this.saveBatch = options.saveBatch ?? BatchService.save.bind(BatchService);
 		this.onUpdate = options.onUpdate;
 		this.loadProject = options.loadProject ?? ProjectService.load.bind(ProjectService);
-		this.saveProject = options.saveProject ?? ProjectService.save.bind(ProjectService);
+		this.saveProject =
+			options.saveProject ?? ((project) => ProjectService.saveAndIndex(project, false));
 		this.runForProject =
 			options.runForProject ??
 			(async (project, configuration, overwriteExistingSubtitles, onApplying, cloudBatch) =>

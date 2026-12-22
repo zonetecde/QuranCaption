@@ -1,3 +1,4 @@
+import { ProjectEditorTabs } from '$lib/classes/enums';
 import { workspaceWidths } from '$lib/constants/projectEditor';
 import { display } from '$lib/runes/display.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -12,6 +13,7 @@ export function assistantDock(visible: () => boolean) {
 	let tools = $state(false);
 	let collapsed = $state<HTMLButtonElement>();
 	let shared = $state(false);
+	let extendChat = $state(false);
 	const tab = $derived(globalState.currentProject?.projectEditorState.currentTab);
 	$effect(() => {
 		localStorage.setItem('qc.chat.ratio', String(ratio));
@@ -23,6 +25,7 @@ export function assistantDock(visible: () => boolean) {
 	$effect(() => {
 		if (!visible() || display.compact) {
 			shared = false;
+			extendChat = false;
 			return;
 		}
 		const project = globalState.currentProject;
@@ -37,7 +40,7 @@ export function assistantDock(visible: () => boolean) {
 			if (previous) {
 				previous.style.removeProperty('--chat-height');
 				if (previous.matches('button.panel-end')) previous.style.removeProperty('width');
-				previous.classList.remove('qc-docked', 'qc-covered');
+				previous.classList.remove('qc-docked', 'qc-covered', 'qc-above-timeline');
 			}
 		}
 		/** @returns {void} Mesure le panneau, y compris les onglets où la timeline s'arrête avant lui. */
@@ -71,6 +74,8 @@ export function assistantDock(visible: () => boolean) {
 			const bottom = expanded
 				? innerHeight
 				: (rect?.bottom ?? (project && timeline ? timeline.top : innerHeight));
+			extendChat =
+				active === ProjectEditorTabs.SubtitlesEditor && !!timeline && bottom <= timeline.top;
 			const height = Math.max(0, bottom - top);
 			const width = expanded ? innerWidth : (rect?.width ?? Math.min(410, innerWidth));
 			const left = expanded ? 0 : (rect?.left ?? (document.dir === 'rtl' ? 0 : innerWidth - width));
@@ -82,6 +87,7 @@ export function assistantDock(visible: () => boolean) {
 					: Math.max(220, Math.min(height - 180, (height * percent) / 100))
 				: height;
 			if (slot) {
+				slot.classList.toggle('qc-above-timeline', extendChat);
 				slot.classList.toggle('qc-docked', shared);
 				slot.classList.toggle('qc-covered', !expanded && !shared);
 				if (shared && slot.style.getPropertyValue('--chat-height') !== size + 'px')
@@ -121,6 +127,10 @@ export function assistantDock(visible: () => boolean) {
 						bounds.height +
 						'px';
 		},
+		/** @returns {string | undefined} Prolonge seulement le chat sous la limite de l’inspecteur. */
+		get chatHeight() {
+			return extendChat ? 'calc(100dvh - ' + bounds.top + 'px)' : undefined;
+		},
 		get full() {
 			return full;
 		},
@@ -128,7 +138,7 @@ export function assistantDock(visible: () => boolean) {
 			full = value;
 		},
 		get folded() {
-			return shared && bounds.height === 44;
+			return shared && !extendChat && bounds.height === 44;
 		},
 		get shared() {
 			return shared;

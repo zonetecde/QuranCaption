@@ -343,7 +343,16 @@
 
 {#if open && current}
 	<div class:modal-wrapper={mobile} class:ai-dock={!mobile} style={dock.style}>
+		{#if !mobile && !dock.full && dock.tools && !dock.shared}
+			<CollapsedPanel
+				right
+				icon="tune"
+				label={$touchTimeline.inspector()}
+				onclick={() => dock.toggle()}
+			/>
+		{/if}
 		<section
+			style:height={dock.chatHeight}
 			use:modalSheet={close}
 			class="chat ph-no-capture bg-secondary text-primary"
 			class:modal-surface={mobile}
@@ -607,14 +616,6 @@
 				</form>
 			{/if}
 		</section>
-		{#if !mobile && !dock.full && dock.tools && !dock.shared}
-			<CollapsedPanel
-				right
-				icon="tune"
-				label={$touchTimeline.inspector()}
-				onclick={() => dock.toggle()}
-			/>
-		{/if}
 	</div>
 {/if}
 
@@ -628,6 +629,16 @@
 		}
 	}
 
+	/* La timeline s’arrête au chat et passe sous les 32 px de l’inspecteur replié. */
+	:global(.timeline-layout:has(.qc-above-timeline) :is(.panel-transport, .timeline-bottom)) {
+		grid-column-end: r-start;
+	}
+	:global(
+		.timeline-layout:has(.qc-above-timeline.qc-covered) :is(.panel-transport, .timeline-bottom)
+	) {
+		justify-self: start;
+		width: calc(100% + 32px);
+	}
 	:global(.qc-docked) {
 		padding-bottom: var(--chat-height) !important;
 		box-sizing: border-box;
@@ -652,7 +663,7 @@
 		container-type: inline-size;
 	}
 	.chat.standalone,
-	:global(body:has(button.panel-end.qc-covered)) .chat {
+	:global(.ai-dock .rail + .chat) {
 		border-inline-start: 1px solid var(--border-color);
 	}
 	.chat.mobile {

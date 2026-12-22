@@ -15,6 +15,13 @@ import {
 	detectProjectReferences,
 	applyReferenceAnnotations
 } from '../speech/ReferenceDetectionService';
+import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
+import { subdivideLongSubtitleSegments } from '../segmentation/split';
+import {
+	SUBDIVIDE_MAX_DURATION_DISABLED,
+	SUBDIVIDE_MAX_WORDS_DISABLED
+} from '../segmentation/types';
+import { refreshEditions } from './batchEditions';
 import Exporter from '../export/Exporter';
 
 import { Status } from '$lib/classes/project/Status';
@@ -30,6 +37,7 @@ import type { Project } from '$lib/classes/project/Project';
 import type Settings from '$lib/classes/settings/Settings.svelte';
 
 export type RowOptions = {
+	split?: { min: number; max: number; onlyStopSigns: boolean };
 	value: string;
 	edition: string;
 	visible: boolean;
@@ -43,14 +51,14 @@ export type RowOptions = {
 };
 /** @param {Batch} batch Lot propriétaire. @param {BatchProjectItem} item Projet choisi.
  * @param {string} action Commande. @param {RowOptions} options Valeurs confirmées.
- * @returns {Promise<void>} Écriture du seul membre ciblé.
+ * @returns {Promise<void | number | 'missingTimings'>} Nombre de coupes ou absence de minutage pour le découpage manuel.
  */
 export async function editRow(
 	batch: Batch,
 	item: BatchProjectItem,
 	action: string,
 	options: RowOptions
-): Promise<void> {
+): Promise<void | number | 'missingTimings'> {
 	const project = await ProjectService.load(item.projectId);
 	const { detail, content } = project;
 	if (detail.batchId !== batch.id || project.kind !== batch.kind)
@@ -58,6 +66,43 @@ export async function editRow(
 	const { value, edition, visible, reference } = options;
 	if (action === 'dataRows') return Exporter.exportProjectData(project);
 	if (action === 'imageRows') return Exporter.exportImages(project);
+	if (action === 'manualSplit') {
+		const rules = options.split;
+		if (
+			project.kind !== 'recitation' ||
+			!rules ||
+			!Number.isInteger(rules.min) ||
+			!Number.isInteger(rules.max) ||
+			rules.min < 1 ||
+			rules.min > rules.max ||
+			rules.max > SUBDIVIDE_MAX_WORDS_DISABLED
+		)
+			throw Error('INVALID_SPLIT_LIMITS');
+		const track = content.timeline.getRecitationTrack();
+		if (!track.hasWordByWordTimestamps()) return 'missingTimings';
+		assertTranslationsUnlocked(project);
+		const cuts = await subdivideLongSubtitleSegments(
+			project,
+			{
+				subdivideMaxWordsPerSegment: rules.max,
+				subdivideMaxDurationPerSegment: SUBDIVIDE_MAX_DURATION_DISABLED + 1,
+				subdivideOnlySplitAtStopSigns: rules.onlyStopSigns
+			},
+			{ minWordsPerSegment: rules.min }
+		);
+		if (!cuts) return 0;
+		for (const e of content.projectTranslation.addedTranslationEditions)
+			content.projectTranslation.updateProjectPercentage(project, e);
+		await ProjectService.saveAndIndex(project);
+		const review = getBatchSegmentationReviewCounts(project);
+		item.segmentation.review = review;
+		item.segmentation.status = classifyBatchSegmentationStatus(item.segmentation.status, review);
+		item.segmentation.segmentsApplied = track.clips.filter(
+			(clip) => clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'
+		).length;
+		refreshEditions(project, item);
+		return cuts;
+	}
 	if (action === 'timingRows' || action === 'importSeg') {
 		if (project.kind !== 'recitation' || content.timeline.getSubtitleTrack().clips.length)
 			throw Error('EXISTING_SUBTITLES');

@@ -319,6 +319,47 @@ describe('BatchWorkspace media import', () => {
 		expect(container.querySelector<HTMLButtonElement>('.run')?.disabled).toBe(true);
 		expect(translationMocks.synchronizeVisibility).not.toHaveBeenCalled();
 	});
+	test('validates manual word limits and processes only selected segmented projects', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const rows = [1, 2, 3, 4].map((id) =>
+			createProject(id, 'completed', { kind: 'file', value: id + '.mp3' })
+		);
+		for (const row of rows.slice(0, 3)) row.segmentation.segmentsApplied = 1;
+		const batch = new Batch('Batch', rows, 95);
+		batch.selectedProjectIds = [1, 3, 4];
+		serviceMocks.load.mockResolvedValue(batch);
+		globalState.currentBatchId = 95;
+		globalState.settings = new Settings();
+		projectServiceMocks.load.mockResolvedValue({
+			detail: { batchId: 95 },
+			kind: 'recitation',
+			content: {
+				timeline: { getRecitationTrack: () => ({ hasWordByWordTimestamps: () => false }) }
+			}
+		});
+		const { container } = render(BatchWorkspace);
+		await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(4));
+		container.querySelector<HTMLButtonElement>('[data-group="subtitlesGroup"]')!.click();
+		await tick();
+		container.querySelector<HTMLButtonElement>('[data-command="manualSplit"]')!.click();
+		await tick();
+		const [min, max] = container.querySelectorAll<HTMLInputElement>('.settings input[type=number]');
+		const run = container.querySelector<HTMLButtonElement>('.run')!;
+		min.value = '4';
+		min.dispatchEvent(new Event('input', { bubbles: true }));
+		max.value = '3';
+		max.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(run.disabled).toBe(true);
+		max.value = '8';
+		max.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(run.disabled).toBe(false);
+		run.click();
+		await vi.waitFor(() => expect(projectServiceMocks.load.mock.calls).toEqual([[1], [3]]));
+		expect(container.querySelector('.settings')?.textContent).toContain('word-by-word timestamps');
+	});
 	test('asks before sharing one segmentation file across projects and respects cancellation', async () => {
 		loadLocale('en');
 		setLocale('en');

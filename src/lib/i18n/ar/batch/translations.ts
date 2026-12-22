@@ -1,6 +1,7 @@
 export default {
 	addTranslationsToProjects: 'إضافة ترجمات إلى المشاريع',
 	fetchTranslationsFromProjects: 'جلب الترجمات من مشاريع أخرى',
+	manualSplit: 'التقسيم اليدوي',
 	aiSplitLongSubtitles: 'AI سبليت ترجمات طويلة',
 	aiTrimTranslations: 'ترجمات AI Trim',
 	aiSplitMaxWordsPrompt: 'الحد الأقصى للكلمات لكل مقطع نصي لتقسيم الذكاء الاصطناعي (1-30)',

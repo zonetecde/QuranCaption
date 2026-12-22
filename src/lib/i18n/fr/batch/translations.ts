@@ -1,6 +1,7 @@
 export default {
 	addTranslationsToProjects: 'Ajouter des traductions aux projets',
 	fetchTranslationsFromProjects: 'Récupérer les traductions des autres projets',
+	manualSplit: 'Découpage manuel',
 	aiSplitLongSubtitles: 'Découper les longs sous-titres avec l’IA',
 	aiTrimTranslations: 'Trimmer les traductions avec l’IA',
 	aiSplitMaxWordsPrompt: 'Nombre maximal de mots par sous-titre pour le découpage IA (1–30)',

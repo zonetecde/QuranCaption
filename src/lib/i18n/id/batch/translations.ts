@@ -1,6 +1,7 @@
 export default {
 	addTranslationsToProjects: 'Tambahkan terjemahan ke proyek',
 	fetchTranslationsFromProjects: 'Ambil terjemahan dari proyek lain',
+	manualSplit: 'Pemisahan Manual',
 	aiSplitLongSubtitles: 'Pisahkan Takarir Panjang dengan AI',
 	aiTrimTranslations: 'Pangkas Terjemahan dengan AI',
 	aiSplitMaxWordsPrompt: 'Maksimum kata per takarir untuk pemisahan AI (1–30)',

@@ -10612,6 +10612,10 @@ type RootTranslation = {
 		 */
 		fetchTranslationsFromProjects: string;
 		/**
+		 * M​a​n​u​a​l​ ​S​p​l​i​t
+		 */
+		manualSplit: string;
+		/**
 		 * A​I​ ​S​p​l​i​t​ ​L​o​n​g​ ​S​u​b​t​i​t​l​e​s
 		 */
 		aiSplitLongSubtitles: string;
@@ -28609,6 +28613,10 @@ export type TranslationFunctions = {
 		 * Fetch translations from other projects
 		 */
 		fetchTranslationsFromProjects: () => LocalizedString;
+		/**
+		 * Manual Split
+		 */
+		manualSplit: () => LocalizedString;
 		/**
 		 * AI Split Long Subtitles
 		 */

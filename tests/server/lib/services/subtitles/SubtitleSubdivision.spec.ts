@@ -1,4 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { Batch } from '$lib/classes/project/Batch';
+import { ProjectService } from '$lib/services/project/ProjectService';
+import { editRow } from '$lib/services/batch/editRow';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Quran, Verse, Word } from '$lib/classes/quran/Quran';
@@ -59,6 +62,44 @@ async function setup(mode: string) {
 			: subdivideLongSubtitleSegments(project, state, { onSplit });
 	return { history, project, track, clip, before, download, run, onSplit, translation };
 }
+
+it('splits a batch member outside the editor using both word limits and skips unchanged projects', async () => {
+	const { project, track } = await setup('local');
+	globalState.currentProject = null;
+	const batch = Batch.fromJSON<Batch>({
+		version: 1,
+		id: 95,
+		name: 'Test',
+		projects: [
+			{
+				projectId: project.detail.id,
+				order: 1,
+				projectName: 'Test',
+				source: { kind: 'file', value: 'a.mp3' }
+			}
+		]
+	});
+	project.detail.batchId = batch.id;
+	const item = batch.projects[0];
+	vi.spyOn(ProjectService, 'load').mockResolvedValue(project);
+	const save = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
+	const options = {
+		value: '',
+		edition: '',
+		visible: true,
+		status: 0,
+		settings: globalState.settings!,
+		personalId: '',
+		language: '',
+		split: { min: 2, max: 3, onlyStopSigns: false }
+	};
+	expect(await editRow(batch, item, 'manualSplit', options)).toBe(1);
+	expect(track.clips.map((c) => c.startTime)).toEqual([200, 1410]);
+	expect(item.segmentation.segmentsApplied).toBe(2);
+	expect(await editRow(batch, item, 'manualSplit', options)).toBe(0);
+	expect(save).toHaveBeenCalledTimes(1);
+	expect(globalState.currentProject).toBeNull();
+});
 
 it.each(['AI', 'local'])(
 	'commits all %s cuts and callbacks in one reversible command',

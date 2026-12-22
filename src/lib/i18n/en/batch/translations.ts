@@ -1,6 +1,7 @@
 export default {
 	addTranslationsToProjects: 'Add translations to projects',
 	fetchTranslationsFromProjects: 'Fetch translations from other projects',
+	manualSplit: 'Manual Split',
 	aiSplitLongSubtitles: 'AI Split Long Subtitles',
 	aiTrimTranslations: 'AI Trim Translations',
 	aiSplitMaxWordsPrompt: 'Maximum words per subtitle for AI splitting (1–30)',

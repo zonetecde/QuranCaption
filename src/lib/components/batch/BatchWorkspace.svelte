@@ -16,6 +16,7 @@
 		type BatchVariant
 	} from '$lib/classes/project/Batch';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { SUBDIVIDE_MAX_WORDS_DISABLED as wordLimit } from '$lib/services/segmentation/types';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
@@ -264,7 +265,7 @@
 			'subtitlesGroup',
 			...(speech
 				? ['transcribe', 'detectRefs']
-				: ['aiSegmentation', 'timingRows', 'importSeg', 'aiSplitLongSubtitles']),
+				: ['aiSegmentation', 'timingRows', 'importSeg', 'manualSplit', 'aiSplitLongSubtitles']),
 			'reviewEditor'
 		],
 		[
@@ -286,6 +287,17 @@
 
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 	let language = $state('');
+	let minWords = $state(1),
+		maxWords = $state(10),
+		onlyStopSigns = $state(false);
+	let invalidSplit = $derived(
+		action === 'manualSplit' &&
+			(!Number.isInteger(minWords) ||
+				!Number.isInteger(maxWords) ||
+				minWords < 1 ||
+				minWords > maxWords ||
+				maxWords > wordLimit)
+	);
 	let results = $state<string[]>([]),
 		status = $state(0),
 		visible = $state(true),
@@ -312,6 +324,7 @@
 			case 'transcribe':
 			case 'importSeg':
 				return segmentationSelected.filter((p) => !p.segmentation.segmentsApplied);
+			case 'manualSplit':
 			case 'detectRefs':
 			case 'emptyEdition':
 			case 'importEdition':
@@ -423,10 +436,12 @@
 	}
 	/** @returns {Promise<void>} Exécute la commande sur une liste figée. */
 	async function launch(): Promise<void> {
-		if (!batch || !ready.length || incompatibleQueueActive) return;
+		if (!batch || !ready.length || invalidSplit || incompatibleQueueActive) return;
 		results = [];
 		const items = [...ready],
 			key = action;
+		const split =
+			key === 'manualSplit' ? { min: minWords, max: maxWords, onlyStopSigns } : undefined;
 		drawer = '';
 		await flushSelection();
 		switch (key) {
@@ -490,6 +505,7 @@
 				json = await withSelectedFile(file, readTextFile);
 			}
 			const options = {
+				split,
 				personalId: 'private-' + crypto.randomUUID(),
 				language,
 				json,
@@ -504,10 +520,19 @@
 			results = [];
 			for (const [index, item] of items.entries()) {
 				try {
-					await editRow(batch, item, key, { ...options, value: rowName(item, index) });
+					const cuts = await editRow(batch, item, key, { ...options, value: rowName(item, index) });
 					if (key === 'detachRows')
 						workflow.replaceSelection([...selectedIds].filter((id) => id !== item.projectId));
-					results.push('✓ ' + item.projectName);
+					if (cuts === 'missingTimings')
+						results.push(item.projectName + ' · ' + $LL.editor.atLeastOneWbwRequired());
+					else if (cuts === 0)
+						results.push(item.projectName + ' · ' + $LL.editor.noSubtitlesMatchSplitRules());
+					else
+						results.push(
+							'✓ ' +
+								item.projectName +
+								(cuts ? ' · ' + $LL.editor.splitApplied({ count: cuts }) : '')
+						);
 				} catch (e) {
 					results.push(item.projectName + ' · ' + String(e));
 				}
@@ -1923,7 +1948,38 @@
 						<div class="settings-scroll">
 							<fieldset disabled={incompatibleQueueActive}>
 								{@render chooseScope()}
-								{#if action === 'addEdition'}
+								{#if action === 'manualSplit'}
+									<div class="grid grid-cols-2 gap-3">
+										<label
+											>{$LL.editor.minWords()}<input
+												type="number"
+												inputmode="numeric"
+												min="1"
+												max={maxWords}
+												bind:value={minWords}
+												class="mt-1 w-full"
+											/></label
+										>
+										<label
+											>{$LL.editor.maxWords()}<input
+												type="number"
+												inputmode="numeric"
+												min={minWords}
+												max={wordLimit}
+												bind:value={maxWords}
+												class="mt-1 w-full"
+											/></label
+										>
+									</div>
+									{#if invalidSplit}<p role="alert" class="text-red-400">
+											1 ≤ {$LL.editor.minWords()} ≤ {$LL.editor.maxWords()} ≤ {wordLimit}
+										</p>{/if}
+									<label
+										><input type="checkbox" bind:checked={onlyStopSigns} />
+										{$LL.editor.onlySplitAtStopSigns()}</label
+									>
+									<p class="text-xs text-thirdly">{$LL.editor.atLeastOneWbwRequired()}</p>
+								{:else if action === 'addEdition'}
 									<input
 										type="search"
 										bind:value={view.search}
@@ -2026,6 +2082,7 @@
 							onclick={launch}
 							disabled={incompatibleQueueActive ||
 								!ready.length ||
+								invalidSplit ||
 								(action === 'syncFilters' && !referenceId)}
 							>{action === 'addEdition'
 								? m('addToRows', { count: ready.length })

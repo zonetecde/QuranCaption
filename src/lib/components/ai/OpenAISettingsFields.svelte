@@ -95,11 +95,10 @@
 						.textAiApiEndpoint === preset.endpoint &&
 						globalState.settings!.aiTranslationSettings.advancedTrimModel === preset.model}
 					onclick={() => applyTextAiPreset(preset)}
-					>{provider === 'openai'
-						? preset.endpoint.endsWith('/responses')
-							? 'Responses · '
-							: 'Chat · '
-						: ''}{preset.model}</button
+					>{preset.model}{#if provider === 'openai'}<span
+							class="ms-2 rounded bg-secondary px-1.5 py-0.5 text-xs text-secondary"
+							>{preset.endpoint.endsWith('/responses') ? 'Responses' : 'Chat'}</span
+						>{/if}</button
 				>{/each}
 		</div>{/if}
 	<label data-setting="api-key" class="space-y-2">

@@ -31,7 +31,8 @@ export default {
 	addingTimeline: 'Ajout à la timeline',
 	savingProject: 'Sauvegarde du projet',
 	mediaMode: 'Mode : {mode}',
-	queueSummary: '{active} actifs · {completed} terminés · {failed} en échec · {remaining} restants',
+	queueSummary:
+		'{active} {{active:actif|actifs}}\n{completed} {{completed:terminé|terminés}}\n{failed} en échec\n{remaining} {{remaining:restant|restants}}',
 	readyForTranslations: 'Prêts pour les traductions : {ready} / {total}',
 	reviewFlaggedProjects: 'Vérifier les projets signalés',
 	reviewProject: 'Vérifier',

@@ -9,6 +9,7 @@ export default {
 	notReadyToExport: 'Non prêts à exporter : {count}',
 	selectOutputFolder: 'Sélectionner le dossier de sortie',
 	exportReadyProjects: 'Exporter {{count:le projet prêt|les projets prêts}} ({count})',
+	exportFiles: 'Exporter {count} {{count:fichier|fichiers}}',
 	exportSelectedProjects: 'Exporter {count} {{count:projet|projets}}',
 	exportNonReadyProjects: 'Inclure les projets non prêts',
 	exportNonReadyWarning:
@@ -22,6 +23,6 @@ export default {
 	exportReasonASSET_MISSING: 'Un fichier média est introuvable',
 	exportReasonEXPORT_SETTINGS_INVALID: 'La configuration d’export sauvegardée est invalide',
 	exportingProjectsProgress:
-		'Export des projets : {completed} / {total} terminés · {failed} en échec',
+		'Export des projets : {completed} / {total} terminés\n{failed} en échec',
 	currentExportProject: 'Projet actuel : {project}'
 } as const;

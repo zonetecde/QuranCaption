@@ -14,7 +14,7 @@ export default {
 	segmentationAlreadyRunning: 'Segmentasi lain sedang berjalan.',
 	segmentationInterrupted: 'Operasi segmentasi terhenti sebelum selesai.',
 	segmentationQueueSummary:
-		'{active} aktif · {completed} selesai · {needsReview} perlu ditinjau · {failed} gagal · {remaining} tersisa',
+		'{active} aktif\n{completed} selesai\n{needsReview} perlu ditinjau\n{failed} gagal\n{remaining} tersisa',
 	segmentationCompletedTitle: 'Segmentasi batch selesai',
 	segmentationCompletedBody:
 		'{completed} terverifikasi otomatis · {needsReview} perlu ditinjau · {failed} gagal',

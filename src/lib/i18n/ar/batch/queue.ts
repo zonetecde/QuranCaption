@@ -28,7 +28,7 @@ export default {
 	addingTimeline: 'إضافة إلى الجدول الزمني',
 	savingProject: 'إنقاذ المشروع',
 	mediaMode: 'الوضع: {mode}',
-	queueSummary: '{active} نشط · اكتمل {completed} · فشل {failed} · بقي {remaining}',
+	queueSummary: '{active} نشط\nاكتمل {completed}\nفشل {failed}\nبقي {remaining}',
 	readyForTranslations: 'جاهز للترجمة: {ready} / {total}',
 	reviewFlaggedProjects: 'مراجعة المشاريع التي تم وضع علامة عليها',
 	reviewProject: 'مراجعة',

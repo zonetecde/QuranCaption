@@ -330,7 +330,7 @@
 													onclick={async () => {
 														if (
 															await ModalManager.confirmModal(
-																$LL.common.delete() + ' · ' + saved.name + '?'
+																$LL.common.delete() + ' “' + saved.name + '” ?'
 															)
 														) {
 															settings.effectPresets = settings.effectPresets.filter(

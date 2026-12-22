@@ -15,7 +15,7 @@ export default {
 	noSavedPresets: 'لا يتوفر أي إعداد مسبق محفوظ.',
 	styleSelectedProjectsScope: 'سيؤدي هذا الإجراء إلى تحديث المشاريع المحددة ({count}).',
 	existingStylesReplaced: 'سيتم استبدال الأنماط الموجودة بالإعداد المسبق المحدد.',
-	applyingStyleProgress: 'تطبيق النمط: {completed} / {total} اكتمل · فشل {failed}',
+	applyingStyleProgress: 'تطبيق النمط: {completed} / {total} اكتمل\nفشل {failed}',
 	styleApplied: 'يتم تطبيق النمط على كافة المشاريع المحددة.',
 	styleAppliedWithFailures: 'اكتمل تطبيق النمط. عدد حالات الفشل: {failed}.'
 } as const;

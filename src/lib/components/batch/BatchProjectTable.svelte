@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { editionLabel } from '$lib/i18n/languageOptions';
 	import LL from '$lib/i18n/i18n-svelte';
 	import Icon from '../shared/Icon.svelte';
 	import type { BatchProjectItem } from '$lib/classes/project/Batch';
@@ -61,10 +62,7 @@
 		for (const p of projects)
 			for (const e of Object.values(p.translations))
 				if (!map.has(e.editionName))
-					map.set(
-						e.editionName,
-						[e.editionLanguage, e.editionAuthor].filter(Boolean).join(' · ') || e.editionName
-					);
+					map.set(e.editionName, editionLabel(e.editionLanguage, e.editionAuthor) || e.editionName);
 		return map;
 	});
 	let thumbs = new Map<number, ReturnType<typeof readThumbnail>>();
@@ -173,7 +171,7 @@
 							disabled={operationActive}
 							class:ok={!!state?.status.endsWith('verified')}
 							class:warn={state?.status === 'needs_review' || state?.status === 'failed'}
-							title={name + ' · ' + (state?.editionAuthor ?? '')}
+							title={editionLabel(name, state?.editionAuthor)}
 							onclick={() =>
 								state?.status === 'needs_review'
 									? onReview(p.projectId, name)

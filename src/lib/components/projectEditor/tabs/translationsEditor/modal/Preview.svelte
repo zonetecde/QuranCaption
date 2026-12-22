@@ -11,7 +11,7 @@
 	import { annotatedVerse } from '$lib/services/translations/footnotes';
 	import { labels as l } from './labels';
 	import Icon from '$lib/components/shared/Icon.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 
 	let {
 		speech = false,
@@ -82,7 +82,7 @@
 			.map((ref) => Number(ref.split(':')[1]));
 		return numbers.length > 1 && numbers.every((n, i) => n === numbers[0] + i)
 			? numbers[0] + ' – ' + numbers.at(-1)
-			: numbers.join(' · ');
+			: new Intl.ListFormat($locale).format(numbers.map(String));
 	}
 	/** @param {string} ref Référence canonique. @returns {Promise<string>} Texte arabe local. */
 	async function arabic(ref: string) {

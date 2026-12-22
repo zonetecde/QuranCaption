@@ -301,5 +301,5 @@ export function shortcutLabel(keys?: string | string[]): string {
 /** @param {string} title Texte du bouton. @param {string[]} [keys] Affectations courantes. @returns {string} Infobulle sans séparateur superflu. */
 export function shortcutTitle(title: string, keys?: string[]): string {
 	const label = shortcutLabel(keys);
-	return label ? title + ' · ' + label : title;
+	return label ? title + ' (' + label + ')' : title;
 }

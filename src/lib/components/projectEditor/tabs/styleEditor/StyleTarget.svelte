@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { editionLabel } from '$lib/i18n/languageOptions';
 	import { display } from '$lib/runes/display.svelte';
 	import { clearSelection } from '$lib/editor/selection/selection';
 	import { isStyleWorkspace, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
@@ -108,7 +109,7 @@
 		<option value="arabic">{speech ? $LL.editor.normalText() : $LL.editor.arabic()}</option>
 		{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
 			<option value={translation.name}
-				>{[translation.language, translation.author].filter(Boolean).join(' · ')}</option
+				>{editionLabel(translation.language, translation.author)}</option
 			>
 		{/each}
 		{#if mobile}

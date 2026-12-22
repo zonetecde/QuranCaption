@@ -247,7 +247,7 @@
 								: await exists(previous.outputPath))
 						) {
 							skipped++;
-							report.push(m('completed') + ' · ' + previous.outputPath);
+							report.push(m('completed') + '\n' + previous.outputPath);
 							continue;
 						}
 						const path = await planner.reserveOutputPath(
@@ -256,7 +256,7 @@
 							videoFileExtension(p.projectEditorState.export),
 							paths
 						);
-						if (path !== original) report.push(m('conflicting') + ' · ' + original + ' → ' + path);
+						if (path !== original) report.push(m('conflicting') + '\n' + original + ' → ' + path);
 						jobs.push({
 							item,
 							v,
@@ -266,7 +266,7 @@
 						});
 					} catch (e) {
 						blocked++;
-						report.push(item.projectName + ' · ' + v.name + ' · ' + String(e));
+						report.push(item.projectName + ' (' + v.name + ')\n' + String(e));
 					}
 				}
 			if (
@@ -293,7 +293,7 @@
 				const output = v.outputs[item.projectId];
 				output.sourceStamp = stamp;
 				output.destinationKey = destinationKey;
-				message = i + 1 + ' / ' + jobs.length + ' · ' + item.projectName + ' · ' + v.name;
+				message = i + 1 + ' / ' + jobs.length + '\u2003' + item.projectName + ' (' + v.name + ')';
 				try {
 					const [entry] = await inspectBatchExportEligibility([item], false, plan.id);
 					const p = entry.project;
@@ -310,7 +310,7 @@
 					const service = new BatchExportService({
 						saveBatch: save,
 						onUpdate: () => {
-							message = item.projectName + ' · ' + v.name + ' ' + output.progress + '%';
+							message = item.projectName + ' (' + v.name + ')\u2003' + output.progress + '%';
 						}
 					});
 					await service.run(
@@ -328,9 +328,9 @@
 				}
 				report.push(
 					item.projectName +
-						' · ' +
+						' (' +
 						v.name +
-						' · ' +
+						')\n' +
 						(output.error ?? output.outputPath ?? m(output.status))
 				);
 				await save();
@@ -349,7 +349,8 @@
 		{#if !variants.length}<Icon name="Grid3x3" size={34} />
 			<h2>{m('emptyVariants')}</h2>
 			<p class="text-secondary">{m('variantHint')}</p>{:else}<h3>
-				{m('variantsTab')} · {variants.length}
+				{m('variantsTab')}
+				<span class="ms-1 rounded bg-accent px-1.5 text-xs tabular-nums">{variants.length}</span>
 			</h3>{/if}
 		{#each variants as v, i (v.id)}<div class="flex items-center gap-1">
 				<input
@@ -370,7 +371,10 @@
 	</section>
 	{#if variant}
 		<section class="scene">
-			<h2>{variant.name} · {items.length} × {enabled.length}</h2>
+			<h2>
+				{variant.name}
+				<small class="ms-2 text-secondary" dir="ltr">{items.length} × {enabled.length}</small>
+			</h2>
 			{@render chooseScope()}
 			<div class="flex flex-wrap">
 				{#each pictures as url, i (url)}<figure>
@@ -394,17 +398,20 @@
 			{#each items as item (item.projectId)}<div class="row">
 					<strong>{item.projectName}</strong>{#each enabled as v (v.id)}<span
 							title={variantName(item, v)}
-							>{v.name} · {stale(v, item)
-								? m('staleRows')
-								: v.outputs[item.projectId]?.status === 'failed'
-									? m('failed')
-									: v.outputs[item.projectId]?.status === 'completed'
-										? '✓'
-										: issues(item, v.editions ?? []).length
-											? m('reviewRows')
-											: v.editions
-												? m('valid')
-												: '—'}</span
+							><bdi>{v.name}</bdi>
+							<small class="ms-1 text-secondary"
+								>{stale(v, item)
+									? m('staleRows')
+									: v.outputs[item.projectId]?.status === 'failed'
+										? m('failed')
+										: v.outputs[item.projectId]?.status === 'completed'
+											? '✓'
+											: issues(item, v.editions ?? []).length
+												? m('reviewRows')
+												: v.editions
+													? m('valid')
+													: '—'}</small
+							></span
 						>{/each}
 				</div>{/each}
 		</section>
@@ -514,7 +521,7 @@
 			>
 			<label><input type="checkbox" bind:checked={include} />{m('exportNonReadyProjects')}</label>
 			<button class="btn-accent" disabled={!items.length || !enabled.length} onclick={() => run()}
-				>{m('exportGroup')} · {items.length * enabled.length}</button
+				>{m('exportFiles', { count: items.length * enabled.length })}</button
 			>
 			<button class="btn" onclick={() => run('failed')}>{m('retryFailed')}</button><button
 				class="btn"
@@ -551,6 +558,7 @@
 	}
 	[role='status'] {
 		max-height: 22vh;
+		white-space: pre-line;
 	}
 	input:not([type='checkbox']),
 	select,

@@ -9,6 +9,7 @@ export default {
 	notReadyToExport: 'Not ready to export: {count}',
 	selectOutputFolder: 'Select output folder',
 	exportReadyProjects: 'Export the {count:number} ready {{count:project|projects}}',
+	exportFiles: 'Export {count:number} {{count:file|files}}',
 	exportSelectedProjects: 'Export {count:number} {{count:project|projects}}',
 	exportNonReadyProjects: 'Include non-ready projects',
 	exportNonReadyWarning:
@@ -21,7 +22,6 @@ export default {
 	exportReasonEXPORT_ACTIVE: 'An export is already active',
 	exportReasonASSET_MISSING: 'A media asset file is missing',
 	exportReasonEXPORT_SETTINGS_INVALID: 'Saved export settings are invalid',
-	exportingProjectsProgress:
-		'Exporting projects: {completed} / {total} completed · {failed} failed',
+	exportingProjectsProgress: 'Exporting projects: {completed} / {total} completed\n{failed} failed',
 	currentExportProject: 'Current project: {project}'
 } as const;

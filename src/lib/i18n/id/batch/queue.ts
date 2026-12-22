@@ -27,7 +27,7 @@ export default {
 	addingTimeline: 'Menambahkan ke linimasa',
 	savingProject: 'Menyimpan proyek',
 	mediaMode: 'Mode: {mode}',
-	queueSummary: '{active} aktif · {completed} selesai · {failed} gagal · {remaining} tersisa',
+	queueSummary: '{active} aktif\n{completed} selesai\n{failed} gagal\n{remaining} tersisa',
 	readyForTranslations: 'Siap untuk terjemahan: {ready} / {total}',
 	reviewFlaggedProjects: 'Tinjau proyek yang ditandai',
 	reviewProject: 'Tinjau',

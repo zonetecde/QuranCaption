@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { editionLabel } from '$lib/i18n/languageOptions';
 	import { display } from '$lib/runes/display.svelte';
 	import { tick } from 'svelte';
 	import { inheritedLockLabel } from '../timeline/timelineLanes';
@@ -87,7 +88,7 @@
 						? String(text.category?.getStyle('text')?.value || $LL.editor.customText())
 						: edition
 							? content.timeline.translations[id]?.name ||
-								[edition.language, edition.author].filter(Boolean).join(' · ')
+								editionLabel(edition.language, edition.author)
 							: id === 'arabic'
 								? content.timeline.getSubtitleTrack().name ||
 									(speech ? $LL.editor.normalText() : $LL.editor.arabic())

@@ -11,7 +11,7 @@
 	} from '$lib/editor/timeline/transitionPlan';
 	import { removeTransition, setTransition } from '$lib/editor/timeline/timelineTransitions';
 	import { pixelsToTime, timeToPixels } from '$lib/editor/timeline/timelineGeometry';
-	import LL from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { transitionLabels as labels } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
@@ -105,7 +105,10 @@
 			{@const range = transitionRange(cut.time, item.duration, item.alignment)}
 			{@const active = selected?.track === track && sameTransitionCut(selected.transition, item)}
 			{@const title =
-				$labels.effects[item.effect]() + ' · ' + Number((item.duration / 1000).toFixed(3)) + ' s'}
+				$labels.effects[item.effect]() +
+				' (' +
+				(item.duration / 1000).toLocaleString($locale) +
+				' s)'}
 			{#if range.end >= first && range.start <= last}
 				<div
 					class="transition-band"
@@ -169,9 +172,9 @@
 			role="status"
 		>
 			<span
-				>{$labels[preview.transition.alignment]()} · {Number(
-					(preview.transition.duration / 1000).toFixed(3)
-				)} s</span
+				>{$labels[preview.transition.alignment]()} ({(
+					preview.transition.duration / 1000
+				).toLocaleString($locale)} s)</span
 			>
 		</div>
 	{/if}

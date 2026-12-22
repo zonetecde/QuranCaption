@@ -17,8 +17,7 @@ export default {
 	styleSelectedProjectsScope:
 		'Cette action modifiera la sélection ({count} {{count:projet|projets}}).',
 	existingStylesReplaced: 'Les styles existants seront remplacés par le preset sélectionné.',
-	applyingStyleProgress:
-		'Application du style : {completed} / {total} terminés · {failed} en échec',
+	applyingStyleProgress: 'Application du style : {completed} / {total} terminés\n{failed} en échec',
 	styleApplied: 'Style appliqué à tous les projets sélectionnés.',
 	styleAppliedWithFailures: 'Application du style terminée avec {failed} {{failed:échec|échecs}}.'
 } as const;

@@ -132,7 +132,12 @@
 {#if inline}
 	{#if progressData}<strong>{$LL.donation.monthlyGoal()}</strong>{@render progress()}{/if}
 {:else}
-	<PromptCard label={$t.goal() + ' · ' + monthName} icon="favorite_border" color="#f49bc4" {close}>
+	<PromptCard
+		label={$t.goal() + ' (' + monthName + ')'}
+		icon="favorite_border"
+		color="#f49bc4"
+		{close}
+	>
 		<div class="flex flex-col sm:flex-row sm:items-center gap-x-6 gap-y-3">
 			<div class="flex-1 min-w-0">
 				<h3 class="prompt-title">{$LL.donation.supportFuture()}</h3>

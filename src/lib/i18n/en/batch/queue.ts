@@ -30,7 +30,7 @@ export default {
 	addingTimeline: 'Adding to timeline',
 	savingProject: 'Saving project',
 	mediaMode: 'Mode: {mode}',
-	queueSummary: '{active} active · {completed} completed · {failed} failed · {remaining} remaining',
+	queueSummary: '{active} active\n{completed} completed\n{failed} failed\n{remaining} remaining',
 	readyForTranslations: 'Ready for translations: {ready} / {total}',
 	reviewFlaggedProjects: 'Review flagged projects',
 	reviewProject: 'Review',

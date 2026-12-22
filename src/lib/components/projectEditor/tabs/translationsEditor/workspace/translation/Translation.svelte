@@ -184,7 +184,7 @@
 		{#if flag}<img src={flag} alt="" class="w-5 h-3.5 rounded-xs" />{/if}
 		<b class="truncate min-w-0 me-auto" title={author}
 			>{edition.language}{#if projectTranslation?.addedTranslationEditions.filter((e) => e.language === edition.language).length > 1}
-				· {author}{/if}</b
+				<span class="font-normal text-secondary">({author})</span>{/if}</b
 		>
 		{#if verse && !mapping}
 			{#if repeated instanceof VerseTranslation}<button

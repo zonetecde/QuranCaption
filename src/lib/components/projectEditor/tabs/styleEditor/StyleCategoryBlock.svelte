@@ -4,7 +4,7 @@
 	import { studioLabels } from './studioLabels';
 	import { styleLabelId } from './styleDependencies';
 	import type { Category, Style } from '$lib/classes/styles';
-	import LL from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import StyleComponent from './Style.svelte';
 	import type { StyleControlGroup, StyleUiCopyKey } from './styleEditorTypes';
@@ -183,8 +183,16 @@
 												'mushaf-style'
 											].includes(style.id)
 										)
-										.map((style) => style.value)
-										.join(' · ')}</span
+										.map((style) =>
+											style.id === 'font-size'
+												? style.value + '\u00a0px'
+												: typeof style.value === 'number'
+													? getStyleName(style.id, $LL) +
+														'\u00a0' +
+														style.value.toLocaleString($locale)
+													: style.value
+										)
+										.join('\u2003')}</span
 								>{/if}</summary
 						>{#if expanded[key]}{@render controls()}{/if}
 					</details>{:else}{@render controls()}{/if}

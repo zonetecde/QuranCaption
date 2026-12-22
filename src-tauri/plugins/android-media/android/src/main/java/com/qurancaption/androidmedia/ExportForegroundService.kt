@@ -239,9 +239,7 @@ class ExportForegroundService : Service() {
     private fun buildNotification(cancellable: Boolean = true): Notification {
         val localizedState = stateLabels.optString(state, state)
         val hint = if (backgroundReady) backgroundHint else capturingHint
-        val contentText = listOf(localizedState, "$progress %")
-            .filter { it.isNotBlank() }
-            .joinToString(" · ")
+        val contentText = if (localizedState.isBlank()) "$progress %" else "$localizedState ($progress %)"
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {

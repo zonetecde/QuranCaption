@@ -410,7 +410,10 @@
 			<div class="min-w-0">
 				<h2 id="add-title" class="font-bold text-xl">{msg('newRows')}</h2>
 				<p class="truncate text-secondary">
-					{existing.name} · {msg(speech ? 'speechBatch' : 'recitationBatch')}
+					{existing.name}
+					<span class="ms-2 rounded bg-accent px-1.5 py-0.5 text-xs"
+						>{msg(speech ? 'speechBatch' : 'recitationBatch')}</span
+					>
 				</p>
 			</div>
 			<button aria-label={$LL.common.close()} disabled={isCreating} onclick={close}

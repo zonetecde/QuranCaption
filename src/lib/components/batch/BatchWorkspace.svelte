@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { editionLabel } from '$lib/i18n/languageOptions';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import ExportFolderPicker from '../projectEditor/tabs/export/ExportFolderPicker.svelte';
 	import ExportService from '$lib/services/export/ExportService';
@@ -1934,7 +1935,8 @@
 													type="checkbox"
 													checked={selectedTranslationEditionNames.has(e.name)}
 													onchange={() => toggleTranslationEdition(e.name)}
-												/><span>{e.author}<small>{e.language} · {e.name}</small></span></label
+												/><span>{e.author}<small>{editionLabel(e.language, e.name)}</small></span
+												></label
 											>{:else}<small>{m('missingEdition')}</small>{/each}
 									</div>
 									<label
@@ -1967,9 +1969,8 @@
 										>{#each translationEditionNames as name (name)}{@const edition = projects.find(
 												(p) => p.translations[name]
 											)?.translations[name]}<option value={name}
-												>{[edition?.editionLanguage, edition?.editionAuthor]
-													.filter(Boolean)
-													.join(' · ') || name}</option
+												>{editionLabel(edition?.editionLanguage, edition?.editionAuthor) ||
+													name}</option
 											>{/each}</select
 									>
 									{#if action === 'visibility'}<label

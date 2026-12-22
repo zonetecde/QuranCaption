@@ -54,15 +54,17 @@
 		{#if canceled}<span>{$t.cancelled()} {canceled}</span>{/if}
 	</div>
 	{#if expanded}
-		<div class="row">
-			{$t.submitted()}
-			{files.length} · {$LL.export.inProgressCount({
-				count: files.filter(
-					(j) => j.isOnGoing() && j.pausedAt == null && j.currentState !== E.WaitingForRecord
-				).length
-			})} · {$t.skipped()}
-			{run.skipped} · {$t.blocked()}
-			{run.blocked}
+		<div class="grid grid-cols-2 gap-x-3 gap-y-1 px-4 pb-3 text-secondary tabular-nums">
+			<span>{$t.submitted()} {files.length}</span>
+			<span
+				>{$LL.export.inProgressCount({
+					count: files.filter(
+						(j) => j.isOnGoing() && j.pausedAt == null && j.currentState !== E.WaitingForRecord
+					).length
+				})}</span
+			>
+			<span>{$t.skipped()} {run.skipped}</span>
+			<span>{$t.blocked()} {run.blocked}</span>
 		</div>
 		{#each variants as [id, name] (id)}
 			<div class="row">
@@ -83,8 +85,10 @@
 				<div class="min-w-0">
 					<bdi class="truncate block">{output.project}</bdi>
 					<div class="position">
-						<Icon name="Clock" size={13} />{$t.statePending()} · {i + 1}
-						{output.variant ?? ''}
+						<span class="rounded bg-primary px-1.5 tabular-nums">{i + 1}</span>
+						{$t.statePending()}
+						{#if output.variant}<bdi class="truncate rounded bg-accent px-1.5">{output.variant}</bdi
+							>{/if}
 					</div>
 				</div>
 			</div>

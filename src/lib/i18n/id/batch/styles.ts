@@ -15,7 +15,7 @@ export default {
 	noSavedPresets: 'Tidak ada prasetel tersimpan.',
 	styleSelectedProjectsScope: 'Tindakan ini akan memperbarui {count} proyek yang dipilih.',
 	existingStylesReplaced: 'Gaya yang ada akan diganti oleh prasetel yang dipilih.',
-	applyingStyleProgress: 'Menerapkan gaya: {completed} / {total} selesai · {failed} gagal',
+	applyingStyleProgress: 'Menerapkan gaya: {completed} / {total} selesai\n{failed} gagal',
 	styleApplied: 'Gaya diterapkan ke semua proyek yang dipilih.',
 	styleAppliedWithFailures: 'Penerapan gaya selesai dengan {failed} kegagalan.'
 } as const;

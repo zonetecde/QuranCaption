@@ -1,3 +1,4 @@
+import { editionLabel } from '$lib/i18n/languageOptions';
 import { lockedTranslation } from '$lib/core/tracks';
 import type { Edition } from '$lib/classes/translations/Edition';
 import {
@@ -39,7 +40,7 @@ export function translationLock(project: Project, editions?: readonly string[]):
 		: undefined;
 	const name = id
 		? timeline.translations[id]?.name ||
-			[edition?.language, edition?.author || edition?.title].filter(Boolean).join(' · ') ||
+			editionLabel(edition?.language, edition?.author || edition?.title) ||
 			labels.translations()
 		: source.name ||
 			(project.kind === 'speech' ? labels.touchTimeline.source() : labels.touchTimeline.quran());

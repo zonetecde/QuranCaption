@@ -10,7 +10,7 @@
 	import { exists, stat } from '@tauri-apps/plugin-fs';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { onMount } from 'svelte';
-	import LL from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
 	import { SourceType } from '$lib/classes/enums';
@@ -234,7 +234,7 @@
 	function downloadDone(surahName: string, bytes: number, fromCache: boolean): AudioDownloadDone {
 		return {
 			title: get(LL).editor.downloadSuccessful(),
-			body: `${surahName} · ${bytesToMb(bytes)} MB${fromCache ? ' (cached)' : ''}`
+			body: `${surahName} (${Number(bytesToMb(bytes)).toLocaleString($locale, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 })})${fromCache ? ' (cached)' : ''}`
 		};
 	}
 

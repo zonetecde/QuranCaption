@@ -14,7 +14,7 @@ export default {
 	segmentationAlreadyRunning: 'Another segmentation is already running.',
 	segmentationInterrupted: 'The segmentation operation was interrupted before completion.',
 	segmentationQueueSummary:
-		'{active} active · {completed} completed · {needsReview} need review · {failed} failed · {remaining} remaining',
+		'{active} active\n{completed} completed\n{needsReview} need review\n{failed} failed\n{remaining} remaining',
 	segmentationCompletedTitle: 'Batch segmentation completed',
 	segmentationCompletedBody:
 		'{completed} automatically verified · {needsReview} need review · {failed} failed',

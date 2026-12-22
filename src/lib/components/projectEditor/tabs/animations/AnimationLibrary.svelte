@@ -162,7 +162,7 @@
 	/** @param {string} id Personal composition. @param {string} name Display name. @returns {Promise<void>} */
 	async function remove(id: string, name: string): Promise<void> {
 		selected = undefined;
-		if (!(await ModalManager.confirmModal($LL.common.delete() + ' · ' + name + '?'))) return;
+		if (!(await ModalManager.confirmModal($LL.common.delete() + ' “' + name + '” ?'))) return;
 		settings.animationPresets = settings.animationPresets.filter((p) => p.id !== id);
 		settings.animationFavorites = settings.animationFavorites.filter((i) => i !== id);
 		await Settings.save();

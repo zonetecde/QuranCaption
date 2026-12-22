@@ -14,7 +14,7 @@ export default {
 	segmentationAlreadyRunning: 'هناك تجزئة أخرى قيد التشغيل بالفعل.',
 	segmentationInterrupted: 'تمت مقاطعة عملية التجزئة قبل اكتمالها.',
 	segmentationQueueSummary:
-		'{active} نشط · اكتمل {completed} · {needsReview} بحاجة إلى مراجعة · فشل {failed} · {remaining} المتبقي',
+		'{active} نشط\nاكتمل {completed}\n{needsReview} بحاجة إلى مراجعة\nفشل {failed}\n{remaining} المتبقي',
 	segmentationCompletedTitle: 'تم الانتهاء من تجزئة الدفعة',
 	segmentationCompletedBody:
 		'تم التحقق من {completed} تلقائيًا · {needsReview} بحاجة إلى مراجعة · فشل {failed}',

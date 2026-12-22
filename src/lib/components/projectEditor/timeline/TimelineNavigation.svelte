@@ -328,10 +328,9 @@
 			{@const previous = verses[index - 1]}
 			{#if !previous || previous.surah !== clip.surah || previous.verse !== clip.verse}
 				<Item onclick={() => seek(clip.startTime)}>
-					<span class="btn-icon"
-						>{clip.surah}:{clip.verse} · {new Duration(clip.startTime).getFormattedTime(
-							false
-						)}</span
+					<bdi dir="ltr">{clip.surah}:{clip.verse}</bdi>
+					<bdi dir="ltr" class="ms-auto ps-3 text-secondary tabular-nums"
+						>{new Duration(clip.startTime).getFormattedTime(false)}</bdi
 					>
 				</Item>
 			{/if}
@@ -458,13 +457,14 @@
 </ContextMenu>
 <ContextMenu bind:this={markers}>
 	{#if current}<Item onclick={() => mark(true)}
-			><div class="btn-icon">{$LL.common.delete()} · {current.name}</div></Item
+			><div class="btn-icon">{$LL.common.delete()} “{current.name}”</div></Item
 		>{/if}
 	{#each timeline.markers as marker (marker.time)}
 		<Item onclick={() => seek(marker.time)}
-			><div class="btn-icon">
-				{new Duration(marker.time).getFormattedTime(false, true)} · {marker.name}
-			</div></Item
+			><bdi dir="ltr" class="shrink-0 tabular-nums text-secondary"
+				>{new Duration(marker.time).getFormattedTime(false, true)}</bdi
+			>
+			<bdi class="truncate">{marker.name}</bdi></Item
 		>
 	{/each}
 </ContextMenu>

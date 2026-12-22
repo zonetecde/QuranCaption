@@ -122,7 +122,7 @@
 	class:paused={active && job.pausedAt != null}
 >
 	{status(job)}{#if failed && job.failureStage}
-		· {$states[job.failureStage]}{/if}
+		<span class="block text-secondary font-normal">{$states[job.failureStage]}</span>{/if}
 </div>
 {#if failed}
 	<div class="errorCard">
@@ -195,10 +195,13 @@
 			$t.source(),
 			job.sourceName || source?.name || ''
 		)}{/if}
-	{#if job.batch}{@render field(
-			$t.batch(),
-			job.batch.name + ' · ' + (job.batch.order + 1) + ' / ' + job.batch.total
-		)}
+	{#if job.batch}<div>
+			<small>{$t.batch()}</small><bdi class="flex! flex-wrap justify-between gap-x-2"
+				>{job.batch.name}<span dir="ltr" class="text-secondary tabular-nums"
+					>{job.batch.order + 1}/{job.batch.total}</span
+				></bdi
+			>
+		</div>
 		{#if job.batch.variant}{@render field($t.variant(), job.batch.variant)}{/if}{/if}
 </div>
 <div class="row">

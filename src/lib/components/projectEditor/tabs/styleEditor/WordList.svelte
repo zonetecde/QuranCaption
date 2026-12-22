@@ -61,7 +61,10 @@
 		<article class="rounded-xl border border-color p-3 mb-2 bg-secondary">
 			<header class="text-xs text-secondary mb-2 tabular-nums">
 				#{i + 1}
-				{clip instanceof SubtitleClip ? ' · ' + clip.surah + ':' + clip.verse : ''}
+				{#if clip instanceof SubtitleClip}<bdi
+						class="ms-2 rounded bg-primary px-1.5 py-0.5"
+						dir="ltr">{clip.surah}:{clip.verse}</bdi
+					>{/if}
 			</header>
 			{#each layers as edition (edition.name)}
 				{@const locked = wordsLocked(project, edition.name)}

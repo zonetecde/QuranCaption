@@ -8606,35 +8606,35 @@ type RootTranslation = {
 			 */
 			CLEAR_PREVIEW_SELECTION: string;
 			/**
-			 * M​o​v​e​ ​l​e​f​t​ ​·​ ​1​ ​p​x
+			 * M​o​v​e​ ​l​e​f​t​ ​b​y​ ​1​ ​p​x
 			 */
 			NUDGE_LEFT: string;
 			/**
-			 * M​o​v​e​ ​r​i​g​h​t​ ​·​ ​1​ ​p​x
+			 * M​o​v​e​ ​r​i​g​h​t​ ​b​y​ ​1​ ​p​x
 			 */
 			NUDGE_RIGHT: string;
 			/**
-			 * M​o​v​e​ ​u​p​ ​·​ ​1​ ​p​x
+			 * M​o​v​e​ ​u​p​ ​b​y​ ​1​ ​p​x
 			 */
 			NUDGE_UP: string;
 			/**
-			 * M​o​v​e​ ​d​o​w​n​ ​·​ ​1​ ​p​x
+			 * M​o​v​e​ ​d​o​w​n​ ​b​y​ ​1​ ​p​x
 			 */
 			NUDGE_DOWN: string;
 			/**
-			 * M​o​v​e​ ​l​e​f​t​ ​·​ ​1​0​ ​p​x
+			 * M​o​v​e​ ​l​e​f​t​ ​b​y​ ​1​0​ ​p​x
 			 */
 			NUDGE_LEFT_10: string;
 			/**
-			 * M​o​v​e​ ​r​i​g​h​t​ ​·​ ​1​0​ ​p​x
+			 * M​o​v​e​ ​r​i​g​h​t​ ​b​y​ ​1​0​ ​p​x
 			 */
 			NUDGE_RIGHT_10: string;
 			/**
-			 * M​o​v​e​ ​u​p​ ​·​ ​1​0​ ​p​x
+			 * M​o​v​e​ ​u​p​ ​b​y​ ​1​0​ ​p​x
 			 */
 			NUDGE_UP_10: string;
 			/**
-			 * M​o​v​e​ ​d​o​w​n​ ​·​ ​1​0​ ​p​x
+			 * M​o​v​e​ ​d​o​w​n​ ​b​y​ ​1​0​ ​p​x
 			 */
 			NUDGE_DOWN_10: string;
 			/**
@@ -9850,7 +9850,10 @@ type RootTranslation = {
 		 */
 		mediaMode: RequiredParams<'mode'>;
 		/**
-		 * {​a​c​t​i​v​e​}​ ​a​c​t​i​v​e​ ​·​ ​{​c​o​m​p​l​e​t​e​d​}​ ​c​o​m​p​l​e​t​e​d​ ​·​ ​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d​ ​·​ ​{​r​e​m​a​i​n​i​n​g​}​ ​r​e​m​a​i​n​i​n​g
+		 * {​a​c​t​i​v​e​}​ ​a​c​t​i​v​e​
+	​{​c​o​m​p​l​e​t​e​d​}​ ​c​o​m​p​l​e​t​e​d​
+	​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d​
+	​{​r​e​m​a​i​n​i​n​g​}​ ​r​e​m​a​i​n​i​n​g
 		 * @param {unknown} active
 		 * @param {unknown} completed
 		 * @param {unknown} failed
@@ -9999,7 +10002,11 @@ type RootTranslation = {
 		 */
 		segmentationInterrupted: string;
 		/**
-		 * {​a​c​t​i​v​e​}​ ​a​c​t​i​v​e​ ​·​ ​{​c​o​m​p​l​e​t​e​d​}​ ​c​o​m​p​l​e​t​e​d​ ​·​ ​{​n​e​e​d​s​R​e​v​i​e​w​}​ ​n​e​e​d​ ​r​e​v​i​e​w​ ​·​ ​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d​ ​·​ ​{​r​e​m​a​i​n​i​n​g​}​ ​r​e​m​a​i​n​i​n​g
+		 * {​a​c​t​i​v​e​}​ ​a​c​t​i​v​e​
+	​{​c​o​m​p​l​e​t​e​d​}​ ​c​o​m​p​l​e​t​e​d​
+	​{​n​e​e​d​s​R​e​v​i​e​w​}​ ​n​e​e​d​ ​r​e​v​i​e​w​
+	​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d​
+	​{​r​e​m​a​i​n​i​n​g​}​ ​r​e​m​a​i​n​i​n​g
 		 * @param {unknown} active
 		 * @param {unknown} completed
 		 * @param {unknown} failed
@@ -10310,6 +10317,11 @@ type RootTranslation = {
 		 */
 		exportReadyProjects: RequiredParams<'count'>;
 		/**
+		 * E​x​p​o​r​t​ ​{​c​o​u​n​t​}​ ​{​{​f​i​l​e​|​f​i​l​e​s​}​}
+		 * @param {number} count
+		 */
+		exportFiles: RequiredParams<'count'>;
+		/**
 		 * E​x​p​o​r​t​ ​{​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}
 		 * @param {number} count
 		 */
@@ -10355,7 +10367,8 @@ type RootTranslation = {
 		 */
 		exportReasonEXPORT_SETTINGS_INVALID: string;
 		/**
-		 * E​x​p​o​r​t​i​n​g​ ​p​r​o​j​e​c​t​s​:​ ​{​c​o​m​p​l​e​t​e​d​}​ ​/​ ​{​t​o​t​a​l​}​ ​c​o​m​p​l​e​t​e​d​ ​·​ ​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d
+		 * E​x​p​o​r​t​i​n​g​ ​p​r​o​j​e​c​t​s​:​ ​{​c​o​m​p​l​e​t​e​d​}​ ​/​ ​{​t​o​t​a​l​}​ ​c​o​m​p​l​e​t​e​d​
+	​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d
 		 * @param {unknown} completed
 		 * @param {unknown} failed
 		 * @param {unknown} total
@@ -10600,7 +10613,8 @@ type RootTranslation = {
 		 */
 		existingStylesReplaced: string;
 		/**
-		 * A​p​p​l​y​i​n​g​ ​s​t​y​l​e​:​ ​{​c​o​m​p​l​e​t​e​d​}​ ​/​ ​{​t​o​t​a​l​}​ ​c​o​m​p​l​e​t​e​d​ ​·​ ​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d
+		 * A​p​p​l​y​i​n​g​ ​s​t​y​l​e​:​ ​{​c​o​m​p​l​e​t​e​d​}​ ​/​ ​{​t​o​t​a​l​}​ ​c​o​m​p​l​e​t​e​d​
+	​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d
 		 * @param {unknown} completed
 		 * @param {unknown} failed
 		 * @param {unknown} total
@@ -11672,14 +11686,14 @@ type RootTranslation = {
 		 */
 		noOngoingExports: string;
 		/**
+		 * R​e​m​o​v​e​ ​s​u​c​c​e​s​s​f​u​l​ ​e​x​p​o​r​t​s​ ​f​r​o​m​ ​h​i​s​t​o​r​y
+		 */
+		clearCompleted: string;
+		/**
 		 * {​c​o​u​n​t​}​ ​i​n​ ​p​r​o​g​r​e​s​s
 		 * @param {unknown} count
 		 */
 		inProgressCount: RequiredParams<'count'>;
-		/**
-		 * C​l​e​a​r​ ​c​o​m​p​l​e​t​e​d
-		 */
-		clearCompleted: string;
 		/**
 		 * T​o​t​a​l​:
 		 */
@@ -16550,11 +16564,11 @@ type RootTranslation = {
 		 */
 		downloading: string;
 		/**
-		 * U​p​d​a​t​e​ ​F​a​i​l​e​d
+		 * D​o​w​n​l​o​a​d​ ​f​a​i​l​e​d
 		 */
 		updateFailedTitle: string;
 		/**
-		 * S​o​m​e​t​h​i​n​g​ ​w​e​n​t​ ​w​r​o​n​g​ ​w​h​i​l​e​ ​u​p​d​a​t​i​n​g​.​ ​P​l​e​a​s​e​ ​t​r​y​ ​a​g​a​i​n​ ​o​r​ ​d​o​w​n​l​o​a​d​ ​t​h​e​ ​u​p​d​a​t​e​ ​m​a​n​u​a​l​l​y​.
+		 * W​o​u​l​d​ ​y​o​u​ ​l​i​k​e​ ​t​o​ ​o​p​e​n​ ​t​h​i​s​ ​r​e​l​e​a​s​e​ ​o​n​ ​G​i​t​H​u​b​ ​t​o​ ​d​o​w​n​l​o​a​d​ ​t​h​e​ ​u​p​d​a​t​e​ ​m​a​n​u​a​l​l​y​?
 		 */
 		updateFailedMessage: string;
 		/**
@@ -16574,7 +16588,7 @@ type RootTranslation = {
 		 */
 		updateChangelog: string;
 		/**
-		 * D​o​w​n​l​o​a​d​ ​M​a​n​u​a​l​l​y
+		 * O​p​e​n​ ​o​n​ ​G​i​t​H​u​b
 		 */
 		downloadManually: string;
 		/**
@@ -16653,6 +16667,266 @@ type RootTranslation = {
 		continue: string;
 	};
 	exporterMonitor: {
+		/**
+		 * W​r​i​t​e
+		 */
+		writeShort: string;
+		/**
+		 * H​i​d​e​ ​f​o​r​ ​7​ ​d​a​y​s
+		 */
+		hideWeek: string;
+		/**
+		 * E​x​p​o​r​t​s
+		 */
+		title: string;
+		/**
+		 * Q​u​e​u​e
+		 */
+		queue: string;
+		/**
+		 * H​i​s​t​o​r​y
+		 */
+		history: string;
+		/**
+		 * E​x​p​a​n​d
+		 */
+		expand: string;
+		/**
+		 * M​i​n​i​m​i​z​e
+		 */
+		collapse: string;
+		/**
+		 * D​e​t​a​i​l​s
+		 */
+		details: string;
+		/**
+		 * R​e​c​e​n​t​ ​e​x​p​o​r​t​s
+		 */
+		recent: string;
+		/**
+		 * V​i​e​w​ ​a​l​l
+		 */
+		all: string;
+		/**
+		 * S​e​a​r​c​h​ ​f​o​r​ ​a​ ​f​i​l​e​…
+		 */
+		search: string;
+		/**
+		 * A​l​l​ ​s​t​a​t​u​s​e​s
+		 */
+		states: string;
+		/**
+		 * S​u​c​c​e​s​s​f​u​l
+		 */
+		done: string;
+		/**
+		 * F​a​i​l​e​d
+		 */
+		failed: string;
+		/**
+		 * C​a​n​c​e​l​e​d
+		 */
+		cancelled: string;
+		/**
+		 * T​o​d​a​y
+		 */
+		today: string;
+		/**
+		 * Y​e​s​t​e​r​d​a​y
+		 */
+		yesterday: string;
+		/**
+		 * T​h​i​s​ ​w​e​e​k
+		 */
+		week: string;
+		/**
+		 * O​l​d​e​r
+		 */
+		older: string;
+		/**
+		 * E​m​p​t​y​ ​q​u​e​u​e
+		 */
+		noQueue: string;
+		/**
+		 * N​o​ ​e​x​p​o​r​t​s
+		 */
+		empty: string;
+		/**
+		 * Y​o​u​r​ ​e​x​p​o​r​t​e​d​ ​f​i​l​e​s​ ​w​i​l​l​ ​a​p​p​e​a​r​ ​h​e​r​e​.
+		 */
+		emptyHint: string;
+		/**
+		 * N​o​ ​m​a​t​c​h​i​n​g​ ​f​i​l​e
+		 */
+		noResult: string;
+		/**
+		 * N​o​ ​e​x​p​o​r​t​s​ ​w​i​t​h​ ​t​h​i​s​ ​s​t​a​t​u​s
+		 */
+		noStatus: string;
+		/**
+		 * R​e​s​e​t​ ​f​i​l​t​e​r​s
+		 */
+		reset: string;
+		/**
+		 * S​e​l​e​c​t​ ​a​ ​f​i​l​e​.
+		 */
+		choose: string;
+		/**
+		 * C​l​e​a​n​ ​u​p
+		 */
+		clean: string;
+		/**
+		 * R​e​m​o​v​e​ ​f​r​o​m​ ​h​i​s​t​o​r​y
+		 */
+		removeHistory: string;
+		/**
+		 * D​e​l​e​t​e​ ​f​i​l​e
+		 */
+		deleteFile: string;
+		/**
+		 * D​e​l​e​t​e​ ​t​h​i​s​ ​f​i​l​e​ ​f​r​o​m​ ​d​i​s​k​ ​a​n​d​ ​r​e​m​o​v​e​ ​i​t​ ​f​r​o​m​ ​h​i​s​t​o​r​y​?
+		 */
+		deleteFileConfirm: string;
+		/**
+		 * F​i​l​e​s​ ​w​i​l​l​ ​s​t​a​y​ ​o​n​ ​y​o​u​r​ ​d​e​v​i​c​e​.
+		 */
+		keepFiles: string;
+		/**
+		 * E​n​t​i​r​e​ ​h​i​s​t​o​r​y
+		 */
+		clearAll: string;
+		/**
+		 * O​n​e​ ​r​e​n​d​e​r​ ​a​t​ ​a​ ​t​i​m​e
+		 */
+		oneAtTime: string;
+		/**
+		 * E​l​a​p​s​e​d
+		 */
+		elapsed: string;
+		/**
+		 * R​e​m​a​i​n​i​n​g
+		 */
+		remaining: string;
+		/**
+		 * V​i​d​e​o
+		 */
+		video: string;
+		/**
+		 * A​u​d​i​o
+		 */
+		audio: string;
+		/**
+		 * f​p​s
+		 */
+		fps: string;
+		/**
+		 * k​b​p​s
+		 */
+		kbps: string;
+		/**
+		 * C​r​e​a​t​e​d
+		 */
+		created: string;
+		/**
+		 * R​e​n​d​e​r​ ​s​p​e​e​d
+		 */
+		speed: string;
+		/**
+		 * F​i​l​e​ ​s​i​z​e
+		 */
+		size: string;
+		/**
+		 * S​o​u​r​c​e​ ​p​r​o​j​e​c​t
+		 */
+		source: string;
+		/**
+		 * S​o​u​r​c​e​ ​p​r​o​j​e​c​t​ ​p​r​e​v​i​e​w
+		 */
+		preview: string;
+		/**
+		 * S​o​u​r​c​e​ ​p​r​o​j​e​c​t​ ​u​n​a​v​a​i​l​a​b​l​e
+		 */
+		unavailable: string;
+		/**
+		 * B​a​t​c​h
+		 */
+		batch: string;
+		/**
+		 * V​a​r​i​a​n​t
+		 */
+		variant: string;
+		/**
+		 * P​l​a​n​n​e​d​ ​f​i​l​e​s
+		 */
+		planned: string;
+		/**
+		 * S​u​b​m​i​t​t​e​d
+		 */
+		submitted: string;
+		/**
+		 * A​l​r​e​a​d​y​ ​u​p​ ​t​o​ ​d​a​t​e
+		 */
+		skipped: string;
+		/**
+		 * B​l​o​c​k​e​d
+		 */
+		blocked: string;
+		/**
+		 * D​e​s​t​i​n​a​t​i​o​n
+		 */
+		destination: string;
+		/**
+		 * C​o​p​y​ ​p​a​t​h
+		 */
+		copy: string;
+		/**
+		 * P​a​t​h​ ​c​o​p​i​e​d
+		 */
+		copied: string;
+		/**
+		 * U​n​a​b​l​e​ ​t​o​ ​c​o​p​y​ ​t​h​e​ ​p​a​t​h
+		 */
+		copyFailed: string;
+		/**
+		 * S​h​o​w​ ​i​n​ ​f​o​l​d​e​r
+		 */
+		reveal: string;
+		/**
+		 * T​e​c​h​n​i​c​a​l​ ​l​o​g
+		 */
+		log: string;
+		/**
+		 * A​d​d​i​n​g​ ​s​u​b​t​i​t​l​e​s
+		 */
+		stateSubtitles: string;
+		/**
+		 * S​o​u​r​c​e​ ​m​e​d​i​a​ ​m​i​s​s​i​n​g​.​ ​C​h​e​c​k​ ​t​h​e​ ​f​i​l​e​s​ ​i​n​ ​t​h​e​ ​p​r​o​j​e​c​t​.
+		 */
+		missing: string;
+		/**
+		 * D​e​s​t​i​n​a​t​i​o​n​ ​i​n​ ​u​s​e​.​ ​C​l​o​s​e​ ​t​h​e​ ​f​i​l​e​ ​o​r​ ​c​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​n​a​m​e​.
+		 */
+		busy: string;
+		/**
+		 * N​o​t​ ​e​n​o​u​g​h​ ​s​p​a​c​e​.​ ​F​r​e​e​ ​s​o​m​e​ ​d​i​s​k​ ​s​p​a​c​e​.
+		 */
+		disk: string;
+		/**
+		 * A​c​c​e​s​s​ ​d​e​n​i​e​d​.​ ​C​h​e​c​k​ ​f​i​l​e​ ​p​e​r​m​i​s​s​i​o​n​s​.
+		 */
+		denied: string;
+		/**
+		 * G​r​a​p​h​i​c​s​ ​d​e​v​i​c​e​ ​l​o​s​t​.​ ​C​h​e​c​k​ ​t​h​e​ ​g​r​a​p​h​i​c​s​ ​d​r​i​v​e​r​.
+		 */
+		gpu: string;
+		/**
+		 * E​n​c​o​d​e​r​ ​e​r​r​o​r​.​ ​C​h​e​c​k​ ​t​h​e​ ​c​o​d​e​c​ ​s​e​t​t​i​n​g​s​.
+		 */
+		encoding: string;
+		/**
+		 * E​x​p​o​r​t​ ​f​a​i​l​e​d​.​ ​S​e​e​ ​t​h​e​ ​t​e​c​h​n​i​c​a​l​ ​l​o​g​ ​f​o​r​ ​d​e​t​a​i​l​s​.
+		 */
+		unknown: string;
 		/**
 		 * E​x​p​o​r​t​ ​h​i​s​t​o​r​y​ ​w​a​s​ ​s​a​v​e​d​,​ ​b​u​t​ ​i​t​s​ ​b​a​c​k​u​p​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​u​p​d​a​t​e​d​.
 		 */
@@ -25720,35 +25994,35 @@ export type TranslationFunctions = {
 			 */
 			CLEAR_PREVIEW_SELECTION: () => LocalizedString;
 			/**
-			 * Move left · 1 px
+			 * Move left by 1 px
 			 */
 			NUDGE_LEFT: () => LocalizedString;
 			/**
-			 * Move right · 1 px
+			 * Move right by 1 px
 			 */
 			NUDGE_RIGHT: () => LocalizedString;
 			/**
-			 * Move up · 1 px
+			 * Move up by 1 px
 			 */
 			NUDGE_UP: () => LocalizedString;
 			/**
-			 * Move down · 1 px
+			 * Move down by 1 px
 			 */
 			NUDGE_DOWN: () => LocalizedString;
 			/**
-			 * Move left · 10 px
+			 * Move left by 10 px
 			 */
 			NUDGE_LEFT_10: () => LocalizedString;
 			/**
-			 * Move right · 10 px
+			 * Move right by 10 px
 			 */
 			NUDGE_RIGHT_10: () => LocalizedString;
 			/**
-			 * Move up · 10 px
+			 * Move up by 10 px
 			 */
 			NUDGE_UP_10: () => LocalizedString;
 			/**
-			 * Move down · 10 px
+			 * Move down by 10 px
 			 */
 			NUDGE_DOWN_10: () => LocalizedString;
 			/**
@@ -26951,7 +27225,10 @@ export type TranslationFunctions = {
 		 */
 		mediaMode: (arg: { mode: unknown }) => LocalizedString;
 		/**
-		 * {active} active · {completed} completed · {failed} failed · {remaining} remaining
+		 * {active} active
+	{completed} completed
+	{failed} failed
+	{remaining} remaining
 		 */
 		queueSummary: (arg: {
 			active: unknown;
@@ -27092,7 +27369,11 @@ export type TranslationFunctions = {
 		 */
 		segmentationInterrupted: () => LocalizedString;
 		/**
-		 * {active} active · {completed} completed · {needsReview} need review · {failed} failed · {remaining} remaining
+		 * {active} active
+	{completed} completed
+	{needsReview} need review
+	{failed} failed
+	{remaining} remaining
 		 */
 		segmentationQueueSummary: (arg: {
 			active: unknown;
@@ -27382,6 +27663,10 @@ export type TranslationFunctions = {
 		 */
 		exportReadyProjects: (arg: { count: number }) => LocalizedString;
 		/**
+		 * Export {count} {{file|files}}
+		 */
+		exportFiles: (arg: { count: number }) => LocalizedString;
+		/**
 		 * Export {count} {{project|projects}}
 		 */
 		exportSelectedProjects: (arg: { count: number }) => LocalizedString;
@@ -27426,7 +27711,8 @@ export type TranslationFunctions = {
 		 */
 		exportReasonEXPORT_SETTINGS_INVALID: () => LocalizedString;
 		/**
-		 * Exporting projects: {completed} / {total} completed · {failed} failed
+		 * Exporting projects: {completed} / {total} completed
+	{failed} failed
 		 */
 		exportingProjectsProgress: (arg: {
 			completed: unknown;
@@ -27663,7 +27949,8 @@ export type TranslationFunctions = {
 		 */
 		existingStylesReplaced: () => LocalizedString;
 		/**
-		 * Applying style: {completed} / {total} completed · {failed} failed
+		 * Applying style: {completed} / {total} completed
+	{failed} failed
 		 */
 		applyingStyleProgress: (arg: {
 			completed: unknown;
@@ -28723,13 +29010,13 @@ export type TranslationFunctions = {
 		 */
 		noOngoingExports: () => LocalizedString;
 		/**
+		 * Remove successful exports from history
+		 */
+		clearCompleted: () => LocalizedString;
+		/**
 		 * {count} in progress
 		 */
 		inProgressCount: (arg: { count: unknown }) => LocalizedString;
-		/**
-		 * Clear completed
-		 */
-		clearCompleted: () => LocalizedString;
 		/**
 		 * Total:
 		 */
@@ -33487,11 +33774,11 @@ export type TranslationFunctions = {
 		 */
 		downloading: () => LocalizedString;
 		/**
-		 * Update Failed
+		 * Download failed
 		 */
 		updateFailedTitle: () => LocalizedString;
 		/**
-		 * Something went wrong while updating. Please try again or download the update manually.
+		 * Would you like to open this release on GitHub to download the update manually?
 		 */
 		updateFailedMessage: () => LocalizedString;
 		/**
@@ -33511,7 +33798,7 @@ export type TranslationFunctions = {
 		 */
 		updateChangelog: () => LocalizedString;
 		/**
-		 * Download Manually
+		 * Open on GitHub
 		 */
 		downloadManually: () => LocalizedString;
 		/**
@@ -33588,6 +33875,266 @@ export type TranslationFunctions = {
 		continue: () => LocalizedString;
 	};
 	exporterMonitor: {
+		/**
+		 * Write
+		 */
+		writeShort: () => LocalizedString;
+		/**
+		 * Hide for 7 days
+		 */
+		hideWeek: () => LocalizedString;
+		/**
+		 * Exports
+		 */
+		title: () => LocalizedString;
+		/**
+		 * Queue
+		 */
+		queue: () => LocalizedString;
+		/**
+		 * History
+		 */
+		history: () => LocalizedString;
+		/**
+		 * Expand
+		 */
+		expand: () => LocalizedString;
+		/**
+		 * Minimize
+		 */
+		collapse: () => LocalizedString;
+		/**
+		 * Details
+		 */
+		details: () => LocalizedString;
+		/**
+		 * Recent exports
+		 */
+		recent: () => LocalizedString;
+		/**
+		 * View all
+		 */
+		all: () => LocalizedString;
+		/**
+		 * Search for a file…
+		 */
+		search: () => LocalizedString;
+		/**
+		 * All statuses
+		 */
+		states: () => LocalizedString;
+		/**
+		 * Successful
+		 */
+		done: () => LocalizedString;
+		/**
+		 * Failed
+		 */
+		failed: () => LocalizedString;
+		/**
+		 * Canceled
+		 */
+		cancelled: () => LocalizedString;
+		/**
+		 * Today
+		 */
+		today: () => LocalizedString;
+		/**
+		 * Yesterday
+		 */
+		yesterday: () => LocalizedString;
+		/**
+		 * This week
+		 */
+		week: () => LocalizedString;
+		/**
+		 * Older
+		 */
+		older: () => LocalizedString;
+		/**
+		 * Empty queue
+		 */
+		noQueue: () => LocalizedString;
+		/**
+		 * No exports
+		 */
+		empty: () => LocalizedString;
+		/**
+		 * Your exported files will appear here.
+		 */
+		emptyHint: () => LocalizedString;
+		/**
+		 * No matching file
+		 */
+		noResult: () => LocalizedString;
+		/**
+		 * No exports with this status
+		 */
+		noStatus: () => LocalizedString;
+		/**
+		 * Reset filters
+		 */
+		reset: () => LocalizedString;
+		/**
+		 * Select a file.
+		 */
+		choose: () => LocalizedString;
+		/**
+		 * Clean up
+		 */
+		clean: () => LocalizedString;
+		/**
+		 * Remove from history
+		 */
+		removeHistory: () => LocalizedString;
+		/**
+		 * Delete file
+		 */
+		deleteFile: () => LocalizedString;
+		/**
+		 * Delete this file from disk and remove it from history?
+		 */
+		deleteFileConfirm: () => LocalizedString;
+		/**
+		 * Files will stay on your device.
+		 */
+		keepFiles: () => LocalizedString;
+		/**
+		 * Entire history
+		 */
+		clearAll: () => LocalizedString;
+		/**
+		 * One render at a time
+		 */
+		oneAtTime: () => LocalizedString;
+		/**
+		 * Elapsed
+		 */
+		elapsed: () => LocalizedString;
+		/**
+		 * Remaining
+		 */
+		remaining: () => LocalizedString;
+		/**
+		 * Video
+		 */
+		video: () => LocalizedString;
+		/**
+		 * Audio
+		 */
+		audio: () => LocalizedString;
+		/**
+		 * fps
+		 */
+		fps: () => LocalizedString;
+		/**
+		 * kbps
+		 */
+		kbps: () => LocalizedString;
+		/**
+		 * Created
+		 */
+		created: () => LocalizedString;
+		/**
+		 * Render speed
+		 */
+		speed: () => LocalizedString;
+		/**
+		 * File size
+		 */
+		size: () => LocalizedString;
+		/**
+		 * Source project
+		 */
+		source: () => LocalizedString;
+		/**
+		 * Source project preview
+		 */
+		preview: () => LocalizedString;
+		/**
+		 * Source project unavailable
+		 */
+		unavailable: () => LocalizedString;
+		/**
+		 * Batch
+		 */
+		batch: () => LocalizedString;
+		/**
+		 * Variant
+		 */
+		variant: () => LocalizedString;
+		/**
+		 * Planned files
+		 */
+		planned: () => LocalizedString;
+		/**
+		 * Submitted
+		 */
+		submitted: () => LocalizedString;
+		/**
+		 * Already up to date
+		 */
+		skipped: () => LocalizedString;
+		/**
+		 * Blocked
+		 */
+		blocked: () => LocalizedString;
+		/**
+		 * Destination
+		 */
+		destination: () => LocalizedString;
+		/**
+		 * Copy path
+		 */
+		copy: () => LocalizedString;
+		/**
+		 * Path copied
+		 */
+		copied: () => LocalizedString;
+		/**
+		 * Unable to copy the path
+		 */
+		copyFailed: () => LocalizedString;
+		/**
+		 * Show in folder
+		 */
+		reveal: () => LocalizedString;
+		/**
+		 * Technical log
+		 */
+		log: () => LocalizedString;
+		/**
+		 * Adding subtitles
+		 */
+		stateSubtitles: () => LocalizedString;
+		/**
+		 * Source media missing. Check the files in the project.
+		 */
+		missing: () => LocalizedString;
+		/**
+		 * Destination in use. Close the file or choose another name.
+		 */
+		busy: () => LocalizedString;
+		/**
+		 * Not enough space. Free some disk space.
+		 */
+		disk: () => LocalizedString;
+		/**
+		 * Access denied. Check file permissions.
+		 */
+		denied: () => LocalizedString;
+		/**
+		 * Graphics device lost. Check the graphics driver.
+		 */
+		gpu: () => LocalizedString;
+		/**
+		 * Encoder error. Check the codec settings.
+		 */
+		encoding: () => LocalizedString;
+		/**
+		 * Export failed. See the technical log for details.
+		 */
+		unknown: () => LocalizedString;
 		/**
 		 * Export history was saved, but its backup could not be updated.
 		 */

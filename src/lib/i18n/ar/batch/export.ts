@@ -9,6 +9,7 @@ export default {
 	notReadyToExport: 'غير جاهز للتصدير: {count}',
 	selectOutputFolder: 'حدد مجلد الإخراج',
 	exportReadyProjects: 'تصدير المشاريع الجاهزة ({count})',
+	exportFiles: 'تصدير الملفات ({count})',
 	exportSelectedProjects: 'تصدير المشاريع المحددة ({count})',
 	exportNonReadyProjects: 'تضمين المشاريع غير الجاهزة',
 	exportNonReadyWarning:
@@ -21,6 +22,6 @@ export default {
 	exportReasonEXPORT_ACTIVE: 'عملية التصدير نشطة بالفعل',
 	exportReasonASSET_MISSING: 'ملف أصول الوسائط مفقود',
 	exportReasonEXPORT_SETTINGS_INVALID: 'إعدادات التصدير المحفوظة غير صالحة',
-	exportingProjectsProgress: 'تصدير المشاريع: اكتمل {completed} / {total} · فشل {failed}',
+	exportingProjectsProgress: 'تصدير المشاريع: اكتمل {completed} / {total}\nفشل {failed}',
 	currentExportProject: 'المشروع الحالي: {project}'
 } as const;

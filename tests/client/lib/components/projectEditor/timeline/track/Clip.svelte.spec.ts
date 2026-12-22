@@ -1297,7 +1297,7 @@ it('targets one edition of the same language from the source formula in portrait
 		const sourceLock = container.querySelector<HTMLButtonElement>(
 			'[data-kind="Subtitle"] button.inherited'
 		)!;
-		expect(sourceLock.title).toContain('English · Author');
+		expect(sourceLock.title).toContain('English (Author)');
 		sourceLock.click();
 		expect(globalState.getSubtitleTrack.locked).toBe(false);
 		expect(rows[1].querySelector('button.inherited')).toBeNull();

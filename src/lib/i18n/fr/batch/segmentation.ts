@@ -14,7 +14,7 @@ export default {
 	segmentationAlreadyRunning: 'Une autre segmentation est déjà en cours.',
 	segmentationInterrupted: 'La segmentation a été interrompue avant sa fin.',
 	segmentationQueueSummary:
-		'{active} actif · {completed} terminés · {needsReview} à vérifier · {failed} en échec · {remaining} restants',
+		'{active} {{active:actif|actifs}}\n{completed} {{completed:terminé|terminés}}\n{needsReview} à vérifier\n{failed} en échec\n{remaining} {{remaining:restant|restants}}',
 	segmentationCompletedTitle: 'Segmentation Batch terminée',
 	segmentationCompletedBody:
 		'{completed} vérifiés automatiquement · {needsReview} à vérifier · {failed} en échec',

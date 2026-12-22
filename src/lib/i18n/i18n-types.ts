@@ -4586,7 +4586,7 @@ type RootTranslation = {
 			 */
 			access: string;
 			/**
-			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​a​n​d​ ​O​p​e​n​A​I​ ​r​e​c​e​i​v​e​ ​r​e​c​e​n​t​ ​m​e​s​s​a​g​e​s​,​ ​a​t​t​a​c​h​e​d​ ​i​m​a​g​e​s​ ​a​n​d​ ​t​h​e​ ​o​p​e​n​ ​p​r​o​j​e​c​t​,​ ​i​n​c​l​u​d​i​n​g​ ​u​n​s​a​v​e​d​ ​t​e​x​t​ ​a​n​d​ ​l​o​c​a​l​ ​p​a​t​h​s​.​ ​T​o​o​l​s​ ​s​e​n​d​ ​s​e​l​e​c​t​e​d​ ​b​a​t​c​h​e​s​.​ ​A​d​m​i​n​i​s​t​r​a​t​o​r​s​ ​c​a​n​ ​r​e​a​d​ ​y​o​u​r​ ​m​e​s​s​a​g​e​s​ ​a​n​d​ ​r​e​p​l​i​e​s​ ​f​o​r​ ​2​4​ ​h​o​u​r​s​.​ ​O​p​e​n​A​I​ ​h​a​s​ ​i​t​s​ ​o​w​n​ ​r​e​t​e​n​t​i​o​n​ ​p​o​l​i​c​y​.
+			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​a​n​d​ ​O​p​e​n​A​I​ ​r​e​c​e​i​v​e​ ​r​e​c​e​n​t​ ​m​e​s​s​a​g​e​s​,​ ​a​t​t​a​c​h​e​d​ ​i​m​a​g​e​s​ ​a​n​d​ ​t​h​e​ ​o​p​e​n​ ​p​r​o​j​e​c​t​,​ ​i​n​c​l​u​d​i​n​g​ ​u​n​s​a​v​e​d​ ​t​e​x​t​ ​a​n​d​ ​l​o​c​a​l​ ​p​a​t​h​s​.​ ​T​o​o​l​s​ ​s​e​n​d​ ​s​e​l​e​c​t​e​d​ ​b​a​t​c​h​e​s​.​ ​A​d​m​i​n​i​s​t​r​a​t​o​r​s​ ​c​a​n​ ​r​e​a​d​ ​y​o​u​r​ ​m​e​s​s​a​g​e​s​ ​a​n​d​ ​r​e​p​l​i​e​s​.​ ​O​n​l​y​ ​c​h​a​t​ ​t​e​x​t​ ​i​s​ ​k​e​p​t​ ​i​n​d​e​f​i​n​i​t​e​l​y​,​ ​u​n​t​i​l​ ​a​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​d​e​l​e​t​e​s​ ​i​t​.​ ​O​p​e​n​A​I​ ​h​a​s​ ​i​t​s​ ​o​w​n​ ​r​e​t​e​n​t​i​o​n​ ​p​o​l​i​c​y​.
 			 */
 			privacy: string;
 			/**
@@ -22640,7 +22640,7 @@ export type TranslationFunctions = {
 			 */
 			access: () => LocalizedString;
 			/**
-			 * Quran Caption and OpenAI receive recent messages, attached images and the open project, including unsaved text and local paths. Tools send selected batches. Administrators can read your messages and replies for 24 hours. OpenAI has its own retention policy.
+			 * Quran Caption and OpenAI receive recent messages, attached images and the open project, including unsaved text and local paths. Tools send selected batches. Administrators can read your messages and replies. Only chat text is kept indefinitely, until an administrator deletes it. OpenAI has its own retention policy.
 			 */
 			privacy: () => LocalizedString;
 			/**

@@ -28,7 +28,7 @@ export default {
 		network: 'Connexion interrompue. Vérifiez le réseau.',
 		access: 'L’accès à l’IA n’est pas activé sur cet appareil.',
 		privacy:
-			'Quran Caption et OpenAI reçoivent vos échanges récents, les images jointes et le projet ouvert, y compris les textes non enregistrés et les chemins locaux. Les outils envoient les lots sélectionnés. Les administrateurs peuvent lire vos messages et les réponses pendant 24 h. OpenAI applique ses propres règles de conservation.',
+			'Quran Caption et OpenAI reçoivent vos échanges récents, les images jointes et le projet ouvert, y compris les textes non enregistrés et les chemins locaux. Les outils envoient les lots sélectionnés. Les administrateurs peuvent lire vos messages et les réponses. Seul le texte du chat est conservé sans limite de durée, jusqu’à suppression par un administrateur. OpenAI applique ses propres règles de conservation.',
 		accept: 'Accepter et continuer',
 		askHome: 'Comment créer ma première vidéo ?',
 		askProject: 'Comment améliorer la lisibilité de ma traduction ?',

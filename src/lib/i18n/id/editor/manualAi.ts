@@ -28,7 +28,7 @@ export default {
 		network: 'Koneksi terputus. Periksa jaringan.',
 		access: 'Akses AI belum aktif di perangkat ini.',
 		privacy:
-			'Quran Caption dan OpenAI menerima percakapan terbaru, gambar terlampir, dan proyek terbuka, termasuk teks yang belum disimpan serta jalur berkas. Alat mengirim kelompok terpilih. Admin dapat membaca pesan dan balasan Anda selama 24 jam. OpenAI memiliki kebijakan penyimpanan sendiri.',
+			'Quran Caption dan OpenAI menerima percakapan terbaru, gambar terlampir, dan proyek terbuka, termasuk teks yang belum disimpan serta jalur berkas. Alat mengirim kelompok terpilih. Admin dapat membaca pesan dan balasan Anda. Hanya teks percakapan yang disimpan tanpa batas waktu hingga dihapus oleh admin. OpenAI memiliki kebijakan penyimpanan sendiri.',
 		accept: 'Setuju dan lanjutkan',
 		askHome: 'Bagaimana cara membuat video pertama saya?',
 		askProject: 'Bagaimana agar terjemahan saya lebih mudah dibaca?',

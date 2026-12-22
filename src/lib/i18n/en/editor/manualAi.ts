@@ -28,7 +28,7 @@ export default {
 		network: 'Connection lost. Check your network.',
 		access: 'AI access is not enabled on this device.',
 		privacy:
-			'Quran Caption and OpenAI receive recent messages, attached images and the open project, including unsaved text and local paths. Tools send selected batches. Administrators can read your messages and replies for 24 hours. OpenAI has its own retention policy.',
+			'Quran Caption and OpenAI receive recent messages, attached images and the open project, including unsaved text and local paths. Tools send selected batches. Administrators can read your messages and replies. Only chat text is kept indefinitely, until an administrator deletes it. OpenAI has its own retention policy.',
 		accept: 'Accept and continue',
 		askHome: 'How do I make my first video?',
 		askProject: 'How can I make my translation easier to read?',

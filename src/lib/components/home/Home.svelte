@@ -897,6 +897,14 @@
 		background: #01060d99;
 		backdrop-filter: blur(6px);
 	}
+	@media (max-width: 1023px) and (pointer: coarse) {
+		.content {
+			scrollbar-width: none;
+		}
+		.content::-webkit-scrollbar {
+			width: 0;
+		}
+	}
 	@media (max-width: 1023px) {
 		.content {
 			padding: 18px 15px 0;

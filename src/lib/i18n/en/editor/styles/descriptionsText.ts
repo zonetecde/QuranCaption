@@ -17,7 +17,7 @@ export default {
 			'Scale calligraphic predefined istiʿādhas independently from other subtitles.',
 		'verse-number-format': 'Change the format of verse numbers. Supported tags: <number>, <br>.',
 		'verse-number-position': 'Set the position of verse numbers',
-		'verse-number-numeral-system': 'Choose how verse number digits are written in translations.',
+		'verse-number-numeral-system': 'Choose the digits used for verse numbers.',
 		'verse-number-vertical-position':
 			'Change the vertical position of the verse number (pixels from center)',
 		'verse-number-horizontal-position':

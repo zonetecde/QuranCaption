@@ -6174,7 +6174,7 @@ type RootTranslation = {
 			 */
 			'verse-number-position': string;
 			/**
-			 * C​h​o​o​s​e​ ​h​o​w​ ​v​e​r​s​e​ ​n​u​m​b​e​r​ ​d​i​g​i​t​s​ ​a​r​e​ ​w​r​i​t​t​e​n​ ​i​n​ ​t​r​a​n​s​l​a​t​i​o​n​s​.
+			 * C​h​o​o​s​e​ ​t​h​e​ ​d​i​g​i​t​s​ ​u​s​e​d​ ​f​o​r​ ​v​e​r​s​e​ ​n​u​m​b​e​r​s​.
 			 */
 			'verse-number-numeral-system': string;
 			/**
@@ -24000,7 +24000,7 @@ export type TranslationFunctions = {
 			 */
 			'verse-number-position': () => LocalizedString;
 			/**
-			 * Choose how verse number digits are written in translations.
+			 * Choose the digits used for verse numbers.
 			 */
 			'verse-number-numeral-system': () => LocalizedString;
 			/**

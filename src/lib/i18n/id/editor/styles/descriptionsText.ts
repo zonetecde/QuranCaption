@@ -17,7 +17,7 @@ export default {
 		'istiadha-scale': 'Ubah skala istiʿādha kaligrafi secara terpisah dari takarir lainnya.',
 		'verse-number-format': 'Ubah format nomor ayat. Tag yang didukung: <number>, <br>.',
 		'verse-number-position': 'Atur posisi nomor ayat',
-		'verse-number-numeral-system': 'Pilih cara penulisan angka untuk nomor ayat dalam terjemahan.',
+		'verse-number-numeral-system': 'Pilih sistem angka untuk penomoran ayat.',
 		'verse-number-vertical-position': 'Ubah posisi vertikal nomor ayat (piksel dari tengah)',
 		'verse-number-horizontal-position': 'Ubah posisi horizontal nomor ayat (piksel dari tengah)',
 		text: 'Atur tampilan dan format teks takarir',

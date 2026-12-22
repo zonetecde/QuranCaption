@@ -1,4 +1,4 @@
-import { textColor } from './compositeStyles';
+import { textColor, verseNumberNumerals } from './compositeStyles';
 import { animationProperties } from './animations';
 import type { CategoryDefinition } from './types';
 import { textDefaults } from '../textProperties';
@@ -821,7 +821,11 @@ export default [
 				},
 				{
 					id: 'typography',
-					styleIds: ['verse-number-format', 'verse-number-text-style']
+					styleIds: [
+						'verse-number-format',
+						'verse-number-numeral-system',
+						'verse-number-text-style'
+					]
 				},
 				{
 					id: 'layout',
@@ -849,6 +853,7 @@ export default [
 				valueType: 'text',
 				icon: 'format_quote'
 			},
+			verseNumberNumerals,
 			{
 				id: 'verse-number-text-style',
 				name: 'Text Styles',

@@ -16,7 +16,7 @@ export default {
 		'istiadha-scale': 'اضبط حجم الاستعاذة الخطية بشكل مستقل عن الترجمة الأخرى.',
 		'verse-number-format': 'تغيير تنسيق أرقام الآيات. العلامات المدعومة: <number>، <br>.',
 		'verse-number-position': 'ضبط موضع أرقام الآيات',
-		'verse-number-numeral-system': 'اختر كيفية كتابة أرقام أرقام الآية في الترجمات.',
+		'verse-number-numeral-system': 'اختر نظام الأرقام المستخدم لترقيم الآيات.',
 		'verse-number-vertical-position': 'تغيير الوضع الرأسي لرقم الآية (البكسل من المركز)',
 		'verse-number-horizontal-position': 'تغيير الوضع الأفقي لرقم الآية (البكسل من المركز)',
 		text: 'التحكم في مظهر وتنسيق نص الترجمة',

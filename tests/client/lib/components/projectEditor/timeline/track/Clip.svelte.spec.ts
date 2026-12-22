@@ -1708,6 +1708,7 @@ it('keeps element settings expanded and inert until enabled without flashing the
 		['video-frame', 'video-frame-enable', 'video-frame-color'],
 		['ayah-container', 'show-ayah-container', 'ayah-container-image'],
 		['verse-number', 'show-verse-number', 'verse-number-format'],
+		['verse-number', 'show-verse-number', 'verse-number-numeral-system'],
 		['surah-name', 'show-surah-name', 'surah-calligraphy-style'],
 		['reciter-name', 'show-reciter-name', 'show-microphone']
 	] as const) {

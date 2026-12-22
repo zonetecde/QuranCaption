@@ -2,6 +2,16 @@ import { animationProperties } from './animations';
 import type { PropertyDefinition } from './types';
 import { textDefaults } from '../textProperties';
 
+export const verseNumberNumerals = {
+	id: 'verse-number-numeral-system',
+	name: 'Verse Number Numerals',
+	description: 'Choose the digits used for verse numbers.',
+	value: 'Western Arabic',
+	valueType: 'select',
+	options: ['Western Arabic', 'Arabic-Indic', 'Persian', 'Urdu', 'Bengali', 'Hindi'],
+	icon: 'pin'
+} as const satisfies PropertyDefinition;
+
 export const textColor = {
 	id: 'text-color',
 	name: 'Color',

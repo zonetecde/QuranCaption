@@ -1,4 +1,5 @@
 import { animationProperties } from './animations';
+import { verseNumberNumerals } from './compositeStyles';
 import type { CategoryDefinition } from './types';
 import { textDefaults } from '../textProperties';
 
@@ -335,15 +336,7 @@ export default [
 				options: ['before', 'after'],
 				icon: '123'
 			},
-			{
-				id: 'verse-number-numeral-system',
-				name: 'Verse Number Numerals',
-				description: 'Choose how verse number digits are written in translations.',
-				value: 'Western Arabic',
-				valueType: 'select',
-				options: ['Western Arabic', 'Arabic-Indic', 'Persian', 'Urdu', 'Bengali', 'Hindi'],
-				icon: 'pin'
-			}
+			verseNumberNumerals
 		]
 	},
 	{

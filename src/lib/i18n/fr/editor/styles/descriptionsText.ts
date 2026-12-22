@@ -22,8 +22,7 @@ export default {
 		'verse-number-format':
 			'Modifier le format des numéros de versets. Balises prises en charge : <number>, <br>.',
 		'verse-number-position': 'Définir la position des numéros de versets',
-		'verse-number-numeral-system':
-			'Choisir la façon d’écrire les chiffres des numéros de versets dans les traductions.',
+		'verse-number-numeral-system': 'Choisir les chiffres utilisés pour numéroter les versets.',
 		'verse-number-vertical-position':
 			'Modifier la position verticale du numéro de verset (pixels depuis le centre)',
 		'verse-number-horizontal-position':

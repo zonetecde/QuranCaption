@@ -363,10 +363,7 @@ export function listCaptionRuns(
 			return [];
 		const number = verseRange(project, clip.startTime);
 		if (!number || number.first !== clip) return [];
-		const format = String(
-			global.getEffectiveValue('verse-number-format', undefined, clip.startTime)
-		);
-		return [numberOverlayRun(number, project.detail.verseRange, format, true)];
+		return [numberOverlayRun(number, project.detail.verseRange, global, clip.startTime, true)];
 	}
 	if (!videoStyle.doesTargetStyleExist(id)) return [];
 	const target = videoStyle.getStylesOfTarget(id);

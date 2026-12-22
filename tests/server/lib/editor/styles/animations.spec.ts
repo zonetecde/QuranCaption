@@ -451,6 +451,33 @@ it('round trips stacked word effects and local overrides in the current format',
 	expect(readStyles(saved, true)[0].getEffectiveValue('animation-11', 2)).toBe(slot);
 });
 
+it('localizes only the numeric verse overlay tags in editing and saved project rendering', () => {
+	const { project } = target();
+	const { timeline, videoStyle } = project.content;
+	const [first, last] = timeline
+		.getRecitationTrack()
+		.clips.filter((c) => c instanceof SubtitleClip);
+	first.surah = last.surah = 18;
+	first.verse = 2;
+	last.verse = 110;
+	project.detail.verseRange.parts = [{ surah: 18, verseStart: 2, verseEnd: 110 }];
+	const global = videoStyle.getStylesOfTarget('global');
+	global.setStyle('show-verse-number', true);
+	global.setStyle(
+		'verse-number-format',
+		'আয়াত <number><br><surah>:<verse> (<min-range>–<max-range>) 2026'
+	);
+	expect(listCaptionRuns(project, first, 'verse-number')[0].text).toBe(
+		'আয়াত 2\n18:2 (2–110) 2026'
+	);
+	global.setStyle('verse-number-numeral-system', 'Bengali');
+	const expected = 'আয়াত ২\n১৮:২ (২–১১০) 2026';
+	expect(listCaptionRuns(project, first, 'verse-number')[0].text).toBe(expected);
+	const loaded = decodeProject(encodeProject(project));
+	const frame = nativeCaptions(loaded, 30, [1000, 1100], undefined, undefined, true)[0];
+	expect(frame.rows.find((row) => row.id === 'verse-number')?.runs[0].text).toBe(expected);
+});
+
 it('prefixes a translation according to its own first word even across Arabic fragments', () => {
 	const { project } = target();
 	const { timeline, videoStyle, projectTranslation } = project.content;

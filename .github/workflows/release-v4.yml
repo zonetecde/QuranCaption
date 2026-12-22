@@ -35,7 +35,32 @@ permissions:
   contents: read
 
 jobs:
+  posthog:
+    if:
+      inputs.test && inputs.targets == 'posthog' && github.ref == 'refs/heads/qc/v4' && inputs.sha
+      == github.sha
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Send one anonymous diagnostic event without building
+        env:
+          PUBLIC_POSTHOG_KEY: ${{ secrets.PUBLIC_POSTHOG_KEY }}
+          PUBLIC_POSTHOG_HOST: ${{ secrets.PUBLIC_POSTHOG_HOST }}
+        run: |
+          node --input-type=module <<'JS'
+          const { PUBLIC_POSTHOG_KEY: key, PUBLIC_POSTHOG_HOST: host, GITHUB_RUN_ID: id } = process.env;
+          if (!/^phc_[a-zA-Z0-9_-]+$/.test(key) || !/^https:\/\/eu\.i\.posthog\.com\/?$/.test(host)) throw Error('Check public ingestion credentials');
+          const response = await fetch(new URL('/i/v0/e/', host), {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ api_key: key, event: 'qc_release_diagnostic',
+              properties: { distinct_id: 'test-' + id, app_environment: 'test', run_id: id, $process_person_profile: false } })
+          });
+          if (!response.ok) throw Error('PostHog HTTP ' + response.status);
+          JS
+
   plan:
+    if: inputs.targets != 'posthog'
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -51,6 +76,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Reject private keys before injecting public analytics settings
+        if: ${{ !inputs.test }}
+        env:
+          KEY: ${{ secrets.PUBLIC_POSTHOG_KEY }}
+          HOST: ${{ secrets.PUBLIC_POSTHOG_HOST }}
+        run: |
+          [[ "$KEY" =~ ^phc_[a-zA-Z0-9_-]+$ && "${HOST%/}" == 'https://eu.i.posthog.com' ]]
       - name: Validate dispatch
         id: plan
         run: node scripts/distribution/release-v4.mjs plan
@@ -256,7 +288,7 @@ jobs:
 
   report:
     needs: [plan, desktop, android, assemble]
-    if: always()
+    if: always() && inputs.targets != 'posthog'
     runs-on: ubuntu-24.04
     env:
       PLAN_RESULT: ${{ needs.plan.result }}

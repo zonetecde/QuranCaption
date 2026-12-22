@@ -5,8 +5,13 @@
 
 	let {
 		create,
-		importProject
-	}: { create: (kind: ProjectKind) => void; importProject: () => Promise<void> } = $props();
+		importProject,
+		openHome
+	}: {
+		create: (kind: ProjectKind) => void;
+		importProject: () => Promise<void>;
+		openHome: () => void;
+	} = $props();
 	const kinds = ['recitation', 'speech'] as const;
 	let seed = 7;
 	/** Reproduit les étoiles et l'onde fixes de l'illustration.
@@ -113,6 +118,13 @@
 			onclick={importProject}
 			><Icon name="Upload" size={16} />{$LL.home.library.importExisting()}</button
 		>
+		<button
+			type="button"
+			class="mx-auto flex h-10 items-center gap-2 text-secondary hover:underline"
+			onclick={openHome}
+		>
+			<Icon name="LayoutGrid" size={15} />{$LL.home.library.openHome()}
+		</button>
 	</section>
 </div>
 

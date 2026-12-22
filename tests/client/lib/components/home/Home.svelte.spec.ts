@@ -74,20 +74,40 @@ test('resizes the desktop explorer and restores its width from the collapsed rai
 	await expect.poll(() => container.querySelector('nav')?.clientWidth).toBe(width);
 });
 
-test.each([0, 1])('offers three actions on first launch and preselects mode %i', async (index) => {
+test.each([0, 1])('offers four actions on first launch and preselects mode %i', async (index) => {
 	globalState.settings = new Settings();
 	vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
 	vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
 	vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
 	vi.spyOn(ProjectService, 'loadUserProjectsDetails').mockResolvedValue([]);
 	const { container } = render(Home);
-	await vi.waitFor(() => expect(container.querySelectorAll('.welcome button')).toHaveLength(3));
+	await vi.waitFor(() => expect(container.querySelectorAll('.welcome button')).toHaveLength(4));
 	container.querySelectorAll<HTMLButtonElement>('.choices button')[index].click();
 	await vi.waitFor(() =>
 		expect(container.querySelectorAll('.panel .choice')[index]?.getAttribute('aria-pressed')).toBe(
 			'true'
 		)
 	);
+});
+
+test('opens the empty library and remembers the welcome dismissal on remount', async () => {
+	globalState.settings = new Settings();
+	vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+	vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
+	vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
+	vi.spyOn(ProjectService, 'loadUserProjectsDetails').mockResolvedValue([]);
+	const { container } = render(Home);
+	await vi.waitFor(() => expect(container.querySelector('.welcome')).toBeTruthy());
+	container.querySelector<HTMLButtonElement>('.welcome section > button:last-child')!.click();
+	await tick();
+	expect(container.querySelector('.heading .count')?.textContent).toBe('0');
+	expect(globalState.settings.persistentUiState.homeWelcomeDismissed).toBe(true);
+	cleanup();
+	const next = render(Home);
+	await vi.waitFor(() =>
+		expect(next.container.querySelector('.heading .count')?.textContent).toBe('0')
+	);
+	expect(next.container.querySelector('.welcome, [data-project-card]')).toBeNull();
 });
 
 test('features only the last edited project and restores its card when collapsed', async () => {

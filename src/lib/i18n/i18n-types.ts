@@ -16143,6 +16143,14 @@ type RootTranslation = {
 			 */
 			listView: string;
 			/**
+			 * G​o​ ​t​o​ ​h​o​m​e
+			 */
+			openHome: string;
+			/**
+			 * N​o​ ​p​r​o​j​e​c​t​s​ ​y​e​t
+			 */
+			noProjects: string;
+			/**
 			 * N​o​ ​m​a​t​c​h​i​n​g​ ​p​r​o​j​e​c​t​s
 			 */
 			noMatches: string;
@@ -33077,6 +33085,14 @@ export type TranslationFunctions = {
 			 * List view
 			 */
 			listView: () => LocalizedString;
+			/**
+			 * Go to home
+			 */
+			openHome: () => LocalizedString;
+			/**
+			 * No projects yet
+			 */
+			noProjects: () => LocalizedString;
 			/**
 			 * No matching projects
 			 */

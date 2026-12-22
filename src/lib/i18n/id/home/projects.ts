@@ -19,6 +19,8 @@ export default {
 		searchPerson: 'Cari atau ketik nama',
 		gridView: 'Tampilan kisi',
 		listView: 'Tampilan daftar',
+		openHome: 'Buka beranda',
+		noProjects: 'Belum ada proyek',
 		noMatches: 'Tidak ada proyek yang cocok',
 		noStars: 'Belum ada proyek favorit',
 		noBatches: 'Belum ada batch',

@@ -513,8 +513,17 @@
 			</div>
 		</div>
 	</div>
-{:else if empty}
-	<Welcome {create} {importProject} />
+{:else if empty && !prefs?.homeWelcomeDismissed}
+	<Welcome
+		{create}
+		{importProject}
+		openHome={() => {
+			if (!prefs) return;
+			prefs.homeWelcomeDismissed = true;
+			selectExplorerNode(ALL_PROJECTS_SELECTION);
+			void Settings.save();
+		}}
+	/>
 {:else}
 	{#snippet sidebar()}
 		<ProjectExplorerSidebar
@@ -683,7 +692,9 @@
 						})}{/if}<Icon name="X" size={14} /></button
 				>
 			{/if}
-			{#if !count}
+			{#if empty && explorerSelection.kind === 'all' && !query && !filtered && filterKind === 'all'}
+				<p class="text-secondary text-center py-16">{$LL.home.library.noProjects()}</p>
+			{:else if !count}
 				<div class="grid justify-items-center gap-4 py-16">
 					<h2>
 						{query || filtered || filterKind !== 'all'

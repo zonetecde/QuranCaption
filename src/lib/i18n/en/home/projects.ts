@@ -19,6 +19,8 @@ export default {
 		searchPerson: 'Search or type a name',
 		gridView: 'Grid view',
 		listView: 'List view',
+		openHome: 'Go to home',
+		noProjects: 'No projects yet',
 		noMatches: 'No matching projects',
 		noStars: 'No starred projects',
 		noBatches: 'No batches yet',

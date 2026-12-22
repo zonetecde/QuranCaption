@@ -19,6 +19,8 @@ export default {
 		searchPerson: 'ابحث أو اكتب اسمًا',
 		gridView: 'عرض شبكي',
 		listView: 'عرض القائمة',
+		openHome: 'الانتقال إلى الصفحة الرئيسية',
+		noProjects: 'لا توجد مشاريع حتى الآن',
 		noMatches: 'لا توجد مشاريع مطابقة',
 		noStars: 'لا توجد مشاريع مفضلة',
 		noBatches: 'لا توجد دفعات بعد',

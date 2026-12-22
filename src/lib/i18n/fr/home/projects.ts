@@ -19,6 +19,8 @@ export default {
 		searchPerson: 'Cherchez ou saisissez un nom',
 		gridView: 'Vue grille',
 		listView: 'Vue liste',
+		openHome: 'Accéder à l’accueil',
+		noProjects: 'Aucun projet pour le moment',
 		noMatches: 'Aucun projet correspondant',
 		noStars: 'Aucun projet favori',
 		noBatches: 'Aucun lot pour le moment',

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import {
 	createCipheriv,
+	createDecipheriv,
 	createHash,
 	createPublicKey,
 	publicEncrypt,
@@ -183,9 +184,9 @@ export async function fileEvidence(path) {
  * @param {{version: string}} release Version attendue.
  * @param {string} target Cible desktop.
  * @param {string} output Dossier de préparation.
- * @returns {void}
+ * @returns {Promise<void>}
  */
-function stageDesktop({ version }, target, output) {
+async function stageDesktop({ version }, target, output) {
 	const config = desktopTargets[target];
 	const bundle = join('src-tauri', 'target', config.rust, 'release', 'bundle');
 	mkdirSync(output, { recursive: true });
@@ -231,6 +232,14 @@ function stageDesktop({ version }, target, output) {
 	for (const name of Object.values(config.updaters)) {
 		copyFileSync(staged[name] + '.sig', join(output, name + '.sig'));
 	}
+	for (const name of readdirSync(output))
+		await transferDesktop(
+			output,
+			name,
+			process.env.QC_DESKTOP_ARTIFACT_KEY,
+			process.env.GITHUB_RUN_ID,
+			false
+		);
 }
 
 /**
@@ -299,6 +308,37 @@ function inspectAndroid({ version, code, sha }, apk, aab) {
 		sha,
 		certificateSha256
 	};
+}
+
+/**
+ * Protège les installateurs en transit dans les artefacts Actions du dépôt public.
+ * @param {string} dir Répertoire du paquet.
+ * @param {string} name Nom du fichier.
+ * @param {string} secret Clé dédiée au transfert entre jobs.
+ * @param {string} run Identifiant immuable de l’exécution.
+ * @param {boolean} decrypt Déchiffrement avant les vérifications de signature.
+ * @returns {Promise<void>} Transfert authentifié.
+ */
+export async function transferDesktop(dir, name, secret, run, decrypt) {
+	const key = Buffer.from(secret || '', 'base64');
+	if (key.length !== 32 || !run) throw Error('Missing private desktop transfer configuration');
+	const path = join(dir, name),
+		metadata = path + '.auth.enc',
+		aad = Buffer.from(run + ':' + name);
+	if (decrypt) {
+		const header = readFileSync(metadata);
+		if (header.length !== 28) throw Error('Invalid transfer metadata');
+		const decipher = createDecipheriv('aes-256-gcm', key, header.subarray(0, 12));
+		decipher.setAAD(aad);
+		decipher.setAuthTag(header.subarray(12));
+		await pipeline(createReadStream(path + '.enc'), decipher, createWriteStream(path));
+	} else {
+		const iv = randomBytes(12);
+		const cipher = createCipheriv('aes-256-gcm', key, iv);
+		cipher.setAAD(aad);
+		await pipeline(createReadStream(path), cipher, createWriteStream(path + '.enc'));
+		writeFileSync(metadata, Buffer.concat([iv, cipher.getAuthTag()]));
+	}
 }
 
 /**
@@ -397,6 +437,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 			].join('\n') + '\n'
 		);
 	} else if (mode === 'configure') configureVersion(release, target === 'android');
-	else if (mode === 'desktop') stageDesktop(release, target, output);
+	else if (mode === 'desktop') await stageDesktop(release, target, output);
 	else if (mode === 'android') await stageAndroid(release, output);
 }

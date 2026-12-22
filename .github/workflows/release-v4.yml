@@ -150,7 +150,7 @@ jobs:
           PUBLIC_POSTHOG_KEY: ${{ !inputs.test && secrets.PUBLIC_POSTHOG_KEY || '' }}
           PUBLIC_POSTHOG_HOST: ${{ !inputs.test && secrets.PUBLIC_POSTHOG_HOST || '' }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_CLIENT_SECRET: ${{ !inputs.test && secrets.YOUTUBE_CLIENT_SECRET || '' }}
         run: |
           npm run tauri -- build --target "$RUST_TARGET" --bundles "$BUNDLES" --ci
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -161,12 +161,13 @@ jobs:
       - name: Verify and stage desktop packages
         shell: bash
         env:
+          QC_DESKTOP_ARTIFACT_KEY: ${{ secrets.QC_DESKTOP_ARTIFACT_KEY }}
           RELEASE_TARGET: ${{ matrix.target }}
         run: node scripts/distribution/release-v4.mjs desktop "$RELEASE_TARGET" release-desktop
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.target }}
-          path: release-desktop/
+          path: release-desktop/*.enc
           if-no-files-found: error
           compression-level: 0
           overwrite: true
@@ -306,6 +307,7 @@ jobs:
       - name: Verify packages and update the draft
         env:
           GH_TOKEN: ${{ github.token }}
+          QC_DESKTOP_ARTIFACT_KEY: ${{ secrets.QC_DESKTOP_ARTIFACT_KEY }}
           ANDROID_METADATA: ${{ needs.android.outputs.metadata }}
         run: node scripts/distribution/assemble-release-v4.mjs
       - uses: actions/upload-artifact@v4

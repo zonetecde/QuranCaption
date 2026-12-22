@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, createReadStream, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { desktopTargets, fileEvidence, releasePlan } from './release-v4.mjs';
+import { transferDesktop, desktopTargets, fileEvidence, releasePlan } from './release-v4.mjs';
 
 const release = releasePlan();
 const {
@@ -204,6 +204,16 @@ const local = new Map();
 for (const { target } of release.desktop) {
 	const directory = `release-input/desktop-${target}`;
 	const signatures = {};
+	const config = desktopTargets[target];
+	for (const name of [...config.files, ...Object.values(config.updaters).map((n) => n + '.sig')]) {
+		await transferDesktop(
+			directory,
+			name,
+			process.env.QC_DESKTOP_ARTIFACT_KEY,
+			process.env.GITHUB_RUN_ID,
+			true
+		);
+	}
 	for (const [platform, updater] of Object.entries(desktopTargets[target].updaters)) {
 		const signature = readFileSync(join(directory, updater + '.sig'), 'utf8').trim();
 		verifySignature(join(directory, updater), signature, pubkey);

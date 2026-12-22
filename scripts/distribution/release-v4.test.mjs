@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { configureVersion, encryptAndroid, plan } from './release-v4.mjs';
+import { transferDesktop, configureVersion, encryptAndroid, plan } from './release-v4.mjs';
 
 const sha = 'a'.repeat(40);
 const selection = {
@@ -130,4 +130,19 @@ test('encrypts each Android file independently with a wrapped AES key', async (c
 		]);
 		assert.deepEqual(plaintext, readFileSync(files[name]));
 	}
+});
+
+test('keeps desktop installers private and binds decryption to this run and file', async (context) => {
+	const dir = mkdtempSync(join(tmpdir(), 'qc-private-'));
+	context.after(() => rmSync(dir, { recursive: true, force: true }));
+	const name = 'QuranCaption.Windows.exe',
+		raw = join(dir, name),
+		key = Buffer.alloc(32, 42).toString('base64');
+	writeFileSync(raw, 'private installer');
+	await transferDesktop(dir, name, key, 'run-a', false);
+	assert.ok(!readFileSync(raw + '.enc').includes('private installer'));
+	await assert.rejects(transferDesktop(dir, name, key, 'run-b', true));
+	await transferDesktop(dir, name, key, 'run-a', true);
+	assert.equal(readFileSync(raw, 'utf8'), 'private installer');
+	await assert.rejects(transferDesktop(dir, name, '', 'run-a', false));
 });

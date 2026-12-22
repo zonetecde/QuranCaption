@@ -16,6 +16,7 @@
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
+	import ScreenInspector from '../animations/ScreenInspector.svelte';
 	import AnimationLibrary from '../animations/AnimationLibrary.svelte';
 	import AnimationInspector from '../animations/AnimationInspector.svelte';
 	import StyleLibrary from './StyleLibrary.svelte';
@@ -48,6 +49,7 @@
 	const animations = $derived(
 		project?.projectEditorState.currentTab === ProjectEditorTabs.Animations
 	);
+	const screen = $derived(animations && styles.screenMode && styles.animationTab === 'animation');
 	const compact = $derived(display.compact);
 	const media = $derived(project && inspectedMedia());
 	const transition = $derived(project && !compact && inspectedTransition());
@@ -189,14 +191,15 @@
 				class:invisible={showingTimeline}
 				inert={showingTimeline ||
 					(!compact &&
-						(animations || styles.libraryTab === 'effects') &&
+						!animations &&
+						styles.libraryTab === 'effects' &&
 						!!project &&
 						!!layerFlags(project.content, target).locked)}
 			>
 				{#if showingTimeline && presetLibraryOpen}
 					<!-- Quitter le tiroir annule aussi la projection native. -->
 				{:else if compact && controls && project}
-					{#if animations}
+					{#if screen}<ScreenInspector />{:else if animations}
 						<AnimationInspector layer={target} />
 					{:else}
 						<StyleEditorSettings
@@ -323,7 +326,7 @@
 					{#if publishing}<PublishForm />{/if}
 					<div class="h-full" hidden={publishing}>
 						<InspectorDock
-							>{#if words}<WordInspector
+							>{#if screen}<ScreenInspector />{:else if words}<WordInspector
 								/>{:else if animations && !media && target !== 'overlay' && target !== 'video-frame'}<AnimationInspector
 									layer={target}
 								/>{:else if transition}

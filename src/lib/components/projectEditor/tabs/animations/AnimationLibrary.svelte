@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -29,7 +30,8 @@
 	import { studioLabels as studio } from '../styleEditor/studioLabels';
 	import { effectPreview, previewCombination } from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels, familyNames } from './animationLabels';
-	import { animationUi as ui, browseAnimation } from './animationUi.svelte';
+	import { animationUi as ui, browseAnimation, screenLabels } from './animationUi.svelte';
+	import ScreenLibrary from './ScreenLibrary.svelte';
 	import AnimationQuick from './AnimationQuick.svelte';
 	import AnimationCard from './AnimationCard.svelte';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
@@ -48,13 +50,10 @@
 		effects.includes(preferences.animationEffect) ? preferences.animationEffect : effects[0]
 	);
 	const tab = $derived(
-		preferences.animationTab === 'presets'
-			? 0
-			: preferences.animationTab === 'animation' && effects.length
-				? 2
-				: 1
+		preferences.animationTab === 'presets' ? 0 : preferences.animationTab === 'animation' ? 2 : 1
 	);
-	const family = $derived(tab === 0 ? -1 : tab === 1 ? timing : effectFamily);
+	const screen = $derived(tab === 2 && preferences.screenMode);
+	const family = $derived(tab === 0 ? -1 : tab === 1 ? timing : (effectFamily ?? 3));
 	const available = $derived(supportsAnimation(scope, 0));
 	let hover = $state(true);
 	const full = $derived(preferences.applyAnimationAppearance);
@@ -64,7 +63,9 @@
 		if (confirmation && !confirmation.open) confirmation.showModal();
 	});
 	let list = $state<HTMLDivElement>();
-	const query = $derived(ui.search.trim().toLocaleLowerCase());
+	let screenFilters = $state({ search: '', favorites: false });
+	const filters = $derived(screen ? screenFilters : ui);
+	const query = $derived(filters.search.trim().toLocaleLowerCase());
 	const rtl = $derived(
 		(scope.layer === 'arabic' && scope.project.kind === 'recitation') ||
 			!!scope.styles?.getEffectiveValue('text-direction', scope.clips[0])
@@ -169,12 +170,14 @@
 	}
 	$effect(() => {
 		void globalState.currentProject;
+		screenFilters = { search: '', favorites: false };
 		ui.search = '';
 		ui.favorites = false;
 	});
 	$effect(() => {
 		void scope;
 		void hover;
+		void screen;
 		void family;
 		void full;
 		void chosen;
@@ -207,173 +210,201 @@
 		{layer}
 		animations
 		{tab}
-		disabled={!effects.length}
+		{screen}
 		bind:hover
-		onselect={(i) => browseAnimation(i === 0 ? -1 : i === 1 ? timing : effectFamily)}
-		showSearch={available}
-		bind:search={ui.search}
-		bind:favorites={ui.favorites}
+		onselect={(i) => browseAnimation(i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3))}
+		showSearch={screen || available}
+		bind:search={filters.search}
+		bind:favorites={filters.favorites}
 	/>
-	{#if available}
-		{#if family >= 0 && family < 3}
-			<div class="timing flex gap-1 mx-2 mt-2">
-				{#each [0, 2, 1] as id (id)}
-					<button type="button" aria-pressed={family === id} onclick={() => browseAnimation(id)}
-						>{$familyNames[id]}</button
-					>
-				{/each}
-			</div>
-		{/if}
-		{#if !display.compact || family === -1}<p class="mx-3 mt-2 text-secondary leading-relaxed">
-				{family === -1
-					? $labels.mixHint()
-					: family === 0
-						? $labels.enterHint()
-						: family === 1
-							? $labels.outHint()
-							: family === 2
-								? $labels.loopHint()
-								: $labels.effectsHint()}
-			</p>{/if}
-		{#if family === -1}
-			<div
-				class="mode mx-3 mt-2 flex gap-1 rounded-md bg-primary p-[3px] text-xs"
-				role="group"
-				aria-label={$LL.common.apply()}
-			>
-				{#each [false, true] as look (look)}
-					<button
-						type="button"
-						class="flex-1 rounded px-2 py-2 font-semibold"
-						aria-pressed={full === look}
-						onclick={() => (preferences.applyAnimationAppearance = look)}
-						>{look ? $labels.full() : $labels.only()}</button
-					>
-				{/each}
-			</div>
-		{/if}
-		{#if family >= 3 && !query && !ui.favorites}
-			<EffectCategories
-				items={effects.map((id) => {
-					const animation = getAnimation(scope, id);
-					return {
-						group: animationGroups[id]!,
-						title: $familyNames[id],
-						enabled: animationList(animation).some((item) => item.enabled !== false),
-						selected: family === id,
-						onclick: () => browseAnimation(id)
-					};
-				})}
-			/>
-		{/if}
-		<div class="min-h-0 flex-1 overflow-y-auto p-3" bind:this={list}>
+	{#if tab === 2}
+		<div class="scope flex gap-1 mx-2 mt-2 rounded-md p-[3px] bg-primary">
+			{#each [false, true] as value}
+				<button
+					type="button"
+					class="flex-1 rounded py-2 font-semibold"
+					aria-pressed={screen === value}
+					onclick={() => {
+						preferences.screenMode = value;
+					}}>{value ? $screenLabels.screen() : $screenLabels.text()}</button
+				>
+			{/each}
+		</div>
+	{/if}
+	{#if screen}
+		<ScreenLibrary {hover} {query} favorites={filters.favorites} />
+	{:else if available}
+		<div class="contents" inert={!!layerFlags(scope.project.content, layer).locked}>
+			{#if family >= 0 && family < 3}
+				<div class="timing flex gap-1 mx-2 mt-2">
+					{#each [0, 2, 1] as id (id)}
+						<button type="button" aria-pressed={family === id} onclick={() => browseAnimation(id)}
+							>{$familyNames[id]}</button
+						>
+					{/each}
+				</div>
+			{/if}
+			{#if !display.compact || family === -1}<p class="mx-3 mt-2 text-secondary leading-relaxed">
+					{family === -1
+						? $labels.mixHint()
+						: family === 0
+							? $labels.enterHint()
+							: family === 1
+								? $labels.outHint()
+								: family === 2
+									? $labels.loopHint()
+									: $labels.effectsHint()}
+				</p>{/if}
 			{#if family === -1}
-				{#each [true, false] as personal (personal)}
-					{@const items = filtered.filter((i) => i.personal === personal)}
-					{#if items.length}
-						{#if personal || settings.animationPresets.length}<h4>
-								{personal ? $labels.custom() : $labels.mix()}
-							</h4>{/if}
-						<div class="cards mixes">
-							{#each items as item (item.id)}
-								<AnimationCard
-									{scope}
-									family={-1}
-									{hover}
-									{...item}
-									{full}
-									selected={selected === item.id}
-									onselect={() => (selected = item.id)}
-								/>
+				<div
+					class="mode mx-3 mt-2 flex gap-1 rounded-md bg-primary p-[3px] text-xs"
+					role="group"
+					aria-label={$LL.common.apply()}
+				>
+					{#each [false, true] as look (look)}
+						<button
+							type="button"
+							class="flex-1 rounded px-2 py-2 font-semibold"
+							aria-pressed={full === look}
+							onclick={() => (preferences.applyAnimationAppearance = look)}
+							>{look ? $labels.full() : $labels.only()}</button
+						>
+					{/each}
+				</div>
+			{/if}
+			{#if family >= 3 && !query && !ui.favorites}
+				<EffectCategories
+					items={effects.map((id) => {
+						const animation = getAnimation(scope, id);
+						return {
+							group: animationGroups[id]!,
+							title: $familyNames[id],
+							enabled: animationList(animation).some((item) => item.enabled !== false),
+							selected: family === id,
+							onclick: () => browseAnimation(id)
+						};
+					})}
+				/>
+			{/if}
+			<div class="min-h-0 flex-1 overflow-y-auto p-3" bind:this={list}>
+				{#if family === -1}
+					{#each [true, false] as personal (personal)}
+						{@const items = filtered.filter((i) => i.personal === personal)}
+						{#if items.length}
+							{#if personal || settings.animationPresets.length}<h4>
+									{personal ? $labels.custom() : $labels.mix()}
+								</h4>{/if}
+							<div class="cards mixes">
+								{#each items as item (item.id)}
+									<AnimationCard
+										{scope}
+										family={-1}
+										{hover}
+										{...item}
+										{full}
+										selected={selected === item.id}
+										onselect={() => (selected = item.id)}
+									/>
+								{/each}
+							</div>
+						{/if}
+					{/each}
+					{#if !filtered.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
+				{:else}
+					{#each groups as group (group.title)}
+						<h4>{group.title}</h4>
+						<div class="cards">
+							{#each group.variants as variant (group.family + '-' + variant)}
+								<AnimationCard {scope} family={group.family} {variant} {hover} />
 							{/each}
 						</div>
-					{/if}
-				{/each}
-				{#if !filtered.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
-			{:else}
-				{#each groups as group (group.title)}
-					<h4>{group.title}</h4>
-					<div class="cards">
-						{#each group.variants as variant (group.family + '-' + variant)}
-							<AnimationCard {scope} family={group.family} {variant} {hover} />
-						{/each}
+					{:else}<p>{$LL.style.noMatchingStyles()}</p>{/each}
+				{/if}
+				{#if display.compact && (family === -1 ? filtered.length : groups.length)}
+					<p class="text-center text-xs text-secondary py-2">{$studio.holdPreview()}</p>
+				{/if}
+				{#if family >= 3 && !query && !ui.favorites && animationGroups[family]}
+					<AnimationQuick {scope} category={animationGroups[family].category} />
+				{/if}
+			</div>
+			{#if family === -1 && chosen}
+				<dialog
+					bind:this={confirmation}
+					class:compact={display.compact}
+					aria-label={chosen.name}
+					oncancel={() => (selected = undefined)}
+					class="m-auto w-[min(28rem,92vw)] rounded-xl border border-color p-5 bg-secondary text-primary text-sm shadow-xl"
+				>
+					<div class="flex items-center gap-2 mb-1">
+						<strong class="truncate flex-1 text-base">{chosen.name}</strong>
+						{#if chosen.personal}<button
+								type="button"
+								title={$LL.common.delete()}
+								class="material-icons-outlined"
+								onclick={() => chosen && remove(chosen.id, chosen.name)}>delete_outline</button
+							>{/if}
+						<button
+							type="button"
+							title={$LL.common.close()}
+							class="material-icons-outlined"
+							onclick={() => (selected = undefined)}>close</button
+						>
 					</div>
-				{:else}<p>{$LL.style.noMatchingStyles()}</p>{/each}
-			{/if}
-			{#if display.compact && (family === -1 ? filtered.length : groups.length)}
-				<p class="text-center text-xs text-secondary py-2">{$studio.holdPreview()}</p>
-			{/if}
-			{#if family >= 3 && !query && !ui.favorites && animationGroups[family]}
-				<AnimationQuick {scope} category={animationGroups[family].category} />
+
+					<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
+						{$labels.replace()}
+						{changes.join(', ')}
+					</p>
+					{#if Object.values(chosen.combo.animations)
+						.flatMap(animationList)
+						.some((a) => a.sync === 'word') && getWordByWordHintTarget(scope)}<p
+							class="text-amber-400"
+						>
+							{$labels.missing()}
+						</p>{/if}
+					<div class="flex gap-2 mt-5">
+						<button
+							type="button"
+							class="flex-1 rounded-md bg-primary"
+							class:preview={!!effectPreview.value}
+							aria-pressed={display.compact ? !!effectPreview.value : undefined}
+							onclick={() => {
+								if (display.compact && effectPreview.value) effectPreview.value = undefined;
+								else if (chosen) previewCombination(scope, chosen.combo, full);
+							}}
+							onpointerenter={() =>
+								!display.compact &&
+								hover &&
+								chosen &&
+								previewCombination(scope, chosen.combo, full)}
+							onpointerleave={() => {
+								if (!display.compact) effectPreview.value = undefined;
+							}}
+							onfocus={() =>
+								!display.compact &&
+								hover &&
+								chosen &&
+								previewCombination(scope, chosen.combo, full)}
+							onblur={() => (effectPreview.value = undefined)}>{$labels.play()}</button
+						>
+						<button
+							type="button"
+							class="flex-1 rounded-md bg-accent text-accent p-2"
+							disabled={!changes.length}
+							onclick={() => chosen && apply(chosen.combo)}>{$LL.common.apply()}</button
+						>
+					</div>
+				</dialog>
 			{/if}
 		</div>
-		{#if family === -1 && chosen}
-			<dialog
-				bind:this={confirmation}
-				class:compact={display.compact}
-				aria-label={chosen.name}
-				oncancel={() => (selected = undefined)}
-				class="m-auto w-[min(28rem,92vw)] rounded-xl border border-color p-5 bg-secondary text-primary text-sm shadow-xl"
-			>
-				<div class="flex items-center gap-2 mb-1">
-					<strong class="truncate flex-1 text-base">{chosen.name}</strong>
-					{#if chosen.personal}<button
-							type="button"
-							title={$LL.common.delete()}
-							class="material-icons-outlined"
-							onclick={() => chosen && remove(chosen.id, chosen.name)}>delete_outline</button
-						>{/if}
-					<button
-						type="button"
-						title={$LL.common.close()}
-						class="material-icons-outlined"
-						onclick={() => (selected = undefined)}>close</button
-					>
-				</div>
-
-				<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
-					{$labels.replace()}
-					{changes.join(', ')}
-				</p>
-				{#if Object.values(chosen.combo.animations)
-					.flatMap(animationList)
-					.some((a) => a.sync === 'word') && getWordByWordHintTarget(scope)}<p
-						class="text-amber-400"
-					>
-						{$labels.missing()}
-					</p>{/if}
-				<div class="flex gap-2 mt-5">
-					<button
-						type="button"
-						class="flex-1 rounded-md bg-primary"
-						class:preview={!!effectPreview.value}
-						aria-pressed={display.compact ? !!effectPreview.value : undefined}
-						onclick={() => {
-							if (display.compact && effectPreview.value) effectPreview.value = undefined;
-							else if (chosen) previewCombination(scope, chosen.combo, full);
-						}}
-						onpointerenter={() =>
-							!display.compact && hover && chosen && previewCombination(scope, chosen.combo, full)}
-						onpointerleave={() => {
-							if (!display.compact) effectPreview.value = undefined;
-						}}
-						onfocus={() =>
-							!display.compact && hover && chosen && previewCombination(scope, chosen.combo, full)}
-						onblur={() => (effectPreview.value = undefined)}>{$labels.play()}</button
-					>
-					<button
-						type="button"
-						class="flex-1 rounded-md bg-accent text-accent p-2"
-						disabled={!changes.length}
-						onclick={() => chosen && apply(chosen.combo)}>{$LL.common.apply()}</button
-					>
-				</div>
-			</dialog>
-		{/if}
 	{:else}<p class="p-3 text-secondary">{$studio.chooseText()}</p>{/if}
 </aside>
 
 <style>
+	.scope button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
+	}
 	dialog {
 		color: var(--text-primary);
 	}

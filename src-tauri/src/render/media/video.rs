@@ -217,12 +217,14 @@ impl Drop for Decoder {
 /// Ne maintient de décodeurs et textures que pour les clips vidéo actifs.
 #[derive(Default)]
 pub struct Layers {
+    pub(in crate::render) screen: Vec<gpu::screen::Effect>,
     current: HashMap<usize, Decoder>,
     pub(in crate::render) picture: Vec<Layer>,
 }
 impl Layers {
     /// Recompose l'image déjà décodée sans demander de trame aux lecteurs.
     pub(in crate::render) fn restyle(&mut self, media: &ProjectMedia, time: f64) {
+        self.screen.clone_from(&media.screen);
         for layer in &mut self.picture {
             let id = layer.main.id;
             layer.main = LayerClip::at(id, &media.videos[id], time);
@@ -268,6 +270,7 @@ impl Layers {
         frame: u64,
         fps: FrameRate,
     ) -> Result<(), String> {
+        self.screen.clone_from(&media.screen);
         self.picture = media.picture(time);
         let choices = self.picture.iter().flat_map(|layer| {
             std::iter::once(layer.main.id)

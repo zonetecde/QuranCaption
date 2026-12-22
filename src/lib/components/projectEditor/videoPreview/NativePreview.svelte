@@ -15,6 +15,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
+	import { screenPreview } from '../tabs/animations/animationUi.svelte';
 	import { effectPreview } from '../tabs/styleEditor/effectPreview.svelte';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
 	import {
@@ -201,15 +202,17 @@
 		const media = nativeMedia(
 			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
-			transitionHover
+			transitionHover,
+			screenPreview.effect
 		);
+		if (screenPreview.bypass) media.screen = [];
 		// Les deux minutes de montage supplémentaires ne font pas partie de la source exportable.
 		if (globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Export)
 			media.playbackDuration = media.duration;
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
 		// Seule la scène de prévisualisation est muette, les pistes restent intactes à l’export.
 		if (muted) media.audios = [];
-		const { videos, audios, ...sources } = media;
+		const { videos, audios, screen, ...sources } = media;
 		const clips = Object.fromEntries(
 			[...videos, ...audios].map(({ id, appearance }) => [id, appearance])
 		);
@@ -220,7 +223,7 @@
 				videos: videos.map(({ appearance: _appearance, ...video }) => video),
 				audios: audios.map(({ appearance: _appearance, ...audio }) => audio)
 			}),
-			composition: JSON.stringify({ clips })
+			composition: JSON.stringify({ clips, screen })
 		};
 	});
 

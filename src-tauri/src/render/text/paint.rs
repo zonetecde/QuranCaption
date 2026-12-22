@@ -914,7 +914,7 @@ impl Cache {
         card: f32,
         mut geometry: Option<&mut FrameGeometry>,
         gpu: Upload<'_>,
-    ) -> Result<(Uniforms, Point, Vec<Instance>, Vec<(i32, u32)>), String> {
+    ) -> Result<(Uniforms, Point, Vec<Instance>, Vec<(i32, u32, bool)>), String> {
         let Some(c) = atlas.at(time_ms) else {
             let size = atlas.captions.first().map_or([1920., 1080.], |c| c.size);
             if let Some(frame) = geometry {
@@ -1125,7 +1125,7 @@ impl Cache {
             let mut iter = items.iter_mut().peekable();
             let mut offsets = Vec::new();
             for s in &states {
-                offsets.push((s.r.z, out.len() as u32));
+                offsets.push((s.r.z, out.len() as u32, s.r.subtitle));
                 if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
                     if let Some(frame) = geometry.as_deref_mut() {
                         frame.image(&s.r.id, &q, ink);

@@ -1,3 +1,5 @@
+import { screenDefaults } from '$lib/core/screenEffects';
+import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { insertText } from '$lib/components/projectEditor/timeline/timelineLanes';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
@@ -666,3 +668,29 @@ it('updates the variant source timestamp in the library after a batch rename', a
 		globalState.userProjectsDetails = previous;
 	}
 });
+
+it.each(['speech', 'recitation'] as const)(
+	'shares independent screen layers, edits and undo only within the selected %s batch members',
+	async (kind) => {
+		const { p, b, c, ctx, h } = await setup(kind);
+		ctx.writeScope = 'selectedScope';
+		const id = addScreens(p.content, [screenDefaults('glass'), screenDefaults('fog')]);
+		await flushEdits();
+		expect((await ProjectService.load(b)).content.screenEffects).toEqual(p.content.screenEffects);
+		expect((await ProjectService.load(c)).content.screenEffects).toEqual({});
+		editScreen(p.content, id, { intensity: 17 });
+		await flushEdits();
+		expect((await ProjectService.load(b)).content.screenEffects[id].intensity).toBe(17);
+		h.undo();
+		await flushEdits();
+		expect((await ProjectService.load(b)).content.screenEffects[id].intensity).toBe(
+			screenDefaults('fog').intensity
+		);
+		h.undo();
+		await flushEdits();
+		expect((await ProjectService.load(b)).content.screenEffects).toEqual({});
+		h.redo();
+		await flushEdits();
+		expect((await ProjectService.load(b)).content.overlayLayerOrder.at(-1)).toBe(id);
+	}
+);

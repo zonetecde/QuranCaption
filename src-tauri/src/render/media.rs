@@ -64,18 +64,18 @@ impl AudioTransition {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(untagged)]
-enum Curve {
+pub(super) enum Curve {
     Constant(f32),
     Keys(Vec<Key>),
 }
 #[derive(Clone, Debug, Deserialize)]
-struct Key {
+pub(super) struct Key {
     time: f64,
     value: f32,
 }
 impl Curve {
     /// Interpole au temps local en millisecondes et prolonge les valeurs aux extrémités.
-    fn at(&self, ms: f64) -> f32 {
+    pub(super) fn at(&self, ms: f64) -> f32 {
         match self {
             Self::Constant(value) => *value,
             Self::Keys(keys) => {
@@ -135,6 +135,8 @@ struct ClipAppearance {
 
 #[derive(Deserialize)]
 pub(super) struct Composition {
+    #[serde(default)]
+    screen: Vec<gpu::screen::Effect>,
     clips: HashMap<i64, ClipAppearance>,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -288,6 +290,8 @@ pub struct ProjectMedia {
     pub playback_duration: Option<f64>,
     #[serde(default)]
     transitions: Vec<VideoTransition>,
+    #[serde(default)]
+    pub(super) screen: Vec<gpu::screen::Effect>,
     #[serde(skip)]
     transition_tracks: HashMap<u32, Vec<usize>>,
     #[serde(skip)]
@@ -341,6 +345,7 @@ impl ClipIndex {
 impl ProjectMedia {
     /// Met à jour les réglages des clips sans refaire la résolution des fichiers ou des pistes.
     pub(super) fn set_composition(&mut self, mut composition: Composition) {
+        self.screen = composition.screen;
         for clip in self.videos.iter_mut().chain(&mut self.audios) {
             if let Some(appearance) = composition.clips.remove(&clip.id) {
                 clip.appearance = appearance;

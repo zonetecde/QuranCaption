@@ -3,6 +3,7 @@ import { studioPresets } from '$lib/i18n/studioPresets';
 import { exists, mkdir, readFile, writeFile, readDir, remove, rename } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
 import type { VideoStyleFileData, DimensionValue } from '$lib/classes/styles/types';
+import { validScreen } from '$lib/core/screenEffects';
 import { presetGroups } from '$lib/classes/styles/types';
 import type { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { readStyles, readText } from '$lib/classes/styles/styleDocument';
@@ -164,12 +165,15 @@ export function prune(data: VideoStyleFileData, omitted = new Set<string>()): Vi
 		checkPresetCss(row, row.target === 'global' ? undefined : collections[i], omitted);
 	}
 	checkPresetCss(data.customClips, undefined, omitted);
+	if (!data.groups.includes('screen')) delete data.screenEffects;
 	const ids = new Set([
+		...Object.keys(data.screenEffects ?? {}),
 		...data.customClips.map((c) => 'custom:' + c.id),
 		...(data.imageClips ?? []).map((c) => 'track:' + c.trackId)
 	]);
 	data.overlayLayerOrder = data.groups.includes('layers')
-		? (data.overlayLayerOrder?.filter((id) => !/^(custom|track):/.test(id) || ids.has(id)) ?? [])
+		? (data.overlayLayerOrder?.filter((id) => !/^(custom|track|screen):/.test(id) || ids.has(id)) ??
+			[])
 		: [];
 	return data;
 }
@@ -320,6 +324,9 @@ export function validatePreset(data: VideoStyleFileData): void {
 		!/^[\w-]{1,80}$/.test(data.key) ||
 		!Number.isFinite(data.duration) ||
 		data.duration < 0 ||
+		Object.entries(data.screenEffects ?? {}).some(
+			([id, fx]) => !/^screen:[\w-]{1,80}$/.test(id) || !validScreen(fx)
+		) ||
 		!data.groups.every((g) => presetGroups.includes(g)) ||
 		!Array.isArray(data.translations) ||
 		!Array.isArray(data.overlayLayerOrder) ||

@@ -666,3 +666,120 @@ fn animation_catalogue_pixels() {
     }
     assert!(failures.is_empty(), "No pixel changes for {failures:?}");
 }
+
+/// Mesure la composition seule sur le même périphérique, hors compilation et lecture CPU.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un adaptateur wgpu"]
+fn screen_cost() {
+    let mut scene = create(Arc::default(), [1280, 720], false, false).unwrap();
+    let mut layers = media::Layers::default();
+    let effect = |code: i32, z: i32, knobs: [f32; 8]| serde_json::json!({"code":code,"z":z,"speed":1,"seed":123,"start":0,"end":600000,"opacity":1,"intensity":0.8,"blend":1,"tint":[0.9,0.95,1],"protection":1,"margin":55,"knobs":knobs});
+    let rain = effect(0, 1, [0.62, 0.38, 0.54, 0.39, 0.65, 0.18, 0., 0.]);
+    let glass = effect(1, 2, [0.55, 0.48, 0.55, 0.65, 0.22, 0.46, 0.66, 0.42]);
+    let fog = effect(3, 4, [0.57, 0.58, 0.68, 0.65, 0.54, 0.65, 0., 0.]);
+    for effects in [
+        vec![],
+        vec![rain.clone()],
+        vec![glass.clone()],
+        vec![rain, glass, fog],
+    ] {
+        let media: media::ProjectMedia = serde_json::from_value(serde_json::json!({
+           "fps":30,"duration":600,"videos":[],"audios":[],"screen":effects
+        }))
+        .unwrap();
+        let gpu = &mut scene.gpu;
+        for n in [12, 180, 180, 180] {
+            let start = std::time::Instant::now();
+            for frame in 0..n {
+                let t = frame as f64 / 30.;
+                layers.upload(gpu, &media, t, frame, media.rate).unwrap();
+                let encoder = gpu
+                    .draw(&scene.target, &scene.view, &layers, t * 1000., 0.)
+                    .unwrap();
+                gpu.queue.submit([encoder.finish()]);
+            }
+            gpu.device.poll(wgpu::PollType::Wait).unwrap();
+            eprintln!(
+                "{} effects={} n={n} ms={:.3}",
+                gpu.name,
+                effects.len(),
+                start.elapsed().as_secs_f64() * 1000. / n as f64
+            );
+        }
+    }
+}
+
+/// Vérifie le déterminisme, les réglages déclarés et la protection, sur de vrais pixels GPU.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un adaptateur wgpu"]
+fn screen_catalogue_pixels() {
+    use serde_json::{from_value, json};
+    let mut surface = create(Arc::default(), [384, 216], false, false).unwrap();
+    let buffer = surface.gpu.device.create_buffer(&surface.descriptor);
+    let background = r##"<svg xmlns="http://www.w3.org/2000/svg" width="384" height="216"><rect width="384" height="216" fill="#243959"/><circle cx="130" cy="106" r="88" fill="#ed9347"/><path d="M0 180L384 40V100L0 212" fill="#788397"/></svg>"##;
+    let captions=from_value(json!([{"start":0,"end":60000,"size":[768,432],"output":[384,216],
+      "rows":[{"id":"global"},{"id":"overlay-svg","z":-3,"styles":{"bitmap":background,"stretch":true}},
+        {"id":"arabic","z":2,"subtitle":true,"ranges":[[0,60000]],"styles":{"font-size":72,"text-color":"#ffffff"},
+          "runs":[{"font":"Hafs","text":"الْحَمْدُ لِلَّهِ"}]}]}])).unwrap();
+    surface
+        .gpu
+        .captions(Arc::new(text::Atlas::default().prepare(captions).unwrap()));
+    let mut draw = |screen: serde_json::Value, t: f64| {
+        let media =
+            from_value(json!({"duration":60,"videos":[],"audios":[],"screen":screen})).unwrap();
+        let mut bytes = Vec::new();
+        surface
+            .still(&media, &buffer, t, |pixels, _, _| {
+                bytes.extend_from_slice(pixels);
+                Ok(())
+            })
+            .unwrap();
+        bytes
+    };
+    let base = draw(json!([]), 100.);
+    let mut missing = Vec::new();
+    for (code, count) in [6, 8, 6, 6, 8, 6, 7, 6, 4, 4, 6, 8, 6, 6, 6, 5, 5, 6, 5, 6]
+        .into_iter()
+        .enumerate()
+    {
+        let knobs = [0.53; 8];
+        let mut effects = json!([{"z":4,"code":code,"speed":1,"seed":123,"start":0,"end":20000,
+            "opacity":1,"intensity":0.8,"tint":[1,0.8,0.5],"protection":0,"margin":36,"blend":1,"knobs":knobs}]);
+        let times = [100., 790., 1470., 2990.];
+        let frames = times.map(|t| draw(effects.clone(), t));
+        assert!(frames.iter().any(|f| f != &frames[0]), "immobile {code}");
+        assert!(
+            frames[0] == draw(effects.clone(), times[0]),
+            "recherche {code}"
+        );
+        assert!(base == draw(effects.clone(), 21000.), "plage {code}");
+        for k in 0..count {
+            let mut changed = effects.clone();
+            changed[0]["knobs"][k] = json!(0.91);
+            if times
+                .iter()
+                .enumerate()
+                .all(|(i, &t)| frames[i] == draw(changed.clone(), t))
+            {
+                missing.push((code, k));
+            }
+        }
+        if code == 1 || code == 10 || code == 11 {
+            effects[0]["protection"] = json!(1.);
+            let protected = draw(effects.clone(), 100.);
+            assert!(protected != frames[0], "protection {code}");
+            assert!(base
+                .chunks_exact(4)
+                .zip(protected.chunks_exact(4))
+                .all(|(a, b)| a[..3] != [255; 3] || a == b));
+            effects[0]["z"] = json!(1);
+            let behind = draw(effects.clone(), 100.);
+            effects[0]["protection"] = json!(0.);
+            assert!(behind == draw(effects.clone(), 100.));
+            assert!(behind != frames[0]);
+        }
+    }
+    assert!(missing.is_empty(), "Réglages sans effet {missing:?}");
+}

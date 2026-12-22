@@ -67,7 +67,8 @@ export const presetGroups = [
 	'words',
 	'layout',
 	'elements',
-	'layers'
+	'layers',
+	'screen'
 ] as const;
 export type PresetGroup = (typeof presetGroups)[number];
 export type PresetProduct = 'quran-caption-v4' | 'minbar-caption-v4';
@@ -81,6 +82,7 @@ export interface VideoStyleFileData {
 	resources: string[];
 	sourceProjectId?: number;
 	imageClips?: Array<Record<string, unknown>>;
+	screenEffects?: Record<string, import('$lib/core/screenEffects').ScreenEffect>;
 	overlayLayerOrder?: string[];
 	textVisibility?: Record<string, boolean>;
 	videoStyle: Record<string, unknown>;

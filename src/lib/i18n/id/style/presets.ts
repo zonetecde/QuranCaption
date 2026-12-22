@@ -30,6 +30,7 @@ export default {
 		words: 'Kata per kata',
 		layout: 'Tata letak dan posisi',
 		elements: 'Elemen layar',
+		screen: 'Efek layar',
 		layers: 'Urutan lapisan',
 		personal: 'Gambar dan teks khusus',
 		entire: 'Seluruh proyek',

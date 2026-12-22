@@ -598,6 +598,7 @@ describe('Native project rendering', () => {
 				content: {
 					timeline: new Timeline([video, audio]),
 					overlayLayerOrder: [],
+					screenEffects: {},
 					projectTranslation: { addedTranslationEditions: [] },
 					assets,
 					getAssetById: (id: number) => assets[id - 1]
@@ -608,7 +609,7 @@ describe('Native project rendering', () => {
 				globalState.currentProject = null;
 				(video.clips[0] as AssetClip).adjustments = { chroma: true, tolerance: 33, spill: 50 };
 				const data = nativeMedia(project);
-				expect(data).toMatchObject({ duration: 6, playbackDuration: 126 });
+				expect(data).toMatchObject({ duration: 6, playbackDuration: 126, screen: [] });
 				expect(data.audios[0]).toMatchObject({
 					start: 1,
 					end: 6,

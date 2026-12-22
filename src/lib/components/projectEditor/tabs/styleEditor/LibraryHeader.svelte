@@ -6,6 +6,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
+	import { screenLabels } from '../animations/animationUi.svelte';
 	import { animationLabels } from '../animations/animationLabels';
 	import TextScope from '../videoEditor/TextScope.svelte';
 	import StyleTarget from './StyleTarget.svelte';
@@ -14,6 +15,7 @@
 	let {
 		layer,
 		animations = false,
+		screen = false,
 		tab,
 		onselect,
 		disabled = false,
@@ -24,6 +26,7 @@
 	}: {
 		layer: string;
 		animations?: boolean;
+		screen?: boolean;
 		tab: number;
 		onselect: (index: number) => void;
 		disabled?: boolean;
@@ -38,14 +41,14 @@
 		animations
 			? [$animationLabels.enter(), $animationLabels.loop(), $animationLabels.out()].join(' ')
 			: $LL.editor.style(),
-		animations ? $animationLabels.animation() : $studioLabels.elements()
+		animations ? $screenLabels.effects() : $studioLabels.elements()
 	]);
 </script>
 
 {#if !display.compact}<header
 		class="flex items-center px-[var(--panel-pad)] gap-[8px] h-[var(--panel-header)] shrink-0"
 	>
-		{#if inspector.open === false}
+		{#if inspector.open === false && !screen}
 			<StyleTarget {layer} />
 		{:else}
 			<span class="material-icons-outlined text-accent"
@@ -63,7 +66,7 @@
 			/>
 		{/if}
 	</header>
-	{#if inspector.open === false}<TextScope {layer} />{/if}{/if}
+	{#if inspector.open === false && !screen}<TextScope {layer} />{/if}{/if}
 <nav use:choiceKeys class:animations class="mx-2 flex rounded-md bg-primary p-1 gap-1">
 	{#each titles as title, i (i)}
 		<button
@@ -93,7 +96,7 @@
 					if (!animations) inspector.effectKey = undefined;
 				}}
 			/>
-		{:else}
+		{:else if screen}<strong class="grow">{$screenLabels.screen()}</strong>{:else}
 			<StyleTarget {layer} />
 		{/if}
 		{#if showSearch}

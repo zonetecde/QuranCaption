@@ -281,6 +281,9 @@ export default class Settings extends SerializableBase {
 		}[]
 	>([]);
 	effectPresets = $state<SavedEffect[]>([]);
+	screenPresets = $state<
+		{ name: string; effects: import('$lib/core/screenEffects').ScreenEffect[] }[]
+	>([]);
 	animationFavorites = $state<string[]>([]);
 	animationPresets = $state<SavedCombination[]>([]);
 	savedVideoStylePresets = $state<SavedVideoStylePreset[]>([]);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ScreenLanes from './ScreenLanes.svelte';
 	import toast from 'svelte-5-french-toast';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
@@ -1520,6 +1521,9 @@
 									</div>
 								</div>
 							{/each}
+							{#if !i && !exporting && (project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor || isStyleWorkspace(project.projectEditorState.currentTab)) && Object.keys(project.content.screenEffects).length}
+								<ScreenLanes zoom={view.zoom} header={headerWidth} />
+							{/if}
 							{#if draft?.snap != null}
 								<div class="snap-line" style:left={position(draft.snap) + 'px'}></div>
 							{/if}

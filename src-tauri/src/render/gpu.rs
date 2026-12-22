@@ -1,3 +1,4 @@
+pub(super) mod screen;
 use super::{media, text, View};
 use std::sync::Arc;
 
@@ -23,6 +24,8 @@ pub struct Gpu {
     blur_group: Option<BindGroup>,
     params: Buffer,
     picture: Texture,
+    format: TextureFormat,
+    effects: screen::Passes,
     filter: Sampler,
     media_pipeline: RenderPipeline,
     overlay_pipeline: RenderPipeline,
@@ -176,6 +179,8 @@ impl Gpu {
                 blur_group,
                 params,
                 picture,
+                format,
+                effects: Default::default(),
                 filter,
                 media_pipeline,
                 overlay_pipeline,
@@ -416,7 +421,7 @@ impl Gpu {
         &self,
         pass: &mut RenderPass<'_>,
         media: &[(i32, BindGroup)],
-        offsets: &[(i32, u32)],
+        offsets: &[(i32, u32, bool)],
         range: std::ops::Range<u32>,
         back: bool,
     ) {
@@ -436,12 +441,12 @@ impl Gpu {
             .map(|(z, g)| (*z, Some(g)))
             .chain([(i32::MAX, None)])
         {
-            while rows.peek().is_some_and(|(depth, _)| *depth <= z) {
+            while rows.peek().is_some_and(|(depth, _, _)| *depth <= z) {
                 rows.next();
             }
             let end = rows
                 .peek()
-                .map_or(range.end, |(_, offset)| (*offset).min(range.end));
+                .map_or(range.end, |(_, offset, _)| (*offset).min(range.end));
             if end > start {
                 pass.set_pipeline(text);
                 pass.set_bind_group(0, group, &[]);
@@ -460,14 +465,12 @@ impl Gpu {
     /// Assemble le fond et réserve les médias à intercaler entre les calques de texte.
     fn compose(
         &mut self,
-        encoder: &mut CommandEncoder,
         view: &View,
         layers: &media::Layers,
         logical: [f32; 2],
-        offsets: &[(i32, u32)],
         split: u32,
         mut geometry: Option<&mut text::FrameGeometry>,
-    ) -> Result<Vec<(i32, BindGroup)>, String> {
+    ) -> Result<(Vec<(i32, BindGroup)>, Vec<(i32, BindGroup)>), String> {
         let [width, height] = [view.rect[2], view.rect[3]].map(|size| size.ceil().max(1.));
         let limit = self.device.limits().max_texture_dimension_2d as f32;
         let scale = (limit / width.max(height)).min(1.);
@@ -573,19 +576,6 @@ impl Gpu {
         if !params.is_empty() {
             self.queue.write_buffer(&self.media_params, 0, &params);
         }
-        let target = self.picture.create_view(&Default::default());
-        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-            color_attachments: &[Some(RenderPassColorAttachment {
-                view: &target,
-                depth_slice: None,
-                resolve_target: None,
-                ops: Operations {
-                    load: LoadOp::Clear(Color::TRANSPARENT),
-                    store: StoreOp::Store,
-                },
-            })],
-            ..Default::default()
-        });
         if split > 0 {
             let [w, h] = size.map(|v| v as f32);
             let params = [
@@ -597,9 +587,8 @@ impl Gpu {
                 .write_buffer(&self.text.back.1, 0, bytemuck::cast_slice(&params));
         }
         groups.sort_by_key(|(z, _)| *z);
-        self.paint_layers(&mut pass, &groups, offsets, 0..split, true);
         overlays.sort_by_key(|(z, _)| *z);
-        Ok(overlays)
+        Ok((groups, overlays))
     }
 
     /// Adapte la swapchain sans recréer les textures des vidéos.
@@ -705,42 +694,48 @@ impl Gpu {
         } else {
             offsets
                 .iter()
-                .find(|(z, _)| *z >= 0)
-                .map_or(quads.len() as u32, |(_, n)| *n)
+                .find(|(z, _, _)| *z >= 0)
+                .map_or(quads.len() as u32, |(_, n, _)| *n)
         };
-        let overlays = self.compose(&mut encoder, view, layers, size, &offsets, split, geometry)?;
+        let (groups, overlays) = self.compose(view, layers, size, split, geometry)?;
         let blur = fast_blur
             .then(|| self.blur.as_ref().zip(self.blur_group.as_ref()))
             .flatten();
-        {
-            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-                color_attachments: &[Some(RenderPassColorAttachment {
-                    view: out,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: Operations {
-                        load: LoadOp::Clear(Color::BLACK),
-                        store: StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            if let Some((pipeline, group)) = blur {
-                pass.set_pipeline(pipeline);
-                pass.set_bind_group(0, group, &[]);
-            } else {
-                pass.set_pipeline(&self.pipeline);
-                pass.set_bind_group(0, &self.group, &[]);
-            }
-            pass.draw(0..3, 0..1);
-            self.paint_layers(
-                &mut pass,
-                &overlays,
-                &offsets,
-                split..quads.len() as u32,
-                false,
-            );
-        }
+        let scene = blur.unwrap_or((&self.pipeline, &self.group));
+        let active = self.effects.prepare(
+            &layers.screen,
+            time_ms,
+            self.alpha || card >= 1.,
+            self.preview,
+        );
+        let boundary = active.partition_point(|(z, _)| *z < 0);
+        let picture = self.picture.create_view(&Default::default());
+        let mut effects = std::mem::take(&mut self.effects);
+        effects.render(
+            self,
+            &mut encoder,
+            &picture,
+            None,
+            &groups,
+            &offsets,
+            0..split,
+            &active[..boundary],
+            view,
+            size,
+        );
+        effects.render(
+            self,
+            &mut encoder,
+            out,
+            Some(scene),
+            &overlays,
+            &offsets,
+            split..quads.len() as u32,
+            &active[boundary..],
+            view,
+            size,
+        );
+        self.effects = effects;
         Ok(encoder)
     }
 
@@ -784,6 +779,7 @@ impl Gpu {
 fn validate_compositor_shaders() {
     use wgpu::naga;
     for source in [
+        include_str!("shaders/screen.wgsl"),
         include_str!("shaders/media.wgsl"),
         include_str!("shaders/scene.wgsl"),
     ] {

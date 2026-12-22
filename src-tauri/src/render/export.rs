@@ -453,7 +453,7 @@ fn run(
             }
             (time::from_ms(out.ranges[segment].start) + (time - elapsed)) as f64 / 1000.
         };
-        if !media.videos.is_empty() && card < 1. {
+        if (!media.videos.is_empty() || !media.screen.is_empty()) && card < 1. {
             layers.upload(&gpu, &media, time::seconds(time::from_ms(time_ms)), n, fps)?;
         }
         let mut commands = gpu.draw(&target, &view, &layers, time_ms, card)?;

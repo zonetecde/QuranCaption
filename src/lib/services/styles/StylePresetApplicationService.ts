@@ -242,6 +242,15 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 	const [texts, images] = additions(content, data, options.projectId);
 	importCustomStyleClips(content, texts);
 	importImageClips(content, images);
+	if (data.groups.includes('screen') && data.screenEffects) {
+		const order = getOverlayLayerOrder(content);
+		for (const [id, fx] of Object.entries(data.screenEffects)) {
+			if (content.layerFlags[id]?.locked) continue;
+			if (!content.screenEffects[id]) order.push(id);
+			content.screenEffects[id] = JSON.parse(JSON.stringify(fx));
+		}
+		content.overlayLayerOrder = order;
+	}
 	if (!data.groups.includes('layers')) return;
 	const textIds = new Map<string, string[]>(),
 		imageIds = new Map<string, string[]>();

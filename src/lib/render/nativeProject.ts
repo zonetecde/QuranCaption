@@ -6,6 +6,7 @@ import {
 	timelineMsToSeconds,
 	toSeconds
 } from '$lib/core/time';
+import { screenCatalogue, type ScreenEffect, type ScreenControl } from '$lib/core/screenEffects';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
@@ -131,9 +132,15 @@ function appearance(
  * @param {Project} project Révision à afficher.
  * @param {number} fps Cadence demandée pour la scène.
  * @param {PreviewTransition} [preview] Temporary transition used for hover preview.
+ * @param {ScreenEffect} [audition] Aperçu éphémère au-dessus de la composition.
  * @returns {object} Clips ordonnés et durées en secondes.
  */
-export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransition) {
+export function nativeMedia(
+	project: Project,
+	fps = 30,
+	preview?: PreviewTransition,
+	audition?: ScreenEffect
+) {
 	const content = project.content;
 	const rate = frameRate(fps);
 	const duration = Math.max(
@@ -273,6 +280,36 @@ export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransit
 			});
 		});
 	return {
+		screen: (audition ? [...order, 'audition'] : order).flatMap((id) => {
+			const fx = id === 'audition' ? audition : content.screenEffects[id];
+			if (!fx || content.layerFlags[id]?.hidden) return [];
+			const def = screenCatalogue[fx.kind];
+			const knobs = Array<number>(8).fill(0);
+			Object.keys(def.controls).forEach(
+				(key, i) => (knobs[i] = fx.controls[key as ScreenControl]! / 100)
+			);
+			return [
+				{
+					z: id === 'audition' ? order.length : getOverlayLayerZIndex(id, order),
+					code: def.code,
+					start: fx.start,
+					end: Math.min(duration * 1000, fx.end ?? Infinity),
+					...clipFades(fx),
+					speed: fx.speed / 100,
+					seed: fx.seed,
+					opacity: fx.opacity / 100,
+					intensity: fx.keys.length
+						? fx.keys.map(({ time, value }) => ({ time, value: value / 100 }))
+						: fx.intensity / 100,
+					tint: [1, 3, 5].map((i) => parseInt((fx.tint || '#ffffff').slice(i, i + 2), 16) / 255),
+					protection: fx.protect ? fx.strength / 100 : 0,
+					margin: fx.margin,
+					blend: fx.blend,
+					knobs,
+					preview: id === 'audition'
+				}
+			];
+		}),
 		...rate,
 		duration,
 		playbackDuration: timelineMsToSeconds(content.timeline.getPlaybackDuration().ms),

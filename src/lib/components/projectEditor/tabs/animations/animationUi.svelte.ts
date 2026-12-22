@@ -1,3 +1,8 @@
+import type { Project } from '$lib/classes/project/Project';
+import { ProjectEditorTabs } from '$lib/classes/enums';
+import type { ScreenEffect } from '$lib/core/screenEffects';
+import LL from '$lib/i18n/i18n-svelte';
+import { derived } from 'svelte/store';
 import { display } from '$lib/runes/display.svelte';
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -12,6 +17,7 @@ export const animationUi = $state({
 /** @param {number} family Native animation family. @returns {void} Reveal the current family and clear filters that might hide it. */
 export function browseAnimation(family: number): void {
 	const state = globalState.getStylesState;
+	state.screenMode = false;
 	state.animationTab = family === -1 ? 'presets' : family < 3 ? 'timing' : 'animation';
 	if (family >= 3) state.animationEffect = family;
 	else if (family >= 0) state.animationTiming = family;
@@ -23,4 +29,22 @@ export function browseAnimation(family: number): void {
 		state.compactAnimationInspector = false;
 		state.compactAnimationTimeline = false;
 	} else inspector.libraryOpen = true;
+}
+
+export const screenLabels = derived(LL, ({ style }) => style.screens);
+export const screenPreview = $state<{ effect?: ScreenEffect; bypass: boolean }>({ bypass: false });
+
+/** @param {Project} project Owning project. @param {string} id Screen layer. @returns {void} Keep the previous text target intact. */
+export function inspectScreen(project: Project, id: string): void {
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Animations;
+	state.stylesEditor.animationTab = 'animation';
+	state.stylesEditor.screenMode = true;
+	state.stylesEditor.screenId = id;
+	state.stylesEditor.compactAnimationInspector = true;
+	state.stylesEditor.compactAnimationTimeline = false;
+	state.videoPreview.showLayers = false;
+	inspector.open = true;
+	screenPreview.effect = undefined;
+	screenPreview.bypass = false;
 }

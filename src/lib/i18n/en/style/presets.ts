@@ -30,6 +30,7 @@ export default {
 		words: 'Word by word',
 		layout: 'Layout & position',
 		elements: 'On-screen elements',
+		screen: 'Screen effects',
 		layers: 'Layer order',
 		personal: 'Images & custom text',
 		entire: 'Entire project',

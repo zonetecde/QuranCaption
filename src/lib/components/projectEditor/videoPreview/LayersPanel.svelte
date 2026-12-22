@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
+	import { screenLabels, inspectScreen } from '../tabs/animations/animationUi.svelte';
 	import { editionLabel } from '$lib/i18n/languageOptions';
 	import { display } from '$lib/runes/display.svelte';
 	import { tick } from 'svelte';
@@ -21,6 +23,7 @@
 	import { chooseLayer, selectedLayer, usedLayers, layerCopy, runLayerAction } from './layers';
 	import OverlayLayerActions from './OverlayLayerActions.svelte';
 
+	let { onClose }: { onClose?: () => void } = $props();
 	const project = $derived(globalState.currentProject!);
 	const content = $derived(project.content);
 	const selection = $derived(textSelection(project));
@@ -55,7 +58,18 @@
 	let speed = 0,
 		raf = 0;
 	const used = $derived(usedLayers(project));
-	const visible = $derived(new Set(selection.presented));
+	const visible = $derived.by(() => {
+		const ids = new Set(selection.presented);
+		const t = project.projectEditorState.timeline.cursorPosition;
+		for (const [id, fx] of Object.entries(content.screenEffects))
+			if (
+				!content.layerFlags[id]?.hidden &&
+				t >= fx.start &&
+				t < (fx.end ?? content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms)
+			)
+				ids.add(id);
+		return ids;
+	});
 	const rows = $derived(
 		globalState.overlayOrder
 			.slice()
@@ -73,28 +87,33 @@
 					first instanceof AssetClip
 						? content.assets.find((a) => a.id === first.assetId)
 						: undefined;
-				const icon = track
-					? asset?.type === AssetType.Image
-						? 'image'
-						: 'movie'
-					: text
-						? 'title'
-						: (icons[id] ?? 'translate');
-				const label = track
-					? ['V' + (tracks.length - tracks.indexOf(track)), track.name || asset?.fileName]
-							.filter(Boolean)
-							.join(' · ')
-					: text
-						? String(text.category?.getStyle('text')?.value || $LL.editor.customText())
-						: edition
-							? content.timeline.translations[id]?.name ||
-								editionLabel(edition.language, edition.author)
-							: id === 'arabic'
-								? content.timeline.getSubtitleTrack().name ||
-									(speech ? $LL.editor.normalText() : $LL.editor.arabic())
-								: id === 'overlay-svg'
-									? getStyleName('overlay', $LL) + ' SVG'
-									: getStyleName(styleLabelId(id, speech), $LL);
+				const fx = content.screenEffects[id];
+				const icon = fx
+					? 'auto_awesome'
+					: track
+						? asset?.type === AssetType.Image
+							? 'image'
+							: 'movie'
+						: text
+							? 'title'
+							: (icons[id] ?? 'translate');
+				const label = fx
+					? $screenLabels[fx.kind]()
+					: track
+						? ['V' + (tracks.length - tracks.indexOf(track)), track.name || asset?.fileName]
+								.filter(Boolean)
+								.join(' · ')
+						: text
+							? String(text.category?.getStyle('text')?.value || $LL.editor.customText())
+							: edition
+								? content.timeline.translations[id]?.name ||
+									editionLabel(edition.language, edition.author)
+								: id === 'arabic'
+									? content.timeline.getSubtitleTrack().name ||
+										(speech ? $LL.editor.normalText() : $LL.editor.arabic())
+									: id === 'overlay-svg'
+										? getStyleName('overlay', $LL) + ' SVG'
+										: getStyleName(styleLabelId(id, speech), $LL);
 				return { id, flags, label, icon };
 			})
 	);
@@ -119,7 +138,10 @@
 	/** @param {string} id Calque. @param {boolean} [open] Afficher les propriétés. @returns {void} */
 	function select(id: string, open = false): void {
 		chooseLayer(project, id, project.projectEditorState.timeline.cursorPosition);
-		if (open) preview.showLayers = false;
+		if (open || content.screenEffects[id]) {
+			preview.showLayers = false;
+			onClose?.();
+		}
 	}
 	/** @param {MouseEvent} e Position. @param {string} id Calque. @returns {void} */
 	function actions(e: MouseEvent, id: string): void {
@@ -213,7 +235,7 @@
 		{#if display.compact}<button
 				type="button"
 				title={$LL.common.close()}
-				onclick={() => (inspector.open = false)}
+				onclick={() => (onClose ? onClose() : (inspector.open = false))}
 				><span class="material-icons-outlined">close</span></button
 			>{/if}
 	</header>
@@ -313,6 +335,21 @@
 		<Item onclick={() => select(context, true)}
 			><span class="material-icons-outlined">tune</span>{$touchTimeline.inspector()}</Item
 		>
+		{#if content.screenEffects[context]}
+			<Item
+				disabled={content.layerFlags[context]?.locked}
+				onclick={() => {
+					inspectScreen(project, addScreens(content, [content.screenEffects[context]]));
+					onClose?.();
+				}}
+				><span class="material-icons-outlined">content_copy</span>{$screenLabels.duplicate()}</Item
+			>
+			<Item
+				disabled={content.layerFlags[context]?.locked}
+				onclick={() => editScreen(content, context)}
+				><span class="material-icons-outlined">delete_outline</span>{$LL.common.delete()}</Item
+			>
+		{/if}
 	</ContextMenu>
 </section>
 

@@ -4,6 +4,7 @@
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 
 	let {
+		historyLabel = 'adjust style slider',
 		style,
 		id,
 		unit,
@@ -12,6 +13,7 @@
 		value,
 		onChange
 	}: {
+		historyLabel?: string;
 		style: Pick<Style, 'valueMin' | 'valueMax' | 'step'>;
 		id?: string;
 		unit?: string;
@@ -39,7 +41,7 @@
 		max={sliderMax ?? style.valueMax}
 		{step}
 		{value}
-		use:inputHistory={'adjust style slider'}
+		use:inputHistory={historyLabel}
 		oninput={(event) => onChange((event.target as HTMLInputElement).value)}
 	/>
 	<label
@@ -53,7 +55,7 @@
 			max={style.valueMax}
 			{step}
 			{value}
-			use:inputHistory={'adjust style slider'}
+			use:inputHistory={historyLabel}
 			use:scrubNumber={step}
 			oninput={(event) => onChange((event.target as HTMLInputElement).value)}
 			class="w-20 cursor-ew-resize touch-pan-y"

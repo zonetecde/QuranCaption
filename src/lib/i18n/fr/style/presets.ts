@@ -30,6 +30,7 @@ export default {
 		words: 'Mot à mot',
 		layout: 'Disposition et position',
 		elements: 'Éléments à l’écran',
+		screen: 'Effets d’écran',
 		layers: 'Ordre des calques',
 		personal: 'Images et textes personnels',
 		entire: 'Tout le projet',

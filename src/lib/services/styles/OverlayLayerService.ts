@@ -37,7 +37,8 @@ export function getOverlayLayerOrder(
 		'reciter-name',
 		'verse-number',
 		...getCustomStyleClips(content).map((c) => 'custom:' + c.id),
-		'video-frame'
+		'video-frame',
+		...Object.keys(content.screenEffects)
 	];
 	if (!savedOrder.length) return defaults;
 	const available = new Set(defaults);

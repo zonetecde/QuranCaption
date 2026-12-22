@@ -113,7 +113,7 @@ pub fn run(
         if platform::RETIRED.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
         }
-        let hovering = gpu.atlas.hover.is_some();
+        let hovering = gpu.atlas.hover.is_some() || p.layers.screen.iter().any(|e| e.preview);
         let mut restyle = false;
         let mut scrub_done = None;
         match rx.recv_timeout(Duration::from_millis(if playing || dirty {

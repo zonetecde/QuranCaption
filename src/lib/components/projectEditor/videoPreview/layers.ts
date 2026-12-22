@@ -1,3 +1,4 @@
+import { inspectScreen } from '../tabs/animations/animationUi.svelte';
 import type { StyleName, StylesData } from '$lib/classes/styles';
 import {
 	AssetClip,
@@ -51,6 +52,16 @@ export function hasLayers(project: Project): boolean {
 
 /** @param {Project} project Document ouvert. @returns {string|undefined} Identifiant dans la composition. */
 export function selectedLayer(project: Project): string | undefined {
+	const editor = project.projectEditorState;
+	const styles = editor.stylesEditor;
+	if (
+		editor.currentTab === ProjectEditorTabs.Animations &&
+		styles.animationTab === 'animation' &&
+		styles.screenMode
+	)
+		return project.content.screenEffects[styles.screenId]
+			? styles.screenId
+			: getOverlayLayerOrder(project.content).findLast((k) => project.content.screenEffects[k]);
 	const state = textSelection(project);
 	if (state.compositionId && (state.layer === 'overlay' || !state.layer))
 		return state.compositionId;
@@ -62,6 +73,8 @@ export function selectedLayer(project: Project): string | undefined {
 /** @param {Project} project Document. @param {string} id Calque. @param {number} time Temps présenté.
  * @returns {void} Sélectionne sans déplacer la tête de lecture. */
 export function chooseLayer(project: Project, id: string, time: number): void {
+	if (project.content.screenEffects[id]) return inspectScreen(project, id);
+	project.projectEditorState.stylesEditor.screenMode = false;
 	const selection = textSelection(project);
 	const timeline = project.content.timeline;
 	if (id.startsWith('track:')) {
@@ -136,7 +149,7 @@ export function usedLayers(project: Project): Set<string> {
 	const { timeline, videoStyle, projectTranslation } = project.content;
 	const global = videoStyle.getStylesOfTarget('global');
 	const end = timeline.getLongestTrackDuration().ms;
-	const used = new Set<string>();
+	const used = new Set(Object.keys(project.content.screenEffects));
 	const subs = timeline.getSubtitleTrack().clips.filter((c) => c instanceof ClipWithTranslation);
 	for (const id of ['arabic', ...projectTranslation.addedTranslationEditions.map((e) => e.name)]) {
 		if (!videoStyle.doesTargetStyleExist(id)) continue;

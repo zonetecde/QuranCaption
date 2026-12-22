@@ -13643,6 +13643,10 @@ type RootTranslation = {
 			 */
 			elements: string;
 			/**
+			 * S​c​r​e​e​n​ ​e​f​f​e​c​t​s
+			 */
+			screen: string;
+			/**
 			 * L​a​y​e​r​ ​o​r​d​e​r
 			 */
 			layers: string;
@@ -13862,6 +13866,432 @@ type RootTranslation = {
 		 * C​h​o​o​s​e​ ​f​i​l​e
 		 */
 		chooseFile: string;
+		screens: {
+			/**
+			 * L​i​g​h​t​ ​R​a​i​n
+			 */
+			rain: string;
+			/**
+			 * R​a​i​n​ ​o​n​ ​G​l​a​s​s
+			 */
+			glass: string;
+			/**
+			 * S​n​o​w​f​a​l​l
+			 */
+			snow: string;
+			/**
+			 * M​o​v​i​n​g​ ​F​o​g
+			 */
+			fog: string;
+			/**
+			 * F​l​o​a​t​i​n​g​ ​D​u​s​t
+			 */
+			dust: string;
+			/**
+			 * T​w​i​n​k​l​i​n​g​ ​S​t​a​r​s
+			 */
+			stars: string;
+			/**
+			 * L​i​g​h​t​ ​R​a​y​s
+			 */
+			rays: string;
+			/**
+			 * B​o​k​e​h
+			 */
+			bokeh: string;
+			/**
+			 * F​i​l​m​ ​G​r​a​i​n
+			 */
+			grain: string;
+			/**
+			 * T​V​ ​S​t​a​t​i​c
+			 */
+			staticTv: string;
+			/**
+			 * V​H​S
+			 */
+			vhs: string;
+			/**
+			 * G​l​i​t​c​h
+			 */
+			glitch: string;
+			/**
+			 * F​i​r​e​f​l​i​e​s
+			 */
+			fireflies: string;
+			/**
+			 * S​h​o​o​t​i​n​g​ ​S​t​a​r​s
+			 */
+			meteors: string;
+			/**
+			 * F​a​l​l​i​n​g​ ​L​e​a​v​e​s
+			 */
+			leaves: string;
+			/**
+			 * L​i​g​h​t​ ​L​e​a​k​s
+			 */
+			leak: string;
+			/**
+			 * N​o​r​t​h​e​r​n​ ​L​i​g​h​t​s
+			 */
+			aurora: string;
+			/**
+			 * E​m​b​e​r​s
+			 */
+			embers: string;
+			/**
+			 * H​e​a​t​ ​D​i​s​t​o​r​t​i​o​n
+			 */
+			heat: string;
+			/**
+			 * O​l​d​ ​F​i​l​m
+			 */
+			archive: string;
+			/**
+			 * D​e​n​s​i​t​y
+			 */
+			density: string;
+			/**
+			 * S​i​z​e
+			 */
+			size: string;
+			/**
+			 * L​e​n​g​t​h
+			 */
+			strokeLength: string;
+			/**
+			 * D​i​r​e​c​t​i​o​n
+			 */
+			direction: string;
+			/**
+			 * D​e​p​t​h
+			 */
+			depth: string;
+			/**
+			 * B​l​u​r
+			 */
+			blur: string;
+			/**
+			 * R​e​f​r​a​c​t​i​o​n
+			 */
+			refraction: string;
+			/**
+			 * T​r​a​i​l​ ​l​e​n​g​t​h
+			 */
+			trail: string;
+			/**
+			 * D​i​s​t​o​r​t​i​o​n
+			 */
+			distortion: string;
+			/**
+			 * R​e​f​l​e​c​t​i​o​n​s
+			 */
+			reflection: string;
+			/**
+			 * C​o​n​d​e​n​s​a​t​i​o​n
+			 */
+			condensation: string;
+			/**
+			 * W​i​n​d
+			 */
+			wind: string;
+			/**
+			 * T​u​r​b​u​l​e​n​c​e
+			 */
+			turbulence: string;
+			/**
+			 * H​e​i​g​h​t
+			 */
+			height: string;
+			/**
+			 * M​i​n​i​m​u​m​ ​s​i​z​e
+			 */
+			minSize: string;
+			/**
+			 * G​l​o​w
+			 */
+			glow: string;
+			/**
+			 * T​w​i​n​k​l​e
+			 */
+			twinkle: string;
+			/**
+			 * S​t​a​r​ ​p​o​i​n​t​s
+			 */
+			spikes: string;
+			/**
+			 * S​o​u​r​c​e​ ​X
+			 */
+			x: string;
+			/**
+			 * S​o​u​r​c​e​ ​Y
+			 */
+			y: string;
+			/**
+			 * W​i​d​t​h
+			 */
+			width: string;
+			/**
+			 * D​r​i​f​t
+			 */
+			drift: string;
+			/**
+			 * S​o​f​t​n​e​s​s
+			 */
+			softness: string;
+			/**
+			 * R​i​m
+			 */
+			rim: string;
+			/**
+			 * C​o​n​t​r​a​s​t
+			 */
+			contrast: string;
+			/**
+			 * D​u​s​t​ ​s​p​e​c​k​s
+			 */
+			specks: string;
+			/**
+			 * S​c​r​a​t​c​h​e​s
+			 */
+			scratches: string;
+			/**
+			 * S​c​a​n​ ​l​i​n​e​s
+			 */
+			scan: string;
+			/**
+			 * I​n​t​e​r​f​e​r​e​n​c​e
+			 */
+			interference: string;
+			/**
+			 * R​G​B​ ​s​e​p​a​r​a​t​i​o​n
+			 */
+			rgb: string;
+			/**
+			 * N​o​i​s​e
+			 */
+			noise: string;
+			/**
+			 * T​r​a​c​k​i​n​g
+			 */
+			tracking: string;
+			/**
+			 * W​e​a​r
+			 */
+			wear: string;
+			/**
+			 * F​r​e​q​u​e​n​c​y
+			 */
+			frequency: string;
+			/**
+			 * D​u​r​a​t​i​o​n
+			 */
+			duration: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​s​h​i​f​t
+			 */
+			shift: string;
+			/**
+			 * B​l​o​c​k​ ​s​i​z​e
+			 */
+			block: string;
+			/**
+			 * R​a​n​d​o​m​n​e​s​s
+			 */
+			randomness: string;
+			/**
+			 * S​p​i​n
+			 */
+			spin: string;
+			/**
+			 * V​i​g​n​e​t​t​e
+			 */
+			vignette: string;
+			/**
+			 * J​i​t​t​e​r
+			 */
+			jitter: string;
+			/**
+			 * F​l​i​c​k​e​r
+			 */
+			flicker: string;
+			/**
+			 * T​e​x​t
+			 */
+			text: string;
+			/**
+			 * S​c​r​e​e​n
+			 */
+			screen: string;
+			/**
+			 * E​f​f​e​c​t​s
+			 */
+			effects: string;
+			/**
+			 * W​e​a​t​h​e​r
+			 */
+			weather: string;
+			/**
+			 * A​t​m​o​s​p​h​e​r​e
+			 */
+			air: string;
+			/**
+			 * O​p​t​i​c​s
+			 */
+			optics: string;
+			/**
+			 * A​n​a​l​o​g
+			 */
+			analog: string;
+			/**
+			 * N​a​t​u​r​e
+			 */
+			nature: string;
+			/**
+			 * S​k​y
+			 */
+			sky: string;
+			/**
+			 * I​n​t​e​n​s​i​t​y
+			 */
+			intensity: string;
+			/**
+			 * O​p​a​c​i​t​y
+			 */
+			opacity: string;
+			/**
+			 * S​p​e​e​d
+			 */
+			speed: string;
+			/**
+			 * S​e​e​d
+			 */
+			seed: string;
+			/**
+			 * C​o​l​o​r
+			 */
+			color: string;
+			/**
+			 * B​l​e​n​d​ ​m​o​d​e
+			 */
+			blend: string;
+			/**
+			 * N​o​r​m​a​l
+			 */
+			normal: string;
+			/**
+			 * S​c​r​e​e​n
+			 */
+			lighten: string;
+			/**
+			 * A​d​d
+			 */
+			add: string;
+			/**
+			 * M​u​l​t​i​p​l​y
+			 */
+			multiply: string;
+			/**
+			 * P​r​o​t​e​c​t​ ​s​u​b​t​i​t​l​e​s
+			 */
+			protect: string;
+			/**
+			 * S​t​r​e​n​g​t​h
+			 */
+			strength: string;
+			/**
+			 * M​a​r​g​i​n
+			 */
+			margin: string;
+			/**
+			 * E​n​t​i​r​e​ ​p​r​o​j​e​c​t
+			 */
+			entire: string;
+			/**
+			 * S​t​a​r​t
+			 */
+			start: string;
+			/**
+			 * E​n​d
+			 */
+			end: string;
+			/**
+			 * F​a​d​e​ ​i​n
+			 */
+			fadeIn: string;
+			/**
+			 * F​a​d​e​ ​o​u​t
+			 */
+			fadeOut: string;
+			/**
+			 * R​e​s​e​t
+			 */
+			reset: string;
+			/**
+			 * A​p​p​e​a​r​a​n​c​e
+			 */
+			details: string;
+			/**
+			 * T​i​m​i​n​g
+			 */
+			timing: string;
+			/**
+			 * A​d​v​a​n​c​e​d
+			 */
+			advanced: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​s​c​r​e​e​n​ ​e​f​f​e​c​t​ ​t​o​ ​a​d​d​ ​i​t​ ​a​b​o​v​e​ ​t​h​e​ ​o​t​h​e​r​ ​l​a​y​e​r​s​.
+			 */
+			empty: string;
+			/**
+			 * D​u​p​l​i​c​a​t​e
+			 */
+			duplicate: string;
+			/**
+			 * A​t​m​o​s​p​h​e​r​e​s
+			 */
+			stacks: string;
+			/**
+			 * S​a​v​e​ ​c​o​m​b​i​n​a​t​i​o​n
+			 */
+			save: string;
+			/**
+			 * A​c​t​i​v​e​ ​e​f​f​e​c​t​s
+			 */
+			active: string;
+			/**
+			 * I​n​t​e​n​s​i​t​y​ ​k​e​y​f​r​a​m​e
+			 */
+			key: string;
+			/**
+			 * P​e​a​c​e​f​u​l​ ​R​a​i​n
+			 */
+			peace: string;
+			/**
+			 * W​i​n​t​e​r​ ​S​i​l​e​n​c​e
+			 */
+			winter: string;
+			/**
+			 * G​o​l​d​e​n​ ​H​o​u​r
+			 */
+			golden: string;
+			/**
+			 * R​a​m​a​d​a​n​ ​N​i​g​h​t​s
+			 */
+			nights: string;
+			/**
+			 * V​i​n​t​a​g​e​ ​T​a​r​a​w​e​e​h
+			 */
+			vintage: string;
+			/**
+			 * R​a​i​n​y​ ​W​i​n​d​o​w
+			 */
+			window: string;
+			/**
+			 * W​i​t​h​o​u​t​ ​e​f​f​e​c​t​s
+			 */
+			compare: string;
+		};
 		animationNames: {
 			/**
 			 * N​o​ ​a​n​i​m​a​t​i​o​n
@@ -30874,6 +31304,10 @@ export type TranslationFunctions = {
 			 */
 			elements: () => LocalizedString;
 			/**
+			 * Screen effects
+			 */
+			screen: () => LocalizedString;
+			/**
 			 * Layer order
 			 */
 			layers: () => LocalizedString;
@@ -31090,6 +31524,432 @@ export type TranslationFunctions = {
 		 * Choose file
 		 */
 		chooseFile: () => LocalizedString;
+		screens: {
+			/**
+			 * Light Rain
+			 */
+			rain: () => LocalizedString;
+			/**
+			 * Rain on Glass
+			 */
+			glass: () => LocalizedString;
+			/**
+			 * Snowfall
+			 */
+			snow: () => LocalizedString;
+			/**
+			 * Moving Fog
+			 */
+			fog: () => LocalizedString;
+			/**
+			 * Floating Dust
+			 */
+			dust: () => LocalizedString;
+			/**
+			 * Twinkling Stars
+			 */
+			stars: () => LocalizedString;
+			/**
+			 * Light Rays
+			 */
+			rays: () => LocalizedString;
+			/**
+			 * Bokeh
+			 */
+			bokeh: () => LocalizedString;
+			/**
+			 * Film Grain
+			 */
+			grain: () => LocalizedString;
+			/**
+			 * TV Static
+			 */
+			staticTv: () => LocalizedString;
+			/**
+			 * VHS
+			 */
+			vhs: () => LocalizedString;
+			/**
+			 * Glitch
+			 */
+			glitch: () => LocalizedString;
+			/**
+			 * Fireflies
+			 */
+			fireflies: () => LocalizedString;
+			/**
+			 * Shooting Stars
+			 */
+			meteors: () => LocalizedString;
+			/**
+			 * Falling Leaves
+			 */
+			leaves: () => LocalizedString;
+			/**
+			 * Light Leaks
+			 */
+			leak: () => LocalizedString;
+			/**
+			 * Northern Lights
+			 */
+			aurora: () => LocalizedString;
+			/**
+			 * Embers
+			 */
+			embers: () => LocalizedString;
+			/**
+			 * Heat Distortion
+			 */
+			heat: () => LocalizedString;
+			/**
+			 * Old Film
+			 */
+			archive: () => LocalizedString;
+			/**
+			 * Density
+			 */
+			density: () => LocalizedString;
+			/**
+			 * Size
+			 */
+			size: () => LocalizedString;
+			/**
+			 * Length
+			 */
+			strokeLength: () => LocalizedString;
+			/**
+			 * Direction
+			 */
+			direction: () => LocalizedString;
+			/**
+			 * Depth
+			 */
+			depth: () => LocalizedString;
+			/**
+			 * Blur
+			 */
+			blur: () => LocalizedString;
+			/**
+			 * Refraction
+			 */
+			refraction: () => LocalizedString;
+			/**
+			 * Trail length
+			 */
+			trail: () => LocalizedString;
+			/**
+			 * Distortion
+			 */
+			distortion: () => LocalizedString;
+			/**
+			 * Reflections
+			 */
+			reflection: () => LocalizedString;
+			/**
+			 * Condensation
+			 */
+			condensation: () => LocalizedString;
+			/**
+			 * Wind
+			 */
+			wind: () => LocalizedString;
+			/**
+			 * Turbulence
+			 */
+			turbulence: () => LocalizedString;
+			/**
+			 * Height
+			 */
+			height: () => LocalizedString;
+			/**
+			 * Minimum size
+			 */
+			minSize: () => LocalizedString;
+			/**
+			 * Glow
+			 */
+			glow: () => LocalizedString;
+			/**
+			 * Twinkle
+			 */
+			twinkle: () => LocalizedString;
+			/**
+			 * Star points
+			 */
+			spikes: () => LocalizedString;
+			/**
+			 * Source X
+			 */
+			x: () => LocalizedString;
+			/**
+			 * Source Y
+			 */
+			y: () => LocalizedString;
+			/**
+			 * Width
+			 */
+			width: () => LocalizedString;
+			/**
+			 * Drift
+			 */
+			drift: () => LocalizedString;
+			/**
+			 * Softness
+			 */
+			softness: () => LocalizedString;
+			/**
+			 * Rim
+			 */
+			rim: () => LocalizedString;
+			/**
+			 * Contrast
+			 */
+			contrast: () => LocalizedString;
+			/**
+			 * Dust specks
+			 */
+			specks: () => LocalizedString;
+			/**
+			 * Scratches
+			 */
+			scratches: () => LocalizedString;
+			/**
+			 * Scan lines
+			 */
+			scan: () => LocalizedString;
+			/**
+			 * Interference
+			 */
+			interference: () => LocalizedString;
+			/**
+			 * RGB separation
+			 */
+			rgb: () => LocalizedString;
+			/**
+			 * Noise
+			 */
+			noise: () => LocalizedString;
+			/**
+			 * Tracking
+			 */
+			tracking: () => LocalizedString;
+			/**
+			 * Wear
+			 */
+			wear: () => LocalizedString;
+			/**
+			 * Frequency
+			 */
+			frequency: () => LocalizedString;
+			/**
+			 * Duration
+			 */
+			duration: () => LocalizedString;
+			/**
+			 * Horizontal shift
+			 */
+			shift: () => LocalizedString;
+			/**
+			 * Block size
+			 */
+			block: () => LocalizedString;
+			/**
+			 * Randomness
+			 */
+			randomness: () => LocalizedString;
+			/**
+			 * Spin
+			 */
+			spin: () => LocalizedString;
+			/**
+			 * Vignette
+			 */
+			vignette: () => LocalizedString;
+			/**
+			 * Jitter
+			 */
+			jitter: () => LocalizedString;
+			/**
+			 * Flicker
+			 */
+			flicker: () => LocalizedString;
+			/**
+			 * Text
+			 */
+			text: () => LocalizedString;
+			/**
+			 * Screen
+			 */
+			screen: () => LocalizedString;
+			/**
+			 * Effects
+			 */
+			effects: () => LocalizedString;
+			/**
+			 * Weather
+			 */
+			weather: () => LocalizedString;
+			/**
+			 * Atmosphere
+			 */
+			air: () => LocalizedString;
+			/**
+			 * Optics
+			 */
+			optics: () => LocalizedString;
+			/**
+			 * Analog
+			 */
+			analog: () => LocalizedString;
+			/**
+			 * Nature
+			 */
+			nature: () => LocalizedString;
+			/**
+			 * Sky
+			 */
+			sky: () => LocalizedString;
+			/**
+			 * Intensity
+			 */
+			intensity: () => LocalizedString;
+			/**
+			 * Opacity
+			 */
+			opacity: () => LocalizedString;
+			/**
+			 * Speed
+			 */
+			speed: () => LocalizedString;
+			/**
+			 * Seed
+			 */
+			seed: () => LocalizedString;
+			/**
+			 * Color
+			 */
+			color: () => LocalizedString;
+			/**
+			 * Blend mode
+			 */
+			blend: () => LocalizedString;
+			/**
+			 * Normal
+			 */
+			normal: () => LocalizedString;
+			/**
+			 * Screen
+			 */
+			lighten: () => LocalizedString;
+			/**
+			 * Add
+			 */
+			add: () => LocalizedString;
+			/**
+			 * Multiply
+			 */
+			multiply: () => LocalizedString;
+			/**
+			 * Protect subtitles
+			 */
+			protect: () => LocalizedString;
+			/**
+			 * Strength
+			 */
+			strength: () => LocalizedString;
+			/**
+			 * Margin
+			 */
+			margin: () => LocalizedString;
+			/**
+			 * Entire project
+			 */
+			entire: () => LocalizedString;
+			/**
+			 * Start
+			 */
+			start: () => LocalizedString;
+			/**
+			 * End
+			 */
+			end: () => LocalizedString;
+			/**
+			 * Fade in
+			 */
+			fadeIn: () => LocalizedString;
+			/**
+			 * Fade out
+			 */
+			fadeOut: () => LocalizedString;
+			/**
+			 * Reset
+			 */
+			reset: () => LocalizedString;
+			/**
+			 * Appearance
+			 */
+			details: () => LocalizedString;
+			/**
+			 * Timing
+			 */
+			timing: () => LocalizedString;
+			/**
+			 * Advanced
+			 */
+			advanced: () => LocalizedString;
+			/**
+			 * Choose a screen effect to add it above the other layers.
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Duplicate
+			 */
+			duplicate: () => LocalizedString;
+			/**
+			 * Atmospheres
+			 */
+			stacks: () => LocalizedString;
+			/**
+			 * Save combination
+			 */
+			save: () => LocalizedString;
+			/**
+			 * Active effects
+			 */
+			active: () => LocalizedString;
+			/**
+			 * Intensity keyframe
+			 */
+			key: () => LocalizedString;
+			/**
+			 * Peaceful Rain
+			 */
+			peace: () => LocalizedString;
+			/**
+			 * Winter Silence
+			 */
+			winter: () => LocalizedString;
+			/**
+			 * Golden Hour
+			 */
+			golden: () => LocalizedString;
+			/**
+			 * Ramadan Nights
+			 */
+			nights: () => LocalizedString;
+			/**
+			 * Vintage Taraweeh
+			 */
+			vintage: () => LocalizedString;
+			/**
+			 * Rainy Window
+			 */
+			window: () => LocalizedString;
+			/**
+			 * Without effects
+			 */
+			compare: () => LocalizedString;
+		};
 		animationNames: {
 			/**
 			 * No animation

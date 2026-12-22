@@ -47,6 +47,7 @@ import Settings from '$lib/classes/settings/Settings.svelte';
 import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
 import tutorial from '../../../../fixtures/projects/1774428451900961.json?raw';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
+import { screenPreview } from '$lib/components/projectEditor/tabs/animations/animationUi.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -171,7 +172,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
 		'Presets',
 		'In Loop Out',
-		'Animation'
+		'Effects'
 	]);
 	expect(nav[1].ariaPressed).toBe('true');
 	nav[0].click();
@@ -3942,3 +3943,71 @@ it('remembers the last inertial scroll position when returning to the export tim
 	state.export.selectedChoice = 'video';
 	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(170);
 });
+
+it.each([1440, 390])(
+	'adds screen effects independently of the text target at %i px',
+	async (width) => {
+		await page.viewport(width, width === 390 ? 844 : 900);
+		await prepareEditor();
+		const project = decodeProject(JSON.parse(tutorial));
+		project.content.timeline.getSubtitleTrack().clips = [];
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+		const editor = render(ProjectEditor);
+		editor.container.style.height = 'calc(100vh - 40px)';
+		render(TitleBar);
+		await tick();
+		const root = editor.container;
+		root.querySelector<HTMLButtonElement>('.library nav button:last-child')!.click();
+		await tick();
+		root.querySelector<HTMLButtonElement>('.library .scope button:last-child')!.click();
+		await tick();
+		expect(root.querySelectorAll('[data-screen]')).toHaveLength(20);
+		const button = root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!;
+		if (width === 1440) {
+			button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+			await tick();
+			expect(screenPreview.effect?.kind).toBe('glass');
+			expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
+			button.parentElement!.dispatchEvent(
+				new PointerEvent('pointerleave', { pointerType: 'mouse' })
+			);
+			await tick();
+			expect(screenPreview.effect).toBeUndefined();
+		}
+		button.click();
+		await tick();
+		if (width === 390) {
+			expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
+			root.querySelector<HTMLButtonElement>('.library button.bg-accent')!.click();
+			await tick();
+		}
+		const id = globalState.overlayOrder.at(-1)!;
+		expect(project.content.screenEffects[id].kind).toBe('glass');
+		expect(root.querySelector('.screen-inspector')).toBeTruthy();
+		expect(root.querySelector('.screen-lane')).toBeTruthy();
+
+		const history = getProjectSession(project).history;
+		if (width === 390) root.querySelector<HTMLButtonElement>('.screen-inspector button')!.click();
+		else project.projectEditorState.videoPreview.showLayers = true;
+		await tick();
+		const fxRow = root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] .name');
+		expect(fxRow).toBeTruthy();
+		fxRow!.click();
+		await tick();
+		expect(root.querySelector('.screen-inspector')).toBeTruthy();
+		root.querySelector<HTMLButtonElement>('.screen-lane .head button:nth-child(2)')!.click();
+		await tick();
+		expect(project.content.layerFlags[id].hidden).toBe(true);
+		expect(history.undo()).toBe(true);
+		await tick();
+		expect(project.content.layerFlags[id]?.hidden).toBeFalsy();
+		expect(history.undo()).toBe(true);
+		await tick();
+		expect(root.querySelector('.screen-lane')).toBeNull();
+		expect(history.redo()).toBe(true);
+		await tick();
+		expect(globalState.overlayOrder.at(-1)).toBe(id);
+		expect(project.content.screenEffects[id].kind).toBe('glass');
+	}
+);

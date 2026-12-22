@@ -59,7 +59,13 @@ export class VideoStylePresetSerializer {
 			key: crypto.randomUUID(),
 			product: presetProduct(speech ? 'speech' : 'recitation'),
 			duration,
-			groups: [...presetGroups],
+			groups: presetGroups.filter(
+				(g) =>
+					g !== 'screen' || (projectContent && Object.keys(projectContent.screenEffects).length)
+			),
+			screenEffects: projectContent
+				? JSON.parse(JSON.stringify(projectContent.screenEffects))
+				: undefined,
 			resources: [],
 			textVisibility: projectContent
 				? Object.fromEntries(

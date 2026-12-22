@@ -59,6 +59,7 @@ const editionLabels = new Set([
 	'remove translation'
 ]);
 const styles = new Set([
+	'edit screen',
 	'move layer',
 	'set style',
 	'set style value',
@@ -147,6 +148,15 @@ function capture(p: Project, label: string): Values {
 	const out: Values = {};
 	const { content } = p;
 	const preset = label === 'import styles';
+	if (label === 'edit screen' || label === 'toggle layer hidden' || preset) {
+		const order = getOverlayLayerOrder(content);
+		for (const [id, effect] of Object.entries(content.screenEffects))
+			out[JSON.stringify(['screen', id])] = {
+				effect,
+				hidden: !!content.layerFlags[id]?.hidden,
+				position: order.indexOf(id)
+			};
+	}
 	if (label === 'move layer' || preset)
 		out[JSON.stringify(['order'])] = getOverlayLayerOrder(content);
 	if (editionLabels.has(label))
@@ -156,7 +166,7 @@ function capture(p: Project, label: string): Values {
 	if (label === 'batch export settings')
 		for (const key of settings)
 			out[JSON.stringify(['export', key])] = Reflect.get(p.projectEditorState.export, key);
-	if (styles.has(label) || preset) {
+	if ((styles.has(label) && label !== 'edit screen') || preset) {
 		for (const target of content.videoStyle.styles) {
 			for (const category of target.categories)
 				for (const property of category.styles) {
@@ -312,6 +322,40 @@ function apply(target: Project, change: Change, reverse: boolean, replay: boolea
 	const next = reverse ? change.before : change.after,
 		expected = reverse ? change.after : change.before;
 	let owner: object, key: string;
+	if (kind === 'screen') {
+		if (content.layerFlags[id]?.locked) throw Error('LOCKED');
+		const order = getOverlayLayerOrder(content);
+		const effect = content.screenEffects[id];
+		const before = effect
+			? JSON.parse(
+					JSON.stringify({
+						effect,
+						hidden: !!content.layerFlags[id]?.hidden,
+						position: order.indexOf(id)
+					})
+				)
+			: undefined;
+		if (replay && !same(before, expected)) throw Error('CONFLICT');
+		if (!replay && !before && expected) throw Error('LOCAL_ELEMENT');
+		const value = next as typeof before;
+		if (value) {
+			content.screenEffects[id] = structuredClone(value.effect);
+			content.layerFlags[id] = { hidden: value.hidden };
+			if (!before) {
+				order.splice(replay ? value.position : order.length, 0, id);
+				content.overlayLayerOrder = order;
+			}
+		} else {
+			delete content.screenEffects[id];
+			delete content.layerFlags[id];
+			content.overlayLayerOrder = order.filter((k) => k !== id);
+		}
+		return {
+			...change,
+			before,
+			after: value ? { ...value, position: order.indexOf(id) } : undefined
+		};
+	}
 	if (kind === 'order') {
 		const before = getOverlayLayerOrder(content);
 		if (replay && !same(before, expected)) throw Error('CONFLICT');

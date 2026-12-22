@@ -1,3 +1,4 @@
+import type { ScreenEffect } from '$lib/core/screenEffects';
 import type { ProjectKind } from './Project';
 import { SpeechTrack } from '../timeline/tracks/SpeechTrack.svelte';
 import type { StoredSegmentationContext } from '$lib/services/segmentation/types';
@@ -30,6 +31,7 @@ export class ProjectContent extends SerializableBase {
 
 	// Style
 	videoStyle: VideoStyle;
+	screenEffects = $state<Record<string, ScreenEffect>>({});
 	overlayLayerOrder: string[] = $state([]);
 	layerFlags = $state<Record<string, { hidden?: boolean; locked?: boolean }>>({});
 

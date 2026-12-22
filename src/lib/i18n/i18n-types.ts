@@ -16481,6 +16481,10 @@ type RootTranslation = {
 		 */
 		playUnavailable: string;
 		/**
+		 * U​p​d​a​t​e​ ​t​o​ ​v​e​r​s​i​o​n
+		 */
+		updateTo: string;
+		/**
 		 * O​p​e​n​ ​G​o​o​g​l​e​ ​P​l​a​y
 		 */
 		openGooglePlay: string;
@@ -33410,6 +33414,10 @@ export type TranslationFunctions = {
 		 * Google Play couldn’t confirm an update for this device. You can open the store from Help and About.
 		 */
 		playUnavailable: () => LocalizedString;
+		/**
+		 * Update to version
+		 */
+		updateTo: () => LocalizedString;
 		/**
 		 * Open Google Play
 		 */

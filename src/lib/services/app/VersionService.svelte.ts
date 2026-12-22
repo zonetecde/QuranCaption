@@ -152,7 +152,9 @@ class UpdateService {
 					? data.update
 					: null;
 			if (request !== this.#request) return null;
+			const detected = update && this.latestUpdate?.id !== update.id;
 			this.latestUpdate = update;
+			if (detected) this.track('detected', update);
 			this.history = data.history;
 			this.checkState =
 				target.platform === 'android' && playCode === undefined ? 'playUnavailable' : 'ready';
@@ -169,19 +171,27 @@ class UpdateService {
 
 	/**
 	 * Records an interaction with a release without sending notes, labels or raw errors.
-	 * @param {'card_viewed' | 'notes_opened' | 'postponed' | 'dismissed' | 'started' | 'failed'} action Interaction type.
+	 * @param {'detected' | 'card_viewed' | 'notes_opened' | 'postponed' | 'dismissed' | 'started' | 'failed'} action Interaction type.
 	 * @param {ReleaseEntry} entry Release concerned.
 	 * @param {Failure} [error] Classified failure.
 	 * @returns {void}
 	 */
 	track(
-		action: 'card_viewed' | 'notes_opened' | 'postponed' | 'dismissed' | 'started' | 'failed',
+		action:
+			| 'detected'
+			| 'card_viewed'
+			| 'notes_opened'
+			| 'postponed'
+			| 'dismissed'
+			| 'started'
+			| 'failed',
 		entry: ReleaseEntry,
 		error?: Failure
 	): void {
 		AnalyticsService.track('app_update_' + action, {
 			release_id: entry.id,
 			target_version: entry.version,
+			offered_version: this.latestUpdate?.version,
 			method: isAndroid ? 'play' : 'desktop',
 			error_category: error
 		});

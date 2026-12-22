@@ -6,6 +6,7 @@ export default {
 	checkUnavailable: 'Tidak dapat memeriksa ketersediaan pembaruan. Silakan coba lagi.',
 	playUnavailable:
 		'Google Play tidak dapat memastikan ketersediaan pembaruan untuk perangkat ini. Buka toko dari Bantuan dan Tentang.',
+	updateTo: 'Perbarui ke versi',
 	openGooglePlay: 'Buka Google Play',
 	restartUpdate: 'Mulai ulang aplikasi',
 	importantUpdate: 'Pembaruan penting',

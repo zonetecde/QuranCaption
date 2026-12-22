@@ -183,3 +183,16 @@ test('downloads, protects work, rechecks, and installs once for concurrent deskt
 	expect(native.relaunch).toHaveBeenCalledOnce();
 	expect(native.close).toHaveBeenCalledOnce();
 });
+
+test('distinguishes viewed and offered versions without recounting authorization checks', async () => {
+	await VersionService.checkForUpdates();
+	await VersionService.checkForUpdates(true);
+	VersionService.track('notes_opened', { ...offer, id: 'QC-4.0.1', version: '4.0.1' });
+	expect(native.track.mock.calls.filter(([name]) => name === 'app_update_detected')).toHaveLength(
+		1
+	);
+	expect(native.track).toHaveBeenCalledWith(
+		'app_update_notes_opened',
+		expect.objectContaining({ target_version: '4.0.1', offered_version: '4.0.10' })
+	);
+});

@@ -6,6 +6,7 @@ export default {
 	checkUnavailable: 'Couldn’t verify update availability. Please try again.',
 	playUnavailable:
 		'Google Play couldn’t confirm an update for this device. You can open the store from Help and About.',
+	updateTo: 'Update to version',
 	openGooglePlay: 'Open Google Play',
 	restartUpdate: 'Restart app',
 	importantUpdate: 'Important update',

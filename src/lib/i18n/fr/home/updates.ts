@@ -6,6 +6,7 @@ export default {
 	checkUnavailable: 'Impossible de vérifier les mises à jour. Réessayez.',
 	playUnavailable:
 		'Google Play n’a pas pu confirmer une mise à jour pour cet appareil. Vous pouvez ouvrir la boutique depuis Aide et à propos.',
+	updateTo: 'Mettre à jour vers la version',
 	openGooglePlay: 'Ouvrir Google Play',
 	restartUpdate: 'Redémarrer l’application',
 	importantUpdate: 'Mise à jour importante',

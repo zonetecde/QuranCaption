@@ -20,7 +20,8 @@
 	} = $props();
 
 	let panel: HTMLElement;
-	let selectedId = $state(untrack(() => entry?.id));
+	let navigated = false;
+	let selectedId = $state(untrack(() => entry?.id ?? VersionService.latestUpdate?.id));
 	const active = $derived(VersionService.latestUpdate);
 	const checkState = $derived(VersionService.checkState);
 	const installState = $derived(VersionService.updateState);
@@ -50,11 +51,15 @@
 		if (mode === 'install' && entry) void VersionService.startUpdate(entry);
 		else {
 			void VersionService.checkForUpdates(mode === 'history').then((result) => {
+				if (!result || navigated || !panel?.isConnected) return;
 				const opened =
-					result?.history.find((item) => item.id === entry?.id) ??
-					result?.update ??
-					result?.history[0];
-				if (opened && mode === 'history') VersionService.track('notes_opened', opened);
+					result.update ??
+					result.history.find((item) => item.id === entry?.id) ??
+					result.history[0];
+				if (opened) {
+					selectedId = opened.id;
+					VersionService.track('notes_opened', opened);
+				}
 			});
 		}
 		return () => {
@@ -118,6 +123,7 @@
 		if (selected?.id === id) return;
 		const next = releases.find((item) => item.id === id);
 		if (!next) return;
+		navigated = true;
 		selectedId = next.id;
 		VersionService.track('notes_opened', next);
 	}
@@ -237,11 +243,7 @@
 						disabled={checkState === 'checking'}
 						onclick={() => VersionService.startUpdate(active)}
 					>
-						{isAndroid
-							? $t.openGooglePlay()
-							: installState === 'error'
-								? $LL.common.retry()
-								: $LL.home.updateNow()}
+						{isAndroid ? $t.openGooglePlay() : $t.updateTo()} <bdi>{active.version}</bdi>
 					</button>
 				{/if}
 			</div>

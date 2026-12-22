@@ -6,6 +6,7 @@ export default {
 	checkUnavailable: 'تعذّر التحقق من توفر تحديث. حاول مرة أخرى.',
 	playUnavailable:
 		'تعذّر على Google Play تأكيد توفر تحديث لهذا الجهاز. يمكنك فتح المتجر من قسم المساعدة وحول التطبيق.',
+	updateTo: 'التحديث إلى الإصدار',
 	openGooglePlay: 'فتح Google Play',
 	restartUpdate: 'إعادة تشغيل التطبيق',
 	importantUpdate: 'تحديث مهم',

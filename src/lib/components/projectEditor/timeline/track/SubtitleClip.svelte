@@ -47,6 +47,18 @@
 	} from '$lib/services/segmentation/auto-realign.svelte';
 	import { localTimingLabels } from '$lib/i18n/localTiming';
 	import LL from '$lib/i18n/i18n-svelte';
+	import { editionLabel } from '$lib/i18n/languageOptions';
+	import { getStyleName } from '$lib/i18n/styleMapper';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import type { StyleName } from '$lib/classes/styles/types';
+	import StyleInfo from '../../tabs/styleEditor/StyleInfo.svelte';
+	import { animationLabels, familyNames } from '../../tabs/animations/animationLabels';
+	import {
+		animationKeys,
+		animationList,
+		parseAnimation
+	} from '$lib/classes/styles/definitions/animations';
+	import { animationName, animationVariant } from '$lib/editor/styles/animations';
 	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 	import {
 		getTranscriptReferenceRenderParts,
@@ -85,9 +97,64 @@
 		return timeToPixels(clip.startTime, timelineZoom);
 	});
 
-	// Détecte s'il existe des overrides de style pour ce clip (utilise VideoStyle)
-	const hasOverrides = $derived(() => {
-		return globalState.getVideoStyle.hasAnyOverrideForClip(clip.id);
+	// Le bloc source regroupe aussi les réglages locaux de chaque traduction.
+	const localStyles = $derived.by(() => {
+		const lines: string[] = [];
+		for (const layer of globalState.getVideoStyle.styles) {
+			const values = layer.overrides[clip.id];
+			const curves = layer.overrideKeyframes[clip.id];
+			if (!values && !curves) continue;
+			const edition = globalState.getProjectTranslation.addedTranslationEditions.find(
+				(e) => e.name === layer.target
+			);
+			const name = edition
+				? editionLabel(edition.language, edition.author)
+				: layer.target === 'arabic'
+					? globalState.currentProject?.kind === 'speech'
+						? $LL.editor.normalText()
+						: $LL.editor.arabic()
+					: getStyleName(layer.target, $LL);
+			const ids = new Set([
+				...Object.keys(values ?? {}),
+				...Object.keys(curves ?? {})
+			] as StyleName[]);
+			let previousPath = '';
+			for (const id of ids) {
+				const category = layer.categories.find((c) => c.getStyle(id));
+				const family = animationKeys.findIndex((key) => key === id);
+				const tab = family >= 0 ? $animationLabels.title() : $LL.editor.style();
+				const section =
+					category?.id === 'text'
+						? category.ui?.groups?.some((g) => g.id === 'spacing' && g.styleIds.includes(id))
+							? $LL.style.groupSpacing()
+							: $LL.style.groupTypography()
+						: category && getStyleName(category.id, $LL);
+				const path = [
+					tab,
+					$touchTimeline.inspector(),
+					name,
+					$touchTimeline.selectedClips({ count: 1 }),
+					family >= 0 ? undefined : section
+				]
+					.filter(Boolean)
+					.join(' › ');
+				if (previousPath !== path) lines.push(path);
+				previousPath = path;
+				const value = values?.[id];
+				if (family >= 0) {
+					const names = animationList(parseAnimation(value)).map((a) =>
+						animationName(family, animationVariant(family, a))
+					);
+					lines.push('• ' + [$familyNames[family], ...names].join(' · '));
+					continue;
+				}
+				const label =
+					typeof value === 'boolean' ? (value ? $LL.common.yes() : $LL.common.no()) : value;
+				const detail = typeof label === 'string' || typeof label === 'number' ? ' · ' + label : '';
+				lines.push('• ' + getStyleName(id, $LL) + detail + (curves?.[id]?.length ? ' ◆' : ''));
+			}
+		}
+		return lines.join('\n');
 	});
 
 	const selectedLayer = $derived(textSelection(globalState.currentProject!).layer);
@@ -407,10 +474,14 @@
 			if (tools?.hoveredClip === clip) tools.hoveredClip = undefined;
 		}}
 	>
-		{#if clip.bookmarked}<span
-				class="absolute bottom-0.5 right-2 z-10 material-icons-outlined text-xs! pointer-events-none"
-				>flag</span
-			>{/if}
+		{#if localStyles || clip.bookmarked}
+			<div class="clip-badges absolute bottom-0.5 right-1 z-20 flex items-center">
+				{#if clip.bookmarked}<span class="material-icons-outlined text-xs! pointer-events-none"
+						>flag</span
+					>{/if}
+				{#if localStyles}<StyleInfo icon="auto_fix_high" description={localStyles} />{/if}
+			</div>
+		{/if}
 		{#if showLink}<span
 				transition:fade={{ duration: 150 }}
 				aria-hidden="true"
@@ -461,19 +532,9 @@
 			{/if}
 		{/if}
 
-		<div class="absolute top-0.5 left-0.5 z-20 flex items-center gap-1">
-			{#if hasOverrides()}
-				<span
-					class="material-icons-outlined text-[10px] opacity-80"
-					title={$LL.editor.subtitleIndividualStyles()}
-				>
-					auto_fix_high
-				</span>
-			{/if}
-		</div>
-
 		<div
 			class="absolute inset-0 z-5 flex px-2"
+			style:padding-right={localStyles ? (clip.bookmarked ? '32px' : '20px') : undefined}
 			class:with-words={!isResizing && wordBoundaryMarkers.length > 0}
 		>
 			<div class="w-full h-full flex flex-col justify-center items-center gap-1">
@@ -618,6 +679,10 @@
 		bottom: var(--inset);
 		max-width: calc(100% - 2 * var(--inset));
 		border-bottom-right-radius: calc(4px - var(--inset));
+	}
+	.clip-badges ~ .restore-timings {
+		right: 32px;
+		max-width: calc(100% - 32px);
 	}
 	.caption:is(.active, [data-active-item]) .restore-timings {
 		/* Laisser visible le contour intérieur de sélection. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-	let { description }: { description: string } = $props();
+	let { description, icon = 'info_outline' }: { description: string; icon?: string } = $props();
 	let styleTooltip = $state<HTMLSpanElement>();
 	/**
 	 * Affiche la description du style près de son icône d'information.
@@ -38,6 +38,7 @@
 <button
 	type="button"
 	class="style-info-trigger"
+	class:compact={icon !== 'info_outline'}
 	onclick={(event) => {
 		event.stopPropagation();
 		showStyleTooltip(event.currentTarget);
@@ -52,7 +53,11 @@
 	onfocus={(event) => showStyleTooltip(event.currentTarget)}
 	onblur={hideStyleTooltip}
 >
-	<span class="material-icons-outlined opacity-60" aria-hidden="true">info_outline</span>
+	<span
+		class="material-icons-outlined"
+		class:opacity-60={icon === 'info_outline'}
+		aria-hidden="true">{icon}</span
+	>
 </button>
 <span bind:this={styleTooltip} popover="manual" class="style-description-tooltip" role="tooltip">
 	{description}
@@ -93,6 +98,20 @@
 		pointer-events: none;
 	}
 
+	.style-info-trigger.compact {
+		width: 14px;
+		height: 14px;
+		flex-basis: 14px;
+		color: inherit;
+	}
+	.compact .material-icons-outlined {
+		font-size: 11px;
+	}
+	.compact + .style-description-tooltip {
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+		max-width: min(24rem, calc(100vw - 1rem));
+	}
 	.style-description-tooltip {
 		position: fixed;
 		width: fit-content;

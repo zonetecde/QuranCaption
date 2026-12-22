@@ -233,6 +233,44 @@ it('uses only the configured wheel modifiers for zoom', () => {
 	expect(view.zoom).toBeLessThan(80);
 });
 
+it('shows translation-specific styles and keyframes at the bottom right of the source clip', async () => {
+	globalState.settings = new Settings();
+	const { projectTranslation, videoStyle } = globalState.currentProject!.content;
+	const clip = new SubtitleClip(0, 2000, 67, 3, 0, 1, 'test', [], false, false);
+	globalState.getSubtitleTrack.clips = [clip];
+	globalState.getTimelineState.zoom = 100;
+	projectTranslation.addedTranslationEditions.push(
+		new Edition('fr', 'fr', 'Rachid Maach', 'French', 'ltr', '', '', '', '')
+	);
+	const layer = await VideoStyleFactory.createTranslationStyles('fr', false);
+	layer.overrides[clip.id] = {
+		'text-color': '#c56d6d',
+		'animation-0': '{"variant":0,"duration":250}'
+	};
+	layer.overrideKeyframes[clip.id] = { opacity: [{ time: 100, value: 50 }] };
+	videoStyle.styles.push(layer);
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	const source = container.querySelector<HTMLElement>('[data-subtitle-id="' + clip.id + '"]')!;
+	const badge = source.querySelector('button[aria-label*="Rachid Maach"]')!;
+	const bounds = source.getBoundingClientRect();
+	const icon = badge.getBoundingClientRect();
+	expect(icon.left).toBeGreaterThan(bounds.left + bounds.width / 2);
+	expect(icon.top).toBeGreaterThan(bounds.top + bounds.height / 2);
+	badge.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	const hint = source.querySelector('[role="tooltip"]:popover-open')!;
+	expect(hint.textContent).toContain('Selected Clips');
+	expect(hint.textContent).toContain('Text Color · #c56d6d');
+	expect(hint.textContent).toContain('Typography');
+	expect(hint.textContent).toContain('In · Fade');
+	expect(hint.textContent).toContain('Opacity ◆');
+	badge.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+	expect(hint.matches(':popover-open')).toBe(false);
+	delete layer.overrides[clip.id];
+	delete layer.overrideKeyframes[clip.id];
+	await expect.poll(() => source.querySelector('.clip-badges')).toBeNull();
+});
+
 it('keeps the subtitle menu on screen and reflects configured and cleared shortcuts', async () => {
 	await page.viewport(1120, 800);
 	globalState.settings = new Settings();

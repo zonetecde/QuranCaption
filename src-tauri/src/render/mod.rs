@@ -39,6 +39,8 @@ pub struct Request {
     revision: Option<u32>,
     #[serde(rename = "viewRevision")]
     view_revision: Option<u32>,
+    #[serde(default)]
+    backdrop: f32,
     #[serde(rename = "knownGeometry")]
     known_geometry: Option<u64>,
     #[serde(default)]

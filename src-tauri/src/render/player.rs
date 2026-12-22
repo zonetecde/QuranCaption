@@ -141,6 +141,7 @@ pub fn run(
                     if v.size != view.size {
                         gpu.resize(v.size)
                     }
+                    gpu.backdrop = r.backdrop;
                     view = v;
                     view_revision = r.view_revision.unwrap_or_default();
                     dirty = true;

@@ -501,6 +501,7 @@
 	onMount(() => {
 		// Le lecteur peut être momentanément hors du document pendant un changement de projet.
 		const preview = marker.parentElement!.querySelector<HTMLElement>('#preview')!;
+		const dialogs = document.getElementsByClassName('modal-wrapper');
 		let emptySince: number | undefined;
 		let previous = '',
 			raf = 0,
@@ -549,7 +550,11 @@
 				rect: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * d)),
 				clip
 			};
-			const key = JSON.stringify([view, d]);
+			// Le filtre CSS ne voit pas la surface native sous la WebView.
+			const dialog = dialogs[dialogs.length - 1];
+			const filter = dialog && getComputedStyle(dialog).backdropFilter;
+			const backdrop = Number(filter?.match(/blur\(([\d.]+)px\)/)?.[1] ?? 0) * d;
+			const key = JSON.stringify([view, d, backdrop]);
 			if (key !== previous) {
 				invalidateGeometry();
 				if (viewBusy) {
@@ -563,7 +568,7 @@
 				previous = key;
 				mounted = true;
 				viewBusy = true;
-				void send('view', { view, viewRevision }).finally(() => {
+				void send('view', { view, viewRevision, backdrop }).finally(() => {
 					viewBusy = false;
 				});
 			}

@@ -726,7 +726,8 @@ fn screen_catalogue_pixels() {
     surface
         .gpu
         .captions(Arc::new(text::Atlas::default().prepare(captions).unwrap()));
-    let mut render = |screen: serde_json::Value, t: f64, preview: bool, alpha: bool| {
+    let mut frame = |screen: serde_json::Value, t, preview, alpha, backdrop| {
+        surface.gpu.backdrop = backdrop;
         surface.gpu.preview = preview;
         surface.gpu.alpha = alpha;
         let media =
@@ -740,7 +741,16 @@ fn screen_catalogue_pixels() {
             .unwrap();
         bytes
     };
-    let base = render(json!([]), 100., false, false);
+    // La modale doit adoucir les glyphes blancs et laisser la même image après fermeture.
+    let base = frame(json!([]), 100., false, false, 0.);
+    let blurred = frame(json!([]), 100., true, false, 8.);
+    assert!(base
+        .chunks_exact(4)
+        .zip(blurred.chunks_exact(4))
+        .any(|(a, b)| a[..3] == [255; 3] && b[0] < 240));
+    assert!(base == frame(json!([]), 100., true, false, 0.));
+    assert!(base == frame(json!([]), 100., false, false, 8.));
+    let mut render = |screen, t, preview, alpha| frame(screen, t, preview, alpha, 0.);
     let transparent = render(json!([]), 100., false, true);
     let mut missing = Vec::new();
     for (code, count) in [6, 8, 6, 6, 8, 6, 7, 6, 4, 4, 6, 8, 6, 6, 6, 5, 5, 6, 5, 6]

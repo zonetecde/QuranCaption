@@ -37,6 +37,7 @@ pub struct Gpu {
     pub name: String,
     pub alpha: bool,
     pub preview: bool,
+    pub backdrop: f32,
 }
 
 impl Gpu {
@@ -189,6 +190,7 @@ impl Gpu {
                 srgb: format.is_srgb(),
                 alpha: false,
                 preview: window.is_some(),
+                backdrop: 0.,
                 name,
             });
         }
@@ -702,12 +704,21 @@ impl Gpu {
             .then(|| self.blur.as_ref().zip(self.blur_group.as_ref()))
             .flatten();
         let scene = blur.unwrap_or((&self.pipeline, &self.group));
-        let active = self.effects.prepare(
+        let mut active = self.effects.prepare(
             &layers.screen,
             time_ms,
             self.alpha || card >= 1.,
             self.preview,
         );
+        // Deux passes après tous les calques, sans modifier la scène ni les exports.
+        if self.preview && self.backdrop > 0. {
+            for axis in [0, 1] {
+                let mut params = [[0.; 4]; 8];
+                params[3][0] = -1.;
+                params[5][axis] = self.backdrop;
+                active.push((i32::MAX, params));
+            }
+        }
         let boundary = active.partition_point(|(z, _)| *z < 0);
         let picture = self.picture.create_view(&Default::default());
         let mut effects = std::mem::take(&mut self.effects);

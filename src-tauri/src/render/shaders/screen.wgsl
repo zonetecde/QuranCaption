@@ -355,6 +355,24 @@ fn render(uv:vec2f,base:vec3f,k:i32,t:f32,aspect:vec2f)->vec3f {
     let original=textureLoad(source,vec2i(pos.xy),0);
     let uv=(pos.xy-u.rect.xy)/u.rect.zw;
     if any(uv<vec2f(0.)) || any(uv>vec2f(1.)) || any(pos.xy<u.clip.xy) || any(pos.xy>=u.clip.zw) {return original;}
+    // Le code négatif est réservé au flou de la fenêtre, hors catalogue du projet.
+    if u.fx.x<0. {
+        let sigma=clamp(max(u.a.x,u.a.y),1.,16.);
+        let axis=sign(u.a.xy);
+        let lo=max(u.rect.xy,u.clip.xy)+.5;
+        let hi=min(u.rect.xy+u.rect.zw,u.clip.zw)-.5;
+        var sum=original;
+        var total=1.;
+        // Chaque lecture bilinéaire regroupe deux pixels adjacents.
+        for(var x=1.5;x<=3.*sigma;x+=2.) {
+            let weight=2.*exp(-.5*x*x/(sigma*sigma));
+            let offset=axis*x;
+            sum+=weight*(textureSampleLevel(source,linear_filter,clamp(pos.xy+offset,lo,hi)/u.size.zw,0.)
+                       +textureSampleLevel(source,linear_filter,clamp(pos.xy-offset,lo,hi)/u.size.zw,0.));
+            total+=2.*weight;
+        }
+        return sum/total;
+    }
     var opacity=u.fx.z;
     if u.options.y>0. {opacity*=1.-u.options.y*textureSampleLevel(protection,linear_filter,pos.xy/u.size.zw,0.).r;}
     if opacity<=0. {return original;}

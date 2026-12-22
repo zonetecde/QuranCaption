@@ -333,6 +333,35 @@ test('remaps preview snapping independently of grid visibility and saves its set
 	expect(save).toHaveBeenCalledTimes(2);
 });
 
+test('updates the native backdrop only when the modal blur changes', async () => {
+	await prepare('recitation');
+	const radii: number[] = [];
+	vi.mocked(invoke).mockImplementation(async (_, args) => {
+		const request = (args as { request?: { action: string; backdrop: number } })?.request;
+		if (request?.action === 'view') radii.push(request.backdrop);
+		return { error: '' } as never;
+	});
+	render(VideoPreviewWorkspace, { showControls: false });
+	await expect.poll(() => radii.at(-1)).toBe(0);
+	radii.length = 0;
+	const modal = document.createElement('div');
+	modal.className = 'modal-wrapper';
+	document.body.append(modal);
+	try {
+		const radius = 8 * devicePixelRatio;
+		await expect.poll(() => radii).toEqual([radius]);
+		document.body.classList.add('dimmed-modal-backdrop');
+		await expect.poll(() => radii).toEqual([radius, 0]);
+		document.body.classList.remove('dimmed-modal-backdrop');
+		await expect.poll(() => radii).toEqual([radius, 0, radius]);
+		modal.remove();
+		await expect.poll(() => radii).toEqual([radius, 0, radius, 0]);
+	} finally {
+		modal.remove();
+		document.body.classList.remove('dimmed-modal-backdrop');
+	}
+});
+
 test('keeps portrait guides without mounting subtitle, banner or custom text replicas', async () => {
 	const project = await prepare('recitation');
 	const styles = project.content.videoStyle.getStylesOfTarget('global');

@@ -40,6 +40,7 @@ function isRelease(value: unknown): value is ReleaseEntry {
 	const entry = value as Partial<ReleaseEntry>;
 	return (
 		typeof entry.id === 'string' &&
+		!/^TEST-/i.test(entry.id) &&
 		/^[\w.-]{1,100}$/.test(entry.id) &&
 		typeof entry.version === 'string' &&
 		versionPattern.test(entry.version) &&

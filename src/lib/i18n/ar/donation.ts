@@ -1,7 +1,6 @@
 export default {
 	announcement: 'إعلان',
 	community: 'المجتمع',
-	thanks: 'شكرًا لكم، بلغنا هدف هذا الشهر!',
 	write: 'اكتب تدبرًا',
 	confirm: 'هل تريد نشر هذا التدبر على QuranReflect ليظهر للجميع؟',
 	discard: 'حذف المسودة',

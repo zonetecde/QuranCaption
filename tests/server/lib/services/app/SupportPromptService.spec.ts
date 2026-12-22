@@ -1,106 +1,64 @@
-import { describe, expect, it } from 'vitest';
-
-import {
-	DONATION_PROMPT_COOLDOWN_MS,
-	shouldShowDonationPrompt
-} from '$lib/services/app/SupportPromptService';
-
-describe('shouldShowDonationPrompt', () => {
-	it('returns true when last close timestamp is the epoch', () => {
-		const now = Date.now();
-		expect(shouldShowDonationPrompt(new Date(0).toISOString(), now)).toBe(true);
-	});
-
-	it('returns false when prompt was closed recently', () => {
-		const now = Date.now();
-		const recent = new Date(now - DONATION_PROMPT_COOLDOWN_MS + 1).toISOString();
-		expect(shouldShowDonationPrompt(recent, now)).toBe(false);
-	});
-
-	it('returns true exactly at the cooldown boundary', () => {
-		const now = Date.now();
-		const atBoundary = new Date(now - DONATION_PROMPT_COOLDOWN_MS).toISOString();
-		expect(shouldShowDonationPrompt(atBoundary, now)).toBe(true);
-	});
-
-	it('returns true when timestamp is invalid', () => {
-		expect(shouldShowDonationPrompt('not-a-date', Date.now())).toBe(true);
-	});
-
-	it('accepts Date instances without forcing visibility', () => {
-		const now = Date.now();
-		const recent = new Date(now - DONATION_PROMPT_COOLDOWN_MS + 1);
-		expect(shouldShowDonationPrompt(recent, now)).toBe(false);
-	});
-});
-
-import { choosePrompt, homePrompts, DAY } from '$lib/services/app/SupportPromptService';
-import { announcement } from '$lib/services/app/announcement';
 import { expect as check, it as scenario } from 'vitest';
-const start = Date.UTC(2026, 0, 1);
-const home = { announcement: false, donation: true } as const;
-const monitor = { space: 'monitor', blocked: false, reflection: false, success: true } as const;
+import { choosePrompt, DAY, homePrompts } from '$lib/services/app/SupportPromptService';
+import { announcement } from '$lib/services/app/announcement';
+const start = new Date(2026, 0, 1).getTime();
+const home = { campaign: 'first', version: 'windows:4.0.1' };
+const monitor = { blocked: false, reflection: false, success: true };
 const prefs = {
 	successfulVideos: 0,
-	supportSeenAt: 0,
+	donationClosedAt: 0,
+	updateReminder: null,
+	dismissedCampaigns: [],
 	testimonialUntil: 0,
 	reflectionUntil: 0,
-	lastClosedDonationBanner: '',
-	lastClosedDonationPromptModal: '',
-	hideReflectionPromptAfterExport: false,
-	ignoredVersion: '',
-	delayedVersion: '',
-	lastClosedUpdateModal: ''
+	hideReflectionPromptAfterExport: false
 };
-scenario('gates support by successes and allows simultaneous home cards', () => {
+scenario('keeps the home cards independent of all export prompts', () => {
 	for (const successfulVideos of [0, 1, 2, 3]) {
 		const ui = { ...prefs, successfulVideos };
-		check(homePrompts(ui, home, start).donation).toBe(successfulVideos > 0);
-		check(choosePrompt(ui, monitor, start)).toBe(successfulVideos === 3 ? 'testimonial' : null);
-		check(choosePrompt(ui, { ...monitor, blocked: true }, start)).toBeNull();
-		check(choosePrompt(ui, { ...monitor, reflection: true }, start)).toBe('reflection');
-		check(homePrompts(ui, { ...home, version: '4.1.0', announcement: true }, start)).toEqual({
+		check(homePrompts(ui, home, start)).toMatchObject({
+			donation: successfulVideos >= 1,
 			announcement: true,
-			update: true,
-			donation: successfulVideos > 0
+			update: true
 		});
-	}
-});
-scenario('preserves exact deadlines across serialized settings', () => {
-	for (const days of [14, 30]) {
-		const ui = JSON.parse(
-			JSON.stringify({
-				...prefs,
-				successfulVideos: 3,
-				supportSeenAt: start,
-				testimonialUntil: start + days * DAY,
-				lastClosedDonationPromptModal: new Date(start).toISOString(),
-				reflectionUntil: start + 7 * DAY
-			})
+		check(choosePrompt({ ...ui, donationClosedAt: start }, monitor, start)).toBe(
+			successfulVideos === 3 ? 'testimonial' : null
 		);
-		check(homePrompts(ui, home, start + 7 * DAY - 1).donation).toBe(false);
-		check(homePrompts(ui, home, start + 7 * DAY).donation).toBe(true);
-		check(choosePrompt(ui, monitor, start + days * DAY - 1)).toBeNull();
-		check(choosePrompt(ui, monitor, start + days * DAY)).toBe('testimonial');
-		const render = { ...monitor, success: false, reflection: true };
-		check(choosePrompt(ui, render, start + 7 * DAY - 1)).toBeNull();
+		check(choosePrompt(ui, { ...monitor, blocked: true }, start)).toBeNull();
+		const render = { ...monitor, reflection: true, success: false };
 		check(
-			choosePrompt({ ...ui, hideReflectionPromptAfterExport: true }, render, start + 7 * DAY)
-		).toBeNull();
-		check(choosePrompt(ui, render, start + 7 * DAY)).toBe('reflection');
+			choosePrompt({ ...ui, donationClosedAt: start, testimonialUntil: start + DAY }, render, start)
+		).toBe('reflection');
+		check(choosePrompt({ ...ui, hideReflectionPromptAfterExport: true }, render, start)).toBeNull();
+		check(choosePrompt({ ...ui, reflectionUntil: start + DAY }, render, start)).toBeNull();
+		check(
+			homePrompts(
+				{ ...ui, testimonialUntil: start + DAY, reflectionUntil: start + DAY },
+				home,
+				start
+			).donation
+		).toBe(successfulVideos >= 1);
 	}
 });
-scenario('scopes update reminders to a release', () => {
+scenario('respects review deadlines and a new release bypasses the previous reminder', () => {
+	for (const days of [7, 14, 30]) {
+		const ui = { ...prefs, successfulVideos: 3, testimonialUntil: start + days * DAY };
+		check(choosePrompt(ui, monitor, ui.testimonialUntil - 1)).toBeNull();
+		check(choosePrompt(ui, monitor, ui.testimonialUntil)).toBe('testimonial');
+	}
 	const ui = {
 		...prefs,
-		ignoredVersion: '4.0.1',
-		delayedVersion: '4.0.2',
-		lastClosedUpdateModal: new Date(start).toISOString()
+		successfulVideos: 1,
+		updateReminder: { version: home.version, until: start + 7 * DAY }
 	};
-	check(homePrompts(ui, { ...home, version: '4.0.1' }, start).update).toBe(false);
-	check(homePrompts(ui, { ...home, version: '4.0.2' }, start + 7 * DAY - 1).update).toBe(false);
-	check(homePrompts(ui, { ...home, version: '4.0.2' }, start + 7 * DAY).update).toBe(true);
-	check(homePrompts(ui, { ...home, version: '4.0.3' }, start).update).toBe(true);
+	check(homePrompts(ui, home, start + 7 * DAY - 1)).toMatchObject({
+		update: false,
+		announcement: true,
+		donation: true
+	});
+	check(homePrompts(ui, home, start + 7 * DAY).update).toBe(true);
+	check(homePrompts(ui, { ...home, version: 'windows:4.0.2' }, start + 2 * DAY).update).toBe(true);
+	check(homePrompts(ui, {}, start).update).toBe(false);
 });
 scenario('validates campaign schedules, identity, links and targeting', () => {
 	const m = {

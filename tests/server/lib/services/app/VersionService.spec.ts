@@ -100,6 +100,14 @@ test('queries authorized history for the native target and rejects a downgrade',
 	await expect(VersionService.checkForUpdates()).resolves.toMatchObject({ update: null });
 });
 
+test('never advertises an installed or TEST release', async () => {
+	fetcher.mockResolvedValueOnce(feed({ ...offer, version: '4.0.2' }));
+	await expect(VersionService.checkForUpdates()).resolves.toMatchObject({ update: null });
+	fetcher.mockResolvedValueOnce(feed({ ...offer, id: 'TEST-4.0.10' }));
+	await expect(VersionService.checkForUpdates()).resolves.toBeNull();
+	expect(VersionService.latestUpdate).toBeNull();
+});
+
 test('clears a stale update and distinguishes network failure from a current version', async () => {
 	await VersionService.checkForUpdates();
 	expect(VersionService.latestUpdate).toEqual(offer);

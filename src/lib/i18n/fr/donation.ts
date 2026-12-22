@@ -1,7 +1,6 @@
 export default {
 	announcement: 'Annonce',
 	community: 'La communauté',
-	thanks: 'Merci, l’objectif du mois est atteint !',
 	write: 'Écrire une réflexion',
 	confirm: 'Publier cette réflexion sur QuranReflect et la rendre visible à tous ?',
 	discard: 'Supprimer le brouillon',

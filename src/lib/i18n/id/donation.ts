@@ -1,7 +1,6 @@
 export default {
 	announcement: 'Pengumuman',
 	community: 'Komunitas',
-	thanks: 'Terima kasih, target bulan ini tercapai!',
 	write: 'Tulis renungan',
 	confirm: 'Publikasikan renungan ini di QuranReflect agar dapat dibaca semua orang?',
 	discard: 'Hapus draf',

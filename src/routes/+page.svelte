@@ -16,7 +16,6 @@
 	import { getCurrentWindow, type CloseRequestedEvent } from '@tauri-apps/api/window';
 	import { onDestroy, onMount } from 'svelte';
 	import { Toaster } from 'svelte-5-french-toast';
-	import QuranReflectionPrompt from '$lib/components/reflection/QuranReflectionPrompt.svelte';
 	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	let allowWindowClose = false;
 	let isHandlingCloseRequest = false;
@@ -92,8 +91,6 @@
 		: 'top: calc(var(--titlebar-height) + 12px); clip-path: inset(0 -100% -100%);'}
 	toastOptions={{ className: 'app-toast' }}
 />
-
-<QuranReflectionPrompt />
 
 <div
 	class="flex flex-col h-screen overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"

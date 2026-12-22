@@ -5,7 +5,7 @@ export const promptSession = $state({
 	queueReflected: false,
 	success: false,
 	failed: false,
-	supportSeen: false
+	testimonialSeen: false
 });
 
 /** Commence une file uniquement lorsque la précédente est terminée.

@@ -6,7 +6,7 @@
 
 	let { confirm }: { confirm: () => void } = $props();
 
-	/** Enregistre la langue initiale et reporte la bannière de soutien de trois jours.
+	/** Enregistre la langue initiale.
 	 * @returns {Promise<void>} Fin de la sauvegarde.
 	 */
 	async function confirmLanguage(): Promise<void> {
@@ -15,7 +15,6 @@
 
 		settings.persistentUiState.language = $locale;
 		settings.persistentUiState.hasSelectedLanguage = true;
-		settings.persistentUiState.lastClosedDonationBanner = new Date().toISOString();
 		await Settings.save();
 		confirm();
 	}

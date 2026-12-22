@@ -16,8 +16,7 @@
 		type HomepageMessage
 	} from '$lib/services/styles/StylePresetLibraryService';
 	import { announcement } from '$lib/services/app/announcement';
-	import { homePrompts } from '$lib/services/app/SupportPromptService';
-	import { promptSession } from '$lib/services/app/promptSession.svelte';
+	import { homePrompts, REMINDER_DELAY } from '$lib/services/app/SupportPromptService';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import ModalManager from '../modals/ModalManager';
 	import PromptCard from '../shared/PromptCard.svelte';
@@ -26,9 +25,7 @@
 
 	const prefs = $derived(globalState.settings?.persistentUiState);
 	let raw = $state<HomepageMessage | null>(null);
-	let donationClosed = $state(false);
 	let now = $state(Date.now());
-	let presented = $state(false);
 	const update = $derived(VersionService.latestUpdate);
 	const updateKey = $derived(update && visibleUpdateKey(update.version));
 	const message = $derived(
@@ -45,57 +42,64 @@
 			homePrompts(
 				prefs,
 				{
-					announcement:
-						!!message &&
-						prefs.dismissedHomepageMessageFingerprint !== message.fingerprint &&
-						!prefs.dismissedCampaigns?.includes(message.fingerprint),
-					version: updateKey ?? undefined,
-					donation: !promptSession.supportSeen
+					campaign: message?.fingerprint,
+					version: updateKey ?? undefined
 				},
 				now
 			)
 	);
 	onMount(() => {
 		let active = true;
-		/** @returns {void} Rafraîchit les offres visibles, sans requête lorsque la vue est cachée. */
-		const refresh = () => {
-			if (!document.hidden) {
-				now = Date.now();
-				void VersionService.init();
-			}
-		};
-		const timer = setInterval(refresh, 60_000);
-		window.addEventListener('focus', refresh);
-		const unsubscribe = locale.subscribe(refresh);
-		// Partager uniquement la requête en cours, jamais le contenu d’une visite précédente.
-		lookup ??= getHomepageMessage()
-			.catch(() => null)
-			.finally(() => {
-				lookup = undefined;
-			});
-		void lookup.then((value) => {
-			if (!active) return;
+		let nextLookup = 0;
+		let timer: ReturnType<typeof setTimeout>;
+		/** @returns {void} Actualise les offres visibles et conserve la dernière campagne en cas de panne. */
+		function refresh() {
+			if (document.hidden) return;
 			now = Date.now();
-			raw = value;
-		});
+			void VersionService.init();
+			if (now < nextLookup) return;
+			const interval = 5 * 60_000;
+			nextLookup = now + interval;
+			clearTimeout(timer);
+			timer = setTimeout(refresh, interval);
+			lookup ??= getHomepageMessage()
+				.catch(() => null)
+				.finally(() => {
+					lookup = undefined;
+				});
+			void lookup.then((value) => {
+				if (!active || !value) return;
+				now = Date.now();
+				raw = value;
+			});
+		}
+		window.addEventListener('focus', refresh);
+		document.addEventListener('visibilitychange', refresh);
+		const unsubscribe = locale.subscribe(refresh);
 		return () => {
 			active = false;
-			clearInterval(timer);
+			clearTimeout(timer);
 			window.removeEventListener('focus', refresh);
+			document.removeEventListener('visibilitychange', refresh);
 			unsubscribe();
 		};
 	});
 	$effect(() => {
-		const end = Date.parse(raw?.campaign?.expiresAt || '');
-		if (message && end > now) {
-			const timer = setTimeout(
-				() => {
-					now = Date.now();
-				},
-				Math.min(2147483647, end - Date.now())
-			);
-			return () => clearTimeout(timer);
-		}
+		const campaign = raw?.campaign;
+		const next = Math.min(
+			cards?.nextChange ?? Infinity,
+			...[campaign?.startsAt, campaign?.expiresAt]
+				.map((date) => Date.parse(date ?? ''))
+				.filter((time) => time > now)
+		);
+		if (!Number.isFinite(next)) return;
+		const timer = setTimeout(
+			() => {
+				now = Date.now();
+			},
+			Math.min(2147483647, next - Date.now())
+		);
+		return () => clearTimeout(timer);
 	});
 
 	/**
@@ -114,39 +118,30 @@
 	 */
 	function dismiss(card: 'donation' | 'update' | 'announcement', later = false) {
 		if (!prefs) return;
+		now = Date.now();
 		if (card === 'announcement' && message) {
-			prefs.dismissedHomepageMessageFingerprint = message.fingerprint;
-			(prefs.dismissedCampaigns ??= []).push(message.fingerprint);
+			prefs.dismissedCampaigns.push(message.fingerprint);
 		} else if (card === 'update' && update && updateKey) {
-			prefs.lastClosedUpdateModal = new Date().toISOString();
-			if (later) prefs.delayedVersion = updateKey;
-			else prefs.ignoredVersion = updateKey;
+			prefs.updateReminder = { version: updateKey, until: now + REMINDER_DELAY };
 			VersionService.track(later ? 'postponed' : 'dismissed', update);
 		} else if (card === 'donation') {
-			donationClosed = true;
-			prefs.lastClosedDonationBanner = new Date().toISOString();
+			prefs.donationClosedAt = now;
 		}
 		void Settings.save().catch(console.error);
 	}
 </script>
 
-{#if !donationClosed && (presented || cards?.donation) && !globalState.uiState.showExportMonitor}
-	<DonationProgressBar
-		close={() => dismiss('donation')}
-		seen={() => {
-			if (!prefs || presented) return;
-			presented = true;
-			promptSession.supportSeen = true;
-			prefs.supportSeenAt = Date.now();
-			void Settings.save().catch(console.error);
-		}}
-	/>
+{#if cards?.donation}
+	<DonationProgressBar close={() => dismiss('donation')} />
 {/if}
 
 {#if cards?.announcement || cards?.update}
 	<div class="news">
 		{#if cards?.announcement && message}
-			<HomepageMessageBanner {message} ondismiss={() => dismiss('announcement')} />
+			{#key message.fingerprint}<HomepageMessageBanner
+					{message}
+					ondismiss={() => dismiss('announcement')}
+				/>{/key}
 		{/if}
 		{#if cards?.update && update}
 			{#key update.id}

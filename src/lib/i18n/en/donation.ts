@@ -1,7 +1,6 @@
 export default {
 	announcement: 'Announcement',
 	community: 'Community',
-	thanks: 'Thank you for reaching this month’s goal!',
 	write: 'Write a reflection',
 	confirm: 'Publish this reflection publicly on QuranReflect?',
 	discard: 'Discard draft',

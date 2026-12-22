@@ -13,24 +13,22 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	let { presented, hide }: { presented: () => void; hide: () => void } = $props();
 	const prefs = globalState.settings!.persistentUiState;
-	const index = untrack(() => (prefs.donationPromptImpressions || 0) % 3);
+	const index = untrack(() => (prefs.testimonialImpressions || 0) % 3);
 	const source = 'post_export';
 	/** Compte la citation à sa première présentation. @returns {void} */
 	function seen() {
-		if (promptSession.supportSeen) return;
+		if (promptSession.testimonialSeen) return;
 		presented();
-		promptSession.supportSeen = true;
-		prefs.supportSeenAt = Date.now();
-		prefs.donationPromptImpressions = (prefs.donationPromptImpressions || 0) + 1;
+		promptSession.testimonialSeen = true;
+		prefs.testimonialUntil = Date.now() + 7 * DAY;
+		prefs.testimonialImpressions = (prefs.testimonialImpressions || 0) + 1;
 		AnalyticsService.trackSupportPanelImpression(source, index);
 		void Settings.save().catch(console.error);
 	}
 	/** Applique le délai propre au choix. @param {number} days Délai en jours. @returns {void} */
 	function dismiss(days: number) {
 		hide();
-		promptSession.supportSeen = true;
-		prefs.supportSeenAt = Date.now();
-		prefs.lastClosedDonationPromptModal = new Date().toISOString();
+		promptSession.testimonialSeen = true;
 		prefs.testimonialUntil = Date.now() + days * DAY;
 		AnalyticsService.trackSupportPanelDismissed(source, days === 14 ? 'remind_later' : 'close');
 		void Settings.save().catch(console.error);

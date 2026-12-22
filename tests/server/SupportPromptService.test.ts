@@ -1,24 +1,35 @@
-import { describe, expect, it } from 'vitest';
-import {
-	DONATION_PROMPT_COOLDOWN_MS,
-	shouldShowDonationPrompt
-} from '$lib/services/app/SupportPromptService';
+import { expect, it } from 'vitest';
+import { DAY, homePrompts } from '$lib/services/app/SupportPromptService';
 
-describe('SupportPromptService donation cooldown', () => {
-	it('shows prompt if never dismissed', () => {
-		const now = Date.UTC(2026, 0, 1);
-		expect(shouldShowDonationPrompt(undefined, now)).toBe(true);
-	});
-
-	it('does not show prompt before 14 days after dismissal', () => {
-		const now = Date.UTC(2026, 0, 15);
-		const justBeforeCooldown = new Date(now - DONATION_PROMPT_COOLDOWN_MS + 1).toISOString();
-		expect(shouldShowDonationPrompt(justBeforeCooldown, now)).toBe(false);
-	});
-
-	it('shows prompt again after 14 days', () => {
-		const now = Date.UTC(2026, 0, 15);
-		const closedAt = new Date(now - DONATION_PROMPT_COOLDOWN_MS).toISOString();
-		expect(shouldShowDonationPrompt(closedAt, now)).toBe(true);
-	});
+const start = new Date(2026, 11, 1).getTime();
+const prefs = {
+	successfulVideos: 1,
+	donationClosedAt: 0,
+	updateReminder: null,
+	dismissedCampaigns: [],
+	testimonialUntil: 0,
+	reflectionUntil: 0,
+	hideReflectionPromptAfterExport: false
+};
+it('keeps the first successful export eligible across impressions and restarts', () => {
+	const state = { ...prefs, supportSeenAt: start, ignoredVersion: 'windows:4.0.1' };
+	for (const now of [start, start + 1, start + DAY]) {
+		expect(homePrompts(state, { version: 'windows:4.0.1' }, now)).toMatchObject({
+			donation: true,
+			update: true
+		});
+	}
+	expect(homePrompts(JSON.parse(JSON.stringify(state)), {}, start + DAY).donation).toBe(true);
+});
+it('ends an explicit dismissal at exactly seven days or the next local month', () => {
+	for (const [closed, deadline] of [
+		[start, start + 7 * DAY],
+		[new Date(2026, 11, 29, 18).getTime(), new Date(2027, 0, 1).getTime()]
+	]) {
+		const ui = { ...prefs, donationClosedAt: closed };
+		expect(homePrompts(ui, {}, closed)).toMatchObject({ donation: false, nextChange: deadline });
+		expect(homePrompts(ui, {}, deadline - 1).donation).toBe(false);
+		expect(homePrompts(ui, {}, deadline).donation).toBe(true);
+		expect(homePrompts(ui, {}, deadline + 1).donation).toBe(true);
+	}
 });

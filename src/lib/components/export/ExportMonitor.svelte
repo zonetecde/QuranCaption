@@ -132,7 +132,6 @@
 	const prompt = $derived(
 		prefs && shown && !writer
 			? choosePrompt(prefs, {
-					space: 'monitor',
 					blocked: promptSession.failed || globalState.uiState.isSettingsOpen,
 					reflection: !!candidate && !promptSession.reflectionSeen,
 					success:
@@ -140,7 +139,7 @@
 						!promptSession.groups &&
 						promptSession.success &&
 						!promptSession.queueReflected &&
-						!promptSession.supportSeen &&
+						!promptSession.testimonialSeen &&
 						jobs.some(
 							(job) => job.exportKind === ExportKind.Video && job.currentState === E.Exported
 						)

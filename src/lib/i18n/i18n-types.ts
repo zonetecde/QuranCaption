@@ -17071,10 +17071,6 @@ type RootTranslation = {
 		 */
 		community: string;
 		/**
-		 * T​h​a​n​k​ ​y​o​u​ ​f​o​r​ ​r​e​a​c​h​i​n​g​ ​t​h​i​s​ ​m​o​n​t​h​’​s​ ​g​o​a​l​!
-		 */
-		thanks: string;
-		/**
 		 * W​r​i​t​e​ ​a​ ​r​e​f​l​e​c​t​i​o​n
 		 */
 		write: string;
@@ -33998,10 +33994,6 @@ export type TranslationFunctions = {
 		 * Community
 		 */
 		community: () => LocalizedString;
-		/**
-		 * Thank you for reaching this month’s goal!
-		 */
-		thanks: () => LocalizedString;
 		/**
 		 * Write a reflection
 		 */

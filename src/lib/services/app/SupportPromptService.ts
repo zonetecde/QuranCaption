@@ -1,112 +1,67 @@
-export const DONATION_PROMPT_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
-
-function parseLastClosed(lastClosedDonationPromptModal: string | Date | undefined): Date | null {
-	if (!lastClosedDonationPromptModal) return null;
-	const parsed =
-		lastClosedDonationPromptModal instanceof Date
-			? lastClosedDonationPromptModal
-			: new Date(lastClosedDonationPromptModal);
-	return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-export function shouldShowDonationPrompt(
-	lastClosedDonationPromptModal: string | Date | undefined,
-	now: number = Date.now()
-): boolean {
-	const parsed = parseLastClosed(lastClosedDonationPromptModal);
-	if (!parsed) return true;
-
-	return now - parsed.getTime() >= DONATION_PROMPT_COOLDOWN_MS;
-}
-
-export function getDonationPromptDelayMs(
-	lastClosedDonationPromptModal: string | Date | undefined,
-	now: number = Date.now()
-): number {
-	const parsed = parseLastClosed(lastClosedDonationPromptModal);
-	if (!parsed) return 0;
-
-	return Math.max(0, parsed.getTime() + DONATION_PROMPT_COOLDOWN_MS - now);
-}
-
 export const DAY = 86400000;
-export type Prompt = 'announcement' | 'update' | 'donation' | 'reflection' | 'testimonial';
+export const REMINDER_DELAY = 7 * DAY;
+
 type Preferences = {
 	successfulVideos: number;
-	supportSeenAt: number;
+	donationClosedAt: number;
+	updateReminder: { version: string; until: number } | null;
+	dismissedCampaigns: string[];
 	testimonialUntil: number;
 	reflectionUntil: number;
-	lastClosedDonationBanner: string;
-	lastClosedDonationPromptModal: string;
 	hideReflectionPromptAfterExport: boolean;
-	ignoredVersion: string;
-	delayedVersion: string;
-	lastClosedUpdateModal: string;
 };
 
-/** Vérifie le délai commun aux sollicitations de soutien.
- * @param {Preferences} prefs Préférences locales.
- * @param {number} now Horloge en millisecondes.
- * @returns {boolean} Délai écoulé.
+/** Début du mois local suivant.
+ * @param {number} time Date de référence en millisecondes.
+ * @returns {number} Première seconde de la prochaine campagne.
  */
-function supportAvailable(prefs: Preferences, now: number): boolean {
-	return (
-		now >=
-		Math.max(
-			prefs.supportSeenAt || 0,
-			Date.parse(prefs.lastClosedDonationBanner) || 0,
-			Date.parse(prefs.lastClosedDonationPromptModal) || 0
-		) +
-			7 * DAY
-	);
+export function nextMonth(time: number): number {
+	const date = new Date(time);
+	return new Date(date.getFullYear(), date.getMonth() + 1, 1).getTime();
 }
 
-/** Évalue séparément les cartes de l'accueil.
+/** Évalue séparément les cartes et leurs échéances, même si la page reste ouverte.
  * @param {Preferences} prefs Préférences locales.
- * @param {object} context Candidats validés pour l'accueil.
+ * @param {object} context Campagne et offre validées pour cet appareil.
  * @param {number} now Horloge en millisecondes.
- * @returns {object} Visibilité de chaque carte.
+ * @returns {object} Visibilités et prochaine échéance locale.
  */
 export function homePrompts(
 	prefs: Preferences,
-	context: { announcement: boolean; version?: string; donation: boolean },
+	context: { campaign?: string; version?: string },
 	now = Date.now()
 ) {
-	const { announcement, version, donation } = context;
+	const { campaign, version } = context;
+	const closed = prefs.donationClosedAt;
+	const donationAt = closed ? Math.min(closed + REMINDER_DELAY, nextMonth(closed)) : 0;
+	const reminder = prefs.updateReminder;
+	const updateAt = reminder && reminder.version === version ? reminder.until : 0;
 	return {
-		announcement,
-		update:
-			!!version &&
-			version !== prefs.ignoredVersion &&
-			(version !== prefs.delayedVersion ||
-				now >= Date.parse(prefs.lastClosedUpdateModal) + 7 * DAY),
-		donation: donation && prefs.successfulVideos >= 1 && supportAvailable(prefs, now)
+		announcement: !!campaign && !prefs.dismissedCampaigns.includes(campaign),
+		update: !!version && now >= updateAt,
+		donation: prefs.successfulVideos >= 1 && now >= donationAt,
+		nextChange: Math.min(
+			donationAt > now ? donationAt : Infinity,
+			updateAt > now ? updateAt : Infinity
+		)
 	};
 }
 
-/** Sélectionne une carte pour l'emplacement actif.
+/** Sélectionne l'invitation du moniteur d'export.
  * @param {Preferences} prefs Préférences locales.
- * @param {object} context Candidats validés pour cet écran.
+ * @param {object} context État de la file.
  * @param {number} now Horloge en millisecondes.
- * @returns {Prompt | null} Carte prioritaire.
+ * @returns {'reflection' | 'testimonial' | null} Invitation éligible.
  */
 export function choosePrompt(
 	prefs: Preferences,
-	context: { space: 'monitor'; reflection: boolean; success: boolean; blocked: boolean },
+	context: { reflection: boolean; success: boolean; blocked: boolean },
 	now = Date.now()
-): Prompt | null {
+) {
 	if (context.blocked) return null;
-	if (
-		context.reflection &&
-		!prefs.hideReflectionPromptAfterExport &&
-		now >= (prefs.reflectionUntil || 0)
-	)
+	if (context.reflection && !prefs.hideReflectionPromptAfterExport && now >= prefs.reflectionUntil)
 		return 'reflection';
-	return supportAvailable(prefs, now) &&
-		context.success &&
-		prefs.successfulVideos >= 3 &&
-		now >= (prefs.testimonialUntil || 0) &&
-		shouldShowDonationPrompt(prefs.lastClosedDonationPromptModal, now)
+	return context.success && prefs.successfulVideos >= 3 && now >= prefs.testimonialUntil
 		? 'testimonial'
 		: null;
 }

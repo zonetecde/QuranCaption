@@ -169,18 +169,13 @@ export default class Settings extends SerializableBase {
 		previewSnapping: true,
 		transcriptFontSize: 16,
 		successfulVideos: 0,
-		supportSeenAt: 0,
+		donationClosedAt: 0,
 		testimonialUntil: 0,
 		reflectionUntil: 0,
 		reviewSent: false,
-		ignoredVersion: '',
-		delayedVersion: '',
+		updateReminder: null as { version: string; until: number } | null,
 		dismissedCampaigns: [] as string[],
-		lastClosedUpdateModal: new Date(0).toISOString(),
-		lastClosedDonationPromptModal: new Date(0).toISOString(),
-		lastClosedDonationBanner: new Date(0).toISOString(),
-		dismissedHomepageMessageFingerprint: '',
-		donationPromptImpressions: 0,
+		testimonialImpressions: 0,
 		videoExportFolder: '',
 		androidExportFolder: '',
 		wbwTranslationLanguage: 'en' as WbwTranslationLanguageCode,
@@ -525,10 +520,6 @@ export default class Settings extends SerializableBase {
 		}
 		if (typeof settings.persistentUiState.styleLibraryDeviceId !== 'string') {
 			settings.persistentUiState.styleLibraryDeviceId = '';
-			shouldSave = true;
-		}
-		if (typeof settings.persistentUiState.dismissedHomepageMessageFingerprint !== 'string') {
-			settings.persistentUiState.dismissedHomepageMessageFingerprint = '';
 			shouldSave = true;
 		}
 		if (typeof settings.persistentUiState.hasSelectedLanguage !== 'boolean') {

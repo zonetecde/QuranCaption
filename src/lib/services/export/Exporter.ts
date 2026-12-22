@@ -1,3 +1,4 @@
+import { beginQueue, promptSession } from '$lib/services/app/promptSession.svelte';
 import { videoFileExtension } from '$lib/constants/export';
 import type { TimeRange } from './exportRanges';
 import type { SubtitleExportSettings } from '$lib/classes/settings/Settings.svelte';
@@ -25,7 +26,6 @@ import { type default as Exportation, ExportKind } from '$lib/classes/export/Exp
 import type { Project } from '$lib/classes/project/Project';
 import { encodeProject } from '$lib/editor/session/projectFile';
 import { ProjectService } from '$lib/services/project/ProjectService';
-import ModalManager from '$lib/components/modals/ModalManager';
 import { BatchService } from '$lib/services/batch/BatchService';
 import { AssetType, SourceType, TrackType } from '$lib/classes/enums';
 
@@ -344,27 +344,23 @@ export default class Exporter {
 			return;
 		}
 
-		try {
-			const projectData = project.kind === 'speech' ? project.clone() : project;
-			if (projectData.kind === 'speech') {
-				// Le panneau d'export peut être ouvert avant le chargement du corpus par la preview.
-				for (const clip of projectData.content.timeline.getSubtitleTrack().clips) {
-					if (!(clip instanceof SpeechClip)) continue;
-					const error = await validateTranscriptQuranReferences(clip.parts);
-					if (error) throw new Error(error);
-				}
-				const catalog = projectData.content.projectTranslation;
-				await catalog.prepareSpeechReferences(projectData, catalog.addedTranslationEditions);
+		const projectData = project.kind === 'speech' ? project.clone() : project;
+		if (projectData.kind === 'speech') {
+			// Le panneau d'export peut être ouvert avant le chargement du corpus par la preview.
+			for (const clip of projectData.content.timeline.getSubtitleTrack().clips) {
+				if (!(clip instanceof SpeechClip)) continue;
+				const error = await validateTranscriptQuranReferences(clip.parts);
+				if (error) throw new Error(error);
 			}
-			const { content } = generateSubtitlesJson(projectData);
-			const projectName = ExportFileService.getProjectNameForFile(projectData);
-			const fileName = name.trim()
-				? ExportFileService.sanitizeFileName(name.replace(/\.json$/i, '')) + '.json'
-				: `qurancaption_subtitles_data_${projectName}.json`;
-			await ExportFileService.saveTextFile(fileName, content, 'Subtitle JSON');
-		} catch (error) {
-			throw error;
+			const catalog = projectData.content.projectTranslation;
+			await catalog.prepareSpeechReferences(projectData, catalog.addedTranslationEditions);
 		}
+		const { content } = generateSubtitlesJson(projectData);
+		const projectName = ExportFileService.getProjectNameForFile(projectData);
+		const fileName = name.trim()
+			? ExportFileService.sanitizeFileName(name.replace(/\.json$/i, '')) + '.json'
+			: `qurancaption_subtitles_data_${projectName}.json`;
+		await ExportFileService.saveTextFile(fileName, content, 'Subtitle JSON');
 	}
 
 	static async backupAllProjects() {
@@ -561,31 +557,42 @@ export default class Exporter {
 				.map((job) => job.finalFilePath.toLowerCase())
 		);
 
-		for (const range of requestedRanges) {
-			const project = revision.clone();
-			project.projectEditorState.export.videoStartTime = range.startTime;
-			project.projectEditorState.export.videoEndTime = range.endTime;
-			const subtitleClips = project.content.timeline
-				.getSubtitleTrack()
-				.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
-			const baseFileName = project.detail.generateExportFileName(
-				project.projectEditorState.export,
-				subtitleClips,
-				options.fileNameFormats[project.kind]
-			);
+		beginQueue(globalState.exportations.some((job) => job.isOnGoing()));
+		promptSession.groups++;
+		try {
+			for (const range of requestedRanges) {
+				const project = revision.clone();
+				project.projectEditorState.export.videoStartTime = range.startTime;
+				project.projectEditorState.export.videoEndTime = range.endTime;
+				const subtitleClips = project.content.timeline
+					.getSubtitleTrack()
+					.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
+				const baseFileName = project.detail.generateExportFileName(
+					project.projectEditorState.export,
+					subtitleClips,
+					options.fileNameFormats[project.kind]
+				);
 
-			let collisionSuffix = 0;
-			let fileName = '';
-			let filePath = '';
-			do {
-				const suffix = collisionSuffix === 0 ? '' : `-${collisionSuffix}`;
-				fileName = `${baseFileName}${suffix}.${videoExtension}`;
-				filePath = await ExportService.constrainFilePathLength(await join(exportFolder, fileName));
-				collisionSuffix += 1;
-			} while (reservedPaths.has(filePath.toLowerCase()) || (await exists(filePath)));
-			reservedPaths.add(filePath.toLowerCase());
+				let collisionSuffix = 0;
+				let fileName = '';
+				let filePath = '';
+				do {
+					const suffix = collisionSuffix === 0 ? '' : `-${collisionSuffix}`;
+					fileName = `${baseFileName}${suffix}.${videoExtension}`;
+					filePath = await ExportService.constrainFilePathLength(
+						await join(exportFolder, fileName)
+					);
+					collisionSuffix += 1;
+				} while (reservedPaths.has(filePath.toLowerCase()) || (await exists(filePath)));
+				reservedPaths.add(filePath.toLowerCase());
 
-			await Exporter.queueProjectVideo(project, filePath, options);
+				await Exporter.queueProjectVideo(project, filePath, options, 'ranges');
+			}
+		} catch (error) {
+			promptSession.failed = true;
+			throw error;
+		} finally {
+			promptSession.groups--;
 		}
 	}
 
@@ -594,12 +601,16 @@ export default class Exporter {
 	 * @param {Project} sourceProject Projet sauvegardé contenant ses propres réglages d'export.
 	 * @param {string} finalFilePath Chemin final réservé sans écrasement.
 	 * @param {ReturnType<typeof captureVideoOptions>} options Paramètres fixés lors de la demande.
+	 * @param {'batch'|'ranges'} origin Origine de la demande.
+	 * @param {Exportation['batch']} [batch] Sortie planifiée.
 	 * @returns {Promise<number>} Identifiant runtime visible dans l'Export Monitor.
 	 */
 	static async queueProjectVideo(
 		sourceProject: Project,
 		finalFilePath: string,
-		options = captureVideoOptions()
+		options = captureVideoOptions(),
+		origin: 'batch' | 'ranges' = 'batch',
+		batch?: Exportation['batch']
 	): Promise<number> {
 		const project = sourceProject.clone();
 		const exportLabel = project.detail.name;
@@ -623,6 +634,8 @@ export default class Exporter {
 		await ExportQueue.enqueue(project, {
 			finalFilePath,
 			exportLabel,
+			origin,
+			batch,
 			preferences:
 				options.preferences && project.projectEditorState.export.videoCodec
 					? { ...options.preferences, videoCodec: project.projectEditorState.export.videoCodec }

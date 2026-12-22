@@ -22,8 +22,8 @@ export default {
 	copyErrorButton: 'خطأ في النسخ',
 	exportCompleted: 'اكتمل التصدير بنجاح',
 	noOngoingExports: 'ليس لديك أي صادرات جارية.',
+	clearCompleted: 'إزالة عمليات التصدير الناجحة من السجل',
 	inProgressCount: '{count} قيد التقدم',
-	clearCompleted: 'اكتمل المسح',
 	totalLabel: 'المجموع:',
 	textExport: 'تصدير النص'
 } as const;

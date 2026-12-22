@@ -96,7 +96,7 @@ export default class ExportQueue {
 			await ExportService.cleanup(id);
 			throw error;
 		}
-		globalState.uiState.showExportMonitor = true;
+		if (!options.batch) globalState.uiState.showExportMonitor = true;
 		if (options.exportKind === ExportKind.Image && !isAndroid) {
 			try {
 				await this.openExportWindow(exportId);
@@ -148,6 +148,13 @@ export default class ExportQueue {
 		);
 	}
 
+	/** @returns {number} Nombre maximal de rendus vidéo simultanés pour cette fenêtre. */
+	static videoConcurrency(): number {
+		return !isAndroid && globalState.settings?.exportSettings.parallelVideoExports !== false
+			? 2
+			: 1;
+	}
+
 	/** Sérialise le démarrage, y compris pendant l'écriture de l'index.
 	 * @returns {Promise<void>} Fin de la tentative.
 	 */
@@ -157,8 +164,8 @@ export default class ExportQueue {
 		let nextExport: Exportation | undefined;
 
 		try {
-			const parallel =
-				!isAndroid && globalState.settings?.exportSettings.parallelVideoExports !== false;
+			const limit = ExportQueue.videoConcurrency();
+			const parallel = limit > 1;
 			const active = ExportService.currentlyExportingProjects()
 				.filter(
 					(item) =>
@@ -183,7 +190,7 @@ export default class ExportQueue {
 			}
 			if (
 				parallel
-					? active.length + ExportQueue.draining.size >= 2
+					? active.length + ExportQueue.draining.size >= limit
 					: ExportQueue.hasActiveVideoExport()
 			)
 				return;
@@ -218,6 +225,7 @@ export default class ExportQueue {
 		const item = ExportService.findExportById(id);
 		if (!item?.isOnGoing()) return;
 		const failureStage = item.currentState;
+		item.failureStage = failureStage;
 		item.currentState = ExportState.Error;
 		item.errorLog = String(error);
 		item.percentageProgress = 100;

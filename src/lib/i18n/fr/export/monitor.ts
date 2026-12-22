@@ -23,8 +23,8 @@ export default {
 	copyErrorButton: 'Copier l’erreur',
 	exportCompleted: 'Export terminé avec succès',
 	noOngoingExports: 'Vous n’avez aucun export en cours.',
+	clearCompleted: 'Retirer les réussites de l’historique',
 	inProgressCount: '{count} en cours',
-	clearCompleted: 'Effacer les terminés',
 	totalLabel: 'Total :',
 	textExport: 'Export texte'
 } as const;

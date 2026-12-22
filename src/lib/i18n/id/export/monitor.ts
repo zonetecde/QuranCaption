@@ -22,8 +22,8 @@ export default {
 	copyErrorButton: 'Salin kesalahan',
 	exportCompleted: 'Ekspor berhasil selesai',
 	noOngoingExports: 'Tidak ada ekspor yang sedang berjalan.',
+	clearCompleted: 'Hapus ekspor yang berhasil dari riwayat',
 	inProgressCount: '{count} sedang berjalan',
-	clearCompleted: 'Bersihkan yang selesai',
 	totalLabel: 'Total:',
 	textExport: 'Ekspor teks'
 } as const;

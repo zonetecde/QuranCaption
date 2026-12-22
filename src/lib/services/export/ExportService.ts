@@ -1,3 +1,5 @@
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { promptSession, beginQueue } from '$lib/services/app/promptSession.svelte';
 import { outputDimensions, retainedRanges, promotionDuration } from './exportRanges';
 import { durationMs, toSeconds } from '$lib/core/time';
 import { isAndroid } from '$lib/platform/capabilities';
@@ -10,7 +12,6 @@ import { join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openPath } from '@tauri-apps/plugin-opener';
-import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import Exportation, {
 	ExportKind,
@@ -49,7 +50,7 @@ export function getExportStateLabels(): Record<ExportState, string> {
 		[ExportState.Recording]: monitor.stateRecording(),
 		[ExportState.AddingAudio]: monitor.stateAddingAudio(),
 		[ExportState.ProcessingBackground]: monitor.stateProcessingBackground(),
-		[ExportState.AddingSubtitles]: monitor.stateRendering(),
+		[ExportState.AddingSubtitles]: monitor.stateSubtitles(),
 		[ExportState.CreatingVideo]: monitor.stateRendering(),
 		[ExportState.MergingFiles]: monitor.stateMerging(),
 		[ExportState.CapturingFrames]: monitor.stateCapturing(),
@@ -65,6 +66,8 @@ export interface AddExportOptions {
 	allowOverwrite?: boolean;
 	finalFilePath: string;
 	exportLabel?: string;
+	origin?: 'batch' | 'ranges';
+	batch?: Exportation['batch'];
 	sourceProjectId?: number;
 	preferences?: Exportation['preferences'];
 }
@@ -104,6 +107,7 @@ export default class ExportService {
 	private static indexWrite: Promise<void> = Promise.resolve();
 	private static progressSaveTimer: ReturnType<typeof setTimeout> | null = null;
 	static exportFolder: string = 'exports/';
+	static readonly foreignJobs = new WeakSet<Exportation>();
 	private static loadedExportIds = new Set<number>();
 	private static ownedExportIds = new Set<number>();
 	private static exportLogBuffers = new Map<number, string[]>();
@@ -165,13 +169,16 @@ export default class ExportService {
 		const verseCounts = Object.fromEntries(
 			Quran.surahs.map((surah) => [surah.id, surah.totalAyah])
 		);
-		const reflectionContext = deriveQuranReflectionContext(
-			subtitleClips,
-			project.projectEditorState.export.videoStartTime,
-			project.projectEditorState.export.videoEndTime,
-			verseCounts,
-			project.projectEditorState.export.skipRanges
-		);
+		const reflectionContext =
+			options.origin || options.exportKind === ExportKind.Image
+				? null
+				: deriveQuranReflectionContext(
+						subtitleClips,
+						project.projectEditorState.export.videoStartTime,
+						project.projectEditorState.export.videoEndTime,
+						verseCounts,
+						project.projectEditorState.export.skipRanges
+					);
 		const videoDimensions =
 			options.exportKind === ExportKind.Image
 				? (project.content.videoStyle.getStylesOfTarget('global').findStyle('video-dimension')!
@@ -232,13 +239,15 @@ export default class ExportService {
 				globalState.exportations.some(
 					(exp) => exp.exportKind === ExportKind.Video && exp.isOnGoing()
 				),
-			is_batch_export: Boolean(options.exportLabel)
+			is_batch_export: options.origin === 'batch'
 		});
 
 		exportation.androidFolder = isAndroid
 			? (globalState.settings?.persistentUiState.androidExportFolder ?? '')
 			: '';
 		exportation.sourceName = project.detail.name;
+		exportation.sourceSpeaker = project.detail.reciter;
+		exportation.batch = options.batch;
 		exportation.sourceKind = project.kind;
 		exportation.outputCodec = !video
 			? 'PNG'
@@ -344,6 +353,7 @@ export default class ExportService {
 		// Seule une entrée publiée est visible pour le moniteur et le prochain tour de file.
 		if (candidate) {
 			this.ownedExportIds.add(candidate.exportId);
+			beginQueue(globalState.exportations.some((job) => job.isOnGoing()));
 			globalState.exportations.unshift(candidate);
 		}
 		this.loadedExportIds = currentIds;
@@ -368,7 +378,10 @@ export default class ExportService {
 		}
 
 		// Seule la fenêtre initiale correspond à un vrai redémarrage du processus.
-		if (isAndroid ? window.parent !== window : getCurrentWindow().label !== 'main') return;
+		if (isAndroid ? window.parent !== window : getCurrentWindow().label !== 'main') {
+			for (const job of globalState.exportations) if (job.isOnGoing()) this.foreignJobs.add(job);
+			return;
+		}
 
 		const interruptedExportIds: number[] = [];
 		globalState.exportations.forEach((exp) => {
@@ -529,8 +542,14 @@ export function applyExportProgress(data: ExportProgress): void {
 
 		if (data.finalFilePath) exportation.finalFilePath = data.finalFilePath;
 		if (data.finalFileName) exportation.finalFileName = data.finalFileName;
+		if (data.currentState === ExportState.CreatingVideo && previousState !== data.currentState) {
+			exportation.videoPhaseStart = (exportation.pausedAt ?? Date.now()) - exportation.pausedMs;
+		}
 		exportation.percentageProgress = data.progress;
+		if (data.currentState === ExportState.Error) exportation.failureStage = previousState;
 		exportation.currentState = data.currentState;
+		if (data.currentState === ExportState.Error || data.currentState === ExportState.Canceled)
+			promptSession.failed = true;
 		exportation.currentTreatedTime = data.currentTime;
 		if (typeof data.videoLength === 'number') exportation.videoLength = data.videoLength;
 		if (typeof data.capturedFrames === 'number') exportation.capturedFrames = data.capturedFrames;
@@ -561,6 +580,7 @@ export function applyExportProgress(data: ExportProgress): void {
 			}
 
 			if (exportation.exportKind === ExportKind.Video) {
+				promptSession.success = true;
 				if (globalState.settings) {
 					const ui = globalState.settings.persistentUiState;
 					ui.successfulVideos = (ui.successfulVideos || 0) + 1;

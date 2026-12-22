@@ -1,991 +1,1155 @@
 <script lang="ts">
-	import Progress from '../shared/Progress.svelte';
+	import QuranReflectionPrompt from '../reflection/QuranReflectionPrompt.svelte';
+	import Testimonial from './Testimonial.svelte';
+	import ExportDetails from './ExportDetails.svelte';
+	import ExportRow from './ExportRow.svelte';
+	import ExportControls from './ExportControls.svelte';
+	import ContextMenu from '../shared/ContextMenu.svelte';
+	import Item from '../shared/MenuItem.svelte';
+	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
+	import HistoryBlock from './HistoryBlock.svelte';
+	import ExportBatchGroup from './ExportBatchGroup.svelte';
+	import { batchRuns, plannedCount } from '$lib/services/export/batchRuns';
+	import { promptSession } from '$lib/services/app/promptSession.svelte';
+	import { choosePrompt } from '$lib/services/app/SupportPromptService';
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { isAndroid, isWindows } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
-	import { exists, mkdir, readDir, stat } from '@tauri-apps/plugin-fs';
+	import {
+		type default as Exportation,
+		ExportKind,
+		ExportState as E
+	} from '$lib/classes/export/Exportation.svelte';
+	import { mkdir } from '@tauri-apps/plugin-fs';
 	import { invoke } from '@tauri-apps/api/core';
 	import ModalManager from '../modals/ModalManager';
 	import Icon from '../shared/Icon.svelte';
 	import StyleToggle from '../projectEditor/tabs/styleEditor/controls/StyleToggle.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { clock } from '$lib/components/projectEditor/tabs/subtitlesEditor/desk';
-	import { onMount, onDestroy } from 'svelte';
+	import { setContext, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import toast from 'svelte-5-french-toast';
-	import LL, { locale } from '$lib/i18n/i18n-svelte';
-	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
-	import { get } from 'svelte/store';
-	import { join } from '@tauri-apps/api/path';
-	import { openPath, openUrl } from '@tauri-apps/plugin-opener';
-	import { getFfmpegUpdateCommands } from '$lib/services/media/FfmpegUpdateHelp';
+	import LL from '$lib/i18n/i18n-svelte';
 	import ExportQueue from '$lib/services/export/ExportQueue';
-	import ExportService, { getExportStateLabels } from '$lib/services/export/ExportService';
+	import ExportService from '$lib/services/export/ExportService';
+	import {
+		labels as t,
+		type Publication,
+		format,
+		openExportedFile,
+		copyExportText
+	} from './monitor';
 
-	type ExportTimingSnapshot = {
-		exportStartMs: number;
-		stepStartMs: number;
-		lastStep: number | null;
-		completedAtMs: number | null;
-	};
-
-	type YouTubePublicationState = {
-		status: 'uploading' | 'published' | 'failed';
-		progress: number;
-		url?: string;
-		error?: string;
-	};
-
-	const exportTimingSnapshots = new Map<number, ExportTimingSnapshot>();
-
-	// Variable réactive pour forcer les mises à jour
-	let currentTime = $state(Date.now());
-	let intervalId: ReturnType<typeof setInterval> | undefined;
-	let youtubePublications = $state<Record<number, YouTubePublicationState>>({});
-	const stateLabels = $derived.by(() => {
-		$LL;
-		return getExportStateLabels();
+	const phone = new MediaQuery('(max-width: 710px)');
+	const cache = setContext('export-previews', new Map());
+	const shown = $derived(globalState.uiState.showExportMonitor);
+	const jobs = $derived(globalState.exportations);
+	const active = $derived(jobs.filter((j) => j.isOnGoing()).reverse());
+	const running = $derived(active.filter((j) => j.currentState !== E.WaitingForRecord));
+	const pending = $derived(active.filter((j) => j.currentState === E.WaitingForRecord));
+	const finished = $derived(
+		jobs.filter((j) => !j.isOnGoing()).sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+	);
+	const runs = $derived([...batchRuns.values()]);
+	const count = $derived(active.length + plannedCount());
+	let history = $state(false),
+		big = $state(false),
+		allPending = $state(false);
+	let picked = $state<Exportation | null>(null);
+	let menu = $state<ReturnType<typeof ContextMenu>>();
+	let menuJob = $state<Exportation | null>(null);
+	let query = $state(''),
+		filter = $state(''),
+		clean = $state<string | null>(null);
+	let feed = $state<HTMLDivElement>()!,
+		dialog = $state<HTMLElement>()!,
+		gripY = 0;
+	const publications = $state<Record<number, Publication>>({});
+	const filters = $derived([
+		[E.Exported, $t.done()],
+		[E.Error, $t.failed()],
+		[E.Canceled, $t.cancelled()]
+	]);
+	const needle = $derived(query.trim().normalize('NFC').toLowerCase());
+	const matches = $derived(
+		finished.filter(
+			(j) =>
+				(!filter || j.currentState === filter) &&
+				(!needle ||
+					[
+						j.finalFileName,
+						j.exportLabel,
+						j.sourceName,
+						j.sourceSpeaker,
+						j.verseRange,
+						j.batch?.name,
+						j.batch?.variant
+					]
+						.join(' ')
+						.normalize('NFC')
+						.toLowerCase()
+						.includes(needle))
+		)
+	);
+	const selected = $derived(
+		picked && jobs.includes(picked) && (!history || matches.includes(picked))
+			? picked
+			: big && !phone.current
+				? history
+					? matches[0]
+					: active[0]
+				: undefined
+	);
+	const full = $derived(big && phone.current && !!selected);
+	// Le tiroir masque la liste pendant la consultation d'un fichier.
+	let savedScroll = 0;
+	$effect.pre(() => {
+		if (!shown) return;
+		const list = feed;
+		if (!list) return;
+		if (full) savedScroll = list.scrollTop;
+		else if (big || untrack(() => picked) || savedScroll) {
+			const top = list.offsetHeight ? list.scrollTop : savedScroll;
+			savedScroll = 0;
+			void tick().then(() => {
+				list.scrollTop = top;
+			});
+		}
 	});
-
-	/**
-	 * Résout un message localisé ajouté au moniteur d'exports.
-	 * @param {string} key Clé du message.
-	 * @returns {string} Texte localisé.
-	 */
-	function monitorMessage(key: string): string {
-		const translator = Reflect.get(get(LL).exporterMonitor, key) as (() => string) | undefined;
-		return translator?.() ?? key;
+	const errors = $derived(
+		finished.filter((j) => j.currentState === E.Error && (history || period(j) === 'today')).length
+	);
+	const chunks = $derived(
+		Array.from({ length: Math.ceil(matches.length / 20) }, (_, i) =>
+			matches.slice(i * 20, i * 20 + 20)
+		)
+	);
+	let testimony = $state(false);
+	let writer = $state<Exportation | null>(null);
+	let invited = $state<Exportation | null>(null);
+	const prefs = $derived(globalState.settings?.persistentUiState);
+	const candidate = $derived(running.find((job) => job.reflectionContext));
+	const prompt = $derived(
+		prefs && shown && !writer
+			? choosePrompt(prefs, {
+					space: 'monitor',
+					blocked: promptSession.failed || globalState.uiState.isSettingsOpen,
+					reflection: !!candidate && !promptSession.reflectionSeen,
+					success:
+						!active.length &&
+						!promptSession.groups &&
+						promptSession.success &&
+						!promptSession.queueReflected &&
+						!promptSession.supportSeen &&
+						jobs.some(
+							(job) => job.exportKind === ExportKind.Video && job.currentState === E.Exported
+						)
+				})
+			: null
+	);
+	const reflection = $derived(
+		writer ?? (invited?.isOnGoing() ? invited : prompt === 'reflection' ? candidate : null)
+	);
+	$effect(() => {
+		if (!shown) {
+			savedScroll = 0;
+			menuJob = null;
+			big = false;
+			picked = null;
+			invited = null;
+			testimony = false;
+			clean = null;
+			query = '';
+			filter = '';
+			allPending = false;
+			cache.clear();
+			return;
+		}
+		history = untrack(() => !count);
+		void tick().then(() => dialog?.focus({ preventScroll: true }));
+	});
+	let hadQueue = false;
+	$effect(() => {
+		if (!shown) {
+			hadQueue = false;
+			return;
+		}
+		const busy = count > 0 || runs.length > 0;
+		if (!busy && hadQueue && writer) return;
+		if (busy) testimony = false;
+		if (hadQueue && !busy && !history) {
+			history = true;
+			picked = null;
+			feed.scrollTop = 0;
+		}
+		hadQueue = busy;
+	});
+	$effect(() => {
+		if (shown && history) {
+			void query;
+			void filter;
+			feed.scrollTop = 0;
+		}
+	});
+	/** @param {Exportation} job Résultat à classer. @returns {'today'|'yesterday'|'week'|'older'} Période locale. */
+	function period(job: Exportation) {
+		const day = new Date();
+		day.setHours(0, 0, 0, 0);
+		const date = Date.parse(job.date);
+		if (date >= day.getTime()) return 'today';
+		const monday = new Date(day);
+		monday.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+		if (date >= day.setDate(day.getDate() - 1)) return 'yesterday';
+		return date >= monday.getTime() ? 'week' : 'older';
 	}
-
-	/**
-	 * Ouvre la destination des fichiers exportés.
-	 * @returns {Promise<void>} Promesse résolue après l'ouverture.
-	 */
-	async function openExportFolder(): Promise<void> {
+	/** @param {boolean} past Affiche les résultats. @returns {void} */
+	function tab(past: boolean) {
+		history = past;
+		picked = null;
+		clean = null;
+		feed.scrollTop = 0;
+	}
+	/** @param {Exportation} job Entrée à sélectionner. @returns {Promise<void>} Détails rendus. */
+	async function select(job: Exportation) {
+		picked = picked === job && (!big || phone.current) ? null : job;
+		await tick();
+		if (big || !picked || !feed) return;
+		const extra = feed.querySelector('.extra');
+		const parent = extra?.previousElementSibling;
+		if (!extra || !parent) return;
+		// Révéler les détails sans faire sortir leur ligne du haut de la liste.
+		const bounds = feed.getBoundingClientRect();
+		feed.scrollTop += Math.min(
+			parent.getBoundingClientRect().top - bounds.top,
+			Math.max(0, extra.getBoundingClientRect().bottom - bounds.bottom)
+		);
+	}
+	/** @param {MouseEvent} event Clic droit. @param {Exportation} job Entrée visée. @returns {void} */
+	function context(event: MouseEvent, job: Exportation) {
+		menuJob = job;
+		menu?.show(event);
+	}
+	/** @returns {void} Ferme le niveau actif du tiroir. */
+	function back() {
+		if (clean !== null) clean = null;
+		else if (picked && (!big || phone.current)) picked = null;
+		else if (big) big = false;
+		else globalState.uiState.showExportMonitor = false;
+	}
+	/** @returns {Promise<void>} Ouverture du dossier global. */
+	async function folder() {
 		try {
 			const directoryPath = await ExportService.getExportFolder();
 			await mkdir(directoryPath, { recursive: true });
 			await invoke('open_directory', { directoryPath });
 		} catch {
-			toast.error(get(LL).exporterMonitor.failedToOpenExportFolder());
+			toast.error($t.failedToOpenExportFolder());
 		}
 	}
-
-	/**
-	 * Conserve l'état de publication YouTube d'un export.
-	 * @param {number} exportId Identifiant de l'export.
-	 * @param {YouTubePublicationState} update Nouvel état de publication.
-	 * @returns {void}
-	 */
-	function updateYouTubePublication(exportId: number, update: YouTubePublicationState): void {
-		youtubePublications[exportId] = update;
-	}
-
-	/**
-	 * Ouvre la modale YouTube via le gestionnaire global.
-	 * @param {Exportation} exportation Export vidéo à publier.
-	 * @returns {void}
-	 */
-	function openYouTubeUpload(exportation: Exportation): void {
-		void ModalManager.youtubeUploadModal(exportation, (update) =>
-			updateYouTubePublication(exportation.exportId, update)
+	/** @param {Exportation} job Élément à protéger. @returns {boolean} Suppression autorisée. */
+	function removable(job: Exportation) {
+		return (
+			!job.isOnGoing() &&
+			job !== writer &&
+			publications[job.exportId]?.status !== 'uploading' &&
+			(!job.batch || !batchRuns.has(job.batch.runId))
 		);
 	}
-
-	// Fonction pour formater la durée en format lisible
-	function formatDuration(ms: number): string {
-		const totalSeconds = Math.floor(ms / 1000);
-		const hours = Math.floor(totalSeconds / 3600);
-		const minutes = Math.floor((totalSeconds % 3600) / 60);
-		const seconds = totalSeconds % 60;
-
-		if (hours > 0) {
-			return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-		} else {
-			return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-		}
+	/** @param {string} path Destination enregistrée. @returns {string} Chemin comparable sur la plateforme. */
+	function destination(path: string) {
+		return isWindows ? path.replaceAll('\\', '/').toLowerCase() : path;
 	}
-
-	// Fonction pour formater le temps actuel traité
-	function formatCurrentTime(ms: number): string {
-		const totalSeconds = Math.floor(ms / 1000);
-		const minutes = Math.floor(totalSeconds / 60);
-		const seconds = totalSeconds % 60;
-		return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+	/** @param {Exportation} job Sortie à vérifier. @returns {boolean} Fichier individuel encore associé à cette entrée. */
+	function canDeleteFile(job: Exportation) {
+		if (
+			isAndroid ||
+			job.exportKind === ExportKind.Image ||
+			job.currentState !== E.Exported ||
+			!job.finalFilePath ||
+			!removable(job)
+		)
+			return false;
+		// Une destination peut avoir été réutilisée par un export plus récent.
+		const path = destination(job.finalFilePath);
+		return !jobs.some(
+			(other) =>
+				other !== job &&
+				destination(other.finalFilePath) === path &&
+				(!removable(other) || (other.currentState === E.Exported && other.date >= job.date))
+		);
 	}
-
-	/**
-	 * Retourne un timestamp valide en millisecondes depuis une date ISO.
-	 * Si la date est invalide, utilise `fallbackMs`.
+	const targets = $derived(
+		clean === null
+			? []
+			: finished.filter((job) => (!clean || job.currentState === clean) && removable(job))
+	);
+	/** Ne retire que les entrées confirmées et encore disponibles.
+	 * @param {Exportation[]} items Sélection au moment de la demande.
+	 * @returns {Promise<void>} Mise à jour de l'index.
 	 */
-	function parseDateMs(value: string, fallbackMs: number): number {
-		const parsed = new Date(value).getTime();
-		return Number.isFinite(parsed) ? parsed : fallbackMs;
+	async function remove(items: Exportation[]) {
+		clean = null;
+		if (
+			!items.length ||
+			!(await ModalManager.confirmModal(
+				(items.length > 1 && items.every((job) => job.currentState === E.Exported)
+					? $LL.export.clearCompleted()
+					: $t.removeHistory()) +
+					' (' +
+					items.length +
+					') ?\n' +
+					(items.length === 1 ? items[0].finalFileName + '\n' : '') +
+					$t.keepFiles()
+			))
+		)
+			return;
+		await removeEntries(items);
 	}
-
-	/**
-	 * Retourne l'indice d'étape principal (1..3) selon l'état courant.
+	/** Supprime uniquement le fichier confirmé avant de retirer son entrée.
+	 * @param {Exportation} job Sortie terminée.
+	 * @returns {Promise<void>} Fin de la suppression ou de son annulation.
 	 */
-	function getStepIndex(state: ExportState): number | null {
-		return state === ExportState.Initializing ? 1 : state === ExportState.CreatingVideo ? 2 : null;
-	}
-
-	/**
-	 * Crée/actualise le snapshot temporel d'un export pour stabiliser
-	 * le chrono global et les transitions entre étapes.
-	 */
-	function getTimingSnapshot(exportation: Exportation, now: number): ExportTimingSnapshot {
-		let snapshot = exportTimingSnapshots.get(exportation.exportId);
-		const stepIndex = getStepIndex(exportation.currentState);
-
-		if (!snapshot) {
-			const startMs = parseDateMs(exportation.renderStartedAt || exportation.date, now);
-			snapshot = {
-				exportStartMs: startMs,
-				stepStartMs: now,
-				lastStep: stepIndex,
-				completedAtMs: null
-			};
-			exportTimingSnapshots.set(exportation.exportId, snapshot);
-		}
-
-		if (snapshot.lastStep !== stepIndex && stepIndex !== null) {
-			snapshot.stepStartMs = now;
-			snapshot.lastStep = stepIndex;
-		}
-
-		if (exportation.currentState === ExportState.Exported && snapshot.completedAtMs === null) {
-			snapshot.completedAtMs = now;
-		}
-
-		return snapshot;
-	}
-
-	/**
-	 * Calcule le temps écoulé global d'export depuis le début.
-	 * Quand l'export est terminé, le temps est figé.
-	 */
-	function getExportElapsedMs(exportation: Exportation, now: number): number {
-		if (exportation.currentState === ExportState.Exported) {
-			const storedTotal = getStoredTotalExportMs(exportation);
-			if (storedTotal !== null) {
-				return storedTotal;
-			}
-		}
-
-		const snapshot = getTimingSnapshot(exportation, now);
-		const endMs = snapshot.completedAtMs ?? now;
-		return Math.max(0, endMs - snapshot.exportStartMs);
-	}
-
-	/**
-	 * Retourne le total sauvegardé d'un export terminé.
-	 * Les anciens exports (avant ajout de ce champ) renvoient `null`.
-	 */
-	function getStoredTotalExportMs(exportation: Exportation): number | null {
-		const value = exportation.totalExportTimeMs;
-		return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
-	}
-
-	/**
-	 * Estime le temps restant d'un export à partir du ratio temps écoulé / progression.
-	 * Retourne `null` si l'estimation n'est pas encore fiable (démarrage, 0%, 100%).
-	 */
-	function getEstimatedRemainingMs(exportation: Exportation, now: number): number | null {
-		if (!exportation.isOnGoing()) return null;
-
-		const progress = clampProgress(exportation.percentageProgress);
-		if (progress <= 0 || progress >= 100) return null;
-
-		const snapshot = getTimingSnapshot(exportation, now);
-		const elapsedMs = Math.max(0, now - snapshot.stepStartMs);
-		// Évite une estimation instable pendant les toutes premières secondes.
-		if (elapsedMs < 3000) return null;
-
-		const estimatedTotalMs = (elapsedMs * 100) / progress;
-		const remainingMs = Math.max(0, estimatedTotalMs - elapsedMs);
-		return Number.isFinite(remainingMs) ? remainingMs : null;
-	}
-
-	function isTextExport(exportation: Exportation): boolean {
-		return exportation.exportKind === ExportKind.Text;
-	}
-
-	function getFileExtension(fileName: string): string {
-		const trimmed = (fileName || '').trim();
-		const dotIndex = trimmed.lastIndexOf('.');
-		if (dotIndex === -1 || dotIndex === trimmed.length - 1) {
-			return 'FILE';
-		}
-		return trimmed.slice(dotIndex + 1).toUpperCase();
-	}
-
-	/**
-	 * Contraint une progression dans l'intervalle [0, 100] pour protéger l'UI.
-	 */
-	function clampProgress(progress: number): number {
-		return Math.max(0, Math.min(100, progress || 0));
-	}
-
-	/**
-	 * Formate un suffixe de type "(x/N)" pour les étapes répétées par segment.
-	 */
-	// Fonction pour obtenir la couleur selon l'état
-	function getStateColor(state: ExportState): string {
-		switch (state) {
-			case ExportState.WaitingForRecord:
-				return 'text-yellow-400';
-			case ExportState.Recording:
-				return 'text-blue-400';
-			case ExportState.AddingAudio:
-				return 'text-purple-400';
-			case ExportState.Exported:
-				return 'text-green-400';
-			case ExportState.Error:
-				return 'text-red-400';
-			case ExportState.Canceled:
-				return 'text-gray-400';
-			case ExportState.ProcessingBackground:
-				return 'text-orange-400';
-			case ExportState.AddingSubtitles:
-			case ExportState.CreatingVideo:
-				return 'text-purple-400';
-			case ExportState.MergingFiles:
-				return 'text-cyan-400';
-			case ExportState.CapturingFrames:
-				return 'text-blue-400';
-			case ExportState.Initializing:
-				return 'text-yellow-400';
-			default:
-				return 'text-gray-400';
-		}
-	}
-
-	// Fonction pour obtenir l'icône selon l'état
-	function getStateIcon(state: ExportState): string {
-		switch (state) {
-			case ExportState.WaitingForRecord:
-				return 'schedule';
-			case ExportState.Recording:
-				return 'videocam';
-			case ExportState.AddingAudio:
-				return 'audio_file';
-			case ExportState.Exported:
-				return 'check_circle';
-			case ExportState.Error:
-				return 'error';
-			case ExportState.Canceled:
-				return 'cancel';
-			case ExportState.ProcessingBackground:
-				return 'movie_filter';
-			case ExportState.AddingSubtitles:
-				return 'subtitles';
-			case ExportState.CreatingVideo:
-				return 'movie_creation';
-			case ExportState.MergingFiles:
-				return 'merge_type';
-			case ExportState.CapturingFrames:
-				return 'photo_camera';
-			case ExportState.Initializing:
-				return 'hourglass_top';
-			default:
-				return 'help';
-		}
-	}
-
-	/** Détermine le type transmis au sélecteur d'application Android.
-	 * @param {string} fileName Nom du document.
-	 * @returns {string} Type MIME.
-	 */
-	function getMimeType(fileName: string): string {
-		const extension = fileName.split('.').pop()?.toLowerCase();
-		if (extension === 'webm') return 'video/webm';
-		if (extension === 'mov') return 'video/quicktime';
-		if (extension === 'mp4') return 'video/mp4';
-		if (extension === 'json') return 'application/json';
-		if (extension === 'qc') return 'application/zip';
-		if (extension === 'srt') return 'application/x-subrip';
-		if (extension === 'vtt') return 'text/vtt';
-		return 'text/plain';
-	}
-
-	/** Ouvre le fichier avec le gestionnaire du système ou la feuille de partage Android.
-	 * @param {Exportation} item Entrée du moniteur.
-	 * @param {'open'|'share'|'reveal'} [action] Ouvre le résultat, le partage ou le montre dans son dossier.
-	 * @returns {Promise<void>} Fin de la demande.
-	 */
-	async function openExportedFile(
-		item: Exportation,
-		action: 'open' | 'share' | 'reveal' = 'open'
-	): Promise<void> {
-		const filePath = item.finalFilePath;
+	async function deleteFile(job: Exportation) {
+		const path = job.finalFilePath;
+		if (
+			!canDeleteFile(job) ||
+			!(await ModalManager.confirmModal(
+				$t.deleteFileConfirm() + '\n' + path + '\n' + $LL.editor.actionCannotBeUndone()
+			))
+		)
+			return;
+		if (!jobs.includes(job) || path !== job.finalFilePath || !canDeleteFile(job)) return;
 		try {
-			if (isAndroid) {
-				if (
-					await invoke<boolean>(
-						action === 'share' ? 'share_android_export' : 'open_android_export',
-						{
-							uri: filePath,
-							mimeType: getMimeType(item.finalFileName)
-						}
-					)
-				)
-					return;
-			} else if (await exists(filePath)) {
-				if (action === 'reveal') {
-					await invoke('open_explorer_with_file_selected', { filePath });
-					return;
-				}
-				// Un export d'images contient un PNG numéroté par sous-titre.
-				if (item.exportKind === ExportKind.Image && (await stat(filePath)).isDirectory) {
-					const first = (await readDir(filePath))
-						.filter((entry) => entry.isFile && /\.png$/i.test(entry.name))
-						.map((entry) => entry.name)
-						.sort()[0];
-					if (first) return await openPath(await join(filePath, first));
-				} else if (/\.(mp4|mov|webm|png|srt|vtt|txt|json)$/i.test(filePath)) {
-					return await openPath(filePath);
-				}
-			}
+			await deleteMediaFile(path);
 		} catch (error) {
-			console.error('Unable to open exported file:', error);
+			toast.error(
+				$LL.editor.failedToDeleteFile({
+					error: error instanceof Error ? error.message : String(error)
+				})
+			);
+			return;
 		}
-		ModalManager.errorModal(
-			get(LL).exporterMonitor.fileNotFound(),
-			get(LL).exporterMonitor.exportedFileNotFound()
-		);
+		await removeEntries([job]);
 	}
-
-	async function copyErrorLog(errorLog: string) {
-		try {
-			let normalizedError = errorLog;
-
-			// If error was JSON-stringified, decode escaped characters first.
-			try {
-				const parsed = JSON.parse(errorLog);
-				if (typeof parsed === 'string') {
-					normalizedError = parsed;
-				}
-			} catch {
-				// Keep raw string fallback.
-			}
-
-			normalizedError = normalizedError
-				.replaceAll('\\r\\n', '\n')
-				.replaceAll('\\n', '\n')
-				.replaceAll('\\t', '\t');
-			const updateCommands = getFfmpegUpdateCommands(normalizedError, navigator.userAgent);
-			if (updateCommands) {
-				normalizedError += `\n\n${monitorMessage('ffmpegUpdateHelp')}\n${updateCommands}`;
-			}
-
-			await navigator.clipboard.writeText(normalizedError);
-			toast.success(get(LL).exporterMonitor.errorCopiedToClipboard());
-		} catch {
-			toast.error(get(LL).exporterMonitor.failedToCopyError());
-		}
-	}
-
-	// Lifecycle hooks pour gérer l'intervalle
-	onMount(() => {
-		intervalId = setInterval(() => {
-			currentTime = Date.now();
-		}, 1000);
-	});
-
-	onDestroy(() => {
-		// Nettoyer l'intervalle quand le composant est détruit
-		if (intervalId) {
-			clearInterval(intervalId);
-		}
-	});
-
-	const jobs = $derived(globalState.exportations);
-	const active = $derived(jobs.filter((job) => job.isOnGoing()));
-	const finished = $derived(jobs.filter((job) => !job.isOnGoing()));
-	let activeOnly = $state(false);
-	let expanded = $state<number | null>(null);
-	const visible = $derived(activeOnly ? active : [...active, ...finished]);
-	$effect(() => {
-		if (!globalState.uiState.showExportMonitor || !active.length) activeOnly = false;
-		if (!globalState.uiState.showExportMonitor) expanded = null;
-	});
-	/** @param {Exportation} item Export à déplier ou replier. @returns {void} */
-	function details(item: Exportation) {
-		expanded = expanded === item.exportId ? null : item.exportId;
-	}
-	/** @param {Exportation} item Demande à retirer. @returns {Promise<void>} Annule le travail ou retire uniquement son historique. */
-	async function dismiss(item: Exportation) {
-		if (item.isOnGoing()) {
-			if (
-				!(await ModalManager.confirmModal(get(LL).exporterMonitor.cancelExportConfirm())) ||
-				!item.isOnGoing()
-			)
-				return;
-			await ExportQueue.cancel(item);
-		} else {
-			globalState.exportations = jobs.filter((job) => job !== item);
-			exportTimingSnapshots.delete(item.exportId);
-			if (expanded === item.exportId) expanded = null;
-		}
+	/** @param {Exportation[]} items Entrées confirmées. @returns {Promise<void>} Enregistrement de l’historique. */
+	async function removeEntries(items: Exportation[]) {
+		const ids = new Set(items.filter(removable));
+		globalState.exportations = jobs.filter((j) => !ids.has(j));
+		if (picked && ids.has(picked)) picked = null;
 		await ExportService.saveExports();
+	}
+	/** @param {Exportation} job Rendu à interrompre. @returns {Promise<void>} Confirmation et annulation. */
+	async function cancel(job: Exportation) {
+		if (
+			!job.isOnGoing() ||
+			!(await ModalManager.confirmModal(job.finalFileName + '\n' + $t.cancelExportConfirm())) ||
+			!job.isOnGoing()
+		)
+			return;
+		await ExportQueue.cancel(job);
+		await ExportService.saveExports();
+	}
+	/** @param {Exportation} job Contexte de la réflexion. @returns {void} */
+	function write(job: Exportation) {
+		writer = job;
+		promptSession.queueReflected = true;
+		if (phone.current) picked = null;
+		void tick().then(() => feed.querySelector('.reflection')?.scrollIntoView({ block: 'start' }));
+	}
+	/** @param {Exportation} job Vidéo à publier. @returns {void} */
+	function publish(job: Exportation) {
+		void ModalManager.youtubeUploadModal(job, (update) => {
+			publications[job.exportId] = update;
+		});
 	}
 </script>
 
-{#if globalState.uiState.showExportMonitor}
+<svelte:window
+	onkeydown={(e) => {
+		if (
+			!shown ||
+			e.key !== 'Escape' ||
+			e.defaultPrevented ||
+			document.querySelector('.modal-wrapper')
+		)
+			return;
+		e.preventDefault();
+		back();
+	}}
+/>
+{#snippet detail(job: Exportation)}
+	{#key job.exportId}
+		<ExportDetails
+			{job}
+			large={big}
+			cancel={() => cancel(job)}
+			remove={removable(job) ? (item) => remove([item]) : undefined}
+			deleteFile={canDeleteFile(job) ? () => deleteFile(job) : undefined}
+			write={writer ? undefined : write}
+			{publish}
+			publication={publications[job.exportId]}
+		/>
+	{/key}
+{/snippet}
+{#snippet row(job: Exportation)}
+	<ExportRow
+		{job}
+		{context}
+		open={selected === job}
+		select={() => select(job)}
+		cancel={() => cancel(job)}
+	/>
+	{#if !big && selected === job}<div class="extra">{@render detail(job)}</div>{/if}
+{/snippet}
+{#snippet empty(label: string, hint: string)}
+	<div class="empty">
+		<Icon name="Inbox" size={29} />
+		<h3>{label}</h3>
+		{hint}
+	</div>
+{/snippet}
+{#if shown}
+	<ContextMenu bind:this={menu}>
+		{#if menuJob && jobs.includes(menuJob)}
+			{@const job = menuJob}
+			{#if job.currentState === E.Exported}
+				{#if format(job) !== 'QC'}
+					<Item onclick={() => openExportedFile(job)}
+						><Icon
+							name={job.exportKind === ExportKind.Video ? 'Play' : 'Eye'}
+						/>{$t.openFile()}</Item
+					>
+				{/if}
+				<Item onclick={() => openExportedFile(job, isAndroid ? 'share' : 'reveal')}>
+					<Icon name={isAndroid ? 'Upload' : 'FolderOpen'} />{isAndroid
+						? $t.shareFile()
+						: $t.reveal()}
+				</Item>
+			{/if}
+			<Item onclick={() => copyExportText(job.finalFilePath)}><Icon name="Copy" />{$t.copy()}</Item>
+			{#if selected !== job}
+				<Item onclick={() => select(job)}><Icon name="ChevronDown" />{$t.details()}</Item>
+			{/if}
+			{#if job.isOnGoing()}
+				<ExportControls {job} menu cancel={() => cancel(job)} />
+			{:else if removable(job)}
+				<hr />
+				<Item onclick={() => remove([job])}><Icon name="X" />{$t.removeHistory()}</Item>
+				{#if canDeleteFile(job)}
+					<Item onclick={() => deleteFile(job)}><Icon name="Trash2" />{$t.deleteFile()}</Item>
+				{/if}
+			{/if}
+		{/if}
+	</ContextMenu>
+	{#if big || phone.current}<button
+			class="scrim"
+			aria-label={$t.closeExportMonitor()}
+			onclick={() => (globalState.uiState.showExportMonitor = false)}
+		></button>{/if}
 	<div
 		class="monitor"
+		class:big
+		bind:this={dialog}
 		role="dialog"
+		tabindex="-1"
 		aria-labelledby="export-monitor-title"
-		use:androidBackButton={() => (globalState.uiState.showExportMonitor = false)}
+		use:androidBackButton={back}
 	>
-		<div class="heading">
-			<Icon name="ListChecks" size={20} />
-			<h3 id="export-monitor-title">{$LL.exporterMonitor.exportsMonitor()}</h3>
-			<span class="count">{jobs.length}</span>
-			{#if !isAndroid}<button
-					class="ms-auto"
-					onclick={openExportFolder}
-					title={$LL.export.exportFolder()}><Icon name="FolderOpen" /></button
-				>{/if}
+		{#if phone.current}
 			<button
-				class:ms-auto={isAndroid}
-				aria-label={$LL.exporterMonitor.closeExportMonitor()}
-				onclick={() => (globalState.uiState.showExportMonitor = false)}><Icon name="X" /></button
-			>
-		</div>
-		{#if active.length}
-			<div class="filters">
-				<button aria-pressed={!activeOnly} onclick={() => (activeOnly = false)}
-					>{$LL.export.desk.files()} {jobs.length}</button
-				><button aria-pressed={activeOnly} onclick={() => (activeOnly = true)}
-					>{$LL.export.inProgressCount({ count: active.length })}</button
+				class="grip"
+				aria-label={big ? $t.collapse() : $t.expand()}
+				onpointerdown={(e) => {
+					gripY = e.clientY;
+					e.currentTarget.setPointerCapture(e.pointerId);
+				}}
+				onpointerup={(e) => {
+					const dy = e.clientY - gripY;
+					if (dy > 40) back();
+					else if (dy < -40) big = true;
+					else big = !big;
+				}}
+				onclick={(e) => {
+					if (!e.detail) big = !big;
+				}}
+			></button>
+		{/if}
+		<header class="row">
+			<Icon name="Download" size={20} />
+			<h1 id="export-monitor-title">{$t.title()}</h1>
+			<div class="tools row ms-auto">
+				{#if !isAndroid}<button
+						class="ico"
+						aria-label={$LL.export.exportFolder()}
+						title={$LL.export.exportFolder()}
+						onclick={folder}><Icon name="FolderOpen" /></button
+					>{/if}
+				<button
+					class="ico expand"
+					aria-label={big ? $t.collapse() : $t.expand()}
+					title={big ? $t.collapse() : $t.expand()}
+					onclick={() => (big = !big)}
+					>{#if big}<span class="material-icons-outlined" aria-hidden="true">close_fullscreen</span
+						>{:else}<Icon name="Maximize" />{/if}</button
+				>
+				<button
+					class="ico"
+					aria-label={$t.closeExportMonitor()}
+					title={$t.closeExportMonitor()}
+					onclick={() => (globalState.uiState.showExportMonitor = false)}><Icon name="X" /></button
 				>
 			</div>
+		</header>
+		{#if !full}
+			<nav>
+				<button aria-pressed={!history} onclick={() => tab(false)}
+					>{$t.queue()} <span>{count}</span></button
+				>
+				<button aria-pressed={history} onclick={() => tab(true)}
+					>{$t.history()} <span>{finished.length}</span></button
+				>
+				{#if errors}<button
+						class="fail"
+						onclick={() => {
+							tab(true);
+							query = '';
+							filter = E.Error;
+						}}
+						><span class="material-icons-outlined" aria-hidden="true">error_outline</span>{errors}
+						{errors === 1 ? $t.stateError() : $t.failed()}</button
+					>{/if}
+			</nav>
 		{/if}
-		<div class="jobs">
-			{#each visible as exportation (exportation.exportId)}
-				{@const pending = exportation.currentState === ExportState.WaitingForRecord}
-				{@const done = exportation.currentState === ExportState.Exported}
-				{@const elapsed = done ? getStoredTotalExportMs(exportation) : null}
-				{@const failed = exportation.currentState === ExportState.Error}
-				{@const ongoing = exportation.isOnGoing()}
-				{@const video = exportation.exportKind === ExportKind.Video}
-				{@const paused = ongoing && exportation.pausedAt != null}
-				{@const automatic = paused && !exportation.manualPause}
-				{@const renderTime = (exportation.pausedAt ?? currentTime) - exportation.pausedMs}
-				{@const ext =
-					exportation.exportKind === ExportKind.Image
-						? 'PNG'
-						: getFileExtension(exportation.finalFileName)}
-				{@const open = expanded === exportation.exportId}
-				{@const publication = youtubePublications[exportation.exportId]}
-				{@const progress = clampProgress(exportation.percentageProgress)}
-				<article class:ongoing class:done class:failed class:pending class:open>
-					<div class="line">
-						<div class="kind">
-							<Icon
-								name={video
-									? 'Clapperboard'
-									: exportation.exportKind === ExportKind.Image
-										? 'Images'
-										: 'List'}
-								size={18}
-							/><b>{ext}</b>
-						</div>
-						<div class="description">
-							{#if done && ext !== 'QC'}
-								<button
-									class="filename"
-									title={monitorMessage('openFile')}
-									onclick={() => openExportedFile(exportation)}
-								>
-									<strong dir="auto">{exportation.finalFileName}</strong>
-								</button>
-							{:else}
-								<strong title={exportation.finalFileName} dir="auto"
-									>{exportation.finalFileName}</strong
-								>
-							{/if}
-							<button class="summary" aria-expanded={open} onclick={() => details(exportation)}>
-								<span class="meta">
-									{#if !isTextExport(exportation)}{exportation.videoDimensions.width} × {exportation
-											.videoDimensions.height}{#if video}{' '}{exportation.fps} fps {clock(
-												exportation.videoLength
-											)}{/if}
-									{:else}{exportation.exportLabel || $LL.export.textExport()}{/if}</span
-								>
-								<span class="status"
-									><span class="material-icons"
-										>{paused ? 'pause_circle' : getStateIcon(exportation.currentState)}</span
-									>{automatic
-										? $LL.exporterMonitor.waitingForPrevious()
-										: paused
-											? $LL.exporterMonitor.paused()
-											: stateLabels[exportation.currentState]}
-									{#if elapsed !== null}{' '}{formatDuration(elapsed)}{/if}
-									{#if ongoing && !pending}{' '}{Math.round(progress)}%{/if}
-								</span></button
-							>
-						</div>
-						{#if video && ongoing && !pending && !automatic}
-							{@const action = paused
-								? $LL.exporterMonitor.resumeVideo()
-								: $LL.exporterMonitor.pauseVideo()}
-							<button
-								title={action}
-								aria-label={action}
-								onclick={() => {
-									exportation.manualPause = !paused;
-									void ExportQueue.processExportQueue();
-								}}><span class="material-icons">{paused ? 'play_arrow' : 'pause'}</span></button
-							>
-						{/if}
-						{#if done}<button
-								class="reveal"
-								title={isAndroid ? monitorMessage('openFile') : exportation.finalFilePath}
-								aria-label={monitorMessage('openFile')}
-								onclick={() => openExportedFile(exportation, isAndroid ? 'open' : 'reveal')}
-								>{#if isAndroid && !video}<span class="material-icons">open_in_new</span>
-								{:else}<Icon name={isAndroid ? 'Play' : 'FolderOpen'} />{/if}</button
-							>
-							{#if isAndroid}<button
-									onclick={() => openExportedFile(exportation, 'share')}
-									aria-label={monitorMessage('shareFile')}
-									><span class="material-icons">share</span></button
-								>{/if}{/if}
-						<button
-							aria-expanded={open}
-							aria-label={exportation.finalFileName}
-							onclick={() => details(exportation)}><Icon name="ChevronDown" /></button
+		<div class="columns">
+			<section class="feed" class:hidden={full}>
+				{#if history}
+					<div class="searchBar">
+						<label class="row"
+							><Icon name="Search" size={15} /><input
+								type="search"
+								dir="auto"
+								aria-label={$t.search()}
+								placeholder={$t.search()}
+								bind:value={query}
+								oninput={() => (picked = null)}
+							/></label
 						>
-						<button
-							class="dismiss"
-							title={ongoing ? $LL.exporterMonitor.cancelExport() : $LL.common.remove()}
-							disabled={publication?.status === 'uploading'}
-							onclick={() => dismiss(exportation)}
-							><span class="material-icons-outlined">{ongoing ? 'stop_circle' : 'close'}</span
-							></button
+						<select aria-label={$t.states()} bind:value={filter} onchange={() => (picked = null)}
+							><option value="">{$t.states()}</option>
+							{#each filters as [value, label] (value)}<option {value}>{label}</option
+								>{/each}</select
 						>
 					</div>
-					{#if ongoing && !pending}
-						{@const eta = paused ? null : getEstimatedRemainingMs(exportation, renderTime)}
-						<div class="meter">
-							<Progress {progress} label={$LL.export.progressLabel()} />
-							<div class="meta">
-								<span
-									>{formatCurrentTime(exportation.currentTreatedTime)} / {formatDuration(
-										exportation.videoLength
-									)}</span
-								><span
-									>{$LL.export.exportTime()}
-									{formatDuration(
-										getExportElapsedMs(exportation, renderTime)
-									)}{#if eta !== null}{' '}{formatDuration(eta)}
-										{$LL.export.estimated()}{/if}</span
-								>
-							</div>
-						</div>
+				{/if}
+				<div class="feedList" bind:this={feed}>
+					{#if !history}
+						{#each running as job (job.exportId)}{@render row(job)}{/each}
 					{/if}
-					{#if open}
-						<div class="info">
-							<bdi>{new Date(exportation.date).toLocaleString($locale)}</bdi>
-							{#if video && elapsed !== null}
-								<span>{$LL.export.exportTime()} <bdi>{formatDuration(elapsed)}</bdi></span>
-							{/if}
-							{#if !isTextExport(exportation)}
-								<bdi>
-									{exportation.videoDimensions.width} × {exportation.videoDimensions
-										.height}{#if video}{' '}{exportation.fps} fps{/if}
-								</bdi>
-								<span
-									>{exportation.outputCodec || ext}{#if exportation.audioKbps}
-										{ext === 'WEBM' ? 'Opus' : 'AAC'} {exportation.audioKbps} kbps{/if}</span
-								>
-								{#if exportation.verseRange && exportation.verseRange !== 'none'}
-									<bdi class="verses">{exportation.verseRange}</bdi>
-								{/if}
-							{/if}
-							<div class="path" dir="auto">{exportation.finalFilePath}</div>
-							<div class="tools">
-								{#if done}{#if !isAndroid && exportation.exportKind === ExportKind.Video}
-										{#if publication?.status === 'uploading'}
-											<span class="ms-auto text-[11px] text-green-100/60">
-												{monitorMessage('youtubePublishing')}
-												{publication.progress}%
-											</span>
-										{:else if publication?.status === 'published'}
-											<button
-												type="button"
-												class="ms-auto rounded px-2 py-0.5 text-[11px] font-normal text-green-100/60 hover:bg-green-800/30 hover:text-green-100"
-												onclick={() => publication.url && openUrl(publication.url)}
-											>
-												{monitorMessage('youtubePublished')}
-											</button>
-										{:else}
-											<button
-												type="button"
-												class="ms-auto flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-normal text-green-100/60 hover:bg-green-800/30 hover:text-green-100"
-												onclick={() => openYouTubeUpload(exportation)}
-											>
-												<span class="material-icons text-xs">upload</span>
-												{publication?.status === 'failed'
-													? monitorMessage('youtubeRetry')
-													: monitorMessage('youtubePublish')}
-											</button>
-										{/if}
+					{#if reflection?.reflectionContext && (writer || !history)}
+						{#key reflection.exportId}
+							<div class="reflection" class:invite={!writer}>
+								<QuranReflectionPrompt
+									job={reflection}
+									writing={!!writer}
+									seen={() => {
+										if (!writer) {
+											invited = reflection ?? null;
+											promptSession.reflectionSeen = true;
+										}
+										promptSession.queueReflected = true;
+									}}
+									write={() => write(reflection!)}
+									close={() => {
+										writer = null;
+										invited = null;
+										if (!count) history = true;
+									}}
+								/>
+							</div>
+						{/key}
+					{/if}
+					{#if history}
+						{#each chunks as chunk, k (k)}
+							<HistoryBlock first={k === 0} count={chunk.length}>
+								{#each chunk as job, i (job.exportId)}
+									{@const previous = matches[k * 20 + i - 1]}
+									{#if !previous || period(job) !== period(previous)}<div class="cap">
+											{$t[period(job)]()}
+										</div>{/if}
+									{@render row(job)}
+									{#if !previous && !query && !filter && !writer && !active.length && !promptSession.failed && (prompt === 'testimonial' || testimony)}
+										<Testimonial
+											presented={() => (testimony = true)}
+											hide={() => (testimony = false)}
+										/>
 									{/if}
-
-									{#if publication?.error}<p>{publication.error}</p>{/if}{/if}
-							</div>
-						</div>
-					{/if}
-					{#if exportation.currentState === ExportState.Error && exportation.errorLog}
-						<div class="mt-2 p-1 bg-red-900/30 border border-red-700 rounded-lg">
-							<div class="flex items-center justify-between text-red-400 text-sm mb-1">
-								<div class="flex items-center gap-2">
-									<span class="material-icons text-sm">error</span>
-									<span class="font-medium">{$LL.export.exportErrorTitle()}</span>
-								</div>
+								{/each}
+							</HistoryBlock>
+						{:else}
+							{#if !finished.length}{@render empty($t.empty(), $t.emptyHint())}
+							{:else}{@render empty(needle ? $t.noResult() : $t.noStatus(), '')}
 								<button
-									class="text-xs px-2 py-0.5 rounded border border-red-600 hover:bg-red-800/30 transition-colors cursor-pointer flex items-center gap-1"
-									onclick={() => copyErrorLog(exportation.errorLog)}
-									title={$LL.export.copyExportError()}
+									class="center"
+									onclick={() => {
+										query = '';
+										filter = '';
+									}}>{$t.reset()}</button
+								>{/if}
+						{/each}
+					{:else}
+						{#each runs as run (run.id)}
+							<ExportBatchGroup {run} {jobs} {select} {context} />
+							{#if !big && selected?.batch?.runId === run.id && !selected.isOnGoing()}<div
+									class="extra"
 								>
-									<span class="material-icons text-[14px]">content_copy</span>
-									{$LL.export.copyErrorButton()}
-								</button>
-							</div>
-							<div
-								class="text-red-300 text-xs font-mono bg-red-950/50 p-1 rounded overflow-auto max-h-[100px]"
+									{@render detail(selected)}
+								</div>{/if}
+						{/each}
+						{#if pending.length}
+							<div class="cap">{$t.statePending()} ({pending.length})</div>
+							{#each allPending ? pending : pending.slice(0, 3) as job (job.exportId)}{@render row(
+									job
+								)}{/each}
+							{#if pending.length > 3}<button
+									class="center"
+									onclick={() => (allPending = !allPending)}
+									>{allPending ? $t.collapse() : $t.all()}</button
+								>{/if}
+						{:else if !count && !writer && !runs.length}
+							{@render empty($t.noQueue(), $LL.export.noOngoingExports())}<button
+								class="center"
+								onclick={() => tab(true)}>{$t.history()}</button
 							>
-								{#if exportation.errorLog.includes('allocate memory')}
-									<p>{$LL.exporterMonitor.memoryHelp()}</p>
-								{/if}
-
-								{#if exportation.errorLog}
-									{@const updateCommands = getFfmpegUpdateCommands(
-										exportation.errorLog,
-										globalThis.navigator?.userAgent ?? ''
-									)}
-									{#if updateCommands}
-										<p class="mb-1 font-sans text-sm">
-											{monitorMessage('ffmpegUpdateHelp')}
-										</p>
-										<pre class="mb-2 whitespace-pre-wrap break-words">{updateCommands}</pre>
-									{/if}
-								{/if}
-
-								<pre class="whitespace-pre-wrap break-words">{formatTimelineError(
-										exportation.errorLog,
-										$touchTimeline
-									)}</pre>
+						{:else if finished.length && !runs.length}
+							<div class="cap">
+								{$t.recent()}<button onclick={() => tab(true)}
+									>{$t.all()}<Icon name="ChevronRight" size={14} /></button
+								>
 							</div>
-						</div>
+							{#each finished.slice(0, 3) as job (job.exportId)}{@render row(job)}{/each}
+						{/if}
 					{/if}
-				</article>
-			{:else}
-				<div class="empty"><Icon name="ListChecks" size={32} />{$LL.export.noOngoingExports()}</div>
-			{/each}
-		</div>
-		<div class="bottom">
-			{#if !isAndroid && globalState.settings}
-				{@const preferences = globalState.settings.exportSettings}
-				<StyleToggle
-					id="parallel-video-exports"
-					label={$LL.exporterMonitor.parallelVideoExports()}
-					checked={preferences.parallelVideoExports}
-					mixed={false}
-					onChange={(enabled) => {
-						preferences.parallelVideoExports = enabled;
-						void ExportQueue.processExportQueue();
-						void Settings.save();
-					}}
-				/>
-				<label class="cursor-pointer" for="parallel-video-exports">
-					{$LL.exporterMonitor.parallelVideoExports()}
-				</label>
-			{/if}
-			{#if finished.some((job) => youtubePublications[job.exportId]?.status !== 'uploading')}
-				<button
-					class="ms-auto"
-					onclick={() => {
-						globalState.exportations = jobs.filter(
-							(item) =>
-								item.isOnGoing() || youtubePublications[item.exportId]?.status === 'uploading'
-						);
-						exportTimingSnapshots.clear();
-						void ExportService.saveExports().catch(console.error);
-					}}>{$LL.export.clearCompleted()}</button
-				>
+				</div>
+			</section>
+			{#if big && (!phone.current || selected)}
+				<aside>
+					<div class="cap">
+						{#if full}<button onclick={back}><Icon name="ArrowLeft" />{$LL.common.back()}</button
+							>{:else}{$t.details()}<button
+								class="ico"
+								aria-label={$t.collapse()}
+								onclick={() => (big = false)}><Icon name="X" /></button
+							>{/if}
+					</div>
+					{#if selected}{@render detail(selected)}{:else}{@render empty(
+							$t.details(),
+							$t.choose()
+						)}{/if}
+				</aside>
 			{/if}
 		</div>
+		{#if !full}
+			<footer class="row">
+				{#if clean !== null}
+					<select bind:value={clean} aria-label={$t.clean()}
+						>{#each filters as [value, label] (value)}<option {value}>{label}</option>{/each}<option
+							value="">{$t.clearAll()}</option
+						></select
+					>
+					<button class="ms-auto" disabled={!targets.length} onclick={() => remove(targets)}
+						>{$LL.common.remove()} ({targets.length})</button
+					>
+					<button class="ico" aria-label={$LL.common.cancel()} onclick={() => (clean = null)}
+						><Icon name="X" /></button
+					>
+				{:else}
+					{#if !isAndroid && globalState.settings}
+						{@const preferences = globalState.settings.exportSettings}
+						<StyleToggle
+							id="parallel-video-exports"
+							label={$t.parallelVideoExports()}
+							checked={preferences.parallelVideoExports}
+							mixed={false}
+							onChange={(enabled) => {
+								preferences.parallelVideoExports = enabled;
+								void ExportQueue.processExportQueue();
+								void Settings.save();
+							}}
+						/>
+						<label for="parallel-video-exports">{$t.parallelVideoExports()}</label>
+					{:else if isAndroid}<small>{$t.oneAtTime()}</small>{/if}
+					{#if history && finished.length}<button
+							class="ms-auto clean"
+							onclick={() => (clean = E.Exported)}><Icon name="Trash2" />{$t.clean()}</button
+						>
+					{:else if count}<small class="ms-auto"
+							>{$LL.export.inProgressCount({
+								count: running.filter((j) => j.pausedAt == null).length
+							})}</small
+						>{/if}
+				{/if}
+			</footer>
+		{/if}
 	</div>
 {/if}
 
 <style>
+	.scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 997;
+		background: #03070c88;
+		backdrop-filter: blur(3px);
+	}
+	:global(body.dimmed-modal-backdrop) .scrim {
+		backdrop-filter: none;
+		background: #000a;
+	}
 	.monitor {
 		position: fixed;
-		inset-block-start: calc(var(--titlebar-height, 56px) + 6px);
+		z-index: 998;
 		inset-inline-end: 16px;
-		z-index: 999;
-		display: flex;
-		flex-direction: column;
-		width: min(560px, 96vw);
-		max-height: min(78dvh, 740px);
+		top: calc(var(--titlebar-height, 56px) + 6px);
 		background: var(--bg-secondary);
 		color: var(--text-primary);
-		border-radius: 13px;
+		display: flex;
+		flex-direction: column;
+		width: min(528px, calc(100% - 30px));
+		border-radius: 12px;
+		max-height: min(clamp(360px, 70dvh, 640px), calc(100dvh - var(--titlebar-height, 56px) - 19px));
 		border: 1px solid var(--border-color);
-		box-shadow: 0 12px 55px #0006;
+		box-shadow:
+			0 18px 70px #0009,
+			0 3px 12px #0005;
 		overflow: hidden;
 		font-size: 13px;
-		--soft: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+		line-height: 1.45;
+		font-variant-numeric: tabular-nums;
+		outline: none !important;
+		--soft: color-mix(in srgb, var(--accent-primary) 9%, transparent);
+		--ok: color-mix(in srgb, #32c8a0 78%, var(--text-primary));
+		--gold: color-mix(in srgb, #eda83f 80%, var(--text-primary));
+		--bad: color-mix(in srgb, #ff6266 74%, var(--text-primary));
+		--row-height: 65px;
 	}
-	.heading,
-	.bottom,
-	.line,
-	.filters,
-	.tools,
-	.status,
-	.meta,
-	button,
-	.kind,
-	.empty {
+	.monitor.big {
+		width: min(1150px, 94%);
+		height: min(80dvh, 740px);
+		max-height: 95dvh;
+		inset: 0;
+		margin: auto;
+	}
+	.monitor :global(.row) {
 		display: flex;
 		align-items: center;
+		gap: 7px;
 	}
-	.heading,
-	.bottom,
-	.filters {
-		padding: 10px 16px;
-		gap: 9px;
-		border-bottom: 1px solid var(--border-color);
-		flex: none;
+	.monitor :global(.tools) {
+		gap: 3px;
 	}
-	.heading {
-		color: var(--accent-primary);
-	}
-	h3 {
-		font-size: 15px;
-		color: var(--text-primary);
-		font-weight: 600;
-	}
-	.count {
-		background: var(--soft);
-		border-radius: 7px;
-		padding: 2px 8px;
-		font-size: 12px;
-	}
-	.filters {
-		padding-block: 7px;
-	}
-	button {
-		color: var(--text-secondary);
-		border-radius: 7px;
-		min-height: 32px;
-		min-width: 32px;
-		padding: 0 7px;
+	.monitor :global(:where(button:not(.prompt *))) {
+		display: flex;
+		align-items: center;
 		justify-content: center;
 		cursor: pointer;
-		gap: 5px;
+		gap: 6px;
+		min-height: 32px;
+		padding: 0 9px;
+		border-radius: 6px;
 		font-size: 12px;
+		font-weight: 500;
+		color: var(--text-secondary);
 	}
-	button:hover,
-	.filters button[aria-pressed='true'],
-	.reveal {
-		color: var(--accent-primary);
+	.monitor :global(:where(button:not(.prompt *)):hover:not(:disabled)) {
 		background: var(--soft);
+		color: var(--text-primary);
 	}
-	.dismiss:hover,
-	.ongoing .dismiss {
-		color: #fa8383;
-	}
-	button:disabled {
+	.monitor :global(button:disabled) {
 		opacity: 0.5;
 		cursor: default;
 	}
-	.jobs {
+	.monitor :global(button.ico) {
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		flex: none;
+	}
+	.monitor :global(.material-icons-outlined) {
+		font-size: 17px;
+	}
+	header {
+		padding: 11px 14px 7px 17px;
+		flex: none;
+		color: var(--accent-primary);
+	}
+	h1 {
+		font-size: 16px;
+		letter-spacing: -0.4px;
+		font-weight: 680;
+		color: var(--text-primary);
+	}
+	nav {
+		display: flex;
+		gap: 18px;
+		padding: 0 17px;
+		border-bottom: 1px solid var(--border-color);
+		flex: none;
+	}
+	.monitor nav button {
+		padding: 10px 0;
+		border-radius: 0;
+		border-bottom: 2px solid transparent;
+		gap: 7px;
+		font-size: 13px;
+	}
+	.monitor nav button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		border-color: var(--accent-primary);
+	}
+	nav button[aria-pressed] span {
+		background: var(--bg-accent);
+		font-size: 11px;
+		padding: 1px 6px;
+		border-radius: 4px;
+	}
+	nav button[aria-pressed='true'] span {
+		background: var(--soft);
+	}
+	.monitor nav .fail {
+		margin-inline-start: auto;
+		gap: 4px;
+		color: var(--bad);
+		font-size: 12px;
+	}
+	.columns {
+		display: flex;
+		min-height: 0;
+		flex: auto;
+		overflow: hidden;
+	}
+	.feed:not(.hidden) {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+	}
+	.feedList,
+	aside {
 		overflow: auto;
 		overscroll-behavior: contain;
 	}
-	article {
-		padding: 14px 15px;
-		border-bottom: 1px solid var(--border-color);
-		--tone: var(--text-thirdly);
-	}
-	article:last-child {
-		border-bottom: 0;
-	}
-	article.open {
-		background: var(--bg-primary);
-	}
-	.ongoing {
-		--tone: var(--accent-primary);
-	}
-	.done {
-		--tone: #36bf99;
-	}
-	.failed {
-		--tone: #ef7878;
-	}
-	.pending {
-		--tone: #dfab52;
-	}
-	.line {
-		gap: 4px;
-	}
-	.description {
-		display: flex;
-		min-width: 0;
-		align-items: start;
-		flex-direction: column;
-		flex: 1;
-		gap: 4px;
-		text-align: start;
-		padding-inline: 8px;
-		color: var(--text-primary);
-	}
-	.description button {
-		padding: 0;
-		min-width: 0;
+	.feedList {
+		overflow-anchor: none;
 		min-height: 0;
-		max-width: 100%;
-		background: none;
-		color: inherit;
 	}
-	.filename:hover,
-	.filename:focus-visible {
-		color: var(--accent-primary);
-		text-decoration: underline;
+	.big .feedList {
+		flex: 1;
 	}
-	.summary {
-		flex-direction: column;
-		align-items: start;
-		gap: 4px;
+	aside,
+	.extra {
+		background: color-mix(in srgb, var(--bg-primary) 60%, var(--bg-secondary));
 	}
-	strong {
-		font-size: 13px;
+	aside {
+		flex: 0 0 37%;
+		border-inline-start: 1px solid var(--border-color);
+		min-width: 308px;
+		padding: 20px 21px;
 	}
-	.description strong,
-	.description .meta {
-		display: block;
-		max-width: 100%;
-		text-overflow: ellipsis;
-		overflow: hidden;
-		white-space: nowrap;
+	.extra {
+		padding: 13px 17px 17px;
+		border-bottom: 1px solid var(--border-color);
 	}
-	.meta {
-		color: var(--text-thirdly);
+	footer.row {
+		border-top: 1px solid var(--border-color);
+		padding: 8px 12px;
+		gap: 3px;
+		flex: none;
+		background: color-mix(in srgb, var(--bg-primary) 25%, var(--bg-secondary));
+		min-height: 45px;
+	}
+	footer label {
+		cursor: pointer;
 		font-size: 12px;
-		justify-content: space-between;
-	}
-	.status {
-		color: var(--tone);
 		font-weight: 500;
-		gap: 4px;
 	}
-	.monitor .material-icons,
-	.monitor .material-icons-outlined {
-		font-size: 17px;
-	}
-	.status .material-icons {
-		font-size: 14px;
-	}
-	.kind {
-		width: 45px;
-		height: 53px;
-		justify-content: center;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 10px;
-		letter-spacing: 0.3px;
-		background: var(--soft);
-		color: var(--accent-primary);
-		border-radius: 8px;
-	}
-	button[aria-expanded='true']:not(.summary) {
-		transform: rotate(180deg);
-	}
-	.meter {
-		margin: 8px 7px 0 57px;
-		font-variant-numeric: tabular-nums;
-	}
-	.info {
-		margin-top: 12px;
-		padding: 12px;
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 7px;
-		background: var(--bg-secondary);
-		border: 1px solid var(--border-color);
-		border-radius: 9px;
+	footer small {
 		color: var(--text-secondary);
 		font-size: 12px;
-		overflow-wrap: anywhere;
 	}
-	.verses,
-	.path,
-	.tools {
-		grid-column: 1/-1;
+	.cap {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 15px 17px 7px;
+		font-size: 11px;
+		font-weight: 650;
+		color: var(--text-secondary);
+		letter-spacing: 0.8px;
+		text-transform: uppercase;
 	}
-	.path {
-		user-select: text;
-		color: var(--text-thirdly);
-	}
-	.tools {
-		flex-wrap: wrap;
-	}
-	.tools button {
+	.monitor .cap button {
 		color: var(--accent-primary);
+		font-size: 12px;
+		min-height: 20px;
+		padding: 0;
+		letter-spacing: 0;
+		font-weight: 500;
 	}
-	.bottom {
-		border-top: 1px solid var(--border-color);
-		border-bottom: 0;
-		padding-block: 6px;
+	aside .cap {
+		padding: 0;
 	}
-	.bottom:empty,
-	.tools:empty {
-		display: none;
+	.searchBar {
+		padding: 10px 15px;
+		border-bottom: 1px solid var(--border-color);
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.searchBar label {
+		padding-inline-start: 9px;
+		min-width: 0;
+		gap: 4px;
+		background: var(--bg-primary);
+		border: 1px solid var(--border-color);
+		border-radius: 6px;
+		color: var(--text-secondary);
+		flex: auto;
+	}
+	.searchBar input {
+		width: 100%;
+		border: 0;
+		min-width: 0;
+		background: transparent;
+		color: var(--text-primary);
+		padding: 0 6px;
+		height: 34px;
+	}
+	select {
+		font-size: 12px;
+		max-width: 145px;
+		background: var(--bg-primary);
+		border: 1px solid var(--border-color);
+		border-radius: 6px;
+		padding: 6px;
+		height: 34px;
 	}
 	.empty {
+		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		color: var(--text-thirdly);
-		padding: 50px 10px;
+		justify-content: center;
+		align-items: center;
+		text-align: center;
+		gap: 7px;
+		min-height: 180px;
+		padding: 24px;
+		color: var(--text-secondary);
 	}
-	@media (width<64rem) {
+	.empty h3 {
+		color: var(--text-primary);
+		font-size: 15px;
+		font-weight: 600;
+	}
+	.center {
+		margin: 0 auto 15px;
+	}
+	.reflection {
+		padding: 13px 16px 3px;
+	}
+	.invite :global(.prompt) {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		padding: 11px 12px;
+		background: color-mix(in srgb, #18b493 10%, var(--bg-secondary));
+		margin: 0;
+		border-radius: 8px;
+	}
+	.invite :global(.tag) {
+		font-size: 13px;
+		text-transform: none;
+		letter-spacing: 0;
+		margin: 0;
+	}
+	.invite :global(.prompt-title) {
+		display: none;
+	}
+	.invite :global(p) {
+		padding-inline-start: 25px;
+		font-size: 11.5px;
+	}
+	.invite :global(.prompt-actions) {
+		grid-column: 2;
+		grid-row: 1/3;
+		margin: 0;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: nowrap;
+		justify-content: end;
+		gap: 3px;
+	}
+	.invite :global(.prompt-actions button) {
+		min-height: 30px;
+		font-size: 12px;
+		padding: 4px 8px;
+	}
+	.invite :global(.prompt-actions button:first-child) {
+		background: color-mix(in srgb, #21bb94 23%, var(--bg-secondary));
+		color: color-mix(in srgb, var(--ok) 60%, var(--text-primary));
+	}
+	.invite :global(.dismiss) {
+		display: none;
+	}
+	.invite :global(.prompt-actions button + button) {
+		padding: 3px;
+		min-width: 28px;
+	}
+	.invite :global(.material-icons-outlined) {
+		font-size: 18px;
+	}
+	@media (max-width: 710px) {
+		.invite :global(.prompt-actions button) {
+			min-height: 38px;
+		}
+	}
+	@media (max-width: 710px) {
+		.scrim {
+			backdrop-filter: none;
+		}
 		.monitor {
+			border-radius: 16px 16px 0 0;
 			inset: auto 0 0;
 			width: 100%;
-			max-height: calc(var(--visible-height, 100dvh) - 70px);
-			border-radius: 16px 16px 0 0;
+			height: min(78dvh, var(--visible-height, 100dvh));
+			bottom: max(0px, calc(100dvh - var(--visible-height, 100dvh)));
+			max-height: 100dvh;
 			padding-bottom: env(safe-area-inset-bottom);
+			border-width: 1px 0 0;
+			--row-height: 58px;
 		}
-		article {
-			padding: 12px 9px;
+		.monitor.big {
+			height: var(--visible-height, 100dvh);
+			bottom: auto;
+			margin: 0;
+			max-height: 100dvh;
+			width: 100%;
+			border-radius: 0;
+			padding-top: env(safe-area-inset-top);
 		}
-		.line {
-			gap: 0;
+		.monitor .grip {
+			touch-action: none;
+			padding: 9px 0 5px;
+			flex: none;
+			min-height: 18px;
 		}
-		.kind {
-			width: 38px;
-			height: 48px;
+		.grip:before {
+			content: '';
+			width: 36px;
+			border-radius: 4px;
+			height: 4px;
+			background: var(--border-color);
 		}
-		.meter {
-			margin: 10px 5px 0;
+		header {
+			padding: 1px 11px 2px 15px;
 		}
-		.line > button {
-			min-height: 40px;
+		.feedList {
+			flex: 1;
 		}
-		.meta {
+		nav {
+			padding: 0 14px;
+			gap: 16px;
+		}
+		.monitor nav .fail {
 			font-size: 11px;
 		}
-		.description strong {
-			font-size: 12.5px;
+		.monitor :global(button.ico) {
+			width: 36px;
+			height: 39px;
 		}
-		.heading {
-			padding: 9px 14px;
+		.monitor :global(.tools) {
+			gap: 0;
+		}
+		.cap {
+			padding: 12px 13px 4px;
+		}
+		.monitor .cap button {
+			min-height: 28px;
+		}
+		footer.row {
+			padding: 3px 9px;
+		}
+		.searchBar {
+			padding: 8px 12px;
+		}
+		.searchBar select {
+			max-width: 113px;
+		}
+		.searchBar input,
+		.searchBar select {
+			min-height: 38px;
+		}
+		aside {
+			padding: 13px;
+			flex: 1;
+			min-width: 0;
+		}
+		footer small {
+			font-size: 11px;
+		}
+		.reflection {
+			padding: 12px 12px 0;
+		}
+		.invite :global(.prompt) {
+			padding: 9px 8px;
+			grid-template-columns: 1fr minmax(0, 50%);
+		}
+		.invite :global(.tag) {
+			font-size: 12px;
+		}
+		.invite :global(p) {
+			font-size: 11px;
+		}
+	}
+	@media (max-width: 365px) {
+		nav {
+			gap: 12px;
+		}
+		.monitor nav button {
+			font-size: 12px;
+		}
+		h1 {
+			font-size: 15px;
+		}
+	}
+	@media (max-height: 500px) and (max-width: 710px) {
+		.monitor {
+			height: 100dvh;
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.monitor {
+			animation: appear 0.14s ease-out;
+		}
+		.monitor.big {
+			animation: grow 0.16s ease-out;
+		}
+		@keyframes appear {
+			from {
+				opacity: 0;
+				transform: translateY(-4px);
+			}
+		}
+		@keyframes grow {
+			from {
+				opacity: 0.85;
+				transform: scale(0.985);
+			}
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.monitor :global(progress::-webkit-progress-value) {
+			transition: none;
 		}
 	}
 </style>

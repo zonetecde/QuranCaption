@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { startRun, finishRun, type BatchRun } from '$lib/services/export/batchRuns';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import ExportFolderPicker from '../projectEditor/tabs/export/ExportFolderPicker.svelte';
 	import { invoke } from '@tauri-apps/api/core';
@@ -13,6 +14,7 @@
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import {
 		BatchExportService,
+		runBatchVideos,
 		inspectBatchExportEligibility
 	} from '$lib/services/batch/BatchExportService';
 	import { variantName, issues, overlay, preview } from '$lib/services/batch/batchAppearance';
@@ -189,6 +191,9 @@
 		stop = false;
 		message = '';
 		report = [];
+		let run: BatchRun | undefined;
+		let skipped = 0,
+			blocked = 0;
 		try {
 			await save();
 			const mobileFolder = isAndroid ? await ExportService.getExportFolder() : null;
@@ -241,6 +246,7 @@
 									)
 								: await exists(previous.outputPath))
 						) {
+							skipped++;
 							report.push(m('completed') + ' · ' + previous.outputPath);
 							continue;
 						}
@@ -259,6 +265,7 @@
 							stamp: p.detail.updatedAt.getTime()
 						});
 					} catch (e) {
+						blocked++;
 						report.push(item.projectName + ' · ' + v.name + ' · ' + String(e));
 					}
 				}
@@ -278,7 +285,9 @@
 				))
 			)
 				return;
-			for (const [i, { item, v, path, stamp, destinationKey }] of jobs.entries()) {
+			const plan = startRun(batch, jobs, blocked, skipped);
+			run = plan;
+			await runBatchVideos(jobs, async ({ item, v, path, stamp, destinationKey }, i, submitted) => {
 				if (stop) return;
 				v.outputs[item.projectId] = createDefaultBatchExportState();
 				const output = v.outputs[item.projectId];
@@ -286,7 +295,7 @@
 				output.destinationKey = destinationKey;
 				message = i + 1 + ' / ' + jobs.length + ' · ' + item.projectName + ' · ' + v.name;
 				try {
-					const [entry] = await inspectBatchExportEligibility([item]);
+					const [entry] = await inspectBatchExportEligibility([item], false, plan.id);
 					const p = entry.project;
 					if (
 						!p ||
@@ -308,11 +317,14 @@
 						batch,
 						[{ ...entry, item: { ...item, export: output }, outputPath: path }],
 						mobileFolder ?? v.folder,
-						include
+						include,
+						false,
+						{ run: plan, index: i, submitted }
 					);
 				} catch (e) {
 					output.status = 'failed';
 					output.error = String(e);
+					plan.failures.set(i, String(e));
 				}
 				report.push(
 					item.projectName +
@@ -322,10 +334,11 @@
 						(output.error ?? output.outputPath ?? m(output.status))
 				);
 				await save();
-			}
+			});
 		} catch (e) {
 			message = String(e);
 		} finally {
+			if (run) finishRun(run);
 			running = false;
 		}
 	}

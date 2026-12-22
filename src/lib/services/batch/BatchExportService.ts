@@ -1,3 +1,5 @@
+import { startRun, finishRun, type BatchRun } from '$lib/services/export/batchRuns';
+import { promptSession } from '$lib/services/app/promptSession.svelte';
 import { videoFileExtension } from '$lib/constants/export';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { TrackType } from '$lib/classes/enums';
@@ -22,7 +24,41 @@ import {
 	DEFAULT_RECITATION_MINIMUM_SILENCE_MS
 } from '$lib/classes/project/ProjectEditorState.svelte';
 
-export const BATCH_EXPORT_CONCURRENCY = 1;
+import ExportQueue from '../export/ExportQueue';
+import { runBatchWorkerPool } from './BatchWorkerPool';
+
+/**
+ * Préserve l'ordre de réservation et de soumission, puis superpose les rendus.
+ * @param {T[]} items Sorties confirmées.
+ * @param {(item: T, index: number, submitted: () => void) => Promise<void>} process Traitement jusqu'au résultat final.
+ * @returns {Promise<void>} Fin de tous les rendus lancés.
+ */
+export async function runBatchVideos<T>(
+	items: T[],
+	process: (item: T, index: number, submitted: () => void) => Promise<void>
+): Promise<void> {
+	let previous = Promise.resolve();
+	let failure: { error: unknown } | undefined;
+	await runBatchWorkerPool(
+		[...items.entries()],
+		ExportQueue.videoConcurrency(),
+		async ([index, item]) => {
+			const ready = previous;
+			let submitted!: () => void;
+			previous = new Promise<void>((resolve) => (submitted = resolve));
+			await ready;
+			try {
+				if (!failure) await process(item, index, submitted);
+			} catch (error) {
+				// Attendre l'autre rendu avant de libérer le plan en cas d'erreur de sauvegarde.
+				failure = { error };
+			} finally {
+				submitted();
+			}
+		}
+	);
+	if (failure) throw failure.error;
+}
 
 export type BatchExportEligibilityReason =
 	| 'PROJECT_MISSING'
@@ -112,11 +148,13 @@ export function sanitizeBatchExportFileName(name: string): string {
  * Inspecte tous les projets dans l'ordre du Batch avant confirmation.
  * @param {BatchProjectItem[]} items Projets à inspecter.
  * @param {boolean} lightweight Ne retenir que les métadonnées nécessaires au bilan.
+ * @param {string} [runId] Autorise les autres variantes de cette même exécution.
  * @returns {Promise<BatchExportEligibility[]>} Projets chargés et raisons d'incompatibilité.
  */
 export async function inspectBatchExportEligibility(
 	items: BatchProjectItem[],
-	lightweight = false
+	lightweight = false,
+	runId?: string
 ): Promise<BatchExportEligibility[]> {
 	const results: BatchExportEligibility[] = [];
 	for (const item of [...items].sort((left, right) => left.order - right.order)) {
@@ -128,7 +166,10 @@ export async function inspectBatchExportEligibility(
 			const audioDuration = Math.max(0, ...audioTracks.map((t) => t.getDuration().ms));
 			const settings = project.projectEditorState.export;
 			const activeExport = globalState.exportations.some(
-				(exportation) => exportation.sourceProjectId === item.projectId && exportation.isOnGoing()
+				(exportation) =>
+					exportation.sourceProjectId === item.projectId &&
+					exportation.isOnGoing() &&
+					(!runId || exportation.batch?.runId !== runId)
 			);
 			const usedAssetIds = new Set(
 				project.content.timeline.tracks.flatMap((track) =>
@@ -212,7 +253,7 @@ export class BatchExportService {
 	private saveChain: Promise<void> = Promise.resolve();
 
 	/**
-	 * Crée l'orchestrateur séquentiel au-dessus de la queue vidéo existante.
+	 * Crée l'orchestrateur au-dessus de la queue vidéo existante.
 	 * @param {BatchExportServiceOptions} options Dépendances injectables et callback de progression.
 	 */
 	constructor(options: BatchExportServiceOptions = {}) {
@@ -388,8 +429,9 @@ export class BatchExportService {
 	}
 
 	/**
-	 * Exporte les projets éligibles un par un, sans arrêter la queue après un échec.
+	 * Exporte les projets éligibles selon le parallélisme de la file, sans arrêter la queue après un échec.
 	 * @param {Batch} batch Batch dont les statuts sont persistés.
+	 * @param {{run:BatchRun;index:number;submitted:()=>void}} [variant] Position dans le plan des variantes.
 	 * @param {BatchExportEligibility[]} inspection Résultats confirmés par l'utilisateur.
 	 * @param {string} outputFolder Dossier de sortie commun.
 	 * @param {boolean} includeNotReady Inclut les projets chargeables malgré leur avertissement.
@@ -401,7 +443,8 @@ export class BatchExportService {
 		inspection: BatchExportEligibility[],
 		outputFolder: string,
 		includeNotReady: boolean = false,
-		exportOnlyRecitation: boolean = false
+		exportOnlyRecitation: boolean = false,
+		variant?: { run: BatchRun; index: number; submitted: () => void }
 	): Promise<BatchExportProgress> {
 		const options = captureVideoOptions();
 		const eligible = inspection
@@ -427,80 +470,102 @@ export class BatchExportService {
 
 		let completed = 0;
 		let failed = 0;
-		for (const [index, result] of eligible.entries()) {
-			const item = result.item;
+		const run = variant?.run ?? startRun(batch, eligible, inspection.length - eligible.length);
+		try {
+			let remaining = eligible.length;
+			const active = new Set<BatchProjectItem>();
+			await runBatchVideos(eligible, async (result, index, submitted) => {
+				remaining--;
+				active.add(result.item);
+				const item = result.item;
 
-			item.export.status = 'processing';
-			item.export.progress = 0;
-			this.notify(
-				item,
-				result.item.projectName,
-				completed,
-				failed,
-				eligible.length - index - 1,
-				eligible.length
-			);
-			await this.persist(batch);
-			try {
-				const project = await resolveExport(result, true);
-				const extension = videoFileExtension(project.projectEditorState.export);
-				const subtitleClips =
-					project.detail.kind === 'speech'
-						? []
-						: project.content.timeline
-								.getRecitationTrack()
-								.clips.filter((clip): clip is SubtitleClip => clip.type === 'Subtitle');
-				const outputPath =
-					result.outputPath ??
-					(await this.reserveOutputPath(
-						outputFolder,
-						sanitizeBatchExportFileName(
-							project.detail.generateExportFileName(
-								project.projectEditorState.export,
-								subtitleClips,
-								options.fileNameFormats[project.detail.kind]
-							)
-						),
-						extension,
-						reservedPaths
-					));
-				item.export.outputPath = outputPath;
-				const exportProject = exportOnlyRecitation ? project.clone() : project;
-				if (exportOnlyRecitation) {
-					exportProject.projectEditorState.export.exportOnlyRecitation = true;
-					exportProject.projectEditorState.export.recitationCutMarginMs =
-						DEFAULT_RECITATION_CUT_MARGIN_MS;
-					exportProject.projectEditorState.export.recitationMinimumSilenceMs =
-						DEFAULT_RECITATION_MINIMUM_SILENCE_MS;
-				}
-				const exportId = await this.queueProject(exportProject, outputPath, options);
-				await this.waitForExport(exportId, (progress) => {
-					item.export.progress = progress;
-
-					this.notify(
-						item,
-						result.item.projectName,
-						completed,
-						failed,
-						eligible.length - index - 1,
-						eligible.length
+				item.export.status = 'processing';
+				item.export.progress = 0;
+				this.notify(item, result.item.projectName, completed, failed, remaining, eligible.length);
+				await this.persist(batch);
+				try {
+					const project = await resolveExport(result, true);
+					const extension = videoFileExtension(project.projectEditorState.export);
+					const subtitleClips =
+						project.detail.kind === 'speech'
+							? []
+							: project.content.timeline
+									.getRecitationTrack()
+									.clips.filter((clip): clip is SubtitleClip => clip.type === 'Subtitle');
+					const outputPath =
+						result.outputPath ??
+						(await this.reserveOutputPath(
+							outputFolder,
+							sanitizeBatchExportFileName(
+								project.detail.generateExportFileName(
+									project.projectEditorState.export,
+									subtitleClips,
+									options.fileNameFormats[project.detail.kind]
+								)
+							),
+							extension,
+							reservedPaths
+						));
+					item.export.outputPath = outputPath;
+					const exportProject = exportOnlyRecitation ? project.clone() : project;
+					if (exportOnlyRecitation) {
+						exportProject.projectEditorState.export.exportOnlyRecitation = true;
+						exportProject.projectEditorState.export.recitationCutMarginMs =
+							DEFAULT_RECITATION_CUT_MARGIN_MS;
+						exportProject.projectEditorState.export.recitationMinimumSilenceMs =
+							DEFAULT_RECITATION_MINIMUM_SILENCE_MS;
+					}
+					const exportId = await this.queueProject(
+						exportProject,
+						outputPath,
+						options,
+						'batch',
+						run.outputs[variant?.index ?? index]
 					);
-				});
-				// Android fournit l’URI publiée uniquement à la fin de l’export.
-				item.export.outputPath =
-					globalState.exportations.find((job) => job.exportId === exportId)?.finalFilePath ??
-					outputPath;
-				item.export.status = 'completed';
-				item.export.progress = 100;
-				item.export.exportedAt = new Date();
-				completed++;
-			} catch (error) {
-				item.export.status = 'failed';
-				item.export.error = String(error);
-				failed++;
-			}
-			this.notify(item, null, completed, failed, eligible.length - index - 1, eligible.length);
-			await this.persist(batch);
+					(variant?.submitted ?? submitted)();
+					await this.waitForExport(exportId, (progress) => {
+						item.export.progress = progress;
+
+						this.notify(
+							item,
+							result.item.projectName,
+							completed,
+							failed,
+							remaining,
+							eligible.length
+						);
+					});
+					// Android fournit l’URI publiée uniquement à la fin de l’export.
+					item.export.outputPath =
+						globalState.exportations.find((job) => job.exportId === exportId)?.finalFilePath ??
+						outputPath;
+					item.export.status = 'completed';
+					item.export.progress = 100;
+					item.export.exportedAt = new Date();
+					completed++;
+				} catch (error) {
+					item.export.status = 'failed';
+					promptSession.failed = true;
+					item.export.error = String(error);
+					run.failures.set(variant?.index ?? index, String(error));
+					failed++;
+				}
+				active.delete(item);
+				this.notify(
+					item,
+					active.values().next().value?.projectName ?? null,
+					completed,
+					failed,
+					remaining,
+					eligible.length
+				);
+				await this.persist(batch);
+			});
+		} catch (error) {
+			promptSession.failed = true;
+			throw error;
+		} finally {
+			if (!variant) finishRun(run);
 		}
 		return { activeProjectName: null, completed, failed, remaining: 0, total: eligible.length };
 	}

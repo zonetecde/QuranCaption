@@ -51,16 +51,31 @@ const ANALYTICS_EXPORT_STAGES: Record<ExportState, string> = {
 	[ExportState.Initializing]: 'initializing'
 };
 
+export type BatchOutput = {
+	runId: string;
+	batchId: number;
+	name: string;
+	order: number;
+	total: number;
+	variantId?: number;
+	variant?: string;
+};
+
 export default class Exportation extends SerializableBase {
 	exportId: number;
 	allowOverwrite = false;
 	androidFolder = '';
 	sourceName = '';
+	sourceSpeaker = '';
+	batch?: BatchOutput;
+	failureStage?: ExportState;
 	sourceKind = '';
 	fileBytes: number | null = null;
 	outputCodec = '';
 	audioKbps = 0;
 	renderStartedAt = '';
+	// Origine de la progression vidéo hors pauses et initialisation.
+	videoPhaseStart: number | null = null;
 	manualPause = $state(false);
 	pausedAt = $state<number | null>(null);
 	pausedMs = $state(0);
@@ -126,8 +141,8 @@ export default class Exportation extends SerializableBase {
 		const safeStartTime = videoStartTime ?? 0;
 		const safeEndTime = videoEndTime ?? safeStartTime;
 		this.exportId = exportId;
-		this.finalFileName = finalFileName;
-		this.finalFilePath = finalFilePath;
+		this.finalFileName = $state(finalFileName);
+		this.finalFilePath = $state(finalFilePath);
 		this.exportKind = $state(exportKind ?? ExportKind.Video);
 		this.exportLabel = $state(exportLabel ?? '');
 		this.videoDimensions = videoDimensions ?? { width: 0, height: 0 };
@@ -167,6 +182,7 @@ export default class Exportation extends SerializableBase {
 		delete data.manualPause;
 		delete data.pausedAt;
 		delete data.pausedMs;
+		delete data.videoPhaseStart;
 		return data;
 	}
 

@@ -122,7 +122,8 @@ vi.mock('$lib/services/batch/BatchStyleService', () => ({
 		}
 	}
 }));
-vi.mock('$lib/services/batch/BatchExportService', () => ({
+vi.mock('$lib/services/batch/BatchExportService', async (original) => ({
+	...(await original<typeof import('$lib/services/batch/BatchExportService')>()),
 	BatchExportService: class {
 		/** @param {unknown} _options Options simulées. */
 		constructor(_options: unknown) {}

@@ -1227,15 +1227,16 @@
 			</p>{/if}
 		{#if hasExportReviewIssues}
 			<div class="warning" role="alert">
-				<details open>
-					<summary
-						>{$LL.common.review()}
+				<details open class="group">
+					<summary class="flex items-center gap-1">
+						{$LL.common.review()}
 						<bdi
 							>{exportReviewCounts.lowConfidence +
 								exportReviewCounts.missingWords +
 								exportReviewCounts.translations}</bdi
-						></summary
-					>
+						>
+						<span class="ms-auto group-open:rotate-180"><Icon name="ChevronDown" size={16} /></span>
+					</summary>
 					{#if exportReviewCounts.firstSubtitle >= 0}
 						<div class="pair">
 							<div>
@@ -1335,6 +1336,12 @@
 		border-radius: 8px;
 		padding: 4px 10px;
 		font-size: var(--ui-label);
+	}
+	.warning details {
+		gap: 0;
+	}
+	.warning details > summary::after {
+		content: none;
 	}
 	.warning .pair {
 		color: var(--text-primary);

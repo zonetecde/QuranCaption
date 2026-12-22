@@ -16,7 +16,6 @@ import { SubtitleClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte
 import { TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
 import {
-	BATCH_EXPORT_CONCURRENCY,
 	BatchExportService,
 	inspectBatchExportEligibility,
 	sanitizeBatchExportFileName,
@@ -130,47 +129,70 @@ describe('BatchExportService', () => {
 		const [multitrack] = await inspectBatchExportEligibility([item]);
 		expect(multitrack.reason).toBeNull();
 		expect(multitrack.project).toBe(project);
+		globalState.exportations = [
+			{
+				sourceProjectId: item.projectId,
+				batch: { runId: 'variants' },
+				isOnGoing: () => true
+			} as (typeof globalState.exportations)[number]
+		];
+		try {
+			expect((await inspectBatchExportEligibility([item], false, 'variants'))[0].reason).toBeNull();
+			expect((await inspectBatchExportEligibility([item], false, 'other'))[0].reason).toBe(
+				'EXPORT_ACTIVE'
+			);
+			expect((await inspectBatchExportEligibility([item]))[0].reason).toBe('EXPORT_ACTIVE');
+		} finally {
+			globalState.exportations = [];
+		}
 	});
 
-	it('preserves Batch order, runs one export at a time and reserves collision-free paths', async () => {
-		expect(BATCH_EXPORT_CONCURRENCY).toBe(1);
-		const items = [createItem(2), createItem(1), createItem(3)];
-		const inspection: BatchExportEligibility[] = items.map((item) => ({
-			item,
-			project: createProject(item),
-			reason: null
-		}));
-		const queued: Array<{ id: number; path: string }> = [];
-		let active = 0;
-		let maximumActive = 0;
-		const service = new BatchExportService({
-			saveProject: async () => undefined,
-			saveBatch: async () => undefined,
-			pathExists: async (path) => path === '/out/Same.mp4',
-			queueProject: async (project, outputPath) => {
-				queued.push({ id: project.detail.id, path: outputPath });
-				return project.detail.id;
-			},
-			waitForExport: async (exportId, report) => {
-				active++;
-				maximumActive = Math.max(maximumActive, active);
-				report(55);
-				active--;
-				if (exportId === 2) throw new Error('Encoding failed');
-			}
-		});
+	it.each([1, 2])('keeps order and unique paths with a limit of %i videos', async (limit) => {
+		const previous = globalState.settings;
+		globalState.settings = new Settings();
+		globalState.settings.exportSettings.parallelVideoExports = limit === 2;
+		try {
+			const items = [createItem(2), createItem(1), createItem(3)];
+			const inspection: BatchExportEligibility[] = items.map((item) => ({
+				item,
+				project: createProject(item),
+				reason: null
+			}));
+			const queued: Array<{ id: number; path: string }> = [];
+			let active = 0;
+			let maximumActive = 0;
+			const service = new BatchExportService({
+				saveProject: async () => undefined,
+				saveBatch: async () => undefined,
+				pathExists: async (path) => path === '/out/Same.mp4',
+				queueProject: async (project, outputPath) => {
+					queued.push({ id: project.detail.id, path: outputPath });
+					return project.detail.id;
+				},
+				waitForExport: async (exportId, report) => {
+					active++;
+					maximumActive = Math.max(maximumActive, active);
+					report(55);
+					await new Promise((resolve) => setTimeout(resolve, exportId === 1 ? 30 : 1));
+					active--;
+					if (exportId === 2) throw new Error('Encoding failed');
+				}
+			});
 
-		const result = await service.run(new Batch('Batch', items), inspection, '/out');
-		expect(maximumActive).toBe(1);
-		expect(queued.map((entry) => entry.id)).toEqual([1, 2, 3]);
-		expect(queued.map((entry) => entry.path)).toEqual([
-			'/out/Same (Reciter) - Al-Fatiha 1.mp4',
-			'/out/Same (Reciter) - Al-Fatiha 1-1.mp4',
-			'/out/Same (Reciter) - Al-Fatiha 1-2.mp4'
-		]);
-		expect(result).toMatchObject({ completed: 2, failed: 1 });
-		expect(items.find((item) => item.projectId === 2)?.export.status).toBe('failed');
-		expect(items.find((item) => item.projectId === 3)?.export.status).toBe('completed');
+			const result = await service.run(new Batch('Batch', items), inspection, '/out');
+			expect(maximumActive).toBe(limit);
+			expect(queued.map((entry) => entry.id)).toEqual([1, 2, 3]);
+			expect(queued.map((entry) => entry.path)).toEqual([
+				'/out/Same (Reciter) - Al-Fatiha 1.mp4',
+				'/out/Same (Reciter) - Al-Fatiha 1-1.mp4',
+				'/out/Same (Reciter) - Al-Fatiha 1-2.mp4'
+			]);
+			expect(result).toMatchObject({ completed: 2, failed: 1 });
+			expect(items.find((item) => item.projectId === 2)?.export.status).toBe('failed');
+			expect(items.find((item) => item.projectId === 3)?.export.status).toBe('completed');
+		} finally {
+			globalState.settings = previous;
+		}
 	});
 
 	it('captures the default file name, codec and background folder before saving the batch', async () => {

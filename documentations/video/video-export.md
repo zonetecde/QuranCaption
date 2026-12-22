@@ -82,6 +82,27 @@ immédiatement avec l'URI publiée pour l'ouverture et le partage. L'annulation 
 même quand la progression reste fixe. L'export d'images vers un dossier et la publication YouTube
 restent disponibles sur desktop.
 
+### Moniteur et historique
+
+La barre de titre suit les changements d'état de la file. Le panneau compact, la modale et le tiroir
+Android partagent la sélection, la recherche et la rédaction QuranReflect. Les cartes chronomètrent
+uniquement les rendus visibles en cours, hors pauses. La vitesse finale divise la durée produite,
+plages et promotion comprises, par le temps enregistré. Les lignes de l'historique sont montées par
+blocs de vingt et partagent les aperçus du projet pendant l'ouverture du panneau.
+
+Chaque lot vidéo confirmé publie son plan dans `services/export/batchRuns.ts`. Un appel à
+`BatchVariants.run` conserve le même identifiant pour toutes ses variantes. Le couple `runId` et
+`order` relie chaque sortie au travail effectivement soumis. Les sorties bloquées et celles déjà à
+jour sont comptées séparément. Le plan en mémoire disparaît après la dernière sauvegarde du lot. Les
+fichiers soumis conservent leurs métadonnées dans l'index. Seule `ExportQueue` pilote le moteur. Sur
+ordinateur, les lots et variantes soumettent les vidéos dans l’ordre et suivent jusqu’à deux rendus
+à la fois si le parallélisme est activé. Dès qu’une place se libère, la sortie suivante peut
+démarrer. Sur Android ou en mode séquentiel, la limite reste à une vidéo. Le nettoyage vérifie de
+nouveau la sélection après confirmation, exclut les lots actifs et les publications en cours et
+conserve les fichiers et les manifestes.
+
+Tester avec `npm run test:browser -- --run ExportMonitor.svelte Prompts.svelte TitleBar.svelte`.
+
 ### Protection des médias et reprise de l'index
 
 - `services/export/ExportQueue.ts` énumère les sources de la composition figée via `mediaPaths`.
@@ -188,3 +209,23 @@ chercher `Tauri/Console`, `native_preview`, `wgpu encoder` et `ffmpeg-kit`. Vér
 et audio, les plages et le fichier publié avant de conclure. Les longues sessions, changements
 d'activité, exports en arrière-plan, lots et formats autres que le MP4 H.264 restent à qualifier sur
 mobile.
+
+## Cartes automatiques de la V4
+
+Les règles temporelles de SupportPromptService utilisent des jours complets de 24 heures.
+HomePrompts sélectionne une annonce ciblée, une mise à jour ou le soutien mensuel. La V4 appelle
+exclusivement `/v4/homepage-message` sur ordinateur et `/v4/homepage-message/mobile` sur Android,
+sans repli vers les annonces V3. Le numéro de version installé ne détermine pas le flux. Une
+campagne avec identifiant conserve son identité lors des corrections de texte. Le bouton de la barre
+de titre reste indépendant du rappel.
+
+Le compteur de vidéos avance sur la première transition vers Exported dans applyExportProgress. La
+restauration de l’index ne déclenche aucun événement. Les plages et lots réservent un groupe pendant
+toute leur exécution, y compris entre deux vidéos. L’invitation QuranReflect concerne uniquement un
+rendu individuel avec un passage valide. Le brouillon local v4/reflection/<exportId> conserve la
+sélection et le texte sans autorisation de publier. Le bouton de rédaction du fichier permet de le
+reprendre.
+
+Après une impression de soutien, les deux emplacements attendent sept jours. Le témoignage attend
+trois vidéos réussies et une fin de file sans erreur ni réflexion. Son report dure quatorze jours et
+sa fermeture trente jours. Seul un avis confirmé masque la demande d’avis.

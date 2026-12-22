@@ -18,7 +18,9 @@
 	import { macShortcuts } from '$lib/services/shortcuts/shortcutKeys';
 
 	import { onMount } from 'svelte';
-	import ExportService from '$lib/services/export/ExportService';
+	import { ExportState } from '$lib/classes/export/Exportation.svelte';
+	import { percent } from '../export/monitor';
+	import { plannedCount } from '$lib/services/export/batchRuns';
 	import ExportMonitor from '../export/ExportMonitor.svelte';
 	import ModalManager from '../modals/ModalManager';
 	import { discordService } from '$lib/services/app/DiscordService';
@@ -118,6 +120,30 @@
 		await currentWindow.close();
 	}
 
+	const activeJobs = $derived(globalState.exportations.filter((job) => job.isOnGoing()));
+	const paused = $derived(
+		activeJobs.some((job) => job.pausedAt != null) &&
+			activeJobs.every(
+				(job) => job.pausedAt != null || job.currentState === ExportState.WaitingForRecord
+			)
+	);
+	const count = $derived(activeJobs.length + plannedCount());
+	let unread = $state(false),
+		success = $state(false);
+	let previous: typeof activeJobs = [];
+	let clearSuccess: ReturnType<typeof setTimeout>;
+	$effect(() => {
+		const open = globalState.uiState.showExportMonitor;
+		if (open) unread = false;
+		else if (previous.some((job) => job.currentState === ExportState.Error)) unread = true;
+		if (previous.some((job) => job.currentState === ExportState.Exported)) {
+			success = true;
+			clearTimeout(clearSuccess);
+			clearSuccess = setTimeout(() => (success = false), 3500);
+		}
+		previous = activeJobs;
+	});
+	$effect(() => () => clearTimeout(clearSuccess));
 	// Fermer le monitor quand on clique ailleurs
 	function handleClickOutside(event: Event) {
 		if (!popup?.contains(event.target as Node) && !trigger?.contains(event.target as Node))
@@ -129,6 +155,11 @@
 			if (
 				exportMonitor &&
 				!exportButton?.contains(event.target as Node) &&
+				!event
+					.composedPath()
+					.some(
+						(node) => node instanceof Element && node.matches('.modal-wrapper,.context-menu')
+					) &&
 				// La reprise peut retirer l’icône cliquée avant que le clic arrive à la fenêtre.
 				!event.composedPath().includes(exportMonitor)
 			) {
@@ -281,7 +312,6 @@
 	</div>
 {/snippet}
 {#snippet monitor()}
-	{@const count = ExportService.currentlyExportingProjects().length}
 	{@const label =
 		$LL.exporterMonitor.exportsMonitor() +
 		(count ? ' ' + $LL.export.inProgressCount({ count }) : '')}
@@ -297,10 +327,17 @@
 			menu = false;
 		}}
 	>
-		<span class="material-icons" aria-hidden="true">file_download</span>
-		{#if count}
-			<span class="activity" aria-hidden="true">{count > 1 ? count : ''}</span>
-		{/if}
+		<Icon name="Download" size={20} />
+		{#if count > 1}<span class="activity" class:paused aria-hidden="true">{count}</span>
+		{:else if activeJobs[0]}<span class="track" class:paused aria-hidden="true"
+				><i style:width={percent(activeJobs[0].percentageProgress) + '%'}></i></span
+			>{/if}
+		{#if unread || paused || (!count && success)}<span
+				class="activity signal"
+				class:unread
+				class:paused
+				aria-hidden="true"
+			></span>{/if}
 	</button>
 {/snippet}
 <header
@@ -663,9 +700,35 @@
 		color: var(--text-on-accent);
 		font: 700 10px/14px system-ui;
 	}
+	.track {
+		position: absolute;
+		inset: auto 5px 1px;
+		height: 3px;
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--border-color);
+		color: var(--accent-primary);
+	}
+	.track i {
+		display: block;
+		height: 100%;
+		background: currentColor;
+	}
+	.activity.signal {
+		background: #39bd96;
+		inset-inline-start: 2px;
+		inset-inline-end: auto;
+		padding: 0;
+	}
+	.activity.paused,
+	.track.paused {
+		background: #e5a749;
+	}
+	.activity.unread {
+		background: #ef6868;
+	}
 	.activity:empty {
 		top: 4px;
-		inset-inline-end: 4px;
 		min-width: 8px;
 		height: 8px;
 	}

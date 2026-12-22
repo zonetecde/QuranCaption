@@ -22,8 +22,8 @@ export default {
 	copyErrorButton: 'Copy error',
 	exportCompleted: 'Export completed successfully',
 	noOngoingExports: 'You have no ongoing exports.',
+	clearCompleted: 'Remove successful exports from history',
 	inProgressCount: '{count} in progress',
-	clearCompleted: 'Clear completed',
 	totalLabel: 'Total:',
 	textExport: 'Text export'
 } as const;

@@ -1,0 +1,273 @@
+name: Build & Release Quran Caption
+run-name:
+  "Release ${{ inputs.test && 'TEST' || 'QC' }}-${{ inputs.version }} @ ${{ inputs.sha }} [${{
+  inputs.targets }};${{ inputs.code }}]"
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Common version (e.g. 4.0.0)
+        required: true
+        type: string
+      targets:
+        description: Comma-separated platforms
+        default: windows,mac-arm,mac-intel,linux,android
+        required: true
+        type: string
+      code:
+        description: Android versionCode (required for Android)
+        required: false
+        type: string
+      sha:
+        description: Full commit SHA at the selected qc/v4 ref
+        required: true
+        type: string
+      test:
+        description: Use a private TEST draft
+        default: true
+        type: boolean
+
+concurrency:
+  group: release-v4-${{ inputs.test }}-${{ inputs.version }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      desktop: ${{ steps.plan.outputs.desktop }}
+      android: ${{ steps.plan.outputs.android }}
+    steps:
+      - name: Require qc/v4
+        run: test "$GITHUB_REF" = refs/heads/qc/v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate dispatch
+        id: plan
+        run: node scripts/distribution/release-v4.mjs plan
+      - run: node --test scripts/distribution/release-v4.test.mjs
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.desktop == 'true'
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ matrix.target == 'linux' && '1.99.1' || 'stable' }}
+          targets: ${{ matrix.rust }}
+      - name: Install macOS media tools
+        if: runner.os == 'macOS'
+        env:
+          RUST_TARGET: ${{ matrix.rust }}
+        run: bash scripts/distribution/macos-media.sh "$RUST_TARGET"
+      - name: Install Linux dependencies and media tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libasound2-dev file curl ca-certificates xz-utils \
+            libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libwebkit2gtk-4.1-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-pulseaudio \
+            xdg-utils desktop-file-utils
+          mkdir -p src-tauri/binaries "$RUNNER_TEMP/ffmpeg"
+          curl -fsSL --retry 3 -o src-tauri/binaries/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ffmpeg.tar.xz" \
+            https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz
+          tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" --strip-components=1 -C "$RUNNER_TEMP/ffmpeg"
+          cp "$RUNNER_TEMP/ffmpeg/bin/"{ffmpeg,ffprobe} src-tauri/binaries/
+          chmod +x src-tauri/binaries/{yt-dlp,ffmpeg,ffprobe}
+          src-tauri/binaries/ffprobe -version
+          src-tauri/binaries/ffmpeg -hide_banner -filters > "$RUNNER_TEMP/ffmpeg-filters"
+          grep -w afftdn "$RUNNER_TEMP/ffmpeg-filters"
+      - run: node scripts/distribution/release-v4.mjs configure
+      - run: npm ci
+      - name: Build signed desktop packages
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.rust }}
+          BUNDLES: ${{ matrix.bundles }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          PUBLIC_POSTHOG_KEY: ${{ !inputs.test && secrets.PUBLIC_POSTHOG_KEY || '' }}
+          PUBLIC_POSTHOG_HOST: ${{ !inputs.test && secrets.PUBLIC_POSTHOG_HOST || '' }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          npm run tauri -- build --target "$RUST_TARGET" --bundles "$BUNDLES" --ci
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            for package in src-tauri/target/"$RUST_TARGET"/release/bundle/deb/*.deb; do
+              [[ -f "$package.sig" ]] || npm run tauri -- signer sign --app-version "$RELEASE_VERSION" "$package"
+            done
+          fi
+      - name: Verify and stage desktop packages
+        shell: bash
+        env:
+          RELEASE_TARGET: ${{ matrix.target }}
+        run: node scripts/distribution/release-v4.mjs desktop "$RELEASE_TARGET" release-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: release-desktop/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.android == 'true'
+    name: Build Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      metadata: ${{ steps.android.outputs.metadata }}
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK, NDK and bundletool
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bundletool.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - run: node scripts/distribution/release-v4.mjs configure android
+      - run: npm ci
+      - name: Configure Android signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          [[ -n "$KEYSTORE_BASE64" && -n "$STORE_PASSWORD" && -n "$KEY_PASSWORD" && -n "$KEY_ALIAS" ]]
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/qurancaption-upload.jks"
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=%s\n' \
+            "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" "$RUNNER_TEMP/qurancaption-upload.jks" \
+            > src-tauri/gen/android/keystore.properties
+      - name: Build signed APK and AAB
+        env:
+          PUBLIC_POSTHOG_KEY: ${{ !inputs.test && secrets.PUBLIC_POSTHOG_KEY || '' }}
+          PUBLIC_POSTHOG_HOST: ${{ !inputs.test && secrets.PUBLIC_POSTHOG_HOST || '' }}
+        run: npm run tauri -- android build --apk --aab --target aarch64 --ci
+      - name: Verify and encrypt Android packages
+        id: android
+        env:
+          RELEASE_ENCRYPTION_PEM: ${{ secrets.RELEASE_ENCRYPTION_PEM }}
+        run: node scripts/distribution/release-v4.mjs android android android-private
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-private
+          path: android-private/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 30
+
+  assemble:
+    name: Assemble and verify draft
+    needs: [plan, desktop, android]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && (needs.desktop.result == 'success' ||
+      needs.desktop.result == 'skipped') && (needs.android.result == 'success' ||
+      needs.android.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        if: needs.desktop.result == 'success'
+        with:
+          pattern: desktop-*
+          path: release-input
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+      - name: Install updater signature verifier
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Verify packages and update the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID_METADATA: ${{ needs.android.outputs.metadata }}
+        run: node scripts/distribution/assemble-release-v4.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-metadata
+          path: release-metadata.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+  report:
+    needs: [plan, desktop, android, assemble]
+    if: always()
+    runs-on: ubuntu-24.04
+    env:
+      PLAN_RESULT: ${{ needs.plan.result }}
+      DESKTOP_RESULT: ${{ needs.desktop.result }}
+      ANDROID_RESULT: ${{ needs.android.result }}
+      ASSEMBLY_RESULT: ${{ needs.assemble.result }}
+    steps:
+      - name: Report job outcomes
+        run: |
+          {
+            echo '### Release jobs'
+            printf -- '- Input validation: %s\n- Desktop matrix: %s\n- Android: %s\n- Draft assembly: %s\n' \
+              "$PLAN_RESULT" "$DESKTOP_RESULT" "$ANDROID_RESULT" "$ASSEMBLY_RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"

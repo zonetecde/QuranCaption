@@ -1,3 +1,4 @@
+import Settings from '$lib/classes/settings/Settings.svelte';
 import Exporter from '$lib/services/export/Exporter';
 import ExportFileService from '$lib/services/export/ExportFileService';
 import { Batch } from '$lib/classes/project/Batch';
@@ -1422,6 +1423,30 @@ it('distinguishes empty, cancelled, failed and saved backups and restores batche
 it('captures unsaved edits without asset paths or credentials and retries only for the same project', async () => {
 	const p = decodeProject(tutorial);
 	p.detail.name = 'Unsaved';
+	const settings = new Settings();
+	settings.exportSettings.videoCodec = 'h265';
+	settings.persistentUiState.projectEditorLayout.timelineHeight = 42;
+	settings.aiTranslationSettings.openAiApiKey = 'private-secret';
+	settings.aiTranslationSettings.textAiApiEndpoint = 'https://custom.example/v1?model=example';
+	settings.aiTranslationSettings.aiBoldCustomNote = 'Note';
+	settings.speechToTextSettings.groqApiKey = 'private-secret';
+	settings.speechToTextSettings.elevenLabsApiKey = 'private-secret';
+	settings.speechToTextSettings.language = 'de';
+	settings.persistentUiState.styleLibraryDeviceId = 'private-secret';
+	settings.exportSettings.randomBackgroundFolder = 'C:/Backgrounds';
+	settings.defaultValuesSettings.youtubeVideoDescription = 'Description';
+	Object.assign(settings.exportSettings, {
+		futureOption: [
+			{
+				enabled: true,
+				api_key: 'private-secret',
+				refreshToken: 'private-secret',
+				accountId: 'private-secret',
+				endpoint:
+					'https://user:private-secret@example.org/path?access_token=private-secret&mode=fast'
+			}
+		]
+	});
 	p.content.assets[0].filePath = 'C:/private/local/audio.mp3';
 	p.content.assets[0].metadata = { apiKey: 'sensitive', token: 'sensitive' };
 	const json = await reportProject(p).text();
@@ -1438,22 +1463,42 @@ it('captures unsaved edits without asset paths or credentials and retries only f
 	};
 	vi.spyOn(VersionService, 'getAppVersion').mockResolvedValue('4');
 	const network = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'));
-	await deliver('bug', draft, 'settings_support', p, () => null);
+	await deliver('bug', draft, 'settings_support', p, () => null, settings);
 	expect(network).not.toHaveBeenCalled();
 	expect(draft.error).toBe('prepare');
-	await deliver('bug', draft, 'settings_support', p, () => p);
+	await deliver('bug', draft, 'settings_support', p, () => p, settings);
 	expect(draft.error).toBe('error');
 	expect(draft.values.title).toBe('Test');
+	settings.exportSettings.videoCodec = 'h264';
 	network.mockResolvedValueOnce(Response.json({ id: draft.id }));
 	await Promise.all([
-		deliver('bug', draft, 'settings_support', p, () => p),
-		deliver('bug', draft, 'settings_support', p, () => p)
+		deliver('bug', draft, 'settings_support', p, () => p, settings),
+		deliver('bug', draft, 'settings_support', p, () => p, settings)
 	]);
 	expect(network).toHaveBeenCalledTimes(2);
 	expect(network.mock.calls[0][1]!.body).toBe(network.mock.calls[1][1]!.body);
 	expect(draft.sent).toBe(true);
 	const form = network.mock.calls[1][1]!.body as FormData;
-	expect(form.getAll('attachment')).toHaveLength(0);
+	expect(form.getAll('attachment')).toHaveLength(1);
+	const diagnostics = form.get('attachment') as File;
+	expect(diagnostics.name).toBe('qc-settings.json');
+	const text = await diagnostics.text();
+	expect(text).not.toContain('private-secret');
+	expect(JSON.parse(text)).toMatchObject({
+		exportSettings: {
+			videoCodec: 'h265',
+			randomBackgroundFolder: 'C:/Backgrounds',
+			futureOption: [{ enabled: true, endpoint: 'https://example.org/path?mode=fast' }]
+		},
+		persistentUiState: { projectEditorLayout: { timelineHeight: 42 } },
+		aiTranslationSettings: {
+			textAiApiEndpoint: 'https://custom.example/v1?model=example',
+			aiBoldCustomNote: 'Note'
+		},
+		defaultValuesSettings: { youtubeVideoDescription: 'Description' },
+		speechToTextSettings: { language: 'de' }
+	});
+	expect(settings.aiTranslationSettings.openAiApiKey).toBe('private-secret');
 	expect(decodeProject(JSON.parse(await (form.get('project') as Blob).text())).detail.name).toBe(
 		'Unsaved'
 	);
@@ -1515,7 +1560,13 @@ it('[QC review] keeps a retry safe when the user edits a report after a lost res
 	const send = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Lost response'));
 	try {
 		await deliver('bug', draft, 'settings_support', null, () => null);
+		expect(draft.error).toBe('prepare');
+		expect(send).not.toHaveBeenCalled();
+		await deliver('bug', draft, 'settings_support', null, () => null, new Settings());
 		expect(send).toHaveBeenCalledTimes(1);
+		const first = send.mock.calls[0][1]!.body as FormData;
+		expect(first.has('project')).toBe(false);
+		expect((first.get('attachment') as File).name).toBe('qc-settings.json');
 		expect(draft.sent).toBe(false);
 		draft.values.title = 'Updated';
 		draft.files = [new File(['evidence'], 'sample.txt')];
@@ -1524,12 +1575,15 @@ it('[QC review] keeps a retry safe when the user edits a report after a lost res
 			const report = JSON.parse(String((init!.body as FormData).get('report')));
 			return Response.json({ id: report.id }, { status: report.id === originalId ? 200 : 201 });
 		});
-		await deliver('bug', draft, 'settings_support', null, () => null);
+		await deliver('bug', draft, 'settings_support', null, () => null, new Settings());
 		if (draft.sent) {
 			const body = send.mock.calls[1][1]!.body as FormData;
 			const report = JSON.parse(String(body.get('report')));
 			expect(report.title).toBe('Updated');
-			expect(body.getAll('attachment')).toHaveLength(1);
+			expect(body.getAll('attachment').map((file) => (file as File).name)).toEqual([
+				'qc-settings.json',
+				'sample.txt'
+			]);
 			expect(report.id).not.toBe(originalId);
 		} else {
 			expect(draft.values.title).toBe('Updated');
@@ -1557,12 +1611,13 @@ it.each([
 	const network = vi
 		.spyOn(globalThis, 'fetch')
 		.mockResolvedValueOnce(Response.json({ field: 'email', retryAfter: 30 }, { status }));
-	await deliver('review', draft, 'settings_support', null, () => null);
+	await deliver('review', draft, 'settings_support', null, () => null, new Settings());
 	expect(draft.error).toBe(error);
 	expect(draft.values.comment).toBe('Good');
 	expect(draft.rating).toBe(5);
 	expect(draft.busy).toBe(false);
 	expect((network.mock.calls[0][1]!.body as FormData).has('project')).toBe(false);
+	expect((network.mock.calls[0][1]!.body as FormData).has('attachment')).toBe(false);
 	if (status === 429) expect(draft.retryAfter).toBe(30);
 	if (status === 400) expect(draft.field).toBe('email');
 });
@@ -1577,8 +1632,16 @@ it('does not clear a draft when the project changes before the server replies', 
 		changed = true;
 		return Response.json({ id: draft.id });
 	});
-	await deliver('idea', draft, 'settings_support', project, () => (changed ? null : project));
+	await deliver(
+		'idea',
+		draft,
+		'settings_support',
+		project,
+		() => (changed ? null : project),
+		new Settings()
+	);
 	expect((send.mock.calls[0][1]!.body as FormData).has('project')).toBe(false);
+	expect((send.mock.calls[0][1]!.body as FormData).has('attachment')).toBe(false);
 	expect(draft.sent).toBe(false);
 	expect(draft.values.title).toBe('Idea');
 });

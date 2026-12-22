@@ -226,7 +226,7 @@
 			>
 				<span class="material-icons pt-2">system_update</span>
 				<p
-					class="absolute top-1.25 right-1.5 w-2.5 h-2.5 rounded-full bg-blue-400 outline outline-blue-600 animate-pulse"
+					class="absolute top-1.25 right-1.5 w-2.5 h-2.5 rounded-full bg-blue-400 outline outline-blue-600"
 				></p>
 			</button>
 		{/if}

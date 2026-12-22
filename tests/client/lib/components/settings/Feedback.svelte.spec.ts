@@ -90,7 +90,10 @@ test('isolates drafts, focuses invalid email and confirms a changed retry withou
 	const reports = requests.map((body) => JSON.parse(String(body.get('report'))));
 	expect(reports[1].id).not.toBe(reports[0].id);
 	expect(reports[1].title).toBe('Edited');
-	expect(requests[1].getAll('attachment')).toHaveLength(1);
+	expect(requests[1].getAll('attachment').map((file) => (file as File).name)).toEqual([
+		'qc-settings.json',
+		'a.txt'
+	]);
 	expect(requests[1].has('project')).toBe(false);
 	expect((view.getByLabelText('Bug title').element() as HTMLInputElement).value).toBe('');
 	expect(warn.mock.calls.flat().join(' ')).not.toContain('ownership_invalid_mutation');

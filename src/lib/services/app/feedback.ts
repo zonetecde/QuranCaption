@@ -1,3 +1,5 @@
+import type Settings from '$lib/classes/settings/Settings.svelte';
+import { reportSettings } from './reportSettings';
 import type { Project } from '$lib/classes/project/Project';
 import { timelineStreams } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import { encodeProject } from '$lib/editor/session/projectFile';
@@ -150,13 +152,15 @@ function sameSubmission(draft: Draft, type: FeedbackType, pending: NonNullable<D
 
 /** @param {FeedbackType} type Formulaire. @param {Draft} draft Saisie validée. @param {string} source Origine.
  * @param {Project|null} owner Projet à l'ouverture. @param {Function} current Contexte Toujours actif.
+ * @param {Settings} [settings] Préférences actives requises pour les bugs.
  * @returns {Promise<void>} Envoie seulement après validation et contrôle de l'identité. */
 export async function deliver(
 	type: FeedbackType,
 	draft: Draft,
 	source: string,
 	owner: Project | null,
-	current: () => Project | null
+	current: () => Project | null,
+	settings?: Settings
 ) {
 	if (draft.busy || draft.sent) return;
 	if (owner !== current() || (draft.pending && draft.pending.owner !== owner)) {
@@ -201,16 +205,22 @@ export async function deliver(
 			const meta = JSON.stringify(report);
 			body.append('report', meta);
 			if (type === 'bug') {
+				if (!settings) throw Error();
+				const diagnostics = reportSettings(settings);
 				const project = owner ? reportProject(owner) : null;
 				if (
 					(project?.size ?? 0) > 32 * MiB ||
-					draft.files.reduce((n, f) => n + f.size, (project?.size ?? 0) + new Blob([meta]).size) >
+					draft.files.reduce(
+						(n, f) => n + f.size,
+						(project?.size ?? 0) + diagnostics.size + new Blob([meta]).size
+					) >
 						160 * MiB
 				) {
 					draft.error = 'limit';
 					return;
 				}
 				if (project) body.append('project', project, 'project.json');
+				body.append('attachment', diagnostics, 'qc-settings.json');
 				for (const file of files) body.append('attachment', file);
 			}
 			if (owner !== current()) throw Error();

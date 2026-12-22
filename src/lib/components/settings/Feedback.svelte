@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { locale } from '$lib/i18n/i18n-svelte';
 	import { preferences as t } from '$lib/i18n/preferences';
 	import type { Project } from '$lib/classes/project/Project';
@@ -90,7 +91,14 @@
 			draft.pending = null;
 			draft.error = '';
 		}
-		await deliver(type, draft, source, owner, () => globalState.currentProject);
+		await deliver(
+			type,
+			draft,
+			source,
+			owner,
+			() => globalState.currentProject,
+			globalState.settings
+		);
 		if (!draft.sent) {
 			await tick();
 			form
@@ -100,8 +108,13 @@
 				?.focus();
 			return;
 		}
-		if (type === 'review') AnalyticsService.trackReview(draft.rating, source);
-		else AnalyticsService.trackSupportFeedback(type === 'bug' ? 'bug' : 'feature', source);
+		if (type === 'review') {
+			AnalyticsService.trackReview(draft.rating, source);
+			if (globalState.settings) {
+				globalState.settings.persistentUiState.reviewSent = true;
+				void Settings.save().catch(console.error);
+			}
+		} else AnalyticsService.trackSupportFeedback(type === 'bug' ? 'bug' : 'feature', source);
 	}
 </script>
 

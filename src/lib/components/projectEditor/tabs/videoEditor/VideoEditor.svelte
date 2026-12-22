@@ -328,7 +328,7 @@
 						inspecting={compact ? sheet === 'inspect' : right && !!inspecting}
 						visible={compact ? sheet === 'media' : right}
 					>
-						<InspectorDock external>
+						<InspectorDock external={!compact}>
 							{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
 							{:else}<ClipInspector {selected} {textLayer} studio={studioLayer} />{/if}
 						</InspectorDock>

@@ -14,7 +14,11 @@
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { toggleComposition } from './StyleTarget.svelte';
+	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import ScreenInspector from '../animations/ScreenInspector.svelte';
 	import AnimationLibrary from '../animations/AnimationLibrary.svelte';
@@ -70,6 +74,30 @@
 	const controls = $derived(styles[inspectorKey]);
 	const timelineKey = $derived(animations ? 'compactAnimationTimeline' : 'compactStyleTimeline');
 	const timelineOpen = $derived(styles[timelineKey]);
+	let panelMenu: ReturnType<typeof ContextMenu> | undefined = $state();
+	const panelOpen = $derived(controls && !timelineOpen);
+	const composition = $derived(!animations && layer === 'global');
+	const panelLabels = $derived({
+		inspector: $touchTimeline.inspector(),
+		composition: $studioLabels.composition(),
+		layers: actionLabel('TOGGLE_LAYERS')
+	});
+	const mobilePanel = $derived(
+		project?.projectEditorState.videoPreview.showLayers
+			? 'layers'
+			: composition
+				? 'composition'
+				: 'inspector'
+	);
+
+	/** @param {'inspector' | 'composition' | 'layers'} panel Vue mobile demandée. @returns {void} */
+	function openPanel(panel: keyof typeof panelLabels): void {
+		if (!project) return;
+		styles[timelineKey] = false;
+		styles[inspectorKey] = true;
+		project.projectEditorState.videoPreview.showLayers = panel === 'layers';
+		if (panel !== 'layers' && composition !== (panel === 'composition')) toggleComposition();
+	}
 	const words = $derived(
 		project &&
 			!animations &&
@@ -199,16 +227,18 @@
 				{#if showingTimeline && presetLibraryOpen}
 					<!-- Quitter le tiroir annule aussi la projection native. -->
 				{:else if compact && controls && project}
-					{#if screen}<ScreenInspector />{:else if animations}
-						<AnimationInspector layer={target} />
-					{:else}
-						<StyleEditorSettings
-							layer={target}
-							presetLibraryOpen={false}
-							{openPresetLibrary}
-							{closePresetLibrary}
-						/>
-					{/if}
+					<InspectorDock external>
+						{#if screen}<ScreenInspector />{:else if animations}
+							<AnimationInspector layer={target} />
+						{:else}
+							<StyleEditorSettings
+								layer={target}
+								presetLibraryOpen={false}
+								{openPresetLibrary}
+								{closePresetLibrary}
+							/>
+						{/if}
+					</InspectorDock>
 				{:else if project && animations}<AnimationLibrary
 						layer={target}
 					/>{:else if project}<StyleLibrary layer={target} />{/if}
@@ -269,6 +299,7 @@
 						aria-pressed={!timelineOpen && !controls}
 						onclick={() => {
 							styles[timelineKey] = false;
+							project!.projectEditorState.videoPreview.showLayers = false;
 							styles[inspectorKey] = false;
 						}}
 					>
@@ -279,12 +310,13 @@
 					<button
 						type="button"
 						class="mode"
-						aria-pressed={!timelineOpen && controls}
-						onclick={() => {
-							styles[timelineKey] = false;
-							styles[inspectorKey] = true;
-						}}>{$touchTimeline.inspector()}</button
+						aria-pressed={panelOpen}
+						aria-haspopup={panelOpen ? 'menu' : undefined}
+						onclick={(e) => (panelOpen ? panelMenu?.show(e) : openPanel('inspector'))}
 					>
+						{panelLabels[panelOpen ? mobilePanel : 'inspector']}
+						{#if panelOpen}<Icon name="ChevronDown" size={15} />{/if}
+					</button>
 					<button
 						type="button"
 						class="mode"
@@ -309,6 +341,20 @@
 						>
 					{/if}
 				</nav>
+				{#if panelOpen}
+					<ContextMenu bind:this={panelMenu}>
+						{#each ['inspector', 'composition', 'layers'] as const as panel}
+							{#if panel !== 'composition' || !animations}
+								<Item onclick={() => openPanel(panel)}>
+									{panelLabels[panel]}
+									{#if mobilePanel === panel}
+										<span class="ms-auto text-accent"><Icon name="Check" size={17} /></span>
+									{/if}
+								</Item>
+							{/if}
+						{/each}
+					</ContextMenu>
+				{/if}
 			{/if}
 		</section>
 		{#if !compact && project}

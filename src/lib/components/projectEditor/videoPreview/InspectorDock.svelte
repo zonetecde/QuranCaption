@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import { display } from '$lib/runes/display.svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { toggleComposition } from '../tabs/styleEditor/StyleTarget.svelte';
 	import { studioLabels } from '../tabs/styleEditor/studioLabels';
@@ -12,6 +14,7 @@
 	import LayersPanel from './LayersPanel.svelte';
 
 	let { children, external = false }: { children: Snippet; external?: boolean } = $props();
+	const mobile = $derived(display.compact);
 	const project = $derived(globalState.currentProject!);
 	const preview = $derived(project.projectEditorState.videoPreview);
 	const style = $derived(project.projectEditorState.currentTab === ProjectEditorTabs.Style);
@@ -21,9 +24,9 @@
 	const keys = $derived(globalState.settings?.shortcuts.VIDEO_PREVIEW);
 </script>
 
-<div class="dock">
+<div class="dock" class:mobile>
 	{#if !external}<div class="inspector-tabs flex items-center bg-secondary">
-			<nav class:style>
+			<nav class:style use:choiceKeys>
 				<button
 					type="button"
 					aria-pressed={!preview.showLayers && !composition}
@@ -51,7 +54,8 @@
 				>
 			</nav>
 		</div>{/if}
-	{#if preview.showLayers}<LayersPanel />
+	{#if preview.showLayers}
+		<LayersPanel onClose={() => (preview.showLayers = false)} />
 	{:else}
 		{#if flags?.locked && !flags.inheritedLock}<button
 				type="button"
@@ -112,6 +116,34 @@
 	}
 	button span {
 		font-size: 17px;
+	}
+	.mobile .inspector-tabs {
+		flex-shrink: 0;
+		border: 0;
+		padding: 6px 8px 0;
+	}
+	.mobile nav {
+		gap: 4px;
+		padding: 4px;
+		border-radius: 6px;
+		background: var(--bg-primary);
+	}
+	.mobile nav button {
+		flex: 1;
+		min-width: 0;
+		min-height: 38px;
+		padding: 5px;
+		overflow-wrap: anywhere;
+		border: 0;
+		border-radius: 4px;
+		color: var(--text-primary);
+	}
+	.mobile nav button[aria-pressed='true'] {
+		background: var(--bg-accent);
+		color: var(--accent-primary);
+	}
+	.mobile nav span {
+		display: none;
 	}
 	.unlock {
 		flex: none;

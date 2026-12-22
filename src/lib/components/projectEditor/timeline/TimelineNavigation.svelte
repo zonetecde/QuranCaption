@@ -75,6 +75,7 @@
 	const selection = $derived(selectedClipIds().length > 0);
 	const link = $derived(linkAction());
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
+	let visibility: ReturnType<typeof ContextMenu> | undefined = $state();
 	let markers: ReturnType<typeof ContextMenu> | undefined = $state();
 	let nav: HTMLElement;
 	let more: ReturnType<typeof ContextMenu> | undefined = $state();
@@ -338,31 +339,12 @@
 	</ContextMenu>
 {/if}
 {#snippet navigationActions()}
-	{#if project.kind === 'recitation'}
-		<button
-			title={shortcutTitle(
-				actionDescription('TOGGLE_VERSE_RULER'),
-				controls?.TOGGLE_VERSE_RULER.keys
-			)}
-			class:on={showVerses}
-			aria-pressed={showVerses}
-			onclick={() => (showVerses = !showVerses)}
-			><span class="material-icons-outlined">view_column</span><span class="sr-only"
-				>{$LL.export.versesColumn()}</span
-			></button
-		>
-	{/if}
 	<button
-		title={shortcutTitle(
-			actionDescription('TOGGLE_WORD_TIMINGS'),
-			controls?.TOGGLE_WORD_TIMINGS.keys
-		)}
-		class:on={showWords}
-		aria-pressed={showWords}
-		onclick={() => (showWords = !showWords)}
-		><span class="material-icons-outlined">view_week</span><span class="sr-only"
-			>{$LL.settings.resources.wbw()}</span
-		></button
+		title={$LL.editor.captionDesk.display()}
+		aria-label={$LL.editor.captionDesk.display()}
+		aria-haspopup="menu"
+		class:on={showVerses || showWords}
+		onclick={(e) => visibility?.show(e)}><Icon name="Eye" size={17} /></button
 	>
 	<button
 		title={shortcutTitle(
@@ -437,6 +419,34 @@
 			>{/if}
 	{/if}
 {/snippet}
+<ContextMenu bind:this={visibility}>
+	{#if project.kind === 'recitation'}
+		<li>
+			<label
+				class="context-menu-item cursor-pointer"
+				title={shortcutTitle(
+					actionDescription('TOGGLE_VERSE_RULER'),
+					controls?.TOGGLE_VERSE_RULER.keys
+				)}
+			>
+				<input type="checkbox" bind:checked={showVerses} />
+				{$LL.export.versesColumn()}
+			</label>
+		</li>
+	{/if}
+	<li>
+		<label
+			class="context-menu-item cursor-pointer"
+			title={shortcutTitle(
+				actionDescription('TOGGLE_WORD_TIMINGS'),
+				controls?.TOGGLE_WORD_TIMINGS.keys
+			)}
+		>
+			<input type="checkbox" bind:checked={showWords} />
+			{$LL.settings.resources.wbw()}
+		</label>
+	</li>
+</ContextMenu>
 <ContextMenu bind:this={menu}>
 	<Item onclick={() => add(TrackType.Video)}
 		><div class="btn-icon">
@@ -559,9 +569,18 @@
 	}
 	nav.mobile {
 		order: 5;
+		overflow-y: hidden;
+		scrollbar-width: auto;
 		height: max(40px, calc(46px * var(--density)));
 		padding: 0 6px;
 		border-top: 1px solid var(--border-color);
+	}
+	nav.mobile::-webkit-scrollbar {
+		width: 0;
+		height: 2px;
+	}
+	nav.mobile::-webkit-scrollbar-thumb {
+		background: color-mix(in srgb, var(--text-secondary) 35%, transparent);
 	}
 	nav.mobileVideo {
 		overflow: hidden;

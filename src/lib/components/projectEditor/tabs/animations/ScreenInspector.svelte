@@ -20,7 +20,6 @@
 	import { inputHistory } from '../../inputHistory';
 	import { actionLabel } from '$lib/i18n/shortcutKey';
 	import { layerCopy } from '../../videoPreview/layers';
-	import LayersPanel from '../../videoPreview/LayersPanel.svelte';
 	import { inspectScreen, screenLabels as labels } from './animationUi.svelte';
 
 	const project = $derived(globalState.currentProject!);
@@ -44,7 +43,6 @@
 	});
 	const keyed = $derived(fx?.keys.some((k) => k.time === local));
 	const blends = ['normal', 'lighten', 'add', 'multiply'] as const;
-	let layers = $state(false);
 	type Field =
 		| 'intensity'
 		| 'speed'
@@ -134,146 +132,135 @@
 	</div>
 {/snippet}
 
-{#if display.compact && layers}
-	<button class="p-2" onclick={() => (layers = false)}>{$LL.common.close()}</button>
-	<LayersPanel onClose={() => (layers = false)} />
-{:else}
-	<aside
-		class="screen-inspector h-full min-h-0 overflow-y-auto p-3 bg-secondary text-primary text-xs"
-	>
-		{#if !fx}<p class="text-secondary">{$labels.empty()}</p>
-		{:else}
-			<div class="flex gap-2 items-center">
-				<select
-					class="min-w-0 grow"
-					aria-label={$labels.active()}
-					value={id}
-					onchange={(e) => inspectScreen(project, e.currentTarget.value)}
-				>
-					{#each ids as k, i (k)}<option value={k}
-							>{i + 1} {$labels[content.screenEffects[k].kind]()}</option
-						>{/each}
-				</select>
-				{#if display.compact}<button
+<aside
+	class="screen-inspector h-full min-h-0 overflow-y-auto p-3 bg-secondary text-primary text-xs"
+>
+	{#if !fx}<p class="text-secondary">{$labels.empty()}</p>
+	{:else}
+		<div class="flex gap-2 items-center">
+			<select
+				class="min-w-0 grow"
+				aria-label={$labels.active()}
+				value={id}
+				onchange={(e) => inspectScreen(project, e.currentTarget.value)}
+			>
+				{#each ids as k, i (k)}<option value={k}
+						>{i + 1} {$labels[content.screenEffects[k].kind]()}</option
+					>{/each}
+			</select>
+			<button
+				class="material-icons-outlined"
+				title={flags?.hidden ? $layerCopy.layerShow() : $layerCopy.layerHide()}
+				onclick={() => toggleLayer(content, id, 'hidden')}
+				>{flags?.hidden ? 'visibility_off' : 'visibility'}</button
+			>
+			<button
+				class="material-icons-outlined"
+				title={flags?.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}
+				onclick={() => toggleLayer(content, id, 'locked')}
+				>{flags?.locked ? 'lock' : 'lock_open'}</button
+			>
+		</div>
+		<fieldset disabled={flags?.locked}>
+			<div class="flex gap-1 my-2 items-center">
+				<strong class="grow text-sm">{$labels[fx.kind]()}</strong>
+				{#each [1, -1] as step}
+					<button
 						class="material-icons-outlined"
-						title={$layerCopy.layersAll()}
-						onclick={() => (layers = true)}>layers</button
-					>{/if}
+						aria-label={step === 1 ? actionLabel('LAYER_FORWARD') : actionLabel('LAYER_BACKWARD')}
+						onclick={() => moveOverlayLayer(content, id, step)}
+						>{step === 1 ? 'arrow_upward' : 'arrow_downward'}</button
+					>
+				{/each}
 				<button
 					class="material-icons-outlined"
-					title={flags?.hidden ? $layerCopy.layerShow() : $layerCopy.layerHide()}
-					onclick={() => toggleLayer(content, id, 'hidden')}
-					>{flags?.hidden ? 'visibility_off' : 'visibility'}</button
+					title={$labels.duplicate()}
+					onclick={() => inspectScreen(project, addScreens(content, [fx]))}>content_copy</button
 				>
 				<button
 					class="material-icons-outlined"
-					title={flags?.locked ? $layerCopy.layerUnlock() : $layerCopy.layerLock()}
-					onclick={() => toggleLayer(content, id, 'locked')}
-					>{flags?.locked ? 'lock' : 'lock_open'}</button
+					class:trash={display.compact}
+					title={$LL.common.delete()}
+					onclick={() => editScreen(content, id)}>delete_outline</button
 				>
 			</div>
-			<fieldset disabled={flags?.locked}>
-				<div class="flex gap-1 my-2 items-center">
-					<strong class="grow text-sm">{$labels[fx.kind]()}</strong>
-					{#each [1, -1] as step}
-						<button
-							class="material-icons-outlined"
-							aria-label={step === 1 ? actionLabel('LAYER_FORWARD') : actionLabel('LAYER_BACKWARD')}
-							onclick={() => moveOverlayLayer(content, id, step)}
-							>{step === 1 ? 'arrow_upward' : 'arrow_downward'}</button
-						>
-					{/each}
-					<button
-						class="material-icons-outlined"
-						title={$labels.duplicate()}
-						onclick={() => inspectScreen(project, addScreens(content, [fx]))}>content_copy</button
+			<label
+				><input
+					type="checkbox"
+					checked={fx.protect}
+					onchange={(e) => set({ protect: e.currentTarget.checked })}
+				/>{$labels.protect()}</label
+			>
+			{@render slider('intensity')}
+			{@render slider('speed', 300)}
+			<details open>
+				<InspectorHeading title={$labels.details()} />
+				{#each Object.keys(screenCatalogue[fx.kind].controls) as k}
+					{@render slider(k as ScreenControl)}
+				{/each}
+				{#if fx.tint}
+					<label
+						>{$labels.color()}<input
+							type="color"
+							value={fx.tint}
+							use:inputHistory={'edit screen'}
+							oninput={(e) => set({ tint: e.currentTarget.value })}
+						/></label
 					>
-					<button
-						class="material-icons-outlined"
-						class:trash={display.compact}
-						title={$LL.common.delete()}
-						onclick={() => editScreen(content, id)}>delete_outline</button
-					>
-				</div>
+				{/if}
+			</details>
+			<details>
+				<InspectorHeading title={$labels.timing()} />
 				<label
 					><input
 						type="checkbox"
-						checked={fx.protect}
-						onchange={(e) => set({ protect: e.currentTarget.checked })}
-					/>{$labels.protect()}</label
+						checked={fx.end === null}
+						onchange={(e) =>
+							set(
+								screenTiming(
+									e.currentTarget.checked
+										? []
+										: [{ startTime: 0, endTime: Math.min(duration, 3000) }]
+								)
+							)}
+					/>{$labels.entire()}</label
 				>
-				{@render slider('intensity')}
-				{@render slider('speed', 300)}
-				<details open>
-					<InspectorHeading title={$labels.details()} />
-					{#each Object.keys(screenCatalogue[fx.kind].controls) as k}
-						{@render slider(k as ScreenControl)}
-					{/each}
-					{#if fx.tint}
-						<label
-							>{$labels.color()}<input
-								type="color"
-								value={fx.tint}
-								use:inputHistory={'edit screen'}
-								oninput={(e) => set({ tint: e.currentTarget.value })}
-							/></label
-						>
-					{/if}
-				</details>
-				<details>
-					<InspectorHeading title={$labels.timing()} />
+				{#if fx.end !== null}
+					<TimedRangesControl
+						value={screenRanges(fx, duration)}
+						onChange={(ranges) => {
+							if (Array.isArray(ranges)) set(screenTiming(ranges));
+						}}
+					/>
+				{/if}
+				{@render slider('fadeIn', Math.min(duration, 10000), 'ms')}
+				{@render slider('fadeOut', Math.min(duration, 10000), 'ms')}
+			</details>
+			<details>
+				<InspectorHeading title={$labels.advanced()} />
+				{@render slider('opacity')}
+				{#if fx.tint && fx.kind !== 'glass' && fx.kind !== 'archive'}
 					<label
-						><input
-							type="checkbox"
-							checked={fx.end === null}
-							onchange={(e) =>
-								set(
-									screenTiming(
-										e.currentTarget.checked
-											? []
-											: [{ startTime: 0, endTime: Math.min(duration, 3000) }]
-									)
-								)}
-						/>{$labels.entire()}</label
+						>{$labels.blend()}<select
+							value={fx.blend}
+							onchange={(e) => set({ blend: +e.currentTarget.value })}
+							>{#each blends as mode, i}<option value={i}>{$labels[mode]()}</option>{/each}</select
+						></label
 					>
-					{#if fx.end !== null}
-						<TimedRangesControl
-							value={screenRanges(fx, duration)}
-							onChange={(ranges) => {
-								if (Array.isArray(ranges)) set(screenTiming(ranges));
-							}}
-						/>
-					{/if}
-					{@render slider('fadeIn', Math.min(duration, 10000), 'ms')}
-					{@render slider('fadeOut', Math.min(duration, 10000), 'ms')}
-				</details>
-				<details>
-					<InspectorHeading title={$labels.advanced()} />
-					{@render slider('opacity')}
-					{#if fx.tint && fx.kind !== 'glass' && fx.kind !== 'archive'}
-						<label
-							>{$labels.blend()}<select
-								value={fx.blend}
-								onchange={(e) => set({ blend: +e.currentTarget.value })}
-								>{#each blends as mode, i}<option value={i}>{$labels[mode]()}</option
-									>{/each}</select
-							></label
-						>
-					{/if}
-					{@render slider('seed', 9999, '')}
-					{#if fx.protect}
-						{@render slider('strength')}
-						{@render slider('margin', 100, 'px')}
-					{/if}
-				</details>
-				<button class="full" onclick={() => set(screenDefaults(fx.kind))}>{$labels.reset()}</button>
-			</fieldset>
-			<button class="full" disabled={ids.every((k) => content.layerFlags[k]?.hidden)} onclick={save}
-				>{$labels.save()}</button
-			>
-		{/if}
-	</aside>
-{/if}
+				{/if}
+				{@render slider('seed', 9999, '')}
+				{#if fx.protect}
+					{@render slider('strength')}
+					{@render slider('margin', 100, 'px')}
+				{/if}
+			</details>
+			<button class="full" onclick={() => set(screenDefaults(fx.kind))}>{$labels.reset()}</button>
+		</fieldset>
+		<button class="full" disabled={ids.every((k) => content.layerFlags[k]?.hidden)} onclick={save}
+			>{$labels.save()}</button
+		>
+	{/if}
+</aside>
 
 <style>
 	button,

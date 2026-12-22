@@ -50,8 +50,10 @@
 			};
 			select('global');
 		}
-		if (display.compact) project.projectEditorState.stylesEditor.compactStyleInspector = true;
-		else inspector.open = true;
+		if (display.compact) {
+			project.projectEditorState.videoPreview.showLayers = false;
+			project.projectEditorState.stylesEditor.compactStyleInspector = true;
+		} else inspector.open = true;
 	}
 </script>
 
@@ -123,7 +125,7 @@
 			</optgroup>
 		{/if}
 	</select>
-	{#if !animations && (mobile || inspector.open === false)}
+	{#if !animations && (mobile ? !project.projectEditorState.stylesEditor.compactStyleInspector : inspector.open === false)}
 		<button
 			type="button"
 			class="composition"

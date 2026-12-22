@@ -1619,10 +1619,25 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 		);
 		expect(menu.textContent?.includes('Unmerge Group')).toBe(edition === fr);
 	}
-	const toggles = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]');
-	toggles[1].click();
-	expect(toggles[2].getAttribute('aria-pressed')).toBe('true');
-	await tick();
+	const pin = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]')[1];
+	const eye = container.querySelector<HTMLButtonElement>(
+		'nav.timeline-toolbar [aria-label="Display"]'
+	)!;
+	/** @param {number} index Option d’affichage. @returns {Promise<void>} */
+	async function toggleDisplay(index: number): Promise<void> {
+		eye.click();
+		await tick();
+		const options = document.querySelectorAll<HTMLInputElement>(
+			'.context-menu input[type=checkbox]'
+		);
+		expect(options).toHaveLength(2);
+		const other = options[1 - index].checked;
+		await userEvent.click(options[index]);
+		expect(options[1 - index].checked).toBe(other);
+		eye.click();
+		await tick();
+	}
+	await toggleDisplay(0);
 	container.querySelectorAll<HTMLButtonElement>('.verse')[1].click();
 	expect(state.timeline.cursorPosition).toBe(1000);
 	await tick();
@@ -1671,10 +1686,10 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(row.offsetHeight).toBeLessThan(originalHeight);
 	await userEvent.dblClick(bottom);
 	expect(row.offsetHeight).toBe(originalHeight);
-	const idle = getComputedStyle(toggles[3]);
+	const idle = getComputedStyle(pin);
 	expect(idle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
 	const color = idle.color;
-	await userEvent.hover(toggles[3]);
+	await userEvent.hover(pin);
 	expect(idle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
 	expect(idle.color).toBe(color);
 	const tracks = container.querySelector<HTMLElement>('[data-selected-lane]')!;
@@ -1697,14 +1712,14 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	handleQuickMergeAtCursor(tracks);
 	await tick();
 	expect(track.linked(0, fr)).toBe(false);
-	await userEvent.click(toggles[1]);
+	await toggleDisplay(0);
 	expect(container.querySelector('.verse')).toBeNull();
-	await userEvent.click(toggles[3]);
+	await userEvent.click(pin);
 	expect(source.classList.contains('pinned')).toBe(true);
 	await userEvent.click(source);
 	expect(track.linked(0, 'arabic')).toBe(false);
 	expect(track.linked(1, fr)).toBe(true);
-	await userEvent.click(toggles[1]);
+	await toggleDisplay(0);
 	c.alignmentMetadata!.words = [
 		{ word: 'الأول', location: '1:3:1', start: 0, end: 0.4 },
 		{ word: 'الثاني', location: '1:3:2', start: 0.4, end: 1 }
@@ -1717,9 +1732,9 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(words).toHaveLength(2);
 	expect(words[1].classList.contains('live')).toBe(true);
 	expect(words[0].offsetHeight).toBe(18);
-	await userEvent.click(toggles[2]);
+	await toggleDisplay(1);
 	expect(container.querySelector('.wbw-word-marker')).toBeNull();
-	await userEvent.click(toggles[2]);
+	await toggleDisplay(1);
 	expect(container.querySelector('.wbw-word-marker')).not.toBeNull();
 	for (const kind of ['translation', 'Subtitle']) {
 		const node = container.querySelector<HTMLElement>(
@@ -2398,6 +2413,26 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	const modes = container.querySelectorAll<HTMLButtonElement>('.style-tools .mode');
 	modes[1].click();
 	await tick();
+	expect(container.querySelector('.settings .inspector-tabs')).toBeNull();
+	expect(modes[1].textContent?.trim()).toBe('Inspector');
+	for (const name of ['Composition', 'Layers', 'Inspector']) {
+		modes[1].click();
+		await tick();
+		const options = Array.from(
+			document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')
+		);
+		expect(options.map((item) => item.textContent?.trim())).toEqual([
+			'Inspector',
+			'Composition',
+			'Layers'
+		]);
+		options.find((item) => item.textContent?.trim() === name)!.click();
+		await tick();
+		expect(modes[1].textContent?.trim()).toBe(name);
+		expect(!!container.querySelector('.settings .layers')).toBe(name === 'Layers');
+		if (name === 'Composition')
+			expect(container.querySelector('[data-category="general"]')).toBeTruthy();
+	}
 	const panels = container.querySelectorAll<HTMLButtonElement>('.style-panel-tabs button');
 	expect(Array.from(panels, (panel) => panel.title)).toEqual(['Text', 'Layout', 'Quran']);
 	for (const i of [1, 2, 0]) {
@@ -2428,6 +2463,20 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	expect(container.querySelector('.library [data-word-inspector]')).toBeTruthy();
 	expect(state.stylesEditor.wordList).toBe(false);
 	modes[2].click();
+	await tick();
+	const timelineNav = container.querySelector<HTMLElement>('nav.timeline-toolbar.mobile')!;
+	expect(getComputedStyle(timelineNav).overflowY).toBe('hidden');
+	expect(timelineNav.scrollHeight).toBe(timelineNav.clientHeight);
+	const eye = timelineNav.querySelector<HTMLButtonElement>('[aria-label="Display"]')!;
+	eye.click();
+	await tick();
+	const options = document.querySelectorAll<HTMLInputElement>('.context-menu input[type=checkbox]');
+	expect(Array.from(options, (option) => option.checked)).toEqual([false, true]);
+	options[0].click();
+	options[1].click();
+	await tick();
+	expect(Array.from(options, (option) => option.checked)).toEqual([true, false]);
+	eye.click();
 	await tick();
 	expect(container.querySelector('[data-word-tools]')).toBeNull();
 	container
@@ -4075,8 +4124,16 @@ it.each([1440, 390])(
 		expect(history.undo()).toBe(true);
 		await tick();
 		expect(project.content.screenEffects[id].end).toBeNull();
-		if (width === 390) root.querySelector<HTMLButtonElement>('.screen-inspector button')!.click();
-		else project.projectEditorState.videoPreview.showLayers = true;
+		if (width === 390) {
+			root.querySelector<HTMLButtonElement>('.style-tools .mode[aria-haspopup="menu"]')!.click();
+			await tick();
+			const options = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
+			expect(Array.from(options, (item) => item.textContent?.trim())).toEqual([
+				'Inspector',
+				'Layers'
+			]);
+			options[1].click();
+		} else root.querySelector<HTMLButtonElement>('.inspector-tabs button:last-child')!.click();
 		await tick();
 		const fxRow = root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] .name');
 		expect(fxRow).toBeTruthy();

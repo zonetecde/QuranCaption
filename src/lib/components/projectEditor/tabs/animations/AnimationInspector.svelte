@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorHeading from '../../InspectorHeading.svelte';
 	import WordAppearance from '../styleEditor/WordAppearance.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { tick } from 'svelte';
@@ -316,7 +317,7 @@
 					{#if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
 					{#if family === 11 && animation}
 						<details open class="border-t border-color">
-							<summary class="py-3 cursor-pointer font-semibold">{$studio.appearance()}</summary>
+							<InspectorHeading title={$studio.appearance()} />
 							<WordAppearance
 								variant={animation.variant}
 								look={animation.appearance}
@@ -334,7 +335,7 @@
 						{#if toggle}
 							{@const disabled = effectDisabled(scope, group)}
 							<details open class="border-t border-color relative">
-								<summary class="py-3 cursor-pointer font-semibold">{$studio.appearance()}</summary>
+								<InspectorHeading title={$studio.appearance()} />
 								<div class="absolute end-0 top-1" data-effect-property={group.toggle}>
 									<StyleControl
 										style={toggle}

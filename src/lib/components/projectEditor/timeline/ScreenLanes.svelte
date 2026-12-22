@@ -2,6 +2,11 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { pixelsToTime, timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 	import { toggleLayer } from '$lib/services/styles/OverlayLayerService';
+	import {
+		MIN_TIMED_OVERLAY_DURATION,
+		screenRanges,
+		screenTiming
+	} from '$lib/services/styles/TimedOverlayRanges';
 	import { editScreen } from '$lib/editor/styles/screenEffects';
 	import { inspectScreen, screenLabels } from '../tabs/animations/animationUi.svelte';
 	import { layerCopy } from '../videoPreview/layers';
@@ -12,27 +17,31 @@
 	const content = $derived(project.content);
 	const duration = $derived(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms);
 	const drag = createTimelineDrag();
-	/** @param {PointerEvent} event Début du geste. @param {string} id Calque. @param {number} edge Bord ou déplacement. @returns {void} */
-	function move(event: PointerEvent, id: string, edge: number): void {
+	/** @param {PointerEvent} event Début du geste. @param {string} id Calque. @param {number} index Plage. @param {number} edge Bord ou déplacement. @returns {void} */
+	function move(event: PointerEvent, id: string, index: number, edge: number): void {
 		event.stopPropagation();
 		if (content.layerFlags[id]?.locked) return;
 		const fx = content.screenEffects[id];
-		const start = fx.start,
-			end = Math.min(duration, fx.end ?? duration);
+		const ranges = screenRanges(fx, duration);
+		const start = ranges[index].startTime;
+		const end = Math.min(duration, ranges[index].endTime);
+		const minimum = Math.min(MIN_TIMED_OVERLAY_DURATION, end - start);
 		drag(event, {
 			label: 'edit screen',
 			keepCursor: true,
 			move: (e) => {
 				const shift = Math.round(pixelsToTime(e.clientX - event.clientX, zoom));
-				if (edge < 0)
-					editScreen(content, id, { start: Math.max(0, Math.min(end - 1, start + shift)), end });
+				const next = { startTime: start, endTime: end };
+				if (edge < 0) next.startTime = Math.max(0, Math.min(end - minimum, start + shift));
 				else if (edge > 0)
-					editScreen(content, id, { end: Math.min(duration, Math.max(start + 1, end + shift)) });
+					next.endTime = Math.min(duration, Math.max(start + minimum, end + shift));
 				else {
+					if (fx.end === null) return;
 					const delta = Math.max(-start, Math.min(duration - end, shift));
-					if (delta || end - start < duration)
-						editScreen(content, id, { start: start + delta, end: end + delta });
+					next.startTime += delta;
+					next.endTime += delta;
 				}
+				editScreen(content, id, screenTiming(ranges.map((r, i) => (i === index ? next : r))));
 			}
 		});
 	}
@@ -42,7 +51,6 @@
 	{@const fx = content.screenEffects[id]}
 	{@const flags = content.layerFlags[id]}
 	{@const name = $screenLabels[fx.kind]()}
-	{@const end = Math.min(duration, fx.end ?? duration)}
 	<div class="screen-lane" class:muted={flags?.hidden}>
 		<div class="head" style:width={header + 'px'}>
 			<button
@@ -69,24 +77,28 @@
 				}}>{flags?.locked ? 'lock' : 'lock_open'}</button
 			>
 		</div>
-		{#if end > fx.start}
-			<button
-				class="bar"
-				title={name}
-				class:chosen={project.projectEditorState.stylesEditor.screenId === id}
-				style:left={timeToPixels(fx.start, zoom, header) + 'px'}
-				style:width={timeToPixels(end - fx.start, zoom) + 'px'}
-				onpointerdown={(e) => move(e, id, Number((e.target as HTMLElement).dataset.edge ?? 0))}
-				onclick={(e) => {
-					e.stopPropagation();
-					inspectScreen(project, id);
-				}}
-			>
-				<span data-edge="-1"></span>{name}
-				{#each fx.keys as key}<i style:left={timeToPixels(key.time, zoom) + 'px'}></i>{/each}
-				<span data-edge="1"></span>
-			</button>
-		{/if}
+		{#each screenRanges(fx, duration) as range, index (index)}
+			{@const end = Math.min(duration, range.endTime)}
+			{#if end > range.startTime}
+				<button
+					class="bar"
+					title={name}
+					class:chosen={project.projectEditorState.stylesEditor.screenId === id}
+					style:left={timeToPixels(range.startTime, zoom, header) + 'px'}
+					style:width={timeToPixels(end - range.startTime, zoom) + 'px'}
+					onpointerdown={(e) =>
+						move(e, id, index, Number((e.target as HTMLElement).dataset.edge ?? 0))}
+					onclick={(e) => {
+						e.stopPropagation();
+						inspectScreen(project, id);
+					}}
+				>
+					<span data-edge="-1"></span>{name}
+					{#each fx.keys as key}<i style:left={timeToPixels(key.time, zoom) + 'px'}></i>{/each}
+					<span data-edge="1"></span>
+				</button>
+			{/if}
+		{/each}
 	</div>
 {/each}
 

@@ -14248,7 +14248,7 @@ type RootTranslation = {
 			 */
 			duplicate: string;
 			/**
-			 * A​t​m​o​s​p​h​e​r​e​s
+			 * A​p​p​l​y​ ​t​h​i​s​ ​p​r​e​s​e​t​?​ ​I​t​ ​w​i​l​l​ ​r​e​p​l​a​c​e​ ​a​l​l​ ​u​n​l​o​c​k​e​d​ ​s​c​r​e​e​n​ ​e​f​f​e​c​t​s​.
 			 */
 			stacks: string;
 			/**
@@ -31906,7 +31906,7 @@ export type TranslationFunctions = {
 			 */
 			duplicate: () => LocalizedString;
 			/**
-			 * Atmospheres
+			 * Apply this preset? It will replace all unlocked screen effects.
 			 */
 			stacks: () => LocalizedString;
 			/**

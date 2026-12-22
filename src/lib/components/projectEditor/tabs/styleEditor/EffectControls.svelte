@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorHeading from '../../InspectorHeading.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { StyleName } from '$lib/classes/styles';
 	import { property, type EffectGroup, type EffectScope } from '$lib/editor/styles/styleEffects';
@@ -49,9 +50,9 @@
 	{#if advanced.length && (!disabled || (focus && advanced.includes(focus)))}<details
 			open={!!focus && advanced.includes(focus)}
 		>
-			<summary>{$LL.style.groupAdvanced()}</summary>{#each advanced as key (key)}{@render control(
-					key
-				)}{/each}
+			<InspectorHeading
+				title={$LL.style.groupAdvanced()}
+			/>{#each advanced as key (key)}{@render control(key)}{/each}
 		</details>{/if}
 </div>
 
@@ -66,14 +67,5 @@
 		outline-offset: 3px;
 		border-radius: 5px;
 		margin: 5px;
-	}
-	summary {
-		padding: 5px 3px;
-		border-radius: 6px;
-		cursor: pointer;
-		font-size: 12px;
-	}
-	summary:hover {
-		background: var(--bg-accent);
 	}
 </style>

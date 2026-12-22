@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorHeading from '../../InspectorHeading.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -13,6 +14,8 @@
 	import { sampleCurve, writeKey } from '$lib/core/keyframes';
 	import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
 	import { moveOverlayLayer, toggleLayer } from '$lib/services/styles/OverlayLayerService';
+	import TimedRangesControl from '../styleEditor/controls/TimedRangesControl.svelte';
+	import { screenRanges, screenTiming } from '$lib/services/styles/TimedOverlayRanges';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import { inputHistory } from '../../inputHistory';
 	import { actionLabel } from '$lib/i18n/shortcutKey';
@@ -33,7 +36,12 @@
 	const duration = $derived(
 		Math.max(1, content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms)
 	);
-	const local = $derived(fx ? Math.max(0, editor.timeline.cursorPosition - fx.start) : 0);
+	const local = $derived.by(() => {
+		if (!fx) return 0;
+		const time = editor.timeline.cursorPosition;
+		const range = screenRanges(fx, duration, true).findLast((r) => r.startTime <= time);
+		return Math.max(0, time - (range?.startTime ?? fx.start));
+	});
 	const keyed = $derived(fx?.keys.some((k) => k.time === local));
 	const blends = ['normal', 'lighten', 'add', 'multiply'] as const;
 	let layers = $state(false);
@@ -182,14 +190,22 @@
 					>
 					<button
 						class="material-icons-outlined"
+						class:trash={display.compact}
 						title={$LL.common.delete()}
 						onclick={() => editScreen(content, id)}>delete_outline</button
 					>
 				</div>
+				<label
+					><input
+						type="checkbox"
+						checked={fx.protect}
+						onchange={(e) => set({ protect: e.currentTarget.checked })}
+					/>{$labels.protect()}</label
+				>
 				{@render slider('intensity')}
 				{@render slider('speed', 300)}
 				<details open>
-					<summary>{$labels.details()}</summary>
+					<InspectorHeading title={$labels.details()} />
 					{#each Object.keys(screenCatalogue[fx.kind].controls) as k}
 						{@render slider(k as ScreenControl)}
 					{/each}
@@ -205,49 +221,34 @@
 					{/if}
 				</details>
 				<details>
-					<summary>{$labels.timing()}</summary>
+					<InspectorHeading title={$labels.timing()} />
 					<label
 						><input
 							type="checkbox"
 							checked={fx.end === null}
-							onchange={(e) => set({ start: 0, end: e.currentTarget.checked ? null : duration })}
+							onchange={(e) =>
+								set(
+									screenTiming(
+										e.currentTarget.checked
+											? []
+											: [{ startTime: 0, endTime: Math.min(duration, 3000) }]
+									)
+								)}
 						/>{$labels.entire()}</label
 					>
 					{#if fx.end !== null}
-						{#each ['start', 'end'] as const as edge}
-							<label
-								>{$labels[edge]()} (s)
-								<input
-									type="number"
-									step=".001"
-									min="0"
-									max={duration / 1000}
-									value={fx[edge]! / 1000}
-									onchange={(e) => {
-										const ms = Math.round(e.currentTarget.valueAsNumber * 1000);
-										const value =
-											edge === 'start'
-												? Math.max(0, Math.min(ms, fx.end! - 1))
-												: Math.max(fx.start + 1, Math.min(duration, ms));
-										if (Number.isFinite(value)) set({ [edge]: value });
-										e.currentTarget.value = String(fx[edge]! / 1000);
-									}}
-								/></label
-							>
-						{/each}
+						<TimedRangesControl
+							value={screenRanges(fx, duration)}
+							onChange={(ranges) => {
+								if (Array.isArray(ranges)) set(screenTiming(ranges));
+							}}
+						/>
 					{/if}
 					{@render slider('fadeIn', Math.min(duration, 10000), 'ms')}
 					{@render slider('fadeOut', Math.min(duration, 10000), 'ms')}
 				</details>
-				<label
-					><input
-						type="checkbox"
-						checked={fx.protect}
-						onchange={(e) => set({ protect: e.currentTarget.checked })}
-					/>{$labels.protect()}</label
-				>
 				<details>
-					<summary>{$labels.advanced()}</summary>
+					<InspectorHeading title={$labels.advanced()} />
 					{@render slider('opacity')}
 					{#if fx.tint && fx.kind !== 'glass' && fx.kind !== 'archive'}
 						<label
@@ -276,7 +277,6 @@
 
 <style>
 	button,
-	summary,
 	select {
 		cursor: pointer;
 	}
@@ -288,6 +288,11 @@
 		font-size: 16px;
 		padding: 4px;
 	}
+	.material-icons-outlined.trash {
+		color: var(--danger-color);
+		font-size: 20px;
+		padding: 8px;
+	}
 	fieldset {
 		min-width: 0;
 	}
@@ -295,7 +300,6 @@
 	fieldset:disabled {
 		opacity: 0.55;
 	}
-	summary,
 	select,
 	.full {
 		padding: 9px 6px;
@@ -303,18 +307,12 @@
 	}
 	details {
 		border-block-start: 1px solid var(--border-color);
-		margin-top: 12px;
 	}
 	select,
-	.full,
-	input[type='number'] {
+	.full {
 		background: var(--bg-primary);
 		border-radius: 6px;
 		border: 1px solid var(--border-color);
-	}
-	input[type='number'] {
-		width: 90px;
-		padding: 6px;
 	}
 	.setting {
 		margin-block: 8px;

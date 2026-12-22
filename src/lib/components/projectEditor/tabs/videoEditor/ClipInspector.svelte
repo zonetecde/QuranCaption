@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorHeading from '../../InspectorHeading.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { pickColor } from '../../colorPicker';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -250,13 +251,10 @@
 	</button>
 {/snippet}
 
-{#snippet section(icon: string, label: string, ids: readonly ClipParameter[])}
-	<summary>
-		<span class="material-icons-outlined arrow">chevron_right</span>
-		<span class="material-icons-outlined">{icon}</span>
-		<span class="grow">{label}</span>
+{#snippet section(label: string, ids: readonly ClipParameter[])}
+	<InspectorHeading title={label}>
 		{@render resetButton($copy.resetSection() + ' · ' + label, () => reset(ids, true))}
-	</summary>
+	</InspectorHeading>
 {/snippet}
 
 {#snippet numberField(
@@ -494,14 +492,11 @@
 				{#if showFades && text instanceof CustomTextClip}
 					<fieldset disabled={layerFlags(project.content, textLayer).locked}>
 						<details open>
-							<summary>
-								<span class="material-icons-outlined arrow">chevron_right</span>
-								<span class="material-icons-outlined">gradient</span>
-								<span class="grow">{$LL.style.groupFade()}</span>
+							<InspectorHeading title={$LL.style.groupFade()}>
 								{@render resetButton($copy.resetSection() + ' · ' + $LL.style.groupFade(), () =>
 									history.track('reset fades', () => resetFades(text.adjustments))
 								)}
-							</summary>
+							</InspectorHeading>
 							{@render fades(text.adjustments, text.duration)}
 						</details>
 					</fieldset>
@@ -543,17 +538,13 @@
 				<fieldset disabled={locked}>
 					{#if audio}
 						<details open>
-							{@render section('equalizer', $copy.mix(), ['volumePercent', 'balance'])}
+							{@render section($copy.mix(), ['volumePercent', 'balance'])}
 							{@render property(target, 'volumePercent', $LL.editor.volumeLabel())}
 							{@render property(target, 'balance', $copy.balance())}
 							{@render fades(p, duration)}
 						</details>
 						<details open>
-							<summary
-								><span class="material-icons-outlined arrow">chevron_right</span><span
-									class="material-icons-outlined">graphic_eq</span
-								>{$copy.effects()}</summary
-							>
+							<InspectorHeading title={$copy.effects()} />
 							<div class="effects">
 								{#each Object.keys(effects) as id (id)}
 									{@const effect = id as keyof typeof effects}
@@ -569,7 +560,7 @@
 						</details>
 					{:else}
 						<details open>
-							{@render section('open_with', $copy.transform(), transform)}
+							{@render section($copy.transform(), transform)}
 							{@render pair(target, position, $copy.position())}
 							{@render pair(target, zoom, style['media-scale']())}
 							{@render property(target, 'rotation', style['media-rotation']())}
@@ -610,16 +601,16 @@
 							{/if}
 						</details>
 						<details open>
-							{@render section('layers', $copy.composition(), ['opacity'])}
+							{@render section($copy.composition(), ['opacity'])}
 							{@render property(target, 'opacity', chroma.opacity())}
 							{@render fades(p, duration)}
 						</details>
 						<details>
-							{@render section('crop', $copy.crop(), crop)}
+							{@render section($copy.crop(), crop)}
 							{#each crop as id (id)}{@render property(target, id, $copy[id]())}{/each}
 						</details>
 						<details open={!!p.chroma}>
-							{@render section('colorize', chroma.key(), key)}
+							{@render section(chroma.key(), key)}
 							<div class="options">
 								<label
 									><input
@@ -646,11 +637,7 @@
 						</details>
 						{#if image}
 							<details open={target.animateImageZoom}>
-								<summary
-									><span class="material-icons-outlined arrow">chevron_right</span><span
-										class="material-icons-outlined">zoom_in</span
-									>{$LL.editor.animateImageZoom()}</summary
-								>
+								<InspectorHeading title={$LL.editor.animateImageZoom()} />
 								<div class="options">
 									<label
 										><input
@@ -726,7 +713,6 @@
 	.inspector :global {
 		header,
 		.identity,
-		summary,
 		.property,
 		.options,
 		.options label,
@@ -736,8 +722,7 @@
 			align-items: center;
 		}
 		header,
-		.identity,
-		summary {
+		.identity {
 			gap: 8px;
 			padding: 5px 10px;
 			min-height: 34px;
@@ -788,35 +773,20 @@
 		fieldset:disabled {
 			opacity: 0.62;
 		}
+		.scroll > details > summary,
+		.scroll > fieldset > details > summary {
+			padding-inline: 10px;
+		}
 		details {
 			border-top: 1px solid var(--border-color);
 		}
 		details[open] {
 			padding-bottom: 7px;
 		}
-		summary {
-			list-style: none;
-			user-select: none;
-			cursor: pointer;
-			font-weight: 600;
-			font-size: 13px;
-			padding-inline: 6px;
-			gap: 6px;
-		}
-		summary::-webkit-details-marker {
-			display: none;
-		}
-		summary:hover,
 		.property:hover {
 			background: color-mix(in srgb, var(--text-secondary) 7%, transparent);
 		}
-		summary .material-icons-outlined {
-			color: var(--text-secondary);
-		}
-		details[open] summary .arrow {
-			transform: rotate(90deg);
-		}
-		button {
+		button:where(:not(.section-title)) {
 			justify-content: center;
 			cursor: pointer;
 			min-width: var(--control);
@@ -824,7 +794,7 @@
 			border-radius: 4px;
 			color: var(--text-secondary);
 		}
-		button:enabled:hover,
+		button:where(:not(.section-title)):enabled:hover,
 		button[aria-pressed='true'] {
 			color: var(--accent-primary);
 			background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
@@ -995,8 +965,7 @@
 		}
 		@media (any-pointer: coarse) {
 			.property,
-			.options,
-			summary {
+			.options {
 				min-height: 44px;
 			}
 			@container (width < 420px) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorHeading from '../../InspectorHeading.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { studioLabels } from './studioLabels';
@@ -68,25 +69,18 @@
 	data-category={category.id}
 >
 	{#if !split}<div class="style-category-heading">
-			<button
-				class="section-title"
-				type="button"
+			<InspectorHeading
+				title={category.id === 'effects'
+					? $studioLabels.filters()
+					: getStyleName(
+							styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
+							$LL
+						) || category.name}
+				expanded={!closed}
 				disabled={!collapsible}
-				aria-expanded={!closed}
+				icon={category.icon}
 				onclick={() => (folded = !closed)}
-			>
-				<span class="material-icons-outlined text-[16px]! text-accent"
-					>{collapsible ? (closed ? 'chevron_right' : 'expand_more') : category.icon}</span
-				>
-				<h4>
-					{category.id === 'effects'
-						? $studioLabels.filters()
-						: getStyleName(
-								styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
-								$LL
-							) || category.name}
-				</h4></button
-			>
+			/>
 
 			{#if headerStyle}
 				<div class="style-category-header-control">
@@ -157,19 +151,16 @@
 							if (event.currentTarget.isConnected) expanded[key] = event.currentTarget.open;
 						}}
 					>
-						<summary
-							><span class="material-icons-outlined text-accent text-[16px]!"
-								>{expanded[key] ? 'expand_more' : 'chevron_right'}</span
-							>{group.label === 'groupBasics'
+						<InspectorHeading
+							title={group.label === 'groupBasics'
 								? quran
 									? $studioLabels.quranTab()
 									: $studioLabels.reading()
 								: group.label
 									? getStyleUiCopy(group.label)
-									: getStyleName(
-											category.id,
-											$LL
-										)}{#if !expanded[key] && !globalState.selectedStyleSubtitles.length}<span
+									: getStyleName(category.id, $LL)}
+						>
+							{#if !expanded[key] && !globalState.selectedStyleSubtitles.length}<span
 									class="ms-auto truncate text-xs text-secondary font-normal"
 									>{group.styles
 										.filter((style) =>
@@ -193,8 +184,9 @@
 													: style.value
 										)
 										.join('\u2003')}</span
-								>{/if}</summary
-						>{#if expanded[key]}{@render controls()}{/if}
+								>{/if}
+						</InspectorHeading>
+						{#if expanded[key]}{@render controls()}{/if}
 					</details>{:else}{@render controls()}{/if}
 			{/each}
 		</div>
@@ -202,34 +194,6 @@
 </div>
 
 <style>
-	summary {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		cursor: pointer;
-		padding: 13px 0;
-		font-size: 13px;
-		font-weight: 600;
-	}
-	summary:hover {
-		color: var(--accent-primary);
-	}
-	.style-category-heading .section-title {
-		display: flex;
-		justify-content: flex-start;
-		background: none;
-		padding: 0;
-		color: var(--text-primary);
-		align-items: center;
-		text-align: start;
-		gap: 4px;
-		flex: 1;
-		min-width: 0;
-	}
-	.section-title:disabled {
-		cursor: default;
-	}
-
 	.style-category-block {
 		border: 1px solid color-mix(in srgb, var(--border-color) 78%, transparent);
 		border-radius: 0.75rem;
@@ -257,12 +221,6 @@
 		margin-bottom: 0.1rem;
 		padding: 0 0.05rem 0.55rem;
 		border-bottom: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
-	}
-	.style-category-heading h4 {
-		min-width: 0;
-		font-size: 0.8rem;
-		font-weight: 700;
-		color: var(--text-primary);
 	}
 	.style-category-header-control {
 		margin-inline-start: auto;

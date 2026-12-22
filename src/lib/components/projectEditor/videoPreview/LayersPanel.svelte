@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { screenRanges } from '$lib/services/styles/TimedOverlayRanges';
 	import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
 	import { screenLabels, inspectScreen } from '../tabs/animations/animationUi.svelte';
 	import { editionLabel } from '$lib/i18n/languageOptions';
@@ -61,11 +62,12 @@
 	const visible = $derived.by(() => {
 		const ids = new Set(selection.presented);
 		const t = project.projectEditorState.timeline.cursorPosition;
+		const duration = content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
 		for (const [id, fx] of Object.entries(content.screenEffects))
 			if (
 				!content.layerFlags[id]?.hidden &&
-				t >= fx.start &&
-				t < (fx.end ?? content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms)
+				t < duration &&
+				screenRanges(fx, duration).some((r) => t >= r.startTime && t < r.endTime)
 			)
 				ids.add(id);
 		return ids;

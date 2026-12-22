@@ -32,7 +32,12 @@ export function browseAnimation(family: number): void {
 }
 
 export const screenLabels = derived(LL, ({ style }) => style.screens);
-export const screenPreview = $state<{ effect?: ScreenEffect; bypass: boolean }>({ bypass: false });
+export const screenPreview = $state<{
+	effect?: ScreenEffect;
+	preset?: ScreenEffect[];
+	held?: ScreenEffect | string;
+	bypass: boolean;
+}>({ bypass: false });
 
 /** @param {Project} project Owning project. @param {string} id Screen layer. @returns {void} Keep the previous text target intact. */
 export function inspectScreen(project: Project, id: string): void {
@@ -46,5 +51,7 @@ export function inspectScreen(project: Project, id: string): void {
 	state.videoPreview.showLayers = false;
 	inspector.open = true;
 	screenPreview.effect = undefined;
+	screenPreview.preset = undefined;
+	screenPreview.held = undefined;
 	screenPreview.bypass = false;
 }

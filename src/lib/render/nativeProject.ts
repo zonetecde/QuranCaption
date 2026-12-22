@@ -6,6 +6,7 @@ import {
 	timelineMsToSeconds,
 	toSeconds
 } from '$lib/core/time';
+import { screenRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { screenCatalogue, type ScreenEffect, type ScreenControl } from '$lib/core/screenEffects';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, TrackType } from '$lib/classes/enums';
@@ -132,14 +133,14 @@ function appearance(
  * @param {Project} project Révision à afficher.
  * @param {number} fps Cadence demandée pour la scène.
  * @param {PreviewTransition} [preview] Temporary transition used for hover preview.
- * @param {ScreenEffect} [audition] Aperçu éphémère au-dessus de la composition.
+ * @param {ScreenEffect|ScreenEffect[]|string} [audition] Effet, preset ou identifiant du calque à animer sur place.
  * @returns {object} Clips ordonnés et durées en secondes.
  */
 export function nativeMedia(
 	project: Project,
 	fps = 30,
 	preview?: PreviewTransition,
-	audition?: ScreenEffect
+	audition?: ScreenEffect | ScreenEffect[] | string
 ) {
 	const content = project.content;
 	const rate = frameRate(fps);
@@ -279,36 +280,49 @@ export function nativeMedia(
 				};
 			});
 		});
+	let previewZ = order.length;
+	let stack: (string | ScreenEffect)[] = order;
+	if (Array.isArray(audition)) {
+		stack = [
+			...order.filter((id) => content.screenEffects[id] && content.layerFlags[id]?.locked),
+			...audition
+		];
+	} else if (audition && typeof audition !== 'string') stack = [...order, audition];
 	return {
-		screen: (audition ? [...order, 'audition'] : order).flatMap((id) => {
-			const fx = id === 'audition' ? audition : content.screenEffects[id];
-			if (!fx || content.layerFlags[id]?.hidden) return [];
+		screen: stack.flatMap((entry) => {
+			const preview = typeof entry !== 'string';
+			const fx = preview ? entry : content.screenEffects[entry];
+			if (!fx || (!preview && entry !== audition && content.layerFlags[entry]?.hidden)) return [];
 			const def = screenCatalogue[fx.kind];
 			const knobs = Array<number>(8).fill(0);
 			Object.keys(def.controls).forEach(
 				(key, i) => (knobs[i] = fx.controls[key as ScreenControl]! / 100)
 			);
-			return [
-				{
-					z: id === 'audition' ? order.length : getOverlayLayerZIndex(id, order),
-					code: def.code,
-					start: fx.start,
-					end: Math.min(duration * 1000, fx.end ?? Infinity),
-					...clipFades(fx),
-					speed: fx.speed / 100,
-					seed: fx.seed,
-					opacity: fx.opacity / 100,
-					intensity: fx.keys.length
-						? fx.keys.map(({ time, value }) => ({ time, value: value / 100 }))
-						: fx.intensity / 100,
-					tint: [1, 3, 5].map((i) => parseInt((fx.tint || '#ffffff').slice(i, i + 2), 16) / 255),
-					protection: fx.protect ? fx.strength / 100 : 0,
-					margin: fx.margin,
-					blend: fx.blend,
-					knobs,
-					preview: id === 'audition'
-				}
-			];
+			const auditioning = preview || entry === audition;
+			const limit = duration * 1000;
+			const ranges = auditioning
+				? [{ startTime: 0, endTime: limit }]
+				: screenRanges(fx, limit, true).filter((range) => range.startTime < limit);
+			const z = preview ? previewZ++ : getOverlayLayerZIndex(entry, order);
+			return ranges.map(({ startTime, endTime }) => ({
+				z,
+				code: def.code,
+				start: startTime,
+				end: Math.min(limit, endTime),
+				...clipFades(fx, Math.min(limit, endTime) - startTime),
+				speed: fx.speed / 100,
+				seed: fx.seed,
+				opacity: fx.opacity / 100,
+				intensity: fx.keys.length
+					? fx.keys.map(({ time, value }) => ({ time, value: value / 100 }))
+					: fx.intensity / 100,
+				tint: [1, 3, 5].map((i) => parseInt((fx.tint || '#ffffff').slice(i, i + 2), 16) / 255),
+				protection: fx.protect ? fx.strength / 100 : 0,
+				margin: fx.margin,
+				blend: fx.blend,
+				knobs,
+				preview: auditioning
+			}));
 		}),
 		...rate,
 		duration,

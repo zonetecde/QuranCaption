@@ -1,7 +1,7 @@
-export type TimedOverlayRange = {
-	startTime: number;
-	endTime: number;
-};
+import type { ScreenEffect } from '$lib/core/screenEffects';
+import type { TimedOverlayRange } from '$lib/core/time';
+
+export type { TimedOverlayRange };
 
 export const MIN_TIMED_OVERLAY_DURATION = 100;
 
@@ -76,4 +76,33 @@ export function appendTimedOverlayRange(ranges: TimedOverlayRange[]): TimedOverl
 	const normalizedRanges = normalizeTimedOverlayRanges(ranges);
 	const startTime = (normalizedRanges.at(-1)?.endTime ?? 0) + 1000;
 	return [...normalizedRanges, { startTime, endTime: startTime + 3000 }];
+}
+
+/** @param {ScreenEffect} fx Effet ouvert. @param {number} duration Durée du projet en ms.
+ * @param {boolean} [merge] Réunir les chevauchements pour la lecture.
+ * @returns {TimedOverlayRange[]} Apparitions dans l’ordre du montage. */
+export function screenRanges(
+	fx: ScreenEffect,
+	duration: number,
+	merge = false
+): TimedOverlayRange[] {
+	const first = { startTime: fx.start, endTime: fx.end ?? duration };
+	if (!fx.additionalRanges?.length || fx.end === null) return [first];
+	const ranges = normalizeTimedOverlayRanges([first, ...fx.additionalRanges]);
+	if (!merge) return ranges;
+	const result: TimedOverlayRange[] = [];
+	for (const range of ranges) {
+		const last = result.at(-1);
+		if (last && range.startTime < last.endTime)
+			last.endTime = Math.max(last.endTime, range.endTime);
+		else result.push(range);
+	}
+	return result;
+}
+
+/** @param {unknown} ranges Apparitions modifiées dans le panneau ou la timeline.
+ * @returns {Partial<ScreenEffect>} Plage principale et apparitions suivantes, ou projet entier. */
+export function screenTiming(ranges: unknown): Partial<ScreenEffect> {
+	const [first, ...additionalRanges] = normalizeTimedOverlayRanges(ranges);
+	return { start: first?.startTime ?? 0, end: first?.endTime ?? null, additionalRanges };
 }

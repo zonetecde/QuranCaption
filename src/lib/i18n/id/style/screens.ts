@@ -95,7 +95,7 @@ export default {
 		advanced: 'Lanjutan',
 		empty: 'Pilih efek untuk menambahkannya di atas lapisan lain.',
 		duplicate: 'Duplikat',
-		stacks: 'Paduan suasana',
+		stacks: 'Terapkan prasetel ini? Semua efek layar yang tidak dikunci akan diganti.',
 		save: 'Simpan kombinasi',
 		active: 'Efek aktif',
 		key: 'Bingkai kunci intensitas',

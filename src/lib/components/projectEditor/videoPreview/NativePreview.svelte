@@ -203,9 +203,9 @@
 			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
 			transitionHover,
-			screenPreview.effect
+			screenPreview.held ?? screenPreview.preset ?? screenPreview.effect
 		);
-		if (screenPreview.bypass) media.screen = [];
+		if (screenPreview.bypass && !screenPreview.held) media.screen = [];
 		// Les deux minutes de montage supplémentaires ne font pas partie de la source exportable.
 		if (globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Export)
 			media.playbackDuration = media.duration;

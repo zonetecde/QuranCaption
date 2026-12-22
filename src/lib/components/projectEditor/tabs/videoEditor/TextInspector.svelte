@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorHeading from '../../InspectorHeading.svelte';
 	import { customTextClip, resetTextOverride } from '$lib/editor/styles/textTrackStyles';
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import TextScope from './TextScope.svelte';
@@ -449,14 +450,9 @@
 	{#each sections as section (section.icon)}
 		{#if section.visible.length}
 			<details open ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}>
-				<summary>
-					<span class={'material-icons-outlined arrow' + (embedded ? ' text-[16px]!' : '')}
-						>chevron_right</span
-					>
-					{#if !embedded}<span class="material-icons-outlined">{section.icon}</span>{/if}
-					<span class="grow">{section.label}</span>
+				<InspectorHeading title={section.label}>
 					{@render resetButton($copy.resetSection() + ' · ' + section.label, section.ids)}
-				</summary>
+				</InspectorHeading>
 				{#if !embedded || expanded[section.icon] || globalState.getStylesState.searchQuery}{#each section.visible as id (id)}
 						{@const style = textStyle(project, layer, id)}
 						{#if style && (fit || (id !== 'max-height' && id !== 'vertical-text-alignment'))}

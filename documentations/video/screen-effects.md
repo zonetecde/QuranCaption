@@ -2,10 +2,18 @@
 
 ## Utilisation
 
-Dans **Animations → Effets → Écran**, survoler une vignette pour la voir dans le lecteur ou toucher
-une vignette en mode compact puis confirmer. L’œil de la bibliothèque contrôle la prévisualisation
-au survol. Cliquer sur un effet déjà présent le sélectionne. Pour en créer une seconde instance,
-utiliser **Dupliquer** dans l’inspecteur. Les favoris et les ambiances personnelles sont locaux.
+Dans **Animations → Effets → Écran**, survoler une vignette pour voir l’effet dans le lecteur. L’œil
+de la bibliothèque contrôle la prévisualisation au survol. Sur téléphone, maintenir le doigt sur une
+vignette pour essayer l’effet jusqu’au relâchement, sans le sélectionner.
+
+Un appui simple ajoute l’effet et ouvre ses réglages. Pour y revenir, toucher la vignette active. La
+coche retire le calque. Ses réglages sont conservés jusqu’à la fermeture du projet et repris au
+prochain clic sur la vignette. Pour créer une seconde instance, utiliser **Dupliquer** dans
+l’inspecteur. Les favoris et les presets personnels restent locaux.
+
+Dans **Presets**, survoler une vignette ou maintenir le doigt dessus pour essayer la combinaison.
+Après confirmation, elle remplace les effets d’écran non verrouillés, même masqués. Les autres
+calques restent en place. Une seule annulation rétablit les effets précédents.
 
 L’ajout crée un calque au premier plan. La liste **Calques** affiche le premier plan en haut. Une
 vitre placée entre deux pistes réfracte la piste inférieure. Une image, un logo ou un texte
@@ -13,15 +21,18 @@ au-dessus reste intact. Le bouton de comparaison écarte provisoirement les effe
 lecteur. Les commandes de visibilité et de verrouillage agissent sur les calques du projet.
 
 L’effet couvre par défaut toute la durée du montage et n’en prolonge jamais la fin. Pour le limiter,
-désactiver **Tout le projet**, puis saisir les bornes en secondes ou déplacer les bords sur la
-timeline. Déplacer la barre pour décaler la plage. Le losange ajoute ou retire une image clé
-d’intensité au temps local. Les fondus sont en millisecondes.
+désactiver **Tout le projet**, puis ajouter les périodes souhaitées. Saisir les bornes ou reprendre
+la position du curseur. Chaque période se déplace et se redimensionne sur la même piste. Les fondus
+et les images clés d’intensité se répètent à chaque apparition. Les périodes qui se chevauchent
+forment une seule apparition à la lecture et à l’export.
 
-La protection est active à 100 % avec une marge de 55 px dans le repère du projet. Elle suit les
-primitives animées des sous-titres déjà composés. Elle couvre l’arabe, les traductions et les
-sous-titres de discours, y compris les citations rendues dans ces lignes. Elle ne s’étend pas aux
-logos ou aux textes décoratifs. Pour privilégier la netteté d’un élément décoratif, placer cet
-élément au-dessus de l’effet.
+**Protéger les sous-titres** est le premier réglage de l’inspecteur, désactivé par défaut pour
+chaque nouvel effet. Une fois la protection activée, sa force est de 100 % et sa marge de 55 px dans
+le repère du projet. Ces deux valeurs se règlent dans les options avancées. Elle suit les primitives
+animées des sous-titres déjà composés. Elle couvre l’arabe, les traductions et les sous-titres de
+discours, y compris les citations rendues dans ces lignes. Elle ne s’étend pas aux logos ou aux
+textes décoratifs. Pour privilégier la netteté d’un élément décoratif, placer cet élément au-dessus
+de l’effet.
 
 ## Catalogue et réglages
 

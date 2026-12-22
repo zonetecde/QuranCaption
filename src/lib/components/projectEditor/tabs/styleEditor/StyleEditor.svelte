@@ -810,10 +810,6 @@
 	.style-editor:not(.compact) :global(.inspector .embedded .property:has(.alignment) .caption) {
 		width: 40%;
 	}
-	.style-editor:not(.compact) :global(.inspector summary) {
-		min-height: 46px;
-		font-size: 14px;
-	}
 	.style-editor:not(.compact) :global(.inspector .style-control-groups > details:first-child) {
 		border-top: 0;
 	}

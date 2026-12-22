@@ -95,7 +95,7 @@ export default {
 		advanced: 'Avancé',
 		empty: 'Choisis un effet pour l’ajouter au-dessus des autres calques.',
 		duplicate: 'Dupliquer',
-		stacks: 'Ambiances',
+		stacks: 'Appliquer ce preset ? Il remplacera tous les effets d’écran non verrouillés.',
 		save: 'Enregistrer la combinaison',
 		active: 'Effets actifs',
 		key: 'Image clé d’intensité',

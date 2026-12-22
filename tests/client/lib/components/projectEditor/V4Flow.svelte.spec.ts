@@ -288,7 +288,12 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		timing[family ? 2 : 0].click();
 		await tick();
 		const cards = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
-		cards[0].click();
+		const current = Array.from(cards).find((card) => card.ariaPressed === 'true')!;
+		expect(current.ariaPressed).toBe('true');
+		current.click();
+		await tick();
+		expect(current.ariaPressed).toBe('true');
+		current.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
 		await tick();
 		expect(getAnimation(scope, family)).toEqual({ variant: 0, duration: 0 });
 		expect(cards[0].querySelector('.strip')?.textContent).toBe('block');
@@ -478,6 +483,17 @@ it('navigates between matching style and animation categories in both directions
 			expect(container.querySelector(selector)?.getAttribute('aria-pressed')).toBe('true');
 		}
 	}
+	container.querySelector<HTMLButtonElement>('.library [data-family="background"]')!.click();
+	await tick();
+	const card = container.querySelector<HTMLButtonElement>('.library .relative button.card')!;
+	card.click();
+	await tick();
+	card.click();
+	await tick();
+	expect(card.ariaPressed).toBe('true');
+	card.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+	await tick();
+	expect(card.ariaPressed).toBe('false');
 });
 
 it('restores independent library and subtitle tabs per project after navigation and reopening', async () => {
@@ -634,6 +650,9 @@ it('stacks word animations, toggles individual cards and clears only the current
 		expect(cards[i].ariaPressed).toBe('true');
 		cards[i].click();
 		await tick();
+		expect(cards[i].ariaPressed).toBe('true');
+		cards[i].parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+		await tick();
 		expect(cards[0].ariaPressed).toBe('true');
 	}
 	for (const i of [2, 5, 8]) {
@@ -665,7 +684,7 @@ it('stacks word animations, toggles individual cards and clears only the current
 	input.value = '150';
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 	await tick();
-	cards[8].click();
+	cards[8].parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
 	await tick();
 	expect(cards[8].ariaPressed).toBe('false');
 	expect(getAnimation(scope, 11)).toMatchObject({
@@ -679,7 +698,7 @@ it('stacks word animations, toggles individual cards and clears only the current
 	getProjectSession(project).history.undo();
 	await tick();
 	expect(cards[5].ariaPressed).toBe('true');
-	cards[2].click();
+	cards[2].parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
 	await tick();
 	expect(getAnimation(scope, 11)).toMatchObject({ variant: 4, intensity: 1.5 });
 });
@@ -710,6 +729,9 @@ it('adds a loop only where missing and toggles it across mixed clips in one undo
 	expect(scope.styles!.hasOverrideForAny(one.clips, 'animation-2')).toBe(false);
 	expect(getAnimation(two, 2)).toEqual({ variant: 3, additional: [{ variant: 1, repeat: 2 }] });
 	card.click();
+	await tick();
+	expect(getAnimation(one, 2)).toEqual({ variant: 1, repeat: 4 });
+	container.querySelector<HTMLButtonElement>('.deselect')!.click();
 	await tick();
 	expect(getAnimation(one, 2)).toBeUndefined();
 	expect(getAnimation(two, 2)).toEqual({ variant: 3 });
@@ -938,8 +960,16 @@ it('opens Hifz under Composition in Style and hides Composition in Animations', 
 	const dock = container.querySelector('.dock')!;
 	const tabs = dock.querySelectorAll<HTMLButtonElement>('nav button');
 	expect(tabs[1].textContent?.trim()).toBe('Composition');
+	const typography = dock.querySelector<HTMLElement>('[data-category="text"] summary')!;
+	const { fontSize, fontWeight, color, minHeight, gap } = getComputedStyle(typography);
+	const accent = getComputedStyle(typography.querySelector('.material-icons-outlined')!).color;
 	tabs[1].click();
 	await tick();
+	const general = dock.querySelector<HTMLButtonElement>(
+		'[data-category="general"] .section-title'
+	)!;
+	expect(getComputedStyle(general)).toMatchObject({ fontSize, fontWeight, color, minHeight, gap });
+	expect(getComputedStyle(general.querySelector('.material-icons-outlined')!).color).toBe(accent);
 	const panels = dock.querySelectorAll<HTMLButtonElement>('.style-panel-tab');
 	expect(panels).toHaveLength(3);
 	expect(panels[2].textContent).toContain('Misc');
@@ -3971,14 +4001,11 @@ it.each([1440, 390])(
 		for (const kind of kinds) {
 			root.querySelector<HTMLButtonElement>('[data-screen="' + kind + '"]')!.click();
 			await tick();
-			if (width === 390) {
-				expect(screenPreview.effect?.kind).toBe(kind);
-				expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
-				root.querySelector<HTMLButtonElement>('.library button.bg-accent')!.click();
-				await tick();
-			}
 			const effect = project.content.screenEffects[globalState.overlayOrder.at(-1)!];
 			expect(effect.kind).toBe(kind);
+			const first = root.querySelector<HTMLInputElement>('.screen-inspector fieldset input')!;
+			expect(first.type).toBe('checkbox');
+			expect(first.checked).toBe(false);
 			expect(
 				root.querySelectorAll('.screen-inspector details:first-of-type .setting')
 			).toHaveLength(Object.keys(effect.controls).length);
@@ -4000,20 +4027,54 @@ it.each([1440, 390])(
 			);
 			await tick();
 			expect(screenPreview.effect).toBeUndefined();
+		} else {
+			const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 5 };
+			button.dispatchEvent(new PointerEvent('pointerdown', touch));
+			await expect.poll(() => screenPreview.held).toMatchObject({ kind: 'glass' });
+			expect(button.ariaPressed).toBe('false');
+			expect(getComputedStyle(button.querySelector('img')!).pointerEvents).toBe('none');
+			button.dispatchEvent(new PointerEvent('pointerup', touch));
+			button.dispatchEvent(new PointerEvent('click', { ...touch, detail: 1 }));
+			expect(screenPreview.held).toBeUndefined();
+			expect(screenPreview.effect).toBeUndefined();
+			expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
 		}
 		button.click();
 		await tick();
 		if (width === 390) {
-			expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
-			root.querySelector<HTMLButtonElement>('.library button.bg-accent')!.click();
+			expect(root.querySelector('.screen-inspector .trash')).toBeTruthy();
+			root.querySelector<HTMLButtonElement>('.style-tools button')!.click();
 			await tick();
+			root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!.click();
+			await tick();
+			expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
 		}
+		expect(!!root.querySelector('.screen-inspector .trash')).toBe(width === 390);
 		const id = globalState.overlayOrder.at(-1)!;
 		expect(project.content.screenEffects[id].kind).toBe('glass');
-		expect(root.querySelector('.screen-inspector')).toBeTruthy();
+		root.querySelector<HTMLInputElement>('.screen-inspector fieldset input')!.click();
+		await tick();
+		expect(project.content.screenEffects[id].protect).toBe(true);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		await tick();
+		expect(project.content.screenEffects[id].protect).toBe(false);
 		expect(root.querySelector('.screen-lane')).toBeTruthy();
 
 		const history = getProjectSession(project).history;
+		const timing = root.querySelector<HTMLDetailsElement>(
+			'.screen-inspector details:nth-of-type(2)'
+		)!;
+		timing.open = true;
+		timing.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+		await tick();
+		timing.querySelector<HTMLButtonElement>('.btn-accent')!.click();
+		await tick();
+		expect(timing.querySelectorAll('input[type=time]')).toHaveLength(4);
+		expect(root.querySelectorAll('.screen-lane .bar')).toHaveLength(2);
+		expect(history.undo()).toBe(true);
+		expect(history.undo()).toBe(true);
+		await tick();
+		expect(project.content.screenEffects[id].end).toBeNull();
 		if (width === 390) root.querySelector<HTMLButtonElement>('.screen-inspector button')!.click();
 		else project.projectEditorState.videoPreview.showLayers = true;
 		await tick();
@@ -4035,5 +4096,34 @@ it.each([1440, 390])(
 		await tick();
 		expect(globalState.overlayOrder.at(-1)).toBe(id);
 		expect(project.content.screenEffects[id].kind).toBe('glass');
+		if (width === 1440) {
+			const preset = root.querySelector<HTMLButtonElement>('.screens button:has(.cover)')!;
+			preset.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+			expect(screenPreview.preset?.map((fx) => fx.kind)).toEqual(['fog', 'rain']);
+			expect(Object.keys(project.content.screenEffects)).toEqual([id]);
+			preset.dispatchEvent(new PointerEvent('pointerleave'));
+			expect(screenPreview.preset).toBeUndefined();
+			const confirm = vi.spyOn(ModalManager, 'confirmModal');
+			confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+			preset.click();
+			await tick();
+			expect(Object.keys(project.content.screenEffects)).toEqual([id]);
+			preset.click();
+			await tick();
+			expect(confirm).toHaveBeenCalledTimes(2);
+			confirm.mockRestore();
+			expect(Object.values(project.content.screenEffects).map((fx) => fx.kind)).toEqual([
+				'fog',
+				'rain'
+			]);
+			history.undo();
+			await tick();
+			button.click();
+			await tick();
+			expect(project.content.screenEffects[id].kind).toBe('glass');
+			button.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+			await tick();
+			expect(project.content.screenEffects[id]).toBeUndefined();
+		}
 	}
 );

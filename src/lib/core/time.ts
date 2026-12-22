@@ -179,3 +179,8 @@ export function firstFrameAtOrAfter(time: TimelineTime, rate: FrameRate): number
 	const index = Number((time < 0 ? scaled - scale + 1n : scaled) / scale);
 	return frameTime(index, rate) < time ? index + 1 : index;
 }
+
+export type TimedOverlayRange = {
+	startTime: number;
+	endTime: number;
+};

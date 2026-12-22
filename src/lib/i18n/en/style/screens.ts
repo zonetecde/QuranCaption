@@ -95,7 +95,7 @@ export default {
 		advanced: 'Advanced',
 		empty: 'Choose a screen effect to add it above the other layers.',
 		duplicate: 'Duplicate',
-		stacks: 'Atmospheres',
+		stacks: 'Apply this preset? It will replace all unlocked screen effects.',
 		save: 'Save combination',
 		active: 'Active effects',
 		key: 'Intensity keyframe',

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
 	import FavoriteButton from '$lib/components/shared/FavoriteButton.svelte';
 	import { animationList, animationStack } from '$lib/classes/styles/definitions/animations';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -117,22 +118,23 @@
 		}
 		patch = effectPreview.value;
 	}
-	/** @returns {void} Apply a single preset or show a composition's complete patch first. */
-	function select(): void {
+	/** @param {boolean} deselect Remove only from the check button. @returns {void} */
+	function select(deselect = false): void {
 		clear();
 		if (onselect) return onselect();
 		if (remove) {
 			if (!current) applyAnimation(scope, family);
 			return;
 		}
-		const deselect = family >= 2 && current && typeof variant === 'number';
 		const owners = targets;
 		const present = matches;
 		const next = candidates;
 		getProjectSession(scope.project).history.track('apply text animation', () => {
 			for (const [i, owner] of owners.entries()) {
-				if (deselect) updateAnimation(owner, family, undefined, variant);
-				else if (family < 2 || !present[i]) applyAnimation(owner, family, next[i]);
+				if (deselect && typeof variant === 'number') {
+					if (family < 2) applyAnimation(owner, family, defaultAnimation(family, 'cut'));
+					else updateAnimation(owner, family, undefined, variant);
+				} else if (!present[i]) applyAnimation(owner, family, next[i]);
 			}
 		});
 		if (!quick) {
@@ -157,7 +159,7 @@
 		{title}
 		aria-label={revealStyles || variant === 'cut' ? title : undefined}
 		aria-pressed={current}
-		onclick={select}
+		onclick={() => select()}
 		onpointerenter={audition}
 		onpointerdown={(event) => holdPreview(event, preview)}
 		onpointerleave={clear}
@@ -190,6 +192,9 @@
 		<div class="caption">
 			<span>{title}</span>&nbsp;<StyleInfo description={$wordLabels.manual()} />
 		</div>
+	{/if}
+	{#if current && !combo && variant !== 'cut'}
+		<DeselectButton name={title} onclick={() => select(true)} />
 	{/if}
 	{#if !quick}<FavoriteButton
 			floating

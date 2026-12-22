@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorHeading from '../../InspectorHeading.svelte';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
@@ -120,7 +121,7 @@
 {/snippet}
 <div class="controls">
 	<details open>
-		<summary>{$labels.timing()}</summary>
+		<InspectorHeading title={$labels.timing()} />
 		<div class="field" data-field="sync">
 			{@render caption('sync', $labels.sync(), $labels.syncHelp())}
 			{#if timedOnly}<span class="text-secondary">{$labels.word()}</span>{:else}
@@ -192,7 +193,7 @@
 	</details>
 	{#if fields.intensity || (!quick && (fields.direction || fields.origin || fields.unit || fields.easing))}
 		<details open>
-			<summary>{$labels.motion()}</summary>
+			<InspectorHeading title={$labels.motion()} />
 			{#if fields.intensity}{@render number('intensity', a.intensity ?? 1, 0, 500, 200)}{/if}
 			{#if !quick}
 				{#if fields.direction}
@@ -407,18 +408,6 @@
 	}
 	details {
 		border-top: 1px solid var(--border-color);
-		padding: 4px 0;
-	}
-	summary {
-		color: var(--text-primary);
-		font-size: 13px;
-		line-height: 18px;
-		font-weight: 600;
-		cursor: pointer;
-		padding: 8px 0;
-	}
-	summary::marker {
-		color: var(--text-secondary);
 	}
 	.field {
 		display: grid;

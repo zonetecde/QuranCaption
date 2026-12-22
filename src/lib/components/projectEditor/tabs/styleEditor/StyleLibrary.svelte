@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DeselectButton from '$lib/components/shared/DeselectButton.svelte';
 	import { tick } from 'svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { display } from '$lib/runes/display.svelte';
@@ -118,6 +119,12 @@
 	function clear(): void {
 		clearTimeout(timer);
 		effectPreview.value = undefined;
+	}
+
+	/** @returns {void} Disable the current style without replacing its values. */
+	function disableEffect(): void {
+		clear();
+		toggleControl?.applyValue(false);
 	}
 
 	$effect(() => {
@@ -261,10 +268,7 @@
 										holdPreview(event, () =>
 											previewEffect(scope, group, { [group.toggle]: false })
 										)}
-									onclick={() => {
-										clear();
-										if (!chosen.disabled) toggleControl?.applyValue(false);
-									}}
+									onclick={() => !chosen.disabled && disableEffect()}
 								>
 									<span class="sample material-icons-outlined" aria-hidden="true">block</span>
 									<span class="block truncate px-1 py-1">{$LL.common.none()}</span>
@@ -289,7 +293,7 @@
 											onpointercancel={clear}
 											onclick={() => {
 												clear();
-												if (selected) return toggleControl?.applyValue(false);
+												if (selected) return;
 												applyEffect(
 													scope,
 													group,
@@ -306,6 +310,9 @@
 												src={thumbnailSource(layer, '/styles/effects/' + item.id, saved?.thumbnail)}
 											/><span class="block truncate px-1 py-1">{item.name}</span>
 										</button>
+										{#if selected && toggle}
+											<DeselectButton name={item.name} onclick={disableEffect} />
+										{/if}
 										{#if saved}
 											<div class="manage">
 												<button
@@ -343,38 +350,42 @@
 											</div>
 										{/if}
 									</div>{/each}
-								<button
-									type="button"
-									class="card custom"
-									aria-pressed={customSelected}
-									onpointerdown={(event) =>
-										holdPreview(event, () =>
-											previewCustom(scope, group, chosen.canRecall && !!active)
-										)}
-									onclick={() => {
-										clear();
-										if (customSelected) return toggleControl?.applyValue(false);
-										if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
-										else {
-											if (chosen.disabled) toggleControl?.applyValue(true);
-											if (!display.compact)
-												list
-													?.querySelector<HTMLElement>(
-														'.style-control-list input,.style-control-list select'
-													)
-													?.focus();
-										}
-										if (display.compact)
-											void tick().then(() =>
-												list
-													?.querySelector('.style-control-list')
-													?.scrollIntoView({ block: 'start' })
-											);
-									}}
-									><span class="sample material-icons-outlined">tune</span><span
-										class="block truncate px-1 py-1">{$LL.common.custom()}</span
-									></button
-								>
+								<div class="relative">
+									<button
+										type="button"
+										class="card custom"
+										aria-pressed={customSelected}
+										onpointerdown={(event) =>
+											holdPreview(event, () =>
+												previewCustom(scope, group, chosen.canRecall && !!active)
+											)}
+										onclick={() => {
+											clear();
+											if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
+											else {
+												if (chosen.disabled) toggleControl?.applyValue(true);
+												if (!display.compact)
+													list
+														?.querySelector<HTMLElement>(
+															'.style-control-list input,.style-control-list select'
+														)
+														?.focus();
+											}
+											if (display.compact)
+												void tick().then(() =>
+													list
+														?.querySelector('.style-control-list')
+														?.scrollIntoView({ block: 'start' })
+												);
+										}}
+										><span class="sample material-icons-outlined">tune</span><span
+											class="block truncate px-1 py-1">{$LL.common.custom()}</span
+										></button
+									>
+									{#if customSelected && toggle}
+										<DeselectButton name={$LL.common.custom()} onclick={disableEffect} />
+									{/if}
+								</div>
 							</div>
 							{#if display.compact}<p class="text-center text-xs text-secondary py-2">
 									{$copy.holdPreview()}
@@ -442,7 +453,7 @@
 	.card {
 		position: relative;
 	}
-	.card[aria-pressed='true']:after {
+	.card.none[aria-pressed='true']:after {
 		content: '\2713';
 		position: absolute;
 		inset-block-start: 3px;
@@ -576,7 +587,7 @@
 			min-height: 22px;
 			padding-block: 2px;
 		}
-		.card[aria-pressed='true']:after {
+		.card.none[aria-pressed='true']:after {
 			width: 13px;
 			line-height: 13px;
 			font-size: 10px;

@@ -1,3 +1,4 @@
+import type { TimedOverlayRange } from './time';
 import type { Keyframe } from './keyframes';
 
 // Codes GPU stables. L'ordre des contrôles correspond aux vecteurs a puis b du shader.
@@ -187,6 +188,7 @@ export type ScreenEffect = {
 	margin: number;
 	start: number;
 	end: number | null;
+	additionalRanges?: TimedOverlayRange[];
 	fadeIn: number;
 	fadeOut: number;
 	keys: Keyframe<number>[];
@@ -205,11 +207,12 @@ export function screenDefaults(kind: ScreenKind): ScreenEffect {
 		seed: 123,
 		tint,
 		blend: 1,
-		protect: true,
+		protect: false,
 		strength: 100,
 		margin: 55,
 		start: 0,
 		end: null,
+		additionalRanges: [],
 		fadeIn: 0,
 		fadeOut: 0,
 		keys: [],
@@ -243,6 +246,16 @@ export function validScreen(fx: ScreenEffect): boolean {
 		typeof fx.protect === 'boolean' &&
 		(def.tint ? /^#[0-9a-f]{6}$/i.test(fx.tint) : fx.tint === '') &&
 		(fx.end === null || (Number.isFinite(fx.end) && fx.end > fx.start)) &&
+		(fx.additionalRanges === undefined ||
+			(Array.isArray(fx.additionalRanges) &&
+				fx.additionalRanges.every(
+					(r) =>
+						r &&
+						Number.isFinite(r.startTime) &&
+						r.startTime >= 0 &&
+						Number.isFinite(r.endTime) &&
+						r.endTime > r.startTime
+				))) &&
 		fx.keys.every(
 			(key, i) =>
 				key &&

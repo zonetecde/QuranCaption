@@ -123,8 +123,9 @@ exige des repères réels et une correspondance des mots pour la traduction. Voi
 Les boucles et effets acceptent plusieurs variantes distinctes par famille. La première définition
 porte la liste `additional` des suivantes dans leur ordre d’application. Par exemple,
 `{"variant":1,"sync":"word","additional":[{"variant":4,"sync":"word"}]}` associe la lecture
-cumulative et le soulèvement du mot. Chaque variante garde ses propres réglages. Un second clic la
-retire et « No animation » vide la famille. L’entrée et la sortie restent exclusives.
+cumulative et le soulèvement du mot. Chaque variante garde ses propres réglages. La coche de la
+vignette retire uniquement cette variante et « No animation » vide la famille. L’entrée et la sortie
+restent exclusives.
 
 Le document omet les emplacements globaux vides. Une surcharge locale vide masque l’animation
 globale. `inheritAnimation` enlève la surcharge d’une seule famille. La désactivation conserve les

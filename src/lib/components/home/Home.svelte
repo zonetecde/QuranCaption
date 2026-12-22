@@ -413,7 +413,7 @@
 			try {
 				await withSelectedFile(files[index], async (filePath) => {
 					// Certains fournisseurs Android placent le numéro du doublon après l'extension.
-					if (/\.qc(?:\s+\(\d+\))*$/i.test(filePath)) {
+					if (/\.qc(?:\s+\(\d+\))*(?:\.zip(?:\s+\(\d+\))*)?$/i.test(filePath)) {
 						await ProjectService.importProjectPackage(filePath);
 					} else {
 						const json = JSON.parse((await readTextFile(filePath)).toString());

@@ -1,3 +1,5 @@
+import { open } from '@tauri-apps/plugin-dialog';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { tick } from 'svelte';
 import { page } from '@vitest/browser/context';
 import toast from 'svelte-5-french-toast';
@@ -12,6 +14,8 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { BatchService } from '$lib/services/batch/BatchService';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
+
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }));
 
 afterEach(() => {
 	cleanup();
@@ -228,3 +232,19 @@ test.each(['recitation', 'speech'] as const)(
 		expect(source.reciter).toBe('First');
 	}
 );
+
+test('imports .qc and .qc.zip packages including Android duplicate names from Home', async () => {
+	globalState.settings = new Settings();
+	vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+	globalState.userProjectsDetails = [new ProjectDetail('Visible', 'Person')];
+	vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
+	vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
+	vi.spyOn(ProjectService, 'loadUserProjectsDetails').mockResolvedValue([]);
+	vi.spyOn(AnalyticsService, 'trackProjectImported').mockImplementation(() => {});
+	const packages = vi.spyOn(ProjectService, 'importProjectPackage').mockResolvedValue(undefined);
+	const paths = ['a.qc', 'b.qc.zip', 'c.QC.ZIP', 'd.qc (1)', 'e.qc (2).zip', 'f.qc.zip (1)'];
+	vi.mocked(open).mockResolvedValueOnce(paths);
+	const { container } = render(Home);
+	container.querySelector<HTMLButtonElement>('button.secondary[aria-label]')!.click();
+	await expect.poll(() => packages.mock.calls.flat()).toEqual(paths);
+});

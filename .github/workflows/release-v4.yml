@@ -197,6 +197,36 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Configure Maven Central mirror for Gradle
+        run: |
+          gradle_home="$RUNNER_TEMP/release-gradle"
+          mkdir -p "$gradle_home/init.d"
+          cat > "$gradle_home/init.d/maven-central.gradle" <<'GRADLE'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          // Conserve Google Maven et le portail de plugins, qui ne sont pas des miroirs de Central.
+          def useCentralMirror = { repositories ->
+              repositories.withType(MavenArtifactRepository).all { repository ->
+                  if (repository.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                      repository.setUrl(central)
+                  }
+              }
+          }
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url = central }
+                  gradlePluginPortal()
+              }
+              useCentralMirror(settings.buildscript.repositories)
+              useCentralMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          gradle.beforeProject { project ->
+              useCentralMirror(project.buildscript.repositories)
+              useCentralMirror(project.repositories)
+          }
+          GRADLE
+          echo "GRADLE_USER_HOME=$gradle_home" >> "$GITHUB_ENV"
       - name: Install SDK, NDK and bundletool
         run: |
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \

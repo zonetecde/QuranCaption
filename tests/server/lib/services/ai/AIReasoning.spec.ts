@@ -22,3 +22,25 @@ it('uses the Meta chat endpoint and never sends unsupported reasoning off to Mus
 		expect(resolveAIReasoning(endpoint, model, mode)).toEqual({ effort, thinkingEnabled: null });
 	}
 });
+
+it('uses the current DeepSeek Flash identifier and preserves low effort', () => {
+	const { endpoint, model } = TEXT_AI_PRESETS.find((preset) => preset.id === 'deepseek')!;
+	expect(model).toBe('deepseek-flash');
+	expect(getSupportedAIReasoningModes(endpoint, model)).toEqual([
+		'auto',
+		'off',
+		'low',
+		'high',
+		'maximum'
+	]);
+	expect(resolveAIReasoning(endpoint, model, 'low')).toEqual({
+		effort: 'low',
+		thinkingEnabled: true
+	});
+});
+
+it('omits unsupported reasoning on Groq Llama while preserving GPT-OSS levels', () => {
+	const { endpoint, model } = TEXT_AI_PRESETS.find((preset) => preset.id === 'groq')!;
+	expect(resolveAIReasoning(endpoint, 'llama-3.3-70b-versatile', 'auto').effort).toBe('none');
+	expect(resolveAIReasoning(endpoint, model, 'high').effort).toBe('high');
+});

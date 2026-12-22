@@ -151,7 +151,7 @@
 			<option value="gemini-2.5-flash"></option>
 			<option value="z-ai/glm-4.5-air:free"></option>
 			<option value="llama-3.3-70b-versatile"></option>
-			<option value="deepseek-v4-flash"></option>
+			<option value="deepseek-flash"></option>
 		</datalist>
 	</label>
 </div>

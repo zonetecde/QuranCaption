@@ -727,11 +727,11 @@ pub fn build_speech_chat_body(
         let body = body
             .as_object_mut()
             .expect("Chat Completions body must be an object");
+        // Groq accepte le mode JSON, mais pas les schémas stricts en streaming.
         let supports_strict_schema = (endpoint.contains("api.openai.com")
             && model.starts_with("gpt-5."))
             || (endpoint.contains("generativelanguage.googleapis.com")
                 && model.starts_with("gemini-3"))
-            || (endpoint.contains("api.groq.com") && model.contains("gpt-oss"))
             || (is_openrouter_endpoint(endpoint) && model == "z-ai/glm-4.7-flash");
         body.insert(
             "response_format".to_string(),
@@ -778,6 +778,25 @@ pub fn build_speech_chat_body(
     }
 
     body
+}
+
+/// Vérifie que le flux Groq conserve le mode JSON sans schéma strict.
+#[test]
+fn groq_streams_json_objects() {
+    let body = build_speech_chat_body(
+        "openai/gpt-oss-120b",
+        "high",
+        None,
+        "https://api.groq.com/openai/v1/chat/completions",
+        "Return JSON",
+        "Test",
+        "result",
+        "Test",
+        &json!({}),
+    );
+    assert_eq!(body["stream"], true);
+    assert_eq!(body["response_format"], json!({ "type": "json_object" }));
+    assert_eq!(body["reasoning_effort"], "high");
 }
 
 #[cfg(test)]

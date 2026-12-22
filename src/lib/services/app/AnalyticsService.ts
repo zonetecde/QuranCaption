@@ -107,7 +107,7 @@ const ALLOWED_ANALYTICS_MODELS = new Map(
 		'gemini-2.5-flash',
 		'z-ai/glm-4.5-air:free',
 		'llama-3.3-70b-versatile',
-		'deepseek-v4-flash',
+		'deepseek-flash',
 		'tiny',
 		'base',
 		'medium',

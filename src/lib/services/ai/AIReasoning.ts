@@ -67,7 +67,7 @@ export const TEXT_AI_PRESETS: TextAIPreset[] = [
 		id: 'deepseek',
 		label: 'DeepSeek',
 		endpoint: 'https://api.deepseek.com/chat/completions',
-		model: 'deepseek-v4-flash'
+		model: 'deepseek-flash'
 	}
 ];
 
@@ -106,12 +106,16 @@ export function getSupportedAIReasoningModes(endpoint: string, model: string): A
 	const provider = detectTextAIProvider(endpoint);
 	const normalizedModel = model.toLowerCase();
 	if (provider === 'meta') return ['auto', 'minimal', 'low', 'medium', 'high', 'maximum'];
+	if (provider === 'deepseek' && normalizedModel === 'deepseek-flash') {
+		return ['auto', 'off', 'low', 'high', 'maximum'];
+	}
 	if (provider === 'deepseek' && normalizedModel.includes('deepseek-v4')) {
 		return ['auto', 'off', 'high', 'maximum'];
 	}
 	if (provider === 'gemini' && normalizedModel.includes('gemini-3')) {
 		return ['auto', 'minimal', 'low', 'medium', 'high'];
 	}
+	if (provider === 'groq' && normalizedModel === 'llama-3.3-70b-versatile') return ['auto'];
 	if (provider === 'groq' && normalizedModel.includes('gpt-oss')) {
 		return ['auto', 'low', 'medium', 'high'];
 	}
@@ -158,6 +162,8 @@ export function resolveAIReasoning(
 	}
 
 	if (provider === 'deepseek') {
+		if (model.toLowerCase() === 'deepseek-flash' && resolvedMode === 'low')
+			return { effort: 'low', thinkingEnabled: true };
 		if (resolvedMode === 'off') return { effort: 'none', thinkingEnabled: false };
 		return {
 			effort: resolvedMode === 'maximum' ? 'max' : 'high',
@@ -190,6 +196,8 @@ export function resolveAIReasoning(
 	}
 
 	if (provider === 'groq') {
+		if (model.toLowerCase() === 'llama-3.3-70b-versatile')
+			return { effort: 'none', thinkingEnabled: null };
 		return {
 			effort:
 				resolvedMode === 'off' || resolvedMode === 'minimal'

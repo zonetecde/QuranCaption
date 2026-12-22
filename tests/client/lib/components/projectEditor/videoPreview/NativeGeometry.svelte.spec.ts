@@ -468,11 +468,16 @@ test.each(['recitation', 'speech'] as const)(
 		clickCenter();
 		expect(selection.layer).toBe('arabic');
 		const previous = revision;
+		/** @returns {Element|null} Indicateur de chargement de l'aperçu. */
+		const spinner = () => container.querySelector('[role="status"]:has(.animate-spin)');
+		expect(spinner()).toBeNull();
 		project.projectEditorState.timeline.movePreviewTo = 1100;
 		await expect.poll(() => revision).toBeGreaterThan(previous);
 		expect(box()).toBeNull();
+		await expect.poll(() => getComputedStyle(spinner()!).opacity).toBe('1');
 		response = { ...first, presented: revision, presentation: 5, sampleUs: 1100000 };
 		await expect.poll(box).toBeTruthy();
+		expect(spinner()).toBeNull();
 		const seekRevision = revision;
 		window.dispatchEvent(new Event('qc-surface'));
 		await expect.poll(() => revision).toBeGreaterThan(seekRevision);

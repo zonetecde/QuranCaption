@@ -345,7 +345,7 @@
 		void positionPlayer('pause-at', timelineMsToSeconds(time));
 	}
 
-	let seeking = false;
+	let seeking = $state(false);
 	let seekVersion = 0;
 	let queued: ReturnType<typeof setTimeout>;
 	/** Regroupe les déplacements rapides de la tête de lecture. @param {number} time Secondes. @returns {void} */
@@ -360,6 +360,8 @@
 				seeking = false;
 				return;
 			}
+			// Le lecteur confirme la commande avant de présenter la nouvelle image.
+			loading = true;
 			void positionPlayer('seek', time).finally(() => {
 				if (version === seekVersion) seeking = false;
 			});
@@ -630,7 +632,7 @@
 <span bind:this={marker} class="native" class:ready hidden></span>
 {#if error}
 	<output>{formatTimelineError(error, $touchTimeline)}</output>
-{:else if loading || starting}
+{:else if loading || starting || seeking}
 	<div
 		class="pointer-events-none absolute inset-0 z-50 grid place-items-center"
 		role="status"

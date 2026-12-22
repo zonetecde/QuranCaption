@@ -56,7 +56,7 @@ pub async fn run_ai_translation_review_batch_streaming(
     let body = if is_chat_completions {
         prompts::build_chat_completions_body(
             &request.model,
-            prompts::is_deepseek_endpoint(&endpoint).then_some(request.reasoning_effort.as_str()),
+            Some((&endpoint, &request.reasoning_effort)),
             prompts::AI_TRANSLATION_REVIEW_SYSTEM_PROMPT,
             &user_prompt,
         )

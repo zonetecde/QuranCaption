@@ -84,7 +84,7 @@ pub async fn run_advanced_ai_subtitle_split_batch_streaming(
     let body = if is_chat_completions {
         prompts::build_chat_completions_body(
             &request.model,
-            prompts::is_deepseek_endpoint(&endpoint).then_some(request.reasoning_effort.as_str()),
+            Some((&endpoint, &request.reasoning_effort)),
             prompts::ADVANCED_SUBTITLE_SPLIT_SYSTEM_PROMPT,
             &user_prompt,
         )

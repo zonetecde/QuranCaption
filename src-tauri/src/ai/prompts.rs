@@ -425,10 +425,10 @@ pub fn build_translation_review_user_prompt(
 // Body builders
 // ---------------------------------------------------------------------------
 
-/// Construit un corps Chat Completions standard, avec raisonnement DeepSeek optionnel.
+/// Construit un corps Chat Completions standard, avec les options de raisonnement du fournisseur.
 pub fn build_chat_completions_body(
     model: &str,
-    deepseek_reasoning_effort: Option<&str>,
+    reasoning: Option<(&str, &str)>,
     system_prompt: &str,
     user_prompt: &str,
 ) -> Value {
@@ -450,12 +450,19 @@ pub fn build_chat_completions_body(
         }
     });
 
-    if let Some(reasoning_effort) = deepseek_reasoning_effort {
-        let reasoning_enabled = reasoning_effort != "none";
-        body["thinking"] = json!({
-            "type": if reasoning_enabled { "enabled" } else { "disabled" }
-        });
-        if reasoning_enabled {
+    if let Some((endpoint, reasoning_effort)) = reasoning {
+        if is_deepseek_endpoint(endpoint) {
+            let reasoning_enabled = reasoning_effort != "none";
+            body["thinking"] = json!({
+                "type": if reasoning_enabled { "enabled" } else { "disabled" }
+            });
+            if reasoning_enabled {
+                body["reasoning_effort"] = json!(reasoning_effort);
+            }
+        } else if reasoning_effort != "none"
+            && reqwest::Url::parse(endpoint).is_ok_and(|url| url.host_str() == Some("api.meta.ai"))
+        {
+            // Muse refuse « none » : omettre le champ conserve l’effort par défaut.
             body["reasoning_effort"] = json!(reasoning_effort);
         }
     }

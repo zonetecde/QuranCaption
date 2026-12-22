@@ -147,6 +147,7 @@
 			<option value="gpt-5.4-mini"></option>
 			<option value="gpt-5.4-nano"></option>
 			<option value="gemini-3.1-flash-lite"></option>
+			<option value="muse-spark-1.3"></option>
 			<option value="gemini-2.5-flash"></option>
 			<option value="z-ai/glm-4.5-air:free"></option>
 			<option value="llama-3.3-70b-versatile"></option>
@@ -164,7 +165,7 @@
 				onchange={onBatchSettingsChanged}
 				class="w-full rounded-lg border border-color bg-primary px-3 py-2 text-sm text-primary"
 			>
-				<option value="none">none</option>
+				<option value="none">{provider === 'meta' ? $LL.settings.reasoningAuto() : 'none'}</option>
 				<option value="low">low</option>
 				<option value="medium">medium</option>
 				<option value="high">high</option>

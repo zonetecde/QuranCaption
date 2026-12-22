@@ -1,7 +1,14 @@
 export type AIReasoningMode = 'auto' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'maximum';
 type ConcreteAIReasoningMode = Exclude<AIReasoningMode, 'auto'>;
 export type AIReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'max' | 'xhigh';
-export type TextAIProvider = 'openai' | 'gemini' | 'openrouter' | 'groq' | 'deepseek' | 'custom';
+export type TextAIProvider =
+	| 'openai'
+	| 'gemini'
+	| 'meta'
+	| 'openrouter'
+	| 'groq'
+	| 'deepseek'
+	| 'custom';
 
 export type TextAIPreset = {
 	id: Exclude<TextAIProvider, 'custom'>;
@@ -39,6 +46,12 @@ export const TEXT_AI_PRESETS: TextAIPreset[] = [
 		model: 'gemini-3.1-flash-lite'
 	},
 	{
+		id: 'meta',
+		label: 'Meta',
+		endpoint: 'https://api.meta.ai/v1/chat/completions',
+		model: 'muse-spark-1.3'
+	},
+	{
 		id: 'openrouter',
 		label: 'OpenRouter',
 		endpoint: 'https://openrouter.ai/api/v1/chat/completions',
@@ -73,7 +86,8 @@ export function isAIReasoningMode(value: unknown): value is AIReasoningMode {
  * @returns {TextAIProvider} Fournisseur reconnu ou `custom`.
  */
 export function detectTextAIProvider(endpoint: string): TextAIProvider {
-	const normalized = endpoint.toLowerCase();
+	const normalized = endpoint.trim().toLowerCase();
+	if (normalized.startsWith('https://api.meta.ai/')) return 'meta';
 	if (normalized.includes('api.openai.com')) return 'openai';
 	if (normalized.includes('generativelanguage.googleapis.com')) return 'gemini';
 	if (normalized.includes('openrouter.ai')) return 'openrouter';
@@ -91,6 +105,7 @@ export function detectTextAIProvider(endpoint: string): TextAIProvider {
 export function getSupportedAIReasoningModes(endpoint: string, model: string): AIReasoningMode[] {
 	const provider = detectTextAIProvider(endpoint);
 	const normalizedModel = model.toLowerCase();
+	if (provider === 'meta') return ['auto', 'minimal', 'low', 'medium', 'high', 'maximum'];
 	if (provider === 'deepseek' && normalizedModel.includes('deepseek-v4')) {
 		return ['auto', 'off', 'high', 'maximum'];
 	}
@@ -115,7 +130,7 @@ export function getSupportedAIReasoningModes(endpoint: string, model: string): A
  * @returns {AIReasoningMode} Mode concret recommandé.
  */
 function resolveAutoMode(provider: TextAIProvider): ConcreteAIReasoningMode {
-	if (provider === 'deepseek' || provider === 'openrouter') return 'high';
+	if (provider === 'meta' || provider === 'deepseek' || provider === 'openrouter') return 'high';
 	return 'medium';
 }
 
@@ -133,6 +148,14 @@ export function resolveAIReasoning(
 ): ResolvedAIReasoning {
 	const provider = detectTextAIProvider(endpoint);
 	const resolvedMode: ConcreteAIReasoningMode = mode === 'auto' ? resolveAutoMode(provider) : mode;
+
+	if (provider === 'meta') {
+		return {
+			effort:
+				resolvedMode === 'off' ? 'minimal' : resolvedMode === 'maximum' ? 'max' : resolvedMode,
+			thinkingEnabled: null
+		};
+	}
 
 	if (provider === 'deepseek') {
 		if (resolvedMode === 'off') return { effort: 'none', thinkingEnabled: false };

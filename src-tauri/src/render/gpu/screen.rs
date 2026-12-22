@@ -188,27 +188,26 @@ impl Passes {
         alpha: bool,
         preview: bool,
     ) -> Vec<(i32, Params)> {
-        if !effects.iter().any(|e| e.preview) {
+        let hover_ms = if preview && effects.iter().any(|e| e.preview) {
+            let (clock, origin) = self
+                .hover
+                .get_or_insert_with(|| (std::time::Instant::now(), ms));
+            *origin + clock.elapsed().as_secs_f64() * 1000.
+        } else {
             self.hover = None;
-        }
+            ms
+        };
         if alpha {
             return vec![];
         }
         let mut active = Vec::new();
         for e in effects {
-            let local = ms - e.start;
             let hover = preview && e.preview;
+            let local = (if hover { hover_ms } else { ms }) - e.start;
             if !hover && (local < 0. || ms >= e.end) {
                 continue;
             }
-            let t = if hover {
-                let (clock, origin) = self
-                    .hover
-                    .get_or_insert_with(|| (std::time::Instant::now(), ms));
-                clock.elapsed().as_secs_f64() + *origin / 1000.
-            } else {
-                local / 1000.
-            };
+            let t = local / 1000.;
             let opacity = e.opacity * e.fades.at(local, e.end - e.start);
             let strength = e.intensity.at(local);
             if opacity <= 0. || strength <= 0. {
@@ -335,4 +334,32 @@ impl Passes {
             from = to;
         }
     }
+}
+
+/// À 00:00 en pause, seul le calque survolé avance avec ses fondus et ses clés.
+#[test]
+fn paused_hover_advances_fade_and_intensity() {
+    let effect: Effect = serde_json::from_value(serde_json::json!({
+        "z": 1, "code": 0, "start": 0, "end": 4000, "speed": 2, "seed": 1,
+        "intensity": [{"time": 0, "value": 0}, {"time": 2000, "value": 1}],
+        "opacity": 1, "fadeIn": 1000, "tint": [1, 1, 1], "blend": 0,
+        "protection": 0, "margin": 0, "knobs": [0, 0, 0, 0, 0, 0, 0, 0], "preview": true
+    }))
+    .unwrap();
+    let mut fixed = effect.clone();
+    fixed.preview = false;
+    let effects = [effect, fixed];
+    let mut passes = Passes::default();
+    passes.hover = Some((
+        std::time::Instant::now() - std::time::Duration::from_millis(500),
+        0.,
+    ));
+    let active = passes.prepare(&effects, 0., false, true);
+    assert_eq!(active.len(), 1);
+    let params = active[0].1;
+    let seconds = params[3][1] / 2.;
+    assert!(seconds >= 0.5);
+    assert_eq!(params[3][2], seconds.min(1.));
+    assert_eq!(params[4][3], (seconds / 2.).min(1.));
+    assert!(passes.prepare(&effects, 0., false, false).is_empty());
 }

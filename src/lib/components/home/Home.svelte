@@ -1,8 +1,8 @@
-﻿<script lang="ts">
+<script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
-	import { getAbortSignal, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
@@ -14,6 +14,7 @@
 	import { Status } from '$lib/classes/project/Status';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { VersionService } from '$lib/services/app/VersionService.svelte';
+	import HomePrompts from './HomePrompts.svelte';
 	import { changeProjectDetail } from './changeProjectDetail';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { BatchService } from '$lib/services/batch/BatchService';
@@ -382,23 +383,9 @@
 		};
 	});
 
-	// La vérification réseau ne doit jamais retarder la lecture des projets locaux.
-	onMount(async () => {
-		const signal = getAbortSignal();
-		await VersionService.init();
-		if (!signal.aborted && VersionService.latestUpdate?.hasUpdate) {
-			if (!globalState.settings) return;
-
-			// Vérifie que ça fait pas plus de 24h qu'on a fermé le modal
-			const lastClosed = new Date(
-				globalState.settings.persistentUiState.lastClosedUpdateModal || 0
-			);
-			if (Date.now() - lastClosed.getTime() > 24 * 60 * 60 * 1000) {
-				ModalManager.newUpdateModal(VersionService.latestUpdate);
-			}
-		}
+	onMount(() => {
+		void VersionService.init();
 	});
-
 	onMount(async () => {
 		try {
 			await Promise.all([
@@ -602,6 +589,7 @@
 				</div>
 			</div>
 			{#if compact}{@render sidebar()}{/if}
+			{#if !batchView}<HomePrompts />{/if}
 			{#if featured && currentPage === 1}
 				<ProjectDetailCard
 					projectDetail={featured}

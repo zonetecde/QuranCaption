@@ -1,8 +1,6 @@
 export default {
 	preferences: {
 		support: 'Soutenir le projet',
-		heading: 'Gardons Quran Caption gratuit',
-		donate: 'Vos dons financent les serveurs et le développement de l’application.',
 		other: 'Soutenir autrement',
 		crypto: 'Cryptomonnaies',
 		search: 'Rechercher un réglage',

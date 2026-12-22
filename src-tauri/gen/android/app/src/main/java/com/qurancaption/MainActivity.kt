@@ -17,6 +17,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.Keep
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -28,6 +29,9 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.webkit.WebViewCompat
 import com.arthenica.ffmpegkit.FFmpegKit
+import com.google.android.gms.tasks.Tasks
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.install.model.UpdateAvailability
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -58,6 +62,22 @@ class MainActivity : TauriActivity() {
         super.onWebViewCreate(webView)
         webView.webViewClient = LocalMediaWebViewClient(WebViewCompat.getWebViewClient(webView))
     }
+
+    /** Retourne le code de version du paquet installé. */
+    @Keep
+    fun nativeInstalledVersionCode(): Long =
+        PackageInfoCompat.getLongVersionCode(packageManager.getPackageInfo(packageName, 0))
+
+    /** Lit la version proposée par Play sans lancer le flux d'installation. */
+    @Keep
+    fun nativePlayUpdateCode(): Long = runCatching {
+        val info = Tasks.await(AppUpdateManagerFactory.create(this).appUpdateInfo, 5, TimeUnit.SECONDS)
+        when (info.updateAvailability()) {
+            UpdateAvailability.UPDATE_AVAILABLE -> info.availableVersionCode().toLong()
+            UpdateAvailability.UPDATE_NOT_AVAILABLE -> 0L
+            else -> -1L
+        }
+    }.getOrDefault(-1L)
 
     /** Charge la piste audio, la vidéo étant décodée par le compositeur. */
     @Keep

@@ -176,5 +176,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::integrations::stock_media::search_stock_media,
         #[cfg(desktop)]
         crate::app::updater::check_qc_update,
+        crate::app::updater::update_target,
+        crate::app::updater::play_update_code,
     ])
 }

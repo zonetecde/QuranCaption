@@ -6906,14 +6906,6 @@ type RootTranslation = {
 			 */
 			support: string;
 			/**
-			 * K​e​e​p​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​f​r​e​e
-			 */
-			heading: string;
-			/**
-			 * D​o​n​a​t​i​o​n​s​ ​f​u​n​d​ ​t​h​e​ ​s​e​r​v​e​r​s​ ​a​n​d​ ​d​e​v​e​l​o​p​m​e​n​t​ ​o​f​ ​t​h​e​ ​a​p​p​.
-			 */
-			donate: string;
-			/**
 			 * O​t​h​e​r​ ​w​a​y​s​ ​t​o​ ​h​e​l​p
 			 */
 			other: string;
@@ -16465,6 +16457,46 @@ type RootTranslation = {
 		 */
 		credits: RequiredParams<'author'>;
 		/**
+		 * C​h​e​c​k​ ​f​o​r​ ​u​p​d​a​t​e​s
+		 */
+		checkForUpdates: string;
+		/**
+		 * R​e​l​e​a​s​e​ ​h​i​s​t​o​r​y
+		 */
+		updateHistory: string;
+		/**
+		 * N​o​ ​r​e​l​e​a​s​e​ ​n​o​t​e​s​ ​a​r​e​ ​a​v​a​i​l​a​b​l​e​.
+		 */
+		noReleaseNotes: string;
+		/**
+		 * Y​o​u​’​r​e​ ​u​p​ ​t​o​ ​d​a​t​e​.
+		 */
+		upToDate: string;
+		/**
+		 * C​o​u​l​d​n​’​t​ ​v​e​r​i​f​y​ ​u​p​d​a​t​e​ ​a​v​a​i​l​a​b​i​l​i​t​y​.​ ​P​l​e​a​s​e​ ​t​r​y​ ​a​g​a​i​n​.
+		 */
+		checkUnavailable: string;
+		/**
+		 * G​o​o​g​l​e​ ​P​l​a​y​ ​c​o​u​l​d​n​’​t​ ​c​o​n​f​i​r​m​ ​a​n​ ​u​p​d​a​t​e​ ​f​o​r​ ​t​h​i​s​ ​d​e​v​i​c​e​.​ ​Y​o​u​ ​c​a​n​ ​o​p​e​n​ ​t​h​e​ ​s​t​o​r​e​ ​f​r​o​m​ ​H​e​l​p​ ​a​n​d​ ​A​b​o​u​t​.
+		 */
+		playUnavailable: string;
+		/**
+		 * O​p​e​n​ ​G​o​o​g​l​e​ ​P​l​a​y
+		 */
+		openGooglePlay: string;
+		/**
+		 * R​e​s​t​a​r​t​ ​a​p​p
+		 */
+		restartUpdate: string;
+		/**
+		 * I​m​p​o​r​t​a​n​t​ ​u​p​d​a​t​e
+		 */
+		importantUpdate: string;
+		/**
+		 * C​r​i​t​i​c​a​l​ ​u​p​d​a​t​e
+		 */
+		criticalUpdate: string;
+		/**
 		 * I​n​s​t​a​l​l​i​n​g​.​.​.
 		 */
 		installing: string;
@@ -17027,11 +17059,59 @@ type RootTranslation = {
 	};
 	donation: {
 		/**
-		 * S​u​p​p​o​r​t​ ​t​h​e​ ​f​u​t​u​r​e​ ​o​f​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
+		 * A​n​n​o​u​n​c​e​m​e​n​t
+		 */
+		announcement: string;
+		/**
+		 * C​o​m​m​u​n​i​t​y
+		 */
+		community: string;
+		/**
+		 * T​h​a​n​k​ ​y​o​u​ ​f​o​r​ ​r​e​a​c​h​i​n​g​ ​t​h​i​s​ ​m​o​n​t​h​’​s​ ​g​o​a​l​!
+		 */
+		thanks: string;
+		/**
+		 * W​r​i​t​e​ ​a​ ​r​e​f​l​e​c​t​i​o​n
+		 */
+		write: string;
+		/**
+		 * P​u​b​l​i​s​h​ ​t​h​i​s​ ​r​e​f​l​e​c​t​i​o​n​ ​p​u​b​l​i​c​l​y​ ​o​n​ ​Q​u​r​a​n​R​e​f​l​e​c​t​?
+		 */
+		confirm: string;
+		/**
+		 * D​i​s​c​a​r​d​ ​d​r​a​f​t
+		 */
+		discard: string;
+		/**
+		 * L​a​t​e​r
+		 */
+		later: string;
+		/**
+		 * M​o​n​t​h​l​y​ ​s​u​p​p​o​r​t
+		 */
+		goal: string;
+		/**
+		 * S​u​p​p​o​r​t
+		 */
+		support: string;
+		/**
+		 * W​a​r​n​i​n​g
+		 */
+		warning: string;
+		/**
+		 * M​a​i​n​t​e​n​a​n​c​e
+		 */
+		maintenance: string;
+		/**
+		 * W​h​a​t​’​s​ ​n​e​w
+		 */
+		feature: string;
+		/**
+		 * S​u​p​p​o​r​t​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n
 		 */
 		supportFuture: string;
 		/**
-		 * D​o​n​a​t​i​o​n​s​ ​s​u​p​p​o​r​t​ ​d​e​v​e​l​o​p​m​e​n​t​ ​t​i​m​e​,​ ​b​u​g​ ​f​i​x​e​s​,​ ​a​n​d​ ​c​o​m​m​u​n​i​t​y​-​r​e​q​u​e​s​t​e​d​ ​f​e​a​t​u​r​e​s​.
+		 * Y​o​u​r​ ​d​o​n​a​t​i​o​n​s​ ​h​e​l​p​ ​m​e​ ​s​p​e​n​d​ ​m​o​r​e​ ​t​i​m​e​ ​d​e​v​e​l​o​p​i​n​g​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​,​ ​a​d​d​ ​f​e​a​t​u​r​e​s​,​ ​f​i​x​ ​b​u​g​s​ ​a​n​d​ ​c​o​v​e​r​ ​t​h​e​ ​c​o​s​t​ ​o​f​ ​b​u​i​l​t​-​i​n​ ​A​I​.
 		 */
 		donationsSupport: string;
 		/**
@@ -23939,14 +24019,6 @@ export type TranslationFunctions = {
 			 * Support the project
 			 */
 			support: () => LocalizedString;
-			/**
-			 * Keep Quran Caption free
-			 */
-			heading: () => LocalizedString;
-			/**
-			 * Donations fund the servers and development of the app.
-			 */
-			donate: () => LocalizedString;
 			/**
 			 * Other ways to help
 			 */
@@ -33315,6 +33387,46 @@ export type TranslationFunctions = {
 		 */
 		credits: (arg: { author: unknown }) => LocalizedString;
 		/**
+		 * Check for updates
+		 */
+		checkForUpdates: () => LocalizedString;
+		/**
+		 * Release history
+		 */
+		updateHistory: () => LocalizedString;
+		/**
+		 * No release notes are available.
+		 */
+		noReleaseNotes: () => LocalizedString;
+		/**
+		 * You’re up to date.
+		 */
+		upToDate: () => LocalizedString;
+		/**
+		 * Couldn’t verify update availability. Please try again.
+		 */
+		checkUnavailable: () => LocalizedString;
+		/**
+		 * Google Play couldn’t confirm an update for this device. You can open the store from Help and About.
+		 */
+		playUnavailable: () => LocalizedString;
+		/**
+		 * Open Google Play
+		 */
+		openGooglePlay: () => LocalizedString;
+		/**
+		 * Restart app
+		 */
+		restartUpdate: () => LocalizedString;
+		/**
+		 * Important update
+		 */
+		importantUpdate: () => LocalizedString;
+		/**
+		 * Critical update
+		 */
+		criticalUpdate: () => LocalizedString;
+		/**
 		 * Installing...
 		 */
 		installing: () => LocalizedString;
@@ -33871,11 +33983,59 @@ export type TranslationFunctions = {
 	};
 	donation: {
 		/**
-		 * Support the future of Quran Caption.
+		 * Announcement
+		 */
+		announcement: () => LocalizedString;
+		/**
+		 * Community
+		 */
+		community: () => LocalizedString;
+		/**
+		 * Thank you for reaching this month’s goal!
+		 */
+		thanks: () => LocalizedString;
+		/**
+		 * Write a reflection
+		 */
+		write: () => LocalizedString;
+		/**
+		 * Publish this reflection publicly on QuranReflect?
+		 */
+		confirm: () => LocalizedString;
+		/**
+		 * Discard draft
+		 */
+		discard: () => LocalizedString;
+		/**
+		 * Later
+		 */
+		later: () => LocalizedString;
+		/**
+		 * Monthly support
+		 */
+		goal: () => LocalizedString;
+		/**
+		 * Support
+		 */
+		support: () => LocalizedString;
+		/**
+		 * Warning
+		 */
+		warning: () => LocalizedString;
+		/**
+		 * Maintenance
+		 */
+		maintenance: () => LocalizedString;
+		/**
+		 * What’s new
+		 */
+		feature: () => LocalizedString;
+		/**
+		 * Support Quran Caption
 		 */
 		supportFuture: () => LocalizedString;
 		/**
-		 * Donations support development time, bug fixes, and community-requested features.
+		 * Your donations help me spend more time developing Quran Caption, add features, fix bugs and cover the cost of built-in AI.
 		 */
 		donationsSupport: () => LocalizedString;
 		/**

@@ -10,6 +10,7 @@ import { join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openPath } from '@tauri-apps/plugin-opener';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import Exportation, {
 	ExportKind,
@@ -560,6 +561,11 @@ export function applyExportProgress(data: ExportProgress): void {
 			}
 
 			if (exportation.exportKind === ExportKind.Video) {
+				if (globalState.settings) {
+					const ui = globalState.settings.persistentUiState;
+					ui.successfulVideos = (ui.successfulVideos || 0) + 1;
+					void Settings.save().catch(console.error);
+				}
 				if (!isAndroid)
 					void notifyLongTaskCompletion({
 						title: get(LL).settings.videoExportFinished(),

@@ -1,3 +1,4 @@
+import { isAndroid } from '$lib/platform/capabilities';
 import { env } from '$env/dynamic/public';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import type { VideoStyleFileData } from '$lib/classes/styles';
@@ -30,6 +31,17 @@ export type CommunityPresetTag = {
 };
 
 export type HomepageMessage = {
+	campaign?: {
+		id?: string;
+		type?: 'announcement' | 'feature' | 'warning' | 'maintenance';
+		startsAt?: string;
+		expiresAt?: string;
+		platforms?: string[];
+		minVersion?: string;
+		maxVersion?: string;
+		button?: string;
+		translations?: Record<string, { title?: string; description?: string; button?: string }>;
+	};
 	enabled: boolean;
 	title: string;
 	description: string;
@@ -210,7 +222,10 @@ export async function getHomepageMessage(): Promise<HomepageMessage> {
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), 5000);
 	try {
-		const response = await fetch(buildApiUrl('/homepage-message'), { signal: controller.signal });
+		const path = isAndroid ? '/v4/homepage-message/mobile' : '/v4/homepage-message';
+		const response = await fetch(buildApiUrl(path), {
+			signal: controller.signal
+		});
 		await assertOk(response);
 		return (await response.json()) as HomepageMessage;
 	} finally {

@@ -1,4 +1,15 @@
 export default {
+	checkForUpdates: 'التحقق من التحديثات',
+	updateHistory: 'سجل الإصدارات',
+	noReleaseNotes: 'لا تتوفر ملاحظات للإصدار.',
+	upToDate: 'لديك أحدث إصدار متاح.',
+	checkUnavailable: 'تعذّر التحقق من توفر تحديث. حاول مرة أخرى.',
+	playUnavailable:
+		'تعذّر على Google Play تأكيد توفر تحديث لهذا الجهاز. يمكنك فتح المتجر من قسم المساعدة وحول التطبيق.',
+	openGooglePlay: 'فتح Google Play',
+	restartUpdate: 'إعادة تشغيل التطبيق',
+	importantUpdate: 'تحديث مهم',
+	criticalUpdate: 'تحديث بالغ الأهمية',
 	installing: 'جارٍ التثبيت...',
 	downloadingUpdate: 'جارٍ تنزيل التحديث...',
 	updateFailed: 'فشل التحديث',

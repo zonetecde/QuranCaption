@@ -8,34 +8,19 @@
 	import BatchImportPage from '$lib/components/batch/BatchImportPage.svelte';
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
-	import DonationFloatingButton from '$lib/components/home/DonationFloatingButton.svelte';
-	import DonationProgressBar from '$lib/components/home/DonationProgressBar.svelte';
-	import HomepageMessageBanner from '$lib/components/home/HomepageMessageBanner.svelte';
 	import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
 	import TitleBar from '$lib/components/shell/TitleBar.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { discordService } from '$lib/services/app/DiscordService';
-	import { get } from 'svelte/store';
-	import LL from '$lib/i18n/i18n-svelte';
 	import { getCurrentWindow, type CloseRequestedEvent } from '@tauri-apps/api/window';
 	import { onDestroy, onMount } from 'svelte';
-	import toast, { Toaster } from 'svelte-5-french-toast';
-	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
+	import { Toaster } from 'svelte-5-french-toast';
 	import QuranReflectionPrompt from '$lib/components/reflection/QuranReflectionPrompt.svelte';
-	import {
-		getHomepageMessage,
-		type HomepageMessage
-	} from '$lib/services/styles/StylePresetLibraryService';
-
+	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	let allowWindowClose = false;
 	let isHandlingCloseRequest = false;
 	let unlistenCloseRequest: (() => void) | undefined;
-	let homepageMessage = $state<HomepageMessage | null>(null);
-	let homepageMessageLoaded = $state(false);
-	let homepageMessageVisible = $state(false);
-
 	/**
 	 * Check si des exports sont en cours
 	 * @param event
@@ -59,49 +44,6 @@
 		}
 	}
 
-	/**
-	 * Masque le message courant et mémorise son contenu pour les prochains lancements.
-	 *
-	 * @returns {Promise<void>}
-	 */
-	async function dismissHomepageMessage(): Promise<void> {
-		homepageMessageVisible = false;
-		if (!homepageMessage || !globalState.settings) return;
-
-		globalState.settings.persistentUiState.dismissedHomepageMessageFingerprint =
-			homepageMessage.fingerprint;
-		try {
-			await Settings.save();
-		} catch (error) {
-			console.error('Failed to persist homepage message dismissal:', error);
-			toast.error(get(LL).donation.failedToSavePreference());
-		}
-	}
-
-	/**
-	 * Charge le message d’accueil sans bloquer les autres services de démarrage.
-	 *
-	 * @returns {Promise<void>}
-	 */
-	async function loadHomepageMessage(): Promise<void> {
-		try {
-			const message = await getHomepageMessage();
-			const hasContent = Boolean(
-				message.enabled && message.title.trim() && message.description.trim()
-			);
-			homepageMessage = hasContent ? message : null;
-			homepageMessageVisible = Boolean(
-				hasContent &&
-					message.fingerprint !==
-						globalState.settings?.persistentUiState.dismissedHomepageMessageFingerprint
-			);
-		} catch (error) {
-			console.error('Failed to load homepage message:', error);
-		} finally {
-			homepageMessageLoaded = true;
-		}
-	}
-
 	onMount(() => display.observeViewport());
 	onMount(() => {
 		if (isAndroid) return setupAndroidBackGuard();
@@ -120,7 +62,6 @@
 	});
 
 	onMount(async () => {
-		void loadHomepageMessage();
 		await quranAuthService.init();
 
 		// Initialiser Discord Rich Presence
@@ -151,6 +92,7 @@
 		: 'top: calc(var(--titlebar-height) + 12px); clip-path: inset(0 -100% -100%);'}
 	toastOptions={{ className: 'app-toast' }}
 />
+
 <QuranReflectionPrompt />
 
 <div
@@ -176,15 +118,5 @@
 		{:else}
 			<Home />
 		{/if}
-		<DonationFloatingButton />
-		{#if homepageMessage && homepageMessageVisible}
-			<HomepageMessageBanner message={homepageMessage} ondismiss={dismissHomepageMessage} />
-		{/if}
-		<DonationProgressBar
-			suppressed={!homepageMessageLoaded ||
-				homepageMessageVisible ||
-				globalState.currentPage === 'batch-import' ||
-				globalState.currentPage === 'batch-workspace'}
-		/>
 	</main>
 </div>

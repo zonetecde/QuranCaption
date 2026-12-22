@@ -1,17 +1,9 @@
 <script module lang="ts">
-	import { openUrl } from '@tauri-apps/plugin-opener';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	/** @param {string} url Destination. @param {string} fallbackLabel Nom affiché en cas d'erreur. @returns {Promise<void>} */
-	export async function openSupportLink(url: string, fallbackLabel: string) {
-		try {
-			await openUrl(url);
-		} catch (error) {
-			console.error(`Failed to open ${fallbackLabel} URL:`, error);
-			toast.error(get(LL).settings.unableToOpen({ label: fallbackLabel }));
-		}
-	}
+	import DonationButtons, { openSupportLink } from '../shared/DonationButtons.svelte';
+	export { openSupportLink };
 	/** @returns {Promise<void>} Ouvre le serveur communautaire. */
 	export function openDiscord() {
 		return openSupportLink('https://discord.gg/Hxfqq2QA2J', 'Discord');
@@ -45,16 +37,9 @@
 </script>
 
 <div class="hero">
-	<h2>{$t.heading()}</h2>
-	<p>{$t.donate()}</p>
-	<div class="actions">
-		<button onclick={() => openSupportLink('https://www.paypal.me/rayanestaszewski', 'PayPal')}
-			><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#PayPal" /></svg> PayPal ↗</button
-		>
-		<button onclick={() => openSupportLink('https://ko-fi.com/vzero', 'Ko-fi')}
-			><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#Coffee" /></svg> Ko-fi ↗</button
-		>
-	</div>
+	<h2>{$LL.donation.supportFuture()}</h2>
+	<p>{$LL.donation.donationsSupport()}</p>
+	<DonationButtons />
 </div>
 <DonationProgressBar inline />
 {#if brief}<button class="more" onclick={() => go('support')}
@@ -124,19 +109,6 @@
 	button {
 		font-size: 12.5px;
 		cursor: pointer;
-	}
-	.hero button {
-		min-height: 38px;
-		border-radius: 6px;
-		padding: 0 16px;
-		font-weight: 630;
-		gap: 8px;
-		background: #ffffff12;
-		box-shadow: inset 0 0 0 1px #ffffff4a;
-	}
-	.hero button:first-child {
-		background: white;
-		color: #0b2551;
 	}
 	button:hover {
 		filter: brightness(0.9);
@@ -216,9 +188,6 @@
 			max-width: 65%;
 			font-size: 12px;
 			margin: 8px 0 15px;
-		}
-		.hero button {
-			padding: 0 11px;
 		}
 		.wallet {
 			padding-inline: 1px;

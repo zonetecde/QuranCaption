@@ -1,4 +1,15 @@
 export default {
+	checkForUpdates: 'Periksa pembaruan',
+	updateHistory: 'Riwayat rilis',
+	noReleaseNotes: 'Catatan rilis tidak tersedia.',
+	upToDate: 'Anda menggunakan versi terbaru.',
+	checkUnavailable: 'Tidak dapat memeriksa ketersediaan pembaruan. Silakan coba lagi.',
+	playUnavailable:
+		'Google Play tidak dapat memastikan ketersediaan pembaruan untuk perangkat ini. Buka toko dari Bantuan dan Tentang.',
+	openGooglePlay: 'Buka Google Play',
+	restartUpdate: 'Mulai ulang aplikasi',
+	importantUpdate: 'Pembaruan penting',
+	criticalUpdate: 'Pembaruan kritis',
 	installing: 'Menginstal...',
 	downloadingUpdate: 'Sedang unduh update...',
 	updateFailed: 'Update gagal',

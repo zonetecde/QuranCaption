@@ -186,11 +186,11 @@
 />
 {#snippet extras()}
 	<div class="extras flex items-center justify-evenly">
-		{#if VersionService.latestUpdate?.hasUpdate}
+		{#if VersionService.latestUpdate}
 			<button
 				class="w-10 cursor-pointer rounded-full hover:bg-gray-700 relative"
 				type="button"
-				onclick={() => ModalManager.newUpdateModal(VersionService.latestUpdate!)}
+				onclick={() => ModalManager.newUpdateModal('history', VersionService.latestUpdate!)}
 				aria-label={$LL.home.updateAvailableTitle()}
 			>
 				<span class="material-icons pt-2">system_update</span>

@@ -55,7 +55,11 @@ export const desktopTargets = {
 	}
 };
 
-/** Validate dispatch inputs before using them as refs, versions, or filenames. */
+/**
+ * Valide la version, les cibles et le commit avant de lancer les compilations.
+ * @param {{version: string, sha: string, targets: string, code: string, test: boolean, sourceSha: string, sourceRef: string}} inputs Entrées du workflow et contexte GitHub.
+ * @returns {object} Configuration du lancement et de la matrice.
+ */
 export function plan({ version, sha, targets, code, test, sourceSha, sourceRef }) {
 	const parts = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.exec(version);
 	if (!parts || Number(parts[1]) < 4) throw new Error('Expected a Quran Caption V4+ version');
@@ -94,7 +98,10 @@ export function plan({ version, sha, targets, code, test, sourceSha, sourceRef }
 	};
 }
 
-/** Read the same GitHub event when a failed job is retried. */
+/**
+ * Relit l'événement GitHub d'origine lors d'une nouvelle tentative.
+ * @returns {ReturnType<typeof plan>}
+ */
 export function releasePlan() {
 	const inputs = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).inputs;
 	return plan({
@@ -105,7 +112,12 @@ export function releasePlan() {
 	});
 }
 
-/** Synchronize the package, crate and Tauri versions in the CI checkout. */
+/**
+ * Aligne les versions npm, Cargo et Tauri dans la copie de travail de la CI.
+ * @param {{version: string, code: number|null}} release Version commune et code Android.
+ * @param {boolean} android Indique s'il faut configurer le code Android.
+ * @returns {void}
+ */
 export function configureVersion({ version, code }, android) {
 	for (const file of ['package.json', 'package-lock.json', 'src-tauri/tauri.conf.json']) {
 		const config = JSON.parse(readFileSync(file, 'utf8'));
@@ -129,7 +141,12 @@ export function configureVersion({ version, code }, android) {
 	}
 }
 
-/** Run a verification tool and return its output. */
+/**
+ * Exécute un outil de vérification et recueille sa sortie.
+ * @param {string} program Exécutable.
+ * @param {string[]} args Arguments transmis à l'exécutable.
+ * @returns {string} Sortie standard.
+ */
 function command(program, args) {
 	return execFileSync(program, args, {
 		encoding: 'utf8',
@@ -137,7 +154,12 @@ function command(program, args) {
 	}).trim();
 }
 
-/** Select exactly one built file so stale or ambiguous build outputs fail assembly. */
+/**
+ * Exige une seule sortie de compilation par type de paquet.
+ * @param {string} directory Dossier des sorties.
+ * @param {string} suffix Extension ou suffixe du paquet.
+ * @returns {string} Chemin du paquet.
+ */
 function one(directory, suffix) {
 	const files = readdirSync(directory, { recursive: true }).filter((file) => file.endsWith(suffix));
 	if (files.length !== 1)
@@ -145,14 +167,24 @@ function one(directory, suffix) {
 	return join(directory, files[0]);
 }
 
-/** Hash large binaries without loading them entirely into memory. */
+/**
+ * Calcule l'empreinte d'un fichier volumineux par blocs.
+ * @param {string} path Chemin du fichier.
+ * @returns {Promise<{size: number, sha256: string}>}
+ */
 export async function fileEvidence(path) {
 	const hash = createHash('sha256');
 	for await (const chunk of createReadStream(path)) hash.update(chunk);
 	return { size: statSync(path).size, sha256: hash.digest('hex') };
 }
 
-/** Check installer version evidence and stage the expected desktop filenames. */
+/**
+ * Vérifie la version des installateurs et prépare les fichiers d'une cible.
+ * @param {{version: string}} release Version attendue.
+ * @param {string} target Cible desktop.
+ * @param {string} output Dossier de préparation.
+ * @returns {void}
+ */
 function stageDesktop({ version }, target, output) {
 	const config = desktopTargets[target];
 	const bundle = join('src-tauri', 'target', config.rust, 'release', 'bundle');
@@ -201,7 +233,13 @@ function stageDesktop({ version }, target, output) {
 	}
 }
 
-/** Verify Android package metadata and signing continuity between the APK and AAB. */
+/**
+ * Vérifie les métadonnées Android et la concordance des signatures APK et AAB.
+ * @param {{version: string, code: number, sha: string}} release Version, code et commit attendus.
+ * @param {string} apk Chemin de l'APK signé.
+ * @param {string} aab Chemin de l'AAB signé.
+ * @returns {object} Métadonnées vérifiées et empreinte du certificat.
+ */
 function inspectAndroid({ version, code, sha }, apk, aab) {
 	const tools = join(process.env.ANDROID_SDK_ROOT, 'build-tools', '36.0.0');
 	const badging = command(join(tools, 'aapt2'), ['dump', 'badging', apk]);
@@ -263,7 +301,14 @@ function inspectAndroid({ version, code, sha }, apk, aab) {
 	};
 }
 
-/** Encrypt signed Android binaries for the server with a fresh disposable content key. */
+/**
+ * Chiffre les paquets Android avec une clé de contenu à usage unique.
+ * @param {object} android Métadonnées Android vérifiées.
+ * @param {Record<string, string>} files Noms et chemins des paquets signés.
+ * @param {string} pem Clé publique RSA du serveur.
+ * @param {string} output Dossier de l'artefact chiffré.
+ * @returns {Promise<object>} Métadonnées des paquets et empreintes des fichiers.
+ */
 export async function encryptAndroid(android, files, pem, output) {
 	const publicKey = createPublicKey(pem);
 	if (
@@ -306,7 +351,12 @@ export async function encryptAndroid(android, files, pem, output) {
 	return metadata;
 }
 
-/** Write build metadata and encrypted Android files, never the clear signed binaries. */
+/**
+ * Prépare les métadonnées et les fichiers chiffrés destinés à l'artefact Android.
+ * @param {{version: string, code: number, sha: string}} release Identité du build CI.
+ * @param {string} output Dossier de l'artefact.
+ * @returns {Promise<void>}
+ */
 async function stageAndroid(release, output) {
 	const build = 'src-tauri/gen/android/app/build/outputs';
 	const apk = one(join(build, 'apk'), '-release.apk');

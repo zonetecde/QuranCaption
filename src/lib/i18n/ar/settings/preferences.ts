@@ -1,8 +1,6 @@
 export default {
 	preferences: {
 		support: 'دعم المشروع',
-		heading: 'لنبقِ Quran Caption مجانيًا',
-		donate: 'تبرعاتكم تمول الخوادم وتطوير التطبيق.',
 		other: 'طرق أخرى للدعم',
 		crypto: 'العملات الرقمية',
 		search: 'ابحث في الإعدادات',

@@ -1,8 +1,6 @@
 export default {
 	preferences: {
 		support: 'Support the project',
-		heading: 'Keep Quran Caption free',
-		donate: 'Donations fund the servers and development of the app.',
 		other: 'Other ways to help',
 		crypto: 'Cryptocurrencies',
 		search: 'Search settings',

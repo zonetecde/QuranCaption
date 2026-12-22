@@ -1,7 +1,20 @@
 export default {
-	supportFuture: 'Soutenez l’avenir de Quran Caption.',
+	announcement: 'Annonce',
+	community: 'La communauté',
+	thanks: 'Merci, l’objectif du mois est atteint !',
+	write: 'Écrire une réflexion',
+	confirm: 'Publier cette réflexion sur QuranReflect et la rendre visible à tous ?',
+	discard: 'Supprimer le brouillon',
+	later: 'Plus tard',
+	goal: 'Soutien du mois',
+	support: 'Soutenir',
+	warning: 'Avertissement',
+	maintenance: 'Maintenance',
+	feature: 'Nouveauté',
+
+	supportFuture: 'Soutenir Quran Caption',
 	donationsSupport:
-		'Les dons soutiennent le temps de développement, les corrections de bugs et les fonctionnalités demandées par la communauté.',
+		'Grâce à vos dons, je peux consacrer plus de temps au développement de Quran Caption, ajouter des fonctionnalités, corriger des bugs et couvrir les frais de l’IA intégrée.',
 	makeDonation: 'Faire un don',
 	fastestOption: 'Option la plus rapide',
 	donateWithPaypal: 'Faire un don avec PayPal',

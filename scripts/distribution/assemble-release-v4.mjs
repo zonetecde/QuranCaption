@@ -24,7 +24,13 @@ const assetPrefix = `${server}/${repo}/releases/download/${release.tag}/`;
 const notesFile = `release-notes/${release.version}.md`;
 const notes = existsSync(notesFile) ? readFileSync(notesFile, 'utf8').trim() : '';
 
-/** Call GitHub with the scoped job token and reject unexpected responses. */
+/**
+ * Interroge GitHub avec les droits limités du job.
+ * @param {string} path Chemin de l'API ou URL d'envoi d'un fichier de release.
+ * @param {RequestInit} options Options de la requête.
+ * @param {boolean} allowMissing Accepte une réponse 404.
+ * @returns {Promise<Response|null>}
+ */
 async function github(path, options = {}, allowMissing = false) {
 	const response = await fetch(path.startsWith('/') ? api + path : path, {
 		...options,
@@ -42,7 +48,11 @@ async function github(path, options = {}, allowMissing = false) {
 	return response;
 }
 
-/** Paginate releases and assets without relying on the draft tag being a git ref. */
+/**
+ * Parcourt les listes de releases ou de fichiers, y compris les brouillons.
+ * @param {string} path Chemin de la collection GitHub.
+ * @returns {Promise<object[]>}
+ */
 async function list(path) {
 	const records = [];
 	for (let page = 1; ; page++) {
@@ -52,7 +62,11 @@ async function list(path) {
 	}
 }
 
-/** Ensure that assembly never mutates a published release or a draft from another commit. */
+/**
+ * Exige un brouillon associé au commit sélectionné.
+ * @param {object} draft Release retournée par GitHub.
+ * @returns {object} Brouillon confirmé.
+ */
 function requireDraft(draft) {
 	if (
 		!draft.draft ||
@@ -65,7 +79,10 @@ function requireDraft(draft) {
 	return draft;
 }
 
-/** Inspect remote pinning and reuse only a compatible, still-private draft. */
+/**
+ * Vérifie le tag distant puis crée ou récupère le brouillon de ce commit.
+ * @returns {Promise<object>}
+ */
 async function getDraft() {
 	const [ref, matches] = await Promise.all([
 		github(`${repoPath}/git/ref/tags/${release.tag}`, {}, true).then((response) =>
@@ -103,12 +120,22 @@ async function getDraft() {
 	);
 }
 
-/** Confirm the draft is still eligible before each upload or replacement. */
+/**
+ * Confirme que le brouillon est toujours modifiable avant une écriture.
+ * @param {number} id Identifiant GitHub du brouillon.
+ * @returns {Promise<object>}
+ */
 async function refreshDraft(id) {
 	return requireDraft(await (await github(`${repoPath}/releases/${id}`)).json());
 }
 
-/** Verify the exact bytes with the same minisign public key used by Tauri. */
+/**
+ * Vérifie les octets du paquet avec la clé publique configurée pour Tauri.
+ * @param {string} file Chemin du paquet.
+ * @param {string} signature Signature minisign encodée par Tauri.
+ * @param {string} pubkey Clé publique minisign encodée par Tauri.
+ * @returns {void}
+ */
 function verifySignature(file, signature, pubkey) {
 	const keyPath = join(process.env.RUNNER_TEMP, 'release-updater.pub');
 	const signaturePath = join(process.env.RUNNER_TEMP, 'release-updater.sig');
@@ -119,7 +146,12 @@ function verifySignature(file, signature, pubkey) {
 	});
 }
 
-/** Validate an asset before recording its future public URL or reusing its digest. */
+/**
+ * Vérifie les données GitHub d'un fichier et calcule son URL après promotion.
+ * @param {object} asset Fichier retourné par GitHub.
+ * @param {string} target Cible du paquet ou manifeste.
+ * @returns {{target: string, name: string, sha256: string, size: number, url: string}}
+ */
 function describeAsset(asset, target) {
 	const sha256 = /^sha256:([a-f0-9]{64})$/.exec(asset.digest)?.[1];
 	const url = assetPrefix + asset.name;
@@ -129,7 +161,15 @@ function describeAsset(asset, target) {
 	return { target, name: asset.name, sha256, size: asset.size, url };
 }
 
-/** Send an asset only once or reuse it if its size and digest still match. */
+/**
+ * Transfère un fichier ou réutilise la copie distante si son empreinte correspond.
+ * @param {object} draft Brouillon GitHub.
+ * @param {Map<string, object>} assets Fichiers présents dans le brouillon.
+ * @param {string} name Nom du fichier sur GitHub.
+ * @param {string} path Chemin du fichier local.
+ * @param {string} target Cible du paquet ou manifeste.
+ * @returns {Promise<ReturnType<typeof describeAsset>>}
+ */
 async function upload(draft, assets, name, path, target) {
 	const evidence = await fileEvidence(path);
 	let existing = assets.get(name);
@@ -166,14 +206,21 @@ async function upload(draft, assets, name, path, target) {
 	return recorded;
 }
 
-/** Download an existing private asset via its known repository and ID. */
+/**
+ * Télécharge un fichier du brouillon par son identifiant GitHub.
+ * @param {{id: number}} asset Fichier du brouillon.
+ * @returns {Promise<Response>}
+ */
 async function download(asset) {
 	return github(`${repoPath}/releases/assets/${asset.id}`, {
 		headers: { Accept: 'application/octet-stream' }
 	});
 }
 
-/** Check Android evidence against the selected version, code and exact GitHub source. */
+/**
+ * Vérifie les preuves Android pour la version, le code et le commit demandés.
+ * @returns {object|null}
+ */
 function androidMetadata() {
 	if (release.code === null) return null;
 	const android = JSON.parse(process.env.ANDROID_METADATA || 'null');

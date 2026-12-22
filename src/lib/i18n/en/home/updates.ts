@@ -1,4 +1,15 @@
 export default {
+	checkForUpdates: 'Check for updates',
+	updateHistory: 'Release history',
+	noReleaseNotes: 'No release notes are available.',
+	upToDate: 'You’re up to date.',
+	checkUnavailable: 'Couldn’t verify update availability. Please try again.',
+	playUnavailable:
+		'Google Play couldn’t confirm an update for this device. You can open the store from Help and About.',
+	openGooglePlay: 'Open Google Play',
+	restartUpdate: 'Restart app',
+	importantUpdate: 'Important update',
+	criticalUpdate: 'Critical update',
 	installing: 'Installing...',
 	downloadingUpdate: 'Downloading Update...',
 	updateFailed: 'Update Failed',

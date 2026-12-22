@@ -9,9 +9,23 @@ import {
 } from '$lib/services/app/AnalyticsService';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 
+vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$env/dynamic/public', () => ({
+	env: { PUBLIC_POSTHOG_KEY: 'test-key', PUBLIC_POSTHOG_HOST: 'https://analytics.test' }
+}));
+vi.mock('$lib/platform/capabilities', () => ({
+	getAppVersion: async () => '4.0.5',
+	getUpdateTarget: async () => ({
+		platform: 'android',
+		arch: 'aarch64',
+		androidVersionCode: 4000005
+	})
+}));
+
 type AnalyticsInternals = {
 	state: 'idle' | 'initializing' | 'ready' | 'disabled' | 'failed';
 	eventQueue: Array<{ eventName: string; properties?: Record<string, unknown> }>;
+	appOpenTracked: boolean;
 	appInstallationTracked: boolean;
 	appUpdateTracked: boolean;
 };
@@ -19,6 +33,7 @@ type AnalyticsInternals = {
 const internals = AnalyticsService as unknown as AnalyticsInternals;
 
 beforeEach(() => {
+	internals.appOpenTracked = false;
 	internals.state = 'idle';
 	internals.eventQueue = [];
 	internals.appInstallationTracked = false;
@@ -26,6 +41,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	setLocale('en');
 	internals.state = 'idle';
@@ -326,6 +342,38 @@ describe('typed analytics workflow construction', () => {
 			translation_verse_numbers_count: 1,
 			subtitles_count: 12
 		});
+	});
+
+	it('registers the Android distribution and code before flushing the queued app open', async () => {
+		const fakeWindow = {
+			location: { pathname: '/' },
+			top: null as unknown,
+			setTimeout,
+			clearTimeout
+		};
+		fakeWindow.top = fakeWindow;
+		vi.stubGlobal('window', fakeWindow);
+		vi.spyOn(posthog, 'init').mockReturnValue(posthog);
+		const register = vi.spyOn(posthog, 'register').mockImplementation(() => undefined);
+		const capture = vi.spyOn(posthog, 'capture').mockImplementation(() => undefined);
+
+		const initializing = AnalyticsService.init();
+		AnalyticsService.trackAppOpened();
+		AnalyticsService.trackAppOpened();
+		await initializing;
+
+		expect(register).toHaveBeenCalledWith(
+			expect.objectContaining({
+				platform: 'android',
+				app_platform: 'mobile',
+				app_environment: 'test',
+				android_version_code: 4000005,
+				app_version: '4.0.5'
+			})
+		);
+		expect(register.mock.invocationCallOrder[0]).toBeLessThan(capture.mock.invocationCallOrder[0]);
+		expect(capture).toHaveBeenCalledOnce();
+		expect(capture.mock.calls[0][0]).toBe('app_opened');
 	});
 
 	it('emits installation and update transitions only once per process', () => {

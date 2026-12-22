@@ -6,7 +6,7 @@ import Input from './Input.svelte';
 import Error from './Error.svelte';
 import DeleteConfirmation from './DeleteConfirmation.svelte';
 import type { Edition } from '$lib/classes/translations/Edition';
-import { type UpdateInfo } from '$lib/services/app/VersionService.svelte';
+import { type ReleaseEntry } from '$lib/services/app/VersionService.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import type Exportation from '$lib/classes/export/Exportation.svelte';
 import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
@@ -282,19 +282,30 @@ export default class ModalManager {
 		});
 	}
 
-	static async newUpdateModal(update: UpdateInfo): Promise<void> {
+	/**
+	 * Ouvre l'historique, la vérification manuelle ou une installation demandée.
+	 * @param {'history' | 'check' | 'install'} mode Action demandée.
+	 * @param {ReleaseEntry} [entry] Publication sélectionnée depuis l'accueil.
+	 * @returns {Promise<void>} Résolution à la fermeture.
+	 */
+	static async newUpdateModal(
+		mode: 'history' | 'check' | 'install',
+		entry?: ReleaseEntry
+	): Promise<void> {
 		const { default: NewUpdateModal } = await import('../home/modals/NewUpdateModal.svelte');
+		if (document.querySelector('[data-update-modal]')) return;
 		return new Promise<void>((resolve) => {
-			// Créer un conteneur pour le modal
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
+			container.dataset.updateModal = '';
 			document.body.appendChild(container);
 
 			// Monter le composant Svelte 5
 			const confirm = mount(NewUpdateModal, {
 				target: container,
 				props: {
-					update: update,
+					mode,
+					entry,
 					resolve: () => {
 						// Nettoyer et résoudre
 						unmount(confirm);

@@ -1,570 +1,347 @@
-﻿<script lang="ts">
-	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
-	import { onMount } from 'svelte';
-	import { get } from 'svelte/store';
+<script lang="ts">
+	import { onMount, untrack } from 'svelte';
 	import MarkdownIt from 'markdown-it';
-	import anchor from 'markdown-it-anchor';
-	import { slide } from 'svelte/transition';
 	import { openUrl } from '@tauri-apps/plugin-opener';
-	import { capabilities } from '$lib/platform/capabilities';
-	import {
-		VersionService,
-		releasePrefix,
-		type UpdateInfo
-	} from '$lib/services/app/VersionService.svelte';
-	import { globalState } from '$lib/runes/globalState.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import CloseButton from '$lib/components/shared/CloseButton.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
+	import { updateLabels as t } from '$lib/i18n/updateLabels';
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { VersionService, type ReleaseEntry } from '$lib/services/app/VersionService.svelte';
 
-	let { update, resolve }: { update: UpdateInfo; resolve: () => void } = $props();
-	let html = `<p>${get(LL).common.loading()}</p>`;
-	let sanitized = $state(`<p>${get(LL).common.loading()}</p>`);
-	let changelogSrcdoc = $state(
-		`<!doctype html><html><body>${get(LL).common.loading()}</body></html>`
+	let {
+		entry,
+		mode,
+		resolve
+	}: {
+		entry?: ReleaseEntry;
+		mode: 'history' | 'check' | 'install';
+		resolve: () => void;
+	} = $props();
+
+	let panel: HTMLElement;
+	let selectedId = $state(untrack(() => entry?.id));
+	const active = $derived(VersionService.latestUpdate);
+	const checkState = $derived(VersionService.checkState);
+	const installState = $derived(VersionService.updateState);
+	const busy = $derived(installState !== 'idle' && installState !== 'error');
+	const releases = $derived(
+		active && !VersionService.history.some((item) => item.id === active.id)
+			? [active, ...VersionService.history]
+			: VersionService.history
 	);
-	type DomPurifyLike = { sanitize: (dirty: string) => string };
-	let DOMPurify: DomPurifyLike | undefined;
-
-	function isDomPurifyLike(value: unknown): value is DomPurifyLike {
-		return (
-			typeof value === 'object' &&
-			value !== null &&
-			'sanitize' in value &&
-			typeof (value as DomPurifyLike).sanitize === 'function'
-		);
-	}
-
-	// markdown-it configuré avec plugins utiles
-	const md = new MarkdownIt({ html: true, linkify: true, typographer: true }).use(anchor);
-
-	onMount(async () => {
-		// DOMPurify nécessite window -> import dynamique pour éviter les erreurs côté SSR
+	const selected = $derived(releases.find((item) => item.id === selectedId) ?? releases[0]);
+	const markdown = new MarkdownIt({ html: false });
+	markdown.validateLink = (url) => {
 		try {
-			const mod = await import('dompurify');
-			const maybeDefault = (mod as { default?: unknown }).default ?? mod;
-			// some bundlers export a factory; if so, call it with window
-			if (typeof maybeDefault === 'function') {
-				const maybeInstance = (maybeDefault as (targetWindow: Window) => unknown)(window);
-				DOMPurify = isDomPurifyLike(maybeInstance) ? maybeInstance : undefined;
-			} else if (isDomPurifyLike(maybeDefault)) {
-				DOMPurify = maybeDefault;
-			}
-		} catch (_e) {
-			DOMPurify = undefined;
+			const parsed = new URL(url);
+			return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+		} catch {
+			return false;
 		}
+	};
+	markdown.renderer.rules.image = (tokens, index) =>
+		markdown.utils.escapeHtml(tokens[index].content);
+	const notes = $derived(markdown.render(selected?.markdown ?? ''));
 
-		renderMarkdown();
+	onMount(() => {
+		const opener = document.activeElement;
+		panel.focus();
+		if (mode === 'install' && entry) void VersionService.startUpdate(entry);
+		else {
+			void VersionService.checkForUpdates(mode === 'history').then((result) => {
+				const opened =
+					result?.history.find((item) => item.id === entry?.id) ??
+					result?.update ??
+					result?.history[0];
+				if (opened && mode === 'history') VersionService.track('notes_opened', opened);
+			});
+		}
+		return () => {
+			if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+		};
 	});
 
-	function renderMarkdown() {
-		const src = update?.changelog.trim() || '';
-		html = md.render(src);
-		if (DOMPurify && typeof DOMPurify.sanitize === 'function') {
-			sanitized = DOMPurify.sanitize(html);
-		} else {
-			// fallback si pas encore chargé: afficher le HTML non-sanitized (normalement on est client)
-			sanitized = html;
-		}
-		changelogSrcdoc = buildChangelogSrcdoc(sanitized);
+	/** @returns {void} Closes the dialog when the updater has released control. */
+	function close(): void {
+		if (!busy) resolve();
 	}
 
 	/**
-	 * Build the changelog iframe srcdoc.
-	 * Uses the current document's styles for theming.
-	 * @param content
+	 * Keeps keyboard navigation in the active update dialog and lets Escape close it.
+	 * @param {KeyboardEvent} event Keyboard event.
+	 * @returns {void}
 	 */
-	function buildChangelogSrcdoc(content: string): string {
-		if (typeof document === 'undefined') {
-			return `<!doctype html><html><body>${content}</body></html>`;
+	function handleKey(event: KeyboardEvent): void {
+		const dialogs = Array.from(document.querySelectorAll('.modal-wrapper'));
+		if (event.defaultPrevented || (dialogs.length && panel.parentElement !== dialogs.at(-1)))
+			return;
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			close();
 		}
-
-		const rootStyles = getComputedStyle(document.body);
-		const bgPrimary = rootStyles.getPropertyValue('--bg-primary').trim() || '#111827';
-		const bgSecondary = rootStyles.getPropertyValue('--bg-secondary').trim() || '#1f2937';
-		const bgAccent = rootStyles.getPropertyValue('--bg-accent').trim() || '#0f172a';
-		const textPrimary = rootStyles.getPropertyValue('--text-primary').trim() || '#f9fafb';
-		const textSecondary = rootStyles.getPropertyValue('--text-secondary').trim() || '#d1d5db';
-		const textThirdly = rootStyles.getPropertyValue('--text-thirdly').trim() || '#9ca3af';
-		const borderColor = rootStyles.getPropertyValue('--border-color').trim() || '#374151';
-		const accentPrimary = rootStyles.getPropertyValue('--accent-primary').trim() || '#60a5fa';
-		const accentSecondary = rootStyles.getPropertyValue('--accent-secondary').trim() || '#3b82f6';
-
-		return `<!doctype html>
-<html lang="en">
-<head>
-	<meta charset="utf-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<style>
-		:root {
-			color-scheme: dark;
-			--bg-primary: ${bgPrimary};
-			--bg-secondary: ${bgSecondary};
-			--bg-accent: ${bgAccent};
-			--text-primary: ${textPrimary};
-			--text-secondary: ${textSecondary};
-			--text-thirdly: ${textThirdly};
-			--border-color: ${borderColor};
-			--accent-primary: ${accentPrimary};
-			--accent-secondary: ${accentSecondary};
+		if (event.key !== 'Tab') return;
+		const items = Array.from(
+			panel.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), a[href]')
+		).filter((element) => element.getClientRects().length);
+		const first = items[0] ?? panel;
+		const last = items.at(-1) ?? panel;
+		if (
+			!panel.contains(document.activeElement) ||
+			document.activeElement === panel ||
+			document.activeElement === (event.shiftKey ? first : last)
+		) {
+			event.preventDefault();
+			(event.shiftKey ? last : first).focus();
 		}
-
-		html, body {
-			margin: 0;
-			min-height: 100%;
-			background: var(--bg-accent);
-			color: var(--text-primary);
-			font-family: Arial, sans-serif;
-		}
-
-		body {
-			box-sizing: border-box;
-			padding: 1rem;
-		}
-
-		* {
-			box-sizing: border-box;
-		}
-
-		p, li, blockquote, td, th {
-			color: var(--text-secondary);
-			line-height: 1.65;
-		}
-
-		h1, h2, h3, h4, h5, h6 {
-			color: var(--text-primary);
-			margin: 1.25em 0 0.5em;
-			line-height: 1.25;
-		}
-
-		h1 { font-size: 1.5rem; }
-		h2 { font-size: 1.25rem; }
-		h3 { font-size: 1.1rem; }
-
-		strong, b {
-			color: var(--text-primary);
-			font-weight: 700;
-		}
-
-		a {
-			color: var(--accent-primary);
-		}
-
-		a:hover {
-			color: var(--accent-secondary);
-		}
-
-		code {
-			background: var(--bg-secondary);
-			color: var(--accent-primary);
-			padding: 0.15rem 0.35rem;
-			border-radius: 0.35rem;
-			border: 1px solid color-mix(in srgb, var(--border-color) 85%, transparent);
-		}
-
-		pre {
-			background: var(--bg-primary);
-			color: var(--text-primary);
-			padding: 1rem;
-			border-radius: 0.75rem;
-			border: 1px solid var(--border-color);
-			overflow: auto;
-		}
-
-		pre code {
-			background: transparent;
-			border: 0;
-			padding: 0;
-			color: inherit;
-		}
-
-		hr {
-			border: 0;
-			border-top: 1px solid var(--border-color);
-			margin: 1.25rem 0;
-		}
-
-		blockquote {
-			margin: 1rem 0;
-			padding: 0.75rem 1rem;
-			border-inline-start: 4px solid var(--accent-primary);
-			background: color-mix(in srgb, var(--bg-secondary) 82%, transparent);
-		}
-
-		table {
-			width: 100%;
-			border-collapse: collapse;
-		}
-
-		th, td {
-			border: 1px solid var(--border-color);
-			padding: 0.5rem 0.75rem;
-		}
-
-		ul, ol {
-			padding-inline-start: 1.5rem;
-		}
-
-		img {
-			max-width: 100%;
-		}
-	</style>
-</head>
-<body>
-	${content}
-</body>
-</html>`;
 	}
 
-	async function startUpdate() {
-		if (capabilities.nativeUpdater) await VersionService.downloadAndInstall();
-		else await openManualDownloadPage();
+	/**
+	 * Opens vetted editorial links outside the app.
+	 * @param {MouseEvent} event Notes click.
+	 * @returns {void}
+	 */
+	function openLink(event: MouseEvent): void {
+		const link = event.target instanceof Element && event.target.closest('a');
+		if (link instanceof HTMLAnchorElement) {
+			event.preventDefault();
+			void openUrl(link.href).catch(console.error);
+		}
 	}
 
-	async function openManualDownloadPage() {
-		await openUrl(
-			`https://github.com/zonetecde/QuranCaption/releases/tag/${releasePrefix}${update.latestVersion}`
-		);
+	/**
+	 * Selects release notes and records a deliberate navigation.
+	 * @param {string} id Selected release identifier.
+	 * @returns {void}
+	 */
+	function selectRelease(id: string): void {
+		if (selected?.id === id) return;
+		const next = releases.find((item) => item.id === id);
+		if (!next) return;
+		selectedId = next.id;
+		VersionService.track('notes_opened', next);
 	}
-
-	function dismissModal() {
-		globalState.settings!.persistentUiState.lastClosedUpdateModal = new Date().toISOString();
-		resolve();
-	}
-
-	// Reactive derivations from VersionService state
-	let updateState = $derived(VersionService.updateState);
-	let downloadProgress = $derived(VersionService.downloadProgress);
-	let downloadedBytes = $derived(VersionService.downloadedBytes);
-	let totalBytes = $derived(VersionService.totalBytes);
-	let updateError = $derived(VersionService.updateError);
-	let currentTheme = $derived(globalState.settings?.persistentUiState?.theme || 'default');
-	let isUpdating = $derived(
-		updateState === 'downloading' || updateState === 'installing' || updateState === 'done'
-	);
-
-	$effect(() => {
-		currentTheme;
-		renderMarkdown();
-	});
 </script>
 
+<svelte:window onkeydown={handleKey} />
 <div
-	use:modalSheet={() => {
-		if (!isUpdating) dismissModal();
-	}}
-	class="bg-secondary border-color border rounded-2xl w-[600px] max-w-[90vw] h-[500px] shadow-2xl shadow-black flex flex-col relative"
-	transition:slide
+	role="dialog"
+	tabindex="-1"
+	aria-modal="true"
+	aria-labelledby="update-heading"
+	bind:this={panel}
+	use:modalSheet={close}
+	class="release-modal bg-secondary border border-color rounded-2xl flex flex-col"
 >
-	<!-- Header with gradient background -->
-	<div
-		class="bg-gradient-to-r from-accent-primary to-accent-secondary rounded-t-2xl px-6 py-6 border-b border-color"
-	>
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-4">
-				<div class="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center shadow-lg">
-					{#if updateState === 'done'}
-						<span class="material-icons text-green-400 text-xl">check_circle</span>
-					{:else if updateState === 'error'}
-						<span class="material-icons text-red-400 text-xl">error</span>
-					{:else if isUpdating}
-						<span class="material-icons text-accent-primary text-xl animate-spin">sync</span>
-					{:else}
-						<span class="material-icons text-accent-primary text-xl">system_update</span>
+	<header class="flex items-center justify-between gap-4 border-b border-color p-4">
+		<h2 id="update-heading" class="text-lg font-semibold">{$LL.home.whatsNew()}</h2>
+		{#if !busy}<CloseButton onclick={close} />{/if}
+	</header>
+
+	{#if releases.length}
+		<div class="release-layout">
+			<nav aria-label={$t.updateHistory()}>
+				{#each releases as release (release.id)}
+					<button
+						type="button"
+						aria-current={selected?.id === release.id ? 'true' : undefined}
+						class:current={selected?.id === release.id}
+						onclick={() => selectRelease(release.id)}><bdi>{release.version}</bdi></button
+					>
+				{/each}
+			</nav>
+			<label class="release-select text-sm">
+				{$t.updateHistory()}
+				<select value={selected?.id} onchange={(event) => selectRelease(event.currentTarget.value)}>
+					{#each releases as release (release.id)}
+						<option value={release.id}>{release.version}</option>
+					{/each}
+				</select>
+			</label>
+			{#if selected}
+				<div class="release-content" dir="auto">
+					<h3 class="font-semibold text-lg">{selected.title || selected.version}</h3>
+					{#if selected.summary}<p class="mt-2 text-secondary">{selected.summary}</p>{/if}
+					{#if notes}
+						<!-- The parser escapes HTML and renders only HTTPS links and plain image labels. -->
+						<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+						<div class="release-notes" onclick={openLink}>{@html notes}</div>
+					{:else if !selected.summary}
+						<p class="text-secondary">{$t.noReleaseNotes()}</p>
 					{/if}
 				</div>
-				<div>
-					<h2 class="text-2xl font-bold text-primary">
-						{#if updateState === 'done'}
-							{$LL.home.updateInstalled()}
-						{:else if updateState === 'installing'}
-							{$LL.home.installing()}
-						{:else if updateState === 'downloading'}
-							{$LL.home.downloadingUpdate()}
-						{:else if updateState === 'error'}
-							{$LL.home.updateFailed()}
-						{:else}
-							{$LL.home.updateAvailableTitle()}
-						{/if}
-					</h2>
-					<p class="text-sm text-secondary">
-						{#if updateState === 'done'}
-							{$LL.home.restartingApp()}
-						{:else if updateState === 'downloading'}
-							{VersionService.formatBytes(downloadedBytes)} / {totalBytes > 0
-								? VersionService.formatBytes(totalBytes)
-								: '...'}
-						{:else if updateState === 'installing'}
-							{$LL.home.applyingUpdate()}
-						{:else if updateState === 'error'}
-							{updateError || $LL.home.anErrorOccurred()}
-						{:else}
-							{$LL.home.versionXReady({ version: update!.latestVersion || 'Unknown' })}
-						{/if}
-					</p>
-				</div>
-			</div>
+			{/if}
+		</div>
+	{/if}
 
-			<!-- Close button (hidden during update) -->
-			{#if !isUpdating}
+	<div class="mt-auto border-t border-color p-4">
+		<div aria-live="polite">
+			{#if installState === 'downloading'}
+				<p>
+					{$LL.home.downloadingUpdate()}
+					{VersionService.formatBytes(VersionService.downloadedBytes)}
+					{#if VersionService.totalBytes}
+						/ {VersionService.formatBytes(VersionService.totalBytes)}
+					{/if}
+				</p>
+				<progress
+					aria-label={$LL.home.downloadingUpdate()}
+					max={VersionService.totalBytes || undefined}
+					value={VersionService.totalBytes ? VersionService.downloadedBytes : undefined}
+				></progress>
+			{:else if installState === 'installing'}
+				<p>{$LL.home.installing()}</p>
+			{:else if installState === 'done'}
+				<p>{$LL.home.restartingApp()}</p>
+			{:else if installState === 'error'}
+				<p class="text-red-500">
+					{VersionService.updateError === 'authorization'
+						? $t.checkUnavailable()
+						: $LL.home.updateFailed()}
+				</p>
+			{:else if checkState === 'checking' || installState === 'authorizing'}
+				<p>{$LL.common.loading()}</p>
+			{:else if checkState === 'unavailable'}
+				<p>{$t.checkUnavailable()}</p>
+			{:else if checkState === 'playUnavailable'}
+				<p>{$t.playUnavailable()}</p>
+			{:else if checkState === 'ready' && !active && mode === 'check'}
+				<p>{$t.upToDate()}</p>
+			{:else if checkState === 'ready' && !releases.length}
+				<p>{$t.noReleaseNotes()}</p>
+			{/if}
+		</div>
+
+		{#if !busy}
+			<div class="flex flex-wrap justify-end gap-2 mt-3">
 				<button
-					class="w-10 h-10 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary group cursor-pointer"
-					onclick={dismissModal}
+					type="button"
+					class="btn"
+					disabled={checkState === 'checking'}
+					onclick={() => VersionService.checkForUpdates(mode === 'history')}
 				>
-					<span
-						class="material-icons text-lg group-hover:rotate-90 transition-transform duration-200"
+					{$t.checkForUpdates()}
+				</button>
+				{#if VersionService.updateError === 'restart'}
+					<button type="button" class="btn-accent" onclick={() => VersionService.retryRestart()}>
+						{$t.restartUpdate()}
+					</button>
+				{:else if active}
+					<button
+						type="button"
+						class="btn-accent"
+						disabled={checkState === 'checking'}
+						onclick={() => VersionService.startUpdate(active)}
 					>
-						close
-					</span>
-				</button>
-			{/if}
-		</div>
-
-		<!-- Progress bar (shown during download/install) -->
-		{#if isUpdating}
-			<div class="mt-4">
-				<div class="w-full bg-white/10 rounded-full h-2.5 overflow-hidden">
-					<div
-						class={`h-full rounded-full transition-all duration-300 ease-out ${
-							updateState === 'downloading' ? 'bg-[var(--text-primary)]' : 'bg-green-400'
-						}`}
-						style="width: {downloadProgress}%"
-					></div>
-				</div>
-				<div class="flex justify-between mt-1.5">
-					<span class="text-xs text-secondary">
-						{#if updateState === 'done'}
-							{$LL.home.complete()}
-						{:else if updateState === 'installing'}
-							{$LL.home.installing()}
-						{:else}
-							{$LL.home.downloading()}
-						{/if}
-					</span>
-					<span class="text-xs text-secondary font-medium">
-						{downloadProgress}%
-					</span>
-				</div>
+						{isAndroid
+							? $t.openGooglePlay()
+							: installState === 'error'
+								? $LL.common.retry()
+								: $LL.home.updateNow()}
+					</button>
+				{/if}
 			</div>
 		{/if}
-	</div>
-
-	<!-- Content -->
-	<div class="flex-1 flex flex-col p-6 min-h-0">
-		{#if updateState === 'error'}
-			<!-- Error state -->
-			<div class="flex-1 flex flex-col items-center justify-center text-center gap-4">
-				<div class="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center">
-					<span class="material-icons text-red-400 text-3xl">warning</span>
-				</div>
-				<div>
-					<h3 class="text-lg font-semibold text-primary mb-2">{$LL.home.updateFailedTitle()}</h3>
-					<p class="text-sm text-secondary max-w-sm">
-						{updateError || $LL.home.updateFailedMessage()}
-					</p>
-				</div>
-			</div>
-		{:else if updateState === 'done'}
-			<!-- Success state -->
-			<div class="flex-1 flex flex-col items-center justify-center text-center gap-4">
-				<div
-					class="w-16 h-16 bg-green-500/10 rounded-full flex items-center justify-center animate-bounce"
-				>
-					<span class="material-icons text-green-400 text-3xl">rocket_launch</span>
-				</div>
-				<div>
-					<h3 class="text-lg font-semibold text-primary mb-2">{$LL.home.updateInstalled()}</h3>
-					<p class="text-sm text-secondary">{$LL.home.updateInstalledMessage()}</p>
-				</div>
-			</div>
-		{:else}
-			<!-- Update info / Changelog -->
-			<div class="mb-4">
-				<div class="flex items-center gap-2 mb-2">
-					<span class="material-icons text-accent-primary text-base">new_releases</span>
-					<h3 class="text-lg font-semibold text-primary">{$LL.home.whatsNew()}</h3>
-				</div>
-				<div
-					class="w-full h-px bg-gradient-to-r from-transparent via-border-color to-transparent"
-				></div>
-			</div>
-
-			<!-- Changelog content - scrollable -->
-			<div class="flex-1 min-h-0">
-				<div
-					class="changelog-prose prose prose-sm max-w-none h-full bg-accent px-4 rounded-lg overflow-auto border border-color"
-				>
-					{#key changelogSrcdoc}
-						<iframe
-							title={$LL.home.updateChangelog()}
-							class="h-full w-full rounded-lg"
-							srcdoc={changelogSrcdoc}
-							sandbox="allow-popups allow-popups-to-escape-sandbox"
-						></iframe>
-					{/key}
-				</div>
-			</div>
-		{/if}
-
-		<!-- Action buttons -->
-		<div class="flex justify-end gap-3 mt-6 pt-4 border-t border-color">
-			{#if updateState === 'error'}
-				<button
-					class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105"
-					onclick={() => {
-						VersionService.resetUpdateState();
-						dismissModal();
-					}}
-				>
-					{$LL.common.close()}
-				</button>
-				<button
-					class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105 flex items-center gap-2"
-					onclick={openManualDownloadPage}
-				>
-					<span class="material-icons text-sm">open_in_new</span>
-					{$LL.home.downloadManually()}
-				</button>
-				<button
-					class="btn-accent px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105 shadow-lg hover:shadow-xl flex items-center gap-2"
-					onclick={() => {
-						VersionService.resetUpdateState();
-						startUpdate();
-					}}
-				>
-					<span class="material-icons text-sm">refresh</span>
-					{$LL.common.retry()}
-				</button>
-			{:else if isUpdating}
-				<div class="flex items-center gap-2 text-sm text-secondary">
-					<span class="material-icons text-base animate-spin">hourglass_empty</span>
-					{$LL.home.pleaseDontClose()}
-				</div>
-			{:else}
-				<button
-					class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105"
-					onclick={dismissModal}
-				>
-					{$LL.home.later()}
-				</button>
-				<button
-					class="btn px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105 flex items-center gap-2"
-					onclick={openManualDownloadPage}
-				>
-					<span class="material-icons text-sm">open_in_new</span>
-					{$LL.home.downloadManually()}
-				</button>
-				<button
-					class="btn-accent px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105 shadow-lg hover:shadow-xl flex items-center gap-2"
-					onclick={startUpdate}
-				>
-					<span class="material-icons text-sm">download</span>
-					{$LL.home.updateNow()}
-				</button>
-			{/if}
-		</div>
 	</div>
 </div>
 
 <style>
-	/* Enhanced prose styling for better markdown rendering */
-	:global(.changelog-prose) {
-		color: var(--text-primary) !important;
+	.release-modal {
+		width: min(820px, 94vw);
+		max-height: 88dvh;
+		min-height: min(420px, 78dvh);
 	}
 
-	:global(
-		.changelog-prose h1,
-		.changelog-prose h2,
-		.changelog-prose h3,
-		.changelog-prose h4,
-		.changelog-prose h5,
-		.changelog-prose h6
-	) {
-		color: var(--text-primary) !important;
-		margin-top: 1.5em !important;
-		margin-bottom: 0.5em !important;
+	.release-layout {
+		display: grid;
+		grid-template-columns: minmax(100px, 155px) minmax(0, 1fr);
+		min-height: 0;
 	}
 
-	:global(.changelog-prose h1) {
-		font-size: 1.5em !important;
-		font-weight: 700 !important;
+	nav,
+	.release-content {
+		overflow: auto;
 	}
 
-	:global(.changelog-prose h2) {
-		font-size: 1.3em !important;
-		font-weight: 600 !important;
+	nav {
+		border-inline-end: 1px solid var(--border-color);
+		padding: 12px;
 	}
 
-	:global(.changelog-prose h3) {
-		font-size: 1.1em !important;
-		font-weight: 600 !important;
+	nav button {
+		display: block;
+		width: 100%;
+		text-align: start;
+		padding: 7px 10px;
+		border-radius: 6px;
 	}
 
-	:global(.changelog-prose p) {
-		color: var(--text-secondary) !important;
-		margin-bottom: 1em !important;
+	nav button:hover,
+	nav button.current {
+		background: var(--bg-accent);
 	}
 
-	:global(.changelog-prose ul, .changelog-prose ol) {
-		color: var(--text-secondary) !important;
-		margin: 1em 0 !important;
+	.release-select {
+		display: none;
 	}
 
-	:global(.changelog-prose li) {
-		color: var(--text-secondary) !important;
-		margin: 0.25em 0 !important;
+	.release-content {
+		padding: 16px;
+		overflow-wrap: anywhere;
 	}
 
-	:global(.changelog-prose strong) {
-		color: var(--text-primary) !important;
-		font-weight: 600 !important;
+	.release-notes :global(p),
+	.release-notes :global(ul),
+	.release-notes :global(ol),
+	.release-notes :global(h1),
+	.release-notes :global(h2),
+	.release-notes :global(h3),
+	.release-notes :global(h4),
+	.release-notes :global(pre) {
+		margin-block: 0.8em;
 	}
 
-	:global(.changelog-prose code) {
-		background-color: var(--bg-secondary) !important;
-		color: var(--accent-primary) !important;
-		padding: 0.2em 0.4em !important;
-		border-radius: 0.25rem !important;
-		font-size: 0.9em !important;
-		border: 1px solid var(--border-color) !important;
+	.release-notes :global(h1),
+	.release-notes :global(h2),
+	.release-notes :global(h3) {
+		font-weight: 650;
 	}
 
-	:global(.changelog-prose a) {
-		color: var(--accent-primary) !important;
-		text-decoration: underline !important;
+	.release-notes :global(ul),
+	.release-notes :global(ol) {
+		padding-inline-start: 1.5em;
+		list-style: revert;
 	}
 
-	:global(.changelog-prose a:hover) {
-		color: var(--accent-secondary) !important;
+	.release-notes :global(a) {
+		color: var(--accent-primary);
+		text-decoration: underline;
 	}
 
-	/* Spin animation for sync icon */
-	@keyframes spin {
-		from {
-			transform: rotate(0deg);
+	.release-notes :global(pre) {
+		padding: 8px;
+		overflow: auto;
+		border-radius: 6px;
+		background: var(--bg-accent);
+	}
+
+	progress {
+		width: 100%;
+	}
+
+	@media (max-width: 640px) {
+		.release-layout {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto minmax(0, 1fr);
 		}
-		to {
-			transform: rotate(360deg);
+		nav {
+			display: none;
 		}
-	}
-	.animate-spin {
-		animation: spin 1s linear infinite;
-	}
-
-	/* Bounce animation for success icon */
-	@keyframes bounce {
-		0%,
-		100% {
-			transform: translateY(0);
+		.release-select {
+			display: flex;
+			padding: 12px 16px 0;
+			gap: 8px;
+			align-items: center;
 		}
-		50% {
-			transform: translateY(-10px);
-		}
-	}
-	.animate-bounce {
-		animation: bounce 1s ease-in-out infinite;
-	}
-
-	/* Icon rotation on close button hover */
-	.group:hover .group-hover\:rotate-90 {
-		transform: rotate(90deg);
 	}
 </style>

@@ -2,7 +2,7 @@ import posthog from 'posthog-js';
 import { env } from '$env/dynamic/public';
 import { browser } from '$app/environment';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { VersionService } from './VersionService.svelte';
+import { getAppVersion, getUpdateTarget } from '$lib/platform/capabilities';
 import type { UnknownRecord } from '$lib/types/common';
 import { locale } from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -185,6 +185,7 @@ function isForbiddenPropertyKey(key: string): boolean {
 		normalizedKey.includes('error') &&
 		!normalizedKey.endsWith('_code') &&
 		!normalizedKey.endsWith('_kind') &&
+		normalizedKey !== 'error_category' &&
 		!normalizedKey.endsWith('_count')
 	) {
 		return true;
@@ -298,6 +299,7 @@ export function isMainAnalyticsSurface(
 export class AnalyticsService {
 	private static state: AnalyticsState = 'idle';
 	private static eventQueue: Array<{ eventName: string; properties?: UnknownRecord }> = [];
+	private static appOpenTracked = false;
 	private static appInstallationTracked = false;
 	private static appUpdateTracked = false;
 
@@ -351,18 +353,35 @@ export class AnalyticsService {
 				person_profiles: 'identified_only'
 			});
 
-			const versionPromise = VersionService.getAppVersion();
-			const timeoutPromise = new Promise<string>((resolve) =>
-				setTimeout(() => resolve('0.0.0'), 2000)
-			);
-			const appVersion = await Promise.race([versionPromise, timeoutPromise]);
+			let timer: number | undefined;
+			const timeout = new Promise<undefined>((resolve) => {
+				timer = window.setTimeout(resolve, 2000);
+			});
+			const [appVersion, target] = await Promise.all([
+				Promise.race([getAppVersion().catch(() => undefined), timeout]),
+				Promise.race([getUpdateTarget().catch(() => undefined), timeout])
+			]);
+			window.clearTimeout(timer);
+			const platform = target?.platform ?? (target === null ? 'browser' : 'unknown');
+			const appPlatform = ['windows', 'macos', 'linux'].includes(platform)
+				? 'desktop'
+				: ['android', 'ios'].includes(platform)
+					? 'mobile'
+					: platform === 'browser'
+						? 'browser'
+						: 'unknown';
 
 			posthog.register({
 				app_name: 'Quran Caption',
-				platform: 'desktop',
-				app_platform: 'desktop',
-				analytics_schema_version: 2,
-				app_version: appVersion,
+				platform,
+				app_platform: appPlatform,
+				app_environment:
+					target && import.meta.env.PROD && import.meta.env.VITE_ANALYTICS_ENVIRONMENT !== 'test'
+						? 'production'
+						: 'test',
+				android_version_code: target?.androidVersionCode ?? null,
+				analytics_schema_version: 3,
+				app_version: appVersion ?? '0.0.0',
 				app_locale: get(locale)
 			});
 
@@ -462,6 +481,8 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackAppOpened(): void {
+		if (this.appOpenTracked) return;
+		this.appOpenTracked = true;
 		this.track('app_opened');
 	}
 

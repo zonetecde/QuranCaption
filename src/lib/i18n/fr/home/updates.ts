@@ -1,4 +1,15 @@
 export default {
+	checkForUpdates: 'Vérifier les mises à jour',
+	updateHistory: 'Historique des versions',
+	noReleaseNotes: 'Aucune note de version disponible.',
+	upToDate: 'Vous êtes à jour.',
+	checkUnavailable: 'Impossible de vérifier les mises à jour. Réessayez.',
+	playUnavailable:
+		'Google Play n’a pas pu confirmer une mise à jour pour cet appareil. Vous pouvez ouvrir la boutique depuis Aide et à propos.',
+	openGooglePlay: 'Ouvrir Google Play',
+	restartUpdate: 'Redémarrer l’application',
+	importantUpdate: 'Mise à jour importante',
+	criticalUpdate: 'Mise à jour critique',
 	installing: 'Installation...',
 	downloadingUpdate: 'Téléchargement de la mise à jour...',
 	updateFailed: 'Échec de la mise à jour',

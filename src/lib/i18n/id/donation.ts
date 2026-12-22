@@ -1,7 +1,20 @@
 export default {
-	supportFuture: 'Dukung masa depan Quran Caption.',
+	announcement: 'Pengumuman',
+	community: 'Komunitas',
+	thanks: 'Terima kasih, target bulan ini tercapai!',
+	write: 'Tulis renungan',
+	confirm: 'Publikasikan renungan ini di QuranReflect agar dapat dibaca semua orang?',
+	discard: 'Hapus draf',
+	later: 'Nanti',
+	goal: 'Dukungan bulanan',
+	support: 'Dukung',
+	warning: 'Peringatan',
+	maintenance: 'Pemeliharaan',
+	feature: 'Fitur baru',
+
+	supportFuture: 'Dukung Quran Caption',
 	donationsSupport:
-		'Donasi membantu waktu development, perbaikan bug, dan fitur yang diminta komunitas.',
+		'Berkat donasi Anda, saya bisa meluangkan lebih banyak waktu untuk mengembangkan Quran Caption, menambahkan fitur, memperbaiki bug, dan membayar biaya penggunaan AI di aplikasi.',
 	makeDonation: 'Beri donasi',
 	fastestOption: 'Opsi tercepat',
 	donateWithPaypal: 'Donasi dengan PayPal',

@@ -1,8 +1,6 @@
 export default {
 	preferences: {
 		support: 'Dukung proyek',
-		heading: 'Bantu Quran Caption tetap gratis',
-		donate: 'Donasi Anda membiayai server dan pengembangan aplikasi.',
 		other: 'Cara lain untuk membantu',
 		crypto: 'Mata uang kripto',
 		search: 'Cari pengaturan',

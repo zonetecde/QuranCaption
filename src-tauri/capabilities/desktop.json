@@ -19,7 +19,8 @@
 		"core:window:allow-set-skip-taskbar",
 		"core:window:allow-set-always-on-top",
 		"core:window:allow-set-position",
-		"updater:default",
+		"updater:allow-download",
+		"updater:allow-install",
 		"process:allow-restart"
 	]
 }

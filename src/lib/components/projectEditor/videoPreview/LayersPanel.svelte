@@ -484,6 +484,11 @@
 	b {
 		font-weight: 500;
 	}
+	/* Android peut cibler l’icône voisine lors d’un appui sur la poignée. */
+	.grip:not(:empty),
+	.grip:not(:empty) + .name .icon {
+		touch-action: none;
+	}
 	.grip {
 		color: var(--text-secondary);
 		opacity: 0.45;

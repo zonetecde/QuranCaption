@@ -10,6 +10,7 @@ type UpdateLabel =
 	| 'checkUnavailable'
 	| 'playUnavailable'
 	| 'openGooglePlay'
+	| 'updateTo'
 	| 'restartUpdate'
 	| 'importantUpdate'
 	| 'criticalUpdate';

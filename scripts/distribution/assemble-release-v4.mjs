@@ -1,16 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import {
-	appendFileSync,
-	createReadStream,
-	createWriteStream,
-	existsSync,
-	readFileSync,
-	writeFileSync
-} from 'node:fs';
+import { appendFileSync, createReadStream, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { desktopTargets, fileEvidence, releasePlan } from './release-v4.mjs';
+import { transferDesktop, desktopTargets, fileEvidence, releasePlan } from './release-v4.mjs';
 
 const release = releasePlan();
 const {
@@ -21,8 +13,6 @@ const {
 } = process.env;
 const repoPath = `/repos/${repo}`;
 const assetPrefix = `${server}/${repo}/releases/download/${release.tag}/`;
-const notesFile = `release-notes/${release.version}.md`;
-const notes = existsSync(notesFile) ? readFileSync(notesFile, 'utf8').trim() : '';
 
 /**
  * Interroge GitHub avec les droits limités du job.
@@ -80,7 +70,7 @@ function requireDraft(draft) {
 }
 
 /**
- * Vérifie le tag distant puis crée ou récupère le brouillon de ce commit.
+ * Vérifie le tag distant et exige la réservation privée de ce commit.
  * @returns {Promise<object>}
  */
 async function getDraft() {
@@ -92,32 +82,8 @@ async function getDraft() {
 			entries.filter((entry) => entry.tag_name === release.tag)
 		)
 	]);
-	const commit =
-		ref?.object?.type === 'tag'
-			? (await (await github(`${repoPath}/git/tags/${ref.object.sha}`)).json()).object
-			: ref?.object;
-	if (ref && (release.test || commit?.type !== 'commit' || commit.sha !== release.sha)) {
-		throw new Error('Release tag already exists at an incompatible ref');
-	}
-	if (matches.length > 1) throw new Error('Multiple GitHub releases have this tag');
-	if (matches.length === 1) return requireDraft(matches[0]);
-	return requireDraft(
-		await (
-			await github(`${repoPath}/releases`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					tag_name: release.tag,
-					target_commitish: release.sha,
-					name: `Quran Caption ${release.tag}`,
-					body: notes,
-					draft: true,
-					prerelease: false,
-					generate_release_notes: false
-				})
-			})
-		).json()
-	);
+	if (ref || matches.length !== 1) throw new Error('Expected one reserved draft and no public tag');
+	return requireDraft(matches[0]);
 }
 
 /**
@@ -207,17 +173,6 @@ async function upload(draft, assets, name, path, target) {
 }
 
 /**
- * Télécharge un fichier du brouillon par son identifiant GitHub.
- * @param {{id: number}} asset Fichier du brouillon.
- * @returns {Promise<Response>}
- */
-async function download(asset) {
-	return github(`${repoPath}/releases/assets/${asset.id}`, {
-		headers: { Accept: 'application/octet-stream' }
-	});
-}
-
-/**
  * Vérifie les preuves Android pour la version, le code et le commit demandés.
  * @returns {object|null}
  */
@@ -249,6 +204,16 @@ const local = new Map();
 for (const { target } of release.desktop) {
 	const directory = `release-input/desktop-${target}`;
 	const signatures = {};
+	const config = desktopTargets[target];
+	for (const name of [...config.files, ...Object.values(config.updaters).map((n) => n + '.sig')]) {
+		await transferDesktop(
+			directory,
+			name,
+			process.env.QC_DESKTOP_ARTIFACT_KEY,
+			process.env.GITHUB_RUN_ID,
+			true
+		);
+	}
 	for (const [platform, updater] of Object.entries(desktopTargets[target].updaters)) {
 		const signature = readFileSync(join(directory, updater + '.sig'), 'utf8').trim();
 		verifySignature(join(directory, updater), signature, pubkey);
@@ -269,16 +234,8 @@ for (const [target, config] of Object.entries(desktopTargets)) {
 	if (build) {
 		for (const name of files)
 			assets.push(await upload(draft, remote, name, join(build.directory, name), target));
-	} else if (files.every((name) => remote.get(name)?.state === 'uploaded')) {
-		for (const name of files) assets.push(describeAsset(remote.get(name), target));
-		for (const [platform, updater] of Object.entries(config.updaters)) {
-			const updaterPath = join(process.env.RUNNER_TEMP, updater);
-			const response = await download(remote.get(updater));
-			await pipeline(Readable.fromWeb(response.body), createWriteStream(updaterPath));
-			const signature = (await (await download(remote.get(updater + '.sig'))).text()).trim();
-			verifySignature(updaterPath, signature, pubkey);
-			signatures[platform] = signature;
-		}
+	} else if (files.some((name) => remote.has(name))) {
+		throw new Error('Unexpected assets from another build in this draft');
 	}
 	for (const [platform, signature] of Object.entries(signatures)) {
 		platforms[platform] = { signature, url: assetPrefix + config.updaters[platform] };

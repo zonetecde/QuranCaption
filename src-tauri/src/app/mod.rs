@@ -9,7 +9,6 @@ use crate::binaries;
 mod invoke;
 #[cfg(desktop)]
 mod screenshot;
-#[cfg(desktop)]
 mod updater;
 
 #[cfg(desktop)]

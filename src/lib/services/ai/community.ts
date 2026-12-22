@@ -44,7 +44,7 @@ export async function community(
 ): Promise<unknown> {
 	const copy = get(LL).editor.manualAi;
 	if (!localStorage.getItem(consentKey)) throw new Error(copy.access());
-	const body = JSON.stringify({ ...input, version: 1 });
+	const body = JSON.stringify({ ...input, version: 1, consent: true });
 	if (
 		/"(?:api[_-]?key|openAiApiKey|password|access_token|authorization|refresh_token|secret)"\s*:/i.test(
 			body

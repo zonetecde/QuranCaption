@@ -1,3 +1,4 @@
+import { consentKey } from '$lib/services/ai/community';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
@@ -699,4 +700,37 @@ test('blocks a locked translation before preparing AI prompts', async () => {
 	await modal.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	expect(modal.container.textContent).toContain('Unlock track · French editing');
 	expect(vi.mocked(invoke).mock.calls.length).toBe(calls);
+});
+
+test('uses all cached segments without sending a model request and waits for approval', async () => {
+	localStorage.setItem(consentKey, '1');
+	try {
+		const fetchMock = vi.fn().mockResolvedValue(
+			new Response(
+				JSON.stringify([
+					[
+						[0, 0],
+						[1, 1]
+					]
+				])
+			)
+		);
+		vi.stubGlobal('fetch', fetchMock);
+		const close = vi.fn();
+		const modal = render(AskIAModal, { close, edition });
+		await modal.getByRole('tab', { name: 'Community AI' }).click();
+		await modal.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect.element(modal.getByRole('button', { name: 'Apply', exact: true })).toBeVisible();
+		expect(globalState.getSubtitleClips[0].translations[edition.name].text).toBe('Source words');
+		await modal.getByRole('button', { name: 'Apply', exact: true }).click();
+		await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls[0][0]).toMatch(/trim\/lookup$/);
+		expect(globalState.getSubtitleClips.map((s) => s.translations[edition.name].text)).toEqual([
+			'Source',
+			'words'
+		]);
+	} finally {
+		localStorage.removeItem(consentKey);
+	}
 });

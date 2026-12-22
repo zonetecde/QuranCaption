@@ -32,7 +32,7 @@ Boundary and overlap decisions:
 
 Context and coverage:
 - needsAi=false segments are immutable anchors. Use lockedRange and do not return them.
-- If partialRecitation=true, cover only the recited portion, without gaps inside it. Never assign the full translation to a fragment for coverage.
+- If hasFullVerseCoverage=false, cover only the recited portion, without gaps inside it. Never assign the full translation to a fragment for coverage.
 - Otherwise, the union of locked and requested spans should cover the source. Attach only unaligned punctuation or neutral filler to the nearest span; never content from another Arabic clause.
 
 Output exactly one {i,text} for every and only needsAi=true segment. Verify verbatim contiguous copying, semantic boundaries, required predicates and connectors, minimal overlaps, repetition, and applicable coverage. Return JSON only.
@@ -313,7 +313,7 @@ pub fn build_user_prompt(batch: &AdvancedTrimBatchPayload) -> Result<String, Str
          Output shape must be exactly {{\"verses\":[{{\"verseKey\":\"...\",\"segments\":[{{\"i\":0,\"text\":\"...\"}}]}}]}}.\n\
          The translation uses `index:unit` entries. Copy only the unit values after the first colon into `text`, never the numeric prefixes. Preserve each selected value verbatim; for Chinese or other text without spaces, do not insert spaces between characters.\n\
          Return only segments where needsAi=true. Treat needsAi=false segments and their inclusive lockedRange as immutable context.\n\
-         Use partialRecitation to apply the conditional coverage rule.\n\n\
+         Use hasFullVerseCoverage to apply the conditional coverage rule.\n\n\
          Batch JSON:\n{}",
         batch_json
     ))

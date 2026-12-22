@@ -15,6 +15,7 @@ type ManualAiRequest<T> = {
 	request: Record<string, unknown>;
 	validate: (response: unknown) => T;
 	prompt?: string;
+	trims?: object[];
 };
 
 /**
@@ -67,12 +68,17 @@ export class ManualAiSession {
 	method = $state<AccessMethod>('personal');
 	private controller?: AbortController;
 	private thread = '';
+	readonly jobs: string[] = [];
+	/** @returns {AbortSignal} Signal de la demande communautaire en cours. */
+	get signal() {
+		return this.controller!.signal;
+	}
 	review = $state<string[]>([]);
-	/** @returns {Promise<void>} Attend l'accord avant les traitements qui appliquent directement les lots. */
-	async confirm(): Promise<void> {
+	/** @param {string[]} [preview] Aperçu des versets ordonnés. @returns {Promise<void>} Attend l'accord avant les traitements qui appliquent directement les lots. */
+	async confirm(preview?: string[]): Promise<void> {
 		if (this.method !== 'community') return;
 		if (!this.active) throw new DOMException('', 'AbortError');
-		this.review = this.steps.map((step) => step.response);
+		this.review = preview ?? this.steps.map((step) => step.response);
 		try {
 			await new Promise<void>((resolve, reject) =>
 				this.pending.set(-1, { accept: resolve, reject })
@@ -97,12 +103,17 @@ export class ManualAiSession {
 	get progress(): number {
 		let valid = 0;
 		for (const step of this.steps) if (step.status === 'valid') valid++;
-		return this.totalSteps ? Math.round((valid / this.totalSteps) * 100) : 0;
+		return this.totalSteps
+			? Math.round((valid / this.totalSteps) * 100)
+			: this.review.length
+				? 100
+				: 0;
 	}
 
 	/** Réinitialise les réponses avant une nouvelle préparation. @returns {void} */
 	start(): void {
 		this.cancel();
+		this.jobs.length = 0;
 		this.steps = [];
 		this.totalSteps = 0;
 		this.ready = false;
@@ -227,13 +238,14 @@ export class ManualAiSession {
 			for (const [index, { requestId, step }] of prepared.entries()) {
 				let feedback = '';
 				for (let attempt = 0; attempt < 2; attempt++) {
+					const id = crypto.randomUUID();
 					const raw = (await community(
 						{
 							task: 'tool',
-							id: crypto.randomUUID(),
+							id,
 							thread: this.thread,
 							revision: 0,
-							context: { kind },
+							context: { kind, trims: requests[index].trims },
 							message: step.prompt + feedback
 						},
 						signal
@@ -243,6 +255,7 @@ export class ManualAiSession {
 						if (raw?.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
 						const result = requests[index].validate(raw.result);
 						this.steps[offset + index].response = reviewText(raw.result);
+						this.jobs.push(id);
 						results.push(result);
 						break;
 					} catch (error) {

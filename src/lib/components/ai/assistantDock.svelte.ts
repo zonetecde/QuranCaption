@@ -1,3 +1,4 @@
+import { workspaceWidths } from '$lib/constants/projectEditor';
 import { display } from '$lib/runes/display.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { tick } from 'svelte';
@@ -5,7 +6,7 @@ import { tick } from 'svelte';
 /** @param {() => boolean} visible Conversation ouverte. @returns {object} Position temporaire dans la colonne visible de l'éditeur. */
 export function assistantDock(visible: () => boolean) {
 	let full = $state(false);
-	let split = $state<boolean>();
+	let split = $state(false);
 	let ratio = $state(Number(localStorage.getItem('qc.chat.ratio')) || 45);
 	let bounds = $state({ left: 0, top: 0, width: 0, height: 0 });
 	let tools = $state(false);
@@ -16,8 +17,8 @@ export function assistantDock(visible: () => boolean) {
 		localStorage.setItem('qc.chat.ratio', String(ratio));
 	});
 	$effect(() => {
-		if (!tab || display.compact || !visible()) return;
-		split = undefined;
+		if (!visible() || display.compact) full = false;
+		if (tab) split = false;
 	});
 	$effect(() => {
 		if (!visible() || display.compact) {
@@ -35,6 +36,7 @@ export function assistantDock(visible: () => boolean) {
 		function reset() {
 			if (previous) {
 				previous.style.removeProperty('--chat-height');
+				if (previous.matches('button.panel-end')) previous.style.removeProperty('width');
 				previous.classList.remove('qc-docked', 'qc-covered');
 			}
 		}
@@ -51,9 +53,19 @@ export function assistantDock(visible: () => boolean) {
 						).find((el) => el.offsetWidth > 150 && el.offsetHeight > 100)
 					: undefined;
 			collapsed = project
-				? (document.querySelector<HTMLButtonElement>('button.panel-end') ?? undefined)
+				? (document.querySelector<HTMLButtonElement>('button.panel-end:not(.ai-dock *)') ??
+					undefined)
 				: undefined;
-			const rect = panel?.getBoundingClientRect();
+			// Même replié, le volet réserve sa colonne pour ne pas recouvrir le montage.
+			const slot = panel ?? collapsed;
+			if (previous !== slot) reset();
+			previous = slot;
+			if (slot && slot === collapsed && !expanded) {
+				const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+				const width = workspaceWidths(layout, display.width).right + 'px';
+				if (slot.style.width !== width) slot.style.width = width;
+			}
+			const rect = slot?.getBoundingClientRect();
 			const timeline = document.querySelector('.timeline-bottom')?.getBoundingClientRect();
 			const top = expanded ? bar : (rect?.top ?? bar);
 			const bottom = expanded
@@ -63,22 +75,17 @@ export function assistantDock(visible: () => boolean) {
 			const width = expanded ? innerWidth : (rect?.width ?? Math.min(410, innerWidth));
 			const left = expanded ? 0 : (rect?.left ?? (document.dir === 'rtl' ? 0 : innerWidth - width));
 			tools = !!panel;
-			shared =
-				!expanded &&
-				!!panel &&
-				(preference ?? (height >= 455 && (!timeline || bottom > timeline.top + 60)));
+			shared = !expanded && !!panel && preference;
 			const size = shared
 				? height < 410
 					? 44
 					: Math.max(220, Math.min(height - 180, (height * percent) / 100))
 				: height;
-			if (previous !== panel) reset();
-			previous = panel;
-			if (panel) {
-				panel.classList.toggle('qc-docked', shared);
-				panel.classList.toggle('qc-covered', !expanded && !shared);
-				if (shared && panel.style.getPropertyValue('--chat-height') !== size + 'px')
-					panel.style.setProperty('--chat-height', size + 'px');
+			if (slot) {
+				slot.classList.toggle('qc-docked', shared);
+				slot.classList.toggle('qc-covered', !expanded && !shared);
+				if (shared && slot.style.getPropertyValue('--chat-height') !== size + 'px')
+					slot.style.setProperty('--chat-height', size + 'px');
 			}
 			const y = bottom - size;
 			if (
@@ -145,7 +152,6 @@ export function assistantDock(visible: () => boolean) {
 		},
 		/** @returns {Promise<void>} Attend le changement d'onglet volontaire. */
 		async reveal() {
-			full = false;
 			await tick();
 			split = true;
 		}

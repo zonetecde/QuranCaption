@@ -4,6 +4,8 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import CollapsedPanel from '$lib/components/projectEditor/CollapsedPanel.svelte';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
 	import { community, consentKey } from '$lib/services/ai/community';
 	import { assistantDock } from './assistantDock.svelte';
@@ -283,7 +285,10 @@
 		await tick();
 		if (target === 'help') help();
 		else go();
-		if (!mobile && !modal) await dock.reveal();
+		if (!mobile && !modal) {
+			dock.full = false;
+			if (target.startsWith('style:')) await dock.reveal();
+		}
 	}
 	/** @param {Entry} entry Proposition du message. @param {'compare'|'apply'|'save'} action Intention explicite.
 	 * @returns {Promise<void>} Validation à chaque clic, aperçu sur copie isolée. */
@@ -337,14 +342,13 @@
 </script>
 
 {#if open && current}
-	<div class:modal-wrapper={mobile} class:contents={!mobile}>
+	<div class:modal-wrapper={mobile} class:ai-dock={!mobile} style={dock.style}>
 		<section
 			use:modalSheet={close}
 			class="chat ph-no-capture bg-secondary text-primary"
 			class:modal-surface={mobile}
 			class:mobile
 			class:standalone={!project && !mobile && !dock.full}
-			style={dock.style}
 			aria-label={copy.community()}
 		>
 			{#if !mobile && !dock.full && dock.shared && !dock.folded}
@@ -359,20 +363,15 @@
 					bind:value={() => dock.ratio, (v) => (dock.ratio = v)}
 				/>
 			{/if}
-			{#if !mobile && !dock.full && dock.tools && !dock.shared}
-				<button class="tools" onclick={() => dock.toggle()}
-					><span class="material-icons">tune</span>{copy.tools()}<span
-						class="material-icons ms-auto">expand_more</span
-					></button
-				>
-			{/if}
 			<div class="head">
 				<strong>{copy.community()}</strong>
-				{#if dock.shared && !mobile}<button
+				{#if dock.tools && !mobile && !dock.full}<button
 						aria-label={copy.tools()}
 						title={copy.tools()}
 						onclick={() => dock.toggle()}
-						><span class="material-icons">vertical_align_top</span></button
+						><span aria-hidden="true" class="material-icons"
+							>{dock.shared ? 'vertical_align_top' : 'horizontal_split'}</span
+						></button
 					>{/if}
 				<button aria-label={$LL.home.needAssistance()} onclick={() => navigate('help')}
 					><span class="material-icons">help_outline</span></button
@@ -608,6 +607,14 @@
 				</form>
 			{/if}
 		</section>
+		{#if !mobile && !dock.full && dock.tools && !dock.shared}
+			<CollapsedPanel
+				right
+				icon="tune"
+				label={$touchTimeline.inspector()}
+				onclick={() => dock.toggle()}
+			/>
+		{/if}
 	</div>
 {/if}
 
@@ -628,19 +635,30 @@
 	:global(.qc-covered) {
 		visibility: hidden !important;
 	}
-	.chat {
+	.ai-dock {
 		position: fixed;
 		z-index: 45;
 		display: flex;
+	}
+	.ai-dock .chat {
+		flex: 1;
+		min-width: 0;
+	}
+	.chat {
+		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-		border: 1px solid var(--border-color);
-		border-radius: 12px;
-		box-shadow: 0 10px 28px #0002;
 		font-size: 14px;
 		container-type: inline-size;
 	}
+	.chat.standalone,
+	:global(body:has(button.panel-end.qc-covered)) .chat {
+		border-inline-start: 1px solid var(--border-color);
+	}
 	.chat.mobile {
+		border: 1px solid var(--border-color);
+		border-radius: 12px;
+		box-shadow: 0 10px 28px #0002;
 		position: relative;
 		width: 100%;
 		height: min(88dvh, var(--visible-height, 100dvh));
@@ -648,14 +666,12 @@
 		padding-bottom: env(safe-area-inset-bottom);
 	}
 	.head,
-	.tools,
 	.compose {
 		display: flex;
 		align-items: center;
 		gap: 3px;
 	}
-	.head,
-	.tools {
+	.head {
 		padding: 5px 8px;
 		border-bottom: 1px solid var(--border-color);
 		flex: none;
@@ -771,11 +787,13 @@
 	.compose:focus-within {
 		border-color: var(--accent-primary);
 	}
-	textarea {
+	.compose textarea {
 		flex: 1;
 		min-width: 0;
 		border: 0;
+		border-radius: 0;
 		outline: none;
+		box-shadow: none;
 		background: transparent;
 		resize: none;
 		font: inherit;

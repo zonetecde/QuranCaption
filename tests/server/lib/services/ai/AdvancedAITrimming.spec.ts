@@ -242,7 +242,7 @@ describe('AdvancedAITrimming batches', () => {
 
 		expect(batch.request.verses[0]).toEqual({
 			verseKey: '1:1',
-			partialRecitation: true,
+			hasFullVerseCoverage: false,
 			translation: '0:Source 1:words',
 			segments: [
 				{

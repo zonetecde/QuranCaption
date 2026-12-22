@@ -43,7 +43,7 @@ export type AdvancedTrimVerseCandidate = {
 
 export type AdvancedTrimBatchVersePayload = {
 	verseKey: string;
-	partialRecitation: boolean;
+	hasFullVerseCoverage: boolean;
 	translation: string;
 	segments: Array<{
 		i: number;
@@ -298,7 +298,7 @@ function buildRequestPayload(verses: AdvancedTrimVerseCandidate[]): {
 	return {
 		verses: verses.map((verse) => ({
 			verseKey: verse.verseKey,
-			partialRecitation: verse.partialRecitation,
+			hasFullVerseCoverage: !verse.partialRecitation,
 			translation: splitWords(verse.sourceTranslation)
 				.map((word, index) => `${index}:${word}`)
 				.join(' '),

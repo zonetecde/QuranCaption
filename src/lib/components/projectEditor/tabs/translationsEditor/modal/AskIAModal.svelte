@@ -20,6 +20,7 @@
 		type AdvancedTrimVerseCandidate,
 		type AdvancedTrimValidationSuccess
 	} from '$lib/services/ai/AdvancedAITrimming';
+	import { lookupTrims, trimIdentity, confirmTrims } from '$lib/services/ai/trimCache';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import toast from 'svelte-5-french-toast';
 	import AdvancedAITrimmingTab from './AdvancedAITrimmingTab.svelte';
@@ -152,9 +153,28 @@
 		session.start();
 		session.totalSteps = runBatches.length;
 		try {
+			const community = session.method === 'community';
+			const cached = community
+				? await lookupTrims(edition, runBatches, session.signal)
+				: new Map<number, AdvancedTrimValidationSuccess>();
+			assertSourceUnchanged();
+			const pending = cached.size
+				? buildAdvancedTrimBatches(
+						runBatches.flatMap((b) => b.verses).filter((v) => !cached.has(v.index)),
+						'',
+						'none',
+						-Infinity,
+						Infinity,
+						maxBatchWords
+					)
+				: runBatches;
+			session.totalSteps = pending.length;
 			const validated = await session.requestAll(
 				'translation_trim',
-				runBatches.map((batch) => ({
+				pending.map((batch) => ({
+					trims: community
+						? batch.verses.map((v) => trimIdentity(edition, v)).filter((v) => v !== null)
+						: undefined,
 					request: { batch: batch.request },
 					/**
 					 * Vérifie la réponse avant d'autoriser son application au projet.
@@ -171,10 +191,24 @@
 					}
 				}))
 			);
-			await session.confirm();
+			const all = [...cached.values(), ...validated.flat()].sort(
+				(a, b) => a.candidate.index - b.candidate.index
+			);
+			await session.confirm(
+				community
+					? all.map(
+							({ result }) =>
+								result.verseKey + ' — ' + result.segments.map((s) => s.text).join(' / ')
+						)
+					: undefined
+			);
 			assertSourceUnchanged();
 			session.finish();
-			await applyTranslations(validated.flat());
+			await applyTranslations(all);
+			if (community)
+				await Promise.all(
+					validated.map((verses, i) => confirmTrims(edition, session.jobs[i], verses))
+				);
 		} catch (cause) {
 			session.cancel();
 			if (!disposed && !(cause instanceof DOMException && cause.name === 'AbortError')) {
@@ -191,7 +225,7 @@
 	 * @returns {Promise<void>}
 	 */
 	async function applyTranslations(results: AdvancedTrimValidationSuccess[]): Promise<void> {
-		if (!session.ready || applying) return;
+		if (!session.ready || applying) throw new DOMException('', 'AbortError');
 		applying = true;
 		try {
 			assertSourceUnchanged();
@@ -199,9 +233,6 @@
 			await ProjectService.saveAndIndex(sourceProject!, false);
 			toast.success($LL.translations.aiTrimmedSegments({ count: report.appliedSegments }));
 			close();
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : copy.prepareError();
-			session.cancel();
 		} finally {
 			applying = false;
 		}

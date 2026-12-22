@@ -21,14 +21,14 @@ export default {
 	versionXReady: 'La version {version} est prête',
 	complete: 'Terminé',
 	downloading: 'Téléchargement...',
-	updateFailedTitle: 'Échec de la mise à jour',
+	updateFailedTitle: 'Échec du téléchargement',
 	updateFailedMessage:
-		'Quelque chose s’est mal passé lors de la mise à jour. Veuillez réessayer ou télécharger la mise à jour manuellement.',
+		'Voulez-vous ouvrir cette version sur GitHub pour télécharger la mise à jour manuellement ?',
 	updateInstalled: 'Mise à jour installée !',
 	updateInstalledMessage: 'L’application va redémarrer automatiquement dans un instant...',
 	whatsNew: 'Quoi de neuf',
 	updateChangelog: 'Journal des modifications',
-	downloadManually: 'Télécharger manuellement',
+	downloadManually: 'Ouvrir sur GitHub',
 	pleaseDontClose:
 		'Veuillez ne pas fermer l’application pendant la mise à jour pour éviter toute corruption.',
 	later: 'Plus tard',

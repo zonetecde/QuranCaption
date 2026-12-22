@@ -1,10 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { page } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import NewUpdateModal from '$lib/components/home/modals/NewUpdateModal.svelte';
 import { VersionService, type ReleaseEntry } from '$lib/services/app/VersionService.svelte';
+
+vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }));
 
 const notes: ReleaseEntry = {
 	id: 'QC-4.0.5',
@@ -32,6 +35,8 @@ afterEach(() => {
 	VersionService.history = [];
 	VersionService.checkState = 'idle';
 	VersionService.updateState = 'idle';
+	VersionService.failedDownloadVersion = null;
+	VersionService.updateError = null;
 	document.documentElement.dir = 'ltr';
 });
 
@@ -67,4 +72,51 @@ test.each([
 		await page.getByRole('combobox').selectOptions(previous.id);
 	}
 	await vi.waitFor(() => expect(container.querySelector('h3')?.textContent).toBe(previous.title));
+});
+
+test('renders only GitHub attachments in both release formats and leaves code samples intact', async () => {
+	loadLocale('fr');
+	setLocale('fr');
+	const url = 'https://github.com/user-attachments/assets/cc8fcbd3-30b0-49ce-8349-f477fb0648b3';
+	const tag = '<img width="1399" height="898" alt="image" src="' + url + '" />';
+	const entry = {
+		...notes,
+		markdown: [
+			tag,
+			'![Markdown](' + url + ')',
+			'`' + tag + '`',
+			'![Untrusted](' + url + '?tracker=1)',
+			'<img src="' + url + '" onerror="alert(1)">'
+		].join('\n\n')
+	};
+	VersionService.history = [entry];
+	vi.spyOn(VersionService, 'checkForUpdates').mockResolvedValue(null);
+	const { container } = render(NewUpdateModal, { mode: 'history', entry, resolve: vi.fn() });
+	const images = [...container.querySelectorAll('.release-notes img')];
+	expect(images.map((image) => image.getAttribute('src'))).toEqual([url, url]);
+	expect(images.map((image) => image.getAttribute('alt'))).toEqual(['image', 'Markdown']);
+	expect(container.querySelector('[onerror]')).toBeNull();
+	expect(container.querySelector('code')?.textContent).toBe(tag);
+});
+
+test('opens the failed release only on request, even when viewing older notes', async () => {
+	loadLocale('fr');
+	setLocale('fr');
+	vi.mocked(openUrl).mockResolvedValue(undefined);
+	vi.spyOn(VersionService, 'checkForUpdates').mockResolvedValue(null);
+	VersionService.latestUpdate = notes;
+	VersionService.history = [notes, previous];
+	VersionService.updateState = 'error';
+	VersionService.updateError = 'download';
+	VersionService.failedDownloadVersion = notes.version;
+	render(NewUpdateModal, { mode: 'history', entry: previous, resolve: vi.fn() });
+	expect(openUrl).not.toHaveBeenCalled();
+	await page.getByRole('button', { name: /Ouvrir sur GitHub/ }).click();
+	expect(openUrl).toHaveBeenCalledWith(
+		'https://github.com/zonetecde/QuranCaption/releases/tag/QC-4.0.5'
+	);
+	VersionService.latestUpdate = previous;
+	await expect
+		.element(page.getByRole('button', { name: /Ouvrir sur GitHub/ }))
+		.not.toBeInTheDocument();
 });

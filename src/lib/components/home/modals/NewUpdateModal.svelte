@@ -3,6 +3,8 @@
 	import MarkdownIt from 'markdown-it';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import Progress from '$lib/components/shared/Progress.svelte';
 	import CloseButton from '$lib/components/shared/CloseButton.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { updateLabels as t } from '$lib/i18n/updateLabels';
@@ -25,6 +27,13 @@
 	const active = $derived(VersionService.latestUpdate);
 	const checkState = $derived(VersionService.checkState);
 	const installState = $derived(VersionService.updateState);
+	const manualVersion = $derived(
+		!isAndroid &&
+			installState === 'error' &&
+			active?.version === VersionService.failedDownloadVersion
+			? active?.version
+			: null
+	);
 	const busy = $derived(installState !== 'idle' && installState !== 'error');
 	const releases = $derived(
 		active && !VersionService.history.some((item) => item.id === active.id)
@@ -41,8 +50,34 @@
 			return false;
 		}
 	};
-	markdown.renderer.rules.image = (tokens, index) =>
-		markdown.utils.escapeHtml(tokens[index].content);
+	// GitHub pastes screenshots as HTML. Read only image attributes, keeping raw HTML disabled.
+	markdown.inline.ruler.before('html_inline', 'github_image', (state, silent) => {
+		if (!state.src.startsWith('<img ', state.pos)) return false;
+		const tag = /^<img(?:\s+(?:width|height|alt|src)="[^"<>]*")+\s*\/?>/.exec(
+			state.src.slice(state.pos)
+		)?.[0];
+		if (!tag) return false;
+		const src = /\ssrc="([^"]+)"/.exec(tag)?.[1];
+		if (!src) return false;
+		if (!silent) {
+			const image = state.push('image', 'img', 0);
+			image.attrSet('src', src);
+			image.content = /\salt="([^"]*)"/.exec(tag)?.[1] ?? '';
+		}
+		state.pos += tag.length;
+		return true;
+	});
+	markdown.renderer.rules.image = (tokens, index) => {
+		const src = tokens[index].attrGet('src') ?? '';
+		const alt = markdown.utils.escapeHtml(tokens[index].content);
+		if (
+			!/^https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(
+				src
+			)
+		)
+			return alt;
+		return `<img src="${src}" alt="${alt}" loading="lazy" referrerpolicy="no-referrer">`;
+	};
 	const notes = $derived(markdown.render(selected?.markdown ?? ''));
 
 	onMount(() => {
@@ -165,17 +200,19 @@
 				</select>
 			</label>
 			{#if selected}
-				<div class="release-content" dir="auto">
-					<h3 class="font-semibold text-lg">{selected.title || selected.version}</h3>
-					{#if selected.summary}<p class="mt-2 text-secondary">{selected.summary}</p>{/if}
-					{#if notes}
-						<!-- The parser escapes HTML and renders only HTTPS links and plain image labels. -->
-						<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-						<div class="release-notes" onclick={openLink}>{@html notes}</div>
-					{:else if !selected.summary}
-						<p class="text-secondary">{$t.noReleaseNotes()}</p>
-					{/if}
-				</div>
+				{#key selected.id}
+					<div class="release-content" dir="auto">
+						<h3 class="font-semibold text-lg">{selected.title || selected.version}</h3>
+						{#if selected.summary}<p class="mt-2 text-secondary">{selected.summary}</p>{/if}
+						{#if notes}
+							<!-- HTML stays disabled. Only GitHub attachment images are rendered. -->
+							<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+							<div class="release-notes" onclick={openLink}>{@html notes}</div>
+						{:else if !selected.summary}
+							<p class="text-secondary">{$t.noReleaseNotes()}</p>
+						{/if}
+					</div>
+				{/key}
 			{/if}
 		</div>
 	{/if}
@@ -183,22 +220,43 @@
 	<div class="mt-auto border-t border-color p-4">
 		<div aria-live="polite">
 			{#if installState === 'downloading'}
-				<p>
-					{$LL.home.downloadingUpdate()}
-					{VersionService.formatBytes(VersionService.downloadedBytes)}
-					{#if VersionService.totalBytes}
-						/ {VersionService.formatBytes(VersionService.totalBytes)}
+				{@const total = VersionService.totalBytes}
+				{@const downloaded = VersionService.downloadedBytes}
+				{@const percent = total ? Math.min(100, (downloaded / total) * 100) : 0}
+				<div class="download tabular-nums">
+					<div class="flex items-center gap-3 mb-3">
+						<span class="download-icon text-accent"><Icon name="Download" size={20} /></span>
+						<div class="flex-1 text-sm font-semibold">
+							{$LL.home.downloadingUpdate()}
+							<div class="text-secondary text-xs font-normal mt-0.5">
+								<bdi dir="ltr">
+									{VersionService.formatBytes(downloaded)}
+									{#if total}
+										/ {VersionService.formatBytes(total)}{/if}
+								</bdi>
+							</div>
+						</div>
+						{#if total}
+							<strong class="text-accent text-xl">{Math.floor(percent)}%</strong>
+						{/if}
+					</div>
+					{#if total}
+						<Progress progress={percent} label={$LL.home.downloadingUpdate()} />
+					{:else}
+						<div
+							class="indeterminate"
+							role="progressbar"
+							aria-label={$LL.home.downloadingUpdate()}
+						></div>
 					{/if}
-				</p>
-				<progress
-					aria-label={$LL.home.downloadingUpdate()}
-					max={VersionService.totalBytes || undefined}
-					value={VersionService.totalBytes ? VersionService.downloadedBytes : undefined}
-				></progress>
+				</div>
 			{:else if installState === 'installing'}
 				<p>{$LL.home.installing()}</p>
 			{:else if installState === 'done'}
 				<p>{$LL.home.restartingApp()}</p>
+			{:else if manualVersion}
+				<p class="font-semibold text-red-500">{$LL.home.updateFailedTitle()} · {manualVersion}</p>
+				<p class="mt-1 text-sm">{$LL.home.updateFailedMessage()}</p>
 			{:else if installState === 'error'}
 				<p class="text-red-500">
 					{VersionService.updateError === 'authorization'
@@ -224,11 +282,26 @@
 					type="button"
 					class="btn px-4 py-2 min-h-11 max-sm:w-full"
 					disabled={checkState === 'checking'}
-					onclick={() => VersionService.checkForUpdates(mode === 'history')}
+					onclick={() =>
+						manualVersion && active
+							? VersionService.startUpdate(active)
+							: VersionService.checkForUpdates(mode === 'history')}
 				>
-					{$t.checkForUpdates()}
+					{manualVersion ? $LL.common.retry() : $t.checkForUpdates()}
 				</button>
-				{#if VersionService.updateError === 'restart'}
+				{#if manualVersion}
+					<button
+						type="button"
+						class="btn-accent px-4 py-2 min-h-11 max-sm:w-full"
+						disabled={checkState === 'checking'}
+						onclick={() =>
+							openUrl(
+								'https://github.com/zonetecde/QuranCaption/releases/tag/QC-' + manualVersion
+							).catch(console.error)}
+					>
+						{$LL.home.downloadManually()} ↗
+					</button>
+				{:else if VersionService.updateError === 'restart'}
 					<button
 						type="button"
 						class="btn-accent px-4 py-2 min-h-11 max-sm:w-full"
@@ -292,47 +365,126 @@
 	}
 
 	.release-content {
-		padding: 16px;
+		padding: 20px;
 		overflow-wrap: anywhere;
+		font-size: 15px;
+		line-height: 1.6;
 	}
-
-	.release-notes :global(p),
-	.release-notes :global(ul),
-	.release-notes :global(ol),
-	.release-notes :global(h1),
-	.release-notes :global(h2),
-	.release-notes :global(h3),
-	.release-notes :global(h4),
-	.release-notes :global(pre) {
-		margin-block: 0.8em;
+	.release-notes :global(:is(p, ul, ol, pre, blockquote, table)) {
+		margin-block: 0.85em;
 	}
-
-	.release-notes :global(h1),
-	.release-notes :global(h2),
-	.release-notes :global(h3) {
+	.release-notes :global(:is(h1, h2, h3, h4, h5, h6)),
+	.release-notes :global(p > strong:only-child) {
 		font-weight: 650;
+		line-height: 1.35;
 	}
-
-	.release-notes :global(ul),
-	.release-notes :global(ol) {
+	.release-notes :global(:is(h1, h2, h3, h4, h5, h6)) {
+		margin-block: 1.25em 0.6em;
+	}
+	.release-notes :global(h1) {
+		font-size: 1.55em;
+	}
+	.release-notes :global(h2) {
+		font-size: 1.3em;
+	}
+	.release-notes :global(h3) {
+		font-size: 1.15em;
+	}
+	.release-notes :global(:is(ul, ol)) {
 		padding-inline-start: 1.5em;
 		list-style: revert;
 	}
-
+	.release-notes :global(li + li) {
+		margin-block-start: 0.35em;
+	}
 	.release-notes :global(a) {
 		color: var(--accent-primary);
 		text-decoration: underline;
 	}
-
+	.release-notes :global(hr) {
+		margin-block: 1.4em;
+		border-color: var(--border-color);
+	}
+	.release-notes :global(img) {
+		display: block;
+		max-width: 100%;
+		height: auto;
+		margin: 1em auto;
+		border: 1px solid var(--border-color);
+		border-radius: 8px;
+	}
+	.release-notes :global(blockquote) {
+		border-inline-start: 4px solid var(--border-color);
+		padding-inline-start: 1em;
+		color: var(--text-secondary);
+	}
+	.release-notes :global(:not(pre) > code),
 	.release-notes :global(pre) {
-		padding: 8px;
-		overflow: auto;
+		padding: 0.15em 0.35em;
+		font-size: 0.9em;
 		border-radius: 6px;
 		background: var(--bg-accent);
 	}
+	.release-notes :global(pre),
+	.release-notes :global(table) {
+		display: block;
+		overflow: auto;
+	}
+	.release-notes :global(pre) {
+		padding: 12px;
+	}
+	.release-notes :global(:is(th, td)) {
+		border: 1px solid var(--border-color);
+		padding: 6px 12px;
+	}
+	.release-notes :global(th) {
+		background: var(--bg-accent);
+	}
 
-	progress {
-		width: 100%;
+	.download-icon {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 12px;
+		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+	}
+
+	.download :global(progress) {
+		height: 8px;
+		margin: 0;
+	}
+
+	.download :global(progress::-webkit-progress-value) {
+		border-radius: 4px;
+	}
+
+	.indeterminate {
+		height: 8px;
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--border-color);
+	}
+
+	.indeterminate::before {
+		content: '';
+		display: block;
+		height: 100%;
+		width: 30%;
+		border-radius: inherit;
+		background: var(--accent-primary);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.indeterminate::before {
+			animation: downloading 1.4s ease-in-out infinite alternate;
+		}
+	}
+
+	@keyframes downloading {
+		to {
+			margin-inline-start: 70%;
+		}
 	}
 
 	@media (max-width: 640px) {
@@ -342,6 +494,9 @@
 		}
 		nav {
 			display: none;
+		}
+		.release-select select {
+			padding-inline-end: 2rem;
 		}
 		.release-select {
 			display: flex;

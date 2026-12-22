@@ -283,7 +283,7 @@ test('deduplicates requests, expires at the month boundary and rejects invalid g
 	const equal = render(DonationProgressBar);
 	await vi.waitFor(() => expect(equal.container.textContent).toContain('100%'));
 	expect(equal.container.textContent).toContain('Support Quran Caption');
-	expect(equal.container.querySelectorAll('.actions button')).toHaveLength(2);
+	expect(equal.container.querySelectorAll('.actions button')).toHaveLength(3);
 	cleanup();
 	vi.setSystemTime(new Date(2099, 1, 1));
 	fetcher.mockResolvedValueOnce(
@@ -303,9 +303,12 @@ test('deduplicates requests, expires at the month boundary and rejects invalid g
 		element: container.querySelector<HTMLElement>('.prompt')!
 	});
 	const buttons = container.querySelectorAll<HTMLButtonElement>('.actions button');
-	expect(buttons).toHaveLength(2);
+	expect(buttons).toHaveLength(3);
 	buttons[0].click();
 	buttons[1].click();
+	buttons[2].click();
+	expect(globalState.uiState.settingsTab).toBe('support');
+	expect(globalState.uiState.isSettingsOpen).toBe(true);
 	expect(vi.mocked(openUrl).mock.calls).toEqual([
 		['https://www.paypal.me/rayanestaszewski'],
 		['https://ko-fi.com/vzero']
@@ -481,7 +484,7 @@ test('refreshes campaigns, retries donations and wakes at exact deadlines on an 
 	await vi.advanceTimersByTimeAsync(0);
 	expect(document.querySelectorAll('.prompt')).toHaveLength(2);
 	expect(document.querySelector('progress')).toBeNull();
-	expect(document.querySelectorAll('.actions button')).toHaveLength(2);
+	expect(document.querySelectorAll('.actions button')).toHaveLength(3);
 	await vi.advanceTimersByTimeAsync(1000);
 	expect(document.querySelectorAll('.prompt')).toHaveLength(3);
 	document.querySelector<HTMLButtonElement>('.news .dismiss')!.click();

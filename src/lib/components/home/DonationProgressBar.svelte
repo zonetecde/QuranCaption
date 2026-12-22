@@ -50,6 +50,7 @@
 
 <script lang="ts">
 	import 'material-icons/iconfont/material-icons.css';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import DonationButtons from '../shared/DonationButtons.svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import PromptCard from '../shared/PromptCard.svelte';
@@ -138,7 +139,13 @@
 				<p class="text-secondary">{$LL.donation.donationsSupport()}</p>
 				{@render progress()}
 			</div>
-			<DonationButtons />
+			<DonationButtons
+				onCrypto={() => {
+					globalState.uiState.settingsTab = 'support';
+					globalState.uiState.openSettingsSectionDirectly = true;
+					globalState.uiState.isSettingsOpen = true;
+				}}
+			/>
 		</div>
 	</PromptCard>
 {/if}

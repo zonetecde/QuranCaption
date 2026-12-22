@@ -73,6 +73,7 @@ class UpdateService {
 	checkState: CheckState = $state('idle');
 	updateState: InstallState = $state('idle');
 	updateError: Failure | null = $state(null);
+	failedDownloadVersion = $state<string | null>(null);
 	downloadedBytes = $state(0);
 	totalBytes = $state(0);
 	#lastCheck = 0;
@@ -207,6 +208,7 @@ class UpdateService {
 		if (!['idle', 'error'].includes(this.updateState)) return;
 		this.updateState = 'authorizing';
 		this.updateError = null;
+		this.failedDownloadVersion = null;
 		this.downloadedBytes = this.totalBytes = 0;
 		let update: Update | undefined;
 		let stage: Failure = 'authorization';
@@ -265,6 +267,7 @@ class UpdateService {
 			await relaunch();
 		} catch {
 			this.updateError = stage;
+			if (stage === 'download') this.failedDownloadVersion = entry.version;
 			this.updateState = 'error';
 			this.track('failed', entry, stage);
 		} finally {

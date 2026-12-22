@@ -151,6 +151,17 @@ test('opens the fixed store URL only after Play and the API confirm the same ver
 	expect(native.openUrl).toHaveBeenCalledOnce();
 });
 
+test('offers a manual download only after the desktop download fails and clears it on retry', async () => {
+	native.download.mockRejectedValueOnce(new Error('Offline'));
+	await VersionService.startUpdate(offer);
+	expect(VersionService.failedDownloadVersion).toBe(offer.version);
+	expect(native.openUrl).not.toHaveBeenCalled();
+	expect(native.install).not.toHaveBeenCalled();
+	await VersionService.startUpdate(offer);
+	expect(VersionService.failedDownloadVersion).toBeNull();
+	expect(native.install).toHaveBeenCalledOnce();
+});
+
 test('blocks a desktop installation after suspension during download and closes the native resource', async () => {
 	native.download.mockImplementation(async (progress) => {
 		progress({ event: 'Started', data: { contentLength: 25 } });

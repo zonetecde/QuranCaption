@@ -33,19 +33,21 @@
 	let {
 		go,
 		brief = false
-	}: { go: (page: 'review' | 'idea' | 'bug' | 'support') => void; brief?: boolean } = $props();
+	}: {
+		go: (page: 'review' | 'idea' | 'bug' | 'support', target?: string) => void;
+		brief?: boolean;
+	} = $props();
 </script>
 
 <div class="hero">
 	<h2>{$LL.donation.supportFuture()}</h2>
 	<p>{$LL.donation.donationsSupport()}</p>
-	<DonationButtons />
+	<DonationButtons onCrypto={() => go('support', 'wallets')} />
 </div>
 <DonationProgressBar inline />
 {#if brief}<button class="more" onclick={() => go('support')}
-		><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#Heart" /></svg>{$t.crypto()} · {$t.other()}<span
-			class="ms-auto rtl-mirror">›</span
-		></button
+		><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#Heart" /></svg
+		>{$t.other()}<span class="ms-auto rtl-mirror">›</span></button
 	>
 {:else}
 	<div class="row" data-setting="wallets">

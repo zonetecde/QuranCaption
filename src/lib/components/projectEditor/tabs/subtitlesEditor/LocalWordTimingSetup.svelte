@@ -1,7 +1,8 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { onMount } from 'svelte';
-	import Icon from '$lib/components/shared/Icon.svelte';
+
 	import LL from '$lib/i18n/i18n-svelte';
 	import { localTimingLabels } from '$lib/i18n/localTiming';
 	import {
@@ -80,29 +81,9 @@
 	aria-modal="true"
 	onkeydown={closeOnEscape}
 	aria-label={$localTimingLabels.localTimingTitle()}
-	class="setup flex max-h-[90dvh] w-[500px] max-w-[94vw] flex-col overflow-hidden rounded-2xl border border-color bg-secondary text-sm shadow-2xl shadow-black outline-none"
+	class="modal-surface setup flex max-h-[90dvh] w-[500px] max-w-[94vw] flex-col overflow-hidden text-sm outline-none"
 >
-	<header
-		class="flex shrink-0 items-center gap-3 border-b border-color bg-gradient-to-r from-accent to-bg-accent px-4 py-3 sm:px-6 sm:py-4"
-	>
-		<span
-			class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-primary text-black"
-			aria-hidden="true"
-		>
-			<Icon name="AudioLines" size={21} />
-		</span>
-		<h2 class="grow text-base font-bold text-primary sm:text-xl">
-			{$localTimingLabels.localTimingTitle()}
-		</h2>
-		<button
-			type="button"
-			class="flex size-9 shrink-0 items-center justify-center rounded-full text-secondary transition-colors hover:bg-white/10 hover:text-primary"
-			aria-label={$LL.common.close()}
-			onclick={close}
-		>
-			<Icon name="X" size={20} />
-		</button>
-	</header>
+	<ModalHeader icon="graphic_eq" title={$localTimingLabels.localTimingTitle()} {close} />
 	<div class="space-y-4 overflow-y-auto p-4 sm:px-6 sm:py-5">
 		<div class="space-y-2 leading-relaxed text-secondary">
 			<p>{$localTimingLabels.localTimingDetails()}</p>

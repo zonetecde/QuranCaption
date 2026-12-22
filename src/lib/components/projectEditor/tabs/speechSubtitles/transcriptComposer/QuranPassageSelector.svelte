@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { Quran, type Verse, type Surah } from '$lib/classes/quran/Quran';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -158,6 +159,7 @@
 </script>
 
 <dialog
+	class="modal-surface"
 	bind:this={dialog}
 	data-shortcut-capture
 	data-quran-passage-selector
@@ -165,13 +167,7 @@
 	aria-label={title}
 	oncancel={onCancel}
 >
-	<header>
-		<Icon name="BookOpen" />{title}<button
-			class="ms-auto"
-			aria-label={$LL.common.close()}
-			onclick={onCancel}><Icon name="X" /></button
-		>
-	</header>
+	<ModalHeader {title} icon="menu_book" close={onCancel} />
 	<div class="body">
 		<div class="find">
 			<div class="relative min-w-0 flex-1">
@@ -303,10 +299,6 @@
 		max-width: 100vw;
 		max-height: calc(100dvh - 40px);
 		padding: 0;
-		background: var(--bg-secondary);
-		color: var(--text-primary);
-		border: 1px solid var(--border-color);
-		border-radius: 14px;
 		overflow: hidden;
 		--green: var(--speech-green);
 	}
@@ -316,9 +308,8 @@
 	}
 	dialog::backdrop {
 		background: #020811ad;
-		backdrop-filter: blur(4px);
+		backdrop-filter: blur(var(--surface-blur));
 	}
-	header,
 	footer,
 	.find,
 	button {
@@ -326,14 +317,9 @@
 		align-items: center;
 		gap: 10px;
 	}
-	header,
 	footer {
 		padding: 14px 20px;
 		flex: none;
-	}
-	header {
-		border-bottom: 1px solid var(--border-color);
-		font-weight: 600;
 	}
 	footer {
 		border-top: 1px solid var(--border-color);
@@ -452,9 +438,8 @@
 			width: 100%;
 			margin: auto 0 0;
 			max-height: calc(100dvh - 20px);
-			border-radius: 14px 14px 0 0;
+			border-radius: 16px 16px 0 0;
 		}
-		header,
 		footer {
 			padding: 10px 12px;
 		}

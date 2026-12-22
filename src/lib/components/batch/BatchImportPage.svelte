@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { batchView } from './batchView.svelte';
 	import Icon from '../shared/Icon.svelte';
 	import { batchMessage as msg } from './batchProjectPresentation';
@@ -405,21 +406,28 @@
 		</form>
 	</div>
 {:else}
-	<div class="import-panel" role="dialog" aria-modal="true" aria-labelledby="add-title">
-		<header>
-			<div class="min-w-0">
-				<h2 id="add-title" class="font-bold text-xl">{msg('newRows')}</h2>
-				<p class="truncate text-secondary">
+	<div
+		class="modal-surface import-panel"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="add-title"
+	>
+		<ModalHeader
+			icon="playlist_add"
+			titleId="add-title"
+			title={msg('newRows')}
+			{close}
+			disabled={isCreating}
+		>
+			{#snippet subtitle()}
+				<p class="truncate">
 					{existing.name}
 					<span class="ms-2 rounded bg-accent px-1.5 py-0.5 text-xs"
 						>{msg(speech ? 'speechBatch' : 'recitationBatch')}</span
 					>
 				</p>
-			</div>
-			<button aria-label={$LL.common.close()} disabled={isCreating} onclick={close}
-				><Icon name="X" size={20} /></button
-			>
-		</header>
+			{/snippet}
+		</ModalHeader>
 		<div class="scroll">
 			<fieldset disabled={isCreating || isReading}>
 				<legend class="mb-3 text-secondary"
@@ -718,27 +726,18 @@
 		width: min(890px, 100%);
 		max-height: 100%;
 		min-height: 0;
-		border: 1px solid var(--border-color);
-		border-radius: 16px;
-		background: var(--bg-secondary);
-		box-shadow: 0 20px 70px #0005;
+
 		font-size: 14px;
 		--pad: 24px;
 	}
-	.import-panel header,
 	.import-panel footer,
 	.draft-title {
 		display: flex;
 		align-items: center;
 		gap: 10px;
 	}
-	.import-panel header,
 	.import-panel footer {
 		padding: 16px var(--pad);
-	}
-	.import-panel header {
-		justify-content: space-between;
-		border-bottom: 1px solid var(--border-color);
 	}
 	.import-panel footer {
 		justify-content: flex-end;
@@ -872,7 +871,6 @@
 			border-radius: 0;
 			height: 100%;
 		}
-		.import-panel header,
 		.import-panel footer {
 			padding-block: 12px;
 		}

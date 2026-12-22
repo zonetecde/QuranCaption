@@ -640,7 +640,9 @@ describe('BatchWorkspace media import', () => {
 		const root = component.container;
 		root.querySelector<HTMLButtonElement>('.bar button')!.click();
 		await tick();
-		root.querySelector<HTMLButtonElement>('[role=dialog] button')!.click();
+		root
+			.querySelector<HTMLButtonElement>('[aria-labelledby=batch-review-edition-title] button.btn')!
+			.click();
 		await vi.waitFor(() => expect(reviewNavigationMocks.open).toHaveBeenCalledWith(200, 1, [1, 4]));
 		root.querySelectorAll<HTMLButtonElement>('[data-row] .warn')[1].click();
 		await vi.waitFor(() =>

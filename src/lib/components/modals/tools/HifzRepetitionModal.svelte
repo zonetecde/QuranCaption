@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { slide } from 'svelte/transition';
@@ -270,29 +271,15 @@
 
 <div
 	use:modalSheet={close}
-	class="bg-secondary border-color border rounded-2xl w-[540px] max-w-[90vw] max-h-[710px] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
+	class="modal-surface modal-tool [--tool-height:710px] w-[590px] max-w-[90vw] flex flex-col relative overflow-hidden"
 	transition:slide
 >
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 border-b border-color shrink-0">
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-3">
-				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
-					<span class="material-icons text-black text-lg">repeat</span>
-				</div>
-				<div>
-					<h2 class="text-xl font-bold text-primary">{$LL.tools.hifzRepetition()}</h2>
-					<p class="text-sm text-thirdly">{$LL.tools.hifzDescription()}</p>
-				</div>
-			</div>
-
-			<button
-				class="w-8 h-8 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary cursor-pointer"
-				onclick={close}
-			>
-				<span class="material-icons text-lg">close</span>
-			</button>
-		</div>
-	</div>
+	<ModalHeader
+		icon="repeat"
+		title={$LL.tools.hifzRepetition()}
+		subtitle={$LL.tools.hifzDescription()}
+		{close}
+	/>
 
 	<div class="px-6 py-5 space-y-5 overflow-y-auto min-h-0">
 		<p class="text-sm text-secondary leading-relaxed">
@@ -530,7 +517,7 @@
 		{/if}
 
 		<div class="grid grid-cols-2 gap-3">
-			<div class="space-y-2">
+			<div class="flex min-w-0 flex-col justify-end gap-2">
 				<label for="hifz-silence-multiplier" class="text-sm font-medium text-primary block">
 					{hifzText.pauseBetweenRepeats()}
 					<span
@@ -552,7 +539,7 @@
 					class="w-full bg-accent border border-color rounded-lg px-3 py-2 text-primary focus:border-accent-primary focus:outline-none transition-colors"
 				/>
 			</div>
-			<div class="space-y-2">
+			<div class="flex min-w-0 flex-col justify-end gap-2">
 				<label for="hifz-group-silence-multiplier" class="text-sm font-medium text-primary block">
 					{hifzText.pauseBetweenGroups()}
 					<span
@@ -678,7 +665,7 @@
 		{/if}
 	</div>
 
-	<div class="border-t border-color bg-primary px-6 py-4 shrink-0">
+	<div class="modal-footer">
 		<div class="flex items-center justify-between">
 			<div class="text-xs text-thirdly">
 				{#if summary.subtitleCount === 0}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { editionLabel } from '$lib/i18n/languageOptions';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import ExportFolderPicker from '../projectEditor/tabs/export/ExportFolderPicker.svelte';
@@ -2034,7 +2035,7 @@
 			</div>
 		{/if}
 		{#if adding}<div
-				class="add-layer absolute inset-0 z-[105] grid place-items-center bg-black/55 p-3"
+				class="modal-backdrop add-layer absolute inset-0 z-[105] grid place-items-center bg-black/55 p-3"
 			>
 				<BatchImportPage
 					existing={batch}
@@ -2062,17 +2063,22 @@
 </div>
 {#if showBackgroundModal}
 	<div
-		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+		class="modal-backdrop dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
 	>
 		<div
-			class="w-full max-w-lg rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
+			class="w-full max-w-lg modal-surface"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="batch-background-title"
 		>
-			<h2 id="batch-background-title" class="text-xl font-semibold text-[var(--text-primary)]">
-				{batchMessage('setBackground')}
-			</h2>
+			<div class="dialog-heading">
+				<ModalHeader
+					icon="image"
+					titleId="batch-background-title"
+					title={batchMessage('setBackground')}
+					close={() => (showBackgroundModal = false)}
+				/>
+			</div>
 			<p class="mt-2 text-sm text-[var(--text-secondary)]">
 				{batchMessage('setBackgroundScope', { count: selectedProjects.length })}
 			</p>
@@ -2109,17 +2115,24 @@
 
 {#if showStyleModal && batch}
 	<div
-		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+		class="modal-backdrop dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
 	>
 		<div
-			class="w-full max-w-xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
+			class="w-full max-w-xl modal-surface"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="batch-style-title"
 		>
-			<h2 id="batch-style-title" class="text-xl font-semibold text-[var(--text-primary)]">
-				{action === 'copyAction' ? m('copyAction') : batchMessage('applyStyleToSelectedProjects')}
-			</h2>
+			<div class="dialog-heading">
+				<ModalHeader
+					icon="palette"
+					titleId="batch-style-title"
+					title={action === 'copyAction'
+						? m('copyAction')
+						: batchMessage('applyStyleToSelectedProjects')}
+					close={() => (showStyleModal = false)}
+				/>
+			</div>
 			{#if action !== 'copyAction'}<p class="mt-2 text-sm text-[var(--text-secondary)]">
 					{batchMessage('selectSavedPreset')}
 				</p>{/if}
@@ -2166,17 +2179,22 @@
 
 {#if showExportModal && batch}
 	<div
-		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+		class="modal-backdrop dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
 	>
 		<div
-			class="w-full max-w-2xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
+			class="w-full max-w-2xl modal-surface"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="batch-export-title"
 		>
-			<h2 id="batch-export-title" class="text-xl font-semibold text-[var(--text-primary)]">
-				{batchMessage('exportSelectedProjects', { count: selectedProjects.length })}
-			</h2>
+			<div class="dialog-heading">
+				<ModalHeader
+					icon="file_download"
+					titleId="batch-export-title"
+					title={batchMessage('exportSelectedProjects', { count: selectedProjects.length })}
+					close={() => (showExportModal = false)}
+				/>
+			</div>
 			<div class="export-tabs mt-5 grid rounded-lg bg-[var(--bg-accent)] p-1">
 				<button
 					class:btn-accent={exportModalTab === 'video'}
@@ -2387,17 +2405,22 @@
 
 {#if showMediaModal}
 	<div
-		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+		class="modal-backdrop dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
 	>
 		<div
-			class="w-full max-w-xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
+			class="w-full max-w-xl modal-surface"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="batch-media-title"
 		>
-			<h2 id="batch-media-title" class="text-xl font-semibold text-[var(--text-primary)]">
-				{batchMessage('importMediaTitle')}
-			</h2>
+			<div class="dialog-heading">
+				<ModalHeader
+					icon="video_library"
+					titleId="batch-media-title"
+					title={batchMessage('importMediaTitle')}
+					close={() => (showMediaModal = false)}
+				/>
+			</div>
 			<p class="mt-2 text-sm text-[var(--text-secondary)]">
 				{batchMessage('selectedForImport', { count: eligibleSelected.length })}
 			</p>
@@ -2492,20 +2515,22 @@
 
 {#if showFetchTranslationsModal && activeTranslationEditionName}
 	<div
-		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+		class="modal-backdrop dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
 	>
 		<div
-			class="w-full max-w-xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
+			class="w-full max-w-xl modal-surface"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="batch-fetch-translations-title"
 		>
-			<h2
-				id="batch-fetch-translations-title"
-				class="text-xl font-semibold text-[var(--text-primary)]"
-			>
-				{batchMessage('fetchTranslationsFromProjects')}
-			</h2>
+			<div class="dialog-heading">
+				<ModalHeader
+					icon="translate"
+					titleId="batch-fetch-translations-title"
+					title={batchMessage('fetchTranslationsFromProjects')}
+					close={() => (showFetchTranslationsModal = false)}
+				/>
+			</div>
 			<label class="mt-5 block text-sm text-[var(--text-secondary)]">
 				<span>{batchMessage('translationEdition')}</span>
 				<select
@@ -2567,17 +2592,22 @@
 
 {#if showSegmentationModal}
 	<div
-		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4 py-6"
+		class="modal-backdrop dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4 py-6"
 	>
 		<div
-			class="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
+			class="max-h-full w-full max-w-2xl overflow-y-auto modal-surface"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="batch-segmentation-title"
 		>
-			<h2 id="batch-segmentation-title" class="text-xl font-semibold text-[var(--text-primary)]">
-				{batchMessage('aiSegmentation')}
-			</h2>
+			<div class="dialog-heading">
+				<ModalHeader
+					icon="graphic_eq"
+					titleId="batch-segmentation-title"
+					title={batchMessage('aiSegmentation')}
+					close={() => (showSegmentationModal = false)}
+				/>
+			</div>
 			{#if segmentationModalLoading}
 				<p class="mt-4 text-sm text-[var(--text-secondary)]">
 					{batchMessage('segmentationInspecting')}
@@ -2745,17 +2775,22 @@
 
 {#if showReviewEditionModal}
 	<div
-		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+		class="modal-backdrop dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
 	>
 		<div
-			class="w-full max-w-md rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
+			class="w-full max-w-md modal-surface"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="batch-review-edition-title"
 		>
-			<h2 id="batch-review-edition-title" class="text-xl font-semibold text-[var(--text-primary)]">
-				{m('reviewEditor')}
-			</h2>
+			<div class="dialog-heading">
+				<ModalHeader
+					icon="fact_check"
+					titleId="batch-review-edition-title"
+					title={m('reviewEditor')}
+					close={() => (showReviewEditionModal = false)}
+				/>
+			</div>
 			<div class="mt-4 space-y-2">
 				{#if firstSeg}<button
 						class="btn flex w-full items-center justify-between px-4 py-3 text-start"
@@ -3183,7 +3218,6 @@
 	}
 	.dialog-layer {
 		padding-block: 14px;
-		backdrop-filter: blur(4px);
 	}
 	.dialog-layer :global(button.destination),
 	.workspace :global(button.destination) {
@@ -3198,6 +3232,13 @@
 	}
 	.dialog-layer [role='dialog'] {
 		font-size: 14px;
+		--inset: 24px;
+		padding: var(--inset);
+		max-height: 100%;
+		overflow-y: auto;
+	}
+	.dialog-heading {
+		margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 16px;
 	}
 	.dialog-layer [role='dialog'] > div:last-child:has(> button) {
 		position: sticky;
@@ -3282,10 +3323,7 @@
 			border: 1px solid var(--border-color);
 		}
 		.dialog-layer [role='dialog'] {
-			padding: 16px;
-		}
-		.dialog-layer [role='dialog'] h2 {
-			font-size: 17px;
+			--inset: 16px;
 		}
 		.dialog-layer [role='dialog'] > div:last-child:has(> button) {
 			bottom: -16px;

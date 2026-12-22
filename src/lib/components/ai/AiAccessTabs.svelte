@@ -9,7 +9,7 @@
 	const copy = $derived($LL.editor.manualAi);
 </script>
 
-<div class="shrink-0 border-b border-color px-5 py-3">
+<div class="shrink-0 border-b border-color px-5 py-3 max-sm:px-3">
 	<div class="flex gap-1 rounded-xl bg-primary p-1" role="tablist" aria-label={copy.method()}>
 		{#each [false, true] as value (value)}
 			<button
@@ -36,7 +36,7 @@
 						onchange?.();
 					}
 				}}
-				class="flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {manual ===
+				class="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {manual ===
 				value
 					? 'bg-accent text-primary shadow-sm'
 					: 'text-secondary hover:text-primary'}"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { timelineSecondsToMs } from '$lib/core/time';
 	import { onMount } from 'svelte';
 	import 'material-icons/iconfont/material-icons.css';
@@ -106,7 +107,7 @@
 	bind:this={dialog}
 	aria-labelledby="recitation-intro-title"
 	aria-describedby="recitation-intro-description"
-	class="m-auto w-[660px] max-w-[94vw] max-h-[90vh] overflow-y-auto rounded-2xl border border-color bg-secondary p-0 text-[var(--text-primary)] shadow-2xl"
+	class="modal-surface m-auto w-[660px] max-w-[94vw] max-h-[90vh] overflow-y-auto p-0 text-[var(--text-primary)]"
 	onclose={close}
 	oncancel={(event) => {
 		if (busy) event.preventDefault();
@@ -114,31 +115,15 @@
 	onkeydown={(event) => event.stopPropagation()}
 >
 	<form onsubmit={addIntroduction} aria-busy={busy}>
-		<header
-			class="flex items-start justify-between gap-4 border-b border-color bg-gradient-to-br from-[var(--bg-accent)] to-[var(--bg-secondary)] px-6 py-5"
-		>
-			<div class="flex items-start gap-3">
-				<span
-					class="material-icons rounded-xl bg-[var(--accent-primary)]/15 p-2 text-accent-primary"
-					aria-hidden="true">playlist_add</span
-				>
-				<div>
-					<h2 id="recitation-intro-title" class="text-lg font-semibold">{copy.title()}</h2>
-					<p id="recitation-intro-description" class="mt-1 text-sm leading-relaxed text-secondary">
-						{copy.description()}
-					</p>
-				</div>
-			</div>
-			<button
-				type="button"
-				disabled={busy}
-				onclick={() => dialog.close()}
-				aria-label={$LL.common.close()}
-				class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary transition hover:bg-accent hover:text-primary disabled:opacity-40"
-			>
-				<span class="material-icons text-lg" aria-hidden="true">close</span>
-			</button>
-		</header>
+		<ModalHeader
+			icon="playlist_add"
+			title={copy.title()}
+			titleId="recitation-intro-title"
+			subtitle={copy.description()}
+			descriptionId="recitation-intro-description"
+			close={() => dialog.close()}
+			disabled={busy}
+		/>
 
 		<fieldset disabled={busy} class="space-y-5 px-6 py-5 disabled:opacity-60">
 			<div>
@@ -296,9 +281,7 @@
 				{errorMessage}
 			</p>{/if}
 
-		<footer
-			class="flex items-center justify-end gap-3 border-t border-color bg-[var(--bg-accent)]/30 px-6 py-4"
-		>
+		<footer class="flex items-center justify-end gap-3 modal-footer">
 			<button
 				type="button"
 				disabled={busy}
@@ -323,7 +306,7 @@
 <style>
 	dialog::backdrop {
 		background: rgb(0 0 0 / 0.65);
-		backdrop-filter: blur(4px);
+		backdrop-filter: blur(var(--surface-blur));
 	}
 	audio {
 		color-scheme: dark;

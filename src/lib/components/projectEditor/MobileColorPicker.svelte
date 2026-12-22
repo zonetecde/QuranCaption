@@ -77,7 +77,7 @@
 	use:androidBackButton={() => close()}
 	oncancel={() => close()}
 	aria-label={$LL.editor.color()}
-	class="bg-secondary border border-color rounded-2xl p-4 shadow-xl"
+	class="modal-surface p-4"
 >
 	<div class="panel">
 		<button
@@ -161,6 +161,7 @@
 		overscroll-behavior: contain;
 	}
 	dialog::backdrop {
+		backdrop-filter: blur(var(--surface-blur));
 		background: rgb(0 0 0 / 45%);
 	}
 	.panel {

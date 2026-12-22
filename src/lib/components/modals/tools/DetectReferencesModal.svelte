@@ -148,8 +148,7 @@
 		close={dismiss}
 		title={copy.title()}
 		icon="format_quote"
-		shellClass="h-[80dvh] max-h-[90dvh] w-[1100px] max-w-[calc(100vw-2rem)]"
-		bodyClass="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_320px] md:overflow-hidden"
+		speechWorkspace
 	>
 		{#snippet subtitle()}{copy.description()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
@@ -213,7 +212,18 @@
 						{copy.skipped()} ({plan.skipped})
 					</p>{/if}
 			{:else}
-				<p class="text-sm text-secondary">{copy.description()}</p>
+				<div class="grid min-h-full content-center justify-items-center gap-4 py-6 text-center">
+					<span
+						class="material-icons rounded-full bg-accent p-4 text-accent-primary"
+						aria-hidden="true">format_quote</span
+					>
+					<h3 class="text-lg font-semibold text-primary">
+						{$LL.editor.transcriptSegments()} ({subtitles.length})
+					</h3>
+					<p class="max-w-md text-sm leading-relaxed text-secondary">
+						{subtitles.length ? copy.notice() : $LL.editor.noSubtitlesInTimeline()}
+					</p>
+				</div>
 			{/if}
 		</section>
 		<section class="space-y-5 overflow-y-auto p-5">
@@ -248,7 +258,9 @@
 						>{speechCopy.textAiSettings()}</button
 					>{/if}
 			</fieldset>
-			<p class="text-xs text-thirdly">{copy.notice()}</p>
+			{#if plan || manualMode || !subtitles.length}<p class="text-xs text-thirdly">
+					{copy.notice()}
+				</p>{/if}
 			<p class="text-xs text-thirdly">{copy.preserved()}</p>
 			{#if !manualMode && !hasKey}<p class="text-xs text-amber-400">{copy.keyRequired()}</p>{/if}
 			{#if plan}<button

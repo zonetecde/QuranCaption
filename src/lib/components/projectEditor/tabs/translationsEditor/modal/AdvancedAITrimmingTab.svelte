@@ -727,13 +727,13 @@
 
 				<div class="space-y-4">
 					<div class="rounded-xl border border-color bg-accent p-4">
-						<div class="mb-4 flex items-center justify-between">
+						<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 							<div class="flex items-center gap-2">
 								<span class="material-icons text-accent-secondary">auto_awesome</span>
 								<h3 class="text-lg font-semibold text-primary">{$LL.editor.run()}</h3>
 							</div>
 							<button
-								class="btn-accent px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+								class="btn-accent grow px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
 								onclick={runAdvancedTrimming}
 								disabled={isRunning || advancedBatches.length === 0}
 							>

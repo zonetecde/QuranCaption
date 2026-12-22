@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -333,22 +334,17 @@
 					class:compact={display.compact}
 					aria-label={chosen.name}
 					oncancel={() => (selected = undefined)}
-					class="m-auto w-[min(28rem,92vw)] rounded-xl border border-color p-5 bg-secondary text-primary text-sm shadow-xl"
+					class="m-auto w-[min(28rem,92vw)] modal-surface p-5 text-sm"
 				>
-					<div class="flex items-center gap-2 mb-1">
-						<strong class="truncate flex-1 text-base">{chosen.name}</strong>
-						{#if chosen.personal}<button
-								type="button"
-								title={$LL.common.delete()}
-								class="material-icons-outlined"
-								onclick={() => chosen && remove(chosen.id, chosen.name)}>delete_outline</button
-							>{/if}
-						<button
-							type="button"
-							title={$LL.common.close()}
-							class="material-icons-outlined"
-							onclick={() => (selected = undefined)}>close</button
-						>
+					<div class="-mx-5 -mt-5">
+						<ModalHeader icon="animation" title={chosen.name} close={() => (selected = undefined)}>
+							{#snippet actions()}{#if chosen.personal}<button
+										type="button"
+										title={$LL.common.delete()}
+										class="material-icons-outlined"
+										onclick={() => chosen && remove(chosen.id, chosen.name)}>delete_outline</button
+									>{/if}{/snippet}
+						</ModalHeader>
 					</div>
 
 					<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
@@ -414,6 +410,7 @@
 		color: var(--bg-primary);
 	}
 	dialog::backdrop {
+		backdrop-filter: blur(var(--surface-blur));
 		background: rgb(0 0 0 / 55%);
 	}
 	dialog.compact {
@@ -432,6 +429,7 @@
 		opacity: 0.1;
 	}
 	dialog:has(.preview)::backdrop {
+		backdrop-filter: none;
 		background: transparent;
 	}
 	button {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { onDestroy, untrack } from 'svelte';
@@ -166,22 +167,15 @@
 	tabindex="-1"
 	aria-modal="true"
 	aria-labelledby="speech-to-text-title"
-	class="flex max-h-[90dvh] max-sm:max-h-full max-sm:max-w-full w-[600px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-color bg-secondary shadow-2xl"
+	class="modal-surface flex max-h-[90dvh] max-sm:max-h-full max-sm:max-w-full w-[600px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden"
 >
-	<header class="flex items-start justify-between gap-4 border-b border-color bg-accent p-5">
-		<div>
-			<h2 id="speech-to-text-title" class="text-xl font-bold text-primary">{copy.title()}</h2>
-			<p class="mt-1 text-sm text-secondary">{copy.description()}</p>
-		</div>
-		<button
-			type="button"
-			onclick={dismiss}
-			aria-label={$LL.common.close()}
-			class="cursor-pointer text-secondary hover:text-primary"
-		>
-			<span class="material-icons">close</span>
-		</button>
-	</header>
+	<ModalHeader
+		icon="mic"
+		title={copy.title()}
+		titleId="speech-to-text-title"
+		subtitle={copy.description()}
+		close={dismiss}
+	/>
 	<form
 		class="flex min-h-0 flex-col"
 		onsubmit={(event) => {
@@ -359,7 +353,7 @@
 					{errorMessage}
 				</p>{/if}
 		</div>
-		<footer class="flex flex-wrap justify-end gap-2 border-t border-color p-4">
+		<footer class="flex flex-wrap justify-end gap-2 modal-footer">
 			<button type="button" onclick={dismiss} class="btn px-3 py-2">{$LL.common.cancel()}</button>
 			<button type="button" disabled={busy} onclick={() => saveSettings(true)} class="btn px-3 py-2"
 				>{$LL.common.save()}</button

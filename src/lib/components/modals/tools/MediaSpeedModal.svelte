@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { Asset } from '$lib/classes/media/Asset.svelte';
 	import {
@@ -165,24 +166,16 @@
 
 <div
 	use:modalSheet={close}
-	class="bg-secondary w-[560px] max-w-[calc(100vw-2rem)] rounded-xl shadow-2xl overflow-hidden border border-color"
+	class="modal-surface flex flex-col modal-tool w-[560px] max-w-[calc(100vw-2rem)] overflow-hidden"
 >
-	<div class="bg-accent-primary/10 p-6 border-b border-color flex items-start gap-3">
-		<span class="material-icons text-accent-primary text-3xl">speed</span>
-		<div class="flex-1">
-			<h2 class="text-xl font-bold text-primary">{copy.mediaSpeed()}</h2>
-			<p class="text-secondary text-sm mt-1">{copy.mediaSpeedDescription()}</p>
-		</div>
-		<button
-			onclick={close}
-			disabled={isProcessing}
-			aria-label={$LL.common.close()}
-			class="text-thirdly hover:text-primary"
-		>
-			<span class="material-icons">close</span>
-		</button>
-	</div>
-	<div class="p-6 space-y-5">
+	<ModalHeader
+		icon="speed"
+		title={copy.mediaSpeed()}
+		subtitle={copy.mediaSpeedDescription()}
+		{close}
+		disabled={isProcessing}
+	/>
+	<div class="overflow-y-auto p-6 space-y-5">
 		<label class="block space-y-2">
 			<span class="text-sm font-semibold text-secondary">{$LL.tools.selectAsset()}</span>
 			<select
@@ -258,7 +251,7 @@
 			</label>
 		{/if}
 	</div>
-	<div class="p-6 border-t border-color flex justify-end gap-3">
+	<div class="modal-footer flex flex-wrap items-center gap-3 justify-end">
 		<button class="btn px-5 py-2" onclick={close} disabled={isProcessing}
 			>{$LL.common.cancel()}</button
 		>

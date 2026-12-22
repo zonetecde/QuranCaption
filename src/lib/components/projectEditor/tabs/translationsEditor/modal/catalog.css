@@ -640,7 +640,7 @@
 	inset: 0;
 	z-index: 80;
 	background: #03091499;
-	backdrop-filter: blur(2px);
+	backdrop-filter: blur(var(--surface-blur));
 	display: flex;
 	align-items: end;
 	height: 100dvh;
@@ -672,8 +672,8 @@
 	}
 	& header > span {
 		padding: 6px;
-		background: var(--hover);
-		border-radius: var(--ui-radius);
+		background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+		border-radius: 50%;
 	}
 	& .catalog {
 		display: flex;

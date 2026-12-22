@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { Asset } from '$lib/classes/media/Asset.svelte';
 	import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -250,33 +251,17 @@
 
 <div
 	use:modalSheet={close}
-	class="bg-secondary w-[620px] max-w-[calc(100vw-2rem)] max-h-[90vh] rounded-xl shadow-2xl overflow-hidden border border-color animate-in fade-in zoom-in duration-200"
+	class="modal-surface flex flex-col modal-tool w-[620px] max-w-[calc(100vw-2rem)] overflow-hidden animate-in fade-in zoom-in duration-200"
 >
-	<div
-		class="bg-gradient-to-r from-accent-primary/20 to-accent-secondary/20 p-6 border-b border-color relative"
-	>
-		<div class="flex items-center gap-4">
-			<div class="bg-accent-primary/20 p-3 rounded-xl">
-				<span class="material-icons text-accent-primary text-3xl">spatial_audio</span>
-			</div>
-			<div>
-				<h2 class="text-2xl font-bold text-primary tracking-tight">
-					{toolsCopy.audioEffects()}
-				</h2>
-				<p class="text-secondary text-sm">{toolsCopy.audioEffectsDescription()}</p>
-			</div>
-		</div>
-		<button
-			class="absolute top-4 end-4 text-thirdly hover:text-primary transition-colors cursor-pointer"
-			onclick={close}
-			disabled={isBusy}
-			aria-label={commonCopy.close()}
-		>
-			<span class="material-icons">close</span>
-		</button>
-	</div>
+	<ModalHeader
+		icon="spatial_audio"
+		title={toolsCopy.audioEffects()}
+		subtitle={toolsCopy.audioEffectsDescription()}
+		{close}
+		disabled={isBusy}
+	/>
 
-	<div class="p-4 sm:p-8 space-y-6 overflow-y-auto max-h-[65vh]">
+	<div class="p-4 sm:p-6 space-y-6 overflow-y-auto">
 		{#if !project || project.content.timeline.getSubtitleTrack().clips.length === 0}
 			<div class="flex gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
 				<span class="material-icons text-amber-400">tips_and_updates</span>
@@ -380,7 +365,7 @@
 		{/if}
 	</div>
 
-	<div class="bg-accent/30 p-4 sm:p-6 flex flex-wrap items-center gap-4 border-t border-color">
+	<div class="modal-footer flex flex-wrap items-center gap-3 max-sm:[&>button:last-child]:w-full">
 		<button
 			class="btn px-5 py-2.5 text-sm font-medium flex items-center gap-2 me-auto"
 			onclick={isPreviewing ? stopPreview : previewAudioEffect}

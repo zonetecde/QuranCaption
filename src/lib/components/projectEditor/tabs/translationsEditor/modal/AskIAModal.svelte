@@ -216,7 +216,7 @@
 	icon="auto_awesome"
 	shellClass={manualMode
 		? 'w-[720px] max-w-[94vw] max-h-[88vh]'
-		: 'h-[92vh] xl:h-[80vh] w-[clamp(1200px,96vw,1700px)] max-w-[90vw] xl:max-w-[66vw]'}
+		: 'h-[84dvh] w-[1160px] max-w-[94vw]'}
 	bodyClass="min-h-0 overflow-y-auto"
 >
 	{#snippet subtitle()}{edition.author || edition.title || edition.name}
@@ -285,7 +285,7 @@
 		<ManualAiWorkflow {session} progress={session.progress} parallel />
 		{#if error}<p role="alert" class="px-5 pb-4 text-sm text-red-400">{error}</p>{/if}
 	{:else}
-		<div class="px-6 py-4">
+		<div class="p-5 max-sm:p-3">
 			<AdvancedAITrimmingTab {edition} bind:includeReviewed bind:isRunning={apiRunning} />
 		</div>
 	{/if}

@@ -1,11 +1,12 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { onMount, untrack } from 'svelte';
 	import MarkdownIt from 'markdown-it';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import Progress from '$lib/components/shared/Progress.svelte';
-	import CloseButton from '$lib/components/shared/CloseButton.svelte';
+
 	import LL from '$lib/i18n/i18n-svelte';
 	import { updateLabels as t } from '$lib/i18n/updateLabels';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -172,12 +173,14 @@
 	aria-labelledby="update-heading"
 	bind:this={panel}
 	use:modalSheet={close}
-	class="release-modal bg-secondary border border-color rounded-2xl flex flex-col"
+	class="modal-surface release-modal flex flex-col"
 >
-	<header class="flex items-center justify-between gap-4 border-b border-color p-4">
-		<h2 id="update-heading" class="text-lg font-semibold">{$LL.home.whatsNew()}</h2>
-		{#if !busy}<CloseButton onclick={close} />{/if}
-	</header>
+	<ModalHeader
+		icon="new_releases"
+		title={$LL.home.whatsNew()}
+		titleId="update-heading"
+		close={busy ? undefined : close}
+	/>
 
 	{#if releases.length}
 		<div class="release-layout">
@@ -217,7 +220,7 @@
 		</div>
 	{/if}
 
-	<div class="mt-auto border-t border-color p-4">
+	<div class="mt-auto modal-footer">
 		<div aria-live="polite">
 			{#if installState === 'downloading'}
 				{@const total = VersionService.totalBytes}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { modalSheet } from '../shared/modalSheet.svelte';
@@ -195,10 +196,8 @@
 {#if open && compact}
 	<div class="modal-wrapper">
 		<div use:modalSheet={close} class="bg-secondary p-5">
-			<div class="flex justify-between mb-4 font-bold">
-				{$LL.home.library.people()}<button onclick={close} aria-label={$LL.common.close()}
-					><Icon name="X" /></button
-				>
+			<div class="-mx-5 -mt-5 mb-4">
+				<ModalHeader icon="people" title={$LL.home.library.people()} {close} />
 			</div>
 			{@render people()}
 		</div>

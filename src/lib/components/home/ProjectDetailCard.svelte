@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { changeProjectDetail } from './changeProjectDetail';
 	import { ProjectService } from '$lib/services/project/ProjectService';
@@ -209,14 +210,13 @@
 </article>
 {#if showProjectDetails}
 	<div class="modal-wrapper">
-		<div
-			class="bg-secondary rounded-xl border border-color p-5 space-y-3 w-[420px] max-w-full max-h-[85dvh] overflow-auto"
-		>
-			<div class="flex justify-between">
-				<strong>{$LL.home.showDetails()}</strong><button
-					aria-label={$LL.common.close()}
-					onclick={() => (showProjectDetails = false)}><Icon name="X" /></button
-				>
+		<div class="modal-surface p-5 space-y-3 w-[420px] max-w-full max-h-[85dvh] overflow-auto">
+			<div class="-mx-5 -mt-5">
+				<ModalHeader
+					icon="folder"
+					title={$LL.home.showDetails()}
+					close={() => (showProjectDetails = false)}
+				/>
 			</div>
 			<EditableText
 				text={$LL.home.projectNamePlaceholder()}

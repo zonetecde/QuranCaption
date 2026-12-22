@@ -957,6 +957,9 @@
 	.studio .style-panel-content {
 		gap: 0;
 	}
+	.studio #style-panel-misc {
+		padding: 12px 16px;
+	}
 	.studio .style-category-tabs {
 		padding: 6px;
 	}

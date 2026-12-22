@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { clearSelection } from '$lib/editor/selection/selection';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { AssetClip, type Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -303,30 +304,15 @@
 
 <div
 	use:modalSheet={close}
-	class="bg-secondary border-color border rounded-2xl w-[720px] max-w-[94vw] max-h-[85vh] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
+	class="modal-surface w-[720px] max-w-[94vw] max-h-[85vh] flex flex-col relative overflow-hidden"
 	transition:slide
 >
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 border-b border-color shrink-0">
-		<div class="flex items-center justify-between gap-4">
-			<div class="flex items-center gap-3">
-				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
-					<span class="material-icons text-black text-lg">crop</span>
-				</div>
-				<div>
-					<h2 class="text-xl font-bold text-primary">{$LL.tools.selectAyahRange()}</h2>
-					<p class="text-sm text-thirdly">{$LL.tools.selectAyahRangeDescription()}</p>
-				</div>
-			</div>
-
-			<button
-				type="button"
-				class="w-8 h-8 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary cursor-pointer"
-				onclick={close}
-			>
-				<span class="material-icons text-lg">close</span>
-			</button>
-		</div>
-	</div>
+	<ModalHeader
+		icon="crop"
+		title={$LL.tools.selectAyahRange()}
+		subtitle={$LL.tools.selectAyahRangeDescription()}
+		{close}
+	/>
 
 	<div class="px-6 py-5 overflow-y-auto min-h-0">
 		{#if quranClips.length === 0}
@@ -361,7 +347,7 @@
 		{/if}
 	</div>
 
-	<div class="border-t border-color bg-primary px-6 py-4 shrink-0">
+	<div class="modal-footer">
 		<div class="flex justify-end gap-3">
 			<button type="button" class="btn px-5 py-2 text-sm" onclick={close}>
 				{$LL.common.cancel()}

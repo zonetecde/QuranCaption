@@ -664,6 +664,34 @@ html[dir='rtl'] .rtl-mirror {
 	scale: -1 1;
 }
 
+.modal-backdrop,
+.modal-wrapper {
+	backdrop-filter: blur(var(--surface-blur));
+}
+
+.modal-surface {
+	border: 1px solid var(--border-color);
+	border-radius: 16px;
+	background: var(--bg-secondary);
+	color: var(--text-primary);
+	box-shadow: 0 20px 70px rgb(0 0 0 / 35%);
+}
+
+.modal-tool {
+	max-height: min(var(--tool-height, 90dvh), calc(100dvh - var(--titlebar-height) - 2rem));
+}
+
+.modal-tool.compact-sheet-panel {
+	height: auto !important;
+}
+
+.modal-footer {
+	flex-shrink: 0;
+	padding: 14px clamp(14px, 3vw, 22px);
+	border-top: 1px solid var(--border-color);
+	background: color-mix(in srgb, var(--bg-primary) 55%, var(--bg-secondary));
+}
+
 .modal-wrapper {
 	position: fixed;
 	top: var(--titlebar-height);
@@ -671,7 +699,6 @@ html[dir='rtl'] .rtl-mirror {
 	left: 0;
 	width: 100vw;
 	height: 100vh;
-	backdrop-filter: blur(var(--surface-blur));
 	z-index: 999;
 	display: flex;
 	justify-content: center;
@@ -707,6 +734,8 @@ html[dir='rtl'] .rtl-mirror {
 }
 
 .compact-sheet-panel {
+	border: 1px solid var(--border-color);
+	border-bottom: 0;
 	position: relative !important;
 	inset: auto !important;
 	width: 100% !important;
@@ -752,7 +781,7 @@ html[dir='rtl'] .rtl-mirror {
 	transition: none;
 }
 
-body.dimmed-modal-backdrop .modal-wrapper {
+body.dimmed-modal-backdrop :is(.modal-wrapper, .modal-backdrop) {
 	backdrop-filter: none;
 	background-color: rgba(0, 0, 0, 0.65);
 }
@@ -1411,6 +1440,9 @@ input[aria-invalid='true'] {
 	:is(input, textarea, select, button, [tabindex]):focus-visible {
 	outline: 2px solid var(--accent-primary);
 	outline-offset: -2px;
+}
+.modal-wrapper [role='dialog'][tabindex='-1']:focus-visible {
+	outline: none;
 }
 @media (any-pointer: coarse) {
 	input[role='switch'][type='checkbox'] {

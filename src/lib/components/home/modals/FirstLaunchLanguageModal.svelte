@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
 	import { languageOptions } from '$lib/i18n/languageOptions';
@@ -22,21 +23,16 @@
 
 <div class="modal-wrapper" role="presentation">
 	<div
-		class="w-full max-w-md max-h-[95dvh] rounded-xl flex flex-col border border-color bg-secondary shadow-2xl shadow-black"
+		class="modal-surface w-full max-w-md max-h-[95dvh] flex flex-col"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="first-launch-language-title"
 	>
-		<header class="border-b border-color px-5 pb-5 pt-8 text-center">
-			<div
-				class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-accent-primary shadow-lg"
-			>
-				<span class="material-icons text-2xl text-black">translate</span>
-			</div>
-			<h2 id="first-launch-language-title" class="text-2xl font-bold text-primary">
-				{$LL.common.language()}
-			</h2>
-		</header>
+		<ModalHeader
+			icon="translate"
+			title={$LL.common.language()}
+			titleId="first-launch-language-title"
+		/>
 
 		<div class="flex-1 overflow-y-auto p-4">
 			<div class="grid grid-cols-2 gap-3">
@@ -58,7 +54,7 @@
 			</div>
 		</div>
 
-		<footer class="border-t border-color bg-primary p-4">
+		<footer class="modal-footer">
 			<button class="btn-accent w-full py-3 text-base" onclick={() => void confirmLanguage()}>
 				{$LL.common.confirm()}
 			</button>

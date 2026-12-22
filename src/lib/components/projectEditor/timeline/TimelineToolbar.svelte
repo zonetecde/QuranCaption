@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import {
 		canRequestWordTimings,
 		timingRequests
@@ -514,19 +515,14 @@
 		<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={() => (open = false)}
 		></button>
 		<div
-			class="relative max-h-[78dvh] w-full max-w-lg overflow-auto rounded-t-xl bg-secondary text-primary pb-[env(safe-area-inset-bottom)]"
+			class="relative max-h-[78dvh] w-full max-w-lg overflow-auto rounded-t-2xl bg-secondary text-primary pb-[env(safe-area-inset-bottom)]"
 			onpointerdowncapture={holdHelp}
 			role="dialog"
 			aria-label={$LL.editor.quickActions()}
 		>
-			<header class="sticky top-0 bg-secondary flex justify-between items-center px-4 py-2">
-				<strong>{$LL.editor.quickActions()}</strong>
-				<button
-					class="size-10 material-icons"
-					aria-label={$LL.common.close()}
-					onclick={() => (open = false)}>close</button
-				>
-			</header>
+			<div class="sticky top-0 z-10">
+				<ModalHeader icon="bolt" title={$LL.editor.quickActions()} close={() => (open = false)} />
+			</div>
 			{@render moreNavigation?.()}
 			{#if mobileVideo || subtitleActions}
 				<div class="extra-tools grid grid-cols-6 gap-2 px-4 pb-3">

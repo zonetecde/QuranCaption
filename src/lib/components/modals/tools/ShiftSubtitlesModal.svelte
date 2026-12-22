@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { slide } from 'svelte/transition';
@@ -62,33 +63,18 @@
 
 <div
 	use:modalSheet={close}
-	class="bg-secondary border-color border rounded-2xl w-[500px] max-w-[90vw] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
+	class="modal-surface modal-tool w-[500px] max-w-[90vw] flex flex-col relative overflow-hidden"
 	transition:slide
 >
-	<!-- Header -->
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 border-b border-color">
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-3">
-				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
-					<span class="material-icons text-black text-lg">move_down</span>
-				</div>
-				<div>
-					<h2 class="text-xl font-bold text-primary">{$LL.tools.shiftAllSubtitles()}</h2>
-					<p class="text-sm text-thirdly">{$LL.tools.shiftDescription()}</p>
-				</div>
-			</div>
-
-			<button
-				class="w-8 h-8 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary cursor-pointer"
-				onclick={close}
-			>
-				<span class="material-icons text-lg">close</span>
-			</button>
-		</div>
-	</div>
+	<ModalHeader
+		icon="move_down"
+		title={$LL.tools.shiftAllSubtitles()}
+		subtitle={$LL.tools.shiftDescription()}
+		{close}
+	/>
 
 	<!-- Body -->
-	<div class="px-6 py-5 space-y-6">
+	<div class="overflow-y-auto px-6 py-5 space-y-6">
 		<p class="text-sm text-secondary leading-relaxed">
 			{$LL.tools.shiftBody()}
 		</p>
@@ -186,7 +172,7 @@
 	</div>
 
 	<!-- Footer -->
-	<div class="border-t border-color bg-primary px-6 py-4">
+	<div class="modal-footer">
 		<div class="flex items-center justify-between">
 			<div class="text-xs text-thirdly">{$LL.tools.readyToApply()}</div>
 			<div class="flex gap-3">

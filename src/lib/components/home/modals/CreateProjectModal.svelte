@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { openProject } from '$lib/editor/session/openProject';
 	import { display } from '$lib/runes/display.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
@@ -133,14 +134,8 @@
 		if (e.key === 'Escape') close();
 	}}
 />
-<div
-	use:modalSheet={close}
-	class="panel bg-secondary text-primary flex flex-col border border-color rounded-2xl shadow-2xl"
->
-	<header class="flex items-center justify-between">
-		<h2 class="font-bold">{$LL.home.newProject()}</h2>
-		<button aria-label={$LL.common.close()} onclick={close}><Icon name="X" /></button>
-	</header>
+<div use:modalSheet={close} class="modal-surface panel text-primary flex flex-col">
+	<ModalHeader icon="create_new_folder" title={$LL.home.newProject()} {close} />
 	<div class="body overflow-y-auto min-h-0">
 		<div class="grid grid-cols-2 gap-2.5" role="group" aria-label={$LL.home.projectKind()}>
 			{#each kinds as value (value)}
@@ -251,7 +246,7 @@
 			</div>
 		{/if}
 	</div>
-	<footer class="border-t border-color flex items-center justify-end gap-3">
+	<footer class="modal-footer flex items-center justify-end gap-3">
 		<button onclick={close}>{$LL.common.cancel()}</button>
 		<button
 			class="create bg-accent-primary text-black flex justify-center items-center gap-2 rounded-lg disabled:opacity-45"
@@ -271,16 +266,11 @@
 		line-height: 1.45;
 		--space: 24px;
 	}
-	header {
-		padding: 19px var(--space);
-		font-size: 20px;
-		letter-spacing: -0.6px;
-	}
 	button {
 		cursor: pointer;
 	}
 	.body {
-		padding: 0 var(--space) var(--space);
+		padding: var(--space);
 	}
 	.choice {
 		border: 1px solid var(--border-color);
@@ -360,10 +350,6 @@
 		--space: 17px;
 	}
 	@media (max-width: 760px) {
-		header {
-			font-size: 18px;
-			padding-top: 25px;
-		}
 		.choice {
 			padding: 12px;
 			font-size: 13px;

@@ -136,8 +136,7 @@
 		close={dismiss}
 		title={copy.rearrangeTitle()}
 		icon="reorder"
-		shellClass="h-[80dvh] max-h-[90dvh] w-[1050px] max-w-[calc(100vw-2rem)]"
-		bodyClass="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_320px] md:overflow-hidden"
+		speechWorkspace
 	>
 		{#snippet subtitle()}{copy.rearrangeDescription()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
@@ -205,26 +204,35 @@
 				>
 					{$LL.editor.transcriptSegments()} <span class="text-secondary">{subtitles.length}</span>
 				</h3>
-				<ol class="min-h-40 space-y-3 overflow-y-auto p-4 md:min-h-0">
-					{#each subtitles as subtitle, index (subtitle.id)}
-						<li class="space-y-2 rounded-lg border border-color bg-primary p-3">
-							<div class="flex items-center justify-between gap-3 text-xs text-thirdly">
-								<span>{index + 1}</span>
-								<span class="monospaced"
-									>{new Duration(subtitle.startTime).getFormattedTime(false, true)} – {new Duration(
-										subtitle.endTime
-									).getFormattedTime(false, true)}</span
+				{#if !subtitles.length}
+					<div
+						class="grid flex-1 place-content-center justify-items-center gap-3 px-5 py-8 text-secondary"
+					>
+						<span class="material-icons text-accent-primary" aria-hidden="true">subtitles</span>
+						<p class="text-sm">{$LL.editor.noSubtitlesInTimeline()}</p>
+					</div>
+				{:else}
+					<ol class="min-h-40 space-y-3 overflow-y-auto p-4 md:min-h-0">
+						{#each subtitles as subtitle, index (subtitle.id)}
+							<li class="space-y-2 rounded-lg border border-color bg-primary p-3">
+								<div class="flex items-center justify-between gap-3 text-xs text-thirdly">
+									<span>{index + 1}</span>
+									<span class="monospaced"
+										>{new Duration(subtitle.startTime).getFormattedTime(false, true)} – {new Duration(
+											subtitle.endTime
+										).getFormattedTime(false, true)}</span
+									>
+								</div>
+								<p
+									dir="auto"
+									class="whitespace-pre-wrap break-words text-sm leading-relaxed text-primary"
 								>
-							</div>
-							<p
-								dir="auto"
-								class="whitespace-pre-wrap break-words text-sm leading-relaxed text-primary"
-							>
-								{subtitle.text}
-							</p>
-						</li>
-					{/each}
-				</ol>
+									{subtitle.text}
+								</p>
+							</li>
+						{/each}
+					</ol>
+				{/if}
 			{/if}
 		</section>
 		<section class="space-y-5 overflow-y-auto p-5">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import type Exportation from '$lib/classes/export/Exportation.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { invoke } from '@tauri-apps/api/core';
@@ -282,38 +283,21 @@
 </script>
 
 <div
-	class="border-color bg-secondary relative flex max-h-[90vh] w-[680px] max-w-full flex-col overflow-hidden rounded-2xl border shadow-2xl shadow-black"
+	class="modal-surface relative flex max-h-[90vh] w-[680px] max-w-full flex-col overflow-hidden"
 	transition:slide
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="youtube-upload-title"
 >
-	<div class="border-color from-accent to-bg-accent shrink-0 border-b bg-gradient-to-r px-6 py-4">
-		<div class="flex items-center justify-between gap-4">
-			<div class="flex min-w-0 items-center gap-3">
-				<div
-					class="bg-accent-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-				>
-					<span class="material-icons text-xl text-black">smart_display</span>
-				</div>
-				<div class="min-w-0">
-					<h2 id="youtube-upload-title" class="text-primary text-xl font-bold">
-						{message('youtubePublish')}
-					</h2>
-					<p class="text-thirdly truncate text-sm">{exportation.finalFileName}</p>
-				</div>
-			</div>
-			<button
-				type="button"
-				class="text-secondary hover:text-primary flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-all duration-200 hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-40"
-				disabled={isUploading || isConnecting}
-				aria-label={message('youtubeClose')}
-				onclick={close}
-			>
-				<span class="material-icons text-lg">close</span>
-			</button>
-		</div>
-	</div>
+	<ModalHeader
+		icon="smart_display"
+		title={message('youtubePublish')}
+		titleId="youtube-upload-title"
+		subtitle={exportation.finalFileName}
+		{close}
+		disabled={isUploading || isConnecting}
+		closeLabel={message('youtubeClose')}
+	/>
 
 	<div class="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-5">
 		<div class="border-color bg-accent rounded-xl border p-4">
@@ -504,7 +488,7 @@
 		{/if}
 	</div>
 
-	<div class="border-color bg-primary flex shrink-0 justify-end gap-3 border-t px-6 py-4">
+	<div class="modal-footer flex justify-end gap-3">
 		<button
 			type="button"
 			class="btn px-5 py-2 text-sm"

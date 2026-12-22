@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
@@ -276,17 +277,19 @@
 				onclick={() => (choosing = false)}
 			></button>
 			<div
-				class="choose"
+				class="modal-surface choose"
 				role="dialog"
 				aria-label={$labels.choose()}
 				use:modalSheet={() => (choosing = false)}
 			>
-				<h3 class="flex items-center justify-between font-semibold">
-					{aiTitle}<button aria-label={$LL.common.close()} onclick={() => (choosing = false)}
-						><Icon name="X" /></button
-					>
-				</h3>
-				<p class="text-secondary mb-2">{$labels.choose()}</p>
+				<div class="-mx-5 -mt-5 mb-2">
+					<ModalHeader
+						title={aiTitle}
+						icon="auto_awesome"
+						subtitle={$labels.choose()}
+						close={() => (choosing = false)}
+					/>
+				</div>
 				{#each nav.catalog.addedTranslationEditions as e (e.name)}<button
 						class="w-full text-start"
 						onclick={() => ai(e)}><Icon name="Languages" />{e.language} {e.author || e.name}</button
@@ -446,13 +449,10 @@
 	}
 	.choose {
 		padding: 20px;
-		border: 1px solid var(--border-color);
-		box-shadow: var(--shadow-ui);
 		max-height: 70dvh;
 		width: min(420px, 95vw);
 		height: auto !important;
 		overflow: auto !important;
-		border-radius: 12px;
 		font-size: 14px;
 		overflow-wrap: anywhere;
 	}

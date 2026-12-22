@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import PanelRails from '../../PanelRails.svelte';
 	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import TimelineRow from '../../TimelineRow.svelte';
@@ -38,8 +39,7 @@
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import WordTimings from './WordTimings.svelte';
 	import { pendingReview } from './guidedReview';
-	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
-	import RecitationIntroModal from './modal/RecitationIntroModal.svelte';
+	import ModalManager from '$lib/components/modals/ModalManager';
 
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const grid = $derived(workspaceWidths(layout, display.width));
@@ -57,7 +57,9 @@
 	let panel = $state<'settings' | 'list' | null>(null);
 	let workspace = $state<ReturnType<typeof SubtitlesWorkspace>>();
 	let preview = $state(false);
-	let modal = $state<'auto' | 'intro' | null>(null);
+	const lifetime = new AbortController();
+	onDestroy(() => lifetime.abort());
+	let openingTool = false;
 
 	$effect(() => {
 		if (globalState.getRecitationTrack.clips.length || editor.markedSubtitleStart != null)
@@ -73,15 +75,16 @@
 	function closePanel(): void {
 		panel = null;
 	}
-	/** @returns {void} Affiche le formulaire de segmentation. */
-	function segment(): void {
+	/** @param {'auto' | 'intro'} kind Outil demandé. @returns {Promise<void>} Attend sa fermeture. */
+	async function openTool(kind: 'auto' | 'intro'): Promise<void> {
+		if (openingTool) return;
 		closePanel();
-		modal = 'auto';
-	}
-	/** @returns {void} Prépare les formules d'ouverture. */
-	function intro(): void {
-		closePanel();
-		modal = 'intro';
+		openingTool = true;
+		try {
+			await ModalManager.recitationTool(kind, lifetime.signal);
+		} finally {
+			openingTool = false;
+		}
 	}
 	/** @returns {void} Ouvre le tutoriel vidéo. */
 	function guide(): void {
@@ -191,8 +194,8 @@
 		{compact}
 		bind:tools={editor.showTools}
 		onDone={closePanel}
-		{segment}
-		{intro}
+		segment={() => openTool('auto')}
+		intro={() => openTool('intro')}
 		{guide}
 	/>
 {/snippet}
@@ -245,7 +248,7 @@
 						showPlaybackControls={compact}
 						{welcome}
 						bind:preview
-						{segment}
+						segment={() => openTool('auto')}
 						onPanel={openSettings}
 						onGuide={guide}
 					/>
@@ -321,33 +324,22 @@
 		</div>
 	{/if}
 {/if}
-{#if modal}
-	<div class="modal-wrapper" transition:fade>
-		{#if modal === 'auto'}<AutoSegmentationModal
-				close={() => (modal = null)}
-			/>{:else}<RecitationIntroModal close={() => (modal = null)} />{/if}
-	</div>
-{/if}
 {#if walkthroughOpen}
 	<div
 		class="modal-wrapper walkthrough-backdrop"
 		use:androidBackButton={() => (walkthroughOpen = false)}
 		transition:fade
 	>
-		<section class="walkthrough-dialog" aria-label={$LL.editor.subtitlesEditorWalkthrough()}>
-			<header>
-				<div>
-					<h2>{$LL.editor.needVisualWalkthrough()}</h2>
-					<p>{$LL.editor.walkthroughDescription()}</p>
-				</div>
-				<button
-					type="button"
-					aria-label={$LL.common.close()}
-					onclick={() => (walkthroughOpen = false)}
-				>
-					<span class="material-icons">close</span>
-				</button>
-			</header>
+		<section
+			class="modal-surface walkthrough-dialog"
+			aria-label={$LL.editor.subtitlesEditorWalkthrough()}
+		>
+			<ModalHeader
+				icon="play_circle"
+				title={$LL.editor.needVisualWalkthrough()}
+				subtitle={$LL.editor.walkthroughDescription()}
+				close={() => (walkthroughOpen = false)}
+			/>
 			<iframe
 				src="https://www.youtube.com/embed/vCRUjzATRDk?start=35"
 				title={$LL.editor.subtitlesEditorWalkthrough()}
@@ -459,38 +451,6 @@
 		max-height: 100%;
 		overflow-y: auto;
 		flex-direction: column;
-		gap: 1rem;
-		border: 1px solid var(--border-color);
-		border-radius: 1rem;
-		padding: 1.2rem;
-		background: var(--bg-secondary);
-		box-shadow: 0 24px 80px rgb(0 0 0 / 45%);
-	}
-	.walkthrough-dialog header {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-	.walkthrough-dialog h2 {
-		color: var(--text-primary);
-		font-size: 1rem;
-		font-weight: 700;
-	}
-	.walkthrough-dialog p {
-		margin-top: 0.2rem;
-		color: var(--text-secondary);
-		font-size: 0.75rem;
-	}
-	.walkthrough-dialog header button {
-		display: flex;
-		height: 2.25rem;
-		width: 2.25rem;
-		align-items: center;
-		justify-content: center;
-		border-radius: 9999px;
-		background: var(--bg-primary);
-		color: var(--text-primary);
 	}
 	.walkthrough-dialog iframe {
 		width: 100%;

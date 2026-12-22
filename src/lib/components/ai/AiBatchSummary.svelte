@@ -35,10 +35,12 @@
 	});
 </script>
 
-<div class="space-y-1 rounded-lg border border-color bg-secondary p-3">
-	<p class="text-sm text-primary">
-		{total === null ? copy.preview() : copy.total()} :
-		<strong>{total === null ? `≈ ${count}` : total}</strong>
+<div class="space-y-2 rounded-xl border border-color bg-secondary p-4">
+	<p class="flex items-center justify-between gap-2 text-sm font-medium text-primary">
+		{total === null ? copy.preview() : copy.total()}
+		<strong class="rounded-md bg-accent px-2 py-1 text-accent-primary tabular-nums"
+			>{total === null ? `≈ ${count}` : total}</strong
+		>
 	</p>
 	{#if total === null}<p class="text-xs leading-relaxed text-thirdly">{copy.estimate()}</p>{/if}
 </div>

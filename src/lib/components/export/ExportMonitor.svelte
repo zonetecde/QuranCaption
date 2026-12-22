@@ -474,7 +474,7 @@
 			></button>
 		{/if}
 		<header class="row">
-			<Icon name="Download" size={20} />
+			<span class="download-icon"><Icon name="Download" size={20} /></span>
 			<h1 id="export-monitor-title">{$t.title()}</h1>
 			<div class="tools row ms-auto">
 				{#if !isAndroid}<button
@@ -698,7 +698,7 @@
 		inset: 0;
 		z-index: 997;
 		background: #03070c88;
-		backdrop-filter: blur(3px);
+		backdrop-filter: blur(var(--surface-blur));
 	}
 	:global(body.dimmed-modal-backdrop) .scrim {
 		backdrop-filter: none;
@@ -732,6 +732,7 @@
 		--row-height: 65px;
 	}
 	.monitor.big {
+		border-radius: 16px;
 		width: min(1150px, 94%);
 		height: min(80dvh, 740px);
 		max-height: 95dvh;
@@ -780,6 +781,21 @@
 		padding: 11px 14px 7px 17px;
 		flex: none;
 		color: var(--accent-primary);
+	}
+	.download-icon {
+		display: grid;
+		place-items: center;
+	}
+	@media (width >= 64rem) {
+		.big .download-icon {
+			width: 38px;
+			height: 38px;
+			border-radius: 50%;
+			background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+		}
+		.big h1 {
+			font-size: 19px;
+		}
 	}
 	h1 {
 		font-size: 16px;

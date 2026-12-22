@@ -234,8 +234,7 @@
 		close={dismiss}
 		title={copy.title()}
 		icon="spellcheck"
-		shellClass="h-[82dvh] max-h-[92dvh] w-[1160px] max-w-[calc(100vw-2rem)]"
-		bodyClass="min-h-0 flex-1 overflow-y-auto md:grid md:grid-cols-[minmax(0,1fr)_300px] md:overflow-hidden"
+		speechWorkspace
 	>
 		{#snippet subtitle()}{copy.description()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs

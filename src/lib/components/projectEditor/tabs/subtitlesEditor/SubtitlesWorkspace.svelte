@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { tick } from 'svelte';
@@ -296,7 +297,9 @@
 			<section class="popup" class:display-options={menu === 'display'} use:modalSheet={close}>
 				{#if compact}<div class="handle" aria-hidden="true"></div>{/if}
 				{#if menu === 'display'}
-					<strong>{$LL.editor.displayOptions()}</strong>
+					{#if compact}<div class="-mx-3 mb-2">
+							<ModalHeader icon="tune" title={$LL.editor.displayOptions()} {close} />
+						</div>{:else}<strong>{$LL.editor.displayOptions()}</strong>{/if}
 					{#if !compact}<label
 							><Icon name="Play" />{$LL.editor.playbackControls()}<input
 								type="checkbox"
@@ -337,7 +340,9 @@
 				{:else if menu === 'presets'}
 					<SubtitlePresetPicker onClose={close} onAddQuranSubtitle={addSubtitle} />
 				{:else}
-					<strong>{$desk.actions()}</strong>
+					{#if compact}<div class="-mx-3 mb-2">
+							<ModalHeader icon="edit" title={$desk.actions()} {close} />
+						</div>{:else}<strong>{$desk.actions()}</strong>{/if}
 					{@render actionRow(
 						$desk.preset(),
 						$desk.presetHelp(),

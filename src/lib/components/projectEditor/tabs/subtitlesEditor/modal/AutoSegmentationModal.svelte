@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { onMount } from 'svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { listen } from '@tauri-apps/api/event';
@@ -193,14 +194,10 @@
 
 <section
 	use:modalSheet={back}
-	class="panel bg-secondary text-primary border border-color shadow-2xl"
+	class="modal-surface panel text-primary"
 	aria-label={$LL.editor.aiSegmentationHeading()}
 >
-	<header>
-		<span class="material-icons text-accent">graphic_eq</span>
-		<h2 class="grow font-semibold text-xl">{$LL.editor.aiSegmentationHeading()}</h2>
-		<button aria-label={$LL.common.close()} onclick={back} class="material-icons">close</button>
-	</header>
+	<ModalHeader icon="graphic_eq" title={$LL.editor.aiSegmentationHeading()} close={back} />
 	<nav>
 		{#each [copy.config(), copy.analysis(), copy.summary()] as name, i}<span
 				class:active={step === i}
@@ -424,7 +421,7 @@
 		{#if warning}<p role="status">{warning}</p>{/if}
 		{#if error}<p role="alert" class="text-red-400">{error}</p>{/if}
 	</main>
-	<footer>
+	<footer class="modal-footer">
 		<button class:me-auto={draft || running || importing} disabled={cancelling} onclick={back}
 			>{cancelling ? copy.cancelling() : draft ? $LL.common.back() : $LL.common.cancel()}</button
 		>
@@ -476,13 +473,12 @@
 	.panel {
 		width: min(756px, 96vw);
 		max-height: 94dvh;
-		border-radius: 18px;
+
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
 		font-size: 14px;
 	}
-	header,
 	nav,
 	footer,
 	.source,
@@ -491,14 +487,12 @@
 		align-items: center;
 		gap: 12px;
 	}
-	header,
 	nav,
-	footer,
 	main {
 		padding: 16px 24px;
 	}
 	nav {
-		padding-top: 0;
+		padding-block: 12px;
 		justify-content: space-between;
 		font-size: 13px;
 	}
@@ -511,10 +505,10 @@
 		background: #73849c33;
 	}
 	.active {
-		color: #69b3ff;
+		color: var(--accent-primary);
 	}
 	.active b {
-		background: #69b3ff;
+		background: var(--accent-primary);
 		color: #101822;
 	}
 	.done {
@@ -525,7 +519,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-		border-block: 1px solid #8094af38;
+		border-top: 1px solid var(--border-color);
 	}
 	main > * {
 		flex-shrink: 0;
@@ -556,7 +550,7 @@
 		overflow-wrap: anywhere;
 	}
 	.card[aria-pressed='true'] {
-		border-color: #69b3ff;
+		border-color: var(--accent-primary);
 		background: #398ddd24;
 	}
 	small {
@@ -654,7 +648,7 @@
 	}
 	progress {
 		width: 100%;
-		accent-color: #69b3ff;
+		accent-color: var(--accent-primary);
 	}
 	.strip {
 		display: flex;
@@ -682,7 +676,6 @@
 		border-bottom-width: 1px;
 	}
 	@media (max-width: 640px) {
-		header,
 		nav,
 		main,
 		footer {

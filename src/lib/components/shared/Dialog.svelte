@@ -2,7 +2,8 @@
 	import { onMount, tick, type Snippet } from 'svelte';
 	import { modalSheet } from './modalSheet.svelte';
 	import CloseButton from './CloseButton.svelte';
-	let { close, children }: { close: () => void; children: Snippet } = $props();
+	let { close, children, header }: { header?: Snippet; close: () => void; children: Snippet } =
+		$props();
 	let panel: HTMLElement;
 	let native = $state(false);
 	const opener = document.activeElement;
@@ -38,10 +39,17 @@
 	tabindex="-1"
 	bind:this={panel}
 	use:modalSheet={close}
-	class="bg-secondary border border-color rounded-xl w-[500px] max-w-[90vw] max-h-[90dvh] overflow-auto p-6 shadow-2xl shadow-black/50 relative"
+	class="w-[500px] max-w-[90vw] max-h-[90dvh] overflow-auto relative {header
+		? 'modal-surface'
+		: 'bg-secondary border border-color rounded-xl p-6 shadow-2xl shadow-black/50'}"
 >
-	{@render children()}
-	<div class="absolute top-3 end-3"><CloseButton onclick={close} /></div>
+	{#if header}
+		{@render header()}
+		<div class="p-6">{@render children()}</div>
+	{:else}
+		{@render children()}
+		<div class="absolute top-3 end-3"><CloseButton onclick={close} /></div>
+	{/if}
 </div>
 
 <style>

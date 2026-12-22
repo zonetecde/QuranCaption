@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { editionLabel } from '$lib/i18n/languageOptions';
 	import LL from '$lib/i18n/i18n-svelte';
 	import Icon from '../shared/Icon.svelte';
@@ -213,19 +214,17 @@
 {#if detail}
 	{@const p = detail}
 	<div
-		class="absolute inset-0 z-[110] flex items-center justify-center bg-black/55 backdrop-blur-sm p-3"
+		class="absolute inset-0 z-[110] flex items-center justify-center bg-black/55 modal-backdrop p-3"
 	>
 		<div
 			role="dialog"
 			aria-modal="true"
 			aria-label={p.projectName}
-			class="detail w-full max-w-lg max-h-full overflow-auto rounded-2xl bg-secondary border border-color shadow-2xl p-5"
+			class="detail w-full max-w-lg max-h-full overflow-auto modal-surface p-5"
 		>
-			<button
-				class="btn float-end"
-				aria-label={$LL.common.close()}
-				onclick={() => (detail = undefined)}><Icon name="X" /></button
-			><strong>{p.projectName}</strong>
+			<div class="-m-5 mb-0">
+				<ModalHeader title={p.projectName} icon="folder" close={() => (detail = undefined)} />
+			</div>
 			<p class="break-all text-xs text-secondary py-3">{p.source.value}</p>
 			<table>
 				<tbody
@@ -428,9 +427,6 @@
 	}
 	.line .name strong {
 		font-size: 14px;
-	}
-	.detail > strong {
-		font-size: 17px;
 	}
 	.detail table {
 		margin-block: 12px;

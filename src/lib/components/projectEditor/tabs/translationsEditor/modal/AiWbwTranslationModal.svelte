@@ -467,19 +467,19 @@
 				);
 
 				try {
-					const response =
-						manualResponses?.get(batch.batchId) ??
-						(await runAiWbwTranslationBatchStreaming({
-							apiKey,
-							endpoint,
-							model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-							reasoningEffort:
-								globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-							batchId: batch.batchId,
-							customPromptNote:
-								globalState.settings!.aiTranslationSettings.aiWbwTranslationCustomNote,
-							batch: batch.request
-						}));
+					const response = manualResponses
+						? manualResponses.get(batch.batchId)!
+						: await runAiWbwTranslationBatchStreaming({
+								apiKey,
+								endpoint,
+								model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
+								reasoningEffort:
+									globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
+								batchId: batch.batchId,
+								customPromptNote:
+									globalState.settings!.aiTranslationSettings.aiWbwTranslationCustomNote,
+								batch: batch.request
+							});
 
 					chunkBuffer.flush();
 					worker.response = response.rawText;

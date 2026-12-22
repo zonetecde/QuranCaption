@@ -171,6 +171,7 @@
 					}
 				}))
 			);
+			await session.confirm();
 			assertSourceUnchanged();
 			session.finish();
 			await applyTranslations(validated.flat());

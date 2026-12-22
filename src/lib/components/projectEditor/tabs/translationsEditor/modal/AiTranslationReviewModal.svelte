@@ -281,16 +281,16 @@
 				addActivity('queued', `${batchLabel} ${worker.detail}`, 'info', batch.batchId);
 
 				try {
-					const response =
-						manualResponses?.get(batch.batchId) ??
-						(await runAiTranslationReviewBatch({
-							apiKey,
-							endpoint,
-							model: aiSettings.advancedTrimModel,
-							reasoningEffort: aiSettings.advancedTrimReasoningEffort,
-							batchId: batch.batchId,
-							batch: batch.request
-						}));
+					const response = manualResponses
+						? manualResponses.get(batch.batchId)!
+						: await runAiTranslationReviewBatch({
+								apiKey,
+								endpoint,
+								model: aiSettings.advancedTrimModel,
+								reasoningEffort: aiSettings.advancedTrimReasoningEffort,
+								batchId: batch.batchId,
+								batch: batch.request
+							});
 					chunkBuffer.flush();
 					worker.response = response.rawText;
 					worker.step = 'validating';

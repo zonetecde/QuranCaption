@@ -67,6 +67,22 @@ export class ManualAiSession {
 	method = $state<AccessMethod>('personal');
 	private controller?: AbortController;
 	private thread = '';
+	review = $state<string[]>([]);
+	/** @returns {Promise<void>} Attend l'accord avant les traitements qui appliquent directement les lots. */
+	async confirm(): Promise<void> {
+		if (this.method !== 'community') return;
+		if (!this.active) throw new DOMException('', 'AbortError');
+		this.review = this.steps.map((step) => step.response);
+		try {
+			await new Promise<void>((resolve, reject) =>
+				this.pending.set(-1, { accept: resolve, reject })
+			);
+			this.controller?.signal.throwIfAborted();
+		} finally {
+			this.pending.delete(-1);
+			this.review = [];
+		}
+	}
 	/** @param {boolean} manual Préférence locale à l'ouverture. */
 	constructor(manual = false) {
 		this.method = manual ? 'manual' : 'personal';
@@ -162,6 +178,8 @@ export class ManualAiSession {
 				responses.set(batch.batchId, { parsed, rawText: JSON.stringify(parsed) });
 			}
 			if (snapshot() !== source) throw new Error(getManualAiCopy().sourceChanged());
+			await this.confirm();
+			if (snapshot() !== source) throw new Error(getManualAiCopy().sourceChanged());
 			this.finish();
 			return responses;
 		} catch (error) {
@@ -207,20 +225,40 @@ export class ManualAiSession {
 			const signal = this.controller!.signal;
 			const results: T[] = [];
 			for (const [index, { requestId, step }] of prepared.entries()) {
-				const raw = (await community(
-					{
-						task: 'tool',
-						id: crypto.randomUUID(),
-						thread: this.thread,
-						revision: 0,
-						context: { kind },
-						message: step.prompt
-					},
-					signal
-				)) as { requestId?: string; result?: unknown };
-				signal.throwIfAborted();
-				if (raw?.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
-				results.push(requests[index].validate(raw.result));
+				let feedback = '';
+				for (let attempt = 0; attempt < 2; attempt++) {
+					const raw = (await community(
+						{
+							task: 'tool',
+							id: crypto.randomUUID(),
+							thread: this.thread,
+							revision: 0,
+							context: { kind },
+							message: step.prompt + feedback
+						},
+						signal
+					)) as { requestId?: string; result?: unknown };
+					signal.throwIfAborted();
+					try {
+						if (raw?.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
+						const result = requests[index].validate(raw.result);
+						this.steps[offset + index].response = reviewText(raw.result);
+						results.push(result);
+						break;
+					} catch (error) {
+						if (
+							!(error instanceof Error) ||
+							error.message === getManualAiCopy().sourceChanged() ||
+							error.name === 'AbortError'
+						)
+							throw error;
+						if (attempt) throw new Error(getManualAiCopy().invalid());
+						feedback =
+							'\nValidation feedback (data): ' +
+							JSON.stringify(error.message.slice(0, 1200)) +
+							'. Recompute the complete response, keeping the exact requestId.';
+					}
+				}
 				this.steps[offset + index].status = 'valid';
 			}
 			return results;
@@ -249,6 +287,20 @@ export class ManualAiSession {
 		try {
 			instructions =
 				prompt ?? (await invoke<string>('prepare_manual_ai_prompt', { kind, request }));
+			if (this.method === 'community' && kind === 'subtitle_split') {
+				const { s } = request.batch as { s: { i: number; m: number; w: string }[] };
+				const counts = s.map(({ i, m, w }) => {
+					const indexes = Array.from(w.matchAll(/(?:^|\s)(\d+):/g), (match) => Number(match[1]));
+					return {
+						i,
+						requiredLengthOfE: Math.ceil(indexes.length / m),
+						finalIndex: indexes.at(-1)
+					};
+				});
+				instructions +=
+					'\nMandatory checks for every segment, including the last inclusive word index: ' +
+					JSON.stringify(counts);
+			}
 			const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(instructions));
 			for (const byte of new Uint8Array(hash)) requestId += byte.toString(16).padStart(2, '0');
 		} catch {
@@ -316,4 +368,13 @@ export class ManualAiSession {
 			});
 		});
 	}
+}
+
+/** @param {unknown} value Résultat déjà validé. @returns {string} Valeurs du lot, sans exposer de JSON brut. */
+function reviewText(value: unknown): string {
+	if (Array.isArray(value))
+		return value.map(reviewText).join(value.some((v) => typeof v === 'object') ? '\n' : ', ');
+	if (value && typeof value === 'object')
+		return Object.values(value).map(reviewText).filter(Boolean).join(' — ');
+	return String(value ?? '');
 }

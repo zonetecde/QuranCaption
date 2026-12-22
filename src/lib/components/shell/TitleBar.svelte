@@ -21,6 +21,8 @@
 	import { ExportState } from '$lib/classes/export/Exportation.svelte';
 	import { percent } from '../export/monitor';
 	import { plannedCount } from '$lib/services/export/batchRuns';
+	import Assistant from '../ai/Assistant.svelte';
+	let assistant = $state(false);
 	import ExportMonitor from '../export/ExportMonitor.svelte';
 	import ModalManager from '../modals/ModalManager';
 	import { discordService } from '$lib/services/app/DiscordService';
@@ -168,13 +170,14 @@
 		}
 
 		if (showHelpPopover) {
-			const helpButton = document.getElementById('help-popover-button');
+			const helpButton = document.getElementById('qc-assistant');
 			const helpPopover = document.getElementById('help-popover');
 
 			if (
 				helpButton &&
 				helpPopover &&
 				!helpButton.contains(event.target as Node) &&
+				!(event.target instanceof Element && event.target.closest('.chat')) &&
 				!helpPopover.contains(event.target as Node)
 			) {
 				showHelpPopover = false;
@@ -249,66 +252,6 @@
 			</button>
 			<TitleBarTools />
 		{/if}
-
-		<button
-			id="help-popover-button"
-			class="w-10 cursor-pointer rounded-full hover:bg-gray-700 relative"
-			type="button"
-			onclick={(event) => {
-				event.stopPropagation();
-				showHelpPopover = !showHelpPopover;
-			}}
-			aria-haspopup="dialog"
-			aria-expanded={showHelpPopover}
-		>
-			<span class="material-icons pt-2">help_outline</span>
-			{#if showHelpPopover}
-				<div
-					id="help-popover"
-					dir="auto"
-					class="fixed end-3 top-32 mt-2 w-96 max-w-[94vw] bg-primary border border-color rounded-lg shadow-lg p-4 z-50 text-sm text-secondary"
-					transition:slide
-				>
-					<div class="flex items-center justify-between mb-2">
-						<h3 class="text-base font-semibold text-primary">{$LL.home.needAssistance()}</h3>
-						<!-- svelte-ignore node_invalid_placement_ssr -->
-						<button
-							class="material-icons text-secondary hover:text-primary"
-							type="button"
-							onclick={(event) => {
-								event.stopPropagation();
-								showHelpPopover = false;
-							}}
-						>
-							close
-						</button>
-					</div>
-					<p class="text-thirdly text-left text-xs mb-3">
-						{$LL.home.assistanceDescription()}
-					</p>
-					<div class="rounded-md overflow-hidden border border-color mb-3">
-						<iframe
-							class="w-full aspect-video"
-							src="https://www.youtube.com/embed/vCRUjzATRDk"
-							title={$LL.home.quranCaptionOverview()}
-							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-							allowfullscreen
-						></iframe>
-					</div>
-					<!-- svelte-ignore node_invalid_placement_ssr -->
-					<button
-						class="btn-accent w-full text-center py-2 text-sm font-medium"
-						type="button"
-						onclick={async () => {
-							await openUrl('https://qurancaption-project.vercel.app/documentation');
-							showHelpPopover = false;
-						}}
-					>
-						{$LL.home.openOnlineDocumentation()}
-					</button>
-				</div>
-			{/if}
-		</button>
 	</div>
 {/snippet}
 {#snippet monitor()}
@@ -469,6 +412,16 @@
 	{/if}
 	<button
 		class="icon-button utility"
+		id="qc-assistant"
+		title={$LL.editor.manualAi.community()}
+		aria-label={$LL.editor.manualAi.community()}
+		aria-expanded={assistant}
+		onclick={() => (assistant = !assistant)}
+		><span class="material-icons-outlined">forum</span></button
+	>
+	<button
+		id="qc-settings"
+		class="icon-button utility"
 		type="button"
 		title={shortcutTitle(
 			actionLabel('SETTINGS'),
@@ -531,6 +484,52 @@
 		</div>
 	{/if}
 </header>
+{#if showHelpPopover}
+	<div
+		id="help-popover"
+		dir="auto"
+		class="fixed end-3 top-32 mt-2 w-96 max-w-[94vw] bg-primary border border-color rounded-lg shadow-lg p-4 z-50 text-sm text-secondary"
+		transition:slide
+	>
+		<div class="flex items-center justify-between mb-2">
+			<h3 class="text-base font-semibold text-primary">{$LL.home.needAssistance()}</h3>
+
+			<button
+				class="material-icons text-secondary hover:text-primary"
+				type="button"
+				onclick={(event) => {
+					event.stopPropagation();
+					showHelpPopover = false;
+				}}
+			>
+				close
+			</button>
+		</div>
+		<p class="text-thirdly text-left text-xs mb-3">
+			{$LL.home.assistanceDescription()}
+		</p>
+		<div class="rounded-md overflow-hidden border border-color mb-3">
+			<iframe
+				class="w-full aspect-video"
+				src="https://www.youtube.com/embed/vCRUjzATRDk"
+				title={$LL.home.quranCaptionOverview()}
+				allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+				allowfullscreen
+			></iframe>
+		</div>
+
+		<button
+			class="btn-accent w-full text-center py-2 text-sm font-medium"
+			type="button"
+			onclick={async () => {
+				await openUrl('https://qurancaption-project.vercel.app/documentation');
+				showHelpPopover = false;
+			}}
+		>
+			{$LL.home.openOnlineDocumentation()}
+		</button>
+	</div>
+{/if}
 {#if project && isBatchReviewActive()}<BatchReviewNavigation />{/if}
 
 {#if globalState.uiState.isSettingsOpen}
@@ -549,6 +548,7 @@
 
 <!-- Export Monitor -->
 <ExportMonitor />
+<Assistant bind:open={assistant} help={() => setTimeout(() => (showHelpPopover = true), 0)} />
 
 <style>
 	.home-search {

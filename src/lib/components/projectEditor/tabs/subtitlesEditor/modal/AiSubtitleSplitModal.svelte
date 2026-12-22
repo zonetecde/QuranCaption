@@ -327,21 +327,21 @@
 			);
 
 			try {
-				const response =
-					manualResponses?.get(batch.batchId) ??
-					(await runAiSubtitleSplitBatchStreaming(
-						{
-							apiKey,
-							endpoint,
-							model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-							reasoningEffort:
-								globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-							batchId: batch.batchId,
-							batch: batch.request
-						},
-						undefined,
-						{ signal: controller.signal, isCurrent }
-					));
+				const response = manualResponses
+					? manualResponses.get(batch.batchId)!
+					: await runAiSubtitleSplitBatchStreaming(
+							{
+								apiKey,
+								endpoint,
+								model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
+								reasoningEffort:
+									globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
+								batchId: batch.batchId,
+								batch: batch.request
+							},
+							undefined,
+							{ signal: controller.signal, isCurrent }
+						);
 				if (!isCurrent()) break;
 				streamedResponse = response.rawText;
 				addActivity('validating', get(LL).editor.validatingBatch({ label }));

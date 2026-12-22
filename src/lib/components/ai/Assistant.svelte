@@ -1,0 +1,807 @@
+<script lang="ts">
+	import { tick } from 'svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
+	import { community, consentKey } from '$lib/services/ai/community';
+	import { assistantDock } from './assistantDock.svelte';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
+	import { encodeProject } from '$lib/editor/session/projectFile';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { destinations } from './destinations';
+	import {
+		assistantPreset,
+		prepare,
+		targets,
+		validateReply,
+		type Reply
+	} from '$lib/services/ai/assistant';
+	import { coverImage, presetCoverTimes } from '$lib/services/styles/presetScene';
+	import { savePreset } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/localActions';
+	import { getStyleName } from '$lib/i18n/styleMapper';
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+	import { isAndroid } from '$lib/platform/capabilities';
+
+	let { open = $bindable(false), help }: { open: boolean; help: () => void } = $props();
+	$effect(() => {
+		if (open) consent = !!localStorage.getItem(consentKey);
+	});
+	const copy = $derived($LL.editor.manualAi);
+	const project = $derived(globalState.currentProject);
+	const scope = $derived(project ? project.kind + '-' + project.detail.id : 'home');
+	const mobile = $derived(display.compact);
+	const dock = assistantDock(() => open);
+	type Entry = {
+		id: string;
+		question: string;
+		reply: Reply;
+		state?: 'available' | 'applied' | 'declined' | 'expired';
+		saved?: boolean;
+	};
+	type Thread = {
+		id: string;
+		scope: string;
+		draft: string;
+		messages: Entry[];
+		scroll?: number;
+		error?: string;
+		busy?: string;
+		images: string[];
+	};
+	const storage = 'qc.community.chats.1';
+	/** @returns {Thread[]} Restaure les fils sans réactiver les commandes d'une autre session. */
+	function restore(): Thread[] {
+		try {
+			return JSON.parse(localStorage.getItem(storage) ?? '[]').map((t: Thread) => ({
+				...t,
+				images: [],
+				messages: t.messages.map((m) => ({
+					...m,
+					state: m.state === 'available' ? 'expired' : m.state
+				}))
+			}));
+		} catch {
+			return [];
+		}
+	}
+	let threads = $state<Thread[]>(restore());
+	let selected = $state('');
+	let history = $state(false);
+	let consent = $state(!!localStorage.getItem(consentKey));
+	const list = $derived(threads.filter((t) => t.scope === scope));
+	const current = $derived(list.find((t) => t.id === selected) ?? list[0]);
+	const running = new Map<string, AbortController>();
+	const checks = new Map<string, () => boolean>();
+	$effect(() => {
+		const owner = project;
+		return () => {
+			if (!owner) return;
+			for (const t of threads)
+				for (const m of t.messages) if (checks.delete(m.id)) m.state = 'expired';
+		};
+	});
+	let scroll = $state<HTMLDivElement>();
+	let field = $state<HTMLTextAreaElement>();
+	let files = $state<HTMLInputElement>();
+	let tip = $state('');
+	let preview = $state<{ id: string; url: string }>();
+	let loading = $state('');
+	const examples = $derived(
+		project
+			? [project.kind === 'speech' ? copy.askSpeech() : copy.askProject(), copy.askStyle()]
+			: [copy.askHome(), copy.askSpeech()]
+	);
+	/** @returns {void} Démarre un fil lié au contexte visible. */
+	function create() {
+		selected = crypto.randomUUID();
+		threads.unshift({ id: selected, scope, draft: '', messages: [], images: [] });
+		history = false;
+	}
+	$effect(() => {
+		if (open && !current) create();
+	});
+	$effect(() => {
+		const data = threads.map(({ id, scope, draft, messages, scroll }) => ({
+			id,
+			scope,
+			draft,
+			messages,
+			scroll
+		}));
+		try {
+			localStorage.setItem(storage, JSON.stringify(data));
+		} catch {
+			tip = copy.invalid();
+		}
+	});
+	$effect(() => {
+		const id = current?.id;
+		if (!open || !id || history) return;
+		const node = scroll;
+		if (node)
+			void tick().then(() => {
+				node.scrollTop = current?.scroll ?? node.scrollHeight;
+				if (!mobile) field?.focus({ preventScroll: true });
+			});
+		return () => {
+			if (node) {
+				const t = threads.find((t) => t.id === id);
+				if (t) t.scroll = node.scrollTop;
+			}
+		};
+	});
+	$effect(() => {
+		const url = preview?.url;
+		return () => {
+			if (url) URL.revokeObjectURL(url);
+		};
+	});
+	/** @returns {void} Masque le panneau sans interrompre la réponse. */
+	function close() {
+		open = false;
+		history = false;
+		preview = undefined;
+		tip = '';
+	}
+	/** @param {Thread} thread Fil à retirer. @returns {void} */
+	function remove(thread: Thread) {
+		running.get(thread.id)?.abort();
+		for (const m of thread.messages) checks.delete(m.id);
+		threads = threads.filter((t) => t !== thread);
+	}
+	/** @param {FileList|null} input Sélection explicite. @returns {Promise<void>} Lecture locale des seules images jointes. */
+	async function attach(input: FileList | null) {
+		const thread = current;
+		if (!input || !thread || thread.busy) return;
+		thread.error = '';
+		for (const file of Array.from(input)) {
+			if (
+				!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+				file.size > 5000000 ||
+				thread.images.length >= 4
+			) {
+				thread.error = copy.imageError();
+				return;
+			}
+			try {
+				const reader = new FileReader();
+				const url = await new Promise<string>((resolve, reject) => {
+					reader.onload = () => resolve(String(reader.result));
+					reader.onerror = reject;
+					reader.readAsDataURL(file);
+				});
+				if (thread.images.length < 4 && !thread.busy) thread.images.push(url);
+			} catch {
+				thread.error = copy.imageError();
+			}
+		}
+	}
+	/** @param {string} [message] Instruction directe ou texte saisi. @returns {Promise<void>} Exécute la demande dans son fil d'origine. */
+	async function send(message?: string) {
+		const t = current;
+		const question = (message ?? t?.draft)?.trim();
+		if (!t || !question || t.busy || !consent) return;
+		const owner = project;
+		const check = owner ? projectTask(owner) : () => false;
+		const revision = owner ? getProjectSession(owner).history.revision : 0;
+		const controller = new AbortController();
+		const id = crypto.randomUUID();
+		running.set(t.id, controller);
+		t.busy = copy.reading();
+		t.error = '';
+		tip = '';
+		try {
+			const snapshot = owner ? encodeProject(owner) : undefined;
+			const routes = Array.from(destinations(owner).keys());
+			const editor = owner?.projectEditorState;
+			const context = {
+				execute: !!message,
+				language: $locale,
+				platform: isAndroid ? 'android' : 'desktop',
+				version: globalState.settings?.appVersion,
+				build: import.meta.env.MODE,
+				commit: import.meta.env.VITE_QC_COMMIT,
+				layout: mobile ? 'sheet' : dock.full ? 'fullscreen' : dock.shared ? 'shared' : 'expanded',
+				page: globalState.currentPage,
+				tab: editor?.currentTab,
+				section: editor?.stylesEditor.currentPanel,
+				selection: editor?.stylesEditor.selectedSubtitles.map((c) => c.id),
+				cursor: editor?.timeline.cursorPosition,
+				locks: owner?.content.videoStyle.styles
+					.filter((s) => layerFlags(owner.content, s.target).locked)
+					.map((s) => s.target),
+				history: t.messages
+					.slice(-6)
+					.map((m) => ({ question: m.question, answer: m.reply.message, state: m.state }))
+			};
+			const reply = (await community(
+				{
+					task: 'chat',
+					id,
+					thread: t.id,
+					message: question,
+					revision,
+					context,
+					project: snapshot,
+					images: t.images.map((img) => img.split(',')[1]),
+					routes,
+					targets: owner ? targets(owner) : []
+				},
+				controller.signal,
+				() => (t.busy = copy.waiting())
+			)) as Reply;
+			validateReply(reply, snapshot);
+			delete reply.candidate;
+			let state: Entry['state'];
+			if (!owner) delete reply.followUp;
+			if (reply.proposal) {
+				state = 'expired';
+				if (owner && check() && owner === project) {
+					prepare(owner, reply.proposal);
+					checks.set(id, check);
+					state = 'available';
+				}
+			}
+			const follow =
+				t === current &&
+				(!scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100);
+			t.messages.push({ id, question, reply, state });
+			if (!message) t.draft = '';
+			t.images = [];
+			await tick();
+			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
+		} catch (error) {
+			if (!controller.signal.aborted)
+				t.error =
+					error instanceof Error &&
+					[
+						copy.expired(),
+						copy.invalid(),
+						copy.network(),
+						copy.unavailable(),
+						copy.access(),
+						copy.quota()
+					].some((label) => label === error.message)
+						? error.message
+						: copy.invalid();
+		} finally {
+			running.delete(t.id);
+			t.busy = '';
+		}
+	}
+	/** @param {string} target Identifiant validé localement. @returns {Promise<void>} Navigation sans mutation. */
+	async function navigate(target: string) {
+		const go = destinations(project).get(target);
+		if (!go) {
+			tip = copy.expired();
+			return;
+		}
+		const modal = target.startsWith('tool:') || target.startsWith('translate:');
+		if (mobile || target === 'help' || modal) close();
+		await tick();
+		if (target === 'help') help();
+		else go();
+		if (!mobile && !modal) await dock.reveal();
+	}
+	/** @param {Entry} entry Proposition du message. @param {'compare'|'apply'|'save'} action Intention explicite.
+	 * @returns {Promise<void>} Validation à chaque clic, aperçu sur copie isolée. */
+	async function act(entry: Entry, action: 'compare' | 'apply' | 'save') {
+		const owner = project;
+		const proposal = entry.reply.proposal;
+		const valid = checks.get(entry.id);
+		if (!owner || !proposal || entry.state !== 'available' || !valid?.()) {
+			entry.state = 'expired';
+			return;
+		}
+		if (loading) return;
+		loading = entry.id;
+		tip = '';
+		try {
+			const plan = prepare(owner, proposal);
+			if (action === 'apply') {
+				plan.apply();
+				entry.state = 'applied';
+				checks.delete(entry.id);
+				preview = undefined;
+			} else {
+				if (action === 'compare' && preview?.id === entry.id) {
+					preview = undefined;
+					return;
+				}
+				const scene = owner.clone();
+				prepare(scene, proposal).apply();
+				if (action === 'save') {
+					entry.saved = await savePreset(
+						proposal.summary.slice(0, 60),
+						new Set(),
+						assistantPreset(scene, proposal)
+					);
+				} else {
+					const image = await coverImage(
+						scene,
+						presetCoverTimes(scene)[0] ?? owner.projectEditorState.timeline.cursorPosition,
+						AbortSignal.timeout(20000)
+					);
+					if (valid() && project === owner && open)
+						preview = { id: entry.id, url: URL.createObjectURL(image) };
+				}
+			}
+		} catch {
+			tip = copy.invalid();
+		} finally {
+			loading = '';
+		}
+	}
+</script>
+
+{#if open && current}
+	<div class:modal-wrapper={mobile} class:contents={!mobile}>
+		<section
+			use:modalSheet={close}
+			class="chat ph-no-capture bg-secondary text-primary"
+			class:modal-surface={mobile}
+			class:mobile
+			class:standalone={!project && !mobile && !dock.full}
+			style={dock.style}
+			aria-label={copy.community()}
+		>
+			{#if !mobile && !dock.full && dock.shared && !dock.folded}
+				<Divider
+					orientation="horizontal"
+					reverse
+					unit="percent"
+					referenceSize={dock.height}
+					min={30}
+					max={65}
+					persist={false}
+					bind:value={() => dock.ratio, (v) => (dock.ratio = v)}
+				/>
+			{/if}
+			{#if !mobile && !dock.full && dock.tools && !dock.shared}
+				<button class="tools" onclick={() => dock.toggle()}
+					><span class="material-icons">tune</span>{copy.tools()}<span
+						class="material-icons ms-auto">expand_more</span
+					></button
+				>
+			{/if}
+			<div class="head">
+				<strong>{copy.community()}</strong>
+				{#if dock.shared && !mobile}<button
+						aria-label={copy.tools()}
+						title={copy.tools()}
+						onclick={() => dock.toggle()}
+						><span class="material-icons">vertical_align_top</span></button
+					>{/if}
+				<button aria-label={$LL.home.needAssistance()} onclick={() => navigate('help')}
+					><span class="material-icons">help_outline</span></button
+				>
+				<button
+					aria-label={copy.history()}
+					aria-pressed={history}
+					onclick={() => (history = !history)}><span class="material-icons">history</span></button
+				>
+				<button aria-label={copy.newChat()} onclick={create}
+					><span class="material-icons">add</span></button
+				>
+				{#if !mobile}<button
+						aria-label={dock.full ? copy.restore() : copy.expand()}
+						onclick={() => (dock.full = !dock.full)}
+						><span class="material-icons">{dock.full ? 'close_fullscreen' : 'open_in_full'}</span
+						></button
+					>{/if}
+				<button aria-label={$LL.common.close()} onclick={close}
+					><span class="material-icons">close</span></button
+				>
+			</div>
+			{#if !mobile && dock.folded && !dock.full}{:else if history}
+				<div class="feed">
+					{#each list as t (t.id)}
+						<div class="flex items-center gap-2">
+							<button
+								class="grow truncate text-start"
+								onclick={() => {
+									selected = t.id;
+									history = false;
+								}}>{t.messages[0]?.question || t.draft || copy.newChat()}</button
+							><button aria-label={copy.remove()} onclick={() => remove(t)}
+								><span class="material-icons">delete_outline</span></button
+							>
+						</div>
+					{:else}<p>{copy.empty()}</p>{/each}
+				</div>
+			{:else}
+				<div class="feed" bind:this={scroll} aria-live="polite">
+					{#if !current.messages.length && !current.busy}
+						<div class="welcome">
+							<span class="material-icons-outlined text-accent">forum</span>
+							<h2>{copy.community()}</h2>
+							{#each examples as example (example)}<button
+									class="suggest"
+									onclick={() => {
+										current.draft = example;
+										field?.focus();
+									}}>{example}</button
+								>{/each}
+						</div>
+					{/if}
+					{#each current.messages as entry (entry.id)}
+						{@const reply = entry.reply}
+						<p class="mine" dir="auto">{entry.question}</p>
+						<p dir="auto">
+							{#each reply.message.split('**') as part, i (i)}{#if i % 2}<b>{part}</b
+									>{:else}{part}{/if}{/each}
+						</p>
+						{#each reply.links as link, i (i)}<button
+								class="link"
+								onclick={() => navigate(link.target)}>{link.label} ↗</button
+							>{/each}
+						{#if project && reply.followUp && !reply.proposal}<button
+								class="btn-accent"
+								disabled={!!current.busy}
+								onclick={() => send(reply.followUp)}>{copy.doIt()}</button
+							>{/if}
+						{#if reply.proposal}
+							<div class="proposal">
+								<p>{reply.proposal.summary}</p>
+								{#each reply.proposal.changes as c (c.key)}
+									<div class="change">
+										<bdi
+											>{c.target === 'project'
+												? project?.detail.name
+												: c.target === 'arabic'
+													? project?.kind === 'speech'
+														? $LL.editor.normalText()
+														: $LL.editor.arabic()
+													: (project?.content.projectTranslation.addedTranslationEditions.find(
+															(e) => e.name === c.target
+														)?.author ?? c.target)}</bdi
+										>&ensp;{c.key === 'fade'
+											? getStyleName('animation', $LL)
+											: c.key === 'name'
+												? ''
+												: getStyleName(c.key, $LL)} →
+										<bdi
+											>{typeof c.value === 'boolean' ? (c.value ? '✓' : '✕') : String(c.value)}</bdi
+										>
+									</div>
+								{/each}
+								{#if preview?.id === entry.id}<img
+										class="w-full rounded-lg"
+										src={preview.url}
+										alt={copy.compare()}
+									/>{/if}
+								{#if entry.state === 'available'}
+									{#if reply.proposal.changes[0].target !== 'project'}
+										<button class="btn" disabled={!!loading} onclick={() => act(entry, 'compare')}
+											>{loading === entry.id ? copy.reading() : copy.compare()}</button
+										>
+										<button
+											class="btn"
+											disabled={!!loading || entry.saved}
+											onclick={() => act(entry, 'save')}
+											>{entry.saved ? copy.saved() : copy.savePreset()}</button
+										>
+									{/if}
+									<button
+										class="btn-accent"
+										disabled={!!loading}
+										onclick={() => act(entry, 'apply')}>{copy.apply()}</button
+									>
+									<button
+										class="btn"
+										disabled={!!loading}
+										onclick={() => {
+											entry.state = 'declined';
+											checks.delete(entry.id);
+											preview = undefined;
+										}}>{copy.decline()}</button
+									>
+								{:else if entry.state === 'expired'}<p>{copy.expired()}</p>
+									<button class="link" onclick={() => send(entry.question)}
+										>{copy.recompute()}</button
+									>
+								{:else}<span class="material-icons"
+										>{entry.state === 'applied' ? 'task_alt' : 'block'}</span
+									>{/if}
+							</div>
+						{/if}
+					{/each}
+					{#if current.busy}<p role="status" class="text-accent">
+							<span class="material-icons animate-spin">sync</span>
+							{current.busy}
+						</p>{/if}
+					{#if current.error || tip}<p role="alert" class="text-red-400">
+							{current.error || tip}
+						</p>{/if}
+					{#if !consent}<div class="notice">
+							<p>{copy.privacy()}</p>
+							<button
+								class="btn-accent"
+								onclick={() => {
+									localStorage.setItem(consentKey, '1');
+									consent = true;
+								}}>{copy.accept()}</button
+							><button class="btn" onclick={close}>{$LL.common.cancel()}</button>
+						</div>{/if}
+				</div>
+				<form
+					onsubmit={(e) => {
+						e.preventDefault();
+						void send();
+					}}
+					ondragover={(e) => e.preventDefault()}
+					ondrop={(e) => {
+						e.preventDefault();
+						void attach(e.dataTransfer?.files ?? null);
+					}}
+				>
+					<div class="context" title={copy.privacy()}>
+						{project ? copy.context() + ' — ' + project.detail.name : copy.noProject()}
+					</div>
+					{#each current.images as src, i (i)}<button
+							class="thumb"
+							type="button"
+							aria-label={copy.remove()}
+							disabled={!!current.busy}
+							onclick={() => current.images.splice(i, 1)}><img {src} alt="" />×</button
+						>{/each}
+					<div class="compose">
+						<input
+							hidden
+							type="file"
+							accept="image/png,image/jpeg,image/webp"
+							multiple
+							bind:this={files}
+							onchange={() => {
+								if (files) {
+									void attach(files.files);
+									files.value = '';
+								}
+							}}
+						/>
+						<button
+							type="button"
+							aria-label={copy.attach()}
+							disabled={!!current.busy}
+							onclick={() => files?.click()}
+							><span class="material-icons">add_photo_alternate</span></button
+						>
+						<textarea
+							dir="auto"
+							rows="2"
+							bind:this={field}
+							bind:value={current.draft}
+							readonly={!!current.busy}
+							placeholder={copy.promptHint()}
+							aria-label={copy.promptHint()}
+							onpaste={(e) => {
+								if (e.clipboardData?.files.length) {
+									e.preventDefault();
+									void attach(e.clipboardData.files);
+								}
+							}}
+							onkeydown={(e) => {
+								e.stopPropagation();
+								if (e.key === 'Escape') close();
+								if (e.key === 'Enter' && !e.shiftKey && !mobile && !e.isComposing) {
+									e.preventDefault();
+									void send();
+								}
+							}}
+						></textarea>
+						{#if current.busy}<button
+								type="button"
+								aria-label={copy.stop()}
+								onclick={() => running.get(current.id)?.abort()}
+								><span class="material-icons">stop_circle</span></button
+							>
+						{:else}<button
+								type="submit"
+								class="btn-accent"
+								aria-label={copy.send()}
+								disabled={!consent || !current.draft.trim()}
+								><span class="material-icons">arrow_upward</span></button
+							>{/if}
+					</div>
+				</form>
+			{/if}
+		</section>
+	</div>
+{/if}
+
+<style>
+	@media (min-width: 1000px) {
+		:global(body:has(.chat.standalone) [data-display] > main) {
+			margin-inline-end: 410px;
+		}
+		:global(body:has(.chat.standalone) [data-display] > main .content > .heading) {
+			flex-wrap: wrap;
+		}
+	}
+
+	:global(.qc-docked) {
+		padding-bottom: var(--chat-height) !important;
+		box-sizing: border-box;
+	}
+	:global(.qc-covered) {
+		visibility: hidden !important;
+	}
+	.chat {
+		position: fixed;
+		z-index: 45;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border: 1px solid var(--border-color);
+		border-radius: 12px;
+		box-shadow: 0 10px 28px #0002;
+		font-size: 14px;
+		container-type: inline-size;
+	}
+	.chat.mobile {
+		position: relative;
+		width: 100%;
+		height: min(88dvh, var(--visible-height, 100dvh));
+		max-height: var(--visible-height, 100dvh);
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+	.head,
+	.tools,
+	.compose {
+		display: flex;
+		align-items: center;
+		gap: 3px;
+	}
+	.head,
+	.tools {
+		padding: 5px 8px;
+		border-bottom: 1px solid var(--border-color);
+		flex: none;
+	}
+	.head strong {
+		flex: 1;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		padding-inline: 5px;
+		font-size: 13px;
+	}
+	button {
+		cursor: pointer;
+		min-height: 32px;
+		padding: 5px;
+		border-radius: 8px;
+		font-size: 13px;
+	}
+	button:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	button:not(.btn-accent):hover,
+	button[aria-pressed='true'] {
+		background: var(--bg-accent);
+		color: var(--accent-primary);
+	}
+	.material-icons {
+		font-size: 19px;
+		vertical-align: middle;
+	}
+	.feed {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+		overscroll-behavior: contain;
+		overflow-wrap: anywhere;
+		line-height: 1.55;
+		padding: 12px max(12px, calc((100% - 740px) / 2));
+	}
+	.welcome {
+		display: grid;
+		gap: 8px;
+		place-items: center;
+		margin: 3% auto 16px;
+	}
+	.welcome span {
+		font-size: 30px;
+	}
+	h2 {
+		font-size: 18px;
+		font-weight: 650;
+		margin-bottom: 6px;
+	}
+	.suggest,
+	.proposal,
+	.notice {
+		background: var(--bg-primary);
+		border: 1px solid var(--border-color);
+		padding: 10px 12px;
+		border-radius: 12px;
+	}
+	.suggest {
+		text-align: start;
+		width: 100%;
+	}
+	.notice,
+	.change,
+	.context {
+		font-size: 12px;
+		color: var(--text-secondary);
+	}
+	p {
+		white-space: pre-wrap;
+		margin: 6px 0;
+	}
+	.mine {
+		margin: 18px 0 12px auto;
+		width: fit-content;
+		max-width: 92%;
+		background: var(--bg-accent);
+		padding: 9px 13px;
+		border-radius: 15px 15px 3px 15px;
+	}
+	.link {
+		color: var(--accent-primary);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		display: block;
+	}
+	.feed .btn,
+	.feed .btn-accent {
+		margin: 6px 4px 2px 0;
+		padding: 7px 12px;
+	}
+	form {
+		padding: 4px max(8px, calc((100% - 740px) / 2)) 9px;
+		flex: none;
+	}
+	.context {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		margin: 2px 6px 6px;
+	}
+	.compose {
+		padding: 5px;
+		background: var(--bg-primary);
+		border: 1px solid var(--border-color);
+		border-radius: 14px;
+	}
+	.compose:focus-within {
+		border-color: var(--accent-primary);
+	}
+	textarea {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		outline: none;
+		background: transparent;
+		resize: none;
+		font: inherit;
+		padding: 5px;
+		line-height: 1.35;
+	}
+	.thumb {
+		position: relative;
+	}
+	.thumb img {
+		height: 38px;
+		display: inline;
+	}
+	.mobile button {
+		min-height: 42px;
+	}
+	@container (max-width:335px) {
+		.head strong {
+			display: none;
+		}
+		.head {
+			justify-content: space-between;
+		}
+		.welcome span,
+		.welcome h2 {
+			display: none;
+		}
+	}
+</style>

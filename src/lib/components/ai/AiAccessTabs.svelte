@@ -7,7 +7,7 @@
 		onchange
 	}: { method?: AccessMethod; disabled?: boolean; onchange?: () => void } = $props();
 	const copy = $derived($LL.editor.manualAi);
-	const methods: AccessMethod[] = ['personal', 'manual', 'community'];
+	const methods: AccessMethod[] = ['community', 'personal', 'manual'];
 	let consent = $state(false);
 	/** @param {AccessMethod} value Méthode sélectionnée. @returns {void} */
 	function select(value: AccessMethod) {
@@ -46,9 +46,9 @@
 					: 'text-secondary hover:text-primary'}"
 			>
 				<span class="material-icons text-lg max-sm:hidden" aria-hidden="true"
-					>{['key', 'content_paste', 'chat_bubble_outline'][i]}</span
+					>{['chat_bubble_outline', 'key', 'content_paste'][i]}</span
 				>
-				{[copy.withApi(), copy.withoutApi(), copy.community()][i]}</button
+				{[copy.community(), copy.withApi(), copy.withoutApi()][i]}</button
 			>
 		{/each}
 	</div>

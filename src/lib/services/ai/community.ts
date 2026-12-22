@@ -109,7 +109,10 @@ export async function community(
 				data.revision !== input.revision ||
 				data.projectId !== (input.project?.detail.id ?? null) ||
 				!data.usage?.length ||
-				!data.usage.every((call: { model: string }) => call.model === 'gpt-6-luna')
+				!data.usage.every(
+					(call: { model: string; effort: string }) =>
+						call.model === 'gpt-6-luna' && call.effort === 'high'
+				)
 			)
 				throw new Error(copy.invalid());
 			signal.throwIfAborted();

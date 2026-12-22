@@ -96,11 +96,30 @@
 		</div>
 	{:else if session.method === 'community'}
 		<p role="status" class="text-sm text-secondary">
-			{session.active ? copy.waiting() : copy.toolHint()}
+			{session.review.length
+				? copy.reviewHint()
+				: session.active
+					? copy.waiting()
+					: copy.toolHint()}
 		</p>
 		{#if session.active}
 			<Progress progress={displayedProgress} label={copy.validated()} />
-			<button class="btn px-4 py-2" onclick={() => session.cancel()}>{copy.stop()}</button>
+			{#if session.review.length}
+				<div class="max-h-60 overflow-y-auto rounded-xl bg-primary p-3 text-sm text-secondary">
+					{#each session.review as item, i (i)}<p
+							dir="auto"
+							class="whitespace-pre-wrap break-words"
+						>
+							{i + 1}&ensp;{item || copy.ready()}
+						</p>{/each}
+				</div>
+				<button class="btn-accent px-4 py-2" onclick={() => session.submit(-1)}
+					>{copy.apply()}</button
+				>
+			{/if}
+			<button class="btn px-4 py-2" onclick={() => session.cancel()}
+				>{session.review.length ? copy.decline() : copy.stop()}</button
+			>
 		{/if}
 	{:else}
 		<div>

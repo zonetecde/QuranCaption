@@ -672,6 +672,11 @@ test('rejects replies after a subtitle changes without applying translations', a
 test('supports keyboard tabs and keeps retry controls reachable in a narrow window', async () => {
 	await page.viewport(540, 900);
 	const component = render(AskIAModal, { close: vi.fn(), edition });
+	expect(Array.from(component.container.querySelectorAll('[role="tab"]'))).toEqual(
+		['Community AI', 'Personal key', 'Copy and paste'].map((name) =>
+			component.getByRole('tab', { name, exact: true }).element()
+		)
+	);
 	const apiTab = component.getByRole('tab', { name: 'Personal key', exact: true }).element();
 	apiTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 	await expect

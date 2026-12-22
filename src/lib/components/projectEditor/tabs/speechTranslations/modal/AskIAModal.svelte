@@ -203,6 +203,7 @@
 					)
 				});
 			}
+			await manualSession.confirm();
 			manualSession.finish();
 		} catch (error) {
 			manualSession.cancel();

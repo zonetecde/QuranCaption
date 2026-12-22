@@ -344,18 +344,18 @@
 			);
 
 			try {
-				const response =
-					manualResponses?.get(batch.batchId) ??
-					(await runAiBoldBatchStreaming({
-						apiKey,
-						endpoint,
-						model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-						reasoningEffort:
-							globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-						batchId: batch.batchId,
-						customPromptNote: globalState.settings!.aiTranslationSettings.aiBoldCustomNote,
-						batch: batch.request
-					}));
+				const response = manualResponses
+					? manualResponses.get(batch.batchId)!
+					: await runAiBoldBatchStreaming({
+							apiKey,
+							endpoint,
+							model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
+							reasoningEffort:
+								globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
+							batchId: batch.batchId,
+							customPromptNote: globalState.settings!.aiTranslationSettings.aiBoldCustomNote,
+							batch: batch.request
+						});
 
 				streamedResponse = response.rawText;
 				addActivity(

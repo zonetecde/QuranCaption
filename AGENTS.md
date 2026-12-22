@@ -22,6 +22,8 @@ Rules:
 - Preserve current behavior outside the requested feature.
 - Follow the existing code style and architecture of the repository.
 - Always read and write files as UTF-8.
+- Use spacing to separate adjacent UI labels and values. Never use middle dots or bullets as
+  separators.
 - Keep UI messages in matching modules under `src/lib/i18n/{en,ar,fr,id}/`. Edit the feature file in
   all four languages together. Domain files assemble the modules. Never inherit another locale or
   edit generated files. Business languages (Quran editions, speech, resources) are independent.

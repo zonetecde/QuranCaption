@@ -132,7 +132,14 @@
 	<section class="thumb" dir="ltr">
 		<ProjectThumbnail detail={projectDetail} />
 		{#if !featured}
-			<span class="duration">{projectDetail.duration.getFormattedTime(false)}</span>
+			<div class="timing">
+				{#if !isListView}
+					<span class="age">
+						<Icon name="Clock" size={12} /><bdi class="truncate">{age}</bdi>
+					</span>
+				{/if}
+				<span class="duration">{projectDetail.duration.getFormattedTime(false)}</span>
+			</div>
 			{#if projectDetail.kind === 'speech'}<span class="speech"
 					><Icon name="Mic" size={12} />{$LL.home.library.speechTab()}</span
 				>{/if}
@@ -145,9 +152,9 @@
 				<Icon name="RotateCcw" size={15} />{$LL.home.library.continueEditing()}
 			</div>
 			<h2 dir="auto" class="truncate">{projectDetail.name}</h2>
-			<p class="truncate">
-				{person}
-				{projectDetail.duration.getFormattedTime(false)}<span class="max-lg:hidden"> {age}</span>
+			<p class="flex items-center gap-2">
+				<span class="truncate">{person}</span>
+				<bdi dir="ltr">({projectDetail.duration.getFormattedTime(false)})</bdi>
 			</p>
 			<span class="resume inline-flex items-center gap-2"
 				><Icon name="Play" size={15} />{$LL.home.library.resume()}</span
@@ -180,9 +187,9 @@
 					><span
 						class="size-1.5 rounded-full shrink-0"
 						style:background={projectDetail.status.color}
-					></span>{getStatusLabel(projectDetail.status, $LL)}</button
+					></span><span class="truncate">{getStatusLabel(projectDetail.status, $LL)}</span></button
 				>
-				<span class="truncate"> {age}</span>
+				{#if isListView}<span class="truncate">{age}</span>{/if}
 			</div>
 		</div>
 	{/if}
@@ -352,12 +359,18 @@
 		overflow: hidden;
 		border-radius: 10px;
 	}
-	.duration,
 	.speech,
 	.star,
 	.fold,
 	.banner-menu {
 		position: absolute;
+	}
+	.age,
+	.duration,
+	.speech,
+	.star,
+	.fold,
+	.banner-menu {
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -369,9 +382,18 @@
 		font-weight: 600;
 		font-size: 11px;
 	}
+	.timing {
+		position: absolute;
+		inset: auto 8px 8px;
+		display: flex;
+		gap: 6px;
+	}
+	.age {
+		min-width: 0;
+	}
 	.duration {
-		bottom: 8px;
-		inset-inline-end: 8px;
+		margin-inline-start: auto;
+		flex: none;
 	}
 	.speech {
 		top: 8px;
@@ -395,6 +417,20 @@
 	.desc {
 		min-width: 0;
 		padding-top: 7px;
+	}
+	article:not(.list) .desc {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) fit-content(55%);
+		align-items: center;
+		column-gap: 8px;
+	}
+	article:not(.list) .desc > :first-child {
+		grid-column: 1 / -1;
+		min-width: 0;
+	}
+	article:not(.list) .below {
+		min-width: 0;
+		margin-top: 0;
 	}
 	.desc strong {
 		font-size: 15px;
@@ -504,6 +540,7 @@
 		color: white;
 	}
 	@media (hover: hover) {
+		article:not(:hover, :focus-within) .age,
 		article:not(:hover, :focus-within) .star:not(.yes),
 		article:not(:hover, :focus-within) .banner-menu {
 			opacity: 0;
@@ -563,6 +600,7 @@
 			inset-inline-end: 33px;
 		}
 		.speech,
+		.age,
 		.duration {
 			font-size: 9.5px;
 			padding: 2px 4px;

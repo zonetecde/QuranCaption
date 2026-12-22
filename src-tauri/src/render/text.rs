@@ -78,6 +78,7 @@ struct WordAppearance {
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 struct Run {
+    guides: Option<[String; 2]>,
     edit: Option<String>,
     appearance: WordAppearance,
     part: String,
@@ -154,6 +155,7 @@ impl Atlas {
                 c.size.map(f32::to_bits).hash(&mut h);
                 r.subtitle.hash(&mut h);
                 for run in &r.runs {
+                    run.guides.hash(&mut h);
                     (
                         &run.text,
                         &run.part,
@@ -191,6 +193,10 @@ impl Atlas {
                     "background-enable",
                     "background-horizontal-padding",
                     "mushaf-style",
+                    "word-phonetics-size",
+                    "word-phonetics-gap",
+                    "word-translation-size",
+                    "word-translation-gap",
                     "line-background-enable",
                     "line-background-height",
                     "show-decorative-brackets",
@@ -526,6 +532,7 @@ struct Shaped {
 }
 #[derive(Clone)]
 struct Tile {
+    guide: Option<usize>,
     area: Color,
     mask_scale: f32,
     origin: Point,

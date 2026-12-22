@@ -17,7 +17,7 @@
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 	import { screenPreview } from '../tabs/animations/animationUi.svelte';
 	import { effectPreview } from '../tabs/styleEditor/effectPreview.svelte';
-	import { nativeCaptions } from '$lib/render/nativeCaptions';
+	import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
 	import {
 		projectGeometry,
 		type FrameGeometry,
@@ -388,6 +388,8 @@
 		if (action === 'stop') loading = false;
 		pending = pending.then(async () => {
 			try {
+				if ('captions' in extra && Array.isArray(extra.captions))
+					await resolveWordGuides(extra.captions);
 				const response = await invoke<PreviewStatus>('native_preview', {
 					request: action === 'status' ? { action, knownGeometry } : { action, ...extra }
 				});

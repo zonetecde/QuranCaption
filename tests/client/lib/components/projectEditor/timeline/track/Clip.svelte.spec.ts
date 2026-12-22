@@ -1783,6 +1783,39 @@ it('selects a calligraphic reciter or a custom name and restores the selection o
 	}
 });
 
+it('offers independent word guides and a translation language in the Quran inspector', async () => {
+	await page.viewport(1280, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	textSelection(project).layer = 'arabic';
+	const state = project.projectEditorState.stylesEditor;
+	state.currentSelection = 'arabic';
+	const panel = render(ClipInspector, { studio: true, textLayer: 'arabic' }).container;
+	await tick();
+	state.currentPanel = 'quran';
+	await tick();
+	const phonetics = panel.querySelector<HTMLInputElement>('[data-style="word-phonetics"] input')!;
+	const translation = panel.querySelector<HTMLInputElement>(
+		'[data-style="word-translation"] input'
+	)!;
+	expect(phonetics.checked).toBe(false);
+	expect(translation.checked).toBe(false);
+	expect(panel.querySelectorAll('[data-style^="word-phonetics-"]')).toHaveLength(0);
+	expect(panel.querySelectorAll('[data-style^="word-translation-"]')).toHaveLength(0);
+	translation.click();
+	await tick();
+	expect(panel.querySelectorAll('[data-style^="word-translation-"]')).toHaveLength(4);
+	expect(panel.querySelectorAll('[data-style^="word-phonetics-"]')).toHaveLength(0);
+	expect(phonetics.checked).toBe(false);
+	expect(panel.querySelectorAll('[data-style="word-translation-language"] option')).toHaveLength(7);
+	phonetics.click();
+	await tick();
+	expect(panel.querySelectorAll('[data-style^="word-phonetics-"]')).toHaveLength(3);
+	expect(panel.querySelectorAll('[data-style^="word-translation-"]')).toHaveLength(4);
+});
+
 it('navigates from either search to inactive effect properties without changing styles', async () => {
 	await page.viewport(1280, 800);
 	globalState.settings = new Settings();

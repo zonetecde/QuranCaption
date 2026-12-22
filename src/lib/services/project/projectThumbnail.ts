@@ -7,7 +7,7 @@ import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 import { upperBound } from '$lib/core/keyframes';
 import { playbackFps } from '$lib/core/time';
 import { nativeMedia } from '$lib/render/nativeProject';
-import { nativeCaptions } from '$lib/render/nativeCaptions';
+import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
 import { WaveformService } from '$lib/services/media/WaveformService.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 
@@ -140,6 +140,7 @@ async function refresh(project: Project, signal: AbortSignal) {
 	}
 	const [caption] = nativeCaptions(project, fps, [timeMs, timeMs + 0.001]);
 	if (!caption) return;
+	await resolveWordGuides([caption]);
 	// Fige le texte à sa taille et à son opacité de repos, même si les deux fondus se chevauchent.
 	for (const row of caption.rows) {
 		if (!row.subtitle) continue;

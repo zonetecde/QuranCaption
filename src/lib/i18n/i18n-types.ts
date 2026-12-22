@@ -5248,6 +5248,42 @@ type RootTranslation = {
 			 */
 			'mushaf-style': string;
 			/**
+			 * P​h​o​n​e​t​i​c​s
+			 */
+			'word-phonetics': string;
+			/**
+			 * W​o​r​d​-​b​y​-​w​o​r​d​ ​t​r​a​n​s​l​a​t​i​o​n
+			 */
+			'word-translation': string;
+			/**
+			 * T​r​a​n​s​l​a​t​i​o​n​ ​l​a​n​g​u​a​g​e
+			 */
+			'word-translation-language': string;
+			/**
+			 * T​e​x​t​ ​s​i​z​e​ ​(​%​)
+			 */
+			'word-phonetics-size': string;
+			/**
+			 * T​e​x​t​ ​o​p​a​c​i​t​y​ ​(​%​)
+			 */
+			'word-phonetics-opacity': string;
+			/**
+			 * G​a​p​ ​b​e​l​o​w​ ​A​r​a​b​i​c​ ​(​p​x​)
+			 */
+			'word-phonetics-gap': string;
+			/**
+			 * T​e​x​t​ ​s​i​z​e​ ​(​%​)
+			 */
+			'word-translation-size': string;
+			/**
+			 * T​e​x​t​ ​o​p​a​c​i​t​y​ ​(​%​)
+			 */
+			'word-translation-opacity': string;
+			/**
+			 * G​a​p​ ​a​b​o​v​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​(​p​x​)
+			 */
+			'word-translation-gap': string;
+			/**
 			 * B​a​s​m​a​l​a​ ​S​t​y​l​e
 			 */
 			'basmala-style': string;
@@ -6149,6 +6185,42 @@ type RootTranslation = {
 			 * C​h​o​o​s​e​ ​t​h​e​ ​A​r​a​b​i​c​ ​s​c​r​i​p​t​ ​s​o​u​r​c​e​ ​f​o​r​ ​Q​u​r​a​n​ ​s​u​b​t​i​t​l​e​s​.
 			 */
 			'mushaf-style': string;
+			/**
+			 * S​h​o​w​ ​t​h​e​ ​p​r​o​n​u​n​c​i​a​t​i​o​n​ ​b​e​l​o​w​ ​e​a​c​h​ ​A​r​a​b​i​c​ ​w​o​r​d​.
+			 */
+			'word-phonetics': string;
+			/**
+			 * S​h​o​w​ ​t​h​e​ ​m​e​a​n​i​n​g​ ​b​e​l​o​w​ ​e​a​c​h​ ​A​r​a​b​i​c​ ​w​o​r​d​.
+			 */
+			'word-translation': string;
+			/**
+			 * C​h​o​o​s​e​ ​t​h​e​ ​l​a​n​g​u​a​g​e​ ​f​o​r​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​r​a​n​s​l​a​t​i​o​n​.
+			 */
+			'word-translation-language': string;
+			/**
+			 * S​e​t​ ​t​h​e​ ​t​e​x​t​ ​s​i​z​e​ ​r​e​l​a​t​i​v​e​ ​t​o​ ​t​h​e​ ​A​r​a​b​i​c​ ​w​o​r​d​.
+			 */
+			'word-phonetics-size': string;
+			/**
+			 * A​d​j​u​s​t​ ​t​h​e​ ​o​p​a​c​i​t​y​ ​o​f​ ​p​h​o​n​e​t​i​c​s​.
+			 */
+			'word-phonetics-opacity': string;
+			/**
+			 * S​e​t​ ​t​h​e​ ​g​a​p​ ​b​e​t​w​e​e​n​ ​e​a​c​h​ ​A​r​a​b​i​c​ ​w​o​r​d​ ​a​n​d​ ​t​h​e​ ​t​e​x​t​ ​b​e​l​o​w​ ​i​t​.
+			 */
+			'word-phonetics-gap': string;
+			/**
+			 * S​e​t​ ​t​h​e​ ​t​e​x​t​ ​s​i​z​e​ ​r​e​l​a​t​i​v​e​ ​t​o​ ​t​h​e​ ​A​r​a​b​i​c​ ​w​o​r​d​.
+			 */
+			'word-translation-size': string;
+			/**
+			 * A​d​j​u​s​t​ ​t​h​e​ ​o​p​a​c​i​t​y​ ​o​f​ ​t​r​a​n​s​l​a​t​i​o​n​s​.
+			 */
+			'word-translation-opacity': string;
+			/**
+			 * S​e​t​ ​t​h​e​ ​g​a​p​ ​a​b​o​v​e​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​,​ ​b​e​l​o​w​ ​t​h​e​ ​p​h​o​n​e​t​i​c​s​ ​w​h​e​n​ ​e​n​a​b​l​e​d​.
+			 */
+			'word-translation-gap': string;
 			/**
 			 * U​s​e​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​A​r​a​b​i​c​ ​f​o​n​t​ ​o​r​ ​c​h​o​o​s​e​ ​o​n​e​ ​o​f​ ​1​2​2​ ​c​a​l​l​i​g​r​a​p​h​i​c​ ​b​a​s​m​a​l​a​s​.
 			 */
@@ -23074,6 +23146,42 @@ export type TranslationFunctions = {
 			 */
 			'mushaf-style': () => LocalizedString;
 			/**
+			 * Phonetics
+			 */
+			'word-phonetics': () => LocalizedString;
+			/**
+			 * Word-by-word translation
+			 */
+			'word-translation': () => LocalizedString;
+			/**
+			 * Translation language
+			 */
+			'word-translation-language': () => LocalizedString;
+			/**
+			 * Text size (%)
+			 */
+			'word-phonetics-size': () => LocalizedString;
+			/**
+			 * Text opacity (%)
+			 */
+			'word-phonetics-opacity': () => LocalizedString;
+			/**
+			 * Gap below Arabic (px)
+			 */
+			'word-phonetics-gap': () => LocalizedString;
+			/**
+			 * Text size (%)
+			 */
+			'word-translation-size': () => LocalizedString;
+			/**
+			 * Text opacity (%)
+			 */
+			'word-translation-opacity': () => LocalizedString;
+			/**
+			 * Gap above translation (px)
+			 */
+			'word-translation-gap': () => LocalizedString;
+			/**
 			 * Basmala Style
 			 */
 			'basmala-style': () => LocalizedString;
@@ -23975,6 +24083,42 @@ export type TranslationFunctions = {
 			 * Choose the Arabic script source for Quran subtitles.
 			 */
 			'mushaf-style': () => LocalizedString;
+			/**
+			 * Show the pronunciation below each Arabic word.
+			 */
+			'word-phonetics': () => LocalizedString;
+			/**
+			 * Show the meaning below each Arabic word.
+			 */
+			'word-translation': () => LocalizedString;
+			/**
+			 * Choose the language for word-by-word translation.
+			 */
+			'word-translation-language': () => LocalizedString;
+			/**
+			 * Set the text size relative to the Arabic word.
+			 */
+			'word-phonetics-size': () => LocalizedString;
+			/**
+			 * Adjust the opacity of phonetics.
+			 */
+			'word-phonetics-opacity': () => LocalizedString;
+			/**
+			 * Set the gap between each Arabic word and the text below it.
+			 */
+			'word-phonetics-gap': () => LocalizedString;
+			/**
+			 * Set the text size relative to the Arabic word.
+			 */
+			'word-translation-size': () => LocalizedString;
+			/**
+			 * Adjust the opacity of translations.
+			 */
+			'word-translation-opacity': () => LocalizedString;
+			/**
+			 * Set the gap above the translation, below the phonetics when enabled.
+			 */
+			'word-translation-gap': () => LocalizedString;
 			/**
 			 * Use the current Arabic font or choose one of 122 calligraphic basmalas.
 			 */

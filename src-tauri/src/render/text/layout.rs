@@ -73,7 +73,96 @@ fn speech_levels(runs: &[Run], rtl: bool) -> (Vec<usize>, Vec<Level>) {
     )
 }
 
+/// Ligne d'aide mesurée en em du mot arabe, avant l'ajustement à la boîte.
+struct Guide {
+    kind: usize,
+    gap: f32,
+    key: u64,
+    shape: Arc<Shaped>,
+    size: f32,
+    left: f32,
+    height: f32,
+}
+
+/// Choisit une police de texte indépendante des glyphes de page du mushaf.
+fn guide_font(text: &str) -> &'static str {
+    if text.contains(|c| ('\u{0900}'..='\u{09ff}').contains(&c)) {
+        let bengali = text.contains(|c| ('\u{0980}'..='\u{09ff}').contains(&c));
+        if cfg!(windows) {
+            "Nirmala UI"
+        } else if cfg!(target_os = "macos") {
+            if bengali {
+                "Bangla Sangam MN"
+            } else {
+                "Devanagari Sangam MN"
+            }
+        } else if bengali {
+            "Noto Sans Bengali"
+        } else {
+            "Noto Sans Devanagari"
+        }
+    } else if text.contains(|c| bidi_class(c) == BidiClass::AL) {
+        "Scheherazade New"
+    } else {
+        "sans-serif"
+    }
+}
+
 impl Cache {
+    /// Coupe aux espaces et réduit uniquement les mots indivisibles trop larges.
+    fn guides(
+        &mut self,
+        texts: &[String; 2],
+        width: f32,
+        scales: [f32; 2],
+        gaps: [f32; 2],
+    ) -> Result<Vec<Guide>, String> {
+        let mut lines = Vec::new();
+        if width <= 0. {
+            return Ok(lines);
+        }
+        for (kind, text) in texts.iter().enumerate() {
+            let scale = scales[kind];
+            let mut gap = gaps[kind];
+            let font = guide_font(text);
+            let mut line = String::new();
+            let mut words = text.split_whitespace().peekable();
+            while let Some(word) = words.next() {
+                if !line.is_empty() {
+                    line.push(' ');
+                }
+                line.push_str(word);
+                let (key, shape) = self.shape(&line, font, 400, false, false, 0.)?;
+                let mut left = 0_f32;
+                let mut right = shape.advance;
+                for (path, _) in &shape.paths {
+                    left = left.min(path.bounds().left());
+                    right = right.max(path.bounds().right());
+                }
+                let size = scale.min(width / (right - left).max(0.01));
+                if let Some(next) = words.peek() {
+                    let (_, candidate) =
+                        self.shape(&format!("{line} {next}"), font, 400, false, false, 0.)?;
+                    if candidate.advance * scale <= width {
+                        continue;
+                    }
+                }
+                lines.push(Guide {
+                    kind,
+                    gap,
+                    key,
+                    left: (width - (left + right) * size) * 0.5,
+                    height: shape.height.max(1.2) * size,
+                    size,
+                    shape,
+                });
+                gap = 0.;
+                line.clear();
+            }
+        }
+        Ok(lines)
+    }
+
     /// La largeur d'une ligne dépend des avances typographiques, jamais du nombre de pixels peints.
     pub(super) fn layout(
         &mut self,
@@ -274,6 +363,37 @@ impl Cache {
                 ),
             );
         }
+        let mut guides = std::collections::HashMap::new();
+        let scales = ["word-phonetics-size", "word-translation-size"]
+            .map(|key| s.num(key, 26.).clamp(10., 100.) / 100.);
+        let gaps = ["word-phonetics-gap", "word-translation-gap"]
+            .map(|key| s.num(key, 0.).clamp(0., 100.));
+        for (i, part) in parts.iter().enumerate() {
+            let Some(texts) = &s.r.runs[part.0].guides else {
+                continue;
+            };
+            if i == 0 || parts[i - 1].0 != part.0 {
+                guides.insert(i, self.guides(texts, part.2.advance, scales, gaps)?);
+            }
+        }
+        // Réserver la hauteur du mot le plus annoté de chaque rang, y compris pendant le fitting.
+        let guide_height = |line: &Line, size: f32| {
+            if guides.is_empty() {
+                return 0.;
+            }
+            line.words
+                .iter()
+                .filter_map(|word| {
+                    let lines = guides.get(&word.index)?;
+                    Some(
+                        lines
+                            .iter()
+                            .map(|g| g.gap + g.height * parts[word.index].7 * size)
+                            .sum::<f32>(),
+                    )
+                })
+                .fold(0., f32::max)
+        };
         let w = width * s.num("width", 100.) / 100.;
         // La boîte de fond est indépendante du paragraphe. Seul le padding du CSS
         // explicite réduit la largeur du texte dans le paragraphe de prévisualisation.
@@ -407,7 +527,11 @@ impl Cache {
                 .map(|w| w.height)
                 .fold(0., f32::max);
             let extra = ((line - glyph) * 0.5).floor() + glyph - line;
-            (((height + line * count as f32) * 0.5 + extra.max(0.)).round() > height)
+            let annotations = lines
+                .iter()
+                .map(|line| guide_height(line, size))
+                .sum::<f32>();
+            (((height + line * count as f32 + annotations) * 0.5 + extra.max(0.)).round() > height)
                 .then_some(FontSizeLimit::Box)
         };
         let mut size = font_size;
@@ -432,7 +556,11 @@ impl Cache {
             lines = wrap(size, max_width);
         }
         let line_h = leading * size;
-        let text_h = line_h * lines.len() as f32;
+        let text_h = line_h * lines.len() as f32
+            + lines
+                .iter()
+                .map(|line| guide_height(line, size))
+                .sum::<f32>();
         let box_h = if fit && height > 0. { height } else { text_h };
         // Le fond rétabli après la mesure peut ajouter une ligne. Le débordement
         // reste alors sous le paragraphe, sans remonter le premier rang.
@@ -449,6 +577,7 @@ impl Cache {
         };
         let count = lines.len();
         let mut groups = 0;
+        let mut guide_offset = 0.;
         for (i, line) in lines.iter_mut().enumerate() {
             let align = s.string("horizontal-text-alignment");
             // Justifier les espaces, sans écarter les spans contigus d'un même mot.
@@ -480,7 +609,8 @@ impl Cache {
                 _ => -line.width * 0.5,
             };
             // Chromium aligne la ligne de base sur la grille logique avant la mise à l'échelle.
-            let mid = y + line_h * (i as f32 + 0.5);
+            let mid = y + line_h * (i as f32 + 0.5) + guide_offset;
+            guide_offset += guide_height(line, size);
             line.y = if has_break && !rtl {
                 mid.floor()
             } else {
@@ -523,6 +653,28 @@ impl Cache {
                                     + (main.2.baseline * size).round();
                             }
                         }
+                    }
+                }
+                if let Some(lines) = guides.get(&word.index) {
+                    let mut top = line_h * 0.5;
+                    for guide in lines {
+                        top += guide.gap;
+                        let h = guide.height * size;
+                        let mut tiles = self.raster(
+                            gpu,
+                            guide.key,
+                            &guide.shape,
+                            guide.size * size,
+                            0.,
+                            density.min(density_limit),
+                        )?;
+                        for tile in &mut tiles {
+                            tile.guide = Some(guide.kind);
+                            tile.origin[0] += guide.left * size;
+                            tile.origin[1] += top + h * 0.5;
+                        }
+                        word.tiles.extend(tiles);
+                        top += h;
                     }
                 }
                 // Certaines traductions séparent leurs unités alignées sans espace.
@@ -579,6 +731,38 @@ impl Cache {
         }
         self.layouts.insert(id, result.clone());
         Ok(result)
+    }
+}
+
+/// Les aides restent dans la colonne du mot même si un terme est plus large que celle-ci.
+#[test]
+fn word_guides_fit() {
+    let mut cache = Cache::default();
+    let lines = cache
+        .guides(
+            &["bis'mi".into(), "In the name of the Most Merciful".into()],
+            1.,
+            [0.2, 0.32],
+            [3., 7.],
+        )
+        .unwrap();
+    assert!(lines.len() > 2);
+    assert_eq!(lines[0].size, 0.2);
+    assert_eq!(lines[1].size, 0.32);
+    assert_eq!(lines[0].gap, 3.);
+    assert_eq!(lines[1].gap, 7.);
+    assert!(lines[2..].iter().all(|g| g.gap == 0.));
+    let translation = cache
+        .guides(&[String::new(), "name".into()], 2., [0.2, 0.32], [3., 7.])
+        .unwrap();
+    assert_eq!(translation[0].kind, 1);
+    assert_eq!(translation[0].gap, 7.);
+    for guide in lines {
+        assert!(guide.height > 0.);
+        for (path, _) in &guide.shape.paths {
+            assert!(guide.left + path.bounds().left() * guide.size >= -0.001);
+            assert!(guide.left + path.bounds().right() * guide.size <= 1.001);
+        }
     }
 }
 

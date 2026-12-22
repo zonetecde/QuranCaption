@@ -171,6 +171,8 @@ impl PaintRow<'_, '_> {
     /// Dépose ombre, halos, contour et remplissage sans modifier le masque du mot.
     fn draw(&self, out: &mut Vec<Instance>, mut frame: Option<&mut FrameGeometry>) {
         let s = self.s;
+        let guide_alpha = ["word-phonetics-opacity", "word-translation-opacity"]
+            .map(|key| s.num(key, 100.).clamp(0., 100.) / 100.);
         let l = &self.layout;
         let base = self.opacity;
         if s.r.runs.is_empty() {
@@ -722,6 +724,7 @@ impl PaintRow<'_, '_> {
                 let back = glyphs.len();
                 let front = foreground.len();
                 for tile in &word.tiles {
+                    let word_alpha = word_alpha * tile.guide.map_or(1., |i| guide_alpha[i]);
                     let area = [
                         word.x + tile.origin[0],
                         line.y + tile.origin[1],

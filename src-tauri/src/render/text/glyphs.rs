@@ -328,6 +328,7 @@ impl Cache {
                 );
             }
             tiles.push(Tile {
+                guide: None,
                 area: self.store_pixels(gpu, width, height, mask.data())?,
                 mask_scale: scale,
                 origin: [left / scale, top / scale + (word.baseline * size).round()],

@@ -11,6 +11,16 @@ export default {
 			'Choisir la paire de glyphes utilisée pour les parenthèses décoratives (ouvrante en premier, fermante en second). Utilise la police QPC2BSML.',
 		riwayah: 'Choisir la lecture du Coran utilisée pour les sous-titres arabes.',
 		'mushaf-style': 'Choisir la source d’écriture arabe pour les sous-titres coraniques.',
+		'word-phonetics': 'Afficher la prononciation sous chaque mot arabe.',
+		'word-translation': 'Afficher le sens de chaque mot arabe sous celui-ci.',
+		'word-translation-language': 'Choisir la langue de la traduction mot à mot.',
+		'word-phonetics-size': 'Régler la taille du texte par rapport au mot arabe.',
+		'word-phonetics-opacity': 'Régler l’opacité de la phonétique.',
+		'word-phonetics-gap': 'Régler l’espace entre chaque mot arabe et le texte en dessous.',
+		'word-translation-size': 'Régler la taille du texte par rapport au mot arabe.',
+		'word-translation-opacity': 'Régler l’opacité de la traduction.',
+		'word-translation-gap':
+			'Régler l’espace au-dessus de la traduction, sous la phonétique si elle est activée.',
 		'basmala-style':
 			'Utiliser la police arabe actuelle ou choisir l’une des 122 basmalas calligraphiées.',
 		'basmala-scale':

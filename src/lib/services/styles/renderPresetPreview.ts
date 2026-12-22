@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { Project } from '$lib/classes/project/Project';
 import { playbackFps } from '$lib/core/time';
 import { nativeMedia } from '$lib/render/nativeProject';
-import { nativeCaptions } from '$lib/render/nativeCaptions';
+import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
 import { checkRequest } from '$lib/services/providers/request';
 import { prepareRenderResources } from '$lib/services/export/prepareRender';
 
@@ -30,6 +30,7 @@ export async function renderPresetPreview(
 		startTime: settings.videoStartTime,
 		endTime: settings.videoEndTime
 	});
+	await resolveWordGuides([caption]);
 	caption.rows = caption.rows.filter(
 		({ id }) => !id.startsWith('custom:') || included.has(Number(id.slice(7)))
 	);

@@ -101,6 +101,9 @@ export function isStyleInactive(
 	)
 		return true;
 
+	if (id.startsWith('word-translation-')) return !isFeatureEnabled('word-translation');
+	if (id.startsWith('word-phonetics-')) return !isFeatureEnabled('word-phonetics');
+
 	if (category === 'general' && id === 'spacing') return !isFeatureEnabled('anti-collision');
 
 	if (category === 'video-frame')

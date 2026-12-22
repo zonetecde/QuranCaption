@@ -24,6 +24,15 @@ export default [
 						'show-subtitles',
 						'riwayah',
 						'mushaf-style',
+						'word-phonetics',
+						'word-phonetics-size',
+						'word-phonetics-opacity',
+						'word-phonetics-gap',
+						'word-translation',
+						'word-translation-language',
+						'word-translation-size',
+						'word-translation-opacity',
+						'word-translation-gap',
 						'basmala-style',
 						'basmala-scale',
 						'istiadha-style',
@@ -136,6 +145,91 @@ export default [
 				valueType: 'select',
 				options: ['Uthmani', 'Indopak', 'Tajweed', 'Minimal Quran'],
 				icon: 'menu_book'
+			},
+			{
+				id: 'word-phonetics',
+				name: 'Phonetics',
+				description: 'Show the pronunciation below each Arabic word.',
+				value: false,
+				valueType: 'boolean',
+				icon: 'record_voice_over'
+			},
+			{
+				id: 'word-phonetics-size',
+				name: 'Text size (%)',
+				description: 'Set the text size relative to the Arabic word.',
+				value: 26,
+				valueType: 'number',
+				valueMin: 10,
+				valueMax: 100,
+				icon: 'format_size'
+			},
+			{
+				id: 'word-phonetics-opacity',
+				name: 'Text opacity (%)',
+				description: 'Adjust the opacity of phonetics.',
+				value: 100,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				icon: 'opacity'
+			},
+			{
+				id: 'word-phonetics-gap',
+				name: 'Gap below Arabic (px)',
+				description: 'Set the gap between each Arabic word and the text below it.',
+				value: 0,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				icon: 'vertical_align_bottom'
+			},
+			{
+				id: 'word-translation',
+				name: 'Word-by-word translation',
+				description: 'Show the meaning below each Arabic word.',
+				value: false,
+				valueType: 'boolean',
+				icon: 'translate'
+			},
+			{
+				id: 'word-translation-language',
+				name: 'Translation language',
+				description: 'Choose the language for word-by-word translation.',
+				value: 'English',
+				valueType: 'select',
+				options: ['English', 'Français', 'Deutsch', 'Hindi', 'Indonesian', 'Urdu', 'Bangla'],
+				icon: 'translate'
+			},
+			{
+				id: 'word-translation-size',
+				name: 'Text size (%)',
+				description: 'Set the text size relative to the Arabic word.',
+				value: 26,
+				valueType: 'number',
+				valueMin: 10,
+				valueMax: 100,
+				icon: 'format_size'
+			},
+			{
+				id: 'word-translation-opacity',
+				name: 'Text opacity (%)',
+				description: 'Adjust the opacity of translations.',
+				value: 100,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				icon: 'opacity'
+			},
+			{
+				id: 'word-translation-gap',
+				name: 'Gap above translation (px)',
+				description: 'Set the gap above the translation, below the phonetics when enabled.',
+				value: 0,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 100,
+				icon: 'vertical_align_bottom'
 			},
 			{
 				id: 'basmala-style',

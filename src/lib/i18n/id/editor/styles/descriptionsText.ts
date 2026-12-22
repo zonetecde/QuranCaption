@@ -10,6 +10,16 @@ export default {
 			'Pilih pasangan simbol untuk tanda kurung dekoratif (pembuka terlebih dahulu, lalu penutup). Menggunakan font QPC2BSML.',
 		riwayah: 'Pilih riwayat bacaan Al-Qur’an untuk takarir bahasa Arab.',
 		'mushaf-style': "Pilih sumber tulisan Arab untuk takarir Al-Qur'an.",
+		'word-phonetics': 'Tampilkan cara baca di bawah setiap kata Arab.',
+		'word-translation': 'Tampilkan arti di bawah setiap kata Arab.',
+		'word-translation-language': 'Pilih bahasa terjemahan per kata.',
+		'word-phonetics-size': 'Atur ukuran teks relatif terhadap kata Arab.',
+		'word-phonetics-opacity': 'Atur opasitas transliterasi.',
+		'word-phonetics-gap': 'Atur jarak antara setiap kata Arab dan teks di bawahnya.',
+		'word-translation-size': 'Atur ukuran teks relatif terhadap kata Arab.',
+		'word-translation-opacity': 'Atur opasitas terjemahan.',
+		'word-translation-gap':
+			'Atur jarak di atas terjemahan, di bawah transliterasi jika diaktifkan.',
 		'basmala-style': 'Gunakan font Arab saat ini atau pilih salah satu dari 122 basmala kaligrafi.',
 		'basmala-scale': 'Ubah skala basmala kaligrafi bawaan secara terpisah dari takarir lainnya.',
 		'istiadha-style':

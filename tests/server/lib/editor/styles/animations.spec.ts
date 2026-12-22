@@ -12,10 +12,12 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
-import { listCaptionRuns, nativeCaptions } from '$lib/render/nativeCaptions';
+import { listCaptionRuns, nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
+import { Quran, Verse, type Surah } from '$lib/classes/quran/Quran';
+import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
 import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import cases from '../../../../fixtures/animation-timing.json';
 import { animationInterval, resizeAnimation } from '$lib/editor/styles/animationTiming';
@@ -449,6 +451,62 @@ it('round trips stacked word effects and local overrides in the current format',
 	expect(restored.getEffectiveValue('animation-11', 1)).toBe('');
 	expect(restored.getEffectiveValue('animation-11', 2)).toBe(local);
 	expect(readStyles(saved, true)[0].getEffectiveValue('animation-11', 2)).toBe(slot);
+});
+
+it('aligns phonetics and translations to source indices after reopening a partial verse', async () => {
+	const { project, styles } = target();
+	const clip = project.content.timeline
+		.getRecitationTrack()
+		.clips.find((c) => c instanceof SubtitleClip)!;
+	expect(styles!.findStyle('word-translation')?.value).toBe(false);
+	expect(styles!.findStyle('word-phonetics')?.value).toBe(false);
+	clip.startWordIndex = 1;
+	clip.endWordIndex = 2;
+	clip.text = 'اللَّهِ الرَّحْمَٰنِ';
+	styles!.setStyle('font-family', 'Hafs');
+	styles!.setStyle('word-phonetics', true);
+	styles!.setStyleForClips([clip.id], 'word-translation', true);
+	styles!.setStyle('word-translation-language', 'Français');
+	styles!.setStyle('word-phonetics-size', 24);
+	styles!.setStyle('word-translation-size', 32);
+	styles!.setStyle('word-phonetics-opacity', 80);
+	styles!.setStyle('word-translation-opacity', 60);
+	styles!.setStyle('word-phonetics-gap', 3);
+	styles!.setStyle('word-translation-gap', 7);
+	const loaded = decodeProject(encodeProject(project));
+	const frames = nativeCaptions(loaded, 30, [1000, 1100]);
+	const verse = Verse.fromJson('1', {
+		w: ['bismi', 'llāhi', 'r-raḥmāni'].map((d) => ({ c: '', d, e: '' }))
+	});
+	const load = vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+	const chapter = vi.spyOn(Quran, 'getSurah').mockResolvedValue({ verses: [verse] } as Surah);
+	const meanings = vi
+		.spyOn(WbwTranslationService, 'loadLanguage')
+		.mockResolvedValue({ 1: { 1: [['Au nom', 'd’Allah', 'le Tout Miséricordieux']] } });
+	try {
+		await resolveWordGuides(frames);
+		expect(meanings).toHaveBeenCalledWith('fr');
+		const row = frames[0].rows.find((r) => r.id === 'arabic')!;
+		expect(row.styles).toMatchObject({
+			'word-phonetics-size': 24,
+			'word-translation-size': 32,
+			'word-phonetics-opacity': 80,
+			'word-translation-opacity': 60,
+			'word-phonetics-gap': 3,
+			'word-translation-gap': 7
+		});
+		const runs = row.runs;
+		expect(runs.flatMap((r) => r.guides ?? [])).toEqual([
+			'llāhi',
+			'd’Allah',
+			'r-raḥmāni',
+			'le Tout Miséricordieux'
+		]);
+	} finally {
+		load.mockRestore();
+		chapter.mockRestore();
+		meanings.mockRestore();
+	}
 });
 
 it('localizes only the numeric verse overlay tags in editing and saved project rendering', () => {

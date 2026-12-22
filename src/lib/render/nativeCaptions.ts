@@ -3,6 +3,11 @@ import type {
 	TimedSubtitle
 } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 import { continuesVerse } from '$lib/core/quran';
+import { Quran } from '$lib/classes/quran/Quran';
+import {
+	WBW_TRANSLATION_LANGUAGES,
+	WbwTranslationService
+} from '$lib/services/translations/WbwTranslationService';
 import type { ClipFades } from '$lib/core/clipParameters';
 import { previewSize } from './previewSize';
 import type { Interval } from '$lib/core/tracks';
@@ -62,6 +67,8 @@ type CaptionSource = SceneSource & {
 type Subtitle = SubtitleClip | PredefinedSubtitleClip;
 export type Values = Record<string, unknown>;
 export type Run = Partial<TranslationInlineStyleFlags> & {
+	wordSource?: [number, number, ...number[]];
+	guides?: [phonetics: string, translation: string];
 	edit?: string;
 	part?: string;
 	text: string;
@@ -69,6 +76,55 @@ export type Run = Partial<TranslationInlineStyleFlags> & {
 	verse?: boolean;
 	words?: number[];
 };
+/**
+ * Résout les aides mot à mot sur la copie destinée au moteur, uniquement pour les pages visibles ou exportées.
+ * @param {{rows: Layer[]}[]} captions Scènes à préparer.
+ * @returns {Promise<void>} Aides dans l’ordre phonétique puis traduction.
+ */
+export async function resolveWordGuides(captions: { rows: Layer[] }[]): Promise<void> {
+	const chapters = new Map<number, Awaited<ReturnType<typeof Quran.getSurah>>>();
+	for (const { rows } of captions) {
+		for (const { id, styles, runs } of rows) {
+			if (id !== 'arabic' || !runs.some((run) => run.wordSource)) continue;
+			const language =
+				!!styles['word-translation'] &&
+				WBW_TRANSLATION_LANGUAGES.find(
+					(entry) => entry.label === styles['word-translation-language']
+				);
+			const meanings = language
+				? await WbwTranslationService.loadLanguage(language.code)
+				: undefined;
+			if (styles['word-phonetics']) await Quran.load();
+			for (const run of runs) {
+				if (!run.wordSource) continue;
+				const [surah, verse, ...indices] = run.wordSource;
+				const guides: [string, string] = ['', ''];
+				if (styles['word-phonetics']) {
+					if (!chapters.has(surah)) chapters.set(surah, await Quran.getSurah(surah));
+					const words = chapters.get(surah)!.verses[verse - 1]?.words;
+					guides[0] = indices
+						.map((i) => words?.[i]?.transliteration)
+						.filter(Boolean)
+						.join(' ');
+				}
+				if (meanings) {
+					const words = meanings[surah]?.[verse]?.[0];
+					// Le pack regroupe « بعد ما » (8:6) et « إل ياسين » (37:130) en une seule entrée.
+					const joined =
+						surah === 8 && verse === 6 ? 4 : surah === 37 && verse === 130 ? 3 : Infinity;
+					const positions = new Set(indices.map((i) => (i >= joined ? i - 1 : i)));
+					guides[1] = [...positions]
+						.map((i) => words?.[i])
+						.filter(Boolean)
+						.join(' ');
+				}
+				run.guides = guides;
+				delete run.wordSource;
+			}
+		}
+	}
+}
+
 export type Layer = {
 	id: string;
 	z: number;
@@ -181,7 +237,13 @@ function content(
 				// Un glyphe calligraphique ne peut pas porter plusieurs repères distincts.
 				const aligned =
 					metadata && text.split(/\s+/).filter(Boolean).length === metadata.words.length;
-				if (!aligned && !sourceRevision.editWords && !styles?.length) runs.push({ text, font });
+				const basmala =
+					arabic &&
+					(s['word-phonetics'] || s['word-translation']) &&
+					c.predefinedSubtitleType === 'Basmala' &&
+					text.trim().split(/\s+/).length === 4;
+				if (!basmala && !aligned && !sourceRevision.editWords && !styles?.length)
+					runs.push({ text, font });
 				else {
 					let index = 0;
 					const tokens = arabic
@@ -204,6 +266,7 @@ function content(
 								text,
 								font,
 								words,
+								wordSource: basmala ? [1, 1, wordIndex] : undefined,
 								...getInlineStyleFlagsForWordIndex(styles ?? [], wordIndex),
 								edit: sourceRevision.editWords
 									? JSON.stringify([c.id, id, '', wordIndex])
@@ -258,6 +321,8 @@ function content(
 							])
 						: undefined
 				};
+				if (s['word-phonetics'] || s['word-translation'])
+					run.wordSource = [c.surah, c.verse, ...indexes.map((n) => c.startWordIndex + n)];
 				if (timed && timing.length) {
 					run.words = [times.length];
 					times.push([

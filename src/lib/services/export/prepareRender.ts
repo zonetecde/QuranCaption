@@ -19,7 +19,7 @@ import {
 	prefetchTranscriptReferences,
 	validateTranscriptQuranReferences
 } from '$lib/services/speech/TranscriptReferenceService';
-import { nativeCaptions } from '$lib/render/nativeCaptions';
+import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
 import { nativeMedia } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/styles/FontProvider';
 import { installResource } from '$lib/services/translations/translationCatalog.svelte';
@@ -134,6 +134,7 @@ export async function prepareRender(
 		startTime: exportStart,
 		endTime: imageJob ? timelineSecondsToMs(media.duration) : exportEnd
 	});
+	await resolveWordGuides(captions);
 	// À la dernière milliseconde, le fondu de sortie masquerait le sous-titre du PNG.
 	if (imageJob) {
 		for (const caption of captions) {

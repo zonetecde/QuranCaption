@@ -449,6 +449,8 @@
 			if (!person.arabic && person.number === -1) return true;
 		}
 		const target = currentStyleTarget();
+		if (style.id.startsWith('word-phonetics') || style.id.startsWith('word-translation'))
+			return speech || target !== 'arabic';
 		if (['salawat-as-symbol', 'text-orientation'].includes(style.id))
 			return !speech || target !== 'arabic';
 		if (speech && selection !== 'global') {
@@ -630,7 +632,7 @@
 
 	/** @param {Style} style General setting. @returns {boolean} Quran-specific setting. */
 	function isQuran(style: Style): boolean {
-		return /^(riwayah|mushaf-style|basmala-|istiadha-|show-verse-number|verse-number-|show-decorative-brackets|decorative-brackets-font-family)/.test(
+		return /^(riwayah|mushaf-style|word-phonetics|word-translation|basmala-|istiadha-|show-verse-number|verse-number-|show-decorative-brackets|decorative-brackets-font-family)/.test(
 			style.id
 		);
 	}

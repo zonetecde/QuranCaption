@@ -1,3 +1,6 @@
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType } from '$lib/classes/enums';
+import { clipValue, setClipValue } from '$lib/core/clipParameters';
 import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName } from '$lib/classes/styles';
@@ -30,6 +33,41 @@ export function prepareGesture(
 	const { native, rect } = selected;
 	const { videoStyle } = project.content;
 	const time = frame.sampleUs / 1000;
+	if (id.startsWith('track:') && getProjectSession(project).history.command) {
+		const track = project.content.timeline.tracks.find((t) => t.id === Number(id.slice(6)));
+		const candidates = track?.clips.filter(
+			(c) => c.startTime <= time && (!c.endTime || c.endTime > time)
+		);
+		const clip = candidates?.length === 1 ? candidates[0] : undefined;
+		if (!(clip instanceof AssetClip) || clip.linkId != null) return;
+		const asset = project.content.getAssetById(clip.assetId);
+		if (asset.type !== AssetType.Image || asset.metadata.batchPrimaryMedia) return;
+		const h = getProjectSession(project).history;
+		const local = time - clip.startTime;
+		const x = clipValue(clip, 'x', local),
+			y = clipValue(clip, 'y', local);
+		let moving = false;
+		return {
+			/** @param {number} dx Écart horizontal. @param {number} dy Écart vertical. @returns {Guides} Guides de déplacement. */
+			update(dx: number, dy: number): Guides {
+				if (!moving) {
+					h.begin('drag shared image');
+					moving = true;
+				}
+				setClipValue(clip, 'x', local, x + (100 * dx) / (frame.width * frame.sx));
+				setClipValue(clip, 'y', local, y + (100 * dy) / (frame.height * frame.sy));
+				return {};
+			},
+			/** @param {boolean} cancel Annulation du geste. @returns {void} */
+			finish(cancel: boolean): void {
+				if (moving) {
+					if (cancel) h.cancel();
+					else h.commit();
+					projectChanged(project, 'style');
+				}
+			}
+		};
+	}
 	const custom = id.startsWith('custom:') && !subtitle;
 	const target = custom ? undefined : subtitle ? id : 'global';
 	const styles = target ? videoStyle.getStylesOfTarget(target) : undefined;

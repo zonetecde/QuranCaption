@@ -17,7 +17,7 @@ export default {
 	translationNeedsReview: 'الترجمات تحتاج إلى مراجعة',
 	translationManuallyVerified: 'تم التحقق منها يدويًا',
 	translationFailed: 'فشل',
-	translationQueueSummary: 'المشاريع التي عولجت: {completed} / {total}',
+	translationQueueSummary: 'الترجمات المعالجة {completed} / {total}',
 	translationCounts: 'اكتمل {complete}/{total} · {pending} المتبقي · تم جلب {fetched}',
 	translationSelectedProjects: 'المشاريع المختارة: {count}',
 	translationEligibleProjects: 'المشاريع المؤهلة: {count}',

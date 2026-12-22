@@ -1,3 +1,4 @@
+import { ClipWithTranslation, type SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import {
 	assertTranslationsUnlocked,
 	editTranslations,
@@ -6,7 +7,7 @@ import {
 import { translationTracks } from '$lib/core/tracks';
 import { checkRequest } from '../providers/request';
 import { projectTask } from '../providers/projectTask';
-import { type SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+
 import { type BatchTranslationReviewCounts } from '$lib/classes/project/Batch';
 import { type Edition } from '$lib/classes/translations/Edition';
 import { type Project } from '$lib/classes/project/Project';
@@ -69,7 +70,13 @@ export function getProjectTranslationReviewCounts(
 		toReview: 0,
 		errors: 0
 	};
-	const [track] = translationTracks(getProjectSubtitleClips(project), [editionName]);
+	const clips =
+		project.kind === 'speech'
+			? project.content.timeline
+					.getSubtitleTrack()
+					.clips.filter((c) => c instanceof ClipWithTranslation)
+			: getProjectSubtitleClips(project);
+	const [track] = translationTracks(clips, [editionName]);
 	for (const { translation } of track.clips) {
 		review.total++;
 		if (translation.isStatusComplete()) review.complete++;

@@ -1,9 +1,8 @@
 import { normalizeTimedOverlayRanges } from './TimedOverlayRanges';
 import { editionInfo, presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
-import type { PresetGroup } from '$lib/classes/styles/types';
+import type { PresetGroup, StyleName } from '$lib/classes/styles/types';
 import { getRiwayahForFontFamily, isNonHafsRiwayah } from '../quran/RiwayahProvider';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
-import type { StyleName } from '$lib/classes/styles/types';
 import { readStyles } from '$lib/classes/styles/styleDocument';
 import { importImageClips } from './imageClips';
 import type { Project } from '$lib/classes/project/Project';
@@ -322,7 +321,7 @@ function replaceTargetStyles(
 				const locked =
 					target === 'global' &&
 					layerFlags(content, id === 'overlay-custom-css' ? 'overlay-svg' : category.id).locked;
-				if (id === 'video-dimension') return style;
+				if (id === 'video-dimension' && groups.includes('layout')) return style;
 				const keep =
 					locked ||
 					id === 'reciter-name' ||
@@ -354,7 +353,8 @@ export async function importStylePreset(
 		presetId: number | null;
 		translationAssignments: Record<string, string>;
 		signal?: AbortSignal;
-	}
+	},
+	batchAssignments?: Record<string, string>
 ): Promise<boolean> {
 	const signal = editorSignal(project);
 	if (editor && (!signal || editor.signal?.aborted)) return false;
@@ -372,7 +372,7 @@ export async function importStylePreset(
 		applyStylePresetToProject({
 			projectContent: content,
 			data,
-			translationAssignments: editor?.translationAssignments
+			translationAssignments: editor?.translationAssignments ?? batchAssignments
 		});
 		if (editor)
 			history.assign(

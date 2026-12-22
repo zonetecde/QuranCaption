@@ -121,7 +121,9 @@
 			batchMessage('deleteBatchConfirm', {
 				name: batchDetail.name,
 				count: batchDetail.projectCount
-			})
+			}) +
+				'\n' +
+				(await BatchService.load(batchDetail.id)).projects.map((p) => p.projectName).join('\n')
 		);
 		if (confirmed) await BatchService.delete(batchDetail.id);
 	}
@@ -154,13 +156,16 @@
 		{/if}
 
 		<div class="relative mt-4 px-4 pb-4">
-			<div class="flex items-start justify-between gap-3">
-				<h3 class="truncate text-lg font-semibold text-[var(--text-accent)]">
+			<div class="flex flex-wrap items-start justify-between gap-2">
+				<h3
+					class="max-w-full truncate text-lg font-semibold text-[var(--text-accent)]"
+					title={batchDetail.name}
+				>
 					{batchDetail.name}
 				</h3>
 				<div class="relative">
 					<button
-						class="flex items-center text-xs"
+						class="flex items-center min-h-7 text-xs"
 						type="button"
 						data-batch-status
 						onclick={toggleStatusMenu}
@@ -202,9 +207,14 @@
 				</span>
 			{/if}
 			<p class="mt-2 text-xs text-[var(--text-secondary)]">
-				{$LL.home.reciterLabel()}
+				{batchDetail.kind === 'speech' ? $LL.home.speakerLabel() : $LL.home.reciterLabel()}
 				<span class="font-semibold">
-					{batchDetail.reciter ?? $LL.batch.multipleReciters()}
+					{batchDetail.reciter ??
+						(batchDetail.projectCount === 0
+							? $LL.home.library.unassigned()
+							: batchDetail.kind === 'speech'
+								? $LL.home.library.speakers()
+								: $LL.batch.multipleReciters())}
 				</span>
 			</p>
 			<p class="mt-1 flex items-center gap-1 text-xs text-[var(--text-secondary)]">
@@ -215,13 +225,15 @@
 	</div>
 
 	<div class="mt-auto border-t border-[var(--border-color)] px-4 pb-4 pt-3">
-		<div class="mb-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+		<div
+			class="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-secondary)]"
+		>
 			<span>{$LL.home.createdLabel()} {batchDetail.createdAt.toLocaleDateString()}</span>
 			<span>{$LL.home.updatedLabel()} {batchDetail.updatedAt.toLocaleDateString()}</span>
 		</div>
 		<div class="flex items-center gap-2">
 			<button
-				class="btn-accent flex-grow py-2 text-center text-xs"
+				class="btn-accent min-h-10 flex-grow py-2 text-center text-xs"
 				type="button"
 				onclick={(event) => {
 					event.stopPropagation();
@@ -231,7 +243,7 @@
 				{$LL.home.openProject()}
 			</button>
 			<button
-				class="btn btn-secondary btn-sm flex items-center p-1.5"
+				class="btn btn-secondary btn-sm flex min-h-10 min-w-10 justify-center items-center p-1.5"
 				type="button"
 				data-batch-actions
 				aria-label={batchMessage('batchActions')}

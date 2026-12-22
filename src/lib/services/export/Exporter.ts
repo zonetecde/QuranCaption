@@ -532,7 +532,10 @@ export default class Exporter {
 		await ExportQueue.enqueue(project, {
 			finalFilePath: exportFilePath,
 			allowOverwrite,
-			preferences: options.preferences,
+			preferences:
+				options.preferences && project.projectEditorState.export.videoCodec
+					? { ...options.preferences, videoCodec: project.projectEditorState.export.videoCodec }
+					: options.preferences,
 			sourceProjectId: sourceProject.detail.id
 		});
 	}
@@ -620,7 +623,10 @@ export default class Exporter {
 		await ExportQueue.enqueue(project, {
 			finalFilePath,
 			exportLabel,
-			preferences: options.preferences,
+			preferences:
+				options.preferences && project.projectEditorState.export.videoCodec
+					? { ...options.preferences, videoCodec: project.projectEditorState.export.videoCodec }
+					: options.preferences,
 			sourceProjectId: sourceProject.detail.id
 		});
 		return exportId;

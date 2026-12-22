@@ -349,6 +349,7 @@ export class ExportState extends SerializableBase {
 	videoEndTime: number = $state(0);
 	skipRanges: ExportSkipRange[] = $state([]);
 	fps: number = $state(30);
+	videoCodec = $state<'h264' | 'h265' | undefined>();
 	exportOnlyRecitation: boolean = $state(false);
 	recitationCutMarginMs: number = $state(DEFAULT_RECITATION_CUT_MARGIN_MS);
 	recitationMinimumSilenceMs: number = $state(DEFAULT_RECITATION_MINIMUM_SILENCE_MS);

@@ -124,17 +124,20 @@ export function insertText(
 	const occupied =
 		end - start < 100 || clips.some((c) => c.startTime <= start && c.endTime > start);
 	const { timeline } = project.content;
-	getProjectSession(project).history.track('add free subtitle', () => {
-		const lane = draft?.track ?? (occupied ? new CustomTextTrack() : track);
-		if (lane !== track) {
-			lane.freeSubtitle = track.freeSubtitle;
-			timeline.tracks.splice(draft?.index ?? timeline.tracks.indexOf(track), 0, lane);
+	getProjectSession(project).history.track(
+		track.freeSubtitle ? 'add free subtitle' : 'add custom clip',
+		() => {
+			const lane = draft?.track ?? (occupied ? new CustomTextTrack() : track);
+			if (lane !== track) {
+				lane.freeSubtitle = track.freeSubtitle;
+				timeline.tracks.splice(draft?.index ?? timeline.tracks.indexOf(track), 0, lane);
+			}
+			const clip = lane.addCustomClip(category, start, occupied ? start + 3000 : end);
+			if (lane.freeSubtitle) timeline.bindNewSubtitles([clip]);
+			selectTimelineClip(lane, clip.id);
+			inspector.open = true;
 		}
-		const clip = lane.addCustomClip(category, start, occupied ? start + 3000 : end);
-		if (lane.freeSubtitle) timeline.bindNewSubtitles([clip]);
-		selectTimelineClip(lane, clip.id);
-		inspector.open = true;
-	});
+	);
 	projectChanged(project, 'clips');
 }
 

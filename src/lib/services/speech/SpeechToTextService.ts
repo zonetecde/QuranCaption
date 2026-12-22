@@ -329,10 +329,11 @@ export async function transcribeProjectAudio(
 	options: SpeechToTextSettings,
 	signal: AbortSignal,
 	onProgress: (phase: 'transcribing' | 'waiting' | 'segmenting', progress: number) => void,
-	overwriteExisting = false
+	overwriteExisting = false,
+	headless = false
 ): Promise<{ count: number }> {
 	const copy = getSpeechToTextCopy();
-	const isCurrent = projectTask(project);
+	const isCurrent = projectTask(project, headless);
 	const audioTrack = project.content.timeline.tracks.find(
 		(track) => track.type === TrackType.Audio && track.clips.some((item) => item.id === clipId)
 	);

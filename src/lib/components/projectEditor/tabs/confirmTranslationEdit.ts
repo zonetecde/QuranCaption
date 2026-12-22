@@ -1,3 +1,4 @@
+import { recipients } from '$lib/services/batch/collective.svelte';
 import { translationLock } from '$lib/editor/translations/translationEdits';
 import toast from 'svelte-5-french-toast';
 import type { Edition } from '$lib/classes/translations/Edition';
@@ -27,7 +28,14 @@ export async function confirmTranslationEdit(
 	const messages = get(LL).translations;
 	const prompt =
 		action === 'reset' ? messages.translationResetConfirm : messages.translationRemoveConfirm;
-	if (!(await ModalManager.confirmModal(prompt({ author: edition.author })))) return;
+	const ids = action === 'remove' ? recipients(project) : [];
+	if (
+		!(await ModalManager.confirmModal(
+			prompt({ author: edition.author }) + (ids.length ? ' (' + ids.length + ')' : '')
+		))
+	)
+		return;
+	if (action === 'remove' && ids.join() !== recipients(project).join()) return;
 	const lock = translationLock(project, [edition.name]);
 	if (lock) {
 		toast.error(lock);

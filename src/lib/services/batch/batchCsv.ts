@@ -31,6 +31,8 @@ export interface BatchCsvError {
 
 export interface BatchCsvRow {
 	line: number;
+	catalog?: { recitationId: number; surahId: number };
+	preferredMode?: import('$lib/classes/project/Batch').BatchMediaMode;
 	projectName: string;
 	reciter: string;
 	source: string;
@@ -77,6 +79,7 @@ const SEGMENTATION_JSON_COLUMN = 'filepath_segmentation';
  */
 export function parseBatchCsv(content: string): BatchCsvParseResult {
 	const input = content.replace(/^\uFEFF/, '');
+	const delimiter = input.match(/^[^\S\r\n]*(?:\r?\n\s*)?[^;,\t\r\n]*([;,\t])/m)?.[1] ?? ';';
 	const records: { line: number; fields: string[] }[] = [];
 	const errors: BatchCsvError[] = [];
 	let fields: string[] = [];
@@ -105,7 +108,7 @@ export function parseBatchCsv(content: string): BatchCsvParseResult {
 		if (char === '"' && field.trim().length === 0) {
 			field = '';
 			inQuotes = true;
-		} else if (char === ';') {
+		} else if (char === delimiter) {
 			fields.push(field.trim());
 			field = '';
 		} else if (char === '\n' || char === '\r') {
@@ -129,16 +132,24 @@ export function parseBatchCsv(content: string): BatchCsvParseResult {
 
 	const nonEmptyRecords = records.filter((record) => record.fields.some((value) => value !== ''));
 	const header = nonEmptyRecords.shift();
-	const normalizedHeader = header ? [...header.fields] : [];
+	const normalizedHeader = header
+		? header.fields.map((field) =>
+				field
+					.trim()
+					.toLowerCase()
+					.replace(/^speaker$/, 'reciter')
+			)
+		: [];
+	const columns = ['project_name', 'reciter', 'source', SEGMENTATION_JSON_COLUMN].map((key) =>
+		normalizedHeader.indexOf(key)
+	);
 	while (normalizedHeader.length > 3 && normalizedHeader.at(-1) === '') normalizedHeader.pop();
-	const hasSegmentationJsonColumn = normalizedHeader[3] === SEGMENTATION_JSON_COLUMN;
+	const hasSegmentationJsonColumn = columns[3] !== -1;
 	if (
 		!header ||
 		(normalizedHeader.length !== 3 &&
 			(normalizedHeader.length !== 4 || !hasSegmentationJsonColumn)) ||
-		normalizedHeader[0] !== 'project_name' ||
-		normalizedHeader[1] !== 'reciter' ||
-		normalizedHeader[2] !== 'source'
+		columns.slice(0, 3).includes(-1)
 	) {
 		errors.push({ line: header?.line ?? 1, code: 'invalid-header' });
 		return { rows: [], errors };
@@ -159,10 +170,10 @@ export function parseBatchCsv(content: string): BatchCsvParseResult {
 		}
 		rows.push({
 			line: record.line,
-			projectName: values[0],
-			reciter: values[1],
-			source: values[2],
-			segmentationJsonPath: hasSegmentationJsonColumn ? (values[3] ?? '') : undefined
+			projectName: values[columns[0]] ?? '',
+			reciter: values[columns[1]] ?? '',
+			source: values[columns[2]] ?? '',
+			segmentationJsonPath: hasSegmentationJsonColumn ? (values[columns[3]] ?? '') : undefined
 		});
 	}
 
@@ -214,7 +225,7 @@ export async function validateBatchRows(
 
 		const isUrl = /^https?:\/\//i.test(row.source);
 		const batchSource: BatchSource = { kind: isUrl ? 'url' : 'file', value: row.source };
-		if (isUrl && !capabilities.youtubeDownload) {
+		if (isUrl && !row.catalog && !capabilities.youtubeDownload) {
 			rowErrors.push({ line: row.line, code: 'local-media-only' });
 		} else if (row.source && isUrl) {
 			try {

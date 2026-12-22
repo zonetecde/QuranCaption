@@ -11,6 +11,7 @@ const modalMocks = vi.hoisted(() => ({ confirm: vi.fn(async () => true) }));
 
 vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: batchMocks }));
 vi.mock('$lib/services/batch/BatchReviewNavigationService', () => ({
+	orderedReview: (batch: Batch) => batch.projects,
 	navigateBatchReview: navigationMocks.navigate,
 	deleteCurrentBatchReviewProject: navigationMocks.remove,
 	leaveBatchReview: navigationMocks.leave
@@ -93,13 +94,15 @@ describe('BatchReviewNavigation', () => {
 		const component = render(BatchReviewNavigation);
 		await vi.waitFor(() => expect(component.container.textContent).toContain('1 / 2'));
 		expect(component.container.textContent).toContain('058 — Al-Mujadilah');
-		const buttons = component.container.querySelectorAll<HTMLButtonElement>('button');
+		const buttons = component.container.querySelectorAll<HTMLButtonElement>(
+			'button:not([aria-pressed])'
+		);
 		expect(buttons).toHaveLength(4);
-		expect(buttons[0].disabled).toBe(true);
-		expect(buttons[1].disabled).toBe(false);
+		expect(buttons[0].disabled).toBe(false);
+		expect(buttons[1].disabled).toBe(true);
 		expect(buttons[2].disabled).toBe(false);
 		expect(buttons[3].disabled).toBe(false);
-		await buttons[2].click();
+		await buttons[3].click();
 		await vi.waitFor(() => expect(navigationMocks.remove).toHaveBeenCalledOnce());
 		expect(modalMocks.confirm).toHaveBeenCalledOnce();
 
@@ -116,7 +119,9 @@ describe('BatchReviewNavigation', () => {
 		const second = createItem(4, 2);
 		first.segmentation.status = 'manually_verified';
 		second.segmentation.status = 'manually_verified';
-		batchMocks.load.mockResolvedValue(new Batch('Batch', [first, second], 10));
+		const batch = new Batch('Batch', [first, second], 10);
+		batch.selectedProjectIds = [1];
+		batchMocks.load.mockResolvedValue(batch);
 		globalState.currentProject = {
 			detail: { id: 4, batchId: 10, name: 'Project 4' },
 			projectEditorState: { currentTab: ProjectEditorTabs.SubtitlesEditor }
@@ -128,8 +133,17 @@ describe('BatchReviewNavigation', () => {
 
 		const component = render(BatchReviewNavigation);
 		await vi.waitFor(() => expect(component.container.textContent).toContain('2 / 2'));
-		const buttons = component.container.querySelectorAll<HTMLButtonElement>('button');
-		expect(buttons[0].disabled).toBe(false);
-		expect(buttons[1].disabled).toBe(true);
+		const buttons = component.container.querySelectorAll<HTMLButtonElement>(
+			'button:not([aria-pressed])'
+		);
+		expect(buttons[1].disabled).toBe(false);
+		expect(buttons[2].disabled).toBe(true);
+		const scopes = component.container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
+		expect(scopes).toHaveLength(3);
+		expect(scopes[1].disabled).toBe(true);
+		scopes[2].click();
+		expect(globalState.shared.batchReview.writeScope).toBe('entireScope');
+		scopes[0].click();
+		expect(globalState.shared.batchReview.writeScope).toBe('onlyHere');
 	});
 });

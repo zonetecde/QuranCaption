@@ -95,6 +95,7 @@ function createProject(id: number, batchId: number): Project {
 		detail: { id, batchId, name: `Project ${id}` },
 		content: {
 			videoStyle: {},
+			timeline: { getRecitationTrack: () => ({ clips: [] }) },
 			projectTranslation: { addedTranslationEditions: [] }
 		},
 		projectEditorState: { currentTab: ProjectEditorTabs.VideoEditor },
@@ -312,7 +313,7 @@ describe('Batch review navigation', () => {
 		expect(reviewMocks.reconcile).toHaveBeenCalledWith(batch, first, current);
 		expect(batchMocks.save).toHaveBeenCalledWith(batch);
 		expect(globalState.currentProject).toBe(next);
-		expect(next.projectEditorState.currentTab).toBe(ProjectEditorTabs.Style);
+		expect(next.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
 		expect(globalState.shared.batchReview.currentProjectId).toBe(4);
 	});
 

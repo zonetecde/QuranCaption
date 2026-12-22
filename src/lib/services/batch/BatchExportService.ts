@@ -36,6 +36,8 @@ export type BatchExportEligibilityReason =
 
 export interface BatchExportEligibility {
 	item: BatchProjectItem;
+	outputPath?: string;
+	summary?: { stamp: number; hasSubtitles: boolean; batchId: number | null };
 	project: Project | null;
 	reason: BatchExportEligibilityReason | null;
 }
@@ -109,10 +111,12 @@ export function sanitizeBatchExportFileName(name: string): string {
 /**
  * Inspecte tous les projets dans l'ordre du Batch avant confirmation.
  * @param {BatchProjectItem[]} items Projets à inspecter.
+ * @param {boolean} lightweight Ne retenir que les métadonnées nécessaires au bilan.
  * @returns {Promise<BatchExportEligibility[]>} Projets chargés et raisons d'incompatibilité.
  */
 export async function inspectBatchExportEligibility(
-	items: BatchProjectItem[]
+	items: BatchProjectItem[],
+	lightweight = false
 ): Promise<BatchExportEligibility[]> {
 	const results: BatchExportEligibility[] = [];
 	for (const item of [...items].sort((left, right) => left.order - right.order)) {
@@ -120,7 +124,7 @@ export async function inspectBatchExportEligibility(
 			const project = await ProjectService.load(item.projectId);
 			const { tracks } = project.content.timeline;
 			const audioTracks = tracks.filter((t) => t.type === TrackType.Audio);
-			const subtitleTrack = project.content.timeline.getRecitationTrack();
+			const subtitleTrack = project.content.timeline.getSubtitleTrack();
 			const audioDuration = Math.max(0, ...audioTracks.map((t) => t.getDuration().ms));
 			const settings = project.projectEditorState.export;
 			const activeExport = globalState.exportations.some(
@@ -138,24 +142,42 @@ export async function inspectBatchExportEligibility(
 			else if (!audioTracks.some((t) => t.clips.length)) reason = 'AUDIO_TRACK_EMPTY';
 			else if (!Number.isFinite(audioDuration) || audioDuration <= 0) reason = 'INVALID_DURATION';
 			else if (
-				!subtitleTrack.clips.some(
-					(clip) => clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'
-				)
-			)
-				reason = 'SUBTITLES_MISSING';
-			else if (
 				!(await Promise.all(usedAssets.map((asset) => exists(asset.filePath)))).every(Boolean)
 			)
 				reason = 'ASSET_MISSING';
 			else if (!Number.isFinite(settings.fps) || settings.fps <= 0)
 				reason = 'EXPORT_SETTINGS_INVALID';
+			else if (
+				!subtitleTrack.clips.some(
+					(clip) =>
+						project.kind === 'speech' ||
+						clip.type === 'Subtitle' ||
+						clip.type === 'Pre-defined Subtitle'
+				)
+			)
+				reason = 'SUBTITLES_MISSING';
 			else
 				[settings.videoStartTime, settings.videoEndTime] = resolveProjectVideoExportRange(
 					settings.videoStartTime,
 					settings.videoEndTime,
 					project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
 				);
-			results.push({ item, project, reason });
+			results.push(
+				lightweight
+					? {
+							item,
+							reason,
+							project: null,
+							summary: {
+								stamp: project.detail.updatedAt.getTime(),
+								batchId: project.detail.batchId,
+								hasSubtitles: subtitleTrack.clips.some(
+									(c) => project.kind === 'speech' || c instanceof SubtitleClip
+								)
+							}
+						}
+					: { item, project, reason }
+			);
 		} catch {
 			results.push({ item, project: null, reason: 'PROJECT_MISSING' });
 		}
@@ -163,8 +185,24 @@ export async function inspectBatchExportEligibility(
 	return results;
 }
 
+/** @param {BatchExportEligibility} result Résumé approuvé.
+ * @param {boolean} video Vérifier à nouveau les contraintes vidéo.
+ * @returns {Promise<Project>} Document libérable après la sortie courante. */
+async function resolveExport(result: BatchExportEligibility, video = false): Promise<Project> {
+	if (result.project) return result.project;
+	const [entry] = await inspectBatchExportEligibility([result.item]);
+	const p = entry.project;
+	if (
+		!p ||
+		p.detail.batchId !== result.summary?.batchId ||
+		p.detail.updatedAt.getTime() !== result.summary.stamp ||
+		(video && entry.reason !== result.reason)
+	)
+		throw Error('EXPORT_SOURCE_CHANGED');
+	return p;
+}
+
 export class BatchExportService {
-	private readonly saveProject: NonNullable<BatchExportServiceOptions['saveProject']>;
 	private readonly saveBatch: NonNullable<BatchExportServiceOptions['saveBatch']>;
 	private readonly queueProject: NonNullable<BatchExportServiceOptions['queueProject']>;
 	private readonly waitForExport: NonNullable<BatchExportServiceOptions['waitForExport']>;
@@ -178,7 +216,6 @@ export class BatchExportService {
 	 * @param {BatchExportServiceOptions} options Dépendances injectables et callback de progression.
 	 */
 	constructor(options: BatchExportServiceOptions = {}) {
-		this.saveProject = options.saveProject ?? ProjectService.save.bind(ProjectService);
 		this.saveBatch = options.saveBatch ?? BatchService.save.bind(BatchService);
 		this.queueProject = options.queueProject ?? Exporter.queueProjectVideo.bind(Exporter);
 		this.waitForExport = options.waitForExport ?? this.waitForRuntimeExport.bind(this);
@@ -230,22 +267,22 @@ export class BatchExportService {
 		exportOnlyRecitation: boolean = false
 	): Promise<BatchExportProgress> {
 		const projects = inspection
-			.filter((result) => result.project !== null)
+			.filter((result) => result.project || result.summary)
 			.sort((left, right) => left.item.order - right.item.order);
 		const reservedPaths = new Set<string>();
 		let completed = 0;
 		let failed = inspection.length - projects.length;
 		for (const [index, result] of projects.entries()) {
-			const project = result.project!;
 			this.notify(
 				result.item,
-				project.detail.name,
+				result.item.projectName,
 				completed,
 				failed,
 				projects.length - index - 1,
 				inspection.length
 			);
 			try {
+				const project = await resolveExport(result);
 				const surahCount = new Set(
 					project.content.timeline
 						.getRecitationTrack()
@@ -303,22 +340,22 @@ export class BatchExportService {
 		outputFolder: string
 	): Promise<BatchExportProgress> {
 		const projects = inspection
-			.filter((result) => result.project !== null)
+			.filter((result) => result.project || result.summary)
 			.sort((left, right) => left.item.order - right.item.order);
 		const reservedPaths = new Set<string>();
 		let completed = 0;
 		let failed = inspection.length - projects.length;
 		for (const [index, result] of projects.entries()) {
-			const project = result.project!;
 			this.notify(
 				result.item,
-				project.detail.name,
+				result.item.projectName,
 				completed,
 				failed,
 				projects.length - index - 1,
 				inspection.length
 			);
 			try {
+				const project = await resolveExport(result);
 				const subtitles = generateSubtitlesJson(project);
 				if (subtitles.segmentCount === 0) throw new Error('SUBTITLES_MISSING');
 				const outputPath = await this.reserveOutputPath(
@@ -370,8 +407,8 @@ export class BatchExportService {
 		const eligible = inspection
 			.filter(
 				(result) =>
-					result.project &&
-					(result.reason === null || (includeNotReady && result.reason !== 'EXPORT_ACTIVE'))
+					(result.project || result.summary) &&
+					(result.reason === null || (includeNotReady && result.reason === 'SUBTITLES_MISSING'))
 			)
 			.sort((left, right) => left.item.order - right.item.order);
 		const eligibleIds = new Set(eligible.map((result) => result.item.projectId));
@@ -392,12 +429,12 @@ export class BatchExportService {
 		let failed = 0;
 		for (const [index, result] of eligible.entries()) {
 			const item = result.item;
-			const project = result.project!;
+
 			item.export.status = 'processing';
 			item.export.progress = 0;
 			this.notify(
 				item,
-				project.detail.name,
+				result.item.projectName,
 				completed,
 				failed,
 				eligible.length - index - 1,
@@ -405,7 +442,7 @@ export class BatchExportService {
 			);
 			await this.persist(batch);
 			try {
-				await this.saveProject(project);
+				const project = await resolveExport(result, true);
 				const extension = videoFileExtension(project.projectEditorState.export);
 				const subtitleClips =
 					project.detail.kind === 'speech'
@@ -413,18 +450,20 @@ export class BatchExportService {
 						: project.content.timeline
 								.getRecitationTrack()
 								.clips.filter((clip): clip is SubtitleClip => clip.type === 'Subtitle');
-				const outputPath = await this.reserveOutputPath(
-					outputFolder,
-					sanitizeBatchExportFileName(
-						project.detail.generateExportFileName(
-							project.projectEditorState.export,
-							subtitleClips,
-							options.fileNameFormats[project.detail.kind]
-						)
-					),
-					extension,
-					reservedPaths
-				);
+				const outputPath =
+					result.outputPath ??
+					(await this.reserveOutputPath(
+						outputFolder,
+						sanitizeBatchExportFileName(
+							project.detail.generateExportFileName(
+								project.projectEditorState.export,
+								subtitleClips,
+								options.fileNameFormats[project.detail.kind]
+							)
+						),
+						extension,
+						reservedPaths
+					));
 				item.export.outputPath = outputPath;
 				const exportProject = exportOnlyRecitation ? project.clone() : project;
 				if (exportOnlyRecitation) {
@@ -435,21 +474,22 @@ export class BatchExportService {
 						DEFAULT_RECITATION_MINIMUM_SILENCE_MS;
 				}
 				const exportId = await this.queueProject(exportProject, outputPath, options);
-				item.export.outputPath =
-					globalState.exportations.find((job) => job.exportId === exportId)?.finalFilePath ??
-					outputPath;
 				await this.waitForExport(exportId, (progress) => {
 					item.export.progress = progress;
-					void this.persist(batch);
+
 					this.notify(
 						item,
-						project.detail.name,
+						result.item.projectName,
 						completed,
 						failed,
 						eligible.length - index - 1,
 						eligible.length
 					);
 				});
+				// Android fournit l’URI publiée uniquement à la fin de l’export.
+				item.export.outputPath =
+					globalState.exportations.find((job) => job.exportId === exportId)?.finalFilePath ??
+					outputPath;
 				item.export.status = 'completed';
 				item.export.progress = 100;
 				item.export.exportedAt = new Date();
@@ -473,7 +513,7 @@ export class BatchExportService {
 	 * @param {Set<string>} reservedPaths Chemins réservés par l'exécution courante.
 	 * @returns {Promise<string>} Chemin final unique.
 	 */
-	private async reserveOutputPath(
+	async reserveOutputPath(
 		folder: string,
 		baseName: string,
 		extension: string,
@@ -483,8 +523,8 @@ export class BatchExportService {
 		while (true) {
 			const fileName = `${baseName}${suffix === 0 ? '' : `-${suffix}`}.${extension}`;
 			const outputPath = await ExportService.constrainFilePathLength(await join(folder, fileName));
-			if (!reservedPaths.has(outputPath) && !(await this.pathExists(outputPath))) {
-				reservedPaths.add(outputPath);
+			if (!reservedPaths.has(outputPath.toLowerCase()) && !(await this.pathExists(outputPath))) {
+				reservedPaths.add(outputPath.toLowerCase());
 				return outputPath;
 			}
 			suffix++;

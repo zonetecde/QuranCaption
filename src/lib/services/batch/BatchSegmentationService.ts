@@ -148,7 +148,7 @@ export async function inspectBatchSegmentationEligibility(
 			) {
 				reason = 'ALREADY_VALIDATED';
 			} else if (hasExistingSubtitles) reason = 'EXISTING_SUBTITLES';
-			results.push({ item, project, reason, hasExistingSubtitles });
+			results.push({ item, project: null, reason, hasExistingSubtitles });
 		} catch {
 			results.push({ item, project: null, reason: 'PROJECT_MISSING', hasExistingSubtitles: false });
 		}
@@ -162,6 +162,7 @@ export async function inspectBatchSegmentationEligibility(
  * @returns {Promise<boolean>} `true` lorsqu'un manifeste a été mis à jour.
  */
 export async function reconcileBatchSegmentations(batch: Batch): Promise<boolean> {
+	if (batch.kind === 'speech') return false;
 	let changed = false;
 	for (const item of batch.projects.filter(
 		(project) =>

@@ -7,7 +7,7 @@ import { exportImageClips } from '$lib/services/styles/imageClips';
 import type { ProjectContent } from '../project/ProjectContent.svelte.js';
 import { exportCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService.js';
 import { presetGroups, type VideoStyleFileData } from './types.js';
-import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
+import { getOverlayLayerOrder, layerFlags } from '$lib/services/styles/OverlayLayerService';
 
 /** @param {ProjectKind} kind Nature du document. @returns {VideoStyleFileData['product']} Catalogue exclusif. */
 export function presetProduct(kind: ProjectKind) {
@@ -61,6 +61,14 @@ export class VideoStylePresetSerializer {
 			duration,
 			groups: [...presetGroups],
 			resources: [],
+			textVisibility: projectContent
+				? Object.fromEntries(
+						[
+							'arabic',
+							...projectContent.projectTranslation.addedTranslationEditions.map((e) => e.name)
+						].map((id) => [id, !layerFlags(projectContent, id).hidden])
+					)
+				: undefined,
 			translations:
 				projectContent?.projectTranslation.addedTranslationEditions.map(editionInfo) ??
 				videoStyle.styles.flatMap(({ target }) =>

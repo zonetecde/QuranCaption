@@ -28,7 +28,7 @@ const clipAdapters = new Map([
  * @returns {Record<string, unknown>} Préférences à restaurer.
  */
 export function preferences(state: ProjectEditorState): Record<string, unknown> {
-	return SerializableBase.data(
+	const result = SerializableBase.data(
 		state,
 		new Set([
 			'showDropScreen',
@@ -45,8 +45,17 @@ export function preferences(state: ProjectEditorState): Record<string, unknown> 
 			'isFullscreen',
 			'showAlignmentGridWhileDragging'
 		])
-	);
+	) as Record<string, unknown>;
+	const original = reviewPreferences.get(state);
+	if (original)
+		for (const [key, values] of Object.entries(original))
+			Object.assign(result[key] as object, values);
+	return result;
 }
+export const reviewPreferences = new WeakMap<
+	ProjectEditorState,
+	Record<string, Record<string, unknown>>
+>();
 
 /**
  * Produit le contrat d'échange et de stockage, sans noms de constructeurs.

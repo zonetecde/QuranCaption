@@ -5,7 +5,9 @@ import exportMessages from './batch/export';
 import translations from './batch/translations';
 import styles from './batch/styles';
 
+import workspace from './batch/workspace';
 export default {
+	...workspace,
 	...importMedia,
 	...queue,
 	...segmentation,

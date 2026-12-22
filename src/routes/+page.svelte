@@ -172,7 +172,7 @@
 		{:else if globalState.currentPage === 'batch-import'}
 			<BatchImportPage />
 		{:else if globalState.currentPage === 'batch-workspace'}
-			<BatchWorkspace />
+			<div class="relative isolate h-full"><BatchWorkspace /></div>
 		{:else}
 			<Home />
 		{/if}
@@ -180,6 +180,11 @@
 		{#if homepageMessage && homepageMessageVisible}
 			<HomepageMessageBanner message={homepageMessage} ondismiss={dismissHomepageMessage} />
 		{/if}
-		<DonationProgressBar suppressed={!homepageMessageLoaded || homepageMessageVisible} />
+		<DonationProgressBar
+			suppressed={!homepageMessageLoaded ||
+				homepageMessageVisible ||
+				globalState.currentPage === 'batch-import' ||
+				globalState.currentPage === 'batch-workspace'}
+		/>
 	</main>
 </div>

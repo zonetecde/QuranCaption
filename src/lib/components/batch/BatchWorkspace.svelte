@@ -1,20 +1,23 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
+	import ExportFolderPicker from '../projectEditor/tabs/export/ExportFolderPicker.svelte';
+	import ExportService from '$lib/services/export/ExportService';
 	import LocalEngineStatus from '$lib/components/LocalEngineStatus.svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
-	import { materializeSelectedFile } from '$lib/platform/files';
+	import { materializeSelectedFile, withSelectedFile } from '$lib/platform/files';
 	import { AssetType } from '$lib/classes/enums';
 	import {
 		isBatchProjectSegmentationVerified,
 		type Batch,
 		type BatchMediaMode,
-		type BatchProjectItem
+		type BatchProjectItem,
+		type BatchVariant
 	} from '$lib/classes/project/Batch';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		BatchMediaService,
-		isBatchMediaModeCompatible,
 		type BatchMediaActivity,
 		type BatchMediaQueueProgress
 	} from '$lib/services/batch/BatchMediaService';
@@ -41,12 +44,11 @@
 	} from '$lib/services/batch/BatchReviewNavigationService';
 	import {
 		BatchTranslationService,
-		synchronizeBatchTranslationEditorVisibility,
 		type BatchTranslationQueueProgress
 	} from '$lib/services/batch/BatchTranslationService';
-	import { getProjectSubtitleClips } from '$lib/services/translations/TranslationFetchService';
+
 	import { get } from 'svelte/store';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 	import {
@@ -63,10 +65,16 @@
 	} from '$lib/services/batch/BatchExportService';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import ModalManager from '$lib/components/modals/ModalManager';
+	import Icon from '../shared/Icon.svelte';
 	import BatchProgressCard from './BatchProgressCard.svelte';
 	import BatchProjectTable from './BatchProjectTable.svelte';
 	import { openProject as openEditorProject } from '$lib/editor/session/openProject';
-	import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
+	import {
+		BatchWorkspaceWorkflow,
+		flagged,
+		targets,
+		type Scope
+	} from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 	import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 	import { batchMessage, getBatchSegmentationError } from './batchProjectPresentation';
 	import {
@@ -95,26 +103,18 @@
 		progress: 0,
 		total: 0
 	});
-	let showAddTranslationsModal = $state(false);
+
 	let showFetchTranslationsModal = $state(false);
 	let showReviewEditionModal = $state(false);
-	let translationModalLoading = $state(false);
-	let translationSearch = $state('');
-	let selectedTranslationEditionNames = $state<Set<string>>(new Set());
+
+	const view = batchView(globalState.currentBatchId);
+	let selectedTranslationEditionNames = $derived(view.editions);
 	let skipExistingTranslations = $state(true);
 	let activeTranslationEditionName = $state<string | null>(
 		globalState.shared.batchTranslationEditionName
 	);
-	let translationInspection = $state<
-		Array<{
-			item: BatchProjectItem;
-			eligible: boolean;
-			reason: string | null;
-			existingEditions: string[];
-		}>
-	>([]);
 	let revision = $state(0);
-	let translationRowVersions = $state<Record<number, number>>({});
+
 	let activities = $state<Map<number, BatchMediaActivity>>(new Map());
 	let queueProgress = $state<BatchMediaQueueProgress>({
 		active: 0,
@@ -130,7 +130,8 @@
 	let segmentationRuntimeError = $state<string | null>(null);
 	let segmentationInspection = $state<BatchSegmentationEligibility[]>([]);
 	let replaceExistingSubtitles = $state(false);
-	let segmentationConfiguration = $state<BatchSegmentationRunConfiguration | null>(null);
+	let alignExisting = $state(false);
+	let segmentationMode = $state<BatchSegmentationRunConfiguration['mode']>('api');
 	let segmentationActivities = $state<Map<number, BatchSegmentationActivity>>(new Map());
 	let segmentationLive = $state<Map<number, BatchSegmentationLiveStatus>>(new Map());
 	let segmentationProgress = $state<BatchSegmentationQueueProgress>({
@@ -157,11 +158,16 @@
 		if (timing) parts.push(batchMessage('segmentationPipelineTiming', { count: timing }));
 		if (waitingTiming)
 			parts.push(batchMessage('segmentationPipelineWaitingTiming', { count: waitingTiming }));
-		return parts.join(' ');
+		return parts.join(' ');
 	});
 	let showStyleModal = $state(false);
 	let showBackgroundModal = $state(false);
-	let selectedStylePresetId = $state<number | null>(null);
+	import { applyAppearance, type Matching } from '$lib/services/batch/batchAppearance';
+	let selectedStylePreset = $state<SavedVideoStylePreset | null>(null);
+	let matching = $state<Matching>({ mode: 'matchAuto', choices: {} });
+	let presetBusy = $state(false),
+		reference = $state<number>(),
+		rendering = $state(false);
 	let styleOverwriteConfirmed = $state(false);
 	let styleQueueActive = $derived(workflow.isActive('style'));
 	let styleProgress = $state<BatchStyleProgress>({
@@ -173,7 +179,8 @@
 	});
 	let showExportModal = $state(false);
 	let exportModalLoading = $state(false);
-	let exportInspection = $state<BatchExportEligibility[]>([]);
+	// Les écritures du service doivent atteindre les lignes du manifeste sans proxy intermédiaire.
+	let exportInspection = $state.raw<BatchExportEligibility[]>([]);
 	let exportOutputFolder = $state('');
 	let exportNonReadyProjects = $state(false);
 	let exportOnlyRecitation = $state(false);
@@ -194,8 +201,321 @@
 		void revision;
 		return batch ? [...batch.projects] : [];
 	});
-	let selectedProjects = $derived(workflow.getSelectedProjects(projects));
+
+	import { editRow } from '$lib/services/batch/editRow';
+	import { Status } from '$lib/classes/project/Status';
+	import { getStatusLabel } from '$lib/i18n/statusMapper';
+	import { androidBackButton } from '$lib/platform/android/back';
+	import ResizableDivider from '../projectEditor/ResizableDivider.svelte';
+	import BatchImportPage from './BatchImportPage.svelte';
+	import BatchVariants from './BatchVariants.svelte';
+	import BatchPreset from './BatchPreset.svelte';
+
+	import { presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
+	import { batchView } from './batchView.svelte';
+
+	const m = batchMessage;
+	let variantDraft = $state<BatchVariant[]>();
+	let variantEditor = $state<BatchVariants>();
+	let scope = $state<Scope>(view.scope),
+		adding = $state(false),
+		variants = $state(false),
+		drawer = $state(''),
+		left = $state(252),
+		right = $state(312),
+		catalog = $state('');
+	let action = $derived(view.action);
+	$effect(() => {
+		view.scope = scope;
+	});
+	let speech = $derived(batch?.kind === 'speech');
+	let filtered = $derived.by(() => {
+		const rows = projects.filter(
+			(p) =>
+				(!view.alerts || flagged(p)) &&
+				(p.projectName + ' ' + p.reciter + ' ' + p.source.value)
+					.toLowerCase()
+					.includes(view.query.toLowerCase())
+		);
+		return view.sort ? rows.sort((a, b) => a.projectName.localeCompare(b.projectName)) : rows;
+	});
+	let selectedProjects = $derived(targets(projects, filtered, selectedIds, scope));
+	let hiddenCount = $derived(
+		selectedIds.size - filtered.filter((p) => selectedIds.has(p.projectId)).length
+	);
+	let firstSeg = $derived(selectedProjects.find((p) => p.segmentation.status === 'needs_review'));
+	let queryRows = $derived(selectedProjects.filter(flagged));
+	let groups = $derived([
+		[
+			'projectsTab',
+			'newRows',
+			'renameRows',
+			speech ? 'personSpeech' : 'reciter',
+			'resolutionRows',
+			'statusRows',
+			'duplicateRow',
+			'detachRows',
+			'deleteSelectedProjects'
+		],
+		['media', 'importMedia', 'setBackground'],
+		[
+			'subtitlesGroup',
+			...(speech
+				? ['transcribe', 'detectRefs']
+				: ['aiSegmentation', 'timingRows', 'importSeg', 'aiSplitLongSubtitles']),
+			'reviewEditor'
+		],
+		[
+			'translations',
+			...(!speech ? ['addEdition', 'fetchTranslationsFromProjects', 'aiTrimTranslations'] : []),
+			'emptyEdition',
+			'importEdition',
+			'moveEdition',
+			'removeEdition',
+			'reviewTranslationProjects',
+			'syncEditor',
+			'syncFilters',
+			'visibility'
+		],
+		['appearance', 'presetAction', 'copyAction'],
+		['exportGroup', 'exportBatch', 'variantsTab', 'dataRows', 'imageRows']
+	]);
+	import { parseEdition } from '$lib/services/translations/editionImport';
+
+	import { readTextFile } from '@tauri-apps/plugin-fs';
+	let language = $state('');
+	let results = $state<string[]>([]),
+		status = $state(0),
+		visible = $state(true),
+		referenceId = $state<number>();
+	let ready = $derived.by(() => {
+		switch (action) {
+			case 'addEdition':
+				return selectedProjects.filter(
+					(p) =>
+						isBatchProjectSegmentationVerified(p) &&
+						[...selectedTranslationEditionNames].some(
+							(name) =>
+								!skipExistingTranslations ||
+								!p.translations[name] ||
+								['failed', 'not_added'].includes(p.translations[name].status)
+						)
+				);
+			case 'importMedia':
+				return eligibleSelected;
+			case 'aiSegmentation':
+				return segmentationSelected;
+			case 'timingRows':
+				return segmentationSelected.filter((p) => p.catalog && !p.segmentation.segmentsApplied);
+			case 'transcribe':
+			case 'importSeg':
+				return segmentationSelected.filter((p) => !p.segmentation.segmentsApplied);
+			case 'detectRefs':
+			case 'emptyEdition':
+			case 'importEdition':
+				return selectedProjects.filter(
+					(p) => p.segmentation.segmentsApplied > 0 || isBatchProjectSegmentationVerified(p)
+				);
+			case 'reviewEditor':
+				return queryRows;
+			case 'reviewTranslationProjects':
+				return selectedProjects.filter((p) =>
+					Object.values(p.translations).some((e) => e.status === 'needs_review')
+				);
+			case 'moveEdition':
+			case 'removeEdition':
+			case 'visibility':
+			case 'syncEditor':
+			case 'fetchTranslationsFromProjects':
+			case 'aiTrimTranslations':
+				return fetchEligibleProjects;
+			case 'syncFilters':
+				return selectedProjects.filter((p) => p.projectId !== referenceId);
+			default:
+				return selectedProjects;
+		}
+	});
+	let ignored = $derived.by(() => {
+		const ids = new Set(ready.map((p) => p.projectId));
+		return selectedProjects.filter((p) => !ids.has(p.projectId));
+	});
+	/** @param {BatchProjectItem} item Ligne. @param {number} i Position. @returns {string} Valeur finale. */
+	function rowName(item: BatchProjectItem, i: number): string {
+		return view.value.replaceAll('{n}', String(i + 1)).replaceAll('{name}', item.projectName);
+	}
+	/** @param {string} key Action à configurer. @returns {void} */
+	function chooseAction(key: string): void {
+		if (incompatibleQueueActive) return;
+		if (key === 'newRows') {
+			drawer = '';
+			adding = true;
+			return;
+		}
+		if (key === 'variantsTab') {
+			drawer = '';
+			variants = true;
+			return;
+		}
+		view.action = key;
+		drawer = 'settings';
+		results = [];
+		view.value =
+			key === 'resolutionRows' ? '1920x1080' : key === 'renameRows' ? '{n} - {name}' : '';
+	}
+	/** @returns {void} Ferme le dernier panneau. */
+	function back(): void {
+		if (incompatibleQueueActive) return;
+		if (adding) adding = false;
+		else if (showMediaModal) showMediaModal = false;
+		else if (showStyleModal) showStyleModal = false;
+		else if (showExportModal) showExportModal = false;
+		else if (showBackgroundModal) showBackgroundModal = false;
+		else if (showSegmentationModal) showSegmentationModal = false;
+		else if (showFetchTranslationsModal) showFetchTranslationsModal = false;
+		else if (showReviewEditionModal) showReviewEditionModal = false;
+		else if (drawer) drawer = drawer === 'settings' ? 'catalog' : '';
+		else if (variants) variants = false;
+		else if (!incompatibleQueueActive) backToHome();
+	}
+	/** @param {BatchProjectItem} item Ligne à remonter. @returns {Promise<void>} Ordre enregistré, indépendant du tri visuel. */
+	async function moveUp(item: BatchProjectItem): Promise<void> {
+		if (!batch || view.sort || incompatibleQueueActive) return;
+		const i = batch.projects.indexOf(item);
+		if (i < 1 || !workflow.begin('delete')) return;
+		const prev = batch.projects[i - 1];
+		try {
+			const a = await ProjectService.load(item.projectId),
+				b = await ProjectService.load(prev.projectId);
+			if (a.detail.batchId !== batch.id || b.detail.batchId !== batch.id)
+				throw Error('INVALID_BATCH_MEMBER');
+			a.detail.batchOrder = prev.order;
+			b.detail.batchOrder = item.order;
+			await ProjectService.save(a);
+			try {
+				await ProjectService.save(b);
+			} catch (e) {
+				a.detail.batchOrder = item.order;
+				await ProjectService.save(a);
+				throw e;
+			}
+			[prev.order, item.order] = [item.order, prev.order];
+			batch.projects.splice(i - 1, 2, item, prev);
+			revision++;
+			await BatchService.save(batch);
+		} catch (e) {
+			queueError = String(e);
+		} finally {
+			workflow.finish('delete');
+		}
+	}
+	/** @param {BatchProjectItem} item Ligne incomplète. @returns {Promise<void>} Source choisie. */
+	async function relink(item: BatchProjectItem): Promise<void> {
+		const file = await open();
+		if (!batch || typeof file !== 'string' || item.media.status === 'completed') return;
+		item.catalog = undefined;
+		item.source = { kind: 'file', value: await materializeSelectedFile(file, item.projectId) };
+		item.media.status = 'pending';
+		item.media.error = null;
+		await BatchService.save(batch);
+		refreshProjectRow(item);
+	}
+	/** @returns {Promise<void>} Exécute la commande sur une liste figée. */
+	async function launch(): Promise<void> {
+		if (!batch || !ready.length || incompatibleQueueActive) return;
+		results = [];
+		const items = [...ready],
+			key = action;
+		drawer = '';
+		await flushSelection();
+		switch (key) {
+			case 'importMedia':
+				return openMediaModal();
+			case 'setBackground':
+				return openBackgroundModal();
+			case 'aiSegmentation':
+				return openSegmentationModal();
+			case 'aiSplitLongSubtitles':
+				return startBatchAiSubtitleSplit();
+			case 'aiTrimTranslations':
+				return startBatchAiTranslationTrim();
+			case 'fetchTranslationsFromProjects':
+				return openFetchTranslationsModal();
+			case 'reviewEditor':
+			case 'reviewTranslationProjects':
+				showReviewEditionModal = true;
+				return;
+			case 'addEdition':
+				if (
+					!skipExistingTranslations &&
+					!(await ModalManager.confirmModal(m('translationReplaceWarning')))
+				)
+					return;
+				return startAddingTranslations();
+			case 'presetAction':
+			case 'copyAction':
+				return openStyleModal();
+			case 'exportBatch':
+				return openExportModal();
+			case 'deleteSelectedProjects':
+				return deleteSelectedProjects();
+		}
+		if (!workflow.begin('delete')) return;
+		drawer = 'settings';
+		try {
+			if (
+				['removeEdition', 'transcribe', 'detectRefs', 'duplicateRow'].includes(key) &&
+				!(await ModalManager.confirmModal(
+					m(key) + ' (' + items.length + ')\n' + items.map((p) => p.projectName).join('\n')
+				))
+			)
+				return;
+			let json: string | undefined;
+			if (key === 'importEdition' || key === 'importSeg') {
+				const file = await open({ filters: [{ name: 'JSON', extensions: ['json'] }] });
+				if (typeof file !== 'string') return;
+				json = await withSelectedFile(file, readTextFile);
+			}
+			const options = {
+				personalId: 'private-' + crypto.randomUUID(),
+				language,
+				json,
+				texts: key === 'importEdition' ? parseEdition(json!) : undefined,
+				edition: activeTranslationEditionName ?? '',
+				visible,
+				status,
+				settings: globalState.settings!,
+				reference:
+					key === 'syncFilters' && referenceId ? await ProjectService.load(referenceId) : undefined
+			};
+			results = [];
+			for (const [index, item] of items.entries()) {
+				try {
+					await editRow(batch, item, key, { ...options, value: rowName(item, index) });
+					if (key === 'detachRows')
+						workflow.replaceSelection([...selectedIds].filter((id) => id !== item.projectId));
+					results.push('✓ ' + item.projectName);
+				} catch (e) {
+					results.push(item.projectName + ' · ' + String(e));
+				}
+				refreshProjectRow(item);
+			}
+			await BatchService.save(batch);
+		} catch (e) {
+			queueError = String(e);
+		} finally {
+			workflow.finish('delete');
+		}
+	}
+
 	let savedSegmentationSettings = $derived(globalState.settings?.autoSegmentationSettings ?? null);
+	let segmentationConfiguration = $derived(
+		savedSegmentationSettings
+			? buildBatchSegmentationRunConfiguration({
+					...savedSegmentationSettings,
+					mode: segmentationMode
+				})
+			: null
+	);
 	let eligibleSelected = $derived(
 		selectedProjects.filter((project) => project.media.status !== 'completed')
 	);
@@ -213,8 +533,8 @@
 	let segmentationModalEligible = $derived(
 		segmentationInspection.filter(
 			(result) =>
-				result.reason === null ||
-				(replaceExistingSubtitles &&
+				(!alignExisting && result.reason === null) ||
+				((replaceExistingSubtitles || (alignExisting && result.hasExistingSubtitles)) &&
 					(result.reason === 'EXISTING_SUBTITLES' || result.reason === 'ALREADY_VALIDATED'))
 		)
 	);
@@ -228,31 +548,17 @@
 	let segmentationModalIgnored = $derived(
 		segmentationInspection.filter((result) => !segmentationModalEligible.includes(result))
 	);
-	let reviewProjects = $derived(
-		projects.filter((project) => project.segmentation.status === 'needs_review')
-	);
-	let readyForTranslations = $derived(projects.filter(isBatchProjectSegmentationVerified).length);
-	let allSegmentationsVerified = $derived(
-		projects.length > 0 && projects.every(isBatchProjectSegmentationVerified)
-	);
 	let translationEditionNames = $derived(
 		Array.from(new Set(projects.flatMap((project) => Object.keys(project.translations))))
 	);
 	let activeTranslationStates = $derived(
-		activeTranslationEditionName
-			? projects.map((project) => project.translations[activeTranslationEditionName!])
-			: []
-	);
-	let allActiveTranslationsVerified = $derived(
-		activeTranslationStates.length === projects.length &&
-			activeTranslationStates.length > 0 &&
-			activeTranslationStates.every(
-				(state) => state?.status === 'auto_verified' || state?.status === 'manually_verified'
-			)
+		projects.map((p) => p.translations[activeTranslationEditionName ?? ''])
 	);
 	let translationEditionsNeedingReview = $derived(
 		translationEditionNames.filter((editionName) =>
-			projects.some((project) => project.translations[editionName]?.status === 'needs_review')
+			selectedProjects.some(
+				(project) => project.translations[editionName]?.status === 'needs_review'
+			)
 		)
 	);
 	let allAvailableEditions = $derived.by(() => {
@@ -265,19 +571,9 @@
 	});
 	let filteredAvailableEditions = $derived(
 		allAvailableEditions.filter((edition) =>
-			`${edition.author} ${edition.language}`
-				.toLowerCase()
-				.includes(translationSearch.toLowerCase())
+			`${edition.author} ${edition.language}`.toLowerCase().includes(view.search.toLowerCase())
 		)
 	);
-	let addEligibleProjects = $derived.by(() => {
-		const eligibleIds = new Set(
-			translationInspection
-				.filter((result) => result.eligible)
-				.map((result) => result.item.projectId)
-		);
-		return projects.filter((project) => eligibleIds.has(project.projectId));
-	});
 	let fetchEligibleProjects = $derived(
 		activeTranslationEditionName
 			? selectedProjects.filter((project) => !!project.translations[activeTranslationEditionName!])
@@ -292,12 +588,8 @@
 				)
 			: 0
 	);
-	let allMediaCompleted = $derived(
-		projects.length > 0 && projects.every((project) => project.media.status === 'completed')
-	);
-	let activeProjectStage = $derived(workflow.getActiveProjectStage(projects));
-	let incompatibleQueueActive = $derived(workflow.activeOperation !== null);
-	let globalOperationActive = $derived(workflow.isGlobalOperationActive());
+	let incompatibleQueueActive = $derived(rendering || workflow.activeOperation !== null);
+
 	let styleGlobalProgress = $derived(
 		Math.round(
 			((styleProgress.completed + styleProgress.failed) * 100) / Math.max(styleProgress.total, 1)
@@ -305,7 +597,9 @@
 	);
 	let exportGlobalProgress = $derived(
 		Math.round(
-			((exportProgress.completed + exportProgress.failed) * 100) / Math.max(exportProgress.total, 1)
+			((exportProgress.completed + exportProgress.failed) * 100 +
+				(projects.find((p) => p.export.status === 'processing')?.export.progress ?? 0)) /
+				Math.max(exportProgress.total, 1)
 		)
 	);
 	let translationGlobalProgress = $derived(
@@ -318,36 +612,38 @@
 	);
 	let savedStylePresets = $derived(
 		globalState.settings?.savedVideoStylePresets.filter(
-			(p) => p.data.product === 'quran-caption-v4'
+			(p) => p.data.product === presetProduct(batch?.kind ?? 'recitation')
 		) ?? []
-	);
-	let selectedStylePreset = $derived(
-		savedStylePresets.find((preset) => preset.id === selectedStylePresetId) ?? null
 	);
 	let readyExports = $derived(exportInspection.filter((result) => result.reason === null));
 	let ignoredExports = $derived(exportInspection.filter((result) => result.reason !== null));
 	let exportCandidates = $derived(
 		exportInspection.filter(
 			(result) =>
-				result.reason === null ||
-				(exportNonReadyProjects && result.project !== null && result.reason !== 'EXPORT_ACTIVE')
+				result.reason === null || (exportNonReadyProjects && result.reason === 'SUBTITLES_MISSING')
 		)
 	);
 	let skippedExports = $derived(
 		exportInspection.filter((result) => !exportCandidates.includes(result))
 	);
 	let chapterExportCandidates = $derived(
-		exportInspection.filter((result) =>
-			result.project?.content.timeline
-				.getRecitationTrack()
-				.clips.some((clip) => clip instanceof SubtitleClip)
+		exportInspection.filter(
+			(result) =>
+				result.summary?.hasSubtitles ??
+				result.project?.content.timeline
+					.getSubtitleTrack()
+					.clips.some((clip) => clip instanceof SubtitleClip)
 		)
 	);
-	let subtitleExportCandidates = $derived(chapterExportCandidates);
-	let incompatibleProjects = $derived(
-		eligibleSelected.filter((project) => !isBatchMediaModeCompatible(project, selectedMode))
+	let subtitleExportCandidates = $derived(
+		speech
+			? exportInspection.filter(
+					(r) =>
+						r.summary?.hasSubtitles ?? r.project?.content.timeline.getSubtitleTrack().clips.length
+				)
+			: chapterExportCandidates
 	);
-	let allSelected = $derived(workflow.areAllProjectsSelected(projects));
+	let allSelected = $derived(workflow.areAllProjectsSelected(filtered));
 
 	/**
 	 * Ouvre la sélection du preset pour les projets cochés.
@@ -355,7 +651,10 @@
 	 */
 	function openStyleModal(): void {
 		if (!batch || selectedProjects.length === 0 || incompatibleQueueActive) return;
-		selectedStylePresetId = null;
+		presetBusy = false;
+		selectedStylePreset = null;
+		reference = undefined;
+		matching = { mode: 'matchAuto', choices: {} };
 		styleOverwriteConfirmed = false;
 		showStyleModal = true;
 	}
@@ -426,7 +725,8 @@
 			return;
 		showStyleModal = false;
 		if (!workflow.begin('style')) return;
-		const analyticsItemCount = selectedProjects.length;
+		const destinations = selectedProjects.filter((p) => p.projectId !== reference);
+		const analyticsItemCount = destinations.length;
 		const analyticsWorkflow = AnalyticsService.trackBatchStageStarted(
 			'style_apply',
 			analyticsItemCount
@@ -441,6 +741,10 @@
 		};
 		try {
 			const service = new BatchStyleService({
+				applyPreset: async (project, preset) => {
+					if (project.detail.batchId !== batch?.id) throw new Error('INVALID_BATCH_MEMBER');
+					await applyAppearance(project, preset.data, matching);
+				},
 				onUpdate: (item, progress) => {
 					styleProgress = progress;
 					refreshProjectRow(item);
@@ -448,7 +752,7 @@
 			});
 			const result = await service.run(
 				batch,
-				selectedProjects,
+				destinations,
 				selectedStylePreset as SavedVideoStylePreset
 			);
 			styleProgress = result;
@@ -498,7 +802,8 @@
 		exportModalTab = 'video';
 		youtubeChaptersChoice = 'Each Surah';
 		try {
-			exportInspection = await inspectBatchExportEligibility(selectedProjects);
+			if (isAndroid) exportOutputFolder = await ExportService.getExportFolder();
+			exportInspection = await inspectBatchExportEligibility(selectedProjects, true);
 		} finally {
 			exportModalLoading = false;
 		}
@@ -617,7 +922,8 @@
 	 * Retourne à la homepage en fermant le workspace actif.
 	 * @returns {void}
 	 */
-	function backToHome(): void {
+	async function backToHome(): Promise<void> {
+		await flushSelection();
 		globalState.currentBatchId = null;
 		globalState.currentPage = 'home';
 	}
@@ -628,8 +934,7 @@
 	 * @returns {void}
 	 */
 	function refreshProjectRow(project: BatchProjectItem): void {
-		translationRowVersions[project.projectId] =
-			(translationRowVersions[project.projectId] ?? 0) + 1;
+		void project;
 		revision++;
 	}
 
@@ -639,28 +944,31 @@
 	 */
 	function persistProjectSelection(): void {
 		if (!batch) return;
-		const currentBatch = batch;
-		const selectedProjectIds = [...workflow.selectedProjectIds];
-		currentBatch.selectedProjectIds = selectedProjectIds;
-		selectionSaveQueue = selectionSaveQueue
-			.then(async () => {
-				currentBatch.selectedProjectIds = selectedProjectIds;
-				await BatchService.save(currentBatch);
-			})
-			.catch((selectionError) => {
-				queueError = String(selectionError);
-			});
+		batch.selectedProjectIds = [...selectedIds];
+		clearTimeout(timer);
+		timer = setTimeout(() => void flushSelection().catch(() => {}), 220);
 	}
-
-	/**
-	 * Remplace puis sauvegarde la sélection de projets.
-	 * @param {Iterable<number>} projectIds Identifiants à sélectionner.
-	 * @returns {void}
-	 */
-	function replaceProjectSelection(projectIds: Iterable<number>): void {
-		workflow.replaceSelection(projectIds);
-		persistProjectSelection();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** @returns {Promise<void>} Attend le dernier enregistrement avant de quitter. */
+	async function flushSelection(): Promise<void> {
+		if (timer && batch) {
+			clearTimeout(timer);
+			timer = undefined;
+			const current = batch;
+			selectionSaveQueue = selectionSaveQueue
+				.catch(() => {})
+				.then(() => BatchService.save(current));
+		}
+		try {
+			await selectionSaveQueue;
+		} catch (e) {
+			queueError = String(e);
+			throw e;
+		}
 	}
+	onDestroy(() => {
+		if (timer) void flushSelection().catch(() => {});
+	});
 
 	/**
 	 * Traduit une raison technique d'inéligibilité au lancement.
@@ -675,44 +983,11 @@
 	/**
 	 * Rend active l'édition choisie dans le tableau et pour un éventuel retour de revue.
 	 * @param {string} editionName Nom de l'édition.
-	 * @param {boolean} updateSelection Réapplique la sélection par défaut de l'étape.
-	 * @returns {void}
-	 */
-	function selectActiveTranslationEdition(
-		editionName: string,
-		updateSelection: boolean = true
-	): void {
+	 * @returns {void} */
+	function selectActiveTranslationEdition(editionName: string): void {
 		activeTranslationEditionName = editionName;
 		globalState.shared.batchTranslationEditionName = editionName;
-		if (updateSelection && allSegmentationsVerified) {
-			const actionableProjects = projects.filter((project) => {
-				const state = project.translations[editionName];
-				return !state || ['failed', 'ready_to_fetch', 'needs_review'].includes(state.status);
-			});
-			const defaults = actionableProjects.length > 0 ? actionableProjects : projects;
-			replaceProjectSelection(defaults.map((project) => project.projectId));
-		}
 	}
-
-	let pendingVisibility = Promise.resolve();
-
-	/**
-	 * Sélectionne une édition et l'affiche seule dans tous les éditeurs du Batch.
-	 * @param {string} editionName Nom de l'édition choisie.
-	 * @returns {Promise<void>} Résolution après la synchronisation des projets.
-	 */
-	async function changeActiveTranslationEdition(editionName: string): Promise<void> {
-		selectActiveTranslationEdition(editionName);
-		if (!batch) return;
-		const batchId = batch.id;
-		// Respecter l'ordre des sélections même si les lectures du disque se chevauchent.
-		const update = pendingVisibility.then(() =>
-			synchronizeBatchTranslationEditorVisibility(batchId, editionName, true, true, null)
-		);
-		pendingVisibility = update.catch(() => {});
-		await update;
-	}
-
 	/**
 	 * Ajoute ou retire une édition de la sélection du modal Batch.
 	 * @param {string} editionName Nom technique de l'édition.
@@ -722,69 +997,20 @@
 		const next = new Set(selectedTranslationEditionNames);
 		if (next.has(editionName)) next.delete(editionName);
 		else next.add(editionName);
-		selectedTranslationEditionNames = next;
+		view.editions = next;
 	}
 
-	/**
-	 * Inspecte les projets sélectionnés avant d'ouvrir l'ajout d'éditions.
-	 * @returns {Promise<void>} Résolution après le chargement des projets sélectionnés.
-	 */
-	async function openAddTranslationsModal(): Promise<void> {
-		if (!allSegmentationsVerified || selectedProjects.length === 0 || incompatibleQueueActive)
-			return;
-		showAddTranslationsModal = true;
-		translationModalLoading = true;
-		translationSearch = '';
-		selectedTranslationEditionNames = new Set();
-		skipExistingTranslations = true;
-		translationInspection = [];
-		for (const item of selectedProjects) {
-			if (!isBatchProjectSegmentationVerified(item)) {
-				translationInspection.push({
-					item,
-					eligible: false,
-					reason: 'segmentation',
-					existingEditions: []
-				});
-				continue;
-			}
-			try {
-				const project = await ProjectService.load(item.projectId);
-				translationInspection.push({
-					item,
-					eligible: getProjectSubtitleClips(project).length > 0,
-					reason: getProjectSubtitleClips(project).length > 0 ? null : 'subtitles',
-					existingEditions: project.content.projectTranslation.addedTranslationEditions.map(
-						(edition) => edition.name
-					)
-				});
-			} catch {
-				translationInspection.push({
-					item,
-					eligible: false,
-					reason: 'project',
-					existingEditions: []
-				});
-			}
-		}
-		translationInspection = [...translationInspection];
-		translationModalLoading = false;
-	}
-
-	/**
-	 * Lance l'ajout borné des éditions sélectionnées aux projets éligibles.
-	 * @returns {Promise<void>} Résolution lorsque tous les workers sont terminés.
-	 */
+	/** @returns {Promise<void>} Ajout des éditions aux projets éligibles. */
 	async function startAddingTranslations(): Promise<void> {
-		if (!batch || addEligibleProjects.length === 0 || selectedTranslationEditionNames.size === 0)
-			return;
+		if (!batch || ready.length === 0 || selectedTranslationEditionNames.size === 0) return;
 		const editions = allAvailableEditions.filter((edition) =>
 			selectedTranslationEditionNames.has(edition.name)
 		);
 		if (editions.length === 0) return;
-		showAddTranslationsModal = false;
+
 		if (!workflow.begin('translation')) return;
-		const analyticsItemCount = addEligibleProjects.length * editions.length;
+		const items = [...ready];
+		const analyticsItemCount = items.length * editions.length;
 		const analyticsWorkflow = AnalyticsService.trackBatchStageStarted(
 			'translation_add',
 			analyticsItemCount
@@ -801,22 +1027,29 @@
 			total: analyticsItemCount
 		};
 		queueError = '';
-		selectActiveTranslationEdition(editions.at(-1)!.name, false);
+		selectActiveTranslationEdition(editions.at(-1)!.name);
 		const service = new BatchTranslationService({
 			onUpdate: (item, editionName) => {
-				selectActiveTranslationEdition(editionName, false);
+				selectActiveTranslationEdition(editionName);
 				refreshProjectRow(item);
 			},
 			onProgress: (progress) => (translationProgress = progress)
 		});
 		try {
-			analyticsResult = await service.addEditions(
-				batch,
-				addEligibleProjects,
-				editions,
-				skipExistingTranslations
-			);
+			analyticsResult = await service.addEditions(batch, items, editions, skipExistingTranslations);
 			batch = await BatchService.load(batch.id);
+			results = items.flatMap((item) =>
+				editions.map(
+					(e) =>
+						item.projectName +
+						' · ' +
+						e.author +
+						' · ' +
+						(item.translations[e.name]?.error ??
+							m(item.translations[e.name]?.status ? 'completed' : 'blockedRows'))
+				)
+			);
+			drawer = 'settings';
 			selectActiveTranslationEdition(editions.at(-1)!.name);
 		} catch (translationError) {
 			analyticsThrew = true;
@@ -1024,7 +1257,7 @@
 		try {
 			const result = await service.aiTrimEdition(batch, items, editionName, aiSettings);
 			batch = await BatchService.load(batch.id);
-			selectActiveTranslationEdition(editionName, false);
+			selectActiveTranslationEdition(editionName);
 			const message = batchMessage('aiBatchOperationSummary', {
 				completed: result.completed,
 				skipped: result.skipped,
@@ -1056,7 +1289,7 @@
 	 * @returns {void}
 	 */
 	function toggleAll(): void {
-		workflow.toggleAllProjects(projects);
+		workflow.toggleAllProjects(filtered);
 		persistProjectSelection();
 	}
 
@@ -1068,14 +1301,16 @@
 		if (!batch || selectedProjects.length === 0 || incompatibleQueueActive) return;
 		const projectIds = selectedProjects.map((project) => project.projectId);
 		const confirmed = await ModalManager.confirmModal(
-			batchMessage('deleteSelectedProjectsConfirm', { count: projectIds.length })
+			batchMessage('deleteSelectedProjectsConfirm', { count: projectIds.length }) +
+				'\n' +
+				selectedProjects.map((p) => p.projectName).join('\n')
 		);
 		if (!confirmed) return;
 		if (!workflow.begin('delete')) return;
 		queueError = '';
 		try {
 			await BatchService.deleteProjects(batch, projectIds);
-			workflow.replaceSelection([]);
+			workflow.replaceSelection(batch.selectedProjectIds ?? []);
 			revision++;
 		} catch (deleteError) {
 			queueError = String(deleteError);
@@ -1090,7 +1325,7 @@
 	 */
 	function openMediaModal(): void {
 		if (eligibleSelected.length === 0 || queueActive || segmentationQueueActive) return;
-		selectedMode = 'audio_only';
+		selectedMode = eligibleSelected[0]?.preferredMode ?? 'audio_only';
 		showMediaModal = true;
 	}
 
@@ -1106,13 +1341,14 @@
 		batchPermission = false;
 		segmentationRuntimeError = null;
 		replaceExistingSubtitles = false;
+		alignExisting = false;
 		const settings = savedSegmentationSettings;
 		if (!settings) {
 			segmentationRuntimeError = 'SETTINGS_UNAVAILABLE';
 			segmentationModalLoading = false;
 			return;
 		}
-		segmentationConfiguration = buildBatchSegmentationRunConfiguration(settings);
+		segmentationMode = settings.mode;
 		try {
 			segmentationInspection = await inspectBatchSegmentationEligibility(segmentationSelected);
 		} catch (inspectionError) {
@@ -1135,10 +1371,11 @@
 			segmentationModalEligible.length === 0
 		)
 			return;
-		const settings = savedSegmentationSettings;
-		if (!settings) return;
-		const configuration = buildBatchSegmentationRunConfiguration(settings);
-		segmentationConfiguration = configuration;
+		const base = segmentationConfiguration;
+		if (!base) return;
+		const configuration: BatchSegmentationRunConfiguration = alignExisting
+			? { ...base, options: { ...base.options, subtitleApplicationMode: 'align' } }
+			: base;
 		showSegmentationModal = false;
 		if (!workflow.begin('segmentation')) return;
 		queueError = '';
@@ -1171,7 +1408,12 @@
 			}
 		});
 		try {
-			await service.run(batch, eligibleProjects, configuration, replaceExistingSubtitles);
+			await service.run(
+				batch,
+				eligibleProjects,
+				configuration,
+				replaceExistingSubtitles || alignExisting
+			);
 			await notifyLongTaskCompletion({
 				title: batchMessage('segmentationCompletedTitle'),
 				body: batchMessage('segmentationCompletedBody', {
@@ -1181,15 +1423,6 @@
 				}),
 				level: segmentationProgress.failed > 0 ? 'error' : 'success'
 			});
-			replaceProjectSelection(
-				batch.projects
-					.filter(
-						(project) =>
-							project.segmentation.status === 'failed' ||
-							project.segmentation.status === 'needs_review'
-					)
-					.map((project) => project.projectId)
-			);
 		} catch (segmentationError) {
 			analyticsThrew = true;
 			queueError = getBatchSegmentationError(String(segmentationError).replace(/^Error:\s*/, ''));
@@ -1224,7 +1457,7 @@
 	 * @returns {Promise<void>} Promesse résolue lorsque les trois workers sont arrêtés.
 	 */
 	async function startMediaImport(): Promise<void> {
-		if (!batch || incompatibleProjects.length > 0 || eligibleSelected.length === 0) return;
+		if (!batch || eligibleSelected.length === 0) return;
 		showMediaModal = false;
 		if (!workflow.begin('media')) return;
 		const analyticsItemCount = eligibleSelected.length;
@@ -1250,14 +1483,6 @@
 		});
 		try {
 			await service.run(batch, [...eligibleSelected], selectedMode);
-			const defaults = batch.projects.filter(
-				(project) =>
-					project.media.status === 'failed' ||
-					(project.media.status === 'completed' &&
-						(project.segmentation.status === 'not_started' ||
-							project.segmentation.status === 'failed'))
-			);
-			replaceProjectSelection(defaults.map((project) => project.projectId));
 		} catch (importError) {
 			analyticsThrew = true;
 			queueError = String(importError);
@@ -1293,92 +1518,31 @@
 	 * @returns {Promise<void>} Promesse résolue après l'ouverture.
 	 */
 	async function openProject(projectId: number): Promise<void> {
-		if (translationQueueActive) return;
-		const item = projects.find((project) => project.projectId === projectId);
-		if (item?.media.status === 'processing' || item?.segmentation.status === 'processing') return;
-		if (!(await openEditorProject(projectId))) return;
-		if (batch && activeProjectStage === 'segmentation' && allSegmentationsVerified) {
+		if (!batch || incompatibleQueueActive) return;
+		await flushSelection();
+		if (await openEditorProject(projectId)) {
 			startBatchReview(batch.id, projectId, 'segmentation', null, 'batch');
-		} else if (
-			batch &&
-			activeProjectStage === 'translation' &&
-			activeTranslationEditionName &&
-			allActiveTranslationsVerified
-		) {
-			startBatchReview(batch.id, projectId, 'translation', activeTranslationEditionName, 'batch');
-		}
-		discordService.setEditingState();
-	}
-
-	/**
-	 * Ouvre le premier projet encore signalé selon l'ordre du batch.
-	 * @returns {Promise<void>} Promesse résolue après l'ouverture éventuelle.
-	 */
-	async function reviewFirstFlaggedProject(): Promise<void> {
-		if (translationQueueActive) return;
-		const first = reviewProjects[0];
-		if (batch && first && (await openBatchReviewProject(batch.id, first.projectId))) {
 			discordService.setEditingState();
 		}
 	}
-
-	/**
-	 * Ouvre une revue Batch à partir de la ligne signalée choisie.
-	 * @param {number} projectId Identifiant du projet à vérifier.
-	 * @returns {Promise<void>} Promesse résolue après l'ouverture.
-	 */
-	async function reviewProject(projectId: number): Promise<void> {
-		if (!batch || translationQueueActive) return;
-		if (await openBatchReviewProject(batch.id, projectId)) discordService.setEditingState();
-	}
-
-	/**
-	 * Ouvre une revue Batch pour l'édition active et la ligne choisie.
-	 * @param {number} projectId Identifiant du projet à vérifier.
-	 * @returns {Promise<void>} Promesse résolue après l'ouverture.
-	 */
-	async function reviewTranslationProject(projectId: number): Promise<void> {
-		if (!batch || !activeTranslationEditionName || incompatibleQueueActive) return;
-		if (await openBatchTranslationReviewProject(batch.id, projectId, activeTranslationEditionName))
-			discordService.setEditingState();
-	}
-
-	/**
-	 * Ouvre une ligne dans le mode normal ou dans sa revue active.
-	 * @param {BatchProjectItem} project Ligne Batch choisie.
-	 * @returns {Promise<void>} Promesse résolue après l'ouverture.
-	 */
-	async function openProjectRow(project: BatchProjectItem): Promise<void> {
+	/** @param {number} id Projet à relire. @param {string} [edition] Édition précise. @returns {Promise<void>} Revue ciblée. */
+	async function review(id: number, edition?: string): Promise<void> {
+		if (!batch || incompatibleQueueActive) return;
+		showReviewEditionModal = false;
+		await flushSelection();
+		const ids = (
+			selectedProjects.some((p) => p.projectId === id)
+				? selectedProjects
+				: [projects.find((p) => p.projectId === id)!]
+		).map((p) => p.projectId);
+		if (edition) selectActiveTranslationEdition(edition);
 		if (
-			activeTranslationEditionName &&
-			project.translations[activeTranslationEditionName]?.status === 'needs_review'
-		) {
-			await reviewTranslationProject(project.projectId);
-		} else if (project.segmentation.status === 'needs_review') {
-			await reviewProject(project.projectId);
-		} else {
-			await openProject(project.projectId);
-		}
+			edition
+				? await openBatchTranslationReviewProject(batch.id, id, edition, ids)
+				: await openBatchReviewProject(batch.id, id, ids)
+		)
+			discordService.setEditingState();
 	}
-
-	/**
-	 * Démarre directement la seule revue disponible ou demande l'édition à cibler.
-	 * @returns {Promise<void>} Promesse résolue après l'ouverture éventuelle.
-	 */
-	async function reviewTranslations(): Promise<void> {
-		if (translationEditionsNeedingReview.length === 0) return;
-		if (translationEditionsNeedingReview.length > 1) {
-			showReviewEditionModal = true;
-			return;
-		}
-		selectActiveTranslationEdition(translationEditionsNeedingReview[0]);
-		const first = projects.find(
-			(project) =>
-				project.translations[translationEditionsNeedingReview[0]]?.status === 'needs_review'
-		);
-		if (first) await reviewTranslationProject(first.projectId);
-	}
-
 	onMount(async () => {
 		if (globalState.currentBatchId === null) {
 			error = get(LL).batch.noBatchSelected();
@@ -1393,37 +1557,17 @@
 			const editionNames = Array.from(
 				new Set(batch.projects.flatMap((project) => Object.keys(project.translations)))
 			);
-			const savedSelectedProjectIds = batch.selectedProjectIds;
-			if (activeTranslationEditionName && editionNames.includes(activeTranslationEditionName)) {
-				selectActiveTranslationEdition(
-					activeTranslationEditionName,
-					savedSelectedProjectIds === null
-				);
-			} else if (editionNames.length > 0) {
-				selectActiveTranslationEdition(editionNames[0], savedSelectedProjectIds === null);
+			if (!batch.projects.length && view.action === 'addEdition') {
+				view.category = 'projectsTab';
+				view.action = 'newRows';
+			} else if (speech && view.action === 'addEdition') {
+				view.action = 'importMedia';
+				view.category = 'media';
 			}
-			if (savedSelectedProjectIds !== null) {
-				const existingProjectIds = new Set(batch.projects.map((project) => project.projectId));
-				const restoredSelection = savedSelectedProjectIds.filter((projectId) =>
-					existingProjectIds.has(projectId)
-				);
-				workflow.replaceSelection(restoredSelection);
-				if (restoredSelection.length !== savedSelectedProjectIds.length) {
-					persistProjectSelection();
-				}
-			} else if (!batch.projects.every(isBatchProjectSegmentationVerified)) {
-				const defaults = batch.projects.filter(
-					(project) =>
-						project.media.status === 'pending' ||
-						project.media.status === 'failed' ||
-						(project.media.status === 'completed' &&
-							(project.segmentation.status === 'not_started' ||
-								project.segmentation.status === 'failed'))
-				);
-				replaceProjectSelection(defaults.map((project) => project.projectId));
-			} else if (!activeTranslationEditionName) {
-				replaceProjectSelection(batch.projects.map((project) => project.projectId));
-			}
+			selectActiveTranslationEdition(
+				editionNames.find((name) => name === activeTranslationEditionName) ?? editionNames[0] ?? ''
+			);
+			workflow.replaceSelection(batch.selectedProjectIds ?? batch.projects.map((p) => p.projectId));
 			revision++;
 		} catch (loadError) {
 			error = get(LL).batch.loadFailed({ error: String(loadError) });
@@ -1431,327 +1575,481 @@
 	});
 </script>
 
-<div class="min-h-full px-4 py-8 xl:px-12 xl:py-12">
-	<div class="mx-auto max-w-7xl space-y-7">
-		<header class="flex flex-wrap items-center justify-between gap-4">
-			<div class="flex min-w-0 flex-wrap items-center gap-4">
-				<button class="btn btn-icon h-10 px-4" type="button" onclick={backToHome}>
-					<span class="material-icons-outlined rtl-mirror me-2">arrow_back</span>
-					{$LL.batch.backToHome()}
-				</button>
-				{#if batch}
-					<div class="min-w-0">
-						<div class="flex items-center gap-3">
-							<h1 class="truncate text-3xl font-bold text-[var(--text-primary)]">{batch.name}</h1>
-							<span
-								class="rounded-full border border-[var(--accent-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]"
-							>
-								{$LL.batch.batch()}
-							</span>
-						</div>
-						<p class="mt-1 text-[var(--text-secondary)]">
-							{$LL.batch.projectsCount({ count: batch.projects.length })}
-						</p>
-					</div>
-				{/if}
-			</div>
-			{#if batch}
-				<div class="flex w-full flex-wrap items-center gap-3">
-					<div class="flex flex-wrap items-center justify-end gap-3" data-batch-context-actions>
-						<span class="text-sm text-[var(--text-secondary)]">
-							{batchMessage('selectedProjects', { count: selectedProjects.length })}
-						</span>
-						{#if !allMediaCompleted}
-							<button
-								class="btn-accent inline-flex h-11 items-center justify-center gap-2 px-5"
-								type="button"
-								disabled={eligibleSelected.length === 0 ||
-									queueActive ||
-									segmentationQueueActive ||
-									globalOperationActive}
-								onclick={openMediaModal}
-							>
-								<span class="material-icons-outlined leading-none">download</span>
-								<span class="leading-none">{batchMessage('importMedia')}</span>
-							</button>
-						{/if}
-						{#if allMediaCompleted && !allSegmentationsVerified}
-							<button
-								class="btn btn-primary inline-flex h-11 items-center justify-center gap-2 px-5"
-								type="button"
-								disabled={segmentationSelected.length === 0 ||
-									queueActive ||
-									segmentationQueueActive ||
-									globalOperationActive}
-								onclick={openSegmentationModal}
-							>
-								<span class="material-icons-outlined leading-none">auto_fix_high</span>
-								<span class="leading-none">{batchMessage('aiSegmentation')}</span>
-							</button>
-						{/if}
-						{#if allMediaCompleted && allSegmentationsVerified}
-							<button
-								class="btn-accent inline-flex h-11 items-center justify-center gap-2 px-5"
-								type="button"
-								disabled={selectedProjects.length === 0 || incompatibleQueueActive}
-								onclick={openAddTranslationsModal}
-							>
-								<span class="material-icons-outlined leading-none">playlist_add</span>
-								<span class="leading-none">{batchMessage('addTranslationsToProjects')}</span>
-							</button>
-							<button
-								class="btn btn-primary inline-flex h-11 items-center justify-center gap-2 px-5"
-								type="button"
-								disabled={!activeTranslationEditionName ||
-									selectedProjects.length === 0 ||
-									incompatibleQueueActive}
-								onclick={openFetchTranslationsModal}
-							>
-								<span class="material-icons-outlined leading-none">cloud_sync</span>
-								<span class="leading-none">{batchMessage('fetchTranslationsFromProjects')}</span>
-							</button>
-							<button
-								class="btn btn-primary inline-flex h-11 items-center justify-center gap-2 px-5"
-								type="button"
-								disabled={selectedProjects.length === 0 || incompatibleQueueActive}
-								onclick={startBatchAiSubtitleSplit}
-							>
-								<span class="material-icons-outlined leading-none">call_split</span>
-								<span class="leading-none">{batchMessage('aiSplitLongSubtitles')}</span>
-							</button>
-							<button
-								class="btn btn-primary inline-flex h-11 items-center justify-center gap-2 px-5"
-								type="button"
-								disabled={!activeTranslationEditionName ||
-									selectedProjects.length === 0 ||
-									incompatibleQueueActive}
-								onclick={startBatchAiTranslationTrim}
-							>
-								<span class="material-icons-outlined leading-none">auto_fix_high</span>
-								<span class="leading-none">{batchMessage('aiTrimTranslations')}</span>
-							</button>
-						{/if}
-					</div>
-					<div
-						class="ms-auto flex items-center gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-1.5"
-						data-batch-global-actions
-						role="group"
-						aria-label={batchMessage('globalActions')}
-					>
-						<button
-							class="btn btn-icon inline-flex h-11 items-center justify-center gap-2 px-3"
-							type="button"
-							disabled={selectedProjects.length === 0 || incompatibleQueueActive}
-							title={incompatibleQueueActive
-								? batchMessage('anotherBatchOperationActive')
-								: batchMessage('setBackgroundForSelectedProjects')}
-							aria-label={batchMessage('setBackgroundForSelectedProjects')}
-							onclick={openBackgroundModal}
-						>
-							<span class="material-icons-outlined leading-none">wallpaper</span>
-							<span class="hidden leading-none xl:inline">{batchMessage('setBackground')}</span>
-						</button>
-						<button
-							class="btn btn-icon inline-flex h-11 items-center justify-center gap-2 px-3"
-							type="button"
-							disabled={selectedProjects.length === 0 || incompatibleQueueActive}
-							title={incompatibleQueueActive
-								? batchMessage('anotherBatchOperationActive')
-								: batchMessage('applyStyleToSelectedProjects')}
-							aria-label={batchMessage('applyStyleToSelectedProjects')}
-							onclick={openStyleModal}
-						>
-							<span class="material-icons-outlined leading-none">palette</span>
-							<span class="hidden leading-none xl:inline">{batchMessage('applyStyle')}</span>
-						</button>
-						<button
-							class="btn btn-primary inline-flex h-11 items-center justify-center gap-2 px-3"
-							type="button"
-							disabled={selectedProjects.length === 0 || incompatibleQueueActive}
-							title={exportQueueActive
-								? batchMessage('exportCurrentlyRunning')
-								: incompatibleQueueActive
-									? batchMessage('anotherBatchOperationActive')
-									: batchMessage('exportSelectedProjects', {
-											count: selectedProjects.length
-										})}
-							aria-label={batchMessage('exportSelectedProjects', {
-								count: selectedProjects.length
-							})}
-							onclick={openExportModal}
-						>
-							<span class="material-icons-outlined leading-none">file_download</span>
-							<span class="hidden leading-none xl:inline">{$LL.common.export()}</span>
-						</button>
-					</div>
-				</div>
-			{/if}
-		</header>
+<svelte:window
+	onkeydown={(e) => {
+		if (
+			e.key === 'Escape' &&
+			(drawer ||
+				adding ||
+				showStyleModal ||
+				showExportModal ||
+				showMediaModal ||
+				showBackgroundModal ||
+				showSegmentationModal ||
+				showFetchTranslationsModal ||
+				showReviewEditionModal)
+		)
+			back();
+	}}
+/>
 
-		{#if error}
-			<p class="rounded-xl border border-red-400/40 bg-red-400/10 p-4 text-red-300">{error}</p>
-		{:else if !batch}
-			<p class="text-[var(--text-secondary)]">{$LL.batch.loadingBatch()}</p>
-		{:else}
-			{#if queueError}
-				<p class="rounded-xl border border-red-400/40 bg-red-400/10 p-4 text-red-300">
-					{queueError}
-				</p>
-			{/if}
-			{#if styleQueueActive}
-				<BatchProgressCard
-					summary={batchMessage('applyingStyleProgress', {
-						completed: styleProgress.completed,
-						total: styleProgress.total,
-						failed: styleProgress.failed
-					})}
-					progress={styleGlobalProgress}
-				/>
-			{/if}
-			{#if exportQueueActive}
-				<BatchProgressCard
-					summary={batchMessage('exportingProjectsProgress', {
-						completed: exportProgress.completed,
-						total: exportProgress.total,
-						failed: exportProgress.failed
-					})}
-					progress={exportGlobalProgress}
-					detail={exportProgress.activeProjectName
-						? batchMessage('currentExportProject', {
-								project: exportProgress.activeProjectName
-							})
-						: null}
-				/>
-			{/if}
-			{#if queueActive}
-				<BatchProgressCard
-					summary={batchMessage('queueSummary', {
-						active: queueProgress.active,
-						completed: queueProgress.completed,
-						failed: queueProgress.failed,
-						remaining: queueProgress.remaining
-					})}
-					progress={queueProgress.progress}
-				/>
-			{/if}
-			{#if segmentationQueueActive}
-				<BatchProgressCard
-					summary={batchMessage('segmentationQueueSummary', {
-						active: segmentationProgress.active,
-						completed: segmentationProgress.completed,
-						needsReview: segmentationProgress.needsReview,
-						failed: segmentationProgress.failed,
-						remaining: segmentationProgress.remaining
-					})}
-					progress={segmentationProgress.progress}
-					detail={segmentationPipelineDetail || null}
-				/>
-			{/if}
-			{#if translationQueueActive}
-				<BatchProgressCard
-					summary={batchMessage('translationQueueSummary', {
-						completed:
-							translationProgress.total > 0
-								? translationProgress.completed +
-									translationProgress.failed +
-									translationProgress.skipped
-								: activeTranslationStates.filter(
-										(state) =>
-											state &&
-											[
-												'ready_to_fetch',
-												'auto_verified',
-												'needs_review',
-												'manually_verified'
-											].includes(state.status)
-									).length,
-						total: translationProgress.total > 0 ? translationProgress.total : projects.length
-					})}
-					progress={translationGlobalProgress}
-				/>
-			{/if}
-			{#if translationEditionNames.length > 0}
-				<label class="flex max-w-md items-center gap-3 text-sm text-[var(--text-secondary)]">
-					<span>{batchMessage('translationEdition')}</span>
-					<select
-						class="min-w-56 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]"
-						value={activeTranslationEditionName ?? ''}
-						onchange={(event) =>
-							void changeActiveTranslationEdition((event.currentTarget as HTMLSelectElement).value)}
-					>
-						{#each translationEditionNames as editionName (editionName)}
-							<option value={editionName}>
-								{projects.find((project) => project.translations[editionName])?.translations[
-									editionName
-								]?.editionAuthor ?? editionName}
-							</option>
-						{/each}
-					</select>
-				</label>
-			{/if}
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<p class="text-sm text-[var(--text-secondary)]">
-					{batchMessage('readyForTranslations', {
-						ready: readyForTranslations,
-						total: projects.length
-					})}
-				</p>
-				<div class="ms-auto flex flex-wrap items-center gap-3">
-					{#if reviewProjects.length > 0 && !allSegmentationsVerified}
-						<button
-							class="btn-accent inline-flex h-10 items-center justify-center gap-2 px-4"
-							type="button"
-							disabled={segmentationQueueActive || globalOperationActive}
-							onclick={reviewFirstFlaggedProject}
-						>
-							<span class="material-icons-outlined text-base leading-none">fact_check</span>
-							<span class="leading-none">{batchMessage('reviewFlaggedProjects')}</span>
-						</button>
-					{/if}
-					{#if translationEditionsNeedingReview.length > 0}
-						<button
-							class="btn-accent inline-flex h-10 items-center justify-center gap-2 px-4"
-							type="button"
-							disabled={incompatibleQueueActive}
-							onclick={reviewTranslations}
-						>
-							<span class="material-icons-outlined text-base leading-none">fact_check</span>
-							<span class="leading-none">{batchMessage('reviewTranslationProjects')}</span>
-						</button>
-					{/if}
-					<button
-						class="btn btn-icon danger-color inline-flex h-10 items-center justify-center gap-2 px-4"
-						type="button"
-						disabled={selectedProjects.length === 0 || incompatibleQueueActive}
-						onclick={deleteSelectedProjects}
-					>
-						<span class="material-icons-outlined leading-none">delete</span>
-						<span class="leading-none">{batchMessage('deleteSelectedProjects')}</span>
-					</button>
-				</div>
-			</div>
-
-			<BatchProjectTable
-				{projects}
-				stage={activeProjectStage}
-				{activeTranslationEditionName}
-				{selectedIds}
-				{allSelected}
-				operationActive={translationQueueActive || globalOperationActive}
-				mediaActivities={activities}
-				{segmentationActivities}
-				{segmentationLive}
-				rowVersions={translationRowVersions}
-				onToggleAll={toggleAll}
-				onToggleProject={toggleProject}
-				onOpenProject={openProjectRow}
+<div class="workspace relative overflow-hidden" use:androidBackButton={back}>
+	{#if error}<div class="m-auto text-center" role="alert">
+			<p>{error}</p>
+			<button class="btn mt-4" onclick={backToHome}>{$LL.common.close()}</button>
+		</div>{:else if !batch}<p>{$LL.batch.loadingBatch()}</p>{:else}
+		{#snippet chooseScope()}
+			<label
+				>{m('scopeLabel')}<select bind:value={scope}
+					><option value="selection">{m('selectedScope')} ({selectedIds.size})</option><option
+						value="filtered">{m('filteredScope')} ({filtered.length})</option
+					><option value="all">{m('entireScope')} ({projects.length})</option></select
+				></label
+			>
+		{/snippet}
+		<nav inert={adding}>
+			<button
+				class="home"
+				aria-label={batch.name}
+				onclick={backToHome}
+				disabled={incompatibleQueueActive}
+				><Icon name="ChevronLeft" /><span>{batch.name}</span></button
+			>
+			<button disabled={rendering} aria-pressed={!variants} onclick={() => (variants = false)}
+				><Icon name="List" />{m('projectsTab')}</button
+			><button
+				aria-pressed={variants}
+				disabled={incompatibleQueueActive}
+				onclick={() => (variants = true)}><Icon name="Grid3x3" />{m('variantsTab')}</button
+			>
+			<button
+				class="btn-accent"
+				disabled={incompatibleQueueActive}
+				onclick={() => {
+					if (variants) void variantEditor?.run();
+					else chooseAction('exportBatch');
+				}}
+				><Icon name="Download" />{m('exportGroup')}{#if !variants}<span
+						>{selectedProjects.length}</span
+					>{/if}</button
+			>
+		</nav>
+		{#if variants}<BatchVariants
+				bind:this={variantEditor}
+				bind:draft={variantDraft}
+				{chooseScope}
+				bind:running={rendering}
+				{batch}
+				items={selectedProjects}
+				editions={translationEditionNames}
+				{savedStylePresets}
 			/>
-		{/if}
-	</div>
-</div>
+		{:else}
+			<div class="body" inert={adding}>
+				<aside class:open={drawer === 'catalog'} style:width={left + 'px'}>
+					<h3>
+						<Icon name="LayoutGrid" />{m('bulk')}<button
+							class="mobile"
+							aria-label={$LL.common.close()}
+							onclick={back}><Icon name="X" /></button
+						>
+					</h3>
+					<input type="search" bind:value={catalog} placeholder={m('findAction')} />
+					{#each groups as group, i (group[0])}
+						{@const keys = group
+							.slice(1)
+							.filter(
+								(k) =>
+									m(k).toLowerCase().includes(catalog.toLowerCase()) ||
+									m(group[0]).toLowerCase().includes(catalog.toLowerCase())
+							)}
+						{#if keys.length}<button
+								class="group"
+								data-group={group[0]}
+								aria-expanded={view.category === group[0] || !!catalog}
+								onclick={() => (view.category = view.category === group[0] ? '' : group[0])}
+								><Icon
+									name={[
+										'Library',
+										'FolderOpen',
+										'Subtitles',
+										'Languages',
+										'WandSparkles',
+										'Download'
+									][i]}
+								/>{m(group[0])}<span class="ms-auto"
+									><Icon
+										name={view.category === group[0] || catalog ? 'ChevronUp' : 'ChevronDown'}
+										size={15}
+									/></span
+								></button
+							>
+							{#if view.category === group[0] || catalog}<div class="choices">
+									{#each keys as key (key)}<button
+											disabled={incompatibleQueueActive}
+											data-command={key}
+											aria-pressed={action === key}
+											onclick={() => chooseAction(key)}>{m(key)}</button
+										>{/each}
+								</div>{/if}{/if}
+					{/each}
+				</aside>
+				<div class="divider">
+					<ResizableDivider
+						orientation="vertical"
+						min={190}
+						max={350}
+						bind:value={left}
+						persist={false}
+					/>
+				</div>
+				<section class="center">
+					<header>
+						<div class="pair">
+							<div class="min-w-0">
+								<small>{m(speech ? 'speechBatch' : 'recitationBatch')}</small>
+								<h2 class="truncate">{batch.name} <small>{projects.length}</small></h2>
+							</div>
+							{#if projects.length}<button
+									class="soft"
+									disabled={incompatibleQueueActive}
+									onclick={() => chooseAction('newRows')}><Icon name="Plus" />{m('newRows')}</button
+								>
+							{/if}
+						</div>
+						{#if projects.length}<div class="pair">
+								<button
+									aria-pressed={!view.alerts}
+									onclick={() => {
+										view.alerts = false;
+										view.scroll = 0;
+									}}>{m('allRows')}</button
+								><button
+									aria-pressed={view.alerts}
+									onclick={() => {
+										view.alerts = true;
+										view.scroll = 0;
+									}}
+									><Icon name="Flag" size={14} />{m('reviewRows')}
+									{projects.filter(flagged).length}</button
+								><button
+									title={m('sortName')}
+									aria-pressed={view.sort}
+									onclick={() => (view.sort = !view.sort)}><Icon name="List" size={16} /></button
+								>
+								<input
+									type="search"
+									placeholder={m('findRow')}
+									bind:value={view.query}
+									oninput={() => (view.scroll = 0)}
+								/>
+							</div>
+						{/if}
+					</header>
+					{#if projects.length}<div class="bar">
+							<input
+								type="checkbox"
+								aria-label={m('checkRows')}
+								title={m('checkRows')}
+								disabled={incompatibleQueueActive || !filtered.length}
+								checked={allSelected}
+								onchange={toggleAll}
+							/>{m('selectedProjects', { count: selectedIds.size })}{#if hiddenCount > 0}<small
+									>{m('outsideFilter')} {hiddenCount}</small
+								>{/if}
+							<button
+								class="ms-auto"
+								disabled={incompatibleQueueActive || !queryRows.length}
+								onclick={() => (showReviewEditionModal = true)}>{m('reviewEditor')}</button
+							>
+						</div>{/if}
+					{#if queueError}
+						<p class="rounded-xl border border-red-400/40 bg-red-400/10 p-4 text-red-300">
+							{queueError}
+						</p>
+					{/if}
+					{#if styleQueueActive}
+						<BatchProgressCard
+							summary={batchMessage('applyingStyleProgress', {
+								completed: styleProgress.completed,
+								total: styleProgress.total,
+								failed: styleProgress.failed
+							})}
+							progress={styleGlobalProgress}
+						/>
+					{/if}
+					{#if exportQueueActive}
+						<BatchProgressCard
+							summary={batchMessage('exportingProjectsProgress', {
+								completed: exportProgress.completed,
+								total: exportProgress.total,
+								failed: exportProgress.failed
+							})}
+							progress={exportGlobalProgress}
+							detail={exportProgress.activeProjectName
+								? batchMessage('currentExportProject', {
+										project: exportProgress.activeProjectName
+									})
+								: null}
+						/>
+					{/if}
+					{#if queueActive}
+						<BatchProgressCard
+							summary={batchMessage('queueSummary', {
+								active: queueProgress.active,
+								completed: queueProgress.completed,
+								failed: queueProgress.failed,
+								remaining: queueProgress.remaining
+							})}
+							progress={queueProgress.progress}
+						/>
+					{/if}
+					{#if segmentationQueueActive}
+						<BatchProgressCard
+							summary={batchMessage('segmentationQueueSummary', {
+								active: segmentationProgress.active,
+								completed: segmentationProgress.completed,
+								needsReview: segmentationProgress.needsReview,
+								failed: segmentationProgress.failed,
+								remaining: segmentationProgress.remaining
+							})}
+							progress={segmentationProgress.progress}
+							detail={segmentationPipelineDetail || null}
+						/>
+					{/if}
+					{#if translationQueueActive}
+						<BatchProgressCard
+							summary={batchMessage('translationQueueSummary', {
+								completed:
+									translationProgress.total > 0
+										? translationProgress.completed +
+											translationProgress.failed +
+											translationProgress.skipped
+										: activeTranslationStates.filter(
+												(state) =>
+													state &&
+													[
+														'ready_to_fetch',
+														'auto_verified',
+														'needs_review',
+														'manually_verified'
+													].includes(state.status)
+											).length,
+								total: translationProgress.total > 0 ? translationProgress.total : projects.length
+							})}
+							progress={translationGlobalProgress}
+						/>
+					{/if}
 
+					{#if !filtered.length}
+						<div class="empty">
+							<Icon name={projects.length ? 'Search' : 'Library'} size={34} />
+							<strong>{m(projects.length ? 'noMatches' : 'emptyBatch')}</strong>
+							{#if projects.length}
+								<button
+									class="soft"
+									onclick={() => {
+										view.query = '';
+										view.alerts = false;
+										view.scroll = 0;
+									}}>{m('allRows')}</button
+								>
+							{:else}<p>{m('addHint')}</p>
+								<button
+									class="btn-accent"
+									disabled={incompatibleQueueActive}
+									onclick={() => chooseAction('newRows')}><Icon name="Plus" />{m('newRows')}</button
+								>{/if}
+						</div>
+					{:else}
+						<BatchProjectTable
+							projects={filtered}
+							editions={translationEditionNames}
+							{speech}
+							{selectedIds}
+							operationActive={incompatibleQueueActive}
+							mediaActivities={activities}
+							{segmentationActivities}
+							{segmentationLive}
+							onToggleProject={toggleProject}
+							onOpenProject={openProject}
+							onReview={review}
+							onMenu={relink}
+							onMove={moveUp}
+							sorted={view.sort}
+							bind:scroll={view.scroll}
+						/>{/if}
+					<button
+						class="mobile btn-accent"
+						disabled={incompatibleQueueActive}
+						onclick={() => (drawer = 'catalog')}>{m('bulk')} ({selectedIds.size})</button
+					>
+				</section>
+				{#if action !== 'newRows'}<div class="divider">
+						<ResizableDivider
+							orientation="vertical"
+							min={260}
+							max={450}
+							bind:value={right}
+							reverse
+							persist={false}
+						/>
+					</div>
+					<aside class="settings" class:open={drawer === 'settings'} style:width={right + 'px'}>
+						<h3>
+							<button class="mobile" aria-label={m('bulk')} onclick={back}>
+								<Icon name="ChevronLeft" />
+							</button>{m(action)}<button
+								class="mobile"
+								aria-label={$LL.common.close()}
+								onclick={() => (drawer = '')}><Icon name="X" /></button
+							>
+						</h3>
+						<div class="settings-scroll">
+							<fieldset disabled={incompatibleQueueActive}>
+								{@render chooseScope()}
+								{#if action === 'addEdition'}
+									<input
+										type="search"
+										bind:value={view.search}
+										placeholder={m('translationSearchEditions')}
+									/>
+									<div class="editions">
+										{#each filteredAvailableEditions as e (e.name)}<label
+												class:chosen={selectedTranslationEditionNames.has(e.name)}
+												><input
+													type="checkbox"
+													checked={selectedTranslationEditionNames.has(e.name)}
+													onchange={() => toggleTranslationEdition(e.name)}
+												/><span>{e.author}<small>{e.language} · {e.name}</small></span></label
+											>{:else}<small>{m('missingEdition')}</small>{/each}
+									</div>
+									<label
+										><input type="checkbox" bind:checked={skipExistingTranslations} />
+										{m('translationSkipExisting')}</label
+									>
+								{:else if ['renameRows', 'reciter', 'personSpeech', 'resolutionRows'].includes(action)}
+									<input aria-label={m(action)} bind:value={view.value} />
+								{:else if action === 'emptyEdition' || action === 'importEdition'}<input
+										placeholder={m('languageName')}
+										bind:value={language}
+									/><input placeholder={m('translationEdition')} bind:value={view.value} />
+								{:else if action === 'statusRows'}
+									<select aria-label={m(action)} bind:value={status}
+										>{#each Status.getAllStatuses() as s, i (s.status)}<option value={i}
+												>{getStatusLabel(s, $LL)}</option
+											>{/each}</select
+									>
+								{:else if action === 'syncFilters'}
+									<select aria-label={m('project')} bind:value={referenceId}
+										>{#each projects as p (p.projectId)}<option value={p.projectId}
+												>{p.projectName}</option
+											>{/each}</select
+									>
+								{:else if ['moveEdition', 'removeEdition', 'visibility', 'syncEditor', 'fetchTranslationsFromProjects', 'aiTrimTranslations'].includes(action)}
+									<select
+										aria-label={m('translationEdition')}
+										value={activeTranslationEditionName}
+										onchange={(e) => selectActiveTranslationEdition(e.currentTarget.value)}
+										>{#each translationEditionNames as name (name)}{@const edition = projects.find(
+												(p) => p.translations[name]
+											)?.translations[name]}<option value={name}
+												>{[edition?.editionLanguage, edition?.editionAuthor]
+													.filter(Boolean)
+													.join(' · ') || name}</option
+											>{/each}</select
+									>
+									{#if action === 'visibility'}<label
+											><input type="checkbox" bind:checked={visible} /> {m('visibleTexts')}</label
+										>{/if}
+								{/if}
+								<h3>{m('summaryRows')}</h3>
+								{#if action === 'addEdition' && !selectedTranslationEditionNames.size}<p>
+										{m('noEditionChosen')}
+									</p>{:else}
+									<details class="ready" open={ready.length <= 8}>
+										<summary>{m('readyRows')} · {ready.length}</summary
+										>{#each ready.slice(0, 100) as p, i (p.projectId)}<p>
+												✓ {p.projectName}
+												{action === 'renameRows' ? '→ ' + rowName(p, i) : ''}
+											</p>{/each}
+									</details>
+									{#if action === 'addEdition'}
+										{#each [true, false] as existing (existing)}
+											{@const rows = ignored.filter(
+												(p) => isBatchProjectSegmentationVerified(p) === existing
+											)}
+											{#if rows.length}<details>
+													<summary
+														>{m(existing ? 'existingEdition' : 'translationReasonSegmentation')} · {rows.length}</summary
+													>{#each rows as p (p.projectId)}<p>{p.projectName}</p>{/each}
+												</details>{/if}
+										{/each}
+									{:else if ignored.length}<details>
+											<summary>{m('translationIgnoredProjects')} · {ignored.length}</summary
+											>{#each ignored as p (p.projectId)}<p>
+													{p.projectName} · {m(
+														action === 'addEdition'
+															? isBatchProjectSegmentationVerified(p)
+																? 'existingEdition'
+																: 'translationReasonSegmentation'
+															: action === 'importMedia'
+																? 'completed'
+																: 'blockedRows'
+													)}
+												</p>{/each}
+										</details>{/if}
+								{/if}{#if results.length}<details open>
+										<summary>{m('resultRows')}</summary>{#each results as result, index (index)}<p>
+												{result}
+											</p>{/each}
+									</details>{/if}
+							</fieldset>
+						</div>
+						<button
+							class="btn-accent run"
+							onclick={launch}
+							disabled={incompatibleQueueActive ||
+								!ready.length ||
+								(action === 'syncFilters' && !referenceId)}
+							>{action === 'addEdition'
+								? m('addToRows', { count: ready.length })
+								: m(action) + ' (' + ready.length + ')'}</button
+						>
+					</aside>{/if}
+			</div>
+		{/if}
+		{#if adding}<div
+				class="add-layer absolute inset-0 z-[105] grid place-items-center bg-black/55 p-3"
+			>
+				<BatchImportPage
+					existing={batch}
+					close={() => {
+						adding = false;
+						revision++;
+						void BatchService.load(batch!.id).then((data) => {
+							batch = data;
+							workflow.replaceSelection(
+								data.selectedProjectIds ?? data.projects.map((p) => p.projectId)
+							);
+							selectActiveTranslationEdition(
+								activeTranslationEditionName ||
+									Object.keys(
+										data.projects.find((p) => Object.keys(p.translations).length)?.translations ??
+											{}
+									)[0] ||
+									''
+							);
+						});
+					}}
+				/>
+			</div>{/if}
+	{/if}
+</div>
 {#if showBackgroundModal}
-	<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4">
+	<div
+		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+	>
 		<div
 			class="w-full max-w-lg rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
 			role="dialog"
@@ -1796,7 +2094,9 @@
 {/if}
 
 {#if showStyleModal && batch}
-	<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4">
+	<div
+		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+	>
 		<div
 			class="w-full max-w-xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
 			role="dialog"
@@ -1804,38 +2104,21 @@
 			aria-labelledby="batch-style-title"
 		>
 			<h2 id="batch-style-title" class="text-xl font-semibold text-[var(--text-primary)]">
-				{batchMessage('applyStyleToSelectedProjects')}
+				{action === 'copyAction' ? m('copyAction') : batchMessage('applyStyleToSelectedProjects')}
 			</h2>
-			<p class="mt-2 text-sm text-[var(--text-secondary)]">
-				{batchMessage('selectSavedPreset')}
-			</p>
-			<div class="mt-5 max-h-72 space-y-2 overflow-y-auto">
-				{#each savedStylePresets as preset (preset.id)}
-					<label
-						class="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-color)] p-3 hover:border-[var(--accent-primary)]"
-					>
-						<input
-							type="radio"
-							name="batch-style-preset"
-							value={preset.id}
-							bind:group={selectedStylePresetId}
-						/>
-						<span class="min-w-0">
-							<span class="block truncate font-medium text-[var(--text-primary)]"
-								>{preset.name}</span
-							>
-							<span class="block text-xs text-[var(--text-thirdly)]">
-								{preset.resolution.width} × {preset.resolution.height}
-								{new Date(preset.updatedAt).toLocaleDateString()}
-							</span>
-						</span>
-					</label>
-				{:else}
-					<p class="rounded-lg bg-[var(--bg-accent)] p-3 text-sm text-[var(--text-secondary)]">
-						{batchMessage('noSavedPresets')}
-					</p>
-				{/each}
-			</div>
+			{#if action !== 'copyAction'}<p class="mt-2 text-sm text-[var(--text-secondary)]">
+					{batchMessage('selectSavedPreset')}
+				</p>{/if}
+			<BatchPreset
+				{batch}
+				items={selectedProjects}
+				local={savedStylePresets}
+				copy={action === 'copyAction'}
+				bind:preset={selectedStylePreset}
+				bind:reference
+				bind:matching
+				bind:busy={presetBusy}
+			/>
 			<p class="mt-4 rounded-lg bg-[var(--bg-accent)] p-3 text-sm text-[var(--text-secondary)]">
 				{batchMessage('styleSelectedProjectsScope', { count: selectedProjects.length })}
 			</p>
@@ -1854,7 +2137,10 @@
 				<button
 					class="btn-accent h-10 px-4"
 					type="button"
-					disabled={!selectedStylePreset || !styleOverwriteConfirmed}
+					disabled={presetBusy ||
+						!selectedStylePreset?.data.groups.length ||
+						!styleOverwriteConfirmed ||
+						!selectedProjects.some((p) => p.projectId !== reference)}
 					onclick={applyStyleToBatch}
 				>
 					{batchMessage('applyStyle')}
@@ -1865,7 +2151,9 @@
 {/if}
 
 {#if showExportModal && batch}
-	<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4">
+	<div
+		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+	>
 		<div
 			class="w-full max-w-2xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
 			role="dialog"
@@ -1875,7 +2163,7 @@
 			<h2 id="batch-export-title" class="text-xl font-semibold text-[var(--text-primary)]">
 				{batchMessage('exportSelectedProjects', { count: selectedProjects.length })}
 			</h2>
-			<div class="mt-5 grid grid-cols-3 rounded-lg bg-[var(--bg-accent)] p-1">
+			<div class="export-tabs mt-5 grid rounded-lg bg-[var(--bg-accent)] p-1">
 				<button
 					class:btn-accent={exportModalTab === 'video'}
 					class="h-10 rounded-md px-4 text-sm"
@@ -1885,6 +2173,7 @@
 					{$LL.export.videoExportOption()}
 				</button>
 				<button
+					hidden={speech}
 					class:btn-accent={exportModalTab === 'youtube'}
 					class="h-10 rounded-md px-4 text-sm"
 					type="button"
@@ -1931,9 +2220,7 @@
 						<input
 							type="checkbox"
 							bind:checked={exportNonReadyProjects}
-							disabled={!ignoredExports.some(
-								(result) => result.project !== null && result.reason !== 'EXPORT_ACTIVE'
-							)}
+							disabled={!ignoredExports.some((result) => result.reason === 'SUBTITLES_MISSING')}
 						/>
 						<span>
 							<span class="block font-medium text-[var(--text-primary)]">
@@ -2008,7 +2295,7 @@
 				</p>
 			{/if}
 			{#if !exportModalLoading}
-				{#if exportModalTab !== 'subtitles'}
+				{#if !speech && exportModalTab !== 'subtitles'}
 					<label class="mt-4 flex gap-3 text-sm text-[var(--text-secondary)]">
 						<input type="checkbox" bind:checked={exportOnlyRecitation} />
 						<span>
@@ -2022,16 +2309,18 @@
 					</label>
 				{/if}
 				<div class="mt-5">
-					<p class="mb-2 text-sm text-[var(--text-secondary)]">
-						{batchMessage('selectOutputFolder')}
-					</p>
-					<button class="btn btn-icon h-10 px-4" type="button" onclick={selectBatchExportFolder}>
-						<span class="material-icons-outlined me-2 text-base">folder_open</span>
-						{batchMessage('selectOutputFolder')}
-					</button>
-					{#if exportOutputFolder}
-						<p class="mt-2 break-all text-xs text-[var(--text-thirdly)]">{exportOutputFolder}</p>
-					{/if}
+					{#if isAndroid}<ExportFolderPicker />{:else}<p
+							class="mb-2 text-sm text-[var(--text-secondary)]"
+						>
+							{batchMessage('selectOutputFolder')}
+						</p>
+						<button class="btn btn-icon h-10 px-4" type="button" onclick={selectBatchExportFolder}>
+							<span class="material-icons-outlined me-2 text-base">folder_open</span>
+							{batchMessage('selectOutputFolder')}
+						</button>
+						{#if exportOutputFolder}
+							<p class="mt-2 break-all text-xs text-[var(--text-thirdly)]">{exportOutputFolder}</p>
+						{/if}{/if}
 				</div>
 			{/if}
 			<div class="mt-6 flex justify-end gap-3">
@@ -2083,7 +2372,9 @@
 {/if}
 
 {#if showMediaModal}
-	<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4">
+	<div
+		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+	>
 		<div
 			class="w-full max-w-xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
 			role="dialog"
@@ -2111,6 +2402,9 @@
 						name="batch-media-mode"
 						value="audio_only"
 						bind:group={selectedMode}
+						onchange={() => {
+							for (const item of eligibleSelected) item.preferredMode = undefined;
+						}}
 					/>
 					<span>
 						<span class="font-medium text-[var(--text-primary)]">{batchMessage('audioOnly')}</span>
@@ -2127,6 +2421,9 @@
 						name="batch-media-mode"
 						value="audio_video"
 						bind:group={selectedMode}
+						onchange={() => {
+							for (const item of eligibleSelected) item.preferredMode = undefined;
+						}}
 					/>
 					<span>
 						<span class="font-medium text-[var(--text-primary)]">{batchMessage('audioVideo')}</span>
@@ -2140,19 +2437,23 @@
 			<p class="mt-4 rounded-lg bg-[var(--bg-accent)] p-3 text-sm text-[var(--text-secondary)]">
 				{batchMessage(selectedMode === 'audio_only' ? 'audioOnlySummary' : 'audioVideoSummary')}
 			</p>
-			{#if incompatibleProjects.length > 0}
-				<div
-					class="mt-4 rounded-lg border border-red-400/40 bg-red-400/10 p-3 text-sm text-red-300"
-				>
-					<p class="font-medium">{batchMessage('incompatibleAudioTitle')}</p>
-					<ul class="mt-2 list-inside list-disc">
-						{#each incompatibleProjects as project (project.projectId)}
-							<li>{project.projectName}</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
-
+			<details>
+				<summary>{m('commonMode')}</summary>
+				{#each eligibleSelected as item (item.projectId)}<label
+						class="flex flex-wrap justify-between"
+						>{item.projectName}<select
+							class="bg-primary"
+							value={item.preferredMode ?? ''}
+							onchange={(e) =>
+								(item.preferredMode = (e.currentTarget.value || undefined) as
+									| BatchMediaMode
+									| undefined)}
+							><option value="">{m('commonMode')}</option><option value="audio_only"
+								>{m('audioOnly')}</option
+							><option value="audio_video">{m('audioVideo')}</option></select
+						></label
+					>{/each}
+			</details>
 			<div class="mt-6 flex justify-end gap-3">
 				<button
 					class="btn btn-icon h-10 px-4"
@@ -2162,9 +2463,9 @@
 					{$LL.common.cancel()}
 				</button>
 				<button
-					class="btn btn-primary h-10 px-5"
+					class="btn-accent h-10 px-5"
 					type="button"
-					disabled={incompatibleProjects.length > 0 || queueActive}
+					disabled={queueActive}
 					onclick={startMediaImport}
 				>
 					<span class="material-icons-outlined me-2">download</span>
@@ -2175,127 +2476,10 @@
 	</div>
 {/if}
 
-{#if showAddTranslationsModal}
-	<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4 py-6">
-		<div
-			class="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="batch-add-translations-title"
-		>
-			<h2
-				id="batch-add-translations-title"
-				class="text-xl font-semibold text-[var(--text-primary)]"
-			>
-				{batchMessage('addTranslationsToProjects')}
-			</h2>
-			<div class="mt-4 grid gap-3 sm:grid-cols-2">
-				<p class="rounded-xl bg-[var(--bg-accent)] p-4 text-sm text-[var(--text-secondary)]">
-					{batchMessage('translationSelectedProjects', { count: selectedProjects.length })}
-				</p>
-				<p class="rounded-xl bg-[var(--bg-accent)] p-4 text-sm text-[var(--text-secondary)]">
-					{batchMessage('translationEligibleProjects', { count: addEligibleProjects.length })}
-				</p>
-			</div>
-			{#if translationModalLoading}
-				<p class="mt-4 text-sm text-[var(--text-secondary)]">
-					{batchMessage('translationInspectingProjects')}
-				</p>
-			{:else}
-				{#if translationInspection.some((result) => !result.eligible)}
-					<div class="mt-4 rounded-xl border border-[var(--border-color)] p-4">
-						<p class="font-medium text-[var(--text-primary)]">
-							{batchMessage('translationIgnoredProjects')}
-						</p>
-						<ul class="mt-2 space-y-1 text-sm text-[var(--text-secondary)]">
-							{#each translationInspection.filter((result) => !result.eligible) as result (result.item.projectId)}
-								<li>
-									{result.item.projectName} — {batchMessage(
-										result.reason === 'segmentation'
-											? 'translationReasonSegmentation'
-											: result.reason === 'subtitles'
-												? 'translationReasonSubtitles'
-												: 'translationReasonProject'
-									)}
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/if}
-				<input
-					class="mt-4 w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] px-3 py-2 text-[var(--text-primary)]"
-					placeholder={batchMessage('translationSearchEditions')}
-					bind:value={translationSearch}
-				/>
-				<div class="mt-3 max-h-72 space-y-2 overflow-y-auto">
-					{#each filteredAvailableEditions as edition (edition.name)}
-						<label
-							class="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-color)] p-3 hover:border-[var(--accent-primary)]"
-						>
-							<input
-								type="checkbox"
-								checked={selectedTranslationEditionNames.has(edition.name)}
-								onchange={() => toggleTranslationEdition(edition.name)}
-							/>
-							<span class="min-w-0">
-								<span class="block truncate font-medium text-[var(--text-primary)]">
-									{edition.author}
-								</span>
-								<span class="text-xs text-[var(--text-thirdly)]">{edition.language}</span>
-							</span>
-						</label>
-					{/each}
-				</div>
-				{#if selectedTranslationEditionNames.size > 0}
-					<p class="mt-4 rounded-lg bg-[var(--bg-accent)] p-3 text-sm text-[var(--text-secondary)]">
-						{batchMessage('translationAlreadyAddedCount', {
-							count: translationInspection.filter(
-								(result) =>
-									result.eligible &&
-									Array.from(selectedTranslationEditionNames).some((editionName) =>
-										result.existingEditions.includes(editionName)
-									)
-							).length
-						})}
-					</p>
-				{/if}
-				<label class="mt-4 flex items-center gap-3 text-sm text-[var(--text-primary)]">
-					<input type="checkbox" bind:checked={skipExistingTranslations} />
-					<span>{batchMessage('translationSkipExisting')}</span>
-				</label>
-				{#if !skipExistingTranslations}
-					<p
-						class="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-200"
-					>
-						{batchMessage('translationReplaceWarning')}
-					</p>
-				{/if}
-			{/if}
-			<div class="mt-6 flex justify-end gap-3">
-				<button
-					class="btn btn-icon h-10 px-4"
-					type="button"
-					onclick={() => (showAddTranslationsModal = false)}
-				>
-					{$LL.common.cancel()}
-				</button>
-				<button
-					class="btn btn-primary h-10 px-5"
-					type="button"
-					disabled={translationModalLoading ||
-						addEligibleProjects.length === 0 ||
-						selectedTranslationEditionNames.size === 0}
-					onclick={startAddingTranslations}
-				>
-					{batchMessage('translationAdd')}
-				</button>
-			</div>
-		</div>
-	</div>
-{/if}
-
 {#if showFetchTranslationsModal && activeTranslationEditionName}
-	<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4">
+	<div
+		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+	>
 		<div
 			class="w-full max-w-xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
 			role="dialog"
@@ -2314,7 +2498,7 @@
 					class="mt-2 w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] px-3 py-2 text-[var(--text-primary)]"
 					value={activeTranslationEditionName}
 					onchange={(event) =>
-						void changeActiveTranslationEdition((event.currentTarget as HTMLSelectElement).value)}
+						void selectActiveTranslationEdition((event.currentTarget as HTMLSelectElement).value)}
 				>
 					{#each translationEditionNames as editionName (editionName)}
 						<option value={editionName}>
@@ -2355,7 +2539,7 @@
 					{$LL.common.cancel()}
 				</button>
 				<button
-					class="btn btn-primary h-10 px-5"
+					class="btn-accent h-10 px-5"
 					type="button"
 					disabled={fetchEligibleProjects.length === 0}
 					onclick={startFetchingTranslations}
@@ -2368,7 +2552,9 @@
 {/if}
 
 {#if showSegmentationModal}
-	<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4 py-6">
+	<div
+		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4 py-6"
+	>
 		<div
 			class="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
 			role="dialog"
@@ -2397,15 +2583,20 @@
 						</p>
 					</div>
 					<div class="rounded-xl bg-[var(--bg-accent)] p-4 text-sm text-[var(--text-secondary)]">
-						<p>
-							{batchMessage('segmentationRuntime', {
-								value: batchMessage(
-									segmentationConfiguration?.mode === 'local'
-										? 'segmentationRuntimeLocal'
-										: 'segmentationRuntimeCloud'
-								)
-							})}
-						</p>
+						<label class="block mb-2"
+							>{$LL.editor.selectRuntime()}
+							<select
+								class="block w-full mt-1 rounded-lg bg-primary text-primary p-2"
+								bind:value={segmentationMode}
+								onchange={() => {
+									localReady = false;
+									batchPermission = false;
+								}}
+							>
+								<option value="api">{batchMessage('segmentationRuntimeCloud')}</option>
+								<option value="local">{batchMessage('segmentationRuntimeLocal')}</option>
+							</select>
+						</label>
 						<p>
 							{batchMessage('segmentationModel', {
 								value: segmentationConfiguration?.snapshot.model ?? ''
@@ -2478,7 +2669,21 @@
 							})}
 						</p>
 						<label class="mt-3 flex items-start gap-3 text-sm text-[var(--text-primary)]">
-							<input type="checkbox" class="mt-0.5" bind:checked={replaceExistingSubtitles} />
+							<input
+								type="checkbox"
+								class="mt-0.5"
+								bind:checked={alignExisting}
+								onchange={() => (replaceExistingSubtitles = false)}
+							/>
+							<span>{$LL.editor.recitationAI.align()}</span></label
+						>
+						<label class="mt-3 flex items-start gap-3 text-sm text-[var(--text-primary)]">
+							<input
+								type="checkbox"
+								class="mt-0.5"
+								bind:checked={replaceExistingSubtitles}
+								onchange={() => (alignExisting = false)}
+							/>
 							<span>{batchMessage('segmentationReplaceExisting')}</span>
 						</label>
 					</div>
@@ -2508,7 +2713,7 @@
 					{$LL.common.cancel()}
 				</button>
 				<button
-					class="btn btn-primary h-10 px-5"
+					class="btn-accent h-10 px-5"
 					type="button"
 					disabled={segmentationModalLoading ||
 						!!segmentationRuntimeError ||
@@ -2525,7 +2730,9 @@
 {/if}
 
 {#if showReviewEditionModal}
-	<div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4">
+	<div
+		class="dialog-layer absolute inset-0 z-[120] flex items-center justify-center bg-black/55 px-4"
+	>
 		<div
 			class="w-full max-w-md rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-6 shadow-2xl"
 			role="dialog"
@@ -2533,9 +2740,20 @@
 			aria-labelledby="batch-review-edition-title"
 		>
 			<h2 id="batch-review-edition-title" class="text-xl font-semibold text-[var(--text-primary)]">
-				{batchMessage('selectTranslationEdition')}
+				{m('reviewEditor')}
 			</h2>
 			<div class="mt-4 space-y-2">
+				{#if firstSeg}<button
+						class="btn flex w-full items-center justify-between px-4 py-3 text-start"
+						onclick={() => {
+							showReviewEditionModal = false;
+							void review(firstSeg!.projectId);
+						}}
+						>{m(speech ? 'transcribe' : 'aiSegmentation')}<span class="text-xs"
+							>{selectedProjects.filter((p) => p.segmentation.status === 'needs_review')
+								.length}</span
+						></button
+					>{/if}
 				{#each translationEditionsNeedingReview as editionName (editionName)}
 					<button
 						class="btn flex w-full items-center justify-between px-4 py-3 text-start"
@@ -2543,10 +2761,10 @@
 						onclick={async () => {
 							selectActiveTranslationEdition(editionName);
 							showReviewEditionModal = false;
-							const first = projects.find(
+							const first = selectedProjects.find(
 								(project) => project.translations[editionName]?.status === 'needs_review'
 							);
-							if (first) await reviewTranslationProject(first.projectId);
+							if (first) await review(first.projectId, editionName);
 						}}
 					>
 						<span>
@@ -2555,7 +2773,7 @@
 							]?.editionAuthor ?? editionName}
 						</span>
 						<span class="text-xs text-[var(--text-thirdly)]">
-							{projects.filter(
+							{selectedProjects.filter(
 								(project) => project.translations[editionName]?.status === 'needs_review'
 							).length}
 						</span>
@@ -2574,3 +2792,505 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.workspace {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		max-height: 100dvh;
+		min-width: 0;
+		background: var(--bg-primary);
+		color: var(--text-primary);
+		font-size: 13px;
+		--line: 1px solid var(--border-color);
+		--blue: var(--accent-primary);
+		--wash: color-mix(in srgb, var(--blue) 14%, var(--bg-secondary));
+	}
+	.body,
+	.bar,
+	.pair,
+	nav,
+	.workspace h3,
+	.group,
+	.editions label {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.body {
+		flex: 1;
+		align-items: stretch;
+		min-height: 0;
+		gap: 0;
+	}
+	.center {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+	}
+	.workspace button {
+		padding: 7px;
+		border-radius: 8px;
+		text-align: start;
+	}
+	.workspace button:not(:disabled, .btn-accent):hover,
+	.workspace button[aria-pressed='true'],
+	.soft,
+	.chosen {
+		background: var(--wash);
+		color: var(--blue);
+	}
+	nav {
+		padding: 6px 14px;
+		min-height: 44px;
+		background: var(--bg-secondary);
+		border-bottom: var(--line);
+	}
+	nav button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 35px;
+	}
+	nav button[aria-pressed='true'] {
+		border-bottom: 2px solid currentColor;
+		border-radius: 0;
+		background: transparent;
+	}
+	.ready {
+		color: var(--success-color, #22cba6);
+	}
+	.workspace h3 :global(svg),
+	.group :global(svg) {
+		color: var(--blue);
+	}
+	nav .home span {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	nav .home {
+		margin-inline-end: auto;
+		max-width: 28%;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	nav .btn-accent,
+	.pair input {
+		margin-inline-start: auto;
+	}
+	aside {
+		padding: 12px 16px;
+		overflow: auto;
+		background: var(--bg-secondary);
+	}
+	.workspace h3 {
+		font-weight: 600;
+		font-size: 14px;
+		padding-block: 8px;
+	}
+	.workspace :is(input:not([type='checkbox']), select) {
+		width: 100%;
+		min-width: 0;
+		padding: 8px;
+		background-color: var(--bg-primary);
+		border: var(--line);
+		border-radius: 8px;
+		margin-block: 6px;
+		max-width: 100%;
+	}
+	.workspace .pair input {
+		width: min(210px, 40%);
+	}
+	.workspace .group {
+		width: 100%;
+		min-height: 44px;
+		font-weight: 600;
+	}
+	.choices {
+		margin-inline-start: 13px;
+		padding-inline-start: 10px;
+		border-inline-start: var(--line);
+	}
+	.choices button {
+		display: block;
+		width: 100%;
+		font-size: 12px;
+		min-height: 36px;
+		line-height: 1.4;
+	}
+	header {
+		padding: 22px 18px 9px;
+	}
+	h2 {
+		font-size: 21px;
+		font-weight: 600;
+	}
+	small {
+		display: block;
+		color: var(--text-secondary);
+		font-size: 11px;
+	}
+	h2 small {
+		display: inline;
+	}
+	.pair:first-child {
+		justify-content: space-between;
+		margin-bottom: 12px;
+	}
+	.pair button {
+		flex: none;
+	}
+	.bar {
+		min-height: 43px;
+		background: var(--wash);
+		padding-inline: 14px;
+		border-block: var(--line);
+	}
+	.bar button {
+		color: var(--blue);
+	}
+	.settings fieldset {
+		min-width: 0;
+	}
+	.settings label,
+	.settings details,
+	.settings p {
+		display: block;
+		margin-block: 10px;
+	}
+	.settings label {
+		font-size: 12px;
+	}
+	.settings h3,
+	fieldset {
+		border-bottom: var(--line);
+	}
+	.settings .editions {
+		max-height: 28vh;
+		overflow: auto;
+	}
+	.editions label {
+		display: flex;
+		cursor: pointer;
+		border: var(--line);
+		padding: 8px;
+		border-radius: 6px;
+	}
+	.settings summary {
+		cursor: pointer;
+	}
+	.workspace .run,
+	.workspace .mobile.btn-accent {
+		position: sticky;
+		bottom: 0;
+		text-align: center;
+		width: 100%;
+		min-height: 40px;
+		margin-block: 10px;
+	}
+	.divider {
+		display: flex;
+		width: 5px;
+	}
+	.mobile {
+		display: none;
+	}
+	.workspace button:disabled {
+		opacity: 0.5;
+	}
+	.workspace :is(aside, fieldset) {
+		overflow-wrap: anywhere;
+	}
+	:global([aria-labelledby^='batch-'][role='dialog']) {
+		max-height: 100%;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		overflow: auto;
+	}
+	@media (max-width: 1000px) {
+		aside,
+		.divider {
+			display: none;
+		}
+		.workspace .mobile {
+			display: block;
+		}
+		aside.open {
+			display: block;
+			position: absolute;
+			inset: auto 0 0;
+			z-index: 101;
+			width: 100% !important;
+			max-height: 94%;
+			box-shadow: 0 0 0 100vh #0008;
+			padding-bottom: max(12px, env(safe-area-inset-bottom));
+			border-radius: 14px 14px 0 0;
+		}
+		.workspace h3 {
+			justify-content: space-between;
+			text-align: center;
+		}
+		:global([dir='rtl']) .workspace :is(nav .home, .settings > h3 button:first-child) :global(svg) {
+			transform: scaleX(-1);
+		}
+		.workspace .mobile.btn-accent {
+			width: calc(100% - 24px);
+			margin: 10px 12px max(10px, env(safe-area-inset-bottom));
+		}
+		.workspace {
+			font-size: 12px;
+		}
+		.workspace .home span {
+			display: none;
+		}
+		.workspace .home {
+			margin: 0;
+		}
+		nav button {
+			gap: 3px;
+		}
+		.workspace nav button {
+			padding: 5px;
+		}
+		nav button:not(.home) :global(svg) {
+			display: none;
+		}
+		nav {
+			justify-content: space-evenly;
+			gap: 3px;
+			padding: 4px;
+		}
+		nav .btn-accent {
+			margin: 0;
+		}
+		header {
+			padding: 12px 10px 4px;
+		}
+		h2 {
+			font-size: 16px;
+		}
+		.pair {
+			gap: 2px;
+		}
+		.bar {
+			font-size: 11px;
+			padding-inline: 10px;
+		}
+		.workspace .pair button {
+			padding: 6px;
+		}
+		.pair:first-child {
+			margin-bottom: 5px;
+		}
+		.workspace .pair input {
+			max-width: 36%;
+		}
+	}
+
+	.empty {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+		text-align: center;
+		padding: 24px;
+		gap: 12px;
+		overflow: auto;
+		min-height: 0;
+	}
+	.empty :global(svg) {
+		color: var(--blue);
+	}
+	.empty strong {
+		font-size: 19px;
+	}
+	.empty p {
+		max-width: 38ch;
+		color: var(--text-secondary);
+		line-height: 1.6;
+	}
+	.workspace .empty button,
+	.pair button {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		justify-content: center;
+	}
+	.workspace .empty button {
+		padding: 10px 16px;
+		min-height: 42px;
+	}
+	.empty button :global(svg) {
+		color: inherit;
+	}
+	.workspace .settings {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		padding-block-end: 0;
+	}
+	.settings-scroll {
+		overflow: auto;
+		min-height: 0;
+		padding: 6px 2px 12px;
+	}
+	.workspace .settings .run {
+		flex: none;
+		margin-block: 14px;
+		position: static;
+	}
+	.settings .ready p {
+		color: var(--text-secondary);
+		padding-inline-start: 8px;
+	}
+	.settings details {
+		padding: 10px;
+		background: var(--bg-primary);
+		border-radius: 8px;
+	}
+	.workspace .group[aria-expanded='true'] {
+		color: var(--blue);
+	}
+	.workspace .choices button[aria-pressed='true'] {
+		font-weight: 600;
+	}
+	.bar {
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.bar button {
+		max-width: 100%;
+	}
+	.dialog-layer {
+		padding-block: 14px;
+		backdrop-filter: blur(4px);
+	}
+	.dialog-layer :global(button.destination),
+	.workspace :global(button.destination) {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		min-height: 44px;
+		margin-top: 6px;
+		border-radius: 8px;
+		border: 1px solid var(--border-color);
+	}
+	.dialog-layer [role='dialog'] {
+		font-size: 14px;
+	}
+	.dialog-layer [role='dialog'] > div:last-child:has(> button) {
+		position: sticky;
+		bottom: -1.5rem;
+		background: var(--bg-secondary);
+		padding-block: 12px;
+		margin-bottom: -12px;
+		border-top: var(--line, 1px solid var(--border-color));
+		flex-wrap: wrap;
+	}
+	.dialog-layer [role='dialog'] button {
+		min-height: 40px;
+		height: auto;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.dialog-layer [role='dialog'] details {
+		margin-block: 12px;
+	}
+	.dialog-layer [role='dialog'] summary {
+		cursor: pointer;
+		padding: 8px 0;
+	}
+	.dialog-layer label:has(input[type='radio']:checked) {
+		border-color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 9%, transparent);
+	}
+	.export-tabs {
+		grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+		gap: 4px;
+	}
+	.export-tabs button {
+		padding: 6px;
+		font-size: 13px;
+	}
+	@media (max-width: 1000px) {
+		.workspace .settings:not(.open) {
+			display: none;
+		}
+		.workspace .settings.open {
+			display: flex;
+		}
+		.workspace aside.open {
+			padding: 12px 16px;
+		}
+		.workspace aside.open h3 {
+			margin: 0;
+			position: sticky;
+			top: -12px;
+			z-index: 2;
+			background: var(--bg-secondary);
+		}
+		.workspace aside.open .choices button,
+		.workspace aside.open .group {
+			min-height: 44px;
+			font-size: 14px;
+		}
+		.workspace .mobile.btn-accent {
+			min-height: 44px;
+		}
+		.workspace aside.open .mobile {
+			min-height: 40px;
+			min-width: 40px;
+		}
+	}
+	@media (max-width: 600px) {
+		.workspace .add-layer {
+			padding: 0;
+		}
+		.dialog-layer {
+			padding: 6px;
+		}
+		.dialog-layer :global(button.destination),
+		.workspace :global(button.destination) {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			width: 100%;
+			min-height: 44px;
+			margin-top: 6px;
+			border-radius: 8px;
+			border: 1px solid var(--border-color);
+		}
+		.dialog-layer [role='dialog'] {
+			padding: 16px;
+		}
+		.dialog-layer [role='dialog'] h2 {
+			font-size: 17px;
+		}
+		.dialog-layer [role='dialog'] > div:last-child:has(> button) {
+			bottom: -16px;
+			gap: 8px;
+		}
+		.dialog-layer [role='dialog'] > div:last-child > button {
+			padding-inline: 10px;
+			flex: auto;
+			justify-content: center;
+		}
+		.dialog-layer [role='dialog'] :is(select, input) {
+			max-width: 100%;
+			min-width: 0;
+		}
+		.dialog-layer [role='dialog'] .grid-cols-2:not(.export-tabs) {
+			grid-template-columns: 1fr;
+		}
+		.workspace .pair button {
+			min-height: 36px;
+		}
+	}
+</style>

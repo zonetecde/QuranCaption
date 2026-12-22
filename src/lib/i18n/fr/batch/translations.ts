@@ -17,7 +17,7 @@ export default {
 	translationNeedsReview: 'Traductions à vérifier',
 	translationManuallyVerified: 'Vérifiée manuellement',
 	translationFailed: 'Échec',
-	translationQueueSummary: '{completed} / {total} {{total:projet traité|projets traités}}',
+	translationQueueSummary: '{completed} / {total} traductions traitées',
 	translationCounts: '{complete}/{total} complètes · {pending} restantes · {fetched} récupérées',
 	translationSelectedProjects: 'Projets sélectionnés : {count}',
 	translationEligibleProjects: 'Projets éligibles : {count}',

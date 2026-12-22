@@ -10,7 +10,12 @@ import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManag
  * @param {string} label Commande à enregistrer.
  * @returns {{destroy: () => void}} Nettoyage après fermeture du contrôle.
  */
-export function inputHistory(node: HTMLInputElement | HTMLTextAreaElement, label: string) {
+export function inputHistory(
+	node: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+	label: string
+) {
+	if (label === 'batch export settings' && !globalState.shared.batchReview.active)
+		return { destroy: () => {} };
 	const project = globalState.currentProject!;
 	const { history } = getProjectSession(project);
 	const listeners = new AbortController();

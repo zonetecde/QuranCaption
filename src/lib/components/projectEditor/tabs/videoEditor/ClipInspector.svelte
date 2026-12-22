@@ -281,7 +281,7 @@
 			value={Number(value.toFixed(2))}
 			disabled={blocked}
 			aria-label={label}
-			use:inputHistory={label}
+			use:inputHistory={'adjust visual clip'}
 			use:scrubNumber={speed}
 			oninput={(e) => {
 				const n = e.currentTarget.valueAsNumber;
@@ -338,7 +338,7 @@
 			{value}
 			disabled={blocked}
 			aria-label={label}
-			use:inputHistory={label}
+			use:inputHistory={'adjust visual clip'}
 			oninput={(e) => edit(id, e.currentTarget.valueAsNumber)}
 		/>
 		{@render numberField(

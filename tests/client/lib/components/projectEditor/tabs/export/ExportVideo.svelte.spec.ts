@@ -10,6 +10,7 @@ import ExportQueue from '$lib/services/export/ExportQueue';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+import TitleBar from '$lib/components/shell/TitleBar.svelte';
 import ExportMonitor from '$lib/components/export/ExportMonitor.svelte';
 import { openPath } from '@tauri-apps/plugin-opener';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
@@ -19,9 +20,8 @@ import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svel
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
-import { TrackType } from '$lib/classes/enums';
 import { Asset } from '$lib/classes/media/Asset.svelte';
-import { AssetType, ProjectEditorTabs } from '$lib/classes/enums';
+import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { Style, VideoStyle } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
@@ -158,9 +158,10 @@ test('pauses and resumes a live video without storing a restart state', async ()
 	globalState.exportations = [job];
 	globalState.uiState.showExportMonitor = true;
 	try {
-		const { container } = render(ExportMonitor);
+		globalState.currentProject = null;
+		const { container } = render(TitleBar);
 		await userEvent.click(container.querySelector('button[aria-label="Pause"]')!);
-		expect(invoke.mock.calls[0].slice(0, 2)).toEqual([
+		expect(invoke.mock.calls.find(([cmd]) => cmd === 'set_export_paused')?.slice(0, 2)).toEqual([
 			'set_export_paused',
 			{ exportId: '41', paused: true }
 		]);
@@ -168,6 +169,9 @@ test('pauses and resumes a live video without storing a restart state', async ()
 		expect(job.toJSON()).not.toHaveProperty('manualPause');
 		expect(job.toJSON()).not.toHaveProperty('pausedAt');
 		await userEvent.click(container.querySelector('button[aria-label="Resume"]')!);
+		expect(globalState.uiState.showExportMonitor).toBe(true);
+		document.body.click();
+		expect(globalState.uiState.showExportMonitor).toBe(false);
 		expect(job.pausedAt).toBeNull();
 		expect(job.pausedMs).toBeGreaterThanOrEqual(0);
 	} finally {

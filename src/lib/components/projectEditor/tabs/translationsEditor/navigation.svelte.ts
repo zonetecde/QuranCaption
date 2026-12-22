@@ -1,3 +1,4 @@
+import { globalState } from '$lib/runes/globalState.svelte';
 import { untrack } from 'svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -9,7 +10,6 @@ import {
 	type Passage,
 	type Row
 } from '$lib/editor/translations/coverage';
-import { synchronizeBatchTranslationEditorFilters } from '$lib/services/batch/BatchTranslationService';
 
 export type Criterion = Project['projectEditorState']['translationsEditor']['rangeFilter'];
 /**
@@ -50,7 +50,13 @@ export function navigation(project: Project) {
 	const partialStatuses = ['to review', 'ai error', 'error', 'reviewed', 'automatically trimmed'];
 	const rows = $derived(translationRows(track.clips));
 	const visible = $derived(
-		catalog.addedTranslationEditions.filter((e) => e.showInTranslationsEditor)
+		catalog.addedTranslationEditions.filter(
+			(e) =>
+				e.showInTranslationsEditor ||
+				(globalState.shared.batchReview.active &&
+					globalState.shared.batchReview.currentProjectId === project.detail.id &&
+					globalState.shared.batchReview.editionName === e.name)
+		)
 	);
 
 	let pinned = $state<number | null>(null);
@@ -229,12 +235,10 @@ export function navigation(project: Project) {
 		}
 		if (scroll) target = { id };
 	}
-	/** @returns {void} Partage les filtres communs avec le lot. */
+	/** @returns {void} Actualise les résultats de cet éditeur. */
 	function sync(): void {
 		revision++;
 		pinned = null;
-		if (project.detail.batchId !== null && !speech)
-			void synchronizeBatchTranslationEditorFilters(project.detail.batchId, project);
 	}
 	/** @param {string[]} list Statuts actifs. @param {Criterion} kind Diagnostic. @returns {void} */
 	function filter(list = statuses, kind: Criterion = ''): void {

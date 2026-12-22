@@ -16,7 +16,7 @@ export default {
 	translationNeedsReview: 'Terjemahan perlu ditinjau',
 	translationManuallyVerified: 'Terverifikasi manual',
 	translationFailed: 'Gagal',
-	translationQueueSummary: '{completed} / {total} proyek diproses',
+	translationQueueSummary: '{completed} / {total} terjemahan diproses',
 	translationCounts: '{complete}/{total} selesai · {pending} tersisa · {fetched} diambil',
 	translationSelectedProjects: 'Proyek dipilih: {count}',
 	translationEligibleProjects: 'Proyek yang memenuhi syarat: {count}',

@@ -1,3 +1,4 @@
+import { previousEdit } from '../batch/collective.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import type { History, Synchronous } from '$lib/core/History';
 import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -29,8 +30,8 @@ export class ProjectHistoryManager {
 			);
 		const history = ProjectHistoryManager.active;
 		projectHistoryAvailability.set({
-			canUndo: history?.canUndo ?? false,
-			canRedo: history?.canRedo ?? false
+			canUndo: history?.canUndo || previousEdit(true),
+			canRedo: history?.canRedo || previousEdit(false)
 		});
 	}
 
@@ -101,11 +102,19 @@ export class ProjectHistoryManager {
 
 	/** @returns {boolean} Commande annulée. */
 	static undo(): boolean {
-		return !globalState.shared.wbwEdit.requestClose && !!this.active?.undo() && this.refresh();
+		return (
+			!globalState.shared.wbwEdit.requestClose &&
+			(!!this.active?.undo() || previousEdit(true, true)) &&
+			this.refresh()
+		);
 	}
 
 	/** @returns {boolean} Commande rétablie. */
 	static redo(): boolean {
-		return !globalState.shared.wbwEdit.requestClose && !!this.active?.redo() && this.refresh();
+		return (
+			!globalState.shared.wbwEdit.requestClose &&
+			(!!this.active?.redo() || previousEdit(false, true)) &&
+			this.refresh()
+		);
 	}
 }

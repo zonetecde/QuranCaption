@@ -101,6 +101,8 @@ export interface BatchStyleState {
 export type BatchExportStatus = 'not_started' | 'queued' | 'processing' | 'completed' | 'failed';
 
 export interface BatchExportState {
+	sourceStamp?: number;
+	stale?: boolean;
 	status: BatchExportStatus;
 	progress: number;
 	outputPath: string | null;
@@ -180,7 +182,29 @@ export function createDefaultBatchSegmentationState(): BatchSegmentationState {
 	};
 }
 
+export interface BatchVariant {
+	id: number;
+	name: string;
+	editions: string[] | null;
+	presetId: number | null;
+	preset?: import('../styles/types').VideoStyleFileData;
+	presetName?: string;
+	matching: { mode: 'matchAuto' | 'matchKeep' | 'matchCustom'; choices: Record<string, string> };
+	width?: number;
+	height?: number;
+	folder: string;
+	pattern: string;
+	fps: number;
+	codec?: 'h264' | 'h265';
+	bitrate?: number;
+	enabled?: boolean;
+	outputs: Record<number, BatchExportState>;
+}
+
 export interface BatchProjectItem {
+	durationMs?: number;
+	preferredMode?: BatchMediaMode;
+	catalog?: { recitationId: number; surahId: number };
 	order: number;
 	projectId: number;
 	projectName: string;
@@ -205,6 +229,7 @@ export function isBatchProjectSegmentationVerified(item: BatchProjectItem): bool
 }
 
 export interface BatchDetail {
+	kind?: 'recitation' | 'speech';
 	id: number;
 	name: string;
 	createdAt: Date;
@@ -219,6 +244,9 @@ export class Batch extends SerializableBase {
 	static NAME_MAX_LENGTH = 80;
 
 	version = 1 as const;
+	kind: 'recitation' | 'speech' = 'recitation';
+	variants: BatchVariant[] = [];
+	sharedElements: Record<string, Record<number, number>> = {};
 	id: number;
 	name: string;
 	createdAt: Date;
@@ -263,6 +291,7 @@ export class Batch extends SerializableBase {
 		const reciters = new Set(this.projects.map((project) => project.reciter));
 		return {
 			id: this.id,
+			kind: this.kind,
 			name: this.name,
 			createdAt: this.createdAt,
 			updatedAt: this.updatedAt,
@@ -321,6 +350,9 @@ export class Batch extends SerializableBase {
 					);
 					return {
 						order: Number(project.order),
+						durationMs: project.durationMs,
+						preferredMode: project.preferredMode,
+						catalog: project.catalog,
 						projectId: Number(project.projectId),
 						projectName: String(project.projectName ?? ''),
 						reciter: String(project.reciter ?? ''),
@@ -358,7 +390,7 @@ export class Batch extends SerializableBase {
 				})
 			: [];
 
-		return new Batch(
+		const batch = new Batch(
 			String(data.name ?? ''),
 			projects,
 			Number(data.id),
@@ -376,7 +408,11 @@ export class Batch extends SerializableBase {
 			data.status
 				? (Status.fromJSON(data.status as Record<string, unknown>) as Status)
 				: Status.NOT_SET
-		) as unknown as T;
+		);
+		batch.kind = data.kind === 'speech' ? 'speech' : 'recitation';
+		batch.sharedElements = (data.sharedElements ?? {}) as Batch['sharedElements'];
+		if (Array.isArray(data.variants)) batch.variants = data.variants;
+		return batch as unknown as T;
 	}
 }
 

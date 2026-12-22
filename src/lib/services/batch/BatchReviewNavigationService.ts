@@ -1,3 +1,11 @@
+import { refreshEditions } from './batchEditions';
+import {
+	ClipWithTranslation,
+	isClipPendingVerification
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import { clearEdits, flushEdits } from './collective.svelte';
+import { reviewPreferences } from '$lib/editor/session/projectFile';
+
 import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
 import { projectTask } from '../providers/projectTask';
 import { ProjectEditorTabs } from '$lib/classes/enums';
@@ -47,6 +55,13 @@ export function startBatchReview(
 	editionName: string | null = null,
 	scope: 'flagged' | 'batch' = 'flagged'
 ): void {
+	clearEdits();
+	Object.assign(globalState.shared.batchReview, {
+		writeScope: 'onlyHere',
+		selection: [],
+		members: [],
+		reviewIds: undefined
+	});
 	globalState.shared.batchReview.active = true;
 	globalState.shared.batchReview.kind = kind;
 	globalState.shared.batchReview.scope = scope;
@@ -61,6 +76,13 @@ export function startBatchReview(
  * @returns {void}
  */
 export function stopBatchReview(): void {
+	clearEdits();
+	Object.assign(globalState.shared.batchReview, {
+		writeScope: 'onlyHere',
+		selection: [],
+		members: [],
+		reviewIds: undefined
+	});
 	globalState.shared.batchReview.active = false;
 	globalState.shared.batchReview.kind = null;
 	globalState.shared.batchReview.scope = 'flagged';
@@ -96,23 +118,79 @@ function showReviewProject(
 ): void {
 	let scrollTarget: number | null = null;
 	if (project.detail.batchId !== batchId) throw new Error('INVALID_BATCH_REVIEW_PROJECT');
-	project.projectEditorState.currentTab =
-		kind === 'translation' ? ProjectEditorTabs.Translations : ProjectEditorTabs.SubtitlesEditor;
+	if (scope === 'flagged')
+		project.projectEditorState.currentTab =
+			kind === 'translation' ? ProjectEditorTabs.Translations : ProjectEditorTabs.SubtitlesEditor;
 	if (kind === 'translation' && editionName) {
-		if (!getProjectSubtitleClips(project).some((clip) => !!clip.translations[editionName]))
+		const clips =
+			project.kind === 'speech'
+				? project.content.timeline
+						.getSubtitleTrack()
+						.clips.filter((c) => c instanceof ClipWithTranslation)
+				: getProjectSubtitleClips(project);
+		if (!clips.some((clip) => !!clip.translations[editionName]))
 			throw new Error('INVALID_BATCH_REVIEW_EDITION');
 		if (scope === 'flagged') {
 			const editor = project.projectEditorState.translationsEditor;
-			editor.checkOnlyFilters(['to review', 'ai error', 'error', 'undefined']);
+			reviewPreferences.set(project.projectEditorState, {
+				translationsEditor: {
+					filters: { ...editor.filters },
+					editionFilter: editor.editionFilter,
+					rangeFilter: editor.rangeFilter,
+					searchQuery: editor.searchQuery,
+					onlyShowOverlappingSubtitles: editor.onlyShowOverlappingSubtitles
+				}
+			});
+			editor.checkOnlyFilters([
+				'to review',
+				'ai error',
+				'error',
+				'undefined',
+				...(project.kind === 'speech' ? ['to translate', 'ai translated'] : [])
+			]);
 			editor.editionFilter = editionName;
+			editor.rangeFilter = '';
 			editor.searchQuery = '';
 			editor.onlyShowOverlappingSubtitles = false;
-			const firstPending = getProjectSubtitleClips(project).find((clip) => {
+			const firstPending = clips.find((clip) => {
 				const translation = clip.translations[editionName] as VerseTranslation | undefined;
 				return !!translation && !translation.isStatusComplete();
 			});
 			scrollTarget = firstPending?.id ?? null;
 		}
+	}
+	if (scope === 'flagged' && kind === 'segmentation' && project.kind === 'recitation') {
+		const editor = project.projectEditorState.subtitlesEditor;
+		const first = getProjectSubtitleClips(project).find(isClipPendingVerification);
+		if (first) {
+			reviewPreferences.set(project.projectEditorState, {
+				subtitlesEditor: { listMode: editor.listMode }
+			});
+			editor.listMode = 'review';
+			editor.editSubtitle = first;
+			globalState.shared.guidedReviewId = first.id;
+			project.projectEditorState.timeline.cursorPosition = first.startTime;
+		}
+	}
+	if (scope === 'flagged' && kind === 'segmentation' && project.kind === 'speech') {
+		const first = project.content.timeline
+			.getSubtitleTrack()
+			.clips.find(
+				(c) =>
+					c instanceof ClipWithTranslation &&
+					(isClipPendingVerification(c) ||
+						(!c.hasBeenVerified &&
+							Reflect.get(c, 'parts')?.some((part: { type: string }) => part.type !== 'text')))
+			);
+		if (first) {
+			project.projectEditorState.timeline.cursorPosition = first.startTime;
+			globalState.shared.guidedReviewId = first.id;
+		}
+	}
+	const context = globalState.shared.batchReview;
+	if (context.writeScope === 'selectedScope' && !context.selection?.includes(project.detail.id)) {
+		context.writeScope = 'onlyHere';
+		toast.error(reviewMessage('outside'));
 	}
 	globalState.currentProject = project;
 	globalState.shared.translationScrollTargetClipId = scrollTarget;
@@ -124,7 +202,11 @@ function showReviewProject(
  * @param {number} projectId Identifiant du projet signalé.
  * @returns {Promise<boolean>} `true` lorsque le projet a été ouvert.
  */
-export async function openBatchReviewProject(batchId: number, projectId: number): Promise<boolean> {
+export async function openBatchReviewProject(
+	batchId: number,
+	projectId: number,
+	ids?: number[]
+): Promise<boolean> {
 	const current = beginProjectOpening();
 	try {
 		const batch = await BatchService.load(batchId);
@@ -137,6 +219,7 @@ export async function openBatchReviewProject(batchId: number, projectId: number)
 		if (!current()) return false;
 		showReviewProject(project, batchId);
 		startBatchReview(batchId, projectId);
+		globalState.shared.batchReview.reviewIds = ids;
 		globalState.currentBatchId = batchId;
 		return true;
 	} catch {
@@ -155,7 +238,8 @@ export async function openBatchReviewProject(batchId: number, projectId: number)
 export async function openBatchTranslationReviewProject(
 	batchId: number,
 	projectId: number,
-	editionName: string
+	editionName: string,
+	ids?: number[]
 ): Promise<boolean> {
 	const current = beginProjectOpening();
 	try {
@@ -171,6 +255,7 @@ export async function openBatchTranslationReviewProject(
 		if (!current()) return false;
 		showReviewProject(project, batchId, 'translation', editionName);
 		startBatchReview(batchId, projectId, 'translation', editionName);
+		globalState.shared.batchReview.reviewIds = ids;
 		globalState.shared.batchTranslationEditionName = editionName;
 		globalState.currentBatchId = batchId;
 		return true;
@@ -201,13 +286,40 @@ async function saveAndReconcileCurrent(): Promise<{
 		project.detail.batchId !== session.batchId
 	)
 		throw new Error('INVALID_BATCH_REVIEW_SESSION');
+	await flushEdits();
 	if (!(await saveBeforeLeave(project))) return null;
 	const isCurrent = projectTask(project);
 	const batch = await BatchService.load(session.batchId);
 	if (!isCurrent()) return null;
 	const item = batch.projects.find((candidate) => candidate.projectId === project.detail.id);
 	if (!item) throw new Error('INVALID_BATCH_REVIEW_PROJECT');
-	if (session.kind === 'translation' && session.editionName) {
+	let refreshed = false;
+	if (project.content.timeline.tracks) {
+		refreshed = refreshEditions(project, item);
+		const count = project.content.timeline.getSubtitleTrack().clips.length;
+		if (count !== item.segmentation.segmentsApplied) {
+			item.segmentation.segmentsApplied = count;
+			if (!count) item.segmentation.status = 'not_started';
+			else if (item.segmentation.status === 'not_started')
+				item.segmentation.status = 'auto_verified';
+			refreshed = true;
+		}
+		if (
+			item.durationMs !== project.detail.duration.ms ||
+			item.reciter !== project.detail.reciter ||
+			item.projectName !== project.detail.name
+		) {
+			item.durationMs = project.detail.duration.ms;
+			item.reciter = project.detail.reciter;
+			item.projectName = project.detail.name;
+			refreshed = true;
+		}
+	}
+	if (
+		session.kind === 'translation' &&
+		session.editionName &&
+		item.translations[session.editionName]
+	) {
 		const state = item.translations[session.editionName];
 		if (!state) throw new Error('INVALID_BATCH_REVIEW_EDITION');
 		state.review = getProjectTranslationReviewCounts(project, session.editionName);
@@ -215,9 +327,23 @@ async function saveAndReconcileCurrent(): Promise<{
 		state.progress = 100;
 		state.completedAt = state.review.pending === 0 ? new Date() : null;
 		batch.updatedAt = new Date();
-		await BatchService.save(batch);
-	} else if (await reconcileBatchProjectSegmentation(batch, item, project)) {
-		await BatchService.save(batch);
+		try {
+			await BatchService.save(batch);
+		} catch {
+			toast.error(reviewMessage('reviewSessionInvalid'));
+			return null;
+		}
+	} else if (
+		(item.segmentation.status !== 'not_started' &&
+			(await reconcileBatchProjectSegmentation(batch, item, project))) ||
+		refreshed
+	) {
+		try {
+			await BatchService.save(batch);
+		} catch {
+			toast.error(reviewMessage('reviewSessionInvalid'));
+			return null;
+		}
 	}
 	return isCurrent() ? { batch, item, isCurrent } : null;
 }
@@ -267,7 +393,8 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 		const saved = await saveAndReconcileCurrent();
 		if (!saved || !current()) return;
 		const { batch, item, isCurrent } = saved;
-		const remaining = batch.projects.filter((project) =>
+		const ordered = orderedReview(batch);
+		const remaining = ordered.filter((project) =>
 			session.kind === 'translation' && session.editionName
 				? project.translations[session.editionName]?.status === 'needs_review'
 				: project.segmentation.status === 'needs_review'
@@ -286,11 +413,11 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 			);
 			return;
 		}
-		const currentIndex = batch.projects.indexOf(item);
+		const currentIndex = ordered.indexOf(item);
 		const candidates =
 			direction === 'next'
-				? batch.projects.slice(currentIndex + 1)
-				: batch.projects.slice(0, currentIndex).reverse();
+				? ordered.slice(currentIndex + 1)
+				: ordered.slice(0, currentIndex).reverse();
 		const target =
 			session.scope === 'batch'
 				? candidates[0]
@@ -309,7 +436,7 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 			session.editionName,
 			session.scope
 		);
-		if (currentTab) project.projectEditorState.currentTab = currentTab;
+		if (currentTab && session.scope === 'batch') project.projectEditorState.currentTab = currentTab;
 		session.currentProjectId = target.projectId;
 	} catch {
 		if (current()) await abortInvalidSession(batchId, reviewMessage('reviewUnableToLoadProject'));
@@ -336,19 +463,21 @@ export async function deleteCurrentBatchReviewProject(): Promise<void> {
 		project.detail.batchId !== batchId
 	)
 		return;
+	await flushEdits();
 	let current = beginProjectOpening();
 	session.isNavigating = true;
 	try {
 		const batch = await BatchService.load(batchId);
 		if (!current()) return;
-		const currentIndex = batch.projects.findIndex(
+		const ordered = orderedReview(batch);
+		const currentIndex = ordered.findIndex(
 			(candidate) => candidate.projectId === project.detail.id
 		);
 		if (currentIndex < 0) throw new Error('INVALID_BATCH_REVIEW_PROJECT');
 		const target =
 			session.scope === 'batch'
-				? (batch.projects[currentIndex + 1] ?? batch.projects[currentIndex - 1])
-				: batch.projects
+				? (ordered[currentIndex + 1] ?? ordered[currentIndex - 1])
+				: ordered
 						.slice(currentIndex + 1)
 						.find((candidate) =>
 							session.kind === 'translation' && session.editionName
@@ -408,4 +537,12 @@ export async function leaveBatchReview(destination: 'batch' | 'home'): Promise<v
 	} finally {
 		globalState.shared.batchReview.isNavigating = false;
 	}
+}
+
+/** @param {Batch} batch Manifeste complet. @returns {BatchProjectItem[]} Parcours de navigation sans changer l'ordre enregistré. */
+export function orderedReview(batch: Batch): BatchProjectItem[] {
+	const ids = globalState.shared.batchReview.reviewIds;
+	if (!ids) return batch.projects;
+	const byId = new Map(batch.projects.map((item) => [item.projectId, item]));
+	return ids.map((id) => byId.get(id)).filter((item): item is BatchProjectItem => !!item);
 }

@@ -1,3 +1,5 @@
+import { downloadFileWithProgress } from '../media/DownloadWithProgress';
+import { QdcRecitationService } from '../quran/QdcRecitationService';
 import { scheduleThumbnail } from '../project/projectThumbnail';
 import { insertMedia, planMediaInsertion } from '$lib/editor/media/mediaInsertion';
 import { projectTask } from '$lib/services/providers/projectTask';
@@ -149,13 +151,17 @@ export class BatchMediaService {
 				item.media.status = 'queued';
 				item.media.progress = 0;
 				item.media.error = null;
-				item.media.mode = mode;
+				item.media.mode =
+					item.catalog ||
+					(item.source.kind === 'file' && getLocalBatchMediaType(item.source.value) === 'audio')
+						? 'audio_only'
+						: (item.preferredMode ?? mode);
 				this.notify(item, 'queued');
 			}
 			await this.saveNow();
 
 			await runBatchWorkerPool(this.executionItems, BATCH_MEDIA_CONCURRENCY, async (item) =>
-				this.runItem(item, mode)
+				this.runItem(item, item.media.mode!)
 			);
 		} finally {
 			try {
@@ -289,7 +295,8 @@ export class BatchMediaService {
 					suppressUiEffects: true,
 					batchId: batch.id,
 					batchProjectId: item.projectId,
-					batchPrimaryMedia: true
+					batchPrimaryMedia: true,
+					...(item.catalog ? { nativeTiming: { provider: 'qdc', ...item.catalog } } : {})
 				}
 			);
 			if (!asset || (asset.type !== AssetType.Audio && asset.type !== AssetType.Video)) {
@@ -300,7 +307,16 @@ export class BatchMediaService {
 				throw new Error(asset.durationLoadError ?? this.batchMessage('errorDuration'));
 			}
 			const valid = projectTask(project, true);
-			const items = [{ asset, asVideo: mode === 'audio_video', asAudio: true }];
+			const streams = asset.metadata.timelineStreams;
+			if (
+				asset.type === AssetType.Video &&
+				Array.isArray(streams) &&
+				!streams.some((s) => s.type === 'audio')
+			)
+				throw new Error(this.batchMessage('missingSound'));
+			const items = [
+				{ asset, asVideo: mode === 'audio_video' && asset.type === AssetType.Video, asAudio: true }
+			];
 			const dimensions =
 				items[0].asVideo && asset.type === AssetType.Video
 					? await invoke<{ width: number; height: number }>('get_video_dimensions', {
@@ -312,10 +328,15 @@ export class BatchMediaService {
 			if ('error' in plan) throw new Error(this.batchMessage(plan.reason ?? 'errorAudioTrack'));
 			insertMedia(project, items, { dimensions });
 			project.detail.updateMediaDetailAttributes(audioTrack);
+			item.durationMs = project.detail.duration.ms;
 			project.detail.updateTimestamp();
 			report(98, 'saving');
 			await ProjectService.save(project);
-			if (project.detail.batchOrder !== null && project.detail.batchOrder <= 4)
+			if (
+				project.kind === 'recitation' &&
+				project.detail.batchOrder !== null &&
+				project.detail.batchOrder <= 4
+			)
 				scheduleThumbnail(project);
 			projectSaved = true;
 			item.media.resolvedAssetPath = finalPath;
@@ -349,6 +370,20 @@ export class BatchMediaService {
 		const requestId = this.createRequestId(batch.id, item.projectId);
 		this.requestItems.set(requestId, item);
 		try {
+			if (item.catalog) {
+				const audio = await QdcRecitationService.getChapterAudio(
+					item.catalog.recitationId,
+					item.catalog.surahId
+				);
+				if (!audio || !audio.audio_url.startsWith('https://'))
+					throw new Error(this.batchMessage('errorImportedFileMissing'));
+				const destination = await this.getUniqueDestination(
+					assetFolder,
+					'qdc-' + item.catalog.surahId + '.mp3'
+				);
+				await downloadFileWithProgress(audio.audio_url, destination);
+				return destination;
+			}
 			if (!capabilities.youtubeDownload) throw new Error(get(LL).batch.localMediaOnly());
 			return await invoke<string>('download_from_youtube', {
 				url: item.source.value,

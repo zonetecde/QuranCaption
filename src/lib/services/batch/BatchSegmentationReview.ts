@@ -15,11 +15,14 @@ import {
  * @returns {BatchSegmentationReviewCounts} Compteurs canoniques de revue.
  */
 export function getBatchSegmentationReviewCounts(project: Project): BatchSegmentationReviewCounts {
-	const clips = project.content.timeline
-		.getRecitationTrack()
-		.clips.filter(
-			(clip) => clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'
-		) as ClipWithTranslation[];
+	const clips =
+		project.kind === 'speech'
+			? (project.content.timeline.getSubtitleTrack().clips as ClipWithTranslation[])
+			: (project.content.timeline
+					.getRecitationTrack()
+					.clips.filter(
+						(clip) => clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'
+					) as ClipWithTranslation[]);
 	const review: BatchSegmentationReviewCounts = {
 		total: 0,
 		pending: 0,
@@ -28,6 +31,16 @@ export function getBatchSegmentationReviewCounts(project: Project): BatchSegment
 		long: 0
 	};
 	for (const clip of clips) {
+		if (
+			project.kind === 'speech' &&
+			!clip.hasBeenVerified &&
+			Reflect.get(clip, 'parts')?.some((part: { type: string }) => part.type !== 'text')
+		) {
+			review.pending++;
+			review.total++;
+			review.coverage++;
+			continue;
+		}
 		if (hasClipReviewIssue(clip)) review.total += 1;
 		if (!isClipPendingVerification(clip)) continue;
 		review.pending += 1;

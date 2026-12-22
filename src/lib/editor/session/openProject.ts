@@ -54,6 +54,11 @@ export async function openProject(source: number | Promise<Project>): Promise<bo
 		while (current() && typeof source === 'number' && ProjectService.needsReload(project))
 			project = await loadEditorProject(source);
 		if (!current()) return false;
+		if (globalState.shared.batchReview.active) {
+			const { stopBatchReview } = await import('$lib/services/batch/BatchReviewNavigationService');
+			if (!current()) return false;
+			stopBatchReview();
+		}
 		globalState.currentProject = project;
 		return true;
 	} catch (error) {

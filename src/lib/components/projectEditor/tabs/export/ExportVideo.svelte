@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inputHistory } from '../../inputHistory';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { videoFileExtension } from '$lib/constants/export';
 	import { videoEncoding } from '$lib/services/export/videoEncoding';
@@ -699,7 +700,7 @@
 	const extension = $derived(videoFileExtension(opts));
 	const codec = $derived(
 		extension === 'mp4'
-			? pref.videoCodec === 'h264'
+			? (opts.videoCodec ?? pref.videoCodec) === 'h264'
 				? 'H.264'
 				: 'H.265'
 			: extension === 'mov'
@@ -725,7 +726,7 @@
 					)
 				: 0)
 	);
-	const invalid = $derived(videoEncoding(opts, pref.videoCodec).invalid);
+	const invalid = $derived(videoEncoding(opts, opts.videoCodec ?? pref.videoCodec).invalid);
 	const valid = $derived(
 		groups.length > 0 &&
 			groups.every((g) => g.length) &&
@@ -1047,7 +1048,9 @@
 		</section>
 		<section>
 			<label
-				>{d.resolution()}<select bind:value={opts.outputSize}
+				>{d.resolution()}<select
+					use:inputHistory={'batch export settings'}
+					bind:value={opts.outputSize}
 					><option value={0}>{d.projectResolution()}</option
 					>{#each [360, 480, 720, 1080, 1440, 2160] as size}<option value={size}
 							>{size}p{size === 1080 ? ' Full HD' : size === 2160 ? ' 4K' : ''}</option
@@ -1058,7 +1061,14 @@
 				<small>{dim.width} × {dim.height} px</small><small>{ratio} {d.ratio()}</small>
 			</div>
 			<label class="pair"
-				>{d.fps()}<input type="number" min="1" max="120" step="any" bind:value={opts.fps} /></label
+				>{d.fps()}<input
+					type="number"
+					min="1"
+					max="120"
+					step="any"
+					use:inputHistory={'batch export settings'}
+					bind:value={opts.fps}
+				/></label
 			>{#if invalid === 'fps'}<small role="alert" class="danger-color"
 					>{d.invalidValue()} 1–120</small
 				>{/if}
@@ -1087,8 +1097,17 @@
 				{:else}
 					<label
 						>{$LL.export.videoCodec()}<select
-							bind:value={pref.videoCodec}
-							onchange={() => void Settings.save()}
+							use:inputHistory={'batch export settings'}
+							value={opts.videoCodec ?? pref.videoCodec}
+							onchange={(e) => {
+								const codec = e.currentTarget.value === 'h265' ? 'h265' : 'h264';
+								if (globalState.shared.batchReview.active || opts.videoCodec)
+									opts.videoCodec = codec;
+								else {
+									pref.videoCodec = codec;
+									void Settings.save();
+								}
+							}}
 							><option value="h264">H.264 / AVC MP4</option><option value="h265"
 								>H.265 / HEVC MP4</option
 							></select
@@ -1097,7 +1116,9 @@
 							>{d.invalidValue()}
 						</small>{/if}
 					{#if !isAndroid}<label
-							>{d.encoder()}<select bind:value={opts.encoder}
+							>{d.encoder()}<select
+								use:inputHistory={'batch export settings'}
+								bind:value={opts.encoder}
 								><option value="auto">Auto</option><option value="software">{d.software()}</option
 								></select
 							></label
@@ -1110,6 +1131,7 @@
 							max="200"
 							step="0.1"
 							type="number"
+							use:inputHistory={'batch export settings'}
 							bind:value={opts.bitrate}
 						/></label
 					>{#if invalid === 'bitrate'}<small role="alert" class="danger-color"
@@ -1117,12 +1139,20 @@
 						>{/if}<small>0 = Auto</small>
 					{#if opts.encoder === 'software' && !isAndroid}
 						{#if !opts.bitrate}<label class="pair"
-								>CRF<input type="number" min="0" max="51" bind:value={opts.crf} /></label
+								>CRF<input
+									type="number"
+									min="0"
+									max="51"
+									use:inputHistory={'batch export settings'}
+									bind:value={opts.crf}
+								/></label
 							>{#if invalid === 'crf'}<small role="alert" class="danger-color"
 									>{d.invalidValue()} 0, 1, … 51</small
 								>{/if}{/if}
 						<label
-							>{d.speed()}<select bind:value={opts.preset}
+							>{d.speed()}<select
+								use:inputHistory={'batch export settings'}
+								bind:value={opts.preset}
 								>{#each ['veryfast', 'fast', 'medium', 'slow'] as speed}<option>{speed}</option
 									>{/each}</select
 							></label
@@ -1134,6 +1164,7 @@
 							type="number"
 							min="0"
 							max="60"
+							use:inputHistory={'batch export settings'}
 							bind:value={opts.keyframes}
 						/></label
 					>{#if invalid === 'keyframes'}<small role="alert" class="danger-color"
@@ -1141,7 +1172,9 @@
 						>{/if}
 				{/if}
 				<label
-					>Audio (kbps)<select bind:value={opts.audioKbps}
+					>Audio (kbps)<select
+						use:inputHistory={'batch export settings'}
+						bind:value={opts.audioKbps}
 						>{#each [96, 128, 192, 256, 320] as rate}<option value={rate}>{rate}</option
 							>{/each}</select
 					></label

@@ -9041,6 +9041,443 @@ type RootTranslation = {
 	};
 	batch: {
 		/**
+		 * A​d​d​ ​y​o​u​r​ ​f​i​r​s​t​ ​p​r​o​j​e​c​t​s
+		 */
+		emptyBatch: string;
+		/**
+		 * I​m​p​o​r​t​ ​f​i​l​e​s​,​ ​p​a​s​t​e​ ​l​i​n​k​s​ ​o​r​ ​s​e​l​e​c​t​ ​p​r​o​j​e​c​t​s​ ​f​r​o​m​ ​y​o​u​r​ ​l​i​b​r​a​r​y​.
+		 */
+		addHint: string;
+		/**
+		 * N​o​ ​p​r​o​j​e​c​t​s​ ​f​o​u​n​d
+		 */
+		noMatches: string;
+		/**
+		 * C​h​o​o​s​e​ ​a​ ​s​o​u​r​c​e
+		 */
+		chooseSource: string;
+		/**
+		 * N​o​ ​v​a​r​i​a​n​t​s​ ​y​e​t
+		 */
+		emptyVariants: string;
+		/**
+		 * C​r​e​a​t​e​ ​a​n​ ​e​x​p​o​r​t​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​h​e​ ​s​o​u​r​c​e​ ​p​r​o​j​e​c​t​s​.
+		 */
+		variantHint: string;
+		/**
+		 * V​a​r​i​a​n​t​ ​n​a​m​e
+		 */
+		variantName: string;
+		/**
+		 * N​o​ ​c​o​m​p​a​t​i​b​l​e​ ​p​r​o​j​e​c​t​s
+		 */
+		noCompatible: string;
+		/**
+		 * P​r​o​j​e​c​t​ ​n​a​m​e
+		 */
+		rowName: string;
+		/**
+		 * C​S​V​ ​d​a​t​a
+		 */
+		csvData: string;
+		/**
+		 * O​u​t​p​u​t​ ​s​e​t​t​i​n​g​s
+		 */
+		outputOptions: string;
+		/**
+		 * S​h​a​r​e​d​ ​s​e​t​t​i​n​g​s
+		 */
+		commonOptions: string;
+		/**
+		 * N​o​ ​e​d​i​t​i​o​n​s​ ​a​v​a​i​l​a​b​l​e
+		 */
+		noEditions: string;
+		/**
+		 * M​a​t​c​h​ ​t​r​a​n​s​l​a​t​i​o​n​ ​s​t​y​l​e​s
+		 */
+		matchStyles: string;
+		/**
+		 * A​d​d​ ​r​o​w
+		 */
+		addRow: string;
+		/**
+		 * D​r​o​p​ ​m​e​d​i​a​ ​h​e​r​e​ ​o​r​ ​c​h​o​o​s​e​ ​a​ ​s​o​u​r​c​e​ ​b​e​l​o​w​.
+		 */
+		dropHint: string;
+		/**
+		 * P​r​o​j​e​c​t​s
+		 */
+		projectsTab: string;
+		/**
+		 * V​a​r​i​a​n​t​s
+		 */
+		variantsTab: string;
+		/**
+		 * B​u​l​k​ ​a​c​t​i​o​n​s
+		 */
+		bulk: string;
+		/**
+		 * F​i​n​d​ ​a​n​ ​a​c​t​i​o​n
+		 */
+		findAction: string;
+		/**
+		 * S​e​a​r​c​h
+		 */
+		findRow: string;
+		/**
+		 * A​d​d​ ​p​r​o​j​e​c​t​s
+		 */
+		newRows: string;
+		/**
+		 * A​l​l
+		 */
+		allRows: string;
+		/**
+		 * N​e​e​d​s​ ​r​e​v​i​e​w
+		 */
+		reviewRows: string;
+		/**
+		 * T​o​g​g​l​e​ ​f​i​l​t​e​r​e​d​ ​p​r​o​j​e​c​t​s
+		 */
+		checkRows: string;
+		/**
+		 * R​e​v​i​e​w​ ​i​n​ ​e​d​i​t​o​r
+		 */
+		reviewEditor: string;
+		/**
+		 * A​p​p​l​y​ ​t​o
+		 */
+		scopeLabel: string;
+		/**
+		 * T​h​i​s​ ​p​r​o​j​e​c​t
+		 */
+		onlyHere: string;
+		/**
+		 * S​e​l​e​c​t​i​o​n
+		 */
+		selectedScope: string;
+		/**
+		 * F​i​l​t​e​r​e​d​ ​p​r​o​j​e​c​t​s
+		 */
+		filteredScope: string;
+		/**
+		 * A​l​l​ ​p​r​o​j​e​c​t​s
+		 */
+		entireScope: string;
+		/**
+		 * O​u​t​s​i​d​e​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​.​ ​C​h​a​n​g​e​s​ ​a​p​p​l​y​ ​h​e​r​e​ ​o​n​l​y​.
+		 */
+		outside: string;
+		/**
+		 * S​o​u​r​c​e​s​,​ ​p​a​s​s​a​g​e​s​ ​a​n​d​ ​c​o​r​r​e​c​t​i​o​n​s​ ​s​t​a​y​ ​l​o​c​a​l​.
+		 */
+		localEdit: string;
+		/**
+		 * A​p​p​e​a​r​a​n​c​e
+		 */
+		appearance: string;
+		/**
+		 * S​u​b​t​i​t​l​e​s
+		 */
+		subtitlesGroup: string;
+		/**
+		 * E​x​p​o​r​t
+		 */
+		exportGroup: string;
+		/**
+		 * A​p​p​l​y​ ​p​r​e​s​e​t
+		 */
+		presetAction: string;
+		/**
+		 * C​o​p​y​ ​s​t​y​l​e​ ​a​n​d​ ​a​n​i​m​a​t​i​o​n​s
+		 */
+		copyAction: string;
+		/**
+		 * M​y​ ​p​r​e​s​e​t​s
+		 */
+		libraryLocal: string;
+		/**
+		 * C​o​m​m​u​n​i​t​y
+		 */
+		libraryPublic: string;
+		/**
+		 * A​u​t​o​m​a​t​i​c​ ​m​a​t​c​h​i​n​g
+		 */
+		matchAuto: string;
+		/**
+		 * C​u​s​t​o​m​ ​m​a​t​c​h​i​n​g
+		 */
+		matchCustom: string;
+		/**
+		 * K​e​e​p​ ​c​u​r​r​e​n​t​ ​s​t​y​l​e​s
+		 */
+		matchKeep: string;
+		/**
+		 * S​t​y​l​e​ ​o​n​l​y
+		 */
+		styleOnly: string;
+		/**
+		 * A​n​i​m​a​t​i​o​n​s​ ​o​n​l​y
+		 */
+		animationOnly: string;
+		/**
+		 * B​o​t​h
+		 */
+		bothGroups: string;
+		/**
+		 * R​e​a​d​y
+		 */
+		readyRows: string;
+		/**
+		 * B​e​f​o​r​e​ ​a​p​p​l​y​i​n​g
+		 */
+		summaryRows: string;
+		/**
+		 * A​d​d​ ​t​r​a​n​s​l​a​t​i​o​n
+		 */
+		addEdition: string;
+		/**
+		 * E​d​i​t​i​o​n​ ​a​l​r​e​a​d​y​ ​p​r​e​s​e​n​t
+		 */
+		existingEdition: string;
+		/**
+		 * M​i​s​s​i​n​g​ ​e​d​i​t​i​o​n
+		 */
+		missingEdition: string;
+		/**
+		 * C​o​p​y​ ​r​e​f​e​r​e​n​c​e​ ​f​i​l​t​e​r​s
+		 */
+		syncFilters: string;
+		/**
+		 * S​h​o​w​ ​o​n​l​y​ ​t​h​i​s​ ​e​d​i​t​i​o​n​ ​i​n​ ​t​h​e​ ​e​d​i​t​o​r
+		 */
+		syncEditor: string;
+		/**
+		 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​i​n​ ​o​u​t​p​u​t
+		 */
+		visibility: string;
+		/**
+		 * V​i​s​i​b​l​e​ ​t​e​x​t​s
+		 */
+		visibleTexts: string;
+		/**
+		 * I​n​h​e​r​i​t​ ​p​r​o​j​e​c​t​ ​o​r​ ​p​r​e​s​e​t
+		 */
+		inheritTexts: string;
+		/**
+		 * A​p​p​l​y
+		 */
+		applyRows: string;
+		/**
+		 * R​e​n​a​m​e​ ​i​n​ ​b​u​l​k
+		 */
+		renameRows: string;
+		/**
+		 * R​e​m​o​v​e​ ​f​r​o​m​ ​b​a​t​c​h
+		 */
+		detachRows: string;
+		/**
+		 * D​u​p​l​i​c​a​t​e
+		 */
+		duplicateRow: string;
+		/**
+		 * D​e​l​e​t​e
+		 */
+		deleteRow: string;
+		/**
+		 * L​i​b​r​a​r​y
+		 */
+		libraryRows: string;
+		/**
+		 * F​i​l​e​s
+		 */
+		filesRows: string;
+		/**
+		 * F​o​l​d​e​r
+		 */
+		folderRows: string;
+		/**
+		 * R​e​l​i​n​k​ ​s​o​u​r​c​e
+		 */
+		relinkRows: string;
+		/**
+		 * A​d​d​ ​v​a​r​i​a​n​t
+		 */
+		newVariant: string;
+		/**
+		 * C​o​m​p​a​r​e
+		 */
+		compareRows: string;
+		/**
+		 * S​p​e​a​k​e​r
+		 */
+		personSpeech: string;
+		/**
+		 * R​e​c​i​t​a​t​i​o​n​ ​b​a​t​c​h
+		 */
+		recitationBatch: string;
+		/**
+		 * S​p​e​e​c​h​ ​b​a​t​c​h
+		 */
+		speechBatch: string;
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​i​o​n
+		 */
+		transcribe: string;
+		/**
+		 * F​i​l​e​n​a​m​e​ ​p​a​t​t​e​r​n
+		 */
+		filePattern: string;
+		/**
+		 * L​o​c​k​e​d​ ​o​r​ ​i​n​c​o​m​p​a​t​i​b​l​e
+		 */
+		blockedRows: string;
+		/**
+		 * C​o​m​m​o​n​ ​c​h​o​i​c​e
+		 */
+		commonMode: string;
+		/**
+		 * A​l​r​e​a​d​y​ ​l​i​n​k​e​d​.​ ​C​r​e​a​t​e​ ​a​n​ ​i​n​d​e​p​e​n​d​e​n​t​ ​c​o​p​y​?
+		 */
+		copyConflict: string;
+		/**
+		 * S​o​r​t​ ​b​y​ ​n​a​m​e
+		 */
+		sortName: string;
+		/**
+		 * D​i​f​f​e​r​e​n​t​ ​a​s​p​e​c​t​ ​r​a​t​i​o​s
+		 */
+		ratioWarning: string;
+		/**
+		 * R​e​t​r​y​ ​f​a​i​l​e​d​ ​o​u​t​p​u​t​s
+		 */
+		retryFailed: string;
+		/**
+		 * S​a​v​e
+		 */
+		saveRows: string;
+		/**
+		 * T​h​i​s​ ​c​l​i​p​ ​e​x​t​e​n​d​s​ ​p​a​s​t​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​p​r​o​j​e​c​t​.​ ​M​o​v​e​ ​i​t​ ​e​a​r​l​i​e​r​ ​o​r​ ​s​h​o​r​t​e​n​ ​i​t​.
+		 */
+		clipTooLong: string;
+		/**
+		 * R​e​s​u​l​t​s
+		 */
+		resultRows: string;
+		/**
+		 * A​u​d​i​o​ ​o​n​l​y​ ​f​o​r​ ​a​u​d​i​o​ ​f​i​l​e​s
+		 */
+		modeAudio: string;
+		/**
+		 * F​o​r​m​a​t​ ​a​n​d​ ​r​e​s​o​l​u​t​i​o​n
+		 */
+		resolutionRows: string;
+		/**
+		 * S​t​a​t​u​s
+		 */
+		statusRows: string;
+		/**
+		 * S​t​a​r​t
+		 */
+		startRows: string;
+		/**
+		 * A​d​d​ ​t​o​ ​{​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​s
+		 * @param {unknown} count
+		 */
+		addToRows: RequiredParams<'count'>;
+		/**
+		 * C​r​e​a​t​e​ ​e​m​p​t​y​ ​t​r​a​n​s​l​a​t​i​o​n
+		 */
+		emptyEdition: string;
+		/**
+		 * I​m​p​o​r​t​ ​J​S​O​N​ ​t​r​a​n​s​l​a​t​i​o​n
+		 */
+		importEdition: string;
+		/**
+		 * R​e​m​o​v​e​ ​t​r​a​n​s​l​a​t​i​o​n
+		 */
+		removeEdition: string;
+		/**
+		 * M​o​v​e​ ​e​d​i​t​i​o​n​ ​t​o​ ​f​i​r​s​t​ ​p​l​a​c​e
+		 */
+		moveEdition: string;
+		/**
+		 * L​a​n​g​u​a​g​e
+		 */
+		languageName: string;
+		/**
+		 * D​e​t​e​c​t​ ​q​u​o​t​a​t​i​o​n​s​ ​a​n​d​ ​Q​u​r​a​n​ ​p​a​s​s​a​g​e​s
+		 */
+		detectRefs: string;
+		/**
+		 * R​e​c​i​t​a​t​i​o​n​ ​c​a​t​a​l​o​g​u​e
+		 */
+		catalogRows: string;
+		/**
+		 * U​s​e​ ​c​a​t​a​l​o​g​u​e​ ​t​i​m​i​n​g​s
+		 */
+		timingRows: string;
+		/**
+		 * E​x​p​o​r​t​ ​i​m​a​g​e​s
+		 */
+		imageRows: string;
+		/**
+		 * E​x​p​o​r​t​ ​p​r​o​j​e​c​t​ ​d​a​t​a
+		 */
+		dataRows: string;
+		/**
+		 * A​t​t​a​c​h​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​J​S​O​N
+		 */
+		importSeg: string;
+		/**
+		 * M​o​v​e​ ​u​p​ ​i​n​ ​b​a​t​c​h
+		 */
+		moveUp: string;
+		/**
+		 * C​o​p​y
+		 */
+		copyRows: string;
+		/**
+		 * O​u​t​s​i​d​e​ ​f​i​l​t​e​r
+		 */
+		outsideFilter: string;
+		/**
+		 * E​x​p​o​r​t​ ​a​g​a​i​n
+		 */
+		staleRows: string;
+		/**
+		 * F​i​l​e​ ​e​x​i​s​t​s​ ​o​r​ ​d​u​p​l​i​c​a​t​e​ ​n​a​m​e
+		 */
+		conflicting: string;
+		/**
+		 * S​o​u​r​c​e​ ​n​e​e​d​s​ ​a​t​t​e​n​t​i​o​n
+		 */
+		editSource: string;
+		/**
+		 * S​h​a​r​e​ ​t​h​i​s​ ​v​i​d​e​o​ ​a​s​ ​a​ ​v​i​s​u​a​l​ ​l​a​y​e​r​ ​w​i​t​h​o​u​t​ ​a​u​d​i​o​?
+		 */
+		visualOnly: string;
+		/**
+		 * R​e​m​o​v​e​ ​s​h​a​r​e​d​ ​e​l​e​m​e​n​t​s​ ​f​r​o​m​ ​o​t​h​e​r​ ​p​r​o​j​e​c​t​s​?
+		 */
+		removeShared: string;
+		/**
+		 * T​h​i​s​ ​p​r​o​j​e​c​t​ ​o​n​l​y
+		 */
+		localOnly: string;
+		/**
+		 * T​h​i​s​ ​v​i​d​e​o​ ​i​s​ ​s​i​l​e​n​t​.​ ​C​h​o​o​s​e​ ​a​ ​s​o​u​r​c​e​ ​w​i​t​h​ ​a​u​d​i​o​.
+		 */
+		missingSound: string;
+		/**
+		 * S​e​l​e​c​t​ ​e​d​i​t​i​o​n​s​ ​t​o​ ​a​d​d​.
+		 */
+		noEditionChosen: string;
+		/**
+		 * T​a​r​g​e​t​ ​d​u​r​a​t​i​o​n​ ​i​s​ ​t​o​o​ ​s​h​o​r​t​.
+		 */
+		variantLimit: string;
+		/**
 		 * N​e​w​ ​B​a​t​c​h
 		 */
 		newBatch: string;
@@ -10005,7 +10442,7 @@ type RootTranslation = {
 		 */
 		translationFailed: string;
 		/**
-		 * {​c​o​m​p​l​e​t​e​d​}​ ​/​ ​{​t​o​t​a​l​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​p​r​o​c​e​s​s​e​d
+		 * {​c​o​m​p​l​e​t​e​d​}​ ​/​ ​{​t​o​t​a​l​}​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​p​r​o​c​e​s​s​e​d
 		 * @param {unknown} completed
 		 * @param {number} total
 		 */
@@ -25626,6 +26063,442 @@ export type TranslationFunctions = {
 	};
 	batch: {
 		/**
+		 * Add your first projects
+		 */
+		emptyBatch: () => LocalizedString;
+		/**
+		 * Import files, paste links or select projects from your library.
+		 */
+		addHint: () => LocalizedString;
+		/**
+		 * No projects found
+		 */
+		noMatches: () => LocalizedString;
+		/**
+		 * Choose a source
+		 */
+		chooseSource: () => LocalizedString;
+		/**
+		 * No variants yet
+		 */
+		emptyVariants: () => LocalizedString;
+		/**
+		 * Create an export configuration without changing the source projects.
+		 */
+		variantHint: () => LocalizedString;
+		/**
+		 * Variant name
+		 */
+		variantName: () => LocalizedString;
+		/**
+		 * No compatible projects
+		 */
+		noCompatible: () => LocalizedString;
+		/**
+		 * Project name
+		 */
+		rowName: () => LocalizedString;
+		/**
+		 * CSV data
+		 */
+		csvData: () => LocalizedString;
+		/**
+		 * Output settings
+		 */
+		outputOptions: () => LocalizedString;
+		/**
+		 * Shared settings
+		 */
+		commonOptions: () => LocalizedString;
+		/**
+		 * No editions available
+		 */
+		noEditions: () => LocalizedString;
+		/**
+		 * Match translation styles
+		 */
+		matchStyles: () => LocalizedString;
+		/**
+		 * Add row
+		 */
+		addRow: () => LocalizedString;
+		/**
+		 * Drop media here or choose a source below.
+		 */
+		dropHint: () => LocalizedString;
+		/**
+		 * Projects
+		 */
+		projectsTab: () => LocalizedString;
+		/**
+		 * Variants
+		 */
+		variantsTab: () => LocalizedString;
+		/**
+		 * Bulk actions
+		 */
+		bulk: () => LocalizedString;
+		/**
+		 * Find an action
+		 */
+		findAction: () => LocalizedString;
+		/**
+		 * Search
+		 */
+		findRow: () => LocalizedString;
+		/**
+		 * Add projects
+		 */
+		newRows: () => LocalizedString;
+		/**
+		 * All
+		 */
+		allRows: () => LocalizedString;
+		/**
+		 * Needs review
+		 */
+		reviewRows: () => LocalizedString;
+		/**
+		 * Toggle filtered projects
+		 */
+		checkRows: () => LocalizedString;
+		/**
+		 * Review in editor
+		 */
+		reviewEditor: () => LocalizedString;
+		/**
+		 * Apply to
+		 */
+		scopeLabel: () => LocalizedString;
+		/**
+		 * This project
+		 */
+		onlyHere: () => LocalizedString;
+		/**
+		 * Selection
+		 */
+		selectedScope: () => LocalizedString;
+		/**
+		 * Filtered projects
+		 */
+		filteredScope: () => LocalizedString;
+		/**
+		 * All projects
+		 */
+		entireScope: () => LocalizedString;
+		/**
+		 * Outside the selection. Changes apply here only.
+		 */
+		outside: () => LocalizedString;
+		/**
+		 * Sources, passages and corrections stay local.
+		 */
+		localEdit: () => LocalizedString;
+		/**
+		 * Appearance
+		 */
+		appearance: () => LocalizedString;
+		/**
+		 * Subtitles
+		 */
+		subtitlesGroup: () => LocalizedString;
+		/**
+		 * Export
+		 */
+		exportGroup: () => LocalizedString;
+		/**
+		 * Apply preset
+		 */
+		presetAction: () => LocalizedString;
+		/**
+		 * Copy style and animations
+		 */
+		copyAction: () => LocalizedString;
+		/**
+		 * My presets
+		 */
+		libraryLocal: () => LocalizedString;
+		/**
+		 * Community
+		 */
+		libraryPublic: () => LocalizedString;
+		/**
+		 * Automatic matching
+		 */
+		matchAuto: () => LocalizedString;
+		/**
+		 * Custom matching
+		 */
+		matchCustom: () => LocalizedString;
+		/**
+		 * Keep current styles
+		 */
+		matchKeep: () => LocalizedString;
+		/**
+		 * Style only
+		 */
+		styleOnly: () => LocalizedString;
+		/**
+		 * Animations only
+		 */
+		animationOnly: () => LocalizedString;
+		/**
+		 * Both
+		 */
+		bothGroups: () => LocalizedString;
+		/**
+		 * Ready
+		 */
+		readyRows: () => LocalizedString;
+		/**
+		 * Before applying
+		 */
+		summaryRows: () => LocalizedString;
+		/**
+		 * Add translation
+		 */
+		addEdition: () => LocalizedString;
+		/**
+		 * Edition already present
+		 */
+		existingEdition: () => LocalizedString;
+		/**
+		 * Missing edition
+		 */
+		missingEdition: () => LocalizedString;
+		/**
+		 * Copy reference filters
+		 */
+		syncFilters: () => LocalizedString;
+		/**
+		 * Show only this edition in the editor
+		 */
+		syncEditor: () => LocalizedString;
+		/**
+		 * Show or hide in output
+		 */
+		visibility: () => LocalizedString;
+		/**
+		 * Visible texts
+		 */
+		visibleTexts: () => LocalizedString;
+		/**
+		 * Inherit project or preset
+		 */
+		inheritTexts: () => LocalizedString;
+		/**
+		 * Apply
+		 */
+		applyRows: () => LocalizedString;
+		/**
+		 * Rename in bulk
+		 */
+		renameRows: () => LocalizedString;
+		/**
+		 * Remove from batch
+		 */
+		detachRows: () => LocalizedString;
+		/**
+		 * Duplicate
+		 */
+		duplicateRow: () => LocalizedString;
+		/**
+		 * Delete
+		 */
+		deleteRow: () => LocalizedString;
+		/**
+		 * Library
+		 */
+		libraryRows: () => LocalizedString;
+		/**
+		 * Files
+		 */
+		filesRows: () => LocalizedString;
+		/**
+		 * Folder
+		 */
+		folderRows: () => LocalizedString;
+		/**
+		 * Relink source
+		 */
+		relinkRows: () => LocalizedString;
+		/**
+		 * Add variant
+		 */
+		newVariant: () => LocalizedString;
+		/**
+		 * Compare
+		 */
+		compareRows: () => LocalizedString;
+		/**
+		 * Speaker
+		 */
+		personSpeech: () => LocalizedString;
+		/**
+		 * Recitation batch
+		 */
+		recitationBatch: () => LocalizedString;
+		/**
+		 * Speech batch
+		 */
+		speechBatch: () => LocalizedString;
+		/**
+		 * Transcription
+		 */
+		transcribe: () => LocalizedString;
+		/**
+		 * Filename pattern
+		 */
+		filePattern: () => LocalizedString;
+		/**
+		 * Locked or incompatible
+		 */
+		blockedRows: () => LocalizedString;
+		/**
+		 * Common choice
+		 */
+		commonMode: () => LocalizedString;
+		/**
+		 * Already linked. Create an independent copy?
+		 */
+		copyConflict: () => LocalizedString;
+		/**
+		 * Sort by name
+		 */
+		sortName: () => LocalizedString;
+		/**
+		 * Different aspect ratios
+		 */
+		ratioWarning: () => LocalizedString;
+		/**
+		 * Retry failed outputs
+		 */
+		retryFailed: () => LocalizedString;
+		/**
+		 * Save
+		 */
+		saveRows: () => LocalizedString;
+		/**
+		 * This clip extends past the end of the project. Move it earlier or shorten it.
+		 */
+		clipTooLong: () => LocalizedString;
+		/**
+		 * Results
+		 */
+		resultRows: () => LocalizedString;
+		/**
+		 * Audio only for audio files
+		 */
+		modeAudio: () => LocalizedString;
+		/**
+		 * Format and resolution
+		 */
+		resolutionRows: () => LocalizedString;
+		/**
+		 * Status
+		 */
+		statusRows: () => LocalizedString;
+		/**
+		 * Start
+		 */
+		startRows: () => LocalizedString;
+		/**
+		 * Add to {count} projects
+		 */
+		addToRows: (arg: { count: unknown }) => LocalizedString;
+		/**
+		 * Create empty translation
+		 */
+		emptyEdition: () => LocalizedString;
+		/**
+		 * Import JSON translation
+		 */
+		importEdition: () => LocalizedString;
+		/**
+		 * Remove translation
+		 */
+		removeEdition: () => LocalizedString;
+		/**
+		 * Move edition to first place
+		 */
+		moveEdition: () => LocalizedString;
+		/**
+		 * Language
+		 */
+		languageName: () => LocalizedString;
+		/**
+		 * Detect quotations and Quran passages
+		 */
+		detectRefs: () => LocalizedString;
+		/**
+		 * Recitation catalogue
+		 */
+		catalogRows: () => LocalizedString;
+		/**
+		 * Use catalogue timings
+		 */
+		timingRows: () => LocalizedString;
+		/**
+		 * Export images
+		 */
+		imageRows: () => LocalizedString;
+		/**
+		 * Export project data
+		 */
+		dataRows: () => LocalizedString;
+		/**
+		 * Attach segmentation JSON
+		 */
+		importSeg: () => LocalizedString;
+		/**
+		 * Move up in batch
+		 */
+		moveUp: () => LocalizedString;
+		/**
+		 * Copy
+		 */
+		copyRows: () => LocalizedString;
+		/**
+		 * Outside filter
+		 */
+		outsideFilter: () => LocalizedString;
+		/**
+		 * Export again
+		 */
+		staleRows: () => LocalizedString;
+		/**
+		 * File exists or duplicate name
+		 */
+		conflicting: () => LocalizedString;
+		/**
+		 * Source needs attention
+		 */
+		editSource: () => LocalizedString;
+		/**
+		 * Share this video as a visual layer without audio?
+		 */
+		visualOnly: () => LocalizedString;
+		/**
+		 * Remove shared elements from other projects?
+		 */
+		removeShared: () => LocalizedString;
+		/**
+		 * This project only
+		 */
+		localOnly: () => LocalizedString;
+		/**
+		 * This video is silent. Choose a source with audio.
+		 */
+		missingSound: () => LocalizedString;
+		/**
+		 * Select editions to add.
+		 */
+		noEditionChosen: () => LocalizedString;
+		/**
+		 * Target duration is too short.
+		 */
+		variantLimit: () => LocalizedString;
+		/**
 		 * New Batch
 		 */
 		newBatch: () => LocalizedString;
@@ -26549,7 +27422,7 @@ export type TranslationFunctions = {
 		 */
 		translationFailed: () => LocalizedString;
 		/**
-		 * {completed} / {total} {{project|projects}} processed
+		 * {completed} / {total} translations processed
 		 */
 		translationQueueSummary: (arg: { completed: unknown; total: number }) => LocalizedString;
 		/**

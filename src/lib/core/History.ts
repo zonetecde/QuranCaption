@@ -1,7 +1,14 @@
 const missing = Symbol('missing');
 type Changes = Map<object, Map<PropertyKey, unknown>>;
 type EditGroup = { session: object; field?: string };
-type Action = { label: string; changes: Changes; group?: EditGroup };
+type Replay = (reverse: boolean) => void;
+type Action = {
+	finish?: () => Replay | void;
+	replay?: Replay;
+	label: string;
+	changes: Changes;
+	group?: EditGroup;
+};
 type Entry = Action & { revision: number };
 type MutationGuard = (key: PropertyKey) => boolean;
 type GuardScope = { allows: MutationGuard; field?: PropertyKey };
@@ -87,6 +94,8 @@ export class History {
 	onChange?: (event?: 'begin' | 'commit' | 'restore') => void;
 	/** Signale les écritures directes, les commandes validées et les annulations/rétablissements. */
 	onMutation?: () => void;
+	/** Effet optionnel de la commande de premier niveau, validé une fois à la fin du geste. */
+	command?: (label: string) => (() => Replay | void) | void;
 	/** Détermine les racines éditables indépendantes d'un document. */
 	guardInstance?: (instance: object) => MutationGuard | undefined;
 	guardChild?: (parent: object, key: PropertyKey) => MutationGuard | undefined;
@@ -365,7 +374,8 @@ export class History {
 	 * @returns {void}
 	 */
 	begin(label: string): void {
-		this.frames.push({ label, changes: new Map() });
+		const finish = this.frames.length ? undefined : this.command?.(label);
+		this.frames.push({ label, changes: new Map(), finish: finish || undefined });
 		if (this.frames.length === 1) this.onChange?.('begin');
 	}
 
@@ -385,8 +395,13 @@ export class History {
 		}
 		if (parent) return;
 		if (frame.changes.size) {
+			const finish = frame.finish;
+			delete frame.finish;
+			if (finish) frame.replay = finish() || undefined;
 			const previous = this.undoStack.at(-1);
 			if (
+				!frame.replay &&
+				!previous?.replay &&
 				frame.group?.field &&
 				previous?.group?.session === frame.group.session &&
 				previous.group.field === frame.group.field &&
@@ -510,6 +525,7 @@ export class History {
 		const entry = from.pop();
 		if (!entry) return false;
 		this.swap(entry.changes);
+		entry.replay?.(from === this.undoStack);
 		to.push({ ...entry, revision: this.current });
 		this.current = entry.revision;
 		this.onChange?.('restore');

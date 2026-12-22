@@ -270,7 +270,8 @@ export class BatchTranslationService {
 					if (exists && skipExisting) {
 						const state = this.getState(item, edition);
 						state.review = getProjectTranslationReviewCounts(project, edition.name);
-						state.status = state.review.pending === 0 ? 'auto_verified' : 'ready_to_fetch';
+						if (state.status !== 'manually_verified' && state.status !== 'needs_review')
+							state.status = state.review.pending === 0 ? 'auto_verified' : 'ready_to_fetch';
 						state.progress = 100;
 						result.skipped++;
 						reportProgress();

@@ -129,7 +129,8 @@
 			if (
 				exportMonitor &&
 				!exportButton?.contains(event.target as Node) &&
-				!exportMonitor.contains(event.target as Node)
+				// La reprise peut retirer l’icône cliquée avant que le clic arrive à la fenêtre.
+				!event.composedPath().includes(exportMonitor)
 			) {
 				globalState.uiState.showExportMonitor = false;
 			}
@@ -324,7 +325,6 @@
 			>
 			{#if menu}
 				<div class="popup project-menu" bind:this={popup}>
-					{#if isBatchReviewActive()}<BatchReviewNavigation />{/if}
 					<button onclick={rename}
 						><span class="material-icons-outlined">edit</span>{$workspaceMedia.rename()}</button
 					>
@@ -494,6 +494,7 @@
 		</div>
 	{/if}
 </header>
+{#if project && isBatchReviewActive()}<BatchReviewNavigation />{/if}
 
 {#if globalState.uiState.isSettingsOpen}
 	<!-- svelte-ignore a11y_click_events_have_key_events -->

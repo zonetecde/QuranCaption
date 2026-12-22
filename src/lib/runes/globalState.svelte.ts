@@ -30,6 +30,11 @@ import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/
 export type AppPage = 'home' | 'batch-import' | 'batch-workspace';
 
 export interface BatchReviewSessionState {
+	writeScope?: 'onlyHere' | 'selectedScope' | 'entireScope';
+	reviewIds?: number[];
+	selection?: number[];
+	members?: number[];
+
 	active: boolean;
 	kind: 'segmentation' | 'translation' | null;
 	scope: 'flagged' | 'batch';

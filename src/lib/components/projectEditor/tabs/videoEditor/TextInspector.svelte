@@ -363,7 +363,7 @@
 				{step}
 				value={number}
 				aria-label={label}
-				use:inputHistory={label}
+				use:inputHistory={'adjust style slider'}
 				oninput={(e) => edit(id, e.currentTarget.valueAsNumber / factor)}
 			/>
 			<label class="number" dir="ltr">
@@ -375,7 +375,7 @@
 					value={mixed ? '' : number}
 					placeholder="—"
 					aria-label={label}
-					use:inputHistory={label}
+					use:inputHistory={'adjust style slider'}
 					use:scrubNumber={1}
 					oninput={(e) =>
 						edit(id, Math.min(max, Math.max(min, e.currentTarget.valueAsNumber)) / factor)}
@@ -430,7 +430,7 @@
 				class="block resize-y rounded border border-color bg-primary p-2 text-sm text-primary"
 				style:width="calc(100% - 1.5rem)"
 				style:margin=".5rem .75rem"
-				use:inputHistory={$LL.editor.customText()}
+				use:inputHistory={'edit custom text'}
 				value={String(content.getValueAt(time))}
 				oninput={(event) => {
 					applyStyleMutation({

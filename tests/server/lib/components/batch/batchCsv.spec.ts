@@ -4,6 +4,20 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { parseBatchCsv, validateBatchRows } from '$lib/services/batch/batchCsv';
 
 describe('batch CSV parsing', () => {
+	it.each([',', '\t', ';'])(
+		'accepts quoted speaker fields with separator %j and reordered columns',
+		(delimiter) => {
+			const header = ['source', 'speaker', 'project_name'].join(delimiter);
+			const row = ['audio.wav', '"Ali, A"', '"First; part"'].join(delimiter);
+			const result = parseBatchCsv('\uFEFF' + header + '\n\n' + row);
+			expect(result.errors).toEqual([]);
+			expect(result.rows[0]).toMatchObject({
+				source: 'audio.wav',
+				reciter: 'Ali, A',
+				projectName: 'First; part'
+			});
+		}
+	);
 	it('parses a valid CSV and preserves row order', () => {
 		const result = parseBatchCsv(
 			'project_name;reciter;source\nFirst;Reciter A;https://example.com/a\nSecond;Reciter B;C:\\Media\\b.mp3'

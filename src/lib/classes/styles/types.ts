@@ -82,6 +82,7 @@ export interface VideoStyleFileData {
 	sourceProjectId?: number;
 	imageClips?: Array<Record<string, unknown>>;
 	overlayLayerOrder?: string[];
+	textVisibility?: Record<string, boolean>;
 	videoStyle: Record<string, unknown>;
 	customClips: Array<Record<string, unknown>>;
 }

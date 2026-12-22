@@ -140,7 +140,11 @@ export class BatchStyleService {
 				const project = await this.loadProject(item.projectId);
 				await this.applyPreset(project, preset);
 				await this.saveProject(project);
-				if (project.detail.batchOrder !== null && project.detail.batchOrder <= 4)
+				if (
+					project.kind !== 'speech' &&
+					project.detail.batchOrder !== null &&
+					project.detail.batchOrder <= 4
+				)
 					scheduleThumbnail(project);
 				item.style.status = 'completed';
 				item.style.progress = 100;

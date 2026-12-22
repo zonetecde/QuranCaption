@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BatchProjectItem } from '$lib/classes/project/Batch';
-import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
+import { BatchWorkspaceWorkflow, targets } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 
 describe('BatchWorkspaceWorkflow', () => {
 	it('autorise une seule opération Batch à la fois', () => {
@@ -51,19 +51,20 @@ describe('BatchWorkspaceWorkflow', () => {
 		expect(workflow.selectedProjectIds.size).toBe(0);
 	});
 
-	it('détermine le stage actif depuis les états persistants et le workflow', () => {
-		const workflow = new BatchWorkspaceWorkflow();
-		const project = {
-			media: { status: 'completed' },
-			segmentation: { status: 'not_started' },
-			translations: {}
-		} as BatchProjectItem;
-
-		expect(workflow.getActiveProjectStage([project])).toBe('media');
-		workflow.begin('segmentation');
-		expect(workflow.getActiveProjectStage([project])).toBe('segmentation');
-		workflow.finish('segmentation');
-		project.translations.edition = {} as never;
-		expect(workflow.getActiveProjectStage([project])).toBe('translation');
+	it('conserve les sélections hors filtre sans inclure les échecs hors portée', () => {
+		const flow = new BatchWorkspaceWorkflow();
+		const items = Array.from({ length: 30 }, (_, i) => ({
+			projectId: i,
+			media: { status: i === 29 ? 'failed' : 'completed' },
+			segmentation: { status: i === 29 ? 'needs_review' : 'auto_verified' }
+		})) as BatchProjectItem[];
+		const visible = items.slice(0, 29);
+		expect(targets(items, visible, flow.selectedProjectIds, 'selection')).toHaveLength(0);
+		flow.toggleAllProjects(visible);
+		expect(targets(items, visible, flow.selectedProjectIds, 'selection')).toEqual(visible);
+		flow.toggleAllProjects(visible.slice(0, 1));
+		expect(flow.selectedProjectIds.size).toBe(28);
+		expect(targets(items, visible, flow.selectedProjectIds, 'filtered')).toEqual(visible);
+		expect(targets(items, visible, flow.selectedProjectIds, 'all')).toEqual(items);
 	});
 });

@@ -83,13 +83,13 @@ export class BatchWorkspaceWorkflow {
 	 * @returns {void}
 	 */
 	toggleAllProjects(projects: BatchProjectItem[]): void {
-		this.replaceSelection(
-			this.areAllProjectsSelected(projects)
-				? []
-				: projects
-						.filter((project) => project.media.status !== 'processing')
-						.map((project) => project.projectId)
-		);
+		const selected = new Set(this.selectedProjectIds);
+		const clear = this.areAllProjectsSelected(projects);
+		for (const { projectId } of projects) {
+			if (clear) selected.delete(projectId);
+			else selected.add(projectId);
+		}
+		this.replaceSelection(selected);
 	}
 
 	/**
@@ -112,19 +112,31 @@ export class BatchWorkspaceWorkflow {
 			projects.every((project) => this.selectedProjectIds.has(project.projectId))
 		);
 	}
-
-	/**
-	 * Détermine le stage principal à présenter pour les projets du Batch.
-	 * @param {BatchProjectItem[]} projects Projets affichés dans le workspace.
-	 * @returns {'media' | 'segmentation' | 'translation'} Stage actif.
-	 */
-	getActiveProjectStage(projects: BatchProjectItem[]): 'media' | 'segmentation' | 'translation' {
-		if (!projects.every((project) => project.media.status === 'completed')) return 'media';
-		if (projects.some((project) => Object.keys(project.translations).length > 0))
-			return 'translation';
-		return this.isActive('segmentation') ||
-			projects.some((project) => project.segmentation.status !== 'not_started')
-			? 'segmentation'
-			: 'media';
-	}
+}
+export type Scope = 'selection' | 'filtered' | 'all';
+/** Résout la portée sans élargir une sélection vide.
+ * @param {BatchProjectItem[]} projects Lot ordonné.
+ * @param {BatchProjectItem[]} filtered Résultats visibles.
+ * @param {Set<number>} ids Sélection persistée.
+ * @param {Scope} scope Portée demandée.
+ * @returns {BatchProjectItem[]} Cibles dans l'ordre choisi.
+ */
+export function targets(
+	projects: BatchProjectItem[],
+	filtered: BatchProjectItem[],
+	ids: Set<number>,
+	scope: Scope
+): BatchProjectItem[] {
+	return scope === 'all'
+		? [...projects]
+		: scope === 'filtered'
+			? [...filtered]
+			: projects.filter((p) => ids.has(p.projectId));
+}
+/** @param {BatchProjectItem} item Ligne à inspecter. @returns {boolean} Présence d'une alerte. */
+export function flagged(item: BatchProjectItem): boolean {
+	return (
+		item.segmentation.status === 'needs_review' ||
+		Object.values(item.translations).some((e) => e.status === 'needs_review')
+	);
 }

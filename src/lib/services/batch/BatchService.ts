@@ -1,5 +1,7 @@
-import { atomicWrite } from '$lib/platform/atomicWrite';
+import { TrackType } from '$lib/classes/enums';
+import { getProjectTranslationReviewCounts } from '../translations/TranslationFetchService';
 import {
+	createDefaultBatchTranslationState,
 	Batch,
 	createDefaultBatchExportState,
 	createDefaultBatchSegmentationState,
@@ -7,6 +9,8 @@ import {
 	type BatchDetail,
 	type BatchProjectItem
 } from '$lib/classes/project/Batch';
+import { atomicWrite } from '$lib/platform/atomicWrite';
+
 import { Utilities } from '$lib/core/Utilities';
 import type { ValidatedBatchRow } from '$lib/services/batch/batchCsv';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -21,6 +25,7 @@ import {
 } from './BatchSegmentationReview';
 
 export class BatchService {
+	private static writes = new Map<number, Promise<void>>();
 	private static batchesFolder = 'batches/';
 
 	/**
@@ -37,8 +42,19 @@ export class BatchService {
 	 * @returns {Promise<void>} Promesse résolue après l'écriture.
 	 */
 	static async save(batch: Batch): Promise<void> {
-		const filePath = await join(await this.getBatchesFolderPath(), `${batch.id}.json`);
-		await atomicWrite(filePath, JSON.stringify(batch.toJSON(), null, 2));
+		const previous = this.writes.get(batch.id) ?? Promise.resolve();
+		const next = previous
+			.catch(() => {})
+			.then(async () => {
+				const path = await join(await this.getBatchesFolderPath(), String(batch.id) + '.json');
+				await atomicWrite(path, JSON.stringify(batch.toJSON(), null, 2));
+			});
+		this.writes.set(batch.id, next);
+		try {
+			await next;
+		} finally {
+			if (this.writes.get(batch.id) === next) this.writes.delete(batch.id);
+		}
 	}
 
 	/**
@@ -59,6 +75,7 @@ export class BatchService {
 	 * @returns {Promise<Batch>} Batch désérialisé.
 	 */
 	static async load(batchId: number, interruptedError?: string): Promise<Batch> {
+		await this.writes.get(batchId);
 		const filePath = await join(await this.getBatchesFolderPath(), `${batchId}.json`);
 		if (!(await exists(filePath))) throw new Error(`Batch with ID ${batchId} not found.`);
 		const batch = Batch.fromJSON(JSON.parse(await readTextFile(filePath))) as Batch;
@@ -276,11 +293,14 @@ export class BatchService {
 	 */
 	static async normalizeInterruptedExport(batch: Batch): Promise<boolean> {
 		let changed = false;
-		for (const project of batch.projects) {
-			if (project.export.status !== 'queued' && project.export.status !== 'processing') continue;
-			project.export.status = 'failed';
-			project.export.error = 'EXPORT_INTERRUPTED';
-			project.export.progress = 0;
+		for (const output of [
+			...batch.projects.map((p) => p.export),
+			...batch.variants.flatMap((v) => Object.values(v.outputs))
+		]) {
+			if (output.status !== 'queued' && output.status !== 'processing') continue;
+			output.status = 'failed';
+			output.error = 'EXPORT_INTERRUPTED';
+			output.progress = 0;
 			changed = true;
 		}
 		if (changed) {
@@ -322,18 +342,14 @@ export class BatchService {
 		const filePath = await join(await this.getBatchesFolderPath(), `${batchId}.json`);
 		if (!(await exists(filePath))) return;
 		const batch = await this.load(batchId);
-		const projects = await Promise.all(
-			batch.projects.map((item) => ProjectService.load(item.projectId))
-		);
-		await Promise.all(
-			projects.map((project) => {
-				if (project.detail.batchId !== batchId) return;
-				project.detail.batchId = null;
-				project.detail.batchOrder = null;
-				project.detail.updateTimestamp();
-				return ProjectService.saveAndIndex(project, false);
-			})
-		);
+		for (const item of batch.projects) {
+			const project = await ProjectService.load(item.projectId);
+			if (project.detail.batchId !== batchId) continue;
+			project.detail.batchId = null;
+			project.detail.batchOrder = null;
+			project.detail.updateTimestamp();
+			await ProjectService.saveAndIndex(project, false);
+		}
 		await remove(filePath);
 		globalState.userBatchDetails = globalState.userBatchDetails.filter(
 			(detail) => detail.id !== batchId
@@ -407,27 +423,38 @@ export class BatchService {
 	 * @param {ValidatedBatchRow[]} rows Lignes CSV validées dans leur ordre d'origine.
 	 * @returns {Promise<Batch>} Batch créé et sauvegardé.
 	 */
-	static async createBatch(name: string, rows: ValidatedBatchRow[]): Promise<Batch> {
-		const batch = new Batch(name.trim());
+	static async createBatch(
+		name: string,
+		rows: ValidatedBatchRow[],
+		kind: Batch['kind'] = 'recitation',
+		existing?: Batch
+	): Promise<Batch> {
+		const batch = existing ?? new Batch(name.trim());
+		batch.kind = existing?.kind ?? kind;
+		const initial = batch.projects.length;
+		const first = Math.max(0, ...batch.projects.map((p) => p.order));
 		const batchesPath = await this.getBatchesFolderPath();
-		while (await exists(await join(batchesPath, `${batch.id}.json`))) {
+		while (!existing && (await exists(await join(batchesPath, `${batch.id}.json`)))) {
 			batch.id = Utilities.randomId();
 		}
 		const createdProjectIds: number[] = [];
 
 		try {
 			for (const row of rows) {
+				if (row.errors?.length) throw new Error('INVALID_ROW');
 				const project = await ProjectService.createEmptyProject({
 					name: row.projectName,
 					reciter: row.reciter,
 					batchId: batch.id,
-					batchOrder: row.order
+					batchOrder: first + row.order,
+					kind: batch.kind,
+					speaker: row.reciter
 				});
 				createdProjectIds.push(project.detail.id);
 				const segmentation = createDefaultBatchSegmentationState();
 				if (row.segmentationJsonPath) {
 					const startedAt = new Date();
-					const settings = globalState.settings?.autoSegmentationSettings;
+					if (batch.kind === 'speech') throw new Error('INVALID_SEGMENTATION');
 					const result = await runAutoSegmentationFromImportedJsonForProject(
 						project,
 						await readTextFile(row.segmentationJsonPath),
@@ -449,11 +476,13 @@ export class BatchService {
 					await ProjectService.save(project);
 				}
 				const item: BatchProjectItem = {
-					order: row.order,
+					order: first + row.order,
 					projectId: project.detail.id,
 					projectName: row.projectName,
 					reciter: row.reciter,
 					source: row.batchSource,
+					preferredMode: row.preferredMode,
+					catalog: row.catalog,
 					media: {
 						status: 'pending',
 						progress: 0,
@@ -477,7 +506,77 @@ export class BatchService {
 			await Promise.allSettled(
 				createdProjectIds.map((projectId) => ProjectService.delete(projectId))
 			);
-			await this.delete(batch.id).catch(() => undefined);
+			batch.projects.splice(initial);
+			if (existing) await this.save(batch);
+			else await this.delete(batch.id).catch(() => undefined);
+			throw error;
+		}
+	}
+	/** Rattache un projet autonome après contrôle du propriétaire.
+	 * @param {Batch} batch Lot de destination.
+	 * @param {number} id Projet à rattacher.
+	 * @param {boolean} copy Créer une copie indépendante.
+	 * @returns {Promise<void>} Publication du membre.
+	 */
+	static async attach(batch: Batch, id: number, copy = false): Promise<void> {
+		const project = copy ? await ProjectService.duplicate(id) : await ProjectService.load(id);
+		if (project.kind !== batch.kind || project.detail.batchId !== null)
+			throw new Error('INVALID_BATCH_MEMBER');
+		const { detail, content } = project;
+		const order = Math.max(0, ...batch.projects.map((p) => p.order)) + 1;
+		const asset = content.assets.find((a) =>
+			content.timeline.tracks.some(
+				(t) => t.type === TrackType.Audio && t.clips.some((c) => Reflect.get(c, 'assetId') === a.id)
+			)
+		);
+		const segmentation = createDefaultBatchSegmentationState();
+		const count = content.timeline.getSubtitleTrack().clips.length;
+		if (count) {
+			segmentation.segmentsApplied = count;
+			segmentation.progress = 100;
+			segmentation.review = getBatchSegmentationReviewCounts(project);
+			segmentation.status = classifyBatchSegmentationStatus('not_started', segmentation.review);
+		}
+		const translations: BatchProjectItem['translations'] = {};
+		for (const e of content.projectTranslation.addedTranslationEditions) {
+			const state = createDefaultBatchTranslationState({
+				editionName: e.name,
+				editionAuthor: e.author,
+				editionLanguage: e.language
+			});
+			state.review = getProjectTranslationReviewCounts(project, e.name);
+			state.status = state.review.pending ? 'needs_review' : 'auto_verified';
+			translations[e.name] = state;
+		}
+		const item: BatchProjectItem = {
+			projectId: detail.id,
+			order,
+			projectName: detail.name,
+			reciter: detail.reciter,
+			durationMs: detail.duration.ms,
+			source: { kind: 'file', value: asset?.filePath ?? '' },
+			segmentation,
+			translations,
+			style: createDefaultBatchStyleState(),
+			export: createDefaultBatchExportState(),
+			media: {
+				status: asset ? 'completed' : 'pending',
+				progress: asset ? 100 : 0,
+				error: null,
+				resolvedAssetPath: asset?.filePath ?? null,
+				mode: null,
+				assetId: asset?.id ?? null
+			}
+		};
+		batch.projects.push(item);
+		try {
+			await this.save(batch);
+			detail.batchId = batch.id;
+			detail.batchOrder = order;
+			await ProjectService.saveAndIndex(project, false);
+		} catch (error) {
+			batch.projects.pop();
+			await this.save(batch);
 			throw error;
 		}
 	}

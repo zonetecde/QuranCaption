@@ -135,10 +135,8 @@ test('separates text AI settings and transcription keys in the settings sidebar'
 		.element(component.getByRole('heading', { name: 'Transcription keys', exact: true }))
 		.toBeVisible();
 	await expect.element(component.getByLabelText('Groq API key', { exact: true })).toBeVisible();
-	await component.getByRole('button', { name: /API Keys/ }).click();
-	await expect
-		.element(component.getByRole('heading', { name: 'API Keys', exact: true }))
-		.toBeVisible();
+	await component.getByRole('button', { name: 'Text', exact: true }).click();
+	await expect.element(component.getByLabelText(/^AI API key/)).toBeVisible();
 	await expect
 		.element(component.getByLabelText('Groq API key', { exact: true }))
 		.not.toBeInTheDocument();

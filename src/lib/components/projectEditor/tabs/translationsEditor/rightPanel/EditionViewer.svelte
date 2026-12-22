@@ -8,7 +8,6 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { fetchTranslationsFromOtherProjects } from '$lib/services/translations/TranslationFetchService';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
-	import { synchronizeBatchTranslationEditorVisibility } from '$lib/services/batch/BatchTranslationService';
 	import toast from 'svelte-5-french-toast';
 
 	import LL from '$lib/i18n/i18n-svelte';
@@ -57,20 +56,10 @@
 	 */
 	async function setShowInTranslationsEditor(visible: boolean): Promise<void> {
 		const project = globalState.currentProject!;
-		if (!speech && project.detail.batchId !== null) {
-			await synchronizeBatchTranslationEditorVisibility(
-				project.detail.batchId,
-				edition.name,
-				visible,
-				false,
-				project
-			);
-		} else {
-			const { history } = getProjectSession(project);
-			history.track('show translation in editor', () =>
-				history.assign(edition, 'showInTranslationsEditor', visible)
-			);
-		}
+		const { history } = getProjectSession(project);
+		history.track('show translation in editor', () =>
+			history.assign(edition, 'showInTranslationsEditor', visible)
+		);
 	}
 </script>
 

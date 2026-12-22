@@ -726,7 +726,9 @@ fn screen_catalogue_pixels() {
     surface
         .gpu
         .captions(Arc::new(text::Atlas::default().prepare(captions).unwrap()));
-    let mut draw = |screen: serde_json::Value, t: f64| {
+    let mut render = |screen: serde_json::Value, t: f64, preview: bool, alpha: bool| {
+        surface.gpu.preview = preview;
+        surface.gpu.alpha = alpha;
         let media =
             from_value(json!({"duration":60,"videos":[],"audios":[],"screen":screen})).unwrap();
         let mut bytes = Vec::new();
@@ -738,7 +740,8 @@ fn screen_catalogue_pixels() {
             .unwrap();
         bytes
     };
-    let base = draw(json!([]), 100.);
+    let base = render(json!([]), 100., false, false);
+    let transparent = render(json!([]), 100., false, true);
     let mut missing = Vec::new();
     for (code, count) in [6, 8, 6, 6, 8, 6, 7, 6, 4, 4, 6, 8, 6, 6, 6, 5, 5, 6, 5, 6]
         .into_iter()
@@ -748,7 +751,16 @@ fn screen_catalogue_pixels() {
         let mut effects = json!([{"z":4,"code":code,"speed":1,"seed":123,"start":0,"end":20000,
             "opacity":1,"intensity":0.8,"tint":[1,0.8,0.5],"protection":0,"margin":36,"blend":1,"knobs":knobs}]);
         let times = [100., 790., 1470., 2990.];
-        let frames = times.map(|t| draw(effects.clone(), t));
+        let frames = times.map(|t| render(effects.clone(), t, false, false));
+        assert!(
+            frames[0] == render(effects.clone(), times[0], true, false),
+            "aperçu {code}"
+        );
+        assert!(
+            transparent == render(effects.clone(), times[0], false, true),
+            "alpha {code}"
+        );
+        let mut draw = |screen, t| render(screen, t, false, false);
         assert!(frames.iter().any(|f| f != &frames[0]), "immobile {code}");
         assert!(
             frames[0] == draw(effects.clone(), times[0]),

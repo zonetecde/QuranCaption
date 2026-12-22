@@ -3963,6 +3963,32 @@ it.each([1440, 390])(
 		root.querySelector<HTMLButtonElement>('.library .scope button:last-child')!.click();
 		await tick();
 		expect(root.querySelectorAll('[data-screen]')).toHaveLength(20);
+		// Exercise every control set in both layouts before testing the layer actions.
+		const kinds = Array.from(
+			root.querySelectorAll<HTMLButtonElement>('[data-screen]'),
+			(el) => el.dataset.screen!
+		);
+		for (const kind of kinds) {
+			root.querySelector<HTMLButtonElement>('[data-screen="' + kind + '"]')!.click();
+			await tick();
+			if (width === 390) {
+				expect(screenPreview.effect?.kind).toBe(kind);
+				expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
+				root.querySelector<HTMLButtonElement>('.library button.bg-accent')!.click();
+				await tick();
+			}
+			const effect = project.content.screenEffects[globalState.overlayOrder.at(-1)!];
+			expect(effect.kind).toBe(kind);
+			expect(
+				root.querySelectorAll('.screen-inspector details:first-of-type .setting')
+			).toHaveLength(Object.keys(effect.controls).length);
+			expect(getProjectSession(project).history.undo()).toBe(true);
+			await tick();
+			if (width === 390) {
+				root.querySelector<HTMLButtonElement>('.style-tools button')!.click();
+				await tick();
+			}
+		}
 		const button = root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!;
 		if (width === 1440) {
 			button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));

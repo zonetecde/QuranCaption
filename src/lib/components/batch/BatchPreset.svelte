@@ -164,7 +164,8 @@
 			data.groups = data.groups.filter(
 				(g) =>
 					!['layers', 'elements'].includes(g) &&
-					(group === 'bothGroups' || (group === 'animationOnly') === (g === 'animations'))
+					(group === 'bothGroups' ||
+						(group === 'animationOnly') === (g === 'animations' || g === 'screen'))
 			);
 			choicesOfGroups = [...data.groups];
 			await select({

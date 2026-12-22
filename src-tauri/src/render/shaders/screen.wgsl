@@ -20,12 +20,14 @@ struct Halo { @builtin(position) pos:vec4f, @location(0) local:vec2f, @location(
 
 /// Même transformation par glyphe que text.wgsl, y compris les déformations animées.
 @vertex fn glyph(@builtin(vertex_index) n:u32,@location(0) box_rect:vec4f,
-    @location(2) tr:vec4f,@location(3) ink:vec4f,@location(6) motion:vec4f)->Halo {
+    @location(2) tr:vec4f,@location(3) ink:vec4f,@location(4) style:vec4f,@location(6) motion:vec4f)->Halo {
     let half=box_rect.zw*0.5;
     let local=(2.*corner(n)-1.)*(half+u.options.z+12.);
     let at=tr.xy+mat2x2f(tr.z,tr.w,-tr.w+motion.x,tr.z+motion.y)*(box_rect.xy+half+local);
     let uv=(u.rect.xy+u.rect.zw*at/u.size.xy)/u.size.zw;
-    return Halo(vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.),local,half,clamp(ink.a*12.,0.,1.));
+    // Exclure les aplats du sous-titre, notamment les fonds étendus à toute la largeur.
+    let visibility=select(0.,clamp(ink.a*12.,0.,1.),style.x>0.);
+    return Halo(vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.),local,half,visibility);
 }
 
 /// Distance euclidienne au glyphe, réunie par maximum sans bord rectangulaire.

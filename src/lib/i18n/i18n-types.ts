@@ -4482,13 +4482,165 @@ type RootTranslation = {
 			 */
 			method: string;
 			/**
-			 * W​i​t​h​ ​A​P​I
+			 * P​e​r​s​o​n​a​l​ ​k​e​y
 			 */
 			withApi: string;
 			/**
-			 * W​i​t​h​o​u​t​ ​A​P​I​ ​k​e​y
+			 * C​o​p​y​ ​a​n​d​ ​p​a​s​t​e
 			 */
 			withoutApi: string;
+			/**
+			 * C​o​m​m​u​n​i​t​y​ ​A​I
+			 */
+			community: string;
+			/**
+			 * N​e​w​ ​c​o​n​v​e​r​s​a​t​i​o​n
+			 */
+			newChat: string;
+			/**
+			 * H​i​s​t​o​r​y
+			 */
+			history: string;
+			/**
+			 * D​e​l​e​t​e
+			 */
+			remove: string;
+			/**
+			 * A​s​k​ ​a​ ​q​u​e​s​t​i​o​n​…
+			 */
+			promptHint: string;
+			/**
+			 * A​t​t​a​c​h​ ​a​n​ ​i​m​a​g​e
+			 */
+			attach: string;
+			/**
+			 * S​e​n​d
+			 */
+			send: string;
+			/**
+			 * S​t​o​p
+			 */
+			stop: string;
+			/**
+			 * P​r​e​p​a​r​i​n​g​ ​a​ ​r​e​p​l​y​…
+			 */
+			waiting: string;
+			/**
+			 * N​o​ ​p​r​o​j​e​c​t
+			 */
+			noProject: string;
+			/**
+			 * D​o​ ​i​t​ ​f​o​r​ ​m​e
+			 */
+			doIt: string;
+			/**
+			 * A​p​p​l​y
+			 */
+			apply: string;
+			/**
+			 * D​e​c​l​i​n​e
+			 */
+			decline: string;
+			/**
+			 * S​a​v​e​ ​t​o​ ​m​y​ ​p​r​e​s​e​t​s
+			 */
+			savePreset: string;
+			/**
+			 * S​a​v​e​d
+			 */
+			saved: string;
+			/**
+			 * T​o​o​l​s
+			 */
+			tools: string;
+			/**
+			 * E​x​p​a​n​d
+			 */
+			expand: string;
+			/**
+			 * R​e​s​t​o​r​e
+			 */
+			restore: string;
+			/**
+			 * A​I​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
+			 */
+			unavailable: string;
+			/**
+			 * L​i​m​i​t​ ​r​e​a​c​h​e​d​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
+			 */
+			quota: string;
+			/**
+			 * T​h​e​ ​t​a​r​g​e​t​ ​o​r​ ​p​r​o​p​o​s​a​l​ ​h​a​s​ ​c​h​a​n​g​e​d​ ​o​r​ ​e​x​p​i​r​e​d​.
+			 */
+			expired: string;
+			/**
+			 * I​n​v​a​l​i​d​ ​r​e​p​l​y​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			invalid: string;
+			/**
+			 * C​o​n​n​e​c​t​i​o​n​ ​l​o​s​t​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​n​e​t​w​o​r​k​.
+			 */
+			network: string;
+			/**
+			 * A​I​ ​a​c​c​e​s​s​ ​i​s​ ​n​o​t​ ​e​n​a​b​l​e​d​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.
+			 */
+			access: string;
+			/**
+			 * C​h​a​t​ ​s​e​n​d​s​ ​y​o​u​r​ ​m​e​s​s​a​g​e​,​ ​r​e​c​e​n​t​ ​e​x​c​h​a​n​g​e​s​,​ ​a​t​t​a​c​h​e​d​ ​i​m​a​g​e​s​ ​a​n​d​ ​t​h​e​ ​c​o​m​p​l​e​t​e​ ​o​p​e​n​ ​p​r​o​j​e​c​t​,​ ​i​n​c​l​u​d​i​n​g​ ​u​n​s​a​v​e​d​ ​t​e​x​t​ ​a​n​d​ ​l​o​c​a​l​ ​p​a​t​h​s​,​ ​t​o​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​a​n​d​ ​O​p​e​n​A​I​.​ ​T​o​o​l​s​ ​s​e​n​d​ ​o​n​l​y​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​b​a​t​c​h​e​s​.​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​d​e​l​e​t​e​s​ ​r​e​q​u​e​s​t​ ​f​i​l​e​s​ ​w​i​t​h​i​n​ ​2​4​ ​h​o​u​r​s​.​ ​O​p​e​n​A​I​ ​a​p​p​l​i​e​s​ ​i​t​s​ ​o​w​n​ ​r​e​t​e​n​t​i​o​n​ ​r​u​l​e​s​.​ ​H​i​s​t​o​r​y​ ​s​t​a​y​s​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.
+			 */
+			privacy: string;
+			/**
+			 * A​c​c​e​p​t​ ​a​n​d​ ​c​o​n​t​i​n​u​e
+			 */
+			accept: string;
+			/**
+			 * H​o​w​ ​d​o​ ​I​ ​m​a​k​e​ ​m​y​ ​f​i​r​s​t​ ​v​i​d​e​o​?
+			 */
+			askHome: string;
+			/**
+			 * H​o​w​ ​c​a​n​ ​I​ ​m​a​k​e​ ​m​y​ ​t​r​a​n​s​l​a​t​i​o​n​ ​e​a​s​i​e​r​ ​t​o​ ​r​e​a​d​?
+			 */
+			askProject: string;
+			/**
+			 * A​d​d​ ​a​ ​s​o​f​t​ ​s​h​a​d​o​w​ ​t​o​ ​t​h​e​ ​A​r​a​b​i​c​ ​t​e​x​t​.
+			 */
+			askStyle: string;
+			/**
+			 * H​o​w​ ​c​a​n​ ​I​ ​c​o​r​r​e​c​t​ ​s​p​e​e​c​h​ ​c​a​p​t​i​o​n​s​?
+			 */
+			askSpeech: string;
+			/**
+			 * L​o​c​k​e​d​ ​t​r​a​c​k
+			 */
+			locked: string;
+			/**
+			 * A​t​t​a​c​h​ ​u​p​ ​t​o​ ​f​o​u​r​ ​P​N​G​,​ ​J​P​E​G​ ​o​r​ ​W​e​b​P​ ​i​m​a​g​e​s​ ​u​n​d​e​r​ ​5​ ​M​B​ ​e​a​c​h​.
+			 */
+			imageError: string;
+			/**
+			 * R​e​c​a​l​c​u​l​a​t​e
+			 */
+			recompute: string;
+			/**
+			 * C​o​m​p​a​r​e
+			 */
+			compare: string;
+			/**
+			 * F​u​l​l​ ​p​r​o​j​e​c​t
+			 */
+			context: string;
+			/**
+			 * O​n​l​y​ ​s​e​l​e​c​t​e​d​ ​b​a​t​c​h​e​s​ ​w​i​l​l​ ​b​e​ ​s​e​n​t​ ​f​o​r​ ​t​h​i​s​ ​t​a​s​k​.
+			 */
+			toolHint: string;
+			/**
+			 * N​o​ ​s​a​v​e​d​ ​c​o​n​v​e​r​s​a​t​i​o​n​s
+			 */
+			empty: string;
+			/**
+			 * P​r​e​p​a​r​i​n​g​ ​r​e​q​u​e​s​t​…
+			 */
+			reading: string;
 			/**
 			 * U​s​e​ ​y​o​u​r​ ​u​s​u​a​l​ ​A​I​ ​c​h​a​t
 			 */
@@ -22380,13 +22532,165 @@ export type TranslationFunctions = {
 			 */
 			method: () => LocalizedString;
 			/**
-			 * With API
+			 * Personal key
 			 */
 			withApi: () => LocalizedString;
 			/**
-			 * Without API key
+			 * Copy and paste
 			 */
 			withoutApi: () => LocalizedString;
+			/**
+			 * Community AI
+			 */
+			community: () => LocalizedString;
+			/**
+			 * New conversation
+			 */
+			newChat: () => LocalizedString;
+			/**
+			 * History
+			 */
+			history: () => LocalizedString;
+			/**
+			 * Delete
+			 */
+			remove: () => LocalizedString;
+			/**
+			 * Ask a question…
+			 */
+			promptHint: () => LocalizedString;
+			/**
+			 * Attach an image
+			 */
+			attach: () => LocalizedString;
+			/**
+			 * Send
+			 */
+			send: () => LocalizedString;
+			/**
+			 * Stop
+			 */
+			stop: () => LocalizedString;
+			/**
+			 * Preparing a reply…
+			 */
+			waiting: () => LocalizedString;
+			/**
+			 * No project
+			 */
+			noProject: () => LocalizedString;
+			/**
+			 * Do it for me
+			 */
+			doIt: () => LocalizedString;
+			/**
+			 * Apply
+			 */
+			apply: () => LocalizedString;
+			/**
+			 * Decline
+			 */
+			decline: () => LocalizedString;
+			/**
+			 * Save to my presets
+			 */
+			savePreset: () => LocalizedString;
+			/**
+			 * Saved
+			 */
+			saved: () => LocalizedString;
+			/**
+			 * Tools
+			 */
+			tools: () => LocalizedString;
+			/**
+			 * Expand
+			 */
+			expand: () => LocalizedString;
+			/**
+			 * Restore
+			 */
+			restore: () => LocalizedString;
+			/**
+			 * AI is unavailable. Try again later.
+			 */
+			unavailable: () => LocalizedString;
+			/**
+			 * Limit reached. Try again later.
+			 */
+			quota: () => LocalizedString;
+			/**
+			 * The target or proposal has changed or expired.
+			 */
+			expired: () => LocalizedString;
+			/**
+			 * Invalid reply. Try again.
+			 */
+			invalid: () => LocalizedString;
+			/**
+			 * Connection lost. Check your network.
+			 */
+			network: () => LocalizedString;
+			/**
+			 * AI access is not enabled on this device.
+			 */
+			access: () => LocalizedString;
+			/**
+			 * Chat sends your message, recent exchanges, attached images and the complete open project, including unsaved text and local paths, to Quran Caption and OpenAI. Tools send only the selected batches. Quran Caption deletes request files within 24 hours. OpenAI applies its own retention rules. History stays on this device.
+			 */
+			privacy: () => LocalizedString;
+			/**
+			 * Accept and continue
+			 */
+			accept: () => LocalizedString;
+			/**
+			 * How do I make my first video?
+			 */
+			askHome: () => LocalizedString;
+			/**
+			 * How can I make my translation easier to read?
+			 */
+			askProject: () => LocalizedString;
+			/**
+			 * Add a soft shadow to the Arabic text.
+			 */
+			askStyle: () => LocalizedString;
+			/**
+			 * How can I correct speech captions?
+			 */
+			askSpeech: () => LocalizedString;
+			/**
+			 * Locked track
+			 */
+			locked: () => LocalizedString;
+			/**
+			 * Attach up to four PNG, JPEG or WebP images under 5 MB each.
+			 */
+			imageError: () => LocalizedString;
+			/**
+			 * Recalculate
+			 */
+			recompute: () => LocalizedString;
+			/**
+			 * Compare
+			 */
+			compare: () => LocalizedString;
+			/**
+			 * Full project
+			 */
+			context: () => LocalizedString;
+			/**
+			 * Only selected batches will be sent for this task.
+			 */
+			toolHint: () => LocalizedString;
+			/**
+			 * No saved conversations
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Preparing request…
+			 */
+			reading: () => LocalizedString;
 			/**
 			 * Use your usual AI chat
 			 */

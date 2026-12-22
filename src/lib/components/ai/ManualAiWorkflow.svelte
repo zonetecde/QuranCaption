@@ -94,6 +94,14 @@
 				<p class="mt-1 text-xs leading-relaxed text-secondary">{copy.reviewHint()}</p>
 			</div>
 		</div>
+	{:else if session.method === 'community'}
+		<p role="status" class="text-sm text-secondary">
+			{session.active ? copy.waiting() : copy.toolHint()}
+		</p>
+		{#if session.active}
+			<Progress progress={displayedProgress} label={copy.validated()} />
+			<button class="btn px-4 py-2" onclick={() => session.cancel()}>{copy.stop()}</button>
+		{/if}
 	{:else}
 		<div>
 			<h3 class="text-base font-semibold text-primary">{copy.title()}</h3>

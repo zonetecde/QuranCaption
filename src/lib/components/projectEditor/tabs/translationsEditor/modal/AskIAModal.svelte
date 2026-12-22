@@ -27,7 +27,6 @@
 
 	let { close, edition }: { close: () => void; edition: Edition } = $props();
 	const copy = $derived($LL.editor.manualAi);
-	let manualMode = $state(globalState.settings?.aiTranslationSettings.activeModalTab === 'manual');
 	let apiRunning = $state(false);
 	let preparing = $state(false);
 	let applying = $state(false);
@@ -39,7 +38,10 @@
 	let selectedEndIndex = $state(0);
 	let maxBatchWords = $state(500);
 	let error = $state('');
-	const session = new ManualAiSession();
+	const session = new ManualAiSession(
+		globalState.settings?.aiTranslationSettings.activeModalTab === 'manual'
+	);
+	const manualMode = $derived(session.method !== 'personal');
 	let sourceProject: Project | null = null;
 	let sourceSnapshot = '';
 	let sourceSubtitles: SubtitleClip[] = [];
@@ -76,7 +78,7 @@
 	function resetMode(): void {
 		session.cancel();
 		error = '';
-		if (globalState.settings) {
+		if (globalState.settings && session.method !== 'community') {
 			globalState.settings.aiTranslationSettings.activeModalTab = manualMode
 				? 'manual'
 				: 'advanced';
@@ -223,7 +225,7 @@
 		{edition.language}{/snippet}
 	{#snippet afterHeader()}
 		<AiAccessTabs
-			bind:manual={manualMode}
+			bind:method={session.method}
 			disabled={apiRunning || preparing || applying}
 			onchange={resetMode}
 		/>
@@ -279,7 +281,8 @@
 				type="button"
 				class="btn-accent w-full px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
 				disabled={!batches.length || preparing}
-				onclick={preparePrompts}>{copy.prepare()}</button
+				onclick={preparePrompts}
+				>{session.method === 'community' ? copy.send() : copy.prepare()}</button
 			>
 		</fieldset>
 		<ManualAiWorkflow {session} progress={session.progress} parallel />

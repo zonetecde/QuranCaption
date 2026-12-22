@@ -1,3 +1,4 @@
+import { community, type AccessMethod } from './community';
 import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
@@ -63,6 +64,13 @@ function parseManualAiJson(json: string): { requestId?: unknown; result?: unknow
 
 /** Maintient les réponses manuelles en mémoire jusqu'à leur validation ou l'annulation. */
 export class ManualAiSession {
+	method = $state<AccessMethod>('personal');
+	private controller?: AbortController;
+	private thread = '';
+	/** @param {boolean} manual Préférence locale à l'ouverture. */
+	constructor(manual = false) {
+		this.method = manual ? 'manual' : 'personal';
+	}
 	steps = $state<ManualAiStep[]>([]);
 	active = $state(false);
 	ready = $state(false);
@@ -83,6 +91,10 @@ export class ManualAiSession {
 		this.totalSteps = 0;
 		this.ready = false;
 		this.active = true;
+		if (this.method === 'community') {
+			this.controller = new AbortController();
+			this.thread = crypto.randomUUID();
+		}
 	}
 
 	/** Termine la préparation sans appliquer les résultats au projet. @returns {void} */
@@ -93,6 +105,8 @@ export class ManualAiSession {
 
 	/** Annule l'attente sans appliquer de réponse partielle. @returns {void} */
 	cancel(): void {
+		this.controller?.abort();
+		this.controller = undefined;
 		this.active = false;
 		this.ready = false;
 		for (const reply of this.pending.values()) reply.reject(new DOMException('', 'AbortError'));
@@ -189,6 +203,28 @@ export class ManualAiSession {
 		if (!this.active || this.pending !== pending) throw new DOMException('', 'AbortError');
 		const offset = this.steps.length;
 		this.steps = [...this.steps, ...prepared.map(({ step }) => step)];
+		if (this.method === 'community') {
+			const signal = this.controller!.signal;
+			const results: T[] = [];
+			for (const [index, { requestId, step }] of prepared.entries()) {
+				const raw = (await community(
+					{
+						task: 'tool',
+						id: crypto.randomUUID(),
+						thread: this.thread,
+						revision: 0,
+						context: { kind },
+						message: step.prompt
+					},
+					signal
+				)) as { requestId?: string; result?: unknown };
+				signal.throwIfAborted();
+				if (raw?.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
+				results.push(requests[index].validate(raw.result));
+				this.steps[offset + index].status = 'valid';
+			}
+			return results;
+		}
 		return Promise.all(
 			prepared.map(({ requestId }, index) =>
 				this.waitForReply(offset + index, requestId, requests[index].validate)

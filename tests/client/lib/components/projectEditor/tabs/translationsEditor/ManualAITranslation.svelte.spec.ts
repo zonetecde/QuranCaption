@@ -409,7 +409,7 @@ test('keeps the API workflow and automatically applies the final reply in one un
 		.element(component.getByRole('button', { name: 'Run Advanced AI Trimming' }))
 		.toBeVisible();
 	expect(component.container.textContent).not.toContain('Legacy AI Mapping');
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	const input = component.getByRole('textbox', { name: '2. Paste the full reply here' });
 	await expect.element(input).toBeVisible();
@@ -456,7 +456,7 @@ test.each([
 ])('cleans pasted replies wrapped in %s and %s before validation', async (prefix, suffix) => {
 	const close = vi.fn();
 	const component = render(AskIAModal, { close, edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	const input = component.getByRole('textbox', { name: '2. Paste the full reply here' });
@@ -471,7 +471,7 @@ test('repairs Gemini text quotes before removing unit indexes and automatically 
 	setupProject('He said: "Hello".');
 	const close = vi.fn();
 	const component = render(AskIAModal, { close, edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	const response = reply('1:1', ['0:He 1:said:', '2:"Hello".']).replace(/\\"/g, '"');
@@ -494,7 +494,7 @@ test('keeps accepted batches when the next reply must be regenerated, then cance
 	const source = words.join(' ');
 	setupProject(source, 2);
 	const component = render(AskIAModal, { close: vi.fn(), edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	const slider = component.container.querySelector('#manual-ai-batch-size') as HTMLInputElement;
 	slider.value = '100';
 	slider.dispatchEvent(new Event('input', { bubbles: true }));
@@ -533,7 +533,7 @@ test.each([
 		setupProject(source);
 		const close = vi.fn();
 		const component = render(AskIAModal, { close, edition });
-		await component.getByRole('tab', { name: 'Without API key' }).click();
+		await component.getByRole('tab', { name: 'Copy and paste' }).click();
 		await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 		await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 		await component
@@ -568,7 +568,7 @@ test('prepares all prompt tabs, keeps drafts and applies once after out-of-order
 		.mockResolvedValueOnce('Third batch instructions');
 	const close = vi.fn();
 	const component = render(AskIAModal, { close, edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	const slider = component.container.querySelector('#manual-ai-batch-size') as HTMLInputElement;
 	slider.value = '100';
 	slider.dispatchEvent(new Event('input', { bubbles: true }));
@@ -633,7 +633,7 @@ test('selects every verse by default and counts the chosen verses when their tim
 	// An earlier verse can extend beyond the last one when it occurs again in the timeline.
 	globalState.getSubtitleClips[3].endTime = 14000;
 	const component = render(AskIAModal, { close: vi.fn(), edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	const end = component.getByRole('slider', { name: 'To Ayah', exact: true });
 	await expect.element(end).toHaveAttribute('aria-valuetext', '1:3');
 	expect((end.element() as HTMLElement).style.left).toBe('100%');
@@ -655,7 +655,7 @@ test('selects every verse by default and counts the chosen verses when their tim
 
 test('rejects replies after a subtitle changes without applying translations', async () => {
 	const component = render(AskIAModal, { close: vi.fn(), edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	await component.getByRole('textbox', { name: '2. Paste the full reply here' }).fill(reply());
@@ -672,10 +672,10 @@ test('rejects replies after a subtitle changes without applying translations', a
 test('supports keyboard tabs and keeps retry controls reachable in a narrow window', async () => {
 	await page.viewport(540, 900);
 	const component = render(AskIAModal, { close: vi.fn(), edition });
-	const apiTab = component.getByRole('tab', { name: 'With API', exact: true }).element();
+	const apiTab = component.getByRole('tab', { name: 'Personal key', exact: true }).element();
 	apiTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 	await expect
-		.element(component.getByRole('tab', { name: 'Without API key' }))
+		.element(component.getByRole('tab', { name: 'Copy and paste' }))
 		.toHaveAttribute('aria-selected', 'true');
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('textbox', { name: '2. Paste the full reply here' }).fill('invalid');
@@ -689,7 +689,7 @@ test('blocks a locked translation before preparing AI prompts', async () => {
 	const project = globalState.currentProject!;
 	project.content.timeline.translations[edition.name] = { locked: true, name: 'French editing' };
 	const modal = render(AskIAModal, { close: vi.fn(), edition });
-	await modal.getByRole('tab', { name: 'Without API key' }).click();
+	await modal.getByRole('tab', { name: 'Copy and paste' }).click();
 	const calls = vi.mocked(invoke).mock.calls.length;
 	await modal.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	expect(modal.container.textContent).toContain('Unlock track · French editing');

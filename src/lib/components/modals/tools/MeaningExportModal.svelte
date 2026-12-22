@@ -21,9 +21,9 @@
 	});
 	const controller = new AbortController();
 	const manualSession = new ManualAiSession();
+	const manualMode = $derived(manualSession.method !== 'personal');
 	const copy = $derived($LL.export.meaning);
 	const manualCopy = $derived($LL.editor.manualAi);
-	let manualMode = $state(false);
 	let additionalPreferences = $state('');
 	let maxDuration = $state(
 		untrack(() => project.projectEditorState.export.meaningMaxDurationSeconds)
@@ -119,7 +119,7 @@
 	>
 		{#snippet subtitle()}{copy.description()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
-				bind:manual={manualMode}
+				bind:method={manualSession.method}
 				disabled={busy}
 				onchange={resetResults}
 			/>{/snippet}
@@ -206,7 +206,11 @@
 						!Number.isFinite(maxDuration) ||
 						maxDuration < 1}
 					class="btn-accent w-full px-4 py-2.5 disabled:opacity-50"
-					>{manualMode ? manualCopy.prepare() : copy.generate()}</button
+					>{manualMode
+						? manualSession.method === 'community'
+							? manualCopy.send()
+							: manualCopy.prepare()
+						: copy.generate()}</button
 				>
 				{#if result?.ranges.length}<button
 						type="button"

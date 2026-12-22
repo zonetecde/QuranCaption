@@ -104,8 +104,10 @@
 	);
 
 	let isRunning = $state(false);
-	let manualMode = $state(!globalState.settings?.aiTranslationSettings.openAiApiKey.trim());
-	const session = new ManualAiSession();
+	const session = new ManualAiSession(
+		!globalState.settings?.aiTranslationSettings.openAiApiKey.trim()
+	);
+	const manualMode = $derived(session.method !== 'personal');
 	let aiWbwTranslationStartTimeMs = $state(0);
 	let aiWbwTranslationEndTimeMs = $state(0);
 	let completedBatches = $state(0);
@@ -678,7 +680,7 @@
 
 <TranslationsEditorModalShell
 	manualSession={session}
-	bind:manual={manualMode}
+	manual={manualMode}
 	busy={isRunning}
 	{close}
 	title={$LL.editor.aiWbwTranslationAssistant()}

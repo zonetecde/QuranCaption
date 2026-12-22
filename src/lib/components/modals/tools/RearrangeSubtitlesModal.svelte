@@ -21,8 +21,8 @@
 	$effect(() => {
 		if (globalState.currentProject !== project) dismiss();
 	});
-	let manualMode = $state(false);
 	const manualSession = new ManualAiSession();
+	const manualMode = $derived(manualSession.method !== 'personal');
 	const manualCopy = $derived($LL.editor.manualAi);
 	let maxWords = $state(untrack(() => globalState.settings!.speechToTextSettings.maxWords));
 	let maxDuration = $state(untrack(() => globalState.settings!.speechToTextSettings.maxDuration));
@@ -140,7 +140,7 @@
 	>
 		{#snippet subtitle()}{copy.rearrangeDescription()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
-				bind:manual={manualMode}
+				bind:method={manualSession.method}
 				disabled={busy}
 				onchange={resetResults}
 			/>{/snippet}
@@ -291,7 +291,11 @@
 						? 'btn'
 						: 'btn-accent'} w-full px-3 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
 				>
-					{manualMode ? manualCopy.prepare() : copy.rearrangeAction()}
+					{manualMode
+						? manualSession.method === 'community'
+							? manualCopy.send()
+							: manualCopy.prepare()
+						: copy.rearrangeAction()}
 				</button>
 			{/if}
 			{#if busy && !manualMode}

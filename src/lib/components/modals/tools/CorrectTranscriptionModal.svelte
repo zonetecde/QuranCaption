@@ -26,9 +26,9 @@
 	$effect(() => {
 		if (globalState.currentProject !== project) dismiss();
 	});
-	let manualMode = $state(false);
 	let convertArabicPhonetics = $state(true);
 	const manualSession = new ManualAiSession();
+	const manualMode = $derived(manualSession.method !== 'personal');
 	const manualCopy = $derived($LL.editor.manualAi);
 	const timeline = project.projectEditorState.timeline;
 	const preview = project.projectEditorState.videoPreview;
@@ -238,7 +238,7 @@
 	>
 		{#snippet subtitle()}{copy.description()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
-				bind:manual={manualMode}
+				bind:method={manualSession.method}
 				disabled={busy}
 				onchange={resetMode}
 			/>{/snippet}
@@ -582,7 +582,9 @@
 							? 'btn'
 							: 'btn-accent'} flex w-full items-center justify-center gap-2 px-3 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
 						><span class="material-icons text-lg" aria-hidden="true">manage_search</span>{manualMode
-							? manualCopy.prepare()
+							? manualSession.method === 'community'
+								? manualCopy.send()
+								: manualCopy.prepare()
 							: copy.start()}</button
 					>
 				{/if}

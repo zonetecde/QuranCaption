@@ -1,7 +1,19 @@
 //! Ordre bidirectionnel, césure et mise en page des mots dans le repère du projet.
 use super::{key, Cache, FontSizeLimit, Layout, Line, Run, Shaped, State, Upload, Word};
 use std::sync::Arc;
-use unicode_bidi::{BidiInfo, Level};
+use unicode_bidi::{bidi_class, BidiClass, BidiInfo, Level};
+
+/// Préserve les avances arabes, même pour la basmala QPC1 codée en ASCII.
+fn letter_spacing(text: &str, font: &str, requested: f32) -> f32 {
+    if requested != 0.
+        && (font.eq_ignore_ascii_case("QPC1BSML")
+            || text.chars().any(|c| bidi_class(c) == BidiClass::AL))
+    {
+        0.
+    } else {
+        requested
+    }
+}
 
 impl Line {
     /// Réordonne les mots et les espaces après la césure. Les indices restent ceux des timings.
@@ -152,7 +164,7 @@ impl Cache {
                 })
             .clamp(1., 1200.);
             let ratio = run_size / font_size;
-            let extra = inline.num("letter-spacing", 0.);
+            let requested = inline.num("letter-spacing", 0.);
             let gap = inline.num("word-spacing", 0.);
             let weight = match inline.string("font-weight") {
                 "bold" | "bolder" => 700,
@@ -202,6 +214,7 @@ impl Cache {
                 }) {
                     let t = part.trim_end_matches([' ', '\n', '\t', '\r']);
                     if !t.is_empty() {
+                        let extra = letter_spacing(t, name, requested);
                         let (id, shaped) =
                             self.shape(t, name, weight, italic, level.is_rtl(), extra / run_size)?;
                         leading = leading.max(s.num("line-height", 1.2) * ratio);
@@ -566,6 +579,25 @@ impl Cache {
         }
         self.layouts.insert(id, result.clone());
         Ok(result)
+    }
+}
+
+/// Les deux basmalas gardent leur largeur naturelle sans affecter la ponctuation latine.
+#[test]
+fn arabic_letter_spacing() {
+    for spacing in [-10., 10.] {
+        for (text, font) in [
+            ("#\"!", "QPC1BSML"),
+            ("ﭑﭒﭓ", "QPC2BSML"),
+            ("ﭑ", "QPC1_p1"),
+            ("ﱁ", "QPC2_p1"),
+            ("الْحَمْدُ", "Hafs"),
+        ] {
+            assert_eq!(letter_spacing(text, font, spacing), 0.);
+        }
+        for text in ["#\"!", "English", "123"] {
+            assert_eq!(letter_spacing(text, "Georgia", spacing), spacing);
+        }
     }
 }
 

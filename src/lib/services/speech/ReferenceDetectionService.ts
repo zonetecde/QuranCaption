@@ -391,9 +391,9 @@ export async function detectProjectReferences(
 			return proposals;
 		}
 		if (manual) {
-			plan.proposals.push(
-				...(await manual.request('detect_subtitle_references', { batch }, validate))
-			);
+			const response = await manual.requestNext('detect_subtitle_references', { batch }, validate);
+			if (!response) break;
+			plan.proposals.push(...response);
 		} else {
 			let response: unknown;
 			try {
@@ -431,7 +431,7 @@ export async function detectProjectReferences(
 	}
 	assertCurrent(plan);
 	signal.throwIfAborted();
-	if (!getSpeechTrack(project).completedAiSteps.references)
+	if (!manual?.partial && !getSpeechTrack(project).completedAiSteps.references)
 		getProjectSession(project).history.track(copy.title(), () => {
 			getSpeechTrack(project).completedAiSteps.references = true;
 		});

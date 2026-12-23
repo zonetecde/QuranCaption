@@ -21,7 +21,7 @@
 	$effect(() => {
 		if (globalState.currentProject !== project) dismiss();
 	});
-	const manualSession = new ManualAiSession('community');
+	const manualSession = new ManualAiSession('community', 'detect_subtitle_references');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	const manualCopy = $derived($LL.editor.manualAi);
 	const controller = new AbortController();

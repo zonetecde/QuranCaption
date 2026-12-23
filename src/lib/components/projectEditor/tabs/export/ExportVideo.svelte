@@ -130,7 +130,7 @@
 	let meaningSkippedRangeCount = $state(0);
 	let meaningMissingVerseCount = $state(0);
 	let isGeneratingMeaningRanges = $state(false);
-	const meaningSession = new ManualAiSession('community');
+	const meaningSession = new ManualAiSession('community', 'meaning_export');
 	onDestroy(() => meaningSession.cancel());
 	let exportReviewAcknowledged = $state(false);
 	const diagnostics = $derived.by(() => {

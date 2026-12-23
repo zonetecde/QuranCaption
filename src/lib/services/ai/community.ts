@@ -50,6 +50,9 @@ export async function communityContext() {
 
 /** Erreur de service traduite et distincte d’une réponse du modèle. */
 export class CommunityDenied extends Error {}
+/** Permet de proposer les lots précédents uniquement en cas de plafond atteint. */
+export class CommunityLimit extends CommunityDenied {}
+export const usageRevision = writable(0);
 
 /** @param {'chat'|'tool'} task Interface active. @param {Response} response Réponse HTTP.
  * @returns {Promise<any>} Transmet uniquement les avis administratifs reçus et les erreurs connues. */
@@ -115,6 +118,7 @@ export async function communityResponse(task: 'chat' | 'tool', response: Respons
 					versions: data?.versions
 				}
 			}));
+			if (code === 'limit' || code === 'provider' || code === 'quota') throw new CommunityLimit(message);
 			throw new CommunityDenied(message);
 		}
 		throw new Error(
@@ -253,5 +257,6 @@ export async function community(
 		throw new Error(copy.expired());
 	} finally {
 		signal.removeEventListener('abort', stop);
+		usageRevision.update((n) => n + 1);
 	}
 }

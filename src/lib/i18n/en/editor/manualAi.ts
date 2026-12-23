@@ -1,5 +1,19 @@
 export default {
 	manualAi: {
+		partialResults: 'Only completed batches are available. The rest will stay unchanged.',
+		budget: {
+			remaining: 'Remaining',
+			messages: 'Messages',
+			requests: 'Requests',
+			calls: 'Model calls',
+			tokens: 'Tokens',
+			chat: 'Chat',
+			tools: 'All AI tools',
+			action: 'This tool',
+			individual: 'All community AI',
+			limitHint: 'Access is limited once a budget is exhausted.',
+			resets: 'Resets'
+		},
 		method: 'AI connection method',
 		withApi: 'Personal key',
 		withoutApi: 'Copy and paste',

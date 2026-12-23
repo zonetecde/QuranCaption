@@ -44,7 +44,7 @@
 
 	let customBatchWords = $state(500);
 	let isRunning = $state(false);
-	const session = new ManualAiSession('community');
+	const session = new ManualAiSession('community', 'translation_review');
 	const manualMode = $derived(session.method !== 'personal');
 	const maxBatchWords = $derived(session.method === 'community' ? 500 : customBatchWords);
 	let completedBatches = $state(0);

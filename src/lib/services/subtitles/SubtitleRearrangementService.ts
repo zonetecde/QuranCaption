@@ -247,6 +247,9 @@ export async function rearrangeProjectSubtitles(
 	let blockIndex = 0;
 	let offset = 0;
 	let processed = 0;
+	// Une fenêtre peut finir au milieu d’un clip. Ne garder que le dernier préfixe complet.
+	let safeLength = output.length;
+	let safeEnd = -1;
 	while (blockIndex < blocks.length) {
 		assertCurrent();
 		onProgress(processed / wordCount);
@@ -320,7 +323,18 @@ export async function rearrangeProjectSubtitles(
 		}
 		let results: { id: number; ends: number[] }[];
 		if (manual) {
-			results = await manual.request('rearrange_subtitle_words', { batch }, validate);
+			const response = await manual.requestNext('rearrange_subtitle_words', { batch }, validate);
+			if (!response) {
+				output.length = safeLength;
+				for (const clip of eligible.values()) {
+					if (clip.endTime <= safeEnd) continue;
+					retained.push(clip);
+					output.push(clip);
+					skipped++;
+				}
+				break;
+			}
+			results = response;
 		} else {
 			let response: unknown;
 			try {
@@ -402,6 +416,10 @@ export async function rearrangeProjectSubtitles(
 					fragments.push(fragment);
 					from = to;
 				}
+				if (!remainder) {
+					safeLength = output.length + 1;
+					safeEnd = lastSource.endTime;
+				}
 				const originalText = speechText(fragments.flatMap((content) => content.parts));
 				const text = normalizeArabicSubtitlePunctuation(originalText);
 				if (
@@ -473,7 +491,7 @@ export async function rearrangeProjectSubtitles(
 		assertCurrent();
 		getProjectSession(project).history.track(copy.rearrangeTitle(), () => {
 			track.clips = extendedOutput;
-			track.completedAiSteps.rearrangement = true;
+			if (!manual?.partial) track.completedAiSteps.rearrangement = true;
 			projectChanged(project, 'clips');
 			project.detail.updateVideoDetailAttributes(project.content.timeline);
 		});

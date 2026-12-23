@@ -26,7 +26,7 @@
 	});
 </script>
 
-{#if restriction && (task === 'chat' || restriction.expires || restriction.error === 'provider' || restriction.error === 'update')}
+{#if restriction && restriction.error !== 'limit' && (task === 'chat' || restriction.expires || restriction.error === 'provider' || restriction.error === 'update')}
 	<div class="my-2 rounded-lg border border-accent p-3 text-sm break-words">
 		{#if task === 'chat'}<p role="alert" dir="auto">{restriction.message}</p>{/if}
 		{#if restriction.expires}

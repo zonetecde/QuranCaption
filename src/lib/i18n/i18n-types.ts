@@ -4506,6 +4506,56 @@ type RootTranslation = {
 		};
 		manualAi: {
 			/**
+			 * O​n​l​y​ ​c​o​m​p​l​e​t​e​d​ ​b​a​t​c​h​e​s​ ​a​r​e​ ​a​v​a​i​l​a​b​l​e​.​ ​T​h​e​ ​r​e​s​t​ ​w​i​l​l​ ​s​t​a​y​ ​u​n​c​h​a​n​g​e​d​.
+			 */
+			partialResults: string;
+			budget: {
+				/**
+				 * R​e​m​a​i​n​i​n​g
+				 */
+				remaining: string;
+				/**
+				 * M​e​s​s​a​g​e​s
+				 */
+				messages: string;
+				/**
+				 * R​e​q​u​e​s​t​s
+				 */
+				requests: string;
+				/**
+				 * M​o​d​e​l​ ​c​a​l​l​s
+				 */
+				calls: string;
+				/**
+				 * T​o​k​e​n​s
+				 */
+				tokens: string;
+				/**
+				 * C​h​a​t
+				 */
+				chat: string;
+				/**
+				 * A​l​l​ ​A​I​ ​t​o​o​l​s
+				 */
+				tools: string;
+				/**
+				 * T​h​i​s​ ​t​o​o​l
+				 */
+				action: string;
+				/**
+				 * A​l​l​ ​c​o​m​m​u​n​i​t​y​ ​A​I
+				 */
+				individual: string;
+				/**
+				 * A​c​c​e​s​s​ ​i​s​ ​l​i​m​i​t​e​d​ ​o​n​c​e​ ​a​ ​b​u​d​g​e​t​ ​i​s​ ​e​x​h​a​u​s​t​e​d​.
+				 */
+				limitHint: string;
+				/**
+				 * R​e​s​e​t​s
+				 */
+				resets: string;
+			};
+			/**
 			 * A​I​ ​c​o​n​n​e​c​t​i​o​n​ ​m​e​t​h​o​d
 			 */
 			method: string;
@@ -22809,6 +22859,56 @@ export type TranslationFunctions = {
 			};
 		};
 		manualAi: {
+			/**
+			 * Only completed batches are available. The rest will stay unchanged.
+			 */
+			partialResults: () => LocalizedString;
+			budget: {
+				/**
+				 * Remaining
+				 */
+				remaining: () => LocalizedString;
+				/**
+				 * Messages
+				 */
+				messages: () => LocalizedString;
+				/**
+				 * Requests
+				 */
+				requests: () => LocalizedString;
+				/**
+				 * Model calls
+				 */
+				calls: () => LocalizedString;
+				/**
+				 * Tokens
+				 */
+				tokens: () => LocalizedString;
+				/**
+				 * Chat
+				 */
+				chat: () => LocalizedString;
+				/**
+				 * All AI tools
+				 */
+				tools: () => LocalizedString;
+				/**
+				 * This tool
+				 */
+				action: () => LocalizedString;
+				/**
+				 * All community AI
+				 */
+				individual: () => LocalizedString;
+				/**
+				 * Access is limited once a budget is exhausted.
+				 */
+				limitHint: () => LocalizedString;
+				/**
+				 * Resets
+				 */
+				resets: () => LocalizedString;
+			};
 			/**
 			 * AI connection method
 			 */

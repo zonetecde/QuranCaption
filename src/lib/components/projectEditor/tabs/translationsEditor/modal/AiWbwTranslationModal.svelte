@@ -104,7 +104,7 @@
 	);
 
 	let isRunning = $state(false);
-	const session = new ManualAiSession('community');
+	const session = new ManualAiSession('community', 'translation_wbw');
 	const manualMode = $derived(session.method !== 'personal');
 	let aiWbwTranslationStartTimeMs = $state(0);
 	let aiWbwTranslationEndTimeMs = $state(0);

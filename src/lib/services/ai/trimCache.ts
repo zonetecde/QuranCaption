@@ -11,10 +11,7 @@ import type {
 } from './AdvancedAITrimming';
 import {
 	consentKey,
-	installation,
-	communityResponse,
-	communityContext,
-	CommunityDenied
+	installation
 } from './community';
 
 /** @param {Edition} edition Édition active. @param {AdvancedTrimVerseCandidate} v Occurrence entière.
@@ -47,34 +44,30 @@ export function trimIdentity(edition: Edition, v: AdvancedTrimVerseCandidate) {
 	};
 }
 
-/** @param {'lookup'|'confirm'} action Opération de cache. @param {object} data Charge validée. @param {AbortSignal} [signal] Arrêt. @param {boolean} standalone Consultation indépendante de l’IA.
+/** @param {object} data Charge validée. @param {AbortSignal} [signal] Arrêt. @param {boolean} standalone Consultation indépendante de l’IA.
  * @returns {Promise<unknown>} Un cache indisponible ne bloque pas la demande. */
 async function cache(
-	action: 'lookup' | 'confirm',
 	data: object,
 	signal?: AbortSignal,
 	standalone = false
 ): Promise<unknown> {
 	if (!standalone && !localStorage.getItem(consentKey)) return;
 	try {
-		const response = await fetch('https://api.qurancaption.com/community/trim/' + action, {
+		const response = await fetch('https://api.qurancaption.com/community/trim/lookup', {
 			method: 'POST',
 			headers: { Authorization: 'Bearer ' + installation(), 'Content-Type': 'application/json' },
 			body: JSON.stringify({
 				consent: true,
-				...data,
-				context: action === 'lookup' ? await communityContext() : undefined
+				...data
 			}),
 			signal: signal
 				? AbortSignal.any([signal, AbortSignal.timeout(6000)])
 				: AbortSignal.timeout(6000)
 		});
-		if (action === 'lookup') {
-			const result = await communityResponse('tool', response);
-			return result.hits ?? result;
-		}
+		if (!response.ok) throw new Error('Community splits unavailable');
+		return await response.json();
 	} catch (error) {
-		if (standalone || error instanceof CommunityDenied) throw error;
+		if (standalone) throw error;
 		signal?.throwIfAborted();
 	}
 }
@@ -121,7 +114,6 @@ export async function lookupTrims(
 	for (let start = 0; start < eligible.length; start += 100) {
 		const group = eligible.slice(start, start + 100);
 		const reply = await cache(
-			'lookup',
 			{ verses: group.map((v) => trimIdentity(edition, v)) },
 			signal,
 			standalone
@@ -137,29 +129,4 @@ export async function lookupTrims(
 		});
 	}
 	return found;
-}
-
-/** @param {Edition} edition Édition appliquée. @param {string} id Requête Luna. @param {AdvancedTrimValidationSuccess[]} verses Résultats effectivement appliqués.
- * @returns {Promise<void>} Confirme les seuls versets passés par le post-traitement, sans envoyer de texte modifié. */
-export async function confirmTrims(
-	edition: Edition,
-	id: string,
-	verses: AdvancedTrimValidationSuccess[]
-) {
-	const approved: string[] = [];
-	for (const { candidate, result } of verses) {
-		if (!trimIdentity(edition, candidate)) continue;
-		const tracks = candidate.subtitles.map((s) => s.translations[edition.name] as VerseTranslation);
-		if (
-			tracks.every(
-				(t, i) =>
-					t?.status === 'ai trimmed' &&
-					t.text === result.segments[i]?.text &&
-					comparableRange(t, candidate.sourceTranslation, candidate.wordCount)
-			) &&
-			!rangeProblems(candidate.subtitles, tracks, candidate.wordCount).length
-		)
-			approved.push(candidate.verseKey);
-	}
-	if (approved.length) await cache('confirm', { id, approved });
 }

@@ -38,7 +38,7 @@ function submitResult(session: ManualAiSession, result: unknown): void {
 describe('manual AI response validation', () => {
 	beforeAll(() => vi.stubGlobal('crypto', webcrypto));
 	afterAll(() => vi.unstubAllGlobals());
-	it('resumes validated batches after a quota refusal, and validates saved results again', async () => {
+	it('resumes validated batches after an interruption, and validates saved results again', async () => {
 		vi.stubGlobal('localStorage', { getItem: () => '1' });
 		const session = new ManualAiSession('community');
 		const validate = vi.fn((v: unknown) => String(v));
@@ -60,13 +60,83 @@ describe('manual AI response validation', () => {
 			expect(await session.requestAll('translation_trim', batches)).toEqual(['one', 'two']);
 			expect(call).toHaveBeenCalledTimes(3);
 			expect(validate).toHaveBeenCalledTimes(3);
-			expect(session.jobs).toHaveLength(2);
+			expect(session.steps).toHaveLength(2);
 			session.finish();
 		} finally {
 			call.mockRestore();
 			session.cancel();
 		}
 	});
+
+	it('keeps finished translation batches or cache hits but never approves an empty run', async () => {
+		vi.stubGlobal('localStorage', { getItem: () => '1' });
+		const session = new ManualAiSession('community', 'translation_trim');
+		const batches = ['one', 'two', 'three'].map((prompt) => ({
+			prompt,
+			request: {},
+			validate: String
+		}));
+		const call = vi
+			.spyOn(access, 'community')
+			.mockImplementationOnce(async (input) => ({
+				requestId: input.message.match(/"requestId":"([^"]+)"/)![1],
+				result: 'one'
+			}))
+			.mockRejectedValue(new access.CommunityLimit('limit'));
+		try {
+			session.start();
+			expect(await session.requestAll('translation_trim', batches)).toEqual(['one']);
+			expect(call).toHaveBeenCalledTimes(2);
+			expect(session.partial).toBe(true);
+			session.finish();
+			session.start();
+			await expect(session.requestAll('translation_trim', batches)).rejects.toThrow('limit');
+			session.start();
+			expect(await session.requestAll('translation_trim', batches, true)).toEqual([]);
+			expect(session.partial).toBe(true);
+		} finally {
+			call.mockRestore();
+			session.cancel();
+		}
+	});
+
+	it.each(['translation_bold', 'translation_wbw', 'translation_review', 'subtitle_split'])(
+		'keeps only approved %s batches when the second hits the limit',
+		async (kind) => {
+			vi.stubGlobal('localStorage', { getItem: () => '1' });
+			const session = new ManualAiSession('community', kind);
+			const batches = ['one', 'two', 'three'].map((batchId) => ({
+				batchId,
+				request: { batchId, s: [{ i: 1, m: 1, w: '1:word' }] }
+			}));
+			vi.mocked(invoke).mockResolvedValueOnce('one').mockResolvedValueOnce('two');
+			const call = vi
+				.spyOn(access, 'community')
+				.mockImplementationOnce(async (input) => ({
+					requestId: input.message.match(/"requestId":"([^"]+)"/)![1],
+					result: { ok: true }
+				}))
+				.mockRejectedValueOnce(new access.CommunityLimit('limit'));
+			try {
+				const pending = session.prepareBatches(
+					kind,
+					batches,
+					vi.fn(() => ({ errors: [] })),
+					vi.fn(() => 'source')
+				);
+				await vi.waitFor(() => expect(session.review).toHaveLength(1));
+				expect(session.partial).toBe(true);
+				expect(batches).toHaveLength(3);
+				session.submit(-1);
+				expect([...(await pending).keys()]).toEqual(['one']);
+				expect(batches).toHaveLength(1);
+				expect(call).toHaveBeenCalledTimes(2);
+			} finally {
+				call.mockRestore();
+				session.cancel();
+			}
+		}
+	);
 
 	it.each(['translation_bold', 'translation_wbw', 'translation_review', 'subtitle_split'])(
 		'prepares all %s batches with the API payload and retries invalid replies before returning',

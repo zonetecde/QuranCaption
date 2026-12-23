@@ -1,5 +1,19 @@
 export default {
 	manualAi: {
+		partialResults: 'Hanya kelompok yang selesai yang tersedia. Sisanya tetap sama.',
+		budget: {
+			remaining: 'Sisa',
+			messages: 'Pesan',
+			requests: 'Permintaan',
+			calls: 'Panggilan model',
+			tokens: 'Token',
+			chat: 'Obrolan',
+			tools: 'Semua alat AI',
+			action: 'Alat ini',
+			individual: 'Seluruh AI komunitas',
+			limitHint: 'Setelah batas tercapai, permintaan terkait diblokir.',
+			resets: 'Diperbarui'
+		},
 		method: 'Metode koneksi AI',
 		withApi: 'Kunci pribadi',
 		withoutApi: 'Salin dan tempel',

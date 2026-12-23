@@ -21,7 +21,7 @@
 	$effect(() => {
 		if (globalState.currentProject !== project) dismiss();
 	});
-	const manualSession = new ManualAiSession('community');
+	const manualSession = new ManualAiSession('community', 'rearrange_subtitle_words');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	const manualCopy = $derived($LL.editor.manualAi);
 	let maxWords = $state(untrack(() => globalState.settings!.speechToTextSettings.maxWords));

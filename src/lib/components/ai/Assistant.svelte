@@ -10,6 +10,7 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
 	import AiWaiting from './AiWaiting.svelte';
+	import CommunityBalance from './CommunityBalance.svelte';
 	import CommunityNotice from './CommunityNotice.svelte';
 	import CommunityFeedback from './CommunityFeedback.svelte';
 	import {
@@ -816,8 +817,11 @@
 						void attach(e.dataTransfer?.files ?? null);
 					}}
 				>
-					<div class="context" title={copy.privacy()}>
-						{project ? copy.context() + ' — ' + project.detail.name : copy.noProject()}
+					<div class="flex items-center justify-between gap-1">
+						<div class="context" title={copy.privacy()}>
+							{project ? copy.context() + ' — ' + project.detail.name : copy.noProject()}
+						</div>
+						{#if consent}<CommunityBalance action="chat" />{/if}
 					</div>
 					{#each current.busy ? [] : current.images as src, i (i)}<button
 							class="thumb"

@@ -21,7 +21,7 @@
 		type AdvancedTrimVerseCandidate,
 		type AdvancedTrimValidationSuccess
 	} from '$lib/services/ai/AdvancedAITrimming';
-	import { lookupTrims, trimIdentity, confirmTrims } from '$lib/services/ai/trimCache';
+	import { lookupTrims, trimIdentity } from '$lib/services/ai/trimCache';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import toast from 'svelte-5-french-toast';
 	import AdvancedAITrimmingTab from './AdvancedAITrimmingTab.svelte';
@@ -40,7 +40,7 @@
 	let selectedEndIndex = $state(0);
 	let customBatchWords = $state(500);
 	let error = $state('');
-	const session = new ManualAiSession('community');
+	const session = new ManualAiSession('community', 'translation_trim');
 	const manualMode = $derived(session.method !== 'personal');
 	const maxBatchWords = $derived(session.method === 'community' ? 500 : customBatchWords);
 	let sourceProject: Project | null = null;
@@ -184,7 +184,8 @@
 						}
 						return validation.validVerses;
 					}
-				}))
+				})),
+				cached.size > 0
 			);
 			const all = [...cached.values(), ...validated.flat()].sort(
 				(a, b) => a.candidate.index - b.candidate.index
@@ -204,10 +205,6 @@
 				item_count: all.length,
 				completed_count: all.length
 			});
-			if (community)
-				await Promise.all(
-					validated.map((verses, i) => confirmTrims(edition, session.jobs[i], verses))
-				);
 		} catch (cause) {
 			AnalyticsService.trackTranslationUsage(
 				workflow,

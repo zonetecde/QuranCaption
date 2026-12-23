@@ -20,7 +20,7 @@
 		if (globalState.currentProject !== project) dismiss();
 	});
 	const controller = new AbortController();
-	const manualSession = new ManualAiSession('community');
+	const manualSession = new ManualAiSession('community', 'suggest_meaning_export_ranges');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	const copy = $derived($LL.export.meaning);
 	const manualCopy = $derived($LL.editor.manualAi);

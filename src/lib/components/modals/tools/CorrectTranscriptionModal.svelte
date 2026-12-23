@@ -27,7 +27,7 @@
 		if (globalState.currentProject !== project) dismiss();
 	});
 	let convertArabicPhonetics = $state(true);
-	const manualSession = new ManualAiSession('community');
+	const manualSession = new ManualAiSession('community', 'detect_subtitle_corrections');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	const manualCopy = $derived($LL.editor.manualAi);
 	const timeline = project.projectEditorState.timeline;

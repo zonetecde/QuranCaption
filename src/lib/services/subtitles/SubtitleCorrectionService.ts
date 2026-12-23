@@ -231,7 +231,9 @@ export async function detectSubtitleCorrections(
 		}
 		let result: ReturnType<typeof validate>;
 		if (manual) {
-			result = await manual.request('detect_subtitle_corrections', { batch: input }, validate);
+			const response = await manual.requestNext('detect_subtitle_corrections', { batch: input }, validate);
+			if (!response) break;
+			result = response;
 		} else {
 			let response: unknown;
 			try {
@@ -268,7 +270,7 @@ export async function detectSubtitleCorrections(
 			clip.needsReview = true;
 			clip.hasBeenVerified = false;
 		}
-		getSpeechTrack(project).completedAiSteps.correction = true;
+		if (!manual?.partial) getSpeechTrack(project).completedAiSteps.correction = true;
 	});
 	plan.isCurrent = projectTask(project);
 	onProgress(1, batches.length);

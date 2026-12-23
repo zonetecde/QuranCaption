@@ -1,4 +1,10 @@
-import { community, consentKey, type AccessMethod, type CommunityProgress } from './community';
+import {
+	community,
+	CommunityLimit,
+	consentKey,
+	type AccessMethod,
+	type CommunityProgress
+} from './community';
 
 import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
@@ -72,7 +78,7 @@ export class ManualAiSession {
 	needsConsent = $state(false);
 	private controller?: AbortController;
 	private thread = '';
-	readonly jobs: string[] = [];
+	partial = $state(false);
 	/** @returns {AbortSignal} Signal de la demande communautaire en cours. */
 	get signal() {
 		return this.controller!.signal;
@@ -83,7 +89,8 @@ export class ManualAiSession {
 		if (this.method !== 'community') return;
 		if (!this.active) throw new DOMException('', 'AbortError');
 		this.activity = {};
-		this.review = preview ?? this.steps.map((step) => step.response);
+		this.review =
+			preview ?? this.steps.filter((step) => step.status === 'valid').map((step) => step.response);
 		try {
 			await new Promise<void>((resolve, reject) =>
 				this.pending.set(-1, { accept: resolve, reject })
@@ -94,8 +101,11 @@ export class ManualAiSession {
 			this.review = [];
 		}
 	}
-	/** @param {AccessMethod} method Méthode initiale du parcours. */
-	constructor(method: AccessMethod = 'manual') {
+	/** @param {AccessMethod} method Méthode initiale du parcours. @param {string} action Fonction dont le solde est affiché. */
+	constructor(
+		method: AccessMethod = 'manual',
+		readonly action = ''
+	) {
 		this.selectMethod(method);
 	}
 
@@ -109,7 +119,7 @@ export class ManualAiSession {
 	active = $state(false);
 	ready = $state(false);
 	totalSteps = $state(0);
-	private completed = new Map<string, { id: string; result: unknown }>();
+	private completed = new Map<string, { result: unknown }>();
 	private pending = new Map<number, { accept: () => void; reject: (error: Error) => void }>();
 
 	/** Retourne la progression des réponses attendues. @returns {number} Pourcentage validé. */
@@ -126,7 +136,7 @@ export class ManualAiSession {
 	/** Réinitialise les réponses avant une nouvelle préparation. @returns {void} */
 	start(): void {
 		this.cancel();
-		this.jobs.length = 0;
+		this.partial = false;
 		this.steps = [];
 		this.totalSteps = 0;
 		this.ready = false;
@@ -187,7 +197,7 @@ export class ManualAiSession {
 		this.totalSteps = batches.length;
 		try {
 			for (const batch of batches) {
-				const parsed = await this.request(
+				const parsed = await this.requestNext(
 					kind,
 					{ batch: batch.request, customPromptNote },
 					/**
@@ -202,12 +212,15 @@ export class ManualAiSession {
 						return result;
 					}
 				);
+				if (this.partial) break;
 				responses.set(batch.batchId, { parsed, rawText: JSON.stringify(parsed) });
 			}
 			if (snapshot() !== source) throw new Error(getManualAiCopy().sourceChanged());
 			await this.confirm();
 			if (snapshot() !== source) throw new Error(getManualAiCopy().sourceChanged());
 			this.finish();
+			// Les quatre appelants utilisent une liste locale pour appliquer les lots reçus.
+			if (this.partial) batches.splice(responses.size);
 			return responses;
 		} catch (error) {
 			this.cancel();
@@ -233,13 +246,35 @@ export class ManualAiSession {
 		return result;
 	}
 
+	/** @param {string} kind Outil. @param {Record<string, unknown>} request Lot.
+	 * @param {(raw: unknown) => T} validate Validation métier.
+	 * @returns {Promise<T | undefined>} Aucun résultat si le plafond interrompt une série déjà commencée. */
+	async requestNext<T>(
+		kind: string,
+		request: Record<string, unknown>,
+		validate: (raw: unknown) => T
+	): Promise<T | undefined> {
+		if (this.method !== 'community') return this.request(kind, request, validate);
+		const [result] = await this.requestAll(
+			kind,
+			[{ request, validate }],
+			this.steps.some((step) => step.status === 'valid')
+		);
+		return result;
+	}
+
 	/**
 	 * Affiche tous les prompts dans l'ordre des lots et attend leurs réponses indépendamment.
 	 * @param {string} kind Fonctionnalité concernée.
 	 * @param {ManualAiRequest<T>[]} requests Données et validateur de chaque lot.
+	 * @param {boolean} hasResults Des lots antérieurs ou en cache sont déjà disponibles.
 	 * @returns {Promise<T[]>} Résultats validés dans l'ordre des lots.
 	 */
-	async requestAll<T>(kind: string, requests: ManualAiRequest<T>[]): Promise<T[]> {
+	async requestAll<T>(
+		kind: string,
+		requests: ManualAiRequest<T>[],
+		hasResults = false
+	): Promise<T[]> {
 		if (!this.active) throw new DOMException('', 'AbortError');
 		const pending = this.pending;
 		const prepared = await Promise.all(
@@ -259,7 +294,7 @@ export class ManualAiSession {
 					results.push(requests[index].validate(value));
 					this.steps[offset + index].response = reviewText(value);
 					this.steps[offset + index].status = 'valid';
-					this.jobs.push(previous.id);
+
 					continue;
 				}
 				let feedback = '';
@@ -277,14 +312,20 @@ export class ManualAiSession {
 						},
 						signal,
 						(progress) => (this.activity = progress)
-					)) as { requestId?: string; result?: unknown };
+					).catch((error) => {
+						signal.throwIfAborted();
+						if (!(error instanceof CommunityLimit) || (!hasResults && !results.length)) throw error;
+						this.partial = true;
+						return null;
+					})) as { requestId?: string; result?: unknown } | null;
+					if (this.partial) return results;
 					signal.throwIfAborted();
 					try {
-						if (raw?.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
+						if (!raw || raw.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
 						const result = requests[index].validate(raw.result);
 						this.steps[offset + index].response = reviewText(raw.result);
-						this.completed.set(requestId, { id, result: structuredClone(raw.result) });
-						this.jobs.push(id);
+						this.completed.set(requestId, { result: structuredClone(raw.result) });
+
 						results.push(result);
 						break;
 					} catch (error) {

@@ -749,29 +749,38 @@ test('blocks a locked translation before preparing AI prompts', async () => {
 test('uses all cached segments without sending a model request and waits for approval', async () => {
 	localStorage.setItem(consentKey, '1');
 	try {
-		const fetchMock = vi.fn().mockResolvedValue(
-			new Response(
-				JSON.stringify([
-					[
-						[0, 0],
-						[1, 1]
-					]
-				])
-			)
-		);
+		const fetchMock = vi.fn(async (url: string) => {
+			if (url.includes('/limits?'))
+				return Response.json([
+					{ scope: 'action', unit: 'requests', amount: 3, used: 1, reset: Date.now() + 60000 },
+					{ scope: 'tools', unit: 'requests', amount: 10, used: 10, reset: Date.now() + 60000 }
+				]);
+			return Response.json([
+				[
+					[0, 0],
+					[1, 1]
+				]
+			]);
+		});
 		vi.stubGlobal('fetch', fetchMock);
 		const close = vi.fn();
 		const modal = render(AskIAModal, { close, edition });
 		await expect
 			.element(modal.getByRole('tab', { name: 'Community AI' }))
 			.toHaveAttribute('aria-selected', 'true');
+		const balance = modal.getByRole('button', { name: 'Remaining', exact: true });
+		await expect.element(balance).toHaveTextContent('0/10');
+		await balance.click();
+		await expect.element(modal.getByText('2/3', { exact: true })).toBeVisible();
+		await balance.click();
 		await modal.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect.element(modal.getByRole('button', { name: 'Apply', exact: true })).toBeVisible();
 		expect(globalState.getSubtitleClips[0].translations[edition.name].text).toBe('Source words');
 		await modal.getByRole('button', { name: 'Apply', exact: true }).click();
 		await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
-		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect(fetchMock.mock.calls[0][0]).toMatch(/trim\/lookup$/);
+		expect(fetchMock.mock.calls.filter(([url]) => !url.includes('/limits?'))).toEqual([
+			[expect.stringMatching(/trim\/lookup$/), expect.anything()]
+		]);
 		expect(globalState.getSubtitleClips.map((s) => s.translations[edition.name].text)).toEqual([
 			'Source',
 			'words'
@@ -788,6 +797,7 @@ test('shows transient Community AI summaries and clears them before review', asy
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (url: string, init: RequestInit) => {
+				if (url.includes('/limits?')) return Response.json([]);
 				if (url.endsWith('lookup')) return Response.json([null]);
 				if (init.method === 'DELETE') return new Response(null, { status: 204 });
 				if (init.method === 'POST') {

@@ -32,7 +32,7 @@
 	let { close, edition }: { close: () => void; edition: Edition } = $props();
 	const copy = $derived($LL.translations);
 	const manualCopy = $derived($LL.editor.manualAi);
-	const manualSession = new ManualAiSession('community');
+	const manualSession = new ManualAiSession('community', 'project_translation');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	let manualSuccesses: AIProjectTranslationSuccess[] = [];
 	let manualFailures: AIProjectTranslationCandidate[] = [];
@@ -172,7 +172,7 @@
 						throw new Error(manualCopy.invalidJson());
 					return validateAIProjectTranslationBatch(batch, response);
 				}
-				const validation = await manualSession.request(
+				const validation = await manualSession.requestNext(
 					'project_translation',
 					{
 						batch: batch.request,
@@ -183,6 +183,7 @@
 					},
 					validate
 				);
+				if (!validation) break;
 				const successes = validation.validItems;
 				manualSuccesses.push(...successes);
 				manualFailures.push(

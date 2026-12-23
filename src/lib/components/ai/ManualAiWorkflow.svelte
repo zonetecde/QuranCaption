@@ -84,6 +84,9 @@
 </script>
 
 <div class="space-y-5 p-5">
+	{#if session.partial && (session.ready || session.review.length)}
+		<p role="status" class="text-sm text-secondary">{copy.partialResults()}</p>
+	{/if}
 	{#if session.ready}
 		<div
 			class="flex items-start gap-3 rounded-xl border border-[var(--accent-primary)] bg-accent p-4"

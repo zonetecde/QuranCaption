@@ -1,5 +1,19 @@
 export default {
 	manualAi: {
+		partialResults: 'Seuls les lots terminés sont disponibles. Le reste restera inchangé.',
+		budget: {
+			remaining: 'Reste',
+			messages: 'Messages',
+			requests: 'Demandes',
+			calls: 'Appels au modèle',
+			tokens: 'Tokens',
+			chat: 'Chat',
+			tools: 'Tous les outils IA',
+			action: 'Cet outil',
+			individual: 'Toute l’IA communautaire',
+			limitHint: 'Une fois un plafond atteint, les demandes concernées sont bloquées.',
+			resets: 'Renouvellement'
+		},
 		method: 'Mode d’utilisation de l’IA',
 		withApi: 'Clé personnelle',
 		withoutApi: 'Copier-coller',

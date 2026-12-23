@@ -324,6 +324,7 @@ function replaceTargetStyles(
 			(content.timeline.tracks.some((t) => t instanceof SpeechTrack) &&
 				target !== 'arabic-quran' &&
 				/^QPC/.test(String(font)));
+		const replaced = new Set<StyleName>();
 		for (const category of styles.categories) {
 			category.styles = category.styles.map((style) => {
 				const id = style.id;
@@ -331,19 +332,31 @@ function replaceTargetStyles(
 					target === 'global' &&
 					layerFlags(content, id === 'overlay-custom-css' ? 'overlay-svg' : category.id).locked;
 				if (id === 'video-dimension' && groups.includes('layout')) return style;
+				// readStyles fournit déjà la valeur du catalogue si le preset omet la propriété.
 				const keep =
 					locked ||
 					id === 'reciter-name' ||
 					id === 'riwayah' ||
-					(keepFont && (id === 'font-family' || id === 'mushaf-style')) ||
-					!groups.includes(presetGroup(target, category.id, id)) ||
-					(!(id in values) && style.valueType !== 'animation');
+					(keepFont && id === 'font-family') ||
+					(id === 'mushaf-style' && isNonHafsRiwayah(reading)) ||
+					!groups.includes(presetGroup(target, category.id, id));
+				if (!keep) replaced.add(id as StyleName);
 				return keep ? (previous.findStyle(id as StyleName) ?? style) : style;
 			});
 		}
-		styles.quickPresets = previous.quickPresets;
-		styles.overrides = previous.overrides;
-		styles.overrideKeyframes = previous.overrideKeyframes;
+		// Seuls les réglages exclus du preset gardent leurs personnalisations par clip.
+		for (const field of ['overrides', 'overrideKeyframes', 'quickPresets'] as const) {
+			for (const [clip, props] of Object.entries(previous[field])) {
+				const kept = Object.fromEntries(
+					Object.entries(props).filter(([id]) => {
+						if (field === 'quickPresets') return !groups.includes(presetGroup(target, id, ''));
+						if (id === 'font-family' && previous.overrides[Number(clip)]?.riwayah) return true;
+						return !replaced.has(id as StyleName);
+					})
+				);
+				if (Object.keys(kept).length) styles[field][Number(clip)] = kept;
+			}
+		}
 		videoStyle.styles[index] = styles;
 	}
 }

@@ -1,3 +1,5 @@
+import { textDefaults } from '$lib/classes/styles/textProperties';
+import { presetScene } from '$lib/services/styles/presetScene';
 import { prune } from '$lib/services/styles/presetFiles';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
@@ -7,7 +9,7 @@ import { getProjectSession } from '$lib/editor/session/projectSession';
 import { TrackType } from '$lib/classes/enums';
 import { AssetTrack } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
@@ -25,6 +27,8 @@ import {
 } from '$lib/services/styles/StylePresetApplicationService';
 import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
+vi.mock('$lib/services/export/prepareRender', () => ({ prepareRenderResources: vi.fn() }));
+
 describe('StylePresetApplicationService', () => {
 	beforeEach(() => initializeClassRegistry());
 
@@ -315,4 +319,119 @@ it('separates entry animations, word effects and layout even when they share one
 	expect(result.findStyle('animation-11')?.value).toBe(word);
 	expect(result.findStyle('animation-0')?.value).toBe('{"variant":0,"duration":250}');
 	expect(result.findStyle('vertical-position')?.value).toBe(204);
+});
+
+it('resets missing Quran guides on hover and apply without changing the source project on hover', async () => {
+	initializeClassRegistry();
+	const content = await ProjectContent.getDefaultProjectContent();
+	const arabic = content.videoStyle.getStylesOfTarget('arabic');
+	arabic.setStyle('font-family', 'Hafs');
+	const data = content.videoStyle.exportStylesData(new Set(), content);
+	const rows = data.videoStyle.styles as { target: string; values: Record<string, unknown> }[];
+	const values = rows.find((row) => row.target === 'arabic')!.values;
+	for (const id of Object.keys(values))
+		if (/^word-(phonetics|translation)/.test(id)) delete values[id];
+	arabic.setStyle('word-translation', true);
+	arabic.setStyle('word-translation-language', 'Français');
+	arabic.setStyleForClips([42], 'word-phonetics', true);
+	arabic.setKeyframe('word-translation-opacity', 0, 37, [42]);
+	arabic.setStyleForClips([42], 'riwayah', 'Warsh');
+	arabic.setStyleForClips([42], 'font-family', 'warsh10');
+	const project = new Project(new ProjectDetail('Preset', ''), content);
+	const { project: preview } = await presetScene(project, data, {}, new AbortController().signal);
+	expect(arabic.getEffectiveValue('word-phonetics', 42)).toBe(true);
+	expect(arabic.getEffectiveValue('word-translation')).toBe(true);
+	await importStylePreset(project, data);
+	for (const scene of [preview, project]) {
+		const applied = scene.content.videoStyle.getStylesOfTarget('arabic');
+		expect(applied.getEffectiveValue('word-phonetics', 42)).toBe(false);
+		expect(applied.getEffectiveValue('word-translation')).toBe(false);
+		expect(applied.getEffectiveValue('word-translation-language')).toBe('English');
+		expect(applied.getEffectiveValue('word-translation-opacity', 42, 0)).toBe(100);
+		expect(applied.getEffectiveValue('riwayah', 42)).toBe('Warsh');
+		expect(applied.getEffectiveValue('font-family', 42)).toBe('warsh10');
+	}
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(
+		content.videoStyle.getStylesOfTarget('arabic').getEffectiveValue('word-phonetics', 42)
+	).toBe(true);
+	expect(
+		content.videoStyle
+			.getStylesOfTarget('arabic')
+			.getEffectiveValue('word-translation-opacity', 42, 0)
+	).toBe(37);
+});
+
+it.each(['Tajweed', 'Indopak', 'Minimal Quran'])(
+	'applies %s and word guides only from the selected source group',
+	async (mushaf) => {
+		initializeClassRegistry();
+		const source = await ProjectContent.getDefaultProjectContent();
+		const arabic = source.videoStyle.getStylesOfTarget('arabic');
+		arabic.setStyle('mushaf-style', mushaf);
+		arabic.setStyle('word-phonetics', true);
+		arabic.setStyle('word-phonetics-gap', 12);
+		arabic.setStyle('word-translation', true);
+		arabic.setStyle('word-translation-language', 'Français');
+		arabic.setStyle('word-translation-size', 38);
+		arabic.setStyle('show-verse-number', false);
+		const { data } = await packPreset(source.videoStyle.exportStylesData(new Set(), source));
+		validatePreset(data);
+		const content = await ProjectContent.getDefaultProjectContent();
+		applyStylePresetToProject({ projectContent: content, data: { ...data, groups: ['effects'] } });
+		expect(
+			content.videoStyle.getStylesOfTarget('arabic').getEffectiveValue('word-translation')
+		).toBe(false);
+		applyStylePresetToProject({ projectContent: content, data });
+		const result = content.videoStyle.getStylesOfTarget('arabic');
+		expect(result.getEffectiveValue('riwayah')).toBe('Hafs');
+		expect(result.getEffectiveValue('mushaf-style')).toBe(mushaf);
+		expect(result.getEffectiveValue('word-phonetics')).toBe(true);
+		expect(result.getEffectiveValue('word-phonetics-gap')).toBe(12);
+		expect(result.getEffectiveValue('word-translation')).toBe(true);
+		expect(result.getEffectiveValue('word-translation-language')).toBe('Français');
+		expect(result.getEffectiveValue('word-translation-size')).toBe(38);
+		expect(result.getEffectiveValue('show-verse-number')).toBe(false);
+		result.setStyle('riwayah', 'Warsh');
+		result.setStyle('font-family', 'warsh10');
+		result.setStyle('mushaf-style', 'Uthmani');
+		applyStylePresetToProject({ projectContent: content, data });
+		const warsh = content.videoStyle.getStylesOfTarget('arabic');
+		expect(warsh.getEffectiveValue('riwayah')).toBe('Warsh');
+		expect(warsh.getEffectiveValue('font-family')).toBe('warsh10');
+		expect(warsh.getEffectiveValue('mushaf-style')).toBe('Uthmani');
+	}
+);
+
+it('uses catalogue defaults for missing properties only in selected preset groups', async () => {
+	initializeClassRegistry();
+	const content = await ProjectContent.getDefaultProjectContent();
+	const arabic = content.videoStyle.getStylesOfTarget('arabic');
+	const data = content.videoStyle.exportStylesData(new Set(), content);
+	const rows = data.videoStyle.styles as { target: string; values: Record<string, unknown> }[];
+	const values = rows.find((row) => row.target === 'arabic')!.values;
+	const defaults = { ...values };
+	delete values['letter-spacing'];
+	delete values['background-enable'];
+	delete values['vertical-position'];
+	arabic.setStyle('letter-spacing', 8);
+	arabic.setStyle('background-enable', true);
+	arabic.setStyleForClips([42], 'vertical-position', 204);
+	arabic.setKeyframe('letter-spacing', 0, 7, [42]);
+	arabic.quickPresets[42] = {
+		background: { id: 'smoke' },
+		'word-by-word-highlight': { id: 'custom' }
+	};
+	data.groups = ['source', 'effects'];
+	applyStylePresetToProject({ projectContent: content, data });
+	const result = content.videoStyle.getStylesOfTarget('arabic');
+	expect(result.getEffectiveValue('letter-spacing', 42, 0)).toBe(defaults['letter-spacing']);
+	expect(result.getEffectiveValue('background-enable')).toBe(defaults['background-enable']);
+	expect(result.getEffectiveValue('vertical-position', 42)).toBe(204);
+	expect(result.quickPresets[42]).toEqual({ 'word-by-word-highlight': { id: 'custom' } });
+	data.groups = ['layout'];
+	applyStylePresetToProject({ projectContent: content, data });
+	expect(
+		content.videoStyle.getStylesOfTarget('arabic').getEffectiveValue('vertical-position', 42)
+	).toBe(textDefaults['vertical-position'].value);
 });

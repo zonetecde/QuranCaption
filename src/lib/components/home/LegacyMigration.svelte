@@ -131,7 +131,10 @@
 		const projects = globalState.userProjectsDetails
 			.filter((p) => previewsOnly || ids.has(p.id))
 			.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-		total = choice === 'recentPreviews' ? Math.min(30, projects.length) : projects.length;
+		total =
+			!previewsOnly && choice === 'recentPreviews'
+				? Math.min(30, projects.length)
+				: projects.length;
 		generating = true;
 		progress = baseline = 0;
 		started = Date.now();

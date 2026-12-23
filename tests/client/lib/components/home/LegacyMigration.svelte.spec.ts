@@ -164,6 +164,29 @@ for (const mode of ['recentPreviews', 'allPreviews'] as const)
 		expect(migrationThumbnail).toHaveBeenCalledTimes(mode === 'recentPreviews' ? 29 : 30);
 	});
 
+test('checks the entire library from settings even beyond 30 projects', async () => {
+	loadLocale('en');
+	setLocale('en');
+	globalState.userProjectsDetails = Array.from({ length: 60 }, (_, i) => ({
+		id: i + 1,
+		name: String(i + 1),
+		updatedAt: new Date(i)
+	})) as typeof globalState.userProjectsDetails;
+	vi.mocked(readThumbnail).mockImplementation(async (id) =>
+		id === 1 ? undefined : { key: 'ok', peaks: [1] }
+	);
+	vi.mocked(migrationThumbnail).mockResolvedValue();
+	const load = vi
+		.spyOn(ProjectService, 'load')
+		.mockResolvedValue({} as Awaited<ReturnType<typeof ProjectService.load>>);
+	const view = render(LegacyMigration, { automatic: false, previewsOnly: true, close: vi.fn() });
+	await expect
+		.element(view.getByRole('status'))
+		.toHaveTextContent(get(LL).home.migration.created());
+	expect(load).toHaveBeenCalledExactlyOnceWith(1);
+	expect(migrationThumbnail).toHaveBeenCalledOnce();
+});
+
 test('chooses a backup instead of local projects and requires explicit dismissal after Escape', async () => {
 	loadLocale('en');
 	setLocale('en');

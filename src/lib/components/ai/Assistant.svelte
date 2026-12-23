@@ -49,7 +49,7 @@
 		images: string[];
 	};
 	const storage = 'qc.community.chats.1';
-	/** @returns {Thread[]} Restaure les fils sans réactiver les commandes d'une autre session. */
+	/** @returns {Thread[]} Restaure les propositions en attente dans leur projet d’origine. */
 	function restore(): Thread[] {
 		try {
 			return JSON.parse(localStorage.getItem(storage) ?? '[]').map((t: Thread) => ({
@@ -57,7 +57,7 @@
 				images: [],
 				messages: t.messages.map((m) => ({
 					...m,
-					state: m.state === 'available' ? 'expired' : m.state
+					state: m.state === 'expired' ? 'available' : m.state
 				}))
 			}));
 		} catch {
@@ -71,15 +71,6 @@
 	const list = $derived(threads.filter((t) => t.scope === scope));
 	const current = $derived(list.find((t) => t.id === selected) ?? list[0]);
 	const running = new Map<string, AbortController>();
-	const checks = new Map<string, () => boolean>();
-	$effect(() => {
-		const owner = project;
-		return () => {
-			if (!owner) return;
-			for (const t of threads)
-				for (const m of t.messages) if (checks.delete(m.id)) m.state = 'expired';
-		};
-	});
 	let scroll = $state<HTMLDivElement>();
 	let field = $state<HTMLTextAreaElement>();
 	let files = $state<HTMLInputElement>();
@@ -147,7 +138,6 @@
 	/** @param {Thread} thread Fil à retirer. @returns {void} */
 	function remove(thread: Thread) {
 		running.get(thread.id)?.abort();
-		for (const m of thread.messages) checks.delete(m.id);
 		threads = threads.filter((t) => t !== thread);
 	}
 	/** @param {FileList|null} input Sélection explicite. @returns {Promise<void>} Lecture locale des seules images jointes. */
@@ -177,10 +167,10 @@
 			}
 		}
 	}
-	/** @param {string} [message] Instruction directe ou texte saisi. @returns {Promise<void>} Exécute la demande dans son fil d'origine. */
-	async function send(message?: string) {
+	/** @returns {Promise<void>} Exécute la demande dans son fil d'origine. */
+	async function send() {
 		const t = current;
-		const question = (message ?? t?.draft)?.trim();
+		const question = t?.draft.trim();
 		if (!t || !question || t.busy || !consent) return;
 		const owner = project;
 		const check = owner ? projectTask(owner) : () => false;
@@ -190,7 +180,7 @@
 		running.set(t.id, controller);
 		const draft = t.draft;
 		t.pendingQuestion = question;
-		if (!message) t.draft = '';
+		t.draft = '';
 		t.busy = Date.now();
 		void tick().then(() => {
 			if (scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
@@ -202,7 +192,6 @@
 			const routes = Array.from(destinations(owner).keys());
 			const editor = owner?.projectEditorState;
 			const context = {
-				execute: !!message,
 				language: $locale,
 				platform: isAndroid ? 'android' : 'desktop',
 				version: globalState.settings?.appVersion,
@@ -247,15 +236,8 @@
 			)) as Reply;
 			validateReply(reply, snapshot);
 			delete reply.candidate;
-			let state: Entry['state'];
-			if (reply.proposal) {
-				state = 'expired';
-				if (owner && check() && owner === project) {
-					prepare(owner, reply.proposal);
-					checks.set(id, check);
-					state = 'available';
-				}
-			}
+			const state = reply.proposal ? 'available' : undefined;
+			if (reply.proposal && owner && check() && owner === project) prepare(owner, reply.proposal);
 			const follow =
 				t === current &&
 				(!scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100);
@@ -265,7 +247,7 @@
 			await tick();
 			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
 		} catch (error) {
-			if (!message) t.draft = draft;
+			t.draft = draft;
 			if (!controller.signal.aborted)
 				t.error =
 					error instanceof Error &&
@@ -307,28 +289,25 @@
 	async function act(entry: Entry, action: 'compare' | 'apply') {
 		const owner = project;
 		const proposal = entry.reply.proposal;
-		const valid = checks.get(entry.id);
-		if (!owner || !proposal || entry.state !== 'available' || !valid?.()) {
-			entry.state = 'expired';
+		if (!owner || !proposal || entry.state !== 'available' || !current?.messages.includes(entry))
 			return;
-		}
 		if (loading) return;
 		loading = entry.id;
 		tip = '';
 		try {
 			const plan = prepare(owner, proposal);
 			if (action === 'apply') {
-				plan.apply();
+				if (plan.diffs.length) plan.apply();
 				entry.state = 'applied';
-				checks.delete(entry.id);
 				preview = undefined;
 			} else {
 				if (preview?.id === entry.id) {
 					preview = undefined;
 					return;
 				}
+				const valid = projectTask(owner);
 				const scene = owner.clone();
-				prepare(scene, proposal).apply();
+				if (plan.diffs.length) prepare(scene, proposal).apply();
 				const image = await coverImage(
 					scene,
 					presetCoverTimes(scene)[0] ?? owner.projectEditorState.timeline.cursorPosition,
@@ -338,7 +317,7 @@
 					preview = { id: entry.id, url: URL.createObjectURL(image) };
 			}
 		} catch {
-			tip = copy.invalid();
+			tip = copy.proposalUnavailable();
 		} finally {
 			loading = '';
 		}
@@ -451,11 +430,11 @@
 						<p dir="auto">
 							{#each reply.message.split('**') as part, i (i)}{#if i % 2}<b>{part}</b
 									>{:else}{part}{/if}{/each}
+							{#each reply.links.filter((link) => link.target !== 'help') as link, i (i)}<button
+									class="link"
+									onclick={() => navigate(link.target)}>{link.label} ↗</button
+								>{/each}
 						</p>
-						{#each reply.links.filter((link) => link.target !== 'help') as link, i (i)}<button
-								class="link"
-								onclick={() => navigate(link.target)}>{link.label} ↗</button
-							>{/each}
 						{#if reply.proposal}
 							<div class="proposal">
 								<p>{reply.proposal.summary}</p>
@@ -501,7 +480,6 @@
 											disabled={!!loading}
 											onclick={() => {
 												entry.state = 'declined';
-												checks.delete(entry.id);
 												preview = undefined;
 											}}
 											><span class="material-icons" aria-hidden="true">close</span
@@ -525,13 +503,15 @@
 											</button>
 										{/if}
 									</div>
-								{:else if entry.state === 'expired'}<p>{copy.expired()}</p>
-									<button class="link" onclick={() => send(entry.question)}
-										>{copy.recompute()}</button
-									>
-								{:else}<span class="material-icons"
-										>{entry.state === 'applied' ? 'task_alt' : 'block'}</span
-									>{/if}
+								{:else}
+									{@const applied = entry.state === 'applied'}
+									<span class="status" class:text-green-400={applied} class:danger-color={!applied}>
+										<span class="material-icons" aria-hidden="true"
+											>{applied ? 'task_alt' : 'block'}</span
+										>
+										{applied ? copy.applied() : copy.declined()}
+									</span>
+								{/if}
 							</div>
 						{/if}
 					{/each}
@@ -801,7 +781,18 @@
 		color: var(--accent-primary);
 		text-decoration: underline;
 		text-underline-offset: 3px;
-		display: block;
+		display: inline;
+		padding: 0;
+		min-height: 0;
+		margin-inline-start: 0.35em;
+		font: inherit;
+	}
+	.status {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		margin-top: 8px;
+		font-weight: 500;
 	}
 	.feed .btn,
 	.feed .btn-accent {

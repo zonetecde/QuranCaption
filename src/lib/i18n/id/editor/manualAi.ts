@@ -37,7 +37,10 @@ export default {
 		askSpeech: 'Bagaimana cara memperbaiki takarir ceramah?',
 		locked: 'Trek terkunci',
 		imageError: 'Lampirkan hingga empat gambar PNG, JPEG, atau WebP di bawah 5 MB per gambar.',
-		recompute: 'Hitung ulang',
+		applied: 'Diterapkan',
+		declined: 'Ditolak',
+		proposalUnavailable:
+			'Usulan tidak dapat digunakan. Pastikan target masih ada dan tidak terkunci.',
 		compare: 'Pratinjau hasil',
 		hidePreview: 'Sembunyikan pratinjau',
 		context: 'Proyek lengkap',

@@ -4622,9 +4622,17 @@ type RootTranslation = {
 			 */
 			imageError: string;
 			/**
-			 * R​e​c​a​l​c​u​l​a​t​e
+			 * A​p​p​l​i​e​d
 			 */
-			recompute: string;
+			applied: string;
+			/**
+			 * D​e​c​l​i​n​e​d
+			 */
+			declined: string;
+			/**
+			 * C​a​n​n​o​t​ ​u​s​e​ ​t​h​i​s​ ​p​r​o​p​o​s​a​l​.​ ​C​h​e​c​k​ ​t​h​a​t​ ​t​h​e​ ​t​a​r​g​e​t​ ​s​t​i​l​l​ ​e​x​i​s​t​s​ ​a​n​d​ ​i​s​ ​u​n​l​o​c​k​e​d​.
+			 */
+			proposalUnavailable: string;
 			/**
 			 * P​r​e​v​i​e​w​ ​r​e​s​u​l​t
 			 */
@@ -22684,9 +22692,17 @@ export type TranslationFunctions = {
 			 */
 			imageError: () => LocalizedString;
 			/**
-			 * Recalculate
+			 * Applied
 			 */
-			recompute: () => LocalizedString;
+			applied: () => LocalizedString;
+			/**
+			 * Declined
+			 */
+			declined: () => LocalizedString;
+			/**
+			 * Cannot use this proposal. Check that the target still exists and is unlocked.
+			 */
+			proposalUnavailable: () => LocalizedString;
 			/**
 			 * Preview result
 			 */

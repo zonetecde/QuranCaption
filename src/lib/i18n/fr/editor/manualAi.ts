@@ -37,7 +37,10 @@ export default {
 		askSpeech: 'Comment corriger les sous-titres du discours ?',
 		locked: 'Piste verrouillée',
 		imageError: 'Ajoutez jusqu’à quatre images PNG, JPEG ou WebP de moins de 5 Mo chacune.',
-		recompute: 'Recalculer',
+		applied: 'Appliquée',
+		declined: 'Refusée',
+		proposalUnavailable:
+			'Impossible d’utiliser cette proposition. Vérifiez que la cible existe et qu’elle est déverrouillée.',
 		compare: 'Prévisualiser le résultat',
 		hidePreview: 'Masquer l’aperçu',
 		context: 'Projet complet',

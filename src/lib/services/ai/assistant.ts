@@ -36,6 +36,18 @@ export function targets(project: Project) {
 	];
 }
 
+/** @param {unknown} value Nom proposé, y compris depuis l’historique local.
+ * @returns {boolean} Vérifie le nom avant toute modification du projet. */
+function validName(value: unknown): value is string {
+	return (
+		typeof value === 'string' &&
+		value.length <= 160 &&
+		!!value.trim() &&
+		!/[\\/:*?"<>|]/.test(value) &&
+		!Array.from(value).some((c) => c.charCodeAt(0) < 32)
+	);
+}
+
 /** @param {Reply} reply Réponse non fiable. @param {ProjectFile} [source] Document transmis.
  * @returns {void} Refuse tout écart du candidat complet hors du renommage autorisé. */
 export function validateReply(reply: Reply, source?: ProjectFile) {
@@ -69,16 +81,7 @@ export function validateReply(reply: Reply, source?: ProjectFile) {
 		throw invalid;
 	const { key, target, value } = changes[0];
 	if (target === 'project') {
-		if (
-			changes.length !== 1 ||
-			key !== 'name' ||
-			typeof value !== 'string' ||
-			value.length > 160 ||
-			!value.trim() ||
-			value === source.detail.name ||
-			/[\\/:*?"<>|]/.test(value) ||
-			Array.from(value).some((c) => c.charCodeAt(0) < 32)
-		)
+		if (changes.length !== 1 || key !== 'name' || !validName(value) || value === source.detail.name)
 			throw invalid;
 		const expected = { ...source, detail: { ...source.detail, name: value } };
 		if (!same(JSON.parse(JSON.stringify(expected)), reply.candidate)) throw invalid;
@@ -92,6 +95,12 @@ export function validateReply(reply: Reply, source?: ProjectFile) {
 export function prepare(project: Project, proposal: Proposal) {
 	const { content } = project;
 	const videoStyle = content.videoStyle;
+	if (
+		!proposal.changes.length ||
+		proposal.changes.length > 32 ||
+		new Set(proposal.changes.map((c) => c.key)).size !== proposal.changes.length
+	)
+		throw new Error(get(LL).editor.manualAi.invalid());
 	const target = proposal.changes[0].target;
 	const copy = get(LL).editor.manualAi;
 	if (!targets(project).includes(target)) throw new Error(copy.locked() + ' — ' + target);
@@ -102,7 +111,8 @@ export function prepare(project: Project, proposal: Proposal) {
 		if (change.target !== target) throw invalid;
 		const { key, value } = change;
 		if (target === 'project') {
-			if (typeof value !== 'string' || key !== 'name') throw invalid;
+			if (proposal.changes.length !== 1 || !validName(value) || key !== 'name') throw invalid;
+			if (value === project.detail.name) continue;
 			diffs.push({ key, before: project.detail.name, after: value });
 			edits.push(() => {
 				project.detail.name = value;
@@ -152,7 +162,7 @@ export function prepare(project: Project, proposal: Proposal) {
 			})
 		);
 	}
-	if (!edits.length) throw invalid;
+
 	return {
 		target,
 		diffs,

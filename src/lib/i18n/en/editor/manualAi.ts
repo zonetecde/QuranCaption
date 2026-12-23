@@ -37,7 +37,10 @@ export default {
 		askSpeech: 'How can I correct speech captions?',
 		locked: 'Locked track',
 		imageError: 'Attach up to four PNG, JPEG or WebP images under 5 MB each.',
-		recompute: 'Recalculate',
+		applied: 'Applied',
+		declined: 'Declined',
+		proposalUnavailable:
+			'Cannot use this proposal. Check that the target still exists and is unlocked.',
 		compare: 'Preview result',
 		hidePreview: 'Hide preview',
 		context: 'Full project',

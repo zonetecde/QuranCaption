@@ -77,9 +77,19 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 	if (migrating) {
 		// Une piste manquante ne doit pas masquer les autres images ou la forme d’onde.
 		const missing = new Set<string>();
-		for (const asset of project.content.assets)
-			if (!asset.exists && !(await exists(asset.filePath).catch(() => false)))
-				missing.add(asset.filePath);
+		for (const asset of project.content.assets) {
+			const path = asset.filePath;
+			if (asset.exists || (await exists(path).catch(() => false))) continue;
+			// Les anciens projets Minbar conservent parfois le nom du dossier précédent.
+			const alternate = path.replace(
+				/([\\/])com\.minbarstudio([\\/]assets[\\/])/i,
+				'$1com.minbarcaption$2'
+			);
+			if (alternate !== path && (await exists(alternate).catch(() => false))) {
+				for (const clip of [...media.videos, ...media.audios])
+					if (clip.path === path) clip.path = alternate;
+			} else missing.add(path);
+		}
 		media.videos = media.videos.filter((v) => !missing.has(v.path));
 		media.audios = media.audios.filter((a) => !missing.has(a.path));
 	}

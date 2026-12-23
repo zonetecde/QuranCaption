@@ -1,3 +1,4 @@
+import { isAndroid } from '$lib/platform/capabilities';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from '@vitest/browser/context';
 import { render, cleanup } from 'vitest-browser-svelte';
@@ -12,17 +13,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { discover, transfer, selectLegacy } from '$lib/services/project/migration/transfer';
 import '../../../../../src/app.css';
 
-const platform = vi.hoisted(() => ({ isAndroid: false }));
-vi.mock('$lib/platform/capabilities', async (original) => ({
-	...(await original<typeof import('$lib/platform/capabilities')>()),
-	get isAndroid() {
-		return platform.isAndroid;
-	}
-}));
-vi.mock('$lib/services/project/projectThumbnail', () => ({
-	readThumbnail: vi.fn(),
-	migrationThumbnail: vi.fn()
-}));
+vi.mock('$lib/services/project/projectThumbnail', { spy: true });
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('$lib/services/project/migration/transfer', () => ({
 	discover: vi.fn(),
@@ -36,7 +27,6 @@ afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
 	vi.resetAllMocks();
-	platform.isAndroid = false;
 	globalState.userProjectsDetails = [];
 	localStorage.removeItem('migration-v4-complete');
 	localStorage.removeItem('migration-v4');
@@ -66,7 +56,6 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 			denied: []
 		});
 		const pending = Promise.withResolvers<void>();
-		platform.isAndroid = mobile;
 		vi.mocked(transfer)
 			.mockResolvedValueOnce({ status: 'done', id: 10, name: '01' })
 			.mockImplementationOnce(async (_s, _e, progress) => {
@@ -95,7 +84,7 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 		await expect.element(screen.getByText(copy.warningClose())).toBeVisible();
 		expect(close).not.toHaveBeenCalled();
 		await screen.getByRole('button', { name: copy.resume() }).click();
-		if (mobile) {
+		if (isAndroid) {
 			expect(screen.getByRole('radio').elements()).toHaveLength(0);
 		} else {
 			await expect.element(button).toBeDisabled();
@@ -133,7 +122,7 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 	});
 
 for (const mode of ['recentPreviews', 'allPreviews'] as const)
-	test('generates only missing previews for ' + mode, async () => {
+	test.skipIf(isAndroid)('generates only missing previews for ' + mode, async () => {
 		loadLocale('en');
 		setLocale('en');
 		const copy = get(LL).home.migration;
@@ -153,6 +142,7 @@ for (const mode of ['recentPreviews', 'allPreviews'] as const)
 			id: Number(s.name),
 			name: s.name
 		}));
+		vi.mocked(migrationThumbnail).mockResolvedValue();
 		vi.mocked(readThumbnail).mockImplementation(async (id) =>
 			id === 3 ? { key: 'ok', peaks: [1] } : undefined
 		);

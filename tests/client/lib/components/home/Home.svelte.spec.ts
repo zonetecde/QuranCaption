@@ -8,6 +8,7 @@ import toast from 'svelte-5-french-toast';
 import '../../../../../src/app.css';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { Batch } from '$lib/classes/project/Batch';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import Home from '$lib/components/home/Home.svelte';
@@ -23,10 +24,12 @@ afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
 	globalState.userProjectsDetails = [];
+	globalState.userBatchDetails = [];
 	globalState.settings = undefined;
 });
 
-test('shows local projects while updates and batches are still pending after a reload', async () => {
+test('keeps project and people skeletons when batches arrive first', async () => {
+	await page.viewport(1440, 900);
 	globalState.settings = new Settings();
 	vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
 	vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
@@ -40,6 +43,10 @@ test('shows local projects while updates and batches are still pending after a r
 	expect(container.querySelector('.library[aria-busy="true"] .skeleton-resume')).not.toBeNull();
 	expect(container.querySelector('.cards.list .skeleton-block')).not.toBeNull();
 
+	globalState.userBatchDetails = [new Batch('Example').toDetail()];
+	await tick();
+	expect(container.querySelector('.cards.list .skeleton-block')).not.toBeNull();
+	expect(container.querySelector('.library[aria-busy="true"] .rounded-full')).not.toBeNull();
 	globalState.userProjectsDetails = [project];
 	await expect.element(getByText('Local project', { exact: true })).toBeVisible();
 	expect(container.querySelector('.skeleton-block')).toBeNull();
@@ -55,6 +62,10 @@ test('resizes the desktop explorer and restores its width from the collapsed rai
 	const { container } = render(Home);
 	const sidebar = container.querySelector('nav')!;
 	const divider = container.querySelector('[role=separator]')!;
+	const people = sidebar.querySelector('.people-list')!;
+	expect(people.getBoundingClientRect().right).toBeCloseTo(sidebar.getBoundingClientRect().right);
+	expect(getComputedStyle(people, '::-webkit-scrollbar').width).toBe('4px');
+	expect(getComputedStyle(divider, '::before').insetInlineStart).toBe('0px');
 	const width = sidebar.clientWidth + 40;
 	divider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200 }));
 	document.dispatchEvent(new PointerEvent('pointermove', { clientX: 240 }));

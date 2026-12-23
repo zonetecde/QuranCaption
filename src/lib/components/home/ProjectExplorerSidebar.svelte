@@ -235,6 +235,10 @@
 	.material-icons-outlined {
 		font-size: 17px;
 	}
+	.people-list {
+		margin-inline-end: -13px;
+		padding-inline-end: 13px;
+	}
 	.people-list::-webkit-scrollbar {
 		width: 4px;
 	}

@@ -526,7 +526,7 @@
 />
 {#if migration}
 	<LegacyMigration automatic={migration === 'auto'} close={() => (migration = null)} />
-{:else if loading && empty}
+{:else if loading && !globalState.userProjectsDetails.length}
 	<div class="library flex h-full overflow-hidden motion-safe:animate-pulse" aria-busy="true">
 		{#if !compact && isExplorerVisible}
 			<div class="shrink-0 border-e border-color px-[13px]" style:width={explorerWidth + 'px'}>
@@ -875,6 +875,10 @@
 		font-size: 13px;
 		letter-spacing: -0.24px;
 		line-height: 1.45;
+	}
+	/* Laisser la barre de défilement accessible au bord du panneau. */
+	.library > :global(.resizable-divider.vertical)::before {
+		inset-inline-start: 0;
 	}
 	.content {
 		padding: 26px clamp(22px, 2.4vw, 48px) 0;

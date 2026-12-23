@@ -51,6 +51,7 @@
 		scroll?: number;
 		error?: string;
 		busy?: number;
+		pendingQuestion?: string;
 		activity?: CommunityProgress;
 		images: string[];
 	};
@@ -193,6 +194,9 @@
 		const controller = new AbortController();
 		const id = crypto.randomUUID();
 		running.set(t.id, controller);
+		const draft = t.draft;
+		t.pendingQuestion = question;
+		if (!message) t.draft = '';
 		t.busy = Date.now();
 		void tick().then(() => {
 			if (scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
@@ -262,12 +266,13 @@
 			const follow =
 				t === current &&
 				(!scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100);
+			t.pendingQuestion = undefined;
 			t.messages.push({ id, question, reply, state });
-			if (!message) t.draft = '';
 			t.images = [];
 			await tick();
 			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
 		} catch (error) {
+			if (!message) t.draft = draft;
 			if (!controller.signal.aborted)
 				t.error =
 					error instanceof Error &&
@@ -283,6 +288,7 @@
 						: copy.invalid();
 		} finally {
 			running.delete(t.id);
+			t.pendingQuestion = undefined;
 			t.busy = undefined;
 			t.activity = undefined;
 		}
@@ -530,6 +536,9 @@
 							</div>
 						{/if}
 					{/each}
+					{#if current.pendingQuestion}
+						<p class="mine" dir="auto">{current.pendingQuestion}</p>
+					{/if}
 					{#if current.busy}
 						<AiWaiting startedAt={current.busy} activity={current.activity} />
 					{/if}

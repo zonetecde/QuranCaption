@@ -5,6 +5,14 @@
 
 	let { startedAt, activity }: { startedAt: number; activity?: CommunityProgress } = $props();
 	const copy = $derived($LL.editor.manualAi);
+	// Les délimiteurs peuvent arriver avant leur fermeture pendant la génération.
+	const plainSummary = $derived(
+		activity?.summary
+			?.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+)/gm, '')
+			.replace(/\[([^\]\n]+)\]\([^)]+\)/g, '$1')
+			.replace(/[*\x60]|~~|(?<!\w)_{1,2}|_{1,2}(?!\w)/g, '')
+			.trim()
+	);
 	let now = $state(Date.now());
 	const elapsed = $derived(Math.max(0, Math.floor((now - startedAt) / 1000)));
 	let summary = $state<HTMLParagraphElement>();
@@ -13,7 +21,7 @@
 		return () => clearInterval(timer);
 	});
 	$effect(() => {
-		if (activity?.summary && summary) summary.scrollTop = summary.scrollHeight;
+		if (plainSummary && summary) summary.scrollTop = summary.scrollHeight;
 	});
 </script>
 
@@ -35,7 +43,7 @@
 		>
 	</div>
 	<p class="text-xs text-secondary">{copy.waitHint()}</p>
-	{#if activity?.summary}
+	{#if plainSummary}
 		<div class="border-s-2 border-accent-primary ps-3">
 			<p class="text-xs font-medium text-secondary">{copy.reasoningSummary()}</p>
 			<p
@@ -43,7 +51,7 @@
 				dir="auto"
 				class="mt-1 max-h-28 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed text-primary"
 			>
-				{activity.summary}
+				{plainSummary}
 			</p>
 		</div>
 	{/if}

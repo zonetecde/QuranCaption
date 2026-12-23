@@ -802,7 +802,7 @@ test('shows transient Community AI summaries and clears them before review', asy
 						result: JSON.parse(reply())
 					};
 					return Response.json(
-						{ pending: true, progress: { summary: 'Checking source text' } },
+						{ pending: true, progress: { summary: '**Checking source text**' } },
 						{ status: 202 }
 					);
 				}
@@ -811,10 +811,12 @@ test('shows transient Community AI summaries and clears them before review', asy
 		);
 		const modal = render(AskIAModal, { close: vi.fn(), edition });
 		await modal.getByRole('button', { name: 'Send', exact: true }).click();
-		await expect.element(modal.getByText('Checking source text')).toBeVisible();
+		await expect.element(modal.getByText('Checking source text', { exact: true })).toBeVisible();
 		await expect.element(modal.getByRole('timer')).toBeVisible();
 		await expect.element(modal.getByRole('button', { name: 'Apply', exact: true })).toBeVisible();
-		await expect.element(modal.getByText('Checking source text')).not.toBeInTheDocument();
+		await expect
+			.element(modal.getByText('Checking source text', { exact: true }))
+			.not.toBeInTheDocument();
 		await expect.element(modal.getByRole('timer')).not.toBeInTheDocument();
 	} finally {
 		localStorage.removeItem(consentKey);

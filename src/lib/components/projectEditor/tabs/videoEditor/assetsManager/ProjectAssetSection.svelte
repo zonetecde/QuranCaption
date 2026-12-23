@@ -4,7 +4,7 @@
 	import { addToEditorTimeline } from './insertMedia';
 	import { importAsset } from './importAsset';
 	import { display } from '$lib/runes/display.svelte';
-	import { capabilities } from '$lib/platform/capabilities';
+	import { capabilities, isAndroid } from '$lib/platform/capabilities';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mount, onDestroy, onMount } from 'svelte';
@@ -352,14 +352,31 @@
 					<p class="text-xs leading-relaxed text-thirdly">
 						{speech ? $LL.editor.supportMediaTypes() : emptyCopy.mediaEmptyDescription()}
 					</p>
-					{#if !speech}<button class="text-accent text-sm" onclick={() => openSource('recitation')}
-							>{emptyCopy.addRecitation()}</button
-						>{/if}
+					{#if !speech}
+						<button class="text-accent text-sm" onclick={() => openSource('recitation')}>
+							{#if isAndroid && display.compact}
+								<span class="flex min-h-10 items-center gap-1 font-semibold">
+									{$LL.editor.selectRecitation()}
+									<span class="rtl:rotate-180"><Icon name="ChevronRight" size={16} /></span>
+								</span>
+							{:else}
+								{emptyCopy.addRecitation()}
+							{/if}
+						</button>
+					{/if}
 				</div>
 			{:else}<p class="text-center text-sm text-thirdly p-4">
 					{$LL.editor.noStockMediaResults()}
 				</p>{/if}
 		{/each}
+		{#if isAndroid && display.compact && filtered.length}
+			<p
+				class="col-span-full flex items-center justify-center gap-2 px-3 py-3 text-xs text-thirdly"
+			>
+				<span class="material-icons-outlined text-[16px]!" aria-hidden="true">touch_app</span>
+				{$workspaceMedia.dragToTimelineHint()}
+			</p>
+		{/if}
 	</div>
 	{#if display.compact}<button class="device" onclick={addAssetButtonClick}
 			><Icon name="Plus" />{$workspaceMedia.fromDevice()}</button

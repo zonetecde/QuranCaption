@@ -69,6 +69,28 @@ export type TimelineEditPlan = {
 	current: () => boolean;
 };
 
+/**
+ * Décale les sous-titres temporaires selon le flux audio réellement positionné, après aimantation.
+ * @param {TimelineEditPlan} plan Dépôt proposé.
+ * @param {readonly Clip[]} clips Sous-titres relatifs au début du flux.
+ * @returns {TimelinePlacement[] | undefined} Projection visuelle séparée de la commande de dépôt.
+ */
+export function projectedRecitation(plan: TimelineEditPlan, clips: readonly Clip[]) {
+	const lane = plan.targetTrack;
+	if (lane?.type !== TrackType.Audio || !clips.length) return;
+	const audio = plan.clips.get(lane)?.find((item) => plan.movingIds.includes(item.id));
+	if (!audio) return;
+	const track = plan.project.content.timeline.getRecitationTrack();
+	if (track.locked || plan.project.content.timeline.hasLockedTranslation()) return;
+	return clips.map((clip) => {
+		const { startTime, endTime } = clip;
+		const entry = { track, clip, startTime, endTime, effectiveEnd: endTime };
+		const placement = position(entry, track, audio.startTime);
+		placement.audioClipId = audio.id;
+		return placement;
+	});
+}
+
 export type ProjectedTransition = TransitionCut & { item: TrackTransition };
 
 /**

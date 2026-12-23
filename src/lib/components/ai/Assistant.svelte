@@ -53,6 +53,10 @@
 	const scope = $derived(project ? project.kind + '-' + project.detail.id : 'home');
 	const mobile = $derived(display.compact);
 	const dock = assistantDock(() => open);
+	let minimized = $state(false);
+	$effect(() => {
+		if (open || mobile) minimized = false;
+	});
 	type Entry = {
 		scope?: string;
 		id: string;
@@ -96,7 +100,9 @@
 	let selected = $state<{ id: string; scope: string }>();
 	let history = $state(false);
 	let consent = $state(!!localStorage.getItem(consentKey));
-	const list = $derived(threads.filter((t) => t.messages.length || t.draft || t.busy || t.images.length));
+	const list = $derived(
+		threads.filter((t) => t.messages.length || t.draft || t.busy || t.images.length)
+	);
 	const current = $derived(
 		(selected?.scope === scope && threads.find((t) => t.id === selected?.id)) ||
 			threads.find((t) => t.scope === scope)
@@ -125,7 +131,13 @@
 	/** @returns {void} Démarre un fil lié au contexte visible. */
 	function create() {
 		selected = { id: crypto.randomUUID(), scope };
-		threads.unshift({ ...selected, projectName: project?.detail.name, draft: '', messages: [], images: [] });
+		threads.unshift({
+			...selected,
+			projectName: project?.detail.name,
+			draft: '',
+			messages: [],
+			images: []
+		});
 		history = false;
 	}
 	$effect(() => {
@@ -548,7 +560,18 @@
 
 <CommunityNotice />
 
-{#if open && current}
+{#if minimized && !open && !mobile}
+	<div class="ai-dock minimized">
+		<CollapsedPanel
+			right
+			icon="forum"
+			label="Dotty"
+			title={'Dotty · ' + copy.community()}
+			onclick={() => (open = true)}
+			onclose={() => (minimized = false)}
+		/>
+	</div>
+{:else if open && current}
 	<div class:modal-wrapper={mobile} class:ai-dock={!mobile} style={dock.style}>
 		{#if !mobile && !dock.full && dock.tools && !dock.shared && !dock.beside}
 			<CollapsedPanel
@@ -604,8 +627,12 @@
 						><span class="material-icons">{dock.full ? 'close_fullscreen' : 'open_in_full'}</span
 						></button
 					>{/if}
-				<button aria-label={$LL.common.close()} onclick={close}
-					><span class="material-icons">close</span></button
+				<button
+					aria-label={mobile ? $LL.common.close() : $LL.home.collapse()}
+					onclick={() => {
+						minimized = !mobile;
+						close();
+					}}><span class="material-icons">close</span></button
 				>
 			</div>
 			{#if !mobile && dock.folded && !dock.full}{:else if history}
@@ -619,10 +646,13 @@
 									history = false;
 								}}
 							>
-								<span class="truncate" dir="auto">{t.messages[0]?.question || t.pendingQuestion || t.draft || copy.newChat()}</span>
-								<small class="max-w-[48%] shrink-0 truncate text-secondary" title={origin(t)}>(<bdi>{origin(t)}</bdi>)</small>
-							</button
-							><button aria-label={copy.remove()} onclick={() => remove(t)}
+								<span class="truncate" dir="auto"
+									>{t.messages[0]?.question || t.pendingQuestion || t.draft || copy.newChat()}</span
+								>
+								<small class="max-w-[48%] shrink-0 truncate text-secondary" title={origin(t)}
+									>(<bdi>{origin(t)}</bdi>)</small
+								>
+							</button><button aria-label={copy.remove()} onclick={() => remove(t)}
 								><span class="material-icons">delete_outline</span></button
 							>
 						</div>
@@ -630,8 +660,13 @@
 				</div>
 			{:else}
 				{#if current.scope !== scope}
-					<div role="status" class="border-b border-color px-3 py-2 text-sm text-secondary break-words">
-						{current.scope === 'home' ? copy.fromHome() : copy.otherProject({ name: origin(current) })}
+					<div
+						role="status"
+						class="border-b border-color px-3 py-2 text-sm text-secondary break-words"
+					>
+						{current.scope === 'home'
+							? copy.fromHome()
+							: copy.otherProject({ name: origin(current) })}
 					</div>
 				{/if}
 				<div class="feed" bind:this={scroll} aria-live="polite">
@@ -954,6 +989,13 @@
 		z-index: 45;
 		display: flex;
 	}
+	.ai-dock.minimized {
+		inset-block: var(--titlebar-height) 0;
+		inset-inline-end: 0;
+	}
+	.ai-dock.minimized ~ :global(main) {
+		margin-inline-end: 32px;
+	}
 	.ai-dock .chat {
 		flex: 1;
 		min-width: 0;
@@ -987,6 +1029,7 @@
 		gap: 3px;
 	}
 	.head {
+		min-height: 44px;
 		padding: 5px 8px;
 		border-bottom: 1px solid var(--border-color);
 		flex: none;

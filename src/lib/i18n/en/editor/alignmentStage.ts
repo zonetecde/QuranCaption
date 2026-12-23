@@ -1,5 +1,7 @@
 export default {
 	alignmentStage: {
+		checking: 'Checking Hugging Face account',
+		waitingServer: 'Waiting for the server to respond',
 		preparing: 'Preparing audio',
 		uploading: 'Uploading audio',
 		uploaded: 'Upload complete',

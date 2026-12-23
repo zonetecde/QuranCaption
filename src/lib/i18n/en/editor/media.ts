@@ -28,6 +28,7 @@ export default {
 		layout: 'Change layout',
 		addTrack: 'Add track',
 		fromDevice: 'Import from device',
+		dragToTimelineHint: 'Hold a file, then drag it onto the timeline.',
 		terms: 'Sources and usage rights',
 		density: 'Interface density',
 		compact: 'Compact',

@@ -760,6 +760,11 @@
 	& .entry .install {
 		min-width: 46px;
 	}
+	& footer:has(.community-splits) .community-splits {
+		flex: 1;
+		padding: 0;
+		border: 0;
+	}
 	& footer {
 		padding: 10px 16px;
 		height: auto;

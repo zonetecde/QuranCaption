@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { ProjectKind } from '$lib/classes/project/Project';
 	import Icon from '../shared/Icon.svelte';
@@ -100,7 +101,7 @@
 				/>{/each}</g
 		><rect y="224" width="1100" height="92" fill="url(#fog)" /></svg
 	>
-	<section>
+	<section class:android={isAndroid}>
 		<h1>{$LL.home.welcomeBack()}</h1>
 		<p>{$LL.home.letsCreate()}</p>
 		<div class="choices">
@@ -145,6 +146,13 @@
 	}
 	button {
 		cursor: pointer;
+	}
+	.android > button {
+		display: flex;
+		justify-content: center;
+		margin-inline: auto;
+		min-height: 44px;
+		height: auto;
 	}
 	.choices {
 		max-width: 590px;

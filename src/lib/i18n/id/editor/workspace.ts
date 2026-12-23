@@ -3,6 +3,8 @@ export default {
 	mediaEmptyDescription:
 		'Tambahkan audio sebagai dasar pengaturan waktu. Gambar dan video dapat ditambahkan setelahnya.',
 	addRecitation: 'Tambahkan tilawah dari file',
+	selectRecitation: 'Pilih tilawah',
+	importRecitation: 'Impor tilawah Anda',
 	reviewProgress: '{progress}% ditinjau',
 	showVideoPreview: 'Tampilkan video dalam pratinjau',
 	videoEditor: 'Editor video',

@@ -681,6 +681,7 @@ export async function applySegmentationResponseToProject(
 	// Parcours des segments pour construire les templates
 	for (let segmentIndex = 0; segmentIndex < orderedSegments.length; segmentIndex += 1) {
 		if (segmentIndex > 0 && segmentIndex % UI_YIELD_INTERVAL === 0) await yieldToUi();
+		if (params.previewClips && !isCurrent()) return { status: 'cancelled' };
 		const segment = orderedSegments[segmentIndex];
 		if (params.localOptions) segment.segment ??= segmentIndex;
 		if (segment.error) {
@@ -792,7 +793,9 @@ export async function applySegmentationResponseToProject(
 
 	// Matérialisation dans un tableau plat (non réactif) — voir materializeTemplate.
 	const builtClips: Array<SubtitleClip | PredefinedSubtitleClip> = [];
-	const translations = project.content.projectTranslation.prepareClipTranslations();
+	const translations = params.previewClips
+		? new ProjectTranslation()
+		: project.content.projectTranslation.prepareClipTranslations();
 	for (let templateIndex = 0; templateIndex < clipTemplates.length; templateIndex += 1) {
 		if (templateIndex > 0 && templateIndex % UI_YIELD_INTERVAL === 0) await yieldToUi();
 		const template = clipTemplates[templateIndex];
@@ -843,6 +846,10 @@ export async function applySegmentationResponseToProject(
 	}
 	if (!isCurrent()) return { status: 'cancelled' };
 	if (!builtClips.length) return { status: 'failed', message: get(LL).editor.segmentationFailed() };
+	if (params.previewClips) {
+		params.previewClips.push(...builtClips);
+		return { status: 'cancelled' };
+	}
 	if (segmentationSource === 'import') bindAnalyzedSubtitles(builtClips, sources);
 	if (
 		!isCurrent() ||

@@ -4,6 +4,8 @@
 	import { onMount } from 'svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { listen } from '@tauri-apps/api/event';
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { display } from '$lib/runes/display.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import LocalEngineStatus from '$lib/components/LocalEngineStatus.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -26,6 +28,7 @@
 	import { startReview } from '../guidedReview';
 
 	let { close }: { close: () => void } = $props();
+	const mobile = $derived(isAndroid && display.compact);
 	const project = globalState.currentProject!;
 	const saved = globalState.settings!.autoSegmentationSettings;
 	const existing = project.content.timeline.getRecitationTrack().clips.length > 0;
@@ -71,19 +74,36 @@
 	let verify = false;
 	let controller: AbortController | undefined;
 	const step = $derived(draft ? 2 : running ? 1 : 0);
+	/** Signale la vérification des sous-titres après l’analyse. @returns {void} */
+	function onApplying(): void {
+		stage = 'reviewing';
+		percent = undefined;
+	}
+
+	const labels = $derived($LL.editor.alignmentStage);
 	const phases = $derived({
-		queued_gpu: copy.queue(),
-		queued_cpu: copy.queue(),
-		uploading: copy.sending(),
-		segmenting: copy.detect(),
+		checking: labels.checking(),
+		preparing: labels.preparing(),
+		uploading: labels.uploading(),
+		uploaded: labels.waitingServer(),
+		queued_alignment: $LL.batch.segmentationStageQueuedAlignment(),
+		queued_gpu: labels.queued_gpu(),
+		queued_cpu: labels.queued_cpu(),
+		segmenting: labels.segmenting(),
 		vad: copy.detect(),
-		transcribing: copy.match(),
-		matching: copy.match(),
+		transcribing: labels.transcribing(),
+		matching: labels.matching(),
 		recovering: copy.match(),
+		alignment_complete: $LL.batch.segmentationStageAlignmentComplete(),
+		queued_timing: $LL.batch.segmentationStageQueuedTiming(),
 		aligning: copy.timing(),
-		timing_words: copy.timing(),
-		building: copy.check()
+		timing: labels.timing_words(),
+		timing_words: labels.timing_words(),
+		splitting: labels.splitting(),
+		building: labels.building(),
+		reviewing: copy.check()
 	});
+	const phase = $derived(Reflect.get(phases, stage) ?? labels.processing());
 	/** Rend les réglages dépliés visibles dans la zone défilante du modal.
 	 * @param {HTMLElement} element Groupe de réglages nouvellement affiché.
 	 * @returns {void}
@@ -104,12 +124,16 @@
 	onMount(() => {
 		globalState.shared.autoSegmentationOpen = true;
 		const listeners = [
-			listen<{ step: string; progress: number; batchId?: string }>(
+			listen<{ step: string; progress?: number | null; batchId?: string }>(
 				'segmentation-status',
 				({ payload }) => {
-					if (!running || payload.batchId) return;
-					stage = payload.step;
-					percent = payload.progress;
+					if (!running || importing || payload.batchId || !payload.step) return;
+					const { step, progress } = payload;
+					stage = step === 'uploading' && progress === 100 ? 'uploaded' : step;
+					percent =
+						stage === 'uploaded' || stage.startsWith('queued_') || progress == null
+							? undefined
+							: Math.max(0, Math.min(100, progress));
 				}
 			)
 		];
@@ -131,7 +155,7 @@
 		verify = false;
 		error = '';
 		warning = '';
-		stage = '';
+		stage = importing ? 'reviewing' : mode === 'api' ? 'checking' : 'preparing';
 		elapsed = 0;
 		percent = undefined;
 		const workflow = AnalyticsService.trackSegmentationStarted({
@@ -177,7 +201,8 @@
 							requireStopSign: stop,
 							onWarning: (message) => (warning = message)
 						},
-						mode
+						mode,
+						onApplying
 					);
 			if (signal.aborted) return;
 			if (result?.status === 'failed') outcome = 'failed';
@@ -203,9 +228,21 @@
 	}
 </script>
 
+{#snippet advancedToggle()}
+	<button
+		class="advanced-toggle me-auto text-accent"
+		aria-expanded={advanced}
+		onclick={() => (advanced = !advanced)}
+	>
+		<span class="material-icons text-[18px]!" aria-hidden="true">tune</span>
+		{advanced ? copy.hideAdvanced() : copy.showAdvanced()}
+	</button>
+{/snippet}
+
 <section
 	use:modalSheet={back}
 	class="modal-surface panel text-primary"
+	class:mobile
 	aria-label={$LL.editor.aiSegmentationHeading()}
 >
 	<ModalHeader icon="graphic_eq" title={$LL.editor.aiSegmentationHeading()} close={back} />
@@ -263,15 +300,31 @@
 							: copy.replace()}
 				</p>{/if}
 		{:else if running}
-			<h3 aria-live="polite">
-				{Reflect.get(phases, stage) ?? $LL.editor.processingAudio()}
-				{new Duration(elapsed * 1000).getFormattedTime(false)}
-			</h3>
-			<progress max="100" value={percent ?? undefined}></progress>
-			<p>
-				{mode === 'api' ? 'QUD Technologies' : 'QuranReciteToText'}
-				{reading && PROJECT_RIWAYAH[reading]}
-			</p>
+			<div class="analysis">
+				<div class="flex items-center justify-between gap-3">
+					<h3 aria-live="polite">{cancelling ? copy.cancelling() : phase}</h3>
+					{#if percent !== undefined}
+						<strong class="text-accent tabular-nums">{Math.floor(percent)}%</strong>
+					{/if}
+				</div>
+				<div class="meter" role="progressbar" aria-label={phase} aria-valuenow={percent}>
+					<span
+						class:pending={percent === undefined}
+						style:width={percent === undefined ? undefined : percent + '%'}
+					></span>
+				</div>
+				<div class="flex items-center justify-between gap-3 text-secondary">
+					<p>
+						{importing ? 'JSON' : mode === 'api' ? 'QUD Technologies' : 'QuranReciteToText'}
+						{#if reading}
+							· {PROJECT_RIWAYAH[reading]}{/if}
+					</p>
+					<time class="flex items-center gap-1 tabular-nums" dir="ltr">
+						<span class="material-icons-outlined text-[16px]!" aria-hidden="true">timer</span>
+						{new Duration(elapsed * 1000).getFormattedTime(false)}
+					</time>
+				</div>
+			</div>
 		{:else}
 			<div class="source bg-primary rounded-xl">
 				<span class="material-icons text-teal-400">multitrack_audio</span>
@@ -375,9 +428,9 @@
 					{#if localSupported}<LocalEngineStatus bind:ready />{:else}<p class="text-yellow-300">
 							{$localTimingLabels.localTimingReading()}
 						</p>{/if}
-					<p>{copy.private()} {copy.notice()}</p>
-					<small class="flex! flex-wrap items-center gap-x-2">
-						GitHub
+					<p class="privacy">{copy.private()} {copy.notice()}</p>
+					<small class={mobile ? 'repositories' : 'flex! flex-wrap items-center gap-x-2'}>
+						<span>GitHub</span>
 						{#each ['Iam-Muslim/QuranReciteToText', 'hussein12347/qrtt-rust'] as repo}
 							<button
 								type="button"
@@ -397,6 +450,7 @@
 					}}>{importing ? $LL.common.back() : $LL.editor.importHuggingFaceJson()}</button
 				>
 			{/if}
+			{#if mobile && !importing}{@render advancedToggle()}{/if}
 			{#if advanced && !importing}
 				<fieldset
 					class="advanced border border-color rounded-xl"
@@ -448,16 +502,7 @@
 					}}>{copy.review()}</button
 				>{/if}
 		{:else if !running}
-			{#if !importing}
-				<button
-					class="advanced-toggle me-auto text-accent"
-					aria-expanded={advanced}
-					onclick={() => (advanced = !advanced)}
-				>
-					<span class="material-icons text-[18px]!" aria-hidden="true">tune</span>
-					{advanced ? copy.hideAdvanced() : copy.showAdvanced()}
-				</button>
-			{/if}
+			{#if !importing && !mobile}{@render advancedToggle()}{/if}
 			<button
 				class="btn-accent start"
 				disabled={!reading ||
@@ -657,9 +702,42 @@
 		border-radius: 9px;
 		font-weight: 600;
 	}
-	progress {
-		width: 100%;
-		accent-color: var(--accent-primary);
+	.analysis {
+		display: grid;
+		gap: 16px;
+		padding: 16px;
+		border: 1px solid var(--border-color);
+		border-radius: 12px;
+		background: var(--bg-primary);
+	}
+	.meter {
+		height: 7px;
+		overflow: hidden;
+		background: var(--bg-accent);
+		border-radius: 8px;
+	}
+	.meter span {
+		display: block;
+		height: 100%;
+		background: var(--accent-primary);
+		border-radius: inherit;
+	}
+	.pending {
+		width: 36%;
+		margin-inline: auto;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.pending {
+			animation: waiting 1.15s ease-in-out infinite alternate;
+		}
+	}
+	@keyframes waiting {
+		from {
+			transform: translateX(-88%);
+		}
+		to {
+			transform: translateX(88%);
+		}
 	}
 	.strip {
 		display: flex;
@@ -730,5 +808,56 @@
 			width: 100vw;
 			max-height: 98dvh;
 		}
+	}
+	.mobile main {
+		scrollbar-width: none;
+		flex: 1;
+		min-height: 0;
+		padding: 16px;
+	}
+	.mobile .card small,
+	.mobile .privacy,
+	.mobile .repositories {
+		color: var(--text-secondary);
+	}
+	.mobile main > :global(div[role='status']) {
+		border-radius: 10px;
+		background: var(--bg-primary);
+		padding: 12px;
+		font-size: 14px;
+	}
+	.mobile .repositories {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 6px 12px;
+		margin: 0;
+	}
+	.mobile .repositories button {
+		grid-column: 2;
+		text-align: start;
+		overflow-wrap: anywhere;
+	}
+	.mobile .advanced-toggle {
+		padding-inline: 8px;
+		width: 100%;
+		min-height: 44px;
+		border-block-start: 1px solid var(--border-color);
+		font-size: 14px;
+	}
+	.mobile footer {
+		gap: 10px;
+		font-size: 14px;
+	}
+	.mobile footer button {
+		min-height: 44px;
+	}
+	.mobile footer .start:disabled {
+		background: var(--bg-accent);
+		color: var(--text-secondary);
+		opacity: 1;
+	}
+	.mobile footer .start {
+		flex: 1;
+		width: auto;
 	}
 </style>

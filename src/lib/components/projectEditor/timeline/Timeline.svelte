@@ -3,7 +3,7 @@
 	import toast from 'svelte-5-french-toast';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
-	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -55,6 +55,7 @@
 	import SubtitleClipComponent from './track/SubtitleClip.svelte';
 	import {
 		editableSelectionRange,
+		projectedRecitation,
 		projectedTransitions,
 		type TimelinePlacement
 	} from '$lib/editor/timeline/timelineEdits';
@@ -155,6 +156,15 @@
 	);
 	const project = $derived(globalState.currentProject!);
 	const timeline = $derived(project.content.timeline);
+	const showRecitationImport = $derived(
+		isAndroid &&
+			display.compact &&
+			openMedia &&
+			!mediaOpen &&
+			project.kind === 'recitation' &&
+			!project.content.assets.length &&
+			timeline.tracks.every((track) => !track.clips.length)
+	);
 	const exporting = $derived(!!exportRange);
 	const framing = createTimelineView(
 		() => ({
@@ -219,7 +229,10 @@
 			timeline.getSubtitleTrack().clips.some((clip) => clip instanceof SubtitleClip)
 	);
 	let draft = $state.raw<Draft | null>(null);
-	const subtitlePlacements = $derived(draft?.plan?.clips.get(timeline.getSubtitleTrack()));
+	const subtitlePlacements = $derived(
+		(draft?.plan && draft.recitation && projectedRecitation(draft.plan, draft.recitation)) ??
+			draft?.plan?.clips.get(timeline.getSubtitleTrack())
+	);
 	/** Positionne un repère dans le contenu défilant.
 	 * @param {number} ms Instant du projet.
 	 * @returns {number} Position absolue en pixels.
@@ -1274,6 +1287,19 @@
 					'fr)'}
 				style:width={tracksViewportWidth + 'px'}
 			>
+				{#if showRecitationImport}
+					<div
+						class="pointer-events-none absolute inset-y-0 right-0 left-(--timeline-header) z-20 grid place-items-center"
+					>
+						<button
+							class="recitation-import pointer-events-auto flex w-56 max-w-[80%] flex-col items-center gap-1.5 rounded-xl border border-dashed px-3 py-3 text-sm font-semibold text-accent"
+							onclick={() => openMedia?.()}
+						>
+							<Icon name="Upload" size={21} />
+							{$LL.editor.importRecitation()}
+						</button>
+					</div>
+				{/if}
 				{@render headerResize()}
 				{#if rangeOverlay}<div class="range-overlay">
 						{@render rangeOverlay(view.zoom, view.scrollX)}
@@ -1907,6 +1933,15 @@
 		position: sticky;
 		left: 0;
 		overflow: hidden;
+	}
+
+	.recitation-import {
+		border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent);
+		background: color-mix(in srgb, var(--accent-primary) 10%, var(--timeline-bg-primary));
+	}
+
+	.recitation-import:active {
+		background: color-mix(in srgb, var(--accent-primary) 20%, var(--timeline-bg-primary));
 	}
 
 	.tracks-content {

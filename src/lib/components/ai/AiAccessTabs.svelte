@@ -21,7 +21,7 @@
 	}
 </script>
 
-<div class="shrink-0 border-b border-color px-5 py-3 max-sm:px-2">
+<div class="ai-access shrink-0 border-b border-color px-5 py-3 max-sm:px-2">
 	<div class="flex gap-1 rounded-xl bg-primary p-1" role="tablist" aria-label={copy.method()}>
 		{#each methods as value, i (value)}
 			<button
@@ -61,7 +61,7 @@
 		<CommunityFeedback task="tool" />
 	{/if}
 	{#if session.needsConsent}
-		<div class="max-h-[36dvh] overflow-auto p-3 text-sm text-secondary">
+		<div class="consent max-h-[36dvh] overflow-auto p-3 text-sm text-secondary">
 			<p>{copy.privacy()}</p>
 			<button
 				class="btn-accent px-3 py-2 mt-3"
@@ -74,3 +74,43 @@
 		</div>
 	{/if}
 </div>
+
+<style>
+	@media (width < 64rem) {
+		:global(.platform-android) .ai-access {
+			padding: 0;
+		}
+		:global(.platform-android) [role='tablist'] {
+			gap: 0;
+			padding: 0;
+			border-radius: 0;
+			background: transparent;
+		}
+		:global(.platform-android) [role='tab'] {
+			border-radius: 0;
+			border-bottom: 2px solid transparent;
+			min-height: 48px;
+			font-size: 13px;
+			text-wrap: balance;
+			overflow-wrap: anywhere;
+		}
+		:global(.platform-android) [role='tab'] .material-icons {
+			display: none;
+		}
+		:global(.platform-android) [role='tab'][aria-selected='true'] {
+			color: var(--accent-primary);
+			background: var(--bg-accent);
+			border-color: currentColor;
+		}
+		:global(.platform-android) .consent {
+			max-height: none;
+			padding: 14px 16px;
+			border-top: 1px solid var(--border-color);
+			font-size: 13px;
+		}
+		:global(.platform-android) .consent button {
+			min-height: 40px;
+			margin-inline-end: 8px;
+		}
+	}
+</style>

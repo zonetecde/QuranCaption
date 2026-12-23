@@ -13,6 +13,7 @@ export default {
 	ok: 'حسنًا',
 	yes: 'نعم',
 	no: 'لا',
+	open: 'فتح',
 	close: 'إغلاق',
 	back: 'العودة',
 	next: 'التالي',

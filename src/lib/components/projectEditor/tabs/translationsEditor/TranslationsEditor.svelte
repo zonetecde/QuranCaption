@@ -32,11 +32,12 @@
 	let barHeight = $state(0);
 	let preview = $state(false);
 	let barHidden = $state(false);
+	let showReviewNotice = $derived(nav.reviewing);
 	const autoHide = $derived(!editor.focus && !!nav.current && nav.visible.length > 0);
 	let adding = $state<number | null>(null),
 		choosing = $state(false),
 		tools = $state(false),
-		sizes = $state([0, 0]);
+		sizes = $state(display.compact ? [-1, -1] : [0, 0]);
 	let panel = $state<'list' | 'settings' | null>(null);
 	const compact = $derived(display.compact);
 	const aiTitle = $derived(nav.speech ? $LL.translations.translateVideoWithAi() : $labels.trim());
@@ -163,8 +164,8 @@
 			onfocusin={() => (barHidden = false)}
 		>
 			{#if compact}
-				<button class="side" aria-label={$LL.editor.subtitles()} onclick={() => (panel = 'list')}
-					><Icon name="List" /></button
+				<button class="side" onclick={() => (panel = 'list')}
+					><Icon name="List" />{$LL.editor.subtitles()}</button
 				>
 			{/if}
 			<div class="modes" use:choiceKeys>
@@ -175,14 +176,21 @@
 					><Icon name="Maximize" size={15} />{$labels.focus()}</button
 				>
 			</div>
-			{#if nav.reviewing && !nav.speech && nav.visible.length && nav.current}
-				<div class="review-notice">
-					{$labels.trimmingOnly()}
+			{#if showReviewNotice && !nav.speech && nav.visible.length && nav.current}
+				<div class="review-notice flex items-center justify-center">
+					<span>
+						{$labels.trimmingOnly()}
+						<button
+							onclick={() => {
+								nav.edition = '';
+								nav.filter();
+							}}>{$LL.editor.showAllSubtitles()}</button
+						>
+					</span>
 					<button
-						onclick={() => {
-							nav.edition = '';
-							nav.filter();
-						}}>{$LL.editor.showAllSubtitles()}</button
+						aria-label={$LL.common.dismiss()}
+						title={$LL.common.dismiss()}
+						onclick={() => (showReviewNotice = false)}><Icon name="X" size={15} /></button
 					>
 				</div>
 			{/if}
@@ -207,10 +215,8 @@
 				onclick={() => ai()}><Icon name="WandSparkles" size={16} /><span>{aiTitle}</span></button
 			>
 			{#if compact}
-				<button
-					class="side"
-					aria-label={$LL.editor.translations()}
-					onclick={() => (panel = 'settings')}><Icon name="Settings2" /></button
+				<button class="side" onclick={() => (panel = 'settings')}
+					><Icon name="Settings2" />{$LL.editor.captionDesk.tools()}</button
 				>
 			{/if}
 		</nav>
@@ -233,7 +239,13 @@
 				>
 			</div>
 		{/if}
-		<Workspace {preview} {nav} {add} open={settings} />
+		<Workspace
+			{preview}
+			{nav}
+			{add}
+			open={settings}
+			covered={autoHide && !barHidden ? barHeight : 0}
+		/>
 	</main>
 	{#if !compact && !editor.hideSettings}
 		<Divider
@@ -325,6 +337,15 @@
 	.translation-desk :global([dir='rtl']) {
 		letter-spacing: normal;
 	}
+	@media (width < 64rem) {
+		.translation-desk :global(.translation-style-flow) {
+			row-gap: 2px;
+		}
+		.translation-desk :global(.translation-word) {
+			min-height: 28px;
+			padding-block: 2px;
+		}
+	}
 	.audio-player {
 		width: 5rem;
 		height: 7rem;
@@ -386,7 +407,7 @@
 		font-size: var(--ui-meta);
 		color: var(--text-secondary);
 	}
-	.review-notice button {
+	.review-notice span button {
 		display: inline;
 		padding: 0;
 		min-height: 0;
@@ -395,7 +416,7 @@
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}
-	.review-notice button:hover {
+	.review-notice span button:hover {
 		color: var(--text-primary);
 		background: transparent;
 	}
@@ -423,6 +444,22 @@
 	.ai {
 		color: var(--accent-primary);
 	}
+	.side {
+		flex: none;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 56px;
+		min-height: 44px;
+		padding: 4px;
+		font-size: 11px;
+		line-height: 1.2;
+		font-weight: 500;
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+	}
+	.side:active {
+		background: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+	}
 	.modes {
 		background: var(--bg-primary);
 		padding: 3px;
@@ -433,6 +470,15 @@
 		color: var(--accent-primary);
 		background: color-mix(in srgb, var(--accent-primary) 20%, transparent);
 		font-weight: 600;
+	}
+	@media (width < 64rem) {
+		.ai,
+		.modes button[aria-pressed='true'] {
+			color: var(--text-primary);
+		}
+		.modes button[aria-pressed='true'] {
+			background: var(--bg-accent);
+		}
 	}
 	.banner {
 		flex-wrap: wrap;
@@ -472,9 +518,6 @@
 			font-size: var(--ui-meta);
 			padding: 4px 7px;
 			min-height: 36px;
-		}
-		.side {
-			min-width: 34px;
 		}
 		.ai {
 			gap: 4px;

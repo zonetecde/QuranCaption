@@ -28,6 +28,7 @@ export default {
 		layout: 'تغيير العرض',
 		addTrack: 'إضافة مسار',
 		fromDevice: 'استيراد من الجهاز',
+		dragToTimelineHint: 'اضغط مطولًا على الملف، ثم اسحبه إلى الخط الزمني.',
 		terms: 'المصادر وحقوق الاستخدام',
 		density: 'كثافة الواجهة',
 		compact: 'مضغوطة',

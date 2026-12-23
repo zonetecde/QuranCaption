@@ -94,6 +94,7 @@ export default {
 	versesLabel: 'الآيات:',
 	hideDetails: 'إخفاء التفاصيل',
 	showDetails: 'إظهار التفاصيل',
+	changeStatus: 'تغيير الحالة: {status}',
 	captioning: 'التسمية التوضيحية',
 	translationProgress: 'الترجمة ({language})',
 	createdLabel: 'تم الإنشاء:',

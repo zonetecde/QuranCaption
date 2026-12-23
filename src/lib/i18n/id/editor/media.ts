@@ -28,6 +28,7 @@ export default {
 		layout: 'Ubah tampilan',
 		addTrack: 'Tambah trek',
 		fromDevice: 'Impor dari perangkat',
+		dragToTimelineHint: 'Tekan lama file, lalu seret ke linimasa.',
 		terms: 'Sumber dan hak penggunaan',
 		density: 'Kepadatan antarmuka',
 		compact: 'Ringkas',

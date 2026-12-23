@@ -1,17 +1,30 @@
 import { durationMs, relativeMs, toSeconds } from '$lib/core/time';
 import { projectTask } from '../providers/projectTask';
-import { normalizeRiwayahSegmentationResponse } from './riwayah';
+import type { Asset } from '$lib/classes/media/Asset.svelte';
+import { normalizeSegmentationRiwayah, normalizeRiwayahSegmentationResponse } from './riwayah';
 import { parseImportedSegmentationJson } from './parsing';
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import { getAutoSegmentationAudioClips } from './audio';
 import { padSegmentBoundaries } from './padding';
 import { normalizeAudioForProject } from './audio-normalize.svelte';
 import type { Project } from '$lib/classes/project/Project';
-import type { AutoSegmentationOptions, AutoSegmentationResult } from './types';
+import type {
+	AutoSegmentationOptions,
+	AutoSegmentationResult,
+	SegmentationDraft,
+	SegmentationRiwayah
+} from './types';
 import {
 	AutoSegmentationExecutionCoordinator,
 	getAutoSegmentationBusyMessage
 } from '$lib/services/segmentation/AutoSegmentationExecutionCoordinator';
+
+export type PreloadData = {
+	segments: unknown[];
+	timeOffsetMs: number;
+	padLeftMs: number;
+	padRightMs: number;
+};
 
 /**
  * Applique les sous-titres préchargés depuis Quranic Universal Audio ou Listen2Quran.
@@ -69,7 +82,6 @@ async function applyPreloadSegmentsToProjectCore(
 	options: ApplyPreloadOptions
 ): Promise<AutoSegmentationResult | null> {
 	const isCurrent = projectTask(project);
-	const timeOffsetMs: number = options.timeOffsetMs ?? 0;
 
 	const audioInfo = getAutoSegmentationAudioClips(project, 0, options.audioTrackId).find(
 		(clip) => clip.clipId === options.audioClipId
@@ -87,10 +99,64 @@ async function applyPreloadSegmentsToProjectCore(
 		if (!confirmOverwrite || !isCurrent()) return { status: 'cancelled' };
 	}
 
+	return preparePreload(project, payload, options, audioInfo, isCurrent, audioNormalizationPromise);
+}
+
+/**
+ * Produit les clips relatifs au début du média sans insérer l’audio ni demander de confirmation.
+ * @param {Project} project Projet affiché.
+ * @param {Asset} asset Récitation téléchargée.
+ * @param {number} duration Durée du flux en millisecondes.
+ * @param {AbortSignal} signal Fin du glisser-déposer.
+ * @returns {Promise<SegmentationDraft['clips']>} Clips éphémères de la piste Coran.
+ */
+export async function previewRecitationSubtitles(
+	project: Project,
+	asset: Asset,
+	duration: number,
+	signal: AbortSignal
+): Promise<SegmentationDraft['clips']> {
+	const clips: SegmentationDraft['clips'] = [];
+	const data = asset.metadata.recitationSubtitles as PreloadData | undefined;
+	if (!data || signal.aborted || project.kind !== 'recitation') return clips;
+	const source = asset.metadata.quranicUniversalAudio as { riwayah?: string } | undefined;
+	const riwayah = normalizeSegmentationRiwayah(source?.riwayah);
+	await preparePreload(
+		project,
+		{ segments: data.segments },
+		data,
+		{ startMs: 0, endMs: duration, riwayah },
+		() => !signal.aborted,
+		undefined,
+		clips
+	);
+	return clips;
+}
+
+/**
+ * Prépare les mêmes clips pour le survol et le dépôt, dans le repère de l’audio fourni.
+ * @param {Project} project Projet ouvert.
+ * @param {unknown} payload Segments téléchargés.
+ * @param {Partial<ApplyPreloadOptions>} options Marges et décalage de la récitation.
+ * @param {object} audioInfo Bornes et lecture de la piste.
+ * @param {() => boolean} isCurrent Validité du geste ou de l’import.
+ * @param {Promise<void>} [audioNormalizationPromise] Normalisation après dépôt.
+ * @param {SegmentationDraft['clips']} [previewClips] Destination temporaire avant dépôt.
+ * @returns {Promise<AutoSegmentationResult>} État de l’application au projet.
+ */
+async function preparePreload(
+	project: Project,
+	payload: unknown,
+	options: Partial<ApplyPreloadOptions>,
+	audioInfo: { startMs: number; endMs: number; riwayah?: SegmentationRiwayah | null },
+	isCurrent: () => boolean,
+	audioNormalizationPromise?: Promise<void>,
+	previewClips?: SegmentationDraft['clips']
+): Promise<AutoSegmentationResult> {
 	try {
 		const parsed = parseImportedSegmentationJson(payload);
 		// Réaligne les timestamps sur la fenêtre audio réellement téléchargée.
-		shiftSegmentTimestamps(parsed.response, timeOffsetMs);
+		shiftSegmentTimestamps(parsed.response, options.timeOffsetMs ?? 0);
 		padSegmentBoundaries(
 			parsed.response.segments ?? [],
 			options.padLeftMs ?? 0,
@@ -116,7 +182,8 @@ async function applyPreloadSegmentsToProjectCore(
 			isCurrent,
 			audioNormalizationPromise,
 			audioTrackId: options.audioTrackId,
-			audioClipIds: [options.audioClipId]
+			audioClipIds: options.audioClipId === undefined ? [] : [options.audioClipId],
+			previewClips
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);

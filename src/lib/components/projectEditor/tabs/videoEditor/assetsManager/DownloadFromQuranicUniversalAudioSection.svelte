@@ -19,6 +19,9 @@
 	import SearchableSelect from '$lib/components/shared/SearchableSelect.svelte';
 	import DownloadButton from './DownloadButton.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { editorSignal } from '$lib/editor/session/projectSession';
 	import type { Project } from '$lib/classes/project/Project';
 	import { normalizeSegmentationRiwayah } from '$lib/services/segmentation/riwayah';
 	import { type SegmentationRiwayah } from '$lib/services/segmentation/types';
@@ -214,6 +217,16 @@
 			throw new Error(get(LL).editor.addAudioFailed());
 		}
 		await asset.ensureDurationLoaded();
+		const state = project.projectEditorState;
+		if (
+			isAndroid &&
+			display.compact &&
+			editorSignal(project) &&
+			state.mediaSource === 'recitation'
+		) {
+			if (state.assetFilter !== asset.type) state.assetFilter = '';
+			state.mediaSource = 'project';
+		}
 		return { bytes, fromCache };
 	}
 

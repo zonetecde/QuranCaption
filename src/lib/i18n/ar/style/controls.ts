@@ -18,6 +18,7 @@ export default {
 	removeKeyframe: 'قم بإزالة الإطار الرئيسي في رأس التشغيل',
 	nextKeyframe: 'الإطار الرئيسي التالي',
 	fontControlledByMushaf: 'يتم التحكم في هذا الخط من خلال المصحف المحدد.',
+	changeMushaf: 'تغيير المصحف المحدد',
 	groupBasics: 'الأساسيات',
 	groupTypography: 'الطباعة',
 	groupArabicCalligraphy: 'الخط العربي',

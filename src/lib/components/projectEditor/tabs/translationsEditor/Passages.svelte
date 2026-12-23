@@ -1,13 +1,17 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { fly } from 'svelte/transition';
+	import LL from '$lib/i18n/i18n-svelte';
 	import type { Navigation } from './navigation.svelte';
 	import type { Row } from '$lib/editor/translations/coverage';
 
 	let {
 		nav,
 		list = false,
+		covered = 0,
 		children
-	}: { nav: Navigation; list?: boolean; children: Snippet<[Row]> } = $props();
+	}: { nav: Navigation; list?: boolean; covered?: number; children: Snippet<[Row]> } = $props();
 	let container: HTMLDivElement;
 	let top = $state(0),
 		height = $state(0);
@@ -30,6 +34,28 @@
 		}
 		return Math.min(lo, rows.length - 1);
 	}
+	let viewport = $state<DOMRectReadOnly>();
+	const pending = $derived(list ? [] : rows.filter((row) => nav.unfinished.has(row.clip.id)));
+	// Exclure les cartes préchargées et la partie masquée par la barre rétractable.
+	const firstVisible = $derived(viewport ? locate(top + covered - viewport.y) : 0);
+	const lastVisible = $derived(viewport ? locate(top + viewport.height - 1) : -1);
+	const review = $derived.by(() => {
+		if (lastVisible < 0 || !pending.length) return;
+		const next = pending.findIndex((row) => row.index > rows[lastVisible].index);
+		if (next < 0) return;
+		for (let i = firstVisible; i <= lastVisible; i++) {
+			const clip = rows[i].clip;
+			for (const edition of nav.visible) {
+				const translation = clip.translations[edition.name];
+				if (
+					translation &&
+					(!translation.isStatusComplete() || nav.status(clip, edition) === 'to translate')
+				)
+					return;
+			}
+		}
+		return { id: pending[next].clip.id, count: pending.length - next };
+	});
 	let start = $state(0);
 	let end = $state(0);
 	$effect.pre(() => {
@@ -110,13 +136,31 @@
 	});
 </script>
 
-<div class="passages" bind:this={container} bind:clientHeight={height} onscroll={scroll}>
+<div
+	class="passages"
+	bind:this={container}
+	bind:clientHeight={height}
+	bind:contentRect={viewport}
+	onscroll={scroll}
+>
 	<div style:height={offsets[start] + 'px'}></div>
 	{#each rows.slice(start, end) as row, i (row.clip.id)}
 		<div data-index={start + i} use:measure>{@render children(row)}</div>
 	{/each}
 	<div style:height={offsets[rows.length] - offsets[end] + 'px'}></div>
 </div>
+{#if review}
+	{@const { id, count } = review}
+	<button
+		type="button"
+		transition:fly={{ y: 16, duration: prefersReducedMotion.current ? 0 : 180 }}
+		class="absolute bottom-4 end-4 flex items-center gap-1.5 rounded-full bg-accent-primary text-[var(--text-on-accent)] px-4 py-2.5 text-sm font-semibold shadow-lg hover:brightness-110"
+		onclick={() => nav.select(id)}
+	>
+		<span class="material-icons-outlined text-lg!" aria-hidden="true">arrow_downward</span>
+		{$LL.editor.toReview()} ({count})
+	</button>
+{/if}
 
 <style>
 	.passages {

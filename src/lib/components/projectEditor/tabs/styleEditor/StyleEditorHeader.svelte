@@ -326,6 +326,9 @@
 		max-height: 42%;
 		overflow-y: auto;
 	}
+	.studio:has(> .style-panel-tabs) {
+		padding-bottom: 0;
+	}
 	.studio > * {
 		margin: 0;
 	}

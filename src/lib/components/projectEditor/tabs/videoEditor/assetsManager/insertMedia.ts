@@ -1,5 +1,8 @@
 import toast from 'svelte-5-french-toast';
-import { applyPreloadSegmentsToProject } from '$lib/services/segmentation/run-preload';
+import {
+	applyPreloadSegmentsToProject,
+	type PreloadData
+} from '$lib/services/segmentation/run-preload';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import { insertMedia, planMediaInsertion, type MediaItem } from '$lib/editor/media/mediaInsertion';
 import { projectTask } from '$lib/services/providers/projectTask';
@@ -115,9 +118,7 @@ export async function applyRecitationSubtitles(
 	clipId: number,
 	trackId: number
 ): Promise<void> {
-	const data = asset.metadata.recitationSubtitles as
-		| { segments: unknown[]; timeOffsetMs: number; padLeftMs: number; padRightMs: number }
-		| undefined;
+	const data = asset.metadata.recitationSubtitles as PreloadData | undefined;
 	if (!data || !editorSignal(project)) return;
 	const result = await applyPreloadSegmentsToProject(
 		project,

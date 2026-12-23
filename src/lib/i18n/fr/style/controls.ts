@@ -22,6 +22,7 @@ export default {
 	removeKeyframe: 'Supprimer l’image clé au curseur',
 	nextKeyframe: 'Image clé suivante',
 	fontControlledByMushaf: 'Cette police est contrôlée par le Mushaf sélectionné.',
+	changeMushaf: 'Changer le Mushaf sélectionné',
 	groupBasics: 'Essentiel',
 	groupTypography: 'Typographie',
 	groupArabicCalligraphy: 'Calligraphie arabe',

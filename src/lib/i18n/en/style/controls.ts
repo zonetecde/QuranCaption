@@ -20,6 +20,7 @@ export default {
 	removeKeyframe: 'Remove keyframe at the playhead',
 	nextKeyframe: 'Next keyframe',
 	fontControlledByMushaf: 'This font is controlled by the selected Mushaf.',
+	changeMushaf: 'Change selected Mushaf',
 	groupBasics: 'Basics',
 	groupTypography: 'Typography',
 	groupArabicCalligraphy: 'Arabic calligraphy',

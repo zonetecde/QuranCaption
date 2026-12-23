@@ -91,6 +91,12 @@
 		gap: 12px;
 		grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
 	}
+	@media (width < 64rem) {
+		.elements {
+			grid-auto-rows: max-content;
+			--sample-height: 56px;
+		}
+	}
 	.element {
 		display: flex;
 		align-items: center;
@@ -114,12 +120,12 @@
 		min-width: 0;
 		cursor: pointer;
 		text-align: start;
-		padding-top: 88px;
+		padding-top: calc(var(--sample-height, 84px) + 4px);
 	}
 	.sample {
 		position: absolute;
 		inset: 0 0 auto;
-		height: 84px;
+		height: var(--sample-height, 84px);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -149,6 +155,6 @@
 		overflow-wrap: anywhere;
 	}
 	.element > :global(div) {
-		margin-top: 88px;
+		margin-top: calc(var(--sample-height, 84px) + 4px);
 	}
 </style>

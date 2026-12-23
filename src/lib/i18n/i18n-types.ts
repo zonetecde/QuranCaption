@@ -30,6 +30,14 @@ type RootTranslation = {
 		 */
 		addRecitation: string;
 		/**
+		 * S​e​l​e​c​t​ ​a​ ​r​e​c​i​t​a​t​i​o​n
+		 */
+		selectRecitation: string;
+		/**
+		 * I​m​p​o​r​t​ ​y​o​u​r​ ​r​e​c​i​t​a​t​i​o​n
+		 */
+		importRecitation: string;
+		/**
 		 * {​p​r​o​g​r​e​s​s​}​%​ ​r​e​v​i​e​w​e​d
 		 * @param {unknown} progress
 		 */
@@ -953,6 +961,10 @@ type RootTranslation = {
 			 * I​m​p​o​r​t​ ​f​r​o​m​ ​d​e​v​i​c​e
 			 */
 			fromDevice: string;
+			/**
+			 * H​o​l​d​ ​a​ ​f​i​l​e​,​ ​t​h​e​n​ ​d​r​a​g​ ​i​t​ ​o​n​t​o​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.
+			 */
+			dragToTimelineHint: string;
 			/**
 			 * S​o​u​r​c​e​s​ ​a​n​d​ ​u​s​a​g​e​ ​r​i​g​h​t​s
 			 */
@@ -4942,6 +4954,14 @@ type RootTranslation = {
 			includeReviewed: string;
 		};
 		alignmentStage: {
+			/**
+			 * C​h​e​c​k​i​n​g​ ​H​u​g​g​i​n​g​ ​F​a​c​e​ ​a​c​c​o​u​n​t
+			 */
+			checking: string;
+			/**
+			 * W​a​i​t​i​n​g​ ​f​o​r​ ​t​h​e​ ​s​e​r​v​e​r​ ​t​o​ ​r​e​s​p​o​n​d
+			 */
+			waitingServer: string;
 			/**
 			 * P​r​e​p​a​r​i​n​g​ ​a​u​d​i​o
 			 */
@@ -13414,6 +13434,10 @@ type RootTranslation = {
 		 */
 		no: string;
 		/**
+		 * O​p​e​n
+		 */
+		open: string;
+		/**
 		 * C​l​o​s​e
 		 */
 		close: string;
@@ -16318,6 +16342,10 @@ type RootTranslation = {
 		 */
 		fontControlledByMushaf: string;
 		/**
+		 * C​h​a​n​g​e​ ​s​e​l​e​c​t​e​d​ ​M​u​s​h​a​f
+		 */
+		changeMushaf: string;
+		/**
 		 * B​a​s​i​c​s
 		 */
 		groupBasics: string;
@@ -17273,6 +17301,11 @@ type RootTranslation = {
 		 * S​h​o​w​ ​d​e​t​a​i​l​s
 		 */
 		showDetails: string;
+		/**
+		 * C​h​a​n​g​e​ ​s​t​a​t​u​s​:​ ​{​s​t​a​t​u​s​}
+		 * @param {unknown} status
+		 */
+		changeStatus: RequiredParams<'status'>;
 		/**
 		 * C​a​p​t​i​o​n​i​n​g
 		 */
@@ -18489,6 +18522,14 @@ export type TranslationFunctions = {
 		 */
 		addRecitation: () => LocalizedString;
 		/**
+		 * Select a recitation
+		 */
+		selectRecitation: () => LocalizedString;
+		/**
+		 * Import your recitation
+		 */
+		importRecitation: () => LocalizedString;
+		/**
 		 * {progress}% reviewed
 		 */
 		reviewProgress: (arg: { progress: unknown }) => LocalizedString;
@@ -19407,6 +19448,10 @@ export type TranslationFunctions = {
 			 * Import from device
 			 */
 			fromDevice: () => LocalizedString;
+			/**
+			 * Hold a file, then drag it onto the timeline.
+			 */
+			dragToTimelineHint: () => LocalizedString;
 			/**
 			 * Sources and usage rights
 			 */
@@ -23320,6 +23365,14 @@ export type TranslationFunctions = {
 			includeReviewed: () => LocalizedString;
 		};
 		alignmentStage: {
+			/**
+			 * Checking Hugging Face account
+			 */
+			checking: () => LocalizedString;
+			/**
+			 * Waiting for the server to respond
+			 */
+			waitingServer: () => LocalizedString;
 			/**
 			 * Preparing audio
 			 */
@@ -31640,6 +31693,10 @@ export type TranslationFunctions = {
 		 */
 		no: () => LocalizedString;
 		/**
+		 * Open
+		 */
+		open: () => LocalizedString;
+		/**
 		 * Close
 		 */
 		close: () => LocalizedString;
@@ -34526,6 +34583,10 @@ export type TranslationFunctions = {
 		 */
 		fontControlledByMushaf: () => LocalizedString;
 		/**
+		 * Change selected Mushaf
+		 */
+		changeMushaf: () => LocalizedString;
+		/**
 		 * Basics
 		 */
 		groupBasics: () => LocalizedString;
@@ -35470,6 +35531,10 @@ export type TranslationFunctions = {
 		 * Show details
 		 */
 		showDetails: () => LocalizedString;
+		/**
+		 * Change status: {status}
+		 */
+		changeStatus: (arg: { status: unknown }) => LocalizedString;
 		/**
 		 * Captioning
 		 */

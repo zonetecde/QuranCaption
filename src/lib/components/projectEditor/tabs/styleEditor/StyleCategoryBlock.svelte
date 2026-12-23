@@ -19,6 +19,7 @@
 		target,
 		searchActive,
 		mushafFontLocked,
+		openMushaf,
 		quran = false,
 		isStyleDisabled,
 		getStyleUiCopy
@@ -31,6 +32,7 @@
 		target: string;
 		searchActive: boolean;
 		mushafFontLocked: boolean;
+		openMushaf: () => void;
 		quran?: boolean;
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
@@ -95,13 +97,6 @@
 			{/if}
 		</div>
 	{/if}{#if !closed}
-		{#if category.id === 'text' && mushafFontLocked}
-			<div class="style-inline-hint">
-				<span class="material-icons-outlined text-sm">lock</span>
-				<p>{getStyleUiCopy('fontControlledByMushaf')}</p>
-			</div>
-		{/if}
-
 		<div class="style-control-groups">
 			{#each styleGroups as group (group.label ?? group.styles.map((style) => style.id).join(':'))}
 				{@const nameToggle =
@@ -140,6 +135,19 @@
 									disabled={isStyleDisabled(category, style)}
 									applyValueSimple={(value) => (style.value = value as typeof style.value)}
 								/>
+								{#if category.id === 'text' && style.id === 'font-family' && mushafFontLocked}
+									<div class="style-inline-hint">
+										<span class="material-icons-outlined text-sm" aria-hidden="true">lock</span>
+										<p>
+											{getStyleUiCopy('fontControlledByMushaf')}
+											<button
+												type="button"
+												class="block text-start text-accent-primary underline underline-offset-2"
+												onclick={openMushaf}>{$LL.style.changeMushaf()}</button
+											>
+										</p>
+									</div>
+								{/if}
 							{/each}
 						</div>
 					</div>{/snippet}

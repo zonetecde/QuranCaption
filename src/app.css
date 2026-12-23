@@ -781,6 +781,31 @@ html[dir='rtl'] .rtl-mirror {
 	touch-action: pan-x;
 }
 
+@keyframes mobile-sheet-in {
+	from {
+		translate: 0 100dvh;
+	}
+}
+
+@media (width < 64rem) and (prefers-reduced-motion: no-preference) {
+	.platform-android .compact-sheet-content > .assistant-sheet,
+	.platform-android
+		:is(
+			.compact-sheet-panel,
+			.mobile-editor-sheet,
+			[role='dialog'],
+			.modal-wrapper:not(.compact-sheet-wrapper) > :not(button, style, script)
+		):not([role='dialog'] *, .compact-sheet-panel *) {
+		animation: mobile-sheet-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.platform-android .mobile-editor-sheet:not(.is-dragging) {
+		transition:
+			transform 200ms ease-out,
+			top 200ms ease-out;
+	}
+}
+
 .compact-sheet-panel.is-dragging {
 	transition: none;
 }

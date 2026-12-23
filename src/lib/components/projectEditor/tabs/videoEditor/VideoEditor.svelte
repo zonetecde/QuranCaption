@@ -14,6 +14,7 @@
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
+	import { sheetCloseDistance } from '$lib/components/shared/modalSheet.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import ClipInspector from './ClipInspector.svelte';
 	import TransitionLibrary from './TransitionLibrary.svelte';
@@ -191,6 +192,7 @@
 	/** Étend ou réduit le tiroir selon le geste vertical. @param {PointerEvent} event Début du geste. @returns {void} */
 	function dragSheet(event: PointerEvent): void {
 		if (!event.isPrimary || event.button !== 0) return;
+		if (event.target instanceof Element && event.target.closest('button')) return;
 		const grip = event.currentTarget as HTMLElement;
 		const limit = grip.parentElement!.offsetTop;
 		grip.setPointerCapture(event.pointerId);
@@ -204,11 +206,12 @@
 		grip.onpointerup = (up) => {
 			const dy = up.clientY - event.clientY;
 			sheetOffset = 0;
-			if (dy >= 24) {
-				if (expanded && dy < 120) expanded = false;
+			const threshold = sheetCloseDistance(grip.parentElement!);
+			if (dy >= threshold) {
+				if (expanded && dy < Math.max(120, threshold * 1.5)) expanded = false;
 				else drawer();
 			} else if (dy <= -16) expanded = true;
-			else if (Math.abs(dy) < 5) expanded = !expanded;
+			else if (Math.abs(dy) < 5 && grip.classList.contains('grip')) expanded = !expanded;
 		};
 	}
 </script>
@@ -283,6 +286,8 @@
 			<div
 				class="dock panel-end"
 				class:drawer={compact}
+				class:mobile-editor-sheet={compact}
+				class:is-dragging={!!sheetOffset}
 				hidden={compact ? !sheet : !right}
 				class:expanded
 				style:transform={compact && sheetOffset ? 'translateY(' + sheetOffset + 'px)' : undefined}
@@ -295,7 +300,10 @@
 						onpointerdown={dragSheet}
 						use:androidBackButton={() => drawer()}
 					></div>
-					<header class="flex items-center px-3 pb-1">
+					<header
+						class="flex touch-none select-none items-center px-3 pb-1"
+						onpointerdown={dragSheet}
+					>
 						<strong class="grow"
 							>{sheet === 'library'
 								? preferences.showTextLibrary

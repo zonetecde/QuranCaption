@@ -95,6 +95,7 @@ export default {
 	versesLabel: 'Versets :',
 	hideDetails: 'Masquer les détails',
 	showDetails: 'Afficher les détails',
+	changeStatus: 'Changer le statut : {status}',
 	captioning: 'Sous-titrage',
 	translationProgress: 'Traduction ({language})',
 	createdLabel: 'Créé :',

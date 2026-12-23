@@ -13,7 +13,12 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { studioLabels } from './studioLabels';
-	import { textClipIds, isSubtitleLayer } from '$lib/editor/selection/textSelection.svelte';
+	import {
+		textClipIds,
+		isSubtitleLayer,
+		textSelection,
+		usesTimelineSelection
+	} from '$lib/editor/selection/textSelection.svelte';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
 	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -318,6 +323,15 @@
 		globalState.getStylesState.currentPanel = panelId;
 		globalState.getStylesState.searchQuery = '';
 		stylesContainer?.scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	/** Ouvre les réglages globaux du Mushaf, indisponibles par clip. @returns {void} */
+	function openMushaf(): void {
+		if (activeClipIds.length) {
+			if (usesTimelineSelection(project)) textSelection(project).local = false;
+			else globalState.getStylesState.selectedSubtitles = [];
+		}
+		selectPanel('quran');
 	}
 
 	/**
@@ -924,6 +938,7 @@
 											target={custom ? layer! : currentStyleTarget()}
 											searchActive={styleSearchQuery() !== ''}
 											mushafFontLocked={isMushafFontLocked()}
+											{openMushaf}
 											{isStyleDisabled}
 											{getStyleUiCopy}
 										/>

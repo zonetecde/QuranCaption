@@ -807,6 +807,13 @@
 		.hint {
 			margin-top: 7px;
 		}
+		:global(.platform-android) .hint.warning .text-amber-400 {
+			display: block;
+			margin-top: 3px;
+			padding-inline: 12px;
+			text-wrap: balance;
+			color: color-mix(in srgb, #ffbb56 45%, var(--text-secondary));
+		}
 		.menu-back {
 			display: flex;
 			align-items: end;

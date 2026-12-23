@@ -24,8 +24,15 @@
 		nav,
 		add,
 		open,
-		preview
-	}: { preview: boolean; nav: Navigation; add: () => void; open: () => void } = $props();
+		preview,
+		covered
+	}: {
+		covered: number;
+		preview: boolean;
+		nav: Navigation;
+		add: () => void;
+		open: () => void;
+	} = $props();
 	const project = $derived(nav.project);
 	const editor = $derived(nav.editor);
 	const audios = $derived(nav.speech ? recitationPlan(project).audios : []);
@@ -265,7 +272,11 @@
 		{/if}
 	</section>
 {/snippet}
-<div class:speechDesk={nav.speech} id="translations-workspace" class="flex flex-col min-h-0 flex-1">
+<div
+	class:speechDesk={nav.speech}
+	id="translations-workspace"
+	class="relative flex flex-col min-h-0 flex-1"
+>
 	{#if !nav.visible.length || !nav.current}
 		<div class="m-auto flex flex-col items-center gap-4 p-5 text-center text-secondary">
 			<Icon name="Languages" size={32} />
@@ -313,7 +324,7 @@
 				>{/if}
 		</footer>
 	{:else}
-		<Passages {nav}
+		<Passages {nav} {covered}
 			>{#snippet children(row)}<div
 					class="wrap"
 					class:joined={row.position > 1}

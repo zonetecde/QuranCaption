@@ -1,15 +1,22 @@
 <script lang="ts">
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import LL from '$lib/i18n/i18n-svelte';
+
+	let menu: ReturnType<typeof ContextMenu>;
 	let {
 		label,
 		icon,
 		right = false,
 		title = label,
+		onclose,
 		onclick
 	}: {
 		label: string;
 		icon: string;
 		right?: boolean;
 		title?: string;
+		onclose?: () => void;
 		onclick: () => void;
 	} = $props();
 </script>
@@ -21,10 +28,14 @@
 	class:right
 	type="button"
 	{title}
+	oncontextmenu={(event) => menu.show(event)}
 	{onclick}
 >
 	<span class="material-icons-outlined" aria-hidden="true">{icon}</span><span>{label}</span>
 </button>
+<ContextMenu bind:this={menu}>
+	<Item onclick={onclose ?? onclick}>{onclose ? $LL.common.close() : $LL.common.open()}</Item>
+</ContextMenu>
 
 <style>
 	.rail {

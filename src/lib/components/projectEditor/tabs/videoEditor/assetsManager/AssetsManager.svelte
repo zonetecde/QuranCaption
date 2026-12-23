@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
-	import { capabilities } from '$lib/platform/capabilities';
+	import { capabilities, isAndroid } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { workspaceMedia, touchTimeline } from '$lib/i18n/touchTimeline';
@@ -67,7 +67,7 @@
 
 <div class="media-dock">
 	{#if !compact || !inspecting}
-		<nav use:choiceKeys>
+		<nav use:choiceKeys class:mobile={isAndroid && compact}>
 			{#if context}
 				{#if editable}
 					<button
@@ -146,10 +146,14 @@
 	}
 	nav {
 		display: flex;
-		min-height: var(--panel-header);
+		min-height: 44px;
 		align-items: center;
 		border-bottom: 1px solid var(--border-color);
 		padding: 0 6px;
+	}
+	nav.mobile {
+		align-items: stretch;
+		padding: 0;
 	}
 	@media (width>=64rem) {
 		nav {
@@ -194,11 +198,6 @@
 	@container (width >= 340px) {
 		button {
 			font-size: 13px;
-		}
-	}
-	@media (max-height: 820px) {
-		nav {
-			min-height: var(--panel-header);
 		}
 	}
 </style>

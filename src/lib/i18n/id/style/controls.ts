@@ -21,6 +21,7 @@ export default {
 	removeKeyframe: 'Hapus keyframe di playhead',
 	nextKeyframe: 'Keyframe berikutnya',
 	fontControlledByMushaf: 'Font ini dikontrol oleh Mushaf yang dipilih.',
+	changeMushaf: 'Ganti Mushaf yang dipilih',
 	groupBasics: 'Dasar',
 	groupTypography: 'Tipografi',
 	groupArabicCalligraphy: 'Kaligrafi Arab',

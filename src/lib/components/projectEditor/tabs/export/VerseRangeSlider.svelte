@@ -288,7 +288,7 @@
 
 <div class={title ? 'space-y-3' : ''}>
 	{#if title}
-		<div class="flex items-center gap-2">
+		<div class="range-heading flex items-center gap-2">
 			<span class="material-icons text-accent text-lg">{icon}</span>
 			<h3 class="text-lg font-semibold text-primary">{title}</h3>
 			{#if totalItems !== undefined}
@@ -418,6 +418,13 @@
 </div>
 
 <style>
+	:global(.assistant-sheet) .range-heading {
+		flex-wrap: wrap;
+	}
+	:global(.assistant-sheet) .range-heading h3 {
+		flex: 1 0 80%;
+		font-size: 16px;
+	}
 	@media (any-pointer: coarse) {
 		[data-boundary]::before {
 			content: '';

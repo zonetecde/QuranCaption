@@ -1,5 +1,7 @@
 <script lang="ts">
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { onDestroy, untrack } from 'svelte';
@@ -13,6 +15,7 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 
+	const panelAction = isAndroid ? modalSheet : androidBackButton;
 	let { close }: { close: () => void } = $props();
 	const project = untrack(() => globalState.currentProject!);
 	$effect(() => {
@@ -163,10 +166,11 @@
 
 <div
 	role="dialog"
-	use:androidBackButton={dismiss}
+	use:panelAction={dismiss}
 	tabindex="-1"
 	aria-modal="true"
 	aria-labelledby="speech-to-text-title"
+	class:transcription-sheet={isAndroid}
 	class="modal-surface flex max-h-[90dvh] max-sm:max-h-full max-sm:max-w-full w-[600px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden"
 >
 	<ModalHeader
@@ -367,3 +371,17 @@
 		</footer>
 	</form>
 </div>
+
+<style>
+	.transcription-sheet:global(.compact-sheet-panel) form {
+		flex: 1;
+	}
+	.transcription-sheet:global(.compact-sheet-panel) footer {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		margin-top: auto;
+	}
+	.transcription-sheet:global(.compact-sheet-panel) button[type='submit'] {
+		grid-column: 1 / -1;
+	}
+</style>

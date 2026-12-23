@@ -149,7 +149,9 @@
 					{/each}
 				</ol>
 			{:else if !manualMode}
-				<div class="flex flex-1 flex-col items-center justify-center gap-5 p-8 text-center">
+				<div
+					class="excerpt-intro flex flex-1 flex-col items-center justify-center gap-5 p-8 text-center"
+				>
 					<div
 						class="flex h-20 w-20 items-center justify-center rounded-2xl border border-color text-accent"
 					>
@@ -226,3 +228,9 @@
 		</section>
 	</TranslationsEditorModalShell>
 </div>
+
+<style>
+	:global(.assistant-sheet) .excerpt-intro {
+		display: none;
+	}
+</style>

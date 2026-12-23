@@ -11,6 +11,7 @@
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
+	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import EditableText from '../shared/EditableText.svelte';
 	import ModalManager from '../modals/ModalManager';
@@ -341,23 +342,29 @@
 		</div>
 	</div>
 {/if}
-<ContextMenu bind:this={statusMenu}>
+{#snippet statusItems()}
 	{#each Status.getAllStatuses() as status (status.status)}
 		<Item onclick={() => changeProjectDetail(projectDetail.id, { status })}
 			><span class="inline-block size-2 me-2 rounded-full" style:background={status.color}
 			></span>{getStatusLabel(status, $LL)}</Item
 		>
 	{/each}
-</ContextMenu>
+{/snippet}
+<ContextMenu bind:this={statusMenu}>{@render statusItems()}</ContextMenu>
 <ContextMenu bind:this={contextMenu}>
 	<Item onclick={openProjectButtonClick}>{$LL.home.openProject()}</Item>
 	<Item onclick={() => (showProjectDetails = true)}>{$LL.home.showDetails()}</Item>
 	<Item onclick={() => changeProjectDetail(projectDetail.id, 'toggleStar')}
 		>{projectDetail.starred ? $LL.home.library.unstar() : $LL.home.library.star()}</Item
 	>
-	{#if featured}<Item onclick={(e) => statusMenu.show(e)}
-			>{getStatusLabel(projectDetail.status, $LL)}</Item
-		>{/if}
+	{#if featured}
+		{@const label = $LL.home.changeStatus({ status: getStatusLabel(projectDetail.status, $LL) })}
+		{#if display.touchControls}
+			<Item onclick={(e) => statusMenu.show(e)}>{label}</Item>
+		{:else}
+			<Item submenu={statusItems} submenuLabel={label}>{label}</Item>
+		{/if}
+	{/if}
 	<Item onclick={exportProjectButtonClick}
 		><div class="btn-icon">
 			<span class="material-icons-outlined text-sm me-1">file_download</span

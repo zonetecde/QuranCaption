@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { browser } from '$app/environment';
 	import { library } from '$lib/services/translations/translationCatalog.svelte';
@@ -26,6 +27,7 @@
 
 	$effect(() => {
 		if (!browser) return;
+		document.documentElement.classList.toggle('platform-android', isAndroid);
 		document.documentElement.lang = $locale;
 		document.documentElement.dir = getLocaleDirection($locale);
 	});
@@ -56,6 +58,8 @@
 		);
 	});
 </script>
+
+<svelte:window oncontextmenu={(event) => event.preventDefault()} />
 
 {#if ready}
 	{@render children()}

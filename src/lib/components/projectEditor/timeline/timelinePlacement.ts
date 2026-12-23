@@ -1,4 +1,6 @@
 import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
+import { previewRecitationSubtitles } from '$lib/services/segmentation/run-preload';
+import type { SegmentationDraft } from '$lib/services/segmentation/types';
 import { applyRecitationSubtitles } from '../tabs/videoEditor/assetsManager/insertMedia';
 import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
@@ -31,6 +33,7 @@ import {
 
 export type Draft = {
 	plan: TimelineEditPlan | null;
+	recitation?: SegmentationDraft['clips'];
 	snap: number | null;
 	types: TrackType[];
 	edge?: { type: TrackType; edge: 'above' | 'below' };
@@ -222,6 +225,7 @@ export function timelinePlacement(
 		let active = false;
 		let mediaPreview: HTMLElement | undefined;
 		let current: Draft | null = null;
+		let recitation: SegmentationDraft['clips'] | undefined;
 		let point = down;
 		let timer: ReturnType<typeof setInterval> | undefined;
 		let previousEdge: Draft['edge'];
@@ -351,7 +355,7 @@ export function timelinePlacement(
 				mediaPreview.style.display = plan ? 'none' : '';
 				mediaPreview.style.transform = `translate(${x + 12}px, ${y + 12}px)`;
 			}
-			current = { plan, snap: plan ? snap : null, types, edge };
+			current = { plan, snap: plan ? snap : null, types, edge, recitation };
 			read().draft(current);
 		}
 		/** @returns {void} Défile aux bords du seul volet visé. */
@@ -384,6 +388,20 @@ export function timelinePlacement(
 					}
 					active = true;
 					if (bin && asset) {
+						if (asset.metadata.recitationSubtitles && project.kind === 'recitation') {
+							const audio = timelineStreams(asset).find((s) => s.type === 'audio');
+							if (audio)
+								void previewRecitationSubtitles(
+									project,
+									asset,
+									audio.durationMs,
+									session.signal
+								).then((clips) => {
+									if (session.signal.aborted || !valid() || !clips.length) return;
+									recitation = clips;
+									if (current) read().draft({ ...current, recitation });
+								});
+						}
 						mediaPreview = bin.cloneNode(true) as HTMLElement;
 						mediaPreview.removeAttribute('data-bin-asset');
 						mediaPreview.inert = true;

@@ -2,6 +2,7 @@
 	import { fetchCommunitySplits } from '$lib/services/translations/communitySplits';
 	import { annotatedVerse, type EditionNotes } from '$lib/services/translations/footnotes';
 	import { tick, onDestroy } from 'svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -72,6 +73,7 @@
 	let selected = $state<Edition[]>([]),
 		expanded = $state<Record<string, boolean>>({}),
 		filter = $state<(typeof filters)[number]>('all');
+	const splitsInFooter = $derived(isAndroid && mobile && !speech && !selected.length);
 	const controller = new AbortController();
 	onDestroy(() => controller.abort());
 	let recent = $state<string[]>([]);
@@ -527,7 +529,7 @@
 					</div>
 				{/if}
 			{/snippet}
-			{#if mobile}{@render communityOption()}{/if}
+			{#if mobile && !splitsInFooter}{@render communityOption()}{/if}
 			<footer>
 				{#if detail && current}<button
 						class="primary"
@@ -536,16 +538,20 @@
 						>{selected.some((e) => e.name === current.name) ? '✓' : '+'} {current.author}</button
 					>
 				{:else}
-					<div class="summary">
-						{#if selected.length}<button onclick={() => (queue = !queue)}
-								>{selected.length} {$l.selected()} <Icon name="ChevronUp" /></button
-							>{#if !mobile}{#each selected.slice(0, 2) as e}<button
-										class="chip"
-										onclick={() => toggle(e)}
-										>{@render flag(e.language)}{e.author}<Icon name="X" /></button
-									>{/each}{/if}
-						{:else}<Icon name="ListChecks" />{$l.choose()}{/if}
-					</div>
+					{#if splitsInFooter}
+						{@render communityOption()}
+					{:else}
+						<div class="summary">
+							{#if selected.length}<button onclick={() => (queue = !queue)}
+									>{selected.length} {$l.selected()} <Icon name="ChevronUp" /></button
+								>{#if !mobile}{#each selected.slice(0, 2) as e}<button
+											class="chip"
+											onclick={() => toggle(e)}
+											>{@render flag(e.language)}{e.author}<Icon name="X" /></button
+										>{/each}{/if}
+							{:else}<Icon name="ListChecks" />{$l.choose()}{/if}
+						</div>
+					{/if}
 					{#if !mobile}
 						{@render communityOption()}
 						<button onclick={close}>{$LL.common.cancel()}</button>

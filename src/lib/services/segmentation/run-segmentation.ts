@@ -147,13 +147,15 @@ export async function runAutoSegmentationForProject(
  * Lance la segmentation manuelle du projet actuellement ouvert avec un verrou partagé.
  * @param {AutoSegmentationOptions} options Options de segmentation.
  * @param {SegmentationMode} [mode] Mode de traitement.
+ * @param {() => void} [onApplying] Signale le passage à la vérification des sous-titres.
  * @returns {Promise<AutoSegmentationResult | null>} Résultat de la segmentation.
  * @param {Project} project Document à segmenter.
  */
 export async function runAutoSegmentation(
 	project: Project,
 	options: AutoSegmentationOptions = {},
-	mode?: SegmentationMode
+	mode?: SegmentationMode,
+	onApplying?: () => void
 ): Promise<AutoSegmentationResult | null> {
 	const release = AutoSegmentationExecutionCoordinator.tryAcquire('manual');
 	if (!release) {
@@ -161,7 +163,7 @@ export async function runAutoSegmentation(
 	}
 
 	try {
-		return await runAutoSegmentationForProject(project, options, mode);
+		return await runAutoSegmentationForProject(project, options, mode, { onApplying });
 	} finally {
 		release();
 	}

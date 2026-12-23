@@ -1,5 +1,7 @@
 export default {
 	alignmentStage: {
+		checking: 'Vérification du compte Hugging Face',
+		waitingServer: 'En attente de la réponse du serveur',
 		preparing: 'Préparation de l’audio',
 		uploading: 'Téléversement de l’audio',
 		uploaded: 'Téléversement terminé',

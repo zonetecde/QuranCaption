@@ -3,6 +3,8 @@ export default {
 	mediaEmptyDescription:
 		'أضف الصوت الذي سيوجه توقيت الفيديو الخاص بك. ويمكنك إضافة الصور ومقاطع الفيديو بعد ذلك.',
 	addRecitation: 'إضافة تلاوة من ملف',
+	selectRecitation: 'اختر تلاوة',
+	importRecitation: 'استيراد تلاوتك',
 	reviewProgress: 'تمت مراجعة {progress}%',
 	showVideoPreview: 'إظهار الفيديو في المعاينة',
 	videoEditor: 'محرر الفيديو',

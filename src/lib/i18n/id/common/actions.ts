@@ -13,6 +13,7 @@ export default {
 	ok: 'OK',
 	yes: 'Ya',
 	no: 'Tidak',
+	open: 'Buka',
 	close: 'Tutup',
 	back: 'Kembali',
 	next: 'Lanjut',

@@ -94,6 +94,7 @@ export default {
 	versesLabel: 'Verses:',
 	hideDetails: 'Hide details',
 	showDetails: 'Show details',
+	changeStatus: 'Change status: {status}',
 	captioning: 'Captioning',
 	translationProgress: 'Translation ({language})',
 	createdLabel: 'Created:',

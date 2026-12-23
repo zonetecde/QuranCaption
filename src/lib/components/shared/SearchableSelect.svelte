@@ -1,5 +1,6 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
 	type SearchableSelectOption = {
 		value: string;
 		label: string;
@@ -33,6 +34,7 @@
 		onChange
 	}: Props = $props();
 
+	let input: HTMLInputElement;
 	let isOpen = $state(false);
 	let search = $state('');
 
@@ -112,6 +114,7 @@
 	 * @returns {void}
 	 */
 	function closeDropdown() {
+		if (!isOpen) return;
 		setTimeout(() => {
 			isOpen = false;
 			search = '';
@@ -129,6 +132,7 @@
 		onChange?.(value);
 		isOpen = false;
 		search = '';
+		if (isAndroid) input.blur();
 	}
 
 	/**
@@ -154,6 +158,7 @@
 
 <div class="relative">
 	<input
+		bind:this={input}
 		{id}
 		type="text"
 		value={isOpen ? search : selectedOption?.label || ''}

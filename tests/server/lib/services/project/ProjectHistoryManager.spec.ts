@@ -50,7 +50,12 @@ import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Quran, Verse, Word } from '$lib/classes/quran/Quran';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
-import { applyTimelineEdit, planTimelineDrop } from '$lib/editor/timeline/timelineEdits';
+import { previewRecitationSubtitles } from '$lib/services/segmentation/run-preload';
+import {
+	applyTimelineEdit,
+	planTimelineDrop,
+	projectedRecitation
+} from '$lib/editor/timeline/timelineEdits';
 import * as segmentationAudio from '$lib/services/segmentation/audio';
 import * as segmentationReview from '$lib/services/segmentation/review';
 import {
@@ -1042,6 +1047,40 @@ describe('asset insertion at the cursor', () => {
 		]);
 	});
 
+	it('previews timed recitation words without committing a cancelled drag', async () => {
+		const project = globalState.currentProject!;
+		vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+		vi.spyOn(Quran, 'getVerse').mockResolvedValue(new Verse(1, [new Word('حم', '', '')]));
+		asset.type = AssetType.Audio;
+		asset.metadata.recitationSubtitles = {
+			segments: [
+				{
+					segment: 1,
+					time_from: 0.4,
+					time_to: 1.8,
+					ref_from: '40:1:1',
+					ref_to: '40:1:1',
+					words: [{ location: '40:1:1', start: 0, end: 1.4 }]
+				}
+			]
+		};
+		const drag = new AbortController();
+		const clips = await previewRecitationSubtitles(project, asset, 2000, drag.signal);
+		const plan = planTimelineDrop(project, asset, 5000)!;
+		expect(projectedRecitation(plan, clips)).toMatchObject([
+			{
+				startTime: 5400,
+				endTime: 6800,
+				clip: { text: 'حم', alignmentMetadata: { words: [{ location: '40:1:1' }] } }
+			}
+		]);
+		const pending = previewRecitationSubtitles(project, asset, 2000, drag.signal);
+		drag.abort();
+		expect(await pending).toEqual([]);
+		expect(project.content.timeline.getRecitationTrack().clips).toHaveLength(0);
+		expect(globalState.getAudioTrack.clips).toHaveLength(0);
+	});
+
 	it.each(['append', 'cursor', 'drop'])(
 		'binds preloaded subtitles to the inserted audio on %s',
 		async (mode) => {
@@ -1061,6 +1100,22 @@ describe('asset insertion at the cursor', () => {
 			globalState.getAudioTrack.clips = [new AssetClip(3000, 4000, asset.id)];
 			if (mode === 'drop') {
 				const plan = planTimelineDrop(project, asset, 3500)!;
+				const preview = await previewRecitationSubtitles(
+					project,
+					asset,
+					1920,
+					new AbortController().signal
+				);
+				const projection = projectedRecitation(plan, preview);
+				expect(projection).toMatchObject([{ startTime: 3690, endTime: 5500 }]);
+				expect(projectedRecitation(planTimelineDrop(project, asset, 5000)!, preview)).toMatchObject(
+					[{ startTime: 5190, endTime: 7000 }]
+				);
+				expect(timeline.getRecitationTrack().clips).toHaveLength(0);
+				expect(globalState.getAudioTrack.clips).toHaveLength(1);
+				expect(asset.metadata.recitationSubtitles).toMatchObject({
+					segments: [{ time_from: 0.1, time_to: 1.88 }]
+				});
 				expect(await applyTimelineEdit(project, plan)).toBe(true);
 				await applyRecitationSubtitles(project, asset, plan.movingIds[0], plan.targetTrack!.id);
 			} else {

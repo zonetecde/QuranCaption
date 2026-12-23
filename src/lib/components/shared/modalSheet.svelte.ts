@@ -1,7 +1,16 @@
 import { display } from '$lib/runes/display.svelte';
 import { androidBackButton } from '$lib/platform/android/back';
+import { isAndroid } from '$lib/platform/capabilities';
 
-const DRAG_CLOSE_DISTANCE_PX = 24;
+/**
+ * Adapte la distance de fermeture à la hauteur visible du panneau.
+ * @param {HTMLElement} panel Panneau mobile.
+ * @returns {number} Distance minimale en pixels.
+ */
+export function sheetCloseDistance(panel: HTMLElement): number {
+	return isAndroid ? Math.min(180, Math.max(88, panel.getBoundingClientRect().height / 4)) : 24;
+}
+
 const DRAG_TITLE_HEIGHT_PX = 112;
 const INTERACTIVE_SELECTOR = 'button, input, select, textarea, a, label, [contenteditable="true"]';
 /**
@@ -76,7 +85,7 @@ function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): () => v
 		dragging = false;
 		panel.classList.remove('is-dragging');
 		panel.style.transform = '';
-		if (offsetY >= DRAG_CLOSE_DISTANCE_PX) onClose();
+		if (offsetY >= sheetCloseDistance(panel)) onClose();
 		offsetY = 0;
 	}
 

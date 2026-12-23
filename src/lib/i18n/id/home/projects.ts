@@ -94,6 +94,7 @@ export default {
 	versesLabel: 'Ayat:',
 	hideDetails: 'Sembunyikan detail',
 	showDetails: 'Tampilkan detail',
+	changeStatus: 'Ubah status: {status}',
 	captioning: 'Pembuatan takarir',
 	translationProgress: 'Terjemahan ({language})',
 	createdLabel: 'Dibuat:',

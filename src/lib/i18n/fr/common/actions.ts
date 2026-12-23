@@ -13,6 +13,7 @@ export default {
 	ok: 'OK',
 	yes: 'Oui',
 	no: 'Non',
+	open: 'Ouvrir',
 	close: 'Fermer',
 	back: 'Retour',
 	next: 'Suivant',

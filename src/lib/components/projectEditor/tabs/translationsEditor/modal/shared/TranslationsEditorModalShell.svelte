@@ -1,5 +1,8 @@
 <script lang="ts">
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import type { Snippet } from 'svelte';
 	import { slide } from 'svelte/transition';
@@ -93,6 +96,8 @@
 		children?: Snippet;
 	} = $props();
 	const copy = $derived($LL.editor.manualAi);
+	const panelAction = isAndroid ? modalSheet : androidBackButton;
+	const mobile = $derived(isAndroid && display.compact);
 
 	/** Annule les réponses lors d'un changement de méthode. @returns {void} */
 	function resetManualSession(): void {
@@ -101,12 +106,14 @@
 </script>
 
 <div
-	use:androidBackButton={() => {
+	use:panelAction={() => {
 		if (!(manual && busy && manualSession?.ready)) close();
 	}}
 	class={`max-lg:max-w-full! max-lg:max-h-full! modal-surface flex flex-col relative overflow-hidden ${manualSession && manual ? 'w-[720px] max-w-[94vw] max-h-[88vh]' : shellClass}`}
 	class:speech-workspace={speechWorkspace}
-	transition:slide
+	class:assistant-sheet={mobile}
+	class:compact-sheet-panel={mobile}
+	transition:slide={{ duration: mobile ? 0 : undefined }}
 >
 	<ModalHeader
 		{title}
@@ -150,6 +157,7 @@
 						</div>
 						<div
 							class="flex shrink-0 h-9 w-9 items-center justify-center rounded-full bg-secondary"
+							hidden={mobile}
 						>
 							<span class="material-icons text-accent-primary">{workspace.configuration.icon}</span>
 						</div>
@@ -229,6 +237,23 @@
 </div>
 
 <style>
+	.assistant-sheet :global(select) {
+		padding-inline-end: 2rem;
+		text-overflow: ellipsis;
+	}
+	.assistant-sheet :global(.grid-cols-3) {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+	}
+	.assistant-sheet:has(:global(.consent)) {
+		display: block;
+		overflow-y: auto;
+	}
+	@media (height < 36rem) {
+		.assistant-sheet {
+			display: block;
+			overflow-y: auto;
+		}
+	}
 	.speech-workspace {
 		width: min(1160px, calc(100vw - 2rem));
 		height: min(82dvh, 880px);

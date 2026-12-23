@@ -17,6 +17,7 @@
 	} from '$lib/services/project/migration/transfer';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { migrationThumbnail, readThumbnail } from '$lib/services/project/projectThumbnail';
+	import StyleInfo from '../projectEditor/tabs/styleEditor/StyleInfo.svelte';
 	import Progress from '../shared/Progress.svelte';
 	import Dialog from '../shared/Dialog.svelte';
 	import Icon from '../shared/Icon.svelte';
@@ -36,7 +37,7 @@
 	let sources = $state<Source[]>([]);
 	let denied = $state<string[]>([]);
 	let results = $state<Result[]>([]);
-	let choice = $state<'allPreviews' | 'recentPreviews' | 'noPreviews'>();
+	let choice = $state<'allPreviews' | 'recentPreviews' | 'noPreviews'>('recentPreviews');
 	let generating = $state(false);
 	let created = $state(0);
 	let current = $state('');
@@ -187,7 +188,7 @@
 					results.every((r) => r.id)
 				)
 					localStorage.setItem('migration-v4-complete', '1');
-				if (!isAndroid && choice && choice !== 'noPreviews') await generate();
+				if (!isAndroid && choice !== 'noPreviews') await generate();
 			}
 		} finally {
 			running = false;
@@ -284,8 +285,12 @@
 						<p class="text-sm leading-relaxed">{isAndroid ? copy.safe() : copy.linkedMedia()}</p>
 						{#if !isAndroid && sources.length}
 							<fieldset class="grid gap-1 text-sm">
-								<legend class="mb-2 font-semibold">{copy.previewChoice()}</legend>
-								{#each ['allPreviews', 'recentPreviews', 'noPreviews'] as const as option}
+								<legend class="mb-2 font-semibold"
+									><span class="flex items-center gap-1.5"
+										>{copy.previewChoice()} <StyleInfo description={copy.previewHint()} /></span
+									></legend
+								>
+								{#each ['recentPreviews', 'allPreviews', 'noPreviews'] as const as option}
 									<label
 										class="flex items-center gap-2 rounded-lg bg-primary px-3 py-2 cursor-pointer"
 									>
@@ -337,10 +342,7 @@
 						</ul>
 					{/if}
 					{#if results.length < sources.length}
-						<button
-							class="btn-accent w-full py-3"
-							disabled={!isAndroid && !choice}
-							onclick={() => run()}
+						<button class="btn-accent w-full py-3" onclick={() => run()}
 							>{results.length ? copy.resume() : copy.start()} ({sources.length -
 								results.length})</button
 						>

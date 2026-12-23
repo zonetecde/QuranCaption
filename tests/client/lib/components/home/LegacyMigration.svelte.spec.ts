@@ -87,7 +87,12 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 		if (isAndroid) {
 			expect(screen.getByRole('radio').elements()).toHaveLength(0);
 		} else {
-			await expect.element(button).toBeDisabled();
+			await expect.element(screen.getByRole('radio').first()).toBeChecked();
+			await expect
+				.element(screen.getByRole('radio', { name: copy.recentPreviews() }))
+				.toBeChecked();
+			await screen.getByRole('button', { name: copy.previewHint() }).hover();
+			await expect.element(screen.getByRole('tooltip')).toBeVisible();
 			await screen.getByRole('radio', { name: copy.noPreviews() }).click();
 		}
 		await button.click();
@@ -150,7 +155,7 @@ for (const mode of ['recentPreviews', 'allPreviews'] as const)
 			.spyOn(ProjectService, 'load')
 			.mockResolvedValue({} as Awaited<ReturnType<typeof ProjectService.load>>);
 		const view = render(LegacyMigration, { automatic: true, close: vi.fn() });
-		await view.getByRole('radio', { name: copy[mode]() }).click();
+		if (mode === 'allPreviews') await view.getByRole('radio', { name: copy[mode]() }).click();
 		await view.getByRole('button', { name: copy.start() + ' (31)' }).click();
 		await expect.element(view.getByText(copy.report())).toBeVisible();
 		expect(load.mock.calls[0]).toEqual([31]);

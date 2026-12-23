@@ -1,6 +1,8 @@
 export default {
 	migration: {
 		fillPreviews: 'Generate missing thumbnails',
+		previewHint:
+			'Thumbnails make the home page more inviting and help you recognize your projects. Generating them can slow down the transfer on less powerful computers.',
 		previewChoice: 'Which projects should get thumbnails?',
 		allPreviews: 'All projects',
 		recentPreviews: '30 most recently edited',

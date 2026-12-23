@@ -1,6 +1,8 @@
 export default {
 	migration: {
 		fillPreviews: 'Générer les miniatures manquantes',
+		previewHint:
+			'Les miniatures illustrent chaque projet sur la page d’accueil et la rendent plus agréable à parcourir. Sur un PC peu performant, leur génération peut ralentir le transfert.',
 		previewChoice: 'Pour quels projets souhaitez-vous générer les miniatures ?',
 		allPreviews: 'Tous les projets',
 		recentPreviews: 'Les 30 derniers projets modifiés',

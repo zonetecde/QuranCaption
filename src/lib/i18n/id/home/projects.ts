@@ -1,6 +1,8 @@
 export default {
 	migration: {
 		fillPreviews: 'Buat gambar mini yang belum ada',
+		previewHint:
+			'Gambar mini mempercantik halaman beranda dan memudahkan Anda mengenali proyek. Pembuatannya dapat memperlambat transfer di komputer dengan kinerja rendah.',
 		previewChoice: 'Buat gambar mini untuk proyek mana?',
 		allPreviews: 'Semua proyek',
 		recentPreviews: '30 proyek yang terakhir diedit',

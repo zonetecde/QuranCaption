@@ -16823,6 +16823,10 @@ type RootTranslation = {
 			 */
 			fillPreviews: string;
 			/**
+			 * T​h​u​m​b​n​a​i​l​s​ ​m​a​k​e​ ​t​h​e​ ​h​o​m​e​ ​p​a​g​e​ ​m​o​r​e​ ​i​n​v​i​t​i​n​g​ ​a​n​d​ ​h​e​l​p​ ​y​o​u​ ​r​e​c​o​g​n​i​z​e​ ​y​o​u​r​ ​p​r​o​j​e​c​t​s​.​ ​G​e​n​e​r​a​t​i​n​g​ ​t​h​e​m​ ​c​a​n​ ​s​l​o​w​ ​d​o​w​n​ ​t​h​e​ ​t​r​a​n​s​f​e​r​ ​o​n​ ​l​e​s​s​ ​p​o​w​e​r​f​u​l​ ​c​o​m​p​u​t​e​r​s​.
+			 */
+			previewHint: string;
+			/**
 			 * W​h​i​c​h​ ​p​r​o​j​e​c​t​s​ ​s​h​o​u​l​d​ ​g​e​t​ ​t​h​u​m​b​n​a​i​l​s​?
 			 */
 			previewChoice: string;
@@ -34910,6 +34914,10 @@ export type TranslationFunctions = {
 			 * Generate missing thumbnails
 			 */
 			fillPreviews: () => LocalizedString;
+			/**
+			 * Thumbnails make the home page more inviting and help you recognize your projects. Generating them can slow down the transfer on less powerful computers.
+			 */
+			previewHint: () => LocalizedString;
 			/**
 			 * Which projects should get thumbnails?
 			 */

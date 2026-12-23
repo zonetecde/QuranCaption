@@ -3,6 +3,8 @@ export default {
 		entry: 'Transférer mes anciens projets',
 		title: 'Retrouvez vos projets dans Quran Caption 4',
 		safe: 'Chaque projet est copié séparément. Vos originaux restent disponibles dans Quran Caption 3 ou Minbar Caption. Aucune sauvegarde manuelle n’est nécessaire.',
+		linkedMedia:
+			'Vos projets d’origine restent intacts. Quran Caption 4 utilise les fichiers multimédias existants sans les copier. Gardez ces fichiers à leur emplacement actuel.',
 		warningClose:
 			'Attention, les projets non transférés n’apparaîtront pas dans Quran Caption 4. Nous vous conseillons de les transférer maintenant. Vous pourrez reprendre depuis Paramètres → Aide et à propos.',
 		start: 'Tout transférer',

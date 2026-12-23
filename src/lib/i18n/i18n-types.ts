@@ -16831,6 +16831,10 @@ type RootTranslation = {
 			 */
 			safe: string;
 			/**
+			 * Y​o​u​r​ ​o​r​i​g​i​n​a​l​ ​p​r​o​j​e​c​t​s​ ​s​t​a​y​ ​i​n​t​a​c​t​.​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​4​ ​u​s​e​s​ ​t​h​e​ ​e​x​i​s​t​i​n​g​ ​m​e​d​i​a​ ​f​i​l​e​s​ ​w​i​t​h​o​u​t​ ​c​o​p​y​i​n​g​ ​t​h​e​m​.​ ​K​e​e​p​ ​t​h​o​s​e​ ​f​i​l​e​s​ ​i​n​ ​t​h​e​i​r​ ​c​u​r​r​e​n​t​ ​f​o​l​d​e​r​s​.
+			 */
+			linkedMedia: string;
+			/**
 			 * Y​o​u​r​ ​r​e​m​a​i​n​i​n​g​ ​p​r​o​j​e​c​t​s​ ​w​o​n​’​t​ ​a​p​p​e​a​r​ ​i​n​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​4​ ​u​n​t​i​l​ ​y​o​u​ ​t​r​a​n​s​f​e​r​ ​t​h​e​m​.​ ​W​e​ ​r​e​c​o​m​m​e​n​d​ ​d​o​i​n​g​ ​i​t​ ​n​o​w​.​ ​Y​o​u​ ​c​a​n​ ​a​l​s​o​ ​r​e​s​u​m​e​ ​f​r​o​m​ ​S​e​t​t​i​n​g​s​ ​→​ ​H​e​l​p​ ​&​ ​a​b​o​u​t​.
 			 */
 			warningClose: string;
@@ -34886,6 +34890,10 @@ export type TranslationFunctions = {
 			 * Each project gets an independent copy. Your originals stay available in Quran Caption 3 or Minbar Caption. No manual backup is needed.
 			 */
 			safe: () => LocalizedString;
+			/**
+			 * Your original projects stay intact. Quran Caption 4 uses the existing media files without copying them. Keep those files in their current folders.
+			 */
+			linkedMedia: () => LocalizedString;
 			/**
 			 * Your remaining projects won’t appear in Quran Caption 4 until you transfer them. We recommend doing it now. You can also resume from Settings → Help & about.
 			 */

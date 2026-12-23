@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { Quran } from '$lib/classes/quran/Quran';
+import * as capabilities from '$lib/platform/capabilities';
 import { Utilities } from '$lib/core/Utilities';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { projectOf } from '$lib/editor/session/projectSession';
@@ -104,9 +105,8 @@ it('isolates damaged files, resumes failed publication and never overwrites an e
 	const target = library + copied.id + '.json';
 	const saved = JSON.parse(files.get(target)!);
 	const media = saved.content.assets[0].filePath;
-	expect(media).toBe('/data/qc/v4/assets/' + copied.id + '/0-source.mp3');
-	expect(files.get(media)).toBe('audio');
-	files.delete(media);
+	expect(media).toBe('/data/qc/assets/source.mp3');
+	expect([...files.keys()].some((path) => path.startsWith('/data/qc/v4/assets/'))).toBe(false);
 	expect(files.get('/data/qc/assets/source.mp3')).toBe('audio');
 	saved.detail.name = 'Edit';
 	const edited = JSON.stringify(saved);
@@ -160,5 +160,14 @@ it('isolates damaged files, resumes failed publication and never overwrites an e
 	await releaseSelection(selected);
 	expect(files.has(selected[0].path)).toBe(false);
 	expect(files.has(backup)).toBe(true);
+	vi.spyOn(capabilities, 'isAndroid', 'get').mockReturnValue(true);
+	original.detail.id = 4;
+	files.set(path, JSON.stringify(original));
+	const android = await transfer(sources[0], [], progress);
+	const androidMedia = JSON.parse(files.get(library + android.id + '.json')!).content.assets[0]
+		.filePath;
+	expect(androidMedia).toBe('/data/qc/v4/assets/' + android.id + '/0-source.mp3');
+	expect(files.get(androidMedia)).toBe('audio');
+	expect(files.get(media)).toBe('audio');
 	vi.restoreAllMocks();
 });

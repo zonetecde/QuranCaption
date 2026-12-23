@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { openProject } from '$lib/editor/session/openProject';
@@ -179,7 +180,7 @@
 								</div>
 							{:else}<p>{copy.empty()}</p>{/each}
 						</div>
-						<p class="text-sm leading-relaxed">{copy.safe()}</p>
+						<p class="text-sm leading-relaxed">{isAndroid ? copy.safe() : copy.linkedMedia()}</p>
 					{:else}
 						<div class="flex gap-2 flex-wrap text-sm">
 							{#each statuses as status}

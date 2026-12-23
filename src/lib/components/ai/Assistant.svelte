@@ -14,10 +14,15 @@
 	import { encodeProject } from '$lib/editor/session/projectFile';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { destinations, settingsMenu } from './destinations';
+	import { animationName } from '$lib/editor/styles/animations';
+	import { animationVariantCounts } from '$lib/classes/styles/definitions/animations';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { screenKinds, type ScreenKind } from '$lib/core/screenEffects';
+	import { contract } from '$lib/services/ai/aiContract';
 	import { prepare, targets, validateReply, type Reply } from '$lib/services/ai/assistant';
 	import { coverImage, presetCoverTimes } from '$lib/services/styles/presetScene';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+	import { getOverlayLayerOrder, layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { isAndroid } from '$lib/platform/capabilities';
 
 	let { open = $bindable(false) }: { open: boolean } = $props();
@@ -34,6 +39,7 @@
 		question: string;
 		images?: string[];
 		reply: Reply;
+		diffs?: ReturnType<typeof prepare>['diffs'];
 		state?: 'available' | 'applied' | 'declined' | 'expired';
 	};
 	type Thread = {
@@ -75,7 +81,9 @@
 	let field = $state<HTMLTextAreaElement>();
 	let files = $state<HTMLInputElement>();
 	let tip = $state('');
-	let preview = $state<{ id: string; url: string }>();
+	let preview = $state<{ id: string; urls: string[] }>();
+	let frame = $state(0);
+	let expanded = $state('');
 	let loading = $state('');
 	const examples = $derived(
 		project
@@ -123,9 +131,17 @@
 		};
 	});
 	$effect(() => {
-		const url = preview?.url;
+		const urls = preview?.urls;
+		frame = 0;
+		const timer =
+			urls && urls.length > 1
+				? setInterval(() => {
+						frame = (frame + 1) % urls.length;
+					}, 250)
+				: undefined;
 		return () => {
-			if (url) URL.revokeObjectURL(url);
+			clearInterval(timer);
+			urls?.forEach((url) => URL.revokeObjectURL(url));
 		};
 	});
 	/** @returns {void} Masque le panneau sans interrompre la réponse. */
@@ -192,6 +208,22 @@
 			const routes = Array.from(destinations(owner).keys());
 			const editor = owner?.projectEditorState;
 			const context = {
+				contract,
+				clipScope: true,
+				animationNames: owner
+					? animationVariantCounts.map((count, i) =>
+							Array.from({ length: count }, (_, v) => animationName(i, v))
+						)
+					: undefined,
+				timelineEdits: true,
+				duration: owner?.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms,
+				layerOrder: owner ? getOverlayLayerOrder(owner.content) : undefined,
+				commands: [
+					'export/settings object: selectedChoice video|subtitles|images|thumbnail|chapters, videoStartTime + videoEndTime ms, skipRanges [{startTime,endTime}], exportOnlyRecitation boolean, fps 1..120, videoCodec h264|h265, bitrate 0 or 0.1..200, audioKbps 96|128|192|256|320, keyframes 0..60, subtitleFormat SRT|VTT. Native confirmation only. Speech excludes thumbnail, chapters and recitation. Android excludes images.',
+					'Style scope clip:<id> for one matched subtitle',
+					'Track order bottom to top: track target, key above or below, value other text track ID',
+					'Single timeline edit only: clip:<id> key move, trimStart or trimEnd, absolute timeline ms. No overlaps or extensions.'
+				],
 				language: $locale,
 				settingsMenu: settingsMenu(),
 				platform: isAndroid ? 'android' : 'desktop',
@@ -235,15 +267,22 @@
 						});
 				}
 			)) as Reply;
+			if (reply.proposal)
+				reply.proposal.selection = reply.proposal.changes.some((c) => c.scope === 'selection')
+					? context.selection
+					: undefined;
 			validateReply(reply, snapshot);
 			delete reply.candidate;
 			const state = reply.proposal ? 'available' : undefined;
-			if (reply.proposal && owner && check() && owner === project) prepare(owner, reply.proposal);
+			const diffs =
+				reply.proposal && owner && check() && owner === project
+					? prepare(owner, reply.proposal, owner.projectEditorState.export).diffs
+					: undefined;
 			const follow =
 				t === current &&
 				(!scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100);
 			t.pendingQuestion = undefined;
-			t.messages.push({ id, question, images: t.images, reply, state });
+			t.messages.push({ id, question, images: t.images, reply, state, diffs });
 			t.images = [];
 			await tick();
 			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
@@ -271,7 +310,7 @@
 	}
 	/** @param {string} target Identifiant validé localement. @returns {Promise<void>} Navigation sans mutation. */
 	async function navigate(target: string) {
-		const go = destinations(project).get(target);
+		const go = destinations(project, target).get(target);
 		if (!go) {
 			tip = copy.expired();
 			return;
@@ -285,6 +324,32 @@
 			if (target.startsWith('style:')) await dock.reveal();
 		}
 	}
+	/** @param {unknown} value Valeur contrôlée. @returns {string} Différence lisible sans balisage actif. */
+	function describe(value: unknown): string {
+		return value == null
+			? '—'
+			: typeof value === 'boolean'
+				? value
+					? '✓'
+					: '✕'
+				: Array.isArray(value)
+					? value.map(describe).join(' · ')
+					: typeof value === 'object'
+						? Object.entries(value)
+								.map(([k, v]) => {
+									const label = Object.hasOwn($LL.style.screens, k)
+										? $LL.style.screens[k as keyof typeof $LL.style.screens]
+										: undefined;
+									return (
+										(k === 'controls'
+											? ''
+											: (label && label.length === 0 ? (label as () => string)() : k) + ' ') +
+										describe(v)
+									);
+								})
+								.join(' · ')
+						: String(value);
+	}
 	/** @param {Entry} entry Proposition du message. @param {'compare'|'apply'} action Intention explicite.
 	 * @returns {Promise<void>} Validation à chaque clic, aperçu sur copie isolée. */
 	async function act(entry: Entry, action: 'compare' | 'apply') {
@@ -296,10 +361,21 @@
 		loading = entry.id;
 		tip = '';
 		try {
-			const plan = prepare(owner, proposal);
+			const plan = prepare(owner, proposal, owner.projectEditorState.export);
+			if (entry.diffs && JSON.stringify(entry.diffs) !== JSON.stringify(plan.diffs)) {
+				entry.diffs = plan.diffs;
+				preview = undefined;
+				tip = copy.proposalUnavailable();
+				return;
+			}
+			entry.diffs = plan.diffs;
 			if (action === 'apply') {
-				if (plan.diffs.length) plan.apply();
+				if (plan.diffs.length) await plan.apply();
 				entry.state = 'applied';
+				if (proposal.changes.some((c) => c.target === 'export') && owner === project) {
+					owner.projectEditorState.currentTab = ProjectEditorTabs.Export;
+					if (mobile) close();
+				}
 				preview = undefined;
 			} else {
 				if (preview?.id === entry.id) {
@@ -308,14 +384,33 @@
 				}
 				const valid = projectTask(owner);
 				const scene = owner.clone();
-				if (plan.diffs.length) prepare(scene, proposal).apply();
-				const image = await coverImage(
-					scene,
-					presetCoverTimes(scene)[0] ?? owner.projectEditorState.timeline.cursorPosition,
-					AbortSignal.timeout(20000)
+				getProjectSession(scene);
+				if (plan.diffs.length)
+					await prepare(scene, proposal, scene.projectEditorState.export).apply();
+				const track = scene.content.timeline.getSubtitleTrack();
+				const moment =
+					presetCoverTimes(scene)[0] ?? owner.projectEditorState.timeline.cursorPosition;
+				const local = plan.diffs.find((d) => d.clip != null)?.clip;
+				const clip = track.clips.find((c) =>
+					local != null ? c.id === local : c.startTime <= moment && c.endTime > moment
 				);
-				if (valid() && project === owner && open)
-					preview = { id: entry.id, url: URL.createObjectURL(image) };
+				const animation = proposal.changes.find(
+					(c) => c.key === 'fade' || c.key.startsWith('animation-')
+				);
+				const times = [clip ? (clip.startTime + clip.endTime) / 2 : moment];
+				if (clip && animation) {
+					const span = Math.min(clip.endTime - clip.startTime, 1500);
+					const start = animation.key === 'animation-1' ? clip.endTime - span : clip.startTime;
+					times.splice(0, 1, ...Array.from({ length: 6 }, (_, i) => start + (span * i) / 6));
+				}
+				const signal = AbortSignal.timeout(20000);
+				const images = [];
+				for (const time of times) {
+					if (!valid() || project !== owner || !open || !current?.messages.includes(entry)) return;
+					images.push(await coverImage(scene, time, signal));
+				}
+				if (valid() && project === owner && open && current?.messages.includes(entry))
+					preview = { id: entry.id, urls: images.map((image) => URL.createObjectURL(image)) };
 			}
 		} catch {
 			tip = copy.proposalUnavailable();
@@ -437,33 +532,70 @@
 								>{/each}
 						</p>
 						{#if reply.proposal}
+							{@const changes = entry.diffs?.length ? entry.diffs : reply.proposal.changes}
 							<div class="proposal">
-								<p>{reply.proposal.summary}</p>
-								{#each reply.proposal.changes as c (c.key)}
+								{#if !reply.message
+									.trim()
+									.toLowerCase()
+									.includes(reply.proposal.summary.trim().toLowerCase())}<p>
+										{reply.proposal.summary}
+									</p>{/if}
+								<small
+									>{project?.detail.name}
+									{#if reply.proposal.selection}
+										· {reply.proposal.selection.length} {$LL.editor.subtitles()}{/if}</small
+								>
+
+								{#each changes.slice(0, expanded === entry.id ? changes.length : 40) as c}
+									{@const screen = c.key.startsWith('screen:')
+										? (project?.content.screenEffects[c.key]?.kind ??
+											(c.key.slice(7) as ScreenKind))
+										: undefined}
 									<div class="change">
 										<bdi
-											>{c.target === 'project'
-												? project?.detail.name
-												: c.target === 'arabic'
-													? project?.kind === 'speech'
-														? $LL.editor.normalText()
-														: $LL.editor.arabic()
-													: (project?.content.projectTranslation.addedTranslationEditions.find(
-															(e) => e.name === c.target
-														)?.author ?? c.target)}</bdi
+											>{screen && screenKinds.includes(screen)
+												? $LL.style.screens[screen]()
+												: c.target === 'export'
+													? $LL.editor.export()
+													: c.target === 'global'
+														? $touchTimeline.global()
+														: c.target === 'project'
+															? project?.detail.name
+															: c.target === 'arabic'
+																? project?.kind === 'speech'
+																	? $LL.editor.normalText()
+																	: $LL.editor.arabic()
+																: (project?.content.projectTranslation.addedTranslationEditions.find(
+																		(e) => e.name === c.target
+																	)?.author ?? c.target)}</bdi
 										>&ensp;{c.key === 'fade'
-											? getStyleName('animation', $LL)
+											? $LL.style.screens.fadeIn()
 											: c.key === 'name'
 												? ''
-												: getStyleName(c.key, $LL)} →
-										<bdi
-											>{typeof c.value === 'boolean' ? (c.value ? '✓' : '✕') : String(c.value)}</bdi
-										>
+												: c.key === 'hidden'
+													? $touchTimeline.hide()
+													: screen
+														? ''
+														: getStyleName(c.key, $LL) || c.key}
+										{#if 'clip' in c && c.clip != null}
+											· #{project?.content.timeline
+												.getSubtitleTrack()
+												.clips.findIndex((clip) => clip.id === c.clip)! + 1}{/if}
+										{#if 'before' in c}<bdi>{describe(c.before)}</bdi>{/if} →
+										<bdi>{'after' in c ? describe(c.after) : describe(c.value)}</bdi>
 									</div>
 								{/each}
+								{#if changes.length > 40}
+									<button
+										class="link"
+										aria-expanded={expanded === entry.id}
+										onclick={() => (expanded = expanded === entry.id ? '' : entry.id)}
+										>{expanded === entry.id ? '−' : '+'}{changes.length - 40}</button
+									>
+								{/if}
 								{#if preview?.id === entry.id}<img
 										class="w-full rounded-lg"
-										src={preview.url}
+										src={preview.urls[frame] ?? preview.urls[0]}
 										alt={copy.compare()}
 									/>{/if}
 								{#if entry.state === 'available'}
@@ -486,7 +618,7 @@
 											><span class="material-icons" aria-hidden="true">close</span
 											>{copy.decline()}</button
 										>
-										{#if reply.proposal.changes[0].target !== 'project'}
+										{#if reply.proposal.changes.some((c) => c.target !== 'project')}
 											<button
 												class="preview"
 												disabled={!!loading}
@@ -867,14 +999,7 @@
 		min-height: 42px;
 	}
 	@container (max-width:335px) {
-		.head strong {
-			display: none;
-		}
-		.head {
-			justify-content: space-between;
-		}
-		.welcome span,
-		.welcome h2 {
+		.welcome span {
 			display: none;
 		}
 	}

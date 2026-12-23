@@ -3,6 +3,7 @@ import { desktopShortcuts, isWindows } from '$lib/platform/capabilities';
 import { preferences } from '$lib/i18n/preferences';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
+import { navigation } from '$lib/components/projectEditor/tabs/translationsEditor/navigation.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { translationLock } from '$lib/editor/translations/translationEdits';
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -43,6 +44,12 @@ type Route =
 	| 'settings'
 	| 'exports'
 	| `translate:${string}`
+	| 'tool:shift'
+	| 'tool:repeat'
+	| 'tool:crop'
+	| 'tool:media-speed'
+	| 'tool:audio-effects'
+	| 'tool:audio-cut'
 	| 'tool:split'
 	| 'tool:review'
 	| 'tool:word-mapping'
@@ -55,8 +62,8 @@ type Route =
 	| `style:${string}:${string}`
 	| `clip:${number}`;
 
-/** @param {Project|null} project Projet affiché. @returns {Map<string,()=>void>} Seules commandes de navigation exposées. */
-export function destinations(project: Project | null) {
+/** @param {Project|null} project Projet affiché. @param {string} [requested] Lien dynamique à résoudre au clic. @returns {Map<string,()=>void>} Seules commandes de navigation exposées. */
+export function destinations(project: Project | null, requested?: string) {
 	const routes = new Map<Route, () => void>();
 	routes.set('settings', () => document.getElementById('qc-settings')?.click());
 	for (const section of Object.keys(settingsMenu()) as Section[]) {
@@ -78,6 +85,16 @@ export function destinations(project: Project | null) {
 			routes.set(`translate:${edition.name}`, () => {
 				void ModalManager.askTranslationModal(edition);
 			});
+		routes.set('tool:media-speed', () => void ModalManager.mediaSpeedModal());
+		routes.set('tool:audio-effects', () => void ModalManager.audioEffectsModal());
+		routes.set('tool:audio-cut', () => void ModalManager.audioCutterModal());
+		if (!timeline.getSubtitleTrack().locked && !timeline.hasLockedTranslation()) {
+			routes.set('tool:shift', () => void ModalManager.shiftSubtitlesModal());
+			if (project.kind === 'recitation') {
+				routes.set('tool:repeat', () => void ModalManager.hifzRepetitionModal());
+				routes.set('tool:crop', () => void ModalManager.verseRangeCropModal());
+			}
+		}
 		if (project.kind === 'speech') {
 			routes.set('tool:meaning-export', () => {
 				void ModalManager.meaningExportModal();
@@ -156,15 +173,29 @@ export function destinations(project: Project | null) {
 				});
 			}
 		}
-		for (const clip of project.content.timeline.getSubtitleTrack().clips) {
-			if (clip.type !== 'Subtitle') continue;
-			routes.set(`clip:${clip.id}`, () => {
-				editor.currentTab = ProjectEditorTabs.SubtitlesEditor;
-				if ('translations' in clip) {
+		const dynamic = /^clip:(\d+)(?::(.+))?$/.exec(requested ?? '');
+		if (dynamic) {
+			const edition = dynamic[2];
+			const clip = timeline.getSubtitleTrack().clips.find((c) => c.id === Number(dynamic[1]));
+			if (
+				clip &&
+				'translations' in clip &&
+				(!edition || projectTranslation.addedTranslationEditions.some((e) => e.name === edition))
+			) {
+				routes.set(requested as Route, () => {
+					editor.currentTab = edition
+						? ProjectEditorTabs.Translations
+						: ProjectEditorTabs.SubtitlesEditor;
 					editor.stylesEditor.selectedSubtitles = [clip as Parameters<typeof goToSubtitleClip>[1]];
 					goToSubtitleClip(project, clip as Parameters<typeof goToSubtitleClip>[1]);
-				}
-			});
+					if (edition) {
+						const nav = navigation(project);
+						nav.filter();
+						nav.edition = edition;
+						nav.jump(clip.id);
+					}
+				});
+			}
 		}
 	}
 	return routes as Map<string, () => void>;

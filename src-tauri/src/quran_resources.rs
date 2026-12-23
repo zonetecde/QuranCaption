@@ -421,11 +421,191 @@ fn strip_verse_number(id: &str, aya: usize, text: &mut String) {
             | ("enc-lingala_zakaria", 67)
             | ("enc-maguindanao_rwwad", 1)
             | ("enc-spanish_montada_eu" | "enc-spanish_montada_latin", 236)
-            | ("enc-wolof", 30)
+            | ("enc-wolof" | "qc-wolof", 30)
     );
     if &m[3] == "." || isolated {
         text.drain(..offset);
     }
+}
+
+/// Supprime les marqueurs de présentation sans toucher aux apostrophes de translittération.
+fn clean_markup(text: &mut String) {
+    static MARKS: OnceLock<regex::Regex> = OnceLock::new();
+    if text.contains(['*', '_', '~', '#', '`']) {
+        let marks = MARKS.get_or_init(|| {
+            regex::Regex::new(r"(?m)^\s*#{1,6}[ \t]+|\*{2,}|_{2,}|~{2,}|`{3,}").unwrap()
+        });
+        if let std::borrow::Cow::Owned(clean) = marks.replace_all(text, "") {
+            *text = clean;
+        }
+    }
+}
+
+/// Corrige les résidus d'OCR observés dans les CSV, avant le calcul des index.
+fn clean_verse(id: &str, row: &mut Verse) {
+    let text = &mut row.translation;
+    strip_verse_number(id, row.aya, text);
+    if id == "enc-uyghur_saleh" && (row.sura, row.aya) == (36, 56) && text.starts_with("1. ئۇلار")
+    {
+        text.drain(..3);
+    }
+    clean_markup(text);
+    clean_markup(&mut row.footnotes);
+    if !id.starts_with("enc-") {
+        return;
+    }
+    match id {
+        "enc-khmer_cambodia" if (row.sura, row.aya) == (2, 273) => {
+            if let Some(at) = text.find(" ២៧៤-បណ្ដាអ្នកដែលបរិច្ចាគ")
+            {
+                text.truncate(at);
+            }
+        }
+        "enc-bisayan_rwwad" => text.retain(|c| c != '\u{200b}'),
+        "enc-malayalam_kunhi" if !row.footnotes.is_empty() => {
+            // Le CSV malayalam emploie (n) dans le texte et n) en tête des notes.
+            static NOTE: OnceLock<regex::Regex> = OnceLock::new();
+            static CALL: OnceLock<regex::Regex> = OnceLock::new();
+            let note =
+                NOTE.get_or_init(|| regex::Regex::new(r"(?m)^ *\(?([0-9]+)\)?[. ]").unwrap());
+            let call = CALL.get_or_init(|| regex::Regex::new(r"\(([0-9]+)\)").unwrap());
+            row.footnotes = note.replace_all(&row.footnotes, "[$1] ").into_owned();
+            *text = call
+                .replace_all(text, |m: &regex::Captures| {
+                    let label = format!("[{}]", &m[1]);
+                    if row.footnotes.contains(&label) {
+                        label
+                    } else {
+                        m[0].to_owned()
+                    }
+                })
+                .into_owned();
+        }
+        "enc-japanese_saeedsato" => {
+            // Les étoiles renvoient à un glossaire externe, les notes [n] restent disponibles.
+            text.retain(|c| c != '*');
+            row.footnotes.retain(|c| c != '*');
+        }
+        "enc-spanish_garcia" => {
+            if matches!((row.sura, row.aya), (2, 223) | (10, 19) | (36, 19)) {
+                *text = text.replace("1[1]", "[1]");
+            }
+        }
+        "enc-oromo_ababor" if text.starts_with('|') => {
+            text.remove(0);
+        }
+        "enc-hausa_gummi" if text.ends_with('_') => {
+            text.pop();
+        }
+        "enc-tagalog_rwwad" => *text = text.replace("#magpahid", "magpahid"),
+        "enc-kinyarwanda_assoc" => *text = text.replace("Jiziyat1 ", "Jiziyat[1] "),
+        "enc-punjabi_arif" => *text = text.replace("ਸ?ਚੇ", "ਸੱਚੇ"),
+        "enc-fulani_rwwad" if matches!(row.sura, 3 | 4) && text.contains('6') => {
+            static OCR: OnceLock<regex::Regex> = OnceLock::new();
+            let re = OCR.get_or_init(|| regex::Regex::new(r"6(6?)(\p{L})").unwrap());
+            *text = re
+                .replace_all(text, |m: &regex::Captures| {
+                    format!("{}{}", if m[1].is_empty() { "ɓ" } else { "ɓɓ" }, &m[2])
+                })
+                .into_owned();
+        }
+        "enc-uyghur_saleh" | "enc-somali_yacob" | "enc-kurdish_bamoki" if text.contains('_') => {
+            *text = text.replace('\u{ad}', "").replace('_', "–");
+        }
+        "enc-kyrgyz_hakimov" | "enc-tamil_baqavi" => text.retain(|c| c != '*'),
+        "enc-lingala_zakaria" => {
+            if (row.sura, row.aya) == (80, 30) && text.starts_with("ЗО. ") {
+                text.drain(.."ЗО. ".len());
+            }
+            if text.contains('0') {
+                *text = text.replace(" 0 ", " o ");
+            }
+            if text.contains(|c| ('\u{0400}'..='\u{04ff}').contains(&c)) {
+                // Dans cette édition latine les glyphes italiques ont été lus en cyrillique.
+                *text = text
+                    .replace("В окота", "Bokoma")
+                    .replace("шоке", "moke")
+                    .replace("тоуі", "moyi")
+                    .replace("тріо", "mpio")
+                    .replace("ekokakiтропа", "ekokaki mpona")
+                    .replace("binoтропа", "bino mpona")
+                    .replace("bozongaтропа", "bozonga mpona")
+                    .chars()
+                    .map(|c| match c {
+                        'М' => 'M',
+                        'Т' => 'T',
+                        'В' => 'B',
+                        'А' => 'A',
+                        'О' => 'O',
+                        'о' => 'o',
+                        'р' => 'p',
+                        'к' => 'k',
+                        'т' => 'm',
+                        'е' => 'e',
+                        'а' => 'a',
+                        'п' => 'n',
+                        'у' => 'y',
+                        'і' | 'ї' => 'i',
+                        _ => c,
+                    })
+                    .collect();
+            }
+        }
+        _ => {}
+    }
+    if text.contains('?')
+        && matches!(
+            id,
+            "enc-spanish_montada_eu"
+                | "enc-turkish_rwwad"
+                | "enc-turkish_shahin"
+                | "enc-turkish_shaban"
+                | "enc-fulani_rwwad"
+                | "enc-punjabi_arif"
+                | "enc-amharic_sadiq"
+                | "enc-oromo_rwwad"
+                | "enc-kinyarwanda_assoc"
+                | "enc-somali_yacob"
+        )
+    {
+        static JOINED: OnceLock<regex::Regex> = OnceLock::new();
+        let re = JOINED.get_or_init(|| regex::Regex::new(r"\?(\p{L})").unwrap());
+        if let std::borrow::Cow::Owned(clean) = re.replace_all(text, "? $1") {
+            *text = clean;
+        }
+    }
+    let trimmed =
+        text.trim_matches(|c: char| c.is_whitespace() || c == '\u{200b}' || c == '\u{feff}');
+    if trimmed.len() != text.len() {
+        *text = trimmed.to_owned();
+    }
+}
+
+/// L'en-tête de page du CSV occupe 26:87. L'édition imprimée reprend à 26:100 en page suivante.
+fn restore_lingala(rows: &mut [Verse]) -> Result<()> {
+    let Some(i) = rows.iter().position(|v| {
+        v.sura == 26
+            && v.aya == 87
+            && v.translation
+                .starts_with("Suratu Ach-Chu’arâ Eteni 19 Л 535")
+    }) else {
+        return Ok(());
+    };
+    let block = rows.get_mut(i..i + 14).ok_or("verses")?;
+    if !block
+        .iter()
+        .enumerate()
+        .all(|(n, v)| v.sura == 26 && v.aya == 87 + n && v.footnotes.is_empty())
+        || !block[1].translation.starts_with("Mpe koyokisa ngai")
+        || !block[13].translation.starts_with("Kasi ezali sé batomboki")
+    {
+        return Err("verses".into());
+    }
+    for n in 0..13 {
+        block[n].translation = std::mem::take(&mut block[n + 1].translation);
+    }
+    block[13].translation = "Mpe (lelo), tozali na molobeli te,".into();
+    Ok(())
 }
 
 /// Conserve le CSV original sur disque et restitue texte et notes séparément.
@@ -478,8 +658,14 @@ fn verses(item: &Item, bytes: &[u8]) -> Result<Vec<Verse>> {
     {
         return Err("verses".into());
     }
+    if item.id == "enc-lingala_zakaria" {
+        restore_lingala(&mut rows)?;
+    }
     for row in &mut rows {
-        strip_verse_number(&item.id, row.aya, &mut row.translation);
+        clean_verse(&item.id, row);
+        if row.translation.trim().is_empty() {
+            return Err("verses".into());
+        }
     }
     Ok(rows)
 }
@@ -1042,6 +1228,48 @@ mod tests {
         }
     }
 
+    /// Conserve les mots, les chiffres significatifs et les renvois de notes.
+    #[test]
+    fn translation_markup() {
+        for (id, raw, expected) in [
+            ("qc-test", "  Texte [2]  ", "  Texte [2]  "),
+            (
+                "enc-other",
+                "**Texte** __fort__ ~~mot~~ [2]",
+                "Texte fort mot [2]",
+            ),
+            (
+                "enc-other",
+                "Chapitre 5, 300 ans et 9 jours",
+                "Chapitre 5, 300 ans et 9 jours",
+            ),
+            ("enc-other", "Al-Qur`ān![1]", "Al-Qur`ān![1]"),
+            (
+                "enc-japanese_saeedsato",
+                "使徒** アッラー*[1]",
+                "使徒 アッラー[1]",
+            ),
+            (
+                "enc-lingala_zakaria",
+                "Мре тропа 0 kati",
+                "Mpe mpona o kati",
+            ),
+            ("enc-fulani_rwwad", "ema66e 6e 16", "emaɓɓe ɓe 16"),
+            ("enc-spanish_montada_eu", "¿Qué?Esto", "¿Qué? Esto"),
+            ("enc-punjabi_arif", "ਸ?ਚੇ", "ਸੱਚੇ"),
+            ("enc-oromo_ababor", "| Yeroo", "Yeroo"),
+        ] {
+            let mut row = Verse {
+                sura: 3,
+                aya: 19,
+                translation: raw.into(),
+                footnotes: String::new(),
+            };
+            clean_verse(id, &mut row);
+            assert_eq!(row.translation, expected, "{id}");
+        }
+    }
+
     /// Vérifie une vraie édition en local lorsque le fichier d'audit est fourni.
     #[test]
     fn original_csv() {
@@ -1059,6 +1287,29 @@ mod tests {
             let raw = fs::read(path).unwrap();
             assert_eq!(raw.len(), row.size);
             let parsed = verses(&row, &raw).unwrap();
+            for v in &parsed {
+                assert!(
+                    !v.translation.contains("**")
+                        && !v.translation.contains('�')
+                        && !v
+                            .translation
+                            .trim_start()
+                            .starts_with(|c: char| c.is_ascii_digit() || ('૦'..='૯').contains(&c)),
+                    "{} {}:{}",
+                    row.id,
+                    v.sura,
+                    v.aya
+                );
+                if row.id == "enc-lingala_zakaria" && v.sura == 26 {
+                    match v.aya {
+                        87 => assert!(v.translation.starts_with("Mpe koyokisa")),
+                        99 => assert!(v.translation.starts_with("Kasi ezali")),
+                        100 => assert!(v.translation.contains("molobeli")),
+                        101 => assert!(v.translation.starts_with("Ata moninga")),
+                        _ => {}
+                    }
+                }
+            }
             let mut reader = csv::ReaderBuilder::new()
                 .has_headers(false)
                 .from_reader(raw.as_slice());

@@ -508,23 +508,26 @@
 					{#each selected as e}<button onclick={() => toggle(e)}>{e.author}<Icon name="X" /></button
 						>{/each}<button onclick={() => (queue = false)}>{$LL.common.close()}</button>
 				</div>{/if}
-			{#if !speech && !detail && (!selected.length || selected.some((e) => !e.personal))}
-				<div class="community-splits">
-					<label class="note-option">
-						<input type="checkbox" bind:checked={community} disabled={busy} />
-						{$desk.useCommunity()}</label
-					>
-					<div class="info">
-						<button
-							type="button"
-							aria-label={$l.more()}
-							aria-describedby="split-help"
-							onclick={(event) => event.currentTarget.focus()}>ⓘ</button
+			{#snippet communityOption()}
+				{#if !speech && !detail && (!selected.length || selected.some((e) => !e.personal))}
+					<div class="community-splits">
+						<label class="note-option">
+							<input type="checkbox" bind:checked={community} disabled={busy} />
+							{$desk.useCommunity()}</label
 						>
-						<span id="split-help" role="tooltip">{$desk.shareSplits()}</span>
+						<div class="info">
+							<button
+								type="button"
+								aria-label={$l.more()}
+								aria-describedby="split-help"
+								onclick={(event) => event.currentTarget.focus()}>ⓘ</button
+							>
+							<span id="split-help" role="tooltip">{$desk.shareSplits()}</span>
+						</div>
 					</div>
-				</div>
-			{/if}
+				{/if}
+			{/snippet}
+			{#if mobile}{@render communityOption()}{/if}
 			<footer>
 				{#if detail && current}<button
 						class="primary"
@@ -543,7 +546,10 @@
 									>{/each}{/if}
 						{:else}<Icon name="ListChecks" />{$l.choose()}{/if}
 					</div>
-					{#if !mobile}<button onclick={close}>{$LL.common.cancel()}</button>{/if}
+					{#if !mobile}
+						{@render communityOption()}
+						<button onclick={close}>{$LL.common.cancel()}</button>
+					{/if}
 					<button class="primary" disabled={!selected.length || busy} onclick={() => add(selected)}
 						><Icon name={needs ? 'Download' : 'Plus'} />{busy
 							? $LL.common.loading()

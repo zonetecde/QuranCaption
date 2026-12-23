@@ -32,6 +32,22 @@
 	& .request {
 		flex: 1;
 	}
+	& footer:has(.community-splits) {
+		& .summary {
+			flex: 0 1 auto;
+		}
+		& .community-splits {
+			align-self: center;
+			flex: none;
+			margin-inline-end: auto;
+			border-top: none;
+			border-inline-start: 1px solid var(--line);
+			padding-block: 0;
+			& .info [role='tooltip'] {
+				inset-inline: 0 auto;
+			}
+		}
+	}
 	& .community-splits {
 		display: flex;
 		align-items: center;

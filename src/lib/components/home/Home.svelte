@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Exporter from '$lib/services/export/Exporter';
+	import toast from 'svelte-5-french-toast';
 	import { display } from '$lib/runes/display.svelte';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
@@ -330,6 +332,58 @@
 	);
 	const start = $derived((currentPage - 1) * pageSize);
 	let content = $state<HTMLElement>();
+	let selectedIds = $state<number[]>([]);
+	let selectionMenu = $state<ReturnType<typeof ContextMenu>>();
+	const pageCards = $derived(cards.slice(start, start + pageSize));
+	const selection = $derived(
+		(featured ? [featured, ...pageCards] : pageCards).filter((p) => selectedIds.includes(p.id))
+	);
+	const allStarred = $derived(selection.every((p) => p.starred));
+
+	$effect(() => {
+		void pageCards;
+		void batchView;
+		selectedIds = [];
+	});
+
+	/**
+	 * Applique une action aux projets visibles sélectionnés à l'ouverture du menu.
+	 * @param {'star' | 'export' | 'delete'} action Action demandée.
+	 * @returns {Promise<void>} Fin du traitement de la sélection.
+	 */
+	async function applySelection(action: 'star' | 'export' | 'delete'): Promise<void> {
+		const targets = selection;
+		if (targets.length < 2) return;
+		const removeStars = allStarred;
+		if (
+			action === 'delete' &&
+			!(await ModalManager.confirmModal(
+				$LL.batch.deleteSelectedProjectsConfirm({ count: targets.length }) +
+					'\n' +
+					targets.map((p) => p.name).join('\n')
+			))
+		)
+			return;
+		selectedIds = [];
+		try {
+			if (action === 'delete') {
+				await ProjectService.deleteMany(targets.map((p) => p.id));
+				return;
+			}
+			for (const project of targets) {
+				if (action === 'export') {
+					await Exporter.exportProjectData(
+						await ProjectService.load(project.id),
+						`qurancaption_project_${project.name}_${project.id}`
+					);
+				} else if (project.starred === removeStars) {
+					await changeProjectDetail(project.id, 'toggleStar');
+				}
+			}
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : String(error));
+		}
+	}
 
 	$effect(() => {
 		if (loading) return;
@@ -453,8 +507,17 @@
 </script>
 
 <svelte:window
+	onpointerdown={(e) => {
+		if (
+			selectedIds.length &&
+			e.target instanceof Element &&
+			!e.target.closest('[data-project-card], .context-menu')
+		)
+			selectedIds = [];
+	}}
 	onkeydown={(e) => {
 		if (e.key === 'Escape') {
+			selectedIds = [];
 			sortMenuVisible = false;
 			filterMenuVisible = false;
 			clearDragState();
@@ -544,6 +607,15 @@
 			newBatch={newBatchButtonClick}
 		/>
 	{/snippet}
+	<ContextMenu bind:this={selectionMenu}>
+		<Item onclick={() => applySelection('star')}
+			>{allStarred ? $LL.home.library.unstar() : $LL.home.library.star()} ({selection.length})</Item
+		>
+		<Item onclick={() => applySelection('export')}>{$LL.common.export()} ({selection.length})</Item>
+		<Item onclick={() => applySelection('delete')}
+			><span class="danger-color">{$LL.common.delete()} ({selection.length})</span></Item
+		>
+	</ContextMenu>
 	<div class="library flex h-full" style:--explorer-width={explorerWidth + 'px'}>
 		{#if !compact}
 			{#if isExplorerVisible}
@@ -613,6 +685,8 @@
 					featured
 					draggable={!compact && isExplorerVisible}
 					isActiveDrag={draggingProjectId === featured.id}
+					bind:selectedIds
+					{selectionMenu}
 					onProjectDragStart={startProjectDrag}
 				/>
 			{/if}
@@ -724,11 +798,13 @@
 							<BatchDetailCard {batchDetail} />
 						{/each}
 					{:else}
-						{#each cards.slice(start, start + pageSize) as projectDetail (projectDetail.id)}
+						{#each pageCards as projectDetail (projectDetail.id)}
 							<ProjectDetailCard
 								{projectDetail}
 								draggable={!compact && isExplorerVisible}
 								isActiveDrag={draggingProjectId === projectDetail.id}
+								bind:selectedIds
+								{selectionMenu}
 								onProjectDragStart={startProjectDrag}
 							/>
 						{/each}

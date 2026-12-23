@@ -426,6 +426,7 @@ export class AnalyticsService {
 	private static section = '';
 	private static since = 0;
 	private static errors = 0;
+	private static reportedErrors = new WeakSet<Error>();
 	private static recent = new Set<string>();
 
 	/** @param {string} [next] Active editor tab. @returns {void} Close the previous visible interval before switching. */
@@ -1061,6 +1062,7 @@ export class AnalyticsService {
 	): void {
 		const translationTargets = includedTargets.filter((target) => target !== 'arabic');
 		this.track('subtitles_exported', {
+			outcome: 'completed',
 			format,
 			included_target_count: includedTargets.length,
 			translation_target_count: translationTargets.length,
@@ -1088,6 +1090,7 @@ export class AnalyticsService {
 		exportEndMs?: number
 	): void {
 		this.track('ytb_chapters_exported', {
+			outcome: 'completed',
 			choice,
 			chapters_count: chaptersCount,
 			export_start_ms: exportStartMs,
@@ -1101,6 +1104,8 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackError(error: Error): void {
+		if (this.reportedErrors.has(error)) return;
+		if (error instanceof Error) this.reportedErrors.add(error);
 		this.errors = Math.min(100000, this.errors + 1);
 	}
 }

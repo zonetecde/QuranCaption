@@ -88,6 +88,7 @@ export function outbox(token: string, host: string, dimensions: UnknownRecord) {
 					...allowed(event, p),
 					distinct_id,
 					app_name: 'Quran Caption',
+					app_generation: 4,
 					app_environment: 'production',
 					analytics_schema_version: schema,
 					app_version:

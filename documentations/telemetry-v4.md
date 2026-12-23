@@ -6,7 +6,10 @@ Le [catalogue exécutable](../src/lib/services/app/analyticsCatalogue.ts) défin
 les champs autorisés, valeurs, formats et bornes du schéma 4. Les compteurs sont des quantités, les
 dimensions vidéo des pixels, les durées des millisecondes sauf video_duration_seconds, les FPS des
 images par seconde. Une valeur absente reste inconnue. Les champs rejetés ne passent pas dans la
-file réseau. Le schéma est indépendant de la version applicative.
+file réseau. La génération du produit (app_generation = 4) est indépendante de la version
+applicative (app_version) et du schéma (analytics_schema_version). Le booléen preset indique un
+preset local actif au départ de la vidéo, sans identifiant. Une même instance d’erreur relayée par
+plusieurs gestionnaires compte une seule fois dans le bilan.
 
 | Avant (schéma 3 et appels historiques)                                                  | Émission du schéma 4                                                                                                                                                                                                           | Lecture                                                                                         |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |

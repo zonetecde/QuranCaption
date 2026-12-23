@@ -224,6 +224,7 @@ export default class ExportService {
 			exportation.intervals = intervals;
 		}
 		exportation.startAnalytics({
+			preset: project.projectEditorState.stylesEditor?.activeLocalPresetId != null,
 			project_type: project.kind,
 			is_batch_project: project.detail.batchId !== null,
 			resolution: videoDimensions.width + 'x' + videoDimensions.height,

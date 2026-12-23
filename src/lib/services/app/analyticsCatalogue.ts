@@ -10,7 +10,7 @@ const video =
 	project +
 	' ' +
 	result +
-	' is_batch_export video_duration_seconds video_width video_height fps queued queue_ms pause_ms render_ms codec encoder resolution ratio translated languages animated animation_types effects effect_types green transparent promotion export_only_recitation selection skipped_ranges skipped_range_count failure_stage cancel_source';
+	' is_batch_export video_duration_seconds video_width video_height fps queued queue_ms pause_ms render_ms codec encoder resolution ratio translated languages preset animated animation_types effects effect_types green transparent promotion export_only_recitation selection skipped_ranges skipped_range_count failure_stage cancel_source';
 export const sections = [
 	'video',
 	'subtitles',
@@ -83,7 +83,7 @@ const choices: Record<string, string> = {
 	format: 'srt vtt txt json ass'
 };
 const flags =
-	'is_batch_export is_batch_project queued translated animated effects green transparent promotion export_only_recitation skipped_ranges'.split(
+	'is_batch_export is_batch_project queued translated preset animated effects green transparent promotion export_only_recitation skipped_ranges'.split(
 		' '
 	);
 const ranges: Record<string, RegExp> = {

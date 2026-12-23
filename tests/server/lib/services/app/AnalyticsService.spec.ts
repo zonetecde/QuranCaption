@@ -295,6 +295,7 @@ describe('typed analytics workflow construction', () => {
 		);
 
 		expect(track).toHaveBeenCalledWith('subtitles_exported', {
+			outcome: 'completed',
 			format: 'srt',
 			included_target_count: 3,
 			translation_target_count: 2,
@@ -303,6 +304,16 @@ describe('typed analytics workflow construction', () => {
 			translation_verse_numbers_count: 1,
 			subtitles_count: 12
 		});
+	});
+
+	it('counts one error instance only once across handlers', () => {
+		const state = AnalyticsService as unknown as { errors: number };
+		const before = state.errors;
+		const error = new Error('private');
+		AnalyticsService.trackError(error);
+		AnalyticsService.trackError(error);
+		expect(state.errors).toBe(before + 1);
+		state.errors = before;
 	});
 
 	it('sends nothing in tests even when configured', async () => {
@@ -380,6 +391,7 @@ describe('typed analytics workflow construction', () => {
 				app_platform: 'mobile'
 			});
 			push('video_exported', {
+				preset: true,
 				project_type: 'speech',
 				prompt: 'SENSITIVE',
 				codec: 'SENSITIVE',
@@ -399,6 +411,8 @@ describe('typed analytics workflow construction', () => {
 			expect(JSON.parse(body).batch[0].properties).toMatchObject({
 				platform: 'android',
 				project_type: 'speech',
+				app_generation: 4,
+				preset: true,
 				analytics_schema_version: 4
 			});
 			push('app_opened', {});

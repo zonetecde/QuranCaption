@@ -163,7 +163,7 @@
 		}}
 	></button>
 	<section class="thumb" dir="ltr">
-		<ProjectThumbnail detail={projectDetail} />
+		<ProjectThumbnail detail={projectDetail} {featured} />
 		{#if !featured}
 			<div class="timing">
 				{#if !isListView}
@@ -185,9 +185,25 @@
 				<Icon name="RotateCcw" size={15} />{$LL.home.library.continueEditing()}
 			</div>
 			<h2 dir="auto" class="truncate">{projectDetail.name}</h2>
-			<p class="flex items-center gap-2">
-				<span class="truncate">{person}</span>
-				<bdi dir="ltr">({projectDetail.duration.getFormattedTime(false)})</bdi>
+			<p class="flex items-center gap-4">
+				{#if person && person !== $LL.home.library.unassigned()}
+					<span class="flex min-w-0 items-center gap-1.5">
+						<Icon name="Mic" size={14} /><bdi class="truncate">{person}</bdi>
+					</span>
+				{/if}
+				<span class="flex items-center gap-1.5" title={$LL.home.durationLabel()}>
+					<Icon name="Clock" size={14} /><bdi dir="ltr"
+						>{projectDetail.duration.getFormattedTime(false)}</bdi
+					>
+				</span>
+				<span
+					class="flex items-center gap-1.5"
+					title={projectDetail.kind === 'speech'
+						? $LL.editor.transcriptionProgress()
+						: $LL.home.captioning()}
+				>
+					<Icon name="Subtitles" size={15} /><bdi>{projectDetail.percentageCaptioned}%</bdi>
+				</span>
 			</p>
 			<span class="resume inline-flex items-center gap-2"
 				><Icon name="Play" size={15} />{$LL.home.library.resume()}</span
@@ -522,22 +538,22 @@
 	.featured .thumb {
 		position: absolute;
 		inset-inline-end: 0;
-		width: 62%;
-		mask-image: linear-gradient(to right, transparent, #000 22%);
+		width: 53%;
+		mask-image: linear-gradient(to right, transparent, #000 38%);
 		height: 100%;
 		border-radius: 0;
 	}
 	.featured:dir(rtl) .thumb {
 		left: 0;
 		right: auto;
-		mask-image: linear-gradient(to left, transparent, #000 22%);
+		mask-image: linear-gradient(to left, transparent, #000 38%);
 	}
 	.veil {
 		position: absolute;
 		inset: 0;
 		background:
-			linear-gradient(90deg, #121f31 18%, #121f31f2 32%, #121f3180 55%, #07131d11 84%),
-			linear-gradient(transparent 62%, #07101d66);
+			linear-gradient(90deg, #0b1525 0%, #102139e6 29%, #10213900 68%),
+			linear-gradient(transparent 55%, #07101d66);
 	}
 	.veil:dir(rtl) {
 		transform: scaleX(-1);
@@ -545,7 +561,12 @@
 	.copy {
 		position: relative;
 		padding-inline: 3.5%;
-		max-width: 65%;
+		width: 55%;
+	}
+	.copy p {
+		color: #c3d4e7;
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
 	}
 	.kicker {
 		text-transform: uppercase;
@@ -558,15 +579,31 @@
 		font-size: clamp(25px, 2.45vw, 44px);
 		font-weight: 700;
 		letter-spacing: -1.3px;
-		margin: 6px 0 2px;
+		margin: 10px 0;
+		line-height: 1.1;
+		text-align: left;
+	}
+	.featured:dir(rtl) h2 {
+		text-align: right;
 	}
 	.resume {
 		font-weight: 600;
 		background: #f1f6ff;
 		color: #101927;
 		border-radius: 7px;
-		padding: 9px 16px;
+		padding: 10px 19px;
 		margin-top: 22px;
+	}
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.resume {
+			transition:
+				transform 160ms ease,
+				box-shadow 160ms ease;
+		}
+		.open:is(:hover, :focus-visible) ~ .copy .resume {
+			transform: translateY(-2px);
+			box-shadow: 0 4px 20px #81bdff40;
+		}
 	}
 	.featured .star {
 		inset-inline-end: 44px;
@@ -598,8 +635,11 @@
 		.featured .thumb {
 			width: 51%;
 		}
+		.veil {
+			background: linear-gradient(90deg, #0b1525, #102139df 45%, transparent 85%);
+		}
 		.copy {
-			max-width: 62%;
+			width: 62%;
 			padding-inline: 16px;
 		}
 		.kicker {
@@ -611,6 +651,7 @@
 			letter-spacing: -0.6px;
 		}
 		.copy p {
+			gap: 8px;
 			font-size: 11px;
 		}
 		.resume {

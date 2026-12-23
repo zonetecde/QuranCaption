@@ -3,7 +3,7 @@
 	import { readThumbnail, thumbnailChanges } from '$lib/services/project/projectThumbnail';
 	import Icon from '../shared/Icon.svelte';
 
-	let { detail }: { detail: ProjectDetail } = $props();
+	let { detail, featured = false }: { detail: ProjectDetail; featured?: boolean } = $props();
 	let preview = $state.raw<Awaited<ReturnType<typeof readThumbnail>>>();
 	const surah = $derived(detail.getProminentSurah());
 
@@ -30,7 +30,16 @@
 
 <div class="preview" aria-hidden="true">
 	{#if preview?.jpeg}
-		<img src={preview.jpeg} alt="" draggable="false" class="size-full object-contain" />
+		{#if featured}
+			<img src={preview.jpeg} alt="" draggable="false" class="backdrop" />
+		{/if}
+		<img
+			src={preview.jpeg}
+			alt=""
+			draggable="false"
+			class="size-full object-contain"
+			class:featured
+		/>
 	{:else}
 		{#if surah && detail.kind === 'recitation'}
 			<span class="surahs-font">{String(surah).padStart(3, '0')}</span>
@@ -66,6 +75,23 @@
 			linear-gradient(125deg, #102337, #121a2d);
 		container-type: size;
 		box-shadow: inset 0 0 0 1px #ffffff12;
+	}
+	.backdrop {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		filter: blur(26px) saturate(1.25);
+		transform: scale(1.18);
+	}
+	img.featured {
+		position: relative;
+		width: auto;
+		height: clamp(100%, 56.25cqw, 130%);
+		max-width: none;
+		flex: none;
+		mask-image: linear-gradient(90deg, transparent, black 18%, black 82%, transparent);
 	}
 	.surahs-font {
 		font-size: min(19.2cqw, 38cqh);

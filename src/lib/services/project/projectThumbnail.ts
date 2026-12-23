@@ -92,7 +92,10 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 		media.videos = media.videos.filter((v) => !missing.has(v.path));
 		media.audios = media.audios.filter((a) => !missing.has(a.path));
 	}
-	const shots = media.videos.filter((v) => v.appearance.settings?.opacity !== 0);
+	const visible = media.videos.filter((v) => v.appearance.settings?.opacity !== 0);
+	// Un logo ou une image fixe peut couvrir toute la durée du montage.
+	const videos = visible.filter((v) => !v.image);
+	const shots = videos.length ? videos : visible;
 	const middle = (media.duration * 1000) / 2;
 	const incoming = new Map(media.transitions.map((t) => [t.incomingId, t.endMs]));
 	const outgoing = new Map(media.transitions.map((t) => [t.outgoingId, t.startMs]));

@@ -51,6 +51,32 @@ it('renders subtitles and the project overlay without a video track during migra
 	}
 });
 
+it('prefers a short video over a longer still and a central audio-only subtitle', async () => {
+	const content = await ProjectContent.getDefaultProjectContent('speech');
+	const project = new Project(
+		new ProjectDetail('Test', 'Name', undefined, undefined, null, null, 'speech'),
+		content
+	);
+	const video = content.addAssetHeadless('scene.mp4')!;
+	const image = content.addAssetHeadless('image.png')!;
+	const audio = content.addAssetHeadless('sound.mp3')!;
+	content.timeline.getTrack(TrackType.Audio).clips = [new AssetClip(0, 10000, audio.id)];
+	content.timeline.getTrack(TrackType.Video).clips = [
+		new AssetClip(0, 4000, image.id),
+		new AssetClip(8000, 9000, video.id)
+	];
+	content.timeline.getSubtitleTrack().clips = [
+		new SpeechClip(1000, 2000, 'Image'),
+		new SpeechClip(4500, 5500, 'Audio')
+	];
+	const render = vi.mocked(invoke).mockClear().mockResolvedValue(new ArrayBuffer(0));
+	await migrationThumbnail(project);
+	expect(render).toHaveBeenCalledWith(
+		'render_preset_preview',
+		expect.objectContaining({ timeMs: 8500 })
+	);
+});
+
 it('renders a relocated Minbar asset without changing the saved path', async () => {
 	const content = await ProjectContent.getDefaultProjectContent('speech');
 	const project = new Project(

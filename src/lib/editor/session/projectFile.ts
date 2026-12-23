@@ -159,6 +159,9 @@ function hydrateProject(value: ProjectFile): Project {
 		content: file.content,
 		projectEditorState: file.preferences
 	});
+	// Les projets antérieurs regroupaient les découpages communautaires sous « fetched ».
+	const { filters } = project.projectEditorState.translationsEditor;
+	if (project.kind === 'recitation') filters.community ??= !!filters.fetched;
 	const content = project.content;
 	content.videoStyle.styles = styles;
 	getProjectSession(project);

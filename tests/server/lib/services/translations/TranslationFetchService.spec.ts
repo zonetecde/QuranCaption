@@ -77,6 +77,22 @@ function createDetail(id: number, createdAt: string): ProjectDetail {
 describe('TranslationFetchService', () => {
 	beforeEach(() => projectMocks.load.mockReset());
 
+	it('counts community splits as complete and preserves them even with a reviewed source', async () => {
+		const clip = createClip('Community text', 'community');
+		const targetProject = createProject(1, [clip]);
+		projectMocks.load.mockResolvedValue(createProject(2, [createClip('Other text', 'reviewed')]));
+		const result = await fetchTranslationsFromOtherProjects({
+			targetProject,
+			edition,
+			sourceProjectDetails: [createDetail(2, '2026-01-02')]
+		});
+		expect(result.review).toMatchObject({ complete: 1, pending: 0, errors: 0 });
+		expect(clip.translations[edition.name]).toMatchObject({
+			text: 'Community text',
+			status: 'community'
+		});
+	});
+
 	it('never writes pending matches after cancellation', async () => {
 		const targetClip = createClip('Pending', 'to review');
 		const target = createProject(1, [targetClip]);

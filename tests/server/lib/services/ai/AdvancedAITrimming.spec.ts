@@ -445,6 +445,21 @@ it('review audit - does not demand text from outside a partial recitation', () =
 	expect(result.erroredSegments).toBe(0);
 });
 
+it('skips completed community splits unless the user includes completed translations', () => {
+	const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+	const project = projectWithTranslation(edition, new VerseTranslation('one two', 'community'));
+	project.content.projectTranslation.versesTranslations[edition.name] = { '1:1': 'one two three' };
+	const track = project.content.timeline.getRecitationTrack();
+	(track.clips[0] as SubtitleClip).isLastWordsOfVerse = false;
+	track.clips.push(
+		new SubtitleClip(1000, 2000, 1, 1, 2, 3, 'نص', [], false, true, {
+			[edition.name]: new VerseTranslation('three', 'community')
+		})
+	);
+	expect(buildAdvancedTrimVerseCandidates(edition, false, project)).toHaveLength(0);
+	expect(buildAdvancedTrimVerseCandidates(edition, true, project)).toHaveLength(1);
+});
+
 it('keeps repeated occurrences separate even when they share a verse key', () => {
 	const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
 	const source = 'one two three';

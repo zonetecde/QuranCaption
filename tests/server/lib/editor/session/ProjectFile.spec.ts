@@ -1257,6 +1257,30 @@ it('keeps name colors and opacity curves independent while sharing effects after
 	]);
 });
 
+it('keeps community splits complete and visible when reopening a project with all filters enabled', () => {
+	const project = decodeProject(tutorial);
+	const { timeline, projectTranslation } = project.content;
+	const edition = projectTranslation.addedTranslationEditions[0];
+	const clip = new SubtitleClip(0, 1000, 1, 1, 0, 1, 'A', [], false, true);
+	clip.translations[edition.name] = new VerseTranslation('visible', 'community');
+	timeline.getRecitationTrack().clips = [clip];
+	const editor = project.projectEditorState.translationsEditor;
+	editor.checkOnlyFilters(Object.keys(editor.filters));
+	delete editor.filters.community;
+	const reopened = decodeProject(encodeProject(project));
+	const saved = reopened.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+	const translation = saved.translations[edition.name];
+	expect(translation.status).toBe('community');
+	expect(translation.isStatusComplete()).toBe(true);
+	reopened.content.projectTranslation.updateProjectPercentage(reopened, edition);
+	expect(reopened.detail.translations[edition.name].percentage).toBe(100);
+	expect(reopened.projectEditorState.translationsEditor.filters.community).toBe(true);
+	reopened.projectEditorState.translationsEditor.filters.community = false;
+	expect(
+		decodeProject(encodeProject(reopened)).projectEditorState.translationsEditor.filters.community
+	).toBe(false);
+});
+
 it('renders a sparse merged edition throughout the group with one lookup per layer', () => {
 	const project = decodeProject(tutorial);
 	const { timeline, projectTranslation, videoStyle } = project.content;

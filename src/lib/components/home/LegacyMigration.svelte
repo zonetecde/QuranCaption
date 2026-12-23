@@ -287,7 +287,8 @@
 							<fieldset class="grid gap-1 text-sm">
 								<legend class="mb-2 font-semibold"
 									><span class="flex items-center gap-1.5"
-										>{copy.previewChoice()} <StyleInfo description={copy.previewHint()} /></span
+										>{copy.previewChoice()}
+										<StyleInfo icon="ⓘ" description={copy.previewHint()} /></span
 									></legend
 								>
 								{#each ['recentPreviews', 'allPreviews', 'noPreviews'] as const as option}

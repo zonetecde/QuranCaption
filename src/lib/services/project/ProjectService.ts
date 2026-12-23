@@ -296,7 +296,7 @@ export class ProjectService {
 		const target = await join(await this.getProjectsFolderPath(), id + '.json');
 		if (await exists(target)) throw Error('Project ID collision');
 		await rename(await v4Path('migration', 'staging', id + '.json'), target);
-		this.index(project.detail);
+		this.index(project.detail.clone());
 	}
 
 	/** @param {ProjectDetail} summary Résumé publié. @returns {void} */

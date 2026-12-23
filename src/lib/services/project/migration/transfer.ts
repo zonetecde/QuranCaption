@@ -21,6 +21,7 @@ export type Source = {
 	path: string;
 	name: string;
 	root?: string;
+	manifest?: object;
 };
 export type Result = {
 	name: string;
@@ -67,11 +68,16 @@ export async function selectLegacy(paths: string[], sources: Source[]) {
 	for (const path of paths) {
 		try {
 			await withSelectedFile(path, async (file) => {
-				/** @param {string} raw Document à isoler. @returns {Promise<void>} Copie hors de la bibliothèque. */
-				async function stage(raw: string) {
+				/** @param {string} raw Document à isoler. @param {object} [manifest] Lot de cette sauvegarde. @returns {Promise<void>} Copie hors de la bibliothèque. */
+				async function stage(raw: string, manifest?: object) {
 					const target = await join(folder, crypto.randomUUID() + '.tmp');
 					await atomicWrite(target, raw);
-					sources.push({ origin: 'JSON / ZIP', name: path.split(/[\\/]/).pop()!, path: target });
+					sources.push({
+						origin: 'JSON / ZIP',
+						name: path.split(/[\\/]/).pop()!,
+						path: target,
+						manifest
+					});
 				}
 				if (/\.zip(?:\s+\(\d+\))?$/i.test(file)) {
 					const entries = await invoke<string[]>('legacy_projects', { source: file });
@@ -86,7 +92,13 @@ export async function selectLegacy(paths: string[], sources: Source[]) {
 				} else {
 					const data = JSON.parse(await readTextFile(file));
 					const entries = Array.isArray(data) ? data : data.version === 2 ? data.projects : [data];
-					for (const item of entries) await stage(JSON.stringify(item));
+					const batches: { id: number }[] =
+						data.version === 2 && Array.isArray(data.batches) ? data.batches : [];
+					if (!Array.isArray(entries) || !entries.length) throw Error('JSON');
+					for (const item of entries) {
+						const matches = batches.filter((b) => b?.id === item?.detail?.batchId);
+						await stage(JSON.stringify(item), matches.length === 1 ? matches[0] : undefined);
+					}
 				}
 			});
 		} catch {
@@ -253,19 +265,23 @@ export async function transfer(
  * @param {Source[]} sources Bibliothèques historiques.
  * @param {Result[]} results Copies créées pendant cette opération. @returns {Promise<void>} Liens vérifiés. */
 export async function restoreGroups(sources: Source[], results: Result[]) {
-	const groups = new Map<string, Result[]>();
+	const groups = new Map<string | object, Result[]>();
 	for (const [index, result] of results.entries()) {
-		const { root, origin } = sources[index];
-		if (!root || origin !== 'Quran Caption 3' || !result.batch || !result.group || !result.id)
-			continue;
-		const path = await join(root, 'batches', result.group + '.json');
+		const { root, origin, manifest } = sources[index];
+		if (!result.batch || !result.group || !result.id) continue;
+		const path =
+			manifest ??
+			(root && origin === 'Quran Caption 3'
+				? await join(root, 'batches', result.group + '.json')
+				: undefined);
+		if (!path) continue;
 		if (!groups.has(path)) groups.set(path, []);
 		groups.get(path)!.push(result);
 	}
 	for (const [path, items] of groups) {
 		try {
-			if (!(await exists(path))) continue;
-			const old = JSON.parse(await readTextFile(path));
+			if (typeof path === 'string' && !(await exists(path))) continue;
+			const old = typeof path === 'string' ? JSON.parse(await readTextFile(path)) : path;
 			const ids = new Map(items.map((item) => [item.original, item.id!]));
 			if (
 				old.id !== items[0].group ||

@@ -106,7 +106,7 @@
 	}
 </script>
 
-{#if !loading || sources.length || !automatic}
+{#if !automatic || sources.length || denied.length}
 	<div class="modal-wrapper bg-primary">
 		<Dialog close={dismiss}>
 			<div class="flex flex-col gap-4 text-primary">

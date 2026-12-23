@@ -535,6 +535,30 @@ pub fn unpack_project_archive(
 mod tests {
     use super::*;
 
+    /// Un ZIP historique peut contenir des homonymes mais aucun chemin sortant.
+    #[tokio::test]
+    async fn legacy_zip_reads_by_index_without_extracting() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("projects.zip");
+        let path = archive.to_string_lossy().into_owned();
+        for last in ["b/1.json", "../1.json"] {
+            let mut zip = ZipWriter::new(fs::File::create(&archive).unwrap());
+            for name in ["a/1.json", "notes.txt", last] {
+                zip.start_file(name, SimpleFileOptions::default()).unwrap();
+                zip.write_all(name.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap();
+            let list = legacy_projects(path.clone(), None).await;
+            if last.starts_with("..") {
+                assert!(list.is_err());
+            } else {
+                assert_eq!(list.unwrap(), ["0", "2"]);
+                assert_eq!(legacy_projects(path.clone(), Some(2)).await.unwrap(), [last]);
+            }
+        }
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
     /// Contrôle les chemins Unicode dans le manifeste, le ZIP et le dossier de sortie.
     #[test]
     fn unicode_archive_round_trip() {

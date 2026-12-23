@@ -3,7 +3,15 @@ import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistr
 import { Quran } from '$lib/classes/quran/Quran';
 import { Utilities } from '$lib/core/Utilities';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { discover, transfer } from '$lib/services/project/migration/transfer';
+import { projectOf } from '$lib/editor/session/projectSession';
+import {
+	discover,
+	transfer,
+	selectLegacy,
+	releaseSelection,
+	restoreGroups,
+	type Source
+} from '$lib/services/project/migration/transfer';
 
 const { files, blocked } = vi.hoisted(() => ({
 	files: new Map<string, string>(),
@@ -89,6 +97,9 @@ it('isolates damaged files, resumes failed publication and never overwrites an e
 	random.mockRestore();
 	const copied = await transfer(sources[0], [], progress);
 	expect(copied.status, copied.error).toBe('done');
+	expect(
+		projectOf(globalState.userProjectsDetails.find((p) => p.id === copied.id)!)
+	).toBeUndefined();
 	const target = library + copied.id + '.json';
 	const saved = JSON.parse(files.get(target)!);
 	const media = saved.content.assets[0].filePath;
@@ -113,5 +124,35 @@ it('isolates damaged files, resumes failed publication and never overwrites an e
 	expect(files.get(target)).toBe(edited);
 	expect(files.get(library + '1.json')).toBe('existing');
 	expect(files.get(path)).toBe(JSON.stringify(original));
+	const selected: Source[] = [];
+	const backup = '/selection.json';
+	const item = {
+		projectId: 3,
+		projectName: 'Test',
+		order: 0,
+		source: { kind: 'file', value: '/audio.mp3' }
+	};
+	files.set(library + '1.json', JSON.stringify({ ...saved, detail: { ...saved.detail, id: 1 } }));
+	const group = {
+		createdAt: '2025-01-01',
+		updatedAt: '2025-01-03',
+		version: 1,
+		id: 12,
+		name: 'Group',
+		projects: [item]
+	};
+	const entry = { ...original, detail: { ...original.detail, id: 3, batchId: 12 } };
+	files.set(backup, JSON.stringify({ version: 2, projects: [entry], batches: [group] }));
+	expect(await selectLegacy([backup], selected)).toEqual([]);
+	const imported = await transfer(selected[0], [], progress);
+	expect(imported.batch).toBe(true);
+	await restoreGroups(selected, [imported]);
+	expect(imported.batch).toBe(false);
+	const linked = JSON.parse(files.get(library + imported.id + '.json')!);
+	expect(linked.detail.batchId).toBeGreaterThan(0);
+	expect(linked.detail.batchId).not.toBe(12);
+	await releaseSelection(selected);
+	expect(files.has(selected[0].path)).toBe(false);
+	expect(files.has(backup)).toBe(true);
 	vi.restoreAllMocks();
 });

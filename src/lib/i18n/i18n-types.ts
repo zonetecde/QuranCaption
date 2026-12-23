@@ -16831,19 +16831,19 @@ type RootTranslation = {
 			 */
 			safe: string;
 			/**
-			 * C​h​a​n​g​e​s​ ​s​t​a​y​ ​i​n​ ​V​4​.​ ​C​h​e​c​k​ ​t​e​x​t​ ​s​i​z​e​,​ ​s​t​y​l​e​s​ ​a​n​d​ ​a​n​i​m​a​t​i​o​n​s​ ​i​n​ ​t​h​e​ ​n​e​w​ ​r​e​n​d​e​r​e​r​.
+			 * Y​o​u​r​ ​r​e​m​a​i​n​i​n​g​ ​p​r​o​j​e​c​t​s​ ​w​o​n​’​t​ ​a​p​p​e​a​r​ ​i​n​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​4​ ​u​n​t​i​l​ ​y​o​u​ ​t​r​a​n​s​f​e​r​ ​t​h​e​m​.​ ​W​e​ ​r​e​c​o​m​m​e​n​d​ ​d​o​i​n​g​ ​i​t​ ​n​o​w​.​ ​Y​o​u​ ​c​a​n​ ​a​l​s​o​ ​r​e​s​u​m​e​ ​f​r​o​m​ ​S​e​t​t​i​n​g​s​ ​→​ ​H​e​l​p​ ​&​ ​a​b​o​u​t​.
 			 */
-			notice: string;
+			warningClose: string;
 			/**
 			 * T​r​a​n​s​f​e​r​ ​a​l​l
 			 */
 			start: string;
 			/**
-			 * L​a​t​e​r
+			 * C​l​o​s​e​ ​w​i​t​h​o​u​t​ ​t​r​a​n​s​f​e​r​r​i​n​g
 			 */
-			later: string;
+			skip: string;
 			/**
-			 * C​h​o​o​s​e​ ​a​ ​J​S​O​N​ ​o​r​ ​Z​I​P​ ​b​a​c​k​u​p
+			 * C​h​o​o​s​e​ ​V​3​ ​J​S​O​N​ ​o​r​ ​Z​I​P​ ​b​a​c​k​u​p​ ​i​n​s​t​e​a​d
 			 */
 			choose: string;
 			/**
@@ -34887,19 +34887,19 @@ export type TranslationFunctions = {
 			 */
 			safe: () => LocalizedString;
 			/**
-			 * Changes stay in V4. Check text size, styles and animations in the new renderer.
+			 * Your remaining projects won’t appear in Quran Caption 4 until you transfer them. We recommend doing it now. You can also resume from Settings → Help & about.
 			 */
-			notice: () => LocalizedString;
+			warningClose: () => LocalizedString;
 			/**
 			 * Transfer all
 			 */
 			start: () => LocalizedString;
 			/**
-			 * Later
+			 * Close without transferring
 			 */
-			later: () => LocalizedString;
+			skip: () => LocalizedString;
 			/**
-			 * Choose a JSON or ZIP backup
+			 * Choose V3 JSON or ZIP backup instead
 			 */
 			choose: () => LocalizedString;
 			/**

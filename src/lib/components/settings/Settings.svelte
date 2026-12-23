@@ -28,6 +28,8 @@
 	import MediaDependencies from './MediaDependencies.svelte';
 	import BackupSettings from './BackupSettings.svelte';
 	import About from './About.svelte';
+	import LegacyMigration from '../home/LegacyMigration.svelte';
+	import type { discover } from '$lib/services/project/migration/transfer';
 	import Feedback from './Feedback.svelte';
 	import { createDraft } from '$lib/services/app/feedback';
 
@@ -57,6 +59,7 @@
 	const resources: Tab[] = isWindows ? ['media-dependencies', 'resources'] : ['resources'];
 	let index = $state(!ui.openSettingsSectionDirectly);
 	let query = $state('');
+	let migration = $state.raw<Awaited<ReturnType<typeof discover>>>();
 	let search: HTMLInputElement;
 	let content: HTMLElement;
 	const tab = $derived<Tab>(ui.settingsTab === 'contact' ? 'about' : ui.settingsTab);
@@ -192,6 +195,8 @@
 	function keys(event: KeyboardEvent) {
 		if (
 			event.defaultPrevented ||
+			migration ||
+			document.querySelector('[data-update-modal]') ||
 			(event.target instanceof Element && event.target.closest('[data-shortcut-capture]'))
 		)
 			return;
@@ -255,6 +260,7 @@
 {/snippet}
 <div
 	class="preferences"
+	inert={!!migration}
 	role="dialog"
 	aria-modal="true"
 	aria-label={$LL.settings.settings()}
@@ -305,12 +311,15 @@
 								{source}
 							/>{/key}{/key}
 				{:else}
-					<About {go} />
+					<About {go} migrate={(scan) => (migration = scan)} />
 				{/if}
 			{/if}
 		</div>
 	</div>
 </div>
+{#if migration}
+	<LegacyMigration automatic={false} initial={migration} close={() => resolve(false)} />
+{/if}
 
 <style>
 	.preferences {

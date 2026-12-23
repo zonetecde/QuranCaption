@@ -11,6 +11,7 @@
         android:theme="@style/Theme.qurancaption"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <meta-data android:name="com.qurancaption.recitation.enabled" android:value="${recitationEnabled}" />
+        <meta-data android:name="com.qurancaption.recitation.bundled" android:value="${recitationBundled}" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|layoutDirection"
             android:launchMode="singleTask"

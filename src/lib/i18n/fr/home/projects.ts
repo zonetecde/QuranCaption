@@ -3,11 +3,11 @@ export default {
 		entry: 'Transférer mes anciens projets',
 		title: 'Retrouvez vos projets dans Quran Caption 4',
 		safe: 'Chaque projet est copié séparément. Vos originaux restent disponibles dans Quran Caption 3 ou Minbar Caption. Aucune sauvegarde manuelle n’est nécessaire.',
-		notice:
-			'Vos modifications resteront dans la V4. Vérifiez la taille des textes, les styles et les animations avec le nouveau moteur de rendu.',
+		warningClose:
+			'Attention, les projets non transférés n’apparaîtront pas dans Quran Caption 4. Nous vous conseillons de les transférer maintenant. Vous pourrez reprendre depuis Paramètres → Aide et à propos.',
 		start: 'Tout transférer',
-		later: 'Plus tard',
-		choose: 'Choisir une sauvegarde JSON ou ZIP',
+		skip: 'Fermer sans transférer',
+		choose: 'Choisir plutôt une sauvegarde V3 JSON ou ZIP',
 		denied: 'Lecture impossible',
 		empty: 'Aucun ancien projet détecté sur cet appareil.',
 		stop: 'Arrêter après ce projet',

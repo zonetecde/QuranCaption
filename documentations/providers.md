@@ -163,7 +163,7 @@ les bibliothèques QRTT et Tauri avec un alignement minimal de 16 Kio.
 Pour une installation de développement locale sans Play, définir `ORG_GRADLE_PROJECT_qrttDev=true`
 dans l’environnement de la commande et compiler avec
 `npm run android:build -- --debug --apk --target aarch64`. Installer cet APK avec ADB après avoir
-vérifié l’identifiant `com.qurancaption.qrttdev`. Cette variante inclut le code natif dans l’APK de
+vérifié l’identifiant `com.qurancaption`. Cette variante inclut le code natif dans l’APK de
 débogage. Un APK ordinaire sans module annonce son indisponibilité. Pour essayer une compilation
 locale, définir `ORG_GRADLE_PROJECT_qrttJniDir` vers le dossier absolu contenant les deux
 sous-dossiers ARM64 et x86_64 de l’artefact Android.

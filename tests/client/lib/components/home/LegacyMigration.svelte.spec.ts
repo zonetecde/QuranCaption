@@ -5,9 +5,11 @@ import { get } from 'svelte/store';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import LegacyMigration from '$lib/components/home/LegacyMigration.svelte';
-import { discover, transfer } from '$lib/services/project/migration/transfer';
+import { open } from '@tauri-apps/plugin-dialog';
+import { discover, transfer, selectLegacy } from '$lib/services/project/migration/transfer';
 import '../../../../../src/app.css';
 
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('$lib/services/project/migration/transfer', () => ({
 	discover: vi.fn(),
 	restoreGroups: vi.fn(),
@@ -61,6 +63,14 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 		const panel = document.querySelector<HTMLElement>('[role=dialog]')!;
 		expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
 		await page.screenshot({ path: '__screenshots__/migration-' + lang + '.png', element: panel });
+		const backup = screen.getByRole('button', { name: copy.choose() });
+		expect(backup.element().getBoundingClientRect().top).toBeGreaterThan(
+			button.element().getBoundingClientRect().top
+		);
+		await screen.getByRole('button', { name: get(LL).common.close() }).click();
+		await expect.element(screen.getByText(copy.warningClose())).toBeVisible();
+		expect(close).not.toHaveBeenCalled();
+		await screen.getByRole('button', { name: copy.resume() }).click();
 		await button.click();
 		await expect.element(screen.getByText('1 / 2')).toBeVisible();
 		if (lang === 'fr')
@@ -73,3 +83,29 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 		await screen.getByRole('button', { name: copy.library() }).click();
 		expect(close).toHaveBeenCalledOnce();
 	});
+
+test('chooses a backup instead of local projects and requires explicit dismissal after Escape', async () => {
+	loadLocale('en');
+	setLocale('en');
+	const close = vi.fn();
+	vi.mocked(discover).mockResolvedValue({
+		sources: [{ origin: 'Quran Caption 3', name: '1.json', path: 'x' }],
+		denied: []
+	});
+	vi.mocked(open).mockResolvedValue(['saved.json']);
+	vi.mocked(selectLegacy).mockImplementation(async (_files, sources) => {
+		sources.push({ origin: 'JSON / ZIP', path: 'y', name: 'saved.json' });
+		return [];
+	});
+	const view = render(LegacyMigration, { automatic: true, close });
+	const copy = get(LL).home.migration;
+	await view.getByRole('button', { name: copy.choose() }).click();
+	await expect.element(view.getByText('JSON / ZIP', { exact: true })).toBeVisible();
+	expect(view.getByText('Quran Caption 3', { exact: true }).elements()).toHaveLength(0);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+	await expect.element(view.getByText(copy.warningClose())).toBeVisible();
+	expect(close).not.toHaveBeenCalled();
+	await view.getByRole('button', { name: copy.skip() }).click();
+	expect(close).toHaveBeenCalledOnce();
+	expect(transfer).not.toHaveBeenCalled();
+});

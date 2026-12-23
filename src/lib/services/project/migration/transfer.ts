@@ -36,7 +36,24 @@ export type Result = {
 	error?: string;
 };
 
-/** @returns {Promise<object>} Uniquement les deux dossiers historiques privés. */
+/** @param {ReturnType<typeof parseLegacy>} old Document lu sans ses marqueurs de classes.
+ * @returns {Promise<string>} Même empreinte pour la détection et le transfert. */
+async function fingerprint(old: ReturnType<typeof parseLegacy>) {
+	const bytes = await crypto.subtle.digest(
+		'SHA-256',
+		new TextEncoder().encode(JSON.stringify(old))
+	);
+	return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** @param {string} receipt Reçu de transfert. @returns {Promise<number | undefined>} Copie effectivement publiée. */
+async function published(receipt: string) {
+	const { id } = JSON.parse(await readTextFile(receipt));
+	if (Number.isSafeInteger(id) && (await exists(await v4Path('projects', id + '.json'))))
+		return id as number;
+}
+
+/** @returns {Promise<object>} Projets privés dont la révision actuelle reste à transférer. */
 export async function discover() {
 	const sources: Source[] = [],
 		denied: string[] = [];
@@ -55,6 +72,22 @@ export async function discover() {
 			}
 		} catch {
 			denied.push(origin);
+		}
+	}
+	if (sources.length) {
+		const folder = await v4Path('migration');
+		const receipts = new Set((await readDir(folder).catch(() => [])).map((f) => f.name));
+		if (receipts.size) {
+			for (let i = sources.length - 1; i >= 0; i--) {
+				try {
+					const old = parseLegacy(await readTextFile(sources[i].path));
+					const name = old.detail.id + '-' + (await fingerprint(old)) + '.json';
+					if (receipts.has(name) && (await published(await join(folder, name))))
+						sources.splice(i, 1);
+				} catch {
+					// Un fichier illisible reste visible pour que le transfert puisse signaler l’erreur.
+				}
+			}
 		}
 	}
 	return { sources, denied };
@@ -189,22 +222,15 @@ export async function transfer(
 		const old = parseLegacy(raw);
 		name = old.detail.name;
 		progress(name);
-		const bytes = await crypto.subtle.digest(
-			'SHA-256',
-			new TextEncoder().encode(JSON.stringify(old))
-		);
-		const hash = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+		const hash = await fingerprint(old);
 		const folder = await ProjectService.ensureFolder('migration');
 		const prefix = old.detail.id + '-';
 		const receipt = await join(folder, prefix + hash + '.json');
 		if (await exists(receipt)) {
-			const previous = JSON.parse(await readTextFile(receipt));
-			if (
-				Number.isSafeInteger(previous.id) &&
-				(await exists(await v4Path('projects', previous.id + '.json')))
-			) {
-				await ProjectService.load(previous.id);
-				return { name, id: previous.id, status: 'duplicate' };
+			const previous = await published(receipt);
+			if (previous !== undefined) {
+				await ProjectService.load(previous);
+				return { name, id: previous, status: 'duplicate' };
 			}
 		} else if (!newCopy && source.root) {
 			// Deux applications ou deux fichiers peuvent partager un identifiant historique.

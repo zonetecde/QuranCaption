@@ -38,6 +38,7 @@ android {
     }
     defaultConfig {
         manifestPlaceholders["recitationEnabled"] = qrttPlay.toString()
+        manifestPlaceholders["recitationBundled"] = qrttDev.toString()
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.qurancaption"
         minSdk = 24
@@ -57,9 +58,7 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".unified"
             if (qrttDev) {
-                applicationIdSuffix = ".qrttdev"
                 manifestPlaceholders["recitationEnabled"] = "true"
             }
             manifestPlaceholders["usesCleartextTraffic"] = "true"

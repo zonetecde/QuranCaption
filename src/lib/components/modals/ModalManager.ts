@@ -337,6 +337,7 @@ export default class ModalManager {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
 			container.dataset.updateModal = '';
+			container.classList.add('z-[10001]!');
 			document.body.appendChild(container);
 
 			// Monter le composant Svelte 5

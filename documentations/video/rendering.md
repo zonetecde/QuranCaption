@@ -455,10 +455,9 @@ rechargement à chaud concerne l'interface. Après une modification Rust ou Kotl
 partie native. Utiliser l'APK autonome pour les essais sans serveur.
 
 Android utilise Java 17, le SDK 36, `NDK_HOME` (27.2.12479018 sur le poste Xiaomi) et la cible Rust
-`aarch64-linux-android`. Conserver le même suffixe debug `.unified` dans
-`src-tauri/tauri.android.conf.json` et `src-tauri/gen/android/app/build.gradle.kts`. `tauri-utils`
-2.9.0 reconnaît ce champ. L'APK `com.qurancaption.unified` possède son propre stockage, distinct de
-`com.qurancaption`, `com.qurancaption.v4test` et `com.qurancaption.wgputest`.
+`aarch64-linux-android`. Utiliser `com.qurancaption` sans suffixe sur Android et ordinateur pour
+retrouver les dossiers historiques. Sur Android, la mise à jour nécessite une signature compatible
+avec celle de la version installée. Conserver la V3 et ses données en cas de refus d’installation.
 
 ### Première validation sur Xiaomi 12, Android 15
 

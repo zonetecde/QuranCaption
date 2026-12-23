@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { exists, readDir, readTextFile, mkdir } from '@tauri-apps/plugin-fs';
 import { atomicWrite } from '$lib/platform/atomicWrite';
 import { v4Path } from '$lib/platform/appData';
@@ -215,6 +216,9 @@ export function installResource(id: string, force = false): Promise<void> {
 	const running = pending.get(id);
 	if (running) return running;
 	if (!force && checked.has(id)) return Promise.resolve();
+	const started = Date.now();
+	let stage = 'catalog';
+	const exists = !force && !!library.installed[id]?.item;
 	const task = (async () => {
 		await localLibrary();
 		if (!resourceInfo(id) && !library.installed[id]?.item) await packCatalog;
@@ -223,6 +227,7 @@ export function installResource(id: string, force = false): Promise<void> {
 		if (!item) throw new Error(id);
 		if (!library.installed[id]?.item || force) library.progress[id] = 0;
 		delete library.failures[id];
+		stage = 'install';
 		const progress = new Channel<number>();
 		progress.onmessage = (bytes) => {
 			library.progress[id] = Math.min(99, Math.floor((bytes * 100) / (item.size + item.fonts)));
@@ -255,7 +260,27 @@ export function installResource(id: string, force = false): Promise<void> {
 		)
 			texts.delete(id);
 	})()
+		.then(() =>
+			AnalyticsService.track('resources_finished', {
+				duration_ms: Date.now() - started,
+				outcome: exists ? 'available' : 'completed',
+				failure_stage: stage
+			})
+		)
 		.catch((error) => {
+			const reason = /abort|cancel/i.test(String(error))
+				? 'canceled'
+				: /integrity|size/.test(String(error))
+					? 'integrity'
+					: /network|cdn|fetch/.test(String(error))
+						? 'network'
+						: 'unknown';
+			AnalyticsService.track('resources_finished', {
+				duration_ms: Date.now() - started,
+				outcome: reason === 'canceled' ? 'canceled' : 'failed',
+				failure_stage: stage,
+				reason
+			});
 			library.failures[id] = true;
 			throw error;
 		})

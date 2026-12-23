@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { tick } from 'svelte';
 	import { transitionRange } from '$lib/core/transitions';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
@@ -441,6 +442,7 @@
 			if (action === 'apply') {
 				if (plan.diffs.length) await plan.apply();
 				entry.state = 'applied';
+				AnalyticsService.increment('dotty_accepted');
 				if (proposal.batch && collective.report.some((line) => !line.startsWith('✓'))) {
 					entry.appliedCount = 1 + collective.report.filter((line) => line.startsWith('✓')).length;
 					entry.state = 'partial';
@@ -731,6 +733,7 @@
 											disabled={!!loading}
 											onclick={() => {
 												entry.state = 'declined';
+												AnalyticsService.increment('dotty_declined');
 												preview = undefined;
 											}}
 											><span class="material-icons" aria-hidden="true">close</span

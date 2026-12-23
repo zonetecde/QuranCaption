@@ -318,7 +318,7 @@
 		}
 		const analyticsWorkflow = AnalyticsService.trackTranslationStarted({
 			translation_mode: 'advanced',
-			mode: 'advanced_trim',
+			mode: 'personal',
 			model: aiSettings().advancedTrimModel,
 			reasoning_effort: aiSettings().advancedTrimReasoningEffort,
 			total_batches: batches.length,

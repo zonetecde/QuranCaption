@@ -1,0 +1,116 @@
+import type { UnknownRecord } from '$lib/types/common';
+
+export const schema = 4;
+const project = 'project_type is_batch_project';
+const result = 'workflow_id duration_ms outcome';
+const ai =
+	project + ' ' + result + ' mode item_count completed_count failed_count needs_review_count';
+const update = 'method target_version error_category';
+const video =
+	project +
+	' ' +
+	result +
+	' is_batch_export video_duration_seconds video_width video_height fps queued queue_ms pause_ms render_ms codec encoder resolution ratio translated languages animated animation_types effects effect_types green transparent promotion export_only_recitation selection skipped_ranges skipped_range_count failure_stage cancel_source';
+export const sections = [
+	'video',
+	'subtitles',
+	'translations',
+	'style',
+	'animations',
+	'export'
+] as const;
+export const catalogue = {
+	app_opened: 'origin',
+	app_installed: '',
+	launch_classified: 'origin',
+	app_updated: 'from_version to_version',
+	app_update_detected: update,
+	app_update_started: update,
+	app_update_failed: update,
+	resources_finished: result + ' failure_stage reason',
+	migration_completed:
+		result +
+		' origin detected selected clean warnings skipped failed missing_media local_translations incidents',
+	project_created: project,
+	project_imported: project,
+	project_duplicated: project,
+	project_opened: project,
+	project_editing_session_completed:
+		project +
+		' ' +
+		result +
+		' asset_count media_video media_audio media_image translations_added languages editions presets_applied presets_saved presets_library presets_local dotty_accepted dotty_declined ' +
+		sections.map((k) => k + '_ms').join(' '),
+	video_export_started: video,
+	video_exported: video,
+	video_export_failed: video,
+	video_export_canceled: video,
+	ai_translation_finished: ai,
+	ai_bold_finished: ai,
+	ai_wbw_translation_finished: ai,
+	ai_segmentation_finished: ai,
+	batch_created: 'item_count project_type',
+	batch_stage_completed:
+		result + ' stage item_count completed_count failed_count skipped_count needs_review_count',
+	subtitles_exported: project + ' format included_target_count subtitles_count outcome',
+	ytb_chapters_exported: project + ' chapters_count outcome',
+	images_exported: project + ' outcome item_count',
+	project_data_exported: project + ' outcome',
+	youtube_upload_finished: project + ' ' + result,
+	quran_auth_finished: result,
+	quran_bookmark_changed: 'outcome change_count failed_count',
+	reflection_finished: 'outcome',
+	error: 'error_count'
+} as const;
+export type EventName = keyof typeof catalogue;
+const choices: Record<string, string> = {
+	project_type: 'speech recitation',
+	outcome: 'completed partial failed canceled skipped available interrupted',
+	origin: 'new v3 minbar returning first unknown mixed',
+	method: 'play desktop',
+	mode: 'local cloud community manual personal imported',
+	failure_stage:
+		'pending recording adding_audio processing_background adding_subtitles exported error canceled creating_video merging_files capturing_frames initializing startup download catalog install',
+	cancel_source: 'export_monitor app_close',
+	reason: 'network integrity size storage canceled unknown',
+	error_category: 'authorization manifest download install store restart',
+	stage:
+		'media_import segmentation translation_add translation_fetch style_apply video_export youtube_chapters_export subtitle_json_export',
+	codec: 'H.264 H.265 VP9 ProRes',
+	encoder: 'hardware software',
+	ratio: 'portrait landscape square',
+	selection: 'full range custom',
+	format: 'srt vtt txt json ass'
+};
+const flags =
+	'is_batch_export is_batch_project queued translated animated effects green transparent promotion export_only_recitation skipped_ranges'.split(
+		' '
+	);
+const ranges: Record<string, RegExp> = {
+	workflow_id: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i,
+	resolution: /^\d{1,5}x\d{1,5}$/,
+	languages: /^(?:[a-z]{2,3}|other|unknown)(?:,(?:[a-z]{2,3}|other|unknown)){0,19}$/,
+	editions:
+		/^(?:custom|(?:qc|enc)-[a-z0-9_-]{1,60})(?:,(?:custom|(?:qc|enc)-[a-z0-9_-]{1,60})){0,19}$/,
+	effect_types: /^\d{1,4}(,\d{1,4}){0,31}$/,
+	animation_types: /^\d{1,4}(,\d{1,4}){0,31}$/
+};
+export const versionPattern = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
+/** @param {EventName} event Stable contract key. @param {UnknownRecord} input Untrusted counters.
+ * @returns {UnknownRecord} Only bounded properties for this event, including on replay. */
+export function allowed(event: EventName, input: UnknownRecord): UnknownRecord {
+	const out: UnknownRecord = {};
+	for (const k of catalogue[event].split(' ')) {
+		const v = input[k];
+		if (!k || v == null) continue;
+		const pattern = k.endsWith('_version') ? versionPattern : ranges[k];
+		if (pattern) {
+			if (typeof v === 'string' && pattern.test(v)) out[k] = v;
+		} else if (choices[k]) {
+			if (typeof v === 'string' && choices[k].split(' ').includes(v)) out[k] = v;
+		} else if (flags.includes(k)) {
+			if (typeof v === 'boolean') out[k] = v;
+		} else if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 2147483647) out[k] = v;
+	}
+	return out;
+}

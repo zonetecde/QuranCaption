@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -53,6 +54,7 @@
 	/** @returns {Promise<void>} Utilise le disque dès le deuxième lancement et relance les transferts manquants sur demande. */
 	async function prepare(): Promise<void> {
 		preparing = true;
+		const started = Date.now();
 		try {
 			await localLibrary();
 			first ??= !library.installed.qpc2?.item && !connected;
@@ -70,6 +72,13 @@
 			first = true;
 		} finally {
 			preparing = false;
+			if (first)
+				AnalyticsService.track('resources_finished', {
+					outcome: fontReady || connected ? 'completed' : 'failed',
+					duration_ms: Date.now() - started,
+					failure_stage: 'startup',
+					reason: fontReady || connected ? undefined : navigator.onLine ? 'unknown' : 'network'
+				});
 		}
 	}
 

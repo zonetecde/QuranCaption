@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { onMount, onDestroy } from 'svelte';
 	import { time, labels, renderClock } from '../export/monitor';
 	import { open } from '@tauri-apps/plugin-dialog';
@@ -49,6 +50,17 @@
 	const editing = $derived(
 		!!initial && (!!globalState.currentProject || globalState.currentPage !== 'home')
 	);
+	let elapsedTransfer = 0;
+	let sent = false;
+	const origin = $derived(
+		sources.some((s) => s.origin === 'Minbar Caption')
+			? sources.some((s) => s.origin === 'Quran Caption 3')
+				? 'mixed'
+				: 'minbar'
+			: sources.some((s) => s.origin === 'Quran Caption 3')
+				? 'v3'
+				: 'unknown'
+	);
 	let progress = $state(0);
 	let total = $state(0);
 	let started = $state(0);
@@ -72,6 +84,16 @@
 		const scan = initial ?? (await discover());
 		sources = scan.sources;
 		denied = scan.denied;
+		if (automatic)
+			AnalyticsService.track('launch_classified', {
+				origin:
+					AnalyticsService.appInstallationTracked &&
+					!sources.length &&
+					!denied.length &&
+					!globalState.userProjectsDetails.length
+						? 'new'
+						: origin
+			});
 		loading = false;
 		if (automatic && !sources.length && !denied.length) {
 			dismiss();
@@ -162,6 +184,7 @@
 		if (running) return;
 		running = true;
 		stop = false;
+		const transferStart = Date.now();
 		const first = retry ?? results.length;
 		progress = retry === undefined ? first : 0;
 		total = retry === undefined ? sources.length : 1;
@@ -191,9 +214,30 @@
 					results.every((r) => r.id)
 				)
 					localStorage.setItem('migration-v4-complete', '1');
+				if (!sent) {
+					const counts = Object.fromEntries(
+						statuses.map((k) => [k, results.filter((r) => r.status === k).length])
+					);
+					AnalyticsService.track('migration_completed', {
+						origin,
+						detected: sources.length + denied.length,
+						selected: sources.length,
+						clean: counts.done,
+						warnings: counts.warning,
+						skipped: counts.duplicate + counts.changed,
+						failed: counts.failed,
+						missing_media: results.reduce((n, r) => n + (r.missing?.length ?? 0), 0),
+						local_translations: results.reduce((n, r) => n + (r.local?.length ?? 0), 0),
+						incidents: results.reduce((n, r) => n + (r.issues?.length ?? 0), 0),
+						duration_ms: elapsedTransfer + Date.now() - transferStart,
+						outcome: counts.failed ? 'partial' : 'completed'
+					});
+					sent = true;
+				}
 				if (!isAndroid && choice !== 'noPreviews') await generate();
 			}
 		} finally {
+			elapsedTransfer += Date.now() - transferStart;
 			running = false;
 		}
 	}

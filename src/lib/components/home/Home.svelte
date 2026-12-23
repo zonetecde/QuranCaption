@@ -21,7 +21,6 @@
 	import { changeProjectDetail } from './changeProjectDetail';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { BatchService } from '$lib/services/batch/BatchService';
-	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 	import ModalManager from '../modals/ModalManager';
 	import Icon from '../shared/Icon.svelte';
@@ -488,7 +487,6 @@
 						}
 					}
 				});
-				AnalyticsService.trackProjectImported();
 			} catch (error) {
 				ModalManager.errorModal(
 					get(LL).home.errorImportingProject(),

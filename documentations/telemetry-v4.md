@@ -1,0 +1,85 @@
+# Télémétrie de Quran Caption V4
+
+## Contrat et inventaire
+
+Le [catalogue exécutable](../src/lib/services/app/analyticsCatalogue.ts) définit, pour chaque nom,
+les champs autorisés, valeurs, formats et bornes du schéma 4. Les compteurs sont des quantités, les
+dimensions vidéo des pixels, les durées des millisecondes sauf video_duration_seconds, les FPS des
+images par seconde. Une valeur absente reste inconnue. Les champs rejetés ne passent pas dans la
+file réseau. Le schéma est indépendant de la version applicative.
+
+| Avant (schéma 3 et appels historiques)                                                  | Émission du schéma 4                                                                                                                                                                                                           | Lecture                                                                                         |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| app_opened, app_installed, préférences V4                                               | Ouverture principale, initialisation, launch_classified à la détection. Nouvelle installation probable si première initialisation, scan vide sans refus et bibliothèque vide. Un retour connu peut précéder la classification. | Acquisition et activité                                                                         |
+| Installation des ressources non ventilée, transfert peu documenté                       | resources_finished par tentative de paquet ou préparation initiale (startup), migration_completed par bilan, projets séparés des incidents                                                                                     | Acquisition et migration                                                                        |
+| app*update*\* à chaque interaction                                                      | detected une fois par version cible, started, failed et app_updated à l’observation. Play indique une redirection. Les impressions, reports et clics ne sont plus émis.                                                        | Versions et Releases                                                                            |
+| Création, import, duplication, ouverture                                                | project_created, project_imported après enregistrement individuel, project_duplicated, project_opened                                                                                                                          | Parcours et imports                                                                             |
+| editor_section_viewed, media_imported, translation_added, style_preset_saved et applied | project_editing_session_completed regroupe six onglets visibles, médias, langues, éditions publiques, presets et décisions explicites Dotty                                                                                    | Temps visible avec inactivité, fonctionnalités et IA                                            |
+| AI started, finished et used                                                            | ai_translation_finished, ai_bold_finished, ai_wbw_translation_finished, ai_segmentation_finished par opération, avec issue et quantités disponibles                                                                            | Résultats IA                                                                                    |
+| Départ et fin vidéo                                                                     | video_export_started, puis au plus une issue video_exported, video_export_failed ou video_export_canceled par tentative. Relancer crée une tentative. Les options observées sont attachées au rendu.                           | Santé des exports et présence des fonctionnalités                                               |
+| batch et autres sorties                                                                 | batch_created et batch_stage_completed par étape, images_exported par série, subtitles_exported, ytb_chapters_exported, project_data_exported et youtube_upload_finished aux points de résultat disponibles                    | Sorties distinctes des vidéos                                                                   |
+| Authentification, marque-pages, réflexions, erreurs brutes ou interactions secondaires  | quran_auth_finished, quran_bookmark_changed, reflection_finished sans visibilité, error agrégé à la sortie. Anciens appels hors catalogue ignorés, dont avis et promotion de soutien.                                          | Communauté, diagnostic. Les retours et la consommation Dotty sont lus directement côté serveur. |
+
+Le fichier d’inventaire réel est livré séparément, sans identifiant individuel. Un appel déclaré ne
+garantit ni son exécution ni sa réception. Avant diffusion, aucune volumétrie V4 schéma 4 n’est
+extrapolée à partir des schémas antérieurs.
+
+## Transport
+
+[File locale](../src/lib/services/app/analyticsOutbox.ts) de 200 événements maximum sur sept jours,
+envois par douze, reprise en ligne avec temporisation, UUID conservé à chaque essai. Les plus
+anciens peuvent être perdus en cas de saturation. La désactivation locale purge les envois en
+attente. L’identifiant d’installation est un UUID pseudonyme, indépendant de Dotty. Dimensions
+communes limitées à l’application, sa version, sa langue, son environnement, la plateforme, le
+système et le schéma. Pas de SDK de capture automatique, de profil, de géolocalisation demandée, de
+contenu ou de message d’erreur. Le serveur de transport voit nécessairement la connexion réseau.
+
+Une sauvegarde locale de session toutes les 15 secondes visibles, aux changements d’onglet et de
+visibilité permet un bilan interrompu au redémarrage avec le même UUID. Les dernières secondes
+peuvent manquer. Une absence de résultat ne prouve pas une erreur. Les fenêtres secondaires et les
+environnements de développement ou de test ne doivent pas émettre. Le diagnostic CI explicite
+utilise un identifiant test et reste dans le budget.
+
+## Indicateurs et exploitation
+
+- Périodes en jours inclusifs dans le fuseau du lecteur API, borne supérieure exclusive le
+  lendemain. Comparaison de même longueur. Actifs et créateurs distincts sur toute la période. Le
+  taux de créateurs parmi les actifs utilise l’intersection. Le parcours ordonné suit le premier
+  lancement connu, le projet, le départ et le résultat. J1, J7 et J30 exigent un jour civil complet.
+  La conversion à sept jours exige sept jours révolus.
+- Une issue par installation et tentative, à la date de fin. Les départs et les issues ont chacun
+  leur date. Fiabilité = succès / (succès + échecs). Performance = secondes de rendu par minute
+  produite, puis médiane et P90 des valeurs positives. Les annulations restent séparées.
+- Le total historique utilise les succès explicitement attribués à Quran Caption, y compris les
+  anciens événements sans environnement. Repli sur UUID si aucun identifiant de tentative. Les
+  doublons historiques à UUID différents et les tests anciens sans marqueur peuvent subsister. Les
+  heures reposent sur les durées disponibles. Chaque nouvel export compte, y compris celui du même
+  montage.
+- Lectures à la demande dans l’admin, cache cinq minutes, actualisation après 30 secondes,
+  mutualisation des demandes simultanées. Les mesures Dotty et les retours sont agrégés en UTC, sans
+  jointure entre personnes. Le budget estime le rythme du mois civil UTC du projet entier, sans
+  garantie sur la facture de l’organisation. POSTHOG_LIMIT et POSTHOG_TARGET règlent le plafond et
+  la cible. Surveillance horaire avec Telegram configuré, seuils cumulés 60/80/90 % mémorisés après
+  succès par cycle.
+- Déployer les lecteurs API avant les émetteurs. Pour alléger une prochaine compilation, définir
+  PUBLIC_ANALYTICS_SECONDARY=off dans son environnement. Les résultats IA, intégrations Quran,
+  réflexions et erreurs secondaires ne seront plus mesurés. Les parcours et vidéos demeurent
+  exhaustifs sous réserve du transport. Aucun changement à distance des clients installés.
+- Retour arrière par réversion du commit client puis du lecteur si nécessaire. Conserver les données
+  historiques et les tables additives. Les anciennes vues ne reconstruisent pas les six temps
+  d’onglets à partir du nouveau bilan.
+
+## Recette reproductible
+
+Les tests AnalyticsService.spec.ts interceptent la file et le corps réseau, y compris le rejeu hors
+ligne et le refus. Pour le parcours de référence, ouvrir un projet, alterner vingt fois Style et
+Animations, terminer trois opérations (traduction, gras et mot à mot), puis fermer. Avec les
+méthodes du service avant et après, on passe de 31 à 5 événements, ouverture incluse. Les files JSON
+avant transport représentent environ 4,6 ko et 1,1 ko respectivement. Ce résultat ne mesure pas les
+octets HTTP.
+
+Le jeu de contrôle SQL utilise une installation, une ouverture et 100 départs à 23 h 59 UTC, 100
+résultats à 00 h 03 le lendemain et une répétition du premier résultat. Chaque vidéo dure 120
+secondes pour 30 secondes de rendu. Le lendemain doit montrer 100 vidéos, un créateur, zéro
+ouverture, aucun départ et 15 secondes par minute pour la médiane et le P90. Ne jamais injecter ces
+lignes dans la collecte.

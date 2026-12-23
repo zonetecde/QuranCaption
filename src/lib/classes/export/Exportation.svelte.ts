@@ -115,6 +115,7 @@ export default class Exportation extends SerializableBase {
 	totalExportTimeMs: number | null;
 	sourceProjectId: number | null;
 	reflectionContext: QuranReflectionContext | null;
+	analyticsProperties: UnknownRecord = {};
 	analyticsWorkflowId: string;
 	analyticsStartedAt: number | null;
 	analyticsTerminalTracked: boolean;
@@ -193,6 +194,7 @@ export default class Exportation extends SerializableBase {
 	 */
 	startAnalytics(properties: UnknownRecord): void {
 		if (this.exportKind !== ExportKind.Video || this.analyticsWorkflowId) return;
+		this.analyticsProperties = properties;
 		const workflow = AnalyticsService.trackVideoExportStarted(properties);
 		this.analyticsWorkflowId = workflow.workflowId;
 		this.analyticsStartedAt = workflow.startedAt;
@@ -208,6 +210,24 @@ export default class Exportation extends SerializableBase {
 		state: ExportState,
 		details: { failureStage?: ExportState; cancelSource?: ExportCancelSource } = {}
 	): boolean {
+		if (
+			this.exportKind === ExportKind.Image &&
+			!this.analyticsTerminalTracked &&
+			[ExportState.Exported, ExportState.Error, ExportState.Canceled].includes(state)
+		) {
+			this.analyticsTerminalTracked = true;
+			AnalyticsService.track('images_exported', {
+				project_type: this.sourceKind,
+				outcome:
+					state === ExportState.Exported
+						? 'completed'
+						: state === ExportState.Error
+							? 'failed'
+							: 'canceled',
+				item_count: this.analyticsProperties?.item_count
+			});
+			return true;
+		}
 		if (
 			this.exportKind !== ExportKind.Video ||
 			this.analyticsTerminalTracked ||
@@ -228,7 +248,16 @@ export default class Exportation extends SerializableBase {
 			workflowId: this.analyticsWorkflowId,
 			startedAt: this.analyticsStartedAt
 		};
+		const render = Date.parse(this.renderStartedAt);
+		const stop = Date.now();
+		const pause = this.pausedMs + (this.pausedAt === null ? 0 : Math.max(0, stop - this.pausedAt));
 		const properties = {
+			...this.analyticsProperties,
+			project_type: this.sourceKind ?? this.analyticsProperties?.project_type,
+			queue_ms: Math.max(0, (Number.isFinite(render) ? render : stop) - workflow.startedAt),
+			pause_ms: pause,
+			render_ms: Number.isFinite(render) ? Math.max(0, stop - render - pause) : undefined,
+			codec: this.outputCodec === 'ProRes 4444' ? 'ProRes' : this.outputCodec,
 			video_duration_seconds: this.videoLength / 1000,
 			video_width: this.videoDimensions.width,
 			video_height: this.videoDimensions.height,

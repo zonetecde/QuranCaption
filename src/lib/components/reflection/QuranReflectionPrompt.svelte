@@ -330,11 +330,9 @@
 			stage = 'success';
 			pendingAction = null;
 			localStorage.removeItem(PENDING_REFLECTION_KEY);
-			AnalyticsService.track(
-				mode === 'private' ? 'reflection_private_saved' : 'reflection_public_published',
-				analyticsProperties(mode)
-			);
+			AnalyticsService.track('reflection_finished', { outcome: 'completed' });
 		} catch {
+			AnalyticsService.track('reflection_finished', { outcome: 'failed' });
 			submitFailed = true;
 			stage = 'composer';
 			pendingAction = null;

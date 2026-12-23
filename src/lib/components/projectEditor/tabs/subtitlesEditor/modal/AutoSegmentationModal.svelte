@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { onMount } from 'svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -133,6 +134,10 @@
 		stage = '';
 		elapsed = 0;
 		percent = undefined;
+		const workflow = AnalyticsService.trackSegmentationStarted({
+			mode: importing ? 'imported' : mode === 'api' ? 'cloud' : 'local'
+		});
+		let outcome: 'completed' | 'canceled' | 'failed' | 'partial' = 'canceled';
 		const timer = setInterval(() => elapsed++, 1000);
 		try {
 			const options = {
@@ -175,13 +180,19 @@
 						mode
 					);
 			if (signal.aborted) return;
+			if (result?.status === 'failed') outcome = 'failed';
 			if (result?.status === 'completed') {
+				outcome = verify ? 'partial' : 'completed';
 				close();
 				if (verify) startReview();
 			} else if (result?.status === 'failed') error = result.message;
 		} catch (e) {
-			if (!signal.aborted) error = String(e);
+			if (!signal.aborted) {
+				outcome = 'failed';
+				error = String(e);
+			}
 		} finally {
+			AnalyticsService.trackSegmentationUsage(workflow, outcome);
 			clearInterval(timer);
 			draft = undefined;
 			running = false;

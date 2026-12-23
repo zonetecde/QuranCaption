@@ -107,7 +107,7 @@
 		const loadingToast = toast.loading(get(LL).home.duplicatingProject());
 		try {
 			await ProjectService.duplicate(projectDetail.id);
-			AnalyticsService.trackProjectDuplicated();
+			AnalyticsService.trackProjectDuplicated(projectDetail.kind);
 
 			toast.success(get(LL).home.projectDuplicated(), { id: loadingToast });
 		} catch (error) {

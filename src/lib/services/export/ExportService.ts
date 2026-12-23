@@ -224,6 +224,27 @@ export default class ExportService {
 			exportation.intervals = intervals;
 		}
 		exportation.startAnalytics({
+			project_type: project.kind,
+			is_batch_project: project.detail.batchId !== null,
+			resolution: videoDimensions.width + 'x' + videoDimensions.height,
+			ratio:
+				videoDimensions.width > videoDimensions.height
+					? 'landscape'
+					: videoDimensions.width === videoDimensions.height
+						? 'square'
+						: 'portrait',
+			selection:
+				options.origin === 'ranges'
+					? 'custom'
+					: exportation.videoStartTime > 0 ||
+						  exportation.videoEndTime < project.content.timeline.getLongestTrackDuration().ms
+						? 'range'
+						: 'full',
+			skipped_ranges:
+				intervals.length > 1 ||
+				(!!intervals.length &&
+					(intervals[0].start > exportation.videoStartTime ||
+						intervals.at(-1)!.end < exportation.videoEndTime)),
 			video_duration_seconds: toSeconds(durationMs(exportation.videoLength)),
 			video_width: videoDimensions.width,
 			video_height: videoDimensions.height,
@@ -540,6 +561,8 @@ export function applyExportProgress(data: ExportProgress): void {
 			return;
 		}
 
+		if (data.metrics)
+			exportation.analyticsProperties = { ...exportation.analyticsProperties, ...data.metrics };
 		if (data.finalFilePath) exportation.finalFilePath = data.finalFilePath;
 		if (data.finalFileName) exportation.finalFileName = data.finalFileName;
 		if (data.currentState === ExportState.CreatingVideo && previousState !== data.currentState) {
@@ -602,6 +625,8 @@ export function applyExportProgress(data: ExportProgress): void {
 			exportation.errorLog = data.errorLog;
 		}
 
+		if (data.currentState === ExportState.Error && exportation.exportKind === ExportKind.Image)
+			exportation.trackAnalyticsTerminal(ExportState.Error);
 		if (data.currentState === ExportState.Error && exportation.exportKind === ExportKind.Video) {
 			exportation.trackAnalyticsTerminal(ExportState.Error, {
 				failureStage: previousState
@@ -634,6 +659,7 @@ export interface ExportProgress {
 	finalFileName?: string;
 	finalFilePath?: string;
 	videoLength?: number;
+	metrics?: Record<string, unknown>;
 	exportId: number;
 	progress: number;
 	currentState: ExportState;

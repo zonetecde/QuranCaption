@@ -1,3 +1,4 @@
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { deleteThumbnail, scheduleThumbnail } from './projectThumbnail';
 import { withMediaRemoval } from '$lib/platform/mediaRemoval';
 import { type ProjectKind, Project } from '$lib/classes/project/Project';
@@ -837,6 +838,7 @@ export class ProjectService {
 			batchOrder: null
 		});
 		await ProjectService.saveAndIndex(projectObject);
+		AnalyticsService.trackProjectImported(projectObject.detail.kind);
 		scheduleThumbnail(projectObject);
 	}
 

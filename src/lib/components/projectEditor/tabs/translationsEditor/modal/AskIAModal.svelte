@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { ProjectService } from '$lib/services/project/ProjectService';
@@ -143,6 +144,7 @@
 		sourceSubtitles = candidates.flatMap((candidate) => candidate.subtitles);
 		error = '';
 		preparing = true;
+		const workflow = AnalyticsService.trackTranslationStarted({ mode: session.method });
 		session.start();
 		session.totalSteps = runBatches.length;
 		try {
@@ -198,11 +200,19 @@
 			assertSourceUnchanged();
 			session.finish();
 			await applyTranslations(all);
+			AnalyticsService.trackTranslationUsage(workflow, 'completed', {
+				item_count: all.length,
+				completed_count: all.length
+			});
 			if (community)
 				await Promise.all(
 					validated.map((verses, i) => confirmTrims(edition, session.jobs[i], verses))
 				);
 		} catch (cause) {
+			AnalyticsService.trackTranslationUsage(
+				workflow,
+				cause instanceof DOMException && cause.name === 'AbortError' ? 'canceled' : 'failed'
+			);
 			session.cancel();
 			if (!disposed && !(cause instanceof DOMException && cause.name === 'AbortError')) {
 				error = cause instanceof Error ? cause.message : copy.prepareError();

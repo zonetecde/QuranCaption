@@ -1,4 +1,5 @@
-import posthog from 'posthog-js';
+import { allowed, catalogue, sections, type EventName } from './analyticsCatalogue';
+import { optedOut, outbox } from './analyticsOutbox';
 import { env } from '$env/dynamic/public';
 import { browser } from '$app/environment';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -10,6 +11,7 @@ import { get } from 'svelte/store';
 export type AnalyticsWorkflow = {
 	workflowId: string;
 	startedAt: number;
+	mode?: string;
 };
 
 export type AnalyticsWorkflowStatus = 'completed' | 'partial' | 'failed' | 'canceled' | 'skipped';
@@ -163,7 +165,7 @@ function classifyAnalyticsEdition(value: string): AnalyticsEditionSource {
  * @param {unknown} value Raw edition language.
  * @returns {string} Stable language code, other, or unknown.
  */
-function normalizeAnalyticsLanguage(value: unknown): string {
+export function normalizeAnalyticsLanguage(value: unknown): string {
 	if (typeof value !== 'string' || value.trim().length === 0) return 'unknown';
 	const language = value.trim().toLowerCase();
 	return (
@@ -300,7 +302,7 @@ export class AnalyticsService {
 	private static state: AnalyticsState = 'idle';
 	private static eventQueue: Array<{ eventName: string; properties?: UnknownRecord }> = [];
 	private static appOpenTracked = false;
-	private static appInstallationTracked = false;
+	static appInstallationTracked = false;
 	private static appUpdateTracked = false;
 
 	/**
@@ -322,37 +324,26 @@ export class AnalyticsService {
 			return;
 		}
 
-		if (!env.PUBLIC_POSTHOG_KEY || !env.PUBLIC_POSTHOG_HOST) {
-			console.warn('Analytics skipped: Missing PUBLIC_POSTHOG_KEY or PUBLIC_POSTHOG_HOST');
+		if (
+			!import.meta.env.PROD ||
+			import.meta.env.MODE === 'test' ||
+			import.meta.env.VITE_ANALYTICS_ENVIRONMENT === 'test' ||
+			!env.PUBLIC_POSTHOG_KEY ||
+			!env.PUBLIC_POSTHOG_HOST ||
+			optedOut(env.PUBLIC_POSTHOG_KEY)
+		) {
+			if (env.PUBLIC_POSTHOG_KEY && optedOut(env.PUBLIC_POSTHOG_KEY))
+				try {
+					localStorage.removeItem('qc.metrics.4');
+					localStorage.removeItem('qc.metrics.4.session');
+				} catch {}
+
 			this.disable();
 			return;
 		}
 
 		this.state = 'initializing';
 		try {
-			posthog.init(env.PUBLIC_POSTHOG_KEY, {
-				api_host: env.PUBLIC_POSTHOG_HOST,
-				capture_pageview: false,
-				capture_pageleave: false,
-				capture_exceptions: false,
-				save_campaign_params: false,
-				save_referrer: false,
-				property_denylist: [
-					'$current_url',
-					'$host',
-					'$pathname',
-					'$referrer',
-					'$referring_domain',
-					'$initial_referrer',
-					'$initial_referring_domain'
-				],
-				persistence: 'localStorage',
-				persistence_name: 'qurancaption_v4',
-				autocapture: false,
-				disable_session_recording: true,
-				person_profiles: 'identified_only'
-			});
-
 			let timer: number | undefined;
 			const timeout = new Promise<undefined>((resolve) => {
 				timer = window.setTimeout(resolve, 2000);
@@ -371,24 +362,38 @@ export class AnalyticsService {
 						? 'browser'
 						: 'unknown';
 
-			posthog.register({
-				app_name: 'Quran Caption',
+			if (!target) {
+				this.disable();
+				return;
+			}
+			this.deliver = outbox(env.PUBLIC_POSTHOG_KEY, env.PUBLIC_POSTHOG_HOST, {
 				platform,
 				app_platform: appPlatform,
-				app_environment:
-					target && import.meta.env.PROD && import.meta.env.VITE_ANALYTICS_ENVIRONMENT !== 'test'
-						? 'production'
-						: 'test',
-				android_version_code: target?.androidVersionCode ?? null,
-				analytics_schema_version: 3,
-				app_version: appVersion ?? '0.0.0',
-				app_locale: get(locale)
+				app_version: appVersion
 			});
-
 			this.state = 'ready';
+			try {
+				const pending = JSON.parse(localStorage.getItem('qc.metrics.4.session') ?? 'null');
+				if (
+					pending?.at > Date.now() - 7 * 86400000 &&
+					pending.s?.workflow_id !== this.session?.workflow_id
+				)
+					this.track('project_editing_session_completed', { ...pending.s, outcome: 'interrupted' });
+				localStorage.removeItem('qc.metrics.4.session');
+			} catch {}
 			this.flushQueue();
+			document.addEventListener('visibilitychange', () => this.checkpoint());
+			window.addEventListener('pagehide', () => {
+				this.checkpoint();
+				if (this.errors) {
+					this.track('error', { error_count: this.errors });
+					this.errors = 0;
+				}
+			});
+			window.setInterval(() => {
+				if (!document.hidden) this.checkpoint();
+			}, 15000);
 		} catch {
-			console.warn('Analytics initialization failed');
 			this.state = 'failed';
 			this.eventQueue = [];
 		}
@@ -412,33 +417,86 @@ export class AnalyticsService {
 
 		while (this.eventQueue.length > 0) {
 			const item = this.eventQueue.shift();
-			if (item) posthog.capture(item.eventName, item.properties);
+			if (item) this.track(item.eventName, item.properties);
 		}
 	}
 
-	/**
-	 * Sends an event after defensively sanitizing its properties.
-	 * @param {string} eventName Stable event name.
-	 * @param {UnknownRecord | undefined} properties Structural properties.
-	 * @returns {void}
-	 */
-	static track(eventName: string, properties?: UnknownRecord): void {
-		if (this.state === 'disabled' || this.state === 'failed') return;
+	private static deliver?: ReturnType<typeof outbox>;
+	private static session?: UnknownRecord;
+	private static section = '';
+	private static since = 0;
+	private static errors = 0;
+	private static recent = new Set<string>();
 
-		const sanitizedProperties = {
-			...sanitizeAnalyticsProperties(properties),
-			app_name: 'Quran Caption',
-			app_locale: get(locale)
-		};
-		if (this.state !== 'ready') {
-			if (this.eventQueue.length >= MAX_QUEUED_EVENTS) this.eventQueue.shift();
-			this.eventQueue.push({ eventName, properties: sanitizedProperties });
+	/** @param {string} [next] Active editor tab. @returns {void} Close the previous visible interval before switching. */
+	static checkpoint(next?: string): void {
+		const s = this.session;
+		if (!s) return;
+		const now = performance.now();
+		if (this.since && this.section) {
+			const ms = Math.max(0, Math.round(now - this.since));
+			const prop = this.section + '_ms';
+			s[prop] = Number(s[prop] ?? 0) + ms;
+			s.duration_ms = Number(s.duration_ms ?? 0) + ms;
+		}
+		if (next && sections.some((k) => k === next)) this.section = next;
+		this.since = typeof document !== 'undefined' && document.hidden ? 0 : now;
+		try {
+			if (this.deliver && !optedOut(env.PUBLIC_POSTHOG_KEY!))
+				localStorage.setItem('qc.metrics.4.session', JSON.stringify({ at: Date.now(), s }));
+		} catch {}
+	}
+
+	/** @param {string} key Counter. @param {number} amount Increment. @returns {void} Aggregate locally without sending. */
+	static increment(key: string, amount = 1): void {
+		if (this.session && catalogue.project_editing_session_completed.split(' ').includes(key))
+			this.session[key] = Number(this.session[key] ?? 0) + amount;
+	}
+
+	/** @param {string} key Dimension. @param {string} value Normalized category. @returns {void} Cap session cardinality. */
+	private static addCategory(key: string, value: string): void {
+		if (!this.session) return;
+		const values = new Set(
+			String(this.session[key] ?? '')
+				.split(',')
+				.filter(Boolean)
+		);
+		if (values.size < 20) values.add(value);
+		this.session[key] = [...values].sort().join(',');
+	}
+
+	/** @param {string} eventName Stable key. @param {UnknownRecord} properties Structural data.
+	 * @returns {void} Never allow analytics errors to affect an editor operation. */
+	static track(eventName: string, properties: UnknownRecord = {}): void {
+		if (
+			this.state === 'disabled' ||
+			this.state === 'failed' ||
+			!Object.hasOwn(catalogue, eventName)
+		)
 			return;
-		}
-
-		posthog.capture(eventName, sanitizedProperties);
+		try {
+			const event = eventName as EventName;
+			if (env.PUBLIC_ANALYTICS_SECONDARY === 'off' && /^(quran_|reflection_|error|ai_)/.test(event))
+				return;
+			const safe = allowed(event, {
+				project_type: this.session?.project_type,
+				is_batch_project: this.session?.is_batch_project,
+				...properties
+			});
+			const payload = { ...safe, app_locale: get(locale) };
+			if (event === 'app_update_detected' && safe.target_version) {
+				const key = 'qc.metrics.4.offer.' + safe.target_version;
+				try {
+					if (localStorage.getItem(key)) return;
+					if (this.deliver) localStorage.setItem(key, '1');
+				} catch {}
+			}
+			if (this.state !== 'ready') {
+				if (this.eventQueue.length >= MAX_QUEUED_EVENTS) this.eventQueue.shift();
+				this.eventQueue.push({ eventName: event, properties: payload });
+			} else this.deliver?.(event, payload);
+		} catch {}
 	}
-
 	/**
 	 * Creates a local workflow identifier and emits its start event.
 	 * @param {string} eventName Start event name.
@@ -448,9 +506,11 @@ export class AnalyticsService {
 	private static startWorkflow(eventName: string, properties?: UnknownRecord): AnalyticsWorkflow {
 		const workflow = {
 			workflowId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
-			startedAt: Date.now()
+			startedAt: Date.now(),
+			mode: typeof properties?.mode === 'string' ? properties.mode : undefined
 		};
-		this.track(eventName, { ...properties, workflow_id: workflow.workflowId });
+		if (eventName === 'video_export_started')
+			this.track(eventName, { ...properties, workflow_id: workflow.workflowId });
 		return workflow;
 	}
 
@@ -468,8 +528,19 @@ export class AnalyticsService {
 		status: AnalyticsWorkflowStatus,
 		properties?: UnknownRecord
 	): void {
+		if (this.recent.has(workflow.workflowId)) return;
+		this.recent.add(workflow.workflowId);
+		if (this.recent.size > 256) this.recent.delete(this.recent.values().next().value!);
 		this.track(eventName, {
 			...properties,
+			mode: workflow.mode ?? properties?.mode,
+			item_count: properties?.item_count ?? properties?.total_segments ?? properties?.total_verses,
+			completed_count:
+				properties?.completed_count ??
+				properties?.successful_segments ??
+				properties?.successful_verses,
+			failed_count:
+				properties?.failed_count ?? properties?.failed_segments ?? properties?.failed_verses,
 			workflow_id: workflow.workflowId,
 			outcome: status,
 			duration_ms: Math.max(0, Date.now() - workflow.startedAt)
@@ -483,7 +554,12 @@ export class AnalyticsService {
 	static trackAppOpened(): void {
 		if (this.appOpenTracked) return;
 		this.appOpenTracked = true;
-		this.track('app_opened');
+		let origin = 'unknown';
+		try {
+			origin = localStorage.getItem('qc.metrics.4.launched') ? 'returning' : 'first';
+			if (this.state !== 'disabled') localStorage.setItem('qc.metrics.4.launched', '1');
+		} catch {}
+		this.track('app_opened', { origin });
 	}
 
 	/**
@@ -506,6 +582,15 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackProjectOpened(projectKind?: string, isBatchProject = false): void {
+		this.session = {
+			project_type: projectKind,
+			is_batch_project: isBatchProject,
+			workflow_id: globalThis.crypto?.randomUUID?.(),
+			duration_ms: 0,
+			...Object.fromEntries(sections.map((k) => [k + '_ms', 0]))
+		};
+		this.since = 0;
+		this.checkpoint();
 		this.track('project_opened', {
 			project_type: projectKind,
 			is_batch_project: isBatchProject
@@ -514,18 +599,19 @@ export class AnalyticsService {
 
 	/**
 	 * Tracks a successfully imported project.
+	 * @param {string} project_type Imported project kind.
 	 * @returns {void}
 	 */
-	static trackProjectImported(): void {
-		this.track('project_imported', { source: 'project_file' });
+	static trackProjectImported(project_type: string): void {
+		this.track('project_imported', { project_type, is_batch_project: false });
 	}
 
 	/**
 	 * Tracks a successfully duplicated project.
 	 * @returns {void}
 	 */
-	static trackProjectDuplicated(): void {
-		this.track('project_duplicated');
+	static trackProjectDuplicated(project_type?: string): void {
+		this.track('project_duplicated', { project_type });
 	}
 
 	/**
@@ -535,23 +621,19 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackProjectEditingSessionCompleted(durationMs: number, properties?: UnknownRecord): void {
+		this.checkpoint();
 		this.track('project_editing_session_completed', {
 			...properties,
-			duration_ms: Math.max(0, Math.round(durationMs))
+			duration_ms: durationMs,
+			...this.session,
+			outcome: 'completed'
 		});
-	}
-
-	/**
-	 * Tracks active time spent in an editor section.
-	 * @param {string} section Stable section identifier.
-	 * @param {number} durationMs Active duration in milliseconds.
-	 * @returns {void}
-	 */
-	static trackEditorSectionViewed(section: string, durationMs: number): void {
-		this.track('editor_section_viewed', {
-			section,
-			duration_ms: Math.max(0, Math.round(durationMs))
-		});
+		this.session = undefined;
+		this.since = 0;
+		this.section = '';
+		try {
+			localStorage.removeItem('qc.metrics.4.session');
+		} catch {}
 	}
 
 	/**
@@ -561,7 +643,7 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackMediaImported(source: string, mediaType: string): void {
-		this.track('media_imported', { source, media_type: mediaType });
+		this.increment('media_' + mediaType.toLowerCase());
 	}
 
 	/**
@@ -586,9 +668,6 @@ export class AnalyticsService {
 		properties?: UnknownRecord
 	): void {
 		this.completeWorkflow('ai_segmentation_finished', workflow, status, properties);
-		if (status === 'completed') {
-			this.completeWorkflow('ai_segmentation_used', workflow, status, properties);
-		}
 	}
 
 	/**
@@ -613,9 +692,6 @@ export class AnalyticsService {
 		properties?: UnknownRecord
 	): void {
 		this.completeWorkflow('ai_translation_finished', workflow, status, properties);
-		if (status === 'completed') {
-			this.completeWorkflow('ai_translation_used', workflow, status, properties);
-		}
 	}
 
 	/**
@@ -640,9 +716,6 @@ export class AnalyticsService {
 		properties?: UnknownRecord
 	): void {
 		this.completeWorkflow('ai_bold_finished', workflow, status, properties);
-		if (status === 'completed') {
-			this.completeWorkflow('ai_bold_used', workflow, status, properties);
-		}
 	}
 
 	/**
@@ -667,9 +740,6 @@ export class AnalyticsService {
 		properties?: UnknownRecord
 	): void {
 		this.completeWorkflow('ai_wbw_translation_finished', workflow, status, properties);
-		if (status === 'completed') {
-			this.completeWorkflow('ai_wbw_translation_used', workflow, status, properties);
-		}
 	}
 
 	/**
@@ -684,11 +754,14 @@ export class AnalyticsService {
 		language?: string,
 		editionKey?: string
 	): void {
-		this.track('translation_added', {
-			edition_source: source,
-			edition_language: normalizeAnalyticsLanguage(language),
-			edition_key: editionKey
-		});
+		this.increment('translations_added');
+		this.addCategory('languages', normalizeAnalyticsLanguage(language));
+		this.addCategory(
+			'editions',
+			source === 'custom' || !editionKey || classifyAnalyticsEdition(editionKey) === 'custom'
+				? 'custom'
+				: editionKey.toLowerCase()
+		);
 	}
 
 	/**
@@ -760,7 +833,7 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackStylePresetSaved(properties?: UnknownRecord): void {
-		this.track('style_preset_saved', properties);
+		this.increment('presets_saved');
 	}
 
 	/**
@@ -769,7 +842,8 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackStylePresetApplied(properties?: UnknownRecord): void {
-		this.track('style_preset_applied', properties);
+		this.increment('presets_applied');
+		this.increment(properties?.source === 'community_cached' ? 'presets_library' : 'presets_local');
 	}
 
 	/**
@@ -850,7 +924,7 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackBatchCreated(properties: UnknownRecord): void {
-		this.track('batch_created', properties);
+		this.track('batch_created', { item_count: properties.project_count });
 	}
 
 	/**
@@ -1027,9 +1101,6 @@ export class AnalyticsService {
 	 * @returns {void}
 	 */
 	static trackError(error: Error): void {
-		this.track('error', {
-			error_code: 'uncaught_exception',
-			error_kind: error.name
-		});
+		this.errors = Math.min(100000, this.errors + 1);
 	}
 }

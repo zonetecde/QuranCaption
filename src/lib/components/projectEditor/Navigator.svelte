@@ -8,7 +8,6 @@
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import { display } from '$lib/runes/display.svelte';
-	import { onMount } from 'svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 	const ANALYTICS_SECTION_NAMES: Record<ProjectEditorTabs, string> = {
@@ -19,10 +18,6 @@
 		[ProjectEditorTabs.Animations]: 'animations',
 		[ProjectEditorTabs.Export]: 'export'
 	};
-
-	let activeAnalyticsSection = globalState.currentProject!.projectEditorState.currentTab;
-	let analyticsSectionActiveStartedAt: number | null = null;
-	let analyticsSectionDurationMs = 0;
 
 	const tabs = $derived([
 		{
@@ -42,10 +37,7 @@
 
 	$effect(() => {
 		const currentSection = globalState.currentProject!.projectEditorState.currentTab;
-		if (currentSection === activeAnalyticsSection) return;
-		trackActiveSection();
-		activeAnalyticsSection = currentSection;
-		resumeActiveSection();
+		AnalyticsService.checkpoint(ANALYTICS_SECTION_NAMES[currentSection]);
 	});
 
 	async function setActiveTab(tabValue: ProjectEditorTabs) {
@@ -59,55 +51,6 @@
 		globalState.currentProject!.projectEditorState.currentTab = tabValue;
 	}
 
-	/**
-	 * Suspend le chronometre de la section active.
-	 * @returns {void}
-	 */
-	function pauseActiveSection(): void {
-		if (analyticsSectionActiveStartedAt === null) return;
-		analyticsSectionDurationMs += Date.now() - analyticsSectionActiveStartedAt;
-		analyticsSectionActiveStartedAt = null;
-	}
-
-	/**
-	 * Reprend le chronometre lorsque l'application est visible.
-	 * @returns {void}
-	 */
-	function resumeActiveSection(): void {
-		if (document.hidden || analyticsSectionActiveStartedAt !== null) return;
-		analyticsSectionActiveStartedAt = Date.now();
-	}
-
-	/**
-	 * Emet la duree active de consultation de la section courante.
-	 * @returns {void}
-	 */
-	function trackActiveSection(): void {
-		pauseActiveSection();
-		AnalyticsService.trackEditorSectionViewed(
-			ANALYTICS_SECTION_NAMES[activeAnalyticsSection],
-			analyticsSectionDurationMs
-		);
-		analyticsSectionDurationMs = 0;
-	}
-
-	/**
-	 * Synchronise le chronometre avec la visibilite de l'application.
-	 * @returns {void}
-	 */
-	function handleVisibilityChange(): void {
-		if (document.hidden) pauseActiveSection();
-		else resumeActiveSection();
-	}
-
-	onMount(() => {
-		resumeActiveSection();
-		document.addEventListener('visibilitychange', handleVisibilityChange);
-		return () => {
-			document.removeEventListener('visibilitychange', handleVisibilityChange);
-			trackActiveSection();
-		};
-	});
 	import { isAndroid } from '$lib/platform/capabilities';
 	type ExportChoiceId = 'video' | 'subtitles' | 'chapters' | 'project' | 'thumbnail' | 'images';
 

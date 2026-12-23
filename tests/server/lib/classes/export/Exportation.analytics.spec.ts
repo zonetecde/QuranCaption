@@ -5,6 +5,53 @@ import { AnalyticsService, type AnalyticsWorkflow } from '$lib/services/app/Anal
 afterEach(() => vi.restoreAllMocks());
 
 describe('video export analytics terminal guard', () => {
+	it('keeps parallel attempts separate and excludes waiting and pauses from render time', () => {
+		const now = vi.spyOn(Date, 'now').mockReturnValue(10000);
+		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
+		const jobs = Array.from(
+			{ length: 101 },
+			(_, i) =>
+				new Exportation(
+					i,
+					'test.mp4',
+					'test.mp4',
+					{ width: 1920, height: 1080 },
+					0,
+					120000,
+					'',
+					ExportState.CapturingFrames,
+					30,
+					0,
+					0,
+					'',
+					ExportKind.Video
+				)
+		);
+		for (const job of jobs) job.startAnalytics({ is_batch_export: true });
+		now.mockReturnValue(50000);
+		for (const [i, job] of jobs.entries()) {
+			if (!i) {
+				expect(job.trackAnalyticsTerminal(ExportState.Canceled)).toBe(true);
+				continue;
+			}
+			job.renderStartedAt = new Date(15000).toISOString();
+			job.pausedMs = 5000;
+			expect(job.trackAnalyticsTerminal(ExportState.Exported)).toBe(true);
+			expect(job.trackAnalyticsTerminal(ExportState.Exported)).toBe(false);
+		}
+		const results = track.mock.calls.filter(([name]) => name === 'video_exported');
+		expect(results).toHaveLength(100);
+		expect(new Set(results.map(([, p]) => p?.workflow_id)).size).toBe(100);
+		expect(results[0][1]).toMatchObject({
+			queue_ms: 5000,
+			pause_ms: 5000,
+			render_ms: 30000,
+			video_duration_seconds: 120,
+			is_batch_export: true
+		});
+		expect(track.mock.calls.filter(([name]) => name === 'video_export_canceled')).toHaveLength(1);
+	});
+
 	it('emits only the first terminal transition with an allowlisted failure stage', () => {
 		const workflow: AnalyticsWorkflow = { workflowId: 'export-1', startedAt: 100 };
 		vi.spyOn(AnalyticsService, 'trackVideoExportStarted').mockReturnValue(workflow);

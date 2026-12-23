@@ -10,6 +10,7 @@
 		ExportState
 	} from '$lib/classes/export/Exportation.svelte';
 	import { Quran } from '$lib/classes/quran/Quran';
+	import { normalizeAnalyticsLanguage } from '$lib/services/app/AnalyticsService';
 	import { prepareRender } from '$lib/services/export/prepareRender';
 	const params = new URLSearchParams(location.search);
 	const exportId = params.get('id') ?? '';
@@ -56,11 +57,53 @@
 				if (notifications.cancellationRequested) throw new Error('EXPORT_CANCELLED');
 			}
 			const currentState = ExportState.CreatingVideo;
+			// Mesure la composition finale sans transférer les noms des pistes.
+			const metrics: Record<string, unknown> = {
+				promotion: !!output.promotion,
+				transparent: !!output.alpha,
+				item_count: output.images?.length
+			};
+			try {
+				const active = (start: number, end: number) =>
+					output.ranges.some((r) => start < r.end && end > r.start);
+				const animations = new Set<string>(),
+					languages = new Set<string>();
+				const editions = new Map(
+					project.content.projectTranslation.addedTranslationEditions.map((e) => [
+						e.name,
+						e.language
+					])
+				);
+				for (const scene of captions) {
+					if (!active(scene.start, scene.end)) continue;
+					for (const row of scene.rows) {
+						if (row.subtitle && row.runs.length && editions.has(row.id))
+							languages.add(normalizeAnalyticsLanguage(editions.get(row.id)));
+						for (const k of Object.keys(row.styles))
+							if (/^animation-[0-9]+$/.test(k)) animations.add(k.slice(10));
+					}
+				}
+				const effects = media.screen.filter((e) => e.opacity > 0 && active(e.start, e.end));
+				Object.assign(metrics, {
+					animated: animations.size > 0,
+					animation_types: [...animations].sort().join(','),
+					translated: languages.size > 0,
+					languages: [...languages].sort().join(','),
+					effects: effects.length > 0,
+					effect_types: [...new Set(effects.map((e) => e.code))].sort().join(','),
+					green: media.videos.some(
+						(v) => v.appearance.settings?.chroma && active(v.start * 1000, v.end * 1000)
+					)
+				});
+			} catch {
+				/* Une mesure manquante ne doit pas empêcher le rendu. */
+			}
 			await report({
 				exportId: id,
 				currentState,
 				progress: 0,
 				currentTime: 0,
+				metrics,
 				videoLength: totalDuration
 			});
 			let polling = false;

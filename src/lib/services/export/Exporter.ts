@@ -284,7 +284,12 @@ export default class Exporter {
 		const fileName = name.trim()
 			? ExportFileService.sanitizeFileName(name.replace(/\.json$/i, '')) + '.json'
 			: `qurancaption_project_${projectName}.json`;
-		await ExportFileService.saveTextFile(fileName, json, 'Project data');
+		AnalyticsService.track('project_data_exported', {
+			project_type: projectData.kind,
+			outcome: (await ExportFileService.saveTextFile(fileName, json, 'Project data'))
+				? 'completed'
+				: 'canceled'
+		});
 	}
 
 	/**
@@ -317,6 +322,10 @@ export default class Exporter {
 					folder: globalState.settings?.persistentUiState.androidExportFolder
 				});
 				await ExportFileService.trackExportedFile(uri, get(LL).home.exportProject(), fileName);
+				AnalyticsService.track('project_data_exported', {
+					project_type: project.kind,
+					outcome: 'completed'
+				});
 			} finally {
 				if (await exists(temporary)) await remove(temporary);
 			}
@@ -330,6 +339,10 @@ export default class Exporter {
 		const result = await ExportFileService.destination(filePath, true, (path, overwrite) =>
 			ProjectService.exportProjectPackage(projectData, path, overwrite)
 		);
+		AnalyticsService.track('project_data_exported', {
+			project_type: project.kind,
+			outcome: result ? 'completed' : 'canceled'
+		});
 		if (result)
 			await ExportFileService.trackExportedFile(result.path, get(LL).home.exportProject());
 	}
@@ -360,7 +373,12 @@ export default class Exporter {
 		const fileName = name.trim()
 			? ExportFileService.sanitizeFileName(name.replace(/\.json$/i, '')) + '.json'
 			: `qurancaption_subtitles_data_${projectName}.json`;
-		await ExportFileService.saveTextFile(fileName, content, 'Subtitle JSON');
+		AnalyticsService.track('project_data_exported', {
+			project_type: projectData.kind,
+			outcome: (await ExportFileService.saveTextFile(fileName, content, 'Subtitle JSON'))
+				? 'completed'
+				: 'canceled'
+		});
 	}
 
 	static async backupAllProjects() {
@@ -437,7 +455,14 @@ export default class Exporter {
 		const fileName = customFileName
 			? `${customFileName}.txt`
 			: `qurancaption_chapters_${projectName}.txt`;
-		await ExportFileService.saveTextFile(fileName, edited ?? result.content, 'YouTube chapters');
+		if (
+			!(await ExportFileService.saveTextFile(
+				fileName,
+				edited ?? result.content,
+				'YouTube chapters'
+			))
+		)
+			return;
 		AnalyticsService.trackYtbChaptersExport(
 			choice,
 			result.chapterCount,

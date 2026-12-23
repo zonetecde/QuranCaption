@@ -384,7 +384,7 @@
 			return;
 		}
 		const analyticsWorkflow = AnalyticsService.trackAiWbwTranslationStarted({
-			mode: 'advanced_wbw_translation',
+			mode: session.method,
 			model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
 			reasoning_effort: globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
 			total_batches: batches.length,
@@ -419,6 +419,10 @@
 					globalState.settings!.aiTranslationSettings.aiWbwTranslationCustomNote
 				);
 			} catch (error) {
+				AnalyticsService.trackAiWbwTranslationUsage(
+					analyticsWorkflow,
+					error instanceof DOMException && error.name === 'AbortError' ? 'canceled' : 'failed'
+				);
 				isRunning = false;
 				if (!(error instanceof DOMException && error.name === 'AbortError')) {
 					toast.error(error instanceof Error ? error.message : String(error));

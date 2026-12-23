@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
@@ -277,6 +278,7 @@
 		let valid = projectTask(sourceProject);
 		/** @returns {boolean} Le lot peut encore être appliqué dans la session d'origine. */
 		const isCurrent = () => isOpen() && valid() && !translationLock(sourceProject);
+		const analyticsWorkflow = AnalyticsService.trackSegmentationStarted({ mode: session.method });
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
@@ -290,6 +292,10 @@
 					() => String(isCurrent())
 				);
 			} catch (error) {
+				AnalyticsService.trackSegmentationUsage(
+					analyticsWorkflow,
+					error instanceof DOMException && error.name === 'AbortError' ? 'canceled' : 'failed'
+				);
 				isRunning = false;
 				if (isCurrent() && !(error instanceof DOMException && error.name === 'AbortError')) {
 					toast.error(error instanceof Error ? error.message : String(error));
@@ -381,6 +387,11 @@
 			completedBatches = batchIndex + 1;
 		}
 
+		AnalyticsService.trackSegmentationUsage(
+			analyticsWorkflow,
+			successfulSegments === 0 ? 'failed' : failedSegments ? 'partial' : 'completed',
+			{ completed_count: successfulSegments, failed_count: failedSegments }
+		);
 		isRunning = false;
 		activeBatchIds = new Set<string>();
 		const blocked = translationLock(sourceProject);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import posthog from 'posthog-js';
+import { outbox } from '$lib/services/app/analyticsOutbox';
 import {
 	AnalyticsService,
 	isMainAnalyticsSurface,
@@ -100,27 +100,17 @@ describe('analytics privacy sanitizer', () => {
 		expect(sanitizeAnalyticsProperties({ model: '   ' })).toEqual({ model: 'unknown' });
 	});
 
-	it('tracks stable translation sources without generated manual edition keys', () => {
-		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
-
-		AnalyticsService.trackTranslationAdded('quranenc', 'English');
-		AnalyticsService.trackTranslationAdded('quran_caption', 'French');
-		AnalyticsService.trackTranslationAdded('custom', 'English');
-
-		expect(track).toHaveBeenNthCalledWith(1, 'translation_added', {
-			edition_source: 'quranenc',
-			edition_language: 'en'
-		});
-		expect(track).toHaveBeenNthCalledWith(2, 'translation_added', {
-			edition_source: 'quran_caption',
-			edition_language: 'fr'
-		});
-		expect(track).toHaveBeenNthCalledWith(3, 'translation_added', {
-			edition_source: 'custom',
-			edition_language: 'en'
+	it('aggregates only public editions and coarse languages', () => {
+		AnalyticsService.trackProjectOpened('speech');
+		AnalyticsService.trackTranslationAdded('custom', 'English', 'qc-secret');
+		AnalyticsService.trackTranslationAdded('quranenc', 'French', 'enc-fr');
+		AnalyticsService.trackProjectEditingSessionCompleted(50);
+		expect(internals.eventQueue.at(-1)?.properties).toMatchObject({
+			translations_added: 2,
+			languages: 'en,fr',
+			editions: 'custom,enc-fr'
 		});
 	});
-
 	it('retains stable catalog edition keys while classifying their source', () => {
 		expect(sanitizeAnalyticsProperties({ edition_key: 'enc-english_saheeh' })).toEqual({
 			edition_source: 'quranenc',
@@ -141,24 +131,17 @@ describe('analytics privacy sanitizer', () => {
 });
 
 describe('analytics surface and queue', () => {
-	it('marks queued and immediate events as Quran Caption without allowing caller overrides', () => {
-		const capture = vi.spyOn(posthog, 'capture').mockReturnValue(undefined);
-		AnalyticsService.track('queued_event', { app_name: 'Minbar Studio', project_name: 'Private' });
-		expect(internals.eventQueue[0].properties).toEqual({
-			app_name: 'Quran Caption',
-			app_locale: 'en'
+	it('rejects undeclared events and untrusted dimensions', () => {
+		AnalyticsService.track('private_event');
+		AnalyticsService.track('project_created', {
+			app_name: 'wrong',
+			name: 'secret',
+			project_type: 'secret'
 		});
-		internals.state = 'ready';
-		AnalyticsService.track('immediate_event', {
-			app_name: 'Minbar Studio',
-			project_name: 'Private'
-		});
-		expect(capture).toHaveBeenCalledWith('immediate_event', {
-			app_name: 'Quran Caption',
-			app_locale: 'en'
-		});
+		expect(internals.eventQueue).toEqual([
+			{ eventName: 'project_created', properties: { app_locale: 'en' } }
+		]);
 	});
-
 	it('accepts only a top-level main surface outside the exporter route', () => {
 		expect(isMainAnalyticsSurface('/', true, 'main')).toBe(true);
 		expect(isMainAnalyticsSurface('/projects', true, undefined)).toBe(true);
@@ -169,11 +152,11 @@ describe('analytics surface and queue', () => {
 
 	it('bounds queued events and drops them after analytics is disabled or failed', () => {
 		for (let index = 0; index < 105; index++) {
-			AnalyticsService.track(`queued_${index}`, { index });
+			AnalyticsService.track('batch_created', { item_count: index });
 		}
 
 		expect(internals.eventQueue).toHaveLength(100);
-		expect(internals.eventQueue[0]).toMatchObject({ eventName: 'queued_5' });
+		expect(internals.eventQueue[0]).toMatchObject({ properties: { item_count: 5 } });
 
 		internals.state = 'disabled';
 		AnalyticsService.track('disabled_event');
@@ -184,9 +167,9 @@ describe('analytics surface and queue', () => {
 
 	it('captures the current locale on every event', () => {
 		setLocale('fr');
-		AnalyticsService.track('first_event');
+		AnalyticsService.track('project_created');
 		setLocale('id');
-		AnalyticsService.track('second_event');
+		AnalyticsService.track('project_opened');
 
 		expect(internals.eventQueue.map((event) => event.properties?.app_locale)).toEqual(['fr', 'id']);
 	});
@@ -231,21 +214,12 @@ describe('batch terminal count reconciliation', () => {
 });
 
 describe('typed analytics workflow construction', () => {
-	it('emits finished for failures and reserves historical used events for completions', () => {
-		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
-		const workflow: AnalyticsWorkflow = { workflowId: 'segmentation-1', startedAt: Date.now() };
-
-		AnalyticsService.trackSegmentationUsage(workflow, 'failed', { provider: 'cloud_v2' });
-		expect(track.mock.calls.map(([eventName]) => eventName)).toEqual(['ai_segmentation_finished']);
-
-		track.mockClear();
-		AnalyticsService.trackSegmentationUsage(workflow, 'completed', { provider: 'cloud_v2' });
-		expect(track.mock.calls.map(([eventName]) => eventName)).toEqual([
-			'ai_segmentation_finished',
-			'ai_segmentation_used'
-		]);
+	it('emits one result per operation even after repeated callbacks', () => {
+		const workflow = AnalyticsService.trackSegmentationStarted({ mode: 'local' });
+		AnalyticsService.trackSegmentationUsage(workflow, 'failed');
+		AnalyticsService.trackSegmentationUsage(workflow, 'completed');
+		expect(internals.eventQueue.map((e) => e.eventName)).toEqual(['ai_segmentation_finished']);
 	});
-
 	it('classifies word-by-word translation separately from AI bolding', () => {
 		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
 		const workflow = AnalyticsService.trackAiWbwTranslationStarted({ mode: 'advanced' });
@@ -254,11 +228,7 @@ describe('typed analytics workflow construction', () => {
 		});
 
 		const names = track.mock.calls.map(([eventName]) => eventName);
-		expect(names).toEqual([
-			'ai_wbw_translation_started',
-			'ai_wbw_translation_finished',
-			'ai_wbw_translation_used'
-		]);
+		expect(names).toEqual(['ai_wbw_translation_finished']);
 		expect(names.some((eventName) => eventName.startsWith('ai_bold'))).toBe(false);
 	});
 
@@ -273,15 +243,6 @@ describe('typed analytics workflow construction', () => {
 
 		expect(track).toHaveBeenNthCalledWith(
 			1,
-			'batch_stage_started',
-			expect.objectContaining({
-				stage: 'media_import',
-				item_count: 4,
-				workflow_id: workflow.workflowId
-			})
-		);
-		expect(track).toHaveBeenNthCalledWith(
-			2,
 			'batch_stage_completed',
 			expect.objectContaining({
 				stage: 'media_import',
@@ -302,7 +263,7 @@ describe('typed analytics workflow construction', () => {
 		AnalyticsService.trackQuranBookmarkChanged('add', 'partial', 2, 1);
 
 		expect(track).toHaveBeenNthCalledWith(
-			2,
+			1,
 			'quran_auth_finished',
 			expect.objectContaining({
 				workflow_id: auth.workflowId,
@@ -311,11 +272,11 @@ describe('typed analytics workflow construction', () => {
 				duration_ms: expect.any(Number)
 			})
 		);
-		expect(track).toHaveBeenNthCalledWith(3, 'quran_auth_disconnected', {
+		expect(track).toHaveBeenNthCalledWith(2, 'quran_auth_disconnected', {
 			scope_count: 3,
 			reason: 'user'
 		});
-		expect(track).toHaveBeenNthCalledWith(4, 'quran_bookmark_changed', {
+		expect(track).toHaveBeenNthCalledWith(3, 'quran_bookmark_changed', {
 			action: 'add',
 			outcome: 'partial',
 			change_count: 2,
@@ -344,38 +305,111 @@ describe('typed analytics workflow construction', () => {
 		});
 	});
 
-	it('registers the Android distribution and code before flushing the queued app open', async () => {
-		const fakeWindow = {
-			location: { pathname: '/' },
-			top: null as unknown,
-			setTimeout,
-			clearTimeout
-		};
-		fakeWindow.top = fakeWindow;
-		vi.stubGlobal('window', fakeWindow);
-		vi.spyOn(posthog, 'init').mockReturnValue(posthog);
-		const register = vi.spyOn(posthog, 'register').mockImplementation(() => undefined);
-		const capture = vi.spyOn(posthog, 'capture').mockImplementation(() => undefined);
-
-		const initializing = AnalyticsService.init();
-		AnalyticsService.trackAppOpened();
-		AnalyticsService.trackAppOpened();
-		await initializing;
-
-		expect(register).toHaveBeenCalledWith(
-			expect.objectContaining({
-				platform: 'android',
-				app_platform: 'mobile',
-				app_environment: 'test',
-				android_version_code: 4000005,
-				app_version: '4.0.5'
-			})
-		);
-		expect(register.mock.invocationCallOrder[0]).toBeLessThan(capture.mock.invocationCallOrder[0]);
-		expect(capture).toHaveBeenCalledOnce();
-		expect(capture.mock.calls[0][0]).toBe('app_opened');
+	it('sends nothing in tests even when configured', async () => {
+		const w = { location: { pathname: '/' }, top: {} as unknown };
+		w.top = w;
+		vi.stubGlobal('window', w);
+		await AnalyticsService.init();
+		expect(internals.state).toBe('disabled');
 	});
-
+	it('excludes the background interval and aggregates a long speech editing session', () => {
+		const clock = vi.spyOn(performance, 'now').mockReturnValue(1);
+		const doc = { hidden: false };
+		vi.stubGlobal('document', doc);
+		AnalyticsService.trackProjectOpened('speech');
+		AnalyticsService.checkpoint('animations');
+		for (let i = 0; i < 500; i++) AnalyticsService.trackMediaImported('local', 'video');
+		clock.mockReturnValue(3600001);
+		doc.hidden = true;
+		AnalyticsService.checkpoint();
+		clock.mockReturnValue(7200001);
+		doc.hidden = false;
+		AnalyticsService.checkpoint('style');
+		clock.mockReturnValue(7202001);
+		AnalyticsService.trackProjectEditingSessionCompleted(7202000);
+		expect(internals.eventQueue).toHaveLength(2);
+		expect(internals.eventQueue[1].properties).toMatchObject({
+			project_type: 'speech',
+			animations_ms: 3600000,
+			style_ms: 2000,
+			duration_ms: 3602000,
+			media_video: 500
+		});
+	});
+	it('combines twenty tab visits and three successful operations', () => {
+		AnalyticsService.trackProjectOpened('recitation');
+		for (let i = 0; i < 20; i++) AnalyticsService.checkpoint(i % 2 ? 'style' : 'animations');
+		AnalyticsService.trackAiBoldUsage(AnalyticsService.trackAiBoldStarted(), 'completed');
+		AnalyticsService.trackTranslationUsage(AnalyticsService.trackTranslationStarted(), 'completed');
+		AnalyticsService.trackAiWbwTranslationUsage(
+			AnalyticsService.trackAiWbwTranslationStarted(),
+			'completed'
+		);
+		AnalyticsService.trackProjectEditingSessionCompleted(100);
+		expect(internals.eventQueue.map((e) => e.eventName)).toEqual([
+			'project_opened',
+			'ai_bold_finished',
+			'ai_translation_finished',
+			'ai_wbw_translation_finished',
+			'project_editing_session_completed'
+		]);
+	});
+	it('keeps bounded anonymous batches offline, retries with the same UUID and respects opt-out', async () => {
+		vi.useFakeTimers();
+		try {
+			const map = new Map<string, string>();
+			const storage = {
+				getItem: (k: string) => map.get(k) ?? null,
+				setItem: (k: string, v: string) => map.set(k, v),
+				removeItem: (k: string) => map.delete(k)
+			};
+			const w = new EventTarget();
+			const send = vi.fn().mockRejectedValueOnce(Error()).mockResolvedValue({ ok: true });
+			for (const [k, v] of Object.entries({
+				window: Object.assign(w, { setTimeout, clearTimeout }),
+				navigator: { onLine: false },
+				document: { cookie: '' },
+				localStorage: storage,
+				sessionStorage: storage,
+				fetch: send
+			}))
+				vi.stubGlobal(k, v);
+			const push = outbox('public', 'https://example.test', {
+				platform: 'android',
+				app_version: '4.0.0',
+				app_platform: 'mobile'
+			});
+			push('video_exported', {
+				project_type: 'speech',
+				prompt: 'SENSITIVE',
+				codec: 'SENSITIVE',
+				video_width: 1080,
+				source: 'SENSITIVE',
+				project_name: 'SENSITIVE'
+			});
+			await vi.advanceTimersByTimeAsync(500);
+			expect(send).not.toHaveBeenCalled();
+			Object.assign(navigator, { onLine: true });
+			w.dispatchEvent(new Event('online'));
+			await vi.advanceTimersByTimeAsync(4500);
+			expect(send).toHaveBeenCalledTimes(2);
+			const body = send.mock.calls[0][1].body;
+			expect(body).toBe(send.mock.calls[1][1].body);
+			expect(body).not.toContain('SENSITIVE');
+			expect(JSON.parse(body).batch[0].properties).toMatchObject({
+				platform: 'android',
+				project_type: 'speech',
+				analytics_schema_version: 4
+			});
+			push('app_opened', {});
+			storage.setItem('__ph_opt_in_out_public', '0');
+			await vi.advanceTimersByTimeAsync(500);
+			expect(send).toHaveBeenCalledTimes(2);
+			expect(map.has('qc.metrics.4')).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 	it('emits installation and update transitions only once per process', () => {
 		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
 

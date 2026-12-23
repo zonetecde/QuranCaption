@@ -275,7 +275,7 @@
 			return;
 		}
 		const analyticsWorkflow = AnalyticsService.trackAiBoldStarted({
-			mode: 'advanced_bold',
+			mode: session.method,
 			model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
 			reasoning_effort: globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
 			total_batches: batches.length,
@@ -302,6 +302,10 @@
 					globalState.settings!.aiTranslationSettings.aiBoldCustomNote
 				);
 			} catch (error) {
+				AnalyticsService.trackAiBoldUsage(
+					analyticsWorkflow,
+					error instanceof DOMException && error.name === 'AbortError' ? 'canceled' : 'failed'
+				);
 				isRunning = false;
 				if (!(error instanceof DOMException && error.name === 'AbortError')) {
 					toast.error(error instanceof Error ? error.message : String(error));

@@ -1,4 +1,9 @@
-import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { transitionCatalog } from '$lib/core/transitions';
+import { scalar, screenPatch, excluded } from '$lib/services/ai/aiContract';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetType } from '$lib/classes/enums';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { AssetClip, CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { it, expect, vi, beforeAll } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
@@ -12,7 +17,9 @@ import { getProjectSession } from '$lib/editor/session/projectSession';
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import { prepare, targets } from '$lib/services/ai/assistant';
+import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
+import * as catalog from '$lib/services/translations/translationCatalog.svelte';
+import { prepare, targets, prepareEditor, translationResources } from '$lib/services/ai/assistant';
 import {
 	loadCustomStyleCategoryDefinition,
 	loadCompositeStyleDefinitions,
@@ -61,10 +68,11 @@ it('detects changes to the editor catalogue used by the API', () => {
 				...(loadCustomStyleCategoryDefinition().styles ?? []),
 				...loadCompositeStyleDefinitions()
 			].map((s) => [s.id, [s.valueType, s.valueMin, s.valueMax, s.options]])
-		)
+		),
+		transitions: transitionCatalog
 	});
 	expect(createHash('sha256').update(catalogue).digest('hex')).toBe(
-		'3cd23ed84e48a5f6a68472b9941f5d78ca83cd69233aece7ba3dfc050c3d34e7'
+		'86eb79f1f2d72ebd4b1a318fb34cfe9b14b2ab0fb87d2c5b6ba581b1d546b25c'
 	);
 });
 it('keeps an existing fade, creates one transaction and reopens both editions and rain', async () => {
@@ -93,12 +101,23 @@ it('keeps an existing fade, creates one transaction and reopens both editions an
 			{
 				target: 'global',
 				key: 'screen:rain',
-				value: { protect: true, behind: true, intensity: 20 }
+				value: {
+					protect: true,
+					behind: true,
+					intensity: 20,
+					controls: screenCatalogue.rain.controls,
+					tint: screenCatalogue.rain.tint
+				}
 			},
 			{ target: 'French', key: 'fade', value: 750 }
 		]
 	};
 	const plan = prepare(p, proposal);
+	expect(plan.diffs.find((d) => d.key === 'screen:rain')?.after).toEqual({
+		protect: true,
+		behind: true,
+		intensity: 20
+	});
 	expect(plan.diffs.at(-1)).toMatchObject({ before: '500 ms', after: '750 ms' });
 	expect(encodeProject(p)).toEqual(before);
 	plan.apply();
@@ -298,4 +317,220 @@ it('prepares an export range without exporting and restores it with the composit
 	expect(() =>
 		prepare(p, { summary: 'invalid', changes: [{ ...change, value: { publish: true } }] }, state)
 	).toThrow();
+});
+
+it('adds an installed translation with a mapped local style as one undoable edit', async () => {
+	const p = await fixture();
+	p.content.timeline
+		.getSubtitleTrack()
+		.clips.push(new SubtitleClip(0, 2000, 1, 1, 0, 3, '', [], true, true));
+	const { videoStyle, projectTranslation } = p.content;
+	videoStyle.getStylesOfTarget('English').setStyle('text-color', '#998877');
+	const data = VideoStylePresetSerializer.serialize(videoStyle, new Set(), p.content);
+	const presets = [
+		{
+			id: 7,
+			name: 'Sun',
+			data,
+			createdAt: '',
+			updatedAt: '',
+			resolution: { width: 1080, height: 1920 }
+		}
+	];
+	const edition = new Edition('fr', 'fr', 'Test', 'French', 'ltr', '', '', '', '1');
+	catalog.translationCatalog.availableTranslations.French = {
+		...catalog.translationCatalog.getTranslationMetadata('French'),
+		translations: [edition]
+	};
+	catalog.library.installed.fr = {
+		bytes: 1,
+		item: {
+			id: 'fr',
+			version: '1',
+			size: 1,
+			fonts: 0,
+			title: '',
+			author: 'Test',
+			language: 'fr',
+			direction: 'ltr',
+			source: '',
+			description: '',
+			sha256: '',
+			file: 'private'
+		}
+	};
+	const read = vi.spyOn(catalog, 'previewEdition').mockResolvedValue({
+		version: '1',
+		verses: [{ sura: 1, aya: 1, translation: 'Test', footnotes: '' }]
+	});
+	try {
+		expect(JSON.stringify(translationResources(p, presets))).not.toContain('private');
+		const proposal = {
+			summary: 'test',
+			changes: [
+				{
+					target: 'translations',
+					key: 'add',
+					value: { edition: 'fr', preset: 7, source: 'English' }
+				}
+			]
+		};
+		const history = getProjectSession(p).history;
+		const before = encodeProject(p);
+		const plan = await prepareEditor(p, proposal, presets);
+		expect(encodeProject(p)).toEqual(before);
+		expect(plan.diffs.some((d) => d.after === '#998877')).toBe(true);
+		await plan.apply();
+		expect(projectTranslation.versesTranslations.fr['1:1']).toBe('Test');
+		expect(videoStyle.getStylesOfTarget('fr').findStyle('text-color')?.value).toBe('#998877');
+		await expect(plan.apply()).rejects.toThrow();
+		const after = encodeProject(p);
+		expect(encodeProject(decodeProject(after))).toEqual(after);
+		expect(history.undo()).toBe(true);
+		expect(encodeProject(p)).toEqual(before);
+		expect(history.redo()).toBe(true);
+		expect(encodeProject(p)).toEqual(after);
+		p.content.timeline.getSubtitleTrack().locked = true;
+		await expect(prepareEditor(p, proposal, presets)).rejects.toThrow();
+	} finally {
+		read.mockRestore();
+		delete catalog.library.installed.fr;
+		delete catalog.translationCatalog.availableTranslations.French;
+	}
+});
+
+it('uses native split and visual groups on the requested adjacent Speech clips', async () => {
+	const p = new Project(
+		new ProjectDetail('Dotty', '', undefined, undefined, null, null, 'speech'),
+		await ProjectContent.getDefaultProjectContent('speech')
+	);
+	const tr = p.content.timeline.getSubtitleTrack();
+	const clip = new SpeechClip(0, 2000, 'Bonjour');
+	tr.clips.push(clip);
+	const history = getProjectSession(p).history;
+	const target = 'clip:' + clip.id;
+	const before = encodeProject(p);
+	const split = await prepareEditor(
+		p,
+		{ summary: 'test', changes: [{ target, key: 'splitKeep', value: 1000 }] },
+		[]
+	);
+	expect(encodeProject(p)).toEqual(before);
+	await split.apply();
+	expect(tr.clips).toHaveLength(2);
+	const value = { next: tr.clips[1].id, track: 'arabic' };
+	for (const key of ['mergeVisual', 'unmergeVisual']) {
+		await prepare(p, { summary: 'test', changes: [{ target, key, value }] }).apply();
+		expect(tr.linked(0, 'arabic')).toBe(key === 'mergeVisual');
+	}
+	for (let i = 0; i < 3; i++) expect(history.undo()).toBe(true);
+	expect(encodeProject(p)).toEqual(before);
+});
+it('refuses colliding copies and allows separate media cuts', async () => {
+	const p = await fixture();
+	const track = p.content.timeline.tracks.find((t) => t.type === 'Video')!;
+	const asset = new Asset();
+	asset.id = 1;
+	asset.type = AssetType.Video;
+	asset.filePath = 'fixture.mp4';
+	asset.duration = new Duration(5000);
+	p.content.assets.push(asset);
+	const clip = new AssetClip(0, 2000, 1);
+	track.clips.push(clip);
+	const history = getProjectSession(p).history;
+	const target = 'clip:' + clip.id;
+	expect(() =>
+		prepare(p, { summary: 'test', changes: [{ target, key: 'duplicate', value: 500 }] })
+	).toThrow();
+	for (const [key, value] of [
+		['duplicate', 2500],
+		['split', 1000]
+	] as const) {
+		await prepare(p, { summary: 'test', changes: [{ target, key, value }] }).apply();
+		expect(track.clips).toHaveLength(2);
+		expect(history.undo()).toBe(true);
+		expect(track.clips).toHaveLength(1);
+	}
+});
+
+it('uses native transitions at adjacent cuts and rejects locked, invalid or oversized edits', async () => {
+	const p = await fixture();
+	const track = p.content.timeline.tracks.find((t) => t.type === 'Video')!;
+	const asset = new Asset();
+	asset.id = 1;
+	asset.type = AssetType.Video;
+	asset.duration = new Duration(5000);
+	asset.filePath = 'fixture.mp4';
+	p.content.assets.push(asset);
+	const first = new AssetClip(0, 2000, 1),
+		next = new AssetClip(2000, 4000, 1);
+	next.sourceStartTime = 1000;
+	track.clips.push(first, next);
+	const value = { next: next.id, effect: 'cross-dissolve', duration: 500, alignment: 'center' };
+	/** @param {unknown} data Réglages. @returns {ReturnType<typeof prepare>} Plan de transition. */
+	const change = (data: unknown) =>
+		prepare(p, {
+			summary: 'test',
+			changes: [{ target: 'clip:' + first.id, key: 'transition', value: data }]
+		});
+	track.locked = true;
+	expect(() => change(value)).toThrow();
+	track.locked = false;
+	expect(() => change({ ...value, duration: 10000 })).toThrow();
+	expect(() => change({ ...value, effect: 'cross-fade-0db' })).toThrow();
+	for (const [effect, definition] of Object.entries(transitionCatalog)) {
+		if (definition.kind === 'video') expect(change({ ...value, effect }).diffs).toHaveLength(1);
+	}
+	await change(value).apply();
+	expect(track.transitions[0]).toMatchObject({ duration: 500, effect: value.effect });
+	await change({ ...value, duration: 350 }).apply();
+	expect(track.transitions[0].duration).toBe(350);
+	await change({ next: next.id, remove: true }).apply();
+	expect(track.transitions).toHaveLength(0);
+	expect(getProjectSession(p).history.undo()).toBe(true);
+	expect(track.transitions[0].duration).toBe(350);
+});
+it('validates catalogue limits, family controls and every native animation variant', async () => {
+	for (const category of [
+		...loadStyleCategoryDefinitions('global'),
+		...loadStyleCategoryDefinitions('subtitle'),
+		loadCustomStyleCategoryDefinition()
+	]) {
+		for (const definition of category.styles ?? []) {
+			if (excluded.includes(definition.id)) continue;
+			if (definition.valueType === 'number') {
+				const low = definition.valueMin ?? -540,
+					high = definition.valueMax ?? 540;
+				for (const n of [low, high]) expect(scalar(n, definition), definition.id).toBe(true);
+				for (const n of [low - 1, high + 1, NaN])
+					expect(scalar(n, definition), definition.id).toBe(false);
+			} else if (definition.valueType === 'select') {
+				for (const option of definition.options ?? [])
+					expect(scalar(option, definition)).toBe(true);
+				expect(scalar('__invalid__', definition)).toBe(false);
+			}
+		}
+	}
+	for (const { controls } of Object.values(screenCatalogue))
+		for (const id of Object.keys(controls)) {
+			for (const n of [0, 100, -1, 101])
+				expect(screenPatch({ controls: { [id]: n } }, controls)).toBe(n >= 0 && n <= 100);
+		}
+	const p = await fixture();
+	for (const [family, count] of animationVariantCounts.entries()) {
+		const key = 'animation-' + family;
+		for (let variant = 0; variant < count; variant++) {
+			const changes = [{ target: 'French', key, value: { variant } }];
+			expect(
+				() => prepare(p, { summary: 'test', changes }),
+				key + ' variant ' + variant
+			).not.toThrow();
+		}
+		expect(() =>
+			prepare(p, {
+				summary: 'test',
+				changes: [{ target: 'French', key, value: { variant: count } }]
+			})
+		).toThrow();
+	}
 });

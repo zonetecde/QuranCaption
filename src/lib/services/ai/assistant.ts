@@ -1,9 +1,25 @@
 import {
 	applyTimelineEdit,
+	duplicateTimelineClips,
+	splitTimelineClips,
 	planTimelineMove,
 	planTimelineTrim,
 	type TimelineEditPlan
 } from '$lib/editor/timeline/timelineEdits';
+import { editionInfo, presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
+import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
+import { readStyles } from '$lib/classes/styles/styleDocument';
+import { presetGroup } from '$lib/services/styles/StylePresetApplicationService';
+import {
+	library,
+	translationCatalog,
+	previewEdition
+} from '$lib/services/translations/translationCatalog.svelte';
+import { annotatedVerse } from '$lib/services/translations/footnotes';
+import { validTrackTransition, type TrackTransition } from '$lib/core/transitions';
+import { planTransition } from '$lib/editor/timeline/transitionPlan';
+import { setTransition, removeTransition } from '$lib/editor/timeline/timelineTransitions';
+import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '$lib/classes/project/Project';
 import type { StyleName } from '$lib/classes/styles/types';
 import {
@@ -30,7 +46,8 @@ import { videoEncoding } from '$lib/services/export/videoEncoding';
 import { retainedRanges } from '$lib/services/export/exportRanges';
 import { isAndroid } from '$lib/platform/capabilities';
 import { CustomTextClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { canSplit } from '$lib/core/tracks';
+import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { customTextClip } from '$lib/editor/styles/textTrackStyles';
 import { defaultAnimation } from '$lib/editor/styles/animations';
 import {
@@ -63,6 +80,8 @@ import { get } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 
 export type Proposal = {
+	batch?: 'selectedScope' | 'entireScope';
+	members?: number[];
 	summary: string;
 	changes: Change[];
 	selection?: number[];
@@ -82,6 +101,9 @@ export function targets(project: Project) {
 	]);
 	return [
 		'project',
+		...(kind === 'recitation' && !content.timeline.getSubtitleTrack().locked
+			? ['translations']
+			: []),
 		...(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms > 0 ? ['export'] : []),
 		...content.timeline.tracks.flatMap((track) =>
 			track.locked
@@ -155,6 +177,193 @@ export function validateReply(reply: Reply, source?: ProjectFile) {
 	} else if (reply.candidate) throw invalid;
 }
 
+/**
+ * @param {Project} project Projet ouvert.
+ * @param {SavedVideoStylePreset[]} presets Presets de l’appareil.
+ * @returns {object|undefined} Identifiants et libellés, sans fichiers, textes de versets ni images.
+ */
+export function translationResources(project: Project, presets: SavedVideoStylePreset[]) {
+	const { projectTranslation: pt, videoStyle, timeline } = project.content;
+	if (project.kind !== 'recitation' || timeline.getSubtitleTrack().locked) return;
+	const installed = pt.projectRefs(project).length
+		? Object.values(translationCatalog.availableTranslations)
+				.flatMap((group) => group.translations)
+				.filter(
+					(e) =>
+						!e.personal &&
+						e.name === e.key &&
+						library.installed[e.key]?.item?.id === e.key &&
+						!videoStyle.doesTargetStyleExist(e.name) &&
+						!pt.addedTranslationEditions.some((t) => t.name === e.name) &&
+						!layerFlags(project.content, e.name).locked
+				)
+				.map(editionInfo)
+		: [];
+	return {
+		installed,
+		presets: presets
+			.filter((p) => p.data.product === presetProduct(project.kind) && p.data.translations.length)
+			.map(({ id, name, data }) => ({
+				id,
+				name,
+				translations: data.translations.map(({ name, label, language }) => ({
+					name,
+					label,
+					language
+				}))
+			}))
+	};
+}
+
+/**
+ * @param {Project} project Projet courant ou copie de comparaison.
+ * @param {Proposal} proposal Proposition reçue.
+ * @param {SavedVideoStylePreset[]} presets Ressources disponibles au moment de la décision.
+ * @param {ExportState} [output] Réglages de la session.
+ * @returns {Promise<ReturnType<typeof prepare>>} Plan vérifié sans téléchargement ni installation.
+ */
+export async function prepareEditor(
+	project: Project,
+	proposal: Proposal,
+	presets: SavedVideoStylePreset[],
+	output?: ExportState
+): Promise<ReturnType<typeof prepare>> {
+	const change = proposal.changes[0];
+	if (change?.target !== 'translations') {
+		const plan = prepare(project, proposal, output);
+		if (
+			change &&
+			(change.key === 'split' || change.key === 'splitKeep') &&
+			plan.diffs[0]?.clip !== undefined
+		) {
+			// Le découpage natif peut conserver le texte des deux côtés faute d’alignement.
+			const copy = project.clone();
+			getProjectSession(copy);
+			await prepare(copy, proposal).apply();
+			const clips = copy.content.timeline.getSubtitleTrack().clips;
+			const index = clips.findIndex((c) => c.id === plan.diffs[0].clip);
+			const left = clips[index],
+				right = clips[index + 1];
+			if (
+				!isTimedSubtitle(left) ||
+				!isTimedSubtitle(right) ||
+				(change.key === 'split' && (!left.alignmentMetadata || !right.alignmentMetadata))
+			)
+				throw new Error(get(LL).editor.manualAi.invalid());
+			plan.diffs[0].after = [left, right].map(
+				(c) => c.startTime + '–' + c.endTime + ' ms · ' + c.text
+			);
+		}
+		return plan;
+	}
+	const { key, value, scope, time } = change;
+	const labels = get(LL);
+	const invalid = new Error(labels.editor.manualAi.invalid());
+	const available = translationResources(project, presets);
+	if (
+		!available ||
+		proposal.changes.length !== 1 ||
+		time !== undefined ||
+		(scope !== undefined && scope !== 'project') ||
+		!['add', 'preset'].includes(key) ||
+		!record(value) ||
+		Object.keys(value).some((k) => !['edition', 'preset', 'source'].includes(k)) ||
+		typeof value.edition !== 'string'
+	)
+		throw invalid;
+	const { edition: name, preset, source } = value;
+	const { projectTranslation: pt, videoStyle } = project.content;
+	const adding = key === 'add';
+	const edition = adding
+		? translationCatalog.getEdition(name)
+		: pt.addedTranslationEditions.find((e) => e.name === name);
+	if (
+		!edition ||
+		layerFlags(project.content, name).locked ||
+		(adding && !available.installed.some((e) => e.name === name))
+	)
+		throw invalid;
+	const current = projectTask(project);
+	const styles = adding
+		? await videoStyle.prepareStylesForEdition(edition)
+		: videoStyle.styles.find((t) => t.target === name);
+	if (!styles || !current()) throw invalid;
+	const diffs: ReturnType<typeof prepare>['diffs'] = [];
+	const changes: Change[] = [];
+	const label = edition.author || edition.title || edition.language;
+	if (adding) diffs.push({ target: label, key: 'add', before: null, after: edition.language });
+	if (preset !== undefined) {
+		const saved = presets.find((p) => p.id === preset);
+		const origin = available.presets
+			.find((p) => p.id === preset)
+			?.translations.find((t) => t.name === source);
+		if (!saved || !origin) throw invalid;
+		const row = readStyles(saved.data.videoStyle, true).find((r) => r.target === source);
+		if (!row) throw invalid;
+		diffs.push({ target: label, key: 'preset', before: origin.label, after: saved.name });
+		for (const category of row.categories)
+			for (const style of category.styles) {
+				const id = style.id as StyleName;
+				if (
+					excluded.includes(id) ||
+					id === 'text-direction' ||
+					id.endsWith('font-family') ||
+					!['number', 'select', 'boolean', 'color'].includes(style.valueType) ||
+					!saved.data.groups.includes(presetGroup(name, category.id, id))
+				)
+					continue;
+				const dest = styles.findStyle(id);
+				if (!dest || same(dest.value, style.value)) continue;
+				if (
+					!scalar(style.value, dest) ||
+					style.keyframes.length ||
+					dest.keyframes.length ||
+					dest.quickPreset ||
+					style.quickPreset
+				)
+					throw invalid;
+				if (adding) {
+					diffs.push({ target: label, key: id, before: dest.value, after: style.value });
+					dest.value = style.value;
+				} else changes.push({ target: name, key: id, value: style.value });
+			}
+	} else if (!adding || source !== undefined) throw invalid;
+	if (!adding) {
+		if (!changes.length) throw invalid;
+		const plan = prepare(project, { summary: proposal.summary, changes });
+		return { ...plan, diffs: [...diffs, ...plan.diffs] };
+	}
+	const refs = new Set(pt.projectRefs(project));
+	const text: Record<string, string> = {};
+	if (!library.installed[name]?.item) throw invalid;
+	const resource = await previewEdition(edition);
+	for (const row of resource.verses) {
+		const ref = row.sura + ':' + row.aya;
+		if (refs.has(ref)) text[ref] = annotatedVerse(row, false).text;
+	}
+	if (!current() || !refs.size || [...refs].some((ref) => !text[ref]?.trim())) throw invalid;
+	return {
+		diffs,
+		/** @returns {Promise<void>} Insère le texte installé et son style dans la même commande native. */
+		async apply() {
+			if (!current() || !library.installed[name]?.item || layerFlags(project.content, name).locked)
+				throw invalid;
+			const added = await pt.addEditions(
+				project,
+				[{ ...edition, includeNotes: false }],
+				{ [name]: text },
+				false,
+				false,
+				undefined,
+				undefined,
+				styles
+			);
+			if (!added.length) throw invalid;
+			projectChanged(project, 'style');
+		}
+	};
+}
+
 /** @param {Project} project Projet de la requête.
  * @param {Proposal} proposal Changements proposés.
  * @param {ExportState} [output] Réglages d’export de cette session.
@@ -187,6 +396,192 @@ export function prepare(project: Project, proposal: Proposal, output?: ExportSta
 			const item = clips.get(Number(target.slice(5)));
 			if (local || !item || isClipLocked(content, item.track, item.clip.id)) throw invalid;
 			const { clip } = item;
+			if (key === 'transition') {
+				if (
+					proposal.changes.length !== 1 ||
+					time !== undefined ||
+					!record(value) ||
+					!(clip instanceof AssetClip) ||
+					typeof value.next !== 'number'
+				)
+					throw invalid;
+				const { track } = item;
+				const next = clips.get(value.next);
+				if (
+					next?.track !== track ||
+					!(next.clip instanceof AssetClip) ||
+					next.clip.startTime !== clip.endTime ||
+					isClipLocked(content, track, next.clip.id)
+				)
+					throw invalid;
+				const before = track.transitions.find(
+					(t) => t.outgoingId === clip.id && t.incomingId === next.clip.id
+				);
+				let after: TrackTransition | undefined;
+				if (value.remove === true) {
+					if (!before || Object.keys(value).length !== 2) throw invalid;
+				} else {
+					const candidate = {
+						outgoingId: clip.id,
+						incomingId: next.clip.id,
+						alignment: value.alignment,
+						effect: value.effect,
+						duration: value.duration,
+						curve: before?.curve ?? [1 / 3, 2 / 3],
+						settings: before && before.effect === value.effect ? before.settings : {}
+					};
+					if (
+						Object.keys(value).length !== 4 ||
+						!validTrackTransition(candidate) ||
+						!Number.isInteger(candidate.duration) ||
+						candidate.duration > 86400000 ||
+						planTransition(
+							project,
+							track,
+							candidate,
+							candidate,
+							candidate.duration,
+							candidate.alignment,
+							false,
+							before
+						)?.transition.duration !== candidate.duration
+					)
+						throw invalid;
+					after = candidate;
+				}
+				const labels = get(LL).editor.transitions;
+				/** @param {TrackTransition} [t] Transition à cette coupe. @returns {string} Résumé localisé. */
+				const describe = (t?: TrackTransition) =>
+					t
+						? [labels.effects[t.effect](), t.duration + ' ms', labels[t.alignment]()].join(' · ')
+						: '—';
+				if (
+					before &&
+					after &&
+					before.effect === after.effect &&
+					before.duration === after.duration &&
+					before.alignment === after.alignment
+				)
+					continue;
+				diffs.push({
+					target: clip.endTime + ' ms',
+					key: labels.title(),
+					before: describe(before),
+					after: describe(after)
+				});
+				edits.push(() => {
+					if (
+						!(after
+							? setTransition(project, track, after)
+							: removeTransition(project, track, before!))
+					)
+						throw invalid;
+				});
+				continue;
+			}
+			if (['split', 'splitKeep', 'duplicate', 'mergeVisual', 'unmergeVisual'].includes(key)) {
+				if (proposal.changes.length !== 1 || time !== undefined) throw invalid;
+				const current = projectTask(project);
+				const track = timeline.getSubtitleTrack();
+				const interval = clip.startTime + '–' + clip.endTime + ' ms';
+				if (key === 'mergeVisual' || key === 'unmergeVisual') {
+					if (!record(value) || Object.keys(value).length !== 2 || typeof value.track !== 'string')
+						throw invalid;
+					const layer = value.track;
+					const index = track.clips.findIndex((c) => c.id === clip.id);
+					const next = track.clips[index + 1];
+					if (
+						!isTimedSubtitle(clip) ||
+						!isTimedSubtitle(next) ||
+						next.id !== value.next ||
+						!available.has(layer) ||
+						(layer !== 'arabic' &&
+							(!clip.translations[layer] ||
+								!next.translations[layer] ||
+								!content.projectTranslation.addedTranslationEditions.some(
+									(e) => e.name === layer
+								))) ||
+						!track.getVisualMergeSelection([clip, next]) ||
+						!track.canUseArabicVisualMerge([clip, next]) ||
+						track.linked(index, layer) !== (key === 'unmergeVisual')
+					)
+						throw invalid;
+					diffs.push({
+						target: layer,
+						key,
+						clip: clip.id,
+						before: clip.text + ' | ' + next.text,
+						after: key === 'mergeVisual'
+					});
+					edits.push(() => {
+						if (
+							!(key === 'mergeVisual'
+								? track.applyVisualMerge([clip, next], layer)
+								: track.splitVisualMergeBetween(clip, next, layer))
+						)
+							throw invalid;
+					});
+					continue;
+				}
+				if (
+					!bounded(value, 0, 86400000) ||
+					!Number.isInteger(value) ||
+					(key !== 'duplicate' && !canSplit(clip, value))
+				)
+					throw invalid;
+				const subtitle = isTimedSubtitle(clip);
+				if (clip instanceof AssetClip) {
+					if (
+						key === 'splitKeep' ||
+						clip.loopUntilAudioEnd ||
+						clip.linkId != null ||
+						clip.streamPair ||
+						!content.assets.some((asset) => asset.id === clip.assetId) ||
+						item.track.transitions.some(
+							(t) => t.outgoingId === clip.id || t.incomingId === clip.id
+						) ||
+						track.clips.some((c) => c.audioClipId === clip.id)
+					)
+						throw invalid;
+					if (
+						key === 'duplicate' &&
+						item.track.clips.some(
+							(c) => c.endTime > value && c.startTime < value + clip.endTime - clip.startTime
+						)
+					)
+						throw invalid;
+				} else if (
+					!subtitle ||
+					key === 'duplicate' ||
+					Object.keys(clip.visualMerges).length ||
+					(key === 'split' && !clip.alignmentMetadata?.words.length)
+				)
+					throw invalid;
+				diffs.push({
+					target: subtitle ? 'arabic' : item.track.name || item.track.type,
+					key,
+					clip: subtitle ? clip.id : undefined,
+					before: interval,
+					after: value + ' ms'
+				});
+				return {
+					diffs,
+					/** @returns {Promise<void>} Délègue la coupe ou la copie à la commande native du projet. */
+					async apply() {
+						if (!current() || isClipLocked(content, item.track, clip.id)) throw invalid;
+						const ok = subtitle
+							? await track.splitSubtitle(clip.id, value, {
+									forceExactCursor: true,
+									duplicateText: key === 'splitKeep'
+								})
+							: key === 'duplicate'
+								? duplicateTimelineClips(project, [clip.id], value, item.track)?.length === 1
+								: await splitTimelineClips(project, [clip.id], value);
+						if (!ok) throw invalid;
+						projectChanged(project, 'clips');
+					}
+				};
+			}
 			if (['move', 'trimStart', 'trimEnd'].includes(key)) {
 				if (
 					proposal.changes.length !== 1 ||
@@ -358,7 +753,27 @@ export function prepare(project: Project, proposal: Proposal, output?: ExportSta
 				controls: { ...base.controls, ...(record(controls) ? controls : {}) }
 			};
 			if (!validScreen(effect)) throw invalid;
-			diffs.push({ target, key, before: existing?.kind, after: value });
+			const before: Record<string, unknown> = {};
+			const after: Record<string, unknown> = {};
+			// Un nouvel effet reprend les valeurs du catalogue sans les lister dans la proposition.
+			for (const [k, v] of [
+				...Object.entries(patch),
+				...Object.entries(record(controls) ? controls : {})
+			]) {
+				const old = Reflect.get(Object.hasOwn(base.controls, k) ? base.controls : base, k);
+				if (!same(old, v)) {
+					if (existing) before[k] = old;
+					after[k] = v;
+				}
+			}
+			if (behind) after.behind = true;
+			if (!Object.keys(after).length && existing) continue;
+			diffs.push({
+				target,
+				key,
+				before: Object.keys(before).length ? before : undefined,
+				after: Object.keys(after).length ? after : true
+			});
 			edits.push(() => {
 				const id = existing ? key : addScreens(content, [effect]);
 				if (existing) editScreen(content, id, effect);

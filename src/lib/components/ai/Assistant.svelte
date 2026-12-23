@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { transitionRange } from '$lib/core/transitions';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -9,6 +10,8 @@
 	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
 	import AiWaiting from './AiWaiting.svelte';
 	import { community, consentKey, type CommunityProgress } from '$lib/services/ai/community';
+	import { planFor } from './batch';
+	import { recipients, collective } from '$lib/services/batch/collective.svelte';
 	import { assistantDock } from './assistantDock.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { encodeProject } from '$lib/editor/session/projectFile';
@@ -19,7 +22,14 @@
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { screenKinds, type ScreenKind } from '$lib/core/screenEffects';
 	import { contract } from '$lib/services/ai/aiContract';
-	import { prepare, targets, validateReply, type Reply } from '$lib/services/ai/assistant';
+	import {
+		prepareEditor,
+		translationResources,
+		type prepare,
+		targets,
+		validateReply,
+		type Reply
+	} from '$lib/services/ai/assistant';
 	import { coverImage, presetCoverTimes } from '$lib/services/styles/presetScene';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { getOverlayLayerOrder, layerFlags } from '$lib/services/styles/OverlayLayerService';
@@ -40,7 +50,8 @@
 		images?: string[];
 		reply: Reply;
 		diffs?: ReturnType<typeof prepare>['diffs'];
-		state?: 'available' | 'applied' | 'declined' | 'expired';
+		appliedCount?: number;
+		state?: 'available' | 'applied' | 'declined' | 'expired' | 'partial';
 	};
 	type Thread = {
 		id: string;
@@ -207,9 +218,29 @@
 			const snapshot = owner ? encodeProject(owner) : undefined;
 			const routes = Array.from(destinations(owner).keys());
 			const editor = owner?.projectEditorState;
+			const resources = owner
+				? translationResources(owner, globalState.settings?.savedVideoStylePresets ?? [])
+				: undefined;
+			const mapping = {
+				preset: resources?.presets.map((p) => p.id),
+				source: resources?.presets.flatMap((p) => p.translations.map((t) => t.name))
+			};
+			const members = owner ? recipients(owner) : [];
 			const context = {
+				batch:
+					members.length > 1
+						? {
+								scope: globalState.shared.batchReview.writeScope,
+								count: members.length,
+								contract:
+									'Optional proposal.batch equals the exact active scope only for explicit cross-project requests. Only static source or translation styles (number, select, color, boolean). Omit for a single project.'
+							}
+						: undefined,
 				contract,
 				clipScope: true,
+				translationResources: resources,
+				structureEdits: true,
+				transitionEdits: true,
 				animationNames: owner
 					? animationVariantCounts.map((count, i) =>
 							Array.from({ length: count }, (_, v) => animationName(i, v))
@@ -219,6 +250,34 @@
 				duration: owner?.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms,
 				layerOrder: owner ? getOverlayLayerOrder(owner.content) : undefined,
 				commands: [
+					...(resources
+						? [
+								{
+									singleChange: true,
+									target: 'translations',
+									key: 'add',
+									value: { edition: resources.installed.map((e) => e.name), ...mapping },
+									description:
+										'Add one new project edition, optionally styled from a local preset translation in the same operation.'
+								},
+								{
+									singleChange: true,
+									target: 'translations',
+									key: 'preset',
+									value: {
+										edition: owner?.content.projectTranslation.addedTranslationEditions.map(
+											(e) => e.name
+										),
+										...mapping
+									},
+									description:
+										'Copy local preset translation style to an existing project edition across languages.'
+								},
+								'Translation value properties are enums, select one scalar per property. Static appearance only, preserving fonts, reading, direction and animation.'
+							]
+						: []),
+					'Single media cut: target clip:<outgoing id>, key transition, value {next:incoming numeric id,effect,alignment:start|center|end,duration:integer ms} or {next,remove:true}. Use adjacent media of the same track and matching effect kind.',
+					'Standalone clip:<id> operations: split at absolute ms (aligned words or independent media), splitKeep at absolute ms (repeat subtitle text), duplicate at free absolute ms (independent media), mergeVisual or unmergeVisual with {next:adjacent subtitle numeric id,track:text track name}.',
 					'export/settings object: selectedChoice video|subtitles|images|thumbnail|chapters, videoStartTime + videoEndTime ms, skipRanges [{startTime,endTime}], exportOnlyRecitation boolean, fps 1..120, videoCodec h264|h265, bitrate 0 or 0.1..200, audioKbps 96|128|192|256|320, keyframes 0..60, subtitleFormat SRT|VTT. Native confirmation only. Speech excludes thumbnail, chapters and recitation. Android excludes images.',
 					'Style scope clip:<id> for one matched subtitle',
 					'Track order bottom to top: track target, key above or below, value other text track ID',
@@ -267,6 +326,7 @@
 						});
 				}
 			)) as Reply;
+			if (reply.proposal) reply.proposal.members = reply.proposal.batch ? members : undefined;
 			if (reply.proposal)
 				reply.proposal.selection = reply.proposal.changes.some((c) => c.scope === 'selection')
 					? context.selection
@@ -276,7 +336,7 @@
 			const state = reply.proposal ? 'available' : undefined;
 			const diffs =
 				reply.proposal && owner && check() && owner === project
-					? prepare(owner, reply.proposal, owner.projectEditorState.export).diffs
+					? (await planFor(owner, reply.proposal)).diffs
 					: undefined;
 			const follow =
 				t === current &&
@@ -337,15 +397,14 @@
 					: typeof value === 'object'
 						? Object.entries(value)
 								.map(([k, v]) => {
-									const label = Object.hasOwn($LL.style.screens, k)
-										? $LL.style.screens[k as keyof typeof $LL.style.screens]
-										: undefined;
-									return (
-										(k === 'controls'
-											? ''
-											: (label && label.length === 0 ? (label as () => string)() : k) + ' ') +
-										describe(v)
-									);
+									if (k === 'controls') return describe(v);
+									const label =
+										k === 'behind'
+											? $LL.settings.shortcutAction.LAYER_BACK
+											: k === 'tint'
+												? $LL.style.screens.color
+												: $LL.style.screens[k as keyof typeof $LL.style.screens];
+									return ((label as () => string)?.() || k) + ' ' + describe(v);
 								})
 								.join(' · ')
 						: String(value);
@@ -361,7 +420,9 @@
 		loading = entry.id;
 		tip = '';
 		try {
-			const plan = prepare(owner, proposal, owner.projectEditorState.export);
+			const plan = await planFor(owner, proposal);
+			if (owner !== project || !current?.messages.includes(entry) || entry.state !== 'available')
+				return;
 			if (entry.diffs && JSON.stringify(entry.diffs) !== JSON.stringify(plan.diffs)) {
 				entry.diffs = plan.diffs;
 				preview = undefined;
@@ -372,6 +433,10 @@
 			if (action === 'apply') {
 				if (plan.diffs.length) await plan.apply();
 				entry.state = 'applied';
+				if (proposal.batch && collective.report.some((line) => !line.startsWith('✓'))) {
+					entry.appliedCount = 1 + collective.report.filter((line) => line.startsWith('✓')).length;
+					entry.state = 'partial';
+				}
 				if (proposal.changes.some((c) => c.target === 'export') && owner === project) {
 					owner.projectEditorState.currentTab = ProjectEditorTabs.Export;
 					if (mobile) close();
@@ -386,7 +451,14 @@
 				const scene = owner.clone();
 				getProjectSession(scene);
 				if (plan.diffs.length)
-					await prepare(scene, proposal, scene.projectEditorState.export).apply();
+					await (
+						await prepareEditor(
+							scene,
+							proposal,
+							globalState.settings?.savedVideoStylePresets ?? [],
+							scene.projectEditorState.export
+						)
+					).apply();
 				const track = scene.content.timeline.getSubtitleTrack();
 				const moment =
 					presetCoverTimes(scene)[0] ?? owner.projectEditorState.timeline.cursorPosition;
@@ -398,7 +470,25 @@
 					(c) => c.key === 'fade' || c.key.startsWith('animation-')
 				);
 				const times = [clip ? (clip.startTime + clip.endTime) / 2 : moment];
-				if (clip && animation) {
+				const cut = proposal.changes.find((c) => c.key === 'transition');
+				if (cut) {
+					const id = Number(cut.target.slice(5));
+					for (const document of [scene, owner]) {
+						const lane = document.content.timeline.tracks.find((t) =>
+							t.clips.some((c) => c.id === id)
+						);
+						const effect = lane?.transitions.find((t) => t.outgoingId === id);
+						const outgoing = lane?.clips.find((c) => c.id === id);
+						if (!effect || !outgoing) continue;
+						const { start } = transitionRange(outgoing.endTime, effect.duration, effect.alignment);
+						times.splice(
+							0,
+							1,
+							...Array.from({ length: 6 }, (_, i) => start + (effect.duration * i) / 6)
+						);
+						break;
+					}
+				} else if (clip && animation) {
 					const span = Math.min(clip.endTime - clip.startTime, 1500);
 					const start = animation.key === 'animation-1' ? clip.endTime - span : clip.startTime;
 					times.splice(0, 1, ...Array.from({ length: 6 }, (_, i) => start + (span * i) / 6));
@@ -542,6 +632,8 @@
 									</p>{/if}
 								<small
 									>{project?.detail.name}
+									{#if reply.proposal.batch}
+										· {$LL.batch[reply.proposal.batch]()} ({reply.proposal.members?.length}){/if}
 									{#if reply.proposal.selection}
 										· {reply.proposal.selection.length} {$LL.editor.subtitles()}{/if}</small
 								>
@@ -568,15 +660,33 @@
 																: (project?.content.projectTranslation.addedTranslationEditions.find(
 																		(e) => e.name === c.target
 																	)?.author ?? c.target)}</bdi
-										>&ensp;{c.key === 'fade'
-											? $LL.style.screens.fadeIn()
-											: c.key === 'name'
-												? ''
-												: c.key === 'hidden'
-													? $touchTimeline.hide()
-													: screen
-														? ''
-														: getStyleName(c.key, $LL) || c.key}
+										>&ensp;{c.key === 'batch'
+											? $LL.batch.scopeLabel()
+											: c.key === 'split'
+												? $LL.editor.splitAtCursor()
+												: c.key === 'splitKeep'
+													? $touchTimeline.splitKeepText()
+													: c.key === 'mergeVisual'
+														? c.target === 'arabic'
+															? $LL.editor.mergeArabic()
+															: $LL.editor.mergeTranslation()
+														: c.key === 'unmergeVisual'
+															? $LL.editor.splitVisualMergeHere()
+															: c.key === 'duplicate'
+																? $LL.style.screens.duplicate()
+																: c.key === 'add'
+																	? $LL.translations.addTranslation()
+																	: c.key === 'preset'
+																		? $LL.editor.presetsLabel()
+																		: c.key === 'fade'
+																			? $LL.style.screens.fadeIn()
+																			: c.key === 'name'
+																				? ''
+																				: c.key === 'hidden'
+																					? $touchTimeline.hide()
+																					: screen
+																						? ''
+																						: getStyleName(c.key, $LL) || c.key}
 										{#if 'clip' in c && c.clip != null}
 											· #{project?.content.timeline
 												.getSubtitleTrack()
@@ -640,9 +750,21 @@
 									{@const applied = entry.state === 'applied'}
 									<span class="status" class:text-green-400={applied} class:danger-color={!applied}>
 										<span class="material-icons" aria-hidden="true"
-											>{applied ? 'task_alt' : 'block'}</span
+											>{applied
+												? 'task_alt'
+												: entry.state === 'partial'
+													? 'warning'
+													: 'block'}</span
 										>
-										{applied ? copy.applied() : copy.declined()}
+										{entry.state === 'partial'
+											? copy.applied() +
+												' · ' +
+												entry.appliedCount +
+												' / ' +
+												reply.proposal.members?.length
+											: applied
+												? copy.applied()
+												: copy.declined()}
 									</span>
 								{/if}
 							</div>

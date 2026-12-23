@@ -318,6 +318,7 @@ export class ProjectTranslation extends SerializableBase {
 	 * @param {Record<string, Record<string, string>>} texts Traductions par édition et verset.
 	 * @param {boolean} replaceExisting Remplacer les éditions existantes.
 	 * @param {boolean} headless Traitement indépendant de la vue.
+	 * @param {StylesData} [initialStyle] Style déjà préparé pour une nouvelle édition précise.
 	 * @returns {Promise<Edition[]>} Éditions effectivement ajoutées.
 	 */
 	async addEditions(
@@ -327,7 +328,8 @@ export class ProjectTranslation extends SerializableBase {
 		replaceExisting = false,
 		headless = false,
 		signal?: AbortSignal,
-		notes?: Record<string, EditionNotes>
+		notes?: Record<string, EditionNotes>,
+		initialStyle?: StylesData
 	): Promise<Edition[]> {
 		const { timeline } = project.content;
 		if (
@@ -345,7 +347,11 @@ export class ProjectTranslation extends SerializableBase {
 			if (!isCurrent()) return [];
 			prepared.push({
 				edition,
-				styles: await project.content.videoStyle.prepareStylesForEdition(edition)
+				styles:
+					initialStyle?.target === edition.name &&
+					!project.content.videoStyle.doesTargetStyleExist(edition.name)
+						? initialStyle
+						: await project.content.videoStyle.prepareStylesForEdition(edition)
 			});
 		}
 		if (
@@ -355,17 +361,20 @@ export class ProjectTranslation extends SerializableBase {
 			prepared.some(({ edition }) => timeline.translations[edition.name]?.locked)
 		)
 			return [];
-		return getProjectSession(project).history.track('add translations', () => {
-			for (const { edition, styles } of prepared) {
-				if (styles) project.content.videoStyle.styles.push(styles);
-				this.applyEdition(project, edition, texts[edition.name]);
-				if (edition.includeNotes)
-					this.verseNotes[edition.name] =
-						notes?.[edition.name] ?? this.verseNotes[edition.name] ?? {};
-				else delete this.verseNotes[edition.name];
+		return getProjectSession(project).history.track(
+			initialStyle ? 'community AI' : 'add translations',
+			() => {
+				for (const { edition, styles } of prepared) {
+					if (styles) project.content.videoStyle.styles.push(styles);
+					this.applyEdition(project, edition, texts[edition.name]);
+					if (edition.includeNotes)
+						this.verseNotes[edition.name] =
+							notes?.[edition.name] ?? this.verseNotes[edition.name] ?? {};
+					else delete this.verseNotes[edition.name];
+				}
+				return prepared.map(({ edition }) => edition);
 			}
-			return prepared.map(({ edition }) => edition);
-		});
+		);
 	}
 
 	/**

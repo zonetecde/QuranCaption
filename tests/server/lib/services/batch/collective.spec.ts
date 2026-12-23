@@ -1,3 +1,4 @@
+import { planFor } from '$lib/components/ai/batch';
 import { screenDefaults } from '$lib/core/screenEffects';
 import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -50,13 +51,13 @@ afterEach(() => {
 	globalState.currentProject = null;
 	vi.restoreAllMocks();
 });
-/** @param {'recitation'|'speech'} kind Type de lot. @returns {Promise<object>} Trois documents persistés avec le codec réel. */
-async function setup(kind: 'recitation' | 'speech') {
+/** @param {'recitation'|'speech'} kind Type de lot. @param {number} count Nombre de projets. @returns {Promise<object>} Documents persistés avec le codec réel. */
+async function setup(kind: 'recitation' | 'speech', count = 3) {
 	const batch = new Batch('Lot');
 	batch.kind = kind;
 	const docs = new Map<number, ReturnType<typeof encodeProject>>();
 	const members: number[] = [];
-	for (let i = 1; i <= 3; i++) {
+	for (let i = 1; i <= count; i++) {
 		const p = new Project(
 			new ProjectDetail('P' + i, 'Ali', undefined, undefined, batch.id, i, kind),
 			await ProjectContent.getDefaultProjectContent(kind)
@@ -694,3 +695,44 @@ it.each(['speech', 'recitation'] as const)(
 		expect((await ProjectService.load(b)).content.overlayLayerOrder.at(-1)).toBe(id);
 	}
 );
+
+it('confines Dotty to two of six projects and uses the collective undo stack', async () => {
+	const { p, b, ctx, h, batch } = await setup('recitation', 6);
+	ctx.writeScope = 'selectedScope';
+	const changes = [{ target: 'arabic', key: 'font-size', value: 105 }];
+	const proposal = {
+		summary: 'test',
+		changes,
+		batch: 'selectedScope' as const,
+		members: recipients(p)
+	};
+	const before = encodeProject(p);
+	const plan = await planFor(p, proposal);
+	expect(plan.diffs.filter((d) => d.key === 'batch' && !d.after)).toHaveLength(4);
+	ctx.writeScope = 'entireScope';
+	await expect(plan.apply()).rejects.toThrow();
+	expect(encodeProject(p)).toEqual(before);
+	ctx.writeScope = 'selectedScope';
+	await (await planFor(p, proposal)).apply();
+	for (const { projectId } of batch.projects) {
+		const member = projectId === p.detail.id ? p : await ProjectService.load(projectId);
+		expect(
+			member.content.videoStyle.getStylesOfTarget('arabic').findStyle('font-size')?.value
+		).toBe([p.detail.id, b].includes(projectId) ? 105 : 90);
+	}
+	h.undo();
+	await flushEdits();
+	expect(encodeProject(p)).toEqual(before);
+	expect(
+		(await ProjectService.load(b)).content.videoStyle
+			.getStylesOfTarget('arabic')
+			.findStyle('font-size')?.value
+	).toBe(90);
+	h.redo();
+	await flushEdits();
+	expect(
+		(await ProjectService.load(b)).content.videoStyle
+			.getStylesOfTarget('arabic')
+			.findStyle('font-size')?.value
+	).toBe(105);
+});

@@ -17,7 +17,6 @@ export default {
 		writingReply: 'Rédaction de la réponse…',
 		reasoningSummary: 'Résumé du raisonnement',
 		noProject: 'Sans projet',
-		doIt: 'Fais-le pour moi',
 		apply: 'Appliquer',
 		decline: 'Refuser',
 		savePreset: 'Enregistrer dans mes presets',

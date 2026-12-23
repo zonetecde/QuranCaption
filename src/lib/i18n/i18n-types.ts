@@ -4546,10 +4546,6 @@ type RootTranslation = {
 			 */
 			noProject: string;
 			/**
-			 * D​o​ ​i​t​ ​f​o​r​ ​m​e
-			 */
-			doIt: string;
-			/**
 			 * A​p​p​l​y
 			 */
 			apply: string;
@@ -22615,10 +22611,6 @@ export type TranslationFunctions = {
 			 * No project
 			 */
 			noProject: () => LocalizedString;
-			/**
-			 * Do it for me
-			 */
-			doIt: () => LocalizedString;
 			/**
 			 * Apply
 			 */

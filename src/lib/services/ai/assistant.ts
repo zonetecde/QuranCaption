@@ -17,7 +17,6 @@ export type Proposal = {
 export type Reply = {
 	message: string;
 	links: { label: string; target: string }[];
-	followUp?: string;
 	proposal?: Proposal | null;
 	candidate?: ProjectFile;
 };
@@ -50,8 +49,7 @@ export function validateReply(reply: Reply, source?: ProjectFile) {
 		reply.message.length > 12000 ||
 		/^\s*[{[]/.test(reply.message) ||
 		!Array.isArray(reply.links) ||
-		reply.links.some((l) => typeof l?.label !== 'string' || typeof l.target !== 'string') ||
-		(reply.followUp != null && typeof reply.followUp !== 'string')
+		reply.links.some((l) => typeof l?.label !== 'string' || typeof l.target !== 'string')
 	)
 		throw invalid;
 	const proposal = reply.proposal;

@@ -17,7 +17,6 @@ export default {
 		writingReply: 'جارٍ كتابة الرد…',
 		reasoningSummary: 'ملخّص التفكير',
 		noProject: 'بدون مشروع',
-		doIt: 'نفّذ ذلك لي',
 		apply: 'تطبيق',
 		decline: 'رفض',
 		savePreset: 'حفظ في إعداداتي المسبقة',

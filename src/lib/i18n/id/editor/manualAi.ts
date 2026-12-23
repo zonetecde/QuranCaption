@@ -17,7 +17,6 @@ export default {
 		writingReply: 'Sedang menulis jawaban…',
 		reasoningSummary: 'Ringkasan penalaran',
 		noProject: 'Tanpa proyek',
-		doIt: 'Lakukan untuk saya',
 		apply: 'Terapkan',
 		decline: 'Tolak',
 		savePreset: 'Simpan ke preset saya',

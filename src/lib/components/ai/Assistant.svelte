@@ -254,7 +254,6 @@
 			validateReply(reply, snapshot);
 			delete reply.candidate;
 			let state: Entry['state'];
-			if (!owner) delete reply.followUp;
 			if (reply.proposal) {
 				state = 'expired';
 				if (owner && check() && owner === project) {
@@ -465,11 +464,6 @@
 								class="link"
 								onclick={() => navigate(link.target)}>{link.label} ↗</button
 							>{/each}
-						{#if project && reply.followUp && !reply.proposal}<button
-								class="btn-accent"
-								disabled={!!current.busy}
-								onclick={() => send(reply.followUp)}>{copy.doIt()}</button
-							>{/if}
 						{#if reply.proposal}
 							<div class="proposal">
 								<p>{reply.proposal.summary}</p>

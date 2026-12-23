@@ -370,3 +370,30 @@ export function navigation(project: Project) {
 	};
 }
 export type Navigation = ReturnType<typeof navigation>;
+
+/**
+ * Affiche le premier passage restant après application des lots de traduction.
+ * @param {Project} project Projet traité.
+ * @param {Edition} edition Édition découpée.
+ * @param {Navigation} [nav] Navigation active si la modale vient de l’éditeur.
+ * @returns {void}
+ */
+export function reviewAfterTrim(
+	project: Project,
+	edition: Edition,
+	nav: Navigation = navigation(project)
+): void {
+	if (globalState.currentProject !== project || nav.project !== project) return;
+	if (
+		nav.edition &&
+		nav.edition !== edition.name &&
+		nav.visible.some((e) => e.name === edition.name) &&
+		nav.rows.some(({ clip }) => nav.pending.includes(nav.status(clip, edition)))
+	) {
+		nav.edition = edition.name;
+	}
+	if (!nav.unfinished.size) return;
+	nav.filter(nav.pending);
+	const first = nav.unfinished.values().next().value;
+	if (first !== undefined) nav.select(first);
+}

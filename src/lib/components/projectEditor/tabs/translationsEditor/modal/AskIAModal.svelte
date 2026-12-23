@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { onDestroy, untrack } from 'svelte';
@@ -25,7 +26,7 @@
 	import AdvancedAITrimmingTab from './AdvancedAITrimmingTab.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
 
-	let { close, edition }: { close: () => void; edition: Edition } = $props();
+	let { close, edition, nav }: { nav?: Navigation; close: () => void; edition: Edition } = $props();
 	const copy = $derived($LL.editor.manualAi);
 	let apiRunning = $state(false);
 	let preparing = $state(false);
@@ -221,6 +222,7 @@
 		try {
 			assertSourceUnchanged();
 			const report = applyAdvancedTrimValidationSuccess(edition, results, sourceProject!);
+			reviewAfterTrim(sourceProject!, edition, nav);
 			await ProjectService.saveAndIndex(sourceProject!, false);
 			toast.success($LL.translations.aiTrimmedSegments({ count: report.appliedSegments }));
 			close();
@@ -308,7 +310,7 @@
 		{#if error}<p role="alert" class="px-5 pb-4 text-sm text-red-400">{error}</p>{/if}
 	{:else}
 		<div class="p-5 max-sm:p-3">
-			<AdvancedAITrimmingTab {edition} bind:includeReviewed bind:isRunning={apiRunning} />
+			<AdvancedAITrimmingTab {edition} {nav} bind:includeReviewed bind:isRunning={apiRunning} />
 		</div>
 	{/if}
 </TranslationsEditorModalShell>

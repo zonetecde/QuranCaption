@@ -1,3 +1,4 @@
+import type { Navigation } from '$lib/components/projectEditor/tabs/translationsEditor/navigation.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { type Component, mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
@@ -497,9 +498,10 @@ export default class ModalManager {
 	/**
 	 * Ouvre la modale de traduction IA au niveau de la page.
 	 * @param {Edition} edition Édition de traduction à traiter.
+	 * @param {Navigation} [nav] Navigation de l’éditeur de traductions.
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
-	static async askTranslationModal(edition: Edition): Promise<void> {
+	static async askTranslationModal(edition: Edition, nav?: Navigation): Promise<void> {
 		const { globalState } = await import('$lib/runes/globalState.svelte');
 		const project = globalState.currentProject;
 		const { default: AskIAModal } =
@@ -511,6 +513,6 @@ export default class ModalManager {
 						'$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte'
 					);
 		if (globalState.currentProject !== project) return;
-		return ModalManager.openTool(AskIAModal, { edition });
+		return ModalManager.openTool(AskIAModal, { edition, nav });
 	}
 }

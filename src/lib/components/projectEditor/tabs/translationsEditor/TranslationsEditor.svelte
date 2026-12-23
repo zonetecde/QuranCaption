@@ -95,7 +95,7 @@
 			return;
 		}
 		choosing = false;
-		void ModalManager.askTranslationModal(target);
+		void ModalManager.askTranslationModal(target, nav);
 	}
 	/** @returns {void} Ouvre les éditions ou affiche le panneau masqué. */
 	function settings(): void {

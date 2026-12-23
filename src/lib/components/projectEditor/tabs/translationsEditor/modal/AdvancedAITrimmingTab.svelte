@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import type { Edition } from '$lib/classes/translations/Edition';
@@ -75,9 +76,15 @@
 
 	let {
 		edition,
+		nav,
 		includeReviewed = $bindable(false),
 		isRunning = $bindable(false)
-	}: { edition: Edition; includeReviewed: boolean; isRunning?: boolean } = $props();
+	}: {
+		nav?: Navigation;
+		edition: Edition;
+		includeReviewed: boolean;
+		isRunning?: boolean;
+	} = $props();
 
 	let advancedCandidates: AdvancedTrimVerseCandidate[] = $state([]);
 	let advancedBatches: AdvancedTrimBatch[] = $state([]);
@@ -484,6 +491,7 @@
 		const blocked = translationLock(sourceProject, tracks);
 		if (blocked) toast.error(blocked);
 		if (!isCurrent()) return;
+		if (totalAlignedSegments || totalAiErrorSegments) reviewAfterTrim(sourceProject, edition, nav);
 		latestRunStats = {
 			totalBatches: batches.length,
 			successfulBatches,

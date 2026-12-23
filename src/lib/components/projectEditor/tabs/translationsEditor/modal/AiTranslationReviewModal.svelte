@@ -42,10 +42,11 @@
 	const AI_TRANSLATION_REVIEW_WORKER_COUNT = 3;
 	let { close }: { close: () => void } = $props();
 
-	let maxBatchWords = $state(500);
+	let customBatchWords = $state(500);
 	let isRunning = $state(false);
 	const session = new ManualAiSession('community');
 	const manualMode = $derived(session.method !== 'personal');
+	const maxBatchWords = $derived(session.method === 'community' ? 500 : customBatchWords);
 	let completedBatches = $state(0);
 	let successfulBatches = $state(0);
 	let failedSegments = $state(0);
@@ -428,25 +429,29 @@
 	{/snippet}
 
 	{#snippet configurationFields()}
-		<div class="rounded-xl border border-color bg-secondary p-4">
-			<div class="mb-3 flex items-center justify-between gap-3">
-				<div class="flex items-center gap-2">
-					<span class="material-icons text-accent-primary">tune</span>
-					<span class="text-sm font-semibold text-primary">{$LL.editor.maxWords()}</span>
+		{#if session.method !== 'community'}
+			<div class="rounded-xl border border-color bg-secondary p-4">
+				<div class="mb-3 flex items-center justify-between gap-3">
+					<div class="flex items-center gap-2">
+						<span class="material-icons text-accent-primary">tune</span>
+						<span class="text-sm font-semibold text-primary">{$LL.editor.maxWords()}</span>
+					</div>
+					<span class="text-sm font-medium text-primary">{maxBatchWords} {$LL.editor.words()}</span>
 				</div>
-				<span class="text-sm font-medium text-primary">{maxBatchWords} {$LL.editor.words()}</span>
+				<input
+					type="range"
+					min="100"
+					max="1000"
+					step="50"
+					bind:value={customBatchWords}
+					disabled={isRunning}
+					aria-label={$LL.editor.maxWords()}
+					class="w-full accent-[var(--accent-primary)] disabled:opacity-50"
+				/>
 			</div>
-			<input
-				type="range"
-				min="100"
-				max="1000"
-				step="50"
-				bind:value={maxBatchWords}
-				disabled={isRunning}
-				aria-label={$LL.editor.maxWords()}
-				class="w-full accent-[var(--accent-primary)] disabled:opacity-50"
-			/>
-		</div>
+		{:else if !batches.length}
+			<p class="text-sm text-secondary">{$LL.editor.aiTranslationReviewNoTranslations()}</p>
+		{/if}
 	{/snippet}
 
 	{#snippet configurationSummary()}

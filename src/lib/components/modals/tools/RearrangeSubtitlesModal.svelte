@@ -236,7 +236,9 @@
 			{/if}
 		</section>
 		<section class="space-y-5 overflow-y-auto p-5">
-			<AiBatchSummary {subtitles} feature="rearrangement" />
+			{#if manualSession.method !== 'community'}
+				<AiBatchSummary {subtitles} feature="rearrangement" />
+			{/if}
 			<fieldset disabled={busy} oninput={resetResults} class="space-y-5 disabled:opacity-60">
 				<h3 class="text-sm font-semibold text-primary">{copy.preferences()}</h3>
 				<label class="block space-y-1 text-sm text-secondary">

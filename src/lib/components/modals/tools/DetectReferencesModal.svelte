@@ -227,7 +227,9 @@
 			{/if}
 		</section>
 		<section class="space-y-5 overflow-y-auto p-5">
-			<AiBatchSummary {subtitles} feature="references" />
+			{#if manualSession.method !== 'community'}
+				<AiBatchSummary {subtitles} feature="references" />
+			{/if}
 			<fieldset disabled={busy} class="space-y-4 disabled:opacity-60">
 				<label class="flex items-center gap-2 text-sm text-primary"
 					><input

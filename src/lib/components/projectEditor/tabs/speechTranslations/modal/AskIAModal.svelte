@@ -408,11 +408,13 @@
 			onchange={resetMode}
 		/>{/snippet}
 	<div class="space-y-5 p-5">
-		<AiBatchSummary
-			subtitles={getEligibleAIProjectTranslationSubtitles(project, edition, options)}
-			feature="translation"
-			total={totalBatches > 0 ? totalBatches : null}
-		/>
+		{#if manualSession.method !== 'community'}
+			<AiBatchSummary
+				subtitles={getEligibleAIProjectTranslationSubtitles(project, edition, options)}
+				feature="translation"
+				total={totalBatches > 0 ? totalBatches : null}
+			/>
+		{/if}
 		<fieldset
 			disabled={isRunning}
 			class={manualMode && (isRunning || manualSession.ready) ? 'hidden' : 'space-y-5'}
@@ -531,20 +533,22 @@
 				<div class="mt-3 max-h-60 space-y-3 overflow-y-auto">
 					{#each previews as preview (preview.index)}
 						<div class="rounded-md bg-accent p-3">
-							<p class="flex items-center gap-2 text-xs text-secondary">
-								<span
-									class="material-icons text-sm"
-									class:animate-spin={preview.status === 'running'}
-									>{preview.status === 'completed'
-										? 'check_circle'
-										: preview.status === 'failed'
-											? 'error'
-											: preview.status === 'running'
-												? 'sync'
-												: 'schedule'}</span
-								>
-								{$LL.editor.streamedBatchLabel({ current: preview.index, total: totalBatches })}
-							</p>
+							{#if manualSession.method !== 'community'}
+								<p class="flex items-center gap-2 text-xs text-secondary">
+									<span
+										class="material-icons text-sm"
+										class:animate-spin={preview.status === 'running'}
+										>{preview.status === 'completed'
+											? 'check_circle'
+											: preview.status === 'failed'
+												? 'error'
+												: preview.status === 'running'
+													? 'sync'
+													: 'schedule'}</span
+									>
+									{$LL.editor.streamedBatchLabel({ current: preview.index, total: totalBatches })}
+								</p>
+							{/if}
 							{#each preview.texts as text, index (index)}<p
 									class="mt-2 text-sm text-primary"
 									dir="auto"

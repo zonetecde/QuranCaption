@@ -500,7 +500,9 @@
 			{/if}
 		</section>
 		<aside class="flex flex-col gap-5 p-5 md:min-h-0 md:overflow-y-auto">
-			<AiBatchSummary {subtitles} feature="correction" total={batchCount} />
+			{#if manualSession.method !== 'community'}
+				<AiBatchSummary {subtitles} feature="correction" total={batchCount} />
+			{/if}
 			<div class="flex items-center justify-between text-sm text-secondary">
 				<span>{$LL.editor.transcriptSegments()}</span><span
 					class="rounded-md bg-primary px-2.5 py-1 font-semibold text-primary"

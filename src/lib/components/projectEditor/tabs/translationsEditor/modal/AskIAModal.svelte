@@ -37,10 +37,11 @@
 	let candidates = $state<AdvancedTrimVerseCandidate[]>([]);
 	let selectedStartIndex = $state(0);
 	let selectedEndIndex = $state(0);
-	let maxBatchWords = $state(500);
+	let customBatchWords = $state(500);
 	let error = $state('');
 	const session = new ManualAiSession('community');
 	const manualMode = $derived(session.method !== 'personal');
+	const maxBatchWords = $derived(session.method === 'community' ? 500 : customBatchWords);
 	let sourceProject: Project | null = null;
 	let sourceSnapshot = '';
 	let sourceSubtitles: SubtitleClip[] = [];
@@ -280,23 +281,27 @@
 				/>
 				{copy.includeReviewed()}
 			</label>
-			<div class="space-y-2 rounded-xl border border-color bg-primary p-4">
-				<label for="manual-ai-batch-size" class="flex justify-between text-sm text-primary">
-					<span>{$LL.editor.maxWords()}</span><span>{maxBatchWords} {$LL.editor.words()}</span>
-				</label>
-				<input
-					id="manual-ai-batch-size"
-					type="range"
-					min="100"
-					max="1000"
-					step="50"
-					bind:value={maxBatchWords}
-					class="w-full accent-[var(--accent-primary)]"
-				/>
-				<p class="text-xs text-secondary">{$LL.editor.batches()}: {batches.length}</p>
-			</div>
+			{#if session.method !== 'community'}
+				<div class="space-y-2 rounded-xl border border-color bg-primary p-4">
+					<label for="manual-ai-batch-size" class="flex justify-between text-sm text-primary">
+						<span>{$LL.editor.maxWords()}</span><span>{maxBatchWords} {$LL.editor.words()}</span>
+					</label>
+					<input
+						id="manual-ai-batch-size"
+						type="range"
+						min="100"
+						max="1000"
+						step="50"
+						bind:value={customBatchWords}
+						class="w-full accent-[var(--accent-primary)]"
+					/>
+					<p class="text-xs text-secondary">{$LL.editor.batches()}: {batches.length}</p>
+				</div>
+			{/if}
 			{#if !batches.length}<p class="text-sm text-secondary">
-					{$LL.translations.noEligibleVerseBatch()}
+					{session.method === 'community'
+						? $LL.translations.noEligibleVersesTitle()
+						: $LL.translations.noEligibleVerseBatch()}
 				</p>{/if}
 			<button
 				type="button"

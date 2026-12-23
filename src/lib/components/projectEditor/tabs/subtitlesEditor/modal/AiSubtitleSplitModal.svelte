@@ -483,18 +483,22 @@
 
 	{#snippet configurationFields()}
 		<div class="rounded-xl border border-color bg-secondary p-4">
-			<div class="mb-4 flex items-center gap-2">
-				<span class="material-icons text-accent-primary">analytics</span>
-				<h3 class="text-lg font-semibold text-primary">{$LL.editor.batchPreview()}</h3>
-			</div>
+			{#if session.method !== 'community'}
+				<div class="mb-4 flex items-center gap-2">
+					<span class="material-icons text-accent-primary">analytics</span>
+					<h3 class="text-lg font-semibold text-primary">{$LL.editor.batchPreview()}</h3>
+				</div>
+			{/if}
 			<AiMetricsGrid
 				items={[
 					{ label: $LL.editor.segments(), value: candidates.length },
 					{ label: $LL.editor.words(), value: totalWords },
-					{ label: $LL.editor.batches(), value: batches.length },
+					...(session.method === 'community'
+						? []
+						: [{ label: $LL.editor.batches(), value: batches.length }]),
 					{ label: $LL.editor.resultingChunks(), value: resultingChunks }
 				]}
-				columnsClass="grid-cols-2"
+				columnsClass={session.method === 'community' ? 'grid-cols-3' : 'grid-cols-2'}
 			/>
 		</div>
 

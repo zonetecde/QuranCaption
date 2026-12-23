@@ -5,19 +5,22 @@ import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/control
 
 const mocks = vi.hoisted(() => ({
 	invoke: vi.fn(),
-	toastLoading: vi.fn().mockReturnValue('capture-toast'),
+	toastLoading: vi.fn(),
 	toastDismiss: vi.fn(),
 	beginStyleMutation: vi.fn(),
 	commitStyleMutation: vi.fn()
 }));
 
+vi.mock('$lib/platform/capabilities', () => ({
+	isWindows: true,
+	isAndroid: false
+}));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
 vi.mock('svelte-5-french-toast', () => ({
 	default: { loading: mocks.toastLoading, dismiss: mocks.toastDismiss }
 }));
-vi.mock('$lib/services/StyleMutationService', () => ({
-	beginStyleMutation: mocks.beginStyleMutation,
-	commitStyleMutation: mocks.commitStyleMutation
+vi.mock('$lib/services/project/ProjectHistoryManager', () => ({
+	ProjectHistoryManager: { begin: mocks.beginStyleMutation, commit: mocks.commitStyleMutation }
 }));
 
 describe('screen color picker', () => {
@@ -27,7 +30,59 @@ describe('screen color picker', () => {
 		vi.clearAllMocks();
 	});
 
+	test('picks a live Windows preview pixel without a capture and cancels with Escape', async () => {
+		mocks.invoke.mockResolvedValue('#123456');
+		const onChange = vi.fn();
+		const component = render(ColorControl, { value: '#ffffff', onChange });
+		const preview = document.createElement('div');
+		preview.id = 'preview';
+		preview.style.cssText = 'position:fixed;left:20px;top:10px;width:200px;height:100px';
+		component.container.appendChild(preview);
+		const button = component.container.querySelector<HTMLButtonElement>('.style-eyedropper')!;
+		button.click();
+		await vi.waitFor(() => expect(document.querySelector('dialog[open] button')).not.toBeNull());
+		expect(mocks.invoke).not.toHaveBeenCalled();
+		expect(mocks.toastLoading).not.toHaveBeenCalled();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		await vi.waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+		expect(onChange).not.toHaveBeenCalled();
+
+		button.click();
+		await vi.waitFor(() => expect(document.querySelector('dialog[open] button')).not.toBeNull());
+		const target = document.querySelector<HTMLButtonElement>('dialog[open] button')!;
+		expect(target.getBoundingClientRect().toJSON()).toEqual(
+			preview.getBoundingClientRect().toJSON()
+		);
+		expect(getComputedStyle(target).cursor).toBe('crosshair');
+		target.click();
+		expect(mocks.invoke).not.toHaveBeenCalled();
+		expect(document.elementFromPoint(10, 5)).not.toBe(target);
+		expect(document.elementFromPoint(80, 60)).toBe(target);
+		target.dispatchEvent(
+			new PointerEvent('pointermove', { bubbles: true, clientX: 80, clientY: 60 })
+		);
+		await vi.waitFor(() => {
+			const swatch = document.querySelector<HTMLElement>('.preview-swatch')!;
+			expect(swatch.style.backgroundColor).toBe('rgb(18, 52, 86)');
+			expect(swatch.getBoundingClientRect().bottom).toBeLessThan(60);
+		});
+		expect(onChange).not.toHaveBeenCalled();
+		target.dispatchEvent(new PointerEvent('pointerleave'));
+		await vi.waitFor(() => expect(document.querySelector('.preview-swatch')).toBeNull());
+		mocks.invoke.mockClear();
+		target.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 80, clientY: 60 }));
+		await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith('#123456'));
+		expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('sample_preview_pixel', {
+			x: Math.floor(80 * devicePixelRatio),
+			y: Math.floor(60 * devicePixelRatio)
+		});
+		expect(mocks.beginStyleMutation).toHaveBeenCalledOnce();
+		expect(mocks.commitStyleMutation).toHaveBeenCalledOnce();
+		expect(document.querySelector('dialog[open]')).toBeNull();
+	});
+
 	test('shows a bottom-left toast while the native capture is loading', async () => {
+		mocks.toastLoading.mockReturnValue('capture-toast');
 		let resolveCapture: ((bytes: number[]) => void) | undefined;
 		mocks.invoke.mockReturnValue(
 			new Promise<number[]>((resolve) => {
@@ -51,7 +106,7 @@ describe('screen color picker', () => {
 		expect(mocks.toastDismiss).toHaveBeenCalledWith('capture-toast');
 	});
 
-	test('applies the pixel clicked in the native window capture', async () => {
+	test.each(['mouse', 'touch'])('samples the captured pixel with %s', async (pointer) => {
 		mocks.invoke.mockResolvedValue([255, 216, 255, 224]);
 		vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:window-capture');
 		vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
@@ -86,7 +141,12 @@ describe('screen color picker', () => {
 			y: 20,
 			toJSON: () => ({})
 		});
-		picker.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 110, clientY: 70 }));
+		const position = { bubbles: true, clientX: 110, clientY: 70, pointerType: pointer };
+		picker.dispatchEvent(
+			pointer === 'mouse'
+				? new MouseEvent('mousemove', position)
+				: new PointerEvent('pointermove', position)
+		);
 
 		const magnifier = await vi.waitFor(() => {
 			const preview = document.body.querySelector<HTMLElement>('.screen-color-magnifier');
@@ -96,7 +156,11 @@ describe('screen color picker', () => {
 		expect(magnifier.textContent).toContain('#123456');
 		expect(magnifier.style.backgroundSize).toBe('1600px 800px');
 
-		picker.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 110, clientY: 70 }));
+		picker.dispatchEvent(
+			pointer === 'mouse'
+				? new MouseEvent('click', position)
+				: new PointerEvent('pointerup', position)
+		);
 
 		await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith('#123456'));
 		expect(mocks.invoke).toHaveBeenCalledWith('capture_screen_for_color_picker');

@@ -2,10 +2,11 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
 
-import { globalState } from '$lib/runes/main.svelte';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
-import { Quran } from '$lib/classes/Quran';
-import WordsSelector from '$lib/components/projectEditor/tabs/subtitlesEditor/WordsSelector.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import RiwayahProvider from '$lib/services/quran/RiwayahProvider';
+import { readingFont, verseForReading } from '$lib/components/projectEditor/selection/reading';
+import WordsSelector from '$lib/components/projectEditor/selection/WordsSelector.svelte';
 import {
 	resetSubtitlesEditorProjectFixture,
 	type TestSurahDefinition,
@@ -15,7 +16,6 @@ import {
 
 const shortcutMock = vi.hoisted(() => {
 	type ShortcutHandler = {
-		description: string;
 		onKeyDown: (event: KeyboardEvent) => unknown;
 		onKeyUp?: (event: KeyboardEvent) => unknown;
 	};
@@ -23,13 +23,12 @@ const shortcutMock = vi.hoisted(() => {
 	const shortcuts = new Map<string, ShortcutHandler>();
 	const registerShortcut = vi.fn(
 		(options: {
-			key: { keys: string[]; description: string };
+			key: { keys: string[] };
 			onKeyDown: (event: KeyboardEvent) => unknown;
 			onKeyUp?: (event: KeyboardEvent) => unknown;
 		}) => {
 			for (const key of options.key.keys) {
 				shortcuts.set(key.toLowerCase(), {
-					description: options.key.description,
 					onKeyDown: options.onKeyDown,
 					onKeyUp: options.onKeyUp
 				});
@@ -37,7 +36,7 @@ const shortcutMock = vi.hoisted(() => {
 		}
 	);
 
-	const unregisterShortcut = vi.fn((key: { keys: string[]; description: string }) => {
+	const unregisterShortcut = vi.fn((key: { keys: string[] }) => {
 		let deleted = false;
 		for (const shortcutKey of key.keys) {
 			deleted = shortcuts.delete(shortcutKey.toLowerCase()) || deleted;
@@ -61,10 +60,12 @@ const toastMock = vi.hoisted(() => ({
 	warning: vi.fn()
 }));
 
-vi.mock('$lib/services/ShortcutService', () => ({
+vi.mock('$lib/services/shortcuts/ShortcutService', () => ({
 	default: {
-		registerShortcut: shortcutMock.registerShortcut,
-		unregisterShortcut: shortcutMock.unregisterShortcut
+		registerShortcuts: (bindings: Parameters<typeof shortcutMock.registerShortcut>[0][]) => {
+			bindings.forEach(shortcutMock.registerShortcut);
+			return () => bindings.forEach(({ key }) => shortcutMock.unregisterShortcut(key));
+		}
 	}
 }));
 
@@ -178,6 +179,28 @@ describe('WordsSelector', () => {
 		shortcutMock.reset();
 	});
 
+	test('uses the project reading and preserves the shared Hafs verse when switching back', async () => {
+		setupSubtitlesEditorProjectFixture({ quranSurahs: punctuationQuranFixture });
+		const prefetch = vi.spyOn(RiwayahProvider, 'prefetch').mockResolvedValue();
+		const slice = vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue({
+			text: 'W1',
+			words: ['W1'],
+			sourceWordIndexes: [[0]],
+			suffix: '',
+			targetAyahs: [1],
+			relation: 'same'
+		});
+		const warsh = await verseForReading(1, 1, 'Warsh');
+		expect(prefetch).toHaveBeenCalledWith('Warsh');
+		expect(slice).toHaveBeenCalledWith('Warsh', 1, 1, 0, 0, false);
+		expect(readingFont('Warsh')).toBe('warsh10');
+		expect(warsh?.words[0]).toMatchObject({ arabic: 'W1', translation: 'tt-P0' });
+		const hafs = await verseForReading(1, 1, 'Hafs');
+		expect(prefetch).toHaveBeenCalledOnce();
+		expect(readingFont('Hafs')).toBe('Hafs');
+		expect(hafs?.words[0].arabic).toBe('P0 ۛ');
+	});
+
 	test('renders the current verse, selection classes, translations and transliterations', async () => {
 		setupSubtitlesEditorProjectFixture({
 			quranSurahs: punctuationQuranFixture,
@@ -203,6 +226,38 @@ describe('WordsSelector', () => {
 		expect(first.className).toContain('word-last-selected');
 		expect(middle.className).toContain('word-middle-selected');
 		expect(last.className).toContain('word-first-selected');
+	});
+
+	test('extends a touch selection across words', async () => {
+		setupSubtitlesEditorProjectFixture({ quranSurahs: punctuationQuranFixture, initialSurah: 1 });
+		const component = render(WordsSelector);
+		await waitForWord(component, 'A1');
+		const buttons = getWordButtons(component.container);
+		const first = buttons[0];
+		const start = first.getBoundingClientRect();
+		const last = buttons[2].getBoundingClientRect();
+		const options = {
+			bubbles: true,
+			cancelable: true,
+			pointerType: 'touch',
+			isPrimary: true,
+			pointerId: 7,
+			clientX: start.left + start.width / 2,
+			clientY: start.top + start.height / 2
+		};
+		first.querySelector('p')!.dispatchEvent(new PointerEvent('pointerdown', options));
+		first.dispatchEvent(
+			new PointerEvent('pointermove', {
+				...options,
+				clientX: last.left + last.width / 2,
+				clientY: last.top + last.height / 2
+			})
+		);
+		first.dispatchEvent(new PointerEvent('pointerup', options));
+		await tick();
+		expect(globalState.getSubtitlesEditorState.startWordIndex).toBe(0);
+		expect(globalState.getSubtitlesEditorState.endWordIndex).toBe(2);
+		expect(getSelectedWordLabels(component.container)).toHaveLength(3);
 	});
 
 	test('updates the selected word range when clicking before, after and inside the current selection', async () => {
@@ -414,7 +469,8 @@ describe('WordsSelector', () => {
 			initialSurah: 1,
 			initialVerse: 1,
 			startWordIndex: 1,
-			endWordIndex: 2
+			endWordIndex: 2,
+			timelineCursorPosition: 4000
 		});
 
 		const component = render(WordsSelector);
@@ -437,19 +493,41 @@ describe('WordsSelector', () => {
 		expect(globalState.getSubtitlesEditorState.endWordIndex).toBe(0);
 	});
 
-	test('handles silence, predefined subtitle and escape shortcuts', async () => {
-		const fixture = setupSubtitlesEditorProjectFixture({
-			editSubtitle: new SubtitleClip(0, 100, 1, 1, 0, 0, 'Edit', [], false, false),
-			pendingSplitEditNextId: 123
-		});
+	test('removes the edited segment first and otherwise removes the last segment through the track', async () => {
+		const { clips, spies } = setupSubtitlesEditorProjectFixture();
+		const [first, middle, last] = clips;
+		const editor = globalState.getSubtitlesEditorState;
+		editor.markedSubtitleStart = last.endTime;
+		editor.editSubtitle = middle;
+		render(WordsSelector);
+		await tick();
+		await triggerShortcut('Backspace');
+		expect(spies.removeClip).toHaveBeenCalledWith(middle.id);
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
+		expect(last.startTime).toBe(2000);
+		expect(editor.markedSubtitleStart).toBe(last.endTime);
+		await triggerShortcut('Backspace');
+		expect(editor.markedSubtitleStart).toBe(last.startTime);
+		expect(spies.removeClip).toHaveBeenCalledWith(last.id);
+		expect(globalState.getSubtitleTrack.clips.map((clip) => clip.id)).toEqual([first.id]);
+		await triggerShortcut('Backspace');
+		expect(editor.markedSubtitleStart).toBe(first.startTime);
+	});
 
+	test('marks a real gap and passes the start to predefined subtitle shortcuts', async () => {
+		const fixture = setupSubtitlesEditorProjectFixture({ timelineCursorPosition: 3500 });
+		const editor = globalState.getSubtitlesEditorState;
 		render(WordsSelector);
 		await tick();
 
 		await triggerShortcut('S');
-		expect(fixture.spies.addSilence).toHaveBeenCalledTimes(1);
+		expect(editor.markedSubtitleStart).toBe(3500);
+		expect(fixture.subtitleTrack.clips).toHaveLength(3);
 
+		globalState.getTimelineState.cursorPosition = 4300;
 		await triggerShortcut('B');
+		expect(fixture.spies.addPredefinedSubtitle).toHaveBeenLastCalledWith('Basmala', 4300, 3500);
+		expect(editor.markedSubtitleStart).toBe(4300);
 		await triggerShortcut('I');
 		await triggerShortcut('M');
 		await triggerShortcut('T');
@@ -466,9 +544,14 @@ describe('WordsSelector', () => {
 			'Sadaqa'
 		]);
 
+		await triggerShortcut('S');
+		expect(editor.markedSubtitleStart).toBe(4300);
+		editor.editSubtitle = fixture.clips[0];
+		editor.pendingSplitEditNextId = fixture.clips[1].id;
 		await triggerShortcut('Escape');
-		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
-		expect(globalState.getSubtitlesEditorState.pendingSplitEditNextId).toBeNull();
+		expect(editor.editSubtitle).toBeNull();
+		expect(editor.pendingSplitEditNextId).toBeNull();
+		expect(editor.markedSubtitleStart).toBeNull();
 	});
 
 	test('adds a custom text clip with the expected time range in all supported cursor scenarios', async () => {
@@ -480,16 +563,16 @@ describe('WordsSelector', () => {
 		await tick();
 
 		await triggerShortcut('C');
-		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith('text', 2999, 5000);
+		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith(2999, 5000);
 
 		globalState.getTimelineState.cursorPosition = 2500;
 		await tick();
 		await triggerShortcut('C');
-		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith('text', 0, 2500);
+		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith(0, 2500);
 
 		globalState.getTimelineState.cursorPosition = 50;
 		await tick();
 		await triggerShortcut('C');
-		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith('text', 0, 50);
+		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith(0, 50);
 	});
 });

@@ -2,31 +2,59 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { get } from 'svelte/store';
+import ExportPreview from '$lib/components/projectEditor/tabs/export/ExportPreview.svelte';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import ExportImages from '$lib/components/projectEditor/tabs/export/ExportImages.svelte';
-import Exporter from '$lib/classes/Exporter';
-import { AssetClip, SubtitleClip } from '$lib/classes/Clip.svelte';
-import { VerseRange } from '$lib/classes/VerseRange.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import { ExportKind } from '$lib/classes/Exportation.svelte';
-import ExportService from '$lib/services/ExportService';
-import Settings from '$lib/classes/Settings.svelte';
-import { ExportState, ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { Timeline } from '$lib/classes/Timeline.svelte';
-import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
-import { TrackType } from '$lib/classes/enums';
-import { Style } from '$lib/classes/VideoStyle.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import ExportQueue from '$lib/services/export/ExportQueue';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+import TitleBar from '$lib/components/shell/TitleBar.svelte';
+import ExportMonitor from '$lib/components/export/ExportMonitor.svelte';
+import { openPath } from '@tauri-apps/plugin-opener';
+import Exportation, { ExportKind, ExportState } from '$lib/classes/export/Exportation.svelte';
+import ExportService from '$lib/services/export/ExportService';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
+import { Style, VideoStyle } from '$lib/classes/styles';
+import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
-import { VersionService } from '$lib/services/VersionService.svelte';
+import { VersionService } from '$lib/services/app/VersionService.svelte';
 import { appDataDir, join } from '@tauri-apps/api/path';
 
+vi.mock('@tauri-apps/api/core', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/core')>()),
+	convertFileSrc: () => 'about:blank'
+}));
+vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async () => ({
+	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
+}));
+vi.mock('$lib/render/nativeProject', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/render/nativeProject')>()),
+	nativeMedia: () => ({ videos: [], audios: [] })
+}));
+vi.mock('@tauri-apps/plugin-opener', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@tauri-apps/plugin-opener')>()),
+	openPath: vi.fn().mockResolvedValue(undefined)
+}));
 vi.mock('@tauri-apps/plugin-fs', async () => ({
 	...(await vi.importActual<typeof import('@tauri-apps/plugin-fs')>('@tauri-apps/plugin-fs')),
 	exists: vi.fn().mockResolvedValue(true),
+	stat: vi.fn(async () => ({ isDirectory: true })),
+	readDir: vi.fn(async () => [
+		{ isFile: true, name: '0002_950ms.png' },
+		{ isFile: true, name: '0001_350ms.png' }
+	]),
 	readTextFile: vi.fn(),
+	rename: vi.fn().mockResolvedValue(undefined),
 	writeTextFile: vi.fn().mockResolvedValue(undefined)
 }));
 vi.mock('@tauri-apps/api/path', async () => ({
@@ -46,24 +74,31 @@ vi.mock('$lib/components/projectEditor/tabs/styleEditor/Style.svelte', async () 
 
 /**
  * Installe un projet distinct pour vérifier que les options promotionnelles restent globales.
- * @returns {void}
+ * @returns {Promise<void>} Projet initialisé.
  */
-function openProject(): void {
+async function openProject(): Promise<void> {
+	const assets = [AssetType.Audio, AssetType.Video].map((type, index) =>
+		Object.assign(new Asset(), { type, id: index + 1 })
+	);
 	globalState.currentProject = {
-		projectEditorState: new ProjectEditorState(),
+		projectEditorState: Object.assign(new ProjectEditorState(), {
+			currentTab: ProjectEditorTabs.Export
+		}),
 		detail: { generateExportFileName: () => 'video' },
-		content: {
-			timeline: new Timeline([
+		content: new ProjectContent(
+			new Timeline([
 				new SubtitleTrack(),
 				new AssetTrack(TrackType.Audio),
 				new AssetTrack(TrackType.Video)
 			]),
-			projectTranslation: { addedTranslationEditions: [] }
-		}
+			assets,
+			undefined,
+			await VideoStyle.getDefaultVideoStyle()
+		)
 	} as never;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	vi.mocked(exists).mockResolvedValue(true);
 	vi.mocked(appDataDir).mockResolvedValue('/test-settings');
 	vi.mocked(join).mockImplementation(async (...parts: string[]) => parts.join('/'));
@@ -73,7 +108,7 @@ beforeEach(() => {
 	globalState.settings.appVersion = '3.7.70';
 	vi.spyOn(VersionService, 'getAppVersion').mockResolvedValue('3.7.70');
 	vi.spyOn(globalState, 'getStyle').mockReturnValue(new Style({ id: 'font-size', value: 42 }));
-	openProject();
+	await openProject();
 });
 
 afterEach(() => {
@@ -85,7 +120,7 @@ afterEach(() => {
 });
 
 test.each([ExportVideo, ExportImages])(
-	'uses subtitle duration when the audio track is empty',
+	'preserves the end of subtitles after a shorter audio clip',
 	(component) => {
 		vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
 		vi.spyOn(VerseRange.prototype, 'toString').mockReturnValue('1:1');
@@ -101,9 +136,255 @@ test.each([ExportVideo, ExportImages])(
 		globalState.getAudioTrack.clips = [new AssetClip(500, 2500, 1)];
 
 		render(component);
-		expect(globalState.getExportState.videoEndTime).toBe(2500);
+		expect(globalState.getExportState.videoEndTime).toBe(4500);
 	}
 );
+
+test('pauses and resumes a live video without storing a restart state', async () => {
+	const job = new Exportation(
+		41,
+		'test.mp4',
+		'/out/test.mp4',
+		{ width: 1280, height: 720 },
+		0,
+		10000,
+		'',
+		ExportState.CreatingVideo,
+		30
+	);
+	const invoke = vi.fn().mockResolvedValue(true);
+	vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+	vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([job]);
+	globalState.exportations = [job];
+	globalState.uiState.showExportMonitor = true;
+	try {
+		globalState.currentProject = null;
+		const { container } = render(TitleBar);
+		await userEvent.click(container.querySelector('button[aria-label="Pause"]')!);
+		expect(invoke.mock.calls.find(([cmd]) => cmd === 'set_export_paused')?.slice(0, 2)).toEqual([
+			'set_export_paused',
+			{ exportId: '41', paused: true }
+		]);
+		expect(container.querySelector('.status')?.textContent).toContain('Paused');
+		expect(job.toJSON()).not.toHaveProperty('manualPause');
+		expect(job.toJSON()).not.toHaveProperty('pausedAt');
+		await userEvent.click(container.querySelector('button[aria-label="Resume"]')!);
+		expect(globalState.uiState.showExportMonitor).toBe(true);
+		document.body.click();
+		expect(globalState.uiState.showExportMonitor).toBe(false);
+		expect(job.pausedAt).toBeNull();
+		expect(job.pausedMs).toBeGreaterThanOrEqual(0);
+	} finally {
+		vi.unstubAllGlobals();
+		globalState.uiState.showExportMonitor = false;
+		globalState.exportations = [];
+	}
+});
+
+test('saves the parallel video export toggle even with an empty queue', async () => {
+	const save = vi.spyOn(Settings, 'save').mockResolvedValue();
+	globalState.uiState.showExportMonitor = true;
+	try {
+		const { container } = render(ExportMonitor);
+		const toggle = container.querySelector<HTMLInputElement>('#parallel-video-exports')!;
+		expect(toggle.checked).toBe(true);
+		await userEvent.click(container.querySelector('label[for="parallel-video-exports"]')!);
+		expect(globalState.settings?.exportSettings.parallelVideoExports).toBe(false);
+		expect(toggle.checked).toBe(false);
+		expect(save).toHaveBeenCalledOnce();
+	} finally {
+		globalState.uiState.showExportMonitor = false;
+	}
+});
+
+test('opens finished videos, text and the first rendered PNG by name, excluding packages and canceled jobs', async () => {
+	const files = ['video.mp4', 'captions.srt', 'frames', 'archive.qc', 'canceled.mp4'];
+	globalState.exportations = files.map(
+		(name, i) =>
+			new Exportation(
+				i + 1,
+				name,
+				'/out/' + name,
+				{ width: 1280, height: 720 },
+				0,
+				1000,
+				'',
+				i === 4 ? ExportState.Canceled : ExportState.Exported,
+				30,
+				100,
+				0,
+				'',
+				i === 2 ? ExportKind.Image : name.endsWith('.mp4') ? ExportKind.Video : ExportKind.Text
+			)
+	);
+	const video = globalState.exportations[0];
+	video.totalExportTimeMs = 171116;
+	video.intervals = [
+		{ start: 57960, end: 160280 },
+		{ start: 181614, end: 281920 }
+	];
+	video.verseRange = 'Surah Al-Mulk: 5-11, 14-20';
+	video.outputCodec = 'H.264';
+	globalState.exportations[0] = Exportation.fromJSON(video.toJSON()) as Exportation;
+	globalState.uiState.showExportMonitor = true;
+	try {
+		const { container } = render(ExportMonitor);
+		expect(container.querySelector('.summary .meta')?.textContent).toContain('1280 × 720 30 fps ');
+		const filenames = container.querySelectorAll<HTMLButtonElement>('.filename');
+		expect(Array.from(filenames, (button) => button.textContent?.trim())).toEqual(
+			files.slice(0, 3)
+		);
+		for (const button of filenames) button.click();
+		await expect
+			.poll(() =>
+				vi
+					.mocked(openPath)
+					.mock.calls.map(([path]) => path)
+					.sort()
+			)
+			.toEqual(['/out/captions.srt', '/out/frames/0001_350ms.png', '/out/video.mp4']);
+		expect(container.querySelector('article.open')).toBeNull();
+		await userEvent.click(container.querySelector<HTMLButtonElement>('button[aria-expanded]')!);
+		const info = container.querySelector('.info')?.textContent;
+		expect(info).toContain(get(LL).export.exportTime() + ' 2:51');
+		expect(info).toContain('1280 × 720 30 fps');
+		expect(info).toContain('H.264');
+		expect(info).toContain('/out/video.mp4');
+		expect(info).toContain('Surah Al-Mulk: 5-11, 14-20');
+		expect(info).not.toContain(get(LL).export.exportRange());
+		expect(info).not.toContain('→');
+		expect(info).not.toContain(get(LL).exporterMonitor.openExportLogs());
+		expect(container.textContent).not.toContain(get(LL).exporterMonitor.clearExportCache());
+	} finally {
+		globalState.uiState.showExportMonitor = false;
+		globalState.exportations = [];
+	}
+});
+
+test('defaults to verses and centers exclusions inside the remaining selection', async () => {
+	vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
+	vi.spyOn(VerseRange.prototype, 'toString').mockReturnValue('1:1');
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(0, 10000, 1, 1, 0, 1, 'Verse', [], true, true)
+	];
+	const state = globalState.getExportState;
+	state.videoStartTime = 500;
+	state.videoEndTime = 8500;
+	state.addRandomBackground = true;
+	const component = render(ExportVideo);
+	expect(state.addRandomBackground).toBe(false);
+	expect(state.exportRangeMode).toBe('verse');
+	expect([state.videoStartTime, state.videoEndTime]).toEqual([0, 10000]);
+	expect(
+		Array.from(component.container.querySelectorAll('.left .seg:first-child button'), (button) =>
+			button.textContent?.trim()
+		).slice(0, 3)
+	).toEqual(['By verse', 'By time', 'By meaning']);
+	await component.getByRole('button', { name: 'By time' }).click();
+	state.videoStartTime = 2000;
+	expect(component.container.textContent).not.toContain('Removed');
+	const add = component.getByRole('button', { name: 'Add skip range' });
+	await add.click();
+	await add.click();
+	expect(component.container.querySelector('.pair.danger-color')?.textContent).toContain(
+		'−00:02.00'
+	);
+	expect(state.skipRanges).toEqual([
+		{ startTime: 5500, endTime: 6500 },
+		{ startTime: 3250, endTime: 4250 }
+	]);
+});
+
+test('groups verse fragments and snaps range and skip handles to individual clips', () => {
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(0, 2000, 1, 1, 0, 1, 'A', [], true, true),
+		new SubtitleClip(2000, 4000, 1, 1, 2, 3, 'B', [], true, true),
+		new SubtitleClip(4000, 6000, 1, 1, 0, 3, 'AB', [], true, true),
+		new SubtitleClip(6000, 10000, 2, 1, 0, 1, 'C', [], true, true)
+	];
+	globalState.getAudioTrack.clips = [new AssetClip(3000, 8000, 1)];
+	globalState.getVideoTrack.clips = [new AssetClip(1000, 7000, 2)];
+	const state = globalState.getExportState;
+	state.videoEndTime = 10000;
+	state.skipRanges = [{ startTime: 4500, endTime: 5500 }];
+	render(ExportPreview, {
+		ranges: [
+			{ start: 0, end: 4500 },
+			{ start: 5500, end: 10000 }
+		]
+	});
+	const rail = document.querySelector<HTMLElement>('.rail')!;
+	expect(document.querySelector('.timeline-ruler')).toBeTruthy();
+	expect(document.querySelectorAll('.lane[inert]').length).toBeGreaterThan(0);
+	vi.spyOn(rail, 'setPointerCapture').mockImplementation(() => {});
+	rail.style.width = '1000px';
+	/** @param {string} selector Borne à déplacer. @param {number} dx Déplacement en pixels. @returns {void} */
+	function drag(selector: string, dx: number) {
+		rail
+			.querySelector(selector)!
+			.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 500 }));
+		rail.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 500 + dx }));
+		rail.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+	}
+	drag('[data-edge=start]', 198);
+	drag('[data-edge=end]', -197);
+	drag('[data-skip="0"][data-edge=start]', -148);
+	drag('[data-skip="0"][data-edge=end]', 147);
+	expect(state.videoStartTime).toBe(2000);
+	expect(state.videoEndTime).toBe(8000);
+	expect(state.skipRanges[0]).toEqual({ startTime: 3000, endTime: 7000 });
+	const left = rail.getBoundingClientRect().left;
+	const timeline = globalState.getTimelineState;
+	rail.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: left + 204 }));
+	expect(timeline.cursorPosition).toBe(2000);
+	for (const [px, expected] of [
+		[97, 1000],
+		[296, 3000],
+		[397, 4000],
+		[704, 7000],
+		[797, 8000],
+		[810, 8100]
+	]) {
+		rail.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: left + px }));
+		expect(timeline.cursorPosition).toBe(expected);
+		expect(timeline.movePreviewTo).toBe(expected);
+	}
+	rail.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+	document.querySelector<HTMLButtonElement>('.snap')!.click();
+	rail.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: left + 204 }));
+	expect(timeline.cursorPosition).toBe(2040);
+	rail.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+	drag('[data-edge=start]', 98);
+	expect(state.videoStartTime).toBe(2980);
+});
+
+test('snaps By verse timeline handles to whole verses, including repeated recitations', async () => {
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(0, 2000, 1, 1, 0, 1, 'A', [], true, true),
+		new SubtitleClip(2000, 4000, 1, 1, 2, 3, 'B', [], true, true),
+		new SubtitleClip(4000, 6000, 1, 1, 0, 3, 'AB', [], true, true),
+		new SubtitleClip(6000, 10000, 2, 1, 0, 1, 'C', [], true, true)
+	];
+	const state = globalState.getExportState;
+	state.videoEndTime = 10000;
+	state.exportRangeMode = 'verse';
+	state.skipRanges = [{ startTime: 4500, endTime: 5500 }];
+	const { container } = render(ExportPreview, { ranges: [{ start: 0, end: 10000 }] });
+	const rail = container.querySelector<HTMLElement>('.rail')!;
+	expect(rail.querySelectorAll('[data-edge]')).toHaveLength(2);
+	vi.spyOn(rail, 'setPointerCapture').mockImplementation(() => {});
+	rail.style.width = '1000px';
+	rail
+		.querySelector('[data-edge=start]')!
+		.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0 }));
+	rail.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 320 }));
+	rail.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+	expect(state.videoStartTime).toBe(4000);
+	rail.querySelector<HTMLButtonElement>('[data-edge=end]')!.focus();
+	await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+	expect(state.videoEndTime).toBe(6000);
+	expect(state.skipRanges).toEqual([{ startTime: 4500, endTime: 5500 }]);
+});
 
 test('edits both verse boundaries across surahs and rejects invalid or reversed ranges', async () => {
 	const track = vi
@@ -121,7 +402,7 @@ test('edits both verse boundaries across surahs and rejects invalid or reversed 
 		videoEndTime: 4000
 	});
 	const component = render(ExportVideo);
-	const { fromAyah, toAyah } = get(LL).aiVideo;
+	const { fromAyah, toAyah } = get(LL).common;
 	const button = (label: string, verse: string) =>
 		component.getByRole('button', { name: `${label} ${verse}`, exact: true });
 
@@ -160,19 +441,21 @@ test('edits both verse boundaries across surahs and rejects invalid or reversed 
 test('persists promotion activation and position across projects and application restarts', async () => {
 	const copy = get(LL).export;
 	let component = render(ExportVideo);
-	const enabled = component.getByRole('checkbox', {
+	const enabled = component.getByRole('switch', {
 		name: copy.addQuranCaptionPromotion(),
 		exact: false
 	});
 	await expect.element(enabled).not.toBeChecked();
 	expect(globalState.settings!.exportSettings.quranCaptionPromotionPosition).toBe('end');
 
+	expect(component.container.querySelector('img[alt="Quran Caption card"]')).toBeNull();
 	await enabled.click();
+	expect(component.container.querySelector('img[alt="Quran Caption card"]')).not.toBeNull();
 	const position = component.getByRole('combobox', { name: copy.quranCaptionPromotionPosition() });
 	await position.selectOptions('start');
 	await vi.waitFor(() => expect(writeTextFile).toHaveBeenCalledTimes(2));
 	const [path, saved] = vi.mocked(writeTextFile).mock.calls.at(-1)!;
-	expect(path).toBe('/test-settings/settings.json');
+	expect(path).toMatch(/^\/test-settings\/v4\/settings.json\..+\.tmp$/);
 	expect(JSON.parse(saved).exportSettings).toMatchObject({
 		includeQuranCaptionPromotion: true,
 		quranCaptionPromotionPosition: 'start'
@@ -181,26 +464,26 @@ test('persists promotion activation and position across projects and application
 	expect(globalState.getExportState.toJSON()).not.toHaveProperty('quranCaptionPromotionPosition');
 
 	cleanup();
-	openProject();
+	await openProject();
 	component = render(ExportVideo);
 	await expect
-		.element(
-			component.getByRole('checkbox', { name: copy.addQuranCaptionPromotion(), exact: false })
-		)
+		.element(component.getByRole('switch', { name: copy.addQuranCaptionPromotion(), exact: false }))
 		.toBeChecked();
 	await expect
 		.element(component.getByRole('combobox', { name: copy.quranCaptionPromotionPosition() }))
 		.toHaveValue('start');
 
+	cleanup();
 	vi.mocked(readTextFile).mockResolvedValue(saved);
 	globalState.settings = undefined;
 	await Settings.load();
+	component = render(ExportVideo);
 	expect(globalState.settings!.exportSettings).toMatchObject({
 		includeQuranCaptionPromotion: true,
 		quranCaptionPromotionPosition: 'start'
 	});
 	await component
-		.getByRole('checkbox', { name: copy.addQuranCaptionPromotion(), exact: false })
+		.getByRole('switch', { name: copy.addQuranCaptionPromotion(), exact: false })
 		.click();
 	await vi.waitFor(() => expect(writeTextFile).toHaveBeenCalledTimes(3));
 	expect(JSON.parse(vi.mocked(writeTextFile).mock.calls.at(-1)![1]).exportSettings).toMatchObject({
@@ -209,41 +492,34 @@ test('persists promotion activation and position across projects and application
 	});
 });
 
-test('defaults legacy settings to disabled and ignores old project-specific promotion choices', async () => {
-	const saved = globalState.settings!.toJSON();
-	const exportSettings = saved.exportSettings as Record<string, unknown>;
-	delete exportSettings.includeQuranCaptionPromotion;
-	delete exportSettings.quranCaptionPromotionPosition;
-	vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(saved));
-	globalState.settings = undefined;
-	await Settings.load();
-	expect(globalState.settings!.exportSettings).toMatchObject({
-		includeQuranCaptionPromotion: false,
-		quranCaptionPromotionPosition: 'end'
-	});
-	globalState.currentProject!.projectEditorState.export = ExportState.fromJSON({
-		includeQuranCaptionPromotion: true,
-		quranCaptionPromotionPosition: 'start'
-	}) as ExportState;
-	const component = render(ExportVideo);
-	await expect
-		.element(
-			component.getByRole('checkbox', {
-				name: get(LL).export.addQuranCaptionPromotion(),
-				exact: false
-			})
-		)
-		.not.toBeChecked();
-	expect(globalState.getExportState.toJSON()).not.toHaveProperty('includeQuranCaptionPromotion');
-	expect(globalState.getExportState.toJSON()).not.toHaveProperty('quranCaptionPromotionPosition');
-	expect(JSON.parse(vi.mocked(writeTextFile).mock.calls.at(-1)![1]).exportSettings).toMatchObject({
-		includeQuranCaptionPromotion: false,
-		quranCaptionPromotionPosition: 'end'
-	});
+test('selects whole subtitles for Speech images without changing the video range', async () => {
+	Object.assign(globalState.currentProject!, { kind: 'speech' });
+	globalState.getSubtitleTrack.clips = [
+		new SpeechClip(0, 2000, 'A'),
+		new SpeechClip(2000, 5000, 'B')
+	];
+	const state = globalState.getExportState;
+	state.videoStartTime = 500;
+	state.videoEndTime = 3000;
+	const { container } = render(ExportImages);
+	const handles = container.querySelectorAll<HTMLButtonElement>('[role="slider"]');
+	expect(Array.from(handles, (handle) => handle.getAttribute('aria-valuetext')).sort()).toEqual([
+		'#1',
+		'#2'
+	]);
+	container.querySelector<HTMLButtonElement>('[data-boundary=start]')!.focus();
+	await userEvent.keyboard('{ArrowRight}');
+	expect(container.querySelector('footer')?.textContent).toContain('1 PNG');
+	expect([state.videoStartTime, state.videoEndTime]).toEqual([500, 3000]);
 });
 
 test('launches image export on an isolated clone with the selected range and background settings', async () => {
 	const source = globalState.currentProject!;
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(1000, 2000, 1, 1, 0, 1, 'A', [], true, true),
+		new SubtitleClip(2000, 4500, 1, 1, 2, 3, 'B', [], true, true),
+		new SubtitleClip(4500, 6000, 1, 2, 0, 1, 'C', [], true, true)
+	];
 	source.projectEditorState.export.videoStartTime = 1000;
 	source.projectEditorState.export.videoEndTime = 4000;
 	source.projectEditorState.export.exportWithoutBackground = true;
@@ -252,31 +528,229 @@ test('launches image export on an isolated clone with the selected range and bac
 		projectEditorState: { export: { ...source.projectEditorState.export } }
 	} as never;
 	source.clone = vi.fn().mockReturnValue(project);
-	const saveProject = vi.spyOn(ExportService, 'saveProject').mockResolvedValue(undefined);
-	const addExport = vi.spyOn(ExportService, 'addExport').mockResolvedValue(undefined);
+	const enqueue = vi.spyOn(ExportQueue, 'enqueue').mockResolvedValue(undefined);
 	vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('/images');
-	const internals = Exporter as unknown as {
-		openExportWindow: (id: string, mode?: 'images') => Promise<void>;
-		ensureBackgroundWorkersStarted: () => void;
-	};
-	const openWindow = vi.spyOn(internals, 'openExportWindow').mockResolvedValue(undefined);
-	vi.spyOn(internals, 'ensureBackgroundWorkersStarted').mockImplementation(() => undefined);
 	const component = render(ExportImages);
+	expect(component.container.querySelector('aside.left select')).toBeNull();
+	const end = component.container.querySelector<HTMLButtonElement>('[data-boundary=end]')!;
+	expect(end.getAttribute('aria-valuetext')).toBe('1:1 (2)');
+	end.focus();
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(end.getAttribute('aria-valuetext')).toBe('1:1');
+	expect(component.container.querySelector('footer')?.textContent).toContain('1 PNG');
+	await userEvent.keyboard('{ArrowRight}');
+	await userEvent.keyboard('{ArrowRight}');
+	expect(component.container.querySelector('footer')?.textContent).toContain('3 PNG');
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(component.container.querySelector('footer')?.textContent).toContain('2 PNG');
 	const copy = get(LL).export as unknown as { exportImages: () => string };
 	await component.getByRole('button', { name: copy.exportImages() }).click();
-	await vi.waitFor(() => expect(openWindow).toHaveBeenCalledOnce());
-	expect(saveProject).toHaveBeenCalledWith(project);
-	expect(addExport).toHaveBeenCalledWith(
+	await vi.waitFor(() => expect(enqueue).toHaveBeenCalledOnce());
+	expect(enqueue).toHaveBeenCalledWith(
 		project,
-		'stable',
 		expect.objectContaining({
 			exportKind: ExportKind.Image,
+			preferences: expect.objectContaining({ videoCodec: 'h264', performanceProfile: 'balanced' }),
 			finalFilePath: expect.stringMatching(/^\/images\/Image project_images_\d+$/)
 		})
 	);
-	expect(openWindow.mock.calls[0][1]).toBe('images');
+	expect(project).toMatchObject({
+		projectEditorState: { export: { videoStartTime: 1000, videoEndTime: 4500 } }
+	});
 	expect(globalState.currentProject).toBe(source);
 	expect(source.projectEditorState.export.videoStartTime).toBe(1000);
 	expect(source.projectEditorState.export.videoEndTime).toBe(4000);
 	expect(source.projectEditorState.export.exportWithoutBackground).toBe(true);
 });
+
+test('keeps explicit time selection and cuts after leaving and returning to Video', async () => {
+	vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(0, 10000, 1, 1, 0, 1, 'Verse', [], true, true)
+	];
+	const opts = globalState.getExportState;
+	const component = render(ExportVideo);
+	await component.getByRole('button', { name: 'By time' }).click();
+	opts.videoStartTime = 2000;
+	opts.videoEndTime = 8000;
+	opts.skipRanges = [{ startTime: 4000, endTime: 5000 }];
+	cleanup();
+	const view = render(ExportVideo);
+	expect([opts.exportRangeMode, opts.videoStartTime, opts.videoEndTime]).toEqual([
+		'time',
+		2000,
+		8000
+	]);
+	expect(view.container.querySelector('.pair.danger-color')?.textContent).toContain('−00:01.00');
+});
+
+test('rejects fractional keyframe intervals before a native u32 is required', async () => {
+	vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
+	globalState.getAudioTrack.clips = [new AssetClip(0, 10000, 1)];
+	const component = render(ExportVideo);
+	const submit = component.container.querySelector<HTMLButtonElement>('footer .primary')!;
+	expect(submit.disabled).toBe(false);
+	const input = component.container.querySelector<HTMLInputElement>('input[max="60"]')!;
+	input.value = '1.5';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	await Promise.resolve();
+	expect(submit.disabled || Number.isInteger(globalState.getExportState.keyframes)).toBe(true);
+});
+
+test('exports the remaining Speech excerpt when the last active one is deselected after remount', async () => {
+	const { meaningSource } = await import('$lib/services/export/SpeechMeaningExportService');
+	vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
+	Object.assign(globalState.currentProject!, { kind: 'speech' });
+	const { SpeechTrack } = await import('$lib/classes/timeline/tracks/SpeechTrack.svelte');
+	globalState.currentProject!.content.timeline.tracks[0] = new SpeechTrack();
+	globalState.getSubtitleTrack.clips = [
+		new SpeechClip(0, 2000, 'A'),
+		new SpeechClip(2000, 5000, 'B')
+	];
+	const opts = globalState.getExportState;
+	opts.exportRangeMode = 'meaning';
+	opts.meaningRanges = globalState.getSubtitleTrack.clips.map(({ startTime, endTime }, i) => ({
+		title: 'Excerpt ' + i,
+		context: '',
+		id: String(i),
+		startTime,
+		endTime,
+		durationMs: endTime - startTime,
+		exceedsMaxDuration: false
+	}));
+	opts.meaningSource = meaningSource(globalState.currentProject!);
+	const toggle = async (container: ParentNode, title: string) => {
+		const button = Array.from(container.querySelectorAll('button')).find((b) =>
+			b.textContent?.includes(title)
+		)!;
+		button.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+		await Promise.resolve();
+	};
+	const component = render(ExportVideo);
+	await toggle(component.container, 'Excerpt 0');
+	await toggle(component.container, 'Excerpt 1');
+	expect(opts.selectedMeaningRangeIds).toEqual(['0', '1']);
+	cleanup();
+	const view = render(ExportVideo);
+	await toggle(view.container, 'Excerpt 1');
+	expect(opts.selectedMeaningRangeIds).toEqual(['0']);
+	expect([opts.videoStartTime, opts.videoEndTime]).toEqual([0, 2000]);
+});
+
+test('routes I and O to the exact cursor or the complete verse only while Export is active', async () => {
+	const { default: ShortcutService } = await import('$lib/services/shortcuts/ShortcutService');
+	vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(0, 2000, 1, 1, 0, 1, 'A', [], true, true),
+		new SubtitleClip(2000, 4000, 1, 1, 2, 3, 'B', [], true, true),
+		new SubtitleClip(4000, 6000, 1, 1, 0, 3, 'AB', [], true, true)
+	];
+	const opts = globalState.getExportState;
+	opts.videoEndTime = 6000;
+	opts.skipRanges = [{ startTime: 3300, endTime: 3500 }];
+	const timeline = globalState.getTimelineState;
+	ShortcutService.init();
+	try {
+		render(ExportPreview, { ranges: [{ start: 0, end: 6000 }] });
+		timeline.cursorPosition = 1999;
+		for (const extra of [{ ctrlKey: true }, { isComposing: true }])
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', ...extra }));
+		expect(opts.videoStartTime).toBe(0);
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i' }));
+		expect(opts.videoStartTime).toBe(1999);
+		expect(timeline.cursorPosition).toBe(1999);
+		opts.exportRangeMode = 'verse';
+		await Promise.resolve();
+		timeline.cursorPosition = 3999;
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i' }));
+		expect(opts.videoStartTime).toBe(0);
+		timeline.cursorPosition = 4000;
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'o' }));
+		expect(opts.videoEndTime).toBe(4000);
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i' }));
+		expect(opts.videoStartTime).toBe(0);
+		expect(opts.skipRanges).toEqual([{ startTime: 3300, endTime: 3500 }]);
+		opts.exportRangeMode = 'meaning';
+		await Promise.resolve();
+		timeline.cursorPosition = 3000;
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i' }));
+		expect(opts.videoStartTime).toBe(0);
+		opts.exportRangeMode = 'time';
+		await Promise.resolve();
+		cleanup();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i' }));
+		expect(opts.videoStartTime).toBe(0);
+	} finally {
+		ShortcutService.cleanup();
+	}
+});
+
+test('targets individual fragments in Images and resolves silence ties toward the selected edge', async () => {
+	const { unitAtCursor, buildVerseRangeSliderOptions } = await import(
+		'$lib/components/projectEditor/tabs/export/VerseRangeSlider'
+	);
+	const units = buildVerseRangeSliderOptions(
+		[0, 2000, 5000].map((startTime) => ({
+			verseKey: '1:1',
+			startTime,
+			endTime: startTime + 2000,
+			newOccurrence: true
+		}))
+	);
+	expect(unitAtCursor(units, 2000, 'start')).toBe(1);
+	expect(unitAtCursor(units, 2000, 'end')).toBe(0);
+	expect(unitAtCursor(units, 4500, 'start')).toBe(2);
+	expect(unitAtCursor(units, 4500, 'end')).toBe(1);
+	const { default: ShortcutService } = await import('$lib/services/shortcuts/ShortcutService');
+	ShortcutService.init();
+	try {
+		globalState.getAudioTrack.clips = [new AssetClip(0, 7000, 1)];
+		const { container } = render(ExportPreview, {
+			imageUnits: units,
+			imageStart: 0,
+			imageEnd: 2,
+			ranges: [{ start: 0, end: 7000 }]
+		});
+		globalState.getTimelineState.cursorPosition = 3999;
+		const field = document.createElement('input');
+		container.append(field);
+		const event = new KeyboardEvent('keydown', { key: 'i', bubbles: true, cancelable: true });
+		field.dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(false);
+		for (const key of ['i', 'o']) {
+			const keydown = new KeyboardEvent('keydown', { key, cancelable: true });
+			window.dispatchEvent(keydown);
+			expect(keydown.defaultPrevented).toBe(true);
+		}
+		expect(globalState.getExportState.videoStartTime).toBe(0);
+		expect(globalState.getExportState.videoEndTime).toBe(0);
+	} finally {
+		ShortcutService.cleanup();
+	}
+});
+
+test.each(['Cancel', 'Replace', 'Keep both'])(
+	'resolves a desktop export collision with %s',
+	async (choice) => {
+		const { default: ExportFileService } = await import('$lib/services/export/ExportFileService');
+		vi.mocked(exists).mockImplementation(async (path) => path === '/out/video.mp4');
+		const publish = vi.fn().mockResolvedValue(undefined);
+		const result = ExportFileService.destination('/out/video.mp4', true, publish);
+		await vi.waitFor(() => expect(document.querySelector('.modal-wrapper')).toBeTruthy());
+		const button = Array.from(
+			document.querySelectorAll<HTMLButtonElement>('.modal-wrapper button')
+		).find((b) => b.textContent?.trim() === choice);
+		expect(button).toBeDefined();
+		button!.click();
+		const destination = await result;
+		if (choice === 'Cancel') {
+			expect(destination).toBeNull();
+			expect(publish).not.toHaveBeenCalled();
+		} else {
+			const overwrite = choice === 'Replace';
+			const path = overwrite ? '/out/video.mp4' : '/out/video-1.mp4';
+			expect(destination).toEqual({ path, overwrite });
+			expect(publish).toHaveBeenCalledExactlyOnceWith(path, overwrite);
+		}
+	}
+);

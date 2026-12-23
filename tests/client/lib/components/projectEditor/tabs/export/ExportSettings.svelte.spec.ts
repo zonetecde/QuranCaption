@@ -3,8 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { get } from 'svelte/store';
 
 import ExportSettings from '$lib/components/projectEditor/tabs/export/ExportSettings.svelte';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -22,22 +22,6 @@ vi.mock('@tauri-apps/plugin-opener', async () => ({
 	)),
 	openUrl: vi.fn().mockResolvedValue(undefined)
 }));
-vi.mock('$lib/components/projectEditor/tabs/export/ExportVideo.svelte', async () => ({
-	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
-}));
-vi.mock('$lib/components/projectEditor/tabs/export/ExportImages.svelte', async () => ({
-	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
-}));
-vi.mock('$lib/components/projectEditor/tabs/export/ExportSubtitles.svelte', async () => ({
-	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
-}));
-vi.mock('$lib/components/projectEditor/tabs/export/ExportYtbChapters.svelte', async () => ({
-	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
-}));
-vi.mock('$lib/components/projectEditor/tabs/export/ExportProjectData.svelte', async () => ({
-	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
-}));
-
 afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
@@ -45,16 +29,18 @@ afterEach(() => {
 	globalState.currentProject = null;
 });
 
-test('opens the thumbnail editor with project details after the image export choice', async () => {
+test('opens the external thumbnail editor with the selected template and project details', async () => {
 	loadLocale('en');
 	setLocale('en');
 	const preview =
+		'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+	const blank =
 		'data:image/svg+xml,' +
 		encodeURIComponent(
 			'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="72"><rect width="128" height="72" fill="green"/></svg>'
 		);
 	vi.mocked(invoke).mockResolvedValue([
-		{ hash: '#quran-caption', name: 'Quran Caption style', preview },
+		{ hash: '#quran-caption', name: 'Quran Caption style', preview: blank },
 		{ hash: '#haramain', name: 'Haramain style', preview },
 		{ hash: '#future-template', name: 'New style', preview }
 	]);
@@ -64,20 +50,10 @@ test('opens the thumbnail editor with project details after the image export cho
 		content: { projectTranslation: { addedTranslationEditions: [{ language: 'French' }] } }
 	} as never;
 	const component = render(ExportSettings);
-	const choices = component.container.querySelectorAll('[role="radio"]');
-	expect(choices).toHaveLength(6);
-	expect((choices[4] as HTMLElement).dataset.choice).toBe('images');
-	const thumbnailChoice = choices[5] as HTMLElement;
-	expect(thumbnailChoice.dataset.choice).toBe('thumbnail');
-	expect(thumbnailChoice.classList.contains('col-span-2')).toBe(false);
-	thumbnailChoice.click();
-	await expect.element(component.getByText('@sadaalayat', { exact: false })).toBeVisible();
 	await expect.element(component.getByText('Yasser Al Dosari')).toBeVisible();
 	await expect.element(component.getByText('French')).toBeVisible();
 	const copy = get(LL).export as unknown as { thumbnailOpen: () => string };
-	await expect
-		.element(component.getByRole('button', { name: copy.thumbnailOpen() }))
-		.toBeDisabled();
+	await expect.element(component.getByRole('button', { name: copy.thumbnailOpen() })).toBeEnabled();
 	await expect.element(component.getByRole('button', { name: 'New style' })).toBeVisible();
 	const haramainPreview = component
 		.getByRole('button', { name: 'Haramain style' })
@@ -89,15 +65,7 @@ test('opens the thumbnail editor with project details after the image export cho
 	const futureChoice = component.getByRole('button', { name: 'New style' });
 	await haramainChoice.click();
 	await expect.element(haramainChoice).toHaveAttribute('aria-pressed', 'true');
-	await expect.element(haramainChoice.getByText('check_circle')).toBeVisible();
-	await vi.waitFor(() => {
-		expect(getComputedStyle(haramainChoice.element()).backgroundColor).not.toBe(
-			getComputedStyle(futureChoice.element()).backgroundColor
-		);
-		expect(getComputedStyle(haramainChoice.element()).borderColor).not.toBe(
-			getComputedStyle(futureChoice.element()).borderColor
-		);
-	});
+	expect(haramainChoice.element().querySelector('.selected')).toBeTruthy();
 	await component.getByRole('button', { name: copy.thumbnailOpen() }).click();
 	expect(openUrl).toHaveBeenCalledOnce();
 	const url = new URL(vi.mocked(openUrl).mock.calls[0][0]);
@@ -108,9 +76,9 @@ test('opens the thumbnail editor with project details after the image export cho
 	expect(url.hash).toBe('#haramain');
 	await futureChoice.click();
 	await expect.element(futureChoice).toHaveAttribute('aria-pressed', 'true');
-	await expect.element(futureChoice.getByText('check_circle')).toBeVisible();
+	expect(futureChoice.element().querySelector('.selected')).toBeTruthy();
 	await expect.element(haramainChoice).toHaveAttribute('aria-pressed', 'false');
-	expect(haramainChoice.element().querySelector('[aria-hidden="true"]')).toBeNull();
+	expect(haramainChoice.element().querySelector('.selected')).toBeNull();
 	await component.getByRole('button', { name: copy.thumbnailOpen() }).click();
 	expect(new URL(vi.mocked(openUrl).mock.calls[1][0]).hash).toBe('#future-template');
 	expect(component.container.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(1);
@@ -133,7 +101,7 @@ test.each([null, []])(
 			content: { projectTranslation: { addedTranslationEditions: [] } }
 		} as never;
 		const component = render(ExportSettings);
-		(component.container.querySelector('[data-choice="thumbnail"]') as HTMLElement).click();
+
 		const copy = get(LL).export as unknown as {
 			thumbnailOpen: () => string;
 			thumbnailTemplatesError: () => string;
@@ -141,7 +109,7 @@ test.each([null, []])(
 		await expect.element(component.getByText(copy.thumbnailTemplatesError())).toBeVisible();
 		await expect
 			.element(component.getByRole('button', { name: copy.thumbnailOpen() }))
-			.toBeDisabled();
+			.toBeEnabled();
 		await component.getByRole('button', { name: get(LL).common.retry() }).click();
 		await component.getByRole('button', { name: 'Haramain style' }).click();
 		await component.getByRole('button', { name: copy.thumbnailOpen() }).click();

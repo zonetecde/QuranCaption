@@ -1,47 +1,139 @@
 <script lang="ts">
-	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
-	import { onDestroy, onMount } from 'svelte';
-	import TrackComponent from './track/Track.svelte';
+	import ScreenLanes from './ScreenLanes.svelte';
+	import toast from 'svelte-5-french-toast';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
+	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
+	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
+	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import TimelineToolbar from './TimelineToolbar.svelte';
+	import { createTimelineView, type ExportFrame } from './timelineView.svelte';
+	import { timelineGestures, zoomAt } from './timelineGestures';
 	import {
-		Duration,
-		TrackType,
-		ProjectEditorTabs,
+		markSubtitleStart,
+		subtitleOverwriteCount
+	} from '$lib/services/subtitles/SubtitleActions';
+	import { createTimelineDrag, type TimelineTools } from './timelineDrag';
+	import {
+		timeToPixels,
+		pixelsToTime,
+		timelineRanges
+	} from '$lib/editor/timeline/timelineGeometry';
+	import { display } from '$lib/runes/display.svelte';
+	import LL from '$lib/i18n/i18n-svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import MergeControls from './MergeControls.svelte';
+	import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
+	import TimelineNavigation from './TimelineNavigation.svelte';
+	import TrackHeader from './TrackHeader.svelte';
+	import TranslationLane from './TranslationLane.svelte';
+	import {
+		timelineLanes,
+		type Lane,
+		type TextTemplate,
+		type TextLaneDraft,
+		insertText
+	} from './timelineLanes';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
+	import ModalManager from '$lib/components/modals/ModalManager';
+	import { timelinePlacement, trackBoundary, type Draft } from './timelinePlacement';
+	import {
+		clearTransitionSelection,
+		selectTimelineTransition,
+		selectedClipIds,
+		timelineAssetSelection
+	} from './timelineAssetClipboard.svelte';
+	import { touchTimeline as labels, transitionLabels } from '$lib/i18n/touchTimeline';
+	import { onMount, setContext, tick, type Snippet } from 'svelte';
+	import TrackComponent from './track/Track.svelte';
+	import ClipComponent from './track/Clip.svelte';
+	import CustomClipComponent from './track/CustomClip.svelte';
+	import SubtitleClipComponent from './track/SubtitleClip.svelte';
+	import {
+		editableSelectionRange,
+		projectedTransitions,
+		type TimelinePlacement
+	} from '$lib/editor/timeline/timelineEdits';
+	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+	import { Duration } from '$lib/classes/timeline/Duration';
+	import { TrackType, ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
+	import {
 		AssetClip,
 		SubtitleClip,
 		PredefinedSubtitleClip,
-		SilenceClip,
-		type Track
-	} from '$lib/classes';
-	import { markClipAsVerified } from '$lib/classes/Clip.svelte';
-	import ShortcutService from '$lib/services/ShortcutService';
-	import {
-		handleManualWordByWordEditShortcutKeyDown,
-		handleManualWordByWordEditShortcutKeyUp,
-		moveManualWordByWordSelectedWordEndToCursor,
-		moveManualWordByWordSelectedWordStartToCursor
-	} from '$lib/services/WbwHelper';
+		CustomClip,
+		CustomTextClip,
+		ClipWithTranslation,
+		markClipAsVerified
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { CustomTextTrack, type Track } from '$lib/classes/timeline/tracks';
+	import { registerTimelineShortcuts } from './timelineShortcuts';
+	import { moveCursorByFrame } from './timelineActions';
 	import { getTimelineCustomClips } from './track/timelineCustomClip';
-	import Settings from '$lib/classes/Settings.svelte';
-	import QuickTimelineEditorOverlay from './QuickTimelineEditorOverlay.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import VerseRuler from './VerseRuler.svelte';
 	import TimelineKeyframeMarkers from './TimelineKeyframeMarkers.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { scheduleWbwRealign } from '$lib/services/AutoSegmentation';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import { planTransitionDrop } from './transitionDrop';
+	import type { TransitionPlan } from '$lib/editor/timeline/transitionPlan';
+	import { setTransition } from '$lib/editor/timeline/timelineTransitions';
+	import TimelineTransitionLane from './TimelineTransitionLane.svelte';
+	import {
+		confirmOverlap,
+		type TransitionDrag,
+		transitionTrackKind,
+		transitionUi
+	} from './timelineTransitions.svelte';
 
-	let totalDuration = $derived(() => {
-		// Récupère la fin du clip le plus loin dans la timeline
+	let {
+		exportRange,
+		rangeOverlay,
+		rangeActions,
+		subtitleActions,
+		transitionsEnabled = false,
+		showTextTrack = false,
+		holdMedia,
+		mediaOpen,
+		openMedia,
+		openLibrary,
+		openInspector
+	}: {
+		exportRange?: ExportFrame & {
+			begin: (event: PointerEvent) => void;
+			seek: (event: MouseEvent) => void;
+		};
+		rangeOverlay?: Snippet<[number, number]>;
+		rangeActions?: Snippet;
+		subtitleActions?: import('svelte').Snippet;
+		transitionsEnabled?: boolean;
+		showTextTrack?: boolean;
+		holdMedia?: (down: PointerEvent, start: () => void) => void;
+		mediaOpen?: boolean;
+		openMedia?: (stock?: boolean) => void;
+		openLibrary?: (texts: boolean) => void;
+		openInspector?: () => void;
+	} = $props();
+	let transitionDraft = $state.raw<{ track: Track; plan: TransitionPlan }>();
+	let transitionDropError = $state<'locked' | 'noCut' | 'noHandles'>();
+
+	const tools = $state<TimelineTools>({ multiple: false, transferWords: false });
+	setContext('timeline-tools', tools);
+	const scrub = createTimelineDrag();
+	const sizeHeader = createTimelineDrag();
+	const longestClipEnd = $derived(
+		globalState.currentProject?.content.timeline.getLongestTrackDuration() ?? new Duration(0)
+	);
+	const totalDuration = $derived(
+		globalState.currentProject?.content.timeline.getPlaybackDuration() ?? new Duration(0)
+	);
+
+	$effect(() => {
 		const project = globalState.currentProject;
-		const longestClipEnd = project?.content.timeline.getLongestTrackDuration() ?? new Duration(0);
-
-		// Pas de projet ouvert (fermeture/rechargement HMR) : ne pas déréférencer null.
-		if (project) project.detail.duration = longestClipEnd;
-
-		if (!longestClipEnd.isNull())
-			return new Duration(
-				// Ajoute 2 minutes pour pas que la timeline soit au ras bord
-				longestClipEnd.ms + 120000
-			);
-		else return new Duration(120000); // 2 minutes par défaut
+		if (project && !exporting) project.detail.duration = longestClipEnd;
 	});
 
 	let timelineState = $derived(
@@ -57,905 +149,567 @@
 			}
 	);
 
-	const TIMELINE_LEFT_HEADER_WIDTH_PX = 180;
-	const OVERSCAN_MS = 120000;
-	const quickEditorShortcutModes = {
-		EDIT_SUBTITLE_AT_CURSOR: 'subtitle',
-		EDIT_TRANSLATION_AT_CURSOR: 'translation',
-		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'wbwTimestamp',
-		EDIT_WBW_STYLE_AT_CURSOR: 'wbw'
-	} as const satisfies Record<string, QuickTimelineEditorMode>;
-
-	let timelineDiv: HTMLDivElement | null = null;
-	let timelineTracksDiv: HTMLDivElement | null = null;
-	let tracksResizeObserver: ResizeObserver | null = null;
 	let tracksViewportWidth = $state(0);
+	const compact = $derived(
+		display.compact || (tracksViewportWidth > 0 && tracksViewportWidth < 620)
+	);
+	const project = $derived(globalState.currentProject!);
+	const timeline = $derived(project.content.timeline);
+	const exporting = $derived(!!exportRange);
+	const framing = createTimelineView(
+		() => ({
+			project,
+			range: exportRange,
+			tracks: timelineTracksDiv,
+			width: tracksViewportWidth,
+			header: headerWidth,
+			compact: display.compact
+		}),
+		syncScroll
+	);
+	const memory = $derived(framing.memory);
+	const view = $derived(framing.view);
+	setContext('timeline-zoom', () => view.zoom);
+	let pendingScroll: number | undefined;
+	let panning = false;
+	const markedStart = $derived(
+		project.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor
+			? (project.projectEditorState.subtitlesEditor.markedSubtitleStart ??
+					timeline.getSubtitleTrack().getDefaultSubtitleStart(timelineState().cursorPosition))
+			: null
+	);
+	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const maxHeader = $derived(
+		Math.max(174, Math.min(420, Math.round((tracksViewportWidth || 1200) * 0.36)))
+	);
+	// Réserver la poignée avant le temps zéro sans modifier la largeur mémorisée des pistes.
+	const exportGrip = $derived(exporting ? 16 : 0);
+	const trackHeaderWidth = $derived(
+		compact
+			? display.compact
+				? 55
+				: 76
+			: Math.min(
+					maxHeader,
+					Math.max(
+						150,
+						layout.timelineHeaderWidth ||
+							(display.width <= 1080
+								? 154
+								: display.width <= 1250
+									? 171
+									: Math.max(175, Math.min(234, display.width * 0.134)))
+					)
+				)
+	);
+	const headerWidth = $derived(trackHeaderWidth + exportGrip);
+	let showWords = $derived(project.kind === 'recitation');
+	let showVerses = $state(false),
+		pinned = $state(false);
+
+	const hasWordMarkers = $derived(
+		showWords &&
+			timeline
+				.getSubtitleTrack()
+				.clips.some((clip) => isTimedSubtitle(clip) && clip.alignmentMetadata?.words.length)
+	);
+	const ruler = $derived(
+		showVerses &&
+			project.kind === 'recitation' &&
+			timeline.getSubtitleTrack().clips.some((clip) => clip instanceof SubtitleClip)
+	);
+	let draft = $state.raw<Draft | null>(null);
+	const subtitlePlacements = $derived(draft?.plan?.clips.get(timeline.getSubtitleTrack()));
+	/** Positionne un repère dans le contenu défilant.
+	 * @param {number} ms Instant du projet.
+	 * @returns {number} Position absolue en pixels.
+	 */
+	function position(ms: number): number {
+		return timeToPixels(ms, view.zoom, headerWidth);
+	}
+	const timelineWidth = $derived(
+		position(exportRange?.duration ?? totalDuration.ms) + (exporting ? 24 : 0)
+	);
+	let timelineDiv: HTMLDivElement | null = null;
+	let timelineTracksDiv: HTMLDivElement | null = $state(null);
+	let tracksViewport: HTMLDivElement | null = null;
+	let tracksResizeObserver: ResizeObserver | null = null;
 	let visibleRangeStartMs = $state(0);
 	let visibleRangeEndMs = $state(0);
+	const visibleSubtitles = $derived(
+		timeline.getSubtitleTrack().getClipsInRange(visibleRangeStartMs, visibleRangeEndMs)
+	);
+	const overviewPath = $derived.by(() => {
+		let path = '',
+			end = -1;
+		for (const { clip } of visibleSubtitles) {
+			const x = Math.round(position(clip.startTime));
+			const right = Math.max(x + 1, Math.round(position(clip.endTime)));
+			if (right <= end) continue;
+			path += 'M' + x + ' 1H' + right + 'V9H' + x + 'Z';
+			end = right;
+		}
+		return path;
+	});
+	const overview = $derived(exporting && (view.zoom < 2 || visibleSubtitles.length > 300));
+
 	let thumbnailRangeStartMs = $state(0);
 	let thumbnailRangeEndMs = $state(0);
-	let visibleSeconds = $derived(() => {
-		const startSecond = Math.max(0, Math.floor(visibleRangeStartMs / 1000));
-		const endSecond = Math.min(totalDuration().toSeconds(), Math.ceil(visibleRangeEndMs / 1000));
-		const count = Math.max(0, endSecond - startSecond + 1);
-		return Array.from({ length: count }, (_, index) => startSecond + index);
-	});
-	let orderedTrackItems = $derived(() => {
-		const order = globalState.settings?.persistentUiState.timelineTrackOrder ?? [];
-		return globalState
-			.currentProject!.content.timeline.tracks.map((track, index) => ({ track, index }))
-			.filter(
-				({ track }) =>
-					!(track.type === TrackType.CustomClip && getTimelineCustomClips().length === 0)
-			)
-			.sort((a, b) => {
-				const aIndex = order.indexOf(a.track.type);
-				const bIndex = order.indexOf(b.track.type);
-				return (aIndex === -1 ? order.length : aIndex) - (bIndex === -1 ? order.length : bIndex);
-			});
-	});
-
-	let removeShortcutRegistered = false;
-	let splitShortcutRegistered = false;
-	let quickSubtitleEditShortcutRegistered = false;
-	let quickEditorShortcutsRegistered = false;
-	let setEndShortcutRegistered = false;
-	let setStartShortcutRegistered = false;
-	let frameBackwardShortcutRegistered = false;
-	let frameForwardShortcutRegistered = false;
-	let refetchWbwShortcutRegistered = false;
-	let removeSubtitleAtCursorShortcutRegistered = false;
-	let quickMergeShortcutRegistered = false;
-	let nextMarkedSegmentShortcutRegistered = false;
-	let previousMarkedSegmentShortcutRegistered = false;
-	let lastVerifiedClipId: number | null = null;
-	let quickEditLongPressTimer: ReturnType<typeof setTimeout> | null = null;
-	let didTriggerQuickLongPressAction = false;
-
-	// Supprime les sous-titres actuellement sélectionnés dans le Style tab via Backspace
-	function handleRemoveSelectedSubtitles(): void {
-		const currentProject = globalState.currentProject;
-		if (!currentProject) return;
-
-		const selectedClipIds = globalState.getStylesState.selectedSubtitles.map(
-			(subtitle) => subtitle.id
+	const visibleSeconds = $derived.by(() => {
+		const startSecond = Math.max(0, Math.floor(timelineMsToSeconds(visibleRangeStartMs)));
+		const endSecond = Math.min(
+			exportRange ? exportRange.duration / 1000 : totalDuration.toSeconds(),
+			Math.ceil(timelineMsToSeconds(visibleRangeEndMs))
 		);
-		if (selectedClipIds.length === 0) return;
+		const step = view.zoom < 2 ? getTimestampInterval(view.zoom) : 1;
+		const start = Math.floor(startSecond / step) * step;
+		const count = Math.max(0, Math.floor((endSecond - start) / step) + 1);
+		return Array.from({ length: count }, (_, index) => start + index * step);
+	});
+	const draftTransitions = $derived(
+		transitionsEnabled && draft?.plan ? projectedTransitions(draft.plan) : undefined
+	);
+	let selectedLane = $state('');
 
-		const subtitleTrack = globalState.getSubtitleTrack;
-		globalState.getStylesState.clearSelection();
+	const dragTransition = createTimelineDrag();
+	let textDraft = $state.raw<{
+		track: Track;
+		start: number;
+		template: TextTemplate;
+		lane?: TextLaneDraft;
+	}>();
+	let draggingText = $state(false);
+	/** @param {PointerEvent} event Position du pointeur. @param {TextTemplate} template Texte proposé.
+	 * @returns {typeof textDraft} Destination compatible et temps dans la scène. */
+	function textDestination(event: PointerEvent, template: TextTemplate): typeof textDraft {
+		const node = document.elementFromPoint(event.clientX, event.clientY);
+		const pane = node?.closest<HTMLElement>('[data-pane=picture]');
+		if (!pane || !tracksViewport?.contains(pane)) return;
+		const left = event.clientX - pane.getBoundingClientRect().left + pane.scrollLeft - headerWidth;
+		if (left < 0) return;
+		const start = Math.round(pixelsToTime(left, view.zoom));
+		const row = node?.closest<HTMLElement>('[data-lane]');
+		if (textDraft?.lane) {
+			const preview = pane
+				.querySelector<HTMLElement>('[data-provisional]')
+				?.getBoundingClientRect();
+			if (preview && event.clientY >= preview.top - 10 && event.clientY <= preview.bottom + 10)
+				return { ...textDraft, start };
+		}
+		const boundary = trackBoundary(pane, TrackType.CustomClip, event.clientY);
+		const id = boundary?.id ?? Number(row?.dataset.lane);
+		const track = timeline.tracks.find((t) => t.id === id);
+		if (!(track instanceof CustomTextTrack) || (track.footnoteEdition && !boundary)) return;
+		if (!boundary || (display.compact && !track.clips.length))
+			return track.locked ? undefined : { track, start, template };
+		const index = timeline.tracks.indexOf(track) + (boundary.edge === 'below' ? 1 : 0);
+		if (textDraft?.track === track && textDraft.lane?.index === index)
+			return { ...textDraft, start };
+		const lane = { track: new CustomTextTrack(), index };
+		lane.track.freeSubtitle = track.freeSubtitle;
+		void reveal(String(lane.track.id));
+		return { track, start, template, lane };
+	}
+	/** @returns {void} Efface le cadre temporaire du dépôt. */
+	function clearTextDrop(): void {
+		draggingText = false;
+		textDraft = undefined;
+	}
+	/** @param {PointerEvent|undefined} down Appui ou activation au clavier. @param {TextTemplate} template Modèle.
+	 * @returns {void} Dépose une occurrence sur une piste texte compatible. */
+	export function beginTextDrag(down: PointerEvent | undefined, template: TextTemplate): void {
+		if (!transitionsEnabled) return;
+		if (!down) {
+			const track = timeline.tracks.find(
+				(t) => t.type === TrackType.CustomClip && !t.footnoteEdition && !t.locked
+			);
+			if (track) insertText(project, track, timelineState().cursorPosition, template);
+			return;
+		}
+		const current = projectTask(project);
+		dragTransition(down, {
+			bothAxes: true,
+			start: () => {
+				draggingText = true;
+			},
+			move: (event) => {
+				textDraft = current() ? textDestination(event, template) : undefined;
+			},
+			cancel: clearTextDrop,
+			end: (up) => {
+				const drop = up && current() ? textDestination(up, template) : undefined;
+				clearTextDrop();
+				if (drop) insertText(project, drop.track, drop.start, template, drop.lane);
+			}
+		});
+	}
+	let dragPoint = $state.raw<PointerEvent>();
 
-		selectedClipIds.forEach((id) => subtitleTrack.removeClip(id, true));
-		currentProject.detail.updateVideoDetailAttributes();
+	/** @returns {void} Clears the preview on cancellation or release. */
+	function clearTransitionDrag(): void {
+		transitionUi.drag = undefined;
+		dragPoint = undefined;
+		transitionDraft = undefined;
+		transitionDropError = undefined;
 	}
 
 	/**
-	 * Supprime le clip de sous-titre ou de silence situé sous le curseur.
+	 * Uses timeline pointer gestures so WebView file drops cannot intercept internal drags.
+	 * @param {PointerEvent} down Initial press.
+	 * @param {TransitionDrag} item Library effect or existing transition.
 	 * @returns {void}
 	 */
-	function handleRemoveSubtitleAtCursor(): void {
-		const currentProject = globalState.currentProject;
-		if (!currentProject) return;
-
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const clip = subtitleTrack.getCurrentClip(globalState.getTimelineState.cursorPosition);
-		if (!(
-			clip instanceof SubtitleClip ||
-			clip instanceof PredefinedSubtitleClip ||
-			clip instanceof SilenceClip
-		))
-			return;
-
-		if (globalState.getStylesState.isSelected(clip.id)) {
-			globalState.getStylesState.removeSelection(clip.id);
-		}
-		subtitleTrack.removeClip(clip.id, true);
-		currentProject.detail.updateVideoDetailAttributes();
-	}
-
-	async function handleSplitSubtitle(forceExactCursor: boolean): Promise<void> {
-		const currentProject = globalState.currentProject;
-		if (!currentProject) return;
-
-		let clipToSplit: SubtitleClip | PredefinedSubtitleClip | SilenceClip | null = null;
-
-		const selectedSubtitles = globalState.getStylesState.selectedSubtitles;
-		if (selectedSubtitles.length === 1) {
-			clipToSplit = selectedSubtitles[0];
-		} else {
-			const cursorPosition = globalState.getTimelineState.cursorPosition;
-			const subtitleTrack = globalState.getSubtitleTrack;
-			const clipUnderCursor = subtitleTrack.getCurrentClip(cursorPosition);
-
-			if (
-				clipUnderCursor &&
-				(clipUnderCursor.type === 'Subtitle' ||
-					clipUnderCursor.type === 'Pre-defined Subtitle' ||
-					clipUnderCursor.type === 'Silence')
-			) {
-				clipToSplit = clipUnderCursor;
-			}
-		}
-
-		if (
-			clipToSplit &&
-			(clipToSplit.type === 'Subtitle' ||
-				clipToSplit.type === 'Pre-defined Subtitle' ||
-				clipToSplit.type === 'Silence')
-		) {
-			const subtitleTrack = globalState.getSubtitleTrack;
-			const success = await subtitleTrack.splitSubtitle(clipToSplit.id, {
-				forceExactCursor
-			});
-			if (success) {
-				currentProject.detail.updateVideoDetailAttributes();
-				globalState.getStylesState.clearSelection();
-
-				// Start editing the first subtitle
-				// only if we are on the subtitles editor tab
-				if (
-					globalState.currentProject?.projectEditorState.currentTab ===
-					ProjectEditorTabs.SubtitlesEditor
-				) {
-					globalState.getSubtitlesEditorState.editSubtitle = clipToSplit;
-					const nextClip = subtitleTrack.getClipAfter(clipToSplit.id);
-					globalState.getSubtitlesEditorState.pendingSplitEditNextId = nextClip?.id ?? null;
+	export function beginTransitionDrag(down: PointerEvent, item: TransitionDrag): void {
+		if (!transitionsEnabled) return;
+		const valid = projectTask(project);
+		dragTransition(down, {
+			bothAxes: true,
+			start: () => {
+				transitionUi.hover = undefined;
+				transitionUi.drag = item;
+			},
+			move: (event) => {
+				if (valid()) dropTransition(event);
+				else clearTransitionDrag();
+			},
+			cancel: clearTransitionDrag,
+			end: (up) => {
+				try {
+					if (up && valid()) dropTransition(up);
+				} finally {
+					clearTransitionDrag();
 				}
 			}
-		}
-	}
-
-	/**
-	 * Déplace le curseur de lecture d'une frame dans la direction demandée.
-	 * @param {number} direction Direction du déplacement (`-1` ou `1`).
-	 * @returns {void}
-	 */
-	function moveCursorByFrame(direction: number): void {
-		if (globalState.getVideoPreviewState.isPlaying) return;
-
-		const frameDurationMs = 1000 / Math.max(globalState.getExportState.fps, 1);
-		const newPosition = Math.max(1, timelineState().cursorPosition + direction * frameDurationMs);
-
-		timelineState().cursorPosition = newPosition;
-		timelineState().movePreviewTo = newPosition;
-		globalState.getVideoPreviewState.scrollTimelineToCursor();
-	}
-
-	/**
-	 * Déplace le curseur d'une frame vers l'arrière.
-	 * @returns {void}
-	 */
-	function handleMoveFrameBackward(): void {
-		moveCursorByFrame(-1);
-	}
-
-	/**
-	 * Déplace le curseur d'une frame vers l'avant.
-	 * @returns {void}
-	 */
-	function handleMoveFrameForward(): void {
-		moveCursorByFrame(1);
-	}
-
-	/**
-	 * Déplace le curseur vers le premier segment marqué situé à sa droite.
-	 * @returns {void}
-	 */
-	function handleNextMarkedSegment(): void {
-		const nextClip = globalState.getSubtitleTrack.getNextMarkedClip(timelineState().cursorPosition);
-		if (!nextClip) return;
-
-		timelineState().cursorPosition = nextClip.startTime;
-		timelineState().movePreviewTo = nextClip.startTime;
-		globalState.getVideoPreviewState.scrollTimelineToCursor();
-	}
-
-	/**
-	 * Déplace le curseur vers le premier segment marqué situé à sa gauche.
-	 * @returns {void}
-	 */
-	function handlePreviousMarkedSegment(): void {
-		const previousClip = globalState.getSubtitleTrack.getPreviousMarkedClip(
-			timelineState().cursorPosition
-		);
-		if (!previousClip) return;
-
-		timelineState().cursorPosition = previousClip.startTime;
-		timelineState().movePreviewTo = previousClip.startTime;
-		globalState.getVideoPreviewState.scrollTimelineToCursor();
-	}
-
-	/**
-	 * Planifie le même réalignement WBW qu'après le déplacement d'une borne de sous-titre.
-	 * @returns {void}
-	 */
-	function handleRefetchWbwTimestamps(): void {
-		const clip = globalState.getSubtitleTrack.getCurrentClip(
-			globalState.getTimelineState.cursorPosition
-		);
-		if (!(clip instanceof SubtitleClip)) return;
-
-		scheduleWbwRealign([clip], { reason: 'shortcut' });
-	}
-
-	/**
-	 * Ajuste le zoom de la timeline avec la même logique que la molette.
-	 * @param {number} direction `1` pour zoom in, `-1` pour zoom out.
-	 * @returns {void}
-	 */
-	function adjustTimelineZoom(direction: number): void {
-		const currentZoom = timelineState().zoom;
-
-		if (direction < 0 && currentZoom > 0.2) {
-			timelineState().zoom = currentZoom - 0.75;
-		} else if (direction > 0 && currentZoom < 100) {
-			timelineState().zoom = currentZoom + 0.75;
-		}
-
-		if (timelineState().zoom === 10) {
-			// Valeur interdite qui fait beuguer le rendu
-			timelineState().zoom = 10.01;
-		}
-	}
-
-	// Enregistre le raccourci Backspace pour virer les sous-titres sélectionnés lorsque l'on est dans l'onglet Style
-	function registerRemoveShortcut(): void {
-		if (!globalState.settings || removeShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.SUBTITLES_EDITOR.REMOVE_LAST_SUBTITLE,
-			onKeyDown: handleRemoveSelectedSubtitles
 		});
-
-		removeShortcutRegistered = true;
 	}
 
-	function unregisterRemoveShortcut(): void {
-		if (!removeShortcutRegistered || !globalState.settings) return;
-
-		ShortcutService.unregisterShortcut(
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.REMOVE_LAST_SUBTITLE
-		);
-
-		removeShortcutRegistered = false;
-	}
-
-	function registerSplitShortcut(): void {
-		if (!globalState.settings || splitShortcutRegistered) return;
-
-		// Split shortcut
-		const splitShortcut = globalState.settings.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE;
-
-		ShortcutService.registerShortcut({
-			key: splitShortcut,
-			onKeyDown: (event) => void handleSplitSubtitle(Boolean(event.ctrlKey || event.metaKey))
-		});
-
-		splitShortcutRegistered = true;
-	}
-
-	function unregisterSplitShortcut(): void {
-		if (!splitShortcutRegistered || !globalState.settings) return;
-
-		const splitShortcut = globalState.settings.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE;
-
-		ShortcutService.unregisterShortcut(splitShortcut);
-
-		splitShortcutRegistered = false;
-	}
-
-	/**
-	 * Retourne le meilleur sous-titre Quran a editer rapidement depuis la timeline.
-	 * Priorise le sous-titre selectionne dans l'onglet Style, sinon celui sous le curseur,
-	 * sinon le dernier vrai sous-titre du projet.
-	 * @returns {SubtitleClip | null}
-	 */
-	function resolveQuickEditableSubtitleClip(): SubtitleClip | null {
-		if (!globalState.currentProject) return null;
-
-		const selectedSubtitles = globalState.getStylesState.selectedSubtitles;
-		if (selectedSubtitles.length === 1 && selectedSubtitles[0] instanceof SubtitleClip) {
-			return selectedSubtitles[0];
-		}
-
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const clipUnderCursor = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
-		if (clipUnderCursor instanceof SubtitleClip) {
-			return clipUnderCursor;
-		}
-
-		return globalState.getSubtitleClips.at(-1) ?? null;
-	}
-
-	/**
-	 * Ouvre l'editeur rapide de sous-titre depuis la timeline.
-	 * Priorise le sous-titre selectionne dans l'onglet Style, sinon celui sous le curseur,
-	 * sinon le dernier vrai sous-titre du projet.
-	 * @returns {void}
-	 */
-	function handleOpenQuickSubtitleEditor(): void {
-		const clipToEdit = resolveQuickEditableSubtitleClip();
-		if (!clipToEdit) return;
-		globalState.openQuickTimelineEditor(clipToEdit.id, 'subtitle');
-	}
-
-	/**
-	 * Ouvre l'editeur rapide de timestamps WBW depuis la timeline.
-	 * @returns {void}
-	 */
-	function handleOpenQuickWbwTimestampEditor(): void {
-		const clipToEdit = resolveQuickEditableSubtitleClip();
-		if (!clipToEdit) return;
-
-		globalState.openQuickTimelineEditor(clipToEdit.id, 'wbwTimestamp');
-	}
-
-	const quickSubtitleEditShortcutHandlers = {
-		getTimer: () => quickEditLongPressTimer,
-		setTimer: (timer: ReturnType<typeof setTimeout> | null) => {
-			quickEditLongPressTimer = timer;
-		},
-		getDidTrigger: () => didTriggerQuickLongPressAction,
-		setDidTrigger: (value: boolean) => {
-			didTriggerQuickLongPressAction = value;
-		},
-		onShortPress: () => {
-			handleOpenQuickSubtitleEditor();
-		},
-		onLongPress: () => handleOpenQuickWbwTimestampEditor(),
-		delayMs: 500
-	};
-
-	/**
-	 * Enregistre le raccourci d'ouverture rapide de l'editeur limite de sous-titre.
-	 * @returns {void}
-	 */
-	function registerQuickSubtitleEditShortcut(): void {
-		if (!globalState.settings || quickSubtitleEditShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE,
-			onKeyDown: (event) =>
-				handleManualWordByWordEditShortcutKeyDown(event, quickSubtitleEditShortcutHandlers),
-			onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(quickSubtitleEditShortcutHandlers)
-		});
-
-		quickSubtitleEditShortcutRegistered = true;
-	}
-
-	/**
-	 * Supprime le raccourci d'ouverture rapide de l'editeur limite de sous-titre.
-	 * @returns {void}
-	 */
-	function unregisterQuickSubtitleEditShortcut(): void {
-		if (!quickSubtitleEditShortcutRegistered || !globalState.settings) return;
-
-		ShortcutService.unregisterShortcut(
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE
-		);
-
-		quickSubtitleEditShortcutRegistered = false;
-	}
-
-	/**
-	 * Ouvre le mode d'édition rapide demandé pour le sous-titre sous le curseur.
-	 * @param {QuickTimelineEditorMode} mode Mode d'édition rapide à ouvrir.
-	 * @returns {void}
-	 */
-	function openQuickEditorForSubtitleAtCursor(mode: QuickTimelineEditorMode): void {
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const clip = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
-		if (!(clip instanceof SubtitleClip)) return;
-
-		if (mode === 'translation') {
-			globalState.getTranslationsState.isTranslationWbwMappingMode = false;
-			globalState.getTranslationsState.isInlineStyleMode = false;
-		}
-		globalState.openQuickTimelineEditor(clip.id, mode);
-	}
-
-	/**
-	 * Enregistre les quatre raccourcis de l'éditeur rapide au curseur.
-	 * @returns {void}
-	 */
-	function registerQuickEditorShortcuts(): void {
-		if (!globalState.settings || quickEditorShortcutsRegistered) return;
-
-		for (const [action, mode] of Object.entries(quickEditorShortcutModes)) {
-			ShortcutService.registerShortcut({
-				key: globalState.settings.shortcuts.SUBTITLES_EDITOR[
-					action as keyof typeof quickEditorShortcutModes
-				],
-				onKeyDown: () => openQuickEditorForSubtitleAtCursor(mode)
-			});
-		}
-		quickEditorShortcutsRegistered = true;
-	}
-
-	/**
-	 * Supprime les quatre raccourcis de l'éditeur rapide au curseur.
-	 * @returns {void}
-	 */
-	function unregisterQuickEditorShortcuts(): void {
-		if (!globalState.settings || !quickEditorShortcutsRegistered) return;
-
-		for (const action of Object.keys(quickEditorShortcutModes)) {
-			ShortcutService.unregisterShortcut(
-				globalState.settings.shortcuts.SUBTITLES_EDITOR[
-					action as keyof typeof quickEditorShortcutModes
-				]
-			);
-		}
-		quickEditorShortcutsRegistered = false;
-	}
-
-	/**
-	 * Definit la fin du sous-titre actuel (sous le curseur) a la position du curseur.
-	 * Si un sous-titre suivant existe, ajuste son temps de debut a cursorPosition + 1.
-	 * @param {KeyboardEvent} event Raccourci clavier ; Shift transfère aussi les mots.
-	 * @returns {Promise<void>} Résolution après la mise à jour des sous-titres.
-	 */
-	async function handleSetSubtitleEndTime(event: KeyboardEvent): Promise<void> {
-		if (globalState.shared.wbwEdit.active) {
-			moveManualWordByWordSelectedWordEndToCursor();
-			return;
-		}
-
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-
-		// Trouve le sous-titre sous le curseur
-		const currentClip = subtitleTrack.getCurrentClip(cursorPosition);
-
-		if (event.shiftKey) {
-			const resize = currentClip && subtitleTrack.createWordBoundaryResize(currentClip.id, 'end');
-			if (await resize?.(cursorPosition))
-				globalState.currentProject?.detail.updateVideoDetailAttributes();
-			return;
-		}
-
-		if (currentClip) {
-			// Verifie que le curseur est dans une position valide (pas au tout debut du clip)
-			if (cursorPosition <= currentClip.startTime + 50) {
-				return; // Curseur trop proche du debut, ne rien faire
-			}
-
-			// Definit la fin du sous-titre actuel a la position du curseur
-			currentClip.setEndTime(cursorPosition);
-
-			// Trouve le sous-titre suivant et ajuste son temps de debut
-			const nextClip = subtitleTrack.getClipAfter(currentClip.id);
-			if (nextClip) {
-				nextClip.setStartTime(cursorPosition + 1);
-			}
-
-			globalState.currentProject?.detail.updateVideoDetailAttributes();
-			globalState.updateVideoPreviewUI();
-		} else {
-			// Fallback: Si aucun clip sous le curseur, on prend le dernier sous-titre
-			const lastClip = subtitleTrack.getLastClip();
-			if (lastClip) {
-				lastClip.setEndTime(cursorPosition);
-
-				globalState.currentProject?.detail.updateVideoDetailAttributes();
-				globalState.updateVideoPreviewUI();
-			}
-		}
-	}
-
-	/**
-	 * Definit le debut du sous-titre actuel (sous le curseur) a la position du curseur.
-	 * Si un sous-titre precedent existe, ajuste son temps de fin a cursorPosition - 1.
-	 * @param {KeyboardEvent} event Raccourci clavier ; Shift transfère aussi les mots.
-	 * @returns {Promise<void>} Résolution après la mise à jour des sous-titres.
-	 */
-	async function handleSetSubtitleStartTime(event: KeyboardEvent): Promise<void> {
-		if (globalState.shared.wbwEdit.active) {
-			moveManualWordByWordSelectedWordStartToCursor();
-			return;
-		}
-
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-
-		// Trouve le sous-titre sous le curseur
-		const currentClip = subtitleTrack.getCurrentClip(cursorPosition);
-
-		if (event.shiftKey) {
-			const resize = currentClip && subtitleTrack.createWordBoundaryResize(currentClip.id, 'start');
-			if (await resize?.(cursorPosition))
-				globalState.currentProject?.detail.updateVideoDetailAttributes();
-			return;
-		}
-
-		if (currentClip) {
-			// Verifie que le curseur est dans une position valide (pas a la toute fin du clip)
-			if (cursorPosition >= currentClip.endTime - 50) {
-				return; // Curseur trop proche de la fin, ne rien faire
-			}
-
-			// Definit le debut du sous-titre actuel a la position du curseur
-			currentClip.setStartTime(cursorPosition);
-
-			// Trouve le sous-titre precedent et ajuste son temps de fin
-			const previousClip = subtitleTrack.getClipBefore(currentClip.id);
-			if (previousClip) {
-				previousClip.setEndTime(cursorPosition - 1);
-			}
-
-			globalState.currentProject?.detail.updateVideoDetailAttributes();
-			globalState.updateVideoPreviewUI();
-		} else {
-			// Fallback: Si aucun clip sous le curseur, on prend le premier sous-titre
-			const firstClip = subtitleTrack.clips[0];
-			if (firstClip) {
-				firstClip.setStartTime(cursorPosition);
-
-				globalState.currentProject?.detail.updateVideoDetailAttributes();
-				globalState.updateVideoPreviewUI();
-			}
-		}
-	}
-
-	function registerSetEndShortcut(): void {
-		if (!globalState.settings || setEndShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END,
-			onKeyDown: handleSetSubtitleEndTime
-		});
-
-		setEndShortcutRegistered = true;
-	}
-
-	function unregisterSetEndShortcut(): void {
-		if (!setEndShortcutRegistered || !globalState.settings) return;
-
-		ShortcutService.unregisterShortcut(
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END
-		);
-
-		setEndShortcutRegistered = false;
-	}
-
-	function registerSetStartShortcut(): void {
-		if (!globalState.settings || setStartShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START,
-			onKeyDown: handleSetSubtitleStartTime
-		});
-
-		setStartShortcutRegistered = true;
-	}
-
-	function unregisterSetStartShortcut(): void {
-		if (!setStartShortcutRegistered || !globalState.settings) return;
-
-		ShortcutService.unregisterShortcut(
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START
-		);
-
-		setStartShortcutRegistered = false;
-	}
-
-	/**
-	 * Enregistre le raccourci clavier pour reculer d'une frame.
-	 * @returns {void}
-	 */
-	function registerFrameBackwardShortcut(): void {
-		if (!globalState.settings || frameBackwardShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.TIMELINE.FRAME_BACKWARD,
-			onKeyDown: handleMoveFrameBackward
-		});
-
-		frameBackwardShortcutRegistered = true;
-	}
-
-	/**
-	 * Supprime le raccourci clavier pour reculer d'une frame.
-	 * @returns {void}
-	 */
-	function unregisterFrameBackwardShortcut(): void {
-		if (!frameBackwardShortcutRegistered || !globalState.settings) return;
-
-		ShortcutService.unregisterShortcut(globalState.settings.shortcuts.TIMELINE.FRAME_BACKWARD);
-
-		frameBackwardShortcutRegistered = false;
-	}
-
-	/**
-	 * Enregistre le raccourci clavier pour avancer d'une frame.
-	 * @returns {void}
-	 */
-	function registerFrameForwardShortcut(): void {
-		if (!globalState.settings || frameForwardShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.TIMELINE.FRAME_FORWARD,
-			onKeyDown: handleMoveFrameForward
-		});
-
-		frameForwardShortcutRegistered = true;
-	}
-
-	/**
-	 * Supprime le raccourci clavier pour avancer d'une frame.
-	 * @returns {void}
-	 */
-	function unregisterFrameForwardShortcut(): void {
-		if (!frameForwardShortcutRegistered || !globalState.settings) return;
-
-		ShortcutService.unregisterShortcut(globalState.settings.shortcuts.TIMELINE.FRAME_FORWARD);
-
-		frameForwardShortcutRegistered = false;
-	}
-
-	/**
-	 * Enregistre le raccourci W de recalcul WBW.
-	 * @returns {void}
-	 */
-	function registerRefetchWbwShortcut(): void {
-		if (!globalState.settings || refetchWbwShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.SUBTITLES_EDITOR.REFETCH_WBW_TIMESTAMPS,
-			onKeyDown: handleRefetchWbwTimestamps
-		});
-
-		refetchWbwShortcutRegistered = true;
-	}
-
-	/**
-	 * Supprime le raccourci W de recalcul WBW.
-	 * @returns {void}
-	 */
-	function unregisterRefetchWbwShortcut(): void {
-		if (!globalState.settings || !refetchWbwShortcutRegistered) return;
-
-		ShortcutService.unregisterShortcut(
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.REFETCH_WBW_TIMESTAMPS
-		);
-		refetchWbwShortcutRegistered = false;
-	}
-
-	/**
-	 * Enregistre le raccourci Delete de suppression du sous-titre au curseur.
-	 * @returns {void}
-	 */
-	function registerRemoveSubtitleAtCursorShortcut(): void {
-		if (!globalState.settings || removeSubtitleAtCursorShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR,
-			onKeyDown: handleRemoveSubtitleAtCursor
-		});
-
-		removeSubtitleAtCursorShortcutRegistered = true;
-	}
-
-	/**
-	 * Supprime le raccourci Delete de suppression du sous-titre au curseur.
-	 * @returns {void}
-	 */
-	function unregisterRemoveSubtitleAtCursorShortcut(): void {
-		if (!globalState.settings || !removeSubtitleAtCursorShortcutRegistered) return;
-
-		ShortcutService.unregisterShortcut(
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR
-		);
-		removeSubtitleAtCursorShortcutRegistered = false;
-	}
-
-	/**
-	 * Active le bouton de quick merge le plus proche du curseur de timeline.
-	 * @param {KeyboardEvent} event Événement clavier du raccourci.
-	 * @returns {void}
-	 */
-	function handleQuickMergeAtCursor(event: KeyboardEvent): void {
-		if (event.repeat || !timelineTracksDiv) return;
-
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const currentClip = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
-		if (!(currentClip instanceof SubtitleClip)) return;
-
-		const buttons = Array.from(
-			timelineTracksDiv.querySelectorAll<HTMLButtonElement>('.timeline-quick-merge-button')
-		).filter(
-			(button) =>
-				Number(button.dataset.leftClipId) === currentClip.id ||
-				Number(button.dataset.rightClipId) === currentClip.id
-		);
-		const closestButton = buttons.reduce<HTMLButtonElement | null>((closest, button) => {
-			const position = Number(button.dataset.timelinePositionMs);
-			if (!Number.isFinite(position)) return closest;
-			if (!closest) return button;
-
-			const closestPosition = Number(closest.dataset.timelinePositionMs);
-			return Math.abs(position - cursorPosition) < Math.abs(closestPosition - cursorPosition)
-				? button
-				: closest;
-		}, null);
-
-		const closestPosition = Number(closestButton?.dataset.timelinePositionMs);
+	/** @param {PointerEvent} event Current pointer. @returns {void} Previews or commits the cut. */
+	function dropTransition(event: PointerEvent): void {
+		const item = transitionUi.drag;
+		dragPoint = event;
+		transitionDraft = undefined;
+		transitionDropError = undefined;
+		const target = document.elementFromPoint(event.clientX, event.clientY);
 		if (
-			closestButton &&
-			Math.abs(closestPosition - cursorPosition) <=
-				(currentClip.endTime - currentClip.startTime) / 2
-		) {
-			closestButton.click();
+			!transitionsEnabled ||
+			!item ||
+			!target ||
+			!tracksViewport?.contains(target) ||
+			!timelineTracksDiv
+		)
+			return;
+		const { track, planned, overlap, near, duplicate } = planTransitionDrop(
+			project,
+			item,
+			event,
+			target,
+			timelineTracksDiv,
+			headerWidth
+		);
+		if (event.type === 'pointermove') {
+			transitionDraft = !!track && !!planned ? { track, plan: planned } : undefined;
+			transitionDropError = planned
+				? undefined
+				: track?.locked
+					? 'locked'
+					: near
+						? 'noHandles'
+						: 'noCut';
+			return;
 		}
+		if (track && overlap) {
+			void confirmOverlap(project, track, overlap);
+			return;
+		}
+		if (
+			track &&
+			planned &&
+			setTransition(project, track, planned.transition, item.source, duplicate)
+		)
+			selectTimelineTransition(track, planned.transition);
 	}
 
-	/**
-	 * Enregistre le raccourci de quick merge au curseur.
-	 * @returns {void}
-	 */
-	function registerQuickMergeShortcut(): void {
-		if (!globalState.settings || quickMergeShortcutRegistered) return;
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.TIMELINE.QUICK_MERGE_AT_CURSOR,
-			onKeyDown: handleQuickMergeAtCursor
-		});
-		quickMergeShortcutRegistered = true;
-	}
-
-	/**
-	 * Supprime le raccourci de quick merge au curseur.
-	 * @returns {void}
-	 */
-	function unregisterQuickMergeShortcut(): void {
-		if (!globalState.settings || !quickMergeShortcutRegistered) return;
-
-		ShortcutService.unregisterShortcut(
-			globalState.settings.shortcuts.TIMELINE.QUICK_MERGE_AT_CURSOR
+	let snap = $state(true);
+	const outside = $state<Record<string, boolean>>({});
+	let paneHeight = $state(0);
+	let audioShare = $state<number>();
+	/** Suspend vignettes et formes d'onde dans les lignes hors du volet.
+	 * @param {HTMLElement} node Ligne dans son volet de défilement.
+	 * @returns {{destroy:()=>void}} Arrêt de l'observation. */
+	function observeLane(node: HTMLElement) {
+		const key = node.dataset.lane!;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				outside[key] = !entry.isIntersecting;
+			},
+			{ root: node.closest('[data-pane]'), rootMargin: '100px 0px' }
 		);
-		quickMergeShortcutRegistered = false;
+		observer.observe(node);
+		return {
+			/** @returns {void} Libère l’observation de la ligne retirée. */
+			destroy() {
+				observer.disconnect();
+				delete outside[key];
+			}
+		};
 	}
-
 	/**
-	 * Enregistre le raccourci vers le prochain segment marqué.
-	 * @returns {void}
+	 * Isole les placements qui modifient une piste pour garder les autres clips montés.
+	 * @param {Track} track Piste affichée.
+	 * @param {readonly TimelinePlacement[]} placements Clips proposés sur cette piste.
+	 * @returns {{ replaced: Set<number>; changed: TimelinePlacement[] }} Clips masqués et aperçus à dessiner.
 	 */
-	function registerNextMarkedSegmentShortcut(): void {
-		if (!globalState.settings || nextMarkedSegmentShortcutRegistered) return;
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.TIMELINE.NEXT_MARKED_SEGMENT,
-			onKeyDown: handleNextMarkedSegment
+	function lanePreview(track: Track, placements: readonly TimelinePlacement[]) {
+		const replaced = new Set(track.clips.map(({ id }) => id));
+		const changed = placements.filter((placement) => {
+			if (
+				!replaced.has(placement.id) ||
+				placement.slice ||
+				placement.startTime !== placement.sourceStart ||
+				placement.endTime - placement.startTime !== placement.clip.duration
+			)
+				return true;
+			replaced.delete(placement.id);
+			return false;
 		});
-		nextMarkedSegmentShortcutRegistered = true;
+		return { replaced, changed };
 	}
+	// Les éditions partagent le même aperçu, y compris les fragments après écrasement.
+	const subtitlePreview = $derived(
+		subtitlePlacements ? lanePreview(timeline.getSubtitleTrack(), subtitlePlacements) : undefined
+	);
+	const translationPreview = $derived(
+		subtitlePreview?.changed.filter(
+			(p) => p.endTime >= visibleRangeStartMs && p.startTime <= visibleRangeEndMs
+		)
+	);
+	const previewLane = $derived(textDraft?.lane);
+	const textTracks = $derived.by(() => {
+		if (!previewLane) return timeline.tracks;
+		const tracks = [...timeline.tracks];
+		tracks.splice(previewLane.index, 0, previewLane.track);
+		return tracks;
+	});
+	const lanes = $derived(
+		timelineLanes(
+			project,
+			draft?.plan?.tracks ?? textTracks,
+			showTextTrack || draggingText || getTimelineCustomClips().length > 0,
+			$labels
+		)
+	);
+	// Raccorde uniquement les clips liés et alignés sur deux lignes voisines.
+	const noteJoins = $derived.by(() => {
+		const top = new Set<number>();
+		const bottom = new Set<number>();
+		let previous = new Map<number, number>();
+		for (const [index, lane] of lanes.entries()) {
+			if (!lane.track.footnoteEdition) continue;
+			const above = lanes[index - 1];
+			const current = new Map<number, number>();
+			for (const clip of lane.track.clips) {
+				if (!(clip instanceof CustomTextClip) || !clip.translationNote) continue;
+				const source = clip.translationNote.source;
+				const parent = above.edition ? source : previous.get(source);
+				if (parent === undefined) continue;
+				const target = above.track.getClipById(parent);
+				if (
+					!target ||
+					target.startTime !== clip.startTime ||
+					target.endTime !== clip.endTime ||
+					(above.edition &&
+						!(target instanceof ClipWithTranslation && target.translations?.[above.edition.name]))
+				)
+					continue;
+				top.add(clip.id);
+				bottom.add(parent);
+				current.set(source, clip.id);
+			}
+			previous = current;
+		}
+		return { top, bottom };
+	});
+	const panes = $derived(
+		['picture', 'audio'].map((name) => ({
+			name,
+			rows: lanes.filter((lane) => (lane.track.type === TrackType.Audio) === (name === 'audio'))
+		}))
+	);
+	const rowHeight = $derived(
+		display.compact ? (globalState.settings?.persistentUiState.comfortableEditor ? 48 : 44) : 36
+	);
+	// Les deux groupes grandissent ensemble tant que leur séparateur n’a pas été déplacé.
+	const paneSizes = $derived(
+		panes.map((pane) =>
+			pane.rows.reduce(
+				(total, row) =>
+					total +
+					(row.flags.collapsed ? 26 : pane.name === 'audio' ? Math.max(40, rowHeight) : rowHeight),
+				0
+			)
+		)
+	);
+	const audioFraction = $derived(
+		audioShare ?? paneSizes[1] / Math.max(1, paneSizes[0] + paneSizes[1])
+	);
+	const divider = createTimelineDrag();
 
-	/**
-	 * Supprime le raccourci vers le prochain segment marqué.
-	 * @returns {void}
-	 */
-	function unregisterNextMarkedSegmentShortcut(): void {
-		if (!globalState.settings || !nextMarkedSegmentShortcutRegistered) return;
-		ShortcutService.unregisterShortcut(globalState.settings.shortcuts.TIMELINE.NEXT_MARKED_SEGMENT);
-		nextMarkedSegmentShortcutRegistered = false;
-	}
-
-	/**
-	 * Enregistre le raccourci vers le segment marqué précédent.
-	 * @returns {void}
-	 */
-	function registerPreviousMarkedSegmentShortcut(): void {
-		if (!globalState.settings || previousMarkedSegmentShortcutRegistered) return;
-		ShortcutService.registerShortcut({
-			key: globalState.settings.shortcuts.TIMELINE.PREVIOUS_MARKED_SEGMENT,
-			onKeyDown: handlePreviousMarkedSegment
-		});
-		previousMarkedSegmentShortcutRegistered = true;
-	}
-
-	/**
-	 * Supprime le raccourci vers le segment marqué précédent.
-	 * @returns {void}
-	 */
-	function unregisterPreviousMarkedSegmentShortcut(): void {
-		if (!globalState.settings || !previousMarkedSegmentShortcutRegistered) return;
-		ShortcutService.unregisterShortcut(
-			globalState.settings.shortcuts.TIMELINE.PREVIOUS_MARKED_SEGMENT
+	/** @param {string} key Identifiant de la ligne. @returns {Promise<void>} Défile uniquement dans le volet de destination. */
+	async function reveal(key: string): Promise<void> {
+		await tick();
+		const row = Array.from(tracksViewport?.querySelectorAll<HTMLElement>('[data-lane]') ?? []).find(
+			(el) => el.dataset.lane === key
 		);
-		previousMarkedSegmentShortcutRegistered = false;
+		const pane = row?.closest<HTMLElement>('[data-pane]');
+		if (!row || !pane) return;
+		const box = pane.getBoundingClientRect();
+		const area = row.getBoundingClientRect();
+		if (area.bottom > box.bottom) pane.scrollTop += area.bottom - box.bottom;
+		else if (area.top < box.top) pane.scrollTop += area.top - box.top;
+	}
+
+	/** @param {string} key En-tête choisi. @returns {void} */
+	function select(key: string): void {
+		selectedLane = key;
+		clearTransitionSelection();
+		timelineAssetSelection.current = null;
+		textSelection(project).layer = undefined;
+		if (key) void reveal(key);
+	}
+
+	/** @param {Lane} lane Édition choisie. @param {number} id Segment à éditer.
+	 * @returns {Promise<void>} Édition de la traduction d'une formule. */
+	async function openTranslation(lane: Lane, id: number): Promise<void> {
+		select(lane.key);
+		if (!lane.edition) return;
+		const lock = translationLock(project, [lane.edition.name]);
+		if (lock) {
+			toast.error(lock, { id: 'subtitle-track-lock' });
+			return;
+		}
+		const source = lane.track.getClipById(id);
+		const name = lane.edition.name;
+		if (source instanceof PredefinedSubtitleClip) {
+			const translation = source.translations[name];
+			const valid = projectTask(project);
+			const value = await ModalManager.inputModal(
+				name,
+				translation.text,
+				undefined,
+				undefined,
+				'multiline'
+			);
+			if (value == null || value === translation.text) return;
+			const blocked = translationLock(project, [name]);
+			if (blocked) {
+				toast.error(blocked, { id: 'subtitle-track-lock' });
+				return;
+			}
+			if (!valid()) return;
+			getProjectSession(project).history.track('edit formula translation', () =>
+				translation.setTextAndClearInlineStyles(value)
+			);
+			globalState.updateVideoPreviewUI();
+		}
 	}
 
 	$effect(() => {
-		const currentTab = globalState.currentProject?.projectEditorState.currentTab;
-
-		// On active le shortcut de split pour tous les onglets
-		registerSplitShortcut();
-
-		// Le raccourci de suppression (Backspace) reste specifique a l'onglet Style pour l'instant
-		// (pour éviter de supprimer par erreur dans d'autres contextes)
-		if (currentTab === ProjectEditorTabs.Style) {
-			registerRemoveShortcut();
-		} else {
-			unregisterRemoveShortcut();
-		}
-
+		const tab = project.projectEditorState.currentTab;
 		if (
-			currentTab === ProjectEditorTabs.VideoEditor ||
-			currentTab === ProjectEditorTabs.SubtitlesEditor ||
-			currentTab === ProjectEditorTabs.Style ||
-			currentTab === ProjectEditorTabs.Export
-		) {
-			registerQuickEditorShortcuts();
-		} else {
-			unregisterQuickEditorShortcuts();
-		}
+			exporting ||
+			tab === ProjectEditorTabs.Export ||
+			isStyleWorkspace(tab) ||
+			tab === ProjectEditorTabs.VideoEditor
+		)
+			return;
+		clearTransitionSelection();
+		selectedLane = '';
+		timelineAssetSelection.current = null;
+		textSelection(project).layer = undefined;
+	});
 
-		if (
-			currentTab === ProjectEditorTabs.VideoEditor ||
-			currentTab === ProjectEditorTabs.Style ||
-			currentTab === ProjectEditorTabs.Export
-		) {
-			registerQuickSubtitleEditShortcut();
-		} else {
-			unregisterQuickSubtitleEditShortcut();
+	let knownTracks: Set<number> | undefined;
+	$effect(() => {
+		const tracks = timeline.tracks;
+		if (knownTracks) {
+			const added = tracks.find((track) => !knownTracks!.has(track.id));
+			if (added) void reveal(String(added.id));
 		}
+		knownTracks = new Set(tracks.map((track) => track.id));
+	});
 
-		// Le raccourci de synchronisation des clips bouclés
+	$effect(() => (exporting ? undefined : registerTimelineShortcuts(() => timelineTracksDiv)));
+
+	/**
+	 * Ajuste le zoom de la timeline avec la même logique que la molette.
+	 * @param {number} direction Sens de variation.
+	 * @param {number} [x] Abscisse de la souris dans la fenêtre.
+	 * @returns {void}
+	 */
+	function adjustTimelineZoom(direction: number, x?: number): void {
+		if (!timelineTracksDiv || draft || exportRange?.dragging) return;
+		const state = timelineState();
+		const width = timelineTracksDiv.clientWidth - headerWidth;
+		const cursor = timeToPixels(state.cursorPosition, view.zoom) - timelineTracksDiv.scrollLeft;
+		const offset =
+			x === undefined
+				? cursor >= 0 && cursor <= width
+					? cursor
+					: width / 2
+				: Math.max(0, x - timelineTracksDiv.getBoundingClientRect().left - headerWidth);
+		const anchor = pixelsToTime(timelineTracksDiv.scrollLeft + offset, view.zoom);
+		void zoomAt(timelineTracksDiv, view, view.zoom * Math.pow(1.25, direction), anchor, offset);
+	}
+
+	$effect(() => {
+		if (exporting) return;
+		// Synchronisation des clips bouclés
 		if (globalState.currentProject) {
 			const timeline = globalState.currentProject.content.timeline;
 			const longestMs = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
 
-			const videoTrack = timeline.tracks.find((t) => t.type === TrackType.Video);
-			if (videoTrack) {
-				const loopedClip = videoTrack.clips.find(
-					(clip) => clip instanceof AssetClip && (clip as AssetClip).loopUntilAudioEnd
-				);
-
-				if (loopedClip && loopedClip.endTime !== longestMs) {
-					ProjectHistoryManager.ignore(() => {
-						loopedClip.setEndTime(longestMs);
-					});
+			for (const track of timeline.tracks) {
+				if (track.type !== TrackType.Video) continue;
+				for (const clip of track.clips) {
+					if (
+						!track.locked &&
+						clip instanceof AssetClip &&
+						clip.loopUntilAudioEnd &&
+						longestMs > clip.startTime &&
+						clip.endTime !== longestMs
+					)
+						ProjectHistoryManager.ignore(() => clip.setEndTime(longestMs));
 				}
 			}
 		}
-
-		// Le raccourci M pour définir la fin du sous-titre fonctionne dans tous les tabs maintenant
-		registerSetEndShortcut();
-		registerSetStartShortcut();
-		registerFrameBackwardShortcut();
-		registerFrameForwardShortcut();
-
-		registerRefetchWbwShortcut();
-		registerRemoveSubtitleAtCursorShortcut();
-		registerQuickMergeShortcut();
-		registerNextMarkedSegmentShortcut();
-		registerPreviousMarkedSegmentShortcut();
-
-		return () => {
-			unregisterSplitShortcut();
-			unregisterRemoveShortcut();
-			unregisterQuickSubtitleEditShortcut();
-			unregisterQuickEditorShortcuts();
-			unregisterSetEndShortcut();
-			unregisterSetStartShortcut();
-			unregisterFrameBackwardShortcut();
-			unregisterFrameForwardShortcut();
-			unregisterRefetchWbwShortcut();
-			unregisterRemoveSubtitleAtCursorShortcut();
-			unregisterQuickMergeShortcut();
-			unregisterNextMarkedSegmentShortcut();
-			unregisterPreviousMarkedSegmentShortcut();
-		};
 	});
 
 	onMount(() => {
-		// Restitue le scroll
-		if (timelineDiv) {
-			timelineDiv.scrollLeft = timelineState().scrollX;
+		/** Libère la piste avant les gestes des autres panneaux.
+		 * @param {PointerEvent} event Appui dans la fenêtre.
+		 * @returns {void}
+		 */
+		function clearHeader(event: PointerEvent): void {
+			if (!selectedLane || !(event.target instanceof Element)) return;
+			if (event.target.closest('.track-left-part.selected, .context-menu')) return;
+			selectedLane = '';
 		}
+		window.addEventListener('pointerdown', clearHeader, true);
+		// Restitue le scroll
 		if (timelineTracksDiv) {
-			timelineTracksDiv.scrollLeft = timelineState().scrollX;
 			tracksViewportWidth = timelineTracksDiv.clientWidth;
-
+			const left = view.scrollX;
+			const saved = memory;
+			void tick().then(() => {
+				if (!timelineTracksDiv) return;
+				if (!exporting) {
+					timelineTracksDiv.scrollLeft = left;
+					syncScroll();
+				}
+				tracksViewport
+					?.querySelectorAll<HTMLElement>('[data-pane]')
+					.forEach((pane) => (pane.scrollTop = saved.vertical[pane.dataset.pane!] ?? 0));
+			});
 			tracksResizeObserver = new ResizeObserver((entries) => {
 				const [entry] = entries;
 				if (!entry) return;
@@ -970,58 +724,100 @@
 		globalState.getVideoPreviewState.scrollTimelineToCursor = scrollTimelineToCursor;
 
 		return () => {
+			window.removeEventListener('pointerdown', clearHeader, true);
 			tracksResizeObserver?.disconnect();
 			tracksResizeObserver = null;
 		};
 	});
 
 	$effect(() => {
-		const scrollX = timelineState().scrollX;
-		const safeZoom = Math.max(timelineState().zoom, 0.0001);
-		const viewportWidthPx = tracksViewportWidth;
-		const totalDurationMs = totalDuration().ms;
-
-		const viewportStartMs = Math.max(
-			0,
-			((scrollX - TIMELINE_LEFT_HEADER_WIDTH_PX) / safeZoom) * 1000
+		const scrollX = view.scrollX;
+		const range = timelineRanges(
+			scrollX,
+			tracksViewportWidth,
+			headerWidth,
+			view.zoom,
+			totalDuration.ms
 		);
-		const viewportEndMs = Math.max(
-			viewportStartMs,
-			((scrollX + viewportWidthPx - TIMELINE_LEFT_HEADER_WIDTH_PX) / safeZoom) * 1000
-		);
-
-		thumbnailRangeStartMs = viewportStartMs;
-		thumbnailRangeEndMs = Math.min(totalDurationMs, viewportEndMs);
-		visibleRangeStartMs = Math.max(0, viewportStartMs - OVERSCAN_MS);
-		visibleRangeEndMs = Math.min(totalDurationMs, viewportEndMs + OVERSCAN_MS);
+		thumbnailRangeStartMs = range.start;
+		thumbnailRangeEndMs = range.end;
+		visibleRangeStartMs = range.first;
+		visibleRangeEndMs = range.last;
 	});
 
 	$effect(() => {
-		const cursorPosition = timelineState().cursorPosition;
-		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(cursorPosition);
-
-		if (!(
-			clipUnderCursor instanceof SubtitleClip || clipUnderCursor instanceof PredefinedSubtitleClip
-		)) {
-			lastVerifiedClipId = null;
+		// Une écoute ou un déplacement ne constitue pas une validation de la récitation.
+		if (
+			exporting ||
+			project.projectEditorState.currentTab === ProjectEditorTabs.Export ||
+			globalState.currentProject?.kind === 'recitation'
+		)
+			return;
+		// Le retour d’un aperçu ne valide pas le segment écouté.
+		if (memory.preview?.playing) {
+			memory.preview.playing = project.projectEditorState.videoPreview.isPlaying;
+			memory.preview.cursor = timelineState().cursorPosition;
+			return;
+		}
+		if (memory.preview?.cursor === timelineState().cursorPosition) return;
+		memory.preview = undefined;
+		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(
+			timelineState().cursorPosition
+		);
+		if (
+			globalState.getSubtitleTrack.isLocked() ||
+			!(isTimedSubtitle(clipUnderCursor) || clipUnderCursor instanceof PredefinedSubtitleClip)
+		) {
 			return;
 		}
 
-		lastVerifiedClipId = clipUnderCursor.id;
-		markClipAsVerified(clipUnderCursor);
+		// La lecture d'un avertissement ne change pas la source des analyses en attente.
+		ProjectHistoryManager.ignore(() => markClipAsVerified(clipUnderCursor));
+	});
+
+	const cursorPixelPosition = $derived(position(timelineState().cursorPosition));
+	const selectionRange = $derived(
+		display.touchControls ? editableSelectionRange(project, selectedClipIds()) : null
+	);
+	const canCenter = $derived(
+		Math.abs(
+			Math.max(0, cursorPixelPosition - (tracksViewportWidth + headerWidth) / 2) - view.scrollX
+		) > 1
+	);
+	let lastPlaybackScroll: number | undefined;
+
+	$effect(() => {
+		if (
+			!timelineTracksDiv ||
+			exportRange?.dragging ||
+			!globalState.currentProject?.projectEditorState.videoPreview.isPlaying
+		) {
+			lastPlaybackScroll = undefined;
+			return;
+		}
+
+		const left = cursorPixelPosition - (tracksViewportWidth + headerWidth) / 2;
+		// Un défilement manuel suspend le suivi jusqu'à la reprise ou au recentrage explicite.
+		if (
+			lastPlaybackScroll !== undefined &&
+			Math.abs(timelineTracksDiv.scrollLeft - lastPlaybackScroll) > 1
+		)
+			return;
+		timelineTracksDiv.scrollLeft = left;
+		lastPlaybackScroll = timelineTracksDiv.scrollLeft;
 	});
 
 	/**
-	 * Scroll la timeline a la position du curseur
+	 * Centre les pistes sans déplacer le curseur.
+	 * @param {number} [time] Position du clip ajouté, sinon position du curseur.
+	 * @returns {void}
 	 */
-	function scrollTimelineToCursor() {
-		if (!timelineDiv) return;
-		// Calcule la position du curseur en pixels (même formule que le playhead)
-		const cursorPixelPosition =
-			(globalState.getTimelineState.cursorPosition / 1000) * timelineState().zoom + 180;
-		// Centre le curseur dans la vue (soustrait la moitié de la largeur visible)
-		const viewportWidth = timelineDiv.clientWidth;
-		timelineDiv.scrollLeft = Math.max(0, cursorPixelPosition - viewportWidth / 2);
+	function scrollTimelineToCursor(time?: number): void {
+		if (!timelineTracksDiv) return;
+		lastPlaybackScroll = undefined;
+		timelineTracksDiv.scrollLeft =
+			(time === undefined ? cursorPixelPosition : position(time)) -
+			(timelineTracksDiv.clientWidth + headerWidth) / 2;
 	}
 
 	// Fonction pour déterminer l'intervalle d'affichage des timestamps selon le zoom
@@ -1032,7 +828,7 @@
 		if (zoom >= 10) return 10; // Toutes les 10 secondes
 		if (zoom >= 5) return 15; // Toutes les 15 secondes
 		if (zoom >= 2) return 30; // Toutes les 30 secondes
-		return 60; // Chaque minute
+		return 60 * Math.max(1, Math.ceil(1 / zoom));
 	}
 
 	// Fonction pour determiner si on doit afficher un timestamp a cette position
@@ -1041,109 +837,50 @@
 		return secondIndex % interval === 0;
 	}
 
-	function handleTimelineClick(event: MouseEvent) {
-		const target = event.currentTarget as HTMLElement;
-		if (!target) return;
-
-		// Si l'élément est un bouton ou un élément interactif ou son parent direct, on ne fait rien
-		const eventTarget = event.target;
-		if (!(eventTarget instanceof Element)) return;
+	/**
+	 * Déplace le curseur depuis la règle ou les pistes.
+	 * @param {MouseEvent} event Point de visée dans la fenêtre.
+	 * @param {boolean} [dragging] Déplacement continu du curseur.
+	 * @returns {void}
+	 */
+	function seek(event: MouseEvent, dragging = false): void {
+		if (draft || !timelineTracksDiv || !(event.target instanceof Element)) return;
 		if (
-			eventTarget.closest('.track-left-part') ||
-			(eventTarget instanceof HTMLElement && eventTarget.classList.contains('material-icons'))
+			event.target.closest(
+				'.track-left-part, .ruler-header-spacer, button, input, .material-icons, [data-timeline-selectable-clip], .timeline-grip, [data-transition-outgoing]'
+			)
 		)
 			return;
-
-		const rect = target.getBoundingClientRect();
-		const clickX = event.clientX - rect.left - 180; // Soustrait la largeur du header
-		const newPosition = Math.max(1, (clickX / timelineState().zoom) * 1000);
-
-		timelineState().cursorPosition = newPosition;
-		timelineState().movePreviewTo = newPosition;
-
-		globalState.getTimelineState.wasCursorDragged = false;
-	}
-
-	function handleTimelineDrag(event: MouseEvent) {
-		if (event.buttons !== 1) return; // Seulement si le bouton gauche est maintenu
-		globalState.getTimelineState.wasCursorDragged = true;
-
-		const target = event.currentTarget as HTMLElement;
-		if (!target) return;
-
-		const eventTarget = event.target;
-		if (eventTarget instanceof Element && eventTarget.closest('.track-left-part')) return;
-
-		const rect = target.getBoundingClientRect();
-		const clickX = event.clientX - rect.left - 180; // Soustrait la largeur du header
-		const newPosition = Math.max(1, (clickX / timelineState().zoom) * 1000);
-
-		timelineState().cursorPosition = newPosition;
-		timelineState().movePreviewTo = newPosition;
-	}
-
-	function handleRulerClick(event: MouseEvent) {
-		if (event.target instanceof Element && event.target.closest('.ruler-header-spacer')) return;
-		const target = event.currentTarget as HTMLElement;
-		if (!target) return;
-
-		const rect = target.getBoundingClientRect();
-		const clickX = event.clientX - rect.left - 180; // Soustrait la largeur du header
-		const newPosition = Math.max(1, (clickX / timelineState().zoom) * 1000);
-
-		timelineState().cursorPosition = newPosition;
-		timelineState().movePreviewTo = newPosition;
-
-		globalState.getTimelineState.wasCursorDragged = false;
-	}
-
-	function handleRulerDrag(event: MouseEvent) {
-		if (event.buttons !== 1) return; // Seulement si le bouton gauche est maintenu
-		if (event.target instanceof Element && event.target.closest('.ruler-header-spacer')) return;
-		globalState.getTimelineState.wasCursorDragged = true;
-
-		const target = event.currentTarget as HTMLElement;
-		if (!target) return;
-
-		const rect = target.getBoundingClientRect();
-		const clickX = event.clientX - rect.left - 180; // Soustrait la largeur du header
-		const newPosition = Math.max(1, (clickX / timelineState().zoom) * 1000);
-
-		timelineState().cursorPosition = newPosition;
-		timelineState().movePreviewTo = newPosition;
-	}
-
-	// Synchronise le scroll entre la règle et les pistes
-	function syncScroll(event: Event) {
-		const source = event.target as HTMLElement;
-		const isRuler = source.classList.contains('timeline-ruler');
-		const isTrack = source.classList.contains('timeline-tracks');
-
-		if (isRuler) {
-			const tracks = source.parentElement?.querySelector('.timeline-tracks') as HTMLElement;
-			if (tracks) tracks.scrollLeft = source.scrollLeft;
-		} else if (isTrack) {
-			const ruler = source.parentElement?.querySelector('.timeline-ruler') as HTMLElement;
-			if (ruler) ruler.scrollLeft = source.scrollLeft;
-		}
-
-		// Sauvegarde le scroll dans les paramètres de la timeline
-		timelineState().scrollX = source.scrollLeft;
+		if (!exporting) clearTransitionSelection();
+		const x = event.clientX - timelineTracksDiv.getBoundingClientRect().left;
+		if (x < headerWidth) return;
+		const state = timelineState();
+		state.cursorPosition = Math.max(
+			1,
+			Math.min(
+				exportRange?.duration ?? totalDuration.ms,
+				pixelsToTime(x + timelineTracksDiv.scrollLeft, view.zoom, headerWidth)
+			)
+		);
+		state.movePreviewTo = state.cursorPosition;
+		state.wasCursorDragged = dragging;
 	}
 
 	/**
-	 * Vérifie si une option de raccourci timeline correspond à l'événement de molette.
-	 * @param {string} shortcut Option de raccourci enregistrée.
-	 * @param {WheelEvent} event Événement de molette courant.
-	 * @returns {boolean} `true` si l'option correspond aux touches maintenues.
+	 * Aligne la règle et les clips sur la barre des pistes, seule source du défilement horizontal.
+	 * @returns {void}
 	 */
-	function matchesTimelineWheelShortcut(shortcut: string, event: WheelEvent): boolean {
-		if (shortcut === 'scroll') return !event.ctrlKey && !event.shiftKey && !event.altKey;
-		if (shortcut === 'control') return event.ctrlKey && !event.shiftKey && !event.altKey;
-		if (shortcut === 'shift') return !event.ctrlKey && event.shiftKey && !event.altKey;
-		if (shortcut === 'control+shift') return event.ctrlKey && event.shiftKey && !event.altKey;
-		if (shortcut === 'alt') return !event.ctrlKey && !event.shiftKey && event.altKey;
-		return false;
+	function syncScroll(): void {
+		if (!timelineTracksDiv?.isConnected) return;
+		const left = timelineTracksDiv.scrollLeft;
+		if (timelineDiv) timelineDiv.scrollLeft = left;
+		tracksViewport?.querySelectorAll('[data-pane]').forEach((pane) => (pane.scrollLeft = left));
+		view.scrollX = left;
+		if (exporting && pendingScroll !== undefined && Math.abs(left - pendingScroll) > 0.5) {
+			framing.remember();
+			panning = true;
+			pendingScroll = left;
+		}
 	}
 
 	/**
@@ -1157,32 +894,36 @@
 		event: WheelEvent
 	): boolean {
 		const shortcuts = globalState.settings?.shortcuts.TIMELINE[action].keys ?? [];
-		return shortcuts.some((shortcut) => matchesTimelineWheelShortcut(shortcut, event));
+		return matchesKey(shortcuts, event);
 	}
 
 	function handleMouseWheelWheeling(event: WheelEvent) {
+		if (exportRange?.dragging) {
+			event.preventDefault();
+			return;
+		}
+		if (event.defaultPrevented || (!event.deltaX && !event.deltaY)) return;
+		const delta = event.deltaY || event.deltaX;
 		if (
-			(event.deltaX !== 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY)) ||
+			(!event.ctrlKey &&
+				!event.altKey &&
+				!event.metaKey &&
+				!event.shiftKey &&
+				Math.abs(event.deltaX) > Math.abs(event.deltaY)) ||
 			isTimelineWheelAction('HORIZONTAL_SCROLL', event)
 		) {
-			const eventTarget = event.target;
-			if (!(eventTarget instanceof Element)) return;
-
-			const scrollTarget = eventTarget.closest('.timeline-ruler')
-				? timelineDiv
-				: eventTarget.closest('.timeline-tracks')
-					? timelineTracksDiv
-					: (timelineTracksDiv ?? timelineDiv);
-
-			if (!scrollTarget) return;
+			if (!timelineTracksDiv) return;
 
 			event.preventDefault();
-			scrollTarget.scrollLeft += event.deltaX || event.deltaY;
+			const left = timelineTracksDiv.scrollLeft;
+			timelineTracksDiv.scrollLeft += event.deltaX || event.deltaY;
+			if (timelineTracksDiv.scrollLeft !== left) framing.remember();
 			return;
 		}
 
 		if (isTimelineWheelAction('ZOOM', event)) {
-			adjustTimelineZoom(event.deltaY > 0 ? -1 : 1);
+			event.preventDefault();
+			adjustTimelineZoom(delta > 0 ? -1 : 1, event.clientX);
 
 			return;
 		}
@@ -1192,7 +933,7 @@
 			!globalState.getVideoPreviewState.isPlaying
 		) {
 			event.preventDefault();
-			const direction = event.deltaY > 0 ? 1 : -1;
+			const direction = delta > 0 ? 1 : -1;
 			moveCursorByFrame(direction);
 
 			return;
@@ -1201,137 +942,290 @@
 		if (!isTimelineWheelAction('VERTICAL_SCROLL', event)) return;
 
 		event.preventDefault();
-		if (timelineTracksDiv) {
-			timelineTracksDiv.scrollTop += event.deltaY;
-		}
+		const pane = exporting
+			? Array.from(tracksViewport?.querySelectorAll('[data-pane]') ?? []).find((el) => {
+					const { top, bottom } = el.getBoundingClientRect();
+					return event.clientY >= top && event.clientY < bottom;
+				})
+			: event.target instanceof Element
+				? event.target.closest('[data-pane]')
+				: null;
+		if (pane) pane.scrollTop += delta;
 	}
-
-	async function dismissTimelineWheelHints(): Promise<void> {
-		if (!globalState.settings) return;
-		globalState.settings.persistentUiState.showTimelineWheelHints = false;
-		await Settings.save();
-	}
-
-	/**
-	 * Déplace une piste dans l'ordre d'affichage global de la timeline.
-	 * @param {Track} track Piste à déplacer.
-	 * @param {number} direction Direction du déplacement (`-1` vers le haut, `1` vers le bas).
-	 * @returns {Promise<void>}
+	/** Ne branche aucun écouteur de montage dans la vue d'export.
+	 * @param {HTMLElement} node Surface des pistes.
+	 * @param {Parameters<typeof timelinePlacement>[1]} options Contrôleur de montage.
+	 * @returns {ReturnType<typeof timelinePlacement>|undefined} Nettoyage des gestes.
 	 */
-	async function moveTimelineTrack(track: Track, direction: number): Promise<void> {
-		const settings = globalState.settings;
-		if (!settings) return;
-
-		const visibleTracks = orderedTrackItems();
-		const displayIndex = visibleTracks.findIndex((item) => item.track === track);
-		const swapTarget = visibleTracks[displayIndex + direction]?.track;
-		if (!swapTarget) return;
-
-		const allTypes = globalState.currentProject!.content.timeline.tracks.map((item) => item.type);
-		const savedOrder = settings.persistentUiState.timelineTrackOrder.filter((type) =>
-			allTypes.includes(type)
-		);
-		const order = [...savedOrder, ...allTypes.filter((type) => !savedOrder.includes(type))];
-		const trackIndex = order.indexOf(track.type);
-		const targetIndex = order.indexOf(swapTarget.type);
-		if (trackIndex === -1 || targetIndex === -1) return;
-
-		[order[trackIndex], order[targetIndex]] = [order[targetIndex], order[trackIndex]];
-		settings.persistentUiState.timelineTrackOrder = order;
-		await Settings.save();
+	function placement(node: HTMLElement, options: Parameters<typeof timelinePlacement>[1]) {
+		if (!exporting) return timelinePlacement(node, options);
 	}
-
-	onDestroy(() => {
-		unregisterSplitShortcut();
-		unregisterRemoveShortcut();
-		unregisterQuickSubtitleEditShortcut();
-		unregisterSetEndShortcut();
-		unregisterSetStartShortcut();
-		unregisterFrameBackwardShortcut();
-		unregisterFrameForwardShortcut();
-		unregisterRefetchWbwShortcut();
-		unregisterRemoveSubtitleAtCursorShortcut();
-		unregisterQuickMergeShortcut();
-		tracksResizeObserver?.disconnect();
-		tracksResizeObserver = null;
-	});
 </script>
 
-<section
-	dir="ltr"
-	class="overflow-hidden min-w-0 timeline-section flex-1 min-h-0"
-	style="height: {100 -
-		globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
->
-	<div class="timeline-container select-none" onwheel={handleMouseWheelWheeling}>
+{#snippet timelineMarker(time: number, name: string, start = false)}
+	<button
+		class="timeline-marker"
+		class:subtitle-start={start}
+		class:overwrite={start && subtitleOverwriteCount() > 0}
+		title={name}
+		aria-label={name}
+		style:left={position(time) + 'px'}
+		onpointerdown={(event) => {
+			if (!start || event.button !== 0 || !event.isPrimary) return;
+			event.stopPropagation();
+			const initial = time;
+			const origin = event.clientX + view.scrollX - position(initial);
+			scrub(event, {
+				label: 'move subtitle start marker',
+				keepCursor: true,
+				move: (point) => {
+					const { scrollX, zoom } = timelineState();
+					const next = pixelsToTime(point.clientX + scrollX - origin, zoom, headerWidth);
+					markSubtitleStart(Math.max(0, Math.min(totalDuration.ms, next)));
+				}
+			});
+		}}
+		onclick={() => {
+			timelineState().movePreviewTo = timelineState().cursorPosition = time;
+		}}
+	></button>
+{/snippet}
+
+{#snippet headerResize()}
+	{#if !compact}
+		<button
+			class="header-resize touch-none"
+			type="button"
+			onkeydown={(event) => event.stopPropagation()}
+			aria-label={$labels.tracks()}
+			onpointerdown={(e) => {
+				if (e.button !== 0 || !e.isPrimary) return;
+				e.stopPropagation();
+				e.currentTarget.setPointerCapture(e.pointerId);
+				const start = trackHeaderWidth;
+				const previous = layout.timelineHeaderWidth;
+				sizeHeader(e, {
+					keepCursor: true,
+					move: (point) => {
+						layout.timelineHeaderWidth = Math.round(
+							Math.max(150, Math.min(maxHeader, start + point.clientX - e.clientX))
+						);
+					},
+					cancel: () => {
+						layout.timelineHeaderWidth = previous;
+					},
+					end: () => void Settings.save()
+				});
+			}}
+			ondblclick={() => {
+				layout.timelineHeaderWidth = DEFAULT_PROJECT_EDITOR_LAYOUT.timelineHeaderWidth;
+				void Settings.save();
+			}}
+		></button>
+	{/if}
+{/snippet}
+
+{#snippet zoomControls()}
+	<div class="zoom" class:video-zoom={display.compact && !!openMedia}>
+		<button
+			disabled={view.zoom <= framing.minimum}
+			title={$LL.editor.zoomOut()}
+			onclick={() => adjustTimelineZoom(-1)}><Icon name="Minus" size={16} /></button
+		>
+		{#if !display.compact}
+			<input
+				aria-label={$LL.editor.zoomIn()}
+				type="range"
+				min={Math.log(framing.minimum)}
+				max={Math.log(100)}
+				step=".01"
+				value={Math.log(view.zoom)}
+				oninput={(event) =>
+					adjustTimelineZoom(
+						(event.currentTarget.valueAsNumber - Math.log(view.zoom)) / Math.log(1.25)
+					)}
+			/>
+		{/if}
+		<button
+			disabled={view.zoom >= 100}
+			title={$LL.editor.zoomIn()}
+			onclick={() => adjustTimelineZoom(1)}><Icon name="Plus" size={16} /></button
+		>
+	</div>
+{/snippet}
+<section dir="ltr" class="relative overflow-hidden min-w-0 timeline-section h-full flex-1 min-h-0">
+	{#if dragPoint && transitionUi.drag && !transitionDraft}
+		<div
+			class="pointer-events-none fixed z-[1300] rounded-md border border-color bg-primary px-2 py-1 text-xs text-primary"
+			style:left={dragPoint.clientX + 12 + 'px'}
+			style:top={dragPoint.clientY + 12 + 'px'}
+		>
+			{transitionUi.drag.name ?? $transitionLabels.effects[transitionUi.drag.effect]()}
+		</div>
+	{/if}
+	{#if transitionUi.drag && transitionDropError}
+		<div
+			class="pointer-events-none absolute start-2 top-10 z-30 rounded-md border border-color bg-primary px-2 py-1 text-xs text-primary"
+			role="status"
+		>
+			{$transitionLabels[transitionDropError]()}
+		</div>
+	{/if}
+	<div
+		use:placement={() => ({
+			holdMedia,
+			header: headerWidth,
+			snap,
+			multiple: tools.multiple,
+			draft: (value) => (draft = value),
+			reveal: (id) => void reveal(String(id)),
+			clear: () => (selectedLane = '')
+		})}
+		use:timelineGestures={() => ({
+			tracks: timelineTracksDiv,
+			view,
+			header: headerWidth
+		})}
+		class="timeline-container select-none"
+		class:invalid={draft !== null && !draft.plan}
+		class:compact
+		class:touch={display.touchControls}
+		style:--export-grip={exportGrip + 'px'}
+		style:--timeline-header={headerWidth + 'px'}
+		onwheel={desktopShortcuts ? handleMouseWheelWheeling : undefined}
+	>
+		{#snippet navigation()}
+			<TimelineNavigation
+				narrow={!display.compact && tracksViewportWidth > 0 && tracksViewportWidth < 760}
+				{canCenter}
+				{selectionRange}
+				{openLibrary}
+				zoomControls={display.touchControls ? undefined : zoomControls}
+				bind:showWords
+				bind:showVerses
+				bind:pinned
+				bind:snap
+				{select}
+				center={() => scrollTimelineToCursor()}
+				{transitionsEnabled}
+			/>
+		{/snippet}
+		{#if exporting}
+			<div class="range-tools">
+				{@render rangeActions?.()}
+				<button
+					class="fit"
+					title={$LL.export.desk.fitAll()}
+					aria-label={$LL.export.desk.fitAll()}
+					aria-pressed={!framing.manual}
+					onclick={() => framing.fit(true)}
+					><Icon name="Maximize" size={16} />{#if !display.compact}<span
+							>{$LL.export.desk.fitAll()}</span
+						>{/if}</button
+				>
+				{@render zoomControls()}
+			</div>
+		{:else if display.touchControls}
+			<TimelineToolbar
+				{subtitleActions}
+				moreNavigation={subtitleActions ? navigation : undefined}
+				tracks={timelineTracksDiv}
+				{canCenter}
+				{selectionRange}
+				{tools}
+				{mediaOpen}
+				{openMedia}
+				{openInspector}
+				bind:snap>{@render zoomControls()}</TimelineToolbar
+			>
+		{/if}
+		{#if !exporting && !subtitleActions}{@render navigation()}{/if}
 		<!-- Timeline Header -->
-		<div class="timeline-ruler" onscroll={syncScroll} bind:this={timelineDiv}>
+		<div
+			class="timeline-ruler"
+			class:expanded={ruler}
+			bind:this={timelineDiv}
+			style:width={tracksViewportWidth + 'px'}
+		>
 			<div
-				class="ruler-content"
-				style="width: {totalDuration().toSeconds() * timelineState().zoom + 180}px;"
-				onclick={handleRulerClick}
-				onmousemove={handleRulerDrag}
+				class="ruler-content touch-none"
+				style:--tick={(getTimestampInterval(view.zoom) * view.zoom) / 10 + 'px'}
+				onpointerdown={(event) => {
+					if (
+						event.pointerType !== 'touch' ||
+						(event.target instanceof Element && event.target.closest('.ruler-header-spacer'))
+					)
+						return;
+					scrub(event, {
+						keepCursor: true,
+						move: (point) => seek(point, true),
+						end: () => {
+							timelineState().wasCursorDragged = false;
+						}
+					});
+				}}
+				style="width: {timelineWidth}px;"
+				onclick={(event) => seek(event)}
+				onmousemove={(event) =>
+					event.buttons === 1 && timelineState().showCursor && seek(event, true)}
 				role="button"
+				data-shortcut-surface
 				tabindex="0"
 			>
 				<!-- Header spacer for alignment -->
 				<div class="ruler-header-spacer">
-					<div class="ruler-zoom-controls">
-						<button
-							class="ruler-zoom-button"
-							type="button"
-							title="Zoom out"
-							aria-label="Zoom out"
-							onclick={(event) => {
-								event.stopPropagation();
-								adjustTimelineZoom(-1);
-							}}
-						>
-							<span class="material-icons-outlined text-[18px]!">zoom_out</span>
-						</button>
-						<button
-							class="ruler-zoom-button"
-							type="button"
-							title="Zoom in"
-							aria-label="Zoom in"
-							onclick={(event) => {
-								event.stopPropagation();
-								adjustTimelineZoom(1);
-							}}
-						>
-							<span class="material-icons-outlined text-[18px]!">zoom_in</span>
-						</button>
+					{@render headerResize()}
+					<div class="track-count">
+						<span class="material-icons-outlined">layers</span>{#if !compact}{$labels.tracks()} ({lanes.length}){/if}
 					</div>
 				</div>
 
+				{#if ruler}
+					<VerseRuler
+						items={subtitlePlacements ?? timeline.getSubtitleTrack().clips}
+						{visibleRangeStartMs}
+						{visibleRangeEndMs}
+						{position}
+					/>
+				{/if}
 				<!-- Time markers -->
-				{#each visibleSeconds() as i (i)}
-					{#if shouldShowTimestamp(i, timelineState().zoom)}
+				{#each visibleSeconds as i (i)}
+					{#if shouldShowTimestamp(i, view.zoom)}
 						<div
 							class="time-marker"
-							class:major={getTimestampInterval(timelineState().zoom) >= 10 &&
-								i % (getTimestampInterval(timelineState().zoom) * 2) === 0}
-							style="left: {i * timelineState().zoom + 180}px;"
+							class:first={i === 0}
+							class:major={getTimestampInterval(view.zoom) >= 10 &&
+								i % (getTimestampInterval(view.zoom) * 2) === 0}
+							style="left: {position(timelineSecondsToMs(i))}px;"
 						>
 							<div class="time-label z-5">
-								{new Duration(i * 1000).getFormattedTime(true)}
+								{new Duration(timelineSecondsToMs(i)).getFormattedTime(false)}
 							</div>
 							<div class="time-tick"></div>
 						</div>
 					{/if}
 				{/each}
 
-				<TimelineKeyframeMarkers
-					times={globalState.getAllStyleKeyframeTimes()}
-					zoom={timelineState().zoom}
-					offset={TIMELINE_LEFT_HEADER_WIDTH_PX}
-				/>
+				{#if !exporting}<TimelineKeyframeMarkers
+						times={globalState.getAllStyleKeyframeTimes()}
+						zoom={view.zoom}
+						offset={headerWidth}
+					/>
 
-				<!-- Playhead cursor in ruler -->
+					{#each timeline.markers as marker (marker.time)}
+						{@render timelineMarker(marker.time, marker.name)}
+					{/each}
+					{#if markedStart !== null}
+						{@render timelineMarker(
+							markedStart,
+							$LL.settings.shortcutAction.MARK_SUBTITLE_START(),
+							true
+						)}
+					{/if}
+				{/if}<!-- Playhead cursor in ruler -->
 				<div
 					class="playhead-ruler"
-					style="left: {(timelineState().cursorPosition / 1000) * timelineState().zoom +
-						180}px; opacity: {timelineState().showCursor ? 1 : 0};"
+					style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor ? 1 : 0};"
 				>
 					<div class="playhead-handle"></div>
 				</div>
@@ -1339,126 +1233,441 @@
 		</div>
 
 		<!-- Timeline Tracks Area -->
-		<div class="timeline-tracks" onscroll={syncScroll} id="timeline" bind:this={timelineTracksDiv}>
-			<div
-				class="tracks-content grid outline-none"
-				style="width: {totalDuration().toSeconds() * timelineState().zoom + 180}px;"
-				onclick={handleTimelineClick}
-				onmousemove={handleTimelineDrag}
-				role="button"
-				tabindex="0"
-			>
-				<!-- Background grid -->
-				<div class="timeline-grid">
-					{#each visibleSeconds() as i (i)}
-						<div
-							class="grid-line"
-							class:major={shouldShowTimestamp(i, timelineState().zoom)}
-							style="left: {i * timelineState().zoom + 180}px;"
-						></div>
-					{/each}
-				</div>
-
-				<!-- Track lanes -->
-				<div class="track-lanes">
-					{#each orderedTrackItems() as { track, index }, displayIndex (track.type)}
-						<TrackComponent
-							bind:track={globalState.currentProject!.content.timeline.tracks[index]}
-							{visibleRangeStartMs}
-							{visibleRangeEndMs}
-							{thumbnailRangeStartMs}
-							{thumbnailRangeEndMs}
-							canMoveUp={displayIndex > 0}
-							canMoveDown={displayIndex < orderedTrackItems().length - 1}
-							onMoveUp={() => void moveTimelineTrack(track, -1)}
-							onMoveDown={() => void moveTimelineTrack(track, 1)}
-						/>
-					{/each}
-				</div>
-
-				<!-- Main playhead cursor -->
-				<div
-					class="playhead-cursor"
-					id="cursor"
-					style="left: {(timelineState().cursorPosition / 1000) * timelineState().zoom +
-						180}px; opacity: {timelineState().showCursor ? 1 : 0};"
-				></div>
-
-				<!-- Export range overlay when in Export tab -->
-				{#if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Export}
-					<div
-						class="export-range-overlay"
-						style="left: {(globalState.getExportState.videoStartTime / 1000) *
-							timelineState().zoom +
-							180}px; 
-							   width: {((globalState.getExportState.videoEndTime - globalState.getExportState.videoStartTime) /
-							1000) *
-							timelineState().zoom}px;"
-					></div>
-					<div
-						class="export-range-border export-start"
-						style="left: {(globalState.getExportState.videoStartTime / 1000) *
-							timelineState().zoom +
-							180}px;"
-					></div>
-					<div
-						class="export-range-border export-end"
-						style="left: {(globalState.getExportState.videoEndTime / 1000) * timelineState().zoom +
-							180}px;"
-					></div>
-					{#each globalState.getExportState.skipRanges ?? [] as range}
-						<div
-							class="skip-range-overlay"
-							style="left: {(range.startTime / 1000) * timelineState().zoom + 180}px;
-								width: {(Math.max(0, range.endTime - range.startTime) / 1000) * timelineState().zoom}px;"
-						></div>
-						<div
-							class="skip-range-border skip-start"
-							style="left: {(range.startTime / 1000) * timelineState().zoom + 180}px;"
-						></div>
-						<div
-							class="skip-range-border skip-end"
-							style="left: {(range.endTime / 1000) * timelineState().zoom + 180}px;"
-						></div>
-					{/each}
-				{/if}
-			</div>
-		</div>
-
-		{#if globalState.shared.quickTimelineEditor.active}
-			<QuickTimelineEditorOverlay />
-		{/if}
 		<div
-			class="subtitle-resize-hint hidden absolute bottom-5 left-[188px] right-2 z-50 w-fit max-w-[calc(100%-196px)] rounded-md bg-white px-3 py-2 text-xs text-black shadow-md pointer-events-none"
+			class="timeline-tracks"
+			onpointerdowncapture={(event) => {
+				if (
+					exporting &&
+					!(event.target as Element).closest('[data-edge]') &&
+					(event.pointerType === 'touch' || event.target === timelineTracksDiv)
+				)
+					pendingScroll = event.currentTarget.scrollLeft;
+			}}
+			onpointerupcapture={() => (pendingScroll = undefined)}
+			ontouchmove={() => {
+				if (exporting && !exportRange?.dragging && timelineTracksDiv)
+					pendingScroll ??= timelineTracksDiv.scrollLeft;
+			}}
+			ontouchcancel={() => (pendingScroll = undefined)}
+			ontouchend={() => {
+				pendingScroll = undefined;
+			}}
+			onscroll={syncScroll}
+			onscrollend={(event) => {
+				// L'inertie native peut continuer après la fin des contacts.
+				if (panning && event.currentTarget.isConnected && framing.manual) framing.remember();
+				panning = false;
+			}}
+			id="timeline"
+			data-selected-lane={selectedLane}
+			bind:this={timelineTracksDiv}
+			style:--timeline-width={timelineWidth + 'px'}
 		>
-			{Reflect.get($LL.editor, 'subtitleResizeShiftHint')()}
+			<div
+				class="tracks-viewport"
+				bind:this={tracksViewport}
+				bind:clientHeight={paneHeight}
+				style:grid-template-rows={'minmax(32px,' +
+					(1 - audioFraction) +
+					'fr) 3px minmax(28px,' +
+					audioFraction +
+					'fr)'}
+				style:width={tracksViewportWidth + 'px'}
+			>
+				{@render headerResize()}
+				{#if rangeOverlay}<div class="range-overlay">
+						{@render rangeOverlay(view.zoom, view.scrollX)}
+					</div>{/if}
+				{#each panes as pane, i (pane.name)}
+					{#if i}
+						<button
+							class="divider touch-none"
+							aria-label={$labels.tracks()}
+							ondblclick={() => (audioShare = undefined)}
+							onpointerdown={(e) => {
+								if (e.button !== 0 || !e.isPrimary) return;
+								e.currentTarget.setPointerCapture(e.pointerId);
+								const initial = e.currentTarget.nextElementSibling!.getBoundingClientRect().height;
+								divider(e, {
+									keepCursor: true,
+									vertical: true,
+									cancel: () => (audioShare = initial / (paneHeight - 3)),
+									move: (point) =>
+										(audioShare = Math.max(
+											0,
+											Math.min(1, (initial + e.clientY - point.clientY) / (paneHeight - 3))
+										))
+								});
+							}}
+						></button>
+					{/if}
+					<div
+						class="pane"
+						data-pane={pane.name}
+						onscroll={(e) => {
+							// Un dernier événement peut arriver après le changement d'onglet.
+							if (!e.currentTarget.isConnected) return;
+							memory.vertical[pane.name] = e.currentTarget.scrollTop;
+							if (timelineTracksDiv && e.currentTarget.scrollLeft !== timelineTracksDiv.scrollLeft)
+								e.currentTarget.scrollLeft = timelineTracksDiv.scrollLeft;
+						}}
+					>
+						<div
+							class="tracks-content outline-none"
+							onpointerdown={exportRange?.begin}
+							onclick={(event) => (exportRange ? exportRange.seek(event) : seek(event))}
+							onmousemove={(event) =>
+								!exporting &&
+								event.buttons === 1 &&
+								timelineState().showCursor &&
+								seek(event, true)}
+							role="button"
+							data-shortcut-surface
+							tabindex="0"
+						>
+							<!-- Background grid -->
+							<div class="timeline-grid">
+								{#each visibleSeconds as i (i)}
+									<div
+										class="grid-line"
+										class:major={shouldShowTimestamp(i, view.zoom)}
+										style="left: {position(timelineSecondsToMs(i))}px;"
+									></div>
+								{/each}
+							</div>
+
+							<!-- Track lanes -->
+							{#each pane.rows as lane, laneIndex (lane.key)}
+								{@const track = lane.track}
+								{@const nextEdition = pane.rows[laneIndex + 1]?.edition?.name}
+								{@const resizable = laneIndex < pane.rows.length - 1}
+								{@const height = lane.flags.collapsed
+									? 26
+									: hasWordMarkers && !lane.edition && track.type === TrackType.Subtitle
+										? Math.max(rowHeight, 52)
+										: track.type === TrackType.Audio
+											? Math.max(40, rowHeight)
+											: rowHeight}
+								{@const projected = draft?.plan?.clips.get(track)}
+								{@const preview =
+									track.type === TrackType.Subtitle
+										? subtitlePreview
+										: projected
+											? lanePreview(track, projected)
+											: undefined}
+								{@const provisional = !timeline.tracks.includes(track)}
+								<div
+									class="lane"
+									inert={exporting}
+									class:resizable
+									use:observeLane
+									data-lane={lane.key}
+									data-track-id={track.id}
+									data-kind={lane.edition ? 'translation' : track.type}
+									data-provisional={provisional || undefined}
+									class:provisional
+									class:compatible={!lane.edition &&
+										!lane.flags.locked &&
+										(draft?.types.includes(track.type) ||
+											(draggingText && track.type === TrackType.CustomClip))}
+									class:target={draft?.plan?.targetTrack === track && !lane.edition}
+									class:dim={lane.flags.hidden}
+									class:locked={lane.edition ? lane.flags.locked || track.locked : track.isLocked()}
+									onpointerdowncapture={(event) => {
+										if (
+											lane.edition &&
+											event.target instanceof Element &&
+											event.target.closest('[data-edit-clip]')
+										)
+											selectedLane = lane.key;
+									}}
+									style:--lane-color={lane.edition
+										? laneIndex % 2
+											? '#57cebf'
+											: '#79bcdb'
+										: track.type === TrackType.Audio
+											? '#a78bfa'
+											: track.type === TrackType.Video
+												? '#53bf85'
+												: track.type === TrackType.CustomClip
+													? '#ebaf56'
+													: '#58a6ff'}
+									style:--grow={lane.flags.collapsed ? 0 : lane.flags.height || height}
+									style:--row-height={height + 'px'}
+								>
+									<TrackHeader
+										readOnly={exporting}
+										{lane}
+										{resizable}
+										{lanes}
+										{compact}
+										{provisional}
+										{select}
+										selected={selectedLane === lane.key}
+									/>
+									<div class="lane-body">
+										{#if !exporting && track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed && !lane.flags.locked && !track.locked && !globalState.shared.wbwEdit.active}
+											<MergeControls
+												track={timeline.getSubtitleTrack()}
+												target={lane.edition?.name ?? 'arabic'}
+												visible={visibleSubtitles}
+												{pinned}
+												replaced={preview?.replaced}
+											/>
+										{/if}
+										{#if textDraft && (previewLane?.track ?? textDraft.track) === track}
+											<div
+												data-text-draft
+												class="pointer-events-none absolute inset-y-1 z-40 truncate rounded border px-2 py-1 text-xs"
+												style:left={position(textDraft.start) + 'px'}
+												style:width={timeToPixels(3000, view.zoom) + 'px'}
+												style:background="color-mix(in srgb, var(--lane-color) 45%, transparent)"
+												style:border-color="var(--lane-color)"
+											>
+												{textDraft.template.name}
+											</div>
+										{/if}
+										{#if transitionsEnabled && !lane.edition && !outside[lane.key] && transitionTrackKind(track)}
+											<TimelineTransitionLane
+												projected={draftTransitions?.get(track)}
+												{beginTransitionDrag}
+												{track}
+												first={visibleRangeStartMs}
+												last={visibleRangeEndMs}
+												preview={transitionUi.drag && transitionDraft?.track === track
+													? transitionDraft.plan
+													: undefined}
+											/>
+										{/if}
+										{#if overview && track.type === TrackType.Subtitle}
+											{#if !outside[lane.key]}
+												<svg
+													class="overview"
+													width="100%"
+													height="100%"
+													preserveAspectRatio="none"
+													viewBox="0 0 {Math.max(1, timelineWidth)} 10"
+												>
+													<path d={overviewPath} />
+												</svg>
+											{/if}
+										{:else if lane.edition}
+											{#if !outside[lane.key]}<TranslationLane
+													{track}
+													edition={lane.edition}
+													previousEdition={pane.rows[laneIndex - 1]?.edition?.name}
+													joinedNotes={noteJoins.bottom}
+													{nextEdition}
+													visible={visibleSubtitles}
+													replaced={preview?.replaced}
+													projected={translationPreview}
+													selected={selectedLane === lane.key}
+													open={(id) => void openTranslation(lane, id)}
+												/>{/if}
+										{:else if !outside[lane.key] || track.type === TrackType.Subtitle}
+											{#if !provisional}
+												<TrackComponent
+													{noteJoins}
+													{nextEdition}
+													{visibleSubtitles}
+													{showWords}
+													{track}
+													{visibleRangeStartMs}
+													{visibleRangeEndMs}
+													{thumbnailRangeStartMs}
+													{thumbnailRangeEndMs}
+													replacedClipIds={preview?.replaced}
+												/>
+											{/if}
+											{#each preview?.changed ?? [] as placement (placement.id)}
+												{#if placement.endTime >= visibleRangeStartMs && placement.startTime <= visibleRangeEndMs}
+													<div
+														class="projected"
+														class:moving={draft?.plan?.movingIds.includes(placement.id)}
+														style:left={position(placement.startTime) + 'px'}
+														style:width={timeToPixels(
+															placement.endTime - placement.startTime,
+															view.zoom
+														) + 'px'}
+														inert
+													>
+														{#if placement.clip instanceof AssetClip}
+															<ClipComponent
+																clip={placement.clip}
+																{track}
+																clipIndex={-1}
+																{placement}
+																{thumbnailRangeStartMs}
+																{thumbnailRangeEndMs}
+															/>
+														{:else if placement.clip instanceof CustomClip}
+															<CustomClipComponent clip={placement.clip} {track} {noteJoins} />
+														{:else if track.type === TrackType.Subtitle}
+															{@const clip = placement.clip as
+																| TimedSubtitle
+																| PredefinedSubtitleClip}
+															<SubtitleClipComponent
+																{clip}
+																{track}
+																{placement}
+																{showWords}
+																{nextEdition}
+															/>
+														{/if}
+													</div>
+												{/if}
+											{/each}
+										{/if}
+									</div>
+								</div>
+							{/each}
+							{#if !i && !exporting && (project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor || isStyleWorkspace(project.projectEditorState.currentTab)) && Object.keys(project.content.screenEffects).length}
+								<ScreenLanes zoom={view.zoom} header={headerWidth} />
+							{/if}
+							{#if draft?.snap != null}
+								<div class="snap-line" style:left={position(draft.snap) + 'px'}></div>
+							{/if}
+							<!-- Main playhead cursor -->
+							<div
+								class="playhead-cursor"
+								id={i ? undefined : 'cursor'}
+								style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor
+									? 1
+									: 0};"
+							></div>
+						</div>
+					</div>
+				{/each}
+			</div>
 		</div>
 	</div>
 </section>
 
-{#if globalState.settings?.persistentUiState.showTimelineWheelHints ?? true}
-	<div
-		class="fixed right-0 bottom-0 z-[1200] text-[10px] leading-[1.2] text-thirdly bg-secondary opacity-40 border border-color rounded-tl-md px-2 pb-2 pt-1 pointer-events-auto select-none backdrop-blur-[4px] hover:opacity-100 transition-opacity duration-150"
-		aria-hidden="true"
-	>
-		<button
-			class="absolute right-1 top-0 text-[15px] bg-primary leading-none text-thirdly hover:text-primary pointer-events-auto"
-			type="button"
-			onclick={dismissTimelineWheelHints}
-			aria-label="Dismiss timeline wheel hints"
-		>
-			×
-		</button>
-		<div>Ctrl + Scroll = Zoom</div>
-		<div>Ctrl + Shift + Scroll = Horizontal Scroll</div>
-		<div>Scroll = Vertical Scroll</div>
-		<div>Alt + Scroll = Frame-by-frame Cursor</div>
-	</div>
-{/if}
-
 <style>
-	.timeline-container:has(:global([data-resizing-without-shift='true'])) .subtitle-resize-hint {
-		display: block;
+	.range-overlay {
+		position: absolute;
+		inset: 0 0 0 var(--timeline-header);
+		pointer-events: none;
+		clip-path: inset(0 0 0 calc(-1 * var(--export-grip)));
+		z-index: 27;
+	}
+	@container tracks (width < 620px) {
+		.range-tools :global(button span) {
+			display: none;
+		}
+		.zoom input {
+			max-width: 66px;
+		}
+	}
+	.range-tools {
+		display: flex;
+		align-items: center;
+		height: 46px;
+		padding: 0 10px;
+		gap: 8px;
+		background: var(--bg-secondary);
+		color: var(--text-secondary);
+	}
+	@media (width<64rem) {
+		.range-tools {
+			height: var(--toolbar-height, 44px);
+		}
+	}
+	.fit {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 32px;
+		min-width: 32px;
+		padding-inline: 6px;
+		justify-content: center;
+		border-radius: var(--ui-radius);
+		font-size: var(--ui-label);
+	}
+	.fit:hover {
+		background: var(--bg-accent);
+		color: var(--text-primary);
+	}
+	.fit[aria-pressed='true'] {
+		color: var(--accent-primary);
+	}
+	.timeline-section {
+		height: 100%;
+	}
+	.overview {
+		position: absolute;
+		inset: 0;
+		fill: var(--lane-color);
+		opacity: 0.62;
+	}
+
+	.header-resize {
+		position: absolute;
+		inset-block: 0;
+		left: calc(var(--timeline-header) - var(--export-grip) - 8px);
+		width: 8px;
+		z-index: 27;
+		cursor: col-resize !important;
+	}
+	.header-resize:hover,
+	.header-resize:active,
+	.header-resize:focus-visible {
+		border-right: 1px solid var(--accent-primary);
+	}
+	.timeline-ruler.expanded {
+		height: 45px;
+	}
+	.expanded .time-marker {
+		height: 23px;
+	}
+	.lane :global(.caption) {
+		inset-block: 2px;
+		--fill: var(--timeline-subtitle-clip-color);
+		background: var(--fill);
+		color: #eff6ff;
+		border: 1px solid color-mix(in srgb, var(--lane-color) 54%, var(--fill));
+		border-radius: 5px;
+	}
+	.lane[data-kind='translation'] :global(.caption) {
+		--fill: #174540;
+	}
+	.lane :global(.caption:hover) {
+		background: color-mix(in srgb, var(--fill), white 10%);
+		border-color: var(--lane-color);
+	}
+	.lane :global(.caption.active),
+	.lane :global(.caption[data-active-item]) {
+		box-shadow: inset 0 0 0 2px #cceaff;
+		background: color-mix(in srgb, var(--fill), #85bdff 22%);
+	}
+	.lane :global(.joined-top) {
+		top: 0;
+		border-top-width: 0;
+		border-top-left-radius: 0;
+		border-top-right-radius: 0;
+	}
+	.lane :global(.joined-bottom) {
+		/* Recouvre le séparateur de piste uniquement sous le segment traduit. */
+		bottom: -1px;
+		border-bottom-width: 0;
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+	.lane :global(.caption.joined-left) {
+		border-left-color: transparent;
+		border-top-left-radius: 0;
+		border-bottom-left-radius: 0;
+	}
+	.lane :global(.caption.joined-right) {
+		border-right-color: transparent;
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+	.lane :global(.caption p.arabic) {
+		color: inherit;
+	}
+	.locked .lane-body {
+		filter: saturate(0.55);
 	}
 
 	.timeline-container {
@@ -1470,17 +1679,68 @@
 		position: relative;
 	}
 
+	.touch .timeline-ruler {
+		height: max(27px, calc(36px * var(--density, 0.74)));
+		flex-shrink: 0;
+	}
+
+	.compact .time-marker.first .time-label {
+		transform: none;
+		padding-left: 4px;
+	}
+	.time-label {
+		font-size: 11px;
+	}
+	.timeline-tracks {
+		touch-action: pan-x pan-y;
+		overscroll-behavior: contain;
+	}
+	.touch :global(.timeline-grip) {
+		width: 20px;
+		max-width: 32%;
+		display: grid;
+		place-items: center;
+	}
+	.touch :global(.timeline-grip)::after {
+		content: '';
+		height: 45%;
+		width: 3px;
+		border-radius: 4px;
+		background: rgb(255 255 255 / 55%);
+		box-shadow: 0 0 2px #0008;
+	}
+	:global(.timeline-media-preview) {
+		position: fixed;
+		inset: 0 auto auto 0;
+		z-index: 1201;
+		pointer-events: none;
+		background: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		border-radius: 6px;
+		box-shadow: 0 4px 14px #0006;
+	}
+	.invalid .pane,
+	.invalid .tracks-content {
+		cursor: not-allowed;
+	}
 	/* Timeline Ruler */
 	.timeline-ruler {
-		height: 20px;
+		height: 29px;
 		background: var(--timeline-ruler-bg);
 		border-bottom: 1px solid var(--timeline-track-border);
-		overflow-x: auto;
-		overflow-y: hidden;
+		overflow: hidden;
 		position: relative;
 		z-index: 10;
 	}
 
+	.ruler-content::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0 var(--timeline-header);
+		height: 5px;
+		pointer-events: none;
+		background: repeating-linear-gradient(90deg, #475566 0 1px, transparent 1px var(--tick));
+	}
 	.ruler-content {
 		height: 100%;
 		position: relative;
@@ -1491,46 +1751,73 @@
 	.ruler-header-spacer {
 		position: sticky;
 		left: 0;
-		width: 180px;
+		width: var(--timeline-header);
 		height: 100%;
 		background: var(--timeline-ruler-bg);
 		border-right: 1px solid var(--timeline-track-border);
-		z-index: 21;
+		z-index: 22;
 		pointer-events: auto;
 		cursor: default;
 	}
 
-	.ruler-zoom-controls {
-		position: absolute;
-		left: 4px;
-		top: 50%;
-		transform: translateY(-50%);
+	.track-count {
 		display: flex;
-		gap: 2px;
-		z-index: 6;
-	}
-
-	.ruler-zoom-button {
-		display: inline-flex;
 		align-items: center;
+		height: 100%;
+		padding-inline: 10px;
+		gap: 6px;
+		color: var(--text-thirdly);
+		font-size: 12px;
+	}
+	.compact .track-count {
 		justify-content: center;
+	}
+	.track-count span {
+		font-size: 16px;
+	}
+	.zoom {
+		display: flex;
+		align-items: center;
+		flex: none;
+		margin-left: auto;
+		padding-inline: 5px;
+	}
+	.zoom input {
+		width: clamp(65px, 6.1vw, 122px);
+		height: 3px;
+		appearance: none;
+		background: #485667;
+		border-radius: 4px;
+		cursor: pointer;
+		accent-color: var(--accent-primary);
+	}
+	.zoom input::-webkit-slider-thumb {
+		appearance: none;
+		background: var(--accent-primary);
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+	}
+	.zoom button {
+		width: 31px;
+		height: 30px;
+		display: grid;
+		place-items: center;
 		color: var(--text-secondary);
-		transition:
-			color 0.15s ease,
-			background-color 0.15s ease,
-			border-color 0.15s ease;
 	}
-
-	.ruler-zoom-button:hover {
-		color: var(--text-primary);
-		background: var(--bg-primary);
-		border-color: var(--accent);
+	.zoom button:hover {
+		background: var(--bg-accent);
 	}
-
-	.ruler-zoom-button:active {
-		transform: translateY(1px);
+	@media (width<64rem) {
+		.zoom button {
+			width: clamp(29px, 9vw, 37px);
+			height: 38px;
+		}
 	}
-
+	.video-zoom {
+		padding-inline: 3px;
+		border-left: 1px solid var(--border-color);
+	}
 	.time-marker {
 		position: absolute;
 		top: 0;
@@ -1538,6 +1825,10 @@
 		pointer-events: none;
 	}
 
+	.time-marker.first .time-label {
+		transform: none;
+		padding-left: 4px;
+	}
 	.time-label {
 		position: absolute;
 		top: 2px;
@@ -1562,7 +1853,7 @@
 		bottom: 0;
 		left: 0;
 		width: 1px;
-		height: 8px;
+		height: 6px;
 		background: var(--timeline-grid-minor);
 		transform: translateX(-50%);
 	}
@@ -1581,32 +1872,49 @@
 		bottom: 0;
 		width: 2px;
 		background: var(--timeline-cursor);
-		box-shadow: 0 0 8px var(--timeline-cursor-shadow);
+
 		z-index: 20;
 		pointer-events: none;
 	}
 
 	.playhead-handle {
 		position: absolute;
-		top: -2px;
+		top: 0;
 		left: -6px;
-		width: 14px;
-		height: 8px;
+		width: 13px;
+		height: 15px;
 		background: var(--timeline-cursor);
-		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
 		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 	}
 
 	/* Timeline Tracks */
 	.timeline-tracks {
 		flex: 1;
+		display: grid;
+		grid-template-columns: max(100%, var(--timeline-width));
+		grid-template-rows: minmax(0, 1fr);
+		min-height: 0;
 		overflow-x: auto;
-		overflow-y: auto;
-		background: var(--timeline-bg-secondary);
+		overflow-y: hidden;
+		background: var(--timeline-bg-primary);
+	}
+
+	/* Le contenu reste fixe entre le déplacement de la barre et le rendu des nouveaux clips. */
+	.tracks-viewport {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		position: sticky;
+		left: 0;
+		overflow: hidden;
 	}
 
 	.tracks-content {
-		min-height: calc(100% - 4px);
+		width: var(--timeline-width);
+		min-width: 100%;
+		display: flex;
+		flex-direction: column;
+		min-height: 100%;
 		position: relative;
 		cursor: crosshair;
 	}
@@ -1633,14 +1941,112 @@
 	.grid-line.major {
 		width: 1px;
 		background: var(--timeline-grid-major);
-		opacity: 0.8;
+		opacity: 0.35;
 	}
 	/* Track Lanes */
-	.track-lanes {
+	.pane {
+		overflow-y: auto;
+		overflow-x: hidden;
+		min-height: 0;
+		scrollbar-gutter: stable;
+		overscroll-behavior-y: contain;
+	}
+	.divider {
+		background: color-mix(in srgb, var(--timeline-track-border) 78%, var(--text-secondary));
+		cursor: ns-resize !important;
 		position: relative;
-		z-index: 1;
-		display: flex;
-		flex-direction: column;
+		z-index: 26;
+	}
+	.divider::before {
+		content: '';
+		position: absolute;
+		inset: -4px 0;
+	}
+	.divider:hover,
+	.divider:active {
+		background: #58a6ff88;
+	}
+	.lane {
+		position: relative;
+		flex-grow: var(--grow);
+		flex-basis: var(--sizing, 0px);
+		flex-shrink: 0;
+		min-height: var(--sizing, var(--row-height));
+	}
+	.lane.resizable {
+		border-bottom: 1px solid var(--timeline-track-border);
+	}
+	.lane-body {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+	}
+	.dim .lane-body {
+		opacity: 0.45;
+	}
+	.compatible {
+		background: color-mix(in srgb, var(--lane-color), transparent 90%);
+	}
+	.target,
+	.provisional {
+		box-shadow: inset 0 0 0 1px var(--lane-color);
+	}
+	.projected {
+		position: absolute;
+		inset-block: 0;
+		z-index: 11;
+		pointer-events: none;
+	}
+	.projected > :global(div) {
+		left: 0 !important;
+		width: 100% !important;
+	}
+	.moving > :global(div) {
+		outline: 2px solid var(--accent-primary);
+		outline-offset: -2px;
+	}
+	.snap-line {
+		position: absolute;
+		inset-block: 0;
+		width: 1px;
+		background: #ffe472;
+		z-index: 14;
+		pointer-events: none;
+	}
+	.timeline-marker {
+		position: absolute;
+		bottom: 1px;
+		width: 10px;
+		height: 10px;
+		transform: translateX(-50%) rotate(45deg);
+		background: #ffd264;
+		border: 1px solid #392e1b;
+		cursor: pointer;
+		z-index: 15;
+	}
+	.timeline-marker.subtitle-start {
+		cursor: ew-resize !important;
+		z-index: 21;
+		transform: none;
+		background: #46dfb0;
+		border-color: #124e43;
+		clip-path: polygon(0 0, 100% 0, 75% 42%, 100% 78%, 18% 78%, 18% 100%, 0 100%);
+	}
+	.timeline-marker.subtitle-start.overwrite {
+		background: #ff6262;
+		border-color: #782727;
+	}
+	.timeline-ruler {
+		flex-shrink: 0;
+	}
+
+	.lane :global([data-active-item]) {
+		outline: 2px solid #90c6ff;
+		outline-offset: -2px;
+	}
+	.lane :global(.timeline-grip) {
+		width: 10px;
+		max-width: 24%;
 	}
 
 	/* Main Playhead Cursor */
@@ -1650,109 +2056,7 @@
 		bottom: 0;
 		width: 2px;
 		background: var(--timeline-cursor);
-		box-shadow:
-			0 0 8px var(--timeline-cursor-shadow),
-			0 0 16px rgba(248, 81, 73, 0.2);
-		z-index: 100;
+		z-index: 12;
 		pointer-events: none;
-	}
-
-	.playhead-cursor::before {
-		content: '';
-		position: absolute;
-		bottom: -4px;
-		left: -6px;
-		width: 14px;
-		height: 8px;
-		background: var(--timeline-cursor);
-		clip-path: polygon(50% 0, 0 100%, 100% 100%);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-	}
-
-	/* Synchronize scroll between ruler and tracks */
-	.timeline-ruler::-webkit-scrollbar {
-		display: none;
-	}
-
-	/* Export Range Visualization */
-	.export-range-overlay {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		background: rgba(34, 197, 94, 0.3);
-		border: 1px solid rgba(34, 197, 94, 0.4);
-		border-radius: 4px;
-		z-index: 0;
-		pointer-events: none;
-	}
-
-	.export-range-border {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		width: 3px;
-		background: #22c55e;
-		z-index: 0;
-		pointer-events: none;
-		box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
-	}
-
-	.export-range-border.export-start {
-		border-radius: 3px 0 0 3px;
-	}
-
-	.export-range-border.export-end {
-		border-radius: 0 3px 3px 0;
-		margin-left: -3px;
-	}
-
-	.export-range-border::after {
-		content: '';
-		position: absolute;
-		top: -6px;
-		left: -3px;
-		width: 9px;
-		height: 12px;
-		background: #22c55e;
-		clip-path: polygon(0 0, 100% 0, 50% 100%);
-		box-shadow: 0 2px 6px rgba(34, 197, 94, 0.4);
-	}
-
-	.skip-range-overlay {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		background: rgba(168, 85, 247, 0.28);
-		border: 1px solid rgba(168, 85, 247, 0.55);
-		border-radius: 4px;
-		z-index: 1;
-		pointer-events: none;
-	}
-
-	.skip-range-border {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		width: 3px;
-		background: #a855f7;
-		z-index: 1;
-		pointer-events: none;
-		box-shadow: 0 0 8px rgba(168, 85, 247, 0.65);
-	}
-
-	.skip-range-border.skip-end {
-		margin-left: -3px;
-	}
-
-	.skip-range-border::after {
-		content: '';
-		position: absolute;
-		top: -6px;
-		left: -3px;
-		width: 9px;
-		height: 12px;
-		background: #a855f7;
-		clip-path: polygon(0 0, 100% 0, 50% 100%);
-		box-shadow: 0 2px 6px rgba(168, 85, 247, 0.5);
 	}
 </style>

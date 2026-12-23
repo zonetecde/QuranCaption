@@ -27,14 +27,14 @@
 <div class="flex flex-col gap-3">
 	<p class="flex items-center gap-1 text-xs text-secondary">
 		<span class="material-icons-outlined text-[12px]">info</span>
-		New banners made by @isaglace on Discord.
+		{$LL.style.bannerCredit()}
 	</p>
 
-	<div class="grid grid-cols-2 gap-2">
+	<div class="grid gap-2">
 		<button
 			type="button"
 			onclick={selectFile}
-			class="btn-accent flex w-full cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-sm transition-colors duration-200"
+			class="btn flex w-full cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-sm transition-colors duration-200"
 			{disabled}
 		>
 			<span class="material-icons me-2 text-base">folder_open</span>
@@ -43,18 +43,6 @@
 			{:else}
 				{$LL.common.import()}
 			{/if}
-		</button>
-
-		<button
-			type="button"
-			onclick={() => onChange('')}
-			class={'flex w-full cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-sm transition-colors duration-200 ' +
-				(value === ''
-					? 'bg-[var(--bg-accent)]/60 ring-1 ring-color'
-					: 'bg-gray-100 dark:bg-gray-800')}
-		>
-			<span class="material-icons me-2 text-base">hide_image</span>
-			{$LL.common.none()}
 		</button>
 	</div>
 
@@ -70,7 +58,7 @@
 						: 'border-color hover:border-accent/50')}
 			>
 				<img
-					src={'/ayah-container/' + image}
+					src={'/styles/ayah-container/' + image}
 					alt={image}
 					class="h-full w-full object-cover"
 					loading="lazy"

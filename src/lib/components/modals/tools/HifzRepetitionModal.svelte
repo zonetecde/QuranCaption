@@ -1,6 +1,11 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { slide } from 'svelte/transition';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { editorSignal } from '$lib/editor/session/projectSession';
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';
 	import ModalManager from '../ModalManager';
 	import { get } from 'svelte/store';
@@ -12,7 +17,7 @@
 		normalizeSilenceBetweenRepetitionsMultiplier,
 		type HifzRepeatTarget,
 		type HifzSequenceMode
-	} from '$lib/services/HifzHelper';
+	} from '$lib/services/subtitles/HifzHelper';
 
 	type HifzToolTranslations = TranslationFunctions['tools'] & {
 		standardSequence: () => string;
@@ -68,11 +73,11 @@
 	let hifzCurrentTime = $state(0);
 	let hifzTotalTime = $state(0);
 
-	const initialSummary = getHifzToolSummary();
+	const initialSummary = getHifzToolSummary(globalState.currentProject);
 	let repeatedSourceIds = $state(
 		initialSummary.sources.filter((source) => source.kind === 'subtitle').map((source) => source.id)
 	);
-	const summary = $derived(getHifzToolSummary());
+	const summary = $derived(getHifzToolSummary(globalState.currentProject));
 	const hifzText = $derived($LL.tools as HifzToolTranslations);
 	const canApply = $derived(summary.subtitleCount > 0 && !isRunning);
 
@@ -202,11 +207,15 @@
 			(safeSilenceMultiplier > 0 || safeGroupSilenceMultiplier > 0) && !showSubtitlesDuringPause
 				? false
 				: extendCompleteSubtitlesAcrossRepetitions;
+		const project = globalState.currentProject;
+		if (!project) return;
+		const signal = editorSignal(project);
+		const current = projectTask(project);
 		const confirmed = await ModalManager.confirmModal(
 			get(LL).tools.hifzConfirmationMessage(),
 			true
 		);
-		if (!confirmed) return;
+		if (!confirmed || !current()) return;
 
 		isRunning = true;
 		errorMessage = null;
@@ -215,7 +224,13 @@
 		hifzTotalTime = 0;
 		hifzProgressMessage = get(LL).tools.generatingHifzAudio();
 		const unlistenProgress = await listenHifzProgress();
+		if (!current()) {
+			unlistenProgress();
+			isRunning = false;
+			return;
+		}
 		const result = await applyHifzRepetitionToProject(
+			project,
 			safeRepeatCount,
 			repeatTarget,
 			preserveVisualMerges,
@@ -237,6 +252,12 @@
 			isRunning = false;
 		});
 
+		if (signal?.aborted) return;
+		if (result.status === 'stale') {
+			errorMessage = get(LL).editor.recitationIntro.projectChanged();
+			toast.error(errorMessage);
+			return;
+		}
 		if (result.status === 'failed') {
 			errorMessage = result.message;
 			toast.error(result.message);
@@ -249,29 +270,16 @@
 </script>
 
 <div
-	class="bg-secondary border-color border rounded-2xl w-[540px] max-w-[90vw] max-h-[710px] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
+	use:modalSheet={close}
+	class="modal-surface modal-tool [--tool-height:710px] w-[590px] max-w-[90vw] flex flex-col relative overflow-hidden"
 	transition:slide
 >
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 border-b border-color shrink-0">
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-3">
-				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
-					<span class="material-icons text-black text-lg">repeat</span>
-				</div>
-				<div>
-					<h2 class="text-xl font-bold text-primary">{$LL.tools.hifzRepetition()}</h2>
-					<p class="text-sm text-thirdly">{$LL.tools.hifzDescription()}</p>
-				</div>
-			</div>
-
-			<button
-				class="w-8 h-8 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary cursor-pointer"
-				onclick={close}
-			>
-				<span class="material-icons text-lg">close</span>
-			</button>
-		</div>
-	</div>
+	<ModalHeader
+		icon="repeat"
+		title={$LL.tools.hifzRepetition()}
+		subtitle={$LL.tools.hifzDescription()}
+		{close}
+	/>
 
 	<div class="px-6 py-5 space-y-5 overflow-y-auto min-h-0">
 		<p class="text-sm text-secondary leading-relaxed">
@@ -509,7 +517,7 @@
 		{/if}
 
 		<div class="grid grid-cols-2 gap-3">
-			<div class="space-y-2">
+			<div class="flex min-w-0 flex-col justify-end gap-2">
 				<label for="hifz-silence-multiplier" class="text-sm font-medium text-primary block">
 					{hifzText.pauseBetweenRepeats()}
 					<span
@@ -531,7 +539,7 @@
 					class="w-full bg-accent border border-color rounded-lg px-3 py-2 text-primary focus:border-accent-primary focus:outline-none transition-colors"
 				/>
 			</div>
-			<div class="space-y-2">
+			<div class="flex min-w-0 flex-col justify-end gap-2">
 				<label for="hifz-group-silence-multiplier" class="text-sm font-medium text-primary block">
 					{hifzText.pauseBetweenGroups()}
 					<span
@@ -607,8 +615,7 @@
 					{$LL.tools.keepVisualMerges()}
 					<span
 						class="material-icons align-middle text-[16px]! text-thirdly cursor-help"
-						title="Preserves existing visual merge groups when they can be repeated safely. This keeps merged Arabic and translation layouts together instead of splitting them into separate subtitle blocks."
-						>help</span
+						title={$LL.tools.keepVisualMergesHint()}>help</span
 					>
 				</span>
 			</span>
@@ -628,8 +635,7 @@
 						{$LL.tools.keepSubtitlesVisible()}
 						<span
 							class="material-icons align-middle text-[16px]! text-thirdly cursor-help"
-							title="Extends each repeated subtitle so it stays visible during the pause right after it. Disable this if you want real empty gaps between repetitions."
-							>help</span
+							title={$LL.tools.keepSubtitlesVisibleHint()}>help</span
 						>
 					</span>
 				</span>
@@ -651,8 +657,7 @@
 						{$LL.tools.stretchCompleteSubtitles()}
 						<span
 							class="material-icons align-middle text-[16px]! text-thirdly cursor-help"
-							title="When a verse or subtitle is complete and can be merged safely, creates one long subtitle across the repeated cycle instead of recreating a new subtitle for each repetition. This does not apply to partial verses or multi-subtitle verse blocks."
-							>help</span
+							title={$LL.tools.stretchCompleteSubtitlesHint()}>help</span
 						>
 					</span>
 				</span>
@@ -660,7 +665,7 @@
 		{/if}
 	</div>
 
-	<div class="border-t border-color bg-primary px-6 py-4 shrink-0">
+	<div class="modal-footer">
 		<div class="flex items-center justify-between">
 			<div class="text-xs text-thirdly">
 				{#if summary.subtitleCount === 0}
@@ -668,7 +673,7 @@
 				{:else if summary.audioClipCount === 0}
 					{$LL.tools.noAudioFoundSilentHifz()}
 				{:else}
-					{$LL.tools.readyToGenerate()}
+					{$LL.common.readyToGenerate()}
 				{/if}
 			</div>
 			<div class="flex gap-3">
@@ -681,7 +686,7 @@
 					disabled={!canApply}
 				>
 					<span class="material-icons text-base">{isRunning ? 'hourglass_empty' : 'done'}</span>
-					{isRunning ? $LL.tools.generating() : $LL.tools.generateHifz()}
+					{isRunning ? $LL.common.generating() : $LL.tools.generateHifz()}
 				</button>
 			</div>
 		</div>

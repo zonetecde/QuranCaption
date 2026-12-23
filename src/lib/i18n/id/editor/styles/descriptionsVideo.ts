@@ -1,0 +1,98 @@
+export default {
+	styleDescription: {
+		'video-dimension': 'Kualitas dan orientasi video',
+		'fade-duration': 'Durasi efek muncul dan menghilang bertahap dalam milidetik',
+		'anti-collision': 'Cegah takarir tumpang tindih',
+		spacing: 'Jarak minimum antartakarir (dalam piksel)',
+		overlay: 'Tambahkan lapisan warna di atas video',
+		'overlay-enable': 'Aktifkan atau nonaktifkan lapisan',
+		'overlay-color': 'Warna lapisan',
+		'overlay-opacity': 'Opasitas lapisan',
+		'background-overlay-mode': 'Pilih arah atau bentuk fade overlay',
+		'background-overlay-fade-intensity': 'Atur kekuatan fade saat mode overlay tidak seragam',
+		'background-overlay-fade-coverage': 'Atur seberapa luas bagian overlay yang ditempati fade',
+		'background-overlay-fade-softness':
+			'Atur seberapa bertahap transisi antara area fade yang ringan dan kuat',
+		'background-overlay-fade-curve': 'Pilih perkembangan opasitas selama transisi fade',
+		'background-overlay-fade-invert': 'Tukar area fade yang kuat dan ringan',
+		'background-overlay-fade-position-x': 'Geser pusat fade secara horizontal',
+		'background-overlay-fade-position-y': 'Geser pusat fade secara vertikal',
+		'background-overlay-fade-width': 'Atur ukuran horizontal fade radial dan sudut',
+		'background-overlay-fade-height': 'Atur ukuran vertikal fade radial dan sudut',
+		'overlay-blur': 'Tingkat keburaman lapisan',
+		'video-frame-enable': 'Aktifkan atau nonaktifkan bingkai global di sekitar video',
+		'video-frame-color': 'Pilih warna bingkai video global',
+		'video-frame-vertical-size': 'Atur ketebalan bingkai atas dan bawah dalam persentase',
+		'video-frame-horizontal-size': 'Atur ketebalan bingkai kiri dan kanan dalam persentase',
+		'video-frame-radius': 'Bulatkan sudut bagian dalam bingkai video dalam persentase',
+		'video-frame-softness': 'Haluskan tepi bagian dalam bingkai video dalam persentase',
+		'overlay-custom-css': 'Tambahkan CSS khusus ke lapisan (misalnya animasi)',
+		'surah-name': 'Atur tampilan nama surah',
+		'show-surah-name': 'Tampilkan atau sembunyikan nama surah',
+		'surah-name-always-show': 'Selalu tampilkan nama surah (abaikan pengaturan waktu)',
+		'surah-name-vertical-position': 'Ubah posisi vertikal nama surah (piksel dari tengah)',
+		'surah-name-horizontal-position': 'Ubah posisi horizontal nama surah (piksel dari tengah)',
+		'surah-name-format':
+			'Format tampilan nama surah. Tag yang didukung: <number>, <surah>, <transliteration>, <translation>, <min-range>, <max-range>, <translation-[language-code]>, <br>.',
+		'surah-show-arabic': 'Tampilkan nama surah dalam tulisan Arab',
+		'surah-show-latin': 'Tampilkan teks Latin tambahan (lihat Format teks Latin)',
+		'surah-calligraphy-style': 'Pilih font kaligrafi nama surah',
+		'surah-size': 'Ubah skala kaligrafi nama surah',
+		'surah-latin-spacing': 'Sesuaikan jarak antara nama surah dalam tulisan Arab dan Latin',
+		'surah-opacity': 'Sesuaikan opasitas nama surah',
+		'surah-latin-text-style': 'Jenis huruf, warna, dan opasitas teks Latin.',
+		'reciter-name': 'Atur tampilan nama qari',
+		'show-reciter-name': 'Tampilkan atau sembunyikan nama qari',
+		'reciter-name-always-show': 'Selalu tampilkan nama qari (abaikan pengaturan waktu)',
+		'reciter-name-vertical-position': 'Ubah posisi vertikal nama qari (piksel dari tengah)',
+		'reciter-name-horizontal-position': 'Ubah posisi horizontal nama qari (piksel dari tengah)',
+		'reciter-name-format':
+			'Format tampilan nama qari. Tag yang didukung: <number>, <transliteration>, <arabic>, <br>.',
+		'reciter-show-arabic': 'Tampilkan nama qari dalam tulisan Arab',
+		'show-microphone': 'Tampilkan mikrofon di sebelah kiri nama',
+		'reciter-show-latin': 'Tampilkan teks Latin tambahan (lihat Format teks Latin)',
+		'reciter-size': 'Ukuran kaligrafi Arab nama qari',
+		'reciter-latin-spacing': 'Sesuaikan jarak antara nama qari dalam tulisan Arab dan Latin',
+		'reciter-opacity': 'Sesuaikan opasitas nama qari',
+		'reciter-latin-text-style': 'Jenis huruf, warna, dan opasitas teks Latin.',
+		'ayah-container': 'Tambahkan gambar latar dekoratif di balik ayat',
+		'show-ayah-container': 'Tampilkan bingkai dekoratif di belakang ayat',
+		'ayah-container-image': 'Pilih gambar wadah dekoratif untuk ayat',
+		'ayah-container-vertical-position': 'Ubah posisi vertikal wadah (piksel dari tengah)',
+		'ayah-container-horizontal-position': 'Ubah posisi horizontal wadah (piksel dari tengah)',
+		'ayah-container-width':
+			'Lebar wadah dalam persen (gambar diregangkan jika rasio tidak dipertahankan)',
+		'ayah-container-height':
+			'Tinggi wadah dalam persen (gambar diregangkan jika rasio tidak dipertahankan)',
+		'ayah-container-stretch':
+			'Regangkan gambar hingga memenuhi wadah (jika dinonaktifkan, gambar disesuaikan dengan wadah tanpa mengubah rasio)',
+		'verse-number-text-style': 'Ubah gaya tampilan nomor ayat',
+		'custom-text':
+			'Tambahkan teks ke video. Tag yang didukung: <number>, <surah>, <verse>, <min-range>, <max-range>, <transliteration>, <translation>, <arabic>, <translation-[language-code]>, <br>.',
+		'custom-text-composite': 'Sesuaikan gaya teks',
+		'custom-image': 'Tambahkan gambar pada video',
+		filepath: 'Lokasi berkas gambar',
+		'always-show': 'Selalu tampilkan (abaikan pengaturan waktu)',
+		'salawat-as-symbol':
+			'Tampilkan selawat lengkap dalam bahasa Arab sebagai ﷺ tanpa mengubah teks sumber atau waktu per kata. Berlaku untuk teks biasa dan kutipan.',
+		'text-orientation':
+			'Pilih arah teks takarir dari kiri ke kanan (LTR) atau dari kanan ke kiri (RTL).',
+		'speaker-name': 'Atur tampilan nama pembicara',
+		'show-speaker-name': 'Tampilkan atau sembunyikan nama pembicara',
+		'speaker-name-always-show':
+			'Selalu tampilkan nama pembicara tanpa memperhitungkan pengaturan waktu',
+		'speaker-name-vertical-position':
+			'Ubah posisi vertikal nama pembicara dalam piksel dari tengah',
+		'speaker-name-horizontal-position':
+			'Ubah posisi horizontal nama pembicara dalam piksel dari tengah',
+		'speaker-name-format':
+			'Format tampilan nama pembicara. Gunakan tag <arabic> dan <transliteration> untuk menyesuaikannya.',
+		'speaker-show-arabic': 'Tampilkan nama pembicara dalam tulisan Arab',
+		'speaker-show-latin': 'Tampilkan juga teks Latin (lihat Format teks Latin)',
+		'speaker-size': 'Ukuran kaligrafi Arab nama pembicara',
+		'speaker-latin-spacing': 'Atur jarak antara nama pembicara dalam tulisan Arab dan Latin',
+		'speaker-opacity': 'Atur opasitas nama pembicara',
+		'speaker-latin-text-style': 'Jenis huruf, warna, dan opasitas teks Latin.',
+		'time-ranges': 'Atur beberapa rentang waktu tampil'
+	}
+} as const;

@@ -1,11 +1,15 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import { androidBackButton } from '$lib/platform/android/back';
+	import { withSelectedFile } from '$lib/platform/files';
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { tick } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
-	import QPCFontProvider, { type ImportedFont } from '$lib/services/FontProvider';
+	import QPCFontProvider, { type ImportedFont } from '$lib/services/styles/FontProvider';
 	import type { StyleControlValue } from './types';
 
 	type FontPreview = 'latin' | 'arabic' | 'qpc1' | 'qpc2' | 'imported';
@@ -24,6 +28,7 @@
 	const LATIN_PREVIEW = 'In the name of Allah, the Most Gracious, the Most Merciful';
 	const ARABIC_PREVIEW = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
 	const BUILTIN_FONTS: FontOption[] = [
+		{ value: 'Scheherazade New', label: 'Scheherazade', preview: 'arabic' },
 		{ value: 'QPC2', label: 'Uthamic Mushaf QPC2', preview: 'qpc2' },
 		{ value: 'QPC1', label: 'Uthamic Mushaf QPC1', preview: 'qpc1' },
 		{ value: 'Hafs', label: 'Hafs', preview: 'arabic' },
@@ -61,9 +66,8 @@
 	function getAvailableFonts(): Promise<string[]> {
 		availableFontsPromise ??= Promise.all([
 			invoke<string[]>('get_system_fonts'),
-			QPCFontProvider.loadQPC2Data(),
 			QPCFontProvider.loadImportedFonts()
-		]).then(([fonts, , loadedImportedFonts]) => {
+		]).then(([fonts, loadedImportedFonts]) => {
 			importedFonts = loadedImportedFonts;
 			return fonts;
 		});
@@ -71,12 +75,12 @@
 	}
 
 	/**
-	 * Lit une microcopie du sélecteur avant la génération i18n du hook pre-commit.
+	 * Résout le libellé du sélecteur de police.
 	 * @param {FontControlCopyKey} key Clé de traduction à lire.
 	 * @returns {string} Texte localisé.
 	 */
 	function getFontControlCopy(key: FontControlCopyKey): string {
-		return (get(LL).editor as unknown as Record<FontControlCopyKey, () => string>)[key]();
+		return get(LL).editor[key]();
 	}
 
 	/**
@@ -92,7 +96,12 @@
 				label: font.label,
 				preview: 'imported' as const
 			})),
-			...BUILTIN_FONTS,
+			...BUILTIN_FONTS.filter(
+				(font) =>
+					globalState.currentProject?.kind !== 'speech' ||
+					!(font.preview === 'qpc1' || font.preview === 'qpc2') ||
+					globalState.getStylesState.getCurrentSelection() === 'arabic-quran'
+			),
 			...systemFonts
 				.filter((font) => !BUILTIN_FONT_VALUES.has(font))
 				.map((font) => ({ value: font, label: font, preview: 'latin' as const }))
@@ -108,7 +117,10 @@
 	 * @returns {string} Phrase latine, verset arabe ou glyphes QPC.
 	 */
 	function getPreviewText(font: FontOption): string {
-		if (font.preview === 'qpc1' || font.preview === 'qpc2') {
+		if (
+			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
+			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
+		) {
 			return QPCFontProvider.getQuranVerseGlyphWords(
 				1,
 				1,
@@ -117,7 +129,7 @@
 				font.preview === 'qpc1' ? '1' : '2'
 			).join(' ');
 		}
-		return font.preview === 'arabic' ? ARABIC_PREVIEW : LATIN_PREVIEW;
+		return font.preview === 'latin' || font.preview === 'imported' ? LATIN_PREVIEW : ARABIC_PREVIEW;
 	}
 
 	/**
@@ -126,10 +138,15 @@
 	 * @returns {string} Famille CSS chargée dans le navigateur.
 	 */
 	function getPreviewFontFamily(font: FontOption): string {
-		if (font.preview === 'qpc1' || font.preview === 'qpc2') {
-			return QPCFontProvider.getFontNameForVerse(1, 1, font.preview === 'qpc1' ? '1' : '2');
+		if (
+			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
+			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
+		) {
+			const family = QPCFontProvider.getFontNameForVerse(1, 1, font.preview === 'qpc1' ? '1' : '2');
+			QPCFontProvider.loadEditorPages(family);
+			return family;
 		}
-		return font.value;
+		return font.preview.startsWith('qpc') ? 'Hafs' : font.value;
 	}
 
 	/**
@@ -141,7 +158,7 @@
 		searchQuery = '';
 		if (!isOpen) return;
 		await tick();
-		searchInput?.focus();
+		if (!display.touchControls) searchInput?.focus();
 	}
 
 	/**
@@ -167,7 +184,7 @@
 	/**
 	 * Applique une police puis ferme le panneau flottant.
 	 * @param {string} fontFamily Famille de police sélectionnée.
-	 * @returns {void}
+	 * @returns {void} La sélection déclenche le chargement dans le contrôle de style.
 	 */
 	function selectFont(fontFamily: string): void {
 		onChange(fontFamily);
@@ -195,7 +212,9 @@
 
 		isImporting = true;
 		try {
-			const font = await QPCFontProvider.importFontFromFile(sourcePath);
+			const font = await withSelectedFile(sourcePath, (path) =>
+				QPCFontProvider.importFontFromFile(path)
+			);
 			importedFonts = [...importedFonts, font].sort((a, b) => a.label.localeCompare(b.label));
 			selectFont(font.family);
 		} catch (error) {
@@ -226,7 +245,8 @@
 
 	{#if isOpen}
 		<div
-			class="absolute inset-x-0 top-full z-100 mt-1 overflow-hidden rounded-xl border border-color bg-[var(--bg-primary)] shadow-xl"
+			use:androidBackButton={closePanel}
+			class="absolute max-lg:static inset-x-0 top-full z-100 mt-1 overflow-hidden rounded-xl border border-color bg-[var(--bg-primary)] shadow-xl"
 		>
 			<div class="border-b border-color p-2">
 				<div class="relative">

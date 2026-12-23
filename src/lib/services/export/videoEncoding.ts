@@ -1,0 +1,35 @@
+import type { ExportState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { isAndroid } from '$lib/platform/capabilities';
+
+/** Valide uniquement les réglages actifs et neutralise les valeurs masquées.
+ * @param {ExportState} state Paramètres du projet.
+ * @param {string} codec Codec demandé.
+ * @param {number} fps Cadence de la révision.
+ * @returns {object} Options natives et premier champ invalide.
+ */
+export function videoEncoding(state: ExportState, codec = 'h264', fps = state.fps) {
+	const alpha = state.exportWithoutBackground;
+	const software = !alpha && !isAndroid && state.encoder === 'software';
+	const options = {
+		encoder: software ? 'software' : 'auto',
+		bitrate: alpha ? 0 : state.bitrate,
+		preset: software ? state.preset : 'veryfast',
+		crf: software && !state.bitrate ? state.crf : 16,
+		keyframes: alpha ? 0 : state.keyframes,
+		audioKbps: state.audioKbps
+	};
+	const { bitrate, preset, crf, keyframes, audioKbps } = options;
+	const checks = {
+		fps: Number.isFinite(fps) && fps >= 1 && fps <= 120,
+		format: alpha
+			? ['mov_prores_4444', 'webm_vp9_alpha'].includes(state.transparentExportFormat)
+			: ['h264', 'h265'].includes(codec),
+		encoder: alpha || isAndroid || ['auto', 'software'].includes(state.encoder),
+		bitrate: bitrate === 0 || (Number.isFinite(bitrate) && bitrate >= 0.1 && bitrate <= 200),
+		crf: Number.isInteger(crf) && crf >= 0 && crf <= 51,
+		preset: ['veryfast', 'fast', 'medium', 'slow'].includes(preset),
+		keyframes: Number.isInteger(keyframes) && keyframes >= 0 && keyframes <= 60,
+		audio: [96, 128, 192, 256, 320].includes(audioKbps)
+	};
+	return { options, invalid: Object.entries(checks).find(([, valid]) => !valid)?.[0] };
+}

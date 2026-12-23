@@ -1,0 +1,46 @@
+export default {
+	translateVideoWithAi: 'ترجمة الفيديو بالذكاء الاصطناعي',
+	aiTranslationTitle: 'ترجمة الفيديو بالذكاء الاصطناعي',
+	aiTranslationScope: 'المقاطع المطلوب ترجمتها',
+	aiTranslationScopeMissing: 'الترجمات الناقصة والفاشلة والمعلّمة للمراجعة',
+	aiTranslationScopeAi: 'الترجمات الناقصة والفاشلة والمعلّمة للمراجعة والمترجمة بالذكاء الاصطناعي',
+	aiTranslationScopeAll: 'جميع الترجمات بما فيها اليدوية',
+	aiTranslationPreferences: 'تفضيلات إضافية',
+	aiTranslationSalawatSymbol: 'كتابة الصلاة على النبي بالرمز ﷺ',
+	aiTranslationSalawatSymbolHint:
+		'عند التعطيل، يكتب الذكاء الاصطناعي الصلاة كاملة باللغة المستهدفة.',
+	aiTranslationPreferencesHint: 'مثلًا: استخدام فرنسية بسيطة أو كتابة اسم Yusuf بصيغة Yousouf.',
+	aiTranslationAdvanced: 'خيارات متقدمة',
+	aiTranslationStop: 'التوقف بعد الطلبات الحالية',
+	aiTranslationStopping: 'جارٍ التوقف بعد الطلبات الحالية…',
+	aiTranslationStopped: 'أُوقفت الترجمة. حُفظت الترجمات المكتملة.',
+	aiTranslationStopHint: 'قد تكتمل الطلبات المرسلة وتُحتسب تكلفتها. لن تبدأ دفعات أخرى.',
+	aiTranslationPreview: 'معاينة الترجمة',
+	aiTranslationWaiting: 'جارٍ الترجمة… سيظهر النص بعد التحقق من هذه الدفعة.',
+	aiTranslationSourceChanged: 'تغيّر المشروع أو المقاطع أثناء الترجمة. أعد تشغيل الترجمة.',
+	aiTranslationOpenSettings: 'فتح إعدادات الذكاء الاصطناعي النصي',
+	aiTranslationSubtitle: 'ترجمة المقاطع المنظمة إلى {language}.',
+	aiTranslatedStatus: 'مترجم بالذكاء الاصطناعي',
+	manuallyTranslatedStatus: 'مترجم يدويًا',
+	percentageTranslated: 'النسبة المترجمة:',
+	aiTranslationEligibleCount: 'عدد المقاطع الجاهزة للترجمة: {count}',
+	aiTranslationIslamicTerms: 'المصطلحات الإسلامية العربية',
+	aiTranslationIslamicTermsDescription:
+		'اختر كيفية عرض المصطلحات العربية التخصصية في الترجمة كلها.',
+	aiTranslationTermsTranslated: 'المصطلح المترجم فقط — jurisprudence',
+	aiTranslationTermsBoth: 'المصطلح المترجم + العربي — jurisprudence (fiqh)',
+	aiTranslationTermsTransliterated: 'المصطلح العربي فقط — fiqh',
+	aiTranslationNoEligible: 'لا يطابق أي مقطع حاليًا الخيارات المحددة.',
+	aiTranslationOverwriteManualQuran: 'استبدال ترجمات القرآن اليدوية',
+	aiTranslationStart: 'ترجمة الفيديو',
+	aiTranslationPreparing: 'جارٍ إعداد الدفعات المنظمة…',
+	aiTranslationBatchProgress: 'جارٍ ترجمة الدفعة {current} من {total}…',
+	aiTranslationCompleted: 'عدد المقاطع التي تُرجمت بنجاح: {count}.',
+	aiTranslationFailed: 'عدد المقاطع التي تعذّرت ترجمتها: {count}.',
+	aiTranslationProviderMissing:
+		'اضبط أولًا نقطة اتصال الذكاء الاصطناعي النصي والنموذج ومفتاح API في الإعدادات.',
+	aiTranslationNeedsReview:
+		'تحتاج بعض المقاطع إلى التحقق. يعرض المحرر الآن الترجمات التي تحتاج إلى المراجعة فقط.',
+	aiTranslationUnclearOutput:
+		'أعاد الذكاء الاصطناعي ملاحظة عن عدم الوضوح بدلاً من ترجمة قابلة للاستخدام. تحقق من النص الأصلي ثم أعد ترجمة هذا المقطع.'
+} as const;

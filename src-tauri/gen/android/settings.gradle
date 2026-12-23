@@ -1,0 +1,7 @@
+include ':app'
+
+apply from: 'tauri.settings.gradle'
+
+def playBundle = gradle.startParameter.taskNames.any { it.tokenize(':').last().startsWith('bundle') }
+if ((playBundle || providers.gradleProperty('qrttJniDir').isPresent()) &&
+        providers.gradleProperty('qrttDev').orNull != 'true') include ':recitation'

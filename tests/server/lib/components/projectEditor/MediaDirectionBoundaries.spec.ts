@@ -14,8 +14,8 @@ const timeline = readFileSync(
 	resolve('src/lib/components/projectEditor/timeline/Timeline.svelte'),
 	'utf8'
 );
-const subtitleClip = readFileSync(
-	resolve('src/lib/components/projectEditor/timeline/track/SubtitleClip.svelte'),
+const translationLane = readFileSync(
+	resolve('src/lib/components/projectEditor/timeline/TranslationLane.svelte'),
 	'utf8'
 );
 
@@ -28,6 +28,6 @@ describe('media editor direction boundaries', () => {
 
 	test('keeps timeline geometry independent from the application locale', () => {
 		expect(timeline).toMatch(/<section\s+dir="ltr"\s+class="[^"]*timeline-section/);
-		expect(subtitleClip).toMatch(/<p\s+dir="auto"\s+class="text-\[11px\]/);
+		expect(translationLane).toMatch(/<button\s+dir="auto"/);
 	});
 });

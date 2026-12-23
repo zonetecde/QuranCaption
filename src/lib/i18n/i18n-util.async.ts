@@ -7,13 +7,9 @@ import { loadedFormatters, loadedLocales, locales } from './i18n-util.js';
 
 const localeTranslationLoaders = {
 	ar: () => import('./ar/index.js'),
-	de: () => import('./de/index.js'),
 	en: () => import('./en/index.js'),
-	es: () => import('./es/index.js'),
 	fr: () => import('./fr/index.js'),
-	id: () => import('./id/index.js'),
-	tr: () => import('./tr/index.js'),
-	zh: () => import('./zh/index.js')
+	id: () => import('./id/index.js')
 };
 
 const updateDictionary = (locale: Locales, dictionary: Partial<Translations>): Translations =>

@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { slide } from 'svelte/transition';
 	import toast from 'svelte-5-french-toast';
 	import { get } from 'svelte/store';
@@ -44,43 +46,35 @@
 			offsetMs = -offsetMs;
 		}
 
-		const success = globalState.getSubtitleTrack.shiftAllClips(offsetMs, fromMs);
+		const success = globalState.getSubtitleTrack.shiftAllClips(offsetMs, fromMs, (reason) => {
+			if (reason === 'noSubtitlesToShift')
+				toast(get(LL).editor.noSubtitlesToShift(), { icon: 'ℹ️' });
+			else toast.error(get(LL).editor[reason]());
+		});
 		if (success) {
 			const scope = fromMs > 0 ? ` (from ${fromMs / 1000}s onward)` : '';
-			toast.success(get(LL).tools.subtitlesShifted({ amount: shiftAmount, unit, direction, scope }));
+			toast.success(
+				get(LL).tools.subtitlesShifted({ amount: shiftAmount, unit, direction, scope })
+			);
 			close();
 		}
 	}
 </script>
 
 <div
-	class="bg-secondary border-color border rounded-2xl w-[500px] max-w-[90vw] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
+	use:modalSheet={close}
+	class="modal-surface modal-tool w-[500px] max-w-[90vw] flex flex-col relative overflow-hidden"
 	transition:slide
 >
-	<!-- Header -->
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 border-b border-color">
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-3">
-				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
-					<span class="material-icons text-black text-lg">move_down</span>
-				</div>
-				<div>
-					<h2 class="text-xl font-bold text-primary">{$LL.tools.shiftAllSubtitles()}</h2>
-					<p class="text-sm text-thirdly">{$LL.tools.shiftDescription()}</p>
-				</div>
-			</div>
-
-			<button
-				class="w-8 h-8 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary cursor-pointer"
-				onclick={close}
-			>
-				<span class="material-icons text-lg">close</span>
-			</button>
-		</div>
-	</div>
+	<ModalHeader
+		icon="move_down"
+		title={$LL.tools.shiftAllSubtitles()}
+		subtitle={$LL.tools.shiftDescription()}
+		{close}
+	/>
 
 	<!-- Body -->
-	<div class="px-6 py-5 space-y-6">
+	<div class="overflow-y-auto px-6 py-5 space-y-6">
 		<p class="text-sm text-secondary leading-relaxed">
 			{$LL.tools.shiftBody()}
 		</p>
@@ -111,7 +105,9 @@
 
 		<!-- Amount Input -->
 		<div class="space-y-2">
-			<label for="shift-amount" class="text-sm font-medium text-primary block">{$LL.tools.shiftAmount()}</label>
+			<label for="shift-amount" class="text-sm font-medium text-primary block"
+				>{$LL.tools.shiftAmount()}</label
+			>
 			<div class="flex gap-2">
 				<input
 					id="shift-amount"
@@ -151,7 +147,7 @@
 					type="button"
 					onclick={setFromPlayhead}
 					class="bg-accent border border-color rounded-lg px-3 py-2 text-primary hover:bg-secondary/60 transition-colors cursor-pointer flex items-center gap-2 text-sm"
-					title="Use current playhead position"
+					title={$LL.editor.usePlayheadTitle()}
 				>
 					<span class="material-icons text-base">my_location</span>
 					{$LL.tools.usePlayhead()}
@@ -167,15 +163,16 @@
 		>
 			<span class="material-icons text-sm text-accent-primary mt-0.5">info</span>
 			<p class="leading-relaxed">
-				This action will move <strong class="text-primary">{affectedCount}</strong> of {globalState
-					.getSubtitleTrack.clips.length} subtitles. Please ensure no subtitles will be pushed before
-				0:00.
+				{$LL.tools.shiftPreview({
+					count: affectedCount,
+					total: globalState.getSubtitleTrack.clips.length
+				})}
 			</p>
 		</div>
 	</div>
 
 	<!-- Footer -->
-	<div class="border-t border-color bg-primary px-6 py-4">
+	<div class="modal-footer">
 		<div class="flex items-center justify-between">
 			<div class="text-xs text-thirdly">{$LL.tools.readyToApply()}</div>
 			<div class="flex gap-3">

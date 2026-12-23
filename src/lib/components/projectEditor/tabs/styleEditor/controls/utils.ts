@@ -1,20 +1,6 @@
-import { open } from '@tauri-apps/plugin-dialog';
-import type { FadeValue } from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/types';
-export { asDimensionValue, asFadeValue } from '$lib/services/StyleMutationService';
-
-/**
- * Indique si au moins un fondu est actif.
- * @param {FadeValue} value Configuration de fondu.
- * @returns {boolean} `true` lorsqu'une durée de fondu est utile.
- */
-export function hasFadeEnabled(value: FadeValue): boolean {
-	return (
-		value.audioFadeInEnabled ||
-		value.audioFadeOutEnabled ||
-		value.videoFadeInEnabled ||
-		value.videoFadeOutEnabled
-	);
-}
+import { pickImageFile as pickProjectImage } from '$lib/platform/files';
+import { globalState } from '$lib/runes/globalState.svelte';
+export { asDimensionValue } from '$lib/services/styles/StyleMutationService';
 
 /**
  * Convertit des millisecondes au format d'un input temporel.
@@ -34,10 +20,5 @@ export function msToTimeValue(value: number): string {
  * @returns {Promise<string | null>} Chemin sélectionné ou `null` après annulation.
  */
 export async function pickImageFile(): Promise<string | null> {
-	const result = await open({
-		multiple: false,
-		directory: false,
-		filters: [{ name: 'Image Files', extensions: ['png', 'jpg', 'jpeg', 'gif'] }]
-	});
-	return result ? String(result) : null;
+	return pickProjectImage(globalState.currentProject!.detail.id);
 }

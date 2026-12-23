@@ -1,12 +1,12 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
 
 	let {
 		active,
 		hasPrevious,
 		hasNext,
 		disabled = false,
+		toggleDisabled = false,
 		onPrevious,
 		onToggle,
 		onNext
@@ -15,18 +15,11 @@
 		hasPrevious: boolean;
 		hasNext: boolean;
 		disabled?: boolean;
+		toggleDisabled?: boolean;
 		onPrevious: () => void;
 		onToggle: () => void;
 		onNext: () => void;
 	} = $props();
-
-	const copy = $derived(
-		() =>
-			get(LL).style as unknown as Record<
-				'previousKeyframe' | 'addKeyframe' | 'removeKeyframe' | 'nextKeyframe',
-				() => string
-			>
-	);
 </script>
 
 <div
@@ -39,7 +32,7 @@
 			type="button"
 			class="keyframe-nav"
 			{disabled}
-			title={copy().previousKeyframe()}
+			title={$LL.style.previousKeyframe()}
 			onclick={(event) => {
 				event.stopPropagation();
 				onPrevious();
@@ -52,9 +45,9 @@
 		type="button"
 		class="keyframe-toggle"
 		class:keyframe-toggle-active={active}
-		{disabled}
+		disabled={disabled || toggleDisabled}
 		aria-pressed={active}
-		title={active ? copy().removeKeyframe() : copy().addKeyframe()}
+		title={active ? $LL.style.removeKeyframe() : $LL.style.addKeyframe()}
 		onclick={(event) => {
 			event.stopPropagation();
 			onToggle();
@@ -67,7 +60,7 @@
 			type="button"
 			class="keyframe-nav"
 			{disabled}
-			title={copy().nextKeyframe()}
+			title={$LL.style.nextKeyframe()}
 			onclick={(event) => {
 				event.stopPropagation();
 				onNext();
@@ -100,6 +93,13 @@
 			color 120ms ease,
 			background 120ms ease,
 			transform 120ms ease;
+	}
+
+	@media (width < 64rem), (any-pointer: coarse) {
+		.keyframe-controls button {
+			width: 2.25rem;
+			height: 2.25rem;
+		}
 	}
 
 	.keyframe-controls button:not(:disabled):hover {

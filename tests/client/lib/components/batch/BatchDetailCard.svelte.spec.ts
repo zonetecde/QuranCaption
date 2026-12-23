@@ -2,9 +2,9 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import BatchDetailCard from '$lib/components/batch/BatchDetailCard.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { Status } from '$lib/classes/Status';
-import { BatchService } from '$lib/services/BatchService';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { Status } from '$lib/classes/project/Status';
+import { BatchService } from '$lib/services/batch/BatchService';
 
 describe('BatchDetailCard', () => {
 	afterEach(() => {

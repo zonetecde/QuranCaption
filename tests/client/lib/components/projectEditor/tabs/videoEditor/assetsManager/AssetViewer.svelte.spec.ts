@@ -1,11 +1,18 @@
+import { page } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { tick } from 'svelte';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 import { get } from 'svelte/store';
-import { currentMenu } from 'svelte-contextmenu/stores';
+import '../../../../../../../../src/app.css';
+import { currentMenu } from '$lib/components/shared/contextMenu';
 import AssetViewer from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/AssetViewer.svelte';
-import { Asset, AssetType, Duration, Project, ProjectDetail } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import { AssetTrack } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
+import { TrackType, AssetType } from '$lib/classes/enums';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 
@@ -21,38 +28,69 @@ describe('asset timeline menu', () => {
 		asset = new Asset();
 		asset.type = AssetType.Video;
 		asset.duration = new Duration(2000);
+		vi.spyOn(asset, 'loadTimelineStreams').mockResolvedValue(undefined);
 		vi.spyOn(asset, 'checkExistence').mockResolvedValue(undefined);
-		vi.spyOn(asset, 'addToTimeline').mockResolvedValue(undefined);
+		globalState.currentProject.content.timeline.tracks.push(new AssetTrack(TrackType.Video));
+		globalState.currentProject.content.assets.push(asset);
+		globalState.currentProject.projectEditorState.hasAnsweredVideoDimensionPrompt = true;
 	});
 
 	afterEach(() => {
 		cleanup();
-		document.getElementById('context-menu-portal')?.replaceChildren();
 		globalState.currentProject = originalProject;
 		vi.restoreAllMocks();
 	});
 
-	it.each([false, true])('passes the cursor only when Ctrl is held (%s)', async (ctrlKey) => {
-		const component = render(AssetViewer, { asset, onToggleSelection: vi.fn() });
-		await component.getByRole('button', { name: 'Add to Timeline', exact: true }).click();
-		await tick();
-		const menu = get(currentMenu) as HTMLElement | null;
-		if (!menu) throw new Error('Timeline menu did not open');
-		const option = Array.from(menu.querySelectorAll<HTMLButtonElement>('.context-menu-item')).find(
-			(button) => button.textContent?.includes('Video Only')
-		)!;
-		expect(option).toBeDefined();
-		option.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, ctrlKey }));
-		expect(asset.addToTimeline).toHaveBeenCalledWith(
-			true,
-			false,
-			false,
-			ctrlKey ? 12345 : undefined
-		);
-		const hint = Array.from(menu.querySelectorAll('li')).find((item) =>
-			item.textContent?.includes('Hold Ctrl while clicking')
-		)!;
-		expect(hint.previousElementSibling?.tagName).toBe('HR');
-		expect(hint.classList.contains('text-xs')).toBe(true);
+	it.each([false, true])('selects without opening a player (grid=%s)', async (grid) => {
+		const onSelect = vi.fn();
+		const onToggleSelection = vi.fn();
+		render(AssetViewer, { asset, grid, onSelect, onToggleSelection });
+		const button = document.querySelector<HTMLButtonElement>('[data-bin-asset]')!;
+		button.click();
+		await vi.waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+		expect(document.querySelector('video')).toBeNull();
+		button.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+		button.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+		expect(onToggleSelection).toHaveBeenCalledTimes(2);
+		expect(onSelect).toHaveBeenCalledOnce();
 	});
+
+	it.each([1280, 390])(
+		'offers both placements and creates an undoable track on collision at %i px',
+		async (width) => {
+			await page.viewport(width, 844);
+			const component = render(AssetViewer, {
+				asset,
+				onSelect: vi.fn(),
+				onToggleSelection: vi.fn()
+			});
+			const project = globalState.currentProject!;
+			const scroll = vi.fn();
+			project.projectEditorState.videoPreview.scrollTimelineToCursor = scroll;
+			const tracks = project.content.timeline.tracks;
+			const initial = tracks.length;
+			const button = component.getByRole('button', { name: 'Add to Timeline', exact: true });
+			for (const cursor of [false, true, true]) {
+				await button.click();
+				const menu = get(currentMenu)!;
+				const streams = menu.querySelector('select')!;
+				streams.value = 'video';
+				streams.dispatchEvent(new Event('change', { bubbles: true }));
+				const actions = menu.querySelectorAll<HTMLButtonElement>('[role=menuitem]');
+				expect(actions).toHaveLength(2);
+				expect(actions[0].textContent).toContain('Add at end');
+				expect(actions[1].textContent).toContain('Add at playhead');
+				if (width === 390) expect(actions[0].offsetHeight).toBeGreaterThanOrEqual(44);
+				actions[Number(cursor)].click();
+			}
+			await vi.waitFor(() => expect(scroll).toHaveBeenCalledWith(0));
+			expect(scroll).toHaveBeenCalledTimes(1);
+			expect(tracks).toHaveLength(initial + 1);
+			expect(
+				tracks.filter((track) => track.clips.some((clip) => clip.startTime === 12345))
+			).toHaveLength(2);
+			expect(getProjectSession(project).history.undo()).toBe(true);
+			expect(project.content.timeline.tracks).toHaveLength(initial);
+		}
+	);
 });

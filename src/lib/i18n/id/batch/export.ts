@@ -1,0 +1,27 @@
+export default {
+	allEligibleProjectsExported: 'Semua proyek yang memenuhi syarat telah diekspor.',
+	someProjectsCouldNotBeExported: 'Beberapa proyek tidak dapat diekspor.',
+	anotherBatchOperationActive: 'Operasi batch lain sedang mengubah proyek.',
+	exportCurrentlyRunning: 'Ekspor sedang berjalan.',
+	usingEachProjectSavedSettings: 'Menggunakan pengaturan ekspor tersimpan dari setiap proyek.',
+	inspectingExportProjects: 'Memeriksa proyek sebelum ekspor…',
+	readyToExport: 'Siap diekspor: {count}',
+	notReadyToExport: 'Belum siap diekspor: {count}',
+	selectOutputFolder: 'Pilih folder keluaran',
+	exportReadyProjects: 'Ekspor {count} proyek yang siap',
+	exportFiles: 'Ekspor {count} berkas',
+	exportSelectedProjects: 'Ekspor {count} proyek',
+	exportNonReadyProjects: 'Sertakan proyek yang belum siap',
+	exportNonReadyWarning:
+		'Proyek tetap akan masuk antrean dan mungkin gagal. Proyek yang hilang atau sedang diekspor tetap dikecualikan.',
+	exportReasonPROJECT_MISSING: 'Proyek tidak ditemukan',
+	exportReasonMEDIA_NOT_READY: 'Media tidak ada',
+	exportReasonAUDIO_TRACK_EMPTY: 'Trek audio kosong',
+	exportReasonINVALID_DURATION: 'Durasi media tidak valid',
+	exportReasonSUBTITLES_MISSING: 'Takarir tidak ada',
+	exportReasonEXPORT_ACTIVE: 'Ekspor sudah aktif',
+	exportReasonASSET_MISSING: 'File aset media tidak ditemukan',
+	exportReasonEXPORT_SETTINGS_INVALID: 'Pengaturan ekspor tersimpan tidak valid',
+	exportingProjectsProgress: 'Mengekspor proyek: {completed} / {total} selesai\n{failed} gagal',
+	currentExportProject: 'Proyek saat ini: {project}'
+} as const;

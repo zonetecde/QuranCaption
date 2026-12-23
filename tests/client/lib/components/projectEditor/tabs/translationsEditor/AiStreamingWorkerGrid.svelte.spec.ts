@@ -2,7 +2,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import AiStreamingWorkerGrid from '$lib/components/projectEditor/tabs/translationsEditor/modal/shared/AiStreamingWorkerGrid.svelte';
-import type { AiStreamWorker } from '$lib/services/AiWorkerPool';
+import type { AiStreamWorker } from '$lib/services/ai/AiWorkerPool';
 
 const workers: AiStreamWorker[] = Array.from({ length: 3 }, (_, index) => ({
 	workerId: index + 1,

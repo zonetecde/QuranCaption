@@ -1,82 +1,118 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import type {
-		CommunityPresetOrientation,
-		CommunityPresetSort
-	} from '$lib/services/StylePresetLibraryService';
-
-	let communitySearchQuery = $derived(globalState.presetLibrary.communitySearchQuery);
-	let selectedSort = $derived(globalState.presetLibrary.selectedSort);
-	let selectedOrientation = $derived(globalState.presetLibrary.selectedOrientation);
-	let selectedTag = $derived(globalState.presetLibrary.selectedTag);
-	let popularTags = $derived(globalState.presetLibrary.popularTags);
-
-	function setSort(value: CommunityPresetSort) {
-		globalState.presetLibrary.selectedSort = value;
-	}
-
-	function setOrientation(value: CommunityPresetOrientation | 'all') {
-		globalState.presetLibrary.selectedOrientation = value;
-	}
-
-	function setTag(value: string) {
-		globalState.presetLibrary.selectedTag = value;
-	}
+	import { studioPresets as copy } from '$lib/i18n/studioPresets';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	const ui = globalState.presetLibrary;
+	let expanded = $state(false);
+	const filters = ['all', 'landscape', 'portrait', 'square'] as const;
 </script>
 
-<div class="grid grid-cols-2 gap-2">
-	<label class="relative col-span-2 block">
-		<span
-			class="material-icons-outlined pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-sm text-thirdly"
-		>
-			search
-		</span>
-		<input
-			bind:value={globalState.presetLibrary.communitySearchQuery}
-			class="h-9 w-full rounded-md border border-color bg-primary py-1 ps-8 pe-2 text-xs text-primary outline-none transition-colors placeholder:text-thirdly focus:border-[var(--accent-primary)]"
-			type="search"
-			placeholder={$LL.style.searchCommunityPresets()}
-		/>
-	</label>
-	<select
-		value={selectedSort}
-		onchange={(e) => setSort(e.currentTarget.value as CommunityPresetSort)}
-		class="h-9 text-xs"
-	>
-		<option value="newest">{$LL.style.sortNewest()}</option>
-		<option value="most_downloaded">{$LL.style.sortMostDownloaded()}</option>
-		<option value="most_liked">{$LL.style.sortMostLiked()}</option>
-	</select>
-	<select
-		value={selectedOrientation}
-		onchange={(e) => setOrientation(e.currentTarget.value as CommunityPresetOrientation | 'all')}
-		class="h-9 text-xs"
-	>
-		<option value="all">{$LL.style.allOrientations()}</option>
-		<option value="landscape">{$LL.style.orientationLandscape()}</option>
-		<option value="portrait">{$LL.style.orientationPortrait()}</option>
-		<option value="square">{$LL.style.orientationSquare()}</option>
-	</select>
-</div>
-
-{#if popularTags.length > 0}
-	<div class="flex gap-1.5 overflow-x-auto pb-1">
-		<button
-			class={(selectedTag === '' ? 'btn-accent' : 'btn') + ' shrink-0 px-2 py-1 text-xs'}
-			type="button"
-			onclick={() => setTag('')}
-		>
-			{$LL.style.allTags()}
-		</button>
-		{#each popularTags as tag (tag.name)}
-			<button
-				class={(selectedTag === tag.name ? 'btn-accent' : 'btn') + ' shrink-0 px-2 py-1 text-xs'}
-				type="button"
-				onclick={() => setTag(tag.name)}
+<div class="filters">
+	<div class="search">
+		<span class="material-icons-outlined">search</span>
+		{#if ui.mine}<input
+				type="search"
+				bind:value={ui.localSearchQuery}
+				placeholder={$LL.style.searchSavedPresets()}
+			/>
+		{:else}<input
+				type="search"
+				bind:value={ui.communitySearchQuery}
+				placeholder={$LL.style.searchCommunityPresets()}
+			/>{/if}
+		{#if !ui.mine}<button
+				aria-label={$LL.style.allTags()}
+				aria-expanded={expanded}
+				onclick={() => (expanded = !expanded)}
+				><span class="material-icons-outlined">sort</span></button
+			>{/if}
+	</div>
+	{#if expanded && !ui.mine}
+		<div class="row">
+			<select aria-label={$LL.style.sortNewest()} bind:value={ui.selectedSort}
+				><option value="newest">{$LL.style.sortNewest()}</option><option value="most_liked"
+					>{$LL.style.sortMostLiked()}</option
+				><option value="most_downloaded">{$LL.style.sortMostDownloaded()}</option></select
 			>
-				{tag.name} ({tag.count})
-			</button>
+			{#if !ui.mine}<select aria-label={$LL.style.allTags()} bind:value={ui.selectedTag}
+					><option value="">{$LL.style.allTags()}</option>{#each ui.popularTags as tag}<option
+							value={tag.name}>{tag.name} ({tag.count})</option
+						>{/each}</select
+				>{/if}
+		</div>
+	{/if}
+	<div class="row">
+		{#each filters as key, i}
+			<button
+				class:active={key === ui.selectedOrientation}
+				onclick={() => (ui.selectedOrientation = key)}
+				title={[
+					$LL.style.allOrientations(),
+					$LL.style.orientationLandscape(),
+					$LL.style.orientationPortrait(),
+					$LL.style.orientationSquare()
+				][i]}
+			>
+				{#if i}<span class="material-icons-outlined"
+						>{['', 'crop_landscape', 'crop_portrait', 'crop_square'][i]}</span
+					>{/if}
+				{[$copy.all(), '16:9', '9:16', '1:1'][i]}</button
+			>
 		{/each}
 	</div>
-{/if}
+</div>
+
+<style>
+	.filters {
+		padding: 14px 14px 0;
+	}
+	.search,
+	.row,
+	button {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.search {
+		position: relative;
+	}
+	.search > span {
+		position: absolute;
+		inset-inline-start: 10px;
+		opacity: 0.7;
+	}
+	.material-icons-outlined {
+		font-size: 16px;
+	}
+	input,
+	select {
+		min-width: 0;
+		width: 100%;
+		font-size: 12px;
+		background: var(--background-primary, #0f151e);
+		color: inherit;
+		border: 1px solid #879cc333;
+		border-radius: 7px;
+		padding: 8px;
+	}
+	input {
+		padding-inline-start: 32px;
+	}
+	.row {
+		margin-top: 11px;
+		flex-wrap: wrap;
+	}
+	select {
+		flex: 1;
+	}
+	button {
+		font-size: 11px;
+		padding: 6px;
+		border-radius: 6px;
+	}
+	.active,
+	button:hover {
+		background: #569ffb30;
+		color: var(--accent-primary, #60aaff);
+	}
+</style>

@@ -1,11 +1,13 @@
 <script lang="ts">
-	import type { QuranCollection } from '$lib/types/quranAuth';
-	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import type { QuranCollection } from '$lib/services/quran/quranAuth';
+	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	import toast from 'svelte-5-french-toast';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 	let {
 		surah,
@@ -225,32 +227,13 @@
 </script>
 
 <div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4">
-	<div class="w-full max-w-2xl rounded-2xl border border-color bg-primary shadow-2xl">
-		<div class="flex items-start justify-between gap-4 border-b border-color px-6 py-5">
-			<div class="space-y-1">
-				<div class="flex items-center gap-3">
-					<div
-						class="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--accent-primary)]/16 text-accent-primary"
-					>
-						<span class="material-icons-outlined text-[22px]">bookmark_add</span>
-					</div>
-					<div>
-						<h2 class="text-xl font-semibold text-primary">{$LL.common.bookmarkVerse()}</h2>
-						<p class="text-sm text-thirdly">
-							{$LL.common.addVerseToCollections({ key: verseKey })}
-						</p>
-					</div>
-				</div>
-			</div>
-
-			<button
-				class="rounded-full p-2 text-thirdly transition-colors hover:bg-secondary hover:text-primary"
-				onclick={resolve}
-				title={$LL.common.close()}
-			>
-				<span class="material-icons-outlined">close</span>
-			</button>
-		</div>
+	<div use:modalSheet={resolve} class="modal-surface w-full max-w-2xl max-h-[90dvh] overflow-auto">
+		<ModalHeader
+			icon="bookmark_add"
+			title={$LL.common.bookmarkVerse()}
+			subtitle={$LL.common.addVerseToCollections({ key: verseKey })}
+			close={resolve}
+		/>
 
 		<div class="space-y-4 px-6 py-5">
 			{#if isLoading}
@@ -385,11 +368,10 @@
 			{/if}
 		</div>
 
-		<div class="flex items-center justify-between gap-3 border-t border-color px-6 py-4">
+		<div class="flex items-center justify-between gap-3 modal-footer">
 			<p class="text-xs text-thirdly">
 				{$LL.common.collectionsSelected({
-					count: selectedCollectionIds.length,
-					plural: selectedCollectionIds.length === 1 ? '' : 's'
+					count: selectedCollectionIds.length
 				})}
 			</p>
 

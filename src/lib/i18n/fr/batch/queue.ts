@@ -1,0 +1,57 @@
+export default {
+	actions: 'Actions',
+	notImported: 'Non importé',
+	queued: 'En attente',
+	processing: 'En cours',
+	completed: 'Terminé',
+	failed: 'Échec',
+	openProject: 'Ouvrir le projet',
+	selectProject: 'Sélectionner le projet',
+	selectedProjects: '{count} {{count:sélectionné|sélectionnés}}',
+	deleteSelectedProjects: 'Supprimer la sélection',
+	deleteSelectedProjectsConfirm:
+		'Supprimer définitivement la sélection ({count} {{count:projet|projets}}) ?',
+	importMedia: 'Importer les médias',
+	importMediaTitle: 'Importer les médias de ce batch',
+	selectedForImport: '{count} {{count:projet sélectionné|projets sélectionnés}} pour l’import.',
+	completedIgnored: '{count} {{count:projet terminé sera ignoré|projets terminés seront ignorés}}.',
+	audioOnly: 'Audio uniquement',
+	audioOnlyDescription: 'Télécharger ou importer l’audio et l’ajouter à la piste audio.',
+	audioVideo: 'Audio et vidéo',
+	audioVideoDescription:
+		'Télécharger ou importer une vidéo avec audio et l’ajouter aux deux pistes.',
+	audioOnlySummary: 'Un fichier média sera ajouté à la piste audio de chaque projet sélectionné.',
+	audioVideoSummary:
+		'Un seul média vidéo sera partagé par les pistes audio et vidéo de chaque projet.',
+	incompatibleAudioTitle:
+		'Les fichiers audio locaux sont incompatibles avec le mode Audio et vidéo :',
+	startImport: 'Lancer l’import',
+	downloading: 'Téléchargement',
+	copyingLocal: 'Copie du fichier local',
+	addingTimeline: 'Ajout à la timeline',
+	savingProject: 'Sauvegarde du projet',
+	mediaMode: 'Mode : {mode}',
+	queueSummary:
+		'{active} {{active:actif|actifs}}\n{completed} {{completed:terminé|terminés}}\n{failed} en échec\n{remaining} {{remaining:restant|restants}}',
+	readyForTranslations: 'Prêts pour les traductions : {ready} / {total}',
+	reviewFlaggedProjects: 'Vérifier les projets signalés',
+	reviewProject: 'Vérifier',
+	reviewPreviousProject: 'Projet signalé précédent',
+	reviewNextProject: 'Projet signalé suivant',
+	reviewDeleteProject: 'Supprimer le projet actuel',
+	reviewDeleteProjectConfirm: 'Supprimer définitivement le projet actuel de ce batch ?',
+	reviewUnableToDeleteProject: 'Impossible de supprimer le projet actuel.',
+	reviewBackToBatch: 'Retour au batch',
+	reviewingProject: 'Vérification du projet {current} sur {total}',
+	reviewCompleted: 'Tous les projets signalés ont été vérifiés.',
+	reviewUnableToLoadProject: 'Impossible de charger le projet suivant.',
+	reviewSessionInvalid: "La session de vérification du batch n'est plus valide.",
+	batchActions: 'Actions du batch',
+	exportBatch: 'Exporter le batch',
+	dissolveBatch: 'Dissoudre le batch',
+	dissolveBatchConfirm:
+		'Dissoudre le lot « {name} » ? Les projets resteront disponibles séparément ({count}).',
+	deleteBatch: 'Supprimer le batch',
+	deleteBatchConfirm:
+		'Supprimer le lot « {name} » et tous les projets qu’il contient ({count}) ? Cette action est irréversible.'
+} as const;

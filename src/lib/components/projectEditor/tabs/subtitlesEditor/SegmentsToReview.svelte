@@ -1,12 +1,19 @@
 <script lang="ts">
-	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
-	import { hasClipReviewIssue, isClipPendingVerification } from '$lib/classes/Clip.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { startReview } from './guidedReview';
+	import {
+		PredefinedSubtitleClip,
+		SubtitleClip,
+		hasClipReviewIssue,
+		isClipPendingVerification
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
+
+	let { onNavigate }: { onNavigate?: () => void } = $props();
 
 	// Compte le nombre de segments à revue
 	let segmentsNeedingReview = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip)
@@ -14,7 +21,7 @@
 	);
 	// Compte le nombre de segments initialement à review
 	let initialLowConfidenceCount = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				hasClipReviewIssue(clip)
@@ -22,7 +29,7 @@
 	);
 	// Compte le nombre de segments revus
 	let reviewedCount = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				hasClipReviewIssue(clip) &&
@@ -30,7 +37,7 @@
 		).length
 	);
 	let lowConfidenceSegmentsNeedingReview = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip) &&
@@ -38,7 +45,7 @@
 		).length
 	);
 	let coverageSegmentsNeedingReview = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip) &&
@@ -46,60 +53,17 @@
 		).length
 	);
 	let longSegmentsNeedingReview = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip) &&
 				clip.needsLongReview
 		).length
 	);
-	let missingWbwTimestampsCount = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
-			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
-				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
-				isClipPendingVerification(clip) &&
-				clip.needsWbwTimestampReview
-		).length
-	);
-
-	/**
-	 * Déplace le curseur de la timeline sur un sous-titre donné.
-	 *
-	 * @param {SubtitleClip} clip Sous-titre cible.
-	 */
-	function moveCursorToSubtitle(clip: SubtitleClip | PredefinedSubtitleClip): void {
-		globalState.getTimelineState.cursorPosition = clip.startTime;
-		globalState.getTimelineState.movePreviewTo = clip.startTime;
-		globalState.getVideoPreviewState.scrollTimelineToCursor();
-	}
-
-	// Navigation vers le prochain segment à review
+	/** Ouvre la vérification guidée dans l’éditeur. @returns {void} */
 	function goToNextSegmentToReview() {
-		const clips = (globalState.getSubtitleTrack?.clips || [])
-			.filter(
-				(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
-					(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
-					isClipPendingVerification(clip)
-			)
-			.sort((a, b) => a.startTime - b.startTime);
-		// Trouve le premier segment à review (trié par startTime)
-		if (clips.length === 0) return;
-
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const nextSegment =
-			clips.find((clip) => clip.startTime > cursorPosition) ??
-			clips.find((clip) => clip.startTime <= cursorPosition && clip.endTime >= cursorPosition) ??
-			clips[0];
-
-		if (nextSegment) {
-			// Déplace le curseur de la timeline au début du segment
-			moveCursorToSubtitle(nextSegment);
-
-			// On ignore la vérification automatique pour ce saut explicite vers le prochain segment
-			setTimeout(() => {
-				nextSegment.hasBeenVerified = false;
-			}, 0);
-		}
+		startReview();
+		onNavigate?.();
 	}
 </script>
 
@@ -132,7 +96,9 @@
 			<div
 				class="min-h-16 rounded-md border border-yellow-500/30 bg-yellow-500/10 px-2 py-2 flex flex-col justify-between"
 			>
-				<p class="min-h-8 text-thirdly leading-tight text-wrap break-words">{$LL.editor.lowConfidence()}</p>
+				<p class="min-h-8 text-thirdly leading-tight text-wrap break-words">
+					{$LL.editor.lowConfidence()}
+				</p>
 				<p class="text-sm font-semibold leading-none text-yellow-300 self-start">
 					{lowConfidenceSegmentsNeedingReview}
 				</p>
@@ -140,7 +106,9 @@
 			<div
 				class="min-h-16 rounded-md border border-orange-500/30 bg-orange-500/10 px-2 py-2 flex flex-col justify-between"
 			>
-				<p class="min-h-8 text-thirdly leading-tight text-wrap break-words">{$LL.editor.coverageIssues()}</p>
+				<p class="min-h-8 text-thirdly leading-tight text-wrap break-words">
+					{$LL.editor.coverageIssues()}
+				</p>
 				<p class="text-sm font-semibold leading-none text-orange-300 self-start">
 					{coverageSegmentsNeedingReview}
 				</p>
@@ -149,10 +117,10 @@
 				class="min-h-16 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-2 flex flex-col justify-between"
 			>
 				<p class="min-h-8 text-thirdly leading-tight text-wrap break-words">
-					{$LL.editor.tooLong()}{missingWbwTimestampsCount > 0 ? ` / ${$LL.editor.missingWbwTimestampsShort()}` : ''}
+					{$LL.editor.tooLong()}
 				</p>
 				<p class="text-sm font-semibold leading-none text-rose-300 self-start">
-					{longSegmentsNeedingReview + missingWbwTimestampsCount}
+					{longSegmentsNeedingReview}
 				</p>
 			</div>
 		</div>

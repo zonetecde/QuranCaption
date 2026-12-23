@@ -1,107 +1,182 @@
 <script lang="ts">
+	import { getContext as readContext } from 'svelte';
+	const view = readContext<() => number>('timeline-zoom');
+	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
+	import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
+	import { fade } from 'svelte/transition';
+	import {
+		isSubtitleLayer,
+		textSelection,
+		usesTimelineSelection
+	} from '$lib/editor/selection/textSelection.svelte';
+	import { selectSubtitle } from '$lib/editor/selection/selection';
+	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
+	import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
+	import {
+		selectTimelineClip,
+		isTimelineClipSelected,
+		selectedClipIds
+	} from '../timelineAssetClipboard.svelte';
+	import { normalizeTimeMs, relativeSeconds, toMs } from '$lib/core/time';
+	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+	import { isTimedSubtitle, SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+
+	import { createTimelineDrag, timelineTools } from '../timelineDrag';
+	const drag = createTimelineDrag();
+	const edges = ['start', 'end'] as const;
+	const tools = timelineTools();
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,
-		ProjectEditorTabs,
-		type Track
-	} from '$lib/classes';
-	import {
 		canonicalizePredefinedSubtitleType,
-		getClipPrimaryReviewIssueCategory,
-		markClipAsVerified
-	} from '$lib/classes/Clip.svelte';
-	import ModalManager from '$lib/components/modals/ModalManager';
-	import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
-	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
-	import ContextMenu, { Divider, Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
-	import { SubtitleTrack } from '$lib/classes/Track.svelte';
-	import { onDestroy, tick } from 'svelte';
-	import { open } from '@tauri-apps/plugin-dialog';
-	import toast from 'svelte-5-french-toast';
+		getClipPrimaryReviewIssueCategory
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { type Track, SubtitleTrack } from '$lib/classes/timeline/tracks';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import SubtitleClipMenu from './SubtitleClipMenu.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import { flushSync, onDestroy, type Snippet } from 'svelte';
+	import { isWbwTimestampClip } from '$lib/services/segmentation/review';
 	import {
-		computeWbwTimestampsForClips,
-		isWbwTimestampClip,
-		scheduleWbwRealign,
+		canRestoreWordTimings,
 		getAutoRealignStatus,
-		AUTO_REALIGN_DRAG_THRESHOLD_MS
-	} from '$lib/services/AutoSegmentation';
+		restoreWordTimings
+	} from '$lib/services/segmentation/auto-realign.svelte';
+	import { localTimingLabels } from '$lib/i18n/localTiming';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { getTimelineWbwWordLabel } from '$lib/services/WbwHelper';
-	import { Quran } from '$lib/classes/Quran';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { editionLabel } from '$lib/i18n/languageOptions';
+	import { getStyleName } from '$lib/i18n/styleMapper';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import type { StyleName } from '$lib/classes/styles/types';
+	import StyleInfo from '../../tabs/styleEditor/StyleInfo.svelte';
+	import { animationLabels, familyNames } from '../../tabs/animations/animationLabels';
+	import {
+		animationKeys,
+		animationList,
+		parseAnimation
+	} from '$lib/classes/styles/definitions/animations';
+	import { animationName, animationVariant } from '$lib/editor/styles/animations';
+	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
+	import {
+		getTranscriptReferenceRenderParts,
+		type TranscriptReferenceRenderPart
+	} from '$lib/render/transcriptReferences';
+	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	let {
 		clip = $bindable(),
 		track = $bindable(),
-		nextIsSameVerse = false,
-		previousIsSameVerse = false
+		placement,
+		showWords = true,
+		edition,
+		nextEdition,
+		translation,
+		openTranslation,
+		clipIndex = -1
 	}: {
-		clip: SubtitleClip | PredefinedSubtitleClip;
+		clip: TimedSubtitle | PredefinedSubtitleClip;
 		track: Track;
-		nextIsSameVerse?: boolean;
-		previousIsSameVerse?: boolean;
+		placement?: TimelinePlacement;
+		showWords?: boolean;
+		edition?: string;
+		nextEdition?: string;
+		translation?: Snippet<[Snippet, (event: MouseEvent) => void, boolean, boolean]>;
+		openTranslation?: (id: number) => void;
+		clipIndex?: number;
 	} = $props();
 
-	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
-
-	// Vrai si ce sous-titre Quran n'a pas encore de timestamps mot à mot.
-	let isMissingWbwTimestamps = $derived(
-		isWbwTimestampClip(clip) && (clip.alignmentMetadata?.words.length ?? 0) === 0
-	);
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
+	let menuRequested = $state(false);
 
 	let positionLeft = $derived(() => {
-		return (clip.startTime / 1000) * track.getPixelPerSecond();
+		return timeToPixels(clip.startTime, timelineZoom);
 	});
 
-	// Détecte s'il existe des overrides de style pour ce clip (utilise VideoStyle)
-	const hasOverrides = $derived(() => {
-		return globalState.getVideoStyle.hasAnyOverrideForClip(clip.id);
+	// Le bloc source regroupe aussi les réglages locaux de chaque traduction.
+	const localStyles = $derived.by(() => {
+		const lines: string[] = [];
+		for (const layer of globalState.getVideoStyle.styles) {
+			const values = layer.overrides[clip.id];
+			const curves = layer.overrideKeyframes[clip.id];
+			if (!values && !curves) continue;
+			const edition = globalState.getProjectTranslation.addedTranslationEditions.find(
+				(e) => e.name === layer.target
+			);
+			const name = edition
+				? editionLabel(edition.language, edition.author)
+				: layer.target === 'arabic'
+					? globalState.currentProject?.kind === 'speech'
+						? $LL.editor.normalText()
+						: $LL.editor.arabic()
+					: getStyleName(layer.target, $LL);
+			const ids = new Set([
+				...Object.keys(values ?? {}),
+				...Object.keys(curves ?? {})
+			] as StyleName[]);
+			let previousPath = '';
+			for (const id of ids) {
+				const category = layer.categories.find((c) => c.getStyle(id));
+				const family = animationKeys.findIndex((key) => key === id);
+				const tab = family >= 0 ? $animationLabels.title() : $LL.editor.style();
+				const section =
+					category?.id === 'text'
+						? category.ui?.groups?.some((g) => g.id === 'spacing' && g.styleIds.includes(id))
+							? $LL.style.groupSpacing()
+							: $LL.style.groupTypography()
+						: category && getStyleName(category.id, $LL);
+				const path = [
+					tab,
+					$touchTimeline.inspector(),
+					name,
+					$touchTimeline.selectedClips({ count: 1 }),
+					family >= 0 ? undefined : section
+				]
+					.filter(Boolean)
+					.join(' › ');
+				if (previousPath !== path) lines.push(path);
+				previousPath = path;
+				const value = values?.[id];
+				if (family >= 0) {
+					const names = animationList(parseAnimation(value)).map((a) =>
+						animationName(family, animationVariant(family, a))
+					);
+					lines.push('• ' + [$familyNames[family], ...names].join(' · '));
+					continue;
+				}
+				const label =
+					typeof value === 'boolean' ? (value ? $LL.common.yes() : $LL.common.no()) : value;
+				const detail = typeof label === 'string' || typeof label === 'number' ? ' · ' + label : '';
+				lines.push('• ' + getStyleName(id, $LL) + detail + (curves?.[id]?.length ? ' ◆' : ''));
+			}
+		}
+		return lines.join('\n');
 	});
 
-	const visualMergeGroup = $derived(() => {
-		if (!(clip instanceof SubtitleClip)) return null;
-		return (track as SubtitleTrack).getVisualMergeGroupForClipId(clip.id);
+	const selectedLayer = $derived(textSelection(globalState.currentProject!).layer);
+	const showLink = $derived(
+		clip.audioClipId != null &&
+			(tools?.hoveredClip?.audioClipId != null
+				? tools.hoveredClip === clip
+				: tools?.hoveredClip?.id === clip.audioClipId ||
+					selectedClipIds().includes(clip.audioClipId))
+	);
+	onDestroy(() => {
+		if (!translation && tools?.hoveredClip === clip) tools.hoveredClip = undefined;
 	});
-
-	const visualMergeLabel = $derived(() => {
-		if (!visualMergeGroup()) return '';
-		if (visualMergeGroup()!.mode === 'arabic') return $LL.editor.mergeGroupArabic();
-		if (visualMergeGroup()!.mode === 'translation') return $LL.editor.mergeGroupTranslation();
-		return $LL.editor.mergeGroupBoth();
-	});
-
-	const isFirstClipInVisualMergeGroup = $derived(() => {
-		const group = visualMergeGroup();
-		if (!group) return false;
-		return group.clips[0]?.id === clip.id;
-	});
-
-	const isLastClipInVisualMergeGroup = $derived(() => {
-		const group = visualMergeGroup();
-		if (!group) return false;
-		return group.clips[group.clips.length - 1]?.id === clip.id;
-	});
-
-	const hasVisualMergeOverrides = $derived(() => {
-		const group = visualMergeGroup();
-		if (!group) return false;
-		return group.clips.some((groupClip) =>
-			globalState.getVideoStyle.hasAnyOverrideForClip(groupClip.id)
-		);
-	});
-
-	/**
-	 * Affiche l'icône d'image sur les clips de sous-titres s'il en existe au moins un qui a une image associée
-	 */
-	const showImageIconOnAllSubtitleClips = $derived(() => {
-		const clips = globalState.getSubtitleTrack?.clips ?? [];
-		return clips.some(
-			(c) =>
-				(c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip) && c.hasAssociatedImage()
-		);
-	});
-
+	const layer = $derived(edition ?? 'arabic');
+	const locked = $derived(
+		track.locked ||
+			!!(edition && globalState.currentProject!.content.timeline.translations[edition]?.locked)
+	);
+	const joinedLeft = $derived(
+		clipIndex >= 0 && (track as SubtitleTrack).linked(clipIndex - 1, layer)
+	);
+	const joinedRight = $derived(clipIndex >= 0 && (track as SubtitleTrack).linked(clipIndex, layer));
 	const isSelected = $derived(() => {
 		return (
 			globalState.getStylesState.isSelected(clip.id) ||
@@ -110,47 +185,37 @@
 	});
 
 	const primaryReviewIssueCategory = $derived(
-		clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip
+		isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip
 			? getClipPrimaryReviewIssueCategory(clip)
 			: null
 	);
 
+	const reviewColor = $derived(
+		primaryReviewIssueCategory === 'long' && globalState.currentProject?.kind === 'recitation'
+			? 'low-confidence'
+			: primaryReviewIssueCategory
+	);
 	const fullReviewClass = $derived(
-		clip.hasBeenVerified === true
+		clip.hasBeenVerified || !reviewColor
 			? ''
-			: primaryReviewIssueCategory === 'coverage'
-				? ' ai-coverage-gap '
-				: primaryReviewIssueCategory === 'low-confidence'
-					? ' ai-low-confidence '
-					: primaryReviewIssueCategory === 'long'
-						? ' ai-too-long '
-						: primaryReviewIssueCategory === 'wbw-timestamps'
-							? ' ai-wbw-timestamps '
-							: ''
+			: {
+					coverage: ' ai-coverage-gap ',
+					'low-confidence': ' ai-low-confidence ',
+					long: ' ai-too-long '
+				}[reviewColor]
 	);
-
 	const verifiedReviewBandClass = $derived(
-		clip.hasBeenVerified === true
-			? primaryReviewIssueCategory === 'coverage'
-				? 'review-band review-band-coverage'
-				: primaryReviewIssueCategory === 'low-confidence'
-					? 'review-band review-band-low-confidence'
-					: primaryReviewIssueCategory === 'long'
-						? 'review-band review-band-long'
-						: primaryReviewIssueCategory === 'wbw-timestamps'
-							? 'review-band review-band-wbw-timestamps'
-							: ''
-			: ''
+		clip.hasBeenVerified && reviewColor ? `review-band review-band-${reviewColor}` : ''
 	);
-
-	const canBookmarkWithQuran = $derived(() => quranAuthService.publicState.status === 'connected');
 
 	let resolvedWbwLabels = $state<string[]>([]);
 	$effect(() => {
+		if (edition) return;
 		const currentClip = clip;
 		const words = currentClip.alignmentMetadata?.words ?? [];
 		resolvedWbwLabels = [];
 		if (
+			!showWords ||
 			!(currentClip instanceof SubtitleClip) ||
 			words.every((word, index) => getTimelineWbwWordLabel(currentClip, word, index))
 		)
@@ -169,264 +234,157 @@
 		};
 	});
 
-	const wordBoundaryMarkers = $derived(() => {
-		if (!isWbwTimestampClip(clip)) return [];
+	const resolvedReferences = $derived(
+		clip instanceof SpeechClip
+			? getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs')
+			: null
+	);
+	$effect(() => {
+		if (!edition && clip instanceof SpeechClip) {
+			void prefetchTranscriptReferences([clip.parts]).catch((reason) => console.error(reason));
+		}
+	});
+
+	const wordBoundaryMarkers = $derived.by(() => {
+		if (!showWords) return [];
+		if (!(clip instanceof SpeechClip) && !isWbwTimestampClip(clip)) return [];
 		if ((clip.alignmentMetadata?.words.length ?? 0) === 0) return [];
 
-		const clipDurationMs = Math.max(1, clip.endTime - clip.startTime);
+		const clipDurationMs = Math.max(
+			1,
+			placement ? placement.endTime - placement.startTime : clip.endTime - clip.startTime
+		);
+		const offsetMs = (placement?.slice?.startTime ?? clip.startTime) - clip.startTime;
 		return (clip.alignmentMetadata?.words ?? [])
 			.map((word, index) => {
-				const startPercent = (word.start * 1000 * 100) / clipDurationMs;
-				const endPercent = (word.end * 1000 * 100) / clipDurationMs;
-				const leftPercent = Math.min(100, Math.max(0, startPercent));
-				const rightPercent = Math.min(100, Math.max(leftPercent, endPercent));
+				const start = toMs(relativeSeconds(word.start)) - offsetMs;
+				const end = toMs(relativeSeconds(word.end)) - offsetMs;
+				const leftPercent = Math.min(100, Math.max(0, (start * 100) / clipDurationMs));
+				const rightPercent = Math.min(100, Math.max(leftPercent, (end * 100) / clipDurationMs));
 				return {
 					key: `${clip.id}-wbw-marker-${index}`,
 					leftPercent,
-					widthPercent: Math.max(0.8, rightPercent - leftPercent),
+					widthPercent: rightPercent - leftPercent,
+					start: (placement?.startTime ?? clip.startTime) + start,
+					end: (placement?.startTime ?? clip.startTime) + end,
 					label: resolvedWbwLabels[index] || getTimelineWbwWordLabel(clip, word, index)
 				};
 			})
 			.filter((marker) => marker.leftPercent < 100 && marker.widthPercent > 0);
 	});
 
-	let dragStartX: number | null = null;
-	let didDrag = false;
-	let suppressNextClick = false;
-	let wordBoundaryResize: ReturnType<SubtitleTrack['createWordBoundaryResize']> = null;
-
 	// Masque les mots pendant le redimensionnement sans Shift, puis affiche le spinner du re-MFA.
-	let isResizing = $state(false);
-	let dragBoundaryStartMs: number | null = null;
+	const isResizing = $derived(tools?.resizingSubtitleId === clip.id);
 	const realignStatus = $derived(
-		clip instanceof SubtitleClip ? getAutoRealignStatus(clip.id) : 'idle'
+		clip instanceof SubtitleClip ? getAutoRealignStatus(clip) : 'idle'
 	);
 
-	function startLeftDragging(e: MouseEvent) {
-		if (e.button === 0) {
-			ProjectHistoryManager.begin('resize subtitle');
-			// vient de cliquer sur le bord gauche du clip
-			dragStartX = e.clientX;
-			didDrag = false;
-			if (clip instanceof SubtitleClip) {
-				isResizing = !e.shiftKey;
-			}
-			if (clip instanceof SubtitleClip || clip.type === 'Silence') {
-				dragBoundaryStartMs = clip.startTime;
-			}
-			globalState.getTimelineState.showCursor = false;
-			document.addEventListener('mousemove', onLeftDragging);
-			document.addEventListener('mouseup', stopLeftDragging);
-		}
-	}
-
-	function onLeftDragging(e: MouseEvent) {
-		if (dragStartX === null) return;
-		if (clip instanceof SubtitleClip) isResizing = !e.shiftKey;
-		const cursorPosition = globalState.currentProject?.projectEditorState.timeline.cursorPosition;
-		if (cursorPosition === undefined) return;
-		if (e.shiftKey && track instanceof SubtitleTrack) {
-			wordBoundaryResize ??= track.createWordBoundaryResize(clip.id, 'start');
-			void wordBoundaryResize?.(cursorPosition);
-		} else {
-			void wordBoundaryResize?.(null);
-			wordBoundaryResize = null;
-			clip.updateStartTime(cursorPosition);
-		}
-		didDrag = true;
-	}
-
-	function stopLeftDragging() {
-		void wordBoundaryResize?.(null);
-		dragStartX = null;
-		document.removeEventListener('mousemove', onLeftDragging);
-		document.removeEventListener('mouseup', stopLeftDragging);
-		globalState.getTimelineState.showCursor = true;
-		if (clip.type !== 'Silence' && !(clip instanceof SubtitleClip)) {
-			clip.markAsManualEdit();
-		}
-		if (clip instanceof SubtitleClip || clip.type === 'Silence') {
-			if (clip instanceof SubtitleClip) isResizing = false;
-			const movedMs =
-				dragBoundaryStartMs === null ? 0 : Math.abs(clip.startTime - dragBoundaryStartMs);
-			dragBoundaryStartMs = null;
-			if (didDrag && !wordBoundaryResize && movedMs > AUTO_REALIGN_DRAG_THRESHOLD_MS) {
-				// Un drag à gauche déplace aussi la fin du clip précédent → réaligner les sous-titres touchés.
-				const previous = (track as SubtitleTrack).getClipBefore(clip.id);
-				const group = clip instanceof SubtitleClip ? [clip] : [];
-				if (previous instanceof SubtitleClip) group.unshift(previous);
-				scheduleWbwRealign(group, { reason: 'drag' });
-			}
-		}
-		if (didDrag) {
-			suppressNextClick = true;
-		}
-		wordBoundaryResize = null;
-		ProjectHistoryManager.commit();
-	}
-
-	function startRightDragging(e: MouseEvent) {
-		// vient de cliquer sur le bord droit du clip
-		ProjectHistoryManager.begin('resize subtitle');
-		dragStartX = e.clientX;
-		didDrag = false;
-		if (clip instanceof SubtitleClip) {
-			isResizing = !e.shiftKey;
-		}
-		if (clip instanceof SubtitleClip || clip.type === 'Silence') {
-			dragBoundaryStartMs = clip.endTime;
-		}
-		document.addEventListener('mousemove', onRightDragging);
-		document.addEventListener('mouseup', stopRightDragging);
-		globalState.getTimelineState.showCursor = false;
-	}
-
-	function onRightDragging(e: MouseEvent) {
-		if (dragStartX === null) return;
-		if (clip instanceof SubtitleClip) isResizing = !e.shiftKey;
-		const cursorPosition = globalState.currentProject?.projectEditorState.timeline.cursorPosition;
-		if (cursorPosition === undefined) return;
-		if (e.shiftKey && track instanceof SubtitleTrack) {
-			wordBoundaryResize ??= track.createWordBoundaryResize(clip.id, 'end');
-			void wordBoundaryResize?.(cursorPosition);
-		} else {
-			void wordBoundaryResize?.(null);
-			wordBoundaryResize = null;
-			clip.updateEndTime(cursorPosition);
-		}
-		didDrag = true;
-	}
-
-	function stopRightDragging() {
-		void wordBoundaryResize?.(null);
-		dragStartX = null;
-		document.removeEventListener('mousemove', onRightDragging);
-		document.removeEventListener('mouseup', stopRightDragging);
-		globalState.getTimelineState.showCursor = true;
-		if (clip.type !== 'Silence' && !(clip instanceof SubtitleClip)) {
-			clip.markAsManualEdit();
-		}
-		if (clip instanceof SubtitleClip || clip.type === 'Silence') {
-			if (clip instanceof SubtitleClip) isResizing = false;
-			const movedMs =
-				dragBoundaryStartMs === null ? 0 : Math.abs(clip.endTime - dragBoundaryStartMs);
-			dragBoundaryStartMs = null;
-			if (didDrag && !wordBoundaryResize && movedMs > AUTO_REALIGN_DRAG_THRESHOLD_MS) {
-				// Un drag à droite recale aussi le début du clip suivant → réaligner les sous-titres touchés.
-				const next = (track as SubtitleTrack).getClipAfter(clip.id);
-				const group = clip instanceof SubtitleClip ? [clip] : [];
-				if (next instanceof SubtitleClip) group.push(next);
-				scheduleWbwRealign(group, { reason: 'drag' });
-			}
-		}
-		if (didDrag) {
-			suppressNextClick = true;
-		}
-		wordBoundaryResize = null;
-		ProjectHistoryManager.commit();
-	}
-
-	function addSilence(): void {
-		// Add a silence clip on the left of the current subtitle clip.
-		(track as SubtitleTrack).addSilence(clip.id);
-	}
-
-	function removeSubtitle(): void {
-		// Supprime le clip de sous-titre
-		// Le setTimeout est nécessaire sinon le contextmenu ne se ferme pas
-		setTimeout(() => {
-			// S'il était dans les clips sélectionnés, on le retire
-			if (globalState.getStylesState.isSelected(clip.id)) {
-				globalState.getStylesState.removeSelection(clip.id);
-			}
-
-			track.removeClip(clip.id, true);
-
-			globalState.currentProject!.detail.updateVideoDetailAttributes();
-		}, 0);
-	}
-
-	function editStyle(): void {
-		clipClicked();
-	}
-
-	async function selectLinkedImage(event?: MouseEvent): Promise<void> {
-		if (event) {
-			event.preventDefault();
-			event.stopPropagation();
-		}
-
-		const result = await open({
-			multiple: false,
-			directory: false,
-			filters: [
-				{
-					name: 'Image Files',
-					extensions: ['png', 'jpg', 'jpeg', 'gif']
+	/**
+	 * Redimensionne une borne et réaligne les mots des deux voisins après le geste.
+	 * @param {PointerEvent} event Appui initial.
+	 * @param {'start'|'end'} edge Borne ciblée.
+	 * @returns {void}
+	 */
+	function resize(event: PointerEvent, edge: 'start' | 'end'): void {
+		if (notifySubtitleLock(globalState.currentProject!)) return;
+		const left = edge === 'start';
+		const origin = left ? clip.startTime : clip.endTime;
+		let transfer: ReturnType<SubtitleTrack['createWordBoundaryResize']> = null;
+		drag(event, {
+			label: 'resize subtitle',
+			move: (point) => {
+				const time = Math.max(
+					1,
+					normalizeTimeMs(origin + pixelsToTime(point.clientX - event.clientX, timelineZoom))
+				);
+				const words = point.shiftKey || tools?.transferWords;
+				if (tools) tools.resizingSubtitleId = isTimedSubtitle(clip) && !words ? clip.id : undefined;
+				if (words && (track instanceof SubtitleTrack || track instanceof SpeechTrack)) {
+					if (!transfer) {
+						const neighbor = left ? track.getClipBefore(clip.id) : track.getClipAfter(clip.id);
+						const boundary = left ? neighbor?.endTime : neighbor?.startTime;
+						if (boundary === undefined) {
+							track.resizeBoundary(clip, edge, time, 'drag');
+							return;
+						}
+						// Un seul mouvement peut traverser tout le vide et atteindre un mot du voisin.
+						if ((left ? clip.startTime - boundary : boundary - clip.endTime) > 1) {
+							const limit = left ? Math.max(time, boundary) : Math.min(time, boundary);
+							track.resizeBoundary(clip, edge, limit, 'drag');
+							if (limit !== boundary) return;
+							// Terminer le redimensionnement avant de capturer la révision du transfert.
+							flushSync();
+						}
+						transfer = track.createWordBoundaryResize(clip.id, edge);
+					}
+					void transfer?.(time);
+				} else {
+					void transfer?.(null);
+					transfer = null;
+					if (track instanceof SubtitleTrack || track instanceof SpeechTrack)
+						track.resizeBoundary(clip, edge, time, 'drag');
 				}
-			]
+			},
+			end: (up) => {
+				if (tools) tools.resizingSubtitleId = undefined;
+				void transfer?.(null);
+				if (!up) return;
+				const moved = Math.abs((left ? clip.startTime : clip.endTime) - origin);
+				const neighbor = left ? track.getClipBefore(clip.id) : track.getClipAfter(clip.id);
+				// Ne recadrer les courbes qu'au relâchement pour permettre les allers-retours.
+				if (moved) {
+					retimeSubtitleStyles(clip);
+					if (neighbor) retimeSubtitleStyles(neighbor);
+				}
+				if (track instanceof SpeechTrack) return;
+				if (!(clip instanceof SubtitleClip)) {
+					clip.markAsManualEdit();
+					return;
+				}
+			}
 		});
-
-		if (!result || Array.isArray(result)) return;
-
-		clip.setAssociatedImagePath(result);
-		globalState.updateVideoPreviewUI();
 	}
 
-	async function selectLinkedImageFromContextMenu(): Promise<void> {
-		currentMenu.set(null);
-		await tick();
-		await selectLinkedImage();
-	}
-
-	function removeLinkedImage(): void {
-		clip.setAssociatedImagePath(null);
-		globalState.updateVideoPreviewUI();
+	/** @param {MouseEvent} e Clic sur le segment source ou traduit. @returns {void} */
+	function showMenu(e: MouseEvent): void {
+		e.preventDefault();
+		e.stopPropagation();
+		if (locked || (!edition && track.isLocked())) {
+			notifySubtitleLock(globalState.currentProject!);
+			return;
+		}
+		selectTimelineClip(track, clip.id, false, true);
+		if (edition) textSelection(globalState.currentProject!).layer = edition;
+		// Évite de monter tous les menus invisibles à chaque défilement.
+		if (!menuRequested) {
+			menuRequested = true;
+			flushSync();
+		}
+		contextMenu?.show(e);
 	}
 
 	function clipClicked(event?: MouseEvent) {
-		// Sélectionne le clip si on est dans la page de style
-		if (globalState.currentProject!.projectEditorState.currentTab !== 'Style') return;
-		if (!(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip)) return;
-
-		ProjectHistoryManager.track('select subtitle style clip', () => {
-			const isMultiSelect = Boolean(event?.ctrlKey || event?.metaKey);
-			if (isMultiSelect) {
-				globalState.getStylesState.toggleSelection(clip);
-			} else {
-				const selectionUnit = globalState.getStylesState.getSelectionUnitForSubtitle(clip);
-				const selectedIds = new Set(
-					globalState.getStylesState.selectedSubtitles.map((subtitle) => subtitle.id)
-				);
-				const allUnitSelected = selectionUnit.every((subtitle) => selectedIds.has(subtitle.id));
-				const noExtraSelected =
-					globalState.getStylesState.selectedSubtitles.length === selectionUnit.length;
-				const alreadyOnlySelected = allUnitSelected && noExtraSelected;
-				if (alreadyOnlySelected) {
-					globalState.getStylesState.clearSelection();
-				} else {
-					globalState.getStylesState.selectOnly(clip);
-				}
-			}
-		});
+		const project = globalState.currentProject;
+		if (
+			project?.projectEditorState.currentTab !== ProjectEditorTabs.Style ||
+			usesTimelineSelection(project)
+		)
+			return;
+		selectSubtitle(project, clip, Boolean(event?.ctrlKey || event?.metaKey || tools?.multiple));
 	}
 
 	// Sur clic gauche, ouvre l'édition si l'on est dans Subtitles Editor sinon gère la sélection Style
 	function handleClipClick(event: MouseEvent) {
-		if (suppressNextClick) {
-			suppressNextClick = false;
-			return;
-		}
-
+		if (event instanceof PointerEvent && event.pointerType === 'touch')
+			selectTimelineClip(track, clip.id, !!tools?.multiple);
 		if (globalState.getTimelineState.wasCursorDragged) {
 			globalState.getTimelineState.wasCursorDragged = false;
 			return;
 		}
 
-		markClipAsVerified(clip);
-
 		const currentTab = globalState.currentProject!.projectEditorState.currentTab;
 		if (currentTab === ProjectEditorTabs.SubtitlesEditor) {
+			if (notifySubtitleLock(globalState.currentProject!)) return;
 			editSubtitle();
 		} else {
 			clipClicked(event);
@@ -439,181 +397,131 @@
 			if (globalState.getSubtitlesEditorState.editSubtitle?.id === clip.id) {
 				// Si on est déjà en train de modifier ce sous-titre, on le quitte
 				globalState.getSubtitlesEditorState.editSubtitle = null;
+				if (selectedClipIds().includes(clip.id)) selectTimelineClip(track, clip.id, true);
 				return;
 			}
 			globalState.getSubtitlesEditorState.editSubtitle = clip;
 		});
 	}
-
-	/**
-	 * Ouvre l'éditeur rapide superposé à la timeline pour le clip courant.
-	 * @param {QuickTimelineEditorMode} mode Mode d'ouverture demandé.
-	 * @returns {Promise<void>}
-	 */
-	async function openQuickTimelineEditorFromContextMenu(
-		mode: QuickTimelineEditorMode
-	): Promise<void> {
-		if (!(clip instanceof SubtitleClip)) return;
-
-		// Ferme le menu avant d'afficher l'overlay pour éviter de garder le context menu ouvert.
-		currentMenu.set(null);
-		await tick();
-
-		// Le mode "translation" force la saisie classique, le mode "wbw" active le word styling.
-		globalState.openQuickTimelineEditor(clip.id, mode);
-	}
-
-	/**
-	 * Ouvre l'éditeur rapide de traduction sur le clip courant.
-	 * @returns {Promise<void>}
-	 */
-	async function editTranslationFromContextMenu(): Promise<void> {
-		globalState.currentProject!.projectEditorState.translationsEditor.isTranslationWbwMappingMode = false;
-		globalState.currentProject!.projectEditorState.translationsEditor.isInlineStyleMode = false;
-		await openQuickTimelineEditorFromContextMenu('translation');
-	}
-
-	/**
-	 * Ouvre l'editeur rapide de styles WBW sur le clip courant.
-	 * @returns {Promise<void>}
-	 */
-	async function editWbwStyleFromContextMenu(): Promise<void> {
-		await openQuickTimelineEditorFromContextMenu('wbw');
-	}
-
-	/**
-	 * Ouvre l'editeur rapide de timestamps WBW sur le clip courant.
-	 * @returns {Promise<void>}
-	 */
-	async function editWbwTimestampFromContextMenu(): Promise<void> {
-		await openQuickTimelineEditorFromContextMenu('wbwTimestamp');
-	}
-
-	/**
-	 * Calcule à la demande les timestamps WBW pour ce seul sous-titre via l'API du Universal Aligner.
-	 * @returns {Promise<void>}
-	 */
-	async function generateWbwTimestampsFromContextMenu(): Promise<void> {
-		if (!isWbwTimestampClip(clip)) return;
-
-		currentMenu.set(null);
-		await tick();
-
-		const loadingToast = toast.loading('Computing WBW timestamps…');
-		try {
-			const { enriched } = await computeWbwTimestampsForClips([clip]);
-			if (enriched > 0) {
-				toast.success('WBW timestamps generated.', { id: loadingToast });
-				globalState.currentProject?.detail.updateVideoDetailAttributes();
-				globalState.updateVideoPreviewUI();
-			} else {
-				toast.error('Could not generate WBW timestamps.', { id: loadingToast });
-			}
-		} catch (error) {
-			console.error('[WBW] Failed to generate timestamps for clip:', error);
-			toast.error('Failed to generate WBW timestamps.', { id: loadingToast });
-		}
-	}
-
-	/**
-	 * Ouvre l'editeur rapide de sous-titre sur le clip courant.
-	 * @returns {Promise<void>}
-	 */
-	async function editSubtitleFromQuickEditorContextMenu(): Promise<void> {
-		await openQuickTimelineEditorFromContextMenu('subtitle');
-	}
-
-	async function bookmarkVerseFromContextMenu(): Promise<void> {
-		if (!canBookmarkWithQuran()) return;
-		if (!(clip instanceof SubtitleClip)) return;
-
-		currentMenu.set(null);
-		await tick();
-		await ModalManager.bookmarkVerseModal(clip.surah, clip.verse);
-	}
-
-	/**
-	 * Retire le merge visuel du groupe du clip courant.
-	 * @returns {Promise<void>}
-	 */
-	async function unmergeVisualGroupFromContextMenu(): Promise<void> {
-		if (!(clip instanceof SubtitleClip) || !clip.visualMergeGroupId) return;
-
-		currentMenu.set(null);
-		await tick();
-		(track as SubtitleTrack).unmergeVisualGroup(clip.visualMergeGroupId);
-	}
-
-	/**
-	 * Coupe le clip courant depuis le menu contextuel.
-	 * Sans Ctrl, on prefere une coupe alignee sur les mots WBW.
-	 * Avec Ctrl, on force la position exacte du curseur.
-	 *
-	 * @param {MouseEvent} event Evenement de clic du menu.
-	 * @returns {Promise<void>}
-	 */
-	async function splitSubtitleFromContextMenu(event: MouseEvent): Promise<void> {
-		if (!(clip instanceof SubtitleClip)) return;
-
-		const didSplit = await (track as SubtitleTrack).splitSubtitle(clip.id, {
-			forceExactCursor: Boolean(event.ctrlKey || event.metaKey)
-		});
-		if (!didSplit) return;
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
-	}
-
-	onDestroy(() => {
-		currentMenu.set(null);
-	});
 </script>
 
-<div
-	data-resizing-without-shift={isResizing}
-	class:timeline-silence={clip.type === 'Silence'}
-	class:predefined-continuity={clip instanceof PredefinedSubtitleClip &&
-		!isSelected() &&
-		!fullReviewClass}
-	data-predefined-type={clip instanceof PredefinedSubtitleClip
-		? canonicalizePredefinedSubtitleType(clip.predefinedSubtitleType)
-		: undefined}
-	class={'absolute inset-0 z-10 border border-[var(--timeline-subtitle-clip-border)] bg-[var(--timeline-subtitle-clip-color)] rounded-md group overflow-visible duration-200 ' +
-		(isSelected()
-			? visualMergeGroup()
-				? ' bg-[var(--subtitle-selection-bg)]! '
-				: ' bg-[var(--subtitle-selection-bg)]! border-[var(--subtitle-selection-border)]! '
-			: '') +
-		(visualMergeGroup() ? ' visual-merged ' : '') +
-		(visualMergeGroup() && isFirstClipInVisualMergeGroup() ? ' visual-merged-first ' : '') +
-		(visualMergeGroup() && isLastClipInVisualMergeGroup() ? ' visual-merged-last ' : '') +
-		fullReviewClass +
-		(globalState.currentProject!.projectEditorState.currentTab === 'Style' ||
-		globalState.currentProject!.projectEditorState.currentTab === 'Video editor'
-			? 'cursor-pointer'
-			: '')}
-	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
-	oncontextmenu={(e) => {
-		e.preventDefault();
-		contextMenu!.show(e);
-	}}
-	onclick={handleClipClick}
->
-	{#if clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'}
+{#snippet transcriptParts(parts: TranscriptReferenceRenderPart[], original = false)}
+	{#each parts as part (part.id)}
+		<span
+			class:timeline-quran-reference={part.isQuran && !isSelected()}
+			class:timeline-quote-reference={part.isCitation && !isSelected()}
+			style={part.extraCss}
+		>
+			{original && part.isQuran
+				? part.text.replace('۝', '').replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)])
+				: part.text}</span
+		>
+	{/each}
+{/snippet}
+
+{#snippet grips()}
+	{#each edges as edge (edge)}
+		<span
+			class="timeline-grip touch-none h-full w-1 absolute top-0 bottom-0 z-10"
+			class:left-0={edge === 'start'}
+			class:cursor-w-resize={edge === 'start'}
+			class:right-0={edge === 'end'}
+			class:cursor-e-resize={edge === 'end'}
+			onpointerdown={(e) => resize(e, edge)}
+		></span>
+	{/each}
+{/snippet}
+
+{#if translation}
+	{@render translation(grips, showMenu, joinedLeft, joinedRight)}
+{:else}
+	<div
+		data-subtitle-id={clip.id}
+		class:joined-bottom={nextEdition && !!clip.translations[nextEdition]}
+		data-timeline-selectable-clip
+		data-edit-clip={clip.id}
+		data-active-item={(isTimelineClipSelected(track, clip.id) &&
+			(!selectedLayer ||
+				selectedLayer === 'arabic' ||
+				!isSubtitleLayer(globalState.currentProject!, selectedLayer))) ||
+			undefined}
+		class:touch-none={isTimelineClipSelected(track, clip.id)}
+		data-timeline-menu
+		class:predefined-continuity={clip instanceof PredefinedSubtitleClip &&
+			!isSelected() &&
+			!fullReviewClass}
+		data-predefined-type={clip instanceof PredefinedSubtitleClip
+			? canonicalizePredefinedSubtitleType(clip.predefinedSubtitleType)
+			: undefined}
+		class={'absolute inset-0 z-10 border border-[var(--timeline-subtitle-clip-border)] bg-[var(--timeline-subtitle-clip-color)] rounded-md group overflow-visible transition-colors duration-200 ' +
+			' caption ' +
+			(isSelected() ? ' active ' : '') +
+			(joinedLeft ? ' joined-left ' : '') +
+			(joinedRight ? ' joined-right ' : '') +
+			fullReviewClass +
+			(globalState.currentProject!.projectEditorState.currentTab === 'Style' ||
+			globalState.currentProject!.projectEditorState.currentTab === 'Video editor'
+				? 'cursor-pointer'
+				: '')}
+		style="width: {clip.getWidth(timelineZoom)}px; left: {positionLeft()}px;"
+		oncontextmenu={showMenu}
+		onclick={handleClipClick}
+		onpointerenter={(event) => {
+			if (tools && event.pointerType !== 'touch' && clip.audioClipId != null)
+				tools.hoveredClip = clip;
+		}}
+		onpointerleave={() => {
+			if (tools?.hoveredClip === clip) tools.hoveredClip = undefined;
+		}}
+	>
+		{#if localStyles || clip.bookmarked}
+			<div class="clip-badges absolute bottom-0.5 right-1 z-20 flex items-center">
+				{#if clip.bookmarked}<span class="material-icons-outlined text-xs! pointer-events-none"
+						>flag</span
+					>{/if}
+				{#if localStyles}<StyleInfo icon="auto_fix_high" description={localStyles} />{/if}
+			</div>
+		{/if}
+		{#if showLink}<span
+				transition:fade={{ duration: 150 }}
+				aria-hidden="true"
+				class="absolute bottom-0.5 left-2 z-10 material-icons-outlined text-xs! pointer-events-none opacity-50"
+				>link</span
+			>{/if}
 		{#if !isResizing}
+			{#if !track.isLocked() && clip instanceof SubtitleClip && canRestoreWordTimings(clip)}
+				<button
+					type="button"
+					transition:fade={{ duration: 180 }}
+					class="restore-timings absolute z-9 flex cursor-pointer items-center gap-0.5 rounded-tl-md px-1.5 py-0.5 text-[10px] leading-tight"
+					title={$localTimingLabels.restoreWordTimings()}
+					onpointerdown={(event) => event.stopPropagation()}
+					onclick={(event) => {
+						event.stopPropagation();
+						if (clip instanceof SubtitleClip) restoreWordTimings(clip);
+					}}
+				>
+					<span class="material-icons-outlined text-xs!" aria-hidden="true">restore</span>
+					<span class="truncate">{$localTimingLabels.restoreWordTimings()}</span>
+				</button>
+			{/if}
 			{#if realignStatus === 'computing'}
 				<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden">
-					<div class="wbw-bar-spinner">
+					<div class="wbw-bar-spinner" role="status" aria-label={$LL.editor.computingWordTimings()}>
 						<div
 							class="h-3 w-3 rounded-full border-2 border-white/70 border-t-transparent animate-spin"
 						></div>
 					</div>
 				</div>
-			{:else if wordBoundaryMarkers().length > 0}
-				<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden wbw-markers-fade">
-					{#each wordBoundaryMarkers() as marker (marker.key)}
+			{:else if wordBoundaryMarkers.length > 0}
+				<div
+					class="absolute inset-x-px top-px h-[18px] z-6 pointer-events-none overflow-hidden wbw-markers-fade"
+				>
+					{#each wordBoundaryMarkers as marker (marker.key)}
 						<div
 							class="wbw-word-marker"
+							class:live={globalState.getTimelineState.cursorPosition >= marker.start &&
+								globalState.getTimelineState.cursorPosition < marker.end}
 							style={`left: ${marker.leftPercent}%; width: ${marker.widthPercent}%;`}
 							title={marker.label}
 						>
@@ -624,223 +532,61 @@
 			{/if}
 		{/if}
 
-		<div class="absolute top-0.5 left-0.5 z-20 flex items-center gap-1">
-			{#if (visualMergeGroup() && isFirstClipInVisualMergeGroup() && hasVisualMergeOverrides()) || (!visualMergeGroup() && hasOverrides())}
-				<span
-					class="material-icons-outlined text-[10px] opacity-80"
-					title={$LL.editor.subtitleIndividualStyles()}
-				>
-					auto_fix_high
-				</span>
-			{/if}
-
-			{#if visualMergeGroup() && isFirstClipInVisualMergeGroup()}
-				<span
-					class="material-icons-outlined text-[13px] opacity-90 text-emerald-100"
-					title={visualMergeLabel()}
-				>
-					link
-				</span>
-			{/if}
-
-			{#if showImageIconOnAllSubtitleClips()}
-				<span
-					class={'material-icons-outlined text-[17px]! cursor-pointer transition-opacity ' +
-						(clip.hasAssociatedImage() ? 'opacity-90' : 'opacity-20 hover:opacity-90')}
-					title={clip.hasAssociatedImage()
-						? $LL.editor.linkedImageOnClip()
-						: $LL.editor.linkedImageOnOtherClip()}
-					onclick={selectLinkedImage}
-				>
-					image
-				</span>
-			{/if}
-		</div>
-
-		<div class="absolute inset-0 z-5 flex px-2 py-2">
+		<div
+			class="absolute inset-0 z-5 flex px-2"
+			style:padding-right={localStyles ? (clip.bookmarked ? '32px' : '20px') : undefined}
+			class:with-words={!isResizing && wordBoundaryMarkers.length > 0}
+		>
 			<div class="w-full h-full flex flex-col justify-center items-center gap-1">
 				<p
-					class="arabic truncate leading-tight text-center min-h-5 max-w-full overflow-hidden mt-1"
+					class:timeline-speech={clip instanceof SpeechClip}
+					class="arabic truncate leading-tight text-center min-h-5 max-w-full overflow-hidden"
 					class:text-[var(--text-primary)]={!isSelected()}
 					class:text-[var(--text-on-selection)]={isSelected()}
-					dir="rtl"
+					dir={clip instanceof SpeechClip ? 'auto' : 'rtl'}
 				>
-					{clip.text}
+					{#if resolvedReferences}{@render transcriptParts(
+							resolvedReferences,
+							true
+						)}{:else}{clip.text}{/if}
 				</p>
-
-				{#if Object.keys(clip.translations).length > 0}
-					<div class="w-full flex flex-col items-center gap-0.5 -mt-1">
-						{#each Object.entries(clip.translations) as [lang, translation] (lang)}
-							<p
-								dir="auto"
-								class="text-[11px] sm:text-[12px] truncate w-full font-medium mx-auto my-auto text-center italic"
-								class:text-[var(--text-secondary)]={!isSelected()}
-								class:text-[var(--text-on-selection)]={isSelected()}
-								title={translation.text}
-							>
-								{translation.text}
-							</p>
-						{/each}
-					</div>
-				{/if}
 			</div>
 		</div>
-	{:else if clip.type === 'Silence'}
-		<div
-			class="absolute inset-0 z-5 opacity-10"
-			style="background: repeating-linear-gradient(45deg, transparent 0px, transparent 8px, var(--timeline-subtitle-clip-border) 8px, var(--timeline-subtitle-clip-border) 16px);"
-		></div>
-	{/if}
 
-	{#if verifiedReviewBandClass}
-		<div class={verifiedReviewBandClass}></div>
-	{/if}
-
-	<div
-		class="h-full w-1 left-0 cursor-w-resize absolute top-0 bottom-0 z-10"
-		onmousedown={startLeftDragging}
-	></div>
-
-	<div
-		class="h-full w-1 right-0 cursor-w-resize absolute top-0 bottom-0 z-10"
-		onmousedown={startRightDragging}
-	></div>
-
-	<!-- Indicateur de verset -->
-	<div class="absolute -bottom-1 left-0 right-0 h-[20px] flex items-center">
-		<!-- Début du verset (si le précédent n'est pas le même verset) -->
-		{#if !previousIsSameVerse && clip.type !== 'Silence'}
-			<div class="verse-indicator-start"></div>
+		{#if verifiedReviewBandClass}
+			<div class={verifiedReviewBandClass}></div>
 		{/if}
-		<!-- Ligne du milieu -->
-		{#if clip.type !== 'Silence'}
-			<div class="flex-1 -mx-0.5 mb-1 h-[4px] bg-black/40"></div>
-		{/if}
-		<!-- Fin du verset (si le suivant n'est pas le même verset) -->
-		{#if !nextIsSameVerse && clip.type !== 'Silence'}
-			<div class="verse-indicator-end"></div>
-		{/if}
+
+		{@render grips()}
 	</div>
-</div>
+{/if}
 
-<ContextMenu bind:this={contextMenu}>
-	{#if globalState.currentProject!.projectEditorState.currentTab === 'Style' && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
-		<Item on:click={editStyle}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">auto_fix_high</span
-				>{$LL.editor.editStyleContext()}
-			</div></Item
-		>
-	{/if}
-	{#if globalState.currentProject!.projectEditorState.currentTab === 'Subtitles editor' && clip.type !== 'Subtitle'}
-		<Item on:click={editSubtitle}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">edit</span
-				>{$LL.editor.editSubtitleContext()}
-			</div></Item
-		>
-	{/if}
-	<Item on:click={addSilence}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">space_bar</span
-			>{$LL.editor.addSilenceLeft()}
-		</div></Item
-	>
-	{#if clip.type === 'Subtitle'}
-		<Item
-			on:click={(event) => {
-				void splitSubtitleFromContextMenu(event as MouseEvent);
-			}}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">call_split</span
-				>{$LL.editor.splitSubtitleContext()}
-			</div></Item
-		>
-	{/if}
-	{#if clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'}
-		<Item on:click={selectLinkedImageFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">image</span>{clip.hasAssociatedImage()
-					? $LL.editor.changeLinkedImage()
-					: $LL.editor.linkImage()}
-			</div></Item
-		>
-	{/if}
-	{#if (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle') && clip.hasAssociatedImage()}
-		<Item on:click={removeLinkedImage}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">image_not_supported</span
-				>{$LL.editor.removeLinkedImage()}
-			</div></Item
-		>
-	{/if}
-	{#if clip.type === 'Subtitle' && visualMergeGroup()}
-		<Item on:click={unmergeVisualGroupFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">link_off</span
-				>{$LL.editor.unmergeGroup()}
-			</div></Item
-		>
-	{/if}
-	<Item on:click={removeSubtitle}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">remove</span
-			>{$LL.editor.removeSubtitleContext()}
-		</div></Item
-	>
-	{#if clip.type === 'Subtitle' && canBookmarkWithQuran()}
-		<Divider />
-		<Item
-			on:click={bookmarkVerseFromContextMenu}
-			disabled={!canBookmarkWithQuran()}
-			title={!canBookmarkWithQuran()
-				? $LL.editor.connectQuranComFirst()
-				: $LL.editor.addVerseToCollection()}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">bookmark_add</span
-				>{$LL.editor.bookmarkContext()}
-			</div></Item
-		>
-	{/if}
-	{#if isMissingWbwTimestamps}
-		<Divider />
-		<Item on:click={generateWbwTimestampsFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">auto_awesome</span>Generate WBW
-				timestamps
-			</div></Item
-		>
-	{/if}
-	{#if clip.type === 'Subtitle'}
-		<Divider />
-		<Item on:click={editSubtitleFromQuickEditorContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">subtitles</span
-				>{$LL.editor.editSubtitleContext()}
-			</div></Item
-		>
-		<Item on:click={editTranslationFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">translate</span
-				>{$LL.editor.editTranslationContext()}
-			</div></Item
-		>
-		<Item on:click={editWbwTimestampFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">timeline</span
-				>{$LL.editor.editWbwTimestampContext()}
-			</div></Item
-		>
-		<Item on:click={editWbwStyleFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">format_color_text</span
-				>{$LL.editor.editWbwStyleContext()}
-			</div></Item
-		>
-	{/if}
-</ContextMenu>
+{#if menuRequested}
+	<ContextMenu bind:this={contextMenu}>
+		<SubtitleClipMenu
+			{clip}
+			{track}
+			{layer}
+			joined={joinedLeft || joinedRight}
+			{openTranslation}
+			editStyle={clipClicked}
+			{editSubtitle}
+		/>
+	</ContextMenu>
+{/if}
 
 <style>
+	.timeline-speech {
+		font-family: 'Noto Sans Arabic', sans-serif;
+	}
+	.timeline-quran-reference {
+		color: #5eead4;
+		font-family: 'Hafs', sans-serif;
+	}
+	.timeline-quote-reference {
+		color: #fcd34d;
+	}
+
 	[data-predefined-type] {
 		--predefined-clip-tint: #70a7d6;
 		background-color: color-mix(in srgb, var(--predefined-clip-tint) 24%, transparent);
@@ -864,90 +610,19 @@
 		border-bottom-color: var(--timeline-subtitle-clip-border);
 	}
 
-	.timeline-silence {
-		overflow-x: clip;
-		background-color: color-mix(in srgb, var(--timeline-subtitle-clip-color) 25%, transparent);
-		border-color: color-mix(in srgb, var(--timeline-subtitle-clip-border) 30%, transparent);
-	}
-
-	/* Formes pour l'indicateur de verset sans clip-path pour eviter les soucis de stacking */
-	.verse-indicator-start {
-		width: 0;
-		height: 0;
-		border-top: 6px solid transparent;
-		border-bottom: 6px solid transparent;
-		border-left: 12px solid rgba(0, 0, 0, 0.4);
-		margin-bottom: 3px;
-	}
-
-	.verse-indicator-end {
-		width: 0;
-		height: 0;
-		border-top: 6px solid transparent;
-		border-bottom: 6px solid transparent;
-		border-right: 12px solid rgba(0, 0, 0, 0.4);
-		margin-bottom: 3px;
-	}
-
 	.ai-low-confidence {
 		background-color: rgba(230, 195, 60, 0.35) !important;
 		border-color: rgba(230, 195, 60, 0.6) !important;
 	}
 
 	.ai-coverage-gap {
-		background-color: rgba(219, 128, 92, 0.35) !important;
+		background-color: rgba(219, 60, 60, 0.35) !important;
 		border-color: rgba(219, 92, 92, 0.7) !important;
-	}
-
-	.ai-wbw-timestamps {
-		background-color: rgba(125, 211, 252, 0.35) !important;
-		border-color: rgba(56, 189, 248, 0.7) !important;
 	}
 
 	.ai-too-long {
 		background-color: rgba(244, 63, 94, 0.32) !important;
 		border-color: rgba(251, 113, 133, 0.82) !important;
-	}
-
-	.visual-merged {
-		border-radius: 0 !important;
-		border-top-width: 2px !important;
-		border-bottom-width: 2px !important;
-		border-left-color: transparent !important;
-		border-right-color: transparent !important;
-		border-top-color: color-mix(
-			in srgb,
-			var(--timeline-subtitle-clip-border) 100%,
-			black
-		) !important;
-		border-bottom-color: color-mix(
-			in srgb,
-			var(--timeline-subtitle-clip-border) 100%,
-			black
-		) !important;
-		box-shadow: inset 0 -8px 0 rgba(16, 185, 129, 0.2);
-	}
-
-	.visual-merged-first {
-		border-left-width: 2px !important;
-		border-left-color: color-mix(
-			in srgb,
-			var(--timeline-subtitle-clip-border) 100%,
-			black
-		) !important;
-		border-top-left-radius: 0.375rem !important;
-		border-bottom-left-radius: 0.375rem !important;
-	}
-
-	.visual-merged-last {
-		border-right-width: 2px !important;
-		border-right-color: color-mix(
-			in srgb,
-			var(--timeline-subtitle-clip-border) 100%,
-			black
-		) !important;
-		border-top-right-radius: 0.375rem !important;
-		border-bottom-right-radius: 0.375rem !important;
 	}
 
 	.review-band {
@@ -966,10 +641,6 @@
 
 	.review-band-coverage {
 		background-color: rgba(219, 92, 92, 0.88);
-	}
-
-	.review-band-wbw-timestamps {
-		background-color: rgba(56, 189, 248, 0.88);
 	}
 
 	.review-band-long {
@@ -999,28 +670,50 @@
 		}
 	}
 
+	.with-words {
+		padding-top: 16px;
+	}
+	.restore-timings {
+		--inset: 0px;
+		right: var(--inset);
+		bottom: var(--inset);
+		max-width: calc(100% - 2 * var(--inset));
+		border-bottom-right-radius: calc(4px - var(--inset));
+	}
+	.clip-badges ~ .restore-timings {
+		right: 32px;
+		max-width: calc(100% - 32px);
+	}
+	.caption:is(.active, [data-active-item]) .restore-timings {
+		/* Laisser visible le contour intérieur de sélection. */
+		--inset: 2px;
+	}
+	.joined-bottom .restore-timings,
+	.joined-right .restore-timings {
+		border-bottom-right-radius: 0;
+	}
 	.wbw-word-marker {
 		position: absolute;
-		top: 0px;
-		height: 16px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		overflow: hidden;
-		border-radius: 3px;
-		background: rgba(255, 255, 255, 0.12);
-		box-shadow:
-			inset 0 0 0 1px rgba(255, 255, 255, 0.18),
-			0 0 0 1px rgba(0, 0, 0, 0.08);
-		color: rgba(255, 255, 255, 0.92);
-		font-size: 9px;
-		line-height: 1;
-		white-space: nowrap;
-		text-overflow: clip;
+		height: 18px;
+		padding-right: 1px;
 	}
-
 	.wbw-word-marker span {
+		display: block;
+		text-align: center;
 		overflow: hidden;
-		text-overflow: clip;
+		white-space: nowrap;
+		line-height: 18px;
+		font-size: 11px;
+		border-radius: 2px;
+	}
+	.restore-timings,
+	.wbw-word-marker span {
+		background: #c9e2ff24;
+		color: #d4e7fc;
+	}
+	.restore-timings:hover,
+	.wbw-word-marker.live span {
+		background: #a2d4ff59;
+		color: white;
 	}
 </style>

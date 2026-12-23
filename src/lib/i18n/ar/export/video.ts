@@ -1,0 +1,55 @@
+export default {
+	customDimensions: 'أبعاد مخصصة',
+	videoQualityOrientation: 'جودة الفيديو واتجاهه',
+	setResolutionOrientation:
+		'قم بتعيين الدقة والاتجاه للفيديو المُصدر. الدقة مقفلة على أبعاد المشروع الحالية.',
+	quranCaptionPromotion: 'تعزيز التسمية التوضيحية للقرآن',
+	addQuranCaptionPromotion: 'إضافة بطاقة ترويج للتعليق على القرآن الكريم',
+	quranCaptionPromotionDescription:
+		'إضافة بطاقة مدتها 3 ثوانٍ تحمل شعار المصحف وموقع الويب قبل الفيديو أو بعده.',
+	quranCaptionPromotionPosition: 'موقف الترويج',
+	quranCaptionPromotionAtStart: 'في البداية',
+	quranCaptionPromotionAtEnd: 'في النهاية',
+	performanceSettings: 'إعدادات الأداء',
+	setFpsDescription:
+		'قم بتعيين الإطارات في الثانية للفيديو المصدر. تؤدي القيم الأعلى إلى تشغيل أكثر سلاسة ولكن بأحجام ملفات أكبر.',
+	videoFileName: 'اسم ملف الفيديو وموقع التصدير',
+	enterFileName:
+		'أدخل اسمًا لملف الفيديو الخاص بك. سيتم استخدام الاسم كاسم ملف للفيديو الذي تم تصديره.',
+	extensionAddedAutomatically: 'سيتم إضافة الامتداد (.mp4/.webm/.mov) تلقائيًا.',
+	exportFileName: 'اسم الملف',
+	enterExportFileName: 'أدخل اسم ملف لهذا التصدير. اتركه فارغًا لاستخدام الاسم الافتراضي.',
+	fileExtensionAddedAutomatically: 'سيتم إضافة امتداد الملف تلقائيًا.',
+	chooseExportLocation: 'اختر المكان الذي سيتم حفظ مقاطع الفيديو المصدرة الخاصة بك.',
+	exportButton: 'تصدير الفيديو',
+	startExportDescription: 'ابدأ عملية تصدير الفيديو بالنطاق الزمني الذي حددته',
+	exportLowConfidenceReviewWarning: 'مقاطع منخفضة الثقة: {count}',
+	exportMissingWordsReviewWarning: 'مقاطع تنقصها كلمات: {count}',
+	exportTranslationReviewWarning: 'ترجمات تحتاج إلى مراجعة: {count}',
+	exportReviewAcknowledgement: 'التصدير على أي حال دون مراجعة',
+	advancedSettings: 'الإعدادات المتقدمة',
+	controlExportPerformance: 'تكوين تصفية التلاوة، والخلفية، والترميز، والأداء.',
+	exportOnlyRecitation: 'تصدير التلاوة فقط',
+	exportOnlyRecitationDescription:
+		'يصدر التلاوة مع الاحتفاظ بالبسملة والاستغاثة والأمين، ويتخطى التكبيرات والتسليم وغيرها من المقاطع غير القرآنية والصمت الطويل.',
+	recitationContent: 'محتوى التلاوة',
+	recitationCutMargin: 'هامش القطع (مللي ثانية)',
+	recitationCutMarginDescription: 'يحافظ على هذا القدر من الصوت قبل وبعد كل قطع تلاوة.',
+	recitationMinimumSilence: 'الحد الأدنى من الصمت للقطع (مللي ثانية)',
+	recitationMinimumSilenceDescription: 'تبقى فترات التوقف الطبيعية الأقصر في التصدير.',
+	noRecitationInExportRange: 'لم يتم العثور على تلاوة للقرآن الكريم في نطاق التصدير المحدد.',
+	noContentAfterSkips: 'تغطي نطاقات التخطي عملية التصدير بأكملها. احتفظ بقسم واحد على الأقل.',
+	background: 'الخلفية',
+	addRandomBackground: 'إضافة خلفية عشوائية للفيديو',
+	addRandomBackgroundDescription:
+		'استبدل جميع مسارات الفيديو في هذا التصدير فقط بصورة ثابتة أو مقطع فيديو متكرر يُختار عشوائيًا من المجلد.',
+	selectRandomBackgroundFolder: 'حدد مجلد تجمع الخلفية',
+	randomBackgroundFolderDescription:
+		'يمكن اختيار الصور ومقاطع الفيديو مباشرة داخل هذا المجلد بشكل عشوائي لكل عملية تصدير.',
+	exportWithoutBackground: 'تصدير بدون خلفية',
+	rendersOnlyOverlay: 'يعرض فقط التراكب بالشفافية (alpha).',
+	transparentExportFormat: 'تنسيق تصدير شفاف',
+	movQtrleRecommended: 'MOV (ProRes 4444 ألفا) - مستحسن',
+	webmVp9: 'ويب إم (VP9 ألفا)',
+	movQtrleCompatibility: 'يعمل MOV (ProRes 4444 alpha) على تحسين التوافق مع أدوات التحرير.'
+} as const;

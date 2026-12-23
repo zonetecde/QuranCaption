@@ -1,0 +1,57 @@
+export default {
+	computeMissingTimings: 'Calculate missing word timings',
+	localTimingFetch: 'Fetch timings',
+	localTimingTitle: 'Local word timings',
+	localTimingDetails:
+		'Calculate word timings on this device. The model works offline once installed.',
+	autoTimeSubtitles: 'Auto-time subtitles',
+	localTimingReading: 'Local word alignment supports the Hafs reading.',
+	localTimingUpdate: 'The installed engine needs an update for word alignment.',
+	localTimingData: 'Remaining model download: {size}',
+	restoreWordTimings: 'Restore old word-by-word timestamps',
+	localTimingReplace: 'Replace the timings you corrected manually?',
+	wordTimingWorkspace: {
+		timeline: 'Word timings',
+		mark: 'Mark word end',
+		save: 'Save timings',
+		undo: 'Undo mark',
+		restart: 'Start over',
+		playWord: 'Play word',
+		wordProgress: 'Word {index} of {total}',
+		marks: '{count} / {total} marks',
+		seek: 'Tap the waveform to seek',
+		adjust: 'Drag boundaries to fine-tune',
+		startHint: '{key} sets the start of the first word',
+		instruction:
+			'Press {key} at the end of each word. For the last word, mark its end or let playback finish.',
+		tapInstruction:
+			'Tap Mark word end after each word. For the last word, mark its end or let playback finish.',
+		review: 'Listen and adjust the word boundaries before saving.',
+		discard: 'Discard unsaved word timings?',
+		manual: 'Manual'
+	},
+	wbwTimestampsMissing:
+		'{count:number} {{count:subtitle is|subtitles are}} missing word-by-word timestamps.',
+	computeTimestamps: 'Compute timestamps',
+	wbwTimestampsComputed:
+		'Word timings computed for {enriched} of {total:number} {{total:subtitle|subtitles}}.',
+	noWbwTimestampsComputed: 'No WBW timestamps could be computed. Please try again.',
+	failedToComputeWbwTimestamps: 'Failed to compute WBW timestamps.',
+	editingSubtitle: 'Editing Subtitle',
+	editingActive: 'Active',
+	editingHelpText: 'Select words to adjust the range or apply a preset below.',
+	wordByWordEdit: 'Word-by-word edit',
+	wbwManualDescription: 'Manually stamp and adjust one Quran word at a time on the timeline.',
+	exit: 'Exit',
+	editWbw: 'Edit WBW',
+	wbwShortcutNote: 'Note: You can hold {shortcut} to enter this mode directly.',
+	wbwTutorialTitle: 'Tutorial: how to add WBW timestamps',
+	wbwTutorialIframeTitle: 'WBW timestamps tutorial',
+	wbwTutorialBoundaries: 'move current word boundaries',
+	wbwPlaybackSpeed: 'WBW Playback Speed',
+	displayOptions: 'Display Options',
+	showWordTranslation: 'Show Word Translation',
+	showWordTransliteration: 'Show Word Transliteration',
+	computingWordTimings: 'Computing word timings…',
+	wordTimingsReady: 'Word timings generated.'
+} as const;

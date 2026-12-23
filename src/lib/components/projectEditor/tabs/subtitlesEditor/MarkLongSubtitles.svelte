@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -7,10 +8,11 @@
 		clearLongSegmentsReview,
 		getLongSubtitleClips,
 		markLongSegmentsForReview
-	} from '$lib/services/AutoSegmentation';
+	} from '$lib/services/segmentation/review';
 
 	let longSegmentsMatchingThreshold = $derived(
 		getLongSubtitleClips(
+			globalState.currentProject!,
 			globalState.getSubtitlesEditorState.longSegmentMinWords,
 			globalState.getSubtitlesEditorState.longSegmentMaxWords
 		).length
@@ -24,7 +26,9 @@
 	 * Marque en rose tous les segments dépassant le seuil courant.
 	 */
 	function handleMarkLongSegments(): void {
+		if (notifySubtitleLock(globalState.currentProject!)) return;
 		const markedCount = markLongSegmentsForReview(
+			globalState.currentProject!,
 			globalState.getSubtitlesEditorState.longSegmentMinWords,
 			globalState.getSubtitlesEditorState.longSegmentMaxWords
 		);
@@ -40,7 +44,8 @@
 	 * Efface tous les marquages roses de segments longs.
 	 */
 	function handleClearLongSegments(): void {
-		clearLongSegmentsReview();
+		if (!notifySubtitleLock(globalState.currentProject!))
+			clearLongSegmentsReview(globalState.currentProject!);
 	}
 </script>
 
@@ -53,7 +58,9 @@
 				<span class="material-icons text-pink-400 text-sm">flag</span>
 				<span class="text-xs text-secondary">{$LL.editor.markBasedOnLength()}</span>
 			</div>
-			<span class="text-xs font-bold text-pink-400">{$LL.editor.markedCount({ count: longSegmentsMarkedCount })}</span>
+			<span class="text-xs font-bold text-pink-400"
+				>{$LL.editor.markedCount({ count: longSegmentsMarkedCount })}</span
+			>
 		</div>
 
 		<div class="grid grid-cols-2 gap-2">

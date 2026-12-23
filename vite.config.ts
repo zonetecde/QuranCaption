@@ -5,7 +5,26 @@ import { defineConfig } from 'vite';
 const vitestBrowserHeadless =
 	Reflect.get(globalThis, 'process')?.env?.VITEST_BROWSER_HEADLESS !== 'false';
 
+const platform = Reflect.get(globalThis, 'process')?.env?.TAURI_ENV_PLATFORM;
+const android = platform === 'android';
+const windows = platform === 'windows';
+
 export default defineConfig({
+	// Android résout les modules Tauri autrement. Ne pas partager les dépendances précompilées.
+	cacheDir: windows ? 'node_modules/.vite-windows' : undefined,
+	resolve: {
+		alias: android
+			? {
+					'@tauri-apps/api/core': decodeURIComponent(
+						new URL('./src/lib/platform/android/core.ts', import.meta.url).pathname
+					).replace(/^\/([A-Za-z]:\/)/, '$1'),
+					'@tauri-apps/api/path': decodeURIComponent(
+						new URL('./src/lib/platform/android/path.ts', import.meta.url).pathname
+					).replace(/^\/([A-Za-z]:\/)/, '$1')
+				}
+			: {}
+	},
+	envPrefix: ['VITE_', 'TAURI_ENV_PLATFORM'],
 	plugins: [tailwindcss(), sveltekit()],
 	server: {
 		watch: {

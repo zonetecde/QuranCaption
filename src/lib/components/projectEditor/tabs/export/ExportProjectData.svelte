@@ -1,164 +1,125 @@
-<script>
-	import Exporter from '$lib/classes/Exporter';
-	import { slide } from 'svelte/transition';
+<script lang="ts">
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import Exporter from '$lib/services/export/Exporter';
+
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
 
-	const LL_ = get(LL);
-	let includeProjectAssets = false;
+	import ExportFileService from '$lib/services/export/ExportFileService';
+	import toast from 'svelte-5-french-toast';
+	const project = $derived(globalState.currentProject!);
+	const labels = $derived($LL.export);
+	const formats = $derived([
+		labels.exportProjectData(),
+		labels.exportProjectPackage(),
+		labels.exportSubtitlesJsonButton()
+	]);
+	const descriptions = $derived([
+		labels.exportProjectDataDescription(),
+		labels.exportProjectPackageDescription(),
+		project.kind === 'speech' ? labels.desk.data() : labels.exportSubtitlesJsonButtonDescription()
+	]);
+	let mode = $state(0);
+	const files = $derived(ProjectService.getProjectPackageFiles(project));
+	let busy = $state(false);
+	let names = $state(['', '', '']);
+	const ext = $derived(mode === 1 ? 'qc' : 'json');
+	const fallback = $derived(
+		'qurancaption_' +
+			(mode === 2 ? 'subtitles_data_' : 'project_') +
+			ExportFileService.getProjectNameForFile(project)
+	);
 </script>
 
-<!-- Export Project Data Configuration -->
-<div
-	class="flex h-full min-h-0 flex-col rounded-lg border border-color bg-secondary p-6 pb-2"
-	transition:slide
->
-	<div class="min-h-0 flex-1 overflow-y-auto -mx-6 px-6">
-		<!-- Section Title -->
-		<div class="mb-6">
-			<h3 class="text-lg font-semibold text-primary mb-2">
-				{includeProjectAssets ? $LL.export.exportProjectPackage() : $LL.export.exportProjectData()}
-			</h3>
-			<p class="text-thirdly text-sm">
-				{includeProjectAssets
-					? $LL.export.exportProjectPackageDescription()
-					: $LL.export.exportProjectDataDescription()}
-			</p>
-		</div>
-
-		<!-- Project Assets Option -->
-		<label
-			class="mb-6 flex cursor-pointer items-start gap-3 rounded-lg border border-color bg-accent p-4"
-		>
-			<input
-				type="checkbox"
-				bind:checked={includeProjectAssets}
-				class="mt-1 h-4 w-4 shrink-0 accent-accent-primary"
-			/>
-			<div>
-				<span class="text-secondary text-sm font-medium">{$LL.export.includeProjectAssets()}</span>
-				<p class="text-thirdly mt-1 text-xs">
-					{$LL.export.includeProjectAssetsDescription()}
-				</p>
+<aside class="left">
+	<h2>{labels.projectDataOption()}</h2>
+	<section>
+		{#each formats as format, i}<button
+				class="choice"
+				aria-pressed={i === mode}
+				onclick={() => (mode = i)}>{format}<small>{descriptions[i]}</small></button
+			>{/each}
+	</section>
+</aside>
+<div class="center copy">
+	<strong>{names[mode] || fallback}.{ext}</strong>
+	{#each mode === 2 ? [descriptions[2]] : [labels.projectSettings(), project.kind === 'speech' ? labels.desk.data() : labels.subtitleData(), labels.customElements()] as row}
+		<section><div class="item"><Icon name="Check" />{row}</div></section>
+	{/each}
+	{#if mode !== 2}
+		<section>
+			<div class="item" class:danger-color={mode === 0}>
+				<Icon name={mode === 1 ? 'Check' : 'X'} />
+				{mode === 1 ? labels.projectAssetsIncluded() : labels.mediaFilesNotIncluded()}
 			</div>
-		</label>
-
-		<!-- Content Information -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.whatsIncluded()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<div class="space-y-3">
-					<div class="flex items-start gap-3">
-						<div class="w-2 h-2 bg-accent-primary rounded-full mt-2 flex-shrink-0"></div>
-						<div>
-							<span class="text-secondary text-sm font-medium">{$LL.export.projectSettings()}</span>
-							<p class="text-thirdly text-xs mt-1">
-								{$LL.export.projectSettingsDescription()}
-							</p>
-						</div>
-					</div>
-					<div class="flex items-start gap-3">
-						<div class="w-2 h-2 bg-accent-primary rounded-full mt-2 flex-shrink-0"></div>
-						<div>
-							<span class="text-secondary text-sm font-medium">{$LL.export.subtitleData()}</span>
-							<p class="text-thirdly text-xs mt-1">
-								{$LL.export.subtitleDataDescription()}
-							</p>
-						</div>
-					</div>
-					<div class="flex items-start gap-3">
-						<div class="w-2 h-2 bg-accent-primary rounded-full mt-2 flex-shrink-0"></div>
-						<div>
-							<span class="text-secondary text-sm font-medium">{$LL.export.customElements()}</span>
-							<p class="text-thirdly text-xs mt-1">
-								{$LL.export.customElementsDescription()}
-							</p>
-						</div>
-					</div>
-					{#if includeProjectAssets}
-						<div class="flex items-start gap-3">
-							<div class="w-2 h-2 bg-accent-primary rounded-full mt-2 flex-shrink-0"></div>
-							<div>
-								<span class="text-secondary text-sm font-medium">{$LL.export.projectAssets()}</span>
-								<p class="text-thirdly mt-1 text-xs">
-									{$LL.export.projectAssetsDescription()}
-								</p>
-							</div>
-						</div>
-					{/if}
-				</div>
-			</div>
-		</div>
-
-		<!-- Assets Status -->
-		<div class="mb-6">
-			{#if includeProjectAssets}
-				<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.projectAssets()}</h4>
-				<div class="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4">
-					<div class="flex items-start gap-3">
-						<div class="flex-shrink-0 text-lg text-emerald-500">✓</div>
-						<div>
-							<span class="text-sm font-medium text-emerald-200"
-								>{$LL.export.projectAssetsIncluded()}</span
+			{#await files}
+				<small>{$LL.common.loading()}</small>
+			{:then { assets, linkedImages, fonts }}
+				<ul class="mt-2 grid gap-2 text-sm text-secondary">
+					{#each [...assets, ...linkedImages, ...fonts] as file}
+						<li class="item" title={file.sourcePath}>
+							<span class:danger-color={mode === 0} class="shrink-0"
+								><Icon name={mode === 1 ? 'Check' : 'X'} size={14} /></span
 							>
-							<p class="mt-1 text-xs text-emerald-100/80">
-								{$LL.export.projectAssetsIncludedDescription()}
-							</p>
-						</div>
-					</div>
-				</div>
-			{:else}
-				<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.limitations()}</h4>
-				<div class="rounded-lg border border-amber-500/20 bg-amber-500/10 p-4">
-					<div class="flex items-start gap-3">
-						<div class="flex-shrink-0 text-lg text-amber-500">⚠️</div>
-						<div>
-							<span class="text-sm font-medium text-amber-200"
-								>{$LL.export.mediaFilesNotIncluded()}</span
-							>
-							<p class="mt-1 text-xs text-amber-100/80">
-								{$LL.export.mediaFilesNotIncludedDescription()}
-							</p>
-						</div>
-					</div>
-				</div>
-			{/if}
-		</div>
-
-		<!-- Export Folder -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.exportFolder()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<ExportFolderPicker />
-			</div>
-		</div>
-	</div>
-
-	<!-- Export Button -->
-	<div class="flex flex-shrink-0 flex-col items-center border-t border-color pt-2">
-		<button
-			class="btn-accent px-6 py-3 font-medium"
-			onclick={() =>
-				includeProjectAssets ? Exporter.exportProjectPackage() : Exporter.exportProjectData()}
-		>
-			{includeProjectAssets
-				? $LL.export.exportProjectPackage()
-				: $LL.export.exportProjectDataButton()}
-		</button>
-		<p class="text-thirdly text-xs mt-2 text-center">
-			{includeProjectAssets
-				? $LL.export.exportProjectPackageButtonDescription()
-				: $LL.export.exportProjectDataButtonDescription()}
-		</p>
-		<button
-			class="btn px-4 py-2 mt-4 text-xs font-medium"
-			onclick={() => Exporter.exportSubtitlesJson()}
-		>
-			{$LL.export.exportSubtitlesJsonButton()}
-		</button>
-		<p class="text-thirdly text-xs mt-2 text-center">
-			{$LL.export.exportSubtitlesJsonButtonDescription()}
-		</p>
-	</div>
+							<bdi>{file.sourcePath.split(/[\\/]/).pop() || file.fileName}</bdi>
+						</li>
+					{/each}
+				</ul>
+			{:catch error}
+				<p class="danger-color" role="alert">{String(error)}</p>
+			{/await}
+		</section>
+	{/if}
 </div>
+<aside class="right">
+	<h2>{labels.desk.settings()}</h2>
+	<section>
+		<label>{labels.exportFileName()}<input bind:value={names[mode]} placeholder={fallback} /></label
+		><ExportFolderPicker />
+	</section>
+	<section><p>{labels.desk.share()}</p></section>
+</aside>
+<footer>
+	<div class="pair">{labels.desk.output()}<strong>.{ext}</strong></div>
+	<button
+		class="primary"
+		disabled={busy}
+		onclick={async () => {
+			busy = true;
+			try {
+				await [
+					Exporter.exportProjectData,
+					Exporter.exportProjectPackage,
+					Exporter.exportSubtitlesJson
+				][mode](project, names[mode]);
+			} catch (error) {
+				toast.error(String(error));
+			} finally {
+				busy = false;
+			}
+		}}>{formats[mode]}</button
+	>
+</footer>
+
+<style>
+	.item {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.choice {
+		border: 1px solid var(--line);
+		padding: 14px;
+		flex-direction: column;
+		align-items: start !important;
+		text-align: start;
+	}
+	.choice[aria-pressed='true'] {
+		border-color: var(--blue);
+	}
+	.copy {
+		overflow-wrap: anywhere;
+	}
+</style>

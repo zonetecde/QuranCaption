@@ -1,3 +1,11 @@
+## V4 development policy
+
+Until V4 is released, support only the current project, preset and storage formats. Never add
+backward compatibility, migrations or fallback readers for earlier experimental V4 versions unless
+the user explicitly requests them. Breaking changes are expected. Update fixtures and tests to the
+current format. Defer the single V3 to V4 migration until the end of development, once the V4
+architecture and format are final.
+
 # Minimal implementation rules
 
 When implementing a feature, always prefer the smallest correct change.
@@ -14,18 +22,49 @@ Rules:
 - Preserve current behavior outside the requested feature.
 - Follow the existing code style and architecture of the repository.
 - Always read and write files as UTF-8.
-- Always localize new or changed user-facing text in all supported languages before finishing.
+- Use spacing to separate adjacent UI labels and values. Never use middle dots or bullets as
+  separators.
+- Keep UI messages in matching modules under `src/lib/i18n/{en,ar,fr,id}/`. Edit the feature file in
+  all four languages together. Domain files assemble the modules. Never inherit another locale or
+  edit generated files. Business languages (Quran editions, speech, resources) are independent.
+- Preserve named parameters and let typesafe-i18n handle plurals. Use natural RTL Arabic. Check
+  dynamic style IDs, shortcuts, provider names and constructed keys before removing messages.
+- Run `npm run i18n:audit` for coverage and unused candidates. Investigate candidates manually.
+  Verify checks module structure, non-empty messages and parameters via the server tests.
 - Use `$lib/i18n/i18n-svelte` (`LL`) and `get(LL)` to resolve displayed strings — never hardcode
   user-facing text.
 - Do not run the i18n type generation command manually. It is executed by the pre-commit hook.
 - After the pre-commit hook runs the i18n generation command, assume generated i18n files are
   correct and do not inspect or double-check them unless there is a concrete error to fix.
-- When implementing a feature that mutates project state (style changes, clip edits, translations,
-  etc.), always wrap it with `ProjectHistoryManager` (`.track()`, `.begin()`/`.commit()`, or
-  `.trackAsync()`) so it supports undo/redo.
+- Use [DEVELOPMENT.md](DEVELOPMENT.md) to find a feature, add an editing command and choose tests.
+  Read [the V4 diagrams](documentations/architecture-v4.md) when changing a boundary.
+- Keep `src/lib/core/` independent of UI, native APIs and dependencies outside core. Store reactive
+  data in `classes/<domain>`, editing operations in `editor/<domain>`, workflows in
+  `services/<domain>` and gestures/dialogs in `components/`. Resolve OS capabilities in `platform/`.
+  Keep `globalState` in the application and view adapters. Pass the owning project to commands.
+- Use direct `$lib/` imports across domains, relative imports for siblings and `import type` for
+  types. Avoid broad re-exports. Preserve registration effects in
+  `classes/serialization/ClassRegistry.ts`, `classes/styles/index.ts` and
+  `classes/timeline/tracks/index.ts`. Check IPC names, dynamic imports, Vite aliases, resource
+  paths, Python entry points and tracked Android sources before cleanup.
+- Use the owning `ProjectSession.history` for document commands. `ProjectHistoryManager` binds
+  shortcuts to the visible session. Prepare async results separately and recheck `projectTask`
+  before one synchronous transaction. See [history](documentations/history.md) and
+  [providers](documentations/providers.md). Use `editor/session/projectFile.ts` for V4 storage.
+- Share operations across `recitation` and `speech`, keyboard and touch. Keep scene projection in
+  `render/` shared by preview and export. Preserve media reservations for queued and active jobs.
+- Keep video layout, shaping, fitting, collision resolution and painting in Rust for preview,
+  thumbnails and export. Use presented geometry for editor gestures. Never mirror project content in
+  hidden DOM or measure HTML text for video output. Keep editor guides out of the scene.
+- Mirror source domains under `tests/server/lib` or `tests/client/lib`. Run `npm run verify` and
+  targeted browser or Rust tests for affected paths. Check both kinds after serialization changes.
+  For performance work, measure the same workloads before and after the change.
+- Make each new desktop action bindable when practical, even without a default key. Follow
+  [the shortcut guide](documentations/shortcuts.md) to register it and show the current binding
+  beside the action in its context menu, dropdown, or tooltip. Keep touch actions independent.
 - Before adding, moving, renaming, or changing a video style or its editor layout, read
-  `documentations/style-json.md` and follow its JSON metadata, localization, dependency, undo/redo,
-  and migration checklist.
+  `documentations/video/style-json.md` and follow its JSON metadata, localization, dependency,
+  undo/redo, and persistence checklist.
 - Stop at the requested scope. Do not add extra improvements.
 - Never create a Git commit unless the user explicitly asks for it.
 - When several solutions are possible, choose the most minimal one that is correct and maintainable.
@@ -64,3 +103,32 @@ Example:
 - English feature: `feat(style): added a style to allow video text to be above the framed overlay`
 - French feature:
   `feat(style): ajout d’un style pour afficher le texte vidéo au-dessus de l’overlay encadré`
+
+## Quran resource publishing
+
+- Publish downloadable Quran packs and QRTT assets to the dedicated
+  [quran-resources GitHub pre-release](https://github.com/zonetecde/QuranCaption/releases/tag/quran-resources).
+  Keep the tag, pre-release status and existing versioned files. The app tries GitHub first and uses
+  [the API mirror](https://api.qurancaption.com/quran-resources/catalog.json) only on failure. Both
+  use the same filenames. Keep SHA-256 validation enabled on both paths.
+- For a new or changed file in `qpc1`, `qpc2`, `qpc4`, `riwayat` or `wbw`, edit `resources/<pack>/`.
+  Follow [the pack publication commands](documentations/distribution/quran-resources.md) using the
+  latest `catalog.json`, a fresh staging directory and a higher version. Run
+  `python scripts/quran/quran-packs.py <stage> <pack> <version>` with the original fonts directory
+  as a final argument for QPC2 only. Upload and verify the versioned ZIPs first, including
+  `qpc2-fonts-<version>.zip` for QPC2. Check for concurrent catalog changes before replacing
+  `catalog.json` last. Only the catalog may be overwritten.
+- For QRTT, follow [the engine publication procedure](documentations/providers.md). Use
+  `scripts/qrtt/stage.mjs`, upload the new hash-named assets and commit the matching
+  `src-tauri/src/segmentation/qrtt.json` with the client changes.
+- For a new pack or filename pattern, update the pack generator, client validation and retrieval in
+  `src-tauri/src/quran_resources.rs` or `src-tauri/src/segmentation/resources.rs`, and the API
+  allowlist in `scripts/sync-quran-resources.py` before publishing. Unmatched files are skipped.
+- The VPS mirror lives in `/root/websites/qurancaption-style-library-api/.runtime/quran-resources/`.
+  Always update the mirror from GitHub using the sync script. After uploading, run
+  `cd /root/websites/qurancaption-style-library-api && .runtime/python/bin/python3 scripts/sync-quran-resources.py`
+  on the VPS or run the API repository's **Deploy API** workflow on `main`. Each API deployment runs
+  this sync. A GitHub release upload alone does not trigger it.
+- Verify the live catalog and SHA-256 of each changed file at
+  `https://api.qurancaption.com/quran-resources/<filename>` against GitHub. A successful API
+  deployment can retain the previous mirror if synchronization failed.

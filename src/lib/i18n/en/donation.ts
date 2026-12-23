@@ -1,7 +1,19 @@
-const donation = {
-	supportFuture: 'Support the future of Quran Caption.',
+export default {
+	announcement: 'Announcement',
+	community: 'Community',
+	write: 'Write a reflection',
+	confirm: 'Publish this reflection publicly on QuranReflect?',
+	discard: 'Discard draft',
+	later: 'Later',
+	goal: 'Monthly support',
+	support: 'Support',
+	warning: 'Warning',
+	maintenance: 'Maintenance',
+	feature: 'What’s new',
+
+	supportFuture: 'Support Quran Caption',
 	donationsSupport:
-		'Donations support development time, bug fixes, and community-requested features.',
+		'Your donations help me spend more time developing Quran Caption, add features, fix bugs and cover the cost of built-in AI.',
 	makeDonation: 'Make a donation',
 	fastestOption: 'Fastest option',
 	donateWithPaypal: 'Donate with PayPal',
@@ -27,6 +39,4 @@ const donation = {
 	donationRaised: '{raised} raised this month',
 	donateToHelp: 'Donate to help reach the monthly goal',
 	monthlyGoal: 'Monthly goal'
-};
-
-export default donation;
+} as const;

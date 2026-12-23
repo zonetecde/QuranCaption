@@ -1,0 +1,21 @@
+export default {
+	globalActions: 'Tindakan global',
+	setBackground: 'Atur latar belakang',
+	setBackgroundForSelectedProjects: 'Atur latar belakang proyek yang dipilih',
+	setBackgroundScope: 'Ganti trek video dari {count} proyek yang dipilih.',
+	chooseBackgroundImage: 'Pilih gambar',
+	chooseBackgroundVideo: 'Pilih video',
+	backgroundImage: 'Gambar latar belakang',
+	backgroundVideo: 'Video latar belakang',
+	backgroundSet: 'Latar belakang diatur untuk semua proyek yang dipilih.',
+	backgroundSetWithFailures: 'Penggantian latar belakang selesai dengan {failed} kegagalan.',
+	applyStyle: 'Terapkan gaya',
+	applyStyleToSelectedProjects: 'Terapkan gaya ke proyek yang dipilih',
+	selectSavedPreset: 'Pilih prasetel tersimpan',
+	noSavedPresets: 'Tidak ada prasetel tersimpan.',
+	styleSelectedProjectsScope: 'Tindakan ini akan memperbarui {count} proyek yang dipilih.',
+	existingStylesReplaced: 'Gaya yang ada akan diganti oleh prasetel yang dipilih.',
+	applyingStyleProgress: 'Menerapkan gaya: {completed} / {total} selesai\n{failed} gagal',
+	styleApplied: 'Gaya diterapkan ke semua proyek yang dipilih.',
+	styleAppliedWithFailures: 'Penerapan gaya selesai dengan {failed} kegagalan.'
+} as const;

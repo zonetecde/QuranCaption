@@ -1,13 +1,15 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
-	import { Asset } from '$lib/classes';
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { Asset } from '$lib/classes/media/Asset.svelte';
 	import { AssetType } from '$lib/classes/enums';
 	import { invoke } from '@tauri-apps/api/core';
 	import { exists } from '@tauri-apps/plugin-fs';
 	import toast from 'svelte-5-french-toast';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	interface Props {
 		close: () => void;
@@ -113,33 +115,18 @@
 </script>
 
 <div
-	class="bg-secondary w-[500px] rounded-xl shadow-2xl overflow-hidden border border-color animate-in fade-in zoom-in duration-200"
+	use:modalSheet={close}
+	class="modal-surface flex flex-col modal-tool w-[500px] max-w-full overflow-hidden animate-in fade-in zoom-in duration-200"
 >
-	<!-- Header -->
-	<div
-		class="bg-gradient-to-r from-accent-primary/20 to-accent-secondary/20 p-6 border-b border-color relative"
-	>
-		<div class="flex items-center gap-4">
-			<div class="bg-accent-primary/20 p-3 rounded-xl">
-				<span class="material-icons text-accent-primary text-3xl">content_cut</span>
-			</div>
-			<div>
-				<h2 class="text-2xl font-bold text-primary tracking-tight">{$LL.tools.assetTrimmer()}</h2>
-				<p class="text-secondary text-sm">
-					{$LL.tools.trimmerDescription()}
-				</p>
-			</div>
-		</div>
-		<button
-			class="absolute top-4 end-4 text-thirdly hover:text-primary transition-colors cursor-pointer"
-			onclick={close}
-		>
-			<span class="material-icons">close</span>
-		</button>
-	</div>
+	<ModalHeader
+		icon="content_cut"
+		title={$LL.tools.assetTrimmer()}
+		subtitle={$LL.tools.trimmerDescription()}
+		{close}
+	/>
 
 	<!-- Body -->
-	<div class="p-8 space-y-8">
+	<div class="overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-8">
 		<!-- Asset Selection -->
 		<div class="space-y-3">
 			<label
@@ -162,7 +149,9 @@
 		</div>
 
 		{#if selectedAsset}
-			<div class="grid grid-cols-2 gap-8 animate-in slide-in-from-top-4 duration-300">
+			<div
+				class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 animate-in slide-in-from-top-4 duration-300"
+			>
 				<!-- Start Time -->
 				<div class="space-y-4">
 					<span class="text-sm font-semibold text-secondary flex items-center gap-2">
@@ -176,8 +165,8 @@
 								bind:value={startMin}
 								min="0"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Min"
-								aria-label="Start minutes"
+								placeholder={$LL.common.min()}
+								aria-label={$LL.tools.startTime() + ' · ' + $LL.common.min()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.min()}</span
@@ -191,8 +180,8 @@
 								min="0"
 								max="59"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Sec"
-								aria-label="Start seconds"
+								placeholder={$LL.common.sec()}
+								aria-label={$LL.tools.startTime() + ' · ' + $LL.common.sec()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.sec()}</span
@@ -206,8 +195,8 @@
 								min="0"
 								max="999"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Ms"
-								aria-label="Start milliseconds"
+								placeholder={$LL.common.ms()}
+								aria-label={$LL.tools.startTime() + ' · ' + $LL.common.ms()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.ms()}</span
@@ -229,8 +218,8 @@
 								bind:value={endMin}
 								min="0"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Min"
-								aria-label="End minutes"
+								placeholder={$LL.common.min()}
+								aria-label={$LL.tools.endTime() + ' · ' + $LL.common.min()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.min()}</span
@@ -244,8 +233,8 @@
 								min="0"
 								max="59"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Sec"
-								aria-label="End seconds"
+								placeholder={$LL.common.sec()}
+								aria-label={$LL.tools.endTime() + ' · ' + $LL.common.sec()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.sec()}</span
@@ -259,8 +248,8 @@
 								min="0"
 								max="999"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Ms"
-								aria-label="End milliseconds"
+								placeholder={$LL.common.ms()}
+								aria-label={$LL.tools.endTime() + ' · ' + $LL.common.ms()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.ms()}</span
@@ -289,7 +278,7 @@
 	</div>
 
 	<!-- Footer -->
-	<div class="bg-accent/30 p-6 flex justify-end items-center gap-4 border-t border-color">
+	<div class="modal-footer flex flex-wrap items-center gap-3 justify-end">
 		<button
 			class="btn px-6 py-2.5 text-sm font-medium hover:bg-accent transition-colors"
 			onclick={close}

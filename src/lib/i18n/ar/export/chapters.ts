@@ -1,0 +1,25 @@
+export default {
+	exportYoutubeChapters: 'تصدير فصول يوتيوب',
+	exportYoutubeChaptersDescription: 'أنشئ طوابع زمنية للفصل لوصف فيديو YouTube الخاص بك.',
+	chapterGeneration: 'جيل الفصل',
+	chapterGenerationDescription: 'اختر كيفية تنظيم فصول الفيديو الخاصة بك:',
+	chapterPerSurah: 'فصل لكل سورة',
+	chapterPerSurahDescription: 'إنشاء فصل واحد لكل سورة في الجدول الزمني للفيديو الخاص بك.',
+	chapterPerVerse: 'فصل لكل آية',
+	chapterPerVerseDescription: 'يقوم بإنشاء فصل واحد لكل آية في الجدول الزمني للفيديو الخاص بك.',
+	chapterPerHizb: 'فصل لكل حزب',
+	chapterPerHizbDescription: 'إنشاء فصل واحد لكل حزب في الجدول الزمني للفيديو الخاص بك.',
+	chapterPerJuz: 'الفصل في الجزء',
+	chapterPerJuzDescription: 'إنشاء فصل واحد لكل جزء في المخطط الزمني للفيديو الخاص بك.',
+	chapterPerRub: 'فصل في الربع',
+	chapterPerRubDescription: 'إنشاء فصل واحد لكل فرك في المخطط الزمني للفيديو الخاص بك.',
+	chapterFormatSuggestion: 'قد ترغب في تغيير تنسيق النص إلى "{format}"',
+	chapterFormatHizb: 'حزب <hizb-number>',
+	chapterFormatJuz: 'جزء <juz-number>',
+	chapterFormatRub: 'فرك <rub-number>',
+	howToUse: 'كيفية الاستخدام',
+	youtubeIntegration: 'التكامل يوتيوب',
+	youtubeIntegrationDescription:
+		'الصق الطوابع الزمنية للفصل الذي تم إنشاؤه في وصف فيديو YouTube الخاص بك لإضافة فصول.',
+	exportYoutubeChaptersButtonDescription: 'أنشئ طوابع زمنية للفصل لوصف فيديو YouTube الخاص بك'
+} as const;

@@ -1,0 +1,342 @@
+//! Façonnage Rustybuzz, extraction des contours et rasterisation des masques de glyphes.
+use super::{fonts, key, Cache, Shaped, Tile, Upload, SIDE};
+use rustybuzz::{
+    ttf_parser::{GlyphId, OutlineBuilder},
+    UnicodeBuffer,
+};
+use std::sync::Arc;
+use tiny_skia::{BlendMode, FillRule, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
+
+/// Conserve les contours en unités de la police jusqu'à la rastérisation.
+#[derive(Default)]
+struct Outline(PathBuilder);
+
+impl OutlineBuilder for Outline {
+    /// Ouvre un contour.
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.0.move_to(x, y)
+    }
+    /// Ajoute un segment droit.
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.0.line_to(x, y)
+    }
+    /// Ajoute une courbe quadratique TrueType.
+    fn quad_to(&mut self, x: f32, y: f32, u: f32, v: f32) {
+        self.0.quad_to(x, y, u, v)
+    }
+    /// Ajoute une courbe cubique.
+    fn curve_to(&mut self, x: f32, y: f32, u: f32, v: f32, a: f32, b: f32) {
+        self.0.cubic_to(x, y, u, v, a, b)
+    }
+    /// Ferme le contour en cours.
+    fn close(&mut self) {
+        self.0.close()
+    }
+}
+
+/// Exerce le façonnage même sur les VM sans périphérique Metal.
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn macos_glyphs() {
+    let mut cache = Cache::default();
+    for (font, text, rtl) in [
+        ("Hafs", "الْحَمْدُ", true),
+        ("Helvetica Neue", "Français", false),
+    ] {
+        fonts::load(font, 400, false).unwrap();
+        let (_, word) = cache.shape(text, font, 400, false, rtl, 0.).unwrap();
+        assert!(word.advance > 0. && !word.paths.is_empty(), "{font}");
+    }
+}
+
+impl Shaped {
+    /// Dessine le micro dans le même masque que le texte, sans dépendre des polices système.
+    pub(super) fn microphone() -> Self {
+        let mut p = PathBuilder::new();
+        p.move_to(6., 5.);
+        p.cubic_to(6., 0., 14., 0., 14., 5.);
+        p.line_to(14., 10.);
+        p.cubic_to(14., 15., 6., 15., 6., 10.);
+        p.close();
+        p.move_to(2., 10.);
+        p.line_to(4., 10.);
+        p.cubic_to(4., 18., 16., 18., 16., 10.);
+        p.line_to(18., 10.);
+        p.cubic_to(18., 14., 15., 17.5, 11., 18.);
+        p.line_to(11., 21.);
+        p.line_to(14., 21.);
+        p.line_to(14., 23.);
+        p.line_to(6., 23.);
+        p.line_to(6., 21.);
+        p.line_to(9., 21.);
+        p.line_to(9., 18.);
+        p.cubic_to(5., 17.5, 2., 14., 2., 10.);
+        p.close();
+        let path = p
+            .finish()
+            .unwrap()
+            .transform(Transform::from_scale(1. / 24., 1. / 24.))
+            .unwrap();
+        Self {
+            advance: 1.,
+            baseline: -0.5,
+            height: 1.,
+            space: 0.,
+            synthetic: false,
+            paths: vec![(path, None)],
+        }
+    }
+}
+
+impl Cache {
+    /// Extrait les contours en unités em une fois par texte et par face, quelle que soit la taille.
+    pub(super) fn shape(
+        &mut self,
+        text: &str,
+        name: &str,
+        weight: u16,
+        italic: bool,
+        rtl: bool,
+        spacing: f32,
+    ) -> Result<(u64, Arc<Shaped>), String> {
+        let id = key((text, name, weight, italic, rtl, spacing.to_bits()));
+        if let Some(word) = self.paths.get(&id) {
+            return Ok((id, word.clone()));
+        }
+        let font = fonts::load(name, weight, italic).or_else(|e| {
+            if name.starts_with("QPC") || name.starts_with("p") && name.contains("-v4") {
+                return Err(e);
+            }
+            log::warn!("font {name}: {e}");
+            fonts::load("Zain", weight, italic)
+        })?;
+        let face = font.face();
+        let em = 1. / face.units_per_em() as f32;
+        let mut input = UnicodeBuffer::new();
+        input.push_str(text);
+        input.guess_segment_properties();
+        // La ligature des trois chiffres de la sourate est dans la table latn.
+        if matches!(name, "Surahs" | "Surahs2" | "Basmalah") {
+            input.set_script(rustybuzz::script::LATIN);
+        }
+        if rtl && text.chars().any(|c| ('\u{e000}'..='\u{f8ff}').contains(&c)) {
+            input.set_direction(rustybuzz::Direction::RightToLeft);
+        }
+        let glyphs = rustybuzz::shape(&face, &[], input);
+        let mut advance = 0.;
+        let mut paths = Vec::new();
+        for (g, p) in glyphs.glyph_infos().iter().zip(glyphs.glyph_positions()) {
+            if g.glyph_id == 0 {
+                let missing = text
+                    .get(g.cluster as usize..)
+                    .and_then(|v| v.chars().next())
+                    .unwrap_or_default();
+                if missing.is_whitespace() {
+                    advance += 0.25;
+                    continue;
+                }
+                if !matches!(missing,'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+                {
+                    // Ne jamais remplacer un code de page coranique par un caractère d'une autre fonte.
+                    // Refaçonne le mot complet pour conserver les liaisons et les signes coraniques.
+                    if rtl
+                        && !name.eq_ignore_ascii_case("Hafs")
+                        && matches!(missing, '\u{0600}'..='\u{06ff}' | '\u{08a0}'..='\u{08ff}')
+                        && !text.chars().any(|c| matches!(c, '\u{e000}'..='\u{f8ff}'))
+                    {
+                        let (_, word) = self.shape(text, "Hafs", weight, italic, rtl, spacing)?;
+                        self.paths.insert(id, word.clone());
+                        return Ok((id, word));
+                    }
+                    if !rtl && name != "sans-serif" && !matches!(missing, '\u{e000}'..='\u{f8ff}') {
+                        // Garder les avances et les ligatures de la face d'origine de part et d'autre du signe absent.
+                        let mut paths = Vec::new();
+                        let mut advance = 0.;
+                        let at = g.cluster as usize;
+                        let mut end = at + missing.len_utf8();
+                        for c in text[end..].chars() {
+                            if face.glyph_index(c).is_some() {
+                                break;
+                            }
+                            end += c.len_utf8();
+                        }
+                        for (part, family) in [
+                            (&text[..at], name),
+                            (&text[at..end], "sans-serif"),
+                            (&text[end..], name),
+                        ] {
+                            if part.is_empty() {
+                                continue;
+                            }
+                            let (_, w) = self.shape(part, family, weight, italic, rtl, spacing)?;
+                            for (path, ink) in &w.paths {
+                                paths.push((
+                                    path.clone()
+                                        .transform(Transform::from_translate(advance, 0.))
+                                        .ok_or("glyph")?,
+                                    *ink,
+                                ));
+                            }
+                            advance += w.advance;
+                        }
+                        let fallback = Arc::new(Shaped {
+                            advance,
+                            height: face.height() as f32 * em,
+                            space: face
+                                .glyph_index(' ')
+                                .and_then(|g| face.glyph_hor_advance(g))
+                                .map_or(0.25, |v| v as f32 * em),
+                            synthetic: font.synthetic_bold,
+                            baseline: (face.ascender() as f32 + face.descender() as f32) * em * 0.5,
+                            paths,
+                        });
+                        self.paths.insert(id, fallback.clone());
+                        return Ok((id, fallback));
+                    }
+                    return Err(format!("{name} U+{:04X}", missing as u32));
+                }
+                continue;
+            }
+            for (glyph, ink) in fonts::layers(&face, GlyphId(g.glyph_id as u16)) {
+                let mut outline = Outline::default();
+                face.outline_glyph(glyph, &mut outline);
+                if let Some(path) = outline.0.finish() {
+                    let tr = Transform::from_row(
+                        em,
+                        0.,
+                        if font.synthetic_italic { em * 0.25 } else { 0. },
+                        -em,
+                        advance + p.x_offset as f32 * em,
+                        -(p.y_offset as f32) * em,
+                    );
+                    paths.push((
+                        path.transform(tr).ok_or("glyph")?,
+                        ink.map(|v| v.map(|b| b as f32 / 255.)),
+                    ));
+                }
+            }
+            if p.x_advance != 0 {
+                advance += p.x_advance as f32 * em + spacing;
+            }
+        }
+        let space = face
+            .glyph_index(' ')
+            .and_then(|g| face.glyph_hor_advance(g))
+            .map_or(0.25, |v| v as f32 * em);
+        // Les polices système Microsoft réservent l'interligne dans leurs métriques Windows.
+        let mut baseline = (face.ascender() as f32 + face.descender() as f32) * em * 0.5;
+        if face.line_gap() > 0 && !rtl && !matches!(name, "Surahs" | "Surahs2" | "Reciters") {
+            if let Some(os2) = face.tables().os2 {
+                baseline =
+                    (os2.windows_ascender() as f32 + os2.windows_descender() as f32) * em * 0.5;
+            }
+        }
+        let entry = Arc::new(Shaped {
+            advance,
+            space,
+            height: face.height() as f32 * em,
+            synthetic: font.synthetic_bold,
+            baseline,
+            paths,
+        });
+        if self.paths.len() >= 1024 {
+            self.paths.clear();
+        }
+        self.paths.insert(id, entry.clone());
+        Ok((id, entry))
+    }
+
+    /// Range le masque de remplissage et de contour dans une texture persistante à deux canaux.
+    pub(super) fn raster(
+        &mut self,
+        gpu: &Upload<'_>,
+        id: u64,
+        word: &Shaped,
+        size: f32,
+        stroke: f32,
+        density: f32,
+    ) -> Result<Vec<Tile>, String> {
+        let k = (id, size.to_bits(), stroke.to_bits(), density.to_bits());
+        if let Some(v) = self.masks.get(&k) {
+            return Ok(v.clone());
+        }
+        let mut tiles = Vec::new();
+        let mut first = 0;
+        while first < word.paths.len() {
+            let ink = word.paths[first].1;
+            let mut end = first + 1;
+            while end < word.paths.len() && word.paths[end].1 == ink {
+                end += 1;
+            }
+            let paths = &word.paths[first..end];
+            let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+            for (path, _) in paths {
+                let b = path.bounds();
+                bounds[0] = bounds[0].min(b.left() * size);
+                bounds[1] = bounds[1].min(b.top() * size);
+                bounds[2] = bounds[2].max(b.right() * size);
+                bounds[3] = bounds[3].max(b.bottom() * size);
+            }
+            let bold = if word.synthetic { size * 0.025 } else { 0. };
+            // Arrondir dans le repère du projet pour garder la même géométrie pendant un zoom.
+            let pad = (stroke + bold).ceil();
+            let left = bounds[0].floor() - pad;
+            let top = bounds[1].floor() - pad;
+            let width = bounds[2].ceil() - left + pad;
+            let height = bounds[3].ceil() - top + pad;
+            // Limiter chaque masque à l'atlas en gardant deux pixels de garde par côté.
+            let scale = density.min(((SIDE as f32 - 4.) / width.max(height)).floor().max(1.));
+            let (stroke, bold) = (stroke * scale, bold * scale);
+            let (left, top) = (left * scale - 2., top * scale - 2.);
+            let width = (width * scale).ceil() as u32 + 4;
+            let height = (height * scale).ceil() as u32 + 4;
+            if width > SIDE || height > SIDE {
+                return Err(format!("mask {width}x{height}"));
+            }
+            let mut mask = Pixmap::new(width, height).ok_or("pixmap")?;
+            let mut paint = Paint {
+                blend_mode: BlendMode::Plus,
+                ..Default::default()
+            };
+            let tr = Transform::from_row(size * scale, 0., 0., size * scale, -left, -top);
+            for (path, _) in paths {
+                let path = path.clone().transform(tr).ok_or("glyph")?;
+                for (w, red, green) in [(stroke * 2. + bold, 0, 255), (bold, 255, 0)] {
+                    if w <= 0. || green == 255 && stroke == 0. {
+                        continue;
+                    }
+                    paint.set_color_rgba8(red, green, 0, 255);
+                    mask.stroke_path(
+                        &path,
+                        &paint,
+                        &Stroke {
+                            width: w,
+                            line_join: LineJoin::Round,
+                            ..Default::default()
+                        },
+                        Transform::identity(),
+                        None,
+                    );
+                }
+                paint.set_color_rgba8(255, 0, 0, 255);
+                mask.fill_path(
+                    &path,
+                    &paint,
+                    FillRule::Winding,
+                    Transform::identity(),
+                    None,
+                );
+            }
+            tiles.push(Tile {
+                guide: None,
+                area: self.store_pixels(gpu, width, height, mask.data())?,
+                mask_scale: scale,
+                origin: [left / scale, top / scale + (word.baseline * size).round()],
+                color: ink,
+            });
+            first = end;
+        }
+        self.masks.insert(k, tiles.clone());
+        Ok(tiles)
+    }
+}

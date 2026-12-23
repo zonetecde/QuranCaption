@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { DimensionValue } from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/types';
+	import type { DimensionValue } from '$lib/classes/styles/types';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 	import { asDimensionValue } from './utils';
@@ -40,13 +40,7 @@
 		{ value: '1440p', label: '1440p (2K)' },
 		{ value: '2160p', label: '2160p (4K)' }
 	];
-	let dimensionCopy = $derived(
-		$LL.export as unknown as {
-			orientation: () => string;
-			quality: () => string;
-			customDimensions: () => string;
-		}
-	);
+	let dimensionCopy = $derived($LL.export);
 
 	$effect(() => {
 		const dimensions = asDimensionValue(value);

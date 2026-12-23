@@ -1,420 +1,336 @@
 <script lang="ts">
-	import Settings from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { markInvalidAdvancedTrimTranslations } from '$lib/services/AdvancedAITrimming';
-	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/WbwTranslationService';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
+	import { labels, statuses } from '../labels';
+	import { clock } from '../../subtitlesEditor/desk';
+	import type { Navigation, Criterion } from '../navigation.svelte';
+	import Passages from '../Passages.svelte';
+	import StyleInfo from '../../styleEditor/StyleInfo.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { display } from '$lib/runes/display.svelte';
+	const compact = $derived(display.compact);
 	import { onDestroy } from 'svelte';
-	import toast from 'svelte-5-french-toast';
-	import EditionViewer from './EditionViewer.svelte';
-	import ModalManager from '$lib/components/modals/ModalManager';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { synchronizeBatchTranslationEditorFilters } from '$lib/services/BatchTranslationService';
 
-	const SEARCH_DEBOUNCE_MS = 250;
-
-	let {
-		setAddTranslationModalVisibility
-	}: {
-		setAddTranslationModalVisibility: (visible: boolean) => void;
-	} = $props();
-
-	// Variable locale pour le search query avant validation
-	let localSearchQuery = $state(globalState.getTranslationsState.searchQuery);
-	let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined;
-	let isMarkingTranslationErrors = $state(false);
-
-	$effect(() => {
-		localSearchQuery = globalState.getTranslationsState.searchQuery;
-	});
-
-	$effect(() => {
-		if (globalState.getTranslationsState.filters.error === undefined) {
-			globalState.getTranslationsState.filters.error = true;
-		}
-		if (globalState.getTranslationsState.filters.fetched === undefined) {
-			globalState.getTranslationsState.filters.fetched = false;
-		}
-	});
-
-	/**
-	 * Modifie puis partage les filtres de traduction avec les projets du même Batch.
-	 * @param {() => void} mutate Modification locale à appliquer.
-	 * @returns {Promise<void>} Résolution après la sauvegarde des projets concernés.
-	 */
-	async function updateTranslationFilters(mutate: () => void): Promise<void> {
-		const project = globalState.currentProject!;
-		await ProjectHistoryManager.trackAsync('update translation filters', async () => {
-			mutate();
-			if (project.detail.batchId !== null) {
-				await synchronizeBatchTranslationEditorFilters(project.detail.batchId, project);
-			}
-		});
-	}
-
-	/**
-	 * Valide et partage la recherche courante.
-	 * @returns {Promise<void>} Résolution après la synchronisation éventuelle du Batch.
-	 */
-	async function validateSearchQuery(): Promise<void> {
-		if (searchDebounceTimer !== undefined) {
-			clearTimeout(searchDebounceTimer);
-			searchDebounceTimer = undefined;
-		}
-		await updateTranslationFilters(() => {
-			globalState.getTranslationsState.searchQuery = localSearchQuery;
-		});
-	}
-
-	/**
-	 * Retourne le libellé localisé d'un statut de traduction.
-	 * @param {string} status Identifiant interne du statut.
-	 * @returns {string} Libellé affichable dans les filtres.
-	 */
-	function getTranslationStatusLabel(status: string): string {
-		const LL_ = get(LL).editor;
-		const labels: Record<string, string> = {
-			'to review': LL_.toReview(),
-			'ai error': LL_.aiError(),
-			error: LL_.errorStatus(),
-			'ai trimmed': LL_.aiTrimmed(),
-			'automatically trimmed': LL_.automaticallyTrimmed(),
-			fetched: LL_.fetched(),
-			reviewed: LL_.reviewed(),
-			'completed by default': LL_.completedByDefault()
-		};
-		return labels[status] ?? status;
-	}
-
-	/**
-	 * Diffère l'application de la recherche pour éviter de recalculer les filtres à chaque frappe.
-	 * @returns {void}
-	 */
-	function scheduleSearchQueryValidation(): void {
-		if (searchDebounceTimer !== undefined) clearTimeout(searchDebounceTimer);
-		searchDebounceTimer = setTimeout(() => void validateSearchQuery(), SEARCH_DEBOUNCE_MS);
-	}
-
-	// Gestionnaire pour la touche Entrée
-	function handleSearchKeypress(event: KeyboardEvent) {
-		if (event.key === 'Enter') {
-			void validateSearchQuery();
-		}
-	}
-
-	/**
-	 * Récupère le nombre de sous-titres ayant un statut spécifique.
-	 */
-	let numberOfSubtitlesWithStatus = $derived((status: string) => {
-		// Permet de trigger la réactivité en forçant la lecture des status
-		const _ = globalState.getSubtitleClips.map((clip) => {
-			for (const key in clip.translations) {
-				const value = clip.translations[key];
-				const _ = value.status;
-			}
-		});
-		// Pareille lorsqu'on ajoute/supprime une édition de traduction
-		for (const edition of globalState.currentProject!.content.projectTranslation
-			.addedTranslationEditions) {
-			const _ = edition.name;
-		}
-
-		return globalState.getSubtitleClips.filter((clip) => {
-			for (const key in clip.translations) {
-				const value = clip.translations[key];
-				if (value.status === status) {
-					return true;
-				}
-			}
-		}).length;
-	});
-
-	/**
-	 * Marque les traductions dont les ranges ne respectent pas les règles de trim.
-	 *
-	 * @returns {Promise<void>} Promesse résolue après la vérification.
-	 */
-	async function markTranslationErrors(): Promise<void> {
-		if (isMarkingTranslationErrors) return;
-
-		isMarkingTranslationErrors = true;
-		try {
-			let checkedSegments = 0;
-			let markedSegments = 0;
-			let erroredVerses = 0;
-
-			for (const edition of globalState.currentProject!.content.projectTranslation
-				.addedTranslationEditions) {
-				const report = markInvalidAdvancedTrimTranslations(edition);
-				checkedSegments += report.checkedSegments;
-				markedSegments += report.markedSegments;
-				erroredVerses += report.erroredVerses;
-			}
-
-			await updateTranslationFilters(() => {
-				globalState.getTranslationsState.checkOnlyFilters(['error']);
-			});
-			await globalState.currentProject?.save(false);
-
-			if (markedSegments > 0) {
-				toast.success(
-					get(LL).editor.markedTranslationErrors({
-						marked: markedSegments,
-						checked: checkedSegments,
-						verses: erroredVerses
-					})
-				);
-			} else {
-				toast.success(get(LL).translations.checkedSegmentsNoErrors({ count: checkedSegments }));
-			}
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			toast.error(get(LL).editor.failedToMarkErrors({ error: message }));
-		} finally {
-			isMarkingTranslationErrors = false;
-		}
-	}
-
-	onDestroy(() => {
-		if (searchDebounceTimer !== undefined) clearTimeout(searchDebounceTimer);
-	});
+	let { nav, go, close }: { nav: Navigation; go: (id: number) => void; close: () => void } =
+		$props();
+	let advanced = $state(false);
+	let timer: ReturnType<typeof setTimeout>;
+	const editor = $derived(nav.editor);
+	const visibleStatuses = $derived(nav.statuses.filter((status) => status !== 'undefined'));
+	const criteria = $derived<Criterion[]>(
+		nav.speech ? ['manual'] : ['manual', 'split', 'partial', 'gap', 'duplicate', 'issues']
+	);
+	const done = $derived(nav.rows.filter(nav.isComplete).length);
+	onDestroy(() => clearTimeout(timer));
 </script>
 
-<div
-	class="bg-secondary h-full border border-color rounded-lg py-6 px-2 space-y-6 border-r-0 relative overflow-y-auto"
->
-	<div class="relative z-10 overflow-x-hidden">
-		<!-- En-tête avec icône -->
-		<div class="flex gap-x-2 items-center justify-center mb-6">
-			<span class="material-icons text-accent text-xl">translate</span>
-			<h2 class="text-xl font-bold text-primary">{$LL.editor.translations()}</h2>
+<div class="list">
+	<header>
+		<div class="flex items-center gap-2 font-semibold">
+			<span class="text-accent-primary"><Icon name="Subtitles" /></span
+			>{$LL.editor.subtitles()}<small>{nav.filtered.length}</small>{#if compact}<button
+					class="ms-auto"
+					aria-label={$LL.common.close()}
+					onclick={close}><Icon name="X" size={15} /></button
+				>{/if}
 		</div>
-
-		<!-- Liste des traductions -->
-		<div class="space-y-4">
-			{#each globalState.currentProject!.content.projectTranslation.addedTranslationEditions as edition (edition.name)}
-				{#if globalState.getTranslationMetadata(edition.language)}
-					<EditionViewer {edition} />
-				{/if}
-			{/each}
+		<div class="mt-2 flex justify-between text-xs text-secondary">
+			{$labels.progress()}<b class="text-accent-primary" dir="ltr">{done} / {nav.rows.length}</b>
 		</div>
-
-		<!-- Bouton d'ajout de nouvelle traduction -->
-		<div class="pt-4 border-t border-color mt-6">
+		<progress value={done} max={nav.rows.length || 1}></progress>
+		<div class="search">
+			<Icon name="Search" size={16} /><input
+				type="search"
+				aria-label={$LL.editor.searchTranslationsLabel()}
+				placeholder={$labels.search()}
+				bind:value={editor.searchQuery}
+				oninput={() => {
+					nav.pinned = null;
+					clearTimeout(timer);
+					timer = setTimeout(nav.sync, 250);
+				}}
+			/>
 			<button
-				class="btn-accent w-full px-6 py-3 text-sm font-semibold rounded-lg flex items-center justify-center gap-2 hover:shadow-lg transition-all duration-200"
-				onclick={() => setAddTranslationModalVisibility(true)}
+				aria-label={$LL.editor.translationFilters()}
+				aria-expanded={advanced}
+				class:chosen={advanced || !nav.all || !!nav.edition}
+				onclick={() => (advanced = !advanced)}><Icon name="SlidersHorizontal" size={15} /></button
 			>
-				<span class="material-icons text-base">add</span>
-				{$LL.editor.addNewTranslation()}
-			</button>
 		</div>
-
-		<!-- Section des filtres modernisée -->
-		<div class="border-t border-color pt-4 space-y-3">
-			<div class="flex items-center gap-2 mb-2">
-				<span class="material-icons text-accent-primary text-lg">filter_list</span>
-				<h3 class="text-base font-semibold text-primary">{$LL.editor.translationFilters()}</h3>
-			</div>
-
-			<!-- Search input -->
-			<div class="px-1 flex">
-				<input
-					id="search-input"
-					type="text"
-					placeholder={$LL.editor.verseSearchPlaceholder()}
-					autocomplete="off"
-					class="w-full px-3 py-1.5 text-sm border border-color rounded-e-none! border-r-0!"
-					bind:value={localSearchQuery}
-					oninput={scheduleSearchQueryValidation}
-					onkeypress={handleSearchKeypress}
-				/>
-				<button
-					class="flex items-center border border-color border-r-0 px-1 hover:bg-accent"
-					onclick={() => void validateSearchQuery()}
-				>
-					<span class="material-icons text-base">search</span>
-				</button>
-				<button
-					onclick={() => {
-						localSearchQuery = '';
-						void validateSearchQuery();
-					}}
-					class="flex items-center border border-color rounded-e-lg px-1 hover:bg-accent"
-				>
-					<span class="material-icons text-base">clear</span>
-				</button>
-			</div>
-
-			<!-- Grille des filtres -->
-			<div class="bg-accent border border-color rounded-lg p-1">
-				<div class="grid xl:grid-cols-2 gap-1.5">
-					{#each ['to review', 'ai error', 'error', 'ai trimmed', 'automatically trimmed', 'fetched', 'reviewed', 'completed by default'] as filter (filter)}
-						<label
-							class="flex items-center gap-2 cursor-pointer rounded-md py-1.5 hover:bg-secondary transition-all duration-200"
-							for="filter-checkbox-{filter}"
-						>
-							<input
-								type="checkbox"
-								id="filter-checkbox-{filter}"
-								checked={globalState.getTranslationsState.filters[filter]}
-								onchange={(event) =>
-									void updateTranslationFilters(() => {
-										globalState.getTranslationsState.filters[filter] = (
-											event.currentTarget as HTMLInputElement
-										).checked;
-									})}
-								class="h-3.5 w-3.5 rounded transition-all duration-200 focus:ring-2 focus:ring-[var(--accent-primary)] focus:ring-offset-2 focus:ring-offset-[var(--bg-accent)]"
-							/>
-							<span
-								class="min-w-0 flex-1 text-xs text-secondary font-medium leading-tight capitalize"
-							>
-								{getTranslationStatusLabel(filter)}
-							</span>
-							<!-- Badge de statut -->
-							<span
-								class="ms-auto shrink-0 px-1 py-0.25 text-[10px] rounded-full {filter ===
-								'to review'
-									? 'bg-yellow-500/20 text-yellow-400'
-									: filter === 'ai error' || filter === 'error'
-										? 'bg-red-500/20 text-red-400'
-										: 'bg-green-500/20 text-green-400'}"
-							>
-								{numberOfSubtitlesWithStatus(filter)}
-							</span>
-						</label>
-					{/each}
-				</div>
-			</div>
-
-			<div
-				class="mx-1 rounded-lg border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 p-2"
+		<div class="flex gap-1 flex-wrap">
+			<button
+				class:chosen={nav.all && !nav.edition && !editor.searchQuery}
+				onclick={() => {
+					nav.edition = '';
+					nav.filter();
+					advanced = false;
+				}}>{$LL.common.all()}</button
 			>
-				<label
-					for="overlap-only-checkbox"
-					class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 transition-all duration-200 hover:bg-[var(--accent-primary)]/10"
+			<button class:chosen={nav.reviewing} onclick={() => nav.filter(nav.pending)}
+				><i></i>{$LL.editor.toReview()} {nav.unfinished.size}</button
+			>
+			{#if !nav.speech}<button
+					class:chosen={nav.checking}
+					title={$labels.issuesHint()}
+					aria-label={$labels.issues()}
+					onclick={() => nav.filter(nav.statuses, 'issues')}
+					><Icon name="Flag" size={14} />{nav.problems.size}</button
+				>{/if}
+		</div>
+		{#if nav.edition || (!nav.all && !nav.reviewing)}<button
+				class="text-xs text-accent-primary max-w-full"
+				onclick={() => (advanced = !advanced)}
+				><span class="truncate"
+					>{[
+						nav.edition ? nav.scope[0].language + ' ' + (nav.scope[0].author || nav.edition) : '',
+						nav.criterion
+							? nav.criterion === 'partial'
+								? $LL.editor.showPartialVerses()
+								: $labels[nav.criterion]()
+							: '',
+						editor.onlyShowOverlappingSubtitles ? $labels.arabicOverlap() : '',
+						...visibleStatuses
+							.filter((s) => editor.filters[s] && !nav.all && !nav.checking && !nav.criterion)
+							.map((s) => $statuses[s])
+					]
+						.filter(Boolean)
+						.join(' ')}</span
+				></button
+			>{/if}
+	</header>
+	{#if advanced}
+		<div class="advanced">
+			<div class="relative mb-2">
+				<select
+					aria-label={$labels.choose()}
+					bind:value={nav.edition}
+					onchange={() => (nav.pinned = null)}
+					><option value="">{$labels.all()}</option>{#each nav.visible as e (e.name)}<option
+							value={e.name}>{e.language} {e.author || e.name}</option
+						>{/each}</select
+				><span class="absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none text-secondary"
+					><Icon name="ChevronDown" size={15} /></span
 				>
-					<input
-						id="overlap-only-checkbox"
+			</div>
+			<div class="relative mb-2">
+				<select aria-label={$LL.editor.translationFilters()} bind:value={nav.preset}
+					><option value="">{$LL.common.all()}</option>{#if nav.preset === 'custom'}<option
+							disabled
+							value="custom">{$LL.editor.translationFilters()}</option
+						>{/if}
+					<option value="review">{$LL.editor.toReview()}</option>
+					{#if !nav.speech}<option value="ai">{$LL.editor.showAiFetched()}</option>{/if}
+					{#each criteria as kind (kind)}{#if kind}<option value={kind}
+								>{kind === 'partial' ? $LL.editor.showPartialVerses() : $labels[kind]()}</option
+							>{/if}{/each}</select
+				><span class="absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none text-secondary"
+					><Icon name="ChevronDown" size={15} /></span
+				>
+			</div>
+			{#if !nav.speech}<div class="flex items-center gap-1.5">
+					<label
+						><input
+							type="checkbox"
+							checked={editor.onlyShowOverlappingSubtitles}
+							onchange={(event) => {
+								editor.onlyShowOverlappingSubtitles = event.currentTarget.checked;
+								nav.sync();
+							}}
+						/>{$labels.arabicOverlap()}</label
+					><StyleInfo description={$labels.arabicOverlapHint()} />
+				</div>{/if}
+			{#each visibleStatuses as s (s)}<label
+					><input
 						type="checkbox"
-						checked={globalState.getTranslationsState.onlyShowOverlappingSubtitles}
-						onchange={(event) =>
-							void updateTranslationFilters(() => {
-								globalState.getTranslationsState.onlyShowOverlappingSubtitles = (
-									event.currentTarget as HTMLInputElement
-								).checked;
-							})}
-						class="h-3.5 w-3.5 rounded border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-primary)] focus:ring-offset-2 focus:ring-offset-[var(--bg-secondary)]"
-					/>
-					<span class="text-xs font-semibold text-primary leading-tight"
-						>{$LL.editor.onlyShowOverlappingSubtitles()}</span
+						checked={editor.filters[s]}
+						onchange={(e) => {
+							editor.filters[s] = e.currentTarget.checked;
+							if (editor.rangeFilter === 'partial') editor.rangeFilter = '';
+							nav.sync();
+						}}
+					/>{$statuses[s]}<span class="ms-auto text-secondary"
+						>{nav.rows.filter(({ clip }) =>
+							nav.scope.some((e) => {
+								const t = clip.translations[e.name];
+								return t && nav.status(clip, e) === s;
+							})
+						).length}</span
+					></label
+				>{/each}
+			<button class="chosen" onclick={() => (advanced = false)}>{$LL.common.close()}</button>
+		</div>
+	{/if}
+	<Passages {nav} list
+		>{#snippet children(row)}
+			{@const issues = nav.problems.get(row.clip.id)}
+			<button
+				class="entry"
+				class:chosen={row.clip.id === nav.current?.clip.id}
+				onclick={() => go(row.clip.id)}
+			>
+				<span class="flex w-full items-center gap-1 text-xs"
+					><b dir="ltr"
+						>{row.reference}{row.group.size > 1 ? ' ' + row.position + '/' + row.group.size : ''}</b
 					>
-				</label>
-			</div>
-			<!-- Boutons d'action rapide -->
-			<div class="grid xl:grid-cols-2 gap-2 px-1 pb-1">
-				<button
-					class="btn w-full px-2 py-2 text-xs font-medium hover:bg-blue-500 hover:border-blue-500 hover:text-white transition-all duration-200 flex items-center justify-center gap-1.5 relative hover:z-10"
-					onclick={() =>
-						void updateTranslationFilters(() => {
-							globalState.getTranslationsState.checkOnlyFilters(
-								Object.keys(globalState.getTranslationsState.filters)
-							);
-						})}
+					{#if nav.unfinished.has(row.clip.id)}<i title={$LL.editor.toReview()}></i>{/if}
+					{#if issues}
+						{@const reasons = new Set([...issues.values()].flatMap((kinds) => [...kinds]))}
+						<span
+							title={[...reasons]
+								.map((kind) =>
+									kind === 'ai error'
+										? $LL.editor.aiError()
+										: $labels[kind as 'gap' | 'duplicate' | 'mismatch']()
+								)
+								.join(' ')}><Icon name="Flag" size={12} /></span
+						>{/if}
+					<span class="ms-auto text-[11px] tabular-nums" dir="ltr"
+						>{clock(row.clip.startTime)} – {clock(row.clip.endTime)}</span
+					></span
 				>
-					<span class="material-icons text-base">select_all</span>
-					{$LL.editor.showAllSubtitles()}
-				</button>
-
-				<button
-					class="btn w-full px-2 py-2 text-xs font-medium hover:bg-accent-primary hover:border-accent-primary hover:text-black transition-all duration-200 flex items-center justify-center gap-1.5 relative hover:z-10"
-					onclick={() =>
-						void updateTranslationFilters(() => {
-							globalState.getTranslationsState.checkOnlyFilters([
-								'to review',
-								'ai error',
-								'error',
-								'reviewed',
-								'automatically trimmed'
-							]);
-						})}
+				<span
+					dir="auto"
+					class:arabic={!nav.speech}
+					class="block text-start w-full truncate text-primary"
+					class:text-xl={!nav.speech}>{row.clip.text}</span
 				>
-					<span class="material-icons text-base">checklist</span>
-					{$LL.editor.showPartialVerses()}
-				</button>
-
-				<button
-					class="btn w-full px-2 py-2 text-xs font-medium hover:bg-emerald-500 hover:border-emerald-500 hover:text-white transition-all duration-200 flex items-center justify-center gap-1.5 relative hover:z-10"
-					onclick={() =>
-						void updateTranslationFilters(() => {
-							globalState.getTranslationsState.checkOnlyFilters([
-								'ai trimmed',
-								'ai error',
-								'error'
-							]);
-						})}
-				>
-					<span class="material-icons text-base">auto_fix_high</span>
-					{$LL.editor.showAiFetched()}
-				</button>
-
-				<button
-					class="btn w-full px-2 py-2 text-xs font-medium hover:bg-orange-500 hover:border-orange-500 hover:text-white transition-all duration-200 flex items-center justify-center gap-1.5 relative hover:z-10"
-					onclick={() =>
-						void updateTranslationFilters(() => {
-							globalState.getTranslationsState.checkOnlyFilters(['to review', 'ai error', 'error']);
-						})}
-				>
-					<span class="material-icons text-base">priority_high</span>
-					{$LL.editor.showNeedsReview()}
-				</button>
-			</div>
-		</div>
-	</div>
-
-	<div class="mb-6 rounded-lg border border-color bg-accent p-3">
-		<label for="wbw-translation-language" class="mb-2 block text-sm font-semibold text-primary">
-			{$LL.editor.wbwHelperLanguage()}
-		</label>
-		<select
-			id="wbw-translation-language"
-			class="w-full rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary"
-			bind:value={globalState.settings!.persistentUiState.wbwTranslationLanguage}
-			onchange={() => void Settings.save()}
-		>
-			{#each WBW_TRANSLATION_LANGUAGES as language (language.code)}
-				<option value={language.code}>{language.label}</option>
-			{/each}
-		</select>
-	</div>
-
-	<div class="mb-6 rounded-lg border border-color bg-accent p-3">
-		<div class="mb-2 flex items-center gap-2">
-			<span class="material-icons text-accent-primary text-lg">rule</span>
-			<h3 class="text-sm font-semibold text-primary">{$LL.editor.translationChecks()}</h3>
-		</div>
-		<p class="mb-3 text-xs leading-relaxed text-secondary">
-			{$LL.editor.checkWordCoverage()}
-		</p>
+			</button>
+		{/snippet}</Passages
+	>
+	<footer>
 		<button
-			class="btn w-full px-3 py-2 text-xs font-medium hover:bg-red-500 hover:border-red-500 hover:text-white transition-all duration-200 flex items-center justify-center gap-1.5"
-			disabled={isMarkingTranslationErrors}
-			onclick={markTranslationErrors}
+			class="chosen w-full"
+			disabled={!nav.unfinished.size}
+			onclick={() => {
+				nav.review();
+				close();
+			}}><Icon name="ListChecks" />{$labels.review()}</button
 		>
-			<span class="material-icons text-base">
-				{isMarkingTranslationErrors ? 'hourglass_empty' : 'report'}
-			</span>
-			{isMarkingTranslationErrors
-				? $LL.editor.checkingTranslations()
-				: $LL.editor.markTranslationErrors()}
-		</button>
-		<button
-			class="btn mt-2 w-full px-3 py-2 text-xs font-medium hover:bg-yellow-500 hover:border-yellow-500 hover:text-black transition-all duration-200 flex items-center justify-center gap-1.5"
-			onclick={() => void ModalManager.aiTranslationReviewModal()}
-		>
-			<span class="material-icons text-base">fact_check</span>
-			{$LL.editor.reviewTranslationsWithAi()}
-		</button>
-	</div>
+	</footer>
 </div>
+
+<style>
+	.list {
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		background: var(--bg-primary);
+		font-size: 13px;
+	}
+	header,
+	footer,
+	.advanced {
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--border-color);
+	}
+	footer {
+		border-top: 1px solid var(--border-color);
+	}
+	small {
+		padding: 1px 6px;
+		background: var(--bg-accent);
+		border-radius: 5px;
+	}
+	button,
+	label,
+	.search {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		min-height: 30px;
+	}
+	button {
+		color: var(--text-secondary);
+		padding: 4px 8px;
+		cursor: pointer;
+		border-radius: 6px;
+		transition: background 0.15s;
+	}
+	button:hover {
+		background: var(--bg-accent);
+	}
+	button:disabled {
+		opacity: 0.5;
+	}
+	.chosen {
+		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 13%, transparent);
+	}
+	progress {
+		appearance: none;
+		display: block;
+		width: 100%;
+		height: 4px;
+		margin: 9px 0 15px;
+	}
+	progress::-webkit-progress-bar {
+		background: var(--border-color);
+		border-radius: 6px;
+	}
+	progress::-webkit-progress-value {
+		background: var(--accent-primary);
+		border-radius: 6px;
+	}
+	.search,
+	select {
+		background: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		border-radius: 8px;
+		padding: 3px 6px;
+		padding-inline-start: 10px;
+		margin-bottom: 8px;
+		color: var(--text-secondary);
+		width: 100%;
+	}
+	select {
+		display: block;
+		margin-bottom: 0;
+		appearance: none;
+		padding-inline-end: 30px;
+	}
+	.search:focus-within {
+		border-color: var(--accent-primary);
+	}
+	input[type='search'] {
+		background: transparent;
+		border: 0;
+		color: var(--text-primary);
+		height: 30px;
+		font-size: 13px;
+		min-width: 0;
+		flex: 1;
+		outline: none;
+	}
+	.advanced {
+		overflow-x: hidden;
+		overflow-y: auto;
+		overflow-wrap: anywhere;
+		max-height: 48%;
+		background: var(--bg-secondary);
+	}
+	.entry {
+		width: 100%;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 4px;
+		padding: 10px 14px;
+		border-radius: 0;
+		border-bottom: 1px solid var(--border-color);
+		min-height: 76px;
+	}
+	.entry.chosen {
+		border-inline-start: 3px solid currentColor;
+		padding-inline-start: 11px;
+	}
+	i {
+		border-radius: 50%;
+		background: var(--translation-warning);
+		width: 6px;
+		height: 6px;
+	}
+	@media (max-width: 1023px), (pointer: coarse) {
+		button,
+		label {
+			min-height: 39px;
+		}
+	}
+</style>

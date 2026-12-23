@@ -1,0 +1,83 @@
+export default {
+	aiTranslationAssistant: 'AI Translation Assistant',
+	batchPreview: 'Batch Preview',
+	currentRun: 'Current run',
+	recentActivity: 'Recent activity',
+	targetEdition: 'Target edition',
+	aiBoldRange: 'AI Bold Range',
+	aiWbwTranslationRange: 'AI WBW Translation Range',
+	customNote: 'Custom note',
+	customNotePlaceholder: 'Example: Bold invocations and divine attributes...',
+	aiBoldAssistant: 'AI Bold Assistant',
+	aiWbwTranslationAssistant: 'AI WBW Translation Assistant',
+	aiWbwTranslationSubtitle:
+		'Choose an edition, a time range, and let your text AI provider map translation ranges to each Arabic word.',
+	aiWbwTranslationConfigDescription:
+		'AI WBW Translation replaces existing WBW translation mappings for the processed segments only.',
+	aiWbwTranslationCustomNotePlaceholder:
+		'Example: Prefer literal ranges when the translation order differs from Arabic...',
+	aiWbwTranslationCustomNoteHint:
+		'This note is saved globally in Settings and appended to the fixed AI instruction. The AI still returns indexes only.',
+	aiWbwTranslationRunDescription:
+		'The AI receives Arabic words, WBW helpers, and indexed translation units, then returns JSON ranges only.',
+	aiWbwTranslationCompletedWithIssues:
+		'AI WBW Translation completed with issues. See the activity log.',
+	aiWbwTranslationApplied: 'AI WBW Translation mappings applied successfully.',
+	noVisibleTranslation: 'No visible translation edition is available.',
+	noEligibleTranslatedSegments:
+		'No eligible translated segments were found for the selected range.',
+	aiBoldCompletedWithIssues: 'AI Bold completed with issues. See the activity log.',
+	aiBoldApplied: 'AI Bold applied successfully.',
+	aiTrimmingFinished: 'AI trimming finished',
+	aiTrimmingFinishedWithErrors: 'AI trimming finished with errors',
+	checkActivityLog: 'Check the activity log for details.',
+	aiAssistedWordEmphasis: 'AI Assisted Word Emphasis',
+	openAiBoldAssistant: 'Open AI Bold Assistant',
+	openAiWbwTranslationAssistant: 'Open AI WBW Translation Assistant',
+	noActivityYet: 'No activity yet.',
+	estimatedCost: 'Estimated cost:',
+	estimatedCostShort: 'Estimated Cost',
+	progress: 'Progress',
+	eligibleVerses: 'Eligible verses',
+	eligibleSegments: 'eligible segments',
+	selectedItems: '{count:number} {{count:item|items}} selected',
+	wordStyles: 'Word Styles',
+	configuration: 'Configuration',
+	segments: 'Segments',
+	words: 'Words',
+	batches: 'Batches',
+	estimatedTokenSummary: '{input} input tokens estimated, {output} output tokens estimated.',
+	targetingEdition: 'Targeting {author} ({language}).',
+	aiProvider: 'AI Provider',
+	aiProviderConfigHint:
+		'Configure your API key, text endpoint, model, and reasoning effort in Settings > AI Key before running this assistant.',
+	currentModel: 'Current model',
+	endpoint: 'Endpoint',
+	notSet: 'Not set',
+	run: 'Run',
+	runningAiWbwTranslation: 'Running AI WBW Translation...',
+	loadingSegments: 'Loading segments...',
+	runAiWbwTranslation: 'Run AI WBW Translation',
+	aiWbwTranslationInProgress: 'AI WBW Translation in progress',
+	latestAiWbwTranslationRun: 'Latest AI WBW Translation run',
+	preparingBatches: 'Preparing batches...',
+	noSummaryYet: 'No summary yet.',
+	successfulSegments: 'Successful segments',
+	failedSegments: 'Failed segments',
+	successfulBatches: 'Successful batches',
+	usage: 'Usage',
+	usageUnavailable: 'Usage unavailable',
+	tokenUsageSummary: '{input} input / {output} output / {total} total tokens',
+	latestStreamedJson: 'Latest streamed JSON',
+	aiWbwTranslationStarting:
+		'Starting AI WBW Translation for {segments:number} {{segments:segment|segments}} across {batches:number} {{batches:batch|batches}}.',
+	batchProgress: 'Batch {current} / {total}',
+	aiWbwTranslationBatchQueued:
+		'{label}: {segments:number} {{segments:segment|segments}}, {words:number} {{words:word|words}}.',
+	validatingBatch: 'Validating {label}...',
+	aiWbwTranslationAppliedSegments:
+		'Applied AI WBW translation mappings to {applied}/{total:number} {{total:segment|segments}}.',
+	aiWbwTranslationRunSummary:
+		'{successful}/{total:number} {{total:segment|segments}} updated. {failed:number} {{failed:segment|segments}} had issues.',
+	streamedBatchLabel: 'Batch {current} of {total}'
+} as const;

@@ -1,8 +1,12 @@
 <script lang="ts">
-	import Exporter from '$lib/classes/Exporter';
+	import Icon from '../shared/Icon.svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { withSelectedFile } from '$lib/platform/files';
+	import { preferences } from '$lib/i18n/preferences';
+	import Exporter from '$lib/services/export/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { ProjectService, parseProjectsBackup } from '$lib/services/ProjectService';
-	import { BatchService } from '$lib/services/BatchService';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { BatchService } from '$lib/services/batch/BatchService';
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
@@ -19,8 +23,9 @@
 
 		isExporting = true;
 		try {
-			await Exporter.backupAllProjects();
-			toast.success(get(LL).settings.backupExported());
+			const result = await Exporter.backupAllProjects();
+			if (result === 'saved') toast.success(get(LL).settings.backupExported());
+			if (result === 'empty') toast(get(preferences).empty());
 		} catch (error) {
 			console.error('Failed to export projects backup:', error);
 			await ModalManager.errorModal(
@@ -48,23 +53,23 @@
 		importSummary = '';
 
 		try {
-			const rawContent = await readTextFile(file);
-			const backup = parseProjectsBackup(JSON.parse(rawContent.toString()));
-			const projectResult = await ProjectService.importProjectsBackup(backup.projects);
-			const batchResult = await BatchService.importBatchesBackup(backup.batches);
-
-			importSummary = get(LL).settings.backupImportFinished();
+			const rawContent = await withSelectedFile(file, readTextFile);
+			const { projectResult, batchResult } = await BatchService.restoreBackup(
+				JSON.parse(rawContent.toString())
+			);
 
 			if (projectResult.imported > 0 || batchResult.imported > 0) {
-				toast.success(get(LL).settings.backupImportFinished());
+				importSummary = get(LL).settings.backupImportFinished();
 			} else if (
 				projectResult.skipped + batchResult.skipped > 0 &&
 				projectResult.invalid + batchResult.invalid === 0
 			) {
-				toast.success(get(LL).settings.backupLoadedAllPresent());
+				importSummary = get(LL).settings.backupLoadedAllPresent();
 			} else {
-				toast.success(get(LL).settings.backupImportFinished());
+				toast.error(get(LL).settings.backupFileInvalid());
+				return;
 			}
+			toast.success(importSummary);
 		} catch (error) {
 			console.error('Failed to import projects backup:', error);
 			await ModalManager.errorModal(
@@ -92,84 +97,44 @@
 	}
 </script>
 
-<div class="space-y-6">
-	<div class="space-y-2">
-		<h3 class="text-lg font-medium text-primary">{$LL.settings.projectBackup()}</h3>
-		<p class="text-sm text-thirdly">
-			{$LL.settings.backupDescription()}
-		</p>
-		<div class="pt-1">
-			<button class="btn px-4 py-2 text-sm" onclick={() => void openProjectsDirectory()}>
-				{$LL.settings.openProjectsFolder()}
-			</button>
-		</div>
+<h3 class="pref-heading">{$preferences.projectsAndBatches()}</h3>
+<p class="pref-desc">{$LL.settings.backupDescription()}</p>
+<div class="pref-row">
+	<Icon name="Download" size={19} />
+	<div>
+		<h4 class="font-medium">{$LL.settings.exportAllProjects()}</h4>
+		<p class="pref-sub">{$LL.settings.exportAllProjectsDescription()}</p>
 	</div>
-
-	<div class="grid gap-4 xl:grid-rows-2">
-		<section class="rounded-xl border border-color bg-primary p-5">
-			<div class="mb-4 flex items-start gap-3">
-				<div class="space-y-1">
-					<h4 class="text-base font-semibold text-primary">{$LL.settings.exportAllProjects()}</h4>
-					<p class="text-sm text-thirdly">
-						{$LL.settings.exportAllProjectsDescription()}
-					</p>
-				</div>
-
-				<div
-					class="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-accent-primary"
-				>
-					<span class="material-icons px-10">ios_share</span>
-				</div>
-			</div>
-
-			<div class="rounded-lg border border-color bg-accent/60 p-4 text-sm text-thirdly">
-				{$LL.settings.useBeforeReinstalling()}
-			</div>
-
-			<div class="mt-5 flex items-center gap-3">
-				<button
-					class="btn-accent px-5 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-					onclick={() => void exportAllProjectsBackup()}
-					disabled={isExporting || isImporting}
-				>
-					{isExporting ? $LL.settings.exportingBackup() : $LL.settings.exportAllProjects()}
-				</button>
-			</div>
-		</section>
-
-		<section class="rounded-xl border border-color bg-primary p-5">
-			<div class="mb-4 flex items-start gap-3">
-				<div class="space-y-1">
-					<h4 class="text-base font-semibold text-primary">{$LL.settings.importBackup()}</h4>
-					<p class="text-sm text-thirdly">
-						{$LL.settings.importBackupDescription()}
-					</p>
-				</div>
-
-				<div
-					class="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-accent-primary"
-				>
-					<span class="material-icons px-10">system_update_alt</span>
-				</div>
-			</div>
-
-			<div class="rounded-lg border border-color bg-accent/60 p-4 text-sm text-thirdly">
-				{$LL.settings.importNonDestructive()}
-			</div>
-
-			<div class="mt-5 flex items-center gap-3">
-				<button
-					class="btn-accent px-5 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-					onclick={() => void importAllProjectsBackup()}
-					disabled={isImporting || isExporting}
-				>
-					{isImporting ? $LL.settings.importingBackup() : $LL.settings.importBackup()}
-				</button>
-			</div>
-
-			{#if importSummary}
-				<p class="mt-3 text-xs text-thirdly">{importSummary}</p>
-			{/if}
-		</section>
-	</div>
+	<button
+		class="pref-action primary"
+		onclick={exportAllProjectsBackup}
+		disabled={isExporting || isImporting}
+	>
+		{isExporting ? $LL.settings.exportingBackup() : $LL.common.export()}
+	</button>
 </div>
+<div class="pref-row">
+	<Icon name="Upload" size={19} />
+	<div>
+		<h4 class="font-medium">{$LL.settings.importBackup()}</h4>
+		<p class="pref-sub">{$LL.settings.importBackupDescription()}</p>
+	</div>
+	<button
+		class="pref-action"
+		onclick={importAllProjectsBackup}
+		disabled={isImporting || isExporting}
+	>
+		{isImporting ? $LL.settings.importingBackup() : $LL.common.import()}
+	</button>
+</div>
+{#if !isAndroid}
+	<button
+		class="pref-row text-start font-medium hover:bg-[var(--bg-accent)]"
+		onclick={openProjectsDirectory}
+	>
+		<Icon name="FolderOpen" size={19} />
+		<span class="flex-1">{$LL.settings.openProjectsFolder()}</span>
+		<span class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></span>
+	</button>
+{/if}
+{#if importSummary}<p class="pref-sub" role="status">{importSummary}</p>{/if}

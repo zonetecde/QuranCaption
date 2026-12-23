@@ -1,10 +1,15 @@
+import { packPreset, materialize } from '$lib/services/styles/presetFiles';
+import { getRiwayahForFontFamily } from '$lib/services/quran/RiwayahProvider';
 import { invoke } from '@tauri-apps/api/core';
-import { globalState } from '$lib/runes/main.svelte';
-import ExportFileService from '$lib/services/ExportFileService';
-import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
-import type { VideoStyleFileData } from '$lib/classes/VideoStyle.svelte';
-import type { CommunityStylePreset } from '$lib/services/StylePresetLibraryService';
-import type { DimensionValue } from '../types';
+import { globalState } from '$lib/runes/globalState.svelte';
+import ExportFileService from '$lib/services/export/ExportFileService';
+import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
+import type { VideoStyleFileData } from '$lib/classes/styles';
+import type { CommunityStylePreset } from '$lib/services/styles/StylePresetLibraryService';
+import type { DimensionValue } from '$lib/classes/styles/types';
+import { asDimensionValue } from '$lib/services/styles/StyleMutationService';
+import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
+import { getImageClips } from '$lib/services/styles/imageClips';
 
 /**
  * Récupère la résolution vidéo du projet courant, ou 1920x1080 par défaut.
@@ -12,43 +17,7 @@ import type { DimensionValue } from '../types';
  * @returns {DimensionValue} Dimensions actuelles de la vidéo.
  */
 export function getCurrentResolution(): DimensionValue {
-	const value = globalState.getStyle('global', 'video-dimension')?.value;
-	if (
-		typeof value === 'object' &&
-		value !== null &&
-		'width' in value &&
-		'height' in value &&
-		typeof (value as DimensionValue).width === 'number' &&
-		typeof (value as DimensionValue).height === 'number'
-	) {
-		return value as DimensionValue;
-	}
-
-	return { width: 1920, height: 1080 };
-}
-
-/**
- * Formate une résolution pour affichage compact.
- *
- * @param {DimensionValue} resolution Dimensions de la vidéo.
- * @returns {string} Label lisible (ex: "1080p Landscape").
- */
-export function getResolutionLabel(resolution: DimensionValue): string {
-	const { width, height } = resolution;
-	const minDimension = Math.min(width, height);
-	const orientation = width >= height ? 'Landscape' : 'Portrait';
-	const standardQualities: Record<number, string> = {
-		720: '720p',
-		1080: '1080p',
-		1440: '1440p',
-		2160: '2160p'
-	};
-
-	if (standardQualities[minDimension]) {
-		return `${standardQualities[minDimension]} ${orientation}`;
-	}
-
-	return `${width}x${height}`;
+	return asDimensionValue(globalState.getStyle('global', 'video-dimension')?.value);
 }
 
 /**
@@ -67,7 +36,7 @@ export function buildStyleData(includedClipIds: Set<number>): VideoStyleFileData
  * @returns {string} Nom de preset par défaut.
  */
 export function getDefaultPresetName(): string {
-	const projectName = ExportFileService.getProjectNameForFile();
+	const projectName = ExportFileService.getProjectNameForFile(globalState.currentProject);
 	return projectName ? `${projectName} style` : 'Video style';
 }
 
@@ -82,32 +51,7 @@ export function getExportFileName(name: string): string {
 		.trim()
 		.replace(/[<>:"/\\|?*]+/g, '-')
 		.replace(/\s+/g, '_');
-	return `exported_styles_${safeName || ExportFileService.getProjectNameForFile()}.json`;
-}
-
-/**
- * Génère un libellé lisible pour un clip custom.
- *
- * @param {object} clip Clip custom (texte ou image).
- * @param {number} clip.id Identifiant du clip.
- * @param {string} clip.type Type du clip ('Custom Text' | 'Custom Image').
- * @param {object} [clip.category] Catégorie associée au clip.
- * @param {string} [clip.category.name] Nom de la catégorie.
- * @param {function} [clip.category.getStyle] Accesseur de style.
- * @returns {string} Libellé affichable.
- */
-export function getClipLabel(clip: {
-	id: number;
-	type: string;
-	category?: { name: string; getStyle: (id: string) => { value: unknown } | undefined };
-}): string {
-	if (clip.type === 'Custom Text') {
-		const text = clip.category?.getStyle('text')?.value as string | undefined;
-		return `Custom Text: ${text || clip.category?.name || 'Unnamed'}`;
-	}
-	const filepath = clip.category?.getStyle('filepath')?.value as string | undefined;
-	const filename = filepath?.split(/[/\\]/).pop() || clip.category?.name || 'Unnamed';
-	return `Custom Image: ${filename}`;
+	return `exported_styles_${safeName || ExportFileService.getProjectNameForFile(globalState.currentProject)}.json`;
 }
 
 /**
@@ -128,7 +72,10 @@ export function buildLocalPreset(
 		createdAt: now,
 		updatedAt: now,
 		resolution: getCurrentResolution(),
-		data: buildStyleData(includedClipIds)
+		data: {
+			...buildStyleData(includedClipIds),
+			sourceProjectId: globalState.currentProject?.detail.id
+		}
 	};
 }
 
@@ -173,45 +120,24 @@ export function getPublishTags(input: string): string[] {
 }
 
 /**
- * Vérifie si deux ensembles de nombres sont égaux.
- *
- * @param {Set<number>} a Premier ensemble.
- * @param {Set<number>} b Second ensemble.
- * @returns {boolean} True si les ensembles contiennent les mêmes éléments.
- */
-export function setsEqual(a: Set<number>, b: Set<number>): boolean {
-	return a.size === b.size && [...a].every((id) => b.has(id));
-}
-
-/**
- * Attend un délai donné (utile pour laisser le navigateur render après un seek).
- *
- * @param {number} ms Délai en millisecondes.
- * @returns {Promise<void>}
- */
-export function wait(ms: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
  * Retourne la liste des clips customs affichables pour les checkboxes d'inclusion.
  *
- * @returns {Array<{id: number; type: string; category?: object}>} Clips customs.
+ * @returns {Array<{id:number; icon:string; label:string}>} Textes et images disponibles.
  */
-export function getCustomClipsForUI(): {
-	id: number;
-	type: string;
-	category?: { name: string; getStyle: (id: string) => { value: unknown } | undefined };
-}[] {
-	return globalState.getCustomClipTrack.clips.map((clip) => ({
-		id: clip.id,
-		type: clip.type,
-		category: (
-			clip as {
-				category?: { name: string; getStyle: (id: string) => { value: unknown } | undefined };
-			}
-		).category
-	}));
+export function getCustomClipsForUI() {
+	const content = globalState.currentProject!.content;
+	return [
+		...getCustomStyleClips(content).map((clip) => ({
+			id: clip.id,
+			icon: 'title',
+			label: String(clip.category?.getStyle('text')?.value || clip.category?.name || clip.id)
+		})),
+		...getImageClips(content).map((clip) => ({
+			id: clip.id,
+			icon: 'image',
+			label: content.getAssetById(clip.assetId).fileName
+		}))
+	];
 }
 
 /**
@@ -226,24 +152,31 @@ export function getCustomClipsForUI(): {
 export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<string[]> {
 	const fonts = new Set<string>();
 
-	// Parcourt récursivement les styles pour extraire les font-family utilisées
-	const videoStyle = styleData.videoStyle as {
-		styles?: { categories?: { styles?: { id: string; value: string }[] }[] }[];
-	};
-	for (const styleGroup of videoStyle.styles ?? []) {
-		for (const category of styleGroup.categories ?? []) {
-			for (const style of category.styles ?? []) {
-				if (style.id === 'font-family' && typeof style.value === 'string') {
-					fonts.add(style.value);
-				}
-			}
-		}
+	// Parcourt également les valeurs des composites.
+	const pending: unknown[] = [styleData.videoStyle, styleData.customClips];
+	while (pending.length) {
+		const item = pending.pop();
+		if (!item || typeof item !== 'object') continue;
+		const row = item as Record<string, unknown>;
+		const font = row['font-family'];
+		if (typeof font === 'string') fonts.add(font);
+		pending.push(...Object.values(row));
 	}
 
 	// Polices toujours disponibles (embarquées dans l'app)
-	const builtin = ['Hafs', 'IndoPak', 'Reciters', 'Surahs', 'Surahs2', 'QPC1BSML', 'QPC2BSML'];
+	const builtin = [
+		'Scheherazade New',
+		'Hafs',
+		'IndoPak',
+		'Reciters',
+		'Surahs',
+		'Surahs2',
+		'QPC1BSML',
+		'QPC2BSML'
+	];
 	const isBuiltin = (font: string) =>
 		builtin.includes(font) ||
+		!!getRiwayahForFontFamily(font) ||
 		font.startsWith('QPC1') ||
 		font.startsWith('QPC2') ||
 		/^p\d+-v4$/.test(font);
@@ -252,5 +185,33 @@ export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<
 	if (toCheck.length === 0) return [];
 
 	const systemFonts = await invoke<string[]>('get_system_fonts');
-	return toCheck.filter((f) => !systemFonts.includes(f));
+	return toCheck.filter(
+		(f) => !systemFonts.includes(f) && !f.startsWith('QCImported-') && !/^QPC|^KFGQPC/.test(f)
+	);
+}
+
+/** @param {VideoStyleFileData} selection Éléments cochés.
+ * @param {boolean} creating Générer un paquet portable.
+ * @param {boolean} fallback Remplacer les polices personnelles.
+ * @param {AbortSignal} signal Annulation de cette configuration.
+ * @returns {Promise<object>} Ressources communes à la prévisualisation et à la confirmation. */
+export async function prepareSelection(
+	selection: VideoStyleFileData,
+	creating: boolean,
+	fallback: boolean,
+	signal: AbortSignal
+) {
+	const bundle = creating ? await packPreset(selection, fallback) : undefined;
+	signal.throwIfAborted();
+	let data = bundle
+		? await materialize(bundle.data, async (key) => bundle.files.get(key)!, signal)
+		: selection;
+	const absent = await checkMissingFonts(data);
+	if (!creating && absent.length)
+		data = JSON.parse(
+			JSON.stringify(data, (k, v) =>
+				k.endsWith('font-family') && absent.includes(v) ? 'Scheherazade New' : v
+			)
+		);
+	return { data, bundle, absent };
 }

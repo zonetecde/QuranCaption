@@ -1,29 +1,17 @@
-import { mount, unmount } from 'svelte';
+import type { Navigation } from '$lib/components/projectEditor/tabs/translationsEditor/navigation.svelte';
+import type { Project } from '$lib/classes/project/Project';
+import { type Component, mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import Confirm from './Confirm.svelte';
 import Input from './Input.svelte';
 import Error from './Error.svelte';
-import NewUpdateModal from '../home/modals/NewUpdateModal.svelte';
 import DeleteConfirmation from './DeleteConfirmation.svelte';
-import ShiftSubtitlesModal from './tools/ShiftSubtitlesModal.svelte';
-import HifzRepetitionModal from './tools/HifzRepetitionModal.svelte';
-import AudioCutterModal from './tools/AudioCutterModal.svelte';
-import AudioEffectsModal from './tools/AudioEffectsModal.svelte';
-import MediaSpeedModal from './tools/MediaSpeedModal.svelte';
-import VerseRangeCropModal from './tools/VerseRangeCropModal.svelte';
-import BookmarkVerseModal from './BookmarkVerseModal.svelte';
-import AiBoldModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiBoldModal.svelte';
-import AiWbwTranslationModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiWbwTranslationModal.svelte';
-import AiTranslationReviewModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte';
-import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/AiSubtitleSplitModal.svelte';
-import AskIAModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte';
-import type { Edition } from '$lib/classes';
-import { type UpdateInfo } from '$lib/services/VersionService.svelte';
+import type { Edition } from '$lib/classes/translations/Edition';
+import { type ReleaseEntry } from '$lib/services/app/VersionService.svelte';
 import LL from '$lib/i18n/i18n-svelte';
-import YouTubeUploadModal from '../YouTubeUploadModal.svelte';
-import type Exportation from '$lib/classes/Exportation.svelte';
-import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
-import ManualAiPromptModal from './ManualAiPromptModal.svelte';
+import type Exportation from '$lib/classes/export/Exportation.svelte';
+import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
+import ManualAiPromptModal from '../ai/ManualAiPromptModal.svelte';
 
 type YouTubePublicationUpdate = {
 	status: 'uploading' | 'published' | 'failed';
@@ -35,6 +23,139 @@ type YouTubePublicationUpdate = {
 type AudioEffectId = 'denoise' | 'clarity' | 'echo' | 'reverb';
 
 export default class ModalManager {
+	private static wordTimingSetupOpen = false;
+
+	/**
+	 * Monte un outil et restaure le focus à la fermeture ou au départ de l'éditeur.
+	 * @param {Component<P & {close: () => void}>} Tool Composant à afficher.
+	 * @param {P} props Paramètres propres à l'outil.
+	 * @param {AbortSignal} [signal] Durée de vie de l'éditeur appelant.
+	 * @returns {Promise<void>} Résolution après fermeture.
+	 */
+	private static openTool<P extends Record<string, unknown>>(
+		Tool: Component<NoInfer<P> & { close: () => void }>,
+		props: P,
+		signal?: AbortSignal
+	): Promise<void> {
+		if (signal?.aborted) return Promise.resolve();
+		return new Promise<void>((resolve) => {
+			const previous = document.activeElement;
+			const target = document.createElement('div');
+			target.className = 'modal-wrapper';
+			document.body.appendChild(target);
+			/** Libère la fenêtre une seule fois. @returns {void} */
+			function close(): void {
+				if (!target.isConnected) return;
+				signal?.removeEventListener('abort', close);
+				void unmount(modal);
+				target.remove();
+				if (previous instanceof HTMLElement && previous.isConnected)
+					previous.focus({ preventScroll: true });
+				resolve();
+			}
+			let modal: Record<string, unknown>;
+			try {
+				modal = mount(Tool, { target, props: { ...props, close } });
+			} catch (error) {
+				target.remove();
+				throw error;
+			}
+			signal?.addEventListener('abort', close, { once: true });
+		});
+	}
+
+	/**
+	 * Affiche un outil de récitation tant que l'éditeur reste ouvert.
+	 * @param {'auto' | 'intro'} kind Outil demandé.
+	 * @param {AbortSignal} signal Durée de vie de l'éditeur.
+	 * @returns {Promise<void>} Résolution à la fermeture.
+	 */
+	static async recitationTool(kind: 'auto' | 'intro', signal: AbortSignal): Promise<void> {
+		const tool =
+			kind === 'auto'
+				? await import('../projectEditor/tabs/subtitlesEditor/modal/AutoSegmentationModal.svelte')
+				: await import('../projectEditor/tabs/subtitlesEditor/modal/RecitationIntroModal.svelte');
+		return ModalManager.openTool(tool.default, {}, signal);
+	}
+
+	/**
+	 * Charge à la demande les outils de la piste de discours et conserve leur projet d'origine.
+	 * @param {() => Promise<{default: Component<{close: () => void}>}>} load Chargement de l'outil.
+	 * @returns {Promise<void>} Résolution à la fermeture ou après changement de projet.
+	 */
+	private static async speechTool(
+		load: () => Promise<{ default: Component<{ close: () => void }> }>
+	): Promise<void> {
+		const { globalState } = await import('$lib/runes/globalState.svelte');
+		const project = globalState.currentProject;
+		if (project?.kind !== 'speech') return;
+		const tool = await load();
+		if (globalState.currentProject !== project) return;
+		return ModalManager.openTool(tool.default, {});
+	}
+
+	/**
+	 * Ouvre la configuration du modèle depuis le passage ou le raccourci de la timeline.
+	 * @param {Project} project Projet d'origine.
+	 * @param {boolean} [resume] Reprendre le calcul dès que le moteur est prêt.
+	 * @returns {Promise<boolean>} Vrai uniquement si le calcul demandé peut reprendre.
+	 */
+	static async localWordTimingSetup(project: Project, resume = false): Promise<boolean> {
+		if (this.wordTimingSetupOpen) return false;
+		this.wordTimingSetupOpen = true;
+		try {
+			const { default: Setup } = await import(
+				'../projectEditor/tabs/subtitlesEditor/LocalWordTimingSetup.svelte'
+			);
+			const container = document.createElement('div');
+			container.className = 'modal-wrapper';
+			document.body.appendChild(container);
+			return await new Promise<boolean>((resolve) => {
+				/** @param {boolean} ready Moteur prêt pour le calcul demandé. @returns {void} Ferme la feuille. */
+				function finish(ready: boolean): void {
+					void unmount(dialog);
+					container.remove();
+					resolve(ready);
+				}
+				const dialog = mount(Setup, {
+					target: container,
+					props: {
+						project,
+						onReady: resume ? () => finish(true) : undefined,
+						close: () => finish(false)
+					}
+				});
+			});
+		} finally {
+			this.wordTimingSetupOpen = false;
+		}
+	}
+
+	/** Ouvre la transcription audio. @returns {Promise<void>} Résolution après fermeture. */
+	static speechToTextModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/SpeechToTextModal.svelte'));
+	}
+
+	/** Ouvre la réorganisation des mots. @returns {Promise<void>} Résolution après fermeture. */
+	static rearrangeSubtitlesModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/RearrangeSubtitlesModal.svelte'));
+	}
+
+	/** Ouvre la détection des références. @returns {Promise<void>} Résolution après fermeture. */
+	static detectReferencesModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/DetectReferencesModal.svelte'));
+	}
+
+	/** Ouvre la correction des sous-titres. @returns {Promise<void>} Résolution après fermeture. */
+	static correctTranscriptionModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/CorrectTranscriptionModal.svelte'));
+	}
+
+	/** Ouvre le sélecteur d’extraits. @returns {Promise<void>} Résolution après fermeture. */
+	static meaningExportModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/MeaningExportModal.svelte'));
+	}
+
 	/**
 	 * Attend une réponse manuelle au prompt API et nettoie la fenêtre après validation ou annulation.
 	 * @param {string} title Titre localisé de la fonctionnalité.
@@ -73,7 +194,11 @@ export default class ModalManager {
 		}
 	}
 
-	static async confirmModal(text: string, yesNo: boolean = false): Promise<boolean> {
+	static async confirmModal(
+		text: string,
+		yesNo: boolean = false,
+		alternative?: { confirm: string; label: string; choose: () => void }
+	): Promise<boolean> {
 		return new Promise<boolean>((resolve) => {
 			// Créer un conteneur pour le modal
 			const container = document.createElement('div');
@@ -86,6 +211,7 @@ export default class ModalManager {
 				props: {
 					text: text,
 					yesNo: yesNo,
+					alternative,
 					resolve: (result: boolean) => {
 						// Nettoyer et résoudre
 						unmount(confirm);
@@ -125,8 +251,17 @@ export default class ModalManager {
 	}
 
 	static async settingsModal(): Promise<void> {
-		const { globalState } = await import('$lib/runes/main.svelte');
+		const { globalState } = await import('$lib/runes/globalState.svelte');
+		globalState.uiState.openSettingsSectionDirectly = true;
 		globalState.uiState.isSettingsOpen = !globalState.uiState.isSettingsOpen;
+	}
+
+	/** Ouvre le panneau de gestion des outils multimédias. @returns {Promise<void>} Ouverture du panneau. */
+	static async mediaDependenciesSettings(): Promise<void> {
+		const { globalState } = await import('$lib/runes/globalState.svelte');
+		globalState.uiState.settingsTab = 'media-dependencies';
+		globalState.uiState.openSettingsSectionDirectly = true;
+		globalState.uiState.isSettingsOpen = true;
 	}
 
 	static async errorModal(title: string, message: string, logs?: string): Promise<void> {
@@ -158,7 +293,7 @@ export default class ModalManager {
 		defaultText: string = '',
 		maxlength: number = 100,
 		placeholder: string = get(LL).common.enterTextHere(),
-		inputType: 'text' | 'reciters' = 'text'
+		inputType: 'text' | 'reciters' | 'speakers' | 'multiline' | string[] = 'text'
 	): Promise<string> {
 		return new Promise<string>((resolve) => {
 			// Créer un conteneur pour le modal
@@ -186,18 +321,31 @@ export default class ModalManager {
 		});
 	}
 
-	static async newUpdateModal(update: UpdateInfo): Promise<void> {
+	/**
+	 * Ouvre l'historique, la vérification manuelle ou une installation demandée.
+	 * @param {'history' | 'check' | 'install'} mode Action demandée.
+	 * @param {ReleaseEntry} [entry] Publication sélectionnée depuis l'accueil.
+	 * @returns {Promise<void>} Résolution à la fermeture.
+	 */
+	static async newUpdateModal(
+		mode: 'history' | 'check' | 'install',
+		entry?: ReleaseEntry
+	): Promise<void> {
+		const { default: NewUpdateModal } = await import('../home/modals/NewUpdateModal.svelte');
+		if (document.querySelector('[data-update-modal]')) return;
 		return new Promise<void>((resolve) => {
-			// Créer un conteneur pour le modal
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
+			container.dataset.updateModal = '';
+			container.classList.add('z-[10001]!');
 			document.body.appendChild(container);
 
 			// Monter le composant Svelte 5
 			const confirm = mount(NewUpdateModal, {
 				target: container,
 				props: {
-					update: update,
+					mode,
+					entry,
 					resolve: () => {
 						// Nettoyer et résoudre
 						unmount(confirm);
@@ -210,24 +358,8 @@ export default class ModalManager {
 	}
 
 	static async shiftSubtitlesModal(): Promise<void> {
-		return new Promise<void>((resolve) => {
-			// Create a container for the modal
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			// Mount the Svelte component
-			const modal = mount(ShiftSubtitlesModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: ShiftSubtitlesModal } = await import('./tools/ShiftSubtitlesModal.svelte');
+		return ModalManager.openTool(ShiftSubtitlesModal, {});
 	}
 
 	/**
@@ -236,23 +368,8 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async hifzRepetitionModal(): Promise<void> {
-		return new Promise<void>((resolve) => {
-			// Crée un conteneur pour la modale du tool Hifz.
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(HifzRepetitionModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: HifzRepetitionModal } = await import('./tools/HifzRepetitionModal.svelte');
+		return ModalManager.openTool(HifzRepetitionModal, {});
 	}
 
 	/**
@@ -261,22 +378,8 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async verseRangeCropModal(): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(VerseRangeCropModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: VerseRangeCropModal } = await import('./tools/VerseRangeCropModal.svelte');
+		return ModalManager.openTool(VerseRangeCropModal, {});
 	}
 
 	/**
@@ -285,44 +388,13 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture.
 	 */
 	static async mediaSpeedModal(initialClipId?: number): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-			const modal = mount(MediaSpeedModal, {
-				target: container,
-				props: {
-					initialClipId,
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: MediaSpeedModal } = await import('./tools/MediaSpeedModal.svelte');
+		return ModalManager.openTool(MediaSpeedModal, { initialClipId });
 	}
 
 	static async audioCutterModal(initialAssetId?: number): Promise<void> {
-		return new Promise<void>((resolve) => {
-			// Create a container for the modal
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			// Mount the Svelte component
-			const modal = mount(AudioCutterModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					},
-					initialAssetId
-				}
-			});
-		});
+		const { default: AudioCutterModal } = await import('./tools/AudioCutterModal.svelte');
+		return ModalManager.openTool(AudioCutterModal, { initialAssetId });
 	}
 
 	/**
@@ -335,24 +407,8 @@ export default class ModalManager {
 		initialClipId?: number,
 		initialEffectId?: AudioEffectId
 	): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(AudioEffectsModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					},
-					initialClipId,
-					initialEffectId
-				}
-			});
-		});
+		const { default: AudioEffectsModal } = await import('./tools/AudioEffectsModal.svelte');
+		return ModalManager.openTool(AudioEffectsModal, { initialClipId, initialEffectId });
 	}
 
 	/**
@@ -366,27 +422,12 @@ export default class ModalManager {
 		exportation: Exportation,
 		onUpdate: (update: YouTubePublicationUpdate) => void
 	): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(YouTubeUploadModal, {
-				target: container,
-				props: {
-					exportation,
-					onUpdate,
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: YouTubeUploadModal } = await import('../export/YouTubeUploadModal.svelte');
+		return ModalManager.openTool(YouTubeUploadModal, { exportation, onUpdate });
 	}
 
 	static async bookmarkVerseModal(surah: number, verse: number): Promise<void> {
+		const { default: BookmarkVerseModal } = await import('./BookmarkVerseModal.svelte');
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -413,22 +454,10 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async aiBoldModal(): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(AiBoldModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: AiBoldModal } = await import(
+			'$lib/components/projectEditor/tabs/styleEditor/AiBoldModal.svelte'
+		);
+		return ModalManager.openTool(AiBoldModal, {});
 	}
 
 	/**
@@ -437,22 +466,10 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async aiSubtitleSplitModal(): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(AiSubtitleSplitModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: AiSubtitleSplitModal } = await import(
+			'$lib/components/projectEditor/tabs/subtitlesEditor/modal/AiSubtitleSplitModal.svelte'
+		);
+		return ModalManager.openTool(AiSubtitleSplitModal, {});
 	}
 
 	/**
@@ -461,22 +478,10 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async aiWbwTranslationModal(): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(AiWbwTranslationModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: AiWbwTranslationModal } = await import(
+			'$lib/components/projectEditor/tabs/translationsEditor/modal/AiWbwTranslationModal.svelte'
+		);
+		return ModalManager.openTool(AiWbwTranslationModal, {});
 	}
 
 	/**
@@ -485,46 +490,30 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async aiTranslationReviewModal(): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(AiTranslationReviewModal, {
-				target: container,
-				props: {
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+		const { default: AiTranslationReviewModal } = await import(
+			'$lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte'
+		);
+		return ModalManager.openTool(AiTranslationReviewModal, {});
 	}
 
 	/**
 	 * Ouvre la modale de traduction IA au niveau de la page.
 	 * @param {Edition} edition Édition de traduction à traiter.
+	 * @param {Navigation} [nav] Navigation de l’éditeur de traductions.
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
-	static async askTranslationModal(edition: Edition): Promise<void> {
-		return new Promise<void>((resolve) => {
-			const container = document.createElement('div');
-			container.classList.add('modal-wrapper');
-			document.body.appendChild(container);
-
-			const modal = mount(AskIAModal, {
-				target: container,
-				props: {
-					edition,
-					close: () => {
-						unmount(modal);
-						container.remove();
-						resolve();
-					}
-				}
-			});
-		});
+	static async askTranslationModal(edition: Edition, nav?: Navigation): Promise<void> {
+		const { globalState } = await import('$lib/runes/globalState.svelte');
+		const project = globalState.currentProject;
+		const { default: AskIAModal } =
+			project?.kind === 'speech'
+				? await import(
+						'$lib/components/projectEditor/tabs/speechTranslations/modal/AskIAModal.svelte'
+					)
+				: await import(
+						'$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte'
+					);
+		if (globalState.currentProject !== project) return;
+		return ModalManager.openTool(AskIAModal, { edition, nav });
 	}
 }

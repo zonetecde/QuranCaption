@@ -1,35 +1,74 @@
+import '../../../../../../../src/app.css';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import toast from 'svelte-5-french-toast';
 
 import StyleComponent from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { Style } from '$lib/classes/VideoStyle.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectContent } from '$lib/classes/ProjectContent.svelte';
-import { moveOverlayLayer } from '$lib/services/OverlayLayerService';
-import OverlayLayerControl from '$lib/components/projectEditor/tabs/styleEditor/controls/OverlayLayerControl.svelte';
-import { createRawSnippet, tick } from 'svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import CompositeText from '$lib/components/projectEditor/tabs/styleEditor/CompositeText.svelte';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { Style, VideoStyle } from '$lib/classes/styles';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { tick } from 'svelte';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 vi.mock('svelte-5-french-toast', () => ({ default: vi.fn() }));
-vi.mock('$lib/services/undoRedo/ProjectHistoryManager', () => ({
+vi.mock('$lib/services/project/ProjectHistoryManager', () => ({
 	ProjectHistoryManager: {
 		track: (_label: string, action: () => unknown) => action()
 	}
 }));
 
 describe('direct style controls', () => {
+	const originalSettings = globalState.settings;
 	afterEach(() => {
 		cleanup();
 		vi.mocked(toast).mockClear();
 		vi.restoreAllMocks();
 		globalState.currentProject = null;
+		globalState.settings = originalSettings;
+	});
+
+	test('keeps calligraphy ligatures enabled and opens only one formula menu at a time', async () => {
+		const content = new ProjectContent();
+		content.videoStyle = await VideoStyle.getDefaultVideoStyle();
+		globalState.currentProject = { projectEditorState: new ProjectEditorState(), content } as never;
+		const styles = content.videoStyle.getStylesOfTarget('arabic');
+		const triggers = (['basmala-style', 'istiadha-style'] as const).map((id) => {
+			const style = styles.findStyle(id)!;
+			const { container } = render(StyleComponent, {
+				style,
+				disabled: false,
+				showControl: true,
+				applyValueSimple: (value: Style['value']) => {
+					style.value = value;
+				}
+			});
+			container.classList.add('editor-shell');
+			return container.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')!;
+		});
+		for (const trigger of triggers) {
+			trigger.click();
+			await tick();
+			expect(document.querySelectorAll('[role="listbox"]')).toHaveLength(1);
+			const option =
+				trigger.parentElement!.querySelectorAll<HTMLButtonElement>('[role="option"]')[10];
+			expect(getComputedStyle(option.children[1]).letterSpacing).toBe('normal');
+		}
+		triggers[0].click();
+		await tick();
+		expect(triggers[1].ariaExpanded).toBe('false');
+		document.querySelectorAll<HTMLButtonElement>('[role="option"]')[122].click();
+		await tick();
+		expect(triggers[0].ariaExpanded).toBe('false');
+		expect(getComputedStyle(triggers[0].children[1]).letterSpacing).toBe('normal');
+		expect(styles.findStyle('basmala-style')?.value).toBe('122');
 	});
 
 	test('renders the shared rotation slider and records its changes in history', async () => {
-		const compositeDefinitions = await (await fetch('/styles/compositeStyles.json')).json();
+		const { default: compositeDefinitions } = await import(
+			'$lib/classes/styles/definitions/compositeStyles'
+		);
 		globalState.currentProject = {
 			projectEditorState: new ProjectEditorState(),
 			content: new ProjectContent()
@@ -38,15 +77,11 @@ describe('direct style controls', () => {
 			(compositeDefinitions as Partial<Style>[]).find((style) => style.id === 'rotation')
 		);
 		const history = vi.spyOn(ProjectHistoryManager, 'track');
-		const preview = render(CompositeText, {
-			compositeStyle: new Style({ valueType: 'composite', value: [rotation] }),
-			children: createRawSnippet(() => ({ render: () => '<span>Reciter name</span>' }))
-		});
 		const component = render(StyleComponent, {
 			style: rotation,
 			disabled: false,
 			showControl: true,
-			applyValueSimple: (value) => {
+			applyValueSimple: (value: Style['value']) => {
 				rotation.value = value;
 			}
 		});
@@ -58,8 +93,57 @@ describe('direct style controls', () => {
 		slider.dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
 		expect(rotation.value).toBe(-45);
-		expect(getComputedStyle(preview.container.querySelector('p')!).rotate).toBe('-45deg');
 		expect(history).toHaveBeenCalledWith('set style value', expect.any(Function));
+	});
+
+	test.each([
+		['font-size', 1, 50],
+		['background-opacity', 0.01, 0.5]
+	] as const)('scrubs %s in slider steps and respects its bounds', async (id, step, value) => {
+		globalState.currentProject = {
+			projectEditorState: new ProjectEditorState(),
+			content: new ProjectContent()
+		} as never;
+		const style = new Style({
+			id,
+			value,
+			valueType: 'number',
+			step,
+			valueMin: 0,
+			valueMax: value * 2
+		});
+		const { container } = render(StyleComponent, {
+			style,
+			disabled: false,
+			showControl: true,
+			applyValueSimple: (next: Style['value']) => {
+				style.value = next;
+			}
+		});
+		const field = container.querySelector<HTMLInputElement>('input[type=number]')!;
+		const slider = container.querySelector<HTMLInputElement>('input[type=range]')!;
+		globalState.settings = new Settings();
+		const pointer = { pointerId: 1, isPrimary: true, clientX: 150 };
+		field.dispatchEvent(new PointerEvent('pointerdown', pointer));
+		for (const dx of [2, 10, -10, -100, 100]) {
+			window.dispatchEvent(
+				new PointerEvent('pointermove', { ...pointer, clientX: pointer.clientX + dx })
+			);
+			await tick();
+			expect(slider.valueAsNumber).toBeCloseTo(
+				value + step * (dx === 2 ? 0 : Math.max(-50, Math.min(50, dx)))
+			);
+			expect(field.valueAsNumber).toBe(slider.valueAsNumber);
+		}
+		field.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+		);
+		await tick();
+		const cancelled = field.value;
+		window.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 120 }));
+		await tick();
+		expect(field.value).toBe(cancelled);
+		window.dispatchEvent(new PointerEvent('pointerup', pointer));
 	});
 
 	test('renders a boolean control as one flat row', () => {
@@ -83,26 +167,7 @@ describe('direct style controls', () => {
 		expect(control?.children).toHaveLength(1);
 	});
 
-	test('keeps the bounded Z slider synchronized with context menu layer moves', async () => {
-		const content = new ProjectContent();
-		globalState.currentProject = {
-			projectEditorState: new ProjectEditorState(),
-			content
-		} as never;
-		const component = render(OverlayLayerControl, { layerId: 'arabic' });
-		const slider = component.container.querySelector<HTMLInputElement>('input[type="range"]')!;
-		expect(slider.min).toBe('1');
-		expect(slider.value).toBe('2');
-		slider.value = slider.max;
-		slider.dispatchEvent(new Event('input', { bubbles: true }));
-		await tick();
-		expect(content.overlayLayerOrder.at(-1)).toBe('arabic');
-		moveOverlayLayer('arabic', -1);
-		await tick();
-		expect(Number(slider.value)).toBe(Number(slider.max) - 1);
-	});
-
-	test('shows the interpolation notice only for the first project keyframe', async () => {
+	test('toggles keyframes without showing an interpolation notice', async () => {
 		const projectEditorState = new ProjectEditorState();
 		globalState.currentProject = { projectEditorState } as never;
 		const style = new Style({
@@ -119,36 +184,20 @@ describe('direct style controls', () => {
 		const toggle = component.container.querySelector<HTMLButtonElement>('.keyframe-toggle')!;
 
 		await toggle.click();
+		expect(style.keyframes).toHaveLength(1);
 		await toggle.click();
-		await toggle.click();
-
-		expect(toast).toHaveBeenCalledOnce();
-		expect(toast).toHaveBeenCalledWith(
-			expect.any(String),
-			expect.objectContaining({ position: 'bottom-left' })
-		);
-		expect(projectEditorState.keyframeInterpolationNoticeShown).toBe(true);
+		expect(style.keyframes).toHaveLength(0);
+		expect(toast).not.toHaveBeenCalled();
 	});
 
 	test.each([
 		['video-dimension', 'dimension'],
-		['media-fill', 'boolean'],
-		['media-scale', 'number'],
-		['media-position-x', 'number'],
-		['media-position-y', 'number'],
-		['fade-duration', 'number'],
-		['video-and-audio-fade', 'fade'],
-		['video-clip-transition', 'select'],
-		['video-clip-transition-duration', 'number'],
 		['overlay-blur', 'number'],
 		['riwayah', 'select'],
 		['mushaf-style', 'select'],
-		['reactive-font-size', 'number'],
-		['reactive-y-position', 'number'],
 		['always-show', 'boolean'],
 		['surah-name-always-show', 'boolean'],
 		['reciter-name-always-show', 'boolean'],
-		['time-appearance', 'time'],
 		['time-ranges', 'time-ranges'],
 		['filepath', 'file'],
 		['ayah-container-image', 'ayah-image']

@@ -1,0 +1,1189 @@
+//! Composition des instances de dessin et résolution des collisions pour une trame.
+use super::{
+    alpha, color, fade, mix, unit, Atlas, Cache, Color, FrameGeometry, Instance, Layout, Point,
+    Row, State, Uniforms, Upload,
+};
+use super::{
+    motion::{self, Pose, WordEffects},
+    timing::Sample,
+};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+/// Primitive instanciée, en coordonnées locales avant rotation du conteneur.
+struct PaintRow<'a, 'b> {
+    s: &'a State<'b>,
+    slots: Vec<Option<Sample>>,
+    pose: Pose,
+    scene: Point,
+    layout: Arc<Layout>,
+    transform: Color,
+    opacity: f32,
+    filter: Color,
+    collision_y: f32,
+    background_range: std::ops::Range<usize>,
+}
+impl PaintRow<'_, '_> {
+    /// Rectangle rempli ou bordé, éventuellement arrondi et adouci.
+    fn rect(&self, out: &mut Vec<Instance>, area: Color, ink: Color, radius: f32, width: f32) {
+        if ink[3] <= 0. || area[2] <= 0. || area[3] <= 0. {
+            return;
+        }
+        let style = match self.s.string("border-style") {
+            "dashed" => 1.,
+            "dotted" => 2.,
+            "double" => 3.,
+            _ => 0.,
+        };
+        out.push(super::instance([
+            area,
+            self.filter,
+            self.transform,
+            ink,
+            [0., 0., radius, width],
+            [style, 0., 0., 0.],
+            [0.; 4],
+            [0.; 4],
+        ]));
+    }
+    /// Les fonds de ligne ont des extrémités elliptiques ou droites aux jonctions de mots.
+    fn bar(&self, out: &mut Vec<Instance>, area: Color, ink: Color, ends: Point) {
+        if area[3] <= 0. || area[2] <= 0. || ink[3] <= 0. {
+            return;
+        }
+        out.push(super::instance([
+            area,
+            self.filter,
+            self.transform,
+            ink,
+            [0.; 4],
+            [0., ends[0], ends[1], 1.],
+            [0.; 4],
+            [0.; 4],
+        ]));
+    }
+    /// L'ombre externe exclut la boîte d'origine, y compris si son décalage est négatif.
+    fn box_shadow(&self, out: &mut Vec<Instance>, mut area: Color, radius: f32, opacity: f32) {
+        let s = self.s;
+        if !s.on("shadow-enable") || area[2] <= 0. || area[3] <= 0. {
+            return;
+        }
+        let x = s.num("box-shadow-x", 0.);
+        let y = s.num("box-shadow", 0.);
+        let sigma = s.num("box-shadow-blur", y.abs()) * 0.5;
+        let ink = alpha(s.ink("box-shadow-color"), opacity);
+        if ink[3] <= 0. || (x == 0. && y == 0. && sigma == 0.) {
+            return;
+        }
+        area[0] += x;
+        area[1] += y;
+        out.push(super::instance([
+            area,
+            self.filter,
+            self.transform,
+            ink,
+            [0., sigma, radius, 0.],
+            [0., x, y, 2.],
+            [0.; 4],
+            [0.; 4],
+        ]));
+    }
+    /// Le fond, la bordure et leur ombre partagent le même minutage.
+    fn background(&self, out: &mut Vec<Instance>) {
+        let s = self.s;
+        let Some(ranges) = &s.r.background else {
+            return;
+        };
+        let timing = s.string("background-timing");
+        let a = if timing == "follow-subtitles" || (s.r.subtitle && timing.is_empty()) {
+            if s.r.runs.is_empty() {
+                return;
+            }
+            self.opacity * s.text_fade()
+        } else {
+            fade(ranges, s.time, s.fade, false) * s.num("show-subtitles", 1.)
+        };
+        let border = if s.on("border-enable") && s.string("border-style") != "none" {
+            s.num("border-width", 0.)
+        } else {
+            0.
+        };
+        // The shader strokes inward, so expand only the outer rectangle.
+        let outset = if s.on("border-outside") { border } else { 0. };
+        let inset = border - outset;
+        let pad = if s.on("background-enable") {
+            s.num("background-horizontal-padding", 0.)
+        } else {
+            0.
+        };
+        let width = self.layout.width.max(2. * (pad + inset));
+        let h = if s.on("css-auto-background") || s.get("fit-text-to-box").as_bool() == Some(false)
+        {
+            self.layout.height
+        } else {
+            s.num("max-height", 0.)
+        }
+        .max(2. * inset);
+        let area = [-width * 0.5, -h * 0.5, width, h];
+        let radius = if s.on("background-enable") {
+            s.num("border-radius", 0.)
+        } else {
+            0.
+        };
+        let outer = [
+            area[0] - outset,
+            area[1] - outset,
+            width + 2. * outset,
+            h + 2. * outset,
+        ];
+        let outer_radius = if radius > 0. { radius + outset } else { 0. };
+        self.box_shadow(out, outer, outer_radius, a);
+        if s.on("background-enable") {
+            let mut ink = s.ink("background-color");
+            if s.string("background-color").starts_with('#') {
+                ink[3] = unit(s.num("background-opacity", 1.) as f64);
+            }
+            let start = out.len();
+            self.rect(out, area, alpha(ink, a), radius, 0.);
+            if let Some(q) = out.get_mut(start) {
+                for anim in s.animations(5) {
+                    motion::panel(q, anim, false);
+                }
+            }
+        }
+        if border > 0. {
+            let start = out.len();
+            self.rect(
+                out,
+                outer,
+                alpha(s.ink("border-color"), a),
+                outer_radius,
+                border,
+            );
+            if let Some(q) = out.get_mut(start) {
+                for anim in s.animations(6) {
+                    motion::panel(q, anim, true);
+                }
+            }
+        }
+    }
+    /// Dépose ombre, halos, contour et remplissage sans modifier le masque du mot.
+    fn draw(&self, out: &mut Vec<Instance>, mut frame: Option<&mut FrameGeometry>) {
+        let s = self.s;
+        let guide_alpha = ["word-phonetics-opacity", "word-translation-opacity"]
+            .map(|key| s.num(key, 100.).clamp(0., 100.) / 100.);
+        let l = &self.layout;
+        let base = self.opacity;
+        if s.r.runs.is_empty() {
+            return;
+        }
+        let isolated = s.animations(11).find(|a| a.variant == 13);
+        let alone = isolated.is_some();
+        let current = s.current_word();
+        if alone && current.is_none() {
+            return;
+        }
+        if s.r.background.is_none() {
+            let start = out.len();
+            self.box_shadow(
+                out,
+                [-l.width * 0.5, -l.height * 0.5, l.width, l.height],
+                0.,
+                base,
+            );
+            self.pose.apply(&mut out[start..]);
+        }
+        let mut glyphs = Vec::new();
+        let mut foreground = Vec::with_capacity(l.groups);
+        let line_bg: Vec<_> = s.animations(3).collect();
+        let glow: Vec<_> = s.animations(4).collect();
+        let outline: Vec<_> = s.animations(7).collect();
+        let shadow: Vec<_> = s.animations(8).collect();
+        let neon: Vec<_> = s.animations(9).collect();
+        let filters: Vec<_> = s
+            .animations(10)
+            .filter(|_| s.on("effects-enable"))
+            .collect();
+        let mut wbw: Vec<_> = s.animations(11).collect();
+        // La couleur du mot actif prime sur celle des mots déjà lus.
+        wbw.sort_by_key(|a| match a.variant {
+            1 => 0,
+            0 => 2,
+            _ => 1,
+        });
+        let opacity_effect = wbw.iter().find(|a| a.variant == 10);
+        let reveal_text = wbw.iter().find(|a| a.variant == 6);
+        let shadow_style = s.on("shadow-enable").then(|| {
+            let y = s.num("text-shadow", 0.);
+            (
+                s.ink("text-shadow-color"),
+                [s.num("text-shadow-x", y), y],
+                s.num("text-shadow-blur", 8.) * 0.5,
+            )
+        });
+        let stroke = s.on("outline-enable").then(|| s.ink("text-outline-color"));
+        let shimmer = self.slots[2..].iter().flatten().find(|a| a.variant == 10);
+        let per_word = self.slots.iter().flatten().any(|a| a.unit == "word");
+        let reciting = [&line_bg, &glow, &outline, &shadow, &neon, &filters, &wbw]
+            .into_iter()
+            .flatten()
+            .any(|a| a.timed)
+            || self
+                .slots
+                .iter()
+                .flatten()
+                .any(|a| a.unit == "word" && a.timed);
+        let animating = self.slots.iter().any(Option::is_some)
+            || !wbw.is_empty()
+            || !filters.is_empty()
+            || !neon.is_empty();
+        let rtl = s.rtl();
+        let bar_height = s.num("line-background-height", 0.);
+        let span = |line: &super::Line| {
+            let reading = line_bg.iter().any(|a| a.variant == 4);
+            let pad = if reading {
+                l.size * 0.15
+            } else {
+                bar_height * 0.5
+            };
+            s.line_span(line, pad, reading)
+        };
+        // Un seul parcours de haut en bas, extrémités arrondies comprises.
+        let total_width = if !line_bg.is_empty() && l.lines.len() > 1 {
+            l.lines.iter().filter_map(span).map(|p| p[1]).sum::<f32>()
+        } else {
+            0.
+        };
+        let mut traversed = 0.;
+        for (line_no, line) in l.lines.iter().enumerate() {
+            if line.words.is_empty() {
+                continue;
+            }
+            let x = line.words.iter().map(|w| w.x).fold(f32::MAX, f32::min);
+            let line_pose = self.pose.group(
+                &self.slots,
+                "line",
+                line_no,
+                l.lines.len(),
+                [x, line.y - l.size * 0.5, line.width, l.size],
+                self.scene,
+                rtl,
+                None,
+            );
+            let line_start = out.len();
+            if s.on("line-background-enable") && !(line_bg.len() == 1 && line_bg[0].variant == 7) {
+                let h = bar_height;
+                let bounds = if !line_bg.is_empty() {
+                    span(line)
+                } else {
+                    Some([x - h * 0.5, line.width + h])
+                };
+                if let Some([left, width]) = bounds {
+                    self.bar(
+                        out,
+                        [
+                            left,
+                            line.y + s.num("line-background-position", 0.) - h * 0.5,
+                            width,
+                            h,
+                        ],
+                        alpha(s.ink("line-background-color"), base),
+                        [h * s.num("line-background-roundness", 100.) / 200.; 2],
+                    );
+                }
+            }
+            if let Some(q) = out.get_mut(line_start) {
+                let width = q[0][2];
+                for mut a in line_bg
+                    .iter()
+                    .copied()
+                    .filter(|a| !matches!(a.variant, 4 | 7))
+                {
+                    if total_width > 0. {
+                        a.progress = ((a.progress * total_width - traversed) / width).clamp(0., 1.);
+                    }
+                    if a.variant == 6 {
+                        let trim = q[0][3] * 0.88 * (1. - a.progress);
+                        q[0][1] += trim;
+                        q[0][3] -= trim;
+                    } else {
+                        motion::add_shader(q, a.shader(3, l.width));
+                    }
+                }
+                traversed += width;
+            }
+            if line_bg.iter().any(|a| a.variant == 7) && s.on("line-background-enable") {
+                let h = s.num("line-background-height", 0.);
+                if let Some([left, _, w]) = s.marker(line, h * 0.25, None) {
+                    self.bar(
+                        out,
+                        [
+                            left,
+                            line.y + s.num("line-background-position", 0.) - h * 0.5,
+                            w,
+                            h,
+                        ],
+                        alpha(s.ink("line-background-color"), base),
+                        [h * 0.5; 2],
+                    );
+                }
+            }
+            if let Some(&a) = wbw.iter().find(|a| a.variant == 3) {
+                let look = s.word_look(a);
+                let h = l.size + 2. * look.padding_y.unwrap_or(l.size * 0.1);
+                let pad = look.padding_x.unwrap_or(l.size * 0.12);
+                let marker = s.marker(
+                    line,
+                    pad,
+                    Some((&l.lines, a.move_duration, look.apply_to_verse_number)),
+                );
+                // Un numéro isolé sur une autre ligne ou en préfixe garde sa propre capsule.
+                let numbers = line.words.iter().enumerate().filter_map(|(j, word)| {
+                    let run = &s.r.runs[word.index];
+                    (look.apply_to_verse_number
+                        && run.verse
+                        && s.verse_neighbor(line, j).is_none()
+                        && current.is_some_and(|i| run.words.contains(&i)))
+                    .then_some([word.x - pad, line.y, word.width + 2. * pad])
+                });
+                for [left, y, w] in marker.into_iter().chain(numbers) {
+                    self.rect(
+                        out,
+                        [left, y - h * 0.5 + look.offset.unwrap_or_default(), w, h],
+                        alpha(
+                            look.color
+                                .as_deref()
+                                .map(color)
+                                .unwrap_or_else(|| s.ink("wbw-color")),
+                            base * look.opacity.unwrap_or(50.) / 100. * s.word_level(s.active, a),
+                        ),
+                        look.radius.unwrap_or(l.size * 0.2),
+                        0.,
+                    );
+                }
+            }
+            if animating {
+                line_pose.apply(&mut out[line_start..]);
+            }
+            for (j, word) in line.words.iter().enumerate() {
+                let r = &s.r.runs[word.index];
+                let reveal = s.reveal(r);
+                let mut opacity = base;
+                if let Some(&a) = opacity_effect {
+                    let target = s.word_look(a).opacity.unwrap_or(35.) / 100.
+                        * s.num("group-opacity", 1.)
+                        * s.num("show-subtitles", 1.);
+                    opacity += (target - base) * s.level(r, a);
+                }
+                if let Some(a) = isolated {
+                    opacity *=
+                        s.word_level(s.active, a) * s.word_look(a).opacity.unwrap_or(100.) / 100.;
+                }
+                if let Some(&a) = reveal_text {
+                    if !s.r.times.is_empty() {
+                        let level = if r.verse && !s.word_look(a).verse && !alone {
+                            s.word_level(s.r.times.len() - 1, a)
+                        } else if !r.verse && !r.words.is_empty() {
+                            s.level(r, a)
+                        } else {
+                            1.
+                        };
+                        opacity *= level;
+                    }
+                }
+                if opacity <= 0. {
+                    continue;
+                }
+                let local = &r.appearance;
+                let inline = s.inline(r);
+                let blur = inline.num("blur", 0.).max(0.);
+                let mut filter = if r.part.is_empty() {
+                    self.filter
+                } else {
+                    [
+                        inline.num("brightness", 100.) / 100.,
+                        inline.num("contrast", 100.) / 100.,
+                        0.,
+                        0.,
+                    ]
+                };
+                let neon_enabled = inline.on("text-neon-enable");
+                let normal = if neon_enabled {
+                    [1.; 4]
+                } else {
+                    inline.ink("text-color")
+                };
+                let mut fill = if r.verse {
+                    inline.ink("verse-number-color")
+                } else {
+                    normal
+                };
+
+                if let Some(c) = &r.color {
+                    if reveal > 0. {
+                        fill = mix(fill, color(c), reveal);
+                    }
+                }
+                let mut word_alpha = opacity
+                    * if r.part.is_empty() {
+                        1.
+                    } else {
+                        inline.num("opacity", 1.)
+                    };
+                let mut underline = if inline.on("underline") {
+                    1.
+                } else if r.underline {
+                    reveal
+                } else {
+                    0.
+                };
+                word_alpha *= 1. + (local.opacity.unwrap_or(100.) / 100. - 1.) * reveal;
+                let mut background = local.background_color.as_deref().map_or([0.; 4], |c| {
+                    alpha(
+                        color(c),
+                        reveal * local.background_opacity.unwrap_or(65.) / 100.,
+                    )
+                });
+                let reading = if reciting {
+                    s.reading(r)
+                } else {
+                    Default::default()
+                };
+                let [left, width] = word.group_bounds;
+                let mut pose = if per_word && !r.verse {
+                    line_pose.group(
+                        &self.slots,
+                        "word",
+                        word.group,
+                        l.groups,
+                        [left, line.y - word.height * 0.5, width, word.height],
+                        self.scene,
+                        rtl,
+                        reading.first,
+                    )
+                } else {
+                    line_pose
+                };
+                let center = [left + width * 0.5, line.y];
+                let mut fx = WordEffects {
+                    reading: if r.verse { Default::default() } else { reading },
+                    order: word.group as f32 / l.groups.saturating_sub(1).max(1) as f32,
+                    width: l.width,
+                    filter_sweep: None,
+                    neon_sweeps: [[0.; 4]; 2],
+                    extra: None,
+                };
+                let reflection = shimmer.map(|a| {
+                    let (start, width, phase) = match a.unit {
+                        "word" => (left, width, a.shimmer(word.group, l.groups)),
+                        "line" => (x, line.width, a.shimmer(line_no, l.lines.len())),
+                        _ => (-l.width * 0.5, l.width, a.progress),
+                    };
+                    (
+                        start + width * (phase * 1.5 - 0.25),
+                        width.max(1.),
+                        a.intensity,
+                    )
+                });
+                let begin = out.len();
+                let bounds = [word.x, word.width, word.height];
+                let mut background_bounds = bounds;
+                let mut underline_bounds = bounds;
+                let mut tint = r.color.is_some() && reveal > 0.;
+                for &a in wbw.iter().filter(|a| {
+                    !matches!(a.variant, 3 | 6 | 10 | 11 | 13)
+                        && !r.words.is_empty()
+                        && !s.r.times.is_empty()
+                }) {
+                    let look = s.word_look(a);
+                    let accent = look
+                        .color
+                        .as_deref()
+                        .map(color)
+                        .unwrap_or_else(|| s.ink("wbw-color"));
+                    let level = s.level(r, a);
+                    if level <= 0. {
+                        continue;
+                    }
+                    tint |= (a.variant < 2 || a.variant == 7 && look.tint.unwrap_or(false))
+                        && look.opacity != Some(0.);
+                    // Les effets empilés peuvent choisir séparément de lier le numéro.
+                    let neighbor = look
+                        .apply_to_verse_number
+                        .then(|| s.verse_neighbor(line, j))
+                        .flatten()
+                        .filter(|&i| s.level(&s.r.runs[line.words[i].index], a) > 0.);
+                    let [x, width, height] = neighbor.map_or(bounds, |i| {
+                        let other = &line.words[i];
+                        let x = word.x.min(other.x);
+                        [
+                            x,
+                            (word.x + word.width).max(other.x + other.width) - x,
+                            word.height.max(other.height),
+                        ]
+                    });
+                    let pivot = if neighbor.is_some() {
+                        [x + width * 0.5, line.y]
+                    } else {
+                        center
+                    };
+                    fx.recite(a, &mut pose, &mut fill, accent, look, pivot, level);
+                    if r.verse && neighbor.is_some() && matches!(a.variant, 2 | 8 | 9) {
+                        continue;
+                    }
+                    let ink = alpha(
+                        accent,
+                        word_alpha
+                            * level
+                            * look
+                                .opacity
+                                .unwrap_or(if a.variant == 8 { 55. } else { 100. })
+                            / 100.,
+                    );
+                    match a.variant {
+                        2 => {
+                            let w = width
+                                * if look.instant
+                                    || !reading.active
+                                    || r.words
+                                        .iter()
+                                        .any(|&i| i < s.active && look.keep == Some(true))
+                                {
+                                    1.
+                                } else {
+                                    reading.progress
+                                };
+                            let start = x + if rtl { width - w } else { 0. };
+                            self.rect(
+                                out,
+                                [
+                                    start,
+                                    line.y + look.offset.unwrap_or(l.size * 0.46),
+                                    w,
+                                    look.thickness.unwrap_or(3.),
+                                ],
+                                ink,
+                                0.,
+                                0.,
+                            );
+                        }
+                        8 | 9 => {
+                            let bar = a.variant == 9;
+                            let padding = look.padding_x.unwrap_or(6.);
+                            let h = if bar {
+                                look.thickness.unwrap_or(if s.on("line-background-enable") {
+                                    s.num("line-background-height", 12.)
+                                } else {
+                                    12.
+                                })
+                            } else {
+                                height + 2. * look.padding_y.unwrap_or(2.)
+                            };
+                            let y = line.y
+                                + look.offset.unwrap_or(if bar {
+                                    if s.on("line-background-enable") {
+                                        s.num("line-background-position", 15.)
+                                    } else {
+                                        15.
+                                    }
+                                } else {
+                                    0.
+                                })
+                                - h * 0.5;
+                            let adjacent = |index: usize| {
+                                line.words.get(index).is_some_and(|other| {
+                                    let run = &s.r.runs[other.index];
+                                    s.level(run, a) > 0.
+                                })
+                            };
+                            let first = j.min(neighbor.unwrap_or(j));
+                            let last = j.max(neighbor.unwrap_or(j));
+                            let joined = [first > 0 && adjacent(first - 1), adjacent(last + 1)];
+                            let [left, right] = if rtl { [joined[1], joined[0]] } else { joined };
+                            let pad = [left, right].map(|join| {
+                                if bar && join {
+                                    l.size * 0.15
+                                } else {
+                                    padding
+                                }
+                            });
+                            self.bar(
+                                out,
+                                [x - pad[0], y, width + pad[0] + pad[1], h],
+                                ink,
+                                [left, right].map(|join| {
+                                    if bar && join {
+                                        0.
+                                    } else {
+                                        look.radius.unwrap_or(6.)
+                                    }
+                                }),
+                            );
+                        }
+                        12 => {
+                            for pair in look.css.as_deref().unwrap_or("color: #ffd17a").split(';') {
+                                if let Some((name, value)) = pair.split_once(':') {
+                                    let value = value.trim().trim_end_matches("!important").trim();
+                                    match name.trim() {
+                                        "color" => {
+                                            tint = true;
+                                            fill = mix(fill, color(value), level)
+                                        }
+                                        "background" | "background-color" => {
+                                            if !r.verse || neighbor.is_none() {
+                                                background_bounds = [x, width, height];
+                                                background = mix(background, color(value), level);
+                                            }
+                                        }
+                                        "opacity" => {
+                                            word_alpha *= 1.
+                                                + (value.parse::<f32>().unwrap_or(1.).clamp(0., 1.)
+                                                    - 1.)
+                                                    * level
+                                        }
+                                        "text-decoration" => {
+                                            if !r.verse || neighbor.is_none() {
+                                                underline_bounds = [x, width, height];
+                                                underline += (if value.contains("underline") {
+                                                    1.
+                                                } else {
+                                                    0.
+                                                } - underline)
+                                                    * level;
+                                            }
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                for &a in &filters {
+                    fx.filter(a, &mut pose, &mut fill, &mut filter);
+                }
+                let tube = if neon_enabled {
+                    let c = inline.ink("text-neon-color");
+                    let radius = inline.num("text-intensity", 0.);
+                    Some(neon.iter().fold((c, radius), |(ink, r), &a| {
+                        fx.neon(a, ink, r, &mut fill, &mut pose)
+                    }))
+                } else {
+                    None
+                };
+                if background[3] > 0. {
+                    let [left, width, height] = background_bounds;
+                    let x = local.padding_x.unwrap_or(4.);
+                    let y = local.padding_y.unwrap_or(2.);
+                    self.rect(
+                        out,
+                        [
+                            left - x,
+                            line.y - height * 0.5 - y,
+                            width + 2. * x,
+                            height + 2. * y,
+                        ],
+                        alpha(background, word_alpha),
+                        local.radius.unwrap_or(5.),
+                        0.,
+                    );
+                }
+                if underline > 0. {
+                    let ink = local.underline_color.as_deref().map(color).unwrap_or(fill);
+                    let h = local.thickness.unwrap_or(l.size * 0.08);
+                    let y = local.offset.unwrap_or(l.size * 0.30);
+                    // Un seul segment inline reste souligné dans les espaces entre deux mots.
+                    let [mut left, width, _] = underline_bounds;
+                    let mut right = left + width;
+                    if let Some(next) = line.words.get(j + 1).filter(|v| v.index == word.index) {
+                        if next.x > word.x {
+                            right = next.x;
+                        } else {
+                            left = next.x + next.width;
+                        }
+                    }
+                    self.rect(
+                        out,
+                        [left, line.y + y, right - left, h],
+                        alpha(ink, word_alpha * underline),
+                        0.,
+                        0.,
+                    );
+                }
+                if let (Some(frame), Some(key)) = (frame.as_deref_mut(), &r.edit) {
+                    if word_alpha > 0. && pose.opacity > 0. && s.text_fade() > 0. {
+                        frame.words.push((
+                            key.clone(),
+                            [word.x, line.y - word.height * 0.5, word.width, word.height],
+                            pose.affine(),
+                        ));
+                    }
+                }
+                let back = glyphs.len();
+                let front = foreground.len();
+                for tile in &word.tiles {
+                    let word_alpha = word_alpha * tile.guide.map_or(1., |i| guide_alpha[i]);
+                    let area = [
+                        word.x + tile.origin[0],
+                        line.y + tile.origin[1],
+                        tile.area[2] / tile.mask_scale,
+                        tile.area[3] / tile.mask_scale,
+                    ];
+                    let paint = |to: &mut Vec<Instance>,
+                                 ink: Color,
+                                 offset: Point,
+                                 sigma: f32,
+                                 channel: f32| {
+                        if ink[3] > 0. {
+                            let mut rect = area;
+                            rect[0] += offset[0];
+                            rect[1] += offset[1];
+                            to.push(super::instance([
+                                rect,
+                                tile.area,
+                                self.transform,
+                                alpha(ink, word_alpha),
+                                [channel, sigma, tile.mask_scale, 0.],
+                                filter,
+                                [0.; 4],
+                                [0.; 4],
+                            ]));
+                        }
+                    };
+                    if let Some((c, offset, sigma)) = shadow_style {
+                        let (ink, at, soft) = shadow
+                            .iter()
+                            .fold((c, offset, sigma), |(ink, at, soft), &a| {
+                                fx.shadow(a, ink, at, soft)
+                            });
+                        paint(&mut glyphs, ink, at, soft + blur, 1.);
+                        if shadow.iter().any(|a| a.variant == 4) {
+                            paint(
+                                &mut glyphs,
+                                [1., 0.4, 0.5, c[3]],
+                                [-at[0], at[1]],
+                                soft + blur,
+                                1.,
+                            );
+                        }
+                    }
+                    if let Some(c) = &local.shadow_color {
+                        paint(
+                            &mut glyphs,
+                            alpha(
+                                color(c),
+                                reveal * local.shadow_opacity.unwrap_or(75.) / 100.,
+                            ),
+                            [local.shadow_x.unwrap_or(2.), local.shadow_y.unwrap_or(3.)],
+                            local.shadow_blur.unwrap_or(4.) + blur,
+                            1.,
+                        );
+                    }
+                    if let Some((ink, radius)) = tube {
+                        let start = glyphs.len();
+                        // Le liseré du tube reste fin, même quand la diffusion augmente.
+                        let strength = radius / (radius + 10.);
+                        for f in [1.5, 0.7, 0.25] {
+                            paint(&mut glyphs, ink, [0.; 2], radius * f + blur, 3.);
+                        }
+                        if radius > 0. {
+                            paint(&mut glyphs, ink, [0.; 2], blur, 2.);
+                        }
+                        for q in &mut glyphs[start..] {
+                            q[4][3] = if q[4][0] == 2. {
+                                (l.size * 0.05 * strength).min(4.)
+                            } else {
+                                1. + 2. * strength
+                            };
+                            // Si le filtre occupe le remplissage, le reflet néon suit ses halos.
+                            if fx.filter_sweep.is_some() {
+                                q[8..10].copy_from_slice(&fx.neon_sweeps);
+                            }
+                        }
+                    }
+                    let mut halo = |ink: Color, radius: f32| {
+                        for f in [1., 0.5, 0.25] {
+                            paint(&mut glyphs, ink, [0.; 2], radius * f + blur, 1.);
+                        }
+                    };
+                    if inline.on("text-glow-enable") {
+                        let c = inline.ink("text-glow-color");
+                        let radius = inline.num("text-glow-blur", 0.);
+                        let (ink, blur) = glow.iter().fold((c, radius), |(ink, radius), &a| {
+                            fx.glow(a, ink, radius, center[0])
+                        });
+                        halo(ink, blur);
+                    }
+                    if let Some(glow) = &r.glow {
+                        if reveal > 0. {
+                            halo(
+                                alpha(
+                                    color(glow),
+                                    reveal * local.glow_intensity.unwrap_or(100.) / 100.,
+                                ),
+                                local.glow_radius.unwrap_or(12.),
+                            );
+                        }
+                    }
+
+                    if let Some((ink, radius)) = fx.extra {
+                        halo(ink, radius);
+                    }
+                    if pose.light() > 0. {
+                        halo(fill, pose.light());
+                    }
+                    let mut fill_ink = if tint {
+                        fill
+                    } else {
+                        tile.color.unwrap_or(fill)
+                    };
+                    if let Some(ink) = local
+                        .outline_color
+                        .as_deref()
+                        .map(|c| {
+                            alpha(
+                                color(c),
+                                reveal * local.outline_opacity.unwrap_or(100.) / 100.,
+                            )
+                        })
+                        .or(stroke)
+                    {
+                        let mut ink = ink;
+                        let mut spread = 0.;
+                        let mut shaders = [[0.; 4]; 2];
+                        for &a in &outline {
+                            let (color, amount, shader) = fx.outline(a, ink);
+                            ink = color;
+                            spread += amount;
+                            if shader[0] != 0. {
+                                shaders[usize::from(shaders[0][0] != 0.)] = shader;
+                            }
+                        }
+                        let start = foreground.len();
+                        paint(&mut foreground, ink, [0.; 2], blur, 2.);
+                        if let Some(q) = foreground.get_mut(start) {
+                            q[4][3] = spread.min(6.);
+                            q[8..10].copy_from_slice(&shaders);
+                        }
+                        if let Some(a) = outline.iter().find(|a| a.variant == 5) {
+                            fill_ink[3] *= a.progress;
+                        }
+                    }
+                    let start = foreground.len();
+                    paint(&mut foreground, fill_ink, [0.; 2], blur, 1.);
+                    if let Some(q) = foreground.get_mut(start) {
+                        if tile.color.is_none() {
+                            if let Some(sweep) = fx.filter_sweep {
+                                q[8] = sweep;
+                            } else {
+                                q[8..10].copy_from_slice(&fx.neon_sweeps);
+                            }
+                        }
+                        // Le reflet reste indépendant des balayages néon et filtre.
+                        if let Some((at, width, intensity)) = reflection {
+                            q[5][2] = at - q[0][0];
+                            q[5][3] = width;
+                            q[4][3] = intensity;
+                        }
+                    }
+                }
+                if animating {
+                    pose.apply(&mut out[begin..]);
+                    pose.apply(&mut glyphs[back..]);
+                    pose.apply(&mut foreground[front..]);
+                }
+            }
+        }
+        out.append(&mut glyphs);
+        out.append(&mut foreground);
+    }
+    /// Rectangle englobant une fois les transformations appliquées.
+    fn bounds(&self) -> Color {
+        let [x, y, a, b] = self.transform;
+        let w = (self.layout.width * a.abs() + self.layout.height * b.abs()) * 0.5;
+        let h = (self.layout.height * a.abs() + self.layout.width * b.abs()) * 0.5;
+        [x - w, y - h, x + w, y + h]
+    }
+}
+
+impl Cache {
+    /// Résout le temps et la disposition une seule fois pour les deux types de sorties vidéo.
+    pub fn frame(
+        &mut self,
+        atlas: &Atlas,
+        time_ms: f64,
+        card: f32,
+        mut geometry: Option<&mut FrameGeometry>,
+        gpu: Upload<'_>,
+    ) -> Result<(Uniforms, Point, Vec<Instance>, Vec<(i32, u32, bool)>), String> {
+        let Some(c) = atlas.at(time_ms) else {
+            let size = atlas.captions.first().map_or([1920., 1080.], |c| c.size);
+            if let Some(frame) = geometry {
+                frame.begin(size, 0);
+            }
+            return Ok(([[0.; 4]; 5], size, Vec::new(), Vec::new()));
+        };
+        let t = time_ms;
+        let Some(g) = c.rows.iter().find(|r| r.id == "global") else {
+            return Err("global".into());
+        };
+        let global = State::new(g, t, 0.);
+        // Durée propre aux décors et au surlignage mot à mot.
+        let fade_ms = 500.;
+        let mut promotion = Row::default();
+        if card > 0. {
+            promotion.id = "qc-promotion".into();
+            promotion.z = i32::MAX;
+            promotion
+                .styles
+                .insert("bitmap".into(), Value::from("qc-promotion"));
+            promotion.styles.insert("opacity".into(), Value::from(card));
+        }
+        let states: Vec<_> = c
+            .rows
+            .iter()
+            .filter(|r| r.id != "global" && card < 1.)
+            .chain((card > 0.).then_some(&promotion))
+            .map(|r| State::new(r, t, fade_ms))
+            .collect();
+        // Si un atlas vide ne suffit pas, réduire le suréchantillonnage de la scène.
+        // Les dispositions ainsi obtenues restent en cache pour les images suivantes.
+        'attempt: for (attempt, limit) in [4., 4., 2., 1.].into_iter().enumerate() {
+            let mut images = HashMap::new();
+            let mut items = Vec::new();
+            for s in &states {
+                if s.num("show-subtitles", 1.) <= 0. {
+                    continue;
+                }
+                // Comme CustomTextTrack.getCurrentClips, retirer le clip hors de ses plages
+                // avant de calculer le fondu, même pour une entrée plus longue que le clip.
+                if s.r.id.starts_with("custom:")
+                    && !s.r.ranges.is_empty()
+                    && !s.r.ranges.iter().any(|&[a, b]| t >= a && t <= b)
+                {
+                    continue;
+                }
+                let result = if s.r.id == "video-frame" || !s.string("bitmap").is_empty() {
+                    self.decoration(&gpu, s, c.size, geometry.is_some())
+                        .map(|instance| {
+                            if let Some((mut q, ink)) = instance {
+                                if s.r.id != "video-frame" {
+                                    let slots = s.text_slots();
+                                    let pose = Pose::new(q[2])
+                                        .group(&slots, "block", 0, 1, q[0], c.size, false, None);
+                                    pose.apply(std::slice::from_mut(&mut q));
+                                }
+                                images.insert(s.r.id.as_str(), (q, ink));
+                            }
+                            None
+                        })
+                } else {
+                    self.layout(&gpu, s, c.size[0], limit).map(Some)
+                };
+                let layout = match result {
+                    Ok(Some(l)) => l,
+                    Ok(None) => continue,
+                    Err(e) if e == "atlas" && attempt < 3 => {
+                        self.masks.clear();
+                        self.layouts.clear();
+                        self.x = 0;
+                        self.y = 0;
+                        self.shelf = 0;
+                        self.images.clear();
+                        continue 'attempt;
+                    }
+                    Err(e) => return Err(e),
+                };
+                let angle = s.num("rotation", 0.).to_radians();
+                let k = s.scale();
+                let (a, b) = (angle.cos() * k, angle.sin() * k);
+                // Le pivot du cadre reste fixe après rotation et mise à l'échelle.
+                let x = layout.width * (s.num("anchor-x", 50.) / 100. - 0.5);
+                let y = layout.height * (s.num("anchor-y", 50.) / 100. - 0.5);
+                let transform = [
+                    c.size[0] * 0.5 + s.num("horizontal-position", 0.) + (1. - a) * x + b * y,
+                    c.size[1] * 0.5 + s.num("vertical-position", 0.) + (1. - a) * y - b * x,
+                    a,
+                    b,
+                ];
+                let opacity =
+                    s.num("opacity", 1.) * s.num("group-opacity", 1.) * s.num("show-subtitles", 1.);
+                items.push(PaintRow {
+                    s,
+                    slots: s.text_slots(),
+                    pose: Pose::new(transform),
+                    scene: c.size,
+                    layout,
+                    transform,
+                    opacity,
+                    collision_y: 0.,
+                    background_range: 0..0,
+                    filter: [
+                        s.num("brightness", 100.) / 100.,
+                        s.num("contrast", 100.) / 100.,
+                        0.,
+                        0.,
+                    ],
+                });
+            }
+
+            // Le libellé et sa calligraphie réservent leur place même à opacité nulle.
+            for j in 0..items.len() {
+                let s = &items[j].s;
+                if s.r.subtitle {
+                    continue;
+                }
+                let gap = s.num("label-gap", 0.);
+                let dy = match s.r.id.as_str() {
+                    "surah-name:arabic" | "reciter-name:arabic" => {
+                        let label = items.get(j + 1).filter(|next| {
+                            s.r.id.strip_suffix(":arabic") == Some(next.s.r.id.as_str())
+                        });
+                        let height = label.map_or(0., |latin| latin.layout.height);
+                        -(height + gap) * 0.5
+                    }
+                    "surah-name" | "reciter-name" => {
+                        let height = if s.on("plain-name") {
+                            155.
+                        } else {
+                            1.5 * s.num("calligraphy-size", 0.)
+                        };
+                        (height + gap) * 0.5
+                    }
+                    _ => continue,
+                };
+                items[j].transform[1] += dy;
+            }
+            if let Some(frame) = geometry.as_deref_mut() {
+                frame.begin(c.size, items.len() + images.len());
+            }
+            if global.on("anti-collision") {
+                // Dans l'aperçu seul, conserver les décalages de départ et signaler les contacts
+                // pendant la manipulation libre. La position saisie incorpore déjà son décalage.
+                let drag = geometry
+                    .as_ref()
+                    .and_then(|_| global.get("preview-drag").as_object());
+                let target = drag.and_then(|d| d.get("target")?.as_str());
+                if let Some(offsets) = drag.and_then(|d| d.get("offsets")?.as_object()) {
+                    for item in &mut items {
+                        if let Some(dy) = offsets.get(&item.s.r.id).and_then(|v| v.as_f64()) {
+                            item.collision_y = dy as f32;
+                            item.transform[1] += item.collision_y;
+                        }
+                    }
+                }
+                let space = global.num("spacing", 0.);
+                for _ in 0..4 {
+                    let mut moved = false;
+                    for i in 0..items.len() {
+                        for j in (i + 1)..items.len() {
+                            if !items[i].s.r.subtitle
+                                || !items[j].s.r.subtitle
+                                || items[i].s.r.runs.is_empty()
+                                || items[j].s.r.runs.is_empty()
+                            {
+                                continue;
+                            }
+                            let a = items[i].bounds();
+                            let b = items[j].bounds();
+                            if a[2] + space <= b[0]
+                                || b[2] + space <= a[0]
+                                || a[3] + space <= b[1]
+                                || b[3] + space <= a[1]
+                            {
+                                continue;
+                            }
+                            if let (Some(id), Some(frame)) = (target, geometry.as_deref_mut()) {
+                                let pair = [&items[i].s.r.id, &items[j].s.r.id];
+                                if pair.iter().any(|name| name.as_str() == id) {
+                                    for name in pair {
+                                        if !frame.collisions.contains(name) {
+                                            frame.collisions.push(name.clone());
+                                        }
+                                    }
+                                }
+                                continue;
+                            }
+                            let (idx, offset) = if a[1] > b[1] {
+                                (i, b[3] - a[1])
+                            } else {
+                                (j, a[3] - b[1])
+                            };
+                            let dy = (offset + space).max(0.);
+                            items[idx].transform[1] += dy;
+                            if geometry.is_some() {
+                                items[idx].collision_y += dy;
+                            }
+                            moved = true;
+                        }
+                    }
+                    if !moved {
+                        break;
+                    }
+                }
+            }
+            let mut out = Vec::new();
+            let mut iter = items.iter_mut().peekable();
+            let mut offsets = Vec::new();
+            for s in &states {
+                offsets.push((s.r.z, out.len() as u32, s.r.subtitle));
+                if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
+                    if let Some(frame) = geometry.as_deref_mut() {
+                        frame.image(&s.r.id, &q, ink);
+                    }
+                    out.push(q)
+                } else if iter.peek().is_some_and(|item| std::ptr::eq(item.s, s)) {
+                    let item = iter.next().unwrap();
+                    let start = out.len();
+                    let (w, h) = (item.layout.width, item.layout.height);
+                    item.pose = Pose::new(item.transform).group(
+                        &item.slots,
+                        "block",
+                        0,
+                        1,
+                        [-w * 0.5, -h * 0.5, w, h],
+                        item.scene,
+                        item.s.rtl(),
+                        None,
+                    );
+                    item.background(&mut out);
+                    // Un fond indépendant reste en place pendant les entrées et sorties du texte.
+                    if !matches!(
+                        s.string("background-timing"),
+                        "always-visible" | "custom-timing"
+                    ) {
+                        item.pose.apply(&mut out[start..]);
+                    }
+                    if geometry.is_some() {
+                        item.background_range = start..out.len();
+                    }
+
+                    let start = out.len();
+                    item.draw(&mut out, geometry.as_deref_mut());
+                    // Le style d'un mot peut remplacer son opacité, mais pas le fondu du calque.
+                    let opacity = s.text_fade();
+                    if opacity < 1. {
+                        for quad in &mut out[start..] {
+                            quad[3][3] *= opacity;
+                        }
+                    }
+                    if let Some(frame) = geometry.as_deref_mut() {
+                        frame.text(
+                            &s.r.id,
+                            item.pose.affine(),
+                            [item.layout.width, item.layout.height, item.layout.size],
+                            item.layout.font_size_limit,
+                            item.collision_y,
+                            &out[start..],
+                            &out[item.background_range.clone()],
+                        );
+                    }
+                }
+            }
+            return Ok((global.overlay(), c.size, out, offsets));
+        }
+        Err("atlas".into())
+    }
+}

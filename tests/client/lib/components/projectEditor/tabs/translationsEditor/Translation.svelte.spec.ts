@@ -1,12 +1,15 @@
+import TranslationWordSelector from '$lib/components/projectEditor/tabs/translationsEditor/workspace/translation/TranslationWordSelector.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import Translation from '$lib/components/projectEditor/tabs/translationsEditor/workspace/translation/Translation.svelte';
-import { PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
-import { Edition } from '$lib/classes/Edition';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { PredefinedSubtitleTranslation } from '$lib/classes/Translation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { PredefinedSubtitleTranslation } from '$lib/classes/translations/Translation.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 
 describe('translation editor card', () => {
 	afterEach(() => {
@@ -14,10 +17,69 @@ describe('translation editor card', () => {
 		globalState.currentProject = null;
 	});
 
+	test('selects a touch range and ignores scrolling', () => {
+		const target = document.createElement('div');
+		document.body.append(target);
+		const onSelection = vi.fn();
+		try {
+			render(TranslationWordSelector, {
+				target,
+				props: {
+					words: [
+						{ text: 'First', wordIndex: 4 },
+						{ text: 'Last', wordIndex: 5 }
+					],
+					onSelection
+				}
+			});
+			const [first, last] = target.querySelectorAll('button');
+			expect(getComputedStyle(first.parentElement!).touchAction).toBe('pan-y');
+			const start = first.getBoundingClientRect();
+			const end = last.getBoundingClientRect();
+			const options = {
+				bubbles: true,
+				cancelable: true,
+				pointerType: 'touch',
+				isPrimary: true,
+				pointerId: 3,
+				clientX: start.left + 2,
+				clientY: start.top + 3
+			};
+			first.dispatchEvent(new PointerEvent('pointerdown', options));
+			first.dispatchEvent(new PointerEvent('pointercancel', options));
+			expect(onSelection).not.toHaveBeenCalled();
+			first.dispatchEvent(new PointerEvent('pointerdown', options));
+			first.dispatchEvent(
+				new PointerEvent('pointermove', {
+					...options,
+					clientX: start.left + 12,
+					clientY: start.top + 40
+				})
+			);
+			first.dispatchEvent(new PointerEvent('pointerup', options));
+			expect(onSelection).not.toHaveBeenCalled();
+			first.dispatchEvent(new PointerEvent('pointerdown', options));
+			first.dispatchEvent(
+				new PointerEvent('pointermove', {
+					...options,
+					clientX: end.left + 2,
+					clientY: end.top + 3
+				})
+			);
+			first.dispatchEvent(new PointerEvent('pointerup', options));
+			expect(onSelection).toHaveBeenCalledExactlyOnceWith(4, 5);
+		} finally {
+			target.remove();
+		}
+	});
+
 	test('renders a predefined subtitle while WBW mapping mode is active', () => {
 		const projectEditorState = new ProjectEditorState();
 		projectEditorState.translationsEditor.isTranslationWbwMappingMode = true;
-		globalState.currentProject = { projectEditorState } as never;
+		globalState.currentProject = {
+			projectEditorState,
+			content: { timeline: new Timeline([new SubtitleTrack()]) }
+		} as never;
 
 		const edition = new Edition('', 'english', 'Author', 'English', 'ltr', '', '', '', '');
 		const subtitle = new PredefinedSubtitleClip(0, 1_000, 'Sadaqa', '', false, null, null);
@@ -32,3 +94,51 @@ describe('translation editor card', () => {
 		);
 	});
 });
+
+test.each(['pointercancel', 'unmount'])(
+	'cancelling a touch drag via %s discards the preview',
+	(end) => {
+		const target = document.createElement('div');
+		document.body.append(target);
+		const onSelection = vi.fn();
+		try {
+			render(TranslationWordSelector, {
+				target,
+				props: {
+					words: [
+						{ text: 'First', wordIndex: 4 },
+						{ text: 'Last', wordIndex: 5 }
+					],
+					onSelection
+				}
+			});
+			const [first, last] = target.querySelectorAll('button');
+			for (const [type, button] of [
+				['pointerdown', first],
+				['pointermove', last],
+				[end, last]
+			] as const) {
+				if (type === 'unmount') {
+					cleanup();
+					break;
+				}
+				const r = button.getBoundingClientRect();
+				first.dispatchEvent(
+					new PointerEvent(type, {
+						bubbles: true,
+						cancelable: true,
+						pointerType: 'touch',
+						pointerId: 2,
+						isPrimary: true,
+						clientX: r.left + 3,
+						clientY: r.top + 3
+					})
+				);
+			}
+			expect(onSelection).not.toHaveBeenCalled();
+		} finally {
+			target.remove();
+			cleanup();
+		}
+	}
+);

@@ -1,94 +1,90 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
-	import ExportService from '$lib/services/ExportService';
-	import Settings from '$lib/classes/Settings.svelte';
+	import { videoDir, downloadDir, desktopDir } from '@tauri-apps/api/path';
+	import { invoke } from '@tauri-apps/api/core';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
-
-	const LL_ = get(LL);
-
-	let { description = LL_.export.exportFolderDescription() }: { description?: string } = $props();
-
-	let currentExportFolder = $state('');
-
-	onMount(async () => {
-		currentExportFolder = await ExportService.getExportFolder();
+	import toast from 'svelte-5-french-toast';
+	const settings = $derived(globalState.settings!.persistentUiState);
+	const key = isAndroid ? 'androidExportFolder' : 'videoExportFolder';
+	const path = $derived(settings[key] || '');
+	let folders = $state<string[]>(isAndroid ? ['', 'Quran Caption', 'Video'] : ['']);
+	onMount(() => {
+		if (!isAndroid)
+			void Promise.allSettled([videoDir(), downloadDir(), desktopDir()]).then(
+				(results) => (folders = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
+			);
 	});
-
-	function setCustomExportFolder(value: string) {
-		currentExportFolder = value;
-		if (!globalState.settings) return;
-		globalState.settings.persistentUiState.videoExportFolder = value.trim();
+	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
+	const choices = $derived([...new Set(['', ...folders, path])]);
+	/** @param {string} folder Chemin local ou URI Android. @returns {string} Nom court du dossier. */
+	function label(folder: string): string {
+		if (!isAndroid)
+			return folder.split(/[/\\]/).filter(Boolean).at(-1) || 'Quran Caption / exports';
+		if (folders.includes(folder)) return folder ? 'Download/' + folder : 'Download';
+		return decodeURIComponent(folder.split('/').at(-1)!);
 	}
-
-	async function persistCustomExportFolder() {
-		if (!globalState.settings) return;
-
-		const normalizedPath = currentExportFolder.trim();
-		globalState.settings.persistentUiState.videoExportFolder = normalizedPath;
-
-		// Empty input means "use default export location".
-		if (!normalizedPath) {
-			currentExportFolder = await ExportService.getExportFolder();
-		} else {
-			currentExportFolder = normalizedPath;
-		}
-
-		await Settings.save();
-	}
-
-	async function changeExportFolder() {
-		const selected = await open({
-			directory: true,
-			multiple: false,
-			defaultPath: currentExportFolder
-		});
-
-		if (selected) {
-			globalState.settings!.persistentUiState.videoExportFolder = selected as string;
-			currentExportFolder = selected as string;
+	/** @param {string} next Destination choisie. @returns {Promise<void>} Persistance après validation. */
+	async function change(next: string) {
+		try {
+			if (next === 'pick') {
+				const selected = isAndroid
+					? await invoke<string>('pick_android_export_folder')
+					: await open({ directory: true, multiple: false, defaultPath: path || undefined });
+				if (!selected) return;
+				next = selected;
+			}
+			settings[key] = next;
 			await Settings.save();
+		} catch (error) {
+			toast.error(String(error));
 		}
-	}
-
-	async function resetExportFolder() {
-		globalState.settings!.persistentUiState.videoExportFolder = '';
-		currentExportFolder = await ExportService.getExportFolder();
-		await Settings.save();
 	}
 </script>
 
-{#if description}
-	<p class="text-thirdly text-sm mb-4">{description}</p>
-{/if}
+<label>
+	{$LL.export.desk.save()}
+	<button
+		class="destination"
+		title={path || label(path)}
+		aria-haspopup="menu"
+		aria-expanded="false"
+		onclick={(event) => menu?.show(event)}
+	>
+		<Icon name="FolderOpen" size={16} /><span class="flex-1 truncate text-start">{label(path)}</span
+		><Icon name="ChevronDown" size={14} />
+	</button>
+</label>
+<ContextMenu bind:this={menu}>
+	{#each choices as folder}
+		<Item title={folder || label(folder)} onclick={() => change(folder)}>
+			<Icon name="FolderOpen" size={16} />
+			<span class="flex-1 truncate">{label(folder)}</span>
+			{#if folder === path}<Icon name="Check" size={16} />{/if}
+		</Item>
+	{/each}
+	<li role="separator" class="my-1 border-t border-color"></li>
+	<Item onclick={() => change('pick')}
+		><Icon name="Plus" size={16} />{$LL.export.desk.folder()}</Item
+	>
+</ContextMenu>
 
-<div class="flex flex-col gap-2 w-full">
-	<div class="flex items-center gap-2 w-full">
-		<input
-			type="text"
-			class="flex-1 min-w-0 bg-secondary border border-color rounded p-2 text-sm text-secondary"
-			title={currentExportFolder}
-			bind:value={currentExportFolder}
-			oninput={(event) => setCustomExportFolder((event.currentTarget as HTMLInputElement).value)}
-			onblur={persistCustomExportFolder}
-			onkeydown={(event) => {
-				if (event.key === 'Enter') {
-					(event.currentTarget as HTMLInputElement).blur();
-				}
-			}}
-		/>
-		<button class="btn-accent px-3 py-2 text-sm cursor-pointer" onclick={changeExportFolder}>
-			{$LL.export.browse()}
-		</button>
-	</div>
-	{#if globalState.settings?.persistentUiState.videoExportFolder}
-		<button
-			class="text-accent-primary text-xs self-start cursor-pointer ms-auto opacity-50 hover:underline underline-offset-2"
-			onclick={resetExportFolder}
-		>
-			{$LL.export.resetToDefault()}
-		</button>
-	{/if}
-</div>
+<style>
+	label button.destination {
+		background: var(--bg-primary);
+		border: 1px solid var(--line);
+		padding-inline: 10px;
+		height: 38px;
+		color: var(--text-primary);
+	}
+	label button.destination:hover,
+	label button.destination:global([aria-expanded='true']) {
+		border-color: var(--blue);
+	}
+</style>

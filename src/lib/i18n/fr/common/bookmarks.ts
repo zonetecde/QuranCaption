@@ -1,0 +1,31 @@
+export default {
+	bookmarkVerse: 'Marquer le verset',
+	addVerseToCollections: 'Ajouter le verset {key} à une ou plusieurs collections Quran.com.',
+	loadingCollections: 'Chargement de vos collections Quran.com...',
+	collectionError: 'Erreur de collection',
+	availableCollections: 'Collections disponibles',
+	hideForm: 'Masquer le formulaire',
+	newCollection: 'Nouvelle collection',
+	createFirstCollection: 'Créez votre première collection',
+	createNewCollection: 'Créer une nouvelle collection',
+	newCollectionDescription:
+		'La nouvelle collection sera créée sur Quran.com et sélectionnée automatiquement.',
+	collectionName: 'Nom de la collection',
+	creating: 'Création...',
+	create: 'Créer',
+	noCollectionsFound: 'Aucune collection trouvée',
+	createOneAbove: 'Créez-en une ci-dessus, puis marquez le verset {key} dedans.',
+	updatedDate: 'Mis à jour {date}',
+	collectionsSelected: '{count} {{count:collection sélectionnée|collections sélectionnées}}',
+	saveChanges: 'Enregistrer les modifications',
+	unableToLoadCollections: 'Impossible de charger vos collections Quran.com.',
+	collectionCreated: 'Collection « {name} » créée.',
+	unableToCreateCollection: 'Impossible de créer cette collection.',
+	unableToUpdateVerse:
+		'Impossible de mettre à jour le verset {verseKey} dans les collections sélectionnées.',
+	addedToCollection: 'ajouté à 1 collection',
+	addedToCollections: 'ajouté à {count} {{count:collection|collections}}',
+	removedFromCollection: 'retiré de 1 collection',
+	removedFromCollections: 'retiré de {count} {{count:collection|collections}}',
+	verseWasUpdated: 'Le verset {verseKey} a été {changes}.'
+} as const;

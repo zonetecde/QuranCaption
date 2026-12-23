@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { TrackType } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
+	GlobalTimedOverlayTimelineClip,
 	getTimelineCustomClipLayout,
 	getSnappedTimelineCustomClipTime,
 	type TimelineCustomClipLike
@@ -39,12 +39,10 @@ describe('getTimelineCustomClipLayout', () => {
 	});
 
 	it('keeps always-show clips on their own full-duration lane', () => {
-		const alwaysShow = {
+		const alwaysShow = Object.assign(Object.create(GlobalTimedOverlayTimelineClip.prototype), {
 			id: 'always-show',
-			startTime: 0,
-			endTime: 1_000,
 			getAlwaysShow: () => true
-		} as unknown as TimelineCustomClipLike;
+		});
 		const timed = {
 			id: 'timed',
 			startTime: 2_000,
@@ -81,8 +79,8 @@ describe('getTimelineCustomClipLayout', () => {
 			content: {
 				videoStyle,
 				timeline: {
-					getFirstTrack: (trackType: TrackType) =>
-						trackType === TrackType.CustomClip ? customTrack : subtitleTrack
+					getSubtitleTrack: () => subtitleTrack,
+					getCustomClipTrack: () => customTrack
 				}
 			},
 			projectEditorState: { timeline: { zoom: 1_000 } }

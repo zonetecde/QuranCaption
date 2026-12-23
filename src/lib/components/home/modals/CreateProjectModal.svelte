@@ -1,31 +1,38 @@
 <script lang="ts">
-	import { ProjectDetail, Utilities } from '$lib/classes';
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { openProject } from '$lib/editor/session/openProject';
+	import { display } from '$lib/runes/display.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+	import { Utilities } from '$lib/core/Utilities';
 	import {
 		getProjectVideoDimensions,
 		ProjectService,
 		type ProjectVideoQuality
-	} from '$lib/services/ProjectService';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/services/project/ProjectService';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import AutocompleteInput from '$lib/components/misc/AutocompleteInput.svelte';
-	import RecitersManager from '$lib/classes/Reciter';
-	import { discordService } from '$lib/services/DiscordService';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import {
-		DEFAULT_PROJECT_TYPE,
-		PROJECT_TYPE_OPTIONS,
-		type ProjectType
-	} from '$lib/types/projectType';
-	import { SettingsTab } from '$lib/classes/Settings.svelte';
+	import AutocompleteInput from '$lib/components/shared/AutocompleteInput.svelte';
+	import SpeakersManager from '$lib/classes/project/Speaker';
+	import type { ProjectKind } from '$lib/classes/project/Project';
+	import RecitersManager from '$lib/classes/quran/Reciter';
+	import { discordService } from '$lib/services/app/DiscordService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import Icon from '../../shared/Icon.svelte';
+	import { onMount, untrack } from 'svelte';
 
 	type VideoFormat = 'landscape' | 'portrait' | 'square' | 'custom';
 
-	let { close } = $props();
+	let { close, initialKind = 'recitation' }: { close: () => void; initialKind?: ProjectKind } =
+		$props();
 
 	let name: string = $state('');
 	let reciter: string = $state('');
+	let speaker = $state('');
+	let kind = $state<ProjectKind>(untrack(() => initialKind));
+	const kinds = ['recitation', 'speech'] as const;
 	let selectedVideoFormat = $state<VideoFormat>('landscape');
 	let selectedVideoQuality = $state<ProjectVideoQuality>('1080p');
 	let customVideoDimensions = $state({ width: 1920, height: 1080 });
@@ -34,15 +41,6 @@
 			? customVideoDimensions
 			: getProjectVideoDimensions(selectedVideoFormat, selectedVideoQuality)
 	);
-	let projectType: ProjectType = $state(
-		globalState.settings?.defaultValuesSettings.projectCategories.includes(DEFAULT_PROJECT_TYPE)
-			? DEFAULT_PROJECT_TYPE
-			: (globalState.settings?.defaultValuesSettings.projectCategories[0] ?? DEFAULT_PROJECT_TYPE)
-	);
-	let projectTypeOptions: readonly ProjectType[] = $derived(
-		globalState.settings?.defaultValuesSettings.projectCategories ?? PROJECT_TYPE_OPTIONS
-	);
-	let homeCopy = $derived($LL.home as unknown as { addCategoryOption: () => string });
 	let videoFormats = $derived([
 		{
 			value: 'landscape' as const,
@@ -72,32 +70,22 @@
 	const videoQualities: Array<{ value: ProjectVideoQuality; label: string }> = [
 		{ value: '720p', label: '720p' },
 		{ value: '1080p', label: '1080p' },
-		{ value: '1440p', label: '1440p (2K)' },
-		{ value: '2160p', label: '2160p (4K)' }
+		{ value: '1440p', label: '1440p' },
+		{ value: '2160p', label: '4K' }
 	];
-	const ADD_CATEGORY_VALUE = '__add_category__';
-
-	$effect(() => {
-		if (!projectTypeOptions.includes(projectType)) {
-			projectType = projectTypeOptions[0] ?? DEFAULT_PROJECT_TYPE;
-		}
+	let nameInput: HTMLInputElement;
+	onMount(() => {
+		if (!display.compact) nameInput.focus();
 	});
-
-	/**
-	 * Sélectionne une catégorie ou ouvre directement leur gestion dans les paramètres.
-	 * @param {Event} event Événement de changement de la liste.
-	 * @returns {void}
-	 */
-	function handleProjectTypeChange(event: Event): void {
-		const value = (event.currentTarget as HTMLSelectElement).value;
-		if (value === ADD_CATEGORY_VALUE) {
-			(event.currentTarget as HTMLSelectElement).value = projectType;
-			globalState.uiState.settingsTab = SettingsTab.DEFAULT_VALUES;
-			globalState.uiState.isSettingsOpen = true;
-			return;
-		}
-		projectType = value;
-	}
+	const validDimensions = $derived(
+		Number.isInteger(videoDimensions.width) &&
+			Number.isInteger(videoDimensions.height) &&
+			videoDimensions.width >= 256 &&
+			videoDimensions.width <= 7680 &&
+			videoDimensions.height >= 144 &&
+			videoDimensions.height <= 4320
+	);
+	let opening = $state(false);
 
 	async function createProjectButtonClick() {
 		// Vérifie que le nom du projet n'est pas vide
@@ -108,21 +96,31 @@
 
 		// Vérifie que ni le nom ni le récitateur contiennent des chars interdit
 		// par windows pour les noms de fichiers
-		if (Utilities.isPathNotSafe(name) || Utilities.isPathNotSafe(reciter)) {
+		if (
+			Utilities.isPathNotSafe(name) ||
+			Utilities.isPathNotSafe(kind === 'speech' ? speaker : reciter)
+		) {
 			toast.error(get(LL).home.projectNameInvalidCharacters());
 			return;
 		}
 
-		const project = await ProjectService.createEmptyProject({
+		if (!validDimensions || opening) return;
+		opening = true;
+		const project = ProjectService.createEmptyProject({
 			name,
+			kind,
+			speaker,
 			reciter,
-			projectType,
 			videoDimensions
 		});
-		AnalyticsService.trackProjectCreated(projectType, reciter.trim().length > 0);
-
-		// Ouvre le projet
-		globalState.currentProject = project;
+		if (!(await openProject(project))) {
+			opening = false;
+			return;
+		}
+		AnalyticsService.trackProjectCreated(
+			kind,
+			(kind === 'speech' ? speaker : reciter).trim().length > 0
+		);
 
 		// Discord Rich Presence
 		discordService.setEditingState();
@@ -131,251 +129,238 @@
 	}
 </script>
 
-<div
-	data-tour-id="create-project-modal"
-	class="bg-secondary border-color border rounded-2xl w-[700px] max-h-[90vh] shadow-2xl shadow-black flex flex-col relative"
->
-	<div
-		class="bg-gradient-to-r from-accent to-bg-accent rounded-t-2xl px-6 py-6 border-b border-color"
-	>
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-4">
-				<div
-					class="w-12 h-12 bg-accent-primary rounded-full flex items-center justify-center shadow-lg"
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape') close();
+	}}
+/>
+<div use:modalSheet={close} class="modal-surface panel text-primary flex flex-col">
+	<ModalHeader icon="create_new_folder" title={$LL.home.newProject()} {close} />
+	<div class="body overflow-y-auto min-h-0">
+		<div class="grid grid-cols-2 gap-2.5" role="group" aria-label={$LL.home.projectKind()}>
+			{#each kinds as value (value)}
+				<button
+					class="choice flex flex-col text-start gap-1.5"
+					aria-pressed={kind === value}
+					onclick={() => (kind = value)}
 				>
-					<span class="material-icons text-black text-xl">add_circle</span>
-				</div>
-				<div>
-					<h2 class="text-2xl font-bold text-primary">{$LL.home.createNewProject()}</h2>
-					<p class="text-sm text-thirdly">{$LL.home.startYourProject()}</p>
-				</div>
-			</div>
-
-			<!-- Close button -->
-			<button
-				class="w-10 h-10 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary group cursor-pointer"
-				onclick={close}
-			>
-				<span class="material-icons text-lg group-hover:rotate-90 transition-transform duration-200"
-					>close</span
-				>
-			</button>
-		</div>
-	</div>
-	<!-- Content -->
-	<div class="p-8 space-y-6 overflow-y-auto">
-		<!-- Project Name Field -->
-		<div class="space-y-2">
-			<label for="name" class="flex items-center gap-2 text-sm font-semibold text-primary">
-				<span class="material-icons text-accent-primary text-base">edit</span>
-				{$LL.home.projectName()}
-			</label>
-			<div class="relative">
-				<input
-					bind:value={name}
-					name="name"
-					type="text"
-					maxlength={ProjectDetail.NAME_MAX_LENGTH}
-					class="w-full"
-					placeholder={$LL.home.taraweehExample()}
-					autocomplete="off"
-					onkeydown={(event) => {
-						if (event.key === 'Enter') {
-							createProjectButtonClick();
-						}
-					}}
-				/>
-				<div class="absolute end-3 top-1/2 transform -translate-y-1/2">
-					<span class="text-xs text-thirdly bg-bg-secondary px-2 py-1 rounded-md">
-						{name.length}/{ProjectDetail.NAME_MAX_LENGTH}
-					</span>
-				</div>
-			</div>
-		</div>
-		<!-- Reciter Field with Autocomplete -->
-		<div data-tour-hide-tooltip-on-focus style="position: relative; z-index: 1000;">
-			<AutocompleteInput
-				bind:value={reciter}
-				suggestions={RecitersManager.getRecitersWithCustomOnes()}
-				placeholder={$LL.home.searchReciters()}
-				maxlength={ProjectDetail.RECITER_MAX_LENGTH}
-				icon="person"
-				labelIcon="record_voice_over"
-				label={$LL.home.reciter()}
-				onEnterPress={createProjectButtonClick}
-			/>
-		</div>
-		<div data-tour-id="create-project-tour-anchor" aria-hidden="true"></div>
-
-		<div class="space-y-3 rounded-xl border border-color bg-bg-secondary p-3">
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-2 text-sm font-semibold text-primary">
-					<span class="material-icons text-accent-primary text-base">screen_rotation</span>
-					{$LL.export.videoQualityOrientation()}
-				</div>
-				<p class="text-xs whitespace-nowrap text-thirdly">
-					{videoDimensions.width} × {videoDimensions.height}
-				</p>
-			</div>
-
-			<div class="grid grid-cols-4 gap-2">
-				{#each videoFormats as format (format.value)}
-					<button
-						type="button"
-						aria-pressed={selectedVideoFormat === format.value}
-						class="flex min-h-20 flex-col items-center justify-center gap-0.5 rounded-lg border px-1.5 py-2 transition-all {selectedVideoFormat ===
-						format.value
-							? 'border-accent-primary bg-accent text-accent-primary shadow-md'
-							: 'border-color bg-primary text-secondary hover:border-accent-primary hover:text-primary'}"
-						onclick={() => (selectedVideoFormat = format.value)}
+					<span class="flex justify-between w-full text-secondary"
+						><Icon
+							name={value === 'speech' ? 'Mic' : 'BookOpen'}
+							size={20}
+						/>{#if kind === value}<span
+								class="material-icons-outlined text-accent-primary text-base!">check_circle</span
+							>{/if}</span
 					>
-						<span class="material-icons text-2xl">{format.icon}</span>
-						<span class="text-xs font-semibold text-primary">{format.ratio}</span>
-						<span class="text-xs">{format.label}</span>
-					</button>
-				{/each}
+					<strong>{$LL.home[value]()}</strong><small
+						>{value === 'speech' ? $LL.home.speechHint() : $LL.home.recitationHint()}</small
+					>
+				</button>
+			{/each}
+		</div>
+		<label for="name">{$LL.home.projectName()}</label>
+		<input
+			id="name"
+			name="name"
+			bind:this={nameInput}
+			bind:value={name}
+			maxlength={ProjectDetail.NAME_MAX_LENGTH}
+			placeholder={kind === 'speech' ? $LL.home.speechExample() : $LL.home.taraweehExample()}
+			autocomplete="off"
+			onkeydown={(e) => {
+				if (e.key === 'Enter' && !e.isComposing) void createProjectButtonClick();
+			}}
+		/>
+		<div class="relative z-10">
+			<div class="label">
+				{kind === 'speech' ? $LL.home.speaker() : $LL.home.reciter()}
+				<small>{$LL.home.library.optional()}</small>
 			</div>
-
-			{#if selectedVideoFormat === 'custom'}
-				<div class="flex items-center gap-3">
-					<input
-						type="number"
-						bind:value={customVideoDimensions.width}
-						min="256"
-						max="7680"
-						class="w-full"
-					/>
-					<span class="text-thirdly">×</span>
-					<input
-						type="number"
-						bind:value={customVideoDimensions.height}
-						min="144"
-						max="4320"
-						class="w-full"
-					/>
-				</div>
+			{#if kind === 'speech'}
+				<AutocompleteInput
+					bind:value={speaker}
+					showEverything
+					suggestions={SpeakersManager.getSpeakersWithCustomOnes(globalState.userProjectsDetails)}
+					placeholder={$LL.home.searchSpeakers()}
+					maxlength={ProjectDetail.SPEAKER_MAX_LENGTH}
+					icon=""
+					onEnterPress={createProjectButtonClick}
+				/>
 			{:else}
-				<div class="space-y-1.5">
-					<p class="text-xs font-medium text-thirdly">{$LL.export.quality()}</p>
-					<div class="grid grid-cols-4 gap-2">
-						{#each videoQualities as quality (quality.value)}
-							<button
-								type="button"
-								aria-pressed={selectedVideoQuality === quality.value}
-								class="rounded-lg border px-2 py-1.5 text-xs font-medium transition-all {selectedVideoQuality ===
-								quality.value
-									? 'border-accent-primary bg-accent text-accent-primary'
-									: 'border-color text-secondary hover:border-accent-primary hover:text-primary'}"
-								onclick={() => (selectedVideoQuality = quality.value)}
-							>
-								{quality.label}
-							</button>
-						{/each}
-					</div>
-				</div>
+				<AutocompleteInput
+					bind:value={reciter}
+					showEverything
+					suggestions={RecitersManager.getRecitersWithCustomOnes(globalState.userProjectsDetails)}
+					placeholder={$LL.home.searchReciters()}
+					maxlength={ProjectDetail.RECITER_MAX_LENGTH}
+					icon=""
+					onEnterPress={createProjectButtonClick}
+				/>
 			{/if}
 		</div>
-
-		<div class="space-y-2">
-			<label for="project-type" class="flex items-center gap-2 text-sm font-semibold text-primary">
-				<span class="material-icons text-accent-primary text-base">folder_special</span>
-				{$LL.home.type()}
-			</label>
-			<div class="relative">
-				<select
-					id="project-type"
-					value={projectType}
-					onchange={handleProjectTypeChange}
-					class="w-full rounded-xl border border-color bg-bg-secondary px-4 py-3 text-primary shadow-inner"
-				>
-					{#each projectTypeOptions as option (option)}
-						<option value={option}>{option}</option>
-					{/each}
-					<option value={ADD_CATEGORY_VALUE}>{homeCopy.addCategoryOption()}</option>
-				</select>
-				<span
-					class="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 material-icons text-thirdly"
-				>
-					expand_more
-				</span>
-			</div>
+		<div class="label flex justify-between">
+			{$LL.home.library.videoFormat()}
+			<small dir="ltr">{videoDimensions.width ?? ''} × {videoDimensions.height ?? ''} px</small>
 		</div>
-	</div>
-
-	<!-- Footer -->
-	<div class="border-t border-color bg-primary px-8 py-6 rounded-b-2xl">
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-2 text-sm text-thirdly">
-				<span class="material-icons text-accent-secondary">info</span>
-				<span>{$LL.home.fillInDetails()}</span>
-			</div>
-
-			<div class="flex gap-3">
+		<div class="grid grid-cols-4 gap-2">
+			{#each videoFormats as format (format.value)}
 				<button
-					class="px-6 py-2.5 font-medium text-primary border border-color rounded-lg hover:bg-accent hover:border-accent-primary transition-all duration-200 cursor-pointer"
-					onclick={close}
+					class="choice ratio flex flex-col items-center justify-center gap-1"
+					title={format.label}
+					aria-pressed={selectedVideoFormat === format.value}
+					class:border-accent-primary={selectedVideoFormat === format.value}
+					onclick={() => (selectedVideoFormat = format.value)}
 				>
-					{$LL.common.cancel()}
+					<span class="material-icons-outlined text-xl!">{format.icon}</span>
+					{format.value === 'custom' ? $LL.common.custom() : format.ratio}
 				</button>
-				<button
-					class="px-8 py-2.5 font-medium bg-accent-primary text-black rounded-lg hover:bg-blue-400 transition-all duration-200 flex items-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-					onclick={createProjectButtonClick}
-					disabled={name.trim() === ''}
-				>
-					<span class="material-icons text-lg">add</span>
-					{$LL.home.createProject()}
-				</button>
-			</div>
+			{/each}
 		</div>
+		{#if selectedVideoFormat === 'custom'}
+			<div class="flex items-center gap-3 mt-2" dir="ltr">
+				<input
+					type="number"
+					bind:value={customVideoDimensions.width}
+					min="256"
+					max="7680"
+					aria-label={$LL.home.library.width()}
+				/>
+				×
+				<input
+					type="number"
+					bind:value={customVideoDimensions.height}
+					min="144"
+					max="4320"
+					aria-label={$LL.home.library.height()}
+				/>
+			</div>
+		{:else}
+			<div class="quality grid grid-cols-4 bg-primary rounded-lg p-1 mt-2.5">
+				{#each videoQualities as quality (quality.value)}
+					<button
+						class="rounded-md font-semibold"
+						aria-pressed={selectedVideoQuality === quality.value}
+						onclick={() => (selectedVideoQuality = quality.value)}>{quality.label}</button
+					>
+				{/each}
+			</div>
+		{/if}
 	</div>
+	<footer class="modal-footer flex items-center justify-end gap-3">
+		<button onclick={close}>{$LL.common.cancel()}</button>
+		<button
+			class="create bg-accent-primary text-black flex justify-center items-center gap-2 rounded-lg disabled:opacity-45"
+			disabled={!name.trim() || !validDimensions || opening}
+			onclick={createProjectButtonClick}><Icon name="Plus" />{$LL.home.createProject()}</button
+		>
+	</footer>
 </div>
 
 <style>
-	/* Enhanced gradient backgrounds */
-	.bg-gradient-to-r.from-accent.to-bg-accent {
-		background: linear-gradient(135deg, var(--bg-accent) 0%, var(--bg-secondary) 100%);
+	.panel {
+		width: min(532px, 100%);
+		max-height: 95dvh;
+		overflow: hidden;
+		font-size: 13px;
+		letter-spacing: -0.25px;
+		line-height: 1.45;
+		--space: 24px;
 	}
-
-	/* Smooth button hover effects */
-	button:hover:not(:disabled) {
-		transform: translateY(-1px);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+	button {
+		cursor: pointer;
 	}
-
-	/* Primary button special effects */
-	button.bg-accent-primary:hover {
-		box-shadow: 0 4px 16px rgba(88, 166, 255, 0.4);
+	.body {
+		padding: var(--space);
 	}
-
-	/* Disabled button override */
-	button:disabled {
-		transform: none !important;
-		box-shadow: none !important;
+	.choice {
+		border: 1px solid var(--border-color);
+		border-radius: 10px;
+		padding: 15px;
+		background: color-mix(in srgb, var(--bg-primary) 60%, transparent);
+		font-size: 14px;
 	}
-
-	/* Character counter styling */
-	.absolute span {
-		backdrop-filter: blur(4px);
+	.choice[aria-pressed='true'],
+	.choice:hover {
+		border-color: var(--accent-primary);
 	}
-
-	/* Modal entrance animation */
-	div[class*='bg-secondary border-color'] {
-		animation: modalSlideIn 0.3s ease-out;
+	button[aria-pressed='true'] {
+		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-primary));
 	}
-
-	@keyframes modalSlideIn {
-		from {
-			opacity: 0;
-			transform: scale(0.95) translateY(-20px);
+	small {
+		font-size: 11.5px;
+		font-weight: 400;
+		color: var(--text-secondary);
+	}
+	label,
+	.label {
+		display: block;
+		font-weight: 600;
+		margin: 18px 0 7px;
+	}
+	.label.flex {
+		display: flex;
+	}
+	.label small {
+		margin-inline-start: 5px;
+	}
+	.body input,
+	.body :global(input) {
+		background: var(--bg-primary);
+		font-size: 13px;
+		width: 100%;
+		height: 41px;
+		border-radius: 8px;
+		padding: 0 12px;
+		border: 1px solid var(--border-color);
+	}
+	.body :global(input:focus) {
+		border-color: var(--accent-primary);
+	}
+	.body :global(.autocomplete-dropdown) {
+		max-height: 168px;
+	}
+	.ratio,
+	.quality button {
+		font-size: 12px;
+		color: var(--text-secondary);
+		font-weight: 600;
+	}
+	.ratio {
+		min-height: 65px;
+		padding: 4px;
+		overflow-wrap: anywhere;
+	}
+	.quality button {
+		height: 30px;
+	}
+	.ratio[aria-pressed='true'],
+	.quality button[aria-pressed='true'] {
+		color: var(--accent-primary);
+	}
+	footer {
+		padding: 16px var(--space);
+		font-weight: 500;
+	}
+	.create {
+		min-height: 38px;
+		padding: 0 15px;
+	}
+	.panel:global(.compact-sheet-panel) {
+		height: auto !important;
+		--space: 17px;
+	}
+	@media (max-width: 760px) {
+		.choice {
+			padding: 12px;
+			font-size: 13px;
 		}
-		to {
-			opacity: 1;
-			transform: scale(1) translateY(0);
+		.ratio {
+			padding: 3px;
+			font-size: 11px;
 		}
-	}
-
-	/* Icon rotation on close button hover */
-	.group:hover .material-icons {
-		transition: transform 0.2s ease;
+		.create {
+			flex: 1;
+			min-height: 42px;
+		}
 	}
 </style>

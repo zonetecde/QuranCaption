@@ -1,0 +1,18 @@
+{
+	"app": {
+		"windows": [
+			{
+				"title": "Quran Caption",
+				"height": 768,
+				"width": 1048,
+				"minWidth": 1048,
+				"minHeight": 768,
+				"resizable": true,
+				"fullscreen": false,
+				"decorations": true,
+				"titleBarStyle": "Overlay",
+				"hiddenTitle": true
+			}
+		]
+	}
+}

@@ -1,0 +1,750 @@
+import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import {
+	wordGesture,
+	wordEditor,
+	paintWords,
+	readWord,
+	resetWords,
+	wordParts
+} from '$lib/editor/styles/wordStyles.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
+import { listCaptionRuns, nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
+import { Quran, Verse, type Surah } from '$lib/classes/quran/Quran';
+import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
+import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { CustomTextTrack } from '$lib/classes/timeline/tracks';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import cases from '../../../../fixtures/animation-timing.json';
+import { animationInterval, resizeAnimation } from '$lib/editor/styles/animationTiming';
+import {
+	animationKeys,
+	parseAnimation,
+	type Animation
+} from '$lib/classes/styles/definitions/animations';
+import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
+import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
+import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import type { EffectScope } from '$lib/editor/styles/styleEffects';
+import {
+	animationName,
+	animationScope,
+	applyAnimation,
+	updateAnimation,
+	applyCombination,
+	combinationName,
+	orientCombination,
+	combinationPatch,
+	combinations,
+	defaultAnimation,
+	getAnimation,
+	inheritAnimation,
+	saveCombination,
+	wordEffectTiming,
+	variantCount
+} from '$lib/editor/styles/animations';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { locales } from '$lib/i18n/i18n-util';
+import { setLocale } from '$lib/i18n/i18n-svelte';
+import tutorial from '../../../../fixtures/projects/1774428451900961.json';
+
+beforeAll(() => initializeClassRegistry());
+
+/** @returns {EffectScope} Fresh project with aligned verses and a translation. */
+function target(): EffectScope {
+	const project = decodeProject(tutorial);
+	const layer = 'arabic';
+	return { project, layer, clips: [], styles: project.content.videoStyle.getStylesOfTarget(layer) };
+}
+
+it.each(locales)(
+	'resolves all 126 labels, both directions and all combinations in %s',
+	(locale) => {
+		loadLocale(locale);
+		setLocale(locale);
+		let count = 0;
+		for (const family of animationKeys.keys()) {
+			for (let variant = 0; variant < variantCount(family); variant++) {
+				expect(animationName(family, variant).trim()).toBeTruthy();
+				const animation = defaultAnimation(family, variant);
+				if (family < 2) expect(animation.duration).toBe(1000);
+				expect(parseAnimation(JSON.stringify(animation))).toEqual(animation);
+				if (family !== 1) count++;
+			}
+		}
+		expect(count).toBe(126);
+		for (const index of combinations.keys()) expect(combinationName(index).trim()).toBeTruthy();
+	}
+);
+
+it('limits full looks to declared properties and groups each application into one transaction', () => {
+	const scope = target();
+	const { history } = getProjectSession(scope.project);
+	const before = encodeProject(scope.project).content;
+	for (const combo of combinations) {
+		const plain = combinationPatch(scope, combo, false);
+		const full = combinationPatch(scope, combo, true);
+		const { 'wbw-color': color, ...other } = combo.look;
+		const word = color
+			? { ...combo.animations[11], appearance: { ...combo.animations[11]?.appearance, color } }
+			: undefined;
+		expect(full).toEqual({
+			...plain,
+			...other,
+			...(word ? { 'animation-11': JSON.stringify(word) } : {})
+		});
+		expect(full).not.toHaveProperty('font-family');
+		expect(full).not.toHaveProperty('vertical-position');
+		applyCombination(scope, combo, true);
+		for (const [slot, animation] of Object.entries(combo.animations))
+			expect(getAnimation(scope, Number(slot))).toEqual(slot === '11' && word ? word : animation);
+		for (const [key, value] of Object.entries(other))
+			expect(scope.styles!.getEffectiveValue(key as keyof typeof combo.look)).toBe(value);
+		expect(history.undo()).toBe(true);
+		expect(encodeProject(scope.project).content).toEqual(before);
+	}
+	expect(history.redo()).toBe(true);
+	expect(getAnimation(scope, 0)).toEqual(combinations.at(-1)!.animations[0]);
+});
+
+it('keeps global, mixed, cleared and inherited slots separate across save and reopening', () => {
+	const scope = target();
+	const { project } = scope;
+	const clips = project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const selection = { ...scope, clips };
+	const one = { ...scope, clips: [clips[0]] };
+	applyAnimation(scope, 0, { variant: 1, duration: 840, easing: [0.2, 0, 0.8, 1] });
+	applyAnimation(one, 0);
+	expect(getAnimation(one, 0)).toBeUndefined();
+	expect(getAnimation(selection, 0)).toBeNull();
+	expect(saveCombination(selection, 'Mixed')).toBeUndefined();
+	applyAnimation(selection, 2, { variant: 2, repeat: 3 });
+	inheritAnimation(selection, 0);
+	expect(getAnimation(selection, 0)).toEqual(getAnimation(scope, 0));
+	expect(getAnimation(scope, 2)).toBeUndefined();
+	const loaded = decodeProject(encodeProject(project));
+	const styles = loaded.content.videoStyle.getStylesOfTarget(scope.layer);
+	expect(getAnimation({ ...selection, styles }, 2)).toEqual({ variant: 2, repeat: 3 });
+	const file = VideoStylePresetSerializer.serialize(project.content.videoStyle, new Set());
+	const preset = readStyles(file.videoStyle, true).find((s) => s.target === scope.layer)!;
+	expect(getAnimation({ ...scope, styles: preset }, 0)).toEqual(getAnimation(scope, 0));
+	expect(preset.overrides).toEqual({});
+	const saved = saveCombination(selection, 'Motion')!;
+	const other = target();
+	applyCombination(other, JSON.parse(JSON.stringify(saved)), false);
+	expect(getAnimation(other, 2)).toEqual(getAnimation(selection, 2));
+	expect(other.styles?.findStyle('animation-2')?.keyframes).toEqual([]);
+});
+
+it('keeps word fades and capsule travel independent across selections and reopening', () => {
+	for (let variant = 0; variant < variantCount(11); variant++) {
+		const timing = wordEffectTiming(defaultAnimation(11, variant));
+		expect(timing.fadeIn).toBe(250);
+		expect(timing.fadeOut).toBe(variant === 7 ? 650 : [1, 6, 11].includes(variant) ? 0 : 250);
+	}
+	const scope = target();
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const local = { ...scope, clips: [clips[0]] };
+	const capsule = {
+		...defaultAnimation(11, 3),
+		appearance: { color: '#776644', opacity: 65, paddingY: 4 },
+		fadeIn: 0,
+		fadeOut: 240,
+		moveDuration: 310
+	};
+	applyAnimation(scope, 11, capsule);
+	for (const key of ['fadeIn', 'fadeOut', 'moveDuration']) {
+		updateAnimation(local, 11, { ...capsule, [key]: 45 });
+		expect(getAnimation({ ...scope, clips }, 11)).toBeNull();
+		expect(getProjectSession(scope.project).history.undo()).toBe(true);
+		expect(getAnimation({ ...scope, clips }, 11)).toEqual(capsule);
+	}
+	const project = decodeProject(encodeProject(scope.project));
+	expect(getAnimation(animationScope(project, 'arabic'), 11)).toEqual(capsule);
+});
+
+it('preserves independent effects across editing, undo, projects and saved combinations', () => {
+	const scope = target();
+	const lift = { ...defaultAnimation(11, 4), appearance: { lift: 18 }, fadeIn: 70 };
+	const stack = { ...defaultAnimation(11, 1), additional: [lift] };
+	applyAnimation(scope, 11, stack);
+	updateAnimation(scope, 11, { ...lift, intensity: 2 });
+	expect(getAnimation(scope, 11)).toEqual({ ...stack, additional: [{ ...lift, intensity: 2 }] });
+	expect(getProjectSession(scope.project).history.undo()).toBe(true);
+	const project = decodeProject(encodeProject(scope.project));
+	expect(getAnimation(animationScope(project, 'arabic'), 11)).toEqual(stack);
+	const other = target();
+	const combo = saveCombination(scope, 'Reading')!;
+	applyCombination(other, combo, false);
+	expect(getAnimation(other, 11)?.additional).toEqual([{ ...defaultAnimation(11, 4), fadeIn: 70 }]);
+	applyCombination(other, combo, true);
+	expect(getAnimation(other, 11)).toEqual(stack);
+});
+
+it('targets the speech paragraph and transfers a personal composition through settings', async () => {
+	const project = new Project(
+		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
+		await ProjectContent.getDefaultProjectContent('speech')
+	);
+	const scope = animationScope(project, 'arabic');
+	applyCombination(scope, combinations[12], true);
+	expect(getAnimation(scope, 3)).toEqual({ variant: 1 });
+	applyAnimation(scope, 3, { variant: 1, additional: [{ variant: 6 }] });
+	const reopened = decodeProject(encodeProject(project));
+	expect(getAnimation(animationScope(reopened, 'arabic'), 3)).toEqual(getAnimation(scope, 3));
+	const settings = new Settings();
+	settings.animationPresets.push(saveCombination(scope, 'Lecture')!);
+	settings.animationFavorites.push(settings.animationPresets[0].id);
+	const restored = Settings.fromJSON(JSON.parse(JSON.stringify(settings.toJSON()))) as Settings;
+	expect(restored.animationFavorites).toEqual(settings.animationFavorites);
+	expect(restored.animationPresets).toEqual(settings.animationPresets);
+	const other = target();
+	applyCombination(other, restored.animationPresets[0], true);
+	expect(other.styles?.getEffectiveValue('line-background-height')).toBe(10);
+	expect(getAnimation(other, 3)).toEqual(getAnimation(scope, 3));
+});
+
+it('limits free text to compatible effects and preserves motion on embedded elements', () => {
+	const { project } = target();
+	const track = new CustomTextTrack();
+	const text = new CustomTextClip(VideoStyleFactory.createCustomCategory());
+	track.clips.push(text);
+	project.content.timeline.tracks.push(track);
+	const layer = 'custom:' + text.id;
+	const scope = animationScope(project, layer);
+	const patch = combinationPatch(scope, combinations[0], true);
+	expect(patch).toHaveProperty('animation-4');
+	expect(patch).not.toHaveProperty('animation-3');
+	expect(combinationPatch(scope, combinations[6], true)).not.toHaveProperty('animation-4');
+	applyCombination(scope, combinations[0], true);
+	track.locked = true;
+	updateAnimation(scope, 0, { variant: 2, duration: 123 });
+	track.locked = false;
+	project.content.layerFlags[layer] = { locked: true };
+	applyAnimation(scope, 0);
+	expect(getAnimation(scope, 0)).toEqual({ variant: 1, duration: 1000 });
+	applyCombination(animationScope(project, 'surah-name'), combinations[8], true);
+	const loaded = decodeProject(encodeProject(project));
+	expect(getAnimation(animationScope(loaded, layer), 0)).toEqual({ variant: 1, duration: 1000 });
+	expect(getAnimation(animationScope(loaded, 'surah-name'), 0)).toEqual({
+		variant: 15,
+		duration: 1000
+	});
+});
+
+it('excludes the hover patch from history, saved documents and unselected clips', async () => {
+	const { effectPreview, previewCombination } = await import(
+		'$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte'
+	);
+	const scope = target();
+	const { history } = getProjectSession(scope.project);
+	const before = encodeProject(scope.project).content;
+	previewCombination({ ...scope, clips: [33] }, combinations[0], true);
+	const slot = scope.styles!.findStyle('animation-0')!;
+	expect(effectPreview.value?.(slot, 44)).toBeUndefined();
+	expect(parseAnimation(effectPreview.value?.(slot, 33))).toEqual({ variant: 1, duration: 1000 });
+	expect(encodeProject(scope.project).content).toEqual(before);
+	expect(history.undo()).toBe(false);
+	effectPreview.value = undefined;
+});
+
+it('rejects invalid variants, controls and malformed definitions before loading the native scene', () => {
+	for (const value of [
+		'{',
+		'{"variant":8}',
+		'{"variant":3,"origin":[0]}',
+		'{"variant":2,"repeat":-1}',
+		'{"variant":2,"sync":"guess"}',
+		'{"variant":2,"fadeIn":-1}',
+		'{"variant":2,"fadeOut":"slow"}',
+		'{"variant":2,"moveDuration":-1}',
+		'{"variant":2,"additional":[{"variant":2}]}',
+		'{"variant":2,"additional":[{"variant":8}]}',
+		'{"variant":2,"additional":[{"variant":1,"fadeIn":-1}]}'
+	]) {
+		expect(() =>
+			readStyles({ styles: [{ target: 'arabic', values: { 'animation-3': value } }] })
+		).toThrow('Invalid style value: animation-3');
+	}
+});
+
+it('orients paired line draws and wipes without mutating combinations', () => {
+	for (const rtl of [true, false]) {
+		expect(orientCombination(combinations[0], rtl).animations[3]?.variant).toBe(rtl ? 0 : 1);
+		const accent = orientCombination(combinations[12], rtl).animations;
+		expect(accent[0]?.variant).toBe(rtl ? 16 : 17);
+		expect(accent[3]?.variant).toBe(rtl ? 0 : 1);
+	}
+	expect(combinations[12].animations[3]?.variant).toBe(1);
+});
+
+it('edits only the animation even when its effect is disabled or keyframed', () => {
+	const scope = target();
+	const styles = scope.styles!;
+	const { history } = getProjectSession(scope.project);
+	const glow = defaultAnimation(4, 1);
+	applyAnimation(scope, 4, glow);
+	expect(styles.getEffectiveValue('text-glow-enable')).toBe(true);
+	styles.setKeyframe('text-glow-enable', 0, false);
+	styles.setKeyframe('text-glow-enable', 2000, false);
+	scope.project.projectEditorState.timeline.cursorPosition = 900;
+	const before = JSON.stringify(styles.findStyle('text-glow-enable')!.keyframes);
+	updateAnimation(scope, 4, { ...glow, intensity: 2, delay: 100 });
+	expect(JSON.stringify(styles.findStyle('text-glow-enable')!.keyframes)).toBe(before);
+	expect(history.undo()).toBe(true);
+	expect(getAnimation(scope, 4)).toEqual(glow);
+	expect(history.redo()).toBe(true);
+	expect(getAnimation(scope, 4)?.intensity).toBe(2);
+	const wbw = defaultAnimation(11, 2);
+	applyAnimation(scope, 11, { ...wbw, additional: [defaultAnimation(11, 13)] });
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	updateAnimation({ ...scope, clips }, 11, { ...wbw, enabled: false });
+	updateAnimation({ ...scope, clips }, 11, { ...wbw, enabled: true });
+	for (const clip of clips) {
+		expect(getAnimation({ ...scope, clips: [clip] }, 11)?.additional?.[0].variant).toBe(13);
+		expect(styles.hasOverrideForAny([clip], 'wbw-enable')).toBe(false);
+	}
+});
+it('compares effective defaults without losing explicit overrides or direction', () => {
+	const scope = target();
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const local = { ...scope, clips: [clips[1]] };
+	const both = { ...scope, clips };
+	applyAnimation(scope, 0, { variant: 8 });
+	updateAnimation(local, 0, {
+		duration: 1000,
+		origin: [0.5, 0.5],
+		sync: 'fixed',
+		enabled: true,
+		easing: 'easeOut',
+		variant: 8,
+		delay: 0
+	});
+	expect(getAnimation(both, 0)).toEqual({ variant: 8 });
+	expect(saveCombination(both, 'same')).toBeDefined();
+	expect(scope.styles!.hasOverrideForAny(clips, 'animation-0')).toBe(true);
+	updateAnimation(local, 0, { variant: 8, enabled: false });
+	expect(getAnimation(both, 0)).toBeNull();
+	inheritAnimation(local, 0);
+	applyAnimation(scope, 2, defaultAnimation(2, 10));
+	updateAnimation(local, 2, { ...defaultAnimation(2, 10), reverse: false });
+	expect(getAnimation(both, 2)).toBeNull();
+});
+
+it('matches native edge windows and inverts both handles without changing the paired request', () => {
+	const clock = { range: [1000, 2000], ayah: [0, 3000] };
+	for (const pair of cases) {
+		const edges = [pair.in, pair.out] as Animation[];
+		for (const family of [0, 1]) {
+			const a = edges[family],
+				other = edges[1 - family];
+			const bar = animationInterval(clock, a, family, other);
+			const absolute = [bar.left, bar.right].map((t) => Math.round(t + bar.start - 1000));
+			expect(absolute).toEqual(pair.expected.slice(family * 2, family * 2 + 2));
+			if (a.sync === 'word') continue;
+			for (const handle of ['left', 'right'] as const) {
+				const target = { ...bar, [handle]: bar[handle] + (handle === 'left' ? 100 : -100) };
+				const resized = resizeAnimation(clock, a, family, target, other);
+				const final = animationInterval(clock, resized, family, other);
+				for (const side of ['left', 'right'] as const)
+					expect(Math.abs(final[side] - target[side])).toBeLessThan(1);
+			}
+		}
+	}
+	const fade = { variant: 0, duration: 750 };
+	const bar = animationInterval(clock, fade, 0, fade);
+	const resized = resizeAnimation(clock, fade, 0, { ...bar, right: 400 }, fade);
+	expect(animationInterval(clock, resized, 0, fade).right).toBe(400);
+	expect(animationInterval({ range: [0, 3000] }, resized, 0, fade).right).toBe(500);
+	expect(animationInterval(clock, fade, 0, { ...fade, enabled: false }).right).toBe(750);
+});
+
+it('uses the recorded interval only for word timing, including the exit', () => {
+	const clock = {
+		range: [1000, 6000],
+		ayah: [0, 8000],
+		times: [
+			[2000, 2400],
+			[4300, 5000]
+		]
+	};
+	for (const family of animationKeys.keys()) {
+		const a = { variant: 1, duration: 500, delay: 100 };
+		const word = { ...a, sync: 'word' as const };
+		expect(animationInterval(clock, word, family)).toMatchObject({ left: 1000, right: 4000 });
+		expect(animationInterval({ ...clock, times: [] }, word, family)).toMatchObject({
+			left: 0,
+			right: 0
+		});
+		for (const sync of ['fixed', 'clip', 'ayah'] as const) {
+			const bar = animationInterval(clock, { ...a, sync }, family);
+			expect(bar.start).toBe(sync === 'ayah' ? 0 : 1000);
+			expect(bar.right - bar.left).toBe(sync === 'fixed' ? 500 : sync === 'clip' ? 4900 : 7900);
+		}
+	}
+});
+
+it('bounds global requests at both compressed edges without shortening the opposite fade', () => {
+	const clock = { range: [0, 1000] };
+	const fade = { variant: 0, duration: 750 };
+	for (const family of [0, 1]) {
+		const bar = animationInterval(clock, fade, family, fade);
+		for (const extent of [400, 500, 980, 990, 999, 1000]) {
+			const target = family ? { ...bar, left: 1000 - extent } : { ...bar, right: extent };
+			const resized = resizeAnimation(clock, fade, family, target, fade);
+			expect(resized.duration).toBe(extent === 400 ? 500 : extent === 500 ? 750 : 1000);
+			const final = animationInterval(clock, resized, family, fade);
+			expect(final.right - final.left).toBeCloseTo(Math.min(extent, (1000 * 1000) / 1750));
+			const delayed = resizeAnimation(
+				clock,
+				fade,
+				family,
+				{ ...target, ...(family ? { right: 900 } : { left: 100 }) },
+				fade
+			);
+			expect(delayed.duration! + delayed.delay!).toBeLessThanOrEqual(1000);
+			const result = animationInterval(clock, delayed, family, fade);
+			expect(Math.abs((family ? 1000 - result.right : result.left) - 100)).toBeLessThan(1);
+			expect(
+				resizeAnimation(clock, fade, family, target, { ...fade, enabled: false }).duration
+			).toBe(extent);
+		}
+	}
+});
+
+it('round trips stacked word effects and local overrides in the current format', () => {
+	const slot = JSON.stringify({
+		...defaultAnimation(11, 6),
+		fadeIn: 55,
+		additional: [defaultAnimation(11, 1), defaultAnimation(11, 9)]
+	});
+	const local = JSON.stringify(defaultAnimation(11, 13));
+	const [styles] = readStyles({
+		styles: [
+			{
+				target: 'arabic',
+				values: { 'animation-11': slot },
+				overrides: { 1: { 'animation-11': '' }, 2: { 'animation-11': local } }
+			}
+		]
+	});
+	const saved = saveStyles([styles]);
+	const [restored] = readStyles(saved);
+	expect(restored.getEffectiveValue('animation-11')).toBe(slot);
+	expect(restored.getEffectiveValue('animation-11', 1)).toBe('');
+	expect(restored.getEffectiveValue('animation-11', 2)).toBe(local);
+	expect(readStyles(saved, true)[0].getEffectiveValue('animation-11', 2)).toBe(slot);
+});
+
+it('aligns phonetics and translations to source indices after reopening a partial verse', async () => {
+	const { project, styles } = target();
+	const clip = project.content.timeline
+		.getRecitationTrack()
+		.clips.find((c) => c instanceof SubtitleClip)!;
+	expect(styles!.findStyle('word-translation')?.value).toBe(false);
+	expect(styles!.findStyle('word-phonetics')?.value).toBe(false);
+	clip.startWordIndex = 1;
+	clip.endWordIndex = 2;
+	clip.text = 'اللَّهِ الرَّحْمَٰنِ';
+	styles!.setStyle('font-family', 'Hafs');
+	styles!.setStyle('word-phonetics', true);
+	styles!.setStyleForClips([clip.id], 'word-translation', true);
+	styles!.setStyle('word-translation-language', 'Français');
+	styles!.setStyle('word-phonetics-size', 24);
+	styles!.setStyle('word-translation-size', 32);
+	styles!.setStyle('word-phonetics-opacity', 80);
+	styles!.setStyle('word-translation-opacity', 60);
+	styles!.setStyle('word-phonetics-gap', 3);
+	styles!.setStyle('word-translation-gap', 7);
+	const loaded = decodeProject(encodeProject(project));
+	const frames = nativeCaptions(loaded, 30, [1000, 1100]);
+	const verse = Verse.fromJson('1', {
+		w: ['bismi', 'llāhi', 'r-raḥmāni'].map((d) => ({ c: '', d, e: '' }))
+	});
+	const load = vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+	const chapter = vi.spyOn(Quran, 'getSurah').mockResolvedValue({ verses: [verse] } as Surah);
+	const meanings = vi
+		.spyOn(WbwTranslationService, 'loadLanguage')
+		.mockResolvedValue({ 1: { 1: [['Au nom', 'd’Allah', 'le Tout Miséricordieux']] } });
+	try {
+		await resolveWordGuides(frames);
+		expect(meanings).toHaveBeenCalledWith('fr');
+		const row = frames[0].rows.find((r) => r.id === 'arabic')!;
+		expect(row.styles).toMatchObject({
+			'word-phonetics-size': 24,
+			'word-translation-size': 32,
+			'word-phonetics-opacity': 80,
+			'word-translation-opacity': 60,
+			'word-phonetics-gap': 3,
+			'word-translation-gap': 7
+		});
+		const runs = row.runs;
+		expect(runs.flatMap((r) => r.guides ?? [])).toEqual([
+			'llāhi',
+			'd’Allah',
+			'r-raḥmāni',
+			'le Tout Miséricordieux'
+		]);
+	} finally {
+		load.mockRestore();
+		chapter.mockRestore();
+		meanings.mockRestore();
+	}
+});
+
+it('localizes only the numeric verse overlay tags in editing and saved project rendering', () => {
+	const { project } = target();
+	const { timeline, videoStyle } = project.content;
+	const [first, last] = timeline
+		.getRecitationTrack()
+		.clips.filter((c) => c instanceof SubtitleClip);
+	first.surah = last.surah = 18;
+	first.verse = 2;
+	last.verse = 110;
+	project.detail.verseRange.parts = [{ surah: 18, verseStart: 2, verseEnd: 110 }];
+	const global = videoStyle.getStylesOfTarget('global');
+	global.setStyle('show-verse-number', true);
+	global.setStyle(
+		'verse-number-format',
+		'আয়াত <number><br><surah>:<verse> (<min-range>–<max-range>) 2026'
+	);
+	expect(listCaptionRuns(project, first, 'verse-number')[0].text).toBe(
+		'আয়াত 2\n18:2 (2–110) 2026'
+	);
+	global.setStyle('verse-number-numeral-system', 'Bengali');
+	const expected = 'আয়াত ২\n১৮:২ (২–১১০) 2026';
+	expect(listCaptionRuns(project, first, 'verse-number')[0].text).toBe(expected);
+	const loaded = decodeProject(encodeProject(project));
+	const frame = nativeCaptions(loaded, 30, [1000, 1100], undefined, undefined, true)[0];
+	expect(frame.rows.find((row) => row.id === 'verse-number')?.runs[0].text).toBe(expected);
+});
+
+it('prefixes a translation according to its own first word even across Arabic fragments', () => {
+	const { project } = target();
+	const { timeline, videoStyle, projectTranslation } = project.content;
+	const clip = timeline.getRecitationTrack().clips.find((c) => c instanceof SubtitleClip)!;
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	const styles = videoStyle.getStylesOfTarget(edition);
+	styles.setStyle('show-verse-number', true);
+	styles.setStyle('verse-number-position', 'before');
+	styles.setStyle('verse-number-format', '[<number>] ');
+	clip.startWordIndex = 1;
+	expect(listCaptionRuns(project, clip, edition)[0].text).toBe('[1] ');
+	clip.startWordIndex = 0;
+	(clip.translations[edition] as VerseTranslation).selectRange('First then last', 1, 2);
+	expect(listCaptionRuns(project, clip, edition).some((run) => run.verse)).toBe(false);
+});
+
+it('styles each displayed number separately and shares the final word timing without adding a word', () => {
+	const { project } = target();
+	const { timeline, videoStyle, projectTranslation } = project.content;
+	const clip = timeline.getRecitationTrack().clips.find((c) => c instanceof SubtitleClip)!;
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	const arabic = videoStyle.getStylesOfTarget('arabic');
+	const translation = videoStyle.getStylesOfTarget(edition);
+	arabic.setStyle('font-family', 'Hafs');
+	arabic.setStyle('mushaf-style', 'Uthmani');
+	arabic.setStyle('verse-number-new-line', true);
+	translation.setStyle('verse-number-format', '[<number>] ');
+	translation.setStyle('verse-number-position', 'before');
+	for (const styles of [arabic, translation]) {
+		styles.setStyle('show-verse-number', true);
+		styles.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
+	}
+	videoStyle.getStylesOfTarget('global').setStyle('show-verse-number', true);
+	const overlay = listCaptionRuns(project, clip, 'verse-number')[0];
+	paintWords(project, [overlay.edit!], { italic: true });
+	const source = listCaptionRuns(project, clip, 'arabic');
+	const number = source.find((run) => run.verse)!;
+	expect(number.text).toBe('\n١');
+	const prefix = listCaptionRuns(project, clip, edition)[0];
+	expect(prefix.text).toBe('[1] ');
+	paintWords(project, [number.edit!], { color: '#123456' });
+	paintWords(project, [prefix.edit!], { color: '#654321' });
+	expect(readWord(project, source.find((run) => run.edit && !run.verse)!.edit!)?.color).not.toBe(
+		'#123456'
+	);
+	translation.setStyle('verse-number-position', 'after');
+	expect(listCaptionRuns(project, clip, edition).at(-1)?.edit).toBe(prefix.edit);
+	const loaded = decodeProject(encodeProject(project));
+	const frame = nativeCaptions(loaded, 30, [1000, 1100], undefined, undefined, true)[0];
+	expect(frame.rows.find((row) => row.id === 'verse-number')?.runs[0]).toMatchObject({
+		edit: overlay.edit,
+		italic: true
+	});
+	for (const [layer, key, color] of [
+		['arabic', number.edit!, '#123456'],
+		[edition, prefix.edit!, '#654321']
+	]) {
+		const row = frame.rows.find((row) => row.id === layer)!;
+		expect(row.times).toHaveLength(4);
+		expect(row.runs.find((run) => run.verse)).toMatchObject({ edit: key, color, words: [3] });
+		expect(readWord(loaded, key)?.color).toBe(color);
+	}
+	translation.setStyle('verse-number-position', 'before');
+	clip.isLastWordsOfVerse = false;
+	const partial = nativeCaptions(project, 30, [1000, 1100])[0].rows.find(
+		(row) => row.id === edition
+	)!;
+	expect(partial.runs[0].verse).toBe(true);
+	expect(partial.runs[0].words).toBeUndefined();
+	clip.isLastWordsOfVerse = true;
+	resetWords(project);
+	expect(readWord(project, number.edit!)?.color).toBeNull();
+	getProjectSession(project).history.undo();
+	expect(readWord(project, number.edit!)?.color).toBe('#123456');
+	arabic.setStyle('show-verse-number', false);
+	expect(listCaptionRuns(project, clip, 'arabic').some((run) => run.verse)).toBe(false);
+});
+
+it('keeps individual formatting independent from word timing, locking, clearing animations and undo', () => {
+	const scope = target();
+	const { project } = scope;
+	const track = project.content.timeline.getRecitationTrack();
+	const clip = track.clips.find((c) =>
+		wordParts(project, c, 'arabic').some((p) => p.words.length >= 2)
+	)!;
+	const keys = [0, 1].map((i) => JSON.stringify([clip.id, 'arabic', '', i]));
+	const editor = wordEditor(project);
+	editor.tool = 'brush';
+	const appearance = {
+		size: 130,
+		opacity: 65,
+		outlineWidth: 3,
+		outlineColor: '#102030',
+		shadowColor: '#2e4050',
+		backgroundOpacity: 45,
+		backgroundColor: '#123456'
+	};
+	editor.brush = { bold: true, italic: false, underline: true, color: '#123abc', appearance };
+	wordGesture(project, keys);
+	paintWords(project, [keys[1]], { appearance: { size: 160 } });
+	const second = readWord(project, keys[1]);
+	expect(second?.appearance).toEqual({ ...appearance, size: 160 });
+	expect(readWord(project, keys[0])?.appearance).toEqual(appearance);
+	const reopened = decodeProject(encodeProject(project));
+	expect(readWord(reopened, keys[1])).toEqual(second);
+	applyAnimation(scope, 11, defaultAnimation(11, 11));
+	applyAnimation(scope, 11);
+	expect(readWord(project, keys[1])).toEqual(second);
+	track.locked = true;
+	editor.tool = 'eraser';
+	wordGesture(project, keys);
+	expect(readWord(project, keys[1])).toEqual(second);
+	track.locked = false;
+	resetWords(project);
+	expect(readWord(project, keys[1])?.color).toBeNull();
+	getProjectSession(project).history.undo();
+	expect(readWord(project, keys[1])).toEqual(second);
+});
+it('toggles enabled brush styles once per word and keeps decoration settings together', () => {
+	const { project } = target();
+	const clip = project.content.timeline
+		.getRecitationTrack()
+		.clips.find((c) => wordParts(project, c, 'arabic').some((p) => p.words.length >= 2))!;
+	const keys = [0, 1].map((i) => JSON.stringify([clip.id, 'arabic', '', i]));
+	const editor = wordEditor(project);
+	editor.brushMode = 'toggle';
+	wordGesture(project, [keys[0]]);
+	const appearance = { outlineColor: '#123456', outlineWidth: 3, opacity: 0 };
+	editor.brush = { bold: true, italic: false, underline: false, color: '#123abc', appearance };
+	wordGesture(project, [...keys, keys[0]]);
+	expect(readWord(project, keys[0])).toMatchObject({ bold: true, color: '#123abc', appearance });
+	editor.brush.appearance = { outlineWidth: 7, opacity: 0 };
+	wordGesture(project, keys);
+	for (const key of keys) {
+		expect(readWord(project, key)).toMatchObject({ bold: false, color: null });
+		expect(readWord(project, key)?.appearance).toEqual({
+			outlineColor: '#123456',
+			outlineWidth: 3
+		});
+	}
+	getProjectSession(project).history.undo();
+	expect(readWord(project, keys[1])?.appearance).toEqual(appearance);
+	editor.brush.appearance = appearance;
+	wordGesture(project, keys);
+	expect(readWord(project, keys[0])?.appearance).toBeUndefined();
+	expect(readWord(project, keys[1])?.color).toBeNull();
+});
+it('[QC review] animation-only keeps target word appearance (product decision)', () => {
+	const s = target();
+	const word = { ...defaultAnimation(11, 2), appearance: { color: '#bb1122', thickness: 15 } };
+	applyAnimation(s, 11, word);
+	const combo = saveCombination(s, 'red')!;
+	const t = target();
+	applyAnimation(t, 11, { ...word, appearance: { color: '#225533', thickness: 4 } });
+	applyCombination(t, combo, false);
+
+	expect(getAnimation(t, 11)?.appearance).toEqual({ color: '#225533', thickness: 4 });
+	applyCombination(t, combo, true);
+	expect(getAnimation(t, 11)?.appearance).toEqual(word.appearance);
+});
+
+it('keeps each selected clip’s word appearance through a stacked combination, undo and reload', () => {
+	const scope = target();
+	const clips = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const local = { ...scope, clips: [clips[1]] };
+	const global = { ...defaultAnimation(11, 2), appearance: { color: '#fed321', thickness: 15 } };
+	applyAnimation(scope, 11, global);
+	const custom = { ...global, appearance: { color: '#abcdef', thickness: 4 } };
+	applyAnimation(local, 11, custom);
+	const { history } = getProjectSession(scope.project);
+	const stack = {
+		...defaultAnimation(11, 3),
+		additional: [{ ...defaultAnimation(11, 2), fadeIn: 120 }]
+	};
+	applyCombination(
+		{ ...scope, clips },
+		{ animations: { 11: stack }, look: { 'wbw-color': '#eeff00' } },
+		false
+	);
+	expect(getAnimation(local, 11)?.additional?.[0]).toMatchObject({
+		appearance: custom.appearance,
+		fadeIn: 120
+	});
+	expect(getAnimation({ ...scope, clips: [clips[0]] }, 11)?.additional?.[0].appearance).toEqual(
+		global.appearance
+	);
+	expect(history.undo()).toBe(true);
+	expect(getAnimation(local, 11)).toEqual(custom);
+	expect(getAnimation(scope, 11)).toEqual(global);
+	expect(history.redo()).toBe(true);
+	const project = decodeProject(encodeProject(scope.project));
+	expect(
+		getAnimation({ ...animationScope(project, 'arabic'), clips: local.clips }, 11)?.additional?.[0]
+			.appearance
+	).toEqual(custom.appearance);
+});
+
+it('captures inherited word colors only for full personal looks', () => {
+	const source = target(),
+		destination = target();
+	source.styles!.setStyle('wbw-color', '#553322');
+	destination.styles!.setStyle('wbw-color', '#445566');
+	applyAnimation(source, 11, defaultAnimation(11, 3));
+	const preset = saveCombination(source, 'Capsule')!;
+	applyCombination(destination, preset, false);
+	expect(getAnimation(destination, 11)?.appearance?.color).toBeUndefined();
+	applyCombination(destination, preset, true);
+	expect(getAnimation(destination, 11)?.appearance?.color).toBe('#553322');
+});

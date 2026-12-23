@@ -1,194 +1,154 @@
-# Development Documentation — Quran Caption
+# Developing Quran Caption V4
 
-Welcome to the **Quran Caption** development guide. This document provides a comprehensive overview
-of the project's architecture, tech stack, and development workflows to help you get started quickly
-and maintain consistency across the codebase.
+Use `qc/v4` for the shared Windows, macOS and Android application. The editor uses Svelte 5,
+TypeScript and Tailwind CSS. Tauri 2 hosts the WebView, Rust services and the wgpu renderer.
 
----
+## Editor controls
 
-## 🚀 Tech Stack
+Use `workspaceWidths(layout, display.width)` for desktop columns and `previewSplit` for compact
+layouts. Bind dividers to the preferred dimension and pass its clamped size as `displayedValue`.
+Place the viewer in `.workspace-viewer` and the desktop tracks in `TimelineRow`. Supply
+`exportRange` and the two range snippets to `Timeline` for read-only navigation. Only explicit zoom
+or pan changes the export framing saved for the open project.
 
-Quran Caption is a desktop application built with the following modern technologies:
+Use native buttons with `.btn`, `.btn-accent` or `.icon-button`, an accessible name and
+`aria-pressed` for persistent choices. Use `use:choiceKeys` on exclusive button groups. Use
+`CloseButton`, `FavoriteButton`, `ContextMenu` and `MenuItem` for common actions, `Progress` for
+percentages and `Dialog` for short modal forms. Use a checkbox for inclusion and add `role="switch"`
+for an immediate setting. Use the theme tokens in `app.css` for controls, including
+`--panel-header`, `--control-height`, `--ui-label` and `--ui-meta`. Leave timeline and video content
+typography to their renderers.
 
-| Layer                     | Technology                                    |
-| :------------------------ | :-------------------------------------------- |
-| **Frontend Framework**    | [Svelte 5](https://svelte.dev/) (using Runes) |
-| **Desktop Environment**   | [Tauri 2.0](https://tauri.app/) (Rust-based)  |
-| **Styling**               | [Tailwind CSS v4](https://tailwindcss.com/)   |
-| **Programming Languages** | TypeScript, Rust, Python                      |
-| **AI/ML**                 | PyTorch, Transformers (via Python sidecars)   |
-| **State Management**      | Svelte Runes + Class-based reactive models    |
-| **Build Tool**            | [Vite](https://vitejs.dev/)                   |
-| **Testing**               | [Vitest](https://vitest.dev/)                 |
+## Start locally
 
----
+Use Node 22 (as in Verify), npm, Git LFS, stable Rust and the Tauri prerequisites for your host. Run
+from the repository root.
 
-## 🏗️ Architecture Overview
-
-The application follows a hybrid architecture to balance performance, UI responsiveness, and AI
-capabilities:
-
-1.  **Frontend (Svelte 5)**: Manages the user interface, video editor timeline, and visual styling.
-    It uses Svelte 5's **Runes** (`$state`, `$derived`, `$effect`) for fine-grained reactivity.
-2.  **Backend (Tauri/Rust)**: Handles file system operations, window management, and acts as a
-    bridge to the operating system. It also manages **Sidecars**.
-3.  **Sidecars (Python & Binaries)**:
-    - **Python**: Executes heavy AI tasks like audio segmentation and subtitle alignment using
-      pre-trained models.
-    - **FFmpeg/FFprobe**: Used for media processing, extraction, and exporting.
-    - **yt-dlp**: Handles video/audio downloading from external sources.
-
----
-
-## 📂 Project Structure
-
-```text
-├── src/                    # Frontend source (SvelteKit)
-│   ├── lib/
-│   │   ├── classes/        # Domain models (Reactive classes using Runes)
-│   │   ├── components/     # UI Components
-│   │   ├── services/       # Business logic & stateful services
-│   │   └── runes/          # Global runes or shared state
-│   └── routes/             # SvelteKit pages
-├── src-tauri/              # Rust source & Tauri configuration
-│   ├── src/                # Rust backend modules
-│   │   ├── commands/       # IPC Commands callable from frontend
-│   │   ├── segmentation/   # Logic for audio/video cutting
-│   │   └── exporter/       # Frame extraction and video generation
-│   ├── python/             # Python-based AI logic (Sidecars)
-│   ├── binaries/           # External executables (ffmpeg, yt-dlp)
-│   └── tauri.conf.json     # Main configuration for Tauri
-├── static/                 # Static assets (fonts, icons, default images)
-└── scripts/                # Helper scripts for development/build
+```sh
+npm ci
+npm run verify
+npm run tauri dev
 ```
 
----
+`npm ci` runs `scripts/prepare.cjs` to sync SvelteKit and install the repository hooks.
+`npm run dev` runs the UI alone. Use Tauri for IPC, file access and native preview. On Windows use
+Settings → Media tools or the system PATH. See the [media tools guide](src-tauri/binaries/README.md)
+and [distribution details](documentations/distribution/windows-distribution.md) for desktop
+packaging. Recitation alignment uses [QUD or QuranReciteToText](documentations/providers.md). Keep
+audio on device for local runs, including edits and word timing corrections.
 
-## 🛠️ Setup & Installation
+For Android, configure the SDK, NDK, JDK and Rust target. The `android:dev` and `android:build` npm
+scripts target a Windows host. Preserve the manually maintained Kotlin and Gradle sources under
+`src-tauri/gen/android/`. Test platform aliases in `vite.config.ts` with an Android build.
+[Rendering and device checks](documentations/video/rendering.md) cover the surface and media paths.
 
-### Prerequisites
+## Find the owner of a change
 
-- **Node.js**: v18+ (latest LTS recommended)
-- **Rust**: Latest stable (via [rustup](https://rustup.rs/))
-- **Python**: 3.10+ (for AI features)
-- **FFmpeg & FFprobe**: Required for media processing.
+Start with the [architecture diagrams](documentations/architecture-v4.md) for persistence, editing
+and rendering. Within `src/lib/` use the following boundaries.
 
-### Steps
+| Area                    | Responsibility                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/`                 | Pure TypeScript time, tracks, document validation, storage contracts, history and sessions. Imports stay in core.                                                                                             |
+| `classes/`              | Reactive models in `project/`, `timeline/{clips,tracks}/`, `media/`, `styles/`, `quran/`, `translations/`, `settings/` and `export/`. `serialization/` restores concrete instances.                           |
+| `editor/`               | Document operations and adapters. `session/` handles opening and the V4 codec. `timeline/` plans edits. `media/`, `selection/`, `subtitles/`, `styles/` and `translations/` own their commands.               |
+| `services/`             | Feature workflows such as `project/`, `batch/`, `export/`, `segmentation/` and `ai/`. Put transport contracts in `providers/`. Keep interactive coordination separate from the operations used by batch jobs. |
+| `components/`, `runes/` | Screens, controls and interaction state. Start in `projectEditor/` for tabs, preview and timeline. Share controls in `shared/` only when multiple features use them. `globalState` exposes the active view.   |
+| `render/`, `platform/`  | Project-to-scene conversion shared by preview and export. Platform capabilities, selected files and Android bridges live in `platform/`.                                                                      |
+| `i18n/`, `types/`       | Translated UI modules and shared type declarations. Keep feature-specific types beside their owner.                                                                                                           |
 
-1.  **Clone the repository**:
-    ```bash
-    git clone https://github.com/zonetecde/QuranCaption.git
-    cd QuranCaption
-    ```
-2.  **Install Frontend Dependencies**:
-    ```bash
-    npm install
-    ```
-3.  **Setup Tauri Binaries**: Follow the instructions in
-    [`src-tauri/binaries/README.md`](src-tauri/binaries/README.md) to add `ffmpeg`, `ffprobe`, and
-    `yt-dlp` for your OS.
-4.  **Setup Python Environment** (If working on AI features):
-    ```bash
-    cd src-tauri/python
-    python -m venv venv
-    source venv/bin/activate  # or venv\Scripts\activate on Windows
-    pip install -r requirements.txt
-    ```
+Use `PascalCase.svelte` for components, `PascalCase.ts` for classes, `camelCase.ts` for functions
+and `.svelte.ts` when a TypeScript module uses runes. Import siblings relatively and other domains
+through `$lib/<domain>/<module>`. Use `import type` for type-only dependencies. Import concrete
+modules instead of adding catch-all re-exports. Preserve the child registrations in the style and
+track entry points. Before deleting code, check serialization keys, dynamic imports, IPC names, Vite
+aliases, bundled data and native entry points.
 
----
+## Add an editing command
 
-## 💻 Development Workflow
+1. Put a deterministic calculation in `core/` if it only depends on core data. Put project-specific
+   decisions in the matching `editor/` domain. For a timeline operation, follow `planTimelineMove`
+   and `applyTimelineEdit`. Pass the project, track identity, clip and time in milliseconds. Check
+   membership, locks, linked streams and dependent subtitles. Multiple tracks can have the same
+   type.
+2. Resolve dialogs, pointer geometry and device capabilities in the calling UI. Prepare asynchronous
+   data outside the transaction. Capture `projectTask(project)` before waiting and check it after
+   the last await. A headless batch uses `projectTask(project, true)`.
+3. Commit one synchronous `getProjectSession(project).history.track(label, mutation)` or reuse the
+   existing command that does so. Use `editDocument` on owned models. Notify affected views via
+   `projectChanged`. Selection and zoom stay transient. See [history](documentations/history.md).
+4. Call that command from the button, touch gesture and
+   [desktop shortcut](documentations/shortcuts.md). Read layout from `display` and native support
+   from `platform/capabilities.ts`. Keep the same player and session when the layout changes.
+5. Exercise both project kinds. Use `getSubtitleTrack()` for shared timing and
+   `getRecitationTrack()` for Quran-only operations. [Speech](documentations/speech/minbar-v4.md)
+   uses structured parts for text, quotations and Quran references. Preserve their identity and
+   translations.
 
-### Commands
+For a new persisted class, update the registry and any child mappings, the V4 document contract and
+`editor/session/projectFile.ts` where needed. Test a fresh registry, encode/decode and reopen.
+Update the tutorial fixture whenever the current format changes. See the V4 policy in `AGENTS.md`.
 
-- `npm run tauri dev`: Start the Svelte dev server and launches the Tauri desktop window.
-- `npm run dev`: Starts ONLY the Vite development server (useful for browser-only debugging).
-- `npm run tauri build`: Build the production application.
-- `npm run check`: Run Svelte-check for type-checking.
-- `npm run lint`: Lint the project using ESLint and Prettier.
-- `npm run test:unit`: Run unit tests with Vitest.
+## Native features and assets
 
-### Svelte 5 & Runes
+Register a Tauri command once in `src-tauri/src/app/invoke.rs` and implement it beside its domain.
+Check platform gates, permissions and the calling adapter. `storage/` handles files and archives,
+`media/` handles media utilities, `exports/` owns job persistence and reservations. `render/` owns
+preview, output composition, `shaders/` and `encoding/`. The IPC name `native_preview` is stable.
+Keep the macOS smoke harness at `tests/macos/preview.js` in sync with `render/macos.rs`. Use
+`segmentation/` for local and cloud commands, `ai/` for assistants and `android/` for
+Android-specific adapters. `quran_resources.rs` manages downloaded resource packs.
 
-We use Svelte 5's Runes exclusively for state management.
+Use [the style catalogue](documentations/video/style-json.md) for shared metadata and
+[the font guide](documentations/video/system-font-export.md) for glyph resolution. Compare the same
+scene at the same time in preview and [native export](documentations/video/video-export.md). Verify
+any new media input is reserved while queued and rendering.
 
-- Files ending in `.svelte.ts` in `src/lib/classes` contain reactive domain logic.
-- Avoid using `writable` stores; prefer classes with `$state()` properties.
+Bundled web assets live under `static/`. Keep the favicon at the root and group the rest by use.
 
-### Tauri Commands (IPC)
+- `fonts/` contains bundled fonts and their licenses. Keep CSS and the native renderer in sync.
+- `ui/` contains icons, flags and interface images.
+- `people/` contains reciter and speaker catalogs and the portrait sheet.
+- `quran/` contains the chapter index, chapters, division metadata, localized surah names and
+  offline data.
+- `styles/` contains verse banners and generated effect and animation previews.
 
-When adding new backend functionality:
+`resources/` contains pack inputs. `src-tauri/resources/` holds native assets selected by Tauri
+manifests. Update the pinned sizes and hashes in `src-tauri/src/segmentation/qrtt.json` when
+changing the local engine. Android ships a separate resource list. Check
+[Quran resources](documentations/distribution/quran-resources.md) and the
+[translation inventory](documentations/distribution/translation-inventory.md) before changing
+offline content. In `scripts/quran/`, the sync scripts update the IndoPak and riwayat data,
+`sort-reciters.js` orders reciter metadata and `quran-packs.py` prepares packs for publication. In
+`scripts/distribution/`, `macos-media.sh` prepares desktop binaries and `dev-vierge.ps1` uses an
+isolated Windows profile.
 
-1.  Define a function in `src-tauri/src/commands/`.
-2.  Register it in `src-tauri/src/app/invoke.rs`.
-3.  Call it from the frontend using `@tauri-apps/api/core`:
-    ```typescript
-    import { invoke } from '@tauri-apps/api/core';
-    const result = await invoke('my_custom_command', { arg1: 'value' });
-    ```
+## Choose checks by risk
 
----
+`npm run verify` runs architecture checks, Svelte type checking and server tests. When moving files,
+check `scripts/check-architecture.js` against the new tree and make sure a forbidden import still
+fails. Include indirect imports from the renderer and codec. `npm run lint` checks formatting and
+ESLint. Run browser and native checks separately.
 
-## 🧩 Key Implementation Details
+| Change                        | Additional checks                                                                                                                                                                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Models, opening, storage      | `npm run test:unit -- --run ProjectFile ProjectSession ProjectHistoryManager`. Create, save and reopen recitation and speech projects in a fresh process.                                                                                      |
+| Timeline, selection, gestures | `npm run test:unit -- --run TimelineEdits StylesEditorState`. Verify undo/redo, a locked track, stale selections, Escape and pointer cancellation.                                                                                             |
+| UI, styles, translations      | Install Chromium with `npx playwright install chromium`. Run `npm run test:browser -- --run V4Flow StyleEditor timeline/` and affected previews. Run `npm run i18n:audit` for strings.                                                         |
+| Batch and export              | `npm run test:unit -- --run Batch Export`. Check cancellation, concurrent edits, interrupted writes, cleanup and playback of a decoded sample.                                                                                                 |
+| Rust, shaders, packaging      | `cargo test --manifest-path src-tauri/Cargo.toml --lib` on a supported host. Run `npm run build` and check the affected native builds and bundled resources.                                                                                   |
+| Performance                   | With `QC_BENCH=1` run `HistoryBenchmark` and `TimelineEdits` separately. Use the same hardware and datasets. Compare [history](documentations/history.md) and [projection](documentations/video/rendering.md) independently from GPU playback. |
 
-### 1. Project Persistence
+Mirror the affected domain under `tests/server/lib/` or `tests/client/lib/`. Test scene data in
+`nativeCaptions.spec.ts` and visual rules in `src-tauri/src/render/`. Preview controls use the
+presented frame geometry. Keep font measurement, fitting and collision handling in Rust. Report
+missing resources or hardware when a check cannot run. Keep established reference outputs unless
+behavior intentionally changes.
 
-Projects are saved as JSON files. The `ProjectService` and `Project` class handle the
-serialization/deserialization logic. We use `class-transformer` to convert plain JSON back into
-reactive class instances.
+## Builds and releases
 
-### 2. Audio Segmentation
-
-The `AutoSegmentation` service communicates with the Python sidecar. It uses a custom alignment
-algorithm to detect Basmala, Istiʿādha, and verse timings. The Python script (`local_segmenter.py`)
-returns a JSON with timestamps used to create `Clip` objects.
-
-### 3. Video Rendering
-
-Exporting is handled by combining:
-
-- **Frontend**: `modern-screenshot` for capturing styled verses as high-quality images. On Windows
-  and Linux, URL-backed system fonts are subset with HarfBuzz before capture so large font files are
-  not embedded in every SVG. See `documentations/system-font-export.md`.
-- **Backend (Rust)**: `ffmpeg` commands to assemble frames, audio, and background videos into the
-  final output.
-
----
-
-## 🛠️ Utilities & Scripts
-
-The `scripts/` directory contains various Node.js scripts for data maintenance and preprocessing:
-
-- **Data Downloaders**: Scripts to fetch translations (German, Spanish, Wolof) and Surah SVGs.
-- **SVG Processing**: Tools to add padding, crop, or replace SVG images used for Quranic text.
-- **Reciter Management**: Scripts to sort, translate, and transform reciter metadata.
-- **JSON Optimization**: Tools like `simplify-qpc-json.js` to minimize the size of Quran data files.
-
-To run these scripts, use `node scripts/<script-name>.js`.
-
----
-
-## 🚀 CI/CD
-
-The project uses **GitHub Actions** for continuous integration and automated releases.
-
-- The configuration is located in `.github/workflows/build.yml`.
-- It automatically builds and packages the application for Windows, macOS, and Linux whenever a new
-  tag is pushed.
-
----
-
-## 🤝 Contribution Guidelines
-
-- **Atomic Commits**: Keep your commits small and focused.
-- **Code Style**: Run `npm run lint:fix` before pushing.
-- **TypeScript**: Always use strict typing. Avoid `any`.
-- **Docs**: Update this document if you change the architecture or add major modules.
-
----
-
-## 📖 Useful Resources
-
-- [Svelte 5 Documentation](https://svelte-5-preview.vercel.app/)
-- [Tauri 2.0 Documentation](https://v2.tauri.app/)
-- [Tailwind CSS v4 Docs](https://tailwindcss.com/blog/tailwindcss-v4-alpha)
+[Verify](.github/workflows/verify.yml) runs on pushes and pull requests. Use
+[V4 releases](documentations/distribution/releases-v4.md) to launch a private build from the
+administration, write the changelog and authorize each distribution channel separately.
+[Media tools](.github/workflows/publish-windows-media-tools.yml) have their own release. The old
+desktop, Android and Minbar workflows remain available for historical branches.

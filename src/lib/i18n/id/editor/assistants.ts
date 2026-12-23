@@ -1,0 +1,83 @@
+export default {
+	aiTranslationAssistant: 'Asisten terjemahan AI',
+	batchPreview: 'Pratinjau kelompok',
+	currentRun: 'Proses saat ini',
+	recentActivity: 'Aktivitas terbaru',
+	targetEdition: 'Edisi tujuan',
+	aiBoldRange: 'Rentang penebalan teks dengan AI',
+	aiWbwTranslationRange: 'Rentang terjemahan per kata dengan AI',
+	customNote: 'Catatan khusus',
+	customNotePlaceholder: 'Contoh: Tebalkan doa dan sifat-sifat Allah...',
+	aiBoldAssistant: 'Asisten AI untuk penebalan teks',
+	aiWbwTranslationAssistant: 'Asisten AI untuk terjemahan per kata',
+	aiWbwTranslationSubtitle:
+		'Pilih edisi dan rentang waktu agar layanan AI teks Anda dapat memetakan bagian terjemahan ke setiap kata Arab.',
+	aiWbwTranslationConfigDescription:
+		'Terjemahan per kata dengan AI hanya mengganti pemetaan terjemahan per kata pada segmen yang diproses.',
+	aiWbwTranslationCustomNotePlaceholder:
+		'Contoh: Utamakan padanan harfiah jika urutan terjemahan berbeda dengan urutan kata Arab...',
+	aiWbwTranslationCustomNoteHint:
+		'Catatan ini disimpan secara global di Pengaturan dan ditambahkan di akhir instruksi tetap untuk AI. AI tetap hanya mengembalikan indeks.',
+	aiWbwTranslationRunDescription:
+		'AI menerima kata-kata Arab, data pendukung per kata, dan unit terjemahan berindeks, lalu hanya mengembalikan rentang dalam format JSON.',
+	aiWbwTranslationCompletedWithIssues:
+		'Terjemahan per kata dengan AI selesai dengan beberapa masalah. Lihat log aktivitas.',
+	aiWbwTranslationApplied: 'Pemetaan terjemahan per kata dengan AI berhasil diterapkan.',
+	noVisibleTranslation: 'Tidak ada edisi terjemahan yang ditampilkan.',
+	noEligibleTranslatedSegments:
+		'Tidak ditemukan segmen terjemahan yang memenuhi syarat dalam rentang yang dipilih.',
+	aiBoldCompletedWithIssues:
+		'Penebalan teks dengan AI selesai dengan beberapa masalah. Lihat log aktivitas.',
+	aiBoldApplied: 'Penebalan teks dengan AI berhasil diterapkan.',
+	aiTrimmingFinished: 'Pemangkasan dengan AI selesai',
+	aiTrimmingFinishedWithErrors: 'Pemangkasan dengan AI selesai dengan kesalahan',
+	checkActivityLog: 'Lihat log aktivitas untuk perinciannya.',
+	aiAssistedWordEmphasis: 'Penekanan kata dengan bantuan AI',
+	openAiBoldAssistant: 'Buka asisten AI untuk penebalan teks',
+	openAiWbwTranslationAssistant: 'Buka asisten AI untuk terjemahan per kata',
+	noActivityYet: 'Belum ada aktivitas.',
+	estimatedCost: 'Perkiraan biaya:',
+	estimatedCostShort: 'Perkiraan biaya',
+	progress: 'Progres',
+	eligibleVerses: 'Ayat yang memenuhi syarat',
+	eligibleSegments: 'segmen yang memenuhi syarat',
+	selectedItems: '{count} item dipilih',
+	wordStyles: 'Gaya kata',
+	configuration: 'Konfigurasi',
+	segments: 'Segmen',
+	words: 'Kata',
+	batches: 'Kelompok',
+	estimatedTokenSummary: 'Perkiraan token: {input} masukan, {output} keluaran.',
+	targetingEdition: 'Terjemahan tujuan: {author} ({language}).',
+	aiProvider: 'Penyedia AI',
+	aiProviderConfigHint:
+		'Atur kunci API, endpoint teks, model, dan tingkat penalaran di Pengaturan > Kunci AI sebelum menjalankan asisten ini.',
+	currentModel: 'Model saat ini',
+	endpoint: 'Endpoint',
+	notSet: 'Belum diatur',
+	run: 'Jalankan',
+	runningAiWbwTranslation: 'Menjalankan terjemahan per kata dengan AI...',
+	loadingSegments: 'Memuat segmen...',
+	runAiWbwTranslation: 'Jalankan terjemahan per kata dengan AI',
+	aiWbwTranslationInProgress: 'Terjemahan per kata dengan AI sedang berlangsung',
+	latestAiWbwTranslationRun: 'Proses terjemahan per kata dengan AI terakhir',
+	preparingBatches: 'Menyiapkan kelompok...',
+	noSummaryYet: 'Belum ada ringkasan.',
+	successfulSegments: 'Segmen berhasil',
+	failedSegments: 'Segmen gagal',
+	successfulBatches: 'Kelompok berhasil',
+	usage: 'Penggunaan',
+	usageUnavailable: 'Data penggunaan tidak tersedia',
+	tokenUsageSummary: '{input} masukan / {output} keluaran / total {total} token',
+	latestStreamedJson: 'JSON terakhir yang diterima',
+	aiWbwTranslationStarting:
+		'Memulai terjemahan per kata dengan AI untuk {segments} segmen dalam {batches} kelompok.',
+	batchProgress: 'Kelompok {current} / {total}',
+	aiWbwTranslationBatchQueued: '{label}: {segments} segmen, {words} kata.',
+	validatingBatch: 'Memvalidasi {label}...',
+	aiWbwTranslationAppliedSegments:
+		'Pemetaan terjemahan per kata dengan AI diterapkan pada {applied}/{total} segmen.',
+	aiWbwTranslationRunSummary:
+		'{successful}/{total} segmen diperbarui. {failed} segmen mengalami masalah.',
+	streamedBatchLabel: 'Bagian {current} dari {total}'
+} as const;

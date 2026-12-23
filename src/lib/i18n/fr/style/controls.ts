@@ -1,0 +1,41 @@
+export default {
+	incompatibleWith: 'Ce réglage est incompatible avec « {setting} ».',
+	fontSizeBoxLimit:
+		'Le texte ne peut pas grandir davantage car « Ajuster le texte au cadre » est activé.',
+	fontSizeLineLimit:
+		'Le texte ne peut pas grandir davantage car « Lignes max. » est réglé sur {count}.',
+	wbwMissingInfo:
+		'Certains sous-titres n’ont pas de minutage mot à mot. L’effet s’appliquera uniquement aux passages synchronisés.',
+	unsupportedCss: 'Certains styles CSS ne sont pas pris en charge dans ce champ.',
+	translationWbwMissingMappingInfo:
+		'Les styles mot par mot des traductions nécessitent au moins un mapping WBW dans l’éditeur de traductions.',
+	wbwStep1:
+		'1. Ajoutez-les avec la segmentation IA et assurez-vous d’activer Inclure les horodatages mot par mot.',
+	wbwStep2:
+		'2. Ou ajoutez-les manuellement dans l’éditeur de sous-titres en maintenant E avec le curseur sur un sous-titre.',
+	onScreenElements: 'Éléments à l’écran',
+	noMatchingStyles: 'Aucun style ne correspond à votre recherche.',
+	mixedValue: 'Valeurs différentes',
+	localOverride: 'Modification locale',
+	previousKeyframe: 'Image clé précédente',
+	addKeyframe: 'Ajouter une image clé au curseur',
+	removeKeyframe: 'Supprimer l’image clé au curseur',
+	nextKeyframe: 'Image clé suivante',
+	fontControlledByMushaf: 'Cette police est contrôlée par le Mushaf sélectionné.',
+	groupBasics: 'Essentiel',
+	groupTypography: 'Typographie',
+	groupArabicCalligraphy: 'Calligraphie arabe',
+	groupLatinText: 'Texte latin',
+	groupSharedAppearance: 'Apparence commune',
+	groupColors: 'Couleurs',
+	groupSpacing: 'Espacement',
+	groupLayout: 'Disposition',
+	groupTiming: 'Temps',
+	groupFade: 'Fondu',
+	groupVideoFrame: 'Cadre vidéo',
+	groupAdvanced: 'Avancé',
+	groupVerseNumber: 'Numéro de verset',
+	groupDecorations: 'Décorations',
+	pickImage: 'Choisir une image',
+	bannerCredit: 'Nouvelles bannières créées par @isaglace sur Discord.'
+} as const;

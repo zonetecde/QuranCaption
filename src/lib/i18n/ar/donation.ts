@@ -1,6 +1,19 @@
-const donation = {
-	supportFuture: 'دعم مستقبل شرح القرآن.',
-	donationsSupport: 'تدعم التبرعات وقت التطوير وإصلاحات الأخطاء والميزات التي يطلبها المجتمع.',
+export default {
+	announcement: 'إعلان',
+	community: 'المجتمع',
+	write: 'اكتب تدبرًا',
+	confirm: 'هل تريد نشر هذا التدبر على QuranReflect ليظهر للجميع؟',
+	discard: 'حذف المسودة',
+	later: 'لاحقًا',
+	goal: 'الدعم الشهري',
+	support: 'ادعم المشروع',
+	warning: 'تنبيه',
+	maintenance: 'صيانة',
+	feature: 'جديد',
+
+	supportFuture: 'ادعم Quran Caption',
+	donationsSupport:
+		'بفضل تبرعاتكم، أستطيع تخصيص المزيد من الوقت لتطوير Quran Caption وإضافة ميزات جديدة وإصلاح الأخطاء وتغطية تكاليف الذكاء الاصطناعي المدمج في التطبيق.',
 	makeDonation: 'قم بالتبرع',
 	fastestOption: 'الخيار الأسرع',
 	donateWithPaypal: 'التبرع مع باي بال',
@@ -26,5 +39,3 @@ const donation = {
 	donateToHelp: 'تبرع للمساعدة في الوصول إلى الهدف الشهري',
 	monthlyGoal: 'الهدف الشهري'
 } as const;
-
-export default donation;

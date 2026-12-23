@@ -1,267 +1,292 @@
+import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
+import { display } from '$lib/runes/display.svelte';
+import type { TimelineClipboard } from '$lib/editor/timeline/timelineClipboard';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { TrackType } from '$lib/classes/enums';
+import { type Project } from '$lib/classes/project/Project';
+import { type Track } from '$lib/classes/timeline/tracks';
+import type { TrackTransition } from '$lib/core/transitions';
+import { removeTransition } from '$lib/editor/timeline/timelineTransitions';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
-	Clip,
-	TrackType,
-	Utilities,
-	type AssetClip,
-	type Track,
-	type StylesData
-} from '$lib/classes';
-import type { CustomClip } from '$lib/classes/Clip.svelte';
-import { DEFAULT_IMAGE_CLIP_DURATION_MS } from '$lib/classes/tracks/AssetTrack.svelte';
-import LL from '$lib/i18n/i18n-svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import { syncTimedOverlayLegacyRange } from '$lib/services/TimedOverlayRanges';
-import { get } from 'svelte/store';
-import toast from 'svelte-5-french-toast';
+	selectionTouchesLockedSubtitles,
+	copyTimelineClips,
+	deleteTimelineClips,
+	pasteTimelineClips,
+	linkTimelineClips,
+	unlinkTimelineClips,
+	splitTimelineClips,
+	duplicateTimelineClips
+} from '$lib/editor/timeline/timelineEdits';
 
-type AssetSelection = { projectId: number; trackType: TrackType; clipId: number };
-type ClipboardEntry = {
-	projectId: number;
-	trackType: TrackType;
-	clip: ReturnType<Clip['toJSON']>;
-	startTime: number;
-	duration: number;
-	loop: boolean;
-	styles: {
-		target: string;
-		overrides?: StylesData['overrides'][number];
-		keyframes?: StylesData['overrideKeyframes'][number];
-	}[];
-};
+import {
+	isSubtitleLayer,
+	usesTimelineSelection,
+	textSelection,
+	timelineAssetSelection,
+	transitionSelection,
+	inspector
+} from '$lib/editor/selection/textSelection.svelte';
+export { timelineAssetSelection, inspector };
 
-export const timelineAssetSelection = $state<{ current: AssetSelection | null }>({ current: null });
-let clipboard = $state.raw<ClipboardEntry | null>(null);
-
-/**
- * Vérifie si la piste accepte la sélection pour le presse-papiers de la timeline.
- * @param {TrackType} type Type de piste à vérifier.
- * @returns {boolean} Vrai pour les pistes vidéo, audio ou d'éléments personnalisés.
- */
-function supportsTimelineClipboard(type: TrackType): boolean {
-	return type === TrackType.Video || type === TrackType.Audio || type === TrackType.CustomClip;
+/** @returns {{track:Track,transition:TrackTransition}|undefined} Transition selected in the visible project. */
+export function inspectedTransition(): { track: Track; transition: TrackTransition } | undefined {
+	const selection = transitionSelection.current;
+	const project = globalState.currentProject;
+	if (!selection || selection.project !== project) return;
+	const track = project.content.timeline.tracks.find(({ id }) => id === selection.trackId);
+	const transition = track?.transitions.find(
+		(item) => item.outgoingId === selection.outgoingId && item.incomingId === selection.incomingId
+	);
+	if (track && transition) return { track, transition };
 }
 
 /**
- * Sélectionne un clip dans le projet courant pour les raccourcis de la timeline.
- * @param {Track} track Piste contenant le clip.
- * @param {number | null} clipId Identifiant du clip ou `null` pour désélectionner.
+ * Selects a cut independently of clip and linked-clip selections.
+ * @param {Track} track Transition owner.
+ * @param {TrackTransition} transition Stored transition.
  * @returns {void}
  */
-export function selectTimelineClip(track: Track, clipId: number | null): void {
+export function selectTimelineTransition(track: Track, transition: TrackTransition): void {
 	const project = globalState.currentProject;
-	timelineAssetSelection.current =
-		project && clipId !== null && supportsTimelineClipboard(track.type)
-			? { projectId: project.detail.id, trackType: track.type, clipId }
-			: null;
+	if (!project?.content.timeline.tracks.includes(track)) return;
+	textSelection(project).layer = undefined;
+	timelineAssetSelection.current = null;
+	transitionSelection.current = {
+		project,
+		trackId: track.id,
+		outgoingId: transition.outgoingId,
+		incomingId: transition.incomingId
+	};
+	inspector.open = true;
 }
 
-/**
- * Vérifie si un clip est la cible des raccourcis de la timeline.
- * @param {Track} track Piste du clip.
- * @param {number | null} clipId Identifiant du clip.
- * @returns {boolean} Vrai si le clip est sélectionné.
- */
-export function isTimelineClipSelected(track: Track, clipId: number | null): boolean {
+/** @returns {void} Clears the transition selection. */
+export function clearTransitionSelection(): void {
+	transitionSelection.current = undefined;
+}
+
+/** @returns {{track: Track, clip: AssetClip} | undefined} Dernier média pointé, y compris dans une paire liée. */
+export function inspectedMedia(): { track: Track; clip: AssetClip } | undefined {
+	const project = globalState.currentProject;
 	const selection = timelineAssetSelection.current;
-	return (
-		!!selection &&
-		selection.projectId === globalState.currentProject?.detail.id &&
-		selection.trackType === track.type &&
-		selection.clipId === clipId
-	);
+	if (!project || !selection || !selectedClipIds().length) return;
+	for (const track of project.content.timeline.tracks) {
+		if (track.type !== TrackType.Audio && track.type !== TrackType.Video) continue;
+		const clip = track.clips.find((c) => c.id === selection.clipId);
+		if (clip instanceof AssetClip) return { track, clip };
+	}
 }
 
-/**
- * Vérifie si le presse-papiers contient un clip du projet et de la piste demandée.
- * @param {TrackType} [trackType] Type de piste destinataire.
- * @returns {boolean} Vrai si un clip est disponible.
- */
-export function canPasteTimelineAsset(trackType?: TrackType): boolean {
-	return (
-		!!clipboard &&
-		clipboard.projectId === globalState.currentProject?.detail.id &&
-		(trackType === undefined || trackType === clipboard.trackType)
-	);
-}
+let clipboard = $state.raw<{ type: TrackType; data: TimelineClipboard } | null>(null);
 
-/**
- * Rend les positions visibles explicites avant de modifier une séquence avec fondu implicite.
- * @param {Track} track Piste à modifier.
- * @returns {void}
- */
-function preserveVisualTiming(track: Track): void {
-	if (
-		track.type !== TrackType.Video ||
-		track.hasExplicitVideoClipTiming() ||
-		!track.shouldUseVideoCrossfadeVisualTiming()
-	)
-		return;
-	const starts = track.clips.map((_, index) => track.getVisualClipStartTime(index));
-	track.clips.forEach((clip, index) => {
-		clip.startTime = starts[index];
-		clip.endTime = starts[index] + clip.duration;
-	});
-}
-
-/**
- * Copie, coupe ou supprime le clip ciblé ou sélectionné.
- * @param {'copy' | 'cut' | 'delete'} action Action à exécuter.
- * @param {Track} [targetTrack] Piste du menu contextuel.
- * @param {number} [targetClipId] Clip du menu contextuel.
- * @returns {boolean} Vrai si l'action a été exécutée sur un clip.
- */
-export function editTimelineAsset(
-	action: 'copy' | 'cut' | 'delete',
-	targetTrack?: Track,
-	targetClipId?: number
-): boolean {
+/** @returns {number[]} Occurrences explicitement choisies dans la session visible. */
+export function selectedClipIds(): number[] {
 	const project = globalState.currentProject;
-	if (!project) return false;
+	const selection = timelineAssetSelection.current;
+	if (!project || !selection || selection.project !== project) return [];
+	return selection.ids ?? [selection.clipId];
+}
+
+/** @param {Project} project Document affiché. @returns {void} Suit le dernier clip explicitement visé. */
+function syncTextLayer(project: Project): void {
 	const selection = timelineAssetSelection.current;
 	const track =
-		targetTrack ??
-		(selection?.projectId === project.detail.id
-			? project.content.timeline.tracks.find((track) => track.type === selection.trackType)
-			: undefined);
-	if (!track || !supportsTimelineClipboard(track.type)) return false;
-	const index = track.clips.findIndex((clip) => clip.id === (targetClipId ?? selection?.clipId));
-	const clip = track.clips[index];
-	if (!clip) return false;
-	const styles = project.content.videoStyle.styles.filter(
-		(style) => style.overrides[clip.id] || style.overrideKeyframes[clip.id]
+		selection &&
+		project.content.timeline.tracks.find((track) =>
+			track.clips.some((clip) => clip.id === selection.clipId)
+		);
+	textSelection(project).compositionId = undefined;
+	textSelection(project).layer =
+		track?.type === TrackType.Subtitle
+			? 'arabic'
+			: track?.type === TrackType.CustomClip
+				? `custom:${selection!.clipId}`
+				: undefined;
+}
+
+/** @returns {Set<number>} Sélection étendue aux médias liés et aux sous-titres dépendants. */
+function expandedSelection(): Set<number> {
+	const ids = new Set(selectedClipIds());
+	if (!ids.size) return ids;
+	const clips = globalState.currentProject!.content.timeline.tracks.flatMap((track) => track.clips);
+	const links = new Set(
+		clips.filter((c) => ids.has(c.id) && c.linkId != null).map((c) => c.linkId)
 	);
+	for (const c of clips) if (links.has(c.linkId)) ids.add(c.id);
+	for (const c of clips) if (c.audioClipId != null && ids.has(c.audioClipId)) ids.add(c.id);
+	return ids;
+}
+const highlighted = $derived.by(expandedSelection);
 
-	if (action !== 'delete') {
-		clipboard = {
-			projectId: project.detail.id,
-			trackType: track.type,
-			clip: clip.toJSON(),
-			startTime:
-				track.type === TrackType.Video ? track.getVisualClipStartTime(index) : clip.startTime,
-			duration: clip.duration || DEFAULT_IMAGE_CLIP_DURATION_MS,
-			loop: clip.type === 'Asset' && (clip as AssetClip).loopUntilAudioEnd,
-			styles: styles.map((style) => ({
-				target: style.target,
-				overrides: $state.snapshot(style.overrides[clip.id]),
-				keyframes: $state.snapshot(
-					style.overrideKeyframes[clip.id]
-				) as ClipboardEntry['styles'][number]['keyframes']
-			}))
-		};
+/** @param {Track} track Piste active. @param {number|null} clipId Occurrence. @param {boolean} additive Bascule le groupe.
+ * @param {boolean} preserve Préserve un groupe déjà sélectionné au début d'un glissement. @returns {void} */
+export function selectTimelineClip(
+	track: Track,
+	clipId: number | null,
+	additive = false,
+	preserve = false
+): void {
+	const project = globalState.currentProject;
+	if (project && !project.content.timeline.tracks.includes(track)) return;
+	clearTransitionSelection();
+	if (!project || clipId === null) {
+		if (project) textSelection(project).layer = undefined;
+		timelineAssetSelection.current = null;
+		return;
 	}
-	if (action !== 'copy') {
-		ProjectHistoryManager.track(action === 'cut' ? 'cut asset clip' : 'remove asset clip', () => {
-			preserveVisualTiming(track);
-			track.clips.splice(index, 1);
-			for (const style of styles) {
-				delete style.overrides[clip.id];
-				delete style.overrideKeyframes[clip.id];
+	const ids = selectedClipIds();
+	const link = track.clips.find((c) => c.id === clipId)?.linkId;
+	const group = new Set([clipId]);
+	if (link != null)
+		for (const lane of project.content.timeline.tracks)
+			for (const c of lane.clips) if (c.linkId === link) group.add(c.id);
+	const already = ids.some((id) => group.has(id));
+	const next = additive
+		? already
+			? ids.filter((id) => !group.has(id))
+			: [...ids, clipId]
+		: preserve && already
+			? ids
+			: [clipId];
+	timelineAssetSelection.current = next.length
+		? {
+				project,
+				trackType: track.type,
+				clipId: additive && already ? next.at(-1)! : clipId,
+				ids: next
 			}
-			if (track.type === TrackType.Video) {
-				project.projectEditorState.stylesEditor.removeVideoSelection(clip.id);
-			}
-		});
-		if (selection?.clipId === clip.id) timelineAssetSelection.current = null;
-		globalState.updateVideoPreviewUI();
-	}
-	return true;
+		: null;
+	syncTextLayer(project);
+	if (next.length && !display.touchControls && usesTimelineSelection(project))
+		inspector.open = true;
 }
 
-/**
- * Replace les apparitions d'un contenu personnalisé au curseur et lui donne ses propres styles.
- * @param {CustomClip} clip Copie du clip personnalisé.
- * @param {number} startTime Début de la première apparition en millisecondes.
- * @returns {void}
- */
-function positionCustomClip(clip: CustomClip, startTime: number): void {
-	const category = clip.category;
-	if (!category) return;
-	category.id = `${clip.type === 'Custom Text' ? 'custom-text' : 'custom-image'}-${clip.id}`;
-	const composite = category.getCompositeStyle();
-	if (composite && clip.type === 'Custom Text')
-		composite.id = `custom-text-composite-${clip.id}` as typeof composite.id;
-	const ranges = clip.getTimedOverlayRanges();
-	const offset = startTime - (ranges[0]?.startTime ?? startTime);
-	const shiftedRanges =
-		ranges.length > 0
-			? ranges.map(({ startTime, endTime }) => ({
-					startTime: startTime + offset,
-					endTime: endTime + offset
-				}))
-			: [{ startTime, endTime: clip.endTime }];
-	const alwaysShow = category.getStyle('always-show');
-	if (alwaysShow) alwaysShow.value = false;
-	const rangeStyle = category.getStyle('time-ranges');
-	if (rangeStyle) rangeStyle.value = shiftedRanges;
-	syncTimedOverlayLegacyRange(category.styles, shiftedRanges[0]);
-	clip.endTime = shiftedRanges[0].endTime;
-	clip.duration = clip.endTime - startTime;
+/** @param {Track} track Piste du clip. @param {number|null} clipId Identifiant. @returns {boolean} Surbrillance du groupe. */
+export function isTimelineClipSelected(track: Track, clipId: number | null): boolean {
+	return clipId !== null && highlighted.has(clipId);
 }
 
-/**
- * Colle sur la piste d'origine, au curseur ou au point visé par le menu contextuel.
- * @param {number} [time] Position de collage en millisecondes.
- * @returns {boolean} Vrai si le raccourci ou l'action de collage a été pris en charge.
- */
-export function pasteTimelineAsset(
-	time = globalState.currentProject?.projectEditorState.timeline.cursorPosition
+/** @param {TrackType} [type] Piste visée. @returns {boolean} Disponibilité dans la session courante. */
+export function canPasteTimelineAsset(type?: TrackType): boolean {
+	return (
+		!!clipboard &&
+		clipboard.data.project === globalState.currentProject &&
+		(!type || clipboard.type === type)
+	);
+}
+
+/** @param {'copy'|'cut'|'delete'} action Commande. @param {Track} [track] Piste du menu.
+ * @param {number} [id] Occurrence du menu. @returns {boolean} Commande traitée. */
+export function editTimelineAsset(
+	action: 'copy' | 'cut' | 'delete',
+	track?: Track,
+	id?: number
 ): boolean {
 	const project = globalState.currentProject;
-	const entry = clipboard;
-	if (!project || !entry || !canPasteTimelineAsset() || time === undefined) return false;
-	const track = project.content.timeline.tracks.find((track) => track.type === entry.trackType);
-	if (
-		!track ||
-		(entry.clip.type === 'Asset' && !project.content.getAssetById(Number(entry.clip.assetId)))
-	)
-		return false;
-	const startTime = Math.max(0, Math.round(time));
-	const endTime = startTime + entry.duration;
-	if (
-		track.type === TrackType.Video &&
-		(track.getClipsInRange(startTime, entry.loop ? Number.MAX_SAFE_INTEGER : endTime).length > 0 ||
-			track.clips.some(
-				(clip, index) =>
-					(clip as AssetClip).loopUntilAudioEnd && track.getVisualClipStartTime(index) <= endTime
-			))
-	) {
-		toast.error(get(LL).editor.cannotAddAssetAtCursor());
-		return true;
-	}
-
-	const clip = Clip.fromJSON<Clip>({
-		...structuredClone(entry.clip),
-		id: Utilities.randomId(),
-		startTime,
-		endTime,
-		duration: entry.duration
-	});
-	if (clip.type === 'Custom Text' || clip.type === 'Custom Image')
-		positionCustomClip(clip as CustomClip, startTime);
-	ProjectHistoryManager.track('paste asset clip', () => {
-		preserveVisualTiming(track);
-		track.clips.push(clip);
-		if (track.type !== TrackType.CustomClip)
-			track.clips.sort((left, right) => left.startTime - right.startTime);
-		for (const { target, overrides, keyframes } of entry.styles) {
-			const styles = project.content.videoStyle.styles.find((style) => style.target === target);
-			if (!styles) continue;
-			if (overrides) styles.overrides[clip.id] = structuredClone(overrides);
-			if (keyframes) {
-				styles.overrideKeyframes[clip.id] = Object.fromEntries(
-					Object.entries(keyframes).map(([style, frames]) => [
-						style,
-						frames.map((frame) => ({
-							...frame,
-							time: Math.max(0, frame.time + startTime - entry.startTime)
-						}))
-					])
-				);
-			}
+	const transition = !track && id === undefined ? inspectedTransition() : undefined;
+	if (project && transition && action === 'delete')
+		return removeTransition(project, transition.track, transition.transition);
+	const ids = id !== undefined && !highlighted.has(id) ? [id] : selectedClipIds();
+	if (!project || !ids.length) return false;
+	const owner =
+		track ?? project.content.timeline.tracks.find((t) => t.clips.some((c) => c.id === ids[0]));
+	if (!owner || !project.content.timeline.tracks.includes(owner)) return false;
+	const data = action === 'delete' ? null : copyTimelineClips(project, ids);
+	if (!data && action !== 'delete') return false;
+	if (action !== 'copy') {
+		if (!deleteTimelineClips(project, ids)) {
+			if (selectionTouchesLockedSubtitles(project, ids)) notifySubtitleLock(project);
+			return false;
 		}
-	});
-	selectTimelineClip(track, clip.id);
+		timelineAssetSelection.current = null;
+		syncTextLayer(project);
+		globalState.updateVideoPreviewUI();
+	}
+	if (data) clipboard = { type: owner.type, data };
+	return true;
+}
+
+/** @param {number} [time] Destination. @param {Track} [target] Piste préférée.
+ * @param {boolean} [duplicate] Duplique directement la sélection.
+ * @param {string} [edition] Piste de traduction ciblée. @returns {boolean} Insertion effectuée. */
+export function pasteTimelineAsset(
+	time = globalState.currentProject?.projectEditorState.timeline.cursorPosition,
+	target?: Track,
+	duplicate = false,
+	edition?: string
+): boolean {
+	const project = globalState.currentProject;
+	if (!project || time === undefined) return false;
+	const ids = duplicate
+		? duplicateTimelineClips(project, selectedClipIds(), time, target)
+		: clipboard && canPasteTimelineAsset()
+			? pasteTimelineClips(project, clipboard.data, time, target)
+			: null;
+	if (!ids?.length) {
+		if (
+			target?.type === TrackType.Subtitle ||
+			(duplicate
+				? selectionTouchesLockedSubtitles(project, selectedClipIds())
+				: clipboard?.data.clips.some(({ track }) => track.type === TrackType.Subtitle))
+		)
+			notifySubtitleLock(project);
+		return false;
+	}
+	const lane = project.content.timeline.tracks.find((t) => t.clips.some((c) => c.id === ids[0]))!;
+	timelineAssetSelection.current = {
+		project,
+		trackType: lane.type,
+		clipId: ids[0],
+		ids
+	};
+	const layer = edition ?? (duplicate ? textSelection(project).layer : undefined);
+	syncTextLayer(project);
+	if (layer && lane.type === TrackType.Subtitle && isSubtitleLayer(project, layer))
+		textSelection(project).layer = layer;
 	globalState.updateVideoPreviewUI();
 	return true;
+}
+
+/** @returns {'link'|'unlink'|null} Action applicable aux groupes sélectionnés. */
+export function linkAction() {
+	const ids = new Set(selectedClipIds());
+	if (!ids.size) return null;
+	const selected = globalState.currentProject!.content.timeline.tracks.flatMap((t) =>
+		t.clips.filter((c) => ids.has(c.id))
+	);
+	if (!selected.length || selected.some((c) => c.type !== 'Asset')) return null;
+	if (selected[0].linkId != null && selected.every((c) => c.linkId === selected[0].linkId))
+		return 'unlink';
+	return selected.length > 1 ? 'link' : null;
+}
+
+/** @returns {void} Conserve le dernier membre actif après une dissociation. */
+export function toggleMediaLink(): void {
+	const project = globalState.currentProject;
+	const active = timelineAssetSelection.current;
+	if (!project || !active) return;
+	const ids = selectedClipIds();
+	if (linkAction() === 'unlink') {
+		if (unlinkTimelineClips(project, ids)) active.ids = [active.clipId];
+	} else if (linkAction() === 'link') linkTimelineClips(project, ids);
+}
+
+/** @returns {Promise<void>} Coupe groupée au curseur de la session visible. */
+export async function splitSelection(): Promise<void> {
+	const project = globalState.currentProject;
+	if (project && selectionTouchesLockedSubtitles(project, selectedClipIds())) {
+		notifySubtitleLock(project);
+		return;
+	}
+	if (
+		project &&
+		(await splitTimelineClips(
+			project,
+			selectedClipIds(),
+			globalState.getTimelineState.cursorPosition
+		)) &&
+		project === globalState.currentProject
+	)
+		globalState.updateVideoPreviewUI();
 }

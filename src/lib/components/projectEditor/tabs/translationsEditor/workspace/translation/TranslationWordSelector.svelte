@@ -1,21 +1,30 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import type { Snippet } from 'svelte';
+	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
 
 	type TranslationWordSelectorItem = {
 		text: string;
 		wordIndex: number;
-		lineBreak?: boolean;
-		style?: string;
 	};
 
 	let {
 		words,
 		direction = 'ltr',
+		mapping = false,
+		isPrevious,
+		disabled = false,
+		trailing,
+		clickStart,
 		isWordSelected = () => false,
 		onSelection
 	}: {
 		words: TranslationWordSelectorItem[];
 		direction?: 'ltr' | 'rtl';
+		mapping?: boolean;
+		isPrevious?: (wordIndex: number) => boolean;
+		disabled?: boolean;
+		trailing?: Snippet;
+		clickStart?: (index: number) => number;
 		isWordSelected?: (wordIndex: number) => boolean;
 		onSelection: (startWordIndex: number, endWordIndex: number) => void;
 	} = $props();
@@ -24,6 +33,11 @@
 	let dragStartIndex = $state(-1);
 	let selectionStart = $state(-1);
 	let selectionEnd = $state(-1);
+	const previewStart = $derived(
+		isDragging && selectionStart === selectionEnd && clickStart
+			? clickStart(selectionStart)
+			: selectionStart
+	);
 
 	/**
 	 * Réinitialise la sélection temporaire.
@@ -44,7 +58,7 @@
 	 * @returns {boolean} `true` si le mot est sélectionné pendant le drag.
 	 */
 	function isDragSelected(wordIndex: number): boolean {
-		return selectionStart !== -1 && selectionStart <= wordIndex && wordIndex <= selectionEnd;
+		return previewStart !== -1 && previewStart <= wordIndex && wordIndex <= selectionEnd;
 	}
 
 	/**
@@ -55,6 +69,7 @@
 	 * @returns {void}
 	 */
 	function handleMouseDown(wordIndex: number, event: MouseEvent): void {
+		if (disabled || event.button !== 0) return;
 		event.preventDefault();
 		isDragging = true;
 		dragStartIndex = wordIndex;
@@ -89,81 +104,107 @@
 		onSelection(selectionStart, selectionEnd);
 		resetSelection();
 	}
-
-	onMount(() => {
-		window.addEventListener('mouseup', finishSelection);
-
-		return () => {
-			window.removeEventListener('mouseup', finishSelection);
-		};
-	});
 </script>
 
+<svelte:window onmouseup={finishSelection} onblur={resetSelection} />
+
 <div
+	use:touchWordSelection={{
+		start: handleMouseDown,
+		extend: handleMouseEnter,
+		finish: finishSelection,
+		cancel: resetSelection
+	}}
 	class="translation-style-flow select-none"
+	class:mapping
 	dir={direction}
 	onmouseup={finishSelection}
-	onmouseleave={finishSelection}
 	role="presentation"
 >
 	{#each words as word (`${word.wordIndex}-${word.text}`)}
-		{@const isSelected = isDragSelected(word.wordIndex) || isWordSelected(word.wordIndex)}
+		{@const isSelected = isDragging
+			? isDragSelected(word.wordIndex)
+			: isWordSelected(word.wordIndex)}
 		<button
-			class={`translation-word-style text-sm transition-all duration-150 ${
-				isSelected ? 'translation-word-style-selected text-primary shadow-sm' : 'text-primary'
-			}`}
-			style={word.style ?? ''}
+			type="button"
+			class="translation-word"
+			class:chosen={isSelected}
+			class:used={isPrevious?.(word.wordIndex)}
+			{disabled}
+			aria-pressed={isSelected}
+			onclick={(event) => {
+				if (event.detail === 0) onSelection(word.wordIndex, word.wordIndex);
+			}}
+			data-word-index={word.wordIndex}
 			onmousedown={(event) => handleMouseDown(word.wordIndex, event)}
 			onmouseenter={() => handleMouseEnter(word.wordIndex)}
 			ondragstart={(event) => event.preventDefault()}
 		>
 			{word.text}
-			{#if word.lineBreak}
-				<span class="material-icons translation-word-line-break" aria-hidden="true">
-					keyboard_return
-				</span>
-			{/if}
 		</button>
 	{/each}
+	{@render trailing?.()}
 </div>
 
 <style>
-	.translation-word-style {
-		display: inline;
-		padding: 0 0.06em;
-		margin: 0 0.16em 0 0;
-		border: none;
-		border-radius: 0.3em;
-		background: transparent;
-		line-height: inherit;
-		min-height: 0;
-		box-shadow: none;
-	}
-
-	.translation-word-line-break {
-		margin-left: 0.1em;
-		font-size: 0.95em;
-		line-height: 0;
-		vertical-align: -0.16em;
-		color: var(--accent-primary);
-	}
-
 	.translation-style-flow {
-		font-size: 0.95rem;
-		line-height: 1.7;
+		display: flex;
+		flex-wrap: wrap;
+		row-gap: 4px;
+		--selection: var(--accent-primary);
+	}
+	.mapping {
+		--selection: var(--translation-link);
+	}
+	.translation-word {
+		padding: 3px 0.25rem;
+		border-block: 2px solid transparent;
+		border-inline-width: 0;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+		line-height: 1.55;
+		border-radius: 5px;
+		color: var(--text-secondary);
+		background: transparent;
+		font-size: calc(var(--word-size, 14px) * var(--translation-scale, 1));
+		transition: background 0.12s;
+	}
+	.translation-word.chosen {
+		border: 2px solid var(--selection);
+		border-radius: 8px;
+		background: var(--selected-word-bg);
+		color: var(--text-on-selected-word);
+	}
+	.chosen + .chosen,
+	.used:not(.chosen) + .used:not(.chosen) {
+		border-inline-start-width: 0;
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+	}
+	.chosen:has(+ .chosen),
+	.used:not(.chosen):has(+ .used:not(.chosen)) {
+		border-inline-end-width: 0;
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
+	}
+	.translation-word.used:not(.chosen) {
+		background: color-mix(in srgb, var(--color-yellow-500) 10%, transparent);
+	}
+	.mapping .translation-word.used:not(.chosen) {
+		color: var(--translation-warning);
+	}
+	.translation-word.used.chosen {
+		background: color-mix(in srgb, var(--translation-link) 30%, transparent);
+		border-color: var(--translation-link);
+	}
+	.translation-word:hover:not(:disabled) {
+		background: var(--bg-accent);
 		color: var(--text-primary);
-		cursor: text;
 	}
-
-	.translation-word-style:hover {
-		background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
-	}
-
-	.translation-word-style-selected {
-		background: color-mix(in srgb, var(--accent-primary) 22%, transparent);
-	}
-
-	.translation-word-style-selected:hover {
-		background: color-mix(in srgb, var(--accent-primary) 66%, transparent);
+	@media (max-width: 1023px), (any-pointer: coarse) {
+		.translation-word {
+			min-height: 36px;
+			padding-block: 4px;
+		}
 	}
 </style>

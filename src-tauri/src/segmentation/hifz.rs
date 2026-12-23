@@ -1,14 +1,18 @@
+use crate::media::ffmpeg::run_media_ffmpeg;
 use std::fs;
+#[cfg(not(target_os = "android"))]
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "android"))]
 use std::process::{Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
+#[cfg(not(target_os = "android"))]
 use crate::binaries;
-use crate::path_utils;
+use crate::utils::path;
+#[cfg(not(target_os = "android"))]
 use crate::utils::process::configure_command_no_window;
 use crate::utils::temp_file::TempFileGuard;
 
@@ -40,6 +44,7 @@ fn emit_hifz_progress(
     );
 }
 
+#[cfg(any(not(target_os = "android"), test))]
 fn parse_progress_time_s(line: &str) -> Option<f64> {
     if let Some(value) = line.strip_prefix("out_time_ms=") {
         return value.trim().parse::<f64>().ok().map(|ms| ms / 1_000_000.0);
@@ -53,6 +58,7 @@ fn parse_progress_time_s(line: &str) -> Option<f64> {
     None
 }
 
+#[cfg(any(not(target_os = "android"), test))]
 fn parse_ffmpeg_time(value: &str) -> Option<f64> {
     let parts: Vec<&str> = value.split(':').collect();
     if parts.len() != 3 {
@@ -137,26 +143,21 @@ fn create_temp_file_path(
     prefix: &str,
     extension: &str,
 ) -> Result<(PathBuf, TempFileGuard), String> {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_millis();
-    let path = std::env::temp_dir().join(format!("{}-{}.{}", prefix, stamp, extension));
+    let path = crate::utils::temp_file::unique_temp_path(prefix, extension)?;
     Ok((path.clone(), TempFileGuard(path)))
 }
 
 fn resolve_source_audio_path(
-    ffmpeg_path: &str,
     audio_path: Option<String>,
     audio_clips: Option<Vec<SegmentationAudioClip>>,
 ) -> Result<(PathBuf, Vec<TempFileGuard>), String> {
     if let Some(clips) = audio_clips.filter(|clips| !clips.is_empty()) {
-        let (merged_path, guard) = merge_audio_clips_for_segmentation(ffmpeg_path, &clips)?;
+        let (merged_path, guard) = merge_audio_clips_for_segmentation(&clips)?;
         return Ok((merged_path, vec![guard]));
     }
 
     let raw_audio_path = audio_path.ok_or_else(|| "No audio source was provided".to_string())?;
-    let normalized = path_utils::normalize_existing_path(&raw_audio_path);
+    let normalized = path::normalize_existing_path(&raw_audio_path);
     if !normalized.exists() {
         return Err(format!(
             "Audio file not found: {}",
@@ -169,15 +170,11 @@ fn resolve_source_audio_path(
 
 /// Génère un fichier audio WAV silencieux temporaire pour servir de source ffmpeg.
 /// Utilise une piste stereo 44.1kHz et une duree minimale pour permettre l'`atrim` des segments.
-fn create_silent_source_audio(
-    ffmpeg_path: &str,
-    duration_s: f64,
-) -> Result<(PathBuf, TempFileGuard), String> {
+fn create_silent_source_audio(duration_s: f64) -> Result<(PathBuf, TempFileGuard), String> {
     let duration_s = duration_s.max(0.001);
     let (path, guard) = create_temp_file_path("qurancaption-hifz-silence", "wav")?;
 
-    let mut cmd = Command::new(ffmpeg_path);
-    cmd.args([
+    let args = [
         "-y",
         "-hide_banner",
         "-loglevel",
@@ -195,16 +192,17 @@ fn create_silent_source_audio(
         "-c:a",
         "pcm_s16le",
         path.to_string_lossy().as_ref(),
-    ]);
-    configure_command_no_window(&mut cmd);
-    let status = cmd.status().map_err(|e| format!("ffmpeg error: {}", e))?;
-    if !status.success() {
+    ]
+    .map(str::to_owned);
+    if !run_media_ffmpeg(&args)?.0 {
         return Err("Failed to generate silent audio source".to_string());
     }
 
     Ok((path, guard))
 }
 
+/// Genere une nouvelle piste audio Hifz en repetant chaque segment fourni.
+#[tauri::command]
 pub async fn generate_hifz_audio(
     app_handle: AppHandle,
     audio_path: Option<String>,
@@ -216,6 +214,7 @@ pub async fn generate_hifz_audio(
         return Err("No Hifz audio segments were provided".to_string());
     }
 
+    #[cfg(not(target_os = "android"))]
     let ffmpeg_path =
         binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
     let mut _guards: Vec<TempFileGuard> = Vec::new();
@@ -228,12 +227,11 @@ pub async fn generate_hifz_audio(
                 .unwrap_or(0);
             // The filter graph trims against the source timeline; ensure the silent input is long enough.
             let duration_s = (max_end_ms.max(1) as f64) / 1000.0 + 0.1;
-            let (path, guard) = create_silent_source_audio(&ffmpeg_path, duration_s)?;
+            let (path, guard) = create_silent_source_audio(duration_s)?;
             _guards.push(guard);
             path
         } else {
-            let (path, mut resolved_guards) =
-                resolve_source_audio_path(&ffmpeg_path, audio_path, audio_clips)?;
+            let (path, mut resolved_guards) = resolve_source_audio_path(audio_path, audio_clips)?;
             _guards.append(&mut resolved_guards);
             path
         };
@@ -256,32 +254,31 @@ pub async fn generate_hifz_audio(
             .map_err(|e| format!("Failed to create Hifz output directory: {}", e))?;
     }
 
-    let mut cmd = Command::new(&ffmpeg_path);
-    cmd.args([
-        "-y",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-progress",
-        "pipe:2",
-        "-i",
-        source_audio_path.to_string_lossy().as_ref(),
-        "-/filter_complex",
-        filter_script_path.to_string_lossy().as_ref(),
-        "-map",
-        "[outa]",
-        "-codec:a",
-        "libmp3lame",
-        "-b:a",
-        "192k",
-        "-ar",
-        "44100",
-        "-ac",
-        "2",
-        &output_path,
-    ]);
-    configure_command_no_window(&mut cmd);
-    cmd.stderr(Stdio::piped());
+    let args = vec![
+        "-y".to_string(),
+        "-hide_banner".to_string(),
+        "-loglevel".to_string(),
+        "error".to_string(),
+        "-i".to_string(),
+        source_audio_path.to_string_lossy().to_string(),
+        if cfg!(target_os = "android") {
+            "-filter_complex_script".to_string()
+        } else {
+            "-/filter_complex".to_string()
+        },
+        filter_script_path.to_string_lossy().to_string(),
+        "-map".to_string(),
+        "[outa]".to_string(),
+        "-codec:a".to_string(),
+        "libmp3lame".to_string(),
+        "-b:a".to_string(),
+        "192k".to_string(),
+        "-ar".to_string(),
+        "44100".to_string(),
+        "-ac".to_string(),
+        "2".to_string(),
+        output_path.clone(),
+    ];
 
     emit_hifz_progress(
         &app_handle,
@@ -291,39 +288,69 @@ pub async fn generate_hifz_audio(
         "Starting Hifz audio generation...",
     );
 
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Unable to execute ffmpeg: {}", e))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| "Failed to capture ffmpeg progress".to_string())?;
-    let reader = BufReader::new(stderr);
-    let mut stderr_content = String::new();
-
-    for line in reader.lines() {
-        let line = line.map_err(|e| format!("Failed to read ffmpeg progress: {}", e))?;
-        stderr_content.push_str(&line);
-        stderr_content.push('\n');
-
-        if let Some(current_time_s) = parse_progress_time_s(&line) {
-            let current_time_s = current_time_s.min(output_duration_s);
-            let progress = (current_time_s / output_duration_s * 100.0).clamp(0.0, 100.0);
-            emit_hifz_progress(
-                &app_handle,
-                progress,
-                current_time_s,
-                output_duration_s,
-                "Generating Hifz repetition audio...",
-            );
+    #[cfg(target_os = "android")]
+    {
+        let output = crate::android::media::execute_ffmpeg_with_progress(
+            &args,
+            |current_time_ms| {
+                let current_time_s = (current_time_ms / 1000.0).min(output_duration_s);
+                let progress = (current_time_s / output_duration_s * 100.0).clamp(0.0, 100.0);
+                emit_hifz_progress(
+                    &app_handle,
+                    progress,
+                    current_time_s,
+                    output_duration_s,
+                    "Generating Hifz repetition audio...",
+                );
+            },
+        )?;
+        if !output.success {
+            return Err(format!("ffmpeg Hifz audio error: {}", output.output));
         }
     }
 
-    let status = child
-        .wait()
-        .map_err(|e| format!("Unable to wait for ffmpeg: {}", e))?;
-    if !status.success() {
-        return Err(format!("ffmpeg Hifz audio error: {}", stderr_content));
+    #[cfg(not(target_os = "android"))]
+    {
+        let mut cmd = Command::new(&ffmpeg_path);
+        cmd.args(["-progress", "pipe:2"]);
+        cmd.args(&args);
+        configure_command_no_window(&mut cmd);
+        cmd.stderr(Stdio::piped());
+
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("Unable to execute ffmpeg: {}", e))?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| "Failed to capture ffmpeg progress".to_string())?;
+        let reader = BufReader::new(stderr);
+        let mut stderr_content = String::new();
+
+        for line in reader.lines() {
+            let line = line.map_err(|e| format!("Failed to read ffmpeg progress: {}", e))?;
+            stderr_content.push_str(&line);
+            stderr_content.push('\n');
+
+            if let Some(current_time_s) = parse_progress_time_s(&line) {
+                let current_time_s = current_time_s.min(output_duration_s);
+                let progress = (current_time_s / output_duration_s * 100.0).clamp(0.0, 100.0);
+                emit_hifz_progress(
+                    &app_handle,
+                    progress,
+                    current_time_s,
+                    output_duration_s,
+                    "Generating Hifz repetition audio...",
+                );
+            }
+        }
+
+        let status = child
+            .wait()
+            .map_err(|e| format!("Unable to wait for ffmpeg: {}", e))?;
+        if !status.success() {
+            return Err(format!("ffmpeg Hifz audio error: {}", stderr_content));
+        }
     }
 
     emit_hifz_progress(

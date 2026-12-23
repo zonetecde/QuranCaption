@@ -1,0 +1,31 @@
+export default {
+	translationAdded:
+		'تمت إضافة الترجمة {author} بالفعل. هل تريد إعادة تعيينه؟ سيتم مسح ترجماتك الحالية لهذا المؤلف.',
+	translationResetConfirm:
+		'هل أنت متأكد أنك تريد إعادة تعيين الترجمة لـ {author}؟ سيؤدي هذا إلى تجاهل تعديلاتك اليدوية وإعادة التحميل من المصدر الأصلي.',
+	translationRemoveConfirm:
+		'هل أنت متأكد أنك تريد إزالة الترجمة لـ {author}؟ سيتم فقدان جميع التعديلات اليدوية وترجمات الذكاء الاصطناعي لهذا المؤلف.',
+	translationNoStyles:
+		'ترجمة مشروعك "{name}" لا تحتوي على أنماط حتى الآن. هل ترغب في نسخ الأنماط من ترجمة أخرى؟',
+	configureAiKeyFirst: 'قم بتكوين مفتاح AI API الخاص بك في الإعدادات> AI Key أولاً.',
+	configureTextAiFirst: 'قم بتكوين نقطة نهاية AI النصية الخاصة بك في الإعدادات> AI Key أولاً.',
+	noEligibleVerseBatch: 'لم يتم العثور على دفعة آية مؤهلة للنطاق المحدد.',
+	liveResponseCopied: 'تم نسخ الرد المباشر.',
+	checkedSegmentsNoErrors: 'عدد مقاطع الترجمة التي تم التحقق منها: {count}. لم تُكتشف أخطاء.',
+	enterTranslationHere: 'أدخل ترجمتك هنا...',
+	streamingResponsePlaceholder: 'ستظهر الاستجابة المتدفقة هنا...',
+	searchTranslations: 'بحث في الترجمات...',
+	resetInlineStylesConfirm:
+		'هل أنت متأكد أنك تريد إعادة تعيين كافة الأنماط المضمنة؟ سيؤدي هذا إلى إزالة كافة تنسيقات النص المخصصة.',
+	aiTrimmedSegments: 'عدد مقاطع الترجمة التي قسّمها الذكاء الاصطناعي: {count}.',
+	resetAllStylesConfirm: 'هل أنت متأكد أنك تريد إعادة تعيين كافة الأنماط إلى قيمها الافتراضية؟',
+
+	failedToAddTranslations: 'فشلت إضافة الترجمات إلى المشروع',
+
+	addTranslation: 'أضف الترجمة',
+	searchLanguagesOrAuthors: 'البحث عن اللغات أو المؤلفين...',
+	surahAndVerse: 'سورة {surah}، الآية {verse}',
+	pleaseSelectTranslations: 'الرجاء تحديد ترجمة واحدة أو أكثر للمتابعة',
+	add: 'أضف',
+	availableTranslations: 'الترجمات المتاحة'
+} as const;

@@ -1,0 +1,21 @@
+export default {
+	addLanguageHeading: 'إضافة لغة ترجمة',
+	projectLanguage: 'لغة المشروع',
+	quranEdition: 'ترجمة القرآن المرتبطة',
+	quranEditionDescription: 'تُستخدم هذه النسخة للمقاطع القرآنية المكتشفة داخل الدرس فقط.',
+	selectQuranEdition: 'اختيار نسخة ترجمة القرآن',
+	languageAlreadyAdded: 'أُضيفت هذه اللغة إلى المشروع بالفعل.',
+	noQuranEditionAvailable: 'لا تتوفر نسخة ترجمة للقرآن بهذه اللغة.',
+	addingLanguage: 'جارٍ إضافة اللغة…',
+	freeTextBefore: 'نص حر قبل',
+	freeTextBetween: 'نص حر بين الكتل',
+	freeTextAfter: 'نص حر بعد',
+	quranPassage: 'القرآن',
+	quotationBlock: 'اقتباس',
+	manualTranslation: 'ترجمة يدوية',
+	editQuranRange: 'تحديد الكلمات',
+	fullVerse: 'الآية كاملة',
+	wordsRange: 'الكلمات {start}–{end}',
+	quranTranslationMissing: 'تعذّر تحميل ترجمة القرآن المرتبطة.',
+	markAsReviewed: 'وضع علامة تمت المراجعة'
+} as const;

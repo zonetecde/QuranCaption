@@ -1,0 +1,117 @@
+import { translationLock } from '$lib/editor/translations/translationEdits';
+import { projectTask } from '../providers/projectTask';
+import { parseImportedSegmentationJson } from './parsing';
+
+import { applySegmentationResponseToProject } from './apply-segmentation';
+import { getAutoSegmentationAudioInfo, getAutoSegmentationAudioClips } from './audio';
+
+import type { AutoSegmentationOptions, AutoSegmentationResult } from './types';
+import {
+	AutoSegmentationExecutionCoordinator,
+	getAutoSegmentationBusyMessage
+} from '$lib/services/segmentation/AutoSegmentationExecutionCoordinator';
+import type { Project } from '$lib/classes/project/Project';
+import { normalizeRiwayahSegmentationResponse } from './riwayah';
+
+type ImportedOptions = Pick<
+	AutoSegmentationOptions,
+	'signal' | 'confirmDraft' | 'audioLaneIndex' | 'audioTrackId' | 'subtitleApplicationMode'
+>;
+
+/**
+ * Applique les sous-titres à partir d'un JSON exporté par Hugging Face Multi-Aligner.
+ *
+ * @param {string | unknown} importedPayload Charge JSON brute (chaîne ou objet).
+ * @param {ImportedOptions} options Options d'application et de post-processing.
+ * @param {Project | null} project Projet de destination.
+ * @param {boolean} headless Désactive les interactions UI pour un traitement en arrière-plan.
+ * @returns {Promise<AutoSegmentationResult | null>} Résumé du résultat ou null en cas d'erreur.
+ */
+async function runAutoSegmentationFromImportedJsonCore(
+	importedPayload: string | unknown,
+	options: ImportedOptions = {},
+	project: Project | null,
+	headless: boolean = false
+): Promise<AutoSegmentationResult | null> {
+	if (!project) return { status: 'cancelled' };
+	const valid = projectTask(project, headless);
+	/** @returns {boolean} L’import est encore actif. */
+	const isCurrent = () => !options.signal?.aborted && valid();
+	const audioLaneIndex = options.audioLaneIndex ?? 0;
+	const audioTrackId = options.audioTrackId;
+	const lock = translationLock(project);
+	if (lock) return { status: 'failed', message: lock };
+
+	const audioInfo = getAutoSegmentationAudioInfo(project, audioLaneIndex, audioTrackId);
+	const riwayah = audioInfo?.riwayah;
+	const audioClips = getAutoSegmentationAudioClips(project, audioLaneIndex, audioTrackId);
+	if ((!audioInfo || audioClips.length === 0) && !headless) {
+		return { status: 'failed', message: 'No audio clip found in the project.' };
+	}
+
+	try {
+		const parsed = parseImportedSegmentationJson(importedPayload);
+		const response = await normalizeRiwayahSegmentationResponse(parsed.response, riwayah);
+		return await applySegmentationResponseToProject({
+			response,
+			cloudGpuFallbackToCpu: false,
+			requestedMode: 'api',
+			effectiveMode: 'api',
+			segmentationSource: 'import',
+			includeWbwTimestamps: (response.segments ?? []).some(
+				(segment) => (segment.words?.length ?? 0) > 0
+			),
+			subtitleApplicationMode: options.subtitleApplicationMode ?? 'replace',
+			modelName: null,
+			device: null,
+			riwayah: riwayah ?? null,
+			isCurrent,
+			project,
+			headless,
+			confirmDraft: options.confirmDraft,
+			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId])),
+			audioTrackId
+		});
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return { status: 'failed', message };
+	}
+}
+
+/**
+ * Applique un JSON Hugging Face à un projet explicite, sans interaction UI ni audio requis.
+ * @param {Project} project Projet Batch nouvellement créé.
+ * @param {string | unknown} importedPayload Charge JSON brute.
+ * @param {ImportedOptions} options Options d'application et de post-traitement.
+ * @returns {Promise<AutoSegmentationResult | null>} Résultat de l'application des sous-titres.
+ */
+export async function runAutoSegmentationFromImportedJsonForProject(
+	project: Project,
+	importedPayload: string | unknown,
+	options: ImportedOptions = {}
+): Promise<AutoSegmentationResult | null> {
+	return runAutoSegmentationFromImportedJsonCore(importedPayload, options, project, true);
+}
+
+/**
+ * Applique un JSON importé au projet ouvert sous le verrou global de segmentation.
+ * @param {string | unknown} importedPayload Charge JSON brute.
+ * @param {ImportedOptions} options Options d'application et de post-traitement.
+ * @returns {Promise<AutoSegmentationResult | null>} Résultat de l'application.
+ * @param {Project} project Document à segmenter.
+ */
+export async function runAutoSegmentationFromImportedJson(
+	project: Project,
+	importedPayload: string | unknown,
+	options: ImportedOptions = {}
+): Promise<AutoSegmentationResult | null> {
+	const release = AutoSegmentationExecutionCoordinator.tryAcquire('manual');
+	if (!release) {
+		return { status: 'failed', message: getAutoSegmentationBusyMessage() };
+	}
+	try {
+		return await runAutoSegmentationFromImportedJsonCore(importedPayload, options, project);
+	} finally {
+		release();
+	}
+}

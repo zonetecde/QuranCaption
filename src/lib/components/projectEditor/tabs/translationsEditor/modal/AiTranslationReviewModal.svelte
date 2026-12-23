@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAiTranslationReviewIssues,
 		buildAiTranslationReviewBatches,
@@ -10,15 +13,15 @@
 		runAiTranslationReviewBatch,
 		validateAiTranslationReviewBatchResult,
 		type AiTranslationReviewIssue
-	} from '$lib/services/AiTranslationReviewService';
-	import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
+	} from '$lib/services/ai/AiTranslationReviewService';
+	import type { AdvancedTrimUsage } from '$lib/services/ai/AdvancedAITrimming';
 	import {
 		AiStreamChunkBuffer,
 		runAiWorkerPool,
 		type AiStreamChunkKind,
 		type AiStreamChunkUpdate,
 		type AiStreamWorker
-	} from '$lib/services/AiWorkerPool';
+	} from '$lib/services/ai/AiWorkerPool';
 	import { onDestroy, onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -39,10 +42,11 @@
 	const AI_TRANSLATION_REVIEW_WORKER_COUNT = 3;
 	let { close }: { close: () => void } = $props();
 
-	let maxBatchWords = $state(500);
+	let customBatchWords = $state(500);
 	let isRunning = $state(false);
-	let manualMode = $state(!globalState.settings?.aiTranslationSettings.openAiApiKey.trim());
-	const session = new ManualAiSession();
+	const session = new ManualAiSession('community');
+	const manualMode = $derived(session.method !== 'personal');
+	const maxBatchWords = $derived(session.method === 'community' ? 500 : customBatchWords);
 	let completedBatches = $state(0);
 	let successfulBatches = $state(0);
 	let failedSegments = $state(0);
@@ -56,7 +60,9 @@
 	let activeBatchIds = new Set<string>();
 	const chunkBuffer = new AiStreamChunkBuffer(applyBufferedChunks);
 
-	const candidates = $derived(buildAiTranslationReviewCandidates());
+	const candidates = $derived(
+		globalState.currentProject ? buildAiTranslationReviewCandidates(globalState.currentProject) : []
+	);
 	const batches = $derived(buildAiTranslationReviewBatches(candidates, maxBatchWords));
 	const totalSegments = $derived(
 		candidates.reduce((total, candidate) => total + candidate.segments.length, 0)
@@ -218,24 +224,28 @@
 		let blockingFailure = false;
 		let successfullyCheckedSegments = 0;
 		resetRunState();
+		const sourceProject = globalState.currentProject;
+		if (!sourceProject) return;
+		const tracks = [...new Set(candidates.map((c) => c.edition.name))];
+		const lock = translationLock(sourceProject, tracks);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
+		const valid = projectTask(sourceProject);
+		/** @returns {boolean} Session et pistes encore modifiables. */
+		const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
 		if (manualMode) {
-			const sourceProject = globalState.currentProject;
 			try {
 				manualResponses = await session.prepareBatches(
 					'translation_review',
 					runBatches,
 					validateAiTranslationReviewBatchResult,
-					/**
-					 * Capture le contenu source sans les états de lecture ou de configuration.
-					 * @returns {string} Contenu sérialisé, ou chaîne vide si le projet a changé.
-					 */
-					() =>
-						globalState.currentProject === sourceProject
-							? JSON.stringify(sourceProject?.content.toJSON())
-							: ''
+					/** @returns {string} Validité de la révision de départ. */
+					() => String(isCurrent())
 				);
 			} catch (error) {
 				isRunning = false;
@@ -263,23 +273,23 @@
 				);
 				worker.batchId = batch.batchId;
 				worker.batchLabel = batchLabel;
-				worker.detail = `${batchSegmentCount} ${get(LL).editor.segments()} · ${batch.wordCount} ${get(LL).editor.words()}`;
+				worker.detail = `${batchSegmentCount} ${get(LL).editor.segments()} ${batch.wordCount} ${get(LL).editor.words()}`;
 				worker.step = 'queued';
 				worker.reasoning = '';
 				worker.response = '';
-				addActivity('queued', `${batchLabel} · ${worker.detail}`, 'info', batch.batchId);
+				addActivity('queued', `${batchLabel} ${worker.detail}`, 'info', batch.batchId);
 
 				try {
-					const response =
-						manualResponses?.get(batch.batchId) ??
-						(await runAiTranslationReviewBatch({
-							apiKey,
-							endpoint,
-							model: aiSettings.advancedTrimModel,
-							reasoningEffort: aiSettings.advancedTrimReasoningEffort,
-							batchId: batch.batchId,
-							batch: batch.request
-						}));
+					const response = manualResponses
+						? manualResponses.get(batch.batchId)!
+						: await runAiTranslationReviewBatch({
+								apiKey,
+								endpoint,
+								model: aiSettings.advancedTrimModel,
+								reasoningEffort: aiSettings.advancedTrimReasoningEffort,
+								batchId: batch.batchId,
+								batch: batch.request
+							});
 					chunkBuffer.flush();
 					worker.response = response.rawText;
 					worker.step = 'validating';
@@ -318,13 +328,16 @@
 					completedBatches++;
 				}
 			},
-			() => blockingFailure
+			() => blockingFailure || !isCurrent()
 		);
 
 		try {
-			markedSegments = applyAiTranslationReviewIssues(issues);
+			const blocked = translationLock(sourceProject, tracks);
+			if (blocked) toast.error(blocked);
+			if (!isCurrent()) return;
+			markedSegments = applyAiTranslationReviewIssues(sourceProject, issues);
 			globalState.getTranslationsState.checkOnlyFilters(['to review']);
-			await globalState.currentProject?.save(false);
+			await ProjectService.saveAndIndex(sourceProject, false);
 		} catch (error) {
 			reportLines.push(error instanceof Error ? error.message : String(error));
 		} finally {
@@ -361,7 +374,7 @@
 
 <TranslationsEditorModalShell
 	manualSession={session}
-	bind:manual={manualMode}
+	manual={manualMode}
 	busy={isRunning}
 	close={() => {
 		if (!isRunning || manualMode) close();
@@ -416,25 +429,29 @@
 	{/snippet}
 
 	{#snippet configurationFields()}
-		<div class="rounded-xl border border-color bg-secondary p-4">
-			<div class="mb-3 flex items-center justify-between gap-3">
-				<div class="flex items-center gap-2">
-					<span class="material-icons text-accent-primary">tune</span>
-					<span class="text-sm font-semibold text-primary">{$LL.editor.maxWords()}</span>
+		{#if session.method !== 'community'}
+			<div class="rounded-xl border border-color bg-secondary p-4">
+				<div class="mb-3 flex items-center justify-between gap-3">
+					<div class="flex items-center gap-2">
+						<span class="material-icons text-accent-primary">tune</span>
+						<span class="text-sm font-semibold text-primary">{$LL.editor.maxWords()}</span>
+					</div>
+					<span class="text-sm font-medium text-primary">{maxBatchWords} {$LL.editor.words()}</span>
 				</div>
-				<span class="text-sm font-medium text-primary">{maxBatchWords} {$LL.editor.words()}</span>
+				<input
+					type="range"
+					min="100"
+					max="1000"
+					step="50"
+					bind:value={customBatchWords}
+					disabled={isRunning}
+					aria-label={$LL.editor.maxWords()}
+					class="w-full accent-[var(--accent-primary)] disabled:opacity-50"
+				/>
 			</div>
-			<input
-				type="range"
-				min="100"
-				max="1000"
-				step="50"
-				bind:value={maxBatchWords}
-				disabled={isRunning}
-				aria-label={$LL.editor.maxWords()}
-				class="w-full accent-[var(--accent-primary)] disabled:opacity-50"
-			/>
-		</div>
+		{:else if !batches.length}
+			<p class="text-sm text-secondary">{$LL.editor.aiTranslationReviewNoTranslations()}</p>
+		{/if}
 	{/snippet}
 
 	{#snippet configurationSummary()}
@@ -443,7 +460,7 @@
 				<span class="material-icons text-accent-primary">analytics</span>
 				<h3 class="text-lg font-semibold text-primary">{$LL.editor.batchPreview()}</h3>
 			</div>
-			<div class="grid grid-cols-3 gap-3">
+			<div class="grid sm:grid-cols-3 gap-3">
 				<div class="rounded-lg border border-color bg-secondary p-3 text-center">
 					<div class="text-lg font-semibold text-primary">{totalSegments}</div>
 					<div class="text-xs text-thirdly">{$LL.editor.segments()}</div>

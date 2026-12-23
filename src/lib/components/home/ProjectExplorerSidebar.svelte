@@ -1,512 +1,319 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import {
-		ALL_PROJECTS_SELECTION,
-		isSelectionActive,
-		type ExplorerSelection,
-		type ProjectExplorerTree
-	} from './homeExplorer';
-
+	import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+	import { modalSheet } from '../shared/modalSheet.svelte';
+	import ContextMenu from '../shared/ContextMenu.svelte';
+	import Item from '../shared/MenuItem.svelte';
+	import { workspaceMedia } from '$lib/i18n/touchTimeline';
+	import Icon from '../shared/Icon.svelte';
+	import ClickableLink from './ClickableLink.svelte';
+	import portraits from './portraits.json';
+	import { projectPeople, type ExplorerSelection } from './homeExplorer';
 	let {
-		tree,
+		projects,
 		selection,
-		activeDropNodeId = null,
-		onSelectionChange
+		batches,
+		compact,
+		activeDropNodeId,
+		onSelectionChange,
+		collapse,
+		newBatch
 	}: {
-		tree: ProjectExplorerTree;
+		projects: ProjectDetail[];
 		selection: ExplorerSelection;
-		activeDropNodeId?: string | null;
-		onSelectionChange: (selection: ExplorerSelection) => void;
+		batches: number;
+		compact: boolean;
+		activeDropNodeId: string | null;
+		onSelectionChange: (value: ExplorerSelection) => void;
+		collapse: () => void;
+		newBatch: () => void;
 	} = $props();
-
-	let expandedReciters = $state<Set<string>>(new Set());
-	let expandedTypes = $state<Set<string>>(new Set());
-	let lastSelectionKey = $state<string>('all');
-
-	function getTypeKey(reciter: string, projectType: string): string {
-		return `${reciter}:${projectType}`;
-	}
-
-	/**
-	 * Avoids rewriting the set when nothing actually changed.
-	 */
-	function areSetsEqual(left: Set<string>, right: Set<string>): boolean {
-		if (left.size !== right.size) return false;
-		for (const value of left) {
-			if (!right.has(value)) return false;
-		}
-		return true;
-	}
-
-	function getSelectionKey(selection: ExplorerSelection): string {
-		switch (selection.kind) {
-			case 'all':
-				return 'all';
-			case 'reciter':
-				return `reciter:${selection.reciter}`;
-			case 'type':
-				return `type:${selection.reciter}:${selection.projectType}`;
-			case 'year':
-				return `year:${selection.reciter}:${selection.projectType}:${selection.year}`;
-		}
-	}
-
-	$effect(() => {
-		// Keeps the open state valid when the tree changes and auto-expands the newly selected branch.
-		const validReciters = new Set(tree.reciters.map((node) => node.reciter));
-		const validTypeKeys = new Set(
-			tree.reciters.flatMap((reciterNode) =>
-				reciterNode.types
-					.filter((typeNode) => typeNode.years.length > 0)
-					.map((typeNode) => getTypeKey(typeNode.reciter, typeNode.projectType))
-			)
-		);
-		const nextExpandedReciters = new Set(
-			Array.from(expandedReciters).filter((reciter) => validReciters.has(reciter))
-		);
-		const nextExpandedTypes = new Set(
-			Array.from(expandedTypes).filter((typeKey) => validTypeKeys.has(typeKey))
-		);
-
-		const selectionKey = getSelectionKey(selection);
-		if (
-			selectionKey !== lastSelectionKey &&
-			(selection.kind === 'reciter' || selection.kind === 'type' || selection.kind === 'year')
-		) {
-			nextExpandedReciters.add(selection.reciter);
-			if (selection.kind === 'type' || selection.kind === 'year') {
-				nextExpandedTypes.add(getTypeKey(selection.reciter, selection.projectType));
-			}
-		}
-
-		lastSelectionKey = selectionKey;
-
-		if (!areSetsEqual(expandedReciters, nextExpandedReciters)) {
-			expandedReciters = nextExpandedReciters;
-		}
-		if (!areSetsEqual(expandedTypes, nextExpandedTypes)) {
-			expandedTypes = nextExpandedTypes;
-		}
-	});
-
-	function toggleReciter(reciter: string) {
-		const next = new Set(expandedReciters);
-		if (next.has(reciter)) {
-			next.delete(reciter);
-		} else {
-			next.add(reciter);
-		}
-		expandedReciters = next;
-	}
-
-	function isExpanded(reciter: string): boolean {
-		return expandedReciters.has(reciter);
-	}
-
-	function toggleType(reciter: string, projectType: string) {
-		const typeKey = getTypeKey(reciter, projectType);
-		const next = new Set(expandedTypes);
-		if (next.has(typeKey)) {
-			next.delete(typeKey);
-		} else {
-			next.add(typeKey);
-		}
-		expandedTypes = next;
-	}
-
-	function isTypeExpanded(reciter: string, projectType: string): boolean {
-		return expandedTypes.has(getTypeKey(reciter, projectType));
-	}
-
-	function handleToggleClick(event: MouseEvent, reciter: string) {
-		event.stopPropagation();
-		toggleReciter(reciter);
-	}
-
-	function handleReciterClick(reciter: string) {
-		onSelectionChange({ kind: 'reciter', reciter });
+	// L'identifiant de l'explorateur sépare les homonymes des deux catalogues.
+	const photos: Record<string, { x: number; y: number; way2quran?: string }> = portraits.people;
+	let photosAvailable = $state(true);
+	let menu = $state<ReturnType<typeof ContextMenu>>();
+	let open = $state(false);
+	let query = $state('');
+	let searching = $state(false);
+	const groups = $derived([
+		projectPeople(projects, 'recitation'),
+		projectPeople(projects, 'speech')
+	]);
+	const items = $derived([
+		{
+			kind: 'all',
+			name: compact ? $LL.common.all() : $LL.home.allProjects(),
+			icon: 'grid_view',
+			count: projects.length
+		},
+		{
+			kind: 'starred',
+			name: $LL.home.library.starred(),
+			icon: 'star_outline',
+			count: projects.filter((p) => p.starred).length
+		},
+		{ kind: 'batches', name: $LL.editor.batches(), icon: 'layers', count: batches }
+	] as const);
+	/** Ferme la recherche des personnes.
+	 * @returns {void} */
+	function close() {
+		open = false;
+		query = '';
+		searching = false;
 	}
 </script>
 
-<aside class="project-explorer">
-	<div class="explorer-header">
-		<p class="explorer-label">{$LL.home.projectExplorer()}</p>
-		<p class="explorer-hint">{tree.totalCount} project{tree.totalCount === 1 ? '' : 's'}</p>
-	</div>
-
-	<div class="explorer-tree">
-		<button
-			type="button"
-			class={`tree-row root-row ${isSelectionActive(selection, ALL_PROJECTS_SELECTION) ? 'active' : ''} ${activeDropNodeId === 'all' ? 'drop-target' : ''}`}
-			data-explorer-node="all"
-			onclick={() => onSelectionChange(ALL_PROJECTS_SELECTION)}
-		>
-			<span class="material-icons-outlined tree-icon">folder</span>
-			<span class="tree-name">{$LL.home.all()}</span>
-			<span class="tree-count">{tree.totalCount}</span>
-		</button>
-
-		{#each tree.reciters as reciterNode (reciterNode.id)}
-			<div class="tree-group">
-				<div
-					class={`tree-row reciter-row ${isSelectionActive(selection, { kind: 'reciter', reciter: reciterNode.reciter }) ? 'active' : ''} ${activeDropNodeId === reciterNode.id ? 'drop-target' : ''}`}
-				>
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape') close();
+	}}
+/>
+{#snippet people()}
+	{#if compact || searching}
+		<input
+			type="search"
+			class="w-full min-w-0 mb-2"
+			bind:value={query}
+			placeholder={$LL.home.library.searchPerson()}
+			aria-label={$LL.home.library.people()}
+		/>
+	{/if}
+	{#each groups as group, index (index)}
+		{#if group.length}
+			<div class="heading">
+				{index ? $LL.home.library.speakers() : $LL.home.library.reciters()}
+				{#if !compact && (index === 0 || !groups[0].length)}
 					<button
-						type="button"
-						class="tree-toggle"
-						data-explorer-toggle={reciterNode.reciter}
-						title={isExpanded(reciterNode.reciter) ? $LL.home.collapse() : $LL.home.expand()}
-						onclick={(event) => handleToggleClick(event, reciterNode.reciter)}
+						title={$LL.common.search()}
+						onclick={() => {
+							searching = !searching;
+							query = '';
+						}}><Icon name="Search" size={15} /></button
 					>
-						<span
-							class={`material-icons-outlined rtl-mirror tree-chevron ${isExpanded(reciterNode.reciter) ? 'expanded' : ''}`}
-						>
-							chevron_right
-						</span>
-					</button>
-
-					<button
-						type="button"
-						class="tree-select"
-						data-explorer-node={`reciter:${reciterNode.reciter}`}
-						onclick={() => handleReciterClick(reciterNode.reciter)}
-					>
-						<span class="material-icons-outlined tree-icon">folder_open</span>
-						<span class="tree-name">{reciterNode.label}</span>
-						<span class="tree-count">{reciterNode.count}</span>
-					</button>
-				</div>
-
-				{#if isExpanded(reciterNode.reciter)}
-					<div class="tree-children">
-						{#each reciterNode.types as typeNode (typeNode.id)}
-							{#if typeNode.years.length === 0}
-								<button
-									type="button"
-									class={`tree-row child-row ${
-										isSelectionActive(selection, {
-											kind: 'type',
-											reciter: typeNode.reciter,
-											projectType: typeNode.projectType
-										})
-											? 'active'
-											: ''
-									} ${activeDropNodeId === typeNode.id ? 'drop-target' : ''}`}
-									data-explorer-node={`type:${typeNode.reciter}:${typeNode.projectType}`}
-									onclick={() =>
-										onSelectionChange({
-											kind: 'type',
-											reciter: typeNode.reciter,
-											projectType: typeNode.projectType
-										})}
-								>
-									<span class="tree-branch" aria-hidden="true">
-										<span class="tree-branch-line"></span>
-										<span class="tree-branch-dot"></span>
-									</span>
-									<span class="tree-name">{typeNode.label}</span>
-									<span class="tree-count">{typeNode.count}</span>
-								</button>
-							{:else}
-								<div class="tree-group">
-									<div
-										class={`tree-row child-row ${
-											isSelectionActive(selection, {
-												kind: 'type',
-												reciter: typeNode.reciter,
-												projectType: typeNode.projectType
-											})
-												? 'active'
-												: ''
-										} ${activeDropNodeId === typeNode.id ? 'drop-target' : ''}`}
-									>
-										<span class="tree-branch-with-toggle">
-											<span class="tree-branch-line" aria-hidden="true"></span>
-											<button
-												type="button"
-												class="tree-mini-toggle"
-												title={isTypeExpanded(typeNode.reciter, typeNode.projectType)
-													? $LL.home.collapse()
-													: $LL.home.expand()}
-												onclick={(event) => {
-													event.stopPropagation();
-													toggleType(typeNode.reciter, typeNode.projectType);
-												}}
-											>
-												<span
-													class={`material-icons-outlined rtl-mirror tree-chevron ${
-														isTypeExpanded(typeNode.reciter, typeNode.projectType) ? 'expanded' : ''
-													}`}
-												>
-													chevron_right
-												</span>
-											</button>
-										</span>
-										<button
-											type="button"
-											class="tree-select"
-											data-explorer-node={`type:${typeNode.reciter}:${typeNode.projectType}`}
-											onclick={() =>
-												onSelectionChange({
-													kind: 'type',
-													reciter: typeNode.reciter,
-													projectType: typeNode.projectType
-												})}
-										>
-											<span class="tree-name">{typeNode.label}</span>
-											<span class="tree-count">{typeNode.count}</span>
-										</button>
-									</div>
-
-									{#if isTypeExpanded(typeNode.reciter, typeNode.projectType)}
-										<div class="tree-year-children">
-											{#each typeNode.years as yearNode (yearNode.id)}
-												<button
-													type="button"
-													class={`tree-row child-row ${
-														isSelectionActive(selection, {
-															kind: 'year',
-															reciter: yearNode.reciter,
-															projectType: yearNode.projectType,
-															year: yearNode.year
-														})
-															? 'active'
-															: ''
-													} ${activeDropNodeId === yearNode.id ? 'drop-target' : ''}`}
-													data-explorer-node={`year:${yearNode.reciter}:${yearNode.projectType}:${yearNode.year}`}
-													onclick={() =>
-														onSelectionChange({
-															kind: 'year',
-															reciter: yearNode.reciter,
-															projectType: yearNode.projectType,
-															year: yearNode.year
-														})}
-												>
-													<span class="tree-branch" aria-hidden="true">
-														<span class="tree-branch-line"></span>
-														<span class="tree-branch-dot"></span>
-													</span>
-													<span class="tree-name">{yearNode.label}</span>
-													<span class="tree-count">{yearNode.count}</span>
-												</button>
-											{/each}
-										</div>
-									{/if}
-								</div>
-							{/if}
-						{/each}
-					</div>
 				{/if}
 			</div>
+			{#each group as person, i (person.reciter)}
+				{@const name = ['not set', 'Unknown speaker'].includes(person.reciter)
+					? $LL.home.library.unassigned()
+					: person.reciter}
+				{@const node = person.kind + ':' + person.reciter}
+				{#if name.toLowerCase().includes(query.trim().toLowerCase())}
+					{@const photo = photosAvailable ? photos[node] : undefined}
+					<div class="relative" data-explorer-node={node}>
+						<button
+							class="person"
+							class:active={activeDropNodeId === node ||
+								('reciter' in selection &&
+									selection.kind === person.kind &&
+									selection.reciter === person.reciter)}
+							onclick={() => {
+								onSelectionChange({ kind: person.kind, reciter: person.reciter });
+								close();
+							}}
+						>
+							<span
+								class="avatar"
+								style:color={['#89baff', '#85d3c3', '#c4a4ff', '#ffc095'][i % 4]}
+								aria-hidden="true"
+							>
+								{#if photo}
+									<img
+										src="/people/portraits.webp"
+										alt=""
+										draggable="false"
+										class="absolute max-w-none"
+										style:width={portraits.columns * 100 + '%'}
+										style:left={-photo.x * 100 + '%'}
+										style:top={-photo.y * 100 + '%'}
+										onerror={() => (photosAvailable = false)}
+									/>
+								{:else}
+									{name === person.reciter
+										? name
+												.split(' ')
+												.slice(0, 2)
+												.map((n) => n[0])
+												.join('')
+												.toUpperCase()
+										: '–'}
+								{/if}
+							</span>
+							<span dir="auto" class="truncate" class:pb-3={!!photo?.way2quran}>{name}</span><small
+								>{person.count}</small
+							>
+						</button>
+						{#if photo?.way2quran}
+							<div class="absolute start-[46px] bottom-1 text-[10px] leading-3 text-secondary">
+								<ClickableLink
+									url={'https://way2quran.com/ar/reciters/' + photo.way2quran}
+									label="Way2Quran"
+								/>
+							</div>
+						{/if}
+					</div>
+				{/if}
+			{/each}
+		{/if}
+	{/each}
+{/snippet}
+<nav class:compact oncontextmenu={(event) => menu?.show(event)}>
+	<div class="links">
+		{#each items as item (item.kind)}
+			{#if compact && item.kind === 'batches'}<button
+					class:active={'reciter' in selection}
+					onclick={() => (open = true)}
+					><span class="material-icons-outlined">people_outline</span
+					>{$LL.home.library.people()}</button
+				>{/if}
+			<button
+				class:active={selection.kind === item.kind}
+				onclick={() => onSelectionChange({ kind: item.kind })}
+				><span class="material-icons-outlined">{item.icon}</span>{item.name}{#if !compact}<small
+						>{item.count}</small
+					>{/if}</button
+			>
 		{/each}
 	</div>
-</aside>
+	{#if !compact}
+		<div class="people-list overflow-y-auto grow py-2">{@render people()}</div>
+		<div class="bottom flex">
+			<button class="grow" onclick={newBatch}
+				><span class="material-icons-outlined">create_new_folder</span
+				>{$LL.batch.newBatch()}</button
+			><button onclick={collapse} title={$LL.home.collapse()}><Icon name="PanelLeft" /></button>
+		</div>
+	{/if}
+</nav>
+{#if !compact}
+	<ContextMenu bind:this={menu}>
+		<Item onclick={collapse}>
+			<span class="material-icons-outlined" aria-hidden="true">close</span>
+			{$LL.common.close()} · {$workspaceMedia.left()}
+		</Item>
+	</ContextMenu>
+{/if}
+{#if open && compact}
+	<div class="modal-wrapper">
+		<div use:modalSheet={close} class="bg-secondary p-5">
+			<div class="-mx-5 -mt-5 mb-4">
+				<ModalHeader icon="people" title={$LL.home.library.people()} {close} />
+			</div>
+			{@render people()}
+		</div>
+	</div>
+{/if}
 
 <style>
-	.project-explorer {
-		padding-top: 0.25rem;
-	}
-
-	.explorer-header {
-		margin-bottom: 0.9rem;
-	}
-
-	.explorer-label {
-		font-size: 0.78rem;
-		font-weight: 700;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--text-thirdly);
-	}
-
-	.explorer-hint {
-		margin-top: 0.35rem;
-		font-size: 0.82rem;
-		color: var(--text-secondary);
-	}
-
-	.explorer-tree {
+	nav {
+		width: var(--explorer-width);
+		flex: none;
 		display: flex;
 		flex-direction: column;
-		gap: 0.15rem;
+		background: color-mix(in srgb, var(--bg-secondary) 65%, var(--bg-primary));
+		padding: 0 13px;
 	}
-
-	.tree-group {
-		display: flex;
-		flex-direction: column;
-	}
-
-	.tree-row {
+	button,
+	.heading {
 		display: flex;
 		align-items: center;
-		justify-content: flex-start;
-		gap: 0.5rem;
-		width: 100%;
-		min-height: 2.35rem;
-		border-radius: 0.5rem;
-		padding: 0.35rem 0.5rem;
 		text-align: start;
-		color: var(--text-secondary);
-		transition:
-			background-color 0.15s ease,
-			color 0.15s ease;
+		gap: 12px;
+		padding: 0 12px;
+		border-radius: 7px;
+		min-height: 39px;
 	}
-
-	.tree-row:hover {
-		background: color-mix(in srgb, var(--bg-accent) 70%, transparent);
-		color: var(--text-primary);
+	button {
+		cursor: pointer;
+		font-weight: 500;
 	}
-
-	.tree-row.active {
-		background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
-		color: var(--text-primary);
-	}
-
-	.tree-row.drop-target {
-		background: color-mix(in srgb, var(--accent-primary) 18%, transparent);
-		outline: 1px solid color-mix(in srgb, var(--accent-primary) 40%, transparent);
-	}
-
-	.root-row {
-		margin-bottom: 0.2rem;
-	}
-
-	.tree-toggle {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		border-radius: 0.4rem;
-		color: inherit;
-		flex-shrink: 0;
-		position: relative;
-		z-index: 2;
-	}
-
-	.tree-toggle:hover {
-		background: color-mix(in srgb, var(--bg-accent) 80%, transparent);
-	}
-
-	.tree-chevron {
-		font-size: 1.05rem;
-		transition: transform 0.15s ease;
-	}
-
-	.tree-chevron.expanded {
-		transform: rotate(90deg);
-	}
-
-	.tree-select {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		flex: 1;
-		min-width: 0;
-		text-align: start;
-		color: inherit;
-	}
-
-	.reciter-row {
-		display: grid;
-		grid-template-columns: 1.75rem minmax(0, 1fr);
-		gap: 0.5rem;
-	}
-
-	.tree-icon {
-		font-size: 1.05rem;
+	button:hover,
+	.active {
+		background: var(--bg-accent);
 		color: var(--accent-primary);
-		flex-shrink: 0;
 	}
-
-	.tree-name {
-		flex: 1;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: 0.92rem;
+	.material-icons-outlined {
+		font-size: 17px;
 	}
-
-	.tree-count {
-		flex-shrink: 0;
-		font-size: 0.82rem;
-		color: var(--text-thirdly);
+	.people-list {
+		margin-inline-end: -13px;
+		padding-inline-end: 13px;
 	}
-
-	.tree-row.active .tree-count {
+	.people-list::-webkit-scrollbar {
+		width: 4px;
+	}
+	.links {
+		display: grid;
+		gap: 3px;
+		padding: 22px 0;
+		border-bottom: 1px solid var(--border-color);
+	}
+	small {
+		margin-inline-start: auto;
 		color: var(--text-secondary);
+		font-size: 11.5px;
 	}
-
-	.tree-children {
-		margin-inline-start: 2rem;
+	.heading {
+		justify-content: space-between;
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 1.2px;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+		margin: 13px 0 4px;
+		padding-inline: 10px;
+	}
+	.person {
+		width: 100%;
+		padding: 0 10px;
+		gap: 10px;
+		font-size: 12.5px;
+		font-weight: 400;
+		min-height: 43px;
+	}
+	.avatar {
 		position: relative;
-		padding-inline-start: 0.3rem;
+		overflow: hidden;
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 26px;
+		height: 26px;
+		background: color-mix(in srgb, currentColor 12%, transparent);
+		border-radius: 50%;
+		font-weight: 700;
+		font-size: 10px;
 	}
-
-	.tree-children::before {
-		content: '';
-		position: absolute;
-		inset-inline-start: 0.55rem;
-		top: 0.2rem;
-		bottom: 0.2rem;
-		width: 1px;
-		background: color-mix(in srgb, var(--border-color) 80%, transparent);
+	.bottom {
+		border-top: 1px solid var(--border-color);
+		padding: 10px 0;
 	}
-
-	.child-row {
-		padding-inline-start: 0.3rem;
+	.compact {
+		width: 100%;
+		border: 0;
+		background: none;
+		padding: 0;
 	}
-
-	.tree-year-children {
-		margin-inline-start: 1.1rem;
-		position: relative;
+	.compact .links {
+		display: flex;
+		gap: 3px;
+		padding: 0 0 10px;
+		margin-bottom: 16px;
 	}
-
-	.tree-branch-with-toggle {
-		display: inline-flex;
-		align-items: center;
-		width: 1.9rem;
-		flex-shrink: 0;
-		gap: 0.25rem;
-	}
-
-	.tree-mini-toggle {
-		display: inline-flex;
-		align-items: center;
+	.compact button {
+		flex: auto;
 		justify-content: center;
-		width: 1rem;
-		height: 1rem;
-		border-radius: 0.25rem;
-		color: inherit;
-		flex-shrink: 0;
+		gap: 5px;
+		font-size: 12px;
+		min-height: 34px;
+		padding: 0 3px;
 	}
-
-	.tree-mini-toggle:hover {
-		background: color-mix(in srgb, var(--bg-accent) 80%, transparent);
+	.compact .material-icons-outlined {
+		font-size: 15px;
 	}
-
-	.tree-branch {
-		display: inline-flex;
-		align-items: center;
-		width: 1.9rem;
-		flex-shrink: 0;
-		gap: 0.35rem;
-	}
-
-	.tree-branch-line {
-		display: block;
-		width: 0.8rem;
-		height: 1px;
-		background: color-mix(in srgb, var(--border-color) 80%, transparent);
-	}
-
-	.tree-branch-dot {
-		display: block;
-		width: 0.42rem;
-		height: 0.42rem;
-		border-radius: 9999px;
-		background: color-mix(in srgb, var(--accent-primary) 70%, var(--text-thirdly) 30%);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--bg-primary) 88%, transparent);
+	@media (max-width: 420px) {
+		.compact button {
+			font-size: clamp(10px, 2.85vw, 12px);
+		}
 	}
 </style>

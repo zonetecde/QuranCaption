@@ -1,0 +1,297 @@
+import { absoluteAt, relativeSeconds, timelineMs, toMs } from '$lib/core/time';
+import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import {
+	formatVerseNumberNumerals,
+	getInlineStyleFlagsForWordIndex,
+	normalizeTranslationWbwRanges,
+	tokenizeTranslationText
+} from '$lib/classes/translations/Translation.svelte';
+import { speechSeparator, type QuranTranscriptReference } from '$lib/core/speechParts';
+import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
+import { getDecorativeBracketGlyphs } from './decorativeBrackets';
+import type { Layer, Run, Values } from './nativeCaptions';
+import { verseNumberRun, type SceneSource } from './nativeDecorations';
+import { collapseSalawatDisplaySegments } from './salawat';
+import { translatedParts, getTranscriptReferenceRenderParts } from './transcriptReferences';
+
+type SpeechSource = Pick<SceneSource, 'project' | 'editWords' | 'preview'> &
+	Partial<Pick<SceneSource, 'curve'>>;
+
+type SpeechReferences = {
+	first: Map<string, string>;
+	continuations: Set<string>;
+};
+
+/**
+ * Indexe les citations sans reparcourir toute la piste à chaque image.
+ * @param {SpeechClip[]} clips Sous-titres ordonnés.
+ * @returns {SpeechReferences} Premières occurrences et bornes de versets découpés.
+ */
+export function speechReferences(clips: SpeechClip[]): SpeechReferences {
+	const first = new Map<string, string>();
+	const continuations = new Set<string>();
+	for (const [index, clip] of clips.entries()) {
+		const parts = clip.parts.filter((part) => part.type === 'quran' || part.text.trim());
+		for (const part of parts) {
+			if (part.type !== 'quran') continue;
+			const ref = part.reference;
+			const key = ref.surah + ':' + ref.verse;
+			if (!first.has(key)) first.set(key, part.id);
+			if (!ref.startWord || index === 0 || part !== parts[0]) continue;
+			const previous = clips[index - 1].parts.findLast(
+				(item) => item.type === 'quran' || item.text.trim()
+			);
+			if (previous?.type !== 'quran') continue;
+			const end = previous.reference;
+			if (end.surah === ref.surah && end.verse === ref.verse && end.endWord === ref.startWord - 1) {
+				continuations.add(previous.id + ':end');
+				continuations.add(part.id + ':start');
+			}
+		}
+	}
+	return { first, continuations };
+}
+
+const inlineKeys = [
+	'font-family',
+	'font-size',
+	'font-weight',
+	'enable-italic',
+	'letter-spacing',
+	'word-spacing',
+	'text-transform',
+	'text-color',
+	'text-neon-enable',
+	'text-neon-color',
+	'text-intensity',
+	'text-glow-enable',
+	'text-glow-color',
+	'text-glow-blur',
+	'opacity',
+	'effects-enable',
+	'blur',
+	'contrast',
+	'brightness',
+	'verse-number-color',
+	'show-verse-number',
+	'verse-number-numeral-system',
+	'verse-number-format',
+	'verse-number-position',
+	'mushaf-style',
+	'show-decorative-brackets',
+	'decorative-brackets-font-family'
+] as const;
+
+/**
+ * Résout une catégorie au temps de la scène, y compris les surcharges du clip.
+ * @param {SpeechSource} source Révision explicite.
+ * @param {Layer} row Paragraphe original ou traduction.
+ * @param {number} clipId Identifiant du sous-titre.
+ * @param {number} time Temps absolu en millisecondes.
+ * @param {'quran'|'citation'} category Type de contenu.
+ * @returns {{prefix:string,values:Values}} Clés pour le cache de rendu et valeurs courantes.
+ */
+function inlineStyles(
+	source: SpeechSource,
+	row: Layer,
+	clipId: number,
+	time: number,
+	category: 'quran' | 'citation'
+) {
+	const prefix = clipId + ':' + category + ':';
+	const target = source.project.content.videoStyle.getStylesOfTarget(row.id + '-' + category);
+	const values: Values = {};
+	for (const key of inlineKeys) {
+		if (
+			!values['effects-enable'] &&
+			(key === 'blur' || key === 'contrast' || key === 'brightness')
+		) {
+			row.styles[prefix + key] = key === 'blur' ? 0 : 100;
+			continue;
+		}
+		const style = target.findStyle(key);
+		const preview = style && source.preview?.(style, clipId);
+		const value = preview ?? target.getEffectiveValue(key, clipId, time);
+		if (preview === undefined)
+			source.curve?.(row, style, target.getEffectiveKeyframes(key, clipId), prefix + key);
+		values[key] = value;
+		if (value !== undefined) row.styles[prefix + key] = value;
+	}
+	return { prefix, values };
+}
+
+/**
+ * Détermine le numéro d'une première citation traduite.
+ * @param {QuranTranscriptReference} reference Ancre du texte original.
+ * @param {string} partId Identifiant de l'occurrence.
+ * @param {Values} styles Styles Quran de l'édition.
+ * @param {SpeechReferences} refs Index de la scène.
+ * @returns {string} Numéro formaté, vide pour une continuation.
+ */
+function translatedNumber(
+	reference: QuranTranscriptReference,
+	partId: string,
+	styles: Values,
+	refs: SpeechReferences
+): string {
+	const { surah, verse, startWord } = reference;
+	if (
+		!styles['show-verse-number'] ||
+		(startWord ?? 1) !== 1 ||
+		refs.first.get(surah + ':' + verse) !== partId
+	)
+		return '';
+	const numerals = String(styles['verse-number-numeral-system']);
+	return String(styles['verse-number-format'] ?? '<number>. ')
+		.replaceAll('<surah>', formatVerseNumberNumerals(surah, numerals))
+		.replaceAll('<number>', formatVerseNumberNumerals(verse, numerals));
+}
+
+/**
+ * Construit les fragments natifs et les correspondances temporelles de la parole.
+ * @param {SpeechSource} source Révision de la scène.
+ * @param {Layer} row Paragraphe à remplir.
+ * @param {SpeechClip[]} clips Sous-titres du groupe visuel.
+ * @param {SpeechReferences} refs Références de la piste.
+ * @param {number} time Temps média.
+ * @returns {void} Fragments et timings prêts pour le moteur partagé.
+ */
+export function speechContent(
+	source: SpeechSource,
+	row: Layer,
+	clips: SpeechClip[],
+	refs: SpeechReferences,
+	time: number
+): void {
+	const { id, styles } = row;
+	const original = id === 'arabic';
+	styles.speech = true;
+	if (original) styles['text-direction'] = styles['text-orientation'] !== 'ltr';
+	const timed = isWordByWordVisualEnabled((key) => styles[key] as string | boolean | number);
+	const times: number[][] = [];
+	const runs: Array<Run & { referenceType?: string }> = [];
+	for (const clip of clips) {
+		const tr = original ? undefined : clip.translations[id];
+		if (!original && !tr) continue;
+		const quran = clip.parts.some((part) => part.type === 'quran')
+			? inlineStyles(source, row, clip.id, time, 'quran')
+			: undefined;
+		const q = quran?.values ?? {};
+		const parts = tr
+			? translatedParts(source.project.content.projectTranslation, clip, id, tr)
+			: getTranscriptReferenceRenderParts(
+					clip.parts,
+					String(q['mushaf-style']),
+					String(q['font-family']),
+					Boolean(q['show-verse-number'])
+				);
+		const citation = parts.some((part) => part.isCitation)
+			? inlineStyles(source, row, clip.id, time, 'citation')
+			: undefined;
+		const words = timed ? (clip.alignmentMetadata?.words ?? []) : [];
+		const linked = tr && words.length && parts.some((part) => tr.parts[part.id].wbwRanges?.length);
+		const start = times.length;
+		if (original || linked) {
+			const origin = timelineMs(clip.startTime);
+			for (const word of words) {
+				times.push([
+					toMs(absoluteAt(origin, relativeSeconds(word.start))),
+					toMs(absoluteAt(origin, relativeSeconds(word.end)))
+				]);
+			}
+		}
+		if (speechSeparator(runs.at(-1)?.text ?? '', parts.find((part) => part.text)?.text ?? ''))
+			runs.push({ text: ' ' });
+		let current = 0;
+		for (const part of parts) {
+			const origin = current;
+			// Une traduction vide consomme tout de même les mots de sa portion source.
+			const count = part.sourceWordCount ?? 0;
+			if (linked) current = part.sourceWordCount === null ? words.length : origin + count;
+			if (!part.text) continue;
+			const links =
+				linked && tr
+					? normalizeTranslationWbwRanges(
+							tr.parts[part.id].wbwRanges ?? [],
+							Math.min(count, words.length - origin),
+							part.styleUnitCount
+						)
+					: [];
+			const prefix = part.isQuran ? quran?.prefix : part.isCitation ? citation?.prefix : undefined;
+			const base = {
+				part: prefix,
+				referenceType: part.isQuran ? 'quran' : part.isCitation ? 'citation' : undefined,
+				font: part.font
+			};
+
+			const brackets =
+				original && part.isQuran && q['show-decorative-brackets']
+					? getDecorativeBracketGlyphs(String(q['decorative-brackets-font-family']))
+					: null;
+			const number =
+				!original && part.quranReference
+					? translatedNumber(part.quranReference, part.id, q, refs)
+					: '';
+			const before = q['verse-number-position'] !== 'after';
+			const fragment: Run[] = [];
+			const tokens = part.words
+				? part.words.map((text, wordIndex) => ({ text, wordIndex }))
+				: tokenizeTranslationText(part.text);
+			for (const { wordIndex, text } of tokens) {
+				if (wordIndex === null) {
+					fragment.push({ text });
+					continue;
+				}
+				if (part.words && wordIndex) fragment.push({ text: ' ' });
+				const unit = wordIndex;
+				const indexes = original
+					? current < words.length
+						? [start + current]
+						: []
+					: links
+							.filter((r) => unit >= r.startUnitIndex && unit <= r.endUnitIndex)
+							.map((r) => start + origin + r.arabicWordIndex);
+				fragment.push({
+					...base,
+					text,
+					edit: source.editWords ? JSON.stringify([clip.id, id, part.id, unit]) : undefined,
+					...getInlineStyleFlagsForWordIndex(part.inlineStyleRuns ?? [], unit),
+					words: indexes
+				});
+				if (original) current++;
+			}
+			const first = fragment.find((r) => r.words?.length)?.words;
+			const last = fragment.findLast((r) => r.words?.length)?.words;
+			if (part.words && /^\s/.test(part.text)) runs.push({ text: ' ' });
+			// Le séparateur ajouté à la portion doit précéder son numéro, pas le suivre.
+			if (number && before && fragment[0] && !fragment[0].text.trim()) runs.push(fragment.shift()!);
+			if (brackets && !refs.continuations.has(part.id + ':start'))
+				runs.push({ ...base, text: brackets.closing + ' ', font: 'QPC2BSML', words: first });
+			const verse =
+				number || part.suffix ? verseNumberRun(clip, id, part.id, source.editWords) : undefined;
+			const finalWord = last?.slice(-1);
+			if (number && before) runs.push({ ...base, ...verse, text: number, words: finalWord });
+			runs.push(...fragment);
+			if (number && !before) runs.push({ ...base, ...verse, text: number, words: finalWord });
+			if (part.suffix)
+				runs.push({
+					...base,
+					text: part.suffix,
+					font: part.suffixFontFamily ?? 'Hafs',
+					...verse,
+					words: finalWord
+				});
+			if (brackets && !refs.continuations.has(part.id + ':end'))
+				runs.push({ ...base, text: ' ' + brackets.opening, font: 'QPC2BSML', words: last });
+		}
+	}
+	row.runs =
+		original && styles['salawat-as-symbol']
+			? collapseSalawatDisplaySegments(runs, (parts, text) => ({
+					...parts[0],
+					text,
+					words: parts.flatMap((part) => part.words ?? [])
+				}))
+			: runs;
+	if (times.length) row.times = times;
+}

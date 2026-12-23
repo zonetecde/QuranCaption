@@ -1,546 +1,644 @@
-<script lang="ts">
-	import Settings, { SettingsTab } from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { slide } from 'svelte/transition';
-	import ShortcutsManager from './ShortcutsManager.svelte';
-	import About from './About.svelte';
-	import BackupSettings from './BackupSettings.svelte';
-	import AiKeySettings from './AiKeySettings.svelte';
-	import QuranIntegrationSettings from './QuranIntegrationSettings.svelte';
-	import DefaultValuesSettings from './DefaultValuesSettings.svelte';
-	import ThemeButton, { type ThemeConfig } from './ThemeButton.svelte';
-	import Section from '$lib/components/projectEditor/Section.svelte';
-	import { DONATION_WALLETS } from '$lib/constants/donation';
+<script module lang="ts">
+	import type { Draft } from '$lib/services/app/feedback';
 
-	import SupportFeedbackModal from '$lib/components/home/modals/SupportFeedbackModal.svelte';
-	import LanguageSwitcher from '$lib/components/misc/LanguageSwitcher.svelte';
-	import { openUrl } from '@tauri-apps/plugin-opener';
-	import toast from 'svelte-5-french-toast';
-	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
-
-	let {
-		resolve
-	}: {
-		resolve: (result: boolean) => void;
-	} = $props();
-
-	const lightThemes: ThemeConfig[] = [
-		{
-			id: 'polar-ice',
-			name: 'Light & Ice',
-			mockBg: '#f3f6f9',
-			mockTitlebar: '#ffffff',
-			mockAccent: '#6366f1',
-			mockDots: 'rgba(0,0,0,0.1)',
-			mockText: 'rgba(0,0,0,0.1)'
-		},
-		{
-			id: 'minimal-zen',
-			name: 'Light & Minimal',
-			mockBg: '#f9f9f9',
-			mockAccent: '#111827',
-			mockDots: 'rgba(0,0,0,0.1)',
-			mockText: 'rgba(0,0,0,0.1)'
-		}
-	];
-
-	let supportModalTab = $state<'review' | 'feedback'>('review');
-	let supportModalSource = $state<'support_prompt' | 'settings_support' | 'donation_post_export'>(
-		'settings_support'
-	);
-	let isSupportModalOpen = $state(false);
-	let defaultValuesCopy = $derived($LL.settings as unknown as { defaultValues: () => string });
-	let apiKeysCopy = $derived($LL.settings as unknown as { apiKeys: () => string });
-	let modalBackdropCopy = $derived(
-		$LL.settings as unknown as {
-			dimmedModalBackdrop: () => string;
-			dimmedModalBackdropDescription: () => string;
-		}
-	);
-	let quranFoundationCopy = $derived(
-		$LL.settings as unknown as { quranFoundationIntegration: () => string }
-	);
-
-	/**
-	 * Copie une adresse de portefeuille dans le presse-papiers.
-	 * @param {string} address Adresse à copier.
-	 * @param {string} label Libellé affiché dans le toast.
-	 * @returns {Promise<void>} Promesse résolue après la tentative de copie.
-	 */
-	async function copyWalletAddress(address: string, label: string): Promise<void> {
-		try {
-			await navigator.clipboard.writeText(address);
-			toast.success(get(LL).settings.copiedToClipboard({ label }));
-		} catch (error) {
-			console.error(`Failed to copy ${label} address:`, error);
-			toast.error(get(LL).settings.unableToCopyWallet());
-		}
-	}
-
-	function openSupportModal(
-		tab: 'review' | 'feedback',
-		source: 'support_prompt' | 'settings_support' | 'donation_post_export' = 'settings_support'
-	) {
-		supportModalTab = tab;
-		supportModalSource = source;
-		isSupportModalOpen = true;
-	}
-
-	async function openSupportLink(url: string, fallbackLabel: string) {
-		try {
-			await openUrl(url);
-		} catch (error) {
-			console.error(`Failed to open ${fallbackLabel} URL:`, error);
-			toast.error(get(LL).settings.unableToOpen({ label: fallbackLabel }));
-		}
-	}
-
-	const sepiaThemes: ThemeConfig[] = [
-		{
-			id: 'desert-gold',
-			name: 'Sepia Gold',
-			mockBg: '#f4ecd8',
-			mockTitlebar: '#e4d8b9',
-			mockAccent: '#d4a017',
-			mockDots: 'rgba(0,0,0,0.2)',
-			mockText: 'rgba(0,0,0,0.2)'
-		},
-		{
-			id: 'vintage-paper',
-			name: 'Sepia Paper',
-			mockBg: '#f4ecd8',
-			mockTitlebar: '#e4d8b9',
-			mockAccent: '#8b4513',
-			mockDots: 'rgba(0,0,0,0.2)',
-			mockText: 'rgba(0,0,0,0.2)'
-		}
-	];
-
-	const darkThemes: ThemeConfig[] = [
-		{
-			id: 'default',
-			name: 'Dark & Blue',
-			mockBg: '#0d1117',
-			mockTitlebar: '#161b22',
-			mockAccent: '#58a6ff',
-			mockDots: 'rgba(255,255,255,0.3)'
-		},
-		{
-			id: 'emerald-forest',
-			name: 'Dark & Green',
-			mockBg: '#060908',
-			mockTitlebar: '#0c120e',
-			mockAccent: '#10b981'
-		},
-		{
-			id: 'oled-stealth',
-			name: 'Dark & Neon',
-			mockBg: '#000000',
-			mockAccent: '#00ff41',
-			mockDots: 'rgba(255,255,255,0.2)'
-		},
-		{
-			id: 'ethereal-glass',
-			name: 'Dark & Glass',
-			mockBg: 'rgba(15, 23, 42, 0.8)',
-			mockAccent: '#ec4899',
-			mockDots: 'rgba(255,255,255,0.2)',
-			specialStyle: 'backdrop-filter: blur(16px);'
-		},
-		{
-			id: 'inverted-minimal-zen',
-			name: 'Dark & White',
-			mockBg: '#111827',
-			mockAccent: '#ffffff',
-			mockDots: 'rgba(255,255,255,0.2)',
-			mockText: 'rgba(255,255,255,0.1)'
-		}
-	];
+	// L'accueil utilise l'état d'interface. Un projet fermé peut libérer ses pièces jointes.
+	const sessionDrafts = new WeakMap<object, { bug: Draft; idea: Draft }>();
 </script>
 
-<div
-	class="bg-secondary border border-color rounded-2xl w-[800px] max-w-[94vw] h-[640px] p-0 shadow-2xl shadow-black/50 flex flex-col relative overflow-hidden"
-	transition:slide
->
-	<!-- Header -->
-	<div class="bg-secondary px-6 py-5 border-b border-color flex items-center justify-between gap-4">
-		<div class="flex items-center gap-4">
-			<div
-				class="w-12 h-12 bg-accent-primary rounded-full flex items-center justify-center shadow-md"
-			>
-				<span class="material-icons text-black text-xl">settings</span>
-			</div>
-			<div>
-				<h2 class="text-xl font-semibold text-primary">{$LL.settings.settings()}</h2>
-				<p class="text-sm text-thirdly">{$LL.settings.customizeExperience()}</p>
-			</div>
-		</div>
+<script lang="ts">
+	import { tick, onDestroy, untrack } from 'svelte';
+	import { androidBackButton } from '$lib/platform/android/back';
+	import { display } from '$lib/runes/display.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { desktopShortcuts, isWindows, isAndroid } from '$lib/platform/capabilities';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import { preferences as t } from '$lib/i18n/preferences';
+	import Icon from '../shared/Icon.svelte';
+	import LanguageSwitcher from '../shared/LanguageSwitcher.svelte';
+	import Support, { openSupportLink } from './Support.svelte';
+	import Appearance from './Appearance.svelte';
+	import ShortcutsManager from './ShortcutsManager.svelte';
+	import DefaultValuesSettings from './DefaultValuesSettings.svelte';
+	import AiKeySettings from './AiKeySettings.svelte';
+	import TranscriptKeySettings from './TranscriptKeySettings.svelte';
+	import AiBatchSettings from './AiBatchSettings.svelte';
+	import HuggingFaceAccountSettings from './HuggingFaceAccountSettings.svelte';
+	import QuranIntegrationSettings from './QuranIntegrationSettings.svelte';
+	import Resources from './Resources.svelte';
+	import MediaDependencies from './MediaDependencies.svelte';
+	import BackupSettings from './BackupSettings.svelte';
+	import About from './About.svelte';
+	import LegacyMigration from '../home/LegacyMigration.svelte';
+	import type { discover } from '$lib/services/project/migration/transfer';
+	import Feedback from './Feedback.svelte';
+	import { createDraft } from '$lib/services/app/feedback';
 
-		<!-- Close btn -->
-		<button
-			class="w-10 h-10 rounded-full hover:bg-accent flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary"
-			onclick={() => resolve(false)}
-		>
-			<span class="material-icons text-lg">close</span>
-		</button>
-	</div>
+	let { resolve }: { resolve: (result: boolean) => void } = $props();
+	type Tab = typeof globalState.uiState.settingsTab;
+	const mobile = $derived(display.compact);
+	const ui = globalState.uiState;
+	const owner = $derived(globalState.currentProject);
+	const drafts = $derived.by(() => {
+		const project = owner;
+		const key = project ?? ui;
+		const saved = sessionDrafts.get(key);
+		let forms = $state({
+			bug: saved?.bug ?? createDraft(),
+			idea: saved?.idea ?? createDraft(),
+			review: createDraft()
+		});
+		sessionDrafts.set(key, { bug: forms.bug, idea: forms.idea });
+		return { project, forms };
+	});
+	const source = untrack(() => ui.feedbackSource);
+	onDestroy(() => {
+		ui.feedbackSource = 'settings_support';
+	});
+	const ai = ['ai-key', 'transcript-key', 'ai-batches'] as const;
+	const accounts = ['hugging-face', 'quran-foundation'] as const;
+	const resources: Tab[] = isWindows ? ['media-dependencies', 'resources'] : ['resources'];
+	let index = $state(!ui.openSettingsSectionDirectly);
+	let query = $state('');
+	let migration = $state.raw<Awaited<ReturnType<typeof discover>> | 'previews'>();
+	let search: HTMLInputElement;
+	let content: HTMLElement;
+	const tab = $derived<Tab>(ui.settingsTab === 'contact' ? 'about' : ui.settingsTab);
+	const list = $derived(mobile && index);
+	const names = $derived({ ...$t, shortcuts: $LL.settings.shortcuts });
+	const sections = $derived([
+		{ title: '', items: [['support', 'Heart', 'support']] },
+		{
+			title: $t.prefs(),
+			items: [
+				['look', 'Palette', 'theme'],
+				['edit', 'Clapperboard', 'default-values'],
+				...(desktopShortcuts ? [['shortcuts', 'Keyboard', 'shortcuts']] : [])
+			]
+		},
+		{
+			title: $t.tools(),
+			items: [
+				['ai', 'Spark', ai[0]],
+				['account', 'User', accounts[0]],
+				['files', 'Download', resources[0]],
+				['data', 'Archive', 'backup']
+			]
+		},
+		{
+			title: 'Quran Caption',
+			items: [
+				['bug', 'Bug', 'bug'],
+				['idea', 'Bulb', 'idea'],
+				['help', 'Help', 'about']
+			]
+		}
+	] as { title: string; items: [keyof typeof names, string, Tab][] }[]);
+	const groups = $derived([
+		{ ids: ai, labels: [$t.text(), $t.audio(), $t.queries()] },
+		{ ids: accounts, labels: ['Hugging Face', 'Quran.com'] },
+		{ ids: resources, labels: isWindows ? [$t.media(), $t.quran()] : [$t.quran()] }
+	]);
+	const group = $derived(groups.find((g) => g.ids.some((id) => id === tab)));
+	const root = $derived(
+		group?.ids[0] ?? (tab === 'notifications' || tab === 'user-interface' ? 'theme' : tab)
+	);
+	const heading = $derived(
+		sections.flatMap((s) => s.items).find((i) => i[2] === root)?.[0] ?? 'review'
+	);
+	type Result = [Tab, string, string, string?];
+	const targets = $derived([
+		['theme', $LL.settings.theme(), 'themes', 'dark light blue green sepia neon'],
+		['theme', $LL.common.language(), 'language', 'language langue'],
+		['theme', $LL.settings.intensity(), 'intensity'],
+		['theme', $LL.settings.dimmedModalBackdrop(), 'backdrop', 'blur flou'],
+		...(!isAndroid ? [['notifications', $LL.settings.notifications(), 'notifications']] : []),
+		...(display.compact
+			? [['user-interface', $LL.settings.userInterface(), 'density', 'zoom density densité']]
+			: []),
+		['default-values', $LL.settings.showTimelineVideoThumbnails(), 'thumbnail', 'timeline'],
+		['default-values', $t.duration(), 'transition', 'transition fade fondu'],
+		['default-values', $LL.settings.defaultExportFileName(), 'filename', 'variables'],
+		['default-values', $LL.settings.defaultYouTubeMetadata(), 'youtube'],
+		[
+			'ai-key',
+			$t.text() + ' · ' + $LL.editor.speechToText.provider(),
+			'provider',
+			'OpenAI Chat Gemini OpenRouter DeepSeek Groq translation traduction'
+		],
+		['ai-key', $LL.settings.aiApiKeyLabel(), 'api-key', 'API'],
+		['ai-key', $LL.settings.textAiEndpoint(), 'endpoint', 'endpoint URL'],
+		['ai-key', $LL.settings.modelLabelSpan(), 'model', 'model'],
+		['ai-key', $LL.export.advancedSettings() + ' · ' + $LL.settings.reasoningEffort(), 'advanced'],
+		['transcript-key', $t.audio() + ' · Groq', 'groq', 'Speech audio API'],
+		['transcript-key', $t.audio() + ' · ElevenLabs', 'elevenlabs', 'Speech audio API'],
+		['ai-batches', $t.queries(), '', 'batch lots'],
+		['hugging-face', 'Hugging Face', '', 'GPU segmentation'],
+		['quran-foundation', 'Quran.com', '', 'Reflect'],
+		['resources', $t.quran(), '', 'QPC polices fonts riwayat traductions'],
+		...(isWindows ? [['media-dependencies', $t.media(), '', 'FFmpeg FFprobe yt-dlp Deno']] : []),
+		['support', $t.crypto(), 'wallets', 'Bitcoin BTC Ethereum ETH SOL USDT'],
+		['support', 'PayPal · Ko-fi', ''],
+		['support', 'Discord', 'community'],
+		['backup', $LL.settings.importBackup(), '', 'JSON'],
+		['review', $t.review(), '']
+	] as Result[]);
+	/** @param {string} value Texte recherché. @returns {string} Clé sans accents. */
+	function normalize(value: string) {
+		return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
+	}
+	const matches = $derived(
+		query.trim()
+			? [
+					...sections.flatMap((s) =>
+						s.items.map(([label, , id]): Result => [id, names[label](), ''])
+					),
+					...targets
+				].filter(([, label, , keywords = '']) =>
+					normalize(query)
+						.split(/\s+/)
+						.every((word) => normalize(label + ' ' + keywords).includes(word))
+				)
+			: []
+	);
+	/** @param {Tab} id Destination. @param {string} target Réglage recherché. @returns {Promise<void>} */
+	async function go(id: Tab, target = '') {
+		if (isAndroid && id === 'review') {
+			return openSupportLink(
+				'https://play.google.com/store/apps/details?id=com.qurancaption',
+				$t.review()
+			);
+		}
+		ui.settingsTab = id;
+		index = false;
+		query = '';
+		await tick();
+		if (!content) return;
+		content.scrollTop = 0;
+		const node = target
+			? content.querySelector<HTMLElement>('[data-setting="' + target + '"]')
+			: null;
+		if (node) {
+			if (node instanceof HTMLDetailsElement) node.open = true;
+			node.scrollIntoView({ block: 'center' });
+			node
+				.querySelector<HTMLElement>('input,select,button,textarea')
+				?.focus({ preventScroll: true });
+		} else content.focus({ preventScroll: true });
+	}
+	/** @returns {void} Revient à la liste avant de fermer sur téléphone. */
+	function back() {
+		if (query) query = '';
+		else if (mobile && !index) index = true;
+		else resolve(false);
+	}
+	/** @param {KeyboardEvent} event Touche dans les paramètres. @returns {void} */
+	function keys(event: KeyboardEvent) {
+		if (
+			event.defaultPrevented ||
+			migration ||
+			document.querySelector('[data-update-modal]') ||
+			(event.target instanceof Element && event.target.closest('[data-shortcut-capture]'))
+		)
+			return;
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			back();
+		} else if (
+			event.key === '/' &&
+			!list &&
+			!mobile &&
+			!(event.target instanceof Element && event.target.closest('input,textarea,[contenteditable]'))
+		) {
+			event.preventDefault();
+			search.focus();
+		}
+	}
+</script>
 
-	<!-- Body -->
-	<div class="grid grid-cols-[220px_1fr] gap-0 flex-1 min-h-0">
-		<!-- Sidebar -->
-		<div class="bg-primary border-e border-color p-3 overflow-auto flex flex-col">
-			<div class="flex flex-col gap-2">
-				{#each [{ name: $LL.settings.support(), tab: SettingsTab.SUPPORT, icon: 'volunteer_activism' }, { name: $LL.settings.shortcuts(), tab: SettingsTab.SHORTCUTS, icon: 'keyboard' }, { name: $LL.settings.theme(), tab: SettingsTab.THEME, icon: 'light_mode' }, { name: $LL.settings.notifications(), tab: SettingsTab.NOTIFICATIONS, icon: 'notifications' }, { name: apiKeysCopy.apiKeys(), tab: SettingsTab.AI_KEY, icon: 'key' }, { name: quranFoundationCopy.quranFoundationIntegration(), tab: SettingsTab.QURAN_FOUNDATION, icon: 'menu_book' }, { name: defaultValuesCopy.defaultValues(), tab: SettingsTab.DEFAULT_VALUES, icon: 'tune' }, { name: $LL.settings.backup(), tab: SettingsTab.BACKUP, icon: 'archive' }, { name: $LL.settings.contact(), tab: SettingsTab.CONTACT, icon: 'mail' }, { name: $LL.settings.about(), tab: SettingsTab.ABOUT, icon: 'info' }] as setting (setting.tab)}
-					<button
-						class="flex items-center gap-3 text-sm px-3 py-2 rounded-lg w-full transition-colors duration-150 justify-start"
-						class:selected={globalState.uiState.settingsTab === setting.tab}
-						onclick={() => (globalState.uiState.settingsTab = setting.tab)}
-					>
-						<span class="material-icons text-accent-secondary">{setting.icon}</span>
-						<span class="text-start leading-tight">{setting.name}</span>
-					</button>
-				{/each}
-			</div>
-			<div class="mt-auto pt-3 border-t border-color">
-				<LanguageSwitcher />
-			</div>
-		</div>
-
-		<!-- Content -->
-		<div class="p-6 overflow-auto">
-			{#if globalState.uiState.settingsTab === SettingsTab.SHORTCUTS}
-				<ShortcutsManager />
-			{:else if globalState.uiState.settingsTab === SettingsTab.THEME}
-				<!-- Theme Selection -->
-				<div class="space-y-4">
-					<h3 class="text-lg font-medium text-primary">{$LL.settings.theme()}</h3>
-					<div class="flex items-center justify-between">
-						<p class="text-sm text-thirdly">{$LL.settings.selectTheme()}</p>
-
-						{#if globalState.settings}
-							<div class="flex items-center gap-3">
-								<span class="text-xs text-thirdly uppercase font-mono tracking-wider"
-									>{$LL.settings.intensity()}</span
-								>
-								<div
-									class="flex items-center gap-2 bg-secondary border border-color rounded-lg p-1"
-								>
-									<span class="material-icons text-white/50 text-sm">contrast</span>
-									<input
-										type="range"
-										min="20"
-										max="100"
-										class="w-24 h-1.5 accent-accent-primary"
-										bind:value={globalState.settings.persistentUiState.themeIntensity}
-										onchange={() => Settings.save()}
-									/>
-									<span class="text-xs w-8 text-end font-mono"
-										>{globalState.settings.persistentUiState.themeIntensity}%</span
-									>
-								</div>
-							</div>
-						{/if}
-					</div>
-
-					{#if globalState.settings}
-						<div class="rounded-xl border border-color bg-primary p-4">
-							<label class="flex items-center justify-between gap-4">
-								<div>
-									<p class="text-sm font-medium text-primary">
-										{modalBackdropCopy.dimmedModalBackdrop()}
-									</p>
-									<p class="mt-1 text-xs text-thirdly">
-										{modalBackdropCopy.dimmedModalBackdropDescription()}
-									</p>
-								</div>
-								<input
-									type="checkbox"
-									class="h-5 w-5 accent-accent-primary"
-									bind:checked={globalState.settings.persistentUiState.dimmedModalBackdrop}
-									onchange={() => Settings.save()}
-								/>
-							</label>
-						</div>
+<svelte:window onkeydown={keys} />
+{#snippet navigation()}
+	<label class="search"
+		><Icon name="Search" size={15} /><input
+			bind:this={search}
+			bind:value={query}
+			type="search"
+			placeholder={$t.search()}
+			aria-label={$t.search()}
+			onkeydown={(e) => {
+				if (e.key === 'Enter' && matches[0]) void go(matches[0][0], matches[0][2]);
+			}}
+		/>{#if !mobile}<kbd>/</kbd>{/if}</label
+	>
+	<nav>
+		{#if query.trim()}
+			{#each matches as [id, label, target]}<button class="navrow" onclick={() => go(id, target)}
+					>{label}</button
+				>{:else}<p>{$t.none()}</p>{/each}
+		{:else}
+			{#if mobile}<Support brief {go} />{/if}
+			{#each sections as section}
+				{#if section.title}<h3>{section.title}</h3>{/if}
+				{#each section.items as [key, icon, id]}
+					{#if !mobile || id !== 'support'}
+						<button
+							class="navrow"
+							class:don={id === 'support'}
+							aria-current={!mobile && id === root ? 'page' : undefined}
+							onclick={() => go(id)}
+						>
+							<svg width="17" height="17" aria-hidden="true"
+								><use href={'/ui/icons/settings-icons.svg#' + icon} /></svg
+							>{names[key]()}
+							{#if mobile}<span class="ms-auto rtl-mirror"><Icon name="ChevronRight" /></span>{/if}
+						</button>
 					{/if}
-
-					<div class="space-y-6">
-						<div class="space-y-3">
-							<p class="text-xs font-semibold uppercase tracking-wider text-thirdly">
-								{$LL.settings.dark()}
-							</p>
-							<div class="grid grid-cols-3 gap-4">
-								{#each darkThemes as theme (theme.id)}
-									<ThemeButton {theme} />
-								{/each}
-							</div>
-						</div>
-
-						<div class="space-y-3">
-							<p class="text-xs font-semibold uppercase tracking-wider text-thirdly">
-								{$LL.settings.light()}
-							</p>
-							<div class="grid grid-cols-3 gap-4">
-								{#each lightThemes as theme (theme.id)}
-									<ThemeButton {theme} />
-								{/each}
-							</div>
-						</div>
-
-						<div class="space-y-3">
-							<p class="text-xs font-semibold uppercase tracking-wider text-thirdly">
-								{$LL.settings.sepia()}
-							</p>
-							<div class="grid grid-cols-3 gap-4">
-								{#each sepiaThemes as theme (theme.id)}
-									<ThemeButton {theme} />
-								{/each}
-							</div>
-						</div>
-					</div>
-				</div>
-			{:else if globalState.uiState.settingsTab === SettingsTab.AI_KEY}
-				<AiKeySettings />
-			{:else if globalState.uiState.settingsTab === SettingsTab.QURAN_FOUNDATION}
-				<QuranIntegrationSettings />
-			{:else if globalState.uiState.settingsTab === SettingsTab.NOTIFICATIONS}
-				<div class="space-y-5">
-					<h3 class="text-lg font-medium text-primary">{$LL.settings.notifications()}</h3>
-					<div class="rounded-xl border border-color bg-primary p-4">
-						<label class="flex items-center justify-between gap-4">
-							<div>
-								<p class="text-sm font-medium text-primary">
-									{$LL.settings.desktopNotifications()}
-								</p>
-								<p class="mt-1 text-xs text-thirdly">
-									{$LL.settings.showOsNotifications()}
-								</p>
-							</div>
-							<input
-								type="checkbox"
-								class="h-5 w-5 accent-accent-primary"
-								bind:checked={globalState.settings!.persistentUiState.desktopNotificationsEnabled}
-								onchange={() => Settings.save()}
-							/>
-						</label>
-					</div>
-					<p class="text-xs text-thirdly">
-						{$LL.settings.taskbarAttention()}
-					</p>
-				</div>
-			{:else if globalState.uiState.settingsTab === SettingsTab.DEFAULT_VALUES}
-				<DefaultValuesSettings />
-			{:else if globalState.uiState.settingsTab === SettingsTab.BACKUP}
-				<BackupSettings />
-			{:else if globalState.uiState.settingsTab === SettingsTab.SUPPORT}
-				<div class="space-y-5">
-					<h3 class="text-lg font-medium text-primary">{$LL.settings.support()}</h3>
-					<p class="text-sm text-thirdly">
-						{$LL.settings.supportMessage()}
-					</p>
-
-					<div class="bg-primary border border-color rounded-xl p-4 space-y-3">
-						<button
-							class="support-action-btn support-donate w-full"
-							onclick={() => openSupportLink('https://www.paypal.me/rayanestaszewski', 'PayPal')}
-						>
-							<span class="material-icons-outlined text-sm">favorite</span>
-							{$LL.settings.donateWithPaypal()}
-						</button>
-
-						<button
-							class="support-action-btn support-kofi w-full"
-							onclick={() => openSupportLink('https://ko-fi.com/vzero', 'Ko-fi')}
-						>
-							<span class="material-icons-outlined text-sm">coffee</span>
-							{$LL.settings.donateWithKofi()}
-						</button>
-					</div>
-
-					<h2 class="text-lg font-medium text-primary">{$LL.settings.cryptocurrencyWallets()}</h2>
-
-					<div class="space-y-2">
-						<p class="text-xs text-thirdly">{$LL.settings.tapWalletToCopy()}</p>
-						{#each DONATION_WALLETS as wallet (wallet.label)}
-							<button
-								class="wallet-card w-full rounded-lg border border-color bg-secondary/70 px-3 py-2 text-start flex items-center justify-between gap-3"
-								onclick={() => copyWalletAddress(wallet.address, wallet.label)}
-								aria-label={`Copy ${wallet.label} wallet address`}
-							>
-								<div class="min-w-0">
-									<div class="flex items-center gap-2">
-										<span class="wallet-badge">{wallet.label}</span>
-										<p class="text-sm font-medium text-primary">{wallet.network}</p>
-									</div>
-									<p class="mt-1 font-mono text-[11px] text-thirdly break-all leading-snug">
-										{wallet.address}
-									</p>
-								</div>
-								<span class="material-icons-outlined text-sm text-thirdly">content_copy</span>
-							</button>
-						{/each}
-					</div>
-				</div>
-			{:else if globalState.uiState.settingsTab === SettingsTab.CONTACT}
-				<div class="space-y-5">
-					<h3 class="text-lg font-medium text-primary">{$LL.settings.contact()}</h3>
-					<p class="text-sm text-thirdly">
-						{$LL.settings.contactMessage()}
-					</p>
-					<div class="bg-primary border border-color rounded-xl p-4 space-y-3">
-						<div class="grid grid-cols-2 gap-2">
-							<button
-								class="support-action-btn support-review"
-								onclick={() => openSupportModal('review')}
-							>
-								<span class="material-icons-outlined text-sm">star</span>
-								{$LL.settings.leaveReview()}
-							</button>
-							<button
-								class="support-action-btn support-feedback"
-								onclick={() => openSupportModal('feedback')}
-							>
-								<span class="material-icons-outlined text-sm">construction</span>
-								{$LL.settings.featureBug()}
-							</button>
-						</div>
-						<button
-							class="support-action-btn support-discord w-full"
-							onclick={() => openSupportLink('https://discord.gg/Hxfqq2QA2J', 'Discord')}
-						>
-							<span class="material-icons-outlined text-sm">question_answer</span>
-							{$LL.settings.joinDiscord()}
-						</button>
-					</div>
-				</div>
-			{:else if globalState.uiState.settingsTab === SettingsTab.ABOUT}
-				<About />
+				{/each}
+			{/each}
+		{/if}
+	</nav>
+	{#if !mobile}<div class="language"><LanguageSwitcher /></div>{/if}
+{/snippet}
+<div
+	class="preferences"
+	inert={!!migration}
+	role="dialog"
+	aria-modal="true"
+	aria-label={$LL.settings.settings()}
+	use:androidBackButton={back}
+>
+	{#if !mobile}<aside>
+			<div class="brand"><img src="favicon.png" alt="" width="27" />{$LL.settings.settings()}</div>
+			{@render navigation()}
+		</aside>{/if}
+	<div class="main">
+		<header>
+			{#if list}<img src="favicon.png" alt="" width="25" />{:else if mobile}<button
+					aria-label={$LL.common.back()}
+					onclick={back}
+					class="rtl-mirror"><Icon name="ArrowLeft" /></button
+				>{/if}
+			<h2>{list ? $LL.settings.settings() : names[heading]()}</h2>
+			{#if list}<div class="language"><LanguageSwitcher /></div>{/if}
+			<button aria-label={$LL.common.close()} onclick={() => resolve(false)}
+				><Icon name="X" /></button
+			>
+		</header>
+		<div class="body" data-settings-content bind:this={content} tabindex="-1">
+			{#if list}{@render navigation()}
+			{:else}
+				{#if group && group.ids.length > 1}<div class="tabs">
+						{#each group.ids as id, i}<button aria-pressed={tab === id} onclick={() => go(id)}
+								>{group.labels[i]}</button
+							>{/each}
+					</div>{/if}
+				{#if tab === 'support'}<Support {go} />
+				{:else if root === 'theme'}<Appearance />
+				{:else if tab === 'default-values'}{#key owner}<DefaultValuesSettings />{/key}
+				{:else if tab === 'shortcuts' && desktopShortcuts}{#key $locale}<ShortcutsManager />{/key}
+				{:else if tab === 'ai-key'}<AiKeySettings />
+				{:else if tab === 'transcript-key'}<TranscriptKeySettings />
+				{:else if tab === 'ai-batches'}<AiBatchSettings />
+				{:else if tab === 'hugging-face'}<HuggingFaceAccountSettings />
+				{:else if tab === 'quran-foundation'}<QuranIntegrationSettings />
+				{:else if tab === 'media-dependencies' && isWindows}<MediaDependencies />
+				{:else if tab === 'resources'}<Resources />
+				{:else if tab === 'backup'}<BackupSettings />
+				{:else if tab === 'bug' || tab === 'idea' || tab === 'review'}
+					{#key drafts}{#key tab}<Feedback
+								type={tab}
+								bind:draft={drafts.forms[tab]}
+								owner={drafts.project}
+								{source}
+							/>{/key}{/key}
+				{:else}
+					<About {go} migrate={(scan) => (migration = scan)} />
+				{/if}
 			{/if}
 		</div>
 	</div>
 </div>
-
-{#if isSupportModalOpen}
-	<SupportFeedbackModal
-		initialTab={supportModalTab}
-		source={supportModalSource}
-		close={() => {
-			isSupportModalOpen = false;
-		}}
-	/>
+{#if migration === 'previews'}
+	<LegacyMigration automatic={false} previewsOnly close={() => (migration = undefined)} />
+{:else if migration}
+	<LegacyMigration automatic={false} initial={migration} close={() => resolve(false)} />
 {/if}
 
 <style>
-	.selected {
-		background-color: var(--bg-accent) !important;
-		color: var(--text-primary) !important;
+	.preferences {
+		display: flex;
+		width: min(1076px, 96vw);
+		height: min(754px, calc(100dvh - var(--titlebar-height) - 24px));
+		font-size: 13px;
+		border: 1px solid var(--border-color);
+		border-radius: 12px;
+		background: var(--bg-secondary);
+		color: var(--text-primary);
+		overflow: hidden;
+		box-shadow: 0 24px 70px #0005;
 	}
-
-	.support-action-btn {
+	aside,
+	.main {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	aside {
+		width: 247px;
+		flex: none;
+		border-inline-end: 1px solid var(--border-color);
+		background: var(--bg-primary);
+	}
+	.main,
+	.body,
+	nav {
+		flex: 1;
+		min-height: 0;
+	}
+	header,
+	.brand {
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		height: 2.75rem;
-		padding-inline: 0.75rem;
-		border-radius: var(--radius-l);
-		border: 1px solid var(--border-color);
-		background: transparent;
+		height: 63px;
+		font-size: 18px;
+		font-weight: 650;
+		letter-spacing: -0.03em;
+		padding-inline: 29px 15px;
+		gap: 11px;
+		flex: none;
+	}
+	header {
+		border-bottom: 1px solid var(--border-color);
+	}
+	.brand {
+		padding-inline: 22px;
+	}
+	header button {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
 		color: var(--text-secondary);
-		font-size: 0.8rem;
-		font-weight: 500;
-		transition:
-			background-color 0.18s ease,
-			border-color 0.18s ease,
-			color 0.18s ease,
-			transform 0.18s ease,
-			box-shadow 0.18s ease;
+		border-radius: 6px;
 	}
-
-	.support-action-btn:hover {
-		transform: translateY(-1px);
+	header h2 {
+		margin-inline-end: auto;
 	}
-
-	.support-action-btn.support-review {
-		color: color-mix(in srgb, var(--accent-secondary) 85%, var(--text-secondary));
-		border-color: color-mix(in srgb, var(--accent-secondary) 30%, var(--border-color));
+	.body,
+	nav {
+		overflow: auto;
+		overscroll-behavior: contain;
 	}
-
-	.support-action-btn.support-review:hover {
-		color: var(--text-primary);
-		border-color: color-mix(in srgb, var(--accent-secondary) 55%, var(--border-color));
-		background: color-mix(in srgb, var(--accent-secondary) 12%, transparent);
+	.body {
+		padding: 24px 29px;
+		outline: none;
 	}
-
-	.support-action-btn.support-feedback {
-		color: color-mix(in srgb, var(--accent-primary) 75%, var(--text-secondary));
-		border-color: color-mix(in srgb, var(--accent-primary) 30%, var(--border-color));
+	.body :global {
+		.pref-heading {
+			font-size: 15px;
+			font-weight: 620;
+			letter-spacing: -0.018em;
+			padding-bottom: 9px;
+		}
+		.pref-desc,
+		.pref-sub {
+			color: var(--text-secondary);
+			line-height: 1.55;
+		}
+		.pref-desc {
+			margin: 5px 0 14px;
+			max-width: 640px;
+		}
+		.pref-sub {
+			font-size: 12px;
+			margin-top: 3px;
+			max-width: 395px;
+		}
+		.pref-row,
+		.pref-entry {
+			display: flex;
+			align-items: center;
+			width: 100%;
+			gap: 16px;
+			padding: 15px 0;
+			border-bottom: 1px solid var(--border-color);
+		}
+		.pref-row:last-child {
+			border-bottom: 0;
+		}
+		.pref-row > div,
+		.pref-entry > span {
+			flex: 1;
+			min-width: 0;
+			overflow-wrap: anywhere;
+		}
+		.pref-row > svg,
+		.pref-entry > svg:first-child {
+			color: var(--accent-primary);
+			flex: none;
+		}
+		.pref-entry {
+			gap: 13px;
+			padding: 14px 10px;
+			line-height: 1.35;
+			font-weight: 540;
+			text-align: start;
+		}
+		.pref-entry:hover {
+			background: var(--bg-accent);
+		}
+		.pref-entry > svg:last-child {
+			color: var(--text-secondary);
+		}
+		.pref-action {
+			padding: 8px 13px;
+			background: var(--bg-accent);
+			color: var(--text-primary);
+			border-radius: 6px;
+			min-height: 35px;
+			font-size: 12.5px;
+			font-weight: 540;
+			line-height: 1.35;
+			max-width: 100%;
+			overflow-wrap: anywhere;
+		}
+		.pref-action.primary {
+			background: var(--accent-primary);
+			color: var(--text-on-accent);
+			font-weight: 620;
+		}
+		.pref-action:enabled:hover {
+			filter: brightness(1.12);
+		}
+		.pref-action:disabled {
+			opacity: 0.6;
+		}
+		@media (width < 64rem) {
+			.pref-row {
+				gap: 8px;
+				padding-block: 14px;
+			}
+			.pref-row .pref-sub {
+				font-size: 11.5px;
+			}
+			.pref-action {
+				min-height: 42px;
+				font-size: 12px;
+			}
+		}
 	}
-
-	.support-action-btn.support-feedback:hover {
-		color: var(--text-primary);
-		border-color: color-mix(in srgb, var(--accent-primary) 55%, var(--border-color));
-		background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
-	}
-
-	.support-action-btn.support-discord {
-		color: color-mix(in srgb, #5865f2 75%, var(--text-secondary));
-		border-color: color-mix(in srgb, #5865f2 25%, var(--border-color));
-	}
-
-	.support-action-btn.support-discord:hover {
-		color: #5865f2;
-		border-color: color-mix(in srgb, #5865f2 55%, var(--border-color));
-		background: rgba(88, 101, 242, 0.08);
-	}
-
-	.support-action-btn.support-donate {
-		color: color-mix(in srgb, #ff4f9a 75%, var(--text-secondary));
-		border-color: color-mix(in srgb, #ff4f9a 25%, var(--border-color));
-	}
-
-	.support-action-btn.support-donate:hover {
-		color: #ff4f9a;
-		border-color: color-mix(in srgb, #ff4f9a 55%, var(--border-color));
-		background: rgba(255, 79, 154, 0.08);
-	}
-
-	.support-action-btn.support-kofi {
-		color: color-mix(in srgb, #ff5f5f 75%, var(--text-secondary));
-		border-color: color-mix(in srgb, #ff5f5f 25%, var(--border-color));
-	}
-
-	.support-action-btn.support-kofi:hover {
-		color: #ff5f5f;
-		border-color: color-mix(in srgb, #ff5f5f 55%, var(--border-color));
-		background: rgba(255, 95, 95, 0.08);
-	}
-
-	.wallet-card {
-		transition:
-			background-color 0.18s ease,
-			border-color 0.18s ease,
-			transform 0.18s ease,
-			box-shadow 0.18s ease;
-	}
-
-	.wallet-card:hover {
-		transform: translateY(-1px);
-		background: color-mix(in srgb, var(--accent-primary) 7%, var(--bg-secondary));
-		border-color: color-mix(in srgb, var(--accent-primary) 28%, var(--border-color));
-	}
-
-	.wallet-badge {
-		display: inline-flex;
+	.search {
+		display: flex;
 		align-items: center;
-		justify-content: center;
-		min-width: 2.6rem;
-		padding: 0.2rem 0.45rem;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+		gap: 9px;
+		margin: 2px 15px 15px;
+		border-radius: 6px;
+		background: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		padding: 0 10px;
+		height: 36px;
+		color: var(--text-thirdly);
+		flex: none;
+	}
+	.search:focus-within {
+		border-color: var(--accent-primary);
+		box-shadow: 0 0 0 1px var(--accent-primary);
+	}
+	.search input {
+		outline: none;
+		box-shadow: none;
+		background: none;
+		border: none;
+		min-width: 0;
+		flex: 1;
+		padding: 0;
 		color: var(--text-primary);
-		font-size: 0.7rem;
+		font-size: 13px;
+	}
+	kbd {
+		border: 1px solid var(--border-color);
+		padding: 0 5px;
+		border-radius: 4px;
+	}
+	nav {
+		padding: 0 12px 15px;
+	}
+	.navrow {
+		width: 100%;
+		text-align: start;
+		display: flex;
+		align-items: center;
+		color: var(--text-secondary);
+		gap: 12px;
+		padding: 8px 12px;
+		min-height: 36px;
+		margin-bottom: 2px;
+		border-radius: 6px;
+		font-weight: 500;
+		overflow-wrap: anywhere;
+	}
+	.navrow svg {
+		flex: none;
+	}
+	.navrow:hover,
+	header button:hover,
+	.tabs button[aria-pressed='true'] {
+		background: var(--bg-accent);
+	}
+	.navrow[aria-current] {
+		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+		color: var(--accent-primary);
+		font-weight: 600;
+	}
+	.don[aria-current] {
+		background: #ff96b91e;
+		color: color-mix(in srgb, #ff83ae 80%, var(--text-primary));
+	}
+	h3 {
+		text-transform: uppercase;
+		letter-spacing: 0.09em;
+		font-size: 10px;
+		color: var(--text-thirdly);
 		font-weight: 700;
-		letter-spacing: 0.08em;
+		margin: 19px 12px 7px;
+	}
+	.language {
+		padding: 6px 15px;
+		border-top: 1px solid var(--border-color);
+	}
+	.don svg {
+		color: #eb78a1;
+	}
+	.language :global(label) {
+		display: none;
+	}
+	.language :global(select) {
+		background: var(--bg-primary);
+		border: 0;
+	}
+	.tabs {
+		display: flex;
+		margin-block: 0 18px;
+		flex-wrap: wrap;
+		border-bottom: 1px solid var(--border-color);
+		gap: 14px;
+	}
+	.tabs button {
+		padding: 0 4px 12px;
+		color: var(--text-secondary);
+		border-radius: 6px;
+	}
+	.tabs button[aria-pressed='true'] {
+		border-bottom: 2px solid currentColor;
+		border-radius: 0;
+		background: none;
+		color: var(--accent-primary);
+	}
+	@media (width<64rem) {
+		.preferences {
+			width: 100vw;
+			height: calc(var(--visible-height, 100dvh) - var(--modal-top) - env(safe-area-inset-bottom));
+			border: none;
+			border-radius: 0;
+		}
+		header {
+			height: 52px;
+			padding: 0 12px;
+			gap: 8px;
+			font-size: 16px;
+		}
+		.body {
+			padding: 16px;
+		}
+		.search {
+			margin: 0 0 14px;
+			height: 39px;
+			background: var(--bg-primary);
+		}
+		nav {
+			overflow: visible;
+			padding: 0;
+		}
+		.navrow {
+			padding-inline: 3px;
+			min-height: 46px;
+			border-bottom: 1px solid var(--border-color);
+			border-radius: 0;
+			margin: 0;
+		}
+		h3 {
+			margin-inline: 2px;
+		}
+		.language {
+			border: 0;
+			padding: 0;
+			color: var(--accent-primary);
+		}
+		.language :global(select) {
+			color: inherit;
+			background: var(--bg-secondary);
+		}
+		.tabs {
+			font-size: 12px;
+		}
 	}
 </style>

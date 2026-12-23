@@ -1,6 +1,13 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+const library = vi.hoisted(() => ({ listCommunityPresets: vi.fn(), download: vi.fn() }));
+vi.mock('$lib/services/styles/StylePresetLibraryService', () => ({
+	listCommunityPresets: library.listCommunityPresets
+}));
+vi.mock('$lib/components/projectEditor/tabs/styleEditor/presets/actions/communityActions', () => ({
+	download: library.download
+}));
 const serviceMocks = vi.hoisted(() => ({
 	load: vi.fn(),
 	save: vi.fn(async () => undefined),
@@ -8,7 +15,10 @@ const serviceMocks = vi.hoisted(() => ({
 	normalizeInterruptedSegmentation: vi.fn(async () => false),
 	loadUserBatchesDetails: vi.fn(async () => [])
 }));
-const projectServiceMocks = vi.hoisted(() => ({ load: vi.fn() }));
+const projectServiceMocks = vi.hoisted(() => ({
+	load: vi.fn(),
+	needsReload: vi.fn().mockReturnValue(false)
+}));
 const segmentationMocks = vi.hoisted(() => ({
 	inspect: vi.fn(),
 	reconcile: vi.fn(async () => false),
@@ -32,12 +42,12 @@ const globalActionMocks = vi.hoisted(() => ({
 	exportRun: vi.fn()
 }));
 
-vi.mock('$lib/services/BatchService', () => ({ BatchService: serviceMocks }));
-vi.mock('$lib/services/ProjectService', () => ({ ProjectService: projectServiceMocks }));
-vi.mock('$lib/services/MigrationService', () => ({
-	default: { HydrateStyleEditorUiMetadata: vi.fn(async () => undefined) }
+vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: serviceMocks }));
+vi.mock('$lib/services/project/ProjectService', () => ({
+	getProjectVideoDimensions: vi.fn(),
+	ProjectService: projectServiceMocks
 }));
-vi.mock('$lib/services/BatchSegmentationService', () => ({
+vi.mock('$lib/services/batch/BatchSegmentationService', () => ({
 	BatchSegmentationService: class {
 		/**
 		 * Conserve le callback UI fourni par le workspace.
@@ -59,18 +69,18 @@ vi.mock('$lib/services/BatchSegmentationService', () => ({
 	inspectBatchSegmentationEligibility: segmentationMocks.inspect,
 	reconcileBatchSegmentations: segmentationMocks.reconcile
 }));
-vi.mock('$lib/services/DiscordService', () => ({
+vi.mock('$lib/services/app/DiscordService', () => ({
 	discordService: { setEditingState: vi.fn() }
 }));
-vi.mock('$lib/services/UserAttentionService', () => ({
+vi.mock('$lib/services/app/UserAttentionService', () => ({
 	notifyLongTaskCompletion: vi.fn(async () => undefined)
 }));
-vi.mock('$lib/services/BatchReviewNavigationService', () => ({
+vi.mock('$lib/services/batch/BatchReviewNavigationService', () => ({
 	openBatchReviewProject: reviewNavigationMocks.open,
 	openBatchTranslationReviewProject: reviewNavigationMocks.open,
 	startBatchReview: reviewNavigationMocks.start
 }));
-vi.mock('$lib/services/BatchTranslationService', () => ({
+vi.mock('$lib/services/batch/BatchTranslationService', () => ({
 	BatchTranslationService: class {
 		/**
 		 * Conserve le callback de traduction fourni par le workspace.
@@ -96,10 +106,12 @@ vi.mock('$lib/services/BatchTranslationService', () => ({
 vi.mock('$lib/services/QdcTranslationService', () => ({
 	QdcTranslationService: { getAvailableTranslations: vi.fn(async () => ({})) }
 }));
-vi.mock('$lib/services/TranslationFetchService', () => ({
+vi.mock('$lib/services/translations/TranslationFetchService', () => ({
+	getProjectTranslationReviewCounts: vi.fn(),
 	getProjectSubtitleClips: vi.fn(() => [])
 }));
-vi.mock('$lib/services/BatchStyleService', () => ({
+vi.mock('$lib/services/batch/BatchStyleService', () => ({
+	setBatchBackground: vi.fn(),
 	BatchStyleService: class {
 		/** @param {unknown} _options Options simulées. */
 		constructor(_options: unknown) {}
@@ -110,7 +122,8 @@ vi.mock('$lib/services/BatchStyleService', () => ({
 		}
 	}
 }));
-vi.mock('$lib/services/BatchExportService', () => ({
+vi.mock('$lib/services/batch/BatchExportService', async (original) => ({
+	...(await original<typeof import('$lib/services/batch/BatchExportService')>()),
 	BatchExportService: class {
 		/** @param {unknown} _options Options simulées. */
 		constructor(_options: unknown) {}
@@ -125,9 +138,10 @@ vi.mock('$lib/services/BatchExportService', () => ({
 			return globalActionMocks.exportRun(...args);
 		}
 	},
+	sanitizeBatchExportFileName: (s: string) => s,
 	inspectBatchExportEligibility: globalActionMocks.inspectExports
 }));
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock('svelte-5-french-toast', () => ({
 	default: { success: vi.fn(), error: vi.fn() }
 }));
@@ -138,12 +152,12 @@ import {
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
 	createDefaultBatchTranslationState,
-	SubtitleClip,
 	type BatchProjectItem
-} from '$lib/classes';
+} from '$lib/classes/project/Batch';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import Settings from '$lib/classes/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 
@@ -180,9 +194,26 @@ function createProject(
 	};
 }
 
+import { open } from '@tauri-apps/plugin-dialog';
+import ModalManager from '$lib/components/modals/ModalManager';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { tick } from 'svelte';
+import { batchView } from '$lib/components/batch/batchView.svelte';
+/** @param {Element} root Composant affiché. @param {string} group Famille. @param {string} action Commande. @returns {Promise<void>} Configuration ouverte. */
+async function launch(root: Element, group: string, action: string): Promise<void> {
+	if (!root.querySelector('[data-command="' + action + '"]')) {
+		root.querySelector<HTMLButtonElement>('[data-group="' + group + '"]')!.click();
+		await tick();
+	}
+	root.querySelector<HTMLButtonElement>('[data-command="' + action + '"]')!.click();
+	await tick();
+	root.querySelector<HTMLButtonElement>('.run')!.click();
+	await tick();
+}
 describe('BatchWorkspace media import', () => {
 	afterEach(() => {
 		cleanup();
+		batchView(null);
 		globalState.currentBatchId = null;
 		globalState.currentProject = null;
 		globalState.currentPage = 'home';
@@ -217,14 +248,15 @@ describe('BatchWorkspace media import', () => {
 
 		const component = render(BatchWorkspace);
 		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(1)
+			expect(component.container.querySelectorAll('[data-row]')).toHaveLength(1)
 		);
 
-		expect(component.container.querySelector('thead')?.textContent).toContain('Media');
-		expect(component.container.textContent).toContain('Import media');
-		expect(component.container.textContent).not.toContain('Add translations to projects');
+		await launch(component.container, 'media', 'importMedia');
+		await vi.waitFor(() => expect(component.container.querySelector('[role=dialog]')).toBeTruthy());
+		expect(component.container.querySelector<HTMLInputElement>('[value=audio_only]')?.checked).toBe(
+			true
+		);
 	});
-
 	test('restores the saved project selection when reopening a batch', async () => {
 		loadLocale('en');
 		setLocale('en');
@@ -239,119 +271,305 @@ describe('BatchWorkspace media import', () => {
 
 		const component = render(BatchWorkspace);
 		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(2)
+			expect(component.container.querySelectorAll('[data-row]')).toHaveLength(2)
 		);
 		const rowCheckboxes = component.container.querySelectorAll<HTMLInputElement>(
-			'tbody input[type="checkbox"]'
+			'[data-row] input[type="checkbox"]'
 		);
 
 		expect(rowCheckboxes[0].checked).toBe(false);
 		expect(rowCheckboxes[1].checked).toBe(true);
 	});
 
-	test('keeps distinct accessible global actions visible throughout every workflow stage', async () => {
+	test.each(['recitation', 'speech'] as const)(
+		'opens Projects first in an empty %s batch',
+		async (kind) => {
+			loadLocale('en');
+			setLocale('en');
+			const batch = new Batch('Batch', [], kind === 'speech' ? 98 : 99);
+			batch.kind = kind;
+			globalState.currentBatchId = batch.id;
+			globalState.settings = new Settings();
+			serviceMocks.load.mockResolvedValue(batch);
+			const { container } = render(BatchWorkspace);
+			await vi.waitFor(() =>
+				expect(
+					container.querySelector('[data-group=projectsTab]')?.getAttribute('aria-expanded')
+				).toBe('true')
+			);
+			expect(container.querySelector('[data-command=newRows]')).toBeTruthy();
+		}
+	);
+
+	test('keeps all six groups and limits rendered rows independently of a failed source', async () => {
 		loadLocale('en');
 		setLocale('en');
-		const project = createProject(1, 'pending', {
-			kind: 'url',
-			value: 'https://example.com/1'
-		});
-		serviceMocks.load.mockResolvedValue(new Batch('Batch', [project], 90));
+		const projects = Array.from({ length: 500 }, (_, i) =>
+			createProject(i + 1, i === 499 ? 'failed' : 'completed', { kind: 'file', value: 'track.mp3' })
+		);
+		serviceMocks.load.mockResolvedValue(new Batch('Batch', projects, 90));
 		globalState.currentBatchId = 90;
-
-		let component = render(BatchWorkspace);
-		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(1)
-		);
-		let globalGroup = component.container.querySelector('[data-batch-global-actions]')!;
-		expect(globalGroup).not.toBeNull();
-		expect(globalGroup.classList.contains('ms-auto')).toBe(true);
-		expect(globalGroup.parentElement?.classList.contains('w-full')).toBe(true);
-		expect(component.container.querySelector('[data-batch-context-actions]')).not.toBeNull();
-		expect(
-			globalGroup.querySelector('[aria-label="Apply style to selected projects"]')
-		).not.toBeNull();
-		expect(globalGroup.querySelector('[aria-label="Export 1 project(s)"]')).not.toBeNull();
-
-		cleanup();
-		project.media.status = 'completed';
-		project.segmentation.status = 'processing';
-		component = render(BatchWorkspace);
-		await vi.waitFor(() => expect(component.container.textContent).toContain('Processing'));
-		globalGroup = component.container.querySelector('[data-batch-global-actions]')!;
-		expect(globalGroup.querySelectorAll('button')).toHaveLength(3);
-
-		cleanup();
-		project.segmentation.status = 'auto_verified';
-		project.translations.edition = {
-			...createDefaultBatchTranslationState({
-				editionName: 'edition',
-				editionAuthor: 'Author',
-				editionLanguage: 'English'
-			}),
-			status: 'ready_to_fetch'
-		};
-		component = render(BatchWorkspace);
-		await vi.waitFor(() => expect(component.container.textContent).toContain('Translations'));
-		globalGroup = component.container.querySelector('[data-batch-global-actions]')!;
-		expect(globalGroup.querySelectorAll('button')).toHaveLength(3);
-		expect(component.container.querySelector('thead')?.textContent).not.toContain('Style');
-		expect(component.container.querySelector('thead')?.textContent).not.toContain('Export');
+		const { container } = render(BatchWorkspace);
+		await vi.waitFor(() => expect(container.querySelectorAll('[data-group]')).toHaveLength(6));
+		expect(container.querySelectorAll('[data-row]').length).toBeLessThan(50);
+		expect(container.querySelector('[data-command=addEdition]')).toBeTruthy();
+		const all = container.querySelector<HTMLInputElement>('.bar input')!;
+		all.click();
+		await tick();
+		expect(container.querySelector<HTMLButtonElement>('.run')?.disabled).toBe(true);
+		expect(translationMocks.synchronizeVisibility).not.toHaveBeenCalled();
 	});
-
-	test('applies a saved preset only to selected projects after confirmation', async () => {
+	test('validates manual word limits and processes only selected segmented projects', async () => {
 		loadLocale('en');
 		setLocale('en');
-		const projects = [
-			createProject(1, 'pending', { kind: 'url', value: 'https://example.com/1' }),
-			createProject(2, 'pending', { kind: 'url', value: 'https://example.com/2' })
-		];
-		serviceMocks.load.mockResolvedValue(new Batch('Batch', projects, 91));
-		globalState.settings = new Settings();
-		globalState.settings.savedVideoStylePresets = [
-			{
-				id: 10,
-				name: 'Local preset',
-				createdAt: new Date().toISOString(),
-				updatedAt: new Date().toISOString(),
-				resolution: { width: 1920, height: 1080 },
-				data: { videoStyle: {}, customClips: [] }
-			}
-		];
-		globalActionMocks.styleRun.mockResolvedValue({
-			active: 0,
-			completed: 2,
-			failed: 0,
-			remaining: 0,
-			total: 2
-		});
-		globalState.currentBatchId = 91;
-
-		const component = render(BatchWorkspace);
-		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(2)
+		const rows = [1, 2, 3, 4].map((id) =>
+			createProject(id, 'completed', { kind: 'file', value: id + '.mp3' })
 		);
-		await component.container
-			.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')[1]
-			.click();
-		await component.container
-			.querySelector<HTMLButtonElement>('[aria-label="Apply style to selected projects"]')!
-			.click();
-		const modal = component.container.querySelector('[role="dialog"]')!;
-		expect(modal.textContent).toContain('1 selected project');
-		const applyButton = modal.querySelector<HTMLButtonElement>('.btn-accent')!;
-		expect(applyButton.disabled).toBe(true);
-		await modal.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
-		expect(applyButton.disabled).toBe(true);
-		await modal.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-		expect(applyButton.disabled).toBe(false);
-		await applyButton.click();
-		await vi.waitFor(() => expect(globalActionMocks.styleRun).toHaveBeenCalledOnce());
-		expect(globalActionMocks.styleRun.mock.calls[0][0].projects).toHaveLength(2);
-		expect(globalActionMocks.styleRun.mock.calls[0][1]).toEqual([projects[0]]);
-		expect(globalActionMocks.styleRun.mock.calls[0][2].id).toBe(10);
+		for (const row of rows.slice(0, 3)) row.segmentation.segmentsApplied = 1;
+		const batch = new Batch('Batch', rows, 95);
+		batch.selectedProjectIds = [1, 3, 4];
+		serviceMocks.load.mockResolvedValue(batch);
+		globalState.currentBatchId = 95;
+		globalState.settings = new Settings();
+		projectServiceMocks.load.mockResolvedValue({
+			detail: { batchId: 95 },
+			kind: 'recitation',
+			content: {
+				timeline: { getRecitationTrack: () => ({ hasWordByWordTimestamps: () => false }) }
+			}
+		});
+		const { container } = render(BatchWorkspace);
+		await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(4));
+		container.querySelector<HTMLButtonElement>('[data-group="subtitlesGroup"]')!.click();
+		await tick();
+		container.querySelector<HTMLButtonElement>('[data-command="manualSplit"]')!.click();
+		await tick();
+		const [min, max] = container.querySelectorAll<HTMLInputElement>('.settings input[type=number]');
+		const run = container.querySelector<HTMLButtonElement>('.run')!;
+		min.value = '4';
+		min.dispatchEvent(new Event('input', { bubbles: true }));
+		max.value = '3';
+		max.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(run.disabled).toBe(true);
+		max.value = '8';
+		max.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(run.disabled).toBe(false);
+		run.click();
+		await vi.waitFor(() => expect(projectServiceMocks.load.mock.calls).toEqual([[1], [3]]));
+		expect(container.querySelector('.settings')?.textContent).toContain('word-by-word timestamps');
 	});
+	test('asks before sharing one segmentation file across projects and respects cancellation', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const batch = new Batch(
+			'Batch',
+			[1, 2].map((id) => createProject(id, 'completed', { kind: 'file', value: id + '.mp3' })),
+			95
+		);
+		batch.selectedProjectIds = [1, 2];
+		serviceMocks.load.mockResolvedValue(batch);
+		globalState.currentBatchId = 95;
+		globalState.settings = new Settings();
+		const confirm = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(false);
+		try {
+			vi.mocked(open).mockResolvedValueOnce('timing.json');
+			const { container } = render(BatchWorkspace);
+			await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(2));
+			await launch(container, 'subtitlesGroup', 'importSeg');
+			await vi.waitFor(() =>
+				expect(confirm).toHaveBeenCalledWith(
+					expect.stringMatching(/same segmentation JSON.*Project 1.*Project 2/s)
+				)
+			);
+			expect(projectServiceMocks.load).not.toHaveBeenCalled();
+		} finally {
+			confirm.mockRestore();
+		}
+	});
+	test('invalidates a completed variant on a destination change even with an unchanged timestamp', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const item = createProject(1, 'completed', { kind: 'file', value: '1.mp3' });
+		const batch = new Batch('Batch', [item], 95);
+		batch.selectedProjectIds = [1];
+		const detail = new ProjectDetail('Project 1', '');
+		detail.id = 1;
+		const previous = globalState.userProjectsDetails;
+		globalState.userProjectsDetails = [detail];
+		try {
+			batch.variants = [
+				{
+					id: 1,
+					name: 'FR',
+					folder: 'out',
+					pattern: '{name} - {variant}',
+					editions: null,
+					presetId: null,
+					fps: 0,
+					matching: { mode: 'matchAuto', choices: {} },
+					outputs: {
+						1: {
+							...createDefaultBatchExportState(),
+							status: 'completed',
+							sourceStamp: detail.updatedAt.getTime(),
+							destinationKey: JSON.stringify(['out', 'Project 1 - FR']),
+							outputPath: 'out/Project 1 - FR (2).mp4'
+						}
+					}
+				}
+			];
+			serviceMocks.load.mockResolvedValue(batch);
+			globalState.currentBatchId = 95;
+			globalState.settings = new Settings();
+			const { container } = render(BatchWorkspace);
+			await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(1));
+			container.querySelectorAll<HTMLButtonElement>('nav button[aria-pressed]')[1].click();
+			await tick();
+			expect(container.querySelector('.scene .row span')?.textContent).toContain('✓');
+			const input = container.querySelector<HTMLInputElement>('.options input')!;
+			input.value = 'EN';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+			expect(container.querySelector('.scene .row span')?.textContent).toContain('Export again');
+		} finally {
+			globalState.userProjectsDetails = previous;
+		}
+	});
+	test('keeps variant drafts across tabs and changes the explicit scope without writing projects', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const batch = new Batch(
+			'Batch',
+			[1, 2].map((id) => createProject(id, 'pending', { kind: 'file', value: id + '.mp3' })),
+			95
+		);
+		batch.selectedProjectIds = [1];
+		serviceMocks.load.mockResolvedValue(batch);
+		globalState.currentBatchId = 95;
+		globalState.settings = new Settings();
+		const { container } = render(BatchWorkspace);
+		await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(2));
+		const [projects, variants] = container.querySelectorAll<HTMLButtonElement>(
+			'nav button[aria-pressed]'
+		);
+		variants.click();
+		await tick();
+		container.querySelector<HTMLButtonElement>('.tabs .btn-accent')!.click();
+		await tick();
+		const input = container.querySelector<HTMLInputElement>('.options input')!;
+		input.value = 'Short FR';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(container.querySelector('.scene h2')?.textContent).toContain('1 × 1');
+		const scope = container.querySelector<HTMLSelectElement>('.scene label select')!;
+		scope.value = 'all';
+		scope.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(container.querySelector('.scene h2')?.textContent).toContain('2 × 1');
+		projects.click();
+		await tick();
+		variants.click();
+		await tick();
+		expect(container.querySelector<HTMLInputElement>('.options input')?.value).toBe('Short FR');
+		expect(batch.variants).toHaveLength(0);
+		expect(projectServiceMocks.load).not.toHaveBeenCalled();
+	});
+	test.each(['local', 'community'])(
+		'applies a %s preset only to selected projects after confirmation',
+		async (source) => {
+			loadLocale('en');
+			setLocale('en');
+			const projects = [
+				createProject(1, 'pending', { kind: 'url', value: 'https://example.com/1' }),
+				createProject(2, 'pending', { kind: 'url', value: 'https://example.com/2' })
+			];
+			serviceMocks.load.mockResolvedValue(new Batch('Batch', projects, 91));
+			globalState.settings = new Settings();
+			globalState.settings.savedVideoStylePresets = [
+				{
+					id: 10,
+					name: 'Local preset',
+					createdAt: new Date().toISOString(),
+					updatedAt: new Date().toISOString(),
+					resolution: { width: 1920, height: 1080 },
+					data: {
+						product: 'quran-caption-v4',
+						key: 'test',
+						duration: 0,
+						groups: ['source'],
+						translations: [],
+						resources: [],
+						videoStyle: {},
+						customClips: []
+					}
+				}
+			];
+			const preset = globalState.settings.savedVideoStylePresets[0];
+			globalState.settings.savedVideoStylePresets.push({
+				...preset,
+				id: 11,
+				name: 'Minbar only',
+				data: { ...preset.data, product: 'minbar-caption-v4' }
+			});
+			globalActionMocks.styleRun.mockResolvedValue({
+				active: 0,
+				completed: 2,
+				failed: 0,
+				remaining: 0,
+				total: 2
+			});
+			globalState.currentBatchId = 91;
 
+			const component = render(BatchWorkspace);
+			await vi.waitFor(() =>
+				expect(component.container.querySelectorAll('[data-row]')).toHaveLength(2)
+			);
+			await component.container
+				.querySelectorAll<HTMLInputElement>('[data-row] input[type="checkbox"]')[1]
+				.click();
+			await launch(component.container, 'appearance', 'presetAction');
+			await vi.waitFor(() =>
+				expect(component.container.querySelector('[role=dialog]')).toBeTruthy()
+			);
+			const dialog = component.container.querySelector('[role=dialog]')!;
+			expect(dialog.textContent).not.toContain('Minbar only');
+			if (source === 'community') {
+				library.listCommunityPresets
+					.mockResolvedValueOnce({ items: [], nextCursor: 'page2' })
+					.mockResolvedValueOnce({
+						items: [{ ...preset, name: 'Public preset', product: preset.data.product }],
+						nextCursor: null
+					});
+				library.download.mockResolvedValueOnce(preset.data);
+				const picker = dialog.querySelector('select')!;
+				picker.value = 'libraryPublic';
+				picker.dispatchEvent(new Event('change', { bubbles: true }));
+				await vi.waitFor(() => expect(dialog.textContent).toContain('Show more'));
+				[...dialog.querySelectorAll('button')]
+					.find((b) => b.textContent?.includes('Show more'))!
+					.click();
+				await vi.waitFor(() => expect(dialog.textContent).toContain('Public preset'));
+				expect(library.listCommunityPresets.mock.lastCall?.[0].cursor).toBe('page2');
+			}
+			const select = [...dialog.querySelectorAll('button')].find((b) =>
+				b.textContent?.includes(source === 'community' ? 'Public preset' : 'Local preset')
+			)!;
+			select.click();
+			await vi.waitFor(() => expect(dialog.textContent).toContain('Automatic matching'));
+			const confirm = dialog.querySelector<HTMLButtonElement>('.btn-accent')!;
+			expect(confirm.disabled).toBe(true);
+			dialog.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+			await tick();
+			confirm.click();
+			await vi.waitFor(() => expect(globalActionMocks.styleRun).toHaveBeenCalled());
+			expect(globalActionMocks.styleRun.mock.calls[0][1]).toEqual([projects[0]]);
+			expect(globalActionMocks.styleRun.mock.calls[0][2].name).toBe(
+				source === 'community' ? 'Public preset' : 'Local preset'
+			);
+		}
+	);
 	test('inspects only selected projects and keeps export confirmation disabled without a folder', async () => {
 		loadLocale('en');
 		setLocale('en');
@@ -369,7 +587,7 @@ describe('BatchWorkspace media import', () => {
 			{
 				item: ready,
 				project: {
-					content: { timeline: { getFirstTrack: () => ({ clips: [subtitleClip] }) } }
+					content: { timeline: { getSubtitleTrack: () => ({ clips: [subtitleClip] }) } }
 				} as never,
 				reason: null
 			}
@@ -378,14 +596,12 @@ describe('BatchWorkspace media import', () => {
 
 		const component = render(BatchWorkspace);
 		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(2)
+			expect(component.container.querySelectorAll('[data-row]')).toHaveLength(2)
 		);
 		await component.container
-			.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')[1]
+			.querySelectorAll<HTMLInputElement>('[data-row] input[type="checkbox"]')[1]
 			.click();
-		await component.container
-			.querySelector<HTMLButtonElement>('[aria-label="Export 1 project(s)"]')!
-			.click();
+		await launch(component.container, 'exportGroup', 'exportBatch');
 		await vi.waitFor(() => {
 			const modal = component.container.querySelector('[role="dialog"]')!;
 			expect(modal.textContent).toContain('Ready to export: 1');
@@ -405,58 +621,49 @@ describe('BatchWorkspace media import', () => {
 			'Generate a compact word-level JSON'
 		);
 		expect(globalActionMocks.inspectExports.mock.calls[0][0]).toEqual([ready]);
+		const buttons = [
+			...component.container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
+		];
+		buttons.find((b) => b.textContent?.trim() === 'Video')!.click();
+		await tick();
+		const { open } = await import('@tauri-apps/plugin-dialog');
+		vi.mocked(open).mockResolvedValueOnce('exports');
+		component.container
+			.querySelector<HTMLButtonElement>('[role="dialog"] .btn-icon:has(.material-icons-outlined)')!
+			.click();
+		await tick();
+		globalActionMocks.exportRun.mockResolvedValueOnce({ completed: 1, failed: 0 });
+		component.container
+			.querySelector<HTMLButtonElement>('[role="dialog"] .btn-accent:not(.export-tabs button)')!
+			.click();
+		await vi.waitFor(() => expect(globalActionMocks.exportRun).toHaveBeenCalled());
+		const operation = globalActionMocks.exportRun.mock.calls[0][0];
+		expect(operation.inspection[0].item).toBe(ready);
+		expect(operation.inspection[0].item.export).toBe(ready.export);
 	});
 
-	test('selects retryable rows and blocks video mode for local audio', async () => {
+	test('allows video mode in a mixed selection while keeping completed items out of import', async () => {
 		loadLocale('en');
 		setLocale('en');
-		const projects = [
-			createProject(1, 'pending', { kind: 'file', value: 'C:\\media\\recitation.mp3' }),
-			createProject(2, 'failed', { kind: 'url', value: 'https://example.com/video' }),
-			createProject(3, 'completed', { kind: 'url', value: 'https://example.com/done' }),
-			createProject(4, 'processing', { kind: 'url', value: 'https://example.com/active' })
-		];
-		serviceMocks.load.mockResolvedValue(new Batch('Batch', projects, 99));
-		globalState.currentBatchId = 99;
-
-		const component = render(BatchWorkspace);
-		await vi.waitFor(() => {
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(4);
-		});
-
-		const rowCheckboxes = component.container.querySelectorAll<HTMLInputElement>(
-			'tbody input[type="checkbox"]'
+		const rows = ['a.mp3', 'b.mp4', 'c.mp3'].map((value, i) =>
+			createProject(i + 1, i === 0 ? 'failed' : i === 1 ? 'pending' : 'completed', {
+				kind: 'file',
+				value
+			})
 		);
-		expect(rowCheckboxes[0].checked).toBe(true);
-		expect(rowCheckboxes[1].checked).toBe(true);
-		expect(rowCheckboxes[2].checked).toBe(true);
-		expect(rowCheckboxes[3].disabled).toBe(true);
-		expect(component.container.textContent).toContain('Import failed');
-		expect(component.container.textContent).toContain('64%');
-
-		const importButton = component.container.querySelector<HTMLButtonElement>(
-			'[data-batch-context-actions] .btn-accent'
-		)!;
-		expect(
-			component.container.querySelector('[data-batch-context-actions] .btn-primary')
-		).toBeNull();
-		await importButton.click();
-		let modal!: Element;
-		await vi.waitFor(() => {
-			modal = component.container.querySelector('[role="dialog"]')!;
-			expect(modal).not.toBeNull();
-		});
-		const radios = modal.querySelectorAll<HTMLInputElement>('input[type="radio"]');
-		expect(radios).toHaveLength(2);
-		await radios[1].click();
-		expect(modal.textContent).toContain('Project 1');
-		const modalButtons = modal.querySelectorAll<HTMLButtonElement>('button');
-		expect(modalButtons[modalButtons.length - 1].disabled).toBe(true);
-
-		const openButtons = component.container.querySelectorAll<HTMLButtonElement>('tbody button');
-		expect(openButtons[3].disabled).toBe(true);
+		serviceMocks.load.mockResolvedValue(new Batch('Batch', rows, 94));
+		globalState.currentBatchId = 94;
+		const { container } = render(BatchWorkspace);
+		await vi.waitFor(() => expect(container.querySelectorAll('[data-row]')).toHaveLength(3));
+		await launch(container, 'media', 'importMedia');
+		await vi.waitFor(() => expect(container.querySelector('[value=audio_video]')).toBeTruthy());
+		container.querySelector<HTMLInputElement>('input[value=audio_video]')!.click();
+		await tick();
+		expect(container.querySelector<HTMLButtonElement>('[role=dialog] .btn-accent')?.disabled).toBe(
+			false
+		);
+		expect(container.querySelectorAll('[role=dialog] details select')).toHaveLength(2);
 	});
-
 	test('starts review from the first flagged project or the clicked row', async () => {
 		loadLocale('en');
 		setLocale('en');
@@ -469,17 +676,20 @@ describe('BatchWorkspace media import', () => {
 
 		const component = render(BatchWorkspace);
 		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(2)
+			expect(component.container.querySelectorAll('[data-row]')).toHaveLength(2)
 		);
-		const reviewButtons = Array.from(
-			component.container.querySelectorAll<HTMLButtonElement>('button')
-		).filter((button) => button.textContent?.includes('Review'));
-		await reviewButtons[0].click();
-		expect(reviewNavigationMocks.open).toHaveBeenLastCalledWith(200, 1);
-		await reviewButtons[2].click();
-		expect(reviewNavigationMocks.open).toHaveBeenLastCalledWith(200, 4);
+		const root = component.container;
+		root.querySelector<HTMLButtonElement>('.bar button')!.click();
+		await tick();
+		root
+			.querySelector<HTMLButtonElement>('[aria-labelledby=batch-review-edition-title] button.btn')!
+			.click();
+		await vi.waitFor(() => expect(reviewNavigationMocks.open).toHaveBeenCalledWith(200, 1, [1, 4]));
+		root.querySelectorAll<HTMLButtonElement>('[data-row] .warn')[1].click();
+		await vi.waitFor(() =>
+			expect(reviewNavigationMocks.open).toHaveBeenLastCalledWith(200, 4, [1, 4])
+		);
 	});
-
 	test('starts full batch navigation when segmentation review is complete', async () => {
 		loadLocale('en');
 		setLocale('en');
@@ -488,14 +698,20 @@ describe('BatchWorkspace media import', () => {
 		first.segmentation.status = 'manually_verified';
 		second.segmentation.status = 'auto_verified';
 		serviceMocks.load.mockResolvedValue(new Batch('Batch', [first, second], 210));
-		projectServiceMocks.load.mockResolvedValue({ detail: { id: 1, batchId: 210 } });
+		projectServiceMocks.load.mockResolvedValue({
+			detail: { id: 1, batchId: 210 },
+			content: {
+				videoStyle: {},
+				projectTranslation: { addedTranslationEditions: [] }
+			}
+		});
 		globalState.currentBatchId = 210;
 
 		const component = render(BatchWorkspace);
 		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(2)
+			expect(component.container.querySelectorAll('[data-row]')).toHaveLength(2)
 		);
-		await component.container.querySelector<HTMLButtonElement>('tbody tr button')!.click();
+		await component.container.querySelector<HTMLButtonElement>('[data-row] button')!.click();
 
 		await vi.waitFor(() =>
 			expect(reviewNavigationMocks.start).toHaveBeenCalledWith(
@@ -508,83 +724,33 @@ describe('BatchWorkspace media import', () => {
 		);
 	});
 
-	test('switches from segmentation actions to the edition-scoped translation stage', async () => {
+	test('switches edition without changing selection or saving projects', async () => {
 		loadLocale('en');
 		setLocale('en');
-		const project = createProject(1, 'completed', {
-			kind: 'url',
-			value: 'https://example.com/1'
-		});
-		project.segmentation.status = 'auto_verified';
-		serviceMocks.load.mockResolvedValue(new Batch('Batch', [project], 400));
-		globalState.currentBatchId = 400;
-
-		let component = render(BatchWorkspace);
-		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(1)
-		);
-		expect(component.container.textContent).toContain('Add translations to projects');
-		expect(component.container.textContent).toContain('Fetch translations from other projects');
-		expect(
-			Array.from(component.container.querySelectorAll('header button')).some((button) =>
-				button.textContent?.includes('AI Segmentation')
-			)
-		).toBe(false);
-		expect(component.container.querySelector('thead')?.textContent).toContain('AI Segmentation');
-		expect(component.container.textContent).not.toContain('Ask AI');
-
-		cleanup();
-		project.translations.edition = {
-			...createDefaultBatchTranslationState({
-				editionName: 'edition',
-				editionAuthor: 'Author',
+		const p = createProject(1, 'completed', { kind: 'file', value: 'a.mp3' });
+		for (const name of ['en.a', 'en.b'])
+			p.translations[name] = createDefaultBatchTranslationState({
+				editionName: name,
+				editionAuthor: name,
 				editionLanguage: 'English'
-			}),
-			status: 'ready_to_fetch'
-		};
-		serviceMocks.load.mockResolvedValue(new Batch('Batch', [project], 400));
-		component = render(BatchWorkspace);
+			});
+		serviceMocks.load.mockResolvedValue(new Batch('Batch', [p], 96));
+		globalState.currentBatchId = 96;
+		const { container } = render(BatchWorkspace);
 		await vi.waitFor(() =>
-			expect(component.container.querySelector('thead')?.textContent).toContain('Translations')
+			expect(container.querySelector('[data-command=visibility]')).toBeTruthy()
 		);
-		expect(component.container.querySelector('thead')?.textContent).not.toContain(
-			'AI Segmentation'
-		);
+		container.querySelector<HTMLButtonElement>('[data-command=visibility]')!.click();
+		await tick();
+		const edition = container.querySelectorAll<HTMLSelectElement>('.settings select')[1];
+		edition.value = 'en.b';
+		edition.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(globalState.shared.batchTranslationEditionName).toBe('en.b');
+		expect(translationMocks.synchronizeVisibility).not.toHaveBeenCalled();
+		expect(serviceMocks.save).not.toHaveBeenCalled();
+		expect(container.querySelector<HTMLInputElement>('[data-row] input')!.checked).toBe(true);
 	});
-
-	test('selects every project when the active translation edition has no remaining action', async () => {
-		loadLocale('en');
-		setLocale('en');
-		const projects = [
-			createProject(1, 'completed', { kind: 'url', value: 'https://example.com/1' }),
-			createProject(2, 'completed', { kind: 'url', value: 'https://example.com/2' })
-		];
-		for (const project of projects) {
-			project.segmentation.status = 'auto_verified';
-			project.translations.edition = {
-				...createDefaultBatchTranslationState({
-					editionName: 'edition',
-					editionAuthor: 'Author',
-					editionLanguage: 'English'
-				}),
-				status: 'auto_verified'
-			};
-		}
-		serviceMocks.load.mockResolvedValue(new Batch('Batch', projects, 450));
-		globalState.currentBatchId = 450;
-
-		const component = render(BatchWorkspace);
-		await vi.waitFor(() =>
-			expect(component.container.querySelectorAll('tbody tr')).toHaveLength(2)
-		);
-
-		const rowCheckboxes = component.container.querySelectorAll<HTMLInputElement>(
-			'tbody input[type="checkbox"]'
-		);
-		expect(Array.from(rowCheckboxes).every((checkbox) => checkbox.checked)).toBe(true);
-		expect(component.container.textContent).toContain('2 selected');
-	});
-
 	test('reloads final translation states immediately after fetch completion', async () => {
 		loadLocale('en');
 		setLocale('en');
@@ -621,13 +787,8 @@ describe('BatchWorkspace media import', () => {
 		globalState.currentBatchId = 500;
 
 		const component = render(BatchWorkspace);
-		await vi.waitFor(() =>
-			expect(component.container.textContent).toContain('Translation operation interrupted')
-		);
-		const fetchButton = Array.from(
-			component.container.querySelectorAll<HTMLButtonElement>('header button')
-		).find((button) => button.textContent?.includes('Fetch translations'))!;
-		await fetchButton.click();
+		await vi.waitFor(() => expect(component.container.querySelector('[data-row]')).toBeTruthy());
+		await launch(component.container, 'translations', 'fetchTranslationsFromProjects');
 		let modal!: Element;
 		await vi.waitFor(() => {
 			modal = component.container.querySelector('[role="dialog"]')!;
@@ -637,8 +798,8 @@ describe('BatchWorkspace media import', () => {
 		await modalButtons[modalButtons.length - 1].click();
 
 		await vi.waitFor(() => {
-			expect(component.container.textContent).toContain('Translations need review');
-			expect(component.container.textContent).toContain('2 remaining');
+			expect(component.container.querySelector('[data-row] .warn')).toBeTruthy();
+			expect(persistedProject.translations.edition.review.pending).toBe(2);
 			expect(component.container.textContent).not.toContain('Translation operation interrupted');
 		});
 		expect(serviceMocks.load).toHaveBeenCalledTimes(2);

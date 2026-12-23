@@ -1,26 +1,29 @@
 <script lang="ts">
-	import type { BatchDetail } from '$lib/classes';
+	import ProjectThumbnail from '../home/ProjectThumbnail.svelte';
+	import type { BatchDetail } from '$lib/classes/project/Batch';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { BatchService } from '$lib/services/BatchService';
-	import Exporter from '$lib/classes/Exporter';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { BatchService } from '$lib/services/batch/BatchService';
+	import Exporter from '$lib/services/export/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { get } from 'svelte/store';
-	import { Status } from '$lib/classes/Status';
+	import { Status } from '$lib/classes/project/Status';
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
 
 	let { batchDetail }: { batchDetail: BatchDetail } = $props();
-	let contextMenu: ContextMenu | undefined = $state(undefined);
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let showStatusMenu = $state(false);
 	const statuses = Status.getAllStatuses();
 	let isListView = $derived(
 		(globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
 	);
-	const batchThumbnailCount = 11;
-	let thumbnailUrl = $derived(
-		`/thumbnails/${(Math.abs(batchDetail.id - 1) % batchThumbnailCount) + 1}.jpg`
+	const covers = $derived(
+		globalState.userProjectsDetails
+			.filter((p) => p.batchId === batchDetail.id)
+			.sort((a, b) => (a.batchOrder ?? 0) - (b.batchOrder ?? 0))
+			.slice(0, 4)
 	);
 
 	/**
@@ -78,7 +81,7 @@
 	 */
 	function openActionsMenu(event: MouseEvent): void {
 		event.stopPropagation();
-		contextMenu?.createHandler()(event);
+		contextMenu?.show(event);
 	}
 
 	/**
@@ -105,7 +108,6 @@
 			})
 		);
 		if (confirmed) await BatchService.dissolve(batchDetail.id);
-		else currentMenu.set(null);
 	}
 
 	/**
@@ -119,10 +121,11 @@
 			batchMessage('deleteBatchConfirm', {
 				name: batchDetail.name,
 				count: batchDetail.projectCount
-			})
+			}) +
+				'\n' +
+				(await BatchService.load(batchDetail.id)).projects.map((p) => p.projectName).join('\n')
 		);
 		if (confirmed) await BatchService.delete(batchDetail.id);
-		else currentMenu.set(null);
 	}
 </script>
 
@@ -142,30 +145,27 @@
 	<div>
 		{#if !isListView}
 			<div
-				class="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-t-lg bg-cover bg-center bg-white/80"
-				style={`background-image: url('${thumbnailUrl}')`}
+				class="grid aspect-video overflow-hidden rounded-t-lg bg-primary"
+				class:grid-cols-2={covers.length > 1}
 			>
-				<div
-					class="absolute inset-0 bg-black/25 transition-all duration-300 group-hover:backdrop-blur-[3px]"
-				></div>
-				<span class="material-icons relative text-6xl! text-white drop-shadow-lg">dynamic_feed</span
-				>
-				<span
-					class="absolute end-3 top-3 rounded-full border border-[var(--accent-primary)] bg-[var(--bg-secondary)]/90 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)]"
-				>
-					{$LL.batch.batch()}
-				</span>
+				{#each covers as detail (detail.id)}<div class="relative min-h-0">
+						<ProjectThumbnail {detail} />
+					</div>
+				{:else}<span class="material-icons place-self-center text-4xl!">layers</span>{/each}
 			</div>
 		{/if}
 
 		<div class="relative mt-4 px-4 pb-4">
-			<div class="flex items-start justify-between gap-3">
-				<h3 class="truncate text-lg font-semibold text-[var(--text-accent)]">
+			<div class="flex flex-wrap items-start justify-between gap-2">
+				<h3
+					class="max-w-full truncate text-lg font-semibold text-[var(--text-accent)]"
+					title={batchDetail.name}
+				>
 					{batchDetail.name}
 				</h3>
 				<div class="relative">
 					<button
-						class="flex items-center text-xs"
+						class="flex items-center min-h-7 text-xs"
 						type="button"
 						data-batch-status
 						onclick={toggleStatusMenu}
@@ -207,9 +207,14 @@
 				</span>
 			{/if}
 			<p class="mt-2 text-xs text-[var(--text-secondary)]">
-				{$LL.home.reciterLabel()}
+				{batchDetail.kind === 'speech' ? $LL.home.speakerLabel() : $LL.home.reciterLabel()}
 				<span class="font-semibold">
-					{batchDetail.reciter ?? $LL.batch.multipleReciters()}
+					{batchDetail.reciter ??
+						(batchDetail.projectCount === 0
+							? $LL.home.library.unassigned()
+							: batchDetail.kind === 'speech'
+								? $LL.home.library.speakers()
+								: $LL.batch.multipleReciters())}
 				</span>
 			</p>
 			<p class="mt-1 flex items-center gap-1 text-xs text-[var(--text-secondary)]">
@@ -220,13 +225,15 @@
 	</div>
 
 	<div class="mt-auto border-t border-[var(--border-color)] px-4 pb-4 pt-3">
-		<div class="mb-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+		<div
+			class="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-secondary)]"
+		>
 			<span>{$LL.home.createdLabel()} {batchDetail.createdAt.toLocaleDateString()}</span>
 			<span>{$LL.home.updatedLabel()} {batchDetail.updatedAt.toLocaleDateString()}</span>
 		</div>
 		<div class="flex items-center gap-2">
 			<button
-				class="btn-accent flex-grow py-2 text-center text-xs"
+				class="btn-accent min-h-10 flex-grow py-2 text-center text-xs"
 				type="button"
 				onclick={(event) => {
 					event.stopPropagation();
@@ -236,10 +243,11 @@
 				{$LL.home.openProject()}
 			</button>
 			<button
-				class="btn btn-secondary btn-sm flex items-center p-1.5"
+				class="btn btn-secondary btn-sm flex min-h-10 min-w-10 justify-center items-center p-1.5"
 				type="button"
 				data-batch-actions
 				aria-label={batchMessage('batchActions')}
+				aria-haspopup="menu"
 				onclick={openActionsMenu}
 			>
 				<span class="material-icons-outlined text-sm">more_horiz</span>
@@ -249,21 +257,21 @@
 </div>
 
 <ContextMenu bind:this={contextMenu}>
-	<Item on:click={exportBatch}
+	<Item onclick={exportBatch}
 		><div class="btn-icon">
 			<span class="material-icons-outlined me-1 text-sm">file_download</span>{batchMessage(
 				'exportBatch'
 			)}
 		</div></Item
 	>
-	<Item on:click={dissolveBatch}
+	<Item onclick={dissolveBatch}
 		><div class="btn-icon">
 			<span class="material-icons-outlined me-1 text-sm">call_split</span>{batchMessage(
 				'dissolveBatch'
 			)}
 		</div></Item
 	>
-	<Item on:click={deleteBatch}
+	<Item onclick={deleteBatch}
 		><div class="btn-icon danger-color">
 			<span class="material-icons-outlined me-1 text-sm">delete</span>{batchMessage('deleteBatch')}
 		</div></Item

@@ -1,8 +1,9 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import Dialog from '../shared/Dialog.svelte';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
 	import toast from 'svelte-5-french-toast';
-	import { slide } from 'svelte/transition';
 
 	let {
 		title,
@@ -17,24 +18,10 @@
 	} = $props();
 </script>
 
-<div
-	class="bg-secondary border border-color rounded-2xl w-[500px] max-w-[90vw] p-6 shadow-2xl shadow-black/50
-	       flex flex-col relative backdrop-blur-sm"
-	transition:slide
->
-	<!-- Header with error icon -->
-	<div class="flex items-center gap-3 mb-6">
-		<div class="flex items-center justify-center w-10 h-10 bg-red-500/20 rounded-full">
-			<span class="material-icons text-lg text-red-500">error_outline</span>
-		</div>
-		<h2 class="text-lg font-semibold text-primary">{title}</h2>
-	</div>
-
-	<!-- Divider -->
-	<div
-		class="w-full h-px bg-gradient-to-r from-transparent via-border-color to-transparent mb-6"
-	></div>
-
+<Dialog close={resolve}>
+	{#snippet header()}
+		<ModalHeader icon="error_outline" danger {title} titleId="dialog-heading" close={resolve} />
+	{/snippet}
 	<!-- Content -->
 	<div class="mb-8 space-y-4">
 		<p class="text-secondary leading-relaxed text-sm">{message}</p>
@@ -71,7 +58,7 @@
 	<!-- Action button -->
 	<div class="flex justify-end">
 		<button
-			class="btn-accent px-6 py-2.5 text-sm font-medium transition-all duration-200 hover:scale-105
+			class="btn-accent px-6 py-2.5 text-sm font-medium transition-all duration-200
 				   shadow-lg hover:shadow-xl"
 			onclick={() => {
 				resolve();
@@ -80,4 +67,4 @@
 			{$LL.common.ok()}
 		</button>
 	</div>
-</div>
+</Dialog>

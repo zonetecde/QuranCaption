@@ -1,6 +1,6 @@
 [package]
 name = "qurancaption"
-version = "3.8.82"
+version = "4.0.0"
 description = "Transform Quranic recitations into stunning captioned videos with professional quality subtitles and translations in 40+ languages."
 authors = ["Rayane STASZEWSKI"]
 license = "Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)"
@@ -18,22 +18,22 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.3.0", features = [] }
 
 [dependencies]
+unicode-bidi = "0.3.18"
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
-zip = { version = "2.2", default-features = false }
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+tempfile = "3"
+csv = "1"
 log = "0.4"
-tauri = { version = "2.6.0", features = ["protocol-asset", "devtools"] }
+tauri = { version = "2.6.0", features = ["protocol-asset", "devtools", "macos-private-api"] }
 tauri-plugin-log = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-fs = "2"
-tauri-plugin-store = "2"
 tauri-plugin-deep-link = "2.4.7"
 tauri-plugin-notification = "2"
-tauri-plugin-single-instance = { version = "2.4.0", features = ["deep-link"] }
 dirs = "6.0.0"
 tauri-plugin-dialog = "2"
-font-kit = "0.14.3"
-tokio = { version = "1.0", features = ["process", "io-util", "rt-multi-thread", "fs", "net", "time"] }
+tokio = { version = "1.0", features = ["macros", "process", "io-util", "rt-multi-thread", "fs", "net", "time"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart", "stream"] }
 base64 = "0.22"
 rand = "0.9"
@@ -43,16 +43,94 @@ lazy_static = "1.4"
 md5 = "0.7"
 image = "0.24"
 rayon = "1.10"
+futures-util = "0.3"
+sysinfo = "0.30"
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = { version = "2.4.0", features = ["deep-link"] }
+font-kit = "0.14.3"
 rodio = { version = "0.20.1", default-features = false, features = ["symphonia-all"] }
 pitch_shift = "2.1.0"
 discord-rich-presence = "0.2"
 fix-path-env = { git = "https://github.com/tauri-apps/fix-path-env-rs" }
-bytes = "1"
-futures-util = "0.3"
 tauri-plugin-process = "2"
 keyring = { version = "3.6.2", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 screenshots = "0.8"
-sysinfo = "0.30"
-
-[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-updater = "2"
+
+[target.'cfg(any(windows, target_os = "android"))'.dependencies]
+ttf-parser = "0.25.1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-android-media = { path = "plugins/android-media" }
+jni = "0.21"
+ndk-context = "0.1"
+ndk-sys = { version = "0.6", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+libc = { version = "0.2", optional = true }
+
+[features]
+default = ["native-preview"]
+macos-ci = ["native-preview", "dep:core-graphics", "objc2-app-kit/NSWindow"]
+native-preview = ["dep:flate2", "dep:rustybuzz", "dep:tiny-skia", "dep:resvg", "dep:woff2-patched", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:windows-sys", "dep:raw-window-handle", "dep:ndk-sys", "dep:libc"]
+
+[dependencies.wgpu]
+version = "26.0.1"
+optional = true
+default-features = false
+features = ["std", "wgsl", "vulkan", "dx12", "metal"]
+
+[dependencies.pollster]
+version = "0.4"
+optional = true
+
+[dependencies.flate2]
+version = "1"
+optional = true
+
+[dependencies.rustybuzz]
+version = "0.20"
+optional = true
+
+[dependencies.tiny-skia]
+version = "0.11"
+default-features = false
+features = ["std", "simd"]
+optional = true
+
+[dependencies.resvg]
+version = "0.45"
+default-features = false
+optional = true
+
+[dependencies.woff2-patched]
+# QPC V1 page 120 uses an unpadded overlap bitmap (18 bytes for 144 glyphs).
+git = "https://github.com/acoiro/woff2-rs"
+rev = "6af60a42c585c4795d123e7c81205a86106b761b"
+optional = true
+
+[dependencies.bytemuck]
+version = "1"
+optional = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-graphics = { version = "0.25", optional = true }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSGraphics", "NSResponder", "NSView"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+naga = { version = "26", features = ["wgsl-in", "msl-out"] }
+
+[target.'cfg(windows)'.dependencies]
+minisign-verify = "0.2.5"
+sevenz-rust2 = { version = "0.20.2", default-features = false }
+windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.rustybuzz]
+opt-level = 3
+
+[profile.dev.package.woff2-patched]
+opt-level = 3

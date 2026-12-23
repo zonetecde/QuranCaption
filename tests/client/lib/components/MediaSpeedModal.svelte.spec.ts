@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
 		endTime = 8000;
 		duration = 6000;
 		sourceStartTime = 3000;
+		retimeKeys = vi.fn();
 	}
 	class Asset {
 		id = 2;
@@ -62,31 +63,40 @@ const mocks = vi.hoisted(() => {
 		updateVideoPreviewUI: vi.fn(),
 		success: vi.fn(),
 		error: vi.fn(),
-		refreshSegmentationContext: vi.fn()
+		refreshSegmentationContext: vi.fn(),
+		revalidateTransitions: vi.fn()
 	};
 });
 
-vi.mock('$lib/classes', () => ({
-	Asset: mocks.Asset,
+vi.mock('$lib/classes/media/Asset.svelte', () => ({ Asset: mocks.Asset }));
+vi.mock('$lib/classes/timeline/clips/Clip.svelte', () => ({
 	AssetClip: mocks.AssetClip,
 	SubtitleClip: mocks.SubtitleClip,
-	PredefinedSubtitleClip: mocks.SubtitleClip,
+	PredefinedSubtitleClip: mocks.SubtitleClip
+}));
+vi.mock('$lib/classes/enums', () => ({
 	AssetType: { Audio: 'Audio', Video: 'Video' },
 	TrackType: { Audio: 'Audio', Video: 'Video', Subtitle: 'Subtitle' }
 }));
-vi.mock('$lib/runes/main.svelte', () => ({
+vi.mock('$lib/runes/globalState.svelte', () => ({
 	globalState: {
 		currentProject: mocks.project,
 		updateVideoPreviewUI: mocks.updateVideoPreviewUI
 	}
 }));
-vi.mock('$lib/services/undoRedo/ProjectHistoryManager', () => ({
-	ProjectHistoryManager: { track: mocks.track }
+vi.mock('$lib/editor/session/projectSession', () => ({
+	getProjectSession: () => ({ history: { track: mocks.track } })
 }));
-vi.mock('$lib/services/autoSegmentation/context', () => ({
+vi.mock('$lib/editor/timeline/timelineTransitions', () => ({
+	revalidateTrackTransitions: mocks.revalidateTransitions
+}));
+vi.mock('$lib/services/segmentation/context', () => ({
 	refreshSegmentationContextFromTrack: mocks.refreshSegmentationContext
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
+	invoke: mocks.invoke
+}));
 vi.mock('@tauri-apps/plugin-fs', () => ({ exists: mocks.exists }));
 vi.mock('svelte-5-french-toast', () => ({
 	default: { success: mocks.success, error: mocks.error }
@@ -94,6 +104,7 @@ vi.mock('svelte-5-french-toast', () => ({
 
 import MediaSpeedModal from '$lib/components/modals/tools/MediaSpeedModal.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
+import { locales } from '$lib/i18n/i18n-util';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 
 describe('media speed tool', () => {
@@ -216,28 +227,25 @@ describe('media speed tool', () => {
 		}
 	);
 
-	test.each(['en', 'fr', 'ar', 'de', 'es', 'id', 'zh'] as const)(
-		'provides localized speed controls in %s',
-		(locale) => {
-			loadLocale(locale);
-			setLocale(locale);
-			Object.assign(mocks.clip, { startTime: 0, endTime: 12000, duration: 12000 });
-			mocks.project.content.timeline.tracks[1].clips = [new mocks.SubtitleClip()];
-			const { container } = render(MediaSpeedModal, { initialClipId: 11, close: vi.fn() });
-			expect(container.querySelector('h2')?.textContent?.trim().length).toBeGreaterThan(0);
-			expect(container.querySelector('input')?.min).toBe('-3');
-			expect(container.querySelector('input')?.max).toBe('3');
-			expect(container.querySelector('input')?.value).toBe('0');
-			expect(container.querySelector('output')?.textContent).toBe('1.00×');
-			expect(
-				container.querySelector('input[type="checkbox"]')?.closest('label')?.textContent?.trim()
-					.length
-			).toBeGreaterThan(0);
-			expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(
-				true
-			);
-		}
-	);
+	test.each(locales)('provides localized speed controls in %s', (locale) => {
+		loadLocale(locale);
+		setLocale(locale);
+		Object.assign(mocks.clip, { startTime: 0, endTime: 12000, duration: 12000 });
+		mocks.project.content.timeline.tracks[1].clips = [new mocks.SubtitleClip()];
+		const { container } = render(MediaSpeedModal, { initialClipId: 11, close: vi.fn() });
+		expect(container.querySelector('h2')?.textContent?.trim().length).toBeGreaterThan(0);
+		expect(container.querySelector('input')?.min).toBe('-3');
+		expect(container.querySelector('input')?.max).toBe('3');
+		expect(container.querySelector('input')?.value).toBe('0');
+		expect(container.querySelector('output')?.textContent).toBe('1.00×');
+		expect(
+			container.querySelector('input[type="checkbox"]')?.closest('label')?.textContent?.trim()
+				.length
+		).toBeGreaterThan(0);
+		expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(
+			true
+		);
+	});
 
 	test('adds a speed-adjusted audio asset without changing timeline clips', async () => {
 		Object.assign(mocks.source, {

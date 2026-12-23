@@ -1,0 +1,83 @@
+export default {
+	aiTranslationAssistant: 'Assistant de traduction IA',
+	batchPreview: 'Aperçu par lot',
+	currentRun: 'Exécution actuelle',
+	recentActivity: 'Activité récente',
+	targetEdition: 'Édition cible',
+	aiBoldRange: 'Plage de mise en gras par IA',
+	aiWbwTranslationRange: 'Plage d’alignement mot à mot',
+	customNote: 'Note personnalisée',
+	customNotePlaceholder: 'Exemple : mettre en gras les invocations et les attributs divins…',
+	aiBoldAssistant: 'Assistant de mise en gras par IA',
+	aiWbwTranslationAssistant: 'Assistant d’alignement mot à mot par IA',
+	aiWbwTranslationSubtitle:
+		'Choisissez une traduction et une plage temporelle. L’IA associera chaque mot arabe au passage correspondant de la traduction.',
+	aiWbwTranslationConfigDescription:
+		'Seuls les alignements mot à mot des segments traités seront remplacés.',
+	aiWbwTranslationCustomNotePlaceholder:
+		'Exemple : privilégier les correspondances littérales si l’ordre des mots diffère de l’arabe…',
+	aiWbwTranslationCustomNoteHint:
+		'Cette note est enregistrée dans les paramètres et ajoutée aux instructions de l’IA pour tous les projets. L’IA ne renvoie que les indices.',
+	aiWbwTranslationRunDescription:
+		'L’IA reçoit le texte arabe, les indications mot à mot et les unités numérotées de la traduction. Elle renvoie les plages correspondantes au format JSON.',
+	aiWbwTranslationCompletedWithIssues:
+		'L’alignement mot à mot s’est terminé avec des erreurs. Consultez le journal d’activité.',
+	aiWbwTranslationApplied: 'Alignement mot à mot appliqué.',
+	noVisibleTranslation: 'Aucune édition de traduction visible n’est disponible.',
+	noEligibleTranslatedSegments: 'Aucun segment traduit éligible trouvé pour la plage sélectionnée.',
+	aiBoldCompletedWithIssues:
+		'La mise en gras s’est terminée avec des erreurs. Consultez le journal d’activité.',
+	aiBoldApplied: 'Mise en gras appliquée.',
+	aiTrimmingFinished: 'Découpage par IA terminé',
+	aiTrimmingFinishedWithErrors: 'Découpage par IA terminé avec des erreurs',
+	checkActivityLog: 'Consultez le journal d’activité pour plus de détails.',
+	aiAssistedWordEmphasis: 'Mise en valeur des mots par IA',
+	openAiBoldAssistant: 'Ouvrir l’assistant de mise en gras',
+	openAiWbwTranslationAssistant: 'Ouvrir l’assistant d’alignement mot à mot',
+	noActivityYet: 'Aucune activité pour le moment.',
+	estimatedCost: 'Coût estimé :',
+	estimatedCostShort: 'Coût estimé',
+	progress: 'Progression',
+	eligibleVerses: 'Versets éligibles',
+	eligibleSegments: 'Segments éligibles',
+	selectedItems: '{count} {{count:élément sélectionné|éléments sélectionnés}}',
+	wordStyles: 'Styles de mot',
+	configuration: 'Configuration',
+	segments: 'Segments',
+	words: 'Mots',
+	batches: 'Lots',
+	estimatedTokenSummary: '{input} tokens d’entrée estimés, {output} tokens de sortie estimés.',
+	targetingEdition: 'Cible : {author} ({language}).',
+	aiProvider: 'Fournisseur IA',
+	aiProviderConfigHint:
+		'Configurez la clé API, l’endpoint texte, le modèle et l’effort de raisonnement dans Réglages > Clé IA avant de lancer cet assistant.',
+	currentModel: 'Modèle actuel',
+	endpoint: 'Endpoint',
+	notSet: 'Non défini',
+	run: 'Lancer',
+	runningAiWbwTranslation: 'Alignement mot à mot en cours…',
+	loadingSegments: 'Chargement des segments...',
+	runAiWbwTranslation: 'Lancer l’alignement mot à mot',
+	aiWbwTranslationInProgress: 'Alignement mot à mot en cours',
+	latestAiWbwTranslationRun: 'Dernier alignement mot à mot',
+	preparingBatches: 'Préparation des lots...',
+	noSummaryYet: 'Aucun résumé pour le moment.',
+	successfulSegments: 'Segments réussis',
+	failedSegments: 'Segments échoués',
+	successfulBatches: 'Lots réussis',
+	usage: 'Utilisation',
+	usageUnavailable: 'Utilisation indisponible',
+	tokenUsageSummary: '{input} entrée / {output} sortie / {total} tokens au total',
+	latestStreamedJson: 'Dernier JSON streamé',
+	aiWbwTranslationStarting:
+		'Alignement mot à mot par IA de {segments} {{segments:segment|segments}} en {batches} {{batches:lot|lots}}.',
+	batchProgress: 'Lot {current} / {total}',
+	aiWbwTranslationBatchQueued:
+		'{label} : {segments} {{segments:segment|segments}}, {words} {{words:mot|mots}}.',
+	validatingBatch: 'Validation de {label}...',
+	aiWbwTranslationAppliedSegments:
+		'Alignement mot à mot appliqué à {applied}/{total} {{total:segment|segments}}.',
+	aiWbwTranslationRunSummary:
+		'{successful}/{total} {{total:segment|segments}} mis à jour. {failed} {{failed:segment|segments}} avec problème.',
+	streamedBatchLabel: 'Lot {current} sur {total}'
+} as const;

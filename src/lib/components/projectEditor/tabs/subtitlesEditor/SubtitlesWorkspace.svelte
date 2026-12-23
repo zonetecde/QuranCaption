@@ -1,989 +1,862 @@
 <script lang="ts">
-	import { SubtitleClip } from '$lib/classes';
-	import Settings from '$lib/classes/Settings.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { tick } from 'svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getVerseWordCount } from '$lib/core/quran';
+	import { SubtitleClip, isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import {
-		moveManualWordByWordSelectedWordEndToCursor,
-		moveManualWordByWordSelectedWordStartToCursor
-	} from '$lib/services/WbwHelper';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { get } from 'svelte/store';
-	import { fade } from 'svelte/transition';
-	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
-	import SubtitlePresetPicker from './SubtitlePresetPicker.svelte';
-	import VersePicker from './VersePicker.svelte';
-	import WordsSelector from './WordsSelector.svelte';
+		markSubtitleStart,
+		subtitleOverwriteCount,
+		setSubtitleBoundary,
+		splitSubtitle
+	} from '$lib/services/subtitles/SubtitleActions';
+	import StyleInfo from '../styleEditor/StyleInfo.svelte';
+	import { actionDescription, shortcutTitle, shortcutLabel } from '$lib/i18n/shortcutKey';
+	import LL from '$lib/i18n/i18n-svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { desk, clock, newSubtitle, hasNativeTiming } from './desk';
+	import { insertNativeTimings } from '$lib/editor/subtitles/nativeSegmentation';
+	import WordsSelector from '../../selection/WordsSelector.svelte';
+	import VersePicker from '../../selection/VersePicker.svelte';
+	import SubtitlePresetPicker from '../../selection/SubtitlePresetPicker.svelte';
+	import GuidedReview from './GuidedReview.svelte';
+	import Transport from './SubtitleTransport.svelte';
+	import { startReview } from './guidedReview';
 
-	let { showPlaybackControls = false }: { showPlaybackControls?: boolean } = $props();
-	let wordsSelector: {
-		goNextVerse: () => void;
-		goPreviousVerse: () => Promise<void>;
-		selectNextWord: () => Promise<void>;
-		selectPreviousWord: () => Promise<void>;
-		addSubtitle: () => Promise<void>;
-		removeLastSubtitle: () => void;
-		editCurrentOrLastSubtitle: () => void;
-	} | null = $state(null);
-	let presetPickerOpen = $state(false);
-	let autoSegmentationModalOpen = $state(false);
-	let controlHelpOpen = $state(false);
-	let hoveredControlHelp = $state<string | null>(null);
-	let controlsCollapsed = $derived(
-		globalState.settings?.persistentUiState.subtitlesPlaybackControlsCollapsed ?? false
-	);
-	let controlsVisible = $derived(!controlsCollapsed || controlHelpOpen);
-	let isWbwEditActive = $derived(globalState.shared.wbwEdit.active);
-
-	/**
-	 * Valide la sélection de mots courante depuis les contrôles du player.
-	 *
-	 * @returns {Promise<void>} Promesse résolue après l'ajout du sous-titre.
-	 */
-	export async function addSubtitle(): Promise<void> {
-		await wordsSelector?.addSubtitle();
-		presetPickerOpen = false;
-	}
-
-	/**
-	 * Déplace le curseur de lecture de quelques secondes et synchronise l'aperçu.
-	 *
-	 * @param {number} offsetMs Décalage en millisecondes.
-	 * @returns {void}
-	 */
-	function movePlaybackCursor(offsetMs: number): void {
-		const currentPosition = globalState.getTimelineState.cursorPosition;
-		const newPosition = Math.max(1, currentPosition + offsetMs);
-		globalState.getTimelineState.cursorPosition = newPosition;
-		globalState.getTimelineState.movePreviewTo = newPosition;
-		globalState.getVideoPreviewState.scrollTimelineToCursor();
-	}
-
-	/**
-	 * Définit la fin du sous-titre sous le curseur, ou celle du dernier sous-titre.
-	 *
-	 * @returns {void}
-	 */
-	function setSubtitleEndTime(): void {
-		if (isWbwEditActive) {
-			moveManualWordByWordSelectedWordEndToCursor();
-			return;
-		}
-
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const currentClip = subtitleTrack.getCurrentClip(cursorPosition);
-
-		ProjectHistoryManager.track('set subtitle end', () => {
-			if (currentClip) {
-				if (cursorPosition <= currentClip.startTime + 50) return;
-				currentClip.setEndTime(cursorPosition);
-				subtitleTrack.getClipAfter(currentClip.id)?.setStartTime(cursorPosition + 1);
-			} else {
-				subtitleTrack.getLastClip()?.setEndTime(cursorPosition);
-			}
-		});
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Définit le début du sous-titre sous le curseur et recale le sous-titre précédent.
-	 *
-	 * @returns {void}
-	 */
-	function setSubtitleStartTime(): void {
-		if (isWbwEditActive) {
-			moveManualWordByWordSelectedWordStartToCursor();
-			return;
-		}
-
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const currentClip = subtitleTrack.getCurrentClip(cursorPosition);
-		if (!currentClip || cursorPosition >= currentClip.endTime - 50) return;
-
-		ProjectHistoryManager.track('set subtitle start', () => {
-			currentClip.setStartTime(cursorPosition);
-			subtitleTrack.getClipBefore(currentClip.id)?.setEndTime(cursorPosition - 1);
-		});
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Divise le sous-titre sous le curseur et prépare l'édition séquentielle des deux parties.
-	 *
-	 * @returns {Promise<void>}
-	 */
-	async function splitSubtitleAtCursor(): Promise<void> {
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const currentClip = subtitleTrack.getCurrentClip(globalState.getTimelineState.cursorPosition);
-		if (!currentClip) return;
-
-		const leftClipIndex = subtitleTrack.clips.findIndex((clip) => clip.id === currentClip.id);
-		const didSplit = await subtitleTrack.splitSubtitle(currentClip.id, { forceExactCursor: true });
-		if (!didSplit) return;
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
-		if (!(currentClip instanceof SubtitleClip)) return;
-
-		const rightClip = subtitleTrack.clips[leftClipIndex + 1];
-		if (!(rightClip instanceof SubtitleClip)) return;
-		globalState.getSubtitlesEditorState.editSubtitle = currentClip;
-		globalState.getSubtitlesEditorState.pendingSplitEditNextId = rightClip.id;
-	}
-
-	/**
-	 * Ajoute rapidement un silence à la position courante.
-	 *
-	 * @returns {void}
-	 */
-	function addQuickSilence(): void {
-		const success = globalState.getSubtitleTrack.addSilence();
-		if (success) globalState.currentProject!.detail.updateVideoDetailAttributes();
-	}
-
-	/**
-	 * Replie ou déplie les contrôles et sauvegarde ce choix dans les réglages globaux.
-	 *
-	 * @returns {void}
-	 */
-	function togglePlaybackControls(): void {
-		const settings = globalState.settings;
-		if (!settings) return;
-
-		settings.persistentUiState.subtitlesPlaybackControlsCollapsed = !controlsCollapsed;
-		presetPickerOpen = false;
+	let {
+		compact = false,
+		onPanel,
+		onGuide,
+		segment,
+		preview = $bindable(false),
+		welcome = false,
+		showPlaybackControls = true
+	}: {
+		compact?: boolean;
+		onPanel?: (tools: boolean) => void;
+		onGuide?: () => void;
+		segment?: () => void;
+		preview?: boolean;
+		welcome?: boolean;
+		showPlaybackControls?: boolean;
+	} = $props();
+	let review: ReturnType<typeof GuidedReview>;
+	let words = $state<ReturnType<typeof WordsSelector>>();
+	let menu = $state<'words' | 'display' | 'presets'>();
+	const project = $derived(globalState.currentProject!);
+	const editor = $derived(globalState.getSubtitlesEditorState);
+	const track = $derived(globalState.getRecitationTrack);
+	const edit = $derived(editor.editSubtitle);
+	const cursor = $derived(globalState.getTimelineState.cursorPosition);
+	const guided = $derived(globalState.shared.guidedReviewId !== null);
+	const amount = $derived(getVerseWordCount(editor.selectedSurah, editor.selectedVerse));
+	const labels = $derived($LL.settings.shortcutAction);
+	const keys = $derived(globalState.settings!.shortcuts.SUBTITLES_EDITOR);
+	const ui = $derived(globalState.settings!.persistentUiState);
+	const wordScale = $derived(ui.subtitleWordScale ?? 100);
+	/** @param {number} delta Variation en points de pourcentage. @returns {void} Enregistre la taille du sélecteur. */
+	function scaleWords(delta: number): void {
+		ui.subtitleWordScale = Math.max(70, Math.min(160, wordScale + delta));
 		void Settings.save();
 	}
-
-	/**
-	 * Construit l'aide d'un contrôle avec son raccourci configuré et sa description.
-	 *
-	 * @param {string} label Nom traduit de l'action.
-	 * @param {string} description Description traduite de l'action.
-	 * @param {string[]} keys Touches associées à l'action.
-	 * @returns {string} Texte affiché dans l'infobulle.
-	 */
-	function getControlHelp(label: string, description: string, keys: string[] = []): string {
-		const specialKeys: Record<string, string> = {
-			' ': get(LL).settings.space(),
-			arrowleft: '←',
-			arrowright: '→',
-			arrowup: '↑',
-			arrowdown: '↓',
-			enter: get(LL).settings.enter(),
-			backspace: get(LL).settings.backspace()
-		};
-		const shortcut = keys
-			.map((key) => specialKeys[key.toLowerCase()] ?? key.toUpperCase())
-			.join(' / ');
-		const title = shortcut ? `${label} · ${shortcut}` : label;
-		return description ? `${title}\n${description}` : title;
+	const changed = $derived(
+		!(edit instanceof SubtitleClip) ||
+			edit.surah !== editor.selectedSurah ||
+			edit.verse !== editor.selectedVerse ||
+			edit.startWordIndex !== editor.startWordIndex ||
+			edit.endWordIndex !== editor.endWordIndex
+	);
+	const flagged = $derived(isClipPendingVerification(edit));
+	const overwritten = $derived(edit ? 0 : subtitleOverwriteCount());
+	const start = $derived(editor.markedSubtitleStart ?? track.getDefaultSubtitleStart(cursor));
+	const addKey = $derived(shortcutLabel(keys.ADD_SUBTITLE.keys));
+	const canAdd = $derived(
+		!track.isLocked() &&
+			(edit
+				? changed || flagged || editor.pendingSplitEditNextId != null
+				: track.getSubtitleInsertionStart(cursor, start) !== null)
+	);
+	/** Valide la sélection ou le point de vérification actif. @returns {Promise<void>} Fin de l'édition. */
+	export async function addSubtitle(): Promise<void> {
+		if (welcome) editor.workflowChosen = true;
+		if (track.isLocked()) return;
+		if (flagged && !guided && !changed && edit) {
+			startReview(edit.startTime - 1);
+			await tick();
+			if (editor.editSubtitle !== edit) return;
+		}
+		await review.confirm();
+		menu = undefined;
 	}
-
-	/**
-	 * Met à jour le texte d’aide à partir du contrôle actuellement survolé.
-	 *
-	 * @param {EventTarget | null} target Élément situé sous le pointeur.
-	 * @returns {void}
-	 */
-	function updateHoveredControlHelp(target: EventTarget | null): void {
-		const button =
-			target instanceof Element ? target.closest<HTMLButtonElement>('[data-help]') : null;
-		hoveredControlHelp = button?.dataset.help ?? null;
+	/** @returns {void} Restaure les mots du passage sans toucher au document. */
+	function reset(): void {
+		if (!(edit instanceof SubtitleClip)) return;
+		editor.selectedSurah = edit.surah;
+		editor.selectedVerse = edit.verse;
+		editor.startWordIndex = edit.startWordIndex;
+		editor.endWordIndex = edit.endWordIndex;
+	}
+	/** @returns {void} Ferme le menu actif. */
+	function close(): void {
+		menu = undefined;
 	}
 </script>
 
-<section
-	data-tour-id="verse-picker-area"
-	class="subtitles-workspace overflow-hidden min-h-0 bg-primary border border-color rounded-lg shadow-lg"
-	class:control-help-active={controlHelpOpen && showPlaybackControls}
-	style="height: {globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
->
-	<div class="w-full h-full flex flex-col p-4">
-		<div class="flex-shrink-0 mb-4">
-			<VersePicker
-				{controlHelpOpen}
-				onHelpChange={(isOpen) => {
-					controlHelpOpen = showPlaybackControls && isOpen;
-				}}
-			/>
-		</div>
-
-		<div dir="ltr" class="words-selector-container flex-1 min-h-0">
-			<WordsSelector
-				bind:this={wordsSelector}
-				playbackControlsExpanded={showPlaybackControls && controlsVisible}
-			/>
-
-			{#if showPlaybackControls}
-				<div class="controls-notch" class:collapsed={!controlsVisible}>
-					<button
-						class="controls-notch-handle"
-						type="button"
-						aria-label={controlsCollapsed ? $LL.home.expand() : $LL.home.collapse()}
-						aria-expanded={controlsVisible}
-						title={controlsCollapsed ? $LL.home.expand() : $LL.home.collapse()}
-						onclick={togglePlaybackControls}
-					>
-						<span class="material-icons -mt-1">
-							{controlsCollapsed ? 'expand_less' : 'expand_more'}
-						</span>
-					</button>
-
-					{#if controlsVisible}
-						<div
-							class="playback-controls"
-							onpointerover={(event) => updateHoveredControlHelp(event.target)}
-							onpointerout={(event) => updateHoveredControlHelp(event.relatedTarget)}
-							onfocusin={(event) => updateHoveredControlHelp(event.target)}
-							onfocusout={(event) => updateHoveredControlHelp(event.relatedTarget)}
-							onpointerleave={() => (hoveredControlHelp = null)}
-						>
-							<div
-								class="playback-control-side playback-control-side-left"
-								class:controls-disabled={isWbwEditActive}
-							>
-								<button
-									class="playback-control-button playback-control-button-accent playback-control-button-predefined"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.editor.predefinedLabel()}
-									data-help={getControlHelp(
-										$LL.editor.predefinedLabel(),
-										$LL.settings.shortcutCatDesc.PREDEFINED_SUBTITLES()
-									)}
-									onclick={() => (presetPickerOpen = !presetPickerOpen)}
-								>
-									<span class="material-icons">dashboard_customize</span>
-								</button>
-								<button
-									class="playback-control-button playback-control-button-accent playback-control-button-ai"
-									type="button"
-									disabled={isWbwEditActive}
-									data-tour-id="auto-segment-button"
-									aria-label={$LL.editor.aiAssistedSegmentation()}
-									data-help={getControlHelp(
-										$LL.editor.aiAssistedSegmentation(),
-										$LL.editor.autoSegmentButton()
-									)}
-									onclick={() => (autoSegmentationModalOpen = true)}
-								>
-									<span class="material-icons">auto_awesome</span>
-								</button>
-								<button
-									class="playback-control-button playback-control-button-delete"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.REMOVE_LAST_SUBTITLE()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.REMOVE_LAST_SUBTITLE(),
-										$LL.settings.shortcutActionDesc.REMOVE_LAST_SUBTITLE(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.REMOVE_LAST_SUBTITLE.keys
-									)}
-									onclick={() => wordsSelector?.removeLastSubtitle()}
-								>
-									<span class="material-icons text-[20px]!">backspace</span>
-								</button>
-								<button
-									class="playback-control-button playback-control-button-edit"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.EDIT_LAST_SUBTITLE()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.EDIT_LAST_SUBTITLE(),
-										$LL.settings.shortcutActionDesc.EDIT_LAST_SUBTITLE(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys
-									)}
-									onclick={() => wordsSelector?.editCurrentOrLastSubtitle()}
-								>
-									<span class="material-icons">edit</span>
-								</button>
-							</div>
-
-							<div class="playback-control-center">
-								<button
-									class="playback-control-button playback-control-button-verse-previous"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.common.back()}
-									data-help={getControlHelp($LL.common.back(), $LL.editor.verseLabel())}
-									onclick={() => void wordsSelector?.goPreviousVerse()}
-								>
-									−
-								</button>
-								<button
-									class="playback-control-button playback-control-button-up"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.SELECT_NEXT_WORD()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.SELECT_NEXT_WORD(),
-										$LL.settings.shortcutActionDesc.SELECT_NEXT_WORD(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.SELECT_NEXT_WORD.keys
-									)}
-									onclick={() => void wordsSelector?.selectNextWord()}
-								>
-									<span class="material-icons">keyboard_arrow_up</span>
-								</button>
-								<button
-									class="playback-control-button playback-control-button-verse-next"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.common.next()}
-									data-help={getControlHelp($LL.common.next(), $LL.editor.verseLabel())}
-									onclick={() => wordsSelector?.goNextVerse()}
-								>
-									+
-								</button>
-
-								<div class="playback-control-horizontal">
-									<button
-										class="playback-control-button playback-control-button-backward"
-										type="button"
-										disabled={isWbwEditActive}
-										aria-label={$LL.settings.shortcutAction.MOVE_BACKWARD()}
-										data-help={getControlHelp(
-											$LL.settings.shortcutAction.MOVE_BACKWARD(),
-											$LL.settings.shortcutActionDesc.MOVE_BACKWARD(),
-											globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_BACKWARD.keys
-										)}
-										onclick={() => movePlaybackCursor(-2000)}
-									>
-										<span class="material-icons">chevron_left</span>
-									</button>
-									<button
-										class="playback-control-button playback-control-button-primary"
-										type="button"
-										aria-label={$LL.settings.shortcutAction.PLAY_PAUSE()}
-										data-help={getControlHelp(
-											$LL.settings.shortcutAction.PLAY_PAUSE(),
-											$LL.settings.shortcutActionDesc.PLAY_PAUSE(),
-											globalState.settings!.shortcuts.VIDEO_PREVIEW.PLAY_PAUSE.keys
-										)}
-										onclick={() => globalState.getVideoPreviewState.togglePlayPause()}
-									>
-										<span class="material-icons">
-											{globalState.getVideoPreviewState.isPlaying ? 'pause' : 'play_arrow'}
-										</span>
-									</button>
-									<button
-										class="playback-control-button playback-control-button-forward"
-										type="button"
-										disabled={isWbwEditActive}
-										aria-label={$LL.settings.shortcutAction.MOVE_FORWARD()}
-										data-help={getControlHelp(
-											$LL.settings.shortcutAction.MOVE_FORWARD(),
-											$LL.settings.shortcutActionDesc.MOVE_FORWARD(),
-											globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_FORWARD.keys
-										)}
-										onclick={() => movePlaybackCursor(2000)}
-									>
-										<span class="material-icons">chevron_right</span>
-									</button>
-								</div>
-
-								<button
-									class="playback-control-button playback-control-button-down"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.SELECT_PREVIOUS_WORD()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.SELECT_PREVIOUS_WORD(),
-										$LL.settings.shortcutActionDesc.SELECT_PREVIOUS_WORD(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.SELECT_PREVIOUS_WORD.keys
-									)}
-									onclick={() => void wordsSelector?.selectPreviousWord()}
-								>
-									<span class="material-icons">keyboard_arrow_down</span>
-								</button>
-								<button
-									class="playback-control-button playback-control-button-quick-split"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.SPLIT_SUBTITLE()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.SPLIT_SUBTITLE(),
-										$LL.settings.shortcutActionDesc.SPLIT_SUBTITLE(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE.keys
-									)}
-									onclick={() => void splitSubtitleAtCursor()}
-								>
-									<span class="material-icons text-[14px]!">call_split</span>
-								</button>
-								<button
-									class="playback-control-button playback-control-button-quick-silence"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.ADD_SILENCE()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.ADD_SILENCE(),
-										$LL.settings.shortcutActionDesc.ADD_SILENCE(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_SILENCE.keys
-									)}
-									onclick={addQuickSilence}
-								>
-									<span class="material-icons text-[14px]!">space_bar</span>
-								</button>
-							</div>
-
-							<div class="playback-control-side playback-control-side-right">
-								<button
-									class="playback-control-button playback-control-button-set-end"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.SET_LAST_SUBTITLE_END()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.SET_LAST_SUBTITLE_END(),
-										$LL.settings.shortcutActionDesc.SET_LAST_SUBTITLE_END(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END.keys
-									)}
-									onclick={setSubtitleEndTime}
-								>
-									<span class="material-icons">vertical_align_bottom</span>
-								</button>
-								<button
-									class="playback-control-button playback-control-button-set-start"
-									type="button"
-									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.SET_LAST_SUBTITLE_START()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.SET_LAST_SUBTITLE_START(),
-										$LL.settings.shortcutActionDesc.SET_LAST_SUBTITLE_START(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys
-									)}
-									onclick={setSubtitleStartTime}
-								>
-									<span class="material-icons">vertical_align_top</span>
-								</button>
-								<button
-									class="playback-control-button playback-control-button-accent playback-control-button-confirm"
-									type="button"
-									aria-label={$LL.settings.shortcutAction.ADD_SUBTITLE()}
-									data-help={getControlHelp(
-										$LL.settings.shortcutAction.ADD_SUBTITLE(),
-										$LL.settings.shortcutActionDesc.ADD_SUBTITLE(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_SUBTITLE.keys
-									)}
-									onclick={() => void addSubtitle()}
-								>
-									<span class="material-icons">check</span>
-								</button>
-							</div>
-						</div>
-						<div
-							class="playback-control-description"
-							class:active={hoveredControlHelp}
-							data-tour-id="subtitles-control-description"
-						>
-							{hoveredControlHelp?.replaceAll('\n', ' -- ') ?? ''}
-						</div>
-
-						{#if presetPickerOpen}
-							<div class="preset-picker-overlay">
-								<SubtitlePresetPicker
-									onClose={() => (presetPickerOpen = false)}
-									onAddQuranSubtitle={() => addSubtitle()}
-								/>
-							</div>
-						{/if}
-					{/if}
-				</div>
+{#snippet actionRow(
+	label: string,
+	help: string,
+	run: () => void,
+	shortcut?: string[],
+	className = '',
+	disabled = false
+)}
+	<div class="action-row">
+		<button class={className} {disabled} onclick={run}>
+			{label}
+			{#if className === 'phrases'}
+				<Icon name={compact ? 'ChevronDown' : 'ChevronRight'} />
+			{:else if shortcut}
+				<small aria-hidden="true">{shortcutLabel(shortcut)}</small>
 			{/if}
+		</button>
+		{#if !compact}<StyleInfo description={help} />{/if}
+	</div>
+{/snippet}
+
+<section class="subtitles-workspace" class:compact>
+	{#if welcome}
+		<div class="welcome">
+			<h2>{$desk.choose()}</h2>
+			<button class="tint" onclick={segment}
+				><Icon name="WandSparkles" size={22} /><span
+					>{$LL.editor.aiAssistedSegmentation()}<small>{$desk.aiHint()}</small></span
+				></button
+			>
+			<button onclick={() => (editor.workflowChosen = true)}
+				><Icon name="BookOpen" size={22} /><span
+					>{$desk.manual()}<small>{$desk.manualHint()}</small></span
+				></button
+			>
+			{#if hasNativeTiming()}<button onclick={() => insertNativeTimings(project)}
+					><Icon name="AudioLines" />{$LL.editor.loadSubtitlesNativeTiming()}</button
+				>{/if}
+		</div>
+	{:else if preview && compact}
+		<header>
+			<button onclick={() => (preview = false)}
+				><span class="material-icons rtl-mirror">chevron_left</span
+				>{$LL.editor.videoPreview()}</button
+			><button class="ms-auto" onclick={() => (preview = false)}
+				><Icon name="BookOpen" />{$LL.editor.words()}</button
+			>
+		</header>
+		<div class="grow"></div>
+	{:else}
+		<header>
+			<div class="picker">
+				<VersePicker
+					compact
+					previous={() => void words?.goPreviousVerse()}
+					next={() => words?.goNextVerse()}
+				/>
+			</div>
+			<button
+				class="ms-auto"
+				aria-label={$LL.editor.displayOptions()}
+				onclick={() => (menu = 'display')}
+				><Icon name="Eye" />{#if !compact}{$desk.display()}{/if}</button
+			>
+			<button class="tint" onclick={segment}
+				><Icon name="WandSparkles" />{compact ? $desk.auto() : $LL.editor.autoSegment()}</button
+			>
+		</header>
+	{/if}
+	<div class="selection" class:invisible-area={welcome || (preview && compact)}>
+		<div class="caption-label">
+			{guided ? $desk.guided() : edit ? $desk.edit() : $desk.newSubtitle()}
+			<b dir="ltr">{editor.selectedSurah}:{editor.selectedVerse}</b>
+		</div>
+		<div
+			dir="ltr"
+			class="words-selector-container flex-1 min-h-0"
+			style:--word-scale={wordScale / 100}
+		>
+			<WordsSelector bind:this={words} onConfirm={addSubtitle} {compact} />
+		</div>
+		{#if track.isLocked()}<div class="hint warning">{translationLock(project)}</div>
+		{:else if flagged}<div class="hint">
+				<span class="material-icons-outlined">error_outline</span>{edit?.needsCoverageReview
+					? $desk.possibleGap()
+					: edit?.needsReview
+						? $LL.editor.lowConfidence()
+						: $LL.editor.tooLong()}
+				{$desk.listen()}
+			</div>
+		{:else if compact && !overwritten}<div class="hint muted">{$desk.drag()}</div>
+		{:else}
+			<div class="hint muted" class:warning={overwritten > 0}>
+				<span
+					>{$desk.from()}: <bdi dir="ltr">{clock(edit?.startTime ?? start)}</bdi>
+					{$desk.to()}:
+					<bdi dir="ltr">{edit ? clock(edit.endTime) : clock(cursor, false)}</bdi>
+					{#if edit}
+						{$desk.editHint({ key: addKey || $desk.save() })}
+					{:else if overwritten}
+						<span class="text-amber-400"
+							>{overwritten === 1
+								? $desk.overwriteOne()
+								: $desk.overwriteMany({ count: overwritten })}</span
+						>
+					{:else if cursor <= start}
+						<span class="text-amber-400">{$LL.editor.endTimeMustBeGreater()}</span>
+					{:else}
+						{addKey ? $desk.createHint({ key: addKey }) : $desk.manualHint()}
+					{/if}
+				</span>
+			</div>
+		{/if}
+		<div class="range">
+			<button
+				title={labels.SELECT_PREVIOUS_WORD()}
+				aria-label={labels.SELECT_PREVIOUS_WORD()}
+				onclick={() => words?.selectPreviousWord()}><Icon name="Minus" size={14} /></button
+			>
+			<b dir="ltr">{editor.endWordIndex - editor.startWordIndex + 1} / {amount}</b>
+			<button
+				title={labels.SELECT_NEXT_WORD()}
+				aria-label={labels.SELECT_NEXT_WORD()}
+				onclick={() => words?.selectNextWord()}><Icon name="Plus" size={14} /></button
+			>
+			<button
+				class="full"
+				title={shortcutTitle(labels.SELECT_ALL_WORDS(), keys.SELECT_ALL_WORDS.keys)}
+				onclick={() => {
+					void words?.selectAllWords();
+				}}><span class="material-icons-outlined">select_all</span>{$desk.full()}</button
+			>
+			<button aria-label={$LL.common.actions()} onclick={() => (menu = 'words')}
+				><Icon name="Ellipsis" /></button
+			>
 		</div>
 	</div>
+	<div
+		class="commit"
+		class:mobile-actions={compact && !guided}
+		class:invisible-area={welcome || (preview && compact)}
+	>
+		<GuidedReview bind:this={review} save={async () => words?.addSubtitle()} />
+		{#if !guided}
+			{#if edit}<button class="chip" onclick={newSubtitle}
+					><Icon name="Plus" />{compact ? $desk.newShort() : $desk.newSubtitle()}</button
+				>
+				{#if !compact}<button onclick={reset} disabled={!changed}
+						><Icon name="RotateCcw" />{$desk.reset()}</button
+					>{/if}
+			{:else}<button
+					class="chip"
+					title={shortcutTitle(labels.MARK_SUBTITLE_START(), keys.MARK_SUBTITLE_START.keys)}
+					disabled={track.isLocked()}
+					onclick={() => markSubtitleStart()}><Icon name="StepBack" />{$desk.start()}</button
+				>{/if}
+			{#if compact}
+				<button onclick={() => onPanel?.(false)}
+					><Icon name="SlidersHorizontal" />{$desk.inspector()}</button
+				>
+				<button onclick={() => onPanel?.(true)}><Icon name="Settings2" />{$desk.tools()}</button>
+			{/if}
+			<button
+				class="primary"
+				class:ms-auto={!compact}
+				disabled={!canAdd}
+				onclick={addSubtitle}
+				title={shortcutTitle(labels.ADD_SUBTITLE(), keys.ADD_SUBTITLE.keys)}
+				><Icon name="Check" />{edit
+					? flagged && !changed
+						? $desk.verify()
+						: $desk.save()
+					: $desk.add()}</button
+			>
+		{/if}
+	</div>
+	{#if showPlaybackControls && !welcome && (compact || !ui.subtitlesPlaybackControlsCollapsed)}<Transport
+			{compact}
+			bind:preview
+		/>{/if}
+	{#if menu}
+		<div
+			class="menu-back"
+			class:modal-wrapper={compact}
+			role="presentation"
+			onclick={(e) => {
+				if (e.target === e.currentTarget) close();
+			}}
+		>
+			<section class="popup" class:display-options={menu === 'display'} use:modalSheet={close}>
+				{#if compact}<div class="handle" aria-hidden="true"></div>{/if}
+				{#if menu === 'display'}
+					{#if compact}<div class="-mx-3 mb-2">
+							<ModalHeader icon="tune" title={$LL.editor.displayOptions()} {close} />
+						</div>{:else}<strong>{$LL.editor.displayOptions()}</strong>{/if}
+					{#if !compact}<label
+							><Icon name="Play" />{$LL.editor.playbackControls()}<input
+								type="checkbox"
+								checked={!ui.subtitlesPlaybackControlsCollapsed}
+								onchange={(e) => {
+									ui.subtitlesPlaybackControlsCollapsed = !e.currentTarget.checked;
+									void Settings.save();
+								}}
+							/></label
+						>{/if}
+					<label
+						><Icon name="Languages" />{$LL.editor.showWordTranslation()}<input
+							type="checkbox"
+							bind:checked={editor.showWordTranslation}
+						/></label
+					>
+					<label
+						><Icon name="Type" />{$LL.editor.showWordTransliteration()}<input
+							type="checkbox"
+							bind:checked={editor.showWordTransliteration}
+						/></label
+					>
+					<div class="word-size">
+						<Icon name="Type" />{$desk.wordSize()}
+						<button
+							class="ms-auto"
+							aria-label={$LL.editor.zoomOut()}
+							disabled={wordScale <= 70}
+							onclick={() => scaleWords(-10)}><Icon name="Minus" /></button
+						>
+						<output dir="ltr">{wordScale}%</output>
+						<button
+							aria-label={$LL.editor.zoomIn()}
+							disabled={wordScale >= 160}
+							onclick={() => scaleWords(10)}><Icon name="Plus" /></button
+						>
+					</div>
+				{:else if menu === 'presets'}
+					<SubtitlePresetPicker onClose={close} onAddQuranSubtitle={addSubtitle} />
+				{:else}
+					{#if compact}<div class="-mx-3 mb-2">
+							<ModalHeader icon="edit" title={$desk.actions()} {close} />
+						</div>{:else}<strong>{$desk.actions()}</strong>{/if}
+					{@render actionRow(
+						$desk.preset(),
+						$desk.presetHelp(),
+						() => (menu = 'presets'),
+						undefined,
+						'phrases'
+					)}
+					{#if edit}
+						{@render actionRow(
+							$LL.editor.exitSubtitleEditing(),
+							actionDescription('EXIT_SUBTITLE_EDITING'),
+							() => {
+								words?.exitEditing();
+								close();
+							}
+						)}
+					{/if}
+					{#if words?.canShowAutomaticSplitForWord(editor.endWordIndex)}
+						{@render actionRow($LL.editor.splitAutomaticallyAtWord(), $desk.splitWordHelp(), () => {
+							void words?.splitAtWord(editor.endWordIndex);
+							close();
+						})}
+					{/if}
+					{@render actionRow(
+						$LL.editor.touchTimeline.splitByWords(),
+						actionDescription('SPLIT_SUBTITLE'),
+						() => {
+							void splitSubtitle(track.getCurrentClip(cursor), {
+								forceExactCursor: false,
+								editParts: true
+							});
+							close();
+						},
+						keys.SPLIT_SUBTITLE.keys,
+						'',
+						!track.getCurrentClip(cursor)
+					)}
+					{#each ['start', 'end'] as edge (edge)}
+						{@const action = edge === 'start' ? 'SET_LAST_SUBTITLE_START' : 'SET_LAST_SUBTITLE_END'}
+						{@render actionRow(
+							labels[action](),
+							actionDescription(action),
+							() => {
+								void setSubtitleBoundary(edge === 'start' ? 'start' : 'end');
+								close();
+							},
+							keys[action].keys,
+							'playback-control-button-set-' + edge
+						)}
+					{/each}
+					{#each words?.quickCommands ?? [] as [name, run] (name)}
+						{#if name in keys}
+							{@render actionRow(
+								labels[name](),
+								actionDescription(name),
+								() => {
+									close();
+									void run();
+								},
+								keys[name as keyof typeof keys].keys
+							)}
+						{/if}
+					{/each}
+					{@render actionRow($desk.watch(), $desk.watchHelp(), () => {
+						close();
+						onGuide?.();
+					})}
+				{/if}
+			</section>
+		</div>
+	{/if}
 </section>
 
-{#if autoSegmentationModalOpen}
-	<div class="modal-wrapper" transition:fade>
-		<AutoSegmentationModal close={() => (autoSegmentationModalOpen = false)} />
-	</div>
-{/if}
-
 <style>
-	.words-selector-container {
-		position: relative;
-	}
-
-	.controls-notch {
-		position: absolute;
-		z-index: 120;
-		bottom: -1px;
-		left: 50%;
-		box-sizing: border-box;
-		width: 350px;
-		padding: 1rem 0.75rem 0.65rem;
-		border: 1px solid var(--border-color);
-		border-bottom: 0;
-		border-radius: 1rem 1rem 0 0;
-		background: color-mix(in srgb, var(--bg-primary) 96%, transparent);
-		box-shadow: 0 -8px 24px rgb(0 0 0 / 24%);
-		transform: translateX(-50%);
-		transition:
-			width 160ms ease,
-			padding 160ms ease;
-		backdrop-filter: blur(12px);
-	}
-
-	.controls-notch.collapsed {
-		width: 7rem;
-		min-height: 1.15rem;
-		padding: 0.75rem 0 0;
-	}
-
-	.controls-notch-handle {
-		position: absolute;
-		top: -2px;
-		left: 50%;
+	.subtitles-workspace {
 		display: flex;
-		height: 1rem;
-		width: 100%;
-		align-items: center;
-		justify-content: center;
-		border-top: 2px solid color-mix(in srgb, var(--accent-primary) 25%, var(--border-color));
-		border-radius: 1rem 1rem 0 0;
-		color: var(--text-secondary);
-		cursor: pointer;
-		transform: translateX(-50%);
-	}
-
-	.controls-notch-handle:hover {
-		border-top-color: var(--accent-primary);
-		color: var(--accent-primary);
-	}
-
-	.controls-notch-handle:hover .material-icons {
-		background: var(--accent-primary);
-		color: var(--text-on-accent);
-	}
-
-	.controls-notch-handle .material-icons {
-		font-size: 0.8rem;
-		background: color-mix(in srgb, var(--accent-primary) 25%, var(--border-color));
-		border-radius: 0 0 6px 6px;
-		padding: 0rem 0.45rem 0rem;
-	}
-
-	.playback-controls {
-		display: grid;
-		height: 6.5rem;
-		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-		grid-template-rows: repeat(2, minmax(0, 1fr));
-		align-items: center;
-		gap: 0.75rem;
-	}
-
-	.playback-control-description {
-		position: absolute;
-		bottom: -0.9rem;
-		left: 50%;
-		width: max-content;
-		color: var(--text-secondary);
-		font-size: 0.65rem;
-		font-weight: 500;
-		line-height: 1.2;
-		opacity: 0;
-		pointer-events: none;
-		text-align: center;
-		transform: translateX(-50%);
-		white-space: pre-line;
-		transition: opacity 100ms ease;
-	}
-
-	.playback-control-description.active {
-		opacity: 0.75;
-	}
-
-	.playback-control-center {
-		position: relative;
-		display: flex;
-		grid-row: 1 / span 2;
-		align-self: stretch;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.playback-control-side {
-		display: grid;
+		flex-direction: column;
 		min-width: 0;
-		grid-row: 1 / span 2;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		grid-template-rows: repeat(2, minmax(0, 1fr));
-		align-self: stretch;
-		gap: 0.5rem;
-	}
-
-	.controls-disabled {
-		opacity: 0.2;
-	}
-
-	.playback-control-button {
+		height: 100%;
 		position: relative;
-		display: flex;
-		height: 2.25rem;
-		width: 2.25rem;
-		align-items: center;
-		justify-content: center;
-		border: 1px solid var(--border-color);
-		border-radius: 9999px;
-		background: var(--bg-secondary);
+		background: var(--bg-primary);
+		font-size: var(--ui-label);
 		color: var(--text-primary);
-		transform-origin: center;
-		transition:
-			border-color 120ms ease,
-			filter 120ms ease,
-			transform 120ms ease;
 	}
-
-	.playback-control-button:hover:not(:disabled) {
-		border-color: var(--accent-primary);
-		filter: brightness(1.12);
+	header,
+	.commit,
+	.range,
+	.caption-label,
+	.hint,
+	.popup label,
+	.popup .word-size,
+	button {
+		display: flex;
+		align-items: center;
+		gap: 7px;
 	}
-
-	.playback-control-button:active:not(:disabled) {
-		transform: scale(0.95);
+	header,
+	.commit {
+		flex: none;
+		padding: 5px 16px;
+		background: var(--bg-secondary);
+		height: var(--panel-header);
 	}
-
-	.playback-control-button:disabled {
+	header {
+		border-block-end: 1px solid var(--border-color);
+	}
+	button {
+		border-radius: 7px;
+		min-height: 34px;
+		padding: 0 10px;
+		justify-content: center;
+		cursor: pointer;
+		color: var(--text-secondary);
+		white-space: nowrap;
+	}
+	button:hover,
+	.chip {
+		background: var(--bg-accent);
+		color: var(--text-primary);
+	}
+	button:disabled {
+		opacity: 0.42;
 		cursor: default;
 	}
-
-	.playback-control-button-primary {
-		height: 2.75rem;
-		width: 2.75rem;
-		border-color: transparent;
-		background: var(--accent-primary);
-		color: var(--text-on-accent);
+	.primary {
+		color: #08121f;
+		background: #62afff;
+		min-height: 36px;
+		font-weight: 600;
+		padding-inline: 18px;
 	}
-
-	.playback-control-button-accent {
-		width: 100%;
-		height: 100%;
-		border-color: transparent;
-		background: var(--accent-primary);
-		color: var(--text-on-accent);
-		box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-primary) 35%, transparent);
+	.primary:hover {
+		color: #08121f;
+		background: #85c1ff;
 	}
-
-	.playback-control-button-confirm {
-		grid-row: 1 / span 2;
-		grid-column: 2;
+	.tint {
+		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
 	}
-
-	.playback-control-button-predefined {
-		grid-row: 1;
-		grid-column: 1;
+	.material-icons-outlined {
+		font-size: 18px;
 	}
-
-	.playback-control-button-ai {
-		grid-row: 2;
-		grid-column: 1;
+	.picker {
+		width: min(53%, 285px);
+		min-width: 0;
 	}
-
-	.playback-control-button-delete,
-	.playback-control-button-edit {
-		grid-column: 2;
+	.picker :global(.compact) {
+		gap: 12px;
 	}
-
-	.playback-control-button-delete,
-	.playback-control-button-set-end {
-		grid-row: 1;
+	.picker :global(.compact > div:last-child > button),
+	.picker :global(.compact input) {
+		border: 0;
+		background: var(--bg-accent);
+		font-size: var(--ui-label);
+		height: 32px;
 	}
-
-	.playback-control-button-edit,
-	.playback-control-button-set-start {
-		grid-row: 2;
+	.picker :global(.compact > div:last-child > button) {
+		width: 34px;
+		font-size: 19px;
+		border-radius: var(--ui-radius);
 	}
-
-	.playback-control-button-set-end,
-	.playback-control-button-set-start {
-		grid-column: 1;
+	.picker :global(.compact input[type='number']) {
+		width: 37px;
+		appearance: textfield;
+		transition-property: background-color, color;
+		border-radius: 2px;
 	}
-
-	.playback-control-button-set-end > span,
-	.playback-control-button-set-start > span {
-		transform: rotate(-90deg);
+	.picker :global(.compact input[type='number']::-webkit-inner-spin-button),
+	.picker :global(.compact input[type='number']::-webkit-outer-spin-button) {
+		appearance: none;
+		margin: 0;
 	}
-
-	.playback-control-horizontal {
+	.picker :global(.compact input[type='number']:focus) {
+		box-shadow: none;
+		outline: 1px solid var(--accent-primary);
+		outline-offset: -1px;
+	}
+	.picker :global(.compact > div:last-child) {
+		background: var(--bg-accent);
+		border-radius: var(--ui-radius);
+	}
+	.selection {
 		display: flex;
+		flex-direction: column;
 		align-items: center;
-		gap: 0.75rem;
+		justify-content: center;
+		flex: 1;
+		min-height: 0;
+		padding: 16px 6px;
 	}
-
-	.playback-control-button-up,
-	.playback-control-button-down {
+	.caption-label {
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 1px;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+		margin: 0 auto 15px;
+	}
+	.caption-label:before,
+	.caption-label:after {
+		content: '';
+		height: 1px;
+		width: 28px;
+		background: var(--border-color);
+	}
+	.words-selector-container {
+		display: flex;
+		flex-direction: column;
+		flex: 0 1 auto;
+		width: 100%;
+	}
+	.words-selector-container :global(section) {
+		background: transparent;
+		border: 0;
+		height: auto;
+		min-height: 0;
+	}
+	.words-selector-container :global(.words-content) {
+		justify-content: center;
+		align-items: stretch;
+		line-height: 1.75;
+		padding: 4px 12px;
+		font-size: calc(clamp(34px, 3.3vw, 48px) * var(--word-scale));
+	}
+	.words-selector-container :global(.word-button) {
+		align-items: center;
+		border: 1px solid transparent;
+		letter-spacing: normal;
+		padding: 0.25em 0;
+		transition-property: color, background-color, border-color;
+		margin: 0;
+		height: auto;
+		justify-content: flex-start;
+	}
+	.words-selector-container :global(.word-button p:first-child) {
+		/* En V3, 12 px de chaque côté à 48 px. La bordure du bouton compte dans cet écart. */
+		padding-inline: calc(0.25em - 1px);
+	}
+	.words-selector-container :global(.word-button.word-selected) {
+		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
+		border-block-color: var(--accent-primary);
+		border-radius: 0;
+		color: var(--text-primary);
+	}
+	.words-selector-container :global(.word-selected.word-first-selected) {
+		border-left-color: var(--accent-primary);
+		border-start-start-radius: 10px;
+		border-end-start-radius: 10px;
+	}
+	.words-selector-container :global(.word-selected.word-last-selected) {
+		border-right-color: var(--accent-primary);
+		border-start-end-radius: 10px;
+		border-end-end-radius: 10px;
+	}
+	.words-selector-container :global(.word-button p:not(:first-child)) {
+		/* Seul le texte arabe détermine la largeur de la colonne. */
+		contain: inline-size;
+		width: calc(100% - 2px);
+		overflow-wrap: anywhere;
+		white-space: normal;
+		font-size: clamp(10px, calc(1em / 3), 12px);
+		line-height: 1.35;
+		color: var(--text-secondary);
+		opacity: 1;
+	}
+	.words-selector-container :global(.word-selected p:not(:first-child)) {
+		color: var(--text-primary);
+	}
+	.hint {
+		font-size: var(--ui-meta);
+		color: #ffbb56;
+		text-align: center;
+		margin-top: 12px;
+	}
+	.muted {
+		color: var(--text-secondary);
+	}
+	.range {
+		background: color-mix(in srgb, var(--bg-accent) 70%, var(--bg-secondary));
+		border-radius: 10px;
+		padding: 2px;
+		gap: 1px;
+		margin-top: clamp(12px, 4vh, 42px);
+	}
+	.range b {
+		font-weight: 500;
+		min-width: 38px;
+		text-align: center;
+	}
+	.full {
+		border-inline: 1px solid var(--border-color);
+		border-radius: 0;
+	}
+	.commit {
+		border-top: 1px solid var(--border-color);
+	}
+	.mobile-actions {
+		display: grid;
+		grid-template-columns: 1fr auto auto 1fr;
+	}
+	.invisible-area {
+		display: none;
+	}
+	.menu-back {
+		position: fixed;
+		inset: 0;
+		z-index: 1450;
+		background: #0004;
+		display: grid;
+		place-items: center;
+	}
+	.popup {
+		border: 1px solid var(--border-color);
+		border-radius: 12px;
+		background: var(--bg-secondary);
+		box-shadow: 0 8px 30px #0005;
+		padding: 12px;
+		max-height: 80dvh;
+		width: min(420px, 95vw);
+		overflow: auto;
+		font-size: 14px;
+	}
+	.popup button,
+	.popup label,
+	.popup .word-size {
+		padding: 9px;
+		min-height: 40px;
+		width: 100%;
+		justify-content: space-between;
+		white-space: normal;
+		text-align: start;
+	}
+	.action-row {
+		position: relative;
+	}
+	.action-row :global(.style-info-trigger) {
 		position: absolute;
-		left: 50%;
-		height: 1.45rem;
-		width: 1.45rem;
-		transform: translateX(-50%);
+		inset-inline-end: 10px;
+		top: 50%;
+		transform: translateY(-50%);
+		opacity: 0;
 	}
-
-	.playback-control-button-up:active:not(:disabled),
-	.playback-control-button-down:active:not(:disabled) {
-		transform: translateX(-50%) scale(0.95);
+	.action-row:hover :global(.style-info-trigger),
+	.action-row:focus-within :global(.style-info-trigger) {
+		opacity: 1;
 	}
-
-	.playback-control-button-verse-previous,
-	.playback-control-button-verse-next,
-	.playback-control-button-quick-split,
-	.playback-control-button-quick-silence {
-		position: absolute;
-		height: 1.45rem;
-		font-size: 1.25rem;
+	.subtitles-workspace:not(.compact) .action-row > button {
+		padding-inline-end: 36px;
+	}
+	.popup .word-size button {
+		width: 34px;
+		min-height: 34px;
+		justify-content: center;
+		background: var(--bg-accent);
+	}
+	.word-size output {
+		min-width: 5ch;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.popup label {
+		justify-content: flex-start;
+		cursor: pointer;
+	}
+	.popup input {
+		margin-inline-start: auto;
+		accent-color: var(--accent-primary);
+	}
+	.welcome {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		margin: auto;
+		width: min(93%, 460px);
+		padding: 12px;
+		gap: 10px;
+		overflow: auto;
+	}
+	.welcome button {
+		text-align: start;
+		justify-content: start;
+		padding: 14px;
+		gap: 15px;
+		white-space: normal;
+		border: 1px solid var(--border-color);
+		flex: none;
 		font-weight: 600;
 	}
-
-	.playback-control-button-verse-previous,
-	.playback-control-button-verse-next,
-	.playback-control-button-up {
-		top: 0;
+	.welcome small {
+		font-size: var(--ui-label);
+		color: var(--text-secondary);
+		display: block;
+		font-weight: 400;
 	}
-
-	.playback-control-button-down,
-	.playback-control-button-quick-split,
-	.playback-control-button-quick-silence {
-		bottom: 0;
-	}
-
-	.playback-control-button-verse-previous,
-	.playback-control-button-quick-split {
-		left: 0;
-	}
-
-	.playback-control-button-verse-next,
-	.playback-control-button-quick-silence {
-		right: 0;
-	}
-
-	.playback-control-button::before,
-	.playback-control-button::after {
-		position: absolute;
-		z-index: 900;
-		left: 50%;
-		pointer-events: none;
-		opacity: 0;
-		transition: opacity 120ms ease;
-	}
-
-	.playback-control-button::before {
-		bottom: calc(100% + 0.15rem);
-		width: 0.4rem;
-		height: 0.55rem;
-		background: var(--text-primary);
-		clip-path: polygon(45% 0, 55% 0, 55% 72%, 100% 72%, 50% 100%, 0 72%, 45% 72%);
-		content: '';
-		transform: translateX(-50%);
-	}
-
-	.playback-control-button::after {
-		bottom: calc(100% + 0.7rem);
-		width: max-content;
-		max-width: 13rem;
-		padding: 0.4rem 0.55rem;
-		border: 1px solid rgb(255 255 255 / 30%);
-		border-radius: 0.5rem;
-		background: rgb(20 27 36 / 97%);
-		color: white;
-		content: attr(data-help);
-		font-size: 0.68rem;
-		font-weight: 500;
-		line-height: 1.25;
+	.welcome h2 {
 		text-align: center;
-		white-space: pre-line;
-		transform: translateX(-50%);
+		font-size: 22px;
+		font-weight: 650;
+		margin-bottom: 12px;
 	}
-
-	.playback-control-button-predefined::after,
-	.playback-control-button-ai::after {
-		left: 0;
-		transform: none;
+	@media (width >= 80rem) {
+		.words-selector-container :global(.word-button p:not(:first-child)) {
+			font-size: clamp(10px, calc(1em * 14 / 48), 12px);
+		}
 	}
-
-	.playback-control-button-confirm::after,
-	.playback-control-button-set-end::after,
-	.playback-control-button-set-start::after {
-		right: 0;
-		left: auto;
-		transform: none;
+	@media (width<64rem) {
+		header,
+		.commit {
+			height: 48px;
+			padding: 4px 9px;
+			gap: 4px;
+		}
+		button,
+		.primary {
+			padding: 0 8px;
+			min-height: 36px;
+			gap: 4px;
+		}
+		.commit button {
+			line-height: 1.15;
+			white-space: normal;
+			text-wrap: balance;
+		}
+		.picker {
+			width: min(66%, 300px);
+		}
+		.picker :global(.compact) {
+			gap: 6px;
+		}
+		.picker :global(.compact > div:last-child > button) {
+			width: 29px;
+			height: 36px;
+		}
+		.picker :global(.compact input) {
+			height: 36px;
+			font-size: 14px;
+		}
+		.selection {
+			padding: 8px 3px;
+			position: relative;
+			padding-bottom: 58px;
+		}
+		.words-selector-container :global(.words-content) {
+			font-size: calc(clamp(26px, 7.8vw, 36px) * var(--word-scale));
+			padding: 2px 6px;
+		}
+		.words-selector-container :global(.word-button) {
+			max-width: 100%;
+		}
+		.range {
+			position: absolute;
+			bottom: 9px;
+			gap: 5px;
+			margin: 0;
+		}
+		.range button {
+			min-width: 36px;
+		}
+		.caption-label {
+			margin-bottom: 7px;
+		}
+		.hint {
+			margin-top: 7px;
+		}
+		.menu-back {
+			display: flex;
+			align-items: end;
+		}
+		.popup {
+			max-height: min(78dvh, 100%) !important;
+			padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+			height: auto !important;
+			width: 100%;
+		}
+		.popup .handle {
+			touch-action: none;
+			min-height: 12px;
+		}
 	}
-
-	.control-help-active {
-		overflow: visible;
+	@media (width<440px) {
+		.commit {
+			font-size: var(--ui-meta);
+			padding: 3px;
+		}
+		.commit button {
+			padding-inline: 4px;
+			gap: 3px;
+		}
 	}
-
-	.control-help-active .controls-notch {
-		z-index: 120;
-		box-shadow:
-			0 0 0 0.35rem var(--bg-primary),
-			0 0 2rem rgb(0 0 0 / 65%);
+	@media (height<680px) {
+		.hint:not(.warning) {
+			display: none;
+		}
+		.range {
+			margin-top: 6px;
+		}
+		.caption-label {
+			margin: 0;
+		}
+		.selection {
+			padding-top: 3px;
+		}
 	}
-
-	.control-help-active .playback-control-button::before,
-	.control-help-active .playback-control-button::after {
-		opacity: 1;
-		transition-delay: 650ms;
-	}
-
-	.control-help-active .playback-control-button-delete::before,
-	.control-help-active .playback-control-button-verse-previous::before,
-	.control-help-active .playback-control-button-up::before,
-	.control-help-active .playback-control-button-verse-next::before,
-	.control-help-active .playback-control-button-confirm::before {
-		bottom: calc(100% + 0.2rem);
-		height: var(--help-distance);
-	}
-
-	.control-help-active .playback-control-button-delete::after,
-	.control-help-active .playback-control-button-verse-previous::after,
-	.control-help-active .playback-control-button-up::after,
-	.control-help-active .playback-control-button-verse-next::after,
-	.control-help-active .playback-control-button-confirm::after {
-		bottom: calc(100% + var(--help-distance));
-	}
-
-	.control-help-active .playback-control-button-edit::before,
-	.control-help-active .playback-control-button-backward::before,
-	.control-help-active .playback-control-button-primary::before,
-	.control-help-active .playback-control-button-forward::before,
-	.control-help-active .playback-control-button-down::before,
-	.control-help-active .playback-control-button-quick-split::before,
-	.control-help-active .playback-control-button-quick-silence::before {
-		top: calc(100% + 0.2rem);
-		bottom: auto;
-		height: var(--help-distance);
-		clip-path: polygon(50% 0, 100% 18%, 55% 18%, 55% 100%, 45% 100%, 45% 18%, 0 18%);
-	}
-
-	.control-help-active .playback-control-button-edit::after,
-	.control-help-active .playback-control-button-backward::after,
-	.control-help-active .playback-control-button-primary::after,
-	.control-help-active .playback-control-button-forward::after,
-	.control-help-active .playback-control-button-down::after,
-	.control-help-active .playback-control-button-quick-split::after,
-	.control-help-active .playback-control-button-quick-silence::after {
-		top: calc(100% + var(--help-distance));
-		bottom: auto;
-	}
-
-	.control-help-active .playback-control-button-verse-previous,
-	.control-help-active .playback-control-button-verse-next {
-		--help-distance: 3rem;
-	}
-
-	.control-help-active .playback-control-button-delete,
-	.control-help-active .playback-control-button-confirm,
-	.control-help-active .playback-control-button-primary {
-		--help-distance: 6rem;
-	}
-
-	.control-help-active .playback-control-button-up,
-	.control-help-active .playback-control-button-edit,
-	.control-help-active .playback-control-button-down {
-		--help-distance: 9rem;
-	}
-
-	.control-help-active .playback-control-button-backward,
-	.control-help-active .playback-control-button-forward {
-		--help-distance: 3rem;
-	}
-
-	.control-help-active .playback-control-button-quick-split,
-	.control-help-active .playback-control-button-quick-silence {
-		--help-distance: 12rem;
-	}
-
-	.control-help-active .playback-control-button-verse-previous::after,
-	.control-help-active .playback-control-button-delete::after,
-	.control-help-active .playback-control-button-backward::after,
-	.control-help-active .playback-control-button-edit::after,
-	.control-help-active .playback-control-button-quick-split::after {
-		right: 50%;
-		left: auto;
-		transform: none;
-	}
-
-	.control-help-active .playback-control-button-verse-next::after,
-	.control-help-active .playback-control-button-confirm::after,
-	.control-help-active .playback-control-button-forward::after,
-	.control-help-active .playback-control-button-down::after,
-	.control-help-active .playback-control-button-quick-silence::after {
-		left: 50%;
-		transform: none;
-	}
-
-	.control-help-active .playback-control-button-predefined,
-	.control-help-active .playback-control-button-ai,
-	.control-help-active .playback-control-button-set-end,
-	.control-help-active .playback-control-button-set-start {
-		--help-distance: 3rem;
-	}
-
-	.control-help-active .playback-control-button-predefined::before,
-	.control-help-active .playback-control-button-ai::before {
-		top: 50%;
-		right: calc(100% + 0.2rem);
-		bottom: auto;
-		left: auto;
-		width: var(--help-distance);
-		height: 0.4rem;
-		clip-path: polygon(0 45%, 72% 45%, 72% 0, 100% 50%, 72% 100%, 72% 55%, 0 55%);
-		transform: translateY(-50%);
-	}
-
-	.control-help-active .playback-control-button-predefined::after,
-	.control-help-active .playback-control-button-ai::after {
-		top: 50%;
-		right: calc(100% + var(--help-distance));
-		bottom: auto;
-		left: auto;
-	}
-
-	.control-help-active .playback-control-button-set-end::before,
-	.control-help-active .playback-control-button-set-start::before {
-		top: 50%;
-		bottom: auto;
-		left: calc(100% + 0.2rem);
-		width: var(--help-distance);
-		height: 0.4rem;
-		clip-path: polygon(0 50%, 28% 0, 28% 45%, 100% 45%, 100% 55%, 28% 55%, 28% 100%);
-		transform: translateY(-50%);
-	}
-
-	.control-help-active .playback-control-button-set-end::after,
-	.control-help-active .playback-control-button-set-start::after {
-		top: 50%;
-		right: auto;
-		bottom: auto;
-		left: calc(100% + var(--help-distance));
-	}
-
-	.control-help-active .playback-control-button-predefined::after,
-	.control-help-active .playback-control-button-set-end::after {
-		transform: translateY(calc(-50% - 0.5rem));
-	}
-
-	.control-help-active .playback-control-button-ai::after,
-	.control-help-active .playback-control-button-set-start::after {
-		transform: translateY(calc(-50% + 0.5rem));
-	}
-
-	.preset-picker-overlay {
-		position: absolute;
-		z-index: 55;
-		bottom: calc(100% + 0.6rem);
-		left: 0;
-		height: min(18rem, 55vh);
-		width: 100%;
-		overflow: hidden;
-		border: 1px solid var(--border-color);
-		border-radius: 0.85rem;
-		box-shadow: 0 12px 30px rgb(0 0 0 / 45%);
+	@media (height<480px) {
+		.selection {
+			padding-bottom: 3px;
+		}
+		.range,
+		.caption-label {
+			display: none;
+		}
+		.commit,
+		header {
+			height: 40px;
+		}
 	}
 </style>

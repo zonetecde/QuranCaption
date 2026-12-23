@@ -1,4 +1,3 @@
-import { normalizeProjectType } from '$lib/types/projectType';
 import { ALL_PROJECTS_SELECTION, type ExplorerSelection } from './homeExplorer';
 
 export type DragPointer = {
@@ -32,26 +31,9 @@ export function getExplorerNodeIdFromElement(element: Element | null): string | 
 export function getExplorerSelectionFromNodeId(
 	nodeId: string | null | undefined
 ): ExplorerSelection | null {
-	if (!nodeId || nodeId === 'all') {
-		return ALL_PROJECTS_SELECTION;
-	}
-
-	if (nodeId.startsWith('reciter:')) {
-		return { kind: 'reciter', reciter: nodeId.slice('reciter:'.length) };
-	}
-
-	if (nodeId.startsWith('type:')) {
-		const [, reciter, projectType] = nodeId.split(':');
-		if (reciter && projectType) {
-			return { kind: 'type', reciter, projectType: normalizeProjectType(projectType) };
-		}
-	}
-
-	if (nodeId.startsWith('year:')) {
-		const [, reciter, projectType, year] = nodeId.split(':');
-		if (reciter && projectType && year) {
-			return { kind: 'year', reciter, projectType: normalizeProjectType(projectType), year };
-		}
+	if (nodeId === 'all') return ALL_PROJECTS_SELECTION;
+	for (const kind of ['speech', 'recitation'] as const) {
+		if (nodeId?.startsWith(kind + ':')) return { kind, reciter: nodeId.slice(kind.length + 1) };
 	}
 
 	return null;

@@ -1,20 +1,28 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import RecitersManager from '$lib/classes/quran/Reciter';
+	import SpeakersManager from '$lib/classes/project/Speaker';
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+
+	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
+	import { isTextProperty } from '$lib/classes/styles/textProperties';
+	import ModalManager from '$lib/components/modals/ModalManager';
+	import EffectResults from './EffectResults.svelte';
+	import { effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
+	import { display } from '$lib/runes/display.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { onMount, tick } from 'svelte';
+	import { studioLabels } from './studioLabels';
+	import { textClipIds, isSubtitleLayer } from '$lib/editor/selection/textSelection.svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
-	import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes';
-	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
-	import type { Category, Style, StyleName } from '$lib/classes/VideoStyle.svelte';
-	import { VerseTranslation } from '$lib/classes/Translation.svelte';
+	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import customText from '$lib/classes/styles/definitions/customText';
+	import type { Category, Style, StyleName } from '$lib/classes/styles';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import { get } from 'svelte/store';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import CustomContentPanel from './CustomContentPanel.svelte';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
-	import { getVisibleCustomStyles } from './customContentStyleUtils';
-	import { isGlobalClipStyleId } from '$lib/classes/videoStyles/styleRuntime';
+	import { effectResults, styleLabelId, isStyleInactive } from './styleDependencies';
+	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 	import type {
 		StyleControlGroup,
 		StyleGroupCopyKey,
@@ -24,42 +32,65 @@
 
 	type FeatureState = 'active' | 'inactive' | 'mixed';
 
-	const LEGACY_TIMED_OVERLAY_STYLE_IDS = new Set([
-		'time-appearance',
-		'time-disappearance',
-		'surah-name-time-appearance',
-		'surah-name-time-disappearance',
-		'reciter-name-time-appearance',
-		'reciter-name-time-disappearance'
-	]);
-
 	let {
+		layer,
+		layout,
+		layoutMatches,
+
 		presetLibraryOpen,
+		revealSettings,
 		openPresetLibrary,
 		closePresetLibrary
 	}: {
+		layer?: string;
+		layout?: Snippet;
+		layoutMatches?: boolean;
+
 		presetLibraryOpen: boolean;
+		revealSettings?: () => void;
 		openPresetLibrary: () => void;
 		closePresetLibrary: () => void;
 	} = $props();
 
-	let stylesContainer: HTMLDivElement | undefined = $state();
-	let styleGuideCopy = $derived(
-		$LL.editor as unknown as {
-			styleGuideTitle: () => string;
-			styleGuideDescription: () => string;
-			customizeStyles: () => string;
-		}
+	const project = $derived(globalState.currentProject!);
+	const custom = $derived(layer?.startsWith('custom:'));
+	const overlay = $derived(
+		layer && !isSubtitleLayer(project, layer) && !custom && layer !== 'global'
 	);
+	const canLayout = $derived(
+		layout &&
+			layer &&
+			!['global', 'overlay', 'video-frame', 'ayah-container'].includes(layer) &&
+			(!isSubtitleLayer(project, layer) ||
+				globalState.getStylesState.getCurrentSelection() === layer)
+	);
+	let desktopContainer: HTMLDivElement | undefined = $state();
+	let compactContainer: HTMLDivElement | undefined = $state();
+	const stylesContainer = $derived(display.compact ? compactContainer : desktopContainer);
+
+	/** Mémorise le défilement du panneau actif uniquement. @param {Event} event Défilement. @returns {void} */
+	function rememberPosition(event: Event): void {
+		if (stylesContainer && event.currentTarget === stylesContainer)
+			globalState.getStylesState.scrollPosition = stylesContainer.scrollTop;
+	}
+
+	$effect(() => {
+		const container = stylesContainer;
+		if (container) container.scrollTop = untrack(() => globalState.getStylesState.scrollPosition);
+	});
+
+	const activeClipIds = $derived(getSelectedStyleClipIds());
 
 	const currentStyleTarget = $derived(() => globalState.getStylesState.getCurrentSelection());
 	const styleSearchQuery = $derived(() =>
 		globalState.getStylesState.searchQuery.toLowerCase().trim()
 	);
-	const hasWordByWordTimestamps = $derived(() =>
-		globalState.getSubtitleTrack.hasWordByWordTimestamps()
-	);
 
+	const hits = $derived(
+		(layout || display.compact) && layer && styleSearchQuery()
+			? effectResults(effectScope(project, layer), styleSearchQuery(), $LL)
+			: []
+	);
 	const stylePanels = $derived(() => getStylePanels());
 	const visiblePanels = $derived(() => {
 		if (styleSearchQuery() === '') {
@@ -70,23 +101,6 @@
 		}
 
 		return stylePanels().filter((panel) => panelHasSearchResult(panel));
-	});
-
-	onMount(async () => {
-		// Assure la présence des nouveaux styles ajoutés par les updates.
-		await ProjectHistoryManager.ignoreAsync(() =>
-			globalState.getVideoStyle.ensureStylesSchemaUpToDate()
-		);
-
-		stylesContainer!.scrollTop =
-			globalState.currentProject!.projectEditorState.stylesEditor.scrollPosition;
-
-		// S'il manque des styles à une traduction, on les ajoute.
-		for (const translation of globalState.getProjectTranslation.addedTranslationEditions) {
-			if (globalState.getVideoStyle.doesTargetStyleExist(translation.name)) continue;
-
-			await globalState.getVideoStyle.addStylesForEdition(translation);
-		}
 	});
 
 	/**
@@ -109,10 +123,38 @@
 	 */
 	function getCategoriesToDisplay(): Category[] {
 		const target = currentStyleTarget();
-		const categories = globalState.getVideoStyle.getStylesOfTarget(target).categories;
+		const categories = globalState.getVideoStyle
+			.getStylesOfTarget(target)
+			.categories.filter((c) => c.id !== 'word-by-word-highlight');
+		if (custom) {
+			const clip = getCustomStyleClips(project.content).find((c) => layer === 'custom:' + c.id);
+			return clip?.category ? [clip.category] : [];
+		}
+		if (layer === 'global') return categories.filter((c) => c.ui?.panel.id !== 'on-screen');
+		if (overlay)
+			return categories.filter(
+				(c) =>
+					c.id === layer ||
+					(layer === 'overlay' &&
+						globalState.selectedStyleVideos.length > 0 &&
+						c.id === 'video-frame')
+			);
+
+		if (globalState.currentProject?.kind === 'speech') {
+			if (target === 'global' && !globalState.selectedStyleVideos.length)
+				return categories.filter(
+					(category) => !['surah-name', 'verse-number', 'ayah-container'].includes(category.id)
+				);
+			if (/-(quran|citation)$/.test(target))
+				return categories.filter(
+					(category) =>
+						['text', 'text-glow', 'text-neon', 'effects'].includes(category.id) ||
+						(target.endsWith('-quran') && category.id === 'general')
+				);
+		}
 
 		// Une sélection média expose uniquement les réglages personnalisables par clip.
-		if (target === 'global' && globalState.getStylesState.selectedVideos.length > 0) {
+		if (target === 'global' && globalState.selectedStyleVideos.length > 0) {
 			return categories.filter((category) =>
 				category.styles.some((style) => isGlobalClipStyleId(style.id as StyleName))
 			);
@@ -128,15 +170,28 @@
 	function getStylePanels(): StylePanel[] {
 		const panels = new Map<string, StylePanel>();
 		for (const category of getCategoriesToDisplay()) {
-			const panelMetadata = category.ui?.panel;
-			if (!panelMetadata) continue;
+			const ui: Category['ui'] = custom ? customText.ui : category.ui;
+			const panelMetadata = ui?.panel;
+			if (
+				!panelMetadata ||
+				(!display.compact && ['positioning', 'animation'].includes(category.id))
+			)
+				continue;
+			if ((layout || display.compact) && effectGroups.some((g) => g.category === category.id))
+				continue;
 
-			const panel = panels.get(panelMetadata.id) ?? {
-				id: panelMetadata.id,
+			const id =
+				display.compact && category.id === 'animation'
+					? 'layout'
+					: (layout || display.compact) && panelMetadata.id === 'advanced'
+						? 'essentials'
+						: panelMetadata.id;
+			const panel = panels.get(id) ?? {
+				id,
 				icon: panelMetadata.icon,
 				label: panelMetadata.label,
 				order: panelMetadata.order,
-				categoryNavigation: panelMetadata.categoryNavigation,
+				categoryNavigation: !layout && !overlay && panelMetadata.categoryNavigation,
 				categoryIds: []
 			};
 			panel.categoryIds.push(category.id);
@@ -145,20 +200,32 @@
 
 		const availablePanels = [...panels.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-		if (
-			currentStyleTarget() === 'global' &&
-			globalState.getStylesState.selectedVideos.length === 0 &&
-			globalState.getStylesState.selectedSubtitles.length === 0
-		) {
-			availablePanels.push({
-				id: 'custom-content',
-				icon: 'add_photo_alternate',
-				label: 'customElements',
-				categoryIds: [],
-				customContent: true
+		if (canLayout)
+			availablePanels.splice(1, 0, {
+				id: 'layout',
+				icon: 'open_with',
+				label: 'groupLayout',
+				categoryIds: []
 			});
-		}
-
+		if (
+			(layout || display.compact) &&
+			panels.get('essentials')?.categoryIds.includes('general') &&
+			getCategoriesToDisplay().some(
+				(c) =>
+					c.id === 'general' &&
+					getDisplayCategoryStyles(c).some(
+						(style) => isQuran(style) && !isStyleUnsupported(c, style)
+					)
+			)
+		)
+			availablePanels.push({
+				id: 'quran',
+				icon: 'menu_book',
+				label: 'text',
+				categoryIds: ['general']
+			});
+		if (!overlay && !custom && project.kind !== 'speech' && currentStyleTarget() === 'global')
+			availablePanels.push({ id: 'misc', icon: 'more_horiz', label: 'misc', categoryIds: [] });
 		return availablePanels;
 	}
 
@@ -170,7 +237,11 @@
 	function getPanelCategories(panel: StylePanel): Category[] {
 		return getCategoriesToDisplay()
 			.filter((category) => panel.categoryIds.includes(category.id))
-			.sort((a, b) => (a.ui?.panel.categoryOrder ?? 0) - (b.ui?.panel.categoryOrder ?? 0));
+			.sort(
+				(a, b) =>
+					(a.ui?.panel.order ?? 0) - (b.ui?.panel.order ?? 0) ||
+					(a.ui?.panel.categoryOrder ?? 0) - (b.ui?.panel.categoryOrder ?? 0)
+			);
 	}
 
 	/**
@@ -215,18 +286,26 @@
 	 * @returns {string} Libellé du panneau.
 	 */
 	function getPanelLabel(panel: StylePanel): string {
-		const LL_ = get(LL);
+		if (layout || display.compact) {
+			if (panel.id === 'essentials') return $studioLabels.textTab();
+			if (panel.id === 'layout') return $studioLabels.layoutTab();
+			if (panel.id === 'quran') return $studioLabels.quranTab();
+		}
+		if (panel.id === 'appearance' && layout) return $studioLabels.appearance();
+		if (panel.id === 'misc') return $studioLabels.miscTab();
+		if (panel.id === 'advanced') return $LL.style.groupAdvanced();
+		const LL_ = $LL;
 		const copy = (LL_.style as unknown as Record<string, (() => string) | undefined>)[panel.label];
 		return copy?.() || getStyleName(panel.label, LL_);
 	}
 
 	/**
-	 * Lit une microcopie ajoutée au dictionnaire de style en attendant la génération i18n du hook.
+	 * Résout le libellé de style dans la langue active.
 	 * @param {StyleUiCopyKey} key Clé de microcopie à résoudre.
 	 * @returns {string} Texte localisé.
 	 */
 	function getStyleUiCopy(key: StyleUiCopyKey): string {
-		return (get(LL).style as unknown as Record<StyleUiCopyKey, () => string>)[key]();
+		return $LL.style[key]();
 	}
 
 	/**
@@ -249,25 +328,15 @@
 	}
 
 	/**
-	 * Masque l'aide de démarrage des styles pour le projet courant.
-	 * @returns {void}
-	 */
-	function dismissStyleGuide(): void {
-		ProjectHistoryManager.track('dismiss style guide', () => {
-			globalState.currentProject!.projectEditorState.styleGuideDismissed = true;
-		});
-	}
-
-	/**
 	 * Retourne les IDs de clips concernés par les styles de la cible active.
 	 * @returns {number[]} IDs de clips sélectionnés.
 	 */
 	function getSelectedStyleClipIds(): number[] {
 		if (currentStyleTarget() !== 'global') {
-			return globalState.getStylesState.selectedSubtitles.map((subtitle) => subtitle.id);
+			return textClipIds(project, layer ?? currentStyleTarget());
 		}
 
-		return globalState.getStylesState.selectedVideos.map((clip) => clip.id);
+		return globalState.selectedStyleVideos.map((clip) => clip.id);
 	}
 
 	/**
@@ -278,7 +347,7 @@
 	 */
 	function getEffectiveStyleValues(styleId: string, category?: Category): unknown[] {
 		const target = currentStyleTarget();
-		const selectedClipIds = getSelectedStyleClipIds();
+		const selectedClipIds = activeClipIds;
 		const styles = globalState.getVideoStyle.getStylesOfTarget(target);
 
 		if (selectedClipIds.length > 0) {
@@ -289,7 +358,7 @@
 
 		const style =
 			category?.getStyle(styleId as StyleName) ?? styles.findStyle(styleId as StyleName);
-		return [style?.value];
+		return [style?.getValueAt(globalState.getTimelineState.cursorPosition)];
 	}
 
 	/**
@@ -316,14 +385,6 @@
 	}
 
 	/**
-	 * Indique si au moins une valeur effective de hauteur maximale est nulle.
-	 * @returns {boolean} `true` lorsque le fond ne peut pas être rendu correctement.
-	 */
-	function isBackgroundMaxHeightMissing(): boolean {
-		return getEffectiveStyleValues('max-height').some((value) => Number(value) === 0);
-	}
-
-	/**
 	 * Vérifie si un style ou sa catégorie correspond à la recherche courante.
 	 * @param {Style} style Style évalué.
 	 * @param {Category} category Catégorie du style.
@@ -331,43 +392,26 @@
 	 */
 	function matchesStyleSearch(style: Style, category: Category): boolean {
 		const query = styleSearchQuery();
-		if (query === '') return true;
+		if (query === '' || style.id.includes(query)) return true;
+		if (category.id === 'effects' && $studioLabels.filters().toLowerCase().includes(query))
+			return true;
+		if (style.valueType === 'composite' && Array.isArray(style.value))
+			return (
+				(style.value as Style[]).some((child) => matchesStyleSearch(child, category)) ||
+				getStyleName(style.id, $LL).toLocaleLowerCase().includes(query)
+			);
 
-		const LL_ = get(LL);
+		const LL_ = $LL;
 		return (
 			style.name.toLowerCase().includes(query) ||
-			getStyleName(style.id, LL_).toLowerCase().includes(query) ||
+			getStyleName(styleLabelId(style.id, globalState.currentProject?.kind === 'speech'), LL_)
+				.toLowerCase()
+				.includes(query) ||
 			category.name.toLowerCase().includes(query) ||
-			getStyleName(category.id, LL_).toLowerCase().includes(query)
+			getStyleName(styleLabelId(category.id, globalState.currentProject?.kind === 'speech'), LL_)
+				.toLowerCase()
+				.includes(query)
 		);
-	}
-
-	/**
-	 * Retourne le type d'aide à afficher pour le panneau WBW courant.
-	 * @returns {'arabic' | 'translation' | null} Type d'aide requis.
-	 */
-	function getWordByWordHintTarget(): 'arabic' | 'translation' | null {
-		const target = currentStyleTarget();
-		if (target === 'arabic' && !hasWordByWordTimestamps()) return 'arabic';
-		if (target !== 'global' && target !== 'arabic' && !hasTranslationWbwMappings()) {
-			return 'translation';
-		}
-		return null;
-	}
-
-	/**
-	 * Indique si la traduction sélectionnée possède au moins un mapping WBW.
-	 * @returns {boolean} `true` si une range WBW existe pour cette édition.
-	 */
-	function hasTranslationWbwMappings(): boolean {
-		const target = currentStyleTarget();
-		if (target === 'global' || target === 'arabic') return false;
-
-		return globalState.getSubtitleTrack.clips.some((clip) => {
-			if (!(clip instanceof ClipWithTranslation)) return false;
-			const translation = clip.translations?.[target];
-			return translation instanceof VerseTranslation && (translation.wbwRanges?.length ?? 0) > 0;
-		});
 	}
 
 	/**
@@ -377,30 +421,69 @@
 	 * @returns {boolean} `true` si le style ne doit jamais être affiché dans ce contexte.
 	 */
 	function isStyleUnsupported(category: Category, style: Style): boolean {
+		if (
+			!display.compact &&
+			(isTextProperty(style.id) ||
+				/^(?:(?:surah-name|reciter-name|verse-number)-(?:horizontal|vertical)-position|(?:reciter|surah)-opacity)$/.test(
+					style.id
+				))
+		)
+			return true;
 		const selection = globalState.getStylesState.currentSelection;
-		const selectedSubtitles = globalState.getStylesState.selectedSubtitles.length > 0;
-		const selectedVideos = globalState.getStylesState.selectedVideos.length > 0;
+		const selectedSubtitles = activeClipIds.length > 0;
+		const selectedVideos = globalState.selectedStyleVideos.length > 0;
+
+		const speech = globalState.currentProject?.kind === 'speech';
+		if (
+			[
+				'reciter-show-arabic',
+				'reciter-size',
+				'reciter-arabic-opacity',
+				'reciter-arabic-color',
+				'reciter-latin-spacing'
+			].includes(style.id)
+		) {
+			const person = speech
+				? SpeakersManager.getSpeakerObject(project.detail.speaker)
+				: RecitersManager.getReciterObject(project.detail.reciter);
+			if (!person.arabic && person.number === -1) return true;
+		}
+		const target = currentStyleTarget();
+		if (style.id.startsWith('word-phonetics') || style.id.startsWith('word-translation'))
+			return speech || target !== 'arabic';
+		if (['salawat-as-symbol', 'text-orientation'].includes(style.id))
+			return !speech || target !== 'arabic';
+		if (speech && selection !== 'global') {
+			const quran = target.endsWith('-quran');
+			const reference = quran || target.endsWith('-citation');
+			if (
+				[
+					'riwayah',
+					'verse-number-new-line',
+					'basmala-style',
+					'basmala-scale',
+					'istiadha-style',
+					'istiadha-scale'
+				].includes(style.id)
+			)
+				return true;
+			if (
+				reference &&
+				['show-subtitles', 'line-height', 'max-height', 'max-line', 'text-direction'].includes(
+					style.id
+				)
+			)
+				return true;
+			if (
+				!quran &&
+				(style.id.includes('verse-number') ||
+					style.id.includes('decorative-brackets') ||
+					style.id === 'mushaf-style')
+			)
+				return true;
+		}
 
 		if (selectedVideos && !isGlobalClipStyleId(style.id as StyleName)) return true;
-
-		if (style.id === 'reactive-font-size' || style.id === 'reactive-y-position') return true;
-		if (
-			LEGACY_TIMED_OVERLAY_STYLE_IDS.has(style.id) &&
-			category.styles.some((candidate) => candidate.id.endsWith('time-ranges'))
-		)
-			return true;
-		if (
-			category.id === 'general' &&
-			[
-				'media-fill',
-				'media-scale',
-				'media-rotation',
-				'media-position-x',
-				'media-position-y'
-			].includes(style.id) &&
-			globalState.getVideoTrack.clips.length === 0
-		)
-			return true;
 
 		if (
 			selection === 'arabic' &&
@@ -420,7 +503,7 @@
 			if (selection !== 'arabic') return true;
 			const isIstiadha = style.id.startsWith('istiadha-');
 			const subtitleType = isIstiadha ? "Isti'adha" : 'Basmala';
-			const selected = globalState.getStylesState.selectedSubtitles;
+			const selected = selectedSubtitles ? globalState.selectedStyleSubtitles : [];
 			const hasUnsupportedSelection =
 				selected.length > 0
 					? selected.some(
@@ -476,13 +559,6 @@
 		)
 			return true;
 
-		if (
-			category.id === 'word-by-word-highlight' &&
-			['wbw-always-show-verse-number', 'wbw-show-current-word-only'].includes(style.id) &&
-			selection !== 'arabic'
-		)
-			return true;
-
 		return false;
 	}
 
@@ -491,6 +567,8 @@
 	 * @returns {boolean} `true` si la police ne peut pas être modifiée manuellement.
 	 */
 	function isMushafFontLocked(): boolean {
+		if (globalState.currentProject?.kind === 'speech' && currentStyleTarget() !== 'arabic-quran')
+			return false;
 		return (
 			globalState.getStylesState.currentSelection === 'arabic' &&
 			(getEffectiveStyleValues('riwayah').some((value) => String(value ?? 'Hafs') !== 'Hafs') ||
@@ -508,246 +586,9 @@
 	 * @returns {boolean} `true` si le style dépend d'une fonctionnalité inactive.
 	 */
 	function isStyleInactiveByDependency(category: Category, style: Style): boolean {
-		const id = style.id;
-		const target = currentStyleTarget();
-
-		if (target !== 'global' && id !== 'show-subtitles' && !isFeatureEnabled('show-subtitles')) {
-			return true;
-		}
-
-		if (
-			target !== 'global' &&
-			[
-				'verse-number-color',
-				'verse-number-new-line',
-				'verse-number-format',
-				'verse-number-position',
-				'verse-number-numeral-system'
-			].includes(id) &&
-			!isFeatureEnabled('show-verse-number')
-		)
-			return true;
-
-		if (category.id === 'general') {
-			if (id === 'video-clip-transition-duration') {
-				return (
-					!isFeatureEnabled('video-clip-transition', category) ||
-					getEffectiveStyleValues('video-clip-transition', category).every(
-						(value) => value === 'none'
-					)
-				);
-			}
-			if (id === 'spacing') return !isFeatureEnabled('anti-collision', category);
-		}
-
-		if (category.id === 'overlay') {
-			if (
-				[
-					'video-frame-enable',
-					'video-frame-content-above',
-					'video-frame-color',
-					'video-frame-vertical-size',
-					'video-frame-horizontal-size',
-					'video-frame-radius',
-					'video-frame-softness'
-				].includes(id)
-			) {
-				return id !== 'video-frame-enable' && !isFeatureEnabled('video-frame-enable', category);
-			}
-			if (id !== 'overlay-enable' && !isFeatureEnabled('overlay-enable', category)) return true;
-			const overlayModes = getEffectiveStyleValues('background-overlay-mode', category).map(String);
-			if (
-				[
-					'background-overlay-fade-intensity',
-					'background-overlay-fade-coverage',
-					'background-overlay-fade-softness',
-					'background-overlay-fade-curve',
-					'background-overlay-fade-invert',
-					'background-overlay-fade-position-x',
-					'background-overlay-fade-position-y',
-					'background-overlay-fade-width',
-					'background-overlay-fade-height'
-				].includes(id) &&
-				overlayModes.every((value) => value === 'uniform')
-			)
-				return true;
-			if (
-				['background-overlay-fade-position-x', 'background-overlay-fade-position-y'].includes(id) &&
-				overlayModes.every((value) => value !== 'fade-vignette')
-			)
-				return true;
-			if (
-				['background-overlay-fade-width', 'background-overlay-fade-height'].includes(id) &&
-				overlayModes.every(
-					(value) =>
-						value !== 'fade-vignette' &&
-						value !== 'fade-four-corners' &&
-						!['fade-top-left', 'fade-top-right', 'fade-bottom-left', 'fade-bottom-right'].includes(
-							value
-						)
-				)
-			)
-				return true;
-		}
-
-		if (category.id === 'surah-name') {
-			if (id !== 'show-surah-name' && !isFeatureEnabled('show-surah-name', category)) return true;
-			if (
-				[
-					'surah-name-time-ranges',
-					'surah-name-time-appearance',
-					'surah-name-time-disappearance'
-				].includes(id) &&
-				isFeatureEnabled('surah-name-always-show', category)
-			)
-				return true;
-			if (
-				['surah-calligraphy-style', 'surah-size'].includes(id) &&
-				!isFeatureEnabled('surah-show-arabic', category)
-			)
-				return true;
-			if (
-				['surah-name-format', 'surah-latin-spacing'].includes(id) &&
-				!isFeatureEnabled('surah-show-latin', category)
-			)
-				return true;
-			if (
-				id === 'surah-latin-text-style' &&
-				!isFeatureEnabled('surah-show-arabic', category) &&
-				!isFeatureEnabled('surah-show-latin', category)
-			)
-				return true;
-		}
-
-		if (category.id === 'reciter-name') {
-			if (
-				id !== 'show-reciter-name' &&
-				id !== 'reciter-name' &&
-				!isFeatureEnabled('show-reciter-name', category)
-			)
-				return true;
-			if (
-				[
-					'reciter-name-time-ranges',
-					'reciter-name-time-appearance',
-					'reciter-name-time-disappearance'
-				].includes(id) &&
-				isFeatureEnabled('reciter-name-always-show', category)
-			)
-				return true;
-			if (id === 'reciter-size' && !isFeatureEnabled('reciter-show-arabic', category)) return true;
-			if (
-				['reciter-name-format', 'reciter-latin-spacing'].includes(id) &&
-				!isFeatureEnabled('reciter-show-latin', category)
-			)
-				return true;
-			if (
-				id === 'reciter-latin-text-style' &&
-				!isFeatureEnabled('reciter-show-arabic', category) &&
-				!isFeatureEnabled('reciter-show-latin', category)
-			)
-				return true;
-		}
-
-		if (category.id === 'ayah-container') {
-			if (id !== 'ayah-container-image' && !isFeatureEnabled('ayah-container-image', category))
-				return true;
-			if (
-				['ayah-container-time-ranges', 'time-appearance', 'time-disappearance'].includes(id) &&
-				isFeatureEnabled('always-show', category)
-			)
-				return true;
-		}
-
-		if (category.id === 'verse-number') {
-			return id !== 'show-verse-number' && !isFeatureEnabled('show-verse-number', category);
-		}
-
-		if (category.id === 'background') {
-			if (
-				!['background-enable', 'max-height', 'width'].includes(id) &&
-				!isFeatureEnabled('background-enable', category)
-			)
-				return true;
-			if (
-				['time-ranges', 'time-appearance', 'time-disappearance'].includes(id) &&
-				isFeatureEnabled('always-show', category)
-			)
-				return true;
-		}
-
-		const categoryEnablers: Record<string, string> = {
-			border: 'border-enable',
-			shadow: 'shadow-enable',
-			outline: 'outline-enable',
-			'text-glow': 'text-glow-enable',
-			'text-neon': 'text-neon-enable',
-			'line-background': 'line-background-enable'
-		};
-		const enabler = categoryEnablers[category.id];
-		if (enabler && id !== enabler && !isFeatureEnabled(enabler, category)) return true;
-
-		if (category.id === 'word-by-word-highlight') {
-			if (getWordByWordHintTarget()) return true;
-
-			if (
-				isFeatureEnabled('wbw-show-current-word-only', category) &&
-				![
-					'wbw-show-current-word-only',
-					'wbw-current-word-custom-css',
-					'enable-wbw-current-word-opacity',
-					'wbw-current-word-opacity',
-					'enable-wbw-line-background',
-					'wbw-line-background-color',
-					'wbw-line-background-position',
-					'wbw-line-background-height',
-					'wbw-line-background-padding'
-				].includes(id)
-			)
-				return true;
-
-			if (id === 'wbw-current-word-opacity') {
-				return !isFeatureEnabled('enable-wbw-current-word-opacity', category);
-			}
-			if (id === 'wbw-color') {
-				return !isFeatureEnabled('enable-wbw-highlight', category);
-			}
-			if (id === 'wbw-persist-color') {
-				return ![
-					'enable-wbw-highlight',
-					'enable-wbw-underline',
-					'enable-wbw-glow',
-					'enable-wbw-background',
-					'enable-wbw-line-background',
-					'enable-wbw-current-word-opacity'
-				].some((styleId) => isFeatureEnabled(styleId, category));
-			}
-			if (id === 'wbw-bg-color') return !isFeatureEnabled('enable-wbw-background', category);
-			if (
-				[
-					'wbw-line-background-color',
-					'wbw-line-background-position',
-					'wbw-line-background-height',
-					'wbw-line-background-padding'
-				].includes(id)
-			) {
-				return !isFeatureEnabled('enable-wbw-line-background', category);
-			}
-			if (id === 'wbw-underline-thickness') {
-				return !isFeatureEnabled('enable-wbw-underline', category);
-			}
-			if (['wbw-glow-color', 'wbw-glow-blur'].includes(id)) {
-				return !isFeatureEnabled('enable-wbw-glow', category);
-			}
-			if (id === 'wbw-always-show-verse-number') {
-				return !isFeatureEnabled('wbw-reveal-on-recitation', category);
-			}
-			if (id === 'wbw-keep-specific-word-style') {
-				return !isFeatureEnabled('wbw-reveal-specific-word-style', category);
-			}
-		}
-
-		return false;
+		return isStyleInactive(currentStyleTarget(), category.id, style.id, (key) =>
+			overlay && key === category.ui?.headerStyle ? [true] : getEffectiveStyleValues(key, category)
+		);
 	}
 
 	/**
@@ -789,23 +630,33 @@
 		];
 	}
 
+	/** @param {Style} style General setting. @returns {boolean} Quran-specific setting. */
+	function isQuran(style: Style): boolean {
+		return /^(riwayah|mushaf-style|word-phonetics|word-translation|basmala-|istiadha-|show-verse-number|verse-number-|show-decorative-brackets|decorative-brackets-font-family)/.test(
+			style.id
+		);
+	}
 	/**
+	 * @param {StylePanel} panel Active tab.
 	 * Retourne les styles pertinents à afficher dans une catégorie.
 	 * @param {Category} category Catégorie à filtrer.
 	 * @returns {Style[]} Styles visibles.
 	 */
-	function getVisibleStyles(category: Category): Style[] {
+	function getVisibleStyles(category: Category, panel: StylePanel): Style[] {
 		const styles = getDisplayCategoryStyles(category);
 		const headerStyleId = category.ui?.headerStyle;
 
 		return styles.filter((style) => {
-			if (style.id === headerStyleId) return false;
+			if (
+				(layout || display.compact) &&
+				category.id === 'general' &&
+				['essentials', 'quran'].includes(panel.id) &&
+				isQuran(style) !== (panel.id === 'quran')
+			)
+				return false;
+			if (style.id === headerStyleId || style.valueType === 'animation') return false;
 			if (isStyleUnsupported(category, style) || !matchesStyleSearch(style, category)) return false;
-			return (
-				styleSearchQuery() !== '' ||
-				(category.id === 'background' && isBackgroundMaxHeightMissing()) ||
-				!isStyleInactiveByDependency(category, style)
-			);
+			return styleSearchQuery() !== '' || !isStyleInactiveByDependency(category, style);
 		});
 	}
 
@@ -836,15 +687,28 @@
 	 */
 	function getStyleControlGroups(category: Category, styles: Style[]): StyleControlGroup[] {
 		if (styleSearchQuery() !== '') return [{ styles }];
-
 		const definitions = category.ui?.groups;
+		if (layout && category.id === 'text') {
+			const spacing = new Set(definitions?.find((group) => group.id === 'spacing')?.styleIds);
+			const groups: StyleControlGroup[] = [
+				{
+					label: 'groupTypography',
+					styles: styles.filter((style) => !spacing.has(style.id as StyleName))
+				},
+				{
+					label: 'groupSpacing',
+					styles: styles.filter((style) => spacing.has(style.id as StyleName))
+				}
+			];
+			return groups.filter((group) => group.styles.length);
+		}
 		if (!definitions) return [{ styles }];
 
 		const stylesById = new Map(styles.map((style) => [style.id, style]));
 		const groups: StyleControlGroup[] = definitions
-			.map(({ id, styleIds, layerControl }) => ({
-				label: getStyleGroupCopyKey(id),
-				layerControl,
+			.map(({ id, styleIds }) => ({
+				label:
+					category.id === 'reciter-name' && id === 'basics' ? undefined : getStyleGroupCopyKey(id),
 				styles: styleIds.flatMap((styleId) => {
 					const style = stylesById.get(styleId);
 					if (!style) return [];
@@ -861,7 +725,7 @@
 			else groups.push({ label: 'groupAdvanced', styles: remainingStyles });
 		}
 
-		return groups.length > 1 || groups.some((group) => group.layerControl) ? groups : [{ styles }];
+		return (layout && category.id === 'general') || groups.length > 1 ? groups : [{ styles }];
 	}
 
 	/**
@@ -871,14 +735,15 @@
 	 * @returns {boolean} `true` si le style ne peut pas être modifié dans son contexte actuel.
 	 */
 	function isStyleDisabled(category: Category, style: Style): boolean {
+		const id = style.id === 'overlay-custom-css' ? 'overlay-svg' : category.id;
 		return (
+			(!!overlay &&
+				!!category.ui?.headerStyle &&
+				style.id !== category.ui.headerStyle &&
+				!isFeatureEnabled(category.ui.headerStyle, category)) ||
+			!!layerFlags(project.content, id).locked ||
+			!!layerFlags(project.content, layer ?? currentStyleTarget()).locked ||
 			(style.id === 'font-family' && isMushafFontLocked()) ||
-			(category.id === 'background' &&
-				!['max-height', 'width'].includes(style.id) &&
-				isBackgroundMaxHeightMissing()) ||
-			(category.id === 'word-by-word-highlight' &&
-				['wbw-line-background-position', 'wbw-line-background-height'].includes(style.id) &&
-				isFeatureEnabled('line-background-enable')) ||
 			(styleSearchQuery() !== '' && isStyleInactiveByDependency(category, style))
 		);
 	}
@@ -889,17 +754,16 @@
 	 * @returns {boolean} `true` si le panneau contient un résultat.
 	 */
 	function panelHasSearchResult(panel: StylePanel): boolean {
-		if (panel.customContent) {
-			return globalState.getCustomClipTrack.clips.some((clip) => {
-				const category = (clip as CustomTextClip).category;
-				return !!category && getVisibleCustomStyles(category, styleSearchQuery()).length > 0;
-			});
-		}
+		if (layout && panel.id === 'layout') return !!layoutMatches;
+		if (panel.id === 'misc')
+			return ['hifz', $LL.style.hifzMode(), $LL.style.enableHifzMode()].some((label) =>
+				label.toLowerCase().includes(styleSearchQuery())
+			);
 
 		return getPanelCategories(panel).some((category) => {
 			const headerStyle = getCategoryHeaderStyle(category);
 			return (
-				getVisibleStyles(category).length > 0 ||
+				getVisibleStyles(category, panel).length > 0 ||
 				(!!headerStyle && matchesStyleSearch(headerStyle, category))
 			);
 		});
@@ -919,6 +783,7 @@
 	$effect(() => {
 		const categoryId = globalState.getStylesState.scrollAndHighlight;
 		if (!categoryId) return;
+		revealSettings?.();
 
 		const panel = stylePanels().find((candidate) => candidate.categoryIds.includes(categoryId));
 		globalState.getStylesState.currentPanel = panel?.id ?? stylePanels()[0]?.id ?? '';
@@ -931,9 +796,15 @@
 			const element = stylesContainer?.querySelector(`[data-category="${categoryId}"]`);
 			if (!element) return;
 
+			element.querySelector<HTMLButtonElement>('.section-title[aria-expanded=false]')?.click();
+			if (overlay) {
+				stylesContainer?.scrollTo({ top: 0 });
+				return;
+			}
 			element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			stylesContainer?.querySelector('.highlight')?.classList.remove('highlight');
 			element.classList.add('highlight');
-			setTimeout(() => element.classList.remove('highlight'), 2000);
+			setTimeout(() => element.classList.remove('highlight'), 900);
 		});
 
 		globalState.getStylesState.scrollAndHighlight = null;
@@ -941,145 +812,196 @@
 </script>
 
 <div
-	class="bg-secondary h-full border border-color mx-0.5 rounded-xl relative flex flex-col shadow"
+	class:studio={!!layout || display.compact}
+	class="bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow"
 >
 	{#if presetLibraryOpen}
-		<PresetLibrary onBack={closePresetLibrary} />
+		{#key project}<PresetLibrary onBack={closePresetLibrary} />{/key}
 	{:else}
-		<StyleEditorHeader panels={stylePanels()} {openPresetLibrary} {getPanelLabel} {selectPanel} />
-		<div
-			class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3"
-			bind:this={stylesContainer}
-			onscroll={() => {
-				globalState.currentProject!.projectEditorState.stylesEditor.scrollPosition =
-					stylesContainer?.scrollTop || 0;
-			}}
-		>
-			{#if globalState.settings?.persistentUiState.showFirstVideoGuide !== false && !globalState.currentProject!.projectEditorState.styleGuideDismissed}
-				<section class="style-start-guide">
-					<div class="style-guide-icon" aria-hidden="true">
-						<span class="material-icons-outlined">style</span>
+		<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
+			<StyleEditorHeader
+				{layer}
+				panels={stylePanels()}
+				{openPresetLibrary}
+				{getPanelLabel}
+				{selectPanel}
+			/>
+			<div
+				class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"
+				bind:this={desktopContainer}
+				onscroll={rememberPosition}
+			>
+				{#if !layout && globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0}
+					<div class="style-empty-state border-amber-400/40 bg-amber-500/10 text-amber-100">
+						<span class="material-icons-outlined text-xl">info</span>
+						<p>{$LL.editor.cannotEditGlobalWithSelection()}</p>
 					</div>
-					<div class="min-w-0 flex-1">
-						<h2>{styleGuideCopy.styleGuideTitle()}</h2>
-						<p>{styleGuideCopy.styleGuideDescription()}</p>
-						<div class="style-guide-actions">
-							<button type="button" class="btn-accent" onclick={openPresetLibrary}>
-								<span class="material-icons-outlined">dashboard_customize</span
-								>{$LL.editor.presetsLabel()}
-							</button>
-							<button type="button" class="btn" onclick={dismissStyleGuide}
-								>{styleGuideCopy.customizeStyles()}</button
-							>
-						</div>
+				{:else if globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0}
+					<div class="style-empty-state">
+						<span class="material-icons-outlined text-xl">translate</span>
+						<p>{$LL.editor.noTranslationsYet()}</p>
 					</div>
-					<button
-						type="button"
-						class="style-guide-close"
-						aria-label={$LL.common.close()}
-						onclick={dismissStyleGuide}
-					>
-						<span class="material-icons">close</span>
-					</button>
-				</section>
-			{/if}
-			{#if globalState.getStylesState.getCurrentSelection() === 'global' && globalState.getStylesState.selectedSubtitles.length > 0}
-				<div class="style-empty-state border-amber-400/40 bg-amber-500/10 text-amber-100">
-					<span class="material-icons-outlined text-xl">info</span>
-					<p>{$LL.editor.cannotEditGlobalWithSelection()}</p>
-				</div>
-			{:else if globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0}
-				<div class="style-empty-state">
-					<span class="material-icons-outlined text-xl">translate</span>
-					<p>{$LL.editor.noTranslationsYet()}</p>
-				</div>
-			{:else if styleSearchQuery() !== '' && visiblePanels().length === 0}
-				<div class="style-empty-state">
-					<span class="material-icons-outlined text-xl">search_off</span>
-					<p>{getStyleUiCopy('noMatchingStyles')}</p>
-					<button type="button" class="btn mt-2 px-3 py-1.5 text-xs" onclick={clearSearch}>
-						{$LL.editor.clearSearch()}
-					</button>
-				</div>
-			{:else}
-				{#each visiblePanels() as panel (panel.id)}
-					<div
-						id={'style-panel-' + panel.id}
-						class="style-panel-content"
-						aria-label={getPanelLabel(panel)}
-					>
-						{#if styleSearchQuery() !== '' && panel.customContent}
-							<div class="style-panel-result-heading">
-								<span class="material-icons-outlined text-accent text-[18px]!">{panel.icon}</span>
-								<h3>{getPanelLabel(panel)}</h3>
-							</div>
-						{/if}
-
-						{#if panel.customContent}
-							<CustomContentPanel />
-						{:else}
-							{#if panel.categoryNavigation && styleSearchQuery() === ''}
-								<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>
-									{#each getPanelCategories(panel) as category (category.id)}
-										{@const categoryLabel = getStyleName(category.id, get(LL))}
-										<button
-											type="button"
-											aria-pressed={getActivePanelCategoryId(panel) === category.id}
-											class:style-category-tab-active={getActivePanelCategoryId(panel) ===
-												category.id}
-											class="style-category-tab"
-											onclick={() => selectPanelCategory(panel.id, category.id)}
-										>
-											<span class="material-icons-outlined text-[16px]!">{category.icon}</span>
-											<span>{categoryLabel}</span>
-										</button>
-									{/each}
+				{:else if styleSearchQuery() !== '' && visiblePanels().length === 0 && !hits.length}
+					<div class="style-empty-state">
+						<span class="material-icons-outlined text-xl">search_off</span>
+						<p>{getStyleUiCopy('noMatchingStyles')}</p>
+						<button type="button" class="btn mt-2 px-3 py-1.5 text-xs" onclick={clearSearch}>
+							{$LL.editor.clearSearch()}
+						</button>
+					</div>
+				{:else}
+					<EffectResults results={hits} />
+					{#each visiblePanels() as panel (panel.id)}
+						<div
+							id={'style-panel-' + panel.id}
+							class="style-panel-content"
+							aria-label={getPanelLabel(panel)}
+						>
+							{#if panel.id === 'misc'}
+								<div class="flex items-center justify-between gap-3">
+									<div class="min-w-0">
+										<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>
+										<p class="mt-0.5 text-xs leading-relaxed text-secondary">
+											{$LL.style.createMemorizationVideos()}
+										</p>
+									</div>
+									<button
+										type="button"
+										class="btn shrink-0 px-2 py-1.5 text-xs"
+										onclick={() => void ModalManager.hifzRepetitionModal()}
+									>
+										{$LL.style.enableHifzMode()}
+									</button>
 								</div>
-							{/if}
-
-							{#each getVisiblePanelCategories(panel) as category (category.id)}
-								{@const visibleStyles = getVisibleStyles(category)}
-								{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
-								{@const headerStyle = getCategoryHeaderStyle(category)}
-								{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
-									<StyleCategoryBlock
-										{category}
-										{visibleStyles}
-										{styleGroups}
-										{headerStyle}
-										target={currentStyleTarget()}
-										searchActive={styleSearchQuery() !== ''}
-										mushafFontLocked={isMushafFontLocked()}
-										backgroundRequiresMaxHeight={category.id === 'background' &&
-											isBackgroundMaxHeightMissing()}
-										wordByWordHint={getWordByWordHintTarget()}
-										{isStyleDisabled}
-										{getStyleUiCopy}
-									/>
+							{:else if layout && panel.id === 'layout'}
+								{@const element = overlay && getCategoriesToDisplay().find((c) => c.id === layer)}
+								{#if element && element.ui?.headerStyle && !isFeatureEnabled(element.ui.headerStyle, element)}
+									<div inert class="opacity-50">{@render layout?.()}</div>
+								{:else}
+									{@render layout?.()}
 								{/if}
-							{/each}
-						{/if}
-					</div>
-				{/each}
-			{/if}
+							{:else}
+								{#if panel.categoryNavigation && styleSearchQuery() === ''}
+									<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>
+										{#each getPanelCategories(panel) as category (category.id)}
+											{@const categoryLabel = getStyleName(
+												styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
+												$LL
+											)}
+											<button
+												type="button"
+												aria-pressed={getActivePanelCategoryId(panel) === category.id}
+												class:style-category-tab-active={getActivePanelCategoryId(panel) ===
+													category.id}
+												class="style-category-tab"
+												onclick={() => selectPanelCategory(panel.id, category.id)}
+											>
+												<span class="material-icons-outlined text-[16px]!">{category.icon}</span>
+												<span>{categoryLabel}</span>
+											</button>
+										{/each}
+									</div>
+								{/if}
+
+								{@const categories = getVisiblePanelCategories(panel)}
+								{@const basics =
+									layout &&
+									panel.id === 'essentials' &&
+									!styleSearchQuery() &&
+									categories.some((c) => c.id === 'text')
+										? categories.find((c) => c.id === 'general')
+										: undefined}
+								{#each categories.filter((c) => c !== basics) as category (category.id)}
+									{@const visibleStyles =
+										basics && category.id === 'text'
+											? [...getVisibleStyles(basics, panel), ...getVisibleStyles(category, panel)]
+											: getVisibleStyles(category, panel)}
+									{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
+									{@const headerStyle = getCategoryHeaderStyle(category)}
+									{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category)))}
+										<StyleCategoryBlock
+											compactSections={!!layout || display.compact}
+											quran={panel.id === 'quran'}
+											{category}
+											{visibleStyles}
+											{styleGroups}
+											{headerStyle}
+											target={custom ? layer! : currentStyleTarget()}
+											searchActive={styleSearchQuery() !== ''}
+											mushafFontLocked={isMushafFontLocked()}
+											{isStyleDisabled}
+											{getStyleUiCopy}
+										/>
+									{/if}
+								{/each}
+							{/if}
+						</div>
+					{/each}
+				{/if}
+			</div>
 		</div>
 	{/if}
 </div>
 
 <style>
+	.studio {
+		border: 0;
+		box-shadow: none;
+		margin: 0;
+		min-height: 0;
+		flex: 1;
+		border-radius: 0;
+	}
+	.studio .style-settings-scroll {
+		padding: 0;
+		overflow-x: hidden;
+	}
+	.studio .style-panel-content {
+		gap: 0;
+	}
+	.studio #style-panel-misc {
+		padding: 12px 16px;
+	}
+	.studio .style-category-tabs {
+		padding: 6px;
+	}
+	.studio :global(.style-category-block) {
+		border: 0;
+		border-radius: 0;
+		margin-inline: 16px;
+		padding: 0;
+	}
+	.studio :global(.style-category-block + .style-category-block) {
+		border-top: 1px solid var(--border-color);
+	}
+	.studio :global(.style-category-heading) {
+		padding: 0;
+		min-height: 46px;
+		border: none;
+		gap: 4px;
+		margin: 0;
+	}
+	.studio :global(.style-category-block-collapsed .style-control-groups) {
+		display: none;
+	}
+	.settings-content {
+		display: contents;
+	}
+	@media (width < 64rem) {
+		.settings-content {
+			display: block;
+			overflow-y: auto;
+			min-height: 0;
+		}
+		.style-settings-scroll {
+			overflow: visible;
+		}
+	}
+
 	.style-panel-content {
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
-	}
-
-	.style-panel-result-heading {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		font-size: 0.85rem;
-		font-weight: 700;
-		color: var(--text-primary);
 	}
 
 	.style-category-tabs {
@@ -1127,8 +1049,9 @@
 	}
 
 	:global(.style-category-block.highlight) {
-		border-color: #facc15;
-		background: color-mix(in srgb, #facc15 12%, var(--bg-secondary));
+		animation: none;
+		border-color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-secondary));
 	}
 
 	.style-empty-state {
@@ -1145,78 +1068,5 @@
 		color: var(--text-secondary);
 		font-size: 0.8rem;
 		text-align: center;
-	}
-
-	.style-start-guide {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.7rem;
-		margin-bottom: 0.75rem;
-		border: 1px solid color-mix(in srgb, var(--accent-primary) 38%, var(--border-color));
-		border-radius: 0.75rem;
-		padding: 0.75rem;
-		background: linear-gradient(
-			135deg,
-			color-mix(in srgb, var(--accent-primary) 11%, var(--bg-secondary)),
-			var(--bg-secondary)
-		);
-	}
-	.style-guide-icon {
-		display: flex;
-		height: 2.25rem;
-		width: 2.25rem;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: center;
-		border-radius: 0.65rem;
-		background: color-mix(in srgb, var(--accent-primary) 15%, transparent);
-		color: var(--accent-primary);
-	}
-	.style-start-guide h2 {
-		color: var(--text-primary);
-		font-size: 0.78rem;
-		font-weight: 700;
-	}
-	.style-start-guide p {
-		margin-top: 0.18rem;
-		color: var(--text-secondary);
-		font-size: 0.65rem;
-		line-height: 1.4;
-	}
-	.style-guide-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-		margin-top: 0.6rem;
-	}
-	.style-guide-actions button {
-		display: flex;
-		min-height: 2rem;
-		align-items: center;
-		gap: 0.3rem;
-		border-radius: 0.45rem;
-		padding: 0.35rem 0.6rem;
-		font-size: 0.62rem;
-		font-weight: 700;
-	}
-	.style-guide-actions .material-icons-outlined {
-		font-size: 0.95rem;
-	}
-	.style-guide-close {
-		display: flex;
-		height: 1.75rem;
-		width: 1.75rem;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: center;
-		border-radius: 9999px;
-		color: var(--text-secondary);
-	}
-	.style-guide-close:hover {
-		background: var(--bg-accent);
-		color: var(--text-primary);
-	}
-	.style-guide-close .material-icons {
-		font-size: 1rem;
 	}
 </style>

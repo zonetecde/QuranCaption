@@ -1,0 +1,377 @@
+import SpeakersManager from '$lib/classes/project/Speaker';
+import { paintWords } from '$lib/editor/styles/wordStyles.svelte';
+import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
+import {
+	applyStylePresetToProject,
+	getPresetTranslationTargets
+} from '$lib/services/styles/StylePresetApplicationService';
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import { AssetTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
+import { Verse, Word } from '$lib/classes/quran/Quran';
+import { VideoStyle } from '$lib/classes/styles';
+import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
+import {
+	getTranscriptReferenceRenderParts,
+	translatedParts
+} from '$lib/render/transcriptReferences';
+import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
+import Exporter from '$lib/services/export/Exporter';
+import ExportFileService from '$lib/services/export/ExportFileService';
+import { nativeCaptions } from '$lib/render/nativeCaptions';
+import * as references from '$lib/services/speech/TranscriptReferenceService';
+import QPC from '$lib/services/styles/FontProvider';
+import { globalState } from '$lib/runes/globalState.svelte';
+
+beforeEach(() => {
+	initializeClassRegistry();
+	vi.stubGlobal(
+		'fetch',
+		async (path: string) => new Response(readFileSync('static/' + path, 'utf8'))
+	);
+	vi.spyOn(references, 'getCachedTranscriptVerse').mockReturnValue(
+		new Verse(
+			1,
+			['بسم', 'الله', 'الرحمن', 'الرحيم'].map((word) => new Word(word, '', ''))
+		)
+	);
+	vi.spyOn(QPC, 'getQuranVerseGlyphWords').mockReturnValue(['ﭑ', 'ﭒ']);
+	vi.spyOn(QPC, 'getFontNameForVerse').mockReturnValue('QPC2_p001');
+});
+afterEach(() => {
+	globalState.currentProject = null;
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+
+it('keeps a single microphone on the visible name across keyframes and reopening', async () => {
+	const project = new Project(
+		new ProjectDetail('Lesson', 'Omar Suleiman', undefined, undefined, null, null, 'speech'),
+		new ProjectContent(
+			new Timeline([
+				new AssetTrack(TrackType.Audio),
+				new AssetTrack(TrackType.Video),
+				new SpeechTrack(),
+				new CustomTextTrack()
+			])
+		)
+	);
+	const people = SpeakersManager.speakers;
+	try {
+		await SpeakersManager.loadSpeakers();
+		expect(SpeakersManager.speakers).toHaveLength(100);
+		expect(SpeakersManager.speakers.every((person) => person.number === -1)).toBe(true);
+		expect(
+			SpeakersManager.speakers.every((person) => /\p{Script=Arabic}/u.test(person.arabic))
+		).toBe(true);
+		expect(SpeakersManager.getSpeakerObject('نعمان علي خان').latin).toBe('Nouman Ali Khan');
+		project.content.videoStyle = await VideoStyle.getDefaultVideoStyle([], 'speech');
+		const styles = project.content.videoStyle.getStylesOfTarget('global');
+		styles.setStyle('show-reciter-name', true);
+		styles.setStyle('reciter-show-arabic', true);
+		styles.setStyle('reciter-show-latin', true);
+		styles.setKeyframe('show-microphone', 0, false);
+		styles.setKeyframe('show-microphone', 1000, true);
+		styles.setKeyframe('reciter-show-latin', 0, true);
+		styles.setKeyframe('reciter-show-latin', 2000, false);
+		const preview = nativeCaptions(project, 30, [0, 3000]);
+		expect(preview[0].rows.find((r) => r.id === 'reciter-name')?.runs).toEqual([
+			{ text: 'Omar Suleiman' }
+		]);
+		expect(preview[0].rows.find((r) => r.id === 'reciter-name:arabic')?.runs).toEqual([
+			{ text: 'عمر سليمان', font: 'Hafs' }
+		]);
+		expect(
+			preview.map(({ rows }) =>
+				rows.filter((row) => row.styles['show-microphone']).map((row) => row.id)
+			)
+		).toEqual([[], ['reciter-name'], ['reciter-name:arabic']]);
+		expect(nativeCaptions(decodeProject(encodeProject(project)), 30, [0, 3000])).toEqual(preview);
+	} finally {
+		SpeakersManager.speakers = people;
+	}
+});
+
+it('composes a mixed speech paragraph and a trimmed translation identically after reopening', async () => {
+	const track = new SpeechTrack();
+	const project = new Project(
+		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
+		new ProjectContent(
+			new Timeline([
+				new AssetTrack(TrackType.Audio),
+				new AssetTrack(TrackType.Video),
+				track,
+				new CustomTextTrack()
+			])
+		)
+	);
+	const edition = new Edition('en', 'English', 'Author', 'English', 'ltr', '', '', '', '');
+	const first = textPart('Intro');
+	const said = citationPart('dit');
+	const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
+	const last = textPart('fin');
+	const tr = new SpeechTranslation([first, said, verse, last], 'reviewed');
+	tr.manuallyEdited = true;
+	tr.textPart(first.id).text = 'Begin';
+	tr.textPart(said.id).text = 'quoted';
+	tr.textPart(last.id).text = 'end';
+	tr.parts[verse.id].wbwRanges = [{ arabicWordIndex: 1, startUnitIndex: 0, endUnitIndex: 1 }];
+	tr.parts[last.id].wbwRanges = [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }];
+	tr.quranPart(verse.id).selection = {
+		startUnitIndex: 1,
+		endUnitIndex: 2,
+		isBruteForce: false,
+		manualText: ''
+	};
+	const clip = new SpeechClip(0, 5000, [first, said, verse, last], { English: tr }, true, 1, {
+		source: 'api',
+		timeFrom: 0,
+		timeTo: 5,
+		words: [0, 1, 2, 3, 4].map((start) => ({ start, end: start + 1 }))
+	});
+	track.clips = [clip];
+	const translations = project.content.projectTranslation;
+	translations.addedTranslationEditions = [edition];
+	translations.versesTranslations.English = { '1:1': 'first second third fourth' };
+	const video = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
+	project.content.videoStyle = video;
+	video.getStylesOfTarget('arabic').setStyle('wbw-enable', true);
+	video
+		.getStylesOfTarget('arabic')
+		.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
+	video.getStylesOfTarget('arabic').setStyle('text-orientation', 'ltr');
+	video.getStylesOfTarget('arabic-citation').setStyleForClips([clip.id], 'text-color', '#452dee');
+	video.getStylesOfTarget('English-citation').setStyle('font-size', 66);
+	video.getStylesOfTarget('English').setStyle('wbw-enable', true);
+	video
+		.getStylesOfTarget('English')
+		.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
+	const flags = { bold: true, italic: false, underline: false };
+	paintWords(
+		project,
+		[
+			JSON.stringify([clip.id, 'arabic', said.id, 0]),
+			JSON.stringify([clip.id, 'arabic', verse.id, 1])
+		],
+		{ ...flags, appearance: { size: 120, outlineColor: '#102030' } }
+	);
+	paintWords(
+		project,
+		[
+			JSON.stringify([clip.id, 'English', verse.id, 1]),
+			JSON.stringify([clip.id, 'English', last.id, 0])
+		],
+		flags
+	);
+	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', false);
+	expect(
+		video.getStylesOfTarget('global').getEffectiveValue('reciter-name-vertical-position')
+	).toBe(-425);
+	expect(video.getStylesOfTarget('global').getEffectiveValue('background-overlay-mode')).toBe(
+		'fade-up'
+	);
+	video.getStylesOfTarget('global').setStyle('show-reciter-name', true);
+	// Une saisie manuelle peut laisser du silence avant, après et entre les mots.
+	clip.alignmentMetadata!.source = 'manual';
+	clip.wbwTimestampsManuallyEdited = true;
+	clip.alignmentMetadata!.words = [1, 1.5, 2, 3, 3.5].map((start) => ({ start, end: start + 0.5 }));
+	const [preview] = nativeCaptions(project, 30, [0, 1000]);
+	const reopened = decodeProject(encodeProject(project));
+	const [reloaded] = reopened.content.timeline.getSubtitleTrack().clips;
+	expect((reloaded as SpeechClip).translations.English.manuallyEdited).toBe(true);
+	const [mp4] = nativeCaptions(reopened, 30);
+	expect(mp4.rows).toEqual(preview.rows);
+	const source = preview.rows.find((r) => r.id === 'arabic')!;
+	expect(source.styles['text-direction']).toBe(false);
+	expect(source.times).toEqual([1000, 1500, 2000, 3000, 3500].map((i) => [i, i + 500]));
+	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({ font: 'QPC2_p001', words: [3] });
+	const quote = source.runs.find((r) => r.text === 'dit')!;
+	expect(quote).toMatchObject({ bold: true });
+	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({
+		bold: true,
+		appearance: { size: 120, outlineColor: '#102030' }
+	});
+	expect(source.runs.find((r) => r.text === 'ﭑ')).toMatchObject({ bold: false });
+	expect(source.runs.find((r) => r.text === 'fin')).toMatchObject({ bold: false });
+	expect(source.styles[quote.part + 'text-color']).toBe('#452dee');
+	const translated = preview.rows.find((r) => r.id === 'English')!;
+	expect(translated.runs.map((r) => r.text).join('')).toBe('Begin quoted second third end');
+	expect(translated.runs.find((r) => r.text === 'second')).toMatchObject({
+		bold: false,
+		words: [3]
+	});
+	expect(translated.runs.find((r) => r.text === 'third')).toMatchObject({ bold: true, words: [3] });
+	expect(translated.runs.find((r) => r.text === 'end')).toMatchObject({ bold: true, words: [4] });
+	globalState.currentProject = project;
+	const validate = vi
+		.spyOn(references, 'validateTranscriptQuranReferences')
+		.mockResolvedValue(null);
+	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.json');
+	await Exporter.exportSubtitlesJson(globalState.currentProject!);
+	expect(validate).toHaveBeenCalledWith(clip.parts);
+	const json = JSON.parse(save.mock.calls[0][1]).segments[0];
+	expect(json.displayText).toBe('Intro dit بسم الله fin');
+	expect(json.parts).toEqual(clip.parts);
+	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', true);
+	video.getStylesOfTarget('English-quran').setStyle('verse-number-format', '<number>. ');
+	const numbered = nativeCaptions(project, 30)[0].rows.find((row) => row.id === 'English')!;
+	expect(numbered.runs.map((run) => run.text).join('')).toMatch(
+		/^Begin quoted \S+\. second third end$/u
+	);
+	expect(json.translations.English).toMatchObject({
+		text: 'Begin quoted second third end',
+		parts: tr.parts
+	});
+	expect(
+		translated.styles[translated.runs.find((r) => r.text === 'quoted')!.part + 'font-size']
+	).toBe(66);
+	expect(preview.rows.some((row) => row.runs.some((run) => run.text.includes('Speaker')))).toBe(
+		true
+	);
+});
+
+it('keeps reference selectors specific to speech', async () => {
+	const video = await VideoStyle.getDefaultVideoStyle([], 'speech');
+	const state = new Project(
+		new ProjectDetail('T', 'S', undefined, undefined, null, null, 'speech'),
+		new ProjectContent(new Timeline([new SpeechTrack()]))
+	).projectEditorState.stylesEditor;
+	state.currentSelection = 'arabic';
+	state.currentSelectionArabic = 'arabic-quran';
+	expect(video.getStylesOfTarget(state.getCurrentSelection()).findStyle('font-family')?.value).toBe(
+		'QPC2'
+	);
+	expect((await VideoStyle.getDefaultVideoStyle()).doesTargetStyleExist('arabic-citation')).toBe(
+		false
+	);
+});
+
+it('merges source clips and preserves the times of every word in the salawat symbol', async () => {
+	const track = new SpeechTrack();
+	const project = new Project(
+		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
+		new ProjectContent(
+			new Timeline([
+				new AssetTrack(TrackType.Audio),
+				new AssetTrack(TrackType.Video),
+				track,
+				new CustomTextTrack()
+			])
+		)
+	);
+	const clip = new SpeechClip(0, 4000, 'صلى الله عليه وسلم', {}, true, 1, {
+		source: 'api',
+		timeFrom: 0,
+		timeTo: 4,
+		words: [0, 1, 2, 3].map((start) => ({ start, end: start + 1 }))
+	});
+	const next = new SpeechClip(4000, 5000, [citationPart('dit')], {}, true, 1, {
+		source: 'api',
+		timeFrom: 4,
+		timeTo: 5,
+		words: [{ start: 0, end: 1 }]
+	});
+	const edition = new Edition('en', 'English', 'Author', 'English', 'ltr', '', '', '', '');
+	project.content.projectTranslation.addedTranslationEditions = [edition];
+	const translation = new SpeechTranslation(next.parts, 'fetched');
+	translation.textPart(next.parts[0].id).text = 'said';
+	next.translations.English = translation;
+	track.clips = [clip, next];
+	track.applyVisualMergeToAll('*', true);
+	const video = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
+	project.content.videoStyle = video;
+	video.getStylesOfTarget('arabic').setStyle('wbw-enable', true);
+	video
+		.getStylesOfTarget('arabic')
+		.setStyle('animation-11', JSON.stringify({ variant: 0, sync: 'word' }));
+	video.getStylesOfTarget('arabic').setStyle('salawat-as-symbol', true);
+	const frames = nativeCaptions(project, 30);
+	const source = frames[0].rows.find((r) => r.id === 'arabic')!;
+	const translated = frames[0].rows.find((r) => r.id === 'English');
+	expect(translated?.runs.map((r) => r.text).join('')).toContain('said');
+	expect(translated?.ranges).toEqual([[0, 5000]]);
+	expect(source.runs.find((r) => r.text === 'ﷺ')?.words).toEqual([0, 1, 2, 3]);
+	expect(source.runs.find((r) => r.text === 'dit')?.words).toEqual([4]);
+	expect(source.ranges).toEqual([[0, 5000]]);
+	expect(clip.text).toBe('صلى الله عليه وسلم');
+});
+
+it('assigns the three preset categories to a different edition without inheriting overrides', async () => {
+	const edition = new Edition('en', 'English', 'Author', 'English', 'ltr', '', '', '', '');
+	const target = new Edition('fr', 'Français', 'Auteur', 'Français', 'ltr', '', '', '', '');
+	const source = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
+	const destination = new ProjectContent(new Timeline([new SpeechTrack(), new CustomTextTrack()]));
+	destination.videoStyle = await VideoStyle.getDefaultVideoStyle([target], 'speech');
+	destination.projectTranslation.addedTranslationEditions = [target];
+	const quote = source.getStylesOfTarget('English-citation');
+	quote.setStyle('text-color', '#c01a92');
+	quote.setStyleForClips([1], 'text-color', '#000000');
+	source.getStylesOfTarget('English-quran').setStyle('font-size', 64);
+	const data = VideoStylePresetSerializer.serialize(source, new Set());
+	expect(getPresetTranslationTargets(data)).toEqual(['English']);
+	applyStylePresetToProject({
+		data,
+		projectContent: destination,
+		translationAssignments: { Français: 'English' }
+	});
+	expect(
+		destination.videoStyle.getStylesOfTarget('Français-citation').getEffectiveValue('text-color', 1)
+	).toBe('#c01a92');
+	expect(
+		destination.videoStyle.getStylesOfTarget('Français-quran').getEffectiveValue('font-size')
+	).toBe(64);
+});
+
+it('renders a quoted time as a citation rather than a verse', () => {
+	const parts = getTranscriptReferenceRenderParts([citationPart('10:30')], 'Uthmani', 'Hafs');
+	expect(parts[0]).toMatchObject({ text: '10:30', isCitation: true, isQuran: false });
+	expect(references.getCachedTranscriptVerse).not.toHaveBeenCalled();
+});
+
+it('keeps literal text, citations and manual editions separate when duplicate portions are reordered', () => {
+	const clock = citationPart('10:30');
+	const duplicate = citationPart('10:30');
+	const literal = textPart('{{10:30}}');
+	const first = quranPart({ surah: 10, verse: 30, startWord: null, endWord: null });
+	const second = quranPart(first.reference);
+	const tr = new SpeechTranslation([clock, first, literal, duplicate, second], 'reviewed');
+	tr.textPart(clock.id).text = 'ten';
+	tr.textPart(duplicate.id).text = 'half past ten';
+	tr.textPart(literal.id).text = '{{literal}}';
+	tr.quranPart(second.id).selection = {
+		startUnitIndex: 0,
+		endUnitIndex: 0,
+		isBruteForce: true,
+		manualText: 'other reading'
+	};
+	tr.parts[duplicate.id].inlineStyleRuns = [
+		{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
+	];
+	const clip = new SpeechClip(0, 5000, [clock, first, literal, duplicate, second], { English: tr });
+	const catalog = new ProjectContent(new Timeline([])).projectTranslation;
+	clip.setParts([second, duplicate, literal]);
+	const shown = translatedParts(catalog, clip, 'English', tr).filter((part) => part.text);
+	expect(shown.map((part) => part.text.trim())).toEqual([
+		'other reading',
+		'half past ten',
+		'{{literal}}'
+	]);
+	expect(shown[0]).toMatchObject({ id: second.id, isQuran: true, isCitation: false });
+	expect(shown[1]).toMatchObject({
+		id: duplicate.id,
+		isQuran: false,
+		isCitation: true,
+		inlineStyleRuns: tr.parts[duplicate.id].inlineStyleRuns
+	});
+	expect(shown[2]).toMatchObject({ id: literal.id, isQuran: false, isCitation: false });
+});

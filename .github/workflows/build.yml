@@ -20,8 +20,17 @@ on:
         default: true
         type: boolean
 
+permissions:
+  contents: read
+
 jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+    with:
+      release_tag: ${{ inputs.tag }}
+
   build-and-release:
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -54,7 +63,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -71,107 +80,9 @@ jobs:
         shell: bash
 
       # ─── macOS binary setup ───
-      - name: Download yt-dlp (macOS)
+      - name: Install standalone media tools
         if: startsWith(matrix.os, 'macos')
-        run: |
-          curl -L -o yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos
-          chmod +x yt-dlp
-          mkdir -p src-tauri/binaries
-          mv yt-dlp src-tauri/binaries/yt-dlp
-
-      - name: Install ffmpeg and copy binaries (macOS ARM)
-        if: matrix.target == 'aarch64-apple-darwin'
-        run: |
-          brew update
-          # Avoid OpenSSL symlink conflicts with the runner's preinstalled version.
-          if brew list --versions openssl@1.1 >/dev/null 2>&1; then
-            brew unlink openssl@1.1
-          fi
-          # Remove the legacy symlink that brew unlink may leave behind.
-          openssl_bin="$(brew --prefix)/bin/openssl"
-          if [ -L "$openssl_bin" ] && [ "$(readlink "$openssl_bin")" = "$(brew --prefix)/opt/openssl@1.1/bin/openssl" ]; then
-            rm "$openssl_bin"
-          fi
-          brew install ffmpeg-full
-          mkdir -p src-tauri/binaries
-          cp "$(brew --prefix ffmpeg-full)/bin/ffprobe" src-tauri/binaries/ffprobe
-          cp "$(brew --prefix ffmpeg-full)/bin/ffmpeg" src-tauri/binaries/ffmpeg
-          chmod +x src-tauri/binaries/ffprobe
-          chmod +x src-tauri/binaries/ffmpeg
-          src-tauri/binaries/ffmpeg -hide_banner -filters | grep -qw afftdn
-          if src-tauri/binaries/ffmpeg -hide_banner -filters | grep -qi xfade_vulkan; then
-            echo "xfade_vulkan available in macOS FFmpeg build"
-          else
-            echo "xfade_vulkan unavailable in macOS FFmpeg build; CPU fallback will be used"
-          fi
-
-      - name: Download ffmpeg and ffprobe (macOS Intel)
-        if: matrix.target == 'x86_64-apple-darwin'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p src-tauri/binaries "$RUNNER_TEMP/qc-ffmpeg"
-          curl -fL --retry 3 --connect-timeout 30 --max-time 300 \
-            -o "$RUNNER_TEMP/qc-ffmpeg/ffmpeg.zip" \
-            "https://github.com/Tyrrrz/FFmpegBin/releases/download/9.0.2/ffmpeg-osx-x64.zip"
-          echo "e1938c2df4024c13eeef068f5561e7782ec4003b3f40b428065147e40b92e9a0  $RUNNER_TEMP/qc-ffmpeg/ffmpeg.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/qc-ffmpeg/ffmpeg.zip" ffmpeg ffprobe -d "$RUNNER_TEMP/qc-ffmpeg"
-          for binary in ffmpeg ffprobe; do
-            install -m 755 "$RUNNER_TEMP/qc-ffmpeg/$binary" "src-tauri/binaries/$binary"
-            lipo -archs "src-tauri/binaries/$binary" | grep -qw x86_64
-          done
-          src-tauri/binaries/ffprobe -version
-          filters="$(src-tauri/binaries/ffmpeg -hide_banner -filters)"
-          grep -qw afftdn <<< "$filters"
-
-      # ─── Windows binary setup ───
-      - name: Download yt-dlp (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path src-tauri/binaries -Force | Out-Null
-          curl -L -o yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
-          Move-Item yt-dlp.exe src-tauri/binaries/yt-dlp.exe
-
-      - name: Download and extract ffmpeg and ffprobe (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: pwsh
-        run: |
-          $binDir = "src-tauri/binaries"
-          New-Item -ItemType Directory -Path $binDir -Force | Out-Null
-
-          # Full build is required for Vulkan/OpenCL filters such as xfade_vulkan.
-          $ffmpegArchive = "ffmpeg.7z"
-          curl.exe -L -o $ffmpegArchive "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full.7z"
-
-          $extractDir = "ffmpeg-extracted"
-          if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
-          New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
-
-          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
-          if (-not $sevenZip) {
-            curl.exe -L -o 7zr.exe "https://www.7-zip.org/a/7zr.exe"
-            $sevenZip = (Resolve-Path ".\7zr.exe").Path
-          }
-          & $sevenZip x $ffmpegArchive "-o$extractDir" -y
-
-          # Find extracted root (contains bin/ffmpeg.exe & bin/ffprobe.exe)
-          $rootDir = Get-ChildItem -Directory -Path $extractDir | Select-Object -First 1
-          Copy-Item -Path (Join-Path $rootDir.FullName "bin/ffmpeg.exe") -Destination $binDir -Force
-          Copy-Item -Path (Join-Path $rootDir.FullName "bin/ffprobe.exe") -Destination $binDir -Force
-
-          $filters = & (Join-Path $binDir "ffmpeg.exe") -hide_banner -filters
-          $filtersText = $filters -join "`n"
-          if ($filtersText -notmatch "\bafftdn\b") {
-            throw "afftdn unavailable in Windows FFmpeg build"
-          }
-          $xfadeFilters = $filters | Select-String -Pattern "xfade" -CaseSensitive:$false
-          if ($xfadeFilters) {
-            $xfadeFilters | ForEach-Object { Write-Host $_.Line }
-          }
-          if ($filtersText -notmatch "xfade_vulkan") {
-            Write-Host "xfade_vulkan unavailable in Windows FFmpeg build; OpenCL/CPU fallback will be used"
-          }
+        run: bash scripts/distribution/macos-media.sh "${{ matrix.target }}"
 
       # ─── Linux binary setup ───
       - name: Install Linux build dependencies
@@ -214,6 +125,7 @@ jobs:
           cp "$ffmpeg_bin" src-tauri/binaries/ffmpeg
           cp "$ffprobe_bin" src-tauri/binaries/ffprobe
           chmod +x src-tauri/binaries/ffmpeg src-tauri/binaries/ffprobe
+          src-tauri/binaries/ffprobe -version
           src-tauri/binaries/ffmpeg -hide_banner -filters | grep -qw afftdn
           if ! src-tauri/binaries/ffmpeg -hide_banner -filters | grep -qi xfade_vulkan; then
             echo "xfade_vulkan unavailable in Linux FFmpeg build; OpenCL/CPU fallback will be used"
@@ -221,7 +133,7 @@ jobs:
 
       # ─── Build & Release with tauri-action ───
       - name: Install app dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build and create release
         uses: tauri-apps/tauri-action@v0

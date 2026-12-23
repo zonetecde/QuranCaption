@@ -1,17 +1,18 @@
 import { vi, type MockInstance } from 'vitest';
 
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectEditorState, Timeline } from '$lib/classes';
-import Settings from '$lib/classes/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import {
 	PredefinedSubtitleClip,
 	SubtitleClip,
 	type ClipWithTranslation
-} from '$lib/classes/Clip.svelte';
-import type { Project } from '$lib/classes/Project';
-import { Quran, Surah, Verse, Word } from '$lib/classes/Quran';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
-import type { Style } from '$lib/classes/VideoStyle.svelte';
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Project } from '$lib/classes/project/Project';
+import { Quran, Surah, Verse, Word } from '$lib/classes/quran/Quran';
+import { SubtitleTrack } from '$lib/classes/timeline/tracks';
+import type { Style } from '$lib/classes/styles';
 
 export type TestWordDefinition =
 	| string
@@ -42,12 +43,10 @@ export type SubtitlesEditorProjectFixture = {
 	spies: {
 		addCustomClip: MockInstance;
 		addPredefinedSubtitle: MockInstance;
-		addSilence: MockInstance;
 		addSubtitle: MockInstance;
 		editSubtitle: MockInstance;
 		getStyle: MockInstance;
 		removeClip: MockInstance;
-		removeLastClip: MockInstance;
 		updateVideoDetailAttributes: MockInstance;
 		updateVideoPreviewUI: MockInstance;
 	};
@@ -183,6 +182,9 @@ export function setupSubtitlesEditorProjectFixture(
 	if (quranSurahs) {
 		seedSubtitlesEditorQuranFixture(quranSurahs);
 	}
+	vi.spyOn(Quran, 'getVerseCount').mockImplementation(
+		(surah) => Quran.getSurahs().find((chapter) => chapter.id === surah)?.verses.length ?? 0
+	);
 
 	const projectEditorState = new ProjectEditorState();
 	projectEditorState.subtitlesEditor.selectedSurah = initialSurah;
@@ -205,15 +207,20 @@ export function setupSubtitlesEditorProjectFixture(
 	const addCustomClip = vi.fn();
 
 	globalState.currentProject = {
+		kind: 'recitation',
 		projectEditorState,
 		content: {
 			timeline: new Timeline([subtitleTrack]),
+			segmentationContext: { source: null, audioId: null, alignedSegments: [] },
 			projectTranslation: {
 				addedTranslationEditions: [],
 				getPredefinedSubtitleTranslation: vi.fn(),
 				getTranslations: vi.fn().mockResolvedValue({})
 			},
 			videoStyle: {
+				getStylesOfTarget: vi
+					.fn()
+					.mockReturnValue({ getEffectiveValue: vi.fn(), findStyle: vi.fn() }),
 				addCustomClip
 			}
 		},
@@ -229,14 +236,15 @@ export function setupSubtitlesEditorProjectFixture(
 		.spyOn(globalState, 'updateVideoPreviewUI')
 		.mockImplementation(() => undefined);
 
-	const addSubtitle = vi.spyOn(subtitleTrack, 'addSubtitle').mockResolvedValue(true);
-	const editSubtitleSpy = vi.spyOn(subtitleTrack, 'editSubtitle').mockResolvedValue(undefined);
-	const addSilence = vi.spyOn(subtitleTrack, 'addSilence').mockReturnValue(true);
+	const addSubtitle = vi.spyOn(subtitleTrack, 'addSubtitle').mockImplementation(async (...args) => {
+		args[6]?.();
+		return true;
+	});
+	const editSubtitleSpy = vi.spyOn(subtitleTrack, 'editSubtitle').mockResolvedValue(true);
 	const addPredefinedSubtitle = vi
 		.spyOn(subtitleTrack, 'addPredefinedSubtitle')
 		.mockReturnValue(true);
 	const removeClip = vi.spyOn(subtitleTrack, 'removeClip');
-	const removeLastClip = vi.spyOn(subtitleTrack, 'removeLastClip');
 
 	const settings = new Settings();
 	settings.shortcuts.SUBTITLES_EDITOR.SELECT_NEXT_WORD.keys = ['ArrowRight'];
@@ -248,7 +256,7 @@ export function setupSubtitlesEditorProjectFixture(
 	settings.shortcuts.SUBTITLES_EDITOR.ADD_SUBTITLE.keys = ['Enter'];
 	settings.shortcuts.SUBTITLES_EDITOR.REMOVE_LAST_SUBTITLE.keys = ['Backspace'];
 	settings.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys = ['E'];
-	settings.shortcuts.SUBTITLES_EDITOR.ADD_SILENCE.keys = ['S'];
+	settings.shortcuts.SUBTITLES_EDITOR.MARK_SUBTITLE_START.keys = ['S'];
 	settings.shortcuts.SUBTITLES_EDITOR.ADD_CUSTOM_TEXT_CLIP.keys = ['C'];
 	settings.shortcuts.PREDEFINED_SUBTITLES.ADD_BASMALA.keys = ['B'];
 	settings.shortcuts.PREDEFINED_SUBTITLES.ADD_ISTIADHAH.keys = ['I'];
@@ -265,12 +273,10 @@ export function setupSubtitlesEditorProjectFixture(
 		spies: {
 			addCustomClip,
 			addPredefinedSubtitle,
-			addSilence,
 			addSubtitle,
 			editSubtitle: editSubtitleSpy,
 			getStyle,
 			removeClip,
-			removeLastClip,
 			updateVideoDetailAttributes,
 			updateVideoPreviewUI
 		}

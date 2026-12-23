@@ -1,26 +1,38 @@
-﻿<script lang="ts">
+<script lang="ts">
+	import Exporter from '$lib/services/export/Exporter';
+	import toast from 'svelte-5-french-toast';
+	import { display } from '$lib/runes/display.svelte';
+	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
+	import { isTauri } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 
-	import type { ProjectDetail } from '$lib/classes/ProjectDetail.svelte';
-	import type { BatchDetail } from '$lib/classes';
+	import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import type { DurationWithMs } from '$lib/types/common';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { Status } from '$lib/classes/Status';
-	import Settings from '$lib/classes/Settings.svelte';
-	import TourManager from '$lib/components/tour/TourManager';
-	import { VersionService } from '$lib/services/VersionService.svelte';
-	import { parseProjectsBackup, ProjectService } from '$lib/services/ProjectService';
-	import MigrationService from '$lib/services/MigrationService';
-	import { BatchService } from '$lib/services/BatchService';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { Status } from '$lib/classes/project/Status';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { VersionService } from '$lib/services/app/VersionService.svelte';
+	import HomePrompts from './HomePrompts.svelte';
+	import { changeProjectDetail } from './changeProjectDetail';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { BatchService } from '$lib/services/batch/BatchService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
-	import InputWithIcon from '../misc/InputWithIcon.svelte';
 	import ModalManager from '../modals/ModalManager';
+	import Icon from '../shared/Icon.svelte';
+	import CollapsedPanel from '../projectEditor/CollapsedPanel.svelte';
+	import ResizableDivider from '../projectEditor/ResizableDivider.svelte';
+	import { workspaceMedia } from '$lib/i18n/touchTimeline';
+	import ContextMenu from '../shared/ContextMenu.svelte';
+	import Item from '../shared/MenuItem.svelte';
+	import LegacyMigration from './LegacyMigration.svelte';
+	import Welcome from './Welcome.svelte';
+	import type { ProjectKind } from '$lib/classes/project/Project';
 	import Footer from './Footer.svelte';
 	import FilterMenu from './FilterMenu.svelte';
 	import SortMenu from './SortMenu.svelte';
@@ -29,13 +41,10 @@
 	import ProjectExplorerSidebar from './ProjectExplorerSidebar.svelte';
 	import BatchDetailCard from '../batch/BatchDetailCard.svelte';
 	import CreateProjectModal from './modals/CreateProjectModal.svelte';
-	import MigrationFromV2Modal from './modals/MigrationFromV2Modal.svelte';
 	import {
 		ALL_PROJECTS_SELECTION,
-		buildProjectExplorerTree,
 		filterProjectsForSelection,
 		filterStandaloneProjects,
-		resolveDropTargetUpdate,
 		type ExplorerSelection,
 		type HomeSortProperty
 	} from './homeExplorer';
@@ -46,9 +55,7 @@
 		type DragPointer
 	} from './dragUtils';
 
-	let migrationFromV2ModalVisibility = $state(false);
 	let createNewProjectModalVisible = $state(false);
-	const LEGACY_TUTORIAL_PROJECT_ID = 1774428451900961;
 
 	// Etats pour les menus de filtrage et tri
 	let filterMenuVisible = $state(false);
@@ -58,30 +65,65 @@
 	let draggingProjectId = $state<number | null>(null);
 	let draggingProject = $state<ProjectDetail | null>(null);
 	let activeDropNodeId = $state<string | null>(null);
+	let dragOrigin: DragPointer | undefined;
 	let dragPointer = $state<DragPointer>({ x: 0, y: 0 });
 
 	// Pagination locale de la liste visible
 	let currentPage = $state(1);
-	let windowWidth = $state(typeof window === 'undefined' ? 1536 : window.innerWidth);
+	const compact = $derived(display.compact);
 	let explorerSelection = $state<ExplorerSelection>(ALL_PROJECTS_SELECTION);
 	let currentSortProperty = $state<HomeSortProperty>('updatedAt');
 	let isSortAscending = $state(false);
 	let isExplorerVisible = $state(true);
 	let homePreferencesInitialized = $state(false);
 
-	let promise: Promise<void | ProjectDetail[]> | undefined = $state(undefined);
-	type SelectionBreadcrumbItem = {
-		label: string;
-		target?: ExplorerSelection;
-	};
-	type HomeCard =
-		| { kind: 'project'; detail: ProjectDetail }
-		| { kind: 'batch'; detail: BatchDetail };
+	let loading = $state(true);
+	let migration = $state<'auto' | 'manual' | null>(null);
+	let initialKind = $state<ProjectKind>('recitation');
+	let filterKind = $state<ProjectKind | 'all'>('all');
+	let creationMenu = $state<ReturnType<typeof ContextMenu>>();
+	const sortLabel = $derived(
+		{
+			updatedAt: $LL.home.lastUpdated(),
+			createdAt: $LL.home.createdAt(),
+			name: $LL.common.name(),
+			duration: $LL.home.duration(),
+			reciter: $LL.home.library.people(),
+			surah: $LL.editor.surah()
+		}[currentSortProperty]
+	);
+	const prefs = $derived(globalState.settings?.persistentUiState);
+	const explorerMax = $derived(Math.min(480, Math.round(display.width * 0.36)));
+	const explorerWidth = $derived(
+		prefs?.homeExplorerWidth
+			? Math.max(220, Math.min(explorerMax, prefs.homeExplorerWidth))
+			: Math.max(225, Math.min(280, Math.round(display.width * 0.174)))
+	);
+	const list = $derived(prefs?.projectCardView === 'list');
+	const projects = $derived(filterStandaloneProjects(globalState.userProjectsDetails));
+	const batches = $derived(globalState.userBatchDetails);
+	const empty = $derived(!globalState.userProjectsDetails.length && !batches.length);
+	const batchView = $derived(explorerSelection.kind === 'batches');
+	const query = $derived(globalState.uiState.searchQuery.trim());
+	const statuses = $derived(globalState.uiState.selectedStatuses);
+	const filtered = $derived(statuses.length !== Status.getAllStatuses().length);
+	const title = $derived(
+		'reciter' in explorerSelection
+			? ['not set', 'Unknown speaker'].includes(explorerSelection.reciter)
+				? $LL.home.library.unassigned()
+				: explorerSelection.reciter
+			: batchView
+				? $LL.editor.batches()
+				: explorerSelection.kind === 'starred'
+					? $LL.home.library.starred()
+					: $LL.home.allProjects()
+	);
 
-	/**
-	 * Affiche le popup pour créer un nouveau projet.
-	 */
-	function newProjectButtonClick() {
+	/** Ouvre le formulaire dans le mode choisi.
+	 * @param {ProjectKind} kind Nature du projet.
+	 * @returns {void} */
+	function create(kind: ProjectKind) {
+		initialKind = kind;
 		createNewProjectModalVisible = true;
 	}
 
@@ -107,13 +149,6 @@
 	function toggleSortMenu() {
 		sortMenuVisible = !sortMenuVisible;
 		filterMenuVisible = false;
-	}
-
-	/**
-	 * Bascule l'affichage de l'explorateur de projets.
-	 */
-	function toggleExplorerVisibility() {
-		isExplorerVisible = !isExplorerVisible;
 	}
 
 	/**
@@ -188,111 +223,18 @@
 	}
 
 	/**
-	 * Base project set used by the explorer tree and the right pane.
-	 */
-	function getStatusFilteredProjects(): ProjectDetail[] {
-		if (!globalState.uiState.showProjects) return [];
-		if (globalState.uiState.selectedStatuses.length === 0) {
-			return [];
-		}
-
-		return filterStandaloneProjects(globalState.userProjectsDetails).filter((project) =>
-			globalState.uiState.selectedStatuses.some((status) => status.status === project.status.status)
-		);
-	}
-
-	function isSelectionAvailable(selection: ExplorerSelection, projects: ProjectDetail[]): boolean {
-		if (selection.kind === 'all') return true;
-		if (selection.kind === 'reciter') {
-			return projects.some((project) => project.reciter === selection.reciter);
-		}
-
-		// Type folders always exist under a visible reciter node, even when their project count is 0.
-		if (selection.kind === 'type') {
-			return projects.some((project) => project.reciter === selection.reciter);
-		}
-
-		// Year nodes only exist when at least one project matches that year bucket.
-		return filterProjectsForSelection(projects, selection).length > 0;
-	}
-
-	function getSelectionDescription(selection: ExplorerSelection, count: number): string {
-		if (selection.kind === 'all') {
-			return get(LL).home.projectsAcrossAll({ count });
-		}
-
-		if (selection.kind === 'reciter') {
-			return get(LL).home.projectsForReciter({ count });
-		}
-
-		if (selection.kind === 'year') {
-			return get(LL).home.projectsForYear({ count, year: String(selection.year) });
-		}
-
-		return get(LL).home.projectsInSubfolder({ count });
-	}
-
-	function getSelectionBreadcrumb(selection: ExplorerSelection): SelectionBreadcrumbItem[] {
-		switch (selection.kind) {
-			case 'all':
-				return [{ label: get(LL).home.allProjects() }];
-			case 'reciter':
-				return [
-					{ label: get(LL).home.all(), target: ALL_PROJECTS_SELECTION },
-					{ label: selection.reciter }
-				];
-			case 'type':
-				return [
-					{ label: get(LL).home.all(), target: ALL_PROJECTS_SELECTION },
-					{
-						label: selection.reciter,
-						target: { kind: 'reciter', reciter: selection.reciter }
-					},
-					{ label: selection.projectType }
-				];
-			case 'year':
-				return [
-					{ label: get(LL).home.all(), target: ALL_PROJECTS_SELECTION },
-					{
-						label: selection.reciter,
-						target: { kind: 'reciter', reciter: selection.reciter }
-					},
-					{
-						label: selection.projectType,
-						target: {
-							kind: 'type',
-							reciter: selection.reciter,
-							projectType: selection.projectType
-						}
-					},
-					{ label: selection.year }
-				];
-		}
-	}
-
-	/**
 	 * Centralizes explorer navigation so desktop and mobile stay in sync.
 	 */
 	function selectExplorerNode(selection: ExplorerSelection) {
 		explorerSelection = selection;
+		filterKind = 'all';
+		globalState.uiState.searchQuery = '';
+		globalState.uiState.selectedStatuses = Status.getAllStatuses();
 		currentPage = 1;
 	}
 
-	/**
-	 * Keeps the "5 rows max" rule consistent between list and responsive grid layouts.
-	 */
-	function getProjectsPerPage(): number {
-		if ((globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list') {
-			return 5;
-		}
-
-		if (windowWidth >= 1536) return isExplorerVisible ? 16 : 20;
-		if (windowWidth >= 1280) return isExplorerVisible ? 15 : 20;
-		if (windowWidth >= 768) return isExplorerVisible ? 8 : 12;
-		return isExplorerVisible ? 5 : 10;
-	}
-
 	function clearDragState() {
+		dragOrigin = undefined;
 		draggingProjectId = null;
 		draggingProject = null;
 		activeDropNodeId = null;
@@ -304,6 +246,11 @@
 	function handlePointerMove(event: PointerEvent) {
 		if (!draggingProject) return;
 
+		if (dragOrigin) {
+			if (Math.hypot(event.clientX - dragOrigin.x, event.clientY - dragOrigin.y) < 5) return;
+			dragOrigin = undefined;
+			draggingProjectId = draggingProject.id;
+		}
 		dragPointer = getDragPointerPosition(event);
 
 		const elementUnderPointer = document.elementFromPoint(event.clientX, event.clientY);
@@ -320,7 +267,7 @@
 			document.elementFromPoint(event.clientX, event.clientY)
 		);
 
-		if (targetSelection) {
+		if (draggingProjectId !== null && targetSelection) {
 			await handleProjectDrop(targetSelection);
 		} else {
 			clearDragState();
@@ -331,104 +278,118 @@
 	 * Initializes the ephemeral drag state shared by the card list and the explorer sidebar.
 	 */
 	function startProjectDrag(project: ProjectDetail, event: PointerEvent) {
-		draggingProjectId = project.id;
 		draggingProject = project;
-		dragPointer = getDragPointerPosition(event);
+		dragOrigin = getDragPointerPosition(event);
 		activeDropNodeId = null;
 	}
 
-	/**
-	 * Persists reciter/type changes after a folder drop and clears the transient drag state.
-	 */
+	/** Réaffecte le projet dans son mode d'origine.
+	 * @param {ExplorerSelection} target Personne sous le pointeur.
+	 * @returns {Promise<void>} Persistance du résumé. */
 	async function handleProjectDrop(target: ExplorerSelection) {
-		if (draggingProjectId === null) return;
-
-		const project = globalState.userProjectsDetails.find(
-			(projectDetail) => projectDetail.id === draggingProjectId
-		);
-		if (!project) {
-			clearDragState();
-			return;
-		}
-
-		const update = resolveDropTargetUpdate(target);
-		if (
-			update &&
-			(project.reciter !== update.reciter || project.projectType !== update.projectType)
-		) {
-			project.reciter = update.reciter;
-			project.projectType = update.projectType;
-			await ProjectService.saveDetail(project, false);
-		}
-
+		const project = draggingProject;
 		clearDragState();
+		if (project && 'reciter' in target && target.kind === project.kind) {
+			await changeProjectDetail(project.id, { reciter: target.reciter });
+		}
 	}
 
-	// 1. Status filter -> 2. explorer selection -> 3. sort/search -> 4. page slice
-	let statusFilteredProjects = $derived.by(() => getStatusFilteredProjects());
-	let explorerTree = $derived.by(() =>
-		buildProjectExplorerTree(
-			statusFilteredProjects,
-			globalState.settings?.defaultValuesSettings.projectCategories
+	const selected = $derived(filterProjectsForSelection(projects, explorerSelection));
+	const matching = $derived(
+		sortProjects(
+			selected.filter(
+				(p) =>
+					(filterKind === 'all' || filterKind === p.kind) &&
+					statuses.some((s) => s.status === p.status.status) &&
+					(!query || p.matchSearchQuery(query))
+			)
 		)
 	);
-	let selectedProjects = $derived.by(() => {
-		if (!isSelectionAvailable(explorerSelection, statusFilteredProjects)) {
-			return statusFilteredProjects;
-		}
-
-		return filterProjectsForSelection(statusFilteredProjects, explorerSelection);
-	});
-	let sortedSelectedProjects = $derived.by(() => sortProjects(selectedProjects));
-	let searchedProjects = $derived.by(() => {
-		if (globalState.uiState.searchQuery === '') {
-			return sortedSelectedProjects;
-		}
-
-		return sortedSelectedProjects.filter((project) =>
-			project.matchSearchQuery(globalState.uiState.searchQuery)
-		);
-	});
-	let searchedBatches = $derived.by(() => {
-		if (explorerSelection.kind !== 'all') return [];
-		if (!globalState.uiState.showBatches) return [];
-		if (globalState.uiState.selectedStatuses.length === 0) return [];
-		const query = globalState.uiState.searchQuery.trim().toLowerCase();
-		const batches = globalState.userBatchDetails.filter((batch) =>
-			globalState.uiState.selectedStatuses.some((status) => status.status === batch.status.status)
-		);
-		if (!query) return batches;
-		return batches.filter((batch) =>
-			`${batch.name} ${batch.reciter ?? ''}`.toLowerCase().includes(query)
-		);
-	});
-	let homeCards = $derived.by((): HomeCard[] => {
-		const cards: HomeCard[] = [
-			...searchedBatches.map((detail) => ({ kind: 'batch' as const, detail })),
-			...searchedProjects.map((detail) => ({ kind: 'project' as const, detail }))
-		];
-		if (currentSortProperty !== 'updatedAt') return cards;
-		// Sort after merging so batches and projects share the same last-updated order.
-		return cards.sort((left, right) => {
-			const difference = left.detail.updatedAt.getTime() - right.detail.updatedAt.getTime();
-			return isSortAscending ? difference : -difference;
-		});
-	});
-	let projectsPerPage = $derived.by(() => getProjectsPerPage());
-	let totalPages = $derived.by(() => Math.max(1, Math.ceil(homeCards.length / projectsPerPage)));
-	let paginatedHomeCards = $derived.by(() => {
-		const startIndex = (currentPage - 1) * projectsPerPage;
-		return homeCards.slice(startIndex, startIndex + projectsPerPage);
-	});
-	let selectionBreadcrumb = $derived.by(() => getSelectionBreadcrumb(explorerSelection));
+	const matchingBatches = $derived(
+		batches.filter(
+			(b) =>
+				statuses.some((s) => s.status === b.status.status) &&
+				(!query || (b.name + ' ' + (b.reciter ?? '')).toLowerCase().includes(query.toLowerCase()))
+		)
+	);
+	const canResume = $derived(
+		explorerSelection.kind === 'all' &&
+			!query &&
+			!filtered &&
+			filterKind === 'all' &&
+			currentSortProperty === 'updatedAt' &&
+			!isSortAscending
+	);
+	const resume = $derived(
+		canResume ? matching.find((p) => p.id === prefs?.homeResumeId) : undefined
+	);
+	const featured = $derived(prefs?.homeResumeCollapsed ? undefined : resume);
+	const cards = $derived(featured ? matching.filter((p) => p !== featured) : matching);
+	const count = $derived(batchView ? matchingBatches.length : matching.length);
+	const pageSize = $derived(list ? 12 : compact ? 16 : 24);
+	const totalPages = $derived(
+		Math.max(1, Math.ceil((batchView ? matchingBatches.length : cards.length) / pageSize))
+	);
+	const start = $derived((currentPage - 1) * pageSize);
+	let content = $state<HTMLElement>();
+	let selectedIds = $state<number[]>([]);
+	let selectionMenu = $state<ReturnType<typeof ContextMenu>>();
+	const pageCards = $derived(cards.slice(start, start + pageSize));
+	const selection = $derived(
+		(featured ? [featured, ...pageCards] : pageCards).filter((p) => selectedIds.includes(p.id))
+	);
+	const allStarred = $derived(selection.every((p) => p.starred));
 
 	$effect(() => {
-		// Replie la sélection vers "All" si le dossier actif n'existe plus avec le filtre courant.
-		if (!isSelectionAvailable(explorerSelection, statusFilteredProjects)) {
-			explorerSelection = ALL_PROJECTS_SELECTION;
-		}
+		void pageCards;
+		void batchView;
+		selectedIds = [];
 	});
 
+	/**
+	 * Applique une action aux projets visibles sélectionnés à l'ouverture du menu.
+	 * @param {'star' | 'export' | 'delete'} action Action demandée.
+	 * @returns {Promise<void>} Fin du traitement de la sélection.
+	 */
+	async function applySelection(action: 'star' | 'export' | 'delete'): Promise<void> {
+		const targets = selection;
+		if (targets.length < 2) return;
+		const removeStars = allStarred;
+		if (
+			action === 'delete' &&
+			!(await ModalManager.confirmModal(
+				$LL.batch.deleteSelectedProjectsConfirm({ count: targets.length }) +
+					'\n' +
+					targets.map((p) => p.name).join('\n')
+			))
+		)
+			return;
+		selectedIds = [];
+		try {
+			if (action === 'delete') {
+				await ProjectService.deleteMany(targets.map((p) => p.id));
+				return;
+			}
+			for (const project of targets) {
+				if (action === 'export') {
+					await Exporter.exportProjectData(
+						await ProjectService.load(project.id),
+						`qurancaption_project_${project.name}_${project.id}`
+					);
+				} else if (project.starred === removeStars) {
+					await changeProjectDetail(project.id, 'toggleStar');
+				}
+			}
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	$effect(() => {
+		if (loading) return;
+		if ('reciter' in explorerSelection && !selected.length)
+			explorerSelection = ALL_PROJECTS_SELECTION;
+	});
 	$effect(() => {
 		const settings = globalState.settings;
 		if (!settings || homePreferencesInitialized) return;
@@ -443,8 +404,12 @@
 
 	$effect(() => {
 		// Toute modification de recherche ou de mode d'affichage repart de la première page.
-		globalState.uiState.searchQuery;
-		globalState.settings?.persistentUiState.projectCardView;
+		void query;
+		void filterKind;
+		void statuses.length;
+		void currentSortProperty;
+		void isSortAscending;
+		void globalState.settings?.persistentUiState.projectCardView;
 		currentPage = 1;
 	});
 
@@ -456,87 +421,40 @@
 	});
 
 	$effect(() => {
-		currentSortProperty;
-		isSortAscending;
-		explorerSelection;
-		isExplorerVisible;
+		void currentSortProperty;
+		void isSortAscending;
+		void explorerSelection;
+		void isExplorerVisible;
 		persistHomePreferences();
 	});
 
 	onMount(() => {
-		function handleResize() {
-			windowWidth = window.innerWidth;
-		}
-
-		handleResize();
+		window.addEventListener('pointercancel', clearDragState);
 		window.addEventListener('pointermove', handlePointerMove);
 		window.addEventListener('pointerup', handlePointerUp);
-		window.addEventListener('resize', handleResize);
 
 		return () => {
+			window.removeEventListener('pointercancel', clearDragState);
 			window.removeEventListener('pointermove', handlePointerMove);
 			window.removeEventListener('pointerup', handlePointerUp);
-			window.removeEventListener('resize', handleResize);
 		};
 	});
 
+	onMount(() => {
+		void VersionService.init();
+	});
 	onMount(async () => {
-		await VersionService.init();
-
-		// Verifie les mises a jour
-		if (VersionService.latestUpdate?.hasUpdate) {
-			if (!globalState.settings) return;
-
-			// Vérifie que ça fait pas plus de 24h qu'on a fermé le modal
-			const lastClosed = new Date(
-				globalState.settings.persistentUiState.lastClosedUpdateModal || 0
-			);
-			if (Date.now() - lastClosed.getTime() > 24 * 60 * 60 * 1000) {
-				ModalManager.newUpdateModal(VersionService.latestUpdate);
-			}
-		}
-
-		if (globalState.userProjectsDetails.length > 0) {
-			// Retrie juste dans l'ordre de updatetime
-			globalState.userProjectsDetails = globalState.userProjectsDetails.sort(
-				(a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()
-			);
-
-			// Re-récupère les détails du projet le plus récent
-			// Nécessaire car quand on les modifies dans le projet ça le modifie pas dans `globalState.userProjectsDetails`
-			globalState.userProjectsDetails[0] = (
-				await ProjectService.load(globalState.userProjectsDetails[0].id, true)
-			).detail;
-			await BatchService.loadUserBatchesDetails();
-		} else {
-			promise = Promise.all([
-				ProjectService.loadUserProjectsDetails(),
+		try {
+			await Promise.all([
+				globalState.userProjectsDetails.length
+					? undefined
+					: ProjectService.loadUserProjectsDetails(),
 				BatchService.loadUserBatchesDetails()
-			]).then(() => undefined);
-		}
-
-		if (promise) {
-			promise.then(async () => {
-				// Vérifie si des données de Quran Caption 2 sont présentes
-				if (
-					(await MigrationService.hasQCV2Data()) &&
-					globalState.userProjectsDetails.length === 0
-				) {
-					migrationFromV2ModalVisibility = true;
-				}
-			});
-		}
-
-		if (promise) await promise;
-		const legacyTutorialProject = globalState.userProjectsDetails.find(
-			(project) => project.id === LEGACY_TUTORIAL_PROJECT_ID && project.name === 'Tutorial Project'
-		);
-		if (legacyTutorialProject) {
-			await ProjectService.delete(legacyTutorialProject.id, { sweepQuaCache: false });
-		}
-
-		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour) {
-			setTimeout(() => TourManager.start(), 600);
+			]);
+			if (!projects.length && batches.length) explorerSelection = { kind: 'batches' };
+		} finally {
+			if (isTauri() && !localStorage.getItem('migration-v4')) migration = 'auto';
+			loading = false;
 		}
 	});
 
@@ -551,25 +469,25 @@
 
 		for (let index = 0; index < files.length; index++) {
 			try {
-				const filePath = files[index];
-				if (filePath.toLowerCase().endsWith('.qc')) {
-					await ProjectService.importProjectPackage(filePath);
-				} else {
-					const json = JSON.parse((await readTextFile(filePath)).toString());
-					if (
-						json &&
-						typeof json === 'object' &&
-						!Array.isArray(json) &&
-						'projects' in json &&
-						'batches' in json
-					) {
-						const backup = parseProjectsBackup(json);
-						await ProjectService.importProjectsBackup(backup.projects);
-						await BatchService.importBatchesBackup(backup.batches);
+				await withSelectedFile(files[index], async (filePath) => {
+					// Certains fournisseurs Android placent le numéro du doublon après l'extension.
+					if (/\.qc(?:\s+\(\d+\))*(?:\.zip(?:\s+\(\d+\))*)?$/i.test(filePath)) {
+						await ProjectService.importProjectPackage(filePath);
 					} else {
-						await ProjectService.importProject(json);
+						const json = JSON.parse((await readTextFile(filePath)).toString());
+						if (
+							json &&
+							typeof json === 'object' &&
+							!Array.isArray(json) &&
+							'projects' in json &&
+							'batches' in json
+						) {
+							await BatchService.restoreBackup(json);
+						} else {
+							await ProjectService.importProject(json);
+						}
 					}
-				}
+				});
 				AnalyticsService.trackProjectImported();
 			} catch (error) {
 				ModalManager.errorModal(
@@ -580,146 +498,231 @@
 			}
 		}
 
-		await ProjectService.loadUserProjectsDetails();
+		await Promise.all([
+			ProjectService.loadUserProjectsDetails(),
+			BatchService.loadUserBatchesDetails()
+		]);
+		selectExplorerNode(projects.length ? ALL_PROJECTS_SELECTION : { kind: 'batches' });
 	}
 </script>
 
-<div class="flex min-h-full flex-col overflow-auto overflow-x-hidden">
-	<div class="mb-8 mt-8 flex-grow px-4 xl:px-12 xl:mt-14">
-		<div placeholder="Upper section" class="flex gap-4 flex-row items-center">
-			<section>
-				<h2 class="text-4xl font-bold">{$LL.home.welcomeBack()}</h2>
-				<h4 class="text-secondary">{$LL.home.letsCreate()}</h4>
-			</section>
-			<section class="ms-auto flex flex-wrap gap-3 xl:gap-x-4">
-				<button
-					data-tour-id="new-project-button"
-					class="btn-accent btn-icon h-12 px-4 xl:px-7"
-					onclick={newProjectButtonClick}
-				>
-					<span class="material-icons-outlined me-2">add_circle_outline</span>
-					{$LL.home.newProject()}
-				</button>
-				<!-- <button class="btn btn-icon h-12 px-4 xl:px-7">
-					<span class="material-icons-outlined me-2">auto_awesome</span> {$LL.home.aiVideo()}
-				</button> -->
-				<button class="btn btn-icon h-12 px-4 xl:px-7" onclick={importProject}>
-					<span class="material-icons-outlined me-2">file_upload</span>
-					{$LL.home.importProject()}
-				</button>
-				<button class="btn btn-icon h-12 px-4 xl:px-7" onclick={newBatchButtonClick}>
-					<span class="material-icons me-2">dynamic_feed</span>
-					{$LL.batch.newBatch()}
-				</button>
-			</section>
-		</div>
-
-		<div
-			class={`mt-8 grid items-start gap-6 lg:gap-8 ${
-				isExplorerVisible
-					? 'grid-cols-[minmax(150px,220px)_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]'
-					: 'grid-cols-1'
-			}`}
-		>
-			{#if isExplorerVisible}
-				<div>
-					<ProjectExplorerSidebar
-						tree={explorerTree}
-						selection={explorerSelection}
-						{activeDropNodeId}
-						onSelectionChange={selectExplorerNode}
-					/>
+<svelte:window
+	onpointerdown={(e) => {
+		if (
+			selectedIds.length &&
+			e.target instanceof Element &&
+			!e.target.closest('[data-project-card], .context-menu')
+		)
+			selectedIds = [];
+	}}
+	onkeydown={(e) => {
+		if (e.key === 'Escape') {
+			selectedIds = [];
+			sortMenuVisible = false;
+			filterMenuVisible = false;
+			clearDragState();
+		}
+	}}
+/>
+{#if migration}
+	<LegacyMigration automatic={migration === 'auto'} close={() => (migration = null)} />
+{:else if loading && !globalState.userProjectsDetails.length}
+	<div class="library flex h-full overflow-hidden motion-safe:animate-pulse" aria-busy="true">
+		{#if !compact && isExplorerVisible}
+			<div class="shrink-0 border-e border-color px-[13px]" style:width={explorerWidth + 'px'}>
+				<div class="grid gap-[3px] py-[22px] border-b border-color">
+					{#each Array(3) as _, i (i)}
+						<div class="h-[39px] rounded-lg bg-current/10"></div>
+					{/each}
+				</div>
+				<div class="h-3 w-24 rounded bg-current/10 mt-6 mb-3"></div>
+				{#each Array(6) as _, i (i)}
+					<div class="flex items-center gap-3 h-[43px] px-2">
+						<div class="size-[26px] rounded-full bg-current/10"></div>
+						<div class="h-3 rounded bg-current/10 w-1/2"></div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+		<div class="content min-w-0 flex-1 max-lg:flex flex-col">
+			<div class="heading flex items-center">
+				<div class="h-6 w-40 rounded-md bg-current/10"></div>
+				<div class="ms-auto flex gap-2 shrink-0">
+					<div class="w-9 lg:w-24 rounded-lg bg-current/10"></div>
+					<div class="w-32 lg:w-40 h-[35px] lg:h-[38px] rounded-lg bg-current/10"></div>
+				</div>
+			</div>
+			{#if compact}
+				<div class="grid grid-cols-4 gap-2 pb-[10px] mb-4 border-b border-color">
+					{#each Array(4) as _, i (i)}
+						<div class="h-[34px] rounded-lg bg-current/10"></div>
+					{/each}
 				</div>
 			{/if}
-
-			<section class="min-w-0">
+			{#if canResume && prefs?.homeResumeId != null && !prefs.homeResumeCollapsed}
 				<div
-					placeholder="Recent projects"
-					class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between"
+					class="skeleton-resume shrink-0 flex flex-col justify-center gap-3 px-4 lg:px-10 rounded-xl bg-current/5"
 				>
-					<div>
-						<h3 class="flex items-center gap-2 text-2xl font-semibold text-primary">
-							{#each selectionBreadcrumb as item, index (item.label + index)}
-								{#if item.target}
-									<button
-										type="button"
-										class="cursor-pointer text-start hover:underline"
-										onclick={() => selectExplorerNode(item.target!)}
-									>
-										{item.label}
-									</button>
-								{:else}
-									<span>{item.label}</span>
-								{/if}
-								{#if index < selectionBreadcrumb.length - 1}
-									<span class="text-[var(--text-secondary)]">/</span>
-								{/if}
-							{/each}
-						</h3>
-						{#if draggingProjectId !== null}
-							<p class="mt-1 text-sm text-[var(--accent-primary)]">
-								{$LL.home.dragHint()}
-							</p>
-						{:else}
-							<p class="mt-1 text-sm text-[var(--text-secondary)]">
-								{getSelectionDescription(explorerSelection, sortedSelectedProjects.length)}
-							</p>
-						{/if}
-					</div>
-
-					<div class="flex flex-wrap items-center gap-3 xl:justify-end">
-						{#if totalPages > 1}
-							<div
-								class="flex h-10 items-center gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 text-sm text-[var(--text-secondary)]"
+					<div class="h-2.5 w-28 rounded bg-current/10"></div>
+					<div class="h-5 lg:h-8 w-1/2 max-w-80 rounded bg-current/10"></div>
+					<div class="h-3 w-2/5 max-w-60 rounded bg-current/10"></div>
+					<div class="mt-1 h-8 w-24 rounded-lg bg-current/10"></div>
+				</div>
+			{/if}
+			<div class="tools flex justify-between h-8 shrink-0">
+				<div class="flex gap-2 w-1/2 max-w-64">
+					<div class="w-1/4 rounded-lg bg-current/10"></div>
+					<div class="flex-1 rounded-lg bg-current/10"></div>
+					<div class="w-1/3 rounded-lg bg-current/10"></div>
+				</div>
+				<div class="w-1/3 max-w-56 rounded-lg bg-current/10"></div>
+			</div>
+			<div class="cards" class:list>
+				<ProjectDetailCardSkeleton isListView={list} count={pageSize} />
+			</div>
+		</div>
+	</div>
+{:else if empty && !prefs?.homeWelcomeDismissed}
+	<Welcome
+		{create}
+		{importProject}
+		migrate={() => (migration = 'manual')}
+		openHome={() => {
+			if (!prefs) return;
+			prefs.homeWelcomeDismissed = true;
+			selectExplorerNode(ALL_PROJECTS_SELECTION);
+			void Settings.save();
+		}}
+	/>
+{:else}
+	{#snippet sidebar()}
+		<ProjectExplorerSidebar
+			{projects}
+			selection={explorerSelection}
+			batches={batches.length}
+			{compact}
+			{activeDropNodeId}
+			onSelectionChange={selectExplorerNode}
+			collapse={() => (isExplorerVisible = false)}
+			newBatch={newBatchButtonClick}
+		/>
+	{/snippet}
+	<ContextMenu bind:this={selectionMenu}>
+		<Item onclick={() => applySelection('star')}
+			>{allStarred ? $LL.home.library.unstar() : $LL.home.library.star()} ({selection.length})</Item
+		>
+		<Item onclick={() => applySelection('export')}>{$LL.common.export()} ({selection.length})</Item>
+		<Item onclick={() => applySelection('delete')}
+			><span class="danger-color">{$LL.common.delete()} ({selection.length})</span></Item
+		>
+	</ContextMenu>
+	<div class="library flex h-full" style:--explorer-width={explorerWidth + 'px'}>
+		{#if !compact}
+			{#if isExplorerVisible}
+				{@render sidebar()}
+				{#if prefs}
+					<ResizableDivider
+						orientation="vertical"
+						bind:value={prefs.homeExplorerWidth}
+						displayedValue={explorerWidth}
+						min={220}
+						max={explorerMax}
+					/>
+				{/if}
+			{:else}
+				<CollapsedPanel
+					icon="folder"
+					label={$workspaceMedia.left()}
+					title={$LL.home.expand()}
+					onclick={() => (isExplorerVisible = true)}
+				/>
+			{/if}
+		{/if}
+		<div
+			class="content flex min-w-0 flex-1 flex-col overflow-y-auto *:shrink-0"
+			bind:this={content}
+		>
+			<div class="heading flex items-center">
+				<h1 {title}>{title}</h1>
+				<span class="count">{count}</span>
+				<div class="flex items-center ms-auto gap-2 shrink-0">
+					{#if batchView}
+						<button class="primary" onclick={newBatchButtonClick}
+							><Icon name="Plus" />{$LL.batch.newBatch()}</button
+						>
+					{:else}
+						<button
+							class="secondary"
+							title={$LL.home.importProject()}
+							aria-label={$LL.home.importProject()}
+							onclick={importProject}
+							><Icon name="Upload" />{#if !compact}{$LL.home.library.importAction()}{/if}</button
+						>
+						<div class="split flex">
+							<button class="primary" onclick={() => create('recitation')}
+								><Icon name="Plus" />{$LL.home.newProject()}</button
 							>
-								<button
-									class="btn-icon flex h-8 w-8 items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-50"
-									type="button"
-									disabled={currentPage === 1}
-									onclick={() => (currentPage = Math.max(1, currentPage - 1))}
-									title={$LL.home.previousPage()}
-								>
-									<span class="material-icons-outlined rtl-mirror text-base">chevron_left</span>
-								</button>
-								<span class="min-w-16 text-center text-[var(--text-primary)]">
-									{currentPage} / {totalPages}
-								</span>
-								<button
-									class="btn-icon flex h-8 w-8 items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-50"
-									type="button"
-									disabled={currentPage === totalPages}
-									onclick={() => (currentPage = Math.min(totalPages, currentPage + 1))}
-									title={$LL.home.nextPage()}
-								>
-									<span class="material-icons-outlined rtl-mirror text-base">chevron_right</span>
-								</button>
-							</div>
-						{/if}
-
-						<InputWithIcon
-							icon="search"
-							placeholder={$LL.home.searchProjects()}
-							classes="w-full md:w-64"
-							bind:value={globalState.uiState.searchQuery}
-						/>
-
-						<div class="relative">
-							<button class="filter-button btn text-sm p-2 btn-icon" onclick={toggleFilterMenu}>
-								<span class="material-icons-outlined">filter_list</span>
-							</button>
-							<FilterMenu
-								bind:isVisible={filterMenuVisible}
-								bind:selectedStatuses={globalState.uiState.selectedStatuses}
-								bind:showProjects={globalState.uiState.showProjects}
-								bind:showBatches={globalState.uiState.showBatches}
-								onFilter={handleFilter}
-							/>
+							<button
+								class="primary"
+								aria-label={$LL.common.actions()}
+								onclick={(e) => creationMenu?.show(e)}><Icon name="ChevronDown" size={14} /></button
+							>
+							<ContextMenu bind:this={creationMenu}>
+								<Item onclick={() => create('recitation')}>{$LL.home.recitation()}</Item>
+								<Item onclick={() => create('speech')}>{$LL.home.speech()}</Item>
+								<Item onclick={newBatchButtonClick}>{$LL.batch.newBatch()}</Item>
+								<Item onclick={() => (migration = 'manual')}>{$LL.home.migration.entry()}</Item>
+							</ContextMenu>
 						</div>
-
+					{/if}
+				</div>
+			</div>
+			{#if compact}{@render sidebar()}{/if}
+			{#if !batchView}<HomePrompts />{/if}
+			{#if featured && currentPage === 1}
+				<ProjectDetailCard
+					projectDetail={featured}
+					featured
+					draggable={!compact && isExplorerVisible}
+					isActiveDrag={draggingProjectId === featured.id}
+					bind:selectedIds
+					{selectionMenu}
+					onProjectDragStart={startProjectDrag}
+				/>
+			{/if}
+			<div class="tools flex items-center justify-between">
+				{#if !batchView}
+					<div class="flex tabs">
+						{#each ['all', 'recitation', 'speech'] as const as kind (kind)}
+							<button class:active={filterKind === kind} onclick={() => (filterKind = kind)}
+								>{kind === 'all'
+									? $LL.common.all()
+									: kind === 'speech'
+										? $LL.home.library.speechTab()
+										: $LL.home.library.recitations()}</button
+							>
+						{/each}
+					</div>
+				{/if}
+				<div class="flex items-center ms-auto controls">
+					{#if resume && !featured}
+						<button
+							title={$LL.home.library.continueEditing()}
+							onclick={() => {
+								if (prefs) {
+									prefs.homeResumeCollapsed = false;
+									currentPage = 1;
+									void Settings.save();
+								}
+							}}><Icon name="RotateCcw" /></button
+						>
+					{/if}
+					{#if !batchView}
 						<div class="relative">
-							<button class="sort-button btn text-sm p-2 btn-icon" onclick={toggleSortMenu}>
-								<span class="material-icons-outlined">import_export</span>
-							</button>
+							<button class="sort-button" title={$LL.home.sortBy()} onclick={toggleSortMenu}
+								><span class="material-icons-outlined text-lg!">sort</span
+								>{#if !compact}{sortLabel}<Icon name="ChevronDown" size={13} />{/if}</button
+							>
 							<SortMenu
 								bind:isVisible={sortMenuVisible}
 								currentProperty={currentSortProperty}
@@ -727,133 +730,329 @@
 								onSort={handleSort}
 							/>
 						</div>
-
+					{/if}
+					<div class="relative">
 						<button
-							class="btn btn-icon p-2 text-sm"
-							type="button"
-							onclick={toggleExplorerVisibility}
-							title={isExplorerVisible ? $LL.home.collapse() : $LL.home.expand()}
-							aria-label={isExplorerVisible ? $LL.home.collapse() : $LL.home.expand()}
+							class="filter-button"
+							class:active={filtered}
+							title={$LL.home.filterByStatus()}
+							onclick={toggleFilterMenu}><Icon name="SlidersHorizontal" /></button
 						>
-							<span class="material-icons-outlined">
-								{isExplorerVisible ? 'menu_open' : 'menu'}
-							</span>
-						</button>
-
-						<!-- bouton pour changer affichage grid/list -->
-						<button
-							class="view-button btn text-sm p-2 btn-icon"
-							type="button"
-							onclick={() => {
-								if (!globalState.settings) return;
-
-								globalState.settings.persistentUiState.projectCardView =
-									globalState.settings.persistentUiState.projectCardView === 'grid'
-										? 'list'
-										: 'grid';
-								Settings.save();
-							}}
-						>
-							<span class="material-icons-outlined">
-								{globalState.settings?.persistentUiState.projectCardView === 'list'
-									? 'view_agenda'
-									: 'view_module'}
-							</span>
-						</button>
-					</div>
-				</div>
-
-				{#if globalState.uiState.searchQuery}
-					<p class="mt-3 text-sm text-[var(--text-secondary)]">
-						{$LL.home.showingResultsFor({
-							count: homeCards.length,
-							query: globalState.uiState.searchQuery
-						})}
-					</p>
-				{/if}
-
-				{#await promise}
-					<div class="mt-6">
-						<ProjectDetailCardSkeleton
-							isListView={(globalState.settings?.persistentUiState.projectCardView ?? 'grid') ===
-								'list'}
-							count={8}
+						<FilterMenu
+							bind:isVisible={filterMenuVisible}
+							bind:selectedStatuses={globalState.uiState.selectedStatuses}
+							onFilter={handleFilter}
 						/>
 					</div>
-				{:then}
-					{#if homeCards.length === 0}
-						{#if globalState.uiState.searchQuery}
-							<p class="mt-4">
-								{$LL.home.noProjectsMatchSearch({ query: globalState.uiState.searchQuery })}
-							</p>
-						{:else if globalState.uiState.selectedStatuses.length === 0 || !globalState.uiState.showProjects || !globalState.uiState.showBatches}
-							<p class="mt-4">
-								{$LL.home.noProjectsMatchFilter()}
-							</p>
-						{:else if filterStandaloneProjects(globalState.userProjectsDetails).length === 0}
-							<p class="mt-4">
-								{$LL.home.noProjectsYet()}
-							</p>
-						{:else}
-							<p class="mt-4">
-								{$LL.home.noProjectsInFolder()}
-							</p>
+					{#each ['grid', 'list'] as const as view (view)}
+						{#if !compact || list !== (view === 'list')}
+							<button
+								class="view-button"
+								title={view === 'list' ? $LL.home.library.listView() : $LL.home.library.gridView()}
+								class:active={!compact && list === (view === 'list')}
+								onclick={() => {
+									if (prefs) {
+										prefs.projectCardView = view;
+										void Settings.save();
+									}
+								}}><Icon name={view === 'list' ? 'List' : 'LayoutGrid'} /></button
+							>
 						{/if}
+					{/each}
+				</div>
+			</div>
+			{#if query || filtered}
+				<button
+					class="mb-3 text-accent-primary gap-2 max-w-full"
+					onclick={() => {
+						globalState.uiState.searchQuery = '';
+						globalState.uiState.selectedStatuses = Status.getAllStatuses();
+					}}
+					><span class="truncate">{query}</span>{#if filtered}{$LL.home.statusesSelected({
+							count: statuses.length,
+							total: Status.getAllStatuses().length
+						})}{/if}<Icon name="X" size={14} /></button
+				>
+			{/if}
+			{#if empty && explorerSelection.kind === 'all' && !query && !filtered && filterKind === 'all'}
+				<p class="text-secondary text-center py-16">{$LL.home.library.noProjects()}</p>
+			{:else if !count}
+				<div class="grid justify-items-center gap-4 py-16">
+					<h2>
+						{query || filtered || filterKind !== 'all'
+							? $LL.home.library.noMatches()
+							: batchView
+								? $LL.home.library.noBatches()
+								: explorerSelection.kind === 'starred'
+									? $LL.home.library.noStars()
+									: $LL.home.library.noMatches()}
+					</h2>
+					<button class="secondary" onclick={() => selectExplorerNode(ALL_PROJECTS_SELECTION)}
+						>{$LL.home.library.showAll()}</button
+					>
+				</div>
+			{:else}
+				<div class="cards" class:list>
+					{#if batchView}
+						{#each matchingBatches.slice(start, start + pageSize) as batchDetail (batchDetail.id)}
+							<BatchDetailCard {batchDetail} />
+						{/each}
 					{:else}
-						<div
-							placeholder="Project cards"
-							class={'mt-4 ' +
-								((globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
-									? 'grid grid-cols-1 gap-3'
-									: isExplorerVisible
-										? 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
-										: 'grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5')}
-						>
-							{#each paginatedHomeCards as card (`${card.kind}-${card.detail.id}`)}
-								{#if card.kind === 'batch'}
-									<BatchDetailCard batchDetail={card.detail} />
-								{:else}
-									<ProjectDetailCard
-										projectDetail={card.detail}
-										draggable={true}
-										isActiveDrag={draggingProjectId === card.detail.id}
-										onProjectDragStart={startProjectDrag}
-										onProjectDragEnd={clearDragState}
-									/>
-								{/if}
-							{/each}
-						</div>
+						{#each pageCards as projectDetail (projectDetail.id)}
+							<ProjectDetailCard
+								{projectDetail}
+								draggable={!compact && isExplorerVisible}
+								isActiveDrag={draggingProjectId === projectDetail.id}
+								bind:selectedIds
+								{selectionMenu}
+								onProjectDragStart={startProjectDrag}
+							/>
+						{/each}
 					{/if}
-				{/await}
-			</section>
+				</div>
+			{/if}
+			<div class="flex justify-center py-6">
+				{#if totalPages > 1}
+					<div
+						class="flex h-10 items-center gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 text-sm text-[var(--text-secondary)]"
+					>
+						<button
+							class="btn-icon flex h-8 w-8 items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-50"
+							type="button"
+							disabled={currentPage === 1}
+							onclick={() => {
+								currentPage--;
+								content?.scrollTo(0, 0);
+							}}
+							title={$LL.home.previousPage()}
+						>
+							<span class="material-icons-outlined rtl-mirror text-base">chevron_left</span>
+						</button>
+						<span class="min-w-16 text-center text-[var(--text-primary)]">
+							{currentPage} / {totalPages}
+						</span>
+						<button
+							class="btn-icon flex h-8 w-8 items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-50"
+							type="button"
+							disabled={currentPage === totalPages}
+							onclick={() => {
+								currentPage++;
+								content?.scrollTo(0, 0);
+							}}
+							title={$LL.home.nextPage()}
+						>
+							<span class="material-icons-outlined rtl-mirror text-base">chevron_right</span>
+						</button>
+					</div>
+				{/if}
+			</div>
+			<Footer />
 		</div>
 	</div>
-
-	<Footer />
-</div>
-
-{#if draggingProject}
+{/if}
+{#if draggingProject && draggingProjectId !== null}
 	<div
-		class="pointer-events-none fixed start-0 top-0 z-50 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/92 px-3 py-2 shadow-2xl backdrop-blur-md"
+		class="pointer-events-none fixed left-0 top-0 z-50 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/92 px-3 py-2 shadow-2xl backdrop-blur-md"
 		style={`transform: translate(${dragPointer.x}px, ${dragPointer.y}px) translate(-50%, -50%);`}
 	>
 		<p class="max-w-56 truncate text-sm font-semibold text-[var(--text-primary)]">
 			{draggingProject.name}
 		</p>
 		<p class="mt-1 text-xs text-[var(--text-secondary)]">
-			{draggingProject.reciter} • {draggingProject.projectType}
+			{draggingProject.reciter}
 		</p>
 	</div>
 {/if}
 
 {#if createNewProjectModalVisible}
-	<div class="modal-wrapper" transition:fade>
-		<CreateProjectModal close={() => (createNewProjectModalVisible = false)} />
+	<div class="modal-wrapper creation" transition:fade>
+		<CreateProjectModal {initialKind} close={() => (createNewProjectModalVisible = false)} />
 	</div>
 {/if}
 
-{#if migrationFromV2ModalVisibility}
-	<div class="modal-wrapper" transition:fade>
-		<MigrationFromV2Modal close={() => (migrationFromV2ModalVisibility = false)} />
-	</div>
-{/if}
+<style>
+	.library {
+		font-size: 13px;
+		letter-spacing: -0.24px;
+		line-height: 1.45;
+	}
+	/* Laisser la barre de défilement accessible au bord du panneau. */
+	.library > :global(.resizable-divider.vertical)::before {
+		inset-inline-start: 0;
+	}
+	.content {
+		padding: 26px clamp(22px, 2.4vw, 48px) 0;
+	}
+	.heading {
+		gap: 11px;
+		margin-bottom: 22px;
+	}
+	h1 {
+		min-width: 0;
+		overflow-wrap: anywhere;
+		line-height: 1.15;
+		font-size: 26px;
+		font-weight: 700;
+		letter-spacing: -0.9px;
+	}
+	.count {
+		background: var(--bg-accent);
+		padding: 3px 8px;
+		border-radius: 6px;
+		font-size: 12px;
+	}
+	button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+	}
+	.primary,
+	.secondary {
+		height: 38px;
+		gap: 8px;
+		font-weight: 600;
+		padding: 0 14px;
+		border-radius: 8px;
+	}
+	.primary {
+		background: var(--accent-primary);
+		color: #061422;
+	}
+	.secondary {
+		background: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+	}
+	.split button:first-child {
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
+	}
+	.split button + button {
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+		border-inline-start: 1px solid #0006;
+		padding: 0 10px;
+	}
+	.tools {
+		margin: 22px 0 16px;
+	}
+	.tools button {
+		min-height: 32px;
+		padding: 0 9px;
+		border-radius: 7px;
+		gap: 8px;
+		color: var(--text-secondary);
+	}
+	.tabs {
+		gap: 4px;
+	}
+	.tabs button {
+		font-weight: 500;
+		padding: 0 14px;
+	}
+	.controls {
+		gap: 3px;
+	}
+	.controls button {
+		font-size: 12px;
+	}
+	.tools .active,
+	.tools button:hover,
+	.secondary:hover {
+		background: var(--bg-accent);
+		color: var(--accent-primary);
+	}
+	.skeleton-resume {
+		height: clamp(195px, 15.8vw, 285px);
+	}
+	@media (max-width: 760px) {
+		.skeleton-resume {
+			height: 158px;
+		}
+	}
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+		gap: 26px 19px;
+	}
+	.cards.list {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+	}
+	.creation {
+		inset: 0;
+		padding: 0;
+		background: #01060d99;
+		backdrop-filter: blur(6px);
+	}
+	@media (max-width: 1023px) and (pointer: coarse) {
+		.content {
+			scrollbar-width: none;
+		}
+		.content::-webkit-scrollbar {
+			width: 0;
+		}
+	}
+	@media (max-width: 1023px) {
+		.content {
+			padding: 18px 15px 0;
+		}
+		.heading {
+			margin-bottom: 15px;
+			gap: 6px;
+		}
+		h1 {
+			font-size: clamp(16px, 5vw, 21px);
+		}
+		.count {
+			font-size: 10px;
+			padding: 2px 6px;
+		}
+		.primary,
+		.secondary {
+			height: 35px;
+			font-size: 12px;
+			gap: 4px;
+			padding: 0 9px;
+		}
+		.split button + button {
+			padding: 0 6px;
+		}
+		.tools {
+			margin: 14px 0 11px;
+			gap: 2px;
+		}
+		.tools button {
+			font-size: 12px;
+			padding: 0 7px;
+		}
+		.tabs {
+			gap: 0;
+			min-width: 0;
+			overflow-x: auto;
+		}
+		.cards {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 18px 12px;
+		}
+	}
+	@media (max-width: 570px) {
+		.cards {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 400px) {
+		.count {
+			display: none;
+		}
+		.tools button {
+			padding: 0 5px;
+		}
+		.content {
+			padding-inline: 12px;
+		}
+		h1 {
+			font-size: 18px;
+		}
+	}
+</style>

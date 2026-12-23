@@ -36,9 +36,9 @@
 
 ## What is Quran Caption?
 
-Quran Caption is a desktop and mobile video editor built specifically for Quranic recitations. Upload an audio
-or video file, let the AI generate perfectly-timed subtitles, pick your translation(s), customize
-the look, and export — ready for YouTube, TikTok, or Instagram.
+Quran Caption is a desktop and mobile video editor built specifically for Quranic recitations.
+Upload an audio or video file, let the AI generate perfectly-timed subtitles, pick your
+translation(s), customize the look, and export — ready for YouTube, TikTok, or Instagram.
 
 No video editing experience required.
 
@@ -46,8 +46,10 @@ No video editing experience required.
 
 ## Other Versions
 
-- 📱 **Mobile version:** available on the [`mobile-qc`](https://github.com/zonetecde/QuranCaption/tree/mobile-qc) branch.
-- 🗂️ **Old Quran Caption v2:** available on the [`QuranCaption-2`](https://github.com/zonetecde/QuranCaption/tree/QuranCaption-2) branch.
+- 📱 **Mobile version:** available on the
+  [`mobile-qc`](https://github.com/zonetecde/QuranCaption/tree/mobile-qc) branch.
+- 🗂️ **Old Quran Caption v2:** available on the
+  [`QuranCaption-2`](https://github.com/zonetecde/QuranCaption/tree/QuranCaption-2) branch.
 
 ---
 
@@ -100,11 +102,11 @@ Output videos optimized for any platform — YouTube, Instagram Reels, TikTok, a
 
 ## Download
 
-| Platform                         | Link                                                                                                                  |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 🪟 Windows                       | [Installation guide](https://qurancaption.com/documentation/download-and-installation)   |
-| 🍎 macOS (Apple Silicon & Intel) | [Installation guide](https://qurancaption.com/documentation/download-and-installation)                                |
-| 🐧 Linux (Ubuntu, Debian, Arch)  | [Installation guide](https://qurancaption.com/documentation/download-and-installation)                                |
+| Platform                         | Link                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| 🪟 Windows                       | [Installation guide](https://qurancaption.com/documentation/download-and-installation) |
+| 🍎 macOS (Apple Silicon & Intel) | [Installation guide](https://qurancaption.com/documentation/download-and-installation) |
+| 🐧 Linux (Ubuntu, Debian, Arch)  | [Installation guide](https://qurancaption.com/documentation/download-and-installation) |
 
 Free and open source. Always.
 
@@ -115,9 +117,9 @@ Free and open source. Always.
 See [DEVELOPMENT.md](DEVELOPMENT.md) for the full setup guide, architecture overview, and tech stack
 details.
 
-After cloning, you'll need to add `ffmpeg`, `ffprobe`, and `yt-dlp` binaries to
-`src-tauri/binaries/`. Instructions and download links are in
-[`src-tauri/binaries/README.md`](src-tauri/binaries/README.md).
+For V4, follow the [platform-specific media setup](src-tauri/binaries/README.md). Windows can use
+Settings → Media tools or binaries on the system PATH. See
+[V4 architecture](documentations/architecture-v4.md) for project and rendering workflows.
 
 **Stack:** Svelte · TypeScript · Rust · Tauri · Python · Tailwind CSS
 

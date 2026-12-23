@@ -1,0 +1,4186 @@
+import type {} from '@vitest/browser/providers/playwright';
+import { AssetTrack } from '$lib/classes/timeline/tracks';
+import { DEFAULT_PROJECT_EDITOR_LAYOUT } from '$lib/constants/projectEditor';
+import { invoke } from '@tauri-apps/api/core';
+import {
+	scheduleThumbnail,
+	readThumbnail,
+	deleteThumbnail
+} from '$lib/services/project/projectThumbnail';
+import { WaveformService } from '$lib/services/media/WaveformService.svelte';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { Status } from '$lib/classes/project/Status';
+import WordInspector from '$lib/components/projectEditor/tabs/styleEditor/WordInspector.svelte';
+import { animationLabels } from '$lib/components/projectEditor/tabs/animations/animationLabels';
+import { readWord, wordEditor } from '$lib/editor/styles/wordStyles.svelte';
+import ModalManager from '$lib/components/modals/ModalManager';
+import TitleBar from '$lib/components/shell/TitleBar.svelte';
+import { actionLabel } from '$lib/i18n/shortcutKey';
+import TitleBarTools from '$lib/components/shell/TitleBarTools.svelte';
+import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
+import { open } from '@tauri-apps/plugin-dialog';
+import { handleQuickMergeAtCursor } from '$lib/components/projectEditor/timeline/timelineActions';
+import AnimationCard from '$lib/components/projectEditor/tabs/animations/AnimationCard.svelte';
+import { animationScope, applyAnimation, getAnimation } from '$lib/editor/styles/animations';
+import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
+import { selectPreviewLayer, textSelection } from '$lib/editor/selection/textSelection.svelte';
+import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
+import '../../../../../src/app.css';
+import { Edition } from '$lib/classes/translations/Edition';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
+import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import Exporter from '$lib/services/export/Exporter';
+import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
+import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
+import { page, userEvent, cdp } from '@vitest/browser/context';
+import { cleanup, render } from 'vitest-browser-svelte';
+import { afterEach, expect, it, vi } from 'vitest';
+import { tick } from 'svelte';
+import { get } from 'svelte/store';
+import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import RecitersManager from '$lib/classes/quran/Reciter';
+import { Quran } from '$lib/classes/quran/Quran';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
+import tutorial from '../../../../fixtures/projects/1774428451900961.json?raw';
+import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
+import { screenPreview } from '$lib/components/projectEditor/tabs/animations/animationUi.svelte';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import LL, { setLocale } from '$lib/i18n/i18n-svelte';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { globalState } from '$lib/runes/globalState.svelte';
+import ExportFileService from '$lib/services/export/ExportFileService';
+import ExportService from '$lib/services/export/ExportService';
+import { QPCFontProvider } from '$lib/services/styles/FontProvider';
+import { ProjectService } from '$lib/services/project/ProjectService';
+
+vi.mock('@tauri-apps/plugin-dialog', async (load) => ({
+	...(await load<typeof import('@tauri-apps/plugin-dialog')>()),
+	open: vi.fn()
+}));
+const disk = vi.hoisted(() => new Map<string, string>());
+vi.mock('@tauri-apps/plugin-fs', async (load) => ({
+	...(await load<typeof import('@tauri-apps/plugin-fs')>()),
+	exists: async (path: string) => disk.has(path),
+	mkdir: async (path: string) => {
+		disk.set(path, '');
+	},
+	readTextFile: async (path: string) => disk.get(path),
+	writeTextFile: async (path: string, value: string) => {
+		disk.set(path, value);
+	},
+	rename: async (from: string, to: string) => {
+		disk.set(to, disk.get(from)!);
+		disk.delete(from);
+	},
+	remove: async (path: string) => {
+		disk.delete(path);
+	}
+}));
+vi.mock('@tauri-apps/api/path', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/path')>()),
+	appDataDir: async () => '/test',
+	join: async (...parts: string[]) => parts.join('/').replaceAll('//', '/')
+}));
+vi.mock('@tauri-apps/api/core', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/core')>()),
+	invoke: vi.fn(async (command: string, args?: { id: string; name: string }) => {
+		if (command === 'resource_list') return { qpc2: { item: { version: '2' } } };
+		if (command === 'resource_catalog') return { items: [], synced: 1 };
+		if (command === 'resource_read' && args?.id === 'qpc2') {
+			const data =
+				args.name === 'qpc-v2.json'
+					? await import('../../../../../resources/qpc2/qpc-v2.json?raw')
+					: await import('../../../../../resources/qpc2/verse-mapping.json?raw');
+			return new TextEncoder().encode(data.default).buffer;
+		}
+		if (command === 'get_audio_waveform') return [0, 0.5, 0];
+	}),
+	convertFileSrc: () => 'about:blank'
+}));
+vi.mock('@tauri-apps/api/event', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/event')>()),
+	listen: async () => vi.fn()
+}));
+vi.mock('@tauri-apps/api/webview', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/webview')>()),
+	getCurrentWebview: () => ({ onDragDropEvent: async () => vi.fn() })
+}));
+vi.mock('$lib/services/app/DiscordService', () => ({
+	discordService: { setEditingState: vi.fn(), setIdleState: vi.fn() }
+}));
+vi.mock('$lib/services/app/AnalyticsService', () => ({
+	AnalyticsService: {
+		trackProjectOpened: vi.fn(),
+		trackProjectCreated: vi.fn(),
+		trackEditorSectionViewed: vi.fn(),
+		trackProjectEditingSessionCompleted: vi.fn(),
+		trackSubtitlesExport: vi.fn()
+	}
+}));
+afterEach(() => {
+	cleanup();
+	globalState.currentProject = null;
+	globalState.settings = undefined;
+	globalState.userProjectsDetails = [];
+	disk.clear();
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+
+/** Configure les ressources locales et bloque tout trafic externe. @returns {Promise<ReturnType<typeof vi.spyOn>>} Espion de sortie des sous-titres. */
+async function prepareEditor() {
+	const localFetch = window.fetch.bind(window);
+	vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+		if (url.origin !== location.origin) throw new Error('External requests disabled');
+		return localFetch(input, init);
+	});
+	initializeClassRegistry();
+	loadLocale('en');
+	setLocale('en');
+	await Quran.load();
+	await Quran.getSurah(1);
+	globalState.settings = new Settings();
+	vi.spyOn(Settings, 'save').mockResolvedValue();
+	vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('/test');
+	const output = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.srt');
+	return output;
+}
+it('previews without edits, adjusts timing and keeps the selected layer across Style and Animations', async () => {
+	await page.viewport(1100, 700);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const history = getProjectSession(project).history;
+	const editor = render(ProjectEditor);
+	editor.container.style.height = 'calc(100vh - 40px)';
+	render(TitleBar);
+	const tabs = document.querySelectorAll<HTMLButtonElement>(
+		'nav[data-tauri-drag-region] button, button.export'
+	);
+	tabs[4].click();
+	await tick();
+	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
+		'Presets',
+		'In Loop Out',
+		'Effects'
+	]);
+	expect(nav[1].ariaPressed).toBe('true');
+	nav[0].click();
+	await tick();
+	const combos = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	expect(combos.length).toBeGreaterThanOrEqual(14);
+	combos[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => !!effectPreview.value).toBe(true);
+	const barColor = project.content.videoStyle
+		.getStylesOfTarget('arabic')
+		.findStyle('line-background-color')!;
+	expect(effectPreview.value?.(barColor)).toBeUndefined();
+	combos[0].dispatchEvent(new PointerEvent('pointerleave'));
+	const modes = editor.container.querySelectorAll<HTMLButtonElement>('.library .mode button');
+	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['true', 'false']);
+	modes[1].click();
+	await tick();
+	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['false', 'true']);
+	combos[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => effectPreview.value?.(barColor)).toBe('#156e78');
+	combos[0].dispatchEvent(new PointerEvent('pointerleave'));
+	expect(effectPreview.value).toBeUndefined();
+	expect(combos[0].querySelector('img')?.src).toContain('mix-0-ar.jpg');
+	const hoverToggle = editor.container.querySelector<HTMLButtonElement>(
+		'.library header button[aria-pressed]'
+	)!;
+	hoverToggle.click();
+	await tick();
+	combos[0].click();
+	await tick();
+	const confirmation = editor.container.querySelector<HTMLDialogElement>('.library dialog[open]')!;
+	expect(confirmation.matches(':modal')).toBe(true);
+	expect(editor.container.querySelector('.library select')).toBeNull();
+	expect(confirmation.querySelector('button[aria-pressed]')).toBeNull();
+	const preview = confirmation.querySelector<HTMLButtonElement>(
+		':scope > div:last-child button:first-child'
+	)!;
+	preview.dispatchEvent(new PointerEvent('pointerenter'));
+	expect(effectPreview.value).toBeUndefined();
+	preview.click();
+	expect(effectPreview.value?.(barColor)).toBe('#156e78');
+	confirmation.dispatchEvent(new Event('cancel'));
+	await tick();
+	expect(editor.container.querySelector('.library dialog')).toBeNull();
+	expect(effectPreview.value).toBeUndefined();
+	hoverToggle.click();
+	combos[0].click();
+	await tick();
+	expect(modes[1].ariaPressed).toBe('true');
+	const scope = animationScope(project, 'arabic');
+	expect(getAnimation(scope, 0)).toBeUndefined();
+	expect(history.canUndo).toBe(false);
+	editor.container
+		.querySelector<HTMLButtonElement>('.library dialog[open] div:last-child button:last-child')!
+		.click();
+	await tick();
+	expect(editor.container.querySelector('.library dialog')).toBeNull();
+	expect(barColor.value).toBe('#156e78');
+	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	expect(getAnimation(scope, 1)?.variant).toBe(2);
+	expect(editor.container.querySelectorAll('.lane .bar')).toHaveLength(4);
+	const inspector = editor.container.querySelector<HTMLElement>('aside.inspector')!;
+	const search = inspector.querySelector<HTMLInputElement>('[role="searchbox"]')!;
+	const before = history.mutation;
+	search.value = 'duration';
+	search.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	inspector.querySelector<HTMLButtonElement>('.overflow-y-auto button')!.click();
+	await tick();
+	expect(inspector.querySelector('[data-field="duration"]')?.closest('details')?.open).toBe(true);
+	expect(history.mutation).toBe(before);
+	const bars = inspector.querySelector<HTMLButtonElement>('.bars')!;
+	bars.click();
+	await tick();
+	expect(inspector.querySelector('.bar')).toBeNull();
+	bars.click();
+	await tick();
+	const seek = inspector.querySelector<HTMLButtonElement>('.seek')!;
+	const rect = seek.getBoundingClientRect();
+	vi.spyOn(seek, 'setPointerCapture').mockImplementation(() => {});
+	seek.dispatchEvent(
+		new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left + rect.width / 2 })
+	);
+	seek.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+	await tick();
+	const time = project.projectEditorState.timeline.cursorPosition;
+	expect(project.projectEditorState.timeline.movePreviewTo).toBe(time);
+	expect(parseFloat(inspector.querySelector<HTMLElement>('.playhead')!.style.left)).toBeCloseTo(
+		50,
+		0
+	);
+	expect(history.mutation).toBe(before);
+	const handle = editor.container.querySelector<HTMLButtonElement>('.lane .right')!;
+	vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {});
+	handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 12 }));
+	handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 32 }));
+	handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 32 }));
+	await tick();
+	expect(getAnimation(scope, 0)?.duration).toBeGreaterThan(1000);
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(time);
+	history.undo();
+	expect(getAnimation(scope, 0)?.duration).toBe(1000);
+	history.undo();
+	expect(getAnimation(scope, 0)).toBeUndefined();
+	expect(getAnimation(scope, 1)).toBeUndefined();
+	history.redo();
+	nav[1].click();
+	await tick();
+	const timing = editor.container.querySelectorAll<HTMLButtonElement>('.library .timing button');
+	expect(timing[0].ariaPressed).toBe('true');
+	expect(editor.container.querySelectorAll('.library .sample')).toHaveLength(33);
+	for (const family of [0, 1]) {
+		timing[family ? 2 : 0].click();
+		await tick();
+		const cards = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+		const current = Array.from(cards).find((card) => card.ariaPressed === 'true')!;
+		expect(current.ariaPressed).toBe('true');
+		current.click();
+		await tick();
+		expect(current.ariaPressed).toBe('true');
+		current.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+		await tick();
+		expect(getAnimation(scope, family)).toEqual({ variant: 0, duration: 0 });
+		expect(cards[0].querySelector('.strip')?.textContent).toBe('block');
+		expect(cards[0].getAttribute('aria-pressed')).toBe('true');
+		expect(cards[1].getAttribute('aria-pressed')).toBe('false');
+		history.undo();
+		await tick();
+	}
+	timing[1].click();
+	await tick();
+	const loops = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	expect(loops[0].title).toBe('No animation');
+	expect(loops[0].querySelector('.strip')?.textContent).toBe('block');
+	const loop = loops[11];
+	loop.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => !!effectPreview.value).toBe(true);
+	for (const key of ['animation-0', 'animation-1'] as const) {
+		expect(effectPreview.value?.(scope.styles!.findStyle(key)!)).toBe(
+			JSON.stringify({ variant: 0, duration: 0 })
+		);
+	}
+	loop.dispatchEvent(new PointerEvent('pointerleave'));
+	expect(effectPreview.value).toBeUndefined();
+	loop.click();
+	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	expect(getAnimation(scope, 1)?.variant).toBe(2);
+	await tick();
+	const direction = editor.container.querySelectorAll<HTMLButtonElement>(
+		'[data-field="direction"] button[aria-pressed]'
+	);
+	const ping = editor.container.querySelector<HTMLInputElement>(
+		'[data-slot="2"] input[id$="-pingPong"]'
+	)!;
+	const info = ping.closest('.field')!.querySelector<HTMLButtonElement>('.style-info-trigger')!;
+	const tooltip = info.nextElementSibling!;
+	info.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	expect(tooltip.matches(':popover-open')).toBe(true);
+	expect(tooltip.textContent?.trim()).toBeTruthy();
+	info.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+	expect(tooltip.matches(':popover-open')).toBe(false);
+	info.focus();
+	expect(tooltip.matches(':popover-open')).toBe(true);
+	info.click();
+	expect(ping.checked).toBe(false);
+	info.blur();
+	expect(tooltip.matches(':popover-open')).toBe(false);
+	expect(direction[0].getAttribute('aria-pressed')).toBe('true');
+	for (const value of ['ltr', 'rtl', 'auto']) {
+		direction[['auto', 'ltr', 'rtl'].indexOf(value)].click();
+		await tick();
+		expect(getAnimation(scope, 2)?.reverse).toBe(value === 'auto' ? undefined : value === 'rtl');
+	}
+	loops[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => effectPreview.value?.(scope.styles!.findStyle('animation-2')!)).toBe('');
+	expect(effectPreview.value?.(scope.styles!.findStyle('animation-0')!)).toBeUndefined();
+	expect(getAnimation(scope, 2)?.variant).toBe(10);
+	loops[0].click();
+	expect(effectPreview.value).toBeUndefined();
+	await tick();
+	expect(getAnimation(scope, 2)).toBeUndefined();
+	expect(loops[0].ariaPressed).toBe('true');
+	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	expect(getAnimation(scope, 1)?.variant).toBe(2);
+	history.undo();
+	await tick();
+	expect(loop.ariaPressed).toBe('true');
+	timing[0].click();
+	await tick();
+	editor.container.querySelectorAll<HTMLButtonElement>('.scope button')[1].click();
+	await tick();
+	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[7].click();
+	await tick();
+	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
+	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	tabs[3].click();
+	await tick();
+	tabs[4].click();
+	await tick();
+	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
+	editor.container.querySelectorAll<HTMLButtonElement>('.library nav button')[2].click();
+	await tick();
+	const effects = editor.container.querySelectorAll<HTMLButtonElement>(
+		'.library .categories button'
+	);
+	expect(effects).toHaveLength(9);
+	const [clipId] = animationScope(project, 'arabic').clips;
+	for (const button of effects) {
+		const beforeHover = history.mutation;
+		expect(button.querySelector('.material-icons-outlined')?.textContent).toBeTruthy();
+		button.click();
+		await tick();
+		expect(button.ariaPressed).toBe('true');
+		expect(editor.container.querySelector('.library h4')?.textContent).toBe(
+			button.lastChild?.textContent
+		);
+		const [none, card] = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+		expect(none.title).toBe('No animation');
+		expect(none.querySelector('.strip')?.textContent).toBe('block');
+		expect(none.querySelector('.caption')?.textContent).toBe('None');
+		card.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await expect.poll(() => !!effectPreview.value).toBe(true);
+		for (const key of ['animation-0', 'animation-1'] as const) {
+			const edge = scope.styles!.findStyle(key)!;
+			expect(effectPreview.value?.(edge, clipId)).toBe(JSON.stringify({ variant: 0, duration: 0 }));
+			expect(effectPreview.value?.(edge)).toBeUndefined();
+		}
+		card.dispatchEvent(new PointerEvent('pointerleave'));
+		expect(effectPreview.value).toBeUndefined();
+		expect(history.mutation).toBe(beforeHover);
+		// A combination can already have selected this card.
+		if (card.ariaPressed !== 'true') card.click();
+		await tick();
+		expect(button.classList.contains('enabled')).toBe(true);
+		none.click();
+		await tick();
+		expect(none.ariaPressed).toBe('true');
+		expect(card.ariaPressed).toBe('false');
+		expect(button.classList.contains('enabled')).toBe(false);
+		expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
+	}
+	editor.container.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
+	await tick();
+	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[1].click();
+	await tick();
+	const panel = editor.container.querySelector<HTMLElement>('.inspector .overflow-y-auto')!;
+	expect(window.scrollY).toBe(0);
+	expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+	panel.scrollTop = panel.scrollHeight;
+	expect(panel.scrollTop).toBeGreaterThan(0);
+	expect(window.scrollY).toBe(0);
+	const appearanceSearch = editor.container.querySelector<HTMLInputElement>(
+		'aside.inspector [role="searchbox"]'
+	)!;
+	const beforeSearch = history.mutation;
+	appearanceSearch.value = 'line-background-color';
+	appearanceSearch.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	editor.container
+		.querySelector<HTMLButtonElement>('aside.inspector .overflow-y-auto button')!
+		.click();
+	await tick();
+	await tick();
+	expect(
+		editor.container.querySelector('[data-effect-property="line-background-color"].focused')
+	).toBeTruthy();
+	expect(history.mutation).toBe(beforeSearch);
+	const color = editor.container.querySelector<HTMLInputElement>(
+		'[data-slot="3"] [data-style="line-background-color"] input[type="text"]'
+	)!;
+	color.value = '#123456';
+	color.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	const selected = animationScope(project, 'arabic');
+	expect(selected.styles!.getEffectiveValue('line-background-color', selected.clips[0])).toBe(
+		'#123456'
+	);
+	expect(scope.styles!.getEffectiveValue('line-background-color')).not.toBe('#123456');
+	history.undo();
+	expect(selected.styles!.getEffectiveValue('line-background-color', selected.clips[0])).not.toBe(
+		'#123456'
+	);
+});
+it('navigates between matching style and animation categories in both directions', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	const { container } = render(ProjectEditor);
+	await tick();
+	const categories = Array.from(
+		container.querySelectorAll<HTMLElement>('.library [data-family]'),
+		(button) => button.dataset.family
+	);
+	expect(categories).toHaveLength(9);
+	for (const category of categories) {
+		const selector = '.library [data-family="' + category + '"]';
+		container.querySelector<HTMLButtonElement>(selector)!.click();
+		await tick();
+		for (const tab of [ProjectEditorTabs.Animations, ProjectEditorTabs.Style]) {
+			container
+				.querySelector<HTMLButtonElement>('.library [data-effect-link="' + category + '"]')!
+				.click();
+			await tick();
+			expect(state.currentTab).toBe(tab);
+			expect(container.querySelector(selector)?.getAttribute('aria-pressed')).toBe('true');
+		}
+	}
+	container.querySelector<HTMLButtonElement>('.library [data-family="background"]')!.click();
+	await tick();
+	const card = container.querySelector<HTMLButtonElement>('.library .relative button.card')!;
+	card.click();
+	await tick();
+	card.click();
+	await tick();
+	expect(card.ariaPressed).toBe('true');
+	card.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+	await tick();
+	expect(card.ariaPressed).toBe('false');
+});
+
+it('restores independent library and subtitle tabs per project after navigation and reopening', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	const editor = render(ProjectEditor);
+	await tick();
+	const video = ['.bin nav button:last-child', '[data-text-library]'];
+	for (const selector of video)
+		editor.container.querySelector<HTMLButtonElement>(selector)!.click();
+	await tick();
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	await tick();
+	const subtitles = [
+		'.desk .filters button:last-child',
+		'.desk .inspector nav button:nth-child(2)'
+	];
+	for (const selector of subtitles)
+		editor.container.querySelector<HTMLButtonElement>(selector)!.click();
+	await tick();
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	const styleTabs = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	expect(Array.from(styleTabs, (button) => button.textContent?.trim())).toEqual([
+		'Presets',
+		'Style',
+		'Elements'
+	]);
+	expect(styleTabs[1].ariaPressed).toBe('true');
+	const panels = editor.container.querySelectorAll<HTMLButtonElement>('.style-panel-tabs button');
+	for (const [i, titles] of [
+		[1, ['Transform', 'Layout']],
+		[2, ['Verse number']],
+		[0, ['Typography', 'Spacing']]
+	] as const) {
+		panels[i].click();
+		await tick();
+		const panel = editor.container.querySelector('.style-panel-content')!;
+		const sections = Array.from(
+			panel.querySelectorAll('details[open] summary'),
+			(s) => s.textContent
+		);
+		for (const title of titles) expect(sections).toContainEqual(expect.stringContaining(title));
+	}
+	expect(
+		editor.container.querySelector<HTMLDetailsElement>('[data-category="custom-css"] details')?.open
+	).toBe(false);
+	const words = '.library [data-family="word-by-word-highlight"]';
+	editor.container.querySelector<HTMLButtonElement>(words)!.click();
+	await tick();
+	editor.container
+		.querySelector<HTMLButtonElement>('[data-word-tools] button[aria-label="List"]')!
+		.click();
+	await tick();
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	expect(nav[1].ariaPressed).toBe('true');
+	editor.container.querySelector<HTMLButtonElement>('.timing button:nth-child(2)')!.click();
+	await tick();
+	nav[2].click();
+	await tick();
+	editor.container.querySelector<HTMLButtonElement>(words)!.click();
+	await tick();
+	nav[1].click();
+	await tick();
+	expect(editor.container.querySelector('.timing button:nth-child(2)')?.ariaPressed).toBe('true');
+	nav[2].click();
+	await tick();
+	expect(editor.container.querySelector(words)?.ariaPressed).toBe('true');
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	expect(editor.container.querySelector(words)?.ariaPressed).toBe('true');
+	expect(
+		editor.container.querySelector('[data-word-tools] button[aria-label="List"]')?.ariaPressed
+	).toBe('true');
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	expect(editor.container.querySelector(words)?.ariaPressed).toBe('true');
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+	const file = encodeProject(project);
+	await editor.unmount();
+	const other = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = other;
+	expect(other.projectEditorState.stylesEditor.animationTab).toBe('timing');
+	expect(other.projectEditorState.stylesEditor.effectCategory).toBe('');
+	const reopened = decodeProject(file);
+	globalState.currentProject = reopened;
+	const { container } = render(ProjectEditor);
+	await tick();
+	expect(container.querySelector(words)?.ariaPressed).toBe('true');
+	reopened.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	await tick();
+	expect(container.querySelector(subtitles[0])?.ariaPressed).toBe('true');
+	expect(container.querySelector(subtitles[1])?.classList.contains('chosen')).toBe(true);
+	reopened.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	await tick();
+	for (const selector of video) expect(container.querySelector(selector)?.ariaPressed).toBe('true');
+});
+
+it('stacks word animations, toggles individual cards and clears only the current family', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const scope = animationScope(project, 'arabic');
+	applyAnimation(scope, 2, { variant: 1 });
+	const { container } = render(ProjectEditor);
+	await tick();
+	container.querySelectorAll<HTMLButtonElement>('.library nav button')[2].click();
+	await tick();
+	container
+		.querySelector<HTMLButtonElement>('.library [data-family="word-by-word-highlight"]')!
+		.click();
+	await tick();
+	const cards = container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	expect(cards).toHaveLength(15);
+	expect(container.querySelectorAll('.library .cards')).toHaveLength(1);
+	expect(container.querySelectorAll('.library .tile .style-info-trigger')).toHaveLength(1);
+	const info = cards[12].parentElement!.querySelector<HTMLButtonElement>('.style-info-trigger')!;
+	const lastLine = Array.from(info.previousElementSibling!.getClientRects()).at(-1)!;
+	const icon = info.getBoundingClientRect();
+	expect(icon.left - lastLine.right).toBeGreaterThanOrEqual(0);
+	expect(icon.left - lastLine.right).toBeLessThan(8);
+	expect(icon.top).toBeLessThan(lastLine.bottom);
+	expect(icon.bottom).toBeGreaterThan(lastLine.top);
+	const tooltip = info.nextElementSibling!;
+	info.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	expect(tooltip.matches(':popover-open')).toBe(true);
+	expect(tooltip.textContent).toContain('Word styles');
+	info.click();
+	expect(getAnimation(scope, 11)).toBeUndefined();
+	info.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+	expect(tooltip.matches(':popover-open')).toBe(false);
+	for (const [i, card] of cards.entries()) {
+		const strip = card.querySelector('.strip')!;
+		expect(strip.getBoundingClientRect().top).toBe(
+			card.getBoundingClientRect().top + card.clientTop
+		);
+		if (i)
+			expect(strip.querySelector('img')?.src).toContain(
+				'/styles/animations/11-' + (i - 1) + '-ar.jpg'
+			);
+	}
+	for (const i of [12, 13, 14]) {
+		cards[i].click();
+		await tick();
+		expect(cards[i].ariaPressed).toBe('true');
+		cards[i].click();
+		await tick();
+		expect(cards[i].ariaPressed).toBe('true');
+		cards[i].parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+		await tick();
+		expect(cards[0].ariaPressed).toBe('true');
+	}
+	for (const i of [2, 5, 8]) {
+		cards[i].click();
+		await tick();
+	}
+	expect([cards[2].ariaPressed, cards[5].ariaPressed, cards[8].ariaPressed]).toEqual([
+		'true',
+		'true',
+		'true'
+	]);
+	const rows = container.querySelectorAll<HTMLButtonElement>('[data-row="11"] .name');
+	expect(rows).toHaveLength(3);
+	rows[2].click();
+	await tick();
+	const glowColor = container.querySelector<HTMLInputElement>(
+		'[data-slot="11"] .word-fields input[type=color]'
+	)!;
+	glowColor.value = '#ca6d27';
+	glowColor.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(getAnimation(scope, 11)?.additional?.[1].appearance?.color).toBe('#ca6d27');
+	expect(getAnimation(scope, 11)?.appearance?.color).toBe('#65e6ca');
+	rows[1].click();
+	await tick();
+	const input = container.querySelector<HTMLInputElement>(
+		'[data-field="intensity"] input[type="number"]'
+	)!;
+	input.value = '150';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	cards[8].parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+	await tick();
+	expect(cards[8].ariaPressed).toBe('false');
+	expect(getAnimation(scope, 11)).toMatchObject({
+		variant: 1,
+		additional: [{ variant: 4, intensity: 1.5 }]
+	});
+	cards[0].click();
+	await tick();
+	expect(getAnimation(scope, 11)).toBeUndefined();
+	expect(getAnimation(scope, 2)?.variant).toBe(1);
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(cards[5].ariaPressed).toBe('true');
+	cards[2].parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+	await tick();
+	expect(getAnimation(scope, 11)).toMatchObject({ variant: 4, intensity: 1.5 });
+});
+
+it('adds a loop only where missing and toggles it across mixed clips in one undo step', async () => {
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const scope = animationScope(project, 'arabic');
+	const clips = project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 2)
+		.map((c) => c.id);
+	const one = { ...scope, clips: [clips[0]] };
+	const two = { ...scope, clips: [clips[1]] };
+	applyAnimation(scope, 2, { variant: 1, repeat: 4 });
+	applyAnimation(two, 2, { variant: 3 });
+	const { container } = render(AnimationCard, {
+		scope: { ...scope, clips },
+		family: 2,
+		variant: 1,
+		hover: false
+	});
+	const card = container.querySelector<HTMLButtonElement>('.sample')!;
+	card.click();
+	await tick();
+	expect(card.ariaPressed).toBe('true');
+	expect(scope.styles!.hasOverrideForAny(one.clips, 'animation-2')).toBe(false);
+	expect(getAnimation(two, 2)).toEqual({ variant: 3, additional: [{ variant: 1, repeat: 2 }] });
+	card.click();
+	await tick();
+	expect(getAnimation(one, 2)).toEqual({ variant: 1, repeat: 4 });
+	container.querySelector<HTMLButtonElement>('.deselect')!.click();
+	await tick();
+	expect(getAnimation(one, 2)).toBeUndefined();
+	expect(getAnimation(two, 2)).toEqual({ variant: 3 });
+	getProjectSession(project).history.undo();
+	expect(getAnimation(one, 2)).toEqual({ variant: 1, repeat: 4 });
+	expect(getAnimation(two, 2)?.additional?.[0].variant).toBe(1);
+});
+
+it('edits word appearance, fades and capsule movement without changing word synchronization', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const scope = animationScope(project, 'arabic');
+	const { container } = render(ProjectEditor);
+	for (let variant = 0; variant < 14; variant++) {
+		applyAnimation(scope, 11, { variant, sync: 'word' });
+		await tick();
+		const panel = container.querySelector<HTMLElement>('aside.inspector [data-slot="11"]')!;
+		expect(panel.querySelector('[data-field="sync"] select')).toBeNull();
+		expect(panel.querySelector('[data-field="sync"]')?.textContent).toContain(
+			get(animationLabels).word()
+		);
+		const fields = panel.querySelector<HTMLElement>('.word-fields')!;
+		const verse = Array.from(fields.querySelectorAll('label'))
+			.find((label) => label.textContent?.includes('Also apply to verse number'))
+			?.querySelector('input');
+		if (variant === 6) expect(verse).toBeUndefined();
+		else {
+			expect(verse?.checked).toBe(false);
+			verse!.click();
+			await tick();
+			expect(getAnimation(scope, 11)?.appearance?.applyToVerseNumber).toBe(true);
+		}
+		if (variant === 2 || variant === 3) {
+			const key = variant === 2 ? 'offset' : 'paddingX';
+			const auto = fields.querySelector<HTMLButtonElement>('button[id$="-' + key + '"]')!;
+			expect(auto.textContent).toContain(variant === 2 ? '0.46 em' : '0.12 em');
+			auto.click();
+			await tick();
+			expect(getAnimation(scope, 11)?.appearance?.[key]).toBeTypeOf('number');
+			fields.querySelector<HTMLButtonElement>('.numeric button.col-start-3')!.click();
+			await tick();
+			expect(getAnimation(scope, 11)?.appearance?.[key]).toBeUndefined();
+		}
+		const sliders = fields.querySelectorAll<HTMLInputElement>('input[type=range]');
+		const numbers = fields.querySelectorAll<HTMLInputElement>('input[type=number]');
+		expect(sliders).toHaveLength(numbers.length);
+		if (variant === 8) {
+			expect(sliders).toHaveLength(5);
+			sliders[4].value = '-12';
+			sliders[4].dispatchEvent(new Event('input', { bubbles: true }));
+			sliders[4].dispatchEvent(new Event('change', { bubbles: true }));
+			await tick();
+			expect(numbers[4].value).toBe('-12');
+			numbers[4].dispatchEvent(
+				new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 })
+			);
+			await tick();
+			expect(sliders[4].value).toBe('-11');
+			expect(getAnimation(scope, 11)?.appearance?.offset).toBe(-11);
+			getProjectSession(project).history.undo();
+			await tick();
+			expect(numbers[4].value).toBe('-12');
+		}
+		for (const key of ['fadeIn', 'fadeOut', 'moveDuration'] as const) {
+			const input = panel.querySelector<HTMLInputElement>(
+				`[data-field="${key}"] input[type="number"]`
+			);
+			if (key === 'moveDuration' && variant !== 3) {
+				expect(input).toBeNull();
+				continue;
+			}
+			input!.value = key === 'fadeIn' ? '0' : '320';
+			input!.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+			expect(getAnimation(scope, 11)).toMatchObject({
+				sync: 'word',
+				[key]: key === 'fadeIn' ? 0 : 320
+			});
+		}
+	}
+});
+
+it('keeps the dragged interval and uses the visual merge only on its target', async () => {
+	await page.viewport(1100, 700);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Animations;
+	const [first, second] = project.content.timeline.getRecitationTrack().clips as SubtitleClip[];
+	first.startTime = 0;
+	first.endTime = second.startTime = 1000;
+	second.endTime = 5000;
+	state.timeline.cursorPosition = 250;
+	selectPreviewLayer(project, 'arabic', 250);
+	const scope = animationScope(project, 'arabic');
+	for (const family of [0, 1]) applyAnimation(scope, family, { variant: 0, duration: 750 });
+	const editor = render(ProjectEditor);
+	editor.container.style.height = 'calc(100vh - 40px)';
+	await tick();
+	const inspector = editor.container.querySelector<HTMLElement>('aside.inspector')!;
+	const handle = inspector.querySelector<HTMLButtonElement>('.lane .right')!;
+	const width = inspector.querySelector<HTMLElement>('.lane .track')!.clientWidth;
+	expect(handle.title).toBe('0 – 500 ms');
+	vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {});
+	handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: width / 2 }));
+	handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: width * 0.4 }));
+	await tick();
+	const draft = handle.title;
+	expect(draft).toBe('0 – 400 ms');
+	handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+	await tick();
+	expect(handle.title).toBe(draft);
+	expect(getAnimation(scope, 0)?.duration).toBe(500);
+	expect(getAnimation(scope, 1)?.duration).toBe(750);
+	first.endTime = second.startTime = 2000;
+	for (const clip of [first, second]) {
+		clip.setVisualMerge('test', project.content.videoStyle.styles[2].target);
+	}
+	const translation = project.content.videoStyle.styles[2].target;
+	applyAnimation(animationScope(project, translation), 0, { variant: 0, duration: 750 });
+	selectPreviewLayer(project, translation, 250);
+	await tick();
+	expect(inspector.textContent).toContain('5.00');
+	state.timeline.cursorPosition = 3500;
+	await tick();
+	expect(inspector.textContent).toContain('5.00');
+	selectPreviewLayer(project, 'arabic', 3500);
+	await tick();
+	expect(inspector.textContent).toContain('3.00');
+});
+it('keeps Style open for both names and exposes separate Arabic and Latin controls', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	state.stylesEditor.libraryTab = 'effects';
+	vi.spyOn(RecitersManager, 'getReciterObject').mockReturnValue({
+		latin: project.detail.reciter,
+		arabic: 'ياسر الدوسري',
+		number: 92
+	});
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	await tick();
+	for (const kind of ['surah', 'reciter'] as const) {
+		selectPreviewLayer(project, `${kind}-name`, 1410);
+		await tick();
+		expect(state.stylesEditor.libraryTab).toBe('effects');
+		for (const family of ['outline', 'text-glow'])
+			expect(container.querySelector(`.library [data-family="${family}"]`)).toBeTruthy();
+		const panel = container.querySelector(`.dock [data-category="${kind}-name"]`)!;
+		const latin = panel.querySelector(`[data-style="${kind}-latin-text-style"]`)!;
+		expect(latin.querySelector('[data-style="opacity"]')).toBeTruthy();
+		expect(latin.querySelector('[data-style="text-color"]')).toBeTruthy();
+		expect(panel.querySelector(`[data-style="${kind}-arabic-color"]`)).toBeTruthy();
+		const slider = panel.querySelector<HTMLInputElement>(
+			`[data-style="${kind}-arabic-opacity"] input[type="range"]`
+		)!;
+		slider.value = '0.4';
+		slider.dispatchEvent(new Event('input', { bubbles: true }));
+		slider.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		const styles = project.content.videoStyle.getStylesOfTarget('global');
+		expect(styles.getEffectiveValue(`${kind}-arabic-opacity`)).toBe(0.4);
+		expect(
+			latin.querySelector<HTMLInputElement>('[data-style="opacity"] input[type="range"]')!.value
+		).toBe('1');
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(styles.getEffectiveValue(`${kind}-arabic-opacity`)).toBe(1);
+	}
+	state.stylesEditor.libraryTab = 'elements';
+	selectPreviewLayer(project, 'surah-name', 1410);
+	await tick();
+	expect(state.stylesEditor.libraryTab).toBe('elements');
+});
+
+it('lets the video frame run independently of the overlay in Elements', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	await tick();
+	project.projectEditorState.stylesEditor.libraryTab = 'elements';
+	await tick();
+	const overlay = container.querySelector<HTMLInputElement>(
+		'.elements [data-category="overlay"] input'
+	)!;
+	const frame = container.querySelector<HTMLInputElement>(
+		'.elements [data-category="overlay"] + [data-category="video-frame"] input'
+	)!;
+	if (overlay.checked) overlay.click();
+	frame.click();
+	await tick();
+	await expect
+		.poll(() => container.querySelector('.dock [data-style="video-frame-color"]'))
+		.toBeTruthy();
+	const styles = decodeProject(encodeProject(project)).content.videoStyle.getStylesOfTarget(
+		'global'
+	);
+	expect(styles.getEffectiveValue('video-frame-enable')).toBe(true);
+	expect(styles.getEffectiveValue('overlay-enable')).toBe(false);
+	overlay.click();
+	await tick();
+	expect(frame.checked).toBe(true);
+});
+it('opens Hifz under Composition in Style and hides Composition in Animations', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	await tick();
+	const dock = container.querySelector('.dock')!;
+	const tabs = dock.querySelectorAll<HTMLButtonElement>('nav button');
+	expect(tabs[1].textContent?.trim()).toBe('Composition');
+	const typography = dock.querySelector<HTMLElement>('[data-category="text"] summary')!;
+	const { fontSize, fontWeight, color, minHeight, gap } = getComputedStyle(typography);
+	const accent = getComputedStyle(typography.querySelector('.material-icons-outlined')!).color;
+	tabs[1].click();
+	await tick();
+	const general = dock.querySelector<HTMLButtonElement>(
+		'[data-category="general"] .section-title'
+	)!;
+	expect(getComputedStyle(general)).toMatchObject({ fontSize, fontWeight, color, minHeight, gap });
+	expect(getComputedStyle(general.querySelector('.material-icons-outlined')!).color).toBe(accent);
+	const panels = dock.querySelectorAll<HTMLButtonElement>('.style-panel-tab');
+	expect(panels).toHaveLength(3);
+	expect(panels[2].textContent).toContain('Misc');
+	expect(dock.textContent).not.toContain('Hifz Mode');
+	panels[2].click();
+	await tick();
+	expect(dock.textContent).toContain('Hifz Mode');
+	tabs[0].click();
+	await tick();
+	expect(textSelection(project).layer).toBe('arabic');
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	expect(container.querySelector('.dock nav')!.textContent).not.toContain('Composition');
+	expect(container.querySelector('button.composition')).toBeNull();
+});
+it('shares the layer stack across desktop workspaces and keeps hidden entries accessible', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	container.style.height = '720px';
+	await tick();
+	render(TitleBar);
+	const tabs = document.querySelectorAll<HTMLButtonElement>('nav[data-tauri-drag-region] button');
+	container.querySelector<HTMLButtonElement>('.dock nav button:last-child')!.click();
+	await tick();
+	const global = project.content.videoStyle.getStylesOfTarget('global');
+	expect(container.querySelector('[data-layer="verse-number"]')).toBeNull();
+	expect(container.querySelector('[data-layer="ayah-container"]')).toBeNull();
+	expect(container.querySelector('[data-layer="overlay-svg"]')).toBeNull();
+	expect(container.querySelector('[data-layer^="track:"]')).toBeNull();
+	global.setStyle('show-ayah-container', true);
+	global.setStyle('ayah-container-image', 'banniere_1.png');
+	global.setStyle('always-show', false);
+	global.setStyle('ayah-container-time-ranges', [{ startTime: 1500, endTime: 2000 }]);
+	global.setKeyframe('video-frame-enable', 0, false);
+	global.setKeyframe('video-frame-enable', 1800, true);
+	global.setKeyframe('video-frame-enable', 1900, false);
+	await tick();
+	expect(container.querySelector('[data-layer="video-frame"]')).toBeTruthy();
+	const modes = container.querySelectorAll<HTMLButtonElement>('.layers .modes button');
+	modes[1].click();
+	await tick();
+	expect(container.querySelector('[data-layer="ayah-container"]')).toBeNull();
+	expect(decodeProject(encodeProject(project)).projectEditorState.videoPreview).toMatchObject({
+		showLayers: true,
+		layersNow: true
+	});
+	modes[0].click();
+	await tick();
+	expect(project.projectEditorState.videoPreview.showLayers).toBe(true);
+	const banner = container.querySelector<HTMLElement>('[data-layer="ayah-container"]')!;
+	const arabic = container.querySelector<HTMLElement>('[data-layer="arabic"]')!;
+	expect(banner).toBeTruthy();
+	const parent = project.content.timeline.getCustomClipTrack()!;
+	parent.name = 'Decorations';
+	parent.locked = true;
+	await tick();
+	const inherited = banner.querySelector<HTMLButtonElement>(
+		'button[aria-label*="Inherited lock"]'
+	)!;
+	expect(inherited.disabled).toBe(false);
+	expect(inherited.title).toContain('Unlock track · Decorations');
+	inherited.click();
+	await tick();
+	expect(parent.locked).toBe(true);
+	expect(project.content.layerFlags['ayah-container']?.locked).toBeFalsy();
+	parent.locked = false;
+	await tick();
+	const from = banner.getBoundingClientRect();
+	const to = arabic.getBoundingClientRect();
+	const pointer = {
+		bubbles: true,
+		pointerId: 1,
+		button: 0,
+		clientX: to.left + 40,
+		clientY: to.top + 4
+	};
+	banner
+		.querySelector('.name')!
+		.dispatchEvent(
+			new PointerEvent('pointerdown', { ...pointer, clientY: from.top + 12, buttons: 1 })
+		);
+	arabic.dispatchEvent(new PointerEvent('pointermove', { ...pointer, buttons: 1 }));
+	await tick();
+	expect(arabic.classList.contains('before')).toBe(true);
+	arabic.dispatchEvent(new PointerEvent('pointerup', pointer));
+	await tick();
+	expect(globalState.overlayOrder.indexOf('ayah-container')).toBe(
+		globalState.overlayOrder.indexOf('arabic') + 1
+	);
+	const buttons = banner.querySelectorAll('button');
+	buttons[0].click();
+	buttons[1].click();
+	buttons[2].click();
+	await tick();
+	expect(banner.getAttribute('aria-selected')).toBe('true');
+	expect(project.content.layerFlags['ayah-container']).toMatchObject({
+		hidden: true,
+		locked: true
+	});
+	expect(banner.draggable).toBe(false);
+	const search = container.querySelector<HTMLInputElement>('.layers input')!;
+	search.value = buttons[0].title;
+	search.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	expect(container.querySelectorAll('.stack .row')).toHaveLength(1);
+	buttons[1].click();
+	buttons[2].click();
+	await tick();
+	expect(project.content.layerFlags['ayah-container']).toMatchObject({
+		hidden: false,
+		locked: false
+	});
+	for (const index of [4, 0]) {
+		tabs[index].click();
+		await tick();
+		expect(container.querySelector('.layers')).toBeTruthy();
+	}
+	container.querySelector<HTMLButtonElement>('.dock nav button:first-child')!.click();
+	await tick();
+	expect(container.querySelector('.layers')).toBeNull();
+});
+it('edits one V4 project across six tabs, reopens it and exports Arabic and translated SRT', async () => {
+	await page.viewport(1440, 900);
+	const output = await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.export.selectedChoice = 'subtitles';
+	const session = getProjectSession(project);
+	const created = await ProjectService.createEmptyProject({ name: 'New project', reciter: 'Test' });
+	const detail = globalState.userProjectsDetails.find((p) => p.id === created.detail.id)!;
+	await Promise.all([
+		ProjectService.updateLibrary(detail.id, 'toggleStar'),
+		ProjectService.updateLibrary(detail.id, { reciter: 'Edited' }),
+		ProjectService.updateLibrary(detail.id, { status: Status.EXPORTED })
+	]);
+	const empty = await ProjectService.load(created.detail.id);
+	expect(empty.detail.starred).toBe(true);
+	expect(empty.detail.reciter).toBe('Edited');
+	expect(empty.detail.status.status).toBe(Status.EXPORTED.status);
+	expect(empty.detail.updatedAt).toEqual(created.detail.updatedAt);
+	expect(empty.content.videoStyle.styles.map((styles) => styles.target)).toEqual([
+		'global',
+		'arabic'
+	]);
+	expect(empty.content.timeline.tracks).toHaveLength(4);
+	expect(globalState.currentProject).toBe(project);
+	expect(session.history.canUndo).toBe(false);
+	const editor = render(ProjectEditor);
+	render(TitleBar);
+	const buttons = document.querySelectorAll<HTMLButtonElement>(
+		'nav[data-tauri-drag-region] button, button.export'
+	);
+	expect(document.querySelectorAll('nav[data-tauri-drag-region] button')).toHaveLength(5);
+	expect(buttons.length).toBe(6);
+	await tick();
+	const player = editor.container.querySelector('.native');
+	expect(player).toBeTruthy();
+	const tabs = [
+		[ProjectEditorTabs.VideoEditor, 'video'],
+		[ProjectEditorTabs.SubtitlesEditor, 'subtitles-left'],
+		[ProjectEditorTabs.Translations, 'translations-left'],
+		[ProjectEditorTabs.Style, 'style'],
+		[ProjectEditorTabs.Animations, 'style'],
+		[ProjectEditorTabs.Export, 'export']
+	] as const;
+	const track = globalState.getRecitationTrack;
+	const clip = track.getCurrentClip(1410) as SubtitleClip;
+	const count = track.clips.length;
+	for (const [index, [tab, panel]] of tabs.entries()) {
+		buttons[index].click();
+		await tick();
+		expect(buttons[index].getAttribute('aria-current')).toBe('page');
+		expect(editor.container.querySelector('.native')).toBe(player);
+		expect(editor.getByTestId(panel + '-panel-resizer').element()).toBeInTheDocument();
+		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(tab);
+		expect(getProjectSession(globalState.currentProject!)).toBe(session);
+		if (tab === ProjectEditorTabs.SubtitlesEditor) {
+			globalState.getTimelineState.cursorPosition = 1410;
+			vi.spyOn(project.content.projectTranslation, 'downloadVerseTranslation').mockResolvedValue(
+				'In the name of Allah'
+			);
+			expect(await track.splitSubtitle(clip.id, globalState.getTimelineState.cursorPosition)).toBe(
+				true
+			);
+			expect(track.clips).toHaveLength(count + 1);
+			window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'z' }));
+			expect(track.clips).toHaveLength(count);
+			window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'y' }));
+		}
+		if (index > 0) expect(track.clips).toHaveLength(count + 1);
+	}
+	document.querySelector<HTMLButtonElement>('[data-choice="subtitles"]')!.click();
+	await tick();
+	const right = track.clips[1] as SubtitleClip;
+	window.dispatchEvent(new Event('blur'));
+	await expect.poll(() => session.history.dirty).toBe(false);
+	await editor.unmount();
+	globalState.currentProject = null;
+	const reopened = await ProjectService.load(project.detail.id);
+	globalState.currentProject = reopened;
+	expect(getProjectSession(reopened)).not.toBe(session);
+	expect(reopened.projectEditorState.currentTab).toBe(ProjectEditorTabs.Export);
+	expect(globalState.getSubtitleTrack.getClipById(right.id)).toMatchObject({
+		id: right.id,
+		text: right.text,
+		startTime: right.startTime
+	});
+	const restored = render(ProjectEditor);
+	// Une réouverture sur l'export SRT ne doit pas placer le lecteur sous les panneaux.
+	expect(restored.container.querySelector('#video-preview-section')!.getClientRects()).toHaveLength(
+		0
+	);
+	const edition = reopened.content.projectTranslation.addedTranslationEditions[0].name;
+	const include = restored.container.querySelector<HTMLInputElement>('#include-' + edition)!;
+	if (!include.checked) include.click();
+	await tick();
+	expect(globalState.settings!.subtitleExportSettings.includedTarget[edition]).toBe(true);
+	expect(
+		(globalState.getSubtitleTrack.getClipById(clip.id) as SubtitleClip).getTranslation(edition).text
+	).toContain('In the Name');
+	await restored
+		.getByRole('button', { name: get(LL).export.exportSubtitlesHeading(), exact: true })
+		.click();
+	await expect.poll(() => output.mock.calls.length).toBe(1);
+	const [name, srt] = output.mock.calls[0];
+	expect(name).toMatch(/\.srt$/);
+	expect(srt).toMatch(/[\u0600-\u06ff]/);
+	expect(srt).toContain('In the Name');
+	expect(srt).toMatch(/00:00:01,410/);
+}, 20000);
+
+it.each([
+	[390, 844],
+	[1440, 900]
+])(
+	'keeps speech passages editable at %i × %i, reopens and exports without leaking them into a recitation',
+	async (width, height) => {
+		await page.viewport(width, height);
+		const output = await prepareEditor();
+		const close = vi.fn();
+		const modal = render(CreateProjectModal, { close });
+		const ll = get(LL);
+		await modal.getByRole('button', { name: new RegExp(ll.home.speech()) }).click();
+		await modal.getByPlaceholder(ll.home.speechExample()).fill('Friday');
+		await modal.getByPlaceholder(ll.home.searchSpeakers()).fill('Guest');
+		await modal.getByRole('button', { name: new RegExp(ll.home.createProject()) }).click();
+		await expect.poll(() => close.mock.calls.length).toBe(1);
+		await modal.unmount();
+		const project = globalState.currentProject!;
+		expect(project.kind).toBe('speech');
+		expect(() => project.content.timeline.getRecitationTrack()).toThrow(
+			'Expected recitation track'
+		);
+		expect(project.detail.speaker).toBe('Guest');
+		const initial = encodeProject(project);
+		expect(initial.detail).not.toHaveProperty('reciter');
+		expect(initial.detail).toHaveProperty('speaker', 'Guest');
+		project.projectEditorState.export.selectedChoice = 'subtitles';
+		const editor = render(ProjectEditor);
+		const titleBar = render(TitleBar);
+		const buttons = document.querySelectorAll<HTMLButtonElement>(
+			'nav[data-tauri-drag-region] button'
+		);
+		buttons[1].click();
+		await tick();
+		expect(editor.container.querySelector('textarea')).toBeTruthy();
+		const catalog = project.content.projectTranslation;
+		const { history } = getProjectSession(project);
+		globalState.getTimelineState.cursorPosition = 3000;
+		const quote = citationPart('10:30');
+		const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
+		const full = { ...verse, reference: { ...verse.reference, startWord: null, endWord: null } };
+		const source = [textPart('Intro '), quote, textPart(' then '), verse, textPart(' end')];
+		expect(
+			globalState.getSpeechTrack.addTranscript(
+				source.map((part) => (part.id === verse.id ? full : part)),
+				globalState.getTimelineState.cursorPosition
+			)
+		).toBe(true);
+		await titleBar.getByRole('button', { name: actionLabel('UNDO'), exact: true }).click();
+		expect(globalState.getSpeechClips).toHaveLength(0);
+		await titleBar.getByRole('button', { name: actionLabel('REDO'), exact: true }).click();
+		expect(globalState.getSpeechClips).toHaveLength(1);
+		buttons[2].click();
+		await tick();
+		const clip = globalState.getSpeechClips[0];
+		const edition = new Edition('en-test', 'en-test', 'Test', 'English', 'ltr', 'test', '', '', '');
+		vi.spyOn(catalog, 'downloadVerseTranslation').mockResolvedValue(
+			'In the name of Allah—the Most Merciful.'
+		);
+		const lang = (await catalog.addLanguage(project, 'English', edition))!;
+		expect(lang?.quranEdition?.name).toBe('en-test');
+		expect(clip.translations[lang.name]).toBeInstanceOf(SpeechTranslation);
+		await tick();
+		const card = editor.container.querySelector<HTMLElement>('[data-translation-clip-id]')!;
+		expect(card.querySelector('.tools')?.textContent).toContain(ll.translations.fullVerse());
+		expect(card.querySelector('.translation-word')).toBeNull();
+		expect(globalState.getSpeechTrack.editTranscript(clip, source)).toBe(true);
+		await tick();
+		expect(card.querySelector('.tools')?.textContent).toContain(ll.editor.toReview());
+		expect(card.querySelector('.tools')?.textContent).not.toContain(ll.translations.fullVerse());
+		const fields = editor.container.querySelectorAll<HTMLTextAreaElement>(
+			'[data-translation-clip-id] textarea'
+		);
+		expect(fields.length).toBeGreaterThanOrEqual(4);
+		expect(fields[0].placeholder).toBe('Enter your translation here...');
+		fields[0].value = 'Opening ';
+		fields[0].dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		fields[1].value = 'a quotation';
+		fields[1].dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		const translation = clip.translations[lang.name];
+		expect(translation.parts[quote.id]).toEqual({ type: 'citation', text: 'a quotation' });
+		expect(clip.parts[3]).toEqual(verse);
+		const before = JSON.stringify(translation);
+		for (const apply of [false, true]) {
+			if (apply) {
+				expect(card.querySelector('.translation-word')).toBeNull();
+				card.querySelector<HTMLButtonElement>('.tools button')!.click();
+				await tick();
+			}
+			const words = card.querySelectorAll<HTMLButtonElement>('.translation-word');
+			expect(words).toHaveLength(8);
+			expect(words[4].textContent?.trim()).toBe('Allah—');
+			expect(words[5].textContent?.trim()).toBe('the');
+			const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 5 };
+			for (const [index, selected] of [
+				[4, [0, 1, 2, 3, 4]],
+				[4, [4]],
+				[6, [4, 5, 6]],
+				[0, [0]]
+			] as const) {
+				const word = words[index];
+				if (width === 390) {
+					word.dispatchEvent(new PointerEvent('pointerdown', touch));
+					word.dispatchEvent(new PointerEvent('pointerup', touch));
+				} else {
+					word.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+					await tick();
+					expect(words[0].ariaPressed).toBe(String(selected[0] === 0));
+					word.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+				}
+				await tick();
+				expect(Array.from(words).flatMap((w, i) => (w.ariaPressed === 'true' ? [i] : []))).toEqual(
+					selected
+				);
+			}
+			if (width === 390) {
+				for (const word of [words[0], words[2]]) {
+					word.dispatchEvent(new PointerEvent('pointerdown', touch));
+					word.dispatchEvent(new PointerEvent('pointerup', touch));
+				}
+			} else {
+				words[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+				words[2].dispatchEvent(new MouseEvent('mouseenter'));
+				words[2].dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+			}
+			await tick();
+			expect(JSON.stringify(translation)).toBe(before);
+			const actions = card.querySelectorAll<HTMLButtonElement>('.tools button');
+			actions[apply ? 2 : 1].click();
+			await tick();
+			if (!apply) expect(JSON.stringify(translation)).toBe(before);
+		}
+		expect(translation.getQuranSegment(verse.id, 7).endUnitIndex).toBe(2);
+		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
+			'In the name'
+		);
+		const savedVerse = catalog.versesTranslations[lang.name]['1:1'];
+		delete catalog.versesTranslations[lang.name]['1:1'];
+		await tick();
+		const manual = editor.container.querySelector<HTMLInputElement>(
+			'[data-translation-clip-id] label input[type="checkbox"]'
+		)!;
+		manual.click();
+		await tick();
+		const override = editor.container.querySelector<HTMLTextAreaElement>(
+			`[data-translation-clip-id] textarea[aria-label="${ll.translations.manualTranslation()}"]`
+		)!;
+		override.value = 'Offline';
+		override.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
+			'Opening a quotation Offline'
+		);
+		manual.click();
+		catalog.versesTranslations[lang.name]['1:1'] = savedVerse;
+		await tick();
+		const preview = editor.container.querySelector<HTMLButtonElement>(
+			'.translation-desk .preview'
+		)!;
+		const toolbar = preview.closest('nav')!;
+		const toolbarHeight = toolbar.offsetHeight;
+		preview.click();
+		await tick();
+		expect(toolbar.offsetHeight).toBe(toolbarHeight);
+		expect(card.querySelector('.reading')?.textContent).toContain('Opening a quotation');
+		expect(card.querySelector('.reading mark')).toBeTruthy();
+		preview.click();
+		await tick();
+		expect(toolbar.offsetHeight).toBe(toolbarHeight);
+		expect(card.querySelector('textarea')?.value).toBe('Opening ');
+		buttons[3].click();
+		await tick();
+		expect(project.content.videoStyle.styles.map((item) => item.target)).toEqual(
+			expect.arrayContaining(['arabic', 'arabic-quran', 'arabic-citation', lang.name])
+		);
+		if (width === 1440) {
+			const track = globalState.getSpeechTrack;
+			expect(track.addTranscript('Second', 6000, 3000)).toBe(true);
+			expect(track.addTranscript('Third', 9000, 6000)).toBe(true);
+			await tick();
+			expect(editor.container.querySelector('.verse')).toBeNull();
+			const edges = editor.container.querySelectorAll<HTMLButtonElement>(
+				'[data-kind="translation"] .timeline-quick-merge-button'
+			);
+			expect(edges).toHaveLength(2);
+			edges[1].click();
+			editor.container
+				.querySelector<HTMLButtonElement>('[data-kind="Subtitle"] .timeline-quick-merge-button')!
+				.click();
+			await tick();
+			const restored = decodeProject(encodeProject(project)).content.timeline.getSubtitleTrack();
+			expect(restored.linked(1, lang.name)).toBe(true);
+			expect(restored.linked(0, lang.name)).toBe(false);
+			expect(restored.linked(0, 'arabic')).toBe(true);
+			for (let i = 0; i < 4; i++) expect(history.undo()).toBe(true);
+			expect(track.clips).toHaveLength(1);
+			selectPreviewLayer(project, 'arabic', clip.startTime);
+			globalState.getTimelineState.cursorPosition = clip.startTime;
+			buttons[4].click();
+			await tick();
+			const inspector = editor.container.querySelector<HTMLElement>('aside.inspector')!;
+			expect(inspector.textContent).toContain(((clip.endTime - clip.startTime) / 1000).toFixed(2));
+			expect(inspector.querySelector('[data-field="wholeAyah"]')).toBeNull();
+		}
+		document.querySelector<HTMLButtonElement>('button.export')!.click();
+		await tick();
+		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(
+			ProjectEditorTabs.Export
+		);
+		expect(globalState.getExportState.selectedChoice).toBe('video');
+		const picker = document.querySelector<HTMLSelectElement>('nav.exporting select');
+		if (picker) {
+			picker.value = 'subtitles';
+			picker.dispatchEvent(new Event('change', { bubbles: true }));
+		} else document.querySelector<HTMLButtonElement>('[data-choice="subtitles"]')!.click();
+		await tick();
+		expect(globalState.getExportState.selectedChoice).toBe('subtitles');
+		const include = editor.container.querySelector<HTMLInputElement>('#include-' + lang.name);
+		expect(include).toBeTruthy();
+		if (!include!.checked) include!.click();
+		await tick();
+		expect(globalState.settings!.subtitleExportSettings.includedTarget[lang.name]).toBe(true);
+
+		await editor.unmount();
+		await ProjectService.saveAndIndex(project);
+		const file = encodeProject(project);
+		expect(() => decodeProject({ ...file, kind: 'recitation' })).toThrow();
+		const incomplete = structuredClone(file);
+		const segment = incomplete.content.timeline.tracks.find((track) => track.type === 'Subtitle')!
+			.clips[0];
+		expect(segment).not.toHaveProperty('text');
+		expect(segment.translations![lang.name]).not.toHaveProperty('text');
+		expect(segment.parts).toEqual(source);
+		const stored = segment.translations![lang.name];
+		const translatedParts = stored.parts as Record<string, unknown>;
+		translatedParts.orphan = { type: 'text', text: 'bad' };
+		expect(() => decodeProject(incomplete)).toThrow('Invalid speech translation');
+		delete translatedParts.orphan;
+		translatedParts[quote.id] = { type: 'quran' };
+		expect(() => decodeProject(incomplete)).toThrow('Invalid translated part');
+		translatedParts[quote.id] = { type: 'citation', text: 'a quotation' };
+		segment.parts = [...source, quote];
+		expect(() => decodeProject(incomplete)).toThrow('Invalid speech part');
+		segment.parts = source;
+		delete segment.translations![lang.name];
+		expect(() => decodeProject(incomplete)).toThrow('Invalid speech translation');
+		const saved = await ProjectService.load(project.detail.id);
+		const summary = await ProjectService.load(saved.detail.id, true);
+		expect(summary.kind).toBe('speech');
+		expect(summary.detail.speaker).toBe('Guest');
+		await ProjectService.importProject(file);
+		const imported = globalState.userProjectsDetails.find(
+			(item) => item.id !== saved.detail.id && item.name === 'Friday'
+		)!;
+		expect(imported.kind).toBe('speech');
+		const importedProject = await ProjectService.load(imported.id);
+		expect(importedProject.content.timeline.getSubtitleTrack().clips[0]).toBeInstanceOf(SpeechClip);
+		expect(
+			importedProject.content.projectTranslation.addedTranslationEditions[0].quranEdition?.name
+		).toBe('en-test');
+		const copy = await ProjectService.duplicate(saved.detail.id);
+		expect(copy.kind).toBe('speech');
+		expect(copy.detail.starred).toBe(project.detail.starred);
+		expect(copy.detail.id).not.toBe(project.detail.id);
+		globalState.currentProject = copy;
+		const restored = globalState.getSpeechClips[0];
+		expect(restored).toBeInstanceOf(SpeechClip);
+		expect(restored.parts).toEqual(source);
+		expect(restored.translations[lang.name]).toBeInstanceOf(SpeechTranslation);
+		expect(restored.translations[lang.name].parts).toEqual(translation.parts);
+		expect(JSON.parse(generateSubtitlesJson(copy).content).project.speaker).toBe('Guest');
+		expect(copy.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);
+		const snap = copy.clone();
+		expect(snap.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);
+		expect(
+			(snap.content.timeline.getSubtitleTrack().clips[0] as SpeechClip).getTranslation(lang.name)
+		).toBeInstanceOf(SpeechTranslation);
+		await Exporter.exportSubtitles(
+			globalState.currentProject!,
+			globalState.settings!.subtitleExportSettings
+		);
+		const srt = output.mock.calls[0][1];
+		expect(srt).toContain('Intro 10:30');
+		expect(srt).toContain('Opening a quotation');
+		expect(srt).toContain('In the name');
+		expect(srt).not.toContain('{{');
+		globalState.currentProject = decodeProject(JSON.parse(tutorial));
+		expect(globalState.currentProject.kind).toBe('recitation');
+		expect(globalState.getSubtitleClips[0]).toBeInstanceOf(SubtitleClip);
+		expect(
+			globalState.getProjectTranslation.addedTranslationEditions.some(
+				(entry) => entry.name === lang.name
+			)
+		).toBe(false);
+		expect(() => globalState.getSpeechTrack).toThrow();
+	},
+	20000
+);
+
+it('joins overlapping desktop lanes and reopens their independent boundaries', async () => {
+	await page.viewport(1440, 960);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	const catalog = data.content.projectTranslation;
+	const [en] = catalog.addedTranslationEditions;
+	const fr = 'qc-fr-hamidullah';
+	catalog.addedTranslationEditions.push({
+		...en,
+		name: fr,
+		key: fr,
+		language: 'French',
+		author: 'Muhammad Hamidullah'
+	});
+	catalog.versesTranslations[fr] = structuredClone(catalog.versesTranslations[en.name]);
+	for (const clip of data.content.timeline.tracks[1].clips)
+		clip.translations[fr] = structuredClone(clip.translations[en.name]);
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	const track = project.content.timeline.getRecitationTrack();
+	const [a, b, c] = track.clips as SubtitleClip[];
+	a.startTime = 0;
+	a.endTime = b.startTime = 1000;
+	b.endTime = c.startTime = 2000;
+	c.endTime = 3000;
+	a.duration = b.duration = c.duration = 1000;
+	state.timeline.zoom = 100;
+	globalState.settings!.persistentUiState.projectEditorLayout.timelineHeight = 414;
+	const { container } = render(ProjectEditor);
+	container.style.height = 'calc(100vh - 40px)';
+	const history = getProjectSession(project).history;
+	await expect
+		.poll(() => container.querySelectorAll('.timeline-quick-merge-button').length)
+		.toBeGreaterThanOrEqual(6);
+	expect(
+		container.querySelector('[data-lane="translation:qc-fr-hamidullah"] strong')?.textContent
+	).toBe('Muhammad Hamidullah');
+	const stack = container.querySelectorAll<HTMLElement>('.caption[data-edit-clip="' + a.id + '"]');
+	expect(stack).toHaveLength(3);
+	for (const [index, block] of stack.entries()) {
+		const style = getComputedStyle(block);
+		expect(style.borderTopLeftRadius).toBe(index === 0 ? '5px' : '0px');
+		expect(style.borderBottomRightRadius).toBe(index === 2 ? '5px' : '0px');
+		expect(style.borderTopWidth).toBe(index === 0 ? '1px' : '0px');
+		expect(style.borderBottomWidth).toBe(index === 2 ? '1px' : '0px');
+		if (index) {
+			const above = stack[index - 1].getBoundingClientRect();
+			const rect = block.getBoundingClientRect();
+			expect(rect.top).toBeCloseTo(above.bottom);
+			expect(rect.left).toBeCloseTo(above.left);
+			expect(rect.right).toBeCloseTo(above.right);
+		}
+	}
+	const translations = a.translations;
+	const middle = stack[1].dataset.edition!;
+	a.translations = { [middle]: translations[middle] };
+	await tick();
+	expect(getComputedStyle(stack[1]).borderBottomRightRadius).toBe('5px');
+	a.translations = {};
+	await tick();
+	expect(getComputedStyle(stack[0]).borderBottomRightRadius).toBe('5px');
+	a.translations = translations;
+	await tick();
+	const source = container.querySelector<HTMLButtonElement>(
+		'[data-kind="Subtitle"] .timeline-quick-merge-button'
+	)!;
+	await userEvent.hover(source);
+	expect(getComputedStyle(source).opacity).toBe('1');
+	await userEvent.click(source);
+	await tick();
+	const french = container.querySelectorAll<HTMLButtonElement>(
+		'[data-lane="translation:qc-fr-hamidullah"] .timeline-quick-merge-button'
+	)[1];
+	await userEvent.click(french);
+	await tick();
+	expect(track.linked(0, 'arabic')).toBe(true);
+	expect(track.linked(1, fr)).toBe(true);
+	expect(track.linked(1, en.name)).toBe(false);
+	expect(history.undo()).toBe(true);
+	expect(track.linked(1, fr)).toBe(false);
+	expect(history.redo()).toBe(true);
+	const reopened = decodeProject(encodeProject(project)).content.timeline.getRecitationTrack();
+	expect(reopened.linked(0, 'arabic')).toBe(true);
+	expect(reopened.linked(1, fr)).toBe(true);
+	expect(reopened.linked(0, fr)).toBe(false);
+	expect(reopened.linked(1, en.name)).toBe(false);
+	for (const edition of ['arabic', en.name, fr]) {
+		const selector =
+			edition === 'arabic' ? '[data-subtitle-id]' : '[data-edition="' + edition + '"]';
+		const node = container.querySelector(selector + '[data-edit-clip="' + c.id + '"]')!;
+		node.dispatchEvent(
+			new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+		);
+		await tick();
+		const menu = document.querySelector<HTMLElement>('[role=menu]')!;
+		expect(textSelection(project).layer).toBe(edition);
+		expect(menu.textContent?.includes('Refetch WBW Timestamps')).toBe(edition === 'arabic');
+		for (const label of ['Copy', 'Cut', 'Duplicate']) expect(menu.textContent).toContain(label);
+		if (edition !== 'arabic') {
+			const text = menu.textContent!;
+			expect(text).toContain('Source and all translations');
+			expect(text.indexOf('Cut')).toBeGreaterThan(text.indexOf('Source and all translations'));
+		}
+		expect(menu.textContent).not.toMatch(
+			/Edit translation|Edit subtitle|Edit WBW timestamp|Wbw Style\/Translation/
+		);
+		expect(menu.textContent?.includes('Unmerge Group')).toBe(edition === fr);
+	}
+	const pin = container.querySelectorAll<HTMLButtonElement>('.timeline-toolbar [aria-pressed]')[1];
+	const eye = container.querySelector<HTMLButtonElement>(
+		'nav.timeline-toolbar [aria-label="Display"]'
+	)!;
+	/** @param {number} index Option d’affichage. @returns {Promise<void>} */
+	async function toggleDisplay(index: number): Promise<void> {
+		eye.click();
+		await tick();
+		const options = document.querySelectorAll<HTMLInputElement>(
+			'.context-menu input[type=checkbox]'
+		);
+		expect(options).toHaveLength(2);
+		const other = options[1 - index].checked;
+		await userEvent.click(options[index]);
+		expect(options[1 - index].checked).toBe(other);
+		eye.click();
+		await tick();
+	}
+	await toggleDisplay(0);
+	container.querySelectorAll<HTMLButtonElement>('.verse')[1].click();
+	expect(state.timeline.cursorPosition).toBe(1000);
+	await tick();
+	const grip = container.querySelector<HTMLButtonElement>('.header-resize')!;
+	const header = container.querySelector<HTMLElement>('.ruler-header-spacer')!;
+	globalState.settings!.persistentUiState.projectEditorLayout.timelineHeaderWidth = 315;
+	await tick();
+	expect(header.offsetWidth).toBe(315);
+	await userEvent.dblClick(grip);
+	expect(header.offsetWidth).toBe(193);
+	const side = container.querySelector<HTMLElement>('.tracks-viewport > .header-resize')!;
+	const row = container.querySelector<HTMLElement>('[data-kind="Subtitle"] .track-left-part')!;
+	const box = row.getBoundingClientRect();
+	expect(document.elementFromPoint(box.right - 2, box.top + 15)).toBe(side);
+	expect(getComputedStyle(side).cursor).toBe('col-resize');
+	const time = state.timeline.cursorPosition;
+	await userEvent.dragAndDrop(side, row, { targetPosition: { x: 200, y: 15 } });
+	expect(row.offsetWidth).toBeGreaterThanOrEqual(200);
+	expect(row.offsetWidth).toBeLessThan(214);
+	expect(header.offsetWidth).toBe(row.offsetWidth);
+	expect(state.timeline.cursorPosition).toBe(time);
+	await userEvent.dblClick(side);
+	expect(row.offsetWidth).toBe(193);
+	for (const pane of container.querySelectorAll('[data-pane]')) {
+		const rows = pane.querySelectorAll('[data-lane]');
+		for (const [index, lane] of rows.entries()) {
+			expect(!!lane.querySelector('.track-left-part .size')).toBe(index < rows.length - 1);
+		}
+	}
+	const bottom = row.querySelector<HTMLButtonElement>('.size')!;
+	const title = row.querySelector<HTMLButtonElement>('.title')!;
+	await userEvent.click(title);
+	expect(title.ariaPressed).toBe('true');
+	await userEvent.click(title);
+	expect(title.ariaPressed).toBe('false');
+	await userEvent.click(title);
+	await userEvent.click(grip);
+	expect(title.ariaPressed).toBe('false');
+	const renameTrack = vi.spyOn(ModalManager, 'inputModal').mockResolvedValue('Recitation');
+	await userEvent.dblClick(title);
+	expect(renameTrack).toHaveBeenCalledOnce();
+	await vi.waitFor(() => expect(title.title).toBe('Recitation'));
+	renameTrack.mockRestore();
+	const originalHeight = row.offsetHeight;
+	await userEvent.dragAndDrop(bottom, row, { targetPosition: { x: 120, y: originalHeight - 18 } });
+	expect(row.offsetHeight).toBeLessThan(originalHeight);
+	await userEvent.dblClick(bottom);
+	expect(row.offsetHeight).toBe(originalHeight);
+	const idle = getComputedStyle(pin);
+	expect(idle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+	const color = idle.color;
+	await userEvent.hover(pin);
+	expect(idle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+	expect(idle.color).toBe(color);
+	const tracks = container.querySelector<HTMLElement>('[data-selected-lane]')!;
+	await userEvent.click(
+		container.querySelector<HTMLButtonElement>('[data-lane="translation:qc-fr-hamidullah"] .title')!
+	);
+	const ruler = container.querySelector<HTMLElement>('.ruler-content')!;
+	ruler.dispatchEvent(
+		new MouseEvent('click', {
+			bubbles: true,
+			clientX: tracks.getBoundingClientRect().left + header.offsetWidth + 101
+		})
+	);
+	await tick();
+	expect(tracks.dataset.selectedLane).toBe('translation:' + fr);
+	handleQuickMergeAtCursor(tracks);
+	await tick();
+	expect(track.linked(0, fr)).toBe(true);
+	expect(track.linked(0, 'arabic')).toBe(true);
+	handleQuickMergeAtCursor(tracks);
+	await tick();
+	expect(track.linked(0, fr)).toBe(false);
+	await toggleDisplay(0);
+	expect(container.querySelector('.verse')).toBeNull();
+	await userEvent.click(pin);
+	expect(source.classList.contains('pinned')).toBe(true);
+	await userEvent.click(source);
+	expect(track.linked(0, 'arabic')).toBe(false);
+	expect(track.linked(1, fr)).toBe(true);
+	await toggleDisplay(0);
+	c.alignmentMetadata!.words = [
+		{ word: 'الأول', location: '1:3:1', start: 0, end: 0.4 },
+		{ word: 'الثاني', location: '1:3:2', start: 0.4, end: 1 }
+	];
+	state.timeline.cursorPosition = 2500;
+	await tick();
+	const words = container.querySelectorAll<HTMLElement>(
+		'[data-subtitle-id="' + c.id + '"] .wbw-word-marker'
+	);
+	expect(words).toHaveLength(2);
+	expect(words[1].classList.contains('live')).toBe(true);
+	expect(words[0].offsetHeight).toBe(18);
+	await toggleDisplay(1);
+	expect(container.querySelector('.wbw-word-marker')).toBeNull();
+	await toggleDisplay(1);
+	expect(container.querySelector('.wbw-word-marker')).not.toBeNull();
+	for (const kind of ['translation', 'Subtitle']) {
+		const node = container.querySelector<HTMLElement>(
+			'[data-kind="' + kind + '"] [data-edit-clip="' + c.id + '"]'
+		)!;
+		const box = node.getBoundingClientRect();
+		const down = {
+			bubbles: true,
+			pointerType: 'mouse',
+			isPrimary: true,
+			pointerId: 6,
+			clientX: box.left + 25,
+			clientY: box.top + 20
+		};
+		node.dispatchEvent(new PointerEvent('pointerdown', down));
+		const start = c.startTime;
+		for (const delta of [80, 160]) {
+			document.dispatchEvent(
+				new PointerEvent('pointermove', { ...down, clientX: down.clientX + delta })
+			);
+			await tick();
+			const projected = container.querySelector<HTMLElement>('[data-kind="Subtitle"] .projected')!;
+			const translations = container.querySelectorAll<HTMLElement>('.projected-translation');
+			expect(translations).toHaveLength(2);
+			const verse = container.querySelector<HTMLElement>('.verse[aria-label="1:3"]')!;
+			expect(verse.getBoundingClientRect().left).toBeCloseTo(box.left + delta, 0);
+			expect(verse.offsetWidth).toBe(box.width);
+			expect(container.querySelector('.verse-guide')).toBeNull();
+			for (const translation of translations)
+				expect(translation.getBoundingClientRect().left).toBeCloseTo(
+					projected.getBoundingClientRect().left,
+					0
+				);
+			expect(projected.getBoundingClientRect().left).toBeCloseTo(box.left + delta, 0);
+			expect(c.startTime).toBe(start);
+		}
+		document.dispatchEvent(
+			new PointerEvent(kind === 'translation' ? 'pointerup' : 'pointercancel', {
+				...down,
+				clientX: down.clientX + 160
+			})
+		);
+		await tick();
+		expect(c.startTime).toBe(kind === 'translation' ? start + 1600 : start);
+		expect(container.querySelector('.projected-translation')).toBeNull();
+		expect(
+			container.querySelector('.verse[aria-label="1:3"]')!.getBoundingClientRect().left
+		).toBeCloseTo(box.left + (kind === 'translation' ? 160 : 0), 0);
+	}
+	const captions = container.querySelectorAll<HTMLElement>('[data-edit-clip="' + c.id + '"]');
+	expect(captions).toHaveLength(3);
+	const translated = container.querySelector<HTMLElement>(
+		'[data-edition="' + fr + '"][data-edit-clip="' + c.id + '"]'
+	)!;
+	for (const [index, grip] of translated
+		.querySelectorAll<HTMLElement>('.timeline-grip')
+		.entries()) {
+		const down = {
+			bubbles: true,
+			pointerType: 'mouse',
+			pointerId: 7,
+			clientX: grip.getBoundingClientRect().left + 2
+		};
+		const moved = { ...down, clientX: down.clientX + (index ? -10 : 10) };
+		grip.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(new PointerEvent('pointermove', moved));
+		await tick();
+		expect(container.querySelector('.projected-translation')).toBeNull();
+		expect(c.duration).toBe(900 - index * 100);
+		expect(
+			container.querySelector('[data-subtitle-id="' + c.id + '"] .wbw-word-marker')
+		).toBeNull();
+		for (const caption of captions) expect(caption.offsetWidth).toBe(90 - index * 10);
+		document.dispatchEvent(new PointerEvent('pointerup', moved));
+		await tick();
+	}
+	expect(c.startTime).toBe(3700);
+	expect(c.endTime).toBe(4500);
+	track.clips = [
+		new SubtitleClip(0, 999, 1, 1, 0, 1, 'A', [], false, false),
+		new SubtitleClip(1000, 2000, 1, 1, 2, 3, 'B', [], false, true),
+		new SubtitleClip(2000, 3000, 1, 1, 0, 1, 'A', [], false, false),
+		new SubtitleClip(3200, 4000, 1, 1, 2, 3, 'B', [], false, true),
+		new SubtitleClip(4000, 5000, 2, 1, 0, 1, 'C', [], true, true)
+	];
+	await tick();
+	const verses = Array.from(container.querySelectorAll<HTMLButtonElement>('.verse'));
+	expect(verses.map((v) => v.ariaLabel)).toEqual(['1:1', '1:1', '1:1', '2:1']);
+	expect(verses[0].offsetWidth).toBe(200);
+	expect(verses[0].title).toBe('1:1');
+	expect(verses[0].textContent?.trim()).toBe('1:1');
+	expect(verses[0].offsetHeight).toBe(16);
+	expect(verses[2].offsetLeft - verses[1].offsetLeft).toBe(120);
+});
+
+it.each(['start', 'end'] as const)(
+	'drags the %s edge with Shift across a gap into a word transfer',
+	async (edge) => {
+		await page.viewport(1440, 900);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		project.projectEditorState.timeline.zoom = 100;
+		project.content.projectTranslation.addedTranslationEditions = [];
+		const track = project.content.timeline.getRecitationTrack();
+		const left = new SubtitleClip(1000, 2000, 1, 1, 0, 1, 'A', [], false, false);
+		const right = new SubtitleClip(2500, 3500, 1, 1, 2, 3, 'B', [], false, true);
+		for (const clip of [left, right]) {
+			clip.alignmentMetadata = {
+				source: 'local',
+				segment: 0,
+				matchedText: clip.text,
+				timeFrom: clip.startTime / 1000,
+				timeTo: clip.endTime / 1000,
+				refFrom: '1:1:' + (clip.startWordIndex + 1),
+				refTo: '1:1:' + (clip.endWordIndex + 1),
+				words: [0, 1].map((i) => ({
+					location: '1:1:' + (clip.startWordIndex + i + 1),
+					word: clip.text,
+					start: i / 2,
+					end: (i + 1) / 2
+				}))
+			};
+		}
+		track.clips = [left, right];
+		const { container } = render(ProjectEditor);
+		container.style.height = '100dvh';
+		const fromRight = edge === 'start';
+		const id = fromRight ? right.id : left.id;
+		const selector = '[data-subtitle-id="' + id + '"] .timeline-grip';
+		await expect.poll(() => container.querySelector(selector)).toBeTruthy();
+		const grip = container.querySelectorAll<HTMLElement>(selector)[fromRight ? 0 : 1];
+		const down = { bubbles: true, pointerId: 7, shiftKey: true, clientX: 500 };
+		grip.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...down, clientX: fromRight ? 480 : 520 })
+		);
+		expect([left.endTime, right.startTime]).toEqual(fromRight ? [2000, 2300] : [2200, 2500]);
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...down, clientX: fromRight ? 400 : 600 })
+		);
+		await expect.poll(() => right.startWordIndex).toBe(fromRight ? 1 : 3);
+		document.dispatchEvent(new PointerEvent('pointerup', down));
+		expect(left.alignmentMetadata?.words.length).toBe(fromRight ? 1 : 3);
+		expect(right.alignmentMetadata?.words.length).toBe(fromRight ? 3 : 1);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect([track.clips[0].endTime, track.clips[1].startTime]).toEqual([2000, 2500]);
+	}
+);
+
+it('imports a sparse SRT in the chosen language and keeps the flag after reopening', async () => {
+	await page.viewport(1280, 800);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const track = project.content.timeline.getRecitationTrack();
+	track.clips = [
+		new SubtitleClip(0, 4000, 1, 1, 0, 1, 'A', [], false, false),
+		new SubtitleClip(4000, 5000, 1, 1, 2, 3, 'B', [], false, true)
+	];
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const filename = 'passage.srt';
+	disk.set(filename, '1\n00:00:04,000 --> 00:00:05,000\nextrait');
+	vi.mocked(open).mockResolvedValueOnce(filename);
+	const previous = translationCatalog.availableTranslations;
+	translationCatalog.availableTranslations = {
+		French: translationCatalog.getTranslationMetadata('French'),
+		English: translationCatalog.getTranslationMetadata('English')
+	};
+	try {
+		const tools = render(TitleBarTools).container;
+		tools.querySelector<HTMLButtonElement>('#tools-popover-button')!.click();
+		await tick();
+		const button = Array.from(
+			tools.querySelectorAll<HTMLButtonElement>('#tools-popover button')
+		).find((b) => b.textContent?.includes(get(LL).tools.importSrtTranslation()))!;
+		button.click();
+		await expect.poll(() => document.querySelector('.modal-wrapper select')).toBeTruthy();
+		const language = document.querySelector<HTMLSelectElement>('.modal-wrapper select')!;
+		expect(language.value).toBe('');
+		language.value = 'French';
+		language.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		document.querySelector<HTMLButtonElement>('.modal-wrapper .btn-accent')!.click();
+		await expect
+			.poll(() => project.content.projectTranslation.addedTranslationEditions.at(-1)?.name)
+			.toBe(filename);
+		const reopened = decodeProject(encodeProject(project));
+		globalState.currentProject = reopened;
+		expect(reopened.content.projectTranslation.addedTranslationEditions.at(-1)?.language).toBe(
+			'French'
+		);
+		const editor = render(ProjectEditor).container;
+		editor.style.height = '760px';
+		await tick();
+		const lane = editor.querySelector('[data-lane="translation:passage.srt"]')!;
+		expect(lane.querySelector('img')?.getAttribute('src')).toBe(
+			translationCatalog.getTranslationMetadata('French').flag
+		);
+		expect(lane.querySelectorAll('[data-edit-clip]')).toHaveLength(1);
+		const second = reopened.content.timeline.getRecitationTrack().clips[1] as SubtitleClip;
+		const imported = second.translations[filename];
+		expect(imported.text).toBe('extrait');
+		expect(lane.querySelector('[data-edit-clip]')?.textContent).toBe(
+			imported.getText(filename, second)
+		);
+	} finally {
+		translationCatalog.availableTranslations = previous;
+	}
+});
+
+it.each(['direct', 'words', 'cursor', 'keep', 'touch'])(
+	'splits the clicked caption from the %s menu action',
+	async (mode) => {
+		const touch = mode === 'touch';
+		await page.viewport(touch ? 390 : 1440, 900);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+		globalState.settings!.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE.keys = ['j'];
+		const track = project.content.timeline.getRecitationTrack();
+		const text = (track.clips[0] as SubtitleClip).text;
+		const count = track.clips.length;
+		const { container } = render(ProjectEditor);
+		container.style.height = '100dvh';
+		const selector = '[data-timeline-selectable-clip][data-subtitle-id]';
+		await expect.poll(() => container.querySelector(selector)).toBeTruthy();
+		project.projectEditorState.timeline.cursorPosition = 1250;
+		const nearRight = mode === 'keep';
+		container.querySelector(selector)!.dispatchEvent(
+			new MouseEvent('contextmenu', {
+				bubbles: true,
+				cancelable: true,
+				button: 2,
+				clientX: nearRight ? 1430 : 90,
+				clientY: 680
+			})
+		);
+		await tick();
+		const parent = document.querySelector<HTMLButtonElement>(
+			'[role=menuitem][aria-haspopup=menu]'
+		)!;
+		expect(parent.textContent).toContain('Split subtitle');
+		const menu = parent.closest('ul')!;
+		if (mode === 'direct') await userEvent.click(parent);
+		else {
+			if (touch) await userEvent.click(parent.nextElementSibling as HTMLElement);
+			else await userEvent.hover(parent);
+			await expect.poll(() => menu.querySelector('ul')).toBeTruthy();
+			const panel = menu.querySelector('ul')!;
+			const items = panel.querySelectorAll<HTMLButtonElement>('[role=menuitem]');
+			expect(items[0].textContent).toContain('Split by words');
+			expect(items[1].textContent).toContain('Split by words at cursor');
+			expect(items[2].textContent).toContain('Split and keep text');
+			expect(getComputedStyle(parent).borderTopRightRadius).toBe('0px');
+			expect(getComputedStyle(parent.nextElementSibling!).borderTopLeftRadius).toBe('0px');
+			if (touch) expect(panel.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+			else {
+				expect(items[0].querySelector('kbd')?.textContent).toBe('J');
+				expect(items[1].querySelector('kbd')).toBeNull();
+				expect(items[2].querySelector('kbd')?.textContent).toBe('Ctrl+D');
+				const rect = panel.getBoundingClientRect();
+				const root = menu.getBoundingClientRect();
+				if (nearRight) expect(rect.right).toBeLessThanOrEqual(root.left + 2);
+				else expect(rect.left).toBeGreaterThanOrEqual(root.right - 2);
+			}
+			if (nearRight) {
+				parent.focus();
+				await userEvent.keyboard('{ArrowRight}');
+				expect(document.activeElement).toBe(items[0]);
+				await userEvent.keyboard('{ArrowDown}');
+				expect(document.activeElement).toBe(items[1]);
+				await userEvent.keyboard('{ArrowDown}');
+				expect(document.activeElement).toBe(items[2]);
+				await userEvent.keyboard('{Enter}');
+			} else await userEvent.click(items[touch ? 2 : mode === 'cursor' ? 1 : 0]);
+		}
+		await expect.poll(() => track.clips.length).toBe(count + 1);
+		expect(menu.isConnected).toBe(false);
+		if (nearRight || touch) {
+			expect(track.clips[0]).toMatchObject({ text, endTime: 1250 });
+			expect(track.clips[1]).toMatchObject({ text, startTime: 1250 });
+		} else {
+			if (mode === 'cursor') expect(track.clips[0].endTime).toBe(1250);
+			else expect(track.clips[0].endTime).not.toBe(1250);
+			expect((track.clips[0] as SubtitleClip).text).not.toBe(text);
+		}
+	}
+);
+
+it('keeps the complete recitation text on both sides of Ctrl+D', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	const track = project.content.timeline.getRecitationTrack();
+	const text = (track.clips[0] as SubtitleClip).text;
+	const count = track.clips.length;
+	const { container } = render(ProjectEditor);
+	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	project.projectEditorState.timeline.cursorPosition = 1250;
+	await userEvent.keyboard('{Control>}d{/Control}');
+	await expect.poll(() => track.clips.length).toBe(count + 1);
+	expect(track.clips[0]).toMatchObject({ text, endTime: 1250 });
+	expect(track.clips[1]).toMatchObject({ text, startTime: 1250 });
+});
+
+it('keeps editor shortcuts active across timeline focus changes and leaves text fields alone', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	const track = project.content.timeline.getRecitationTrack();
+	track.clips = [];
+	project.content.projectTranslation.addedTranslationEditions = [];
+	globalState.getSubtitlesEditorState.selectedSurah = 1;
+	globalState.getSubtitlesEditorState.selectedVerse = 1;
+	globalState.getSubtitlesEditorState.startWordIndex =
+		globalState.getSubtitlesEditorState.endWordIndex = 0;
+	const { container } = render(ProjectEditor);
+	container.style.height = '860px';
+	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	expect(container.querySelector('.welcome')).toBeTruthy();
+	const snap = container.querySelector<HTMLButtonElement>('.timeline-toolbar [aria-pressed]')!;
+	const pressed = snap.ariaPressed;
+	const markers = project.content.timeline.markers;
+	markers.push({ time: 250, name: 'Manual' });
+	state.timeline.cursorPosition = 0;
+	snap.focus();
+	await userEvent.keyboard('{ArrowRight}');
+	expect(state.timeline.cursorPosition).toBe(2000);
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(state.timeline.cursorPosition).toBe(1);
+	state.timeline.cursorPosition = 0;
+	await userEvent.keyboard('s');
+	expect(container.querySelector('.subtitle-start')).toBeTruthy();
+	expect(container.querySelector('.welcome')).toBeNull();
+	snap.focus();
+	await userEvent.keyboard('{ArrowUp}');
+	await expect.poll(() => state.subtitlesEditor.endWordIndex).toBe(1);
+	await userEvent.keyboard('{ArrowDown}');
+	await expect.poll(() => state.subtitlesEditor.endWordIndex).toBe(0);
+	const space = new KeyboardEvent('keydown', {
+		key: ' ',
+		code: 'Space',
+		bubbles: true,
+		cancelable: true
+	});
+	snap.dispatchEvent(space);
+	expect(space.defaultPrevented).toBe(true);
+	await userEvent.keyboard('{Escape}');
+	expect(state.subtitlesEditor.markedSubtitleStart).toBeNull();
+	expect(container.querySelector('.subtitle-start')).toBeTruthy();
+	state.timeline.cursorPosition = 250;
+	await userEvent.keyboard('s');
+	const start = container.querySelector<HTMLButtonElement>('.timeline-marker.subtitle-start')!;
+	const manual = container.querySelector<HTMLButtonElement>('.timeline-marker[title="Manual"]')!;
+	expect(start.title).toBe('Start of next subtitle');
+	expect(start.offsetLeft).toBe(manual.offsetLeft);
+	expect(start.offsetTop).toBe(manual.offsetTop);
+	expect(getComputedStyle(start).backgroundColor).not.toBe(
+		getComputedStyle(manual).backgroundColor
+	);
+	state.timeline.cursorPosition = 1000;
+	await userEvent.hover(start);
+	expect(start.matches(':hover')).toBe(true);
+	state.timeline.zoom = 100;
+	await tick();
+	const pointer = { bubbles: true, isPrimary: true, pointerId: 7, clientX: 400 };
+	start.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	start.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 450 }));
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(750);
+	start.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 425 }));
+	start.dispatchEvent(new PointerEvent('pointerup', { ...pointer, clientX: 425 }));
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(500);
+	expect(state.timeline.cursorPosition).toBe(1000);
+	expect(markers[0].time).toBe(250);
+	await userEvent.keyboard('{Control>}z{/Control}');
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(250);
+	await userEvent.keyboard('{Control>}y{/Control}');
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(500);
+	await userEvent.keyboard('{Enter}');
+	await expect.poll(() => track.clips.length).toBe(1);
+	expect(track.clips[0].startTime).toBe(500);
+	await expect.poll(() => start.offsetLeft).toBeGreaterThan(manual.offsetLeft);
+	state.timeline.cursorPosition = 1500;
+	await userEvent.click(start);
+	expect(state.timeline.cursorPosition).toBe(track.clips[0].endTime);
+	expect(manual.isConnected).toBe(true);
+	expect(snap.ariaPressed).toBe(pressed);
+	state.timeline.cursorPosition = 2000;
+	const field = document.createElement('textarea');
+	container.append(field);
+	field.focus();
+	await userEvent.keyboard('{Enter}');
+	expect(field.value).toBe('\n');
+	expect(track.clips).toHaveLength(1);
+	const settings = globalState.settings!.clone();
+	settings.shortcuts.SUBTITLES_EDITOR.ADD_SUBTITLE.keys = ['j'];
+	globalState.settings = settings;
+	await tick();
+	container.querySelector<HTMLButtonElement>('.word-button')!.focus();
+	await userEvent.keyboard('j');
+	await expect.poll(() => track.clips.length).toBe(2);
+	expect(track.clips[1].startTime).toBe(track.clips[0].endTime);
+	await expect.poll(() => state.subtitlesEditor.markedSubtitleStart).toBe(2000);
+	state.timeline.cursorPosition = 750;
+	await userEvent.keyboard('s');
+	await expect.poll(() => state.subtitlesEditor.markedSubtitleStart).toBe(750);
+	expect(start.classList.contains('overwrite')).toBe(true);
+	expect(container.querySelector('.hint.warning')?.textContent).toContain('an existing subtitle');
+	state.timeline.cursorPosition = 1500;
+	await tick();
+	expect(container.querySelector('.hint.warning')?.textContent).toContain('2 existing subtitles');
+	start.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	start.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 425 }));
+	start.dispatchEvent(new PointerEvent('pointerup', { ...pointer, clientX: 425 }));
+	await tick();
+	expect(state.subtitlesEditor.markedSubtitleStart).toBe(1000);
+	expect(container.querySelector('.hint.warning')?.textContent).toContain('an existing subtitle');
+	state.timeline.cursorPosition = 2000;
+	await userEvent.keyboard('s');
+	await tick();
+	expect(start.classList.contains('overwrite')).toBe(false);
+	expect(container.querySelector('.hint.warning')).toBeNull();
+	const caption = container.querySelector<HTMLElement>(
+		'[data-timeline-selectable-clip][data-subtitle-id]'
+	)!;
+	await userEvent.click(caption);
+	expect(state.subtitlesEditor.editSubtitle?.id).toBe(Number(caption.dataset.subtitleId));
+	expect(caption.hasAttribute('data-active-item')).toBe(true);
+	await userEvent.click(caption);
+	expect(state.subtitlesEditor.editSubtitle).toBeNull();
+	expect(caption.hasAttribute('data-active-item')).toBe(false);
+	expect(caption.classList.contains('active')).toBe(false);
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	await tick();
+	expect(container.querySelector('.subtitle-start')).toBeNull();
+	const header = container.querySelector<HTMLButtonElement>(
+		'[data-kind="Subtitle"] .track-left-part .title'
+	)!;
+	const clip = container.querySelector<HTMLElement>('[data-subtitle-id]')!;
+	await userEvent.click(header);
+	header.blur();
+	state.timeline.cursorPosition = 1500;
+	await userEvent.keyboard('{ArrowUp}');
+	expect(state.timeline.cursorPosition).toBe(1500);
+	await userEvent.click(clip);
+	header.focus();
+	await userEvent.keyboard('{Control>}c{/Control}');
+	state.timeline.cursorPosition = 3000;
+	await userEvent.keyboard('{Control>}v{/Control}');
+	await expect.poll(() => track.clips.length).toBe(3);
+	expect(track.clips.at(-1)?.startTime).toBe(3000);
+});
+
+it('keeps review alerts through seeking, marking, filtering and reopening a recitation', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	const track = globalState.getRecitationTrack;
+	const clip = track.getCurrentClip(1410) as SubtitleClip;
+	clip.needsCoverageReview = true;
+	clip.hasBeenVerified = false;
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	const entry = container.querySelector<HTMLButtonElement>(
+		'.caption-list [data-subtitle-id="' + clip.id + '"]'
+	)!;
+	entry.click();
+	await tick();
+	state.timeline.cursorPosition = 1410;
+	await tick();
+	expect(clip.hasBeenVerified).toBe(false);
+	container.querySelector<HTMLButtonElement>('.inspector button[title="Mark subtitle"]')!.click();
+	await tick();
+	expect(clip.bookmarked).toBe(true);
+	container.querySelector<HTMLButtonElement>('.filters button:last-child')!.click();
+	await tick();
+	expect(container.querySelectorAll('.entry')).toHaveLength(1);
+	const copy = decodeProject(encodeProject(project))
+		.content.timeline.getRecitationTrack()
+		.getClipById(clip.id);
+	expect(copy).toMatchObject({
+		bookmarked: true,
+		needsCoverageReview: true,
+		hasBeenVerified: false
+	});
+	container.querySelector<HTMLButtonElement>('.commit .primary')!.click();
+	await tick();
+	await tick();
+	expect(clip.hasBeenVerified).toBe(true);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(clip.hasBeenVerified).toBe(false);
+});
+it('keeps one mobile navigation and switches between the preview, words and tool sheets', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await expect.poll(() => container.querySelector('.word-button')).toBeTruthy();
+	// Les libellés traduits ne doivent pas repousser les commandes du montage hors écran.
+	await page.viewport(360, 720);
+	try {
+		for (const language of ['fr', 'id', 'ar', 'en'] as const) {
+			loadLocale(language);
+			setLocale(language);
+			document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+			await tick();
+			const bar = container.querySelector<HTMLElement>('.commit')!;
+			const [start, inspector, tools, add] = Array.from(
+				bar.querySelectorAll(':scope > button'),
+				(button) => button.getBoundingClientRect()
+			);
+			const bounds = bar.getBoundingClientRect();
+			const rtl = language === 'ar';
+			expect(start.width).toBeCloseTo(add.width, 0);
+			expect(
+				((rtl ? tools.left : inspector.left) + (rtl ? inspector.right : tools.right)) / 2
+			).toBeCloseTo(bounds.left + bounds.width / 2, 0);
+			expect((rtl ? add : start).left - bounds.left).toBeLessThan(10);
+			expect(bounds.right - (rtl ? start : add).right).toBeLessThan(10);
+			const icons = container.querySelectorAll<SVGElement>('.commit > button > svg');
+			expect(icons).toHaveLength(4);
+			for (const icon of icons) expect(icon.getBoundingClientRect().width).toBeGreaterThan(0);
+			for (const row of container.querySelectorAll(
+				'.commit,.range,.transport,.subtitles-workspace header'
+			)) {
+				expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+			}
+		}
+	} finally {
+		setLocale('en');
+		document.documentElement.removeAttribute('dir');
+	}
+	await page.viewport(390, 844);
+	const player = container.querySelector('.native');
+	const preview = container.querySelector<HTMLButtonElement>(
+		'.transport button[aria-label="Video preview" i]'
+	)!;
+	preview.click();
+	await tick();
+	expect(container.querySelector('.right.resting')).toBeNull();
+	expect(container.querySelector('.native')).toBe(player);
+	preview.click();
+	await tick();
+	expect(container.querySelector('.right.resting')).toBeTruthy();
+	expect(container.querySelectorAll('.timeline-toolbar')).toHaveLength(1);
+	const actions = container.querySelectorAll<HTMLButtonElement>('.commit > button');
+	expect(actions[1].textContent?.trim()).toBe('Inspector');
+	expect(actions[2].textContent?.trim()).toBe('Tools');
+	expect(actions[3].classList.contains('primary')).toBe(true);
+	for (const button of [
+		actions[2],
+		actions[1],
+		...container.querySelectorAll<HTMLButtonElement>('.launcher')
+	]) {
+		button.click();
+		await tick();
+		const drawer = container.querySelector<HTMLElement>('.drawer')!;
+		if (button === actions[2] || button === actions[1])
+			expect(drawer.querySelector('nav .chosen')?.textContent?.trim()).toBe(
+				button.textContent?.trim()
+			);
+		expect(drawer.querySelector('.handle')?.clientHeight).toBeGreaterThan(0);
+		expect(drawer.scrollWidth).toBeLessThanOrEqual(drawer.clientWidth);
+		drawer.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+		await tick();
+		expect(container.querySelector('.drawer')).toBeNull();
+	}
+});
+
+it('only exposes manual background ranges in Custom Timing on mobile', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.stylesEditor.effectCategory = 'background';
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	styles.setStyle('background-enable', true);
+	const { container } = render(ProjectEditor);
+	await tick();
+	const timing = container.querySelector<HTMLSelectElement>(
+		'[data-effect-property="background-timing"] select'
+	)!;
+	expect(Array.from(timing.options, (option) => option.text)).toEqual([
+		'Follow Subtitles',
+		'Always Visible',
+		'Custom Timing'
+	]);
+	expect(timing.value).toBe('follow-subtitles');
+	for (const mode of ['custom-timing', 'always-visible', 'follow-subtitles']) {
+		timing.value = mode;
+		timing.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(styles.getEffectiveValue('background-timing')).toBe(mode);
+		expect(!!container.querySelector('[data-effect-property="time-ranges"]')).toBe(
+			mode === 'custom-timing'
+		);
+	}
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(timing.value).toBe('always-visible');
+});
+
+it('previews mobile cards only while held and consumes the release click', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	state.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	state.stylesEditor.effectCategory = 'background';
+	const { container } = render(ProjectEditor);
+	await tick();
+	const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 5 };
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	const color = styles.findStyle('background-color')!;
+	const initial = color.value;
+	const card = container.querySelector<HTMLButtonElement>('.library .relative button.card')!;
+	card.dispatchEvent(new PointerEvent('pointerdown', touch));
+	await expect.poll(() => effectPreview.value?.(color)).toBe('#0d1728');
+	expect(color.value).toBe(initial);
+	card.dispatchEvent(new PointerEvent('pointerup', touch));
+	card.dispatchEvent(new PointerEvent('click', { ...touch, detail: 1 }));
+	expect(effectPreview.value).toBeUndefined();
+	expect(color.value).toBe(initial);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	const animation = container.querySelectorAll<HTMLButtonElement>('.library button.sample')[1];
+	animation.dispatchEvent(new PointerEvent('pointerdown', touch));
+	await expect.poll(() => effectPreview.value?.(styles.findStyle('animation-0')!)).toBeTruthy();
+	animation.dispatchEvent(new PointerEvent('pointercancel', touch));
+	expect(effectPreview.value).toBeUndefined();
+	expect(state.timeline.cursorPosition).toBe(1410);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+	animation.dispatchEvent(new PointerEvent('pointerdown', touch));
+	animation.dispatchEvent(new PointerEvent('pointerup', touch));
+	animation.click();
+	expect(getAnimation(animationScope(project, 'arabic'), 0)).toBeTruthy();
+});
+
+it('keeps mobile style and animation libraries reachable across selection and rotation', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	await tick();
+	const modes = container.querySelectorAll<HTMLButtonElement>('.style-tools .mode');
+	modes[1].click();
+	await tick();
+	expect(container.querySelector('.settings .inspector-tabs')).toBeNull();
+	expect(modes[1].textContent?.trim()).toBe('Inspector');
+	for (const name of ['Composition', 'Layers', 'Inspector']) {
+		modes[1].click();
+		await tick();
+		const options = Array.from(
+			document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')
+		);
+		expect(options.map((item) => item.textContent?.trim())).toEqual([
+			'Inspector',
+			'Composition',
+			'Layers'
+		]);
+		options.find((item) => item.textContent?.trim() === name)!.click();
+		await tick();
+		expect(modes[1].textContent?.trim()).toBe(name);
+		expect(!!container.querySelector('.settings .layers')).toBe(name === 'Layers');
+		if (name === 'Composition')
+			expect(container.querySelector('[data-category="general"]')).toBeTruthy();
+	}
+	const panels = container.querySelectorAll<HTMLButtonElement>('.style-panel-tabs button');
+	expect(Array.from(panels, (panel) => panel.title)).toEqual(['Text', 'Layout', 'Quran']);
+	for (const i of [1, 2, 0]) {
+		panels[i].click();
+		await tick();
+		expect(container.querySelector('.style-panel-content')?.ariaLabel).toBe(panels[i].title);
+	}
+	container.querySelector<HTMLElement>('[data-category="custom-css"] summary')!.click();
+	await expect.poll(() => container.querySelector('[data-style="custom-css"]')).toBeTruthy();
+	modes[0].click();
+	await tick();
+	const nav = container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
+		'Presets',
+		'Style',
+		'Elements'
+	]);
+	expect(nav[1].ariaPressed).toBe('true');
+	expect(container.querySelectorAll('.library .categories button')).toHaveLength(9);
+	const target = container.querySelector<HTMLSelectElement>('.targets select')!;
+	target.value = project.content.videoStyle.styles[2].target;
+	target.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(state.stylesEditor.getCurrentSelection()).toBe(target.value);
+	container.querySelector<HTMLButtonElement>('[data-family="word-by-word-highlight"]')!.click();
+	await tick();
+	expect(container.querySelector('[data-word-list] [data-word]')).toBeTruthy();
+	expect(container.querySelector('.library [data-word-inspector]')).toBeTruthy();
+	expect(state.stylesEditor.wordList).toBe(false);
+	modes[2].click();
+	await tick();
+	const timelineNav = container.querySelector<HTMLElement>('nav.timeline-toolbar.mobile')!;
+	expect(getComputedStyle(timelineNav).overflowY).toBe('hidden');
+	expect(timelineNav.scrollHeight).toBe(timelineNav.clientHeight);
+	const eye = timelineNav.querySelector<HTMLButtonElement>('[aria-label="Display"]')!;
+	eye.click();
+	await tick();
+	const options = document.querySelectorAll<HTMLInputElement>('.context-menu input[type=checkbox]');
+	expect(Array.from(options, (option) => option.checked)).toEqual([false, true]);
+	options[0].click();
+	options[1].click();
+	await tick();
+	expect(Array.from(options, (option) => option.checked)).toEqual([true, false]);
+	eye.click();
+	await tick();
+	expect(container.querySelector('[data-word-tools]')).toBeNull();
+	container
+		.querySelector<HTMLButtonElement>('.style-tools button[aria-label="Select all" i]')!
+		.click();
+	await tick();
+	expect(state.stylesEditor.selectedSubtitles.length).toBeGreaterThan(0);
+	modes[0].click();
+	await tick();
+	nav[2].click();
+	await tick();
+	expect(container.querySelectorAll('.elements .pick')).toHaveLength(6);
+	container.querySelector<HTMLButtonElement>('[data-category="reciter-name"] .pick')!.click();
+	await tick();
+	expect(state.stylesEditor.selectedSubtitles).toHaveLength(0);
+	expect(container.querySelector('.settings-content [data-category="reciter-name"]')).toBeTruthy();
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	container.querySelector<HTMLButtonElement>('.library nav button:last-child')!.click();
+	await tick();
+	expect(container.querySelector('.library .categories')).toBeTruthy();
+	container.querySelector<HTMLButtonElement>('.library nav button')!.click();
+	await tick();
+	container.querySelector<HTMLButtonElement>('.mixes .sample')!.click();
+	await tick();
+	const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!;
+	const preview = dialog.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+	await userEvent.click(preview);
+	expect(preview.ariaPressed).toBe('true');
+	expect(getComputedStyle(dialog).opacity).toBe('1');
+	await userEvent.click(preview);
+	expect(preview.ariaPressed).toBe('false');
+	await page.viewport(844, 390);
+	await expect.poll(() => container.querySelector('.style-editor.landscape')).toBeTruthy();
+	for (const section of container.querySelectorAll('.style-tools, .library, .style-editor')) {
+		expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth + 1);
+	}
+});
+
+it('saves, reorders and deletes global word presets across projects', async () => {
+	await prepareEditor();
+	vi.mocked(Settings.save).mockRestore();
+	vi.spyOn(ModalManager, 'inputModal')
+		.mockResolvedValueOnce('  ')
+		.mockResolvedValueOnce('  Gold  ')
+		.mockResolvedValueOnce('Red');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const editor = wordEditor(project);
+	const { container } = render(WordInspector);
+	const [save, unset] = container.querySelectorAll<HTMLButtonElement>('[data-word-actions] button');
+	expect(unset.textContent?.trim()).toBe('Unset all');
+	expect(save.getBoundingClientRect().right).toBeLessThan(unset.getBoundingClientRect().left);
+	await userEvent.click(save);
+	expect(globalState.settings!.wordPresets).toHaveLength(0);
+	const gold = {
+		bold: true,
+		italic: false,
+		underline: false,
+		color: '#ffbb22',
+		appearance: { outlineColor: '#223344', outlineWidth: 4, opacity: 0 }
+	};
+	editor.brush = gold;
+	await userEvent.click(save);
+	editor.brush = { bold: false, italic: false, underline: true, color: '#ff0000' };
+	await userEvent.click(save);
+	const path = '/test/v4/settings.json';
+	await expect.poll(() => JSON.parse(disk.get(path) ?? '{}').wordPresets?.length).toBe(2);
+	const [goldButton, redButton] =
+		container.querySelectorAll<HTMLButtonElement>('[data-word-preset]');
+	await userEvent.dragAndDrop(goldButton, redButton);
+	await expect.poll(() => JSON.parse(disk.get(path)!).wordPresets[0].name).toBe('Red');
+	expect(editor.brush.color).toBe('#ff0000');
+	globalState.settings = Settings.fromJSON(JSON.parse(disk.get(path)!)) as Settings;
+	const other = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = other;
+	await tick();
+	const [second, first] = container.querySelectorAll<HTMLButtonElement>(
+		'[data-word-presets] button'
+	);
+	expect(first.textContent?.trim()).toBe('Gold');
+	await userEvent.dragAndDrop(first, second);
+	await expect.poll(() => JSON.parse(disk.get(path)!).wordPresets[0].name).toBe('Gold');
+	expect(wordEditor(other).brush.color).toBe('#ff5252');
+	await userEvent.click(unset);
+	expect(wordEditor(other).brush.color).toBeFalsy();
+	await userEvent.click(first);
+	expect(wordEditor(other).brush).toEqual(gold);
+	wordEditor(other).brush.appearance!.outlineWidth = 9;
+	await userEvent.click(first);
+	expect(wordEditor(other).brush.appearance?.outlineWidth).toBe(4);
+	first.dispatchEvent(
+		new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+	);
+	await tick();
+	const remove = document.querySelector<HTMLButtonElement>('[role=menuitem]')!;
+	expect(remove.textContent).toContain('Delete');
+	await userEvent.click(remove);
+	await expect
+		.poll(() => JSON.parse(disk.get(path)!).wordPresets.map((p: { name: string }) => p.name))
+		.toEqual(['Red']);
+	expect(first.isConnected).toBe(false);
+	await userEvent.click(second);
+	expect(wordEditor(other).brush).toEqual(editor.brush);
+});
+
+it('paints across subtitle rows without seeking and erases only the selected word', async () => {
+	await page.viewport(1280, 800);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	container.style.height = '100vh';
+	await tick();
+	container.querySelector<HTMLButtonElement>('.library [data-family="effects"]')!.click();
+	await tick();
+	const video = container.querySelector('#video-preview-section')!;
+	const timeline = container.querySelector('.timeline-section')!;
+	const height = video.clientHeight;
+	const timelineTop = timeline.getBoundingClientRect().top;
+	container
+		.querySelector<HTMLButtonElement>('.library [data-family="word-by-word-highlight"]')!
+		.click();
+	await tick();
+	expect(video.clientHeight).toBe(height);
+	expect(timeline.getBoundingClientRect().top).toBe(timelineTop);
+	const tools = container.querySelectorAll<HTMLButtonElement>('[data-word-tools] button');
+	expect(tools).toHaveLength(6);
+	expect(tools[1].getAttribute('aria-pressed')).toBe('true');
+	expect(container.querySelector('.library [data-word]')).toBeNull();
+	const preview = video.getBoundingClientRect();
+	const left = tools[0].getBoundingClientRect();
+	const right = tools[5].getBoundingClientRect();
+	expect(left.top).toBeGreaterThanOrEqual(preview.top);
+	expect(left.bottom).toBeLessThan(preview.bottom);
+	expect(left.left + right.right).toBeCloseTo(preview.left + preview.right, 0);
+	await userEvent.click(tools[5]);
+	const bottom = tools[0].getBoundingClientRect();
+	expect(preview.bottom - bottom.bottom).toBeCloseTo(left.top - preview.top, 0);
+	expect(timeline.getBoundingClientRect().top).toBe(timelineTop);
+	await userEvent.click(tools[5]);
+	expect(tools[0].getBoundingClientRect().top).toBe(left.top);
+	project.content.videoStyle.getStylesOfTarget('arabic').setStyle('show-verse-number', true);
+	await userEvent.click(tools[4]);
+	await tick();
+	const rows = container.querySelectorAll('[data-word-list] article');
+	expect(rows.length).toBeGreaterThan(1);
+	expect(timeline.getBoundingClientRect().top).toBe(timelineTop);
+	expect(rows[0].textContent).not.toContain('Source');
+	const first = rows[0].querySelector<HTMLButtonElement>('[data-word]')!;
+	const next = rows[1].querySelector<HTMLButtonElement>('[data-word]')!;
+	const key = next.dataset.word!;
+	await userEvent.click(tools[0]);
+	const number = rows[0].querySelector<HTMLButtonElement>('.arabic [data-word]:last-of-type')!;
+	expect(JSON.parse(number.dataset.word!)[4]).toBe(true);
+	await userEvent.click(number);
+	expect(wordEditor(project).selected).toEqual([number.dataset.word]);
+	await userEvent.click(first);
+	expect(first.getAttribute('aria-pressed')).toBe('true');
+	await userEvent.click(first);
+	expect(first.getAttribute('aria-pressed')).toBe('false');
+	await userEvent.click(first);
+	next.dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+	await tick();
+	expect(wordEditor(project).selected).toHaveLength(2);
+	await userEvent.click(next);
+	expect(wordEditor(project).selected).toEqual([first.dataset.word]);
+	next.dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+	await tick();
+	container
+		.querySelector<HTMLButtonElement>('[data-word-inspector] button[aria-label="Bold"]')!
+		.click();
+	await tick();
+	expect(readWord(project, key)?.bold).toBe(true);
+	expect(readWord(project, first.dataset.word!)?.bold).toBe(true);
+	vi.spyOn(ModalManager, 'inputModal').mockResolvedValueOnce('Bold');
+	const presets = container.querySelector('[data-word-presets]')!;
+	await userEvent.click(container.querySelector<HTMLButtonElement>('[data-word-actions] button')!);
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(readWord(project, key)?.bold).toBe(false);
+	await userEvent.click(presets.querySelector('button:last-child')!);
+	expect(readWord(project, key)?.bold).toBe(true);
+	expect(readWord(project, first.dataset.word!)?.bold).toBe(true);
+	getProjectSession(project).history.undo();
+	await tick();
+	expect(readWord(project, key)?.bold).toBe(false);
+	tools[1].click();
+	await tick();
+	await userEvent.click(next);
+	await tick();
+	expect(readWord(project, key)?.color).toBe('#ff5252');
+	expect(readWord(decodeProject(encodeProject(project)), key)?.color).toBe('#ff5252');
+	expect(getComputedStyle(next.querySelector('span')!).fontFamily).toContain('Hafs');
+	expect(parseFloat(getComputedStyle(next).fontSize)).toBeGreaterThanOrEqual(28);
+	const modes = container.querySelectorAll<HTMLButtonElement>('[data-brush-mode] button');
+	expect(modes[0].textContent).toContain('Replace styles');
+	expect(modes[0].getAttribute('aria-pressed')).toBe('true');
+	modes[1].click();
+	const [color, outline] = container.querySelectorAll<HTMLInputElement>(
+		'[data-word-inspector] .field:has(input[type="color"]) input[type="checkbox"]'
+	);
+	color.click();
+	outline.click();
+	await tick();
+	await userEvent.click(next);
+	expect(readWord(project, key)).toMatchObject({
+		color: '#ff5252',
+		appearance: { outlineColor: '#10151f' }
+	});
+	await userEvent.click(next);
+	expect(readWord(project, key)?.appearance).toBeUndefined();
+	expect(readWord(project, key)?.color).toBe('#ff5252');
+	outline.click();
+	color.click();
+	await tick();
+	await userEvent.click(next);
+	expect(readWord(project, key)?.color).toBeNull();
+	await userEvent.click(next);
+	modes[0].click();
+	color.click();
+	outline.click();
+	await tick();
+	await userEvent.click(next);
+	await userEvent.click(next);
+	expect(readWord(project, key)?.color).toBeNull();
+	expect(readWord(project, key)?.appearance?.outlineColor).toBe('#10151f');
+	await userEvent.hover(tools[1]);
+	expect(getComputedStyle(next).borderBottomColor).toBe('rgba(0, 0, 0, 0)');
+	const text = next.querySelector('span')!;
+	expect(getComputedStyle(text).textDecorationLine).toBe('none');
+	expect(parseFloat(getComputedStyle(text).webkitTextStrokeWidth)).toBeGreaterThan(0);
+	const underline = container.querySelector<HTMLButtonElement>(
+		'[data-word-inspector] button[aria-label="Underline"]'
+	)!;
+	underline.click();
+	await userEvent.click(next);
+	expect(getComputedStyle(text).textDecorationLine).toBe('underline');
+	underline.click();
+	outline.click();
+	color.click();
+	await tick();
+	await userEvent.click(next);
+	expect(readWord(project, key)?.appearance).toBeUndefined();
+	expect(readWord(project, key)?.color).toBe('#ff5252');
+	const translated = [...rows[1].querySelectorAll<HTMLButtonElement>('[data-word]')].find(
+		(button) => JSON.parse(button.dataset.word!)[1] !== 'arabic'
+	)!;
+	expect(getComputedStyle(translated.querySelector('span')!).fontFamily).toBe(
+		getComputedStyle(container).fontFamily
+	);
+	expect(parseFloat(getComputedStyle(translated).fontSize)).toBeGreaterThanOrEqual(16);
+	for (const word of [next, translated]) {
+		expect(parseFloat(getComputedStyle(word).paddingInlineStart)).toBeLessThanOrEqual(2);
+		expect(getComputedStyle(word.parentElement!).columnGap).toBe('normal');
+	}
+	await userEvent.click(translated);
+	await tick();
+	expect(readWord(project, translated.dataset.word!)?.color).toBe('#ff5252');
+	tools[2].click();
+	await tick();
+	next.click();
+	await tick();
+	expect(readWord(project, key)?.color).toBeNull();
+	tools[3].click();
+	await tick();
+	expect(container.querySelector('[data-word-list]')).toBeNull();
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(1410);
+});
+
+it('translations desk keeps complete verses until the filters change or the tab reopens', async () => {
+	await page.viewport(1440, 910);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	const clips = data.content.timeline.tracks[1].clips;
+	const middle = clips.at(-2);
+	const first = structuredClone(middle);
+	first.id = clips.at(-3).id;
+	first.startTime = clips.at(-3).startTime;
+	first.endTime = middle.startTime;
+	first.duration = first.endTime - first.startTime;
+	first.endWordIndex = 1;
+	middle.startWordIndex = 2;
+	clips.at(-1).startWordIndex = middle.endWordIndex;
+	clips[clips.length - 3] = first;
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Translations;
+	state.translationsEditor.checkOnlyFilters(['to review', 'ai error', 'error']);
+	const [edition] = project.content.projectTranslation.addedTranslationEditions;
+	const [a, b, c] = globalState.getSubtitleClips.slice(-3);
+	a.translations[edition.name].status = 'to review';
+	b.translations[edition.name].status = 'to review';
+	c.translations[edition.name].status = 'reviewed';
+	const root = render(ProjectEditor).container;
+	root.style.height = '100dvh';
+	await tick();
+	const cards = '[data-translation-clip-id]';
+	const parts = root.querySelectorAll<HTMLElement>(cards);
+	expect(parts).toHaveLength(3);
+	for (const [i, part] of parts.entries()) {
+		const label = i + 1 + '/3';
+		expect(part.querySelector('header')?.textContent).toContain(label);
+		expect(root.querySelectorAll('.entry')[i].textContent).toContain(label);
+		if (i)
+			expect(part.getBoundingClientRect().top).toBe(parts[i - 1].getBoundingClientRect().bottom);
+	}
+	root
+		.querySelector<HTMLButtonElement>(`[data-translation-clip-id="${b.id}"] .translation-word`)!
+		.click();
+	await tick();
+	expect(b.translations[edition.name].status).toBe('reviewed');
+	expect(root.querySelectorAll(cards)).toHaveLength(3);
+	state.currentTab = ProjectEditorTabs.SubtitlesEditor;
+	await tick();
+	state.currentTab = ProjectEditorTabs.Translations;
+	await tick();
+	expect(root.querySelectorAll(cards)).toHaveLength(3);
+	root
+		.querySelector<HTMLButtonElement>(`[data-translation-clip-id="${a.id}"] .translation-word`)!
+		.click();
+	await tick();
+	expect(a.translations[edition.name].status).toBe('reviewed');
+	expect(root.querySelectorAll(cards)).toHaveLength(3);
+	expect(root.querySelectorAll('.entry')).toHaveLength(3);
+	state.translationsEditor.searchQuery = '1:7';
+	await tick();
+	expect(root.querySelectorAll(cards)).toHaveLength(0);
+	state.translationsEditor.searchQuery = '';
+	await tick();
+	expect(root.querySelectorAll(cards)).toHaveLength(0);
+});
+
+it('translations desk advances only after the current subtitle or whole verse is complete', async () => {
+	await page.viewport(1440, 910);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	const clips = data.content.timeline.tracks[1].clips;
+	clips[1].verse = clips[0].verse;
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Translations;
+	const editor = state.translationsEditor;
+	editor.focusByVerse = false;
+	editor.focus = true;
+	editor.checkOnlyFilters(['reviewed', 'to review', 'automatically trimmed']);
+	const [a, b, c] = globalState.getSubtitleClips;
+	const [edition] = project.content.projectTranslation.addedTranslationEditions;
+	const first = a.translations[edition.name];
+	const second = b.translations[edition.name];
+	first.status = second.status = 'to review';
+	c.translations[edition.name].status = 'reviewed';
+	editor.lastReadClipId = a.id;
+	const root = render(ProjectEditor).container;
+	await tick();
+	const next = root.querySelector<HTMLButtonElement>('#translations-workspace footer .btn-accent')!;
+	expect(next.disabled).toBe(true);
+	await userEvent.keyboard('{ArrowRight}{Enter}');
+	expect(editor.lastReadClipId).toBe(a.id);
+	first.status = 'reviewed';
+	await tick();
+	expect(next.disabled).toBe(false);
+	await userEvent.keyboard('{Enter}');
+	await tick();
+	expect(editor.lastReadClipId).toBe(b.id);
+	expect(next.disabled).toBe(true);
+	editor.lastReadClipId = a.id;
+	editor.focusByVerse = true;
+	await tick();
+	expect(next.disabled).toBe(true);
+	expect(next.textContent).not.toContain('1/2');
+	await userEvent.keyboard('{ArrowRight}{Enter}');
+	expect(editor.lastReadClipId).toBe(a.id);
+	second.status = 'automatically trimmed';
+	await tick();
+	expect(next.disabled).toBe(false);
+	await userEvent.keyboard('{ArrowRight}');
+	await tick();
+	expect(editor.lastReadClipId).toBe(c.id);
+	expect(second.status).toBe('automatically trimmed');
+});
+
+it('translations desk uses the same passages in continuous and focus', async () => {
+	await page.viewport(1440, 910);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	delete data.preferences.translationsEditor.filters;
+	const catalog = data.content.projectTranslation;
+	const [en] = catalog.addedTranslationEditions;
+	const fr = 'qc-fr-hamidullah';
+	catalog.addedTranslationEditions.push({
+		...en,
+		name: fr,
+		key: fr,
+		language: 'French',
+		author: 'Muhammad Hamidullah'
+	});
+	catalog.versesTranslations[fr] = structuredClone(catalog.versesTranslations[en.name]);
+	for (const clip of data.content.timeline.tracks[1].clips)
+		clip.translations[fr] = structuredClone(clip.translations[en.name]);
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+
+	state.currentTab = ProjectEditorTabs.Translations;
+	vi.spyOn(WbwTranslationService, 'getWordsForRange').mockResolvedValue([
+		'One',
+		'Two',
+		'Three',
+		'Four'
+	]);
+	const history = getProjectSession(project).history;
+	const [first, second] = globalState.getSubtitleClips.slice(-2);
+	const neighbor = second.translations[en.name] as VerseTranslation;
+	neighbor.status = 'to review';
+	neighbor.reviewReason = 'Check wording';
+	first.translations[fr].manuallyEdited = true;
+	const initial = neighbor.toJSON();
+
+	expect(
+		Object.keys(state.translationsEditor.filters).filter((s) => state.translationsEditor.filters[s])
+	).toEqual(['to review', 'ai error', 'error']);
+	const editor = render(ProjectEditor);
+	const root = editor.container;
+	root.style.height = '100dvh';
+	await tick();
+	expect(root.querySelector('[data-translation-clip-id]')).toBeTruthy();
+	/** @param {string} selector Sélecteur du contrôle. @param {number} index Position. @returns {HTMLButtonElement} Bouton affiché. */
+	const button = (selector: string, index = 0) =>
+		root.querySelectorAll<HTMLButtonElement>(selector)[index];
+	expect(root.querySelector('.translation-desk nav .side')).toBeNull();
+	await panelAction(root, false, true);
+	await panelAction(root, true, true);
+	await tick();
+	expect(root.querySelectorAll('.translation-desk > .rail')).toHaveLength(2);
+	button('.translation-desk > .rail').click();
+	button('.translation-desk > .rail.right').click();
+	await tick();
+	expect(root.querySelectorAll('.translation-desk > aside')).toHaveLength(2);
+	button('.review-notice button').click();
+	await tick();
+	expect(Object.values(state.translationsEditor.filters).every(Boolean)).toBe(true);
+	expect(root.querySelector('.review-notice')).toBeNull();
+	const pane = root.querySelector<HTMLElement>('#translations-workspace .passages')!;
+	const bar = root.querySelector<HTMLElement>('.translation-desk main nav')!;
+	await expect.poll(() => pane.clientHeight).toBe(bar.parentElement!.clientHeight);
+	const paneHeight = pane.clientHeight;
+	pane.scrollTop = 180;
+	await expect
+		.poll(() => bar.getBoundingClientRect().top - bar.parentElement!.getBoundingClientRect().top)
+		.toBe(-bar.offsetHeight);
+	expect(pane.clientHeight).toBe(paneHeight);
+	pane.scrollTop -= 5;
+	await expect
+		.poll(() => bar.getBoundingClientRect().top - bar.parentElement!.getBoundingClientRect().top)
+		.toBe(0);
+	pane.scrollTop = 0;
+	button('.list .search button').click();
+	await tick();
+	const advanced = root.querySelector('.advanced')!;
+	expect(advanced.querySelectorAll('use[href$="#ChevronDown"]')).toHaveLength(2);
+	expect(advanced.textContent).not.toContain('Unknown');
+	const presets = advanced.querySelectorAll('select')[1];
+	for (const [preset, checked] of [
+		['ai', ['ai error', 'error', 'ai trimmed']],
+		['partial', ['to review', 'ai error', 'error', 'automatically trimmed', 'reviewed']],
+		['review', ['to review', 'ai error', 'error']],
+		['manual', ['reviewed']],
+		['split', ['reviewed', 'to review', 'automatically trimmed']],
+		[
+			'',
+			[
+				'to review',
+				'ai error',
+				'error',
+				'ai trimmed',
+				'automatically trimmed',
+				'fetched',
+				'reviewed',
+				'completed by default'
+			]
+		]
+	] as const) {
+		presets.value = preset;
+		presets.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(presets.value).toBe(preset);
+		expect(advanced.querySelectorAll('input:checked')).toHaveLength(checked.length);
+		for (const status of checked) expect(state.translationsEditor.filters[status]).toBe(true);
+	}
+	await userEvent.hover(button('.advanced .style-info-trigger'));
+	expect(advanced.querySelector('[role="tooltip"]')?.matches(':popover-open')).toBe(true);
+	button('.list .search button').click();
+	await tick();
+	root.querySelectorAll<HTMLButtonElement>('.entry')[6].click();
+	await expect
+		.poll(() => bar.getBoundingClientRect().top - bar.parentElement!.getBoundingClientRect().top)
+		.toBe(-bar.offsetHeight);
+	root.querySelectorAll<HTMLButtonElement>('.modes button')[1].click();
+	await expect
+		.poll(() => bar.getBoundingClientRect().top - bar.parentElement!.getBoundingClientRect().top)
+		.toBe(0);
+	await expect
+		.poll(() => root.querySelector('.focused .meanings')?.textContent?.trim())
+		.toBe('One Two Three Four');
+	const center = root.querySelector<HTMLInputElement>('.focus-mode + label input')!;
+	expect(center.checked).toBe(false);
+	const words = root.querySelector<HTMLElement>('.focused .words')!;
+	const meanings = root.querySelector<HTMLElement>('.focused .meanings')!;
+	expect(getComputedStyle(words).justifyContent).toBe('flex-start');
+	expect(getComputedStyle(meanings).textAlign).toBe('left');
+	center.click();
+	await tick();
+	expect(getComputedStyle(words).justifyContent).toBe('center');
+	expect(getComputedStyle(meanings).textAlign).toBe('center');
+	center.click();
+	await tick();
+	const translationWord = button('.focused .translation-word');
+	expect(getComputedStyle(translationWord).fontSize).toBe('16px');
+	button('.size-control button', 1).click();
+	await tick();
+	expect(getComputedStyle(meanings).fontSize).toBe('15.75px');
+	expect(getComputedStyle(translationWord).fontSize).toBe('16px');
+	button('.size-control button', 3).click();
+	await tick();
+	expect(getComputedStyle(translationWord).fontSize).toBe('18px');
+	expect(getComputedStyle(meanings).fontSize).toBe('15.75px');
+	button('.size-control button').click();
+	button('.size-control button', 2).click();
+	await tick();
+	expect(button('.focus-mode button').getAttribute('aria-pressed')).toBe('true');
+	expect(root.querySelectorAll('section.focused')).toHaveLength(2);
+	button('.focus-mode button', 1).click();
+	await tick();
+	await userEvent.keyboard('{ArrowRight}');
+	expect(state.translationsEditor.lastReadClipId).toBe(second.id);
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(state.translationsEditor.lastReadClipId).toBe(first.id);
+	button('.focus-mode button').click();
+	await tick();
+	expect(root.querySelectorAll('section.focused')).toHaveLength(2);
+	expect(root.querySelector('#translations-workspace footer small')?.textContent?.trim()).toBe(
+		'7 / 7'
+	);
+	expect(button('#translations-workspace footer .btn-accent').disabled).toBe(true);
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(root.querySelectorAll('section.focused')).toHaveLength(1);
+	expect(state.translationsEditor.lastReadClipId).toBe(globalState.getSubtitleClips[5].id);
+	await userEvent.keyboard('{ArrowRight}');
+	expect(root.querySelectorAll('section.focused')).toHaveLength(2);
+	root.querySelectorAll<HTMLButtonElement>('.entry')[7].click();
+	await tick();
+	expect(state.translationsEditor.lastReadClipId).toBe(second.id);
+	expect(root.querySelectorAll('section.focused')).toHaveLength(2);
+	button('.focus-mode button', 1).click();
+	await tick();
+	expect(root.querySelectorAll('section.focused')).toHaveLength(1);
+	await userEvent.keyboard('{ArrowLeft}');
+	const focusKeys = globalState.settings!.shortcuts.TRANSLATIONS;
+	focusKeys.FOCUS_NEXT_SUBTITLE.keys = ['j'];
+	await tick();
+	expect(button('#translations-workspace footer .btn-accent').title.toLowerCase()).toContain('j');
+	await userEvent.keyboard('{ArrowRight}');
+	expect(state.translationsEditor.lastReadClipId).toBe(first.id);
+	await userEvent.keyboard('j');
+	expect(state.translationsEditor.lastReadClipId).toBe(second.id);
+	await userEvent.keyboard('{ArrowLeft}');
+	expect(root.querySelectorAll('#wbw-translation-language option')).toHaveLength(7);
+	const secondWord = button('.focused .words button', 1);
+	const tooltip = secondWord.querySelector<HTMLElement>('[role="tooltip"]')!;
+	expect(getComputedStyle(tooltip).display).toBe('none');
+	await userEvent.hover(secondWord);
+	expect(getComputedStyle(tooltip).display).toBe('block');
+	expect(tooltip.textContent).toBe('Two');
+	expect(tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+		secondWord.getBoundingClientRect().top + 1
+	);
+	globalState.settings!.persistentUiState.wbwTranslationLanguage = 'ur';
+	await expect.poll(() => root.querySelector<HTMLElement>('.focused .meanings')?.dir).toBe('rtl');
+	expect(secondWord.querySelector<HTMLElement>('[role="tooltip"]')?.dir).toBe('rtl');
+	globalState.settings!.persistentUiState.wbwTranslationLanguage = 'en';
+	const arabic = root.querySelector<HTMLElement>('.focused .words .arabic')!;
+	expect(arabic.textContent).toBe('صِرَٰطَ');
+	expect(getComputedStyle(arabic).letterSpacing).toBe('normal');
+	const pressed = button('.focused .translation-word', 4);
+	pressed.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+	await tick();
+	expect(pressed.parentElement!.querySelectorAll('.chosen')).toHaveLength(5);
+	pressed.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+	await tick();
+	expect(pressed.parentElement!.querySelectorAll('.chosen')).toHaveLength(5);
+	const firstWord = button('.focused .translation-word');
+	const middleWord = button('.focused .translation-word', 1);
+	const lastWord = button('.focused .translation-word', 4);
+	expect(getComputedStyle(firstWord).borderStartStartRadius).toBe('8px');
+	expect(getComputedStyle(middleWord).borderStartStartRadius).toBe('0px');
+	expect(getComputedStyle(lastWord).borderStartEndRadius).toBe('8px');
+	expect(firstWord.getBoundingClientRect().right).toBe(middleWord.getBoundingClientRect().left);
+	expect(getComputedStyle(middleWord).borderInlineStartWidth).toBe('0px');
+	expect(parseFloat(getComputedStyle(middleWord).paddingInlineStart)).toBe(
+		parseFloat(getComputedStyle(document.documentElement).fontSize) / 4
+	);
+	expect(getComputedStyle(middleWord).borderInlineEndWidth).toBe('0px');
+	firstWord.click();
+	await tick();
+	expect(getComputedStyle(firstWord).borderRadius).toBe('8px');
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect((first.translations[en.name] as VerseTranslation).endWordIndex).toBe(4);
+	expect((first.translations[fr] as VerseTranslation).endWordIndex).toBe(6);
+	expect(neighbor.startWordIndex).toBe(5);
+	expect(neighbor.status).toBe('automatically trimmed');
+	expect(history.undo()).toBe(true);
+	expect(neighbor.toJSON()).toEqual(initial);
+	await tick();
+	// Une traduction déjà validée reste intacte, même en cas de trou.
+	neighbor.status = 'reviewed';
+	button('.focused .translation-word', 4).click();
+	await tick();
+	expect(neighbor.startWordIndex).toBe(7);
+	neighbor.status = 'to review';
+	const filters = state.translationsEditor;
+	filters.editionFilter = fr;
+	filters.rangeFilter = 'gap';
+	await tick();
+	expect(root.querySelectorAll('.entry')).toHaveLength(0);
+	filters.editionFilter = en.name;
+	await tick();
+	expect(root.querySelectorAll('.entry')).toHaveLength(2);
+	const flag = button('.list button[aria-label="Translation issues"]');
+	expect(flag.textContent?.trim()).toBe('2');
+	flag.click();
+	await tick();
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(flag.textContent?.trim()).toBe('0');
+	expect(root.querySelectorAll('.entry')).toHaveLength(2);
+	neighbor.status = 'ai error';
+	await tick();
+	expect(flag.textContent?.trim()).toBe('1');
+	expect(root.querySelector('.banner')?.textContent).toMatch(
+		/Translation issues\s+1\s+Subtitles including context\s+2/
+	);
+	expect(root.querySelector('.entry [title="AI error"]')).toBeTruthy();
+	neighbor.status = 'to review';
+	filters.rangeFilter = '';
+	await tick();
+	filters.editionFilter = '';
+
+	await page.viewport(1040, 800);
+	button('.modes button').click();
+	await tick();
+	const card = root.querySelector<HTMLElement>('#translations-workspace section.current')!;
+	expect(getComputedStyle(card).boxShadow).toBe('none');
+	expect(getComputedStyle(card.querySelector('.translation-word')!).fontSize).toBe('14px');
+	await expect
+		.poll(() => getComputedStyle(card.querySelector('.words')!).justifyContent)
+		.toBe('flex-start');
+	expect(card.querySelector('.words')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+		card.querySelector('header')!.getBoundingClientRect().bottom
+	);
+	await expect.poll(() => card.querySelector('.meanings')).toBeTruthy();
+	expect(getComputedStyle(card.querySelector('.meanings')!).textAlign).toBe('left');
+	expect(root.querySelector('.inspector')?.textContent).not.toContain('Center text');
+	await page.viewport(390, 844);
+	await expect.poll(() => root.querySelector('.translation-desk > aside')).toBeNull();
+	expect(getComputedStyle(root.querySelector('.current .words .arabic')!).letterSpacing).toBe(
+		'normal'
+	);
+	root.querySelectorAll<HTMLButtonElement>('.side')[1].click();
+	await tick();
+	button('.drawer nav button', 1).click();
+	await tick();
+	Array.from(root.querySelectorAll<HTMLButtonElement>('.action'))
+		.find((b) => b.textContent?.includes('Link words'))!
+		.click();
+	await tick();
+	expect(state.translationsEditor.isTranslationWbwMappingMode).toBe(true);
+	const mapped = first.translations[en.name] as VerseTranslation;
+	const before = JSON.stringify(mapped.wbwRanges);
+	button('.current .words button', 1).click();
+	await tick();
+	button('.current .translation-word', 1).click();
+	await tick();
+	expect(JSON.stringify(mapped.wbwRanges)).not.toBe(before);
+	const arabicButtons = root.querySelectorAll<HTMLButtonElement>('.current .words button');
+	const controls = Array.from(root.querySelectorAll<HTMLButtonElement>('.current .card button'));
+	const prevWord = controls.find((b) => b.textContent?.trim() === 'Previous word')!;
+	const nextWord = controls.find((b) => b.textContent?.trim() === 'Next word')!;
+	expect(arabicButtons[2].classList.contains('active')).toBe(true);
+	const meaning = root.querySelector('.current .card b.arabic + bdi')!;
+	expect(meaning.textContent).toBe('Three');
+	expect(meaning.getBoundingClientRect().left).toBeGreaterThan(
+		meaning.previousElementSibling!.getBoundingClientRect().right
+	);
+	expect(button('.current .translation-word', 1).classList.contains('used')).toBe(true);
+	prevWord.click();
+	await tick();
+	expect(meaning.textContent).toBe('Two');
+	expect(button('.current .translation-word', 1).classList.contains('chosen')).toBe(true);
+	nextWord.click();
+	await tick();
+	button('.current .translation-word', 2).click();
+	await tick();
+	expect(nextWord.disabled).toBe(true);
+	expect(button('.current .translation-word', 1).classList.contains('used')).toBe(false);
+	expect(button('.current .translation-word', 2).classList.contains('used')).toBe(true);
+	arabicButtons[0].click();
+	await tick();
+	expect(prevWord.disabled).toBe(true);
+	expect(root.querySelector('.current .translation-word.used')).toBeNull();
+	button('.banner button', 1).click();
+	await tick();
+	expect(state.translationsEditor.isTranslationWbwMappingMode).toBe(false);
+	button('.ai').click();
+	await tick();
+	expect(root.querySelectorAll('.choose button')).toHaveLength(3);
+	const chooser = root.querySelector<HTMLElement>('.choose')!;
+	const backdrop = button('.modal-wrapper > button');
+	expect(getComputedStyle(chooser).borderTopWidth).toBe('1px');
+	await userEvent.hover(chooser);
+	const background = getComputedStyle(backdrop).backgroundColor;
+	await userEvent.hover(backdrop, { position: { x: 4, y: 4 } });
+	await Promise.all(backdrop.getAnimations().map((animation) => animation.finished));
+	expect(getComputedStyle(backdrop).backgroundColor).toBe(background);
+	button('.choose button').click();
+	for (const language of ['ar', 'id', 'fr', 'en'] as const) {
+		loadLocale(language);
+		setLocale(language);
+		root.dir = language === 'ar' ? 'rtl' : 'ltr';
+		root.classList.toggle('theme-polar-ice', language === 'ar' || language === 'fr');
+		await page.viewport(360, 780);
+		await tick();
+		expect(root.scrollWidth).toBeLessThanOrEqual(360);
+	}
+});
+
+it.each([
+	[390, 844],
+	[1440, 900]
+])('review audit - do not auto-review missing speech parts on %i x %i', async (width, height) => {
+	await page.viewport(width, height);
+	await prepareEditor();
+	const close = vi.fn();
+	const modal = render(CreateProjectModal, { close });
+	const ll = get(LL);
+	await modal.getByRole('button', { name: new RegExp(ll.home.speech()) }).click();
+	await modal.getByPlaceholder(ll.home.speechExample()).fill('Friday');
+	await modal.getByPlaceholder(ll.home.searchSpeakers()).fill('Guest');
+	await modal.getByRole('button', { name: new RegExp(ll.home.createProject()) }).click();
+	await expect.poll(() => close.mock.calls.length).toBe(1);
+	await modal.unmount();
+	const project = globalState.currentProject!;
+	expect(project.kind).toBe('speech');
+	expect(() => project.content.timeline.getRecitationTrack()).toThrow('Expected recitation track');
+	expect(project.detail.speaker).toBe('Guest');
+	project.projectEditorState.export.selectedChoice = 'subtitles';
+	const editor = render(ProjectEditor);
+	const titleBar = render(TitleBar);
+	const buttons = document.querySelectorAll<HTMLButtonElement>(
+		'nav[data-tauri-drag-region] button'
+	);
+	buttons[1].click();
+	await tick();
+	expect(editor.container.querySelector('textarea')).toBeTruthy();
+	const catalog = project.content.projectTranslation;
+
+	globalState.getTimelineState.cursorPosition = 3000;
+	const quote = citationPart('10:30');
+	const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
+	const source = [textPart('Intro '), quote, textPart(' then '), verse, textPart(' end')];
+	expect(
+		globalState.getSpeechTrack.addTranscript(source, globalState.getTimelineState.cursorPosition)
+	).toBe(true);
+	await titleBar.getByRole('button', { name: actionLabel('UNDO'), exact: true }).click();
+	expect(globalState.getSpeechClips).toHaveLength(0);
+	await titleBar.getByRole('button', { name: actionLabel('REDO'), exact: true }).click();
+	expect(globalState.getSpeechClips).toHaveLength(1);
+	buttons[2].click();
+	await tick();
+	const clip = globalState.getSpeechClips[0];
+	const edition = new Edition('en-test', 'en-test', 'Test', 'English', 'ltr', 'test', '', '', '');
+	vi.spyOn(catalog, 'downloadVerseTranslation').mockResolvedValue('In the name of Allah');
+	const lang = (await catalog.addLanguage(project, 'English', edition))!;
+	expect(lang?.quranEdition?.name).toBe('en-test');
+	expect(clip.translations[lang.name]).toBeInstanceOf(SpeechTranslation);
+	await tick();
+	const fields = editor.container.querySelectorAll<HTMLTextAreaElement>(
+		'[data-translation-clip-id] textarea'
+	);
+	expect(fields.length).toBeGreaterThanOrEqual(4);
+	fields[0].value = 'Opening ';
+	fields[0].dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	const translation = clip.translations[lang.name];
+	expect(translation.parts[quote.id]).toMatchObject({ text: '' });
+	expect(translation.status).not.toBe('reviewed');
+	expect(project.detail.translations[lang.name].percentage).toBe(0);
+	for (const field of Array.from(fields).slice(1)) {
+		field.value = 'Translated';
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+	}
+	expect(translation.status).toBe('reviewed');
+	expect(project.detail.translations[lang.name].percentage).toBe(100);
+	fields[1].value = ' ';
+	fields[1].dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	expect(translation.status).toBe('to translate');
+	expect(project.detail.translations[lang.name].percentage).toBe(0);
+});
+
+it.each([390, 1440])(
+	'opens manual editing without approval and undoes only real edits at %i',
+	async (width) => {
+		await page.viewport(width, 844);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.Translations;
+		const editor = project.projectEditorState.translationsEditor;
+		const [edition] = project.content.projectTranslation.addedTranslationEditions;
+		const first = globalState.getSubtitleClips.at(-2)!;
+		const tr = first.translations[edition.name];
+		tr.status = 'to review';
+		tr.reviewReason = 'Check the wording';
+		editor.lastReadClipId = first.id;
+		editor.checkOnlyFilters(['to review']);
+		const root = render(ProjectEditor).container;
+		await tick();
+		const card = root.querySelector<HTMLElement>('[data-translation-clip-id="' + first.id + '"]')!;
+		expect(card.querySelector('textarea')).toBeNull();
+		card.querySelector<HTMLButtonElement>('.manual')!.click();
+		await tick();
+		expect(card.querySelector('textarea')).not.toBeNull();
+		const history = getProjectSession(project).history;
+		const before = JSON.stringify(first.translations);
+		const neighbor = globalState.getSubtitleClips.at(-1)!;
+		const untouched = JSON.stringify(neighbor.translations);
+		expect([tr.status, tr.reviewReason]).toEqual(['to review', 'Check the wording']);
+		const field = card.querySelector('textarea')!;
+		field.focus();
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		field.blur();
+		card.querySelector<HTMLButtonElement>('.manual')!.click();
+		await tick();
+		expect(card.querySelector('textarea')).toBeNull();
+		expect(JSON.stringify(first.translations)).toBe(before);
+		expect(JSON.stringify(neighbor.translations)).toBe(untouched);
+		expect(history.canUndo).toBe(false);
+		card.querySelector<HTMLButtonElement>('.manual')!.click();
+		await tick();
+		const input = card.querySelector('textarea')!;
+		input.value = 'New wording';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(tr).toMatchObject({ status: 'reviewed', reviewReason: '', text: 'New wording' });
+		expect(history.undo()).toBe(true);
+		expect(JSON.stringify(first.translations)).toBe(before);
+		expect(history.redo()).toBe(true);
+		await tick();
+		const restored = card.querySelector('textarea')!;
+		restored.value = ' ';
+		restored.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(tr.status).toBe('to review');
+		expect(card.querySelector<HTMLButtonElement>('.status')!.disabled).toBe(true);
+		expect(history.undo()).toBe(true);
+		expect(tr.text).toBe('New wording');
+	}
+);
+
+it('coalesces home previews, skips metadata and preserves the last image on failure', async () => {
+	await prepareEditor();
+	const project = await ProjectService.createEmptyProject({
+		name: 'Portrait',
+		kind: 'speech',
+		videoDimensions: { width: 1080, height: 1920 }
+	});
+	const id = project.detail.id;
+	const asset = new Asset();
+	asset.filePath = '/test/portrait.jpg';
+	asset.type = AssetType.Image;
+	asset.id = 7;
+	project.content.assets.push(asset);
+	const video = project.content.timeline.getMediaTrack(TrackType.Video);
+	video.clips = [new AssetClip(0, 6000, asset.id)];
+	const ipc = vi.mocked(invoke);
+	ipc.mockClear();
+	ipc.mockResolvedValueOnce(new Uint8Array([255, 216, 255, 217]).buffer);
+	for (let i = 0; i < 20; i++) scheduleThumbnail(project);
+	scheduleThumbnail(project, true);
+	await vi.waitFor(async () =>
+		expect((await readThumbnail(id))?.jpeg).toContain('data:image/jpeg')
+	);
+	expect(ipc).toHaveBeenCalledOnce();
+	expect(ipc).toHaveBeenCalledWith(
+		'render_preset_preview',
+		expect.objectContaining({
+			timeMs: 3000,
+			caption: expect.objectContaining({ output: [270, 480] })
+		})
+	);
+	const original = await readThumbnail(id);
+	project.detail.starred = true;
+	project.detail.name = 'Renamed';
+	scheduleThumbnail(project, true);
+	await new Promise((resolve) => setTimeout(resolve, 80));
+	expect(ipc).toHaveBeenCalledOnce();
+	asset.filePath = '/test/missing.jpg';
+	ipc.mockRejectedValueOnce(new Error('Missing media'));
+	scheduleThumbnail(project, true);
+	await vi.waitFor(() => expect(ipc).toHaveBeenCalledTimes(2));
+	expect(await readThumbnail(id)).toEqual(original);
+	video.clips = [];
+	asset.type = AssetType.Audio;
+	project.content.timeline.getMediaTrack(TrackType.Audio).clips = [
+		new AssetClip(0, 6000, asset.id)
+	];
+	vi.spyOn(WaveformService, 'cachedPeaks').mockReturnValue([0, 0.5, 1]);
+	scheduleThumbnail(project, true);
+	await vi.waitFor(async () => expect((await readThumbnail(id))?.peaks).toHaveLength(96));
+	expect(ipc).toHaveBeenCalledTimes(2);
+	await deleteThumbnail(id);
+	expect(await readThumbnail(id)).toBeUndefined();
+});
+
+/**
+ * @param {HTMLElement} root Éditeur rendu.
+ * @param {boolean} end Volet de fin de ligne.
+ * @param {boolean} close Fermer au lieu de basculer la hauteur.
+ * @returns {Promise<void>} Application du choix dans le menu contextuel.
+ */
+async function panelAction(root: HTMLElement, end: boolean, close = false): Promise<void> {
+	const panel = root.querySelector<HTMLElement>(
+		end
+			? '.panel-end:not(.rail),.export-desk > .output-stack'
+			: '.panel-start:not(.rail),.export-desk > aside.left'
+	)!;
+	const target = panel.querySelector('header,nav,h2') ?? panel;
+	const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+	target.dispatchEvent(event);
+	await tick();
+	expect(event.defaultPrevented).toBe(true);
+	const items = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
+	expect(items.length).toBe(root.querySelector('.translation-desk') ? 1 : 2);
+	items[close ? items.length - 1 : 0].click();
+	await tick();
+}
+
+it('keeps edit and export framing separate and restores auto fit on request', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	state.timeline.zoom = 48;
+	state.timeline.scrollX = 520;
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
+	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(520);
+	toggle.click();
+	await tick();
+	expect(document.querySelectorAll('nav [data-choice]')).toHaveLength(6);
+	expect(container.querySelector('.lane[inert]')).toBeTruthy();
+	const rail = container.querySelector<HTMLElement>('.rail')!;
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(1100);
+	const initial = rail.offsetWidth;
+	await panelAction(container, true);
+	await expect.poll(() => rail.offsetWidth).toBeLessThan(initial);
+	await panelAction(container, true);
+	await expect.poll(() => rail.offsetWidth).toBe(initial);
+	container.querySelector<HTMLButtonElement>('.zoom button:last-child')!.click();
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(initial);
+	const manual = rail.offsetWidth;
+	await panelAction(container, true);
+	await tick();
+	expect(rail.offsetWidth).toBe(manual);
+	await panelAction(container, true);
+	await tick();
+	state.timeline.cursorPosition = 14000;
+	toggle.click();
+	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(520);
+	expect(state.timeline.zoom).toBe(48);
+	expect(state.timeline.cursorPosition).toBe(14000);
+	toggle.click();
+	await expect.poll(() => container.querySelector<HTMLElement>('.rail')?.offsetWidth).toBe(manual);
+	container.querySelector<HTMLButtonElement>('.fit')!.click();
+	await expect.poll(() => container.querySelector<HTMLElement>('.rail')?.offsetWidth).toBe(initial);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+});
+
+it('keeps Speech playback from Export read-only across destinations and resumes review in the editor', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	const project = await ProjectService.createEmptyProject({
+		name: 'Speech',
+		kind: 'speech',
+		videoDimensions: { width: 1920, height: 1080 }
+	});
+	globalState.currentProject = project;
+	const clip = new SpeechClip(2000, 4000, 'Speech sample');
+	clip.needsReview = true;
+	clip.hasBeenVerified = false;
+	globalState.getSpeechTrack.clips = [clip];
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Export;
+	const { container } = render(ProjectEditor);
+	container.style.height = '780px';
+	await tick();
+	state.videoPreview.isPlaying = true;
+	for (const choice of ['subtitles', 'project', 'video', 'images', 'subtitles'] as const) {
+		state.export.selectedChoice = choice;
+		await tick();
+		state.timeline.cursorPosition += 450;
+		await tick();
+		expect(clip.hasBeenVerified).toBe(false);
+	}
+	state.timeline.cursorPosition = 2600;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	await tick();
+	state.timeline.cursorPosition = 2850;
+	await tick();
+	state.videoPreview.isPlaying = false;
+	await tick();
+	for (const tab of [
+		ProjectEditorTabs.Style,
+		ProjectEditorTabs.Animations,
+		ProjectEditorTabs.VideoEditor
+	]) {
+		state.currentTab = tab;
+		await tick();
+		expect(clip.hasBeenVerified).toBe(false);
+		expect(clip.needsReview).toBe(true);
+	}
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+	state.timeline.cursorPosition = 1000;
+	await tick();
+	state.timeline.cursorPosition = 3100;
+	await tick();
+	expect(clip.hasBeenVerified).toBe(true);
+});
+
+it('retains the collapsed video panels independently of Style and restores both locally', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	const tabs = container.querySelector<HTMLElement>('.media-dock nav')!;
+	expect(tabs.querySelector('.icon-button')).toBeNull();
+	const active = tabs.querySelector<HTMLElement>('[aria-pressed=true]')!;
+	expect(
+		Math.abs(tabs.getBoundingClientRect().bottom - active.getBoundingClientRect().bottom)
+	).toBeLessThanOrEqual(1);
+	await panelAction(container, false, true);
+	await panelAction(container, true, true);
+	await tick();
+	expect(container.querySelectorAll('.video-editor button.rail')).toHaveLength(2);
+	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetWidth).toBe(1440);
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	expect(container.querySelector('.style-editor button.rail')).toBeNull();
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	await tick();
+	const rails = container.querySelectorAll<HTMLButtonElement>('.video-editor button.rail');
+	expect(rails).toHaveLength(2);
+	rails.forEach((button) => button.click());
+	await tick();
+	expect(container.querySelector('.video-editor button.rail')).toBeNull();
+	expect(!!container.querySelector('.extend-start')).toBe(true);
+	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetWidth).toBe(1137);
+});
+
+it.each(['recitation', 'speech'] as const)(
+	'fits every desktop panel layout without moving the %s preview',
+	async (kind) => {
+		const speech = kind === 'speech';
+		await page.viewport(speech ? 1024 : 1440, speech ? 768 : 900);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = speech
+			? await ProjectService.createEmptyProject({
+					name: 'Layout',
+					kind,
+					videoDimensions: { width: 1920, height: 1080 }
+				})
+			: decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		const state = project.projectEditorState;
+		state.currentTab = ProjectEditorTabs.VideoEditor;
+		const { container } = render(ProjectEditor);
+		container.style.height = 'calc(100dvh - 58px)';
+		if (speech) {
+			loadLocale('ar');
+			setLocale('ar');
+			container.dir = 'rtl';
+			container.classList.add('theme-polar-ice');
+		}
+		try {
+			for (const [tab, initial] of [
+				[ProjectEditorTabs.VideoEditor, 1],
+				[ProjectEditorTabs.Style, 3],
+				[ProjectEditorTabs.Animations, 3],
+				[ProjectEditorTabs.SubtitlesEditor, 0],
+				[ProjectEditorTabs.Export, 0]
+			] as const) {
+				state.currentTab = tab;
+				await tick();
+				if (!speech && tab === ProjectEditorTabs.SubtitlesEditor)
+					container
+						.querySelector<HTMLButtonElement>('.panel-transport button[aria-pressed]:last-child')
+						?.click();
+				await new Promise(requestAnimationFrame);
+				await new Promise(requestAnimationFrame);
+				expect(container.querySelector('.panel-extension')).toBeNull();
+				expect(!!container.querySelector('.extend-start')).toBe(!!(initial & 1));
+				expect(!!container.querySelector('.extend-end')).toBe(!!(initial & 2));
+				const preview = container.querySelector<HTMLElement>('#preview')!;
+				const frame = preview.getBoundingClientRect().toJSON();
+				const timeline = container.querySelector<HTMLElement>('.timeline-row')!;
+				const grid = container.querySelector<HTMLElement>('.timeline-layout')!;
+				for (const mask of [0, 1, 3, 2]) {
+					if (!!container.querySelector('.extend-start') !== !!(mask & 1))
+						await panelAction(container, false);
+					if (!!container.querySelector('.extend-end') !== !!(mask & 2))
+						await panelAction(container, true);
+					await tick();
+					await new Promise(requestAnimationFrame);
+					expect(container.querySelector('#preview')).toBe(preview);
+					expect(preview.getBoundingClientRect().toJSON()).toEqual(frame);
+					expect(container.querySelector('.timeline-row')).toBe(timeline);
+					const left = grid
+						.querySelector<HTMLElement>('.panel-start,.left')!
+						.getBoundingClientRect();
+					const right = grid
+						.querySelector<HTMLElement>('.panel-end,.output-stack')!
+						.getBoundingClientRect();
+					const row = timeline.getBoundingClientRect();
+					expect(row.width).toBe(
+						grid.clientWidth - (mask & 1 ? left.width + 1 : 0) - (mask & 2 ? right.width + 1 : 0)
+					);
+					expect(row.left).toBe(
+						speech ? (mask & 2 ? right.right + 1 : 0) : mask & 1 ? left.right + 1 : 0
+					);
+					expect(left.bottom === row.bottom).toBe(!!(mask & 1));
+					expect(right.bottom === row.bottom).toBe(!!(mask & 2));
+					const tools = timeline.querySelector<HTMLElement>('.timeline-toolbar,.range-tools')!;
+					expect(tools.scrollWidth).toBeLessThanOrEqual(tools.clientWidth + 1);
+				}
+				await panelAction(container, false, true);
+				await panelAction(container, true, true);
+				expect(grid.querySelectorAll('button.rail')).toHaveLength(2);
+				expect(timeline.offsetWidth).toBe(grid.clientWidth);
+				for (const rail of grid.querySelectorAll<HTMLButtonElement>('button.rail')) rail.click();
+				await tick();
+				expect(grid.querySelectorAll('button.rail')).toHaveLength(0);
+				expect(container.querySelector('.extend-end')).toBeTruthy();
+			}
+			state.export.selectedChoice = 'images';
+			await tick();
+			expect(!!container.querySelector('.extend-end')).toBe(true);
+			expect(!!container.querySelector('.extend-start')).toBe(false);
+			state.export.selectedChoice = 'subtitles';
+			await tick();
+			expect(container.querySelector('.panel-extension')).toBeNull();
+			state.currentTab = ProjectEditorTabs.Translations;
+			await tick();
+			expect(container.querySelector('.panel-extension')).toBeNull();
+			state.currentTab = ProjectEditorTabs.VideoEditor;
+			for (const [width, height] of [
+				[390, 844],
+				[844, 390]
+			]) {
+				await page.viewport(width, height);
+				await expect.poll(() => container.querySelector('.timeline-layout')).toBeNull();
+				expect(container.querySelector('.timeline-layout')).toBeNull();
+			}
+			expect(getProjectSession(project).history.canUndo).toBe(false);
+		} finally {
+			setLocale('en');
+		}
+	},
+	30000
+);
+
+it('keeps the visible playhead anchored and shares only sizes across desktop workspaces', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	state.timeline.zoom = 60;
+	state.timeline.cursorPosition = 18000;
+	state.timeline.scrollX = 860;
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	const tracks = container.querySelector<HTMLElement>('#timeline')!;
+	await expect.poll(() => tracks.scrollLeft).toBe(860);
+	const cursor = container.querySelector<HTMLElement>('.playhead-ruler')!;
+	const x = cursor.getBoundingClientRect().left;
+	await panelAction(container, false);
+	await expect.poll(() => cursor.getBoundingClientRect().left).toBeCloseTo(x, 0);
+	expect(tracks.scrollLeft).toBe(557);
+	expect(state.timeline.zoom).toBe(60);
+	expect(state.timeline.cursorPosition).toBe(18000);
+	const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+	expect(layout.styleExtensions).toBe(2);
+	expect(layout.animationExtensions).toBe(3);
+	container
+		.querySelector<HTMLElement>('[data-testid="timeline-height-resizer"]')!
+		.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+	container
+		.querySelector<HTMLElement>('[data-testid="style-panel-resizer"]')!
+		.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	expect(container.querySelector<HTMLElement>('.panel-start')!.offsetWidth).toBe(322);
+	expect(container.querySelector<HTMLElement>('.timeline-row')!.offsetHeight).toBe(326);
+	await page.viewport(1024, 768);
+	await expect
+		.poll(() => container.querySelector<HTMLElement>('.panel-start')!.offsetWidth)
+		.toBe(292);
+	expect(layout.videoEditorPanelWidth).toBe(322);
+	await page.viewport(1440, 900);
+	await expect
+		.poll(() => container.querySelector<HTMLElement>('.panel-start')!.offsetWidth)
+		.toBe(322);
+	state.currentTab = ProjectEditorTabs.Style;
+	await tick();
+	expect(container.querySelector<HTMLElement>('.panel-start')!.offsetWidth).toBe(322);
+	expect(!!container.querySelector('.extend-start')).toBe(false);
+	document.querySelector<HTMLButtonElement>('.project .name')!.click();
+	await tick();
+	Array.from(document.querySelectorAll<HTMLButtonElement>('.project .popup > button'))
+		.find((button) => button.textContent?.includes('Reset layout'))!
+		.click();
+	await tick();
+	expect(globalState.settings!.persistentUiState.projectEditorLayout).toEqual(
+		DEFAULT_PROJECT_EDITOR_LAYOUT
+	);
+	expect(!!container.querySelector('.extend-start')).toBe(true);
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+});
+
+it.each(['video', 'subtitles', 'project', 'images'])(
+	'does not verify a Speech subtitle on return from %s after keyboard navigation',
+	async (choice) => {
+		await page.viewport(1440, 900);
+		await prepareEditor();
+		const project = await ProjectService.createEmptyProject({
+			name: 'Speech',
+			kind: 'speech',
+			videoDimensions: { width: 1920, height: 1080 }
+		});
+		globalState.currentProject = project;
+		const clip = new SpeechClip(2000, 4000, 'Speech sample');
+		clip.hasBeenVerified = false;
+		clip.needsReview = true;
+		globalState.getSpeechTrack.clips = [clip];
+		const state = project.projectEditorState;
+		state.currentTab = ProjectEditorTabs.VideoEditor;
+		render(TitleBar);
+		const { container } = render(ProjectEditor);
+		container.style.height = '842px';
+		const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
+		toggle.click();
+		await tick();
+		expect(
+			Array.from(document.querySelectorAll('nav [data-choice]'), (el) =>
+				el.getAttribute('data-choice')
+			)
+		).toEqual(['video', 'subtitles', 'project', 'images']);
+		document.querySelector<HTMLButtonElement>(`nav [data-choice="${choice}"]`)!.click();
+		await tick();
+		expect(state.export.selectedChoice).toBe(choice);
+		await userEvent.keyboard('{ArrowUp}');
+		await tick();
+		expect(state.timeline.cursorPosition).toBeGreaterThanOrEqual(clip.startTime);
+		expect(state.timeline.cursorPosition).toBeLessThan(clip.endTime);
+		await tick();
+		expect(clip.hasBeenVerified).toBe(false);
+		toggle.click();
+		await tick();
+		expect(clip.hasBeenVerified).toBe(false);
+		expect(clip.needsReview).toBe(true);
+		expect(getProjectSession(project).history.canUndo).toBe(false);
+	}
+);
+
+it('keeps the end handle under the pointer during a drag in fit mode', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	// Le média continue après le dernier sous-titre.
+	project.content.timeline.getSubtitleTrack().clips.splice(2);
+
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	const toggle = document.querySelector<HTMLButtonElement>('#export-mode')!;
+
+	toggle.click();
+	await tick();
+
+	const rail = container.querySelector<HTMLElement>('.rail')!;
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(1100);
+	const opts = globalState.getExportState;
+	const duration = project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
+	opts.exportRangeMode = 'time';
+	opts.videoStartTime = 0;
+	opts.videoEndTime = duration;
+	await tick();
+	await new Promise(requestAnimationFrame);
+	const start = rail.querySelector<HTMLButtonElement>('[data-edge="start"]')!;
+	const end = rail.querySelector<HTMLButtonElement>('[data-edge="end"]')!;
+	const first = start.getBoundingClientRect();
+	expect(first.right).toBeCloseTo(rail.getBoundingClientRect().left, 0);
+	expect(document.elementFromPoint(first.left + 5, first.top + 10)).toBe(start);
+	/** @returns {number} Position de la poignée dans le document. */
+	const edgeX = () => end.getBoundingClientRect().x;
+	const x = edgeX();
+
+	// Vitest peut réduire son iframe. Chromium reçoit les coordonnées du document parent.
+	const frame = window.frameElement?.getBoundingClientRect();
+	const zoom = frame ? frame.width / innerWidth : 1;
+	const session = cdp();
+	/** @param {string} type Phase du geste. @param {number} dx Déplacement en pixels. @returns {Promise<unknown>} Envoi à Chromium. */
+	const drag = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', dx: number) =>
+		session.send('Input.dispatchMouseEvent', {
+			type,
+			button: 'left',
+			buttons: type === 'mouseReleased' ? 0 : 1,
+			clickCount: 1,
+			x: (frame?.x ?? 0) + (x + 10 + dx) * zoom,
+			y: (frame?.y ?? 0) + (end.getBoundingClientRect().y + 30) * zoom
+		});
+	const width = rail.offsetWidth;
+	await drag('mousePressed', 0);
+	try {
+		await drag('mouseMoved', -150);
+		await new Promise(requestAnimationFrame);
+		expect(rail.offsetWidth).toBe(width);
+		await drag('mouseMoved', -300);
+		await tick();
+		await new Promise(requestAnimationFrame);
+		expect(rail.offsetWidth).toBe(width);
+		expect(opts.videoEndTime).toBeLessThan(duration);
+		expect(Math.abs(edgeX() - (x - 300))).toBeLessThan(8);
+	} finally {
+		await drag('mouseReleased', -300);
+	}
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(width);
+	opts.videoStartTime = 1000;
+	opts.skipRanges = [{ startTime: 3000, endTime: 5000 }];
+	await tick();
+	const frameBox = rail.querySelector('.range-frame')!.getBoundingClientRect();
+	const skipBox = rail.querySelector('.cut:not(.outside)')!.getBoundingClientRect();
+	expect(frameBox.left).toBeGreaterThan(rail.getBoundingClientRect().left);
+	expect(frameBox.right).toBeLessThan(rail.getBoundingClientRect().right);
+	for (const handle of rail.querySelectorAll<HTMLButtonElement>('[data-edge]')) {
+		const box = handle.getBoundingClientRect();
+		const range = handle.hasAttribute('data-skip') ? skipBox : frameBox;
+		expect(box.height).toBe(rail.getBoundingClientRect().height);
+		if (handle.dataset.edge === 'start') expect(box.right).toBeCloseTo(range.left, 0);
+		else expect(box.left).toBeCloseTo(range.right, 0);
+	}
+	expect(container.querySelector('.fit')?.ariaPressed).toBe('true');
+});
+it('a 5 px drag moves a proportionally reduced divider by 5 px', async () => {
+	await page.viewport(1024, 800);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+	layout.videoEditorPanelWidth = 390;
+	layout.inspectorWidth = 435;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const { container } = render(ProjectEditor);
+	container.style.height = '742px';
+	await tick();
+	const grip = container.querySelector<HTMLElement>('[data-testid="video-panel-resizer"]')!;
+	/** @returns {number} Largeur présentée par le séparateur. */
+	const getWidth = () => Number(grip.getAttribute('aria-valuenow'));
+	const start = getWidth();
+	expect(start).toBe(254);
+	grip.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: start, bubbles: true }));
+	document.dispatchEvent(new PointerEvent('pointermove', { clientX: start - 5 }));
+	document.dispatchEvent(new PointerEvent('pointerup', { clientX: start - 5 }));
+	await tick();
+	const other = container.querySelector<HTMLElement>('[data-testid="inspector-resizer"]')!;
+	expect(getWidth()).toBeCloseTo(start - 5, 0);
+	expect(other.getAttribute('aria-valuenow')).toBe('288');
+	container.dir = 'rtl';
+	other.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+	await tick();
+	expect(other.getAttribute('aria-valuenow')).toBe('268');
+	expect(getWidth()).toBe(249);
+	grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+	await tick();
+	expect(getWidth()).toBe(220);
+	grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+	await tick();
+	expect(getWidth()).toBe(274);
+	await page.viewport(1440, 900);
+	await expect.poll(() => Number(grip.getAttribute('aria-valuemax'))).toBe(560);
+	expect(getWidth()).toBe(274);
+	expect(other.getAttribute('aria-valuenow')).toBe('268');
+});
+it('allows vertical touch scrolling over both headers and clip bodies in mobile export without seeking during a swipe or pinch', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	for (const kind of [TrackType.Audio, TrackType.Video] as const)
+		for (let i = 0; i < 9; i++) project.content.timeline.tracks.push(new AssetTrack(kind));
+	render(TitleBar);
+	const { container } = render(ProjectEditor);
+	container.style.height = '780px';
+	document.querySelector<HTMLButtonElement>('#export-mode')!.click();
+	await expect
+		.poll(() => container.querySelector<HTMLElement>('[data-pane="picture"]')?.clientHeight ?? 0)
+		.toBeGreaterThan(40);
+	const pane = container.querySelector<HTMLElement>('[data-pane="picture"]')!;
+	const audio = container.querySelector<HTMLElement>('[data-pane="audio"]')!;
+	const cursor = project.projectEditorState.timeline.cursorPosition;
+	// Vitest peut réduire son iframe. Chromium reçoit les coordonnées du document parent.
+	const frame = window.frameElement?.getBoundingClientRect();
+	const session = cdp();
+	/** @param {number} n Délai en ms. @returns {Promise<void>} Attente des événements natifs. */
+	const wait = (n: number) => new Promise<void>((resolve) => setTimeout(resolve, n));
+	const zoom = frame ? frame.width / innerWidth : 1;
+	/** @param {number} x Abscisse. @param {number} y Ordonnée. @returns {{x:number,y:number}} Point dans la fenêtre Chromium. */
+	const point = (x: number, y: number) => ({
+		x: (frame?.x ?? 0) + x * zoom,
+		y: (frame?.y ?? 0) + y * zoom
+	});
+	/** @param {HTMLElement} pane Groupe de pistes. @param {number} x Abscisse. @returns {Promise<number>} Décalage après le balayage. */
+	const swipe = async (pane: HTMLElement, x: number) => {
+		const start = pane.getBoundingClientRect().bottom - 20;
+		pane.scrollTop = 0;
+		await wait(100);
+		await session.send('Input.dispatchTouchEvent', {
+			type: 'touchStart',
+			touchPoints: [point(x, start)]
+		});
+		for (let i = 1; i <= 8; i++) {
+			await session.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [point(x, start - i * 14)]
+			});
+			await wait(28);
+		}
+		await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		await wait(350);
+		return pane.scrollTop;
+	};
+	expect(pane.scrollHeight).toBeGreaterThan(pane.clientHeight);
+	const body = await swipe(pane, 186);
+	const header = await swipe(pane, 34);
+	expect(header).toBeGreaterThan(0);
+	expect(body).toBeGreaterThan(0);
+	expect(await swipe(audio, 186)).toBeGreaterThan(0);
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(cursor);
+	const y = pane.getBoundingClientRect().bottom - 20;
+	const rail = container.querySelector<HTMLElement>('.rail')!;
+	const width = rail.offsetWidth;
+	const opts = globalState.getExportState;
+	const end = opts.videoEndTime;
+	await session.send('Input.dispatchTouchEvent', {
+		type: 'touchStart',
+		touchPoints: [point(155, y), point(225, y)]
+	});
+	await session.send('Input.dispatchTouchEvent', {
+		type: 'touchMove',
+		touchPoints: [point(100, y), point(280, y)]
+	});
+	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect.poll(() => rail.offsetWidth).toBeGreaterThan(width * 2);
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(cursor);
+	expect(opts.videoEndTime).toBe(end);
+	await session.send('Input.dispatchTouchEvent', {
+		type: 'touchStart',
+		touchPoints: [point(205, y)]
+	});
+	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect.poll(() => project.projectEditorState.timeline.cursorPosition).toBeGreaterThan(0);
+});
+
+it('remembers the last inertial scroll position when returning to the export timeline', async () => {
+	await page.viewport(390, 844);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Export;
+	const { container } = render(ProjectEditor);
+	container.style.height = '780px';
+	const tracks = container.querySelector<HTMLElement>('#timeline')!;
+	await expect.poll(() => tracks.clientWidth).toBe(390);
+	for (let i = 0; i < 4; i++) {
+		container.querySelector<HTMLButtonElement>('.zoom button:last-child')!.click();
+		await tick();
+	}
+	await expect.poll(() => tracks.scrollWidth).toBeGreaterThan(600);
+	tracks.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+	tracks.scrollLeft = 80;
+	tracks.dispatchEvent(new Event('scroll'));
+	tracks.dispatchEvent(new TouchEvent('touchend', { bubbles: true }));
+	// La dernière notification du moteur de défilement arrive après le lever du doigt.
+	tracks.scrollLeft = 170;
+	tracks.dispatchEvent(new Event('scroll'));
+	tracks.dispatchEvent(new Event('scrollend'));
+	state.export.selectedChoice = 'project';
+	await tick();
+	state.export.selectedChoice = 'video';
+	await expect.poll(() => container.querySelector('#timeline')?.scrollLeft).toBe(170);
+});
+
+it.each([1440, 390])(
+	'adds screen effects independently of the text target at %i px',
+	async (width) => {
+		await page.viewport(width, width === 390 ? 844 : 900);
+		await prepareEditor();
+		const project = decodeProject(JSON.parse(tutorial));
+		project.content.timeline.getSubtitleTrack().clips = [];
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+		const editor = render(ProjectEditor);
+		editor.container.style.height = 'calc(100vh - 40px)';
+		render(TitleBar);
+		await tick();
+		const root = editor.container;
+		root.querySelector<HTMLButtonElement>('.library nav button:last-child')!.click();
+		await tick();
+		root.querySelector<HTMLButtonElement>('.library .scope button:last-child')!.click();
+		await tick();
+		expect(root.querySelectorAll('[data-screen]')).toHaveLength(20);
+		// Exercise every control set in both layouts before testing the layer actions.
+		const kinds = Array.from(
+			root.querySelectorAll<HTMLButtonElement>('[data-screen]'),
+			(el) => el.dataset.screen!
+		);
+		for (const kind of kinds) {
+			root.querySelector<HTMLButtonElement>('[data-screen="' + kind + '"]')!.click();
+			await tick();
+			const effect = project.content.screenEffects[globalState.overlayOrder.at(-1)!];
+			expect(effect.kind).toBe(kind);
+			const first = root.querySelector<HTMLInputElement>('.screen-inspector fieldset input')!;
+			expect(first.type).toBe('checkbox');
+			expect(first.checked).toBe(false);
+			expect(
+				root.querySelectorAll('.screen-inspector details:first-of-type .setting')
+			).toHaveLength(Object.keys(effect.controls).length);
+			expect(getProjectSession(project).history.undo()).toBe(true);
+			await tick();
+			if (width === 390) {
+				root.querySelector<HTMLButtonElement>('.style-tools button')!.click();
+				await tick();
+			}
+		}
+		const button = root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!;
+		if (width === 1440) {
+			button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+			await tick();
+			expect(screenPreview.effect?.kind).toBe('glass');
+			expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
+			button.parentElement!.dispatchEvent(
+				new PointerEvent('pointerleave', { pointerType: 'mouse' })
+			);
+			await tick();
+			expect(screenPreview.effect).toBeUndefined();
+		} else {
+			const touch = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 5 };
+			button.dispatchEvent(new PointerEvent('pointerdown', touch));
+			await expect.poll(() => screenPreview.held).toMatchObject({ kind: 'glass' });
+			expect(button.ariaPressed).toBe('false');
+			expect(getComputedStyle(button.querySelector('img')!).pointerEvents).toBe('none');
+			button.dispatchEvent(new PointerEvent('pointerup', touch));
+			button.dispatchEvent(new PointerEvent('click', { ...touch, detail: 1 }));
+			expect(screenPreview.held).toBeUndefined();
+			expect(screenPreview.effect).toBeUndefined();
+			expect(Object.keys(project.content.screenEffects)).toHaveLength(0);
+		}
+		button.click();
+		await tick();
+		if (width === 390) {
+			expect(root.querySelector('.screen-inspector .trash')).toBeTruthy();
+			root.querySelector<HTMLButtonElement>('.style-tools button')!.click();
+			await tick();
+			root.querySelector<HTMLButtonElement>('[data-screen="glass"]')!.click();
+			await tick();
+			expect(Object.keys(project.content.screenEffects)).toHaveLength(1);
+		}
+		expect(!!root.querySelector('.screen-inspector .trash')).toBe(width === 390);
+		const id = globalState.overlayOrder.at(-1)!;
+		expect(project.content.screenEffects[id].kind).toBe('glass');
+		root.querySelector<HTMLInputElement>('.screen-inspector fieldset input')!.click();
+		await tick();
+		expect(project.content.screenEffects[id].protect).toBe(true);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		await tick();
+		expect(project.content.screenEffects[id].protect).toBe(false);
+		expect(root.querySelector('.screen-lane')).toBeTruthy();
+
+		const history = getProjectSession(project).history;
+		const timing = root.querySelector<HTMLDetailsElement>(
+			'.screen-inspector details:nth-of-type(2)'
+		)!;
+		timing.open = true;
+		timing.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+		await tick();
+		timing.querySelector<HTMLButtonElement>('.btn-accent')!.click();
+		await tick();
+		expect(timing.querySelectorAll('input[type=time]')).toHaveLength(4);
+		expect(root.querySelectorAll('.screen-lane .bar')).toHaveLength(2);
+		expect(history.undo()).toBe(true);
+		expect(history.undo()).toBe(true);
+		await tick();
+		expect(project.content.screenEffects[id].end).toBeNull();
+		if (width === 390) {
+			root.querySelector<HTMLButtonElement>('.style-tools .mode[aria-haspopup="menu"]')!.click();
+			await tick();
+			const options = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
+			expect(Array.from(options, (item) => item.textContent?.trim())).toEqual([
+				'Inspector',
+				'Layers'
+			]);
+			options[1].click();
+		} else root.querySelector<HTMLButtonElement>('.inspector-tabs button:last-child')!.click();
+		await tick();
+		const fxRow = root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] .name');
+		expect(fxRow).toBeTruthy();
+		fxRow!.click();
+		await tick();
+		expect(root.querySelector('.screen-inspector')).toBeTruthy();
+		root.querySelector<HTMLButtonElement>('.screen-lane .head button:nth-child(2)')!.click();
+		await tick();
+		expect(project.content.layerFlags[id].hidden).toBe(true);
+		expect(history.undo()).toBe(true);
+		await tick();
+		expect(project.content.layerFlags[id]?.hidden).toBeFalsy();
+		expect(history.undo()).toBe(true);
+		await tick();
+		expect(root.querySelector('.screen-lane')).toBeNull();
+		expect(history.redo()).toBe(true);
+		await tick();
+		expect(globalState.overlayOrder.at(-1)).toBe(id);
+		expect(project.content.screenEffects[id].kind).toBe('glass');
+		if (width === 1440) {
+			const preset = root.querySelector<HTMLButtonElement>('.screens button:has(.cover)')!;
+			preset.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+			expect(screenPreview.preset?.map((fx) => fx.kind)).toEqual(['fog', 'rain']);
+			expect(Object.keys(project.content.screenEffects)).toEqual([id]);
+			preset.dispatchEvent(new PointerEvent('pointerleave'));
+			expect(screenPreview.preset).toBeUndefined();
+			const confirm = vi.spyOn(ModalManager, 'confirmModal');
+			confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+			preset.click();
+			await tick();
+			expect(Object.keys(project.content.screenEffects)).toEqual([id]);
+			preset.click();
+			await tick();
+			expect(confirm).toHaveBeenCalledTimes(2);
+			confirm.mockRestore();
+			expect(Object.values(project.content.screenEffects).map((fx) => fx.kind)).toEqual([
+				'fog',
+				'rain'
+			]);
+			history.undo();
+			await tick();
+			button.click();
+			await tick();
+			expect(project.content.screenEffects[id].kind).toBe('glass');
+			button.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
+			await tick();
+			expect(project.content.screenEffects[id]).toBeUndefined();
+		}
+	}
+);

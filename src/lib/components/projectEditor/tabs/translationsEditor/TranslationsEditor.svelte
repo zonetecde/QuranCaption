@@ -1,158 +1,518 @@
 <script lang="ts">
-	import { fade } from 'svelte/transition';
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { choiceKeys } from '$lib/components/shared/choiceKeys';
+	import { workspaceWidths } from '$lib/constants/projectEditor';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
+	import toast from 'svelte-5-french-toast';
+	import CollapsedPanel from '../../CollapsedPanel.svelte';
 	import AddTranslationModal from './modal/AddTranslationModal.svelte';
-	import TranslationInlineStylePanel from './TranslationInlineStylePanel.svelte';
-	import MobileRightDrawer from '$lib/components/misc/MobileRightDrawer.svelte';
-	import TranslationsEditorSettings from './leftPanel/TranslationsEditorSettings.svelte';
+	import ModalManager from '$lib/components/modals/ModalManager';
+	import { display } from '$lib/runes/display.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import List from './leftPanel/TranslationsEditorSettings.svelte';
+	import Inspector from './rightPanel/Inspector.svelte';
 	import Workspace from './workspace/Workspace.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import DiviseurRedimensionnable from '../DiviseurRedimensionnable.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { PROJECT_EDITOR_PANEL_WIDTHS } from '$lib/constants/projectEditor';
+	import Divider from '../../ResizableDivider.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import type { Edition } from '$lib/classes/translations/Edition';
+	import { navigation } from './navigation.svelte';
+	import { labels } from './labels';
 
-	let addTranslationModalVisibility = $state(false);
-	let guideCopy = $derived(
-		$LL.editor as unknown as {
-			translationGuideTitle: () => string;
-			translationGuideDescription: () => string;
+	const nav = navigation(globalState.currentProject!);
+	const editor = nav.editor;
+	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	const grid = $derived(workspaceWidths(layout, display.width));
+	let previousTop = 0;
+	let readingWidth = $state(0);
+	const canCenter = $derived(readingWidth > 580 && !nav.speech);
+	let barHeight = $state(0);
+	let preview = $state(false);
+	let barHidden = $state(false);
+	const autoHide = $derived(!editor.focus && !!nav.current && nav.visible.length > 0);
+	let adding = $state<number | null>(null),
+		choosing = $state(false),
+		tools = $state(false),
+		sizes = $state([0, 0]);
+	let panel = $state<'list' | 'settings' | null>(null);
+	const compact = $derived(display.compact);
+	const aiTitle = $derived(nav.speech ? $LL.translations.translateVideoWithAi() : $labels.trim());
+	$effect(() => {
+		if (!compact) panel = null;
+	});
+	/** @returns {void} Ferme le volet mobile. */
+	function close(): void {
+		panel = null;
+	}
+	/** @returns {void} Ouvre le catalogue du projet. */
+	function add(): void {
+		const lock = translationLock(nav.project, []);
+		if (lock) {
+			toast.error(lock);
+			return;
 		}
-	);
-
-	/**
-	 * Masque l'aide contextuelle des traductions pour le projet courant.
-	 * @returns {void}
-	 */
-	function dismissTranslationGuide(): void {
-		ProjectHistoryManager.track('dismiss translation guide', () => {
-			globalState.currentProject!.projectEditorState.translationGuideDismissed = true;
-		});
+		close();
+		adding = nav.catalog.addedTranslationEditions.length;
+	}
+	/** @returns {void} Retrouve la vue conservée pendant la consultation. */
+	function finishAdding() {
+		adding = null;
+	}
+	/** @param {Event} event Défilement de la zone de lecture. @returns {void} */
+	function scrollWorkspace(event: Event): void {
+		const pane = event.target;
+		if (!(pane instanceof HTMLElement) || pane.parentElement?.id !== 'translations-workspace')
+			return;
+		const top = pane.scrollTop;
+		if (top <= 0 || top < previousTop) barHidden = false;
+		else if (top > previousTop && top > barHeight) barHidden = true;
+		previousTop = top;
+	}
+	/** @param {number} id Sous-titre choisi. @returns {void} */
+	function go(id: number): void {
+		close();
+		nav.jump(id);
+	}
+	/** @param {Edition} [edition] Cible explicite de la configuration IA. @returns {void} */
+	function ai(edition?: Edition): void {
+		close();
+		const editions = nav.catalog.addedTranslationEditions;
+		if (!editions.length) {
+			add();
+			return;
+		}
+		if (!edition && editions.length > 1) {
+			choosing = true;
+			return;
+		}
+		const target = edition ?? editions[0];
+		const lock = translationLock(nav.project, [target.name]);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
+		choosing = false;
+		void ModalManager.askTranslationModal(target, nav);
+	}
+	/** @returns {void} Ouvre les éditions ou affiche le panneau masqué. */
+	function settings(): void {
+		if (compact) panel = 'settings';
+		else editor.hideSettings = false;
+		tools = false;
 	}
 </script>
 
-<div class="relative flex-grow w-full max-w-full flex overflow-hidden h-full min-h-0">
-	<!-- Assets -->
-	<section
-		class="flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
-		style={`width: ${globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorLeftPanelWidth}px;`}
-	>
-		<TranslationsEditorSettings
-			setAddTranslationModalVisibility={(visible: boolean) =>
-				(addTranslationModalVisibility = visible)}
-		/>
-	</section>
-	<DiviseurRedimensionnable
-		orientation="vertical"
-		bind:value={
-			globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorLeftPanelWidth
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape') {
+			panel = null;
+			choosing = false;
 		}
-		min={PROJECT_EDITOR_PANEL_WIDTHS.translationsLeft.min}
-		max={PROJECT_EDITOR_PANEL_WIDTHS.translationsLeft.max}
-		dataTestId="translations-left-panel-resizer"
-	/>
-	<section class="flex-1 min-w-0 flex flex-row max-h-full min-h-0">
-		<section class="w-full min-w-0 flex flex-col min-h-0">
-			{#if globalState.settings?.persistentUiState.showFirstVideoGuide !== false && globalState.getProjectTranslation.addedTranslationEditions.length > 0 && !globalState.currentProject!.projectEditorState.translationGuideDismissed}
-				<div class="translation-context-guide">
-					<div class="translation-guide-icon" aria-hidden="true">
-						<span class="material-icons-outlined">drag_indicator</span>
-					</div>
-					<div class="min-w-0 flex-1">
-						<h2>{guideCopy.translationGuideTitle()}</h2>
-						<p>{guideCopy.translationGuideDescription()}</p>
-					</div>
-					<button type="button" aria-label={$LL.common.close()} onclick={dismissTranslationGuide}>
-						<span class="material-icons">close</span>
-					</button>
+	}}
+/>
+{#snippet list()}<List {nav} {go} {close} />{/snippet}
+{#snippet inspector()}<Inspector
+		{canCenter}
+		{nav}
+		{add}
+		{ai}
+		bind:tools
+		bind:sizes
+		{close}
+	/>{/snippet}
+<div
+	class="translation-desk"
+	inert={adding !== null}
+	style:display={adding !== null && !compact ? 'none' : undefined}
+>
+	<div class="audio-player invisible absolute inset-0 pointer-events-none overflow-hidden" inert>
+		<VideoPreview showControls={false} />
+	</div>
+	{#if !compact && !editor.hideList}
+		<aside class="panel-start" style:width={grid.left + 'px'}>{@render list()}</aside>
+		<Divider
+			orientation="vertical"
+			bind:value={() => grid.left, (value) => grid.setLeft(value)}
+			min={220}
+			max={grid.leftMax}
+			dataTestId="translations-left-panel-resizer"
+		/>
+	{:else if !compact}
+		<CollapsedPanel
+			icon="subtitles"
+			label={$LL.editor.subtitles()}
+			onclick={() => (editor.hideList = false)}
+		/>
+	{/if}
+	<main
+		bind:clientWidth={readingWidth}
+		style:--bar-space={autoHide ? barHeight + 'px' : '0px'}
+		class:centered={canCenter && editor.centerText}
+		onscrollcapture={scrollWorkspace}
+		inert={!!panel}
+		style:--reading-scale={1 + sizes[0] * 0.125}
+		style:--translation-scale={1 + sizes[1] * 0.125}
+	>
+		<nav
+			class:speechBar={nav.speech}
+			bind:offsetHeight={barHeight}
+			class:retracted={autoHide && barHidden}
+			onfocusin={() => (barHidden = false)}
+		>
+			{#if compact}
+				<button class="side" aria-label={$LL.editor.subtitles()} onclick={() => (panel = 'list')}
+					><Icon name="List" /></button
+				>
+			{/if}
+			<div class="modes" use:choiceKeys>
+				<button aria-pressed={!editor.focus} onclick={() => (editor.focus = false)}
+					><Icon name="List" size={15} />{$labels.continuous()}</button
+				>
+				<button aria-pressed={editor.focus} onclick={() => (editor.focus = true)}
+					><Icon name="Maximize" size={15} />{$labels.focus()}</button
+				>
+			</div>
+			{#if nav.reviewing && !nav.speech && nav.visible.length && nav.current}
+				<div class="review-notice">
+					{$labels.trimmingOnly()}
+					<button
+						onclick={() => {
+							nav.edition = '';
+							nav.filter();
+						}}>{$LL.editor.showAllSubtitles()}</button
+					>
 				</div>
 			{/if}
-			<Workspace
-				setAddTranslationModalVisibility={(visible: boolean) =>
-					(addTranslationModalVisibility = visible)}
-			/>
-		</section>
-	</section>
-
-	<DiviseurRedimensionnable
-		orientation="vertical"
-		bind:value={
-			globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorRightPanelWidth
-		}
-		min={PROJECT_EDITOR_PANEL_WIDTHS.translationsRight.min}
-		max={PROJECT_EDITOR_PANEL_WIDTHS.translationsRight.max}
-		reverse
-		class="hidden 2xl:block"
-		dataTestId="translations-right-panel-resizer"
-	/>
-	<section
-		class="hidden 2xl:flex flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex-col border-s border-color border-t ms-1 rounded-lg bg-secondary"
-		style={`width: ${globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorRightPanelWidth}px;`}
-	>
-		<TranslationInlineStylePanel />
-	</section>
-
-	<MobileRightDrawer title={$LL.editor.wordStyles()} icon="tune" triggerTopClass="top-0">
-		<TranslationInlineStylePanel />
-	</MobileRightDrawer>
+			{#if nav.speech && nav.current && nav.visible.length}
+				<button
+					class="preview ms-auto"
+					aria-pressed={preview}
+					aria-label={preview ? $LL.common.edit() : $labels.preview()}
+					title={preview ? $LL.common.edit() : $labels.preview()}
+					onclick={() => (preview = !preview)}
+					><Icon name="Eye" size={16} /><span
+						>{preview ? $LL.common.edit() : $labels.preview()}</span
+					></button
+				>
+			{/if}
+			<button
+				class="ai"
+				class:ms-auto={!nav.speech || !nav.current || !nav.visible.length}
+				class:speech={nav.speech}
+				aria-label={aiTitle}
+				title={aiTitle}
+				onclick={() => ai()}><Icon name="WandSparkles" size={16} /><span>{aiTitle}</span></button
+			>
+			{#if compact}
+				<button
+					class="side"
+					aria-label={$LL.editor.translations()}
+					onclick={() => (panel = 'settings')}><Icon name="Settings2" /></button
+				>
+			{/if}
+		</nav>
+		{#if editor.isTranslationWbwMappingMode && !nav.speech}
+			<div class="banner" title={$LL.editor.translationWbwMappingDescription()}>
+				<Icon name="Link2" />{$labels.link()}<button
+					onclick={() => void ModalManager.aiWbwTranslationModal()}
+					aria-label={$LL.editor.aiWbwTranslationAssistant()}><Icon name="WandSparkles" /></button
+				><button class="ms-auto" onclick={() => (editor.isTranslationWbwMappingMode = false)}
+					><Icon name="X" />{$labels.exit()}</button
+				>
+			</div>
+		{:else if nav.checking || (nav.speech && nav.reviewing)}
+			<div class="banner">
+				{#if nav.checking}{$labels.issues()} <bdi>{nav.problems.size}</bdi>
+					{$labels.withContext()}{:else}{$labels.review()}{/if}
+				{nav.filtered.length}
+				<button class="ms-auto" onclick={() => nav.filter()}
+					><Icon name="X" />{$LL.common.all()}</button
+				>
+			</div>
+		{/if}
+		<Workspace {preview} {nav} {add} open={settings} />
+	</main>
+	{#if !compact && !editor.hideSettings}
+		<Divider
+			orientation="vertical"
+			bind:value={() => grid.right, (value) => grid.setRight(value)}
+			min={250}
+			max={grid.rightMax}
+			reverse
+			dataTestId="translations-right-panel-resizer"
+		/>
+		<aside class="panel-end" style:width={grid.right + 'px'}>
+			{@render inspector()}
+		</aside>
+	{:else if !compact}
+		<CollapsedPanel
+			right
+			icon="translate"
+			label={$LL.editor.translations()}
+			onclick={() => (editor.hideSettings = false)}
+		/>
+	{/if}
+	{#if compact && panel}
+		<div class="modal-wrapper">
+			<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={close}></button>
+			<div
+				class="drawer"
+				role="dialog"
+				aria-label={panel === 'list' ? $LL.editor.subtitles() : $LL.editor.translations()}
+				use:modalSheet={close}
+			>
+				<div class="handle"></div>
+				{#if panel === 'list'}{@render list()}{:else}{@render inspector()}{/if}
+			</div>
+		</div>
+	{/if}
+	{#if choosing}
+		<div class="modal-wrapper bg-black/40">
+			<button
+				class="absolute inset-0"
+				aria-label={$LL.common.close()}
+				onclick={() => (choosing = false)}
+			></button>
+			<div
+				class="modal-surface choose"
+				role="dialog"
+				aria-label={$labels.choose()}
+				use:modalSheet={() => (choosing = false)}
+			>
+				<div class="-mx-5 -mt-5 mb-2">
+					<ModalHeader
+						title={aiTitle}
+						icon="auto_awesome"
+						subtitle={$labels.choose()}
+						close={() => (choosing = false)}
+					/>
+				</div>
+				{#each nav.catalog.addedTranslationEditions as e (e.name)}<button
+						class="w-full text-start"
+						onclick={() => ai(e)}><Icon name="Languages" />{e.language} {e.author || e.name}</button
+					>{/each}
+			</div>
+		</div>
+	{/if}
 </div>
-
-<div class="hidden" aria-hidden="true">
-	<VideoPreview showControls={false} />
-</div>
-
-{#if addTranslationModalVisibility}
-	<div class="modal-wrapper" transition:fade>
-		<AddTranslationModal close={() => (addTranslationModalVisibility = false)} />
-	</div>
-{/if}
+{#if adding !== null}<AddTranslationModal close={finishAdding} />{/if}
 
 <style>
-	.translation-context-guide {
-		display: flex;
-		flex-shrink: 0;
-		align-items: center;
-		gap: 0.7rem;
-		border-bottom: 1px solid color-mix(in srgb, var(--accent-primary) 35%, var(--border-color));
-		padding: 0.65rem 0.8rem;
-		background: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-secondary));
+	:global(:is(.theme-polar-ice, .theme-desert-gold, .theme-vintage-paper, .theme-minimal-zen))
+		.translation-desk {
+		--translation-warning: var(--color-amber-800);
+		--translation-done: var(--color-emerald-800);
 	}
-	.translation-guide-icon {
+	.translation-desk {
+		--translation-link: var(--color-purple-400);
+		--translation-warning: var(--color-amber-400);
+		--translation-done: var(--color-emerald-400);
 		display: flex;
-		height: 2.2rem;
-		width: 2.2rem;
+		isolation: isolate;
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+		position: relative;
+		overflow: hidden;
+		background: var(--bg-primary);
+		color: var(--text-primary);
+	}
+	/* L’espacement négatif de l’éditeur superpose les signes du texte coranique. */
+	.translation-desk :global(.arabic),
+	.translation-desk :global([dir='rtl']) {
+		letter-spacing: normal;
+	}
+	.audio-player {
+		width: 5rem;
+		height: 7rem;
+	}
+	.audio-player :global(#video-preview-section) {
+		height: 100%;
+	}
+	aside {
+		flex: none;
+		max-width: 29%;
+		min-height: 0;
+		overflow: hidden;
+	}
+	main.centered {
+		--source-align: center;
+		--source-margin: -40px 90px 6px;
+	}
+	main {
+		background: color-mix(in srgb, var(--bg-primary) 55%, var(--bg-secondary));
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		container-type: inline-size;
+	}
+	nav,
+	.modes,
+	button,
+	.banner {
+		display: flex;
 		align-items: center;
+		gap: 7px;
+		font-size: var(--ui-label);
+	}
+	nav {
+		flex: none;
+		background: var(--bg-secondary);
+		min-height: var(--panel-header);
+		padding: 6px 10px;
+		border-bottom: 1px solid var(--border-color);
+		/* La barre glisse au-dessus des passages sans redimensionner la liste virtuelle. */
+		margin-bottom: calc(-1 * var(--bar-space));
+	}
+	nav,
+	.banner {
+		position: relative;
+		z-index: 1;
+		transition: transform 0.18s ease-out;
+	}
+	nav.retracted {
+		transform: translateY(-100%);
+	}
+	nav:not(.retracted) + .banner {
+		transform: translateY(var(--bar-space));
+	}
+	.review-notice {
+		flex: 1;
+		text-align: center;
+		font-size: var(--ui-meta);
+		color: var(--text-secondary);
+	}
+	.review-notice button {
+		display: inline;
+		padding: 0;
+		min-height: 0;
+		font-size: inherit;
+		color: var(--accent-primary);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.review-notice button:hover {
+		color: var(--text-primary);
+		background: transparent;
+	}
+	@container (max-width: 860px) {
+		nav {
+			flex-wrap: wrap;
+		}
+		.review-notice {
+			order: 1;
+			flex-basis: 100%;
+		}
+	}
+	button {
+		padding: 5px 8px;
+		min-height: 30px;
+		color: var(--text-secondary);
+		border-radius: var(--ui-radius);
 		justify-content: center;
-		border-radius: 0.65rem;
-		background: color-mix(in srgb, var(--accent-primary) 15%, transparent);
+		transition: background 0.15s;
+	}
+	button:hover:not(.modal-wrapper > button) {
+		background: var(--bg-accent);
+	}
+	.side,
+	.ai {
 		color: var(--accent-primary);
 	}
-	.translation-context-guide h2 {
-		color: var(--text-primary);
-		font-size: 0.75rem;
-		font-weight: 700;
+	.modes {
+		background: var(--bg-primary);
+		padding: 3px;
+		border-radius: 8px;
+		gap: 2px;
 	}
-	.translation-context-guide p {
-		margin-top: 0.1rem;
-		color: var(--text-secondary);
-		font-size: 0.65rem;
-		line-height: 1.35;
+	button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 20%, transparent);
+		font-weight: 600;
 	}
-	.translation-context-guide button {
-		display: flex;
-		height: 1.9rem;
-		width: 1.9rem;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: center;
-		border-radius: 9999px;
-		color: var(--text-secondary);
+	.banner {
+		flex-wrap: wrap;
+		padding: 4px 12px;
+		background: color-mix(in srgb, var(--translation-link) 14%, var(--bg-secondary));
 	}
-	.translation-context-guide button:hover {
-		background: var(--bg-accent);
-		color: var(--text-primary);
+	.drawer,
+	.choose {
+		position: relative;
+		background: var(--bg-secondary);
+		height: min(78dvh, 100%) !important;
+		overflow: hidden !important;
+		padding-top: 18px;
 	}
-	.translation-context-guide button .material-icons {
-		font-size: 1rem;
+	.choose {
+		padding: 20px;
+		max-height: 70dvh;
+		width: min(420px, 95vw);
+		height: auto !important;
+		overflow: auto !important;
+		font-size: 14px;
+		overflow-wrap: anywhere;
+	}
+	.choose button {
+		justify-content: start;
+		padding: 12px;
+	}
+	@container (max-width:580px) {
+		.modes :global(svg) {
+			display: none;
+		}
+		nav {
+			gap: 3px;
+			padding: 4px;
+		}
+		button {
+			font-size: var(--ui-meta);
+			padding: 4px 7px;
+			min-height: 36px;
+		}
+		.side {
+			min-width: 34px;
+		}
+		.ai {
+			gap: 4px;
+		}
+		.modes button {
+			min-height: 30px;
+		}
+	}
+	@container (max-width:430px) {
+		.speech span {
+			display: none;
+		}
+	}
+	@container (max-width:365px) {
+		.ai span {
+			display: none;
+		}
+	}
+	.speechBar {
+		padding-inline: 16px;
+		gap: 14px;
+	}
+	.speechBar .ai {
+		border-inline-start: 1px solid var(--border-color);
+		border-radius: 0;
+		padding-inline-start: 16px;
+	}
+	@container (max-width:680px) {
+		.speechBar {
+			padding-inline: 5px;
+			gap: 2px;
+		}
+		.speechBar .ai {
+			padding-inline-start: 8px;
+		}
+		.speechBar .ai span,
+		.preview span {
+			display: none;
+		}
 	}
 </style>

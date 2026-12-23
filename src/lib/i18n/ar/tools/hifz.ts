@@ -1,0 +1,48 @@
+export default {
+	hifzRepetition: 'تكرار حفظ',
+	hifzDescription: 'كرر الترجمات الموجودة وقم بإنشاء صوت مطابق',
+	hifzBody: 'حوّل الترجمات الحالية إلى مسار حفظ قابل للتخصيص بتكرار عادي أو مترابط.',
+	standardSequence: 'تكرار عادي',
+	standardSequenceHelp: 'يكرر كل آية أو ترجمة محددة بشكل مستقل حسب عدد التكرارات.',
+	linkedSequence: 'مترابط / تراكمي',
+	linkedSequenceDescription:
+		'ينشئ انتقالات مثل آ1، آ1+آ2، آ2، آ2+آ3. يمكن تخصيص الأعداد وحجم المجموعة والمرات الكاملة.',
+	individualRepeatCount: 'تكرار كل مجموعة منفردة',
+	individualRepeatCountHelp: 'عدد مرات تشغيل كل مجموعة منفردة من الآية أو الترجمة.',
+	firstLastRepeatCount: 'الأول / الأخير',
+	firstLastRepeatCountHelp: 'عدد تكرارات المجموعتين المنفردتين الأولى والأخيرة.',
+	linkedBlockSize: 'حجم الربط',
+	linkedBlockSizeHelp: 'عدد المجموعات المتتالية المدمجة في كل انتقال مترابط.',
+	linkedRepeatCount: 'تكرار الربط',
+	linkedRepeatCountHelp: 'عدد مرات تشغيل كل مجموعة مترابطة.',
+	playFullAtStart: 'المقطع الكامل في البداية',
+	playFullAtStartHelp: 'يشغّل جميع الترجمات المضمنة مرة واحدة قبل تسلسل التدريب.',
+	playFullAtEnd: 'المقطع الكامل في النهاية',
+	playFullAtEndHelp: 'يشغّل جميع الترجمات المضمنة مرة واحدة بعد تسلسل التدريب.',
+	pauseBetweenRepeats: 'وقفة بين تكرارات المجموعة نفسها',
+	pauseBetweenRepeatsHelp: 'يضيف صمتًا بين تكرارات المجموعة نفسها بنسبة من مدتها.',
+	pauseBetweenGroups: 'وقفة بين المجموعات',
+	pauseBetweenGroupsHelp: 'يضيف صمتًا بعد كل مجموعة أو مجموعة مترابطة بنسبة من مدتها.',
+	repetitionSelection: 'الترجمات المضمنة في تكرار التدريب',
+	repetitionSelectionDescription:
+		'العناصر غير المحددة لا تُدرّب. يحتفظ بها الوضع العادي مرة واحدة، ولا يضمها الوضع المترابط إلا في المرات الكاملة المفعلة.',
+	repeatEachVerse: 'كرر كل آية',
+	repeatEachSubtitle: 'كرر كل مقطع نصي',
+	generatingHifzAudio: 'جارٍ إنشاء حفظ الصوت...',
+	repeatCount: 'كرر العد',
+	silenceDescription: 'كل وقفة هي معامل من مدة المجموعة (0 لتعطيلها).',
+	keepVisualMerges: 'حافظ على عمليات الدمج المرئية',
+	keepSubtitlesVisible: 'احتفظ بالترجمات المرئية أثناء فترات الإيقاف المؤقت',
+	stretchCompleteSubtitles: 'تمديد الترجمات الكاملة عبر الدورات المتكررة',
+	noAudioFoundSilentHifz: 'لم يتم العثور على الصوت. سيتم إنشاء مسار Hifz صامت.',
+	addSubtitlesBeforeHifz: 'أضف ترجمات قبل إنشاء مسار Hifz.',
+	generateHifz: 'توليد حفظ',
+	hifzTrackGenerated: 'مسار Hifz تم إنشاؤه بترجمات {count}.',
+	hifzConfirmationMessage:
+		'سيؤدي هذا إلى إنشاء مسار جديد مع ترجمات متكررة. لن يتم تعديل الترجمات الموجودة.',
+	keepVisualMergesHint: 'حافظ على دمج النص العربي والترجمات عند إمكان تكرار المجموعة بأمان.',
+	keepSubtitlesVisibleHint:
+		'أبقِ كل مقطع نصي ظاهرًا أثناء الوقفة التالية. عطّل الخيار لترك فراغ بين التكرارات.',
+	stretchCompleteSubtitlesHint:
+		'اعرض مقطعًا نصيًا واحدًا طوال التكرارات عند إمكان الدمج. تُستثنى أجزاء الآيات والآيات الموزعة على عدة مقاطع.'
+} as const;

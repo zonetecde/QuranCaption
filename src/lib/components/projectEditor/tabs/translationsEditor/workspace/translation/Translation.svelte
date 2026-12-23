@@ -1,897 +1,383 @@
 <script lang="ts">
-	import { SubtitleClip, type Edition } from '$lib/classes';
+	import { translationLock, reviewTranslation } from '$lib/editor/translations/translationEdits';
+	import { tick } from 'svelte';
+	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import {
-		getInlineStyleCss,
-		getInlineStyleFlagsForWordIndex,
-		getTranslationTrimUnitCount,
+		SubtitleClip,
+		type PredefinedSubtitleClip
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import type { Edition } from '$lib/classes/translations/Edition';
+	import {
 		getTranslationTrimUnits,
-		sliceTranslationTrimUnits,
-		tokenizeTranslationText,
-		type TranslationInlineStyleFlags,
-		type TranslationInlineTextSegment,
 		VerseTranslation
-	} from '$lib/classes/Translation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { WbwTranslationService } from '$lib/services/WbwTranslationService';
-	import { onDestroy, onMount } from 'svelte';
-	import { slide } from 'svelte/transition';
+	} from '$lib/classes/translations/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import TranslationWordSelector from './TranslationWordSelector.svelte';
-
-	const LL_ = get(LL);
+	import { labels, statuses } from '../../labels';
 
 	let {
 		edition,
-		subtitle = $bindable<SubtitleClip>(),
+		subtitle,
+		meaning,
+		active: activeWord = $bindable(),
 		previousSubtitle
 	}: {
 		edition: Edition;
-		subtitle: SubtitleClip;
+		subtitle: SubtitleClip | PredefinedSubtitleClip;
+		meaning?: string;
+		active?: number;
 		previousSubtitle?: SubtitleClip;
 	} = $props();
-
-	let translation = $derived(() => {
-		return subtitle.getTranslation(edition) as VerseTranslation;
-	});
-
-	let translationsEditorState = $derived(
-		() => globalState.currentProject!.projectEditorState.translationsEditor
+	const project = globalState.currentProject!;
+	const { projectTranslation } = project.content;
+	const locked = $derived(translationLock(project, [edition.name]));
+	const t = $derived(subtitle.getTranslation(edition));
+	const verse = $derived(t instanceof VerseTranslation ? t : null);
+	const source = $derived(
+		subtitle instanceof SubtitleClip
+			? (projectTranslation.versesTranslations[edition.name]?.[subtitle.getVerseKey()] ?? '')
+			: ''
 	);
-	let isInlineStyleMode = $derived(() => translationsEditorState().isInlineStyleMode);
-	let isTranslationWbwMappingMode = $derived(
-		() =>
-			translation() instanceof VerseTranslation &&
-			translationsEditorState().isTranslationWbwMappingMode
+	const mapping = $derived(
+		!!verse && project.projectEditorState.translationsEditor.isTranslationWbwMappingMode
 	);
-	const translationMetadata = $derived(() => globalState.getTranslationMetadata(edition.language));
-	const translationDirection = $derived(() => (edition.direction === 'rtl' ? 'rtl' : 'ltr'));
-
-	// Variables pour gérer le glisser-déposer
-	let isDragging = $state(false);
-	let dragStartIndex = $state(-1);
-
-	let originalTranslation: string = $state('');
-	let originalTranslationUnits = $derived(() => getTranslationTrimUnits(originalTranslation));
-	let originalTranslationUnitCount = $derived(() =>
-		getTranslationTrimUnitCount(originalTranslation)
+	const words = $derived(
+		getTranslationTrimUnits(mapping ? t.text : source).map((u, wordIndex) => ({
+			text: u.text,
+			wordIndex
+		}))
 	);
-	let translationInput: HTMLInputElement | null = $state(null);
-	let editableTranslationValue: string = $state('');
 
-	let previousSubtitleTranslationStartIndex: number = $state(-1);
-	let previousSubtitleTranslationEndIndex: number = $state(-1);
-	let manualReviewTimeoutId: ReturnType<typeof setTimeout> | undefined = undefined;
-	let lastClickedWordIndex = $state(-1);
-	let isTrimHistoryTransaction = false;
-	let isTextHistoryTransaction = false;
-	let wasWbwMappingMode = false;
+	const direction = $derived(edition.direction === 'rtl' ? 'rtl' : 'ltr');
+	const flag = $derived(translationCatalog.getTranslationMetadata(edition.language)?.flag);
+	const author = $derived(edition.author || edition.title || edition.name);
+	const previous = $derived(
+		previousSubtitle &&
+			subtitle instanceof SubtitleClip &&
+			previousSubtitle.getVerseKey() === subtitle.getVerseKey()
+			? previousSubtitle.translations[edition.name]
+			: null
+	);
+	const repeated = $derived(
+		previousSubtitle &&
+			subtitle instanceof SubtitleClip &&
+			previousSubtitle.startWordIndex === subtitle.startWordIndex &&
+			previousSubtitle.endWordIndex === subtitle.endWordIndex
+			? previous
+			: null
+	);
+	const used = $derived(
+		!mapping &&
+			previous instanceof VerseTranslation &&
+			(previous.isBruteForce ||
+				previous.startWordIndex !== 0 ||
+				previous.endWordIndex !== words.length - 1)
+			? previous
+			: null
+	);
+	const arabicWords = $derived(subtitle.text.split(/\s+/).filter(Boolean));
+	const active = $derived(activeWord ?? 0);
+	const ranges = $derived(mapping ? verse!.getNormalizedWbwRanges(arabicWords.length) : []);
+	const links = $derived(ranges.filter((r) => r.arabicWordIndex === active));
+	const priorLinks = $derived(ranges.filter((r) => r.arabicWordIndex === active - 1));
+	let input = $state<HTMLInputElement | HTMLTextAreaElement>();
+	let editing = $derived(!!verse?.isBruteForce);
+	let last = -1;
 
-	onMount(() => {
-		if (translation().type === 'verse') {
-			originalTranslation = globalState.getProjectTranslation.getVerseTranslation(
-				edition,
-				subtitle.getVerseKey()
+	/** @param {string} title Libellé de la commande. @param {() => void} apply Modification locale. @returns {void} */
+	function edit(title: string, apply: () => void): void {
+		if (!locked) getProjectSession(project).history.track(title, apply);
+	}
+	/** @param {number} index Position dans la traduction. @returns {boolean} Appartenance au lien ou à la sélection. */
+	function selected(index: number): boolean {
+		return mapping
+			? links.some((r) => r.startUnitIndex <= index && r.endUnitIndex >= index)
+			: !!verse?.text &&
+					!verse.isBruteForce &&
+					index >= verse.startWordIndex &&
+					index <= verse.endWordIndex;
+	}
+	/** @param {number} index Mot pressé. @returns {number} Début de la plage affichée puis validée au clic. */
+	function clickStart(index: number): number {
+		if (verse?.isBruteForce) return 0;
+		if (
+			!verse?.text ||
+			index < verse.startWordIndex ||
+			(index <= verse.endWordIndex && last === index)
+		)
+			return index;
+		return verse.startWordIndex;
+	}
+	/** @param {number} start Début du geste. @param {number} end Fin du geste. @returns {void} */
+	function select(start: number, end: number): void {
+		if (!verse || locked) return;
+		const target = verse;
+		if (mapping) {
+			const adding = !selected(start);
+			edit('set translation wbw mapping', () =>
+				target.setWbwUnitRangeSelection(active, start, end, adding)
 			);
-		}
-	});
-
-	onDestroy(() => {
-		if (manualReviewTimeoutId) {
-			clearTimeout(manualReviewTimeoutId);
-			manualReviewTimeoutId = undefined;
-		}
-		if (isTrimHistoryTransaction || isTextHistoryTransaction) {
-			ProjectHistoryManager.cancel();
-			isTrimHistoryTransaction = false;
-			isTextHistoryTransaction = false;
-		}
-	});
-
-	$effect(() => {
-		// Si le sous-titre d'avant est la continuité du verset:
-		if (
-			translation().type === 'verse' &&
-			previousSubtitle &&
-			previousSubtitle.type === 'Subtitle' &&
-			previousSubtitle.verse === subtitle.verse &&
-			previousSubtitle.surah === subtitle.surah
-		) {
-			const previousSubtitleTranslation = previousSubtitle.getTranslation(
-				edition
-			) as VerseTranslation;
-			// Alors on highlight toute la traduction du sous-titre précédent
-			const isTranslationLocked =
-				translation().isStatusComplete() && translation().status !== 'automatically trimmed';
-
-			// Met à jour les indices de début et de fin de la traduction du sous-titre précédent
-			if (
-				!(
-					previousSubtitleTranslation.startWordIndex === 0 &&
-					previousSubtitleTranslation.endWordIndex === originalTranslationUnitCount() - 1 &&
-					!previousSubtitleTranslation.isBruteForce
-				)
-			) {
-				previousSubtitleTranslationStartIndex = previousSubtitleTranslation.startWordIndex;
-				previousSubtitleTranslationEndIndex = previousSubtitleTranslation.endWordIndex;
-			}
-
-			// Si c'est la continuité du verset précédent, on met à jour la traduction
-			if (
-				previousSubtitle.endWordIndex + 1 === subtitle.startWordIndex && // Vérifie que le sous-titre précédent se termine juste avant le début du sous-titre actuel
-				previousSubtitleTranslation.status === 'reviewed' && // vérifie que la traduction du sous-titre précédent n'est pas vide
-				!previousSubtitleTranslation.isBruteForce // vérifie que la traduction du sous-titre précédent a été trimmed via l'outil
-			) {
-				// Commence la sélection de la traduction du verset actuel à celle de fin de la traduction du sous-titre précédent
-				if (!isTranslationLocked) {
-					translation().startWordIndex = previousSubtitleTranslationEndIndex + 1;
-					if (translation().startWordIndex > translation().endWordIndex) {
-						translation().endWordIndex = originalTranslationUnitCount() - 1;
-					}
-					updateTranslationText();
-
-					// Si c'est les derniers mots du verset, normalement le trim est fait automatiquement
-					// donc on met le status à 'automatically trimmed'
-					// sinon on le met à 'to review' car il faut encore trim la fin de la traduction
-					if (subtitle.isLastWordsOfVerse) {
-						translation().updateStatus('automatically trimmed', edition);
-					} else {
-						translation().updateStatus('to review', edition);
-					}
-				}
-			} else if (
-				previousSubtitleTranslation.status === 'reviewed' &&
-				subtitle.startWordIndex === previousSubtitle.startWordIndex &&
-				subtitle.endWordIndex === previousSubtitle.endWordIndex &&
-				!isTranslationLocked
-			) {
-				// Si c'est exactement la même sélection que le sous-titre précédent, alors on applique la même traduction que lui
-				translation().startWordIndex = previousSubtitleTranslation.startWordIndex;
-				translation().endWordIndex = previousSubtitleTranslation.endWordIndex;
-				translation().isBruteForce = previousSubtitleTranslation.isBruteForce;
-				translation().text = previousSubtitleTranslation.text;
-				translation().copyInlineStylesFrom(previousSubtitleTranslation);
-				translation().updateStatus('reviewed', edition);
-			}
-		}
-	});
-
-	type TranslationWordItem = {
-		text: string;
-		wordIndex: number;
-		flags: TranslationInlineStyleFlags;
-		style: string;
-	};
-
-	let arabicWordCount = $derived(
-		() => subtitle.getArabicRenderParts().text.split(' ').filter(Boolean).length
-	);
-	let arabicWords = $derived(() => subtitle.getArabicRenderParts().text.split(' ').filter(Boolean));
-	let wbwTranslationWords = $state<string[]>([]);
-	let wbwTranslationRequestId = 0;
-	let wbwTranslationDirection = $derived(() =>
-		WbwTranslationService.getLanguageDirection(
-			globalState.settings?.persistentUiState.wbwTranslationLanguage ?? 'en'
-		)
-	);
-
-	$effect(() => {
-		const language = globalState.settings?.persistentUiState.wbwTranslationLanguage ?? 'en';
-		const requestId = ++wbwTranslationRequestId;
-
-		void WbwTranslationService.getWordsForRange(
-			language,
-			subtitle.surah,
-			subtitle.verse,
-			subtitle.startWordIndex,
-			subtitle.endWordIndex
-		)
-			.then((translatedWords) => {
-				if (requestId === wbwTranslationRequestId) {
-					wbwTranslationWords = translatedWords;
-				}
-			})
-			.catch(() => {
-				if (requestId === wbwTranslationRequestId) {
-					wbwTranslationWords = [];
-				}
-			});
-	});
-
-	/**
-	 * Retourne les toggles de style actuellement actifs dans le panneau de droite.
-	 */
-	function getCurrentInlineStyleFlags(): TranslationInlineStyleFlags {
-		return {
-			bold: translationsEditorState().inlineStyleBoldEnabled,
-			italic: translationsEditorState().inlineStyleItalicEnabled,
-			underline: translationsEditorState().inlineStyleUnderlineEnabled,
-			lineBreak: translationsEditorState().inlineStyleLineBreakEnabled,
-			color: translationsEditorState().inlineStyleColorEnabled
-				? translationsEditorState().inlineStyleColorValue
-				: null,
-			glow: translationsEditorState().inlineStyleGlowEnabled
-				? translationsEditorState().inlineStyleGlowColorValue
-				: null
-		};
-	}
-
-	/**
-	 * Indique si au moins un style (bold/italic/underline/new line/color/glow) est actif.
-	 */
-	function hasActiveInlineStyleFlags(): boolean {
-		const flags = getCurrentInlineStyleFlags();
-		return (
-			flags.bold ||
-			flags.italic ||
-			flags.underline ||
-			Boolean(flags.lineBreak) ||
-			Boolean(flags.color) ||
-			Boolean(flags.glow)
-		);
-	}
-
-	/**
-	 * Tokenize la traduction trimmee et annote chaque mot avec ses styles inline.
-	 */
-	function getTrimmedTranslationWords(): TranslationWordItem[] {
-		const tokens = tokenizeTranslationText(translation().text);
-		return tokens
-			.filter((token): token is { text: string; isWord: true; wordIndex: number } =>
-				Boolean(token.isWord && token.wordIndex !== null)
-			)
-			.map((token) => ({
-				text: token.text,
-				wordIndex: token.wordIndex,
-				flags: getInlineStyleFlagsForWordIndex(
-					translation().inlineStyleRuns ?? [],
-					token.wordIndex
-				),
-				lineBreak: getInlineStyleFlagsForWordIndex(
-					translation().inlineStyleRuns ?? [],
-					token.wordIndex
-				).lineBreak,
-				style: getInlineStyleCss(
-					getInlineStyleFlagsForWordIndex(translation().inlineStyleRuns ?? [], token.wordIndex)
-				)
-			}));
-	}
-
-	/**
-	 * Construit la liste de segments texte/styles pour le rendu final de la traduction.
-	 */
-	function getStyledSegments(): TranslationInlineTextSegment[] {
-		return translation().getInlineStyledSegments();
-	}
-
-	/**
-	 * Retourne les ranges WBW valides pour le sous-titre courant.
-	 *
-	 * @returns {import('$lib/classes/Translation.svelte').TranslationWbwRange[]} Ranges normalisées.
-	 */
-	function getNormalizedWbwRanges() {
-		return translation().getNormalizedWbwRanges(arabicWordCount());
-	}
-
-	/**
-	 * Retourne la traduction mot à mot affichée pour un mot arabe.
-	 *
-	 * @param {number} arabicWordIndex Index local du mot arabe.
-	 * @returns {string} Traduction WBW ou libellé de secours.
-	 */
-	function getWbwHelperWordLabel(arabicWordIndex: number): string {
-		return (
-			wbwTranslationWords[arabicWordIndex] ||
-			LL_.editor.translationWbwActiveWord({ index: arabicWordIndex + 1 })
-		);
-	}
-
-	/**
-	 * Retourne les mappings WBW d'un mot arabe.
-	 *
-	 * @param {number} arabicWordIndex Index local du mot arabe.
-	 * @returns {import('$lib/classes/Translation.svelte').TranslationWbwRange[]} Ranges trouvées.
-	 */
-	function getWbwRangesForArabicWord(arabicWordIndex: number) {
-		return getNormalizedWbwRanges().filter((range) => range.arabicWordIndex === arabicWordIndex);
-	}
-
-	/**
-	 * Indique si une unité de traduction est liée à un mot arabe donné.
-	 *
-	 * @param {number} arabicWordIndex Index local du mot arabe.
-	 * @param {number} unitIndex Index de l'unité trim.
-	 * @returns {boolean} `true` si l'unité est mappée.
-	 */
-	function isWbwUnitMappedToArabicWord(arabicWordIndex: number, unitIndex: number): boolean {
-		return getWbwRangesForArabicWord(arabicWordIndex).some(
-			(range) => range.startUnitIndex <= unitIndex && unitIndex <= range.endUnitIndex
-		);
-	}
-
-	/**
-	 * Indique si l'unité doit apparaître sélectionnée sur une ligne WBW.
-	 *
-	 * @param {number} arabicWordIndex Index local du mot arabe.
-	 * @param {number} unitIndex Index de l'unité trim.
-	 * @returns {boolean} `true` si l'unité est sélectionnée ou déjà mappée.
-	 */
-	function isWbwUnitSelectedForArabicWord(arabicWordIndex: number, unitIndex: number): boolean {
-		return isWbwUnitMappedToArabicWord(arabicWordIndex, unitIndex);
-	}
-
-	/**
-	 * Retourne le prochain mot arabe non mappé à partir d'un index donné.
-	 *
-	 * @param {number} fromIndex Index de départ.
-	 * @returns {number} Index du prochain mot, ou un index borné si tout est mappé.
-	 */
-	function getNextUnmappedArabicWordIndex(fromIndex: number): number {
-		const mappedIndexes = new Set(getNormalizedWbwRanges().map((range) => range.arabicWordIndex));
-		for (let index = fromIndex; index < arabicWordCount(); index++) {
-			if (!mappedIndexes.has(index)) return index;
-		}
-		for (let index = 0; index < Math.min(fromIndex, arabicWordCount()); index++) {
-			if (!mappedIndexes.has(index)) return index;
-		}
-		return Math.max(0, Math.min(arabicWordCount() - 1, fromIndex - 1));
-	}
-
-	/**
-	 * Applique une plage sélectionnée au mapping WBW d'un mot arabe.
-	 *
-	 * @param {number} arabicWordIndex Index local du mot arabe.
-	 * @param {number} startUnitIndex Début inclusif de la plage sélectionnée.
-	 * @param {number} endUnitIndex Fin inclusive de la plage sélectionnée.
-	 * @returns {void}
-	 */
-	function applyWbwMappingSelection(
-		arabicWordIndex: number,
-		startUnitIndex: number,
-		endUnitIndex: number
-	): void {
-		if (translation().type !== 'verse' || !isTranslationWbwMappingMode()) return;
-
-		const start = Math.min(startUnitIndex, endUnitIndex);
-		const end = Math.max(startUnitIndex, endUnitIndex);
-		const shouldSelect = !isWbwUnitMappedToArabicWord(arabicWordIndex, start);
-
-		translationsEditorState().translationWbwActiveArabicWordIndex = arabicWordIndex;
-		ProjectHistoryManager.track('set translation wbw mapping', () => {
-			translation().setWbwUnitRangeSelection(arabicWordIndex, start, end, shouldSelect);
-		});
-	}
-
-	/**
-	 * Supprime le mapping du mot arabe actif.
-	 *
-	 * @returns {void}
-	 */
-	function clearCurrentWbwMapping(arabicWordIndex: number): void {
-		ProjectHistoryManager.track('clear translation wbw mapping', () => {
-			translation().clearWbwRange(arabicWordIndex);
-		});
-	}
-
-	/**
-	 * Supprime tous les mappings WBW de cette traduction.
-	 *
-	 * @returns {void}
-	 */
-	function clearAllWbwMappings(): void {
-		ProjectHistoryManager.track('clear all translation wbw mappings', () => {
-			translation().clearWbwRanges();
-		});
-		translationsEditorState().translationWbwActiveArabicWordIndex = 0;
-	}
-
-	/**
-	 * Applique (toggle) les styles actifs à la sélection courante puis nettoie la sélection.
-	 */
-	function applyInlineStylesFromSelection(startWordIndex: number, endWordIndex: number): void {
-		if (translation().type !== 'verse' || !isInlineStyleMode()) return;
-		const flags = getCurrentInlineStyleFlags();
-		// Rien a appliquer si aucun toggle n'est actif dans le panneau.
-		if (!hasActiveInlineStyleFlags()) return;
-
-		ProjectHistoryManager.track('style translation words', () => {
-			translation().toggleInlineStyles(startWordIndex, endWordIndex, flags);
-		});
-	}
-
-	function beginWordSelectionEditing(): void {
-		if (
-			translation().type !== 'verse' ||
-			!translation().isBruteForce ||
-			isInlineStyleMode() ||
-			isTranslationWbwMappingMode()
-		)
-			return;
-		translation().isBruteForce = false;
-	}
-
-	function wordClicked(i: number): void {
-		if (translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()) {
-			beginWordSelectionEditing();
-			if (i < translation().startWordIndex) {
-				// Si le mot est avant le début de la traduction, on le sélectionne
-				translation().startWordIndex = i;
-				translation().endWordIndex = i;
-			} else if (i > translation().endWordIndex) {
-				// Si le mot est après la fin de la traduction, on étend la sélection
-				translation().endWordIndex = i;
-			} else if (i >= translation().startWordIndex && i <= translation().endWordIndex) {
-				// Si le mot est déjà sélectionné, on arrête la traduction à ce mot SI
-				// il nécessite review, sinon reset les curseurs sur ce mot
-				translation().endWordIndex = i;
-				if (lastClickedWordIndex === i) {
-					translation().startWordIndex = i;
-				}
-			}
-
-			lastClickedWordIndex = i;
-
-			updateTranslationText();
-			translation().updateStatus('reviewed', edition);
-		}
-	}
-
-	function updateTranslationText(): void {
-		translation().setTextAndClearInlineStyles(
-			sliceTranslationTrimUnits(
-				originalTranslation,
-				translation().startWordIndex,
-				translation().endWordIndex
-			)
-		);
-	}
-
-	function handleMouseDown(i: number, event: MouseEvent): void {
-		if (translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()) {
-			beginWordSelectionEditing();
-			event.preventDefault();
-			ProjectHistoryManager.begin('trim translation');
-			isTrimHistoryTransaction = true;
-			isDragging = true;
-			dragStartIndex = i;
-			wordClicked(i);
-		}
-	}
-
-	function handleMouseEnter(i: number): void {
-		if (
-			isDragging &&
-			translation().type === 'verse' &&
-			!isInlineStyleMode() &&
-			!isTranslationWbwMappingMode()
-		) {
-			beginWordSelectionEditing();
-			const startIndex = Math.min(dragStartIndex, i);
-			const endIndex = Math.max(dragStartIndex, i);
-			translation().startWordIndex = startIndex;
-			translation().endWordIndex = endIndex;
-			updateTranslationText();
-		}
-	}
-
-	function handleMouseUp(): void {
-		const shouldFlush = isDragging;
-		isDragging = false;
-		dragStartIndex = -1;
-		if (shouldFlush) {
-			ProjectHistoryManager.commit();
-			isTrimHistoryTransaction = false;
-		}
-	}
-
-	// Gestionnaire global pour le mouseup
-	function handleGlobalMouseUp(): void {
-		if (isDragging) {
-			handleMouseUp();
-		}
-	}
-
-	/**
-	 * Convertis les vrais \\n en \\n pour affichage dans l'input traduction
-	 */
-	function escapeNewlinesForInput(value: string): string {
-		return value.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n/g, '\\n');
-	}
-
-	/**
-	 * Convertit les \\n écrit brute en vrai \\n
-	 */
-	function normalizeInputToTranslation(value: string): string {
-		return value.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\\n/g, '\n');
-	}
-
-	function handleTranslationInput(event: Event): void {
-		const rawValue = (event.target as HTMLInputElement).value;
-		editableTranslationValue = rawValue;
-
-		const translationValue = normalizeInputToTranslation(rawValue);
-		subtitle.translations[edition.name]?.setTextAndClearInlineStyles(translationValue);
-	}
-
-	/**
-	 * Demarre une transaction pour grouper l'edition texte de traduction.
-	 * @returns {void}
-	 */
-	function handleTranslationInputFocus(): void {
-		ProjectHistoryManager.begin('edit translation text');
-		isTextHistoryTransaction = true;
-	}
-
-	/**
-	 * Termine la transaction d'edition texte et envoie la telemetrie.
-	 * @returns {void}
-	 */
-	function handleTranslationInputBlur(): void {
-		if (isTextHistoryTransaction) {
-			ProjectHistoryManager.commit();
-			isTextHistoryTransaction = false;
-		}
-	}
-
-	$effect(() => {
-		const sourceValue = String(subtitle.translations[edition.name]?.text ?? '');
-		const escapedValue = escapeNewlinesForInput(sourceValue);
-		if (editableTranslationValue !== escapedValue) {
-			editableTranslationValue = escapedValue;
-		}
-	});
-
-	$effect(() => {
-		if (!isTranslationWbwMappingMode()) {
-			wasWbwMappingMode = false;
+			if (adding && active + 1 < arabicWords.length) activeWord = active + 1;
 			return;
 		}
-		if (arabicWordCount() <= 0) return;
-		if (!wasWbwMappingMode) {
-			translationsEditorState().translationWbwActiveArabicWordIndex =
-				getNextUnmappedArabicWordIndex(0);
-			wasWbwMappingMode = true;
-			return;
-		}
-		const activeIndex = translationsEditorState().translationWbwActiveArabicWordIndex;
-		if (activeIndex < 0 || activeIndex >= arabicWordCount()) {
-			translationsEditorState().translationWbwActiveArabicWordIndex =
-				getNextUnmappedArabicWordIndex(0);
-		}
-	});
+		if (start === end) {
+			start = clickStart(end);
+			last = end;
+		} else last = -1;
+		edit('trim translation', () => {
+			target.selectRange(source, start, end);
+			target.manuallyEdited = true;
+			reviewTranslation(project, subtitle, edition);
+		});
+	}
+	/** @returns {void} Ouvre le champ sans modifier le document. */
+	function manual(): void {
+		if (!verse || locked) return;
+		editing = !editing;
+		if (editing) void tick().then(() => input?.focus());
+	}
+	/** @param {string} value Texte saisi, avec sauts de ligne échappés. @returns {void} */
+	function update(value: string): void {
+		const text = verse ? value : value.replace(/\\n/g, '\n');
+		if (text === t.text) return;
+		edit('edit translation text', () => {
+			if (verse) verse.isBruteForce = true;
+			t.manuallyEdited = true;
+			t.setTextAndClearInlineStyles(text);
+			if (t.text.trim()) reviewTranslation(project, subtitle, edition);
+			else t.updateStatus('to review', edition, project);
+		});
+	}
+	/** @returns {void} Copie explicitement une reprise identique, annotations comprises. */
+	function repeat(): void {
+		if (!verse || !(repeated instanceof VerseTranslation)) return;
+		const prev = repeated,
+			target = verse;
+		edit('copy repeated translation', () => {
+			target.copySelectionFrom(prev);
+			if (prev.status === 'reviewed') reviewTranslation(project, subtitle, edition);
+			else target.updateStatus(prev.status, edition, project);
+		});
+	}
 </script>
 
-<div
-	class="flex flex-col gap-3 mt-4 p-4 bg-accent border border-color rounded-lg transition-all duration-200 group"
-	onmouseleave={() => {
-		handleMouseUp();
-	}}
->
-	{#if translation()}
-		{@const status = translation().status}
-		{@const isCompleted = translation().isStatusComplete()}
+{#if locked}<p class="text-xs text-secondary py-1">{locked}</p>{/if}
 
-		<!-- En-tête avec flag et info -->
-		<div class="flex items-center gap-3 pb-2 border-b border-color">
-			<div class="flex items-center gap-2">
-				{#if translationMetadata()?.flag}
-					<img src={translationMetadata()!.flag} alt={edition.language} class="w-5 h-5 rounded" />
-				{:else if translationMetadata()}
-					<div class="w-5 h-5 rounded-sm bg-black border border-color shrink-0"></div>
-				{/if}
-				<div>
-					<p class="text-primary text-sm font-medium">{edition.language}</p>
-					<p class="text-thirdly text-xs">{edition.author}</p>
-				</div>
-			</div>
+{#snippet pencil()}
+	{#if verse}
+		<button
+			class="manual"
+			aria-pressed={editing}
+			aria-label={$LL.editor.manuallyEdit()}
+			title={$LL.editor.manuallyEdit()}
+			disabled={!!locked || (!source && editing)}
+			onclick={manual}><span class="material-icons-outlined">edit</span></button
+		>
+	{/if}
+{/snippet}
 
-			<div class="ms-auto">
-				<div class="flex items-center gap-2">
-					<span class="text-xs text-secondary font-medium">{$LL.editor.statusLabel()}</span>
-					<div
-						class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors duration-200 {status ===
-							'ai error' || status === 'error'
-							? 'bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/30'
-							: isCompleted
-								? 'bg-green-500/20 text-green-600 dark:text-green-400 border border-green-500/30 hover:bg-green-500/30'
-								: 'bg-orange-500/20 text-orange-600 dark:text-orange-400 border border-orange-500/30 hover:bg-orange-500/30'}"
-					>
-						<div
-							class="w-1.5 h-1.5 rounded-full {status === 'ai error' || status === 'error'
-								? 'bg-red-500'
-								: isCompleted
-									? 'bg-green-500'
-									: 'bg-orange-500'}"
-						></div>
-						{#if status === 'completed by default'}
-							{$LL.editor.completedByDefault()}
-						{:else if status === 'automatically trimmed'}
-							{$LL.editor.automaticallyTrimmed()}
-						{:else if status === 'fetched'}
-							{$LL.editor.fetched()}
-						{:else if status === 'to review'}
-							{$LL.editor.toReview()}
-						{:else if status === 'reviewed'}
-							{$LL.editor.reviewed()}
-						{:else if status === 'ai trimmed'}
-							{$LL.editor.aiTrimmed()}
-						{:else if status === 'ai error'}
-							{$LL.editor.aiError()}
-						{:else if status === 'error'}
-							{$LL.editor.errorStatus()}
-						{:else if status === 'undefined'}
-							{$LL.editor.undefinedStatus()}
-						{:else}
-							{status}
-						{/if}
-					</div>
-				</div>
-			</div>
-		</div>
-
-		{#if translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()}
-			<!-- Affiche la traduction complète du verset mot à mot -->
-			<div
-				class="flex flex-row select-none flex-wrap items-center gap-y-1 duration-300 {translation()
-					.isBruteForce
-					? 'opacity-[0.14] group-hover:opacity-[0.55]'
-					: 'opacity-20 group-hover:opacity-100'}"
-				dir={translationDirection()}
-				role="presentation"
-				onmouseup={handleGlobalMouseUp}
-				transition:slide
-			>
-				{#each originalTranslationUnits() as unit, i (`${i}-${unit.text}`)}
-					{@const isSelected = translation().startWordIndex <= i && i <= translation().endWordIndex}
-					{@const isFirstSelected = isSelected && i === translation().startWordIndex}
-					{@const isLastSelected = isSelected && i === translation().endWordIndex}
-					{@const isSingleSelected =
-						isSelected && translation().startWordIndex === translation().endWordIndex}
-					{@const selectedEdgeClass =
-						translationDirection() === 'rtl'
-							? isLastSelected
-								? 'translation-word-last-selected'
-								: isFirstSelected
-									? 'translation-word-first-selected'
-									: 'translation-word-middle-selected'
-							: isLastSelected
-								? 'translation-word-first-selected'
-								: isFirstSelected
-									? 'translation-word-last-selected'
-									: 'translation-word-middle-selected'}
-					{@const isPreviousSubtitleTranslation =
-						previousSubtitleTranslationStartIndex !== -1 &&
-						previousSubtitleTranslationStartIndex <= i &&
-						i <= previousSubtitleTranslationEndIndex}
-					<button
-						class="translation-word text-sm cursor-pointer px-1 py-1 transition-all duration-200 border-2 border-transparent
-						{isPreviousSubtitleTranslation && !isSelected
-							? 'bg-yellow-500/10 hover:bg-yellow-500/20! hover:border-yellow-400/20! rounded-none border-yellow-400/10'
-							: ''}
-						{isSelected
-							? // Effet jaune si le mot est sélectionné alors que pourtant il ne devrait pas comme c'est la suite de la traduction du verset précédent
-								`translation-word-selected ${isPreviousSubtitleTranslation ? 'bg-purple-500/30! border-purple-400/70! hover:bg-purple-500/80! hover:border-purple-400/80!' : ''} text-[var(--text-on-selected-word)] ${
-									isSingleSelected
-										? 'translation-word-first-selected translation-word-last-selected'
-										: selectedEdgeClass
-								}`
-							: 'translation-word-not-selected text-secondary hover:bg-secondary hover:border-border-color hover:text-primary rounded-md'}
-						{isDragging ? 'select-none' : ''}"
-						onmousedown={(event) => handleMouseDown(i, event)}
-						onmouseenter={() => handleMouseEnter(i)}
-						ondragstart={(event) => event.preventDefault()}
-					>
-						{unit.text}
-					</button>
-				{/each}
+<div class="card" class:reviewed={t.status === 'reviewed'}>
+	<header>
+		{#if flag}<img src={flag} alt="" class="w-5 h-3.5 rounded-xs" />{/if}
+		<b class="truncate min-w-0 me-auto" title={author}
+			>{edition.language}{#if projectTranslation?.addedTranslationEditions.filter((e) => e.language === edition.language).length > 1}
+				<span class="font-normal text-secondary">({author})</span>{/if}</b
+		>
+		{#if verse && !mapping}
+			{#if repeated instanceof VerseTranslation}<button
+					title={$labels.repeat()}
+					aria-label={$labels.repeat()}
+					disabled={!!locked}
+					onclick={repeat}><Icon name="Copy" size={15} /></button
+				>{/if}
+			{#if editing || !source}{@render pencil()}{/if}
+		{/if}
+		<button
+			class="status"
+			class:complete={t.isStatusComplete()}
+			title={t.reviewReason ||
+				(t.status === 'reviewed' ? $LL.editor.toReview() : $LL.translations.markAsReviewed())}
+			disabled={!!locked || !t.text.trim()}
+			onclick={() =>
+				edit('review translation', () =>
+					t.status === 'reviewed'
+						? t.updateStatus('to review', edition, project)
+						: reviewTranslation(project, subtitle, edition)
+				)}
+		>
+			<Icon name={t.isStatusComplete() ? 'Check' : 'Flag'} size={14} />{$statuses[t.status]}</button
+		>
+	</header>
+	{#if t.reviewReason}<p class="text-xs text-secondary mb-2" dir="auto">{t.reviewReason}</p>{/if}
+	{#if verse && (mapping || (!editing && source))}
+		{#if mapping}
+			<div class="flex flex-wrap gap-2 text-xs mb-2 items-center">
+				<span class="flex items-center gap-2" dir="ltr">
+					<b class="arabic text-lg" dir="rtl">{arabicWords[active]}</b>
+					{#if meaning}<bdi class="text-secondary">{meaning}</bdi>{/if}
+				</span>
+				<button
+					disabled={!!locked || !links.length}
+					onclick={() => edit('clear translation wbw mapping', () => verse?.clearWbwRange(active))}
+					>{$LL.editor.clearCurrentWbwMapping()}</button
+				>
+				<button
+					disabled={!!locked || !verse.wbwRanges.length}
+					onclick={() => edit('clear all translation wbw mappings', () => verse?.clearWbwRanges())}
+					>{$LL.editor.clearAllWbwMappings()}</button
+				>
+				<button disabled={active === 0} onclick={() => (activeWord = active - 1)}
+					>{$labels.previousWord()}</button
+				>
+				<button
+					disabled={active + 1 >= arabicWords.length}
+					onclick={() => (activeWord = active + 1)}>{$labels.nextWord()}</button
+				>
 			</div>
 		{/if}
-
-		<!-- Indicateur de sélection - toujours visible -->
-		<div class="p-2 bg-secondary border border-color rounded-md relative">
-			{#if translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()}
-				<!-- toggle: brute force -->
-				<label
-					class="absolute top-1 end-1.75 text-primary opacity-40 hover:opacity-100 duration-200 cursor-pointer"
-				>
-					<span class="text-xs">{$LL.editor.manuallyEdit()}</span>
-					<!-- prettier-ignore -->
-					<input
-						type="checkbox"
-						bind:checked={(subtitle.translations[edition.name] as VerseTranslation).isBruteForce}
-						onchange={(e) => {
-							ProjectHistoryManager.track('toggle manual translation edit', () => {
-								if ((e.target as HTMLInputElement).checked) {
-									translation().updateStatus('reviewed', edition);
-									setTimeout(() => {
-										if (translationInput) {
-											translationInput.focus();
-										}
-									}, 0);
-								} else {
-									updateTranslationText();
-								}
-							});
-						}}
-						class="w-2 h-2 scale-75 rounded"
-					/>
-				</label>
-			{/if}
-
-			<p class="text-xs text-thirdly mb-1">
-				{isTranslationWbwMappingMode()
-					? $LL.editor.translationWbwMapping()
-					: isInlineStyleMode()
-						? $LL.editor.styledSubtitleTranslation()
-						: $LL.editor.subtitleTranslation()}
-			</p>
-
-			{#if translation().type === 'verse' && isTranslationWbwMappingMode()}
-				<div class="space-y-2">
-					<div class="flex justify-end">
-						<button
-							type="button"
-							class="rounded-md border border-red-500/35 px-2 py-1 text-xs text-red-300 hover:bg-red-500/10"
-							onclick={clearAllWbwMappings}
-						>
-							{$LL.editor.clearAllWbwMappings()}
-						</button>
-					</div>
-					{#each arabicWords() as arabicWord, arabicWordIndex (`${subtitle.id}-wbw-map-${arabicWordIndex}-${arabicWord}`)}
-						<div class="rounded-lg border border-color bg-primary/30 px-3 py-2">
-							<div class="mb-2 flex items-center justify-between gap-3 text-xs text-secondary">
-								<div class="flex min-w-0 items-center gap-2">
-									<span class="font-semibold text-primary arabic text-base" dir="rtl">
-										{arabicWord}
-									</span>
-									<span class="shrink-0" dir={wbwTranslationDirection()}>
-										{getWbwHelperWordLabel(arabicWordIndex)}
-									</span>
-								</div>
-								<button
-									type="button"
-									class="shrink-0 rounded-md border border-color px-2 py-1 hover:bg-accent"
-									onclick={() => clearCurrentWbwMapping(arabicWordIndex)}
-								>
-									{$LL.editor.clearCurrentWbwMapping()}
-								</button>
-							</div>
-							<TranslationWordSelector
-								words={getTrimmedTranslationWords()}
-								direction={translationDirection()}
-								isWordSelected={(wordIndex) =>
-									isWbwUnitSelectedForArabicWord(arabicWordIndex, wordIndex)}
-								onSelection={(start, end) => applyWbwMappingSelection(arabicWordIndex, start, end)}
-							/>
-						</div>
-					{/each}
-				</div>
-			{:else if translation().type === 'verse' && isInlineStyleMode()}
-				<TranslationWordSelector
-					words={getTrimmedTranslationWords()}
-					direction={translationDirection()}
-					onSelection={applyInlineStylesFromSelection}
-				/>
-			{:else if translation().type === 'verse' && !translation().isBruteForce}
-				<p
-					class="text-sm font-medium whitespace-pre-line"
-					dir={translationDirection()}
-					ondblclick={() => {
-						ProjectHistoryManager.track('edit translation manually', () => {
-							(subtitle.translations[edition.name] as VerseTranslation).isBruteForce = true;
-							translation().updateStatus('reviewed', edition);
-							// Met le focus sur l'input de traduction
-							setTimeout(() => {
-								if (translationInput) {
-									translationInput.focus();
-								}
-							}, 0);
-						});
-					}}
-				>
-					{#each getStyledSegments() as segment, index (`${index}-${segment.text}`)}
-						<span style={getInlineStyleCss(segment)}>
-							{segment.text}
-							{#if segment.lineBreak}
-								<span class="material-icons translation-inline-line-break" aria-hidden="true">
-									keyboard_return
-								</span>
-							{/if}
-						</span>
-					{/each}
-				</p>
-			{:else}
-				<!-- prettier-ignore -->
-				<input
-					bind:this={translationInput}
-					type="text"
-					value={editableTranslationValue}
-					onfocus={handleTranslationInputFocus}
-					oninput={handleTranslationInput}
-					onblur={handleTranslationInputBlur}
-					class="w-full bg-secondary text-primary border border-color rounded-md px-2 py-1 text-sm"
-					dir={translationDirection()}
-					placeholder={$LL.translations.enterTranslationHere()}
-				/>
-			{/if}
-		</div>
+		<TranslationWordSelector
+			{words}
+			{direction}
+			{mapping}
+			disabled={!!locked}
+			clickStart={mapping ? undefined : clickStart}
+			isWordSelected={selected}
+			isPrevious={(index) =>
+				mapping
+					? priorLinks.some((r) => r.startUnitIndex <= index && r.endUnitIndex >= index)
+					: !!used && index >= used.startWordIndex && index <= used.endWordIndex}
+			onSelection={select}
+			trailing={mapping ? undefined : pencil}
+		/>
+	{:else if verse && !editing}
+		<button class="plain" dir={direction} disabled={!!locked} onclick={manual}
+			>{t.text || $LL.translations.enterTranslationHere()}</button
+		>
+	{:else if verse}
+		<textarea
+			rows="2"
+			bind:this={input}
+			readonly={!!locked}
+			value={t.text}
+			oninput={(event) => update(event.currentTarget.value)}
+			dir={direction}
+			placeholder={$LL.translations.enterTranslationHere()}
+			aria-label={$LL.translations.manualTranslation()}
+		></textarea>
+	{:else}
+		<input
+			bind:this={input}
+			readonly={!!locked}
+			type="text"
+			value={t.text.replace(/\r?\n/g, '\\n')}
+			oninput={(event) => update(event.currentTarget.value)}
+			dir={direction}
+			placeholder={$LL.translations.enterTranslationHere()}
+			aria-label={$LL.translations.manualTranslation()}
+		/>
 	{/if}
 </div>
 
 <style>
-	.translation-word {
-		border-left: 0px solid var(--accent-primary);
-		border-right: 0px solid var(--accent-primary);
+	.card {
+		padding: 10px 13px 13px;
+		border: 1px solid var(--border-color);
+		border-radius: 11px;
+		background: var(--bg-secondary);
+		min-width: 0;
 	}
-
-	.translation-word-selected {
-		background-color: var(--selected-word-bg);
-		border-top: 2px solid var(--accent-primary);
-		border-bottom: 2px solid var(--accent-primary);
+	header,
+	button {
+		display: flex;
+		align-items: center;
+		gap: 7px;
 	}
-
-	.translation-word-first-selected {
-		border-right: 2px solid var(--accent-primary);
-		border-left: 0px solid var(--accent-primary);
-		border-radius: 0 8px 8px 0;
-		margin-left: 0;
+	header {
+		margin-bottom: 6px;
+		font-size: 14px;
 	}
-
-	.translation-word-last-selected {
-		border-left: 2px solid var(--accent-primary);
-		border-right: 0px solid var(--accent-primary);
-		border-radius: 8px 0 0 8px;
-		margin-right: 0;
-	}
-
-	/* Si un seul mot est sélectionné, il doit avoir des bords arrondis partout */
-	.translation-word-first-selected.translation-word-last-selected {
-		border-radius: 8px;
-		border: 2px solid var(--accent-primary);
-		margin-left: 0;
-		margin-right: 0;
-	}
-
-	.translation-word-selected:hover {
+	button {
 		background: var(--bg-accent);
-		color: var(--text-primary);
-		z-index: 10;
-		position: relative;
+		color: var(--text-secondary);
+		border-radius: 6px;
+		min-height: 28px;
+		padding: 4px 7px;
 	}
-
-	.translation-word-not-selected:hover {
-		background-color: var(--bg-accent);
-		border-color: var(--border-color);
-		color: var(--text-primary);
-	}
-
-	.translation-wbw-mapped {
-		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
-		box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent-primary) 50%, transparent);
-	}
-
-	/* Style pour la traduction du sous-titre précédent */
-	.translation-word.bg-orange-500\/30 {
-		background-color: rgba(249, 115, 22, 0.2);
-		border-color: rgba(251, 146, 60, 0.3);
-		position: relative;
-	}
-
-	.translation-word.bg-orange-500\/30::after {
-		content: '';
-		position: absolute;
-		bottom: -2px;
-		left: 0;
-		right: 0;
-		height: 2px;
-		background: linear-gradient(90deg, transparent, rgba(249, 115, 22, 0.6), transparent);
-	}
-
-	.translation-inline-line-break {
-		margin-left: 0.12em;
-		font-size: 0.95em;
-		vertical-align: -0.16em;
+	button:not(.status, .manual):hover:not(:disabled),
+	button[aria-pressed='true'] {
 		color: var(--accent-primary);
+	}
+	.manual {
+		background: none;
+		color: var(--text-thirdly);
+		opacity: 0.5;
+	}
+	.manual:hover:not(:disabled),
+	.manual:focus-visible {
+		opacity: 1;
+	}
+	.manual span {
+		font-size: 15px;
+	}
+	.status {
+		background: none;
+		color: var(--translation-warning);
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 1.25;
+		gap: 5px;
+		padding-inline: 5px;
+	}
+	.status:hover:not(:disabled) {
+		background: var(--bg-accent);
+	}
+	.complete {
+		color: var(--translation-done);
+	}
+	.plain {
+		width: 100%;
+		text-align: start;
+		font-size: 1rem;
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+		justify-content: start;
+	}
+	textarea {
+		resize: vertical;
+		field-sizing: content;
+		min-height: 3.6em;
+	}
+	textarea,
+	input {
+		font-size: 1rem;
+		background: var(--bg-primary);
+		padding: 8px;
+		width: 100%;
+		border: 1px solid var(--border-color);
+		border-radius: 6px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.card :global(.translation-style-flow:not(.mapping)) {
+			transition: opacity 0.3s;
+		}
+		.card.reviewed:not(:hover, :active, :has(:global(:focus-visible)))
+			:global(.translation-style-flow:not(.mapping)) {
+			opacity: 0.3;
+		}
+	}
+	@media (max-width: 1023px), (pointer: coarse) {
+		.card {
+			padding: 6px 10px 10px;
+		}
+		button {
+			min-height: 34px;
+		}
+		header {
+			font-size: 13px;
+			margin-bottom: 3px;
+		}
 	}
 </style>

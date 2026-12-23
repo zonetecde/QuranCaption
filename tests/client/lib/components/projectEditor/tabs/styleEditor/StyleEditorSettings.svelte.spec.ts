@@ -2,11 +2,11 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import StyleEditorSettings from '$lib/components/projectEditor/tabs/styleEditor/StyleEditorSettings.svelte';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { Timeline } from '$lib/classes/Timeline.svelte';
-import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { globalState } from '$lib/runes/globalState.svelte';
 
 vi.mock('$lib/components/projectEditor/Section.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
@@ -30,7 +30,6 @@ function createMockVideoStyle() {
 	};
 
 	return {
-		ensureStylesSchemaUpToDate: vi.fn().mockResolvedValue(undefined),
 		doesTargetStyleExist: vi.fn().mockReturnValue(true),
 		addStylesForEdition: vi.fn().mockResolvedValue(undefined),
 		getStylesOfTarget: vi.fn().mockReturnValue(target)

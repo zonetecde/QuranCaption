@@ -1,0 +1,502 @@
+[
+	{
+		"latin": "Omar Suleiman",
+		"arabic": "عمر سليمان",
+		"number": -1
+	},
+	{
+		"latin": "Nouman Ali Khan",
+		"arabic": "نعمان علي خان",
+		"number": -1
+	},
+	{
+		"latin": "Mufti Menk",
+		"arabic": "المفتي منك",
+		"number": -1
+	},
+	{
+		"latin": "Yasir Qadhi",
+		"arabic": "ياسر قاضي",
+		"number": -1
+	},
+	{
+		"latin": "Haifaa Younis",
+		"arabic": "هيفاء يونس",
+		"number": -1
+	},
+	{
+		"latin": "Yasmin Mogahed",
+		"arabic": "ياسمين مجاهد",
+		"number": -1
+	},
+	{
+		"latin": "Abdul Nasir Jangda",
+		"arabic": "عبد الناصر جانغدا",
+		"number": -1
+	},
+	{
+		"latin": "Suhaib Webb",
+		"arabic": "صهيب ويب",
+		"number": -1
+	},
+	{
+		"latin": "Siraj Wahhaj",
+		"arabic": "سراج وهاج",
+		"number": -1
+	},
+	{
+		"latin": "Khalid Yasin",
+		"arabic": "خالد ياسين",
+		"number": -1
+	},
+	{
+		"latin": "Zaynab Ansari",
+		"arabic": "زينب أنصاري",
+		"number": -1
+	},
+	{
+		"latin": "Suleiman Hani",
+		"arabic": "سليمان هاني",
+		"number": -1
+	},
+	{
+		"latin": "Mokhtar Maghraoui",
+		"arabic": "مختار مغراوي",
+		"number": -1
+	},
+	{
+		"latin": "Yaser Birjas",
+		"arabic": "ياسر برجس",
+		"number": -1
+	},
+	{
+		"latin": "Khalid Latif",
+		"arabic": "خالد لطيف",
+		"number": -1
+	},
+	{
+		"latin": "Maryam Amir",
+		"arabic": "مريم أمير",
+		"number": -1
+	},
+	{
+		"latin": "Hussain Kamani",
+		"arabic": "حسين كماني",
+		"number": -1
+	},
+	{
+		"latin": "Saad Tasleem",
+		"arabic": "سعد تسليم",
+		"number": -1
+	},
+	{
+		"latin": "Mikaeel Ahmed Smith",
+		"arabic": "ميكائيل أحمد سميث",
+		"number": -1
+	},
+	{
+		"latin": "Tom Facchine",
+		"arabic": "توم فاكيني",
+		"number": -1
+	},
+	{
+		"latin": "Abdullah Oduro",
+		"arabic": "عبد الله أودورو",
+		"number": -1
+	},
+	{
+		"latin": "Majed Mahmoud",
+		"arabic": "ماجد محمود",
+		"number": -1
+	},
+	{
+		"latin": "Ovamir Anjum",
+		"arabic": "عويمر أنجم",
+		"number": -1
+	},
+	{
+		"latin": "Rania Awaad",
+		"arabic": "رانيا عواد",
+		"number": -1
+	},
+	{
+		"latin": "Joe Bradford",
+		"arabic": "جو برادفورد",
+		"number": -1
+	},
+	{
+		"latin": "Hosai Mojaddidi",
+		"arabic": "هوساي مجددي",
+		"number": -1
+	},
+	{
+		"latin": "Mustafa Umar",
+		"arabic": "مصطفى عمر",
+		"number": -1
+	},
+	{
+		"latin": "Ieasha Prime",
+		"arabic": "عائشة برايم",
+		"number": -1
+	},
+	{
+		"latin": "Altaf Husain",
+		"arabic": "ألطاف حسين",
+		"number": -1
+	},
+	{
+		"latin": "Mobeen Vaid",
+		"arabic": "مبين فيد",
+		"number": -1
+	},
+	{
+		"latin": "Sabeel Ahmed",
+		"arabic": "سبيل أحمد",
+		"number": -1
+	},
+	{
+		"latin": "Naeem Baig",
+		"arabic": "نعيم بيغ",
+		"number": -1
+	},
+	{
+		"latin": "Jawad Ahmed",
+		"arabic": "جواد أحمد",
+		"number": -1
+	},
+	{
+		"latin": "Khalid Griggs",
+		"arabic": "خالد غريغز",
+		"number": -1
+	},
+	{
+		"latin": "Rami Kawas",
+		"arabic": "رامي قواس",
+		"number": -1
+	},
+	{
+		"latin": "Sameera Ahmed",
+		"arabic": "سميرة أحمد",
+		"number": -1
+	},
+	{
+		"latin": "Asif Hirani",
+		"arabic": "آصف هيراني",
+		"number": -1
+	},
+	{
+		"latin": "Yousuf Raza",
+		"arabic": "يوسف رضا",
+		"number": -1
+	},
+	{
+		"latin": "Kaiser Aslam",
+		"arabic": "قيصر أسلم",
+		"number": -1
+	},
+	{
+		"latin": "Daoud Nassimi",
+		"arabic": "داود نسيمي",
+		"number": -1
+	},
+	{
+		"latin": "Yousef Bakeer",
+		"arabic": "يوسف بكير",
+		"number": -1
+	},
+	{
+		"latin": "Carl Sharif El-Tobgui",
+		"arabic": "كارل شريف الطوبجي",
+		"number": -1
+	},
+	{
+		"latin": "Hatem Bazian",
+		"arabic": "حاتم بازيان",
+		"number": -1
+	},
+	{
+		"latin": "Fahad Tasleem",
+		"arabic": "فهد تسليم",
+		"number": -1
+	},
+	{
+		"latin": "Farhan Siddiqi",
+		"arabic": "فرحان صديقي",
+		"number": -1
+	},
+	{
+		"latin": "Isa ibn Matta",
+		"arabic": "عيسى بن متى",
+		"number": -1
+	},
+	{
+		"latin": "Ismael Essa",
+		"arabic": "إسماعيل عيسى",
+		"number": -1
+	},
+	{
+		"latin": "Arqum Rashid",
+		"arabic": "أرقم رشيد",
+		"number": -1
+	},
+	{
+		"latin": "Farhan Abdul Azeez",
+		"arabic": "فرحان عبد العزيز",
+		"number": -1
+	},
+	{
+		"latin": "Tariq Musleh",
+		"arabic": "طارق مصلح",
+		"number": -1
+	},
+	{
+		"latin": "Mohamed AbuTaleb",
+		"arabic": "محمد أبو طالب",
+		"number": -1
+	},
+	{
+		"latin": "Abdulazeez Abdulraheem",
+		"arabic": "عبد العزيز عبد الرحيم",
+		"number": -1
+	},
+	{
+		"latin": "Suzy Ismail",
+		"arabic": "سوزي إسماعيل",
+		"number": -1
+	},
+	{
+		"latin": "Mohamed Rida Beshir",
+		"arabic": "محمد رضا بشير",
+		"number": -1
+	},
+	{
+		"latin": "Paul Williams",
+		"arabic": "بول ويليامز",
+		"number": -1
+	},
+	{
+		"latin": "Abdalla Idris Ali",
+		"arabic": "عبد الله إدريس علي",
+		"number": -1
+	},
+	{
+		"latin": "Suhail Mulla",
+		"arabic": "سهيل ملا",
+		"number": -1
+	},
+	{
+		"latin": "Youssra Kamel Kandil",
+		"arabic": "يسرا كامل قنديل",
+		"number": -1
+	},
+	{
+		"latin": "Abdul Wahab Waheed",
+		"arabic": "عبد الوهاب وحيد",
+		"number": -1
+	},
+	{
+		"latin": "Daniel Hernandez",
+		"arabic": "دانيال هرنانديز",
+		"number": -1
+	},
+	{
+		"latin": "Lobna Mulla",
+		"arabic": "لبنى ملا",
+		"number": -1
+	},
+	{
+		"latin": "Saadia Z. Yunus",
+		"arabic": "سعدية ز يونس",
+		"number": -1
+	},
+	{
+		"latin": "Dawud Walid",
+		"arabic": "داود وليد",
+		"number": -1
+	},
+	{
+		"latin": "Joram van Klaveren",
+		"arabic": "يورام فان كلافرن",
+		"number": -1
+	},
+	{
+		"latin": "Ali Sulaiman Ali",
+		"arabic": "علي سليمان علي",
+		"number": -1
+	},
+	{
+		"latin": "Danial Farrukh",
+		"arabic": "دانيال فرخ",
+		"number": -1
+	},
+	{
+		"latin": "Rameez Abid",
+		"arabic": "رميز عابد",
+		"number": -1
+	},
+	{
+		"latin": "Abdul Rahman Waheed",
+		"arabic": "عبد الرحمن وحيد",
+		"number": -1
+	},
+	{
+		"latin": "Nahela Morales",
+		"arabic": "نهلة موراليس",
+		"number": -1
+	},
+	{
+		"latin": "Dalia Mogahed",
+		"arabic": "داليا مجاهد",
+		"number": -1
+	},
+	{
+		"latin": "Margari Hill",
+		"arabic": "مارغاري هيل",
+		"number": -1
+	},
+	{
+		"latin": "Mohammad Qatanani",
+		"arabic": "محمد قطناني",
+		"number": -1
+	},
+	{
+		"latin": "Hadia Zarzour",
+		"arabic": "هادية زرزور",
+		"number": -1
+	},
+	{
+		"latin": "Amal Ali",
+		"arabic": "أمل علي",
+		"number": -1
+	},
+	{
+		"latin": "Mohamed Moussa",
+		"arabic": "محمد موسى",
+		"number": -1
+	},
+	{
+		"latin": "Rami Bleibel",
+		"arabic": "رامي بليبل",
+		"number": -1
+	},
+	{
+		"latin": "Omar Hedroug",
+		"arabic": "عمر هدروج",
+		"number": -1
+	},
+	{
+		"latin": "Muslema Purmul",
+		"arabic": "مسلمة بورمل",
+		"number": -1
+	},
+	{
+		"latin": "Hanan Hashem",
+		"arabic": "حنان هاشم",
+		"number": -1
+	},
+	{
+		"latin": "Suheil Laher",
+		"arabic": "سهيل لاهر",
+		"number": -1
+	},
+	{
+		"latin": "Aisha El-Amin",
+		"arabic": "عائشة الأمين",
+		"number": -1
+	},
+	{
+		"latin": "Al Ameen Siddique",
+		"arabic": "الأمين صديق",
+		"number": -1
+	},
+	{
+		"latin": "Fahad Khan",
+		"arabic": "فهد خان",
+		"number": -1
+	},
+	{
+		"latin": "Rizwan Ali",
+		"arabic": "رضوان علي",
+		"number": -1
+	},
+	{
+		"latin": "Basyouny Nehela",
+		"arabic": "بسيوني نحيلة",
+		"number": -1
+	},
+	{
+		"latin": "Akram Kassab",
+		"arabic": "أكرم كساب",
+		"number": -1
+	},
+	{
+		"latin": "Duaa Haggag",
+		"arabic": "دعاء حجاج",
+		"number": -1
+	},
+	{
+		"latin": "Haitham Alzamareeh",
+		"arabic": "هيثم زماعرة",
+		"number": -1
+	},
+	{
+		"latin": "Main Alqudah",
+		"arabic": "معين القضاة",
+		"number": -1
+	},
+	{
+		"latin": "Madiha Saeed",
+		"arabic": "مديحة سعيد",
+		"number": -1
+	},
+	{
+		"latin": "Eaman Attia",
+		"arabic": "إيمان عطية",
+		"number": -1
+	},
+	{
+		"latin": "Dalia Fahmy",
+		"arabic": "داليا فهمي",
+		"number": -1
+	},
+	{
+		"latin": "Maryam Masud",
+		"arabic": "مريم مسعود",
+		"number": -1
+	},
+	{
+		"latin": "Hamzah Elhabashy",
+		"arabic": "حمزة الحبشي",
+		"number": -1
+	},
+	{
+		"latin": "Yassine Daoud",
+		"arabic": "ياسين داود",
+		"number": -1
+	},
+	{
+		"latin": "Iman Saymeh",
+		"arabic": "إيمان صايمة",
+		"number": -1
+	},
+	{
+		"latin": "Saima Sandhu",
+		"arabic": "صائمة سندهو",
+		"number": -1
+	},
+	{
+		"latin": "Noor Salem",
+		"arabic": "نور سالم",
+		"number": -1
+	},
+	{
+		"latin": "Mohsin Ansari",
+		"arabic": "محسن أنصاري",
+		"number": -1
+	},
+	{
+		"latin": "Gyasi McKinzie",
+		"arabic": "جاسي ماكينزي",
+		"number": -1
+	}
+]

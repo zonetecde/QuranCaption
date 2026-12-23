@@ -1,44 +1,45 @@
 <script lang="ts">
+	import './mediaSources.css';
+	import {
+		getListen2QuranRecitations,
+		getListen2QuranSegments,
+		type Recitation
+	} from '$lib/services/quran/Listen2Quran';
+	import { importAsset } from './importAsset';
 	import toast from 'svelte-5-french-toast';
 	import { exists, stat } from '@tauri-apps/plugin-fs';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { onMount } from 'svelte';
-	import LL from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
-	import { SourceType } from '$lib/classes';
-	import { Quran, type Surah } from '$lib/classes/Quran';
-	import Section from '$lib/components/projectEditor/Section.svelte';
-	import SearchableSelect from '$lib/components/misc/SearchableSelect.svelte';
+	import { SourceType } from '$lib/classes/enums';
+	import { Quran, type Surah } from '$lib/classes/quran/Quran';
+
+	import SearchableSelect from '$lib/components/shared/SearchableSelect.svelte';
 	import DownloadButton from './DownloadButton.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import type { Project } from '$lib/classes';
-	import {
-		applyPreloadSegmentsToProject,
-		applySegmentationRiwayahToProject,
-		normalizeSegmentationRiwayah,
-		type SegmentationRiwayah
-	} from '$lib/services/AutoSegmentation';
-	import { bytesToMb, downloadFileWithProgress } from '$lib/services/DownloadWithProgress';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import type { Project } from '$lib/classes/project/Project';
+	import { normalizeSegmentationRiwayah } from '$lib/services/segmentation/riwayah';
+	import { type SegmentationRiwayah } from '$lib/services/segmentation/types';
+	import { bytesToMb, downloadFileWithProgress } from '$lib/services/media/DownloadWithProgress';
 	import {
 		getAudioDownload,
 		runAudioDownload,
 		type AudioDownloadContext,
 		type AudioDownloadDone
-	} from '$lib/services/AudioDownloadStore.svelte';
-	import { quaCacheRelKey, resolveQuaCachePath } from '$lib/services/QuaAudioCache';
-	import {
-		QuranicUniversalAudioService,
-		type QuaRecitation
-	} from '$lib/services/QuranicUniversalAudioService';
+	} from '$lib/services/media/AudioDownloadStore.svelte';
+	import { quaCacheRelKey, resolveQuaCachePath } from '$lib/services/quran/QuaAudioCache';
+	import { QuranicUniversalAudioService } from '$lib/services/quran/QuranicUniversalAudioService';
 
 	const CONTRIBUTE_URL = 'https://huggingface.co/spaces/QUD-Technologies/quranic-universal-audio';
 
-	/** Mode de la source : audio pré-aligné (segments) ou audio seul (catalogue étendu). */
-	type QuaMode = 'audio_segments' | 'audio_only';
-
-	let mode = $state<QuaMode>('audio_segments');
-	let recitations: QuaRecitation[] = $state([]);
+	type Mode = 'audio_segments' | 'audio_only';
+	const preferences = $derived(globalState.currentProject?.projectEditorState);
+	let listen = $derived(preferences?.listen2Quran ?? false);
+	let mode = $state<Mode>('audio_segments');
+	let recitations: Recitation[] = $state([]);
+	let requestId = 0;
 	let surahsList: Surah[] = $state([]);
 	let selectedSlug = $state('');
 	// La clé string pilote le SearchableSelect ; l'id numérique en est dérivé.
@@ -56,7 +57,6 @@
 
 	// Options de segmentation : mêmes bornes et gestion des silences que l'aligneur cloud.
 	const segDefaults = globalState.settings?.autoSegmentationSettings;
-	let fillBySilence = $state(segDefaults?.fillBySilence ?? true);
 	let padLeftMs = $state(segDefaults?.padLeftMs ?? 100);
 	let padRightMs = $state(segDefaults?.padRightMs ?? 200);
 
@@ -90,7 +90,10 @@
 		availableSurahs.map((surah) => ({ value: String(surah.id), label: surah.name }))
 	);
 
-	// Nombre de versets de la sourate sélectionnée (borne max des compteurs AYA).
+	const unavailable = $derived(
+		listen && selectedSurahId > 0 && !selectedRecitation?.timedChapters?.includes(selectedSurahId)
+	);
+	const effectiveMode = $derived(unavailable ? 'audio_only' : mode);
 	const maxAyah = $derived(selectedSurahId > 0 ? Quran.getVerseCount(selectedSurahId) : 1);
 
 	onMount(async () => {
@@ -99,30 +102,34 @@
 		await loadRecitations();
 	});
 
-	/**
-	 * Charge le catalogue correspondant au mode courant : récitations publiées
-	 * (audio + segments) ou catalogue audio-only (récitateurs non publiés).
-	 */
+	/** Ignore une réponse tardive si la source a changé entre-temps. */
 	async function loadRecitations(): Promise<void> {
+		const id = ++requestId;
 		isLoadingRecitations = true;
+		recitations = [];
 		try {
-			recitations =
-				mode === 'audio_only'
+			const items = listen
+				? await getListen2QuranRecitations()
+				: mode === 'audio_only'
 					? await QuranicUniversalAudioService.getAudioRecitations()
 					: await QuranicUniversalAudioService.getRecitations();
+			if (id === requestId) recitations = items;
 		} catch (error) {
-			console.error('Error fetching Quranic Universal Audio recitations:', error);
+			if (id !== requestId) return;
+			console.error('Error fetching recitations:', error);
 			toast.error(get(LL).editor.failedToLoadReciters());
-			recitations = [];
 		} finally {
-			isLoadingRecitations = false;
+			if (id === requestId) isLoadingRecitations = false;
 		}
 	}
 
 	/** Bascule de mode : réinitialise la sélection puis recharge le catalogue. */
-	function setMode(next: QuaMode): void {
-		if (mode === next || isDownloading) return;
+	function setMode(next: Mode, useListen = listen): void {
+		if (isDownloading || (mode === next && listen === useListen)) return;
 		mode = next;
+		if (listen && useListen) return;
+		if (preferences) preferences.listen2Quran = useListen;
+		else listen = useListen;
 		selectedSlug = '';
 		selectedSurahKey = '';
 		ayahFrom = 1;
@@ -168,8 +175,8 @@
 	}
 
 	/**
-	 * Télécharge le mp3 du chapitre (ou le réutilise depuis le cache partagé QUA),
-	 * l'ajoute comme asset du projet ciblé puis le pose sur la piste audio. `cacheKey`
+	 * Télécharge l’audio du chapitre (ou le réutilise depuis le cache partagé),
+	 * puis l’ajoute aux médias du projet ciblé. `cacheKey`
 	 * identifie de façon déterministe l'audio (récitateur + sourate + plage) : un
 	 * fichier déjà présent est réutilisé tel quel, sans re-téléchargement ni copie par
 	 * projet — l'`Asset.filePath` pointe directement sur le fichier du cache.
@@ -184,6 +191,7 @@
 		audioUrl: string,
 		assetMeta: Record<string, unknown>,
 		cacheKey: string,
+		sourceType: SourceType = SourceType.QuranicUniversalAudio,
 		downloadUrl: string = audioUrl
 	): Promise<{ bytes: number; fromCache: boolean }> {
 		const cachePath = await resolveQuaCachePath(cacheKey);
@@ -201,18 +209,11 @@
 		}
 		report(null);
 
-		const asset = project.content.addAsset(
-			cachePath,
-			audioUrl,
-			SourceType.QuranicUniversalAudio,
-			assetMeta
-		);
+		const asset = importAsset(project.content, cachePath, audioUrl, sourceType, assetMeta);
 		if (!asset) {
-			throw new Error('Unable to add the downloaded audio as a project asset.');
+			throw new Error(get(LL).editor.addAudioFailed());
 		}
 		await asset.ensureDurationLoaded();
-		await asset.addToTimeline(false, true);
-
 		return { bytes, fromCache };
 	}
 
@@ -224,7 +225,6 @@
 		from: number;
 		to: number;
 		max: number;
-		fillBySilence: boolean;
 		padLeftMs: number;
 		padRightMs: number;
 		riwayah: SegmentationRiwayah | null;
@@ -234,12 +234,12 @@
 	function downloadDone(surahName: string, bytes: number, fromCache: boolean): AudioDownloadDone {
 		return {
 			title: get(LL).editor.downloadSuccessful(),
-			body: `${surahName} · ${bytesToMb(bytes)} MB${fromCache ? ' (cached)' : ''}`
+			body: `${surahName} (${Number(bytesToMb(bytes)).toLocaleString($locale, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 })})${fromCache ? ' (cached)' : ''}`
 		};
 	}
 
-	/** Audio + segments : télécharge le chapitre et applique les segments pré-alignés. */
-	async function downloadAndApply(
+	/** Audio + segments : conserve les sous-titres avec le chapitre jusqu’à son insertion. */
+	async function downloadWithSubtitles(
 		project: Project,
 		ctx: AudioDownloadContext,
 		sel: QuaSelection
@@ -252,10 +252,10 @@
 		);
 		const audioUrl = payload.audio_url ?? '';
 		if (!audioUrl) {
-			throw new Error('No audio is available for this recitation/chapter.');
+			throw new Error(get(LL).editor.audioUnavailable());
 		}
 		if (!payload.segments || payload.segments.length === 0) {
-			throw new Error('No pre-aligned segments are available for this selection.');
+			throw new Error(get(LL).editor.segmentsUnavailable());
 		}
 
 		// Les timestamps Preload sont RELATIFS au début de la fenêtre de clip
@@ -270,6 +270,12 @@
 			ctx.report,
 			audioUrl,
 			{
+				recitationSubtitles: {
+					segments: payload.segments,
+					timeOffsetMs: window.timeOffsetMs,
+					padLeftMs: sel.padLeftMs,
+					padRightMs: sel.padRightMs
+				},
 				quranicUniversalAudio: {
 					recitation: sel.slug,
 					riwayah: sel.riwayah,
@@ -279,26 +285,9 @@
 				}
 			},
 			window.cacheKey,
+			SourceType.QuranicUniversalAudio,
 			window.downloadUrl
 		);
-
-		// Segments pré-alignés (sans ré-enrichissement MFA). L'application lit
-		// `globalState.currentProject` en interne : on ne l'applique que si le projet
-		// ciblé est toujours ouvert (sinon l'audio est ajouté, sans écraser un autre
-		// projet). Sur une longue sourate l'application prend plusieurs secondes : le
-		// bouton passe en état « Applying… » indéterminé.
-		if (globalState.currentProject?.detail.id === project.detail.id) {
-			ctx.setLabel('Applying segments to the timeline…');
-			const result = await applyPreloadSegmentsToProject(payload, {
-				fillBySilence: sel.fillBySilence,
-				padLeftMs: sel.padLeftMs,
-				padRightMs: sel.padRightMs,
-				timeOffsetMs: window.timeOffsetMs
-			});
-			if (result?.status === 'completed' && sel.riwayah) {
-				await applySegmentationRiwayahToProject(project, sel.riwayah);
-			}
-		}
 
 		return downloadDone(sel.surahName, bytes, fromCache);
 	}
@@ -360,7 +349,7 @@
 		const payload = await QuranicUniversalAudioService.getAudioUrl(sel.slug, sel.surahId);
 		const audioUrl = payload.audio_url ?? '';
 		if (!audioUrl) {
-			throw new Error('No audio is available for this recitation/chapter.');
+			throw new Error(get(LL).editor.audioUnavailable());
 		}
 
 		const { bytes, fromCache } = await importChapterAudio(
@@ -392,7 +381,9 @@
 
 		clampAyahRange();
 		const { reciterName, surahName } = currentNames();
-		const currentMode = mode;
+		const currentMode = effectiveMode;
+		const isListen = listen;
+		const hasM4a = selectedRecitation?.m4aChapters?.includes(selectedSurahId);
 		const sel: QuaSelection = {
 			slug: selectedSlug,
 			surahId: selectedSurahId,
@@ -401,7 +392,6 @@
 			to: ayahTo,
 			max: maxAyah,
 			riwayah: normalizeSegmentationRiwayah(selectedRecitation?.riwayah),
-			fillBySilence,
 			padLeftMs,
 			padRightMs
 		};
@@ -411,42 +401,63 @@
 			section: 'qua',
 			label: get(LL).editor.downloadingSurah({ surah: surahName, reciter: reciterName }),
 			errorTitle: get(LL).editor.downloadFailed(),
-			run: (ctx) =>
-				currentMode === 'audio_only'
+			run: async (ctx) => {
+				if (isListen) {
+					const segments =
+						currentMode === 'audio_segments'
+							? await getListen2QuranSegments(sel.slug, sel.surahId)
+							: null;
+					if (segments && !segments.length) throw new Error(get(LL).editor.segmentsUnavailable());
+					// Les sourates sans version compressée restent disponibles en FLAC.
+					const number = String(sel.surahId).padStart(3, '0');
+					const url = `https://listen2quraan.pages.dev/audio/${hasM4a ? 'download' : 'flac'}/${sel.slug}/${number}`;
+					const key = `listen2quran-${sel.slug}/${number}.${hasM4a ? 'm4a' : 'flac'}`;
+					const { bytes, fromCache } = await importChapterAudio(
+						project,
+						ctx.report,
+						url,
+						{
+							listen2quran: { recitation: sel.slug, surah: sel.surahId },
+							...(segments
+								? {
+										recitationSubtitles: {
+											segments,
+											timeOffsetMs: 0,
+											padLeftMs: sel.padLeftMs,
+											padRightMs: sel.padRightMs
+										}
+									}
+								: {})
+						},
+						key,
+						SourceType.Listen2Quran
+					);
+					return downloadDone(sel.surahName, bytes, fromCache);
+				}
+				return currentMode === 'audio_only'
 					? downloadAudioOnly(project, ctx, sel)
-					: downloadAndApply(project, ctx, sel)
+					: downloadWithSubtitles(project, ctx, sel);
+			}
 		});
 	}
 </script>
 
-<Section icon="verified" name="Quranic Universal Audio">
-	<div class="space-y-3">
-		<!-- Bascule de mode : audio + segments (défaut) vs audio seul. -->
-		<div class="grid grid-cols-2 gap-1 rounded-lg border border-color bg-secondary p-1">
-			<button
-				type="button"
-				class="rounded-md px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 {mode ===
-				'audio_segments'
-					? 'bg-[var(--accent-primary)] text-white shadow'
-					: 'text-secondary hover:text-primary'}"
-				onclick={() => setMode('audio_segments')}
-				disabled={isDownloading}
-			>
-				{get(LL).editor.quaModeAudioSegments()}
-			</button>
-			<button
-				type="button"
-				class="rounded-md px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 {mode ===
-				'audio_only'
-					? 'bg-[var(--accent-primary)] text-white shadow'
-					: 'text-secondary hover:text-primary'}"
-				onclick={() => setMode('audio_only')}
-				disabled={isDownloading}
-			>
-				{get(LL).editor.quaModeAudioOnly()}
-			</button>
-		</div>
-
+<div class="space-y-3">
+	<div class="media-sources">
+		<button
+			type="button"
+			aria-pressed={!listen}
+			disabled={isDownloading}
+			onclick={() => setMode(mode, false)}>Quranic Universal Audio</button
+		>
+		<button
+			type="button"
+			aria-pressed={listen}
+			disabled={isDownloading}
+			onclick={() => setMode(mode, true)}>Listen2Quran</button
+		>
+	</div>
+	{#if !listen}
 		<!-- Callout : message dépendant du mode + lien de contribution. -->
 		{#if mode === 'audio_only'}
 			<div
@@ -454,13 +465,13 @@
 			>
 				<span class="material-icons text-base text-blue-500">public</span>
 				<p class="text-[11px] leading-relaxed text-secondary/90">
-					{get(LL).editor.quaCalloutAudioOnly()}
+					{$LL.editor.quaCalloutAudioOnly()}
 					<button
 						type="button"
 						class="font-semibold text-[var(--accent-primary)] underline hover:opacity-80"
 						onclick={() => void openUrl(CONTRIBUTE_URL)}
 					>
-						{get(LL).editor.quaContribute()}
+						{$LL.editor.quaContribute()}
 					</button>
 				</p>
 			</div>
@@ -470,145 +481,155 @@
 			>
 				<span class="material-icons text-base text-green-500">verified</span>
 				<p class="text-[11px] leading-relaxed text-secondary/90">
-					{get(LL).editor.quaCalloutSegments()}
+					{$LL.editor.quaCalloutSegments()}
 					<button
 						type="button"
 						class="font-semibold text-[var(--accent-primary)] underline hover:opacity-80"
 						onclick={() => void openUrl(CONTRIBUTE_URL)}
 					>
-						{get(LL).editor.quaContribute()}
+						{$LL.editor.quaContribute()}
 					</button>
 				</p>
 			</div>
 		{/if}
-
-		<div class="space-y-2">
+	{/if}
+	<div class="space-y-2">
+		<div class="flex flex-wrap items-center justify-between gap-1">
 			<label for="qua-recitation-select" class="text-sm font-medium text-secondary">
 				Recitation
 			</label>
-			<SearchableSelect
-				id="qua-recitation-select"
-				bind:value={selectedSlug}
-				options={recitationOptions}
-				placeholder={isLoadingRecitations
-					? get(LL).editor.loadingReciters()
-					: get(LL).editor.selectReciter()}
-				searchPlaceholder={get(LL).aiVideo.searchRecitersPlaceholder()}
-				emptyMessage={get(LL).aiVideo.noRecitersFound()}
-				maxHeightClass="max-h-72"
-				disabled={isLoadingRecitations}
-				onChange={onRecitationChange}
-			/>
+			<select
+				class="btn min-w-0 max-w-full px-2 py-1 text-xs"
+				aria-label={$LL.common.type()}
+				value={effectiveMode}
+				disabled={isDownloading}
+				onchange={(e) => setMode(e.currentTarget.value as Mode)}
+			>
+				<option value="audio_segments" disabled={unavailable}
+					>{$LL.editor.quaModeAudioSegments()}</option
+				>
+				<option value="audio_only">{$LL.editor.quaModeAudioOnly()}</option>
+			</select>
 		</div>
-
-		<div class="space-y-2">
-			<label for="qua-surah-select" class="text-sm font-medium text-secondary">
-				{get(LL).editor.surah()}
-			</label>
-			<SearchableSelect
-				id="qua-surah-select"
-				bind:value={selectedSurahKey}
-				options={surahSelectOptions}
-				placeholder={get(LL).editor.selectSurah()}
-				searchPlaceholder={get(LL).aiVideo.searchSurahPlaceholder()}
-				emptyMessage={get(LL).aiVideo.noSurahFound()}
-				maxHeightClass="max-h-72"
-				disabled={!selectedRecitation}
-				onChange={onSurahChange}
-			/>
-		</div>
-
-		{#if mode === 'audio_segments'}
-			<div class="grid grid-cols-2 gap-2">
-				<div class="space-y-2">
-					<label for="qua-ayah-from" class="text-sm font-medium text-secondary">Ayah from</label>
-					<input
-						id="qua-ayah-from"
-						type="number"
-						min="1"
-						max={maxAyah}
-						step="1"
-						class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-						bind:value={ayahFrom}
-						disabled={selectedSurahId === -1}
-						onchange={clampAyahRange}
-					/>
-				</div>
-				<div class="space-y-2">
-					<label for="qua-ayah-to" class="text-sm font-medium text-secondary">Ayah to</label>
-					<input
-						id="qua-ayah-to"
-						type="number"
-						min="1"
-						max={maxAyah}
-						step="1"
-						class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-						bind:value={ayahTo}
-						disabled={selectedSurahId === -1}
-						onchange={clampAyahRange}
-					/>
-				</div>
-			</div>
-
-			<!-- Options sous-titres (compactes — panneau latéral étroit), comme l'aligneur cloud. -->
-			<div class="space-y-2 rounded-lg border border-color px-3 py-2.5 text-xs">
-				<div class="text-[11px] uppercase text-thirdly">{get(LL).editor.segmentBoundaries()}</div>
-				<div class="grid grid-cols-2 gap-2">
-					<label class="space-y-1 text-thirdly">
-						<span>{get(LL).editor.startEarlier()}</span>
-						<div class="flex items-center gap-1">
-							<input
-								type="number"
-								min="0"
-								max="1000"
-								step="10"
-								bind:value={padLeftMs}
-								class="min-w-0 flex-1 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
-							/>
-							<span>ms</span>
-						</div>
-					</label>
-					<label class="space-y-1 text-thirdly">
-						<span>{get(LL).editor.endLater()}</span>
-						<div class="flex items-center gap-1">
-							<input
-								type="number"
-								min="0"
-								max="1000"
-								step="10"
-								bind:value={padRightMs}
-								class="min-w-0 flex-1 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
-							/>
-							<span>ms</span>
-						</div>
-					</label>
-				</div>
-				<div class="grid grid-cols-2 gap-2 pt-1">
-					<button
-						type="button"
-						class="rounded border px-2 py-1.5 text-start text-primary"
-						class:border-accent-primary={fillBySilence}
-						class:border-color={!fillBySilence}
-						onclick={() => (fillBySilence = true)}>{get(LL).editor.keepSilentGaps()}</button
-					>
-					<button
-						type="button"
-						class="rounded border px-2 py-1.5 text-start text-primary"
-						class:border-accent-primary={!fillBySilence}
-						class:border-color={fillBySilence}
-						onclick={() => (fillBySilence = false)}>{get(LL).editor.keepSubtitlesVisible()}</button
-					>
-				</div>
-			</div>
-		{/if}
-
-		<DownloadButton
-			idleLabel={get(LL).editor.downloadAudio()}
-			busyLabel={download.label || get(LL).editor.downloadingLabel()}
-			busy={isDownloading}
-			disabled={!selectedSlug || selectedSurahId === -1 || isDownloading}
-			progress={download.progress}
-			onclick={onDownload}
+		<SearchableSelect
+			id="qua-recitation-select"
+			bind:value={selectedSlug}
+			options={recitationOptions}
+			placeholder={isLoadingRecitations ? $LL.editor.loadingReciters() : $LL.editor.selectReciter()}
+			searchPlaceholder={$LL.common.searchRecitersPlaceholder()}
+			emptyMessage={isLoadingRecitations
+				? $LL.editor.loadingReciters()
+				: $LL.common.noRecitersFound()}
+			footerAction={!listen && mode === 'audio_segments' && !isDownloading && !isLoadingRecitations
+				? {
+						label: (Reflect.get($LL.editor, 'quaTryAudioOnly') as () => string)(),
+						run: () => setMode('audio_only')
+					}
+				: undefined}
+			maxHeightClass="max-h-72"
+			disabled={isLoadingRecitations && (listen || mode !== 'audio_only')}
+			onChange={onRecitationChange}
 		/>
 	</div>
-</Section>
+
+	<div class="space-y-2">
+		<label for="qua-surah-select" class="text-sm font-medium text-secondary">
+			{$LL.editor.surah()}
+		</label>
+		<SearchableSelect
+			id="qua-surah-select"
+			bind:value={selectedSurahKey}
+			options={surahSelectOptions}
+			placeholder={$LL.editor.selectSurah()}
+			searchPlaceholder={$LL.common.searchSurahPlaceholder()}
+			emptyMessage={$LL.common.noSurahFound()}
+			maxHeightClass="max-h-72"
+			disabled={!selectedRecitation}
+			onChange={onSurahChange}
+		/>
+	</div>
+
+	{#if unavailable}
+		<p class="text-xs text-secondary">{$LL.editor.segmentsUnavailable()}</p>
+	{/if}
+	{#if !listen && mode === 'audio_segments'}
+		<div class="grid grid-cols-2 gap-2">
+			<div class="space-y-2">
+				<label for="qua-ayah-from" class="text-sm font-medium text-secondary"
+					>{$LL.common.fromAyah()}</label
+				>
+				<input
+					id="qua-ayah-from"
+					type="number"
+					min="1"
+					max={maxAyah}
+					step="1"
+					class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+					bind:value={ayahFrom}
+					disabled={selectedSurahId === -1}
+					onchange={clampAyahRange}
+				/>
+			</div>
+			<div class="space-y-2">
+				<label for="qua-ayah-to" class="text-sm font-medium text-secondary"
+					>{$LL.common.toAyah()}</label
+				>
+				<input
+					id="qua-ayah-to"
+					type="number"
+					min="1"
+					max={maxAyah}
+					step="1"
+					class="w-full rounded-lg border border-color bg-secondary px-3 py-3 text-sm text-primary focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+					bind:value={ayahTo}
+					disabled={selectedSurahId === -1}
+					onchange={clampAyahRange}
+				/>
+			</div>
+		</div>
+
+		<!-- Options sous-titres (compactes — panneau latéral étroit), comme l'aligneur cloud. -->
+		<div class="space-y-2 rounded-lg border border-color px-3 py-2.5 text-xs">
+			<div class="text-[11px] uppercase text-thirdly">{$LL.editor.segmentBoundaries()}</div>
+			<div class="grid grid-cols-2 gap-2">
+				<label class="space-y-1 text-thirdly">
+					<span>{$LL.editor.startEarlier()}</span>
+					<div class="flex items-center gap-1">
+						<input
+							type="number"
+							min="0"
+							max="1000"
+							step="10"
+							bind:value={padLeftMs}
+							class="min-w-0 flex-1 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
+						/>
+						<span>ms</span>
+					</div>
+				</label>
+				<label class="space-y-1 text-thirdly">
+					<span>{$LL.editor.endLater()}</span>
+					<div class="flex items-center gap-1">
+						<input
+							type="number"
+							min="0"
+							max="1000"
+							step="10"
+							bind:value={padRightMs}
+							class="min-w-0 flex-1 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
+						/>
+						<span>ms</span>
+					</div>
+				</label>
+			</div>
+		</div>
+	{/if}
+
+	<DownloadButton
+		idleLabel={$LL.editor.downloadAudio()}
+		busyLabel={download.label || $LL.editor.downloadingLabel()}
+		busy={isDownloading}
+		disabled={!selectedSlug || selectedSurahId === -1 || isDownloading}
+		progress={download.progress}
+		onclick={onDownload}
+	/>
+</div>

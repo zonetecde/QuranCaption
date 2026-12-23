@@ -3,7 +3,7 @@
 	import ClickableLink from './ClickableLink.svelte';
 </script>
 
-<footer class="w-screen border-t border-color py-8">
+<footer class="mt-auto w-full border-t border-color py-8">
 	<div class="container mx-auto px-4 sm:px-6 lg:px-8 text-center text-secondary text-sm">
 		<div
 			class="flex flex-col sm:flex-row justify-center items-center space-y-2 sm:space-y-0 sm:space-x-6 mb-4"
@@ -24,6 +24,10 @@
 				label={$LL.home.donateViaPaypal()}
 			/>
 		</div>
-		<p class="mb-1">© 2026 Quran Caption. Made by Rayane STASZEWSKI.</p>
+		<p class="mb-1">
+			© {new Date().getFullYear()} Quran Caption. {$LL.home.credits({
+				author: 'Rayane STASZEWSKI'
+			})}
+		</p>
 	</div>
 </footer>

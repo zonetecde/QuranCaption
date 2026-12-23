@@ -1,11 +1,17 @@
 <script lang="ts">
-	import { AssetClip, Clip, SilenceClip, SubtitleClip } from '$lib/classes';
-	import { CustomClip } from '$lib/classes/Clip.svelte';
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { clearSelection } from '$lib/editor/selection/selection';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { AssetClip, type Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { AssetType, TrackType } from '$lib/classes/enums';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { syncTimedOverlayLegacyRange } from '$lib/services/TimedOverlayRanges';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
+	import { revalidateTrackTransitions } from '$lib/editor/timeline/timelineTransitions';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { cropTimelineStyles } from '$lib/editor/timeline/timelineStyles';
 	import { get } from 'svelte/store';
 	import { slide } from 'svelte/transition';
 	import toast from 'svelte-5-french-toast';
@@ -21,10 +27,12 @@
 
 	let { close }: { close: () => void } = $props();
 
-	const quranClips = globalState.currentProject
-		? globalState.getSubtitleTrack.clips.filter(
-				(clip): clip is SubtitleClip => clip instanceof SubtitleClip
-			)
+	const project = globalState.currentProject;
+	const isCurrent = project && projectTask(project);
+	const quranClips = project
+		? project.content.timeline
+				.getSubtitleTrack()
+				.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
 		: [];
 	const ayahOptions = buildAyahOptions(quranClips);
 
@@ -109,60 +117,41 @@
 	 * @param {Clip} clip Clip à rogner.
 	 * @param {number} cropStartMs Début exact du rognage.
 	 * @param {number} cropEndMs Fin exacte du rognage.
+	 * @param {boolean} [video=false] Piste vidéo dont les boucles couvrent la plage du montage.
 	 * @returns {boolean} `true` lorsque le clip chevauche encore la fenêtre.
 	 */
-	function cropClipToRange(clip: Clip, cropStartMs: number, cropEndMs: number): boolean {
-		if (clip instanceof CustomClip && clip.category?.getStyle('time-ranges')) {
-			const ranges = clip.getTimedOverlayRanges();
-			if (!ranges.some((range) => range.endTime > cropStartMs && range.startTime < cropEndMs)) {
-				return false;
-			}
-
-			const croppedRanges = ranges
-				.map((range) => ({
-					startTime: Math.max(range.startTime, cropStartMs) - cropStartMs,
-					endTime: Math.min(range.endTime, cropEndMs) - cropStartMs
-				}))
-				.filter((range) => range.endTime > range.startTime);
-			const firstRange = croppedRanges[0];
-			if (!firstRange) return false;
-
-			clip.category.getStyle('time-ranges')!.value = croppedRanges;
-			syncTimedOverlayLegacyRange(clip.category.styles, firstRange);
-			clip.startTime = firstRange.startTime;
-			clip.endTime = firstRange.endTime;
-			clip.duration = firstRange.endTime - firstRange.startTime;
-			return clip.duration > 0;
-		}
-
-		if (clip.endTime <= cropStartMs || clip.startTime >= cropEndMs) return false;
+	function cropClipToRange(
+		clip: Clip,
+		cropStartMs: number,
+		cropEndMs: number,
+		video = false
+	): boolean {
+		const looping = video && clip instanceof AssetClip && clip.loopUntilAudioEnd;
+		const endTime = looping ? cropEndMs : clip.endTime;
+		if (endTime <= cropStartMs || clip.startTime >= cropEndMs) return false;
 
 		const originalStartTime = clip.startTime;
 		const nextStartTime = Math.max(originalStartTime, cropStartMs) - cropStartMs;
-		const nextEndTime = Math.min(clip.endTime, cropEndMs) - cropStartMs;
+		const nextEndTime = Math.min(endTime, cropEndMs) - cropStartMs;
 
 		if (clip instanceof AssetClip) {
-			clip.sourceStartTime += Math.max(0, cropStartMs - originalStartTime);
+			const trimmed = Math.max(0, cropStartMs - originalStartTime);
+			clip.retimeKeys(trimmed);
+			if (project?.content.getAssetById(clip.assetId)?.type !== AssetType.Image)
+				clip.sourceStartTime += trimmed;
 		}
 
 		clip.startTime = nextStartTime;
 		clip.endTime = nextEndTime;
 		clip.duration = nextEndTime - nextStartTime;
 
-		if (clip instanceof SubtitleClip && clip.alignmentMetadata) {
+		if (cropStartMs !== 0 && clip instanceof SubtitleClip && clip.alignmentMetadata) {
 			const offsetSeconds = cropStartMs / 1000;
 			clip.alignmentMetadata = {
 				...clip.alignmentMetadata,
 				timeFrom: clip.alignmentMetadata.timeFrom - offsetSeconds,
 				timeTo: clip.alignmentMetadata.timeTo - offsetSeconds
 			};
-		}
-
-		if (clip instanceof CustomClip && clip.category) {
-			const appearance = clip.category.getStyle('time-appearance');
-			const disappearance = clip.category.getStyle('time-disappearance');
-			if (appearance) appearance.value = nextStartTime;
-			if (disappearance) disappearance.value = nextEndTime;
 		}
 
 		return clip.duration > 0;
@@ -179,31 +168,13 @@
 		originalClips: SubtitleClip[],
 		retainedClips: SubtitleClip[]
 	): void {
-		const originalCounts = new Map<string, number>();
-		const retainedCounts = new Map<string, number>();
-
-		for (const clip of originalClips) {
-			if (!clip.visualMergeGroupId) continue;
-			originalCounts.set(
-				clip.visualMergeGroupId,
-				(originalCounts.get(clip.visualMergeGroupId) ?? 0) + 1
-			);
-		}
-
-		for (const clip of retainedClips) {
-			if (!clip.visualMergeGroupId) continue;
-			retainedCounts.set(
-				clip.visualMergeGroupId,
-				(retainedCounts.get(clip.visualMergeGroupId) ?? 0) + 1
-			);
-		}
-
-		for (const clip of retainedClips) {
-			const groupId = clip.visualMergeGroupId;
-			if (groupId && retainedCounts.get(groupId) !== originalCounts.get(groupId)) {
-				clip.clearVisualMerge();
-			}
-		}
+		const kept = new Set(retainedClips.map((c) => c.id));
+		const removed = new Set(
+			originalClips.filter((c) => !kept.has(c.id)).flatMap((c) => Object.values(c.visualMerges))
+		);
+		for (const clip of retainedClips)
+			for (const [id, key] of Object.entries(clip.visualMerges))
+				if (removed.has(key)) delete clip.visualMerges[id];
 	}
 
 	/**
@@ -212,7 +183,6 @@
 	 * @returns {Promise<void>} Résolution après application ou annulation.
 	 */
 	async function applyCrop(): Promise<void> {
-		const project = globalState.currentProject;
 		if (!project || quranClips.length === 0) {
 			toast.error(get(LL).tools.noQuranSubtitlesToCrop());
 			return;
@@ -223,6 +193,7 @@
 			return;
 		}
 
+		if (!isCurrent?.()) return;
 		const cropStartMs = Math.min(...selectedQuranClips.map((clip) => clip.startTime));
 		const cropEndMs = Math.max(...selectedQuranClips.map((clip) => clip.endTime));
 		const croppedDurationMs = cropEndMs - cropStartMs;
@@ -230,108 +201,118 @@
 			get(LL).tools.cropToAyahRangeConfirm({ range: selectedRangeLabel }),
 			true
 		);
-		if (!confirmed) return;
+		if (!confirmed || !isCurrent?.()) return;
 
+		const { timeline } = project.content;
+		const subtitleTrack = timeline.getSubtitleTrack();
 		const selectedClipIds = new Set(selectedQuranClips.map((clip) => clip.id));
-		if (globalState.getVideoPreviewState.isPlaying) {
-			globalState.getVideoPreviewState.togglePlayPause();
+		const { history } = getProjectSession(project);
+		try {
+			history.track('crop project to ayah range', () => {
+				const audioIds = new Set<number>();
+				const links = new Map<number, Clip[]>();
+				for (const track of timeline.tracks) {
+					const video = track.type === TrackType.Video;
+					const audio = track.type === TrackType.Audio;
+					const fixedBackground =
+						video &&
+						track.clips.length === 1 &&
+						track.clips[0] instanceof AssetClip &&
+						track.clips[0].endTime === 0
+							? track.clips[0]
+							: undefined;
+					const clips = track.clips.filter((clip) => {
+						if (clip === fixedBackground) {
+							fixedBackground.retimeKeys(cropStartMs);
+							return true;
+						}
+						if (
+							track === subtitleTrack &&
+							!(clip instanceof SubtitleClip && selectedClipIds.has(clip.id))
+						)
+							return false;
+						return cropClipToRange(clip, cropStartMs, cropEndMs, video);
+					});
+					if (clips.length !== track.clips.length) track.clips = clips;
+					for (const clip of clips) {
+						if (audio) audioIds.add(clip.id);
+						if (clip.linkId == null) continue;
+						const group = links.get(clip.linkId) ?? [];
+						group.push(clip);
+						links.set(clip.linkId, group);
+					}
+				}
+				for (const track of timeline.tracks) {
+					revalidateTrackTransitions(project, track);
+					for (const clip of track.clips) {
+						if (clip.audioClipId != null && !audioIds.has(clip.audioClipId))
+							clip.audioClipId = null;
+					}
+				}
+				for (const group of links.values()) {
+					if (group.length !== 1) continue;
+					const [clip] = group;
+					clip.linkId = null;
+					if (clip instanceof AssetClip) clip.streamPair = false;
+				}
+				cropTimelineStyles(project, cropStartMs, cropEndMs);
+				timeline.markers = timeline.markers
+					.filter(({ time }) => time >= cropStartMs && time <= cropEndMs)
+					.map((marker) => ({ ...marker, time: marker.time - cropStartMs }));
+
+				const retainedQuranClips = subtitleTrack.clips.filter(
+					(clip): clip is SubtitleClip => clip instanceof SubtitleClip
+				);
+				clearPartialVisualMerges(quranClips, retainedQuranClips);
+
+				const keptSubtitleIds = new Set(retainedQuranClips.map((clip) => clip.id));
+				const context = project.content.segmentationContext;
+				project.content.segmentationContext = {
+					...context,
+					alignedSegments: context.alignedSegments
+						.filter((segment) => keptSubtitleIds.has(segment.clipId))
+						.map((segment) => ({
+							...segment,
+							startMs: segment.startMs - cropStartMs,
+							endMs: segment.endMs - cropStartMs
+						}))
+				};
+
+				const exportState = project.projectEditorState.export;
+				exportState.videoStartTime = 0;
+				exportState.videoEndTime = croppedDurationMs;
+				exportState.skipRanges = [];
+
+				project.detail.updateVideoDetailAttributes(timeline);
+			});
+		} catch (error) {
+			console.error('Ayah range crop failed:', error);
+			toast.error($touchTimeline.blocked());
+			return;
 		}
 
-		ProjectHistoryManager.track('crop project to ayah range', () => {
-			const audioTrack = globalState.getAudioTrack;
-			const videoTrack = globalState.getVideoTrack;
-			const subtitleTrack = globalState.getSubtitleTrack;
-			const customTrack = globalState.getCustomClipTrack;
-			const backgroundClipId =
-				videoTrack.clips.length === 1 &&
-				videoTrack.clips[0] instanceof AssetClip &&
-				videoTrack.clips[0].endTime === 0
-					? videoTrack.clips[0].id
-					: null;
-
-			audioTrack.clips = audioTrack.clips.filter(
-				(clip) => clip instanceof AssetClip && cropClipToRange(clip, cropStartMs, cropEndMs)
-			);
-			videoTrack.clips = videoTrack.clips.filter(
-				(clip) =>
-					clip.id === backgroundClipId ||
-					(clip instanceof AssetClip && cropClipToRange(clip, cropStartMs, cropEndMs))
-			);
-
-			subtitleTrack.clips = subtitleTrack.clips.filter((clip) => {
-				if (clip instanceof SubtitleClip) {
-					return selectedClipIds.has(clip.id) && cropClipToRange(clip, cropStartMs, cropEndMs);
-				}
-				return clip instanceof SilenceClip && cropClipToRange(clip, cropStartMs, cropEndMs);
-			});
-
-			const retainedQuranClips = subtitleTrack.clips.filter(
-				(clip): clip is SubtitleClip => clip instanceof SubtitleClip
-			);
-			clearPartialVisualMerges(quranClips, retainedQuranClips);
-
-			customTrack.clips = customTrack.clips.filter((clip) => {
-				if (!(clip instanceof CustomClip)) return false;
-				return clip.getAlwaysShow() || cropClipToRange(clip, cropStartMs, cropEndMs);
-			});
-
-			const keptSubtitleIds = new Set(retainedQuranClips.map((clip) => clip.id));
-			const subtitlesState = globalState.getSubtitlesEditorState;
-			const context = subtitlesState.segmentationContext;
-			subtitlesState.segmentationContext = {
-				...context,
-				alignedSegments: context.alignedSegments
-					.filter((segment) => keptSubtitleIds.has(segment.clipId))
-					.map((segment) => ({
-						...segment,
-						startMs: segment.startMs - cropStartMs,
-						endMs: segment.endMs - cropStartMs
-					}))
-			};
-
-			const exportState = globalState.getExportState;
-			exportState.videoStartTime = 0;
-			exportState.videoEndTime = croppedDurationMs;
-			exportState.skipRanges = [];
-
-			globalState.getStylesState.clearSelection();
-			subtitlesState.pendingSplitEditNextId = null;
-			globalState.getTimelineState.cursorPosition = 0;
-			globalState.getTimelineState.movePreviewTo = 0;
-			project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
-			globalState.updateVideoPreviewUI();
-		});
-
+		if (globalState.getVideoPreviewState.isPlaying)
+			globalState.getVideoPreviewState.togglePlayPause();
+		clearSelection(project);
+		globalState.getTimelineState.cursorPosition = 0;
+		globalState.getTimelineState.movePreviewTo = 0;
+		projectChanged(project, 'replaced');
 		toast.success(get(LL).tools.ayahRangeCropSuccess());
 		close();
 	}
 </script>
 
 <div
-	class="bg-secondary border-color border rounded-2xl w-[720px] max-w-[94vw] max-h-[85vh] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
+	use:modalSheet={close}
+	class="modal-surface w-[720px] max-w-[94vw] max-h-[85vh] flex flex-col relative overflow-hidden"
 	transition:slide
 >
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 border-b border-color shrink-0">
-		<div class="flex items-center justify-between gap-4">
-			<div class="flex items-center gap-3">
-				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
-					<span class="material-icons text-black text-lg">crop</span>
-				</div>
-				<div>
-					<h2 class="text-xl font-bold text-primary">{$LL.tools.selectAyahRange()}</h2>
-					<p class="text-sm text-thirdly">{$LL.tools.selectAyahRangeDescription()}</p>
-				</div>
-			</div>
-
-			<button
-				type="button"
-				class="w-8 h-8 rounded-full hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-200 text-secondary hover:text-primary cursor-pointer"
-				onclick={close}
-			>
-				<span class="material-icons text-lg">close</span>
-			</button>
-		</div>
-	</div>
+	<ModalHeader
+		icon="crop"
+		title={$LL.tools.selectAyahRange()}
+		subtitle={$LL.tools.selectAyahRangeDescription()}
+		{close}
+	/>
 
 	<div class="px-6 py-5 overflow-y-auto min-h-0">
 		{#if quranClips.length === 0}
@@ -354,8 +335,8 @@
 						verses={ayahOptions}
 						startIndex={startVerseIndex}
 						endIndex={endVerseIndex}
-						startLabel={$LL.aiVideo.fromAyah()}
-						endLabel={$LL.aiVideo.toAyah()}
+						startLabel={$LL.common.fromAyah()}
+						endLabel={$LL.common.toAyah()}
 						onStartInput={handleVerseStartInput}
 						onEndInput={handleVerseEndInput}
 						onDragStart={handleRangeDrag}
@@ -366,7 +347,7 @@
 		{/if}
 	</div>
 
-	<div class="border-t border-color bg-primary px-6 py-4 shrink-0">
+	<div class="modal-footer">
 		<div class="flex justify-end gap-3">
 			<button type="button" class="btn px-5 py-2 text-sm" onclick={close}>
 				{$LL.common.cancel()}

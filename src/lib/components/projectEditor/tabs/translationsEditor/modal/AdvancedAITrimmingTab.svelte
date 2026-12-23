@@ -1,12 +1,16 @@
 <script lang="ts">
-	import type { Edition, Project } from '$lib/classes';
+	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import type { Edition } from '$lib/classes/translations/Edition';
+	import type { Project } from '$lib/classes/project/Project';
 	import AiActivityLogCard from './shared/AiActivityLogCard.svelte';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
 	import AiRunStatusCard from './shared/AiRunStatusCard.svelte';
 	import AiStreamingWorkerGrid from './shared/AiStreamingWorkerGrid.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import { buildVerseRangeSliderOptions } from '$lib/components/projectEditor/tabs/export/VerseRangeSlider';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAdvancedTrimValidationSuccess,
 		buildAdvancedTrimBatches,
@@ -19,16 +23,16 @@
 		type AdvancedTrimUsage,
 		type AdvancedTrimVerseCandidate,
 		validateAdvancedTrimBatchResult
-	} from '$lib/services/AdvancedAITrimming';
+	} from '$lib/services/ai/AdvancedAITrimming';
 
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { notifyLongTaskCompletion } from '$lib/services/UserAttentionService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { notifyLongTaskCompletion } from '$lib/services/app/UserAttentionService';
 	import {
 		AiStreamChunkBuffer,
 		runAiWorkerPool,
 		type AiStreamChunkUpdate,
 		type AiStreamWorker
-	} from '$lib/services/AiWorkerPool';
+	} from '$lib/services/ai/AiWorkerPool';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -70,8 +74,17 @@
 
 	const AI_TRANSLATION_WORKER_COUNT = 3;
 
-	let { edition, isRunning = $bindable(false) }: { edition: Edition; isRunning?: boolean } =
-		$props();
+	let {
+		edition,
+		nav,
+		includeReviewed = $bindable(false),
+		isRunning = $bindable(false)
+	}: {
+		nav?: Navigation;
+		edition: Edition;
+		includeReviewed: boolean;
+		isRunning?: boolean;
+	} = $props();
 
 	let advancedCandidates: AdvancedTrimVerseCandidate[] = $state([]);
 	let advancedBatches: AdvancedTrimBatch[] = $state([]);
@@ -82,7 +95,7 @@
 		totalEstimatedInputTokens: 0,
 		totalEstimatedOutputTokens: 0,
 		totalEstimatedCostUsd: 0,
-		reasoningNote: 'Approximation based on prompt/output size only.'
+		reasoningNote: 'promptEstimate'
 	});
 
 	let selectedStartTimeMs: number = $state(0);
@@ -187,12 +200,8 @@
 		);
 	}
 
-	function refreshCandidates(resetRange: boolean = false, project?: Project): void {
-		advancedCandidates = buildAdvancedTrimVerseCandidates(
-			edition,
-			aiSettings().advancedAlsoAskReviewed,
-			project
-		);
+	function refreshCandidates(resetRange: boolean, project: Project): void {
+		advancedCandidates = buildAdvancedTrimVerseCandidates(edition, includeReviewed, project);
 		syncSelectionWindow(resetRange);
 		refreshBatchPreview();
 	}
@@ -200,6 +209,7 @@
 	$effect(() => {
 		const project = globalState.currentProject;
 		if (!project) return;
+		void includeReviewed;
 		untrack(() => refreshCandidates(true, project));
 	});
 
@@ -278,13 +288,13 @@
 
 	function getActualUsageSummary(): string {
 		const usageList = Object.values(batchUsageById);
-		if (usageList.length === 0) return 'Usage unavailable';
+		if (usageList.length === 0) return $LL.editor.usageUnavailable();
 
 		const input = usageList.reduce((total, item) => total + (item.inputTokens ?? 0), 0);
 		const output = usageList.reduce((total, item) => total + (item.outputTokens ?? 0), 0);
 		const total = usageList.reduce((sum, item) => sum + (item.totalTokens ?? 0), 0);
 
-		return `${input} input / ${output} output / ${total} total tokens`;
+		return $LL.editor.tokenUsageSummary({ input, output, total });
 	}
 
 	async function runAdvancedTrimming(): Promise<void> {
@@ -318,11 +328,25 @@
 		});
 
 		resetRunState();
+		const sourceProject = globalState.currentProject;
+		if (!sourceProject) return;
+		const tracks = [edition.name];
+		const lock = translationLock(sourceProject, tracks);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
+		let valid = projectTask(sourceProject);
+		/** @returns {boolean} Session et pistes encore modifiables. */
+		const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
 		isRunning = true;
 		activeBatchIds = new Set<string>(batches.map((batch) => batch.batchId));
 		addActivity(
 			'queued',
-			`Starting advanced trim for ${advancedEstimate.totalVerses} verse(s) across ${batches.length} batch(es).`
+			$LL.translations.trimStarting({
+				verses: advancedEstimate.totalVerses,
+				batches: batches.length
+			})
 		);
 
 		const reportLines: string[] = [];
@@ -351,7 +375,11 @@
 
 				addActivity(
 					'queued',
-					`${batchLabel}: ${batch.verses.length} verse(s), ${batch.wordCount} words.`,
+					$LL.translations.trimBatchQueued({
+						label: batchLabel,
+						verses: batch.verses.length,
+						words: batch.wordCount
+					}),
 					'info',
 					batch.batchId
 				);
@@ -369,10 +397,21 @@
 					chunkBuffer.flush();
 					worker.response = response.rawText;
 					worker.step = 'validating';
-					addActivity('validating', `Validating ${batchLabel}...`, 'info', batch.batchId);
+					addActivity(
+						'validating',
+						$LL.editor.validatingBatch({ label: batchLabel }),
+						'info',
+						batch.batchId
+					);
 
 					const validation = validateAdvancedTrimBatchResult(batch, response.parsed);
-					const applyReport = applyAdvancedTrimValidationSuccess(edition, validation.validVerses);
+					if (!isCurrent()) return;
+					const applyReport = applyAdvancedTrimValidationSuccess(
+						edition,
+						validation.validVerses,
+						sourceProject
+					);
+					valid = projectTask(sourceProject);
 					const validationFailedVerses = batch.verses.length - validation.validVerses.length;
 
 					if (validationFailedVerses === 0 && applyReport.erroredVerses === 0) {
@@ -393,25 +432,24 @@
 					if (applyReport.alignedVerses > 0) {
 						addActivity(
 							'applied',
-							`Applied ${applyReport.alignedVerses}/${batch.verses.length} fully aligned verse(s), ${applyReport.alignedSegments} aligned segment(s).`,
+							$LL.translations.trimAligned({
+								applied: applyReport.alignedVerses,
+								total: batch.verses.length,
+								segments: applyReport.alignedSegments
+							}),
 							'success',
 							batch.batchId
 						);
 					}
 
 					if (validation.validVerses.length === 0) {
-						addActivity(
-							'failed',
-							'No verse from this batch passed validation.',
-							'error',
-							batch.batchId
-						);
+						addActivity('failed', $LL.translations.trimBatchRejected(), 'error', batch.batchId);
 					}
 
 					if (applyReport.erroredSegments > 0) {
 						addActivity(
 							'failed',
-							`${applyReport.erroredSegments} segment(s) were kept but marked AI Error because word range remapping failed.`,
+							$LL.translations.trimRemappingFailed({ count: applyReport.erroredSegments }),
 							'error',
 							batch.batchId
 						);
@@ -445,11 +483,15 @@
 					completedBatches++;
 				}
 			},
-			() => blockingFailure
+			() => blockingFailure || !isCurrent()
 		);
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
+		const blocked = translationLock(sourceProject, tracks);
+		if (blocked) toast.error(blocked);
+		if (!isCurrent()) return;
+		if (totalAlignedSegments || totalAiErrorSegments) reviewAfterTrim(sourceProject, edition, nav);
 		latestRunStats = {
 			totalBatches: batches.length,
 			successfulBatches,
@@ -460,7 +502,13 @@
 			versesWithIssues: failedVerses,
 			rejectedVerses: totalRejectedVerses
 		};
-		latestSummary = `${successfulBatches}/${batches.length} batch(es) were fully successful. ${totalAiSetSegments} segment(s) were set by AI, ${totalAiErrorSegments} segment(s) were marked AI Error and need review, and ${failedVerses} verse(s) had issues overall.`;
+		latestSummary = $LL.translations.trimSummary({
+			successful: successfulBatches,
+			total: batches.length,
+			segments: totalAiSetSegments,
+			errors: totalAiErrorSegments,
+			failed: failedVerses
+		});
 
 		AnalyticsService.trackTranslationUsage(
 			analyticsWorkflow,
@@ -519,14 +567,26 @@
 </script>
 
 <div class="space-y-6">
+	<label class="flex items-center gap-3 text-sm text-secondary"
+		><input
+			type="checkbox"
+			disabled={isRunning}
+			bind:checked={includeReviewed}
+		/>{$LL.editor.manualAi.includeReviewed()}</label
+	>
+	{#if getTotalVerses() === 1}<p class="text-sm text-secondary">
+			{$LL.editor.eligibleVerses()} <bdi>{advancedCandidates[0].verseKey}</bdi>
+		</p>{/if}
 	{#if getTotalVerses() === 0}
 		<div class="flex flex-col items-center justify-center py-16 text-center">
 			<div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-500/20">
 				<span class="material-icons text-2xl text-green-500">task_alt</span>
 			</div>
-			<h3 class="mb-2 text-xl font-semibold text-primary">No eligible verses</h3>
+			<h3 class="mb-2 text-xl font-semibold text-primary">
+				{$LL.translations.noEligibleVersesTitle()}
+			</h3>
 			<p class="text-secondary">
-				The selected edition already looks complete for advanced trimming.
+				{$LL.translations.trimAlreadyComplete()}
 			</p>
 		</div>
 	{:else}
@@ -535,28 +595,30 @@
 				<div class="rounded-xl border border-[var(--accent-primary)]/35 bg-accent p-4">
 					<div class="flex items-center gap-2">
 						<span class="material-icons text-accent-primary">summarize</span>
-						<h3 class="text-lg font-semibold text-primary">Latest Run Recap</h3>
+						<h3 class="text-lg font-semibold text-primary">{$LL.translations.latestRunRecap()}</h3>
 					</div>
 					<div class="mt-2 text-sm text-secondary">{latestSummary}</div>
 
 					<div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
 						<div class="rounded-lg border border-color bg-secondary p-3">
 							<div class="text-xs uppercase tracking-wide text-thirdly">
-								Fully Successful Batches
+								{$LL.translations.fullySuccessfulBatches()}
 							</div>
 							<div class="mt-1 text-xl font-semibold text-primary">
 								{latestRunStats.successfulBatches}/{latestRunStats.totalBatches}
 							</div>
 						</div>
 						<div class="rounded-lg border border-color bg-secondary p-3">
-							<div class="text-xs uppercase tracking-wide text-thirdly">Segments Set By AI</div>
+							<div class="text-xs uppercase tracking-wide text-thirdly">
+								{$LL.translations.aiSetSegments()}
+							</div>
 							<div class="mt-1 text-xl font-semibold text-primary">
 								{latestRunStats.aiSetSegments}
 							</div>
 						</div>
 						<div class="rounded-lg border border-color bg-secondary p-3">
 							<div class="text-xs uppercase tracking-wide text-thirdly">
-								AI Error Segments To Review
+								{$LL.translations.aiErrorSegments()}
 							</div>
 							<div class="mt-1 text-xl font-semibold text-red-200">
 								{latestRunStats.aiErrorSegments}
@@ -564,7 +626,7 @@
 						</div>
 						<div class="rounded-lg border border-color bg-secondary p-3">
 							<div class="text-xs uppercase tracking-wide text-thirdly">
-								Rejected Verses At Validation
+								{$LL.translations.rejectedVerses()}
 							</div>
 							<div class="mt-1 text-xl font-semibold text-primary">
 								{latestRunStats.rejectedVerses}
@@ -574,13 +636,10 @@
 
 					<div class="mt-3 grid gap-3 md:grid-cols-2">
 						<div class="rounded-lg border border-color bg-secondary p-3 text-sm text-secondary">
-							<span class="font-semibold text-primary">{latestRunStats.cleanVerses}</span>
-							verse(s) were applied cleanly as `AI Trimmed`.
+							{$LL.translations.cleanVersesHint({ count: latestRunStats.cleanVerses })}
 						</div>
 						<div class="rounded-lg border border-color bg-secondary p-3 text-sm text-secondary">
-							<span class="font-semibold text-primary">{latestRunStats.versesWithIssues}</span>
-							verse(s) had validation or remapping issues. Check the activity log below for the exact
-							reason.
+							{$LL.translations.problemVersesHint({ count: latestRunStats.versesWithIssues })}
 						</div>
 					</div>
 				</div>
@@ -596,7 +655,7 @@
 							bind:startTimeMs={selectedStartTimeMs}
 							bind:endTimeMs={selectedEndTimeMs}
 							title={$LL.tools.selectAyahRange()}
-							totalLabel="eligible verses"
+							totalLabel={$LL.editor.eligibleVerses()}
 							selectionLabel={$LL.tools.selectAyahRangeHint()}
 							showRangeLabel
 							onRangeChange={refreshBatchPreview}
@@ -634,12 +693,15 @@
 						title={$LL.editor.batchPreview()}
 						icon="analytics"
 						metrics={[
-							{ label: 'Verses', value: advancedEstimate.totalVerses },
-							{ label: 'Words', value: advancedEstimate.totalWords },
-							{ label: 'Batches', value: advancedBatches.length }
+							{ label: $LL.export.versesColumn(), value: advancedEstimate.totalVerses },
+							{ label: $LL.editor.words(), value: advancedEstimate.totalWords },
+							{ label: $LL.editor.batches(), value: advancedBatches.length }
 						]}
 						estimatedCostLabel={formatUsd(advancedEstimate.totalEstimatedCostUsd)}
-						tokenSummary={`${advancedEstimate.totalEstimatedInputTokens} input tokens estimated, ${advancedEstimate.totalEstimatedOutputTokens} output tokens estimated.`}
+						tokenSummary={$LL.editor.estimatedTokenSummary({
+							input: advancedEstimate.totalEstimatedInputTokens,
+							output: advancedEstimate.totalEstimatedOutputTokens
+						})}
 						reasoningNote={advancedEstimate.reasoningNote}
 						columnsClass="md:grid-cols-3"
 					/>
@@ -650,21 +712,20 @@
 								<span class="material-icons text-accent-primary">settings</span>
 							</div>
 							<div class="space-y-1">
-								<div class="text-sm font-semibold text-primary">AI Provider</div>
+								<div class="text-sm font-semibold text-primary">{$LL.editor.aiProvider()}</div>
 								<p class="text-sm leading-relaxed text-thirdly">
-									Configure your API key, text endpoint, model, and reasoning effort in Settings
-									&gt; AI Key before running Advanced AI Trimming.
+									{$LL.editor.aiProviderConfigHint()}
 								</p>
 								<div class="text-xs text-thirdly">
-									Current model:
+									{$LL.editor.currentModel()}:
 									<span class="font-medium text-primary">
-										{aiSettings().advancedTrimModel || 'Not set'}
+										{aiSettings().advancedTrimModel || $LL.editor.notSet()}
 									</span>
 								</div>
 								<div class="text-xs text-thirdly break-all">
-									Endpoint:
+									{$LL.editor.endpoint()}:
 									<span class="font-medium text-primary">
-										{aiSettings().textAiApiEndpoint || 'Not set'}
+										{aiSettings().textAiApiEndpoint || $LL.editor.notSet()}
 									</span>
 								</div>
 							</div>
@@ -674,17 +735,17 @@
 
 				<div class="space-y-4">
 					<div class="rounded-xl border border-color bg-accent p-4">
-						<div class="mb-4 flex items-center justify-between">
+						<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 							<div class="flex items-center gap-2">
 								<span class="material-icons text-accent-secondary">auto_awesome</span>
-								<h3 class="text-lg font-semibold text-primary">Run</h3>
+								<h3 class="text-lg font-semibold text-primary">{$LL.editor.run()}</h3>
 							</div>
 							<button
-								class="btn-accent px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+								class="btn-accent grow px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
 								onclick={runAdvancedTrimming}
 								disabled={isRunning || advancedBatches.length === 0}
 							>
-								{isRunning ? 'Running...' : 'Run Advanced AI Trimming'}
+								{isRunning ? $LL.translations.running() : $LL.translations.runAdvancedAiTrimming()}
 							</button>
 						</div>
 

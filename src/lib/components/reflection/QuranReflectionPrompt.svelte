@@ -3,12 +3,18 @@
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { Quran } from '$lib/classes/Quran';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { ExportState } from '$lib/classes/Exportation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import type Exportation from '$lib/classes/export/Exportation.svelte';
+	import ContextMenu from '../shared/ContextMenu.svelte';
+	import MenuItem from '../shared/MenuItem.svelte';
+	import { labels as monitor } from '../export/monitor';
+	import PromptCard from '../shared/PromptCard.svelte';
+	import { promptLabels as t } from '$lib/i18n/promptLabels';
+	import { DAY } from '$lib/services/app/SupportPromptService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	import {
 		createPrivateReflectionNote,
 		getCuratedReflections,
@@ -16,23 +22,34 @@
 		hasReflectionSubmissionScopes,
 		parsePendingQuranReflection,
 		publishReflectionNote,
-		shouldPromptForReflection,
 		type QuranReflectionContext,
 		type PendingQuranReflection,
 		type QuranReflectionPreview,
 		type ReflectionSubmissionMode
-	} from '$lib/services/QuranReflectionService';
+	} from '$lib/services/quran/QuranReflectionService';
 
 	type ReflectionMode = ReflectionSubmissionMode;
 	type ReflectionStage = 'composer' | 'auth' | 'success';
 	type ReflectionSelectionMode = 'whole' | 'range' | 'single';
 	type ReflectionCopy = Record<string, (args?: Record<string, string | number>) => string>;
 
-	const PENDING_REFLECTION_KEY = 'quran_reflection_pending';
-	const previousExportStates = new Map<number, ExportState>();
-
-	let initializedSnapshot = false;
-	let visible = $state(false);
+	let {
+		job,
+		writing,
+		write,
+		close,
+		seen
+	}: {
+		job: Exportation;
+		writing: boolean;
+		write: () => void;
+		close: () => void;
+		seen: () => void;
+	} = $props();
+	const PENDING_REFLECTION_KEY = $derived('v4/reflection/' + job.exportId);
+	let menu = $state<ContextMenu>()!;
+	let showExamples = $state(false);
+	let ready = $state(false);
 	let context = $state<QuranReflectionContext | null>(null);
 	let selectedSurahNumber = $state(0);
 	let selectedSpanIndex = $state(0);
@@ -45,7 +62,6 @@
 	let pendingNoteId = $state<string | null>(null);
 	let examples = $state<QuranReflectionPreview[]>([]);
 	let examplesLoading = $state(false);
-	let examplesReady = $state(false);
 	let examplesFailed = $state(false);
 	let isSubmitting = $state(false);
 	let submitFailed = $state(false);
@@ -105,66 +121,25 @@
 		pendingNoteId = null;
 		successUrl = null;
 		submitFailed = false;
-		examplesReady = false;
 		examplesFailed = false;
-		visible = true;
-		globalState.uiState.showReflectionPrompt = true;
-		AnalyticsService.track('reflection_prompt_shown', analyticsProperties());
 	}
-
-	/** Détecte l'ajout d'une nouvelle opération d'export vidéo. */
-	function detectSuccessfulExport(): void {
-		if (!initializedSnapshot) {
-			for (const exportation of globalState.exportations) {
-				previousExportStates.set(exportation.exportId, exportation.currentState);
-			}
-			initializedSnapshot = true;
-			return;
+	/** Ferme l'invitation sans supprimer le texte. @param {boolean} disable Désactivation durable. @returns {void} */
+	function dismissPrompt(disable = false) {
+		if (isSubmitting) return;
+		if (!writing && globalState.settings) {
+			const ui = globalState.settings.persistentUiState;
+			if (disable) ui.hideReflectionPromptAfterExport = true;
+			else ui.reflectionUntil = Date.now() + 7 * DAY;
+			void Settings.save().catch(console.error);
 		}
-
-		const activeIds = new Set<number>();
-		for (const exportation of globalState.exportations) {
-			activeIds.add(exportation.exportId);
-			const previous = previousExportStates.get(exportation.exportId);
-			if (
-				!exportation.exportLabel &&
-				globalState.settings?.persistentUiState.hideReflectionPromptAfterExport !== true &&
-				shouldPromptForReflection(
-					previous,
-					exportation.currentState,
-					exportation.exportKind,
-					exportation.reflectionContext
-				)
-			) {
-				openPrompt(exportation.reflectionContext!);
-			}
-			previousExportStates.set(exportation.exportId, exportation.currentState);
-		}
-		for (const id of previousExportStates.keys()) {
-			if (!activeIds.has(id)) previousExportStates.delete(id);
-		}
-	}
-
-	/** Ferme volontairement le panneau et supprime son brouillon persistant. */
-	function dismissPrompt(): void {
 		AnalyticsService.track('reflection_prompt_dismissed', analyticsProperties());
-		visible = false;
-		globalState.uiState.showReflectionPrompt = false;
-		sessionStorage.removeItem(PENDING_REFLECTION_KEY);
+		close();
 	}
-
-	/** Désactive définitivement le prompt de réflexion après un export. */
-	function disablePrompt(): void {
-		if (!globalState.settings) return;
-		globalState.settings.persistentUiState.hideReflectionPromptAfterExport = true;
-		Settings.save();
-		dismissPrompt();
-	}
-
 	/** Sélectionne une sourate exportée sans modifier le brouillon. */
 	function selectSurah(surah: number): void {
 		const item = context?.surahs.find((candidate) => candidate.surah === surah);
 		if (!item) return;
+		if (!item.wholeSurah && selectionMode === 'whole') selectionMode = 'range';
 		selectedSurahNumber = surah;
 		selectedSpanIndex = 0;
 		selectedFrom = selectionMode === 'whole' ? 1 : item.ranges[0].from;
@@ -217,6 +192,7 @@
 
 	/** Enregistre un changement de plage sans inclure le texte du brouillon. */
 	function trackRangeChange(): void {
+		pendingNoteId = null;
 		AnalyticsService.track('reflection_range_changed', analyticsProperties());
 		persistPending();
 	}
@@ -235,6 +211,10 @@
 	/** Persiste la sélection et le brouillon nécessaires à un retour OAuth. */
 	function persistPending(): void {
 		if (!context) return;
+		if (!draft && !pendingNoteId) {
+			localStorage.removeItem(PENDING_REFLECTION_KEY);
+			return;
+		}
 		const pending: PendingQuranReflection = {
 			context,
 			surah: selectedSurahNumber,
@@ -242,16 +222,16 @@
 			from: selectedFrom,
 			to: selectedTo,
 			draft,
-			action: pendingAction,
+			action: null,
 			noteId: pendingNoteId,
 			selectionMode
 		};
-		sessionStorage.setItem(PENDING_REFLECTION_KEY, JSON.stringify(pending));
+		localStorage.setItem(PENDING_REFLECTION_KEY, JSON.stringify(pending));
 	}
 
 	/** Restaure un brouillon interrompu par OAuth ou un redémarrage. */
 	function restorePending(): void {
-		const stored = sessionStorage.getItem(PENDING_REFLECTION_KEY);
+		const stored = localStorage.getItem(PENDING_REFLECTION_KEY);
 		if (!stored) return;
 		try {
 			const pending = parsePendingQuranReflection(stored);
@@ -263,14 +243,12 @@
 			selectedTo = pending.to;
 			selectionMode = pending.selectionMode ?? 'range';
 			draft = pending.draft;
-			pendingAction = pending.action;
+			pendingAction = null;
 			pendingNoteId = pending.noteId;
-			stage = pending.action ? 'auth' : 'composer';
-			examplesReady = false;
-			visible = true;
-			globalState.uiState.showReflectionPrompt = true;
+			stage = 'composer';
+			write();
 		} catch {
-			sessionStorage.removeItem(PENDING_REFLECTION_KEY);
+			localStorage.removeItem(PENDING_REFLECTION_KEY);
 		}
 	}
 
@@ -284,6 +262,7 @@
 			toast.error(copy.reflectionMinimum());
 			return;
 		}
+		if (mode === 'public' && !window.confirm($t.confirm())) return;
 		pendingAction = mode;
 		submitFailed = false;
 		persistPending();
@@ -350,7 +329,7 @@
 			successMode = mode;
 			stage = 'success';
 			pendingAction = null;
-			sessionStorage.removeItem(PENDING_REFLECTION_KEY);
+			localStorage.removeItem(PENDING_REFLECTION_KEY);
 			AnalyticsService.track(
 				mode === 'private' ? 'reflection_private_saved' : 'reflection_public_published',
 				analyticsProperties(mode)
@@ -376,29 +355,22 @@
 		submitFailed = false;
 	}
 
-	/** Ferme le panneau avec Échap lorsqu'il est dismissible. */
-	function handleKeydown(event: KeyboardEvent): void {
-		if (event.key === 'Escape' && visible && !isSubmitting) dismissPrompt();
+	/** Supprime uniquement le brouillon de cet export. @returns {void} */
+	function discard() {
+		if (isSubmitting || !window.confirm($t.discard() + ' ?')) return;
+		localStorage.removeItem(PENDING_REFLECTION_KEY);
+		close();
 	}
-
 	onMount(() => {
+		openPrompt(job.reflectionContext!);
 		restorePending();
-		window.addEventListener('keydown', handleKeydown);
-		return () => {
-			window.removeEventListener('keydown', handleKeydown);
-			globalState.uiState.showReflectionPrompt = false;
-		};
+		ready = true;
 	});
-
 	$effect(() => {
-		globalState.exportations
-			.map((item) => `${item.exportId}:${item.currentState}:${item.exportKind}`)
-			.join('|');
-		detectSuccessfulExport();
+		if (ready && writing && stage !== 'success') persistPending();
 	});
-
 	$effect(() => {
-		if (!visible || !selectedSurah) return;
+		if (!writing || !showExamples || !selectedSurah) return;
 		const controller = new AbortController();
 		examplesLoading = true;
 		examplesFailed = false;
@@ -422,7 +394,6 @@
 			.finally(() => {
 				if (!controller.signal.aborted) {
 					examplesLoading = false;
-					examplesReady = true;
 				}
 			});
 		return () => controller.abort();
@@ -431,396 +402,355 @@
 	$effect(() => {
 		void quranAuthService.status;
 		void quranAuthService.grantedScopes;
-		if (pendingAction && hasRequiredScopes(pendingAction)) void submitReflection();
+		if (stage === 'auth' && pendingAction && hasRequiredScopes(pendingAction))
+			void submitReflection();
 	});
 </script>
 
-{#if visible && examplesReady && context && selectedSurah && selectedSpan}
-	<aside
-		aria-labelledby="quran-reflection-title"
-		aria-live="polite"
-		class="reflection-banner fixed z-[998] max-h-[24.5rem] overflow-y-hidden! outline-none transition-[max-height] duration-300"
+{#if context && selectedSurah && selectedSpan}
+	<PromptCard
+		label="QuranReflect"
+		icon="menu_book"
+		color="#69dcb4"
+		close={() => dismissPrompt()}
+		seen={() => {
+			if (writing) return;
+			seen();
+			AnalyticsService.track('reflection_prompt_shown', analyticsProperties());
+		}}
 	>
-		<header
-			class="reflection-header sticky top-0 z-10 flex items-start justify-between gap-4 px-5 py-3.5"
-		>
-			<div class="reflection-icon flex size-10 shrink-0 items-center justify-center rounded-2xl">
-				<span class="material-icons-outlined text-xl">auto_awesome</span>
-			</div>
-			<div class="min-w-0 flex-1">
-				<h2 id="quran-reflection-title" class="text-base font-bold text-primary sm:text-lg">
-					{copy.reflectionTitle()}
-				</h2>
-				<p class="mt-0.5 text-xs leading-snug text-secondary sm:text-[13px]">
-					{copy.reflectionDescription()}
-				</p>
-			</div>
-			<div class="group relative size-10 shrink-0">
-				<button
-					type="button"
-					class="flex size-10 items-center justify-center rounded-full text-secondary hover:bg-accent hover:text-primary"
-					onclick={dismissPrompt}
-					aria-label={copy.reflectionCloseLabel()}
+		{#if !writing}
+			<h3 class="prompt-title">{copy.reflectionComposerLabel()}</h3>
+			<p class="text-secondary">
+				{selectedSurahName}
+				<bdi dir="ltr"
+					>{selectedSurah.ranges
+						.map((r) => (r.from === r.to ? r.from : r.from + '–' + r.to))
+						.join(', ')}</bdi
 				>
-					<span class="material-icons">close</span>
-				</button>
-				<button
-					type="button"
-					class="pointer-events-none absolute top-full end-0 whitespace-nowrap text-xs text-secondary underline opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
-					onclick={disablePrompt}
+			</p>
+			<div class="prompt-actions">
+				<button onclick={write} aria-label={$t.write()}
+					><span class="hidden sm:inline">{$t.write()}</span><span class="sm:hidden"
+						>{$monitor.writeShort()}</span
+					></button
 				>
-					{copy.reflectionDontShowAgain()}
-				</button>
+				<button aria-label={$LL.common.actions()} aria-haspopup="menu" onclick={(e) => menu.show(e)}
+					><span class="material-icons-outlined" aria-hidden="true">more_horiz</span></button
+				>
+				<ContextMenu bind:this={menu}>
+					<MenuItem onclick={() => dismissPrompt()}>{$monitor.hideWeek()}</MenuItem>
+					<MenuItem onclick={() => dismissPrompt(true)}>{copy.reflectionDontShowAgain()}</MenuItem>
+				</ContextMenu>
 			</div>
-		</header>
-
-		<div class="reflection-content space-y-3 p-4">
-			{#if stage === 'auth'}
-				<div class="reflection-auth-card rounded-xl p-5">
-					<div class="relative z-1 flex flex-col items-center gap-4 sm:flex-row sm:text-start">
-						<div
-							class="reflection-auth-icon flex size-12 shrink-0 items-center justify-center rounded-2xl"
-						>
-							<span class="material-icons text-2xl">account_circle</span>
-						</div>
-						<div class="min-w-0 flex-1 text-center sm:text-start">
-							<h3 class="font-semibold text-primary">{copy.reflectionAuthTitle()}</h3>
-							<p class="mt-1 text-sm leading-relaxed text-secondary">
-								{quranAuthService.status === 'connected'
-									? copy.reflectionPermissionDescription()
-									: copy.reflectionAuthDescription()}
-							</p>
-						</div>
-						<div class="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
-							<button
-								type="button"
-								class="reflection-primary min-h-11 rounded-xl px-5 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
-								onclick={connectQuranAccount}
-								disabled={quranAuthService.status === 'connecting'}
+		{:else}
+			<div class="space-y-3">
+				<p class="text-secondary truncate">{job.finalFileName}</p>
+				{#if stage === 'auth'}
+					<div class="reflection-auth-card rounded-xl p-5">
+						<div class="relative z-1 flex flex-col items-center gap-4 sm:flex-row sm:text-start">
+							<div
+								class="reflection-auth-icon flex size-12 shrink-0 items-center justify-center rounded-2xl"
 							>
-								{copy.reflectionConnect()}
-							</button>
-							<button
-								type="button"
-								class="reflection-auth-back min-h-10 rounded-xl px-4 text-sm font-medium text-secondary"
-								onclick={() => (stage = 'composer')}
-							>
-								{copy.reflectionBack()}
-							</button>
-						</div>
-					</div>
-				</div>
-			{:else if stage === 'success'}
-				<div class="rounded-xl px-5 py-6 text-center sm:px-8">
-					<span class="material-icons text-4xl text-green-400">check_circle</span>
-					<p class="mt-3 text-base font-semibold text-primary">
-						{successMode === 'private'
-							? copy.reflectionPrivateSuccess()
-							: copy.reflectionPublicSuccess()}
-					</p>
-					<div class="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
-						{#if successUrl}
-							<button
-								type="button"
-								class="reflection-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold sm:w-auto"
-								onclick={() => void openUrl(successUrl!)}
-							>
-								{successMode === 'private'
-									? copy.reflectionViewPrivateNote()
-									: copy.reflectionViewPublicPost()}
-								<span class="material-icons text-base">open_in_new</span>
-							</button>
-						{/if}
-						<button
-							type="button"
-							class="reflection-auth-back min-h-11 w-full rounded-xl px-5 text-sm font-semibold text-secondary sm:w-auto"
-							onclick={startAnotherReflection}
-						>
-							{copy.reflectionWriteAnother()}
-						</button>
-					</div>
-				</div>
-			{:else}
-				<div>
-					{#if context.multiSurah}
-						<div class="mb-3 flex flex-wrap gap-2">
-							{#each context.surahs as item (item.surah)}
+								<span class="material-icons text-2xl">account_circle</span>
+							</div>
+							<div class="min-w-0 flex-1 text-center sm:text-start">
+								<h3 class="font-semibold text-primary">{copy.reflectionAuthTitle()}</h3>
+								<p class="mt-1 text-sm leading-relaxed text-secondary">
+									{quranAuthService.status === 'connected'
+										? copy.reflectionPermissionDescription()
+										: copy.reflectionAuthDescription()}
+								</p>
+							</div>
+							<div class="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
 								<button
 									type="button"
-									class="min-h-10 rounded-full border px-3 text-sm"
-									class:border-accent-primary={item.surah === selectedSurahNumber}
-									class:bg-accent={item.surah === selectedSurahNumber}
-									class:border-color={item.surah !== selectedSurahNumber}
-									onclick={() => selectSurah(item.surah)}
+									class="reflection-primary min-h-11 rounded-xl px-5 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
+									onclick={connectQuranAccount}
+									disabled={quranAuthService.status === 'connecting'}
 								>
-									{Quran.surahs.find((surah) => surah.id === item.surah)?.name ?? item.surah}
+									{copy.reflectionConnect()}
 								</button>
-							{/each}
+								<button
+									type="button"
+									class="reflection-auth-back min-h-10 rounded-xl px-4 text-sm font-medium text-secondary"
+									onclick={() => {
+										pendingAction = null;
+										stage = 'composer';
+									}}
+								>
+									{copy.reflectionBack()}
+								</button>
+							</div>
 						</div>
-					{/if}
-					<div class="passage-selector flex flex-wrap items-center gap-2 rounded-xl px-3 py-2">
-						<p class="me-auto text-sm font-semibold text-primary">
-							{selectedSurahName}
-							— {selectionMode === 'whole'
-								? copy.reflectionWholeSurah()
-								: selectionMode === 'single'
-									? copy.reflectionSingleAyah({ verse: selectedFrom })
-									: copy.reflectionAyat({ from: selectedFrom, to: selectedTo })}
+					</div>
+				{:else if stage === 'success'}
+					<div class="rounded-xl px-5 py-6 text-center sm:px-8">
+						<span class="material-icons text-4xl text-green-400">check_circle</span>
+						<p class="mt-3 text-base font-semibold text-primary">
+							{successMode === 'private'
+								? copy.reflectionPrivateSuccess()
+								: copy.reflectionPublicSuccess()}
 						</p>
-						<div class="mode-selector flex rounded-lg p-0.5">
+						<div class="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+							{#if successUrl}
+								<button
+									type="button"
+									class="reflection-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold sm:w-auto"
+									onclick={() => void openUrl(successUrl!)}
+								>
+									{successMode === 'private'
+										? copy.reflectionViewPrivateNote()
+										: copy.reflectionViewPublicPost()}
+									<span class="material-icons text-base">open_in_new</span>
+								</button>
+							{/if}
 							<button
 								type="button"
-								class="rounded-md px-3 py-1.5 text-xs font-semibold"
-								class:active={selectionMode === 'whole'}
-								onclick={() => selectReflectionMode('whole')}>{copy.reflectionWholeChoice()}</button
+								class="reflection-auth-back min-h-11 w-full rounded-xl px-5 text-sm font-semibold text-secondary sm:w-auto"
+								onclick={startAnotherReflection}
 							>
-							<button
-								type="button"
-								class="rounded-md px-3 py-1.5 text-xs font-semibold"
-								class:active={selectionMode === 'range'}
-								onclick={() => selectReflectionMode('range')}>{copy.reflectionRangeChoice()}</button
-							>
-							<button
-								type="button"
-								class="rounded-md px-3 py-1.5 text-xs font-semibold"
-								class:active={selectionMode === 'single'}
-								onclick={() => selectReflectionMode('single')}
-								>{copy.reflectionSingleChoice()}</button
-							>
+								{copy.reflectionWriteAnother()}
+							</button>
 						</div>
-						{#if selectionMode === 'range'}
-							<div class="flex items-center gap-2">
+					</div>
+				{:else}
+					<div>
+						{#if context.multiSurah}
+							<div class="mb-3 flex flex-wrap gap-2">
+								{#each context.surahs as item (item.surah)}
+									<button
+										type="button"
+										class="min-h-10 rounded-full border px-3 text-sm"
+										class:border-accent-primary={item.surah === selectedSurahNumber}
+										class:bg-accent={item.surah === selectedSurahNumber}
+										class:border-color={item.surah !== selectedSurahNumber}
+										onclick={() => selectSurah(item.surah)}
+									>
+										{Quran.surahs.find((surah) => surah.id === item.surah)?.name ?? item.surah}
+									</button>
+								{/each}
+							</div>
+						{/if}
+						<div class="passage-selector flex flex-wrap items-center gap-2 rounded-xl px-3 py-2">
+							<p class="me-auto text-sm font-semibold text-primary">
+								{selectedSurahName}
+								— {selectionMode === 'whole'
+									? copy.reflectionWholeSurah()
+									: selectionMode === 'single'
+										? copy.reflectionSingleAyah({ verse: selectedFrom })
+										: copy.reflectionAyat({ from: selectedFrom, to: selectedTo })}
+							</p>
+							{#if selectedSurah.ranges.length > 1}
+								<select
+									class="compact-select"
+									aria-label={copy.reflectionRangeChoice()}
+									value={selectedSpanIndex}
+									onchange={(e) => {
+										selectedSpanIndex = Number(e.currentTarget.value);
+										selectReflectionMode('range');
+									}}
+								>
+									{#each selectedSurah.ranges as span, i (span)}<option value={i}
+											>{span.from}–{span.to}</option
+										>{/each}
+								</select>
+							{/if}
+							<div class="mode-selector flex flex-wrap rounded-lg p-0.5">
+								<button
+									type="button"
+									class="rounded-md px-3 py-1.5 text-xs font-semibold"
+									disabled={!selectedSurah.wholeSurah}
+									class:active={selectionMode === 'whole'}
+									onclick={() => selectReflectionMode('whole')}
+									>{copy.reflectionWholeChoice()}</button
+								>
+								<button
+									type="button"
+									class="rounded-md px-3 py-1.5 text-xs font-semibold"
+									class:active={selectionMode === 'range'}
+									onclick={() => selectReflectionMode('range')}
+									>{copy.reflectionRangeChoice()}</button
+								>
+								<button
+									type="button"
+									class="rounded-md px-3 py-1.5 text-xs font-semibold"
+									class:active={selectionMode === 'single'}
+									onclick={() => selectReflectionMode('single')}
+									>{copy.reflectionSingleChoice()}</button
+								>
+							</div>
+							{#if selectionMode === 'range'}
+								<div class="flex items-center gap-2">
+									<label class="flex items-center gap-1 text-xs text-thirdly"
+										>{copy.reflectionFromAyah()}
+										<select
+											class="compact-select"
+											value={selectedFrom}
+											onchange={(event) => selectFrom(Number(event.currentTarget.value))}
+										>
+											{#each Array.from({ length: selectedSpan.to - selectedSpan.from + 1 }, (_, index) => index + selectedSpan!.from) as verse (verse)}
+												<option value={verse}>{verse}</option>
+											{/each}
+										</select>
+									</label>
+									<label class="flex items-center gap-1 text-xs text-thirdly"
+										>{copy.reflectionToAyah()}
+										<select
+											class="compact-select"
+											value={selectedTo}
+											onchange={(event) => selectTo(Number(event.currentTarget.value))}
+										>
+											{#each Array.from({ length: selectedSpan.to - selectedSpan.from + 1 }, (_, index) => index + selectedSpan!.from) as verse (verse)}
+												<option value={verse}>{verse}</option>
+											{/each}
+										</select>
+									</label>
+								</div>
+							{:else if selectionMode === 'single'}
 								<label class="flex items-center gap-1 text-xs text-thirdly"
-									>{copy.reflectionFromAyah()}
+									>{copy.reflectionAyahLabel()}
 									<select
 										class="compact-select"
 										value={selectedFrom}
-										onchange={(event) => selectFrom(Number(event.currentTarget.value))}
+										onchange={(event) => selectSingleVerse(Number(event.currentTarget.value))}
 									>
-										{#each Array.from({ length: selectedSurahVerseCount }, (_, index) => index + 1) as verse (verse)}
+										{#each Array.from({ length: selectedSpan.to - selectedSpan.from + 1 }, (_, index) => index + selectedSpan!.from) as verse (verse)}
 											<option value={verse}>{verse}</option>
 										{/each}
 									</select>
 								</label>
-								<label class="flex items-center gap-1 text-xs text-thirdly"
-									>{copy.reflectionToAyah()}
-									<select
-										class="compact-select"
-										value={selectedTo}
-										onchange={(event) => selectTo(Number(event.currentTarget.value))}
-									>
-										{#each Array.from({ length: selectedSurahVerseCount }, (_, index) => index + 1) as verse (verse)}
-											<option value={verse}>{verse}</option>
-										{/each}
-									</select>
-								</label>
-							</div>
-						{:else if selectionMode === 'single'}
-							<label class="flex items-center gap-1 text-xs text-thirdly"
-								>{copy.reflectionAyahLabel()}
-								<select
-									class="compact-select"
-									value={selectedFrom}
-									onchange={(event) => selectSingleVerse(Number(event.currentTarget.value))}
-								>
-									{#each Array.from({ length: selectedSurahVerseCount }, (_, index) => index + 1) as verse (verse)}
-										<option value={verse}>{verse}</option>
-									{/each}
-								</select>
-							</label>
-						{/if}
-					</div>
-				</div>
-
-				<div class="reflection-main grid gap-3 md:grid-cols-[minmax(0,1.35fr)_minmax(18rem,1fr)]">
-					<div class="reflection-editor flex min-h-0 flex-col">
-						<label for="quran-reflection-body" class="mb-2 block text-sm font-medium text-primary"
-							>{copy.reflectionComposerLabel()}</label
-						>
-						<textarea
-							id="quran-reflection-body"
-							class="reflection-textarea min-h-40 w-full resize-y rounded-xl px-3 py-2.5 text-sm text-primary outline-none"
-							placeholder={reflectionPlaceholder}
-							bind:value={draft}
-							oninput={persistPending}
-						></textarea>
-						{#if submitFailed}<p class="mt-2 text-sm text-red-400">
-								{copy.reflectionSubmitError()}
-							</p>{/if}
-					</div>
-
-					<section class="min-w-0" aria-labelledby="reflection-examples-title">
-						<div class="mb-2 flex items-center justify-between gap-2">
-							<h3 id="reflection-examples-title" class="text-sm font-semibold text-primary">
-								{copy.reflectionExamplesTitle()}
-							</h3>
-							<span class="quranreflect-badge text-[10px] font-bold uppercase tracking-wide">
-								QuranReflect
-							</span>
-						</div>
-						<div class="reflection-strip flex min-h-40 snap-x gap-2 overflow-x-auto pb-1">
-							{#if examplesLoading}
-								<div
-									class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
-								>
-									{copy.reflectionExamplesLoading()}
-								</div>
-							{:else if examplesFailed}
-								<div
-									class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
-								>
-									{copy.reflectionExamplesError()}
-								</div>
-							{:else if examples.length === 0}
-								<div
-									class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
-								>
-									{copy.reflectionNoExamples()}
-								</div>
-							{:else}
-								{#each examples as example (example.id)}
-									{@const authorName = example.author || copy.reflectionContributor()}
-									<article class="reflection-card min-w-[85%] snap-start p-3">
-										<div class="mb-2.5 flex items-center gap-2.5">
-											{#if example.avatarUrl}
-												<img
-													src={example.avatarUrl}
-													alt={authorName}
-													class="size-8 shrink-0 rounded-full object-cover"
-												/>
-											{:else}
-												<span
-													class="reflection-avatar flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-													aria-hidden="true"
-												>
-													{authorName.charAt(0).toUpperCase()}
-												</span>
-											{/if}
-											<span class="truncate text-xs font-semibold text-primary">{authorName}</span>
-										</div>
-										<p
-											title={example.body}
-											class="line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-secondary"
-										>
-											{example.body}
-										</p>
-										<div class="mt-2 flex items-center justify-between gap-2">
-											<span class="text-[11px] text-thirdly">
-												{#if example.likesCount > 0}{copy.reflectionLikes({
-														count: example.likesCount
-													})}{/if}
-											</span>
-											{#if example.url}<button
-													type="button"
-													class="reflection-read-more flex items-center gap-1 text-[11px] font-medium"
-													onclick={() => openReflectionExample(example)}
-												>
-													{copy.reflectionReadMore()}
-													<span class="material-icons text-xs" aria-hidden="true">open_in_new</span>
-												</button>{/if}
-										</div>
-									</article>
-								{/each}
 							{/if}
 						</div>
-					</section>
-				</div>
+					</div>
 
-				<div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-					<button
-						type="button"
-						class="reflection-choice flex-1 rounded-xl px-3 py-2 text-start disabled:opacity-45"
-						disabled={isSubmitting}
-						onclick={() => requestSubmission('private')}
-					>
-						<span class="block text-sm font-bold text-primary">{copy.reflectionPrivate()}</span>
-						<span class="block text-[11px] text-thirdly">{copy.reflectionPrivateDescription()}</span
+					<div class="grid min-w-0 gap-3">
+						<div class="reflection-editor min-w-0 flex min-h-0 flex-col">
+							<label for="quran-reflection-body" class="mb-2 block text-sm font-medium text-primary"
+								>{copy.reflectionComposerLabel()}</label
+							>
+							<textarea
+								id="quran-reflection-body"
+								class="reflection-textarea min-h-40 w-full resize-y rounded-xl px-3 py-2.5 text-sm text-primary outline-none"
+								placeholder={reflectionPlaceholder}
+								bind:value={draft}
+								disabled={isSubmitting}
+								oninput={() => (pendingNoteId = null)}
+							></textarea>
+							{#if submitFailed}<p class="mt-2 text-sm text-red-400">
+									{copy.reflectionSubmitError()}
+								</p>{/if}
+						</div>
+
+						<details class="min-w-0" bind:open={showExamples}>
+							<summary class="cursor-pointer text-secondary"
+								>{copy.reflectionExamplesTitle()}</summary
+							>
+							<div class="reflection-strip flex min-h-40 snap-x gap-2 overflow-x-auto pb-1">
+								{#if examplesLoading}
+									<div
+										class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
+									>
+										{copy.reflectionExamplesLoading()}
+									</div>
+								{:else if examplesFailed}
+									<div
+										class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
+									>
+										{copy.reflectionExamplesError()}
+									</div>
+								{:else if examples.length === 0}
+									<div
+										class="reflection-card flex min-w-full items-center justify-center px-4 text-center text-sm text-thirdly"
+									>
+										{copy.reflectionNoExamples()}
+									</div>
+								{:else}
+									{#each examples as example (example.id)}
+										{@const authorName = example.author || copy.reflectionContributor()}
+										<article class="reflection-card min-w-[85%] snap-start p-3">
+											<div class="mb-2.5 flex items-center gap-2.5">
+												{#if example.avatarUrl}
+													<img
+														src={example.avatarUrl}
+														alt={authorName}
+														class="size-8 shrink-0 rounded-full object-cover"
+													/>
+												{:else}
+													<span
+														class="reflection-avatar flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+														aria-hidden="true"
+													>
+														{authorName.charAt(0).toUpperCase()}
+													</span>
+												{/if}
+												<span class="truncate text-xs font-semibold text-primary">{authorName}</span
+												>
+											</div>
+											<p
+												title={example.body}
+												class="line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-secondary"
+											>
+												{example.body}
+											</p>
+											<div class="mt-2 flex items-center justify-between gap-2">
+												<span class="text-[11px] text-thirdly">
+													{#if example.likesCount > 0}{copy.reflectionLikes({
+															count: example.likesCount
+														})}{/if}
+												</span>
+												{#if example.url}<button
+														type="button"
+														class="reflection-read-more flex items-center gap-1 text-[11px] font-medium"
+														onclick={() => openReflectionExample(example)}
+													>
+														{copy.reflectionReadMore()}
+														<span class="material-icons text-xs" aria-hidden="true"
+															>open_in_new</span
+														>
+													</button>{/if}
+											</div>
+										</article>
+									{/each}
+								{/if}
+							</div>
+						</details>
+					</div>
+
+					<div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+						<button
+							type="button"
+							class="reflection-primary flex-1 rounded-xl px-3 py-2 text-start disabled:opacity-45"
+							disabled={isSubmitting}
+							onclick={() => requestSubmission('private')}
 						>
-					</button>
-					<button
-						type="button"
-						class="reflection-primary flex-1 rounded-xl px-3 py-2 text-start disabled:opacity-45"
-						disabled={isSubmitting}
-						onclick={() => requestSubmission('public')}
-					>
-						<span class="block text-sm font-bold">{copy.reflectionPublic()}</span>
-						<span class="block text-[11px] opacity-75">{copy.reflectionPublicDescription()}</span>
-					</button>
-				</div>
-				{#if isSubmitting}<p class="text-center text-xs text-thirdly">
-						{copy.reflectionSubmitting()}
-					</p>{/if}
-			{/if}
-		</div>
-	</aside>
+							<span class="block text-sm font-bold">{copy.reflectionPrivate()}</span>
+							<span class="block text-[11px] opacity-80">{copy.reflectionPrivateDescription()}</span
+							>
+						</button>
+						<button
+							type="button"
+							class="reflection-choice flex-1 rounded-xl px-3 py-2 text-start disabled:opacity-45"
+							disabled={isSubmitting}
+							onclick={() => requestSubmission('public')}
+						>
+							<span class="block text-sm font-bold">{copy.reflectionPublic()}</span>
+							<span class="block text-[11px] opacity-75">{copy.reflectionPublicDescription()}</span>
+						</button>
+					</div>
+					{#if draft && !isSubmitting}<button class="text-secondary underline" onclick={discard}
+							>{$t.discard()}</button
+						>{/if}
+					{#if isSubmitting}<p class="text-center text-xs text-thirdly">
+							{copy.reflectionSubmitting()}
+						</p>{/if}
+				{/if}
+			</div>
+		{/if}</PromptCard
+	>
 {/if}
 
 <style>
-	.reflection-banner {
-		bottom: 0;
-		left: 50%;
-		width: min(calc(100vw - 1rem), 60rem);
-		transform: translateX(-50%);
-		background:
-			linear-gradient(
-				180deg,
-				color-mix(in srgb, var(--accent-primary) 11%, var(--bg-secondary)) 0%,
-				var(--bg-secondary) 100%
-			),
-			var(--bg-secondary);
-		border: 1px solid color-mix(in srgb, var(--accent-primary) 28%, var(--border-color));
-		border-bottom: 0;
-		border-radius: 1.25rem 1.25rem 0 0;
-		box-shadow:
-			0 -16px 48px rgba(0, 0, 0, 0.42),
-			inset 0 1px 0 rgba(255, 255, 255, 0.12);
-		animation: reflectionSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-	}
-
-	.reflection-banner::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-		background: linear-gradient(
-			90deg,
-			rgba(255, 255, 255, 0.08),
-			transparent 20%,
-			transparent 80%,
-			rgba(255, 255, 255, 0.05)
-		);
-	}
-
-	.reflection-banner:hover,
-	.reflection-banner:focus-within {
-		max-height: min(82vh, 46rem);
-		overflow-y: auto;
-	}
-
-	.reflection-header {
-		background: color-mix(in srgb, var(--bg-secondary) 92%, transparent);
-		border-bottom: 1px solid color-mix(in srgb, var(--accent-primary) 16%, var(--border-color));
-		backdrop-filter: blur(14px);
-	}
-
-	.reflection-content {
-		position: relative;
-	}
-
-	.reflection-icon,
-	.quranreflect-badge {
-		border-radius: 999px;
-		padding: 0.2rem 0.45rem;
-		background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
-		color: var(--accent-primary);
-	}
-
-	.reflection-icon {
-		border-radius: 1rem;
-		padding: 0;
-		box-shadow: 0 0 18px color-mix(in srgb, var(--accent-primary) 24%, transparent);
-	}
-
 	.reflection-avatar {
 		background: color-mix(in srgb, var(--accent-primary) 18%, var(--bg-secondary));
 		color: var(--accent-primary);
@@ -913,16 +843,5 @@
 		box-shadow:
 			0 8px 22px color-mix(in srgb, var(--accent-primary) 22%, transparent),
 			inset 0 1px 0 rgba(255, 255, 255, 0.2);
-	}
-
-	@keyframes reflectionSlideUp {
-		from {
-			opacity: 0;
-			transform: translate(-50%, 100%);
-		}
-		to {
-			opacity: 1;
-			transform: translate(-50%, 0);
-		}
 	}
 </style>

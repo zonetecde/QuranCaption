@@ -1,12 +1,17 @@
 <script lang="ts">
 	import '../app.css';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { browser } from '$app/environment';
-	import { locale, setLocale } from '$lib/i18n/i18n-svelte';
+	import { library } from '$lib/services/translations/translationCatalog.svelte';
+	import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
 	import { isLocale } from '$lib/i18n/i18n-util';
 	import { getLocaleDirection } from '$lib/i18n/direction';
 
+	import FirstLaunchSetup from '$lib/components/home/FirstLaunchSetup.svelte';
+
 	let { children } = $props();
+	// Ne pas initialiser les raccourcis, le routeur de projets ni les paramètres avant validation.
+	let ready = $state(!browser || window.parent !== window || location.pathname === '/exporter');
 
 	const currentTheme = $derived(globalState.settings?.persistentUiState?.theme || 'default');
 
@@ -52,4 +57,34 @@
 	});
 </script>
 
-{@render children()}
+{#if ready}
+	{@render children()}
+{:else}
+	<FirstLaunchSetup complete={() => (ready = true)} />
+{/if}
+
+<div class="pointer-events-none fixed bottom-4 end-4 z-[9999] max-w-[85vw] space-y-2">
+	{#each Object.entries(library.progress) as [id, percent] (id)}
+		{#if ready && ['qpc1', 'qpc2', 'qpc4', 'riwayat', 'wbw'].includes(id)}
+			{@const name =
+				id === 'riwayat'
+					? $LL.settings.resources.readings()
+					: id === 'wbw'
+						? $LL.settings.resources.wbw()
+						: 'QPC V' + id.slice(-1)}
+			<div
+				role="status"
+				class="rounded-xl border border-color bg-secondary px-4 py-3 text-sm text-primary shadow-xl"
+			>
+				{name} · {$LL.settings.mediaDependencies.phase.downloading()}
+				{percent} %
+				<progress
+					class="block h-1 w-full mt-2 accent-accent-primary"
+					max="100"
+					value={percent}
+					aria-label={name}
+				></progress>
+			</div>
+		{/if}
+	{/each}
+</div>

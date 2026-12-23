@@ -1,7 +1,7 @@
 {
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
 	"productName": "Quran Caption",
-	"version": "3.8.82",
+	"version": "4.0.0",
 	"identifier": "com.qurancaption",
 	"build": {
 		"frontendDist": "../build",
@@ -10,12 +10,13 @@
 		"beforeBuildCommand": "npm run build"
 	},
 	"app": {
+		"macOSPrivateApi": true,
 		"windows": [
 			{
 				"title": "Quran Caption",
 				"height": 768,
-				"width": 1024,
-				"minWidth": 1024,
+				"width": 1048,
+				"minWidth": 1048,
 				"minHeight": 768,
 				"resizable": true,
 				"fullscreen": false,
@@ -93,10 +94,7 @@
 		],
 		"resources": [
 			"binaries/**/*",
-			"resources/notifications/**/*",
-			"resources/quran_caption_intro.png",
-			"resources/quran_caption_intro_phone.png",
-			"python/**/*"
+			"resources/notifications/**/*"
 		],
 		"icon": [
 			"icons/32x32.png",
@@ -137,9 +135,6 @@
 		},
 		"updater": {
 			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1RkVENzQxMDIzODU2MzUKUldRMVZqZ0NRZGYrZFVBbHVpUXkzbHpzR2luSEZZRWpFaVd5Vm9KaWJKNjNlcmxXVE1TOTZBUW0K",
-			"endpoints": [
-				"https://github.com/zonetecde/QuranCaption/releases/latest/download/latest.json"
-			],
 			"windows": {
 				"installMode": "passive"
 			}

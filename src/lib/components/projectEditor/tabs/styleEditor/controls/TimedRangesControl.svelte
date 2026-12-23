@@ -1,19 +1,20 @@
 <script lang="ts">
+	import { timelineSecondsToMs } from '$lib/core/time';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		appendTimedOverlayRange,
-		getTimedOverlayRanges,
+		normalizeTimedOverlayRanges,
 		updateTimedOverlayRange,
 		type TimedOverlayRange
-	} from '$lib/services/TimedOverlayRanges';
+	} from '$lib/services/styles/TimedOverlayRanges';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 	import { msToTimeValue } from './utils';
 
 	let { value, onChange }: { value: StyleControlValue; onChange: ApplyStyleControlValue } =
 		$props();
 
-	const ranges = $derived(() => getTimedOverlayRanges(value, 0, 10000));
+	const ranges = $derived(() => normalizeTimedOverlayRanges(value));
 
 	/**
 	 * Convertit la valeur d'un input temporel en millisecondes.
@@ -21,8 +22,9 @@
 	 * @returns {number} Temps en millisecondes.
 	 */
 	function parseTimeValue(value: string): number {
-		const [hours, minutes, seconds] = value.split(':').map(Number);
-		return (hours * 3600 + minutes * 60 + seconds) * 1000;
+		const [hours, minutes, seconds = 0] = value.split(':').map(Number);
+		if (![hours, minutes, seconds].every(Number.isFinite)) return Number.NaN;
+		return timelineSecondsToMs(hours * 3600 + minutes * 60 + seconds);
 	}
 
 	/**
@@ -84,7 +86,7 @@
 			</div>
 
 			<div class="grid grid-cols-2 gap-2">
-				{#each [['startTime', $LL.editor.startTimeLabel()], ['endTime', $LL.editor.endTimeLabel()]] as [field, label]}
+				{#each [['startTime', $LL.editor.startTimeLabel()], ['endTime', $LL.editor.endTimeLabel()]] as [field, label] (field)}
 					{@const inputId = `timed-range-${index}-${field}`}
 					<div class="flex min-w-0 flex-col gap-1">
 						<label for={inputId} class="text-[11px] text-secondary">{label}</label>

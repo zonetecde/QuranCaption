@@ -1,11 +1,12 @@
 <script lang="ts">
-	import Exporter, { type YouTubeChaptersChoice } from '$lib/classes/Exporter';
-	import { SubtitleClip } from '$lib/classes/Clip.svelte';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import Exporter from '$lib/services/export/Exporter';
+	import type { YouTubeChaptersChoice } from '$lib/services/export/youtubeChapters';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { onMount } from 'svelte';
-	import { slide } from 'svelte/transition';
+
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -32,7 +33,6 @@
 			chapterFormat: () => string;
 			textFormat: () => string;
 			placeholders: () => string;
-			noTranslation: () => string;
 			translationForVerse: () => string;
 		}
 	);
@@ -111,186 +111,158 @@
 			globalState.getExportState.ytbChaptersChoice = 'Each Verse';
 		}
 	});
+
+	import { chapterWarning, generateYouTubeChapters } from '$lib/services/export/youtubeChapters';
+	const opts = $derived(globalState.getExportState);
+	const pref = $derived(globalState.settings!.exportSettings);
+	const editions = $derived(globalState.getProjectTranslation.addedTranslationEditions);
+	const withTranslation = $derived(opts.ytbChaptersFormat.includes('<verse-translation>'));
+	let text = $state('');
+	let durationMs = $state(0);
+	import { promotionDuration } from '$lib/services/export/exportRanges';
+	const warning = $derived(
+		($LL.export.desk as unknown as { chapterWarning: () => string }).chapterWarning()
+	);
+	let field: HTMLTextAreaElement;
+	let error = $state('');
+	const choices = $derived([
+		['Each Surah', $LL.export.chapterPerSurah()],
+		['Each Verse', $LL.export.chapterPerVerse()],
+		['Each Hizb', $LL.export.chapterPerHizb()],
+		['Each Juz', $LL.export.chapterPerJuz()],
+		['Each Rub', $LL.export.chapterPerRub()]
+	]);
+	$effect(() => {
+		const project = globalState.currentProject!;
+		let active = true;
+		if (
+			withTranslation &&
+			editions.length &&
+			!editions.some((edition) => edition.name === opts.ytbChaptersTranslationEditionName)
+		) {
+			opts.ytbChaptersTranslationEditionName = editions[0].name;
+		}
+		error = '';
+		void JSON.stringify(opts.skipRanges);
+		void opts.exportWithoutBackground;
+		const outro =
+			pref.includeQuranCaptionPromotion &&
+			pref.quranCaptionPromotionPosition === 'end' &&
+			!opts.exportWithoutBackground;
+		void generateYouTubeChapters(
+			project,
+			opts.ytbChaptersChoice,
+			opts.exportOnlyRecitation,
+			opts.ytbChaptersFormat,
+			pref.includeQuranCaptionPromotion && pref.quranCaptionPromotionPosition === 'start'
+		)
+			.then((result) => {
+				if (!active) return;
+				durationMs = result.durationMs + (outro ? promotionDuration(result.durationMs) : 0);
+				text = result.content.replace(/^YouTube Chapters:\s*/, '').trim();
+			})
+			.catch((reason) => {
+				if (active) {
+					text = '';
+					error = String(reason);
+				}
+			});
+		return () => {
+			active = false;
+		};
+	});
 </script>
 
-<!-- Export YouTube Chapters Configuration -->
-<div
-	class="flex h-full min-h-0 flex-col rounded-lg border border-color bg-secondary p-6 pb-2"
-	transition:slide
->
-	<div class="min-h-0 flex-1 overflow-y-auto -mx-6 px-6">
-		<!-- Section Title -->
-		<div class="mb-6">
-			<h3 class="text-lg font-semibold text-primary mb-2">{$LL.export.exportYoutubeChapters()}</h3>
-			<p class="text-thirdly text-sm">
-				{$LL.export.exportYoutubeChaptersDescription()}
-			</p>
-		</div>
-
-		<!-- Chapter Generation Options -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.chapterGeneration()}</h4>
-			<p class="text-thirdly text-sm mb-4">{$LL.export.chapterGenerationDescription()}</p>
-
-			<div class="space-y-4">
-				<label
-					class="flex items-center gap-3 cursor-pointer group bg-accent rounded-lg p-4 border border-color hover:border-accent-primary transition-colors"
-				>
-					<input
-						type="radio"
-						name="ytb-chapters"
-						value="Each Surah"
-						checked={globalState.getExportState.ytbChaptersChoice === 'Each Surah'}
-						onchange={selectChapterChoice}
-						class="w-4 h-4 text-accent-primary"
-					/>
-					<div class="flex-1">
-						<span class="text-secondary font-medium group-hover:text-primary transition-colors">
-							{$LL.export.chapterPerSurah()}
-						</span>
-						<p class="text-thirdly text-xs mt-1">
-							{$LL.export.chapterPerSurahDescription()}
-						</p>
-					</div>
-				</label>
-
-				<label
-					class="flex items-center gap-3 cursor-pointer group bg-accent rounded-lg p-4 border border-color hover:border-accent-primary transition-colors"
-				>
-					<input
-						type="radio"
-						name="ytb-chapters"
-						value="Each Verse"
-						checked={globalState.getExportState.ytbChaptersChoice === 'Each Verse'}
-						onchange={selectChapterChoice}
-						class="w-4 h-4 text-accent-primary"
-					/>
-					<div class="flex-1">
-						<span class="text-secondary font-medium group-hover:text-primary transition-colors">
-							{$LL.export.chapterPerVerse()}
-						</span>
-						<p class="text-thirdly text-xs mt-1">
-							{$LL.export.chapterPerVerseDescription()}
-						</p>
-					</div>
-				</label>
-
-				{#each [{ value: 'Each Hizb', title: $LL.export.chapterPerHizb(), description: $LL.export.chapterPerHizbDescription() }, { value: 'Each Juz', title: $LL.export.chapterPerJuz(), description: $LL.export.chapterPerJuzDescription() }, { value: 'Each Rub', title: $LL.export.chapterPerRub(), description: $LL.export.chapterPerRubDescription() }] as option (option.value)}
-					<label
-						class="flex items-center gap-3 cursor-pointer group bg-accent rounded-lg p-4 border border-color hover:border-accent-primary transition-colors"
-					>
-						<input
-							type="radio"
-							name="ytb-chapters"
-							value={option.value}
-							checked={globalState.getExportState.ytbChaptersChoice === option.value}
-							onchange={selectChapterChoice}
-							class="w-4 h-4 text-accent-primary"
-						/>
-						<div class="flex-1">
-							<span class="text-secondary font-medium group-hover:text-primary transition-colors">
-								{option.title}
-							</span>
-							<p class="text-thirdly text-xs mt-1">{option.description}</p>
-						</div>
-					</label>
-				{/each}
-			</div>
-		</div>
-
-		<!-- Custom Format -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{chapterCopy.chapterFormat()}</h4>
-			<div class="space-y-4">
-				<div>
-					<label for="ytb-chapters-format" class="text-secondary text-sm font-medium">
-						{chapterCopy.textFormat()}
-					</label>
-					<textarea
-						id="ytb-chapters-format"
-						class="mt-2 min-h-24 w-full rounded-lg border border-color bg-accent p-3 text-sm text-primary outline-none focus:border-accent-primary"
-						bind:value={globalState.getExportState.ytbChaptersFormat}
-						onchange={saveChapterFormat}
-					></textarea>
-					<p class="mt-2 text-xs text-thirdly">
-						{chapterCopy.placeholders()}: {chapterPlaceholders.join(', ')}
-					</p>
-				</div>
-
-				<div>
-					<label for="ytb-chapters-translation" class="text-secondary text-sm font-medium">
-						{chapterCopy.translationForVerse()}
-					</label>
-					<select
-						id="ytb-chapters-translation"
-						class="mt-2 w-full rounded-lg border border-color bg-accent p-3 text-sm text-primary outline-none focus:border-accent-primary"
-						bind:value={globalState.getExportState.ytbChaptersTranslationEditionName}
-					>
-						<option value="">{chapterCopy.noTranslation()}</option>
-						{#each globalState.getProjectTranslation.addedTranslationEditions as edition (edition.name)}
-							<option value={edition.name}>{edition.author}</option>
-						{/each}
-					</select>
-				</div>
-			</div>
-		</div>
-
-		<!-- Usage Instructions -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.howToUse()}</h4>
-			<div class="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4">
-				<div class="flex items-start gap-3">
-					<div class="text-blue-400 text-lg flex-shrink-0">ℹ️</div>
-					<div>
-						<span class="text-[var(--text-primary)] text-sm font-medium"
-							>{$LL.export.youtubeIntegration()}</span
-						>
-						<p class="text-secondary text-xs mt-1">
-							{$LL.export.youtubeIntegrationDescription()}
-						</p>
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<!-- Export Filename -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.exportFileName()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<p class="text-thirdly text-sm mb-4">
-					{$LL.export.enterExportFileName()}
-				</p>
-
-				<div class="flex flex-col gap-2">
-					<input
-						type="text"
-						class="input w-full"
-						placeholder={globalState.currentProject?.detail.generateExportFileName()}
-						bind:value={globalState.getExportState.customFileName}
-					/>
-					<p class="text-thirdly text-xs italic">
-						{$LL.export.fileExtensionAddedAutomatically()}
-					</p>
-				</div>
-			</div>
-		</div>
-
-		<!-- Export Folder -->
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.exportFolder()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<ExportFolderPicker />
-			</div>
-		</div>
-	</div>
-
-	<!-- Export Button -->
-	<div class="flex flex-shrink-0 flex-col items-center border-t border-color pt-2">
-		<button class="btn-accent px-6 py-3 font-medium" onclick={Exporter.exportYtbChapters}>
-			{$LL.export.exportYoutubeChaptersButton()}
-		</button>
-		<p class="text-thirdly text-xs mt-2 text-center">
-			{$LL.export.exportYoutubeChaptersButtonDescription()}
-		</p>
-	</div>
+<aside class="left">
+	<h2>{$LL.export.youtubeChaptersOption()}</h2>
+	<section>
+		<strong>{$LL.export.chapterGeneration()}</strong>{#each choices as c}<button
+				value={c[0]}
+				aria-pressed={c[0] === opts.ytbChaptersChoice}
+				onclick={selectChapterChoice}>{c[1]}</button
+			>{/each}
+	</section>
+	<section>
+		<label class="pair"
+			>{$LL.export.exportOnlyRecitation()}<input
+				type="checkbox"
+				bind:checked={opts.exportOnlyRecitation}
+			/></label
+		>
+	</section>
+</aside>
+<div class="center copy">
+	<strong>{$LL.export.youtubeChaptersOption()}</strong><textarea
+		aria-label={$LL.export.youtubeChaptersOption()}
+		class="mt-4 p-4! h-2/3! min-h-24!"
+		bind:value={text}
+	></textarea>
+	<p>{error || $LL.export.youtubeIntegrationDescription()}</p>
+	{#if !error && durationMs && chapterWarning(text, durationMs)}<small role="status"
+			>{warning}</small
+		>{/if}
 </div>
+<aside class="right">
+	<h2>{chapterCopy.chapterFormat()}</h2>
+	<section>
+		<label
+			>{chapterCopy.textFormat()}<textarea
+				spellcheck="false"
+				bind:this={field}
+				bind:value={opts.ytbChaptersFormat}
+				onchange={saveChapterFormat}
+			></textarea></label
+		>
+		{#if withTranslation}
+			<label>
+				{chapterCopy.translationForVerse()}
+				{#if editions.length}
+					<select bind:value={opts.ytbChaptersTranslationEditionName}>
+						{#each editions as edition}<option value={edition.name}
+								>{edition.language} {edition.author}</option
+							>{/each}
+					</select>
+				{:else}
+					<span class="danger-color">{$LL.editor.noTranslationsAvailable()}</span>
+				{/if}
+			</label>
+		{/if}
+		<strong>{$LL.export.desk.insert()}</strong>
+		<div>
+			{#each chapterPlaceholders as token}<button
+					onclick={() => {
+						field.setRangeText(token, field.selectionStart, field.selectionEnd, 'end');
+						opts.ytbChaptersFormat = field.value;
+						saveChapterFormat();
+						field.focus();
+					}}>＋ {token}</button
+				>{/each}
+		</div>
+		<ExportFolderPicker />
+	</section>
+</aside>
+<footer>
+	<button disabled={!text.trim()} onclick={() => navigator.clipboard.writeText(text)}
+		>{$LL.common.copy()}</button
+	><button
+		class="primary"
+		disabled={!text.trim()}
+		onclick={() => Exporter.exportYtbChapters(globalState.currentProject!, text)}
+		>{$LL.export.exportYoutubeChapters()}</button
+	>
+</footer>
+
+<style>
+	.left button {
+		border: 1px solid var(--line);
+		min-height: 44px !important;
+	}
+	.left button[aria-pressed='true'] {
+		border-color: var(--blue);
+	}
+	.copy p {
+		font-size: var(--ui-meta);
+		color: var(--text-thirdly);
+		margin-top: 8px;
+	}
+</style>

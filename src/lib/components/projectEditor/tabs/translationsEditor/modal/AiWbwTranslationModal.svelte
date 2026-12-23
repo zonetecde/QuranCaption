@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import type {
 		ActivityTone,
 		AiWbwTranslationCandidate,
@@ -9,8 +11,7 @@
 		WbwTranslationChunkEventPayload,
 		WbwTranslationCompleteEventPayload,
 		WbwTranslationStatusEventPayload
-	} from '$lib/services/AiWbwTranslationMappingTypes';
-	import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
+	} from '$lib/services/ai/AiWbwTranslationMappingTypes';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
 	import AiStreamingWorkerGrid from './shared/AiStreamingWorkerGrid.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
@@ -23,10 +24,10 @@
 		estimateAiWbwTranslationCost,
 		runAiWbwTranslationBatchStreaming,
 		validateAiWbwTranslationBatchResult
-	} from '$lib/services/AiWbwTranslationMappingService';
-	import { formatUsd } from '$lib/services/AdvancedAITrimming';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/services/ai/AiWbwTranslationMappingService';
+	import { formatUsd, type AdvancedTrimUsage } from '$lib/services/ai/AdvancedAITrimming';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -36,7 +37,7 @@
 		runAiWorkerPool,
 		type AiStreamChunkUpdate,
 		type AiStreamWorker
-	} from '$lib/services/AiWorkerPool';
+	} from '$lib/services/ai/AiWorkerPool';
 
 	type ActivityEntry = WbwTranslationActivityEntry;
 	type StatusEventPayload = WbwTranslationStatusEventPayload;
@@ -103,8 +104,8 @@
 	);
 
 	let isRunning = $state(false);
-	let manualMode = $state(!globalState.settings?.aiTranslationSettings.openAiApiKey.trim());
-	const session = new ManualAiSession();
+	const session = new ManualAiSession('community');
+	const manualMode = $derived(session.method !== 'personal');
 	let aiWbwTranslationStartTimeMs = $state(0);
 	let aiWbwTranslationEndTimeMs = $state(0);
 	let completedBatches = $state(0);
@@ -393,24 +394,28 @@
 		});
 
 		resetRunState();
+		const sourceProject = globalState.currentProject;
+		if (!sourceProject) return;
+		const tracks = [edition.name];
+		const lock = translationLock(sourceProject, tracks);
+		if (lock) {
+			toast.error(lock);
+			return;
+		}
+		let valid = projectTask(sourceProject);
+		/** @returns {boolean} Session et pistes encore modifiables. */
+		const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
 		if (manualMode) {
-			const sourceProject = globalState.currentProject;
 			try {
 				manualResponses = await session.prepareBatches(
 					'translation_wbw',
 					batches,
 					validateAiWbwTranslationBatchResult,
-					/**
-					 * Capture le contenu source sans les états de lecture ou de configuration.
-					 * @returns {string} Contenu sérialisé, ou chaîne vide si le projet a changé.
-					 */
-					() =>
-						globalState.currentProject === sourceProject
-							? JSON.stringify(sourceProject?.content.toJSON())
-							: '',
+					/** @returns {string} Validité de la révision de départ. */
+					() => String(isCurrent()),
 					globalState.settings!.aiTranslationSettings.aiWbwTranslationCustomNote
 				);
 			} catch (error) {
@@ -460,19 +465,19 @@
 				);
 
 				try {
-					const response =
-						manualResponses?.get(batch.batchId) ??
-						(await runAiWbwTranslationBatchStreaming({
-							apiKey,
-							endpoint,
-							model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-							reasoningEffort:
-								globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-							batchId: batch.batchId,
-							customPromptNote:
-								globalState.settings!.aiTranslationSettings.aiWbwTranslationCustomNote,
-							batch: batch.request
-						}));
+					const response = manualResponses
+						? manualResponses.get(batch.batchId)!
+						: await runAiWbwTranslationBatchStreaming({
+								apiKey,
+								endpoint,
+								model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
+								reasoningEffort:
+									globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
+								batchId: batch.batchId,
+								customPromptNote:
+									globalState.settings!.aiTranslationSettings.aiWbwTranslationCustomNote,
+								batch: batch.request
+							});
 
 					chunkBuffer.flush();
 					worker.response = response.rawText;
@@ -485,10 +490,13 @@
 					);
 
 					const validation = validateAiWbwTranslationBatchResult(batch, response.parsed);
+					if (!isCurrent()) return;
 					const applyReport = applyAiWbwTranslationValidationSuccess(
+						sourceProject,
 						edition,
 						validation.validSegments
 					);
+					valid = projectTask(sourceProject);
 					const validationFailedSegments = batch.segments.length - validation.validSegments.length;
 
 					if (validationFailedSegments === 0 && applyReport.erroredSegments === 0) {
@@ -543,11 +551,14 @@
 					completedBatches++;
 				}
 			},
-			() => blockingFailure
+			() => blockingFailure || !isCurrent()
 		);
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
+		const blocked = translationLock(sourceProject, tracks);
+		if (blocked) toast.error(blocked);
+		if (!isCurrent()) return;
 		latestSummary = get(LL).editor.aiWbwTranslationRunSummary({
 			successful: successfulSegments,
 			total: aiWbwTranslationEstimate().totalSegments,
@@ -628,20 +639,22 @@
 		const edition = selectedAiWbwTranslationEdition();
 		const helperLanguage = globalState.settings?.persistentUiState.wbwTranslationLanguage ?? 'en';
 		const requestId = ++candidatesRequestId;
-
-		if (!edition) {
-			aiWbwTranslationCandidates = [];
+		const project = globalState.currentProject;
+		aiWbwTranslationCandidates = [];
+		if (!edition || !project) {
+			isLoadingCandidates = false;
 			return;
 		}
 
 		isLoadingCandidates = true;
-		void buildAiWbwTranslationCandidates(edition, helperLanguage)
+		const valid = projectTask(project);
+		void buildAiWbwTranslationCandidates(project, edition, helperLanguage)
 			.then((candidates) => {
-				if (requestId !== candidatesRequestId) return;
+				if (requestId !== candidatesRequestId || !valid()) return;
 				aiWbwTranslationCandidates = candidates;
 			})
 			.catch((error) => {
-				if (requestId !== candidatesRequestId) return;
+				if (requestId !== candidatesRequestId || !valid()) return;
 				aiWbwTranslationCandidates = [];
 				addActivity(
 					'failed',
@@ -665,7 +678,7 @@
 
 <TranslationsEditorModalShell
 	manualSession={session}
-	bind:manual={manualMode}
+	manual={manualMode}
 	busy={isRunning}
 	{close}
 	title={$LL.editor.aiWbwTranslationAssistant()}

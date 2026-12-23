@@ -1,37 +1,30 @@
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { Asset } from '$lib/classes/media/Asset.svelte';
 	import {
-		Asset,
 		AssetClip,
-		AssetType,
-		TrackType,
 		SubtitleClip,
 		PredefinedSubtitleClip
-	} from '$lib/classes';
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { AssetType, TrackType } from '$lib/classes/enums';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { refreshSegmentationContextFromTrack } from '$lib/services/autoSegmentation/context';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
+	import { revalidateTrackTransitions } from '$lib/editor/timeline/timelineTransitions';
+	import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
 	import { invoke } from '@tauri-apps/api/core';
 	import { exists } from '@tauri-apps/plugin-fs';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 
 	type Props = { close: () => void; initialClipId?: number };
-	type MediaSpeedCopy = {
-		mediaSpeed: () => string;
-		mediaSpeedDescription: () => string;
-		mediaSpeedScale: () => string;
-		mediaSpeedHint: () => string;
-		mediaSpeedAdaptSubtitles: () => string;
-		mediaSpeedSuccess: () => string;
-		mediaSpeedFailed: (args: { error: string }) => string;
-	};
 	let { close, initialClipId = 0 }: Props = $props();
 	let selection = $state('');
 	let speed = $state(0);
 	let isProcessing = $state(false);
 	let adaptSubtitles = $state(false);
-	let copy = $derived(get(LL).tools as unknown as MediaSpeedCopy);
+	let copy = $derived(get(LL).tools);
 	let rate = $derived(3 ** (speed / 3));
 	let assets = $derived(
 		globalState.currentProject?.content.assets.filter(
@@ -106,17 +99,20 @@
 			const newAsset = new Asset(outputPath);
 			await newAsset.ensureDurationLoaded();
 			if (globalState.currentProject !== project) return;
-			if (clip && !project.content.timeline.tracks.some((track) => track.clips.includes(clip)))
-				return;
+			const track =
+				clip && project.content.timeline.tracks.find((candidate) => candidate.clips.includes(clip));
+			if (clip && (!track || track.locked)) return;
 
-			ProjectHistoryManager.track(copy.mediaSpeed(), () => {
+			getProjectSession(project).history.track(copy.mediaSpeed(), () => {
 				project.content.assets.unshift(newAsset);
 				if (clip) {
 					const previousEndTime = clip.endTime;
 					clip.assetId = newAsset.id;
 					clip.sourceStartTime = Math.round(clip.sourceStartTime / speedRate);
+					clip.retimeKeys(0, speedRate);
 					clip.duration = Math.max(1, Math.round((clip.endTime - clip.startTime) / speedRate));
 					clip.endTime = clip.startTime + clip.duration;
+					if (track) revalidateTrackTransitions(project, track);
 					if (shouldAdaptSubtitles) {
 						/**
 						 * Recale un instant autour de la portion audio modifiée.
@@ -153,7 +149,7 @@
 						}
 						refreshSegmentationContextFromTrack(false, project);
 					}
-					project.detail.updateVideoDetailAttributes();
+					project.detail.updateVideoDetailAttributes(project.content.timeline);
 				}
 			});
 			globalState.updateVideoPreviewUI();
@@ -169,24 +165,17 @@
 </script>
 
 <div
-	class="bg-secondary w-[560px] max-w-[calc(100vw-2rem)] rounded-xl shadow-2xl overflow-hidden border border-color"
+	use:modalSheet={close}
+	class="modal-surface flex flex-col modal-tool w-[560px] max-w-[calc(100vw-2rem)] overflow-hidden"
 >
-	<div class="bg-accent-primary/10 p-6 border-b border-color flex items-start gap-3">
-		<span class="material-icons text-accent-primary text-3xl">speed</span>
-		<div class="flex-1">
-			<h2 class="text-xl font-bold text-primary">{copy.mediaSpeed()}</h2>
-			<p class="text-secondary text-sm mt-1">{copy.mediaSpeedDescription()}</p>
-		</div>
-		<button
-			onclick={close}
-			disabled={isProcessing}
-			aria-label={$LL.common.close()}
-			class="text-thirdly hover:text-primary"
-		>
-			<span class="material-icons">close</span>
-		</button>
-	</div>
-	<div class="p-6 space-y-5">
+	<ModalHeader
+		icon="speed"
+		title={copy.mediaSpeed()}
+		subtitle={copy.mediaSpeedDescription()}
+		{close}
+		disabled={isProcessing}
+	/>
+	<div class="overflow-y-auto p-6 space-y-5">
 		<label class="block space-y-2">
 			<span class="text-sm font-semibold text-secondary">{$LL.tools.selectAsset()}</span>
 			<select
@@ -199,7 +188,8 @@
 					{#each clipOptions as { clip, asset, index, trackType } (clip.id)}
 						<option value={`clip:${clip.id}`}>
 							{trackType === TrackType.Audio ? $LL.status.audio() : $LL.status.video()}
-							#{index + 1} · {asset.fileName}
+							#{index + 1}
+							{asset.fileName}
 						</option>
 					{/each}
 				</optgroup>
@@ -261,7 +251,7 @@
 			</label>
 		{/if}
 	</div>
-	<div class="p-6 border-t border-color flex justify-end gap-3">
+	<div class="modal-footer flex flex-wrap items-center gap-3 justify-end">
 		<button class="btn px-5 py-2" onclick={close} disabled={isProcessing}
 			>{$LL.common.cancel()}</button
 		>

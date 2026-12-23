@@ -1,15 +1,14 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import toast from 'svelte-5-french-toast';
-	import { subdivideLongSubtitleSegments } from '$lib/services/AutoSegmentation';
+	import { subdivideLongSubtitleSegments } from '$lib/services/segmentation/split';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import ModalManager from '$lib/components/modals/ModalManager';
 
 	const LL_ = get(LL);
 
 	let hasWbwTimestamps = $derived(
-		globalState.currentProject ? globalState.getSubtitleTrack.hasWordByWordTimestamps() : false
+		globalState.currentProject ? globalState.getRecitationTrack.hasWordByWordTimestamps() : false
 	);
 
 	const SUBDIVIDE_MIN_LIMIT = 1;
@@ -70,31 +69,21 @@
 		const numericMinWords = Number(minWordsPerSegment);
 		const safeMinWordsPerSegment =
 			enableMinWords && Number.isFinite(numericMinWords)
-				? Math.min(
-						minWordsUpperLimit,
-						Math.max(SUBDIVIDE_MIN_LIMIT, Math.round(numericMinWords))
-					)
+				? Math.min(minWordsUpperLimit, Math.max(SUBDIVIDE_MIN_LIMIT, Math.round(numericMinWords)))
 				: 0;
-		const splitCount = await subdivideLongSubtitleSegments({
-			minWordsPerSegment: safeMinWordsPerSegment
-		});
+		const splitCount = await subdivideLongSubtitleSegments(
+			globalState.currentProject!,
+			globalState.getSubtitlesEditorState,
+			{
+				minWordsPerSegment: safeMinWordsPerSegment
+			}
+		);
 		if (splitCount <= 0) {
 			toast(LL_.editor.noSubtitlesMatchSplitRules());
 			return;
 		}
 
-		toast.success(
-			LL_.editor.splitApplied({ count: splitCount, plural: splitCount > 1 ? 's were' : ' was' })
-		);
-	}
-
-	/**
-	 * Ouvre l'assistant IA de découpage sémantique.
-	 *
-	 * @returns {Promise<void>} Résolution après fermeture de l'assistant.
-	 */
-	async function handleAiSemanticSplit(): Promise<void> {
-		await ModalManager.aiSubtitleSplitModal();
+		toast.success(LL_.editor.splitApplied({ count: splitCount }));
 	}
 
 	$effect(() => {
@@ -317,19 +306,6 @@
 		>
 			<span class="material-icons text-base">call_split</span>
 			{$LL.editor.split()}
-		</button>
-	</div>
-
-	<div class="bg-accent rounded-lg p-4 space-y-3">
-		<p class="text-sm font-medium text-primary">{$LL.editor.aiSemanticSplitAssistant()}</p>
-		<p class="text-xs text-secondary">{$LL.editor.aiSemanticSplitDescription()}</p>
-		<button
-			class="btn-accent w-full px-3 py-2 rounded-md text-sm flex items-center justify-center gap-2"
-			type="button"
-			onclick={handleAiSemanticSplit}
-		>
-			<span class="material-icons text-base">auto_fix_high</span>
-			{$LL.editor.aiSemanticSplit()}
 		</button>
 	</div>
 {/if}

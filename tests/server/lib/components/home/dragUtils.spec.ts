@@ -21,15 +21,15 @@ describe('dragUtils', () => {
 
 	it('maps explorer node ids back to explorer selections', () => {
 		expect(getExplorerSelectionFromNodeId('all')).toEqual(ALL_PROJECTS_SELECTION);
-		expect(getExplorerSelectionFromNodeId('reciter:Yasser Al Dosari')).toEqual({
-			kind: 'reciter',
+		expect(getExplorerSelectionFromNodeId('recitation:Yasser Al Dosari')).toEqual({
+			kind: 'recitation',
 			reciter: 'Yasser Al Dosari'
 		});
-		expect(getExplorerSelectionFromNodeId('type:Yasser Al Dosari:salat')).toEqual({
-			kind: 'type',
-			reciter: 'Yasser Al Dosari',
-			projectType: 'Prayer'
+		expect(getExplorerSelectionFromNodeId('speech:Voice')).toEqual({
+			kind: 'speech',
+			reciter: 'Voice'
 		});
+		expect(getExplorerSelectionFromNodeId(null)).toBeNull();
 		expect(getExplorerSelectionFromNodeId('unknown')).toBeNull();
 	});
 });

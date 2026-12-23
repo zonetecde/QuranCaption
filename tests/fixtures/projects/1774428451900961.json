@@ -1,0 +1,1478 @@
+{
+  "version": 4,
+  "kind": "recitation",
+  "detail": {
+    "id": 1774428451900961,
+    "verseRange": {
+      "parts": [
+        {
+          "surah": 1,
+          "verseStart": 2,
+          "verseEnd": 7
+        }
+      ]
+    },
+    "duration": {
+      "ms": 48013
+    },
+    "name": "Tutorial Project",
+    "reciter": "Yasser Al-Dosari",
+    "createdAt": "2026-03-25T08:47:31.900Z",
+    "updatedAt": "2026-08-03T11:52:43.308Z",
+    "percentageCaptioned": 100,
+    "status": {
+      "status": "Not Set",
+      "color": "#ffffff"
+    },
+    "translations": {
+      "Mustafa Khattab Allah Edition": 100
+    }
+  },
+  "content": {
+    "timeline": {
+      "tracks": [
+        {
+          "type": "CustomClip",
+          "clips": [],
+          "id": 1
+        },
+        {
+          "type": "Subtitle",
+          "clips": [
+            {
+              "id": 1785757616952739,
+              "type": "quran-verse",
+              "surah": 1,
+              "verse": 1,
+              "startWordIndex": 0,
+              "endWordIndex": 3,
+              "wbwTranslation": [
+                "In (the) name",
+                "(of) Allah",
+                "the Most Gracious",
+                "the Most Merciful"
+              ],
+              "isFullVerse": true,
+              "isLastWordsOfVerse": true,
+              "alignmentMetadata": {
+                "source": "api",
+                "segment": 1,
+                "refFrom": "1:1:1",
+                "refTo": "1:1:4",
+                "matchedText": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",
+                "timeFrom": 0.2,
+                "timeTo": 3.22,
+                "words": [
+                  {
+                    "location": "1:1:1",
+                    "start": 0,
+                    "end": 0.58
+                  },
+                  {
+                    "location": "1:1:2",
+                    "start": 0.58,
+                    "end": 1.21
+                  },
+                  {
+                    "location": "1:1:3",
+                    "start": 1.21,
+                    "end": 2.16
+                  },
+                  {
+                    "location": "1:1:4",
+                    "start": 2.16,
+                    "end": 3.02
+                  }
+                ]
+              },
+              "wbwTimestampsManuallyEdited": false,
+              "visualMerges": {},
+              "hasBeenVerified": false,
+              "translations": {
+                "eng-mustafakhattaba": {
+                  "type": "verse",
+                  "startWordIndex": 0,
+                  "endWordIndex": 9,
+                  "isBruteForce": false,
+                  "inlineStyleRuns": [
+                    {
+                      "startWordIndex": 6,
+                      "endWordIndex": 9,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    }
+                  ],
+                  "wbwRanges": [
+                    {
+                      "arabicWordIndex": 0,
+                      "startUnitIndex": 0,
+                      "endUnitIndex": 2
+                    },
+                    {
+                      "arabicWordIndex": 1,
+                      "startUnitIndex": 3,
+                      "endUnitIndex": 4
+                    },
+                    {
+                      "arabicWordIndex": 2,
+                      "startUnitIndex": 5,
+                      "endUnitIndex": 7
+                    },
+                    {
+                      "arabicWordIndex": 3,
+                      "startUnitIndex": 8,
+                      "endUnitIndex": 9
+                    }
+                  ],
+                  "text": "In the Name of Allah— the Most Compassionate, Most Merciful.",
+                  "status": "completed by default"
+                }
+              },
+              "text": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",
+              "arabicInlineStyleRuns": [],
+              "needsLongReview": false,
+              "needsWbwTimestampReview": false,
+              "comeFromIA": false,
+              "confidence": null,
+              "needsReview": false,
+              "needsCoverageReview": false,
+              "startTime": 200,
+              "endTime": 3220,
+              "duration": 3020,
+              "showWaveform": false
+            },
+            {
+              "id": 1785757033064579,
+              "type": "quran-verse",
+              "surah": 1,
+              "verse": 2,
+              "startWordIndex": 0,
+              "endWordIndex": 3,
+              "wbwTranslation": [
+                "All praises and thanks",
+                "(be) to Allah",
+                "(the) Lord",
+                "(of all) the worlds"
+              ],
+              "isFullVerse": true,
+              "isLastWordsOfVerse": true,
+              "alignmentMetadata": {
+                "source": "api",
+                "segment": 2,
+                "refFrom": "1:2:1",
+                "refTo": "1:2:4",
+                "matchedText": "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ",
+                "timeFrom": 3.36,
+                "timeTo": 9.1,
+                "words": [
+                  {
+                    "location": "1:2:1",
+                    "start": 0,
+                    "end": 0.54
+                  },
+                  {
+                    "location": "1:2:2",
+                    "start": 0.54,
+                    "end": 1.29
+                  },
+                  {
+                    "location": "1:2:3",
+                    "start": 1.29,
+                    "end": 1.79
+                  },
+                  {
+                    "location": "1:2:4",
+                    "start": 1.79,
+                    "end": 5.74
+                  }
+                ]
+              },
+              "wbwTimestampsManuallyEdited": false,
+              "visualMerges": {},
+              "hasBeenVerified": false,
+              "translations": {
+                "eng-mustafakhattaba": {
+                  "type": "verse",
+                  "startWordIndex": 0,
+                  "endWordIndex": 8,
+                  "isBruteForce": false,
+                  "inlineStyleRuns": [
+                    {
+                      "startWordIndex": 5,
+                      "endWordIndex": 8,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    }
+                  ],
+                  "wbwRanges": [
+                    {
+                      "arabicWordIndex": 0,
+                      "startUnitIndex": 0,
+                      "endUnitIndex": 1
+                    },
+                    {
+                      "arabicWordIndex": 1,
+                      "startUnitIndex": 2,
+                      "endUnitIndex": 4
+                    },
+                    {
+                      "arabicWordIndex": 2,
+                      "startUnitIndex": 5,
+                      "endUnitIndex": 5
+                    },
+                    {
+                      "arabicWordIndex": 3,
+                      "startUnitIndex": 6,
+                      "endUnitIndex": 8
+                    }
+                  ],
+                  "text": "All praise is for Allah— Lord of all worlds,",
+                  "status": "completed by default"
+                }
+              },
+              "text": "ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ",
+              "arabicInlineStyleRuns": [],
+              "needsLongReview": false,
+              "needsWbwTimestampReview": false,
+              "comeFromIA": true,
+              "confidence": 0.885,
+              "needsReview": false,
+              "needsCoverageReview": false,
+              "startTime": 3360,
+              "endTime": 9100,
+              "duration": 5740,
+              "showWaveform": false
+            },
+            {
+              "id": 1785757033064580,
+              "type": "quran-verse",
+              "surah": 1,
+              "verse": 3,
+              "startWordIndex": 0,
+              "endWordIndex": 1,
+              "wbwTranslation": [
+                "The Most Gracious",
+                "the Most Merciful"
+              ],
+              "isFullVerse": true,
+              "isLastWordsOfVerse": true,
+              "alignmentMetadata": {
+                "source": "api",
+                "segment": 3,
+                "refFrom": "1:3:1",
+                "refTo": "1:3:2",
+                "matchedText": "ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
+                "timeFrom": 9.8,
+                "timeTo": 15.76,
+                "words": [
+                  {
+                    "location": "1:3:1",
+                    "start": 0,
+                    "end": 1.17
+                  },
+                  {
+                    "location": "1:3:2",
+                    "start": 1.17,
+                    "end": 5.96
+                  }
+                ]
+              },
+              "wbwTimestampsManuallyEdited": false,
+              "visualMerges": {},
+              "hasBeenVerified": false,
+              "translations": {
+                "eng-mustafakhattaba": {
+                  "type": "verse",
+                  "startWordIndex": 0,
+                  "endWordIndex": 4,
+                  "isBruteForce": false,
+                  "inlineStyleRuns": [
+                    {
+                      "startWordIndex": 1,
+                      "endWordIndex": 4,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    }
+                  ],
+                  "wbwRanges": [
+                    {
+                      "arabicWordIndex": 0,
+                      "startUnitIndex": 0,
+                      "endUnitIndex": 2
+                    },
+                    {
+                      "arabicWordIndex": 1,
+                      "startUnitIndex": 3,
+                      "endUnitIndex": 4
+                    }
+                  ],
+                  "text": "the Most Compassionate, Most Merciful,",
+                  "status": "completed by default"
+                }
+              },
+              "text": "ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",
+              "arabicInlineStyleRuns": [],
+              "needsLongReview": false,
+              "needsWbwTimestampReview": false,
+              "comeFromIA": true,
+              "confidence": 1,
+              "needsReview": false,
+              "needsCoverageReview": false,
+              "startTime": 9800,
+              "endTime": 15760,
+              "duration": 5960,
+              "showWaveform": false
+            },
+            {
+              "id": 1785757033064581,
+              "type": "quran-verse",
+              "surah": 1,
+              "verse": 4,
+              "startWordIndex": 0,
+              "endWordIndex": 2,
+              "wbwTranslation": [
+                "Master",
+                "(of the) Day",
+                "(of) [the] Judgment"
+              ],
+              "isFullVerse": true,
+              "isLastWordsOfVerse": true,
+              "alignmentMetadata": {
+                "source": "api",
+                "segment": 4,
+                "refFrom": "1:4:1",
+                "refTo": "1:4:3",
+                "matchedText": "مَـٰلِكِ يَوْمِ ٱلدِّينِ",
+                "timeFrom": 16.24,
+                "timeTo": 22.235,
+                "words": [
+                  {
+                    "location": "1:4:1",
+                    "start": 0,
+                    "end": 0.81
+                  },
+                  {
+                    "location": "1:4:2",
+                    "start": 0.81,
+                    "end": 1.31
+                  },
+                  {
+                    "location": "1:4:3",
+                    "start": 1.31,
+                    "end": 5.995
+                  }
+                ]
+              },
+              "wbwTimestampsManuallyEdited": false,
+              "visualMerges": {},
+              "hasBeenVerified": false,
+              "translations": {
+                "eng-mustafakhattaba": {
+                  "type": "verse",
+                  "startWordIndex": 0,
+                  "endWordIndex": 5,
+                  "isBruteForce": false,
+                  "inlineStyleRuns": [
+                    {
+                      "startWordIndex": 0,
+                      "endWordIndex": 0,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    },
+                    {
+                      "startWordIndex": 3,
+                      "endWordIndex": 5,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    }
+                  ],
+                  "wbwRanges": [
+                    {
+                      "arabicWordIndex": 0,
+                      "startUnitIndex": 0,
+                      "endUnitIndex": 0
+                    },
+                    {
+                      "arabicWordIndex": 1,
+                      "startUnitIndex": 1,
+                      "endUnitIndex": 3
+                    },
+                    {
+                      "arabicWordIndex": 2,
+                      "startUnitIndex": 4,
+                      "endUnitIndex": 5
+                    }
+                  ],
+                  "text": "Master of the Day of Judgment.",
+                  "status": "completed by default"
+                }
+              },
+              "text": "مَٰلِكِ يَوۡمِ ٱلدِّينِ",
+              "arabicInlineStyleRuns": [],
+              "needsLongReview": false,
+              "needsWbwTimestampReview": false,
+              "comeFromIA": true,
+              "confidence": 1,
+              "needsReview": false,
+              "needsCoverageReview": false,
+              "startTime": 16240,
+              "endTime": 22235,
+              "duration": 5995,
+              "showWaveform": false
+            },
+            {
+              "id": 1785757033064709,
+              "type": "quran-verse",
+              "surah": 1,
+              "verse": 5,
+              "startWordIndex": 0,
+              "endWordIndex": 3,
+              "wbwTranslation": [
+                "You Alone",
+                "we worship",
+                "and You Alone",
+                "we ask for help"
+              ],
+              "isFullVerse": true,
+              "isLastWordsOfVerse": true,
+              "alignmentMetadata": {
+                "source": "api",
+                "segment": 5,
+                "refFrom": "1:5:1",
+                "refTo": "1:5:4",
+                "matchedText": "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+                "timeFrom": 22.435,
+                "timeTo": 29.095,
+                "words": [
+                  {
+                    "location": "1:5:1",
+                    "start": 0,
+                    "end": 0.93
+                  },
+                  {
+                    "location": "1:5:2",
+                    "start": 0.93,
+                    "end": 1.54
+                  },
+                  {
+                    "location": "1:5:3",
+                    "start": 1.54,
+                    "end": 2.51
+                  },
+                  {
+                    "location": "1:5:4",
+                    "start": 2.51,
+                    "end": 6.66
+                  }
+                ]
+              },
+              "wbwTimestampsManuallyEdited": false,
+              "visualMerges": {},
+              "hasBeenVerified": false,
+              "translations": {
+                "eng-mustafakhattaba": {
+                  "type": "verse",
+                  "startWordIndex": 0,
+                  "endWordIndex": 10,
+                  "isBruteForce": false,
+                  "inlineStyleRuns": [
+                    {
+                      "startWordIndex": 2,
+                      "endWordIndex": 3,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    },
+                    {
+                      "startWordIndex": 7,
+                      "endWordIndex": 10,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    }
+                  ],
+                  "wbwRanges": [
+                    {
+                      "arabicWordIndex": 0,
+                      "startUnitIndex": 0,
+                      "endUnitIndex": 1
+                    },
+                    {
+                      "arabicWordIndex": 1,
+                      "startUnitIndex": 2,
+                      "endUnitIndex": 3
+                    },
+                    {
+                      "arabicWordIndex": 2,
+                      "startUnitIndex": 4,
+                      "endUnitIndex": 6
+                    },
+                    {
+                      "arabicWordIndex": 3,
+                      "startUnitIndex": 7,
+                      "endUnitIndex": 10
+                    }
+                  ],
+                  "text": "You ˹alone˺ we worship and You ˹alone˺ we ask for help.",
+                  "status": "completed by default"
+                }
+              },
+              "text": "إِيَّاكَ نَعۡبُدُ وَإِيَّاكَ نَسۡتَعِينُ",
+              "arabicInlineStyleRuns": [],
+              "needsLongReview": false,
+              "needsWbwTimestampReview": false,
+              "comeFromIA": true,
+              "confidence": 1,
+              "needsReview": false,
+              "needsCoverageReview": false,
+              "startTime": 22435,
+              "endTime": 29095,
+              "duration": 6660,
+              "showWaveform": false
+            },
+            {
+              "id": 1785757033064710,
+              "type": "quran-verse",
+              "surah": 1,
+              "verse": 6,
+              "startWordIndex": 0,
+              "endWordIndex": 2,
+              "wbwTranslation": [
+                "Guide us",
+                "(to) the path",
+                "the straight"
+              ],
+              "isFullVerse": true,
+              "isLastWordsOfVerse": true,
+              "alignmentMetadata": {
+                "source": "api",
+                "segment": 6,
+                "refFrom": "1:6:1",
+                "refTo": "1:6:3",
+                "matchedText": "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ",
+                "timeFrom": 29.555,
+                "timeTo": 32.185,
+                "words": [
+                  {
+                    "location": "1:6:1",
+                    "start": 0,
+                    "end": 0.66
+                  },
+                  {
+                    "location": "1:6:2",
+                    "start": 0.66,
+                    "end": 1.46
+                  },
+                  {
+                    "location": "1:6:3",
+                    "start": 1.46,
+                    "end": 2.63
+                  }
+                ]
+              },
+              "wbwTimestampsManuallyEdited": false,
+              "visualMerges": {},
+              "hasBeenVerified": false,
+              "translations": {
+                "eng-mustafakhattaba": {
+                  "type": "verse",
+                  "startWordIndex": 0,
+                  "endWordIndex": 5,
+                  "isBruteForce": false,
+                  "inlineStyleRuns": [
+                    {
+                      "startWordIndex": 0,
+                      "endWordIndex": 1,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    },
+                    {
+                      "startWordIndex": 4,
+                      "endWordIndex": 5,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    }
+                  ],
+                  "wbwRanges": [
+                    {
+                      "arabicWordIndex": 0,
+                      "startUnitIndex": 0,
+                      "endUnitIndex": 1
+                    },
+                    {
+                      "arabicWordIndex": 1,
+                      "startUnitIndex": 2,
+                      "endUnitIndex": 3
+                    },
+                    {
+                      "arabicWordIndex": 2,
+                      "startUnitIndex": 4,
+                      "endUnitIndex": 5
+                    }
+                  ],
+                  "text": "Guide us along the Straight Path,",
+                  "status": "completed by default"
+                }
+              },
+              "text": "ٱهۡدِنَا ٱلصِّرَٰطَ ٱلۡمُسۡتَقِيمَ",
+              "arabicInlineStyleRuns": [],
+              "needsLongReview": false,
+              "needsWbwTimestampReview": false,
+              "comeFromIA": true,
+              "confidence": 0.961,
+              "needsReview": false,
+              "needsCoverageReview": false,
+              "startTime": 29555,
+              "endTime": 32185,
+              "duration": 2630,
+              "showWaveform": false
+            },
+            {
+              "id": 1785757033064805,
+              "type": "quran-verse",
+              "surah": 1,
+              "verse": 7,
+              "startWordIndex": 0,
+              "endWordIndex": 3,
+              "wbwTranslation": [
+                "(The) path",
+                "(of) those",
+                "You have bestowed (Your) Favors",
+                "on them"
+              ],
+              "isFullVerse": false,
+              "isLastWordsOfVerse": false,
+              "alignmentMetadata": {
+                "source": "api",
+                "segment": 7,
+                "refFrom": "1:7:1",
+                "refTo": "1:7:4",
+                "matchedText": "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ",
+                "timeFrom": 32.185,
+                "timeTo": 35.955,
+                "words": [
+                  {
+                    "location": "1:7:1",
+                    "start": 0,
+                    "end": 0.7
+                  },
+                  {
+                    "location": "1:7:2",
+                    "start": 0.7,
+                    "end": 1.51
+                  },
+                  {
+                    "location": "1:7:3",
+                    "start": 1.51,
+                    "end": 2.38
+                  },
+                  {
+                    "location": "1:7:4",
+                    "start": 2.38,
+                    "end": 3.77
+                  }
+                ]
+              },
+              "wbwTimestampsManuallyEdited": false,
+              "visualMerges": {},
+              "hasBeenVerified": false,
+              "translations": {
+                "eng-mustafakhattaba": {
+                  "type": "verse",
+                  "startWordIndex": 0,
+                  "endWordIndex": 6,
+                  "isBruteForce": false,
+                  "inlineStyleRuns": [
+                    {
+                      "startWordIndex": 4,
+                      "endWordIndex": 6,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    }
+                  ],
+                  "wbwRanges": [
+                    {
+                      "arabicWordIndex": 0,
+                      "startUnitIndex": 0,
+                      "endUnitIndex": 1
+                    },
+                    {
+                      "arabicWordIndex": 1,
+                      "startUnitIndex": 2,
+                      "endUnitIndex": 3
+                    },
+                    {
+                      "arabicWordIndex": 2,
+                      "startUnitIndex": 4,
+                      "endUnitIndex": 5
+                    },
+                    {
+                      "arabicWordIndex": 3,
+                      "startUnitIndex": 6,
+                      "endUnitIndex": 6
+                    }
+                  ],
+                  "text": "the Path of those You have blessed—",
+                  "status": "reviewed"
+                }
+              },
+              "text": "صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ",
+              "arabicInlineStyleRuns": [],
+              "needsLongReview": false,
+              "needsWbwTimestampReview": false,
+              "comeFromIA": true,
+              "confidence": 0.961,
+              "needsReview": false,
+              "needsCoverageReview": false,
+              "startTime": 32185,
+              "endTime": 35955,
+              "duration": 3770,
+              "showWaveform": false
+            },
+            {
+              "id": 1785757033064806,
+              "type": "quran-verse",
+              "surah": 1,
+              "verse": 7,
+              "startWordIndex": 4,
+              "endWordIndex": 8,
+              "wbwTranslation": [
+                "not (of)",
+                "those who earned (Your) wrath",
+                "on themselves",
+                "and not",
+                "(of) those who go astray"
+              ],
+              "isFullVerse": false,
+              "isLastWordsOfVerse": true,
+              "alignmentMetadata": {
+                "source": "api",
+                "segment": 8,
+                "refFrom": "1:7:5",
+                "refTo": "1:7:9",
+                "matchedText": "غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ",
+                "timeFrom": 36.375,
+                "timeTo": 46.67,
+                "words": [
+                  {
+                    "location": "1:7:5",
+                    "start": 0,
+                    "end": 0.63
+                  },
+                  {
+                    "location": "1:7:6",
+                    "start": 0.63,
+                    "end": 1.68
+                  },
+                  {
+                    "location": "1:7:7",
+                    "start": 1.68,
+                    "end": 2.49
+                  },
+                  {
+                    "location": "1:7:8",
+                    "start": 2.49,
+                    "end": 2.9
+                  },
+                  {
+                    "location": "1:7:9",
+                    "start": 2.9,
+                    "end": 10.295
+                  }
+                ]
+              },
+              "wbwTimestampsManuallyEdited": false,
+              "visualMerges": {},
+              "hasBeenVerified": false,
+              "translations": {
+                "eng-mustafakhattaba": {
+                  "type": "verse",
+                  "startWordIndex": 7,
+                  "endWordIndex": 17,
+                  "isBruteForce": false,
+                  "inlineStyleRuns": [
+                    {
+                      "startWordIndex": 2,
+                      "endWordIndex": 5,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    },
+                    {
+                      "startWordIndex": 8,
+                      "endWordIndex": 10,
+                      "bold": true,
+                      "italic": false,
+                      "underline": false,
+                      "color": null
+                    }
+                  ],
+                  "wbwRanges": [
+                    {
+                      "arabicWordIndex": 0,
+                      "startUnitIndex": 0,
+                      "endUnitIndex": 0
+                    },
+                    {
+                      "arabicWordIndex": 1,
+                      "startUnitIndex": 1,
+                      "endUnitIndex": 4
+                    },
+                    {
+                      "arabicWordIndex": 2,
+                      "startUnitIndex": 5,
+                      "endUnitIndex": 5
+                    },
+                    {
+                      "arabicWordIndex": 3,
+                      "startUnitIndex": 6,
+                      "endUnitIndex": 7
+                    },
+                    {
+                      "arabicWordIndex": 4,
+                      "startUnitIndex": 8,
+                      "endUnitIndex": 10
+                    }
+                  ],
+                  "text": "not those You are displeased with, or those who are astray.",
+                  "status": "automatically trimmed"
+                }
+              },
+              "text": "غَيۡرِ ٱلۡمَغۡضُوبِ عَلَيۡهِمۡ وَلَا ٱلضَّآلِّينَ",
+              "arabicInlineStyleRuns": [],
+              "needsLongReview": false,
+              "needsWbwTimestampReview": false,
+              "comeFromIA": true,
+              "confidence": 1,
+              "needsReview": false,
+              "needsCoverageReview": false,
+              "startTime": 36375,
+              "endTime": 46670,
+              "duration": 10295,
+              "showWaveform": false
+            }
+          ],
+          "id": 2
+        },
+        {
+          "type": "Video",
+          "clips": [],
+          "id": 3
+        },
+        {
+          "type": "Audio",
+          "clips": [
+            {
+              "id": 1774428492308336,
+              "type": "Asset",
+              "assetId": 1774428486358819,
+              "loopUntilAudioEnd": false,
+              "startTime": 0,
+              "endTime": 48013,
+              "duration": 48013,
+              "showWaveform": false
+            }
+          ],
+          "id": 4
+        }
+      ]
+    },
+    "assets": [
+      {
+        "id": 1774428486358819,
+        "fileName": "Yasser Al-Dosari - 1. Al-Fatihah.mp3",
+        "filePath": "{{tutorial_audio}}",
+        "type": "audio",
+        "duration": {
+          "ms": 48013
+        },
+        "exists": true,
+        "sourceUrl": "https://server11.mp3quran.net/yasser/001.mp3",
+        "sourceType": "mp3quran",
+        "metadata": {
+          "mp3Quran": {
+            "reciterId": 92,
+            "moshafId": 92,
+            "surahId": 1
+          }
+        }
+      }
+    ],
+    "projectTranslation": {
+      "addedTranslationEditions": [
+        {
+          "key": "eng_mustafakhattaba",
+          "name": "eng-mustafakhattaba",
+          "author": "Mustafa Khattab Allah Edition",
+          "language": "English",
+          "direction": "ltr",
+          "source": "",
+          "comments": "Ponctuation",
+          "link": "/translations/en-mustafakhattab/{chapter}.json",
+          "linkmin": "/translations/en-mustafakhattab/{chapter}.json",
+          "showInTranslationsEditor": true
+        }
+      ],
+      "versesTranslations": {
+        "eng-mustafakhattaba": {
+          "1:2": "All praise is for Allah— Lord of all worlds,",
+          "1:3": "the Most Compassionate, Most Merciful,",
+          "1:4": "Master of the Day of Judgment.",
+          "1:5": "You ˹alone˺ we worship and You ˹alone˺ we ask for help.",
+          "1:6": "Guide us along the Straight Path,",
+          "1:7": "the Path of those You have blessed— not those You are displeased with, or those who are astray."
+        }
+      }
+    },
+    "videoStyle": {
+      "styles": [
+        {
+          "target": "global",
+          "values": {
+            "video-dimension": {
+              "width": 1920,
+              "height": 1080
+            },
+            "anti-collision": true,
+            "spacing": 10,
+            "media-fill": false,
+            "media-scale": 100,
+            "media-position-x": 0,
+            "media-position-y": 0,
+            "video-and-audio-fade": {
+              "fadeDurationMs": 1000,
+              "videoFadeInEnabled": false,
+              "videoFadeOutEnabled": false,
+              "audioFadeInEnabled": false,
+              "audioFadeOutEnabled": false
+            },
+            "video-clip-transition": "none",
+            "video-clip-transition-duration": 500,
+            "overlay-enable": true,
+            "overlay-color": "#000000",
+            "overlay-opacity": 0.65,
+            "background-overlay-mode": "uniform",
+            "background-overlay-fade-intensity": 1,
+            "background-overlay-fade-coverage": 0.75,
+            "overlay-blur": 0,
+            "overlay-custom-css": "",
+            "background-overlay-fade-softness": 1,
+            "background-overlay-fade-curve": "linear",
+            "background-overlay-fade-invert": false,
+            "background-overlay-fade-position-x": 0.5,
+            "background-overlay-fade-position-y": 0.5,
+            "background-overlay-fade-width": 1,
+            "background-overlay-fade-height": 1,
+            "video-frame-enable": false,
+            "video-frame-content-above": false,
+            "video-frame-vertical-size": 8,
+            "video-frame-color": "#000000",
+            "video-frame-horizontal-size": 8,
+            "video-frame-radius": 4,
+            "video-frame-softness": 0,
+            "show-surah-name": true,
+            "surah-name-vertical-position": -400,
+            "surah-name-horizontal-position": 0,
+            "surah-name-format": "Surah <transliteration>",
+            "surah-show-arabic": true,
+            "surah-show-latin": true,
+            "surah-size": 9.3,
+            "surah-latin-spacing": 4.6,
+            "surah-opacity": 0.75,
+            "surah-latin-text-style": {
+              "values": {
+                "opacity": 1,
+                "font-family": "Book Antiqua",
+                "font-size": 38,
+                "text-color": "#ffffff",
+                "text-transform": "none",
+                "font-weight": "normal",
+                "enable-italic": false,
+                "custom-css": "",
+                "outline-enable": false,
+                "text-outline": 4,
+                "text-outline-color": "#000000",
+                "text-glow-enable": false,
+                "text-glow-color": "#ffffff",
+                "text-glow-blur": 10
+              }
+            },
+            "surah-name-always-show": true,
+            "surah-name-time-appearance": 0,
+            "surah-name-time-disappearance": 10000,
+            "surah-calligraphy-style": "Calligraphy 1",
+            "show-reciter-name": true,
+            "reciter-name": "",
+            "reciter-name-vertical-position": 350,
+            "reciter-name-horizontal-position": 0,
+            "reciter-name-format": "<transliteration>",
+            "reciter-show-arabic": true,
+            "reciter-show-latin": true,
+            "reciter-size": 6.5,
+            "reciter-latin-spacing": 11,
+            "reciter-opacity": 0.75,
+            "reciter-latin-text-style": {
+              "values": {
+                "opacity": 1,
+                "font-family": "Book Antiqua",
+                "font-size": 38,
+                "text-color": "#ffffff",
+                "text-transform": "none",
+                "font-weight": "normal",
+                "enable-italic": false,
+                "custom-css": "",
+                "outline-enable": false,
+                "text-outline": 4,
+                "text-outline-color": "#000000",
+                "text-glow-enable": false,
+                "text-glow-color": "#ffffff",
+                "text-glow-blur": 10
+              }
+            },
+            "reciter-name-always-show": true,
+            "reciter-name-time-appearance": 0,
+            "reciter-name-time-disappearance": 10000,
+            "show-verse-number": false,
+            "verse-number-vertical-position": -250,
+            "verse-number-horizontal-position": 0,
+            "verse-number-format": "<surah>:<verse>",
+            "verse-number-text-style": {
+              "values": {
+                "opacity": 1,
+                "font-family": "Candara",
+                "font-size": 60,
+                "text-color": "#ffffff",
+                "text-transform": "none",
+                "font-weight": "normal",
+                "enable-italic": false,
+                "custom-css": "",
+                "outline-enable": false,
+                "text-outline": 4,
+                "text-outline-color": "#000000",
+                "text-glow-enable": false,
+                "text-glow-color": "#ffffff",
+                "text-glow-blur": 10
+              }
+            },
+            "ayah-container-image": "",
+            "ayah-container-vertical-position": 0,
+            "ayah-container-horizontal-position": 0,
+            "always-show": true,
+            "time-appearance": 0,
+            "time-disappearance": 10000,
+            "ayah-container-width": 80,
+            "ayah-container-height": 50,
+            "ayah-container-stretch": false
+          }
+        },
+        {
+          "target": "arabic",
+          "values": {
+            "show-subtitles": true,
+            "show-verse-number": true,
+            "text-direction": false,
+            "show-decorative-brackets": false,
+            "decorative-brackets-font-family": "LM",
+            "verse-number-format": "<number>. ",
+            "verse-number-position": "before",
+            "verse-number-new-line": false,
+            "mushaf-style": "Uthmani",
+            "verse-number-numeral-system": "Western Arabic",
+            "text-color": "#ffffff",
+            "font-size": 90,
+            "font-family": "QPC2",
+            "font-weight": "normal",
+            "enable-italic": false,
+            "text-transform": "none",
+            "letter-spacing": 0,
+            "word-spacing": 0,
+            "line-height": 1.6,
+            "max-height": 0,
+            "reactive-font-size": "none",
+            "verse-number-color": "#ffffff",
+            "max-line": "Infinite",
+            "reactive-y-position": 0,
+            "vertical-position": -110,
+            "horizontal-position": 0,
+            "width": 80,
+            "horizontal-text-alignment": "center",
+            "vertical-text-alignment": "center",
+            "background-enable": false,
+            "background-color": "rgba(0,0,0,0.8)",
+            "background-opacity": 80,
+            "border-radius": 8,
+            "background-css": "",
+            "background-timing": "follow-subtitles",
+            "time-ranges": [{ "startTime": 0, "endTime": 10000 }],
+            "background-horizontal-padding": 0,
+            "border-enable": false,
+            "border-width": 2,
+            "border-color": "#ffffff",
+            "border-style": "solid",
+            "shadow-enable": false,
+            "text-shadow": 4,
+            "text-shadow-color": "#000000",
+            "box-shadow": 0,
+            "box-shadow-color": "#000000",
+            "outline-enable": false,
+            "text-outline": 0.25,
+            "text-outline-color": "#000000",
+            "text-glow-enable": false,
+            "text-glow-color": "#ffffff",
+            "text-glow-blur": 10,
+            "text-neon-enable": false,
+            "text-neon-color": "#00ff00",
+            "text-intensity": 10,
+            "opacity": 1,
+            "blur": 0,
+            "brightness": 100,
+            "contrast": 100,
+            "scale": 100,
+            "rotation": 0,
+            "custom-css": "",
+            "wbw-color": "#facc15",
+            "line-background-enable": false,
+            "line-background-color": "#f5deb3",
+            "line-background-position": 15,
+            "line-background-height": 50,
+            "fit-text-to-box": false
+          }
+        },
+        {
+          "target": "eng-mustafakhattaba",
+          "values": {
+            "show-subtitles": true,
+            "show-verse-number": true,
+            "text-direction": false,
+            "show-decorative-brackets": false,
+            "decorative-brackets-font-family": "LM",
+            "verse-number-format": "<number>. ",
+            "verse-number-position": "before",
+            "verse-number-new-line": false,
+            "mushaf-style": "Uthmani",
+            "verse-number-numeral-system": "Western Arabic",
+            "text-color": "#ffffff",
+            "font-size": 60,
+            "font-family": "Georgia",
+            "font-weight": "normal",
+            "enable-italic": false,
+            "text-transform": "none",
+            "letter-spacing": 0,
+            "word-spacing": 0,
+            "line-height": 1.2,
+            "max-height": 0,
+            "reactive-font-size": "none",
+            "verse-number-color": "#ffffff",
+            "max-line": "Infinite",
+            "reactive-y-position": 0,
+            "vertical-position": 70,
+            "horizontal-position": 0,
+            "width": 80,
+            "horizontal-text-alignment": "center",
+            "vertical-text-alignment": "center",
+            "background-enable": false,
+            "background-color": "rgba(0,0,0,0.8)",
+            "background-opacity": 80,
+            "border-radius": 8,
+            "background-css": "",
+            "background-timing": "follow-subtitles",
+            "time-ranges": [{ "startTime": 0, "endTime": 10000 }],
+            "background-horizontal-padding": 0,
+            "border-enable": false,
+            "border-width": 2,
+            "border-color": "#ffffff",
+            "border-style": "solid",
+            "shadow-enable": false,
+            "text-shadow": 4,
+            "text-shadow-color": "#000000",
+            "box-shadow": 0,
+            "box-shadow-color": "#000000",
+            "outline-enable": false,
+            "text-outline": 0.25,
+            "text-outline-color": "#000000",
+            "text-glow-enable": false,
+            "text-glow-color": "#ffffff",
+            "text-glow-blur": 10,
+            "text-neon-enable": false,
+            "text-neon-color": "#00ff00",
+            "text-intensity": 10,
+            "opacity": 1,
+            "blur": 0,
+            "brightness": 100,
+            "contrast": 100,
+            "scale": 100,
+            "rotation": 0,
+            "custom-css": "",
+            "wbw-color": "#facc15",
+            "line-background-enable": false,
+            "line-background-color": "#f5deb3",
+            "line-background-position": 15,
+            "line-background-height": 50,
+            "fit-text-to-box": false
+          }
+        }
+      ],
+      "lastUpdated": "2026-03-25T08:47:31.900Z"
+    }
+  },
+  "preferences": {
+    "currentTab": "Video editor",
+    "sections": {
+      "Project Assets": {
+        "extended": true
+      },
+      "Download from MP3Quran": {
+        "extended": true
+      },
+      "Download from YouTube": {
+        "extended": true
+      },
+      "Mustafa Khattab Allah Edition": {
+        "extended": true
+      },
+      "video-dimension": {
+        "extended": false
+      },
+      "anti-collision": {
+        "extended": false
+      },
+      "spacing": {
+        "extended": false
+      },
+      "General Settings": {
+        "extended": true
+      },
+      "overlay-enable": {
+        "extended": false
+      },
+      "overlay-color": {
+        "extended": false
+      },
+      "overlay-opacity": {
+        "extended": false
+      },
+      "background-overlay-mode": {
+        "extended": false
+      },
+      "background-overlay-fade-intensity": {
+        "extended": false
+      },
+      "background-overlay-fade-coverage": {
+        "extended": false
+      },
+      "overlay-blur": {
+        "extended": false
+      },
+      "overlay-custom-css": {
+        "extended": false
+      },
+      "Overlay": {
+        "extended": true
+      },
+      "show-surah-name": {
+        "extended": false
+      },
+      "surah-name-vertical-position": {
+        "extended": false
+      },
+      "surah-name-horizontal-position": {
+        "extended": false
+      },
+      "surah-name-format": {
+        "extended": false
+      },
+      "surah-show-arabic": {
+        "extended": false
+      },
+      "surah-show-latin": {
+        "extended": false
+      },
+      "surah-size": {
+        "extended": false
+      },
+      "surah-latin-spacing": {
+        "extended": false
+      },
+      "surah-opacity": {
+        "extended": false
+      },
+      "surah-latin-text-style": {
+        "extended": false
+      },
+      "Surah Name": {
+        "extended": true
+      },
+      "show-reciter-name": {
+        "extended": false
+      },
+      "reciter-name": {
+        "extended": false
+      },
+      "reciter-name-vertical-position": {
+        "extended": false
+      },
+      "reciter-name-horizontal-position": {
+        "extended": false
+      },
+      "reciter-name-format": {
+        "extended": false
+      },
+      "reciter-show-arabic": {
+        "extended": false
+      },
+      "reciter-show-latin": {
+        "extended": false
+      },
+      "reciter-size": {
+        "extended": false
+      },
+      "reciter-latin-spacing": {
+        "extended": false
+      },
+      "reciter-opacity": {
+        "extended": false
+      },
+      "reciter-latin-text-style": {
+        "extended": false
+      },
+      "Reciter Name": {
+        "extended": true
+      },
+      "show-verse-number": {
+        "extended": false
+      },
+      "verse-number-vertical-position": {
+        "extended": false
+      },
+      "verse-number-horizontal-position": {
+        "extended": false
+      },
+      "verse-number-format": {
+        "extended": false
+      },
+      "verse-number-text-style": {
+        "extended": false
+      },
+      "Verse Number (Separated From Text)": {
+        "extended": true
+      },
+      "opacity": {
+        "extended": false
+      },
+      "font-family": {
+        "extended": false
+      },
+      "font-size": {
+        "extended": false
+      },
+      "text-color": {
+        "extended": false
+      },
+      "text-transform": {
+        "extended": false
+      },
+      "font-weight": {
+        "extended": false
+      },
+      "enable-italic": {
+        "extended": false
+      },
+      "custom-css": {
+        "extended": false
+      },
+      "outline-enable": {
+        "extended": false
+      },
+      "text-outline": {
+        "extended": false
+      },
+      "text-outline-color": {
+        "extended": false
+      },
+      "text-glow-enable": {
+        "extended": false
+      },
+      "text-glow-color": {
+        "extended": false
+      },
+      "text-glow-blur": {
+        "extended": false
+      }
+    },
+    "timeline": {
+      "zoom": 29.25,
+      "cursorPosition": 0,
+      "showCursor": true,
+      "movePreviewTo": 0,
+      "scrollX": 0
+    },
+    "videoPreview": {
+      "showVideosAndAudios": false
+    },
+    "subtitlesEditor": {
+      "selectedSurah": 1,
+      "selectedVerse": 1,
+      "startWordIndex": 0,
+      "endWordIndex": 0,
+      "playbackSpeed": 1,
+      "showWordTranslation": true,
+      "showWordTransliteration": false,
+      "initialLowConfidenceCount": 0,
+      "minWordCount": 0
+    },
+    "translationsEditor": {
+      "showAIInstructions": false,
+      "filters": {
+        "to review": true,
+        "ai error": true,
+        "ai trimmed": true,
+        "automatically trimmed": true,
+        "reviewed": false,
+        "completed by default": false,
+        "fetched": false
+      },
+      "searchQuery": "",
+      "onlyShowOverlappingSubtitles": false
+    },
+    "stylesEditor": {
+      "scrollPosition": 0,
+      "currentSelection": "global",
+      "currentSelectionTranslation": "eng-mustafakhattaba",
+      "searchQuery": "",
+      "scrollAndHighlight": null
+    },
+    "export": {
+      "selectedChoice": "video",
+      "subtitleFormat": "SRT",
+      "includedTarget": {},
+      "exportVerseNumbers": {},
+      "arabicTextFormat": "Plain",
+      "ytbChaptersChoice": "Each Surah",
+      "videoStartTime": 0,
+      "videoEndTime": 48013,
+      "fps": 30,
+      "chunkSize": 50,
+      "customFileName": ""
+    },
+    "upperSectionHeight": 68
+  }
+}

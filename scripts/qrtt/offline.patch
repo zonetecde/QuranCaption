@@ -1,0 +1,217 @@
+diff --git a/build.rs b/build.rs
+index d4539e4..ca65c70 100644
+--- a/build.rs
++++ b/build.rs
+@@ -57,7 +57,7 @@ fn main() {
+         .compile("qrtt_pocketfft");
+
+     // miniaudio needs the platform audio/thread libraries.
+-    println!("cargo:rustc-link-lib=m");
++    if os != "windows" { println!("cargo:rustc-link-lib=m"); }
+     match os.as_str() {
+         "linux" | "freebsd" => {
+             println!("cargo:rustc-link-lib=pthread");
+diff --git a/src/ffi.rs b/src/ffi.rs
+index 56a91d6..bca5d6d 100644
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -40,12 +40,25 @@ fn error_json(msg: &str) -> *mut c_char {
+     to_c(serde_json::json!({ "ok": false, "error": msg }).to_string())
+ }
+
++// The Android host unlinks its unique temporary WAV on cancellation.
++thread_local! {
++    static INPUT: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
++}
++
++/// Stop between inference calls when the host releases the input.
++pub(crate) fn check_input() -> Result<(), String> {
++    INPUT.with(|input| match input.borrow().as_ref() {
++        Some(path) if !std::path::Path::new(path).exists() => Err("Cancelled".into()),
++        _ => Ok(()),
++    })
++}
++
+ fn artifacts_json(audio: &[f32], cfg: &Config) -> String {
+     match pipeline::run_audio(audio, cfg) {
+         Ok(arts) => {
+             let mut m = serde_json::Map::new();
+             for (name, doc) in arts {
+-                m.insert(name, doc);
++                if name == "qurancaption_segments.json" { m.insert(name, doc); }
+             }
+             serde_json::json!({ "ok": true, "artifacts": m }).to_string()
+         }
+@@ -135,11 +148,16 @@ pub extern "C" fn qrtt_run_file(e: *const QrttEngine, audio_path: *const c_char)
+     };
+     let cfg = unsafe { &(*e).cfg };
+     match pipeline::load_audio(&Config {
+-        audio_path: path,
++        audio_path: path.clone(),
+         pcm_in: String::new(),
+         ..clone_cfg(cfg)
+     }) {
+-        Ok(audio) => to_c(artifacts_json(&audio, cfg)),
++        Ok(audio) => {
++            INPUT.with(|v| v.replace(Some(path)));
++            let result = to_c(artifacts_json(&audio, cfg));
++            INPUT.with(|v| v.take());
++            result
++        },
+         Err(err) => error_json(&err),
+     }
+ }
+diff --git a/src/lib.rs b/src/lib.rs
+index b004b75..d3aed48 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -20,5 +20,3 @@ pub mod vad;
+ pub mod worker;
+
+ pub mod ffi;
+-#[cfg(not(target_arch = "wasm32"))]
+-pub mod serve;
+diff --git a/src/pipeline.rs b/src/pipeline.rs
+index 63d53c0..a9ea220 100644
+--- a/src/pipeline.rs
++++ b/src/pipeline.rs
+@@ -88,7 +88,9 @@ pub fn run_audio(audio: &[f32], cfg: &Config) -> Result<Vec<(String, serde_json:
+     }
+
+     // fbank and streaming transcription, one pass per VAD segment.
++    crate::ffi::check_input()?;
+     let fb = transcriber::compute(audio);
++    crate::ffi::check_input()?;
+     let total_fb = fb.len() / transcriber::NUM_BINS;
+     let ctc_threads = std::env::var("ONNX_NUM_THREADS")
+         .ok()
+diff --git a/src/run.rs b/src/run.rs
+index e17753f..2a1d6e1 100644
+--- a/src/run.rs
++++ b/src/run.rs
+@@ -5,7 +5,6 @@
+ //! JSON-lines server mode the desktop app talks to.
+
+ use qrtt_vad::pipeline::{self, Config};
+-use qrtt_vad::serve;
+ use qrtt_vad::worker;
+
+ fn usage() -> ! {
+@@ -23,11 +22,7 @@ fn usage() -> ! {
+            --pcm-in <file>         raw little-endian f32 mono 16 kHz samples instead of --audio\n\
+            --progress              emit JSON progress lines on stdout\n\
+            --worker                persistent worker mode on stdin/stdout\n\
+-           --serve                 HTTP server on 127.0.0.1 for web and app clients\n\
+-           --port <n>              server port (default 8787)\n\
+-           --ui-dir <dir>          editor UI to serve at / (with the Tauri IPC shim)\n\
+-           --home <dir>            where the server keeps projects, uploads and exports\n\
+-           --audio-dir <dir>       extra folder the server may read audio from\n"
++"
+     );
+     std::process::exit(2);
+ }
+@@ -48,12 +43,6 @@ fn main() {
+         progress: false,
+     };
+     let mut worker_mode = false;
+-    let mut serve_mode = false;
+-    let mut port: u16 = 8787;
+-    let mut ui_dir = String::new();
+-    let mut home = String::new();
+-    let mut audio_dir = String::new();
+-
+     let mut i = 1;
+     while i < args.len() {
+         match args[i].as_str() {
+@@ -105,26 +94,6 @@ fn main() {
+                 worker_mode = true;
+                 i += 1;
+             }
+-            "--serve" => {
+-                serve_mode = true;
+-                i += 1;
+-            }
+-            "--ui-dir" => {
+-                ui_dir = args[i + 1].clone();
+-                i += 2;
+-            }
+-            "--audio-dir" => {
+-                audio_dir = args[i + 1].clone();
+-                i += 2;
+-            }
+-            "--home" => {
+-                home = args[i + 1].clone();
+-                i += 2;
+-            }
+-            "--port" => {
+-                port = args[i + 1].parse().unwrap_or(8787);
+-                i += 2;
+-            }
+             other => {
+                 eprintln!("unknown argument: {other}");
+                 usage();
+@@ -132,16 +101,6 @@ fn main() {
+         }
+     }
+
+-    if serve_mode {
+-        if home.is_empty() {
+-            home = std::env::var("QRTT_HOME").unwrap_or_else(|_| {
+-                let mut h = std::env::temp_dir();
+-                h.push("qrtt-home");
+-                h.to_string_lossy().into_owned()
+-            });
+-        }
+-        std::process::exit(serve::run_with_audio_dir(&cfg.data_dir, &ui_dir, port, &home, &audio_dir));
+-    }
+     if worker_mode {
+         std::process::exit(worker::run(false, &cfg.data_dir));
+     }
+diff --git a/src/transcriber.rs b/src/transcriber.rs
+index 0fa4bb8..2a85152 100644
+--- a/src/transcriber.rs
++++ b/src/transcriber.rs
+@@ -377,6 +377,7 @@ impl Ctc {
+         let mut vocab = 0usize;
+         let mut pos = 0usize;
+         while pos + T_LEN <= required_len {
++            crate::ffi::check_input()?;
+             let mut feeds: Vec<(String, SessionInputValue)> = Vec::with_capacity(STATE_SPECS.len() + 1);
+             let x = Tensor::from_array((
+                 [1i64, T_LEN as i64, NUM_BINS as i64],
+diff --git a/src/vad.rs b/src/vad.rs
+index 349fc28..8f95591 100644
+--- a/src/vad.rs
++++ b/src/vad.rs
+@@ -218,6 +218,7 @@ pub fn detect(audio: &[f32], p: &Params, silero: &mut Silero) -> Result<VadResul
+     let hi_bin = ((500.0 / freq_bin_hz) as usize + 1).min(mags.len());
+
+     for i in 0..n_win {
++        if i % 32 == 0 { crate::ffi::check_input()?; }
+         let row = &windows[i * WINDOW..(i + 1) * WINDOW];
+         for k in 0..WINDOW {
+             sq[k] = row[k] * row[k];
+@@ -336,6 +337,7 @@ pub fn detect(audio: &[f32], p: &Params, silero: &mut Silero) -> Result<VadResul
+     let deep_floor = (-36.0f64).min(thr - 6.0) as f32;
+     let ghunnah_e = (thr + 5.0) as f32;
+     for i in 0..n_win {
++        if i % 32 == 0 { crate::ffi::check_input()?; }
+         let is_madd = energy_db[i] > thr32 && pitch_ac[i] >= madd_th;
+         let is_ghunnah = energy_db[i] > thr32 && lowband_db[i] > ghunnah_e && pitch_ac[i] >= 0.35f32;
+         is_deep[i] = energy_db[i] <= deep_floor;
+@@ -347,6 +349,7 @@ pub fn detect(audio: &[f32], p: &Params, silero: &mut Silero) -> Result<VadResul
+     let mut smoothed = speech_frame.clone();
+     let mut sil_run = 0usize;
+     for i in 0..n_win {
++        if i % 32 == 0 { crate::ffi::check_input()?; }
+         if speech_frame[i] {
+             sil_run = 0;
+         } else if sil_run < hangover_frames && i > 0 && smoothed[i - 1] && !is_deep[i] {
+@@ -361,6 +364,7 @@ pub fn detect(audio: &[f32], p: &Params, silero: &mut Silero) -> Result<VadResul
+     let mut raw_intervals: Vec<(f64, f64)> = Vec::new();
+     let mut seg_start: Option<usize> = None;
+     for i in 0..n_win {
++        if i % 32 == 0 { crate::ffi::check_input()?; }
+         if smoothed[i] && seg_start.is_none() {
+             seg_start = Some(i);
+         } else if !smoothed[i] {

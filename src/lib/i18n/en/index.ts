@@ -1,38 +1,32 @@
 import type { BaseTranslation } from '../i18n-types';
-import common from './common';
-import home from './home';
 import editor from './editor';
-import export_ from './export';
-import translations from './translations';
-import style from './style';
 import settings from './settings';
-import tour from './tour';
-import modals from './modals';
-import tools from './tools';
-import status from './status';
-import migration from './migration';
-import aiVideo from './aiVideo';
-import donation from './donation';
-import exporterMonitor from './exporterMonitor';
 import batch from './batch';
+import exportMessages from './export';
+import translations from './translations';
+import common from './common';
+import style from './style';
+import tools from './tools';
+import home from './home';
+import exporterMonitor from './exporterMonitor';
+import modals from './modals';
+import status from './status';
+import donation from './donation';
 
 const en: BaseTranslation = {
-	common,
-	home,
 	editor,
-	export: export_,
-	translations,
-	style,
 	settings,
-	tour,
-	modals,
+	batch,
+	export: exportMessages,
+	translations,
+	common,
+	style,
 	tools,
-	status,
-	migration,
-	aiVideo,
-	donation,
+	home,
 	exporterMonitor,
-	batch
+	modals,
+	status,
+	donation
 };
 
 export default en;

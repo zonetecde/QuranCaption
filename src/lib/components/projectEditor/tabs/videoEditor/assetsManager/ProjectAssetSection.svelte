@@ -1,27 +1,55 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { workspaceMedia, touchTimeline } from '$lib/i18n/touchTimeline';
+	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
+	import { addToEditorTimeline } from './insertMedia';
+	import { importAsset } from './importAsset';
+	import { display } from '$lib/runes/display.svelte';
+	import { capabilities } from '$lib/platform/capabilities';
+	import { materializeSelectedFile } from '$lib/platform/files';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mount, onDestroy, onMount } from 'svelte';
 	import AssetViewer from './AssetViewer.svelte';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import DropOverlay from './DropOverlay.svelte';
-	import Section from '$lib/components/projectEditor/Section.svelte';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { AssetType, SourceType, type Asset } from '$lib/classes';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { AssetType, SourceType } from '$lib/classes/enums';
+	import { Asset } from '$lib/classes/media/Asset.svelte';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { invoke } from '@tauri-apps/api/core';
 
 	let unlisten: () => void;
-	let dropZone: HTMLDivElement;
-	let selectedTimelineContextMenu: ContextMenu | undefined = $state(undefined);
-	let selectedTimelineContextMenuElement: HTMLElement | null = null;
-	let wasSelectedTimelineContextMenuOpenOnPointerDown = false;
+	let { openSource }: { openSource: (source: 'recitation' | 'link') => void } = $props();
+	let menu: ReturnType<typeof ContextMenu>;
+	let query = $state('');
+	let searching = $state(false);
+	let grid = $state(false);
+	const preferences = $derived(globalState.currentProject!.projectEditorState);
+	const speech = $derived(globalState.currentProject?.kind === 'speech');
+	const assets = $derived(globalState.currentProject!.content.assets);
+	const filters = $derived([
+		['', $LL.common.all()],
+		[AssetType.Video, $LL.editor.videos()],
+		[AssetType.Audio, $LL.status.audio()],
+		[AssetType.Image, $LL.editor.images()]
+	]);
+	const filtered = $derived(
+		assets.filter(
+			(asset) =>
+				(!preferences.assetFilter || asset.type === preferences.assetFilter) &&
+				asset.fileName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+		)
+	);
+
+	let selectedTimelineContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let selectedAssetIds: number[] = $state([]);
+
 	let selectedAssets = $derived(
 		globalState.currentProject!.content.assets.filter((asset) =>
 			selectedAssetIds.includes(asset.id)
@@ -47,7 +75,9 @@
 	);
 
 	onMount(async () => {
+		if (!capabilities.fileDrop) return;
 		unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+			if (globalState.uiState.isSettingsOpen) return;
 			if (event.payload.type === 'over') {
 				if (!globalState.currentProject!.projectEditorState.showDropScreen)
 					globalState.currentProject!.projectEditorState.showDropScreen = true;
@@ -56,7 +86,7 @@
 					globalState.currentProject!.projectEditorState.showDropScreen = false;
 					// Ajoute le(s) fichier(s) au projet
 					for (const file of event.payload.paths) {
-						globalState.currentProject?.content.addAsset(file);
+						if (globalState.currentProject) importAsset(globalState.currentProject.content, file);
 					}
 				}
 			} else {
@@ -91,11 +121,12 @@
 
 	onDestroy(() => {
 		if (unlisten) unlisten();
-		currentMenu.set(null);
 	});
 
 	async function addAssetButtonClick() {
 		// Open a dialog
+		const project = globalState.currentProject;
+		if (!project) return;
 		const files = await open({
 			multiple: true,
 			directory: false
@@ -104,8 +135,9 @@
 		if (!files) return;
 
 		for (let i = 0; i < files.length; i++) {
-			const element = files[i];
-			globalState.currentProject?.content.addAsset(element);
+			const element = await materializeSelectedFile(files[i], project.detail.id);
+			if (globalState.currentProject !== project) return;
+			importAsset(project.content, element);
 		}
 	}
 
@@ -135,30 +167,42 @@
 	 * @returns {Promise<void>}
 	 */
 	async function removeSelectedAssets(): Promise<void> {
+		const project = globalState.currentProject;
+		if (!project) return;
+		const valid = projectTask(project);
 		const assets = [...selectedAssets];
 		const result = await ModalManager.deleteConfirmationModal(
 			emptyCopy.removeSelectedAssetsConfirm({ count: assets.length }),
 			assets.some((asset) => asset.sourceType !== SourceType.Local)
 		);
-		if (!result.confirmed) return;
+		if (!result.confirmed || !valid()) return;
+
+		const { history } = getProjectSession(project);
+		history.begin('remove selected assets');
+		try {
+			for (const asset of assets) {
+				if (!project.content.removeAsset(asset)) {
+					history.cancel();
+					toast.error(get(touchTimeline).blocked());
+					return;
+				}
+			}
+			history.commit();
+			selectedAssetIds = [];
+		} catch (error) {
+			history.cancel();
+			throw error;
+		}
 
 		if (result.deleteFile) {
 			for (const asset of assets.filter((asset) => asset.sourceType !== SourceType.Local)) {
 				try {
-					await invoke('delete_file', { path: asset.filePath });
+					await deleteMediaFile(asset.filePath);
 				} catch (error) {
 					const errorMessage = error instanceof Error ? error.message : String(error);
 					toast.error(get(LL).editor.failedToDeleteFile({ error: errorMessage }));
 				}
 			}
-		}
-
-		ProjectHistoryManager.begin('remove selected assets');
-		try {
-			for (const asset of assets) globalState.currentProject?.content.removeAsset(asset);
-			selectedAssetIds = [];
-		} finally {
-			ProjectHistoryManager.commit();
 		}
 	}
 
@@ -170,17 +214,7 @@
 	function openSelectedTimelineContextMenu(event: MouseEvent): void {
 		event.preventDefault();
 		event.stopPropagation();
-		const shouldClose =
-			wasSelectedTimelineContextMenuOpenOnPointerDown ||
-			(selectedTimelineContextMenuElement !== null &&
-				get(currentMenu) === selectedTimelineContextMenuElement);
-		wasSelectedTimelineContextMenuOpenOnPointerDown = false;
-		if (shouldClose) {
-			currentMenu.set(null);
-			return;
-		}
 		selectedTimelineContextMenu?.show(event);
-		selectedTimelineContextMenuElement = get(currentMenu) as HTMLElement | null;
 	}
 
 	/**
@@ -211,125 +245,154 @@
 	 * @returns {Promise<void>}
 	 */
 	async function addSelectedAssets(video: boolean, audio: boolean): Promise<void> {
-		ProjectHistoryManager.begin('add selected assets to timeline');
-		try {
-			for (const asset of selectedAssets) {
-				const asVideo = video && asset.type !== AssetType.Audio;
-				const asAudio = audio && asset.type !== AssetType.Image;
-				if ((!asVideo && !asAudio) || !(await isAssetReady(asset))) continue;
-				await asset.addToTimeline(asVideo, asAudio);
-			}
-		} finally {
-			ProjectHistoryManager.commit();
+		const project = globalState.currentProject;
+		if (!project) return;
+		const items = [];
+		for (const asset of [...selectedAssets]) {
+			const asVideo = video && asset.type !== AssetType.Audio;
+			const asAudio = audio && asset.type !== AssetType.Image;
+			if ((asVideo || asAudio) && (await isAssetReady(asset)))
+				items.push({ asset, asVideo, asAudio });
 		}
+		if (items.some(({ asset }) => !project.content.assets.includes(asset))) return;
+		await addToEditorTimeline(project, items);
 	}
 </script>
 
-<Section icon="folder_open" name={get(LL).editor.projectAssetsLabel()}>
-	<div bind:this={dropZone}>
-		{#if globalState.currentProject!.content.assets.length === 0}
-			<div class="media-empty-state">
-				<div class="media-empty-icon" aria-hidden="true">
-					<span class="material-icons-outlined">graphic_eq</span>
-				</div>
-				<p class="text-sm font-semibold text-primary">{emptyCopy.mediaEmptyTitle()}</p>
-				<p class="text-xs leading-relaxed text-thirdly">{emptyCopy.mediaEmptyDescription()}</p>
-				<button
-					class="btn-accent mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold"
-					type="button"
-					onclick={addAssetButtonClick}
-				>
-					<span class="material-icons-outlined text-lg">add_circle</span>
-					{emptyCopy.addRecitation()}
-				</button>
-			</div>
+<div class="bin">
+	{#if !display.compact}
+		<header>
+			<span class="text-accent"><Icon name="FolderOpen" size={18} /></span>
+			<strong class="truncate">{$workspaceMedia.project()}</strong>
+			<small>{assets.length}</small>
+			<button
+				class="icon-button ms-auto"
+				aria-label={$workspaceMedia.search()}
+				aria-pressed={searching}
+				onclick={() => {
+					searching = !searching;
+					query = '';
+				}}><Icon name="Search" /></button
+			>
+			<button
+				class="icon-button"
+				aria-label={$workspaceMedia.layout()}
+				aria-pressed={grid}
+				onclick={() => (grid = !grid)}><Icon name={grid ? 'List' : 'LayoutGrid'} /></button
+			>
+		</header>
+		<div class="import">
+			<button class="grow" onclick={addAssetButtonClick}
+				><Icon name="Plus" />{$LL.batch.importMedia()}</button
+			>
+			<button
+				aria-haspopup="menu"
+				aria-label={$LL.common.actions()}
+				onclick={(event) => menu.show(event)}><Icon name="ChevronDown" size={15} /></button
+			>
+		</div>
+	{/if}
+	{#if searching || display.compact}
+		<div class="flex items-center mt-3 gap-1">
+			<input
+				type="search"
+				class="min-w-0 flex-1"
+				bind:value={query}
+				placeholder={$workspaceMedia.search()}
+			/>
+			{#if display.compact || speech}<button
+					class="icon-button"
+					title={$LL.common.selectAll()}
+					onclick={toggleAllAssets}><span class="material-icons-outlined">checklist</span></button
+				>{/if}
+		</div>
+	{/if}
+	<nav>
+		{#each filters as [type, label] (type)}<button
+				aria-pressed={type === preferences.assetFilter}
+				onclick={() => (preferences.assetFilter = type)}>{label}</button
+			>{/each}
+	</nav>
+	{#if selectedAssets.length}
+		<div class="flex items-center gap-1">
+			<button
+				class="btn flex items-center min-w-0 flex-1 gap-1 text-xs p-2"
+				title={$LL.editor.addToTimeline()}
+				onclick={openSelectedTimelineContextMenu}
+				><span class="material-icons-outlined">add_to_queue</span><span class="truncate"
+					>{$LL.editor.selectedCount({ count: selectedAssets.length })}</span
+				></button
+			>
+			<button class="icon-button" title={$LL.editor.deleteSelected()} onclick={removeSelectedAssets}
+				><Icon name="Trash2" /></button
+			>
+			<button
+				class="icon-button"
+				title={$LL.editor.clearSelection()}
+				onclick={() => (selectedAssetIds = [])}><Icon name="X" /></button
+			>
+		</div>
+	{/if}
+	<div class="files" class:tiles={grid && filtered.length > 0}>
+		{#each filtered as asset (asset.id)}
+			<AssetViewer
+				{asset}
+				{grid}
+				selected={selectedAssetIds.includes(asset.id)}
+				onSelect={() => (selectedAssetIds = [asset.id])}
+				onToggleSelection={() => toggleAssetSelection(asset.id)}
+			/>
 		{:else}
-			<div class="mt-1 flex gap-1.5">
-				<button
-					class="btn-accent flex min-w-0 flex-1 items-center justify-center rounded-md px-2.5 py-1.5 text-sm"
-					type="button"
-					onclick={addAssetButtonClick}
-				>
-					<span class="material-icons me-1.5 text-base">add</span>{get(LL).editor.addAssetLabel()}
-				</button>
-				<button
-					class={`btn flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${areAllAssetsSelected ? 'text-accent' : ''}`}
-					type="button"
-					title={areAllAssetsSelected ? get(LL).common.deselectAll() : get(LL).common.selectAll()}
-					onclick={toggleAllAssets}
-				>
-					<span class="material-icons text-xl!"
-						>{areAllAssetsSelected ? 'deselect' : 'select_all'}</span
-					>
-				</button>
-				<button
-					class="btn flex h-10 w-10 shrink-0 items-center justify-center rounded-md"
-					type="button"
-					title={get(LL).editor.deleteSelected()}
-					disabled={selectedAssets.length === 0}
-					onclick={removeSelectedAssets}
-				>
-					<span class="material-icons text-xl!">delete</span>
-				</button>
-			</div>
-
-			{#if selectedAssets.length > 0}
-				<div
-					class="mt-2 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/5 p-2"
-				>
-					<div class="flex items-center justify-between gap-2">
-						<span class="truncate text-xs font-medium text-primary">
-							{get(LL).editor.selectedCount({ count: selectedAssets.length })}
-						</span>
-						<button
-							class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-thirdly hover:bg-white/10 hover:text-primary focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
-							type="button"
-							title={get(LL).editor.clearSelection()}
-							onclick={() => (selectedAssetIds = [])}
-						>
-							<span class="material-icons text-sm">close</span>
-						</button>
-					</div>
-					<button
-						class="btn mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium"
-						type="button"
-						onpointerdown={() =>
-							(wasSelectedTimelineContextMenuOpenOnPointerDown =
-								selectedTimelineContextMenuElement !== null &&
-								get(currentMenu) === selectedTimelineContextMenuElement)}
-						onclick={openSelectedTimelineContextMenu}
-					>
-						<span class="material-icons text-lg!">add_to_queue</span>
-						{get(LL).editor.addToTimelineLabel()}
-					</button>
+			{#if !assets.length}
+				<div class="media-empty-preferences">
+					<span class="media-empty-icon material-icons-outlined">graphic_eq</span>
+					<p class="text-sm font-semibold text-primary">
+						{speech ? $LL.editor.dropFilesHere() : emptyCopy.mediaEmptyTitle()}
+					</p>
+					<p class="text-xs leading-relaxed text-thirdly">
+						{speech ? $LL.editor.supportMediaTypes() : emptyCopy.mediaEmptyDescription()}
+					</p>
+					{#if !speech}<button class="text-accent text-sm" onclick={() => openSource('recitation')}
+							>{emptyCopy.addRecitation()}</button
+						>{/if}
 				</div>
-			{/if}
-
-			<div class="mt-2 flex flex-col gap-1">
-				{#each globalState.currentProject!.content.assets as asset (asset.id)}
-					<AssetViewer
-						{asset}
-						selected={selectedAssetIds.includes(asset.id)}
-						onToggleSelection={() => toggleAssetSelection(asset.id)}
-					/>
-				{/each}
-			</div>
-		{/if}
+			{:else}<p class="text-center text-sm text-thirdly p-4">
+					{$LL.editor.noStockMediaResults()}
+				</p>{/if}
+		{/each}
 	</div>
-</Section>
-
+	{#if display.compact}<button class="device" onclick={addAssetButtonClick}
+			><Icon name="Plus" />{$workspaceMedia.fromDevice()}</button
+		>{/if}
+</div>
+<ContextMenu bind:this={menu}>
+	<Item onclick={addAssetButtonClick}><Icon name="FolderOpen" />{$workspaceMedia.files()}</Item>
+	{#if !speech}<Item onclick={() => openSource('recitation')}
+			><Icon name="Mic" />{$workspaceMedia.recitation()}</Item
+		>{/if}
+	{#if capabilities.youtubeDownload}<Item onclick={() => openSource('link')}
+			><Icon name="Link2" />{$workspaceMedia.link()}</Item
+		>{/if}
+	{#if !speech}
+		<hr />
+		<Item onclick={toggleAllAssets} disabled={!assets.length}
+			><Icon name="Check" />{areAllAssetsSelected
+				? $LL.common.deselectAll()
+				: $workspaceMedia.projectFiles()}</Item
+		>{/if}
+</ContextMenu>
 <ContextMenu bind:this={selectedTimelineContextMenu}>
 	<li class="pointer-events-none px-2 py-1 text-xs font-medium text-thirdly" role="presentation">
-		{get(LL).editor.addToTimelineLabel()}
+		{get(LL).editor.addToTimeline()}
 	</li>
-	<Item on:click={() => addSelectedAssets(true, true)}>
+	<Item onclick={() => addSelectedAssets(true, true)}>
 		<div class="btn-icon">
 			<span class="material-icons-outlined me-1 text-sm">video_library</span>
 			{get(LL).editor.videoAndAudio()}
 		</div>
 	</Item>
 	{#if hasVideoCompatibleSelection}
-		<Item on:click={() => addSelectedAssets(true, false)}>
+		<Item onclick={() => addSelectedAssets(true, false)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">videocam</span>
 				{get(LL).editor.videoOnly()}
@@ -337,7 +400,7 @@
 		</Item>
 	{/if}
 	{#if hasAudioCompatibleSelection}
-		<Item on:click={() => addSelectedAssets(false, true)}>
+		<Item onclick={() => addSelectedAssets(false, true)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">music_note</span>
 				{get(LL).editor.audioOnly()}
@@ -347,14 +410,144 @@
 </ContextMenu>
 
 <style>
-	.media-empty-state {
+	.bin {
+		min-height: 0;
+		display: flex;
+		height: 100%;
+		flex-direction: column;
+		padding: 0 var(--panel-pad);
+		container-type: inline-size;
+	}
+	header,
+	nav,
+	.import,
+	.import button,
+	.device {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+	header {
+		height: var(--panel-header);
+		font-size: 15px;
+		letter-spacing: -0.35px;
+	}
+	header .icon-button {
+		width: 24px;
+	}
+	@container (width<235px) {
+		header {
+			font-size: 13px;
+			gap: 4px;
+		}
+		header .icon-button {
+			width: 20px;
+		}
+	}
+	small {
+		border-radius: 5px;
+		background: var(--bg-accent);
+		padding: 1px 6px;
+		font-size: 12px;
+		color: var(--text-thirdly);
+	}
+	.import {
+		height: 36px;
+		border-radius: 7px;
+		overflow: hidden;
+		border: 1px solid #315785;
+		background: #1a3352;
+		gap: 0;
+	}
+	.import button {
+		height: 100%;
+		justify-content: center;
+		color: #83c1ff;
+		font-weight: 500;
+	}
+	.import button:last-child {
+		width: 35px;
+		border-inline-start: 1px solid #315785;
+	}
+	.import button:hover {
+		background: #244366;
+	}
+	nav {
+		gap: clamp(7px, 6cqw, 17px);
+		margin: 6px 0 4px;
+		height: 38px;
+		border-bottom: 1px solid var(--border-color);
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	nav button {
+		height: 100%;
+		font-size: 13px;
+		color: var(--text-thirdly);
+		border-bottom: 2px solid transparent;
+	}
+	nav button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		border-color: currentColor;
+	}
+	nav button:hover {
+		color: var(--accent-primary);
+	}
+	.files {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overflow-x: hidden;
+		overscroll-behavior: contain;
+		margin-inline: -8px;
+		padding: 3px 0 10px;
+	}
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-content: start;
+	}
+	@media (width<64rem) {
+		nav {
+			border: 0;
+			border-radius: 10px;
+			padding: 3px;
+			background: var(--bg-primary);
+			gap: 0;
+			margin: 12px 0 6px;
+		}
+		nav button {
+			flex: 1;
+			border: 0;
+			border-radius: 7px;
+			font-size: 12px;
+			color: var(--text-secondary);
+		}
+		nav button[aria-pressed='true'] {
+			background: var(--bg-accent);
+			color: var(--text-primary);
+		}
+		.device {
+			background: var(--accent-primary);
+			color: var(--text-on-accent);
+			font-weight: 650;
+			font-size: 13px;
+			border-radius: 10px;
+			height: 40px;
+			justify-content: center;
+			margin: 9px 0;
+		}
+	}
+
+	.media-empty-preferences {
 		display: flex;
 		min-height: 12rem;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
 		gap: 0.45rem;
-		border: 1px dashed color-mix(in srgb, var(--accent-primary) 45%, var(--border-color));
+
 		border-radius: 0.75rem;
 		padding: 1rem;
 		background: transparent;

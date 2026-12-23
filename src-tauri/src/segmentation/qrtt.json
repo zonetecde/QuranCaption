@@ -1,0 +1,88 @@
+{
+  "shared": [
+    {
+      "name": "QRTT-NOTICES.txt",
+      "asset": "qrtt-50a7960e2599f4f3-QRTT-NOTICES.txt",
+      "size": 719051,
+      "sha256": "50a7960e2599f4f3d65ee90e092e6f281d116d20552c94dd72a4bfa45fe3baf3"
+    },
+    {
+      "name": "tokens.txt",
+      "asset": "qrtt-252c10687e442aa9-tokens.txt",
+      "size": 2346,
+      "sha256": "252c10687e442aa9291973065fae19fa39bcd681c4f5612ec496a647e20b43a1"
+    },
+    {
+      "name": "ordered_quran_phonemes.json",
+      "asset": "qrtt-621483542693dd5b-ordered_quran_phonemes.json",
+      "size": 5073208,
+      "sha256": "621483542693dd5b5190abcfdc4f821abecea95d9f9ad33b1a187a80a64b7893"
+    },
+    {
+      "name": "ref_norm_ph.txt",
+      "asset": "qrtt-d62db3b14001884e-ref_norm_ph.txt",
+      "size": 623772,
+      "sha256": "d62db3b14001884e6d23f5d7f19544ecb3f58be530d88261eb05f127957b4015"
+    },
+    {
+      "name": "ph_index.npy",
+      "asset": "qrtt-9943638a680d2ee9-ph_index.npy",
+      "size": 4366532,
+      "sha256": "9943638a680d2ee922da5dc9c0ecee1200fff4395905c5270d6df06a83dcb5cb"
+    },
+    {
+      "name": "vad.onnx",
+      "asset": "qrtt-1e0b195ad4806595-vad.onnx",
+      "size": 1280395,
+      "sha256": "1e0b195ad4806595ef4466f419d16fca7e4afcfc6669b8c0b5f76ea87547c769"
+    },
+    {
+      "name": "zip.onnx",
+      "asset": "qrtt-6a5ddafa9c5e5c01-zip.onnx",
+      "size": 72705392,
+      "sha256": "6a5ddafa9c5e5c01260d30264031b341785bdc152e9ef1d569b41c8c278508eb"
+    }
+  ],
+  "win-x64": [
+    {
+      "name": "qrtt_vad.exe",
+      "asset": "qrtt-67e0f0030b6a1b06-qrtt_vad.exe",
+      "size": 3524608,
+      "sha256": "67e0f0030b6a1b0648ca52a7b5679461ddfc67e47609e08c42fa199f78504c0c"
+    },
+    {
+      "name": "onnxruntime.dll",
+      "asset": "qrtt-dec964ab1ee36cc9-onnxruntime.dll",
+      "size": 14186016,
+      "sha256": "dec964ab1ee36cc9b0ae247d13b376627992fc57dec0454354017ab8fd84f1ea"
+    }
+  ],
+  "osx-x64": [
+    {
+      "name": "qrtt_vad",
+      "asset": "qrtt-48997629f7d672a3-qrtt_vad",
+      "size": 3702816,
+      "sha256": "48997629f7d672a3448ec4fe4d2907823731f410a75ded07a52794b97c3001c3"
+    },
+    {
+      "name": "libonnxruntime.dylib",
+      "asset": "qrtt-6988c2fa857bc4c0-libonnxruntime.dylib",
+      "size": 39727712,
+      "sha256": "6988c2fa857bc4c0196ca1f3fc004a499cb1002eaf5d572cce9c00781e74b9d3"
+    }
+  ],
+  "osx-arm64": [
+    {
+      "name": "qrtt_vad",
+      "asset": "qrtt-3436379762ca4bde-qrtt_vad",
+      "size": 2957776,
+      "sha256": "3436379762ca4bdedef1d3174dd5f758b61b7ed92c33de5fd349c369c2d87c35"
+    },
+    {
+      "name": "libonnxruntime.dylib",
+      "asset": "qrtt-8b842c5da1b1926f-libonnxruntime.dylib",
+      "size": 35123888,
+      "sha256": "8b842c5da1b1926f6569aec26dd890477fdc97c47a5112822595374118202bbe"
+    }
+  ]
+}

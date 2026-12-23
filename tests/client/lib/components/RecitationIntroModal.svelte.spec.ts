@@ -4,14 +4,18 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import '../../../../src/app.css';
 
 const mocks = vi.hoisted(() => ({ prepend: vi.fn(), success: vi.fn() }));
-vi.mock('$lib/services/RecitationIntroService', async (original) => ({
-	...(await original<typeof import('$lib/services/RecitationIntroService')>()),
+vi.mock('$lib/services/subtitles/RecitationIntroService', async (original) => ({
+	...(await original<typeof import('$lib/services/subtitles/RecitationIntroService')>()),
 	prependRecitationIntro: mocks.prepend
 }));
 vi.mock('svelte-5-french-toast', () => ({ default: { success: mocks.success } }));
 
 import RecitationIntroModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/RecitationIntroModal.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
+import { locales } from '$lib/i18n/i18n-util';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 
 describe('recitation introduction dialog', () => {
@@ -21,8 +25,12 @@ describe('recitation introduction dialog', () => {
 		loadLocale('en');
 		setLocale('en');
 		mocks.prepend.mockResolvedValue(undefined);
+		globalState.currentProject = new Project(new ProjectDetail('Intro', 'Test'));
 	});
-	afterEach(cleanup);
+	afterEach(() => {
+		cleanup();
+		globalState.currentProject = null;
+	});
 
 	test('offers 13 reciters, switches preview and sends the selected formula and paddings', async () => {
 		const close = vi.fn();
@@ -51,7 +59,7 @@ describe('recitation introduction dialog', () => {
 		);
 		container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
 		await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
-		expect(mocks.prepend).toHaveBeenCalledExactlyOnceWith({
+		expect(mocks.prepend).toHaveBeenCalledExactlyOnceWith(globalState.currentProject, {
 			reciterId: 'shatri',
 			formulas: ['Basmala'],
 			paddingStartMs: 1200,
@@ -87,7 +95,7 @@ describe('recitation introduction dialog', () => {
 			}
 			container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
 			await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
-			expect(mocks.prepend).toHaveBeenCalledExactlyOnceWith({
+			expect(mocks.prepend).toHaveBeenCalledExactlyOnceWith(globalState.currentProject, {
 				reciterId: 'husary',
 				formulas: ["Isti'adha", 'Basmala'],
 				paddingStartMs: 0,
@@ -125,27 +133,22 @@ describe('recitation introduction dialog', () => {
 		vi.restoreAllMocks();
 	});
 
-	test.each(['en', 'fr', 'ar', 'de', 'es', 'id', 'zh', 'tr'] as const)(
-		'renders all controls in %s without horizontal overflow',
-		async (locale) => {
-			loadLocale(locale);
-			setLocale(locale);
-			document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
-			const { container } = render(RecitationIntroModal, { close: vi.fn() });
-			await vi.waitFor(() => expect(container.querySelector('dialog')?.open).toBe(true));
-			const dialog = container.querySelector('dialog')!;
-			expect(dialog.textContent).not.toContain('editor.recitationIntro');
-			expect(container.querySelector('h2')?.textContent?.trim().length).toBeGreaterThan(0);
-			expect(container.querySelectorAll('option')).toHaveLength(13);
-			expect(container.querySelector<HTMLInputElement>('#intro-add-padding')!.checked).toBe(false);
-			container.querySelector<HTMLInputElement>('#intro-add-padding')!.click();
-			await vi.waitFor(() =>
-				expect(container.querySelector('#intro-padding-start')).not.toBeNull()
-			);
-			expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
-			if (locale === 'fr')
-				await page.screenshot({ path: '__screenshots__/recitation-intro-fr.png', element: dialog });
-			document.documentElement.dir = 'ltr';
-		}
-	);
+	test.each(locales)('renders all controls in %s without horizontal overflow', async (locale) => {
+		loadLocale(locale);
+		setLocale(locale);
+		document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+		const { container } = render(RecitationIntroModal, { close: vi.fn() });
+		await vi.waitFor(() => expect(container.querySelector('dialog')?.open).toBe(true));
+		const dialog = container.querySelector('dialog')!;
+		expect(dialog.textContent).not.toContain('editor.recitationIntro');
+		expect(container.querySelector('h2')?.textContent?.trim().length).toBeGreaterThan(0);
+		expect(container.querySelectorAll('option')).toHaveLength(13);
+		expect(container.querySelector<HTMLInputElement>('#intro-add-padding')!.checked).toBe(false);
+		container.querySelector<HTMLInputElement>('#intro-add-padding')!.click();
+		await vi.waitFor(() => expect(container.querySelector('#intro-padding-start')).not.toBeNull());
+		expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+		if (locale === 'fr')
+			await page.screenshot({ path: '__screenshots__/recitation-intro-fr.png', element: dialog });
+		document.documentElement.dir = 'ltr';
+	});
 });

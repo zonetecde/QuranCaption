@@ -1,0 +1,28 @@
+.media-sources {
+	display: flex;
+	padding: 3px;
+	gap: 2px;
+	border-radius: 7px;
+	background: var(--bg-primary);
+}
+.media-sources button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	min-height: 29px;
+	line-height: 1.15;
+	font-size: 13px;
+	border-radius: 5px;
+	flex: 1;
+	color: var(--text-secondary);
+}
+.media-sources button:is(:hover, [aria-pressed='true']) {
+	background: var(--bg-accent);
+	color: var(--text-primary);
+}
+@container (width<300px) {
+	.media-sources button {
+		font-size: 12px;
+	}
+}

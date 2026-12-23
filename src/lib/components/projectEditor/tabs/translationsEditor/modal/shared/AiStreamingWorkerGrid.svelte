@@ -4,14 +4,14 @@
 		formatAiWorkerOutput,
 		scrollTextareaToBottom,
 		type AiStreamWorker
-	} from '$lib/services/AiWorkerPool';
+	} from '$lib/services/ai/AiWorkerPool';
 	import { tick } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 
 	let {
 		workers,
-		columnsClass = 'grid-cols-3',
+		columnsClass = 'md:grid-cols-3',
 		textareaClass = 'h-48'
 	}: {
 		workers: AiStreamWorker[];
@@ -27,7 +27,7 @@
 	 * @returns {string} Raisonnement et réponse réunis.
 	 */
 	function getWorkerOutput(worker: AiStreamWorker): string {
-		return formatAiWorkerOutput(worker, get(LL).aiVideo.reasoningEffort());
+		return formatAiWorkerOutput(worker, get(LL).settings.reasoningEffort());
 	}
 
 	/**

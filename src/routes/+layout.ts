@@ -1,26 +1,49 @@
-import { ProjectTranslation } from '$lib/classes';
-import { Quran } from '$lib/classes/Quran';
-import RecitersManager from '$lib/classes/Reciter';
-import Settings from '$lib/classes/Settings.svelte';
+import { isTauri } from '@tauri-apps/api/core';
+import { globalState } from '$lib/runes/globalState.svelte';
+import SpeakersManager from '$lib/classes/project/Speaker';
+import { syncLibrary } from '$lib/services/translations/translationCatalog.svelte';
+import { Quran } from '$lib/classes/quran/Quran';
+import RecitersManager from '$lib/classes/quran/Reciter';
+import { loadSurahNameTranslations } from '$lib/services/quran/QuranTextTagResolver.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
-import ExportService from '$lib/services/ExportService';
-import QPCFontProvider from '$lib/services/FontProvider';
+import ExportService from '$lib/services/export/ExportService';
+import QPCFontProvider from '$lib/services/styles/FontProvider';
 import { loadAllLocales } from '$lib/i18n/i18n-util.sync';
 import { i18nObject } from '$lib/i18n/i18n-util';
 
-import { AnalyticsService } from '$lib/services/AnalyticsService';
-import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 
 export const prerender = true;
 export const ssr = false;
 
 initializeClassRegistry();
 
+let exportsLoaded = false;
+const embedded = typeof window !== 'undefined' && window.parent !== window;
+
 // Initialize PostHog on the main application surface
 export const load = async () => {
-	void AnalyticsService.init();
-	AnalyticsService.trackAppOpened();
-	await Settings.load();
+	if (!embedded) {
+		void AnalyticsService.init();
+		AnalyticsService.trackAppOpened();
+	}
+	// Les deux surfaces de rendu doivent résoudre les mêmes noms dès la première image.
+	await Promise.all([
+		Settings.load(),
+		RecitersManager.loadReciters(),
+		SpeakersManager.loadSpeakers(),
+		loadSurahNameTranslations()
+	]);
+	if (!embedded && location.pathname !== '/exporter' && !exportsLoaded) {
+		exportsLoaded = true;
+		if (isTauri() && globalState.settings && !globalState.settings.legacySettingsImported) {
+			const { migrateSettings } = await import('$lib/services/project/migration/settings');
+			await migrateSettings(globalState.settings);
+		}
+		await ExportService.loadExports().catch(console.error);
+	}
 };
 
 // Load all i18n locales at startup
@@ -29,18 +52,11 @@ loadAllLocales();
 // Load le Qur'an au démarrage de l'application
 Quran.load();
 
-// Load les réciteurs au démarrage de l'application
-RecitersManager.loadReciters();
-
-// Load la police d'écriture du Mushaf
-QPCFontProvider.loadQPC2Data();
 QPCFontProvider.loadImportedFonts();
 
-// Charge les exports
-ExportService.loadExports();
-
-// Charge les traductions si pas déjà fait
-ProjectTranslation.loadAvailableTranslations();
+// La première synchronisation est gérée par l’écran d’accueil.
+if (!embedded && location.pathname !== '/exporter')
+	window.setInterval(() => void syncLibrary(), 24 * 60 * 60 * 1000);
 
 // main.ts ou entrypoint
 window.addEventListener('error', (event) => {

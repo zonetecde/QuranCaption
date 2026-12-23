@@ -1,3 +1,5 @@
+import { consentKey } from '$lib/services/ai/community';
+import { ProjectService } from '$lib/services/project/ProjectService';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -6,37 +8,44 @@ import 'material-icons/iconfont/material-icons.css';
 import { invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { listen } from '@tauri-apps/api/event';
-import {
-	Edition,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	SubtitleClip,
-	Timeline,
-	TrackType,
-	VerseRange
-} from '$lib/classes';
-import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
-import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
-import Settings from '$lib/classes/Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Project } from '$lib/classes/project/Project';
+import { VideoStyle } from '$lib/classes/styles';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
+import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import AskIAModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte';
-import AiBoldModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiBoldModal.svelte';
+import AiBoldModal from '$lib/components/projectEditor/tabs/styleEditor/AiBoldModal.svelte';
 import AiTranslationReviewModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte';
 import AiWbwTranslationModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiWbwTranslationModal.svelte';
-import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/AiSubtitleSplitModal.svelte';
+import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/AiSubtitleSplitModal.svelte';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
-import { buildAiWbwTranslationCandidates } from '$lib/services/AiWbwTranslationMappingService';
-import { buildAiSubtitleSplitCandidates } from '$lib/services/AiSubtitleSplittingService';
-import { buildMeaningExportVerses } from '$lib/services/MeaningExportRangeService';
+import { buildAiWbwTranslationCandidates } from '$lib/services/ai/AiWbwTranslationMappingService';
+import {
+	applyAiSubtitleSplitValidationSuccess,
+	buildAiSubtitleSplitCandidates,
+	runAiSubtitleSplitBatchStreaming
+} from '$lib/services/ai/AiSubtitleSplittingService';
+import { buildMeaningExportVerses } from '$lib/services/export/MeaningExportRangeService';
 
-vi.mock('$lib/services/AiWbwTranslationMappingService', { spy: true });
-vi.mock('$lib/services/AiSubtitleSplittingService', { spy: true });
-vi.mock('$lib/services/MeaningExportRangeService', { spy: true });
+vi.mock('$lib/services/ai/AiWbwTranslationMappingService', { spy: true });
+vi.mock('$lib/services/ai/AiSubtitleSplittingService', { spy: true });
+vi.mock('$lib/services/export/MeaningExportRangeService', { spy: true });
+// L’aperçu déclenche des requêtes natives de polices étrangères au protocole IA testé ici.
+vi.mock('$lib/components/projectEditor/tabs/export/ExportPreview.svelte', async () => ({
+	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
+}));
 vi.mock('$lib/components/projectEditor/tabs/styleEditor/Style.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
 }));
@@ -105,8 +114,7 @@ function setupProject(source = 'Source words', verseCount = 1): Project {
 		Array.from({ length: verseCount }, (_, index) => [`1:${index + 1}`, source])
 	);
 	globalState.currentProject = project;
-	vi.spyOn(project, 'save').mockResolvedValue();
-	vi.spyOn(project.detail, 'updatePercentageTranslated').mockImplementation(() => undefined);
+	vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
 	ProjectHistoryManager.resetForCurrentProject();
 	return project;
 }
@@ -163,6 +171,7 @@ function featureReply(result: unknown): string {
 test('runs manual bold with the API validator and supports undo', async () => {
 	const close = vi.fn();
 	const component = render(AiBoldModal, { close });
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	const input = component.getByRole('textbox', { name: '2. Paste the full reply here' });
@@ -199,6 +208,7 @@ test('reviews translations manually using the existing issue marking and undo', 
 	});
 	const close = vi.fn();
 	const component = render(AiTranslationReviewModal, { close });
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	await component.getByRole('textbox', { name: '2. Paste the full reply here' }).fill(
@@ -235,6 +245,7 @@ test('maps WBW manually with the same indexed ranges and undo', async () => {
 	]);
 	const close = vi.fn();
 	const component = render(AiWbwTranslationModal, { close });
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await expect
 		.element(component.getByRole('button', { name: 'Prepare prompts', exact: true }))
 		.toBeEnabled();
@@ -256,6 +267,60 @@ test('maps WBW manually with the same indexed ranges and undo', async () => {
 	).toEqual([]);
 });
 
+test.each(['switch', 'edit'])(
+	'stops a multi-batch semantic split after an independent project %s',
+	async (mode) => {
+		const source = globalState.currentProject!;
+		globalState.settings!.aiTranslationSettings.openAiApiKey = 'test-key';
+		globalState.settings!.aiTranslationSettings.textAiApiEndpoint = 'https://test.invalid';
+		// Each candidate occupies a separate batch (500 words maximum).
+		const candidates = globalState.getSubtitleClips.map((subtitle, segmentIndex) => {
+			subtitle.endWordIndex = 254;
+			return {
+				segmentIndex,
+				verseKey: '1:1',
+				startTime: subtitle.startTime,
+				endTime: subtitle.endTime,
+				wordCount: 255,
+				maxWords: 5,
+				words: Array.from({ length: 255 }, (_, index) => ({ index, arabic: 'word' })),
+				subtitle
+			};
+		});
+		vi.mocked(buildAiSubtitleSplitCandidates).mockResolvedValue(candidates);
+		const run = vi
+			.mocked(runAiSubtitleSplitBatchStreaming)
+			.mockClear()
+			.mockImplementation(async ({ batchId }) => {
+				if (mode === 'switch') setupProject();
+				return {
+					batchId,
+					rawText: '',
+					parsed: { s: [{ i: 0, e: Array.from({ length: 51 }, (_, index) => 5 * index + 4) }] }
+				};
+			});
+		const apply = vi
+			.mocked(applyAiSubtitleSplitValidationSuccess)
+			.mockClear()
+			.mockImplementation(async () => {
+				ProjectHistoryManager.track('rename', () => (source.detail.name = 'Edited'));
+				return { appliedSegments: 0, appliedSplits: 0, erroredSegments: 1, errors: [] };
+			});
+		const component = render(AiSubtitleSplitModal, { close: vi.fn() });
+		await component.getByRole('tab', { name: 'Personal key' }).click();
+		const button = component.getByRole('button', { name: 'Run AI split', exact: true });
+		await button.click();
+		await expect.element(button).toBeEnabled();
+		expect(run).toHaveBeenCalledTimes(1);
+		if (mode === 'switch') expect(apply).not.toHaveBeenCalled();
+		else {
+			expect(apply).toHaveBeenCalledWith([expect.anything()], source, expect.any(Function));
+			expect(source.detail.name).toBe('Edited');
+			expect(ProjectHistoryManager.undo()).toBe(true);
+		}
+	}
+);
+
 test('validates semantic split boundaries manually and cancels without editing subtitles', async () => {
 	const subtitle = globalState.getSubtitleClips[0];
 	subtitle.endWordIndex = 5;
@@ -272,6 +337,7 @@ test('validates semantic split boundaries manually and cancels without editing s
 		}
 	]);
 	const component = render(AiSubtitleSplitModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await expect
 		.element(component.getByRole('button', { name: 'Prepare prompts', exact: true }))
 		.toBeEnabled();
@@ -305,6 +371,10 @@ test.each(['missing-key', 'quota-error', 'success'])(
 				arabic: 'Source'
 			}
 		]);
+		globalState.currentProject!.content.videoStyle = await VideoStyle.getDefaultVideoStyle(
+			globalState.getProjectTranslation.addedTranslationEditions
+		);
+		globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.Export;
 		globalState.getExportState.exportRangeMode = 'meaning';
 		globalState.settings!.persistentUiState.videoExportFolder = 'C:/exports';
 		globalState.settings!.aiTranslationSettings.openAiApiKey =
@@ -318,6 +388,9 @@ test.each(['missing-key', 'quota-error', 'success'])(
 		);
 		vi.stubGlobal('fetch', fetchMock);
 		const component = render(ExportVideo);
+		await component
+			.getByRole('tab', { name: mode === 'missing-key' ? 'Copy and paste' : 'Personal key' })
+			.click();
 		await component.getByRole('button', { name: 'Generate meaning ranges', exact: true }).click();
 		if (mode !== 'success') {
 			await expect
@@ -338,14 +411,49 @@ test.each(['missing-key', 'quota-error', 'success'])(
 	}
 );
 
+test('selects Community AI before consent and keeps its content in sync with the active tab', async () => {
+	localStorage.removeItem(consentKey);
+	globalState.settings!.aiTranslationSettings.openAiApiKey = 'test-key';
+	globalState.settings!.aiTranslationSettings.activeModalTab = 'manual';
+	const modal = render(AskIAModal, { close: vi.fn(), edition });
+	const community = modal.getByRole('tab', { name: 'Community AI' });
+	const personal = modal.getByRole('tab', { name: 'Personal key' });
+	const accept = modal.getByRole('button', { name: 'Accept and continue' });
+	const send = modal.getByRole('button', { name: 'Send', exact: true });
+	const run = modal.getByRole('button', { name: 'Run Advanced AI Trimming' });
+	try {
+		await expect.element(community).toHaveAttribute('aria-selected', 'true');
+		await expect.element(accept).toBeVisible();
+		await expect.element(send).toBeDisabled();
+		await expect.element(run).not.toBeInTheDocument();
+		await personal.click();
+		await expect.element(run).toBeVisible();
+		await expect.element(accept).not.toBeInTheDocument();
+		await community.click();
+		await expect.element(community).toHaveAttribute('aria-selected', 'true');
+		await expect.element(run).not.toBeInTheDocument();
+		await expect.element(send).toBeDisabled();
+		await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
+		await expect.element(personal).toHaveAttribute('aria-selected', 'true');
+		expect(localStorage.getItem(consentKey)).toBeNull();
+		await community.click();
+		await accept.click();
+		await expect.element(send).toBeEnabled();
+		await expect.element(accept).not.toBeInTheDocument();
+	} finally {
+		localStorage.removeItem(consentKey);
+	}
+});
+
 test('keeps the API workflow and automatically applies the final reply in one undoable operation', async () => {
 	const close = vi.fn();
 	const component = render(AskIAModal, { close, edition });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await expect
 		.element(component.getByRole('button', { name: 'Run Advanced AI Trimming' }))
 		.toBeVisible();
 	expect(component.container.textContent).not.toContain('Legacy AI Mapping');
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	const input = component.getByRole('textbox', { name: '2. Paste the full reply here' });
 	await expect.element(input).toBeVisible();
@@ -392,7 +500,7 @@ test.each([
 ])('cleans pasted replies wrapped in %s and %s before validation', async (prefix, suffix) => {
 	const close = vi.fn();
 	const component = render(AskIAModal, { close, edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	const input = component.getByRole('textbox', { name: '2. Paste the full reply here' });
@@ -407,7 +515,7 @@ test('repairs Gemini text quotes before removing unit indexes and automatically 
 	setupProject('He said: "Hello".');
 	const close = vi.fn();
 	const component = render(AskIAModal, { close, edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	const response = reply('1:1', ['0:He 1:said:', '2:"Hello".']).replace(/\\"/g, '"');
@@ -428,9 +536,9 @@ test('repairs Gemini text quotes before removing unit indexes and automatically 
 test('keeps accepted batches when the next reply must be regenerated, then cancels without partial edits', async () => {
 	const words = Array.from({ length: 101 }, (_, index) => `word${index}`);
 	const source = words.join(' ');
-	const project = setupProject(source, 2);
+	setupProject(source, 2);
 	const component = render(AskIAModal, { close: vi.fn(), edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	const slider = component.container.querySelector('#manual-ai-batch-size') as HTMLInputElement;
 	slider.value = '100';
 	slider.dispatchEvent(new Event('input', { bubbles: true }));
@@ -455,23 +563,26 @@ test('keeps accepted batches when the next reply must be regenerated, then cance
 	expect(
 		globalState.getSubtitleClips.every((clip) => clip.translations[edition.name].text === source)
 	).toBe(true);
-	expect(project.save).not.toHaveBeenCalled();
+	expect(ProjectService.saveAndIndex).not.toHaveBeenCalled();
 });
 
 test.each([
-	['missing coverage', ['Source', 'Source']],
-	['unmappable text', ['Source words', 'Source invented']]
-])(
+	['missing tail', ['Source', 'words'], 'Source words missing', 'ai trimmed'],
+	['duplicate', ['Source words', 'words'], 'Source words', 'ai error'],
+	['duplicate and missing tail', ['Source', 'Source'], 'Source words', 'ai error'],
+	['unmappable text', ['Source words', 'Source invented'], 'Source words', 'ai trimmed']
+] as const)(
 	'accepts content errors and marks only affected translations on application: %s',
-	async (_, texts) => {
+	async (_, texts, source, first) => {
+		setupProject(source);
 		const close = vi.fn();
 		const component = render(AskIAModal, { close, edition });
-		await component.getByRole('tab', { name: 'Without API key' }).click();
+		await component.getByRole('tab', { name: 'Copy and paste' }).click();
 		await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 		await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 		await component
 			.getByRole('textbox', { name: '2. Paste the full reply here' })
-			.fill(reply('1:1', texts));
+			.fill(reply('1:1', [...texts]));
 		expect(
 			globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].status)
 		).toEqual(['to review', 'to review']);
@@ -479,7 +590,7 @@ test.each([
 		await expect.poll(() => close.mock.calls.length).toBe(1);
 		expect(
 			globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].status)
-		).toEqual(['ai trimmed', 'ai error']);
+		).toEqual([first, 'ai error']);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(
 			globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].status)
@@ -487,21 +598,21 @@ test.each([
 		expect(ProjectHistoryManager.redo()).toBe(true);
 		expect(
 			globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].status)
-		).toEqual(['ai trimmed', 'ai error']);
+		).toEqual([first, 'ai error']);
 	}
 );
 
 test('prepares all prompt tabs, keeps drafts and applies once after out-of-order validation', async () => {
 	const words = Array.from({ length: 101 }, (_, index) => `word${index}`);
 	const source = words.join(' ');
-	const project = setupProject(source, 3);
+	setupProject(source, 3);
 	vi.mocked(invoke)
 		.mockResolvedValueOnce('First batch instructions')
 		.mockResolvedValueOnce('Second batch instructions')
 		.mockResolvedValueOnce('Third batch instructions');
 	const close = vi.fn();
 	const component = render(AskIAModal, { close, edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	const slider = component.container.querySelector('#manual-ai-batch-size') as HTMLInputElement;
 	slider.value = '100';
 	slider.dispatchEvent(new Event('input', { bubbles: true }));
@@ -534,7 +645,7 @@ test('prepares all prompt tabs, keeps drafts and applies once after out-of-order
 	await check.click();
 	await expect.element(first).toHaveAttribute('aria-current', 'step');
 	await expect.element(input).toHaveValue(firstReply);
-	expect(project.save).not.toHaveBeenCalled();
+	expect(ProjectService.saveAndIndex).not.toHaveBeenCalled();
 	expect(close).not.toHaveBeenCalled();
 	expect(
 		globalState.getSubtitleClips.every((clip) => clip.translations[edition.name].text === source)
@@ -548,7 +659,7 @@ test('prepares all prompt tabs, keeps drafts and applies once after out-of-order
 	await second.click();
 	await check.click();
 	await expect.poll(() => close.mock.calls.length).toBe(1);
-	expect(project.save).toHaveBeenCalledTimes(1);
+	expect(ProjectService.saveAndIndex).toHaveBeenCalledTimes(1);
 	expect(globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].text)).toEqual([
 		...texts,
 		...texts,
@@ -566,7 +677,7 @@ test('selects every verse by default and counts the chosen verses when their tim
 	// An earlier verse can extend beyond the last one when it occurs again in the timeline.
 	globalState.getSubtitleClips[3].endTime = 14000;
 	const component = render(AskIAModal, { close: vi.fn(), edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	const end = component.getByRole('slider', { name: 'To Ayah', exact: true });
 	await expect.element(end).toHaveAttribute('aria-valuetext', '1:3');
 	expect((end.element() as HTMLElement).style.left).toBe('100%');
@@ -578,7 +689,7 @@ test('selects every verse by default and counts the chosen verses when their tim
 		.getByRole('slider', { name: 'From Ayah', exact: true })
 		.element()
 		.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-	await expect.element(component.getByText('1 items selected', { exact: true })).toBeVisible();
+	await expect.element(component.getByText('1 item selected', { exact: true })).toBeVisible();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await expect.poll(() => vi.mocked(invoke).mock.calls.length).toBe(1);
 	expect(vi.mocked(invoke).mock.calls[0][1]).toMatchObject({
@@ -588,7 +699,7 @@ test('selects every verse by default and counts the chosen verses when their tim
 
 test('rejects replies after a subtitle changes without applying translations', async () => {
 	const component = render(AskIAModal, { close: vi.fn(), edition });
-	await component.getByRole('tab', { name: 'Without API key' }).click();
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	await component.getByRole('textbox', { name: '2. Paste the full reply here' }).fill(reply());
@@ -605,10 +716,15 @@ test('rejects replies after a subtitle changes without applying translations', a
 test('supports keyboard tabs and keeps retry controls reachable in a narrow window', async () => {
 	await page.viewport(540, 900);
 	const component = render(AskIAModal, { close: vi.fn(), edition });
-	const apiTab = component.getByRole('tab', { name: 'With API', exact: true }).element();
+	expect(Array.from(component.container.querySelectorAll('[role="tab"]'))).toEqual(
+		['Community AI', 'Personal key', 'Copy and paste'].map((name) =>
+			component.getByRole('tab', { name, exact: true }).element()
+		)
+	);
+	const apiTab = component.getByRole('tab', { name: 'Personal key', exact: true }).element();
 	apiTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 	await expect
-		.element(component.getByRole('tab', { name: 'Without API key' }))
+		.element(component.getByRole('tab', { name: 'Copy and paste' }))
 		.toHaveAttribute('aria-selected', 'true');
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('textbox', { name: '2. Paste the full reply here' }).fill('invalid');
@@ -616,4 +732,94 @@ test('supports keyboard tabs and keeps retry controls reachable in a narrow wind
 	await expect.element(component.getByRole('button', { name: 'Copy retry prompt' })).toBeVisible();
 	const shell = component.container.firstElementChild as HTMLElement;
 	expect(shell.scrollWidth).toBeLessThanOrEqual(shell.clientWidth);
+});
+
+test('blocks a locked translation before preparing AI prompts', async () => {
+	const project = globalState.currentProject!;
+	project.content.timeline.translations[edition.name] = { locked: true, name: 'French editing' };
+	const modal = render(AskIAModal, { close: vi.fn(), edition });
+	await modal.getByRole('tab', { name: 'Copy and paste' }).click();
+	const calls = vi.mocked(invoke).mock.calls.length;
+	await modal.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
+	expect(modal.container.textContent).toContain('Unlock track · French editing');
+	expect(vi.mocked(invoke).mock.calls.length).toBe(calls);
+});
+
+test('uses all cached segments without sending a model request and waits for approval', async () => {
+	localStorage.setItem(consentKey, '1');
+	try {
+		const fetchMock = vi.fn().mockResolvedValue(
+			new Response(
+				JSON.stringify([
+					[
+						[0, 0],
+						[1, 1]
+					]
+				])
+			)
+		);
+		vi.stubGlobal('fetch', fetchMock);
+		const close = vi.fn();
+		const modal = render(AskIAModal, { close, edition });
+		await expect
+			.element(modal.getByRole('tab', { name: 'Community AI' }))
+			.toHaveAttribute('aria-selected', 'true');
+		await modal.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect.element(modal.getByRole('button', { name: 'Apply', exact: true })).toBeVisible();
+		expect(globalState.getSubtitleClips[0].translations[edition.name].text).toBe('Source words');
+		await modal.getByRole('button', { name: 'Apply', exact: true }).click();
+		await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls[0][0]).toMatch(/trim\/lookup$/);
+		expect(globalState.getSubtitleClips.map((s) => s.translations[edition.name].text)).toEqual([
+			'Source',
+			'words'
+		]);
+	} finally {
+		localStorage.removeItem(consentKey);
+	}
+});
+
+test('shows transient Community AI summaries and clears them before review', async () => {
+	localStorage.setItem(consentKey, '1');
+	try {
+		let final: object;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string, init: RequestInit) => {
+				if (url.endsWith('lookup')) return Response.json([null]);
+				if (init.method === 'DELETE') return new Response(null, { status: 204 });
+				if (init.method === 'POST') {
+					const { id, thread, revision, message } = JSON.parse(String(init.body));
+					copied = message;
+					final = {
+						version: 1,
+						id,
+						thread,
+						revision,
+						projectId: null,
+						usage: [{ model: 'gpt-6-luna', effort: 'high' }],
+						result: JSON.parse(reply())
+					};
+					return Response.json(
+						{ pending: true, progress: { summary: '**Checking source text**' } },
+						{ status: 202 }
+					);
+				}
+				return Response.json(final);
+			})
+		);
+		const modal = render(AskIAModal, { close: vi.fn(), edition });
+		await modal.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect.element(modal.getByText('Checking source text', { exact: true })).toBeVisible();
+		await expect.element(modal.getByRole('timer')).toBeVisible();
+		await expect.element(modal.getByRole('button', { name: 'Apply', exact: true })).toBeVisible();
+		await expect
+			.element(modal.getByText('Checking source text', { exact: true }))
+			.not.toBeInTheDocument();
+		await expect.element(modal.getByRole('timer')).not.toBeInTheDocument();
+	} finally {
+		localStorage.removeItem(consentKey);
+		vi.unstubAllGlobals();
+	}
 });

@@ -1,13 +1,17 @@
 <script lang="ts">
+	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
+	import { translationLock } from '$lib/editor/translations/translationEdits';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { onDestroy, untrack } from 'svelte';
-	import type { Edition, Project, SubtitleClip } from '$lib/classes';
-	import Settings from '$lib/classes/Settings.svelte';
-	import AiAccessTabs from '$lib/components/modals/AiAccessTabs.svelte';
-	import ManualAiWorkflow from '$lib/components/modals/ManualAiWorkflow.svelte';
+	import type { Edition } from '$lib/classes/translations/Edition';
+	import type { Project } from '$lib/classes/project/Project';
+	import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
+	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import { buildVerseRangeSliderOptions } from '$lib/components/projectEditor/tabs/export/VerseRangeSlider';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAdvancedTrimValidationSuccess,
 		buildAdvancedTrimBatches,
@@ -15,15 +19,15 @@
 		validateAdvancedTrimBatchResult,
 		type AdvancedTrimVerseCandidate,
 		type AdvancedTrimValidationSuccess
-	} from '$lib/services/AdvancedAITrimming';
-	import { ManualAiSession, type ManualAiCopy } from '$lib/services/ManualAiSession.svelte';
+	} from '$lib/services/ai/AdvancedAITrimming';
+	import { lookupTrims, trimIdentity, confirmTrims } from '$lib/services/ai/trimCache';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import toast from 'svelte-5-french-toast';
 	import AdvancedAITrimmingTab from './AdvancedAITrimmingTab.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
 
-	let { close, edition }: { close: () => void; edition: Edition } = $props();
-	const copy = $derived(($LL.editor as unknown as { manualAi: ManualAiCopy }).manualAi);
-	let manualMode = $state(globalState.settings?.aiTranslationSettings.activeModalTab === 'manual');
+	let { close, edition, nav }: { nav?: Navigation; close: () => void; edition: Edition } = $props();
+	const copy = $derived($LL.editor.manualAi);
 	let apiRunning = $state(false);
 	let preparing = $state(false);
 	let applying = $state(false);
@@ -33,9 +37,11 @@
 	let candidates = $state<AdvancedTrimVerseCandidate[]>([]);
 	let selectedStartIndex = $state(0);
 	let selectedEndIndex = $state(0);
-	let maxBatchWords = $state(500);
+	let customBatchWords = $state(500);
 	let error = $state('');
-	const session = new ManualAiSession();
+	const session = new ManualAiSession('community');
+	const manualMode = $derived(session.method !== 'personal');
+	const maxBatchWords = $derived(session.method === 'community' ? 500 : customBatchWords);
 	let sourceProject: Project | null = null;
 	let sourceSnapshot = '';
 	let sourceSubtitles: SubtitleClip[] = [];
@@ -72,12 +78,6 @@
 	function resetMode(): void {
 		session.cancel();
 		error = '';
-		if (globalState.settings) {
-			globalState.settings.aiTranslationSettings.activeModalTab = manualMode
-				? 'manual'
-				: 'advanced';
-			void Settings.save();
-		}
 	}
 
 	/** Ferme le modal en annulant toute réponse manuelle attendue. @returns {void} */
@@ -97,8 +97,7 @@
 			verses.map((verse) => [
 				verse.verseKey,
 				verse.sourceTranslation,
-				verse.hasFullVerseCoverage,
-				verse.coverageOnlyTexts,
+				verse.partialRecitation,
 				verse.subtitles.map((subtitle) => [
 					subtitle.id,
 					subtitle.startTime,
@@ -115,6 +114,8 @@
 
 	/** Vérifie que les réponses concernent toujours les mêmes sous-titres. @returns {void} */
 	function assertSourceUnchanged(): void {
+		const lock = sourceProject && translationLock(sourceProject, [edition.name]);
+		if (lock) throw new Error(lock);
 		if (
 			globalState.currentProject !== sourceProject ||
 			!sourceProject ||
@@ -130,6 +131,8 @@
 	async function preparePrompts(): Promise<void> {
 		if (preparing || applying || !globalState.currentProject) return;
 		sourceProject = globalState.currentProject;
+		error = translationLock(sourceProject, [edition.name]);
+		if (error) return;
 		candidates = buildAdvancedTrimVerseCandidates(edition, includeReviewed, sourceProject);
 		const runBatches = [...batches];
 		if (!runBatches.length) {
@@ -143,9 +146,28 @@
 		session.start();
 		session.totalSteps = runBatches.length;
 		try {
+			const community = session.method === 'community';
+			const cached = community
+				? await lookupTrims(edition, runBatches, session.signal)
+				: new Map<number, AdvancedTrimValidationSuccess>();
+			assertSourceUnchanged();
+			const pending = cached.size
+				? buildAdvancedTrimBatches(
+						runBatches.flatMap((b) => b.verses).filter((v) => !cached.has(v.index)),
+						'',
+						'none',
+						-Infinity,
+						Infinity,
+						maxBatchWords
+					)
+				: runBatches;
+			session.totalSteps = pending.length;
 			const validated = await session.requestAll(
 				'translation_trim',
-				runBatches.map((batch) => ({
+				pending.map((batch) => ({
+					trims: community
+						? batch.verses.map((v) => trimIdentity(edition, v)).filter((v) => v !== null)
+						: undefined,
 					request: { batch: batch.request },
 					/**
 					 * Vérifie la réponse avant d'autoriser son application au projet.
@@ -162,9 +184,24 @@
 					}
 				}))
 			);
+			const all = [...cached.values(), ...validated.flat()].sort(
+				(a, b) => a.candidate.index - b.candidate.index
+			);
+			await session.confirm(
+				community
+					? all.map(
+							({ result }) =>
+								result.verseKey + ' — ' + result.segments.map((s) => s.text).join(' / ')
+						)
+					: undefined
+			);
 			assertSourceUnchanged();
 			session.finish();
-			await applyTranslations(validated.flat());
+			await applyTranslations(all);
+			if (community)
+				await Promise.all(
+					validated.map((verses, i) => confirmTrims(edition, session.jobs[i], verses))
+				);
 		} catch (cause) {
 			session.cancel();
 			if (!disposed && !(cause instanceof DOMException && cause.name === 'AbortError')) {
@@ -181,17 +218,15 @@
 	 * @returns {Promise<void>}
 	 */
 	async function applyTranslations(results: AdvancedTrimValidationSuccess[]): Promise<void> {
-		if (!session.ready || applying) return;
+		if (!session.ready || applying) throw new DOMException('', 'AbortError');
 		applying = true;
 		try {
 			assertSourceUnchanged();
-			const report = applyAdvancedTrimValidationSuccess(edition, results);
-			await sourceProject!.save(false);
+			const report = applyAdvancedTrimValidationSuccess(edition, results, sourceProject!);
+			reviewAfterTrim(sourceProject!, edition, nav);
+			await ProjectService.saveAndIndex(sourceProject!, false);
 			toast.success($LL.translations.aiTrimmedSegments({ count: report.appliedSegments }));
 			close();
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : copy.prepareError();
-			session.cancel();
 		} finally {
 			applying = false;
 		}
@@ -209,22 +244,22 @@
 	icon="auto_awesome"
 	shellClass={manualMode
 		? 'w-[720px] max-w-[94vw] max-h-[88vh]'
-		: 'h-[92vh] xl:h-[80vh] w-[clamp(1200px,96vw,1700px)] max-w-[90vw] xl:max-w-[66vw]'}
+		: 'h-[84dvh] w-[1160px] max-w-[94vw]'}
 	bodyClass="min-h-0 overflow-y-auto"
 >
-	{#snippet subtitle()}{edition.author} · {edition.language}{/snippet}
+	{#snippet subtitle()}{edition.author || edition.title || edition.name}
+		{edition.language}{/snippet}
 	{#snippet afterHeader()}
-		<AiAccessTabs
-			bind:manual={manualMode}
-			disabled={apiRunning || preparing || applying}
-			onchange={resetMode}
-		/>
+		<AiAccessTabs {session} disabled={apiRunning || preparing || applying} onchange={resetMode} />
 	{/snippet}
 	{#if manualMode}
 		<fieldset
 			disabled={preparing || applying}
 			class={preparing || session.ready ? 'hidden' : 'space-y-5 p-5 pb-0'}
 		>
+			{#if candidates.length === 1}<p class="text-sm text-secondary">
+					{$LL.editor.eligibleVerses()} <bdi>{candidates[0].verseKey}</bdi>
+				</p>{/if}
 			{#if candidates.length > 1}
 				<VerseRangeSlider
 					verses={rangeVerses}
@@ -246,34 +281,41 @@
 				/>
 				{copy.includeReviewed()}
 			</label>
-			<div class="space-y-2 rounded-xl border border-color bg-primary p-4">
-				<label for="manual-ai-batch-size" class="flex justify-between text-sm text-primary">
-					<span>{$LL.editor.maxWords()}</span><span>{maxBatchWords} {$LL.editor.words()}</span>
-				</label>
-				<input
-					id="manual-ai-batch-size"
-					type="range"
-					min="100"
-					max="1000"
-					step="50"
-					bind:value={maxBatchWords}
-					class="w-full accent-[var(--accent-primary)]"
-				/>
-				<p class="text-xs text-secondary">{$LL.editor.batches()}: {batches.length}</p>
-			</div>
+			{#if session.method !== 'community'}
+				<div class="space-y-2 rounded-xl border border-color bg-primary p-4">
+					<label for="manual-ai-batch-size" class="flex justify-between text-sm text-primary">
+						<span>{$LL.editor.maxWords()}</span><span>{maxBatchWords} {$LL.editor.words()}</span>
+					</label>
+					<input
+						id="manual-ai-batch-size"
+						type="range"
+						min="100"
+						max="1000"
+						step="50"
+						bind:value={customBatchWords}
+						class="w-full accent-[var(--accent-primary)]"
+					/>
+					<p class="text-xs text-secondary">{$LL.editor.batches()}: {batches.length}</p>
+				</div>
+			{/if}
 			{#if !batches.length}<p class="text-sm text-secondary">
-					{$LL.translations.noEligibleVerseBatch()}
+					{session.method === 'community'
+						? $LL.translations.noEligibleVersesTitle()
+						: $LL.translations.noEligibleVerseBatch()}
 				</p>{/if}
 			<button
 				type="button"
 				class="btn-accent w-full px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
-				disabled={!batches.length || preparing}
-				onclick={preparePrompts}>{copy.prepare()}</button
+				disabled={session.needsConsent || !batches.length || preparing}
+				onclick={preparePrompts}
+				>{session.method === 'community' ? copy.send() : copy.prepare()}</button
 			>
 		</fieldset>
 		<ManualAiWorkflow {session} progress={session.progress} parallel />
 		{#if error}<p role="alert" class="px-5 pb-4 text-sm text-red-400">{error}</p>{/if}
 	{:else}
-		<div class="px-6 py-4"><AdvancedAITrimmingTab {edition} bind:isRunning={apiRunning} /></div>
+		<div class="p-5 max-sm:p-3">
+			<AdvancedAITrimmingTab {edition} {nav} bind:includeReviewed bind:isRunning={apiRunning} />
+		</div>
 	{/if}
 </TranslationsEditorModalShell>

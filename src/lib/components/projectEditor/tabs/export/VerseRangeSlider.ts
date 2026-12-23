@@ -1,5 +1,8 @@
+import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+
 export type TimedVerseRangeEntry = {
 	verseKey: string;
+	newOccurrence?: boolean;
 	startTime: number;
 	endTime: number;
 };
@@ -24,7 +27,7 @@ export function buildVerseRangeSliderOptions(
 
 	for (const entry of [...entries].sort((first, second) => first.startTime - second.startTime)) {
 		const previous = options.at(-1);
-		if (previous?.key === entry.verseKey) {
+		if (previous?.key === entry.verseKey && !entry.newOccurrence) {
 			previous.startTime = Math.min(previous.startTime, entry.startTime);
 			previous.endTime = Math.max(previous.endTime, entry.endTime);
 			continue;
@@ -65,4 +68,42 @@ export function getVerseRangeSliderIndexes(
 	const matchingEnd = exactEnd >= 0 ? exactEnd : overlappingEnd;
 
 	return { start, end: Math.max(start, matchingEnd) };
+}
+
+/** Regroupe les fragments sans fusionner les répétitions d'un même verset.
+ * @param {SubtitleClip[]} clips Sous-titres du projet Quran.
+ * @returns {VerseRangeSliderOption[]} Occurrences affichées par le sélecteur et la timeline.
+ */
+export function exportVerseOptions(clips: SubtitleClip[]): VerseRangeSliderOption[] {
+	return buildVerseRangeSliderOptions(
+		clips.map((c) => ({
+			verseKey: c.surah + ':' + c.verse,
+			newOccurrence: !(c.startWordIndex > 0),
+			startTime: c.startTime,
+			endTime: c.endTime
+		}))
+	);
+}
+
+/** Cherche l'intervalle le plus proche, avec priorité à la borne demandée en cas d'égalité.
+ * @param {VerseRangeSliderOption[]} units Occurrences ou sous-titres ordonnés.
+ * @param {number} ms Position du curseur.
+ * @param {'start'|'end'} edge Borne à modifier.
+ * @returns {number} Index ciblé ou -1.
+ */
+export function unitAtCursor(
+	units: VerseRangeSliderOption[],
+	ms: number,
+	edge: 'start' | 'end'
+): number {
+	let index = -1;
+	let distance = Infinity;
+	for (const [i, unit] of units.entries()) {
+		const gap = Math.max(0, unit.startTime - ms, ms - unit.endTime);
+		if (gap < distance || (gap === distance && edge === 'start')) {
+			distance = gap;
+			index = i;
+		}
+	}
+	return index;
 }

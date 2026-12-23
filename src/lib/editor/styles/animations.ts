@@ -1,0 +1,533 @@
+import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+import type { Project } from '$lib/classes/project/Project';
+import { fromStore } from 'svelte/store';
+import LL from '$lib/i18n/i18n-svelte';
+import {
+	animationKeys,
+	animationList,
+	animationStack,
+	animationVariantCounts,
+	parseAnimation,
+	type Animation
+} from '$lib/classes/styles/definitions/animations';
+import type { StyleName } from '$lib/classes/styles';
+import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
+import { getProjectSession } from '../session/projectSession';
+import {
+	effectScope,
+	effectGroups,
+	effectValues,
+	property,
+	type EffectScope,
+	type SavedEffect
+} from './styleEffects';
+
+/** @param {Project} project Owning document. @param {string} layer Native text layer.
+ * @returns {EffectScope} Inline speech styles belong to the same animated paragraph. */
+export function animationScope(project: Project, layer: string): EffectScope {
+	const scope = effectScope(project, layer);
+	if (scope.styles && scope.styles.target !== layer)
+		scope.styles = project.content.videoStyle.getStylesOfTarget(layer);
+	return scope;
+}
+
+export const animationCategories = [
+	'',
+	'',
+	'',
+	'line-background',
+	'text-glow',
+	'background',
+	'border',
+	'outline',
+	'shadow',
+	'text-neon',
+	'effects',
+	'word-by-word-highlight'
+] as const;
+export const animationGroups = animationCategories.map((category) =>
+	effectGroups.find((g) => g.category === category)
+);
+type Values = SavedEffect['values'];
+export type Combination = { animations: Partial<Record<number, Animation>>; look: Values };
+export type SavedCombination = Combination & {
+	id: string;
+	name: string;
+	thumbnail?: SavedEffect['thumbnail'];
+};
+
+/** @param {number} family Native slot. @returns {number} Number of variants in this slot. */
+export function variantCount(family: number): number {
+	return animationVariantCounts[family];
+}
+
+const messages = fromStore(LL);
+
+/** @param {string} key Catalogue key shared by the four locales. @returns {string} Localized title. */
+function title(key: string): string {
+	const labels = messages.current.style as unknown as {
+		animationNames: Record<string, () => string>;
+	};
+	return labels.animationNames[key]();
+}
+
+/** @param {number} family Native slot. @param {Animation} animation Stored settings.
+ * @returns {number|'cut'} Distinguish an instant cut from a configurable fade. */
+export function animationVariant(family: number, animation: Animation): number | 'cut' {
+	return family < 2 && animation.variant === 0 && animation.duration === 0
+		? 'cut'
+		: animation.variant;
+}
+
+/** @param {number} family Native slot. @param {number|'cut'} variant Effect index. @returns {string} Title shared between entry and exit. */
+export function animationName(family: number, variant: number | 'cut'): string {
+	if (variant === 'cut') return title('cut');
+	return title('f' + (family === 1 ? 0 : family) + 'v' + variant);
+}
+
+/** @param {number} index Built-in preset index. @returns {string} Localized composition title. */
+export function combinationName(index: number): string {
+	return title('mix' + index);
+}
+
+/** @param {number} family Native slot. @param {number|'cut'} variant Selected variant.
+ * @returns {Animation} Store only parameters that differ from the renderer defaults. */
+export function defaultAnimation(family: number, variant: number | 'cut'): Animation {
+	if (variant === 'cut') return { variant: 0, duration: 0 };
+	const animation: Animation = { variant };
+	if (family === 11 && [1, 2, 7].includes(variant)) {
+		animation.appearance =
+			variant === 7
+				? { color: '#ffb341', glowRadius: 22, tint: false }
+				: { color: variant === 1 ? '#65e6ca' : '#73ceff' };
+	}
+	if (family < 2) animation.duration = 1000;
+	if (animationUnit(family, animation) === 'word') animation.unit = 'word';
+	if (
+		family === 11 ||
+		(family === 3 && [4, 7].includes(variant)) ||
+		([4, 7, 8].includes(family) && variant === 7) ||
+		(family === 9 && variant === 3) ||
+		(family === 10 && variant === 2)
+	)
+		animation.sync = 'word';
+	if (family === 2 && variant !== 6 && variant !== 7) animation.repeat = 2;
+	return animation;
+}
+
+/** @param {Record<number, number | Animation>} slots Variants or customized animations by family. @param {Values} look Optional visual changes.
+ * @returns {Combination} Complete patch without modifying unrelated properties. */
+function mix(slots: Record<number, number | Animation>, look: Values): Combination {
+	const animations = Object.fromEntries(
+		Object.entries(slots).map(([family, variant]) => [
+			family,
+			typeof variant === 'number' ? defaultAnimation(Number(family), variant) : variant
+		])
+	);
+	return { animations, look };
+}
+
+export const combinations: Combination[] = [
+	mix(
+		{ 0: 1, 1: 2, 3: 0, 4: 0 },
+		{
+			'line-background-color': '#156e78',
+			'line-background-height': 28,
+			'text-glow-color': '#66e5e0',
+			'text-glow-blur': 14
+		}
+	),
+	mix(
+		{ 0: 0, 1: 0, 7: 0, 11: 0 },
+		{ 'text-outline': 1.5, 'text-outline-color': '#be872b', 'wbw-color': '#ffd17a' }
+	),
+	mix(
+		{ 0: 3, 1: 0, 3: 4, 11: 2 },
+		{ 'line-background-color': '#0a5255', 'line-background-height': 40, 'wbw-color': '#66e5e0' }
+	),
+	mix({ 0: 24, 1: 0, 2: 0, 4: 1 }, { 'text-glow-color': '#bedaff', 'text-glow-blur': 18 }),
+	mix(
+		{
+			0: 18,
+			1: 18,
+			5: { variant: 0, sync: 'fixed', duration: 900 },
+			6: { variant: 1, sync: 'fixed', duration: 1300 }
+		},
+		{
+			'background-color': '#0b2031',
+			'background-opacity': 0.84,
+			'border-color': '#f1cb85',
+			'border-width': 3,
+			'border-radius': 14
+		}
+	),
+	mix(
+		{ 0: 26, 1: 0, 4: 3, 8: 2 },
+		{
+			'text-glow-color': '#ffd17a',
+			'text-glow-blur': 22,
+			'text-shadow-color': '#140d25',
+			'text-shadow': 8
+		}
+	),
+	mix(
+		{ 1: 0, 11: 6, 4: 7 },
+		{ 'text-glow-color': '#80efd4', 'text-glow-blur': 20, 'wbw-color': '#fff0d9' }
+	),
+	mix(
+		{ 0: 0, 1: 24, 5: { variant: 5, intensity: 0.3 }, 6: 2 },
+		{
+			'background-color': '#102449',
+			'background-opacity': 0.7,
+			'border-color': '#94bcff',
+			'border-radius': 20
+		}
+	),
+	mix(
+		{ 0: 15, 1: 15, 6: 6, 4: 5 },
+		{
+			'border-color': '#e3b470',
+			'border-width': 4,
+			'text-glow-color': '#ffecc3',
+			'text-glow-blur': 14
+		}
+	),
+	mix({ 0: 9, 1: 3, 2: 7, 8: 1 }, { 'text-shadow-color': '#0a1021', 'text-shadow': 14 }),
+	mix(
+		{ 0: 0, 1: 0, 11: 4, 3: 7 },
+		{
+			'line-background-color': '#126659',
+			'line-background-height': 80,
+			'line-background-roundness': 100
+		}
+	),
+	mix(
+		{ 0: 6, 1: 6, 7: 2, 2: 1, 5: 3 },
+		{
+			'text-outline-color': '#baccea',
+			'text-outline': 1.5,
+			'background-color': '#152540',
+			'background-opacity': 0.6
+		}
+	),
+	mix(
+		{ 0: 17, 1: 0, 3: 1, 8: 3 },
+		{
+			'line-background-position': 32,
+			'line-background-height': 10,
+			'line-background-color': '#f6bc64',
+			'text-shadow-color': '#081829'
+		}
+	),
+	mix({ 0: 26, 2: 5, 1: 0, 4: 0 }, { 'text-glow-color': '#b0dec7', 'text-glow-blur': 8 })
+];
+
+/** @param {Combination} combo Built-in preset. @param {boolean} rtl Reading direction.
+ * @returns {Combination} Match paired draws and wipes without changing explicit user choices. */
+export function orientCombination(combo: Combination, rtl: boolean): Combination {
+	const animations = { ...combo.animations };
+	for (const family of [0, 1, 3]) {
+		const a = animations[family];
+		const start = family === 3 ? 0 : 16;
+		if (a && (a.variant === start || a.variant === start + 1))
+			animations[family] = { ...a, variant: rtl ? start : start + 1 };
+	}
+	return { ...combo, animations };
+}
+
+/** @param {EffectScope} scope Inspector target. @param {number} family Native slot.
+ * @returns {boolean} Composite text supports only effects present in its own catalogue. */
+export function supportsAnimation(scope: EffectScope, family: number): boolean {
+	const group = animationGroups[family];
+	return !!property(scope, animationKeys[family]) && (!group || !!property(scope, group.toggle));
+}
+
+/** @param {number} family Native slot. @param {Animation} a Settings.
+ * @returns {NonNullable<Animation['unit']>} Same implicit grouping as the renderer. */
+export function animationUnit(family: number, a: Animation): NonNullable<Animation['unit']> {
+	return (
+		a.unit ??
+		((family < 2 && a.variant >= 26) || (family === 2 && [8, 9, 10, 14].includes(a.variant))
+			? 'word'
+			: 'block')
+	);
+}
+
+// These variants expose a reading direction instead of reversing time (sweep/mirror in timing.rs).
+const directionalVariants: Partial<Record<(typeof animationCategories)[number], number[]>> = {
+	'line-background': [5],
+	'text-glow': [3],
+	background: [2, 4, 5],
+	outline: [0, 2],
+	'text-neon': [4, 6],
+	effects: [3]
+};
+
+/** @param {EffectScope} scope Layer and project. @param {number} family Native slot.
+ * @param {Animation} a Current settings. @returns {object} Fields shared by search and controls. */
+export function animationFields(scope: EffectScope, family: number, a: Animation) {
+	const edge = family < 2;
+	const sync = a.sync ?? (edge ? 'fixed' : 'clip');
+	const unit = animationUnit(family, a);
+	const category = animationCategories[family];
+	const strength = (() => {
+		if (edge) return !([0, 26, 31].includes(a.variant) || (a.variant >= 14 && a.variant <= 23));
+		switch (category) {
+			case 'line-background':
+				return false;
+			case 'background':
+				return a.variant >= 3;
+			case 'border':
+				return [4, 5].includes(a.variant);
+			case 'outline':
+				return [2, 3, 4, 6].includes(a.variant);
+			case 'word-by-word-highlight':
+				return [4, 5, 7].includes(a.variant);
+			default:
+				return true;
+		}
+	})();
+	const directional =
+		(family === 2 && a.variant === 10) || !!directionalVariants[category]?.includes(a.variant);
+	const reversible =
+		!edge ||
+		unit !== 'block' ||
+		(a.variant >= 1 && a.variant <= 7) ||
+		[11, 12, 16, 17, 21, 22, 27, 28, 29, 31].includes(a.variant);
+	const pivot = edge
+		? (a.variant >= 8 && a.variant <= 15) || a.variant === 28
+		: family === 2 && ![1, 2, 3, 6, 8, 10].includes(a.variant);
+
+	const units = family < 3 && scope.layer !== 'ayah-container';
+	return {
+		sync: true,
+		fadeIn: family === 11,
+		fadeOut: family === 11,
+		moveDuration: family === 11 && a.variant === 3,
+		duration: sync === 'fixed' || (!edge && sync !== 'word' && a.repeat === 0),
+		delay: sync !== 'word',
+		wholeAyah:
+			(edge || !!a.wholeAyah) &&
+			!!scope.styles &&
+			scope.project.kind === 'recitation' &&
+			sync !== 'ayah' &&
+			sync !== 'word',
+		repeat: !edge && sync !== 'word' && a.repeat !== 0,
+		continuous: !edge && sync !== 'word',
+		intensity: strength,
+		direction: directional,
+		origin: pivot,
+		unit: units,
+		stagger: units && unit !== 'block' && !(edge && sync === 'word' && unit === 'word'),
+		easing: sync !== 'word',
+		reverse: sync !== 'word' && reversible && !directional,
+		pingPong: !edge && sync !== 'word'
+	};
+}
+
+/** @param {Animation} a Word effect. @returns {object} Durations in milliseconds shared by controls and mixed selections. */
+export function wordEffectTiming(a: Animation) {
+	return {
+		fadeIn: a.fadeIn ?? 250,
+		fadeOut: a.fadeOut ?? (a.variant === 7 ? 650 : [1, 6, 11].includes(a.variant) ? 0 : 250),
+		moveDuration: a.variant === 3 ? (a.moveDuration ?? 160) : undefined
+	};
+}
+
+/** @param {EffectScope} scope Target. @param {number} family Native slot. @param {Animation|undefined} a Effective settings.
+ * @returns {string|undefined} Compare active controls in a stable order without rewriting stored overrides. */
+function animationSignature(scope: EffectScope, family: number, a?: Animation): string | undefined {
+	if (!a) return;
+	const fields = animationFields(scope, family, a);
+	const edge = family < 2;
+	return JSON.stringify({
+		variant: a.variant,
+		appearance: a.appearance,
+		additional: a.additional?.map((item) => animationSignature(scope, family, item)),
+		enabled: a.enabled ?? true,
+		sync: a.sync ?? (edge ? 'fixed' : 'clip'),
+		duration: fields.duration ? (a.duration ?? (edge ? 1000 : 500)) : undefined,
+		delay: fields.delay ? (a.delay ?? 0) : undefined,
+		...(family === 11 && wordEffectTiming(a)),
+		wholeAyah: fields.wholeAyah && !!a.wholeAyah,
+		repeat: fields.continuous ? (a.repeat ?? 1) : undefined,
+		pingPong: fields.pingPong && !!a.pingPong,
+		reverse: fields.direction ? a.reverse : fields.reverse && !!a.reverse,
+		intensity: fields.intensity ? (a.intensity ?? 1) : undefined,
+		origin: fields.origin ? (a.origin ?? [edge && a.variant === 11 ? 0 : 0.5, 0.5]) : undefined,
+		unit: fields.unit ? animationUnit(family, a) : undefined,
+		stagger: fields.stagger ? (a.stagger ?? 0.6) : undefined,
+		easing: fields.easing ? (a.easing ?? (edge ? 'easeOut' : 'linear')) : undefined
+	});
+}
+
+/** @param {EffectScope} scope Selected clips or base style. @param {number} family Native slot.
+ * @returns {Animation|null|undefined} Null for mixed settings, undefined for an empty slot. */
+export function getAnimation(scope: EffectScope, family: number): Animation | null | undefined {
+	const key = animationKeys[family];
+	const { styles, clips } = scope;
+	const value = styles?.getEffectiveValue(key, clips[0]) ?? property(scope, key)?.value;
+	const animation = parseAnimation(value);
+	if (styles && clips.length > 1) {
+		const signature = animationSignature(scope, family, animation);
+		for (const clip of clips) {
+			const other = styles.getEffectiveValue(key, clip);
+			if (other !== value && animationSignature(scope, family, parseAnimation(other)) !== signature)
+				return null;
+		}
+	}
+	return animation;
+}
+
+/** @param {EffectScope} scope Target. @param {Combination} combo Selected composition.
+ * @param {boolean} full Include authored colors and appearance. @returns {Values} Exact patch for preview and application. */
+export function combinationPatch(scope: EffectScope, combo: Combination, full: boolean): Values {
+	const patch: Values = {};
+	for (const [slot, animation] of Object.entries(combo.animations)) {
+		const family = Number(slot);
+		if (
+			!animation ||
+			!supportsAnimation(scope, family) ||
+			animationList(animation).some(
+				(item) =>
+					(!scope.styles && item.sync === 'word') ||
+					(scope.layer === 'ayah-container' && (item.unit ?? 'block') !== 'block')
+			)
+		)
+			continue;
+		let resolved = animation;
+		if (family === 11) {
+			const current = animationList(getAnimation(scope, family));
+			const color = combo.look['wbw-color'];
+			resolved = animationStack(
+				animationList(animation).map((item) => {
+					if (full)
+						return typeof color === 'string'
+							? { ...item, appearance: { ...item.appearance, color } }
+							: item;
+					const existing = current.find((other) => other.variant === item.variant);
+					return {
+						...item,
+						appearance: (existing ?? defaultAnimation(11, item.variant)).appearance
+					};
+				})
+			)!;
+		}
+		patch[animationKeys[family]] = JSON.stringify(resolved);
+		const group = animationGroups[family];
+		if (!group || animationList(animation).every((item) => item.enabled === false)) continue;
+		patch[group.toggle] = true;
+
+		if (full && family !== 11) {
+			for (const key of group.keys) {
+				if (key !== group.toggle && combo.look[key] !== undefined && property(scope, key))
+					patch[key] = combo.look[key];
+			}
+		}
+	}
+	return patch;
+}
+
+/** @param {EffectScope} scope Target. @param {Values} patch Resolved settings. @returns {void} One history step, including style switches. */
+function applyPatch(scope: EffectScope, patch: Values): void {
+	if (layerFlags(scope.project.content, scope.layer).locked) return;
+	const { project, styles, clips } = scope;
+	getProjectSession(project).history.track('apply text animation', () => {
+		for (const [key, value] of Object.entries(patch)) {
+			const style = property(scope, key as StyleName);
+			if (!style) continue;
+			applyStyleMutation({
+				videoStyle: project.content.videoStyle,
+				style,
+				target: styles?.target,
+				clipIds: clips,
+				time:
+					style.valueType === 'animation'
+						? undefined
+						: project.projectEditorState.timeline.cursorPosition,
+				value,
+				applyBaseValue: (next) => (style.value = next)
+			});
+		}
+	});
+}
+
+/** @param {EffectScope} scope Target. @param {Combination} combo Active slots and look.
+ * @param {boolean} full Include authored appearance. @returns {void} Apply exactly the previewed changes. */
+export function applyCombination(scope: EffectScope, combo: Combination, full: boolean): void {
+	if (!full && combo.animations[11] && scope.clips.length > 1) {
+		getProjectSession(scope.project).history.track('apply text animation', () => {
+			for (const clip of scope.clips) applyCombination({ ...scope, clips: [clip] }, combo, false);
+		});
+		return;
+	}
+	applyPatch(scope, combinationPatch(scope, combo, full));
+}
+
+/** @param {EffectScope} scope Target. @param {number} family Native slot.
+ * @param {Animation|undefined} animation Edited settings. @param {number} [variant] Variant to edit or remove.
+ * @returns {void} Leave other variants, style switches and keyframes untouched. */
+export function updateAnimation(
+	scope: EffectScope,
+	family: number,
+	animation?: Animation,
+	variant = animation?.variant
+): void {
+	if (family >= 2 && variant !== undefined) {
+		const items = animationList(getAnimation(scope, family));
+		const index = items.findIndex((item) => item.variant === variant);
+		if (index >= 0) {
+			if (animation) items[index] = animation;
+			else items.splice(index, 1);
+			animation = animationStack(items);
+		}
+	}
+	applyPatch(scope, { [animationKeys[family]]: animation ? JSON.stringify(animation) : '' });
+}
+
+/** @param {EffectScope} scope Target. @param {number} family Native slot.
+ * @param {Animation|undefined} animation Clear the slot if omitted. @returns {void} Apply one effect or text motion. */
+export function applyAnimation(scope: EffectScope, family: number, animation?: Animation): void {
+	if (!animation) updateAnimation(scope, family);
+	else applyCombination(scope, { animations: { [family]: animation }, look: {} }, true);
+}
+
+/** @param {EffectScope} scope Selected clips. @param {number} family Native slot. @returns {void} Drop only this local override. */
+export function inheritAnimation(scope: EffectScope, family: number): void {
+	if (layerFlags(scope.project.content, scope.layer).locked) return;
+	scope.styles?.clearStyleForClips(scope.clips, animationKeys[family]);
+}
+
+/** @param {EffectScope} scope Selected clips or base style. @param {string} name User title.
+ * @returns {SavedCombination|undefined} Snapshot without clip identities or unrelated settings. */
+export function saveCombination(scope: EffectScope, name: string): SavedCombination | undefined {
+	const animations: Combination['animations'] = {};
+	const look: Values = {};
+	for (const family of animationKeys.keys()) {
+		const animation = getAnimation(scope, family);
+		if (animation === null) return;
+		if (!animation) continue;
+		animations[family] = animation;
+		const group = animationGroups[family];
+		if (family === 11) {
+			const color = scope.styles?.getEffectiveValue('wbw-color', scope.clips[0]);
+			if (typeof color === 'string' && color)
+				animations[family] = animationStack(
+					animationList(animation).map((item) =>
+						[0, 1, 2, 3, 7, 8, 9].includes(item.variant) && !item.appearance?.color
+							? { ...item, appearance: { ...item.appearance, color } }
+							: item
+					)
+				);
+			continue;
+		}
+		if (!group) continue;
+		const values = effectValues(scope, group);
+		if (!values) continue;
+		for (const key of group.keys) {
+			if (key !== group.toggle) look[key] = values[key];
+		}
+	}
+	if (!Object.keys(animations).length) return;
+	return { id: crypto.randomUUID(), name, animations, look };
+}

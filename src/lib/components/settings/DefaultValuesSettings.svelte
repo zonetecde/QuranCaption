@@ -1,10 +1,14 @@
 <script lang="ts">
-	import Settings from '$lib/classes/Settings.svelte';
-	import { Utilities } from '$lib/classes';
-	import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import {
+		DEFAULT_EXPORT_FILE_NAME_FORMAT,
+		DEFAULT_SPEECH_FILE_NAME_FORMAT,
+		formatVideoName,
+		videoFileExtension
+	} from '$lib/constants/export';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import toast from 'svelte-5-french-toast';
+	import { preferences } from '$lib/i18n/preferences';
+	import { globalState } from '$lib/runes/globalState.svelte';
 
 	let copy = $derived(
 		$LL.settings as unknown as {
@@ -22,20 +26,15 @@
 			defaultYouTubeMetadataDescription: () => string;
 			defaultYouTubeTitle: () => string;
 			defaultYouTubeDescription: () => string;
-			projectCategories: () => string;
-			projectCategoriesDescription: () => string;
-			newProjectCategory: () => string;
-			addCategory: () => string;
-			deleteCategory: () => string;
-			categoryCannotBeEmpty: () => string;
-			categoryAlreadyExists: () => string;
-			categoryInvalidCharacters: () => string;
 			showTimelineVideoThumbnails: () => string;
 			showTimelineVideoThumbnailsDescription: () => string;
 		}
 	);
-	let newProjectCategory = $state('');
 
+	let selected = $state<'speech' | 'recitation'>();
+	const kind = $derived(selected ?? globalState.currentProject?.kind ?? 'recitation');
+	const speech = $derived(kind === 'speech');
+	const key = $derived(speech ? 'speechFileNameFormat' : 'exportFileNameFormat');
 	const placeholders = [
 		{ token: '{project_name}', description: 'placeholderProjectName' },
 		{ token: '{reciter}', description: 'placeholderReciter' },
@@ -51,8 +50,10 @@
 	async function saveExportFileNameFormat(): Promise<void> {
 		const settings = globalState.settings;
 		if (!settings) return;
-		if (!settings.defaultValuesSettings.exportFileNameFormat.trim()) {
-			settings.defaultValuesSettings.exportFileNameFormat = DEFAULT_EXPORT_FILE_NAME_FORMAT;
+		if (!settings.defaultValuesSettings[key].trim()) {
+			settings.defaultValuesSettings[key] = speech
+				? DEFAULT_SPEECH_FILE_NAME_FORMAT
+				: DEFAULT_EXPORT_FILE_NAME_FORMAT;
 		}
 		await Settings.save();
 	}
@@ -64,48 +65,18 @@
 	async function saveYouTubeMetadataDefaults(): Promise<void> {
 		await Settings.save();
 	}
-
-	/**
-	 * Ajoute une catégorie de projet unique aux valeurs par défaut.
-	 * @returns {Promise<void>} Promesse résolue après la sauvegarde éventuelle.
-	 */
-	async function addProjectCategory(): Promise<void> {
-		const settings = globalState.settings;
-		if (!settings) return;
-		const category = newProjectCategory.trim();
-		if (!category) {
-			toast.error(copy.categoryCannotBeEmpty());
-			return;
-		}
-		if (Utilities.isPathNotSafe(category)) {
-			toast.error(copy.categoryInvalidCharacters());
-			return;
-		}
-		if (
-			settings.defaultValuesSettings.projectCategories.some(
-				(existing) => existing.toLocaleLowerCase() === category.toLocaleLowerCase()
-			)
-		) {
-			toast.error(copy.categoryAlreadyExists());
-			return;
-		}
-
-		settings.defaultValuesSettings.projectCategories.push(category);
-		newProjectCategory = '';
-		await Settings.save();
-	}
-
-	/**
-	 * Retire une catégorie des choix proposés aux projets.
-	 * @param {string} category Catégorie à retirer.
-	 * @returns {Promise<void>} Promesse résolue après la sauvegarde.
-	 */
-	async function deleteProjectCategory(category: string): Promise<void> {
-		const settings = globalState.settings;
-		if (!settings || settings.defaultValuesSettings.projectCategories.length === 1) return;
-		settings.defaultValuesSettings.projectCategories =
-			settings.defaultValuesSettings.projectCategories.filter((item) => item !== category);
-		await Settings.save();
+	let format: HTMLInputElement;
+	/** @param {string} token Variable du nom de fichier. @returns {void} Insère à la sélection. */
+	function insert(token: string) {
+		format.setRangeText(
+			token,
+			format.selectionStart ?? format.value.length,
+			format.selectionEnd ?? format.value.length,
+			'end'
+		);
+		globalState.settings!.defaultValuesSettings[key] = format.value;
+		format.focus();
+		void Settings.save();
 	}
 </script>
 
@@ -116,7 +87,8 @@
 	</div>
 
 	<label
-		class="flex items-center justify-between gap-4 rounded-xl border border-color bg-primary p-4"
+		data-setting="thumbnail"
+		class="flex items-center justify-between gap-4 border-b border-color pb-4"
 	>
 		<div>
 			<p class="text-sm font-medium text-primary">{copy.showTimelineVideoThumbnails()}</p>
@@ -124,94 +96,112 @@
 		</div>
 		<input
 			type="checkbox"
+			role="switch"
 			class="h-5 w-5 shrink-0 accent-accent-primary"
 			bind:checked={globalState.settings!.defaultValuesSettings.showTimelineVideoThumbnails}
 			onchange={() => Settings.save()}
 		/>
 	</label>
 
-	<div class="space-y-4 rounded-2xl border border-color bg-primary p-5">
-		<div class="space-y-2">
-			<h4 class="text-sm font-semibold text-primary">{copy.projectCategories()}</h4>
-			<p class="text-sm text-thirdly">{copy.projectCategoriesDescription()}</p>
-		</div>
+	<label
+		data-setting="transition"
+		class="flex items-center justify-between gap-4 border-b border-color pb-4"
+	>
+		<span class="text-sm font-medium text-primary"
+			>{$preferences.duration()}<small class="block text-thirdly"
+				>{$preferences.durationHelp()}</small
+			></span
+		>
+		<input
+			type="number"
+			class="input w-24"
+			min={0.001}
+			step="any"
+			value={globalState.settings!.transitionSettings.durationSeconds}
+			onchange={({ currentTarget }) => {
+				const settings = globalState.settings!.transitionSettings;
+				const duration = currentTarget.valueAsNumber;
+				if (Number.isFinite(duration) && duration > 0) {
+					settings.durationSeconds = duration;
+					void Settings.save();
+				}
+				currentTarget.value = String(settings.durationSeconds);
+			}}
+		/>
+	</label>
 
-		<div class="flex gap-2">
-			<input
-				type="text"
-				maxlength="50"
-				class="input min-w-0 flex-1"
-				placeholder={copy.newProjectCategory()}
-				bind:value={newProjectCategory}
-				onkeydown={(event) => event.key === 'Enter' && addProjectCategory()}
-			/>
-			<button
-				type="button"
-				class="rounded-lg bg-accent-primary px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
-				disabled={!newProjectCategory.trim()}
-				onclick={addProjectCategory}
+	<div class="space-y-4 pt-2">
+		<div class="space-y-2">
+			<label
+				data-setting="filename"
+				for="default-export-file-name"
+				class="text-sm font-semibold text-primary"
 			>
-				{copy.addCategory()}
-			</button>
-		</div>
-
-		<div class="grid gap-2">
-			{#each globalState.settings!.defaultValuesSettings.projectCategories as category (category)}
-				<div class="flex items-center justify-between gap-3 rounded-lg bg-accent px-3 py-2">
-					<span class="min-w-0 truncate text-sm text-primary">{category}</span>
-					<button
-						type="button"
-						class="material-icons text-base text-thirdly hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30"
-						disabled={globalState.settings!.defaultValuesSettings.projectCategories.length === 1}
-						title={copy.deleteCategory()}
-						onclick={() => deleteProjectCategory(category)}
-					>
-						delete
-					</button>
-				</div>
-			{/each}
-		</div>
-	</div>
-
-	<div class="space-y-4 rounded-2xl border border-color bg-primary p-5">
-		<div class="space-y-2">
-			<label for="default-export-file-name" class="text-sm font-semibold text-primary">
 				{copy.defaultExportFileName()}
 			</label>
 			<p class="text-sm text-thirdly">{copy.defaultExportFileNameDescription()}</p>
-			<input
-				id="default-export-file-name"
-				type="text"
-				class="input w-full"
-				bind:value={globalState.settings!.defaultValuesSettings.exportFileNameFormat}
-				onchange={saveExportFileNameFormat}
-			/>
-		</div>
-
-		<div class="space-y-2">
-			<p class="text-xs font-semibold uppercase tracking-wider text-thirdly">
-				{copy.fileNamePlaceholders()}
-			</p>
-			<div class="grid gap-2">
-				{#each placeholders as placeholder (placeholder.token)}
-					<div class="flex items-center gap-3 text-sm">
-						<code class="rounded bg-accent px-2 py-1 text-accent-secondary">
-							{placeholder.token}
-						</code>
-						<span class="text-thirdly">{copy[placeholder.description]()}</span>
-					</div>
+			<div class="flex flex-wrap gap-2">
+				{#each ['recitation', 'speech'] as option}
+					<button
+						type="button"
+						class="rounded-md bg-accent px-3 py-2 text-sm"
+						class:text-accent-primary={kind === option}
+						aria-pressed={kind === option}
+						onclick={() => (selected = option === 'speech' ? 'speech' : 'recitation')}
+					>
+						{option === 'speech' ? $LL.home.speech() : $LL.home.recitation()}
+					</button>
 				{/each}
 			</div>
+			<input
+				id="default-export-file-name"
+				bind:this={format}
+				type="text"
+				class="input w-full"
+				bind:value={globalState.settings!.defaultValuesSettings[key]}
+				onchange={saveExportFileNameFormat}
+			/>
+			<div class="flex flex-wrap gap-2 my-3">
+				{#each speech ? [placeholders[0], { token: '{speaker}', description: 'speaker' } as const] : placeholders as placeholder (placeholder.token)}
+					<button
+						class="rounded-md bg-accent px-3 py-2 text-xs font-semibold"
+						title={placeholder.description === 'speaker'
+							? $LL.home.speaker()
+							: copy[placeholder.description]()}
+						onclick={() => insert(placeholder.token)}>{placeholder.token}</button
+					>
+				{/each}
+			</div>
+			<output
+				class="block bg-accent rounded-md p-3 text-sm text-accent-primary break-all"
+				dir="auto"
+				>{globalState.currentProject?.kind === kind
+					? globalState.generateExportFileName()
+					: formatVideoName(
+							globalState.settings!.defaultValuesSettings[key],
+							speech
+								? { project_name: $preferences.project(), speaker: $LL.home.speaker() }
+								: {
+										project_name: $preferences.project(),
+										surah: 'Al-Fatiha',
+										reciter: copy.placeholderReciter(),
+										verse_range: '1-7',
+										surah_number: '1'
+									}
+						)}.{videoFileExtension(
+					globalState.currentProject?.kind === kind ? globalState.getExportState : undefined
+				)}</output
+			>
 		</div>
 	</div>
 
-	<div class="space-y-4 rounded-2xl border border-color bg-primary p-5">
+	<div class="space-y-4 pt-2">
 		<div class="space-y-2">
 			<h4 class="text-sm font-semibold text-primary">{copy.defaultYouTubeMetadata()}</h4>
 			<p class="text-sm text-thirdly">{copy.defaultYouTubeMetadataDescription()}</p>
 		</div>
 
-		<label class="block space-y-2">
+		<label data-setting="youtube" class="block space-y-2">
 			<span class="text-sm font-semibold text-primary">{copy.defaultYouTubeTitle()}</span>
 			<input
 				type="text"

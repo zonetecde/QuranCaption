@@ -1,0 +1,47 @@
+export default {
+	exportVideo: 'Exporter la vidéo',
+	configureExportSettings:
+		'Configurez vos paramètres d’export vidéo et sélectionnez la portion à exporter.',
+	chapterFormat: 'Format des chapitres',
+	textFormat: 'Format du texte',
+	placeholders: 'Variables disponibles',
+	noTranslation: 'Aucune traduction',
+	translationForVerse: 'Traduction utilisée pour <verse-translation>',
+	exportRange: 'Plage d’export',
+	timeRangeMode: 'Par temps',
+	verseRangeMode: 'Par versets',
+	meaningRangeMode: 'Par sens',
+	meaningRangeDescription:
+		'Envoie les versets de votre vidéo à l’IA pour créer des plages d’export sémantiques distinctes.',
+	maxDuration: 'Durée maximale (secondes)',
+	maxDurationDescription: 'Durée cible maximale de chaque plage vidéo générée.',
+	includeAllMeaningVerses: 'Inclure tous les versets',
+	includeAllMeaningVersesDescription:
+		'Lorsque cette option est activée, l’IA doit inclure chaque verset exactement une fois ; sinon, elle peut en ignorer.',
+	includeAllMeaningVersesRecommendation:
+		'Recommandé : désactivé pour de meilleures plages sémantiques.',
+	generateMeaningRanges: 'Générer les plages par sens',
+	generatingMeaningRanges: 'Génération des plages par sens…',
+	meaningRangesEmpty: 'Aucune plage par sens n’a encore été générée.',
+	noMeaningVerses: 'Aucun verset coranique n’est disponible dans cette vidéo.',
+	meaningRangesGenerationFailed: 'Les plages par sens n’ont pas pu être générées.',
+	meaningRangesSkipped:
+		'{count} {{count:plage invalide ignorée|plages invalides ignorées}} lors de l’analyse par IA.',
+	meaningRangesMissingVerses: 'L’IA a omis {count} {{count:verset|versets}}.',
+	meaningRangeOverLimit: 'Cette plage dépasse la durée maximale.',
+	exportAll: 'Tout exporter',
+	selectVerseRange: 'Sélectionnez le premier et le dernier verset à exporter :',
+	selectedVerseRange: 'De {start} à {end}',
+	selectTimeRange: 'Sélectionnez la plage temporelle de votre vidéo à exporter :',
+	startTime: 'Début',
+	endTime: 'Fin',
+	addSkip: 'Ajouter une coupure',
+	skip: 'Coupure',
+	setSkipStartToCursor: 'Début au curseur',
+	setSkipEndToCursor: 'Fin au curseur',
+	removeSkip: 'Supprimer la coupure',
+	exportDuration: 'Durée d’export :',
+	exportVerseRange: 'Plage de versets à exporter :',
+	orientation: 'Orientation',
+	quality: 'Qualité'
+} as const;

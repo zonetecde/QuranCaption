@@ -1,38 +1,66 @@
 <script lang="ts">
-	import type { Category, Style } from '$lib/classes/VideoStyle.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
+	import InspectorHeading from '../../InspectorHeading.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import { studioLabels } from './studioLabels';
+	import { styleLabelId } from './styleDependencies';
+	import type { Category, Style } from '$lib/classes/styles';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import ModalManager from '$lib/components/modals/ModalManager';
-	import { get } from 'svelte/store';
 	import StyleComponent from './Style.svelte';
-	import OverlayLayerControl from './controls/OverlayLayerControl.svelte';
 	import type { StyleControlGroup, StyleUiCopyKey } from './styleEditorTypes';
 
 	let {
 		category,
+		compactSections = false,
 		visibleStyles,
 		styleGroups,
 		headerStyle,
 		target,
 		searchActive,
 		mushafFontLocked,
-		backgroundRequiresMaxHeight,
-		wordByWordHint,
+		quran = false,
 		isStyleDisabled,
 		getStyleUiCopy
 	}: {
 		category: Category;
+		compactSections?: boolean;
 		visibleStyles: Style[];
 		styleGroups: StyleControlGroup[];
 		headerStyle?: Style;
 		target: string;
 		searchActive: boolean;
 		mushafFontLocked: boolean;
-		backgroundRequiresMaxHeight: boolean;
-		wordByWordHint: 'arabic' | 'translation' | null;
+		quran?: boolean;
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
 	} = $props();
+	const custom = $derived(target.startsWith('custom:'));
+	const split = $derived(
+		compactSections &&
+			!searchActive &&
+			(category.id === 'text' ||
+				category.id === 'custom-css' ||
+				(category.id === 'general' && target !== 'global'))
+	);
+	let expanded = $state<Record<string, boolean>>({
+		groupTypography: true,
+		groupSpacing: true,
+		groupBasics: true,
+		groupVerseNumber: true
+	});
+	let folded = $state<boolean>();
+	const collapsible = $derived(!display.compact && !searchActive);
+	const closed = $derived(
+		!split &&
+			collapsible &&
+			(folded ??
+				(compactSections &&
+					category.id !== 'general' &&
+					!custom &&
+					category.ui?.panel.id !== 'on-screen' &&
+					category.ui?.panel.id !== 'overlay'))
+	);
 </script>
 
 <div
@@ -40,94 +68,127 @@
 	class:style-category-block-collapsed={!!headerStyle && visibleStyles.length === 0}
 	data-category={category.id}
 >
-	<div class="style-category-heading">
-		<span class="material-icons-outlined text-[18px]! text-accent">{category.icon}</span>
-		<h4>{getStyleName(category.id, get(LL)) || category.name}</h4>
-		{#if headerStyle}
-			<div class="style-category-header-control">
-				<StyleComponent
-					style={headerStyle}
-					{target}
-					disabled={isStyleDisabled(category, headerStyle)}
-					headerControl
-					applyValueSimple={(value) => (headerStyle.value = value as typeof headerStyle.value)}
-				/>
+	{#if !split}<div class="style-category-heading">
+			<InspectorHeading
+				title={category.id === 'effects'
+					? $studioLabels.filters()
+					: getStyleName(
+							styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
+							$LL
+						) || category.name}
+				expanded={!closed}
+				disabled={!collapsible}
+				icon={category.icon}
+				onclick={() => (folded = !closed)}
+			/>
+
+			{#if headerStyle}
+				<div class="style-category-header-control">
+					<StyleComponent
+						style={headerStyle}
+						{target}
+						disabled={isStyleDisabled(category, headerStyle)}
+						headerControl
+						applyValueSimple={(value) => (headerStyle.value = value as typeof headerStyle.value)}
+					/>
+				</div>
+			{/if}
+		</div>
+	{/if}{#if !closed}
+		{#if category.id === 'text' && mushafFontLocked}
+			<div class="style-inline-hint">
+				<span class="material-icons-outlined text-sm">lock</span>
+				<p>{getStyleUiCopy('fontControlledByMushaf')}</p>
 			</div>
 		{/if}
-	</div>
 
-	{#if backgroundRequiresMaxHeight}
-		<div class="style-inline-hint style-inline-hint-warning">
-			<span class="material-icons-outlined text-sm">info</span>
-			<p>{$LL.editor.backgroundVisibilityHint()}</p>
-		</div>
-	{/if}
-
-	{#if category.id === 'text' && mushafFontLocked}
-		<div class="style-inline-hint">
-			<span class="material-icons-outlined text-sm">lock</span>
-			<p>{getStyleUiCopy('fontControlledByMushaf')}</p>
-		</div>
-	{/if}
-
-	{#if category.id === 'word-by-word-highlight' && wordByWordHint}
-		<div class="style-inline-hint style-inline-hint-warning">
-			<span class="material-icons-outlined text-sm">info</span>
-			<div>
-				{#if wordByWordHint === 'translation'}
-					<p>{$LL.style.translationWbwMissingMappingInfo()}</p>
-				{:else}
-					<p>{$LL.style.wbwMissingInfo()}</p>
-					<p class="mt-1">{$LL.style.wbwStep1()}</p>
-					<p class="mt-1">{$LL.style.wbwStep2()}</p>
-				{/if}
-			</div>
-		</div>
-	{/if}
-
-	<div class="style-control-groups">
-		{#each styleGroups as group (group.label ?? group.styles.map((style) => style.id).join(':'))}
-			<div class="style-control-group">
-				{#if group.label}
-					<div class="style-control-group-heading"><span>{getStyleUiCopy(group.label)}</span></div>
-				{/if}
-				<div class="style-control-list">
-					{#each group.styles as style (style.id)}
-						<StyleComponent
-							{style}
-							{target}
-							showControl
-							disabled={isStyleDisabled(category, style)}
-							applyValueSimple={(value) => (style.value = value as typeof style.value)}
-						/>
-					{/each}
-					{#if group.layerControl && !searchActive}
-						<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
-					{/if}
-				</div>
-			</div>
-		{/each}
-	</div>
-
-	{#if category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
-		<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
-	{/if}
-
-	{#if category.id === 'general' && target === 'global' && !searchActive}
-		<div class="mt-2 flex items-center justify-between gap-3 border-t border-color pt-2">
-			<div class="min-w-0">
-				<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>
-				<p class="mt-0.5 text-xs leading-relaxed text-secondary">
-					{$LL.style.createMemorizationVideos()}
-				</p>
-			</div>
-			<button
-				type="button"
-				class="btn shrink-0 px-2 py-1.5 text-xs"
-				onclick={() => void ModalManager.hifzRepetitionModal()}
-			>
-				{$LL.style.enableHifzMode()}
-			</button>
+		<div class="style-control-groups">
+			{#each styleGroups as group (group.label ?? group.styles.map((style) => style.id).join(':'))}
+				{@const nameToggle =
+					group.label === 'groupArabicCalligraphy' || group.label === 'groupLatinText'
+						? group.styles[0]
+						: undefined}
+				{#snippet controls()}<div class="style-control-group">
+						{#if group.label && !split && (nameToggle || !compactSections || styleGroups.length > 1)}
+							<div class="style-control-group-heading">
+								<span
+									>{category.id === 'reciter-name' && group.label === 'groupArabicCalligraphy'
+										? $LL.editor.arabic()
+										: getStyleUiCopy(group.label)}</span
+								>
+								{#if nameToggle}
+									<div class="ms-auto" data-style={nameToggle.id}>
+										<StyleComponent
+											style={nameToggle}
+											{target}
+											headerControl
+											disabled={isStyleDisabled(category, nameToggle)}
+											applyValueSimple={(value) => (nameToggle.value = value)}
+										/>
+									</div>
+								{/if}
+							</div>
+						{/if}
+						<div class="style-control-list">
+							{#each nameToggle ? group.styles.slice(1) : group.styles as style (style.id)}
+								<StyleComponent
+									{style}
+									target={custom ? undefined : target}
+									customLayer={custom ? target : undefined}
+									descriptionId={custom && style.id === 'text' ? 'custom-text' : undefined}
+									showControl
+									disabled={isStyleDisabled(category, style)}
+									applyValueSimple={(value) => (style.value = value as typeof style.value)}
+								/>
+							{/each}
+						</div>
+					</div>{/snippet}
+				{#if split}{@const key = group.label ?? category.id}
+					<details
+						open={expanded[key]}
+						ontoggle={(event) => {
+							// Le navigateur peut livrer le changement après la fermeture du panneau.
+							if (event.currentTarget.isConnected) expanded[key] = event.currentTarget.open;
+						}}
+					>
+						<InspectorHeading
+							title={group.label === 'groupBasics'
+								? quran
+									? $studioLabels.quranTab()
+									: $studioLabels.reading()
+								: group.label
+									? getStyleUiCopy(group.label)
+									: getStyleName(category.id, $LL)}
+						>
+							{#if !expanded[key] && !globalState.selectedStyleSubtitles.length}<span
+									class="ms-auto truncate text-xs text-secondary font-normal"
+									>{group.styles
+										.filter((style) =>
+											[
+												'font-family',
+												'font-size',
+												'word-spacing',
+												'letter-spacing',
+												'line-height',
+												'riwayah',
+												'mushaf-style'
+											].includes(style.id)
+										)
+										.map((style) =>
+											style.id === 'font-size'
+												? style.value + '\u00a0px'
+												: typeof style.value === 'number'
+													? getStyleName(style.id, $LL) +
+														'\u00a0' +
+														style.value.toLocaleString($locale)
+													: style.value
+										)
+										.join('\u2003')}</span
+								>{/if}
+						</InspectorHeading>
+						{#if expanded[key]}{@render controls()}{/if}
+					</details>{:else}{@render controls()}{/if}
+			{/each}
 		</div>
 	{/if}
 </div>
@@ -161,12 +222,6 @@
 		padding: 0 0.05rem 0.55rem;
 		border-bottom: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
 	}
-	.style-category-heading h4 {
-		min-width: 0;
-		font-size: 0.8rem;
-		font-weight: 700;
-		color: var(--text-primary);
-	}
 	.style-category-header-control {
 		margin-inline-start: auto;
 	}
@@ -189,7 +244,7 @@
 		letter-spacing: 0.065em;
 		text-transform: uppercase;
 	}
-	.style-control-group-heading::after {
+	.style-control-group-heading:not(:has([data-style]))::after {
 		content: '';
 		min-width: 1rem;
 		height: 1px;
@@ -208,10 +263,5 @@
 		color: var(--text-secondary);
 		font-size: 0.7rem;
 		line-height: 1.35;
-	}
-	.style-inline-hint-warning {
-		border-color: rgb(251 191 36 / 35%);
-		background: rgb(245 158 11 / 9%);
-		color: var(--text-primary);
 	}
 </style>

@@ -1,0 +1,21 @@
+export default {
+	globalActions: 'الإجراءات العالمية',
+	setBackground: 'تعيين الخلفية',
+	setBackgroundForSelectedProjects: 'تعيين الخلفية للمشاريع المحددة',
+	setBackgroundScope: 'استبدال مسار الفيديو في المشاريع المحددة ({count}).',
+	chooseBackgroundImage: 'اختر صورة',
+	chooseBackgroundVideo: 'اختر فيديو',
+	backgroundImage: 'صورة الخلفية',
+	backgroundVideo: 'فيديو الخلفية',
+	backgroundSet: 'مجموعة الخلفية لجميع المشاريع المختارة.',
+	backgroundSetWithFailures: 'اكتمل استبدال الخلفية. عدد حالات الفشل: {failed}.',
+	applyStyle: 'تطبيق النمط',
+	applyStyleToSelectedProjects: 'تطبيق النمط على المشاريع المحددة',
+	selectSavedPreset: 'حدد إعدادًا مسبقًا محفوظًا',
+	noSavedPresets: 'لا يتوفر أي إعداد مسبق محفوظ.',
+	styleSelectedProjectsScope: 'سيؤدي هذا الإجراء إلى تحديث المشاريع المحددة ({count}).',
+	existingStylesReplaced: 'سيتم استبدال الأنماط الموجودة بالإعداد المسبق المحدد.',
+	applyingStyleProgress: 'تطبيق النمط: {completed} / {total} اكتمل\nفشل {failed}',
+	styleApplied: 'يتم تطبيق النمط على كافة المشاريع المحددة.',
+	styleAppliedWithFailures: 'اكتمل تطبيق النمط. عدد حالات الفشل: {failed}.'
+} as const;

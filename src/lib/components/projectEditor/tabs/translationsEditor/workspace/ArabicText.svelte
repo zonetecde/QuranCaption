@@ -1,326 +1,179 @@
 <script lang="ts">
-	import {
-		ClipWithTranslation,
-		PredefinedSubtitleClip,
-		SubtitleClip
-	} from '$lib/classes/Clip.svelte';
-	import {
-		EMPTY_INLINE_STYLE_FLAGS,
-		getInlineStyleCss,
-		getInlineStyleFlagsForWordIndex,
-		VerseTranslation,
-		type TranslationInlineStyleFlags
-	} from '$lib/classes/Translation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { WbwTranslationService } from '$lib/services/WbwTranslationService';
-	import { onMount } from 'svelte';
-	import LL from '$lib/i18n/i18n-svelte';
+	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
 
 	let {
 		subtitle,
-		overlapEndWordIndex = null,
-		isPlaying = false,
-		onPlaybackToggle
+		overlapEndWordIndex,
+		meaning = $bindable(),
+		active = $bindable()
 	}: {
 		subtitle: SubtitleClip | PredefinedSubtitleClip;
-		overlapEndWordIndex?: number | null;
-		isPlaying?: boolean;
-		onPlaybackToggle?: () => void;
+		overlapEndWordIndex: number | null;
+		meaning?: string;
+		active: number;
 	} = $props();
-
-	let translationsEditorState = $derived(
-		() => globalState.currentProject!.projectEditorState.translationsEditor
-	);
-	let isInlineStyleMode = $derived(() => translationsEditorState().isInlineStyleMode);
-	let isTranslationWbwMappingMode = $derived(
-		() => translationsEditorState().isTranslationWbwMappingMode
-	);
-	let isInlineDragging = $state(false);
-	let inlineDragStartIndex = $state(-1);
-	let inlineSelectionStart = $state(-1);
-	let inlineSelectionEnd = $state(-1);
-
-	let arabicDisplayParts = $derived(() => subtitle.getArabicRenderParts());
-	let words = $derived(() => arabicDisplayParts().text.split(' ').filter(Boolean));
-	let arabicVerseNumberSuffix = $derived(() => {
-		if (arabicDisplayParts().suffix) return arabicDisplayParts().suffix;
-		if (!(subtitle instanceof SubtitleClip) || !subtitle.isLastWordsOfVerse) return '';
-
-		return ` ${String(subtitle.verse).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)])}`;
-	});
-	let wbwTranslationWords = $state<string[]>([]);
-	let wbwTranslationRequestId = 0;
-	let activeInlineFlags = $derived(() => ({
-		bold: translationsEditorState().inlineStyleBoldEnabled,
-		italic: translationsEditorState().inlineStyleItalicEnabled,
-		underline: translationsEditorState().inlineStyleUnderlineEnabled,
-		lineBreak: translationsEditorState().inlineStyleLineBreakEnabled,
-		color: translationsEditorState().inlineStyleColorEnabled
-			? translationsEditorState().inlineStyleColorValue
-			: null,
-		glow: translationsEditorState().inlineStyleGlowEnabled
-			? translationsEditorState().inlineStyleGlowColorValue
-			: null
-	}));
-	let wbwTranslationDirection = $derived(() =>
-		WbwTranslationService.getLanguageDirection(
-			globalState.settings?.persistentUiState.wbwTranslationLanguage ?? 'en'
-		)
-	);
-
+	const editor = globalState.getTranslationsState;
+	const words = $derived(subtitle.text.split(/\s+/).filter(Boolean));
+	const language = $derived(globalState.settings!.persistentUiState.wbwTranslationLanguage);
+	const direction = $derived(WbwTranslationService.getLanguageDirection(language));
+	const linking = $derived(editor.isTranslationWbwMappingMode && subtitle instanceof SubtitleClip);
+	let meanings = $state<string[]>([]);
 	$effect(() => {
-		const language = globalState.settings?.persistentUiState.wbwTranslationLanguage ?? 'en';
-		const currentSubtitle = subtitle;
-		const requestId = ++wbwTranslationRequestId;
-
-		if (!(currentSubtitle instanceof SubtitleClip)) {
-			wbwTranslationWords = [];
-			return;
-		}
-
+		meanings = [];
+		if ((!editor.showMeanings && !linking) || !(subtitle instanceof SubtitleClip)) return;
+		let live = true;
 		void WbwTranslationService.getWordsForRange(
 			language,
-			currentSubtitle.surah,
-			currentSubtitle.verse,
-			currentSubtitle.startWordIndex,
-			currentSubtitle.endWordIndex
+			subtitle.surah,
+			subtitle.verse,
+			subtitle.startWordIndex,
+			subtitle.endWordIndex
 		)
-			.then((translatedWords) => {
-				if (requestId === wbwTranslationRequestId) {
-					wbwTranslationWords = translatedWords;
-				}
+			.then((value) => {
+				if (live) meanings = value;
 			})
-			.catch(() => {
-				if (requestId === wbwTranslationRequestId) {
-					wbwTranslationWords = [];
-				}
-			});
-	});
-
-	/**
-	 * Termine le drag en appliquant les styles actifs sur la plage sélectionnée.
-	 */
-	function finishInlineDrag(): void {
-		if (
-			subtitle instanceof ClipWithTranslation &&
-			isInlineDragging &&
-			isInlineStyleMode() &&
-			inlineSelectionStart !== -1 &&
-			inlineSelectionEnd !== -1 &&
-			(activeInlineFlags().bold ||
-				activeInlineFlags().italic ||
-				activeInlineFlags().underline ||
-				Boolean(activeInlineFlags().lineBreak) ||
-				Boolean(activeInlineFlags().color) ||
-				Boolean(activeInlineFlags().glow))
-		) {
-			// Comme pour les traductions, un drag applique/toggle les styles actifs sur toute la plage.
-			ProjectHistoryManager.track('style arabic words', () => {
-				subtitle.toggleArabicInlineStyles(
-					inlineSelectionStart,
-					inlineSelectionEnd,
-					activeInlineFlags()
-				);
-			});
-		}
-
-		isInlineDragging = false;
-		inlineDragStartIndex = -1;
-		inlineSelectionStart = -1;
-		inlineSelectionEnd = -1;
-	}
-
-	/**
-	 * Démarre une sélection par drag sur les mots arabes.
-	 */
-	function handleInlineMouseDown(wordIndex: number, event: MouseEvent): void {
-		if (!(subtitle instanceof ClipWithTranslation) || !isInlineStyleMode()) return;
-		event.preventDefault();
-		isInlineDragging = true;
-		inlineDragStartIndex = wordIndex;
-		inlineSelectionStart = wordIndex;
-		inlineSelectionEnd = wordIndex;
-	}
-
-	function handleInlineMouseEnter(wordIndex: number): void {
-		if (!(subtitle instanceof ClipWithTranslation) || !isInlineDragging || !isInlineStyleMode())
-			return;
-
-		inlineSelectionStart = Math.min(inlineDragStartIndex, wordIndex);
-		inlineSelectionEnd = Math.max(inlineDragStartIndex, wordIndex);
-	}
-
-	/**
-	 * Indique si un mot arabe possède déjà un mapping WBW sur une traduction du sous-titre.
-	 *
-	 * @param {number} wordIndex Index local du mot arabe.
-	 * @returns {boolean} `true` si au moins une traduction le mappe.
-	 */
-	function isArabicWordMapped(wordIndex: number): boolean {
-		if (!(subtitle instanceof ClipWithTranslation)) return false;
-
-		const wordCount = words().length;
-		return Object.values(subtitle.translations ?? {}).some(
-			(translation) =>
-				translation instanceof VerseTranslation &&
-				translation
-					.getNormalizedWbwRanges(wordCount)
-					.some((range) => range.arabicWordIndex === wordIndex)
-		);
-	}
-
-	onMount(() => {
-		// Le mouseup peut arriver hors du composant pendant le drag.
-		window.addEventListener('mouseup', finishInlineDrag);
-
+			.catch(() => {});
 		return () => {
-			window.removeEventListener('mouseup', finishInlineDrag);
+			live = false;
 		};
 	});
+	$effect(() => {
+		meaning = linking ? meanings[active ?? 0] : undefined;
+	});
+	const mapped = $derived(
+		new Set(
+			globalState.getProjectTranslation.addedTranslationEditions.flatMap((e) => {
+				const t = subtitle.translations[e.name];
+				return e.showInTranslationsEditor && t instanceof VerseTranslation
+					? t.getNormalizedWbwRanges(words.length).map((r) => r.arabicWordIndex)
+					: [];
+			})
+		)
+	);
 </script>
 
-{#if subtitle instanceof ClipWithTranslation}
-	<div
-		class="text-3xl flex flex-row arabic text-end gap-x-2 flex-wrap gap-y-2"
-		dir="rtl"
-		onmouseleave={finishInlineDrag}
-	>
-		{#each words() as word, i (`${subtitle.id}-${i}-${word}`)}
-			{@const absoluteWordIndex =
-				subtitle instanceof SubtitleClip ? subtitle.startWordIndex + i : i}
-			{@const isOverlapWord =
-				subtitle instanceof SubtitleClip &&
+<div class="words" dir="rtl">
+	{#each words as word, i (i)}
+		<button
+			type="button"
+			disabled={!linking && !meanings[i]}
+			class:linked={linking && mapped.has(i)}
+			class:active={linking && (active ?? 0) === i}
+			class:overlap={subtitle instanceof SubtitleClip &&
 				overlapEndWordIndex !== null &&
-				absoluteWordIndex <= overlapEndWordIndex}
-			{@const isInlineSelected =
-				isInlineStyleMode() &&
-				inlineSelectionStart !== -1 &&
-				inlineSelectionStart <= i &&
-				i <= inlineSelectionEnd}
-			{@const isWbwMappingActive =
-				isTranslationWbwMappingMode() &&
-				translationsEditorState().translationWbwActiveArabicWordIndex === i}
-			{@const isWbwMappingMapped = isTranslationWbwMappingMode() && isArabicWordMapped(i)}
-			{@const flags = getInlineStyleFlagsForWordIndex(subtitle.arabicInlineStyleRuns, i)}
-			<button
-				type="button"
-				class="word group relative flex flex-col items-center gap-y-2 rounded-md p-0 ring-1 ring-transparent transition-colors {isOverlapWord
-					? 'overlap-arabic-word'
-					: ''} {isInlineSelected ? 'arabic-inline-selected' : ''} {isWbwMappingActive
-					? 'arabic-wbw-active'
-					: isWbwMappingMapped
-						? 'arabic-wbw-mapped'
-						: ''} {isInlineStyleMode() || isTranslationWbwMappingMode()
-					? 'cursor-pointer'
-					: 'cursor-default'}"
-				onmousedown={(event) => handleInlineMouseDown(i, event)}
-				onmouseenter={() => handleInlineMouseEnter(i)}
-				onclick={() => {
-					if (isTranslationWbwMappingMode()) {
-						translationsEditorState().translationWbwActiveArabicWordIndex = i;
-					}
-				}}
-			>
-				<span style={getInlineStyleCss(flags)}>
-					{word}
-					{#if flags.lineBreak}
-						<span class="material-icons arabic-inline-line-break" aria-hidden="true">
-							keyboard_return
-						</span>
-					{/if}
-				</span>
-
-				<span
-					class="word-translation-tooltip group-hover:block hidden text-sm absolute top-10 w-max px-1.5 border-2 rounded-lg text-center z-20"
-					dir={wbwTranslationDirection()}
-				>
-					{subtitle instanceof SubtitleClip
-						? wbwTranslationWords[absoluteWordIndex - subtitle.startWordIndex] || ''
-						: ''}
-				</span>
-			</button>
-		{/each}
-
-		{#if arabicVerseNumberSuffix()}
-			<span
-				style={arabicDisplayParts().suffixFontFamily
-					? `font-family: ${arabicDisplayParts().suffixFontFamily};`
-					: ''}
-			>
-				{arabicVerseNumberSuffix()}
-			</span>
-		{/if}
-
-		{#if onPlaybackToggle}
-			<button
-				type="button"
-				class="flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full bg-accent text-primary opacity-30 transition-opacity duration-200 group-hover/translation-card:opacity-100 me-4"
-				aria-label={$LL.settings.shortcutAction.PLAY_PAUSE()}
-				data-translation-playback-clip-id={subtitle.id}
-				onclick={onPlaybackToggle}
-			>
-				<span class="material-icons text-lg">{isPlaying ? 'pause' : 'play_arrow'}</span>
-			</button>
-		{/if}
-	</div>
-
-	{#if subtitle instanceof SubtitleClip && !isInlineStyleMode() && !isTranslationWbwMappingMode()}
-		<p
-			class="text-sm text-thirdly mt-1 space-x-1 {wbwTranslationDirection() === 'rtl'
-				? 'text-end'
-				: 'text-start'}"
-			dir={wbwTranslationDirection()}
+				subtitle.startWordIndex + i <= overlapEndWordIndex}
+			onclick={(event) => {
+				if (linking) active = i;
+				event.currentTarget.focus({ preventScroll: true });
+			}}
 		>
-			{#each wbwTranslationWords as word, i (`${subtitle.id}-wbw-${i}`)}
-				{@const wordIndex = subtitle.startWordIndex + i}
-				<span
-					class={overlapEndWordIndex !== null && wordIndex <= overlapEndWordIndex
-						? 'overlap-wbw-word'
-						: ''}
-				>
-					{word}
-				</span>
-			{/each}
-		</p>
-	{/if}
+			<span class="arabic">{word}</span>
+			{#if meanings[i]}
+				<span class="word-translation-tooltip" role="tooltip" dir={direction}>{meanings[i]}</span>
+			{/if}
+		</button>
+	{/each}
+	{#if subtitle instanceof SubtitleClip && subtitle.isLastWordsOfVerse}<span
+			class="arabic text-secondary"
+			>{String(subtitle.verse).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])}</span
+		>{/if}
+</div>
+
+{#if meanings.length && subtitle instanceof SubtitleClip && !linking}
+	<p class="meanings" dir={direction}>
+		{#each meanings as meaning, i}
+			<span
+				class:overlap={overlapEndWordIndex !== null &&
+					subtitle.startWordIndex + i <= overlapEndWordIndex}>{meaning}</span
+			>{i < meanings.length - 1 ? ' ' : ''}
+		{/each}
+	</p>
 {/if}
 
 <style>
-	.overlap-arabic-word {
+	.words {
+		display: flex;
+		justify-content: var(--source-align, flex-start);
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 0.5rem;
+		min-width: 0;
+	}
+	button {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		max-width: 100%;
+		border-radius: 7px;
+		overflow-wrap: anywhere;
+		padding: 0;
+	}
+	button:disabled {
+		opacity: 1;
+		cursor: default;
+	}
+	.arabic {
+		font-size: calc(var(--arabic-size, 26px) * var(--reading-scale, 1));
+		line-height: 1.85;
+	}
+	.meanings {
+		margin-top: 4px;
+		text-align: var(--source-align, left);
+		color: var(--text-secondary);
+		font-size: calc(14px * var(--reading-scale, 1));
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+	}
+	.word-translation-tooltip {
+		display: none;
+		position: absolute;
+		bottom: 100%;
+		z-index: 20;
+		width: max-content;
+		max-width: 9rem;
+		padding: 3px 7px;
+		border-width: 2px;
+		border-radius: 8px;
+		pointer-events: none;
+		font-size: 14px;
+	}
+	/* Évite que le défilement coupe l’infobulle de la première ligne. */
+	@supports (anchor-scope: --word) {
+		button {
+			anchor-scope: --word;
+			anchor-name: --word;
+		}
+		.word-translation-tooltip {
+			position: fixed;
+			position-anchor: --word;
+			bottom: anchor(top);
+			left: anchor(center);
+			transform: translateX(-50%);
+		}
+	}
+	button:hover .word-translation-tooltip,
+	button:focus-visible .word-translation-tooltip {
+		display: block;
+	}
+	@media (hover: none) {
+		button:focus .word-translation-tooltip {
+			display: block;
+		}
+	}
+	.overlap {
 		color: var(--translation-overlap-text);
-		text-decoration-line: underline;
-		text-decoration-color: var(--translation-overlap-decoration);
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.35rem;
+		text-decoration: underline var(--translation-overlap-decoration);
 	}
-
-	.overlap-wbw-word {
-		color: var(--translation-overlap-text);
-		text-decoration-line: underline;
-		text-decoration-color: var(--translation-overlap-decoration);
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.2rem;
+	.linked {
+		background: color-mix(in srgb, var(--translation-link) 14%, var(--bg-primary));
 	}
-
-	.arabic-inline-selected {
-		background: color-mix(in srgb, var(--accent-primary) 18%, transparent);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 38%, transparent);
-	}
-
-	.arabic-wbw-active {
-		background: color-mix(in srgb, var(--accent-primary) 24%, transparent);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 60%, transparent);
-	}
-
-	.arabic-wbw-mapped {
-		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
-	}
-
-	.arabic-inline-line-break {
-		margin-inline-start: 0.1em;
-		font-size: 0.55em;
-		vertical-align: 0.05em;
-		color: var(--accent-primary);
+	.active {
+		background: color-mix(in srgb, var(--translation-link) 30%, var(--bg-primary));
+		outline: 1px solid var(--translation-link);
 	}
 </style>

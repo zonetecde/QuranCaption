@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Style } from '$lib/classes/VideoStyle.svelte';
+	import type { Style } from '$lib/classes/styles';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 
 	let {

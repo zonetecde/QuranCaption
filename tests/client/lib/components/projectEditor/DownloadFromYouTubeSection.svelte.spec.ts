@@ -11,11 +11,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
-vi.mock('$lib/classes', () => ({ SourceType: { YouTube: 'youtube' } }));
-vi.mock('$lib/services/ProjectService', () => ({
+vi.mock('$lib/services/project/ProjectService', () => ({
 	ProjectService: { getAssetFolderForProject: mocks.getAssetFolderForProject }
 }));
-vi.mock('$lib/runes/main.svelte', () => ({
+vi.mock('$lib/runes/globalState.svelte', () => ({
 	globalState: {
 		currentProject: { detail: { id: 7 }, content: { addAsset: mocks.addAsset } },
 		getSectionsState: mocks.sections

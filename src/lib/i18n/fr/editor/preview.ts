@@ -1,0 +1,46 @@
+export default {
+	layersNow: 'Visibles maintenant',
+	layersAll: 'Tous les calques',
+	layersEmpty: 'Aucun calque correspondant',
+	layerLock: 'Verrouiller',
+	layerUnlock: 'Déverrouiller',
+	layerHide: 'Masquer',
+	layerShow: 'Afficher',
+	layerMenu: 'Actions du calque',
+	layerHint: 'Glissez pour réorganiser. Alt + clic dans l’aperçu sélectionne un calque en dessous.',
+
+	animateImageZoom: 'Zoom progressif de l’image',
+	imageZoomEnd: 'Zoom final',
+	setImageAsFullBackgroundConfirm:
+		'La piste vidéo est vide. Utiliser cette image comme arrière-plan pendant toute la vidéo ? Choisissez Non pour l’ajouter comme un clip normal dans la timeline.',
+	loopingError: 'Erreur de boucle',
+	canOnlyEnableLoopIfOnlyClip:
+		'Vous ne pouvez activer « Boucler jusqu’à la fin » que si c’est le seul clip de la piste.',
+	antiCollisionNotice: 'Le style anti-collision est activé',
+	antiCollisionNoticeHelpEnabled:
+		'est activée. Elle déplace automatiquement les sous-titres pour éviter les chevauchements. Désactivez-la pour conserver leur position.',
+	disableAntiCollision: 'Désactiver l’anti-collision',
+	antiCollisionNoticeHelpAlternative:
+		'Une autre solution pour éviter le chevauchement des sous-titres consiste à utiliser les styles',
+	antiCollisionNoticeHelpAnd: 'et',
+	antiCollisionNoticeHelpTargets: 'pour l’arabe et les traductions.',
+	wordStyleColor: 'Couleur de style de mot',
+	fullscreenMode: 'Plein écran',
+	skipBackwardTenSeconds: 'Reculer de 10 secondes',
+	skipForwardTenSeconds: 'Avancer de 10 secondes',
+	seekVideo: 'Position dans la vidéo',
+	exitFullscreen: 'Quitter le plein écran',
+	playbackControls: 'Contrôles de lecture',
+	volumeLabel: 'Volume',
+	showAlignmentGrid: 'Afficher la grille d’alignement',
+	hideAlignmentGrid: 'Masquer la grille d’alignement',
+	showTikTokOverlay: 'Afficher la surcouche TikTok',
+	hideTikTokOverlay: 'Masquer la surcouche TikTok',
+	tiktokFollowing: 'Abonnements',
+	tiktokForYou: 'Pour toi',
+	tiktokShare: 'Partager',
+	tiktokSampleUsername: '@votre_nom',
+	tiktokSampleDescription: 'Votre description apparaît ici #QuranCaption',
+	overlayIndividualApplied: 'Superposition appliquée sur ce clip',
+	subtitleIndividualStyles: 'Styles individuels appliqués sur ce clip'
+} as const;

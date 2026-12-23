@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Style } from '$lib/classes/VideoStyle.svelte';
+	import type { Style } from '$lib/classes/styles';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import type { StyleControlValue } from './types';
@@ -17,6 +17,7 @@
 	} = $props();
 
 	let isOpen = $state(false);
+	let panel: HTMLDivElement;
 	let triggerButton: HTMLButtonElement | undefined = $state();
 
 	/**
@@ -50,9 +51,14 @@
 	}
 </script>
 
-<svelte:window onclick={closePanel} onkeydown={handleWindowKeydown} />
+<svelte:window
+	onclickcapture={(event) => {
+		if (isOpen && !event.composedPath().includes(panel)) closePanel();
+	}}
+	onkeydown={handleWindowKeydown}
+/>
 
-<div class="relative" onclick={(event) => event.stopPropagation()}>
+<div bind:this={panel} class="relative" onclick={(event) => event.stopPropagation()}>
 	<button
 		bind:this={triggerButton}
 		type="button"
@@ -63,8 +69,11 @@
 	>
 		<span>{String(value) === 'current-font' ? getStyleName('current-font', $LL) : `#${value}`}</span
 		>
+		<!-- Un espacement non nul désactive les ligatures qui remplacent les numéros par des calligraphies. -->
 		{#if String(value) !== 'current-font'}
-			<span class="truncate text-2xl leading-none" style:font-family={fontFamily}>{value}</span>
+			<span class="truncate text-2xl leading-[1.2] tracking-normal" style:font-family={fontFamily}
+				>{value}</span
+			>
 		{/if}
 		<span class="material-icons-outlined ms-auto shrink-0 text-[18px]! text-secondary">
 			{isOpen ? 'expand_less' : 'expand_more'}
@@ -87,8 +96,9 @@
 					<span>{option === 'current-font' ? getStyleName('current-font', $LL) : `#${option}`}</span
 					>
 					{#if option !== 'current-font'}
-						<span class="truncate text-3xl leading-none" style:font-family={fontFamily}
-							>{option}</span
+						<span
+							class="truncate text-3xl leading-[1.2] tracking-normal"
+							style:font-family={fontFamily}>{option}</span
 						>
 					{/if}
 					{#if option === String(value)}

@@ -1,25 +1,38 @@
 <script lang="ts">
-	import {
-		AssetType,
-		TrackType,
-		AssetClip,
-		ProjectEditorTabs,
-		type Clip,
-		type Track
-	} from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { getContext as readContext } from 'svelte';
+	const view = readContext<() => number>('timeline-zoom');
+	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
+	import { usesTimelineSelection } from '$lib/editor/selection/textSelection.svelte';
+	import { selectVideo } from '$lib/editor/selection/selection';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { closeTimelineGap, type TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
+	import { durationMs, toSeconds } from '$lib/core/time';
+	import TimelineKeyframeMarkers from '../TimelineKeyframeMarkers.svelte';
+	import ClipEnvelope from './ClipEnvelope.svelte';
+	import ClipCommands from '../ClipCommands.svelte';
+	import { timelineTools } from '../timelineDrag';
+	const tools = timelineTools();
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
+	import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+	import { AssetClip, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { type Track } from '$lib/classes/timeline/tracks';
+	import { DEFAULT_IMAGE_CLIP_DURATION_MS } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { flushSync, onMount, untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import WaveSurfer from 'wavesurfer.js';
-	import ContextMenu, { Item, Divider } from 'svelte-contextmenu';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { currentMenu } from 'svelte-contextmenu/stores';
-	import { WaveformService } from '$lib/services/WaveformService.svelte.js';
+	import { WaveformService } from '$lib/services/media/WaveformService.svelte.js';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import { handleNormalizeAudio } from '$lib/components/projectEditor/timeline/timelineActions';
 	import {
+		selectedClipIds,
+		splitSelection,
 		canPasteTimelineAsset,
 		editTimelineAsset,
 		isTimelineClipSelected,
@@ -36,30 +49,37 @@
 		clip = $bindable(),
 		track = $bindable(),
 		clipIndex,
+		placement,
 		thumbnailRangeStartMs = 0,
 		thumbnailRangeEndMs = Number.POSITIVE_INFINITY
 	}: {
 		clip: Clip;
 		track: Track;
 		clipIndex: number;
+		placement?: TimelinePlacement;
 		thumbnailRangeStartMs: number;
 		thumbnailRangeEndMs: number;
 	} = $props();
 
-	onDestroy(() => {
-		currentMenu.set(null);
-		if (trimDragStartX !== null) stopTrim();
-		if (clipDragStartX !== null) stopClipDragging();
-	});
-
-	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
+	let menuRequested = $state(false);
 	let contextTime = 0;
 	let canMoveLeft = $state(false);
 	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
+	const clipWidth = $derived(clip.getWidth(timelineZoom));
 
-	let positionLeft = $derived(() => {
-		return (track.getVisualClipStartTime(clipIndex) / 1000) * track.getPixelPerSecond();
-	});
+	const visualStartMs = $derived(placement?.startTime ?? track.getVisualClipStartTime(clipIndex));
+	const visibleDurationMs = $derived(
+		placement ? placement.endTime - placement.startTime : clip.duration
+	);
+	const sourceStartMs = $derived(
+		clip instanceof AssetClip
+			? Math.max(
+					0,
+					clip.sourceStartTime + (placement?.slice ? placement.slice.startTime - clip.startTime : 0)
+				)
+			: 0
+	);
 
 	let asset = $derived.by(() => {
 		const clipAssetId = (clip as AssetClip).assetId;
@@ -67,6 +87,9 @@
 		if (!clipAsset) throw new Error(`Missing asset ${clipAssetId} for clip ${clip.id}`);
 		return clipAsset;
 	});
+	const letters = $derived(Array.from(asset.fileName));
+	const tail = $derived(Math.min(18, Math.floor(clipWidth / 16), Math.floor(letters.length / 2)));
+	const middle = $derived(letters.length - tail);
 	let file = $derived(`${convertFileSrc(asset.filePath)}?v=${asset.mediaReloadToken}`);
 
 	const isSelectedVideo = $derived(() => {
@@ -84,18 +107,8 @@
 
 	let wavesurfer: WaveSurfer | undefined;
 	let waveformContainer: HTMLDivElement | null = $state(null);
-	let trimDragStartX: number | null = $state(null);
-	let trimOriginalStartTime = 0;
-	let trimOriginalEndTime = 0;
-	let trimOriginalSourceStartTime = 0;
-	let alignedTrimClip: AssetClip | null = null;
-	let clipDragStartX: number | null = null;
-	let clipDragOriginalStartTime = 0;
-	let clipDragVisualStarts: number[] | null = null;
 	let timelineVideoThumbnails = $state<Array<TimelineVideoThumbnailSlot & { src: string }>>([]);
 	let thumbnailRequestId = 0;
-	const VIDEO_CLIP_SNAP_DISTANCE_PX = 8;
-	type AudioEffectId = 'denoise' | 'clarity' | 'echo' | 'reverb';
 
 	let isFullVideoBackgroundImage = $derived(
 		asset.type === AssetType.Image &&
@@ -113,8 +126,6 @@
 			timelineVideoThumbnails = [];
 			return;
 		}
-		// Le relâchement du trim déclenche une seule extraction avec l'offset source final.
-		if (trimDragStartX !== null) return;
 		if (
 			!(clip instanceof AssetClip) ||
 			track.type !== TrackType.Video ||
@@ -123,15 +134,14 @@
 			timelineVideoThumbnails = [];
 			return;
 		}
-		const visualClipStartMs = track.getVisualClipStartTime(clipIndex);
 		const slots = getVisibleTimelineVideoThumbnailSlots({
-			clipStartMs: visualClipStartMs,
-			clipEndMs: visualClipStartMs + clip.duration,
-			sourceStartMs: clip.sourceStartTime ?? 0,
+			clipStartMs: visualStartMs,
+			clipEndMs: visualStartMs + visibleDurationMs,
+			sourceStartMs,
 			sourceDurationMs: asset.duration.ms,
 			viewportStartMs: thumbnailRangeStartMs,
 			viewportEndMs: thumbnailRangeEndMs,
-			zoom: track.getPixelPerSecond(),
+			zoom: timelineZoom,
 			loop: clip.loopUntilAudioEnd
 		});
 		const filePath = asset.filePath;
@@ -169,286 +179,6 @@
 	});
 
 	/**
-	 * Accroche les bords d'un clip audio ou vidéo aux repères de la timeline.
-	 * @param {number} time Position brute du bord gauche en millisecondes.
-	 * @param {number[]} edgeOffsets Décalages des bords à comparer depuis la position brute.
-	 * @param {Clip | null} previousClip Clip précédent éventuel.
-	 * @param {Clip | null} nextClip Clip suivant éventuel.
-	 * @param {boolean} includeOppositeTrack Indique si les bords de la piste audio/vidéo opposée doivent être utilisés.
-	 * @returns {number} Position du bord gauche, accrochée si un repère est assez proche.
-	 */
-	function getSnappedAssetClipTime(
-		time: number,
-		edgeOffsets: number[],
-		previousClip: Clip | null = null,
-		nextClip: Clip | null = null,
-		includeOppositeTrack: boolean = false
-	): number {
-		if (
-			track.type !== TrackType.Video &&
-			(!includeOppositeTrack || track.type !== TrackType.Audio)
-		) {
-			return time;
-		}
-		const thresholdMs =
-			(VIDEO_CLIP_SNAP_DISTANCE_PX / Math.max(track.getPixelPerSecond(), 0.0001)) * 1000;
-		let snappedTime = time;
-		let closestDistance = thresholdMs + 1;
-		const oppositeTrackType = track.type === TrackType.Video ? TrackType.Audio : TrackType.Video;
-		const oppositeTrack = includeOppositeTrack
-			? globalState.currentProject?.content.timeline.tracks.find(
-					(timelineTrack) => timelineTrack.type === oppositeTrackType
-				)
-			: null;
-		const snapPoints = [
-			...(track.type === TrackType.Audio
-				? track.clips
-						.filter((trackClip) => trackClip.id !== clip.id)
-						.flatMap((trackClip) => [trackClip.startTime, trackClip.endTime])
-				: []),
-			...(track.type === TrackType.Video
-				? (globalState.getSubtitleTrack?.clips ?? []).flatMap((subtitleClip) => [
-						subtitleClip.startTime,
-						subtitleClip.endTime
-					])
-				: []),
-			...(oppositeTrack?.clips ?? []).flatMap((oppositeClip) => [
-				oppositeClip.startTime,
-				oppositeClip.endTime
-			])
-		];
-
-		for (const snapPoint of snapPoints) {
-			for (const edgeOffset of edgeOffsets) {
-				const candidateTime = snapPoint - edgeOffset;
-				const distance = Math.abs(candidateTime - time);
-				if (distance <= thresholdMs && distance < closestDistance) {
-					snappedTime = candidateTime;
-					closestDistance = distance;
-				}
-			}
-		}
-		if (previousClip) {
-			const candidateTime = previousClip.endTime + 1;
-			const distance = Math.abs(candidateTime - time);
-			if (distance <= thresholdMs && distance < closestDistance) {
-				snappedTime = candidateTime;
-				closestDistance = distance;
-			}
-		}
-		if (nextClip) {
-			const candidateTime = nextClip.startTime - Math.max(...edgeOffsets) - 1;
-			const distance = Math.abs(candidateTime - time);
-			if (distance <= thresholdMs && distance < closestDistance) snappedTime = candidateTime;
-		}
-
-		return snappedTime;
-	}
-
-	/**
-	 * Démarre le déplacement horizontal du clip dans sa piste.
-	 * @param {MouseEvent} event Événement de souris initial.
-	 * @returns {void}
-	 */
-	function startClipDragging(event: MouseEvent): void {
-		if (
-			event.button !== 0 ||
-			!canMove ||
-			(event.target instanceof Element && event.target.closest('button, .asset-trim-handle'))
-		) {
-			return;
-		}
-		ProjectHistoryManager.begin('move asset clip');
-		clipDragVisualStarts =
-			track.type === TrackType.Video &&
-			track.shouldUseVideoCrossfadeVisualTiming() &&
-			!track.hasExplicitVideoClipTiming()
-				? track.clips.map((_, index) => track.getVisualClipStartTime(index))
-				: null;
-		clipDragStartX = event.clientX;
-		clipDragOriginalStartTime = clipDragVisualStarts?.[clipIndex] ?? clip.startTime;
-		globalState.getTimelineState.showCursor = false;
-		document.addEventListener('mousemove', moveClip);
-		document.addEventListener('mouseup', stopClipDragging);
-	}
-
-	/**
-	 * Déplace le clip sans inverser l'ordre des clips voisins.
-	 * @param {MouseEvent} event Événement de déplacement.
-	 * @returns {void}
-	 */
-	function moveClip(event: MouseEvent): void {
-		if (clipDragStartX === null) return;
-		const deltaMs = Math.round(
-			((event.clientX - clipDragStartX) / track.getPixelPerSecond()) * 1000
-		);
-		const visualStarts = clipDragVisualStarts;
-		if (visualStarts) {
-			if (deltaMs === 0) return;
-			track.clips.forEach((trackClip, index) => {
-				trackClip.startTime = visualStarts[index];
-				trackClip.endTime = visualStarts[index] + trackClip.duration;
-			});
-			clipDragVisualStarts = null;
-		}
-		const previousClip = track.type === TrackType.Audio ? null : track.getClipBefore(clip.id);
-		const nextClip = track.type === TrackType.Audio ? null : track.getClipAfter(clip.id);
-		const allowCrossfadeOverlap =
-			track.type === TrackType.Video &&
-			String(globalState.getStyle('global', 'video-clip-transition')?.value ?? 'none') ===
-				'crossfade';
-		const minimumStart = previousClip
-			? allowCrossfadeOverlap
-				? Math.max(previousClip.startTime + 1, previousClip.endTime - clip.duration + 1)
-				: previousClip.endTime + 1
-			: 0;
-		const maximumStart = nextClip
-			? allowCrossfadeOverlap
-				? Math.min(nextClip.startTime - 1, nextClip.endTime - clip.duration - 1)
-				: nextClip.startTime - clip.duration - 1
-			: Number.POSITIVE_INFINITY;
-		const rawStart = clipDragOriginalStartTime + deltaMs;
-		const snappedStart = getSnappedAssetClipTime(
-			rawStart,
-			[0, clip.duration],
-			previousClip,
-			nextClip,
-			true
-		);
-		const newStart = Math.max(minimumStart, Math.min(maximumStart, snappedStart));
-
-		clip.startTime = newStart;
-		clip.endTime = newStart + clip.duration;
-	}
-
-	/**
-	 * Termine le déplacement et crée une seule entrée undo/redo.
-	 * @returns {void}
-	 */
-	function stopClipDragging(): void {
-		if (track.type === TrackType.Audio) {
-			track.clips.sort((left, right) => left.startTime - right.startTime);
-		}
-		clipDragStartX = null;
-		clipDragVisualStarts = null;
-		document.removeEventListener('mousemove', moveClip);
-		document.removeEventListener('mouseup', stopClipDragging);
-		globalState.getTimelineState.showCursor = true;
-		globalState.getTimelineState.movePreviewTo = globalState.getTimelineState.cursorPosition;
-		ProjectHistoryManager.commit();
-	}
-
-	/**
-	 * Démarre le trim non destructif d'un bord du clip.
-	 * @param {'left' | 'right'} edge Bord manipulé.
-	 * @param {MouseEvent} event Événement de souris initial.
-	 * @returns {void}
-	 */
-	function startTrim(edge: 'left' | 'right', event: MouseEvent): void {
-		if (event.button !== 0 || !(clip instanceof AssetClip) || !canTrim) return;
-		event.stopPropagation();
-		ProjectHistoryManager.begin('trim asset clip');
-		trimDragStartX = event.clientX;
-		trimOriginalStartTime = clip.startTime;
-		trimOriginalEndTime = clip.endTime;
-		trimOriginalSourceStartTime = clip.sourceStartTime ?? 0;
-		if (asset.type === AssetType.Video && track.getAlignedAssetClip(clip) === clip) {
-			const oppositeType = track.type === TrackType.Video ? TrackType.Audio : TrackType.Video;
-			const oppositeTrack = globalState.currentProject?.content.timeline.tracks.find(
-				(candidate) => candidate.type === oppositeType
-			);
-			alignedTrimClip = oppositeTrack?.getAlignedAssetClip(clip) ?? null;
-		}
-		globalState.getTimelineState.showCursor = false;
-		document.addEventListener('mousemove', edge === 'left' ? trimLeft : trimRight);
-		document.addEventListener('mouseup', stopTrim);
-	}
-
-	/**
-	 * Applique le trim du bord gauche en conservant l'offset dans le média source.
-	 * @param {MouseEvent} event Événement de déplacement.
-	 * @returns {void}
-	 */
-	function trimLeft(event: MouseEvent): void {
-		if (trimDragStartX === null || !(clip instanceof AssetClip)) return;
-		const deltaMs = Math.round(
-			((event.clientX - trimDragStartX) / track.getPixelPerSecond()) * 1000
-		);
-		const previousClip =
-			track.type === TrackType.Audio
-				? alignedTrimClip && globalState.getVideoTrack.getClipBefore(alignedTrimClip.id)
-				: track.getClipBefore(clip.id);
-		const minimumStart = Math.max(
-			0,
-			asset.type === AssetType.Image ? 0 : trimOriginalStartTime - trimOriginalSourceStartTime,
-			previousClip ? previousClip.endTime + 1 : 0
-		);
-		const rawStart = getSnappedAssetClipTime(trimOriginalStartTime + deltaMs, [0], previousClip);
-		const newStart = Math.min(trimOriginalEndTime - 100, Math.max(minimumStart, rawStart));
-
-		const sourceStartTime =
-			asset.type === AssetType.Image
-				? 0
-				: trimOriginalSourceStartTime + (newStart - trimOriginalStartTime);
-		for (const trimmedClip of alignedTrimClip ? [clip, alignedTrimClip] : [clip]) {
-			trimmedClip.startTime = newStart;
-			trimmedClip.duration = trimmedClip.endTime - newStart;
-			trimmedClip.sourceStartTime = sourceStartTime;
-		}
-	}
-
-	/**
-	 * Applique le trim du bord droit dans les limites du média source et du clip suivant.
-	 * @param {MouseEvent} event Événement de déplacement.
-	 * @returns {void}
-	 */
-	function trimRight(event: MouseEvent): void {
-		if (trimDragStartX === null || !(clip instanceof AssetClip)) return;
-		const deltaMs = Math.round(
-			((event.clientX - trimDragStartX) / track.getPixelPerSecond()) * 1000
-		);
-		const nextClip =
-			track.type === TrackType.Audio
-				? alignedTrimClip && globalState.getVideoTrack.getClipAfter(alignedTrimClip.id)
-				: track.getClipAfter(clip.id);
-		const sourceEndTime =
-			trimOriginalSourceStartTime + (trimOriginalEndTime - trimOriginalStartTime);
-		const maximumEnd = Math.min(
-			asset.type === AssetType.Image
-				? Number.POSITIVE_INFINITY
-				: trimOriginalEndTime + Math.max(0, asset.duration.ms - sourceEndTime),
-			nextClip ? nextClip.startTime - 1 : Number.POSITIVE_INFINITY
-		);
-		const rawEnd = getSnappedAssetClipTime(trimOriginalEndTime + deltaMs, [0], null, nextClip);
-		const newEnd = Math.max(trimOriginalStartTime + 100, Math.min(maximumEnd, rawEnd));
-
-		for (const trimmedClip of alignedTrimClip ? [clip, alignedTrimClip] : [clip]) {
-			trimmedClip.endTime = newEnd;
-			trimmedClip.duration = newEnd - trimmedClip.startTime;
-		}
-	}
-
-	/**
-	 * Termine le trim courant et crée une seule entrée undo/redo.
-	 * @returns {void}
-	 */
-	function stopTrim(): void {
-		if (track.type === TrackType.Audio) {
-			track.clips.sort((left, right) => left.startTime - right.startTime);
-		} else if (alignedTrimClip) {
-			globalState.getAudioTrack.clips.sort((left, right) => left.startTime - right.startTime);
-		}
-		alignedTrimClip = null;
-		trimDragStartX = null;
-		document.removeEventListener('mousemove', trimLeft);
-		document.removeEventListener('mousemove', trimRight);
-		document.removeEventListener('mouseup', stopTrim);
-		globalState.getTimelineState.showCursor = true;
-		globalState.getTimelineState.movePreviewTo = globalState.getTimelineState.cursorPosition;
-		ProjectHistoryManager.commit();
-	}
-
-	/**
 	 * Libère la waveform si son fichier doit être remplacé.
 	 *
 	 * @param {Event} event Événement global contenant le chemin du fichier.
@@ -465,6 +195,7 @@
 	onMount(() => {
 		window.addEventListener('qurancaption-release-asset-media', releaseWaveformForAsset);
 		return () => {
+			if (tools?.hoveredClip === clip) tools.hoveredClip = undefined;
 			window.removeEventListener('qurancaption-release-asset-media', releaseWaveformForAsset);
 		};
 	});
@@ -481,6 +212,7 @@
 	});
 
 	$effect(() => {
+		let active = true;
 		if (
 			(asset.duration.ms < 45 * 60 * 1000 || clip.showWaveform) &&
 			globalState.settings?.persistentUiState.showWaveforms &&
@@ -489,8 +221,8 @@
 			// On dépend de refreshVersion pour forcer le recalcul si besoin
 			const _v = WaveformService.refreshVersion;
 			const _mediaReloadToken = asset.mediaReloadToken;
-			const sourceStartTime = clip instanceof AssetClip ? (clip.sourceStartTime ?? 0) : 0;
-			const clipDuration = clip.duration;
+			const sourceStartTime = sourceStartMs;
+			const clipDuration = visibleDurationMs;
 
 			const container = waveformContainer;
 			if (!container) return;
@@ -503,6 +235,7 @@
 
 				try {
 					const peaks = await WaveformService.getPeaks(asset.filePath);
+					if (!active || container !== waveformContainer || !container.isConnected) return;
 					const sourceDuration = Math.max(1, asset.duration.ms);
 					const startIndex = Math.floor((sourceStartTime / sourceDuration) * peaks.length);
 					const endIndex = Math.ceil(
@@ -512,20 +245,21 @@
 
 					wavesurfer = WaveSurfer.create({
 						container,
-						waveColor: '#9d99cc',
-						progressColor: '#9d99cc',
+						waveColor: '#bda2ff',
+						progressColor: '#bda2ff',
 						url: file,
 						peaks: [visiblePeaks], // Pass peaks to avoid decoding
-						duration: clipDuration / 1000,
+						duration: toSeconds(durationMs(clipDuration)),
 						height: Math.max(1, container.clientHeight)
 					});
 				} catch (e) {
+					if (!active || container !== waveformContainer || !container.isConnected) return;
 					console.error('Failed to load waveform:', e);
 					// Fallback to normal loading if backend fails
 					wavesurfer = WaveSurfer.create({
 						container,
-						waveColor: '#9d99cc',
-						progressColor: '#9d99cc',
+						waveColor: '#bda2ff',
+						progressColor: '#bda2ff',
 						url: file,
 						height: Math.max(1, container.clientHeight)
 					});
@@ -534,6 +268,7 @@
 		}
 
 		return () => {
+			active = false;
 			if (wavesurfer) {
 				wavesurfer.destroy();
 				wavesurfer = undefined;
@@ -542,81 +277,11 @@
 	});
 
 	/**
-	 * Active ou désactive le zoom progressif de l'image courante.
-	 * @returns {void}
-	 */
-	function toggleImageZoom(): void {
-		if (!(clip instanceof AssetClip) || asset.type !== AssetType.Image) return;
-		const imageClip = clip;
-		ProjectHistoryManager.track('toggle image zoom', () => {
-			imageClip.animateImageZoom = !imageClip.animateImageZoom;
-		});
-		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Met à jour le zoom final de l'image depuis le slider du menu.
-	 * @param {Event} event Événement de saisie du slider.
-	 * @returns {void}
-	 */
-	function setImageZoomEnd(event: Event): void {
-		if (!(clip instanceof AssetClip)) return;
-		const imageClip = clip;
-		const value = Number((event.currentTarget as HTMLInputElement).value);
-		ProjectHistoryManager.track('set image zoom end', () => {
-			imageClip.imageZoomEnd = Math.min(3, Math.max(1, value));
-		});
-	}
-
-	function removeClip() {
-		setTimeout(() => {
-			if (track.type === TrackType.Video && globalState.getStylesState.isSelectedVideo(clip.id)) {
-				globalState.getStylesState.removeVideoSelection(clip.id);
-			}
-			track.removeClip(clip.id);
-		});
-	}
-
-	/**
-	 * Coupe le clip multimédia courant au niveau du curseur de la timeline.
-	 * @returns {void}
-	 */
-	function splitAssetClipFromContextMenu(): void {
-		if (!(clip instanceof AssetClip)) return;
-
-		const didSplit = track.splitAssetClip(clip.id);
-		if (!didSplit) return;
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Ouvre les réglages de l'effet choisi pour le clip audio courant.
-	 * @param {AudioEffectId} effect Effet présélectionné.
-	 * @returns {void}
-	 */
-	function openAudioEffectFromContextMenu(effect: AudioEffectId): void {
-		currentMenu.set(null);
-		void ModalManager.audioEffectsModal(clip.id, effect);
-	}
-
-	/**
-	 * Met à jour le volume individuel du clip audio.
-	 * @param {Event} event Événement de saisie du slider.
-	 * @returns {void}
-	 */
-	function setClipAudioVolume(event: Event): void {
-		if (!(clip instanceof AssetClip)) return;
-		clip.volumePercent = Number((event.currentTarget as HTMLInputElement).value);
-	}
-
-	/**
 	 * Sélectionne le clip dès l'appui gauche, avant le déplacement éventuel.
 	 * @param {MouseEvent} event Événement de souris initial.
 	 * @returns {void}
 	 */
-	function handleClipMouseDown(event: MouseEvent): void {
+	function selectAsset(event: MouseEvent): void {
 		const project = globalState.currentProject;
 		if (
 			!project ||
@@ -626,29 +291,23 @@
 		)
 			return;
 
-		let selectedClipId: number | null = clip.id;
 		if (
+			!usesTimelineSelection(project) &&
 			track.type === TrackType.Video &&
 			project.projectEditorState.currentTab === ProjectEditorTabs.Style &&
 			clip instanceof AssetClip
 		) {
-			const styles = globalState.getStylesState;
-			if (event.ctrlKey || event.metaKey) {
-				styles.toggleVideoSelection(clip);
-			} else {
-				styles.selectOnlyVideo(clip);
-			}
-			if (!styles.isSelectedVideo(clip.id))
-				selectedClipId = styles.selectedVideos.at(-1)?.id ?? null;
+			selectVideo(project, clip, Boolean(event.ctrlKey || event.metaKey || tools?.multiple));
 		}
-		selectTimelineClip(track, selectedClipId);
-		startClipDragging(event);
+		if (event instanceof PointerEvent && event.pointerType === 'touch')
+			selectTimelineClip(track, clip.id, !!tools?.multiple);
 	}
 	function loopUntilTheEndClicked(): void {
+		if (track.locked) return;
 		ProjectHistoryManager.begin('toggle looped video');
 		try {
 			const assetClip = clip as AssetClip;
-			const willEnable = !assetClip.loopUntilAudioEnd;
+			const willEnable = !assetClip.loopUntilAudioEnd && !isFullVideoBackgroundImage;
 			assetClip.loopUntilAudioEnd = willEnable;
 
 			if (assetClip.loopUntilAudioEnd) {
@@ -671,13 +330,18 @@
 			} else {
 				const asset = globalState.currentProject?.content.getAssetById(assetClip.assetId);
 				if (asset) {
-					assetClip.setEndTime(assetClip.startTime + asset.duration.ms);
+					const duration =
+						asset.type === AssetType.Image
+							? assetClip.duration || DEFAULT_IMAGE_CLIP_DURATION_MS
+							: asset.duration.ms;
+					assetClip.setEndTime(assetClip.startTime + duration);
 				}
 			}
 		} finally {
 			ProjectHistoryManager.commit();
 		}
 	}
+	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
 
 <div
@@ -687,16 +351,40 @@
 			: 'border-[var(--timeline-video-clip-border)] bg-[var(--timeline-video-clip-color)]') +
 		(isSelectedVideo() ? ' bg-[var(--video-clip-selection)]!' : '') +
 		(canMove ? ' cursor-move' : '')}
-	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
+	style="width: {clipWidth}px; left: {timeToPixels(visualStartMs, timelineZoom)}px;"
+	data-edit-clip={clip.id}
+	data-static={!canMove || undefined}
 	data-timeline-selectable-clip
-	onmousedown={handleClipMouseDown}
+	data-active-item={isSelectedAsset || undefined}
+	data-timeline-menu
+	class:touch-none={isSelectedAsset && canMove}
+	onpointerenter={(event) => {
+		if (
+			tools &&
+			event.pointerType !== 'touch' &&
+			(track.type === TrackType.Audio || clip.linkId != null)
+		)
+			tools.hoveredClip = clip;
+	}}
+	onpointerleave={() => {
+		if (tools?.hoveredClip === clip) tools.hoveredClip = undefined;
+	}}
+	onclick={(event) => {
+		event.stopPropagation();
+		selectAsset(event);
+	}}
 	oncontextmenu={(e) => {
 		e.preventDefault();
+		if (track.locked) return;
+		selectTimelineClip(track, clip.id, false, true);
 		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
 		contextTime =
 			track.getVisualClipStartTime(clipIndex) +
-			((e.clientX - e.currentTarget.getBoundingClientRect().left) / track.getPixelPerSecond()) *
-				1000;
+			pixelsToTime(e.clientX - e.currentTarget.getBoundingClientRect().left, timelineZoom);
+		if (!menuRequested) {
+			menuRequested = true;
+			flushSync();
+		}
 		contextMenu!.show(e);
 	}}
 >
@@ -707,6 +395,37 @@
 				: 'border'}"
 			aria-hidden="true"
 		></div>
+	{/if}
+	{#if clip instanceof AssetClip && clipWidth > 0}
+		<ClipEnvelope
+			{clip}
+			{track}
+			selected={isSelectedAsset}
+			projected={!!placement}
+			duration={clip.loopUntilAudioEnd || !visibleDurationMs
+				? Math.max(
+						0,
+						globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo()
+							.ms - visualStartMs
+					)
+				: visibleDurationMs}
+		/>
+	{/if}
+	{#if isSelectedAsset && clip instanceof AssetClip}
+		<TimelineKeyframeMarkers
+			times={[
+				...new Set(
+					Object.entries(clip.curves)
+						.flatMap(([id, keys]) =>
+							track.type === TrackType.Audio && id === 'volumePercent' ? [] : keys
+						)
+						.map((k) => k.time)
+						.filter((t) => t >= 0 && (!visibleDurationMs || t < visibleDurationMs))
+				)
+			]}
+			zoom={timelineZoom}
+			offset={0}
+		/>
 	{/if}
 	{#if timelineVideoThumbnails.length > 0}
 		<div class="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]">
@@ -733,7 +452,7 @@
 
 	{#if (asset.duration.ms < 45 * 60 * 1000 || clip.showWaveform) && globalState.settings?.persistentUiState.showWaveforms && track.type === TrackType.Audio}
 		<div
-			class="clip-waveform h-full w-full"
+			class="clip-waveform h-full w-full pointer-events-none"
 			id={'clip-' + clip.id}
 			style:--waveform-gain={Math.min(
 				2,
@@ -745,207 +464,166 @@
 		<div class="h-full w-full" onclick={() => (clip.showWaveform = true)}>
 			{get(LL).editor.clickToGenerateWaveform()}
 		</div>
-	{:else}
-		<div class="absolute inset-0 z-5 flex overflow-hidden px-2 py-2">
-			<span class="text-xs text-[var(--text-secondary)] font-medium">{asset.fileName}</span>
-		</div>
 	{/if}
-
-	<section class="absolute bottom-0.5 left-0.5 z-5">
-		<!-- delete clip -->
-		<button
-			class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100"
-			onclick={(e) => {
-				e.stopPropagation();
-				removeClip();
-			}}
+	<div class="pointer-events-none absolute inset-x-1 top-1 z-5 flex">
+		<span
+			class="clip-name truncate rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white font-medium"
+			title={asset.fileName}
 		>
-			<span class="material-icons">delete</span>
-		</button>
+			<span class="overflow-hidden text-ellipsis">{letters.slice(0, middle).join('')}</span>
+			<span class="shrink-0">{letters.slice(middle).join('')}</span>
+		</span>
+	</div>
+
+	<section class="absolute bottom-0.5 left-2 z-5">
+		{#if (clip.linkId != null && tools?.hoveredClip?.linkId === clip.linkId) || tools?.hoveredClip?.audioClipId === clip.id}
+			<span
+				transition:fade={{ duration: 150 }}
+				aria-hidden="true"
+				class="material-icons-outlined text-sm! pointer-events-none opacity-50">link</span
+			>
+		{/if}
+		<!-- Sur un plan court, la corbeille intercepterait le clic de sélection au centre. -->
+		{#if !track.locked && clipWidth >= 108}
+			<button
+				title={shortcutTitle($LL.common.delete(), montage?.DELETE_SELECTION.keys)}
+				class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100 max-lg:hidden [@media(any-pointer:coarse)]:hidden"
+				onclick={(e) => {
+					e.stopPropagation();
+					editTimelineAsset('delete', track, clip.id);
+				}}
+			>
+				<span class="material-icons">delete</span>
+			</button>
+		{/if}
 	</section>
 
 	{#if canTrim}
 		<div
-			class="asset-trim-handle absolute inset-y-0 left-0 z-30 w-2 cursor-ew-resize"
-			onmousedown={(event) => startTrim('left', event)}
+			class="asset-trim-handle timeline-grip touch-none absolute inset-y-0 left-0 z-30 w-2 cursor-ew-resize"
+			data-trim="start"
 		></div>
 		<div
-			class="asset-trim-handle absolute inset-y-0 right-0 z-30 w-2 cursor-ew-resize"
-			onmousedown={(event) => startTrim('right', event)}
+			class="asset-trim-handle timeline-grip touch-none absolute inset-y-0 right-0 z-30 w-2 cursor-ew-resize"
+			data-trim="end"
 		></div>
 	{/if}
 </div>
 
-<ContextMenu bind:this={contextMenu}>
-	{#if track.type === TrackType.Video && clip instanceof AssetClip && asset.type === AssetType.Image}
-		<Item autoclose={false} on:click={toggleImageZoom}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">
-					{clip.animateImageZoom ? 'check_box' : 'check_box_outline_blank'}
-				</span>
-				{(Reflect.get(get(LL).editor, 'animateImageZoom') as () => string)()}
-			</div>
-		</Item>
-		{#if clip.animateImageZoom}
-			<li data-autoclose="false" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
-				<div class="mb-1 flex items-center justify-between gap-4">
-					<label for={`image-zoom-end-${clip.id}`}>
-						{(Reflect.get(get(LL).editor, 'imageZoomEnd') as () => string)()}
-					</label>
-					<span>{clip.imageZoomEnd.toFixed(1)}×</span>
-				</div>
-				<input
-					id={`image-zoom-end-${clip.id}`}
-					type="range"
-					min="1"
-					max="3"
-					step="0.1"
-					value={clip.imageZoomEnd}
-					class="w-44 cursor-pointer"
-					onfocus={() => ProjectHistoryManager.begin('set image zoom end')}
-					oninput={setImageZoomEnd}
-					onblur={() => ProjectHistoryManager.commit()}
-				/>
-			</li>
-		{/if}
-		<Divider />
-	{/if}
-	{#if track.type === TrackType.Audio && clip instanceof AssetClip}
-		<li data-autoclose="false" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
-			<div class="mb-1 flex items-center justify-between gap-4">
-				<span>{get(LL).editor.volumeLabel()}</span>
-				<span>{clip.volumePercent}%</span>
-			</div>
-			<input
-				type="range"
-				min="0"
-				max="200"
-				step="1"
-				value={clip.volumePercent}
-				class="w-44 cursor-pointer"
-				aria-label={get(LL).editor.volumeLabel()}
-				onfocus={() => ProjectHistoryManager.begin('set audio clip volume')}
-				oninput={setClipAudioVolume}
-				onblur={() => ProjectHistoryManager.commit()}
-			/>
-		</li>
-		<Divider />
-		<Item
-			on:click={() => {
-				currentMenu.set(null);
-				void normalizeTimelineAudio();
-			}}
-		>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">equalizer</span>
-				{Reflect.get($LL.tools, 'normalizeAudio')()}
-			</div>
-		</Item>
-		<Item on:click={() => openAudioEffectFromContextMenu('denoise')}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">hearing</span>
-				{get(LL).tools.denoise()}
-			</div>
-		</Item>
-		<Item on:click={() => openAudioEffectFromContextMenu('clarity')}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">record_voice_over</span>
-				{get(LL).tools.clarity()}
-			</div>
-		</Item>
-		<Item on:click={() => openAudioEffectFromContextMenu('echo')}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">graphic_eq</span>
-				{get(LL).tools.echo()}
-			</div>
-		</Item>
-		<Item on:click={() => openAudioEffectFromContextMenu('reverb')}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">surround_sound</span>
-				{get(LL).tools.reverb()}
-			</div>
-		</Item>
-		<Divider />
-	{/if}
-	{#if clip instanceof AssetClip && (asset.type === AssetType.Audio || asset.type === AssetType.Video)}
-		<Item
-			on:click={() => {
-				currentMenu.set(null);
-				void ModalManager.mediaSpeedModal(clip.id);
-			}}
-		>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">speed</span>
-				{(Reflect.get(get(LL).tools, 'mediaSpeed') as () => string)()}
-			</div>
-		</Item>
-		<Divider />
-	{/if}
-	{#if track.type === TrackType.Video && clip instanceof AssetClip && asset.type === AssetType.Video}
-		<Item on:click={loopUntilTheEndClicked}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">
-					{(clip as AssetClip).loopUntilAudioEnd ? 'check_box' : 'check_box_outline_blank'}
-				</span>
-				{get(LL).editor.loopUntilTheEnd()}
-			</div>
-		</Item>
-		<Divider />
-	{/if}
-	{#if canTrim}
-		<Item on:click={splitAssetClipFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">call_split</span>{get(
-					LL
-				).editor.splitAtCursor()}
-			</div></Item
-		>
-	{/if}
-	{#if clip.type === 'Asset'}
-		<Item
-			disabled={!canMoveLeft}
-			class="disabled:cursor-not-allowed disabled:opacity-50"
-			on:click={() => track.moveAssetClipLeft(clip.id)}
-		>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1" aria-hidden="true">
-					align_horizontal_left
-				</span>
-				{Reflect.get(get(LL).editor, 'moveClipLeft')()}
-			</div>
-		</Item>
-		<Item on:click={() => editTimelineAsset('copy', track, clip.id)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
-			</div>
-		</Item>
-		<Item on:click={() => editTimelineAsset('cut', track, clip.id)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
-					$LL.common,
-					'cut'
-				)()}
-			</div>
-		</Item>
-		{#if track.type === TrackType.Audio && canPasteTimelineAsset(track.type)}
-			<Item on:click={() => pasteTimelineAsset(contextTime)}>
+{#if menuRequested}
+	<ContextMenu bind:this={contextMenu}>
+		<ClipCommands {track} id={clip.id} />
+		{#if track.type === TrackType.Audio && clip instanceof AssetClip}
+			<Item
+				onclick={() => {
+					void handleNormalizeAudio(track.id);
+				}}
+			>
 				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
-						$LL.common,
-						'paste'
-					)()}
+					<span class="material-icons-outlined text-sm mr-1">equalizer</span>
+					{$LL.tools.normalizeAudio()}
 				</div>
 			</Item>
+			<hr />
 		{/if}
-	{/if}
-	<Item on:click={removeClip}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">remove</span>{get(LL).editor.removeClip()}
-		</div></Item
-	>
-</ContextMenu>
+		{#if clip instanceof AssetClip && (asset.type === AssetType.Audio || asset.type === AssetType.Video)}
+			<Item
+				onclick={() => {
+					void ModalManager.mediaSpeedModal(clip.id);
+				}}
+			>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">speed</span>
+					{get(LL).tools.mediaSpeed()}
+				</div>
+			</Item>
+			<hr />
+		{/if}
+		{#if track.type === TrackType.Video && clip instanceof AssetClip && (asset.type === AssetType.Video || asset.type === AssetType.Image)}
+			<Item onclick={loopUntilTheEndClicked}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">
+						{(clip as AssetClip).loopUntilAudioEnd || isFullVideoBackgroundImage
+							? 'check_box'
+							: 'check_box_outline_blank'}
+					</span>
+					{get(LL).editor.loopUntilTheEnd()}
+				</div>
+			</Item>
+			<hr />
+		{/if}
+		{#if canTrim && selectedClipIds().length <= 1}
+			<Item
+				shortcut={globalState.currentProject?.projectEditorState.currentTab ===
+				ProjectEditorTabs.VideoEditor
+					? montage?.SPLIT_SELECTION.keys
+					: undefined}
+				onclick={() => void splitSelection()}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">call_split</span>{get(
+						LL
+					).editor.splitAtCursor()}
+				</div></Item
+			>
+		{/if}
+		{#if clip.type === 'Asset'}
+			<Item
+				disabled={!canMoveLeft}
+				onclick={() => closeTimelineGap(globalState.currentProject!, track, clip.startTime - 0.001)}
+			>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1" aria-hidden="true">
+						align_horizontal_left
+					</span>
+					{get(LL).editor.moveClipLeft()}
+				</div>
+			</Item>
+			<Item shortcut={montage?.COPY.keys} onclick={() => editTimelineAsset('copy', track, clip.id)}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
+				</div>
+			</Item>
+			<Item shortcut={montage?.CUT.keys} onclick={() => editTimelineAsset('cut', track, clip.id)}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{$LL.common.cut()}
+				</div>
+			</Item>
+			{#if canPasteTimelineAsset(track.type)}
+				<Item shortcut={montage?.PASTE.keys} onclick={() => pasteTimelineAsset(contextTime, track)}>
+					<div class="btn-icon">
+						<span class="material-icons-outlined text-sm mr-1">content_paste</span
+						>{$LL.common.paste()}
+					</div>
+				</Item>
+			{/if}
+		{/if}
+		{#if selectedClipIds().length <= 1}
+			<Item
+				shortcut={montage?.DELETE_SELECTION.keys}
+				onclick={() => editTimelineAsset('delete', track, clip.id)}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">remove</span>{get(
+						LL
+					).editor.removeClip()}
+				</div></Item
+			>
+		{/if}
+	</ContextMenu>
+{/if}
 
 <style>
+	.clip-name {
+		display: flex;
+		direction: ltr;
+		white-space: pre;
+		max-width: min(100%, 20rem);
+		pointer-events: auto;
+		opacity: 0.6;
+		transition: opacity 0.15s;
+	}
+	.clip-name:hover {
+		opacity: 1;
+	}
 	.clip-waveform > :global(div::part(canvases)),
 	.clip-waveform > :global(div::part(progress)) {
 		transform: scaleY(var(--waveform-gain));

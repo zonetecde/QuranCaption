@@ -62,7 +62,7 @@ attend sa propre promesse.
 
 ## Frontière avec Minbar
 
-Lecture de `origin/minbar-caption` à `a4b03a89d8baf7a7329c95b12b5f539d208cbde3`. Les fichiers
+Lecture de `origin/legacy-minbar-caption` à `a4b03a89d8baf7a7329c95b12b5f539d208cbde3`. Les fichiers
 étudiés incluent `classes/clips/SubtitleClip.svelte.ts`, `types/transcription.ts`,
 `TranscriptMarkup.ts`, `StructuredTranslationService.ts`, les sélecteurs du compositeur,
 `VideoStyle.svelte.ts` et les fonctions de fusion visuelle.

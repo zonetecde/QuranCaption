@@ -7,11 +7,10 @@
 La suite du travail sur les deux natures de projets figure dans
 [l’inventaire des discours](speech/minbar-v4.md).
 
-Branche de la première phase `qc/v4-architecture`. Base locale et distante `qc/v4` après
-actualisation du 12 décembre 2026 à `29c6154151614667cd864a844f47e50f6c96abdd`. Jalon de référence
-avant refonte `6905ad89`.
-[Comparaison](https://github.com/zonetecde/QuranCaption/compare/qc/v4...qc/v4-architecture) et
-[architecture avec diagrammes](architecture-v4.md).
+Première phase terminée au commit `5b17e81cf`. Base locale et distante après actualisation du 12
+décembre 2026 à `29c6154151614667cd864a844f47e50f6c96abdd`. Jalon de référence avant refonte
+`6905ad89`. [Comparaison](https://github.com/zonetecde/QuranCaption/compare/29c615415...5b17e81cf)
+et [architecture avec diagrammes](architecture-v4.md).
 
 ## Étape 11 sur la base de départ
 
@@ -69,7 +68,7 @@ des 158 sources natives.
 
 ## Suite de la reconstruction du 12 décembre 2026
 
-[Écart depuis le bilan `f14f9e7a`](https://github.com/zonetecde/QuranCaption/compare/f14f9e7a...qc/v4-architecture).
+[Écart depuis le bilan `f14f9e7a`](https://github.com/zonetecde/QuranCaption/compare/f14f9e7a...5b17e81cf).
 Dernière révision de code vérifiée `97b161c076210ee797ab485e8b356c28defa8ceb`.
 
 - `f3a979e5` partage le stockage et les sélecteurs entre les natures de projets. Le test `test-talk`
@@ -127,9 +126,9 @@ partage MediaStore, les lots et l'annulation. Examiner le bord gauche des glyphe
 préréglage portrait, puis avec la mise en page paysage conservée lors d'un changement d'orientation.
 Il reste à qualifier macOS à la révision de travail dans un environnement autorisé.
 
-## Finalisation sur `qc/v4-minbar` du 13 décembre 2026
+## Finalisation du port Minbar du 13 décembre 2026
 
-[Comparaison depuis `91c8128c`](https://github.com/zonetecde/QuranCaption/compare/91c8128c...qc/v4-minbar)
+[Comparaison depuis `91c8128c`](https://github.com/zonetecde/QuranCaption/compare/91c8128c...2cc6e4cfc)
 et [contrats et diagrammes](architecture-v4.md). Cette étape ne fusionne aucune branche.
 
 - `ca4e5e6c` retire l'ancien générateur vidéo désactivé de l'accueil, ses composants, son état, ses

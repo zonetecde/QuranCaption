@@ -137,8 +137,8 @@ Tester avec `npm run test:browser -- --run ExportMonitor.svelte Prompts.svelte T
 
 ## État vérifié le 12 décembre 2026
 
-Sur `qc/v4`, l'APK debug `com.qurancaption.unified` (signature v2, ARM64 uniquement) a été installé
-et testé sur Xiaomi 12. Voir les
+Lors des tests V4, l'APK debug `com.qurancaption.unified` (signature v2, ARM64 uniquement) a été
+installé et testé sur Xiaomi 12. Voir les
 [contrôles de prévisualisation](rendering.md#première-validation-sur-xiaomi-12-android-15). Avec
 `fa458af0`, une copie d'Al-Jumu'ah a été exportée depuis le formulaire compact. Le moniteur a reçu
 la progression de 0 à 100 % et le service Android a publié la notification de fin. MediaStore a

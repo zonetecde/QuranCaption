@@ -2,9 +2,9 @@
 
 ## Socle commun
 
-`qc/v4` réunit le moteur desktop de `fac8dcd5` et les adaptations Android de `84a05b3f`
-(`origin/mobile-qc-v4`). Les prototypes `5e33db01` et `6aa50bbe` restent des références historiques.
-Aucun checkout secondaire n'est nécessaire pour compiler.
+`main` réunit le moteur desktop de `fac8dcd5` et les adaptations Android de `84a05b3f`. Les
+prototypes `5e33db01` et `6aa50bbe` restent des références historiques. Aucun checkout secondaire
+n'est nécessaire pour compiler.
 
 - `src/lib/platform/capabilities.ts` utilise `TAURI_ENV_PLATFORM` fourni à Vite par Tauri. Les
   contrôles de fenêtre, Discord et la mise à jour native sont réservés au desktop. L'alias Android

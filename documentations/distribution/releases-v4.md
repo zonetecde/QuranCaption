@@ -1,6 +1,6 @@
 # Quran Caption V4 releases
 
-Open [Releases](https://api.qurancaption.com/admin#releases) after pushing to `qc/v4`. Start
+Open [Releases](https://api.qurancaption.com/admin#releases) after pushing to `main`. Start
 **Nouvelle release**, review the full commit, version, Android code and platforms, then launch. TEST
 is selected initially. Write the release notes while the jobs run. The first plain paragraph below
 the heading supplies the home card. The server stores private revisions and copies the approved
@@ -8,12 +8,10 @@ source Markdown to GitHub. All publication and Play decisions are separate from 
 
 ## Build contract
 
-- The default branch registers
-  [Build & Release Quran Caption](../../.github/workflows/release-v4.yml). It cannot build from
-  main. The admin dispatches the same workflow path at `qc/v4` with `sha`, `version`, `targets`,
-  `code` and `test`. A moved branch fails the SHA check. No version commit is necessary. The
-  selected version is written to Tauri, npm and Cargo files only inside each runner. The Android
-  override inherits the common version.
+- The admin dispatches [Build & Release Quran Caption](../../.github/workflows/release-v4.yml) on
+  `main` only. The workflow receives `sha`, `version`, `targets`, `code` and `test`. A moved branch
+  fails the SHA check. No version commit is necessary. The selected version is written to Tauri, npm
+  and Cargo files only inside each runner. The Android override inherits the common version.
 - Build targets are `windows` (x64 NSIS), `mac-arm` and `mac-intel` (DMG and updater archives),
   `linux` (x64 AppImage and deb) and `android` (arm64 APK and AAB). Assembly verifies Tauri
   signatures before uploading the desktop packages and creating the exact-tag manifest. Android

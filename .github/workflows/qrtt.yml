@@ -1,8 +1,6 @@
 name: QRTT native inference
 on:
   workflow_dispatch:
-  push:
-    branches: [ci/qrtt-v4]
 permissions:
   contents: read
 env:

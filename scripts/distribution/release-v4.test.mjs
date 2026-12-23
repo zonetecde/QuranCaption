@@ -22,7 +22,7 @@ const selection = {
 	test: true,
 	sha,
 	sourceSha: sha,
-	sourceRef: 'refs/heads/qc/v4'
+	sourceRef: 'refs/heads/main'
 };
 
 test('one dispatch pins both architectures, Linux and the Android code', () => {
@@ -46,7 +46,7 @@ test('one dispatch pins both architectures, Linux and the Android code', () => {
 test('rejects a moving source, invalid versions and ambiguous selections', () => {
 	for (const values of [
 		{ sha: 'b'.repeat(40) },
-		{ sourceRef: 'refs/heads/main' },
+		{ sourceRef: 'refs/heads/feature' },
 		{ version: '4.00.0' },
 		{ version: '3.8.82' },
 		{ targets: 'linux,linux' },

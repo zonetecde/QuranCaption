@@ -46,8 +46,9 @@ No video editing experience required.
 
 ## Other Versions
 
-- 📱 **Mobile version:** available on the
-  [`mobile-qc`](https://github.com/zonetecde/QuranCaption/tree/mobile-qc) branch.
+- [Quran Caption V3](https://github.com/zonetecde/QuranCaption/tree/QuranCaption-3)
+- [Legacy Android app](https://github.com/zonetecde/QuranCaption/tree/legacy-mobile-qc)
+- [Legacy Minbar Caption](https://github.com/zonetecde/QuranCaption/tree/legacy-minbar-caption)
 - 🗂️ **Old Quran Caption v2:** available on the
   [`QuranCaption-2`](https://github.com/zonetecde/QuranCaption/tree/QuranCaption-2) branch.
 

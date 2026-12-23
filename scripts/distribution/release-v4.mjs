@@ -64,8 +64,8 @@ export const desktopTargets = {
 export function plan({ version, sha, targets, code, test, sourceSha, sourceRef }) {
 	const parts = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.exec(version);
 	if (!parts || Number(parts[1]) < 4) throw new Error('Expected a Quran Caption V4+ version');
-	if (sourceRef !== 'refs/heads/qc/v4' || !/^[a-f0-9]{40}$/.test(sha) || sha !== sourceSha) {
-		throw new Error('Expected the immutable SHA selected by GitHub from qc/v4');
+	if (sourceRef !== 'refs/heads/main' || !/^[a-f0-9]{40}$/.test(sha) || sha !== sourceSha) {
+		throw new Error('Expected the immutable SHA selected by GitHub from main');
 	}
 	const selected = targets.split(',');
 	if (

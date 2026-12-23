@@ -1,6 +1,6 @@
 # Developing Quran Caption V4
 
-Use `qc/v4` for the shared Windows, macOS and Android application. The editor uses Svelte 5,
+Use `main` for the shared Windows, macOS and Android application. The editor uses Svelte 5,
 TypeScript and Tailwind CSS. Tauri 2 hosts the WebView, Rust services and the wgpu renderer.
 
 ## Editor controls

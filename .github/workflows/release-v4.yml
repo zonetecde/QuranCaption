@@ -20,7 +20,7 @@ on:
         required: false
         type: string
       sha:
-        description: Full commit SHA at the selected qc/v4 ref
+        description: Full commit SHA at the selected main ref
         required: true
         type: string
       test:
@@ -37,8 +37,8 @@ permissions:
 jobs:
   posthog:
     if:
-      inputs.test && inputs.targets == 'posthog' && github.ref == 'refs/heads/qc/v4' && inputs.sha
-      == github.sha
+      inputs.test && inputs.targets == 'posthog' && github.ref == 'refs/heads/main' && inputs.sha ==
+      github.sha
     runs-on: ubuntu-24.04
     permissions: {}
     steps:
@@ -67,8 +67,8 @@ jobs:
       desktop: ${{ steps.plan.outputs.desktop }}
       android: ${{ steps.plan.outputs.android }}
     steps:
-      - name: Require qc/v4
-        run: test "$GITHUB_REF" = refs/heads/qc/v4
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

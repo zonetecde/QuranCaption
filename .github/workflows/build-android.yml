@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Android release tag (e.g. QCM-1.0.0). Must match mobile-qc tauri.conf.json.'
+        description:
+          'Android release tag (e.g. QCM-1.0.0). Must match legacy-mobile-qc tauri.conf.json.'
         required: true
         type: string
 
@@ -18,7 +19,7 @@ jobs:
       - name: Checkout mobile branch
         uses: actions/checkout@v4
         with:
-          ref: mobile-qc
+          ref: legacy-mobile-qc
           fetch-depth: 0
 
       - name: Validate tag and configure Android version
@@ -94,7 +95,9 @@ jobs:
           args: --apk --aab --target aarch64 --ci
           tagName: ${{ inputs.tag }}
           releaseName: 'Quran Caption Mobile v__VERSION__'
-          releaseBody: 'Signed APK for direct installation and signed Android App Bundle for Google Play distribution.'
+          releaseBody:
+            'Signed APK for direct installation and signed Android App Bundle for Google Play
+            distribution.'
           releaseDraft: false
           prerelease: true
           generateReleaseNotes: true

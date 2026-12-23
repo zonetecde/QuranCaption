@@ -1,8 +1,8 @@
 # Les projets de discours dans Quran Caption V4
 
-La base de comparaison est `qc/v4` à `5b17e81c`. La référence fonctionnelle est `minbar-caption` à
-`a4b03a89`. Le port se trouve sur
-[qc/v4-minbar](https://github.com/zonetecde/QuranCaption/compare/qc/v4...qc/v4-minbar). La
+La base de comparaison est le commit `5b17e81c`. La référence fonctionnelle est
+`legacy-minbar-caption` à `a4b03a89`. Voir le
+[port Minbar](https://github.com/zonetecde/QuranCaption/compare/5b17e81cf...2cc6e4cfc). La
 comparaison couvre les écrans, raccourcis, commandes de piste, services de traitement, fichiers de
 style, sources Rust et formats de sortie. Les trois inventaires détaillés ci-dessous permettent de
 retrouver les implémentations et les tests.

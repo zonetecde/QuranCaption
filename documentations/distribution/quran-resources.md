@@ -8,7 +8,7 @@ fichier téléchargé par le programme de mise à jour. La signature de test pè
 
 | Étape                                                               | Installateur ou mise à jour | Économie par rapport à l’étape précédente |
 | ------------------------------------------------------------------- | --------------------------: | ----------------------------------------: |
-| `qc/v4` à `7a85120fd`                                               |               353 226 438 o |                                         — |
+| V4 au commit `7a85120fd`                                            |               353 226 438 o |                                         — |
 | [Outils multimédias séparés](windows-distribution.md) à `d29d4f291` |               198 593 677 o |                             154 632 761 o |
 | Ressources à la demande à `ae2912b52`                               |                36 921 567 o |                   161 672 110 o (81,41 %) |
 

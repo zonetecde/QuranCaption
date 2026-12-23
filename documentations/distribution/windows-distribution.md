@@ -12,8 +12,8 @@ reste à mesurer sur un paquet signé. Voir les [contrôles et limites](../provi
 
 ## Contenu de l'installateur de référence
 
-L'installateur NSIS x64 de référence, compilé depuis `qc/v4` à `7a85120fd` avec les outils du
-workflow de publication, fait 353 226 438 octets. La publication
+L'installateur NSIS x64 de référence, compilé au commit `7a85120fd` avec les outils du workflow de
+publication, fait 353 226 438 octets. La publication
 [QC-3.8.81](https://github.com/zonetecde/QuranCaption/releases/tag/QC-3.8.81) fournit pour
 comparaison un installateur Windows de 350 070 208 octets. Tauri 2 réutilise le même installateur
 comme charge utile de mise à jour. `latest.json` désigne son URL et contient sa signature. Les mises

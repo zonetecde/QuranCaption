@@ -4,7 +4,7 @@ Les projets `speech` utilisent la piste de discours du projet ouvert. Les projet
 gardent leur segmentation et leurs assistants d'alignement. Le choix de la catégorie du projet ne
 change aucun de ces traitements.
 
-## Couverture de la branche minbar-caption
+## Couverture de la branche legacy-minbar-caption
 
 | Parcours       | Traitement repris                                                                                                                                                                                         | Point d'entrée du service      |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |

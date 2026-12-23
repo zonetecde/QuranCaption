@@ -4598,6 +4598,18 @@ type RootTranslation = {
 			 */
 			unavailable: string;
 			/**
+			 * Y​o​u​ ​h​a​v​e​ ​r​e​c​e​i​v​e​d​ ​a​ ​m​e​s​s​a​g​e​ ​f​r​o​m​ ​t​h​e​ ​a​d​m​i​n​i​s​t​r​a​t​o​r
+			 */
+			adminMessage: string;
+			/**
+			 * I​’​v​e​ ​r​e​a​d​ ​t​h​e​ ​m​e​s​s​a​g​e
+			 */
+			acknowledge: string;
+			/**
+			 * Y​o​u​r​ ​c​o​m​m​u​n​i​t​y​ ​A​I​ ​a​c​c​e​s​s​ ​i​s​ ​p​e​r​m​a​n​e​n​t​l​y​ ​b​l​o​c​k​e​d​.
+			 */
+			banned: string;
+			/**
 			 * A​d​m​i​n​i​s​t​r​a​t​o​r​ ​m​e​s​s​a​g​e​s
 			 */
 			notices: string;
@@ -4606,7 +4618,11 @@ type RootTranslation = {
 			 */
 			providerLimit: string;
 			/**
-			 * Y​o​u​ ​h​a​v​e​ ​r​e​a​c​h​e​d​ ​y​o​u​r​ ​i​n​d​i​v​i​d​u​a​l​ ​l​i​m​i​t​.
+			 * G​o​t​ ​i​t
+			 */
+			understood: string;
+			/**
+			 * Y​o​u​’​v​e​ ​r​e​a​c​h​e​d​ ​y​o​u​r​ ​A​I​ ​l​i​m​i​t​.
 			 */
 			individualLimit: string;
 			/**
@@ -22886,6 +22902,18 @@ export type TranslationFunctions = {
 			 */
 			unavailable: () => LocalizedString;
 			/**
+			 * You have received a message from the administrator
+			 */
+			adminMessage: () => LocalizedString;
+			/**
+			 * I’ve read the message
+			 */
+			acknowledge: () => LocalizedString;
+			/**
+			 * Your community AI access is permanently blocked.
+			 */
+			banned: () => LocalizedString;
+			/**
 			 * Administrator messages
 			 */
 			notices: () => LocalizedString;
@@ -22894,7 +22922,11 @@ export type TranslationFunctions = {
 			 */
 			providerLimit: () => LocalizedString;
 			/**
-			 * You have reached your individual limit.
+			 * Got it
+			 */
+			understood: () => LocalizedString;
+			/**
+			 * You’ve reached your AI limit.
 			 */
 			individualLimit: () => LocalizedString;
 			/**

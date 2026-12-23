@@ -1,6 +1,6 @@
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
 	applyAdvancedTrimValidationSuccess,
@@ -168,9 +168,6 @@ describe('AdvancedAITrimming batches', () => {
 	it('recalculates batch translation indexes from the explicit source translation', () => {
 		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
 		const translation = new VerseTranslation('Source words', 'to review');
-		const recalculate = vi
-			.spyOn(translation, 'tryRecalculateTranslationIndexes')
-			.mockImplementation(() => undefined);
 		const project = projectWithTranslation(edition, translation);
 		const subtitle = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
 		const candidate = {
@@ -193,12 +190,12 @@ describe('AdvancedAITrimming batches', () => {
 		};
 		const validVerse = {
 			candidate,
-			result: { verseKey: '1:1', segments: [{ i: 0, text: 'Source words' }] }
+			result: { verseKey: '1:1', segments: [{ i: 0, text: 'words' }] }
 		} satisfies AdvancedTrimValidationSuccess;
 
 		applyAdvancedTrimValidationSuccess(edition, [validVerse], project);
 
-		expect(recalculate).toHaveBeenCalledWith('Source words');
+		expect(translation).toMatchObject({ text: 'words', startWordIndex: 1, endWordIndex: 1 });
 	});
 
 	it('indexes the source translation and keeps locked segments as prompt context', () => {
@@ -316,7 +313,7 @@ describe('AdvancedAITrimming batches', () => {
 		}
 	});
 
-	it.each(['Source words', 'Source invented'])(
+	it.each(['Source words', 'Source invented', 'words Source', 'Source words!', 'Source word'])(
 		'accepts structurally valid text %s and marks content errors only when applied',
 		(text) => {
 			const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
@@ -347,6 +344,7 @@ describe('AdvancedAITrimming batches', () => {
 			expect(validation.errors).toEqual([]);
 			expect(translation.toJSON()).toEqual(before);
 			const report = applyAdvancedTrimValidationSuccess(edition, validation.validVerses, project);
+			expect(translation.text).toBe('Source words');
 			expect(translation.status).toBe(text === 'Source words' ? 'ai trimmed' : 'ai error');
 			expect(report.erroredSegments).toBe(text === 'Source words' ? 0 : 1);
 			expect(getProjectSession(project).history.undo()).toBe(true);

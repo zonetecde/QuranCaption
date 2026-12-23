@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
-	import { restrictions, incoming, notices, storedNotices } from '$lib/services/ai/community';
+	import { restrictions, notices, storedNotices } from '$lib/services/ai/community';
 	import { VersionService } from '$lib/services/app/VersionService.svelte';
-	import toast from 'svelte-5-french-toast';
 	let { task }: { task: 'chat' | 'tool' } = $props();
 	const copy = $derived($LL.editor.manualAi);
 	const restriction = $derived($restrictions[task]);
@@ -13,13 +12,6 @@
 	);
 	let now = $state(Date.now());
 	const remaining = $derived(Math.max(0, Math.ceil(((restriction?.expires ?? 0) - now) / 1000)));
-	$effect(() => {
-		const list = $incoming;
-		if (!list.length) return;
-		incoming.set([]);
-		for (const n of list)
-			toast(copy.notices() + ' · ' + n.reason, { id: 'qc-ai-' + n.id, duration: 12000 });
-	});
 	onMount(() => {
 		notices.set(storedNotices());
 	});

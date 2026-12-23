@@ -10,6 +10,7 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
 	import AiWaiting from './AiWaiting.svelte';
+	import CommunityNotice from './CommunityNotice.svelte';
 	import CommunityFeedback from './CommunityFeedback.svelte';
 	import {
 		CommunityDenied,
@@ -528,6 +529,8 @@
 		{question}
 	</div>
 {/snippet}
+
+<CommunityNotice />
 
 {#if open && current}
 	<div class:modal-wrapper={mobile} class:ai-dock={!mobile} style={dock.style}>

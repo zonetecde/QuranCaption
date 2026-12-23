@@ -13,7 +13,9 @@ type Restriction = {
 };
 const storageKey = 'qc.community.notices';
 export const restrictions = writable<Partial<Record<'chat' | 'tool', Restriction>>>({});
-export const incoming = writable<Notice[]>([]);
+export const incoming = writable<{ reason: string; expires?: number | null; limit?: boolean }[]>(
+	[]
+);
 export const notices = writable<Notice[]>([]);
 
 /** @returns {Notice[]} Les avis restent consultables après réouverture de l’application. */
@@ -67,7 +69,7 @@ export async function communityResponse(task: 'chat' | 'tool', response: Respons
 			const next = [...history, ...fresh];
 			localStorage.setItem(storageKey, JSON.stringify(next));
 			notices.set(next);
-			incoming.set(fresh);
+			incoming.update((queue) => [...queue, ...fresh]);
 		}
 	}
 	if (!response.ok) {
@@ -81,7 +83,7 @@ export async function communityResponse(task: 'chat' | 'tool', response: Respons
 			provider: copy.providerLimit(),
 			limit: copy.individualLimit(),
 			maintenance: copy.maintenance(),
-			suspended: copy.suspended(),
+			suspended: data?.expires ? copy.suspended() : copy.banned(),
 			disabled: copy.disabledFeature(),
 			platform: copy.disabledPlatform(),
 			update: copy.updateRequired(),
@@ -90,6 +92,18 @@ export async function communityResponse(task: 'chat' | 'tool', response: Respons
 		};
 		if (typeof code === 'string' && Object.hasOwn(messages, code)) {
 			const reason = typeof data?.message === 'string' ? data.message.slice(0, 600) : '';
+			if (code === 'limit') {
+				incoming.update((queue) =>
+					queue.some((n) => n.limit) ? queue : [...queue, { reason: '', limit: true }]
+				);
+			} else if (code === 'suspended') {
+				const expires = data.expires ?? null;
+				incoming.update((queue) =>
+					queue.some((n) => n.expires === expires && n.reason === reason)
+						? queue
+						: [...queue, { reason, expires }]
+				);
+			}
 			const message = [messages[code], reason].filter(Boolean).join(' ');
 			restrictions.update((s) => ({
 				...s,

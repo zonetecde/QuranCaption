@@ -1,4 +1,5 @@
-import { consentKey } from '$lib/services/ai/community';
+import CommunityNotice from '$lib/components/ai/CommunityNotice.svelte';
+import { communityResponse, incoming, storedNotices, consentKey } from '$lib/services/ai/community';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
@@ -821,5 +822,45 @@ test('shows transient Community AI summaries and clears them before review', asy
 	} finally {
 		localStorage.removeItem(consentKey);
 		vi.unstubAllGlobals();
+	}
+});
+
+test('queues administrator notices and AI limits until explicitly acknowledged', async () => {
+	loadLocale('fr');
+	setLocale('fr');
+	render(CommunityNotice);
+	const notice = { id: 1, created: Date.now(), reason: 'Ralentissez' };
+	localStorage.removeItem('qc.community.notices');
+	try {
+		await communityResponse('chat', Response.json({ notices: [notice] }));
+		await communityResponse('chat', Response.json({ notices: [notice] }));
+		expect(storedNotices()).toEqual([notice]);
+		for (const data of [
+			{ error: 'suspended', expires: Date.now() + 60000, message: 'Pause' },
+			{ error: 'suspended', expires: null, message: 'Blocage' },
+			{ error: 'limit' }
+		]) {
+			await expect(
+				communityResponse('tool', Response.json(data, { status: 403 }))
+			).rejects.toThrow();
+		}
+		for (const text of ['Ralentissez', 'Pause', 'Blocage', 'Vous avez atteint votre plafond IA.']) {
+			await vi.waitFor(() =>
+				expect(document.querySelector('dialog[open]')?.textContent).toContain(text)
+			);
+			const dialog = document.querySelector('dialog[open]')!;
+			expect(dialog.querySelectorAll('button')).toHaveLength(1);
+			expect(dialog.dispatchEvent(new Event('cancel', { cancelable: true }))).toBe(false);
+			const button = dialog.querySelector('button')!;
+			expect(button.textContent).toContain(
+				text.startsWith('Vous') ? 'J’ai compris' : 'J’ai pris connaissance du message'
+			);
+			button.click();
+		}
+		await vi.waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+	} finally {
+		incoming.set([]);
+		localStorage.removeItem('qc.community.notices');
+		setLocale('en');
 	}
 });

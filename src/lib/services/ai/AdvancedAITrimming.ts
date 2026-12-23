@@ -11,7 +11,7 @@ import {
 	getTranslationTrimUnits,
 	sliceTranslationTrimUnits,
 	shiftTranslationAnnotations,
-	type VerseTranslation
+	VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
 import { editTranslations } from '$lib/editor/translations/translationEdits';
 
@@ -717,7 +717,7 @@ export function applyAdvancedTrimValidationSuccess(
 		validVerses.flatMap((v) => v.candidate.subtitles),
 		() => {
 			const report = applyAdvancedTrimValidationSuccessInternal(edition, validVerses);
-			if (report.appliedSegments)
+			if (report.appliedSegments || report.erroredSegments)
 				project.content.projectTranslation.updateProjectPercentage(project, edition);
 			return report;
 		}
@@ -756,6 +756,7 @@ function applyAdvancedTrimValidationSuccessInternal(
 		const aiSegmentIndexes = new Set(
 			success.candidate.segments.filter((segment) => segment.needsAi).map((segment) => segment.i)
 		);
+		let rejected = 0;
 		const resultTextByIndex = new Map(
 			success.result.segments.map((segment) => [segment.i, segment] as const)
 		);
@@ -780,12 +781,12 @@ function applyAdvancedTrimValidationSuccessInternal(
 				inlineStyleRuns: verseTranslation.inlineStyleRuns,
 				wbwRanges: verseTranslation.wbwRanges
 			};
-			verseTranslation.setTextAndClearInlineStyles(nextText);
-			verseTranslation.manuallyEdited = false;
-			verseTranslation.isBruteForce = false;
+			// Vérifier les bornes sur une copie avant de toucher au texte ou aux annotations.
+			const span = new VerseTranslation(nextText, 'to review');
+			span.startWordIndex = offset;
 			if (result?.start !== undefined) {
-				verseTranslation.startWordIndex = result.start;
-				verseTranslation.endWordIndex = result.start + getTranslationTrimUnits(nextText).length - 1;
+				span.startWordIndex = result.start;
+				span.endWordIndex = result.start + getTranslationTrimUnits(nextText).length - 1;
 			} else {
 				const previous = verseTranslations[index - 1];
 				const next = success.candidate.segments[index + 1];
@@ -794,24 +795,38 @@ function applyAdvancedTrimValidationSuccessInternal(
 					!previous.isBruteForce &&
 					subtitle.startWordIndex > success.candidate.subtitles[index - 1].endWordIndex
 				)
-					verseTranslation.startWordIndex = previous.endWordIndex + 1;
+					span.startWordIndex = previous.endWordIndex + 1;
 				else if (next?.lockedRange && next.subtitle.startWordIndex > subtitle.endWordIndex)
-					verseTranslation.startWordIndex = Math.max(
+					span.startWordIndex = Math.max(
 						0,
 						next.lockedRange[0] - getTranslationTrimUnits(nextText).length
 					);
-				verseTranslation.tryRecalculateTranslationIndexes(source);
+				span.tryRecalculateTranslationIndexes(source);
 			}
+			const original = sliceTranslationTrimUnits(source, span.startWordIndex, span.endWordIndex);
 			if (
-				exact &&
-				!verseTranslation.isBruteForce &&
-				nextText ===
-					sliceTranslationTrimUnits(
-						source,
-						verseTranslation.startWordIndex,
-						verseTranslation.endWordIndex
-					)
+				span.isBruteForce ||
+				!original ||
+				original.replace(/\s+/gu, ' ') !== nextText.replace(/\s+/gu, ' ')
 			) {
+				verseTranslation.status = 'ai error';
+				rejected++;
+				verseTranslations[index] = null;
+				errors.push(
+					get(LL).translations.aiResponseErrors.disconnected({
+						verse: success.candidate.verseKey,
+						index: String(index + 1),
+						notice: get(LL).translations.aiResponseErrors.review({ label: 'AI Error' })
+					})
+				);
+				continue;
+			}
+			verseTranslation.setTextAndClearInlineStyles(original);
+			verseTranslation.manuallyEdited = false;
+			verseTranslation.isBruteForce = false;
+			verseTranslation.startWordIndex = span.startWordIndex;
+			verseTranslation.endWordIndex = span.endWordIndex;
+			if (exact) {
 				Object.assign(
 					verseTranslation,
 					shiftTranslationAnnotations(
@@ -847,7 +862,8 @@ function applyAdvancedTrimValidationSuccessInternal(
 			}
 		}
 
-		if (erroredIndexes.size > 0) {
+		erroredSegments += rejected;
+		if (erroredIndexes.size > 0 || rejected > 0) {
 			erroredVerses++;
 		} else {
 			alignedVerses++;

@@ -3,6 +3,8 @@ export default {
 		entry: 'Transfer proyek lama',
 		title: 'Bawa proyek Anda ke Quran Caption 4',
 		safe: 'Setiap proyek disalin secara terpisah. Proyek asli tetap tersedia di Quran Caption 3 atau Minbar Caption. Anda tidak perlu mencadangkan secara manual.',
+		linkedMedia:
+			'Proyek asli Anda tetap utuh. Quran Caption 4 menggunakan file media yang ada tanpa menyalinnya. Biarkan file tersebut di foldernya saat ini.',
 		warningClose:
 			'Proyek yang belum ditransfer tidak akan muncul di Quran Caption 4. Sebaiknya transfer sekarang. Anda juga dapat melanjutkan melalui Pengaturan → Bantuan dan tentang.',
 		start: 'Transfer semua',

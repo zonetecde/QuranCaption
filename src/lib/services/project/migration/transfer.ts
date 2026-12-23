@@ -172,7 +172,7 @@ export async function localEditions() {
 
 /** @param {string} path Référence sauvegardée. @param {Source} source Origine du projet.
  * @param {number} id Identifiant destination. @param {Map<string,string>} copies Fichiers déjà copiés.
- * @returns {Promise<string>} Référence externe ou copie privée indépendante. */
+ * @returns {Promise<string>} Chemin d’origine sur ordinateur, copie des médias privés sur Android. */
 async function media(path: string, source: Source, id: number, copies: Map<string, string>) {
 	const cached = copies.get(path);
 	if (cached) return cached;
@@ -184,14 +184,12 @@ async function media(path: string, source: Source, id: number, copies: Map<strin
 		!(await exists(path).catch(() => false))
 	)
 		return '';
-	const roots = source.root ? [source.root] : [await appDataDir()];
-	if (!source.root && !isAndroid) roots.push(await join(await dataDir(), 'com.minbarcaption'));
+	if (!isAndroid) return path;
+	const root = source.root ?? (await appDataDir());
 	if (
-		!roots.some((root) =>
-			normalized
-				.toLowerCase()
-				.startsWith(root.replaceAll('\\', '/').replace(/\/$/, '').toLowerCase() + '/')
-		)
+		!normalized
+			.toLowerCase()
+			.startsWith(root.replaceAll('\\', '/').replace(/\/$/, '').toLowerCase() + '/')
 	)
 		return path;
 	const file = normalized.split('/').pop()!;

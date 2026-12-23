@@ -128,15 +128,26 @@ pub fn quran_auth_secure_set(key: String, value: String) -> Result<(), String> {
 /// Lit une valeur sensible depuis le coffre-fort du système.
 #[tauri::command]
 pub fn quran_auth_secure_get(key: String) -> Result<Option<String>, String> {
-    let Some(value) = get_single_secure_value(&key)? else {
+    read_value(&key, get_single_secure_value)
+}
+
+/// Assemble la session depuis un seul coffre, sans accepter de fragments manquants.
+fn read_value(
+    key: &str,
+    read: impl Fn(&str) -> Result<Option<String>, String>,
+) -> Result<Option<String>, String> {
+    let Some(value) = read(key)? else {
         return Ok(None);
     };
 
     if key == SESSION_KEY {
         if let Some(chunk_count) = parse_chunk_count(&value) {
+            if !(1..=64).contains(&chunk_count) {
+                return Err("Invalid session chunk count".into());
+            }
             let mut restored = String::new();
             for index in 0..chunk_count {
-                let Some(chunk) = get_single_secure_value(&chunk_key(index))? else {
+                let Some(chunk) = read(&chunk_key(index))? else {
                     return Err(format!(
                         "Failed to read from the OS secure store: missing session chunk {index}"
                     ));
@@ -174,5 +185,62 @@ pub fn hugging_face_account_disconnect() -> Result<(), String> {
         Err(error) => Err(format!(
             "Failed to delete from the OS secure store: {error}"
         )),
+    }
+}
+
+/// Lit uniquement le trousseau historique de Quran Caption.
+fn legacy_value(key: &str) -> Result<Option<String>, String> {
+    match Entry::new("QuranCaption", key).and_then(|entry| entry.get_password()) {
+        Ok(value) => Ok(Some(value)),
+        Err(KeyringError::NoEntry) => Ok(None),
+        Err(_) => Err("V3 secure store unavailable".into()),
+    }
+}
+
+/// Conserve les comptes V4 existants et ignore les autorisations encore en cours.
+pub(super) fn migrate_accounts() -> bool {
+    let session = get_single_secure_value(SESSION_KEY).and_then(|current| {
+        if current.is_none() {
+            if let Some(value) = read_value(SESSION_KEY, legacy_value)? {
+                quran_auth_secure_set(SESSION_KEY.into(), value)?;
+            }
+        }
+        Ok(())
+    });
+    let hf = get_hugging_face_token().and_then(|current| {
+        if current.is_none() {
+            if let Some(value) = legacy_value(HF_CLOUD_TOKEN_KEY)? {
+                set_hugging_face_token(&value)?;
+            }
+        }
+        Ok(())
+    });
+    let youtube = crate::integrations::youtube::migrate_account(legacy_value);
+    session.is_ok() && hf.is_ok() && youtube.is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Une session fragmentée doit rester entière ou être ignorée.
+    #[test]
+    fn legacy_session_chunks() {
+        let session = read_value(SESSION_KEY, |key| {
+            Ok(Some(
+                match key {
+                    SESSION_KEY => "__chunked__:2",
+                    "quran_auth_session__chunk_0" => "first",
+                    "quran_auth_session__chunk_1" => "second",
+                    _ => panic!("unexpected key"),
+                }
+                .into(),
+            ))
+        });
+        assert_eq!(session.unwrap().as_deref(), Some("firstsecond"));
+        assert!(read_value(SESSION_KEY, |key| {
+            Ok((key == SESSION_KEY).then(|| "__chunked__:1".into()))
+        })
+        .is_err());
     }
 }

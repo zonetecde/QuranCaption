@@ -295,6 +295,7 @@ export default class Settings extends SerializableBase {
 
 	// Version du logiciel
 	appVersion: string = $state('0.0.0');
+	legacySettingsImported = $state(false);
 
 	constructor() {
 		super();

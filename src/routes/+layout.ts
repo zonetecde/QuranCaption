@@ -1,3 +1,5 @@
+import { isTauri } from '@tauri-apps/api/core';
+import { globalState } from '$lib/runes/globalState.svelte';
 import SpeakersManager from '$lib/classes/project/Speaker';
 import { syncLibrary } from '$lib/services/translations/translationCatalog.svelte';
 import { Quran } from '$lib/classes/quran/Quran';
@@ -36,6 +38,10 @@ export const load = async () => {
 	]);
 	if (!embedded && location.pathname !== '/exporter' && !exportsLoaded) {
 		exportsLoaded = true;
+		if (isTauri() && globalState.settings && !globalState.settings.legacySettingsImported) {
+			const { migrateSettings } = await import('$lib/services/project/migration/settings');
+			await migrateSettings(globalState.settings);
+		}
 		await ExportService.loadExports().catch(console.error);
 	}
 };

@@ -1003,6 +1003,30 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     }
 
     /**
+     * Rechiffre les comptes V3 dans le coffre V4 sans modifier les préférences historiques.
+     * @param invoke Appel Tauri recevant uniquement le bilan du transfert.
+     */
+    @Command
+    fun migrateAccounts(invoke: Invoke) {
+        val previous = hostActivity.getSharedPreferences("qurancaption_secure_auth", Activity.MODE_PRIVATE)
+        var success = true
+        for (key in listOf(SESSION_KEY, HF_CLOUD_TOKEN_KEY)) {
+            val name = secureStorageKey(key)
+            try {
+                if (securePreferences.contains(name)) continue
+                val encrypted = previous.getString(name, null) ?: continue
+                val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+                val oldKey = store.getKey("qurancaption_quran_auth", null) as SecretKey
+                val value = encryptSecureValue(decryptSecureValue(encrypted, oldKey))
+                check(securePreferences.edit().putString(name, value).commit())
+            } catch (_: Exception) {
+                success = false
+            }
+        }
+        invoke.resolve(JSObject().apply { put("success", success) })
+    }
+
+    /**
      * Chiffre puis stocke une valeur OAuth avec une clé AES non exportable de l'Android Keystore.
      *
      * @param invoke Appel Tauri contenant la clé autorisée et sa valeur.
@@ -1121,15 +1145,16 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
      * Déchiffre une charge utile AES-GCM produite par [encryptSecureValue].
      *
      * @param value IV et texte chiffré encodés en Base64.
+     * @param key Clé du coffre ayant enregistré la valeur.
      * @return Valeur OAuth UTF-8 déchiffrée.
      */
-    private fun decryptSecureValue(value: String): String {
+    private fun decryptSecureValue(value: String, key: SecretKey = getOrCreateSecureKey()): String {
         val parts = value.split('.', limit = 2)
         require(parts.size == 2) { "Invalid encrypted OAuth value" }
         val iv = Base64.decode(parts[0], Base64.NO_WRAP)
         val encrypted = Base64.decode(parts[1], Base64.NO_WRAP)
         val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecureKey(), GCMParameterSpec(128, iv))
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 

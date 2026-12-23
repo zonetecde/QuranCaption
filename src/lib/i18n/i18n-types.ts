@@ -2040,6 +2040,10 @@ type RootTranslation = {
 		minimalQuran: string;
 		translationDesk: {
 			/**
+			 * C​o​m​m​u​n​i​t​y
+			 */
+			communityStatus: string;
+			/**
 			 * F​e​t​c​h​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​f​r​o​m​ ​t​h​e​ ​c​o​m​m​u​n​i​t​y
 			 */
 			fetchCommunity: string;
@@ -20360,6 +20364,10 @@ export type TranslationFunctions = {
 		 */
 		minimalQuran: () => LocalizedString;
 		translationDesk: {
+			/**
+			 * Community
+			 */
+			communityStatus: () => LocalizedString;
 			/**
 			 * Fetch translations from the community
 			 */

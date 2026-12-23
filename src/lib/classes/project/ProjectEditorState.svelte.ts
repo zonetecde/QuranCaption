@@ -277,6 +277,7 @@ export class TranslationsEditorState extends SerializableBase {
 		error: true,
 		'ai trimmed': false,
 		'automatically trimmed': false,
+		community: false,
 		fetched: false,
 		reviewed: false,
 		'completed by default': false,

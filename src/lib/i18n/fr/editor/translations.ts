@@ -1,5 +1,6 @@
 export default {
 	translationDesk: {
+		communityStatus: 'Communauté',
 		fetchCommunity: 'Récupérer les traductions de la communauté',
 		useCommunity: 'Utiliser les découpages communautaires',
 		shareSplits:

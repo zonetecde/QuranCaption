@@ -16,6 +16,7 @@ export type TranslationStatus =
 	| 'reviewed'
 	| 'ai error'
 	| 'error'
+	| 'community'
 	| 'fetched'
 	| 'undefined';
 
@@ -24,6 +25,7 @@ export const COMPLETE_TRANSLATION_STATUSES: TranslationStatus[] = [
 	'reviewed',
 	'automatically trimmed',
 	'ai trimmed',
+	'community',
 	'fetched'
 ];
 

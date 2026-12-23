@@ -120,51 +120,51 @@ describe('AdvancedAITrimming batches', () => {
 		[1, 'three', 'ai error'],
 		[2, 'two three', 'ai error'],
 		[2, 'three', 'ai trimmed'],
-		[2, 'four', 'ai error']
-	] as const)(
-		'checks Arabic overlap at %i against "%s" when applying AI results',
-		(start, text, status) => {
-			const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
-			const source = 'one two three';
-			const project = projectWithTranslation(edition, new VerseTranslation(source, 'to review'));
-			const track = project.content.timeline.getRecitationTrack();
-			const a = track.clips[0] as SubtitleClip;
-			a.isLastWordsOfVerse = false;
-			const b = new SubtitleClip(1000, 2000, 1, 1, start, 3, 'نص', [], false, true, {
-				[edition.name]: new VerseTranslation(source, 'to review')
-			});
-			track.clips.push(b);
-			const candidate = createCandidate(0, 3);
-			candidate.sourceTranslation = source;
-			candidate.subtitles = [a, b];
-			candidate.segments = candidate.subtitles.map((subtitle, i) => ({
-				i,
-				subtitle,
-				arabic: subtitle.text,
-				wordByWordEnglish: [],
-				needsAi: true,
-				lockedRange: null,
-				existingText: source
-			}));
-			applyAdvancedTrimValidationSuccess(
-				edition,
-				[
-					{
-						candidate,
-						result: {
-							verseKey: '1:1',
-							segments: [
-								{ i: 0, text: 'one two' },
-								{ i: 1, text }
-							]
-						}
+		[2, 'four', 'ai error'],
+		[2, 'three', 'community']
+	] as const)('checks Arabic overlap at %i against "%s" for status %s', (start, text, status) => {
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		const source = 'one two three';
+		const project = projectWithTranslation(edition, new VerseTranslation(source, 'to review'));
+		const track = project.content.timeline.getRecitationTrack();
+		const a = track.clips[0] as SubtitleClip;
+		a.isLastWordsOfVerse = false;
+		const b = new SubtitleClip(1000, 2000, 1, 1, start, 3, 'نص', [], false, true, {
+			[edition.name]: new VerseTranslation(source, 'to review')
+		});
+		track.clips.push(b);
+		const candidate = createCandidate(0, 3);
+		candidate.sourceTranslation = source;
+		candidate.subtitles = [a, b];
+		candidate.segments = candidate.subtitles.map((subtitle, i) => ({
+			i,
+			subtitle,
+			arabic: subtitle.text,
+			wordByWordEnglish: [],
+			needsAi: true,
+			lockedRange: null,
+			existingText: source
+		}));
+		applyAdvancedTrimValidationSuccess(
+			edition,
+			[
+				{
+					fromCommunity: status === 'community',
+					candidate,
+					result: {
+						verseKey: '1:1',
+						segments: [
+							{ i: 0, text: 'one two' },
+							{ i: 1, text }
+						]
 					}
-				],
-				project
-			);
-			expect(b.translations[edition.name].status).toBe(status);
-		}
-	);
+				}
+			],
+			project
+		);
+		expect(b.translations[edition.name].status).toBe(status);
+		if (status === 'community') expect(b.translations[edition.name].isStatusComplete()).toBe(true);
+	});
 	it('recalculates batch translation indexes from the explicit source translation', () => {
 		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
 		const translation = new VerseTranslation('Source words', 'to review');

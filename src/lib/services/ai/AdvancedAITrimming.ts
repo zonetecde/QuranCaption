@@ -94,6 +94,7 @@ export type AdvancedTrimVerseResult = {
 };
 
 export type AdvancedTrimValidationSuccess = {
+	fromCommunity?: boolean;
 	candidate: AdvancedTrimVerseCandidate;
 	result: AdvancedTrimVerseResult;
 };
@@ -840,7 +841,7 @@ function applyAdvancedTrimValidationSuccessInternal(
 				verseTranslation.status = 'ai error';
 				erroredSegments++;
 			} else {
-				verseTranslation.status = 'ai trimmed';
+				verseTranslation.status = success.fromCommunity ? 'community' : 'ai trimmed';
 				verseTranslation.reviewReason = '';
 				alignedSegments++;
 			}

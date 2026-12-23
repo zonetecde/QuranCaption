@@ -98,6 +98,7 @@ export function cachedTrim(
 	}
 	if (rangeProblems(subtitles, translations, wordCount).length) return null;
 	return {
+		fromCommunity: true,
 		candidate,
 		result: {
 			verseKey: candidate.verseKey,

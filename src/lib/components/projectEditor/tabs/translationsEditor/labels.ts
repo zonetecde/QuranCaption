@@ -17,6 +17,7 @@ export const statuses = derived(
 		error: editor.errorStatus(),
 		'ai trimmed': editor.aiTrimmed(),
 		'automatically trimmed': editor.automaticallyTrimmed(),
+		community: editor.translationDesk.communityStatus(),
 		fetched: editor.fetched(),
 		reviewed: editor.reviewed(),
 		'completed by default': editor.completedByDefault(),

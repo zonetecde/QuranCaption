@@ -1,5 +1,6 @@
 export default {
 	translationDesk: {
+		communityStatus: 'Community',
 		fetchCommunity: 'Fetch translations from the community',
 		useCommunity: 'Use community splits',
 		shareSplits:

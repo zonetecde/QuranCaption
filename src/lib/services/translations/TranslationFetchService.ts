@@ -27,7 +27,11 @@ const HIGH_PRIORITY_FETCH_STATUSES = new Set<TranslationStatus>([
 	'reviewed',
 	'automatically trimmed'
 ]);
-const LOW_PRIORITY_FETCH_STATUSES = new Set<TranslationStatus>(['ai trimmed', 'fetched']);
+const LOW_PRIORITY_FETCH_STATUSES = new Set<TranslationStatus>([
+	'ai trimmed',
+	'community',
+	'fetched'
+]);
 
 export interface FetchTranslationsOptions {
 	targetProject: Project;

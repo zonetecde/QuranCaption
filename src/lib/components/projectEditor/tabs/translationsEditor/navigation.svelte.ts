@@ -38,6 +38,7 @@ export function navigation(project: Project) {
 				'error',
 				'ai trimmed',
 				'automatically trimmed',
+				'community',
 				'fetched',
 				'reviewed',
 				'completed by default',

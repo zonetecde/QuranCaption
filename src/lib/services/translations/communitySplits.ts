@@ -44,7 +44,7 @@ export async function fetchCommunitySplits(project: Project, edition: Edition) {
 					start!,
 					start! + getTranslationTrimUnits(text).length - 1
 				);
-				t.status = 'fetched';
+				t.status = 'community';
 				t.reviewReason = '';
 			}
 		}

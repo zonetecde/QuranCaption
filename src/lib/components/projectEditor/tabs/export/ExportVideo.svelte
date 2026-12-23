@@ -311,7 +311,7 @@
 					'meaning_export',
 					{},
 					validateResponse,
-					systemPrompt + '\n\n' + userPrompt
+					userPrompt
 				);
 				await meaningSession.confirm();
 				meaningSession.finish();

@@ -145,6 +145,12 @@ pub(crate) fn prepare_speech_prompt(kind: &str, request: &Value) -> Result<Strin
         ),
         _ => return Err("MANUAL_AI_INPUT".into()),
     };
+    // Conserver l’option dynamique de conversion phonétique, même sans les consignes locales.
+    let system = if request.get("community") == Some(&Value::Bool(true)) {
+        system.strip_prefix(CORRECT_TRANSCRIPTION_SYSTEM_PROMPT).unwrap_or("")
+    } else {
+        &system
+    };
     Ok(format!("{}\n\nINPUT DATA:\n{}", system, user))
 }
 

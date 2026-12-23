@@ -132,6 +132,8 @@ pub fn prepare_manual_ai_prompt(kind: String, request: Value) -> Result<String, 
             return crate::ai::speech::prepare_speech_prompt(&kind, &request),
         _ => return Err("MANUAL_AI_KIND".into()),
     };
+    // L’IA communautaire reçoit les consignes système du serveur selon la version.
+    let system = if request.get("community") == Some(&Value::Bool(true)) { "" } else { system };
     // Le chat manuel doit recevoir le schéma fourni séparément à l'API Responses.
     Ok(match schema {
         Some(schema) => format!(

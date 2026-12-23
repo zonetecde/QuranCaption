@@ -1,4 +1,5 @@
 import { community, consentKey, type AccessMethod, type CommunityProgress } from './community';
+import { getAppVersion } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
@@ -248,6 +249,7 @@ export class ManualAiSession {
 		if (this.method === 'community') {
 			const signal = this.controller!.signal;
 			const results: T[] = [];
+			const version = await getAppVersion().catch(() => undefined);
 			for (const [index, { requestId, step }] of prepared.entries()) {
 				let feedback = '';
 				for (let attempt = 0; attempt < 2; attempt++) {
@@ -259,7 +261,7 @@ export class ManualAiSession {
 							id,
 							thread: this.thread,
 							revision: 0,
-							context: { kind, trims: requests[index].trims },
+							context: { kind, version, trims: requests[index].trims },
 							message: step.prompt + feedback
 						},
 						signal,
@@ -314,7 +316,11 @@ export class ManualAiSession {
 		let requestId = '';
 		try {
 			instructions =
-				prompt ?? (await invoke<string>('prepare_manual_ai_prompt', { kind, request }));
+				prompt ??
+				(await invoke<string>('prepare_manual_ai_prompt', {
+					kind,
+					request: this.method === 'community' ? { ...request, community: true } : request
+				}));
 			if (this.method === 'community' && kind === 'subtitle_split') {
 				const { s } = request.batch as { s: { i: number; m: number; w: string }[] };
 				const counts = s.map(({ i, m, w }) => {

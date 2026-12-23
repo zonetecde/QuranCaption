@@ -2040,6 +2040,26 @@ type RootTranslation = {
 		minimalQuran: string;
 		translationDesk: {
 			/**
+			 * F​e​t​c​h​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​f​r​o​m​ ​t​h​e​ ​c​o​m​m​u​n​i​t​y
+			 */
+			fetchCommunity: string;
+			/**
+			 * U​s​e​ ​c​o​m​m​u​n​i​t​y​ ​s​p​l​i​t​s
+			 */
+			useCommunity: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c​a​l​l​y​ ​f​i​l​l​s​ ​u​n​t​o​u​c​h​e​d​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​o​u​t​ ​A​I​ ​w​h​e​n​ ​t​h​e​ ​e​d​i​t​i​o​n​ ​a​n​d​ ​e​v​e​r​y​ ​A​r​a​b​i​c​ ​s​p​l​i​t​ ​m​a​t​c​h​.​ ​O​t​h​e​r​ ​s​u​b​t​i​t​l​e​s​ ​s​t​a​y​ ​u​n​c​h​a​n​g​e​d​.​ ​S​h​a​r​e​s​ ​t​h​e​ ​e​d​i​t​i​o​n​,​ ​v​e​r​s​e​ ​t​e​x​t​ ​a​n​d​ ​A​r​a​b​i​c​ ​s​p​l​i​t​s​ ​w​i​t​h​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
+			 */
+			shareSplits: string;
+			/**
+			 * S​u​b​t​i​t​l​e​s​ ​f​i​l​l​e​d
+			 */
+			filled: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​s​p​l​i​t​s​ ​f​o​r​ ​u​n​f​i​n​i​s​h​e​d​ ​v​e​r​s​e​s​.
+			 */
+			noSplits: string;
+			/**
 			 * P​r​e​v​i​e​w
 			 */
 			preview: string;
@@ -20202,6 +20222,26 @@ export type TranslationFunctions = {
 		 */
 		minimalQuran: () => LocalizedString;
 		translationDesk: {
+			/**
+			 * Fetch translations from the community
+			 */
+			fetchCommunity: () => LocalizedString;
+			/**
+			 * Use community splits
+			 */
+			useCommunity: () => LocalizedString;
+			/**
+			 * Automatically fills untouched subtitles without AI when the edition and every Arabic split match. Other subtitles stay unchanged. Shares the edition, verse text and Arabic splits with Quran Caption.
+			 */
+			shareSplits: () => LocalizedString;
+			/**
+			 * Subtitles filled
+			 */
+			filled: () => LocalizedString;
+			/**
+			 * No matching splits for unfinished verses.
+			 */
+			noSplits: () => LocalizedString;
 			/**
 			 * Preview
 			 */

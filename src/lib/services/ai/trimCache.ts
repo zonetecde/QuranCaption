@@ -47,14 +47,15 @@ export function trimIdentity(edition: Edition, v: AdvancedTrimVerseCandidate) {
 	};
 }
 
-/** @param {'lookup'|'confirm'} action Opération de cache. @param {object} data Charge validée. @param {AbortSignal} [signal] Arrêt.
+/** @param {'lookup'|'confirm'} action Opération de cache. @param {object} data Charge validée. @param {AbortSignal} [signal] Arrêt. @param {boolean} standalone Consultation indépendante de l’IA.
  * @returns {Promise<unknown>} Un cache indisponible ne bloque pas la demande. */
 async function cache(
 	action: 'lookup' | 'confirm',
 	data: object,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	standalone = false
 ): Promise<unknown> {
-	if (!localStorage.getItem(consentKey)) return;
+	if (!standalone && !localStorage.getItem(consentKey)) return;
 	try {
 		const response = await fetch('https://api.qurancaption.com/community/trim/' + action, {
 			method: 'POST',
@@ -73,7 +74,7 @@ async function cache(
 			return result.hits ?? result;
 		}
 	} catch (error) {
-		if (error instanceof CommunityDenied) throw error;
+		if (standalone || error instanceof CommunityDenied) throw error;
 		signal?.throwIfAborted();
 	}
 }
@@ -105,12 +106,14 @@ export function cachedTrim(
 	};
 }
 
-/** @param {Edition} edition Édition active. @param {AdvancedTrimBatch[]} batches Lots sélectionnés. @param {AbortSignal} signal Annulation.
+/** @param {Edition} edition Édition active. @param {Pick<AdvancedTrimBatch, 'verses'>[]} batches Lots sélectionnés. @param {AbortSignal} signal Annulation.
+ * @param {boolean} standalone Consultation explicite du cache hors IA.
  * @returns {Promise<Map<number,AdvancedTrimValidationSuccess>>} Occurrences entièrement réutilisables. */
 export async function lookupTrims(
 	edition: Edition,
-	batches: AdvancedTrimBatch[],
-	signal: AbortSignal
+	batches: Pick<AdvancedTrimBatch, 'verses'>[],
+	signal: AbortSignal,
+	standalone = false
 ) {
 	const found = new Map<number, AdvancedTrimValidationSuccess>();
 	const eligible = batches.flatMap((b) => b.verses).filter((v) => trimIdentity(edition, v));
@@ -119,10 +122,14 @@ export async function lookupTrims(
 		const reply = await cache(
 			'lookup',
 			{ verses: group.map((v) => trimIdentity(edition, v)) },
-			signal
+			signal,
+			standalone
 		);
 		signal.throwIfAborted();
-		if (!Array.isArray(reply) || reply.length !== group.length) continue;
+		if (!Array.isArray(reply) || reply.length !== group.length) {
+			if (standalone) throw new Error('Invalid cache response');
+			continue;
+		}
 		group.forEach((v, i) => {
 			const hit = cachedTrim(v, reply[i]);
 			if (hit) found.set(v.index, hit);

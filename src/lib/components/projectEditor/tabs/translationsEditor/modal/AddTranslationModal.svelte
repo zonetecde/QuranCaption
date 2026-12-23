@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fetchCommunitySplits } from '$lib/services/translations/communitySplits';
 	import { annotatedVerse, type EditionNotes } from '$lib/services/translations/footnotes';
 	import { tick, onDestroy } from 'svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
@@ -24,6 +25,8 @@
 	import Personal from './Personal.svelte';
 	import Request from './Request.svelte';
 	import './catalog.css';
+	import { labels as desk } from '../labels';
+	let community = $state(true);
 	let { close }: { close: () => void } = $props();
 	const project = globalState.currentProject!,
 		translations = project.content.projectTranslation;
@@ -245,6 +248,19 @@
 				? await translations.addLanguages(project, editions, texts, signal)
 				: await translations.addEditions(project, editions, texts, true, false, signal, notes);
 			if (!added.length) throw Error();
+			if (community && !speech && !signal.aborted) {
+				let filled = 0;
+				for (const edition of added) {
+					if (signal.aborted) break;
+					try {
+						filled += await fetchCommunitySplits(project, edition);
+					} catch {
+						if (!signal.aborted) toast.error($LL.editor.failedToFetchTranslations());
+						break;
+					}
+				}
+				if (filled && !signal.aborted) toast.success($desk.filled() + ' · ' + filled);
+			}
 			for (const e of added)
 				if (e.provider)
 					AnalyticsService.trackTranslationAdded(
@@ -492,6 +508,23 @@
 					{#each selected as e}<button onclick={() => toggle(e)}>{e.author}<Icon name="X" /></button
 						>{/each}<button onclick={() => (queue = false)}>{$LL.common.close()}</button>
 				</div>{/if}
+			{#if !speech && !detail && (!selected.length || selected.some((e) => !e.personal))}
+				<div class="community-splits">
+					<label class="note-option">
+						<input type="checkbox" bind:checked={community} disabled={busy} />
+						{$desk.useCommunity()}</label
+					>
+					<div class="info">
+						<button
+							type="button"
+							aria-label={$l.more()}
+							aria-describedby="split-help"
+							onclick={(event) => event.currentTarget.focus()}>ⓘ</button
+						>
+						<span id="split-help" role="tooltip">{$desk.shareSplits()}</span>
+					</div>
+				</div>
+			{/if}
 			<footer>
 				{#if detail && current}<button
 						class="primary"

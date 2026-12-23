@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fetchCommunitySplits } from '$lib/services/translations/communitySplits';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
@@ -27,6 +28,24 @@
 	const author = $derived(details.author || details.title || edition.name);
 	const percentage = $derived(project.detail.translations[edition.name]?.percentage ?? 0);
 	let expanded = $state(false);
+	let fetching = $state(false);
+
+	/** @returns {Promise<void>} Complète les versets encore intacts de cette édition. */
+	async function fromCommunity() {
+		if (fetching) return;
+		fetching = true;
+		try {
+			const count = await fetchCommunitySplits(project, edition);
+			if (count) toast.success($labels.filled() + ' · ' + count);
+			else toast($labels.noSplits());
+		} catch {
+			toast.error(
+				translationLock(project, [edition.name]) || $LL.editor.failedToFetchTranslations()
+			);
+		} finally {
+			fetching = false;
+		}
+	}
 	const translationMetadata = $derived(() =>
 		translationCatalog.getTranslationMetadata(edition.language)
 	);
@@ -123,6 +142,17 @@
 						<span class="material-icons-outlined">cloud_sync</span>
 						{$LL.editor.fetchTranslations()}
 					</button>
+					{#if !edition.personal}
+						<button
+							class="fetch"
+							disabled={fetching}
+							onclick={fromCommunity}
+							title={$labels.shareSplits()}
+						>
+							<span class="material-icons-outlined">groups</span>
+							{fetching ? $LL.editor.fetchingTranslations() : $labels.fetchCommunity()}
+						</button>
+					{/if}
 				{/if}
 				<button onclick={() => confirmTranslationEdit(project, edition, 'reset')}
 					><Icon name="RotateCcw" size={15} />{$LL.common.reset()}</button

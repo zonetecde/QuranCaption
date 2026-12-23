@@ -32,6 +32,21 @@
 	& .request {
 		flex: 1;
 	}
+	& .community-splits {
+		display: flex;
+		align-items: center;
+		align-self: flex-end;
+		position: relative;
+		padding: 4px 14px;
+		border-top: 1px solid var(--line);
+		& .info [role='tooltip'] {
+			top: auto;
+			bottom: 100%;
+			inset-inline: auto 10px;
+			width: min(320px, 85vw);
+			max-width: none;
+		}
+	}
 	& button,
 	& header,
 	& footer,

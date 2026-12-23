@@ -1,3 +1,4 @@
+import Assistant from '$lib/components/ai/Assistant.svelte';
 import CommunityNotice from '$lib/components/ai/CommunityNotice.svelte';
 import { communityResponse, incoming, storedNotices, consentKey } from '$lib/services/ai/community';
 import { ProjectService } from '$lib/services/project/ProjectService';
@@ -872,5 +873,49 @@ test('queues administrator notices and AI limits until explicitly acknowledged',
 		incoming.set([]);
 		localStorage.removeItem('qc.community.notices');
 		setLocale('en');
+	}
+});
+
+test('shows global Dotty history and protects proposals from another project', async () => {
+	const key = 'qc.community.chats.1';
+	const project = globalState.currentProject!;
+	const scope = project.kind + '-' + project.detail.id;
+	const reply = { message: 'A reply', links: [], proposal: { summary: 'Rename', changes: [] } };
+	const messages = [{ id: 'm', question: 'Rename it', reply, state: 'available' }];
+	localStorage.setItem(
+		key,
+		JSON.stringify([
+			{ id: 'other', scope: 'speech-999', projectName: 'Lecture', draft: '', messages },
+			{ id: 'home', scope: 'home', draft: 'Hello', messages: [] },
+			{ id: 'here', scope, draft: '', messages }
+		])
+	);
+	try {
+		const chat = render(Assistant, { open: true });
+		const history = chat.getByRole('button', { name: 'History' });
+		const apply = chat.getByRole('button', { name: 'Apply', exact: true });
+		await expect.element(apply).toBeVisible();
+		await history.click();
+		await chat.getByRole('button', { name: /Rename it.*Lecture/ }).click();
+		await expect
+			.element(chat.getByText('This conversation started in another project (Lecture).'))
+			.toBeVisible();
+		await expect.element(apply).not.toBeInTheDocument();
+		await history.click();
+		await chat.getByRole('button', { name: /Hello.*Home/ }).click();
+		await expect
+			.element(chat.getByText('This conversation started on the home screen.'))
+			.toBeVisible();
+		await history.click();
+		await chat
+			.getByRole('button', { name: /Rename it/ })
+			.last()
+			.click();
+		await expect.element(apply).toBeVisible();
+		expect(globalState.currentProject).toBe(project);
+		expect(JSON.parse(localStorage.getItem(key)!)).toHaveLength(3);
+	} finally {
+		cleanup();
+		localStorage.removeItem(key);
 	}
 });

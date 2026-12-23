@@ -54,6 +54,7 @@
 	const mobile = $derived(display.compact);
 	const dock = assistantDock(() => open);
 	type Entry = {
+		scope?: string;
 		id: string;
 		question: string;
 		images?: string[];
@@ -65,6 +66,7 @@
 	type Thread = {
 		id: string;
 		scope: string;
+		projectName?: string;
 		draft: string;
 		messages: Entry[];
 		scroll?: number;
@@ -91,11 +93,21 @@
 		}
 	}
 	let threads = $state<Thread[]>(restore());
-	let selected = $state('');
+	let selected = $state<{ id: string; scope: string }>();
 	let history = $state(false);
 	let consent = $state(!!localStorage.getItem(consentKey));
-	const list = $derived(threads.filter((t) => t.scope === scope));
-	const current = $derived(list.find((t) => t.id === selected) ?? list[0]);
+	const list = $derived(threads.filter((t) => t.messages.length || t.draft || t.busy || t.images.length));
+	const current = $derived(
+		(selected?.scope === scope && threads.find((t) => t.id === selected?.id)) ||
+			threads.find((t) => t.scope === scope)
+	);
+	/** @param {Thread} thread Fil local. @param {string} [source] Contexte du message. @returns {string} Nom actuel ou dernier nom connu du projet. */
+	function origin(thread: Thread, source = thread.scope): string {
+		if (source === 'home') return copy.chatHome();
+		if (source === scope && project) return project.detail.name;
+		const detail = globalState.userProjectsDetails.find((d) => d.kind + '-' + d.id === source);
+		return detail?.name || (source === thread.scope && thread.projectName) || copy.missingProject();
+	}
 	const running = new Map<string, AbortController>();
 	let scroll = $state<HTMLDivElement>();
 	let field = $state<HTMLTextAreaElement>();
@@ -112,17 +124,18 @@
 	);
 	/** @returns {void} Démarre un fil lié au contexte visible. */
 	function create() {
-		selected = crypto.randomUUID();
-		threads.unshift({ id: selected, scope, draft: '', messages: [], images: [] });
+		selected = { id: crypto.randomUUID(), scope };
+		threads.unshift({ ...selected, projectName: project?.detail.name, draft: '', messages: [], images: [] });
 		history = false;
 	}
 	$effect(() => {
 		if (open && !current) create();
 	});
 	$effect(() => {
-		const data = threads.map(({ id, scope, draft, messages, scroll }) => ({
+		const data = threads.map(({ id, scope, projectName, draft, messages, scroll }) => ({
 			id,
 			scope,
+			projectName,
 			draft,
 			// Les images restent en mémoire uniquement pendant la session.
 			messages: messages.map(({ images: _, ...message }) => message),
@@ -206,6 +219,7 @@
 	/** @returns {Promise<void>} Exécute la demande dans son fil d'origine. */
 	async function send() {
 		const t = current;
+		const messageScope = scope;
 		const question = t?.draft.trim();
 		if (!t || !question || t.busy || !consent) return;
 		const owner = project;
@@ -351,7 +365,7 @@
 				t === current &&
 				(!scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100);
 			t.pendingQuestion = undefined;
-			t.messages.push({ id, question, images: t.images, reply, state, diffs });
+			t.messages.push({ id, scope: messageScope, question, images: t.images, reply, state, diffs });
 			t.images = [];
 			await tick();
 			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
@@ -425,6 +439,7 @@
 	async function act(entry: Entry, action: 'compare' | 'apply') {
 		const owner = project;
 		const proposal = entry.reply.proposal;
+		if ((entry.scope ?? current?.scope) !== scope) return;
 		if (!owner || !proposal || entry.state !== 'available' || !current?.messages.includes(entry))
 			return;
 		if (loading) return;
@@ -598,11 +613,15 @@
 					{#each list as t (t.id)}
 						<div class="flex items-center gap-2">
 							<button
-								class="grow truncate text-start"
+								class="flex min-w-0 grow items-baseline gap-2 py-2 text-start"
 								onclick={() => {
-									selected = t.id;
+									selected = { id: t.id, scope };
 									history = false;
-								}}>{t.messages[0]?.question || t.draft || copy.newChat()}</button
+								}}
+							>
+								<span class="truncate" dir="auto">{t.messages[0]?.question || t.pendingQuestion || t.draft || copy.newChat()}</span>
+								<small class="max-w-[48%] shrink-0 truncate text-secondary" title={origin(t)}>(<bdi>{origin(t)}</bdi>)</small>
+							</button
 							><button aria-label={copy.remove()} onclick={() => remove(t)}
 								><span class="material-icons">delete_outline</span></button
 							>
@@ -610,6 +629,11 @@
 					{:else}<p>{copy.empty()}</p>{/each}
 				</div>
 			{:else}
+				{#if current.scope !== scope}
+					<div role="status" class="border-b border-color px-3 py-2 text-sm text-secondary break-words">
+						{current.scope === 'home' ? copy.fromHome() : copy.otherProject({ name: origin(current) })}
+					</div>
+				{/if}
 				<div class="feed" bind:this={scroll} aria-live="polite">
 					{#if !current.messages.length && !current.busy}
 						<div class="welcome">
@@ -635,7 +659,12 @@
 									onclick={() => navigate(link.target)}>{link.label} ↗</button
 								>{/each}
 						</p>
-						{#if reply.proposal}
+						{#if reply.proposal && (entry.scope ?? current.scope) !== scope}
+							<div class="proposal">
+								<p>{reply.proposal.summary}</p>
+								<small>{origin(current, entry.scope)}</small>
+							</div>
+						{:else if reply.proposal}
 							{@const changes = entry.diffs?.length ? entry.diffs : reply.proposal.changes}
 							<div class="proposal">
 								{#if !reply.message

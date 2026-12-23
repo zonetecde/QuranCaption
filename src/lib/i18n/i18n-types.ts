@@ -4576,6 +4576,23 @@ type RootTranslation = {
 			 */
 			newChat: string;
 			/**
+			 * H​o​m​e
+			 */
+			chatHome: string;
+			/**
+			 * U​n​a​v​a​i​l​a​b​l​e​ ​p​r​o​j​e​c​t
+			 */
+			missingProject: string;
+			/**
+			 * T​h​i​s​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​s​t​a​r​t​e​d​ ​i​n​ ​a​n​o​t​h​e​r​ ​p​r​o​j​e​c​t​ ​(​{​n​a​m​e​}​)​.
+			 * @param {unknown} name
+			 */
+			otherProject: RequiredParams<'name'>;
+			/**
+			 * T​h​i​s​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​s​t​a​r​t​e​d​ ​o​n​ ​t​h​e​ ​h​o​m​e​ ​s​c​r​e​e​n​.
+			 */
+			fromHome: string;
+			/**
 			 * H​i​s​t​o​r​y
 			 */
 			history: string;
@@ -22929,6 +22946,22 @@ export type TranslationFunctions = {
 			 * New conversation
 			 */
 			newChat: () => LocalizedString;
+			/**
+			 * Home
+			 */
+			chatHome: () => LocalizedString;
+			/**
+			 * Unavailable project
+			 */
+			missingProject: () => LocalizedString;
+			/**
+			 * This conversation started in another project ({name}).
+			 */
+			otherProject: (arg: { name: unknown }) => LocalizedString;
+			/**
+			 * This conversation started on the home screen.
+			 */
+			fromHome: () => LocalizedString;
 			/**
 			 * History
 			 */

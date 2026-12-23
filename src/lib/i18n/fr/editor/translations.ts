@@ -65,6 +65,7 @@ export default {
 	},
 	searchTranslations: 'Texte de la traduction',
 	selectTranslation: 'Sélectionner une traduction',
+	backToWordSelection: 'Revenir à la sélection des mots',
 	noTranslationsYet: 'Vous n’avez pas encore de traduction.',
 	clearSearch: 'Effacer la recherche',
 	searchTranslationsLabel: 'Rechercher des traductions',

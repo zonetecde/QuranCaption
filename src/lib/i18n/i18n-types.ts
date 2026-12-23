@@ -2285,6 +2285,10 @@ type RootTranslation = {
 		 */
 		selectTranslation: string;
 		/**
+		 * B​a​c​k​ ​t​o​ ​w​o​r​d​ ​s​e​l​e​c​t​i​o​n
+		 */
+		backToWordSelection: string;
+		/**
 		 * Y​o​u​ ​h​a​v​e​ ​n​o​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​y​e​t​.
 		 */
 		noTranslationsYet: string;
@@ -20617,6 +20621,10 @@ export type TranslationFunctions = {
 		 * Select translation
 		 */
 		selectTranslation: () => LocalizedString;
+		/**
+		 * Back to word selection
+		 */
+		backToWordSelection: () => LocalizedString;
 		/**
 		 * You have no translations yet.
 		 */

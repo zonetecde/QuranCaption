@@ -267,6 +267,16 @@
 			placeholder={$LL.translations.enterTranslationHere()}
 			aria-label={$LL.translations.manualTranslation()}
 		></textarea>
+		{#if t.status === 'ai error' && source}
+			<button
+				type="button"
+				class="btn-accent px-3 py-2 w-full justify-center text-sm font-medium"
+				disabled={!!locked}
+				onclick={manual}
+			>
+				{$LL.editor.backToWordSelection()}
+			</button>
+		{/if}
 	{:else}
 		<input
 			bind:this={input}
@@ -299,14 +309,14 @@
 		margin-bottom: 6px;
 		font-size: 14px;
 	}
-	button {
+	button:where(:not(.btn-accent)) {
 		background: var(--bg-accent);
 		color: var(--text-secondary);
 		border-radius: 6px;
 		min-height: 28px;
 		padding: 4px 7px;
 	}
-	button:not(.status, .manual):hover:not(:disabled),
+	button:not(.status, .manual, .btn-accent):hover:not(:disabled),
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 	}
@@ -344,6 +354,15 @@
 		white-space: pre-line;
 		overflow-wrap: anywhere;
 		justify-content: start;
+	}
+	textarea:has(+ .btn-accent) {
+		display: block;
+		border-radius: 6px 6px 0 0;
+		border-bottom: 0;
+	}
+	textarea + .btn-accent {
+		border-radius: 0 0 6px 6px;
+		border: 0;
 	}
 	textarea {
 		resize: vertical;

@@ -65,6 +65,7 @@ export default {
 	},
 	searchTranslations: 'Teks terjemahan',
 	selectTranslation: 'Pilih terjemahan',
+	backToWordSelection: 'Kembali ke pemilihan kata',
 	noTranslationsYet: 'Anda belum memiliki terjemahan.',
 	clearSearch: 'Bersihkan pencarian',
 	searchTranslationsLabel: 'Cari terjemahan',

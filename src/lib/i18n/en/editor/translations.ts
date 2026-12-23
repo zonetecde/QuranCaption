@@ -65,6 +65,7 @@ export default {
 	},
 	searchTranslations: 'Translation text',
 	selectTranslation: 'Select translation',
+	backToWordSelection: 'Back to word selection',
 	noTranslationsYet: 'You have no translations yet.',
 	clearSearch: 'Clear search',
 	searchTranslationsLabel: 'Search translations',

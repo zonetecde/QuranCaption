@@ -5,10 +5,24 @@ import { get } from 'svelte/store';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import LegacyMigration from '$lib/components/home/LegacyMigration.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectService } from '$lib/services/project/ProjectService';
+import { readThumbnail, migrationThumbnail } from '$lib/services/project/projectThumbnail';
 import { open } from '@tauri-apps/plugin-dialog';
 import { discover, transfer, selectLegacy } from '$lib/services/project/migration/transfer';
 import '../../../../../src/app.css';
 
+const platform = vi.hoisted(() => ({ isAndroid: false }));
+vi.mock('$lib/platform/capabilities', async (original) => ({
+	...(await original<typeof import('$lib/platform/capabilities')>()),
+	get isAndroid() {
+		return platform.isAndroid;
+	}
+}));
+vi.mock('$lib/services/project/projectThumbnail', () => ({
+	readThumbnail: vi.fn(),
+	migrationThumbnail: vi.fn()
+}));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('$lib/services/project/migration/transfer', () => ({
 	discover: vi.fn(),
@@ -20,7 +34,11 @@ vi.mock('$lib/services/project/migration/transfer', () => ({
 }));
 afterEach(() => {
 	cleanup();
+	vi.restoreAllMocks();
 	vi.resetAllMocks();
+	platform.isAndroid = false;
+	globalState.userProjectsDetails = [];
+	localStorage.removeItem('migration-v4-complete');
 	localStorage.removeItem('migration-v4');
 	document.documentElement.dir = 'ltr';
 });
@@ -48,9 +66,9 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 			denied: []
 		});
 		const pending = Promise.withResolvers<void>();
-		const preview = Promise.withResolvers<void>();
+		platform.isAndroid = mobile;
 		vi.mocked(transfer)
-			.mockResolvedValueOnce({ status: 'done', id: 10, name: '01', thumbnail: preview.promise })
+			.mockResolvedValueOnce({ status: 'done', id: 10, name: '01' })
 			.mockImplementationOnce(async (_s, _e, progress) => {
 				progress('Al-Mulk — Muhammad Al-Luhaidan');
 				await pending.promise;
@@ -77,10 +95,15 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 		await expect.element(screen.getByText(copy.warningClose())).toBeVisible();
 		expect(close).not.toHaveBeenCalled();
 		await screen.getByRole('button', { name: copy.resume() }).click();
+		if (mobile) {
+			expect(screen.getByRole('radio').elements()).toHaveLength(0);
+		} else {
+			await expect.element(button).toBeDisabled();
+			await screen.getByRole('radio', { name: copy.noPreviews() }).click();
+		}
 		await button.click();
 		await vi.waitFor(() => expect(transfer).toHaveBeenCalledTimes(2));
-		expect(panel.textContent).toContain('0 / 2');
-		preview.resolve();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
 		await expect.element(screen.getByText('1 / 2')).toBeVisible();
 		expect(panel.textContent).toContain('50%');
 		expect(panel.textContent).toContain(get(LL).exporterMonitor.elapsed());
@@ -94,6 +117,7 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 		pending.resolve();
 		await expect.element(screen.getByText(copy.report())).toBeVisible();
 		expect(panel.textContent).toContain('audio.wav');
+		expect(readThumbnail).not.toHaveBeenCalled();
 		const list = panel.querySelector('ul')!;
 		expect(list.querySelectorAll('li')).toHaveLength(2);
 		expect(list.querySelectorAll('button')).toHaveLength(0);
@@ -106,6 +130,43 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 			await page.screenshot({ path: '__screenshots__/migration-report.png', element: panel });
 		await screen.getByRole('button', { name: copy.library() }).click();
 		expect(close).toHaveBeenCalledOnce();
+	});
+
+for (const mode of ['recentPreviews', 'allPreviews'] as const)
+	test('generates only missing previews for ' + mode, async () => {
+		loadLocale('en');
+		setLocale('en');
+		const copy = get(LL).home.migration;
+		const sources = Array.from({ length: 31 }, (_, i) => ({
+			name: String(i + 1),
+			path: String(i),
+			origin: 'Quran Caption 3' as const
+		}));
+		globalState.userProjectsDetails = Array.from({ length: 32 }, (_, i) => ({
+			id: i + 1,
+			name: String(i + 1),
+			updatedAt: new Date(i)
+		})) as typeof globalState.userProjectsDetails;
+		vi.mocked(discover).mockResolvedValue({ sources, denied: [] });
+		vi.mocked(transfer).mockImplementation(async (s) => ({
+			status: 'done',
+			id: Number(s.name),
+			name: s.name
+		}));
+		vi.mocked(readThumbnail).mockImplementation(async (id) =>
+			id === 3 ? { key: 'ok', peaks: [1] } : undefined
+		);
+		const load = vi
+			.spyOn(ProjectService, 'load')
+			.mockResolvedValue({} as Awaited<ReturnType<typeof ProjectService.load>>);
+		const view = render(LegacyMigration, { automatic: true, close: vi.fn() });
+		await view.getByRole('radio', { name: copy[mode]() }).click();
+		await view.getByRole('button', { name: copy.start() + ' (31)' }).click();
+		await expect.element(view.getByText(copy.report())).toBeVisible();
+		expect(load.mock.calls[0]).toEqual([31]);
+		expect(load).not.toHaveBeenCalledWith(3);
+		expect(load).not.toHaveBeenCalledWith(32);
+		expect(migrationThumbnail).toHaveBeenCalledTimes(mode === 'recentPreviews' ? 29 : 30);
 	});
 
 test('chooses a backup instead of local projects and requires explicit dismissal after Escape', async () => {

@@ -16819,6 +16819,34 @@ type RootTranslation = {
 	home: {
 		migration: {
 			/**
+			 * G​e​n​e​r​a​t​e​ ​m​i​s​s​i​n​g​ ​t​h​u​m​b​n​a​i​l​s
+			 */
+			fillPreviews: string;
+			/**
+			 * W​h​i​c​h​ ​p​r​o​j​e​c​t​s​ ​s​h​o​u​l​d​ ​g​e​t​ ​t​h​u​m​b​n​a​i​l​s​?
+			 */
+			previewChoice: string;
+			/**
+			 * A​l​l​ ​p​r​o​j​e​c​t​s
+			 */
+			allPreviews: string;
+			/**
+			 * 3​0​ ​m​o​s​t​ ​r​e​c​e​n​t​l​y​ ​e​d​i​t​e​d
+			 */
+			recentPreviews: string;
+			/**
+			 * N​o​n​e
+			 */
+			noPreviews: string;
+			/**
+			 * G​e​n​e​r​a​t​i​n​g​ ​t​h​u​m​b​n​a​i​l​s
+			 */
+			generating: string;
+			/**
+			 * T​h​u​m​b​n​a​i​l​s​ ​c​r​e​a​t​e​d
+			 */
+			created: string;
+			/**
 			 * T​r​a​n​s​f​e​r​ ​o​l​d​e​r​ ​p​r​o​j​e​c​t​s
 			 */
 			entry: string;
@@ -34878,6 +34906,34 @@ export type TranslationFunctions = {
 	};
 	home: {
 		migration: {
+			/**
+			 * Generate missing thumbnails
+			 */
+			fillPreviews: () => LocalizedString;
+			/**
+			 * Which projects should get thumbnails?
+			 */
+			previewChoice: () => LocalizedString;
+			/**
+			 * All projects
+			 */
+			allPreviews: () => LocalizedString;
+			/**
+			 * 30 most recently edited
+			 */
+			recentPreviews: () => LocalizedString;
+			/**
+			 * None
+			 */
+			noPreviews: () => LocalizedString;
+			/**
+			 * Generating thumbnails
+			 */
+			generating: () => LocalizedString;
+			/**
+			 * Thumbnails created
+			 */
+			created: () => LocalizedString;
 			/**
 			 * Transfer older projects
 			 */

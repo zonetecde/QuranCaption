@@ -290,14 +290,13 @@ export class ProjectService {
 	}
 
 	/** Publie seulement après relecture du fichier temporaire par le lecteur natif.
-	 * @param {number} id Destination réservée. @returns {Promise<Project>} Projet publié pour sa miniature. */
-	static async publishMigration(id: number): Promise<Project> {
+	 * @param {number} id Destination réservée. @returns {Promise<void>} Fin de publication. */
+	static async publishMigration(id: number): Promise<void> {
 		const project = await this.load(id, false, 'migration/staging');
 		const target = await join(await this.getProjectsFolderPath(), id + '.json');
 		if (await exists(target)) throw Error('Project ID collision');
 		await rename(await v4Path('migration', 'staging', id + '.json'), target);
 		this.index(project.detail.clone());
-		return project;
 	}
 
 	/** @param {ProjectDetail} summary Résumé publié. @returns {void} */

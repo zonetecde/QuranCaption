@@ -1,5 +1,13 @@
 export default {
 	migration: {
+		fillPreviews: 'Générer les miniatures manquantes',
+		previewChoice: 'Pour quels projets souhaitez-vous générer les miniatures ?',
+		allPreviews: 'Tous les projets',
+		recentPreviews: 'Les 30 derniers projets modifiés',
+		noPreviews: 'Aucun projet',
+		generating: 'Génération des miniatures',
+		created: 'Miniatures créées',
+
 		entry: 'Transférer mes anciens projets',
 		title: 'Retrouvez vos projets dans Quran Caption 4',
 		safe: 'Chaque projet est copié séparément. Vos originaux restent disponibles dans Quran Caption 3 ou Minbar Caption. Aucune sauvegarde manuelle n’est nécessaire.',

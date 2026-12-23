@@ -2,8 +2,12 @@
 	import { onMount, tick, type Snippet } from 'svelte';
 	import { modalSheet } from './modalSheet.svelte';
 	import CloseButton from './CloseButton.svelte';
-	let { close, children, header }: { header?: Snippet; close: () => void; children: Snippet } =
-		$props();
+	let {
+		close,
+		children,
+		header,
+		showClose = true
+	}: { showClose?: boolean; header?: Snippet; close: () => void; children: Snippet } = $props();
 	let panel: HTMLElement;
 	let native = $state(false);
 	const opener = document.activeElement;
@@ -48,7 +52,7 @@
 		<div class="p-6">{@render children()}</div>
 	{:else}
 		{@render children()}
-		<div class="absolute top-3 end-3"><CloseButton onclick={close} /></div>
+		{#if showClose}<div class="absolute top-3 end-3"><CloseButton onclick={close} /></div>{/if}
 	{/if}
 </div>
 

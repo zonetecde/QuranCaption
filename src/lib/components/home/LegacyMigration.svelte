@@ -15,20 +15,30 @@
 		type Result,
 		type Source
 	} from '$lib/services/project/migration/transfer';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { migrationThumbnail, readThumbnail } from '$lib/services/project/projectThumbnail';
 	import Progress from '../shared/Progress.svelte';
 	import Dialog from '../shared/Dialog.svelte';
 	import Icon from '../shared/Icon.svelte';
 
 	let {
 		automatic,
+		previewsOnly = false,
 		close,
 		initial
-	}: { automatic: boolean; close: () => void; initial?: Awaited<ReturnType<typeof discover>> } =
-		$props();
+	}: {
+		automatic: boolean;
+		previewsOnly?: boolean;
+		close: () => void;
+		initial?: Awaited<ReturnType<typeof discover>>;
+	} = $props();
 	const copy = $derived($LL.home.migration);
 	let sources = $state<Source[]>([]);
 	let denied = $state<string[]>([]);
 	let results = $state<Result[]>([]);
+	let choice = $state<'allPreviews' | 'recentPreviews' | 'noPreviews'>();
+	let generating = $state(false);
+	let created = $state(0);
 	let current = $state('');
 	let loading = $state(true);
 	let running = $state(false);
@@ -51,6 +61,13 @@
 	const statuses = ['done', 'warning', 'duplicate', 'changed', 'failed'] as const;
 
 	onMount(async () => {
+		if (previewsOnly) {
+			loading = false;
+			running = true;
+			await generate();
+			running = false;
+			return;
+		}
 		const scan = initial ?? (await discover());
 		sources = scan.sources;
 		denied = scan.denied;
@@ -67,11 +84,8 @@
 
 	/** @returns {void} Laisse finir la copie en cours avant de permettre la fermeture. */
 	function dismiss() {
-		if (loading) return;
-		if (running) {
-			stop = true;
-			return;
-		}
+		if (loading || running) return;
+		if (previewsOnly) return close();
 		if (pending) {
 			confirming = !confirming;
 			return;
@@ -105,6 +119,39 @@
 		}
 	}
 
+	/**
+	 * Complète les aperçus sans ouvrir l’éditeur ni modifier les projets.
+	 * @returns {Promise<void>} Fin du lot ou arrêt demandé.
+	 */
+	async function generate() {
+		const ids = new Set(
+			results.filter((r) => r.status === 'done' || r.status === 'warning').map((r) => r.id)
+		);
+		const projects = globalState.userProjectsDetails
+			.filter((p) => previewsOnly || ids.has(p.id))
+			.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+		total = choice === 'recentPreviews' ? Math.min(30, projects.length) : projects.length;
+		generating = true;
+		progress = baseline = 0;
+		started = Date.now();
+		for (const { id, name } of projects.slice(0, total)) {
+			if (stop) break;
+			current = name;
+			try {
+				const preview = await readThumbnail(id);
+				if (!preview?.jpeg && !preview?.peaks && !stop) {
+					await migrationThumbnail(await ProjectService.load(id));
+					const saved = await readThumbnail(id);
+					if (saved?.jpeg || saved?.peaks) created++;
+				}
+			} catch (error) {
+				console.warn(error);
+			}
+			progress++;
+		}
+		generating = false;
+	}
+
 	/** @param {number} [retry] Index à reprendre ou nouvelle copie explicitement demandée.
 	 * @returns {Promise<void>} Un seul document actif, y compris lors d'une reprise. */
 	async function run(retry?: number) {
@@ -116,30 +163,32 @@
 		total = retry === undefined ? sources.length : 1;
 		baseline = progress;
 		started = Date.now();
-		let preview: Promise<void> | undefined;
 		current = sources[first].name;
 		try {
 			const installed = await localEditions();
 			for (let i = first; i < sources.length && !stop; i++) {
 				current = sources[i].name;
 				await new Promise((resolve) => setTimeout(resolve, 16));
-				const { thumbnail, ...result } = await transfer(
+				const result = await transfer(
 					sources[i],
 					installed,
 					(name) => (current = name),
 					results[i]?.status === 'changed'
 				);
 				results[i] = result;
-				// Au plus une miniature en attente derrière celle en cours.
-				await preview;
-				preview = thumbnail?.then(() => {
-					progress++;
-				});
-				if (!thumbnail) progress++;
+				progress++;
 				if (retry !== undefined) break;
 			}
-			await preview;
-			if (!stop && results.length === sources.length) await restoreGroups(sources, results);
+			if (!stop && results.length === sources.length) {
+				await restoreGroups(sources, results);
+				if (
+					!denied.length &&
+					!sources.some((s) => s.origin === 'JSON / ZIP') &&
+					results.every((r) => r.id)
+				)
+					localStorage.setItem('migration-v4-complete', '1');
+				if (!isAndroid && choice && choice !== 'noPreviews') await generate();
+			}
 		} finally {
 			running = false;
 		}
@@ -150,9 +199,9 @@
 	<div
 		class="modal-wrapper bg-primary"
 		class:transferring={running || loading}
-		class:settings-overlay={!!initial}
+		class:settings-overlay={!!initial || previewsOnly}
 	>
-		<Dialog close={dismiss}>
+		<Dialog close={dismiss} showClose={!running}>
 			<div class="flex flex-col gap-4 text-primary">
 				<div class="flex items-center gap-2 text-accent-primary text-sm font-semibold">
 					<Icon name="Copy" size={19} /> Quran Caption 4
@@ -160,11 +209,15 @@
 				<h2 id="dialog-heading" class="text-xl font-semibold leading-tight">
 					{confirming
 						? $LL.common.confirmation()
-						: running || loading
-							? copy.converting()
-							: results.length
-								? copy.report()
-								: copy.title()}
+						: generating
+							? copy.generating()
+							: previewsOnly
+								? copy.fillPreviews()
+								: running || loading
+									? copy.converting()
+									: results.length
+										? copy.report()
+										: copy.title()}
 				</h2>
 				{#if confirming}
 					<p role="alert" class="text-sm leading-relaxed">{copy.warningClose()}</p>
@@ -183,7 +236,11 @@
 									<strong class="text-accent-primary" dir="ltr">{Math.floor(percent)}%</strong>
 								</div>
 							{/if}
-							<Progress progress={percent} indeterminate={loading} label={copy.converting()} />
+							<Progress
+								progress={percent}
+								indeterminate={loading}
+								label={generating ? copy.generating() : copy.converting()}
+							/>
 						</div>
 						{#if running}
 							<dl class="grid grid-cols-3 rounded-lg bg-primary py-3 text-center">
@@ -205,6 +262,9 @@
 							>
 						{/if}
 					</div>
+				{:else if previewsOnly}
+					<p role="status">{copy.created()} · {created}</p>
+					<button class="btn-accent" onclick={close}>{$LL.common.close()}</button>
 				{:else}
 					{#if denied.length}<p class="text-sm break-words">
 							{copy.denied()} — {denied.join(', ')}
@@ -222,6 +282,19 @@
 							{:else}<p>{copy.empty()}</p>{/each}
 						</div>
 						<p class="text-sm leading-relaxed">{isAndroid ? copy.safe() : copy.linkedMedia()}</p>
+						{#if !isAndroid && sources.length}
+							<fieldset class="grid gap-1 text-sm">
+								<legend class="mb-2 font-semibold">{copy.previewChoice()}</legend>
+								{#each ['allPreviews', 'recentPreviews', 'noPreviews'] as const as option}
+									<label
+										class="flex items-center gap-2 rounded-lg bg-primary px-3 py-2 cursor-pointer"
+									>
+										<input type="radio" bind:group={choice} value={option} />
+										{copy[option]()}
+									</label>
+								{/each}
+							</fieldset>
+						{/if}
 					{:else}
 						<div class="flex gap-2 flex-wrap text-sm">
 							{#each statuses as status}
@@ -264,7 +337,10 @@
 						</ul>
 					{/if}
 					{#if results.length < sources.length}
-						<button class="btn-accent w-full py-3" onclick={() => run()}
+						<button
+							class="btn-accent w-full py-3"
+							disabled={!isAndroid && !choice}
+							onclick={() => run()}
 							>{results.length ? copy.resume() : copy.start()} ({sources.length -
 								results.length})</button
 						>

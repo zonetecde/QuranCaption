@@ -1050,7 +1050,7 @@
 			max-height: 100dvh;
 			width: 100%;
 			border-radius: 0;
-			padding-top: env(safe-area-inset-top);
+			padding-top: var(--modal-top);
 		}
 		.monitor .grip {
 			touch-action: none;

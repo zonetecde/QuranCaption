@@ -1,6 +1,7 @@
 import { webcrypto } from 'node:crypto';
 import { invoke } from '@tauri-apps/api/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as access from '$lib/services/ai/community';
 import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => 'Instructions') }));
@@ -37,6 +38,35 @@ function submitResult(session: ManualAiSession, result: unknown): void {
 describe('manual AI response validation', () => {
 	beforeAll(() => vi.stubGlobal('crypto', webcrypto));
 	afterAll(() => vi.unstubAllGlobals());
+	it('resumes validated batches after a quota refusal, and validates saved results again', async () => {
+		vi.stubGlobal('localStorage', { getItem: () => '1' });
+		const session = new ManualAiSession('community');
+		const validate = vi.fn((v: unknown) => String(v));
+		const batches = ['one', 'two'].map((prompt) => ({ prompt, request: {}, validate }));
+		let count = 0;
+		const call = vi.spyOn(access, 'community').mockImplementation(async (input) => {
+			count++;
+			if (count === 2) throw new access.CommunityDenied('quota');
+			return {
+				requestId: input.message.match(/"requestId":"([^"]+)"/)![1],
+				result: input.message.slice(0, 3)
+			};
+		});
+		try {
+			session.start();
+			await expect(session.requestAll('translation_trim', batches)).rejects.toThrow('quota');
+			session.cancel();
+			session.start();
+			expect(await session.requestAll('translation_trim', batches)).toEqual(['one', 'two']);
+			expect(call).toHaveBeenCalledTimes(3);
+			expect(validate).toHaveBeenCalledTimes(3);
+			expect(session.jobs).toHaveLength(2);
+			session.finish();
+		} finally {
+			call.mockRestore();
+			session.cancel();
+		}
+	});
 
 	it.each(['translation_bold', 'translation_wbw', 'translation_review', 'subtitle_split'])(
 		'prepares all %s batches with the API payload and retries invalid replies before returning',

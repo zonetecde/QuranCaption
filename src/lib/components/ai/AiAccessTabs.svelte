@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CommunityFeedback from './CommunityFeedback.svelte';
 	import type { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { consentKey, type AccessMethod } from '$lib/services/ai/community';
@@ -52,6 +53,7 @@
 			>
 		{/each}
 	</div>
+	{#if session.method === 'community'}<CommunityFeedback task="tool" />{/if}
 	{#if session.needsConsent}
 		<div class="max-h-[36dvh] overflow-auto p-3 text-sm text-secondary">
 			<p>{copy.privacy()}</p>

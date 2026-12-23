@@ -1,5 +1,5 @@
 import { community, consentKey, type AccessMethod, type CommunityProgress } from './community';
-import { getAppVersion } from '$lib/platform/capabilities';
+
 import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
@@ -109,6 +109,7 @@ export class ManualAiSession {
 	active = $state(false);
 	ready = $state(false);
 	totalSteps = $state(0);
+	private completed = new Map<string, { id: string; result: unknown }>();
 	private pending = new Map<number, { accept: () => void; reject: (error: Error) => void }>();
 
 	/** Retourne la progression des réponses attendues. @returns {number} Pourcentage validé. */
@@ -139,6 +140,7 @@ export class ManualAiSession {
 
 	/** Termine la préparation sans appliquer les résultats au projet. @returns {void} */
 	finish(): void {
+		this.completed.clear();
 		this.active = false;
 		this.ready = true;
 	}
@@ -249,8 +251,17 @@ export class ManualAiSession {
 		if (this.method === 'community') {
 			const signal = this.controller!.signal;
 			const results: T[] = [];
-			const version = await getAppVersion().catch(() => undefined);
+
 			for (const [index, { requestId, step }] of prepared.entries()) {
+				const previous = this.completed.get(requestId);
+				if (previous) {
+					const value = structuredClone(previous.result);
+					results.push(requests[index].validate(value));
+					this.steps[offset + index].response = reviewText(value);
+					this.steps[offset + index].status = 'valid';
+					this.jobs.push(previous.id);
+					continue;
+				}
 				let feedback = '';
 				for (let attempt = 0; attempt < 2; attempt++) {
 					const id = crypto.randomUUID();
@@ -261,7 +272,7 @@ export class ManualAiSession {
 							id,
 							thread: this.thread,
 							revision: 0,
-							context: { kind, version, trims: requests[index].trims },
+							context: { kind, trims: requests[index].trims },
 							message: step.prompt + feedback
 						},
 						signal,
@@ -272,6 +283,7 @@ export class ManualAiSession {
 						if (raw?.requestId !== requestId) throw new Error(getManualAiCopy().invalid());
 						const result = requests[index].validate(raw.result);
 						this.steps[offset + index].response = reviewText(raw.result);
+						this.completed.set(requestId, { id, result: structuredClone(raw.result) });
 						this.jobs.push(id);
 						results.push(result);
 						break;

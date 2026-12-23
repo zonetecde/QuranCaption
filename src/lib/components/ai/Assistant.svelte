@@ -9,7 +9,13 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
 	import AiWaiting from './AiWaiting.svelte';
-	import { community, consentKey, type CommunityProgress } from '$lib/services/ai/community';
+	import CommunityFeedback from './CommunityFeedback.svelte';
+	import {
+		CommunityDenied,
+		community,
+		consentKey,
+		type CommunityProgress
+	} from '$lib/services/ai/community';
 	import { planFor } from './batch';
 	import { recipients, collective } from '$lib/services/batch/collective.svelte';
 	import { assistantDock } from './assistantDock.svelte';
@@ -350,17 +356,19 @@
 			t.draft = draft;
 			if (!controller.signal.aborted)
 				t.error =
-					error instanceof Error &&
-					[
-						copy.expired(),
-						copy.invalid(),
-						copy.network(),
-						copy.unavailable(),
-						copy.access(),
-						copy.quota()
-					].some((label) => label === error.message)
-						? error.message
-						: copy.invalid();
+					error instanceof CommunityDenied
+						? ''
+						: error instanceof Error &&
+							  [
+									copy.expired(),
+									copy.invalid(),
+									copy.network(),
+									copy.unavailable(),
+									copy.access(),
+									copy.quota()
+							  ].some((label) => label === error.message)
+							? error.message
+							: copy.invalid();
 		} finally {
 			running.delete(t.id);
 			t.pendingQuestion = undefined;
@@ -776,6 +784,7 @@
 					{#if current.busy}
 						<AiWaiting startedAt={current.busy} activity={current.activity} />
 					{/if}
+					<CommunityFeedback task="chat" />
 					{#if current.error || tip}<p role="alert" class="text-red-400">
 							{current.error || tip}
 						</p>{/if}

@@ -1,6 +1,122 @@
-import { get } from 'svelte/store';
+import { getAppVersion, getUpdateTarget, isAndroid } from '$lib/platform/capabilities';
+import { get, writable } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 import type { ProjectFile } from '$lib/core/document';
+
+type Notice = { id: number; created: number; reason: string };
+type Restriction = {
+	error: string;
+	expires?: number;
+	message?: string;
+	minimum?: string;
+	versions?: string[];
+};
+const storageKey = 'qc.community.notices';
+export const restrictions = writable<Partial<Record<'chat' | 'tool', Restriction>>>({});
+export const incoming = writable<Notice[]>([]);
+export const notices = writable<Notice[]>([]);
+
+/** @returns {Notice[]} Les avis restent consultables après réouverture de l’application. */
+export function storedNotices(): Notice[] {
+	try {
+		const list = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+		return Array.isArray(list)
+			? list.filter(
+					(n) =>
+						Number.isSafeInteger(n?.id) &&
+						typeof n.reason === 'string' &&
+						Number.isFinite(n.created)
+				)
+			: [];
+	} catch {
+		return [];
+	}
+}
+
+/** @returns {Promise<object>} Métadonnées natives communes au chat, aux lots et au cache. */
+export async function communityContext() {
+	const [version, target] = await Promise.all([
+		getAppVersion().catch(() => undefined),
+		getUpdateTarget().catch(() => null)
+	]);
+	return {
+		version,
+		os: target?.platform ?? (isAndroid ? 'android' : 'desktop'),
+		noticeAfter: storedNotices().at(-1)?.id ?? 0
+	};
+}
+
+/** Erreur de service traduite et distincte d’une réponse du modèle. */
+export class CommunityDenied extends Error {}
+
+/** @param {'chat'|'tool'} task Interface active. @param {Response} response Réponse HTTP.
+ * @returns {Promise<any>} Transmet uniquement les avis administratifs reçus et les erreurs connues. */
+export async function communityResponse(task: 'chat' | 'tool', response: Response) {
+	const data = await response.json().catch(() => null);
+	const copy = get(LL).editor.manualAi;
+	if (Array.isArray(data?.notices) && data.notices.length) {
+		const history = storedNotices();
+		const fresh: Notice[] = data.notices.filter(
+			(n: Notice) =>
+				Number.isSafeInteger(n?.id) &&
+				n.id > (history.at(-1)?.id ?? 0) &&
+				Number.isFinite(n.created) &&
+				typeof n.reason === 'string'
+		);
+		if (fresh.length) {
+			const next = [...history, ...fresh];
+			localStorage.setItem(storageKey, JSON.stringify(next));
+			notices.set(next);
+			incoming.set(fresh);
+		}
+	}
+	if (!response.ok) {
+		const code =
+			response.status === 429
+				? data?.reason === 'installation'
+					? 'quota'
+					: 'capacity'
+				: data?.error;
+		const messages: Record<string, string> = {
+			provider: copy.providerLimit(),
+			limit: copy.individualLimit(),
+			maintenance: copy.maintenance(),
+			suspended: copy.suspended(),
+			disabled: copy.disabledFeature(),
+			platform: copy.disabledPlatform(),
+			update: copy.updateRequired(),
+			capacity: copy.capacity(),
+			quota: copy.quota()
+		};
+		if (typeof code === 'string' && Object.hasOwn(messages, code)) {
+			const reason = typeof data?.message === 'string' ? data.message.slice(0, 600) : '';
+			const message = [messages[code], reason].filter(Boolean).join(' ');
+			restrictions.update((s) => ({
+				...s,
+				[task]: {
+					error: code,
+					message,
+					expires: data?.expires,
+					minimum: data?.minimum,
+					versions: data?.versions
+				}
+			}));
+			throw new CommunityDenied(message);
+		}
+		throw new Error(
+			data?.error === 'unavailable' || response.status >= 500
+				? copy.unavailable()
+				: response.status === 403
+					? copy.access()
+					: [410, 404].includes(response.status)
+						? copy.expired()
+						: copy.invalid()
+		);
+	}
+	restrictions.update((s) => ({ ...s, [task]: undefined }));
+	if (!data) throw new Error(copy.invalid());
+	return data;
+}
 
 export type AccessMethod = 'personal' | 'manual' | 'community';
 export type CommunityProgress = { summary?: string; phase?: 'thinking' | 'writing' };
@@ -45,7 +161,13 @@ export async function community(
 ): Promise<unknown> {
 	const copy = get(LL).editor.manualAi;
 	if (!localStorage.getItem(consentKey)) throw new Error(copy.access());
-	const body = JSON.stringify({ ...input, version: 1, consent: true });
+	const native = await communityContext();
+	const body = JSON.stringify({
+		...input,
+		context: { ...input.context, ...native, version: native.version ?? input.context.version },
+		version: 1,
+		consent: true
+	});
 	if (
 		/"(?:api[_-]?key|openAiApiKey|password|access_token|authorization|refresh_token|secret)"\s*:/i.test(
 			body
@@ -84,21 +206,10 @@ export async function community(
 				await new Promise((resolve) => setTimeout(resolve, 1500));
 				continue;
 			}
-			if (!response.ok)
-				throw new Error(
-					response.status === 403
-						? copy.access()
-						: response.status === 429
-							? copy.quota()
-							: [410, 404].includes(response.status)
-								? copy.expired()
-								: response.status >= 500
-									? copy.unavailable()
-									: copy.invalid()
-				);
+			const data = await communityResponse(input.task, response);
 			if (response.status === 202) {
 				first = false;
-				const { progress } = await response.json();
+				const { progress } = data;
 				signal.throwIfAborted();
 				onPending?.({
 					summary: typeof progress?.summary === 'string' ? progress.summary : undefined,
@@ -107,7 +218,7 @@ export async function community(
 				await new Promise((resolve) => setTimeout(resolve, 850));
 				continue;
 			}
-			const data = await response.json();
+
 			if (
 				data.version !== 1 ||
 				data.id !== input.id ||

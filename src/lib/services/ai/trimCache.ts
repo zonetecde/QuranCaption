@@ -9,7 +9,13 @@ import type {
 	AdvancedTrimVerseCandidate,
 	AdvancedTrimValidationSuccess
 } from './AdvancedAITrimming';
-import { consentKey, installation } from './community';
+import {
+	consentKey,
+	installation,
+	communityResponse,
+	communityContext,
+	CommunityDenied
+} from './community';
 
 /** @param {Edition} edition Édition active. @param {AdvancedTrimVerseCandidate} v Occurrence entière.
  * @returns {object|null} Identité commune sans projet, minutage, texte personnel ou identifiant local. */
@@ -53,13 +59,21 @@ async function cache(
 		const response = await fetch('https://api.qurancaption.com/community/trim/' + action, {
 			method: 'POST',
 			headers: { Authorization: 'Bearer ' + installation(), 'Content-Type': 'application/json' },
-			body: JSON.stringify({ consent: true, ...data }),
+			body: JSON.stringify({
+				consent: true,
+				...data,
+				context: action === 'lookup' ? await communityContext() : undefined
+			}),
 			signal: signal
 				? AbortSignal.any([signal, AbortSignal.timeout(6000)])
 				: AbortSignal.timeout(6000)
 		});
-		if (response.ok && action === 'lookup') return await response.json();
-	} catch {
+		if (action === 'lookup') {
+			const result = await communityResponse('tool', response);
+			return result.hits ?? result;
+		}
+	} catch (error) {
+		if (error instanceof CommunityDenied) throw error;
 		signal?.throwIfAborted();
 	}
 }

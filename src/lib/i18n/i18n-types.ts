@@ -4570,6 +4570,50 @@ type RootTranslation = {
 			 */
 			unavailable: string;
 			/**
+			 * A​d​m​i​n​i​s​t​r​a​t​o​r​ ​m​e​s​s​a​g​e​s
+			 */
+			notices: string;
+			/**
+			 * T​h​e​ ​c​o​m​m​u​n​i​t​y​ ​A​I​ ​q​u​o​t​a​ ​i​s​ ​e​x​h​a​u​s​t​e​d​.
+			 */
+			providerLimit: string;
+			/**
+			 * Y​o​u​ ​h​a​v​e​ ​r​e​a​c​h​e​d​ ​y​o​u​r​ ​i​n​d​i​v​i​d​u​a​l​ ​l​i​m​i​t​.
+			 */
+			individualLimit: string;
+			/**
+			 * C​o​m​m​u​n​i​t​y​ ​A​I​ ​i​s​ ​u​n​d​e​r​ ​m​a​i​n​t​e​n​a​n​c​e​.
+			 */
+			maintenance: string;
+			/**
+			 * Y​o​u​r​ ​c​o​m​m​u​n​i​t​y​ ​A​I​ ​a​c​c​e​s​s​ ​i​s​ ​s​u​s​p​e​n​d​e​d​.
+			 */
+			suspended: string;
+			/**
+			 * T​h​i​s​ ​c​o​m​m​u​n​i​t​y​ ​A​I​ ​f​e​a​t​u​r​e​ ​i​s​ ​d​i​s​a​b​l​e​d​.
+			 */
+			disabledFeature: string;
+			/**
+			 * C​o​m​m​u​n​i​t​y​ ​A​I​ ​i​s​ ​d​i​s​a​b​l​e​d​ ​o​n​ ​t​h​i​s​ ​p​l​a​t​f​o​r​m​.
+			 */
+			disabledPlatform: string;
+			/**
+			 * U​p​d​a​t​e​ ​y​o​u​r​ ​a​p​p​ ​t​o​ ​c​o​n​t​i​n​u​e​ ​u​s​i​n​g​ ​c​o​m​m​u​n​i​t​y​ ​A​I​.
+			 */
+			updateRequired: string;
+			/**
+			 * C​o​m​m​u​n​i​t​y​ ​A​I​ ​i​s​ ​b​u​s​y​.​ ​T​r​y​ ​a​g​a​i​n​ ​s​h​o​r​t​l​y​.
+			 */
+			capacity: string;
+			/**
+			 * T​h​e​ ​d​e​a​d​l​i​n​e​ ​h​a​s​ ​p​a​s​s​e​d​.​ ​T​r​y​ ​a​g​a​i​n​ ​t​o​ ​c​h​e​c​k​ ​a​c​c​e​s​s​.
+			 */
+			retryAccess: string;
+			/**
+			 * T​h​e​ ​r​e​s​e​t​ ​t​i​m​e​ ​i​s​ ​n​o​t​ ​y​e​t​ ​k​n​o​w​n​.
+			 */
+			noReset: string;
+			/**
 			 * L​i​m​i​t​ ​r​e​a​c​h​e​d​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
 			 */
 			quota: string;
@@ -4590,7 +4634,7 @@ type RootTranslation = {
 			 */
 			access: string;
 			/**
-			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​a​n​d​ ​O​p​e​n​A​I​ ​r​e​c​e​i​v​e​ ​r​e​c​e​n​t​ ​m​e​s​s​a​g​e​s​,​ ​a​t​t​a​c​h​e​d​ ​i​m​a​g​e​s​ ​a​n​d​ ​t​h​e​ ​o​p​e​n​ ​p​r​o​j​e​c​t​,​ ​i​n​c​l​u​d​i​n​g​ ​u​n​s​a​v​e​d​ ​t​e​x​t​ ​a​n​d​ ​l​o​c​a​l​ ​p​a​t​h​s​.​ ​T​o​o​l​s​ ​s​e​n​d​ ​s​e​l​e​c​t​e​d​ ​b​a​t​c​h​e​s​.​ ​A​d​m​i​n​i​s​t​r​a​t​o​r​s​ ​c​a​n​ ​r​e​a​d​ ​y​o​u​r​ ​m​e​s​s​a​g​e​s​ ​a​n​d​ ​r​e​p​l​i​e​s​.​ ​O​n​l​y​ ​c​h​a​t​ ​t​e​x​t​ ​i​s​ ​k​e​p​t​ ​i​n​d​e​f​i​n​i​t​e​l​y​,​ ​u​n​t​i​l​ ​a​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​d​e​l​e​t​e​s​ ​i​t​.​ ​O​p​e​n​A​I​ ​h​a​s​ ​i​t​s​ ​o​w​n​ ​r​e​t​e​n​t​i​o​n​ ​p​o​l​i​c​y​.
+			 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​a​n​d​ ​O​p​e​n​A​I​ ​r​e​c​e​i​v​e​ ​r​e​c​e​n​t​ ​m​e​s​s​a​g​e​s​,​ ​a​t​t​a​c​h​e​d​ ​i​m​a​g​e​s​ ​a​n​d​ ​t​h​e​ ​o​p​e​n​ ​p​r​o​j​e​c​t​,​ ​i​n​c​l​u​d​i​n​g​ ​u​n​s​a​v​e​d​ ​t​e​x​t​ ​a​n​d​ ​l​o​c​a​l​ ​p​a​t​h​s​.​ ​T​o​o​l​s​ ​s​e​n​d​ ​s​e​l​e​c​t​e​d​ ​b​a​t​c​h​e​s​.​ ​A​d​m​i​n​i​s​t​r​a​t​o​r​s​ ​c​a​n​ ​r​e​a​d​ ​y​o​u​r​ ​m​e​s​s​a​g​e​s​ ​a​n​d​ ​r​e​p​l​i​e​s​.​ ​C​h​a​t​ ​i​s​ ​k​e​p​t​ ​u​n​t​i​l​ ​a​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​d​e​l​e​t​e​s​ ​i​t​.​ ​Q​C​ ​s​t​o​r​e​s​ ​u​s​a​g​e​ ​a​n​d​ ​m​o​d​e​r​a​t​i​o​n​ ​r​e​c​o​r​d​s​ ​p​e​r​ ​i​n​s​t​a​l​l​a​t​i​o​n​.​ ​O​p​e​n​A​I​ ​h​a​s​ ​i​t​s​ ​o​w​n​ ​r​e​t​e​n​t​i​o​n​ ​p​o​l​i​c​y​.
 			 */
 			privacy: string;
 			/**
@@ -22640,6 +22684,50 @@ export type TranslationFunctions = {
 			 */
 			unavailable: () => LocalizedString;
 			/**
+			 * Administrator messages
+			 */
+			notices: () => LocalizedString;
+			/**
+			 * The community AI quota is exhausted.
+			 */
+			providerLimit: () => LocalizedString;
+			/**
+			 * You have reached your individual limit.
+			 */
+			individualLimit: () => LocalizedString;
+			/**
+			 * Community AI is under maintenance.
+			 */
+			maintenance: () => LocalizedString;
+			/**
+			 * Your community AI access is suspended.
+			 */
+			suspended: () => LocalizedString;
+			/**
+			 * This community AI feature is disabled.
+			 */
+			disabledFeature: () => LocalizedString;
+			/**
+			 * Community AI is disabled on this platform.
+			 */
+			disabledPlatform: () => LocalizedString;
+			/**
+			 * Update your app to continue using community AI.
+			 */
+			updateRequired: () => LocalizedString;
+			/**
+			 * Community AI is busy. Try again shortly.
+			 */
+			capacity: () => LocalizedString;
+			/**
+			 * The deadline has passed. Try again to check access.
+			 */
+			retryAccess: () => LocalizedString;
+			/**
+			 * The reset time is not yet known.
+			 */
+			noReset: () => LocalizedString;
+			/**
 			 * Limit reached. Try again later.
 			 */
 			quota: () => LocalizedString;
@@ -22660,7 +22748,7 @@ export type TranslationFunctions = {
 			 */
 			access: () => LocalizedString;
 			/**
-			 * Quran Caption and OpenAI receive recent messages, attached images and the open project, including unsaved text and local paths. Tools send selected batches. Administrators can read your messages and replies. Only chat text is kept indefinitely, until an administrator deletes it. OpenAI has its own retention policy.
+			 * Quran Caption and OpenAI receive recent messages, attached images and the open project, including unsaved text and local paths. Tools send selected batches. Administrators can read your messages and replies. Chat is kept until an administrator deletes it. QC stores usage and moderation records per installation. OpenAI has its own retention policy.
 			 */
 			privacy: () => LocalizedString;
 			/**

@@ -92,6 +92,7 @@ it('isolates damaged files, resumes failed publication and never overwrites an e
 	const failure = await transfer(sources[0], [], progress);
 	expect(failure.error).toContain('ENOSPC');
 	expect(files.has(library + '2.json')).toBe(false);
+	expect((await discover()).sources).toEqual(sources);
 	expect(globalState.userProjectsDetails.some((p) => p.id === 2)).toBe(false);
 	blocked.clear();
 	random.mockRestore();
@@ -110,13 +111,18 @@ it('isolates damaged files, resumes failed publication and never overwrites an e
 	saved.detail.name = 'Edit';
 	const edited = JSON.stringify(saved);
 	files.set(target, edited);
+	expect((await discover()).sources).toEqual([sources[1]]);
 	expect(await transfer(sources[0], [], progress)).toMatchObject({
 		status: 'duplicate',
 		id: copied.id
 	});
 	expect(files.get(path)).toBe(JSON.stringify(original));
+	files.delete(target);
+	expect((await discover()).sources).toEqual(sources);
+	files.set(target, edited);
 	original.detail.name = 'Revised';
 	files.set(path, JSON.stringify(original));
+	expect((await discover()).sources).toEqual(sources);
 	expect((await transfer(sources[0], [], progress)).status).toBe('changed');
 	const revised = await transfer(sources[0], [], progress, true);
 	expect(revised.status).toBe('done');

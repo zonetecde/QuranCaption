@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { VersionService, playStoreUrl } from '$lib/services/app/VersionService.svelte';
+	import { discover } from '$lib/services/project/migration/transfer';
 	import { onMount } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { updateLabels } from '$lib/i18n/updateLabels';
@@ -11,7 +12,13 @@
 	import Icon from '../shared/Icon.svelte';
 	import { openDiscord } from './Support.svelte';
 
-	let { go }: { go: (id: 'bug' | 'idea' | 'review' | 'support') => void } = $props();
+	let {
+		go,
+		migrate
+	}: {
+		migrate: (scan: Awaited<ReturnType<typeof discover>>) => void;
+		go: (id: 'bug' | 'idea' | 'review' | 'support') => void;
+	} = $props();
 	const entries = [
 		['Discord', 'discord'],
 		['Bug', 'bug'],
@@ -20,9 +27,19 @@
 		['Heart', 'support']
 	] as const;
 	let version = $state('');
-	onMount(async () => {
-		version = await VersionService.getAppVersion();
+	let pending = $state.raw<Awaited<ReturnType<typeof discover>>>();
+	onMount(() => {
+		void VersionService.getAppVersion().then((value) => (version = value));
+		void discover().then((scan) => (pending = scan));
 	});
+
+	/** @param {MouseEvent} event Bouton de vérification. @returns {Promise<void>} Affiche uniquement une offre disponible. */
+	async function check(event: MouseEvent) {
+		const button = event.currentTarget as HTMLButtonElement;
+		const result = await VersionService.checkForUpdates();
+		if (result?.update && button.isConnected)
+			await ModalManager.newUpdateModal('check', result.update);
+	}
 </script>
 
 <div class="flex items-center gap-[15px] mb-[26px]">
@@ -33,13 +50,18 @@
 	</div>
 </div>
 <p class="pref-desc">{$LL.settings.aboutDescription()}</p>
-<button type="button" class="pref-entry" onclick={() => ModalManager.newUpdateModal('check')}>
-	<span class="material-icons-outlined" aria-hidden="true">system_update</span>
+<button
+	type="button"
+	class="pref-entry"
+	onclick={check}
+	disabled={VersionService.checkState === 'checking'}
+>
+	<Icon name="Download" size={18} />
 	<span>{$updateLabels.checkForUpdates()}</span>
 	<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
 </button>
 <button type="button" class="pref-entry" onclick={() => ModalManager.newUpdateModal('history')}>
-	<span class="material-icons-outlined" aria-hidden="true">history</span>
+	<Icon name="Clock" size={18} />
 	<span>{$updateLabels.updateHistory()}</span>
 	<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
 </button>
@@ -49,8 +71,15 @@
 		class="pref-entry"
 		onclick={() => openUrl(playStoreUrl).catch(console.error)}
 	>
-		<span class="material-icons-outlined" aria-hidden="true">shop</span>
+		<Icon name="Play" size={18} />
 		<span>{$updateLabels.openGooglePlay()}</span>
+		<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
+	</button>
+{/if}
+{#if pending?.sources.length}
+	<button type="button" class="pref-entry" onclick={() => migrate(pending!)}>
+		<Icon name="Copy" size={18} />
+		<span>{$LL.home.migration.entry()}</span>
 		<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
 	</button>
 {/if}

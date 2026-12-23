@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { openProject } from '$lib/editor/session/openProject';
 	import {
@@ -16,7 +17,12 @@
 	import Dialog from '../shared/Dialog.svelte';
 	import Icon from '../shared/Icon.svelte';
 
-	let { automatic, close }: { automatic: boolean; close: () => void } = $props();
+	let {
+		automatic,
+		close,
+		initial
+	}: { automatic: boolean; close: () => void; initial?: Awaited<ReturnType<typeof discover>> } =
+		$props();
 	const copy = $derived($LL.home.migration);
 	let sources = $state<Source[]>([]);
 	let denied = $state<string[]>([]);
@@ -25,12 +31,17 @@
 	let loading = $state(true);
 	let running = $state(false);
 	let stop = $state(false);
+	let confirming = $state(false);
+	const pending = $derived(results.length < sources.length || results.some((r) => !r.id));
+	const editing = $derived(
+		!!initial && (!!globalState.currentProject || globalState.currentPage !== 'home')
+	);
 	let progress = $state(0);
 	let total = $state(0);
 	const statuses = ['done', 'warning', 'duplicate', 'changed', 'failed'] as const;
 
 	onMount(async () => {
-		const scan = await discover();
+		const scan = initial ?? (await discover());
 		sources = scan.sources;
 		denied = scan.denied;
 		loading = false;
@@ -51,11 +62,20 @@
 			stop = true;
 			return;
 		}
+		if (pending) {
+			confirming = !confirming;
+			return;
+		}
+		finish();
+	}
+
+	/** @returns {void} Ferme après transfert ou refus explicite. */
+	function finish() {
 		localStorage.setItem('migration-v4', '1');
 		close();
 	}
 
-	/** @returns {Promise<void>} Ajoute uniquement les sauvegardes choisies par l'utilisateur. */
+	/** @returns {Promise<void>} Remplace la sélection courante par la sauvegarde choisie. */
 	async function choose() {
 		const files = await open({
 			multiple: true,
@@ -64,7 +84,12 @@
 		if (!files) return;
 		loading = true;
 		try {
-			denied.push(...(await selectLegacy(files, sources)));
+			const selected: Source[] = [];
+			denied = await selectLegacy(files, selected);
+			if (selected.length) {
+				await releaseSelection(sources);
+				sources = selected;
+			}
 		} finally {
 			loading = false;
 		}
@@ -102,21 +127,33 @@
 
 	/** @param {number} id Identifiant vérifié. @returns {Promise<void>} Ouverture dans l'éditeur V4. */
 	async function edit(id: number) {
-		if (await openProject(id)) dismiss();
+		if (await openProject(id)) finish();
 	}
 </script>
 
 {#if !automatic || sources.length || denied.length}
-	<div class="modal-wrapper bg-primary">
+	<div class="modal-wrapper bg-primary" class:settings-overlay={!!initial}>
 		<Dialog close={dismiss}>
 			<div class="flex flex-col gap-4 text-primary">
 				<div class="flex items-center gap-2 text-accent-primary text-sm font-semibold">
 					<Icon name="Copy" size={19} /> Quran Caption 4
 				</div>
 				<h2 id="dialog-heading" class="text-xl font-semibold leading-tight">
-					{running || loading ? copy.converting() : results.length ? copy.report() : copy.title()}
+					{confirming
+						? $LL.common.confirmation()
+						: running || loading
+							? copy.converting()
+							: results.length
+								? copy.report()
+								: copy.title()}
 				</h2>
-				{#if running || loading}
+				{#if confirming}
+					<p role="alert" class="text-sm leading-relaxed">{copy.warningClose()}</p>
+					<button class="btn-accent w-full py-3" onclick={() => (confirming = false)}
+						>{copy.resume()}</button
+					>
+					<button onclick={finish}>{copy.skip()}</button>
+				{:else if running || loading}
 					<div role="status" class="grid gap-3">
 						<bdi class="truncate">{current}</bdi>
 						<progress class="w-full h-2" value={loading ? undefined : progress} max={total || 1}
@@ -143,10 +180,6 @@
 							{:else}<p>{copy.empty()}</p>{/each}
 						</div>
 						<p class="text-sm leading-relaxed">{copy.safe()}</p>
-						<p class="text-sm text-secondary leading-relaxed">{copy.notice()}</p>
-						<button class="inline-flex items-center gap-2 text-accent-primary" onclick={choose}
-							><Icon name="FolderOpen" />{copy.choose()}</button
-						>
 					{:else}
 						<div class="flex gap-2 flex-wrap text-sm">
 							{#each statuses as status}
@@ -161,11 +194,11 @@
 								<div class="border-t border-color py-3 grid gap-1 break-words">
 									<div class="flex items-center justify-between gap-2">
 										<bdi class="font-semibold">{r.name}</bdi>
-										{#if r.id}<button
+										{#if r.id && !editing && !pending}<button
 												class="text-accent-primary shrink-0"
 												onclick={() => edit(r.id!)}>{$LL.home.openProject()}</button
 											>
-										{:else}<button class="text-accent-primary" onclick={() => run(i)}
+										{:else if !r.id}<button class="text-accent-primary" onclick={() => run(i)}
 												>{r.status === 'changed' ? copy.copy() : copy.retry()}</button
 											>{/if}
 									</div>
@@ -189,9 +222,13 @@
 								results.length})</button
 						>
 					{/if}
-					<button class:btn-accent={!!results.length} onclick={dismiss}
-						>{results.length ? copy.library() : copy.later()}</button
-					>
+					{#if !results.length}
+						<button class="backup text-accent-primary" onclick={choose}>{copy.choose()}</button>
+					{:else if results.length === sources.length}
+						<button class="btn-accent" onclick={dismiss}
+							>{editing ? $LL.common.close() : copy.library()}</button
+						>
+					{/if}
 				{/if}
 			</div>
 		</Dialog>
@@ -203,6 +240,14 @@
 		min-height: 40px;
 		font-weight: 600;
 		font-size: 14px;
+	}
+	.settings-overlay {
+		top: 0;
+		height: 100%;
+	}
+	button.backup {
+		font-size: 12px;
+		margin-top: -10px;
 	}
 	progress {
 		accent-color: var(--accent-primary);

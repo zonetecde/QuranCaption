@@ -2,6 +2,8 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
+import * as migration from '$lib/services/project/migration/transfer';
+import '../../../../../src/app.css';
 import ModalManager from '$lib/components/modals/ModalManager';
 import SettingsModal from '$lib/components/settings/Settings.svelte';
 import DonationProgressBar, {
@@ -13,6 +15,7 @@ import { VersionService } from '$lib/services/app/VersionService.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 
+vi.mock('$lib/services/project/migration/transfer', { spy: true });
 const ui = globalState.uiState;
 const original = globalState.settings;
 const tab = ui.settingsTab;
@@ -162,4 +165,75 @@ test('preserves input on a compact RTL form when a request fails', async () => {
 	await expect
 		.element(reopened.getByRole('alert'))
 		.toHaveTextContent(new Intl.NumberFormat('ar', { style: 'unit', unit: 'second' }).format(42));
+});
+
+test('aligns About actions, opens only an offered update above settings and resumes pending transfers', async () => {
+	await page.viewport(1440, 900);
+	ui.settingsTab = 'about';
+	const resolve = vi.fn();
+	const scan = vi
+		.mocked(migration.discover)
+		.mockResolvedValue({
+			sources: [{ origin: 'Quran Caption 3', path: 'x', name: '1.json' }],
+			denied: []
+		});
+	const offer = {
+		id: 'v4',
+		version: '4.0.1',
+		title: 'New version',
+		summary: '',
+		date: '',
+		markdown: '',
+		level: 'normal'
+	} as const;
+	const check = vi
+		.spyOn(VersionService, 'checkForUpdates')
+		.mockResolvedValue({ update: null, history: [] });
+	vi.spyOn(VersionService, 'track').mockImplementation(() => {});
+	const view = render(SettingsModal, { resolve });
+	view.container.classList.add('modal-wrapper', 'z-[10000]!');
+	const transfer = view.getByRole('button', { name: 'Transfer older projects' });
+	await expect.element(transfer).toBeVisible();
+	expect(transfer.element().nextElementSibling?.textContent).toContain('Join Discord');
+	const labels = [...view.container.querySelectorAll('.pref-entry > span')];
+	expect(new Set(labels.map((l) => l.getBoundingClientRect().left)).size).toBe(1);
+	const button = view.getByRole('button', { name: 'Check for updates' });
+	await button.click();
+	expect(check).toHaveBeenCalledOnce();
+	expect(document.querySelector('[data-update-modal]')).toBeNull();
+	await view.getByRole('button', { name: 'Release history' }).click();
+	await vi.waitFor(() =>
+		expect(document.querySelector('#update-heading')?.textContent).toContain('Release history')
+	);
+	expect(check).toHaveBeenCalledWith(true);
+	const layer = document.querySelector<HTMLElement>('[data-update-modal]')!;
+	expect(Number(getComputedStyle(layer).zIndex)).toBeGreaterThan(10000);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+	await tick();
+	expect(resolve).not.toHaveBeenCalled();
+	expect(layer.isConnected).toBe(false);
+	VersionService.latestUpdate = offer;
+	check.mockResolvedValue({ update: offer, history: [] });
+	await button.click();
+	await vi.waitFor(() =>
+		expect(document.querySelector('[data-update-modal] h3')?.textContent).toContain(offer.title)
+	);
+	expect(check).toHaveBeenCalledTimes(3);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+	VersionService.latestUpdate = null;
+	await transfer.click();
+	await expect.element(view.getByRole('button', { name: 'Transfer all (1)' })).toBeVisible();
+	expect(scan).toHaveBeenCalledOnce();
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+	await expect
+		.element(view.getByRole('button', { name: 'Close without transferring' }))
+		.toBeVisible();
+	expect(resolve).not.toHaveBeenCalled();
+	view.container.classList.remove('modal-wrapper', 'z-[10000]!');
+	cleanup();
+	scan.mockResolvedValue({ sources: [], denied: [] });
+	const empty = render(SettingsModal, { resolve });
+	await tick();
+	expect(empty.getByRole('button', { name: 'Transfer older projects' }).elements()).toHaveLength(0);
+	localStorage.removeItem('migration-v4');
 });

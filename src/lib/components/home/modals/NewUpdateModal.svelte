@@ -85,6 +85,7 @@
 		const opener = document.activeElement;
 		panel.focus();
 		if (mode === 'install' && entry) void VersionService.startUpdate(entry);
+		else if (mode === 'check' && entry) VersionService.track('notes_opened', entry);
 		else {
 			void VersionService.checkForUpdates(mode === 'history').then((result) => {
 				if (!result || navigated || !panel?.isConnected) return;
@@ -173,11 +174,12 @@
 	aria-labelledby="update-heading"
 	bind:this={panel}
 	use:modalSheet={close}
+	class:empty={!releases.length}
 	class="modal-surface release-modal flex flex-col"
 >
 	<ModalHeader
 		icon="new_releases"
-		title={$LL.home.whatsNew()}
+		title={mode === 'history' && !entry ? $t.updateHistory() : $LL.home.whatsNew()}
 		titleId="update-heading"
 		close={busy ? undefined : close}
 	/>
@@ -331,6 +333,8 @@
 	.release-modal {
 		width: min(820px, 94vw);
 		max-height: 88dvh;
+	}
+	.release-modal:not(.empty) {
 		min-height: min(420px, 78dvh);
 	}
 

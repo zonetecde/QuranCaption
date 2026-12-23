@@ -204,7 +204,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             report("module")
             return
         }
-        if (hostActivity.packageName == "com.qurancaption.qrttdev" &&
+        if (info.metaData?.getBoolean("com.qurancaption.recitation.bundled") == true &&
             info.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             report("ready")
             return

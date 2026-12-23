@@ -3,11 +3,11 @@ export default {
 		entry: 'Transfer proyek lama',
 		title: 'Bawa proyek Anda ke Quran Caption 4',
 		safe: 'Setiap proyek disalin secara terpisah. Proyek asli tetap tersedia di Quran Caption 3 atau Minbar Caption. Anda tidak perlu mencadangkan secara manual.',
-		notice:
-			'Perubahan hanya berlaku di V4. Periksa ukuran teks, gaya, dan animasi pada mesin render baru.',
+		warningClose:
+			'Proyek yang belum ditransfer tidak akan muncul di Quran Caption 4. Sebaiknya transfer sekarang. Anda juga dapat melanjutkan melalui Pengaturan → Bantuan dan tentang.',
 		start: 'Transfer semua',
-		later: 'Nanti',
-		choose: 'Pilih cadangan JSON atau ZIP',
+		skip: 'Tutup tanpa mentransfer',
+		choose: 'Pilih cadangan V3 berformat JSON atau ZIP sebagai gantinya',
 		denied: 'Tidak dapat membaca',
 		empty: 'Tidak ditemukan proyek lama di perangkat ini.',
 		stop: 'Berhenti setelah proyek ini',

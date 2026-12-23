@@ -507,6 +507,7 @@
 		transform: translateX(50%);
 	}
 	.home-search input {
+		outline: none;
 		font-size: 12px;
 		padding: 0;
 		border: none;

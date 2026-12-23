@@ -16,7 +16,7 @@
 		go,
 		migrate
 	}: {
-		migrate: (scan: Awaited<ReturnType<typeof discover>>) => void;
+		migrate: (scan: Awaited<ReturnType<typeof discover>> | 'previews') => void;
 		go: (id: 'bug' | 'idea' | 'review' | 'support') => void;
 	} = $props();
 	const entries = [
@@ -30,7 +30,12 @@
 	let pending = $state.raw<Awaited<ReturnType<typeof discover>>>();
 	onMount(() => {
 		void VersionService.getAppVersion().then((value) => (version = value));
-		void discover().then((scan) => (pending = scan));
+		if (!localStorage.getItem('migration-v4-complete'))
+			void discover(true).then((scan) => {
+				pending = scan;
+				if (!scan.sources.length && !scan.denied.length)
+					localStorage.setItem('migration-v4-complete', '1');
+			});
 	});
 
 	/** @param {MouseEvent} event Bouton de vérification. @returns {Promise<void>} Affiche uniquement une offre disponible. */
@@ -83,6 +88,11 @@
 		<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
 	</button>
 {/if}
+<button type="button" class="pref-entry" onclick={() => migrate('previews')}>
+	<Icon name="Images" size={18} />
+	<span>{$LL.home.migration.fillPreviews()}</span>
+	<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
+</button>
 {#each entries as [icon, id]}
 	<button class="pref-entry" onclick={() => (id === 'discord' ? openDiscord() : go(id))}>
 		<svg width="18" height="18" aria-hidden="true"

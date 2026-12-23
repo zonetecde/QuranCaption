@@ -1,5 +1,15 @@
 export default {
 	migration: {
+		fillPreviews: 'Buat gambar mini yang belum ada',
+		previewHint:
+			'Gambar mini mempercantik halaman beranda dan memudahkan Anda mengenali proyek. Pembuatannya dapat memperlambat transfer di komputer dengan kinerja rendah.',
+		previewChoice: 'Buat gambar mini untuk proyek mana?',
+		allPreviews: 'Semua proyek',
+		recentPreviews: '30 proyek yang terakhir diedit',
+		noPreviews: 'Tidak ada',
+		generating: 'Membuat gambar mini',
+		created: 'Gambar mini dibuat',
+
 		entry: 'Transfer proyek lama',
 		title: 'Bawa proyek Anda ke Quran Caption 4',
 		safe: 'Setiap proyek disalin secara terpisah. Proyek asli tetap tersedia di Quran Caption 3 atau Minbar Caption. Anda tidak perlu mencadangkan secara manual.',

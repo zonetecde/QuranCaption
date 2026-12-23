@@ -59,7 +59,7 @@
 	const resources: Tab[] = isWindows ? ['media-dependencies', 'resources'] : ['resources'];
 	let index = $state(!ui.openSettingsSectionDirectly);
 	let query = $state('');
-	let migration = $state.raw<Awaited<ReturnType<typeof discover>>>();
+	let migration = $state.raw<Awaited<ReturnType<typeof discover>> | 'previews'>();
 	let search: HTMLInputElement;
 	let content: HTMLElement;
 	const tab = $derived<Tab>(ui.settingsTab === 'contact' ? 'about' : ui.settingsTab);
@@ -317,7 +317,9 @@
 		</div>
 	</div>
 </div>
-{#if migration}
+{#if migration === 'previews'}
+	<LegacyMigration automatic={false} previewsOnly close={() => (migration = undefined)} />
+{:else if migration}
 	<LegacyMigration automatic={false} initial={migration} close={() => resolve(false)} />
 {/if}
 
@@ -594,9 +596,7 @@
 	@media (width<64rem) {
 		.preferences {
 			width: 100vw;
-			height: calc(
-				var(--visible-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
-			);
+			height: calc(var(--visible-height, 100dvh) - var(--modal-top) - env(safe-area-inset-bottom));
 			border: none;
 			border-radius: 0;
 		}

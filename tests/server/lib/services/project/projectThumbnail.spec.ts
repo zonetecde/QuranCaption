@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { exists } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { TrackType } from '$lib/classes/enums';
 import { Project } from '$lib/classes/project/Project';
@@ -15,6 +16,30 @@ vi.mock('@tauri-apps/api/core', async (original) => ({
 }));
 vi.mock('$lib/platform/appData', () => ({ v4Path: vi.fn().mockResolvedValue('test.preview') }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ exists: vi.fn().mockResolvedValue(false) }));
+
+it('renders a relocated Minbar asset without changing the saved path', async () => {
+	const content = await ProjectContent.getDefaultProjectContent('speech');
+	const project = new Project(
+		new ProjectDetail('Test', 'Name', undefined, undefined, null, null, 'speech'),
+		content
+	);
+	const path = 'C:/data/com.minbarstudio/assets/1/video.mp4';
+	const asset = content.addAssetHeadless(path)!;
+	asset.exists = false;
+	content.timeline.getTrack(TrackType.Video).clips = [new AssetClip(0, 4000, asset.id)];
+	const alternate = 'C:/data/com.minbarcaption/assets/1/video.mp4';
+	vi.mocked(exists).mockImplementation(async (p) => p === alternate);
+	const render = vi.mocked(invoke).mockClear().mockResolvedValue(new ArrayBuffer(0));
+	await migrationThumbnail(project);
+	expect(render).toHaveBeenCalledWith(
+		'render_preset_preview',
+		expect.objectContaining({
+			media: expect.objectContaining({ videos: [expect.objectContaining({ path: alternate })] })
+		})
+	);
+	expect(asset.filePath).toBe(path);
+	vi.mocked(exists).mockResolvedValue(false);
+});
 
 it.each(['recitation', 'speech'] as const)(
 	'freezes the central %s subtitle outside fades without changing the project',

@@ -13,7 +13,6 @@ import {
 import { BatchService } from '$lib/services/batch/BatchService';
 import { Utilities } from '$lib/core/Utilities';
 import type { BatchProjectItem } from '$lib/classes/project/Batch';
-import { migrationThumbnail } from '../projectThumbnail';
 import { ProjectService } from '../ProjectService';
 import { candidates, convertLegacy, parseLegacy, type Installed } from './convert';
 
@@ -54,8 +53,9 @@ async function published(receipt: string) {
 		return id as number;
 }
 
-/** @returns {Promise<object>} Projets privés dont la révision actuelle reste à transférer. */
-export async function discover() {
+/** @param {boolean} [resumeOnly] Ignore les copies déjà transférées, même supprimées ensuite.
+ * @returns {Promise<object>} Projets privés dont la révision actuelle reste à transférer. */
+export async function discover(resumeOnly = false) {
 	const sources: Source[] = [],
 		denied: string[] = [];
 	for (const origin of ['Quran Caption 3', 'Minbar Caption'] as const) {
@@ -78,6 +78,19 @@ export async function discover() {
 	if (sources.length) {
 		const folder = await v4Path('migration');
 		const receipts = new Set((await readDir(folder).catch(() => [])).map((f) => f.name));
+		if (resumeOnly && receipts.size) {
+			const completed = new Set<string>();
+			for (const file of receipts) {
+				if (!file.endsWith('.json')) continue;
+				try {
+					const saved = JSON.parse(await readTextFile(await join(folder, file)));
+					if (Number.isSafeInteger(saved.id)) completed.add(saved.origin + '/' + saved.filename);
+				} catch {
+					// Un reçu illisible ne suffit pas à masquer un projet.
+				}
+			}
+			return { sources: sources.filter((s) => !completed.has(s.origin + '/' + s.name)), denied };
+		}
 		if (receipts.size) {
 			for (let i = sources.length - 1; i >= 0; i--) {
 				try {
@@ -205,13 +218,13 @@ async function media(path: string, source: Source, id: number, copies: Map<strin
 
 /** @param {Source} source Origine en lecture seule. @param {Installed[]} installed Éditions disponibles.
  * @param {(name:string)=>void} progress Nom du projet lu. @param {boolean} [newCopy] Nouvelle révision acceptée.
- * @returns {Promise<Result & {thumbnail?: Promise<void>}>} Résultat individuel, réutilisable après interruption. */
+ * @returns {Promise<Result>} Résultat individuel, réutilisable après interruption. */
 export async function transfer(
 	source: Source,
 	installed: Installed[],
 	progress: (name: string) => void,
 	newCopy = false
-): Promise<Result & { thumbnail?: Promise<void> }> {
+): Promise<Result> {
 	let name = source.name;
 	const copies = new Map<string, string>();
 	let staged: string | undefined;
@@ -280,8 +293,13 @@ export async function transfer(
 			receipt,
 			JSON.stringify({ ...result, origin: source.origin, filename: source.name, hash })
 		);
-		const project = await ProjectService.publishMigration(id);
-		return { ...result, thumbnail: migrationThumbnail(project) };
+		try {
+			await ProjectService.publishMigration(id);
+		} catch (error) {
+			await remove(receipt).catch(() => {});
+			throw error;
+		}
+		return result;
 	} catch (error) {
 		// Seuls les fichiers créés ici peuvent être retirés avant la publication.
 		if (staged) await remove(staged).catch(() => {});

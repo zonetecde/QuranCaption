@@ -692,6 +692,10 @@ html[dir='rtl'] .rtl-mirror {
 	background: color-mix(in srgb, var(--bg-primary) 55%, var(--bg-secondary));
 }
 
+:root {
+	--modal-top: max(44px, calc(env(safe-area-inset-top, 0px) + 16px));
+}
+
 .modal-wrapper {
 	position: fixed;
 	top: var(--titlebar-height);
@@ -709,7 +713,7 @@ html[dir='rtl'] .rtl-mirror {
 	.modal-wrapper {
 		top: 0;
 		height: var(--visible-height, 100dvh);
-		padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+		padding: var(--modal-top) 0 env(safe-area-inset-bottom);
 	}
 	.modal-wrapper > :not(.compact-sheet-content) {
 		max-height: 100%;
@@ -722,7 +726,7 @@ html[dir='rtl'] .rtl-mirror {
 
 .compact-sheet-wrapper {
 	align-items: flex-end !important;
-	padding: 28px 0 0 !important;
+	padding: var(--modal-top) 0 0 !important;
 	background: rgb(0 0 0 / 45%);
 	height: var(--visible-height, 100dvh) !important;
 	inset-block-start: 0 !important;

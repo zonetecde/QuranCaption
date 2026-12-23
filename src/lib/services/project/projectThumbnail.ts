@@ -71,11 +71,30 @@ async function publish(id: number, preview: Thumbnail, signal: AbortSignal) {
 async function refresh(project: Project, signal: AbortSignal, migrating = false) {
 	const { id } = project.detail;
 	const previous = await readThumbnail(id);
-	if (signal.aborted) return;
+	if (signal.aborted || (migrating && (previous?.jpeg || previous?.peaks))) return;
 	const fps = playbackFps(project.projectEditorState.export.fps);
 	const media = nativeMedia(project, fps);
+	if (migrating) {
+		// Une piste manquante ne doit pas masquer les autres images ou la forme d’onde.
+		const missing = new Set<string>();
+		for (const asset of project.content.assets) {
+			const path = asset.filePath;
+			if (asset.exists || (await exists(path).catch(() => false))) continue;
+			// Les anciens projets Minbar conservent parfois le nom du dossier précédent.
+			const alternate = path.replace(
+				/([\\/])com\.minbarstudio([\\/]assets[\\/])/i,
+				'$1com.minbarcaption$2'
+			);
+			if (alternate !== path && (await exists(alternate).catch(() => false))) {
+				for (const clip of [...media.videos, ...media.audios])
+					if (clip.path === path) clip.path = alternate;
+			} else missing.add(path);
+		}
+		media.videos = media.videos.filter((v) => !missing.has(v.path));
+		media.audios = media.audios.filter((a) => !missing.has(a.path));
+	}
 	const shots = media.videos.filter((v) => v.appearance.settings?.opacity !== 0);
-	if (!shots.length) {
+	if (!shots.length && (!migrating || media.audios.length)) {
 		const audio = media.audios[0];
 		const samples =
 			audio &&
@@ -101,7 +120,10 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 		}))
 		.filter((w) => w.end > w.start)
 		.sort((a, b) => a.start - b.start);
-	const longest = shots.reduce((a, b) => (a.end - a.start >= b.end - b.start ? a : b));
+	if (!shots.length) windows.push({ start: 0, end: media.duration * 1000 });
+	const longest = shots.length
+		? shots.reduce((a, b) => (a.end - a.start >= b.end - b.start ? a : b))
+		: { start: 0, end: media.duration, appearance: { fadeIn: 0, fadeOut: 0 } };
 	const duration = (longest.end - longest.start) * 1000;
 	const startMs = longest.start * 1000 + Math.min(duration * 0.45, longest.appearance.fadeIn);
 	const endMs = longest.end * 1000 - Math.min(duration * 0.45, longest.appearance.fadeOut);
@@ -143,7 +165,7 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 		}
 	}
 	const [caption] = nativeCaptions(project, fps, [timeMs, timeMs + 0.001]);
-	if (!caption) return;
+	if (!caption || (!shots.length && !caption.rows.length)) return;
 	await resolveWordGuides([caption]);
 	// Fige le texte à sa taille et à son opacité de repos, même si les deux fondus se chevauchent.
 	for (const row of caption.rows) {
@@ -175,7 +197,7 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 }
 
 /**
- * Compose la miniature dans la file GPU pendant la conversion du projet suivant.
+ * Compose une miniature manquante dans la file GPU.
  * @param {Project} project Projet déjà publié.
  * @returns {Promise<void>} Fin de la tentative, même si le média est illisible.
  */

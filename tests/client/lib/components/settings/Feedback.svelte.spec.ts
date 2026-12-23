@@ -171,12 +171,10 @@ test('aligns About actions, opens only an offered update above settings and resu
 	await page.viewport(1440, 900);
 	ui.settingsTab = 'about';
 	const resolve = vi.fn();
-	const scan = vi
-		.mocked(migration.discover)
-		.mockResolvedValue({
-			sources: [{ origin: 'Quran Caption 3', path: 'x', name: '1.json' }],
-			denied: []
-		});
+	const scan = vi.mocked(migration.discover).mockResolvedValue({
+		sources: [{ origin: 'Quran Caption 3', path: 'x', name: '1.json' }],
+		denied: []
+	});
 	const offer = {
 		id: 'v4',
 		version: '4.0.1',
@@ -194,7 +192,9 @@ test('aligns About actions, opens only an offered update above settings and resu
 	view.container.classList.add('modal-wrapper', 'z-[10000]!');
 	const transfer = view.getByRole('button', { name: 'Transfer older projects' });
 	await expect.element(transfer).toBeVisible();
-	expect(transfer.element().nextElementSibling?.textContent).toContain('Join Discord');
+	expect(transfer.element().nextElementSibling?.textContent).toContain(
+		'Generate missing thumbnails'
+	);
 	const labels = [...view.container.querySelectorAll('.pref-entry > span')];
 	expect(new Set(labels.map((l) => l.getBoundingClientRect().left)).size).toBe(1);
 	const button = view.getByRole('button', { name: 'Check for updates' });
@@ -235,5 +235,8 @@ test('aligns About actions, opens only an offered update above settings and resu
 	const empty = render(SettingsModal, { resolve });
 	await tick();
 	expect(empty.getByRole('button', { name: 'Transfer older projects' }).elements()).toHaveLength(0);
+	await empty.getByRole('button', { name: 'Generate missing thumbnails' }).click();
+	await expect.element(empty.getByText('Thumbnails created · 0')).toBeVisible();
+	localStorage.removeItem('migration-v4-complete');
 	localStorage.removeItem('migration-v4');
 });

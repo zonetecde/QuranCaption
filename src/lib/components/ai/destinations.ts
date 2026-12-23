@@ -1,3 +1,8 @@
+import { globalState } from '$lib/runes/globalState.svelte';
+import { desktopShortcuts, isWindows } from '$lib/platform/capabilities';
+import { preferences } from '$lib/i18n/preferences';
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { translationLock } from '$lib/editor/translations/translationEdits';
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -8,7 +13,33 @@ import { goToSubtitleClip } from '$lib/services/subtitles/SubtitleNavigation';
 import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
+type Section = typeof globalState.uiState.settingsTab;
+
+/** @returns {Partial<Record<Section, string>>} Chemins disponibles dans les paramètres de cet appareil. */
+export function settingsMenu(): Partial<Record<Section, string>> {
+	const t = get(preferences);
+	return {
+		support: t.support(),
+		theme: t.look(),
+		'default-values': t.edit(),
+		...(desktopShortcuts ? { shortcuts: get(LL).settings.shortcuts() } : {}),
+		'ai-key': t.ai() + ' → ' + t.text(),
+		'transcript-key': t.ai() + ' → ' + t.audio(),
+		'ai-batches': t.ai() + ' → ' + t.queries(),
+		'hugging-face': t.account() + ' → Hugging Face',
+		'quran-foundation': t.account() + ' → Quran.com',
+		...(isWindows ? { 'media-dependencies': t.files() + ' → ' + t.media() } : {}),
+		resources: isWindows ? t.files() + ' → ' + t.quran() : t.files(),
+		backup: t.data(),
+		bug: t.bug(),
+		idea: t.idea(),
+		review: t.review(),
+		about: t.help()
+	};
+}
+
 type Route =
+	| `settings:${Section}`
 	| 'settings'
 	| 'exports'
 	| `translate:${string}`
@@ -28,6 +59,14 @@ type Route =
 export function destinations(project: Project | null) {
 	const routes = new Map<Route, () => void>();
 	routes.set('settings', () => document.getElementById('qc-settings')?.click());
+	for (const section of Object.keys(settingsMenu()) as Section[]) {
+		routes.set(`settings:${section}`, () => {
+			const ui = globalState.uiState;
+			ui.settingsTab = section;
+			ui.openSettingsSectionDirectly = true;
+			ui.isSettingsOpen = true;
+		});
+	}
 	routes.set('exports', () => document.getElementById('export-button')?.click());
 	if (project) {
 		const editor = project.projectEditorState;

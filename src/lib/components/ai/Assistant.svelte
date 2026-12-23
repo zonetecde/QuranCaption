@@ -13,7 +13,7 @@
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { encodeProject } from '$lib/editor/session/projectFile';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { destinations } from './destinations';
+	import { destinations, settingsMenu } from './destinations';
 	import { prepare, targets, validateReply, type Reply } from '$lib/services/ai/assistant';
 	import { coverImage, presetCoverTimes } from '$lib/services/styles/presetScene';
 	import { getStyleName } from '$lib/i18n/styleMapper';
@@ -193,6 +193,7 @@
 			const editor = owner?.projectEditorState;
 			const context = {
 				language: $locale,
+				settingsMenu: settingsMenu(),
 				platform: isAndroid ? 'android' : 'desktop',
 				version: globalState.settings?.appVersion,
 				build: import.meta.env.MODE,
@@ -366,7 +367,7 @@
 				/>
 			{/if}
 			<div class="head">
-				<strong>{copy.community()}</strong>
+				<strong>Dotty · {copy.community()}</strong>
 				{#if dock.tools && !mobile && !dock.full}<button
 						aria-label={copy.tools()}
 						title={copy.tools()}
@@ -414,7 +415,7 @@
 					{#if !current.messages.length && !current.busy}
 						<div class="welcome">
 							<span class="material-icons-outlined text-accent">forum</span>
-							<h2>{copy.community()}</h2>
+							<h2>Dotty</h2>
 							{#each examples as example (example)}<button
 									class="suggest"
 									onclick={() => {

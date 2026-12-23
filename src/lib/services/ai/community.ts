@@ -117,7 +117,7 @@ export async function community(
 				!data.usage?.length ||
 				!data.usage.every(
 					(call: { model: string; effort: string }) =>
-						call.model === 'gpt-6-luna' && call.effort === 'high'
+						call.model === 'gpt-6-luna' && ['low', 'medium', 'high'].includes(call.effort)
 				)
 			)
 				throw new Error(copy.invalid());

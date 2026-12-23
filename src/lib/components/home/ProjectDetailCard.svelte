@@ -26,17 +26,33 @@
 
 	let {
 		projectDetail = $bindable(),
+		selectedIds = $bindable<number[]>([]),
+		selectionMenu,
 		featured = false,
 		draggable = false,
 		isActiveDrag = false,
 		onProjectDragStart
 	}: {
 		projectDetail: ProjectDetail;
+		selectedIds?: number[];
+		selectionMenu?: ReturnType<typeof ContextMenu>;
 		featured?: boolean;
 		draggable?: boolean;
 		isActiveDrag?: boolean;
 		onProjectDragStart?: (projectDetail: ProjectDetail, event: PointerEvent) => void;
 	} = $props();
+
+	const selected = $derived(selectedIds.includes(projectDetail.id));
+
+	/** Ouvre le menu de la sélection ou celui du projet ciblé.
+	 * @param {MouseEvent} event Clic sur la carte ou son menu.
+	 * @returns {void}
+	 */
+	function showMenu(event: MouseEvent): void {
+		if (!selected) selectedIds = [];
+		if (selectedIds.length > 1) selectionMenu?.show(event);
+		else contextMenu?.show(event);
+	}
 
 	let isListView = $derived(
 		(globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
@@ -118,13 +134,29 @@
 >
 	<button
 		class="open"
+		aria-pressed={selected}
 		aria-label={(featured ? $LL.home.library.resume() : $LL.home.openProject()) +
 			' ' +
 			projectDetail.name}
-		onclick={openProjectButtonClick}
-		oncontextmenu={(event) => contextMenu?.show(event)}
+		onclick={(event) => {
+			if (event.ctrlKey || event.metaKey) {
+				selectedIds = selected
+					? selectedIds.filter((id) => id !== projectDetail.id)
+					: [...selectedIds, projectDetail.id];
+				return;
+			}
+			selectedIds = [];
+			void openProjectButtonClick();
+		}}
+		oncontextmenu={showMenu}
 		onpointerdown={(event) => {
-			if (draggable && event.button === 0 && event.pointerType === 'mouse') {
+			if (
+				draggable &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				event.button === 0 &&
+				event.pointerType === 'mouse'
+			) {
 				event.preventDefault();
 				onProjectDragStart?.(projectDetail, event);
 			}
@@ -179,7 +211,7 @@
 					class="more"
 					aria-label={$LL.common.actions()}
 					aria-haspopup="menu"
-					onclick={(e) => contextMenu?.show(e)}><Icon name="Ellipsis" /></button
+					onclick={showMenu}><Icon name="Ellipsis" /></button
 				>
 			</div>
 			<div data-project-reciter dir="auto" class="by truncate">{person}</div>
@@ -205,7 +237,7 @@
 	{#if featured}<button
 			class="more banner-menu"
 			aria-label={$LL.common.actions()}
-			onclick={(e) => contextMenu?.show(e)}><Icon name="Ellipsis" /></button
+			onclick={showMenu}><Icon name="Ellipsis" /></button
 		>{/if}
 </article>
 {#if showProjectDetails}
@@ -345,6 +377,10 @@
 		position: relative;
 		cursor: pointer;
 		z-index: 2;
+	}
+	.open[aria-pressed='true'] {
+		outline: 2px solid var(--accent-primary);
+		outline-offset: 2px;
 	}
 	.open {
 		position: absolute;

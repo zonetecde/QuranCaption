@@ -4,7 +4,6 @@
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { openProject } from '$lib/editor/session/openProject';
 	import {
 		discover,
 		restoreGroups,
@@ -125,11 +124,6 @@
 			running = false;
 		}
 	}
-
-	/** @param {number} id Identifiant vérifié. @returns {Promise<void>} Ouverture dans l'éditeur V4. */
-	async function edit(id: number) {
-		if (await openProject(id)) finish();
-	}
 </script>
 
 {#if !automatic || sources.length || denied.length}
@@ -190,20 +184,25 @@
 									>{/if}
 							{/each}
 						</div>
-						<div class="max-h-[42dvh] overflow-y-auto text-sm">
+						<ul
+							class="max-h-[42dvh] min-w-0 overflow-y-auto overflow-x-hidden text-sm [overflow-wrap:anywhere]"
+						>
 							{#each results as r, i}
-								<div class="border-t border-color py-3 grid gap-1 break-words">
-									<div class="flex items-center justify-between gap-2">
-										<bdi class="font-semibold">{r.name}</bdi>
-										{#if r.id && !editing && !pending}<button
-												class="text-accent-primary shrink-0"
-												onclick={() => edit(r.id!)}>{$LL.home.openProject()}</button
+								<li class="border-t border-color py-2.5 pe-2 flex flex-col gap-1">
+									<div class="flex items-center gap-2">
+										<bdi class="min-w-0 flex-1 font-semibold">{r.name}</bdi>
+										{#if r.status === 'done'}
+											<span class="text-green-500" role="img" aria-label={copy.done()}
+												><Icon name="CircleCheck" size={16} /></span
 											>
-										{:else if !r.id}<button class="text-accent-primary" onclick={() => run(i)}
+										{:else if !r.id}
+											<button class="text-accent-primary" onclick={() => run(i)}
 												>{r.status === 'changed' ? copy.copy() : copy.retry()}</button
-											>{/if}
+											>
+										{/if}
 									</div>
-									<span class="text-secondary">{copy[r.status]()}</span>
+									{#if r.status !== 'done'}<span class="text-secondary">{copy[r.status]()}</span
+										>{/if}
 									{#if r.error}<bdi>{r.error}</bdi>{/if}
 									{#if r.batch}<span>{copy.batch()}</span>{/if}
 									{#if r.local?.length}<span>{copy.local()} — {r.local.join(', ')}</span>{/if}
@@ -213,9 +212,9 @@
 												>{r.issues.join(', ')}</bdi
 											>
 										</details>{/if}
-								</div>
+								</li>
 							{/each}
-						</div>
+						</ul>
 					{/if}
 					{#if results.length < sources.length}
 						<button class="btn-accent w-full py-3" onclick={() => run()}

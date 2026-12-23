@@ -1,3 +1,5 @@
+import ModalManager from '$lib/components/modals/ModalManager';
+import Exporter from '$lib/services/export/Exporter';
 import { open } from '@tauri-apps/plugin-dialog';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { tick } from 'svelte';
@@ -251,3 +253,57 @@ test('imports .qc and .qc.zip packages including Android duplicate names from Ho
 	container.querySelector<HTMLButtonElement>('button.secondary[aria-label]')!.click();
 	await expect.poll(() => packages.mock.calls.flat()).toEqual(paths);
 });
+
+test.each(['grid', 'list'] as const)(
+	'acts only on Ctrl-selected projects in %s view',
+	async (view) => {
+		globalState.settings = new Settings();
+		globalState.settings.persistentUiState.projectCardView = view;
+		const projects = ['One', 'Two', 'Three'].map((name) => new ProjectDetail(name, 'Person'));
+		projects[0].starred = true;
+		globalState.userProjectsDetails = projects;
+		vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+		vi.spyOn(VersionService, 'init').mockReturnValue(new Promise(() => {}));
+		vi.spyOn(BatchService, 'loadUserBatchesDetails').mockResolvedValue([]);
+		const star = vi.spyOn(ProjectService, 'updateLibrary').mockResolvedValue(undefined);
+		const confirm = vi
+			.spyOn(ModalManager, 'confirmModal')
+			.mockResolvedValueOnce(false)
+			.mockResolvedValue(true);
+		const remove = vi.spyOn(ProjectService, 'deleteMany').mockResolvedValue(undefined);
+		const load = vi
+			.spyOn(ProjectService, 'load')
+			.mockResolvedValue({} as Awaited<ReturnType<typeof ProjectService.load>>);
+		const save = vi.spyOn(Exporter, 'exportProjectData').mockResolvedValue(undefined);
+		const { container } = render(Home);
+		const cards = projects
+			.slice(0, 2)
+			.map(
+				(p) =>
+					container.querySelector<HTMLButtonElement>('[data-project-card="' + p.id + '"] .open')!
+			);
+		for (const action of [0, 1, 2, 2]) {
+			for (const card of cards) {
+				if (card.getAttribute('aria-pressed') !== 'true')
+					card.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+			}
+			await tick();
+			expect(container.querySelectorAll('.open[aria-pressed=true]')).toHaveLength(2);
+			cards[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+			await tick();
+			const items = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
+			expect(items).toHaveLength(3);
+			items[action].click();
+			await tick();
+			if (confirm.mock.calls.length === 1) expect(remove).not.toHaveBeenCalled();
+		}
+		expect(star).toHaveBeenCalledExactlyOnceWith(projects[1].id, 'toggleStar');
+		expect(save).toHaveBeenCalledTimes(2);
+		expect(load).not.toHaveBeenCalledWith(projects[2].id);
+		expect(confirm).toHaveBeenCalledTimes(2);
+		expect(remove).toHaveBeenCalledExactlyOnceWith(
+			expect.arrayContaining(projects.slice(0, 2).map((p) => p.id))
+		);
+		expect(remove.mock.calls[0][0]).toHaveLength(2);
+	}
+);

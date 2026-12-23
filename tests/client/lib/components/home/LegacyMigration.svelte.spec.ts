@@ -53,7 +53,12 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 			.mockImplementationOnce(async (_s, _e, progress) => {
 				progress('02');
 				await pending.promise;
-				return { status: 'warning', name: '02', id: 11, missing: ['audio.wav'] };
+				return {
+					status: 'warning',
+					name: '02'.repeat(60),
+					id: 11,
+					missing: ['folder/'.repeat(20) + 'audio.wav']
+				};
 			});
 		const close = vi.fn();
 		const screen = render(LegacyMigration, { automatic: true, close });
@@ -78,6 +83,14 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 		pending.resolve();
 		await expect.element(screen.getByText(copy.report())).toBeVisible();
 		expect(panel.textContent).toContain('audio.wav');
+		const list = panel.querySelector('ul')!;
+		expect(list.querySelectorAll('li')).toHaveLength(2);
+		expect(list.querySelectorAll('button')).toHaveLength(0);
+		expect(list.querySelectorAll('[role=img]')).toHaveLength(1);
+		expect(list.querySelector('li [role=img]')?.getAttribute('aria-label')).toBe(copy.done());
+		expect(list.textContent).toContain(copy.warning());
+		expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
+		expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
 		if (lang === 'fr')
 			await page.screenshot({ path: '__screenshots__/migration-report.png', element: panel });
 		await screen.getByRole('button', { name: copy.library() }).click();

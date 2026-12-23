@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { time, labels, renderClock } from '../export/monitor';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -38,6 +39,14 @@
 	);
 	let progress = $state(0);
 	let total = $state(0);
+	let started = $state(0);
+	let baseline = $state(0);
+	const elapsed = $derived(running ? Math.max(0, $renderClock - started) : 0);
+	const remaining = $derived(
+		progress > baseline && elapsed > 0
+			? (elapsed * (total - progress)) / (progress - baseline)
+			: NaN
+	);
 	const statuses = ['done', 'warning', 'duplicate', 'changed', 'failed'] as const;
 
 	onMount(async () => {
@@ -104,21 +113,31 @@
 		const first = retry ?? results.length;
 		progress = retry === undefined ? first : 0;
 		total = retry === undefined ? sources.length : 1;
+		baseline = progress;
+		started = Date.now();
+		let preview: Promise<void> | undefined;
 		current = sources[first].name;
 		try {
 			const installed = await localEditions();
 			for (let i = first; i < sources.length && !stop; i++) {
 				current = sources[i].name;
 				await new Promise((resolve) => setTimeout(resolve, 16));
-				results[i] = await transfer(
+				const { thumbnail, ...result } = await transfer(
 					sources[i],
 					installed,
 					(name) => (current = name),
 					results[i]?.status === 'changed'
 				);
-				progress++;
+				results[i] = result;
+				// Au plus une miniature en attente derrière celle en cours.
+				await preview;
+				preview = thumbnail?.then(() => {
+					progress++;
+				});
+				if (!thumbnail) progress++;
 				if (retry !== undefined) break;
 			}
+			await preview;
 			if (!stop && results.length === sources.length) await restoreGroups(sources, results);
 		} finally {
 			running = false;
@@ -154,7 +173,17 @@
 						<progress class="w-full h-2" value={loading ? undefined : progress} max={total || 1}
 						></progress>
 						{#if running}
-							<strong>{progress} / {total}</strong>
+							<div class="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+								<strong dir="ltr">{progress} / {total}</strong>
+								<span class="text-secondary"
+									>{$labels.elapsed()} <bdi dir="ltr">{time(elapsed)}</bdi></span
+								>
+								<span class="text-secondary"
+									>{$labels.remaining()}
+									<bdi dir="ltr">{Number.isFinite(remaining) ? '≈ ' : ''}{time(remaining)}</bdi
+									></span
+								>
+							</div>
 							<button disabled={stop} onclick={() => (stop = true)}>{copy.stop()}</button>
 						{/if}
 					</div>

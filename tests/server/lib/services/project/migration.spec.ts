@@ -87,8 +87,24 @@ it('preserves partial ranges, a manual correction, pauses, local styles and hist
 			videoStyle: {
 				styles: ['global', 'arabic', old.name].map((target) => ({
 					target,
-					categories: [],
-					overrides: { 5: { 'font-size': 71 } }
+					categories:
+						target === 'global'
+							? [{ id: 'global', styles: [{ id: 'fade-duration', value: 500 }] }]
+							: [
+									{
+										id: 'background',
+										styles: [
+											{ id: 'background-enable', value: true },
+											{ id: 'enable-wbw-highlight', value: target === 'arabic' },
+											{ id: 'wbw-color', value: '#facc15' },
+											{ id: 'max-height', value: target === 'arabic' ? 0 : 140 }
+										]
+									}
+								],
+					overrides: {
+						5: { 'font-size': 71 },
+						...(target === 'arabic' ? { 7: { 'enable-wbw-highlight': false } } : {})
+					}
 				}))
 			}
 		}
@@ -110,7 +126,96 @@ it('preserves partial ranges, a manual correction, pauses, local styles and hist
 		startWordIndex: 2,
 		translations: { [current.name]: { text: 'manual', status: 'reviewed', isBruteForce: true } }
 	});
-	expect(saved.content.videoStyle.styles[1].overrides).toEqual({ 5: { 'font-size': 71 } });
+	const styles = saved.content.videoStyle.styles as {
+		values: Record<string, unknown>;
+		overrides?: unknown;
+	}[];
+	const arabic = styles[1];
+	expect(arabic.overrides).toMatchObject({
+		5: { 'font-size': 71 },
+		7: { 'animation-11': '', 'wbw-enable': false }
+	});
+	expect(arabic.values['wbw-color']).toBe('#facc15');
+	expect(JSON.parse(String(arabic.values['animation-11']))).toMatchObject({
+		variant: 0,
+		sync: 'word',
+		fadeIn: 500,
+		fadeOut: 500
+	});
+	expect(styles[2].values['animation-11']).toBeUndefined();
+	// Le fond V3 est un bloc indépendant, même lorsque sa hauteur est nulle.
+	for (const [index, height] of [0, 140].entries()) {
+		const values = styles[index + 1].values;
+		for (const edge of ['animation-0', 'animation-1'])
+			expect(JSON.parse(String(values[edge]))).toEqual({
+				variant: 0,
+				duration: 250,
+				easing: 'linear'
+			});
+		expect(values).toMatchObject({
+			'background-enable': true,
+			'max-height': height,
+			'fit-text-to-box': true
+		});
+	}
+});
+
+it('positions the fitted image within the V3 zoomed frame and keeps a fallback for missing media', async () => {
+	vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+	const raw = JSON.stringify({
+		detail: { name: 'Image', id: 1, reciter: 'R' },
+		content: {
+			assets: [
+				{
+					id: 3,
+					type: 'image',
+					fileName: 'image.webp',
+					filePath: 'image.webp',
+					duration: { ms: 0 }
+				}
+			],
+			timeline: {
+				tracks: ['CustomText', 'Subtitle', 'Video', 'Audio'].map((type) => ({
+					type,
+					clips:
+						type === 'Video' ? [{ id: 4, assetId: 3, type: 'Asset', startTime: 0, endTime: 0 }] : []
+				}))
+			},
+			projectTranslation: { addedTranslationEditions: [], versesTranslations: {} },
+			videoStyle: {
+				styles: [
+					{
+						target: 'global',
+						categories: [
+							{
+								id: 'global',
+								styles: [
+									{ id: 'video-dimension', value: { width: 1920, height: 1080 } },
+									{ id: 'media-scale', value: 132 },
+									{ id: 'media-position-x', value: 76 },
+									{ id: 'media-position-y', value: -25 }
+								]
+							}
+						]
+					},
+					{ target: 'arabic', categories: [] }
+				]
+			}
+		}
+	});
+	const { file, issues } = await convertLegacy(parseLegacy(raw), 2, [], async () => ({
+		width: 1887,
+		height: 1258
+	}));
+	expect(file.content.timeline.tracks[2].clips[0]).toMatchObject({
+		adjustments: { x: expect.closeTo(-4.3225, 4), y: 4 }
+	});
+	expect(issues).not.toContain('#4');
+	const fallback = await convertLegacy(parseLegacy(raw), 2);
+	expect(fallback.issues).toContain('#4');
+	expect(fallback.file.content.timeline.tracks[2].clips[0]).toMatchObject({
+		adjustments: { x: -12.16, y: 4 }
+	});
 });
 
 it('links repeated speech markers by occurrence and preserves damaged surrounding text', () => {

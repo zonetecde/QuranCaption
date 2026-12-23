@@ -1,3 +1,4 @@
+import { animationStack, type Animation } from '$lib/classes/styles/definitions/animations';
 import { transitionCutTime, type TrackTransition } from '$lib/core/transitions';
 import { previewSize } from '$lib/render/previewSize';
 import { durationBetweenMs } from '$lib/core/time';
@@ -148,10 +149,89 @@ export function parseLegacy(raw: string): Legacy {
 	return old;
 }
 
+/**
+ * Traduit les interrupteurs V3 en une composition synchronisée sur les mots.
+ * @param {Data} s Réglages effectifs du sous-titre ou du clip.
+ * @param {number} fade Fondu des mots en millisecondes.
+ * @returns {Data} Animation native et état du panneau mot à mot.
+ */
+function wordEffects(s: Data, fade: number): Data {
+	const items: Animation[] = [];
+	const persist = !!s['wbw-persist-color'];
+	const tail = !persist && fade > 0;
+	if (s['wbw-show-current-word-only']) {
+		items.push({ variant: 13 });
+	} else {
+		if (s['enable-wbw-highlight']) items.push({ variant: persist ? 1 : 0 });
+		if (s['wbw-reveal-on-recitation'])
+			items.push({ variant: 6, appearance: { verse: !!s['wbw-always-show-verse-number'] } });
+		if (s['wbw-reveal-specific-word-style'])
+			items.push({ variant: 11, appearance: { keep: !!s['wbw-keep-specific-word-style'] } });
+		if (s['enable-wbw-underline'])
+			items.push({
+				variant: 2,
+				appearance: { instant: true, thickness: Number(s['wbw-underline-thickness'] ?? 1) }
+			});
+		if (s['enable-wbw-glow'])
+			items.push({
+				variant: 7,
+				appearance: {
+					color: String(s['wbw-glow-color']),
+					glowRadius: Number(s['wbw-glow-blur'] ?? 10),
+					tint: false
+				}
+			});
+		if (s['enable-wbw-background'] && s['wbw-bg-color'] !== '#00000000')
+			items.push({
+				variant: 8,
+				appearance: {
+					color: String(s['wbw-bg-color']),
+					opacity: 100,
+					paddingX: 0,
+					paddingY: 0,
+					radius: 0
+				}
+			});
+	}
+	if (s['enable-wbw-line-background'])
+		items.push({
+			variant: 9,
+			appearance: {
+				color: String(s['wbw-line-background-color']),
+				thickness: Number(s['wbw-line-background-height'] ?? 1),
+				offset: Number(s['wbw-line-background-position'] ?? 15),
+				paddingX: Number(s['wbw-line-background-padding'] ?? 0)
+			}
+		});
+	if (s['enable-wbw-current-word-opacity'])
+		items.push({
+			variant: 10,
+			appearance: { opacity: 100 * Number(s['wbw-current-word-opacity'] ?? 1) }
+		});
+	if (s['wbw-current-word-custom-css'])
+		items.push({ variant: 12, appearance: { css: String(s['wbw-current-word-custom-css']) } });
+	for (const item of items) {
+		item.sync = 'word';
+		item.fadeIn = fade;
+		item.fadeOut = [1, 6].includes(item.variant) || item.appearance?.keep ? 0 : fade;
+		if (item.variant !== 13) item.appearance = { tail, keep: persist, ...item.appearance };
+	}
+	return {
+		'wbw-enable': !!items.length,
+		'animation-11': JSON.stringify(animationStack(items)) ?? ''
+	};
+}
+
 /** @param {Legacy} old Projet privé consommé une seule fois.
  * @param {number} id Destination libre. @param {Installed[]} installed Éditions disponibles sans téléchargement.
+ * @param {Function} [measure] Dimensions réelles du média local avant cadrage.
  * @returns {Promise<object>} Document natif contrôlé et avertissements indépendants des statuts. */
-export async function convertLegacy(old: Legacy, id: number, installed: Installed[] = []) {
+export async function convertLegacy(
+	old: Legacy,
+	id: number,
+	installed: Installed[] = [],
+	measure?: (path: string) => Promise<{ width: number; height: number } | undefined>
+) {
 	const { detail, content, projectEditorState } = old;
 	const speech =
 		content.videoStyle.styles.some((r) => r.target === 'arabic-citation') ||
@@ -191,6 +271,25 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 		})
 	);
 	const global = rows.find((r) => r.target === 'global')!;
+	const fade = Math.min(3600000, Math.max(0, Number(global.values['fade-duration']) || 0));
+	for (const { target, values, overrides } of rows) {
+		if (target !== 'arabic' && !targets.includes(target)) continue;
+		// Le fondu V3 couvrait les deux bords du sous-titre, mais chaque mot utilisait la durée entière.
+		if (fade) {
+			const edge = JSON.stringify({ variant: 0, duration: fade / 2, easing: 'linear' });
+			values['animation-0'] = edge;
+			values['animation-1'] = edge;
+		}
+		Object.assign(values, wordEffects(values, fade));
+		for (const local of Object.values(overrides ?? {}) as Data[]) {
+			if (Object.keys(local).some((key) => key.includes('wbw-')))
+				Object.assign(local, wordEffects({ ...values, ...local }, fade));
+		}
+		// En V3, le fond était un bloc vide de hauteur fixe. En mode automatique,
+		// la V4 lui donnerait la hauteur du texte même lorsque cette hauteur valait zéro.
+		if (values['max-height'] === 0 && (values['background-enable'] || values['border-enable']))
+			values['fit-text-to-box'] = true;
+	}
 	const dimensions = global.values['video-dimension'] as {
 		width: number;
 		height: number;
@@ -261,6 +360,7 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 	);
 	const tracks: ProjectFile['content']['timeline']['tracks'] = [];
 	const ids = new Set<number>();
+	const ratios = new Map<number, number>();
 	for (const track of content.timeline.tracks) {
 		const clips: ClipData[] = [];
 		const type = track.type === 'CustomText' ? 'CustomClip' : track.type;
@@ -313,18 +413,39 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 				await readRecitation(clip, sources, issues);
 			} else if (type === 'Video' && clip.type === 'Asset') {
 				const style = { ...global.values, ...(global.overrides?.[clip.id] as Data) };
-				const zoom = Number(style['media-scale'] ?? 100);
-				const x = Number(style['media-position-x'] ?? 0),
-					y = Number(style['media-position-y'] ?? 0);
+				const zoom = Math.max(100, Math.min(300, Number(style['media-scale'] ?? 100)));
+				const x = Math.max(-100, Math.min(100, Number(style['media-position-x'] ?? 0))),
+					y = Math.max(-100, Math.min(100, Number(style['media-position-y'] ?? 0)));
+				const rotation = Number(style['media-rotation'] ?? 0);
+				const fill = !!style['media-fill'];
+				let width = zoom,
+					height = zoom;
+				// Sans rotation, object-position déplaçait aussi le média dans son cadre V3.
+				if (!rotation && (x || y)) {
+					const asset = assets.find((a) => a.id === clip.assetId);
+					if (asset && measure && !ratios.has(asset.id)) {
+						const size = await measure(asset.filePath);
+						ratios.set(
+							asset.id,
+							size && size.width > 0 && size.height > 0 ? size.width / size.height : 0
+						);
+					}
+					const ratio = asset && ratios.get(asset.id);
+					if (ratio && dimensions?.width && dimensions.height) {
+						const relative = (ratio * dimensions.height) / dimensions.width;
+						const fit = fill ? Math.max : Math.min;
+						width *= fit(1, relative);
+						height *= fit(1, 1 / relative);
+					} else issues.add('#' + clip.id);
+				}
 				clip.adjustments = {
-					fill: !!style['media-fill'],
+					fill,
 					zoomX: zoom,
 					zoomY: zoom,
-					rotation: Number(style['media-rotation'] ?? 0),
-					x: ((100 - zoom) * x) / 200,
-					y: ((100 - zoom) * y) / 200
+					rotation,
+					x: ((100 - width) * x) / 200,
+					y: ((100 - height) * y) / 200
 				};
-				if (x || y) issues.add('#' + clip.id);
 			} else if (clip.type === 'Custom Text') {
 				clip.adjustments = {};
 				clip.category = { id: original.category.id, ...block(original.category.styles) };

@@ -13,6 +13,7 @@ import {
 import { BatchService } from '$lib/services/batch/BatchService';
 import { Utilities } from '$lib/core/Utilities';
 import type { BatchProjectItem } from '$lib/classes/project/Batch';
+import { migrationThumbnail } from '../projectThumbnail';
 import { ProjectService } from '../ProjectService';
 import { candidates, convertLegacy, parseLegacy, type Installed } from './convert';
 
@@ -204,13 +205,13 @@ async function media(path: string, source: Source, id: number, copies: Map<strin
 
 /** @param {Source} source Origine en lecture seule. @param {Installed[]} installed Éditions disponibles.
  * @param {(name:string)=>void} progress Nom du projet lu. @param {boolean} [newCopy] Nouvelle révision acceptée.
- * @returns {Promise<Result>} Résultat individuel, réutilisable après interruption. */
+ * @returns {Promise<Result & {thumbnail?: Promise<void>}>} Résultat individuel, réutilisable après interruption. */
 export async function transfer(
 	source: Source,
 	installed: Installed[],
 	progress: (name: string) => void,
 	newCopy = false
-): Promise<Result> {
+): Promise<Result & { thumbnail?: Promise<void> }> {
 	let name = source.name;
 	const copies = new Map<string, string>();
 	let staged: string | undefined;
@@ -245,7 +246,13 @@ export async function transfer(
 			}
 		}
 		const id = await ProjectService.freshId();
-		const { file, issues, local, batch } = await convertLegacy(old, id, installed);
+		const { file, issues, local, batch } = await convertLegacy(old, id, installed, async (path) => {
+			const filePath = await media(path, source, id, copies);
+			if (!filePath) return;
+			return invoke<{ width: number; height: number }>('get_video_dimensions', { filePath }).catch(
+				() => undefined
+			);
+		});
 		const missing: string[] = [];
 		for (const asset of file.content.assets) {
 			const path = await media(asset.filePath, source, id, copies);
@@ -273,8 +280,8 @@ export async function transfer(
 			receipt,
 			JSON.stringify({ ...result, origin: source.origin, filename: source.name, hash })
 		);
-		await ProjectService.publishMigration(id);
-		return result;
+		const project = await ProjectService.publishMigration(id);
+		return { ...result, thumbnail: migrationThumbnail(project) };
 	} catch (error) {
 		// Seuls les fichiers créés ici peuvent être retirés avant la publication.
 		if (staged) await remove(staged).catch(() => {});

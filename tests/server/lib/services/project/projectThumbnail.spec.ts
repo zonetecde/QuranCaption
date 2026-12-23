@@ -7,7 +7,7 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { AssetClip, Clip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { Layer } from '$lib/render/nativeCaptions';
-import { scheduleThumbnail } from '$lib/services/project/projectThumbnail';
+import { migrationThumbnail, scheduleThumbnail } from '$lib/services/project/projectThumbnail';
 
 vi.mock('@tauri-apps/api/core', async (original) => ({
 	...(await original<typeof import('@tauri-apps/api/core')>()),
@@ -63,5 +63,15 @@ it.each(['recitation', 'speech'] as const)(
 		expect(row.styles).not.toHaveProperty('animation-0');
 		expect(row.styles).not.toHaveProperty('animation-1');
 		expect(styles.getEffectiveValue('animation-0', text.id)).toBe(entry);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			render.mockRejectedValueOnce(new Error('Missing media'));
+			await migrationThumbnail(project);
+			await migrationThumbnail(project);
+			expect(warn).toHaveBeenCalledOnce();
+			expect(render).toHaveBeenCalledTimes(3);
+		} finally {
+			warn.mockRestore();
+		}
 	}
 );

@@ -66,8 +66,9 @@ async function publish(id: number, preview: Thumbnail, signal: AbortSignal) {
 /** Échantillonne la piste audio ou un plan visible, de préférence sous-titré.
  * @param {Project} project Montage préparé par l'éditeur.
  * @param {AbortSignal} signal Annulation d'une ancienne révision.
+ * @param {boolean} [migrating] Autorise la lecture des pics absents du cache pour un import.
  * @returns {Promise<void>} Publication éventuelle d'un aperçu inédit. */
-async function refresh(project: Project, signal: AbortSignal) {
+async function refresh(project: Project, signal: AbortSignal, migrating = false) {
 	const { id } = project.detail;
 	const previous = await readThumbnail(id);
 	if (signal.aborted) return;
@@ -76,7 +77,10 @@ async function refresh(project: Project, signal: AbortSignal) {
 	const shots = media.videos.filter((v) => v.appearance.settings?.opacity !== 0);
 	if (!shots.length) {
 		const audio = media.audios[0];
-		const samples = audio && WaveformService.cachedPeaks(audio.path);
+		const samples =
+			audio &&
+			(WaveformService.cachedPeaks(audio.path) ??
+				(migrating ? await WaveformService.getPeaks(audio.path, false) : undefined));
 		if (audio && !samples?.length && !previous?.jpeg) return;
 		const peaks = samples?.length
 			? Array.from({ length: 96 }, (_, i) =>
@@ -168,6 +172,18 @@ async function refresh(project: Project, signal: AbortSignal) {
 		reader.readAsDataURL(new Blob([bytes], { type: 'image/jpeg' }));
 	});
 	await publish(id, { key, jpeg }, signal);
+}
+
+/**
+ * Compose la miniature dans la file GPU pendant la conversion du projet suivant.
+ * @param {Project} project Projet déjà publié.
+ * @returns {Promise<void>} Fin de la tentative, même si le média est illisible.
+ */
+export function migrationThumbnail(project: Project): Promise<void> {
+	rendering = rendering
+		.then(() => refresh(project, new AbortController().signal, true))
+		.catch(console.warn);
+	return rendering;
 }
 
 /** Regroupe les révisions d'une session et diffère la composition pendant la lecture et l'export.

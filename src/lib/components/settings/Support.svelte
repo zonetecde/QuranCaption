@@ -80,6 +80,7 @@
 		background: #12233e url('/ui/support.webp') right center/cover no-repeat;
 		border-radius: 9px;
 		padding: 27px 26px;
+		margin-bottom: 16px;
 		color: white;
 		box-shadow: inset 0 0 0 1px #ffffff12;
 	}
@@ -181,15 +182,16 @@
 		.hero {
 			background-image:
 				linear-gradient(90deg, #0f213dfa, #102445c2 48%, #11244503 84%), url('/ui/support.webp');
-			padding: 18px 15px;
+			padding: 12px 14px;
 		}
 		h2 {
 			font-size: 18px;
 		}
 		p {
-			max-width: 65%;
+			max-width: 80%;
 			font-size: 12px;
-			margin: 8px 0 15px;
+			line-height: 1.4;
+			margin: 5px 0 10px;
 		}
 		.wallet {
 			padding-inline: 1px;

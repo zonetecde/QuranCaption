@@ -608,6 +608,10 @@
 		}
 		.body {
 			padding: 16px;
+			scrollbar-width: none;
+		}
+		.body::-webkit-scrollbar {
+			display: none;
 		}
 		.search {
 			margin: 0 0 14px;

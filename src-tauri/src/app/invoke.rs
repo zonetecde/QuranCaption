@@ -97,6 +97,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::storage::files::save_export_file,
         crate::storage::project_archive::pack_project_archive,
         crate::storage::project_archive::unpack_project_archive,
+        crate::storage::project_archive::legacy_projects,
         crate::storage::files::copy_file,
         crate::storage::files::copy_file_with_progress,
         crate::storage::http::download_file,

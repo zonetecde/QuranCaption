@@ -4,6 +4,7 @@
 	import { fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
+	import { isTauri } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 
@@ -27,6 +28,7 @@
 	import { workspaceMedia } from '$lib/i18n/touchTimeline';
 	import ContextMenu from '../shared/ContextMenu.svelte';
 	import Item from '../shared/MenuItem.svelte';
+	import LegacyMigration from './LegacyMigration.svelte';
 	import Welcome from './Welcome.svelte';
 	import type { ProjectKind } from '$lib/classes/project/Project';
 	import Footer from './Footer.svelte';
@@ -74,6 +76,7 @@
 	let homePreferencesInitialized = $state(false);
 
 	let loading = $state(true);
+	let migration = $state<'auto' | 'manual' | null>(null);
 	let initialKind = $state<ProjectKind>('recitation');
 	let filterKind = $state<ProjectKind | 'all'>('all');
 	let creationMenu = $state<ReturnType<typeof ContextMenu>>();
@@ -396,6 +399,7 @@
 			]);
 			if (!projects.length && batches.length) explorerSelection = { kind: 'batches' };
 		} finally {
+			if (isTauri() && !localStorage.getItem('migration-v4')) migration = 'auto';
 			loading = false;
 		}
 	});
@@ -457,7 +461,9 @@
 		}
 	}}
 />
-{#if loading && empty}
+{#if migration}
+	<LegacyMigration automatic={migration === 'auto'} close={() => (migration = null)} />
+{:else if loading && empty}
 	<div class="library flex h-full overflow-hidden motion-safe:animate-pulse" aria-busy="true">
 		{#if !compact && isExplorerVisible}
 			<div class="shrink-0 border-e border-color px-[13px]" style:width={explorerWidth + 'px'}>
@@ -517,6 +523,7 @@
 	<Welcome
 		{create}
 		{importProject}
+		migrate={() => (migration = 'manual')}
 		openHome={() => {
 			if (!prefs) return;
 			prefs.homeWelcomeDismissed = true;
@@ -592,6 +599,7 @@
 								<Item onclick={() => create('recitation')}>{$LL.home.recitation()}</Item>
 								<Item onclick={() => create('speech')}>{$LL.home.speech()}</Item>
 								<Item onclick={newBatchButtonClick}>{$LL.batch.newBatch()}</Item>
+								<Item onclick={() => (migration = 'manual')}>{$LL.home.migration.entry()}</Item>
 							</ContextMenu>
 						</div>
 					{/if}

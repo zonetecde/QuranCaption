@@ -9,7 +9,7 @@ import { projectFiles } from '$lib/platform/atomicWrite';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Utilities } from '$lib/core/Utilities';
-import { readDir, remove, copyFile, exists, mkdir } from '@tauri-apps/plugin-fs';
+import { readDir, remove, copyFile, exists, mkdir, rename } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
 import { join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
@@ -289,6 +289,16 @@ export class ProjectService {
 		this.index(summary);
 	}
 
+	/** Publie seulement après relecture du fichier temporaire par le lecteur natif.
+	 * @param {number} id Destination réservée. @returns {Promise<void>} Inscription en bibliothèque. */
+	static async publishMigration(id: number): Promise<void> {
+		const project = await this.load(id, false, 'migration/staging');
+		const target = await join(await this.getProjectsFolderPath(), id + '.json');
+		if (await exists(target)) throw Error('Project ID collision');
+		await rename(await v4Path('migration', 'staging', id + '.json'), target);
+		this.index(project.detail.clone());
+	}
+
 	/** @param {ProjectDetail} summary Résumé publié. @returns {void} */
 	private static index(summary: ProjectDetail): void {
 		const index = globalState.userProjectsDetails.findIndex((p) => p.id === summary.id);
@@ -458,7 +468,7 @@ export class ProjectService {
 	 * Réserve un identifiant sans collision avec un projet ou son dossier de médias.
 	 * @returns {Promise<number>} Identifiant disponible.
 	 */
-	private static async freshId(): Promise<number> {
+	static async freshId(): Promise<number> {
 		const projects = await this.getProjectsFolderPath();
 		let id = Utilities.randomId();
 		while (

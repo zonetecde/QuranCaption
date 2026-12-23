@@ -1,3 +1,5 @@
+import { transitionCutTime, type TrackTransition } from '$lib/core/transitions';
+import { previewSize } from '$lib/render/previewSize';
 import { durationBetweenMs } from '$lib/core/time';
 import { parseVerseKey, validQuranAlignment } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
@@ -24,7 +26,7 @@ type Legacy = {
 	content: {
 		timeline: {
 			tracks: {
-				type: string;
+				type: ProjectFile['content']['timeline']['tracks'][number]['type'] | 'CustomText';
 				clips: (LegacyClip & { category: Category })[];
 				volumePercent?: number;
 			}[];
@@ -109,11 +111,12 @@ function block(styles: Property[]) {
 		if (!id) throw Error('Invalid style');
 		if (id in Object.prototype || id === 'prototype') throw Error('Invalid style');
 		const key = id.startsWith('custom-text-composite-') ? 'custom-text-composite' : id;
-		if (key === 'reactive-font-size')
-			values['fit-text-to-box'] = value !== false && value !== 'none';
-		else values[key] = valueType === 'composite' ? block(Array.isArray(value) ? value : []) : value;
+		if (key === 'reactive-font-size') continue;
+		values[key] = valueType === 'composite' ? block(Array.isArray(value) ? value : []) : value;
 		if (keyframes?.length) curves[key] = keyframes;
 	}
+	// V3 recalculait la taille à chaque image, même avec la valeur temporaire « none ».
+	if (Number(values['max-height']) > 0) values['fit-text-to-box'] = true;
 	return { values, curves };
 }
 
@@ -187,10 +190,64 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 			overrideKeyframes
 		})
 	);
-	const dimensions = rows.find((r) => r.target === 'global')?.values['video-dimension'] as {
+	const global = rows.find((r) => r.target === 'global')!;
+	const dimensions = global.values['video-dimension'] as {
 		width: number;
 		height: number;
 	};
+	const hidden: Record<string, { hidden: boolean }> = {};
+	// Certaines sauvegardes contiennent encore du texte après retrait de l'édition.
+	if (!speech)
+		for (const track of content.timeline.tracks)
+			if (track.type === 'Subtitle')
+				for (const c of track.clips) {
+					for (const [name, tr] of Object.entries(c.translations ?? {})) {
+						if (
+							names.has(name) ||
+							!tr ||
+							typeof tr !== 'object' ||
+							typeof tr.text !== 'string' ||
+							!tr.text
+						)
+							continue;
+						if (
+							!name ||
+							name in Object.prototype ||
+							name === 'prototype' ||
+							Object.hasOwn(sources, name)
+						)
+							throw Error('Invalid edition');
+						names.set(name, name);
+						hidden[name] = { hidden: true };
+						editions.push({
+							name,
+							key: name,
+							author: name,
+							title: name,
+							language: '',
+							direction: 'ltr',
+							personal: 'project',
+							source: '',
+							comments: '',
+							version: '',
+							showInTranslationsEditor: false
+						});
+						sources[name] = Object.fromEntries(
+							Object.entries(pt.versesTranslations[name] ?? {}).filter(
+								([k, v]) => parseVerseKey(k) && typeof v === 'string'
+							)
+						);
+						if (!rows.some((r) => r.target === name))
+							rows.push({
+								target: name,
+								values: {},
+								curves: {},
+								overrides: undefined,
+								overrideKeyframes: undefined
+							});
+						issues.add(name);
+					}
+				}
 	const assets: Asset[] = content.assets.map(
 		({ id, fileName, filePath, type, duration, sourceType, metadata }) => ({
 			id,
@@ -217,6 +274,7 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 				duration: durationBetweenMs(original.startTime, original.endTime)
 			} as LegacyClip;
 			if (ids.has(clip.id)) throw Error('Duplicate clip');
+			if (!Number.isInteger(clip.id)) throw Error('Invalid clip');
 			if (!Number.isSafeInteger(clip.id)) {
 				const key = String(clip.id);
 				let free = -1;
@@ -236,7 +294,7 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 				for (const [key, name] of names) {
 					const tr = original.translations?.[key];
 					if (tr && typeof tr === 'object') clip.translations[name] = tr;
-					else issues.add(key + ' #' + clip.id);
+					else if (!hidden[name]) issues.add(key + ' #' + clip.id);
 				}
 				if (original.visualMergeGroupId) {
 					const mode = original.visualMergeMode;
@@ -253,6 +311,20 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 					continue;
 				}
 				await readRecitation(clip, sources, issues);
+			} else if (type === 'Video' && clip.type === 'Asset') {
+				const style = { ...global.values, ...(global.overrides?.[clip.id] as Data) };
+				const zoom = Number(style['media-scale'] ?? 100);
+				const x = Number(style['media-position-x'] ?? 0),
+					y = Number(style['media-position-y'] ?? 0);
+				clip.adjustments = {
+					fill: !!style['media-fill'],
+					zoomX: zoom,
+					zoomY: zoom,
+					rotation: Number(style['media-rotation'] ?? 0),
+					x: ((100 - zoom) * x) / 200,
+					y: ((100 - zoom) * y) / 200
+				};
+				if (x || y) issues.add('#' + clip.id);
 			} else if (clip.type === 'Custom Text') {
 				clip.adjustments = {};
 				clip.category = { id: original.category.id, ...block(original.category.styles) };
@@ -270,6 +342,7 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 					metadata: {}
 				});
 				const zoom = Number(v.scale ?? 1) * 100;
+				const [width, height] = previewSize(dimensions);
 				tracks.push({
 					type: 'Video',
 					id: tracks.length + 1,
@@ -282,8 +355,8 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 								naturalSize: true,
 								zoomX: zoom,
 								zoomY: zoom,
-								x: (100 * Number(v['horizontal-position'] ?? 0)) / dimensions.width,
-								y: (100 * Number(v['vertical-position'] ?? 0)) / dimensions.height,
+								x: (100 * Number(v['horizontal-position'] ?? 0)) / width,
+								y: (100 * Number(v['vertical-position'] ?? 0)) / height,
 								opacity: 100 * Number(v.opacity ?? 1)
 							}
 						}
@@ -294,9 +367,33 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 			}
 			clips.push(clip);
 		}
+		const transitions: TrackTransition[] = [];
+		const duration = Number(global.values['video-clip-transition-duration']);
+		const effect = global.values['video-clip-transition'];
+		if (
+			type === 'Video' &&
+			duration > 0 &&
+			(effect === 'crossfade' || effect === 'fade-through-black')
+		) {
+			for (let i = 1; i < clips.length; i++) {
+				const a = clips[i - 1],
+					b = clips[i];
+				if (transitionCutTime(a, b) !== undefined)
+					transitions.push({
+						outgoingId: a.id,
+						incomingId: b.id,
+						duration,
+						alignment: 'center',
+						effect: effect === 'crossfade' ? 'cross-dissolve' : 'dip-to-color',
+						settings: {},
+						curve: [1 / 3, 2 / 3]
+					});
+			}
+		}
 		tracks.push({
 			id: tracks.length + 1,
-			type: type as 'Subtitle',
+			type,
+			transitions: transitions.length ? transitions : undefined,
 			clips,
 			...(track.volumePercent !== undefined ? { volumePercent: track.volumePercent } : {})
 		});
@@ -321,7 +418,11 @@ export async function convertLegacy(old: Legacy, id: number, installed: Installe
 		},
 		content: {
 			assets,
-			timeline: { tracks, videoTrackId: tracks.filter((t) => t.type === 'Video').at(-1)?.id },
+			timeline: {
+				tracks,
+				translations: hidden,
+				videoTrackId: tracks.filter((t) => t.type === 'Video').at(-1)?.id
+			},
 			videoStyle: { styles: rows },
 			projectTranslation: { addedTranslationEditions: editions, versesTranslations: sources },
 			segmentationContext: valid && !speech ? context : undefined,

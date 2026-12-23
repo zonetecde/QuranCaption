@@ -4,6 +4,7 @@
 	import { fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
+	import { isTauri } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 
@@ -398,7 +399,7 @@
 			]);
 			if (!projects.length && batches.length) explorerSelection = { kind: 'batches' };
 		} finally {
-			if (!localStorage.getItem('migration-v4')) migration = 'auto';
+			if (isTauri() && !localStorage.getItem('migration-v4')) migration = 'auto';
 			loading = false;
 		}
 	});

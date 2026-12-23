@@ -10,6 +10,9 @@ import {
 	translationCatalog,
 	type Verse
 } from '$lib/services/translations/translationCatalog.svelte';
+import { BatchService } from '$lib/services/batch/BatchService';
+import { Utilities } from '$lib/core/Utilities';
+import type { BatchProjectItem } from '$lib/classes/project/Batch';
 import { ProjectService } from '../ProjectService';
 import { candidates, convertLegacy, parseLegacy, type Installed } from './convert';
 
@@ -26,6 +29,8 @@ export type Result = {
 	issues?: string[];
 	local?: string[];
 	batch?: boolean;
+	original?: number;
+	group?: number;
 	missing?: string[];
 	error?: string;
 };
@@ -131,11 +136,19 @@ async function media(path: string, source: Source, id: number, copies: Map<strin
 		!/^(?:[a-z]:)?\//i.test(normalized) ||
 		normalized.startsWith('//') ||
 		normalized.split('/').includes('..') ||
-		!(await exists(path))
+		!(await exists(path).catch(() => false))
 	)
 		return '';
-	const root = source.root?.replaceAll('\\', '/').replace(/\/$/, '');
-	if (!root || !normalized.startsWith(root + '/')) return path;
+	const roots = source.root ? [source.root] : [await appDataDir()];
+	if (!source.root && !isAndroid) roots.push(await join(await dataDir(), 'com.minbarcaption'));
+	if (
+		!roots.some((root) =>
+			normalized
+				.toLowerCase()
+				.startsWith(root.replaceAll('\\', '/').replace(/\/$/, '').toLowerCase() + '/')
+		)
+	)
+		return path;
 	const file = normalized.split('/').pop()!;
 	if (!/^[^:]+[.][a-z0-9]{2,6}$/i.test(file)) return '';
 	const folder = await ProjectService.getAssetFolderForProject(id);
@@ -156,6 +169,9 @@ export async function transfer(
 	newCopy = false
 ): Promise<Result> {
 	let name = source.name;
+	const copies = new Map<string, string>();
+	let staged: string | undefined;
+	let destination: string | undefined;
 	try {
 		const raw = await readTextFile(source.path);
 		const old = parseLegacy(raw);
@@ -176,18 +192,25 @@ export async function transfer(
 				(await exists(await v4Path('projects', previous.id + '.json')))
 			) {
 				await ProjectService.load(previous.id);
-				return { ...previous, status: 'duplicate' };
+				return { name, id: previous.id, status: 'duplicate' };
 			}
-		} else if (
-			!newCopy &&
-			source.root &&
-			(await readDir(folder)).some((f) => f.name.startsWith(prefix) && f.name.endsWith('.json'))
-		)
-			return { name, status: 'changed' };
+		} else if (!newCopy && source.root) {
+			// Deux applications ou deux fichiers peuvent partager un identifiant historique.
+			for (const entry of await readDir(folder)) {
+				if (!entry.name.startsWith(prefix) || !entry.name.endsWith('.json')) continue;
+				const saved = JSON.parse(await readTextFile(await join(folder, entry.name)));
+				if (
+					saved.origin === source.origin &&
+					saved.filename === source.name &&
+					Number.isSafeInteger(saved.id) &&
+					(await exists(await v4Path('projects', saved.id + '.json')))
+				)
+					return { name, status: 'changed' };
+			}
+		}
 		const id = await ProjectService.freshId();
 		const { file, issues, local, batch } = await convertLegacy(old, id, installed);
 		const missing: string[] = [];
-		const copies = new Map<string, string>();
 		for (const asset of file.content.assets) {
 			const path = await media(asset.filePath, source, id, copies);
 			asset.exists = !!path;
@@ -195,6 +218,8 @@ export async function transfer(
 			else missing.push(String(asset.fileName || asset.filePath));
 		}
 		const result: Result = {
+			original: old.detail.id,
+			group: Number.isSafeInteger(old.detail.batchId) ? Number(old.detail.batchId) : undefined,
 			id,
 			name,
 			issues,
@@ -204,15 +229,98 @@ export async function transfer(
 			status: issues.length || missing.length || batch || local.length ? 'warning' : 'done'
 		};
 		const staging = await ProjectService.ensureFolder('migration/staging');
-		await atomicWrite(await join(staging, id + '.json'), JSON.stringify(file));
+		staged = await join(staging, id + '.json');
+		destination = await v4Path('projects', id + '.json');
+		await atomicWrite(staged, JSON.stringify(file));
 		// Le reçu ne devient effectif qu'à l'apparition du fichier final par renommage.
 		await atomicWrite(
 			receipt,
-			JSON.stringify({ ...result, origin: source.origin, hash, original: old.detail.id })
+			JSON.stringify({ ...result, origin: source.origin, filename: source.name, hash })
 		);
 		await ProjectService.publishMigration(id);
 		return result;
 	} catch (error) {
+		// Seuls les fichiers créés ici peuvent être retirés avant la publication.
+		if (staged) await remove(staged).catch(() => {});
+		if (!destination || !(await exists(destination).catch(() => true))) {
+			for (const path of copies.values()) await remove(path).catch(() => {});
+		}
 		return { name, status: 'failed', error: String(error) };
 	}
+}
+
+/** Recrée seulement les lots complets dont chaque membre vient de la même bibliothèque.
+ * @param {Source[]} sources Bibliothèques historiques.
+ * @param {Result[]} results Copies créées pendant cette opération. @returns {Promise<void>} Liens vérifiés. */
+export async function restoreGroups(sources: Source[], results: Result[]) {
+	const groups = new Map<string, Result[]>();
+	for (const [index, result] of results.entries()) {
+		const { root, origin } = sources[index];
+		if (!root || origin !== 'Quran Caption 3' || !result.batch || !result.group || !result.id)
+			continue;
+		const path = await join(root, 'batches', result.group + '.json');
+		if (!groups.has(path)) groups.set(path, []);
+		groups.get(path)!.push(result);
+	}
+	for (const [path, items] of groups) {
+		try {
+			if (!(await exists(path))) continue;
+			const old = JSON.parse(await readTextFile(path));
+			const ids = new Map(items.map((item) => [item.original, item.id!]));
+			if (
+				old.id !== items[0].group ||
+				old.version !== 1 ||
+				ids.size !== items.length ||
+				old.projects.length !== ids.size
+			)
+				continue;
+			const projects = old.projects.map((p: BatchProjectItem) => ({
+				projectId: ids.get(p.projectId),
+				projectName: p.projectName,
+				reciter: p.reciter,
+				order: p.order,
+				source: { kind: p.source.kind, value: p.source.value },
+				media: {
+					assetId: p.media?.assetId,
+					mode: p.media?.mode,
+					status: p.media?.status === 'completed' ? 'completed' : 'pending',
+					progress: p.media?.status === 'completed' ? 100 : 0
+				}
+			}));
+			if (
+				projects.some(
+					(p: BatchProjectItem) =>
+						!p.projectId ||
+						!Number.isSafeInteger(p.order) ||
+						!p.source.value ||
+						!['file', 'url'].includes(p.source.kind)
+				) ||
+				new Set(projects.map((p: BatchProjectItem) => p.projectId)).size !== ids.size
+			)
+				continue;
+			const id = Utilities.randomId();
+			const batch = {
+				id,
+				version: 1,
+				name: old.name,
+				createdAt: old.createdAt,
+				updatedAt: old.updatedAt,
+				projects,
+				selectedProjectIds: old.selectedProjectIds?.map((key: number) => ids.get(key))
+			};
+			const { imported } = await BatchService.importBatchesBackup(
+				[batch],
+				new Map([...ids.values()].map((project) => [project, id]))
+			);
+			if (imported)
+				for (const item of items) {
+					item.batch = false;
+					if (!item.issues?.length && !item.missing?.length && !item.local?.length)
+						item.status = 'done';
+				}
+		} catch {
+			continue;
+		}
+	}
+	if (groups.size) await ProjectService.loadUserProjectsDetails();
 }

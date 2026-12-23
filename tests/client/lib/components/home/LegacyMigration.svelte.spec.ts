@@ -1,0 +1,75 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { page } from '@vitest/browser/context';
+import { render, cleanup } from 'vitest-browser-svelte';
+import { get } from 'svelte/store';
+import LL, { setLocale } from '$lib/i18n/i18n-svelte';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import LegacyMigration from '$lib/components/home/LegacyMigration.svelte';
+import { discover, transfer } from '$lib/services/project/migration/transfer';
+import '../../../../../src/app.css';
+
+vi.mock('$lib/services/project/migration/transfer', () => ({
+	discover: vi.fn(),
+	restoreGroups: vi.fn(),
+	selectLegacy: vi.fn(),
+	releaseSelection: vi.fn(),
+	localEditions: async () => [],
+	transfer: vi.fn()
+}));
+afterEach(() => {
+	cleanup();
+	vi.resetAllMocks();
+	localStorage.removeItem('migration-v4');
+	document.documentElement.dir = 'ltr';
+});
+
+test('skips an empty first scan', async () => {
+	vi.mocked(discover).mockResolvedValue({ sources: [], denied: [] });
+	const close = vi.fn();
+	render(LegacyMigration, { automatic: true, close });
+	await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+	expect(document.querySelector('[role=dialog]')).toBeNull();
+});
+
+for (const lang of ['fr', 'en', 'ar', 'id'] as const)
+	test('shows both sources, progress and individual results in ' + lang, async () => {
+		const mobile = lang === 'ar' || lang === 'id';
+		await page.viewport(mobile ? 375 : 1100, mobile ? 812 : 760);
+		loadLocale(lang);
+		setLocale(lang);
+		document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+		vi.mocked(discover).mockResolvedValue({
+			sources: [
+				{ origin: 'Quran Caption 3', name: '01', path: 'a' },
+				{ origin: 'Minbar Caption', name: '02', path: 'b' }
+			],
+			denied: []
+		});
+		const pending = Promise.withResolvers<void>();
+		vi.mocked(transfer)
+			.mockResolvedValueOnce({ status: 'done', id: 10, name: '01' })
+			.mockImplementationOnce(async (_s, _e, progress) => {
+				progress('02');
+				await pending.promise;
+				return { status: 'warning', name: '02', id: 11, missing: ['audio.wav'] };
+			});
+		const close = vi.fn();
+		const screen = render(LegacyMigration, { automatic: true, close });
+		const copy = get(LL).home.migration;
+		const button = screen.getByRole('button', { name: copy.start() + ' (2)' });
+		await expect.element(button).toBeVisible();
+		const panel = document.querySelector<HTMLElement>('[role=dialog]')!;
+		expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+		await page.screenshot({ path: '__screenshots__/migration-' + lang + '.png', element: panel });
+		await button.click();
+		await expect.element(screen.getByText('1 / 2')).toBeVisible();
+		if (lang === 'fr')
+			await page.screenshot({ path: '__screenshots__/migration-progress.png', element: panel });
+		pending.resolve();
+		await expect.element(screen.getByText(copy.report())).toBeVisible();
+		expect(panel.textContent).toContain('audio.wav');
+		if (lang === 'fr')
+			await page.screenshot({ path: '__screenshots__/migration-report.png', element: panel });
+		await screen.getByRole('button', { name: copy.library() }).click();
+		expect(close).toHaveBeenCalledOnce();
+	});

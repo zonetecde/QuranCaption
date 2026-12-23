@@ -5,6 +5,7 @@
 	import { openProject } from '$lib/editor/session/openProject';
 	import {
 		discover,
+		restoreGroups,
 		localEditions,
 		transfer,
 		releaseSelection,
@@ -32,11 +33,11 @@
 		const scan = await discover();
 		sources = scan.sources;
 		denied = scan.denied;
+		loading = false;
 		if (automatic && !sources.length && !denied.length) {
 			dismiss();
 			return;
 		}
-		loading = false;
 	});
 	onDestroy(() => {
 		stop = true;
@@ -45,7 +46,7 @@
 
 	/** @returns {void} Laisse finir la copie en cours avant de permettre la fermeture. */
 	function dismiss() {
-		if (loading && !automatic) return;
+		if (loading) return;
 		if (running) {
 			stop = true;
 			return;
@@ -93,6 +94,7 @@
 				progress++;
 				if (retry !== undefined) break;
 			}
+			if (!stop && results.length === sources.length) await restoreGroups(sources, results);
 		} finally {
 			running = false;
 		}
@@ -104,7 +106,7 @@
 	}
 </script>
 
-{#if !loading || sources.length}
+{#if !loading || sources.length || !automatic}
 	<div class="modal-wrapper bg-primary">
 		<Dialog close={dismiss}>
 			<div class="flex flex-col gap-4 text-primary">

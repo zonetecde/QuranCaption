@@ -148,12 +148,30 @@ export function readSpeech(
 		const tr = translations[name];
 		const raw = tr?.text ?? '';
 		let values = raw.split(marker);
-		if (
-			values.length !== slots.length ||
-			parts.some((p, i) => p.type === 'quran' && values[i].trim() !== slots[i].trim())
-		) {
+		// Minbar conserve parfois le marqueur d'avant une coupe. La sélection liée fait foi.
+		if (values.length === slots.length) {
+			for (const [i, p] of parts.entries()) {
+				if (p.type !== 'quran' || values[i].trim() === slots[i].trim()) continue;
+				issues.add(name + ' #' + clip.id + ' ' + values[i]);
+				if (!/^\d{1,3}:\d{1,3}(?::\d+-\d+)?$/.test(values[i].trim())) {
+					values[i - 1] += values[i];
+				}
+			}
+		} else {
 			if (raw) issues.add(name + ' #' + clip.id);
-			values = [raw];
+			let index = 0;
+			values = [
+				raw.replace(marker, (literal: string, token: string) => {
+					const segment = tr?.quranSegments?.['quran-' + index++];
+					if (!/^\d{1,3}:\d{1,3}(?::\d+-\d+)?$/.test(token.trim())) return token;
+					if (segment?.reference !== token.trim()) return literal;
+					const full = sources[name]?.[token.trim().split(':').slice(0, 2).join(':')];
+					if (segment.isBruteForce) return segment.manualText || literal;
+					return full
+						? sliceTranslationTrimUnits(full, segment.startUnitIndex, segment.endUnitIndex)
+						: literal;
+				})
+			];
 		}
 		let start = 0;
 		const translated = parts.map((p, i) => {
@@ -178,18 +196,19 @@ export function readSpeech(
 					(!selection && p.reference.startWord !== null)
 				)
 					issues.add(name + ' ' + key + ' #' + clip.id);
-				start += getTranslationTrimUnitCount(selection?.manualText || full || '');
-				return [
-					p.id,
-					{
-						type,
-						selection:
-							selection ??
-							(p.reference.startWord !== null
-								? { startUnitIndex: 0, endUnitIndex: 0, isBruteForce: true, manualText: '' }
-								: undefined)
-					}
-				];
+				const displayed = selection?.isBruteForce
+					? selection.manualText
+					: selection
+						? sliceTranslationTrimUnits(
+								full ?? '',
+								selection.startUnitIndex,
+								selection.endUnitIndex
+							)
+						: (full ?? '');
+				const end = start + getTranslationTrimUnitCount(displayed);
+				const inlineStyleRuns = sliceWordRuns(tr?.inlineStyleRuns ?? [], start, end);
+				start = end;
+				return [p.id, { type, selection, inlineStyleRuns }];
 			}
 			const end = start + getTranslationTrimUnitCount(value);
 			const inlineStyleRuns = sliceWordRuns(tr?.inlineStyleRuns ?? [], start, end);

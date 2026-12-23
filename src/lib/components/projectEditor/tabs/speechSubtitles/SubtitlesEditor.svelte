@@ -11,7 +11,9 @@
 	import WordTimings from '../subtitlesEditor/WordTimings.svelte';
 	import SubtitlesWorkspace from './SubtitlesWorkspace.svelte';
 	import { PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT } from '$lib/constants/projectEditor';
-	import { androidBackButton } from '$lib/platform/android/back';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import Transport from '../subtitlesEditor/SubtitleTransport.svelte';
+	import { desk } from '../subtitlesEditor/desk';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	const compact = $derived(display.compact);
@@ -29,7 +31,11 @@
 	const split = $derived(Math.min(75, Math.max(42, layout[splitKey] ?? (landscape ? 52 : 72))));
 	let panel = $state<'settings' | 'list' | null>(null);
 	const fullscreen = $derived(globalState.getVideoPreviewState.isFullscreen);
-	const showingList = $derived(!compact || panel === 'list' || fullscreen);
+	let preview = $state(false);
+
+	$effect(() => {
+		if (!compact || globalState.shared.wbwEdit.active) panel = null;
+	});
 
 	/** Retourne à la saisie sans quitter le mode d'édition. @returns {void} */
 	function closePanel(): void {
@@ -37,19 +43,19 @@
 	}
 </script>
 
-{#snippet panelHeader(label: string)}
-	<button
-		type="button"
-		class="flex shrink-0 items-center gap-2 min-h-11 bg-secondary border-b border-color px-3 text-primary text-sm font-medium"
-		use:androidBackButton={closePanel}
-		onclick={closePanel}
-	>
-		<span class="material-icons rtl-mirror">arrow_back</span>{label}
-	</button>
+{#snippet list()}
+	<SubtitlesList onPick={closePanel} />
+{/snippet}
+
+{#snippet settings()}
+	<!-- Le fond de l’inspecteur masque la surface native sous la WebView. -->
+	<div class="flex min-h-0 flex-1 flex-col bg-secondary">
+		<SubtitlesEditorSettings onPick={closePanel} />
+	</div>
 {/snippet}
 
 {#if globalState.shared.wbwEdit.active}
-	<WordTimings />
+	<WordTimings {list} />
 {:else}
 	<div
 		class:timeline-layout={!compact}
@@ -59,16 +65,36 @@
 		class="flex-grow w-full max-w-full flex flex-col overflow-hidden h-full min-h-0"
 	>
 		{#if !compact}<PanelRails />{/if}
-		<div class="layout-contents panels flex min-h-0 flex-1 overflow-hidden">
+		<div
+			class:watching={compact && preview}
+			class="layout-contents panels flex min-h-0 flex-1 overflow-hidden"
+		>
 			<section
-				class="panel-end side settings flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col"
-				class:resting={compact && panel !== 'settings'}
-				style={`width: ${grid.right}px;`}
+				class="panel-end side flex min-h-0 flex-col bg-secondary"
+				class:resting={!preview && !fullscreen}
+				style:width={grid.right + 'px'}
 			>
-				{#if compact && panel === 'settings' && !fullscreen}{@render panelHeader(
-						$LL.settings.settings()
-					)}{/if}
-				<SubtitlesEditorSettings onPick={closePanel} />
+				<div
+					class="subtitles-preview shrink-0"
+					inert={!preview && !fullscreen}
+					style:height={previewHeight}
+				>
+					<VideoPreview />
+				</div>
+				{#if !compact}
+					{#if preview}
+						<DiviseurRedimensionnable
+							orientation="horizontal"
+							referenceSize={centerHeight}
+							bind:value={layout.subtitlesEditorPreviewHeight}
+							min={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.min}
+							max={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.max}
+							unit="percent"
+							dataTestId="subtitles-preview-resizer"
+						/>
+					{/if}
+					{@render settings()}
+				{/if}
 			</section>
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
@@ -83,9 +109,15 @@
 			<section
 				bind:clientHeight={centerHeight}
 				class="panel-center work-area flex-1 min-w-0 flex flex-col min-h-0 bg-primary"
-				inert={compact && (panel !== null || fullscreen)}
+				inert={fullscreen}
 			>
-				<SubtitlesWorkspace onPanel={(value) => (panel = value)} />
+				<SubtitlesWorkspace
+					bind:preview
+					onPanel={(value) => {
+						preview = false;
+						panel = value;
+					}}
+				/>
 				{#if compact}
 					<DiviseurRedimensionnable
 						orientation={landscape ? 'vertical' : 'horizontal'}
@@ -106,78 +138,66 @@
 					max={grid.leftMax}
 					dataTestId="subtitles-left-panel-resizer"
 				/>{/if}
-			<section
-				class:resting={!showingList}
-				inert={!showingList}
-				class="panel-start side review flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex flex-col border border-color rounded-lg border-l-0 relative"
-				style={`width: ${grid.left}px;`}
-			>
-				{#if compact && showingList && !fullscreen}{@render panelHeader(
-						$LL.editor.videoPreview() + ' · ' + $LL.editor.subtitles()
-					)}{/if}
-				<div
-					class="subtitles-preview relative shrink-0 overflow-hidden"
-					style:height={previewHeight}
-				>
-					<VideoPreview showControls={compact && showingList} />
-					{#if !compact}
-						<button
-							class="flex items-center justify-center w-8 h-8 text-[var(--text-on-hover)] bg-accent/20 hover:bg-accent rounded-full transition-colors cursor-pointer duration-200 absolute top-2 end-2 z-20 border-2 border-color"
-							onclick={() => {
-								globalState.getVideoPreviewState.togglePlayPause();
-							}}
-						>
-							<span class="material-icons text-xl pt-0.25">
-								{globalState.getVideoPreviewState.isPlaying ? 'pause' : 'play_arrow'}
-							</span>
-						</button>{/if}
-				</div>
-
-				<DiviseurRedimensionnable
-					orientation="horizontal"
-					referenceSize={compact ? undefined : centerHeight}
-					bind:value={layout.subtitlesEditorPreviewHeight}
-					min={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.min}
-					max={PROJECT_EDITOR_SUBTITLES_PREVIEW_HEIGHT.max}
-					unit="percent"
-					dataTestId="subtitles-preview-resizer"
-				/>
-
-				<div class="flex-1 min-h-0 overflow-hidden z-15">
-					<SubtitlesList onPick={closePanel} />
-				</div>
-			</section>
+			{#if !compact}
+				<section class="panel-start flex min-h-0 flex-col" style:width={grid.left + 'px'}>
+					{@render list()}
+				</section>
+			{/if}
 		</div>
-		{#if !compact}<TimelineRow><Timeline /></TimelineRow>{/if}
+		{#if !compact}
+			<Transport {compact} bind:preview />
+			<TimelineRow><Timeline /></TimelineRow>
+		{/if}
 	</div>
+	{#if compact && panel}
+		<div class="modal-wrapper">
+			<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={closePanel}
+			></button>
+			<div
+				class="drawer relative flex flex-col overflow-hidden bg-secondary"
+				role="dialog"
+				aria-label={panel === 'list' ? $LL.editor.subtitles() : $desk.inspector()}
+				use:modalSheet={closePanel}
+			>
+				<div class="handle h-[18px] shrink-0 touch-none" aria-hidden="true"></div>
+				{#if panel === 'list'}{@render list()}{:else}{@render settings()}{/if}
+			</div>
+		</div>
+	{/if}
 {/if}
 
 <style>
+	.drawer {
+		height: min(77dvh, 100%) !important;
+		overflow: hidden !important;
+	}
 	.compact .panels {
 		position: relative;
 	}
 	.compact .side {
 		position: absolute;
-		inset: 0;
+		inset: 44px 0 0;
 		width: 100% !important;
-		background: var(--bg-primary);
+		z-index: 1;
+		background: transparent;
 	}
-	.settings.resting {
-		display: none;
+	.compact .subtitles-preview {
+		height: 100% !important;
 	}
-	/* Le lecteur natif a besoin d'une surface mesurable pendant la synchronisation audio. */
-	.compact .review.resting {
+	/* Le lecteur natif conserve une surface mesurable pendant la lecture audio seule. */
+	.resting .subtitles-preview,
+	.compact .side.resting {
+		position: absolute;
 		visibility: hidden;
 		width: 80px !important;
-		height: 120px;
+		height: 120px !important;
 		pointer-events: none;
-		z-index: 0;
 	}
-	.compact .work-area {
-		position: relative;
+	.watching .work-area {
+		background: transparent;
 	}
-	/* Un fond opaque devant la surface native masquerait l'aperçu du volet. */
-	.compact .work-area[inert] {
+	.watching .work-area :global(.composer),
+	.watching .work-area :global(.timeline-section) {
 		visibility: hidden;
 	}
 	.landscape .work-area {

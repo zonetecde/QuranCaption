@@ -4,7 +4,7 @@
 	import { pickColor } from '../../colorPicker';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 
-	import { AssetType, TrackType } from '$lib/classes/enums';
+	import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 	import { Duration } from '$lib/classes/timeline/Duration';
 	import { type Track } from '$lib/classes/timeline/tracks';
 	import { CustomTextClip, type AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -48,6 +48,15 @@
 	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const clip = $derived(selected?.clip);
+	const singleSpeechTarget = $derived(
+		studio &&
+			!display.compact &&
+			!clip &&
+			textLayer === 'arabic' &&
+			project.kind === 'speech' &&
+			project.projectEditorState.currentTab === ProjectEditorTabs.Style &&
+			!globalState.getProjectTranslation.addedTranslationEditions.length
+	);
 	const asset = $derived(clip && project.content.getAssetById(clip.assetId));
 	const audio = $derived(selected?.track.type === TrackType.Audio);
 	const image = $derived(asset?.type === AssetType.Image);
@@ -459,7 +468,7 @@
 {/snippet}
 
 <aside class="inspector" aria-label={$copy.inspector()}>
-	{#if studio || !clip}<header>
+	{#if (studio || !clip) && !singleSpeechTarget}<header>
 			{#if studio && textLayer}<StyleTarget layer={clip ? 'media' : textLayer} />{:else}
 				<span class="material-icons-outlined text-accent">tune</span>
 				<strong class="grow">{$copy.inspector()}</strong>{/if}

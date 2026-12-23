@@ -4,27 +4,38 @@
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { stampManualWordByWordCurrentWordAtCursor } from '$lib/services/translations/WbwHelper';
-	let { onPanel }: { onPanel: (value: 'settings' | 'list') => void } = $props();
+	import { desk } from '../subtitlesEditor/desk';
+	let {
+		preview = $bindable(),
+		onPanel
+	}: { preview: boolean; onPanel: (value: 'settings' | 'list') => void } = $props();
 	let composer: ReturnType<typeof TranscriptComposer> | undefined = $state();
 	const video = $derived(globalState.getVideoPreviewState);
 	const labels = $derived($LL.settings.shortcutAction);
 </script>
 
 <section
-	class="subtitles-workspace relative flex min-h-0 flex-col overflow-hidden rounded-lg border border-color bg-primary shadow-lg"
+	class="subtitles-workspace relative flex min-h-0 flex-col overflow-hidden"
 	style:height="100%"
 >
 	{#if display.compact}
 		<nav class="flex shrink-0 justify-around items-center border-b border-color gap-1 bg-secondary">
 			<button
 				class="material-icons-outlined size-11"
-				aria-label={$LL.settings.settings()}
-				onclick={() => onPanel('settings')}>auto_awesome</button
+				aria-label={$desk.inspector()}
+				onclick={() => onPanel('settings')}>tune</button
 			>
 			<button
 				class="material-icons-outlined size-11"
-				aria-label={$LL.editor.videoPreview() + ' · ' + $LL.editor.subtitles()}
-				onclick={() => onPanel('list')}>video_library</button
+				aria-label={$LL.editor.subtitles()}
+				onclick={() => onPanel('list')}>subtitles</button
+			>
+			<button
+				class="material-icons-outlined size-11"
+				class:text-accent={preview}
+				aria-pressed={preview}
+				aria-label={$LL.editor.videoPreview()}
+				onclick={() => (preview = !preview)}>videocam</button
 			>
 			<button
 				class="material-icons-outlined size-11"

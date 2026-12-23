@@ -2,10 +2,12 @@
 	import { getSubtitlePreviewStart } from '$lib/services/subtitles/SubtitleNavigation';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { Clip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import { Duration } from '$lib/classes/timeline/Duration';
+	import { clock, desk } from '../subtitlesEditor/desk';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
 	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
@@ -24,20 +26,24 @@
 		return globalState.getSpeechTrack.clips;
 	});
 
-	const filteredClips = $derived(() => {
-		const minWordCount =
-			globalState.currentProject!.projectEditorState.subtitlesEditor.minWordCount;
-		const clips = allClips();
-		if (minWordCount <= 0) return clips;
-
-		return clips.filter((clip) => {
+	let searching = $state(false);
+	let searchInput = $state<HTMLInputElement>();
+	let query = $state('');
+	const progress = $derived(globalState.currentProject!.detail.transcriptionProgress);
+	const filteredClips = $derived.by(() => {
+		const min = globalState.getSubtitlesEditorState.minWordCount;
+		const term = query.trim().toLowerCase();
+		if (!min && !term) return allClips();
+		return allClips().filter((clip) => {
 			if (!(clip instanceof SpeechClip)) return false;
-			const wordCount = clip.text.trim() ? clip.text.trim().split(/\s+/).length : 0;
-			return wordCount > minWordCount;
+			const text = clip.text.trim();
+			return (
+				(!min || (text ? text.split(/\s+/).length : 0) > min) && text.toLowerCase().includes(term)
+			);
 		});
 	});
-
-	const visibleClips = $derived(() => filteredClips().slice(0, visibleClipCount));
+	const numbers = $derived(new Map(globalState.getSpeechClips.map((clip, i) => [clip.id, i + 1])));
+	const visibleClips = $derived(filteredClips.slice(0, visibleClipCount));
 
 	/**
 	 * Résout les versets et citations après le chargement du corpus arabe.
@@ -59,7 +65,7 @@
 	}
 
 	$effect(() => {
-		const texts = visibleClips()
+		const texts = visibleClips
 			.filter((clip): clip is SpeechClip => clip instanceof SpeechClip)
 			.map((clip) => clip.parts);
 		void prefetchTranscriptReferences(texts)
@@ -71,17 +77,14 @@
 
 	/** Étend la liste visible à la page suivante. @returns {void} */
 	function loadMoreVisibleClips(): void {
-		visibleClipCount = Math.min(
-			filteredClips().length,
-			visibleClipCount + TRANSCRIPT_LIST_PAGE_SIZE
-		);
+		visibleClipCount = Math.min(filteredClips.length, visibleClipCount + TRANSCRIPT_LIST_PAGE_SIZE);
 	}
 
 	/** Inclut le segment actif dans la fenêtre visible. @param {number} transcriptId Identifiant du segment. @returns {void} */
 	function ensureTranscriptRendered(transcriptId: number): void {
-		const index = filteredClips().findIndex((clip) => clip.id === transcriptId);
+		const index = filteredClips.findIndex((clip) => clip.id === transcriptId);
 		if (index === -1 || index < visibleClipCount) return;
-		visibleClipCount = Math.min(filteredClips().length, index + TRANSCRIPT_LIST_PAGE_SIZE);
+		visibleClipCount = Math.min(filteredClips.length, index + TRANSCRIPT_LIST_PAGE_SIZE);
 	}
 
 	/** Affiche la page suivante près du bas de la liste. @param {Event} event Défilement de la liste. @returns {void} */
@@ -121,7 +124,7 @@
 	$effect(() => {
 		const _clipCount = allClips().length;
 		const list = listElement;
-		if (list) list.scrollTop = list.scrollHeight;
+		if (list) list.scrollTop = query || display.compact ? 0 : list.scrollHeight;
 	});
 
 	$effect(() => {
@@ -145,42 +148,62 @@
 	let { onPick }: { onPick?: () => void } = $props();
 </script>
 
-<div class="z-20 flex h-full flex-col border-s border-[var(--border-color)] bg-[var(--bg-primary)]">
-	<div
-		class="flex h-10 shrink-0 items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-3"
-	>
-		<h3
-			title={$LL.editor.transcriptSegments()}
-			class="m-0 hidden lg:me-1 lg:truncate text-sm font-semibold text-[var(--text-primary)] xl:block"
-		>
-			{$LL.editor.transcriptSegments()}
-		</h3>
-
-		<div class="flex items-center gap-2 opacity-60 transition-opacity hover:opacity-100">
-			<span class="text-[0.65rem] font-medium uppercase tracking-wide text-[var(--text-secondary)]">
-				{$LL.editor.minWordsLabel()}
-			</span>
+<div class="flex min-h-0 flex-1 flex-col bg-secondary text-primary">
+	<header class="shrink-0 space-y-2 border-b border-color px-4 py-2.5">
+		<div class="flex items-center gap-2 text-sm">
+			<span class="text-accent"><Icon name="Subtitles" size={16} /></span>
+			<h3 class="truncate font-semibold">{$LL.editor.subtitles()}</h3>
+			<span class="rounded bg-accent px-1.5 text-xs text-secondary">{filteredClips.length}</span>
+			{#if display.compact}
+				<button class="ms-auto size-9" aria-label={$LL.common.close()} onclick={onPick}
+					><Icon name="X" /></button
+				>
+			{:else}
+				<button
+					class="ms-auto flex size-8 cursor-pointer items-center justify-center rounded text-secondary hover:bg-accent"
+					aria-label={$desk.search()}
+					aria-pressed={searching}
+					onclick={async () => {
+						searching = !searching;
+						if (!searching) query = '';
+						await tick();
+						searchInput?.focus();
+					}}><Icon name="Search" /></button
+				>
+			{/if}
+		</div>
+		<div class="flex justify-between gap-2 text-xs text-secondary">
+			{$LL.editor.transcriptionProgress()} <b class="text-accent">{progress}%</b>
+		</div>
+		<div class="h-1 overflow-hidden rounded-full bg-accent">
+			<div class="h-full bg-accent-primary" style:width={progress + '%'}></div>
+		</div>
+		{#if searching || display.compact}
+			<label class="flex items-center gap-2 rounded-md bg-accent px-2 text-secondary">
+				<Icon name="Search" size={15} />
+				<input
+					type="search"
+					class="h-9 min-w-0 flex-1 text-sm text-primary outline-none"
+					bind:this={searchInput}
+					bind:value={query}
+					placeholder={$desk.search()}
+					aria-label={$desk.search()}
+				/>
+			</label>
+		{/if}
+		<label class="flex items-center gap-2 text-xs text-secondary">
+			{$LL.editor.minWordsLabel()}
 			<input
 				type="number"
-				class="h-6 w-14 rounded border border-[var(--border-color)] bg-[var(--bg-accent)] px-1 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
-				bind:value={globalState.currentProject!.projectEditorState.subtitlesEditor.minWordCount}
+				class="h-7 w-14 rounded bg-accent px-2 text-primary"
+				bind:value={globalState.getSubtitlesEditorState.minWordCount}
 				min="0"
 			/>
-		</div>
+		</label>
+	</header>
 
-		<div
-			class="min-w-8 rounded-lg bg-[var(--bg-primary)] px-2 py-1 text-center text-xs font-semibold text-[var(--text-secondary)]"
-		>
-			{filteredClips().length}
-		</div>
-	</div>
-
-	<div
-		class="flex flex-1 flex-col gap-2 overflow-y-auto p-2"
-		bind:this={listElement}
-		onscroll={handleScroll}
-	>
-		{#each visibleClips() as clip (clip.id)}
+	<div class="flex-1 overflow-y-auto" bind:this={listElement} onscroll={handleScroll}>
+		{#each visibleClips as clip (clip.id)}
 			{@const isTranscript = clip instanceof SpeechClip}
 			{@const isSelected = globalState.getSubtitlesEditorState.editSubtitle?.id === clip.id}
 			{@const isCurrent = currentTranscriptId === clip.id}
@@ -188,30 +211,18 @@
 				data-transcript-id={clip.id}
 				role="button"
 				tabindex="0"
-				class={`relative cursor-pointer rounded-xl border bg-[var(--bg-secondary)] p-3 transition-all hover:-translate-y-0.5 hover:border-[var(--accent-primary)] ${
-					isSelected
-						? 'border-[#ffa500] shadow-[0_4px_14px_rgba(255,165,0,0.18)]'
-						: 'border-[var(--border-color)]'
-				} ${isCurrent ? 'ring-1 ring-[#f2c94c]' : ''}`}
+				class="cursor-pointer border-b border-color px-4 py-2.5 hover:bg-accent"
+				class:active={isSelected || isCurrent}
 				onclick={() => selectClip(clip)}
 				onkeydown={(event) => {
 					if (event.key === 'Enter' || event.key === ' ') selectClip(clip);
 				}}
 			>
-				<div class="mb-3 flex items-center justify-between gap-2">
-					<span
-						class="monospaced rounded-md border border-[var(--border-color)] bg-[var(--bg-accent)] px-2 py-1 text-xs font-medium text-[var(--accent-primary)]"
+				<div class="mb-1 flex items-center justify-between gap-2 text-xs">
+					<strong>{isTranscript ? '#' + numbers.get(clip.id) : $LL.editor.predefinedLabel()}</strong
 					>
-						{new Duration(clip.startTime).getFormattedTime(false, false)}
-					</span>
-
-					{#if !isTranscript}
-						<span
-							class="rounded-full border border-[var(--border-color)] px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-[var(--text-thirdly)]"
-						>
-							{$LL.editor.predefinedLabel()}
-						</span>
-					{/if}
+					<bdi dir="ltr" class="text-secondary">{clock(clip.startTime)} – {clock(clip.endTime)}</bdi
+					>
 				</div>
 
 				{#if clip instanceof SpeechClip}
@@ -259,3 +270,12 @@
 		{/each}
 	</div>
 </div>
+
+<style>
+	.active {
+		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));
+	}
+	.active strong {
+		color: var(--accent-primary);
+	}
+</style>

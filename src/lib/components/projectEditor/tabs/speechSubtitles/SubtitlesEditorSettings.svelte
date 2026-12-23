@@ -1,131 +1,121 @@
 <script lang="ts">
-	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-
+	import { isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { display } from '$lib/runes/display.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
+	import Icon from '$lib/components/shared/Icon.svelte';
+	import { desk } from '../subtitlesEditor/desk';
 	import SegmentsToReview from './SegmentsToReview.svelte';
 
-	const speechCopy = $derived($LL.editor.speechToText);
-
-	const transcriptCount = $derived(
-		globalState.getSpeechTrack.clips.filter((clip) => clip instanceof SpeechClip).length
-	);
-	const referenceCopy = $derived($LL.editor.referenceDetection);
-	const correctionCopy = $derived($LL.editor.subtitleCorrection);
-	const completedSteps = $derived(globalState.getSpeechTrack.completedAiSteps);
-	let { onPick }: { onPick?: () => void } = $props();
+	let { onPick }: { onPick: () => void } = $props();
+	let tools = $state(false);
+	const editor = $derived(globalState.getSubtitlesEditorState);
+	const hasSpeech = $derived(globalState.getSpeechClips.length > 0);
+	const completed = $derived(globalState.getSpeechTrack.completedAiSteps);
+	const steps = $derived([
+		{
+			title: $LL.editor.speechToText.title(),
+			done: hasSpeech,
+			open: () => ModalManager.speechToTextModal()
+		},
+		{
+			title: $LL.editor.subtitleCorrection.title(),
+			done: completed.correction,
+			open: () => ModalManager.correctTranscriptionModal()
+		},
+		{
+			title: $LL.editor.speechToText.rearrangeTitle(),
+			done: completed.rearrangement,
+			open: () => ModalManager.rearrangeSubtitlesModal()
+		},
+		{
+			title: $LL.editor.referenceDetection.title(),
+			done: completed.references,
+			open: () => ModalManager.detectReferencesModal()
+		}
+	]);
+	const next = $derived(steps.findIndex((step) => !step.done));
 </script>
 
-<div
-	class="h-full min-h-0 space-y-6 overflow-y-auto rounded-lg border border-e-0 border-color bg-secondary px-3 py-6"
->
-	<div class="flex items-center justify-center gap-2">
-		<span class="material-icons text-xl text-accent">record_voice_over</span>
-		<h2 class="text-xl font-bold text-primary lg:min-w-0 lg:truncate">
-			{$LL.editor.transcription()}
-		</h2>
-	</div>
-
-	<div class="space-y-3">
-		<h3 class="text-sm font-medium text-secondary">{$LL.editor.playbackSpeed()}</h3>
-		<div class="flex flex-wrap items-center justify-center gap-2">
-			{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as speed (speed)}
-				<button
-					type="button"
-					class="cursor-pointer rounded-lg border px-2.5 py-2 text-sm font-medium transition-all hover:scale-105 {globalState
-						.getSubtitlesEditorState.playbackSpeed === speed
-						? 'border-transparent bg-accent-primary text-black shadow-lg shadow-blue-500/25'
-						: 'border-color bg-secondary text-secondary hover:border-[var(--accent-primary)] hover:bg-accent hover:text-primary'}"
-					onclick={() => (globalState.getSubtitlesEditorState.playbackSpeed = speed)}
+<nav class="flex h-12 shrink-0 border-b border-color text-sm font-semibold text-secondary">
+	<button class:chosen={!tools} onclick={() => (tools = false)}
+		><Icon name="SlidersHorizontal" />{$desk.inspector()}</button
+	>
+	<button class:chosen={tools} onclick={() => (tools = true)}
+		><Icon name="Settings2" />{$desk.tools()}</button
+	>
+	{#if display.compact}<button class="max-w-11" aria-label={$LL.common.close()} onclick={onPick}
+			><Icon name="X" /></button
+		>{/if}
+</nav>
+<div class="min-h-0 overflow-y-auto text-sm text-primary">
+	{#if tools}
+		<section class="space-y-3 border-b border-color p-4">
+			<h3 class="font-semibold">{$LL.editor.playbackSpeed()}</h3>
+			<div class="flex flex-wrap gap-1">
+				{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as speed}
+					<button
+						class="min-h-9 flex-1 cursor-pointer rounded-md bg-accent px-2 text-xs aria-pressed:bg-accent-primary aria-pressed:text-black"
+						aria-pressed={editor.playbackSpeed === speed}
+						onclick={() => (editor.playbackSpeed = speed)}>{speed}×</button
+					>
+				{/each}
+			</div>
+		</section>
+		<section class="p-4">
+			<h3 class="mb-3 font-semibold">{$desk.check()}</h3>
+			{#if globalState.getSpeechClips.some(isClipPendingVerification)}
+				<SegmentsToReview {onPick} />
+			{:else}
+				<p class="text-secondary">{$desk.noAlerts()}</p>
+			{/if}
+		</section>
+	{:else}
+		<header class="border-b border-color p-4">
+			<h3 class="mb-2 font-semibold">{$LL.editor.transcription()}</h3>
+			<p class="text-[13px] leading-5 text-secondary">{$LL.editor.transcriptionWorkflowHint()}</p>
+		</header>
+		{#each steps as step, i}
+			<button
+				class="flex min-h-16 w-full cursor-pointer items-center gap-3 border-b border-color px-4 py-3 text-start font-semibold hover:bg-accent disabled:cursor-default disabled:opacity-50"
+				aria-current={i === next ? 'step' : undefined}
+				disabled={i > 0 && !hasSpeech}
+				onclick={() => {
+					onPick();
+					step.open();
+				}}
+			>
+				<span
+					class="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-xs text-secondary"
+					class:current={i === next}
 				>
-					{speed}x
-				</button>
-			{/each}
-		</div>
-	</div>
-
-	<div class="space-y-3">
-		<h3 class="text-sm font-medium text-secondary">{$LL.editor.transcriptionProgress()}</h3>
-		<div class="space-y-3 rounded-lg bg-accent p-4">
-			<div class="flex items-center justify-between">
-				<span class="text-sm text-secondary">{$LL.editor.completion()}</span>
-				<span class="text-sm font-bold text-accent">
-					{globalState.currentProject!.detail.transcriptionProgress}%
+					{#if step.done}<span class="text-accent"><Icon name="Check" size={16} /></span>{:else}{i +
+							1}{/if}
 				</span>
-			</div>
-			<div class="relative h-3 w-full overflow-hidden rounded-full bg-secondary">
-				<div
-					class="h-full rounded-full bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] transition-all duration-500"
-					style="width: {globalState.currentProject!.detail.transcriptionProgress}%"
-				></div>
-			</div>
-			<div
-				class="flex items-center justify-between border-t border-color pt-3 text-xs text-secondary"
-			>
-				<span>{$LL.editor.transcriptSegments()}</span>
-				<span class="rounded-md bg-primary px-2 py-1 font-semibold text-primary"
-					>{transcriptCount}</span
-				>
-			</div>
-		</div>
-	</div>
-	<SegmentsToReview {onPick} />
-	<div class="space-y-2">
-		<p class="text-xs leading-relaxed text-secondary">
-			{$LL.editor.transcriptionWorkflowHint()}
-		</p>
-		<button
-			type="button"
-			onclick={() => ModalManager.speechToTextModal()}
-			class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition-colors {transcriptCount >
-			0
-				? 'btn'
-				: 'bg-accent-primary text-black'}"
-		>
-			<span class="material-icons text-lg" aria-hidden="true">auto_awesome</span>
-			{speechCopy.title()}
-		</button>
-		{#if transcriptCount > 0}
-			<div class="flex justify-center text-secondary" aria-hidden="true">
-				<span class="material-icons text-xl">arrow_downward</span>
-			</div>
-			<button
-				type="button"
-				onclick={() => ModalManager.correctTranscriptionModal()}
-				class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition-colors {completedSteps.correction
-					? 'btn'
-					: 'bg-accent-primary text-black'}"
-			>
-				<span class="material-icons text-lg" aria-hidden="true">spellcheck</span>
-				{correctionCopy.title()}
+				<span class="flex-1">{step.title}</span>
+				<span class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={16} /></span>
 			</button>
-			<div class="flex justify-center text-secondary" aria-hidden="true">
-				<span class="material-icons text-xl">arrow_downward</span>
-			</div>
-			<button
-				type="button"
-				onclick={() => ModalManager.rearrangeSubtitlesModal()}
-				class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition-colors {completedSteps.rearrangement
-					? 'btn'
-					: 'bg-accent-primary text-black'}"
-			>
-				<span class="material-icons text-lg" aria-hidden="true">reorder</span>
-				{speechCopy.rearrangeTitle()}
-			</button>
-			<div class="flex justify-center text-secondary" aria-hidden="true">
-				<span class="material-icons text-xl">arrow_downward</span>
-			</div>
-			<button
-				type="button"
-				onclick={() => ModalManager.detectReferencesModal()}
-				class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition-colors {completedSteps.references
-					? 'btn'
-					: 'bg-accent-primary text-black'}"
-			>
-				<span class="material-icons text-lg" aria-hidden="true">format_quote</span>
-				{referenceCopy.title()}
-			</button>
-		{/if}
-	</div>
+		{/each}
+	{/if}
 </div>
+
+<style>
+	nav button {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		border-bottom: 2px solid transparent;
+		cursor: pointer;
+	}
+	.chosen {
+		color: var(--accent-primary);
+		border-color: currentColor;
+	}
+	.current {
+		background: var(--accent-primary);
+		color: black;
+	}
+</style>

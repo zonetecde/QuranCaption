@@ -10,7 +10,6 @@ import { ProjectEditorTabs } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
 type Route =
 	| 'settings'
-	| 'help'
 	| 'exports'
 	| `translate:${string}`
 	| 'tool:split'
@@ -29,7 +28,6 @@ type Route =
 export function destinations(project: Project | null) {
 	const routes = new Map<Route, () => void>();
 	routes.set('settings', () => document.getElementById('qc-settings')?.click());
-	routes.set('help', () => document.getElementById('help-popover-button')?.click());
 	routes.set('exports', () => document.getElementById('export-button')?.click());
 	if (project) {
 		const editor = project.projectEditorState;

@@ -1,10 +1,8 @@
 import type { Project } from '$lib/classes/project/Project';
 import type { StyleName } from '$lib/classes/styles/types';
-import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
 import { validAnimation } from '$lib/classes/styles/definitions/animations';
 import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
-import { presetGroup } from '$lib/services/styles/StylePresetApplicationService';
 import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 import type { ProjectFile } from '$lib/core/document';
 import { get } from 'svelte/store';
@@ -168,37 +166,6 @@ export function prepare(project: Project, proposal: Proposal) {
 	};
 }
 
-/** @param {Project} scene Copie modifiée. @param {Proposal} proposal Sélection acceptée.
- * @returns {import('$lib/classes/styles/types').VideoStyleFileData} Preset local limité aux propriétés demandées.
- */
-export function assistantPreset(scene: Project, proposal: Proposal) {
-	const target = proposal.changes[0].target;
-	const preset = VideoStylePresetSerializer.serialize(
-		scene.content.videoStyle,
-		new Set(),
-		scene.content
-	);
-	const keys = proposal.changes.map((c) => (c.key === 'fade' ? 'animation-0' : c.key));
-	const rows = preset.videoStyle.styles as { target: string; values: Record<string, unknown> }[];
-	preset.videoStyle.styles = rows
-		.filter((r) => r.target === target || r.target === 'global')
-		.map((r) => ({
-			target: r.target,
-			values: Object.fromEntries(
-				Object.entries(r.values).filter(([id]) =>
-					r.target === 'global' ? id === 'video-dimension' : keys.includes(id)
-				)
-			)
-		}));
-	preset.groups = [
-		...new Set(keys.map((k) => presetGroup(target, k.includes('shadow') ? 'shadow' : 'text', k)))
-	];
-	preset.translations = preset.translations.filter((t) => t.name === target);
-	delete preset.screenEffects;
-	delete preset.textVisibility;
-	preset.overlayLayerOrder = [];
-	return preset;
-}
 /** @param {unknown} a Document attendu. @param {unknown} b Candidat reçu.
  * @returns {boolean} Compare aussi les clés sans dépendre de leur ordre après validation serveur. */
 function same(a: unknown, b: unknown): boolean {

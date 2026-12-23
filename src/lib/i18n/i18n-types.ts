@@ -4554,14 +4554,6 @@ type RootTranslation = {
 			 */
 			decline: string;
 			/**
-			 * S​a​v​e​ ​t​o​ ​m​y​ ​p​r​e​s​e​t​s
-			 */
-			savePreset: string;
-			/**
-			 * S​a​v​e​d
-			 */
-			saved: string;
-			/**
 			 * T​o​o​l​s
 			 */
 			tools: string;
@@ -4634,9 +4626,13 @@ type RootTranslation = {
 			 */
 			recompute: string;
 			/**
-			 * C​o​m​p​a​r​e
+			 * P​r​e​v​i​e​w​ ​r​e​s​u​l​t
 			 */
 			compare: string;
+			/**
+			 * H​i​d​e​ ​p​r​e​v​i​e​w
+			 */
+			hidePreview: string;
 			/**
 			 * F​u​l​l​ ​p​r​o​j​e​c​t
 			 */
@@ -22620,14 +22616,6 @@ export type TranslationFunctions = {
 			 */
 			decline: () => LocalizedString;
 			/**
-			 * Save to my presets
-			 */
-			savePreset: () => LocalizedString;
-			/**
-			 * Saved
-			 */
-			saved: () => LocalizedString;
-			/**
 			 * Tools
 			 */
 			tools: () => LocalizedString;
@@ -22700,9 +22688,13 @@ export type TranslationFunctions = {
 			 */
 			recompute: () => LocalizedString;
 			/**
-			 * Compare
+			 * Preview result
 			 */
 			compare: () => LocalizedString;
+			/**
+			 * Hide preview
+			 */
+			hidePreview: () => LocalizedString;
 			/**
 			 * Full project
 			 */

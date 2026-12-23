@@ -14,20 +14,13 @@
 	import { encodeProject } from '$lib/editor/session/projectFile';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { destinations } from './destinations';
-	import {
-		assistantPreset,
-		prepare,
-		targets,
-		validateReply,
-		type Reply
-	} from '$lib/services/ai/assistant';
+	import { prepare, targets, validateReply, type Reply } from '$lib/services/ai/assistant';
 	import { coverImage, presetCoverTimes } from '$lib/services/styles/presetScene';
-	import { savePreset } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/localActions';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { isAndroid } from '$lib/platform/capabilities';
 
-	let { open = $bindable(false), help }: { open: boolean; help: () => void } = $props();
+	let { open = $bindable(false) }: { open: boolean } = $props();
 	$effect(() => {
 		if (open) consent = !!localStorage.getItem(consentKey);
 	});
@@ -39,9 +32,9 @@
 	type Entry = {
 		id: string;
 		question: string;
+		images?: string[];
 		reply: Reply;
 		state?: 'available' | 'applied' | 'declined' | 'expired';
-		saved?: boolean;
 	};
 	type Thread = {
 		id: string;
@@ -112,7 +105,8 @@
 			id,
 			scope,
 			draft,
-			messages,
+			// Les images restent en mémoire uniquement pendant la session.
+			messages: messages.map(({ images: _, ...message }) => message),
 			scroll
 		}));
 		try {
@@ -266,7 +260,7 @@
 				t === current &&
 				(!scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100);
 			t.pendingQuestion = undefined;
-			t.messages.push({ id, question, reply, state });
+			t.messages.push({ id, question, images: t.images, reply, state });
 			t.images = [];
 			await tick();
 			if (follow && scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
@@ -300,18 +294,17 @@
 			return;
 		}
 		const modal = target.startsWith('tool:') || target.startsWith('translate:');
-		if (mobile || target === 'help' || modal) close();
+		if (mobile || modal) close();
 		await tick();
-		if (target === 'help') help();
-		else go();
+		go();
 		if (!mobile && !modal) {
 			dock.full = false;
 			if (target.startsWith('style:')) await dock.reveal();
 		}
 	}
-	/** @param {Entry} entry Proposition du message. @param {'compare'|'apply'|'save'} action Intention explicite.
+	/** @param {Entry} entry Proposition du message. @param {'compare'|'apply'} action Intention explicite.
 	 * @returns {Promise<void>} Validation à chaque clic, aperçu sur copie isolée. */
-	async function act(entry: Entry, action: 'compare' | 'apply' | 'save') {
+	async function act(entry: Entry, action: 'compare' | 'apply') {
 		const owner = project;
 		const proposal = entry.reply.proposal;
 		const valid = checks.get(entry.id);
@@ -330,27 +323,19 @@
 				checks.delete(entry.id);
 				preview = undefined;
 			} else {
-				if (action === 'compare' && preview?.id === entry.id) {
+				if (preview?.id === entry.id) {
 					preview = undefined;
 					return;
 				}
 				const scene = owner.clone();
 				prepare(scene, proposal).apply();
-				if (action === 'save') {
-					entry.saved = await savePreset(
-						proposal.summary.slice(0, 60),
-						new Set(),
-						assistantPreset(scene, proposal)
-					);
-				} else {
-					const image = await coverImage(
-						scene,
-						presetCoverTimes(scene)[0] ?? owner.projectEditorState.timeline.cursorPosition,
-						AbortSignal.timeout(20000)
-					);
-					if (valid() && project === owner && open)
-						preview = { id: entry.id, url: URL.createObjectURL(image) };
-				}
+				const image = await coverImage(
+					scene,
+					presetCoverTimes(scene)[0] ?? owner.projectEditorState.timeline.cursorPosition,
+					AbortSignal.timeout(20000)
+				);
+				if (valid() && project === owner && open)
+					preview = { id: entry.id, url: URL.createObjectURL(image) };
 			}
 		} catch {
 			tip = copy.invalid();
@@ -360,14 +345,23 @@
 	}
 </script>
 
+{#snippet bubble(question: string, images?: string[])}
+	<div class="mine" dir="auto">
+		{#each images ?? [] as src}
+			<img {src} alt="" />
+		{/each}
+		{question}
+	</div>
+{/snippet}
+
 {#if open && current}
 	<div class:modal-wrapper={mobile} class:ai-dock={!mobile} style={dock.style}>
-		{#if !mobile && !dock.full && dock.tools && !dock.shared}
+		{#if !mobile && !dock.full && dock.tools && !dock.shared && !dock.beside}
 			<CollapsedPanel
 				right
 				icon="tune"
 				label={$touchTimeline.inspector()}
-				onclick={() => dock.toggle()}
+				onclick={() => dock.openInspector()}
 			/>
 		{/if}
 		<section
@@ -376,6 +370,7 @@
 			class="chat ph-no-capture bg-secondary text-primary"
 			class:modal-surface={mobile}
 			class:mobile
+			class:beside={dock.beside}
 			class:standalone={!project && !mobile && !dock.full}
 			aria-label={copy.community()}
 		>
@@ -401,9 +396,6 @@
 							>{dock.shared ? 'vertical_align_top' : 'horizontal_split'}</span
 						></button
 					>{/if}
-				<button aria-label={$LL.home.needAssistance()} onclick={() => navigate('help')}
-					><span class="material-icons">help_outline</span></button
-				>
 				<button
 					aria-label={copy.history()}
 					aria-pressed={history}
@@ -455,12 +447,12 @@
 					{/if}
 					{#each current.messages as entry (entry.id)}
 						{@const reply = entry.reply}
-						<p class="mine" dir="auto">{entry.question}</p>
+						{@render bubble(entry.question, entry.images)}
 						<p dir="auto">
 							{#each reply.message.split('**') as part, i (i)}{#if i % 2}<b>{part}</b
 									>{:else}{part}{/if}{/each}
 						</p>
-						{#each reply.links as link, i (i)}<button
+						{#each reply.links.filter((link) => link.target !== 'help') as link, i (i)}<button
 								class="link"
 								onclick={() => navigate(link.target)}>{link.label} ↗</button
 							>{/each}
@@ -495,31 +487,44 @@
 										alt={copy.compare()}
 									/>{/if}
 								{#if entry.state === 'available'}
-									{#if reply.proposal.changes[0].target !== 'project'}
-										<button class="btn" disabled={!!loading} onclick={() => act(entry, 'compare')}
-											>{loading === entry.id ? copy.reading() : copy.compare()}</button
+									<div class="actions">
+										<button
+											class="btn-accent"
+											disabled={!!loading}
+											onclick={() => act(entry, 'apply')}
+										>
+											<span class="material-icons" aria-hidden="true">check</span
+											>{copy.apply()}</button
 										>
 										<button
 											class="btn"
-											disabled={!!loading || entry.saved}
-											onclick={() => act(entry, 'save')}
-											>{entry.saved ? copy.saved() : copy.savePreset()}</button
+											disabled={!!loading}
+											onclick={() => {
+												entry.state = 'declined';
+												checks.delete(entry.id);
+												preview = undefined;
+											}}
+											><span class="material-icons" aria-hidden="true">close</span
+											>{copy.decline()}</button
 										>
-									{/if}
-									<button
-										class="btn-accent"
-										disabled={!!loading}
-										onclick={() => act(entry, 'apply')}>{copy.apply()}</button
-									>
-									<button
-										class="btn"
-										disabled={!!loading}
-										onclick={() => {
-											entry.state = 'declined';
-											checks.delete(entry.id);
-											preview = undefined;
-										}}>{copy.decline()}</button
-									>
+										{#if reply.proposal.changes[0].target !== 'project'}
+											<button
+												class="preview"
+												disabled={!!loading}
+												aria-expanded={preview?.id === entry.id}
+												onclick={() => act(entry, 'compare')}
+											>
+												<span class="material-icons" aria-hidden="true"
+													>{preview?.id === entry.id ? 'visibility_off' : 'visibility'}</span
+												>
+												{loading === entry.id
+													? copy.reading()
+													: preview?.id === entry.id
+														? copy.hidePreview()
+														: copy.compare()}
+											</button>
+										{/if}
+									</div>
 								{:else if entry.state === 'expired'}<p>{copy.expired()}</p>
 									<button class="link" onclick={() => send(entry.question)}
 										>{copy.recompute()}</button
@@ -531,7 +536,7 @@
 						{/if}
 					{/each}
 					{#if current.pendingQuestion}
-						<p class="mine" dir="auto">{current.pendingQuestion}</p>
+						{@render bubble(current.pendingQuestion, current.images)}
 					{/if}
 					{#if current.busy}
 						<AiWaiting startedAt={current.busy} activity={current.activity} />
@@ -564,11 +569,10 @@
 					<div class="context" title={copy.privacy()}>
 						{project ? copy.context() + ' — ' + project.detail.name : copy.noProject()}
 					</div>
-					{#each current.images as src, i (i)}<button
+					{#each current.busy ? [] : current.images as src, i (i)}<button
 							class="thumb"
 							type="button"
 							aria-label={copy.remove()}
-							disabled={!!current.busy}
 							onclick={() => current.images.splice(i, 1)}><img {src} alt="" />×</button
 						>{/each}
 					<div class="compose">
@@ -594,7 +598,7 @@
 						>
 						<textarea
 							dir="auto"
-							rows="2"
+							rows="1"
 							bind:this={field}
 							bind:value={current.draft}
 							readonly={!!current.busy}
@@ -678,6 +682,7 @@
 		font-size: 14px;
 		container-type: inline-size;
 	}
+	.chat.beside,
 	.chat.standalone,
 	:global(.ai-dock .rail + .chat) {
 		border-inline-start: 1px solid var(--border-color);
@@ -777,12 +782,20 @@
 		margin: 6px 0;
 	}
 	.mine {
+		white-space: pre-wrap;
 		margin: 18px 0 12px auto;
 		width: fit-content;
 		max-width: 92%;
 		background: var(--bg-accent);
 		padding: 9px 13px;
 		border-radius: 15px 15px 3px 15px;
+	}
+	.mine img {
+		display: block;
+		max-width: min(100%, 260px);
+		max-height: 180px;
+		margin: 0 0 6px auto;
+		border-radius: 8px;
 	}
 	.link {
 		color: var(--accent-primary);
@@ -794,6 +807,27 @@
 	.feed .btn-accent {
 		margin: 6px 4px 2px 0;
 		padding: 7px 12px;
+	}
+	.actions {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 6px 8px;
+		margin-top: 12px;
+	}
+	.feed .actions button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		margin: 0;
+		padding: 7px 4px;
+	}
+	.actions .material-icons {
+		font-size: 17px;
+	}
+	.actions .preview {
+		grid-column: 1 / -1;
+		color: var(--accent-primary);
 	}
 	form {
 		padding: 4px max(8px, calc((100% - 740px) / 2)) 9px;
@@ -816,6 +850,9 @@
 	}
 	.compose textarea {
 		flex: 1;
+		field-sizing: content;
+		min-height: 0;
+		max-height: calc(5lh + 10px);
 		min-width: 0;
 		border: 0;
 		border-radius: 0;

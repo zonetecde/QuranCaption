@@ -176,7 +176,7 @@
 		{/each}
 	</div>
 	{#if !compact}
-		<div class="overflow-y-auto grow py-2">{@render people()}</div>
+		<div class="people-list overflow-y-auto grow py-2">{@render people()}</div>
 		<div class="bottom flex">
 			<button class="grow" onclick={newBatch}
 				><span class="material-icons-outlined">create_new_folder</span
@@ -234,6 +234,9 @@
 	}
 	.material-icons-outlined {
 		font-size: 17px;
+	}
+	.people-list::-webkit-scrollbar {
+		width: 4px;
 	}
 	.links {
 		display: grid;

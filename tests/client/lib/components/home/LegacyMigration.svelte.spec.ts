@@ -149,7 +149,7 @@ for (const mode of ['recentPreviews', 'allPreviews'] as const)
 		}));
 		vi.mocked(migrationThumbnail).mockResolvedValue();
 		vi.mocked(readThumbnail).mockImplementation(async (id) =>
-			id === 3 ? { key: 'ok', peaks: [1] } : undefined
+			id === 3 ? { key: 'ok', jpeg: 'image' } : undefined
 		);
 		const load = vi
 			.spyOn(ProjectService, 'load')
@@ -173,7 +173,7 @@ test('checks the entire library from settings even beyond 30 projects', async ()
 		updatedAt: new Date(i)
 	})) as typeof globalState.userProjectsDetails;
 	vi.mocked(readThumbnail).mockImplementation(async (id) =>
-		id === 1 ? undefined : { key: 'ok', peaks: [1] }
+		id === 1 ? { key: 'waveform', peaks: [1] } : { key: 'ok', jpeg: 'image' }
 	);
 	vi.mocked(migrationThumbnail).mockResolvedValue();
 	const load = vi

@@ -143,10 +143,10 @@
 			current = name;
 			try {
 				const preview = await readThumbnail(id);
-				if (!preview?.jpeg && !preview?.peaks && !stop) {
+				if (!preview?.jpeg && !stop) {
 					await migrationThumbnail(await ProjectService.load(id));
 					const saved = await readThumbnail(id);
-					if (saved?.jpeg || saved?.peaks) created++;
+					if (saved?.jpeg) created++;
 				}
 			} catch (error) {
 				console.warn(error);

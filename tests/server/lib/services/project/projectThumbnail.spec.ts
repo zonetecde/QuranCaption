@@ -17,6 +17,40 @@ vi.mock('@tauri-apps/api/core', async (original) => ({
 vi.mock('$lib/platform/appData', () => ({ v4Path: vi.fn().mockResolvedValue('test.preview') }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ exists: vi.fn().mockResolvedValue(false) }));
 
+it('renders subtitles and the project overlay without a video track during migration and editing', async () => {
+	const content = await ProjectContent.getDefaultProjectContent('speech');
+	const project = new Project(
+		new ProjectDetail('Test', 'Name', undefined, undefined, null, null, 'speech'),
+		content
+	);
+	const audio = content.addAssetHeadless('recitation.mp3')!;
+	content.timeline.getTrack(TrackType.Audio).clips = [new AssetClip(0, 10000, audio.id)];
+	content.timeline.getSubtitleTrack().clips = [new SpeechClip(1200, 2000, 'Hello')];
+	content.videoStyle.getStylesOfTarget('global').setStyle('overlay-enable', true);
+	const render = vi.mocked(invoke).mockClear().mockResolvedValue(new ArrayBuffer(0));
+	await migrationThumbnail(project);
+	scheduleThumbnail(project, true);
+	await vi.waitFor(() =>
+		expect(render.mock.calls.filter(([op]) => op === 'render_preset_preview')).toHaveLength(2)
+	);
+	for (const [command, scene] of render.mock.calls) {
+		if (command !== 'render_preset_preview') continue;
+		expect(scene).toMatchObject({
+			timeMs: 1600,
+			media: { videos: [] },
+			caption: {
+				rows: expect.arrayContaining([
+					expect.objectContaining({ subtitle: true }),
+					expect.objectContaining({
+						id: 'global',
+						styles: expect.objectContaining({ 'overlay-enable': 1 })
+					})
+				])
+			}
+		});
+	}
+});
+
 it('renders a relocated Minbar asset without changing the saved path', async () => {
 	const content = await ProjectContent.getDefaultProjectContent('speech');
 	const project = new Project(

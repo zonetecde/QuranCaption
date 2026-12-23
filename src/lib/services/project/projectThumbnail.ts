@@ -8,7 +8,6 @@ import { upperBound } from '$lib/core/keyframes';
 import { playbackFps } from '$lib/core/time';
 import { nativeMedia } from '$lib/render/nativeProject';
 import { nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
-import { WaveformService } from '$lib/services/media/WaveformService.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 
 type Thumbnail = { key: string; jpeg?: string; peaks?: number[] };
@@ -63,15 +62,15 @@ async function publish(id: number, preview: Thumbnail, signal: AbortSignal) {
 	}
 }
 
-/** Échantillonne la piste audio ou un plan visible, de préférence sous-titré.
+/** Compose une image du montage, de préférence sur un sous-titre visible.
  * @param {Project} project Montage préparé par l'éditeur.
  * @param {AbortSignal} signal Annulation d'une ancienne révision.
- * @param {boolean} [migrating] Autorise la lecture des pics absents du cache pour un import.
+ * @param {boolean} [migrating] Complète les aperçus manquants sans remplacer les images existantes.
  * @returns {Promise<void>} Publication éventuelle d'un aperçu inédit. */
 async function refresh(project: Project, signal: AbortSignal, migrating = false) {
 	const { id } = project.detail;
 	const previous = await readThumbnail(id);
-	if (signal.aborted || (migrating && (previous?.jpeg || previous?.peaks))) return;
+	if (signal.aborted || (migrating && previous?.jpeg)) return;
 	const fps = playbackFps(project.projectEditorState.export.fps);
 	const media = nativeMedia(project, fps);
 	if (migrating) {
@@ -94,22 +93,6 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 		media.audios = media.audios.filter((a) => !missing.has(a.path));
 	}
 	const shots = media.videos.filter((v) => v.appearance.settings?.opacity !== 0);
-	if (!shots.length && (!migrating || media.audios.length)) {
-		const audio = media.audios[0];
-		const samples =
-			audio &&
-			(WaveformService.cachedPeaks(audio.path) ??
-				(migrating ? await WaveformService.getPeaks(audio.path, false) : undefined));
-		if (audio && !samples?.length && !previous?.jpeg) return;
-		const peaks = samples?.length
-			? Array.from({ length: 96 }, (_, i) =>
-					Math.round(100 * Math.abs(samples[Math.floor((i * samples.length) / 96)]))
-				)
-			: undefined;
-		const key = JSON.stringify(peaks ?? []);
-		if (previous?.key !== key && (previous || peaks)) await publish(id, { key, peaks }, signal);
-		return;
-	}
 	const middle = (media.duration * 1000) / 2;
 	const incoming = new Map(media.transitions.map((t) => [t.incomingId, t.endMs]));
 	const outgoing = new Map(media.transitions.map((t) => [t.outgoingId, t.startMs]));
@@ -120,6 +103,7 @@ async function refresh(project: Project, signal: AbortSignal, migrating = false)
 		}))
 		.filter((w) => w.end > w.start)
 		.sort((a, b) => a.start - b.start);
+	// Sans plan vidéo, les sous-titres et le fond du projet restent visibles sur toute la durée.
 	if (!shots.length) windows.push({ start: 0, end: media.duration * 1000 });
 	const longest = shots.length
 		? shots.reduce((a, b) => (a.end - a.start >= b.end - b.start ? a : b))

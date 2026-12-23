@@ -48,10 +48,11 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 			denied: []
 		});
 		const pending = Promise.withResolvers<void>();
+		const preview = Promise.withResolvers<void>();
 		vi.mocked(transfer)
-			.mockResolvedValueOnce({ status: 'done', id: 10, name: '01' })
+			.mockResolvedValueOnce({ status: 'done', id: 10, name: '01', thumbnail: preview.promise })
 			.mockImplementationOnce(async (_s, _e, progress) => {
-				progress('02');
+				progress('Al-Mulk — Muhammad Al-Luhaidan');
 				await pending.promise;
 				return {
 					status: 'warning',
@@ -77,9 +78,19 @@ for (const lang of ['fr', 'en', 'ar', 'id'] as const)
 		expect(close).not.toHaveBeenCalled();
 		await screen.getByRole('button', { name: copy.resume() }).click();
 		await button.click();
+		await vi.waitFor(() => expect(transfer).toHaveBeenCalledTimes(2));
+		expect(panel.textContent).toContain('0 / 2');
+		preview.resolve();
 		await expect.element(screen.getByText('1 / 2')).toBeVisible();
-		if (lang === 'fr')
-			await page.screenshot({ path: '__screenshots__/migration-progress.png', element: panel });
+		expect(panel.textContent).toContain('50%');
+		expect(panel.textContent).toContain(get(LL).exporterMonitor.elapsed());
+		expect(panel.textContent).toContain(get(LL).exporterMonitor.remaining());
+		expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+		if (lang === 'fr' || lang === 'ar')
+			await page.screenshot({
+				path: '__screenshots__/migration-progress-' + lang + '.png',
+				element: panel
+			});
 		pending.resolve();
 		await expect.element(screen.getByText(copy.report())).toBeVisible();
 		expect(panel.textContent).toContain('audio.wav');

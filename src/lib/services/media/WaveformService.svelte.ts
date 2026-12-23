@@ -16,9 +16,12 @@ export class WaveformService {
 	}
 
 	/**
-	 * Récupère les peaks d'un fichier audio, soit depuis le cache, soit depuis le backend
+	 * Récupère les pics d'un fichier audio, soit depuis le cache, soit depuis le backend.
+	 * @param {string} filePath Chemin du média.
+	 * @param {boolean} [cache] Conserver les pics en mémoire après lecture.
+	 * @returns {Promise<number[]>} Pics de la piste.
 	 */
-	static async getPeaks(filePath: string): Promise<number[]> {
+	static async getPeaks(filePath: string, cache = true): Promise<number[]> {
 		// On dépend du refreshVersion pour forcer le recalcul si besoin
 		const _ = _refreshVersion;
 		// Vérifie si les peaks sont déjà en cache
@@ -32,7 +35,7 @@ export class WaveformService {
 		});
 
 		// Met en cache pour la prochaine fois
-		peaksCache.set(filePath, peaks);
+		if (cache) peaksCache.set(filePath, peaks);
 
 		return peaks;
 	}

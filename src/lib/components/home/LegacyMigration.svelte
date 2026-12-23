@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { time, labels, renderClock } from '../export/monitor';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -14,6 +15,7 @@
 		type Result,
 		type Source
 	} from '$lib/services/project/migration/transfer';
+	import Progress from '../shared/Progress.svelte';
 	import Dialog from '../shared/Dialog.svelte';
 	import Icon from '../shared/Icon.svelte';
 
@@ -38,6 +40,14 @@
 	);
 	let progress = $state(0);
 	let total = $state(0);
+	let started = $state(0);
+	let baseline = $state(0);
+	const elapsed = $derived(running ? Math.max(0, $renderClock - started) : 0);
+	const remaining = $derived(
+		progress > baseline && elapsed >= 1000 && progress < total
+			? Math.max(1000, (elapsed * (total - progress)) / (progress - baseline))
+			: NaN
+	);
 	const statuses = ['done', 'warning', 'duplicate', 'changed', 'failed'] as const;
 
 	onMount(async () => {
@@ -104,21 +114,31 @@
 		const first = retry ?? results.length;
 		progress = retry === undefined ? first : 0;
 		total = retry === undefined ? sources.length : 1;
+		baseline = progress;
+		started = Date.now();
+		let preview: Promise<void> | undefined;
 		current = sources[first].name;
 		try {
 			const installed = await localEditions();
 			for (let i = first; i < sources.length && !stop; i++) {
 				current = sources[i].name;
 				await new Promise((resolve) => setTimeout(resolve, 16));
-				results[i] = await transfer(
+				const { thumbnail, ...result } = await transfer(
 					sources[i],
 					installed,
 					(name) => (current = name),
 					results[i]?.status === 'changed'
 				);
-				progress++;
+				results[i] = result;
+				// Au plus une miniature en attente derrière celle en cours.
+				await preview;
+				preview = thumbnail?.then(() => {
+					progress++;
+				});
+				if (!thumbnail) progress++;
 				if (retry !== undefined) break;
 			}
+			await preview;
 			if (!stop && results.length === sources.length) await restoreGroups(sources, results);
 		} finally {
 			running = false;
@@ -127,7 +147,11 @@
 </script>
 
 {#if !automatic || sources.length || denied.length}
-	<div class="modal-wrapper bg-primary" class:settings-overlay={!!initial}>
+	<div
+		class="modal-wrapper bg-primary"
+		class:transferring={running || loading}
+		class:settings-overlay={!!initial}
+	>
 		<Dialog close={dismiss}>
 			<div class="flex flex-col gap-4 text-primary">
 				<div class="flex items-center gap-2 text-accent-primary text-sm font-semibold">
@@ -149,13 +173,36 @@
 					>
 					<button onclick={finish}>{copy.skip()}</button>
 				{:else if running || loading}
-					<div role="status" class="grid gap-3">
-						<bdi class="truncate">{current}</bdi>
-						<progress class="w-full h-2" value={loading ? undefined : progress} max={total || 1}
-						></progress>
+					{@const percent = total ? (100 * progress) / total : 0}
+					<div class="grid min-w-0 gap-4 tabular-nums">
+						<div class="grid min-w-0 gap-3">
+							{#if running}
+								<div role="status" class="flex min-w-0 items-center gap-2 text-sm">
+									<span class="text-secondary"><Icon name="FolderOpen" /></span>
+									<bdi class="min-w-0 flex-1 truncate" title={current}>{current}</bdi>
+									<strong class="text-accent-primary" dir="ltr">{Math.floor(percent)}%</strong>
+								</div>
+							{/if}
+							<Progress progress={percent} indeterminate={loading} label={copy.converting()} />
+						</div>
 						{#if running}
-							<strong>{progress} / {total}</strong>
-							<button disabled={stop} onclick={() => (stop = true)}>{copy.stop()}</button>
+							<dl class="grid grid-cols-3 rounded-lg bg-primary py-3 text-center">
+								<div>
+									<dt>{$LL.editor.progress()}</dt>
+									<dd dir="ltr">{progress} / {total}</dd>
+								</div>
+								<div class="border-x border-color">
+									<dt>{$labels.elapsed()}</dt>
+									<dd dir="ltr">{time(elapsed)}</dd>
+								</div>
+								<div>
+									<dt>{$labels.remaining()}</dt>
+									<dd dir="ltr">{Number.isFinite(remaining) ? '≈ ' : ''}{time(remaining)}</dd>
+								</div>
+							</dl>
+							<button class="stop" disabled={stop} onclick={() => (stop = true)}
+								>{copy.stop()}</button
+							>
 						{/if}
 					</div>
 				{:else}
@@ -249,7 +296,28 @@
 		font-size: 12px;
 		margin-top: -10px;
 	}
-	progress {
-		accent-color: var(--accent-primary);
+	dt {
+		color: var(--text-secondary);
+		font-size: 12px;
+		overflow-wrap: anywhere;
+	}
+	dd {
+		font-size: 14px;
+		font-weight: 600;
+		margin-top: 4px;
+	}
+	.transferring :global(.compact-sheet-panel) {
+		height: auto !important;
+		padding-bottom: calc(20px + env(safe-area-inset-bottom));
+	}
+	button.stop {
+		border: 1px solid var(--border-color);
+		border-radius: 8px;
+		color: var(--text-secondary);
+		font-weight: 500;
+	}
+	button.stop:hover:not(:disabled) {
+		background: var(--bg-primary);
+		color: var(--text-primary);
 	}
 </style>

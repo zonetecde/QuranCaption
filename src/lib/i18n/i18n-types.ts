@@ -7218,6 +7218,10 @@ type RootTranslation = {
 			 */
 			other: string;
 			/**
+			 * C​r​y​p​t​o
+			 */
+			cryptoShort: string;
+			/**
 			 * C​r​y​p​t​o​c​u​r​r​e​n​c​i​e​s
 			 */
 			crypto: string;
@@ -25497,6 +25501,10 @@ export type TranslationFunctions = {
 			 * Other ways to help
 			 */
 			other: () => LocalizedString;
+			/**
+			 * Crypto
+			 */
+			cryptoShort: () => LocalizedString;
 			/**
 			 * Cryptocurrencies
 			 */

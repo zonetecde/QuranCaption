@@ -16,23 +16,23 @@
 
 <script lang="ts">
 	import { preferences as t } from '$lib/i18n/preferences';
-	let { onCrypto }: { onCrypto: () => void } = $props();
+	let { onCrypto, compact = false }: { onCrypto: () => void; compact?: boolean } = $props();
 </script>
 
-<div class="actions">
+<div class="actions" class:compact>
 	<button onclick={() => openSupportLink('https://www.paypal.me/rayanestaszewski', 'PayPal')}
 		><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#PayPal" /></svg> PayPal ↗</button
 	>
 	<button onclick={() => openSupportLink('https://ko-fi.com/vzero', 'Ko-fi')}
 		><svg aria-hidden="true"><use href="/ui/icons/settings-icons.svg#Coffee" /></svg> Ko-fi ↗</button
 	>
-	<button class="crypto" onclick={onCrypto}>
+	<button class="crypto" aria-label={$t.crypto()} onclick={onCrypto}>
 		<span aria-hidden="true">
-			{#each ['BTC', 'ETH', 'USDT'] as coin}
+			{#each compact ? ['BTC'] : ['BTC', 'ETH', 'USDT'] as coin}
 				<svg><use href={'/ui/icons/settings-icons.svg#' + coin} /></svg>
 			{/each}
 		</span>
-		{$t.crypto()}
+		{compact ? $t.cryptoShort() : $t.crypto()}
 	</button>
 </div>
 
@@ -80,7 +80,7 @@
 		margin-inline-start: -4px;
 		background: #627eea;
 	}
-	.crypto svg:last-child {
+	.crypto svg:last-child:not(:only-child) {
 		background: #169e80;
 	}
 	button:hover {
@@ -95,6 +95,19 @@
 		height: 18px;
 	}
 
+	.compact {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		width: 100%;
+		gap: 6px;
+	}
+	.compact .crypto {
+		grid-column: auto;
+	}
+	.compact button {
+		padding-inline: 3px;
+		gap: 5px;
+		min-height: 40px;
+	}
 	@media (width<64rem) {
 		button {
 			padding: 0 11px;

@@ -51,6 +51,7 @@
 <script lang="ts">
 	import 'material-icons/iconfont/material-icons.css';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { display } from '$lib/runes/display.svelte';
 	import DonationButtons from '../shared/DonationButtons.svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import PromptCard from '../shared/PromptCard.svelte';
@@ -113,7 +114,7 @@
 
 {#snippet progress()}
 	{#if progressData}
-		<div class="flex justify-between gap-2 text-xs mt-2 mb-1">
+		<div class="flex justify-between gap-2 text-xs mb-1" class:mt-2={inline || !display.compact}>
 			<span
 				><b>{currency.format(progressData.currentAmount)}</b> / {currency.format(
 					progressData.goal
@@ -133,18 +134,23 @@
 	{#if progressData}<strong>{$LL.donation.monthlyGoal()}</strong>{@render progress()}{/if}
 {:else}
 	<PromptCard
-		label={$t.goal() + ' (' + monthName + ')'}
+		label={display.compact ? $LL.donation.supportFuture() : $t.goal() + ' (' + monthName + ')'}
 		icon="favorite_border"
 		color="#f49bc4"
 		{close}
 	>
-		<div class="flex flex-col sm:flex-row sm:items-center gap-x-6 gap-y-3">
-			<div class="flex-1 min-w-0">
-				<h3 class="prompt-title">{$LL.donation.supportFuture()}</h3>
-				<p class="text-secondary">{$LL.donation.donationsSupport()}</p>
-				{@render progress()}
-			</div>
+		<div class="flex flex-col lg:flex-row lg:items-center gap-x-6 gap-y-3">
+			{#if !display.compact || progressData}
+				<div class="flex-1 min-w-0">
+					{#if !display.compact}
+						<h3 class="prompt-title">{$LL.donation.supportFuture()}</h3>
+						<p class="text-secondary">{$LL.donation.donationsSupport()}</p>
+					{/if}
+					{@render progress()}
+				</div>
+			{/if}
 			<DonationButtons
+				compact={display.compact}
 				onCrypto={() => {
 					globalState.uiState.settingsTab = 'support';
 					globalState.uiState.openSettingsSectionDirectly = true;

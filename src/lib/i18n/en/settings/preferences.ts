@@ -2,6 +2,7 @@ export default {
 	preferences: {
 		support: 'Support the project',
 		other: 'Other ways to help',
+		cryptoShort: 'Crypto',
 		crypto: 'Cryptocurrencies',
 		search: 'Search settings',
 		prefs: 'Preferences',

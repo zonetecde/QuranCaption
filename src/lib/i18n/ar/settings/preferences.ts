@@ -2,6 +2,7 @@ export default {
 	preferences: {
 		support: 'دعم المشروع',
 		other: 'طرق أخرى للدعم',
+		cryptoShort: 'كريبتو',
 		crypto: 'العملات الرقمية',
 		search: 'ابحث في الإعدادات',
 		prefs: 'التفضيلات',

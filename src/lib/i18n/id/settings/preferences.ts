@@ -2,6 +2,7 @@ export default {
 	preferences: {
 		support: 'Dukung proyek',
 		other: 'Cara lain untuk membantu',
+		cryptoShort: 'Kripto',
 		crypto: 'Mata uang kripto',
 		search: 'Cari pengaturan',
 		prefs: 'Preferensi',

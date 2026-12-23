@@ -100,6 +100,19 @@ test('opens an empty history, closes with Escape and reopens the queue', async (
 	await click('.monitor header button:last-child');
 	expect(g.uiState.showExportMonitor).toBe(false);
 });
+test('aligns mixed-direction filenames with the export metadata', async () => {
+	await page.viewport(1440, 900);
+	const item = job(1);
+	item.finalFileName = '004 النساء - An-Nisa.mp4';
+	await open(item);
+	const button = document.querySelector<HTMLElement>('.job .name')!;
+	const label = button.querySelector('bdi')!;
+	expect(label.textContent).toBe(item.finalFileName);
+	expect(getComputedStyle(label).direction).toBe('rtl');
+	expect(label.getBoundingClientRect().left).toBeCloseTo(button.getBoundingClientRect().left, 0);
+	button.parentElement!.dir = 'rtl';
+	expect(label.getBoundingClientRect().right).toBeCloseTo(button.getBoundingClientRect().right, 0);
+});
 test('limits history DOM and retains selection, scroll and filters when resizing', async () => {
 	await page.viewport(1440, 900);
 	const jobs = Array.from({ length: 1000 }, (_, i) => job(i));

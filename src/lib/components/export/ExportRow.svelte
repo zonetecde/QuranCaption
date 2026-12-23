@@ -84,9 +84,9 @@
 		<div class="main">
 			<button
 				class="name"
-				dir="auto"
 				title={job.finalFileName}
-				onclick={() => (canOpen ? openExportedFile(job) : select())}>{job.finalFileName}</button
+				onclick={() => (canOpen ? openExportedFile(job) : select())}
+				><bdi>{job.finalFileName}</bdi></button
 			>
 			<button class="meta row" aria-label={$t.details()} aria-expanded={open} onclick={select}>
 				{#if hero}

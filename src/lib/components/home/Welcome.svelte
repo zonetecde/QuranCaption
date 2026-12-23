@@ -6,10 +6,12 @@
 	let {
 		create,
 		importProject,
+		migrate,
 		openHome
 	}: {
 		create: (kind: ProjectKind) => void;
 		importProject: () => Promise<void>;
+		migrate: () => void;
 		openHome: () => void;
 	} = $props();
 	const kinds = ['recitation', 'speech'] as const;
@@ -113,6 +115,10 @@
 				</button>
 			{/each}
 		</div>
+		<button
+			class="inline-flex items-center gap-2 text-accent-primary font-medium h-9"
+			onclick={migrate}><Icon name="Copy" size={16} />{$LL.home.migration.entry()}</button
+		>
 		<button
 			class="inline-flex items-center gap-2 text-accent-primary font-medium h-9"
 			onclick={importProject}

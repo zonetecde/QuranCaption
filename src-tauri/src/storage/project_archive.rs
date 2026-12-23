@@ -346,6 +346,46 @@ pub fn pack_project_archive(
     super::files::publish_export(temporary, &output_path, overwrite.unwrap_or(false))
 }
 
+/// Lit uniquement les documents JSON de l’archive choisie, sans extraire ses chemins.
+#[tauri::command]
+pub async fn legacy_projects(source: String, index: Option<usize>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let input = fs::File::open(path::normalize_existing_path(&source)).map_err(|e| e.to_string())?;
+        let mut archive = ZipArchive::new(BufReader::new(input)).map_err(|e| e.to_string())?;
+        if archive.len() > PROJECT_PACKAGE_MAX_ASSETS {
+            return Err("ZIP".into());
+        }
+        let mut result = Vec::new();
+        let mut size = 0u64;
+        for i in 0..archive.len() {
+            if index.is_some_and(|n| n != i) {
+                continue;
+            }
+            let entry = archive.by_index(i).map_err(|e| e.to_string())?;
+            if !entry.is_file() || !entry.name().to_ascii_lowercase().ends_with(".json") {
+                continue;
+            }
+            size = size.saturating_add(entry.size());
+            if entry.enclosed_name().is_none() || entry.is_symlink()
+                || entry.size() > PROJECT_PACKAGE_MAX_MANIFEST_BYTES || size > 2_147_483_648 {
+                return Err("ZIP".into());
+            }
+            if index.is_some() {
+                let mut text = String::new();
+                entry.take(PROJECT_PACKAGE_MAX_MANIFEST_BYTES + 1).read_to_string(&mut text)
+                    .map_err(|e| e.to_string())?;
+                if text.len() as u64 > PROJECT_PACKAGE_MAX_MANIFEST_BYTES {
+                    return Err("ZIP".into());
+                }
+                result.push(text);
+            } else {
+                result.push(i.to_string());
+            }
+        }
+        Ok(result)
+    }).await.map_err(|e| e.to_string())?
+}
+
 /// Décompresse un paquet `.qc` dans le dossier d'assets d'un nouveau projet.
 #[tauri::command]
 pub fn unpack_project_archive(

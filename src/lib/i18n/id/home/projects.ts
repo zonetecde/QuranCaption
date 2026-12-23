@@ -1,4 +1,32 @@
 export default {
+	migration: {
+		entry: 'Transfer proyek lama',
+		title: 'Bawa proyek Anda ke Quran Caption 4',
+		safe: 'Setiap proyek disalin secara terpisah. Proyek asli tetap tersedia di Quran Caption 3 atau Minbar Caption. Anda tidak perlu mencadangkan secara manual.',
+		notice:
+			'Perubahan hanya berlaku di V4. Periksa ukuran teks, gaya, dan animasi pada mesin render baru.',
+		start: 'Transfer semua',
+		later: 'Nanti',
+		choose: 'Pilih cadangan JSON atau ZIP',
+		denied: 'Tidak dapat membaca',
+		empty: 'Tidak ditemukan proyek lama di perangkat ini.',
+		stop: 'Berhenti setelah proyek ini',
+		resume: 'Lanjutkan transfer',
+		converting: 'Mengonversi dan memeriksa',
+		report: 'Ringkasan transfer',
+		done: 'Ditransfer',
+		warning: 'Perlu diperiksa',
+		failed: 'Gagal',
+		duplicate: 'Sudah ditransfer',
+		changed: 'Proyek asli berubah',
+		copy: 'Buat salinan baru',
+		library: 'Buka pustaka',
+		retry: 'Coba lagi',
+		missing: 'Buka proyek untuk menghubungkan kembali media yang hilang',
+		local: 'Terjemahan disimpan dalam proyek',
+		batch: 'Disalin di luar kelompok asal',
+		review: 'Periksa klip atau referensi berikut'
+	},
 	library: {
 		width: 'Lebar',
 		height: 'Tinggi',

@@ -16817,6 +16817,108 @@ type RootTranslation = {
 		audioEffectPreviewFailed: RequiredParams<'error'>;
 	};
 	home: {
+		migration: {
+			/**
+			 * T​r​a​n​s​f​e​r​ ​o​l​d​e​r​ ​p​r​o​j​e​c​t​s
+			 */
+			entry: string;
+			/**
+			 * B​r​i​n​g​ ​y​o​u​r​ ​p​r​o​j​e​c​t​s​ ​t​o​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​4
+			 */
+			title: string;
+			/**
+			 * E​a​c​h​ ​p​r​o​j​e​c​t​ ​g​e​t​s​ ​a​n​ ​i​n​d​e​p​e​n​d​e​n​t​ ​c​o​p​y​.​ ​Y​o​u​r​ ​o​r​i​g​i​n​a​l​s​ ​s​t​a​y​ ​a​v​a​i​l​a​b​l​e​ ​i​n​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​3​ ​o​r​ ​M​i​n​b​a​r​ ​C​a​p​t​i​o​n​.​ ​N​o​ ​m​a​n​u​a​l​ ​b​a​c​k​u​p​ ​i​s​ ​n​e​e​d​e​d​.
+			 */
+			safe: string;
+			/**
+			 * C​h​a​n​g​e​s​ ​s​t​a​y​ ​i​n​ ​V​4​.​ ​C​h​e​c​k​ ​t​e​x​t​ ​s​i​z​e​,​ ​s​t​y​l​e​s​ ​a​n​d​ ​a​n​i​m​a​t​i​o​n​s​ ​i​n​ ​t​h​e​ ​n​e​w​ ​r​e​n​d​e​r​e​r​.
+			 */
+			notice: string;
+			/**
+			 * T​r​a​n​s​f​e​r​ ​a​l​l
+			 */
+			start: string;
+			/**
+			 * L​a​t​e​r
+			 */
+			later: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​J​S​O​N​ ​o​r​ ​Z​I​P​ ​b​a​c​k​u​p
+			 */
+			choose: string;
+			/**
+			 * U​n​a​b​l​e​ ​t​o​ ​r​e​a​d
+			 */
+			denied: string;
+			/**
+			 * N​o​ ​o​l​d​e​r​ ​p​r​o​j​e​c​t​s​ ​f​o​u​n​d​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.
+			 */
+			empty: string;
+			/**
+			 * S​t​o​p​ ​a​f​t​e​r​ ​t​h​i​s​ ​p​r​o​j​e​c​t
+			 */
+			stop: string;
+			/**
+			 * R​e​s​u​m​e​ ​t​r​a​n​s​f​e​r
+			 */
+			resume: string;
+			/**
+			 * C​o​n​v​e​r​t​i​n​g​ ​a​n​d​ ​c​h​e​c​k​i​n​g
+			 */
+			converting: string;
+			/**
+			 * T​r​a​n​s​f​e​r​ ​s​u​m​m​a​r​y
+			 */
+			report: string;
+			/**
+			 * T​r​a​n​s​f​e​r​r​e​d
+			 */
+			done: string;
+			/**
+			 * T​o​ ​c​h​e​c​k
+			 */
+			warning: string;
+			/**
+			 * F​a​i​l​e​d
+			 */
+			failed: string;
+			/**
+			 * A​l​r​e​a​d​y​ ​t​r​a​n​s​f​e​r​r​e​d
+			 */
+			duplicate: string;
+			/**
+			 * O​r​i​g​i​n​a​l​ ​c​h​a​n​g​e​d
+			 */
+			changed: string;
+			/**
+			 * C​r​e​a​t​e​ ​a​n​o​t​h​e​r​ ​c​o​p​y
+			 */
+			copy: string;
+			/**
+			 * O​p​e​n​ ​l​i​b​r​a​r​y
+			 */
+			library: string;
+			/**
+			 * R​e​t​r​y
+			 */
+			retry: string;
+			/**
+			 * O​p​e​n​ ​t​h​e​ ​p​r​o​j​e​c​t​ ​t​o​ ​r​e​c​o​n​n​e​c​t​ ​m​i​s​s​i​n​g​ ​m​e​d​i​a
+			 */
+			missing: string;
+			/**
+			 * T​r​a​n​s​l​a​t​i​o​n​s​ ​k​e​p​t​ ​i​n​ ​t​h​e​ ​p​r​o​j​e​c​t
+			 */
+			local: string;
+			/**
+			 * C​o​p​i​e​d​ ​o​u​t​s​i​d​e​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​b​a​t​c​h
+			 */
+			batch: string;
+			/**
+			 * C​h​e​c​k​ ​t​h​e​s​e​ ​c​l​i​p​s​ ​o​r​ ​r​e​f​e​r​e​n​c​e​s
+			 */
+			review: string;
+		};
 		library: {
 			/**
 			 * W​i​d​t​h
@@ -34771,6 +34873,108 @@ export type TranslationFunctions = {
 		audioEffectPreviewFailed: (arg: { error: unknown }) => LocalizedString;
 	};
 	home: {
+		migration: {
+			/**
+			 * Transfer older projects
+			 */
+			entry: () => LocalizedString;
+			/**
+			 * Bring your projects to Quran Caption 4
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Each project gets an independent copy. Your originals stay available in Quran Caption 3 or Minbar Caption. No manual backup is needed.
+			 */
+			safe: () => LocalizedString;
+			/**
+			 * Changes stay in V4. Check text size, styles and animations in the new renderer.
+			 */
+			notice: () => LocalizedString;
+			/**
+			 * Transfer all
+			 */
+			start: () => LocalizedString;
+			/**
+			 * Later
+			 */
+			later: () => LocalizedString;
+			/**
+			 * Choose a JSON or ZIP backup
+			 */
+			choose: () => LocalizedString;
+			/**
+			 * Unable to read
+			 */
+			denied: () => LocalizedString;
+			/**
+			 * No older projects found on this device.
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Stop after this project
+			 */
+			stop: () => LocalizedString;
+			/**
+			 * Resume transfer
+			 */
+			resume: () => LocalizedString;
+			/**
+			 * Converting and checking
+			 */
+			converting: () => LocalizedString;
+			/**
+			 * Transfer summary
+			 */
+			report: () => LocalizedString;
+			/**
+			 * Transferred
+			 */
+			done: () => LocalizedString;
+			/**
+			 * To check
+			 */
+			warning: () => LocalizedString;
+			/**
+			 * Failed
+			 */
+			failed: () => LocalizedString;
+			/**
+			 * Already transferred
+			 */
+			duplicate: () => LocalizedString;
+			/**
+			 * Original changed
+			 */
+			changed: () => LocalizedString;
+			/**
+			 * Create another copy
+			 */
+			copy: () => LocalizedString;
+			/**
+			 * Open library
+			 */
+			library: () => LocalizedString;
+			/**
+			 * Retry
+			 */
+			retry: () => LocalizedString;
+			/**
+			 * Open the project to reconnect missing media
+			 */
+			missing: () => LocalizedString;
+			/**
+			 * Translations kept in the project
+			 */
+			local: () => LocalizedString;
+			/**
+			 * Copied outside the original batch
+			 */
+			batch: () => LocalizedString;
+			/**
+			 * Check these clips or references
+			 */
+			review: () => LocalizedString;
+		};
 		library: {
 			/**
 			 * Width

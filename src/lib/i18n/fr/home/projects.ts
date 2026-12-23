@@ -1,4 +1,32 @@
 export default {
+	migration: {
+		entry: 'Transférer mes anciens projets',
+		title: 'Retrouvez vos projets dans Quran Caption 4',
+		safe: 'Chaque projet est copié séparément. Vos originaux restent disponibles dans Quran Caption 3 ou Minbar Caption. Aucune sauvegarde manuelle n’est nécessaire.',
+		notice:
+			'Vos modifications resteront dans la V4. Vérifiez la taille des textes, les styles et les animations avec le nouveau moteur de rendu.',
+		start: 'Tout transférer',
+		later: 'Plus tard',
+		choose: 'Choisir une sauvegarde JSON ou ZIP',
+		denied: 'Lecture impossible',
+		empty: 'Aucun ancien projet détecté sur cet appareil.',
+		stop: 'Arrêter après ce projet',
+		resume: 'Reprendre le transfert',
+		converting: 'Conversion et vérification',
+		report: 'Bilan du transfert',
+		done: 'Transférés',
+		warning: 'À vérifier',
+		failed: 'Échecs',
+		duplicate: 'Déjà transférés',
+		changed: 'Original modifié',
+		copy: 'Créer une nouvelle copie',
+		library: 'Ouvrir ma bibliothèque',
+		retry: 'Réessayer',
+		missing: 'Ouvrez le projet pour retrouver les médias manquants',
+		local: 'Traductions conservées dans le projet',
+		batch: 'Copié en dehors du lot d’origine',
+		review: 'Clips ou références à vérifier'
+	},
 	library: {
 		width: 'Largeur',
 		height: 'Hauteur',

@@ -2,6 +2,8 @@ export default {
 	manualAi: {
 		partialResults: 'Only completed batches are available. The rest will stay unchanged.',
 		budget: {
+			day: 'today',
+			week: 'this week',
 			remaining: 'Remaining',
 			messages: 'Messages',
 			requests: 'Requests',

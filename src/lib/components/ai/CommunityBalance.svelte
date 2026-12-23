@@ -4,6 +4,7 @@
 
 	type Balance = {
 		scope: 'chat' | 'action' | 'tools' | 'individual';
+		period: 'day' | 'week';
 		unit: 'requests' | 'calls' | 'tokens';
 		used: number;
 		amount: number;
@@ -69,14 +70,16 @@
 </script>
 
 {#if balances.length}
-	<button type="button" class="balance" popovertarget={id} aria-label={copy.remaining()}>
-		{copy.remaining()} &#183;
+	<button type="button" class="balance" class:tool={action !== 'chat'} popovertarget={id} aria-label={copy.remaining()}>
 		{#each visible as row}
 			<span
-				><b dir="ltr"
+				>{copy.remaining()}
+				<b dir="ltr"
 					>{numbers.format(Math.max(0, row.amount - row.used))}/{numbers.format(row.amount)}</b
 				>
-				{row.scope === 'chat' ? copy.messages() : copy[row.unit]()}</span
+
+				{row.unit === 'requests' ? '' : copy[row.unit]()}
+				{row.period === 'week' ? copy.week() : copy.day()}</span
 			>
 		{/each}
 		<span class="material-icons-outlined" aria-hidden="true">info</span>
@@ -91,7 +94,11 @@
 					>{numbers.format(Math.max(0, row.amount - row.used))}/{numbers.format(row.amount)}</b
 				>
 				{row.scope === 'chat' ? copy.messages() : copy[row.unit]()}
-				<div class="text-xs text-secondary">{copy.resets()} &#183; {dates.format(row.reset)}</div>
+				<div class="text-xs text-secondary">
+					{row.period === 'week' ? copy.week() : copy.day()} &#183; {copy.resets()} &#183; {dates.format(
+						row.reset
+					)}
+				</div>
 				{#if row.used >= row.amount}
 					<b dir="ltr"
 						>{Math.floor(seconds / 3600)}:{String(Math.floor(seconds / 60) % 60).padStart(
@@ -114,11 +121,15 @@
 		justify-content: flex-end;
 		gap: 4px 8px;
 		margin-inline-start: auto;
+		flex-shrink: 0;
 		max-width: 100%;
 		padding: 5px 3px;
 		color: var(--text-secondary);
 		font-size: 12px;
 		font-variant-numeric: tabular-nums;
+	}
+	.balance.tool {
+		margin-top: 6px;
 	}
 	.balance b,
 	.material-icons-outlined {

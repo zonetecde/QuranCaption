@@ -754,7 +754,14 @@ test('uses all cached segments without sending a model request and waits for app
 			if (url.includes('/limits?'))
 				return Response.json([
 					{ scope: 'action', unit: 'requests', amount: 3, used: 1, reset: Date.now() + 60000 },
-					{ scope: 'tools', unit: 'requests', amount: 10, used: 10, reset: Date.now() + 60000 }
+					{
+						scope: 'individual',
+						period: 'week',
+						unit: 'requests',
+						amount: 10,
+						used: 10,
+						reset: Date.now() + 60000
+					}
 				]);
 			return Response.json([
 				[
@@ -770,9 +777,10 @@ test('uses all cached segments without sending a model request and waits for app
 			.element(modal.getByRole('tab', { name: 'Community AI' }))
 			.toHaveAttribute('aria-selected', 'true');
 		const balance = modal.getByRole('button', { name: 'Remaining', exact: true });
-		await expect.element(balance).toHaveTextContent('0/10');
+		await expect.element(balance).toHaveTextContent('0/10 this week');
 		await balance.click();
 		await expect.element(modal.getByText('2/3', { exact: true })).toBeVisible();
+		await expect.element(modal.getByText(/today .* Resets/)).toBeVisible();
 		await balance.click();
 		await modal.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect.element(modal.getByRole('button', { name: 'Apply', exact: true })).toBeVisible();

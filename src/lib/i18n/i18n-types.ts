@@ -4511,6 +4511,14 @@ type RootTranslation = {
 			partialResults: string;
 			budget: {
 				/**
+				 * t​o​d​a​y
+				 */
+				day: string;
+				/**
+				 * t​h​i​s​ ​w​e​e​k
+				 */
+				week: string;
+				/**
 				 * R​e​m​a​i​n​i​n​g
 				 */
 				remaining: string;
@@ -22881,6 +22889,14 @@ export type TranslationFunctions = {
 			 */
 			partialResults: () => LocalizedString;
 			budget: {
+				/**
+				 * today
+				 */
+				day: () => LocalizedString;
+				/**
+				 * this week
+				 */
+				week: () => LocalizedString;
 				/**
 				 * Remaining
 				 */

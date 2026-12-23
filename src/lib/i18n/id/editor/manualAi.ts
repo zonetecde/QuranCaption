@@ -2,6 +2,8 @@ export default {
 	manualAi: {
 		partialResults: 'Hanya kelompok yang selesai yang tersedia. Sisanya tetap sama.',
 		budget: {
+			day: 'hari ini',
+			week: 'minggu ini',
 			remaining: 'Sisa',
 			messages: 'Pesan',
 			requests: 'Permintaan',

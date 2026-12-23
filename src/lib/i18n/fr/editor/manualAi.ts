@@ -2,6 +2,8 @@ export default {
 	manualAi: {
 		partialResults: 'Seuls les lots terminés sont disponibles. Le reste restera inchangé.',
 		budget: {
+			day: 'aujourd’hui',
+			week: 'cette semaine',
 			remaining: 'Reste',
 			messages: 'Messages',
 			requests: 'Demandes',

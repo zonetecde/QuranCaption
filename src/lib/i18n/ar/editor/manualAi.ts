@@ -2,6 +2,8 @@ export default {
 	manualAi: {
 		partialResults: 'الدفعات المكتملة فقط متاحة. سيبقى الباقي دون تغيير.',
 		budget: {
+			day: 'اليوم',
+			week: 'هذا الأسبوع',
 			remaining: 'المتبقي',
 			messages: 'الرسائل',
 			requests: 'الطلبات',

@@ -5,6 +5,16 @@ pub mod storage;
 #[path = "android.rs"]
 pub mod storage;
 
+/// Reprend les comptes locaux une seule fois, sans exposer les sessions au frontend.
+#[tauri::command]
+pub async fn migrate_v3_accounts(hf_token: String) -> bool {
+    let complete = storage::migrate_accounts();
+    if hf_token.starts_with("hf_") && matches!(storage::get_hugging_face_token(), Ok(None)) {
+        return storage::set_hugging_face_token(&hf_token).is_ok() && complete;
+    }
+    complete
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HuggingFaceAccountStatus {

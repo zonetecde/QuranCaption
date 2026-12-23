@@ -104,7 +104,7 @@ export function resolveEdition(
 }
 
 /** @param {Property[]} styles Propriétés sérialisées. @returns {object} Valeurs et courbes du document V4. */
-function block(styles: Property[]) {
+export function block(styles: Property[]) {
 	const values: Data = {},
 		curves: Data = {};
 	for (const { id, value, valueType, keyframes } of styles) {

@@ -244,6 +244,14 @@ impl<R: Runtime> AndroidMedia<R> {
             .map_err(Into::into)
     }
 
+    /// Transfère les comptes de la V3 dans le stockage privé de la V4.
+    pub fn migrate_accounts(&self) -> Result<bool> {
+        self.0
+            .run_mobile_plugin::<SecureOperationResponse>("migrateAccounts", ())
+            .map(|response| response.success)
+            .map_err(Into::into)
+    }
+
     /// Chiffre et stocke une valeur OAuth dans l'Android Keystore.
     pub fn secure_set(&self, key: String, value: String) -> Result<()> {
         self.0

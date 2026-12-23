@@ -98,6 +98,24 @@ fn write_secure_value(key: &str, value: &str) -> Result<(), String> {
         .map_err(|error| format!("Failed to write to the OS secure store: {error}"))
 }
 
+/// Ne mélange jamais l’adresse et le jeton de deux comptes différents.
+pub(crate) fn migrate_account(
+    read: impl Fn(&str) -> Result<Option<String>, String>,
+) -> Result<(), String> {
+    if read_secure_value(REFRESH_TOKEN_KEY)?.is_none()
+        && read_secure_value(ACCOUNT_EMAIL_KEY)?.is_none()
+    {
+        if let Some(token) = read(REFRESH_TOKEN_KEY)? {
+            let email = read(ACCOUNT_EMAIL_KEY)?;
+            write_secure_value(REFRESH_TOKEN_KEY, &token)?;
+            if let Some(email) = email {
+                write_secure_value(ACCOUNT_EMAIL_KEY, &email)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Supprime une valeur du coffre-fort du système.
 fn delete_secure_value(key: &str) -> Result<(), String> {
     match secure_entry(key)?.delete_credential() {

@@ -46,6 +46,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::ai::subtitle_split::run_advanced_ai_subtitle_split_batch_streaming,
         crate::ai::wbw_translation::run_advanced_ai_wbw_translation_batch_streaming,
         crate::ai::review::run_ai_translation_review_batch_streaming,
+        crate::auth::migrate_v3_accounts,
         crate::auth::storage::quran_auth_secure_set,
         crate::auth::storage::quran_auth_secure_get,
         crate::auth::storage::quran_auth_secure_delete,

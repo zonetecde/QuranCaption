@@ -69,3 +69,8 @@ pub(super) fn set_hugging_face_token(token: &str) -> Result<(), String> {
 pub fn hugging_face_account_disconnect() -> Result<(), String> {
     quran_auth_secure_delete(app()?, HF_CLOUD_TOKEN_KEY.into())
 }
+
+/// Laisse Android transférer les sessions sans les renvoyer à la WebView.
+pub(super) fn migrate_accounts() -> bool {
+    app().is_ok_and(|app| app.android_media().migrate_accounts().unwrap_or(false))
+}

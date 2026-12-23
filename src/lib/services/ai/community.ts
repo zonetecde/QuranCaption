@@ -3,6 +3,7 @@ import LL from '$lib/i18n/i18n-svelte';
 import type { ProjectFile } from '$lib/core/document';
 
 export type AccessMethod = 'personal' | 'manual' | 'community';
+export type CommunityProgress = { summary?: string; phase?: 'thinking' | 'writing' };
 export type CommunityRequest = {
 	id: string;
 	thread: string;
@@ -34,13 +35,13 @@ export function installation(): string {
 
 /** @param {CommunityRequest} input Instantané lié au fil.
  * @param {AbortSignal} signal Annulation explicite.
- * @param {() => void} [onPending] Demande reçue.
+ * @param {(progress: CommunityProgress) => void} [onPending] Demande reçue.
  * @returns {Promise<unknown>} Résultat complet à vérifier par le consommateur.
  */
 export async function community(
 	input: CommunityRequest,
 	signal: AbortSignal,
-	onPending?: () => void
+	onPending?: (progress: CommunityProgress) => void
 ): Promise<unknown> {
 	const copy = get(LL).editor.manualAi;
 	if (!localStorage.getItem(consentKey)) throw new Error(copy.access());
@@ -97,7 +98,12 @@ export async function community(
 				);
 			if (response.status === 202) {
 				first = false;
-				onPending?.();
+				const { progress } = await response.json();
+				signal.throwIfAborted();
+				onPending?.({
+					summary: typeof progress?.summary === 'string' ? progress.summary : undefined,
+					phase: progress?.phase
+				});
 				await new Promise((resolve) => setTimeout(resolve, 850));
 				continue;
 			}

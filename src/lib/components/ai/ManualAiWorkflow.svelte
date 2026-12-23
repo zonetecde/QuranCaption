@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AiWaiting from './AiWaiting.svelte';
 	import Progress from '../shared/Progress.svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -95,15 +96,14 @@
 			</div>
 		</div>
 	{:else if session.method === 'community'}
-		<p role="status" class="text-sm text-secondary">
-			{session.review.length
-				? copy.reviewHint()
-				: session.active
-					? copy.waiting()
-					: copy.toolHint()}
-		</p>
+		{#if session.active && !session.review.length}
+			<AiWaiting startedAt={session.startedAt} activity={session.activity} />
+		{:else}
+			<p role="status" class="text-sm text-secondary">
+				{session.review.length ? copy.reviewHint() : copy.toolHint()}
+			</p>
+		{/if}
 		{#if session.active}
-			<Progress progress={displayedProgress} label={copy.validated()} />
 			{#if session.review.length}
 				<div class="max-h-60 overflow-y-auto rounded-xl bg-primary p-3 text-sm text-secondary">
 					{#each session.review as item, i (i)}<p

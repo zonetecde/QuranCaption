@@ -1,4 +1,4 @@
-import { community, consentKey, type AccessMethod } from './community';
+import { community, consentKey, type AccessMethod, type CommunityProgress } from './community';
 import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
@@ -66,6 +66,8 @@ function parseManualAiJson(json: string): { requestId?: unknown; result?: unknow
 /** Maintient les réponses manuelles en mémoire jusqu'à leur validation ou l'annulation. */
 export class ManualAiSession {
 	method = $state<AccessMethod>('manual');
+	activity = $state<CommunityProgress>({});
+	startedAt = $state(0);
 	needsConsent = $state(false);
 	private controller?: AbortController;
 	private thread = '';
@@ -79,6 +81,7 @@ export class ManualAiSession {
 	async confirm(preview?: string[]): Promise<void> {
 		if (this.method !== 'community') return;
 		if (!this.active) throw new DOMException('', 'AbortError');
+		this.activity = {};
 		this.review = preview ?? this.steps.map((step) => step.response);
 		try {
 			await new Promise<void>((resolve, reject) =>
@@ -127,6 +130,7 @@ export class ManualAiSession {
 		this.ready = false;
 		this.active = true;
 		if (this.method === 'community') {
+			this.startedAt = Date.now();
 			this.controller = new AbortController();
 			this.thread = crypto.randomUUID();
 		}
@@ -141,6 +145,7 @@ export class ManualAiSession {
 	/** Annule l'attente sans appliquer de réponse partielle. @returns {void} */
 	cancel(): void {
 		this.controller?.abort();
+		this.activity = {};
 		this.controller = undefined;
 		this.active = false;
 		this.ready = false;
@@ -247,6 +252,7 @@ export class ManualAiSession {
 				let feedback = '';
 				for (let attempt = 0; attempt < 2; attempt++) {
 					const id = crypto.randomUUID();
+					this.activity = {};
 					const raw = (await community(
 						{
 							task: 'tool',
@@ -256,7 +262,8 @@ export class ManualAiSession {
 							context: { kind, trims: requests[index].trims },
 							message: step.prompt + feedback
 						},
-						signal
+						signal,
+						(progress) => (this.activity = progress)
 					)) as { requestId?: string; result?: unknown };
 					signal.throwIfAborted();
 					try {

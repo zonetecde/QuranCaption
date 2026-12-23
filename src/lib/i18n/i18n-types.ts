@@ -4526,6 +4526,22 @@ type RootTranslation = {
 			 */
 			waiting: string;
 			/**
+			 * T​h​i​n​k​i​n​g​…
+			 */
+			thinking: string;
+			/**
+			 * T​h​i​s​ ​m​a​y​ ​t​a​k​e​ ​a​ ​l​i​t​t​l​e​ ​w​h​i​l​e​.
+			 */
+			waitHint: string;
+			/**
+			 * W​r​i​t​i​n​g​ ​t​h​e​ ​r​e​p​l​y​…
+			 */
+			writingReply: string;
+			/**
+			 * R​e​a​s​o​n​i​n​g​ ​s​u​m​m​a​r​y
+			 */
+			reasoningSummary: string;
+			/**
 			 * N​o​ ​p​r​o​j​e​c​t
 			 */
 			noProject: string;
@@ -22579,6 +22595,22 @@ export type TranslationFunctions = {
 			 * Preparing a reply…
 			 */
 			waiting: () => LocalizedString;
+			/**
+			 * Thinking…
+			 */
+			thinking: () => LocalizedString;
+			/**
+			 * This may take a little while.
+			 */
+			waitHint: () => LocalizedString;
+			/**
+			 * Writing the reply…
+			 */
+			writingReply: () => LocalizedString;
+			/**
+			 * Reasoning summary
+			 */
+			reasoningSummary: () => LocalizedString;
 			/**
 			 * No project
 			 */

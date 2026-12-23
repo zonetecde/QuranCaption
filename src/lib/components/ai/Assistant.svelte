@@ -7,7 +7,8 @@
 	import CollapsedPanel from '$lib/components/projectEditor/CollapsedPanel.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
-	import { community, consentKey } from '$lib/services/ai/community';
+	import AiWaiting from './AiWaiting.svelte';
+	import { community, consentKey, type CommunityProgress } from '$lib/services/ai/community';
 	import { assistantDock } from './assistantDock.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { encodeProject } from '$lib/editor/session/projectFile';
@@ -49,7 +50,8 @@
 		messages: Entry[];
 		scroll?: number;
 		error?: string;
-		busy?: string;
+		busy?: number;
+		activity?: CommunityProgress;
 		images: string[];
 	};
 	const storage = 'qc.community.chats.1';
@@ -191,7 +193,10 @@
 		const controller = new AbortController();
 		const id = crypto.randomUUID();
 		running.set(t.id, controller);
-		t.busy = copy.reading();
+		t.busy = Date.now();
+		void tick().then(() => {
+			if (scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
+		});
 		t.error = '';
 		tip = '';
 		try {
@@ -232,7 +237,15 @@
 					targets: owner ? targets(owner) : []
 				},
 				controller.signal,
-				() => (t.busy = copy.waiting())
+				(progress) => {
+					const follow =
+						scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100;
+					t.activity = progress;
+					if (follow)
+						void tick().then(() => {
+							if (scroll && current === t) scroll.scrollTop = scroll.scrollHeight;
+						});
+				}
 			)) as Reply;
 			validateReply(reply, snapshot);
 			delete reply.candidate;
@@ -270,7 +283,8 @@
 						: copy.invalid();
 		} finally {
 			running.delete(t.id);
-			t.busy = '';
+			t.busy = undefined;
+			t.activity = undefined;
 		}
 	}
 	/** @param {string} target Identifiant validé localement. @returns {Promise<void>} Navigation sans mutation. */
@@ -516,10 +530,9 @@
 							</div>
 						{/if}
 					{/each}
-					{#if current.busy}<p role="status" class="text-accent">
-							<span class="material-icons animate-spin">sync</span>
-							{current.busy}
-						</p>{/if}
+					{#if current.busy}
+						<AiWaiting startedAt={current.busy} activity={current.activity} />
+					{/if}
 					{#if current.error || tip}<p role="alert" class="text-red-400">
 							{current.error || tip}
 						</p>{/if}

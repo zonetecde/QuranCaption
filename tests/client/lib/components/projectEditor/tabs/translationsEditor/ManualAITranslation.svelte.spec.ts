@@ -779,3 +779,45 @@ test('uses all cached segments without sending a model request and waits for app
 		localStorage.removeItem(consentKey);
 	}
 });
+
+test('shows transient Community AI summaries and clears them before review', async () => {
+	localStorage.setItem(consentKey, '1');
+	try {
+		let final: object;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string, init: RequestInit) => {
+				if (url.endsWith('lookup')) return Response.json([null]);
+				if (init.method === 'DELETE') return new Response(null, { status: 204 });
+				if (init.method === 'POST') {
+					const { id, thread, revision, message } = JSON.parse(String(init.body));
+					copied = message;
+					final = {
+						version: 1,
+						id,
+						thread,
+						revision,
+						projectId: null,
+						usage: [{ model: 'gpt-6-luna', effort: 'high' }],
+						result: JSON.parse(reply())
+					};
+					return Response.json(
+						{ pending: true, progress: { summary: 'Checking source text' } },
+						{ status: 202 }
+					);
+				}
+				return Response.json(final);
+			})
+		);
+		const modal = render(AskIAModal, { close: vi.fn(), edition });
+		await modal.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect.element(modal.getByText('Checking source text')).toBeVisible();
+		await expect.element(modal.getByRole('timer')).toBeVisible();
+		await expect.element(modal.getByRole('button', { name: 'Apply', exact: true })).toBeVisible();
+		await expect.element(modal.getByText('Checking source text')).not.toBeInTheDocument();
+		await expect.element(modal.getByRole('timer')).not.toBeInTheDocument();
+	} finally {
+		localStorage.removeItem(consentKey);
+		vi.unstubAllGlobals();
+	}
+});

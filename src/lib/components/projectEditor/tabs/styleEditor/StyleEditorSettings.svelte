@@ -6,6 +6,7 @@
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import ModalManager from '$lib/components/modals/ModalManager';
+	import EmptySearch from '../EmptySearch.svelte';
 	import EffectResults from './EffectResults.svelte';
 	import { effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
 	import { display } from '$lib/runes/display.svelte';
@@ -842,13 +843,7 @@
 						<p>{$LL.editor.noTranslationsYet()}</p>
 					</div>
 				{:else if styleSearchQuery() !== '' && visiblePanels().length === 0 && !hits.length}
-					<div class="style-empty-state">
-						<span class="material-icons-outlined text-xl">search_off</span>
-						<p>{getStyleUiCopy('noMatchingStyles')}</p>
-						<button type="button" class="btn mt-2 px-3 py-1.5 text-xs" onclick={clearSearch}>
-							{$LL.editor.clearSearch()}
-						</button>
-					</div>
+					<EmptySearch message={$LL.style.noMatchingStyles()} clear={clearSearch} />
 				{:else}
 					<EffectResults results={hits} />
 					{#each visiblePanels() as panel (panel.id)}

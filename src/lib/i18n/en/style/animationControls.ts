@@ -25,6 +25,7 @@ export default {
 		ayahShort: 'Ayah',
 		wordShort: 'Word',
 		timing: 'Timing',
+		noMatches: 'No animations or settings match your search.',
 		search: 'Search animations and settings',
 		sync: 'Sync',
 		fixed: 'Fixed duration',

@@ -15272,6 +15272,10 @@ type RootTranslation = {
 			 */
 			timing: string;
 			/**
+			 * N​o​ ​a​n​i​m​a​t​i​o​n​s​ ​o​r​ ​s​e​t​t​i​n​g​s​ ​m​a​t​c​h​ ​y​o​u​r​ ​s​e​a​r​c​h​.
+			 */
+			noMatches: string;
+			/**
 			 * S​e​a​r​c​h​ ​a​n​i​m​a​t​i​o​n​s​ ​a​n​d​ ​s​e​t​t​i​n​g​s
 			 */
 			search: string;
@@ -33379,6 +33383,10 @@ export type TranslationFunctions = {
 			 * Timing
 			 */
 			timing: () => LocalizedString;
+			/**
+			 * No animations or settings match your search.
+			 */
+			noMatches: () => LocalizedString;
 			/**
 			 * Search animations and settings
 			 */

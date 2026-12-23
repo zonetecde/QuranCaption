@@ -1,4 +1,6 @@
 <script lang="ts">
+	import InspectorSearch from '../InspectorSearch.svelte';
+	import EmptySearch from '../EmptySearch.svelte';
 	import InspectorHeading from '../../InspectorHeading.svelte';
 	import WordAppearance from '../styleEditor/WordAppearance.svelte';
 	import { display } from '$lib/runes/display.svelte';
@@ -190,44 +192,24 @@
 	}
 </script>
 
-<aside
-	class="inspector flex h-full flex-col overflow-hidden rounded-lg border border-color bg-secondary text-primary text-xs"
->
-	<header class="flex items-center px-2 py-1 gap-2">
+<aside class="inspector flex h-full flex-col overflow-hidden bg-secondary text-primary text-xs">
+	<header class="flex items-center px-2.5 py-[5px] gap-2 border-b border-color text-sm">
 		<StyleTarget {layer} />
 	</header>
 	{#if !display.compact}<TextScope {layer} />{/if}
 
-	<div class="relative mx-2 mb-2">
-		<span class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-secondary"
-			>search</span
-		>
-		<input
-			type="text"
-			role="searchbox"
-			placeholder={$labels.search()}
-			aria-label={$labels.search()}
-			class="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] py-1.5 pe-8 ps-9! text-sm focus:ring-1 focus:ring-white/20"
-			bind:value={query}
+	<div class="border-b border-color bg-[var(--bg-primary)]/45 px-3.5 py-1.5">
+		<InspectorSearch
+			bind:query
+			label={$labels.search()}
 			onkeydown={(e) => {
 				if (e.key === 'Escape') query = '';
 				if (e.key === 'Enter' && results.length) void reveal(results[0]);
 			}}
 		/>
-		{#if query}
-			<button
-				type="button"
-				title={$LL.editor.clearSearch()}
-				aria-label={$LL.editor.clearSearch()}
-				onclick={() => (query = '')}
-				class="absolute top-1/2 end-2 -translate-y-1/2 text-secondary hover:text-primary"
-			>
-				<span class="material-icons-outlined text-sm">close</span>
-			</button>
-		{/if}
 	</div>
 	{#if query.trim()}
-		<div class="overflow-y-auto px-2">
+		<div class="overflow-y-auto" class:px-2={results.length > 0}>
 			{#each results as result (result)}
 				<button
 					type="button"
@@ -236,9 +218,8 @@
 				>
 					<span class="text-secondary">{$familyNames[result.family]}</span>{result.name}</button
 				>
-			{:else}<button type="button" class="flex items-center gap-2 p-2" onclick={() => (query = '')}
-					><span class="material-icons-outlined">search_off</span>{$LL.editor.clearSearch()}</button
-				>
+			{:else}
+				<EmptySearch message={$labels.noMatches()} clear={() => (query = '')} />
 			{/each}
 		</div>
 	{:else if selected}
@@ -360,6 +341,18 @@
 </aside>
 
 <style>
+	.inspector :global(.scope button) {
+		min-height: 24px;
+		color: var(--text-secondary);
+		font-variant-numeric: tabular-nums;
+		@media (width<64rem) {
+			min-height: 34px;
+		}
+	}
+	.inspector :global(.scope button[aria-pressed='true']) {
+		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+	}
 	button {
 		cursor: pointer;
 	}

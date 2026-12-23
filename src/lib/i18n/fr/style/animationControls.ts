@@ -25,6 +25,7 @@ export default {
 		ayahShort: 'Verset',
 		wordShort: 'Mot',
 		timing: 'Minutage',
+		noMatches: 'Aucune animation ni aucun réglage ne correspond à votre recherche.',
 		search: 'Rechercher dans les animations',
 		sync: 'Synchronisation',
 		fixed: 'Durée fixe',

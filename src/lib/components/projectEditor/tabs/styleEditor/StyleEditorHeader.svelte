@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorSearch from '../InspectorSearch.svelte';
 	import StyleTarget from './StyleTarget.svelte';
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
@@ -214,31 +215,10 @@
 			</div>
 		{/if}
 	{/if}
-	<div class="relative">
-		<span
-			class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-sm text-secondary"
-			>search</span
-		>
-		<input
-			type="text"
-			role="searchbox"
-			placeholder={$LL.style.searchStyles()}
-			aria-label={$LL.style.searchStyles()}
-			class="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] py-1.5 pe-8 ps-9! text-sm focus:ring-1 focus:ring-white/20"
-			bind:value={globalState.getStylesState.searchQuery}
-		/>
-		{#if globalState.getStylesState.searchQuery}
-			<button
-				type="button"
-				title={$LL.editor.clearSearch()}
-				aria-label={$LL.editor.clearSearch()}
-				onclick={() => (globalState.getStylesState.searchQuery = '')}
-				class="absolute top-1/2 end-2 -translate-y-1/2 text-secondary hover:text-primary"
-			>
-				<span class="material-icons-outlined text-sm">close</span>
-			</button>
-		{/if}
-	</div>
+	<InspectorSearch
+		bind:query={globalState.getStylesState.searchQuery}
+		label={$LL.style.searchStyles()}
+	/>
 	{#if globalState.selectedStyleSubtitles.length > 0 && (display.compact || visualMergeSelection || activeVisualMergeGroupId)}
 		{#if display.compact}
 			<div class="style-selection-context">
@@ -318,7 +298,7 @@
 		</div>
 	{/if}
 
-	{#if (panels.length > 1 || (display.compact && !layer)) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
+	{#if !globalState.getStylesState.searchQuery.trim() && (panels.length > 1 || (display.compact && !layer)) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
 		<div class="style-panel-tabs" aria-label={$LL.style.styleEditor()}>
 			{#each panels as panel (panel.id)}
 				<button
@@ -468,11 +448,6 @@
 		.style-target-tab {
 			padding-inline: 0.35rem;
 		}
-	}
-	.studio input {
-		height: 36px;
-		font-size: 13px;
-		background: var(--bg-primary);
 	}
 	.studio .style-panel-tabs {
 		display: flex;

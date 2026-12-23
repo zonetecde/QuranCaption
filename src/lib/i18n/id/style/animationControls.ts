@@ -25,6 +25,7 @@ export default {
 		ayahShort: 'Ayat',
 		wordShort: 'Kata',
 		timing: 'Waktu',
+		noMatches: 'Tidak ada animasi atau pengaturan yang cocok dengan pencarian Anda.',
 		search: 'Cari animasi dan pengaturan',
 		sync: 'Sinkronisasi',
 		fixed: 'Durasi tetap',

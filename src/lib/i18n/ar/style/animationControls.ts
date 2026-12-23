@@ -25,6 +25,7 @@ export default {
 		ayahShort: 'آية',
 		wordShort: 'كلمة',
 		timing: 'التوقيت',
+		noMatches: 'لا توجد حركات أو إعدادات تطابق بحثك.',
 		search: 'البحث في الحركات والإعدادات',
 		sync: 'المزامنة',
 		fixed: 'مدة ثابتة',

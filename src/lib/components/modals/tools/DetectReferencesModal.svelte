@@ -21,7 +21,7 @@
 	$effect(() => {
 		if (globalState.currentProject !== project) dismiss();
 	});
-	const manualSession = new ManualAiSession();
+	const manualSession = new ManualAiSession('community');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	const manualCopy = $derived($LL.editor.manualAi);
 	const controller = new AbortController();
@@ -152,7 +152,7 @@
 	>
 		{#snippet subtitle()}{copy.description()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
-				bind:method={manualSession.method}
+				session={manualSession}
 				disabled={busy}
 				onchange={resetResults}
 			/>{/snippet}
@@ -282,6 +282,7 @@
 					type="button"
 					onclick={detect}
 					disabled={busy ||
+						manualSession.needsConsent ||
 						(!manualMode && !hasKey) ||
 						!subtitles.length ||
 						(!detectQuran && !detectCitations)}

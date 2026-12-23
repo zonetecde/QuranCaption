@@ -171,6 +171,7 @@ function featureReply(result: unknown): string {
 test('runs manual bold with the API validator and supports undo', async () => {
 	const close = vi.fn();
 	const component = render(AiBoldModal, { close });
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	const input = component.getByRole('textbox', { name: '2. Paste the full reply here' });
@@ -207,6 +208,7 @@ test('reviews translations manually using the existing issue marking and undo', 
 	});
 	const close = vi.fn();
 	const component = render(AiTranslationReviewModal, { close });
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await component.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 	await component.getByRole('textbox', { name: '2. Paste the full reply here' }).fill(
@@ -243,6 +245,7 @@ test('maps WBW manually with the same indexed ranges and undo', async () => {
 	]);
 	const close = vi.fn();
 	const component = render(AiWbwTranslationModal, { close });
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await expect
 		.element(component.getByRole('button', { name: 'Prepare prompts', exact: true }))
 		.toBeEnabled();
@@ -304,6 +307,7 @@ test.each(['switch', 'edit'])(
 				return { appliedSegments: 0, appliedSplits: 0, erroredSegments: 1, errors: [] };
 			});
 		const component = render(AiSubtitleSplitModal, { close: vi.fn() });
+		await component.getByRole('tab', { name: 'Personal key' }).click();
 		const button = component.getByRole('button', { name: 'Run AI split', exact: true });
 		await button.click();
 		await expect.element(button).toBeEnabled();
@@ -333,6 +337,7 @@ test('validates semantic split boundaries manually and cancels without editing s
 		}
 	]);
 	const component = render(AiSubtitleSplitModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Copy and paste' }).click();
 	await expect
 		.element(component.getByRole('button', { name: 'Prepare prompts', exact: true }))
 		.toBeEnabled();
@@ -383,6 +388,9 @@ test.each(['missing-key', 'quota-error', 'success'])(
 		);
 		vi.stubGlobal('fetch', fetchMock);
 		const component = render(ExportVideo);
+		await component
+			.getByRole('tab', { name: mode === 'missing-key' ? 'Copy and paste' : 'Personal key' })
+			.click();
 		await component.getByRole('button', { name: 'Generate meaning ranges', exact: true }).click();
 		if (mode !== 'success') {
 			await expect
@@ -403,9 +411,44 @@ test.each(['missing-key', 'quota-error', 'success'])(
 	}
 );
 
+test('selects Community AI before consent and keeps its content in sync with the active tab', async () => {
+	localStorage.removeItem(consentKey);
+	globalState.settings!.aiTranslationSettings.openAiApiKey = 'test-key';
+	globalState.settings!.aiTranslationSettings.activeModalTab = 'manual';
+	const modal = render(AskIAModal, { close: vi.fn(), edition });
+	const community = modal.getByRole('tab', { name: 'Community AI' });
+	const personal = modal.getByRole('tab', { name: 'Personal key' });
+	const accept = modal.getByRole('button', { name: 'Accept and continue' });
+	const send = modal.getByRole('button', { name: 'Send', exact: true });
+	const run = modal.getByRole('button', { name: 'Run Advanced AI Trimming' });
+	try {
+		await expect.element(community).toHaveAttribute('aria-selected', 'true');
+		await expect.element(accept).toBeVisible();
+		await expect.element(send).toBeDisabled();
+		await expect.element(run).not.toBeInTheDocument();
+		await personal.click();
+		await expect.element(run).toBeVisible();
+		await expect.element(accept).not.toBeInTheDocument();
+		await community.click();
+		await expect.element(community).toHaveAttribute('aria-selected', 'true');
+		await expect.element(run).not.toBeInTheDocument();
+		await expect.element(send).toBeDisabled();
+		await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
+		await expect.element(personal).toHaveAttribute('aria-selected', 'true');
+		expect(localStorage.getItem(consentKey)).toBeNull();
+		await community.click();
+		await accept.click();
+		await expect.element(send).toBeEnabled();
+		await expect.element(accept).not.toBeInTheDocument();
+	} finally {
+		localStorage.removeItem(consentKey);
+	}
+});
+
 test('keeps the API workflow and automatically applies the final reply in one undoable operation', async () => {
 	const close = vi.fn();
 	const component = render(AskIAModal, { close, edition });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await expect
 		.element(component.getByRole('button', { name: 'Run Advanced AI Trimming' }))
 		.toBeVisible();
@@ -718,7 +761,9 @@ test('uses all cached segments without sending a model request and waits for app
 		vi.stubGlobal('fetch', fetchMock);
 		const close = vi.fn();
 		const modal = render(AskIAModal, { close, edition });
-		await modal.getByRole('tab', { name: 'Community AI' }).click();
+		await expect
+			.element(modal.getByRole('tab', { name: 'Community AI' }))
+			.toHaveAttribute('aria-selected', 'true');
 		await modal.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect.element(modal.getByRole('button', { name: 'Apply', exact: true })).toBeVisible();
 		expect(globalState.getSubtitleClips[0].translations[edition.name].text).toBe('Source words');

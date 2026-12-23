@@ -27,7 +27,7 @@
 		if (globalState.currentProject !== project) dismiss();
 	});
 	let convertArabicPhonetics = $state(true);
-	const manualSession = new ManualAiSession();
+	const manualSession = new ManualAiSession('community');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	const manualCopy = $derived($LL.editor.manualAi);
 	const timeline = project.projectEditorState.timeline;
@@ -238,7 +238,7 @@
 	>
 		{#snippet subtitle()}{copy.description()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
-				bind:method={manualSession.method}
+				session={manualSession}
 				disabled={busy}
 				onchange={resetMode}
 			/>{/snippet}
@@ -577,7 +577,10 @@
 					<button
 						type="button"
 						onclick={detect}
-						disabled={busy || (!manualMode && !hasKey) || !subtitles.length}
+						disabled={busy ||
+							manualSession.needsConsent ||
+							(!manualMode && !hasKey) ||
+							!subtitles.length}
 						class="{plan?.proposals.length
 							? 'btn'
 							: 'btn-accent'} flex w-full items-center justify-center gap-2 px-3 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"

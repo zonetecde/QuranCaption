@@ -105,6 +105,7 @@ test.each([false, true])(
 			return { parsed: { i: [{ i: 0, f: ['Hello'], c: [], q: [], issue: '' }] } };
 		});
 		const modal = render(AskIAModal, { close: vi.fn(), edition });
+		await modal.getByRole('tab', { name: 'Personal key' }).click();
 		await modal.getByRole('button', { name: 'Translate video', exact: true }).click();
 		await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce());
 		if (changed) {
@@ -132,6 +133,7 @@ test('lets users apply and undo excerpt proposals on a portrait screen', async (
 	});
 	const close = vi.fn();
 	const modal = render(MeaningExportModal, { close });
+	await modal.getByRole('tab', { name: 'Personal key' }).click();
 	await modal.getByRole('button', { name: 'Suggest excerpts' }).click();
 	await modal.getByRole('button', { name: 'Use these suggestions' }).click();
 	expect(close).toHaveBeenCalledOnce();

@@ -21,7 +21,7 @@
 	$effect(() => {
 		if (globalState.currentProject !== project) dismiss();
 	});
-	const manualSession = new ManualAiSession();
+	const manualSession = new ManualAiSession('community');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	const manualCopy = $derived($LL.editor.manualAi);
 	let maxWords = $state(untrack(() => globalState.settings!.speechToTextSettings.maxWords));
@@ -140,7 +140,7 @@
 	>
 		{#snippet subtitle()}{copy.rearrangeDescription()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
-				bind:method={manualSession.method}
+				session={manualSession}
 				disabled={busy}
 				onchange={resetResults}
 			/>{/snippet}
@@ -285,7 +285,10 @@
 			{#if !manualMode || !plan}
 				<button
 					type="button"
-					disabled={busy || (!manualMode && !hasTextAiKey) || !subtitles.length}
+					disabled={busy ||
+						manualSession.needsConsent ||
+						(!manualMode && !hasTextAiKey) ||
+						!subtitles.length}
 					onclick={rearrange}
 					class="{plan
 						? 'btn'

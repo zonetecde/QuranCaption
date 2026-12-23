@@ -32,7 +32,7 @@
 	let { close, edition }: { close: () => void; edition: Edition } = $props();
 	const copy = $derived($LL.translations);
 	const manualCopy = $derived($LL.editor.manualAi);
-	const manualSession = new ManualAiSession();
+	const manualSession = new ManualAiSession('community');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	let manualSuccesses: AIProjectTranslationSuccess[] = [];
 	let manualFailures: AIProjectTranslationCandidate[] = [];
@@ -403,7 +403,7 @@
 >
 	{#snippet subtitle()}{copy.aiTranslationSubtitle({ language: edition.language })}{/snippet}
 	{#snippet afterHeader()}<AiAccessTabs
-			bind:method={manualSession.method}
+			session={manualSession}
 			disabled={isRunning}
 			onchange={resetMode}
 		/>{/snippet}
@@ -575,7 +575,7 @@
 					<button
 						class="btn-accent px-4 py-2"
 						onclick={prepareManualTranslation}
-						disabled={eligibleCount() === 0}
+						disabled={manualSession.needsConsent || eligibleCount() === 0}
 						>{manualSession.method === 'community'
 							? manualCopy.send()
 							: manualCopy.prepare()}</button

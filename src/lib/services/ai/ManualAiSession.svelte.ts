@@ -1,4 +1,4 @@
-import { community, type AccessMethod } from './community';
+import { community, consentKey, type AccessMethod } from './community';
 import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
@@ -65,7 +65,8 @@ function parseManualAiJson(json: string): { requestId?: unknown; result?: unknow
 
 /** Maintient les réponses manuelles en mémoire jusqu'à leur validation ou l'annulation. */
 export class ManualAiSession {
-	method = $state<AccessMethod>('personal');
+	method = $state<AccessMethod>('manual');
+	needsConsent = $state(false);
 	private controller?: AbortController;
 	private thread = '';
 	readonly jobs: string[] = [];
@@ -89,10 +90,17 @@ export class ManualAiSession {
 			this.review = [];
 		}
 	}
-	/** @param {boolean} manual Préférence locale à l'ouverture. */
-	constructor(manual = false) {
-		this.method = manual ? 'manual' : 'personal';
+	/** @param {AccessMethod} method Méthode initiale du parcours. */
+	constructor(method: AccessMethod = 'manual') {
+		this.selectMethod(method);
 	}
+
+	/** @param {AccessMethod} method Onglet actif, même avant accord. @returns {void} */
+	selectMethod(method: AccessMethod): void {
+		this.method = method;
+		this.needsConsent = method === 'community' && !localStorage.getItem(consentKey);
+	}
+
 	steps = $state<ManualAiStep[]>([]);
 	active = $state(false);
 	ready = $state(false);

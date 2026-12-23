@@ -5,7 +5,6 @@
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import type { Project } from '$lib/classes/project/Project';
 	import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import Settings from '$lib/classes/settings/Settings.svelte';
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
 	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
@@ -39,9 +38,7 @@
 	let selectedEndIndex = $state(0);
 	let maxBatchWords = $state(500);
 	let error = $state('');
-	const session = new ManualAiSession(
-		globalState.settings?.aiTranslationSettings.activeModalTab === 'manual'
-	);
+	const session = new ManualAiSession('community');
 	const manualMode = $derived(session.method !== 'personal');
 	let sourceProject: Project | null = null;
 	let sourceSnapshot = '';
@@ -79,12 +76,6 @@
 	function resetMode(): void {
 		session.cancel();
 		error = '';
-		if (globalState.settings && session.method !== 'community') {
-			globalState.settings.aiTranslationSettings.activeModalTab = manualMode
-				? 'manual'
-				: 'advanced';
-			void Settings.save();
-		}
 	}
 
 	/** Ferme le modal en annulant toute réponse manuelle attendue. @returns {void} */
@@ -256,11 +247,7 @@
 	{#snippet subtitle()}{edition.author || edition.title || edition.name}
 		{edition.language}{/snippet}
 	{#snippet afterHeader()}
-		<AiAccessTabs
-			bind:method={session.method}
-			disabled={apiRunning || preparing || applying}
-			onchange={resetMode}
-		/>
+		<AiAccessTabs {session} disabled={apiRunning || preparing || applying} onchange={resetMode} />
 	{/snippet}
 	{#if manualMode}
 		<fieldset
@@ -312,7 +299,7 @@
 			<button
 				type="button"
 				class="btn-accent w-full px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
-				disabled={!batches.length || preparing}
+				disabled={session.needsConsent || !batches.length || preparing}
 				onclick={preparePrompts}
 				>{session.method === 'community' ? copy.send() : copy.prepare()}</button
 			>

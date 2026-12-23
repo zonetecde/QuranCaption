@@ -272,6 +272,7 @@ test('lists existing subtitles and requires a text AI key before enabling rearra
 	];
 	const close = vi.fn();
 	const component = render(RearrangeSubtitlesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	const action = component.getByRole('button', { name: 'Rearrange subtitles', exact: true });
 	await expect.element(component.getByText('First passage', { exact: true })).toBeVisible();
 	await expect.element(component.getByText('Second passage', { exact: true })).toBeVisible();
@@ -300,6 +301,7 @@ test('passes additional preferences, prevents duplicate requests and cancels on 
 	vi.mocked(rearrangeProjectSubtitles).mockReturnValue(new Promise(() => {}));
 	const close = vi.fn();
 	const component = render(RearrangeSubtitlesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component
 		.getByRole('textbox', { name: 'Additional preferences' })
 		.fill('Keep poetic lines together.');
@@ -324,6 +326,7 @@ test('shows rearrangement errors and allows retrying', async () => {
 		new Error('The AI returned invalid subtitle boundaries.')
 	);
 	const component = render(RearrangeSubtitlesModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	const action = component.getByRole('button', { name: 'Rearrange subtitles', exact: true });
 	await action.click();
 	await expect
@@ -340,6 +343,7 @@ test('discards a rearrangement preview when preferences change and keeps failed 
 	globalState.settings!.aiTranslationSettings.openAiApiKey = 'text-ai-key';
 	const close = vi.fn();
 	const component = render(RearrangeSubtitlesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Rearrange subtitles', exact: true }).click();
 	const applyAll = component.getByRole('button', {
 		name: 'Apply all proposed changes',
@@ -407,6 +411,7 @@ test('shows the rearrangement entry only after subtitles exist', async () => {
 test('opens existing text AI settings from the rearrangement modal', async () => {
 	const close = vi.fn();
 	const component = render(RearrangeSubtitlesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Text AI settings' }).click();
 	await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
 	expect(globalState.uiState.settingsTab).toBe('ai-key');

@@ -130,9 +130,7 @@
 	let meaningSkippedRangeCount = $state(0);
 	let meaningMissingVerseCount = $state(0);
 	let isGeneratingMeaningRanges = $state(false);
-	const meaningSession = new ManualAiSession(
-		!globalState.settings?.aiTranslationSettings.openAiApiKey.trim()
-	);
+	const meaningSession = new ManualAiSession('community');
 	onDestroy(() => meaningSession.cancel());
 	let exportReviewAcknowledged = $state(false);
 	const diagnostics = $derived.by(() => {
@@ -834,7 +832,7 @@
 					</p>{/if}
 			{:else}
 				<p class="text-thirdly mb-4 text-sm">{meaningCopy.meaningRangeDescription()}</p>
-				<AiAccessTabs bind:method={meaningSession.method} disabled={isGeneratingMeaningRanges} />
+				<AiAccessTabs session={meaningSession} disabled={isGeneratingMeaningRanges} />
 				{#if meaningSession.method === 'community'}<ManualAiWorkflow
 						session={meaningSession}
 					/>{/if}
@@ -878,7 +876,9 @@
 					<button
 						type="button"
 						class="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent-primary px-3 py-2 text-sm font-semibold text-[var(--text-on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-						disabled={isGeneratingMeaningRanges || globalState.getSubtitleClips.length === 0}
+						disabled={meaningSession.needsConsent ||
+							isGeneratingMeaningRanges ||
+							globalState.getSubtitleClips.length === 0}
 						onclick={() => void generateMeaningRanges()}
 					>
 						{isGeneratingMeaningRanges

@@ -108,9 +108,7 @@
 	);
 
 	let isRunning = $state(false);
-	const session = new ManualAiSession(
-		!globalState.settings?.aiTranslationSettings.openAiApiKey.trim()
-	);
+	const session = new ManualAiSession('community');
 	const manualMode = $derived(session.method !== 'personal');
 	let aiBoldStartTimeMs = $state(0);
 	let aiBoldEndTimeMs = $state(0);

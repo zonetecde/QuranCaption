@@ -58,9 +58,7 @@
 	let candidates: AiSubtitleSplitCandidate[] = $state([]);
 	let isLoadingCandidates = $state(true);
 	let isRunning = $state(false);
-	const session = new ManualAiSession(
-		!globalState.settings?.aiTranslationSettings.openAiApiKey.trim()
-	);
+	const session = new ManualAiSession('community');
 	const manualMode = $derived(session.method !== 'personal');
 	let completedBatches = $state(0);
 	let successfulBatches = $state(0);

@@ -20,7 +20,7 @@
 		if (globalState.currentProject !== project) dismiss();
 	});
 	const controller = new AbortController();
-	const manualSession = new ManualAiSession();
+	const manualSession = new ManualAiSession('community');
 	const manualMode = $derived(manualSession.method !== 'personal');
 	const copy = $derived($LL.export.meaning);
 	const manualCopy = $derived($LL.editor.manualAi);
@@ -119,7 +119,7 @@
 	>
 		{#snippet subtitle()}{copy.description()}{/snippet}
 		{#snippet afterHeader()}<AiAccessTabs
-				bind:method={manualSession.method}
+				session={manualSession}
 				disabled={busy}
 				onchange={resetResults}
 			/>{/snippet}
@@ -202,6 +202,7 @@
 					type="button"
 					onclick={generate}
 					disabled={busy ||
+						manualSession.needsConsent ||
 						(!manualMode && !hasKey) ||
 						!Number.isFinite(maxDuration) ||
 						maxDuration < 1}

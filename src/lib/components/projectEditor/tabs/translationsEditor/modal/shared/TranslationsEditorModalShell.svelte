@@ -118,11 +118,7 @@
 
 	{@render afterHeader?.()}
 	{#if manualSession}
-		<AiAccessTabs
-			bind:method={manualSession.method}
-			disabled={busy}
-			onchange={resetManualSession}
-		/>
+		<AiAccessTabs session={manualSession} disabled={busy} onchange={resetManualSession} />
 	{/if}
 
 	{#if workspace && manualSession && manual}
@@ -133,7 +129,7 @@
 					<button
 						type="button"
 						class="btn-accent w-full px-4 py-3 text-sm font-semibold"
-						disabled={workspace.run.disabled}
+						disabled={manualSession.needsConsent || workspace.run.disabled}
 						onclick={workspace.run.onclick}
 						>{manualSession.method === 'community' ? copy.send() : copy.prepare()}</button
 					>

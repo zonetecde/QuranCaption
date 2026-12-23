@@ -97,6 +97,7 @@ test.each([false, true])(
 	'enables Arabic phrase conversion by default and sends enabled=%s',
 	async (enabled) => {
 		const component = render(CorrectTranscriptionModal, { close: vi.fn() });
+		await component.getByRole('tab', { name: 'Personal key' }).click();
 		const option = component.getByRole('checkbox', {
 			name: /^Convert phonetic Arabic to Arabic text/
 		});
@@ -111,6 +112,7 @@ test('previews before/after without applying and lets users approve a subset', a
 	await page.viewport(1280, 900);
 	const close = vi.fn();
 	const component = render(CorrectTranscriptionModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	await expect.element(component.getByText('He read a message.', { exact: true })).toBeVisible();
 	await expect.element(component.getByText('He read a massage.', { exact: true })).toBeVisible();
@@ -130,6 +132,7 @@ test('previews before/after without applying and lets users approve a subset', a
 test('supports deselecting, selecting and applying all suggestions', async () => {
 	const close = vi.fn();
 	const component = render(CorrectTranscriptionModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	await component.getByRole('button', { name: 'Deselect All', exact: true }).click();
 	await expect
@@ -159,6 +162,7 @@ test('shows suggested corrections before editable warnings without a mark-as-rev
 	];
 	vi.mocked(detectSubtitleCorrections).mockResolvedValue(plan);
 	const component = render(CorrectTranscriptionModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	const suggestion = component.getByText('He read a message.', { exact: true }).element();
 	const warning = component
@@ -190,6 +194,7 @@ test('keeps mixed Arabic explanations in the interface direction instead of the 
 	];
 	vi.mocked(detectSubtitleCorrections).mockResolvedValue(result);
 	const component = render(CorrectTranscriptionModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	for (const text of [result.proposals[0].reason, result.warnings[0].reason]) {
 		await expect.element(component.getByText(text, { exact: true })).toHaveAttribute('dir', 'ltr');
@@ -207,6 +212,7 @@ test('keeps mixed Arabic explanations in the interface direction instead of the 
 test('keeps the correction preview open when applying fails', async () => {
 	const close = vi.fn();
 	const component = render(CorrectTranscriptionModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	vi.mocked(applySubtitleCorrections).mockImplementationOnce(() => {
 		throw new Error('Source changed.');
@@ -220,6 +226,7 @@ test('keeps the correction preview open when applying fails', async () => {
 test('seeks, pauses, resumes, switches passage and stops playback at the subtitle end', async () => {
 	clips[0].startTime = 0;
 	const component = render(CorrectTranscriptionModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	const timeline = project.projectEditorState.timeline;
 	const preview = project.projectEditorState.videoPreview;
@@ -243,12 +250,14 @@ test('seeks, pauses, resumes, switches passage and stops playback at the subtitl
 
 test('stops audio when unmounted and disables listening when no source overlaps', async () => {
 	const component = render(CorrectTranscriptionModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	await component.getByRole('button', { name: 'Play subtitle audio 1', exact: true }).click();
 	cleanup();
 	expect(project.projectEditorState.videoPreview.isPlaying).toBe(false);
 	project.content.timeline.getFirstTrack(TrackType.Audio).clips = [];
 	const reopened = render(CorrectTranscriptionModal, { close: vi.fn() });
+	await reopened.getByRole('tab', { name: 'Personal key' }).click();
 	await reopened.getByRole('button', { name: 'Find likely errors' }).click();
 	await expect
 		.element(reopened.getByRole('button', { name: 'Play subtitle audio 1', exact: true }))
@@ -258,6 +267,7 @@ test('stops audio when unmounted and disables listening when no source overlaps'
 test('requires a key, shows failures and retries without changing subtitles', async () => {
 	globalState.settings!.aiTranslationSettings.openAiApiKey = '';
 	const component = render(CorrectTranscriptionModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	const start = component.getByRole('button', { name: 'Find likely errors' });
 	await expect.element(start).toBeDisabled();
 	globalState.settings!.aiTranslationSettings.openAiApiKey = 'personal-key';
@@ -279,6 +289,7 @@ test('cancels pending analysis and ignores late results', async () => {
 	);
 	const close = vi.fn();
 	const component = render(CorrectTranscriptionModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	const start = component.getByRole('button', { name: 'Find likely errors' });
 	await start.click();
 	await expect.element(start).toBeDisabled();
@@ -299,6 +310,7 @@ test('shows a clear empty state and opens existing text AI settings', async () =
 	vi.mocked(detectSubtitleCorrections).mockResolvedValue({ ...makePlan(), proposals: [] });
 	const close = vi.fn();
 	const component = render(CorrectTranscriptionModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	await expect
 		.element(component.getByRole('heading', { name: 'No obvious transcription errors found' }))
@@ -322,6 +334,7 @@ test('reviews Arabic corrections and keeps approval reachable on a narrow window
 	];
 	vi.mocked(detectSubtitleCorrections).mockResolvedValue(result);
 	const component = render(CorrectTranscriptionModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find likely errors' }).click();
 	await expect.element(component.getByText('إنما الأعمال بالنيات', { exact: true })).toBeVisible();
 	const dialog = component.getByRole('dialog').element();

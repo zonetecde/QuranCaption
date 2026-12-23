@@ -1,21 +1,21 @@
 <script lang="ts">
+	import type { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { consentKey, type AccessMethod } from '$lib/services/ai/community';
 	let {
-		method = $bindable<AccessMethod>('personal'),
+		session,
 		disabled = false,
 		onchange
-	}: { method?: AccessMethod; disabled?: boolean; onchange?: () => void } = $props();
+	}: { session: ManualAiSession; disabled?: boolean; onchange?: () => void } = $props();
 	const copy = $derived($LL.editor.manualAi);
 	const methods: AccessMethod[] = ['community', 'personal', 'manual'];
-	let consent = $state(false);
+	let previous: AccessMethod = 'personal';
 	/** @param {AccessMethod} value Méthode sélectionnée. @returns {void} */
 	function select(value: AccessMethod) {
-		consent = value === 'community' && !localStorage.getItem(consentKey);
-		if (!consent && method !== value) {
-			method = value;
-			onchange?.();
-		}
+		const changed = session.method !== value;
+		if (value === 'community' && changed) previous = session.method;
+		session.selectMethod(value);
+		if (changed) onchange?.();
 	}
 </script>
 
@@ -25,8 +25,8 @@
 			<button
 				type="button"
 				role="tab"
-				aria-selected={method === value}
-				tabindex={method === value ? 0 : -1}
+				aria-selected={session.method === value}
+				tabindex={session.method === value ? 0 : -1}
 				onkeydown={(event) => {
 					if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || disabled) return;
 					event.preventDefault();
@@ -40,7 +40,7 @@
 				}}
 				{disabled}
 				onclick={() => select(value)}
-				class="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-1 py-2 text-sm max-sm:text-xs font-medium disabled:opacity-50 {method ===
+				class="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-1 py-2 text-sm max-sm:text-xs font-medium disabled:opacity-50 {session.method ===
 				value
 					? 'bg-accent text-primary'
 					: 'text-secondary hover:text-primary'}"
@@ -52,7 +52,7 @@
 			>
 		{/each}
 	</div>
-	{#if consent}
+	{#if session.needsConsent}
 		<div class="max-h-[36dvh] overflow-auto p-3 text-sm text-secondary">
 			<p>{copy.privacy()}</p>
 			<button
@@ -62,7 +62,7 @@
 					select('community');
 				}}>{copy.accept()}</button
 			>
-			<button class="btn px-3 py-2" onclick={() => (consent = false)}>{$LL.common.cancel()}</button>
+			<button class="btn px-3 py-2" onclick={() => select(previous)}>{$LL.common.cancel()}</button>
 		</div>
 	{/if}
 </div>

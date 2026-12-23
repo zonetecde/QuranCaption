@@ -99,6 +99,7 @@ afterEach(() => {
 test('requires a key and a selected category before detecting', async () => {
 	globalState.settings!.aiTranslationSettings.openAiApiKey = '';
 	const component = render(DetectReferencesModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	const start = component.getByRole('button', { name: 'Find quotations', exact: true });
 	await expect.element(start).toBeDisabled();
 	globalState.settings!.aiTranslationSettings.openAiApiKey = 'personal-key';
@@ -111,6 +112,7 @@ test('requires a key and a selected category before detecting', async () => {
 test('previews confirmed selections before applying and prevents uncertain proposals from being selected', async () => {
 	const close = vi.fn();
 	const component = render(DetectReferencesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await expect
 		.element(component.getByText('quoted words plus', { exact: true }))
 		.not.toBeInTheDocument();
@@ -158,6 +160,7 @@ test('shows only detected passages and applies all confirmed annotations before 
 	vi.mocked(detectProjectReferences).mockResolvedValue(result);
 	const close = vi.fn();
 	const component = render(DetectReferencesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find quotations', exact: true }).click();
 	await expect
 		.element(component.getByText('Unrelated subtitle', { exact: true }))
@@ -176,6 +179,7 @@ test('shows only detected passages and applies all confirmed annotations before 
 test('keeps detected passages open when applying annotations fails', async () => {
 	const close = vi.fn();
 	const component = render(DetectReferencesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find quotations', exact: true }).click();
 	vi.mocked(applyReferenceAnnotations).mockImplementationOnce(() => {
 		throw new Error('Source changed.');
@@ -189,6 +193,7 @@ test('keeps detected passages open when applying annotations fails', async () =>
 
 test('discards a preview when preferences change', async () => {
 	const component = render(DetectReferencesModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Find quotations', exact: true }).click();
 	await expect
 		.element(component.getByRole('button', { name: /Apply selected annotations/ }))
@@ -203,6 +208,7 @@ test('disables duplicate requests and cancels pending work on close', async () =
 	vi.mocked(detectProjectReferences).mockReturnValue(new Promise(() => {}));
 	const close = vi.fn();
 	const component = render(DetectReferencesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	const start = component.getByRole('button', { name: 'Find quotations', exact: true });
 	await start.click();
 	await expect.element(start).toBeDisabled();
@@ -215,6 +221,7 @@ test('disables duplicate requests and cancels pending work on close', async () =
 test('shows failures and lets the user retry', async () => {
 	vi.mocked(detectProjectReferences).mockRejectedValueOnce(new Error('Invalid quotation ranges.'));
 	const component = render(DetectReferencesModal, { close: vi.fn() });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	const start = component.getByRole('button', { name: 'Find quotations', exact: true });
 	await start.click();
 	await expect.element(component.getByRole('alert')).toHaveTextContent('Invalid quotation ranges.');
@@ -227,6 +234,7 @@ test('shows failures and lets the user retry', async () => {
 test('opens the existing Text AI settings', async () => {
 	const close = vi.fn();
 	const component = render(DetectReferencesModal, { close });
+	await component.getByRole('tab', { name: 'Personal key' }).click();
 	await component.getByRole('button', { name: 'Text AI settings' }).click();
 	expect(globalState.uiState.settingsTab).toBe('ai-key');
 	expect(globalState.uiState.isSettingsOpen).toBe(true);

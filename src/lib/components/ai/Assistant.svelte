@@ -19,6 +19,7 @@
 		consentKey,
 		type CommunityProgress
 	} from '$lib/services/ai/community';
+	import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 	import { planFor } from './batch';
 	import { recipients, collective } from '$lib/services/batch/collective.svelte';
 	import { assistantDock } from './assistantDock.svelte';
@@ -458,6 +459,17 @@
 		loading = entry.id;
 		tip = '';
 		try {
+			// Charger la lecture avant l’aperçu ou l’application, jamais à la réception du message.
+			for (const { key, value } of proposal.changes) {
+				if (key !== 'riwayah' || !isNonHafsRiwayah(value)) continue;
+				try {
+					await RiwayahProvider.prefetch(value);
+				} catch {
+					tip = $LL.settings.resources.failure();
+					return;
+				}
+			}
+			if (owner !== project) return;
 			const plan = await planFor(owner, proposal);
 			if (owner !== project || !current?.messages.includes(entry) || entry.state !== 'available')
 				return;
@@ -470,6 +482,8 @@
 			entry.diffs = plan.diffs;
 			if (action === 'apply') {
 				if (plan.diffs.length) await plan.apply();
+				if (plan.diffs.some((d) => d.key === 'mushaf-style' && d.after === 'Tajweed'))
+					tip = $LL.editor.tajweedFontWarning();
 				entry.state = 'applied';
 				AnalyticsService.increment('dotty_accepted');
 				if (proposal.batch && collective.report.some((line) => !line.startsWith('✓'))) {

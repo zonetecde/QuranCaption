@@ -23,14 +23,7 @@ export const visualTypes = [
 	'text',
 	'time-ranges'
 ];
-export const excluded = [
-	'riwayah',
-	'mushaf-style',
-	'font-family',
-	'custom-css',
-	'overlay-custom-css',
-	'background-css'
-];
+export const excluded = ['font-family', 'custom-css', 'background-css'];
 /** @param {unknown} v Paramètre. @param {number} min Minimum. @param {number} max Maximum. @returns {boolean} Valeur finie et bornée. */
 export function bounded(v: unknown, min: number, max: number): v is number {
 	return typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -189,6 +182,33 @@ export function admissible(changes: Change[], size: number): boolean {
 				(c.time !== undefined && !bounded(c.time, 0, 86400000))
 			)
 				return false;
+			if (c.key === 'riwayah' || c.key === 'mushaf-style') {
+				if (
+					!['arabic', 'arabic-quran'].includes(c.target) ||
+					c.time !== undefined ||
+					(c.key === 'mushaf-style' && c.scope && c.scope !== 'project')
+				)
+					return false;
+			}
+			if (c.key === 'overlay-custom-css') {
+				// Seules les déclarations locales prises en charge par le rendu natif sont acceptées.
+				if (
+					c.target !== 'global' ||
+					c.time !== undefined ||
+					typeof c.value !== 'string' ||
+					c.value.length > 2000 ||
+					!c.value
+						.split(';')
+						.every(
+							(rule) =>
+								!rule.trim() ||
+								/^(?:background(?:-color)?\s*:\s*#[a-f\d]{6}(?:[a-f\d]{2})?|opacity\s*:\s*(?:0|1|0?\.\d+)|(?:-webkit-)?mask-image\s*:\s*none)$/i.test(
+									rule.trim()
+								)
+						)
+				)
+					return false;
+			}
 			const id = JSON.stringify([
 				c.target,
 				c.key === 'fade' ? 'animation-0' : c.key,

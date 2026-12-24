@@ -75,6 +75,51 @@ it('detects changes to the editor catalogue used by the API', () => {
 		'5596e098f47ebfad9f8d92aebd674260cef29308a071f0b31d9a9da4d5a78c5f'
 	);
 });
+it('applies Quran and composition settings together and restores them on undo', async () => {
+	const p = await fixture();
+	const history = getProjectSession(p).history;
+	const before = encodeProject(p);
+	const changes = [
+		{ target: 'global', key: 'video-dimension', value: { width: 1080, height: 1920 } },
+		{ target: 'global', key: 'overlay-enable', value: true },
+		{ target: 'global', key: 'background-overlay-mode', value: 'fade-left' },
+		{ target: 'global', key: 'overlay-custom-css', value: 'opacity: 0.82;' },
+		{ target: 'arabic', key: 'mushaf-style', value: 'Tajweed' },
+		{ target: 'arabic', key: 'word-phonetics', value: true },
+		{ target: 'arabic', key: 'word-translation', value: true }
+	];
+	const plan = await prepareEditor(p, { summary: 'styles', changes }, []);
+	expect(encodeProject(p)).toEqual(before);
+	await plan.apply();
+	const saved = decodeProject(encodeProject(p));
+	for (const { target, key, value } of changes)
+		expect(
+			saved.content.videoStyle
+				.getStylesOfTarget(target)
+				.findStyle(key as import('$lib/classes/styles/types').StyleName)?.value
+		).toEqual(value);
+	expect(saved.content.videoStyle.getStylesOfTarget('arabic').findStyle('font-family')?.value).toBe(
+		'QPC2'
+	);
+	expect(history.undo()).toBe(true);
+	expect(encodeProject(p)).toEqual(before);
+	await prepare(p, {
+		summary: 'lecture',
+		changes: [{ target: 'arabic', key: 'riwayah', value: 'Warsh' }]
+	}).apply();
+	expect(p.content.videoStyle.getStylesOfTarget('arabic').findStyle('riwayah')?.value).toBe(
+		'Warsh'
+	);
+	for (const change of [
+		{ target: 'French', key: 'riwayah', value: 'Warsh' },
+		{
+			target: 'global',
+			key: 'overlay-custom-css',
+			value: 'background:url(https://example.invalid)'
+		}
+	])
+		expect(() => prepare(p, { summary: 'invalid', changes: [change] })).toThrow();
+});
 it('keeps an existing fade, creates one transaction and reopens both editions and rain', async () => {
 	const p = await fixture();
 	const fr = p.content.videoStyle.getStylesOfTarget('French');

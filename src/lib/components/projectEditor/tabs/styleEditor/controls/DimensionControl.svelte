@@ -171,7 +171,7 @@
 
 		<button
 			data-apply-dimensions
-			class="btn-accent w-full py-2"
+			class="btn-accent w-full py-2 text-[color:var(--text-on-accent)]!"
 			onclick={() => onChange(getDimensions(selectedOrientation, selectedQuality))}
 			disabled={!selectedOrientation || !selectedQuality}
 		>

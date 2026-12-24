@@ -104,6 +104,8 @@ export default {
 		splitKeepText: 'Pisahkan dan pertahankan teks',
 		exactSplit: 'Pisahkan berdasarkan kata di posisi kursor',
 		addAtCursor: 'Tambahkan di kursor',
+		mobileGestureHint:
+			'Ketuk klip untuk melihat tindakan. Tekan lama dan seret untuk memindahkannya. Cubit untuk mengubah skala.',
 		gestureHint:
 			'Tekan lama klip untuk melihat tindakan. Ketuk klip media lalu seret untuk memindahkannya. Cubit untuk mengubah skala.',
 		selectMedia: 'Pilih media',

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
+	import { editableSelectionRange } from '$lib/editor/timeline/timelineEdits';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import {
 		canRequestWordTimings,
@@ -6,6 +9,7 @@
 	} from '../tabs/subtitlesEditor/requestWordTimings';
 	import {
 		splitSelection,
+		selectTimelineClip,
 		canPasteTimelineAsset,
 		editTimelineAsset,
 		pasteTimelineAsset,
@@ -16,7 +20,7 @@
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
+	import { ProjectEditorTabs, TrackType, isStyleWorkspace } from '$lib/classes/enums';
 	import { canSplit } from '$lib/core/tracks';
 	import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -41,11 +45,13 @@
 		openInspector,
 		subtitleActions,
 		moreNavigation,
+		openNavigation,
 		children,
 		snap = $bindable()
 	}: {
 		subtitleActions?: Snippet;
 		moreNavigation?: Snippet;
+		openNavigation?: (event: MouseEvent) => void;
 		children?: Snippet;
 		mediaOpen?: boolean;
 		openMedia?: (stock?: boolean) => void;
@@ -69,6 +75,7 @@
 	const style = $derived(
 		isStyleWorkspace(globalState.currentProject?.projectEditorState.currentTab)
 	);
+	const project = $derived(globalState.currentProject!);
 	const selected = $derived.by(() => {
 		const target = timelineAssetSelection.current;
 		const project = globalState.currentProject;
@@ -79,6 +86,15 @@
 	});
 	let open = $state(false);
 	const mobileVideo = $derived(display.compact && !!openMedia);
+	const androidVideo = $derived(isAndroid && mobileVideo);
+	const layer = $derived(isAndroid && textSelection(project).layer);
+	const overlay = $derived(
+		!selected &&
+			layer &&
+			tracks?.querySelector<HTMLElement>('[data-overlay-clip="' + CSS.escape(layer) + '"]')
+	);
+	const clipActions = $derived(isAndroid && (selected || overlay));
+
 	/** Affiche le même menu que le clic droit pour le média sélectionné ou le sous-titre courant.
 	 * @param {MouseEvent} event Appui du bouton.
 	 * @returns {void}
@@ -88,10 +104,18 @@
 		const id = globalState.getSubtitleTrack.getCurrentClip(
 			globalState.getTimelineState.cursorPosition
 		)?.id;
+		const selector = '[data-edit-clip="' + selected?.id + '"]';
+		const translation =
+			selected &&
+			layer &&
+			tracks?.querySelector<HTMLElement>(selector + '[data-edition="' + CSS.escape(layer) + '"]');
 		const item =
-			tracks?.querySelector<HTMLElement>('[data-edit-clip="' + selected?.id + '"]') ??
-			tracks?.querySelector<HTMLElement>('[data-active-item]') ??
-			tracks?.querySelector<HTMLElement>('[data-subtitle-id="' + id + '"]');
+			overlay ||
+			translation ||
+			tracks?.querySelector<HTMLElement>(selector) ||
+			(!clipActions &&
+				(tracks?.querySelector<HTMLElement>('[data-active-item]') ??
+					tracks?.querySelector<HTMLElement>('[data-subtitle-id="' + id + '"]')));
 		if (!item) {
 			open = true;
 			return;
@@ -108,10 +132,23 @@
 		);
 	}
 
-	const project = $derived(globalState.currentProject!);
 	const subtitles = $derived(globalState.getSubtitleTrack);
 	const cursor = $derived(globalState.getTimelineState.cursorPosition);
 	const current = $derived(subtitles.getCurrentClip(cursor));
+	// Sans sélection, privilégier la récitation et éviter de couper un média ambigu.
+	const implicit = $derived.by(() => {
+		if (!androidVideo || clipActions) return;
+		if (current) return { track: subtitles, clip: current };
+		const media = project.content.timeline.tracks.flatMap((track) =>
+			track.type === TrackType.Audio || track.type === TrackType.Video
+				? track.getCurrentClips(cursor).map((clip) => ({ track, clip }))
+				: []
+		);
+		return media.length === 1 ? media[0] : undefined;
+	});
+	const splitRange = $derived(
+		implicit ? editableSelectionRange(project, [implicit.clip.id]) : selectionRange
+	);
 	const canTransfer = $derived(
 		!subtitles.isLocked() && subtitles.clips.some((_, i) => transferable(i))
 	);
@@ -423,6 +460,7 @@
 <div
 	onpointerdowncapture={holdHelp}
 	class:mobileVideo
+	class:androidVideo
 	class="timeline-toolbar flex items-center justify-between bg-secondary text-primary border-b border-color shrink-0"
 >
 	<div class="flex items-center flex-1 min-w-0 overflow-x-auto">
@@ -445,7 +483,11 @@
 					<span>{$LL.batch.media()}</span>
 				{/if}
 			</button>{/if}
-		{#if mobileVideo}
+		{#if clipActions}
+			<button class="media clip-actions" aria-haspopup="menu" onclick={showClipMenu}>
+				<Icon name="List" size={16} /><span>{$LL.common.actions()}</span>
+			</button>
+		{:else if mobileVideo && !isAndroid}
 			<button aria-label={$LL.editor.stockMedia()} onclick={() => openMedia?.(true)}
 				><Icon name="Images" size={17} /></button
 			>
@@ -462,12 +504,15 @@
 		{:else}
 			<button
 				data-command="SPLIT_SELECTION"
-				disabled={!selectionRange || !canSplit(selectionRange, cursor)}
+				disabled={!splitRange || !canSplit(splitRange, cursor)}
 				title={$LL.editor.splitAtCursor()}
-				onclick={() => splitSelection()}><Icon name="Scissors" size={16} /></button
+				onclick={() => {
+					if (implicit) selectTimelineClip(implicit.track, implicit.clip.id);
+					void splitSelection();
+				}}><Icon name="Scissors" size={16} /></button
 			>
 		{/if}
-		{#if mobileVideo}
+		{#if mobileVideo && !isAndroid}
 			{@render tool(
 				'call_split',
 				shortcuts.SPLIT_SUBTITLE(),
@@ -499,9 +544,9 @@
 			'more_horiz',
 			$LL.editor.quickActions(),
 			() => (open = true),
-			tools.transferWords
+			tools.transferWords || (androidVideo && tools.multiple)
 		)}
-	{:else}
+	{:else if !clipActions}
 		{@render tool('more_horiz', $LL.common.actions(), showClipMenu)}
 	{/if}
 	{@render children?.()}
@@ -524,10 +569,34 @@
 				<ModalHeader icon="bolt" title={$LL.editor.quickActions()} close={() => (open = false)} />
 			</div>
 			{@render moreNavigation?.()}
+			{#if androidVideo}
+				<div class="commands grid grid-cols-2 gap-2 p-4">
+					<button
+						class="rounded-lg flex items-center justify-center gap-2 min-h-11 text-sm"
+						onclick={(event) => {
+							open = false;
+							openNavigation?.(event);
+						}}
+					>
+						<Icon name="List" size={16} />
+						{current instanceof SubtitleClip
+							? $LL.export.reflectionAyahLabel() + ' ' + current.verse
+							: $LL.editor.timeline()}
+						<Icon name="ChevronDown" size={14} />
+					</button>
+					<button
+						class="rounded-lg flex items-center justify-center gap-2 min-h-11 text-sm"
+						onclick={() => {
+							open = false;
+							openMedia?.(true);
+						}}><Icon name="Images" size={16} />{$LL.editor.stockMedia()}</button
+					>
+				</div>
+			{/if}
 			{#if mobileVideo || subtitleActions}
 				<div class="extra-tools grid grid-cols-6 gap-2 px-4 pb-3">
 					{@render extraTools()}
-					{#if selected || openInspector}
+					{#if !isAndroid && (selected || openInspector)}
 						{@render tool('more_horiz', $LL.common.actions(), (event) => {
 							open = false;
 							showClipMenu(event);
@@ -535,7 +604,10 @@
 					{/if}
 				</div>
 			{/if}
-			<p class="text-sm text-secondary px-4">{$labels.holdHint()} {$labels.gestureHint()}</p>
+			<p class="text-sm text-secondary px-4">
+				{$labels.holdHint()}
+				{isAndroid ? $labels.mobileGestureHint() : $labels.gestureHint()}
+			</p>
 			{#if !globalState.getSubtitleTrack.clips.length}
 				<p class="text-sm text-secondary px-4 mt-2">{$LL.editor.noSubtitlesInTimeline()}</p>
 			{/if}
@@ -653,5 +725,23 @@
 		border: 1px solid #315785;
 		font-size: 13px;
 		font-weight: 650;
+	}
+	.timeline-toolbar.androidVideo > div:first-child {
+		gap: clamp(4px, 1.5vw, 8px);
+	}
+	.androidVideo:has(.clip-actions) :is(.asset-switch, .inspector-switch) {
+		background: var(--bg-accent);
+		border-color: transparent;
+		color: var(--text-primary);
+	}
+	@media (width < 435px) {
+		.androidVideo:has(.clip-actions) .asset-switch span {
+			display: none;
+		}
+	}
+	@media (width < 370px) {
+		.androidVideo .clip-actions :global(svg) {
+			display: none;
+		}
 	}
 </style>

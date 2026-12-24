@@ -106,6 +106,8 @@ export default {
 		splitKeepText: 'Scinder en conservant le texte',
 		exactSplit: 'Scinder par mots au curseur',
 		addAtCursor: 'Ajouter au curseur',
+		mobileGestureHint:
+			'Touche un clip pour accéder à ses actions. Maintiens-le et fais-le glisser pour le déplacer. Pince pour zoomer.',
 		gestureHint:
 			'Maintiens un clip pour voir ses actions. Touche un média puis fais-le glisser pour le déplacer. Pince pour zoomer.',
 		selectMedia: 'Sélectionner le média',

@@ -103,6 +103,7 @@ export default {
 		splitKeepText: 'Split and keep text',
 		exactSplit: 'Split by words at cursor',
 		addAtCursor: 'Add at playhead',
+		mobileGestureHint: 'Tap a clip for actions. Hold and drag to move it. Pinch to zoom.',
 		gestureHint: 'Hold a clip for actions. Tap a media clip, then drag to move it. Pinch to zoom.',
 		selectMedia: 'Select media',
 		addSubtitle: 'Add',

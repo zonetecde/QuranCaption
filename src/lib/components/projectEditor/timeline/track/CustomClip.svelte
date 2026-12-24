@@ -9,7 +9,8 @@
 	import { normalizeTimeMs } from '$lib/core/time';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import { createTimelineDrag, timelineTools } from '../timelineDrag';
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { createTimelineDrag, holdForDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
 	const tools = timelineTools();
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
@@ -143,11 +144,13 @@
 	class:joined-top={sourceId !== null && noteJoins?.top.has(sourceId)}
 	class:joined-bottom={sourceId !== null && noteJoins?.bottom.has(sourceId)}
 	data-edit-clip={sourceId ?? undefined}
+	data-overlay-clip={isAndroid && sourceId === null ? layerId : undefined}
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
 		if (locked) return;
 		selectTimelineClip(track, sourceId, false, true);
+		if (isAndroid && sourceId === null) textSelection(globalState.currentProject!).layer = layerId;
 		contextTime =
 			(always ? 0 : clip.startTime) +
 			pixelsToTime(e.clientX - e.currentTarget.getBoundingClientRect().left, timelineZoom);
@@ -158,13 +161,24 @@
 		contextMenu!.show(e);
 	}}
 	class:opacity-50={flags?.hidden}
-	data-active-item={isTimelineClipSelected(track, sourceId) || undefined}
+	data-active-item={isTimelineClipSelected(track, sourceId) ||
+		(isAndroid &&
+			sourceId === null &&
+			textSelection(globalState.currentProject!).layer === layerId) ||
+		undefined}
 	data-timeline-menu
 	class:touch-none={(sourceId === null || isTimelineClipSelected(track, sourceId)) && !always}
-	onpointerdown={(event) => startDrag(event)}
+	onpointerdown={(event) => {
+		if (isAndroid && event.pointerType === 'touch' && sourceId === null) {
+			holdForDrag(event, () => startDrag(event));
+		} else startDrag(event);
+	}}
 	onclick={(event) => {
-		if (event instanceof PointerEvent && event.pointerType === 'touch')
+		if (event instanceof PointerEvent && event.pointerType === 'touch') {
 			selectTimelineClip(track, sourceId, !!tools?.multiple);
+			if (isAndroid && sourceId === null)
+				textSelection(globalState.currentProject!).layer = layerId;
+		}
 	}}
 >
 	<div class="absolute inset-0 z-5 flex overflow-hidden px-2 py-2">

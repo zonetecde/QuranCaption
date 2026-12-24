@@ -216,3 +216,60 @@ export function suppressTimelineClick(): void {
 	window.addEventListener('pointerdown', () => controller.abort(), options);
 	setTimeout(() => controller.abort(), 500);
 }
+
+/** Conserve le défilement natif jusqu’à l’appui long, puis réserve le geste au glissement.
+ * @param {PointerEvent} down Contact initial.
+ * @param {() => void} start Active le déplacement.
+ * @param {() => void} [finish] Nettoyage au relâchement ou à l’annulation.
+ * @returns {void}
+ */
+export function holdForDrag(down: PointerEvent, start: () => void, finish?: () => void): void {
+	if (!down.isPrimary || down.button !== 0 || !(down.target instanceof Element)) return;
+	const source = down.target;
+	const session = new AbortController();
+	const options = { capture: true, signal: session.signal };
+	let held = false;
+	const timer = setTimeout(() => {
+		if (!source.isConnected) return session.abort();
+		held = true;
+		start();
+	}, 270);
+	session.signal.onabort = () => {
+		clearTimeout(timer);
+		finish?.();
+	};
+	window.addEventListener(
+		'pointermove',
+		(event) => {
+			if (!held && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 8)
+				session.abort();
+		},
+		options
+	);
+	source.addEventListener(
+		'touchmove',
+		(event) => {
+			if (held && event.cancelable) event.preventDefault();
+		},
+		{ ...options, passive: false }
+	);
+	window.addEventListener(
+		'contextmenu',
+		(event) => {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		},
+		options
+	);
+	window.addEventListener(
+		'pointerup',
+		() => {
+			if (held) suppressTimelineClick();
+			session.abort();
+		},
+		options
+	);
+	window.addEventListener('blur', () => session.abort(), { signal: session.signal });
+	for (const type of ['pointercancel', 'pointerdown'])
+		window.addEventListener(type, () => session.abort(), options);
+}

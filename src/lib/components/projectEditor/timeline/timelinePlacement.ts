@@ -5,7 +5,7 @@ import { applyRecitationSubtitles } from '../tabs/videoEditor/assetsManager/inse
 import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
-import { desktopShortcuts } from '$lib/platform/capabilities';
+import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 import { isStyleWorkspace, AssetType, TrackType } from '$lib/classes/enums';
 import { type Asset } from '$lib/classes/media/Asset.svelte';
 import { timelineStreams } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
@@ -24,7 +24,7 @@ import { get } from 'svelte/store';
 import { touchTimeline } from '$lib/i18n/touchTimeline';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { suppressTimelineClick } from './timelineDrag';
+import { holdForDrag, suppressTimelineClick } from './timelineDrag';
 import {
 	selectedClipIds,
 	selectTimelineClip,
@@ -157,7 +157,7 @@ export function timelinePlacement(
 		if (hold) return hold(down, () => start(down, true));
 		const node = down.target.closest<HTMLElement>('[data-edit-clip]');
 		const edition = node?.dataset.edition;
-		if (edition && down.pointerType === 'touch') return;
+		if (edition && down.pointerType === 'touch' && !isAndroid) return;
 		if (
 			!bin &&
 			(!node ||
@@ -178,19 +178,34 @@ export function timelinePlacement(
 			| 'start'
 			| 'end'
 			| undefined;
+		const mobileClip = isAndroid && down.pointerType === 'touch' && clip && lane && node && !handle;
+		if (mobileClip && !held) {
+			if (lane.isLocked() || node.hasAttribute('data-static') || node.closest('.lane.locked'))
+				return;
+			return holdForDrag(
+				down,
+				() => {
+					if (!root.isConnected || globalState.currentProject !== project) return;
+					node.setAttribute('data-held-clip', '');
+					start(down, true);
+				},
+				() => node.removeAttribute('data-held-clip')
+			);
+		}
 		const additive =
-			down.ctrlKey ||
-			down.metaKey ||
-			(read().multiple &&
-				(down.pointerType === 'touch' ||
-					lane?.type !== TrackType.Subtitle ||
-					!isStyleWorkspace(project.projectEditorState.currentTab)));
-		if (clip && lane && !edition) {
+			!mobileClip &&
+			(down.ctrlKey ||
+				down.metaKey ||
+				(read().multiple &&
+					(down.pointerType === 'touch' ||
+						lane?.type !== TrackType.Subtitle ||
+						!isStyleWorkspace(project.projectEditorState.currentTab))));
+		if (clip && lane && (!edition || mobileClip)) {
 			node?.closest<HTMLElement>('.tracks-content')?.focus({ preventScroll: true });
 			read().clear();
 			const touch = down.pointerType === 'touch';
-			if (touch && !handle && (!isTimelineClipSelected(lane, clip.id) || additive)) return;
-			selectTimelineClip(lane, clip.id, down.button === 0 && additive && !handle, true);
+			if (touch && !held && !handle && (!isTimelineClipSelected(lane, clip.id) || additive)) return;
+			selectTimelineClip(lane, clip.id, down.button === 0 && additive && !handle, true, edition);
 			if (
 				(lane.locked && lane.type !== TrackType.Subtitle) ||
 				(additive && !handle) ||
@@ -273,7 +288,8 @@ export function timelinePlacement(
 			const ruler = asset && zone?.closest('.timeline-ruler') && !overHeader;
 			const row = zone?.closest<HTMLElement>('[data-lane]');
 			const hovered = timeline.tracks.find((t) => t.id === Number(row?.dataset.trackId));
-			const target = lane && Math.abs(y - down.clientY) < 6 && !handle ? lane : hovered;
+			const target =
+				mobileClip || (lane && Math.abs(y - down.clientY) < 6 && !handle) ? lane : hovered;
 			const raw = clip
 				? (handle === 'end' ? clip.endTime : clip.startTime) +
 					offset +
@@ -303,7 +319,7 @@ export function timelinePlacement(
 					plan = planTimelineTrim(project, clip.id, ids, handle, time);
 				}
 			} else if ((pane && root.contains(pane)) || ruler) {
-				if (pane && !overHeader && (asset || Math.abs(y - down.clientY) >= 6)) {
+				if (!mobileClip && pane && !overHeader && (asset || Math.abs(y - down.clientY) >= 6)) {
 					const kind =
 						pane.dataset.pane === 'audio' ? TrackType.Audio : asset ? TrackType.Video : lane!.type;
 					if (
@@ -370,8 +386,8 @@ export function timelinePlacement(
 			const box = lastPane.getBoundingClientRect();
 			const top = lastPane.scrollTop,
 				left = tracks.scrollLeft;
-			if (point.clientY < box.top + 20) lastPane.scrollTop -= 5;
-			else if (point.clientY > box.bottom - 20) lastPane.scrollTop += 5;
+			if (!mobileClip && point.clientY < box.top + 20) lastPane.scrollTop -= 5;
+			else if (!mobileClip && point.clientY > box.bottom - 20) lastPane.scrollTop += 5;
 			const gutter = box.left + read().header;
 			if (point.clientX > box.right - 20) tracks.scrollLeft += 8;
 			else if (point.clientX >= gutter && point.clientX < gutter + 20) tracks.scrollLeft -= 8;
@@ -383,7 +399,10 @@ export function timelinePlacement(
 				if (event.pointerId !== down.pointerId) return;
 				if (!active) {
 					if (
-						Math.hypot(event.clientX - down.clientX, handle ? 0 : event.clientY - down.clientY) < 6
+						Math.hypot(
+							event.clientX - down.clientX,
+							handle || mobileClip ? 0 : event.clientY - down.clientY
+						) < 6
 					)
 						return;
 					if (clip && selectionTouchesLockedSubtitles(project, ids)) {

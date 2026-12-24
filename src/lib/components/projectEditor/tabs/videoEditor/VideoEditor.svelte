@@ -24,7 +24,7 @@
 		inspectedMedia,
 		inspectedTransition
 	} from '../../timeline/timelineAssetClipboard.svelte';
-	import { suppressTimelineClick } from '../../timeline/timelineDrag';
+	import { holdForDrag } from '../../timeline/timelineDrag';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
@@ -136,57 +136,15 @@
 	 */
 	function holdForDrop(down: PointerEvent, start: () => void): void {
 		if (!compact) return start();
-		if (!down.isPrimary || down.button !== 0 || !(down.target instanceof Element)) return;
-		const source = down.target;
-		const session = new AbortController();
-		const options = { capture: true, signal: session.signal };
-		let held = false;
-		const timer = setTimeout(() => {
-			if (!source.isConnected) return session.abort();
-			held = true;
-			holdingText = sheet === 'library' && preferences.showTextLibrary;
-			start();
-			drawer();
-		}, 270);
-		session.signal.onabort = () => {
-			clearTimeout(timer);
-			holdingText = false;
-		};
-		window.addEventListener(
-			'pointermove',
-			(event) => {
-				if (!held && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 8)
-					session.abort();
-			},
-			options
-		);
-		source.addEventListener(
-			'touchmove',
-			(event) => {
-				if (held && event.cancelable) event.preventDefault();
-			},
-			{ ...options, passive: false }
-		);
-		window.addEventListener(
-			'contextmenu',
-			(event) => {
-				event.preventDefault();
-				event.stopImmediatePropagation();
-			},
-			options
-		);
-		window.addEventListener(
-			'pointerup',
+		holdForDrag(
+			down,
 			() => {
-				if (held) suppressTimelineClick();
-				session.abort();
+				holdingText = sheet === 'library' && preferences.showTextLibrary;
+				start();
+				drawer();
 			},
-			options
+			() => (holdingText = false)
 		);
-		// La fermeture du tiroir retire aussi le focus du bouton pressé.
-		window.addEventListener('blur', () => session.abort(), { signal: session.signal });
-		for (const type of ['pointercancel', 'pointerdown'])
-			window.addEventListener(type, () => session.abort(), options);
 	}
 
 	/** Étend ou réduit le tiroir selon le geste vertical. @param {PointerEvent} event Début du geste. @returns {void} */

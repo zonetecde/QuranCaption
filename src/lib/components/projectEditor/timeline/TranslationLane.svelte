@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { getContext as readContext } from 'svelte';
 	const view = readContext<() => number>('timeline-zoom');
 	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
@@ -115,7 +116,8 @@
 						if (event.target instanceof Element && event.target.closest('.timeline-grip')) return;
 						if (
 							video &&
-							(!(source instanceof PredefinedSubtitleClip) ||
+							(isAndroid ||
+								!(source instanceof PredefinedSubtitleClip) ||
 								!(event instanceof PointerEvent && event.pointerType === 'touch'))
 						) {
 							selectTimelineClip(

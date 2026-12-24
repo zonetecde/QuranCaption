@@ -514,6 +514,10 @@ type RootTranslation = {
 			 */
 			addAtCursor: string;
 			/**
+			 * T​a​p​ ​a​ ​c​l​i​p​ ​f​o​r​ ​a​c​t​i​o​n​s​.​ ​H​o​l​d​ ​a​n​d​ ​d​r​a​g​ ​t​o​ ​m​o​v​e​ ​i​t​.​ ​P​i​n​c​h​ ​t​o​ ​z​o​o​m​.
+			 */
+			mobileGestureHint: string;
+			/**
 			 * H​o​l​d​ ​a​ ​c​l​i​p​ ​f​o​r​ ​a​c​t​i​o​n​s​.​ ​T​a​p​ ​a​ ​m​e​d​i​a​ ​c​l​i​p​,​ ​t​h​e​n​ ​d​r​a​g​ ​t​o​ ​m​o​v​e​ ​i​t​.​ ​P​i​n​c​h​ ​t​o​ ​z​o​o​m​.
 			 */
 			gestureHint: string;
@@ -19735,6 +19739,10 @@ export type TranslationFunctions = {
 			 * Add at playhead
 			 */
 			addAtCursor: () => LocalizedString;
+			/**
+			 * Tap a clip for actions. Hold and drag to move it. Pinch to zoom.
+			 */
+			mobileGestureHint: () => LocalizedString;
 			/**
 			 * Hold a clip for actions. Tap a media clip, then drag to move it. Pinch to zoom.
 			 */

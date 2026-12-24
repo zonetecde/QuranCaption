@@ -14,6 +14,7 @@ export type TimelineLabels = TranslationFunctions['editor']['touchTimeline'];
 type TouchHelp = Record<
 	| 'inheritedLock'
 	| 'holdHint'
+	| 'mobileGestureHint'
 	| 'multipleHelp'
 	| 'previewSnapHelp'
 	| 'transferHelp'

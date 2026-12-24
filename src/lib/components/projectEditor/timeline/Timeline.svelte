@@ -7,6 +7,7 @@
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 
+	import type ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import TimelineToolbar from './TimelineToolbar.svelte';
 	import { createTimelineView, type ExportFrame } from './timelineView.svelte';
@@ -149,6 +150,7 @@
 			}
 	);
 
+	let navigationMenu = $state<ReturnType<typeof ContextMenu>>();
 	let tracksViewportWidth = $state(0);
 	const compact = $derived(
 		display.compact || (tracksViewportWidth > 0 && tracksViewportWidth < 620)
@@ -1101,6 +1103,7 @@
 		class="timeline-container select-none"
 		class:invalid={draft !== null && !draft.plan}
 		class:compact
+		class:android={isAndroid && !exporting}
 		class:touch={display.touchControls}
 		class:pin-links={pinned}
 		style:--export-grip={exportGrip + 'px'}
@@ -1109,6 +1112,7 @@
 	>
 		{#snippet navigation()}
 			<TimelineNavigation
+				bind:more={navigationMenu}
 				narrow={!display.compact && tracksViewportWidth > 0 && tracksViewportWidth < 760}
 				{canCenter}
 				{selectionRange}
@@ -1140,6 +1144,7 @@
 			</div>
 		{:else if display.touchControls}
 			<TimelineToolbar
+				openNavigation={(e) => navigationMenu?.show(e)}
 				{subtitleActions}
 				moreNavigation={subtitleActions ? navigation : undefined}
 				tracks={timelineTracksDiv}
@@ -1400,6 +1405,11 @@
 									class="lane"
 									inert={exporting}
 									class:resizable
+									class:emptyVideo={isAndroid &&
+										openMedia &&
+										track.type === TrackType.Video &&
+										!track.clips.length &&
+										!lane.flags.height}
 									use:observeLane
 									data-lane={lane.key}
 									data-track-id={track.id}
@@ -1813,6 +1823,22 @@
 	.timeline-tracks {
 		touch-action: pan-x pan-y;
 		overscroll-behavior: contain;
+	}
+	.android .lane.emptyVideo {
+		flex-grow: 0;
+	}
+	.android :global([data-edit-clip].touch-none),
+	.android :global([data-overlay-clip].touch-none) {
+		touch-action: pan-x pan-y;
+	}
+	.android :global([data-edit-clip]:not([data-active-item], .caption.active) .timeline-grip),
+	.android :global([data-overlay-clip]:not([data-active-item]) .timeline-grip) {
+		display: none;
+	}
+	.android :global([data-held-clip]) {
+		outline: 2px solid var(--accent-primary);
+		outline-offset: -2px;
+		filter: brightness(1.25);
 	}
 	.touch :global(.timeline-grip) {
 		width: 20px;

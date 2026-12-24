@@ -25,7 +25,7 @@
 		ProjectHistoryManager,
 		projectHistoryAvailability
 	} from '$lib/services/project/ProjectHistoryManager';
-	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -42,6 +42,7 @@
 	import { addTransitionAtCursor } from './timelineTransitions.svelte';
 
 	let {
+		more = $bindable(),
 		snap = $bindable(),
 		showWords = $bindable(true),
 		showVerses = $bindable(true),
@@ -55,6 +56,7 @@
 		zoomControls,
 		openLibrary
 	}: {
+		more?: ReturnType<typeof ContextMenu>;
 		snap: boolean;
 		showWords?: boolean;
 		showVerses?: boolean;
@@ -78,7 +80,6 @@
 	let visibility: ReturnType<typeof ContextMenu> | undefined = $state();
 	let markers: ReturnType<typeof ContextMenu> | undefined = $state();
 	let nav: HTMLElement;
-	let more: ReturnType<typeof ContextMenu> | undefined = $state();
 	const mobileVideo = $derived(display.compact && !!openLibrary);
 	const activeVerse = $derived(
 		mobileVideo && project.kind === 'recitation'
@@ -236,6 +237,7 @@
 	class="timeline-toolbar"
 	class:mobile={display.compact}
 	class:mobileVideo
+	class:creation={isAndroid && mobileVideo}
 	bind:this={nav}
 	aria-label={$labels.tracks()}
 >
@@ -299,7 +301,7 @@
 			aria-pressed={snap}
 			onclick={() => (snap = !snap)}><Icon name="Magnet" size={16} /></button
 		>{/if}
-	{#if mobileVideo || narrow}
+	{#if (mobileVideo && !isAndroid) || narrow}
 		<button
 			class="more"
 			aria-label={$LL.common.actions()}
@@ -314,7 +316,7 @@
 			{/if}
 			<Icon name="ChevronDown" size={14} />
 		</button>
-	{:else}
+	{:else if !mobileVideo}
 		{@render navigationActions()}
 	{/if}
 	{@render zoomControls?.()}
@@ -623,5 +625,32 @@
 	}
 	.mobile button {
 		padding: 0 5px;
+	}
+	nav.creation {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+		padding: 6px 10px;
+		height: auto;
+	}
+	nav.creation button {
+		height: 36px;
+		padding: 0 3px;
+		gap: 6px;
+		background: var(--bg-accent);
+		color: var(--text-primary);
+		font-weight: 500;
+		border: 1px solid var(--border-color);
+		border-radius: 9px;
+		white-space: normal;
+		line-height: 1.1;
+	}
+	nav.creation button :global(svg) {
+		color: var(--accent-primary);
+		flex: none;
+	}
+	nav.creation button:active {
+		background: var(--active-surface);
+		border-color: var(--accent-primary);
 	}
 </style>

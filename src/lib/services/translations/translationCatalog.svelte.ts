@@ -33,6 +33,7 @@ type Inventory = Record<string, { bytes: number; item: Resource | null }>;
 export type Verse = { sura: number; aya: number; translation: string; footnotes: string };
 type LocalText = { version: string; verses: Verse[] };
 
+const legacySaheeh = 'qc-en-saheehinternational';
 const providers: Provider[] = ['enc', 'qc', 'packs'];
 const week = 7 * 24 * 60 * 60 * 1000;
 const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
@@ -82,6 +83,11 @@ export const translationCatalog = $state({
 	availableTranslations: {} as Record<string, TranslationLanguageData>,
 	/** @param {string} id Identifiant sauvegardé. @returns {Edition|null} Édition d'un projet récent. */
 	getEdition(id: string): Edition | null {
+		// Les anciens projets conservent le texte et les indices de leur édition.
+		if (id === legacySaheeh) {
+			const item = library.installed[id]?.item ?? resourceInfo(id);
+			if (item) return asEdition(item);
+		}
 		return (
 			Object.values(this.availableTranslations)
 				.flatMap((g) => g.translations)
@@ -129,6 +135,7 @@ function rebuild(): void {
 	for (const provider of providers) {
 		for (const item of library.catalogs[provider]?.items ?? []) {
 			if (!item.language || seen.has(item.id)) continue;
+			if (item.id === legacySaheeh && seen.has('enc-english_saheeh')) continue;
 			seen.add(item.id);
 			const edition = asEdition(library.installed[item.id]?.item ?? item);
 			(groups[edition.language] ??= phrases(edition.language)).translations.push(edition);

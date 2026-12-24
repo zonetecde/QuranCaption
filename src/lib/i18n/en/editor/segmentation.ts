@@ -8,6 +8,8 @@ export default {
 	taskDone: 'Completed',
 	taskPartial: 'Partial results',
 	taskCancelled: 'Cancelled',
+	taskCancelConfirm: 'Are you sure you want to cancel this task?',
+	taskWaitingReply: 'Awaiting reply',
 	taskFailed: 'Failed',
 	taskMinimize: 'Minimize',
 	taskLocked: 'This item is being processed. Stop the task to edit it.',

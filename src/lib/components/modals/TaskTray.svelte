@@ -3,6 +3,7 @@
 	import { taskMessages } from '$lib/i18n/tasks';
 
 	import toast from 'svelte-5-french-toast';
+	import ModalManager from './ModalManager';
 	import { tasks, type ToolTask } from './background.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -24,6 +25,7 @@
 	const offset = $derived(Math.max(4, Math.min(bottom, screenHeight - height - 4)));
 	const icons = {
 		running: 'auto_awesome',
+		manual: 'content_paste',
 		review: 'fact_check',
 		queued: 'schedule',
 		done: 'check_circle',
@@ -33,6 +35,24 @@
 	};
 	const copy = $derived($LL.editor);
 	const t = $derived(taskMessages(copy));
+	const visible = $derived(
+		tasks.items.filter((task) => task.minimized || task.options.session?.method !== 'manual')
+	);
+	let confirming = $state(false);
+
+	/** @param {ToolTask} task Traitement ciblé. @returns {Promise<void>} Annule uniquement le lancement confirmé. */
+	async function confirmStop(task: ToolTask): Promise<void> {
+		if (confirming || task.stopped) return;
+		const signal = task.signal;
+		const { title, project } = task.options;
+		confirming = true;
+		try {
+			const question = t.taskCancelConfirm() + '\n' + title + ' · ' + project.detail.name;
+			if ((await ModalManager.confirmModal(question, true)) && signal === task.signal) task.stop();
+		} finally {
+			confirming = false;
+		}
+	}
 
 	/** @param {PointerEvent} event Début du déplacement tactile ou souris. @returns {void} */
 	function start(event: PointerEvent) {
@@ -81,20 +101,28 @@
 		}
 		const current = globalState.currentProject;
 		if (!current || current.detail.id !== project.detail.id) return;
+		const action = task.options.session?.action;
 		current.projectEditorState.currentTab =
-			task.options.session?.action === 'translation_bold'
-				? ProjectEditorTabs.Style
-				: editions
-					? ProjectEditorTabs.Translations
-					: ProjectEditorTabs.SubtitlesEditor;
+			action === 'meaning_export' || action === 'suggest_meaning_export_ranges'
+				? ProjectEditorTabs.Export
+				: action === 'translation_bold'
+					? ProjectEditorTabs.Style
+					: editions
+						? ProjectEditorTabs.Translations
+						: ProjectEditorTabs.SubtitlesEditor;
 		if (!task.active) reveal?.(current);
 		if (task.closed || current !== project) task.remove();
 		else task.show();
 	}
 </script>
 
-{#if tasks.items.length}
-	<div class="safe-area" bind:clientWidth={viewport} bind:clientHeight={screenHeight}>
+{#if visible.length}
+	<div
+		class="safe-area"
+		hidden={confirming}
+		bind:clientWidth={viewport}
+		bind:clientHeight={screenHeight}
+	>
 		<div
 			class="tray"
 			bind:clientWidth={width}
@@ -102,7 +130,7 @@
 			style:left={left + 'px'}
 			style:bottom={offset + 'px'}
 		>
-			{#each tasks.items as task (task)}
+			{#each visible as task (task)}
 				{@const partial = task.partial || task.options.session?.partial}
 				{@const state = task.stopped
 					? 'cancelled'
@@ -113,7 +141,9 @@
 								? partial
 									? 'partial'
 									: 'review'
-								: 'running'
+								: task.options.session?.method === 'manual'
+									? 'manual'
+									: 'running'
 						: partial
 							? 'partial'
 							: task.error
@@ -124,6 +154,7 @@
 					state === 'running' ? summaryText(task.options.session?.activity.summary) : undefined}
 				{@const labels = {
 					running: t.taskRunning(),
+					manual: t.taskWaitingReply(),
 					queued: t.taskQueued(),
 					review: t.taskReview(),
 					done: t.taskDone(),
@@ -159,7 +190,7 @@
 						class:loading={state === 'running'}
 						disabled={task.active && task.stopped}
 						aria-label={task.active ? copy.manualAi.stop() : $LL.common.close()}
-						onclick={() => (task.active ? task.stop() : task.remove())}
+						onclick={() => (task.active ? confirmStop(task) : task.remove())}
 					>
 						<span class="material-icons" aria-hidden="true">{task.active ? 'stop' : 'close'}</span>
 					</button>

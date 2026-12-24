@@ -58,7 +58,7 @@ export class ToolTask {
 
 	/** @param {Options} options Ressources et commandes de la modale. @returns {boolean} Autorisation de démarrer. */
 	start(options: Options) {
-		if (!this.host || options.session?.method === 'manual') return true;
+		if (!this.host) return true;
 		if (this.active) return false;
 		const lock = {
 			...options,
@@ -73,7 +73,8 @@ export class ToolTask {
 		this.error = '';
 		this.active = true;
 		if (!tasks.items.includes(this)) tasks.items.push(this);
-		this.hide();
+		// Le premier prompt doit rester accessible pour la copie.
+		if (options.session?.method !== 'manual') this.hide();
 		return true;
 	}
 

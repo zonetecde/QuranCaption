@@ -8,6 +8,8 @@ export default {
 	taskDone: 'اكتمل',
 	taskPartial: 'نتائج جزئية',
 	taskCancelled: 'أُلغي',
+	taskCancelConfirm: 'هل تريد بالتأكيد إلغاء هذه العملية؟',
+	taskWaitingReply: 'بانتظار الرد',
 	taskFailed: 'تعذّر التنفيذ',
 	taskMinimize: 'تصغير',
 	taskLocked: 'هذا العنصر قيد المعالجة. أوقف المهمة لتعديله.',

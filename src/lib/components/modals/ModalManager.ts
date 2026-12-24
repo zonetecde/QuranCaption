@@ -1,7 +1,7 @@
 import { ToolTask } from './background.svelte';
 import type { Navigation } from '$lib/components/projectEditor/tabs/translationsEditor/navigation.svelte';
 import type { Project } from '$lib/classes/project/Project';
-import { type Component, mount, unmount } from 'svelte';
+import { type Component, type ComponentProps, mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import Confirm from './Confirm.svelte';
 import Input from './Input.svelte';
@@ -11,7 +11,6 @@ import type { Edition } from '$lib/classes/translations/Edition';
 import { type ReleaseEntry } from '$lib/services/app/VersionService.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import type Exportation from '$lib/classes/export/Exportation.svelte';
-import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 import ManualAiPromptModal from '../ai/ManualAiPromptModal.svelte';
 
 type YouTubePublicationUpdate = {
@@ -171,42 +170,11 @@ export default class ModalManager {
 		return ModalManager.speechTool(() => import('./tools/MeaningExportModal.svelte'));
 	}
 
-	/**
-	 * Attend une réponse manuelle au prompt API et nettoie la fenêtre après validation ou annulation.
-	 * @param {string} title Titre localisé de la fonctionnalité.
-	 * @param {string} prompt Instructions exactes construites pour l'API.
-	 * @param {(result: unknown) => T} validate Validation métier sans mutation du projet.
-	 * @param {string} error Échec API localisé à afficher, le cas échéant.
-	 * @returns {Promise<T>} Réponse validée.
-	 */
-	static async manualAiPrompt<T>(
-		title: string,
-		prompt: string,
-		validate: (result: unknown) => T,
-		error = ''
-	): Promise<T> {
-		const session = new ManualAiSession();
-		const container = document.createElement('div');
-		container.classList.add('modal-wrapper');
-		document.body.appendChild(container);
-		const modal = mount(ManualAiPromptModal, {
-			target: container,
-			props: {
-				title,
-				session,
-				error,
-				/** Annule l'attente lorsque la fenêtre est fermée. @returns {void} */
-				close: () => session.cancel()
-			}
-		});
-		session.start();
-		try {
-			return await session.request('local', {}, validate, prompt);
-		} finally {
-			session.cancel();
-			void unmount(modal);
-			container.remove();
-		}
+	/** @param {object} props Traitement et session du projet à afficher. @returns {Promise<void>} Fin du dialogue. */
+	static manualAiPrompt(
+		props: Omit<ComponentProps<typeof ManualAiPromptModal>, 'close'>
+	): Promise<void> {
+		return ModalManager.openTool(ManualAiPromptModal, props);
 	}
 
 	static async confirmModal(

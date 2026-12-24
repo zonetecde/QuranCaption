@@ -3,15 +3,15 @@
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { videoFileExtension } from '$lib/constants/export';
 	import { videoEncoding } from '$lib/services/export/videoEncoding';
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount } from 'svelte';
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
-	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import Exporter from '$lib/services/export/Exporter';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
+	import type { ToolTask } from '$lib/components/modals/background.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 
@@ -131,7 +131,6 @@
 	let meaningMissingVerseCount = $state(0);
 	let isGeneratingMeaningRanges = $state(false);
 	const meaningSession = new ManualAiSession('community', 'meaning_export');
-	onDestroy(() => meaningSession.cancel());
 	let exportReviewAcknowledged = $state(false);
 	const diagnostics = $derived.by(() => {
 		const visibleTranslationEditions =
@@ -257,10 +256,17 @@
 		const exportCopy = get(LL).export as unknown as MeaningExportCopy;
 		const manualCopy = get(LL).editor.manualAi;
 		const aiSettings = globalState.settings?.aiTranslationSettings;
+		if (!globalState.currentProject) return;
 		const sourceProject = globalState.currentProject;
-		if (!sourceProject) return;
 		const { history } = getProjectSession(sourceProject);
-		const sourceCurrent = history.checkpoint();
+		const source = meaningSource(sourceProject);
+		const session = new ManualAiSession(meaningSession.method, meaningSession.action);
+		if (
+			session.method === 'personal' &&
+			(!aiSettings?.openAiApiKey.trim() || !aiSettings.textAiApiEndpoint.trim())
+		)
+			session.selectMethod('manual');
+		const clips = globalState.getSubtitleClips;
 		const maxDuration = globalState.getExportState.meaningMaxDurationSeconds;
 		const includeAll = globalState.getExportState.includeAllMeaningVerses;
 		isGeneratingMeaningRanges = true;
@@ -268,12 +274,16 @@
 		meaningSkippedRangeCount = 0;
 		meaningMissingVerseCount = 0;
 
-		try {
-			const verses = await buildMeaningExportVerses(globalState.getSubtitleClips);
-			if (verses.length === 0) {
-				toast.error(exportCopy.noMeaningVerses());
-				return;
-			}
+		/**
+		 * Prépare et applique les plages sur le projet d'origine.
+		 * @param {ToolTask} task Traitement de la fenêtre.
+		 * @param {(message: string) => void} fallback Passage au copier-coller en cas d'échec de la clé.
+		 * @returns {Promise<void>} Application des plages.
+		 */
+		async function run(task: ToolTask, fallback: (message: string) => void): Promise<void> {
+			const verses = await buildMeaningExportVerses(clips);
+			task.signal.throwIfAborted();
+			if (verses.length === 0) throw new Error(exportCopy.noMeaningVerses());
 
 			const { systemPrompt, userPrompt } = buildMeaningExportPrompts(
 				verses,
@@ -294,35 +304,27 @@
 
 			/** Refuse toute réponse arrivée après une modification de la source. @returns {void} */
 			function assertSourceUnchanged(): void {
+				task.signal.throwIfAborted();
+				const settings = sourceProject.projectEditorState.export;
 				if (
-					globalState.currentProject !== sourceProject ||
-					!sourceCurrent() ||
-					globalState.getExportState.meaningMaxDurationSeconds !== maxDuration ||
-					globalState.getExportState.includeAllMeaningVerses !== includeAll
+					meaningSource(sourceProject) !== source ||
+					settings.meaningMaxDurationSeconds !== maxDuration ||
+					settings.includeAllMeaningVerses !== includeAll
 				)
 					throw new Error(manualCopy.sourceChanged());
 			}
 
 			let validation: MeaningExportRangeValidationResult | undefined;
-			let apiError = '';
-			if (meaningSession.method === 'community') {
-				meaningSession.start();
-				validation = await meaningSession.request(
-					'meaning_export',
-					{},
-					validateResponse,
-					userPrompt
-				);
-				await meaningSession.confirm();
-				meaningSession.finish();
-			} else if (
-				meaningSession.method === 'personal' &&
-				aiSettings?.openAiApiKey.trim() &&
-				aiSettings.textAiApiEndpoint.trim()
-			) {
+			if (session.method === 'community') {
+				session.start();
+				validation = await session.request('meaning_export', {}, validateResponse, userPrompt);
+				await session.confirm();
+				session.finish();
+			} else if (session.method === 'personal' && aiSettings) {
 				try {
 					const response = await fetch(aiSettings.textAiApiEndpoint, {
 						method: 'POST',
+						signal: task.signal,
 						headers: {
 							'Content-Type': 'application/json',
 							Authorization: `Bearer ${aiSettings.openAiApiKey}`
@@ -342,17 +344,18 @@
 					if (!text) throw new Error(get(LL).common.aiEmptyResponse());
 					validation = validateResponse(parseAiJsonResponse<unknown>(text));
 				} catch (error) {
-					console.error('[ExportVideo] Failed to generate meaning ranges via API:', error);
 					assertSourceUnchanged();
-					apiError = exportCopy.meaningRangesGenerationFailed();
+					console.error('[ExportVideo] Failed to generate meaning ranges via API:', error);
+					fallback(exportCopy.meaningRangesGenerationFailed());
 				}
 			}
-			if (!validation && meaningSession.method !== 'community') {
-				validation = await ModalManager.manualAiPrompt(
-					exportCopy.generateMeaningRanges(),
-					`${systemPrompt}\n\n${userPrompt}`,
+			if (!validation && session.method !== 'community') {
+				session.start();
+				validation = await session.request(
+					'local',
+					{},
 					validateResponse,
-					apiError
+					`${systemPrompt}\n\n${userPrompt}`
 				);
 			}
 			if (!validation) throw new Error(manualCopy.invalid());
@@ -365,17 +368,16 @@
 			});
 			meaningSkippedRangeCount = validation.skippedCount;
 			meaningMissingVerseCount = validation.missingVerseKeys.length;
-		} catch (error) {
-			if (!(error instanceof DOMException && error.name === 'AbortError')) {
-				if (meaningSession.method === 'community' && error instanceof Error) {
-					toast.error(error.message);
-					return;
-				}
-				console.error('[ExportVideo] Failed to generate meaning ranges:', error);
-				toast.error(exportCopy.meaningRangesGenerationFailed());
-			}
+		}
+
+		try {
+			await ModalManager.manualAiPrompt({
+				project: sourceProject,
+				title: exportCopy.generateMeaningRanges(),
+				session,
+				run
+			});
 		} finally {
-			meaningSession.cancel();
 			isGeneratingMeaningRanges = false;
 		}
 	}
@@ -833,9 +835,6 @@
 			{:else}
 				<p class="text-thirdly mb-4 text-sm">{meaningCopy.meaningRangeDescription()}</p>
 				<AiAccessTabs session={meaningSession} disabled={isGeneratingMeaningRanges} />
-				{#if meaningSession.method === 'community'}<ManualAiWorkflow
-						session={meaningSession}
-					/>{/if}
 				<div class="space-y-3">
 					<div class="flex items-center justify-between gap-3">
 						<label for="meaning-max-duration" class="text-sm text-secondary">

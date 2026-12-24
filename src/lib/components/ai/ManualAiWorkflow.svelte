@@ -156,7 +156,8 @@
 				<button
 					type="button"
 					class="cursor-pointer text-xs text-secondary underline underline-offset-4"
-					onclick={() => session.cancel()}>{$LL.common.cancel()}</button
+					onclick={() => (task.active ? task.stop() : session.cancel())}
+					>{$LL.common.cancel()}</button
 				>
 			</div>
 			<Progress progress={displayedProgress} label={copy.validated()} />

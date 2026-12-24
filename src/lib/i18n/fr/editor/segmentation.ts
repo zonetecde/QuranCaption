@@ -8,6 +8,8 @@ export default {
 	taskDone: 'Terminé',
 	taskPartial: 'Résultats partiels',
 	taskCancelled: 'Annulé',
+	taskCancelConfirm: 'Voulez-vous vraiment annuler ?',
+	taskWaitingReply: 'Réponse attendue',
 	taskFailed: 'Échec',
 	taskMinimize: 'Réduire',
 	taskLocked: 'Un traitement utilise cet élément. Arrêtez-le pour le modifier.',

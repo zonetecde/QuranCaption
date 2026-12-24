@@ -8,6 +8,8 @@ export default {
 	taskDone: 'Selesai',
 	taskPartial: 'Hasil sebagian',
 	taskCancelled: 'Dibatalkan',
+	taskCancelConfirm: 'Yakin ingin membatalkan proses ini?',
+	taskWaitingReply: 'Menunggu balasan',
 	taskFailed: 'Gagal',
 	taskMinimize: 'Minimalkan',
 	taskLocked: 'Item sedang diproses. Hentikan tugas untuk mengeditnya.',

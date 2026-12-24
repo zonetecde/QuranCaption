@@ -84,6 +84,8 @@ export default {
 		markOut: 'Tandai akhir',
 		clearRange: 'Hapus batas',
 		closeGap: 'Tutup celah',
+		gapBefore: 'Tambahkan jeda sebelum klip',
+		gapAfter: 'Tambahkan jeda setelah klip',
 		timingSource: 'Sumber dan semua terjemahan',
 		blocked: 'Periksa kunci trek dan batas klip.',
 		previousSubtitle: 'Takarir sebelumnya',

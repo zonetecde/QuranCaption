@@ -17,6 +17,8 @@ type TouchHelp = Record<
 	| 'multipleHelp'
 	| 'previewSnapHelp'
 	| 'transferHelp'
+	| 'gapBefore'
+	| 'gapAfter'
 	| 'splitByWords'
 	| 'splitKeepText',
 	() => string

@@ -792,6 +792,30 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(editor.markedSubtitleStart).toBe(right.startTime);
 	});
 
+	it.each(['start', 'end'] as const)(
+		'opens a gap at the %s grip without moving the other subtitle',
+		(edge) => {
+			const start = edge === 'start';
+			const clip = start ? right : left;
+			const neighbor = start ? left : right;
+			const timing = JSON.stringify(neighbor.alignmentMetadata);
+			expect(track.applyVisualMerge([left, right], 'arabic')).toBe(true);
+			const time = track.gapTime(clip, edge)!;
+			expect(time).toBe(start ? 3199 : 2800);
+			expect(track.resizeBoundary(clip, edge, time, 'gap')).toBe(true);
+			expect([left.endTime, right.startTime]).toEqual(start ? [2999, 3199] : [2800, 3000]);
+			expect(JSON.stringify(neighbor.alignmentMetadata)).toBe(timing);
+			expect(track.gapTime(clip, edge)).toBeUndefined();
+			expect(track.linked(0, 'arabic')).toBe(false);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect([left.endTime, right.startTime]).toEqual([2999, 3000]);
+			expect(track.linked(0, 'arabic')).toBe(true);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(track.resizeBoundary(clip, edge, time + (start ? 50 : -50), 'drag')).toBe(true);
+			expect(right.startTime - left.endTime).toBe(250);
+		}
+	);
+
 	it('lets one clip grow into an internal gap without moving the next subtitle', () => {
 		right.setStartTimeSilently(3500);
 		expect(track.resizeBoundary(left, 'end', 3200, 'drag')).toBe(true);

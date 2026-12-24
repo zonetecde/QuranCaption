@@ -2019,6 +2019,36 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(verses[2].offsetLeft - verses[1].offsetLeft).toBe(120);
 });
 
+it('opens a gap from the grip menu and lets the edge move independently', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	project.projectEditorState.timeline.zoom = 100;
+	const track = project.content.timeline.getRecitationTrack();
+	const left = new SubtitleClip(1000, 2000, 1, 1, 0, 1, 'A', [], false, false);
+	const right = new SubtitleClip(2000, 3000, 1, 1, 2, 3, 'B', [], false, true);
+	track.clips = [left, right];
+	const { container } = render(ProjectEditor);
+	container.style.height = '100dvh';
+	const selector = '[data-subtitle-id="' + left.id + '"] .timeline-grip';
+	await expect.poll(() => container.querySelector(selector)).toBeTruthy();
+	const grip = container.querySelectorAll<HTMLElement>(selector)[1];
+	grip.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+	await tick();
+	const items = Array.from(document.querySelectorAll<HTMLElement>('[role=menu] .btn-icon'));
+	items.find((item) => item.textContent?.includes('Add gap after'))!.click();
+	await tick();
+	expect([left.endTime, right.startTime]).toEqual([1800, 2000]);
+	const down = { bubbles: true, pointerId: 7, clientX: 500 };
+	grip.dispatchEvent(new PointerEvent('pointerdown', down));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...down, clientX: 490 }));
+	document.dispatchEvent(new PointerEvent('pointerup', down));
+	expect([left.endTime, right.startTime]).toEqual([1700, 2000]);
+});
+
 it.each(['start', 'end'] as const)(
 	'drags the %s edge with Shift across a gap into a word transfer',
 	async (edge) => {
@@ -4296,7 +4326,7 @@ it.each([1440, 390])(
 		expect(getProjectSession(project).history.undo()).toBe(true);
 		await tick();
 		expect(project.content.screenEffects[id].protect).toBe(false);
-		expect(root.querySelector('.screen-lane')).toBeTruthy();
+		expect(root.querySelector('.timeline-tracks')?.textContent).not.toContain('Rain on Glass');
 
 		const history = getProjectSession(project).history;
 		const timing = root.querySelector<HTMLDetailsElement>(
@@ -4308,7 +4338,7 @@ it.each([1440, 390])(
 		timing.querySelector<HTMLButtonElement>('.btn-accent')!.click();
 		await tick();
 		expect(timing.querySelectorAll('input[type=time]')).toHaveLength(4);
-		expect(root.querySelectorAll('.screen-lane .bar')).toHaveLength(2);
+		expect(project.content.screenEffects[id].additionalRanges).toHaveLength(1);
 		expect(history.undo()).toBe(true);
 		expect(history.undo()).toBe(true);
 		await tick();
@@ -4326,18 +4356,18 @@ it.each([1440, 390])(
 		await tick();
 		const fxRow = root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] .name');
 		expect(fxRow).toBeTruthy();
-		fxRow!.click();
-		await tick();
-		expect(root.querySelector('.screen-inspector')).toBeTruthy();
-		root.querySelector<HTMLButtonElement>('.screen-lane .head button:nth-child(2)')!.click();
+		root.querySelector<HTMLButtonElement>('[data-layer="' + id + '"] [aria-label="Hide"]')!.click();
 		await tick();
 		expect(project.content.layerFlags[id].hidden).toBe(true);
 		expect(history.undo()).toBe(true);
 		await tick();
 		expect(project.content.layerFlags[id]?.hidden).toBeFalsy();
+		fxRow!.click();
+		await tick();
+		expect(root.querySelector('.screen-inspector')).toBeTruthy();
 		expect(history.undo()).toBe(true);
 		await tick();
-		expect(root.querySelector('.screen-lane')).toBeNull();
+		expect(project.content.screenEffects[id]).toBeUndefined();
 		expect(history.redo()).toBe(true);
 		await tick();
 		expect(globalState.overlayOrder.at(-1)).toBe(id);

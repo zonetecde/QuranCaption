@@ -113,6 +113,23 @@
 {/if}
 {#if openTranslation}<hr />
 	<div class="scope">{$LL.editor.touchTimeline.timingSource()}</div>{/if}
+{#each ['start', 'end'] as const as edge}
+	{@const subtitles = content.timeline.getSubtitleTrack()}
+	{@const time = subtitles.gapTime(clip, edge)}
+	{#if time !== undefined}
+		<Item
+			disabled={track.isLocked()}
+			onclick={() => {
+				if (subtitles.resizeBoundary(clip, edge, time, 'gap')) globalState.updateVideoPreviewUI();
+			}}
+		>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1 rotate-90">unfold_more</span>
+				{edge === 'start' ? $touchTimeline.gapBefore() : $touchTimeline.gapAfter()}
+			</div>
+		</Item>
+	{/if}
+{/each}
 <ClipCommands {track} id={clip.id} edition={layer} />
 {#if !openTranslation && tab === ProjectEditorTabs.Style && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
 	<Item onclick={() => editStyle()}

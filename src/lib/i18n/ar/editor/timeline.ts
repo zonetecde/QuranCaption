@@ -83,6 +83,8 @@ export default {
 		markOut: 'تحديد النهاية',
 		clearRange: 'مسح البداية والنهاية',
 		closeGap: 'إزالة الفراغ',
+		gapBefore: 'إضافة فراغ قبل المقطع',
+		gapAfter: 'إضافة فراغ بعد المقطع',
 		timingSource: 'النص الأصلي وجميع الترجمات',
 		blocked: 'تحقق من أقفال المسارات وحدود المقاطع.',
 		previousSubtitle: 'الترجمة السابقة',

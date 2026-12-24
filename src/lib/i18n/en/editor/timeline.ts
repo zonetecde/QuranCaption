@@ -84,6 +84,8 @@ export default {
 		markOut: 'Mark Out',
 		clearRange: 'Clear In and Out',
 		closeGap: 'Close gap',
+		gapBefore: 'Add gap before',
+		gapAfter: 'Add gap after',
 		timingSource: 'Source and all translations',
 		blocked: 'Edit unavailable. Check track locks and clip boundaries.',
 		previousSubtitle: 'Previous subtitle',

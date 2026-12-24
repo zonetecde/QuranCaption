@@ -446,6 +446,14 @@ type RootTranslation = {
 			 */
 			closeGap: string;
 			/**
+			 * A​d​d​ ​g​a​p​ ​b​e​f​o​r​e
+			 */
+			gapBefore: string;
+			/**
+			 * A​d​d​ ​g​a​p​ ​a​f​t​e​r
+			 */
+			gapAfter: string;
+			/**
 			 * S​o​u​r​c​e​ ​a​n​d​ ​a​l​l​ ​t​r​a​n​s​l​a​t​i​o​n​s
 			 */
 			timingSource: string;
@@ -19659,6 +19667,14 @@ export type TranslationFunctions = {
 			 * Close gap
 			 */
 			closeGap: () => LocalizedString;
+			/**
+			 * Add gap before
+			 */
+			gapBefore: () => LocalizedString;
+			/**
+			 * Add gap after
+			 */
+			gapAfter: () => LocalizedString;
 			/**
 			 * Source and all translations
 			 */

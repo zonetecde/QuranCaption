@@ -329,19 +329,31 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		}
 	}
 
+	/** @param {Clip} clip Segment à raccourcir. @param {'start' | 'end'} edge Borne à détacher.
+	 * @returns {number | undefined} Position ouvrant au plus 200 ms de vide, sans couper plus du quart du clip. */
+	gapTime(clip: Clip, edge: 'start' | 'end'): number | undefined {
+		const start = edge === 'start';
+		const neighbor = start ? this.getClipBefore(clip.id) : this.getClipAfter(clip.id);
+		if (!neighbor) return;
+		const gap = start ? clip.startTime - neighbor.endTime : neighbor.startTime - clip.endTime;
+		const trim = Math.min(200 - gap, Math.floor(clip.duration / 4), clip.duration - 100);
+		if (gap > 1 || gap + trim <= 1) return;
+		return start ? clip.startTime + trim : clip.endTime - trim;
+	}
+
 	/**
 	 * Déplace une borne et recale le voisin seulement s'ils partagent la frontière, timings WBW inclus.
 	 * @param {Clip} clip Segment de cette piste.
 	 * @param {'start' | 'end'} edge Borne déplacée.
 	 * @param {number} time Position en millisecondes.
-	 * @param {'cursor' | 'drag'} source Le glissement réserve 100 ms de chaque côté.
+	 * @param {'cursor' | 'drag' | 'gap'} source Le mode gap raccourcit uniquement le clip ciblé.
 	 * @returns {boolean} Vrai si une borne a changé.
 	 */
 	resizeBoundary(
 		clip: Clip,
 		edge: 'start' | 'end',
 		time: number,
-		source: 'cursor' | 'drag'
+		source: 'cursor' | 'drag' | 'gap'
 	): boolean {
 		const project = projectOf(this);
 		if (
@@ -362,7 +374,8 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 				? clip.startTime - neighbor.endTime
 				: neighbor.startTime - clip.endTime
 			: Infinity;
-		const shared = previousGap <= 1;
+		if (source === 'gap' && time !== this.gapTime(clip, edge)) return false;
+		const shared = source !== 'gap' && previousGap <= 1;
 		const gap = shared ? Math.max(0, previousGap) : 0;
 		const adjacent = start ? time - gap : time + gap;
 		if (neighbor && !shared && (start ? time < neighbor.endTime : time > neighbor.startTime))
@@ -379,9 +392,13 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		if (!moveClip && !moveNeighbor) return false;
 
 		return editDocument(this, 'move subtitle boundary', () => {
+			if (source === 'gap' && neighbor)
+				this.splitVisualMergeBetween(start ? neighbor : clip, start ? clip : neighbor, '*');
 			if (project.kind === 'recitation')
 				cancelWbwRealign(
-					[clip, neighbor].filter((item): item is SubtitleClip => item instanceof SubtitleClip)
+					[clip, source === 'gap' ? null : neighbor].filter(
+						(item): item is SubtitleClip => item instanceof SubtitleClip
+					)
 				);
 			if (moveClip) {
 				if (start) clip.setStartTime(time);
@@ -391,7 +408,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 				if (start) neighbor.setEndTime(adjacent);
 				else neighbor.setStartTime(adjacent);
 			}
-			if (source === 'cursor') {
+			if (source !== 'drag') {
 				if (moveClip) retimeSubtitleStyles(clip);
 				if (moveNeighbor) retimeSubtitleStyles(neighbor);
 				project.detail.updateVideoDetailAttributes(project.content.timeline);

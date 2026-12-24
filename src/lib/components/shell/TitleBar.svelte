@@ -394,14 +394,28 @@
 		<div class="grow h-full" data-tauri-drag-region></div>
 	{/if}
 	<button
-		class="icon-button utility"
+		class="icon-button utility relative"
 		id="qc-assistant"
 		title={$LL.editor.manualAi.community()}
 		aria-label={$LL.editor.manualAi.community()}
 		aria-expanded={assistant}
-		onclick={() => (assistant = !assistant)}
-		><span class="material-icons-outlined">forum</span></button
+		onclick={() => {
+			assistant = !assistant;
+			const ui = globalState.settings?.persistentUiState;
+			if (assistant && ui?.showDottyHint) {
+				ui.showDottyHint = false;
+				void UserSettings.save();
+			}
+		}}
 	>
+		<span class="material-icons-outlined">forum</span>
+		{#if globalState.settings?.persistentUiState.showDottyHint}
+			<span
+				aria-hidden="true"
+				class="pointer-events-none absolute top-1 end-1 size-2 rounded-full bg-blue-400 ring-2 ring-[var(--bg-primary)]"
+			></span>
+		{/if}
+	</button>
 	<button
 		id="qc-settings"
 		class="icon-button utility"

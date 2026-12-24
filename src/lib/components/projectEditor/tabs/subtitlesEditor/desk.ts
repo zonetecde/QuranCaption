@@ -1,24 +1,12 @@
 import { derived } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
-import type subtitles from '$lib/i18n/en/editor/subtitles';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Duration } from '$lib/classes/timeline/Duration';
 import { getVerseWordCount } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
 
-type Labels = Record<
-	Exclude<keyof typeof subtitles.captionDesk, 'createHint' | 'editHint' | 'overwriteMany'>,
-	() => string
-> & {
-	overwriteMany: (args: { count: number }) => string;
-	createHint: (args: { key: string }) => string;
-	editHint: (args: { key: string }) => string;
-};
-export const desk = derived(
-	LL,
-	({ editor }) => (editor as unknown as { captionDesk: Labels }).captionDesk
-);
+export const desk = derived(LL, ({ editor }) => editor.captionDesk);
 
 /** @returns {boolean} Présence de repères intégrés sur la piste active. */
 export function hasNativeTiming(): boolean {

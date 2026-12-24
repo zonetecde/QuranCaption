@@ -25,6 +25,8 @@ import cases from '../../../../fixtures/animation-timing.json';
 import { animationInterval, resizeAnimation } from '$lib/editor/styles/animationTiming';
 import {
 	animationKeys,
+	subtitleEchoes,
+	validAnimation,
 	parseAnimation,
 	type Animation
 } from '$lib/classes/styles/definitions/animations';
@@ -180,17 +182,25 @@ it('keeps mirrored slides independent of reading direction and echoes independen
 	}
 	applyAnimation(scope, 2, defaultAnimation(2, 7));
 	for (let i = 0; i < variantCount(12); i++) {
-		const echo = { ...defaultAnimation(12, i), echoOpacity: 0.32, echoY: -0.8 };
+		const echoColors = subtitleEchoes[i].layers.map((_, j) => ['#e45335', '#82beec', '#dce357'][j]);
+		const echo = { ...defaultAnimation(12, i), echoColors, echoOpacity: 0.32, echoY: -0.8 };
 		applyAnimation(scope, 12, echo);
 		const loaded = decodeProject(encodeProject(scope.project));
 		const other = animationScope(loaded, 'arabic');
 		expect(getAnimation(other, 12)).toEqual(echo);
 		expect(getAnimation(other, 2)).toEqual(defaultAnimation(2, 7));
-		const copy = nativeCaptions(loaded, 30, [1000, 1100])[0].rows.find((r) =>
-			r.id.startsWith('arabic-echo-')
-		);
-		expect(copy?.styles['group-opacity']).toBeGreaterThan(0);
+		const rows = nativeCaptions(loaded, 30, [1000, 1100])[0].rows;
+		const copies = rows.filter((r) => r.id.startsWith('arabic-echo-'));
+		expect(copies[0].styles['group-opacity']).toBeGreaterThan(0);
+		expect(copies.map((r) => r.styles['text-color'])).toEqual(echoColors);
+		expect(echoColors).not.toContain(rows.find((r) => r.id === 'arabic')?.styles['text-color']);
 	}
+	expect(
+		validAnimation('animation-12', JSON.stringify({ variant: 0, echoColors: ['invalid'] }))
+	).toBe(false);
+	expect(
+		validAnimation('animation-12', JSON.stringify({ variant: 2, echoColors: ['#ffffff'] }))
+	).toBe(false);
 	applyAnimation(scope, 12);
 	expect(getAnimation(scope, 2)).toEqual(defaultAnimation(2, 7));
 });

@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { Project } from '$lib/classes/project/Project';
 import type { LocalSegmentationStatus, SegmentationWordTimestamp } from './types';
-import { segmentationReading } from './riwayah';
+import { projectReading, segmentationReading } from './riwayah';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { invokeSegmentation } from './operation';
 import type { recitationPlan } from './audio';
@@ -10,13 +10,13 @@ type Mix = ReturnType<typeof recitationPlan>;
 let nextLocalCalculation = Promise.resolve();
 
 /**
- * Détermine si la lecture du projet correspond au corpus du modèle local.
+ * Toutes les lectures utilisent les coordonnées Hafs attendues par le moteur local.
  * @param {Project} project Projet de récitation.
  * @param {SubtitleClip} [clip] Passage avec ses éventuelles surcharges.
- * @returns {boolean} Compatibilité de la lecture Hafs.
+ * @returns {boolean} Compatibilité du minutage des mots déjà identifiés.
  */
 export function supportsLocalWordTiming(project: Project, clip?: SubtitleClip): boolean {
-	return project.kind === 'recitation' && segmentationReading(project, clip) === 'hafs';
+	return project.kind === 'recitation' && projectReading(project, clip) !== null;
 }
 
 /** @param {Project} project Projet à segmenter.
@@ -25,12 +25,13 @@ export function supportsLocalWordTiming(project: Project, clip?: SubtitleClip): 
  */
 export function supportsLocalSegmentation(project: Project, align: boolean): boolean {
 	return (
-		supportsLocalWordTiming(project) &&
+		project.kind === 'recitation' &&
+		segmentationReading(project) === 'hafs' &&
 		(!align ||
 			project.content.timeline
 				.getRecitationTrack()
 				.clips.every(
-					(clip) => !(clip instanceof SubtitleClip) || supportsLocalWordTiming(project, clip)
+					(clip) => !(clip instanceof SubtitleClip) || segmentationReading(project, clip) === 'hafs'
 				))
 	);
 }

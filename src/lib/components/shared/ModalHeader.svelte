@@ -46,9 +46,9 @@
 	{@render actions?.()}
 	{#if task?.active}
 		<button
-			class="icon-button"
+			class="icon-button material-icons"
 			aria-label={taskMessages($LL.editor).taskMinimize()}
-			onclick={() => task.hide()}><span class="material-icons">remove</span></button
+			onclick={() => task.hide()}>remove</button
 		>
 	{/if}
 	{#if close}<CloseButton onclick={close} label={closeLabel} {disabled} />{/if}

@@ -5,6 +5,7 @@ import RiwayahProvider, {
 	RIWAYAH_OPTIONS,
 	type NonHafsRiwayah
 } from '$lib/services/quran/RiwayahProvider';
+import { invalidTimings, sharesWordTiming } from '$lib/services/segmentation/quality';
 import { normalizeRiwayahSegmentationResponse } from '$lib/services/segmentation/riwayah';
 import type { SegmentationResponse } from '$lib/services/segmentation/types';
 
@@ -156,6 +157,52 @@ describe('RiwayahProvider', () => {
 			['57:24:10', 0.2, 0.8],
 			['57:24:11', 0.2, 0.8]
 		]);
+	});
+
+	it('accepts a shared interval only for one mapped word and leaves other overlaps visible', async () => {
+		const response = await normalizeRiwayahSegmentationResponse(
+			{
+				segments: [
+					{
+						ref_from: '40:26:13',
+						ref_to: '40:26:13',
+						time_from: 5,
+						time_to: 6,
+						words: [{ location: '40:26:13', start: 0, end: 1 }]
+					}
+				]
+			},
+			'warsh'
+		);
+		const segment = response.segments![0];
+		const [left, right] = segment.words!;
+		expect(invalidTimings(segment)).toBe(false);
+		expect(sharesWordTiming('Warsh', left, right)).toBe(true);
+		expect(invalidTimings({ ...segment, mappedReading: undefined })).toBe(true);
+		expect(invalidTimings({ ...segment, words: [left, { ...right, start: 0.1 }] })).toBe(true);
+		expect(invalidTimings({ ...segment, words: [left, { ...right, word: 'other' }] })).toBe(true);
+		expect(invalidTimings({ ...segment, words: [left, left] })).toBe(true);
+		expect(invalidTimings({ ...segment, words: [left] })).toBe(true);
+		expect(
+			sharesWordTiming('Warsh', { ...left, location: '40:26:1' }, { ...right, location: '40:26:2' })
+		).toBe(false);
+	});
+
+	it('preserves distinct owners and timings when two reading words share the same source range', async () => {
+		const words = [
+			{ location: '61:14:5', start: 0, end: 0.4 },
+			{ location: '61:14:6', start: 0.4, end: 1 }
+		];
+		const result = await normalizeRiwayahSegmentationResponse(
+			{
+				segments: [{ ref_from: '61:14:5', ref_to: '61:14:6', time_from: 0, time_to: 1, words }]
+			},
+			'warsh'
+		);
+		const segment = result.segments![0];
+		expect(segment.words).toMatchObject(words);
+		expect(invalidTimings(segment)).toBe(false);
+		expect(warsh.getVerseSlice(61, 14, 4, 5, false)?.sourceWordIndexes).toEqual([[4], [5]]);
 	});
 
 	it('normalizes segments without word timings and preserves special subtitles', async () => {

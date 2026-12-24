@@ -1574,6 +1574,15 @@ type RootTranslation = {
 			 */
 			listen: string;
 			/**
+			 * I​f​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​ ​m​a​t​c​h​e​s​ ​t​h​e​ ​w​o​r​d​s​ ​s​e​l​e​c​t​e​d​ ​a​b​o​v​e​,​ ​p​r​e​s​s​ ​{​k​e​y​}​ ​o​r​ ​u​s​e​ ​t​h​e​ ​c​o​n​f​i​r​m​a​t​i​o​n​ ​b​u​t​t​o​n​ ​b​e​l​o​w​.
+			 * @param {unknown} key
+			 */
+			reviewHint: RequiredParams<'key'>;
+			/**
+			 * I​f​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​ ​m​a​t​c​h​e​s​ ​t​h​e​ ​w​o​r​d​s​ ​s​e​l​e​c​t​e​d​ ​a​b​o​v​e​,​ ​u​s​e​ ​t​h​e​ ​c​o​n​f​i​r​m​a​t​i​o​n​ ​b​u​t​t​o​n​ ​b​e​l​o​w​.
+			 */
+			reviewButtonHint: string;
+			/**
 			 * P​a​u​s​e
 			 */
 			pause: string;
@@ -2960,6 +2969,14 @@ type RootTranslation = {
 		 * C​a​n​c​e​l​l​e​d
 		 */
 		taskCancelled: string;
+		/**
+		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​c​a​n​c​e​l​ ​t​h​i​s​ ​t​a​s​k​?
+		 */
+		taskCancelConfirm: string;
+		/**
+		 * A​w​a​i​t​i​n​g​ ​r​e​p​l​y
+		 */
+		taskWaitingReply: string;
 		/**
 		 * F​a​i​l​e​d
 		 */
@@ -17468,7 +17485,11 @@ type RootTranslation = {
 		 */
 		exportProject: string;
 		/**
-		 * E​x​p​o​r​t​ ​p​r​o​j​e​c​t​ ​(​w​i​t​h​ ​a​s​s​e​t​s​)
+		 * D​a​t​a​ ​o​n​l​y
+		 */
+		exportProjectDataOnly: string;
+		/**
+		 * D​a​t​a​ ​w​i​t​h​ ​a​s​s​e​t​s
 		 */
 		exportProjectWithAsset: string;
 		/**
@@ -20183,6 +20204,14 @@ export type TranslationFunctions = {
 			 */
 			listen: () => LocalizedString;
 			/**
+			 * If the recitation matches the words selected above, press {key} or use the confirmation button below.
+			 */
+			reviewHint: (arg: { key: unknown }) => LocalizedString;
+			/**
+			 * If the recitation matches the words selected above, use the confirmation button below.
+			 */
+			reviewButtonHint: () => LocalizedString;
+			/**
 			 * Pause
 			 */
 			pause: () => LocalizedString;
@@ -21537,6 +21566,14 @@ export type TranslationFunctions = {
 		 * Cancelled
 		 */
 		taskCancelled: () => LocalizedString;
+		/**
+		 * Are you sure you want to cancel this task?
+		 */
+		taskCancelConfirm: () => LocalizedString;
+		/**
+		 * Awaiting reply
+		 */
+		taskWaitingReply: () => LocalizedString;
 		/**
 		 * Failed
 		 */
@@ -35832,7 +35869,11 @@ export type TranslationFunctions = {
 		 */
 		exportProject: () => LocalizedString;
 		/**
-		 * Export project (with assets)
+		 * Data only
+		 */
+		exportProjectDataOnly: () => LocalizedString;
+		/**
+		 * Data with assets
 		 */
 		exportProjectWithAsset: () => LocalizedString;
 		/**

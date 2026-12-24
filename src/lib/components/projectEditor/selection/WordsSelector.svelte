@@ -50,7 +50,9 @@
 	// Attendre le rendu asynchrone du verset et ne jamais déplacer le texte sous le doigt.
 	$effect(() => {
 		if (!compact || isWordDragging || !viewportHeight) return;
-		const button = buttons[subtitlesEditorState().endWordIndex];
+		const button =
+			buttons[subtitlesEditorState().endWordIndex] ??
+			buttons[subtitlesEditorState().endWordIndex + 1];
 		if (!button) return;
 		const frame = requestAnimationFrame(() => {
 			const bounds = viewport.getBoundingClientRect();
@@ -329,10 +331,11 @@
 		}
 
 		const project = globalState.currentProject;
-		const verse = await selectedVerse();
-		if (!verse || project !== globalState.currentProject) return;
-		if (subtitlesEditorState().endWordIndex < verse.words.length - 1) {
-			subtitlesEditorState().endWordIndex += 1;
+		const verse = await displayVerse;
+		if (!verse.length || project !== globalState.currentProject) return;
+		const next = verse.find((word) => word.last > subtitlesEditorState().endWordIndex);
+		if (next) {
+			subtitlesEditorState().endWordIndex = next.last;
 		} else {
 			// Passe au verse suivant si on est à la fin du verset
 			goNextVerse();
@@ -350,11 +353,14 @@
 			return;
 		}
 
-		if (subtitlesEditorState().endWordIndex > subtitlesEditorState().startWordIndex) {
-			subtitlesEditorState().endWordIndex -= 1;
-		} else if (subtitlesEditorState().startWordIndex > 0) {
-			subtitlesEditorState().startWordIndex -= 1;
-			subtitlesEditorState().endWordIndex -= 1;
+		const current = displayVerse;
+		const verse = await current;
+		if (current !== displayVerse) return;
+		const state = subtitlesEditorState();
+		const previous = verse.findLast((word) => word.last < state.endWordIndex);
+		if (previous) {
+			if (previous.last < state.startWordIndex) state.startWordIndex = previous.first;
+			state.endWordIndex = previous.last;
 		} else {
 			// Passe au verse précédent si on est au début du verset
 			goPreviousVerse();
@@ -472,17 +478,10 @@
 			return;
 		}
 
-		if (wordIndex < subtitlesEditorState().startWordIndex) {
-			subtitlesEditorState().startWordIndex = wordIndex;
-			subtitlesEditorState().endWordIndex = wordIndex;
-		} else if (wordIndex > subtitlesEditorState().endWordIndex) {
-			subtitlesEditorState().endWordIndex = wordIndex;
-		} else if (wordIndex === subtitlesEditorState().endWordIndex) {
-			subtitlesEditorState().startWordIndex = wordIndex;
-			subtitlesEditorState().endWordIndex = wordIndex;
-		} else {
-			subtitlesEditorState().endWordIndex = wordIndex;
-		}
+		const state = subtitlesEditorState();
+		if (wordIndex < state.startWordIndex || wordIndex === state.endWordIndex)
+			state.startWordIndex = Number(buttons[wordIndex]?.dataset.first ?? wordIndex);
+		state.endWordIndex = wordIndex;
 	}
 	function handleWordMouseDown(wordIndex: number, event: MouseEvent): void {
 		if (globalState.shared.wbwEdit.active) {
@@ -509,7 +508,8 @@
 		if (!isWordDragging) return;
 
 		didWordDrag = true;
-		subtitlesEditorState().startWordIndex = Math.min(dragStartWordIndex, wordIndex);
+		const start = Math.min(dragStartWordIndex, wordIndex);
+		subtitlesEditorState().startWordIndex = Number(buttons[start]?.dataset.first ?? start);
 		subtitlesEditorState().endWordIndex = Math.max(dragStartWordIndex, wordIndex);
 	}
 
@@ -713,15 +713,15 @@
 	>
 		{#await displayVerse then verse}
 			{#if verse}
-				{#each verse.words as word, index (`${index}-${word.arabic}`)}
+				{#each verse as word (word.last)}
+					{@const index = word.last}
 					{@const isSelected =
 						index >= subtitlesEditorState().startWordIndex &&
-						index <= subtitlesEditorState().endWordIndex}
-					{@const isFirstSelected = isSelected && index === subtitlesEditorState().startWordIndex}
-					{@const isLastSelected = isSelected && index === subtitlesEditorState().endWordIndex}
-					{@const isSingleSelected =
-						isSelected &&
-						subtitlesEditorState().startWordIndex === subtitlesEditorState().endWordIndex}
+						word.first <= subtitlesEditorState().endWordIndex}
+					{@const isFirstSelected =
+						isSelected && word.first <= subtitlesEditorState().startWordIndex}
+					{@const isLastSelected = isSelected && index >= subtitlesEditorState().endWordIndex}
+					{@const isSingleSelected = isFirstSelected && isLastSelected}
 
 					<button
 						class="word-button flex h-fit flex-col outline-none text-center px-3 cursor-pointer
@@ -740,6 +740,7 @@
 						bind:this={buttons[index]}
 						aria-pressed={isSelected}
 						data-word-index={index}
+						data-first={word.first}
 						onmousedown={(event) => handleWordMouseDown(index, event)}
 						onmouseenter={() => handleWordMouseEnter(index)}
 						onclick={() => handleWordClick(index)}
@@ -752,7 +753,7 @@
 							style:font-family={readingFont(reading)}
 							class="text-center w-full font-medium"
 						>
-							{word.arabic}
+							{word.word}
 						</p>
 						{#if subtitlesEditorState().showWordTranslation}
 							<p class="xl:text-sm text-xs text-thirdly mt-1 font-normal opacity-80">

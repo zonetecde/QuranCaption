@@ -7,6 +7,7 @@ export default {
 		outHint: 'Choose how the subtitle disappears from the screen.',
 		effectsHint: 'Animate subtitle effects such as shadows, outlines and glow.',
 		wholeSubtitle: 'Text echoes',
+		echoColors: 'Copy color',
 		echoSize: 'Copy size',
 		echoOpacity: 'Copy opacity',
 		echoX: 'Horizontal offset',

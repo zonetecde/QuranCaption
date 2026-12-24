@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { removeAllSubtitles } from '../../timeline/timelineActions';
 	import ToolAction from '../ToolAction.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
@@ -13,6 +14,7 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
 		getSubtitleClipsWithoutWbwTimestamps,
+		needsWordTiming,
 		isWbwTimestampClip
 	} from '$lib/services/segmentation/review';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -190,7 +192,19 @@
 					)}
 					{#if !timed}<small>{$LL.editor.atLeastOneWbwRequired()}</small>{/if}
 				</section>
-				<section class="group">{@render action('Play', $desk.watch(), '', guide)}</section>
+				<section class="group">
+					{@render action(
+						'Trash2',
+						$LL.editor.removeAllSubtitles(),
+						'',
+						() => {
+							onDone();
+							void removeAllSubtitles();
+						},
+						track.isLocked() || !track.clips.length
+					)}
+					{@render action('Play', $desk.watch(), '', guide)}
+				</section>
 			{:else if clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip}
 				<section>
 					<div class="row">
@@ -300,14 +314,11 @@
 					</div>
 				</section>
 				{#if isWbwTimestampClip(clip)}
+					{@const missingTiming = needsWordTiming(project, clip)}
 					<section>
 						<div class="row">
-							<strong>{$desk.wbw()}</strong><small
-								class="ms-auto"
-								class:warn={!clip.alignmentMetadata?.words.length || clip.needsWbwTimestampReview}
-								>{!clip.alignmentMetadata?.words.length || clip.needsWbwTimestampReview
-									? $desk.missing()
-									: $desk.ready()}</small
+							<strong>{$desk.wbw()}</strong><small class="ms-auto" class:warn={missingTiming}
+								>{missingTiming ? $desk.missing() : $desk.ready()}</small
 							>
 						</div>
 						{#if clip instanceof SubtitleClip}<button

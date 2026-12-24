@@ -60,6 +60,7 @@ export type StoredSegmentationContext = {
 };
 
 export type SegmentationSegment = {
+	mappedReading?: import('../quran/RiwayahProvider').NonHafsRiwayah;
 	confidence?: number;
 	error?: string | null;
 	has_missing_words?: boolean;

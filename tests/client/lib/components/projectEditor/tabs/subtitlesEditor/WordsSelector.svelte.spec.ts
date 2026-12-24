@@ -183,22 +183,30 @@ describe('WordsSelector', () => {
 		setupSubtitlesEditorProjectFixture({ quranSurahs: punctuationQuranFixture });
 		const prefetch = vi.spyOn(RiwayahProvider, 'prefetch').mockResolvedValue();
 		const slice = vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue({
-			text: 'W1',
-			words: ['W1'],
-			sourceWordIndexes: [[0]],
+			text: 'W1 W2 W3',
+			words: ['W1', 'W2', 'W3'],
+			sourceWordIndexes: [[0, 1], [2], [3]],
 			suffix: '',
 			targetAyahs: [1],
 			relation: 'same'
 		});
 		const warsh = await verseForReading(1, 1, 'Warsh');
 		expect(prefetch).toHaveBeenCalledWith('Warsh');
-		expect(slice).toHaveBeenCalledWith('Warsh', 1, 1, 0, 0, false);
+		expect(slice).toHaveBeenCalledWith('Warsh', 1, 1, 0, 3, false);
 		expect(readingFont('Warsh')).toBe('warsh10');
-		expect(warsh?.words[0]).toMatchObject({ arabic: 'W1', translation: 'tt-P0' });
+		expect(warsh).toHaveLength(3);
+		expect(warsh[0]).toMatchObject({
+			first: 0,
+			last: 1,
+			word: 'W1',
+			translation: 'tt-P0 tt-A1',
+			transliteration: 'tr-P0 tr-A1'
+		});
 		const hafs = await verseForReading(1, 1, 'Hafs');
 		expect(prefetch).toHaveBeenCalledOnce();
 		expect(readingFont('Hafs')).toBe('Hafs');
-		expect(hafs?.words[0].arabic).toBe('P0 ۛ');
+		expect(hafs).toHaveLength(4);
+		expect(hafs[0].word).toBe('P0 ۛ');
 	});
 
 	test('renders the current verse, selection classes, translations and transliterations', async () => {

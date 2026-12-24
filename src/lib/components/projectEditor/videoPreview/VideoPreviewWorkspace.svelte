@@ -184,6 +184,7 @@
 			{ key: keys.MOVE_BACKWARD, repeat: true, onKeyDown: () => movePlayhead(-2000) },
 			{
 				key: keys.INCREASE_SPEED,
+				overlay: globalState.shared.wbwEdit.active,
 				onKeyDown: () => setBoost(true),
 				onKeyUp: () => setBoost(false),
 				cancel: () => setBoost(false)
@@ -211,7 +212,7 @@
 			speed = globalState.getSubtitlesEditorState.playbackSpeed;
 		}
 		if (globalState.shared.wbwEdit.active) {
-			speed = globalState.getSubtitlesEditorState.wbwPlaybackSpeed;
+			speed = globalState.settings!.persistentUiState.wbwPlaybackSpeed;
 		}
 		return speed;
 	}
@@ -229,7 +230,12 @@
 	 * @returns {void}
 	 */
 	function setBoost(enabled: boolean): void {
-		speedOverride = enabled ? getSpeed() + 1 : undefined;
+		if (!enabled) {
+			speedOverride = undefined;
+			return;
+		}
+		const speed = getSpeed();
+		speedOverride = globalState.shared.wbwEdit.active ? speed * 2 : speed + 1;
 	}
 	/** Bascule la lecture sur la surface native de l'éditeur.
 	 * @returns {void}

@@ -1,4 +1,6 @@
-import { editDocument } from '$lib/editor/session/projectSession';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { adaptSharedTimings } from '../segmentation/quality';
+import { editDocument, projectOf } from '$lib/editor/session/projectSession';
 import type { Style, StyleName, StyleOverrideValue, VideoStyle } from '$lib/classes/styles';
 import type { DimensionValue } from '$lib/classes/styles/types';
 import {
@@ -155,6 +157,23 @@ function applyArabicStyleInvariants(
 
 	const arabicStyles = options.videoStyle.getStylesOfTarget(options.target);
 	if (options.style.id === 'riwayah') {
+		const project = projectOf(options.videoStyle);
+		if (options.target === 'arabic' && project?.kind === 'recitation') {
+			for (const clip of project.content.timeline.getRecitationTrack().clips) {
+				if (!(clip instanceof SubtitleClip) || !clip.alignmentMetadata?.words.length) continue;
+				if (
+					options.clipIds.length
+						? !options.clipIds.includes(clip.id)
+						: arabicStyles.overrides[clip.id]?.riwayah != null
+				)
+					continue;
+				adaptSharedTimings(
+					clip,
+					arabicStyles.getEffectiveValue('riwayah', clip.id, clip.startTime),
+					value
+				);
+			}
+		}
 		if (options.clipIds.length > 0) {
 			arabicStyles.setStyleForClips(options.clipIds, 'riwayah', value);
 			for (const clipId of options.clipIds) {

@@ -59,6 +59,10 @@ export default {
 		watch: 'Watch tutorial',
 		possibleGap: 'Possible gap',
 		listen: 'Listen and check the selected words.',
+		reviewHint:
+			'If the recitation matches the words selected above, press {key} or use the confirmation button below.',
+		reviewButtonHint:
+			'If the recitation matches the words selected above, use the confirmation button below.',
 		pause: 'Pause',
 		play: 'Play',
 		presetHelp: 'Choose a phrase such as the Basmala to add or apply to the selected subtitle.',

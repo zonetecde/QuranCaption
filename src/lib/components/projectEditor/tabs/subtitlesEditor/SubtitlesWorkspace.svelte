@@ -3,6 +3,14 @@
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { tick } from 'svelte';
+	import toast from 'svelte-5-french-toast';
+	import RiwayahProvider, {
+		isRiwayah,
+		isNonHafsRiwayah,
+		RIWAYAH_OPTIONS
+	} from '$lib/services/quran/RiwayahProvider';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { applyLoadedRiwayah, projectReading } from '$lib/services/segmentation/riwayah';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getVerseWordCount } from '$lib/core/quran';
 	import { SubtitleClip, isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -48,6 +56,32 @@
 	let menu = $state<'words' | 'display' | 'presets'>();
 	const project = $derived(globalState.currentProject!);
 	const editor = $derived(globalState.getSubtitlesEditorState);
+	const reading = $derived(projectReading(project) ?? 'Hafs');
+	let loadingReading = $state(false);
+
+	/** Prépare la lecture avant de modifier le style global du projet.
+	 * @param {HTMLSelectElement} select Sélecteur de lecture.
+	 * @returns {Promise<void>} Fin de la sélection ou restauration en cas d'échec.
+	 */
+	async function changeReading(select: HTMLSelectElement): Promise<void> {
+		const value = select.value;
+		if (!isRiwayah(value) || value === reading) return;
+		const target = project;
+		const valid = projectTask(target);
+		loadingReading = true;
+		try {
+			if (isNonHafsRiwayah(reading)) await RiwayahProvider.prefetch(reading);
+			if (isNonHafsRiwayah(value)) await RiwayahProvider.prefetch(value);
+			if (valid()) applyLoadedRiwayah(target, value);
+		} catch (error) {
+			console.error(error);
+			if (valid()) toast.error($LL.settings.resources.failure());
+		} finally {
+			loadingReading = false;
+			select.value = reading;
+		}
+	}
+
 	const track = $derived(globalState.getRecitationTrack);
 	const edit = $derived(editor.editSubtitle);
 	const cursor = $derived(globalState.getTimelineState.cursorPosition);
@@ -163,14 +197,26 @@
 					next={() => words?.goNextVerse()}
 				/>
 			</div>
+			<select
+				class="reading"
+				aria-label={$LL.editor.styleName.riwayah()}
+				title={$LL.editor.styleName.riwayah()}
+				value={reading}
+				disabled={loadingReading}
+				onchange={(event) => changeReading(event.currentTarget)}
+			>
+				{#each RIWAYAH_OPTIONS as option}<option value={option}>{option}</option>{/each}
+			</select>
 			<button
 				class="ms-auto"
 				aria-label={$LL.editor.displayOptions()}
 				onclick={() => (menu = 'display')}
 				><Icon name="Eye" />{#if !compact}{$desk.display()}{/if}</button
 			>
-			<button class="tint" onclick={segment}
-				><Icon name="WandSparkles" />{compact ? $desk.auto() : $LL.editor.autoSegment()}</button
+			<button class="tint" onclick={segment} aria-label={$LL.editor.autoSegment()}
+				><Icon name="WandSparkles" /><span class="auto-label"
+					>{compact ? $desk.auto() : $LL.editor.autoSegment()}</span
+				></button
 			>
 		</header>
 	{/if}
@@ -188,34 +234,37 @@
 		</div>
 		{#if track.isLocked()}<div class="hint warning">{translationLock(project)}</div>
 		{:else if flagged}<div class="hint">
-				<span class="material-icons-outlined">error_outline</span>{edit?.needsCoverageReview
-					? $desk.possibleGap()
-					: edit?.needsReview
-						? $LL.editor.lowConfidence()
-						: $LL.editor.tooLong()}
-				{$desk.listen()}
+				<span>
+					{edit?.needsCoverageReview
+						? $desk.possibleGap()
+						: edit?.needsReview
+							? $LL.editor.lowConfidence()
+							: $LL.editor.tooLong()}
+					– {$desk.listen()}
+				</span>
+				<StyleInfo
+					description={addKey ? $desk.reviewHint({ key: addKey }) : $desk.reviewButtonHint()}
+				/>
 			</div>
 		{:else if compact && !overwritten}<div class="hint muted">{$desk.drag()}</div>
 		{:else}
-			<div class="hint muted" class:warning={overwritten > 0}>
-				<span
-					>{$desk.from()}: <bdi dir="ltr">{clock(edit?.startTime ?? start)}</bdi>
-					{$desk.to()}:
-					<bdi dir="ltr">{edit ? clock(edit.endTime) : clock(cursor, false)}</bdi>
-					{#if edit}
-						{$desk.editHint({ key: addKey || $desk.save() })}
-					{:else if overwritten}
-						<span class="text-amber-400"
-							>{overwritten === 1
-								? $desk.overwriteOne()
-								: $desk.overwriteMany({ count: overwritten })}</span
-						>
-					{:else if cursor <= start}
-						<span class="text-amber-400">{$LL.editor.endTimeMustBeGreater()}</span>
-					{:else}
-						{addKey ? $desk.createHint({ key: addKey }) : $desk.manualHint()}
-					{/if}
-				</span>
+			<div class="hint timing" class:warning={overwritten > 0}>
+				<bdi dir="ltr">{clock(edit?.startTime ?? start)} – {clock(edit?.endTime ?? cursor)}</bdi>
+				{#if edit}
+					<span class="muted">{$desk.editHint({ key: addKey || $desk.save() })}</span>
+				{:else if overwritten}
+					<span class="text-amber-400"
+						>{overwritten === 1
+							? $desk.overwriteOne()
+							: $desk.overwriteMany({ count: overwritten })}</span
+					>
+				{:else if cursor <= start}
+					<span class="text-amber-400">{$LL.editor.endTimeMustBeGreater()}</span>
+				{:else}
+					<span class="muted"
+						>{addKey ? $desk.createHint({ key: addKey }) : $desk.manualHint()}</span
+					>
+				{/if}
 			</div>
 		{/if}
 		<div class="range">
@@ -485,6 +534,20 @@
 	.material-icons-outlined {
 		font-size: 18px;
 	}
+	.reading {
+		flex: none;
+		width: 124px;
+		height: 32px;
+		padding: 0 32px 0 12px;
+		border: 0;
+		border-radius: var(--ui-radius);
+		font-size: var(--ui-label);
+		cursor: pointer;
+	}
+	.reading:dir(rtl) {
+		background-position: left 8px center;
+		padding-inline: 10px 32px;
+	}
 	.picker {
 		width: min(53%, 285px);
 		min-width: 0;
@@ -617,6 +680,29 @@
 		text-align: center;
 		margin-top: 12px;
 	}
+	.hint :global(.style-info-trigger) {
+		color: inherit;
+	}
+	.hint :global(.style-info-trigger span) {
+		opacity: 1;
+	}
+	.hint.timing {
+		flex-direction: column;
+		gap: 3px;
+		padding-inline: 12px;
+		text-wrap: balance;
+	}
+	.timing bdi {
+		color: var(--text-primary);
+		font-variant-numeric: tabular-nums;
+		font-weight: 500;
+	}
+	.timing .muted {
+		opacity: 0.8;
+	}
+	.hint.warning .text-amber-400 {
+		color: color-mix(in srgb, #ffc400 52%, var(--text-primary));
+	}
 	.muted {
 		color: var(--text-secondary);
 	}
@@ -641,7 +727,7 @@
 	}
 	.mobile-actions {
 		display: grid;
-		grid-template-columns: 1fr auto auto 1fr;
+		grid-template-columns: minmax(0, 0.85fr) repeat(2, minmax(0, 1.15fr)) minmax(0, 1fr);
 	}
 	.invisible-area {
 		display: none;
@@ -766,8 +852,14 @@
 			white-space: normal;
 			text-wrap: balance;
 		}
+		.reading {
+			height: 36px;
+			width: 106px;
+			padding-inline: 10px 32px;
+			font-size: 14px;
+		}
 		.picker {
-			width: min(66%, 300px);
+			width: min(60%, 300px);
 		}
 		.picker :global(.compact) {
 			gap: 6px;
@@ -807,13 +899,6 @@
 		.hint {
 			margin-top: 7px;
 		}
-		:global(.platform-android) .hint.warning .text-amber-400 {
-			display: block;
-			margin-top: 3px;
-			padding-inline: 12px;
-			text-wrap: balance;
-			color: color-mix(in srgb, #ffbb56 45%, var(--text-secondary));
-		}
 		.menu-back {
 			display: flex;
 			align-items: end;
@@ -851,6 +936,17 @@
 		}
 		.selection {
 			padding-top: 3px;
+		}
+	}
+	@media (width < 430px) {
+		.auto-label {
+			display: none;
+		}
+		header button {
+			padding-inline: 6px;
+		}
+		.picker {
+			flex: 1;
 		}
 	}
 	@media (height<480px) {

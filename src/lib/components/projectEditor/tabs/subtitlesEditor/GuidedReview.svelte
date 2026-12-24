@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
@@ -32,8 +33,9 @@
 	});
 	const preview = $derived(globalState.getVideoPreviewState);
 	const timeline = $derived(globalState.getTimelineState);
-	// undefined au début d’une revue, null si l’utilisateur a désactivé la boucle.
-	let loop = $state<{ id: number; started: boolean } | null>();
+	const ui = $derived(globalState.settings!.persistentUiState);
+	const loopEnabled = $derived(ui.guidedReviewLoop !== false);
+	let loop = $state<{ id: number; started: boolean }>();
 	let saving = $state(false);
 	const changed = $derived(
 		clip instanceof SubtitleClip &&
@@ -48,18 +50,17 @@
 			globalState.shared.guidedReviewId = null;
 			if (loop && preview.isPlaying) preview.togglePlayPause();
 		}
-		if (!clip) {
+		if (!clip || !loopEnabled) {
 			if (!saving) loop = undefined;
 			return;
 		}
-		if (loop === null) return;
 		if (clip.id !== loop?.id) return playPassage();
 		// Le lecteur natif confirme le démarrage de façon asynchrone et s'arrête en fin de montage.
 		if (preview.isPlaying) loop.started = true;
 		if (!loop.started) return;
 		if (timeline.cursorPosition >= clip.endTime || timeline.cursorPosition < clip.startTime) {
 			playPassage();
-		} else if (!preview.isPlaying) loop = null;
+		} else if (!preview.isPlaying) loop.started = false;
 	});
 	onDestroy(() => {
 		globalState.shared.guidedReviewId = null;
@@ -71,11 +72,11 @@
 		timeline.cursorPosition = clip.startTime;
 		preview.playFrom(clip.startTime);
 	}
-	/** Bascule l’écoute du seul passage affiché. @returns {void} */
+	/** Mémorise le choix de boucle pour les prochaines vérifications. @returns {void} */
 	function toggleLoop() {
-		if (!loop) return playPassage();
-		loop = null;
-		if (preview.isPlaying) preview.togglePlayPause();
+		ui.guidedReviewLoop = !loopEnabled;
+		if (!ui.guidedReviewLoop && preview.isPlaying) preview.togglePlayPause();
+		void Settings.save();
 	}
 	/** Valide explicitement un passage ou confie la correction à la commande d’édition.
 	 * @returns {Promise<void>} Fin de la validation.
@@ -126,8 +127,8 @@
 			</button>
 		{/each}
 		<button class="ms-auto" onclick={() => startReview(null)}>{copy.later()}</button>
-		<button aria-pressed={!!loop} class="flex items-center gap-1" onclick={toggleLoop}
-			><span class="material-icons">{loop ? 'pause' : 'repeat'}</span>{copy.loop()}</button
+		<button aria-pressed={loopEnabled} class="flex items-center gap-1" onclick={toggleLoop}
+			><span class="material-icons">{loopEnabled ? 'pause' : 'repeat'}</span>{copy.loop()}</button
 		>
 		<button class="ms-auto" disabled={saving} onclick={() => clip && startReview(clip.startTime)}
 			>{copy.skip()}</button

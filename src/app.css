@@ -1484,6 +1484,7 @@ input[aria-invalid='true'] {
 	outline: 2px solid var(--accent-primary);
 	outline-offset: -2px;
 }
+.pointer-space :is(button, [role='button'], [data-shortcut-surface]):focus-visible,
 .modal-wrapper [role='dialog'][tabindex='-1']:focus-visible {
 	outline: none;
 }

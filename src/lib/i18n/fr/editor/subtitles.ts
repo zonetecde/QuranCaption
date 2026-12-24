@@ -59,6 +59,10 @@ export default {
 		watch: 'Voir le tutoriel',
 		possibleGap: 'Passage potentiellement manquant',
 		listen: 'Écoute et vérifie les mots sélectionnés.',
+		reviewHint:
+			'Si les mots récités correspondent à la sélection ci-dessus, appuie sur {key} ou utilise le bouton de validation en bas.',
+		reviewButtonHint:
+			'Si les mots récités correspondent à la sélection ci-dessus, utilise le bouton de validation en bas.',
 		pause: 'Pause',
 		play: 'Lecture',
 		presetHelp:

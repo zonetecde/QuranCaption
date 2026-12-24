@@ -539,12 +539,22 @@ export class ProjectService {
 				typeof value === 'string' ? (copies.get(value.replaceAll('\\', '/')) ?? value) : value
 			);
 			const duplicate = decodeProject(JSON.parse(data));
-			await this.saveAndIndex(duplicate, false);
+			// La carte lit sa miniature dès son insertion dans la bibliothèque.
 			const preview = await v4Path('projects', projectId + '.preview');
-			if (await exists(preview))
-				await copyFile(preview, await v4Path('projects', id + '.preview')).catch(console.warn);
+			let copied = false;
+			if (await exists(preview)) {
+				try {
+					await copyFile(preview, await v4Path('projects', id + '.preview'));
+					copied = true;
+				} catch (error) {
+					console.warn(error);
+				}
+			}
+			await this.saveAndIndex(duplicate, false);
+			if (!copied) scheduleThumbnail(duplicate);
 			return duplicate;
 		} catch (error) {
+			await deleteThumbnail(id).catch(console.warn);
 			if (await exists(destination)) await remove(destination, { recursive: true });
 			throw error;
 		}

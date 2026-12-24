@@ -4,8 +4,9 @@ import { durationBetween, timelineMs, timelineMsToSeconds, toSeconds } from '$li
 import { validQuranAlignment } from '$lib/core/quran';
 
 import type { Project } from '$lib/classes/project/Project';
-import { segmentationReading } from './riwayah';
+import { projectReading, segmentationReading } from './riwayah';
 import { invalidTimings } from './quality';
+import { isNonHafsRiwayah } from '../quran/RiwayahProvider';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { SegmentationSegment, SegmentationWordTimestamp } from './types';
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
@@ -172,6 +173,30 @@ export function clearLongSegmentsReview(project: Project): void {
 }
 
 /**
+ * Évalue le chevauchement avec la lecture active sans réécrire les alertes du projet.
+ * @param {Project} project Projet affiché.
+ * @param {WbwTimestampClip | SpeechClip} clip Sous-titre affiché.
+ * @returns {boolean} Repères absents ou alerte non expliquée par la correspondance des mots.
+ */
+export function needsWordTiming(project: Project, clip: WbwTimestampClip | SpeechClip): boolean {
+	if (!clip.alignmentMetadata?.words.length) return true;
+	if (!clip.needsWbwTimestampReview) return false;
+	if (!(clip instanceof SubtitleClip)) return true;
+	const reading = projectReading(project, clip);
+	if (!isNonHafsRiwayah(reading)) return true;
+	const { timeFrom, timeTo, words } = clip.alignmentMetadata;
+	const segment = {
+		time_from: timeFrom,
+		time_to: timeTo,
+		words,
+		ref_from: [clip.surah, clip.verse, clip.startWordIndex + 1].join(':'),
+		ref_to: [clip.surah, clip.verse, clip.endWordIndex + 1].join(':')
+	};
+	// Une alerte sans chevauchement (redécoupage, recalage échoué…) reste à vérifier.
+	return !invalidTimings(segment) || invalidTimings({ ...segment, mappedReading: reading });
+}
+
+/**
  * Retourne les segments Quran qui n'ont pas encore de timestamps WBW.
  *
  * @returns {WbwTimestampClip[]} Liste triée des sous-titres sans timestamps WBW.
@@ -184,7 +209,7 @@ export function getSubtitleClipsWithoutWbwTimestamps(project: Project): WbwTimes
 		.filter(
 			(clip) =>
 				!(clip instanceof SubtitleClip && clip.wbwTimestampsManuallyEdited) &&
-				(clip.needsWbwTimestampReview || !clip.alignmentMetadata?.words.length)
+				needsWordTiming(project, clip)
 		)
 		.sort((left, right) => left.startTime - right.startTime);
 }
@@ -254,7 +279,7 @@ export async function computeWbwTimestampsForClips(
 						clip,
 						{
 							key: wordTimingKey(clip),
-							reading: segmentationReading(project!, clip),
+							reading: projectReading(project!, clip),
 							metadata: clip.alignmentMetadata,
 							manual: clip instanceof SubtitleClip && clip.wbwTimestampsManuallyEdited
 						}
@@ -274,7 +299,7 @@ export async function computeWbwTimestampsForClips(
 			project!.content.timeline.getRecitationTrack() === track &&
 			track.clips.includes(clip) &&
 			snapshot.key === wordTimingKey(clip) &&
-			snapshot.reading === segmentationReading(project!, clip) &&
+			snapshot.reading === projectReading(project!, clip) &&
 			snapshot.metadata === clip.alignmentMetadata &&
 			snapshot.manual === (clip instanceof SubtitleClip && clip.wbwTimestampsManuallyEdited) &&
 			(opts.shouldCommit?.(clip) ?? true)
@@ -596,6 +621,7 @@ export function applyManualWordTimings(
 		matchedText: clip.text,
 		words: words.map((word) => ({ ...word }))
 	};
+	const reading = clip instanceof SubtitleClip ? projectReading(project, clip) : null;
 	const range =
 		clip instanceof SubtitleClip
 			? {
@@ -611,6 +637,7 @@ export function applyManualWordTimings(
 		(range &&
 			(!validQuranAlignment(range.refFrom, range.refTo, words) ||
 				invalidTimings({
+					mappedReading: isNonHafsRiwayah(reading) ? reading : undefined,
 					ref_from: range.refFrom,
 					ref_to: range.refTo,
 					time_from: timing.timeFrom,

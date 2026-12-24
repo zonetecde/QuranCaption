@@ -5,7 +5,8 @@ export default {
 	localTimingDetails:
 		'Calculate word timings on this device. The model works offline once installed.',
 	autoTimeSubtitles: 'Auto-time subtitles',
-	localTimingReading: 'Local word alignment supports the Hafs reading.',
+	localTimingReading: 'Full local segmentation requires Hafs.',
+	localWordReadings: 'Local word timing uses Hafs word references for all readings.',
 	localTimingUpdate: 'The installed engine needs an update for word alignment.',
 	localTimingData: 'Remaining model download: {size}',
 	restoreWordTimings: 'Restore old word-by-word timestamps',

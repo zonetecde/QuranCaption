@@ -1,11 +1,12 @@
 <script lang="ts">
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { Quran, type Verse } from '$lib/classes/quran/Quran';
+	import { Quran } from '$lib/classes/quran/Quran';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -23,13 +24,21 @@
 		getActiveManualWordByWordClip,
 		getSubtitleClipDurationSeconds
 	} from '$lib/services/translations/WbwHelper';
-	import { readingFont, verseForReading } from '../../selection/reading';
+	import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
+	import { projectReading } from '$lib/services/segmentation/riwayah';
+	import { readingFont, readingWords } from '../../selection/reading';
 	import ResizableDivider from '../../ResizableDivider.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import WordTimingActions from './WordTimingActions.svelte';
 	import { clock } from './desk';
 	import WordTimingWaveform from './WordTimingWaveform.svelte';
-	import { moveWordBoundary, recordedTimings, stampWordEnd, type WordTime } from './manualTimings';
+	import {
+		expandTimings,
+		moveWordBoundary,
+		recordedTimings,
+		stampWordEnd,
+		type WordTime
+	} from './manualTimings';
 
 	let { list }: { list?: Snippet } = $props();
 	const project = globalState.currentProject!;
@@ -47,31 +56,25 @@
 	const relative = $derived(
 		clip ? Math.min(duration, Math.max(0, (timeline.cursorPosition - clip.startTime) / 1000)) : 0
 	);
-	const words = $derived(globalState.shared.wbwEdit.draftWords);
-	const reading = $derived(
-		project.content.videoStyle
-			.getStylesOfTarget('arabic')
-			.getEffectiveValue('riwayah', clip?.id, clip?.startTime)
-	);
-	let verse = $state<Verse>();
-	const timedWords = $derived(
-		words.map((word, index) =>
-			clip instanceof SubtitleClip ? verse?.words[clip.startWordIndex + index] : undefined
-		)
-	);
-	$effect(() => {
+	const draftWords = $derived(globalState.shared.wbwEdit.draftWords);
+	const reading = $derived(clip instanceof SubtitleClip ? projectReading(project, clip) : null);
+	const words = $derived.by(() => {
 		const target = clip;
-		const value = reading;
-		verse = undefined;
-		if (!(target instanceof SubtitleClip)) return;
-		let current = true;
-		void verseForReading(target.surah, target.verse, value).then((loaded) => {
-			if (current) verse = loaded;
-		}, console.warn);
-		return () => {
-			current = false;
-		};
+		const source = draftWords.map((w) => w.word);
+		if (!(target instanceof SubtitleClip)) return readingWords(source, null);
+		const { surah, verse, startWordIndex, endWordIndex } = target;
+		// Le brouillon a déjà chargé le verset et la lecture avant l'ouverture.
+		const labels =
+			Quran.getSurahs()
+				.find((s) => s.id === surah)
+				?.verses.find((v) => v.id === verse)?.words ?? [];
+		const slice = isNonHafsRiwayah(reading)
+			? RiwayahProvider.getVerseSlice(reading, surah, verse, startWordIndex, endWordIndex, false)
+			: null;
+		return readingWords(source, slice, startWordIndex, labels);
 	});
+	const recorded = $derived(clip?.alignmentMetadata?.words ?? []);
+	const measured = $derived(recordedTimings(draftWords, recorded, duration, words));
 	const reference = $derived(
 		clip instanceof SubtitleClip ? clip.surah + ':' + clip.verse : $LL.editor.subtitles()
 	);
@@ -84,15 +87,12 @@
 	onMount(() => {
 		const draft = globalState.shared.wbwEdit;
 		draft.requestClose = close;
-		editor.wbwPlaybackSpeed = 0.75;
 		if (clip instanceof SubtitleClip) cancelWbwRealign([clip]);
 		return () => {
 			if (draft.requestClose === close) draft.requestClose = null;
 		};
 	});
-	let times = $state<WordTime[]>(
-		untrack(() => recordedTimings(words, clip?.alignmentMetadata?.words ?? [], duration))
-	);
+	let times = $state<WordTime[]>(untrack(() => measured));
 	let firstStart = $state(untrack(() => times[0]?.start ?? 0));
 	// Seul le repère S remplace zéro lors d'une nouvelle saisie avec Entrée.
 	let markedStart = $state(0);
@@ -188,7 +188,7 @@
 
 	/** Recharge les timings après un recalage demandé depuis l'en-tête. @returns {void} */
 	function reload(): void {
-		times = recordedTimings(words, clip?.alignmentMetadata?.words ?? [], duration);
+		times = measured;
 		firstStart = times[0]?.start ?? 0;
 		markedStart = 0;
 		waitingForLast = false;
@@ -202,11 +202,7 @@
 		if (!complete || !clip || locked) return;
 		if (dirty || !clip.alignmentMetadata?.words.length) {
 			if (
-				!applyManualWordTimings(
-					project,
-					clip,
-					words.map((word, i) => ({ ...word, ...times[i] }))
-				)
+				!applyManualWordTimings(project, clip, expandTimings(draftWords, words, times, recorded))
 			) {
 				toast.error(get(LL).editor.failedToComputeWbwTimestamps());
 				return;
@@ -449,7 +445,14 @@
 			<select
 				class="chip speed"
 				aria-label={$LL.editor.wbwPlaybackSpeed()}
-				bind:value={editor.wbwPlaybackSpeed}
+				value={globalState.settings!.persistentUiState.wbwPlaybackSpeed}
+				onchange={(event) => {
+					globalState.settings!.persistentUiState.wbwPlaybackSpeed = Number(
+						event.currentTarget.value
+					);
+					event.currentTarget.blur();
+					void Settings.save();
+				}}
 			>
 				{#each SUBTITLE_PLAYBACK_SPEEDS.wbw as rate (rate)}
 					<option value={rate}>{rate}×</option>
@@ -540,7 +543,6 @@
 						</p>
 						<div class="words" dir={clip instanceof SubtitleClip ? 'rtl' : 'auto'}>
 							{#each words as word, index (index)}
-								{@const item = timedWords[index]}
 								<button
 									type="button"
 									class="word"
@@ -556,13 +558,13 @@
 										dir="auto"
 										style:font-family={clip instanceof SubtitleClip
 											? readingFont(reading)
-											: undefined}>{item?.arabic ?? word.word}</span
+											: undefined}>{word.word}</span
 									>
-									{#if item && editor.showWordTranslation}<small dir="auto"
-											>{item.translation}</small
+									{#if word.translation && editor.showWordTranslation}<small dir="auto"
+											>{word.translation}</small
 										>{/if}
-									{#if item && editor.showWordTransliteration}<small dir="auto"
-											><i>{item.transliteration}</i></small
+									{#if word.transliteration && editor.showWordTransliteration}<small dir="auto"
+											><i>{word.transliteration}</i></small
 										>{/if}
 								</button>
 							{/each}
@@ -665,7 +667,7 @@
 									dir="auto"
 									style:font-family={clip instanceof SubtitleClip
 										? readingFont(reading)
-										: undefined}>{timedWords[index]?.arabic ?? word.word}</span
+										: undefined}>{word.word}</span
 								>
 								<small dir="ltr"
 									>{times[index]?.start.toFixed(2) ??
@@ -685,8 +687,8 @@
 			start={clip.startTime / 1000}
 			{duration}
 			current={relative}
-			words={words.map((word, index) => timedWords[index]?.arabic ?? word.word)}
-			wordFont={clip instanceof SubtitleClip ? readingFont(verse ? reading : 'Hafs') : undefined}
+			words={words.map((word) => word.word)}
+			wordFont={clip instanceof SubtitleClip ? readingFont(reading) : undefined}
 			{times}
 			{firstStart}
 			selected={highlighted}

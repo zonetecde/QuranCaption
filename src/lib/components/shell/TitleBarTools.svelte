@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { clearSelection } from '$lib/editor/selection/selection';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { withSelectedFile } from '$lib/platform/files';
@@ -10,8 +9,10 @@
 	import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
-	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
-	import { handleNormalizeAudio } from '$lib/components/projectEditor/timeline/timelineActions';
+	import {
+		handleNormalizeAudio,
+		removeAllSubtitles
+	} from '$lib/components/projectEditor/timeline/timelineActions';
 	import {
 		matchSrtCuesToClips,
 		parseSrtTranslation
@@ -159,40 +160,6 @@
 			console.error('Error importing SRT translation:', error);
 			toast.error(get(LL).tools.srtImportError());
 		}
-	}
-
-	async function removeAllSubtitles() {
-		const project = globalState.currentProject;
-		if (!project) return;
-
-		const track = globalState.getSubtitleTrack;
-		const current = getProjectSession(project).history.checkpoint();
-		const subtitleCount = track.clips.length;
-		if (subtitleCount === 0) {
-			await ModalManager.errorModal(
-				get(LL).editor.noSubtitlesToRemove(),
-				get(LL).editor.noSubtitlesError()
-			);
-			return;
-		}
-
-		const confirmed = await ModalManager.confirmModal(
-			get(LL).editor.removeAllSubtitlesConfirm({ count: subtitleCount }),
-			true
-		);
-
-		if (!confirmed || globalState.currentProject !== project || !current()) return;
-
-		ProjectHistoryManager.track('remove all subtitles', () => {
-			track.clips = [];
-			if (project.kind === 'speech') {
-				globalState.getSpeechTrack.rawTranscription = null;
-				project.detail.transcriptionProgress = 0;
-				project.detail.translations = {};
-			}
-		});
-		clearSelection(project);
-		globalState.updateVideoPreviewUI();
 	}
 </script>
 
@@ -418,9 +385,7 @@
 				class="w-full text-start px-4 py-2 text-sm text-red-300 transition-colors flex items-center gap-3"
 				onclick={(event) => {
 					event.stopPropagation();
-					runAction(() => {
-						void removeAllSubtitles();
-					});
+					runAction(removeAllSubtitles);
 				}}
 			>
 				<span class="material-icons text-lg text-red-400">delete_sweep</span>

@@ -173,6 +173,8 @@
 		>
 			{busy ? $LL.editor.computingWordTimings() : $localTimingLabels.computeMissingTimings()}
 		</button>
+	{:else if missing.length}
+		<p class="text-thirdly">{$LL.editor.wbwManualDescription()}</p>
 	{/if}
 {:else if project?.kind === 'recitation' && eligible}
 	<div class="flex items-center gap-1" class:flex-col={!clip} class:items-stretch={!clip}>

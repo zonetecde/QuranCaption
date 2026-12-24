@@ -226,10 +226,17 @@ it('keeps private media and the styled banner in a duplicate and a simulated arc
 	disk.set(folder, '');
 	disk.set(folder + '/audio.mp3', 'audio');
 	disk.set(folder + '/banner.png', 'image');
+	const previews = (await ProjectService.getProjectsFolderPath()) + '/';
+	disk.set(previews + project.detail.id + '.preview', 'thumbnail');
 	project.content.assets[0].filePath = folder + '/audio.mp3';
 	project.content.videoStyle.getStylesOfTarget('global').findStyle('ayah-container-image')!.value =
 		folder + '/banner.png';
 	await ProjectService.saveAndIndex(project);
+	const saveAndIndex = ProjectService.saveAndIndex.bind(ProjectService);
+	vi.spyOn(ProjectService, 'saveAndIndex').mockImplementationOnce((duplicate, update) => {
+		expect(disk.get(previews + duplicate.detail.id + '.preview')).toBe('thumbnail');
+		return saveAndIndex(duplicate, update);
+	});
 	const copy = await ProjectService.duplicate(project.detail.id);
 	expect(copy.detail.batchId).toBeNull();
 	expect(copy.detail.batchOrder).toBeNull();

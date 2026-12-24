@@ -466,6 +466,7 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 
 	const units = family < 3 && scope.layer !== 'ayah-container';
 	return {
+		echoColors: family === 12,
 		echoSize: family === 12,
 		echoOpacity: family === 12,
 		echoX: family === 12,
@@ -515,6 +516,7 @@ function animationSignature(scope: EffectScope, family: number, a?: Animation): 
 		appearance: a.appearance,
 		additional: a.additional?.map((item) => animationSignature(scope, family, item)),
 		enabled: a.enabled ?? true,
+		echoColors: a.echoColors,
 		echoSize: a.echoSize,
 		echoOpacity: a.echoOpacity,
 		echoX: a.echoX,

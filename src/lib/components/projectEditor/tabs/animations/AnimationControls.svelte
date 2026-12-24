@@ -1,10 +1,11 @@
 <script lang="ts">
 	import InspectorHeading from '../../InspectorHeading.svelte';
+	import ColorControl from '../styleEditor/controls/ColorControl.svelte';
 	import NumberControl from '../styleEditor/controls/NumberControl.svelte';
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { Animation } from '$lib/classes/styles/definitions/animations';
+	import { subtitleEchoes, type Animation } from '$lib/classes/styles/definitions/animations';
 	import {
 		updateAnimation,
 		defaultAnimation,
@@ -126,8 +127,29 @@
 <div class="controls">
 	{#if family === 12}
 		{@const defaults = defaultAnimation(family, a.variant)}
+		{@const colors =
+			a.echoColors ??
+			subtitleEchoes[a.variant].layers.map(
+				(layer) =>
+					layer.color ??
+					String(scope.styles?.getEffectiveValue('text-color', scope.clips[0]) ?? '#ffffff')
+			)}
 		<details open>
 			<InspectorHeading title={$labels.wholeSubtitle()} />
+			{#each colors as color, i}
+				<div class="field" data-field="echoColors">
+					<span>{$labels.echoColors()}{colors.length > 1 ? ' ' + (i + 1) : ''}</span>
+					<ColorControl
+						value={color}
+						onChange={(value) => {
+							if (typeof value !== 'string' || !/^#[a-f0-9]{6}$/i.test(value)) return;
+							change({
+								echoColors: colors.map((current, index) => (index === i ? value : current))
+							});
+						}}
+					/>
+				</div>
+			{/each}
 			{@render number('echoSize', a.echoSize ?? defaults.echoSize!, 25, 400, 250)}
 			{@render number('echoOpacity', a.echoOpacity ?? defaults.echoOpacity!, 0, 100, 100)}
 			{@render number('echoX', a.echoX ?? defaults.echoX!, -400, 400, 400)}
@@ -471,6 +493,11 @@
 		line-height: 1.1;
 		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+	@container (max-width: 315px) {
+		.field[data-field='echoColors'] {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 	@container (width > 410px) {
 		.field[data-field='easing'] {

@@ -504,9 +504,16 @@ export default class Exporter {
 
 	/**
 	 * Exporte le projet sous forme de vidéo.
+	 * @param {Project} sourceProject Projet à exporter.
+	 * @param {TimeRange} [range] Plage résolue depuis la bibliothèque.
+	 * @returns {Promise<void>} Fin de la mise en file ou de l'annulation.
 	 */
-	static async exportVideo(sourceProject: Project) {
+	static async exportVideo(sourceProject: Project, range?: TimeRange) {
 		const project = sourceProject.clone();
+		if (range) {
+			project.projectEditorState.export.videoStartTime = range.start;
+			project.projectEditorState.export.videoEndTime = range.end;
+		}
 		const options = captureVideoOptions();
 		const videoExtension = videoFileExtension(project.projectEditorState.export);
 		const exportFileName =

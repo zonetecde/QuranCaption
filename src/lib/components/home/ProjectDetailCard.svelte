@@ -19,7 +19,8 @@
 	import { slide } from 'svelte/transition';
 	import { openProject } from '$lib/editor/session/openProject';
 	import { discordService } from '$lib/services/app/DiscordService';
-	import Exporter from '$lib/services/export/Exporter';
+	import Exporter, { resolveProjectVideoExportRange } from '$lib/services/export/Exporter';
+	import { retainedRanges } from '$lib/services/export/exportRanges';
 	import toast from 'svelte-5-french-toast';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
@@ -88,19 +89,30 @@
 		}
 	}
 
-	async function exportProjectButtonClick(e: MouseEvent) {
-		if (e.button !== 0) return; // Only handle left click
-		await Exporter.exportProjectData(await ProjectService.load(projectDetail.id));
-	}
-
-	/**
-	 * Exporte le projet sélectionné avec tous ses assets.
-	 * @param {MouseEvent} e Événement du menu contextuel.
-	 * @returns {Promise<void>} Promesse résolue après l'export.
+	/** Lance l'export depuis la carte sans ouvrir l'éditeur.
+	 * @param {'json'|'package'|'video'} format Type de fichier demandé.
+	 * @returns {Promise<void>} Fin de l'enregistrement ou de la mise en file.
 	 */
-	async function exportProjectPackageButtonClick(e: MouseEvent): Promise<void> {
-		if (e.button !== 0) return; // Only handle left click
-		await Exporter.exportProjectPackage(await ProjectService.load(projectDetail.id));
+	async function exportProject(format: 'json' | 'package' | 'video'): Promise<void> {
+		try {
+			const project = await ProjectService.load(projectDetail.id);
+			if (format === 'json') await Exporter.exportProjectData(project);
+			else if (format === 'package') await Exporter.exportProjectPackage(project);
+			else {
+				const settings = project.projectEditorState.export;
+				const [start, end] = resolveProjectVideoExportRange(
+					settings.videoStartTime,
+					settings.videoEndTime,
+					project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
+				);
+				if (!retainedRanges(project, start, end).length)
+					return void toast.error($LL.export.desk.empty());
+				await Exporter.exportVideo(project, { start, end });
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			toast.error(message === 'INVALID_EXPORT_DURATION' ? $LL.export.desk.empty() : message);
+		}
 	}
 
 	async function duplicateProjectButtonClick(e: MouseEvent) {
@@ -350,44 +362,53 @@
 		>
 	{/each}
 {/snippet}
+{#snippet menuLabel(icon: string, label: string)}
+	<div class="btn-icon">
+		<span class="material-icons-outlined" aria-hidden="true">{icon}</span>{label}
+	</div>
+{/snippet}
+{#snippet exportItems()}
+	<Item onclick={() => exportProject('json')}
+		>{@render menuLabel('data_object', $LL.home.exportProjectDataOnly())}</Item
+	>
+	<Item onclick={() => exportProject('package')}
+		>{@render menuLabel('archive', $LL.home.exportProjectWithAsset())}</Item
+	>
+	<Item onclick={() => exportProject('video')}
+		>{@render menuLabel('movie', $LL.status.video())}</Item
+	>
+{/snippet}
 <ContextMenu bind:this={statusMenu}>{@render statusItems()}</ContextMenu>
 <ContextMenu bind:this={contextMenu}>
-	<Item onclick={openProjectButtonClick}>{$LL.home.openProject()}</Item>
-	<Item onclick={() => (showProjectDetails = true)}>{$LL.home.showDetails()}</Item>
-	<Item onclick={() => changeProjectDetail(projectDetail.id, 'toggleStar')}
-		>{projectDetail.starred ? $LL.home.library.unstar() : $LL.home.library.star()}</Item
+	<Item onclick={openProjectButtonClick}
+		>{@render menuLabel('folder_open', $LL.home.openProject())}</Item
 	>
+	<Item onclick={() => (showProjectDetails = true)}
+		>{@render menuLabel('info', $LL.home.showDetails())}</Item
+	>
+	<Item onclick={() => changeProjectDetail(projectDetail.id, 'toggleStar')}>
+		{@render menuLabel(
+			projectDetail.starred ? 'star' : 'star_outline',
+			projectDetail.starred ? $LL.home.library.unstar() : $LL.home.library.star()
+		)}
+	</Item>
 	{#if featured}
 		{@const label = $LL.home.changeStatus({ status: getStatusLabel(projectDetail.status, $LL) })}
 		{#if display.touchControls}
-			<Item onclick={(e) => statusMenu.show(e)}>{label}</Item>
+			<Item onclick={(e) => statusMenu.show(e)}>{@render menuLabel('flag', label)}</Item>
 		{:else}
-			<Item submenu={statusItems} submenuLabel={label}>{label}</Item>
+			<Item submenu={statusItems} submenuLabel={label}>{@render menuLabel('flag', label)}</Item>
 		{/if}
 	{/if}
-	<Item onclick={exportProjectButtonClick}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm me-1">file_download</span
-			>{$LL.home.exportProject()}
-		</div></Item
-	>
-	<Item onclick={exportProjectPackageButtonClick}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm me-1">archive</span
-			>{$LL.home.exportProjectWithAsset()}
-		</div></Item
+	<Item submenu={exportItems} submenuLabel={$LL.common.export()}
+		>{@render menuLabel('file_download', $LL.common.export())}</Item
 	>
 	<Item onclick={duplicateProjectButtonClick}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm me-1">content_copy</span
-			>{$LL.home.duplicateProject()}
-		</div></Item
+		>{@render menuLabel('content_copy', $LL.home.duplicateProject())}</Item
 	>
-	<Item onclick={deleteProjectButtonClick}
-		><div class="btn-icon danger-color">
-			<span class="material-icons-outlined text-sm me-1">delete</span>{$LL.home.deleteProject()}
-		</div></Item
-	>
+	<Item onclick={deleteProjectButtonClick}>
+		<div class="danger-color">{@render menuLabel('delete', $LL.home.deleteProject())}</div>
+	</Item>
 </ContextMenu>
 
 <style>

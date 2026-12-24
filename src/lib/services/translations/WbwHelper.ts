@@ -2,6 +2,8 @@ import { wordOffsetSeconds, toSeconds, durationBetween, timelineMs } from '$lib/
 import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { formatTranscriptReferencesForExport } from '../speech/TranscriptReferenceService';
 import { SubtitleClip, type PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import RiwayahProvider, { isNonHafsRiwayah } from '../quran/RiwayahProvider';
+import { projectReading } from '../segmentation/riwayah';
 import { Quran } from '$lib/classes/quran/Quran';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { type SegmentationWordTimestamp } from '$lib/services/segmentation/types';
@@ -277,6 +279,15 @@ export async function enterManualWordByWordEdit(clip: SubtitleClip | SpeechClip)
 	const alignment = clip.alignmentMetadata;
 	if (globalState.shared.wbwEdit.requestClose) return false;
 	const previous = globalState.getSubtitlesEditorState.editSubtitle;
+	const reading = clip instanceof SubtitleClip ? projectReading(project, clip) : null;
+	if (isNonHafsRiwayah(reading)) {
+		try {
+			await RiwayahProvider.prefetch(reading);
+		} catch (error) {
+			console.warn(error);
+			return false;
+		}
+	}
 	const draftWords = await buildManualWordByWordDraftWords(clip);
 	if (
 		!valid() ||

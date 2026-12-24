@@ -18,6 +18,7 @@ export function subtitleEchoLayers(row: Layer): Layer[] {
 		const design = subtitleEchoes[effect.variant];
 		if (!design || effect.enabled === false) return [];
 		const {
+			echoColors,
 			echoSize = design.echoSize,
 			echoOpacity = design.echoOpacity,
 			echoX = design.echoX,
@@ -25,7 +26,8 @@ export function subtitleEchoLayers(row: Layer): Layer[] {
 			intensity = design.intensity,
 			...motion
 		} = effect;
-		return design.layers.map(({ offset, color }) => {
+		return design.layers.map(({ offset, color }, index) => {
+			const custom = echoColors?.[index];
 			const loop = {
 				...motion,
 				variant: design.loop,
@@ -36,6 +38,7 @@ export function subtitleEchoLayers(row: Layer): Layer[] {
 				...row,
 				id: row.id + '-echo-' + effect.variant + '-' + offset,
 				subtitle: false,
+				runs: custom ? row.runs.map((run) => ({ ...run, color: custom })) : row.runs,
 				background: undefined,
 				curves: undefined,
 				styles: {
@@ -45,7 +48,7 @@ export function subtitleEchoLayers(row: Layer): Layer[] {
 					'horizontal-position': Number(s['horizontal-position'] ?? 0) + size * echoX * offset,
 					'vertical-position': Number(s['vertical-position'] ?? 0) + size * echoY * offset,
 					'group-opacity': echoOpacity / Math.abs(offset),
-					'text-color': color ?? s['text-color'],
+					'text-color': custom ?? color ?? s['text-color'],
 					'animation-2': JSON.stringify(loop),
 					'animation-12': undefined,
 					'preview-motion': s['preview-motion'] === 12 ? 2 : s['preview-motion'],

@@ -93,6 +93,7 @@ describe('Subtitles editor workflow', () => {
 	test('keeps skipped passages yellow until an explicit review and supports resuming', async () => {
 		const { clips, workspace, list } = createRenderedFixture();
 		const play = vi.spyOn(globalState.getVideoPreviewState, 'playFrom');
+		const saveSettings = vi.spyOn(Settings, 'save').mockResolvedValue();
 		clips[0].needsReview = true;
 		clips[1].needsCoverageReview = true;
 		await tick();
@@ -101,15 +102,25 @@ describe('Subtitles editor workflow', () => {
 		await workspace.getByRole('button', { name: 'Skip' }).click();
 		expect(globalState.getTimelineState.cursorPosition).toBe(1000);
 		expect(play.mock.calls).toEqual([[clips[0].startTime], [clips[1].startTime]]);
-		await workspace.getByRole('button', { name: /Loop passage/ }).click();
+		const loop = workspace.getByRole('button', { name: /Loop passage/ });
+		await loop.click();
+		expect(globalState.settings!.persistentUiState.guidedReviewLoop).toBe(false);
+		expect(saveSettings).toHaveBeenCalledTimes(1);
 		expect(clips[0].hasBeenVerified).not.toBe(true);
 		await workspace.getByRole('button', { name: 'Later' }).click();
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
 		await list.getByRole('button', { name: /Review flagged subtitles/ }).click();
+		await expect.element(loop).toHaveAttribute('aria-pressed', 'false');
+		expect(play).toHaveBeenCalledTimes(2);
+		await loop.click();
+		expect(globalState.settings!.persistentUiState.guidedReviewLoop).toBe(true);
 		expect(play).toHaveBeenLastCalledWith(clips[0].startTime);
 		await workspace.getByRole('button', { name: 'Confirm and continue' }).click();
 		expect(clips[0].hasBeenVerified).toBe(true);
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBe(clips[1]);
+		await expect.element(loop).toHaveAttribute('aria-pressed', 'true');
+		expect(play).toHaveBeenLastCalledWith(clips[1].startTime);
+		expect(saveSettings).toHaveBeenCalledTimes(2);
 	});
 
 	test('accepts confidence and coverage separately without requesting missing timings', async () => {
@@ -181,6 +192,11 @@ describe('Subtitles editor workflow', () => {
 			expect(globalState.getTimelineState.cursorPosition).toBe(clips[0].startTime);
 		}
 		expect(play.mock.calls).toEqual([[0], [0], [0]]);
+		video.isPlaying = false;
+		await tick();
+		await expect.element(loop).toHaveAttribute('aria-pressed', 'true');
+		video.isPlaying = true;
+		vi.spyOn(Settings, 'save').mockResolvedValue();
 		await loop.click();
 		expect(video.isPlaying).toBe(false);
 		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
@@ -238,13 +254,14 @@ describe('Subtitles editor workflow', () => {
 		timeline.cursorPosition = 4560;
 		await tick();
 		const hint = workspace.container.querySelector('.hint')!;
-		expect(hint.textContent).toMatch(/Start: 00:04\.00\s+End: 00:04\s/);
+		const range = hint.querySelector('bdi')!;
+		expect(range.textContent).toBe('00:04.00 – 00:04.56');
 		timeline.cursorPosition = 4999;
 		await tick();
-		expect(hint.textContent).toMatch(/End: 00:04\s/);
+		expect(range.textContent).toBe('00:04.00 – 00:04.99');
 		timeline.cursorPosition = 5000;
 		await tick();
-		expect(hint.textContent).toMatch(/End: 00:05\s/);
+		expect(range.textContent).toBe('00:04.00 – 00:05.00');
 		expect(hint.textContent).toContain('Select words and press Enter to create a subtitle.');
 	});
 

@@ -3,6 +3,7 @@ import { projectChanged } from '$lib/editor/session/projectSession';
 import type { Project } from '$lib/classes/project/Project';
 import RiwayahProvider, {
 	isNonHafsRiwayah,
+	isRiwayah,
 	type Riwayah
 } from '$lib/services/quran/RiwayahProvider';
 import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
@@ -21,15 +22,27 @@ export const PROJECT_RIWAYAH: Record<SegmentationRiwayah, Riwayah> = {
 /** Lecture de la piste ou du sous-titre, sans assimiler une lecture inconnue à Hafs.
  * @param {Project} project Projet de récitation.
  * @param {{id:number,startTime:number}} [clip] Passage à vérifier.
+ * @returns {Riwayah|null} Lecture effective, y compris celles sans identifiant QUD.
+ */
+export function projectReading(
+	project: Project,
+	clip?: { id: number; startTime: number }
+): Riwayah | null {
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	if (!styles.findStyle('riwayah')) return 'Hafs';
+	const reading = styles.getEffectiveValue('riwayah', clip?.id, clip?.startTime);
+	return isRiwayah(reading) ? reading : null;
+}
+
+/** @param {Project} project Projet de récitation.
+ * @param {{id:number,startTime:number}} [clip] Passage à vérifier.
  * @returns {SegmentationRiwayah|null} Lecture reconnue par QUD.
  */
 export function segmentationReading(
 	project: Project,
 	clip?: { id: number; startTime: number }
 ): SegmentationRiwayah | null {
-	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
-	if (!styles.findStyle('riwayah')) return 'hafs';
-	const reading = styles.getEffectiveValue('riwayah', clip?.id, clip?.startTime);
+	const reading = projectReading(project, clip);
 	return (
 		(Object.keys(PROJECT_RIWAYAH) as SegmentationRiwayah[]).find(
 			(key) => PROJECT_RIWAYAH[key] === reading
@@ -94,14 +107,17 @@ export async function normalizeRiwayahSegmentationResponse(
 			const end = resolveWord(segment.ref_to);
 			const words: SegmentationWordTimestamp[] = [];
 			let previousRef: ReturnType<typeof parseWordLocation> = null;
+			let shared = false;
 			for (const word of segment.words ?? []) {
 				const ref = parseWordLocation(word.location);
 				const mapping = resolveWord(word.location);
+				shared ||= mapping.locations.length > 1;
 				for (const location of mapping.locations) {
 					const previous = words.at(-1);
 					// A split reading word shares one Hafs position; actual repetitions stay separate.
 					if (
 						previous?.location === location &&
+						previous.end <= word.start + 0.001 &&
 						ref &&
 						previousRef &&
 						compareVerseRefs(previousRef, ref) < 0
@@ -119,7 +135,8 @@ export async function normalizeRiwayahSegmentationResponse(
 				...segment,
 				ref_from: start.locations[0],
 				ref_to: end.locations.at(-1),
-				...(segment.words ? { words } : {})
+				...(segment.words ? { words } : {}),
+				...(shared ? { mappedReading: reading } : {})
 			};
 		})
 	};
@@ -137,13 +154,13 @@ export async function applySegmentationRiwayahToProject(
 }
 
 /**
- * Applies an already loaded reading in the same transaction as the resulting clips.
+ * Applies a loaded reading and its matching font in the current transaction.
  * @param {Project} project Destination project.
- * @param {SegmentationRiwayah} riwayah Reading used to normalize the response.
+ * @param {SegmentationRiwayah | Riwayah} riwayah Aligner identifier or project reading.
  * @returns {void}
  */
-export function applyLoadedRiwayah(project: Project, riwayah: SegmentationRiwayah): void {
-	const projectRiwayah = PROJECT_RIWAYAH[riwayah];
+export function applyLoadedRiwayah(project: Project, riwayah: SegmentationRiwayah | Riwayah): void {
+	const projectRiwayah = isRiwayah(riwayah) ? riwayah : PROJECT_RIWAYAH[riwayah];
 
 	const arabicStyles = project.content.videoStyle.getStylesOfTarget('arabic');
 	const style = arabicStyles.findStyle('riwayah');

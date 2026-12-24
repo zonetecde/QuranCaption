@@ -7,6 +7,7 @@ export default {
 		outHint: 'اختر كيف يختفي النص من الشاشة.',
 		effectsHint: 'حرّك تأثيرات النص مثل الظل والحدود والتوهج.',
 		wholeSubtitle: 'أصداء النص',
+		echoColors: 'لون النسخة',
 		echoSize: 'حجم النسخ',
 		echoOpacity: 'عتامة النسخ',
 		echoX: 'الإزاحة الأفقية',

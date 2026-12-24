@@ -8,6 +8,7 @@ import {
 } from '$lib/editor/styles/styleEffects';
 import type { StyleName } from '$lib/classes/styles';
 import type { StylesData } from '$lib/classes/styles/StylesData.svelte';
+import { needsWordTiming } from '$lib/services/segmentation/review';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { ClipWithTranslation, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
@@ -45,9 +46,7 @@ export function getWordByWordHintTarget(scope: EffectScope): 'arabic' | 'transla
 	);
 	if (
 		!affected.length ||
-		affected.some(
-			(c) => isTimedSubtitle(c) && (c.needsWbwTimestampReview || !c.alignmentMetadata?.words.length)
-		)
+		affected.some((c) => isTimedSubtitle(c) && needsWordTiming(scope.project, c))
 	)
 		return 'arabic';
 	if (scope.layer !== 'arabic' && !affected.every((c) => hasMapping(c, scope.layer)))

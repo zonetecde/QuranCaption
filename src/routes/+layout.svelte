@@ -12,6 +12,7 @@
 	import FirstLaunchSetup from '$lib/components/home/FirstLaunchSetup.svelte';
 
 	let { children } = $props();
+	let pointerFocus = false;
 	// Ne pas initialiser les raccourcis, le routeur de projets ni les paramètres avant validation.
 	let ready = $state(!browser || window.parent !== window || location.pathname === '/exporter');
 
@@ -60,7 +61,16 @@
 	});
 </script>
 
-<svelte:window oncontextmenu={(event) => event.preventDefault()} />
+<svelte:window
+	oncontextmenu={(event) => event.preventDefault()}
+	onpointerdowncapture={() => (pointerFocus = true)}
+	onkeydowncapture={(event) => {
+		// Espace après un clic ne marque pas le début d'une navigation au clavier.
+		if (event.key !== ' ') pointerFocus = false;
+		document.documentElement.classList.toggle('pointer-space', pointerFocus);
+	}}
+	onfocusoutcapture={() => document.documentElement.classList.remove('pointer-space')}
+/>
 
 {#if ready}
 	{@render children()}

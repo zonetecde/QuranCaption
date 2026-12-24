@@ -7,6 +7,7 @@ export default {
 		outHint: 'Pilih cara subtitel menghilang dari layar.',
 		effectsHint: 'Animasikan efek subtitel seperti bayangan, garis tepi, dan cahaya.',
 		wholeSubtitle: 'Gema teks',
+		echoColors: 'Warna salinan',
 		echoSize: 'Ukuran salinan',
 		echoOpacity: 'Opasitas salinan',
 		echoX: 'Pergeseran horizontal',

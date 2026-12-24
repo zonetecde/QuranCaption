@@ -159,6 +159,7 @@ export type Animation = {
 	appearance?: WordAppearance;
 	additional?: Animation[];
 	enabled?: boolean;
+	echoColors?: string[];
 	echoSize?: number;
 	echoOpacity?: number;
 	echoX?: number;
@@ -231,6 +232,13 @@ export function validAnimation(key: string, value: string): boolean {
 		const { easing, origin, repeat, unit, sync } = a;
 		return (
 			validWordAppearance(a.appearance) &&
+			(a.echoColors === undefined ||
+				(family === 12 &&
+					Array.isArray(a.echoColors) &&
+					a.echoColors.length === subtitleEchoes[a.variant].layers.length &&
+					a.echoColors.every(
+						(color) => typeof color === 'string' && /^#[a-f0-9]{6}$/i.test(color)
+					))) &&
 			(a.echoSize === undefined ||
 				(a.echoSize >= 0.25 && a.echoSize <= 4 && Number.isFinite(a.echoSize))) &&
 			(a.echoOpacity === undefined ||

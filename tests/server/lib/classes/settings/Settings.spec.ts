@@ -66,6 +66,28 @@ describe('loading partial editor layout settings', () => {
 		}
 	);
 
+	it('saves the manual word speed across projects and defaults to 0.75', async () => {
+		globalState.settings = new Settings();
+		expect(globalState.settings.persistentUiState.wbwPlaybackSpeed).toBe(0.75);
+		globalState.settings.persistentUiState.wbwPlaybackSpeed = 0.5;
+		await Settings.save();
+		vi.mocked(readTextFile).mockResolvedValue(vi.mocked(writeTextFile).mock.calls.at(-1)![1]);
+		globalState.settings = undefined;
+		await Settings.load();
+		expect(globalState.settings!.persistentUiState.wbwPlaybackSpeed).toBe(0.5);
+	});
+
+	it('enables guided review loops by default and remembers when disabled', async () => {
+		globalState.settings = new Settings();
+		expect(globalState.settings.persistentUiState.guidedReviewLoop).toBe(true);
+		globalState.settings.persistentUiState.guidedReviewLoop = false;
+		await Settings.save();
+		vi.mocked(readTextFile).mockResolvedValue(vi.mocked(writeTextFile).mock.calls.at(-1)![1]);
+		globalState.settings = undefined;
+		await Settings.load();
+		expect(globalState.settings!.persistentUiState.guidedReviewLoop).toBe(false);
+	});
+
 	it('keeps personal word animation settings on reload', async () => {
 		const animationPresets = [
 			{

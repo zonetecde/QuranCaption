@@ -5,7 +5,8 @@ export default {
 	localTimingDetails:
 		'Hitung waktu setiap kata di perangkat ini. Model berfungsi secara luring setelah dipasang.',
 	autoTimeSubtitles: 'Atur waktu takarir secara otomatis',
-	localTimingReading: 'Penyelarasan kata di perangkat mendukung riwayat Hafs.',
+	localTimingReading: 'Segmentasi lokal penuh memerlukan riwayat Hafs.',
+	localWordReadings: 'Penentuan waktu kata lokal menggunakan acuan kata Hafs untuk semua riwayat.',
 	localTimingUpdate: 'Perbarui mesin yang terpasang untuk menyelaraskan kata.',
 	localTimingData: 'Sisa unduhan data model: {size}',
 	restoreWordTimings: 'Pulihkan waktu per kata sebelumnya',

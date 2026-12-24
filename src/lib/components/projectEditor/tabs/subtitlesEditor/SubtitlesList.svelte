@@ -42,6 +42,7 @@
 	});
 
 	import { desk, clock } from './desk';
+	import { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 	import { readingFont } from '../../selection/reading';
 	import { isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -340,6 +341,9 @@
 	<div class="subtitles-list" bind:this={subtitlesListElement} onscroll={handleSubtitlesListScroll}>
 		{#each visibleFilteredClips() as item (item.id)}
 			{@const clip = item as SubtitleClip | PredefinedSubtitleClip}
+			{@const reading = globalState.getVideoStyle
+				.getStylesOfTarget('arabic')
+				.getEffectiveValue('riwayah', clip.id, clip.startTime)}
 			<button
 				class="entry"
 				data-subtitle-id={clip.id}
@@ -362,14 +366,11 @@
 						>{clock(clip.startTime)} – {clock(clip.endTime)}</span
 					></span
 				>
-				<span
-					dir="rtl"
-					class="arabic line"
-					style:font-family={readingFont(
-						globalState.getVideoStyle
-							.getStylesOfTarget('arabic')
-							.getEffectiveValue('riwayah', clip.id, clip.startTime)
-					)}>{clip.getArabicRenderParts('editor', clip.startTime).text || clip.text}</span
+				<span dir="rtl" class="arabic line" style:font-family={readingFont(reading)}
+					>{clip.getArabicRenderParts(
+						isNonHafsRiwayah(reading) ? 'preview' : 'editor',
+						clip.startTime
+					).text || clip.text}</span
 				>
 				{#if editor.showListTranslations}{#each Object.entries(clip.translations) as [key, value]}{#if !key.startsWith('type')}<span
 								dir="auto"

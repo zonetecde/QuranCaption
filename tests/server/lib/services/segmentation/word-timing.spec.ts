@@ -13,6 +13,8 @@ import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
 import { attachEditor, detachEditor, getProjectSession } from '$lib/editor/session/projectSession';
 import { runAutoSegmentationForProject } from '$lib/services/segmentation/run-segmentation';
+import { RIWAYAH_OPTIONS } from '$lib/services/quran/RiwayahProvider';
+import { supportsLocalSegmentation } from '$lib/services/segmentation/local-word-timing';
 import { recitationPlan } from '$lib/services/segmentation/audio';
 import { mixDigest } from '$lib/services/segmentation/context';
 import type { SegmentationSegment } from '$lib/services/segmentation/types';
@@ -187,47 +189,73 @@ describe('local word timing', () => {
 		}
 	);
 
-	it.each(['Doori', 'Soosi', 'Bazzi', 'Qumbul', 'Warsh', 'Qaloon', 'Shouba', 'unknown'])(
-		'aligns only effective Hafs in a mixed %s batch',
+	it.each(RIWAYAH_OPTIONS.filter((r) => r !== 'Hafs'))(
+		'aligns existing %s words locally without enabling full segmentation',
 		async (reading) => {
 			const { project, clip, track } = fixture();
-			const other = clip.cloneWithTimes(7000, 8000);
-			track.clips.push(other);
 			const style = new Style({ id: 'riwayah', value: reading, valueType: 'select' });
 			const styles = new StylesData('arabic', [new Category({ id: 'general', styles: [style] })]);
 			project.content.videoStyle.styles = [styles];
 			nativeTiming();
 			try {
-				expect(await computeWbwTimestampsForClips([clip])).toEqual({ enriched: 0, total: 1 });
-				expect(
-					await runAutoSegmentationForProject(project, { riwayah: 'hafs' }, 'local', {
-						headless: true,
-						overwriteExistingSubtitles: true
-					})
-				).toMatchObject({ status: 'failed' });
-				expect(invoke).not.toHaveBeenCalled();
+				expect(supportsLocalSegmentation(project, false)).toBe(false);
+				expect(await computeWbwTimestampsForClips([clip])).toEqual({ enriched: 1, total: 1 });
+				expect(invoke).toHaveBeenCalledWith(
+					'align_quran_words_local',
+					expect.objectContaining({ words: ['1:1:1', '1:1:2'] })
+				);
+				expect(clip.alignmentMetadata?.words).toEqual(recognized.words);
+				expect(style.value).toBe(reading);
 				style.value = 'Hafs';
-				styles.overrides[clip.id] = { riwayah: reading };
-				expect(
-					await runAutoSegmentationForProject(
-						project,
-						{ subtitleApplicationMode: 'align' },
-						'local',
-						{ headless: true, overwriteExistingSubtitles: true }
-					)
-				).toMatchObject({ status: 'failed' });
-				expect(invoke).not.toHaveBeenCalled();
-				expect(await computeWbwTimestampsForClips([clip, other])).toEqual({
-					enriched: 1,
-					total: 2
-				});
-				expect(clip.alignmentMetadata).toBeNull();
-				expect(other.alignmentMetadata?.source).toBe('local');
+				const other = clip.cloneWithTimes(7000, 8000);
+				track.clips.push(other);
+				styles.overrides[other.id] = { riwayah: reading };
+				expect(supportsLocalSegmentation(project, true)).toBe(false);
+				expect(await computeWbwTimestampsForClips([other])).toEqual({ enriched: 1, total: 1 });
 			} finally {
 				detachEditor(project);
 			}
 		}
 	);
+
+	it.each(['unknown'])('skips unsupported %s subtitles in a mixed batch', async (reading) => {
+		const { project, clip, track } = fixture();
+		const other = clip.cloneWithTimes(7000, 8000);
+		track.clips.push(other);
+		const style = new Style({ id: 'riwayah', value: reading, valueType: 'select' });
+		const styles = new StylesData('arabic', [new Category({ id: 'general', styles: [style] })]);
+		project.content.videoStyle.styles = [styles];
+		nativeTiming();
+		try {
+			expect(await computeWbwTimestampsForClips([clip])).toEqual({ enriched: 0, total: 1 });
+			expect(
+				await runAutoSegmentationForProject(project, { riwayah: 'hafs' }, 'local', {
+					headless: true,
+					overwriteExistingSubtitles: true
+				})
+			).toMatchObject({ status: 'failed' });
+			expect(invoke).not.toHaveBeenCalled();
+			style.value = 'Hafs';
+			styles.overrides[clip.id] = { riwayah: reading };
+			expect(
+				await runAutoSegmentationForProject(
+					project,
+					{ subtitleApplicationMode: 'align' },
+					'local',
+					{ headless: true, overwriteExistingSubtitles: true }
+				)
+			).toMatchObject({ status: 'failed' });
+			expect(invoke).not.toHaveBeenCalled();
+			expect(await computeWbwTimestampsForClips([clip, other])).toEqual({
+				enriched: 1,
+				total: 2
+			});
+			expect(clip.alignmentMetadata).toBeNull();
+			expect(other.alignmentMetadata?.source).toBe('local');
+		} finally {
+			detachEditor(project);
+		}
+	});
 
 	it.each(['debounce', 'result'])('defers the %s until the outer edit ends', async (phase) => {
 		const { project, history, clip } = fixture();
@@ -365,33 +393,43 @@ describe('local word timing', () => {
 		}
 	});
 
-	it('calculates only the chosen passage and records the validated words in history', async () => {
-		const { clip, project, history, audio } = fixture();
-		nativeTiming();
-		expect(await computeWbwTimestampsForClips([clip])).toEqual({ enriched: 1, total: 1 });
-		expect(invoke).toHaveBeenCalledWith(
-			'align_quran_words_local',
-			expect.objectContaining({
-				startMs: 5000,
-				endMs: 6000,
-				words: ['1:1:1', '1:1:2'],
-				plan: expect.objectContaining({
-					audios: [expect.objectContaining({ id: audio.clips[0].id, offset: 0.5 })]
+	it.each(['Uthmani', 'Indopak', 'Tajweed', 'Minimal Quran'])(
+		'records the chosen Hafs passage with the %s mushaf',
+		async (mushaf) => {
+			const { clip, project, history, audio } = fixture();
+			const styles = [
+				new Style({ id: 'riwayah', value: 'Hafs', valueType: 'select' }),
+				new Style({ id: 'mushaf-style', value: mushaf, valueType: 'select' })
+			];
+			project.content.videoStyle.styles = [
+				new StylesData('arabic', [new Category({ id: 'general', styles })])
+			];
+			nativeTiming();
+			expect(await computeWbwTimestampsForClips([clip])).toEqual({ enriched: 1, total: 1 });
+			expect(invoke).toHaveBeenCalledWith(
+				'align_quran_words_local',
+				expect.objectContaining({
+					startMs: 5000,
+					endMs: 6000,
+					words: ['1:1:1', '1:1:2'],
+					plan: expect.objectContaining({
+						audios: [expect.objectContaining({ id: audio.clips[0].id, offset: 0.5 })]
+					})
 				})
-			})
-		);
-		expect(clip.alignmentMetadata).toMatchObject({
-			source: 'local',
-			timeFrom: 5,
-			timeTo: 6,
-			words: recognized.words
-		});
-		expect(history.undo()).toBe(true);
-		expect(clip.alignmentMetadata).toBeNull();
-		expect(history.redo()).toBe(true);
-		expect(clip.alignmentMetadata?.words).toEqual(recognized.words);
-		detachEditor(project);
-	});
+			);
+			expect(clip.alignmentMetadata).toMatchObject({
+				source: 'local',
+				timeFrom: 5,
+				timeTo: 6,
+				words: recognized.words
+			});
+			expect(history.undo()).toBe(true);
+			expect(clip.alignmentMetadata).toBeNull();
+			expect(history.redo()).toBe(true);
+			expect(clip.alignmentMetadata?.words).toEqual(recognized.words);
+			detachEditor(project);
+		}
+	);
 
 	it.each(['edited', 'closed', 'audio'] as const)(
 		'discards the reply after the target is %s',

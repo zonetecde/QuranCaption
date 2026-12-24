@@ -1,7 +1,10 @@
 import { get } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 import toast from 'svelte-5-french-toast';
-import { editorSignal } from '$lib/editor/session/projectSession';
+import ModalManager from '$lib/components/modals/ModalManager';
+import { clearSelection } from '$lib/editor/selection/selection';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 import { normalizeTimelineAudio } from '$lib/services/media/AudioNormalizationService';
 import {
 	firstFrameAtOrAfter,
@@ -23,6 +26,43 @@ import {
 } from '../tabs/subtitlesEditor/requestWordTimings';
 
 export { setSubtitleBoundary } from '$lib/services/subtitles/SubtitleActions';
+
+/** Demande confirmation avant de vider la piste de sous-titres du projet actif.
+ * @returns {Promise<void>} Fin de la confirmation et de la suppression éventuelle.
+ */
+export async function removeAllSubtitles(): Promise<void> {
+	const project = globalState.currentProject;
+	if (!project) return;
+
+	const track = globalState.getSubtitleTrack;
+	const current = getProjectSession(project).history.checkpoint();
+	const subtitleCount = track.clips.length;
+	if (subtitleCount === 0) {
+		await ModalManager.errorModal(
+			get(LL).editor.noSubtitlesToRemove(),
+			get(LL).editor.noSubtitlesError()
+		);
+		return;
+	}
+
+	const confirmed = await ModalManager.confirmModal(
+		get(LL).editor.removeAllSubtitlesConfirm({ count: subtitleCount }),
+		true
+	);
+
+	if (!confirmed || globalState.currentProject !== project || !current()) return;
+
+	ProjectHistoryManager.track('remove all subtitles', () => {
+		track.clips = [];
+		if (project.kind === 'speech') {
+			globalState.getSpeechTrack.rawTranscription = null;
+			project.detail.transcriptionProgress = 0;
+			project.detail.translations = {};
+		}
+	});
+	clearSelection(project);
+	globalState.updateVideoPreviewUI();
+}
 
 /** Supprime les sous-titres sélectionnés en une seule opération.
  * @returns {void}

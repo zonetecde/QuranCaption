@@ -25,6 +25,7 @@ import {
 } from '$lib/services/translations/WbwTranslationService';
 import {
 	DEFAULT_PROJECT_EDITOR_LAYOUT,
+	SUBTITLE_PLAYBACK_SPEEDS,
 	type ProjectEditorLayout
 } from '$lib/constants/projectEditor';
 import { restoreShortcuts } from '$lib/services/shortcuts/shortcutKeys';
@@ -184,6 +185,8 @@ export default class Settings extends SerializableBase {
 		showAntiCollisionNotice: true,
 		subtitlesPlaybackControlsCollapsed: false,
 		subtitleWordScale: 100,
+		guidedReviewLoop: true,
+		wbwPlaybackSpeed: 0.75,
 		projectEditorLayout: { ...DEFAULT_PROJECT_EDITOR_LAYOUT } as ProjectEditorLayout,
 		desktopNotificationsEnabled: true,
 		hideReflectionPromptAfterExport: false,
@@ -502,6 +505,14 @@ export default class Settings extends SerializableBase {
 		}
 		if (typeof settings.persistentUiState.subtitlesPlaybackControlsCollapsed !== 'boolean') {
 			settings.persistentUiState.subtitlesPlaybackControlsCollapsed = false;
+			shouldSave = true;
+		}
+		if (
+			!SUBTITLE_PLAYBACK_SPEEDS.wbw.some(
+				(rate) => rate === settings.persistentUiState.wbwPlaybackSpeed
+			)
+		) {
+			settings.persistentUiState.wbwPlaybackSpeed = 0.75;
 			shouldSave = true;
 		}
 		if (typeof settings.persistentUiState.dimmedModalBackdrop !== 'boolean') {

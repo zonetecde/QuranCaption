@@ -39,6 +39,7 @@
 	import SubtitleClipMenu from './SubtitleClipMenu.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import { flushSync, onDestroy, type Snippet } from 'svelte';
+	import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 	import { isWbwTimestampClip } from '$lib/services/segmentation/review';
 	import {
 		canRestoreWordTimings,
@@ -59,6 +60,7 @@
 		parseAnimation
 	} from '$lib/classes/styles/definitions/animations';
 	import { animationName, animationVariant } from '$lib/editor/styles/animations';
+	import { readingFont, readingWords } from '../../selection/reading';
 	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 	import {
 		getTranscriptReferenceRenderParts,
@@ -245,6 +247,25 @@
 		}
 	});
 
+	const wordReading = $derived(
+		clip instanceof SubtitleClip
+			? globalState.getVideoStyle
+					.getStylesOfTarget('arabic')
+					.getEffectiveValue('riwayah', clip.id, clip.startTime)
+			: undefined
+	);
+	const readingSlice = $derived(
+		clip instanceof SubtitleClip && isNonHafsRiwayah(wordReading)
+			? RiwayahProvider.getVerseSlice(
+					wordReading,
+					clip.surah,
+					clip.verse,
+					clip.startWordIndex,
+					clip.endWordIndex,
+					false
+				)
+			: null
+	);
 	const wordBoundaryMarkers = $derived.by(() => {
 		if (!showWords) return [];
 		if (!(clip instanceof SpeechClip) && !isWbwTimestampClip(clip)) return [];
@@ -255,10 +276,23 @@
 			placement ? placement.endTime - placement.startTime : clip.endTime - clip.startTime
 		);
 		const offsetMs = (placement?.slice?.startTime ?? clip.startTime) - clip.startTime;
-		return (clip.alignmentMetadata?.words ?? [])
-			.map((word, index) => {
-				const start = toMs(relativeSeconds(word.start)) - offsetMs;
-				const end = toMs(relativeSeconds(word.end)) - offsetMs;
+		const words = clip.alignmentMetadata?.words ?? [];
+		const canonical =
+			clip instanceof SubtitleClip && words.length === clip.endWordIndex - clip.startWordIndex + 1
+				? clip.text.trim().split(/\s+/u)
+				: [];
+		const labels =
+			canonical.length === words.length
+				? canonical
+				: words.map((word, i) => resolvedWbwLabels[i] || getTimelineWbwWordLabel(clip, word, i));
+		return readingWords(
+			labels,
+			canonical.length === words.length ? readingSlice : null,
+			clip instanceof SubtitleClip ? clip.startWordIndex : 0
+		)
+			.map(({ first: index, last, word }) => {
+				const start = toMs(relativeSeconds(words[index].start)) - offsetMs;
+				const end = toMs(relativeSeconds(words[last].end)) - offsetMs;
 				const leftPercent = Math.min(100, Math.max(0, (start * 100) / clipDurationMs));
 				const rightPercent = Math.min(100, Math.max(leftPercent, (end * 100) / clipDurationMs));
 				return {
@@ -267,7 +301,7 @@
 					widthPercent: rightPercent - leftPercent,
 					start: (placement?.startTime ?? clip.startTime) + start,
 					end: (placement?.startTime ?? clip.startTime) + end,
-					label: resolvedWbwLabels[index] || getTimelineWbwWordLabel(clip, word, index)
+					label: word
 				};
 			})
 			.filter((marker) => marker.leftPercent < 100 && marker.widthPercent > 0);
@@ -514,6 +548,7 @@
 					</div>
 				</div>
 			{:else if wordBoundaryMarkers.length > 0}
+				{@const wordFont = readingFont(wordReading)}
 				<div
 					class="absolute inset-x-px top-px h-[18px] z-6 pointer-events-none overflow-hidden wbw-markers-fade"
 				>
@@ -525,7 +560,7 @@
 							style={`left: ${marker.leftPercent}%; width: ${marker.widthPercent}%;`}
 							title={marker.label}
 						>
-							<span class="arabic">{marker.label}</span>
+							<span class="arabic" style:font-family={wordFont}>{marker.label}</span>
 						</div>
 					{/each}
 				</div>
@@ -540,6 +575,7 @@
 			<div class="w-full h-full flex flex-col justify-center items-center gap-1">
 				<p
 					class:timeline-speech={clip instanceof SpeechClip}
+					style:font-family={readingSlice ? readingFont(wordReading) : undefined}
 					class="arabic truncate leading-tight text-center min-h-5 max-w-full overflow-hidden"
 					class:text-[var(--text-primary)]={!isSelected()}
 					class:text-[var(--text-on-selection)]={isSelected()}
@@ -548,7 +584,7 @@
 					{#if resolvedReferences}{@render transcriptParts(
 							resolvedReferences,
 							true
-						)}{:else}{clip.text}{/if}
+						)}{:else}{readingSlice?.text || clip.text}{/if}
 				</p>
 			</div>
 		</div>

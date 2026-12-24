@@ -59,6 +59,10 @@ export default {
 		watch: 'Tonton tutorial',
 		possibleGap: 'Kemungkinan ada bagian terlewat',
 		listen: 'Dengarkan dan periksa kata yang dipilih.',
+		reviewHint:
+			'Jika bacaan sesuai dengan kata-kata yang dipilih di atas, tekan {key} atau gunakan tombol konfirmasi di bawah.',
+		reviewButtonHint:
+			'Jika bacaan sesuai dengan kata-kata yang dipilih di atas, gunakan tombol konfirmasi di bawah.',
 		pause: 'Jeda',
 		play: 'Putar',
 		presetHelp:

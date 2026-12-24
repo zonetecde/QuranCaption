@@ -87,7 +87,7 @@
 	<div class="space-y-4 overflow-y-auto p-4 sm:px-6 sm:py-5">
 		<div class="space-y-2 leading-relaxed text-secondary">
 			<p>{$localTimingLabels.localTimingDetails()}</p>
-			<p>{$localTimingLabels.localTimingReading()}</p>
+			<p>{$localTimingLabels.localWordReadings()}</p>
 		</div>
 		{#if supported}
 			{#if settings}

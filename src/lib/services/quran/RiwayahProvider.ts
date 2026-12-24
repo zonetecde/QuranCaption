@@ -1,3 +1,4 @@
+import { SvelteMap } from 'svelte/reactivity';
 import { packJson, packBytes } from '../translations/translationCatalog.svelte';
 import { getVerseCount, getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
 import { corpusRevision } from '$lib/classes/quran/Quran';
@@ -59,7 +60,25 @@ export type RiwayahRenderSlice = {
 	relation: string;
 };
 
-const dataCache = new Map<NonHafsRiwayah, RiwayahData>();
+/**
+ * Lorsque chaque position d'un groupe commun a son propre mot, conserver ces timings distincts.
+ * @param {RiwayahWord[]} words Mots du verset dans la lecture choisie.
+ * @param {RiwayahWord} word Mot à projeter sur les références Hafs.
+ * @returns {number[]} Positions canoniques couvertes par son minutage.
+ */
+function timingIndexes(words: RiwayahWord[], word: RiwayahWord): number[] {
+	const { source, owner } = word;
+	if (!source.length) return [owner];
+	if (source.length === 1) return source;
+	const group = words.filter(
+		(w) => w.source.length === source.length && w.source.every((index, i) => index === source[i])
+	);
+	return group.length === source.length && group.every((w, i) => w.owner === source[i])
+		? [owner]
+		: source;
+}
+
+const dataCache = new SvelteMap<NonHafsRiwayah, RiwayahData>();
 const loadingPromises = new Map<NonHafsRiwayah, Promise<void>>();
 if (typeof window !== 'undefined')
 	window.addEventListener('qc-resource', (event) => {
@@ -200,11 +219,12 @@ export class RiwayahProvider {
 				data.mapping.hafs_to_riwayah[surah] ?? {}
 			)) {
 				let riwayahVerse = mapping.targets[0] ?? 0;
-				for (const entry of data.verses[`${surah}:${hafsVerse}`]?.words ?? []) {
+				const words = data.verses[`${surah}:${hafsVerse}`]?.words ?? [];
+				for (const entry of words) {
 					const wordNumber = (wordCounts.get(riwayahVerse) ?? 0) + 1;
 					wordCounts.set(riwayahVerse, wordNumber);
 					mappings.set(`${surah}:${riwayahVerse}:${wordNumber}`, {
-						locations: (entry.source.length > 0 ? entry.source : [entry.owner]).map(
+						locations: timingIndexes(words, entry).map(
 							(index) => `${surah}:${hafsVerse}:${index + 1}`
 						),
 						text: entry.text
@@ -296,7 +316,7 @@ export class RiwayahProvider {
 		return {
 			text: words.join(' '),
 			words,
-			sourceWordIndexes: selectedWords.map((word) => word.source),
+			sourceWordIndexes: selectedWords.map((word) => timingIndexes(verseData.words, word)),
 			suffix,
 			targetAyahs: mapping.targets,
 			relation: mapping.relation

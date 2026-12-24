@@ -6,6 +6,7 @@ type LocalTimingLabels = {
 	localTimingDetails: () => string;
 	autoTimeSubtitles: () => string;
 	localTimingReading: () => string;
+	localWordReadings: () => string;
 	localTimingUpdate: () => string;
 	localTimingData: (args: { size: string }) => string;
 	localTimingReplace: () => string;

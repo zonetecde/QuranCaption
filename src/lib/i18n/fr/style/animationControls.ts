@@ -7,6 +7,7 @@ export default {
 		outHint: 'Choisissez comment le sous-titre disparaît de l’écran.',
 		effectsHint: 'Animez les effets du sous-titre, comme l’ombre, le contour ou la lueur.',
 		wholeSubtitle: 'Échos du texte',
+		echoColors: 'Couleur de la copie',
 		echoSize: 'Taille des copies',
 		echoOpacity: 'Opacité des copies',
 		echoX: 'Décalage horizontal',

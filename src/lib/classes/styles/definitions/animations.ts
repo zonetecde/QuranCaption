@@ -12,10 +12,138 @@ export const animationKeys = [
 	'animation-8',
 	'animation-9',
 	'animation-10',
-	'animation-11'
+	'animation-11',
+	'animation-12'
 ] as const;
 
-export const animationVariantCounts = [32, 32, 16, 8, 8, 8, 8, 8, 8, 8, 8, 14] as const;
+/** Offsets use the font size as a unit so the design follows the subtitle on every canvas. */
+export const subtitleEchoes = [
+	// Oversized echo
+	{
+		loop: 13,
+		intensity: 0.11,
+		echoSize: 1.75,
+		echoOpacity: 0.16,
+		echoX: 0,
+		echoY: -0.58,
+		layers: [{ offset: 1, color: undefined }]
+	},
+	// Split tones
+	{
+		loop: 2,
+		intensity: 0.32,
+		echoSize: 1,
+		echoOpacity: 0.72,
+		echoX: 0.09,
+		echoY: 0,
+		layers: [
+			{ offset: -1, color: '#00eaff' },
+			{ offset: 1, color: '#ff4076' }
+		]
+	},
+	// Gilded steps
+	{
+		loop: 1,
+		intensity: 0.46,
+		echoSize: 1,
+		echoOpacity: 0.54,
+		echoX: 0.07,
+		echoY: 0.12,
+		layers: [
+			{ offset: 3, color: '#b65329' },
+			{ offset: 2, color: '#ec9038' },
+			{ offset: 1, color: '#ffce69' }
+		]
+	},
+	// Counterflow
+	{
+		loop: 6,
+		intensity: 1.2,
+		echoSize: 0.86,
+		echoOpacity: 0.29,
+		echoX: 0,
+		echoY: 1.28,
+		layers: [
+			{ offset: -1, color: '#93cfef' },
+			{ offset: 1, color: '#b3a5fc' }
+		]
+	},
+	// Twin orbit
+	{
+		loop: 3,
+		intensity: 0.67,
+		echoSize: 1.04,
+		echoOpacity: 0.43,
+		echoX: 0,
+		echoY: 0.16,
+		layers: [
+			{ offset: -1, color: '#78ffd9' },
+			{ offset: 1, color: '#5ba5ff' }
+		]
+	},
+	// Heartbeat
+	{
+		loop: 12,
+		intensity: 1.6,
+		echoSize: 1.12,
+		echoOpacity: 0.41,
+		echoX: 0,
+		echoY: 0,
+		layers: [{ offset: 1, color: '#ff77a5' }]
+	},
+	// Ink tide
+	{
+		loop: 15,
+		intensity: 2.3,
+		echoSize: 1.14,
+		echoOpacity: 0.28,
+		echoX: 0,
+		echoY: 0.33,
+		layers: [
+			{ offset: 1, color: '#6bb6ff' },
+			{ offset: -1, color: '#76e3f5' }
+		]
+	},
+	// Pendulum
+	{
+		loop: 11,
+		intensity: 0.85,
+		echoSize: 1.32,
+		echoOpacity: 0.22,
+		echoX: 0,
+		echoY: -0.72,
+		layers: [{ offset: 1, color: '#ffe8ab' }]
+	},
+	// Prism fan
+	{
+		loop: 5,
+		intensity: 1.65,
+		echoSize: 1.08,
+		echoOpacity: 0.35,
+		echoX: 0,
+		echoY: 0.26,
+		layers: [
+			{ offset: -1, color: '#c58bff' },
+			{ offset: 1, color: '#f48cc9' }
+		]
+	}
+];
+
+export const animationVariantCounts = [
+	32,
+	32,
+	16,
+	8,
+	8,
+	8,
+	8,
+	8,
+	8,
+	8,
+	8,
+	14,
+	subtitleEchoes.length
+] as const;
 
 export const animationProperties = animationKeys.map((id) => ({
 	id,
@@ -31,6 +159,10 @@ export type Animation = {
 	appearance?: WordAppearance;
 	additional?: Animation[];
 	enabled?: boolean;
+	echoSize?: number;
+	echoOpacity?: number;
+	echoX?: number;
+	echoY?: number;
 	sync?: 'fixed' | 'clip' | 'ayah' | 'word';
 	duration?: number;
 	delay?: number;
@@ -99,6 +231,13 @@ export function validAnimation(key: string, value: string): boolean {
 		const { easing, origin, repeat, unit, sync } = a;
 		return (
 			validWordAppearance(a.appearance) &&
+			(a.echoSize === undefined ||
+				(a.echoSize >= 0.25 && a.echoSize <= 4 && Number.isFinite(a.echoSize))) &&
+			(a.echoOpacity === undefined ||
+				(a.echoOpacity >= 0 && a.echoOpacity <= 1 && Number.isFinite(a.echoOpacity))) &&
+			[a.echoX, a.echoY].every(
+				(value) => value === undefined || (Number.isFinite(value) && Math.abs(value) <= 4)
+			) &&
 			(unit === undefined || ['block', 'line', 'word'].includes(unit)) &&
 			(sync === undefined || ['fixed', 'clip', 'ayah', 'word'].includes(sync)) &&
 			(repeat === undefined || (Number.isInteger(repeat) && repeat >= 0 && repeat <= 0xffffffff)) &&

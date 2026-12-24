@@ -14,6 +14,8 @@
 		combinationName,
 		orientCombination,
 		combinationPatch,
+		combinationTargets,
+		combinationScreen,
 		combinations,
 		defaultAnimation,
 		supportsAnimation,
@@ -81,9 +83,9 @@
 			personal: true
 		})),
 		...combinations.map((combo, variant) => ({
-			id: 'mix-' + variant,
+			id: 'scene-' + variant,
 			name: combinationName(variant),
-			combo: orientCombination(combo, rtl),
+			combo: orientCombination(combo, (scope.styles && scope.project.kind === 'recitation') || rtl),
 			variant,
 			thumbnail: undefined,
 			personal: false
@@ -100,20 +102,32 @@
 		)
 	);
 	const chosen = $derived(filtered.find((item) => item.id === selected));
-	const changes = $derived(
-		chosen
-			? Object.keys(combinationPatch(scope, chosen.combo, full)).map((key) => {
-					const slot = animationKeys.findIndex((k) => k === key);
-					return slot < 0
-						? getStyleName(key, $LL)
-						: $familyNames[slot] +
-								' ' +
-								animationList(chosen!.combo.animations[slot])
-									.map((item) => animationName(slot, animationVariant(slot, item)))
-									.join(' + ');
-				})
-			: []
-	);
+	const changes = $derived.by(() => {
+		if (!chosen) return [];
+		const screen = combinationScreen(scope, chosen.combo, full);
+		const lines = combinationTargets(scope, chosen.combo).map(({ scope: target, combo }) => {
+			const label = target.layer === 'arabic' ? $LL.editor.arabic() : target.layer;
+			const names = Object.keys(combinationPatch(target, combo, full)).map((key) => {
+				const slot = animationKeys.findIndex((k) => k === key);
+				if (slot >= 0 && !combo.animations[slot])
+					return $familyNames[slot] + ' · ' + $LL.common.none();
+				return slot < 0
+					? getStyleName(key, $LL)
+					: $familyNames[slot] +
+							' ' +
+							animationList(combo.animations[slot])
+								.map((item) => animationName(slot, animationVariant(slot, item)))
+								.join(' + ');
+			});
+			return (
+				(chosen?.combo.translation && scope.styles && scope.project.kind === 'recitation'
+					? label + ' · '
+					: '') + names.join(', ')
+			);
+		});
+		if (screen) lines.push($screenLabels.screen() + ' · ' + $screenLabels[screen.kind]());
+		return lines;
+	});
 	const categories = $derived([
 		$labels.motion(),
 		$labels.scale(),
@@ -123,7 +137,13 @@
 	const groups = $derived.by(() => {
 		if (family === -1) return [];
 		const families =
-			family >= 3 ? (query || ui.favorites || !effects.length ? effects : [family]) : [family];
+			family === 2 && supportsAnimation(scope, 12)
+				? [12, 2]
+				: family >= 3
+					? query || ui.favorites || !effects.length
+						? effects
+						: [family]
+					: [family];
 		return families
 			.flatMap((f) =>
 				Array.from({ length: f < 2 ? 4 : 1 }, (_, i) => {
@@ -247,7 +267,9 @@
 			{/if}
 			{#if !display.compact || family === -1}<p class="mx-3 mt-2 text-secondary leading-relaxed">
 					{family === -1
-						? $labels.mixHint()
+						? scope.project.kind === 'recitation' && scope.styles
+							? $labels.sceneHint()
+							: $labels.mixHint()
 						: family === 0
 							? $labels.enterHint()
 							: family === 1
@@ -262,7 +284,7 @@
 					role="group"
 					aria-label={$LL.common.apply()}
 				>
-					{#each [false, true] as look (look)}
+					{#each [true, false] as look (look)}
 						<button
 							type="button"
 							class="flex-1 rounded px-2 py-2 font-semibold"
@@ -349,7 +371,7 @@
 
 					<p class="mt-3 text-secondary overflow-y-auto max-h-48 leading-relaxed">
 						{$labels.replace()}
-						{changes.join(', ')}
+						{#each changes as line}<span class="block mt-1">{line}</span>{/each}
 					</p>
 					{#if Object.values(chosen.combo.animations)
 						.flatMap(animationList)

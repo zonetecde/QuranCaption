@@ -7,7 +7,12 @@ import {
 	toSeconds
 } from '$lib/core/time';
 import { screenRanges } from '$lib/services/styles/TimedOverlayRanges';
-import { screenCatalogue, type ScreenEffect, type ScreenControl } from '$lib/core/screenEffects';
+import {
+	recitationScreenId,
+	screenCatalogue,
+	type ScreenEffect,
+	type ScreenControl
+} from '$lib/core/screenEffects';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
@@ -134,13 +139,15 @@ function appearance(
  * @param {number} fps Cadence demandée pour la scène.
  * @param {PreviewTransition} [preview] Temporary transition used for hover preview.
  * @param {ScreenEffect|ScreenEffect[]|string} [audition] Effet, preset ou identifiant du calque à animer sur place.
+ * @param {ScreenEffect} [motionScreen] Ambiance temporaire du preset de sous-titres.
  * @returns {object} Clips ordonnés et durées en secondes.
  */
 export function nativeMedia(
 	project: Project,
 	fps = 30,
 	preview?: PreviewTransition,
-	audition?: ScreenEffect | ScreenEffect[] | string
+	audition?: ScreenEffect | ScreenEffect[] | string,
+	motionScreen?: ScreenEffect
 ) {
 	const content = project.content;
 	const rate = frameRate(fps);
@@ -282,7 +289,11 @@ export function nativeMedia(
 		});
 	let previewZ = order.length;
 	let stack: (string | ScreenEffect)[] = order;
-	if (Array.isArray(audition)) {
+	if (motionScreen) {
+		stack = order.includes(recitationScreenId)
+			? order.map((id) => (id === recitationScreenId ? motionScreen : id))
+			: [...order, motionScreen];
+	} else if (Array.isArray(audition)) {
 		stack = [
 			...order.filter((id) => content.screenEffects[id] && content.layerFlags[id]?.locked),
 			...audition
@@ -303,7 +314,12 @@ export function nativeMedia(
 			const ranges = auditioning
 				? [{ startTime: 0, endTime: limit }]
 				: screenRanges(fx, limit, true).filter((range) => range.startTime < limit);
-			const z = preview ? previewZ++ : getOverlayLayerZIndex(entry, order);
+			const z =
+				entry === motionScreen && order.includes(recitationScreenId)
+					? getOverlayLayerZIndex(recitationScreenId, order)
+					: preview
+						? previewZ++
+						: getOverlayLayerZIndex(entry, order);
 			return ranges.map(({ startTime, endTime }) => ({
 				z,
 				code: def.code,

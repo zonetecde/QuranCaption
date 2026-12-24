@@ -1,6 +1,9 @@
 import type { TimedOverlayRange } from './time';
 import type { Keyframe } from './keyframes';
 
+// Un seul calque réservé aux compositions, sans remplacer les effets ajoutés à la main.
+export const recitationScreenId = 'screen:recitation';
+
 // Codes GPU stables. L'ordre des contrôles correspond aux vecteurs a puis b du shader.
 export const screenCatalogue = {
 	rain: {

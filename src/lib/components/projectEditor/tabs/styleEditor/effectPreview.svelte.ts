@@ -3,6 +3,8 @@ import { holdTouch } from '../../timeline/timelineDrag';
 import { animationKeys, type Animation } from '$lib/classes/styles/definitions/animations';
 import {
 	combinationPatch,
+	combinationTargets,
+	combinationScreen,
 	defaultAnimation,
 	type Combination
 } from '$lib/editor/styles/animations';
@@ -17,7 +19,9 @@ import {
 } from '$lib/editor/styles/styleEffects';
 
 export const effectPreview = $state<{
-	value?: (style: Style, clip?: number) => string | number | boolean | undefined;
+	value?: ((style: Style, clip?: number) => string | number | boolean | undefined) & {
+		screen?: Combination['screen'];
+	};
 }>({});
 
 /** @param {PointerEvent} down Initial contact on a card. @param {() => void} preview Temporary style or animation.
@@ -44,7 +48,10 @@ export function previewCustom(scope: EffectScope, group: EffectGroup, recall: bo
 			[group.toggle]: true
 		})
 	);
-	if (patches.length === 1) return previewPatch(scope, patches[0]);
+	if (patches.length === 1) {
+		effectPreview.value = previewPatch(scope, patches[0]);
+		return;
+	}
 	effectPreview.value = (style, clip) =>
 		clip === undefined ? undefined : patches[scope.clips.indexOf(clip)]?.get(style);
 }
@@ -56,7 +63,7 @@ export function previewEffect(
 	group: EffectGroup,
 	values: SavedEffect['values']
 ): void {
-	previewPatch(scope, effectPatch(scope, group, values));
+	effectPreview.value = previewPatch(scope, effectPatch(scope, group, values));
 }
 
 /** @param {EffectScope} scope Target. @param {number} family Native slot. @param {Animation} [animation] Candidate, omitted to preview removal.
@@ -64,7 +71,7 @@ export function previewEffect(
 export function previewAnimation(scope: EffectScope, family: number, animation?: Animation): void {
 	if (!animation) {
 		const slot = property(scope, animationKeys[family]);
-		if (slot) previewPatch(scope, new Map([[slot, '']]));
+		if (slot) effectPreview.value = previewPatch(scope, new Map([[slot, '']]));
 		return;
 	}
 	previewCombination(scope, { animations: { [family]: animation }, look: {} }, true);
@@ -85,12 +92,28 @@ export function previewAnimation(scope: EffectScope, family: number, animation?:
 /** @param {EffectScope} scope Target. @param {Combination} combo Candidate. @param {boolean} full Include appearance.
  * @returns {void} Resolve the same style switch and animation changes as the editor command. */
 export function previewCombination(scope: EffectScope, combo: Combination, full: boolean): void {
+	const previews = combinationTargets(scope, combo).map(({ scope: target, combo: motion }) =>
+		previewMotion(target, motion, full)
+	);
+	effectPreview.value = Object.assign(
+		(style: Style, clip?: number) => previews[0]?.(style, clip) ?? previews[1]?.(style, clip),
+		{ screen: combinationScreen(scope, combo, full) }
+	);
+}
+
+/** @param {EffectScope} scope Layer being previewed. @param {Combination} combo Layer motion.
+ * @param {boolean} full Include appearance. @returns {NonNullable<typeof effectPreview.value>} Temporary style lookup. */
+function previewMotion(
+	scope: EffectScope,
+	combo: Combination,
+	full: boolean
+): NonNullable<typeof effectPreview.value> {
 	const patch = new Map<Style, string | number | boolean>();
 	for (const [key, value] of Object.entries(combinationPatch(scope, combo, full))) {
 		const style = property(scope, key as StyleName);
 		if (style) patch.set(style, value);
 	}
-	previewPatch(scope, patch);
+	const preview = previewPatch(scope, patch);
 	if (!full && combo.animations[11] && scope.clips.length > 1) {
 		const slot = property(scope, animationKeys[11]);
 		const values = new Map(
@@ -99,17 +122,20 @@ export function previewCombination(scope: EffectScope, combo: Combination, full:
 				combinationPatch({ ...scope, clips: [clip] }, combo, false)['animation-11']
 			])
 		);
-		const preview = effectPreview.value!;
-		effectPreview.value = (style, clip) =>
+		return (style, clip) =>
 			style === slot && clip !== undefined ? values.get(clip) : preview(style, clip);
 	}
+	return preview;
 }
 
 /** @param {EffectScope} scope Target. @param {Map<Style,string|number|boolean>} patch Temporary settings.
- * @returns {void} Respect local overrides and selected clips. */
-function previewPatch(scope: EffectScope, patch: Map<Style, string | number | boolean>): void {
+ * @returns {NonNullable<typeof effectPreview.value>} Respect local overrides and selected clips. */
+function previewPatch(
+	scope: EffectScope,
+	patch: Map<Style, string | number | boolean>
+): NonNullable<typeof effectPreview.value> {
 	const { clips, styles } = scope;
-	effectPreview.value = (style, clip) => {
+	return (style, clip) => {
 		if (!patch.has(style)) return;
 		const key = style.id as StyleName;
 		if (clips.length) {

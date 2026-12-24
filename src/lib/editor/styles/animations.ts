@@ -1,3 +1,9 @@
+import {
+	screenDefaults,
+	recitationScreenId,
+	type ScreenEffect,
+	type ScreenKind
+} from '$lib/core/screenEffects';
 import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
 import { fromStore } from 'svelte/store';
@@ -7,6 +13,7 @@ import {
 	animationList,
 	animationStack,
 	animationVariantCounts,
+	subtitleEchoes,
 	parseAnimation,
 	type Animation
 } from '$lib/classes/styles/definitions/animations';
@@ -43,13 +50,19 @@ export const animationCategories = [
 	'shadow',
 	'text-neon',
 	'effects',
-	'word-by-word-highlight'
+	'word-by-word-highlight',
+	'whole-subtitle'
 ] as const;
 export const animationGroups = animationCategories.map((category) =>
 	effectGroups.find((g) => g.category === category)
 );
 type Values = SavedEffect['values'];
-export type Combination = { animations: Partial<Record<number, Animation>>; look: Values };
+export type Combination = {
+	animations: Partial<Record<number, Animation>>;
+	look: Values;
+	translation?: Combination;
+	screen?: ScreenEffect;
+};
 export type SavedCombination = Combination & {
 	id: string;
 	name: string;
@@ -95,6 +108,10 @@ export function combinationName(index: number): string {
 export function defaultAnimation(family: number, variant: number | 'cut'): Animation {
 	if (variant === 'cut') return { variant: 0, duration: 0 };
 	const animation: Animation = { variant };
+	if (family === 12) {
+		const { intensity, echoSize, echoOpacity, echoX, echoY } = subtitleEchoes[variant];
+		return { variant, intensity, echoSize, echoOpacity, echoX, echoY };
+	}
 	if (family === 11 && [1, 2, 7].includes(variant)) {
 		animation.appearance =
 			variant === 7
@@ -127,99 +144,247 @@ function mix(slots: Record<number, number | Animation>, look: Values): Combinati
 	return { animations, look };
 }
 
+/** @param {number} variant Motion from the native transition catalogue.
+ * @param {number} duration Milliseconds before compression on short clips.
+ * @param {number} [intensity] Motion amplitude.
+ * @returns {Animation} Short entrance with a soft landing. */
+function enter(variant: number, duration: number, intensity = 1): Animation {
+	return { ...defaultAnimation(0, variant), duration, intensity, easing: 'easeOut' };
+}
+
+/** @param {ScreenKind} kind Atmosphere behind the lettering.
+ * @param {number} intensity Screen strength in percent.
+ * @param {number} speed Playback speed in percent.
+ * @param {Combination} arabic Lead typography.
+ * @param {Combination} translation Quieter companion motion.
+ * @returns {Combination} Paired subtitle preset with a screen effect. */
+function scene(
+	kind: ScreenKind,
+	intensity: number,
+	speed: number,
+	arabic: Combination,
+	translation: Combination
+): Combination {
+	return {
+		...arabic,
+		translation,
+		screen: { ...screenDefaults(kind), intensity, speed }
+	};
+}
+
+/**
+ * The native exit clock runs backwards, so the same side gives the opposite motion.
+ * @param {'left'|'right'} side Starting and ending edge.
+ * @param {number} duration Entrance duration in milliseconds.
+ * @param {boolean} [arc] Follow a curved path instead of sliding straight.
+ * @returns {{0:Animation,1:Animation}} Matched entrance and shorter exit.
+ */
+function crossSlide(
+	side: 'left' | 'right',
+	duration: number,
+	arc = false
+): { 0: Animation; 1: Animation } {
+	const motion = arc
+		? { ...enter(6, duration), reverse: side === 'left' }
+		: enter(side === 'left' ? 2 : 1, duration);
+	return { 0: motion, 1: { ...motion, duration: Math.round(duration * 0.75) } };
+}
+
+const fade = { variant: 0, duration: 180, easing: 'easeIn' } as const;
+
 export const combinations: Combination[] = [
-	mix(
-		{ 0: 1, 1: 2, 3: 0, 4: 0 },
-		{
-			'line-background-color': '#156e78',
-			'line-background-height': 28,
-			'text-glow-color': '#66e5e0',
-			'text-glow-blur': 14
-		}
+	// Rainfall — a silver stroke beneath the recitation.
+	scene(
+		'rain',
+		76,
+		80,
+		mix(
+			{
+				0: enter(24, 320, 0.48),
+				1: fade,
+				2: { variant: 1, intensity: 0.12 },
+				3: 0,
+				4: { variant: 1, intensity: 0.35 }
+			},
+			{
+				'line-background-color': '#3971a0',
+				'line-background-height': 8,
+				'line-background-position': 32,
+				'text-glow-color': '#a2dbff',
+				'text-glow-blur': 10
+			}
+		),
+		mix({ 0: enter(0, 300), 1: fade, 8: 2 }, { 'text-shadow-color': '#081425', 'text-shadow': 6 })
 	),
-	mix(
-		{ 0: 0, 1: 0, 7: 0, 11: 0 },
-		{ 'text-outline': 1.5, 'text-outline-color': '#be872b', 'wbw-color': '#ffd17a' }
+	// Gilded Dawn — a gold reading cue under warm shafts of light.
+	scene(
+		'rays',
+		51,
+		42,
+		mix({ 0: enter(25, 440), 1: fade, 11: 0 }, { 'wbw-color': '#ffd788' }),
+		mix({ 0: { ...enter(0, 340), delay: 85 }, 1: fade }, {})
 	),
-	mix(
-		{ 0: 3, 1: 0, 3: 4, 11: 2 },
-		{ 'line-background-color': '#0a5255', 'line-background-height': 40, 'wbw-color': '#66e5e0' }
+	// Afterimage — oversized lettering moves behind a crisp foreground.
+	scene(
+		'fog',
+		38,
+		55,
+		mix(
+			{ ...crossSlide('left', 380), 2: { variant: 13, intensity: 0.11 }, 8: 5, 12: 0 },
+			{ 'text-shadow-color': '#14152c', 'text-shadow': 6 }
+		),
+		mix(crossSlide('right', 380), {})
 	),
-	mix({ 0: 24, 1: 0, 2: 0, 4: 1 }, { 'text-glow-color': '#bedaff', 'text-glow-blur': 18 }),
-	mix(
-		{
-			0: 18,
-			1: 18,
-			5: { variant: 0, sync: 'fixed', duration: 900 },
-			6: { variant: 1, sync: 'fixed', duration: 1300 }
-		},
-		{
-			'background-color': '#0b2031',
-			'background-opacity': 0.84,
-			'border-color': '#f1cb85',
-			'border-width': 3,
-			'border-radius': 14
-		}
+	scene(
+		'aurora',
+		73,
+		72,
+		mix(
+			{
+				...crossSlide('left', 460, true),
+				2: { variant: 15, intensity: 0.14 },
+				9: { variant: 6, intensity: 0.48 }
+			},
+			{ 'text-neon-color': '#48dfc9', 'text-intensity': 9 }
+		),
+		mix(
+			{ ...crossSlide('right', 460, true), 3: 2 },
+			{
+				'line-background-color': '#175658',
+				'line-background-height': 20,
+				'line-background-position': 24
+			}
+		)
 	),
-	mix(
-		{ 0: 26, 1: 0, 4: 3, 8: 2 },
-		{
-			'text-glow-color': '#ffd17a',
-			'text-glow-blur': 22,
-			'text-shadow-color': '#140d25',
-			'text-shadow': 8
-		}
+	scene(
+		'glass',
+		80,
+		85,
+		mix(
+			{ 0: enter(24, 400, 0.65), 1: fade, 5: { variant: 5, intensity: 0.42 }, 6: 2 },
+			{
+				'background-color': '#102035',
+				'background-opacity': 0.66,
+				'border-color': '#96cdeb',
+				'border-width': 1.5,
+				'border-radius': 18
+			}
+		),
+		mix({ 0: { ...enter(0, 260), delay: 110 }, 1: fade }, {})
 	),
-	mix(
-		{ 1: 0, 11: 6, 4: 7 },
-		{ 'text-glow-color': '#80efd4', 'text-glow-blur': 20, 'wbw-color': '#fff0d9' }
+	scene(
+		'leak',
+		66,
+		75,
+		mix(
+			{
+				0: enter(8, 270, 0.18),
+				1: { variant: 24, duration: 190, intensity: 0.35 },
+				2: { variant: 7, intensity: 0.16 },
+				10: 3
+			},
+			{ brightness: 104, contrast: 110 }
+		),
+		mix({ 0: enter(26, 310), 1: fade }, {})
 	),
-	mix(
-		{ 0: 0, 1: 24, 5: { variant: 5, intensity: 0.3 }, 6: 2 },
-		{
-			'background-color': '#102449',
-			'background-opacity': 0.7,
-			'border-color': '#94bcff',
-			'border-radius': 20
-		}
+	scene(
+		'fireflies',
+		75,
+		62,
+		mix({ 0: enter(0, 170), 1: fade, 11: 6 }, { 'wbw-color': '#fff1bb' }),
+		mix(
+			{ 0: enter(0, 370), 1: fade, 4: { variant: 0, intensity: 0.18 } },
+			{ 'text-glow-color': '#ffc378', 'text-glow-blur': 6 }
+		)
 	),
-	mix(
-		{ 0: 15, 1: 15, 6: 6, 4: 5 },
-		{
-			'border-color': '#e3b470',
-			'border-width': 4,
-			'text-glow-color': '#ffecc3',
-			'text-glow-blur': 14
-		}
+	scene(
+		'stars',
+		80,
+		44,
+		mix(
+			{ 0: enter(30, 420), 1: fade, 4: 7, 11: 7 },
+			{ 'text-glow-color': '#89acff', 'text-glow-blur': 12, 'wbw-color': '#d6eeff' }
+		),
+		mix({ 0: enter(18, 340), 1: fade }, {})
 	),
-	mix({ 0: 9, 1: 3, 2: 7, 8: 1 }, { 'text-shadow-color': '#0a1021', 'text-shadow': 14 }),
-	mix(
-		{ 0: 0, 1: 0, 11: 4, 3: 7 },
-		{
-			'line-background-color': '#126659',
-			'line-background-height': 80,
-			'line-background-roundness': 100
-		}
+	scene(
+		'vhs',
+		54,
+		74,
+		mix(
+			{
+				0: enter(17, 240),
+				1: { variant: 16, duration: 180 },
+				2: { variant: 7, intensity: 0.075 },
+				12: 0,
+				9: 4
+			},
+			{ 'text-neon-color': '#ff649c', 'text-intensity': 10 }
+		),
+		mix(
+			{ 0: enter(0, 150), 1: fade, 5: 4 },
+			{ 'background-color': '#17132f', 'background-opacity': 0.74, 'border-radius': 3 }
+		)
 	),
-	mix(
-		{ 0: 6, 1: 6, 7: 2, 2: 1, 5: 3 },
-		{
-			'text-outline-color': '#baccea',
-			'text-outline': 1.5,
-			'background-color': '#152540',
-			'background-opacity': 0.6
-		}
+	scene(
+		'snow',
+		63,
+		45,
+		mix(
+			{ ...crossSlide('left', 520), 2: { variant: 0, intensity: 0.14 }, 7: 2 },
+			{ 'text-outline': 1, 'text-outline-color': '#92b4d2' }
+		),
+		mix(crossSlide('right', 520), {})
 	),
-	mix(
-		{ 0: 17, 1: 0, 3: 1, 8: 3 },
-		{
-			'line-background-position': 32,
-			'line-background-height': 10,
-			'line-background-color': '#f6bc64',
-			'text-shadow-color': '#081829'
-		}
+	scene(
+		'embers',
+		80,
+		70,
+		mix(
+			{ 0: enter(31, 460), 1: fade, 3: 7, 11: 4 },
+			{
+				'line-background-color': '#bc4527',
+				'line-background-position': 26,
+				'line-background-height': 21,
+				'wbw-color': '#ffca91'
+			}
+		),
+		mix({ 0: enter(17, 250), 1: fade, 8: 0 }, { 'text-shadow': 6, 'text-shadow-color': '#38110c' })
 	),
-	mix({ 0: 26, 2: 5, 1: 0, 4: 0 }, { 'text-glow-color': '#b0dec7', 'text-glow-blur': 8 })
+	scene(
+		'meteors',
+		89,
+		90,
+		mix(
+			{ ...crossSlide('left', 320, true), 2: { variant: 10, intensity: 0.4 }, 11: 2 },
+			{ 'wbw-color': '#99deff' }
+		),
+		mix(crossSlide('right', 320, true), {})
+	),
+	scene(
+		'grain',
+		29,
+		48,
+		mix(
+			{ 0: enter(17, 360), 1: fade, 3: 1 },
+			{
+				'line-background-color': '#508577',
+				'line-background-height': 10,
+				'line-background-position': 31
+			}
+		),
+		mix({ 0: { ...enter(0, 260), delay: 60 }, 1: fade }, {})
+	),
+	scene(
+		'bokeh',
+		28,
+		35,
+		mix(
+			{ 0: enter(0, 340), 1: fade, 2: { variant: 0, intensity: 0.08 }, 11: 1 },
+			{ 'wbw-color': '#b3e8d7' }
+		),
+		mix({ 0: enter(0, 320), 1: fade }, {})
+	)
 ];
 
 /** @param {Combination} combo Built-in preset. @param {boolean} rtl Reading direction.
@@ -238,6 +403,7 @@ export function orientCombination(combo: Combination, rtl: boolean): Combination
 /** @param {EffectScope} scope Inspector target. @param {number} family Native slot.
  * @returns {boolean} Composite text supports only effects present in its own catalogue. */
 export function supportsAnimation(scope: EffectScope, family: number): boolean {
+	if (family === 12 && !scope.styles) return false;
 	const group = animationGroups[family];
 	return !!property(scope, animationKeys[family]) && (!group || !!property(scope, group.toggle));
 }
@@ -300,6 +466,10 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 
 	const units = family < 3 && scope.layer !== 'ayah-container';
 	return {
+		echoSize: family === 12,
+		echoOpacity: family === 12,
+		echoX: family === 12,
+		echoY: family === 12,
 		sync: true,
 		fadeIn: family === 11,
 		fadeOut: family === 11,
@@ -345,6 +515,10 @@ function animationSignature(scope: EffectScope, family: number, a?: Animation): 
 		appearance: a.appearance,
 		additional: a.additional?.map((item) => animationSignature(scope, family, item)),
 		enabled: a.enabled ?? true,
+		echoSize: a.echoSize,
+		echoOpacity: a.echoOpacity,
+		echoX: a.echoX,
+		echoY: a.echoY,
 		sync: a.sync ?? (edge ? 'fixed' : 'clip'),
 		duration: fields.duration ? (a.duration ?? (edge ? 1000 : 500)) : undefined,
 		delay: fields.delay ? (a.delay ?? 0) : undefined,
@@ -379,10 +553,108 @@ export function getAnimation(scope: EffectScope, family: number): Animation | nu
 	return animation;
 }
 
+/** @param {EffectScope} scope Selected layer and clip selection.
+ * @param {Combination} combo Library entry.
+ * @returns {{scope: EffectScope, combo: Combination}[]} Keep personal presets and non-recitation layers single-target. */
+export function combinationTargets(
+	scope: EffectScope,
+	combo: Combination
+): { scope: EffectScope; combo: Combination }[] {
+	const { project, clips } = scope;
+	if (!combo.translation || !scope.styles || project.kind !== 'recitation')
+		return [{ scope, combo }];
+	const editions = project.content.projectTranslation.addedTranslationEditions;
+	const edition = scope.layer === 'arabic' ? editions[0]?.name : scope.layer;
+	const targets = ['arabic', ...(edition ? [edition] : [])];
+	return targets.flatMap((layer) => {
+		if (layerFlags(project.content, layer).locked) return [];
+		const target = layer === scope.layer ? scope : animationScope(project, layer);
+		const ids =
+			layer === scope.layer
+				? clips
+				: [
+						...new Set(
+							clips.flatMap(
+								(id) =>
+									project.content.timeline
+										.getSubtitleTrack()
+										.getVisualMergeGroupForClipId(id, layer)
+										?.clips.map((clip) => clip.id) ?? [id]
+							)
+						)
+					];
+		const rtl =
+			layer === 'arabic' || !!target.styles?.getEffectiveValue('text-direction', clips[0]);
+		const motion = layer === 'arabic' ? combo : combo.translation!;
+		return [
+			{
+				scope: { ...target, clips: ids },
+				combo: { ...orientCombination(motion, rtl), screen: combo.screen }
+			}
+		];
+	});
+}
+
+/** @param {EffectScope} scope Active selection.
+ * @param {Combination} combo Library entry.
+ * @param {boolean} full Apply the atmosphere only to a full project look.
+ * @returns {ScreenEffect|undefined} Screen layer shared by preview and application. */
+export function combinationScreen(
+	scope: EffectScope,
+	combo: Combination,
+	full: boolean
+): ScreenEffect | undefined {
+	const { project, clips } = scope;
+	if (
+		!combo.screen ||
+		!full ||
+		!scope.styles ||
+		clips.length ||
+		project.kind !== 'recitation' ||
+		layerFlags(project.content, scope.layer).locked ||
+		project.content.layerFlags[recitationScreenId]?.locked ||
+		project.content.layerFlags[recitationScreenId]?.hidden
+	)
+		return;
+	return combo.screen;
+}
+
 /** @param {EffectScope} scope Target. @param {Combination} combo Selected composition.
  * @param {boolean} full Include authored colors and appearance. @returns {Values} Exact patch for preview and application. */
 export function combinationPatch(scope: EffectScope, combo: Combination, full: boolean): Values {
 	const patch: Values = {};
+	// Remove only unchanged effects from the preceding full scene, never a user's custom stack.
+	const active = scope.project.content.screenEffects[recitationScreenId];
+	if (active && combinationScreen(scope, combo, full)) {
+		const previous = combinations.find((item) => item.screen?.kind === active.kind);
+		const layer = scope.layer === 'arabic' ? previous : previous?.translation;
+		if (layer) {
+			const rtl = scope.layer === 'arabic' || !!scope.styles?.getEffectiveValue('text-direction');
+			const prior = combinationPatch(
+				scope,
+				{ ...orientCombination(layer, rtl), screen: undefined },
+				true
+			);
+			for (const [family, key] of animationKeys.entries()) {
+				if (
+					family < 2 ||
+					combo.animations[family] ||
+					!prior[key] ||
+					scope.styles?.getEffectiveValue(key) !== prior[key]
+				)
+					continue;
+				patch[key] = '';
+				const group = animationGroups[family];
+				if (
+					group &&
+					group.keys.every(
+						(k) => prior[k] === undefined || scope.styles?.getEffectiveValue(k) === prior[k]
+					)
+				)
+					patch[group.toggle] = false;
+			}
+		}
+	}
 	for (const [slot, animation] of Object.entries(combo.animations)) {
 		const family = Number(slot);
 		if (
@@ -455,13 +727,18 @@ function applyPatch(scope: EffectScope, patch: Values): void {
 /** @param {EffectScope} scope Target. @param {Combination} combo Active slots and look.
  * @param {boolean} full Include authored appearance. @returns {void} Apply exactly the previewed changes. */
 export function applyCombination(scope: EffectScope, combo: Combination, full: boolean): void {
-	if (!full && combo.animations[11] && scope.clips.length > 1) {
-		getProjectSession(scope.project).history.track('apply text animation', () => {
-			for (const clip of scope.clips) applyCombination({ ...scope, clips: [clip] }, combo, false);
-		});
-		return;
-	}
-	applyPatch(scope, combinationPatch(scope, combo, full));
+	getProjectSession(scope.project).history.track('apply text animation', () => {
+		for (const { scope: target, combo: motion } of combinationTargets(scope, combo)) {
+			if (!full && motion.animations[11] && target.clips.length > 1) {
+				for (const clip of target.clips) {
+					const single = { ...target, clips: [clip] };
+					applyPatch(single, combinationPatch(single, motion, false));
+				}
+			} else applyPatch(target, combinationPatch(target, motion, full));
+		}
+		const screen = combinationScreen(scope, combo, full);
+		if (screen) scope.project.content.screenEffects[recitationScreenId] = structuredClone(screen);
+	});
 }
 
 /** @param {EffectScope} scope Target. @param {number} family Native slot.

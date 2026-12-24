@@ -71,7 +71,7 @@ export class StylesEditorState extends SerializableBase {
 	screenId = $state('');
 	animationTiming = $state(0);
 	animationEffect = $state(3);
-	applyAnimationAppearance = $state(false);
+	applyAnimationAppearance = $state(true);
 
 	// Paramètres persistants du workflow AI Bold
 	aiBoldCustomNote: string = $state('');

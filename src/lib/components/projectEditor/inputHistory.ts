@@ -1,8 +1,64 @@
-import { desktopShortcuts } from '$lib/platform/capabilities';
+import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+
+/**
+ * Android publie la position du doigt dès le contact, avant de reconnaître le défilement.
+ * @param {HTMLInputElement} node Curseur de l'inspecteur.
+ * @param {AbortSignal} signal Fin de vie du contrôle.
+ * @returns {void} Diffère la saisie jusqu'à l’appui simple ou au glissement horizontal.
+ */
+function guardRangeScroll(node: HTMLInputElement, signal: AbortSignal): void {
+	node.classList.add('touch-pan-y');
+	let start: PointerEvent | undefined;
+	let initial = '';
+	let pending = '';
+	let vertical = false;
+
+	node.addEventListener(
+		'pointerdown',
+		(event) => {
+			if (!event.isPrimary || event.pointerType !== 'touch') return;
+			start = event;
+			initial = pending = node.value;
+			vertical = false;
+		},
+		{ signal }
+	);
+	node.addEventListener(
+		'input',
+		(event) => {
+			if (!start) return;
+			event.stopImmediatePropagation();
+			pending = node.value;
+			node.value = initial;
+		},
+		{ capture: true, signal }
+	);
+
+	/** @param {PointerEvent} event Geste tactile en cours. @returns {void} Valide ou écarte la saisie. */
+	function track(event: PointerEvent): void {
+		if (!start || event.pointerId !== start.pointerId) return;
+		const dx = Math.abs(event.clientX - start.clientX);
+		const dy = Math.abs(event.clientY - start.clientY);
+		if (event.type === 'pointermove') {
+			if (vertical || Math.max(dx, dy) < 8) return;
+			vertical = dy >= dx;
+			if (vertical) return;
+		}
+		start = undefined;
+		if (vertical || event.type === 'pointercancel' || pending === initial) return;
+		if (event.type === 'pointerup' && Math.max(dx, dy) > 4) return;
+		node.value = pending;
+		node.dispatchEvent(new Event('input', { bubbles: true }));
+	}
+
+	node.addEventListener('pointermove', track, { signal });
+	node.addEventListener('pointerup', track, { signal });
+	node.addEventListener('pointercancel', track, { signal });
+}
 
 /**
  * Regroupe les événements input d'un curseur ou d'un sélecteur de couleur natif.
@@ -21,6 +77,8 @@ export function inputHistory(
 	const listeners = new AbortController();
 	const options = { signal: listeners.signal };
 	let editing = false;
+	if (isAndroid && node instanceof HTMLInputElement && node.type === 'range')
+		guardRangeScroll(node, listeners.signal);
 
 	/** Termine le geste sans attendre la perte du focus. @returns {void} */
 	function finish(): void {

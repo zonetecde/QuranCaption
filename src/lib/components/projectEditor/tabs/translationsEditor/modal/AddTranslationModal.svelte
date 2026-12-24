@@ -341,7 +341,7 @@
 <div
 	class="edition-page"
 	class:mobile
-	style:height={mobile && display.visibleHeight ? display.visibleHeight + 'px' : undefined}
+	style:height={mobile && display.visibleHeight ? 'var(--visible-height)' : undefined}
 	use:androidBackButton={back}
 >
 	<section class="sheet">

@@ -190,6 +190,7 @@ export default class Settings extends SerializableBase {
 		themeIntensity: 100,
 		dimmedModalBackdrop: false,
 		editorPanelScalePercent: -15,
+		desktopScalePercent: 0,
 		comfortableEditor: false,
 		stockFavorites:
 			[] as import('$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes').StockMediaResult[],
@@ -529,6 +530,11 @@ export default class Settings extends SerializableBase {
 		}
 		if (typeof settings.persistentUiState.hasSelectedLanguage !== 'boolean') {
 			settings.persistentUiState.hasSelectedLanguage = true;
+			shouldSave = true;
+		}
+		const desktopScale = settings.persistentUiState.desktopScalePercent;
+		if (!Number.isInteger(desktopScale) || Math.abs(desktopScale) > 25 || desktopScale % 5 !== 0) {
+			settings.persistentUiState.desktopScalePercent = 0;
 			shouldSave = true;
 		}
 		const scale = settings.persistentUiState.editorPanelScalePercent;

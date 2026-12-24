@@ -18,9 +18,10 @@ export const animationUi = $state({
 export function browseAnimation(family: number): void {
 	const state = globalState.getStylesState;
 	state.screenMode = false;
-	state.animationTab = family === -1 ? 'presets' : family < 3 ? 'timing' : 'animation';
-	if (family >= 3) state.animationEffect = family;
-	else if (family >= 0) state.animationTiming = family;
+	const tab = family === 12 ? 2 : family;
+	state.animationTab = tab === -1 ? 'presets' : tab < 3 ? 'timing' : 'animation';
+	if (tab >= 3) state.animationEffect = tab;
+	else if (tab >= 0) state.animationTiming = tab;
 	animationUi.focused = family;
 	animationUi.variant = -1;
 	animationUi.search = '';

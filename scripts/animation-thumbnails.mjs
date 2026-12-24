@@ -7,8 +7,12 @@ try {
 	const page = browser
 		.contexts()[0]
 		.pages()
-		.find((p) => p.url().startsWith('http://localhost:5173/'));
-	const images = await page.evaluate(async () => {
+		.find(
+			(p) =>
+				p.url().startsWith('http://localhost:5173/') ||
+				p.url().startsWith('http://tauri.localhost/')
+		);
+	const images = await page.evaluate(async (presetsOnly) => {
 		const { animationCategories, defaultAnimation, combinations, variantCount, orientCombination } =
 			await import('/src/lib/editor/styles/animations.ts');
 		const { effectGroups } = await import('/src/lib/editor/styles/styleEffects.ts');
@@ -19,7 +23,6 @@ try {
 		const frames = Array.from({ length: 20 }, (_, i) => i * 50);
 		/** @param {string} id Catalogue key. @param {object} combo Authored motion and appearance. @param {boolean} arabic Sample script. @returns {Promise<void>} Render a one-second native strip. */
 		async function sample(id, combo, arabic) {
-			if (id.startsWith('mix')) combo = orientCombination(combo, arabic);
 			const values = {};
 			for (const [slot, animation] of Object.entries(combo.animations)) {
 				const group = effectGroups.find((g) => g.category === animationCategories[slot]);
@@ -34,7 +37,7 @@ try {
 					Object.assign(values, group.presets[[3, 4, 7, 8].includes(+slot) ? 1 : 0].values);
 				values['animation-' + slot] = JSON.stringify({
 					...animation,
-					...(+slot < 2 && !id.startsWith('mix') ? { duration: 900 } : {})
+					...(+slot < 2 ? { duration: 900 } : {})
 				});
 			}
 			images[id + (arabic ? '-ar' : '')] = await renderThumbnail(
@@ -43,21 +46,118 @@ try {
 				arabic
 			);
 		}
-		for (const arabic of [false, true]) {
-			for (const family of animationCategories.keys())
-				for (let variant = 0; variant < variantCount(family); variant++)
-					await sample(
-						family + '-' + variant,
-						{
-							animations: { [family]: defaultAnimation(family, variant) }
-						},
-						arabic
+		if (!presetsOnly)
+			for (const arabic of [false, true]) {
+				for (const family of animationCategories.keys())
+					for (let variant = 0; variant < variantCount(family); variant++)
+						await sample(
+							family + '-' + variant,
+							{
+								animations: { [family]: defaultAnimation(family, variant) }
+							},
+							arabic
+						);
+			}
+		{
+			const { invoke } = window.__TAURI_INTERNALS__;
+			const { screenCatalogue } = await import('/src/lib/core/screenEffects.ts');
+			const { subtitleEchoLayers } = await import('/src/lib/render/subtitleEcho.ts');
+			/** @param {object} combo Authored layer. @param {boolean} arabic Lead script.
+			 * @param {boolean} paired Include both rows. @returns {object} Timed sample for the native renderer. */
+			function row(combo, arabic, paired) {
+				const styles = {
+					'font-family': arabic ? 'Hafs' : 'Georgia',
+					'font-size': arabic ? (paired ? 49 : 55) : paired ? 32 : 47,
+					'text-color': arabic ? '#ffffff' : '#f1f5ff',
+					'horizontal-text-alignment': 'center',
+					'vertical-position': paired ? (arabic ? -24 : 53) : 0,
+					width: 96,
+					'fit-text-to-box': false,
+					...combo.look
+				};
+				for (const [slot, animation] of Object.entries(
+					orientCombination(combo, arabic).animations
+				)) {
+					const group = effectGroups.find((g) => g.category === animationCategories[slot]);
+					if (group) styles[group.toggle] = true;
+					styles['animation-' + slot] = JSON.stringify(
+						+slot === 11
+							? {
+									...animation,
+									appearance: { ...animation.appearance, color: combo.look['wbw-color'] }
+								}
+							: animation
 					);
-			for (const [index, combo] of combinations.entries())
-				await sample('mix-' + index, combo, arabic);
+				}
+				return {
+					id: arabic ? 'arabic' : 'sample',
+					subtitle: true,
+					z: arabic ? 1 : 2,
+					styles,
+					runs: (arabic
+						? ['فَإِنَّ ', 'مَعَ ', 'الْعُسْرِ ', 'يُسْرًا']
+						: ['With ', 'hardship ', 'comes ', 'ease']
+					).map((text, i) => ({ text, words: [i] })),
+					times: [
+						[0, 460],
+						[460, 780],
+						[780, 1420],
+						[1420, 2000]
+					],
+					background: [],
+					ranges: [[0, 2000]]
+				};
+			}
+			for (const [i, combo] of combinations.entries()) {
+				const fx = combo.screen,
+					def = screenCatalogue[fx.kind];
+				const knobs = Array(8).fill(0);
+				Object.keys(def.controls).forEach((key, j) => (knobs[j] = fx.controls[key] / 100));
+				const screen = [
+					{
+						z: 3,
+						code: def.code,
+						start: 0,
+						end: 2000,
+						fadeIn: 0,
+						fadeOut: 0,
+						speed: fx.speed / 100,
+						seed: fx.seed,
+						opacity: 1,
+						intensity: fx.intensity / 100,
+						tint: [1, 3, 5].map((j) => parseInt((fx.tint || '#ffffff').slice(j, j + 2), 16) / 255),
+						protection: fx.protect ? fx.strength / 100 : 0,
+						margin: fx.margin,
+						blend: fx.blend,
+						knobs
+					}
+				];
+				for (const suffix of ['-ar', '-pair', '']) {
+					const rows = [
+						{
+							id: 'global',
+							styles: { 'overlay-enable': 1, 'overlay-color': '#142438', 'overlay-opacity': 1 }
+						}
+					];
+					const lead = row(combo, !!suffix, suffix === '-pair');
+					rows.push(...subtitleEchoLayers(lead), lead);
+					if (suffix === '-pair') rows.push(row(combo.translation, false, true));
+					const jpeg = await invoke('render_preset_preview', {
+						media: { duration: 2, videos: [], audios: [], screen },
+						timeMs: 800,
+						frameTimes: frames.map((t) => t * 2 + 40),
+						caption: { start: 0, end: 2000, size: [420, 252], output: [160, 96], rows }
+					});
+					const bytes = new Uint8Array(jpeg);
+					let binary = '';
+					for (let j = 0; j < bytes.length; j += 32768)
+						binary += String.fromCharCode(...bytes.subarray(j, j + 32768));
+					images['mix-' + i + suffix] = 'data:image/jpeg;base64,' + btoa(binary);
+				}
+			}
 		}
 		return images;
-	});
+	}, process.argv.includes('--presets'));
 	await mkdir('static/styles/animations', { recursive: true });
 	for (const [name, url] of Object.entries(images))
 		await writeFile(

@@ -203,7 +203,8 @@
 			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
 			transitionHover,
-			screenPreview.held ?? screenPreview.preset ?? screenPreview.effect
+			screenPreview.held ?? screenPreview.preset ?? screenPreview.effect,
+			effectPreview.value?.screen
 		);
 		if (screenPreview.bypass && !screenPreview.held) media.screen = [];
 		// Les deux minutes de montage supplémentaires ne font pas partie de la source exportable.

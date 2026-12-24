@@ -7,6 +7,7 @@
 
 <script lang="ts">
 	import { tick, onDestroy, untrack } from 'svelte';
+	import { setupMobileModalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -61,7 +62,12 @@
 	let query = $state('');
 	let migration = $state.raw<Awaited<ReturnType<typeof discover>> | 'previews'>();
 	let search: HTMLInputElement;
+	let panel: HTMLDivElement;
 	let content: HTMLElement;
+
+	$effect(() => {
+		if (mobile) return setupMobileModalSheet(panel, () => resolve(false));
+	});
 	const tab = $derived<Tab>(ui.settingsTab === 'contact' ? 'about' : ui.settingsTab);
 	const list = $derived(mobile && index);
 	const names = $derived({ ...$t, shortcuts: $LL.settings.shortcuts });
@@ -109,11 +115,12 @@
 	const targets = $derived([
 		['theme', $LL.settings.theme(), 'themes', 'dark light blue green sepia neon'],
 		['theme', $LL.common.language(), 'language', 'language langue'],
+		['theme', $LL.settings.editorPanelScale(), 'ui-size', 'zoom scale taille'],
 		['theme', $LL.settings.intensity(), 'intensity'],
 		['theme', $LL.settings.dimmedModalBackdrop(), 'backdrop', 'blur flou'],
 		...(!isAndroid ? [['notifications', $LL.settings.notifications(), 'notifications']] : []),
 		...(display.compact
-			? [['user-interface', $LL.settings.userInterface(), 'density', 'zoom density densité']]
+			? [['user-interface', $LL.settings.userInterface(), 'density', 'density densité']]
 			: []),
 		['default-values', $LL.settings.showTimelineVideoThumbnails(), 'thumbnail', 'timeline'],
 		['default-values', $t.duration(), 'transition', 'transition fade fondu'],
@@ -260,6 +267,7 @@
 {/snippet}
 <div
 	class="preferences"
+	bind:this={panel}
 	inert={!!migration}
 	role="dialog"
 	aria-modal="true"
@@ -594,15 +602,9 @@
 		color: var(--accent-primary);
 	}
 	@media (width<64rem) {
-		.preferences {
-			width: 100vw;
-			height: calc(var(--visible-height, 100dvh) - var(--modal-top) - env(safe-area-inset-bottom));
-			border: none;
-			border-radius: 0;
-		}
 		header {
-			height: 52px;
-			padding: 0 12px;
+			height: 64px;
+			padding: 12px 12px 0;
 			gap: 8px;
 			font-size: 16px;
 		}

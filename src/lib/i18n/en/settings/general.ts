@@ -1,6 +1,6 @@
 export default {
 	userInterface: 'User interface',
-	editorPanelScale: 'Interface size',
+	editorPanelScale: 'UI size',
 	editorPanelScaleDescription:
 		'Adjust the size of supported interface elements throughout the app.',
 	settings: 'Settings',

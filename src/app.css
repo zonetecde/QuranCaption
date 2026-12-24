@@ -693,7 +693,8 @@ html[dir='rtl'] .rtl-mirror {
 }
 
 :root {
-	--modal-top: max(44px, calc(env(safe-area-inset-top, 0px) + 16px));
+	--modal-top: max(44px, calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1) + 16px));
+	--modal-bottom: calc(env(safe-area-inset-bottom) / var(--ui-scale, 1));
 }
 
 .modal-wrapper {
@@ -701,7 +702,7 @@ html[dir='rtl'] .rtl-mirror {
 	top: var(--titlebar-height);
 	padding-bottom: var(--titlebar-height);
 	left: 0;
-	width: 100vw;
+	width: calc(100vw / var(--ui-scale, 1));
 	height: 100vh;
 	z-index: 999;
 	display: flex;
@@ -713,15 +714,28 @@ html[dir='rtl'] .rtl-mirror {
 	.modal-wrapper {
 		top: 0;
 		height: var(--visible-height, 100dvh);
-		padding: var(--modal-top) 0 env(safe-area-inset-bottom);
+		padding: var(--modal-top) 0 var(--modal-bottom);
 	}
 	.modal-wrapper > :not(.compact-sheet-content) {
 		max-height: 100%;
 		overflow-y: auto;
 	}
-	.compact-scale {
-		zoom: var(--compact-scale, 1);
-	}
+}
+
+.platform-android {
+	zoom: var(--ui-scale, 1);
+}
+
+.platform-android [data-display] {
+	padding: calc(env(safe-area-inset-top) / var(--ui-scale, 1))
+		calc(env(safe-area-inset-right) / var(--ui-scale, 1))
+		calc(env(safe-area-inset-bottom) / var(--ui-scale, 1))
+		calc(env(safe-area-inset-left) / var(--ui-scale, 1));
+}
+
+/* Le montage et la prévisualisation utilisent les coordonnées tactiles de la WebView. */
+.platform-android :is(.timeline-section, #video-preview-section) {
+	zoom: calc(1 / var(--ui-scale, 1));
 }
 
 .compact-sheet-wrapper {
@@ -749,7 +763,7 @@ html[dir='rtl'] .rtl-mirror {
 	margin: 0 !important;
 	border-radius: 1rem 1rem 0 0 !important;
 	overflow: auto;
-	padding-bottom: env(safe-area-inset-bottom);
+	padding-bottom: var(--modal-bottom);
 	transition: transform 180ms ease-out;
 }
 
@@ -967,9 +981,9 @@ button[aria-busy='true'] {
 	inset: auto 0 0;
 	margin-inline: auto;
 	max-height: 76dvh;
-	width: min(100vw, 26rem);
-	max-width: 100vw;
-	padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+	width: min(100%, 26rem);
+	max-width: 100%;
+	padding: 6px 6px calc(6px + var(--modal-bottom));
 	border-radius: 16px 16px 0 0;
 	font-size: 0.9375rem;
 }

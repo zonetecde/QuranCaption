@@ -36,6 +36,7 @@ import { applyNativeCss } from './nativeCss';
 import { videoSchedule } from './nativeProject';
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
+import { subtitleEchoLayers } from './subtitleEcho';
 import { animationKeys } from '$lib/classes/styles/definitions/animations';
 import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
@@ -648,7 +649,10 @@ function layers(
 				row.id === 'global' ||
 				!flags[row.id.replace(/^(surah-name|reciter-name):arabic$/, '$1')]?.hidden
 		)
-		.sort((a, b) => a.z - b.z);
+		.sort((a, b) => a.z - b.z)
+		.flatMap((row) =>
+			row.subtitle && row.styles['animation-12'] ? [...subtitleEchoLayers(row), row] : row
+		);
 }
 
 /** @param {Clip} clip Segment affiché. @param {Map<number,[number,number]>} ayahs Plages des occurrences.

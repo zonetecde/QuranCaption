@@ -72,7 +72,7 @@ it('detects changes to the editor catalogue used by the API', () => {
 		transitions: transitionCatalog
 	});
 	expect(createHash('sha256').update(catalogue).digest('hex')).toBe(
-		'86eb79f1f2d72ebd4b1a318fb34cfe9b14b2ab0fb87d2c5b6ba581b1d546b25c'
+		'a439ac422f08f05d068f6f3d1465fcf3589ec540188e3d0fa556f5cd5fe9c476'
 	);
 });
 it('keeps an existing fade, creates one transaction and reopens both editions and rain', async () => {

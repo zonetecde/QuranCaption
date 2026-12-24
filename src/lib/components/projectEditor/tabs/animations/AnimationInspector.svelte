@@ -42,7 +42,7 @@
 	let { layer }: { layer: string } = $props();
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
 	const slots = $derived(
-		[0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+		[0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 			.filter((f) => supportsAnimation(scope, f))
 			.map((family) => ({
 				family,

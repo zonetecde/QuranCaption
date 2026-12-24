@@ -22,7 +22,8 @@ export const familyNames = derived([animationLabels, studioLabels], ([a, s]) => 
 	s.shadow(),
 	s['text-neon'](),
 	s.filters(),
-	s['word-by-word-highlight']()
+	s['word-by-word-highlight'](),
+	a.wholeSubtitle()
 ]);
 
 /** @param {number} family Native slot. @param {Animation} a Settings. @param {string} key Control.

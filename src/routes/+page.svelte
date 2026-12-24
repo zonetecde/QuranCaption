@@ -13,6 +13,8 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { discordService } from '$lib/services/app/DiscordService';
+	import { getCurrentWebview } from '@tauri-apps/api/webview';
+	import { isTauri } from '@tauri-apps/api/core';
 	import { getCurrentWindow, type CloseRequestedEvent } from '@tauri-apps/api/window';
 	import { onDestroy, onMount } from 'svelte';
 	import { Toaster } from 'svelte-5-french-toast';
@@ -47,15 +49,26 @@
 	onMount(() => {
 		if (isAndroid) return setupAndroidBackGuard();
 	});
+	let desktopZoom = 0;
+	$effect(() => {
+		if (isAndroid || !isTauri()) return;
+		const percent = globalState.settings?.persistentUiState.desktopScalePercent ?? 0;
+		if (percent === desktopZoom) return;
+		desktopZoom = percent;
+		void getCurrentWebview()
+			.setZoom(1 + percent / 100)
+			.catch(console.error);
+	});
 	$effect(() => {
 		const styles = document.documentElement.style;
-		styles.setProperty(
-			'--compact-scale',
-			String(1 + (globalState.settings?.persistentUiState.editorPanelScalePercent ?? -15) / 100)
-		);
-		if (display.visibleHeight) styles.setProperty('--visible-height', display.visibleHeight + 'px');
+		const scale = isAndroid
+			? 1 + (globalState.settings?.persistentUiState.editorPanelScalePercent ?? -15) / 100
+			: 1;
+		if (isAndroid) styles.setProperty('--ui-scale', String(scale));
+		if (display.visibleHeight)
+			styles.setProperty('--visible-height', display.visibleHeight / scale + 'px');
 		return () => {
-			styles.removeProperty('--compact-scale');
+			styles.removeProperty('--ui-scale');
 			styles.removeProperty('--visible-height');
 		};
 	});
@@ -97,7 +110,7 @@
 	class:editor-shell={!!globalState.currentProject}
 	class:comfortable={globalState.settings?.persistentUiState.comfortableEditor}
 	data-display={display.mode}
-	style:height={isAndroid && display.visibleHeight ? `${display.visibleHeight}px` : undefined}
+	style:height={isAndroid ? 'var(--visible-height, 100dvh)' : undefined}
 >
 	<!-- Barre de titre fixe -->
 	<TitleBar />

@@ -94,18 +94,32 @@
 			mockText: 'rgba(255,255,255,0.1)'
 		}
 	]);
-	let interfaceCopy = $derived(
-		$LL.settings as unknown as {
-			userInterface: () => string;
-			editorPanelScale: () => string;
-			editorPanelScaleDescription: () => string;
-		}
-	);
+	const sizeKey = isAndroid ? 'editorPanelScalePercent' : 'desktopScalePercent';
+	const sizes = isAndroid
+		? [100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40]
+		: [125, 120, 115, 110, 105, 100, 95, 90, 85, 80, 75];
 </script>
 
 <div class="space-y-4">
-	<h3>{interfaceCopy.userInterface()}</h3>
+	<h3>{$LL.settings.userInterface()}</h3>
 	<div data-setting="language" class="language"><LanguageSwitcher /></div>
+	{#if globalState.settings}
+		<label
+			class="flex items-center justify-between gap-4 text-[13px] font-semibold"
+			data-setting="ui-size"
+		>
+			{$LL.settings.editorPanelScale()}
+			<select
+				class="min-w-[145px] bg-primary font-normal"
+				bind:value={globalState.settings.persistentUiState[sizeKey]}
+				onchange={() => void Settings.save()}
+			>
+				{#each sizes as size}
+					<option value={size - 100}>{size}%</option>
+				{/each}
+			</select>
+		</label>
+	{/if}
 	{#if !isAndroid && globalState.settings}
 		<label class="flex items-center justify-between gap-4" data-setting="notifications">
 			<span
@@ -191,35 +205,6 @@
 					</select></label
 				>
 			{/if}
-			<div class="space-y-4">
-				<h3 class="text-lg font-medium text-primary">{interfaceCopy.userInterface()}</h3>
-				<p class="text-sm text-thirdly">{interfaceCopy.editorPanelScaleDescription()}</p>
-
-				{#if globalState.settings}
-					<div class="rounded-xl border border-color bg-primary p-4 space-y-3">
-						<div class="flex items-center justify-between gap-3">
-							<label for="editor-panel-scale" class="text-sm font-medium text-primary">
-								{interfaceCopy.editorPanelScale()}
-							</label>
-							<span class="w-12 text-right font-mono text-sm text-accent-primary">
-								{globalState.settings.persistentUiState.editorPanelScalePercent > 0
-									? '+'
-									: ''}{globalState.settings.persistentUiState.editorPanelScalePercent}%
-							</span>
-						</div>
-						<input
-							id="editor-panel-scale"
-							type="range"
-							min="-60"
-							max="0"
-							step="5"
-							class="w-full accent-accent-primary"
-							bind:value={globalState.settings.persistentUiState.editorPanelScalePercent}
-							onchange={() => void Settings.save()}
-						/>
-					</div>
-				{/if}
-			</div>
 		</div>{/if}
 </div>
 

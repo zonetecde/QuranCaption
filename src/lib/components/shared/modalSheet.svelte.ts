@@ -20,7 +20,7 @@ const INTERACTIVE_SELECTOR = 'button, input, select, textarea, a, label, [conten
  * @param {() => void} onClose Fermeture du modal.
  * @returns {() => void} Nettoyage des écouteurs et styles temporaires.
  */
-function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): () => void {
+export function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): () => void {
 	const directParent = panel.parentElement;
 	const wrapper =
 		directParent &&

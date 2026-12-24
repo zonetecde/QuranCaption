@@ -7731,7 +7731,7 @@ type RootTranslation = {
 		 */
 		userInterface: string;
 		/**
-		 * I​n​t​e​r​f​a​c​e​ ​s​i​z​e
+		 * U​I​ ​s​i​z​e
 		 */
 		editorPanelScale: string;
 		/**
@@ -15237,59 +15237,95 @@ type RootTranslation = {
 			 */
 			f11v13: string;
 			/**
-			 * C​r​o​s​s​i​n​g
+			 * O​v​e​r​s​i​z​e​d​ ​E​c​h​o
+			 */
+			f12v0: string;
+			/**
+			 * S​p​l​i​t​ ​T​o​n​e​s
+			 */
+			f12v1: string;
+			/**
+			 * G​i​l​d​e​d​ ​S​t​e​p​s
+			 */
+			f12v2: string;
+			/**
+			 * C​o​u​n​t​e​r​f​l​o​w
+			 */
+			f12v3: string;
+			/**
+			 * T​w​i​n​ ​O​r​b​i​t
+			 */
+			f12v4: string;
+			/**
+			 * H​e​a​r​t​b​e​a​t
+			 */
+			f12v5: string;
+			/**
+			 * I​n​k​ ​T​i​d​e
+			 */
+			f12v6: string;
+			/**
+			 * P​e​n​d​u​l​u​m​ ​E​c​h​o
+			 */
+			f12v7: string;
+			/**
+			 * P​r​i​s​m​ ​F​a​n
+			 */
+			f12v8: string;
+			/**
+			 * R​a​i​n​f​a​l​l
 			 */
 			mix0: string;
 			/**
-			 * G​o​l​d​e​n​ ​I​n​k
+			 * G​i​l​d​e​d​ ​D​a​w​n
 			 */
 			mix1: string;
 			/**
-			 * R​e​a​d​i​n​g​ ​L​i​n​e
+			 * A​f​t​e​r​i​m​a​g​e
 			 */
 			mix2: string;
 			/**
-			 * B​r​e​a​t​h
+			 * P​o​l​a​r​ ​L​i​g​h​t​s
 			 */
 			mix3: string;
 			/**
-			 * C​a​r​t​o​u​c​h​e
+			 * R​a​i​n​ ​o​n​ ​G​l​a​s​s
 			 */
 			mix4: string;
 			/**
-			 * W​a​n​d​e​r​i​n​g​ ​L​i​g​h​t
+			 * F​i​l​m​ ​B​u​r​n
 			 */
 			mix5: string;
 			/**
-			 * W​o​r​d​ ​b​y​ ​W​o​r​d
+			 * F​i​r​e​f​l​y​ ​T​r​a​i​l
 			 */
 			mix6: string;
 			/**
-			 * N​i​g​h​t​ ​G​l​a​s​s
+			 * B​l​u​e​ ​H​o​u​r
 			 */
 			mix7: string;
 			/**
-			 * S​u​r​a​h​ ​T​i​t​l​e
+			 * V​H​S​ ​E​c​h​o
 			 */
 			mix8: string;
 			/**
-			 * C​i​n​e​m​a
+			 * F​i​r​s​t​ ​S​n​o​w
 			 */
 			mix9: string;
 			/**
-			 * S​p​o​t​l​i​g​h​t
+			 * E​m​b​e​r​ ​I​n​k
 			 */
 			mix10: string;
 			/**
-			 * R​e​f​l​e​c​t​i​o​n​s
+			 * M​e​t​e​o​r​ ​S​h​o​w​e​r
 			 */
 			mix11: string;
 			/**
-			 * S​p​e​a​k​e​r​’​s​ ​A​c​c​e​n​t
+			 * S​a​g​e​ ​&​ ​P​a​p​e​r
 			 */
 			mix12: string;
 			/**
-			 * O​l​i​v​e​ ​B​r​a​n​c​h
+			 * S​t​i​l​l​ ​W​a​t​e​r​s
 			 */
 			mix13: string;
 		};
@@ -15318,6 +15354,46 @@ type RootTranslation = {
 			 * A​n​i​m​a​t​e​ ​s​u​b​t​i​t​l​e​ ​e​f​f​e​c​t​s​ ​s​u​c​h​ ​a​s​ ​s​h​a​d​o​w​s​,​ ​o​u​t​l​i​n​e​s​ ​a​n​d​ ​g​l​o​w​.
 			 */
 			effectsHint: string;
+			/**
+			 * T​e​x​t​ ​e​c​h​o​e​s
+			 */
+			wholeSubtitle: string;
+			/**
+			 * C​o​p​y​ ​s​i​z​e
+			 */
+			echoSize: string;
+			/**
+			 * C​o​p​y​ ​o​p​a​c​i​t​y
+			 */
+			echoOpacity: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​o​f​f​s​e​t
+			 */
+			echoX: string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​o​f​f​s​e​t
+			 */
+			echoY: string;
+			/**
+			 * 1​0​0​%​ ​m​a​t​c​h​e​s​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​t​e​x​t​ ​s​i​z​e​.
+			 */
+			echoSizeHelp: string;
+			/**
+			 * A​d​j​u​s​t​ ​t​h​e​ ​v​i​s​i​b​i​l​i​t​y​ ​o​f​ ​t​h​e​ ​c​o​p​i​e​s​ ​b​e​h​i​n​d​ ​t​h​e​ ​s​u​b​t​i​t​l​e​.
+			 */
+			echoOpacityHelp: string;
+			/**
+			 * M​o​v​e​ ​t​h​e​ ​c​o​p​i​e​s​ ​s​i​d​e​w​a​y​s​ ​a​s​ ​a​ ​p​e​r​c​e​n​t​a​g​e​ ​o​f​ ​t​h​e​ ​f​o​n​t​ ​s​i​z​e​.
+			 */
+			echoXHelp: string;
+			/**
+			 * M​o​v​e​ ​t​h​e​ ​c​o​p​i​e​s​ ​v​e​r​t​i​c​a​l​l​y​ ​a​s​ ​a​ ​p​e​r​c​e​n​t​a​g​e​ ​o​f​ ​t​h​e​ ​f​o​n​t​ ​s​i​z​e​.
+			 */
+			echoYHelp: string;
+			/**
+			 * C​h​o​o​s​e​ ​A​p​p​l​y​ ​F​u​l​l​ ​L​o​o​k​ ​i​n​ ​G​l​o​b​a​l​ ​t​o​ ​i​n​c​l​u​d​e​ ​s​c​r​e​e​n​ ​e​f​f​e​c​t​s​ ​w​i​t​h​ ​t​h​e​ ​A​r​a​b​i​c​ ​a​n​d​ ​i​t​s​ ​t​r​a​n​s​l​a​t​i​o​n​.
+			 */
+			sceneHint: string;
 			/**
 			 * T​h​e​s​e​ ​p​r​e​s​e​t​s​ ​c​o​m​b​i​n​e​ ​s​e​v​e​r​a​l​ ​a​n​i​m​a​t​i​o​n​s​ ​i​n​t​o​ ​a​ ​r​e​a​d​y​-​t​o​-​u​s​e​ ​s​e​q​u​e​n​c​e​.
 			 */
@@ -26141,7 +26217,7 @@ export type TranslationFunctions = {
 		 */
 		userInterface: () => LocalizedString;
 		/**
-		 * Interface size
+		 * UI size
 		 */
 		editorPanelScale: () => LocalizedString;
 		/**
@@ -33480,59 +33556,95 @@ export type TranslationFunctions = {
 			 */
 			f11v13: () => LocalizedString;
 			/**
-			 * Crossing
+			 * Oversized Echo
+			 */
+			f12v0: () => LocalizedString;
+			/**
+			 * Split Tones
+			 */
+			f12v1: () => LocalizedString;
+			/**
+			 * Gilded Steps
+			 */
+			f12v2: () => LocalizedString;
+			/**
+			 * Counterflow
+			 */
+			f12v3: () => LocalizedString;
+			/**
+			 * Twin Orbit
+			 */
+			f12v4: () => LocalizedString;
+			/**
+			 * Heartbeat
+			 */
+			f12v5: () => LocalizedString;
+			/**
+			 * Ink Tide
+			 */
+			f12v6: () => LocalizedString;
+			/**
+			 * Pendulum Echo
+			 */
+			f12v7: () => LocalizedString;
+			/**
+			 * Prism Fan
+			 */
+			f12v8: () => LocalizedString;
+			/**
+			 * Rainfall
 			 */
 			mix0: () => LocalizedString;
 			/**
-			 * Golden Ink
+			 * Gilded Dawn
 			 */
 			mix1: () => LocalizedString;
 			/**
-			 * Reading Line
+			 * Afterimage
 			 */
 			mix2: () => LocalizedString;
 			/**
-			 * Breath
+			 * Polar Lights
 			 */
 			mix3: () => LocalizedString;
 			/**
-			 * Cartouche
+			 * Rain on Glass
 			 */
 			mix4: () => LocalizedString;
 			/**
-			 * Wandering Light
+			 * Film Burn
 			 */
 			mix5: () => LocalizedString;
 			/**
-			 * Word by Word
+			 * Firefly Trail
 			 */
 			mix6: () => LocalizedString;
 			/**
-			 * Night Glass
+			 * Blue Hour
 			 */
 			mix7: () => LocalizedString;
 			/**
-			 * Surah Title
+			 * VHS Echo
 			 */
 			mix8: () => LocalizedString;
 			/**
-			 * Cinema
+			 * First Snow
 			 */
 			mix9: () => LocalizedString;
 			/**
-			 * Spotlight
+			 * Ember Ink
 			 */
 			mix10: () => LocalizedString;
 			/**
-			 * Reflections
+			 * Meteor Shower
 			 */
 			mix11: () => LocalizedString;
 			/**
-			 * Speaker’s Accent
+			 * Sage & Paper
 			 */
 			mix12: () => LocalizedString;
 			/**
-			 * Olive Branch
+			 * Still Waters
 			 */
 			mix13: () => LocalizedString;
 		};
@@ -33561,6 +33673,46 @@ export type TranslationFunctions = {
 			 * Animate subtitle effects such as shadows, outlines and glow.
 			 */
 			effectsHint: () => LocalizedString;
+			/**
+			 * Text echoes
+			 */
+			wholeSubtitle: () => LocalizedString;
+			/**
+			 * Copy size
+			 */
+			echoSize: () => LocalizedString;
+			/**
+			 * Copy opacity
+			 */
+			echoOpacity: () => LocalizedString;
+			/**
+			 * Horizontal offset
+			 */
+			echoX: () => LocalizedString;
+			/**
+			 * Vertical offset
+			 */
+			echoY: () => LocalizedString;
+			/**
+			 * 100% matches the original text size.
+			 */
+			echoSizeHelp: () => LocalizedString;
+			/**
+			 * Adjust the visibility of the copies behind the subtitle.
+			 */
+			echoOpacityHelp: () => LocalizedString;
+			/**
+			 * Move the copies sideways as a percentage of the font size.
+			 */
+			echoXHelp: () => LocalizedString;
+			/**
+			 * Move the copies vertically as a percentage of the font size.
+			 */
+			echoYHelp: () => LocalizedString;
+			/**
+			 * Choose Apply Full Look in Global to include screen effects with the Arabic and its translation.
+			 */
+			sceneHint: () => LocalizedString;
 			/**
 			 * These presets combine several animations into a ready-to-use sequence.
 			 */

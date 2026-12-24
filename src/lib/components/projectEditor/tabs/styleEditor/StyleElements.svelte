@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 
@@ -42,7 +43,8 @@
 			data-category={item.id}
 			class:selected={layer === item.id}
 			onchange={({ target }) => {
-				if (target instanceof HTMLInputElement && target.checked) selectElement(item.id);
+				if (!isAndroid && target instanceof HTMLInputElement && target.checked)
+					selectElement(item.id);
 			}}
 		>
 			<button

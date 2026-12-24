@@ -174,7 +174,17 @@
 					alt=""
 					loading="lazy"
 					decoding="async"
-					src={thumbnailSource(scope.layer, '/styles/animations/' + id, thumbnail)}
+					src={combo?.translation && scope.styles && scope.project.kind === 'recitation'
+						? '/styles/animations/mix-' +
+							variant +
+							(scope.project.content.projectTranslation.addedTranslationEditions.length
+								? '-pair.jpg'
+								: '-ar.jpg')
+						: thumbnailSource(
+								scope.layer,
+								'/styles/animations/' + (combo?.translation ? 'mix-' + variant : id),
+								thumbnail
+							)}
 					style:--rest={family === 0
 						? '-20%'
 						: family === 1

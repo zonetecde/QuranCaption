@@ -1,3 +1,5 @@
+import type { Layer } from '$lib/render/nativeCaptions';
+import { subtitleEchoLayers } from '$lib/render/subtitleEcho';
 import { invoke } from '@tauri-apps/api/core';
 import type { SavedEffect } from '$lib/editor/styles/styleEffects';
 
@@ -32,7 +34,7 @@ export async function renderThumbnail(
 ): Promise<string> {
 	const revealStyles = String(values['animation-11'] ?? '').includes('"variant":11');
 	const words = frameTimes || values['wbw-enable'];
-	const jpeg = await invoke<ArrayBuffer>('render_preset_preview', {
+	const payload = {
 		media: { duration: 1, videos: [], audios: [] },
 		timeMs: 500,
 		frameTimes,
@@ -44,6 +46,8 @@ export async function renderThumbnail(
 			rows: [
 				{
 					id: 'global',
+					z: 0,
+					runs: [],
 					styles: { 'overlay-enable': 1, 'overlay-color': '#304459', 'overlay-opacity': 1 }
 				},
 				{
@@ -78,9 +82,13 @@ export async function renderThumbnail(
 					background: [],
 					ranges: [[0, 1000]]
 				}
-			]
+			] as Layer[]
 		}
-	});
+	};
+	const rows = payload.caption.rows;
+	const sample = rows[1];
+	if (values['animation-12']) rows.splice(1, 0, ...subtitleEchoLayers(sample));
+	const jpeg = await invoke<ArrayBuffer>('render_preset_preview', payload);
 	const bytes = new Uint8Array(jpeg);
 	let binary = '';
 	for (let i = 0; i < bytes.length; i += 32768)

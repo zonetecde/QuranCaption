@@ -77,6 +77,10 @@
 		| 'stagger'
 		| 'fadeIn'
 		| 'fadeOut'
+		| 'echoSize'
+		| 'echoOpacity'
+		| 'echoX'
+		| 'echoY'
 		| 'moveDuration',
 	value: number,
 	min: number,
@@ -84,7 +88,7 @@
 	sliderMax: number
 )}
 	{@const name = fieldLabel(family, a, key)}
-	{@const percent = key === 'intensity' || key === 'stagger'}
+	{@const percent = key === 'intensity' || key === 'stagger' || key.startsWith('echo')}
 	{@const label = $labels[name]()}
 	<div class="field" data-field={key}>
 		{@render caption(key, label, $labels[(name + 'Help') as keyof typeof $labels]())}
@@ -120,6 +124,16 @@
 	</div>
 {/snippet}
 <div class="controls">
+	{#if family === 12}
+		{@const defaults = defaultAnimation(family, a.variant)}
+		<details open>
+			<InspectorHeading title={$labels.wholeSubtitle()} />
+			{@render number('echoSize', a.echoSize ?? defaults.echoSize!, 25, 400, 250)}
+			{@render number('echoOpacity', a.echoOpacity ?? defaults.echoOpacity!, 0, 100, 100)}
+			{@render number('echoX', a.echoX ?? defaults.echoX!, -400, 400, 400)}
+			{@render number('echoY', a.echoY ?? defaults.echoY!, -400, 400, 400)}
+		</details>
+	{/if}
 	<details open>
 		<InspectorHeading title={$labels.timing()} />
 		<div class="field" data-field="sync">

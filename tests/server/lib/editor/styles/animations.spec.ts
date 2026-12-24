@@ -1,3 +1,5 @@
+import { recitationScreenId, screenDefaults, validScreen } from '$lib/core/screenEffects';
+import { nativeMedia } from '$lib/render/nativeProject';
 import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import {
 	wordGesture,
@@ -63,7 +65,7 @@ function target(): EffectScope {
 }
 
 it.each(locales)(
-	'resolves all 126 labels, both directions and all combinations in %s',
+	'resolves all 135 labels, both directions and all combinations in %s',
 	(locale) => {
 		loadLocale(locale);
 		setLocale(locale);
@@ -77,7 +79,7 @@ it.each(locales)(
 				if (family !== 1) count++;
 			}
 		}
-		expect(count).toBe(126);
+		expect(count).toBe(135);
 		for (const index of combinations.keys()) expect(combinationName(index).trim()).toBeTruthy();
 	}
 );
@@ -86,7 +88,8 @@ it('limits full looks to declared properties and groups each application into on
 	const scope = target();
 	const { history } = getProjectSession(scope.project);
 	const before = encodeProject(scope.project).content;
-	for (const combo of combinations) {
+	for (const item of combinations) {
+		const combo = orientCombination(item, true);
 		const plain = combinationPatch(scope, combo, false);
 		const full = combinationPatch(scope, combo, true);
 		const { 'wbw-color': color, ...other } = combo.look;
@@ -110,6 +113,108 @@ it('limits full looks to declared properties and groups each application into on
 	}
 	expect(history.redo()).toBe(true);
 	expect(getAnimation(scope, 0)).toEqual(combinations.at(-1)!.animations[0]);
+});
+
+it('previews and applies a paired scene in one undo step without replacing manual screens', async () => {
+	const { effectPreview, previewCombination } = await import(
+		'$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte'
+	);
+	const scope = target();
+	const { project } = scope;
+	const edition = project.content.projectTranslation.addedTranslationEditions[0].name;
+	const other = animationScope(project, edition);
+	const screen = project.content.screenEffects;
+	screen['screen:manual'] = screenDefaults('stars');
+	const before = encodeProject(project).content;
+	const combo = combinations[0];
+	previewCombination(scope, combo, true);
+	expect(parseAnimation(effectPreview.value?.(other.styles!.findStyle('animation-0')!))).toEqual(
+		combo.translation!.animations[0]
+	);
+	expect(effectPreview.value?.screen?.kind).toBe('rain');
+	expect(encodeProject(project).content).toEqual(before);
+	effectPreview.value = undefined;
+	applyCombination(other, combo, true);
+	expect(getAnimation(scope, 0)).toEqual(combo.animations[0]);
+	expect(getAnimation(other, 0)).toEqual(combo.translation!.animations[0]);
+	expect(validScreen(screen[recitationScreenId])).toBe(true);
+	expect(nativeMedia(project).screen.map((fx) => fx.code)).toContain(0);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(encodeProject(project).content).toEqual(before);
+});
+
+it('replaces the preceding scene without retaining its echo or removing custom motion', () => {
+	const scope = target();
+	applyCombination(scope, combinations[2], true);
+	expect(getAnimation(scope, 12)).toEqual(defaultAnimation(12, 0));
+	const reopened = decodeProject(encodeProject(scope.project));
+	const rows = nativeCaptions(reopened, 30, [1000, 1100])[0].rows;
+	const echo = rows.find((row) => row.id.startsWith('arabic-echo-'));
+	const lead = rows.find((row) => row.id === 'arabic');
+	expect(echo?.runs.length).toBeGreaterThan(0);
+	expect(echo?.runs).toEqual(lead?.runs);
+	expect(echo?.ranges).toEqual(lead?.ranges);
+	expect(rows.indexOf(echo!)).toBeLessThan(rows.indexOf(lead!));
+	expect(reopened.content.screenEffects[recitationScreenId].kind).toBe('fog');
+	const custom = { variant: 3, intensity: 0.31 };
+	applyAnimation(scope, 8, custom);
+	applyCombination(scope, combinations[1], true);
+	expect(getAnimation(scope, 2)).toBeUndefined();
+	expect(getAnimation(scope, 8)).toEqual(custom);
+	expect(getProjectSession(scope.project).history.undo()).toBe(true);
+	expect(getAnimation(scope, 12)).toEqual(defaultAnimation(12, 0));
+});
+
+it('keeps mirrored slides independent of reading direction and echoes independent of classic loops', () => {
+	const scope = target();
+	for (const i of [2, 3, 9, 11]) {
+		const combo = combinations[i];
+		for (const edge of [0, 1]) {
+			expect(combo.animations[edge]).toMatchObject(
+				i === 2 || i === 9 ? { variant: 2 } : { variant: 6, reverse: true }
+			);
+			expect(combo.translation!.animations[edge]).toMatchObject(
+				i === 2 || i === 9 ? { variant: 1 } : { variant: 6, reverse: false }
+			);
+		}
+	}
+	applyAnimation(scope, 2, defaultAnimation(2, 7));
+	for (let i = 0; i < variantCount(12); i++) {
+		const echo = { ...defaultAnimation(12, i), echoOpacity: 0.32, echoY: -0.8 };
+		applyAnimation(scope, 12, echo);
+		const loaded = decodeProject(encodeProject(scope.project));
+		const other = animationScope(loaded, 'arabic');
+		expect(getAnimation(other, 12)).toEqual(echo);
+		expect(getAnimation(other, 2)).toEqual(defaultAnimation(2, 7));
+		const copy = nativeCaptions(loaded, 30, [1000, 1100])[0].rows.find((r) =>
+			r.id.startsWith('arabic-echo-')
+		);
+		expect(copy?.styles['group-opacity']).toBeGreaterThan(0);
+	}
+	applyAnimation(scope, 12);
+	expect(getAnimation(scope, 2)).toEqual(defaultAnimation(2, 7));
+});
+
+it('limits paired motion to selected clips and reserves screen changes for a global full look', () => {
+	const scope = target();
+	const { project } = scope;
+	const other = animationScope(
+		project,
+		project.content.projectTranslation.addedTranslationEditions[0].name
+	);
+	const combo = combinations[0];
+	applyCombination({ ...scope, clips: [33] }, combo, true);
+	expect(getAnimation({ ...other, clips: [33] }, 0)).toEqual(combo.translation!.animations[0]);
+	expect(getAnimation(other, 0)).not.toEqual(combo.translation!.animations[0]);
+	expect(project.content.screenEffects).toEqual({});
+	applyCombination(scope, combo, false);
+	expect(project.content.screenEffects).toEqual({});
+	for (const scene of combinations) {
+		expect(validScreen(scene.screen!)).toBe(true);
+		expect(scene.screen?.protect).toBe(false);
+		applyCombination(scope, scene, true);
+	}
+	expect(Object.keys(project.content.screenEffects)).toEqual([recitationScreenId]);
 });
 
 it('keeps global, mixed, cleared and inherited slots separate across save and reopening', () => {
@@ -233,14 +338,13 @@ it('limits free text to compatible effects and preserves motion on embedded elem
 	track.locked = false;
 	project.content.layerFlags[layer] = { locked: true };
 	applyAnimation(scope, 0);
-	expect(getAnimation(scope, 0)).toEqual({ variant: 1, duration: 1000 });
+	expect(getAnimation(scope, 0)).toEqual(combinations[0].animations[0]);
 	applyCombination(animationScope(project, 'surah-name'), combinations[8], true);
 	const loaded = decodeProject(encodeProject(project));
-	expect(getAnimation(animationScope(loaded, layer), 0)).toEqual({ variant: 1, duration: 1000 });
-	expect(getAnimation(animationScope(loaded, 'surah-name'), 0)).toEqual({
-		variant: 15,
-		duration: 1000
-	});
+	expect(getAnimation(animationScope(loaded, layer), 0)).toEqual(combinations[0].animations[0]);
+	expect(getAnimation(animationScope(loaded, 'surah-name'), 0)).toEqual(
+		combinations[8].animations[0]
+	);
 });
 
 it('excludes the hover patch from history, saved documents and unselected clips', async () => {
@@ -253,7 +357,7 @@ it('excludes the hover patch from history, saved documents and unselected clips'
 	previewCombination({ ...scope, clips: [33] }, combinations[0], true);
 	const slot = scope.styles!.findStyle('animation-0')!;
 	expect(effectPreview.value?.(slot, 44)).toBeUndefined();
-	expect(parseAnimation(effectPreview.value?.(slot, 33))).toEqual({ variant: 1, duration: 1000 });
+	expect(parseAnimation(effectPreview.value?.(slot, 33))).toEqual(combinations[0].animations[0]);
 	expect(encodeProject(scope.project).content).toEqual(before);
 	expect(history.undo()).toBe(false);
 	effectPreview.value = undefined;

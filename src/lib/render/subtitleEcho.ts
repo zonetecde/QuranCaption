@@ -1,0 +1,65 @@
+import {
+	animationList,
+	parseAnimation,
+	subtitleEchoes
+} from '$lib/classes/styles/definitions/animations';
+import type { Layer } from './nativeCaptions';
+
+/**
+ * Génère les copies décoratives sans modifier le texte, les glyphes ou les temps de la source.
+ * @param {Layer} row Sous-titre principal.
+ * @returns {Layer[]} Calques placés sous le texte, dans l'ordre de peinture.
+ */
+export function subtitleEchoLayers(row: Layer): Layer[] {
+	const s = row.styles;
+	if (!row.runs.length || !s['animation-12']) return [];
+	const size = Number(s['font-size'] ?? 50);
+	return animationList(parseAnimation(s['animation-12'])).flatMap((effect) => {
+		const design = subtitleEchoes[effect.variant];
+		if (!design || effect.enabled === false) return [];
+		const {
+			echoSize = design.echoSize,
+			echoOpacity = design.echoOpacity,
+			echoX = design.echoX,
+			echoY = design.echoY,
+			intensity = design.intensity,
+			...motion
+		} = effect;
+		return design.layers.map(({ offset, color }) => {
+			const loop = {
+				...motion,
+				variant: design.loop,
+				intensity: intensity * Math.abs(offset),
+				reverse: offset < 0 ? !motion.reverse : motion.reverse
+			};
+			return {
+				...row,
+				id: row.id + '-echo-' + effect.variant + '-' + offset,
+				subtitle: false,
+				background: undefined,
+				curves: undefined,
+				styles: {
+					...s,
+					'text-direction': (row.id === 'arabic' && !s.speech) || s['text-direction'],
+					scale: Number(s.scale ?? 100) * echoSize,
+					'horizontal-position': Number(s['horizontal-position'] ?? 0) + size * echoX * offset,
+					'vertical-position': Number(s['vertical-position'] ?? 0) + size * echoY * offset,
+					'group-opacity': echoOpacity / Math.abs(offset),
+					'text-color': color ?? s['text-color'],
+					'animation-2': JSON.stringify(loop),
+					'animation-12': undefined,
+					'preview-motion': s['preview-motion'] === 12 ? 2 : s['preview-motion'],
+					'background-enable': false,
+					'border-enable': false,
+					'line-background-enable': false,
+					'wbw-enable': false,
+					'text-neon-enable': false,
+					'shadow-enable': false,
+					'text-glow-enable': false,
+					'outline-enable': false,
+					'effects-enable': false
+				}
+			};
+		});
+	});
+}

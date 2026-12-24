@@ -8,7 +8,8 @@ import type { Project } from '$lib/classes/project/Project';
 import { getProjectSubtitleClips } from '$lib/editor/translations/translationEdits';
 import { getSubtitleClipWordCount } from '../segmentation/review';
 import { subdivideSubtitleClips } from '../segmentation/split';
-import { getProjectSession } from '$lib/editor/session/projectSession';
+import { retained } from '$lib/editor/session/taskLocks';
+import { getProjectSession, taskTargets } from '$lib/editor/session/projectSession';
 import type { AdvancedTrimUsage } from '$lib/services/ai/AdvancedAITrimming';
 
 export type AiSubtitleSplitWord = {
@@ -321,19 +322,25 @@ export async function applyAiSubtitleSplitValidationSuccess(
 	let erroredSegments = 0;
 
 	const clips = project.content.timeline.getRecitationTrack().clips;
+	const live =
+		retained(project.detail.id) === project
+			? taskTargets(project, getProjectSubtitleClips(project))
+			: undefined;
 	const requests = new Map<
 		SubtitleClip,
 		{ segmentIndex: number; clip: SubtitleClip; boundaries: number[] }
 	>();
 	for (const success of validSegments) {
 		const { candidate, chunkEndWordIndexes } = success;
-		const { subtitle, segmentIndex } = candidate;
+		const { segmentIndex } = candidate;
+		const subtitle = live ? live(candidate.subtitle) : candidate.subtitle;
 		if (
+			!subtitle ||
 			requests.has(subtitle) ||
 			!clips.includes(subtitle) ||
 			subtitle.getVerseKey() !== candidate.verseKey ||
-			subtitle.startTime !== candidate.startTime ||
-			subtitle.endTime !== candidate.endTime ||
+			(!live &&
+				(subtitle.startTime !== candidate.startTime || subtitle.endTime !== candidate.endTime)) ||
 			subtitle.startWordIndex !== candidate.words[0]?.index ||
 			subtitle.endWordIndex !== candidate.words.at(-1)?.index
 		) {
@@ -341,7 +348,7 @@ export async function applyAiSubtitleSplitValidationSuccess(
 			erroredSegments++;
 			continue;
 		}
-		const timingError = validateSplitTimings(success);
+		const timingError = validateSplitTimings({ ...success, candidate: { ...candidate, subtitle } });
 		if (timingError) {
 			errors.push(timingError);
 			erroredSegments++;

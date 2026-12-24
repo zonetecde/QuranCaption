@@ -1,3 +1,7 @@
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
+import { writable } from '$lib/editor/session/taskLocks';
+import { taskMessages } from '$lib/i18n/tasks';
 import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -286,6 +290,8 @@ export class BatchTranslationService {
 					this.onUpdate?.(item, edition.name, 'adding');
 					await this.saveBatch(batch);
 
+					if (!writable(project, edition.name))
+						throw new Error(taskMessages(get(LL).editor).taskLocked());
 					assertTranslationsUnlocked(project, [edition.name]);
 					const translations =
 						await project.content.projectTranslation.getAllProjectSubtitlesTranslationsForProject(
@@ -611,6 +617,8 @@ export class BatchTranslationService {
 					result.skipped++;
 					return;
 				}
+				if (!writable(project, edition.name))
+					throw new Error(taskMessages(get(LL).editor).taskLocked());
 				assertTranslationsUnlocked(project, [edition.name]);
 				const candidates = buildAdvancedTrimVerseCandidates(
 					edition,
@@ -644,6 +652,8 @@ export class BatchTranslationService {
 						batch: batchIndex + 1,
 						verses: trimBatch.verses.length
 					});
+					if (!writable(project, edition.name))
+						throw new Error(taskMessages(get(LL).editor).taskLocked());
 					assertTranslationsUnlocked(project, [edition.name]);
 					const response = await runAdvancedTrimBatchStreaming({
 						apiKey: aiSettings.openAiApiKey.trim(),

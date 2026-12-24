@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -107,7 +109,8 @@
 
 <div
 	use:panelAction={() => {
-		if (!(manual && busy && manualSession?.ready)) close();
+		if (task.active) task.hide();
+		else if (!(manual && busy && manualSession?.ready)) close();
 	}}
 	class={`max-lg:max-w-full! max-lg:max-h-full! modal-surface flex flex-col relative overflow-hidden ${manualSession && manual ? 'w-[720px] max-w-[94vw] max-h-[88vh]' : shellClass}`}
 	class:speech-workspace={speechWorkspace}
@@ -119,8 +122,8 @@
 		{title}
 		{icon}
 		{subtitle}
-		{close}
-		disabled={manual && busy && manualSession?.ready}
+		close={() => (task.active ? task.hide() : close())}
+		disabled={!task.active && manual && busy && manualSession?.ready}
 	/>
 
 	{@render afterHeader?.()}

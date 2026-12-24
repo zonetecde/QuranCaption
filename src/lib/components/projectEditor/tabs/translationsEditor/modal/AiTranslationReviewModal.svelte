@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { taskMessages } from '$lib/i18n/tasks';
+
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
+	const origin = globalState.currentProject!;
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
@@ -60,9 +65,7 @@
 	let activeBatchIds = new Set<string>();
 	const chunkBuffer = new AiStreamChunkBuffer(applyBufferedChunks);
 
-	const candidates = $derived(
-		globalState.currentProject ? buildAiTranslationReviewCandidates(globalState.currentProject) : []
-	);
+	const candidates = $derived(origin ? buildAiTranslationReviewCandidates(origin) : []);
 	const batches = $derived(buildAiTranslationReviewBatches(candidates, maxBatchWords));
 	const totalSegments = $derived(
 		candidates.reduce((total, candidate) => total + candidate.segments.length, 0)
@@ -218,13 +221,13 @@
 			return;
 		}
 
-		const runBatches = [...batches];
+		const runBatches = [...batches].map((batch) => ({ ...batch, batchId: crypto.randomUUID() }));
 		const issues: AiTranslationReviewIssue[] = [];
 		const reportLines: string[] = [];
 		let blockingFailure = false;
 		let successfullyCheckedSegments = 0;
 		resetRunState();
-		const sourceProject = globalState.currentProject;
+		const sourceProject = origin;
 		if (!sourceProject) return;
 		const tracks = [...new Set(candidates.map((c) => c.edition.name))];
 		const lock = translationLock(sourceProject, tracks);
@@ -232,129 +235,156 @@
 			toast.error(lock);
 			return;
 		}
-		const valid = projectTask(sourceProject);
-		/** @returns {boolean} Session et pistes encore modifiables. */
-		const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
-		isRunning = true;
+		if (
+			!task.start({
+				project: sourceProject,
+				title: $LL.editor.reviewTranslationsWithAi(),
+				editions: tracks,
+				session,
+				reveal: (current) =>
+					current.projectEditorState.translationsEditor.checkOnlyFilters(['to review'])
+			})
+		)
+			return;
+		try {
+			const valid = task.active ? () => !task.stopped : projectTask(sourceProject);
+			/** @returns {boolean} Session et pistes encore modifiables. */
+			const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
+			isRunning = true;
 
-		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
-		if (manualMode) {
-			try {
-				manualResponses = await session.prepareBatches(
-					'translation_review',
-					runBatches,
-					validateAiTranslationReviewBatchResult,
-					/** @returns {string} Validité de la révision de départ. */
-					() => String(isCurrent())
-				);
-			} catch (error) {
-				isRunning = false;
-				if (!(error instanceof DOMException && error.name === 'AbortError')) {
-					toast.error(error instanceof Error ? error.message : String(error));
-				}
-				return;
-			}
-		}
-		activeBatchIds = new Set(runBatches.map((batch) => batch.batchId));
-		addActivity('queued', get(LL).editor.aiTranslationReviewDescription());
-
-		await runAiWorkerPool(
-			runBatches,
-			AI_TRANSLATION_REVIEW_WORKER_COUNT,
-			async (batch, batchIndex, workerIndex) => {
-				const worker = workers[workerIndex];
-				const batchLabel = get(LL).editor.batchProgress({
-					current: batchIndex + 1,
-					total: runBatches.length
-				});
-				const batchSegmentCount = batch.verses.reduce(
-					(total, verse) => total + verse.segments.length,
-					0
-				);
-				worker.batchId = batch.batchId;
-				worker.batchLabel = batchLabel;
-				worker.detail = `${batchSegmentCount} ${get(LL).editor.segments()} ${batch.wordCount} ${get(LL).editor.words()}`;
-				worker.step = 'queued';
-				worker.reasoning = '';
-				worker.response = '';
-				addActivity('queued', `${batchLabel} ${worker.detail}`, 'info', batch.batchId);
-
+			let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
+			if (manualMode) {
 				try {
-					const response = manualResponses
-						? manualResponses.get(batch.batchId)!
-						: await runAiTranslationReviewBatch({
-								apiKey,
-								endpoint,
-								model: aiSettings.advancedTrimModel,
-								reasoningEffort: aiSettings.advancedTrimReasoningEffort,
-								batchId: batch.batchId,
-								batch: batch.request
-							});
-					chunkBuffer.flush();
-					worker.response = response.rawText;
-					worker.step = 'validating';
-					if (response.usage) batchUsageById[batch.batchId] = response.usage;
-					addActivity(
-						'validating',
-						get(LL).editor.validatingBatch({ label: batchLabel }),
-						'info',
-						batch.batchId
-					);
-
-					const validation = validateAiTranslationReviewBatchResult(batch, response.parsed);
-					if (validation.errors.length > 0) throw new Error(validation.errors.join(' '));
-					issues.push(...validation.issues);
-					successfulBatches++;
-					successfullyCheckedSegments += batchSegmentCount;
-					worker.step = 'completed';
-					addActivity(
-						'completed',
-						get(LL).editor.aiTranslationReviewComplete({
-							marked: validation.issues.length,
-							checked: batchSegmentCount
-						}),
-						'success',
-						batch.batchId
+					manualResponses = await session.prepareBatches(
+						'translation_review',
+						runBatches,
+						validateAiTranslationReviewBatchResult,
+						/** @returns {string} Validité de la révision de départ. */
+						() => String(isCurrent())
 					);
 				} catch (error) {
-					failedSegments += batchSegmentCount;
-					worker.step = 'failed';
-					const message = error instanceof Error ? error.message : String(error);
-					reportLines.push(message);
-					addActivity('failed', message, 'error', batch.batchId);
-					if (isBlockingError(message)) blockingFailure = true;
-				} finally {
-					chunkBuffer.flush();
-					completedBatches++;
+					isRunning = false;
+					if (!(error instanceof DOMException && error.name === 'AbortError')) {
+						task.error = error instanceof Error ? error.message : String(error);
+						if (!task.minimized) toast.error(task.error);
+					}
+					return;
 				}
-			},
-			() => blockingFailure || !isCurrent()
-		);
+			}
+			activeBatchIds = new Set(runBatches.map((batch) => batch.batchId));
+			addActivity('queued', get(LL).editor.aiTranslationReviewDescription());
 
-		try {
-			const blocked = translationLock(sourceProject, tracks);
-			if (blocked) toast.error(blocked);
-			if (!isCurrent()) return;
-			markedSegments = applyAiTranslationReviewIssues(sourceProject, issues);
-			globalState.getTranslationsState.checkOnlyFilters(['to review']);
-			await ProjectService.saveAndIndex(sourceProject, false);
-		} catch (error) {
-			reportLines.push(error instanceof Error ? error.message : String(error));
+			await runAiWorkerPool(
+				runBatches,
+				AI_TRANSLATION_REVIEW_WORKER_COUNT,
+				async (batch, batchIndex, workerIndex) => {
+					const worker = workers[workerIndex];
+					const batchLabel = get(LL).editor.batchProgress({
+						current: batchIndex + 1,
+						total: runBatches.length
+					});
+					const batchSegmentCount = batch.verses.reduce(
+						(total, verse) => total + verse.segments.length,
+						0
+					);
+					worker.batchId = batch.batchId;
+					worker.batchLabel = batchLabel;
+					worker.detail = `${batchSegmentCount} ${get(LL).editor.segments()} ${batch.wordCount} ${get(LL).editor.words()}`;
+					worker.step = 'queued';
+					worker.reasoning = '';
+					worker.response = '';
+					addActivity('queued', `${batchLabel} ${worker.detail}`, 'info', batch.batchId);
+
+					try {
+						const response = manualResponses
+							? manualResponses.get(batch.batchId)!
+							: await runAiTranslationReviewBatch(
+									{
+										apiKey,
+										endpoint,
+										model: aiSettings.advancedTrimModel,
+										reasoningEffort: aiSettings.advancedTrimReasoningEffort,
+										batchId: batch.batchId,
+										batch: batch.request
+									},
+									undefined,
+									{ signal: task.signal }
+								);
+						chunkBuffer.flush();
+						worker.response = response.rawText;
+						worker.step = 'validating';
+						if (response.usage) batchUsageById[batch.batchId] = response.usage;
+						addActivity(
+							'validating',
+							get(LL).editor.validatingBatch({ label: batchLabel }),
+							'info',
+							batch.batchId
+						);
+
+						const validation = validateAiTranslationReviewBatchResult(batch, response.parsed);
+						if (validation.errors.length > 0) throw new Error(validation.errors.join(' '));
+						issues.push(...validation.issues);
+						successfulBatches++;
+						successfullyCheckedSegments += batchSegmentCount;
+						worker.step = 'completed';
+						addActivity(
+							'completed',
+							get(LL).editor.aiTranslationReviewComplete({
+								marked: validation.issues.length,
+								checked: batchSegmentCount
+							}),
+							'success',
+							batch.batchId
+						);
+					} catch (error) {
+						failedSegments += batchSegmentCount;
+						worker.step = 'failed';
+						const message = error instanceof Error ? error.message : String(error);
+						reportLines.push(message);
+						addActivity('failed', message, 'error', batch.batchId);
+						if (isBlockingError(message)) blockingFailure = true;
+					} finally {
+						chunkBuffer.flush();
+						completedBatches++;
+					}
+				},
+				() => blockingFailure || !isCurrent()
+			);
+
+			try {
+				const blocked = translationLock(sourceProject, tracks);
+				if (blocked) toast.error(blocked);
+				if (!isCurrent()) return;
+				markedSegments = applyAiTranslationReviewIssues(sourceProject, issues);
+				if (globalState.currentProject === origin)
+					globalState.getTranslationsState.checkOnlyFilters(['to review']);
+				if (!task.active) await ProjectService.saveAndIndex(sourceProject, false);
+			} catch (error) {
+				reportLines.push(error instanceof Error ? error.message : String(error));
+			} finally {
+				activeBatchIds = new Set<string>();
+				isRunning = false;
+			}
+			latestSummary = get(LL).editor.aiTranslationReviewComplete({
+				marked: markedSegments,
+				checked: successfullyCheckedSegments
+			});
+
+			if (reportLines.length > 0) {
+				toast.error(get(LL).editor.aiTranslationReviewFailed({ error: reportLines[0] }));
+			} else {
+				if (!task.minimized) toast.success(latestSummary);
+			}
+			if (manualMode && !task.active) close();
+		} catch (cause) {
+			task.error = String(cause);
+			if (!task.active) throw cause;
 		} finally {
-			activeBatchIds = new Set<string>();
-			isRunning = false;
+			await task.finish(
+				failedSegments && !successfulBatches ? taskMessages($LL.editor).taskFailed() : '',
+				!!failedSegments && !!successfulBatches
+			);
 		}
-		latestSummary = get(LL).editor.aiTranslationReviewComplete({
-			marked: markedSegments,
-			checked: successfullyCheckedSegments
-		});
-
-		if (reportLines.length > 0) {
-			toast.error(get(LL).editor.aiTranslationReviewFailed({ error: reportLines[0] }));
-		} else {
-			toast.success(latestSummary);
-		}
-		if (manualMode) close();
 	}
 
 	onMount(async () => {

@@ -1,9 +1,10 @@
 import { continuesVerse } from '$lib/core/quran';
-import { projectTask } from '../providers/projectTask';
+import { applyTask } from '$lib/editor/session/taskLocks';
+import { projectTask, toolTask } from '../providers/projectTask';
 import { timelineMsToSeconds } from '$lib/core/time';
 import { invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
-import { mkdir } from '@tauri-apps/plugin-fs';
+import { mkdir, remove } from '@tauri-apps/plugin-fs';
 
 import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
@@ -916,6 +917,7 @@ export function getHifzToolSummary(project: Project | null): HifzToolSummary {
  * @param {boolean} extendCompleteSubtitlesAcrossRepetitions Indique si les sous-titres complets peuvent etre etires.
  * @param {HifzSequenceOptions} sequenceOptions Options de la sequence liee.
  * @param {number[] | undefined} repeatedSourceIds Identifiants de sous-titres a repeter.
+ * @param {AbortSignal} [signal] Annulation du traitement en arrière-plan.
  * @returns {Promise<HifzToolResult>} Resultat de generation.
  */
 export async function applyHifzRepetitionToProject(
@@ -927,7 +929,8 @@ export async function applyHifzRepetitionToProject(
 	showSubtitlesDuringPause: boolean = true,
 	extendCompleteSubtitlesAcrossRepetitions: boolean = true,
 	sequenceOptions: HifzSequenceOptions = {},
-	repeatedSourceIds?: number[]
+	repeatedSourceIds?: number[],
+	signal?: AbortSignal
 ): Promise<HifzToolResult> {
 	try {
 		// Les mutations projet ne commencent qu'apres validation du contexte courant.
@@ -964,7 +967,7 @@ export async function applyHifzRepetitionToProject(
 
 		// On genere l'audio avant de modifier la timeline pour garder le projet intact en cas d'erreur.
 		const { history } = getProjectSession(project);
-		const valid = projectTask(project);
+		const valid = signal ? toolTask(project) : projectTask(project);
 		const generatedAudio = await generateHifzAudioAsset(
 			project,
 			repetitionPlan.audioSegments,
@@ -972,7 +975,9 @@ export async function applyHifzRepetitionToProject(
 			repeatTarget,
 			silenceBetweenRepetitionsMultiplier
 		);
-		if (!valid()) {
+		if (signal?.aborted || !valid()) {
+			// FFmpeg peut terminer après l’annulation. Seul le fichier produit par cette tâche est jeté.
+			if (signal?.aborted) await remove(generatedAudio.asset.filePath).catch(() => {});
 			return { status: 'stale' };
 		}
 		const repeatedClips = repetitionPlan.placements
@@ -989,15 +994,17 @@ export async function applyHifzRepetitionToProject(
 			.filter((clip): clip is HifzSourceSubtitleClip => !!clip)
 			.sort((left, right) => left.startTime - right.startTime);
 
-		history.track('generate Hifz repetition', () => {
-			project.content.assets.unshift(generatedAudio.asset);
-			subtitleTrack.clips = repeatedClips;
-			audioTrack.clips = [
-				new AssetClip(0, Math.max(0, generatedAudio.durationMs), generatedAudio.asset.id)
-			];
-			project.content.segmentationContext = createEmptySegmentationContext();
-			project.detail.updateVideoDetailAttributes(project.content.timeline);
-		});
+		applyTask(project, () =>
+			history.track('generate Hifz repetition', () => {
+				project.content.assets.unshift(generatedAudio.asset);
+				subtitleTrack.clips = repeatedClips;
+				audioTrack.clips = [
+					new AssetClip(0, Math.max(0, generatedAudio.durationMs), generatedAudio.asset.id)
+				];
+				project.content.segmentationContext = createEmptySegmentationContext();
+				project.detail.updateVideoDetailAttributes(project.content.timeline);
+			})
+		);
 		projectChanged(project, 'replaced');
 
 		return {

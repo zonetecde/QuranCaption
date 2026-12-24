@@ -1,3 +1,4 @@
+import { applyTask } from '$lib/editor/session/taskLocks';
 import { translationLock } from '$lib/editor/translations/translationEdits';
 import { reviewAlignment } from './quality';
 import {
@@ -617,51 +618,53 @@ export async function applySegmentationResponseToProject(
 			project.content.timeline.hasLockedTranslation()
 		)
 			return { status: 'cancelled' };
-		return history.track('align existing subtitles', (): AutoSegmentationResult => {
-			if ((segmentationSource === 'api' || params.applyReading) && riwayah)
-				applyLoadedRiwayah(project, riwayah);
-			subtitleTrack.clips = draft.clips;
-			const clipsById = new Map(subtitleTrack.clips.map((clip) => [clip.id, clip]));
-			for (const storedAlignedSegment of alignedResult.storedAlignedSegments) {
-				const clip = clipsById.get(storedAlignedSegment.clipId);
-				if (!clip) continue;
-				storedAlignedSegment.startMs = clip.startTime;
-				storedAlignedSegment.endMs = clip.endTime;
-				if (clip.audioClipId == null) bindAnalyzedSubtitles([clip], sources);
-			}
-			const verseRange = VerseRange.getVerseRangeFromClips(
-				subtitleTrack.clips.filter((clip) => clip instanceof SubtitleClip),
-				0,
-				subtitleTrack.getDuration().ms
-			);
-			project.detail.updateVideoDetailAttributesForTracks(audio, subtitleTrack);
-			if (!headless) projectChanged(project, 'clips');
-			project.content.segmentationContext = {
-				mix: params.mix,
-				audioId: response.audio_id ?? null,
-				source: segmentationSource,
-				effectiveMode,
-				modelName: modelName ?? null,
-				device: device ?? null,
-				riwayah: riwayah ?? null,
-				includeWbwTimestamps: true,
-				alignedSegments: alignedResult.storedAlignedSegments
-			};
+		return applyTask(project, () =>
+			history.track('align existing subtitles', (): AutoSegmentationResult => {
+				if ((segmentationSource === 'api' || params.applyReading) && riwayah)
+					applyLoadedRiwayah(project, riwayah);
+				subtitleTrack.clips = draft.clips;
+				const clipsById = new Map(subtitleTrack.clips.map((clip) => [clip.id, clip]));
+				for (const storedAlignedSegment of alignedResult.storedAlignedSegments) {
+					const clip = clipsById.get(storedAlignedSegment.clipId);
+					if (!clip) continue;
+					storedAlignedSegment.startMs = clip.startTime;
+					storedAlignedSegment.endMs = clip.endTime;
+					if (clip.audioClipId == null) bindAnalyzedSubtitles([clip], sources);
+				}
+				const verseRange = VerseRange.getVerseRangeFromClips(
+					subtitleTrack.clips.filter((clip) => clip instanceof SubtitleClip),
+					0,
+					subtitleTrack.getDuration().ms
+				);
+				project.detail.updateVideoDetailAttributesForTracks(audio, subtitleTrack);
+				if (!headless) projectChanged(project, 'clips');
+				project.content.segmentationContext = {
+					mix: params.mix,
+					audioId: response.audio_id ?? null,
+					source: segmentationSource,
+					effectiveMode,
+					modelName: modelName ?? null,
+					device: device ?? null,
+					riwayah: riwayah ?? null,
+					includeWbwTimestamps: true,
+					alignedSegments: alignedResult.storedAlignedSegments
+				};
 
-			return {
-				status: 'completed',
-				segmentsApplied: alignedResult.segmentsApplied,
-				lowConfidenceSegments: alignedResult.lowConfidenceSegments,
-				coverageGapSegments: subtitleTrack.clips.filter(
-					(clip) => clip instanceof SubtitleClip && clip.needsCoverageReview
-				).length,
-				verseRange,
-				cloudGpuFallbackToCpu,
-				warning: response.warning ?? warningOverride,
-				requestedMode,
-				effectiveMode
-			};
-		});
+				return {
+					status: 'completed',
+					segmentsApplied: alignedResult.segmentsApplied,
+					lowConfidenceSegments: alignedResult.lowConfidenceSegments,
+					coverageGapSegments: subtitleTrack.clips.filter(
+						(clip) => clip instanceof SubtitleClip && clip.needsCoverageReview
+					).length,
+					verseRange,
+					cloudGpuFallbackToCpu,
+					warning: response.warning ?? warningOverride,
+					requestedMode,
+					effectiveMode
+				};
+			})
+		);
 	}
 	const append = params.subtitleApplicationMode === 'append';
 	const existingClips = append ? [...subtitleTrack.clips] : [];
@@ -860,67 +863,69 @@ export async function applySegmentationResponseToProject(
 		project.content.timeline.hasLockedTranslation()
 	)
 		return { status: 'cancelled' };
-	return history.track('apply subtitles', (): AutoSegmentationResult => {
-		if ((segmentationSource === 'api' || params.applyReading) && riwayah)
-			applyLoadedRiwayah(project, riwayah);
-		subtitleTrack.clips = [...existingClips, ...builtClips];
-		translations.applyDownloadedVerses(project);
+	return applyTask(project, () =>
+		history.track('apply subtitles', (): AutoSegmentationResult => {
+			if ((segmentationSource === 'api' || params.applyReading) && riwayah)
+				applyLoadedRiwayah(project, riwayah);
+			subtitleTrack.clips = [...existingClips, ...builtClips];
+			translations.applyDownloadedVerses(project);
 
-		// Mise à jour des timestamps dans les segments alignés.
-		// Index clip-par-id construit une seule fois : `getClipById` fait un scan
-		// linéaire, donc le rappeler par segment donnait un coût O(n²) qui bloquait
-		// le thread après l'affichage des cartes sur une longue sourate.
-		const clipsById = new Map<number, (typeof subtitleTrack.clips)[number]>();
-		for (const clip of subtitleTrack.clips) clipsById.set(clip.id, clip);
-		for (const storedAlignedSegment of storedAlignedSegments) {
-			const clip = clipsById.get(storedAlignedSegment.clipId);
-			if (!clip) continue;
-			storedAlignedSegment.startMs = clip.startTime;
-			storedAlignedSegment.endMs = clip.endTime;
-		}
-
-		// Mise à jour de l'UI et du contexte
-		const verseRange: VerseRange = VerseRange.getVerseRangeFromClips(
-			subtitleTrack.clips.filter((clip) => clip.type === 'Subtitle') as SubtitleClip[],
-			0,
-			subtitleTrack.getDuration().ms
-		);
-		project.detail.updateVideoDetailAttributesForTracks(audio, subtitleTrack);
-		if (!headless) projectChanged(project, 'clips');
-		project.content.segmentationContext = {
-			mix: params.mix,
-			audioId: append && existingClips.length > 0 ? null : (response.audio_id ?? null),
-			source: segmentationSource,
-			effectiveMode,
-			modelName: modelName ?? null,
-			device: device ?? null,
-			riwayah: riwayah ?? null,
-			includeWbwTimestamps:
-				includeWbwTimestamps || (append && previousContext.includeWbwTimestamps),
-			alignedSegments: [
-				...(append ? previousContext.alignedSegments : []),
-				...storedAlignedSegments
-			]
-		};
-
-		// Compter les coverage gaps
-		let coverageGapSegmentsResult = 0;
-		for (const clip of subtitleTrack.clips) {
-			if (clip instanceof SubtitleClip && clip.needsCoverageReview) {
-				coverageGapSegmentsResult += 1;
+			// Mise à jour des timestamps dans les segments alignés.
+			// Index clip-par-id construit une seule fois : `getClipById` fait un scan
+			// linéaire, donc le rappeler par segment donnait un coût O(n²) qui bloquait
+			// le thread après l'affichage des cartes sur une longue sourate.
+			const clipsById = new Map<number, (typeof subtitleTrack.clips)[number]>();
+			for (const clip of subtitleTrack.clips) clipsById.set(clip.id, clip);
+			for (const storedAlignedSegment of storedAlignedSegments) {
+				const clip = clipsById.get(storedAlignedSegment.clipId);
+				if (!clip) continue;
+				storedAlignedSegment.startMs = clip.startTime;
+				storedAlignedSegment.endMs = clip.endTime;
 			}
-		}
 
-		return {
-			status: 'completed',
-			segmentsApplied: segmentsApplied.value,
-			lowConfidenceSegments: lowConfidenceSegments.value,
-			coverageGapSegments: coverageGapSegmentsResult,
-			verseRange,
-			cloudGpuFallbackToCpu,
-			warning: response.warning ?? warningOverride,
-			requestedMode,
-			effectiveMode
-		};
-	});
+			// Mise à jour de l'UI et du contexte
+			const verseRange: VerseRange = VerseRange.getVerseRangeFromClips(
+				subtitleTrack.clips.filter((clip) => clip.type === 'Subtitle') as SubtitleClip[],
+				0,
+				subtitleTrack.getDuration().ms
+			);
+			project.detail.updateVideoDetailAttributesForTracks(audio, subtitleTrack);
+			if (!headless) projectChanged(project, 'clips');
+			project.content.segmentationContext = {
+				mix: params.mix,
+				audioId: append && existingClips.length > 0 ? null : (response.audio_id ?? null),
+				source: segmentationSource,
+				effectiveMode,
+				modelName: modelName ?? null,
+				device: device ?? null,
+				riwayah: riwayah ?? null,
+				includeWbwTimestamps:
+					includeWbwTimestamps || (append && previousContext.includeWbwTimestamps),
+				alignedSegments: [
+					...(append ? previousContext.alignedSegments : []),
+					...storedAlignedSegments
+				]
+			};
+
+			// Compter les coverage gaps
+			let coverageGapSegmentsResult = 0;
+			for (const clip of subtitleTrack.clips) {
+				if (clip instanceof SubtitleClip && clip.needsCoverageReview) {
+					coverageGapSegmentsResult += 1;
+				}
+			}
+
+			return {
+				status: 'completed',
+				segmentsApplied: segmentsApplied.value,
+				lowConfidenceSegments: lowConfidenceSegments.value,
+				coverageGapSegments: coverageGapSegmentsResult,
+				verseRange,
+				cloudGpuFallbackToCpu,
+				warning: response.warning ?? warningOverride,
+				requestedMode,
+				effectiveMode
+			};
+		})
+	);
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { onMount } from 'svelte';
@@ -127,7 +129,7 @@
 			listen<{ step: string; progress?: number | null; batchId?: string }>(
 				'segmentation-status',
 				({ payload }) => {
-					if (!running || importing || payload.batchId || !payload.step) return;
+					if (task.queued || !running || importing || payload.batchId || !payload.step) return;
 					const { step, progress } = payload;
 					stage = step === 'uploading' && progress === 100 ? 'uploaded' : step;
 					percent =
@@ -151,6 +153,23 @@
 		if (running || !reading || (mode === 'local' && !localSupported)) return;
 		controller = new AbortController();
 		const signal = controller.signal;
+		if (
+			!task.start({
+				project,
+				title: application === 'align' ? copy.align() : $LL.editor.aiSegmentationHeading(),
+				audio: true,
+				progress: () => percent,
+				reveal: () => {
+					if (verify) startReview();
+				},
+				stop: () => {
+					controller?.abort();
+					decide?.(false);
+				}
+			})
+		)
+			return;
+		globalState.shared.autoSegmentationOpen = false;
 		running = true;
 		verify = false;
 		error = '';
@@ -164,12 +183,17 @@
 		let outcome: 'completed' | 'canceled' | 'failed' | 'partial' = 'canceled';
 		const timer = setInterval(() => elapsed++, 1000);
 		try {
+			if (!(await task.nativeSlot())) return;
 			const options = {
 				signal,
 				confirmDraft: (value: SegmentationDraft) =>
 					new Promise<boolean>((resolve) => {
 						draft = value;
-						decide = resolve;
+						task.waiting = true;
+						decide = (accepted) => {
+							task.waiting = false;
+							resolve(accepted);
+						};
 					}),
 				audioTrackId: trackId,
 				subtitleApplicationMode: application
@@ -208,8 +232,8 @@
 			if (result?.status === 'failed') outcome = 'failed';
 			if (result?.status === 'completed') {
 				outcome = verify ? 'partial' : 'completed';
+				if (verify && !task.minimized && globalState.currentProject === project) startReview();
 				close();
-				if (verify) startReview();
 			} else if (result?.status === 'failed') error = result.message;
 		} catch (e) {
 			if (!signal.aborted) {
@@ -223,7 +247,9 @@
 			running = false;
 			decide = undefined;
 			cancelling = false;
+			if (outcome === 'canceled') task.stopped = true;
 			if (signal.aborted && mounted) close();
+			await task.finish(error);
 		}
 	}
 </script>
@@ -240,12 +266,16 @@
 {/snippet}
 
 <section
-	use:modalSheet={back}
+	use:modalSheet={() => (task.active ? task.hide() : back())}
 	class="modal-surface panel text-primary"
 	class:mobile
 	aria-label={$LL.editor.aiSegmentationHeading()}
 >
-	<ModalHeader icon="graphic_eq" title={$LL.editor.aiSegmentationHeading()} close={back} />
+	<ModalHeader
+		icon="graphic_eq"
+		title={$LL.editor.aiSegmentationHeading()}
+		close={() => (task.active ? task.hide() : back())}
+	/>
 	<nav>
 		{#each [copy.config(), copy.analysis(), copy.summary()] as name, i}<span
 				class:active={step === i}

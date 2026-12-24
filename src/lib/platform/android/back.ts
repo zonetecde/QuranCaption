@@ -3,7 +3,7 @@ import { get } from 'svelte/store';
 import { currentMenu } from '$lib/components/shared/contextMenu';
 import { isAndroid } from '$lib/platform/capabilities';
 
-const overlays: Array<() => void> = [];
+const overlays: Array<{ element: HTMLElement; close: () => void }> = [];
 
 /**
  * Reçoit le retour système même si la WebView traite encore le retour précédent.
@@ -12,7 +12,7 @@ const overlays: Array<() => void> = [];
 export function setupAndroidBackGuard(): () => void {
 	const listener = onBackButtonPress(() => {
 		if (get(currentMenu)) currentMenu.set(null);
-		else overlays.at(-1)?.();
+		else overlays.findLast((o) => o.element.isConnected)?.close();
 	});
 	return () => void listener.then((subscription) => subscription.unregister());
 }
@@ -25,11 +25,12 @@ export function setupAndroidBackGuard(): () => void {
  */
 export function androidBackButton(_element: HTMLElement, onClose: () => void) {
 	if (!isAndroid) return;
-	overlays.push(onClose);
+	const overlay = { element: _element, close: onClose };
+	overlays.push(overlay);
 	return {
 		/** Retire ce panneau même s'il est fermé par une autre action. @returns {void} */
 		destroy() {
-			const index = overlays.lastIndexOf(onClose);
+			const index = overlays.lastIndexOf(overlay);
 			if (index >= 0) overlays.splice(index, 1);
 		}
 	};

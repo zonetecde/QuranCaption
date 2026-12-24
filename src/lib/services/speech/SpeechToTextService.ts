@@ -1,3 +1,4 @@
+import { applyTask } from '$lib/editor/session/taskLocks';
 import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import {
 	durationBetween,
@@ -13,7 +14,7 @@ import {
 } from '$lib/core/time';
 import { textPart } from '$lib/core/speechParts';
 import { requestSpeech } from '../providers/speech';
-import { projectTask } from '../providers/projectTask';
+import { toolTask } from '../providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { get } from 'svelte/store';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -333,7 +334,7 @@ export async function transcribeProjectAudio(
 	headless = false
 ): Promise<{ count: number }> {
 	const copy = getSpeechToTextCopy();
-	const isCurrent = projectTask(project, headless);
+	const isCurrent = toolTask(project, headless);
 	const audioTrack = project.content.timeline.tracks.find(
 		(track) => track.type === TrackType.Audio && track.clips.some((item) => item.id === clipId)
 	);
@@ -536,44 +537,46 @@ export async function transcribeProjectAudio(
 	);
 	for (const subtitle of imported) subtitle.audioClipId = clip.id;
 	assertTranslationsUnlocked(project);
-	getProjectSession(project).history.track(copy.title(), () => {
-		project.detail.audioLanguage = language || 'und';
-		// Sans code exploitable, la première lettre déterminante donne le sens de lecture.
-		const script =
-			/^[a-z]{2,3}$/.test(language) && language !== 'und'
-				? new Intl.Locale(language).maximize().script
-				: /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(
-							words
-								.map((word) => word.word)
-								.join('')
-								.match(/\p{L}/u)?.[0] ?? ''
-					  )
-					? 'Arab'
-					: 'Latn';
-		project.content.videoStyle
-			.getStylesOfTarget('arabic')
-			.setStyle(
-				'text-orientation',
-				['Arab', 'Hebr', 'Thaa', 'Nkoo', 'Adlm', 'Rohg', 'Syrc', 'Samr', 'Mand'].includes(
-					script ?? ''
-				)
-					? 'rtl'
-					: 'ltr'
-			);
-		track.rawTranscription = {
-			language: project.detail.audioLanguage,
-			device: options.provider,
-			model: options.provider === 'groq' ? options.groqModel : options.elevenLabsModel,
-			segments: [
-				...(!overwriteExisting ? (track.rawTranscription?.segments ?? []) : []),
-				...subtitles.map((segment, index) => ({ ...segment, clipId: imported[index].id }))
-			].sort((a, b) => a.start - b.start),
-			wordTimestampsAvailable: true
-		};
-		track.clips = output;
-		project.detail.updateVideoDetailAttributes(project.content.timeline);
-		track.completedAiSteps = { correction: false, rearrangement: false, references: false };
-		if (overwriteExisting) projectChanged(project, 'replaced');
-	});
+	applyTask(project, () =>
+		getProjectSession(project).history.track(copy.title(), () => {
+			project.detail.audioLanguage = language || 'und';
+			// Sans code exploitable, la première lettre déterminante donne le sens de lecture.
+			const script =
+				/^[a-z]{2,3}$/.test(language) && language !== 'und'
+					? new Intl.Locale(language).maximize().script
+					: /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(
+								words
+									.map((word) => word.word)
+									.join('')
+									.match(/\p{L}/u)?.[0] ?? ''
+						  )
+						? 'Arab'
+						: 'Latn';
+			project.content.videoStyle
+				.getStylesOfTarget('arabic')
+				.setStyle(
+					'text-orientation',
+					['Arab', 'Hebr', 'Thaa', 'Nkoo', 'Adlm', 'Rohg', 'Syrc', 'Samr', 'Mand'].includes(
+						script ?? ''
+					)
+						? 'rtl'
+						: 'ltr'
+				);
+			track.rawTranscription = {
+				language: project.detail.audioLanguage,
+				device: options.provider,
+				model: options.provider === 'groq' ? options.groqModel : options.elevenLabsModel,
+				segments: [
+					...(!overwriteExisting ? (track.rawTranscription?.segments ?? []) : []),
+					...subtitles.map((segment, index) => ({ ...segment, clipId: imported[index].id }))
+				].sort((a, b) => a.start - b.start),
+				wordTimestampsAvailable: true
+			};
+			track.clips = output;
+			project.detail.updateVideoDetailAttributes(project.content.timeline);
+			track.completedAiSteps = { correction: false, rearrangement: false, references: false };
+			if (overwriteExisting) projectChanged(project, 'replaced');
+		})
+	);
 	return { count: clips.length };
 }

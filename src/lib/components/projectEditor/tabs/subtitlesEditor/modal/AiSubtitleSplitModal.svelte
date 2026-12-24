@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { taskMessages } from '$lib/i18n/tasks';
+
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
+	const origin = globalState.currentProject!;
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
@@ -50,10 +55,10 @@
 
 	const AI_SPLIT_MIN_WORDS = 1;
 	const AI_SPLIT_MAX_WORDS = 30;
-	const sourceProject = globalState.currentProject!;
+	const sourceProject = origin!;
 	const controller = new AbortController();
 	/** @returns {boolean} La modale appartient toujours au projet qui l'a ouverte. */
-	const isOpen = () => !controller.signal.aborted && globalState.currentProject === sourceProject;
+	const isOpen = () => !controller.signal.aborted && origin === sourceProject;
 	let maxWords = $derived(sourceProject.projectEditorState.subtitlesEditor.aiSemanticSplitMaxWords);
 
 	let candidates: AiSubtitleSplitCandidate[] = $state([]);
@@ -268,144 +273,166 @@
 			return;
 		}
 
-		const runBatches = [...batches];
+		const runBatches = [...batches].map((batch) => ({ ...batch, batchId: crypto.randomUUID() }));
 		resetRunState();
 		const lock = translationLock(sourceProject);
 		if (lock) {
 			toast.error(lock);
 			return;
 		}
-		let valid = projectTask(sourceProject);
-		/** @returns {boolean} Le lot peut encore être appliqué dans la session d'origine. */
-		const isCurrent = () => isOpen() && valid() && !translationLock(sourceProject);
-		const analyticsWorkflow = AnalyticsService.trackSegmentationStarted({ mode: session.method });
-		isRunning = true;
-
-		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
-		if (manualMode) {
-			try {
-				manualResponses = await session.prepareBatches(
-					'subtitle_split',
-					runBatches,
-					validateAiSubtitleSplitBatchResult,
-					/** @returns {string} Validité de la révision de départ. */
-					() => String(isCurrent())
-				);
-			} catch (error) {
-				AnalyticsService.trackSegmentationUsage(
-					analyticsWorkflow,
-					error instanceof DOMException && error.name === 'AbortError' ? 'canceled' : 'failed'
-				);
-				isRunning = false;
-				if (isCurrent() && !(error instanceof DOMException && error.name === 'AbortError')) {
-					toast.error(error instanceof Error ? error.message : String(error));
-				}
-				return;
-			}
-		}
-		activeBatchIds = new Set(runBatches.map((batch) => batch.batchId));
-		addActivity(
-			'queued',
-			get(LL).editor.aiSemanticSplitStarting({
-				segments: candidates.length,
-				batches: runBatches.length
+		if (
+			!task.start({
+				project: sourceProject,
+				title: $LL.editor.aiSemanticSplitAssistant(),
+				session,
+				stop: () => controller.abort()
 			})
-		);
+		)
+			return;
+		try {
+			let valid = task.active ? () => !task.stopped : projectTask(sourceProject);
+			/** @returns {boolean} Le lot peut encore être appliqué dans la session d'origine. */
+			const isCurrent = () => isOpen() && valid() && !translationLock(sourceProject);
+			const analyticsWorkflow = AnalyticsService.trackSegmentationStarted({ mode: session.method });
+			isRunning = true;
 
-		for (let batchIndex = 0; batchIndex < runBatches.length; batchIndex++) {
-			if (!isCurrent()) break;
-			const batch = runBatches[batchIndex];
-			currentBatchId = batch.batchId;
-			streamedResponse = '';
-			const label = get(LL).editor.batchProgress({
-				current: batchIndex + 1,
-				total: runBatches.length
-			});
+			let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
+			if (manualMode) {
+				try {
+					manualResponses = await session.prepareBatches(
+						'subtitle_split',
+						runBatches,
+						validateAiSubtitleSplitBatchResult,
+						/** @returns {string} Validité de la révision de départ. */
+						() => String(isCurrent())
+					);
+				} catch (error) {
+					AnalyticsService.trackSegmentationUsage(
+						analyticsWorkflow,
+						error instanceof DOMException && error.name === 'AbortError' ? 'canceled' : 'failed'
+					);
+					isRunning = false;
+					if (isCurrent() && !(error instanceof DOMException && error.name === 'AbortError')) {
+						task.error = error instanceof Error ? error.message : String(error);
+						if (!task.minimized) toast.error(task.error);
+					}
+					return;
+				}
+			}
+			activeBatchIds = new Set(runBatches.map((batch) => batch.batchId));
 			addActivity(
 				'queued',
-				get(LL).editor.aiSemanticSplitBatchQueued({
-					label,
-					segments: batch.segments.length,
-					words: batch.wordCount
+				get(LL).editor.aiSemanticSplitStarting({
+					segments: candidates.length,
+					batches: runBatches.length
 				})
 			);
 
-			try {
-				const response = manualResponses
-					? manualResponses.get(batch.batchId)!
-					: await runAiSubtitleSplitBatchStreaming(
-							{
-								apiKey,
-								endpoint,
-								model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-								reasoningEffort:
-									globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-								batchId: batch.batchId,
-								batch: batch.request
-							},
-							undefined,
-							{ signal: controller.signal, isCurrent }
-						);
+			for (let batchIndex = 0; batchIndex < runBatches.length; batchIndex++) {
 				if (!isCurrent()) break;
-				streamedResponse = response.rawText;
-				addActivity('validating', get(LL).editor.validatingBatch({ label }));
-
-				const validation = validateAiSubtitleSplitBatchResult(batch, response.parsed);
-				const applyReport = await applyAiSubtitleSplitValidationSuccess(
-					validation.validSegments,
-					sourceProject,
-					isCurrent
+				const batch = runBatches[batchIndex];
+				currentBatchId = batch.batchId;
+				streamedResponse = '';
+				const label = get(LL).editor.batchProgress({
+					current: batchIndex + 1,
+					total: runBatches.length
+				});
+				addActivity(
+					'queued',
+					get(LL).editor.aiSemanticSplitBatchQueued({
+						label,
+						segments: batch.segments.length,
+						words: batch.wordCount
+					})
 				);
-				if (!isOpen()) break;
-				if (applyReport.appliedSplits > 0) valid = projectTask(sourceProject);
-				if (!isCurrent()) break;
-				const validationFailures = batch.segments.length - validation.validSegments.length;
-				const batchFailures = validationFailures + applyReport.erroredSegments;
-				successfulSegments += applyReport.appliedSegments;
-				failedSegments += batchFailures;
-				appliedSplits += applyReport.appliedSplits;
-				if (batchFailures === 0) successfulBatches++;
 
-				if (applyReport.appliedSegments > 0) {
-					addActivity(
-						'applied',
-						get(LL).editor.aiSemanticSplitAppliedSegments({
-							applied: applyReport.appliedSegments,
-							total: batch.segments.length
-						}),
-						'success'
+				try {
+					const response = manualResponses
+						? manualResponses.get(batch.batchId)!
+						: await runAiSubtitleSplitBatchStreaming(
+								{
+									apiKey,
+									endpoint,
+									model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
+									reasoningEffort:
+										globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
+									batchId: batch.batchId,
+									batch: batch.request
+								},
+								undefined,
+								{ signal: controller.signal, isCurrent }
+							);
+					if (!isCurrent()) break;
+					streamedResponse = response.rawText;
+					addActivity('validating', get(LL).editor.validatingBatch({ label }));
+
+					const validation = validateAiSubtitleSplitBatchResult(batch, response.parsed);
+					const applyReport = await applyAiSubtitleSplitValidationSuccess(
+						validation.validSegments,
+						sourceProject,
+						isCurrent
 					);
-				}
-				for (const error of [...validation.errors, ...applyReport.errors]) {
-					addActivity('failed', error, 'error');
-				}
-			} catch (error) {
-				if (!isCurrent()) break;
-				failedSegments += batch.segments.length;
-				addActivity('failed', error instanceof Error ? error.message : String(error), 'error');
-			}
-			completedBatches = batchIndex + 1;
-		}
+					if (!isOpen()) break;
+					if (applyReport.appliedSplits > 0)
+						valid = task.active ? () => !task.stopped : projectTask(sourceProject);
+					if (!isCurrent()) break;
+					const validationFailures = batch.segments.length - validation.validSegments.length;
+					const batchFailures = validationFailures + applyReport.erroredSegments;
+					successfulSegments += applyReport.appliedSegments;
+					failedSegments += batchFailures;
+					appliedSplits += applyReport.appliedSplits;
+					if (batchFailures === 0) successfulBatches++;
 
-		AnalyticsService.trackSegmentationUsage(
-			analyticsWorkflow,
-			successfulSegments === 0 ? 'failed' : failedSegments ? 'partial' : 'completed',
-			{ completed_count: successfulSegments, failed_count: failedSegments }
-		);
-		isRunning = false;
-		activeBatchIds = new Set<string>();
-		const blocked = translationLock(sourceProject);
-		if (blocked) toast.error(blocked);
-		if (!isCurrent()) return;
-		latestSummary = get(LL).editor.aiSemanticSplitRunSummary({
-			successful: successfulSegments,
-			total: candidates.length,
-			failed: failedSegments,
-			splits: appliedSplits
-		});
-		if (failedSegments > 0) toast.error(get(LL).editor.aiSemanticSplitCompletedWithIssues());
-		else toast.success(get(LL).editor.aiSemanticSplitApplied({ count: appliedSplits }));
-		if (manualMode) close();
+					if (applyReport.appliedSegments > 0) {
+						addActivity(
+							'applied',
+							get(LL).editor.aiSemanticSplitAppliedSegments({
+								applied: applyReport.appliedSegments,
+								total: batch.segments.length
+							}),
+							'success'
+						);
+					}
+					for (const error of [...validation.errors, ...applyReport.errors]) {
+						addActivity('failed', error, 'error');
+					}
+				} catch (error) {
+					if (!isCurrent()) break;
+					failedSegments += batch.segments.length;
+					addActivity('failed', error instanceof Error ? error.message : String(error), 'error');
+				}
+				completedBatches = batchIndex + 1;
+			}
+
+			AnalyticsService.trackSegmentationUsage(
+				analyticsWorkflow,
+				successfulSegments === 0 ? 'failed' : failedSegments ? 'partial' : 'completed',
+				{ completed_count: successfulSegments, failed_count: failedSegments }
+			);
+			isRunning = false;
+			activeBatchIds = new Set<string>();
+			const blocked = translationLock(sourceProject);
+			if (blocked) toast.error(blocked);
+			if (!isCurrent()) return;
+			latestSummary = get(LL).editor.aiSemanticSplitRunSummary({
+				successful: successfulSegments,
+				total: candidates.length,
+				failed: failedSegments,
+				splits: appliedSplits
+			});
+			if (failedSegments > 0) toast.error(get(LL).editor.aiSemanticSplitCompletedWithIssues());
+			else if (!task.minimized)
+				toast.success(get(LL).editor.aiSemanticSplitApplied({ count: appliedSplits }));
+			if (manualMode && !task.active) close();
+		} catch (cause) {
+			task.error = String(cause);
+			if (!task.active) throw cause;
+		} finally {
+			await task.finish(
+				failedSegments && !successfulSegments ? taskMessages($LL.editor).taskFailed() : '',
+				!!failedSegments && !!successfulSegments
+			);
+		}
 	}
 
 	onMount(async () => {

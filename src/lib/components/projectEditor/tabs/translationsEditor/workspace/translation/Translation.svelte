@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { writable as canEdit } from '$lib/editor/session/taskLocks';
+	import { taskMessages } from '$lib/i18n/tasks';
 	import { translationLock, reviewTranslation } from '$lib/editor/translations/translationEdits';
 	import { tick } from 'svelte';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
@@ -33,7 +35,11 @@
 	} = $props();
 	const project = globalState.currentProject!;
 	const { projectTranslation } = project.content;
-	const locked = $derived(translationLock(project, [edition.name]));
+	const locked = $derived(
+		canEdit(project, edition.name, false, true)
+			? translationLock(project, [edition.name])
+			: taskMessages($LL.editor).taskLocked()
+	);
 	const t = $derived(subtitle.getTranslation(edition));
 	const verse = $derived(t instanceof VerseTranslation ? t : null);
 	const source = $derived(

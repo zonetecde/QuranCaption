@@ -1,6 +1,7 @@
+import { applyTask } from '$lib/editor/session/taskLocks';
 import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { requestSpeech } from '../providers/speech';
-import { projectTask } from '../providers/projectTask';
+import { toolTask } from '../providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { get } from 'svelte/store';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -85,7 +86,7 @@ export async function detectSubtitleCorrections(
 	if (!manual && !settings.openAiApiKey.trim()) throw new Error(copy.keyRequired());
 	const plan: SubtitleCorrectionPlan = {
 		project,
-		isCurrent: projectTask(project),
+		isCurrent: toolTask(project),
 		proposals: [],
 		warnings: [],
 		skipped: 0
@@ -231,7 +232,11 @@ export async function detectSubtitleCorrections(
 		}
 		let result: ReturnType<typeof validate>;
 		if (manual) {
-			const response = await manual.requestNext('detect_subtitle_corrections', { batch: input }, validate);
+			const response = await manual.requestNext(
+				'detect_subtitle_corrections',
+				{ batch: input },
+				validate
+			);
 			if (!response) break;
 			result = response;
 		} else {
@@ -265,14 +270,16 @@ export async function detectSubtitleCorrections(
 	signal.throwIfAborted();
 	plan.proposals.sort((a, b) => a.id - b.id);
 	plan.warnings.sort((a, b) => a.id - b.id);
-	getProjectSession(project).history.track(copy.title(), () => {
-		for (const { clip } of plan.warnings) {
-			clip.needsReview = true;
-			clip.hasBeenVerified = false;
-		}
-		if (!manual?.partial) getSpeechTrack(project).completedAiSteps.correction = true;
-	});
-	plan.isCurrent = projectTask(project);
+	applyTask(project, () =>
+		getProjectSession(project).history.track(copy.title(), () => {
+			for (const { clip } of plan.warnings) {
+				clip.needsReview = true;
+				clip.hasBeenVerified = false;
+			}
+			if (!manual?.partial) getSpeechTrack(project).completedAiSteps.correction = true;
+		})
+	);
+	plan.isCurrent = toolTask(project);
 	onProgress(1, batches.length);
 	return plan;
 }
@@ -303,7 +310,7 @@ export function correctSubtitleCorrectionWarning(
 		[id]
 	);
 	warning.text = after;
-	plan.isCurrent = projectTask(plan.project);
+	plan.isCurrent = toolTask(plan.project);
 }
 
 /**
@@ -323,36 +330,38 @@ export function applySubtitleCorrections(
 	const selected = plan.proposals.filter(({ id }) => selectedIds.includes(id));
 	if (selected.length !== selectedIds.length) throw new Error(getCopy().invalidSelection());
 	if (!selected.length) return 0;
-	getProjectSession(project).history.track(getCopy().title(), () => {
-		for (const { clip, before, after } of selected) {
-			const part = clip.parts[0];
-			if (clip.parts.length !== 1 || part.type !== 'text' || part.text !== before)
-				throw new Error(getCopy().sourceChanged());
-			clip.setParts([{ ...part, text: after }]);
-			if (clip.alignmentMetadata) {
-				const original = before.trim().split(/\s+/u);
-				const corrected = after.split(/\s+/u);
-				const words = clip.alignmentMetadata.words;
-				// Conserve les mesures uniquement si les mots restent alignés un à un.
-				const aligned =
-					original.length === corrected.length &&
-					words.length === original.length &&
-					words.every((word, i) => word.word === original[i]);
-				clip.alignmentMetadata = {
-					...clip.alignmentMetadata,
-					matchedText: after,
-					words: aligned ? words.map((word, i) => ({ ...word, word: corrected[i] })) : []
-				};
-				if (!aligned) clip.wbwTimestampsManuallyEdited = false;
+	applyTask(project, () =>
+		getProjectSession(project).history.track(getCopy().title(), () => {
+			for (const { clip, before, after } of selected) {
+				const part = clip.parts[0];
+				if (clip.parts.length !== 1 || part.type !== 'text' || part.text !== before)
+					throw new Error(getCopy().sourceChanged());
+				clip.setParts([{ ...part, text: after }]);
+				if (clip.alignmentMetadata) {
+					const original = before.trim().split(/\s+/u);
+					const corrected = after.split(/\s+/u);
+					const words = clip.alignmentMetadata.words;
+					// Conserve les mesures uniquement si les mots restent alignés un à un.
+					const aligned =
+						original.length === corrected.length &&
+						words.length === original.length &&
+						words.every((word, i) => word.word === original[i]);
+					clip.alignmentMetadata = {
+						...clip.alignmentMetadata,
+						matchedText: after,
+						words: aligned ? words.map((word, i) => ({ ...word, word: corrected[i] })) : []
+					};
+					if (!aligned) clip.wbwTimestampsManuallyEdited = false;
+				}
+				clip.markAsManualEdit();
+				// Une reconstruction incertaine reste à vérifier après son application.
+				if (plan.warnings.some((warning) => warning.clip === clip)) {
+					clip.needsReview = true;
+					clip.hasBeenVerified = false;
+				}
 			}
-			clip.markAsManualEdit();
-			// Une reconstruction incertaine reste à vérifier après son application.
-			if (plan.warnings.some((warning) => warning.clip === clip)) {
-				clip.needsReview = true;
-				clip.hasBeenVerified = false;
-			}
-		}
-		project.detail.updateVideoDetailAttributes(project.content.timeline);
-	});
+			project.detail.updateVideoDetailAttributes(project.content.timeline);
+		})
+	);
 	return selected.length;
 }

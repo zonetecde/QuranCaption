@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
 	import AiBatchSummary from '$lib/components/ai/AiBatchSummary.svelte';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -24,7 +26,7 @@
 	let { close }: { close: () => void } = $props();
 	const project = untrack(() => globalState.currentProject!);
 	$effect(() => {
-		if (globalState.currentProject !== project) dismiss();
+		if (!task.active && !task.minimized && globalState.currentProject !== project) dismiss();
 	});
 	let convertArabicPhonetics = $state(true);
 	const manualSession = new ManualAiSession('community', 'detect_subtitle_corrections');
@@ -117,6 +119,10 @@
 	 * @returns {void}
 	 */
 	function dismiss(): void {
+		if (task.active && !task.waiting) {
+			task.hide();
+			return;
+		}
 		controller.abort();
 		manualSession.cancel();
 		stopPlayback();
@@ -135,6 +141,15 @@
 		warningDrafts = {};
 		appliedCount = null;
 		errorMessage = '';
+		if (
+			!task.start({
+				project,
+				title: copy.title(),
+				session: manualSession,
+				stop: () => controller.abort()
+			})
+		)
+			return;
 		busy = true;
 		progress = 0;
 		batchCount = null;
@@ -166,6 +181,8 @@
 				errorMessage = error instanceof Error ? error.message : copy.requestError();
 		} finally {
 			busy = false;
+			if (task.active && !errorMessage && !task.stopped && plan) task.waiting = true;
+			else await task.finish(errorMessage);
 		}
 	}
 

@@ -1,3 +1,5 @@
+import { taskTargets } from '$lib/editor/session/projectSession';
+import { retained, applyTask } from '$lib/editor/session/taskLocks';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { nativeAi, type AiInput } from '../providers/ai';
@@ -458,55 +460,68 @@ export function applyAiBoldValidationSuccess(
 	edition: Edition,
 	validSegments: AiBoldValidationSuccess[]
 ): AiBoldApplyReport {
-	return editTranslations(
-		project,
-		'apply ai bold',
-		[edition.name],
-		validSegments.map((s) => s.candidate.subtitle),
-		() => {
-			const errors: string[] = [];
-			let appliedSegments = 0;
-			let erroredSegments = 0;
+	const background = retained(project.detail.id) === project;
+	if (background) {
+		const clips = taskTargets(project, getProjectSubtitleClips(project));
+		validSegments = validSegments.filter(({ candidate }) => {
+			const current = clips(candidate.subtitle);
+			if (!current) return false;
+			candidate.subtitle = current;
+			return true;
+		});
+	}
+	return applyTask(project, () =>
+		editTranslations(
+			project,
+			'apply ai bold',
+			[edition.name],
+			validSegments.map((s) => s.candidate.subtitle),
+			() => {
+				const errors: string[] = [];
+				let appliedSegments = 0;
+				let erroredSegments = 0;
 
-			for (const success of validSegments) {
-				const translation = success.candidate.subtitle.translations[edition.name] as
-					| VerseTranslation
-					| undefined;
-				if (!translation) {
-					errors.push(
-						get(LL).translations.aiResponseErrors.missingTranslation({
-							index: String(success.candidate.segmentIndex)
-						})
-					);
-					erroredSegments++;
-					continue;
+				for (const success of validSegments) {
+					const translation = success.candidate.subtitle.translations[edition.name] as
+						| VerseTranslation
+						| undefined;
+					if (!translation) {
+						errors.push(
+							get(LL).translations.aiResponseErrors.missingTranslation({
+								index: String(success.candidate.segmentIndex)
+							})
+						);
+						erroredSegments++;
+						continue;
+					}
+
+					if (
+						!background &&
+						(translation.text.trim() !== success.candidate.translationText ||
+							success.candidate.subtitle.text !== success.candidate.segmentArabic)
+					)
+						throw new Error('Stale translation');
+					try {
+						translation.replaceBoldWordIndexes(success.boldWordIndexes);
+						appliedSegments++;
+					} catch (error) {
+						erroredSegments++;
+						errors.push(
+							get(LL).translations.aiResponseErrors.segmentError({
+								index: String(success.candidate.segmentIndex),
+								message: error instanceof Error ? error.message : String(error)
+							})
+						);
+					}
 				}
 
-				if (
-					translation.text.trim() !== success.candidate.translationText ||
-					success.candidate.subtitle.text !== success.candidate.segmentArabic
-				)
-					throw new Error('Stale translation');
-				try {
-					translation.replaceBoldWordIndexes(success.boldWordIndexes);
-					appliedSegments++;
-				} catch (error) {
-					erroredSegments++;
-					errors.push(
-						get(LL).translations.aiResponseErrors.segmentError({
-							index: String(success.candidate.segmentIndex),
-							message: error instanceof Error ? error.message : String(error)
-						})
-					);
-				}
+				return {
+					appliedSegments,
+					erroredSegments,
+					errors
+				};
 			}
-
-			return {
-				appliedSegments,
-				erroredSegments,
-				errors
-			};
-		}
+		)
 	);
 }
 

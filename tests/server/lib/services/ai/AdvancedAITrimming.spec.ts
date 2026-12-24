@@ -1,3 +1,4 @@
+import { reserve, release, retained } from '$lib/editor/session/taskLocks';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -72,6 +73,89 @@ beforeEach(() => {
 });
 
 describe('AdvancedAITrimming batches', () => {
+	it('rebinds only surviving local clips and ignores collisions with another project', () => {
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		const project = projectWithTranslation(
+			edition,
+			new VerseTranslation('First words', 'reviewed')
+		);
+		const track = project.content.timeline.getRecitationTrack();
+		const original = track.clips[0] as SubtitleClip;
+		const fresh = new VerseTranslation('Updated text', 'reviewed');
+		const replacement = new SubtitleClip(0, 1000, 1, 1, 0, 1, 'النص', [], false, true, {
+			edition: fresh
+		});
+		const foreign = projectWithTranslation(edition, new VerseTranslation('Elsewhere', 'reviewed'));
+		const [local] = buildAiBoldCandidates(project, edition, true);
+		const [outside] = buildAiBoldCandidates(foreign, edition, true);
+		const missing = {
+			...local,
+			subtitle: new SubtitleClip(1200, 1800, 1, 2, 0, 1, 'النص', [], false, true)
+		};
+		replacement.id = original.id;
+		getProjectSession(foreign).history.ignore(() => (outside.subtitle.id = original.id));
+		getProjectSession(project).history.ignore(() => (track.clips = [replacement]));
+		const lock = { project, editions: [edition.name], blocked: () => {} };
+		expect(reserve(lock)).toBe(true);
+		try {
+			const results = [local, missing, outside].map((candidate) => ({
+				candidate,
+				boldWordIndexes: [0]
+			}));
+			expect(applyAiBoldValidationSuccess(project, edition, results).appliedSegments).toBe(1);
+			expect(fresh.inlineStyleRuns).toHaveLength(1);
+			expect(original.translations.edition.inlineStyleRuns).toEqual([]);
+		} finally {
+			release(lock);
+		}
+	});
+
+	it('isolates editions, blocks conflicting writes and releases each project independently', () => {
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		const text = new VerseTranslation('Source words', 'to review');
+		const project = projectWithTranslation(edition, text);
+		const other = projectWithTranslation(edition, new VerseTranslation('Other', 'to review'));
+		const clip = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
+		const { history } = getProjectSession(project);
+		const a = { project, editions: [edition.name], blocked: () => {} };
+		const b = { ...a, editions: ['fr'] };
+		const c = { ...a, project: other };
+		const [candidate] = buildAiBoldCandidates(project, edition, true);
+		history.track('intermediate change', () => text.setTextAndClearInlineStyles('Edited words'));
+		try {
+			expect(reserve(a)).toBe(true);
+			expect(reserve(b)).toBe(true);
+			expect(reserve(c)).toBe(true);
+			expect(reserve({ ...a })).toBe(false);
+			expect(reserve({ project, blocked: a.blocked })).toBe(false);
+			expect(history.undo()).toBe(false);
+			expect(() => {
+				clip.startTime = 500;
+			}).toThrow();
+			expect(() => {
+				clip.translations[edition.name].text = 'Changed';
+			}).toThrow();
+			history.track('rename', () => (project.detail.name = 'New name'));
+			expect(history.undo()).toBe(true);
+			expect(history.redo()).toBe(true);
+			expect(
+				applyAiBoldValidationSuccess(project, edition, [{ candidate, boldWordIndexes: [0] }])
+					.appliedSegments
+			).toBe(1);
+			expect(project.detail.name).toBe('New name');
+			release(a);
+			expect(retained(project.detail.id)).toBe(project);
+			expect(history.undo()).toBe(true);
+			release(b);
+			expect(retained(project.detail.id)).toBeUndefined();
+			expect(retained(other.detail.id)).toBe(other);
+		} finally {
+			release(a);
+			release(b);
+			release(c);
+		}
+	});
+
 	it('edits the supplied session and refuses a mixed batch even when another editor is active', () => {
 		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
 		const text = new VerseTranslation('Source words', 'to review');

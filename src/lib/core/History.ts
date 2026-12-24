@@ -10,7 +10,7 @@ type Action = {
 	group?: EditGroup;
 };
 type Entry = Action & { revision: number };
-type MutationGuard = (key: PropertyKey) => boolean;
+type MutationGuard = (key: PropertyKey, replay?: boolean) => boolean;
 type GuardScope = { allows: MutationGuard; field?: PropertyKey };
 export type Synchronous<T> = () => T & (T extends PromiseLike<unknown> ? never : unknown);
 
@@ -545,8 +545,14 @@ export class History {
 	 */
 	private move(from: Entry[], to: Entry[]): boolean {
 		if (this.frames.length) return false;
-		const entry = from.pop();
+		const entry = from.at(-1);
 		if (!entry) return false;
+		for (const [target, fields] of entry.changes) {
+			const guard = this.guards.get(target);
+			if (guard)
+				for (const key of fields.keys()) if (!guard.allows(guard.field ?? key, true)) return false;
+		}
+		from.pop();
 		this.swap(entry.changes);
 		entry.replay?.(from === this.undoStack);
 		to.push({ ...entry, revision: this.current });
@@ -563,7 +569,7 @@ export class History {
 	 */
 	cancelSession(session: object): void {
 		if (this.inTransaction) return;
-		while (this.undoStack.at(-1)?.group?.session === session) this.undo();
+		while (this.undoStack.at(-1)?.group?.session === session) if (!this.undo()) return;
 		// Une commande intercalée reste en place. Ne restaurer que les champs
 		// qui n'ont pas été réécrits ensuite par une autre commande.
 		const restore: Changes = this.sessionStarts.get(session) ?? new Map();

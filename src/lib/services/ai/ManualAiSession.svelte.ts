@@ -79,6 +79,7 @@ export class ManualAiSession {
 	private controller?: AbortController;
 	private thread = '';
 	partial = $state(false);
+	background = false;
 	/** @returns {AbortSignal} Signal de la demande communautaire en cours. */
 	get signal() {
 		return this.controller!.signal;
@@ -311,7 +312,8 @@ export class ManualAiSession {
 							message: step.prompt + feedback
 						},
 						signal,
-						(progress) => (this.activity = progress)
+						(progress) => (this.activity = progress),
+						this.background
 					).catch((error) => {
 						signal.throwIfAborted();
 						if (!(error instanceof CommunityLimit) || (!hasResults && !results.length)) throw error;

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { background } from '../modals/background.svelte';
+	const task = background();
 	import AiWaiting from './AiWaiting.svelte';
 	import Progress from '../shared/Progress.svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -120,7 +122,7 @@
 					>{copy.apply()}</button
 				>
 			{/if}
-			<button class="btn px-4 py-2" onclick={() => session.cancel()}
+			<button class="btn px-4 py-2" onclick={() => (task.active ? task.stop() : session.cancel())}
 				>{session.review.length ? copy.decline() : copy.stop()}</button
 			>
 		{/if}

@@ -54,9 +54,13 @@ export class CommunityDenied extends Error {}
 export class CommunityLimit extends CommunityDenied {}
 export const usageRevision = writable(0);
 
-/** @param {'chat'|'tool'} task Interface active. @param {Response} response Réponse HTTP.
+/** @param {'chat'|'tool'} task Interface active. @param {Response} response Réponse HTTP. @param {boolean} [background] Erreur à afficher dans la tâche.
  * @returns {Promise<any>} Transmet uniquement les avis administratifs reçus et les erreurs connues. */
-export async function communityResponse(task: 'chat' | 'tool', response: Response) {
+export async function communityResponse(
+	task: 'chat' | 'tool',
+	response: Response,
+	background = false
+) {
 	const data = await response.json().catch(() => null);
 	const copy = get(LL).editor.manualAi;
 	if (Array.isArray(data?.notices) && data.notices.length) {
@@ -95,7 +99,7 @@ export async function communityResponse(task: 'chat' | 'tool', response: Respons
 		};
 		if (typeof code === 'string' && Object.hasOwn(messages, code)) {
 			const reason = typeof data?.message === 'string' ? data.message.slice(0, 600) : '';
-			if (code === 'limit') {
+			if (code === 'limit' && !background) {
 				incoming.update((queue) =>
 					queue.some((n) => n.limit) ? queue : [...queue, { reason: '', limit: true }]
 				);
@@ -118,7 +122,8 @@ export async function communityResponse(task: 'chat' | 'tool', response: Respons
 					versions: data?.versions
 				}
 			}));
-			if (code === 'limit' || code === 'provider' || code === 'quota') throw new CommunityLimit(message);
+			if (code === 'limit' || code === 'provider' || code === 'quota')
+				throw new CommunityLimit(message);
 			throw new CommunityDenied(message);
 		}
 		throw new Error(
@@ -175,7 +180,8 @@ export function installation(): string {
 export async function community(
 	input: CommunityRequest,
 	signal: AbortSignal,
-	onPending?: (progress: CommunityProgress) => void
+	onPending?: (progress: CommunityProgress) => void,
+	background = false
 ): Promise<unknown> {
 	const copy = get(LL).editor.manualAi;
 	if (!localStorage.getItem(consentKey)) throw new Error(copy.access());
@@ -224,7 +230,7 @@ export async function community(
 				await new Promise((resolve) => setTimeout(resolve, 1500));
 				continue;
 			}
-			const data = await communityResponse(input.task, response);
+			const data = await communityResponse(input.task, response, background);
 			if (response.status === 202) {
 				first = false;
 				const { progress } = data;

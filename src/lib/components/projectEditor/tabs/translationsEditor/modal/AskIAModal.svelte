@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { taskMessages } from '$lib/i18n/tasks';
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
+	const origin = globalState.currentProject!;
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
@@ -6,7 +10,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import type { Project } from '$lib/classes/project/Project';
-	import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
 	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
@@ -44,8 +48,7 @@
 	const manualMode = $derived(session.method !== 'personal');
 	const maxBatchWords = $derived(session.method === 'community' ? 500 : customBatchWords);
 	let sourceProject: Project | null = null;
-	let sourceSnapshot = '';
-	let sourceSubtitles: SubtitleClip[] = [];
+
 	let disposed = false;
 	// Les horaires peuvent se chevaucher : le slider et les lots suivent les mêmes versets.
 	const rangeVerses = $derived(
@@ -66,7 +69,7 @@
 	);
 
 	$effect(() => {
-		const project = globalState.currentProject;
+		const project = origin;
 		const reviewed = includeReviewed;
 		untrack(() => {
 			candidates = project ? buildAdvancedTrimVerseCandidates(edition, reviewed, project) : [];
@@ -83,55 +86,26 @@
 
 	/** Ferme le modal en annulant toute réponse manuelle attendue. @returns {void} */
 	function closeSafely(): void {
+		if (task.active) {
+			task.hide();
+			return;
+		}
 		if (apiRunning || applying) return;
 		session.cancel();
 		close();
 	}
 
-	/**
-	 * Capture les données utiles sans inclure les états de lecture et de vérification automatique.
-	 * @param {AdvancedTrimVerseCandidate[]} verses Versets de l'édition choisie.
-	 * @returns {string} Empreinte des textes, bornes et traductions.
-	 */
-	function snapshot(verses: AdvancedTrimVerseCandidate[]): string {
-		return JSON.stringify(
-			verses.map((verse) => [
-				verse.verseKey,
-				verse.sourceTranslation,
-				verse.partialRecitation,
-				verse.subtitles.map((subtitle) => [
-					subtitle.id,
-					subtitle.startTime,
-					subtitle.endTime,
-					subtitle.startWordIndex,
-					subtitle.endWordIndex,
-					subtitle.text,
-					subtitle.wbwTranslation,
-					subtitle.translations[edition.name]?.toJSON()
-				])
-			])
-		);
-	}
-
-	/** Vérifie que les réponses concernent toujours les mêmes sous-titres. @returns {void} */
+	/** Vérifie le verrou explicite sans invalider les changements indépendants. @returns {void} */
 	function assertSourceUnchanged(): void {
-		const lock = sourceProject && translationLock(sourceProject, [edition.name]);
+		if (task.stopped || !sourceProject) throw new DOMException('', 'AbortError');
+		const lock = translationLock(sourceProject, [edition.name]);
 		if (lock) throw new Error(lock);
-		if (
-			globalState.currentProject !== sourceProject ||
-			!sourceProject ||
-			sourceSnapshot !==
-				snapshot(buildAdvancedTrimVerseCandidates(edition, includeReviewed, sourceProject)) ||
-			sourceSubtitles.some((subtitle) => !globalState.getSubtitleClips.includes(subtitle))
-		) {
-			throw new Error(copy.sourceChanged());
-		}
 	}
 
 	/** Prépare les lots puis applique les traductions après validation de toutes les réponses. @returns {Promise<void>} */
 	async function preparePrompts(): Promise<void> {
-		if (preparing || applying || !globalState.currentProject) return;
-		sourceProject = globalState.currentProject;
+		if (preparing || applying || !origin) return;
+		sourceProject = origin;
 		error = translationLock(sourceProject, [edition.name]);
 		if (error) return;
 		candidates = buildAdvancedTrimVerseCandidates(edition, includeReviewed, sourceProject);
@@ -140,82 +114,109 @@
 			error = $LL.translations.noEligibleVerseBatch();
 			return;
 		}
-		sourceSnapshot = snapshot(candidates);
-		sourceSubtitles = candidates.flatMap((candidate) => candidate.subtitles);
 		error = '';
-		preparing = true;
-		const workflow = AnalyticsService.trackTranslationStarted({ mode: session.method });
-		session.start();
-		session.totalSteps = runBatches.length;
-		try {
-			const community = session.method === 'community';
-			const cached = community
-				? await lookupTrims(edition, runBatches, session.signal)
-				: new Map<number, AdvancedTrimValidationSuccess>();
-			assertSourceUnchanged();
-			const pending = cached.size
-				? buildAdvancedTrimBatches(
-						runBatches.flatMap((b) => b.verses).filter((v) => !cached.has(v.index)),
-						'',
-						'none',
-						-Infinity,
-						Infinity,
-						maxBatchWords
+		if (
+			!task.start({
+				project: origin,
+				title:
+					taskMessages($LL.editor).taskTrim() +
+					'  ' +
+					(edition.author || edition.title || edition.name),
+				editions: [edition.name],
+				session,
+				reveal: (current) =>
+					reviewAfterTrim(
+						current,
+						current.content.projectTranslation.addedTranslationEditions.find(
+							(e) => e.name === edition.name
+						) ?? edition
 					)
-				: runBatches;
-			session.totalSteps = pending.length;
-			const validated = await session.requestAll(
-				'translation_trim',
-				pending.map((batch) => ({
-					trims: community
-						? batch.verses.map((v) => trimIdentity(edition, v)).filter((v) => v !== null)
-						: undefined,
-					request: { batch: batch.request },
-					/**
-					 * Vérifie la réponse avant d'autoriser son application au projet.
-					 * @param {unknown} parsed Résultat extrait de la réponse.
-					 * @returns {AdvancedTrimValidationSuccess[]} Traductions validées pour le lot.
-					 */
-					validate: (parsed: unknown) => {
-						assertSourceUnchanged();
-						const validation = validateAdvancedTrimBatchResult(batch, parsed);
-						if (validation.errors.length || validation.validVerses.length !== batch.verses.length) {
-							throw new Error(validation.errors.join('\n') || copy.invalidJson());
-						}
-						return validation.validVerses;
-					}
-				})),
-				cached.size > 0
-			);
-			const all = [...cached.values(), ...validated.flat()].sort(
-				(a, b) => a.candidate.index - b.candidate.index
-			);
-			await session.confirm(
-				community
-					? all.map(
-							({ result }) =>
-								result.verseKey + ' — ' + result.segments.map((s) => s.text).join(' / ')
+			})
+		)
+			return;
+		try {
+			preparing = true;
+			const workflow = AnalyticsService.trackTranslationStarted({ mode: session.method });
+			session.start();
+			session.totalSteps = runBatches.length;
+			try {
+				const community = session.method === 'community';
+				const cached = community
+					? await lookupTrims(edition, runBatches, session.signal)
+					: new Map<number, AdvancedTrimValidationSuccess>();
+				assertSourceUnchanged();
+				const pending = cached.size
+					? buildAdvancedTrimBatches(
+							runBatches.flatMap((b) => b.verses).filter((v) => !cached.has(v.index)),
+							'',
+							'none',
+							-Infinity,
+							Infinity,
+							maxBatchWords
 						)
-					: undefined
-			);
-			assertSourceUnchanged();
-			session.finish();
-			await applyTranslations(all);
-			AnalyticsService.trackTranslationUsage(workflow, 'completed', {
-				item_count: all.length,
-				completed_count: all.length
-			});
-		} catch (cause) {
-			AnalyticsService.trackTranslationUsage(
-				workflow,
-				cause instanceof DOMException && cause.name === 'AbortError' ? 'canceled' : 'failed'
-			);
-			session.cancel();
-			if (!disposed && !(cause instanceof DOMException && cause.name === 'AbortError')) {
-				error = cause instanceof Error ? cause.message : copy.prepareError();
+					: runBatches;
+				session.totalSteps = pending.length;
+				const validated = await session.requestAll(
+					'translation_trim',
+					pending.map((batch) => ({
+						trims: community
+							? batch.verses.map((v) => trimIdentity(edition, v)).filter((v) => v !== null)
+							: undefined,
+						request: { batch: batch.request },
+						/**
+						 * Vérifie la réponse avant d'autoriser son application au projet.
+						 * @param {unknown} parsed Résultat extrait de la réponse.
+						 * @returns {AdvancedTrimValidationSuccess[]} Traductions validées pour le lot.
+						 */
+						validate: (parsed: unknown) => {
+							assertSourceUnchanged();
+							const validation = validateAdvancedTrimBatchResult(batch, parsed);
+							if (
+								validation.errors.length ||
+								validation.validVerses.length !== batch.verses.length
+							) {
+								throw new Error(validation.errors.join('\n') || copy.invalidJson());
+							}
+							return validation.validVerses;
+						}
+					})),
+					cached.size > 0
+				);
+				const all = [...cached.values(), ...validated.flat()].sort(
+					(a, b) => a.candidate.index - b.candidate.index
+				);
+				await session.confirm(
+					community
+						? all.map(
+								({ result }) =>
+									result.verseKey + ' — ' + result.segments.map((s) => s.text).join(' / ')
+							)
+						: undefined
+				);
+				assertSourceUnchanged();
+				session.finish();
+				await applyTranslations(all);
+				AnalyticsService.trackTranslationUsage(workflow, 'completed', {
+					item_count: all.length,
+					completed_count: all.length
+				});
+			} catch (cause) {
+				AnalyticsService.trackTranslationUsage(
+					workflow,
+					cause instanceof DOMException && cause.name === 'AbortError' ? 'canceled' : 'failed'
+				);
+				session.cancel();
+				if (!disposed && !(cause instanceof DOMException && cause.name === 'AbortError')) {
+					error = cause instanceof Error ? cause.message : copy.prepareError();
+				}
+			} finally {
+				preparing = false;
 			}
+		} catch (cause) {
+			task.error = String(cause);
+			if (!task.active) throw cause;
 		} finally {
-			preparing = false;
+			await task.finish(error, task.partial);
 		}
 	}
 
@@ -230,9 +231,14 @@
 		try {
 			assertSourceUnchanged();
 			const report = applyAdvancedTrimValidationSuccess(edition, results, sourceProject!);
-			reviewAfterTrim(sourceProject!, edition, nav);
-			await ProjectService.saveAndIndex(sourceProject!, false);
-			toast.success($LL.translations.aiTrimmedSegments({ count: report.appliedSegments }));
+			if (report.erroredSegments) {
+				task.partial = report.appliedSegments > 0;
+				task.error = report.errors[0] || taskMessages($LL.editor).taskFailed();
+			}
+			if (!task.minimized) reviewAfterTrim(sourceProject!, edition, nav);
+			if (!task.active) await ProjectService.saveAndIndex(sourceProject!, false);
+			if (!task.minimized)
+				toast.success($LL.translations.aiTrimmedSegments({ count: report.appliedSegments }));
 			close();
 		} finally {
 			applying = false;

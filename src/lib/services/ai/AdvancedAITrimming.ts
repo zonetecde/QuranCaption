@@ -1,3 +1,5 @@
+import { taskTargets } from '$lib/editor/session/projectSession';
+import { retained, applyTask } from '$lib/editor/session/taskLocks';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { nativeAi, type AiInput } from '../providers/ai';
@@ -13,7 +15,10 @@ import {
 	shiftTranslationAnnotations,
 	VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
-import { editTranslations } from '$lib/editor/translations/translationEdits';
+import {
+	editTranslations,
+	getProjectSubtitleClips
+} from '$lib/editor/translations/translationEdits';
 
 export type AdvancedTrimModel = string;
 export type AdvancedTrimReasoningEffort = 'none' | 'low' | 'medium' | 'high';
@@ -710,17 +715,24 @@ export function applyAdvancedTrimValidationSuccess(
 	validVerses: AdvancedTrimValidationSuccess[],
 	project: Project
 ): AdvancedTrimApplyReport {
-	return editTranslations(
-		project,
-		'apply advanced translation trim',
-		[edition.name],
-		validVerses.flatMap((v) => v.candidate.subtitles),
-		() => {
-			const report = applyAdvancedTrimValidationSuccessInternal(edition, validVerses);
-			if (report.appliedSegments || report.erroredSegments)
-				project.content.projectTranslation.updateProjectPercentage(project, edition);
-			return report;
-		}
+	const background = retained(project.detail.id) === project;
+	const live = background ? taskTargets(project, getProjectSubtitleClips(project)) : undefined;
+	return applyTask(project, () =>
+		editTranslations(
+			project,
+			'apply advanced translation trim',
+			[edition.name],
+			validVerses
+				.flatMap((v) => v.candidate.subtitles)
+				.map((c) => (live ? live(c) : c))
+				.filter((c): c is SubtitleClip => !!c),
+			() => {
+				const report = applyAdvancedTrimValidationSuccessInternal(edition, validVerses, live);
+				if (report.appliedSegments || report.erroredSegments)
+					project.content.projectTranslation.updateProjectPercentage(project, edition);
+				return report;
+			}
+		)
 	);
 }
 
@@ -729,11 +741,13 @@ export function applyAdvancedTrimValidationSuccess(
  *
  * @param {Edition} edition Edition de traduction a modifier.
  * @param {AdvancedTrimValidationSuccess[]} validVerses Versets valides renvoyes par la validation.
+ * @param {(clip: SubtitleClip) => SubtitleClip | undefined} [live] Cibles encore présentes.
  * @returns {AdvancedTrimApplyReport} Rapport d'application des trims.
  */
 function applyAdvancedTrimValidationSuccessInternal(
 	edition: Edition,
-	validVerses: AdvancedTrimValidationSuccess[]
+	validVerses: AdvancedTrimValidationSuccess[],
+	live?: (clip: SubtitleClip) => SubtitleClip | undefined
 ): AdvancedTrimApplyReport {
 	let appliedSegments = 0;
 	let alignedSegments = 0;
@@ -744,14 +758,15 @@ function applyAdvancedTrimValidationSuccessInternal(
 
 	for (const success of validVerses) {
 		// Les candidats peuvent avoir été préparés bien avant le lancement du traitement.
-		for (const segment of success.candidate.segments) {
-			const subtitle = success.candidate.subtitles[segment.i];
-			if (
-				subtitle !== segment.subtitle ||
-				(subtitle.translations[edition.name]?.text ?? '') !== segment.existingText
-			)
-				throw new Error('Stale translation');
-		}
+		if (!live)
+			for (const segment of success.candidate.segments) {
+				const subtitle = success.candidate.subtitles[segment.i];
+				if (
+					subtitle !== segment.subtitle ||
+					(subtitle.translations[edition.name]?.text ?? '') !== segment.existingText
+				)
+					throw new Error('Stale translation');
+			}
 		const verseTranslations: Array<VerseTranslation | null> = [];
 		const aiSegmentIndexes = new Set(
 			success.candidate.segments.filter((segment) => segment.needsAi).map((segment) => segment.i)
@@ -762,7 +777,12 @@ function applyAdvancedTrimValidationSuccessInternal(
 		);
 
 		for (let index = 0; index < success.candidate.subtitles.length; index++) {
-			const subtitle = success.candidate.subtitles[index];
+			const initial = success.candidate.subtitles[index];
+			const subtitle = live ? live(initial) : initial;
+			if (!subtitle) {
+				verseTranslations[index] = null;
+				continue;
+			}
 			const verseTranslation = subtitle.translations[edition.name] as VerseTranslation;
 			verseTranslations[index] = verseTranslation ?? null;
 			if (!aiSegmentIndexes.has(index)) continue;

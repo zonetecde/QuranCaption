@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
 	import AiBatchSummary from '$lib/components/ai/AiBatchSummary.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -19,7 +21,7 @@
 	let { close }: { close: () => void } = $props();
 	const project = untrack(() => globalState.currentProject!);
 	$effect(() => {
-		if (globalState.currentProject !== project) dismiss();
+		if (!task.active && !task.minimized && globalState.currentProject !== project) dismiss();
 	});
 	const manualSession = new ManualAiSession('community', 'detect_subtitle_references');
 	const manualMode = $derived(manualSession.method !== 'personal');
@@ -60,6 +62,10 @@
 	 * @returns {void}
 	 */
 	function dismiss(): void {
+		if (task.active && !task.waiting) {
+			task.hide();
+			return;
+		}
 		controller.abort();
 		manualSession.cancel();
 		close();
@@ -84,6 +90,15 @@
 	async function detect(): Promise<void> {
 		if (busy) return;
 		resetResults();
+		if (
+			!task.start({
+				project,
+				title: copy.title(),
+				session: manualSession,
+				stop: () => controller.abort()
+			})
+		)
+			return;
 		busy = true;
 		progress = 0;
 		if (manualMode) manualSession.start();
@@ -109,6 +124,8 @@
 				errorMessage = error instanceof Error ? error.message : copy.requestError();
 		} finally {
 			busy = false;
+			if (task.active && !errorMessage && !task.stopped && plan) task.waiting = true;
+			else await task.finish(errorMessage);
 		}
 	}
 

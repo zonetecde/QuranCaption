@@ -1,3 +1,5 @@
+import { taskTargets } from '$lib/editor/session/projectSession';
+import { retained, applyTask } from '$lib/editor/session/taskLocks';
 import { translationRows, comparableRange } from '$lib/editor/translations/coverage';
 import { nativeAi, type AiInput } from '../providers/ai';
 import { request, type Provider, type RequestOptions } from '../providers/request';
@@ -9,7 +11,10 @@ import {
 	getTranslationTrimUnits,
 	type VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
-import { editTranslations } from '$lib/editor/translations/translationEdits';
+import {
+	editTranslations,
+	getProjectSubtitleClips
+} from '$lib/editor/translations/translationEdits';
 import type { AdvancedTrimUsage } from './AdvancedAITrimming';
 
 export type AiTranslationReviewReason =
@@ -307,30 +312,47 @@ export function applyAiTranslationReviewIssues(
 	project: Project,
 	issues: AiTranslationReviewIssue[]
 ): number {
-	return editTranslations(
-		project,
-		'Mark AI translation issues for review',
-		issues.map(({ candidate }) => candidate.edition.name),
-		issues.map((issue) => issue.candidate.subtitle),
-		() => {
-			const changed = new Set<Edition>();
-			let marked = 0;
-			for (const issue of issues) {
-				const { subtitle, edition, translation, selectedTranslation } = issue.candidate;
-				if (
-					subtitle.translations[edition.name] !== translation ||
-					translation.text !== selectedTranslation
-				)
-					throw new Error('Stale translation');
-				if (translation.status === 'to review') continue;
-				translation.status = 'to review';
-				changed.add(edition);
-				marked++;
+	const background = retained(project.detail.id) === project;
+	if (background) {
+		const clips = taskTargets(project, getProjectSubtitleClips(project));
+		issues = issues.filter(({ candidate }) => {
+			const current = clips(candidate.subtitle);
+			if (!current) return false;
+			candidate.subtitle = current;
+			return true;
+		});
+	}
+	return applyTask(project, () =>
+		editTranslations(
+			project,
+			'Mark AI translation issues for review',
+			issues.map(({ candidate }) => candidate.edition.name),
+			issues.map((issue) => issue.candidate.subtitle),
+			() => {
+				const changed = new Set<Edition>();
+				let marked = 0;
+				for (const issue of issues) {
+					const { subtitle, edition, selectedTranslation } = issue.candidate;
+					const translation = background
+						? subtitle.translations[edition.name]
+						: issue.candidate.translation;
+					if (!translation) continue;
+					if (
+						!background &&
+						(subtitle.translations[edition.name] !== translation ||
+							translation.text !== selectedTranslation)
+					)
+						throw new Error('Stale translation');
+					if (translation.status === 'to review') continue;
+					translation.status = 'to review';
+					changed.add(edition);
+					marked++;
+				}
+				for (const edition of changed)
+					project.content.projectTranslation.updateProjectPercentage(project, edition);
+				return marked;
 			}
-			for (const edition of changed)
-				project.content.projectTranslation.updateProjectPercentage(project, edition);
-			return marked;
-		}
+		)
 	);
 }
 

@@ -1,3 +1,4 @@
+import { writable } from '$lib/editor/session/taskLocks';
 import {
 	translationCatalog,
 	editionText
@@ -897,6 +898,7 @@ export class ProjectTranslation extends SerializableBase {
 	 * @returns {Promise<void>} Fin de la réinitialisation.
 	 */
 	async resetTranslation(project: Project, edition: Edition): Promise<void> {
+		if (!writable(project, edition.name)) return;
 		const { timeline } = project.content;
 		if (timeline.getSubtitleTrack().locked || timeline.translations[edition.name]?.locked) return;
 		if (project.content.projectTranslation !== this) return;
@@ -940,6 +942,7 @@ export class ProjectTranslation extends SerializableBase {
 	 * @returns {void}
 	 */
 	removeTranslation(project: Project, edition: Edition): void {
+		if (!writable(project, edition.name)) return;
 		const { timeline } = project.content;
 		if (
 			project.content.projectTranslation !== this ||

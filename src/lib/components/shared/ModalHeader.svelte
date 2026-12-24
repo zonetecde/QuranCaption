@@ -1,4 +1,10 @@
 <script lang="ts">
+	import { taskMessages } from '$lib/i18n/tasks';
+
+	import { getContext } from 'svelte';
+	import { ToolTask } from '../modals/background.svelte';
+	import LL from '$lib/i18n/i18n-svelte';
+	const task = getContext<ToolTask>(ToolTask);
 	import type { Snippet } from 'svelte';
 	import CloseButton from './CloseButton.svelte';
 
@@ -38,6 +44,13 @@
 		{/if}
 	</div>
 	{@render actions?.()}
+	{#if task?.active}
+		<button
+			class="icon-button"
+			aria-label={taskMessages($LL.editor).taskMinimize()}
+			onclick={() => task.hide()}><span class="material-icons">remove</span></button
+		>
+	{/if}
 	{#if close}<CloseButton onclick={close} label={closeLabel} {disabled} />{/if}
 </header>
 

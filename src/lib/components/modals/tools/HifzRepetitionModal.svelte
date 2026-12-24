@@ -4,7 +4,9 @@
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { slide } from 'svelte/transition';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { editorSignal } from '$lib/editor/session/projectSession';
+	import { background } from '../background.svelte';
+	const task = background();
+	const origin = globalState.currentProject;
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';
 	import ModalManager from '../ModalManager';
@@ -73,11 +75,11 @@
 	let hifzCurrentTime = $state(0);
 	let hifzTotalTime = $state(0);
 
-	const initialSummary = getHifzToolSummary(globalState.currentProject);
+	const initialSummary = getHifzToolSummary(origin);
 	let repeatedSourceIds = $state(
 		initialSummary.sources.filter((source) => source.kind === 'subtitle').map((source) => source.id)
 	);
-	const summary = $derived(getHifzToolSummary(globalState.currentProject));
+	const summary = $derived(getHifzToolSummary(origin));
 	const hifzText = $derived($LL.tools as HifzToolTranslations);
 	const canApply = $derived(summary.subtitleCount > 0 && !isRunning);
 
@@ -208,14 +210,22 @@
 				? false
 				: extendCompleteSubtitlesAcrossRepetitions;
 		const project = globalState.currentProject;
-		if (!project) return;
-		const signal = editorSignal(project);
+		if (!project || project !== origin) return;
 		const current = projectTask(project);
 		const confirmed = await ModalManager.confirmModal(
 			get(LL).tools.hifzConfirmationMessage(),
 			true
 		);
 		if (!confirmed || !current()) return;
+		if (
+			!task.start({
+				project,
+				title: get(LL).tools.hifzRepetition(),
+				audio: true,
+				progress: () => hifzProgress
+			})
+		)
+			return;
 
 		isRunning = true;
 		errorMessage = null;
@@ -223,54 +233,54 @@
 		hifzCurrentTime = 0;
 		hifzTotalTime = 0;
 		hifzProgressMessage = get(LL).tools.generatingHifzAudio();
-		const unlistenProgress = await listenHifzProgress();
-		if (!current()) {
-			unlistenProgress();
+		let unlistenProgress: UnlistenFn | undefined;
+		try {
+			if (!(await task.nativeSlot('hifz'))) return;
+			unlistenProgress = await listenHifzProgress();
+			if (task.stopped) return;
+			const result = await applyHifzRepetitionToProject(
+				project,
+				safeRepeatCount,
+				repeatTarget,
+				preserveVisualMerges,
+				safeSilenceMultiplier,
+				showSubtitlesDuringPause,
+				effectiveExtendCompleteSubtitlesAcrossRepetitions,
+				{
+					mode: sequenceMode,
+					linkedBlockSize: normalizeRepeatCount(linkedBlockSize),
+					linkedRepeatCount: normalizeRepeatCount(linkedRepeatCount),
+					firstLastRepeatCount: normalizeRepeatCount(firstLastRepeatCount),
+					includeFullSequenceAtStart,
+					includeFullSequenceAtEnd,
+					silenceBetweenGroupsMultiplier: safeGroupSilenceMultiplier
+				},
+				repeatedSourceIds,
+				task.signal
+			);
+			if (task.stopped) return;
+			if (result.status !== 'completed') {
+				errorMessage =
+					result.status === 'stale'
+						? get(LL).editor.recitationIntro.projectChanged()
+						: result.message;
+				return;
+			}
+			if (!task.minimized)
+				toast.success(get(LL).tools.hifzTrackGenerated({ count: result.subtitleCount }));
+			close();
+		} catch (error) {
+			errorMessage = String(error);
+		} finally {
+			unlistenProgress?.();
 			isRunning = false;
-			return;
+			await task.finish(errorMessage ?? '');
 		}
-		const result = await applyHifzRepetitionToProject(
-			project,
-			safeRepeatCount,
-			repeatTarget,
-			preserveVisualMerges,
-			safeSilenceMultiplier,
-			showSubtitlesDuringPause,
-			effectiveExtendCompleteSubtitlesAcrossRepetitions,
-			{
-				mode: sequenceMode,
-				linkedBlockSize: normalizeRepeatCount(linkedBlockSize),
-				linkedRepeatCount: normalizeRepeatCount(linkedRepeatCount),
-				firstLastRepeatCount: normalizeRepeatCount(firstLastRepeatCount),
-				includeFullSequenceAtStart,
-				includeFullSequenceAtEnd,
-				silenceBetweenGroupsMultiplier: safeGroupSilenceMultiplier
-			},
-			repeatedSourceIds
-		).finally(() => {
-			unlistenProgress();
-			isRunning = false;
-		});
-
-		if (signal?.aborted) return;
-		if (result.status === 'stale') {
-			errorMessage = get(LL).editor.recitationIntro.projectChanged();
-			toast.error(errorMessage);
-			return;
-		}
-		if (result.status === 'failed') {
-			errorMessage = result.message;
-			toast.error(result.message);
-			return;
-		}
-
-		toast.success(get(LL).tools.hifzTrackGenerated({ count: result.subtitleCount }));
-		close();
 	}
 </script>
 
 <div
-	use:modalSheet={close}
+	use:modalSheet={() => (task.active ? task.hide() : close())}
 	class="modal-surface modal-tool [--tool-height:710px] w-[590px] max-w-[90vw] flex flex-col relative overflow-hidden"
 	transition:slide
 >
@@ -278,7 +288,7 @@
 		icon="repeat"
 		title={$LL.tools.hifzRepetition()}
 		subtitle={$LL.tools.hifzDescription()}
-		{close}
+		close={() => (task.active ? task.hide() : close())}
 	/>
 
 	<div class="px-6 py-5 space-y-5 overflow-y-auto min-h-0">

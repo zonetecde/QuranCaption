@@ -2925,6 +2925,58 @@ type RootTranslation = {
 		 */
 		streamedBatchLabel: RequiredParams<'current' | 'total'>;
 		/**
+		 * T​r​i​m
+		 */
+		taskTrim: string;
+		/**
+		 * B​o​l​d
+		 */
+		taskBold: string;
+		/**
+		 * W​o​r​d​ ​m​a​p​p​i​n​g
+		 */
+		taskWbw: string;
+		/**
+		 * T​r​a​n​s​l​a​t​e
+		 */
+		taskTranslate: string;
+		/**
+		 * P​r​o​c​e​s​s​i​n​g
+		 */
+		taskRunning: string;
+		/**
+		 * R​e​a​d​y​ ​f​o​r​ ​r​e​v​i​e​w
+		 */
+		taskReview: string;
+		/**
+		 * C​o​m​p​l​e​t​e​d
+		 */
+		taskDone: string;
+		/**
+		 * P​a​r​t​i​a​l​ ​r​e​s​u​l​t​s
+		 */
+		taskPartial: string;
+		/**
+		 * C​a​n​c​e​l​l​e​d
+		 */
+		taskCancelled: string;
+		/**
+		 * F​a​i​l​e​d
+		 */
+		taskFailed: string;
+		/**
+		 * M​i​n​i​m​i​z​e
+		 */
+		taskMinimize: string;
+		/**
+		 * T​h​i​s​ ​i​t​e​m​ ​i​s​ ​b​e​i​n​g​ ​p​r​o​c​e​s​s​e​d​.​ ​S​t​o​p​ ​t​h​e​ ​t​a​s​k​ ​t​o​ ​e​d​i​t​ ​i​t​.
+		 */
+		taskLocked: string;
+		/**
+		 * Q​u​e​u​e​d
+		 */
+		taskQueued: string;
+		/**
 		 * R​e​a​d​y​ ​t​o​ ​u​s​e
 		 */
 		readyToUse: string;
@@ -3551,9 +3603,13 @@ type RootTranslation = {
 		 */
 		autoTimeSubtitles: string;
 		/**
-		 * L​o​c​a​l​ ​w​o​r​d​ ​a​l​i​g​n​m​e​n​t​ ​s​u​p​p​o​r​t​s​ ​t​h​e​ ​H​a​f​s​ ​r​e​a​d​i​n​g​.
+		 * F​u​l​l​ ​l​o​c​a​l​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​r​e​q​u​i​r​e​s​ ​H​a​f​s​.
 		 */
 		localTimingReading: string;
+		/**
+		 * L​o​c​a​l​ ​w​o​r​d​ ​t​i​m​i​n​g​ ​u​s​e​s​ ​H​a​f​s​ ​w​o​r​d​ ​r​e​f​e​r​e​n​c​e​s​ ​f​o​r​ ​a​l​l​ ​r​e​a​d​i​n​g​s​.
+		 */
+		localWordReadings: string;
 		/**
 		 * T​h​e​ ​i​n​s​t​a​l​l​e​d​ ​e​n​g​i​n​e​ ​n​e​e​d​s​ ​a​n​ ​u​p​d​a​t​e​ ​f​o​r​ ​w​o​r​d​ ​a​l​i​g​n​m​e​n​t​.
 		 */
@@ -15359,6 +15415,10 @@ type RootTranslation = {
 			 */
 			wholeSubtitle: string;
 			/**
+			 * C​o​p​y​ ​c​o​l​o​r
+			 */
+			echoColors: string;
+			/**
 			 * C​o​p​y​ ​s​i​z​e
 			 */
 			echoSize: string;
@@ -21442,6 +21502,58 @@ export type TranslationFunctions = {
 		 */
 		streamedBatchLabel: (arg: { current: unknown; total: unknown }) => LocalizedString;
 		/**
+		 * Trim
+		 */
+		taskTrim: () => LocalizedString;
+		/**
+		 * Bold
+		 */
+		taskBold: () => LocalizedString;
+		/**
+		 * Word mapping
+		 */
+		taskWbw: () => LocalizedString;
+		/**
+		 * Translate
+		 */
+		taskTranslate: () => LocalizedString;
+		/**
+		 * Processing
+		 */
+		taskRunning: () => LocalizedString;
+		/**
+		 * Ready for review
+		 */
+		taskReview: () => LocalizedString;
+		/**
+		 * Completed
+		 */
+		taskDone: () => LocalizedString;
+		/**
+		 * Partial results
+		 */
+		taskPartial: () => LocalizedString;
+		/**
+		 * Cancelled
+		 */
+		taskCancelled: () => LocalizedString;
+		/**
+		 * Failed
+		 */
+		taskFailed: () => LocalizedString;
+		/**
+		 * Minimize
+		 */
+		taskMinimize: () => LocalizedString;
+		/**
+		 * This item is being processed. Stop the task to edit it.
+		 */
+		taskLocked: () => LocalizedString;
+		/**
+		 * Queued
+		 */
+		taskQueued: () => LocalizedString;
+		/**
 		 * Ready to use
 		 */
 		readyToUse: () => LocalizedString;
@@ -22057,9 +22169,13 @@ export type TranslationFunctions = {
 		 */
 		autoTimeSubtitles: () => LocalizedString;
 		/**
-		 * Local word alignment supports the Hafs reading.
+		 * Full local segmentation requires Hafs.
 		 */
 		localTimingReading: () => LocalizedString;
+		/**
+		 * Local word timing uses Hafs word references for all readings.
+		 */
+		localWordReadings: () => LocalizedString;
 		/**
 		 * The installed engine needs an update for word alignment.
 		 */
@@ -33677,6 +33793,10 @@ export type TranslationFunctions = {
 			 * Text echoes
 			 */
 			wholeSubtitle: () => LocalizedString;
+			/**
+			 * Copy color
+			 */
+			echoColors: () => LocalizedString;
 			/**
 			 * Copy size
 			 */

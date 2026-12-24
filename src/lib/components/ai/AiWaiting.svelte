@@ -1,3 +1,15 @@
+<script module lang="ts">
+	/** @param {string} [summary] Résumé public, éventuellement incomplet.
+	 * @returns {string | undefined} Texte sans les marqueurs Markdown du flux. */
+	export function summaryText(summary?: string) {
+		return summary
+			?.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+)/gm, '')
+			.replace(/\[([^\]\n]+)\]\([^)]+\)/g, '$1')
+			.replace(/[*\x60]|~~|(?<!\w)_{1,2}|_{1,2}(?!\w)/g, '')
+			.trim();
+	}
+</script>
+
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -5,14 +17,7 @@
 
 	let { startedAt, activity }: { startedAt: number; activity?: CommunityProgress } = $props();
 	const copy = $derived($LL.editor.manualAi);
-	// Les délimiteurs peuvent arriver avant leur fermeture pendant la génération.
-	const plainSummary = $derived(
-		activity?.summary
-			?.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+)/gm, '')
-			.replace(/\[([^\]\n]+)\]\([^)]+\)/g, '$1')
-			.replace(/[*\x60]|~~|(?<!\w)_{1,2}|_{1,2}(?!\w)/g, '')
-			.trim()
-	);
+	const plainSummary = $derived(summaryText(activity?.summary));
 	let now = $state(Date.now());
 	const elapsed = $derived(Math.max(0, Math.floor((now - startedAt) / 1000)));
 	let summary = $state<HTMLParagraphElement>();

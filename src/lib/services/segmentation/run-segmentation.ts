@@ -1,6 +1,8 @@
+import { writable } from '$lib/editor/session/taskLocks';
+import { taskMessages } from '$lib/i18n/tasks';
 import { translationLock } from '$lib/editor/translations/translationEdits';
 import { request } from '../providers/request';
-import { projectTask } from '../providers/projectTask';
+import { toolTask } from '../providers/projectTask';
 import { segmentationProviders } from './providers';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -47,7 +49,9 @@ export async function runAutoSegmentationForProject(
 	const signal = executionOptions.signal ?? options.signal;
 	const audioTrackId = options.audioTrackId;
 
-	const valid = projectTask(project, executionOptions.headless);
+	if (executionOptions.headless && !writable(project))
+		return { status: 'failed', message: taskMessages(get(LL).editor).taskLocked() };
+	const valid = toolTask(project, executionOptions.headless);
 	/** @returns {boolean} La session accepte encore cette réponse. */
 	const isCurrent = () => !signal?.aborted && valid();
 	const provider = (executionOptions.providers ?? segmentationProviders)[requestedMode];

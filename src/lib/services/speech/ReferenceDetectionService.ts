@@ -1,7 +1,8 @@
+import { applyTask } from '$lib/editor/session/taskLocks';
 import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { toSeconds, durationBetween, timelineMs } from '$lib/core/time';
 import { requestSpeech } from '../providers/speech';
-import { projectTask } from '../providers/projectTask';
+import { toolTask } from '../providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { get } from 'svelte/store';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -186,7 +187,7 @@ export async function detectProjectReferences(
 	if (!options.detectQuran && !options.detectCitations) throw new Error(copy.chooseCategory());
 	const plan: ReferenceDetectionPlan = {
 		project,
-		isCurrent: projectTask(project),
+		isCurrent: toolTask(project),
 		originalParts: new Map(),
 		words: [],
 		proposals: [],
@@ -432,10 +433,12 @@ export async function detectProjectReferences(
 	assertCurrent(plan);
 	signal.throwIfAborted();
 	if (!manual?.partial && !getSpeechTrack(project).completedAiSteps.references)
-		getProjectSession(project).history.track(copy.title(), () => {
-			getSpeechTrack(project).completedAiSteps.references = true;
-		});
-	plan.isCurrent = projectTask(project);
+		applyTask(project, () =>
+			getProjectSession(project).history.track(copy.title(), () => {
+				getSpeechTrack(project).completedAiSteps.references = true;
+			})
+		);
+	plan.isCurrent = toolTask(project);
 	onProgress(1);
 	return plan;
 }
@@ -532,14 +535,16 @@ export function applyReferenceAnnotations(
 	assertCurrent(plan);
 	const changes = previewReferenceAnnotations(plan, selectedIds);
 	if (!changes.length) return 0;
-	getProjectSession(project).history.track(getReferenceDetectionCopy().title(), () => {
-		for (const { clip, parts, after } of changes) {
-			clip.setParts(parts);
-			clip.hasBeenVerified = false;
-			if (clip.alignmentMetadata)
-				clip.alignmentMetadata = { ...clip.alignmentMetadata, matchedText: after };
-		}
-		project.detail.updateVideoDetailAttributes(project.content.timeline);
-	});
+	applyTask(project, () =>
+		getProjectSession(project).history.track(getReferenceDetectionCopy().title(), () => {
+			for (const { clip, parts, after } of changes) {
+				clip.setParts(parts);
+				clip.hasBeenVerified = false;
+				if (clip.alignmentMetadata)
+					clip.alignmentMetadata = { ...clip.alignmentMetadata, matchedText: after };
+			}
+			project.detail.updateVideoDetailAttributes(project.content.timeline);
+		})
+	);
 	return changes.length;
 }

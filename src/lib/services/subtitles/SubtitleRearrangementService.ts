@@ -1,3 +1,4 @@
+import { applyTask } from '$lib/editor/session/taskLocks';
 import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import {
 	wordOffsetSeconds,
@@ -17,7 +18,7 @@ import {
 	splitTranscriptTextAtWordBoundary
 } from './transcript';
 import { requestSpeech } from '../providers/speech';
-import { projectTask } from '../providers/projectTask';
+import { toolTask } from '../providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { Clip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -88,7 +89,7 @@ export async function rearrangeProjectSubtitles(
 	if (!manual && !settings.openAiApiKey.trim()) throw new Error(copy.rearrangeKeyRequired());
 	const track = getSpeechTrack(project);
 	const originals = [...track.clips].sort((a, b) => a.startTime - b.startTime);
-	const isCurrent = projectTask(project);
+	const isCurrent = toolTask(project);
 	/**
 	 * Refuse un résultat après annulation, changement de projet ou édition concurrente.
 	 * @returns {void}
@@ -489,12 +490,14 @@ export async function rearrangeProjectSubtitles(
 	function apply(): { count: number; skipped: number } {
 		if (applied) throw new Error(copy.rearrangeSourceChanged());
 		assertCurrent();
-		getProjectSession(project).history.track(copy.rearrangeTitle(), () => {
-			track.clips = extendedOutput;
-			if (!manual?.partial) track.completedAiSteps.rearrangement = true;
-			projectChanged(project, 'clips');
-			project.detail.updateVideoDetailAttributes(project.content.timeline);
-		});
+		applyTask(project, () =>
+			getProjectSession(project).history.track(copy.rearrangeTitle(), () => {
+				track.clips = extendedOutput;
+				if (!manual?.partial) track.completedAiSteps.rearrangement = true;
+				projectChanged(project, 'clips');
+				project.detail.updateVideoDetailAttributes(project.content.timeline);
+			})
+		);
 		applied = true;
 		return { count: output.filter((clip) => clip instanceof SpeechClip).length, skipped };
 	}

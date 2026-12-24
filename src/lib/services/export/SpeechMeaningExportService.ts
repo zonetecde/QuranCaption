@@ -1,6 +1,6 @@
 import { durationSeconds, toMs } from '$lib/core/time';
 import { requestSpeech } from '../providers/speech';
-import { projectTask } from '../providers/projectTask';
+import { toolTask } from '../providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { get } from 'svelte/store';
 
@@ -129,7 +129,7 @@ export async function generateMeaningExportRanges(
 	const copy = getMeaningExportCopy();
 	if (!Number.isFinite(maxDuration) || maxDuration < 1) throw new Error(copy.invalidDuration());
 	const track = getSpeechTrack(project);
-	const isCurrent = projectTask(project);
+	const isCurrent = toolTask(project);
 	/** Refuse une réponse après édition du discours ou annulation. @returns {void} */
 	function assertCurrent(): void {
 		signal.throwIfAborted();

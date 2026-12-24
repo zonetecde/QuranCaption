@@ -1,3 +1,5 @@
+import { taskMessages } from '$lib/i18n/tasks';
+import { retained, writable } from '$lib/editor/session/taskLocks';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import { deleteThumbnail, scheduleThumbnail } from './projectThumbnail';
 import { withMediaRemoval } from '$lib/platform/mediaRemoval';
@@ -273,6 +275,9 @@ export class ProjectService {
 	 * @returns {Promise<void>} Publication du fichier de la révision demandée.
 	 */
 	static save(project: Project): Promise<void> {
+		const shared = retained(project.detail.id);
+		if (shared && shared !== project)
+			return Promise.reject(new Error(taskMessages(get(LL).editor).taskLocked()));
 		return this.store.save(project);
 	}
 
@@ -314,7 +319,7 @@ export class ProjectService {
 	 * @returns {Promise<void>} Mise à jour du fichier puis de la bibliothèque.
 	 */
 	static async updateLibrary(id: number, change: LibraryChange): Promise<void> {
-		const active = globalState.currentProject;
+		const active = retained(id) ?? globalState.currentProject;
 		if (active?.detail.id === id) {
 			// Une saisie terminée après l'ouverture doit partager la révision de l'autosauvegarde.
 			if (change === 'toggleStar') active.detail.starred = !active.detail.starred;
@@ -333,7 +338,10 @@ export class ProjectService {
 
 	/** @param {Project} project Projet en cours d'ouverture. @returns {boolean} Lecture à renouveler. */
 	static needsReload(project: Project): boolean {
-		return this.deletions.has(project.detail.id) || this.store.needsReload(project);
+		return (
+			retained(project.detail.id) !== project &&
+			(this.deletions.has(project.detail.id) || this.store.needsReload(project))
+		);
 	}
 
 	/**
@@ -347,6 +355,8 @@ export class ProjectService {
 		onlyDetail: boolean = false,
 		customFolder?: string
 	): Promise<Project> {
+		const shared = !customFolder && !onlyDetail && retained(projectId);
+		if (shared) return shared;
 		if (!customFolder && this.deletions.has(projectId)) await this.deletions.get(projectId);
 		const store = customFolder
 			? new ProjectStore(
@@ -384,6 +394,10 @@ export class ProjectService {
 	 * @returns {Promise<void>} Fin des suppressions et libération des réservations.
 	 */
 	static async deleteMany(ids: number[], sweepQuaCache = true, batchId?: number): Promise<void> {
+		for (const id of ids) {
+			const active = retained(id);
+			if (active && !writable(active)) throw new Error(taskMessages(get(LL).editor).taskLocked());
+		}
 		const paths = await Promise.all(ids.map((id) => this.getAssetFolderForProject(id)));
 		let referencedQuaCache = false;
 		await withMediaRemoval(paths, async () => {

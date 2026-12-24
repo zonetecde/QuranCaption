@@ -1,3 +1,4 @@
+import { writable } from './taskLocks';
 import { syncTextTrackStyles } from '../styles/textTrackStyles';
 import { History, type Synchronous } from '$lib/core/History';
 import type { Project } from '$lib/classes/project/Project';
@@ -29,19 +30,30 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 		let aligningNotes = false;
 		session.history.guardInstance = (target) => {
 			if (!('clips' in target) || !('locked' in target)) return;
-			return (field) =>
-				!('isLocked' in target && typeof target.isLocked === 'function'
-					? target.isLocked()
-					: target.locked) ||
-				(aligningNotes &&
+			return (field, replay) => {
+				if (
 					field === 'clips' &&
-					'footnoteEdition' in target &&
-					!!target.footnoteEdition) ||
-				field === 'locked' ||
-				field === 'hidden' ||
-				field === 'collapsed' ||
-				field === 'name' ||
-				field === 'height';
+					'type' in target &&
+					(target.type === 'Subtitle' || target.type === 'Audio') &&
+					!writable(project, undefined, target.type === 'Audio')
+				)
+					return false;
+				return (
+					!!replay ||
+					!('isLocked' in target && typeof target.isLocked === 'function'
+						? target.isLocked()
+						: target.locked) ||
+					(aligningNotes &&
+						field === 'clips' &&
+						'footnoteEdition' in target &&
+						!!target.footnoteEdition) ||
+					field === 'locked' ||
+					field === 'hidden' ||
+					field === 'collapsed' ||
+					field === 'name' ||
+					field === 'height'
+				);
+			};
 		};
 		// Les dictionnaires du clip sont modifiables par édition, indépendamment des autres traductions.
 		session.history.guardChild = (parent, key) => {
@@ -50,10 +62,13 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 				!('startTime' in parent)
 			)
 				return;
-			return (edition) => {
+			return (edition, replay) => {
 				const timeline = project.content.timeline;
 				const track = timeline.getSubtitleTrack();
-				return !track.locked && !timeline.translations[String(edition)]?.locked;
+				return (
+					(key !== 'translations' || writable(project, String(edition))) &&
+					(!!replay || (!track.locked && !timeline.translations[String(edition)]?.locked))
+				);
 			};
 		};
 		const { history } = session;
@@ -97,6 +112,20 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 export function projectOf(instance: object): Project | undefined {
 	const history = History.ownerOf(instance);
 	return history && owners.get(history);
+}
+
+/**
+ * Résout les identifiants dans le seul projet cible, même après remplacement d'un clip.
+ * @param {Project} project Document du traitement.
+ * @param {Iterable<T>} clips Piste courante.
+ * @returns {(clip: T) => T | undefined} Recherche excluant les clips d'un autre projet.
+ */
+export function taskTargets<T extends { id: number }>(project: Project, clips: Iterable<T>) {
+	const current = new Map(Array.from(clips, (clip) => [clip.id, clip]));
+	return (clip: T) => {
+		const owner = projectOf(clip);
+		return owner && owner !== project ? undefined : current.get(clip.id);
+	};
 }
 
 /**

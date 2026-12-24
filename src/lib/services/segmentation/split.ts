@@ -1,3 +1,4 @@
+import { applyTask } from '$lib/editor/session/taskLocks';
 import { durationMs, toSeconds, wordTimeMs } from '$lib/core/time';
 import { canSplit } from '$lib/core/tracks';
 import { Quran } from '$lib/classes/quran/Quran';
@@ -101,7 +102,7 @@ export async function subdivideSubtitleClips(
 	isActive?: () => boolean
 ): Promise<Map<SubtitleClip, number>> {
 	const track = project.content.timeline.getRecitationTrack();
-	const edit = track.prepareEdit(label, project);
+	const edit = track.prepareEdit(label, project, false, !!isActive);
 	const cuts: { target: SubtitleClip; parts: PreparedSplit }[] = [];
 	const counts = new Map<SubtitleClip, number>();
 	const sources = new Map<number, SubtitleClip>();
@@ -144,15 +145,18 @@ export async function subdivideSubtitleClips(
 	for (const [position, source] of sources) {
 		if (track.clips[position] !== source) return new Map();
 	}
-	const applied = edit.apply(() => {
-		for (const { target, parts } of cuts) {
-			for (const key of Object.values(target.visualMerges)) track.clearVisualGroup(key);
-			SubtitleSplitService.applyWordBoundary(track.clips, target, parts);
-			onSplit?.(target, parts.right);
-		}
-		refreshSegmentationContextFromTrack(true, project);
-		project.detail.updateVideoDetailAttributes(project.content.timeline);
-	}, verses);
+	/** @returns {boolean} Applique les coupes en une seule commande. */
+	const commit = () =>
+		edit.apply(() => {
+			for (const { target, parts } of cuts) {
+				for (const key of Object.values(target.visualMerges)) track.clearVisualGroup(key);
+				SubtitleSplitService.applyWordBoundary(track.clips, target, parts);
+				onSplit?.(target, parts.right);
+			}
+			refreshSegmentationContextFromTrack(true, project);
+			project.detail.updateVideoDetailAttributes(project.content.timeline);
+		}, verses);
+	const applied = isActive ? applyTask(project, commit) : commit();
 	if (!applied) return new Map();
 	projectChanged(project, 'clips');
 	return counts;

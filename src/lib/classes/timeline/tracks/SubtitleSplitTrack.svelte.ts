@@ -10,7 +10,7 @@ import {
 	SubtitleClip
 } from '../clips/Clip.svelte.js';
 import type { Verse } from '../../quran/Quran.js';
-import { projectTask } from '$lib/services/providers/projectTask';
+import { projectTask, toolTask } from '$lib/services/providers/projectTask';
 import type { Project } from '../../project/Project.js';
 import { ProjectTranslation } from '../../translations/ProjectTranslation.svelte.js';
 import { SubtitleVisualMergeTrack } from './SubtitleVisualMergeTrack.svelte.js';
@@ -37,12 +37,13 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 	 * @param {string} label Libellé de la commande.
 	 * @param {Project} project Destinataire de la commande, y compris dans un lot.
 	 * @param {boolean} gesture Déplacement de mots pendant le glissement en cours.
+	 * @param {boolean} background Traitement avec réservation des sous-titres.
 	 * @returns {object} Résolveur de texte et validation synchrone.
 	 */
-	prepareEdit(label: string, project: Project, gesture = false) {
+	prepareEdit(label: string, project: Project, gesture = false, background = false) {
 		const { history } = getProjectSession(project);
 		const clips = project.content.timeline.getRecitationTrack().clips;
-		const checkpoint = projectTask(project, false, gesture);
+		const checkpoint = background ? toolTask(project) : projectTask(project, false, gesture);
 		/** @returns {boolean} La piste appartient toujours à la session capturée. */
 		const isCurrent = () =>
 			!this.isLocked() &&

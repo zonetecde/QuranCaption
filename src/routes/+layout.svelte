@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import TaskTray from '$lib/components/modals/TaskTray.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { browser } from '$app/environment';
@@ -63,6 +64,7 @@
 
 {#if ready}
 	{@render children()}
+	<TaskTray />
 {:else}
 	<FirstLaunchSetup complete={() => (ready = true)} />
 {/if}

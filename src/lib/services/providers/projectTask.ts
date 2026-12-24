@@ -1,3 +1,4 @@
+import { retained } from '$lib/editor/session/taskLocks';
 import type { Project } from '$lib/classes/project/Project';
 import { getProjectSession, editorSignal } from '$lib/editor/session/projectSession';
 
@@ -17,4 +18,11 @@ export function projectTask(
 	const valid = history.checkpoint(withinGesture);
 	const signal = headless ? undefined : editorSignal(project);
 	return () => !signal?.aborted && valid();
+}
+
+/** @param {Project} project Document de la tâche. @param {boolean} [headless] Appel de lot.
+ * @returns {() => boolean} Une réservation indépendante de la vue protège les sources pendant le calcul. */
+export function toolTask(project: Project, headless = false): () => boolean {
+	if (headless || retained(project.detail.id) !== project) return projectTask(project, headless);
+	return () => retained(project.detail.id) === project;
 }

@@ -1,3 +1,4 @@
+import { ToolTask } from './background.svelte';
 import type { Navigation } from '$lib/components/projectEditor/tabs/translationsEditor/navigation.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { type Component, mount, unmount } from 'svelte';
@@ -44,23 +45,37 @@ export default class ModalManager {
 			target.className = 'modal-wrapper';
 			document.body.appendChild(target);
 			/** Libère la fenêtre une seule fois. @returns {void} */
-			function close(): void {
-				if (!target.isConnected) return;
-				signal?.removeEventListener('abort', close);
+			function dispose(): void {
+				const visible = target.isConnected;
+				signal?.removeEventListener('abort', leave);
 				void unmount(modal);
 				target.remove();
-				if (previous instanceof HTMLElement && previous.isConnected)
+				if (visible && previous instanceof HTMLElement && previous.isConnected)
 					previous.focus({ preventScroll: true });
 				resolve();
 			}
+			const task = new ToolTask(target, dispose);
+			/** @returns {void} Une opération détachée survit au départ de l'éditeur. */
+			function close(): void {
+				if (task.active) task.complete();
+				else task.remove();
+			}
+			/** @returns {void} Seules les configurations sans traitement appartiennent encore à la vue. */
+			function leave(): void {
+				if (!task.active && !task.minimized) close();
+			}
 			let modal: Record<string, unknown>;
 			try {
-				modal = mount(Tool, { target, props: { ...props, close } });
+				modal = mount(Tool, {
+					target,
+					context: new Map([[ToolTask, task]]),
+					props: { ...props, close }
+				});
 			} catch (error) {
 				target.remove();
 				throw error;
 			}
-			signal?.addEventListener('abort', close, { once: true });
+			signal?.addEventListener('abort', leave, { once: true });
 		});
 	}
 

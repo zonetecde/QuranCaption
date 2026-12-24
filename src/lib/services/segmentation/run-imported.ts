@@ -1,5 +1,5 @@
 import { translationLock } from '$lib/editor/translations/translationEdits';
-import { projectTask } from '../providers/projectTask';
+import { toolTask } from '../providers/projectTask';
 import { parseImportedSegmentationJson } from './parsing';
 
 import { applySegmentationResponseToProject } from './apply-segmentation';
@@ -34,7 +34,7 @@ async function runAutoSegmentationFromImportedJsonCore(
 	headless: boolean = false
 ): Promise<AutoSegmentationResult | null> {
 	if (!project) return { status: 'cancelled' };
-	const valid = projectTask(project, headless);
+	const valid = toolTask(project, headless);
 	/** @returns {boolean} L’import est encore actif. */
 	const isCurrent = () => !options.signal?.aborted && valid();
 	const audioLaneIndex = options.audioLaneIndex ?? 0;

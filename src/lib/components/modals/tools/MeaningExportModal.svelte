@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
 	import { onDestroy, untrack } from 'svelte';
 	import { Duration } from '$lib/classes/timeline/Duration';
 	import { SettingsTab } from '$lib/classes/settings/Settings.svelte';
@@ -17,7 +19,7 @@
 	let { close }: { close: () => void } = $props();
 	const project = untrack(() => globalState.currentProject!);
 	$effect(() => {
-		if (globalState.currentProject !== project) dismiss();
+		if (!task.active && !task.minimized && globalState.currentProject !== project) dismiss();
 	});
 	const controller = new AbortController();
 	const manualSession = new ManualAiSession('community', 'suggest_meaning_export_ranges');
@@ -40,6 +42,10 @@
 
 	/** Ferme la modale et annule les réponses en attente. @returns {void} */
 	function dismiss(): void {
+		if (task.active && !task.waiting) {
+			task.hide();
+			return;
+		}
 		controller.abort();
 		manualSession.cancel();
 		close();
@@ -55,6 +61,15 @@
 	/** Prépare les propositions uniquement après une action explicite. @returns {Promise<void>} Fin de l'analyse. */
 	async function generate(): Promise<void> {
 		if (busy) return;
+		if (
+			!task.start({
+				project,
+				title: copy.title(),
+				session: manualSession,
+				stop: () => controller.abort()
+			})
+		)
+			return;
 		busy = true;
 		resetResults();
 		if (manualMode) manualSession.start();
@@ -76,6 +91,8 @@
 				errorMessage = error instanceof Error ? error.message : copy.requestError();
 		} finally {
 			busy = false;
+			if (task.active && !errorMessage && !task.stopped && result) task.waiting = true;
+			else await task.finish(errorMessage);
 		}
 	}
 

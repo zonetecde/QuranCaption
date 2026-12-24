@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { taskMessages } from '$lib/i18n/tasks';
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import AiBatchSummary from '$lib/components/ai/AiBatchSummary.svelte';
 	import { onDestroy, untrack } from 'svelte';
@@ -41,11 +44,12 @@
 	let manualValid: (() => boolean) | undefined;
 	const controller = new AbortController();
 	$effect(() => {
-		if (globalState.currentProject !== project) close();
+		if (!task.active && !task.minimized && globalState.currentProject !== project) close();
 	});
 
 	/** Affiche les traductions à relire après application du lot. @returns {void} */
 	function revealReviews(): void {
+		if (globalState.currentProject !== project) return;
 		const pendingReviews = globalState.getSpeechClips.filter(
 			(clip) => clip.translations[edition.name]?.status === 'to review'
 		);
@@ -101,6 +105,10 @@
 
 	/** Ferme le modal et annule les réponses manuelles en attente. @returns {void} */
 	function closeSafely(): void {
+		if (task.active) {
+			task.hide();
+			return;
+		}
 		if (!isRunning || manualMode) {
 			manualSession.cancel();
 			close();
@@ -126,93 +134,116 @@
 	/** Vérifie les réponses manuelles puis applique les traductions après le dernier lot. @returns {Promise<void>} */
 	async function prepareManualTranslation(): Promise<void> {
 		if (isRunning) return;
-		manualSession.start();
-		isRunning = true;
-		hasFinished = false;
-		errors = [];
-		previews = [];
-		currentMessage = '';
-		completedBatches = 0;
-		translatedSubtitles = 0;
-		reviewSubtitles = 0;
-		failedSubtitles = 0;
-		manualSuccesses = [];
-		manualFailures = [];
-		manualOptions = { ...options };
-		manualValid = projectTask(project);
-		const provider = { ...settings() };
-		const preferences = additionalPreferences;
-		const salawat = useSalawatSymbol;
-		try {
-			const batches = await buildAIProjectTranslationBatches(
+		if (
+			!task.start({
 				project,
-				provider,
-				edition,
-				manualOptions,
-				{ signal: controller.signal, isCurrent: manualValid }
-			);
-			if (!batches.length) throw new Error(copy.aiTranslationNoEligible());
-			totalBatches = batches.length;
-			for (const [index, batch] of batches.entries()) {
-				if (disposed || !manualValid?.())
-					throw new Error(
-						translationLock(project, [edition.name]) || copy.aiTranslationSourceChanged()
-					);
-				/**
-				 * Vérifie le format du lot et conserve les erreurs de traduction individuelles.
-				 * @param {unknown} response Réponse du chat.
-				 * @returns {ReturnType<typeof validateAIProjectTranslationBatch>} Traductions vérifiées et erreurs.
-				 */
-				function validate(response: unknown): ReturnType<typeof validateAIProjectTranslationBatch> {
+				title:
+					taskMessages($LL.editor).taskTranslate() +
+					'  ' +
+					(edition.author || edition.title || edition.name),
+				editions: [edition.name],
+				session: manualSession,
+				stop: () => controller.abort(),
+				reveal: revealReviews
+			})
+		)
+			return;
+		try {
+			manualSession.start();
+			isRunning = true;
+			hasFinished = false;
+			errors = [];
+			previews = [];
+			currentMessage = '';
+			completedBatches = 0;
+			translatedSubtitles = 0;
+			reviewSubtitles = 0;
+			failedSubtitles = 0;
+			manualSuccesses = [];
+			manualFailures = [];
+			manualOptions = { ...options };
+			manualValid = task.active ? () => !task.stopped : projectTask(project);
+			const provider = { ...settings() };
+			const preferences = additionalPreferences;
+			const salawat = useSalawatSymbol;
+			try {
+				const batches = await buildAIProjectTranslationBatches(
+					project,
+					provider,
+					edition,
+					manualOptions,
+					{ signal: controller.signal, isCurrent: manualValid }
+				);
+				if (!batches.length) throw new Error(copy.aiTranslationNoEligible());
+				totalBatches = batches.length;
+				for (const [index, batch] of batches.entries()) {
 					if (disposed || !manualValid?.())
 						throw new Error(
 							translationLock(project, [edition.name]) || copy.aiTranslationSourceChanged()
 						);
-					if (!response || !Array.isArray((response as { i?: unknown }).i))
-						throw new Error(manualCopy.invalidJson());
-					return validateAIProjectTranslationBatch(batch, response);
+					/**
+					 * Vérifie le format du lot et conserve les erreurs de traduction individuelles.
+					 * @param {unknown} response Réponse du chat.
+					 * @returns {ReturnType<typeof validateAIProjectTranslationBatch>} Traductions vérifiées et erreurs.
+					 */
+					function validate(
+						response: unknown
+					): ReturnType<typeof validateAIProjectTranslationBatch> {
+						if (disposed || !manualValid?.())
+							throw new Error(
+								translationLock(project, [edition.name]) || copy.aiTranslationSourceChanged()
+							);
+						if (!response || !Array.isArray((response as { i?: unknown }).i))
+							throw new Error(manualCopy.invalidJson());
+						return validateAIProjectTranslationBatch(batch, response);
+					}
+					const validation = await manualSession.requestNext(
+						'project_translation',
+						{
+							batch: batch.request,
+							targetLanguage: edition.language,
+							islamicTermMode: provider.projectTranslationIslamicTerms,
+							additionalPreferences: preferences,
+							useSalawatSymbol: salawat
+						},
+						validate
+					);
+					if (!validation) break;
+					const successes = validation.validItems;
+					manualSuccesses.push(...successes);
+					manualFailures.push(
+						...batch.candidates.filter(
+							(candidate) => !successes.some((item) => item.candidate === candidate)
+						)
+					);
+					errors.push(...validation.errors);
+					failedSubtitles = manualFailures.length;
+					completedBatches += 1;
+					previews.push({
+						index: index + 1,
+						status: validation.errors.length ? 'failed' : 'completed',
+						texts: successes.map((success) =>
+							success.reviewReason
+								? `${$LL.status.toReview()}: ${success.reviewReason}`
+								: resolveAIProjectTranslationSuccessContext(project, edition, success)
+						)
+					});
 				}
-				const validation = await manualSession.requestNext(
-					'project_translation',
-					{
-						batch: batch.request,
-						targetLanguage: edition.language,
-						islamicTermMode: provider.projectTranslationIslamicTerms,
-						additionalPreferences: preferences,
-						useSalawatSymbol: salawat
-					},
-					validate
-				);
-				if (!validation) break;
-				const successes = validation.validItems;
-				manualSuccesses.push(...successes);
-				manualFailures.push(
-					...batch.candidates.filter(
-						(candidate) => !successes.some((item) => item.candidate === candidate)
-					)
-				);
-				errors.push(...validation.errors);
-				failedSubtitles = manualFailures.length;
-				completedBatches += 1;
-				previews.push({
-					index: index + 1,
-					status: validation.errors.length ? 'failed' : 'completed',
-					texts: successes.map((success) =>
-						success.reviewReason
-							? `${$LL.status.toReview()}: ${success.reviewReason}`
-							: resolveAIProjectTranslationSuccessContext(project, edition, success)
-					)
-				});
+				await manualSession.confirm();
+				manualSession.finish();
+			} catch (error) {
+				manualSession.cancel();
+				if (!disposed && error instanceof Error && error.message) errors = [error.message];
+			} finally {
+				isRunning = false;
 			}
-			await manualSession.confirm();
-			manualSession.finish();
-		} catch (error) {
-			manualSession.cancel();
-			if (!disposed && error instanceof Error && error.message) errors = [error.message];
+			if (manualSession.ready && !disposed) await applyManualTranslation();
+		} catch (cause) {
+			task.error = String(cause);
+			if (!task.active) throw cause;
 		} finally {
-			isRunning = false;
+			await task.finish(errors[0], !!translatedSubtitles && !!failedSubtitles);
 		}
-		if (manualSession.ready && !disposed) await applyManualTranslation();
 	}
 
 	/** Applique toutes les traductions manuelles vérifiées en une action annulable. @returns {Promise<void>} */
@@ -234,8 +265,8 @@
 			reviewSubtitles = report.reviewSubtitles;
 			hasFinished = true;
 			currentMessage = copy.aiTranslationCompleted({ count: translatedSubtitles });
-			revealReviews();
-			await ProjectService.save(project);
+			if (!task.minimized) revealReviews();
+			if (!task.active) await ProjectService.save(project);
 		} catch (error) {
 			errors = [error instanceof Error ? error.message : String(error)];
 		}
@@ -275,122 +306,143 @@
 	/** Traduit les passages en parallèle puis applique les résultats validés. @returns {Promise<void>} */
 	async function translateVideo(): Promise<void> {
 		if (isRunning || !providerConfigured()) return;
-		const valid = projectTask(project);
-		/** @returns {boolean} Session inchangée et pistes disponibles. */
-		const isCurrent = () => valid() && !translationLock(project, [edition.name]);
-		const runOptions = { ...options };
-		const provider = { ...settings() };
-		isRunning = true;
-		hasFinished = false;
-		stopRequested = false;
-		completedBatches = 0;
-		totalBatches = 0;
-		translatedSubtitles = 0;
-		reviewSubtitles = 0;
-		failedSubtitles = 0;
-		errors = [];
-		previews = [];
-		currentMessage = copy.aiTranslationPreparing();
-		try {
-			const batches = await buildAIProjectTranslationBatches(
+		if (
+			!task.start({
 				project,
-				provider,
-				edition,
-				runOptions,
-				{ signal: controller.signal, isCurrent }
-			);
-			if (disposed) return;
-			if (!isCurrent()) throw new Error(copy.aiTranslationSourceChanged());
-			totalBatches = batches.length;
-			previews = batches.map((_, index) => ({ index: index + 1, status: 'pending', texts: [] }));
-			if (batches.length === 0) {
-				currentMessage = copy.aiTranslationNoEligible();
-				return;
-			}
-			const batchSuccesses: AIProjectTranslationSuccess[][] = batches.map(() => []);
-			const batchErrors: string[][] = batches.map(() => []);
-			const batchFailures = batches.map(() => 0);
-			let nextBatchIndex = 0;
-			const reasoning = resolveAIReasoning(
-				provider.textAiApiEndpoint,
-				provider.advancedTrimModel,
-				provider.projectTranslationReasoningMode
-			);
-
-			/** Consomme la file tant qu'aucun arrêt n'est demandé. @returns {Promise<void>} */
-			async function runTranslationWorker(): Promise<void> {
-				while (!stopRequested && isCurrent() && nextBatchIndex < batches.length) {
-					const batchIndex = nextBatchIndex++;
-					const batch = batches[batchIndex];
-					previews[batchIndex].status = 'running';
-					currentMessage = copy.aiTranslationBatchProgress({
-						current: batchIndex + 1,
-						total: batches.length
-					});
-					try {
-						const response = await runAIProjectTranslationBatchStreaming(
-							{
-								apiKey: provider.openAiApiKey,
-								endpoint: provider.textAiApiEndpoint,
-								model: provider.advancedTrimModel,
-								reasoningEffort: reasoning.effort,
-								thinkingEnabled: reasoning.thinkingEnabled,
-								targetLanguage: edition.language,
-								islamicTermMode: provider.projectTranslationIslamicTerms,
-								additionalPreferences,
-								useSalawatSymbol,
-								batch
-							},
-							{ isCurrent, signal: controller.signal }
-						);
-						if (disposed) return;
-						const validation = validateAIProjectTranslationBatch(batch, response.parsed);
-						previews[batchIndex].status = validation.errors.length ? 'failed' : 'completed';
-						previews[batchIndex].texts = validation.validItems.map((success) =>
-							success.reviewReason
-								? `${$LL.status.toReview()}: ${success.reviewReason}`
-								: resolveAIProjectTranslationSuccessContext(project, edition, success)
-						);
-						batchSuccesses[batchIndex] = validation.validItems;
-						batchErrors[batchIndex] = validation.errors;
-						batchFailures[batchIndex] = batch.candidates.length - validation.validItems.length;
-					} catch (error) {
-						if (disposed) return;
-						previews[batchIndex].status = 'failed';
-						batchFailures[batchIndex] = batch.candidates.length;
-						batchErrors[batchIndex] = [error instanceof Error ? error.message : String(error)];
-					}
-					completedBatches += 1;
+				title:
+					taskMessages($LL.editor).taskTranslate() +
+					'  ' +
+					(edition.author || edition.title || edition.name),
+				editions: [edition.name],
+				session: manualSession,
+				stop: () => controller.abort(),
+				reveal: revealReviews
+			})
+		)
+			return;
+		try {
+			const valid = task.active ? () => !task.stopped : projectTask(project);
+			/** @returns {boolean} Session inchangée et pistes disponibles. */
+			const isCurrent = () => valid() && !translationLock(project, [edition.name]);
+			const runOptions = { ...options };
+			const provider = { ...settings() };
+			isRunning = true;
+			hasFinished = false;
+			stopRequested = false;
+			completedBatches = 0;
+			totalBatches = 0;
+			translatedSubtitles = 0;
+			reviewSubtitles = 0;
+			failedSubtitles = 0;
+			errors = [];
+			previews = [];
+			currentMessage = copy.aiTranslationPreparing();
+			try {
+				const batches = await buildAIProjectTranslationBatches(
+					project,
+					provider,
+					edition,
+					runOptions,
+					{ signal: controller.signal, isCurrent }
+				);
+				if (disposed) return;
+				if (!isCurrent()) throw new Error(copy.aiTranslationSourceChanged());
+				totalBatches = batches.length;
+				previews = batches.map((_, index) => ({ index: index + 1, status: 'pending', texts: [] }));
+				if (batches.length === 0) {
+					currentMessage = copy.aiTranslationNoEligible();
+					return;
 				}
+				const batchSuccesses: AIProjectTranslationSuccess[][] = batches.map(() => []);
+				const batchErrors: string[][] = batches.map(() => []);
+				const batchFailures = batches.map(() => 0);
+				let nextBatchIndex = 0;
+				const reasoning = resolveAIReasoning(
+					provider.textAiApiEndpoint,
+					provider.advancedTrimModel,
+					provider.projectTranslationReasoningMode
+				);
+
+				/** Consomme la file tant qu'aucun arrêt n'est demandé. @returns {Promise<void>} */
+				async function runTranslationWorker(): Promise<void> {
+					while (!stopRequested && isCurrent() && nextBatchIndex < batches.length) {
+						const batchIndex = nextBatchIndex++;
+						const batch = batches[batchIndex];
+						previews[batchIndex].status = 'running';
+						currentMessage = copy.aiTranslationBatchProgress({
+							current: batchIndex + 1,
+							total: batches.length
+						});
+						try {
+							const response = await runAIProjectTranslationBatchStreaming(
+								{
+									apiKey: provider.openAiApiKey,
+									endpoint: provider.textAiApiEndpoint,
+									model: provider.advancedTrimModel,
+									reasoningEffort: reasoning.effort,
+									thinkingEnabled: reasoning.thinkingEnabled,
+									targetLanguage: edition.language,
+									islamicTermMode: provider.projectTranslationIslamicTerms,
+									additionalPreferences,
+									useSalawatSymbol,
+									batch
+								},
+								{ isCurrent, signal: controller.signal }
+							);
+							if (disposed) return;
+							const validation = validateAIProjectTranslationBatch(batch, response.parsed);
+							previews[batchIndex].status = validation.errors.length ? 'failed' : 'completed';
+							previews[batchIndex].texts = validation.validItems.map((success) =>
+								success.reviewReason
+									? `${$LL.status.toReview()}: ${success.reviewReason}`
+									: resolveAIProjectTranslationSuccessContext(project, edition, success)
+							);
+							batchSuccesses[batchIndex] = validation.validItems;
+							batchErrors[batchIndex] = validation.errors;
+							batchFailures[batchIndex] = batch.candidates.length - validation.validItems.length;
+						} catch (error) {
+							if (disposed) return;
+							previews[batchIndex].status = 'failed';
+							batchFailures[batchIndex] = batch.candidates.length;
+							batchErrors[batchIndex] = [error instanceof Error ? error.message : String(error)];
+						}
+						completedBatches += 1;
+					}
+				}
+				await Promise.all(
+					Array.from({ length: Math.min(PROJECT_TRANSLATION_CONCURRENCY, batches.length) }, () =>
+						runTranslationWorker()
+					)
+				);
+				if (disposed) return;
+				const successes = batchSuccesses.flat();
+				errors = batchErrors.flat();
+				failedSubtitles = batchFailures.reduce((total, count) => total + count, 0);
+				if (!isCurrent()) throw new Error(copy.aiTranslationSourceChanged());
+				if (successes.length > 0) {
+					const report = applyAIProjectTranslationResults(project, edition, successes, runOptions);
+					translatedSubtitles = report.appliedSubtitles;
+					reviewSubtitles = report.reviewSubtitles;
+					if (!task.minimized) revealReviews();
+					if (!task.active) await ProjectService.save(project);
+				}
+				currentMessage = stopRequested
+					? copy.aiTranslationStopped()
+					: copy.aiTranslationCompleted({ count: translatedSubtitles });
+			} catch (error) {
+				if (disposed) return;
+				failedSubtitles = Math.max(failedSubtitles, eligibleCount() - translatedSubtitles);
+				errors = [...errors, error instanceof Error ? error.message : String(error)];
+				currentMessage = copy.aiTranslationFailed({ count: failedSubtitles });
+			} finally {
+				isRunning = false;
+				hasFinished = true;
 			}
-			await Promise.all(
-				Array.from({ length: Math.min(PROJECT_TRANSLATION_CONCURRENCY, batches.length) }, () =>
-					runTranslationWorker()
-				)
-			);
-			if (disposed) return;
-			const successes = batchSuccesses.flat();
-			errors = batchErrors.flat();
-			failedSubtitles = batchFailures.reduce((total, count) => total + count, 0);
-			if (!isCurrent()) throw new Error(copy.aiTranslationSourceChanged());
-			if (successes.length > 0) {
-				const report = applyAIProjectTranslationResults(project, edition, successes, runOptions);
-				translatedSubtitles = report.appliedSubtitles;
-				reviewSubtitles = report.reviewSubtitles;
-				revealReviews();
-				await ProjectService.save(project);
-			}
-			currentMessage = stopRequested
-				? copy.aiTranslationStopped()
-				: copy.aiTranslationCompleted({ count: translatedSubtitles });
-		} catch (error) {
-			if (disposed) return;
-			failedSubtitles = Math.max(failedSubtitles, eligibleCount() - translatedSubtitles);
-			errors = [...errors, error instanceof Error ? error.message : String(error)];
-			currentMessage = copy.aiTranslationFailed({ count: failedSubtitles });
+		} catch (cause) {
+			task.error = String(cause);
+			if (!task.active) throw cause;
 		} finally {
-			isRunning = false;
-			hasFinished = true;
+			await task.finish(errors[0], !!translatedSubtitles && !!failedSubtitles);
 		}
 	}
 </script>

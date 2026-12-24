@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { background } from '$lib/components/modals/background.svelte';
+	const task = background();
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -19,7 +21,7 @@
 	let { close }: { close: () => void } = $props();
 	const project = untrack(() => globalState.currentProject!);
 	$effect(() => {
-		if (globalState.currentProject !== project) dismiss();
+		if (!task.active && !task.minimized && globalState.currentProject !== project) dismiss();
 	});
 	const languages = [
 		['ar', 'arabic'],
@@ -107,6 +109,10 @@
 	 * @returns {void}
 	 */
 	function dismiss(): void {
+		if (task.active) {
+			task.hide();
+			return;
+		}
 		controller.abort();
 		close();
 	}
@@ -138,6 +144,16 @@
 			if (!(await saveSettings(false))) return;
 			if (controller.signal.aborted) return;
 			if (!isCurrent()) throw new Error(copy.sourceChanged());
+			if (
+				!task.start({
+					project,
+					title: copy.title(),
+					audio: true,
+					progress: () => progress,
+					stop: () => controller.abort()
+				})
+			)
+				return;
 			await transcribeProjectAudio(
 				project,
 				selectedClipId,
@@ -151,15 +167,16 @@
 				},
 				overwrite
 			);
-			if (controller.signal.aborted || globalState.currentProject !== project) return;
-			globalState.updateVideoPreviewUI();
-			toast.success(copy.complete());
+			if (controller.signal.aborted) return;
+			if (globalState.currentProject === project) globalState.updateVideoPreviewUI();
+			if (!task.minimized) toast.success(copy.complete());
 			close();
 		} catch (error) {
 			if (!controller.signal.aborted)
 				errorMessage = error instanceof Error ? error.message : String(error);
 		} finally {
 			busy = false;
+			await task.finish(errorMessage);
 		}
 	}
 </script>

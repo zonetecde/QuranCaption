@@ -1,4 +1,10 @@
 <script lang="ts">
+	import { taskMessages } from '$lib/i18n/tasks';
+
+	import { background } from '$lib/components/modals/background.svelte';
+	import { TrackType } from '$lib/classes/enums';
+	const task = background();
+	const origin = globalState.currentProject!;
 	import { reviewAfterTrim, type Navigation } from '../navigation.svelte';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
@@ -160,8 +166,8 @@
 
 	function getSelectionMaxDurationMs(): number {
 		return (
-			globalState.getAudioTrack?.getDuration().ms ||
-			globalState.getSubtitleTrack?.getDuration().ms ||
+			origin.content.timeline.getMediaTrack(TrackType.Audio)?.getDuration().ms ||
+			origin.content.timeline.getSubtitleTrack()?.getDuration().ms ||
 			0
 		);
 	}
@@ -207,7 +213,7 @@
 	}
 
 	$effect(() => {
-		const project = globalState.currentProject;
+		const project = origin;
 		if (!project) return;
 		void includeReviewed;
 		untrack(() => refreshCandidates(true, project));
@@ -311,7 +317,10 @@
 			toast.error($LL.translations.configureTextAiFirst());
 			return;
 		}
-		const batches = [...advancedBatches];
+		const batches = [...advancedBatches].map((batch) => ({
+			...batch,
+			batchId: crypto.randomUUID()
+		}));
 		if (batches.length === 0) {
 			toast.error($LL.translations.noEligibleVerseBatch());
 			return;
@@ -328,7 +337,7 @@
 		});
 
 		resetRunState();
-		const sourceProject = globalState.currentProject;
+		const sourceProject = origin;
 		if (!sourceProject) return;
 		const tracks = [edition.name];
 		const lock = translationLock(sourceProject, tracks);
@@ -336,217 +345,250 @@
 			toast.error(lock);
 			return;
 		}
-		let valid = projectTask(sourceProject);
-		/** @returns {boolean} Session et pistes encore modifiables. */
-		const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
-		isRunning = true;
-		activeBatchIds = new Set<string>(batches.map((batch) => batch.batchId));
-		addActivity(
-			'queued',
-			$LL.translations.trimStarting({
-				verses: advancedEstimate.totalVerses,
-				batches: batches.length
+		if (
+			!task.start({
+				project: sourceProject,
+				title:
+					taskMessages($LL.editor).taskTrim() +
+					'  ' +
+					(edition.author || edition.title || edition.name),
+				editions: tracks,
+				reveal: (current) =>
+					reviewAfterTrim(
+						current,
+						current.content.projectTranslation.addedTranslationEditions.find(
+							(e) => e.name === edition.name
+						) ?? edition
+					)
 			})
-		);
+		)
+			return;
+		try {
+			let valid = task.active ? () => !task.stopped : projectTask(sourceProject);
+			/** @returns {boolean} Session et pistes encore modifiables. */
+			const isCurrent = () => valid() && !translationLock(sourceProject, tracks);
+			isRunning = true;
+			activeBatchIds = new Set<string>(batches.map((batch) => batch.batchId));
+			addActivity(
+				'queued',
+				$LL.translations.trimStarting({
+					verses: advancedEstimate.totalVerses,
+					batches: batches.length
+				})
+			);
 
-		const reportLines: string[] = [];
-		let blockingFailure = false;
-		let totalAiSetSegments = 0;
-		let totalAlignedSegments = 0;
-		let totalAiErrorSegments = 0;
-		let totalRejectedVerses = 0;
+			const reportLines: string[] = [];
+			let blockingFailure = false;
+			let totalAiSetSegments = 0;
+			let totalAlignedSegments = 0;
+			let totalAiErrorSegments = 0;
+			let totalRejectedVerses = 0;
 
-		await runAiWorkerPool(
-			batches,
-			AI_TRANSLATION_WORKER_COUNT,
-			async (batch, batchIndex, workerIndex) => {
-				const worker = workers[workerIndex];
-				const batchLabel = $LL.editor.batchProgress({
-					current: batchIndex + 1,
-					total: batches.length
-				});
-				const verseKeys = batch.verses.map((verse) => verse.verseKey).join(', ');
-				worker.batchId = batch.batchId;
-				worker.batchLabel = batchLabel;
-				worker.step = 'queued';
-				worker.reasoning = '';
-				worker.response = '';
-				worker.detail = verseKeys;
-
-				addActivity(
-					'queued',
-					$LL.translations.trimBatchQueued({
-						label: batchLabel,
-						verses: batch.verses.length,
-						words: batch.wordCount
-					}),
-					'info',
-					batch.batchId
-				);
-
-				try {
-					const response = await runAdvancedTrimBatchStreaming({
-						apiKey,
-						endpoint,
-						model: aiSettings().advancedTrimModel,
-						reasoningEffort: aiSettings().advancedTrimReasoningEffort,
-						batchId: batch.batchId,
-						batch: batch.request
+			await runAiWorkerPool(
+				batches,
+				AI_TRANSLATION_WORKER_COUNT,
+				async (batch, batchIndex, workerIndex) => {
+					const worker = workers[workerIndex];
+					const batchLabel = $LL.editor.batchProgress({
+						current: batchIndex + 1,
+						total: batches.length
 					});
+					const verseKeys = batch.verses.map((verse) => verse.verseKey).join(', ');
+					worker.batchId = batch.batchId;
+					worker.batchLabel = batchLabel;
+					worker.step = 'queued';
+					worker.reasoning = '';
+					worker.response = '';
+					worker.detail = verseKeys;
 
-					chunkBuffer.flush();
-					worker.response = response.rawText;
-					worker.step = 'validating';
 					addActivity(
-						'validating',
-						$LL.editor.validatingBatch({ label: batchLabel }),
+						'queued',
+						$LL.translations.trimBatchQueued({
+							label: batchLabel,
+							verses: batch.verses.length,
+							words: batch.wordCount
+						}),
 						'info',
 						batch.batchId
 					);
 
-					const validation = validateAdvancedTrimBatchResult(batch, response.parsed);
-					if (!isCurrent()) return;
-					const applyReport = applyAdvancedTrimValidationSuccess(
-						edition,
-						validation.validVerses,
-						sourceProject
-					);
-					valid = projectTask(sourceProject);
-					const validationFailedVerses = batch.verses.length - validation.validVerses.length;
+					try {
+						const response = await runAdvancedTrimBatchStreaming(
+							{
+								apiKey,
+								endpoint,
+								model: aiSettings().advancedTrimModel,
+								reasoningEffort: aiSettings().advancedTrimReasoningEffort,
+								batchId: batch.batchId,
+								batch: batch.request
+							},
+							undefined,
+							{ signal: task.signal }
+						);
 
-					if (validationFailedVerses === 0 && applyReport.erroredVerses === 0) {
-						successfulBatches++;
-						worker.step = 'completed';
-					} else {
+						chunkBuffer.flush();
+						worker.response = response.rawText;
+						worker.step = 'validating';
+						addActivity(
+							'validating',
+							$LL.editor.validatingBatch({ label: batchLabel }),
+							'info',
+							batch.batchId
+						);
+
+						const validation = validateAdvancedTrimBatchResult(batch, response.parsed);
+						if (!isCurrent()) return;
+						const applyReport = applyAdvancedTrimValidationSuccess(
+							edition,
+							validation.validVerses,
+							sourceProject
+						);
+						valid = task.active ? () => !task.stopped : projectTask(sourceProject);
+						const validationFailedVerses = batch.verses.length - validation.validVerses.length;
+
+						if (validationFailedVerses === 0 && applyReport.erroredVerses === 0) {
+							successfulBatches++;
+							worker.step = 'completed';
+						} else {
+							failedBatches++;
+							worker.step = 'failed';
+						}
+
+						successfulVerses += applyReport.alignedVerses;
+						failedVerses += validationFailedVerses + applyReport.erroredVerses;
+						totalAiSetSegments += applyReport.appliedSegments;
+						totalAlignedSegments += applyReport.alignedSegments;
+						totalAiErrorSegments += applyReport.erroredSegments;
+						totalRejectedVerses += validationFailedVerses;
+
+						if (applyReport.alignedVerses > 0) {
+							addActivity(
+								'applied',
+								$LL.translations.trimAligned({
+									applied: applyReport.alignedVerses,
+									total: batch.verses.length,
+									segments: applyReport.alignedSegments
+								}),
+								'success',
+								batch.batchId
+							);
+						}
+
+						if (validation.validVerses.length === 0) {
+							addActivity('failed', $LL.translations.trimBatchRejected(), 'error', batch.batchId);
+						}
+
+						if (applyReport.erroredSegments > 0) {
+							addActivity(
+								'failed',
+								$LL.translations.trimRemappingFailed({ count: applyReport.erroredSegments }),
+								'error',
+								batch.batchId
+							);
+						}
+
+						if (validation.errors.length > 0) {
+							reportLines.push(`${batchLabel} (${verseKeys})`, ...validation.errors);
+							for (const error of validation.errors) {
+								addActivity('failed', error, 'error', batch.batchId);
+							}
+						}
+
+						if (applyReport.errors.length > 0) {
+							reportLines.push(...applyReport.errors);
+							for (const error of applyReport.errors) {
+								addActivity('failed', error, 'error', batch.batchId);
+							}
+						}
+					} catch (error) {
 						failedBatches++;
+						failedVerses += batch.verses.length;
 						worker.step = 'failed';
-					}
-
-					successfulVerses += applyReport.alignedVerses;
-					failedVerses += validationFailedVerses + applyReport.erroredVerses;
-					totalAiSetSegments += applyReport.appliedSegments;
-					totalAlignedSegments += applyReport.alignedSegments;
-					totalAiErrorSegments += applyReport.erroredSegments;
-					totalRejectedVerses += validationFailedVerses;
-
-					if (applyReport.alignedVerses > 0) {
-						addActivity(
-							'applied',
-							$LL.translations.trimAligned({
-								applied: applyReport.alignedVerses,
-								total: batch.verses.length,
-								segments: applyReport.alignedSegments
-							}),
-							'success',
-							batch.batchId
-						);
-					}
-
-					if (validation.validVerses.length === 0) {
-						addActivity('failed', $LL.translations.trimBatchRejected(), 'error', batch.batchId);
-					}
-
-					if (applyReport.erroredSegments > 0) {
-						addActivity(
-							'failed',
-							$LL.translations.trimRemappingFailed({ count: applyReport.erroredSegments }),
-							'error',
-							batch.batchId
-						);
-					}
-
-					if (validation.errors.length > 0) {
-						reportLines.push(`${batchLabel} (${verseKeys})`, ...validation.errors);
-						for (const error of validation.errors) {
-							addActivity('failed', error, 'error', batch.batchId);
+						const message = error instanceof Error ? error.message : String(error);
+						reportLines.push(`${batchLabel} (${verseKeys})`, message);
+						addActivity('failed', message, 'error', batch.batchId);
+						if (isBlockingError(message)) {
+							blockingFailure = true;
 						}
+					} finally {
+						chunkBuffer.flush();
+						completedBatches++;
 					}
+				},
+				() => blockingFailure || !isCurrent()
+			);
 
-					if (applyReport.errors.length > 0) {
-						reportLines.push(...applyReport.errors);
-						for (const error of applyReport.errors) {
-							addActivity('failed', error, 'error', batch.batchId);
-						}
-					}
-				} catch (error) {
-					failedBatches++;
-					failedVerses += batch.verses.length;
-					worker.step = 'failed';
-					const message = error instanceof Error ? error.message : String(error);
-					reportLines.push(`${batchLabel} (${verseKeys})`, message);
-					addActivity('failed', message, 'error', batch.batchId);
-					if (isBlockingError(message)) {
-						blockingFailure = true;
-					}
-				} finally {
-					chunkBuffer.flush();
-					completedBatches++;
+			isRunning = false;
+			activeBatchIds = new Set<string>();
+			const blocked = translationLock(sourceProject, tracks);
+			if (blocked) toast.error(blocked);
+			if (!isCurrent()) return;
+			if (!task.minimized && (totalAlignedSegments || totalAiErrorSegments))
+				reviewAfterTrim(sourceProject, edition, nav);
+			latestRunStats = {
+				totalBatches: batches.length,
+				successfulBatches,
+				failedBatches,
+				aiSetSegments: totalAiSetSegments,
+				aiErrorSegments: totalAiErrorSegments,
+				cleanVerses: successfulVerses,
+				versesWithIssues: failedVerses,
+				rejectedVerses: totalRejectedVerses
+			};
+			latestSummary = $LL.translations.trimSummary({
+				successful: successfulBatches,
+				total: batches.length,
+				segments: totalAiSetSegments,
+				errors: totalAiErrorSegments,
+				failed: failedVerses
+			});
+
+			AnalyticsService.trackTranslationUsage(
+				analyticsWorkflow,
+				totalAlignedSegments === 0 ? 'failed' : failedVerses > 0 ? 'partial' : 'completed',
+				{
+					translation_mode: 'advanced',
+					mode: 'advanced_trim',
+					model: aiSettings().advancedTrimModel,
+					reasoning_effort: aiSettings().advancedTrimReasoningEffort,
+					total_batches: batches.length,
+					completed_batches: completedBatches,
+					successful_batches: successfulBatches,
+					failed_batches: failedBatches,
+					total_verses: advancedEstimate.totalVerses,
+					successful_verses: successfulVerses,
+					failed_verses: failedVerses,
+					estimated_cost_usd: advancedEstimate.totalEstimatedCostUsd,
+					edition_key: edition.key,
+					edition_language: edition.language
 				}
-			},
-			() => blockingFailure || !isCurrent()
-		);
+			);
 
-		isRunning = false;
-		activeBatchIds = new Set<string>();
-		const blocked = translationLock(sourceProject, tracks);
-		if (blocked) toast.error(blocked);
-		if (!isCurrent()) return;
-		if (totalAlignedSegments || totalAiErrorSegments) reviewAfterTrim(sourceProject, edition, nav);
-		latestRunStats = {
-			totalBatches: batches.length,
-			successfulBatches,
-			failedBatches,
-			aiSetSegments: totalAiSetSegments,
-			aiErrorSegments: totalAiErrorSegments,
-			cleanVerses: successfulVerses,
-			versesWithIssues: failedVerses,
-			rejectedVerses: totalRejectedVerses
-		};
-		latestSummary = $LL.translations.trimSummary({
-			successful: successfulBatches,
-			total: batches.length,
-			segments: totalAiSetSegments,
-			errors: totalAiErrorSegments,
-			failed: failedVerses
-		});
-
-		AnalyticsService.trackTranslationUsage(
-			analyticsWorkflow,
-			totalAlignedSegments === 0 ? 'failed' : failedVerses > 0 ? 'partial' : 'completed',
-			{
-				translation_mode: 'advanced',
-				mode: 'advanced_trim',
-				model: aiSettings().advancedTrimModel,
-				reasoning_effort: aiSettings().advancedTrimReasoningEffort,
-				total_batches: batches.length,
-				completed_batches: completedBatches,
-				successful_batches: successfulBatches,
-				failed_batches: failedBatches,
-				total_verses: advancedEstimate.totalVerses,
-				successful_verses: successfulVerses,
-				failed_verses: failedVerses,
-				estimated_cost_usd: advancedEstimate.totalEstimatedCostUsd,
-				edition_key: edition.key,
-				edition_language: edition.language
+			if (reportLines.length === 0) {
+				if (!task.minimized) toast.success(`${latestSummary} ${getActualUsageSummary()}.`);
+				await notifyLongTaskCompletion({
+					title: $LL.editor.aiTrimmingFinished(),
+					body: latestSummary,
+					level: 'success'
+				});
+			} else {
+				toast(`${latestSummary} ${$LL.editor.checkActivityLog()}`, {
+					duration: 6000
+				});
+				await notifyLongTaskCompletion({
+					title: $LL.editor.aiTrimmingFinishedWithErrors(),
+					body: latestSummary,
+					level: 'error'
+				});
 			}
-		);
-
-		if (reportLines.length === 0) {
-			toast.success(`${latestSummary} ${getActualUsageSummary()}.`);
-			await notifyLongTaskCompletion({
-				title: $LL.editor.aiTrimmingFinished(),
-				body: latestSummary,
-				level: 'success'
-			});
-		} else {
-			toast(`${latestSummary} ${$LL.editor.checkActivityLog()}`, {
-				duration: 6000
-			});
-			await notifyLongTaskCompletion({
-				title: $LL.editor.aiTrimmingFinishedWithErrors(),
-				body: latestSummary,
-				level: 'error'
-			});
+		} catch (cause) {
+			task.error = String(cause);
+			if (!task.active) throw cause;
+		} finally {
+			await task.finish(
+				failedVerses && !successfulVerses ? taskMessages($LL.editor).taskFailed() : '',
+				!!failedVerses && !!successfulVerses
+			);
 		}
 	}
 

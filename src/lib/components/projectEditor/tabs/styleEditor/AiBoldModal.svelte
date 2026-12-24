@@ -1,4 +1,10 @@
 <script lang="ts">
+	import { taskMessages } from '$lib/i18n/tasks';
+
+	import { background } from '$lib/components/modals/background.svelte';
+	import { TrackType } from '$lib/classes/enums';
+	const task = background();
+	const origin = globalState.currentProject!;
 	import { wordsLocked } from '$lib/editor/styles/wordStyles.svelte';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
@@ -49,13 +55,11 @@
 
 	let { close }: { close: () => void } = $props();
 
-	const stylesEditorState = $derived(
-		() => globalState.currentProject!.projectEditorState.stylesEditor
-	);
+	const stylesEditorState = $derived(() => origin!.projectEditorState.stylesEditor);
 
 	const visibleEditions = $derived(() =>
-		globalState.currentProject!.content.projectTranslation.addedTranslationEditions.filter(
-			(edition) => !wordsLocked(globalState.currentProject!, edition.name)
+		origin!.content.projectTranslation.addedTranslationEditions.filter(
+			(edition) => !wordsLocked(origin!, edition.name)
 		)
 	);
 
@@ -67,15 +71,15 @@
 
 	const aiBoldCandidates = $derived(() => {
 		const edition = selectedAiBoldEdition();
-		const project = globalState.currentProject;
+		const project = origin;
 		if (!edition || !project) return [];
 		return buildAiBoldCandidates(project, edition, stylesEditorState().aiBoldIncludeAlreadyBolded);
 	});
 
 	const totalDurationMs = $derived(
 		Math.max(
-			globalState.getAudioTrack?.getDuration().ms ||
-				globalState.getSubtitleTrack?.getDuration().ms ||
+			origin.content.timeline.getMediaTrack(TrackType.Audio)?.getDuration().ms ||
+				origin.content.timeline.getSubtitleTrack()?.getDuration().ms ||
 				0,
 			1
 		)
@@ -268,7 +272,10 @@
 			return;
 		}
 
-		const batches = [...aiBoldBatches()];
+		const batches = [...aiBoldBatches()].map((batch) => ({
+			...batch,
+			batchId: crypto.randomUUID()
+		}));
 		const estimate = aiBoldEstimate();
 		if (batches.length === 0) {
 			toast.error(get(LL).editor.noEligibleTranslatedSegments());
@@ -285,186 +292,213 @@
 		});
 
 		resetRunState();
-		const sourceProject = globalState.currentProject;
+		const sourceProject = origin;
 		if (!sourceProject) return;
-		let isCurrent = projectTask(sourceProject);
-		isRunning = true;
-
-		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
-		if (manualMode) {
-			try {
-				manualResponses = await session.prepareBatches(
-					'translation_bold',
-					batches,
-					validateAiBoldBatchResult,
-					/** @returns {string} Validité de la révision de départ. */
-					() => String(isCurrent()),
-					globalState.settings!.aiTranslationSettings.aiBoldCustomNote
-				);
-			} catch (error) {
-				AnalyticsService.trackAiBoldUsage(
-					analyticsWorkflow,
-					error instanceof DOMException && error.name === 'AbortError' ? 'canceled' : 'failed'
-				);
-				isRunning = false;
-				if (!(error instanceof DOMException && error.name === 'AbortError')) {
-					toast.error(error instanceof Error ? error.message : String(error));
-				}
-				return;
-			}
-		}
-		activeBatchIds = new Set<string>(batches.map((batch) => batch.batchId));
-		addActivity(
-			'queued',
-			get(LL).translations.aiBoldStarting({
-				segments: estimate.totalSegments,
-				batches: batches.length
+		if (
+			!task.start({
+				project: sourceProject,
+				title:
+					taskMessages($LL.editor).taskBold() +
+					'  ' +
+					(edition.author || edition.title || edition.name),
+				editions: [edition.name],
+				session
 			})
-		);
+		)
+			return;
+		try {
+			let isCurrent = task.active ? () => !task.stopped : projectTask(sourceProject);
+			isRunning = true;
 
-		const reportLines: string[] = [];
-
-		for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
-			if (!isCurrent()) break;
-			const batch = batches[batchIndex];
-			currentBatchId = batch.batchId;
-			currentBatchLabel = get(LL).editor.batchProgress({
-				current: batchIndex + 1,
-				total: batches.length
-			});
-			streamedResponse = '';
-
+			let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
+			if (manualMode) {
+				try {
+					manualResponses = await session.prepareBatches(
+						'translation_bold',
+						batches,
+						validateAiBoldBatchResult,
+						/** @returns {string} Validité de la révision de départ. */
+						() => String(isCurrent()),
+						globalState.settings!.aiTranslationSettings.aiBoldCustomNote
+					);
+				} catch (error) {
+					AnalyticsService.trackAiBoldUsage(
+						analyticsWorkflow,
+						error instanceof DOMException && error.name === 'AbortError' ? 'canceled' : 'failed'
+					);
+					isRunning = false;
+					if (!(error instanceof DOMException && error.name === 'AbortError')) {
+						task.error = error instanceof Error ? error.message : String(error);
+						if (!task.minimized) toast.error(task.error);
+					}
+					return;
+				}
+			}
+			activeBatchIds = new Set<string>(batches.map((batch) => batch.batchId));
 			addActivity(
 				'queued',
-				get(LL).editor.aiWbwTranslationBatchQueued({
-					label: currentBatchLabel,
-					segments: batch.segments.length,
-					words: batch.wordCount
-				}),
-				'info',
-				batch.batchId
+				get(LL).translations.aiBoldStarting({
+					segments: estimate.totalSegments,
+					batches: batches.length
+				})
 			);
 
-			try {
-				const response = manualResponses
-					? manualResponses.get(batch.batchId)!
-					: await runAiBoldBatchStreaming({
-							apiKey,
-							endpoint,
-							model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-							reasoningEffort:
-								globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-							batchId: batch.batchId,
-							customPromptNote: globalState.settings!.aiTranslationSettings.aiBoldCustomNote,
-							batch: batch.request
-						});
+			const reportLines: string[] = [];
 
-				streamedResponse = response.rawText;
+			for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+				if (!isCurrent()) break;
+				const batch = batches[batchIndex];
+				currentBatchId = batch.batchId;
+				currentBatchLabel = get(LL).editor.batchProgress({
+					current: batchIndex + 1,
+					total: batches.length
+				});
+				streamedResponse = '';
+
 				addActivity(
-					'validating',
-					get(LL).editor.validatingBatch({ label: currentBatchLabel }),
+					'queued',
+					get(LL).editor.aiWbwTranslationBatchQueued({
+						label: currentBatchLabel,
+						segments: batch.segments.length,
+						words: batch.wordCount
+					}),
 					'info',
 					batch.batchId
 				);
 
-				const validation = validateAiBoldBatchResult(batch, response.parsed);
-				if (!isCurrent() || wordsLocked(sourceProject, edition.name)) break;
-				const applyReport = applyAiBoldValidationSuccess(
-					sourceProject,
-					edition,
-					validation.validSegments
-				);
-				isCurrent = projectTask(sourceProject);
-				const validationFailedSegments = batch.segments.length - validation.validSegments.length;
+				try {
+					const response = manualResponses
+						? manualResponses.get(batch.batchId)!
+						: await runAiBoldBatchStreaming(
+								{
+									apiKey,
+									endpoint,
+									model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
+									reasoningEffort:
+										globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
+									batchId: batch.batchId,
+									customPromptNote: globalState.settings!.aiTranslationSettings.aiBoldCustomNote,
+									batch: batch.request
+								},
+								undefined,
+								{ signal: task.signal }
+							);
 
-				if (validationFailedSegments === 0 && applyReport.erroredSegments === 0) {
-					successfulBatches++;
-				} else {
-					failedBatches++;
-				}
-
-				successfulSegments += applyReport.appliedSegments;
-				failedSegments += validationFailedSegments + applyReport.erroredSegments;
-
-				if (applyReport.appliedSegments > 0) {
+					streamedResponse = response.rawText;
 					addActivity(
-						'applied',
-						get(LL).translations.aiBoldSegments({
-							applied: applyReport.appliedSegments,
-							total: batch.segments.length
-						}),
-						'success',
+						'validating',
+						get(LL).editor.validatingBatch({ label: currentBatchLabel }),
+						'info',
 						batch.batchId
 					);
-				}
 
-				if (validation.errors.length > 0) {
-					reportLines.push(`${currentBatchLabel}`, ...validation.errors);
-					for (const error of validation.errors) {
-						addActivity('failed', error, 'error', batch.batchId);
+					const validation = validateAiBoldBatchResult(batch, response.parsed);
+					if (!isCurrent() || wordsLocked(sourceProject, edition.name)) break;
+					const applyReport = applyAiBoldValidationSuccess(
+						sourceProject,
+						edition,
+						validation.validSegments
+					);
+					isCurrent = task.active ? () => !task.stopped : projectTask(sourceProject);
+					const validationFailedSegments = batch.segments.length - validation.validSegments.length;
+
+					if (validationFailedSegments === 0 && applyReport.erroredSegments === 0) {
+						successfulBatches++;
+					} else {
+						failedBatches++;
+					}
+
+					successfulSegments += applyReport.appliedSegments;
+					failedSegments += validationFailedSegments + applyReport.erroredSegments;
+
+					if (applyReport.appliedSegments > 0) {
+						addActivity(
+							'applied',
+							get(LL).translations.aiBoldSegments({
+								applied: applyReport.appliedSegments,
+								total: batch.segments.length
+							}),
+							'success',
+							batch.batchId
+						);
+					}
+
+					if (validation.errors.length > 0) {
+						reportLines.push(`${currentBatchLabel}`, ...validation.errors);
+						for (const error of validation.errors) {
+							addActivity('failed', error, 'error', batch.batchId);
+						}
+					}
+
+					if (applyReport.errors.length > 0) {
+						reportLines.push(...applyReport.errors);
+						for (const error of applyReport.errors) {
+							addActivity('failed', error, 'error', batch.batchId);
+						}
+					}
+				} catch (error) {
+					failedBatches++;
+					failedSegments += batch.segments.length;
+					const message = error instanceof Error ? error.message : String(error);
+					reportLines.push(`${currentBatchLabel}`, message);
+					addActivity('failed', message, 'error', batch.batchId);
+
+					if (isBlockingError(message)) {
+						completedBatches = batchIndex + 1;
+						break;
 					}
 				}
 
-				if (applyReport.errors.length > 0) {
-					reportLines.push(...applyReport.errors);
-					for (const error of applyReport.errors) {
-						addActivity('failed', error, 'error', batch.batchId);
-					}
-				}
-			} catch (error) {
-				failedBatches++;
-				failedSegments += batch.segments.length;
-				const message = error instanceof Error ? error.message : String(error);
-				reportLines.push(`${currentBatchLabel}`, message);
-				addActivity('failed', message, 'error', batch.batchId);
-
-				if (isBlockingError(message)) {
-					completedBatches = batchIndex + 1;
-					break;
-				}
+				completedBatches = batchIndex + 1;
 			}
 
-			completedBatches = batchIndex + 1;
-		}
+			isRunning = false;
+			activeBatchIds = new Set<string>();
+			if (!isCurrent()) return;
+			latestSummary = get(LL).editor.aiWbwTranslationRunSummary({
+				successful: successfulSegments,
+				total: estimate.totalSegments,
+				failed: failedSegments
+			});
 
-		isRunning = false;
-		activeBatchIds = new Set<string>();
-		if (!isCurrent()) return;
-		latestSummary = get(LL).editor.aiWbwTranslationRunSummary({
-			successful: successfulSegments,
-			total: estimate.totalSegments,
-			failed: failedSegments
-		});
+			AnalyticsService.trackAiBoldUsage(
+				analyticsWorkflow,
+				successfulSegments === 0 ? 'failed' : failedSegments > 0 ? 'partial' : 'completed',
+				{
+					mode: 'advanced_bold',
+					model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
+					reasoning_effort: globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
+					total_batches: batches.length,
+					completed_batches: completedBatches,
+					successful_batches: successfulBatches,
+					failed_batches: failedBatches,
+					total_segments: estimate.totalSegments,
+					successful_segments: successfulSegments,
+					failed_segments: failedSegments,
+					estimated_cost_usd: estimate.totalEstimatedCostUsd,
+					include_already_bolded: stylesEditorState().aiBoldIncludeAlreadyBolded,
+					custom_note_length:
+						globalState.settings!.aiTranslationSettings.aiBoldCustomNote.trim().length,
+					edition_key: edition.key,
+					edition_language: edition.language
+				}
+			);
 
-		AnalyticsService.trackAiBoldUsage(
-			analyticsWorkflow,
-			successfulSegments === 0 ? 'failed' : failedSegments > 0 ? 'partial' : 'completed',
-			{
-				mode: 'advanced_bold',
-				model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-				reasoning_effort: globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-				total_batches: batches.length,
-				completed_batches: completedBatches,
-				successful_batches: successfulBatches,
-				failed_batches: failedBatches,
-				total_segments: estimate.totalSegments,
-				successful_segments: successfulSegments,
-				failed_segments: failedSegments,
-				estimated_cost_usd: estimate.totalEstimatedCostUsd,
-				include_already_bolded: stylesEditorState().aiBoldIncludeAlreadyBolded,
-				custom_note_length:
-					globalState.settings!.aiTranslationSettings.aiBoldCustomNote.trim().length,
-				edition_key: edition.key,
-				edition_language: edition.language
+			if (reportLines.length > 0) {
+				toast.error(get(LL).editor.aiBoldCompletedWithIssues());
+			} else {
+				if (!task.minimized) toast.success(get(LL).editor.aiBoldApplied());
 			}
-		);
-
-		if (reportLines.length > 0) {
-			toast.error(get(LL).editor.aiBoldCompletedWithIssues());
-		} else {
-			toast.success(get(LL).editor.aiBoldApplied());
+			if (manualMode && !task.active) close();
+		} catch (cause) {
+			task.error = String(cause);
+			if (!task.active) throw cause;
+		} finally {
+			await task.finish(
+				failedSegments && !successfulSegments ? taskMessages($LL.editor).taskFailed() : '',
+				!!failedSegments && !!successfulSegments
+			);
 		}
-		if (manualMode) close();
 	}
 
 	onMount(async () => {

@@ -1,3 +1,4 @@
+import { retained } from './taskLocks';
 import type { Project } from '$lib/classes/project/Project';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
@@ -27,7 +28,9 @@ export function beginProjectOpening(): () => boolean {
  * @returns {Promise<Project>} Projet prêt à afficher.
  */
 export async function loadEditorProject(source: number | Promise<Project>): Promise<Project> {
-	const project = await (typeof source === 'number' ? ProjectService.load(source) : source);
+	const project = await (typeof source === 'number'
+		? (retained(source) ?? ProjectService.load(source))
+		: source);
 	const { videoStyle, projectTranslation } = project.content;
 	for (const edition of projectTranslation.addedTranslationEditions) {
 		if (!videoStyle.doesTargetStyleExist(edition.name))

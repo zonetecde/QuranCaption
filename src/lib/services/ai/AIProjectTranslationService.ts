@@ -1,9 +1,10 @@
+import { retained, applyTask } from '$lib/editor/session/taskLocks';
 import { assertTranslationsUnlocked } from '$lib/editor/translations/translationEdits';
 import { requestSpeech } from '../providers/speech';
 import type { RequestOptions } from '../providers/request';
 import type { Project } from '$lib/classes/project/Project';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
-import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
+import { getProjectSession, projectChanged, taskTargets } from '$lib/editor/session/projectSession';
 import type {
 	AITranslationSettings,
 	IslamicTermTranslationMode
@@ -846,8 +847,24 @@ export function applyAIProjectTranslationResults(
 ): AIProjectTranslationApplyReport {
 	const { history } = getProjectSession(project);
 	const available = new Set(speechClips(project));
+	const background = retained(project.detail.id) === project;
+	if (background) {
+		const clips = taskTargets(project, available);
+		/** @param {AIProjectTranslationCandidate} candidate Passage initial. @returns {boolean} Cible toujours présente. */
+		function resolve(candidate: AIProjectTranslationCandidate) {
+			const subtitle = clips(candidate.subtitle);
+			const translation = subtitle?.translations[edition.name];
+			if (!subtitle || !translation) return false;
+			candidate.subtitle = subtitle;
+			candidate.translation = translation as SpeechTranslation;
+			return true;
+		}
+		successes = successes.filter((s) => resolve(s.candidate));
+		failures = failures.filter(resolve);
+	}
 	assertTranslationsUnlocked(project, [edition.name]);
 	if (
+		!background &&
 		[...successes.map(({ candidate }) => candidate), ...failures].some(
 			(candidate) =>
 				!available.has(candidate.subtitle) ||
@@ -863,51 +880,53 @@ export function applyAIProjectTranslationResults(
 	) {
 		throw new Error(get(LL).translations.aiTranslationSourceChanged());
 	}
-	return history.track('apply AI project translation', () => {
-		const reviews = successes.filter((success) => success.reviewReason);
-		if (options.overwriteManualQuran)
-			resetFullVerseQuranTranslations(
-				project,
-				edition,
-				new Set([
-					...reviews.map(({ candidate }) => candidate.subtitle),
-					...failures.map((candidate) => candidate.subtitle)
-				])
-			);
-		for (const candidate of failures) candidate.translation.status = 'ai error';
-		for (const success of successes) {
-			const { candidate } = success;
-			if (success.reviewReason && !Object.keys(success.partTexts).length) {
-				candidate.translation.status = 'to review';
-				candidate.translation.reviewReason = success.reviewReason;
-				continue;
+	return applyTask(project, () =>
+		history.track('apply AI project translation', () => {
+			const reviews = successes.filter((success) => success.reviewReason);
+			if (options.overwriteManualQuran)
+				resetFullVerseQuranTranslations(
+					project,
+					edition,
+					new Set([
+						...reviews.map(({ candidate }) => candidate.subtitle),
+						...failures.map((candidate) => candidate.subtitle)
+					])
+				);
+			for (const candidate of failures) candidate.translation.status = 'ai error';
+			for (const success of successes) {
+				const { candidate } = success;
+				if (success.reviewReason && !Object.keys(success.partTexts).length) {
+					candidate.translation.status = 'to review';
+					candidate.translation.reviewReason = success.reviewReason;
+					continue;
+				}
+				updateTranslatedParts(candidate.translation, success);
+				candidate.translation.manuallyEdited = false;
+				candidate.translation.status = success.reviewReason
+					? 'to review'
+					: project.content.projectTranslation.hasSpeechTranslation(
+								edition,
+								candidate.subtitle,
+								candidate.translation
+						  )
+						? 'ai translated'
+						: 'ai error';
+				candidate.translation.reviewReason = success.reviewReason ?? '';
 			}
-			updateTranslatedParts(candidate.translation, success);
-			candidate.translation.manuallyEdited = false;
-			candidate.translation.status = success.reviewReason
-				? 'to review'
-				: project.content.projectTranslation.hasSpeechTranslation(
-							edition,
-							candidate.subtitle,
-							candidate.translation
-					  )
-					? 'ai translated'
-					: 'ai error';
-			candidate.translation.reviewReason = success.reviewReason ?? '';
-		}
-		const pendingReviews = speechClips(project).filter(
-			(clip) => clip.translations[edition.name]?.status === 'to review'
-		);
-		if (pendingReviews.length) {
-			projectChanged(project, 'translation-review');
-			edition.showInTranslationsEditor = true;
-		}
-		project.content.projectTranslation.updateProjectPercentage(project, edition);
-		return {
-			appliedSubtitles: successes.length - reviews.length,
-			reviewSubtitles: pendingReviews.length
-		};
-	});
+			const pendingReviews = speechClips(project).filter(
+				(clip) => clip.translations[edition.name]?.status === 'to review'
+			);
+			if (pendingReviews.length) {
+				projectChanged(project, 'translation-review');
+				edition.showInTranslationsEditor = true;
+			}
+			project.content.projectTranslation.updateProjectPercentage(project, edition);
+			return {
+				appliedSubtitles: successes.length - reviews.length,
+				reviewSubtitles: pendingReviews.length
+			};
+		})
+	);
 }
 
 /**

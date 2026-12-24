@@ -1,4 +1,9 @@
-import { packBytes, packJson, library } from '../translations/translationCatalog.svelte';
+import {
+	installResource,
+	packBytes,
+	packJson,
+	library
+} from '../translations/translationCatalog.svelte';
 import { corpusRevision } from '$lib/classes/quran/Quran';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { v4Path } from '$lib/platform/appData';
@@ -310,6 +315,9 @@ export class QPCFontProvider {
 	}
 
 	static getTajweedFontNameForVerse(surah: number, verse: number): string {
+		// L’aperçu natif lit les pages sur disque sans passer par loadEditorPages.
+		if (typeof window !== 'undefined' && !library.failures.qpc4 && !library.installed.qpc4?.item)
+			void installResource('qpc4').catch(console.warn);
 		const verseKey = `${surah}:${verse}`;
 		if (!this.verseMappingV2) {
 			this.ready('2');

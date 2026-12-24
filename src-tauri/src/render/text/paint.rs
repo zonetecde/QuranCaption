@@ -603,6 +603,12 @@ impl PaintRow<'_, '_> {
                 let bounds = [word.x, word.width, word.height];
                 let mut background_bounds = bounds;
                 let mut underline_bounds = bounds;
+                // Les effets de couleur ne doivent pas masquer les règles du tajwid.
+                let tajweed = r
+                    .font
+                    .as_deref()
+                    .and_then(|f| f.split(',').next())
+                    .is_some_and(|name| name.ends_with("-v4"));
                 let mut tint = r.color.is_some() && reveal > 0.;
                 for &a in wbw.iter().filter(|a| {
                     !matches!(a.variant, 3 | 6 | 10 | 11 | 13)
@@ -951,7 +957,7 @@ impl PaintRow<'_, '_> {
                     if pose.light() > 0. {
                         halo(fill, pose.light());
                     }
-                    let mut fill_ink = if tint {
+                    let mut fill_ink = if tint && !tajweed {
                         fill
                     } else {
                         tile.color.unwrap_or(fill)

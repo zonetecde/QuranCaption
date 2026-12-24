@@ -709,7 +709,44 @@ fn active(base: &Path, id: &str) -> Result<(Item, PathBuf)> {
 /// Retrouve la page locale pour le rendu natif, sans requête réseau.
 pub fn page(app: &tauri::AppHandle, id: &str, n: u16) -> Result<Vec<u8>> {
     let (_, dir) = active(&root(app)?, id)?;
-    fs::read(dir.join(n.to_string())).map_err(err)
+    let bytes = fs::read(dir.join(n.to_string())).map_err(err)?;
+    #[cfg(feature = "native-preview")]
+    if id == "qpc4" {
+        return tajweed_page(bytes);
+    }
+    Ok(bytes)
+}
+
+/// Remplace uniquement l’encre de base QPC4 par currentColor dans la copie en mémoire.
+#[cfg(feature = "native-preview")]
+pub(crate) fn tajweed_page(mut bytes: Vec<u8>) -> Result<Vec<u8>> {
+    use rustybuzz::ttf_parser::{RawFace, Tag};
+    let record = RawFace::parse(&bytes, 0)
+        .map_err(err)?
+        .table_records
+        .into_iter()
+        .find(|r| r.tag == Tag::from_bytes(b"COLR"))
+        .ok_or("COLR")?;
+    let table = bytes
+        .get_mut(record.offset as usize..)
+        .and_then(|data| data.get_mut(..record.length as usize))
+        .ok_or("COLR")?;
+    // COLR v0 : offset et nombre de LayerRecords, chacun formé de deux u16.
+    let header = table.get(..14).ok_or("COLR")?;
+    if header[..2] == [0, 0] {
+        let start = u32::from_be_bytes(header[8..12].try_into().unwrap()) as usize;
+        let count = u16::from_be_bytes([header[12], header[13]]) as usize;
+        let layers = table
+            .get_mut(start..)
+            .and_then(|data| data.get_mut(..count * 4))
+            .ok_or("COLR")?;
+        for layer in layers.chunks_exact_mut(4) {
+            if layer[2..] == [0, 0] {
+                layer[2..].fill(0xff);
+            }
+        }
+    }
+    Ok(bytes)
 }
 
 /// Ne décompresse que l'entrée demandée en mémoire, jamais de chemin d'archive sur disque.

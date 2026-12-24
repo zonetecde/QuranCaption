@@ -504,7 +504,25 @@ mod tests {
     fn tajweed_palette_qpc4() {
         let path = std::env::var_os("QC_QPC4_PAGE").expect("QC_QPC4_PAGE");
         let bytes = fs::read(path).unwrap();
-        let face = Face::from_slice(&bytes, 0).expect("QPC4");
-        assert!((0..face.number_of_glyphs()).any(|i| layers(&face, GlyphId(i)).len() > 1));
+        let original = Face::from_slice(&bytes, 0).expect("QPC4");
+        let styled = quran_resources::tajweed_page(bytes.clone()).unwrap();
+        let face = Face::from_slice(&styled, 0).expect("QPC4");
+        let mut inherited = false;
+        let mut colored = false;
+        for i in 0..face.number_of_glyphs() {
+            let before = layers(&original, GlyphId(i));
+            let after = layers(&face, GlyphId(i));
+            assert_eq!(before.len(), after.len());
+            for ((glyph, ink), (new_glyph, new_ink)) in before.into_iter().zip(after) {
+                assert_eq!(glyph, new_glyph);
+                if ink == Some([0, 0, 0, 255]) && new_ink.is_none() {
+                    inherited = true;
+                } else {
+                    assert_eq!(ink, new_ink);
+                    colored |= ink.is_some();
+                }
+            }
+        }
+        assert!(inherited && colored);
     }
 }

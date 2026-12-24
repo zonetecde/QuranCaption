@@ -38,6 +38,7 @@
 	import ProjectDetailCard from './ProjectDetailCard.svelte';
 	import ProjectDetailCardSkeleton from './ProjectDetailCardSkeleton.svelte';
 	import ProjectExplorerSidebar from './ProjectExplorerSidebar.svelte';
+	import BatchImportPage from '../batch/BatchImportPage.svelte';
 	import BatchDetailCard from '../batch/BatchDetailCard.svelte';
 	import CreateProjectModal from './modals/CreateProjectModal.svelte';
 	import {
@@ -54,7 +55,7 @@
 		type DragPointer
 	} from './dragUtils';
 
-	let createNewProjectModalVisible = $state(false);
+	let creation = $state<ProjectKind | 'batch'>();
 
 	// Etats pour les menus de filtrage et tri
 	let filterMenuVisible = $state(false);
@@ -78,7 +79,6 @@
 
 	let loading = $state(true);
 	let migration = $state<'auto' | 'manual' | null>(null);
-	let initialKind = $state<ProjectKind>('recitation');
 	let filterKind = $state<ProjectKind | 'all'>('all');
 	let creationMenu = $state<ReturnType<typeof ContextMenu>>();
 	const sortLabel = $derived(
@@ -122,16 +122,15 @@
 	 * @param {ProjectKind} kind Nature du projet.
 	 * @returns {void} */
 	function create(kind: ProjectKind) {
-		initialKind = kind;
-		createNewProjectModalVisible = true;
+		creation = kind;
 	}
 
 	/**
-	 * Ouvre la page complète d'import de batch.
+	 * Ouvre la création de batch au-dessus de la bibliothèque.
 	 * @returns {void}
 	 */
 	function newBatchButtonClick(): void {
-		globalState.currentPage = 'batch-import';
+		creation = 'batch';
 	}
 
 	/**
@@ -862,9 +861,13 @@
 	</div>
 {/if}
 
-{#if createNewProjectModalVisible}
+{#if creation}
 	<div class="modal-wrapper creation" transition:fade>
-		<CreateProjectModal {initialKind} close={() => (createNewProjectModalVisible = false)} />
+		{#if creation === 'batch'}
+			<BatchImportPage close={() => (creation = undefined)} />
+		{:else}
+			<CreateProjectModal kind={creation} close={() => (creation = undefined)} />
+		{/if}
 	</div>
 {/if}
 

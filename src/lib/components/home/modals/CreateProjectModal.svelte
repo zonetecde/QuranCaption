@@ -3,6 +3,7 @@
 	import { openProject } from '$lib/editor/session/openProject';
 	import { display } from '$lib/runes/display.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { Batch } from '$lib/classes/project/Batch';
 	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { Utilities } from '$lib/core/Utilities';
 	import {
@@ -21,17 +22,30 @@
 	import { discordService } from '$lib/services/app/DiscordService';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import Icon from '../../shared/Icon.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 
 	type VideoFormat = 'landscape' | 'portrait' | 'square' | 'custom';
 
-	let { close, initialKind = 'recitation' }: { close: () => void; initialKind?: ProjectKind } =
-		$props();
+	let {
+		close,
+		name = $bindable(''),
+		kind = $bindable('recitation'),
+		batch
+	}: {
+		close: () => void;
+		name?: string;
+		kind?: ProjectKind;
+		batch?: {
+			create: () => Promise<void>;
+			canCreate: boolean;
+			unsafe: boolean;
+			busy: boolean;
+			error: string;
+		};
+	} = $props();
 
-	let name: string = $state('');
 	let reciter: string = $state('');
 	let speaker = $state('');
-	let kind = $state<ProjectKind>(untrack(() => initialKind));
 	const kinds = ['recitation', 'speech'] as const;
 	let selectedVideoFormat = $state<VideoFormat>('landscape');
 	let selectedVideoQuality = $state<ProjectVideoQuality>('1080p');
@@ -135,13 +149,19 @@
 	}}
 />
 <div use:modalSheet={close} class="modal-surface panel text-primary flex flex-col">
-	<ModalHeader icon="create_new_folder" title={$LL.home.newProject()} {close} />
+	<ModalHeader
+		icon={batch ? 'layers' : 'create_new_folder'}
+		title={batch ? $LL.batch.newBatch() : $LL.home.newProject()}
+		disabled={batch?.busy}
+		{close}
+	/>
 	<div class="body overflow-y-auto min-h-0">
 		<div class="grid grid-cols-2 gap-2.5" role="group" aria-label={$LL.home.projectKind()}>
 			{#each kinds as value (value)}
 				<button
 					class="choice flex flex-col text-start gap-1.5"
 					aria-pressed={kind === value}
+					disabled={batch?.busy}
 					onclick={() => (kind = value)}
 				>
 					<span class="flex justify-between w-full text-secondary"
@@ -158,100 +178,120 @@
 				</button>
 			{/each}
 		</div>
-		<label for="name">{$LL.home.projectName()}</label>
+		<label for="name">{batch ? $LL.batch.batchName() : $LL.home.projectName()}</label>
 		<input
 			id="name"
 			name="name"
 			bind:this={nameInput}
 			bind:value={name}
-			maxlength={ProjectDetail.NAME_MAX_LENGTH}
-			placeholder={kind === 'speech' ? $LL.home.speechExample() : $LL.home.taraweehExample()}
+			maxlength={batch ? Batch.NAME_MAX_LENGTH : ProjectDetail.NAME_MAX_LENGTH}
+			disabled={batch?.busy}
+			aria-invalid={batch?.unsafe}
+			placeholder={kind === 'speech'
+				? $LL.home.speechExample()
+				: batch
+					? $LL.batch.batchNamePlaceholder()
+					: $LL.home.taraweehExample()}
 			autocomplete="off"
 			onkeydown={(e) => {
-				if (e.key === 'Enter' && !e.isComposing) void createProjectButtonClick();
+				if (e.key === 'Enter' && !e.isComposing) void (batch?.create ?? createProjectButtonClick)();
 			}}
 		/>
-		<div class="relative z-10">
-			<div class="label">
-				{kind === 'speech' ? $LL.home.speaker() : $LL.home.reciter()}
-				<small>{$LL.home.library.optional()}</small>
-			</div>
-			{#if kind === 'speech'}
-				<AutocompleteInput
-					bind:value={speaker}
-					showEverything
-					suggestions={SpeakersManager.getSpeakersWithCustomOnes(globalState.userProjectsDetails)}
-					placeholder={$LL.home.searchSpeakers()}
-					maxlength={ProjectDetail.SPEAKER_MAX_LENGTH}
-					icon=""
-					onEnterPress={createProjectButtonClick}
-				/>
-			{:else}
-				<AutocompleteInput
-					bind:value={reciter}
-					showEverything
-					suggestions={RecitersManager.getRecitersWithCustomOnes(globalState.userProjectsDetails)}
-					placeholder={$LL.home.searchReciters()}
-					maxlength={ProjectDetail.RECITER_MAX_LENGTH}
-					icon=""
-					onEnterPress={createProjectButtonClick}
-				/>
+		{#if batch}
+			{#if batch.unsafe || batch.error}
+				<p class="danger-color mt-2 break-words" role="alert">
+					{batch.unsafe ? $LL.batch.errorBatchNameUnsafe() : batch.error}
+				</p>
 			{/if}
-		</div>
-		<div class="label flex justify-between">
-			{$LL.home.library.videoFormat()}
-			<small dir="ltr">{videoDimensions.width ?? ''} × {videoDimensions.height ?? ''} px</small>
-		</div>
-		<div class="grid grid-cols-4 gap-2">
-			{#each videoFormats as format (format.value)}
-				<button
-					class="choice ratio flex flex-col items-center justify-center gap-1"
-					title={format.label}
-					aria-pressed={selectedVideoFormat === format.value}
-					class:border-accent-primary={selectedVideoFormat === format.value}
-					onclick={() => (selectedVideoFormat = format.value)}
-				>
-					<span class="material-icons-outlined text-xl!">{format.icon}</span>
-					{format.value === 'custom' ? $LL.common.custom() : format.ratio}
-				</button>
-			{/each}
-		</div>
-		{#if selectedVideoFormat === 'custom'}
-			<div class="flex items-center gap-3 mt-2" dir="ltr">
-				<input
-					type="number"
-					bind:value={customVideoDimensions.width}
-					min="256"
-					max="7680"
-					aria-label={$LL.home.library.width()}
-				/>
-				×
-				<input
-					type="number"
-					bind:value={customVideoDimensions.height}
-					min="144"
-					max="4320"
-					aria-label={$LL.home.library.height()}
-				/>
-			</div>
 		{:else}
-			<div class="quality grid grid-cols-4 bg-primary rounded-lg p-1 mt-2.5">
-				{#each videoQualities as quality (quality.value)}
+			<div class="relative z-10">
+				<div class="label">
+					{kind === 'speech' ? $LL.home.speaker() : $LL.home.reciter()}
+					<small>{$LL.home.library.optional()}</small>
+				</div>
+				{#if kind === 'speech'}
+					<AutocompleteInput
+						bind:value={speaker}
+						showEverything
+						suggestions={SpeakersManager.getSpeakersWithCustomOnes(globalState.userProjectsDetails)}
+						placeholder={$LL.home.searchSpeakers()}
+						maxlength={ProjectDetail.SPEAKER_MAX_LENGTH}
+						icon=""
+						onEnterPress={createProjectButtonClick}
+					/>
+				{:else}
+					<AutocompleteInput
+						bind:value={reciter}
+						showEverything
+						suggestions={RecitersManager.getRecitersWithCustomOnes(globalState.userProjectsDetails)}
+						placeholder={$LL.home.searchReciters()}
+						maxlength={ProjectDetail.RECITER_MAX_LENGTH}
+						icon=""
+						onEnterPress={createProjectButtonClick}
+					/>
+				{/if}
+			</div>
+			<div class="label flex justify-between">
+				{$LL.home.library.videoFormat()}
+				<small dir="ltr">{videoDimensions.width ?? ''} × {videoDimensions.height ?? ''} px</small>
+			</div>
+			<div class="grid grid-cols-4 gap-2">
+				{#each videoFormats as format (format.value)}
 					<button
-						class="rounded-md font-semibold"
-						aria-pressed={selectedVideoQuality === quality.value}
-						onclick={() => (selectedVideoQuality = quality.value)}>{quality.label}</button
+						class="choice ratio flex flex-col items-center justify-center gap-1"
+						title={format.label}
+						aria-pressed={selectedVideoFormat === format.value}
+						class:border-accent-primary={selectedVideoFormat === format.value}
+						onclick={() => (selectedVideoFormat = format.value)}
 					>
+						<span class="material-icons-outlined text-xl!">{format.icon}</span>
+						{format.value === 'custom' ? $LL.common.custom() : format.ratio}
+					</button>
 				{/each}
 			</div>
+			{#if selectedVideoFormat === 'custom'}
+				<div class="flex items-center gap-3 mt-2" dir="ltr">
+					<input
+						type="number"
+						bind:value={customVideoDimensions.width}
+						min="256"
+						max="7680"
+						aria-label={$LL.home.library.width()}
+					/>
+					×
+					<input
+						type="number"
+						bind:value={customVideoDimensions.height}
+						min="144"
+						max="4320"
+						aria-label={$LL.home.library.height()}
+					/>
+				</div>
+			{:else}
+				<div class="quality grid grid-cols-4 bg-primary rounded-lg p-1 mt-2.5">
+					{#each videoQualities as quality (quality.value)}
+						<button
+							class="rounded-md font-semibold"
+							aria-pressed={selectedVideoQuality === quality.value}
+							onclick={() => (selectedVideoQuality = quality.value)}>{quality.label}</button
+						>
+					{/each}
+				</div>
+			{/if}
 		{/if}
 	</div>
 	<footer class="modal-footer flex items-center justify-end gap-3">
-		<button onclick={close}>{$LL.common.cancel()}</button>
+		<button disabled={batch?.busy} onclick={close}>{$LL.common.cancel()}</button>
 		<button
 			class="create bg-accent-primary text-black flex justify-center items-center gap-2 rounded-lg disabled:opacity-45"
-			disabled={!name.trim() || !validDimensions || opening}
-			onclick={createProjectButtonClick}><Icon name="Plus" />{$LL.home.createProject()}</button
+			disabled={batch ? !batch.canCreate : !name.trim() || !validDimensions || opening}
+			aria-busy={batch?.busy}
+			onclick={batch?.create ?? createProjectButtonClick}
+			><Icon name="Plus" />{batch
+				? batch.busy
+					? $LL.batch.creatingBatch()
+					: $LL.batch.createBatch()
+				: $LL.home.createProject()}</button
 		>
 	</footer>
 </div>

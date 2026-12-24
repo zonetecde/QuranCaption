@@ -27,7 +27,7 @@ import { reconcileSelection, styleSubtitles, styleVideos } from '$lib/editor/sel
 import type { ManualWordByWordDraftWord } from '$lib/services/translations/WbwHelper';
 import type { PresetLibraryState } from '$lib/components/projectEditor/tabs/styleEditor/presets/types';
 import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
-export type AppPage = 'home' | 'batch-import' | 'batch-workspace';
+export type AppPage = 'home' | 'batch-workspace';
 
 export interface BatchReviewSessionState {
 	writeScope?: 'onlyHere' | 'selectedScope' | 'entireScope';

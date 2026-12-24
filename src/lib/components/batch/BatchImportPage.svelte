@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CreateProjectModal from '../home/modals/CreateProjectModal.svelte';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { batchView } from './batchView.svelte';
 	import Icon from '../shared/Icon.svelte';
@@ -49,9 +50,8 @@
 	} from '../../services/batch/batchCsv';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
-	let { existing, close }: { existing?: Batch; close?: () => void } = $props();
+	let { existing, close }: { existing?: Batch; close: () => void } = $props();
 	let batchName = $state('');
-	const kinds = ['recitation', 'speech'] as const;
 	let kind = $state<Batch['kind']>('recitation');
 	let speech = $derived((existing?.kind ?? kind) === 'speech');
 	let common = $state('');
@@ -110,14 +110,6 @@
 	let canCreate = $derived(
 		!isCreating && !isReading && (existing ? rows.length > 0 : !batchNameError)
 	);
-
-	/**
-	 * Retourne à la homepage sans modifier les données importées.
-	 * @returns {void}
-	 */
-	function backToHome(): void {
-		globalState.currentPage = 'home';
-	}
 
 	/**
 	 * Enregistre un modèle CSV UTF-8 contenant la colonne JSON optionnelle.
@@ -247,7 +239,7 @@
 				existing
 			);
 			if (existing) {
-				close?.();
+				close();
 				return;
 			}
 			AnalyticsService.trackBatchCreated({
@@ -329,7 +321,7 @@
 		isCreating = true;
 		try {
 			await BatchService.attach(existing, id, copy);
-			close?.();
+			close();
 		} catch (e) {
 			creationError = String(e);
 		} finally {
@@ -340,71 +332,20 @@
 </script>
 
 {#if !existing}
-	<div class="grid min-h-full place-items-center p-4 text-primary">
-		<form
-			class="w-full max-w-[540px] rounded-2xl border border-color bg-secondary shadow-xl text-sm"
-			onsubmit={(e) => {
-				e.preventDefault();
-				void createBatch();
-			}}
-		>
-			<div class="p-5 sm:p-6">
-				<h2 class="mb-5 text-xl font-bold tracking-tight">{$LL.batch.newBatch()}</h2>
-				<label for="batch-name" class="block mb-2 font-semibold">{$LL.batch.batchName()}</label>
-				<input
-					id="batch-name"
-					class="w-full h-11 rounded-lg border border-color bg-primary px-3"
-					bind:value={batchName}
-					maxlength={Batch.NAME_MAX_LENGTH}
-					placeholder={speech ? $LL.home.speechExample() : $LL.batch.batchNamePlaceholder()}
-					autocomplete="off"
-					aria-invalid={batchNameError === 'unsafe'}
-					disabled={isCreating}
-				/>
-				{#if batchNameError === 'unsafe'}
-					<p class="danger-color mt-2" role="alert">{$LL.batch.errorBatchNameUnsafe()}</p>
-				{/if}
-				<fieldset class="mt-5" disabled={isCreating}>
-					<legend class="mb-2 font-semibold">{$LL.home.projectKind()}</legend>
-					<div class="grid gap-3 min-[510px]:grid-cols-2">
-						{#each kinds as value (value)}
-							<label
-								class="choice rounded-xl border border-color p-3.5 cursor-pointer"
-								class:selected={kind === value}
-							>
-								<Icon name={value === 'speech' ? 'Mic' : 'BookOpen'} size={21} />
-								<strong>{$LL.home[value]()}</strong>
-								<span class="text-xs text-secondary"
-									>{value === 'speech' ? $LL.home.speechHint() : $LL.home.recitationHint()}</span
-								>
-								<input type="radio" name="kind" {value} bind:group={kind} />
-							</label>
-						{/each}
-					</div>
-				</fieldset>
-				{#if creationError}<p class="danger-color mt-3 break-words" role="alert">
-						{creationError}
-					</p>{/if}
-			</div>
-			<footer
-				class="flex items-center justify-end gap-3 border-t border-color px-5 py-4 sm:px-6 font-medium"
-			>
-				<button
-					type="button"
-					class="px-3 min-h-11 text-secondary hover:text-primary"
-					disabled={isCreating}
-					onclick={close ?? backToHome}>{$LL.common.cancel()}</button
-				>
-				<button
-					class="btn-accent disabled:opacity-65 flex flex-1 sm:flex-none items-center justify-center gap-2 min-h-11 px-4"
-					disabled={!canCreate}
-					aria-busy={isCreating}
-				>
-					<Icon name="Plus" />{isCreating ? $LL.batch.creatingBatch() : $LL.batch.createBatch()}
-				</button>
-			</footer>
-		</form>
-	</div>
+	<CreateProjectModal
+		bind:name={batchName}
+		bind:kind
+		close={() => {
+			if (!isCreating) close();
+		}}
+		batch={{
+			create: createBatch,
+			canCreate,
+			unsafe: batchNameError === 'unsafe',
+			busy: isCreating,
+			error: creationError
+		}}
+	/>
 {:else}
 	<div
 		class="modal-surface import-panel"
@@ -666,59 +607,6 @@
 {/if}
 
 <style>
-	.choice {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		grid-template-rows: auto auto 1fr;
-		gap: 5px 10px;
-		background: color-mix(in srgb, var(--bg-primary) 60%, transparent);
-	}
-	.choice input {
-		grid-area: 1/2;
-		align-self: center;
-	}
-	.choice strong,
-	.choice span {
-		grid-column: 1/-1;
-	}
-	.choice strong {
-		margin-top: 5px;
-	}
-	.choice:hover,
-	.choice.selected,
-	#batch-name:focus {
-		border-color: var(--accent-primary);
-	}
-	.choice.selected {
-		background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-primary));
-	}
-	.choice.selected :global(svg) {
-		color: var(--accent-primary);
-	}
-	.choice:focus-within,
-	form button:focus-visible {
-		outline: 2px solid var(--accent-primary);
-		outline-offset: 2px;
-	}
-	@media (max-width: 509px) {
-		.choice {
-			grid-template-columns: auto 1fr auto;
-			grid-template-rows: auto auto;
-			align-items: center;
-		}
-		.choice strong,
-		.choice span {
-			grid-column: 2;
-			margin: 0;
-		}
-		.choice input {
-			grid-area: 1/3/3;
-		}
-		.choice :global(svg) {
-			grid-row: 1/3;
-		}
-	}
-
 	.import-panel {
 		display: flex;
 		flex-direction: column;

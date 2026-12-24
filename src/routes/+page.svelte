@@ -5,7 +5,6 @@
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
 	import ExportHost from '$lib/platform/android/ExportHost.svelte';
 	import Home from '$lib/components/home/Home.svelte';
-	import BatchImportPage from '$lib/components/batch/BatchImportPage.svelte';
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
 	import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
@@ -121,8 +120,6 @@
 			{#key globalState.currentProject.detail.id}
 				<ProjectEditor />
 			{/key}
-		{:else if globalState.currentPage === 'batch-import'}
-			<BatchImportPage />
 		{:else if globalState.currentPage === 'batch-workspace'}
 			<div class="relative isolate h-full"><BatchWorkspace /></div>
 		{:else}

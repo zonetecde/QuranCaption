@@ -31,7 +31,6 @@ where
     }
 }
 
-const QC: &str = "https://api.qurancaption.com/translations";
 const PACKS: [&str; 5] = ["qpc1", "qpc2", "qpc4", "riwayat", "wbw"];
 const COUNTS: [usize; 114] = [
     7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135,
@@ -280,19 +279,48 @@ fn packs(data: Value) -> Result<Vec<Item>> {
     Ok(items)
 }
 
-/// Lit immédiatement un catalogue local ou actualise exclusivement le fournisseur choisi.
+/// Le catalogue livré avec l'application fixe les versions et les octets des traductions.
+fn pinned_editions(provider: &str) -> Result<&'static [Item]> {
+    static ENC: OnceLock<Result<Vec<Item>>> = OnceLock::new();
+    static QC: OnceLock<Result<Vec<Item>>> = OnceLock::new();
+    let cache = match provider {
+        "enc" => &ENC,
+        "qc" => &QC,
+        _ => return Err("provider".into()),
+    };
+    cache
+        .get_or_init(|| {
+            let mut data: Value =
+                serde_json::from_str(include_str!("translation-catalog.json")).map_err(err)?;
+            let rows = data[provider].take();
+            let count = rows["translations"].as_array().ok_or("translations")?.len();
+            let items = editions(provider, rows)?;
+            if items.len() != count
+                || items.iter().any(|i| {
+                    i.sha256.len() != 64 || !i.sha256.bytes().all(|c| c.is_ascii_hexdigit())
+                })
+            {
+                return Err("catalog".into());
+            }
+            Ok(items)
+        })
+        .as_deref()
+        .map_err(Clone::clone)
+}
+
+/// Seuls les packs peuvent être actualisés depuis le réseau.
 #[tauri::command]
 pub async fn resource_catalog(
     app: tauri::AppHandle,
     provider: String,
     refresh: bool,
 ) -> Result<Catalog> {
-    let url = match provider.as_str() {
-        "enc" => "https://quranenc.com/api/v1/translations/list/".to_owned(),
-        "qc" => QC.to_owned(),
-        "packs" => String::new(),
-        _ => return Err("provider".into()),
-    };
+    if provider != "packs" {
+        return Ok(Catalog {
+            synced: 0,
+            items: pinned_editions(&provider)?.to_vec(),
+        });
+    }
     let path = root(&app)?.join(format!("{provider}.json"));
     if !refresh {
         return if path.exists() {
@@ -305,27 +333,11 @@ pub async fn resource_catalog(
         };
     }
     let _guard = lock(&provider).await;
-    let items = if provider == "packs" {
-        with_mirror(|base| async move {
-            let bytes = get(&format!("{base}/catalog.json"), 4 * 1024 * 1024, |_| {}).await?;
-            packs(serde_json::from_slice(&bytes).map_err(err)?)
-        })
-        .await?
-    } else {
-        let bytes = get(&url, 4 * 1024 * 1024, |_| {}).await?;
-        editions(&provider, serde_json::from_slice(&bytes).map_err(err)?)?
-    };
-    // Une liste tronquée mais syntaxiquement correcte ne doit pas écraser le dernier catalogue.
-    if provider == "enc" {
-        if let Some(old) = fs::read(&path)
-            .ok()
-            .and_then(|b| serde_json::from_slice::<Catalog>(&b).ok())
-        {
-            if items.len() * 2 < old.items.len() {
-                return Err("incomplete".into());
-            }
-        }
-    }
+    let items = with_mirror(|base| async move {
+        let bytes = get(&format!("{base}/catalog.json"), 4 * 1024 * 1024, |_| {}).await?;
+        packs(serde_json::from_slice(&bytes).map_err(err)?)
+    })
+    .await?;
     let catalog = Catalog {
         synced: SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -684,6 +696,12 @@ fn active(base: &Path, id: &str) -> Result<(Item, PathBuf)> {
     {
         return Err("receipt".into());
     }
+    if let Some((provider @ ("enc" | "qc"), _)) = id.split_once('-') {
+        let pinned = catalog_item(base, provider, id)?;
+        if item.sha256 != pinned.sha256 || item.version != pinned.version {
+            return Err("integrity".into());
+        }
+    }
     let path = dir.join(&item.sha256);
     Ok((item, path))
 }
@@ -978,6 +996,13 @@ async fn pages(
 
 /// Retrouve uniquement une ressource du catalogue validé sur disque.
 fn catalog_item(base: &Path, provider: &str, id: &str) -> Result<Item> {
+    if provider != "packs" {
+        return pinned_editions(provider)?
+            .iter()
+            .find(|i| i.id == id)
+            .cloned()
+            .ok_or("unknown".into());
+    }
     let bytes = fs::read(base.join(format!("{provider}.json"))).map_err(err)?;
     let catalog: Catalog = serde_json::from_slice(&bytes).map_err(err)?;
     catalog
@@ -987,15 +1012,9 @@ fn catalog_item(base: &Path, provider: &str, id: &str) -> Result<Item> {
         .ok_or("unknown".into())
 }
 
-/// Construit l'URL d'une édition, sans accepter d'adresse du client.
-fn edition_url(item: &Item) -> Result<String> {
-    if item.id.starts_with("enc-") && !item.file.contains(['/', '\\', '?', '#']) {
-        Ok(format!("https://quranenc.com/downloads/csv/{}", item.file))
-    } else if let Some(key) = item.id.strip_prefix("qc-") {
-        Ok(format!("{QC}/{key}"))
-    } else {
-        Err("edition".into())
-    }
+/// Le miroir conserve les fichiers par empreinte, indépendamment du catalogue administrable.
+fn edition_url(item: &Item) -> String {
+    format!("{MIRROR}/translations/{}", item.sha256)
 }
 
 /// Applique les mêmes limites et contrôles pour l'aperçu et l'installation.
@@ -1025,7 +1044,7 @@ pub async fn resource_preview(app: tauri::AppHandle, id: String) -> Result<Value
     }
     let provider = if id.starts_with("enc-") { "enc" } else { "qc" };
     let item = catalog_item(&root(&app)?, provider, &id)?;
-    let (bytes, _) = checked_download(&item, edition_url(&item)?, None).await?;
+    let (bytes, _) = checked_download(&item, edition_url(&item), None).await?;
     Ok(json!({"version":item.version,"verses":verses(&item,&bytes)?}))
 }
 
@@ -1080,7 +1099,7 @@ pub async fn resource_install(
         }
         format!("{id}-{}.zip", item.version)
     } else {
-        edition_url(&item)?
+        edition_url(&item)
     };
     let folder = base.join(&id);
     let cached = pack
@@ -1139,6 +1158,22 @@ pub async fn resource_install(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Vérifie les deux listes embarquées sans catalogue local ni connexion.
+    #[test]
+    fn pinned_translation_catalog() {
+        for (provider, count) in [("enc", 78), ("qc", 237)] {
+            let items = pinned_editions(provider).unwrap();
+            assert_eq!(items.len(), count);
+            for item in items {
+                let found = catalog_item(Path::new(""), provider, &item.id).unwrap();
+                assert_eq!(
+                    edition_url(&found),
+                    format!("{MIRROR}/translations/{}", item.sha256)
+                );
+            }
+        }
+    }
+
     /// Vérifie que le miroir ne reçoit aucune requête lorsque GitHub répond correctement.
     #[tokio::test]
     async fn mirror_only_after_failure() {

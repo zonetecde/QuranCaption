@@ -56,7 +56,6 @@ const texts = new Map<string, Promise<LocalText>>();
 let loading: Promise<void> | undefined;
 let syncing: Promise<void> | undefined;
 let packCatalog: Promise<void> | undefined;
-let refreshEditions: Promise<void> | undefined;
 
 export const library = $state({
 	catalogs: {} as Partial<Record<Provider, Catalog>>,
@@ -186,27 +185,22 @@ export function syncLibrary(force = false): Promise<void> {
 	return (syncing ??= (async () => {
 		library.syncing = true;
 		await localLibrary();
-		await Promise.all(
-			providers.map(async (provider) => {
-				if (!force && Date.now() - (library.catalogs[provider]?.synced ?? 0) < week) return;
-				if (provider === 'packs') await (packCatalog = catalog(provider, true));
-				else await catalog(provider, true);
-				if (library.failures[provider]) return;
-				for (const item of library.catalogs[provider]?.items ?? []) {
-					const previous = library.installed[item.id]?.item;
-					if (
-						previous &&
-						(previous.version !== item.version ||
-							previous.file !== item.file ||
-							(item.sha256 && previous.sha256 !== item.sha256))
-					) {
-						checked.delete(item.id);
-						await pending.get(item.id)?.catch(() => {});
-						await installResource(item.id, true).catch(() => {});
-					}
-				}
-			})
-		);
+		if (!force && Date.now() - (library.catalogs.packs?.synced ?? 0) < week) return;
+		await (packCatalog = catalog('packs', true));
+		if (library.failures.packs) return;
+		for (const item of library.catalogs.packs?.items ?? []) {
+			const previous = library.installed[item.id]?.item;
+			if (
+				previous &&
+				(previous.version !== item.version ||
+					previous.file !== item.file ||
+					(item.sha256 && previous.sha256 !== item.sha256))
+			) {
+				checked.delete(item.id);
+				await pending.get(item.id)?.catch(() => {});
+				await installResource(item.id, true).catch(() => {});
+			}
+		}
 	})().finally(() => {
 		library.syncing = false;
 		syncing = undefined;
@@ -242,20 +236,11 @@ export function installResource(id: string, force = false): Promise<void> {
 		try {
 			await invoke('resource_install', { id, force, progress });
 		} catch (error) {
-			// A provider can replace the files before the weekly catalog refresh.
-			const pages = id.startsWith('qpc') && String(error) === 'cdn';
-			if (!pages && !(id.startsWith('qc-') && /^(integrity|size)$|\b404\b/.test(String(error))))
-				throw error;
-			if (resourceInfo(id)?.sha256 === item.sha256) {
-				if (pages) await (packCatalog = catalog('packs', true));
-				else
-					await (refreshEditions ??= catalog('qc', true).finally(() => {
-						refreshEditions = undefined;
-					}));
-			}
+			if (!id.startsWith('qpc') || String(error) !== 'cdn') throw error;
+			if (resourceInfo(id)?.sha256 === item.sha256) await (packCatalog = catalog('packs', true));
 			const updated = resourceInfo(id);
 			if (!updated || updated.sha256 === item.sha256) throw error;
-			await invoke('resource_install', { id, force: pages || force, progress });
+			await invoke('resource_install', { id, force: true, progress });
 		}
 		if (force) changed(id);
 		else if (id === 'qpc4' && typeof window !== 'undefined')

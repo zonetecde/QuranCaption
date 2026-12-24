@@ -17,7 +17,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 	isTauri: () => false
 }));
 
-it('isolates providers, refreshes after seven days and shares an immutable edition across projects', async () => {
+it('refreshes only packs and preserves pinned translations even after an integrity error', async () => {
 	const row = {
 		title: 'Edition',
 		version: '1',
@@ -30,14 +30,14 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 		fonts: 0
 	};
 	const enc = { ...row, id: 'enc-a' };
-	let qc = { ...row, id: 'qc-a', sha256: 'old' };
+	const qc = { ...row, id: 'qc-a', sha256: 'old' };
 	const qpc = { ...row, id: 'qpc2', language: '', sha256: 'cached' };
 	let qpc1 = { ...qpc, id: 'qpc1', sha256: 'previous' };
 	const installed: Record<string, unknown> = { qpc2: { bytes: 10, item: qpc } };
 	let downloads = 0;
 	let refreshes = 0;
 	let lastVersion = '1';
-	let offline = true;
+	let corrupt = true;
 	const now = Date.now();
 	const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
 	const original = '  A\u00a0– « ā » [3] !\n';
@@ -52,7 +52,7 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 		if (command === 'resource_catalog') {
 			if (refresh) {
 				refreshes++;
-				if (provider === 'qc' && offline) throw new Error('offline');
+				expect(provider).toBe('packs');
 			}
 			return {
 				synced: Date.now(),
@@ -87,8 +87,8 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 			}
 			downloads++;
 			if (id === 'qc-a') {
-				if (qc.sha256 === 'old') {
-					qc = { ...qc, version: '2', sha256: 'updated' };
+				if (corrupt) {
+					corrupt = false;
 					throw 'integrity';
 				}
 				installed[id] = { bytes: 10, item: qc };
@@ -141,22 +141,22 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 	lastVersion = '2';
 	clock.mockReturnValue(now + 7 * 86400000);
 	await syncLibrary();
-	expect(refreshes).toBe(3);
-	expect(downloads).toBe(2);
+	expect(refreshes).toBe(1);
+	expect(downloads).toBe(1);
 	expect(edition.version).toBe('1');
-	expect(library.failures.qc).toBe(true);
-	expect(translationCatalog.availableTranslations.English.translations).toHaveLength(2);
-	offline = false;
 	await syncLibrary(true);
-	expect(downloads).toBe(2);
-	expect(library.failures.qc).toBeUndefined();
+	expect(refreshes).toBe(2);
+	expect(downloads).toBe(1);
+	expect(translationCatalog.getEdition('enc-a')?.version).toBe('1');
 	const selection = translationCatalog.getEdition('qc-a')!;
 	const before = refreshes;
+	await expect(editionText(selection)).rejects.toThrow('resource_verses');
+	expect(refreshes).toBe(before);
 	const [first, second] = await Promise.all([editionText(selection), editionText(selection)]);
 	expect(first).toBe(second);
-	expect(refreshes).toBe(before + 1);
-	expect(downloads).toBe(4);
-	expect(translationCatalog.getEdition('qc-a')?.version).toBe('2');
+	expect(refreshes).toBe(before);
+	expect(downloads).toBe(3);
+	expect(translationCatalog.getEdition('qc-a')?.version).toBe('1');
 	expect(translationCatalog.getTranslationMetadata('French').flag).toBe('/ui/flags/fr.png');
 	expect(translationCatalog.getTranslationMetadata('Urdu (Latin)').flag).toBe('/ui/flags/pk.png');
 	expect(translationCatalog.getTranslationMetadata('Unknown').flag).toBe('/ui/flags/language.svg');
@@ -165,7 +165,7 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 		expect(bytes).toBeInstanceOf(ArrayBuffer);
 		expect(new TextDecoder().decode(bytes)).toBe('AB');
 	}
-	expect(downloads).toBe(4);
+	expect(downloads).toBe(3);
 	await removeResource(edition.key);
 	expect(library.installed[edition.key]).toBeUndefined();
 	const beforePages = refreshes;

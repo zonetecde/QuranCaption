@@ -38,6 +38,8 @@ import type { EffectScope } from '$lib/editor/styles/styleEffects';
 import {
 	animationName,
 	animationScope,
+	cameraScene,
+	changeCamera,
 	applyAnimation,
 	updateAnimation,
 	applyCombination,
@@ -67,7 +69,7 @@ function target(): EffectScope {
 }
 
 it.each(locales)(
-	'resolves all 135 labels, both directions and all combinations in %s',
+	'resolves all 150 labels, both directions and all combinations in %s',
 	(locale) => {
 		loadLocale(locale);
 		setLocale(locale);
@@ -81,10 +83,107 @@ it.each(locales)(
 				if (family !== 1) count++;
 			}
 		}
-		expect(count).toBe(135);
+		expect(count).toBe(150);
 		for (const index of combinations.keys()) expect(combinationName(index).trim()).toBeTruthy();
 	}
 );
+
+it('links adjacent words without editing the text, original alignment or neighboring clips', () => {
+	const scope = target();
+	const track = scope.project.content.timeline.getRecitationTrack();
+	const clip = track.clips[0] as SubtitleClip;
+	const { history } = getProjectSession(scope.project);
+	const initial = JSON.stringify([clip.text, clip.alignmentMetadata]);
+	applyAnimation(scope, 13, { variant: 0, camera: { transition: 2, groupHighlight: 1 } });
+	for (const i of [1, 2, 3, 2]) track.toggleWordLink(clip, i);
+	expect(clip.wordLinks).toEqual([1, 3]);
+	expect(history.undo()).toBe(true);
+	expect(clip.wordLinks).toEqual([1, 2, 3]);
+	expect(history.redo()).toBe(true);
+	expect(JSON.stringify([clip.text, clip.alignmentMetadata])).toBe(initial);
+	const copy = decodeProject(encodeProject(scope.project));
+	const row = nativeCaptions(copy, 30, [1000, 1100])[0].rows.find((r) => r.id === 'arabic')!;
+	expect(row.links).toEqual([1, 3]);
+	expect(row.times).toHaveLength(4);
+	expect(
+		(copy.content.timeline.getRecitationTrack().clips[1] as SubtitleClip).wordLinks
+	).toBeUndefined();
+	track.locked = true;
+	track.toggleWordLink(clip, 1);
+	expect(clip.wordLinks).toEqual([1, 3]);
+});
+
+it('reopens Orbit with Gallery on clips 4 to 6 and the original 2D motion on clip 8', () => {
+	const scope = target();
+	const { project } = scope;
+	const clips = project.content.timeline.getRecitationTrack().clips;
+	const ids = clips.map((clip) => clip.id);
+	const { history } = getProjectSession(project);
+	applyAnimation(scope, 0, { variant: 8 });
+	applyAnimation(scope, 13, { variant: 0 });
+	applyAnimation({ ...scope, clips: ids.slice(3, 6) }, 13, { variant: 8, camera: { rhythm: 1 } });
+	applyAnimation({ ...scope, clips: [ids[7]] }, 13);
+	const copy = decodeProject(encodeProject(project));
+	const styles = copy.content.videoStyle.getStylesOfTarget('arabic');
+	expect(
+		ids.map((id) => parseAnimation(styles.getEffectiveValue('animation-13', id))?.variant)
+	).toEqual([0, 0, 0, 8, 8, 8, 0, undefined]);
+	expect(parseAnimation(styles.getEffectiveValue('animation-13', ids[4]))?.camera?.rhythm).toBe(1);
+	expect(parseAnimation(styles.getEffectiveValue('animation-0', ids[7]))?.variant).toBe(8);
+	for (const clip of clips) {
+		const rows = nativeCaptions(copy, 30, [clip.startTime, clip.startTime + 80])[0].rows;
+		const row = rows.find((r) => r.id === 'arabic')!;
+		if (clip.id !== ids[7]) expect(row.times?.length).toBeGreaterThan(0);
+		expect(row.styles['animation-13'] || '').toBe(
+			styles.getEffectiveValue('animation-13', clip.id)
+		);
+	}
+	expect(history.undo()).toBe(true);
+	expect(getAnimation({ ...scope, clips: [ids[7]] }, 13)?.variant).toBe(0);
+	expect(history.undo()).toBe(true);
+	expect(getAnimation({ ...scope, clips: ids }, 13)?.variant).toBe(0);
+	expect(history.undo()).toBe(true);
+	expect(getAnimation(scope, 13)).toBeUndefined();
+});
+
+it('preserves local camera exceptions, mixed settings and the previous 2D motion', () => {
+	const scope = target();
+	const ids = scope.project.content.timeline
+		.getRecitationTrack()
+		.clips.slice(0, 4)
+		.map((c) => c.id);
+	const local = { ...scope, clips: [ids[0], ids[2]] };
+	const off = { ...scope, clips: [ids[1]] };
+	const { history } = getProjectSession(scope.project);
+	applyAnimation(scope, 0, { variant: 8 });
+	applyAnimation(off, 13);
+	applyAnimation(scope, 13, { variant: 0, camera: { radius: 115 } });
+	expect(getAnimation(off, 13)).toBeUndefined();
+	applyAnimation(local, 13, { variant: 8, camera: { rhythm: 1 } });
+	const mixed = { ...scope, clips: [ids[0], ids[3]] };
+	expect(getAnimation(mixed, 13)).toBeNull();
+	changeCamera(mixed, { size: 112 });
+	expect(getAnimation(scope, 13)?.camera).toEqual({ radius: 115 });
+	expect(getAnimation({ ...mixed, clips: [ids[0]] }, 13)?.camera).toEqual({ rhythm: 1, size: 112 });
+	expect(getAnimation({ ...mixed, clips: [ids[3]] }, 13)?.camera).toEqual({
+		radius: 115,
+		size: 112
+	});
+	expect(history.undo()).toBe(true);
+	expect(getAnimation(local, 13)?.camera).toEqual({ rhythm: 1 });
+	expect(history.redo()).toBe(true);
+	const copy = decodeProject(encodeProject(scope.project));
+	const styles = copy.content.videoStyle.getStylesOfTarget('arabic');
+	expect(styles.getEffectiveValue('animation-13', ids[1])).toBe('');
+	expect(parseAnimation(styles.getEffectiveValue('animation-13', ids[2]))?.variant).toBe(8);
+	inheritAnimation(local, 13);
+	expect(getAnimation(local, 13)?.variant).toBe(0);
+	expect(getAnimation(scope, 0)?.variant).toBe(8);
+	const gallery = cameraScene(getAnimation(scope, 13), 8);
+	expect(cameraScene(gallery, 0).camera).toEqual({ radius: 115 });
+	expect(validAnimation('animation-13', '{"variant":0,"camera":{"fov":0}}')).toBe(false);
+	expect(validAnimation('animation-13', '{"variant":0,"additional":[]}')).toBe(false);
+});
 
 it('limits full looks to declared properties and groups each application into one transaction', () => {
 	const scope = target();

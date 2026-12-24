@@ -7,6 +7,7 @@
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import {
+		cameraScene,
 		animationName,
 		animationVariant,
 		applyAnimation,
@@ -27,6 +28,7 @@
 		previewAnimation,
 		previewCombination
 	} from '../styleEditor/effectPreview.svelte';
+	import { animationLabels as labels } from './animationLabels';
 	import { animationUi } from './animationUi.svelte';
 	let {
 		scope,
@@ -58,7 +60,10 @@
 	const settings = $derived(globalState.settings!);
 	const favorite = $derived(settings.animationFavorites.includes(id));
 	const revealStyles = $derived(family === 11 && variant === 11);
-	const title = $derived(name ?? animationName(family, variant));
+	const title = $derived(
+		name ??
+			(family === 13 && variant === 'cut' ? $labels.cameraNone() : animationName(family, variant))
+	);
 	const active = $derived(combo ? undefined : getAnimation(scope, family));
 	const remove = $derived(variant === 'cut' && family >= 2);
 	const targets = $derived(
@@ -68,7 +73,12 @@
 		targets.map((target) => animationList(target === scope ? active : getAnimation(target, family)))
 	);
 	const matches = $derived(
-		choices.map((items) => items.some((item) => animationVariant(family, item) === variant))
+		choices.map((items) =>
+			items.some(
+				(item) =>
+					animationVariant(family, item) === variant && (family !== 13 || item.enabled !== false)
+			)
+		)
 	);
 	const current = $derived(
 		combo ? selected : remove ? active === undefined : matches.every(Boolean)
@@ -77,6 +87,7 @@
 		choices.map((items, i) => {
 			if (remove) return undefined;
 			const next = defaultAnimation(family, variant);
+			if (family === 13) return cameraScene(items[0], next.variant);
 			if (family < 2) return next;
 			return animationStack(matches[i] ? items : [...items, next]);
 		})
@@ -121,9 +132,10 @@
 	/** @param {boolean} deselect Remove only from the check button. @returns {void} */
 	function select(deselect = false): void {
 		clear();
+		if (family === 13) effectPreview.value = undefined;
 		if (onselect) return onselect();
 		if (remove) {
-			if (!current) applyAnimation(scope, family);
+			if (!current || (family === 13 && scope.clips.length)) applyAnimation(scope, family);
 			return;
 		}
 		const owners = targets;
@@ -195,7 +207,8 @@
 				/></span
 			>
 		{/if}
-		{#if !revealStyles}<span class="caption">{variant === 'cut' ? $LL.common.none() : title}</span
+		{#if !revealStyles}<span class="caption"
+				>{variant === 'cut' && family !== 13 ? $LL.common.none() : title}</span
 			>{/if}
 	</button>
 	{#if revealStyles}

@@ -273,10 +273,12 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 				const cut = last + 1;
 				const offset = timelineMsToSeconds(at) - metadata.timeFrom;
 				const contents = splitSpeechContent(clip, parts);
+				const links = clip.wordLinks;
 				for (const [side, target] of [clip, right].entries()) {
 					Object.assign(target, contents[side]);
 					const from = side ? cut : 0;
 					const to = side ? metadata.words.length : cut;
+					target.wordLinks = links?.filter((i) => i > from && i < to).map((i) => i - from);
 
 					const words = metadata.words.slice(from, to).map((word) => ({
 						...word,
@@ -342,6 +344,8 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			manual: clip.wbwTimestampsManuallyEdited,
 			alignmentMetadata: clip.alignmentMetadata
 		}));
+		const leftCount = left.alignmentMetadata.words.length;
+		const links = [...(left.wordLinks ?? []), ...(right.wordLinks ?? []).map((i) => i + leftCount)];
 		const candidates = [{ time: left.endTime, offset: 0 }];
 		for (const [side, original] of originals.entries()) {
 			const metadata = original.alignmentMetadata;
@@ -424,6 +428,11 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 				for (const [side, clip] of [left, right].entries()) {
 					if (!dragging) retimeSubtitleStyles(clip);
 					Object.assign(clip, contents[side]);
+					const first = side ? absoluteWords[0].length : 0;
+					if (links.length)
+						clip.wordLinks = links
+							.filter((i) => i > first && i < first + absoluteWords[side].length)
+							.map((i) => i - first);
 					const metadata = originals[side].alignmentMetadata;
 					const from = candidate.offset === 0 ? originals[side] : originals[donor];
 					clip.wbwTimestampsManuallyEdited = originals[side].manual || from.manual;
@@ -482,6 +491,12 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			merged.audioClipId = clips[0].audioClipId;
 
 			if (clips.every((clip) => clip.alignmentMetadata?.words.length)) {
+				let offset = 0;
+				for (const clip of clips) {
+					if (clip.wordLinks?.length)
+						(merged.wordLinks ??= []).push(...clip.wordLinks.map((i) => i + offset));
+					offset += clip.alignmentMetadata!.words.length;
+				}
 				merged.alignmentMetadata = {
 					source: 'manual',
 					matchedText: merged.text,

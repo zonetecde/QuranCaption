@@ -1,0 +1,790 @@
+//! Caméra de lecture. Les masques restent dans leur repère typographique.
+use super::{Color, FrameGeometry, Instance, Point, Row, State};
+use serde::Deserialize;
+use std::collections::HashMap;
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub(super) struct Camera {
+    variant: usize,
+    enabled: Option<bool>,
+    camera: HashMap<String, f32>,
+    #[serde(skip)]
+    groups: Vec<usize>,
+    #[serde(skip)]
+    times: Vec<[f64; 2]>,
+}
+
+/// Un lien relie le mot d’indice i à son prédécesseur. Une chaîne manuelle reste indivisible.
+fn group_words(row: &Row, count: usize) -> (Vec<usize>, Vec<[f64; 2]>) {
+    let mut ids = Vec::with_capacity(row.times.len());
+    let mut times = Vec::new();
+    let mut i = 0;
+    while i < row.times.len() {
+        let start = i;
+        i += 1;
+        if row.links.contains(&i) {
+            while i < row.times.len() && row.links.contains(&i) {
+                i += 1;
+            }
+        } else {
+            while i < row.times.len() && i - start < count && !row.links.contains(&(i + 1)) {
+                i += 1;
+            }
+        }
+        ids.resize(i, times.len());
+        times.push([row.times[start][0], row.times[i - 1][1]]);
+    }
+    (ids, times)
+}
+
+type Plane = (Point, Point, [f32; 3], [f32; 3], f32, f32, f32);
+
+/// Plans projetés avant application des matrices aux glyphes.
+pub(super) struct Projection {
+    planes: Vec<Option<Plane>>,
+    active: usize,
+    cursor: f32,
+    tr: Color,
+}
+
+impl Projection {
+    /// Mesure l’écart manquant entre deux mots, dans le sens du trajet.
+    fn overlap(a: &Plane, b: &Plane, dir: f32, width: f32) -> f32 {
+        let (_, left, _, _, _, _, wa) = a;
+        let (_, right, _, _, _, _, wb) = b;
+        (*wa + *wb + width * 0.012 - dir * (right[0] - left[0])).max(0.)
+    }
+
+    /// Répartit le chevauchement entre les deux sous-titres selon la progression du trajet.
+    pub(super) fn separate(&mut self, next: &mut Self, camera: &Camera, width: f32) {
+        if camera.get("transition", 0.) == 1. {
+            return;
+        }
+        let (Some(Some(a)), Some(Some(b))) = (self.planes.last(), next.planes.first()) else {
+            return;
+        };
+        let dir = if camera.get("reverse", 0.) > 0. {
+            -1.
+        } else {
+            1.
+        };
+        let overlap = Self::overlap(a, b, dir, width);
+        let share = (self.cursor - (self.planes.len() - 1) as f32).clamp(0., 1.);
+        for (row, shift) in [(self, -share), (next, 1. - share)] {
+            for (_, center, ..) in row.planes.iter_mut().flatten() {
+                center[0] += dir * overlap * shift;
+            }
+        }
+    }
+}
+
+impl Row {
+    /// Seule la copie de rendu partage les repères de surbrillance. Les repères du projet restent intacts.
+    pub(super) fn group_highlights(&mut self) {
+        if let Some(camera) = &self.camera {
+            if camera.get("groupHighlight", 0.) == 0. || !camera.by_word() {
+                return;
+            }
+            self.times.clone_from(&camera.times);
+            for (run, &group) in self.runs.iter_mut().zip(&camera.groups) {
+                if !run.words.is_empty() {
+                    run.words = vec![group];
+                }
+            }
+        } else if !self.links.is_empty() {
+            let (ids, times) = group_words(self, 1);
+            self.times = times;
+            for run in &mut self.runs {
+                for index in &mut run.words {
+                    if let Some(&group) = ids.get(*index) {
+                        *index = group;
+                    }
+                }
+                run.words.dedup();
+            }
+        }
+    }
+}
+
+impl<'a> State<'a> {
+    /// Prolonge seulement les scènes contiguës compatibles, dans la plage autorisée.
+    pub(super) fn camera_neighbor(&mut self, atlas: &'a super::Atlas, side: usize) -> Option<Self> {
+        let camera = self.r.camera.as_ref()?;
+        let edge = self.r.ranges.first()?[side];
+        let start = side == 0;
+        let last = camera.times.len() - 1;
+        let own = camera.window(if start { 0 } else { last }, start);
+        if (self.time - edge).abs() > own as f64
+            || self.r.styles.contains_key("preview-motion")
+            || self.r.styles.contains_key(if start {
+                "camera-no-prev"
+            } else {
+                "camera-no-next"
+            })
+        {
+            return None;
+        }
+        let other = atlas
+            .at(edge + if start { -1.01 } else { 1.01 })?
+            .rows
+            .iter()
+            .find(|r| {
+                r.id == self.r.id
+                    && r.z == self.r.z
+                    && r.sequence != self.r.sequence
+                    && r.ranges
+                        .first()
+                        .is_some_and(|p| (p[1 - side] - edge).abs() <= 1.)
+                    && r.styles.get("animation-13") == self.r.styles.get("animation-13")
+            })?;
+        let next = other.camera.as_ref()?;
+        if camera.by_word() != next.by_word()
+            || (camera.times[if start { 0 } else { last }][side] - edge).abs() > 1.
+            || (next.times[if start { next.times.len() - 1 } else { 0 }][1 - side] - edge).abs()
+                > 1.
+        {
+            return None;
+        }
+        let mut state = State::new(other, self.time, self.fade);
+        if state.num("show-subtitles", 1.) <= 0. {
+            return None;
+        }
+        self.edges[side] = next.window(if start { next.times.len() - 1 } else { 0 }, !start);
+        state.edges[1 - side] = own;
+        state.neighbor = true;
+        Some(state)
+    }
+}
+impl Camera {
+    /// Lit les réglages de la scène, sans modifier la définition partagée.
+    fn get(&self, key: &str, default: f32) -> f32 {
+        self.camera.get(key).copied().unwrap_or(default)
+    }
+
+    /// Une correspondance manquante invalide le découpage de ce seul sous-titre.
+    pub(super) fn prepare(row: &Row) -> Option<Self> {
+        let mut scene: Self =
+            serde_json::from_str(row.styles.get("animation-13")?.as_str()?).ok()?;
+        if scene.enabled == Some(false) || scene.variant >= 15 || row.runs.is_empty() {
+            return None;
+        }
+        let &[start, end] = row.ranges.first()?;
+        scene.times.push([start, end]);
+        let mode = scene.get("rhythm", 0.) as usize;
+        if mode == 1
+            || row.styles.contains_key("camera-block")
+            || row.times.is_empty()
+            || row
+                .times
+                .iter()
+                .any(|&[a, b]| a >= b || a >= end || b <= start)
+            || row.times.windows(2).any(|p| p[0][1] > p[1][0])
+        {
+            return Some(scene);
+        }
+        let count = if mode == 3 {
+            scene.get("count", 2.).clamp(2., 12.) as usize
+        } else {
+            1
+        };
+        let (ids, times) = group_words(row, count);
+        let mut last = 0;
+        let mut started = false;
+        let mut groups = Vec::with_capacity(row.runs.len());
+        for r in &row.runs {
+            if r.verse {
+                groups.push(
+                    r.words
+                        .last()
+                        .and_then(|&i| ids.get(i))
+                        .copied()
+                        .unwrap_or(ids[last]),
+                );
+                continue;
+            }
+            if r.text.trim().is_empty()
+                || r.font.as_deref() == Some("QPC2BSML") && r.words.is_empty()
+            {
+                groups.push(ids[last]);
+                continue;
+            }
+            let Some(&first) = r.words.first() else {
+                return Some(scene);
+            };
+            if (!started && first > 0)
+                || first < last
+                || first > last + 1
+                || first >= ids.len()
+                || r.words.iter().any(|&i| ids.get(i) != Some(&ids[first]))
+            {
+                return Some(scene);
+            }
+            started = true;
+            last = *r.words.last().unwrap();
+            groups.push(ids[first]);
+        }
+        if !started || last + 1 != row.times.len() {
+            return Some(scene);
+        }
+        scene.groups = groups;
+        scene.times = times;
+        Some(scene)
+    }
+
+    /// Les fonds continus ne peuvent pas relier des mots placés sur des plans distincts.
+    pub(super) fn by_word(&self) -> bool {
+        !self.groups.is_empty()
+    }
+
+    /// Index du panneau associé au fragment déjà façonné.
+    pub(super) fn group(&self, index: usize) -> usize {
+        self.groups.get(index).copied().unwrap_or(0)
+    }
+
+    /// La part de trajet dans une unité respecte sa durée et son palier de lecture.
+    fn window(&self, index: usize, arrival: bool) -> f32 {
+        let [a, b] = self.times[index];
+        let duration = (b - a).max(1.) as f32;
+        let travel = if self.get("relative", 0.) > 0. {
+            duration * self.get("ratio", 25.) * 0.01
+        } else {
+            self.get("travel", 640.)
+        };
+        let portion = self.get(if arrival { "persist" } else { "anticipate" }, 50.) * 0.01;
+        (travel * portion).min(duration * (1. - self.get("hold", 10.) / 100.) * 0.5)
+    }
+
+    /// Une frontière utilise la même courbe des deux côtés, même après une recherche directe.
+    fn position(&self, time: f64, edges: Point) -> (usize, f32) {
+        let i = self
+            .times
+            .partition_point(|p| p[0] <= time)
+            .saturating_sub(1);
+        let phase = |at: f64, before: f32, after: f32| {
+            let span = before + after;
+            if span <= 0. {
+                return if time < at { 0. } else { 1. };
+            }
+            let x = (((time - at) as f32 + before) / span).clamp(0., 1.);
+            // Sur les mots brefs, limiter le pic de vitesse au milieu du trajet.
+            let ease = self.get("ease", 90.) * 0.01 * (span / 240.).min(1.);
+            x + (x * x * (3. - 2. * x) - x) * ease
+        };
+        let [a, b] = self.times[i];
+        let before = if i == 0 {
+            edges[0]
+        } else {
+            self.window(i - 1, false)
+        };
+        let enter = phase(a, before, self.window(i, true));
+        let leave = match self.times.get(i + 1) {
+            Some(next) => phase(next[0], self.window(i, false), self.window(i + 1, true)),
+            None => phase(b, self.window(i, false), edges[1]),
+        };
+        (i, i as f32 + (enter - 1.) + leave)
+    }
+
+    /// Pose relative de chaque panneau dans le repère de la caméra (x, y, z, lacet).
+    fn pose(&self, i: f32, eye: f32, t: f32) -> Color {
+        let d = i - eye;
+        let p = |k, v| self.get(k, v) / 100.;
+        let radius = p("radius", 100.);
+        let angle = self.get("angle", 26.).to_radians();
+        let gap = p("gap", 42.);
+        let rise = p("rise", 8.);
+        let depth = p("depth", 38.);
+        let bend = p("bend", 35.);
+        let wave = |v: f32| (v * 1.35).sin();
+        let seed = self.get("seed", 17.);
+        let random = |v: f32, n: f32| {
+            let hash = |j: f32| {
+                ((j * 31.73 + seed * 3.17 + n * 17.21).sin() * 4375.71)
+                    .fract()
+                    .abs()
+                    - 0.5
+            };
+            let f = v - v.floor();
+            hash(v.floor()) + (hash(v.ceil()) - hash(v.floor())) * f * f * (3. - 2. * f)
+        };
+        match self.variant {
+            0 => {
+                let a = d
+                    * (angle + std::f32::consts::TAU / self.get("positions", 14.)
+                        - 26_f32.to_radians());
+                [
+                    radius * a.sin(),
+                    rise * (i.sin() - eye.sin()),
+                    radius * a.cos(),
+                    -a,
+                ]
+            }
+            1 => [
+                p("offset", 24.) * (wave(i) - wave(eye)) + d * p("vanish", 12.),
+                rise * d,
+                1. + d * depth,
+                0.,
+            ],
+            2 => {
+                let a = d * (angle + 0.38);
+                let mut x = radius * a.sin() * 0.55;
+                let mut y = -d * rise;
+                if self.get("axis", 0.) > 0. {
+                    std::mem::swap(&mut x, &mut y);
+                }
+                [x, y, 1. + radius * (1. - a.cos()), -a * 0.52]
+            }
+            3 => {
+                let jitter = |n| random(i, n) - random(eye, n);
+                [
+                    gap * d * 0.72 + jitter(1.) * p("spread", 25.),
+                    rise * jitter(2.) + p("float", 4.) * (t * 1.3 + i).sin(),
+                    1. + depth * jitter(3.) + 0.14 * d.abs(),
+                    0.28 * jitter(4.),
+                ]
+            }
+            4 => {
+                let cols = self.get("columns", 3.);
+                let grid = |v: f32| {
+                    let row = (v / cols).floor();
+                    let col = v.rem_euclid(cols);
+                    if row.rem_euclid(2.) < 1. {
+                        col
+                    } else {
+                        cols - 1. - col
+                    }
+                };
+                let k = eye.floor();
+                let dx = grid(i) - grid(k) - (eye - k) * (grid(k + 1.) - grid(k));
+                let dy = (i / cols).floor()
+                    - (k / cols).floor()
+                    - (eye - k) * (((k + 1.) / cols).floor() - (k / cols).floor());
+                [
+                    gap * dx,
+                    rise * dy * 2.6 * gap / 0.42,
+                    1. + bend * dx * dx * 0.25,
+                    -bend * dx,
+                ]
+            }
+            5 => [
+                gap * d * angle.cos(),
+                -rise * d * 2.,
+                1. + depth * d * 0.72,
+                angle * 0.6,
+            ],
+            6 => {
+                let step = |n| (random(i, n) - random(eye, n)) * p("spread", 25.);
+                let dx = gap * d + step(1.);
+                let dy = step(2.);
+                let dz = depth * (random(i, 3.) - random(eye, 3.));
+                let k = (p("limit", 60.) / (dx * dx + dy * dy + dz * dz).sqrt().max(0.01)).min(1.);
+                [dx * k, dy * k, 1. + dz * k, step(4.)]
+            }
+            7 => {
+                let arc = |v: f32| (v * std::f32::consts::TAU / self.get("points", 6.)).sin();
+                let dx = arc(i) - arc(eye);
+                [
+                    gap * d + bend * dx * 0.5,
+                    rise * dx,
+                    1. + bend * (arc(i + 1.) - arc(eye + 1.)),
+                    -bend * dx,
+                ]
+            }
+            8 => [
+                d * gap,
+                0.,
+                1. + depth * (1. - (d * 1.57).cos()),
+                -angle * (i * std::f32::consts::PI).cos() - d * 0.25,
+            ],
+            9 => {
+                let page = |v: f32| (v * std::f32::consts::PI).cos();
+                [
+                    gap * (page(i) - page(eye)) * 0.5,
+                    0.,
+                    1. + 0.5 * d.abs(),
+                    angle * page(i),
+                ]
+            }
+            10 => {
+                let a = d * (angle + 0.33);
+                [
+                    radius * a.sin() * 0.65,
+                    0.,
+                    1. + radius * (1. - a.cos()) * 0.65,
+                    a,
+                ]
+            }
+            11 => [
+                gap * d,
+                rise * 1.9 * (wave(i) - wave(eye)),
+                1. + depth * 0.5 * (i.cos() - eye.cos()),
+                bend * wave(i),
+            ],
+            12 => [
+                gap * d * 0.69 + 0.05 * (t * 0.7).sin(),
+                rise * (wave(i) - wave(eye)),
+                1. + depth * (1. - (d * 2.).cos()),
+                0.,
+            ],
+            13 => {
+                let a = d * angle;
+                [
+                    radius * a.sin(),
+                    rise * a.sin(),
+                    1. + radius * bend * (1. - a.cos()),
+                    -a * 0.7,
+                ]
+            }
+            _ => [gap * d * 0.74, 0., 1. + depth * d.abs() * 1.8, 0.],
+        }
+    }
+
+    /// Évalue le trajet au temps absolu et compose la perspective avec chaque matrice locale.
+    pub(super) fn project(
+        &self,
+        s: &State,
+        size: Point,
+        band: Point,
+        tr: Color,
+        quads: &mut [Instance],
+    ) -> Projection {
+        let [w, h] = size;
+        let room = (band[1] - band[0]).max(1.);
+        let [cx, cy, _, _] = tr;
+        let get = |k, d| self.get(k, d);
+        let (active, cursor) = self.position(s.time, s.edges);
+        let mode = get("transition", 0.) as u8;
+        let time = s.time as f32 * 0.001;
+        let base = s.r.sequence as f32;
+        let dir = if get("reverse", 0.) > 0. { -1. } else { 1. };
+        let drift = get("drift", 3.) * 0.01 * (time * 1.7).sin();
+        let outside = (-cursor)
+            .max(cursor - (self.times.len() - 1) as f32)
+            .max(0.);
+        let extra = |past: bool| {
+            if get("opacity", 35.) == 0. {
+                return 0.;
+            }
+            // Le fondu seul superpose les mots au centre, sans déplacement entre les plans.
+            let count = get("neighbors", if mode == 1 { 0. } else { 2. });
+            let legacy = get(if past { "past" } else { "future" }, 1.) * count;
+            get(if past { "previous" } else { "following" }, legacy)
+        };
+        let mut boxes = vec![[f32::MAX, f32::MAX, f32::MIN, f32::MIN]; self.times.len()];
+        for q in quads.iter() {
+            let bounds = &mut boxes[q[14][0] as usize];
+            if q[4][0] == 0. && !self.groups.is_empty() {
+                continue;
+            }
+            for k in 0..2 {
+                bounds[k] = bounds[k].min(q[0][k]);
+                bounds[k + 2] = bounds[k + 2].max(q[0][k] + q[0][k + 2]);
+            }
+        }
+        let focal = 0.5 / (get("fov", 64.).to_radians() * 0.5).tan();
+        let mut planes = vec![None; boxes.len()];
+        let mut depths = vec![0.; boxes.len()];
+        for (index, [l, top, r, bottom]) in boxes.into_iter().enumerate() {
+            let delta = index as f32 - cursor;
+            let n = delta.abs();
+            let neighbors = extra(delta < 0.);
+            let mut background = (neighbors + 1. - n).clamp(0., 1.) * (1. - outside);
+            if neighbors == 0. {
+                background = 0.;
+            }
+            if self.variant == 0 {
+                background *= (get("positions", 14.) * 0.5 - n).clamp(0., 1.);
+            }
+            if l >= r || (n >= 1. && background <= 0.) {
+                continue;
+            }
+            let amount = n.min(1.);
+            let [a, b] = self.times[index];
+            let comfort = ((b - a) as f32 / 380.).clamp(0., 1.);
+            let strength = get("strength", 80.) * 0.01;
+            let travel = if mode == 1 { 0.12 } else { 0.4 + 0.6 * comfort };
+            let target = dir * (base + index as f32);
+            let eye = target - dir * (delta * travel + drift) * strength;
+            let [x, y, z, yaw] = self.pose(target, eye, time);
+            let z = z + get("distance", 0.) * 0.01;
+            background *= ((z - 0.24) * 3.).clamp(0., 1.) * (yaw.cos() * 4.).clamp(0., 1.);
+            let z = z.max(0.52);
+            let yaw = yaw.clamp(-1.1, 1.1);
+            let px = (l + r) * 0.5;
+            let py = (top + bottom) * 0.5;
+            let zoom = if self.groups.is_empty() { 1.15 } else { 1.8 };
+            let k = focal / z;
+            let margin = get("margin", 7.) * 0.01;
+            let mut scale = k * zoom * get("size", 100.) * 0.01;
+            let depth = amount * background;
+            scale *= 1. + (get("small", 65.) * 0.01 - 1.) * depth;
+            // Dans le tunnel, le plan suivant émerge du point de fuite.
+            let tunnel = self.variant == 1 && delta > 0. && mode != 1;
+            if tunnel {
+                scale *= 1. - amount * amount * (1. - background);
+            }
+            if get("fit", 1.) != 0. {
+                scale = scale.min(
+                    (1. - 2. * margin) * (w / (r - l)).min(h * 0.68 / (bottom - top))
+                        / s.scale().abs().max(0.01),
+                );
+            }
+            let pitch = get("tilt", 0.).to_radians();
+            let yaw = (yaw + get("yaw", 0.).to_radians()).clamp(-1.15, 1.15);
+            let (sn, cs) = get("roll", 0.).to_radians().sin_cos();
+            let mut u = [yaw.cos(), 0., -yaw.sin()];
+            let mut v = [
+                yaw.sin() * pitch.sin(),
+                pitch.cos(),
+                yaw.cos() * pitch.sin(),
+            ];
+            for vec in [&mut u, &mut v] {
+                let [x, y, z] = *vec;
+                *vec = [
+                    scale * (cs * x - sn * y),
+                    scale * (sn * x + cs * y),
+                    scale * z / (w * focal),
+                ];
+            }
+            let mut sx = cx + w * ((x - get("cameraX", 0.) / 100.) * k + get("x", 0.) / 100.);
+            let mut sy = cy + w * (y - get("cameraY", 0.) / 100.) * k + h * get("y", 0.) / 100.;
+            let span = |j: usize| {
+                (u[j] * tr[2] + v[j] * tr[3]).abs() * (r - l)
+                    + (v[j] * tr[2] - u[j] * tr[3]).abs() * (bottom - top)
+            };
+            let safe = get("fit", 1.) != 0.;
+            let fit = if safe {
+                ((1. - 2. * margin) / ((span(0) / w).max(span(1) / room) + 0.5 * span(2)).max(0.01))
+                    .min(1.)
+            } else {
+                1.
+            };
+            let near = (1. - 0.5 * span(2) * fit).max(0.01);
+            let half = span(0) * 0.5 * fit / near;
+            let dx = (half + w * margin).min(w * 0.5);
+            let dy = (span(1) * 0.5 * fit / near + room * margin).min(room * 0.5);
+            for j in 0..3 {
+                u[j] *= fit;
+                v[j] *= fit;
+            }
+            if safe {
+                let framed = sx.clamp(dx, (w - dx).max(dx));
+                sx = framed + (sx - framed) * depth;
+                sy = sy.clamp(band[0] + dy, (band[1] - dy).max(band[0] + dy));
+            }
+            // Les voisins restent dans leur scène. Seuls les plans isolés sortent par le bord.
+            if mode != 1 && neighbors == 0. {
+                let side = (dir * delta).signum();
+                let clearance = (half + w * 0.025) * (2. * amount).min(1.);
+                let offset = ((sx - cx) * side).max(clearance);
+                sx += (cx + side * offset - sx) * (amount * 4.).min(1.);
+                if !tunnel {
+                    let end = if side > 0. { w + half + 2. } else { -half - 2. };
+                    sx += (end - sx) * amount * amount;
+                }
+            }
+            let distant = get("opacity", 35.) * 0.01 / n.max(1.).powf(get("falloff", 100.) * 0.01);
+            let fade = if mode == 0 {
+                0.
+            } else {
+                let x =
+                    (0.5 + (amount - 0.5) * 100. / get("fadeDuration", 100.).max(1.)).clamp(0., 1.);
+                (x * x * (3. - 2. * x)).powf(100. / get("fadeIntensity", 100.).max(1.))
+            };
+            let dim = if mode == 0 { amount } else { fade };
+            let alpha = if neighbors > 0. {
+                1. - dim + background * dim * distant
+            } else {
+                1. - fade
+            };
+            depths[index] = z + n;
+            planes[index] = Some(([px, py], [sx, sy], u, v, alpha, depth, half));
+        }
+        // Écarter uniquement les plans qui se chevauchent, depuis le point de lecture vers les bords.
+        // Le mur, le livre et la spirale verticale ne suivent pas un ordre horizontal.
+        if mode != 1
+            && !matches!(self.variant, 4 | 9)
+            && !(self.variant == 2 && get("axis", 0.) > 0.)
+            && (extra(true) > 0. || extra(false) > 0.)
+        {
+            let center = (cursor.floor() as usize).min(planes.len() - 1);
+            for i in (center..planes.len() - 1).chain((0..center).rev()) {
+                let (left, right) = planes.split_at_mut(i + 1);
+                let (Some(a), Some(b)) = (&mut left[i], &mut right[0]) else {
+                    continue;
+                };
+                let overlap = Projection::overlap(a, b, dir, w);
+                let (_, a, ..) = a;
+                let (_, b, ..) = b;
+                let share = (cursor - i as f32).clamp(0., 1.);
+                a[0] -= dir * overlap * share;
+                b[0] += dir * overlap * (1. - share);
+            }
+        }
+        // L’ordre stable préserve ombre, contour et encre à l’intérieur de chaque plan.
+        quads.sort_by(|a, b| depths[b[14][0] as usize].total_cmp(&depths[a[14][0] as usize]));
+        Projection {
+            planes,
+            active,
+            cursor,
+            tr,
+        }
+    }
+
+    /// Utilise les positions finales pour le dessin et la sélection dans l’aperçu.
+    pub(super) fn apply(
+        &self,
+        s: &State,
+        projection: Projection,
+        quads: &mut [Instance],
+        frame: Option<&mut FrameGeometry>,
+    ) {
+        let Projection {
+            planes, active, tr, ..
+        } = projection;
+        let [cx, cy, _, _] = tr;
+        let get = |k, d| self.get(k, d);
+        let mut hit = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for q in quads {
+            let index = q[14][0] as usize;
+            q[14] = [0.; 4];
+            let Some(([px, py], [sx, sy], u, v, alpha, depth, _)) = planes[index] else {
+                q[3][3] = 0.;
+                continue;
+            };
+            let [tx, ty, aa, bb] = q[2];
+            let cc = q[6][0] - bb;
+            let dd = q[6][1] + aa;
+            let map = |x: f32, y: f32| {
+                let dz = u[2] * x + v[2] * y;
+                [
+                    u[0] * x + v[0] * y + sx * dz,
+                    u[1] * x + v[1] * y + sy * dz,
+                    dz,
+                ]
+            };
+            let [ax, ay, az] = map(aa, bb);
+            let [bx, by, bz] = map(cc, dd);
+            let [ox, oy, oz] = map(
+                tx - cx - tr[2] * px + tr[3] * py,
+                ty - cy - tr[3] * px - tr[2] * py,
+            );
+            // Normalisation autour du mot, même si sa position initiale est loin du centre.
+            let f = 1. / (1. + oz + az * px + bz * py).max(0.01);
+            q[2] = [(sx + ox) * f, (sy + oy) * f, ax * f, ay * f];
+            q[6][0] = (bx + ay) * f;
+            q[6][1] = (by - ax) * f;
+            q[14] = [px, py, az * f, bz * f];
+            q[3][3] *= alpha;
+            if q[4][0] > 0. {
+                q[4][1] += get("blur", 1.3) * depth;
+            }
+            for (j, channel) in q[3][..3].iter_mut().enumerate() {
+                let light =
+                    get("light", 100.) * 0.01 * (1. + (1. - j as f32) * get("warmth", 0.) * 0.01);
+                *channel *= 1. + (light - 1.) * (1. - depth);
+            }
+            if index == active && !s.neighbor {
+                if frame.is_some() {
+                    for x in [q[0][0], q[0][0] + q[0][2]] {
+                        for y in [q[0][1], q[0][1] + q[0][3]] {
+                            let denom = (1. + oz + az * x + bz * y).max(0.01);
+                            let p = [
+                                (sx + ox + ax * x + bx * y) / denom,
+                                (sy + oy + ay * x + by * y) / denom,
+                            ];
+                            for j in 0..2 {
+                                hit[j] = hit[j].min(p[j]);
+                                hit[j + 2] = hit[j + 2].max(p[j]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(frame) = frame {
+            if hit[0] < hit[2] {
+                let rect = [0., 0., hit[2] - hit[0], hit[3] - hit[1]];
+                frame.push(
+                    &s.r.id,
+                    [1., 0., 0., 1., hit[0], hit[1]],
+                    rect,
+                    rect,
+                    None,
+                    0.,
+                    None,
+                    None,
+                    1.,
+                );
+            }
+        }
+    }
+}
+
+/// Deux mots de largeurs différentes peuvent se croiser sans se superposer à la coupe.
+#[test]
+fn camera_caption_spacing() {
+    let mut camera = Camera::default();
+    for dir in [1., -1.] {
+        camera
+            .camera
+            .insert("reverse".into(), if dir < 0. { 1. } else { 0. });
+        let mut left = Projection {
+            planes: vec![Some(([0.; 2], [500., 0.], [0.; 3], [0.; 3], 1., 0., 160.))],
+            active: 0,
+            cursor: 0.25,
+            tr: [0.; 4],
+        };
+        let mut right = Projection {
+            planes: vec![Some(([0.; 2], [500., 0.], [0.; 3], [0.; 3], 1., 0., 80.))],
+            ..left
+        };
+        left.separate(&mut right, &camera, 1000.);
+        assert_eq!(left.planes[0].unwrap().1[0], 500. - dir * 63.);
+        assert_eq!(right.planes[0].unwrap().1[0], 500. + dir * 189.);
+    }
+}
+
+/// Les occurrences répétées et le groupe incomplet restent distincts. Un chevauchement force le bloc.
+#[test]
+fn camera_timing() {
+    use serde_json::json;
+    let mut row:Row=serde_json::from_value(json!({"ranges":[[0,800]],"styles":{"animation-13":r#"{"variant":0,"camera":{"rhythm":3,"count":2}}"#},
+        "times":[[0,200],[200,205],[250,800]],"runs":[{"text":"رب","words":[0]},{"text":"رب","words":[1]},{"text":"رب","words":[2]},{"text":"٣","verse":true}]})).unwrap();
+    let scene = Camera::prepare(&row).unwrap();
+    assert_eq!(scene.groups, [0, 0, 1, 1]);
+    assert_eq!(scene.times, [[0., 205.], [250., 800.]]);
+    row.times[1][0] = 100.;
+    assert!(Camera::prepare(&row).unwrap().groups.is_empty());
+    row.times[1][0] = 200.;
+    row.runs[1].words.clear();
+    assert!(Camera::prepare(&row).unwrap().groups.is_empty());
+}
+
+/// Les liens priment sur les groupes automatiques et restent indépendants de la surbrillance.
+#[test]
+fn camera_links_and_continuity() {
+    use serde_json::json;
+    let mut row: Row = serde_json::from_value(json!({
+        "subtitle":true,"ranges":[[0,800]],"links":[1,3],
+        "times":[[0,150],[150,205],[205,300],[300,780],[780,800]],
+        "runs":(0..5).map(|i|json!({"text":"رب","words":[i]})).collect::<Vec<_>>(),
+        "styles":{"animation-13":r#"{"variant":0,"camera":{"rhythm":3,"count":3}}"#}
+    }))
+    .unwrap();
+    row.prepare_motion(&mut None, &mut HashMap::new()).unwrap();
+    let scene = row.camera.as_mut().unwrap();
+    assert_eq!(scene.groups, [0, 0, 1, 1, 2]);
+    assert_eq!(scene.times, [[0., 205.], [205., 780.], [780., 800.]]);
+    assert_eq!(row.times.len(), 5);
+    for t in [205., 780.] {
+        let (_, before) = scene.position(t - 0.001, [0.; 2]);
+        let (_, after) = scene.position(t + 0.001, [0.; 2]);
+        assert!((after - before).abs() < 0.001 && before.fract() > 0. && after.fract() > 0.);
+    }
+    scene.camera.insert("groupHighlight".into(), 1.);
+    row.group_highlights();
+    assert_eq!(row.times, [[0., 205.], [205., 780.], [780., 800.]]);
+    assert_eq!(row.runs[1].words, [0]);
+    assert_eq!(row.runs[2].words, [1]);
+}

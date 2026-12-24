@@ -325,6 +325,7 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 		clonedClip.needsWbwTimestampReview = this.needsWbwTimestampReview;
 		clonedClip.hasBeenVerified = this.hasBeenVerified;
 		clonedClip.wbwTimestampsManuallyEdited = this.wbwTimestampsManuallyEdited;
+		clonedClip.wordLinks = this.wordLinks?.slice();
 		clonedClip.visualMerges = { ...this.visualMerges };
 	}
 

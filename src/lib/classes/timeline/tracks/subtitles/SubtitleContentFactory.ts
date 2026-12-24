@@ -72,6 +72,12 @@ export class SubtitleContentFactory {
 				c.endWordIndex >= target.startWordIndex
 		);
 		target.arabicInlineStyleRuns = [];
+		const links = sources
+			.flatMap((clip) =>
+				(clip.wordLinks ?? []).map((i) => i + clip.startWordIndex - target.startWordIndex)
+			)
+			.filter((i) => i > 0 && i <= target.endWordIndex - target.startWordIndex);
+		target.wordLinks = links.length ? links : undefined;
 		const retained = new Map<string, VerseTranslation>();
 		for (const clip of sources) {
 			const offset = target.startWordIndex - clip.startWordIndex;
@@ -117,6 +123,7 @@ export class SubtitleContentFactory {
 		clip.translations = source.translations;
 		clip.arabicInlineStyleRuns = source.arabicInlineStyleRuns;
 		clip.verseNumberStyles = source.verseNumberStyles;
+		clip.wordLinks = source.wordLinks;
 	}
 
 	/**

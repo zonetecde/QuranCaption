@@ -65,7 +65,7 @@ export function projectAnimation(
 	value: unknown,
 	preview: unknown
 ): void {
-	if (preview !== undefined)
+	if (preview !== undefined && !(style.id === 'animation-13' && preview === ''))
 		values['preview-motion'] =
 			values['preview-motion'] === undefined ? Number(style.id.slice(10)) : -1;
 	if (preview ?? value) values[style.id] = preview ?? value;

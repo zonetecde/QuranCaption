@@ -439,6 +439,12 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				throw new TypeError('Invalid clip parameters');
 			if (kind === 'recitation' || kind === 'speech') {
 				if (
+					clip.wordLinks !== undefined &&
+					(!Array.isArray(clip.wordLinks) ||
+						clip.wordLinks.some((i) => !Number.isSafeInteger(i) || i < 1))
+				)
+					throw new TypeError('Invalid word links');
+				if (
 					kind === 'recitation' &&
 					track.type === 'Subtitle' &&
 					!['quran-verse', 'Pre-defined Subtitle'].includes(clip.type)

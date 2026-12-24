@@ -1103,6 +1103,7 @@
 		class:invalid={draft !== null && !draft.plan}
 		class:compact
 		class:touch={display.touchControls}
+		class:pin-links={pinned}
 		style:--export-grip={exportGrip + 'px'}
 		style:--timeline-header={headerWidth + 'px'}
 		onwheel={desktopShortcuts ? handleMouseWheelWheeling : undefined}
@@ -1248,6 +1249,20 @@
 		<!-- Timeline Tracks Area -->
 		<div
 			class="timeline-tracks"
+			onclickcapture={(event) => {
+				if (!display.touchControls || !(event.target instanceof Element)) return;
+				const icon = event.target.closest('.timeline-quick-merge-button')?.querySelector('span');
+				if (!icon) return;
+				// Garder le pictogramme de l’action effectuée avant que le bouton propose l’inverse.
+				clearTimeout(Number(icon.dataset.timer));
+				icon.dataset.feedback = icon.textContent ?? '';
+				icon.dataset.timer = String(
+					window.setTimeout(() => {
+						delete icon.dataset.feedback;
+						delete icon.dataset.timer;
+					}, 500)
+				);
+			}}
 			onpointerdowncapture={(event) => {
 				if (
 					exporting &&
@@ -1437,7 +1452,6 @@
 												track={timeline.getSubtitleTrack()}
 												target={lane.edition?.name ?? 'arabic'}
 												visible={visibleSubtitles}
-												{pinned}
 												replaced={preview?.replaced}
 											/>
 										{/if}
@@ -1570,6 +1584,86 @@
 </section>
 
 <style>
+	@media (hover: none) {
+		.timeline-container:not(.pin-links) :global(.timeline-quick-merge-button) {
+			display: none;
+		}
+	}
+	.timeline-container :global(.timeline-quick-merge-button) {
+		position: absolute;
+		z-index: 1;
+		pointer-events: auto;
+		transform: translateX(-50%);
+		width: 20px;
+		height: 18px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		place-items: center;
+		cursor: pointer;
+		opacity: 0;
+		transition: opacity 120ms;
+	}
+	.pin-links :global(.timeline-quick-merge-button),
+	.timeline-container :global(.timeline-quick-merge-button:is(.near, [aria-pressed='true'])) {
+		opacity: 1;
+	}
+	.timeline-container :global(.timeline-quick-merge-button span) {
+		display: grid;
+		place-items: center;
+		width: var(--link-width, 2px);
+		height: 10px;
+		border-radius: 5px;
+		background: var(--link-color, #dcecffb3);
+		overflow: hidden;
+		color: transparent;
+		font-size: 15px !important;
+		pointer-events: none;
+		transition:
+			width 140ms ease-out,
+			height 140ms ease-out,
+			color 100ms;
+	}
+	.timeline-container :global(.timeline-quick-merge-button[aria-pressed='true']) {
+		--link-width: 4px;
+		--link-color: #78dccc;
+	}
+	.touch :global(.timeline-quick-merge-button) {
+		width: 28px;
+	}
+	.timeline-container:not(.touch) :global(.timeline-quick-merge-button:hover),
+	.timeline-container :global(.timeline-quick-merge-button:is(.approach, :focus-visible, :active)) {
+		opacity: 1;
+		z-index: 2;
+	}
+	.touch :global(.timeline-quick-merge-button span[data-feedback]),
+	.timeline-container:not(.touch) :global(.timeline-quick-merge-button:hover span),
+	.timeline-container
+		:global(.timeline-quick-merge-button:is(.approach, :focus-visible, :active) span) {
+		width: 20px;
+		height: 18px;
+		color: #19354b;
+		background: var(--link-color, #dcecff);
+	}
+	.touch :global(.timeline-quick-merge-button:not(.word-link)) {
+		width: 34px;
+		height: 24px;
+	}
+	.pin-links :global(.timeline-quick-merge-button:not(.word-link) span) {
+		width: min(100%, 20px);
+		height: 18px;
+		color: #19354b;
+		background: var(--link-color, #dcecff);
+	}
+	.touch.pin-links :global(.timeline-quick-merge-button:not(.word-link) span) {
+		width: min(100%, 24px);
+	}
+	.touch :global(.timeline-quick-merge-button span[data-feedback]) {
+		font-size: 0 !important;
+	}
+	.touch :global(.timeline-quick-merge-button span[data-feedback]::before) {
+		content: attr(data-feedback);
+		font-size: 16px;
+	}
 	.range-overlay {
 		position: absolute;
 		inset: 0 0 0 var(--timeline-header);

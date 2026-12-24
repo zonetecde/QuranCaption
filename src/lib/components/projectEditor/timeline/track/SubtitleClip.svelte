@@ -59,6 +59,7 @@
 		animationList,
 		parseAnimation
 	} from '$lib/classes/styles/definitions/animations';
+	import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 	import { animationName, animationVariant } from '$lib/editor/styles/animations';
 	import { readingFont, readingWords } from '../../selection/reading';
 	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
@@ -266,6 +267,28 @@
 				)
 			: null
 	);
+	const linkable = $derived.by(() => {
+		if (
+			edition ||
+			!showWords ||
+			globalState.shared.wbwEdit.active ||
+			globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Export ||
+			track.isLocked() ||
+			!clip.alignmentMetadata?.words.length
+		)
+			return false;
+		if (clip.wordLinks?.length) return true;
+		return globalState.getVideoStyle.styles.some((styles) => {
+			if (styles.target !== 'arabic' && !clip.translations[styles.target]) return false;
+			const scene = parseAnimation(styles.getEffectiveValue('animation-13', clip.id));
+			return (
+				(scene && scene.enabled !== false) ||
+				isWordByWordVisualEnabled(
+					(key) => styles.getEffectiveValue(key as StyleName, clip.id) as string | number | boolean
+				)
+			);
+		});
+	});
 	const wordBoundaryMarkers = $derived.by(() => {
 		if (!showWords) return [];
 		if (!(clip instanceof SpeechClip) && !isWbwTimestampClip(clip)) return [];
@@ -301,7 +324,8 @@
 					widthPercent: rightPercent - leftPercent,
 					start: (placement?.startTime ?? clip.startTime) + start,
 					end: (placement?.startTime ?? clip.startTime) + end,
-					label: word
+					label: word,
+					index
 				};
 			})
 			.filter((marker) => marker.leftPercent < 100 && marker.widthPercent > 0);
@@ -552,7 +576,7 @@
 				<div
 					class="absolute inset-x-px top-px h-[18px] z-6 pointer-events-none overflow-hidden wbw-markers-fade"
 				>
-					{#each wordBoundaryMarkers as marker (marker.key)}
+					{#each wordBoundaryMarkers as marker, i (marker.key)}
 						<div
 							class="wbw-word-marker"
 							class:live={globalState.getTimelineState.cursorPosition >= marker.start &&
@@ -562,6 +586,44 @@
 						>
 							<span class="arabic" style:font-family={wordFont}>{marker.label}</span>
 						</div>
+						{#if i && linkable && marker.index > 0}
+							{@const joined = !!clip.wordLinks?.includes(marker.index)}
+							{@const label = joined
+								? $animationLabels.cameraUnlink()
+								: $animationLabels.cameraLink()}
+							<button
+								type="button"
+								class="word-link timeline-quick-merge-button"
+								class:near={Math.abs(
+									timeToPixels(
+										globalState.getTimelineState.cursorPosition - marker.start,
+										timelineZoom
+									)
+								) <= 4}
+								aria-pressed={joined}
+								aria-label={label + ' ' + wordBoundaryMarkers[i - 1].label + ' ' + marker.label}
+								title={label}
+								data-timeline-menu
+								data-left-clip-id={clip.id}
+								data-right-clip-id={clip.id}
+								data-timeline-position-ms={marker.start}
+								style:left={marker.leftPercent + '%'}
+								style:max-width={Math.min(
+									marker.widthPercent,
+									wordBoundaryMarkers[i - 1].widthPercent
+								) + '%'}
+								onpointerdown={(e) => e.stopPropagation()}
+								onclick={(e) => {
+									e.stopPropagation();
+									if (track instanceof SubtitleTrack || track instanceof SpeechTrack) {
+										track.toggleWordLink(clip, marker.index);
+										globalState.updateVideoPreviewUI();
+									}
+								}}
+							>
+								<span class="material-icons-outlined">{joined ? 'link_off' : 'link'}</span>
+							</button>
+						{/if}
 					{/each}
 				</div>
 			{/if}

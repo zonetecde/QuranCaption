@@ -96,7 +96,7 @@ impl FrameGeometry {
     }
 
     /// Convertit la matrice du vertex shader text.wgsl sans arrondir les coordonnées logiques.
-    fn push(
+    pub(super) fn push(
         &mut self,
         id: &str,
         transform: [f32; 6],

@@ -204,7 +204,7 @@ impl Gpu {
             d.create_render_pipeline(&RenderPipelineDescriptor{
             label:Some("Caption text"),layout:None,vertex:VertexState{
                 module:&shader,entry_point:Some("vertex"),compilation_options:Default::default(),
-                buffers:&[VertexBufferLayout{array_stride:std::mem::size_of::<text::Instance>()as u64,step_mode:VertexStepMode::Instance,attributes:&vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4,9=>Float32x4,10=>Float32x4,11=>Float32x4,12=>Float32x4,13=>Float32x4]}],
+                buffers:&[VertexBufferLayout{array_stride:std::mem::size_of::<text::Instance>()as u64,step_mode:VertexStepMode::Instance,attributes:&vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4,9=>Float32x4,10=>Float32x4,11=>Float32x4,12=>Float32x4,13=>Float32x4,14=>Float32x4]}],
             },
             fragment:Some(FragmentState{module:&shader,entry_point:Some("fragment"),compilation_options:Default::default(),
             targets:&[Some(ColorTargetState{format,blend:Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),write_mask:ColorWrites::ALL})]}),
@@ -1187,6 +1187,31 @@ fn preview_geometry_matches_export() {
                 assert_eq!(visible, first);
             }
             reference = Some(visible);
+        }
+    }
+    // Même pose après recherche inverse, avec ou sans la géométrie de sélection.
+    for variant in 0..15 {
+        for rhythm in [1, 2, 3] {
+            scene["rows"][1]["styles"]["animation-13"] =
+                json!(json!({"variant":variant,"camera":{"rhythm":rhythm}}).to_string());
+            let atlas = text::Atlas::default()
+                .prepare(vec![serde_json::from_value(scene.clone()).unwrap()])
+                .unwrap();
+            let first = export.frame(&atlas, 290., 0., None, upload()).unwrap();
+            for time in [299., 300., 301., 880., 290.] {
+                let rendered = preview
+                    .frame(&atlas, time, 0., Some(&mut geometry), upload())
+                    .unwrap();
+                assert_eq!(
+                    rendered,
+                    export.frame(&atlas, time, 0., None, upload()).unwrap()
+                );
+                assert!(rendered.2.iter().any(|q| q[3][3] > 0.));
+                assert!(rendered.2.iter().flatten().flatten().all(|v| v.is_finite()));
+                if time == 290. {
+                    assert_eq!(first, rendered)
+                }
+            }
         }
     }
     scene["rows"][1]["runs"] = json!([]);

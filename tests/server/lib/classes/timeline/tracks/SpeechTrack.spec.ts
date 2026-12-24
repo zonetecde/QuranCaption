@@ -241,6 +241,7 @@ describe('SpeechTrack', () => {
 		const clip = segment();
 		clip.alignmentMetadata!.source = 'manual';
 		clip.wbwTimestampsManuallyEdited = true;
+		clip.wordLinks = [1, 2];
 		clip.alignmentMetadata!.words[0].start = 0.5;
 		clip.alignmentMetadata!.words[1].end = 1.5;
 		clip.alignmentMetadata!.words[2].end = 2.5;
@@ -249,7 +250,10 @@ describe('SpeechTrack', () => {
 		const right = track.clips[1] as SpeechClip;
 		expect(clip.alignmentMetadata!.words).toEqual(words.slice(0, 2));
 		expect(right.alignmentMetadata!.words[0]).toMatchObject({ start: 0.25, end: 0.75 });
+		expect(clip.wordLinks).toEqual([1]);
+		expect(right.wordLinks).toEqual([]);
 		expect(track.mergeSubtitlesPermanently([clip, right])).toBe(true);
+		expect((track.clips[0] as SpeechClip).wordLinks).toEqual([1]);
 		expect((track.clips[0] as SpeechClip).alignmentMetadata!.words).toEqual(words);
 	});
 

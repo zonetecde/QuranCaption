@@ -114,8 +114,11 @@ vi.mock('$lib/services/app/DiscordService', () => ({
 }));
 vi.mock('$lib/services/app/AnalyticsService', () => ({
 	AnalyticsService: {
+		track: vi.fn(),
+		checkpoint: vi.fn(),
 		trackProjectOpened: vi.fn(),
 		trackProjectCreated: vi.fn(),
+		trackProjectImported: vi.fn(),
 		trackEditorSectionViewed: vi.fn(),
 		trackProjectEditingSessionCompleted: vi.fn(),
 		trackSubtitlesExport: vi.fn()
@@ -150,6 +153,76 @@ async function prepareEditor() {
 	const output = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.srt');
 	return output;
 }
+it('previews Orbit without writing, applies it and undoes the scene', async () => {
+	await page.viewport(1100, 700);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Animations;
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const history = getProjectSession(project).history;
+	const editor = render(ProjectEditor);
+	editor.container.style.height = 'calc(100vh - 40px)';
+	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
+	nav[3].click();
+	await tick();
+	const orbit = editor.container.querySelector<HTMLButtonElement>('.library [title="Orbit"]')!;
+	const camera = project.content.videoStyle.getStylesOfTarget('arabic').findStyle('animation-13')!;
+	const revision3D = history.mutation;
+	orbit.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => effectPreview.value?.(camera)).toBe('{"variant":0}');
+	orbit.dispatchEvent(new PointerEvent('pointerleave'));
+	expect(history.mutation).toBe(revision3D);
+	orbit.click();
+	await tick();
+	expect(camera.value).toBe('{"variant":0}');
+	expect(editor.container.querySelector('[data-slot="13"] [data-field="radius"]')).toBeTruthy();
+	const travel = editor.container.querySelector<HTMLInputElement>(
+		'[data-slot="13"] [data-field="travel"] input[type="range"]'
+	)!;
+	expect(travel.value).toBe('640');
+	for (const side of ['previous', 'following']) {
+		const neighbor = editor.container.querySelector<HTMLInputElement>(
+			'[data-slot="13"] [data-field="' + side + '"] input[type="range"]'
+		)!;
+		expect(neighbor.value).toBe('2');
+	}
+	expect(travel.style.getPropertyValue('--fill')).toMatch(/%$/);
+	const transition = editor.container.querySelector<HTMLSelectElement>(
+		'[data-slot="13"] select[id$="transition"]'
+	)!;
+	expect(transition.value).toBe('0');
+	transition.value = '2';
+	transition.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(JSON.parse(String(camera.value)).camera.transition).toBe(2);
+	expect(history.undo()).toBe(true);
+	await tick();
+	const link = editor.container.querySelector<HTMLButtonElement>('.word-link')!;
+	expect(link.ariaPressed).toBe('false');
+	link.click();
+	await tick();
+	expect(link.ariaPressed).toBe('true');
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(link.ariaPressed).toBe('false');
+	const compare = Array.from(editor.container.querySelectorAll('button')).find(
+		(button) => button.textContent?.trim() === 'Preview in 2D'
+	)!;
+	compare.click();
+	await tick();
+	expect(effectPreview.value?.(camera)).toBe('');
+	expect(camera.value).toBe('{"variant":0}');
+	compare.click();
+	await tick();
+	expect(effectPreview.value).toBeUndefined();
+	expect(history.undo()).toBe(true);
+	await tick();
+	expect(camera.value).toBe('');
+});
+
 it('previews without edits, adjusts timing and keeps the selected layer across Style and Animations', async () => {
 	await page.viewport(1100, 700);
 	await prepareEditor();
@@ -171,8 +244,9 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
 	expect(Array.from(nav, (button) => button.textContent?.trim())).toEqual([
 		'Presets',
-		'In Loop Out',
-		'Effects'
+		'Animations',
+		'Effects',
+		'3D'
 	]);
 	expect(nav[1].ariaPressed).toBe('true');
 	nav[0].click();
@@ -2495,7 +2569,7 @@ it('keeps mobile style and animation libraries reachable across selection and ro
 	expect(container.querySelector('.settings-content [data-category="reciter-name"]')).toBeTruthy();
 	state.currentTab = ProjectEditorTabs.Animations;
 	await tick();
-	container.querySelector<HTMLButtonElement>('.library nav button:last-child')!.click();
+	container.querySelector<HTMLButtonElement>('.library nav button:nth-child(3)')!.click();
 	await tick();
 	expect(container.querySelector('.library .categories')).toBeTruthy();
 	container.querySelector<HTMLButtonElement>('.library nav button')!.click();
@@ -4037,7 +4111,7 @@ it.each([1440, 390])(
 		render(TitleBar);
 		await tick();
 		const root = editor.container;
-		root.querySelector<HTMLButtonElement>('.library nav button:last-child')!.click();
+		root.querySelector<HTMLButtonElement>('.library nav button:nth-child(3)')!.click();
 		await tick();
 		root.querySelector<HTMLButtonElement>('.library .scope button:last-child')!.click();
 		await tick();

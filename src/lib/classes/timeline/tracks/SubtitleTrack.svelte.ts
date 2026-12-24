@@ -147,9 +147,10 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 					clip.isFullVerse = properties[side].isFullVerse;
 					clip.isLastWordsOfVerse = properties[side].isLastWordsOfVerse;
 					clip.translations = properties[side].translations;
-					if (candidate.offset === 0)
+					if (candidate.offset === 0) {
 						clip.arabicInlineStyleRuns = originals[side].arabicInlineStyleRuns;
-					else SubtitleContentFactory.retainWords(clip, originals[side], originals[1 - side]);
+						clip.wordLinks = originals[side].wordLinks;
+					} else SubtitleContentFactory.retainWords(clip, originals[side], originals[1 - side]);
 					const words = absoluteWords.filter((word) => {
 						const index = wordIndexInVerse(word.location, clip.surah, clip.verse);
 						return index !== null && index >= start && index <= end;

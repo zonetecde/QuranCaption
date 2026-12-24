@@ -167,7 +167,9 @@ export function speechContent(
 	const original = id === 'arabic';
 	styles.speech = true;
 	if (original) styles['text-direction'] = styles['text-orientation'] !== 'ltr';
-	const timed = isWordByWordVisualEnabled((key) => styles[key] as string | boolean | number);
+	const timed =
+		!!styles['animation-13'] ||
+		isWordByWordVisualEnabled((key) => styles[key] as string | boolean | number);
 	const times: number[][] = [];
 	const runs: Array<Run & { referenceType?: string }> = [];
 	for (const clip of clips) {
@@ -192,6 +194,9 @@ export function speechContent(
 		const linked = tr && words.length && parts.some((part) => tr.parts[part.id].wbwRanges?.length);
 		const start = times.length;
 		if (original || linked) {
+			for (const i of clip.wordLinks ?? []) {
+				if (i > 0 && i < words.length) (row.links ??= []).push(start + i);
+			}
 			const origin = timelineMs(clip.startTime);
 			for (const word of words) {
 				times.push([

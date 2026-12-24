@@ -15,6 +15,7 @@ import {
 	animationVariantCounts,
 	subtitleEchoes,
 	parseAnimation,
+	type CameraSettings,
 	type Animation
 } from '$lib/classes/styles/definitions/animations';
 import type { StyleName } from '$lib/classes/styles';
@@ -51,7 +52,8 @@ export const animationCategories = [
 	'text-neon',
 	'effects',
 	'word-by-word-highlight',
-	'whole-subtitle'
+	'whole-subtitle',
+	''
 ] as const;
 export const animationGroups = animationCategories.map((category) =>
 	effectGroups.find((g) => g.category === category)
@@ -403,7 +405,7 @@ export function orientCombination(combo: Combination, rtl: boolean): Combination
 /** @param {EffectScope} scope Inspector target. @param {number} family Native slot.
  * @returns {boolean} Composite text supports only effects present in its own catalogue. */
 export function supportsAnimation(scope: EffectScope, family: number): boolean {
-	if (family === 12 && !scope.styles) return false;
+	if (family >= 12 && !scope.styles) return false;
 	const group = animationGroups[family];
 	return !!property(scope, animationKeys[family]) && (!group || !!property(scope, group.toggle));
 }
@@ -509,6 +511,7 @@ export function wordEffectTiming(a: Animation) {
  * @returns {string|undefined} Compare active controls in a stable order without rewriting stored overrides. */
 function animationSignature(scope: EffectScope, family: number, a?: Animation): string | undefined {
 	if (!a) return;
+	if (family === 13) return JSON.stringify([a.variant, a.enabled ?? true, a.camera]);
 	const fields = animationFields(scope, family, a);
 	const edge = family < 2;
 	return JSON.stringify({
@@ -743,6 +746,34 @@ export function applyCombination(scope: EffectScope, combo: Combination, full: b
 	});
 }
 
+/** @param {Animation|undefined|null} current Active scene. @param {number} variant Chosen layout.
+ * @returns {Animation} Restore this scene's settings without carrying timing data from a clip. */
+export function cameraScene(current: Animation | undefined | null, variant: number): Animation {
+	if (!current) return { variant };
+	const views = { ...current.views, [current.variant]: current.camera ?? {} };
+	const camera = views[variant] ?? { rhythm: current.camera?.rhythm, count: current.camera?.count };
+	delete views[variant];
+	return { variant, camera, views };
+}
+
+/** @param {EffectScope} scope Edited selection. @param {CameraSettings|null} patch Changed controls, or reset.
+ * @returns {void} Keep independent values even when several clips have different scenes. */
+export function changeCamera(scope: EffectScope, patch: CameraSettings | null): void {
+	const targets = scope.clips.length
+		? scope.clips.map((id) => ({ ...scope, clips: [id] }))
+		: [scope];
+	getProjectSession(scope.project).history.track('adjust camera', () => {
+		for (const target of targets) {
+			const current = getAnimation(target, 13);
+			if (current)
+				updateAnimation(target, 13, {
+					...current,
+					camera: patch ? { ...current.camera, ...patch } : {}
+				});
+		}
+	});
+}
+
 /** @param {EffectScope} scope Target. @param {number} family Native slot.
  * @param {Animation|undefined} animation Edited settings. @param {number} [variant] Variant to edit or remove.
  * @returns {void} Leave other variants, style switches and keyframes untouched. */
@@ -752,7 +783,7 @@ export function updateAnimation(
 	animation?: Animation,
 	variant = animation?.variant
 ): void {
-	if (family >= 2 && variant !== undefined) {
+	if (family >= 2 && family !== 13 && variant !== undefined) {
 		const items = animationList(getAnimation(scope, family));
 		const index = items.findIndex((item) => item.variant === variant);
 		if (index >= 0) {

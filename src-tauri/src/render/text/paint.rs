@@ -22,6 +22,7 @@ struct PaintRow<'a, 'b> {
     opacity: f32,
     filter: Color,
     collision_y: f32,
+    band: Point,
     background_range: std::ops::Range<usize>,
 }
 impl PaintRow<'_, '_> {
@@ -184,7 +185,7 @@ impl PaintRow<'_, '_> {
         if alone && current.is_none() {
             return;
         }
-        if s.r.background.is_none() {
+        if s.r.background.is_none() && !s.r.camera.as_ref().is_some_and(|camera| camera.by_word()) {
             let start = out.len();
             self.box_shadow(
                 out,
@@ -272,7 +273,10 @@ impl PaintRow<'_, '_> {
                 None,
             );
             let line_start = out.len();
-            if s.on("line-background-enable") && !(line_bg.len() == 1 && line_bg[0].variant == 7) {
+            if !s.r.camera.as_ref().is_some_and(|camera| camera.by_word())
+                && s.on("line-background-enable")
+                && !(line_bg.len() == 1 && line_bg[0].variant == 7)
+            {
                 let h = bar_height;
                 let bounds = if !line_bg.is_empty() {
                     span(line)
@@ -713,7 +717,11 @@ impl PaintRow<'_, '_> {
                     );
                 }
                 if let (Some(frame), Some(key)) = (frame.as_deref_mut(), &r.edit) {
-                    if word_alpha > 0. && pose.opacity > 0. && s.text_fade() > 0. {
+                    if s.r.camera.is_none()
+                        && word_alpha > 0.
+                        && pose.opacity > 0.
+                        && s.text_fade() > 0.
+                    {
                         frame.words.push((
                             key.clone(),
                             [word.x, line.y - word.height * 0.5, word.width, word.height],
@@ -894,6 +902,15 @@ impl PaintRow<'_, '_> {
                     pose.apply(&mut glyphs[back..]);
                     pose.apply(&mut foreground[front..]);
                 }
+                if let Some(camera) = &s.r.camera {
+                    for q in out[begin..]
+                        .iter_mut()
+                        .chain(&mut glyphs[back..])
+                        .chain(&mut foreground[front..])
+                    {
+                        q[14][0] = camera.group(word.index) as f32;
+                    }
+                }
             }
         }
         out.append(&mut glyphs);
@@ -941,13 +958,21 @@ impl Cache {
                 .insert("bitmap".into(), Value::from("qc-promotion"));
             promotion.styles.insert("opacity".into(), Value::from(card));
         }
-        let states: Vec<_> = c
+        let mut states = Vec::with_capacity(c.rows.len());
+        for r in c
             .rows
             .iter()
             .filter(|r| r.id != "global" && card < 1.)
             .chain((card > 0.).then_some(&promotion))
-            .map(|r| State::new(r, t, fade_ms))
-            .collect();
+        {
+            let mut state = State::new(r, t, fade_ms);
+            let next = state.camera_neighbor(atlas, 1);
+            if let Some(previous) = state.camera_neighbor(atlas, 0) {
+                states.push(previous);
+            }
+            states.push(state);
+            states.extend(next);
+        }
         // Si un atlas vide ne suffit pas, réduire le suréchantillonnage de la scène.
         // Les dispositions ainsi obtenues restent en cache pour les images suivantes.
         'attempt: for (attempt, limit) in [4., 4., 2., 1.].into_iter().enumerate() {
@@ -1019,6 +1044,7 @@ impl Cache {
                     transform,
                     opacity,
                     collision_y: 0.,
+                    band: [0., c.size[1]],
                     background_range: 0..0,
                     filter: [
                         s.num("brightness", 100.) / 100.,
@@ -1079,7 +1105,9 @@ impl Cache {
                     let mut moved = false;
                     for i in 0..items.len() {
                         for j in (i + 1)..items.len() {
-                            if !items[i].s.r.subtitle
+                            if items[i].s.neighbor
+                                || items[j].s.neighbor
+                                || !items[i].s.r.subtitle
                                 || !items[j].s.r.subtitle
                                 || items[i].s.r.runs.is_empty()
                                 || items[j].s.r.runs.is_empty()
@@ -1125,8 +1153,36 @@ impl Cache {
                 }
             }
             let mut out = Vec::new();
+            // Réserver la place des pistes voisines sans modifier leur position.
+            for i in 0..items.len() {
+                if items[i].s.r.camera.is_none() {
+                    continue;
+                }
+                let mut band = [0., c.size[1]];
+                let cy = items[i].transform[1];
+                for other in &items {
+                    if other.s.neighbor
+                        || other.s.r.id == items[i].s.r.id
+                        || !other.s.r.subtitle
+                        || other.s.r.runs.is_empty()
+                        || other.opacity <= 0.
+                    {
+                        continue;
+                    }
+                    let [_, top, _, bottom] = other.bounds();
+                    if top > cy {
+                        band[1] = band[1].min(top)
+                    }
+                    if bottom < cy {
+                        band[0] = band[0].max(bottom)
+                    }
+                }
+                items[i].band = band;
+            }
             let mut iter = items.iter_mut().peekable();
             let mut offsets = Vec::new();
+            let mut pending: Option<(&State, std::ops::Range<usize>, super::camera::Projection)> =
+                None;
             for s in &states {
                 offsets.push((s.r.z, out.len() as u32, s.r.subtitle));
                 if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
@@ -1148,7 +1204,9 @@ impl Cache {
                         item.s.rtl(),
                         None,
                     );
-                    item.background(&mut out);
+                    if !s.neighbor {
+                        item.background(&mut out);
+                    }
                     // Un fond indépendant reste en place pendant les entrées et sorties du texte.
                     if !matches!(
                         s.string("background-timing"),
@@ -1169,7 +1227,24 @@ impl Cache {
                             quad[3][3] *= opacity;
                         }
                     }
-                    if let Some(frame) = geometry.as_deref_mut() {
+                    if let Some(camera) = &s.r.camera {
+                        let mut projection =
+                            camera.project(s, c.size, item.band, item.transform, &mut out[start..]);
+                        // Les deux lignes contiguës ont des repères locaux distincts, mais partagent le même écran.
+                        if let Some((previous, range, mut left)) = pending.take() {
+                            left.separate(&mut projection, camera, c.size[0]);
+                            camera.apply(previous, left, &mut out[range], geometry.as_deref_mut());
+                        }
+                        if iter.peek().is_some_and(|next| {
+                            next.s.r.id == s.r.id
+                                && next.s.r.camera.is_some()
+                                && next.s.neighbor != s.neighbor
+                        }) {
+                            pending = Some((s, start..out.len(), projection));
+                        } else {
+                            camera.apply(s, projection, &mut out[start..], geometry.as_deref_mut());
+                        }
+                    } else if let Some(frame) = geometry.as_deref_mut() {
                         frame.text(
                             &s.r.id,
                             item.pose.affine(),

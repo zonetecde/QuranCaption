@@ -183,7 +183,18 @@ impl Row {
             }
             self.motion.slots[i] = Some(anim);
         }
-        if self.styles.contains_key("preview-motion") && !self.motion.slots.is_empty() {
+        if self.subtitle {
+            self.camera = super::camera::Camera::prepare(self);
+            self.group_highlights();
+            if self.camera.is_some() {
+                for slot in self.motion.slots.iter_mut().take(3) {
+                    *slot = None;
+                }
+            }
+        }
+        if self.styles.contains_key("preview-motion")
+            && (!self.motion.slots.is_empty() || self.camera.is_some())
+        {
             self.motion.hover = Some(hover.get_or_insert_with(Default::default).clone());
         }
         Ok(())
@@ -427,6 +438,7 @@ impl State<'_> {
             .slot(i)
             .into_iter()
             .flat_map(Animation::items)
+            .filter(move |a| i != 11 || self.r.camera.is_none() || !matches!(a.variant, 6 | 13))
             .filter(move |a| a.active(!self.r.times.is_empty()))
             .filter_map(move |a| self.sample(i, a))
     }

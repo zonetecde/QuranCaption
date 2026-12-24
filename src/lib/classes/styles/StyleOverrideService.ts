@@ -141,7 +141,8 @@ export class StyleOverrideService {
 			Array.isArray(baseValue) && Array.isArray(value)
 				? JSON.stringify(baseValue) === JSON.stringify(value)
 				: baseValue === value;
-		if (matchesBase && !style?.keyframes.length)
+		// Une désactivation 3D locale doit survivre à l’activation ultérieure de la piste.
+		if (matchesBase && styleId !== 'animation-13' && !style?.keyframes.length)
 			return this.clearStyleForClips(context, clipIds, styleId);
 		for (const clipId of clipIds) {
 			context.overrides[clipId] ??= {};

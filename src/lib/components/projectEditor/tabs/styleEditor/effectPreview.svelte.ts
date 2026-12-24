@@ -75,7 +75,7 @@ export function previewAnimation(scope: EffectScope, family: number, animation?:
 		return;
 	}
 	previewCombination(scope, { animations: { [family]: animation }, look: {} }, true);
-	if (family < 2) return;
+	if (family < 2 || family === 13) return;
 
 	// Suppress both transitions only on clips receiving the hovered loop or effect.
 	const preview = effectPreview.value!;

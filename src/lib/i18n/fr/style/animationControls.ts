@@ -1,5 +1,168 @@
 export default {
 	animationControls: {
+		cameratransition: 'Transition',
+		cameraNatural: 'Déplacement naturel',
+		cameraFade: 'Fondu',
+		cameraBoth: 'Déplacement + fondu',
+		camerapersist: 'Persistance du mot précédent (%)',
+		camerafadeDuration: 'Durée du fondu (%)',
+		camerafadeIntensity: 'Intensité du fondu (%)',
+		cameragroupHighlight: 'Surligner le groupe entier',
+		cameraprevious: 'Mots précédents',
+		camerafollowing: 'Mots suivants',
+		cameraLink: 'Lier les mots',
+		cameraUnlink: 'Délier les mots',
+		camerarhythmHelp:
+			'Choisit ce que la caméra suit. En automatique, elle suit les mots si leurs horaires sont fiables, sinon le sous-titre entier.',
+		cameracountHelp:
+			'Nombre de mots cadrés ensemble. Les mots liés à la main restent toujours ensemble.',
+		cameratransitionHelp:
+			'Le déplacement fait entrer et sortir les mots du cadre. Le fondu les fait apparaître et disparaître progressivement. Tu peux combiner les deux.',
+		cameragroupHighlightHelp:
+			'Avec la surbrillance mot à mot, tout le groupe s’éclaire en même temps. Désactive cette option pour suivre seulement le mot récité.',
+		camerastrengthHelp:
+			'Amplifie les mouvements de la scène. Réduis cette valeur pour un trajet plus discret.',
+		camerasizeHelp:
+			'Taille souhaitée du texte au centre. Le cadrage automatique peut la réduire pour éviter de couper des lettres.',
+		camerafovHelp:
+			'Un angle plus large montre davantage de la scène et fait paraître les mots plus petits.',
+		cameradistanceHelp: 'Augmente cette valeur pour éloigner le texte de la caméra.',
+		cameracameraXHelp:
+			'Déplace la caméra horizontalement. Les mots proches se décalent davantage que les mots éloignés.',
+		cameracameraYHelp: 'Monte ou descend la caméra. Le décalage est plus marqué au premier plan.',
+		camerayawHelp:
+			'Tourne le texte vers la gauche ou la droite, comme une porte qui pivote. Un côté se rapproche de toi.',
+		cameratiltHelp:
+			'Incline le texte vers l’avant ou l’arrière. Le haut ou le bas se rapproche de toi.',
+		camerarollHelp:
+			'Fait tourner le texte à plat, comme les aiguilles d’une montre. À 0°, la ligne reste horizontale.',
+		cameraxHelp:
+			'Décale tout le texte à gauche ou à droite dans l’image, quelle que soit sa profondeur.',
+		camerayHelp:
+			'Décale tout le texte vers le haut ou le bas de l’image, quelle que soit sa profondeur.',
+		camerareverseHelp:
+			'Inverse le sens du trajet de la caméra. L’ordre de récitation reste le même.',
+		cameratravelHelp:
+			'Augmente cette durée pour ralentir les entrées et les sorties. Le trajet se raccourcit si la récitation est rapide.',
+		camerarelativeHelp:
+			'Adapte la durée du trajet à celle de chaque mot ou groupe. Désactive pour choisir une durée en millisecondes.',
+		cameraratioHelp:
+			'Part de la durée du mot ou du groupe utilisée pour calculer la transition. Plus elle est grande, plus le mouvement est lent.',
+		cameraanticipateHelp:
+			'Augmente cette valeur pour faire arriver le mot suivant plus tôt, avant le début de sa récitation.',
+		camerapersistHelp:
+			'Augmente cette valeur pour laisser le mot précédent visible plus longtemps après le début du suivant.',
+		camerafadeDurationHelp:
+			'Part de la transition consacrée au fondu. À 100 %, le fondu s’étale sur tout le trajet.',
+		camerafadeIntensityHelp:
+			'Augmente cette valeur pour rendre les mots plus transparents au milieu du fondu.',
+		cameraeaseHelp:
+			'À 0 %, la progression est régulière. Augmente pour adoucir le départ et l’arrêt de la caméra.',
+		cameraholdHelp:
+			'Part minimale du temps réservée à la lecture entre deux mouvements. Un palier plus long laisse moins de temps au trajet.',
+		cameradriftHelp: 'Ajoute un léger va-et-vient de la caméra, même quand elle reste sur un mot.',
+		cameraradiusHelp:
+			'Règle le rayon du cercle sur lequel les mots sont disposés autour de la caméra.',
+		camerapositionsHelp:
+			'Nombre de places sur un tour complet. Plus il y en a, plus les mots sont rapprochés.',
+		cameraangleHelp: 'Règle l’angle entre les mots ou leur orientation selon la scène.',
+		camerariseHelp: 'Règle l’écart vertical entre les mots. Une valeur négative inverse le relief.',
+		cameradepthHelp: 'Accentue l’écart entre les mots proches et ceux qui semblent loin derrière.',
+		cameragapHelp: 'Écarte ou rapproche les mots le long du trajet.',
+		cameraspreadHelp:
+			'Augmente les écarts aléatoires de position pour une disposition moins régulière.',
+		cameraoffsetHelp: 'Règle l’amplitude des déplacements latéraux dans le tunnel.',
+		cameravanishHelp:
+			'Déplace à gauche ou à droite le point d’où semblent surgir les mots au loin.',
+		camerabendHelp:
+			'Accentue la courbe du trajet. Une valeur négative la courbe dans l’autre sens.',
+		cameracolumnsHelp: 'Nombre de mots ou groupes sur chaque ligne avant de passer à la suivante.',
+		cameraseedHelp:
+			'Change la disposition aléatoire des mots. Reprends le même nombre pour retrouver la même disposition.',
+		camerapointsHelp: 'Nombre d’étapes avant que la courbe du trajet se répète.',
+		cameraaxisHelp: 'Fait tourner la spirale autour d’un axe horizontal au lieu d’un axe vertical.',
+		cameralimitHelp: 'Limite l’éloignement des mots dans la scène pour éviter de grands écarts.',
+		camerafloatHelp: 'Règle la distance que les mots parcourent en flottant de haut en bas.',
+		camerafitHelp:
+			'Ajuste la taille et la position du texte pour le garder dans le cadre pendant la lecture.',
+		cameramarginHelp: 'Espace libre que le cadrage automatique réserve autour du texte.',
+		cameralightHelp: 'Éclaircit ou assombrit le texte au premier plan.',
+		camerawarmthHelp:
+			'Une valeur positive tire le texte vers le rouge, une valeur négative vers le bleu.',
+		camerapreviousHelp:
+			'Nombre de mots ou groupes précédents à garder visibles en plus du croisement.',
+		camerafollowingHelp: 'Nombre de mots ou groupes à montrer en avance, avant même la transition.',
+		cameraopacityHelp:
+			'Réduis cette valeur pour estomper les mots voisins. À 0 %, ils sont masqués hors transition.',
+		camerasmallHelp:
+			'Taille des mots voisins par rapport au mot suivi. À 50 %, leur taille est réduite de moitié avant la perspective.',
+		camerablurHelp: 'Floute les mots voisins pour attirer le regard sur le mot récité.',
+		camerafalloffHelp:
+			'Plus cette valeur est élevée, plus les mots éloignés deviennent transparents.',
+		cameraGuide:
+			'Pour cadrer le texte en 3D, utilisez Écran X et Y. La sélection des mots se fait en 2D.',
+		cameraTab: '3D',
+		cameraNone: 'Aucune 3D',
+		cameraInherit: 'Hériter de la piste',
+		cameraCompare: 'Aperçu en 2D',
+		cameraEnd: 'Quitter l’aperçu',
+		cameraPaused: 'Mouvement suspendu par la 3D',
+		cameraMissing: 'Sous-titres animés en bloc faute de repères fiables',
+		cameraAuto: 'Automatique',
+		cameraBlock: 'Par sous-titre',
+		cameraWord: 'Mot par mot',
+		cameraGroup: 'Groupes de mots',
+		camerarhythm: 'Rythme',
+		cameracount: 'Mots par groupe',
+		camerastrength: 'Amplitude du mouvement',
+		camerasize: 'Taille de la cible',
+		cameraView: 'Caméra',
+		cameraPath: 'Mouvement',
+		cameraLook: 'Lisibilité',
+		camerafov: 'Champ de vision',
+		cameradistance: 'Distance',
+		cameracameraX: 'Caméra X',
+		cameracameraY: 'Caméra Y',
+		camerayaw: 'Rotation horizontale',
+		cameratilt: 'Inclinaison',
+		cameraroll: 'Roulis',
+		camerareverse: 'Inverser le sens',
+		cameratravel: 'Transition (ms)',
+		camerarelative: 'Durée relative',
+		cameraratio: 'Transition (%)',
+		cameraanticipate: 'Anticipation',
+		cameraease: 'Adoucissement',
+		camerahold: 'Maintien minimum',
+		cameradrift: 'Flottement au repos',
+		cameraradius: 'Rayon',
+		camerapositions: 'Positions',
+		cameraangle: 'Angle',
+		camerarise: 'Hauteur',
+		cameradepth: 'Profondeur',
+		cameragap: 'Espacement',
+		cameraspread: 'Dispersion',
+		cameraoffset: 'Décalage latéral',
+		cameravanish: 'Point de fuite',
+		camerabend: 'Courbure',
+		cameracolumns: 'Colonnes',
+		cameraseed: 'Graine aléatoire',
+		camerapoints: 'Points de passage',
+		cameraaxis: 'Axe horizontal',
+		cameralimit: 'Distance maximale',
+		camerafloat: 'Amplitude du flottement',
+		cameraneighbors: 'Voisins de chaque côté',
+		camerapast: 'Afficher les précédents',
+		camerafuture: 'Afficher les suivants',
+		cameramargin: 'Marge de sécurité',
+		camerafit: 'Cadrage automatique',
+		camerax: 'Écran X',
+		cameray: 'Écran Y',
+		cameraopacity: 'Opacité des voisins',
+		camerasmall: 'Taille des voisins',
+		camerablur: 'Flou de profondeur',
+		cameralight: 'Luminosité',
+		camerawarmth: 'Chaleur',
+		camerafalloff: 'Atténuation à distance',
 		title: 'Animations',
 		mix: 'Compositions',
 		enterHint: 'Choisissez comment le sous-titre apparaît à l’écran.',

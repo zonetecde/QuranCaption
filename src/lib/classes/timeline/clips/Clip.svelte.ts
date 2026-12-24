@@ -169,6 +169,8 @@ export class ClipWithTranslation<
 	T extends Translation | SpeechTranslation = Translation | SpeechTranslation
 > extends Clip {
 	bookmarked = $state(false);
+	// Indices des mots liés au précédent, sans toucher aux données d’alignement.
+	wordLinks = $state<number[]>();
 	hasBeenVerified: boolean = $state(false);
 	translations: Record<string, T> = $state({});
 	#text = $state('');
@@ -873,6 +875,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		clonedClip.needsReview = this.needsReview;
 		clonedClip.needsCoverageReview = this.needsCoverageReview;
 		clonedClip.bookmarked = this.bookmarked;
+		clonedClip.wordLinks = this.wordLinks?.slice();
 		clonedClip.hasBeenVerified = this.hasBeenVerified;
 		clonedClip.comeFromIA = this.comeFromIA;
 		clonedClip.confidence = this.confidence;

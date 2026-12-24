@@ -31,11 +31,17 @@
 	import EffectCategories from '../styleEditor/EffectCategories.svelte';
 	import { effectGroups } from '$lib/editor/styles/styleEffects';
 	import { studioLabels as studio } from '../styleEditor/studioLabels';
-	import { effectPreview, previewCombination } from '../styleEditor/effectPreview.svelte';
+	import { inheritAnimation } from '$lib/editor/styles/animations';
+	import {
+		effectPreview,
+		previewAnimation,
+		previewCombination
+	} from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels, familyNames } from './animationLabels';
 	import { animationUi as ui, browseAnimation, screenLabels } from './animationUi.svelte';
 	import ScreenLibrary from './ScreenLibrary.svelte';
 	import AnimationQuick from './AnimationQuick.svelte';
+	import TextScope from '../videoEditor/TextScope.svelte';
 	import AnimationCard from './AnimationCard.svelte';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
 
@@ -43,6 +49,7 @@
 	const settings = $derived(globalState.settings!);
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
 	const preferences = $derived(scope.project.projectEditorState.stylesEditor);
+	const motion = $derived(getAnimation(scope, 13));
 	const timing = $derived(preferences.animationTiming);
 	const effects = $derived(
 		effectGroups
@@ -53,11 +60,19 @@
 		effects.includes(preferences.animationEffect) ? preferences.animationEffect : effects[0]
 	);
 	const tab = $derived(
-		preferences.animationTab === 'presets' ? 0 : preferences.animationTab === 'animation' ? 2 : 1
+		preferences.animationTab === 'camera'
+			? 3
+			: preferences.animationTab === 'presets'
+				? 0
+				: preferences.animationTab === 'animation'
+					? 2
+					: 1
 	);
 	const screen = $derived(tab === 2 && preferences.screenMode);
-	const family = $derived(tab === 0 ? -1 : tab === 1 ? timing : (effectFamily ?? 3));
-	const available = $derived(supportsAnimation(scope, 0));
+	const family = $derived(
+		tab === 3 ? 13 : tab === 0 ? -1 : tab === 1 ? timing : (effectFamily ?? 3)
+	);
+	const available = $derived(supportsAnimation(scope, tab === 3 ? 13 : 0));
 	let hover = $state(true);
 	const full = $derived(preferences.applyAnimationAppearance);
 	let selected = $state<string>();
@@ -137,13 +152,15 @@
 	const groups = $derived.by(() => {
 		if (family === -1) return [];
 		const families =
-			family === 2 && supportsAnimation(scope, 12)
-				? [12, 2]
-				: family >= 3
-					? query || ui.favorites || !effects.length
-						? effects
-						: [family]
-					: [family];
+			family === 13
+				? [13]
+				: family === 2 && supportsAnimation(scope, 12)
+					? [12, 2]
+					: family >= 3
+						? query || ui.favorites || !effects.length
+							? effects
+							: [family]
+						: [family];
 		return families
 			.flatMap((f) =>
 				Array.from({ length: f < 2 ? 4 : 1 }, (_, i) => {
@@ -233,7 +250,8 @@
 		{tab}
 		{screen}
 		bind:hover
-		onselect={(i) => browseAnimation(i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3))}
+		onselect={(i) =>
+			browseAnimation(i === 3 ? 13 : i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3))}
 		showSearch={screen || available}
 		bind:search={filters.search}
 		bind:favorites={filters.favorites}
@@ -256,6 +274,11 @@
 		<ScreenLibrary {hover} {query} favorites={filters.favorites} />
 	{:else if available}
 		<div class="contents" inert={!!layerFlags(scope.project.content, layer).locked}>
+			{#if family >= 0 && family < 3 && motion && motion.enabled !== false}
+				<button type="button" class="text-accent mx-2 mt-2 py-2" onclick={() => browseAnimation(13)}
+					>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
+				>
+			{/if}
 			{#if family >= 0 && family < 3}
 				<div class="timing flex gap-1 mx-2 mt-2">
 					{#each [0, 2, 1] as id (id)}
@@ -265,7 +288,9 @@
 					{/each}
 				</div>
 			{/if}
-			{#if !display.compact || family === -1}<p class="mx-3 mt-2 text-secondary leading-relaxed">
+			{#if family !== 13 && (!display.compact || family === -1)}<p
+					class="mx-3 mt-2 text-secondary leading-relaxed"
+				>
 					{family === -1
 						? scope.project.kind === 'recitation' && scope.styles
 							? $labels.sceneHint()
@@ -295,7 +320,33 @@
 					{/each}
 				</div>
 			{/if}
-			{#if family >= 3 && !query && !ui.favorites}
+			{#if family === 13}
+				{@const scene = motion}
+				{#if display.compact}<TextScope {layer} />{/if}
+				<div class="mx-3 mt-2 flex flex-wrap items-center gap-2">
+					<strong class="grow"
+						>{scene === null
+							? $LL.style.mixedValue()
+							: scene && scene.enabled !== false
+								? animationName(13, scene.variant)
+								: $labels.cameraNone()}</strong
+					>
+					{#if scope.clips.length}<button
+							type="button"
+							class="text-accent py-2"
+							onclick={() => inheritAnimation(scope, 13)}>{$labels.cameraInherit()}</button
+						>{/if}
+					<button
+						type="button"
+						class="rounded-md bg-primary px-2 py-2"
+						aria-pressed={!!effectPreview.value}
+						onclick={() => {
+							if (effectPreview.value) effectPreview.value = undefined;
+							else previewAnimation(scope, 13);
+						}}>{effectPreview.value ? $labels.cameraEnd() : $labels.cameraCompare()}</button
+					>
+				</div>
+			{:else if family >= 3 && !query && !ui.favorites}
 				<EffectCategories
 					items={effects.map((id) => {
 						const animation = getAnimation(scope, id);
@@ -309,7 +360,11 @@
 					})}
 				/>
 			{/if}
-			<div class="min-h-0 flex-1 overflow-y-auto p-3" bind:this={list}>
+			<div
+				class="min-h-0 flex-1 overflow-y-auto p-3"
+				inert={family >= 0 && family < 3 && !!motion && motion.enabled !== false}
+				bind:this={list}
+			>
 				{#if family === -1}
 					{#each [true, false] as personal (personal)}
 						{@const items = filtered.filter((i) => i.personal === personal)}
@@ -335,15 +390,17 @@
 					{#if !filtered.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
 				{:else}
 					{#each groups as group (group.title)}
-						<h4>{group.title}</h4>
-						<div class="cards">
+						{#if family === 13}
+							{#if display.compact}<p class="mb-2 text-secondary">{$studio.holdPreview()}</p>{/if}
+						{:else}<h4>{group.title}</h4>{/if}
+						<div class="cards" class:mixes={family === 13}>
 							{#each group.variants as variant (group.family + '-' + variant)}
 								<AnimationCard {scope} family={group.family} {variant} {hover} />
 							{/each}
 						</div>
 					{:else}<p>{$LL.style.noMatchingStyles()}</p>{/each}
 				{/if}
-				{#if display.compact && (family === -1 ? filtered.length : groups.length)}
+				{#if display.compact && family !== 13 && (family === -1 ? filtered.length : groups.length)}
 					<p class="text-center text-xs text-secondary py-2">{$studio.holdPreview()}</p>
 				{/if}
 				{#if family >= 3 && !query && !ui.favorites && animationGroups[family]}
@@ -483,6 +540,9 @@
 	h4 {
 		font-weight: 600;
 		margin-bottom: 8px;
+	}
+	div[inert] .cards {
+		opacity: 0.45;
 	}
 	.cards {
 		display: grid;

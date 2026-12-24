@@ -38,10 +38,9 @@
 	let searching = $state(!!search);
 	const titles = $derived([
 		$LL.editor.presetsLabel(),
-		animations
-			? [$animationLabels.enter(), $animationLabels.loop(), $animationLabels.out()].join(' ')
-			: $LL.editor.style(),
-		animations ? $screenLabels.effects() : $studioLabels.elements()
+		animations ? $animationLabels.title() : $LL.editor.style(),
+		animations ? $screenLabels.effects() : $studioLabels.elements(),
+		...(animations ? [$animationLabels.cameraTab()] : [])
 	]);
 </script>
 
@@ -174,6 +173,10 @@
 		padding: 5px;
 		border-radius: 4px;
 		font-weight: 600;
+	}
+	nav.animations button {
+		padding-inline: 2px;
+		flex: auto;
 	}
 	nav.animations button:nth-child(2) {
 		text-wrap: balance;

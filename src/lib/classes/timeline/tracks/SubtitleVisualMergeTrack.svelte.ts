@@ -36,6 +36,25 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		);
 	}
 
+	/** @param {SubtitleClip | SpeechClip | PredefinedSubtitleClip} clip Source alignée.
+	 * @param {number} index Position du mot de droite dans la barre temporelle.
+	 * @returns {void} Bascule cette seule liaison visuelle dans l’historique de la piste. */
+	toggleWordLink(clip: TimedSubtitle | PredefinedSubtitleClip, index: number): void {
+		if (
+			this.isLocked() ||
+			!this.clips.includes(clip) ||
+			!Number.isInteger(index) ||
+			index < 1 ||
+			index >= (clip.alignmentMetadata?.words.length ?? 0)
+		)
+			return;
+		editDocument(this, 'toggle word link', () => {
+			const links = clip.wordLinks ?? [];
+			const next = links.includes(index) ? links.filter((i) => i !== index) : [...links, index];
+			clip.wordLinks = next.length ? next : undefined;
+		});
+	}
+
 	/**
 	 * Supprime un clip de sous-titre et retire d'abord son merge visuel si necessaire.
 	 * @param {number} id L'identifiant du clip a supprimer.

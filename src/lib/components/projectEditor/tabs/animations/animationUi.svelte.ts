@@ -19,9 +19,10 @@ export function browseAnimation(family: number): void {
 	const state = globalState.getStylesState;
 	state.screenMode = false;
 	const tab = family === 12 ? 2 : family;
-	state.animationTab = tab === -1 ? 'presets' : tab < 3 ? 'timing' : 'animation';
-	if (tab >= 3) state.animationEffect = tab;
-	else if (tab >= 0) state.animationTiming = tab;
+	state.animationTab =
+		family === 13 ? 'camera' : tab === -1 ? 'presets' : tab < 3 ? 'timing' : 'animation';
+	if (tab >= 3 && family !== 13) state.animationEffect = tab;
+	else if (tab >= 0 && tab < 3) state.animationTiming = tab;
 	animationUi.focused = family;
 	animationUi.variant = -1;
 	animationUi.search = '';

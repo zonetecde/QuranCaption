@@ -1,4 +1,5 @@
 //! Données des légendes, état des styles et cache partagé par l'aperçu et le rendu final.
+mod camera;
 mod geometry;
 mod glyphs;
 mod layout;
@@ -18,11 +19,11 @@ use unicode_bidi::Level;
 type Color = [f32; 4];
 type Point = [f32; 2];
 type Styles = HashMap<String, Value>;
-pub type Instance = [Color; 14];
+pub type Instance = [Color; 15];
 
-/// Les six derniers vecteurs accueillent les effets de fragment cumulables d’une même primitive.
+/// Les vecteurs 8 à 13 portent les effets, le dernier porte la profondeur du plan.
 fn instance(base: [Color; 8]) -> Instance {
-    let mut q = [[0.; 4]; 14];
+    let mut q = [[0.; 4]; 15];
     q[..8].copy_from_slice(&base);
     q
 }
@@ -106,6 +107,7 @@ struct Row {
     fades: Option<super::media::ClipFades>,
     background: Option<Vec<[f64; 2]>>,
     times: Vec<[f64; 2]>,
+    links: Vec<usize>,
     curves: HashMap<String, Vec<(f64, Value)>>,
     #[serde(skip)]
     animated_layout: Vec<String>,
@@ -114,6 +116,9 @@ struct Row {
     span: Option<[f64; 2]>,
     #[serde(skip)]
     motion: timing::Motion,
+    #[serde(skip)]
+    camera: Option<camera::Camera>,
+    sequence: usize,
 }
 
 type HoverClock = Arc<std::sync::OnceLock<std::time::Instant>>;
@@ -361,6 +366,8 @@ struct State<'a> {
     time: f64,
     fade: f64,
     active: usize,
+    edges: Point,
+    neighbor: bool,
 }
 impl<'a> State<'a> {
     /// Index temporel du mot actif, y compris les intervalles non récités.
@@ -374,6 +381,8 @@ impl<'a> State<'a> {
             time,
             fade,
             active,
+            edges: [0.; 2],
+            neighbor: false,
         }
     }
     /// Distingue le mot récité du prochain repère pendant un silence.
@@ -467,6 +476,9 @@ impl<'a> State<'a> {
     }
     /// Applique les durées du calque aux bornes de la plage fusionnée, indépendamment du WBW.
     fn text_fade(&self) -> f32 {
+        if self.r.camera.is_some() {
+            return 1.;
+        }
         let edges = [0, 1].map(|i| self.animation(i).filter(|a| a.variant == 0));
         let ramp = |i: usize, base: f32| {
             let base = if self.r.ayah.is_some() && self.r.motion.spans_ayah(i) {

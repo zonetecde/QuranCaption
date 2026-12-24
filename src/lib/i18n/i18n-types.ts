@@ -14802,6 +14802,66 @@ type RootTranslation = {
 		};
 		animationNames: {
 			/**
+			 * O​r​b​i​t
+			 */
+			f13v0: string;
+			/**
+			 * I​n​f​i​n​i​t​e​ ​t​u​n​n​e​l
+			 */
+			f13v1: string;
+			/**
+			 * S​p​i​r​a​l
+			 */
+			f13v2: string;
+			/**
+			 * F​l​o​a​t​i​n​g​ ​w​o​r​d​s
+			 */
+			f13v3: string;
+			/**
+			 * T​y​p​e​ ​w​a​l​l
+			 */
+			f13v4: string;
+			/**
+			 * S​t​a​i​r​c​a​s​e
+			 */
+			f13v5: string;
+			/**
+			 * C​o​n​s​t​e​l​l​a​t​i​o​n
+			 */
+			f13v6: string;
+			/**
+			 * C​i​n​e​m​a​t​i​c​ ​p​a​t​h
+			 */
+			f13v7: string;
+			/**
+			 * G​a​l​l​e​r​y
+			 */
+			f13v8: string;
+			/**
+			 * O​p​e​n​ ​b​o​o​k
+			 */
+			f13v9: string;
+			/**
+			 * C​a​r​o​u​s​e​l
+			 */
+			f13v10: string;
+			/**
+			 * W​a​v​e
+			 */
+			f13v11: string;
+			/**
+			 * P​a​r​a​l​l​a​x
+			 */
+			f13v12: string;
+			/**
+			 * P​a​n​o​r​a​m​i​c​ ​a​r​c
+			 */
+			f13v13: string;
+			/**
+			 * F​o​c​u​s
+			 */
+			f13v14: string;
+			/**
 			 * N​o​ ​a​n​i​m​a​t​i​o​n
 			 */
 			cut: string;
@@ -15403,6 +15463,514 @@ type RootTranslation = {
 			mix13: string;
 		};
 		animationControls: {
+			/**
+			 * T​r​a​n​s​i​t​i​o​n
+			 */
+			cameratransition: string;
+			/**
+			 * N​a​t​u​r​a​l​ ​m​o​v​e​m​e​n​t
+			 */
+			cameraNatural: string;
+			/**
+			 * F​a​d​e
+			 */
+			cameraFade: string;
+			/**
+			 * M​o​v​e​m​e​n​t​ ​+​ ​f​a​d​e
+			 */
+			cameraBoth: string;
+			/**
+			 * P​r​e​v​i​o​u​s​ ​w​o​r​d​ ​h​o​l​d​ ​(​%​)
+			 */
+			camerapersist: string;
+			/**
+			 * F​a​d​e​ ​d​u​r​a​t​i​o​n​ ​(​%​)
+			 */
+			camerafadeDuration: string;
+			/**
+			 * F​a​d​e​ ​i​n​t​e​n​s​i​t​y​ ​(​%​)
+			 */
+			camerafadeIntensity: string;
+			/**
+			 * H​i​g​h​l​i​g​h​t​ ​t​h​e​ ​w​h​o​l​e​ ​g​r​o​u​p
+			 */
+			cameragroupHighlight: string;
+			/**
+			 * P​r​e​v​i​o​u​s​ ​w​o​r​d​s
+			 */
+			cameraprevious: string;
+			/**
+			 * U​p​c​o​m​i​n​g​ ​w​o​r​d​s
+			 */
+			camerafollowing: string;
+			/**
+			 * L​i​n​k​ ​w​o​r​d​s
+			 */
+			cameraLink: string;
+			/**
+			 * U​n​l​i​n​k​ ​w​o​r​d​s
+			 */
+			cameraUnlink: string;
+			/**
+			 * C​h​o​o​s​e​ ​w​h​a​t​ ​t​h​e​ ​c​a​m​e​r​a​ ​f​o​l​l​o​w​s​.​ ​A​u​t​o​ ​f​o​l​l​o​w​s​ ​w​o​r​d​s​ ​w​h​e​n​ ​t​i​m​i​n​g​ ​i​s​ ​r​e​l​i​a​b​l​e​,​ ​o​t​h​e​r​w​i​s​e​ ​t​h​e​ ​w​h​o​l​e​ ​c​a​p​t​i​o​n​.
+			 */
+			camerarhythmHelp: string;
+			/**
+			 * N​u​m​b​e​r​ ​o​f​ ​w​o​r​d​s​ ​i​n​ ​e​a​c​h​ ​s​h​o​t​.​ ​M​a​n​u​a​l​l​y​ ​l​i​n​k​e​d​ ​w​o​r​d​s​ ​a​l​w​a​y​s​ ​s​t​a​y​ ​t​o​g​e​t​h​e​r​.
+			 */
+			cameracountHelp: string;
+			/**
+			 * M​o​v​e​m​e​n​t​ ​b​r​i​n​g​s​ ​w​o​r​d​s​ ​i​n​t​o​ ​a​n​d​ ​o​u​t​ ​o​f​ ​v​i​e​w​.​ ​F​a​d​e​ ​g​r​a​d​u​a​l​l​y​ ​c​h​a​n​g​e​s​ ​t​h​e​i​r​ ​o​p​a​c​i​t​y​.​ ​Y​o​u​ ​c​a​n​ ​c​o​m​b​i​n​e​ ​b​o​t​h​.
+			 */
+			cameratransitionHelp: string;
+			/**
+			 * W​i​t​h​ ​w​o​r​d​ ​h​i​g​h​l​i​g​h​t​i​n​g​ ​e​n​a​b​l​e​d​,​ ​a​l​l​ ​w​o​r​d​s​ ​i​n​ ​t​h​e​ ​g​r​o​u​p​ ​l​i​g​h​t​ ​u​p​ ​t​o​g​e​t​h​e​r​.​ ​T​u​r​n​ ​t​h​i​s​ ​o​f​f​ ​t​o​ ​h​i​g​h​l​i​g​h​t​ ​o​n​l​y​ ​t​h​e​ ​w​o​r​d​ ​b​e​i​n​g​ ​r​e​c​i​t​e​d​.
+			 */
+			cameragroupHighlightHelp: string;
+			/**
+			 * I​n​c​r​e​a​s​e​s​ ​t​h​e​ ​a​m​o​u​n​t​ ​o​f​ ​m​o​v​e​m​e​n​t​ ​i​n​ ​t​h​e​ ​s​c​e​n​e​.​ ​L​o​w​e​r​ ​i​t​ ​f​o​r​ ​a​ ​g​e​n​t​l​e​r​ ​p​a​t​h​.
+			 */
+			camerastrengthHelp: string;
+			/**
+			 * P​r​e​f​e​r​r​e​d​ ​t​e​x​t​ ​s​i​z​e​ ​i​n​ ​f​o​c​u​s​.​ ​A​u​t​o​ ​f​r​a​m​i​n​g​ ​m​a​y​ ​s​h​r​i​n​k​ ​i​t​ ​t​o​ ​k​e​e​p​ ​l​e​t​t​e​r​s​ ​i​n​ ​v​i​e​w​.
+			 */
+			camerasizeHelp: string;
+			/**
+			 * A​ ​w​i​d​e​r​ ​v​i​e​w​i​n​g​ ​a​n​g​l​e​ ​s​h​o​w​s​ ​m​o​r​e​ ​o​f​ ​t​h​e​ ​s​c​e​n​e​ ​a​n​d​ ​m​a​k​e​s​ ​w​o​r​d​s​ ​l​o​o​k​ ​s​m​a​l​l​e​r​.
+			 */
+			camerafovHelp: string;
+			/**
+			 * I​n​c​r​e​a​s​e​ ​t​o​ ​m​o​v​e​ ​t​h​e​ ​t​e​x​t​ ​f​a​r​t​h​e​r​ ​f​r​o​m​ ​t​h​e​ ​c​a​m​e​r​a​.
+			 */
+			cameradistanceHelp: string;
+			/**
+			 * M​o​v​e​s​ ​t​h​e​ ​c​a​m​e​r​a​ ​s​i​d​e​w​a​y​s​.​ ​N​e​a​r​b​y​ ​w​o​r​d​s​ ​s​h​i​f​t​ ​m​o​r​e​ ​t​h​a​n​ ​d​i​s​t​a​n​t​ ​o​n​e​s​.
+			 */
+			cameracameraXHelp: string;
+			/**
+			 * M​o​v​e​s​ ​t​h​e​ ​c​a​m​e​r​a​ ​u​p​ ​o​r​ ​d​o​w​n​.​ ​F​o​r​e​g​r​o​u​n​d​ ​w​o​r​d​s​ ​s​h​i​f​t​ ​m​o​r​e​.
+			 */
+			cameracameraYHelp: string;
+			/**
+			 * T​u​r​n​s​ ​t​h​e​ ​t​e​x​t​ ​l​e​f​t​ ​o​r​ ​r​i​g​h​t​ ​l​i​k​e​ ​a​ ​d​o​o​r​ ​o​n​ ​i​t​s​ ​h​i​n​g​e​s​.​ ​O​n​e​ ​s​i​d​e​ ​c​o​m​e​s​ ​c​l​o​s​e​r​ ​t​o​ ​y​o​u​.
+			 */
+			camerayawHelp: string;
+			/**
+			 * T​i​p​s​ ​t​h​e​ ​t​e​x​t​ ​f​o​r​w​a​r​d​ ​o​r​ ​b​a​c​k​w​a​r​d​.​ ​T​h​e​ ​t​o​p​ ​o​r​ ​b​o​t​t​o​m​ ​e​d​g​e​ ​c​o​m​e​s​ ​c​l​o​s​e​r​ ​t​o​ ​y​o​u​.
+			 */
+			cameratiltHelp: string;
+			/**
+			 * R​o​t​a​t​e​s​ ​t​h​e​ ​t​e​x​t​ ​l​i​k​e​ ​t​h​e​ ​h​a​n​d​s​ ​o​f​ ​a​ ​c​l​o​c​k​.​ ​A​t​ ​0​°​,​ ​t​h​e​ ​l​i​n​e​ ​s​t​a​y​s​ ​l​e​v​e​l​.
+			 */
+			camerarollHelp: string;
+			/**
+			 * S​h​i​f​t​s​ ​a​l​l​ ​t​e​x​t​ ​l​e​f​t​ ​o​r​ ​r​i​g​h​t​ ​o​n​ ​s​c​r​e​e​n​ ​r​e​g​a​r​d​l​e​s​s​ ​o​f​ ​d​e​p​t​h​.
+			 */
+			cameraxHelp: string;
+			/**
+			 * S​h​i​f​t​s​ ​a​l​l​ ​t​e​x​t​ ​u​p​ ​o​r​ ​d​o​w​n​ ​o​n​ ​s​c​r​e​e​n​ ​r​e​g​a​r​d​l​e​s​s​ ​o​f​ ​d​e​p​t​h​.
+			 */
+			camerayHelp: string;
+			/**
+			 * R​e​v​e​r​s​e​s​ ​t​h​e​ ​c​a​m​e​r​a​ ​p​a​t​h​ ​w​h​i​l​e​ ​k​e​e​p​i​n​g​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​ ​o​r​d​e​r​.
+			 */
+			camerareverseHelp: string;
+			/**
+			 * I​n​c​r​e​a​s​e​ ​t​h​i​s​ ​t​i​m​e​ ​f​o​r​ ​s​l​o​w​e​r​ ​e​n​t​r​a​n​c​e​s​ ​a​n​d​ ​e​x​i​t​s​.​ ​F​a​s​t​ ​r​e​c​i​t​a​t​i​o​n​ ​s​h​o​r​t​e​n​s​ ​t​h​e​ ​t​r​a​n​s​i​t​i​o​n​.
+			 */
+			cameratravelHelp: string;
+			/**
+			 * A​d​j​u​s​t​s​ ​t​r​a​v​e​l​ ​t​i​m​e​ ​t​o​ ​t​h​e​ ​l​e​n​g​t​h​ ​o​f​ ​e​a​c​h​ ​w​o​r​d​ ​o​r​ ​g​r​o​u​p​.​ ​T​u​r​n​ ​o​f​f​ ​t​o​ ​s​e​t​ ​m​i​l​l​i​s​e​c​o​n​d​s​.
+			 */
+			camerarelativeHelp: string;
+			/**
+			 * S​h​a​r​e​ ​o​f​ ​t​h​e​ ​w​o​r​d​ ​o​r​ ​g​r​o​u​p​ ​d​u​r​a​t​i​o​n​ ​u​s​e​d​ ​t​o​ ​c​a​l​c​u​l​a​t​e​ ​t​r​a​v​e​l​ ​t​i​m​e​.​ ​H​i​g​h​e​r​ ​v​a​l​u​e​s​ ​s​l​o​w​ ​t​h​e​ ​m​o​t​i​o​n​.
+			 */
+			cameraratioHelp: string;
+			/**
+			 * I​n​c​r​e​a​s​e​ ​t​o​ ​b​r​i​n​g​ ​t​h​e​ ​n​e​x​t​ ​w​o​r​d​ ​i​n​ ​e​a​r​l​i​e​r​,​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​r​e​c​i​t​e​d​.
+			 */
+			cameraanticipateHelp: string;
+			/**
+			 * I​n​c​r​e​a​s​e​ ​t​o​ ​k​e​e​p​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​w​o​r​d​ ​v​i​s​i​b​l​e​ ​l​o​n​g​e​r​ ​a​f​t​e​r​ ​t​h​e​ ​n​e​x​t​ ​o​n​e​ ​s​t​a​r​t​s​.
+			 */
+			camerapersistHelp: string;
+			/**
+			 * S​h​a​r​e​ ​o​f​ ​t​h​e​ ​t​r​a​n​s​i​t​i​o​n​ ​u​s​e​d​ ​f​o​r​ ​f​a​d​i​n​g​.​ ​A​t​ ​1​0​0​%​,​ ​t​h​e​ ​f​a​d​e​ ​l​a​s​t​s​ ​t​h​e​ ​w​h​o​l​e​ ​t​r​a​n​s​i​t​i​o​n​.
+			 */
+			camerafadeDurationHelp: string;
+			/**
+			 * I​n​c​r​e​a​s​e​ ​t​o​ ​m​a​k​e​ ​w​o​r​d​s​ ​m​o​r​e​ ​t​r​a​n​s​p​a​r​e​n​t​ ​m​i​d​w​a​y​ ​t​h​r​o​u​g​h​ ​t​h​e​ ​f​a​d​e​.
+			 */
+			camerafadeIntensityHelp: string;
+			/**
+			 * A​t​ ​0​%​,​ ​p​r​o​g​r​e​s​s​ ​i​s​ ​l​i​n​e​a​r​.​ ​I​n​c​r​e​a​s​e​ ​f​o​r​ ​s​o​f​t​e​r​ ​s​t​a​r​t​s​ ​a​n​d​ ​s​t​o​p​s​.
+			 */
+			cameraeaseHelp: string;
+			/**
+			 * M​i​n​i​m​u​m​ ​s​h​a​r​e​ ​o​f​ ​t​i​m​e​ ​r​e​s​e​r​v​e​d​ ​f​o​r​ ​r​e​a​d​i​n​g​ ​b​e​t​w​e​e​n​ ​m​o​v​e​s​.​ ​A​ ​l​o​n​g​e​r​ ​h​o​l​d​ ​l​e​a​v​e​s​ ​l​e​s​s​ ​t​i​m​e​ ​f​o​r​ ​m​o​v​e​m​e​n​t​.
+			 */
+			cameraholdHelp: string;
+			/**
+			 * A​d​d​s​ ​a​ ​g​e​n​t​l​e​ ​c​a​m​e​r​a​ ​s​w​a​y​ ​e​v​e​n​ ​w​h​i​l​e​ ​f​o​c​u​s​e​d​ ​o​n​ ​o​n​e​ ​w​o​r​d​.
+			 */
+			cameradriftHelp: string;
+			/**
+			 * S​e​t​s​ ​t​h​e​ ​r​a​d​i​u​s​ ​o​f​ ​t​h​e​ ​c​i​r​c​l​e​ ​a​l​o​n​g​ ​w​h​i​c​h​ ​w​o​r​d​s​ ​a​r​e​ ​p​l​a​c​e​d​.
+			 */
+			cameraradiusHelp: string;
+			/**
+			 * N​u​m​b​e​r​ ​o​f​ ​p​o​s​i​t​i​o​n​s​ ​a​r​o​u​n​d​ ​a​ ​f​u​l​l​ ​c​i​r​c​l​e​.​ ​M​o​r​e​ ​p​o​s​i​t​i​o​n​s​ ​b​r​i​n​g​ ​w​o​r​d​s​ ​c​l​o​s​e​r​ ​t​o​g​e​t​h​e​r​.
+			 */
+			camerapositionsHelp: string;
+			/**
+			 * S​e​t​s​ ​t​h​e​ ​a​n​g​l​e​ ​b​e​t​w​e​e​n​ ​w​o​r​d​s​ ​o​r​ ​t​h​e​i​r​ ​o​r​i​e​n​t​a​t​i​o​n​,​ ​d​e​p​e​n​d​i​n​g​ ​o​n​ ​t​h​e​ ​s​c​e​n​e​.
+			 */
+			cameraangleHelp: string;
+			/**
+			 * S​e​t​s​ ​t​h​e​ ​v​e​r​t​i​c​a​l​ ​s​p​a​c​i​n​g​ ​b​e​t​w​e​e​n​ ​w​o​r​d​s​.​ ​N​e​g​a​t​i​v​e​ ​v​a​l​u​e​s​ ​f​l​i​p​ ​t​h​e​ ​r​i​s​e​.
+			 */
+			camerariseHelp: string;
+			/**
+			 * I​n​c​r​e​a​s​e​s​ ​t​h​e​ ​s​e​p​a​r​a​t​i​o​n​ ​b​e​t​w​e​e​n​ ​f​o​r​e​g​r​o​u​n​d​ ​a​n​d​ ​d​i​s​t​a​n​t​ ​w​o​r​d​s​.
+			 */
+			cameradepthHelp: string;
+			/**
+			 * M​o​v​e​s​ ​w​o​r​d​s​ ​c​l​o​s​e​r​ ​t​o​g​e​t​h​e​r​ ​o​r​ ​f​a​r​t​h​e​r​ ​a​p​a​r​t​ ​a​l​o​n​g​ ​t​h​e​ ​p​a​t​h​.
+			 */
+			cameragapHelp: string;
+			/**
+			 * A​d​d​s​ ​r​a​n​d​o​m​ ​o​f​f​s​e​t​s​ ​t​o​ ​m​a​k​e​ ​t​h​e​ ​a​r​r​a​n​g​e​m​e​n​t​ ​l​e​s​s​ ​u​n​i​f​o​r​m​.
+			 */
+			cameraspreadHelp: string;
+			/**
+			 * S​e​t​s​ ​t​h​e​ ​a​m​o​u​n​t​ ​o​f​ ​s​i​d​e​w​a​y​s​ ​m​o​v​e​m​e​n​t​ ​t​h​r​o​u​g​h​ ​t​h​e​ ​t​u​n​n​e​l​.
+			 */
+			cameraoffsetHelp: string;
+			/**
+			 * S​h​i​f​t​s​ ​t​h​e​ ​p​o​i​n​t​ ​i​n​ ​t​h​e​ ​d​i​s​t​a​n​c​e​ ​f​r​o​m​ ​w​h​i​c​h​ ​w​o​r​d​s​ ​s​e​e​m​ ​t​o​ ​e​m​e​r​g​e​.
+			 */
+			cameravanishHelp: string;
+			/**
+			 * M​a​k​e​s​ ​t​h​e​ ​p​a​t​h​ ​c​u​r​v​e​ ​m​o​r​e​.​ ​N​e​g​a​t​i​v​e​ ​v​a​l​u​e​s​ ​b​e​n​d​ ​i​t​ ​t​h​e​ ​o​t​h​e​r​ ​w​a​y​.
+			 */
+			camerabendHelp: string;
+			/**
+			 * N​u​m​b​e​r​ ​o​f​ ​w​o​r​d​s​ ​o​r​ ​g​r​o​u​p​s​ ​i​n​ ​e​a​c​h​ ​r​o​w​ ​b​e​f​o​r​e​ ​m​o​v​i​n​g​ ​t​o​ ​t​h​e​ ​n​e​x​t​.
+			 */
+			cameracolumnsHelp: string;
+			/**
+			 * C​h​a​n​g​e​s​ ​t​h​e​ ​r​a​n​d​o​m​ ​a​r​r​a​n​g​e​m​e​n​t​ ​o​f​ ​w​o​r​d​s​.​ ​R​e​u​s​e​ ​t​h​e​ ​s​a​m​e​ ​n​u​m​b​e​r​ ​t​o​ ​r​e​p​e​a​t​ ​i​t​.
+			 */
+			cameraseedHelp: string;
+			/**
+			 * N​u​m​b​e​r​ ​o​f​ ​s​t​e​p​s​ ​b​e​f​o​r​e​ ​t​h​e​ ​p​a​t​h​ ​r​e​p​e​a​t​s​ ​i​t​s​ ​c​u​r​v​e​.
+			 */
+			camerapointsHelp: string;
+			/**
+			 * T​u​r​n​s​ ​t​h​e​ ​s​p​i​r​a​l​ ​a​r​o​u​n​d​ ​a​ ​h​o​r​i​z​o​n​t​a​l​ ​a​x​i​s​ ​i​n​s​t​e​a​d​ ​o​f​ ​a​ ​v​e​r​t​i​c​a​l​ ​o​n​e​.
+			 */
+			cameraaxisHelp: string;
+			/**
+			 * L​i​m​i​t​s​ ​h​o​w​ ​f​a​r​ ​w​o​r​d​s​ ​c​a​n​ ​s​t​r​a​y​ ​f​r​o​m​ ​t​h​e​ ​c​e​n​t​e​r​ ​o​f​ ​t​h​e​ ​s​c​e​n​e​.
+			 */
+			cameralimitHelp: string;
+			/**
+			 * S​e​t​s​ ​h​o​w​ ​f​a​r​ ​w​o​r​d​s​ ​f​l​o​a​t​ ​u​p​ ​a​n​d​ ​d​o​w​n​.
+			 */
+			camerafloatHelp: string;
+			/**
+			 * A​d​j​u​s​t​s​ ​t​e​x​t​ ​s​i​z​e​ ​a​n​d​ ​p​o​s​i​t​i​o​n​ ​t​o​ ​k​e​e​p​ ​i​t​ ​i​n​ ​v​i​e​w​ ​w​h​i​l​e​ ​r​e​a​d​i​n​g​.
+			 */
+			camerafitHelp: string;
+			/**
+			 * S​p​a​c​e​ ​t​h​a​t​ ​a​u​t​o​ ​f​r​a​m​i​n​g​ ​l​e​a​v​e​s​ ​a​r​o​u​n​d​ ​t​h​e​ ​t​e​x​t​.
+			 */
+			cameramarginHelp: string;
+			/**
+			 * B​r​i​g​h​t​e​n​s​ ​o​r​ ​d​a​r​k​e​n​s​ ​t​h​e​ ​t​e​x​t​ ​i​n​ ​f​o​c​u​s​.
+			 */
+			cameralightHelp: string;
+			/**
+			 * P​o​s​i​t​i​v​e​ ​v​a​l​u​e​s​ ​s​h​i​f​t​ ​t​h​e​ ​t​e​x​t​ ​t​o​w​a​r​d​ ​r​e​d​,​ ​n​e​g​a​t​i​v​e​ ​v​a​l​u​e​s​ ​t​o​w​a​r​d​ ​b​l​u​e​.
+			 */
+			camerawarmthHelp: string;
+			/**
+			 * H​o​w​ ​m​a​n​y​ ​e​a​r​l​i​e​r​ ​w​o​r​d​s​ ​o​r​ ​g​r​o​u​p​s​ ​t​o​ ​k​e​e​p​ ​v​i​s​i​b​l​e​ ​b​e​y​o​n​d​ ​t​h​e​ ​t​r​a​n​s​i​t​i​o​n​.
+			 */
+			camerapreviousHelp: string;
+			/**
+			 * H​o​w​ ​m​a​n​y​ ​u​p​c​o​m​i​n​g​ ​w​o​r​d​s​ ​o​r​ ​g​r​o​u​p​s​ ​t​o​ ​s​h​o​w​ ​b​e​f​o​r​e​ ​t​h​e​ ​t​r​a​n​s​i​t​i​o​n​ ​s​t​a​r​t​s​.
+			 */
+			camerafollowingHelp: string;
+			/**
+			 * L​o​w​e​r​ ​t​o​ ​d​i​m​ ​n​e​i​g​h​b​o​r​i​n​g​ ​w​o​r​d​s​.​ ​A​t​ ​0​%​,​ ​t​h​e​y​ ​a​r​e​ ​h​i​d​d​e​n​ ​o​u​t​s​i​d​e​ ​t​r​a​n​s​i​t​i​o​n​s​.
+			 */
+			cameraopacityHelp: string;
+			/**
+			 * S​i​z​e​ ​o​f​ ​n​e​a​r​b​y​ ​w​o​r​d​s​ ​r​e​l​a​t​i​v​e​ ​t​o​ ​t​h​e​ ​f​o​c​u​s​e​d​ ​w​o​r​d​.​ ​A​t​ ​5​0​%​,​ ​t​h​e​y​ ​a​r​e​ ​h​a​l​f​ ​s​i​z​e​ ​b​e​f​o​r​e​ ​p​e​r​s​p​e​c​t​i​v​e​.
+			 */
+			camerasmallHelp: string;
+			/**
+			 * B​l​u​r​s​ ​n​e​i​g​h​b​o​r​i​n​g​ ​w​o​r​d​s​ ​t​o​ ​d​r​a​w​ ​a​t​t​e​n​t​i​o​n​ ​t​o​ ​t​h​e​ ​r​e​c​i​t​e​d​ ​w​o​r​d​.
+			 */
+			camerablurHelp: string;
+			/**
+			 * H​i​g​h​e​r​ ​v​a​l​u​e​s​ ​m​a​k​e​ ​d​i​s​t​a​n​t​ ​w​o​r​d​s​ ​f​a​d​e​ ​m​o​r​e​ ​q​u​i​c​k​l​y​ ​w​i​t​h​ ​d​i​s​t​a​n​c​e​.
+			 */
+			camerafalloffHelp: string;
+			/**
+			 * U​s​e​ ​S​c​r​e​e​n​ ​X​ ​a​n​d​ ​Y​ ​t​o​ ​f​r​a​m​e​ ​t​e​x​t​ ​i​n​ ​3​D​.​ ​S​w​i​t​c​h​ ​t​o​ ​2​D​ ​t​o​ ​s​e​l​e​c​t​ ​w​o​r​d​s​.
+			 */
+			cameraGuide: string;
+			/**
+			 * 3​D
+			 */
+			cameraTab: string;
+			/**
+			 * N​o​ ​3​D
+			 */
+			cameraNone: string;
+			/**
+			 * I​n​h​e​r​i​t​ ​t​r​a​c​k
+			 */
+			cameraInherit: string;
+			/**
+			 * P​r​e​v​i​e​w​ ​i​n​ ​2​D
+			 */
+			cameraCompare: string;
+			/**
+			 * E​n​d​ ​p​r​e​v​i​e​w
+			 */
+			cameraEnd: string;
+			/**
+			 * M​o​t​i​o​n​ ​p​a​u​s​e​d​ ​b​y​ ​3​D
+			 */
+			cameraPaused: string;
+			/**
+			 * C​a​p​t​i​o​n​s​ ​u​s​i​n​g​ ​b​l​o​c​k​ ​m​o​t​i​o​n​ ​d​u​e​ ​t​o​ ​m​i​s​s​i​n​g​ ​o​r​ ​i​n​c​o​n​s​i​s​t​e​n​t​ ​t​i​m​i​n​g
+			 */
+			cameraMissing: string;
+			/**
+			 * A​u​t​o​m​a​t​i​c
+			 */
+			cameraAuto: string;
+			/**
+			 * P​e​r​ ​c​a​p​t​i​o​n
+			 */
+			cameraBlock: string;
+			/**
+			 * W​o​r​d​ ​b​y​ ​w​o​r​d
+			 */
+			cameraWord: string;
+			/**
+			 * W​o​r​d​ ​g​r​o​u​p​s
+			 */
+			cameraGroup: string;
+			/**
+			 * R​h​y​t​h​m
+			 */
+			camerarhythm: string;
+			/**
+			 * W​o​r​d​s​ ​p​e​r​ ​g​r​o​u​p
+			 */
+			cameracount: string;
+			/**
+			 * M​o​t​i​o​n​ ​i​n​t​e​n​s​i​t​y
+			 */
+			camerastrength: string;
+			/**
+			 * T​a​r​g​e​t​ ​s​i​z​e
+			 */
+			camerasize: string;
+			/**
+			 * C​a​m​e​r​a
+			 */
+			cameraView: string;
+			/**
+			 * M​o​v​e​m​e​n​t
+			 */
+			cameraPath: string;
+			/**
+			 * R​e​a​d​a​b​i​l​i​t​y
+			 */
+			cameraLook: string;
+			/**
+			 * F​i​e​l​d​ ​o​f​ ​v​i​e​w
+			 */
+			camerafov: string;
+			/**
+			 * D​i​s​t​a​n​c​e
+			 */
+			cameradistance: string;
+			/**
+			 * C​a​m​e​r​a​ ​X
+			 */
+			cameracameraX: string;
+			/**
+			 * C​a​m​e​r​a​ ​Y
+			 */
+			cameracameraY: string;
+			/**
+			 * Y​a​w
+			 */
+			camerayaw: string;
+			/**
+			 * T​i​l​t
+			 */
+			cameratilt: string;
+			/**
+			 * R​o​l​l
+			 */
+			cameraroll: string;
+			/**
+			 * R​e​v​e​r​s​e​ ​p​a​t​h
+			 */
+			camerareverse: string;
+			/**
+			 * T​r​a​n​s​i​t​i​o​n​ ​(​m​s​)
+			 */
+			cameratravel: string;
+			/**
+			 * R​e​l​a​t​i​v​e​ ​d​u​r​a​t​i​o​n
+			 */
+			camerarelative: string;
+			/**
+			 * T​r​a​n​s​i​t​i​o​n​ ​(​%​)
+			 */
+			cameraratio: string;
+			/**
+			 * A​n​t​i​c​i​p​a​t​i​o​n
+			 */
+			cameraanticipate: string;
+			/**
+			 * S​m​o​o​t​h​i​n​g
+			 */
+			cameraease: string;
+			/**
+			 * M​i​n​i​m​u​m​ ​h​o​l​d
+			 */
+			camerahold: string;
+			/**
+			 * D​r​i​f​t
+			 */
+			cameradrift: string;
+			/**
+			 * R​a​d​i​u​s
+			 */
+			cameraradius: string;
+			/**
+			 * P​o​s​i​t​i​o​n​s
+			 */
+			camerapositions: string;
+			/**
+			 * A​n​g​l​e
+			 */
+			cameraangle: string;
+			/**
+			 * H​e​i​g​h​t
+			 */
+			camerarise: string;
+			/**
+			 * D​e​p​t​h
+			 */
+			cameradepth: string;
+			/**
+			 * S​p​a​c​i​n​g
+			 */
+			cameragap: string;
+			/**
+			 * S​p​r​e​a​d
+			 */
+			cameraspread: string;
+			/**
+			 * S​i​d​e​ ​s​h​i​f​t
+			 */
+			cameraoffset: string;
+			/**
+			 * V​a​n​i​s​h​i​n​g​ ​p​o​i​n​t
+			 */
+			cameravanish: string;
+			/**
+			 * C​u​r​v​a​t​u​r​e
+			 */
+			camerabend: string;
+			/**
+			 * C​o​l​u​m​n​s
+			 */
+			cameracolumns: string;
+			/**
+			 * R​a​n​d​o​m​ ​s​e​e​d
+			 */
+			cameraseed: string;
+			/**
+			 * W​a​y​p​o​i​n​t​s
+			 */
+			camerapoints: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​a​x​i​s
+			 */
+			cameraaxis: string;
+			/**
+			 * M​a​x​i​m​u​m​ ​d​i​s​t​a​n​c​e
+			 */
+			cameralimit: string;
+			/**
+			 * F​l​o​a​t​ ​a​m​p​l​i​t​u​d​e
+			 */
+			camerafloat: string;
+			/**
+			 * N​e​i​g​h​b​o​r​s​ ​p​e​r​ ​s​i​d​e
+			 */
+			cameraneighbors: string;
+			/**
+			 * S​h​o​w​ ​p​r​e​v​i​o​u​s
+			 */
+			camerapast: string;
+			/**
+			 * S​h​o​w​ ​u​p​c​o​m​i​n​g
+			 */
+			camerafuture: string;
+			/**
+			 * S​a​f​e​ ​m​a​r​g​i​n
+			 */
+			cameramargin: string;
+			/**
+			 * A​u​t​o​ ​f​r​a​m​i​n​g
+			 */
+			camerafit: string;
+			/**
+			 * S​c​r​e​e​n​ ​X
+			 */
+			camerax: string;
+			/**
+			 * S​c​r​e​e​n​ ​Y
+			 */
+			cameray: string;
+			/**
+			 * N​e​i​g​h​b​o​r​ ​o​p​a​c​i​t​y
+			 */
+			cameraopacity: string;
+			/**
+			 * N​e​i​g​h​b​o​r​ ​s​i​z​e
+			 */
+			camerasmall: string;
+			/**
+			 * D​e​p​t​h​ ​b​l​u​r
+			 */
+			camerablur: string;
+			/**
+			 * B​r​i​g​h​t​n​e​s​s
+			 */
+			cameralight: string;
+			/**
+			 * W​a​r​m​t​h
+			 */
+			camerawarmth: string;
+			/**
+			 * D​i​s​t​a​n​c​e​ ​f​a​d​e
+			 */
+			camerafalloff: string;
 			/**
 			 * A​n​i​m​a​t​i​o​n​s
 			 */
@@ -33201,6 +33769,66 @@ export type TranslationFunctions = {
 		};
 		animationNames: {
 			/**
+			 * Orbit
+			 */
+			f13v0: () => LocalizedString;
+			/**
+			 * Infinite tunnel
+			 */
+			f13v1: () => LocalizedString;
+			/**
+			 * Spiral
+			 */
+			f13v2: () => LocalizedString;
+			/**
+			 * Floating words
+			 */
+			f13v3: () => LocalizedString;
+			/**
+			 * Type wall
+			 */
+			f13v4: () => LocalizedString;
+			/**
+			 * Staircase
+			 */
+			f13v5: () => LocalizedString;
+			/**
+			 * Constellation
+			 */
+			f13v6: () => LocalizedString;
+			/**
+			 * Cinematic path
+			 */
+			f13v7: () => LocalizedString;
+			/**
+			 * Gallery
+			 */
+			f13v8: () => LocalizedString;
+			/**
+			 * Open book
+			 */
+			f13v9: () => LocalizedString;
+			/**
+			 * Carousel
+			 */
+			f13v10: () => LocalizedString;
+			/**
+			 * Wave
+			 */
+			f13v11: () => LocalizedString;
+			/**
+			 * Parallax
+			 */
+			f13v12: () => LocalizedString;
+			/**
+			 * Panoramic arc
+			 */
+			f13v13: () => LocalizedString;
+			/**
+			 * Focus
+			 */
+			f13v14: () => LocalizedString;
+			/**
 			 * No animation
 			 */
 			cut: () => LocalizedString;
@@ -33802,6 +34430,514 @@ export type TranslationFunctions = {
 			mix13: () => LocalizedString;
 		};
 		animationControls: {
+			/**
+			 * Transition
+			 */
+			cameratransition: () => LocalizedString;
+			/**
+			 * Natural movement
+			 */
+			cameraNatural: () => LocalizedString;
+			/**
+			 * Fade
+			 */
+			cameraFade: () => LocalizedString;
+			/**
+			 * Movement + fade
+			 */
+			cameraBoth: () => LocalizedString;
+			/**
+			 * Previous word hold (%)
+			 */
+			camerapersist: () => LocalizedString;
+			/**
+			 * Fade duration (%)
+			 */
+			camerafadeDuration: () => LocalizedString;
+			/**
+			 * Fade intensity (%)
+			 */
+			camerafadeIntensity: () => LocalizedString;
+			/**
+			 * Highlight the whole group
+			 */
+			cameragroupHighlight: () => LocalizedString;
+			/**
+			 * Previous words
+			 */
+			cameraprevious: () => LocalizedString;
+			/**
+			 * Upcoming words
+			 */
+			camerafollowing: () => LocalizedString;
+			/**
+			 * Link words
+			 */
+			cameraLink: () => LocalizedString;
+			/**
+			 * Unlink words
+			 */
+			cameraUnlink: () => LocalizedString;
+			/**
+			 * Choose what the camera follows. Auto follows words when timing is reliable, otherwise the whole caption.
+			 */
+			camerarhythmHelp: () => LocalizedString;
+			/**
+			 * Number of words in each shot. Manually linked words always stay together.
+			 */
+			cameracountHelp: () => LocalizedString;
+			/**
+			 * Movement brings words into and out of view. Fade gradually changes their opacity. You can combine both.
+			 */
+			cameratransitionHelp: () => LocalizedString;
+			/**
+			 * With word highlighting enabled, all words in the group light up together. Turn this off to highlight only the word being recited.
+			 */
+			cameragroupHighlightHelp: () => LocalizedString;
+			/**
+			 * Increases the amount of movement in the scene. Lower it for a gentler path.
+			 */
+			camerastrengthHelp: () => LocalizedString;
+			/**
+			 * Preferred text size in focus. Auto framing may shrink it to keep letters in view.
+			 */
+			camerasizeHelp: () => LocalizedString;
+			/**
+			 * A wider viewing angle shows more of the scene and makes words look smaller.
+			 */
+			camerafovHelp: () => LocalizedString;
+			/**
+			 * Increase to move the text farther from the camera.
+			 */
+			cameradistanceHelp: () => LocalizedString;
+			/**
+			 * Moves the camera sideways. Nearby words shift more than distant ones.
+			 */
+			cameracameraXHelp: () => LocalizedString;
+			/**
+			 * Moves the camera up or down. Foreground words shift more.
+			 */
+			cameracameraYHelp: () => LocalizedString;
+			/**
+			 * Turns the text left or right like a door on its hinges. One side comes closer to you.
+			 */
+			camerayawHelp: () => LocalizedString;
+			/**
+			 * Tips the text forward or backward. The top or bottom edge comes closer to you.
+			 */
+			cameratiltHelp: () => LocalizedString;
+			/**
+			 * Rotates the text like the hands of a clock. At 0°, the line stays level.
+			 */
+			camerarollHelp: () => LocalizedString;
+			/**
+			 * Shifts all text left or right on screen regardless of depth.
+			 */
+			cameraxHelp: () => LocalizedString;
+			/**
+			 * Shifts all text up or down on screen regardless of depth.
+			 */
+			camerayHelp: () => LocalizedString;
+			/**
+			 * Reverses the camera path while keeping the recitation order.
+			 */
+			camerareverseHelp: () => LocalizedString;
+			/**
+			 * Increase this time for slower entrances and exits. Fast recitation shortens the transition.
+			 */
+			cameratravelHelp: () => LocalizedString;
+			/**
+			 * Adjusts travel time to the length of each word or group. Turn off to set milliseconds.
+			 */
+			camerarelativeHelp: () => LocalizedString;
+			/**
+			 * Share of the word or group duration used to calculate travel time. Higher values slow the motion.
+			 */
+			cameraratioHelp: () => LocalizedString;
+			/**
+			 * Increase to bring the next word in earlier, before it is recited.
+			 */
+			cameraanticipateHelp: () => LocalizedString;
+			/**
+			 * Increase to keep the previous word visible longer after the next one starts.
+			 */
+			camerapersistHelp: () => LocalizedString;
+			/**
+			 * Share of the transition used for fading. At 100%, the fade lasts the whole transition.
+			 */
+			camerafadeDurationHelp: () => LocalizedString;
+			/**
+			 * Increase to make words more transparent midway through the fade.
+			 */
+			camerafadeIntensityHelp: () => LocalizedString;
+			/**
+			 * At 0%, progress is linear. Increase for softer starts and stops.
+			 */
+			cameraeaseHelp: () => LocalizedString;
+			/**
+			 * Minimum share of time reserved for reading between moves. A longer hold leaves less time for movement.
+			 */
+			cameraholdHelp: () => LocalizedString;
+			/**
+			 * Adds a gentle camera sway even while focused on one word.
+			 */
+			cameradriftHelp: () => LocalizedString;
+			/**
+			 * Sets the radius of the circle along which words are placed.
+			 */
+			cameraradiusHelp: () => LocalizedString;
+			/**
+			 * Number of positions around a full circle. More positions bring words closer together.
+			 */
+			camerapositionsHelp: () => LocalizedString;
+			/**
+			 * Sets the angle between words or their orientation, depending on the scene.
+			 */
+			cameraangleHelp: () => LocalizedString;
+			/**
+			 * Sets the vertical spacing between words. Negative values flip the rise.
+			 */
+			camerariseHelp: () => LocalizedString;
+			/**
+			 * Increases the separation between foreground and distant words.
+			 */
+			cameradepthHelp: () => LocalizedString;
+			/**
+			 * Moves words closer together or farther apart along the path.
+			 */
+			cameragapHelp: () => LocalizedString;
+			/**
+			 * Adds random offsets to make the arrangement less uniform.
+			 */
+			cameraspreadHelp: () => LocalizedString;
+			/**
+			 * Sets the amount of sideways movement through the tunnel.
+			 */
+			cameraoffsetHelp: () => LocalizedString;
+			/**
+			 * Shifts the point in the distance from which words seem to emerge.
+			 */
+			cameravanishHelp: () => LocalizedString;
+			/**
+			 * Makes the path curve more. Negative values bend it the other way.
+			 */
+			camerabendHelp: () => LocalizedString;
+			/**
+			 * Number of words or groups in each row before moving to the next.
+			 */
+			cameracolumnsHelp: () => LocalizedString;
+			/**
+			 * Changes the random arrangement of words. Reuse the same number to repeat it.
+			 */
+			cameraseedHelp: () => LocalizedString;
+			/**
+			 * Number of steps before the path repeats its curve.
+			 */
+			camerapointsHelp: () => LocalizedString;
+			/**
+			 * Turns the spiral around a horizontal axis instead of a vertical one.
+			 */
+			cameraaxisHelp: () => LocalizedString;
+			/**
+			 * Limits how far words can stray from the center of the scene.
+			 */
+			cameralimitHelp: () => LocalizedString;
+			/**
+			 * Sets how far words float up and down.
+			 */
+			camerafloatHelp: () => LocalizedString;
+			/**
+			 * Adjusts text size and position to keep it in view while reading.
+			 */
+			camerafitHelp: () => LocalizedString;
+			/**
+			 * Space that auto framing leaves around the text.
+			 */
+			cameramarginHelp: () => LocalizedString;
+			/**
+			 * Brightens or darkens the text in focus.
+			 */
+			cameralightHelp: () => LocalizedString;
+			/**
+			 * Positive values shift the text toward red, negative values toward blue.
+			 */
+			camerawarmthHelp: () => LocalizedString;
+			/**
+			 * How many earlier words or groups to keep visible beyond the transition.
+			 */
+			camerapreviousHelp: () => LocalizedString;
+			/**
+			 * How many upcoming words or groups to show before the transition starts.
+			 */
+			camerafollowingHelp: () => LocalizedString;
+			/**
+			 * Lower to dim neighboring words. At 0%, they are hidden outside transitions.
+			 */
+			cameraopacityHelp: () => LocalizedString;
+			/**
+			 * Size of nearby words relative to the focused word. At 50%, they are half size before perspective.
+			 */
+			camerasmallHelp: () => LocalizedString;
+			/**
+			 * Blurs neighboring words to draw attention to the recited word.
+			 */
+			camerablurHelp: () => LocalizedString;
+			/**
+			 * Higher values make distant words fade more quickly with distance.
+			 */
+			camerafalloffHelp: () => LocalizedString;
+			/**
+			 * Use Screen X and Y to frame text in 3D. Switch to 2D to select words.
+			 */
+			cameraGuide: () => LocalizedString;
+			/**
+			 * 3D
+			 */
+			cameraTab: () => LocalizedString;
+			/**
+			 * No 3D
+			 */
+			cameraNone: () => LocalizedString;
+			/**
+			 * Inherit track
+			 */
+			cameraInherit: () => LocalizedString;
+			/**
+			 * Preview in 2D
+			 */
+			cameraCompare: () => LocalizedString;
+			/**
+			 * End preview
+			 */
+			cameraEnd: () => LocalizedString;
+			/**
+			 * Motion paused by 3D
+			 */
+			cameraPaused: () => LocalizedString;
+			/**
+			 * Captions using block motion due to missing or inconsistent timing
+			 */
+			cameraMissing: () => LocalizedString;
+			/**
+			 * Automatic
+			 */
+			cameraAuto: () => LocalizedString;
+			/**
+			 * Per caption
+			 */
+			cameraBlock: () => LocalizedString;
+			/**
+			 * Word by word
+			 */
+			cameraWord: () => LocalizedString;
+			/**
+			 * Word groups
+			 */
+			cameraGroup: () => LocalizedString;
+			/**
+			 * Rhythm
+			 */
+			camerarhythm: () => LocalizedString;
+			/**
+			 * Words per group
+			 */
+			cameracount: () => LocalizedString;
+			/**
+			 * Motion intensity
+			 */
+			camerastrength: () => LocalizedString;
+			/**
+			 * Target size
+			 */
+			camerasize: () => LocalizedString;
+			/**
+			 * Camera
+			 */
+			cameraView: () => LocalizedString;
+			/**
+			 * Movement
+			 */
+			cameraPath: () => LocalizedString;
+			/**
+			 * Readability
+			 */
+			cameraLook: () => LocalizedString;
+			/**
+			 * Field of view
+			 */
+			camerafov: () => LocalizedString;
+			/**
+			 * Distance
+			 */
+			cameradistance: () => LocalizedString;
+			/**
+			 * Camera X
+			 */
+			cameracameraX: () => LocalizedString;
+			/**
+			 * Camera Y
+			 */
+			cameracameraY: () => LocalizedString;
+			/**
+			 * Yaw
+			 */
+			camerayaw: () => LocalizedString;
+			/**
+			 * Tilt
+			 */
+			cameratilt: () => LocalizedString;
+			/**
+			 * Roll
+			 */
+			cameraroll: () => LocalizedString;
+			/**
+			 * Reverse path
+			 */
+			camerareverse: () => LocalizedString;
+			/**
+			 * Transition (ms)
+			 */
+			cameratravel: () => LocalizedString;
+			/**
+			 * Relative duration
+			 */
+			camerarelative: () => LocalizedString;
+			/**
+			 * Transition (%)
+			 */
+			cameraratio: () => LocalizedString;
+			/**
+			 * Anticipation
+			 */
+			cameraanticipate: () => LocalizedString;
+			/**
+			 * Smoothing
+			 */
+			cameraease: () => LocalizedString;
+			/**
+			 * Minimum hold
+			 */
+			camerahold: () => LocalizedString;
+			/**
+			 * Drift
+			 */
+			cameradrift: () => LocalizedString;
+			/**
+			 * Radius
+			 */
+			cameraradius: () => LocalizedString;
+			/**
+			 * Positions
+			 */
+			camerapositions: () => LocalizedString;
+			/**
+			 * Angle
+			 */
+			cameraangle: () => LocalizedString;
+			/**
+			 * Height
+			 */
+			camerarise: () => LocalizedString;
+			/**
+			 * Depth
+			 */
+			cameradepth: () => LocalizedString;
+			/**
+			 * Spacing
+			 */
+			cameragap: () => LocalizedString;
+			/**
+			 * Spread
+			 */
+			cameraspread: () => LocalizedString;
+			/**
+			 * Side shift
+			 */
+			cameraoffset: () => LocalizedString;
+			/**
+			 * Vanishing point
+			 */
+			cameravanish: () => LocalizedString;
+			/**
+			 * Curvature
+			 */
+			camerabend: () => LocalizedString;
+			/**
+			 * Columns
+			 */
+			cameracolumns: () => LocalizedString;
+			/**
+			 * Random seed
+			 */
+			cameraseed: () => LocalizedString;
+			/**
+			 * Waypoints
+			 */
+			camerapoints: () => LocalizedString;
+			/**
+			 * Horizontal axis
+			 */
+			cameraaxis: () => LocalizedString;
+			/**
+			 * Maximum distance
+			 */
+			cameralimit: () => LocalizedString;
+			/**
+			 * Float amplitude
+			 */
+			camerafloat: () => LocalizedString;
+			/**
+			 * Neighbors per side
+			 */
+			cameraneighbors: () => LocalizedString;
+			/**
+			 * Show previous
+			 */
+			camerapast: () => LocalizedString;
+			/**
+			 * Show upcoming
+			 */
+			camerafuture: () => LocalizedString;
+			/**
+			 * Safe margin
+			 */
+			cameramargin: () => LocalizedString;
+			/**
+			 * Auto framing
+			 */
+			camerafit: () => LocalizedString;
+			/**
+			 * Screen X
+			 */
+			camerax: () => LocalizedString;
+			/**
+			 * Screen Y
+			 */
+			cameray: () => LocalizedString;
+			/**
+			 * Neighbor opacity
+			 */
+			cameraopacity: () => LocalizedString;
+			/**
+			 * Neighbor size
+			 */
+			camerasmall: () => LocalizedString;
+			/**
+			 * Depth blur
+			 */
+			camerablur: () => LocalizedString;
+			/**
+			 * Brightness
+			 */
+			cameralight: () => LocalizedString;
+			/**
+			 * Warmth
+			 */
+			camerawarmth: () => LocalizedString;
+			/**
+			 * Distance fade
+			 */
+			camerafalloff: () => LocalizedString;
 			/**
 			 * Animations
 			 */

@@ -34,6 +34,7 @@
 	import StyleTarget from '../styleEditor/StyleTarget.svelte';
 	import { renderThumbnails } from '../styleEditor/effectThumbnail';
 	import { studioLabels as studio } from '../styleEditor/studioLabels';
+	import CameraControls from './CameraControls.svelte';
 	import AnimationControls from './AnimationControls.svelte';
 	import AnimationTimeline from './AnimationTimeline.svelte';
 	import { animationUi as ui, browseAnimation } from './animationUi.svelte';
@@ -42,7 +43,7 @@
 	let { layer }: { layer: string } = $props();
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
 	const slots = $derived(
-		[0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+		[0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 			.filter((f) => supportsAnimation(scope, f))
 			.map((family) => ({
 				family,
@@ -73,6 +74,7 @@
 				};
 			})
 	);
+	const camera = $derived(getAnimation(scope, 13));
 	const selected = $derived(
 		slots.find((s) => s.family === ui.focused && s.animation?.variant === ui.variant) ??
 			slots.find((s) => s.family === ui.focused) ??
@@ -119,7 +121,7 @@
 			const variant = animation?.variant ?? -1;
 			if (($familyNames[family] + ' ' + name).toLocaleLowerCase().includes(q))
 				found.push({ family, variant, name });
-			if (animation && !cut) {
+			if (animation && !cut && family !== 13) {
 				const fields = animationFields(scope, family, animation);
 				for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
 					if (!fields[key]) continue;
@@ -196,7 +198,7 @@
 	<header class="flex items-center px-2.5 py-[5px] gap-2 border-b border-color text-sm">
 		<StyleTarget {layer} />
 	</header>
-	{#if !display.compact}<TextScope {layer} />{/if}
+	{#if !display.compact || selected?.family === 13}<TextScope {layer} />{/if}
 
 	<div class="border-b border-color bg-[var(--bg-primary)]/45 px-3.5 py-1.5">
 		<InspectorSearch
@@ -266,7 +268,7 @@
 					title={$familyNames[family]}>{$familyNames[family]}</span
 				>
 				<strong class="flex-1 min-w-0 break-words px-1">{name}</strong>
-				{#if animation && !cut}<button
+				{#if animation && !cut && family !== 13}<button
 						type="button"
 						class="material-icons-outlined"
 						title={$LL.common.reset()}
@@ -295,7 +297,13 @@
 						onclick={() => inheritAnimation(scope, family)}>{$labels.inherit()}</button
 					>{/if}
 				{#key selected.id}
-					{#if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
+					{#if family === 13}
+						<CameraControls {scope} />
+					{:else if (family < 3 || family === 12) && camera && camera.enabled !== false}
+						<button class="py-2 text-accent" type="button" onclick={() => browseAnimation(13)}
+							>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
+						>
+					{:else if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
 					{#if family === 11 && animation}
 						<details open class="border-t border-color">
 							<InspectorHeading title={$studio.appearance()} />
@@ -341,6 +349,12 @@
 </aside>
 
 <style>
+	.inspector [data-slot='13'] {
+		scrollbar-width: thin;
+	}
+	.inspector [data-slot='13']::-webkit-scrollbar {
+		display: block;
+	}
 	.inspector :global(.scope button) {
 		min-height: 24px;
 		color: var(--text-secondary);

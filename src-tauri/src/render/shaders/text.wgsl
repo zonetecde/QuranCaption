@@ -31,14 +31,16 @@ struct Quad {
     @location(3) ink: vec4f, @location(4) style: vec4f, @location(5) effect: vec4f,
     @location(6) motion: vec4f, @location(7) frame: vec4f, @location(8) animation: vec4f,
     @location(9) effect2: vec4f, @location(10) effect3: vec4f, @location(11) effect4: vec4f,
-    @location(12) effect5: vec4f, @location(13) effect6: vec4f) -> Quad {
+    @location(12) effect5: vec4f, @location(13) effect6: vec4f, @location(14) plane: vec4f) -> Quad {
     let uv = vec2f(f32(n & 1u),f32(n >> 1u));
     let local = uv * box_rect.zw + (2.0 * uv - 1.0) * (3.0 * style.y + 1.0 + select(0.0,style.w,style.x==2.0));
     let point=box_rect.xy+local;
     let at = tr.xy + mat2x2f(tr.z,tr.w,-tr.w+motion.x,tr.z+motion.y) * point;
-    let pixel = view.rect.xy + view.rect.zw * at / view.size.xy;
+    // La division homogène conserve la perspective des masques et du contour.
+    let w = 1.0 + dot(point - plane.xy, plane.zw);
+    let pixel = view.rect.xy * w + view.rect.zw * at / view.size.xy;
     var o: Quad;
-    o.pos = vec4f(pixel / view.size.zw * vec2f(2.0,-2.0) + vec2f(-1.0,1.0),0.0,1.0);
+    o.pos = vec4f(pixel / view.size.zw * vec2f(2.0,-2.0) + vec2f(-1.0,1.0)*w,0.0,w);
     o.local = local;
     o.area = area;
     // Les aplats n'ont pas de masque. Leurs coordonnées libres portent le filtre du calque.

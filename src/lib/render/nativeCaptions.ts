@@ -37,7 +37,7 @@ import { videoSchedule } from './nativeProject';
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 import { subtitleEchoLayers } from './subtitleEcho';
-import { animationKeys } from '$lib/classes/styles/definitions/animations';
+import { animationKeys, parseAnimation } from '$lib/classes/styles/definitions/animations';
 import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import QPC from '$lib/services/styles/FontProvider';
@@ -137,7 +137,9 @@ export type Layer = {
 	fades?: Required<ClipFades>;
 	background?: number[][];
 	times?: number[][];
+	links?: number[];
 	subtitle?: boolean;
+	sequence?: number;
 	curves?: Record<string, [number, number | string][]>;
 };
 
@@ -214,7 +216,7 @@ function content(
 	const arabic = id === 'arabic';
 	const timed =
 		!shared &&
-		isWordByWordVisualEnabled((k) => s[k] as string | boolean | number) &&
+		(!!s['animation-13'] || isWordByWordVisualEnabled((k) => s[k] as string | boolean | number)) &&
 		clips.every(
 			(c) =>
 				(c instanceof SubtitleClip || (arabic && c instanceof PredefinedSubtitleClip)) &&
@@ -258,6 +260,8 @@ function content(
 						else {
 							const timing = aligned && metadata.words[wordIndex];
 							const words = timing ? [times.length] : undefined;
+							if (timing && wordIndex && c.wordLinks?.includes(wordIndex))
+								(row.links ??= []).push(times.length);
 							if (timing)
 								times.push([
 									wordTimeMs(metadata.timeFrom, timing.start),
@@ -305,6 +309,17 @@ function content(
 							)
 							.filter(Boolean)
 					: [unique[i + Math.max(0, unique.length - visible.length)]].filter(Boolean);
+				// Une position absente ou ambiguë ne doit pas décaler les mots suivants.
+				if (
+					s['animation-13'] &&
+					(timing.length !== indexes.length ||
+						timing.some(
+							(w, j) =>
+								w.location &&
+								w.location !== [c.surah, c.verse, c.startWordIndex + indexes[j] + 1].join(':')
+						))
+				)
+					s['camera-block'] = true;
 				if (i || index) runs.push({ text: ' ', font });
 				const run: Run = {
 					text,
@@ -325,6 +340,7 @@ function content(
 				if (s['word-phonetics'] || s['word-translation'])
 					run.wordSource = [c.surah, c.verse, ...indexes.map((n) => c.startWordIndex + n)];
 				if (timed && timing.length) {
+					if (i && c.wordLinks?.includes(indexes[0])) (row.links ??= []).push(times.length);
 					run.words = [times.length];
 					times.push([
 						wordTimeMs(originS, Math.min(...timing.map((w) => w.start))),
@@ -362,6 +378,7 @@ function content(
 			for (const i of [...new Set(ranges.map((r) => r.arabicWordIndex))].sort((a, b) => a - b)) {
 				const w = words[i];
 				if (!w) continue;
+				if (links.has(i - 1) && c.wordLinks?.includes(i)) (row.links ??= []).push(times.length);
 				links.set(i, times.length);
 				times.push([wordTimeMs(originS, w.start), wordTimeMs(originS, w.end)]);
 			}
@@ -528,6 +545,14 @@ function layers(
 		const ref = merged?.firstClip ?? active;
 		const row: Layer = { id, styles: {}, z: source.z(id), runs: [], subtitle: true };
 		const s = values(source, row, ref?.id ?? bg?.id, time);
+		if (s['animation-13']) {
+			if (parseAnimation(s['animation-13'])?.enabled === false) delete s['animation-13'];
+			else {
+				delete s['animation-12'];
+				if (ref && 'alignmentMetadata' in ref && ref.needsWbwTimestampReview)
+					s['camera-block'] = true;
+			}
+		}
 		const timingMode = s['background-timing'];
 		if (s['background-enable'] || s['border-enable']) {
 			// Keep the default RGBA fill for animated panels. Explicit CSS still takes precedence.
@@ -842,6 +867,15 @@ export function nativeCaptions(
 		startTime = start;
 		endTime = end;
 		const rows = layers(source, start, active, bg, targets, size);
+		for (const row of rows) {
+			if (!row.styles['animation-13']) continue;
+			row.sequence ??= cursor;
+			const span = row.ranges?.[0];
+			if (span && bounds) {
+				if (span[0] <= bounds.startTime) row.styles['camera-no-prev'] = true;
+				if (bounds.endTime && span[1] >= bounds.endTime) row.styles['camera-no-next'] = true;
+			}
+		}
 		return {
 			start,
 			end,

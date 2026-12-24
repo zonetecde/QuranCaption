@@ -818,6 +818,7 @@ it('shares automatic WBW cuts with the editor without losing review flags or tou
 	const clip = track.clips[0] as SubtitleClip;
 	clip.comeFromIA = true;
 	clip.needsReview = true;
+	clip.wordLinks = [1, 2, 3];
 	const verse = new Verse(
 		1,
 		['a', 'b', 'c', 'd'].map((w) => new Word(w, w, w))
@@ -832,6 +833,8 @@ it('shares automatic WBW cuts with the editor without losing review flags or tou
 	download.mockResolvedValue('prepared');
 	const right = await splitSubtitleClipLocally(clip, 1, project);
 	expect(right).toMatchObject({ startWordIndex: 2, comeFromIA: true, needsReview: true });
+	expect(clip.wordLinks).toEqual([1]);
+	expect(right?.wordLinks).toEqual([1]);
 	expect(right!.alignmentMetadata?.words[0].start).toBe(0);
 	expect(history.undo()).toBe(true);
 	expect(encodeProject(project).content).toEqual(before.content);

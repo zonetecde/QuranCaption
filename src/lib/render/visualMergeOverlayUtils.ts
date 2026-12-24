@@ -96,6 +96,9 @@ export function getMergedClipsWithoutWordOverlap(
 
 		if (removedWords > 0) {
 			clonedClip.startWordIndex = nextStartWord;
+			clonedClip.wordLinks = clip.wordLinks
+				?.filter((i) => i > removedWords)
+				.map((i) => i - removedWords);
 			clonedClip.text = trimTextWords(clonedClip.text, removedWords, keptWordCount);
 			clonedClip.arabicInlineStyleRuns = trimInlineRunsAfterWordRemoval(
 				clonedClip.arabicInlineStyleRuns ?? [],

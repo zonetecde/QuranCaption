@@ -654,7 +654,7 @@ impl WordEffects {
 
 /// Conserve les masques déjà appliqués au même rectangle ou glyphe.
 pub(super) fn add_shader(q: &mut Instance, shader: Color) {
-    if let Some(slot) = q[8..].iter_mut().find(|v| v[0] == 0.) {
+    if let Some(slot) = q[8..14].iter_mut().find(|v| v[0] == 0.) {
         *slot = shader;
     }
 }

@@ -19,13 +19,11 @@
 		track,
 		target,
 		visible,
-		pinned,
 		replaced
 	}: {
 		track: SubtitleTrack | SpeechTrack;
 		target: string;
 		visible: ReturnType<SubtitleTrack['getClipsInRange']>;
-		pinned: boolean;
 		replaced?: ReadonlySet<number>;
 	} = $props();
 	type Junction = { left: TimedSubtitle; right: TimedSubtitle; joined: boolean };
@@ -61,6 +59,39 @@
 		}
 		return result;
 	});
+	let nearby = $state<number>();
+	/** Détecte la séparation la plus proche sans intercepter les gestes sur les clips.
+	 * @param {HTMLElement} layer Calque des commandes de la piste.
+	 * @returns {{destroy: () => void}} Retrait des écouteurs de la piste. */
+	function watchPointer(layer: HTMLElement) {
+		const lane = layer.parentElement!;
+		/** @param {PointerEvent} event Déplacement ou sortie de la piste.
+		 * @returns {void} Affiche au plus une commande à proximité. */
+		function update(event: PointerEvent): void {
+			let closest: number | undefined;
+			if (event.type === 'pointermove' && event.pointerType === 'mouse' && !event.buttons) {
+				const x = event.clientX - layer.getBoundingClientRect().left;
+				let distance = 24;
+				for (const edge of junctions) {
+					const gap = Math.abs(timeToPixels(edge.right.startTime, zoom) - x);
+					if (gap < distance) {
+						closest = edge.left.id;
+						distance = gap;
+					}
+				}
+			}
+			nearby = closest;
+		}
+		lane.addEventListener('pointermove', update, true);
+		lane.addEventListener('pointerleave', update);
+		return {
+			/** @returns {void} Libère les écouteurs au démontage. */
+			destroy() {
+				lane.removeEventListener('pointermove', update, true);
+				lane.removeEventListener('pointerleave', update);
+			}
+		};
+	}
 	/** @param {Junction} edge Frontière. @param {string} id Calque. @param {boolean} split Séparer.
 	 * @returns {void} Applique la commande dans la session propriétaire. */
 	function change(edge: Junction, id: string, split: boolean): void {
@@ -71,7 +102,10 @@
 	}
 </script>
 
-<div class="absolute left-[var(--timeline-header)] inset-y-0 right-0 z-[14] pointer-events-none">
+<div
+	use:watchPointer
+	class="absolute left-[var(--timeline-header)] inset-y-0 right-0 z-[14] pointer-events-none"
+>
 	{#each junctions as edge (edge.left.id)}
 		{@const label = edge.joined
 			? $LL.editor.splitVisualMergeHere()
@@ -79,8 +113,8 @@
 		<button
 			class="timeline-quick-merge-button"
 			data-timeline-menu
-			class:joined={edge.joined}
-			class:pinned
+			aria-pressed={edge.joined}
+			class:approach={nearby === edge.left.id}
 			data-left-clip-id={edge.left.id}
 			data-right-clip-id={edge.right.id}
 			data-timeline-position-ms={edge.right.startTime}
@@ -119,7 +153,7 @@
 				menu?.show(e);
 			}}
 		>
-			<span class="material-icons-outlined">link</span>
+			<span class="material-icons-outlined">{edge.joined ? 'link_off' : 'link'}</span>
 		</button>
 	{/each}
 </div>
@@ -158,48 +192,6 @@
 
 <style>
 	button {
-		position: absolute;
 		bottom: 1px;
-		transform: translateX(-50%);
-		pointer-events: auto;
-		display: grid;
-		place-items: center;
-		cursor: pointer;
-		width: 18px;
-		height: 15px;
-		border-radius: 6px;
-		overflow: hidden;
-		background: #dcecff;
-		color: #19354b;
-		opacity: 0;
-		box-shadow: 0 1px 5px #0005;
-	}
-	span {
-		font-size: 15px !important;
-		transform: rotate(-40deg);
-	}
-	.joined {
-		opacity: 0.88;
-		background: #112431;
-		color: #78dccc;
-		height: 15px;
-		width: 17px;
-	}
-	button:hover,
-	button:focus-visible,
-	.pinned {
-		opacity: 1;
-	}
-	.joined:hover span {
-		font-size: 0 !important;
-	}
-	.joined:hover span::after {
-		content: 'link_off';
-		font-size: 15px;
-	}
-	@media (hover: none) {
-		button {
-			opacity: 1;
-		}
 	}
 </style>

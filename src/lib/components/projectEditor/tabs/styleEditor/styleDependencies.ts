@@ -56,7 +56,7 @@ export function getWordByWordHintTarget(scope: EffectScope): 'arabic' | 'transla
 
 /** @param {Clip} clip Source clip. @param {string} target Translation edition.
  * @returns {boolean} Whether a word range is mapped for this edition. */
-function hasMapping(clip: Clip, target: string): boolean {
+export function hasMapping(clip: Clip, target: string): boolean {
 	if (!(clip instanceof ClipWithTranslation)) return false;
 	const translation = clip.translations?.[target];
 	if (translation instanceof SpeechTranslation)

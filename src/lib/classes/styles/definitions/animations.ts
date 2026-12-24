@@ -13,7 +13,8 @@ export const animationKeys = [
 	'animation-9',
 	'animation-10',
 	'animation-11',
-	'animation-12'
+	'animation-12',
+	'animation-13'
 ] as const;
 
 /** Offsets use the font size as a unit so the design follows the subtitle on every canvas. */
@@ -129,6 +130,102 @@ export const subtitleEchoes = [
 	}
 ];
 
+/** Layout controls in native variant order. Common values use logical frame percentages. */
+export const cameraLayouts = [
+	['radius', 'positions', 'angle', 'rise'],
+	['depth', 'vanish', 'offset', 'rise'],
+	['radius', 'angle', 'rise', 'axis'],
+	['gap', 'spread', 'rise', 'depth', 'float', 'seed'],
+	['columns', 'gap', 'rise', 'bend'],
+	['rise', 'depth', 'gap', 'angle'],
+	['gap', 'spread', 'depth', 'limit', 'seed'],
+	['points', 'bend', 'gap', 'rise'],
+	['gap', 'depth', 'angle'],
+	['gap', 'angle'],
+	['radius', 'angle'],
+	['gap', 'rise', 'depth', 'bend'],
+	['gap', 'rise', 'depth'],
+	['radius', 'angle', 'rise', 'bend'],
+	['gap', 'depth']
+] as const;
+
+/** Default, minimum, maximum and optional step for each camera setting. */
+export const cameraControls = {
+	rhythm: [0, 0, 3],
+	count: [2, 2, 12],
+	strength: [80, 0, 150],
+	size: [100, 30, 240],
+	fov: [64, 35, 105],
+	distance: [0, -30, 180],
+	cameraX: [0, -50, 50],
+	cameraY: [0, -40, 40],
+	yaw: [0, -50, 50],
+	tilt: [0, -45, 45],
+	roll: [0, -45, 45],
+	reverse: [0, 0, 1],
+	travel: [640, 0, 3000],
+	relative: [0, 0, 1],
+	ratio: [25, 1, 50],
+	transition: [0, 0, 2],
+	anticipate: [50, 0, 100],
+	persist: [50, 0, 100],
+	fadeDuration: [100, 10, 100],
+	fadeIntensity: [100, 25, 200],
+	groupHighlight: [0, 0, 1],
+	previous: [2, 0, 4],
+	following: [2, 0, 4],
+	ease: [90, 0, 100],
+	hold: [10, 0, 95],
+	drift: [3, 0, 20],
+	radius: [100, 70, 200],
+	positions: [14, 4, 30],
+	angle: [26, 15, 65],
+	rise: [8, -35, 35],
+	depth: [38, 5, 85],
+	gap: [42, 15, 100],
+	spread: [25, 0, 70],
+	offset: [24, -55, 55],
+	vanish: [12, -50, 50],
+	bend: [35, -50, 85],
+	columns: [3, 2, 10],
+	seed: [17, 0, 9999],
+	points: [6, 3, 14],
+	axis: [0, 0, 1],
+	limit: [60, 10, 120],
+	float: [4, 0, 20],
+	neighbors: [2, 0, 4],
+	past: [1, 0, 1],
+	future: [1, 0, 1],
+	margin: [7, 0, 30],
+	fit: [1, 0, 1],
+	x: [0, -50, 50],
+	y: [0, -50, 50],
+	opacity: [35, 0, 100],
+	small: [65, 15, 110],
+	blur: [1.3, 0, 6, 0.1],
+	light: [100, 40, 180],
+	warmth: [0, -50, 50],
+	falloff: [100, 0, 200]
+} as const;
+export type CameraKey = keyof typeof cameraControls;
+export type CameraSettings = Partial<Record<CameraKey, number>>;
+
+/** @param {CameraSettings} settings Serialized scene parameters. @returns {boolean} Reject unsafe projection ranges. */
+function validCamera(settings: CameraSettings): boolean {
+	return (
+		!!settings &&
+		typeof settings === 'object' &&
+		!Array.isArray(settings) &&
+		Object.entries(settings).every(([key, v]) => {
+			if (!Object.hasOwn(cameraControls, key)) return false;
+			const [, min, max, step] = cameraControls[key as CameraKey];
+			return (
+				Number.isFinite(v) && v >= min && v <= max && (step !== undefined || Number.isInteger(v))
+			);
+		})
+	);
+}
+
 export const animationVariantCounts = [
 	32,
 	32,
@@ -142,7 +239,8 @@ export const animationVariantCounts = [
 	8,
 	8,
 	14,
-	subtitleEchoes.length
+	subtitleEchoes.length,
+	cameraLayouts.length
 ] as const;
 
 export const animationProperties = animationKeys.map((id) => ({
@@ -156,6 +254,8 @@ export const animationProperties = animationKeys.map((id) => ({
 
 export type Animation = {
 	variant: number;
+	camera?: CameraSettings;
+	views?: Record<number, CameraSettings>;
 	appearance?: WordAppearance;
 	additional?: Animation[];
 	enabled?: boolean;
@@ -211,6 +311,19 @@ export function validAnimation(key: string, value: string): boolean {
 	try {
 		const a = parseAnimation(value);
 		if (!a || !(a.variant < animationVariantCounts[family])) return false;
+		if (family === 13)
+			return (
+				a.additional === undefined &&
+				(a.enabled === undefined || typeof a.enabled === 'boolean') &&
+				(a.camera === undefined || validCamera(a.camera)) &&
+				(a.views === undefined ||
+					(!!a.views &&
+						typeof a.views === 'object' &&
+						!Array.isArray(a.views) &&
+						Object.entries(a.views).every(
+							([key, v]) => Object.hasOwn(cameraLayouts, key) && validCamera(v)
+						)))
+			);
 		if (a.additional !== undefined) {
 			if (
 				family < 2 ||

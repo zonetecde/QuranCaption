@@ -47,6 +47,7 @@
 			?.querySelector('[data-animation="' + selected + '"]')
 			?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
 	});
+	const camera = $derived(getAnimation(scope, 13));
 	const timelineState = $derived(scope.project.projectEditorState.timeline);
 	const timeline = $derived(scope.project.content.timeline);
 	const track = $derived(timeline.getSubtitleTrack());
@@ -176,7 +177,8 @@
 <div class="lanes" bind:this={list}>
 	{#each slots as { id, family, animation, local, name, cut } (id)}
 		{@const dragging = drag?.family === family && drag.animation.variant === animation?.variant}
-		{@const disabled = animation?.enabled === false}
+		{@const paused = !!camera && camera.enabled !== false && (family < 3 || family === 12)}
+		{@const disabled = paused || animation?.enabled === false}
 		{@const active = dragging && drag?.draft ? drag.draft : animation}
 		{@const window =
 			active && !cut && duration > 0
@@ -185,17 +187,24 @@
 		{@const fixed = active && (active.sync === 'fixed' || (!active.sync && family < 2))}
 		{@const detail =
 			animation && !cut
-				? fixed
-					? (window && family < 2
-							? Math.round(window.right - window.left)
-							: (active?.duration ?? (family < 2 ? 1000 : 500))) +
-						' ' +
-						$labels.ms()
-					: animation.sync === 'word'
-						? $labels.wordShort()
-						: animation.sync === 'ayah'
-							? $labels.ayahShort()
-							: $labels.clipShort()
+				? family === 13
+					? [
+							$labels.cameraAuto(),
+							$labels.cameraBlock(),
+							$labels.cameraWord(),
+							$labels.cameraGroup()
+						][animation.camera?.rhythm ?? 0]
+					: fixed
+						? (window && family < 2
+								? Math.round(window.right - window.left)
+								: (active?.duration ?? (family < 2 ? 1000 : 500))) +
+							' ' +
+							$labels.ms()
+						: animation.sync === 'word'
+							? $labels.wordShort()
+							: animation.sync === 'ayah'
+								? $labels.ayahShort()
+								: $labels.clipShort()
 				: ''}
 		<div
 			class="lane"
@@ -256,7 +265,7 @@
 						style:left={(100 * (window.start - domain[0] + window.left)) / duration + '%'}
 						style:width={(100 * (window.right - window.left)) / duration + '%'}
 					>
-						{#if animation.sync !== 'word'}
+						{#if family !== 13 && !paused && animation.sync !== 'word'}
 							{#each ['left', 'right'] as side (side)}
 								<button
 									type="button"
@@ -299,6 +308,7 @@
 				</div>
 			{/if}
 			{#if animation && !cut}<button
+					disabled={paused}
 					type="button"
 					class="material-icons-outlined eye"
 					title={disabled ? $labels.enabled() : $labels.disabled()}

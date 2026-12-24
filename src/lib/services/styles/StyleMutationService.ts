@@ -12,7 +12,6 @@ import { normalizeTimedOverlayRanges } from './TimedOverlayRanges';
 
 export type StyleMutationResult = {
 	refreshPreview: boolean;
-	showTajweedWarning: boolean;
 };
 
 type StyleMutationOptions = {
@@ -82,11 +81,10 @@ export function applyStyleMutation(options: StyleMutationOptions): StyleMutation
  */
 function mutateStyle(options: StyleMutationOptions): StyleMutationResult {
 	if (options.clipIds.length > 1) {
-		const result = { refreshPreview: false, showTajweedWarning: false };
+		const result = { refreshPreview: false };
 		for (const id of options.clipIds) {
 			const one = mutateStyle({ ...options, clipIds: [id] });
 			result.refreshPreview ||= one.refreshPreview;
-			result.showTajweedWarning ||= one.showTajweedWarning;
 		}
 		return result;
 	}
@@ -101,8 +99,7 @@ function mutateStyle(options: StyleMutationOptions): StyleMutationResult {
 			styles.setKeyframe(options.style.id as StyleName, options.time, value, options.clipIds);
 		} else options.style.setKeyframe(options.time, value);
 		return {
-			refreshPreview: true,
-			showTajweedWarning: false
+			refreshPreview: true
 		};
 	}
 	const result = applyArabicStyleInvariants(options, value);
@@ -110,8 +107,7 @@ function mutateStyle(options: StyleMutationOptions): StyleMutationResult {
 
 	return {
 		refreshPreview:
-			result.refreshPreview || PREVIEW_LAYOUT_STYLE_IDS.has(options.style.id as StyleName),
-		showTajweedWarning: result.showTajweedWarning
+			result.refreshPreview || PREVIEW_LAYOUT_STYLE_IDS.has(options.style.id as StyleName)
 	};
 }
 
@@ -142,17 +138,17 @@ function applyScopedValue(options: StyleMutationOptions, value: Style['value']):
  * Maintient la cohérence entre le mushaf et la police arabe.
  * @param {StyleMutationOptions} options Contexte de mutation.
  * @param {Style['value']} value Valeur normalisée.
- * @returns {{handled: boolean; refreshPreview: boolean; showTajweedWarning: boolean}} Résultat de l'invariant.
+ * @returns {{handled: boolean; refreshPreview: boolean}} Résultat de l'invariant.
  */
 function applyArabicStyleInvariants(
 	options: StyleMutationOptions,
 	value: Style['value']
-): { handled: boolean; refreshPreview: boolean; showTajweedWarning: boolean } {
+): { handled: boolean; refreshPreview: boolean } {
 	if (
 		(options.target !== 'arabic' && options.target !== 'arabic-quran') ||
 		typeof value !== 'string'
 	) {
-		return { handled: false, refreshPreview: false, showTajweedWarning: false };
+		return { handled: false, refreshPreview: false };
 	}
 
 	const arabicStyles = options.videoStyle.getStylesOfTarget(options.target);
@@ -185,7 +181,7 @@ function applyArabicStyleInvariants(
 						: 'QPC2';
 				arabicStyles.setStyleForClips([clipId], 'font-family', font);
 			}
-			return { handled: true, refreshPreview: true, showTajweedWarning: false };
+			return { handled: true, refreshPreview: true };
 		}
 		arabicStyles.setStyle('riwayah', value);
 		const mushaf = String(arabicStyles.findStyle('mushaf-style')?.value ?? 'Uthmani');
@@ -195,7 +191,7 @@ function applyArabicStyleInvariants(
 				? 'IndoPak'
 				: 'QPC2';
 		arabicStyles.setStyle('font-family', font);
-		return { handled: true, refreshPreview: true, showTajweedWarning: false };
+		return { handled: true, refreshPreview: true };
 	}
 
 	if (options.style.id === 'mushaf-style') {
@@ -209,7 +205,7 @@ function applyArabicStyleInvariants(
 					? 'QPC2'
 					: 'Hafs';
 		arabicStyles.setStyle('font-family', font);
-		return { handled: true, refreshPreview: true, showTajweedWarning: value === 'Tajweed' };
+		return { handled: true, refreshPreview: true };
 	}
 
 	if (options.style.id === 'font-family' && options.clipIds.length === 0) {
@@ -221,5 +217,5 @@ function applyArabicStyleInvariants(
 		}
 	}
 
-	return { handled: false, refreshPreview: false, showTajweedWarning: false };
+	return { handled: false, refreshPreview: false };
 }

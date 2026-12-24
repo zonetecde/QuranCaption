@@ -133,8 +133,6 @@ export default {
 		'Au moins un sous-titre dans la timeline doit avoir des horodatages mot par mot avant de diviser les sous-titres longs.',
 	noWbwTimestampsError:
 		'Ce sous-titre a été généré sans horodatages mot par mot. Activez « Inclure les horodatages mot par mot » dans les paramètres de segmentation, puis relancez la segmentation.',
-	tajweedFontWarning:
-		'Le tajweed nécessite une connexion Internet pour charger sa police. Le repli vers QPC2 est automatique si indisponible. La couleur du texte tajweed est actuellement forcée en noir et vous ne pouvez pas la modifier.',
 	splitApplied: '{count} {{count:découpe appliquée|découpes appliquées}} automatiquement.',
 	calculatingSplitPoint: 'Calcul du point de division...',
 	subtitleSplitApplied: 'Division de sous-titre appliquée.',

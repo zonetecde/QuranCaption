@@ -22,6 +22,7 @@
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import { display } from '$lib/runes/display.svelte';
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
+	import { installResource, library } from '$lib/services/translations/translationCatalog.svelte';
 	import RiwayahProvider, {
 		getRiwayahForFontFamily,
 		isNonHafsRiwayah
@@ -408,12 +409,10 @@
 					applyBaseValue: (next) => (peer.style.value = next)
 				});
 				mutationResult.refreshPreview ||= result.refreshPreview;
-				mutationResult.showTajweedWarning ||= result.showTajweedWarning;
 			}
 			return mutationResult;
 		});
 		if (result.refreshPreview) globalState.updateVideoPreviewUI();
-		if (result.showTajweedWarning) toast($LL.editor.tajweedFontWarning());
 	}
 
 	/** @returns {Promise<void>} Restore the factory value and clear its curve without replacing sibling properties. */
@@ -511,7 +510,8 @@
 		const owner = style;
 		const reading = style.id === 'riwayah' ? value : getRiwayahForFontFamily(value);
 		try {
-			if (isNonHafsRiwayah(reading)) await RiwayahProvider.prefetch(reading);
+			if (value === 'Tajweed' && library.failures.qpc4) await installResource('qpc4');
+			else if (isNonHafsRiwayah(reading)) await RiwayahProvider.prefetch(reading);
 			else if (value === 'QPC1' || value === 'QPC2')
 				await QPCFontProvider.loadLayout(value === 'QPC1' ? '1' : '2');
 		} catch (error) {

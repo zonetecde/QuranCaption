@@ -64,7 +64,7 @@ describe('style architecture modules', () => {
 			applyBaseValue: (value) => (opacityStyle.value = value)
 		});
 
-		expect(result).toEqual({ refreshPreview: true, showTajweedWarning: true });
+		expect(result).toEqual({ refreshPreview: true });
 		expect(fontStyle.value).toBe('QPC2');
 		expect(videoStyle.getStylesOfTarget('arabic').getEffectiveValue('opacity', 42)).toBe(0.4);
 		expect(coerceStyleValue(opacityStyle, '0.75')).toBe(0.75);

@@ -1825,10 +1825,6 @@ type RootTranslation = {
 		 */
 		noWbwTimestampsError: string;
 		/**
-		 * T​a​j​w​e​e​d​ ​r​e​q​u​i​r​e​s​ ​a​n​ ​i​n​t​e​r​n​e​t​ ​c​o​n​n​e​c​t​i​o​n​ ​t​o​ ​l​o​a​d​ ​i​t​s​ ​f​o​n​t​.​ ​F​a​l​l​b​a​c​k​ ​t​o​ ​Q​P​C​2​ ​i​s​ ​a​u​t​o​m​a​t​i​c​ ​i​f​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​T​a​j​w​e​e​d​ ​t​e​x​t​ ​c​o​l​o​r​ ​i​s​ ​c​u​r​r​e​n​t​l​y​ ​f​o​r​c​e​d​ ​t​o​ ​b​l​a​c​k​,​ ​a​n​d​ ​y​o​u​ ​c​a​n​n​o​t​ ​c​h​a​n​g​e​ ​i​t​.
-		 */
-		tajweedFontWarning: string;
-		/**
 		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​ ​s​p​l​i​t​|​s​u​b​t​i​t​l​e​ ​s​p​l​i​t​s​}​}​ ​a​p​p​l​i​e​d​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
 		 * @param {number} count
 		 */
@@ -21477,10 +21473,6 @@ export type TranslationFunctions = {
 		 * This subtitle was generated without word-by-word timestamps. Enable "Include word-by-word timestamps" in Segmentation settings, then run the segmentation again.
 		 */
 		noWbwTimestampsError: () => LocalizedString;
-		/**
-		 * Tajweed requires an internet connection to load its font. Fallback to QPC2 is automatic if unavailable. Tajweed text color is currently forced to black, and you cannot change it.
-		 */
-		tajweedFontWarning: () => LocalizedString;
 		/**
 		 * {count} {{subtitle split|subtitle splits}} applied automatically.
 		 */

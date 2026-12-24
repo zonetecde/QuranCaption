@@ -132,8 +132,6 @@ export default {
 		'At least one subtitle in the timeline must have word-by-word timestamps before splitting long subtitles.',
 	noWbwTimestampsError:
 		'This subtitle was generated without word-by-word timestamps. Enable "Include word-by-word timestamps" in Segmentation settings, then run the segmentation again.',
-	tajweedFontWarning:
-		'Tajweed requires an internet connection to load its font. Fallback to QPC2 is automatic if unavailable. Tajweed text color is currently forced to black, and you cannot change it.',
 	splitApplied: '{count:number} {{count:subtitle split|subtitle splits}} applied automatically.',
 	calculatingSplitPoint: 'Calculating the split point...',
 	subtitleSplitApplied: 'Subtitle split applied.',

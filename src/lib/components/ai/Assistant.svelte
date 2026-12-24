@@ -482,8 +482,6 @@
 			entry.diffs = plan.diffs;
 			if (action === 'apply') {
 				if (plan.diffs.length) await plan.apply();
-				if (plan.diffs.some((d) => d.key === 'mushaf-style' && d.after === 'Tajweed'))
-					tip = $LL.editor.tajweedFontWarning();
 				entry.state = 'applied';
 				AnalyticsService.increment('dotty_accepted');
 				if (proposal.batch && collective.report.some((line) => !line.startsWith('✓'))) {

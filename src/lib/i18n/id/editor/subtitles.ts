@@ -133,8 +133,6 @@ export default {
 		'Setidaknya satu takarir di linimasa harus memiliki penanda waktu per kata sebelum takarir panjang dapat dibagi.',
 	noWbwTimestampsError:
 		'Takarir ini dibuat tanpa penanda waktu per kata. Aktifkan "Sertakan penanda waktu per kata" di pengaturan Segmentasi, lalu jalankan kembali segmentasi.',
-	tajweedFontWarning:
-		'Tajwid memerlukan koneksi internet untuk memuat font. Jika font tidak tersedia, QPC2 akan digunakan secara otomatis. Saat ini teks tajwid selalu berwarna hitam dan warnanya tidak dapat diubah.',
 	splitApplied: 'Jumlah pemisahan takarir otomatis: {count}.',
 	calculatingSplitPoint: 'Menghitung titik pemisahan...',
 	subtitleSplitApplied: 'Takarir telah dipisahkan.',

@@ -124,6 +124,8 @@ export default {
 		'line-background-color': 'Set the color of the background bar',
 		'line-background-position': 'Adjust the vertical position of the bar relative to the text',
 		'line-background-height': 'Adjust the height of the background bar',
+		'line-background-3d':
+			'In 3D, show a bar behind each visible word or crossfade between active words. Linked words share a bar.',
 		'line-background-roundness':
 			'Adjust corner roundness: 0% for square corners, 100% for fully rounded ends',
 		effects: 'Add visual effects and filters to enhance subtitle appearance',

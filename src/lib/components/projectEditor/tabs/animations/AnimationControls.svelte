@@ -5,7 +5,13 @@
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { subtitleEchoes, type Animation } from '$lib/classes/styles/definitions/animations';
+	import {
+		animationDesign,
+		designBounds,
+		type AnimationDesign,
+		subtitleEchoes,
+		type Animation
+	} from '$lib/classes/styles/definitions/animations';
 	import {
 		updateAnimation,
 		defaultAnimation,
@@ -26,6 +32,8 @@
 		quick = false
 	}: { scope: EffectScope; family: number; animation: Animation; quick?: boolean } = $props();
 	const prefix = $props.id();
+	const defaultsDesign = $derived(animationDesign(family, a.variant));
+	const designKeys = $derived(Object.keys(defaultsDesign ?? {}) as (keyof AnimationDesign)[]);
 	const edge = $derived(family < 2);
 	const ayah = $derived(!!scope.styles && scope.project.kind === 'recitation');
 	const sync = $derived(a.sync ?? (edge ? 'fixed' : 'clip'));
@@ -125,6 +133,62 @@
 	</div>
 {/snippet}
 <div class="controls">
+	{#if defaultsDesign}
+		<details open>
+			<InspectorHeading title={$labels.designLook()} />
+			<p class="text-xs text-secondary py-2">
+				{defaultsDesign.borderWidth !== undefined ? $labels.designHint() : $labels.designScale()}
+			</p>
+			{#each designKeys as key (key)}
+				{@const value = a.design?.[key] ?? defaultsDesign[key]!}
+				{@const label = $labels[`design${key}`]()}
+				<div class="field" data-field={'design' + key}>
+					<label for={prefix + '-' + key}>{label}</label>
+					{#if typeof value === 'boolean'}
+						<div class="flex justify-end">
+							<StyleToggle
+								id={prefix + '-' + key}
+								{label}
+								mixed={false}
+								checked={value}
+								onChange={(v) =>
+									change({ design: { ...defaultsDesign, ...a.design, borderEnabled: v } })}
+							/>
+						</div>
+					{:else if typeof value === 'string'}
+						<ColorControl
+							{value}
+							onChange={(v) => {
+								if (typeof v === 'string' && /^#[a-f0-9]{6}$/i.test(v))
+									change({ design: { ...defaultsDesign, ...a.design, [key]: v } });
+							}}
+						/>
+					{:else}
+						{@const bounds = designBounds[key as keyof typeof designBounds]}
+						<div class="numeric">
+							<NumberControl
+								id={prefix + '-' + key}
+								inspectorLabel={label}
+								style={{ valueMin: bounds[0], valueMax: bounds[1], step: 1 }}
+								unit={key === 'travel' ? $labels.ms() : key === 'count' ? '' : '%'}
+								{value}
+								onChange={(v) => {
+									if (v !== '' && Number.isFinite(Number(v)))
+										change({
+											design: {
+												...defaultsDesign,
+												...a.design,
+												[key]: Math.max(bounds[0], Math.min(bounds[1], Math.round(Number(v))))
+											}
+										});
+								}}
+							/>
+						</div>
+					{/if}
+				</div>
+			{/each}
+		</details>
+	{/if}
 	{#if family === 12}
 		{@const defaults = defaultAnimation(family, a.variant)}
 		{@const colors =

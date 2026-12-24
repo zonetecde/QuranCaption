@@ -1406,7 +1406,7 @@
 									inert={exporting}
 									class:resizable
 									class:emptyVideo={isAndroid &&
-										openMedia &&
+										(openMedia || subtitleActions) &&
 										track.type === TrackType.Video &&
 										!track.clips.length &&
 										!lane.flags.height}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { tick } from 'svelte';
@@ -254,9 +255,11 @@
 					<span class="muted">{$desk.editHint({ key: addKey || $desk.save() })}</span>
 				{:else if overwritten}
 					<span class="text-amber-400"
-						>{overwritten === 1
-							? $desk.overwriteOne()
-							: $desk.overwriteMany({ count: overwritten })}</span
+						>{isAndroid && compact
+							? $desk.overwriteShort({ count: overwritten })
+							: overwritten === 1
+								? $desk.overwriteOne()
+								: $desk.overwriteMany({ count: overwritten })}</span
 					>
 				{:else if cursor <= start}
 					<span class="text-amber-400">{$LL.editor.endTimeMustBeGreater()}</span>
@@ -286,6 +289,18 @@
 					void words?.selectAllWords();
 				}}><span class="material-icons-outlined">select_all</span>{$desk.full()}</button
 			>
+			{#if isAndroid && compact}
+				<button
+					class="phrases"
+					aria-label={$LL.editor.recitationIntro.basmala() + ', ' + $desk.preset()}
+					aria-haspopup="dialog"
+					title={$desk.presetHelp()}
+					onclick={() => (menu = 'presets')}
+				>
+					<Icon name="Plus" size={14} />{$LL.editor.recitationIntro.basmala()}
+					<Icon name="ChevronDown" size={14} />
+				</button>
+			{/if}
 			<button aria-label={$LL.common.actions()} onclick={() => (menu = 'words')}
 				><Icon name="Ellipsis" /></button
 			>
@@ -343,7 +358,12 @@
 				if (e.target === e.currentTarget) close();
 			}}
 		>
-			<section class="popup" class:display-options={menu === 'display'} use:modalSheet={close}>
+			<section
+				class="popup"
+				class:phrase-sheet={isAndroid && compact && menu === 'presets'}
+				class:display-options={menu === 'display'}
+				use:modalSheet={close}
+			>
 				{#if compact}<div class="handle" aria-hidden="true"></div>{/if}
 				{#if menu === 'display'}
 					{#if compact}<div class="-mx-3 mb-2">
@@ -387,7 +407,11 @@
 						>
 					</div>
 				{:else if menu === 'presets'}
-					<SubtitlePresetPicker onClose={close} onAddQuranSubtitle={addSubtitle} />
+					<SubtitlePresetPicker
+						mobile={isAndroid && compact}
+						onClose={close}
+						onAddQuranSubtitle={addSubtitle}
+					/>
 				{:else}
 					{#if compact}<div class="-mx-3 mb-2">
 							<ModalHeader icon="edit" title={$desk.actions()} {close} />
@@ -892,6 +916,41 @@
 		}
 		.range button {
 			min-width: 36px;
+		}
+		.selection:has(.phrases) {
+			container-type: inline-size;
+		}
+		.range:has(.phrases) {
+			max-width: calc(100% - 8px);
+			gap: 1px;
+		}
+		.range .phrases {
+			border-inline-end: 1px solid var(--border-color);
+			border-radius: 0;
+			font-weight: 500;
+		}
+		.popup.phrase-sheet {
+			display: flex;
+			flex-direction: column;
+			padding: 0 0 var(--modal-bottom);
+			overflow: hidden;
+		}
+		@container (width < 400px) {
+			.range:has(.phrases) button {
+				padding-inline: 5px;
+			}
+			.range:has(.phrases) .full span {
+				display: none;
+			}
+		}
+		@container (width < 360px) {
+			.range .phrases :global(svg:first-child) {
+				display: none;
+			}
+			.range:has(.phrases) button {
+				min-width: 30px;
+				padding-inline: 3px;
+			}
 		}
 		.caption-label {
 			margin-bottom: 7px;

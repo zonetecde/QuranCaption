@@ -1,5 +1,6 @@
 //! Données des légendes, état des styles et cache partagé par l'aperçu et le rendu final.
 mod camera;
+mod design;
 mod geometry;
 mod glyphs;
 mod layout;

@@ -510,14 +510,21 @@ fn animation_catalogue_pixels() {
         let count = match family {
             0 | 1 => 32,
             2 => 16,
-            11 => 14,
-            _ => 8,
+            11 => 20,
+            _ => 14,
         };
         for variant in 0..count {
             let timed = |v| {
                 matches!(
                     (family, v),
-                    (3, 4 | 7) | (4 | 7 | 8, 7) | (9, 3) | (10, 2) | (11, _)
+                    (3, 4 | 7 | 8 | 10 | 11 | 13)
+                        | (4 | 7 | 8, 7)
+                        | (4, 9 | 12)
+                        | (7, 11)
+                        | (8, 12)
+                        | (9, 3 | 11 | 13)
+                        | (10, 2 | 13)
+                        | (11, _)
                 )
             };
             let mut styles = json!({
@@ -613,7 +620,7 @@ fn animation_catalogue_pixels() {
                     "Cumul complet {family}"
                 );
             }
-            if family == 11 {
+            if family == 11 && variant < 14 {
                 for (field, value) in [("fadeIn", 450), ("fadeOut", 1800), ("moveDuration", 400)] {
                     if field == "moveDuration" && variant != 3 {
                         continue;
@@ -623,7 +630,7 @@ fn animation_catalogue_pixels() {
                 }
             }
             // Les pauses figent la progression, sauf la rémanence après le mot.
-            if (family, variant) != (11, 7) {
+            if !matches!((family, variant), (11, 7) | (4, 12)) {
                 for i in [0, 4, 9] {
                     assert_eq!(words[i], words[i + 1], "Pause {family}/{variant} à {i}");
                 }

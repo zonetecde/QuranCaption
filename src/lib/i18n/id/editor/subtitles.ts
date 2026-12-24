@@ -2,6 +2,7 @@ export default {
 	captionDesk: {
 		inspector: 'Inspektur',
 		tools: 'Alat',
+		list: 'Daftar',
 		review: 'Tinjau',
 		guided: 'Tinjauan terpandu',
 		marked: 'Ditandai',
@@ -30,6 +31,7 @@ export default {
 		editWords: 'Edit waktu per kata',
 		choose: 'Bagaimana Anda ingin memulai?',
 		manual: 'Segmentasi manual',
+		overwriteShort: 'Ini akan menimpa {count} subtitel.',
 		overwriteOne: 'Subtitel baru akan menimpa sebagian atau seluruh subtitel yang ada.',
 		overwriteMany:
 			'Subtitel baru akan menimpa sebagian atau seluruh isi {count} subtitel yang ada.',
@@ -69,6 +71,15 @@ export default {
 			'Pilih frasa seperti basmalah untuk ditambahkan atau diterapkan ke subtitel yang dipilih.',
 		splitWordHelp: 'Pisahkan subtitel setelah kata yang dipilih sesuai waktunya.',
 		watchHelp: 'Buka tutorial membuat dan mengedit subtitel.',
+		phraseNames: {
+			ADD_ISTIADHAH: 'Taawuz',
+			ADD_BASMALA: 'Basmalah',
+			ADD_AMIN: 'Amin',
+			ADD_TAKBIR: 'Takbir',
+			ADD_TAHMEED: 'Tahmid',
+			ADD_TASLEEM: 'Salam',
+			ADD_SADAQA: 'Sadaqa'
+		},
 		preset: 'Frasa khusus',
 		actions: 'Tindakan pemilihan',
 		add: 'Tambah takarir'

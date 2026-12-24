@@ -2,6 +2,7 @@ export default {
 	captionDesk: {
 		inspector: 'Inspector',
 		tools: 'Tools',
+		list: 'List',
 		review: 'Review',
 		guided: 'Guided review',
 		marked: 'Marked',
@@ -30,6 +31,7 @@ export default {
 		editWords: 'Edit word timings',
 		choose: 'How would you like to start?',
 		manual: 'Manual segmentation',
+		overwriteShort: 'This will overwrite {count:number} {{count:subtitle|subtitles}}.',
 		overwriteOne: 'This new subtitle will overwrite part or all of an existing subtitle.',
 		overwriteMany:
 			'This new subtitle will overwrite all or part of {count:number} existing subtitles.',
@@ -68,6 +70,15 @@ export default {
 		presetHelp: 'Choose a phrase such as the Basmala to add or apply to the selected subtitle.',
 		splitWordHelp: 'Split the subtitle after the selected word using its timing.',
 		watchHelp: 'Open the tutorial on creating and editing subtitles.',
+		phraseNames: {
+			ADD_ISTIADHAH: 'Istiʿādha',
+			ADD_BASMALA: 'Basmala',
+			ADD_AMIN: 'Amin',
+			ADD_TAKBIR: 'Takbir',
+			ADD_TAHMEED: 'Tahmeed',
+			ADD_TASLEEM: 'Tasleem',
+			ADD_SADAQA: 'Sadaqa'
+		},
 		preset: 'Special phrases',
 		actions: 'Selection actions',
 		add: 'Add subtitle'

@@ -137,6 +137,8 @@ export default {
 		'line-background-color': 'Définir la couleur de la barre de fond',
 		'line-background-position': 'Ajuster la position verticale de la barre par rapport au texte',
 		'line-background-height': 'Ajuster la hauteur de la barre de fond',
+		'line-background-3d':
+			'En 3D, affiche une bande par mot visible ou la fait passer en fondu d’un mot récité au suivant. Les mots chaînés partagent une bande.',
 		'line-background-roundness':
 			'Ajuster la rondeur : 0 % pour des angles droits, 100 % pour des extrémités entièrement arrondies',
 		effects: 'Ajouter des effets visuels et des filtres pour améliorer l’apparence des sous-titres',

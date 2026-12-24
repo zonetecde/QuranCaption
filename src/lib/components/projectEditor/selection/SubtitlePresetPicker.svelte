@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { shortcutLabel } from '$lib/i18n/shortcutKey';
 	import { addSubtitlePreset, applySubtitlePreset } from '$lib/services/subtitles/SubtitleActions';
 	import {
@@ -30,9 +31,11 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 
 	let {
+		mobile = false,
 		onClose,
 		onAddQuranSubtitle
 	}: {
+		mobile?: boolean;
 		onClose: () => void;
 		onAddQuranSubtitle: () => Promise<void> | undefined;
 	} = $props();
@@ -43,6 +46,11 @@
 	);
 
 	const actions = $derived($LL.settings.shortcutAction);
+	const desk = $derived(
+		$LL.editor.captionDesk as typeof $LL.editor.captionDesk & {
+			phraseNames: Record<(typeof presets)[number]['action'], () => string>;
+		}
+	);
 
 	$effect(() => {
 		if (editedSubtitle instanceof PredefinedSubtitleClip) {
@@ -50,6 +58,8 @@
 			selectedPreset = type === 'Other' ? null : type;
 		} else if (editedSubtitle instanceof SubtitleClip) {
 			selectedPreset = 'Quran';
+		} else if (mobile) {
+			selectedPreset = 'Basmala';
 		}
 	});
 
@@ -113,37 +123,51 @@
 	}
 </script>
 
-<section class="preset-picker">
-	<header class="preset-picker-header">
-		<div class="preset-picker-title">
-			<span class="material-icons text-accent">format_quote</span>
-			<h3>{$LL.editor.predefinedLabel()}</h3>
-		</div>
-		<div class="preset-picker-actions">
-			<button class="preset-action-button" type="button" onclick={cancel}>
-				{$LL.common.cancel()}
-			</button>
-			<button
-				class="preset-action-button preset-action-button-primary"
-				type="button"
-				disabled={!selectedPreset}
-				onclick={applyPreset}
-			>
-				{$LL.common.apply()}
-			</button>
-		</div>
-	</header>
+{#snippet buttons()}
+	<div class="preset-picker-actions">
+		<button class="preset-action-button" type="button" onclick={cancel}>
+			{$LL.common.cancel()}
+		</button>
+		<button
+			class="preset-action-button preset-action-button-primary"
+			type="button"
+			disabled={!selectedPreset}
+			onclick={applyPreset}
+		>
+			{mobile && !isEditing ? $LL.editor.captionDesk.add() : $LL.common.apply()}
+		</button>
+	</div>
+{/snippet}
+
+<section
+	class="preset-picker"
+	class:mobile
+	role={mobile ? 'dialog' : undefined}
+	aria-label={mobile ? desk.preset() : undefined}
+>
+	{#if mobile}
+		<ModalHeader icon="format_quote" title={desk.preset()} close={onClose} />
+	{:else}
+		<header class="preset-picker-header">
+			<div class="preset-picker-title">
+				<span class="material-icons text-accent">format_quote</span>
+				<h3>{$LL.editor.predefinedLabel()}</h3>
+			</div>
+			{@render buttons()}
+		</header>
+	{/if}
 
 	<div class="preset-grid">
 		{#if isEditing}
 			<button
 				class="preset-button"
 				class:selected={selectedPreset === 'Quran'}
+				aria-pressed={mobile ? selectedPreset === 'Quran' : undefined}
 				type="button"
 				onclick={() => (selectedPreset = 'Quran')}
 			>
 				<span class="material-icons">menu_book</span>
-				<span>{$LL.editor.verseLabel()}</span>
+				<span>{mobile ? $LL.editor.touchTimeline.quran() : $LL.editor.verseLabel()}</span>
 			</button>
 		{/if}
 
@@ -151,19 +175,32 @@
 			<button
 				class="preset-button"
 				class:selected={selectedPreset === preset.label}
+				aria-pressed={mobile ? selectedPreset === preset.label : undefined}
 				title={shortcutLabel(
 					globalState.settings?.shortcuts.PREDEFINED_SUBTITLES[preset.action].keys
 				) || undefined}
 				type="button"
 				onclick={() => (selectedPreset = preset.label)}
 			>
-				<span aria-hidden="true" dir="rtl" lang="ar" class="text-accent-primary text-base leading-7"
-					>{getPredefinedArabicText(preset.label).split(' ')[0]}</span
-				>
-				<span>{actions[preset.action]()}</span>
+				{#if mobile}
+					<span>{desk.phraseNames[preset.action]()}</span>
+					<span class="arabic" lang="ar"
+						><bdi dir="rtl">{getPredefinedArabicText(preset.label)}</bdi></span
+					>
+				{:else}
+					<span
+						aria-hidden="true"
+						dir="rtl"
+						lang="ar"
+						class="text-accent-primary text-base leading-7"
+						>{getPredefinedArabicText(preset.label).split(' ')[0]}</span
+					>
+					<span>{actions[preset.action]()}</span>
+				{/if}
 			</button>
 		{/each}
 	</div>
+	{#if mobile}{@render buttons()}{/if}
 </section>
 
 <style>
@@ -264,5 +301,65 @@
 		.preset-action-button {
 			min-height: 40px;
 		}
+	}
+	.mobile {
+		background: var(--bg-secondary);
+		height: auto;
+		gap: 0;
+		padding: 0;
+	}
+	.mobile :global(header) {
+		touch-action: none;
+	}
+	.mobile .preset-grid {
+		display: flex;
+		flex-direction: column;
+		padding: 10px 12px;
+		gap: 4px;
+	}
+	.mobile .preset-button {
+		flex: none;
+		flex-direction: row;
+		justify-content: start;
+		gap: 10px;
+		padding: 8px 12px;
+		font-size: 14px;
+		font-weight: 500;
+		color: var(--text-primary);
+		text-align: start;
+	}
+	.mobile .preset-button:not(.selected) {
+		border-color: transparent;
+	}
+	.mobile .preset-button::before {
+		content: '';
+		width: 17px;
+		height: 17px;
+		border: 1.5px solid var(--text-secondary);
+		border-radius: 50%;
+		flex: none;
+	}
+	.mobile .selected::before {
+		border: 5px solid var(--accent-primary);
+	}
+	.mobile .arabic {
+		margin-inline-start: auto;
+		font-size: 21px;
+		font-weight: 400;
+		line-height: 1.6;
+		color: var(--text-secondary);
+	}
+	.mobile .selected .arabic {
+		color: var(--accent-primary);
+	}
+	.mobile .preset-picker-actions {
+		padding: 12px 16px;
+		border-top: 1px solid var(--border-color);
+	}
+	.mobile .preset-action-button {
+		flex: 1;
+		font-size: 14px;
+		font-weight: 600;
+		min-height: 44px;
 	}
 </style>

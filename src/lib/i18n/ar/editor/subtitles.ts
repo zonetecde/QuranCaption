@@ -2,6 +2,7 @@ export default {
 	captionDesk: {
 		inspector: 'المفتش',
 		tools: 'الأدوات',
+		list: 'القائمة',
 		review: 'المراجعة',
 		guided: 'مراجعة موجّهة',
 		marked: 'المعلّمة',
@@ -30,6 +31,7 @@ export default {
 		editWords: 'تعديل توقيت الكلمات',
 		choose: 'كيف تريد أن تبدأ؟',
 		manual: 'التقسيم اليدوي',
+		overwriteShort: 'سيُستبدل محتوى المقاطع المتداخلة وعددها {count}.',
 		overwriteOne: 'سيحلّ المقطع الجديد محلّ جزء من مقطع موجود أو كلّه.',
 		overwriteMany: 'سيحلّ المقطع الجديد كليًا أو جزئيًا محلّ مقاطع موجودة عددها {count}.',
 		createHint: 'حدّد الكلمات واضغط على {key} لإنشاء مقطع ترجمة.',
@@ -66,6 +68,15 @@ export default {
 		presetHelp: 'اختر عبارة مثل البسملة لإضافتها أو تطبيقها على المقطع المحدد.',
 		splitWordHelp: 'اقسم المقطع بعد الكلمة المحددة وفق توقيتها.',
 		watchHelp: 'افتح شرح إنشاء مقاطع الترجمة وتعديلها.',
+		phraseNames: {
+			ADD_ISTIADHAH: 'الاستعاذة',
+			ADD_BASMALA: 'البسملة',
+			ADD_AMIN: 'التأمين',
+			ADD_TAKBIR: 'التكبير',
+			ADD_TAHMEED: 'التحميد',
+			ADD_TASLEEM: 'التسليم',
+			ADD_SADAQA: 'التصديق'
+		},
 		preset: 'عبارات خاصة',
 		actions: 'إجراءات التحديد',
 		add: 'إضافة ترجمة'

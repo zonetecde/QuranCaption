@@ -22,7 +22,11 @@
 		variantCount,
 		type Combination
 	} from '$lib/editor/styles/animations';
-	import { animationKeys, animationList } from '$lib/classes/styles/definitions/animations';
+	import {
+		animationDesign,
+		animationKeys,
+		animationList
+	} from '$lib/classes/styles/definitions/animations';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import Settings from '$lib/classes/settings/Settings.svelte';
@@ -168,12 +172,14 @@
 					const variants: (number | 'cut')[] = Array.from(
 						{ length: f < 2 ? 8 : variantCount(f) },
 						(_, j) => 8 * i + j
-					).filter(
-						(v) =>
-							matches(f + '-' + v, title + ' ' + animationName(f, v)) &&
-							(scope.layer !== 'ayah-container' || defaultAnimation(f, v).unit !== 'word') &&
-							(scope.styles || defaultAnimation(f, v).sync !== 'word')
-					);
+					)
+						.sort((a, b) => Number(!!animationDesign(f, b)) - Number(!!animationDesign(f, a)))
+						.filter(
+							(v) =>
+								matches(f + '-' + v, title + ' ' + animationName(f, v)) &&
+								(scope.layer !== 'ayah-container' || defaultAnimation(f, v).unit !== 'word') &&
+								(scope.styles || defaultAnimation(f, v).sync !== 'word')
+						);
 					if (i === 0 && matches(f + '-cut', title + ' ' + animationName(f, 'cut')))
 						variants.unshift('cut');
 					return { family: f, title, variants };

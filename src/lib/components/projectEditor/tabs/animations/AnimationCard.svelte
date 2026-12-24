@@ -207,13 +207,15 @@
 								'/styles/animations/' + (combo?.translation ? 'mix-' + variant : id),
 								thumbnail
 							)}
-					style:--rest={family === 0
-						? '-20%'
-						: family === 1
-							? '-70%'
-							: family === 11
-								? '-45%'
-								: '-35%'}
+					style:--rest={family === 11 && typeof variant === 'number' && variant >= 14
+						? '-55%'
+						: family === 0
+							? '-20%'
+							: family === 1
+								? '-70%'
+								: family === 11
+									? '-45%'
+									: '-35%'}
 				/></span
 			>
 		{/if}

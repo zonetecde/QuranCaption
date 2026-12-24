@@ -1,3 +1,4 @@
+import designs from './animationDesigns.json';
 import { validWordAppearance, type WordAppearance } from '$lib/core/wordAppearance';
 /** Native slots are shared by the style catalogue, renderer and personal compositions. */
 export const animationKeys = [
@@ -230,15 +231,15 @@ export const animationVariantCounts = [
 	32,
 	32,
 	16,
-	8,
-	8,
-	8,
-	8,
-	8,
-	8,
-	8,
-	8,
 	14,
+	14,
+	14,
+	14,
+	14,
+	14,
+	14,
+	14,
+	20,
 	subtitleEchoes.length,
 	cameraLayouts.length
 ] as const;
@@ -252,7 +253,61 @@ export const animationProperties = animationKeys.map((id) => ({
 	icon: 'animation'
 }));
 
+// Distances are percentages of the effective font size. Durations use milliseconds.
+export const designBounds = {
+	weight: [0, 100],
+	offset: [-200, 200],
+	reach: [0, 150],
+	radius: [0, 160],
+	count: [1, 20],
+	softness: [0, 80],
+	travel: [0, 3000],
+	padX: [0, 100],
+	padY: [0, 100],
+	stretch: [0, 100],
+	opacity: [0, 100],
+	borderWidth: [0, 30],
+	borderOpacity: [0, 100]
+} as const;
+export type AnimationDesign = Partial<
+	{ borderEnabled: boolean } & Record<keyof typeof designBounds, number> &
+		Record<'color' | 'accent' | 'secondary' | 'borderColor', string>
+>;
+
+/** @param {number} family Native slot. @param {number} variant Stable variant index.
+ * @returns {AnimationDesign|undefined} Editable fields shared with the native renderer. */
+export function animationDesign(family: number, variant: number): AnimationDesign | undefined {
+	return (designs as Record<string, AnimationDesign>)[family + '-' + variant];
+}
+
+/** @param {AnimationDesign} value Stored controls. @param {AnimationDesign|undefined} defaults Allowed fields.
+ * @returns {boolean} Reject unknown fields and out-of-range values before rendering. */
+function validDesign(value: AnimationDesign, defaults?: AnimationDesign): boolean {
+	return (
+		!!defaults &&
+		!!value &&
+		typeof value === 'object' &&
+		!Array.isArray(value) &&
+		Object.keys(value).length === Object.keys(defaults).length &&
+		Object.entries(value).every(([key, v]) => {
+			if (!Object.hasOwn(defaults, key)) return false;
+			if (key === 'borderEnabled') return typeof v === 'boolean';
+			if (typeof defaults[key as keyof AnimationDesign] === 'string')
+				return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+			const [lo, hi] = designBounds[key as keyof typeof designBounds];
+			return (
+				typeof v === 'number' &&
+				Number.isFinite(v) &&
+				v >= lo &&
+				v <= hi &&
+				(key !== 'count' || Number.isInteger(v))
+			);
+		})
+	);
+}
+
 export type Animation = {
+	design?: AnimationDesign;
 	variant: number;
 	camera?: CameraSettings;
 	views?: Record<number, CameraSettings>;
@@ -311,6 +366,8 @@ export function validAnimation(key: string, value: string): boolean {
 	try {
 		const a = parseAnimation(value);
 		if (!a || !(a.variant < animationVariantCounts[family])) return false;
+		if (a.design !== undefined && !validDesign(a.design, animationDesign(family, a.variant)))
+			return false;
 		if (family === 13)
 			return (
 				a.additional === undefined &&

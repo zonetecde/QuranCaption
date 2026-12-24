@@ -6,7 +6,14 @@ import { Duration } from '$lib/classes/timeline/Duration';
 import { getVerseWordCount } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
 
-export const desk = derived(LL, ({ editor }) => editor.captionDesk);
+export const desk = derived(
+	LL,
+	({ editor }) =>
+		editor.captionDesk as typeof editor.captionDesk & {
+			list: () => string;
+			overwriteShort: (args: { count: number }) => string;
+		}
+);
 
 /** @returns {boolean} Présence de repères intégrés sur la piste active. */
 export function hasNativeTiming(): boolean {

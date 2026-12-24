@@ -13,7 +13,8 @@ struct Quad {
     @location(1) area: vec4f,
     @location(2) ink: vec4f,
     @location(3) style: vec4f,
-    @location(4) filter_params: vec4f,
+    // La perspective ne doit pas interpoler le type de fond ni les rayons de la bande.
+    @location(4) @interpolate(flat) filter_params: vec4f,
     @location(5) extent: vec2f,
     @location(6) reveal: vec4f,
     @location(7) effect: vec4f,
@@ -33,7 +34,7 @@ struct Quad {
     @location(9) effect2: vec4f, @location(10) effect3: vec4f, @location(11) effect4: vec4f,
     @location(12) effect5: vec4f, @location(13) effect6: vec4f, @location(14) plane: vec4f) -> Quad {
     let uv = vec2f(f32(n & 1u),f32(n >> 1u));
-    let local = uv * box_rect.zw + (2.0 * uv - 1.0) * (3.0 * style.y + 1.0 + select(0.0,style.w,style.x==2.0));
+    let local = uv * box_rect.zw + (2.0 * uv - 1.0) * (3.0 * style.y + 1.0 + select(0.0,style.w,style.x==2.0 || style.x==4.0));
     let point=box_rect.xy+local;
     let at = tr.xy + mat2x2f(tr.z,tr.w,-tr.w+motion.x,tr.z+motion.y) * point;
     // La division homogène conserve la perspective des masques et du contour.
@@ -138,7 +139,7 @@ fn perimeter(p: vec2f, size: vec2f) -> f32 {
 
 /// Apply successive masks and highlights to the previous unpremultiplied color.
 fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
-    let kind=i32(effect.x);
+    let kind=i32(round(effect.x));
     let t=effect.y;
     let k=effect.z;
     let axis=0.5+q.axis*effect.w;
@@ -189,6 +190,113 @@ fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
     return ink;
 }
 
+/// Distances locales des voiles, cadres et ornements, avant projection de la caméra.
+fn ornament(q:Quad,aa:f32)->vec4f {
+    let code=i32(round(-q.effect.x));
+    let t=q.effect.y;
+    let weight=q.effect.z;
+    let reach=q.effect.w;
+    let alt=q.effect2.rgb;
+    let em=q.effect4.z;
+    let half=q.extent*0.5;
+    let xy=(q.local-half)*vec2f(q.effect4.x,1.);
+    let uv=xy/half;
+    let p=abs(xy);
+    let rel=half-p;
+    let a=max(aa,0.001);
+    let e=smoothstep(0.,0.38,t);
+    var rgb=q.ink.rgb;
+    var sd=max(-rel.x,-rel.y);
+    var fade=1.;
+    let r=min(q.style.z,min(half.x,half.y));
+    let corner=r-rel;
+    let box=length(max(corner,vec2f(0.)))+min(max(corner.x,corner.y),0.)-r;
+    switch code {
+        case 508:{
+            let end=(q.extent.x+2.*reach);
+            let edge=q.local.y/q.extent.y*2.-1.;
+            let dist=xy.x+half.x+reach*(1.+edge);
+            sd=max(box,dist-end*e);
+            rgb=mix(alt,rgb,smoothstep(dist-2.*a,dist+2.*a,end*smoothstep(0.09,0.48,t)));
+        }
+        case 509:{
+            let f=abs(uv.x)+0.28*abs(uv.y);
+            let ripples=sin(uv.x*17.+uv.y*3.+t*7.)*reach;
+            sd=max(box,(f-1.6*smoothstep(0.,.59,t))*half.x+ripples);
+            rgb=mix(rgb,alt,.32+.24*cos(7.*f+t*6.));
+        }
+        case 510:{
+            let edge=half.y*(1.-e)*2.-half.y+reach*pow(abs(uv.x),.65)+pow(abs(uv.x),6.)*half.y*.55;
+            sd=max(max(edge-xy.y,-rel.x),-rel.y);
+            rgb=mix(rgb,alt,1.-smoothstep(weight-a,weight+a,min(xy.y-edge,rel.x)));
+        }
+        case 511:{
+            sd=max(box,p.x-half.x*e);
+            let light=abs(xy.x+.34*xy.y-(half.x+reach+.34*half.y)*(2.*smoothstep(.2,.94,t)-1.));
+            rgb=mix(rgb,alt,max(.42*(1.-smoothstep(0.,max(.01,reach),light)),.64*(1.-smoothstep(weight-a,weight+a,-sd))));
+        }
+        case 512:{
+            let f=reach*(1.+.8*(1.-e));
+            let other=r-rel;
+            let central=length(max(other+f,vec2f(0.)))+min(max(other.x,other.y)+f,0.)-r;
+            let top=xy.y-xy.x*half.y/half.x;
+            rgb=mix(select(alt,q.effect3.rgb,top>0.),rgb,1.-smoothstep(-a,a,central));
+            sd=max(box,max(p.x-half.x*e,abs(top)-half.y*1.86));
+            fade=e;
+        }
+        case 513:{
+            let horizontal=1.-smoothstep(.33,1.,abs(uv.x)/max(.001,e));
+            fade=horizontal*(1.-smoothstep(.52,1.,abs(uv.y)));
+            let band=abs(uv.y-.64)*half.y;
+            rgb=mix(rgb,alt,.87*(1.-smoothstep(0.,max(weight,.01),band)));
+        }
+        case 608:{
+            let cornerMark=abs(abs(rel.x-reach)+abs(rel.y-reach)-reach*.68);
+            let hair=min(max(rel.x,half.y*(1.-e)-p.y),max(rel.y,half.x*(1.-e)-p.x));
+            sd=min(cornerMark-weight*.5,hair-weight);
+            rgb=select(rgb,alt,cornerMark<weight);
+            fade=e;
+        }
+        case 609:{
+            let distance=abs(perimeter(q.local,q.extent)-t);
+            let glow=1.-smoothstep(0.,max(reach,.01),min(distance,1.-distance)*2.*(q.extent.x+q.extent.y));
+            sd=abs(box+weight*.65)-weight*(.4+.22*glow);
+            rgb=mix(rgb,alt,glow);
+            fade=.35+.65*glow;
+        }
+        case 610:{
+            let stone=p.x+abs(rel.y-reach)-reach;
+            let strip=max(min(abs(rel.y-reach*.45),abs(rel.y-1.55*reach))-weight*.5,max(1.7*reach-p.x,p.x-half.x*e));
+            sd=min(stone,strip);
+            rgb=select(rgb,alt,stone<=0.);
+        }
+        case 611:{
+            let arc=abs(rel.x-reach*(.52+uv.y*uv.y))-weight*.5;
+            let jewel=length(vec2f(rel.x-weight,p.y))-weight;
+            sd=min(arc,jewel);
+            sd=max(sd,p.y-e*half.y);
+            rgb=select(rgb,alt,jewel<=0.);
+        }
+        case 612:{
+            let spacing=half.x/max(1.,q.effect4.y);
+            let i=round(xy.x/spacing);
+            let large=i%3.==0.;
+            let size=weight*select(.7,1.35,large);
+            sd=abs(xy.x-spacing*i)+abs(rel.y-1.4*weight)-size*smoothstep(0.,.34,t-abs(i)*.56/q.effect4.y);
+            rgb=select(rgb,alt,large);
+        }
+        case 613:{
+            let gap=reach*(1.+3.*(1.-e));
+            sd=min(abs(box+weight*.5),abs(box+weight*.5+gap))-weight*.5;
+            rgb=select(rgb,alt,-box>weight+gap*.5);
+            fade=e;
+        }
+        default:{}
+    }
+    let opacity=q.ink.a*fade*(1.-smoothstep(-a,a,sd));
+    return vec4f(rgb*opacity,opacity);
+}
+
 /// Mélange prémultiplié des masques et des aplats dans la même passe que la vidéo.
 @fragment fn fragment(q: Quad) -> @location(0) vec4f {
     let step = max(length(dpdx(q.local)),length(dpdy(q.local)));
@@ -212,6 +320,7 @@ fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
         let opacity = smoothstep(-soft,soft,d)*q.ink.a;
         return vec4f(q.ink.rgb*opacity,opacity);
     }
+    if q.style.x==0. && q.effect.x<0. {return ornament(q,step*.5)*visible;}
     var ink=q.ink;
     if q.effect.x>0.0 {
         let effects=array(q.effect,q.effect2,q.effect3,q.effect4,q.effect5,q.effect6);
@@ -231,7 +340,19 @@ fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
         a = box_alpha(q,0.5*step);
     }else{
         var m = vec2f(0.0);
-        if q.style.y>2.0 {
+        let detail=i32(round(-q.effect.x));
+        if detail==708 || detail==1116 {
+            let at=select(q.local.x,q.extent.x-q.local.x,q.effect.z<0.)/q.extent.x;
+            let feather=select(.025,q.effect2.x*q.effect2.y/q.extent.x,detail==1116);
+            ink=vec4f(ink.rgb,ink.a*(1.-smoothstep(q.effect.y-max(.001,feather),q.effect.y+max(.001,feather),at)));
+        }
+        if detail==712 && fract((q.local.x+q.local.y)/q.effect.z)>.4+.6*q.effect.y {discard;}
+        if detail==811 {
+            let y=1.-q.local.y/q.extent.y;
+            if fract(y*q.effect.w)>.78 {discard;}
+            let dx=sin(q.effect.y*6.28318+floor(y*q.effect.w)*1.7)*q.effect.z;
+            m=mask_at(vec2f(q.local.x+dx,y*q.extent.y/.38)*q.style.z,q.area);
+        }else if q.style.y>2.0 {
             // Le motif tournant supprime les répliques de contours des grands halos.
             var phase = fract(dot(floor(q.local), vec2f(0.75487766,0.56984029)))*6.2831853;
             // Décorrèle les trois halos pour éviter les motifs dans la diffusion intense.
@@ -263,12 +384,12 @@ fn effect_ink(q: Quad, effect: vec4f, previous: vec4f) -> vec4f {
         // Renforce la diffusion du néon sans modifier les autres flous.
         if q.style.x==3.0 { a = min(1.0, a*q.style.w); }
         // Dilatation du contour animé ou du tube néon.
-        if q.style.x==2.0 && q.style.w>0.0 {
+        if (q.style.x==2.0 || q.style.x==4.0) && q.style.w>0.0 {
             for(var i=0;i<12;i++){
                 let angle=f32(i)*0.523599;
                 let delta=vec2f(cos(angle),sin(angle))*q.style.w;
                 let sample=mask_at((q.local+delta)*q.style.z,q.area);
-                a=max(a,max(sample.r,sample.g));
+                a=max(a,select(max(sample.r,sample.g),sample.r,q.style.x==4.));
             }
         }
         // Compensation de contraste des bords anticrénelés sur le texte net.

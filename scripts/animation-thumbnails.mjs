@@ -26,6 +26,66 @@ try {
 			const values = {};
 			for (const [slot, animation] of Object.entries(combo.animations)) {
 				const group = effectGroups.find((g) => g.category === animationCategories[slot]);
+				// Keep the 20 samples in sync with the inspector, including the marker travel time.
+				if (animation.design) {
+					const words = arabic
+						? ['فَإِنَّ ', 'مَعَ ', 'ٱلۡعُسۡرِ ', 'يُسۡرًا']
+						: ['With ', 'hardship ', 'comes ', 'ease'];
+					const jpeg = await window.__TAURI_INTERNALS__.invoke('render_preset_preview', {
+						media: { duration: 3, videos: [], audios: [] },
+						timeMs: 1250,
+						frameTimes: frames.map((t) => t * 3 + 50),
+						caption: {
+							start: 0,
+							end: 3000,
+							size: [420, 252],
+							output: [160, 96],
+							rows: [
+								{
+									id: 'global',
+									styles: {
+										'overlay-enable': 1,
+										'overlay-color': '#1c3446',
+										'overlay-opacity': 1,
+										'background-overlay-mode': 'fade-top-left',
+										'background-overlay-fade-coverage': 1,
+										'background-overlay-fade-intensity': 0.55
+									}
+								},
+								{
+									id: arabic ? 'arabic' : 'sample',
+									subtitle: true,
+									z: 1,
+									styles: {
+										'font-family': arabic ? 'Hafs' : 'Georgia',
+										'font-size': arabic ? 56 : 28,
+										'text-color': '#fff9eb',
+										'horizontal-text-alignment': 'center',
+										'vertical-position': 0,
+										width: 88,
+										'line-height': 1.85,
+										'fit-text-to-box': false,
+										[group.toggle]: true,
+										['animation-' + slot]: JSON.stringify(animation)
+									},
+									times: [
+										[0, 650],
+										[650, 1220],
+										[1220, 2140],
+										[2140, 3000]
+									],
+									runs: words.map((text, i) => ({ text, words: [i] })),
+									ranges: [[0, 3000]],
+									background: []
+								}
+							]
+						}
+					});
+					let binary = '';
+					for (const byte of new Uint8Array(jpeg)) binary += String.fromCharCode(byte);
+					images[id + (arabic ? '-ar' : '')] = 'data:image/jpeg;base64,' + btoa(binary);
+					return;
+				}
 				if (+slot === 10)
 					Object.assign(values, {
 						'effects-enable': true,

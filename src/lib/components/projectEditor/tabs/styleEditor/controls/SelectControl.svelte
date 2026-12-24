@@ -27,6 +27,7 @@
 	{#each style.options || [] as option (`${option}`)}
 		<option value={option}>
 			{[
+				'line-background-3d',
 				'background-timing',
 				'background-overlay-mode',
 				'background-overlay-fade-curve',

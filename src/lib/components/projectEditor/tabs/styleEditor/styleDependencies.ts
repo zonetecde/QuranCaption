@@ -250,6 +250,7 @@ export function advancedEffects(group: EffectGroup): {
 	timing: StyleName[];
 	advanced: StyleName[];
 } {
+	if (group.category === 'line-background') return { timing: ['line-background-3d'], advanced: [] };
 	return group.category === 'background'
 		? {
 				timing: ['background-timing', 'time-ranges'],

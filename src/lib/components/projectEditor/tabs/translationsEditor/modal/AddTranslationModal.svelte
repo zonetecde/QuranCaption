@@ -4,6 +4,7 @@
 	import { tick, onDestroy } from 'svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
+	import { setupMobileModalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
@@ -33,6 +34,10 @@
 		translations = project.content.projectTranslation;
 	const speech = project.kind === 'speech';
 	const mobile = $derived(display.width < 1100);
+	let sheet: HTMLElement;
+	$effect(() => {
+		if (isAndroid && mobile) return setupMobileModalSheet(sheet, close);
+	});
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const grid = $derived(workspaceWidths(layout, display.width));
 	import { workspaceWidths } from '$lib/constants/projectEditor';
@@ -73,7 +78,7 @@
 	let selected = $state<Edition[]>([]),
 		expanded = $state<Record<string, boolean>>({}),
 		filter = $state<(typeof filters)[number]>('all');
-	const splitsInFooter = $derived(isAndroid && mobile && !speech && !selected.length);
+	const splitsInFooter = $derived(isAndroid && mobile && !speech);
 	const controller = new AbortController();
 	onDestroy(() => controller.abort());
 	let recent = $state<string[]>([]);
@@ -344,7 +349,7 @@
 	style:height={mobile && display.visibleHeight ? 'var(--visible-height)' : undefined}
 	use:androidBackButton={back}
 >
-	<section class="sheet">
+	<section class="sheet" bind:this={sheet}>
 		<header>
 			{#if page !== 'list' || detail}<button onclick={back} aria-label={$l.back()}
 					><Icon name="ArrowLeft" /></button
@@ -538,9 +543,7 @@
 						>{selected.some((e) => e.name === current.name) ? '✓' : '+'} {current.author}</button
 					>
 				{:else}
-					{#if splitsInFooter}
-						{@render communityOption()}
-					{:else}
+					{#if !splitsInFooter || selected.length}
 						<div class="summary">
 							{#if selected.length}<button onclick={() => (queue = !queue)}
 									>{selected.length} {$l.selected()} <Icon name="ChevronUp" /></button
@@ -552,8 +555,10 @@
 							{:else}<Icon name="ListChecks" />{$l.choose()}{/if}
 						</div>
 					{/if}
-					{#if !mobile}
+					{#if splitsInFooter || !mobile}
 						{@render communityOption()}
+					{/if}
+					{#if !mobile}
 						<button onclick={close}>{$LL.common.cancel()}</button>
 					{/if}
 					<button class="primary" disabled={!selected.length || busy} onclick={() => add(selected)}

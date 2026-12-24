@@ -684,7 +684,7 @@
 		padding-bottom: env(safe-area-inset-bottom);
 		position: relative;
 	}
-	& .sheet:before {
+	& .sheet:not(.compact-sheet-panel)::before {
 		content: '';
 		position: absolute;
 		inset-block-start: 7px;
@@ -759,6 +759,29 @@
 	}
 	& .entry .install {
 		min-width: 46px;
+	}
+	& footer:has(.summary + .community-splits) {
+		position: relative;
+		gap: 8px;
+		padding-inline: 10px;
+		& .summary button {
+			padding-inline: 4px;
+		}
+		& .community-splits {
+			position: static;
+			font-size: var(--ui-meta);
+			line-height: 1.2;
+			overflow-wrap: anywhere;
+		}
+		& .info [role='tooltip'] {
+			inset-inline: 0;
+			margin-inline: auto;
+		}
+		& button.primary {
+			min-width: 76px;
+			max-width: 32%;
+			padding-inline: 8px;
+		}
 	}
 	& footer:has(.community-splits) .community-splits {
 		flex: 1;

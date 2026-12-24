@@ -13,6 +13,7 @@ export default {
 		rename: 'Renommer',
 		preview: 'Aperçu automatique',
 		hover: 'Survolez pour essayer · Cliquez pour configurer',
+		holdPreset: 'Maintenez un préréglage pour voir l’aperçu',
 		hold: 'Maintenez pour essayer · Touchez pour configurer',
 		compare: 'Comparer',
 		apply: 'Appliquer le preset',

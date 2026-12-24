@@ -71,6 +71,7 @@ pub(super) struct Animation {
     additional: Vec<Animation>,
     #[serde(default)]
     appearance: super::WordAppearance,
+    design: Option<Box<super::design::Design>>,
     variant: usize,
     enabled: Option<bool>,
     sync: Option<Sync>,
@@ -438,9 +439,25 @@ impl State<'_> {
             .slot(i)
             .into_iter()
             .flat_map(Animation::items)
+            .filter(move |a| super::design::preset(i, a.variant).is_none())
             .filter(move |a| i != 11 || self.r.camera.is_none() || !matches!(a.variant, 6 | 13))
             .filter(move |a| a.active(!self.r.times.is_empty()))
             .filter_map(move |a| self.sample(i, a))
+    }
+
+    /// Les variantes à apparence indépendante partagent l'horloge des effets historiques.
+    pub(super) fn designs(&self, i: usize) -> impl Iterator<Item = super::design::Effect<'_>> + '_ {
+        self.r
+            .motion
+            .slot(i)
+            .into_iter()
+            .flat_map(Animation::items)
+            .filter(move |a| {
+                a.active(!self.r.times.is_empty()) && super::design::preset(i, a.variant).is_some()
+            })
+            .filter_map(move |a| {
+                super::design::Effect::new(i, self.sample(i, a)?, a.design.as_deref())
+            })
     }
 
     /// Calcule la progression locale d’une variante active.

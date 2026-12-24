@@ -123,6 +123,8 @@ export default {
 		'line-background-color': 'Atur warna bilah latar',
 		'line-background-position': 'Atur posisi vertikal bilah terhadap teks',
 		'line-background-height': 'Atur tinggi bilah latar',
+		'line-background-3d':
+			'Dalam mode 3D, tampilkan bilah di belakang setiap kata yang terlihat atau alihkan bilah secara bertahap ke kata yang sedang dibaca. Kata yang ditautkan berbagi satu bilah.',
 		'line-background-roundness':
 			'Atur kelengkungan sudut: 0% untuk sudut siku-siku, 100% untuk ujung yang sepenuhnya membulat',
 		effects: 'Tambahkan efek visual dan filter untuk memperindah tampilan takarir',

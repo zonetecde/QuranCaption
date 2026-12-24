@@ -979,6 +979,16 @@ export default [
 				valueMax: 100,
 				step: 1,
 				icon: 'rounded_corner'
+			},
+			{
+				id: 'line-background-3d',
+				name: '3D bars',
+				description:
+					'Show a bar behind each visible word or crossfade between active words. Linked words share a bar.',
+				value: 'visible-words',
+				valueType: 'select',
+				options: ['visible-words', 'active-word'],
+				icon: 'view_in_ar'
 			}
 		]
 	},

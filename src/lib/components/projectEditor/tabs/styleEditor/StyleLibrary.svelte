@@ -579,8 +579,6 @@
 			gap: 5px;
 		}
 		.sample {
-			height: 34px;
-			aspect-ratio: auto;
 			font-size: 20px;
 		}
 		.card .truncate {

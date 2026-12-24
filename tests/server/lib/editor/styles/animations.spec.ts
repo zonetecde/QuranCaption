@@ -69,7 +69,7 @@ function target(): EffectScope {
 }
 
 it.each(locales)(
-	'resolves all 150 labels, both directions and all combinations in %s',
+	'resolves all 204 labels, both directions and all combinations in %s',
 	(locale) => {
 		loadLocale(locale);
 		setLocale(locale);
@@ -80,10 +80,12 @@ it.each(locales)(
 				const animation = defaultAnimation(family, variant);
 				if (family < 2) expect(animation.duration).toBe(1000);
 				expect(parseAnimation(JSON.stringify(animation))).toEqual(animation);
+				if (animation.design)
+					expect(validAnimation('animation-' + family, JSON.stringify(animation))).toBe(true);
 				if (family !== 1) count++;
 			}
 		}
-		expect(count).toBe(150);
+		expect(count).toBe(204);
 		for (const index of combinations.keys()) expect(combinationName(index).trim()).toBeTruthy();
 	}
 );
@@ -388,6 +390,41 @@ it('keeps word fades and capsule travel independent across selections and reopen
 	expect(getAnimation(animationScope(project, 'arabic'), 11)).toEqual(capsule);
 });
 
+it('reopens the handoff fill and border independently and restores the selected clip on undo', () => {
+	const scope = target();
+	const clips = [scope.project.content.timeline.getRecitationTrack().clips[0].id];
+	const local = { ...scope, clips };
+	const initial = defaultAnimation(11, 14);
+	applyAnimation(scope, 11, initial);
+	const custom = {
+		...initial,
+		design: {
+			...initial.design,
+			color: '#bfeaad',
+			opacity: 62,
+			borderWidth: 0,
+			borderColor: '#704113',
+			borderOpacity: 34,
+			travel: 480
+		}
+	};
+	updateAnimation(local, 11, custom);
+	expect(getAnimation(scope, 11)).toEqual(initial);
+	const restored = decodeProject(encodeProject(scope.project));
+	expect(getAnimation({ ...animationScope(restored, 'arabic'), clips }, 11)).toEqual(custom);
+	expect(getProjectSession(scope.project).history.undo()).toBe(true);
+	expect(getAnimation(local, 11)).toEqual(initial);
+	expect(getProjectSession(scope.project).history.redo()).toBe(true);
+	expect(getAnimation(local, 11)).toEqual(custom);
+	for (const bad of [{ borderWidth: -1 }, { opacity: 110 }, { color: 'green' }, { count: 3 }])
+		expect(
+			validAnimation(
+				'animation-11',
+				JSON.stringify({ ...custom, design: { ...custom.design, ...bad } })
+			)
+		).toBe(false);
+});
+
 it('preserves independent effects across editing, undo, projects and saved combinations', () => {
 	const scope = target();
 	const lift = { ...defaultAnimation(11, 4), appearance: { lift: 18 }, fadeIn: 70 };
@@ -475,7 +512,9 @@ it('excludes the hover patch from history, saved documents and unselected clips'
 it('rejects invalid variants, controls and malformed definitions before loading the native scene', () => {
 	for (const value of [
 		'{',
-		'{"variant":8}',
+		'{"variant":14}',
+		'{"variant":8,"design":{"opacity":101}}',
+		'{"variant":8,"design":{"color":"red"}}',
 		'{"variant":3,"origin":[0]}',
 		'{"variant":2,"repeat":-1}',
 		'{"variant":2,"sync":"guess"}',
@@ -483,7 +522,7 @@ it('rejects invalid variants, controls and malformed definitions before loading 
 		'{"variant":2,"fadeOut":"slow"}',
 		'{"variant":2,"moveDuration":-1}',
 		'{"variant":2,"additional":[{"variant":2}]}',
-		'{"variant":2,"additional":[{"variant":8}]}',
+		'{"variant":2,"additional":[{"variant":14}]}',
 		'{"variant":2,"additional":[{"variant":1,"fadeIn":-1}]}'
 	]) {
 		expect(() =>

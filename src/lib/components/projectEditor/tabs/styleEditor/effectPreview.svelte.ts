@@ -76,7 +76,14 @@ export function previewEffect(
 	values: SavedEffect['values']
 ): void {
 	effectPreview.value = combinePreviews(
-		effectTargets(scope).map((target) => previewPatch(target, effectPatch(target, group, values)))
+		effectTargets(scope).flatMap((target) => {
+			if (group.category !== 'line-background' || target.clips.length < 2)
+				return previewPatch(target, effectPatch(target, group, values));
+			return target.clips.map((clip) => {
+				const one = { ...target, clips: [clip] };
+				return previewPatch(one, effectPatch(one, group, values));
+			});
+		})
 	);
 }
 

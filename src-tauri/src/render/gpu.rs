@@ -1214,6 +1214,88 @@ fn preview_geometry_matches_export() {
             }
         }
     }
+    // Une seule bande pour les deux mots liés, sans changement de plan au milieu du groupe.
+    for active_only in [false, true] {
+        let mut linked = scene.clone();
+        let row = &mut linked["rows"][1];
+        row["curves"] = json!({});
+        row["links"] = json!([1]);
+        row["runs"][1]["lineBreak"] = json!(false);
+        row["styles"] = json!({
+            "text-color":"#ffffff","font-size":42,"line-background-enable":true,
+            "line-background-color":"#046158","line-background-height":56,
+            "animation-13":r#"{"variant":0,"camera":{"rhythm":2,"travel":200}}"#
+        });
+        if active_only {
+            row["styles"]["line-background-3d"] = json!("active-word");
+        }
+        let atlas = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(linked).unwrap()])
+            .unwrap();
+        for time in [299., 301., 749., 750., 751., 875.] {
+            let frame = preview
+                .frame(&atlas, time, 0., Some(&mut geometry), upload())
+                .unwrap();
+            assert_eq!(
+                frame,
+                export.frame(&atlas, time, 0., None, upload()).unwrap()
+            );
+            let bars: Vec<_> = frame
+                .2
+                .iter()
+                .filter(|q| q[4][0] == 0. && q[5][3] == 1.)
+                .collect();
+            assert_eq!(bars.len(), 2);
+            let mut visible = 0;
+            for bar in bars {
+                if bar[3][3] > 0. {
+                    visible += 1;
+                    assert!(frame
+                        .2
+                        .iter()
+                        .any(|q| q[4][0] == 1. && q[14] == bar[14] && q[2] == bar[2]));
+                }
+            }
+            assert_eq!(
+                visible,
+                if active_only && !(749.0..=751.0).contains(&time) {
+                    1
+                } else {
+                    2
+                }
+            );
+        }
+    }
+    // Le fond et le contour du passage de témoin ont des opacités indépendantes.
+    for (enabled, width) in [(true, 4), (false, 4), (true, 0)] {
+        let mut linked = scene.clone();
+        let row = &mut linked["rows"][1];
+        row["curves"] = json!({});
+        row["links"] = json!([1]);
+        row["runs"][1]["lineBreak"] = json!(false);
+        row["styles"] = json!({"font-size":42,"text-color":"#ffffff","wbw-enable":true,
+            "animation-11":json!({"variant":14,"sync":"word","design":{"color":"#11aa66","opacity":60,
+                "borderEnabled":enabled,"borderWidth":width,"borderOpacity":35,"borderColor":"#ffaa33",
+                "radius":28,"padX":12,"padY":10,"travel":300}}).to_string()});
+        let atlas = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(linked).unwrap()])
+            .unwrap();
+        for time in [299., 301., 750., 799., 880.] {
+            let frame = preview
+                .frame(&atlas, time, 0., Some(&mut geometry), upload())
+                .unwrap();
+            assert_eq!(
+                frame,
+                export.frame(&atlas, time, 0., None, upload()).unwrap()
+            );
+            let boxes: Vec<_> = frame.2.iter().filter(|q| q[4][0] == 0.).collect();
+            assert_eq!(boxes.len(), 1 + usize::from(enabled && width > 0));
+            assert!((boxes[0][3][3] - 0.6).abs() < 0.001);
+            if let Some(border) = boxes.get(1) {
+                assert!((border[3][3] - 0.35).abs() < 0.001);
+            }
+        }
+    }
     scene["rows"][1]["runs"] = json!([]);
     scene["rows"][1]["ranges"] = json!([]);
     let gap = text::Atlas::default()

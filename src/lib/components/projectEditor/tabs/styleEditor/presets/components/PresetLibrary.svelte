@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -221,7 +222,9 @@
 			><button class:active={ui.mine} onclick={() => (ui.mine = true)}>{$copy.mine()}</button>
 		</nav>
 		<div class="scroll">
-			<PresetFilters />
+			<PresetFilters
+				showHint={isAndroid && display.compact && ui.autoPreview !== false && !ui.publishMode}
+			/>
 			{#if !ui.mine && (offline || ui.communityError)}
 				<div class="message">
 					{offline ? $copy.offline() : $LL.style.communitySectionError()}<button
@@ -251,7 +254,7 @@
 						>{/if}
 				{/if}{/if}
 		</div>
-		{#if ui.autoPreview !== false}<footer>
+		{#if ui.autoPreview !== false && !(isAndroid && display.compact)}<footer>
 				{display.compact ? $copy.hold() : $copy.hover()}
 			</footer>{/if}
 		{#if tools || menu}

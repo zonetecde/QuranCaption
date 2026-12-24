@@ -1849,6 +1849,59 @@ it('navigates from either search to inactive effect properties without changing 
 	}
 });
 
+it('previews and applies line presets at the size of each selected subtitle', async () => {
+	await page.viewport(1280, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	const clips = [0, 1000].map(
+		(time) => new PredefinedSubtitleClip(time, time + 1000, 'Amin', '', false, null, null)
+	);
+	globalState.getSubtitleTrack.clips = clips;
+	const ids = clips.map((clip) => clip.id);
+	textSelection(project).layer = 'arabic';
+	timelineAssetSelection.current = { project, trackType: TrackType.Subtitle, clipId: ids[0], ids };
+	textSelection(project).local = true;
+	styles.setStyleForClips([ids[0]], 'font-size', 80);
+	styles.setStyleForClips([ids[1]], 'font-size', 40);
+	const { container } = render(StyleLibrary, { layer: 'arabic' });
+	container.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
+	await tick();
+	const card = container.querySelector<HTMLButtonElement>('[title="Lagoon"]')!;
+	const height = styles.findStyle('line-background-height')!;
+	card.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => ids.map((id) => effectPreview.value?.(height, id))).toEqual([120, 60]);
+	card.click();
+	await tick();
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-height', id))).toEqual([
+		120, 60
+	]);
+	expect(card.ariaPressed).toBe('true');
+	expect(styles.getEffectiveValue('line-background-enable')).toBe(false);
+	const bars = container.querySelector<HTMLSelectElement>(
+		'[data-effect-property="line-background-3d"] select'
+	)!;
+	expect(bars.value).toBe('visible-words');
+	bars.value = 'active-word';
+	bars.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-3d', id))).toEqual([
+		'active-word',
+		'active-word'
+	]);
+	expect(styles.getEffectiveValue('line-background-3d')).toBe('visible-words');
+	expect(card.ariaPressed).toBe('true');
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(styles.getEffectiveValue('line-background-3d', ids[0])).toBe('visible-words');
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-enable', id))).toEqual([
+		false,
+		false
+	]);
+});
+
 it('previews and stacks independent effects, then edits selected clips without leaking into the global style', async () => {
 	await page.viewport(1280, 800);
 	globalState.settings = new Settings();
@@ -1892,7 +1945,7 @@ it('previews and stacks independent effects, then edits selected clips without l
 	clay.click();
 	await tick();
 	expect(clay.getAttribute('aria-pressed')).toBe('true');
-	clay.click();
+	clay.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
 	await tick();
 	expect(container.querySelector('.card.none')?.ariaPressed).toBe('true');
 	expect(clay.ariaPressed).toBe('false');
@@ -1923,7 +1976,7 @@ it('previews and stacks independent effects, then edits selected clips without l
 	await tick();
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.3);
 	expect(custom.getAttribute('aria-pressed')).toBe('true');
-	custom.click();
+	custom.parentElement!.querySelector<HTMLButtonElement>('.deselect')!.click();
 	await tick();
 	expect(none.ariaPressed).toBe('true');
 	custom.click();
@@ -1948,7 +2001,7 @@ it('previews and stacks independent effects, then edits selected clips without l
 	container.querySelector<HTMLButtonElement>('[title="Soft shadow"]')!.click();
 	await tick();
 	expect(container.querySelectorAll('.categories .enabled')).toHaveLength(3);
-	container.querySelector<HTMLButtonElement>('[title="Soft shadow"]')!.click();
+	container.querySelector<HTMLButtonElement>('.cards .deselect')!.click();
 	await tick();
 	expect(container.querySelector('.card.none')?.ariaPressed).toBe('true');
 	expect(styles.getEffectiveValue('shadow-enable')).toBe(false);

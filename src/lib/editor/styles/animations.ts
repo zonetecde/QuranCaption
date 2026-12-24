@@ -9,6 +9,7 @@ import type { Project } from '$lib/classes/project/Project';
 import { fromStore } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 import {
+	animationDesign,
 	animationKeys,
 	animationList,
 	animationStack,
@@ -111,6 +112,21 @@ export function combinationName(index: number): string {
 export function defaultAnimation(family: number, variant: number | 'cut'): Animation {
 	if (variant === 'cut') return { variant: 0, duration: 0 };
 	const animation: Animation = { variant };
+	const design = animationDesign(family, variant);
+	if (design) {
+		animation.design = { ...design };
+		if (
+			family === 11 ||
+			(family === 3 && [8, 10, 11, 13].includes(variant)) ||
+			(family === 4 && [9, 12].includes(variant)) ||
+			(family === 7 && variant === 11) ||
+			(family === 8 && variant === 12) ||
+			(family === 9 && [11, 13].includes(variant)) ||
+			(family === 10 && variant === 13)
+		)
+			animation.sync = 'word';
+		return animation;
+	}
 	if (family === 12) {
 		const { intensity, echoSize, echoOpacity, echoX, echoY } = subtitleEchoes[variant];
 		return { variant, intensity, echoSize, echoOpacity, echoX, echoY };
@@ -439,7 +455,9 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 	const sync = a.sync ?? (edge ? 'fixed' : 'clip');
 	const unit = animationUnit(family, a);
 	const category = animationCategories[family];
+	const design = animationDesign(family, a.variant);
 	const strength = (() => {
+		if (design) return false;
 		if (edge) return !([0, 26, 31].includes(a.variant) || (a.variant >= 14 && a.variant <= 23));
 		switch (category) {
 			case 'line-background':
@@ -475,8 +493,8 @@ export function animationFields(scope: EffectScope, family: number, a: Animation
 		echoX: family === 12,
 		echoY: family === 12,
 		sync: true,
-		fadeIn: family === 11,
-		fadeOut: family === 11,
+		fadeIn: family === 11 && !design,
+		fadeOut: family === 11 && !design,
 		moveDuration: family === 11 && a.variant === 3,
 		duration: sync === 'fixed' || (!edge && sync !== 'word' && a.repeat === 0),
 		delay: sync !== 'word',
@@ -518,6 +536,7 @@ function animationSignature(scope: EffectScope, family: number, a?: Animation): 
 	return JSON.stringify({
 		variant: a.variant,
 		appearance: a.appearance,
+		design: a.design,
 		additional: a.additional?.map((item) => animationSignature(scope, family, item)),
 		enabled: a.enabled ?? true,
 		echoColors: a.echoColors,

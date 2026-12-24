@@ -12,7 +12,11 @@
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 
-	import { animationKeys, animationList } from '$lib/classes/styles/definitions/animations';
+	import {
+		animationDesign,
+		animationKeys,
+		animationList
+	} from '$lib/classes/styles/definitions/animations';
 	import {
 		animationScope,
 		animationGroups,
@@ -135,6 +139,15 @@
 						if (option) choices.push({ family, variant, name: label + ' ' + option, field: key });
 					}
 				}
+			}
+			const design = animationDesign(family, variant);
+			if (design) {
+				for (const key of Object.keys(design) as (keyof typeof design)[]) {
+					const name = $labels[`design${key}`]();
+					if (name.toLocaleLowerCase().includes(q))
+						found.push({ family, variant, name, field: 'design' + key });
+				}
+				continue;
 			}
 			for (const hit of effects)
 				if (hit.group === animationGroups[family])
@@ -306,39 +319,40 @@
 							>{$labels.cameraPaused()} → {$labels.cameraTab()}</button
 						>
 					{:else if animation && !cut}<AnimationControls {scope} {family} {animation} />{/if}
-					{#if family === 11 && animation}
-						<details open class="border-t border-color">
-							<InspectorHeading title={$studio.appearance()} />
-							<WordAppearance
-								variant={animation.variant}
-								look={animation.appearance}
-								{scope}
-								change={(patch) =>
-									updateAnimation(scope, family, {
-										...animation,
-										appearance: { ...animation.appearance, ...patch }
-									})}
-							/>
-						</details>
-					{:else if family !== 11 && animationGroups[family]}
-						{@const group = animationGroups[family]}
-						{@const toggle = property(scope, group.toggle)}
-						{#if toggle}
-							{@const disabled = effectDisabled(scope, group)}
-							<details open class="border-t border-color relative">
+					{#if animation && !animationDesign(family, animation.variant)}
+						{#if family === 11}
+							<details open class="border-t border-color">
 								<InspectorHeading title={$studio.appearance()} />
-								<div class="absolute end-0 top-1" data-effect-property={group.toggle}>
-									<StyleControl
-										style={toggle}
-										target={scope.styles?.target}
-										headerControl
-										disabled={false}
-										applyValueSimple={(v) => (toggle.value = v)}
-									/>
-								</div>
-								{#if !disabled || focus}<EffectControls {scope} {group} {disabled} {focus} />{/if}
+								<WordAppearance
+									variant={animation.variant}
+									look={animation.appearance}
+									{scope}
+									change={(patch) =>
+										updateAnimation(scope, family, {
+											...animation,
+											appearance: { ...animation.appearance, ...patch }
+										})}
+								/>
 							</details>
-						{/if}{/if}
+						{:else if family !== 11 && animationGroups[family]}
+							{@const group = animationGroups[family]}
+							{@const toggle = property(scope, group.toggle)}
+							{#if toggle}
+								{@const disabled = effectDisabled(scope, group)}
+								<details open class="border-t border-color relative">
+									<InspectorHeading title={$studio.appearance()} />
+									<div class="absolute end-0 top-1" data-effect-property={group.toggle}>
+										<StyleControl
+											style={toggle}
+											target={scope.styles?.target}
+											headerControl
+											disabled={false}
+											applyValueSimple={(v) => (toggle.value = v)}
+										/>
+									</div>
+									{#if !disabled || focus}<EffectControls {scope} {group} {disabled} {focus} />{/if}
+								</details>
+							{/if}{/if}{/if}
 				{/key}
 			</div>
 		</div>

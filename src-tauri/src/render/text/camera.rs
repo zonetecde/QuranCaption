@@ -471,10 +471,18 @@ impl Camera {
             get(if past { "previous" } else { "following" }, legacy)
         };
         let mut boxes = vec![[f32::MAX, f32::MAX, f32::MIN, f32::MIN]; self.times.len()];
-        for q in quads.iter() {
+        // Les glyphes sont émis après les fonds. Ne jamais cadrer une barre sans son texte.
+        for q in quads.iter_mut().rev() {
             let bounds = &mut boxes[q[14][0] as usize];
-            if q[4][0] == 0. && !self.groups.is_empty() {
-                continue;
+            if q[4][0] == 0. && self.by_word() {
+                if q[14][1] == 0. || bounds[0] >= bounds[2] {
+                    continue;
+                }
+                // Le cadrage reste stable pendant le fondu entre deux groupes, même à rebours.
+                if q[14][2] != 0. {
+                    let t = (1. - (q[14][0] - cursor).abs()).max(0.);
+                    q[3][3] *= t * t * (3. - 2. * t);
+                }
             }
             for k in 0..2 {
                 bounds[k] = bounds[k].min(q[0][k]);

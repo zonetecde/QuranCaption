@@ -2,6 +2,7 @@ export default {
 	captionDesk: {
 		inspector: 'Inspecteur',
 		tools: 'Outils',
+		list: 'Liste',
 		review: 'Vérification',
 		guided: 'Vérification guidée',
 		marked: 'Marqués',
@@ -30,6 +31,7 @@ export default {
 		editWords: 'Modifier le minutage des mots',
 		choose: 'Comment souhaites-tu commencer ?',
 		manual: 'Segmentation manuelle',
+		overwriteShort: 'Cela écrasera {count} {{count:sous-titre|sous-titres}}.',
 		overwriteOne: 'Le nouveau sous-titre écrasera tout ou partie d’un sous-titre existant.',
 		overwriteMany:
 			'Le nouveau sous-titre écrasera tout ou partie de {count} sous-titres existants.',
@@ -69,6 +71,15 @@ export default {
 			'Choisis une formule comme la Basmala à ajouter ou à appliquer au sous-titre sélectionné.',
 		splitWordHelp: 'Scinde le sous-titre après le mot sélectionné selon son horodatage.',
 		watchHelp: 'Ouvre le tutoriel sur la création et la modification des sous-titres.',
+		phraseNames: {
+			ADD_ISTIADHAH: 'Istiʿādha',
+			ADD_BASMALA: 'Basmala',
+			ADD_AMIN: 'Amine',
+			ADD_TAKBIR: 'Takbir',
+			ADD_TAHMEED: 'Tahmid',
+			ADD_TASLEEM: 'Taslim',
+			ADD_SADAQA: 'Sadaqa'
+		},
 		preset: 'Formules spéciales',
 		actions: 'Actions de sélection',
 		add: 'Ajouter'

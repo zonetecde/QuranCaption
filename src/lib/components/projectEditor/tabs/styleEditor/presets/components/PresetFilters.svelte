@@ -2,6 +2,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { studioPresets as copy } from '$lib/i18n/studioPresets';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	let { showHint }: { showHint: boolean } = $props();
 	const ui = globalState.presetLibrary;
 	let expanded = $state(false);
 	const filters = ['all', 'landscape', 'portrait', 'square'] as const;
@@ -59,6 +60,7 @@
 				{[$copy.all(), '16:9', '9:16', '1:1'][i]}</button
 			>
 		{/each}
+		{#if showHint}<small>{$copy.holdPreset()}</small>{/if}
 	</div>
 </div>
 
@@ -101,6 +103,13 @@
 	.row {
 		margin-top: 11px;
 		flex-wrap: wrap;
+	}
+	small {
+		flex: 1 1 100px;
+		text-align: end;
+		color: var(--text-secondary);
+		font-size: 11px;
+		line-height: 1.3;
 	}
 	select {
 		flex: 1;

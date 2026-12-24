@@ -21,7 +21,12 @@ import { translationCatalog } from '$lib/services/translations/translationCatalo
 import { open } from '@tauri-apps/plugin-dialog';
 import { handleQuickMergeAtCursor } from '$lib/components/projectEditor/timeline/timelineActions';
 import AnimationCard from '$lib/components/projectEditor/tabs/animations/AnimationCard.svelte';
-import { animationScope, applyAnimation, getAnimation } from '$lib/editor/styles/animations';
+import {
+	animationScope,
+	applyAnimation,
+	combinations,
+	getAnimation
+} from '$lib/editor/styles/animations';
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
 import { selectPreviewLayer, textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
@@ -367,13 +372,18 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	nav[0].click();
 	await tick();
 	const combos = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
-	expect(combos.length).toBeGreaterThanOrEqual(14);
+	expect(combos.length).toBeGreaterThanOrEqual(combinations.length);
+	const rainfall = combinations[0];
+	const presetColor = rainfall.look['line-background-color'];
+	const entrance = rainfall.animations[0]!;
+	const exit = rainfall.animations[1]!;
 	combos[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 	await expect.poll(() => !!effectPreview.value).toBe(true);
 	const barColor = project.content.videoStyle
 		.getStylesOfTarget('arabic')
 		.findStyle('line-background-color')!;
-	expect(effectPreview.value?.(barColor)).toBeUndefined();
+	expect(presetColor).toBeDefined();
+	expect(effectPreview.value?.(barColor)).toBe(presetColor);
 	combos[0].dispatchEvent(new PointerEvent('pointerleave'));
 	const modes = editor.container.querySelectorAll<HTMLButtonElement>('.library .mode button');
 	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['true', 'false']);
@@ -381,10 +391,16 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await tick();
 	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['false', 'true']);
 	combos[0].dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
-	await expect.poll(() => effectPreview.value?.(barColor)).toBe('#156e78');
+	const entryStyle = project.content.videoStyle
+		.getStylesOfTarget('arabic')
+		.findStyle('animation-0')!;
+	await expect.poll(() => effectPreview.value?.(entryStyle)).toBe(JSON.stringify(entrance));
+	expect(effectPreview.value?.(barColor)).toBeUndefined();
 	combos[0].dispatchEvent(new PointerEvent('pointerleave'));
+	modes[0].click();
+	await tick();
 	expect(effectPreview.value).toBeUndefined();
-	expect(combos[0].querySelector('img')?.src).toContain('mix-0-ar.jpg');
+	expect(combos[0].querySelector('img')?.src).toContain('mix-0-pair.jpg');
 	const hoverToggle = editor.container.querySelector<HTMLButtonElement>(
 		'.library header button[aria-pressed]'
 	)!;
@@ -402,7 +418,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	preview.dispatchEvent(new PointerEvent('pointerenter'));
 	expect(effectPreview.value).toBeUndefined();
 	preview.click();
-	expect(effectPreview.value?.(barColor)).toBe('#156e78');
+	expect(effectPreview.value?.(barColor)).toBe(presetColor);
 	confirmation.dispatchEvent(new Event('cancel'));
 	await tick();
 	expect(editor.container.querySelector('.library dialog')).toBeNull();
@@ -410,7 +426,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	hoverToggle.click();
 	combos[0].click();
 	await tick();
-	expect(modes[1].ariaPressed).toBe('true');
+	expect(modes[0].ariaPressed).toBe('true');
 	const scope = animationScope(project, 'arabic');
 	expect(getAnimation(scope, 0)).toBeUndefined();
 	expect(history.canUndo).toBe(false);
@@ -419,10 +435,12 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		.click();
 	await tick();
 	expect(editor.container.querySelector('.library dialog')).toBeNull();
-	expect(barColor.value).toBe('#156e78');
-	expect(getAnimation(scope, 0)?.variant).toBe(1);
-	expect(getAnimation(scope, 1)?.variant).toBe(2);
-	expect(editor.container.querySelectorAll('.lane .bar')).toHaveLength(4);
+	expect(barColor.value).toBe(presetColor);
+	expect(getAnimation(scope, 0)?.variant).toBe(entrance.variant);
+	expect(getAnimation(scope, 1)?.variant).toBe(exit.variant);
+	expect(editor.container.querySelectorAll('.lane .bar')).toHaveLength(
+		Object.keys(rainfall.animations).length
+	);
 	const inspector = editor.container.querySelector<HTMLElement>('aside.inspector')!;
 	const search = inspector.querySelector<HTMLInputElement>('[role="searchbox"]')!;
 	const before = history.mutation;
@@ -460,10 +478,10 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 32 }));
 	handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 32 }));
 	await tick();
-	expect(getAnimation(scope, 0)?.duration).toBeGreaterThan(1000);
+	expect(getAnimation(scope, 0)?.duration).toBeGreaterThan(entrance.duration!);
 	expect(project.projectEditorState.timeline.cursorPosition).toBe(time);
 	history.undo();
-	expect(getAnimation(scope, 0)?.duration).toBe(1000);
+	expect(getAnimation(scope, 0)?.duration).toBe(entrance.duration);
 	history.undo();
 	expect(getAnimation(scope, 0)).toBeUndefined();
 	expect(getAnimation(scope, 1)).toBeUndefined();
@@ -493,9 +511,14 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	}
 	timing[1].click();
 	await tick();
-	const loops = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
+	const loops = editor.container
+		.querySelector('.library .cards:has(img[src$="/2-10-ar.jpg"])')!
+		.querySelectorAll<HTMLButtonElement>('.sample');
 	expect(loops[0].title).toBe('No animation');
 	expect(loops[0].querySelector('.strip')?.textContent).toBe('block');
+	// Clear the preset's loop before testing the direction of a single loop.
+	loops[0].click();
+	await tick();
 	const loop = loops[11];
 	loop.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 	await expect.poll(() => !!effectPreview.value).toBe(true);
@@ -507,8 +530,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	loop.dispatchEvent(new PointerEvent('pointerleave'));
 	expect(effectPreview.value).toBeUndefined();
 	loop.click();
-	expect(getAnimation(scope, 0)?.variant).toBe(1);
-	expect(getAnimation(scope, 1)?.variant).toBe(2);
+	expect(getAnimation(scope, 0)?.variant).toBe(entrance.variant);
+	expect(getAnimation(scope, 1)?.variant).toBe(exit.variant);
 	await tick();
 	const direction = editor.container.querySelectorAll<HTMLButtonElement>(
 		'[data-field="direction"] button[aria-pressed]'
@@ -544,8 +567,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await tick();
 	expect(getAnimation(scope, 2)).toBeUndefined();
 	expect(loops[0].ariaPressed).toBe('true');
-	expect(getAnimation(scope, 0)?.variant).toBe(1);
-	expect(getAnimation(scope, 1)?.variant).toBe(2);
+	expect(getAnimation(scope, 0)?.variant).toBe(entrance.variant);
+	expect(getAnimation(scope, 1)?.variant).toBe(exit.variant);
 	history.undo();
 	await tick();
 	expect(loop.ariaPressed).toBe('true');
@@ -556,7 +579,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[7].click();
 	await tick();
 	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
-	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	expect(getAnimation(scope, 0)?.variant).toBe(entrance.variant);
 	tabs[3].click();
 	await tick();
 	tabs[4].click();
@@ -605,7 +628,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	}
 	editor.container.querySelector<HTMLButtonElement>('[data-family="line-background"]')!.click();
 	await tick();
-	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[1].click();
+	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[7].click();
 	await tick();
 	const panel = editor.container.querySelector<HTMLElement>('.inspector .overflow-y-auto')!;
 	expect(window.scrollY).toBe(0);
@@ -670,6 +693,15 @@ it('navigates between matching style and animation categories in both directions
 			await tick();
 			expect(state.currentTab).toBe(tab);
 			expect(container.querySelector(selector)?.getAttribute('aria-pressed')).toBe('true');
+			if (tab === ProjectEditorTabs.Animations) {
+				const cards = container.querySelectorAll('.library .sample');
+				expect(cards[0].classList.contains('none')).toBe(true);
+				const first = category === 'word-by-word-highlight' ? 14 : 8;
+				for (let i = 0; i <= 6; i++)
+					expect(cards[i + 1].querySelector('img')?.src).toContain(
+						'-' + (i === 6 ? 0 : first + i) + '-ar.jpg'
+					);
+			}
 		}
 	}
 	container.querySelector<HTMLButtonElement>('.library [data-family="background"]')!.click();
@@ -804,8 +836,10 @@ it('stacks word animations, toggles individual cards and clears only the current
 		.querySelector<HTMLButtonElement>('.library [data-family="word-by-word-highlight"]')!
 		.click();
 	await tick();
-	const cards = container.querySelectorAll<HTMLButtonElement>('.library .sample');
-	expect(cards).toHaveLength(15);
+	const ordered = Array.from(container.querySelectorAll<HTMLButtonElement>('.library .sample'));
+	expect(ordered).toHaveLength(21);
+	// Keep the assertions below indexed by variant + 1, with None at index zero.
+	const cards = [ordered[0], ...ordered.slice(7), ...ordered.slice(1, 7)];
 	expect(container.querySelectorAll('.library .cards')).toHaveLength(1);
 	expect(container.querySelectorAll('.library .tile .style-info-trigger')).toHaveLength(1);
 	const info = cards[12].parentElement!.querySelector<HTMLButtonElement>('.style-info-trigger')!;
@@ -833,6 +867,37 @@ it('stacks word animations, toggles individual cards and clears only the current
 				'/styles/animations/11-' + (i - 1) + '-ar.jpg'
 			);
 	}
+	ordered[1].click();
+	await tick();
+	expect(getAnimation(scope, 11)?.design?.borderWidth).toBe(2);
+	const border = container.querySelector<HTMLInputElement>(
+		'aside.inspector [data-field="designborderEnabled"] input'
+	)!;
+	border.click();
+	await tick();
+	expect(getAnimation(scope, 11)?.design).toMatchObject({ borderEnabled: false, borderWidth: 2 });
+	border.click();
+	await tick();
+	expect(getAnimation(scope, 11)?.design?.borderEnabled).toBe(true);
+
+	for (const [key, value] of [
+		['borderWidth', 0],
+		['opacity', 43],
+		['borderOpacity', 68],
+		['travel', 375]
+	] as const) {
+		const input = container.querySelector<HTMLInputElement>(
+			'aside.inspector [data-field="design' + key + '"] input[type="number"]'
+		)!;
+		input.value = String(value);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(getAnimation(scope, 11)?.design?.[key]).toBe(value);
+	}
+	expect(getAnimation(scope, 11)?.design?.borderWidth).toBe(0);
+	cards[0].click();
+	await tick();
 	for (const i of [12, 13, 14]) {
 		cards[i].click();
 		await tick();

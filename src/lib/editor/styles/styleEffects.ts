@@ -53,22 +53,29 @@ export const effectGroups = [
 		'background',
 		['background-color', 'background-opacity', 'border-radius', 'background-horizontal-padding'],
 		{
-			smoke: ['#0d1728', 0.66, 10, 26],
-			capsule: ['#09111b', 0.88, 100, 54],
-			midnight: ['#102b55', 0.94, 3, 32],
-			emerald: ['#07584c', 0.86, 16, 34],
-			clay: ['#9f4734', 0.88, 8, 36]
+			smoke: ['#0d1728', 0.74, 24, 28],
+			emerald: ['#07433c', 0.93, 9, 38],
+			capsule: ['#211a32', 0.9, 100, 54],
+			midnight: ['#173666', 0.96, 0, 24],
+			clay: ['#9f4734', 0.88, 36, 42],
+			sandalwood: ['#45352a', 0.86, 14, 32]
 		}
 	),
 	group('border', ['border-width', 'border-color', 'border-style', 'border-outside'], {
-		gold: [3, '#f1cb85', 'solid', true],
-		porcelain: [6, '#f4fcff', 'solid', true],
-		stitch: [2, '#83c8ff', 'solid', true]
+		gold: [6, '#eac68b', 'double', true],
+		porcelain: [1.5, '#f5f0e5', 'solid', true],
+		stitch: [3, '#75d6c3', 'dashed', true],
+		beads: [4, '#f1b199', 'dotted', true],
+		lapis: [8, '#799dd5', 'double', true],
+		obsidian: [3, '#172338', 'solid', true]
 	}),
 	group('outline', ['text-outline', 'text-outline-color'], {
-		ink: [1.5, '#08101d'],
-		blue: [4, '#173568'],
-		carbon: [6, '#14151a']
+		ink: [1.5, '#101929'],
+		umber: [2.5, '#512e23'],
+		blue: [4, '#233968'],
+		myrtle: [3, '#034d46'],
+		mulberry: [2, '#772b50'],
+		carbon: [3.5, '#080a0f']
 	}),
 	group(
 		'line-background',
@@ -79,30 +86,45 @@ export const effectGroups = [
 			'line-background-roundness'
 		],
 		{
-			ochre: ['#bc7520', 30, 24, 20],
-			lagoon: ['#066c75', 10, 72, 100],
-			plum: ['#623353', 0, 100, 10]
+			ochre: ['#ce9545', 60, 6, 100],
+			lagoon: ['#046158', 0, 120, 100],
+			plum: ['#50243f', 0, 114, 0],
+			tide: ['#196189', 21, 32, 8],
+			linen: ['#695748', 0, 104, 32],
+			slate: ['#253453', 0, 124, 24]
 		}
 	),
 	group('shadow', ['text-shadow', 'text-shadow-color', 'box-shadow', 'box-shadow-color'], {
-		soft: [6, '#121826', 0, '#000000'],
-		deep: [14, '#030712', 16, '#0f172a'],
-		sunset: [10, '#b33f25', 0, '#000000']
+		soft: [6, '#101a2b', 0, '#000000'],
+		deep: [3, '#030611', 0, '#000000'],
+		sunset: [5, '#984737', 0, '#000000'],
+		smudge: [0, '#000000', 0, '#000000'],
+		cypress: [4, '#045049', 0, '#000000'],
+		dusk: [8, '#433465', 0, '#000000']
 	}),
 	group('text-glow', ['text-glow-color', 'text-glow-blur'], {
-		moon: ['#def5ff', 12],
-		honey: ['#ffbe55', 22],
-		aurora: ['#49ffce', 32]
+		moon: ['#cee7ff', 8],
+		honey: ['#edaf54', 16],
+		aurora: ['#43cba8', 20],
+		pearl: ['#fff1d7', 4],
+		wisteria: ['#b396fa', 13],
+		ember: ['#ff7749', 10]
 	}),
 	group('text-neon', ['text-neon-color', 'text-intensity'], {
-		cyan: ['#00dafb', 16],
-		orchid: ['#c17bff', 26],
-		rose: ['#ff357b', 20]
+		frost: ['#87ccee', 3],
+		candle: ['#e6a558', 6],
+		mint: ['#36c59c', 5],
+		orchid: ['#a085ec', 8],
+		cyan: ['#0bbada', 11],
+		rose: ['#ee547b', 7]
 	}),
 	group('effects', ['blur', 'brightness', 'contrast'], {
-		mist: [2, 112, 86],
-		crisp: [0, 115, 146],
-		matte: [0, 82, 76]
+		crisp: [0, 84, 135],
+		mist: [0.6, 98, 80],
+		matte: [0, 82, 76],
+		silver: [0, 56, 110],
+		graphite: [0, 32, 125],
+		noir: [0, 15, 134]
 	}),
 	group('word-by-word-highlight', ['wbw-color'], {})
 ];
@@ -233,15 +255,53 @@ export function origins(scope: EffectScope, group: EffectGroup) {
 		? scope.clips.map((id) => scope.styles?.quickPresets[id]?.[group.category] ?? global)
 		: [global];
 }
+/**
+ * Scale built-in line accents from the thumbnail's 128-unit line box.
+ * Saved presets and manual adjustments already contain absolute measurements.
+ * @param {EffectScope} scope Edited layer.
+ * @param {EffectGroup} group Effect family.
+ * @param {Values} values Preset or manual values.
+ * @param {number} [clip] Selected clip.
+ * @returns {Values} Values for preview, application and selection.
+ */
+function presetValues(
+	scope: EffectScope,
+	group: EffectGroup,
+	values: Values,
+	clip?: number
+): Values {
+	if (group.category !== 'line-background' || !group.presets.some((p) => p.values === values))
+		return values;
+	const size = Number(
+		scope.styles?.getEffectiveValue('font-size', clip) ?? property(scope, 'font-size')?.value
+	);
+	const leading = Number(
+		scope.styles?.getEffectiveValue('line-height', clip) ?? property(scope, 'line-height')?.value
+	);
+	const scale = ((size || 80) * (leading || 1.2)) / 128;
+	return {
+		...values,
+		'line-background-position': Math.min(
+			100,
+			Math.round(Number(values['line-background-position']) * scale)
+		),
+		'line-background-height': Math.min(
+			200,
+			Math.max(1, Math.round(Number(values['line-background-height']) * scale))
+		)
+	};
+}
+
 /** @param {EffectScope} scope Selection. @param {EffectGroup} group Family. @param {Values} values Preset. @returns {boolean} Compare whole curves independently of playback. */
 export function matchesEffect(scope: EffectScope, group: EffectGroup, values: Values): boolean {
 	if (scope.peers?.length)
 		return effectTargets(scope).every(
 			(target) => !availableEffects(target).includes(group) || matchesEffect(target, group, values)
 		);
-	return (scope.clips.length ? scope.clips : [undefined]).every((clip) =>
-		group.keys.every((key) => {
-			const expected = values[key];
+	return (scope.clips.length ? scope.clips : [undefined]).every((clip) => {
+		const resolved = presetValues(scope, group, values, clip);
+		return group.keys.every((key) => {
+			const expected = resolved[key];
 			if (expected === undefined || key === group.toggle) return true;
 			const style = property(scope, key)!;
 			const keys = scope.styles?.getEffectiveKeyframes(key, clip) ?? style.keyframes;
@@ -249,8 +309,8 @@ export function matchesEffect(scope: EffectScope, group: EffectGroup, values: Va
 				? keys.every((frame) => frame.value === expected)
 				: (clip === undefined ? style.value : scope.styles?.getEffectiveValue(key, clip)) ===
 						expected;
-		})
-	);
+		});
+	});
 }
 
 /** @param {EffectScope} scope Current selection. @returns {EffectGroup[]} Effects supported by the native layer. */
@@ -266,9 +326,10 @@ export function availableEffects(scope: EffectScope) {
  * @param {Values} values Preset values. @returns {Map<Style,Value>} Resolved patch limited to owned properties. */
 export function effectPatch(scope: EffectScope, group: EffectGroup, values: Values) {
 	const patch = new Map<Style, Value>();
+	const resolved = presetValues(scope, group, values, scope.clips[0]);
 	for (const key of group.keys) {
 		const style = property(scope, key);
-		const value = values[key];
+		const value = resolved[key];
 		if (style && value !== undefined) patch.set(style, value);
 	}
 	return patch;

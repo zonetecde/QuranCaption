@@ -13,6 +13,7 @@ export default {
 		rename: 'Rename',
 		preview: 'Automatic preview',
 		hover: 'Hover to preview · Click to configure',
+		holdPreset: 'Hold a preset to preview it',
 		hold: 'Hold to preview · Tap to configure',
 		compare: 'Compare',
 		apply: 'Apply preset',

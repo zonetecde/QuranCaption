@@ -34,6 +34,17 @@ export async function renderThumbnail(
 ): Promise<string> {
 	const revealStyles = String(values['animation-11'] ?? '').includes('"variant":11');
 	const words = frameTimes || values['wbw-enable'];
+	const paper = values['effects-enable'] && Number(values.brightness) < 70;
+	const backdrop = words
+		? '#304459'
+		: paper
+			? '#fff1db'
+			: values['border-enable'] ||
+				  values['shadow-enable'] ||
+				  values['outline-enable'] ||
+				  values['background-enable']
+				? '#869baf'
+				: '#20394c';
 	const payload = {
 		media: { duration: 1, videos: [], audios: [] },
 		timeMs: 500,
@@ -48,7 +59,16 @@ export async function renderThumbnail(
 					id: 'global',
 					z: 0,
 					runs: [],
-					styles: { 'overlay-enable': 1, 'overlay-color': '#304459', 'overlay-opacity': 1 }
+					styles: {
+						'overlay-enable': 1,
+						'overlay-color': backdrop,
+						'overlay-opacity': 1,
+						...(!words && {
+							'background-overlay-mode': 'fade-top-left',
+							'background-overlay-fade-coverage': 1,
+							'background-overlay-fade-intensity': paper ? 0.12 : 0.65
+						})
+					}
 				},
 				{
 					id: arabic ? 'arabic' : 'sample',
@@ -57,11 +77,12 @@ export async function renderThumbnail(
 					z: 1,
 					styles: {
 						'font-family': arabic ? 'Hafs' : 'Georgia',
-						'font-size': frameTimes ? 50 : words ? 66 : 92,
+						'font-size': frameTimes ? 50 : words ? 66 : 80,
+						...(!words && { 'line-height': 1.6 }),
 						'text-color': '#ffffff',
 						'horizontal-text-alignment': 'center',
 						'vertical-position': 0,
-						width: words ? 96 : 76,
+						width: words ? 96 : 84,
 						'fit-text-to-box': false,
 						...values
 					},
@@ -71,7 +92,7 @@ export async function renderThumbnail(
 								...(revealStyles ? { color: '#75f5e4', underline: true } : {}),
 								words: [i]
 							}))
-						: [{ text: arabic ? 'واحد' : 'Aa' }],
+						: [{ text: arabic ? 'الْهُدَىٰ' : 'Guide' }],
 					times: words
 						? [
 								[0, 300],

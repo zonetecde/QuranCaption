@@ -343,11 +343,16 @@ impl State<'_> {
         r
     }
 
-    /// Un seul filet par ligne, borné par les mots du texte et non par le numéro du verset.
-    pub(super) fn line_span(&self, line: &Line, pad: f32, reading: bool) -> Option<Point> {
+    /// Un seul filet par ligne ou groupe 3D, borné par les mots du texte et non par le numéro du verset.
+    pub(super) fn line_span(
+        &self,
+        words: &[super::Word],
+        pad: f32,
+        reading: bool,
+    ) -> Option<Point> {
         let rtl = self.rtl();
         let (mut left, mut right) = (f32::MAX, f32::MIN);
-        for word in &line.words {
+        for word in words {
             let run = &self.r.runs[word.index];
             if run.verse {
                 continue;
@@ -365,16 +370,16 @@ impl State<'_> {
             left = left.min(word.x - pad + if rtl { rest } else { 0. });
             right = right.max(word.x + word.width + pad - if rtl { 0. } else { rest });
         }
-        self.clip_bar(line, left, right)
+        self.clip_bar(words, left, right)
     }
 
     /// Retire les marges qui touchent un numéro placé avant ou après le texte.
-    fn clip_bar(&self, line: &Line, mut left: f32, mut right: f32) -> Option<Point> {
+    fn clip_bar(&self, words: &[super::Word], mut left: f32, mut right: f32) -> Option<Point> {
         if right <= left {
             return None;
         }
         let center = (left + right) * 0.5;
-        for word in &line.words {
+        for word in words {
             if self.r.runs[word.index].verse {
                 if word.x + word.width * 0.5 < center {
                     left = left.max(word.x + word.width);
@@ -415,7 +420,7 @@ impl State<'_> {
             if joined {
                 Some([left, line.y, right - left])
             } else {
-                self.clip_bar(line, left, right)
+                self.clip_bar(&line.words, left, right)
                     .map(|[x, w]| [x, line.y, w])
             }
         };
@@ -784,8 +789,8 @@ fn reading_line_excludes_verse_number() {
         ..Default::default()
     };
     let state = State::new(&row, 150., 0.);
-    assert_eq!(state.line_span(&line, 4., true), Some([32., 52.]));
-    assert_eq!(state.line_span(&line, 4., false), Some([20., 64.]));
+    assert_eq!(state.line_span(&line.words, 4., true), Some([32., 52.]));
+    assert_eq!(state.line_span(&line.words, 4., false), Some([20., 64.]));
     assert_eq!(state.marker(&line, 4., None), Some([20., 0., 26.]));
     assert_eq!(
         state.marker(&line, 4., Some((&[], 0., true))),
@@ -802,5 +807,5 @@ fn reading_line_excludes_verse_number() {
         state.marker(&prefix, 4., Some((&[], 0., true))),
         Some([56., 0., 28.])
     );
-    assert_eq!(state.line_span(&prefix, 4., false), Some([20., 64.]));
+    assert_eq!(state.line_span(&prefix.words, 4., false), Some([20., 64.]));
 }

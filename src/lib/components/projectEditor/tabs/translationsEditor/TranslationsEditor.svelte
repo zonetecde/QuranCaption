@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
 	import ModalHeader from '$lib/components/shared/ModalHeader.svelte';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { workspaceWidths } from '$lib/constants/projectEditor';
@@ -268,7 +269,7 @@
 		/>
 	{/if}
 	{#if compact && panel}
-		<div class="modal-wrapper">
+		<div class="modal-wrapper" class:subtitle-list={isAndroid && panel === 'list'}>
 			<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={close}></button>
 			<div
 				class="drawer"
@@ -484,6 +485,29 @@
 		flex-wrap: wrap;
 		padding: 4px 12px;
 		background: color-mix(in srgb, var(--translation-link) 14%, var(--bg-secondary));
+	}
+	.subtitle-list {
+		background: rgb(0 0 0 / 28%);
+	}
+	.subtitle-list .handle {
+		position: absolute;
+		inset: 0 0 auto;
+		height: 18px;
+		touch-action: none;
+	}
+	.subtitle-list :global(.compact-sheet-grip::before) {
+		background: var(--text-placeholder);
+		width: 54px;
+		height: 5px;
+	}
+	.subtitle-list :global(.list) {
+		background: var(--bg-secondary);
+	}
+	.subtitle-list :global(.list header) {
+		touch-action: pan-x;
+	}
+	.subtitle-list :global(.list .search) {
+		background: var(--bg-primary);
 	}
 	.drawer,
 	.choose {

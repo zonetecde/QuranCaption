@@ -1,0 +1,388 @@
+{
+	"3-8": {
+		"color": "#f9d48b",
+		"opacity": 96,
+		"weight": 5,
+		"offset": 86,
+		"reach": 9
+	},
+	"3-9": {
+		"color": "#79ebce",
+		"opacity": 96,
+		"accent": "#f9d48b",
+		"weight": 13,
+		"offset": 86,
+		"reach": 16
+	},
+	"3-10": {
+		"color": "#79ebce",
+		"opacity": 66,
+		"weight": 54,
+		"offset": 74,
+		"reach": 8
+	},
+	"3-11": {
+		"color": "#79ebce",
+		"opacity": 100,
+		"accent": "#fff9eb",
+		"weight": 7,
+		"offset": 86,
+		"reach": 6,
+		"travel": 320
+	},
+	"3-12": {
+		"color": "#f9d48b",
+		"opacity": 100,
+		"accent": "#79ebce",
+		"weight": 3,
+		"offset": 86,
+		"reach": 10
+	},
+	"3-13": {
+		"color": "#79ebce",
+		"opacity": 100,
+		"accent": "#f9d48b",
+		"weight": 4,
+		"offset": 88,
+		"reach": 17
+	},
+	"4-8": {
+		"color": "#ffce83",
+		"opacity": 77,
+		"softness": 23,
+		"reach": 25
+	},
+	"4-9": {
+		"color": "#79ebce",
+		"opacity": 87,
+		"softness": 23,
+		"travel": 370
+	},
+	"4-10": {
+		"color": "#f9d48b",
+		"opacity": 86,
+		"softness": 15,
+		"weight": 6,
+		"offset": 88
+	},
+	"4-11": {
+		"color": "#94d8ff",
+		"opacity": 85,
+		"accent": "#f9d48b",
+		"softness": 24,
+		"reach": 32
+	},
+	"4-12": {
+		"color": "#f9d48b",
+		"opacity": 82,
+		"softness": 18,
+		"travel": 700
+	},
+	"4-13": {
+		"color": "#79ebce",
+		"opacity": 85,
+		"softness": 21,
+		"reach": 29
+	},
+	"5-8": {
+		"color": "#081f31",
+		"opacity": 88,
+		"accent": "#79ebce",
+		"radius": 16,
+		"reach": 26
+	},
+	"5-9": {
+		"color": "#075a56",
+		"opacity": 94,
+		"accent": "#148375",
+		"radius": 24,
+		"reach": 14
+	},
+	"5-10": {
+		"color": "#0c3d46",
+		"opacity": 94,
+		"accent": "#f9d48b",
+		"weight": 3,
+		"reach": 27
+	},
+	"5-11": {
+		"color": "#071522",
+		"opacity": 76,
+		"accent": "#d4f6ff",
+		"radius": 17,
+		"weight": 2,
+		"reach": 29
+	},
+	"5-12": {
+		"color": "#0a2335",
+		"opacity": 94,
+		"accent": "#f9d48b",
+		"secondary": "#08796e",
+		"radius": 11,
+		"reach": 10
+	},
+	"5-13": {
+		"color": "#071320",
+		"opacity": 91,
+		"accent": "#f9d48b",
+		"weight": 8,
+		"reach": 22
+	},
+	"6-8": {
+		"color": "#f9d48b",
+		"opacity": 98,
+		"accent": "#fff3ce",
+		"weight": 2,
+		"reach": 11
+	},
+	"6-9": {
+		"color": "#a4d8ff",
+		"opacity": 90,
+		"accent": "#ffffff",
+		"weight": 3,
+		"reach": 38,
+		"radius": 20
+	},
+	"6-10": {
+		"color": "#f9d48b",
+		"opacity": 98,
+		"accent": "#fff3ce",
+		"weight": 2,
+		"reach": 9
+	},
+	"6-11": {
+		"color": "#79ebce",
+		"opacity": 97,
+		"accent": "#f9d48b",
+		"weight": 4,
+		"reach": 20
+	},
+	"6-12": {
+		"color": "#79ebce",
+		"opacity": 99,
+		"accent": "#f9d48b",
+		"weight": 6,
+		"count": 9
+	},
+	"6-13": {
+		"color": "#79ebce",
+		"opacity": 94,
+		"accent": "#f9d48b",
+		"weight": 2,
+		"reach": 8,
+		"radius": 12
+	},
+	"7-8": {
+		"color": "#f9d48b",
+		"opacity": 98,
+		"accent": "#916438",
+		"weight": 4
+	},
+	"7-9": {
+		"color": "#f9d48b",
+		"opacity": 88,
+		"accent": "#d07b57",
+		"weight": 3,
+		"reach": 14
+	},
+	"7-10": {
+		"color": "#a4d8ff",
+		"opacity": 92,
+		"weight": 3,
+		"softness": 8
+	},
+	"7-11": {
+		"color": "#79ebce",
+		"opacity": 95,
+		"weight": 4,
+		"reach": 10,
+		"travel": 320
+	},
+	"7-12": {
+		"color": "#f9d48b",
+		"opacity": 99,
+		"weight": 4,
+		"reach": 11
+	},
+	"7-13": {
+		"color": "#ffdf9a",
+		"opacity": 96,
+		"accent": "#081f31",
+		"weight": 3,
+		"reach": 4
+	},
+	"8-8": {
+		"color": "#010611",
+		"opacity": 77,
+		"reach": 34,
+		"offset": 18,
+		"count": 8
+	},
+	"8-9": {
+		"color": "#3e9287",
+		"opacity": 100,
+		"accent": "#092a41",
+		"reach": 10,
+		"offset": 13
+	},
+	"8-10": {
+		"color": "#482039",
+		"opacity": 94,
+		"accent": "#de9258",
+		"reach": 42,
+		"offset": 14,
+		"softness": 8
+	},
+	"8-11": {
+		"color": "#a4d8ff",
+		"opacity": 53,
+		"reach": 7,
+		"offset": 83,
+		"count": 8
+	},
+	"8-12": {
+		"color": "#030811",
+		"opacity": 86,
+		"softness": 14,
+		"reach": 13,
+		"offset": 9,
+		"travel": 280
+	},
+	"8-13": {
+		"color": "#358eff",
+		"opacity": 78,
+		"softness": 28,
+		"offset": 23
+	},
+	"9-8": {
+		"color": "#79ebce",
+		"opacity": 100,
+		"weight": 4,
+		"softness": 16
+	},
+	"9-9": {
+		"color": "#ff93b9",
+		"opacity": 96,
+		"weight": 3,
+		"softness": 14,
+		"reach": 15
+	},
+	"9-10": {
+		"color": "#79ebce",
+		"opacity": 92,
+		"accent": "#cf97ff",
+		"softness": 16,
+		"reach": 25
+	},
+	"9-11": {
+		"color": "#79ebce",
+		"opacity": 99,
+		"accent": "#fff9eb",
+		"softness": 15,
+		"weight": 3,
+		"offset": 86,
+		"travel": 330
+	},
+	"9-12": {
+		"color": "#66aaff",
+		"opacity": 96,
+		"weight": 4,
+		"softness": 17
+	},
+	"9-13": {
+		"color": "#ffad4e",
+		"opacity": 93,
+		"accent": "#ffd896",
+		"softness": 17,
+		"travel": 340
+	},
+	"10-8": {
+		"color": "#ffffff",
+		"opacity": 100,
+		"softness": 6,
+		"reach": 40
+	},
+	"10-9": {
+		"color": "#ffb059",
+		"opacity": 94,
+		"accent": "#fff7d4",
+		"softness": 8
+	},
+	"10-10": {
+		"color": "#ef789b",
+		"opacity": 90,
+		"accent": "#6fe1fe",
+		"reach": 13
+	},
+	"10-11": {
+		"color": "#d1eeff",
+		"opacity": 82,
+		"softness": 19,
+		"reach": 24
+	},
+	"10-12": {
+		"color": "#79ebce",
+		"opacity": 96,
+		"accent": "#d7e3ef",
+		"reach": 43
+	},
+	"10-13": {
+		"color": "#a8c9dd",
+		"opacity": 65,
+		"softness": 3,
+		"travel": 340
+	},
+	"11-14": {
+		"color": "#08796e",
+		"opacity": 91,
+		"borderColor": "#79ebce",
+		"borderEnabled":true,
+        "borderWidth": 2,
+		"borderOpacity": 72,
+		"radius": 29,
+		"padX": 13,
+		"padY": 11,
+		"offset": 0,
+		"stretch": 20,
+		"travel": 330
+	},
+	"11-15": {
+		"color": "#f9d48b",
+		"opacity": 100,
+		"accent": "#a4d8ff",
+		"weight": 8,
+		"offset": 83,
+		"reach": 14,
+		"travel": 340
+	},
+	"11-16": {
+		"color": "#f9d48b",
+		"opacity": 100,
+		"accent": "#e1ebf2",
+		"reach": 8
+	},
+	"11-17": {
+		"color": "#f9d48b",
+		"opacity": 82,
+		"softness": 10,
+		"reach": 14,
+		"travel": 360
+	},
+	"11-18": {
+		"color": "#f9d48b",
+		"opacity": 100,
+		"weight": 4,
+		"padX": 9,
+		"padY": 6,
+		"reach": 14,
+		"offset": 0,
+		"travel": 300
+	},
+	"11-19": {
+		"color": "#f9d48b",
+		"opacity": 100,
+		"accent": "#fff9eb",
+		"secondary": "#b4c7d7",
+		"travel": 320
+	}
+}

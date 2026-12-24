@@ -13,6 +13,7 @@ export default {
 		rename: 'Ubah nama',
 		preview: 'Pratinjau otomatis',
 		hover: 'Arahkan untuk melihat · Klik untuk mengatur',
+		holdPreset: 'Tahan preset untuk melihat pratinjau',
 		hold: 'Tahan untuk melihat · Ketuk untuk mengatur',
 		compare: 'Bandingkan',
 		apply: 'Terapkan prasetel',

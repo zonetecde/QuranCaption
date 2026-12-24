@@ -1359,6 +1359,10 @@ type RootTranslation = {
 			 */
 			tools: string;
 			/**
+			 * L​i​s​t
+			 */
+			list: string;
+			/**
 			 * R​e​v​i​e​w
 			 */
 			review: string;
@@ -1470,6 +1474,11 @@ type RootTranslation = {
 			 * M​a​n​u​a​l​ ​s​e​g​m​e​n​t​a​t​i​o​n
 			 */
 			manual: string;
+			/**
+			 * T​h​i​s​ ​w​i​l​l​ ​o​v​e​r​w​r​i​t​e​ ​{​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​.
+			 * @param {number} count
+			 */
+			overwriteShort: RequiredParams<'count'>;
 			/**
 			 * T​h​i​s​ ​n​e​w​ ​s​u​b​t​i​t​l​e​ ​w​i​l​l​ ​o​v​e​r​w​r​i​t​e​ ​p​a​r​t​ ​o​r​ ​a​l​l​ ​o​f​ ​a​n​ ​e​x​i​s​t​i​n​g​ ​s​u​b​t​i​t​l​e​.
 			 */
@@ -1614,6 +1623,36 @@ type RootTranslation = {
 			 * O​p​e​n​ ​t​h​e​ ​t​u​t​o​r​i​a​l​ ​o​n​ ​c​r​e​a​t​i​n​g​ ​a​n​d​ ​e​d​i​t​i​n​g​ ​s​u​b​t​i​t​l​e​s​.
 			 */
 			watchHelp: string;
+			phraseNames: {
+				/**
+				 * I​s​t​i​ʿ​ā​d​h​a
+				 */
+				ADD_ISTIADHAH: string;
+				/**
+				 * B​a​s​m​a​l​a
+				 */
+				ADD_BASMALA: string;
+				/**
+				 * A​m​i​n
+				 */
+				ADD_AMIN: string;
+				/**
+				 * T​a​k​b​i​r
+				 */
+				ADD_TAKBIR: string;
+				/**
+				 * T​a​h​m​e​e​d
+				 */
+				ADD_TAHMEED: string;
+				/**
+				 * T​a​s​l​e​e​m
+				 */
+				ADD_TASLEEM: string;
+				/**
+				 * S​a​d​a​q​a
+				 */
+				ADD_SADAQA: string;
+			};
 			/**
 			 * S​p​e​c​i​a​l​ ​p​h​r​a​s​e​s
 			 */
@@ -6120,6 +6159,18 @@ type RootTranslation = {
 			 */
 			'line-background-height': string;
 			/**
+			 * 3​D​ ​b​a​r​s
+			 */
+			'line-background-3d': string;
+			/**
+			 * A​l​l​ ​v​i​s​i​b​l​e​ ​w​o​r​d​s
+			 */
+			'visible-words': string;
+			/**
+			 * A​c​t​i​v​e​ ​w​o​r​d​ ​o​n​l​y
+			 */
+			'active-word': string;
+			/**
 			 * B​a​r​ ​R​o​u​n​d​n​e​s​s​ ​(​%​)
 			 */
 			'line-background-roundness': string;
@@ -7041,6 +7092,10 @@ type RootTranslation = {
 			 * A​d​j​u​s​t​ ​t​h​e​ ​h​e​i​g​h​t​ ​o​f​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​b​a​r
 			 */
 			'line-background-height': string;
+			/**
+			 * I​n​ ​3​D​,​ ​s​h​o​w​ ​a​ ​b​a​r​ ​b​e​h​i​n​d​ ​e​a​c​h​ ​v​i​s​i​b​l​e​ ​w​o​r​d​ ​o​r​ ​c​r​o​s​s​f​a​d​e​ ​b​e​t​w​e​e​n​ ​a​c​t​i​v​e​ ​w​o​r​d​s​.​ ​L​i​n​k​e​d​ ​w​o​r​d​s​ ​s​h​a​r​e​ ​a​ ​b​a​r​.
+			 */
+			'line-background-3d': string;
 			/**
 			 * A​d​j​u​s​t​ ​c​o​r​n​e​r​ ​r​o​u​n​d​n​e​s​s​:​ ​0​%​ ​f​o​r​ ​s​q​u​a​r​e​ ​c​o​r​n​e​r​s​,​ ​1​0​0​%​ ​f​o​r​ ​f​u​l​l​y​ ​r​o​u​n​d​e​d​ ​e​n​d​s
 			 */
@@ -14095,6 +14150,10 @@ type RootTranslation = {
 			 */
 			hover: string;
 			/**
+			 * H​o​l​d​ ​a​ ​p​r​e​s​e​t​ ​t​o​ ​p​r​e​v​i​e​w​ ​i​t
+			 */
+			holdPreset: string;
+			/**
 			 * H​o​l​d​ ​t​o​ ​p​r​e​v​i​e​w​ ​·​ ​T​a​p​ ​t​o​ ​c​o​n​f​i​g​u​r​e
 			 */
 			hold: string;
@@ -14814,6 +14873,222 @@ type RootTranslation = {
 		};
 		animationNames: {
 			/**
+			 * Q​u​i​l​l
+			 */
+			f3v8: string;
+			/**
+			 * S​i​l​k​ ​R​i​b​b​o​n
+			 */
+			f3v9: string;
+			/**
+			 * T​i​d​e
+			 */
+			f3v10: string;
+			/**
+			 * S​t​r​e​t​c​h​i​n​g​ ​L​i​n​e
+			 */
+			f3v11: string;
+			/**
+			 * B​o​o​k​b​i​n​d​i​n​g
+			 */
+			f3v12: string;
+			/**
+			 * P​e​t​a​l​s
+			 */
+			f3v13: string;
+			/**
+			 * D​a​y​b​r​e​a​k
+			 */
+			f4v8: string;
+			/**
+			 * L​i​n​k​e​d​ ​H​a​l​o​s
+			 */
+			f4v9: string;
+			/**
+			 * S​t​a​r​l​i​g​h​t
+			 */
+			f4v10: string;
+			/**
+			 * O​p​a​l
+			 */
+			f4v11: string;
+			/**
+			 * L​i​g​h​t​ ​T​r​a​i​l
+			 */
+			f4v12: string;
+			/**
+			 * C​l​e​a​r​i​n​g
+			 */
+			f4v13: string;
+			/**
+			 * S​i​l​k​ ​V​e​i​l​s
+			 */
+			f5v8: string;
+			/**
+			 * J​a​d​e​ ​I​n​k
+			 */
+			f5v9: string;
+			/**
+			 * A​r​c​h​w​a​y
+			 */
+			f5v10: string;
+			/**
+			 * S​m​o​k​e​d​ ​G​l​a​s​s
+			 */
+			f5v11: string;
+			/**
+			 * F​o​l​i​o
+			 */
+			f5v12: string;
+			/**
+			 * H​o​r​i​z​o​n
+			 */
+			f5v13: string;
+			/**
+			 * I​l​l​u​m​i​n​a​t​i​o​n
+			 */
+			f6v8: string;
+			/**
+			 * M​o​o​n​ ​T​h​r​e​a​d
+			 */
+			f6v9: string;
+			/**
+			 * D​i​w​a​n
+			 */
+			f6v10: string;
+			/**
+			 * P​a​r​e​n​t​h​e​s​e​s
+			 */
+			f6v11: string;
+			/**
+			 * M​o​s​a​i​c
+			 */
+			f6v12: string;
+			/**
+			 * D​o​u​b​l​e​ ​S​e​a​l
+			 */
+			f6v13: string;
+			/**
+			 * E​n​g​r​a​v​e​d​ ​G​o​l​d
+			 */
+			f7v8: string;
+			/**
+			 * C​o​p​p​e​r​ ​E​c​h​o
+			 */
+			f7v9: string;
+			/**
+			 * F​r​o​s​t
+			 */
+			f7v10: string;
+			/**
+			 * G​e​m​ ​S​e​t​t​i​n​g
+			 */
+			f7v11: string;
+			/**
+			 * F​i​l​i​g​r​e​e
+			 */
+			f7v12: string;
+			/**
+			 * M​o​t​h​e​r​ ​o​f​ ​P​e​a​r​l
+			 */
+			f7v13: string;
+			/**
+			 * L​o​w​ ​S​u​n
+			 */
+			f8v8: string;
+			/**
+			 * P​a​p​e​r​ ​C​u​t
+			 */
+			f8v9: string;
+			/**
+			 * L​a​n​t​e​r​n
+			 */
+			f8v10: string;
+			/**
+			 * R​e​f​l​e​c​t​i​o​n
+			 */
+			f8v11: string;
+			/**
+			 * F​l​o​a​t​i​n​g​ ​S​h​a​d​o​w
+			 */
+			f8v12: string;
+			/**
+			 * B​l​u​e​ ​H​a​z​e
+			 */
+			f8v13: string;
+			/**
+			 * B​l​o​w​n​ ​G​l​a​s​s
+			 */
+			f9v8: string;
+			/**
+			 * R​o​s​e​ ​Q​u​a​r​t​z
+			 */
+			f9v9: string;
+			/**
+			 * N​o​r​t​h​e​r​n​ ​L​i​g​h​t​s
+			 */
+			f9v10: string;
+			/**
+			 * C​i​r​c​u​i​t
+			 */
+			f9v11: string;
+			/**
+			 * A​r​g​o​n
+			 */
+			f9v12: string;
+			/**
+			 * A​m​b​e​r
+			 */
+			f9v13: string;
+			/**
+			 * F​o​c​u​s​ ​P​u​l​l
+			 */
+			f10v8: string;
+			/**
+			 * G​o​l​d​e​n​ ​H​o​u​r
+			 */
+			f10v9: string;
+			/**
+			 * P​r​i​s​m
+			 */
+			f10v10: string;
+			/**
+			 * M​i​s​t​ ​V​e​i​l
+			 */
+			f10v11: string;
+			/**
+			 * D​a​r​k​r​o​o​m
+			 */
+			f10v12: string;
+			/**
+			 * S​o​f​t​ ​F​o​c​u​s
+			 */
+			f10v13: string;
+			/**
+			 * H​a​n​d​o​f​f
+			 */
+			f11v14: string;
+			/**
+			 * R​e​a​d​i​n​g​ ​P​e​a​r​l​s
+			 */
+			f11v15: string;
+			/**
+			 * M​a​n​u​s​c​r​i​p​t
+			 */
+			f11v16: string;
+			/**
+			 * B​r​e​a​t​h
+			 */
+			f11v17: string;
+			/**
+			 * B​r​a​c​k​e​t​s
+			 */
+			f11v18: string;
+			/**
+			 * M​e​m​o​r​y
+			 */
+			f11v19: string;
+			/**
 			 * O​r​b​i​t
 			 */
 			f13v0: string;
@@ -15475,6 +15750,90 @@ type RootTranslation = {
 			mix13: string;
 		};
 		animationControls: {
+			/**
+			 * C​o​l​o​r
+			 */
+			designcolor: string;
+			/**
+			 * S​e​c​o​n​d​a​r​y​ ​c​o​l​o​r
+			 */
+			designaccent: string;
+			/**
+			 * T​h​i​r​d​ ​c​o​l​o​r
+			 */
+			designsecondary: string;
+			/**
+			 * O​p​a​c​i​t​y
+			 */
+			designopacity: string;
+			/**
+			 * T​h​i​c​k​n​e​s​s
+			 */
+			designweight: string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​o​f​f​s​e​t
+			 */
+			designoffset: string;
+			/**
+			 * A​m​p​l​i​t​u​d​e
+			 */
+			designreach: string;
+			/**
+			 * S​o​f​t​n​e​s​s
+			 */
+			designsoftness: string;
+			/**
+			 * C​o​r​n​e​r​ ​r​a​d​i​u​s
+			 */
+			designradius: string;
+			/**
+			 * P​a​t​t​e​r​n​ ​c​o​u​n​t
+			 */
+			designcount: string;
+			/**
+			 * M​o​t​i​o​n​ ​d​u​r​a​t​i​o​n
+			 */
+			designtravel: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​p​a​d​d​i​n​g
+			 */
+			designpadX: string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​p​a​d​d​i​n​g
+			 */
+			designpadY: string;
+			/**
+			 * S​t​r​e​t​c​h
+			 */
+			designstretch: string;
+			/**
+			 * S​h​o​w​ ​b​o​r​d​e​r
+			 */
+			designborderEnabled: string;
+			/**
+			 * B​o​r​d​e​r​ ​w​i​d​t​h
+			 */
+			designborderWidth: string;
+			/**
+			 * B​o​r​d​e​r​ ​o​p​a​c​i​t​y
+			 */
+			designborderOpacity: string;
+			/**
+			 * B​o​r​d​e​r​ ​c​o​l​o​r
+			 */
+			designborderColor: string;
+			/**
+			 * A​n​i​m​a​t​i​o​n​ ​a​p​p​e​a​r​a​n​c​e
+			 */
+			designLook: string;
+			/**
+			 * D​i​m​e​n​s​i​o​n​s​ ​s​c​a​l​e​ ​w​i​t​h​ ​f​o​n​t​ ​s​i​z​e​.​ ​S​e​t​ ​t​h​e​ ​b​o​r​d​e​r​ ​w​i​d​t​h​ ​t​o​ ​z​e​r​o​ ​t​o​ ​r​e​m​o​v​e​ ​i​t​.
+			 */
+			designHint: string;
+			/**
+			 * D​i​m​e​n​s​i​o​n​s​ ​a​r​e​ ​p​e​r​c​e​n​t​a​g​e​s​ ​o​f​ ​t​h​e​ ​f​o​n​t​ ​s​i​z​e​.
+			 */
+			designScale: string;
 			/**
 			 * T​r​a​n​s​i​t​i​o​n
 			 */
@@ -16768,23 +17127,27 @@ type RootTranslation = {
 			 */
 			smoke: string;
 			/**
-			 * C​a​p​s​u​l​e
+			 * J​a​d​e
+			 */
+			emerald: string;
+			/**
+			 * F​i​g
 			 */
 			capsule: string;
 			/**
-			 * M​i​d​n​i​g​h​t​ ​b​l​u​e
+			 * C​o​b​a​l​t
 			 */
 			midnight: string;
-			/**
-			 * E​m​e​r​a​l​d
-			 */
-			emerald: string;
 			/**
 			 * T​e​r​r​a​c​o​t​t​a
 			 */
 			clay: string;
 			/**
-			 * G​o​l​d​ ​t​h​r​e​a​d
+			 * S​a​n​d​a​l​w​o​o​d
+			 */
+			sandalwood: string;
+			/**
+			 * G​i​l​d​e​d​ ​f​o​l​i​o
 			 */
 			gold: string;
 			/**
@@ -16792,23 +17155,47 @@ type RootTranslation = {
 			 */
 			porcelain: string;
 			/**
-			 * I​c​e
+			 * E​m​b​r​o​i​d​e​r​y
 			 */
 			stitch: string;
+			/**
+			 * C​o​r​a​l​ ​b​e​a​d​s
+			 */
+			beads: string;
+			/**
+			 * L​a​p​i​s​ ​l​a​z​u​l​i
+			 */
+			lapis: string;
+			/**
+			 * O​b​s​i​d​i​a​n
+			 */
+			obsidian: string;
 			/**
 			 * F​i​n​e​ ​i​n​k
 			 */
 			ink: string;
 			/**
+			 * W​a​l​n​u​t
+			 */
+			umber: string;
+			/**
 			 * I​n​d​i​g​o
 			 */
 			blue: string;
+			/**
+			 * M​y​r​t​l​e
+			 */
+			myrtle: string;
+			/**
+			 * M​u​l​b​e​r​r​y
+			 */
+			mulberry: string;
 			/**
 			 * C​a​r​b​o​n
 			 */
 			carbon: string;
 			/**
-			 * O​c​h​r​e
+			 * G​o​l​d​ ​u​n​d​e​r​l​i​n​e
 			 */
 			ochre: string;
 			/**
@@ -16816,9 +17203,21 @@ type RootTranslation = {
 			 */
 			lagoon: string;
 			/**
-			 * P​l​u​m
+			 * P​l​u​m​ ​r​i​b​b​o​n
 			 */
 			plum: string;
+			/**
+			 * T​i​d​e
+			 */
+			tide: string;
+			/**
+			 * L​i​n​e​n
+			 */
+			linen: string;
+			/**
+			 * S​l​a​t​e
+			 */
+			slate: string;
 			/**
 			 * S​o​f​t​ ​s​h​a​d​o​w
 			 */
@@ -16832,6 +17231,18 @@ type RootTranslation = {
 			 */
 			sunset: string;
 			/**
+			 * C​h​a​r​c​o​a​l
+			 */
+			smudge: string;
+			/**
+			 * C​y​p​r​e​s​s
+			 */
+			cypress: string;
+			/**
+			 * D​u​s​k
+			 */
+			dusk: string;
+			/**
 			 * M​o​o​n​l​i​g​h​t
 			 */
 			moon: string;
@@ -16844,29 +17255,65 @@ type RootTranslation = {
 			 */
 			aurora: string;
 			/**
-			 * C​y​a​n
+			 * P​e​a​r​l
 			 */
-			cyan: string;
+			pearl: string;
+			/**
+			 * W​i​s​t​e​r​i​a
+			 */
+			wisteria: string;
+			/**
+			 * E​m​b​e​r
+			 */
+			ember: string;
+			/**
+			 * F​r​o​s​t
+			 */
+			frost: string;
+			/**
+			 * C​a​n​d​l​e​l​i​g​h​t
+			 */
+			candle: string;
+			/**
+			 * M​i​n​t
+			 */
+			mint: string;
 			/**
 			 * O​r​c​h​i​d
 			 */
 			orchid: string;
 			/**
-			 * R​o​s​e
+			 * C​y​a​n
+			 */
+			cyan: string;
+			/**
+			 * W​i​l​d​ ​r​o​s​e
 			 */
 			rose: string;
 			/**
-			 * M​i​s​t
-			 */
-			mist: string;
-			/**
-			 * H​i​g​h​ ​c​o​n​t​r​a​s​t
+			 * E​t​c​h​i​n​g
 			 */
 			crisp: string;
+			/**
+			 * S​i​l​k
+			 */
+			mist: string;
 			/**
 			 * M​a​t​t​e
 			 */
 			matte: string;
+			/**
+			 * S​i​l​v​e​r
+			 */
+			silver: string;
+			/**
+			 * G​r​a​p​h​i​t​e
+			 */
+			graphite: string;
+			/**
+			 * I​n​d​i​a​ ​i​n​k
+			 */
+			noir: string;
 		};
 		/**
 		 * E​x​p​o​r​t​ ​f​i​l​e
@@ -20572,6 +21019,10 @@ export type TranslationFunctions = {
 			 */
 			tools: () => LocalizedString;
 			/**
+			 * List
+			 */
+			list: () => LocalizedString;
+			/**
 			 * Review
 			 */
 			review: () => LocalizedString;
@@ -20683,6 +21134,10 @@ export type TranslationFunctions = {
 			 * Manual segmentation
 			 */
 			manual: () => LocalizedString;
+			/**
+			 * This will overwrite {count} {{subtitle|subtitles}}.
+			 */
+			overwriteShort: (arg: { count: number }) => LocalizedString;
 			/**
 			 * This new subtitle will overwrite part or all of an existing subtitle.
 			 */
@@ -20823,6 +21278,36 @@ export type TranslationFunctions = {
 			 * Open the tutorial on creating and editing subtitles.
 			 */
 			watchHelp: () => LocalizedString;
+			phraseNames: {
+				/**
+				 * Istiʿādha
+				 */
+				ADD_ISTIADHAH: () => LocalizedString;
+				/**
+				 * Basmala
+				 */
+				ADD_BASMALA: () => LocalizedString;
+				/**
+				 * Amin
+				 */
+				ADD_AMIN: () => LocalizedString;
+				/**
+				 * Takbir
+				 */
+				ADD_TAKBIR: () => LocalizedString;
+				/**
+				 * Tahmeed
+				 */
+				ADD_TAHMEED: () => LocalizedString;
+				/**
+				 * Tasleem
+				 */
+				ADD_TASLEEM: () => LocalizedString;
+				/**
+				 * Sadaqa
+				 */
+				ADD_SADAQA: () => LocalizedString;
+			};
 			/**
 			 * Special phrases
 			 */
@@ -25267,6 +25752,18 @@ export type TranslationFunctions = {
 			 */
 			'line-background-height': () => LocalizedString;
 			/**
+			 * 3D bars
+			 */
+			'line-background-3d': () => LocalizedString;
+			/**
+			 * All visible words
+			 */
+			'visible-words': () => LocalizedString;
+			/**
+			 * Active word only
+			 */
+			'active-word': () => LocalizedString;
+			/**
 			 * Bar Roundness (%)
 			 */
 			'line-background-roundness': () => LocalizedString;
@@ -26188,6 +26685,10 @@ export type TranslationFunctions = {
 			 * Adjust the height of the background bar
 			 */
 			'line-background-height': () => LocalizedString;
+			/**
+			 * In 3D, show a bar behind each visible word or crossfade between active words. Linked words share a bar.
+			 */
+			'line-background-3d': () => LocalizedString;
 			/**
 			 * Adjust corner roundness: 0% for square corners, 100% for fully rounded ends
 			 */
@@ -33077,6 +33578,10 @@ export type TranslationFunctions = {
 			 */
 			hover: () => LocalizedString;
 			/**
+			 * Hold a preset to preview it
+			 */
+			holdPreset: () => LocalizedString;
+			/**
 			 * Hold to preview · Tap to configure
 			 */
 			hold: () => LocalizedString;
@@ -33793,6 +34298,222 @@ export type TranslationFunctions = {
 		};
 		animationNames: {
 			/**
+			 * Quill
+			 */
+			f3v8: () => LocalizedString;
+			/**
+			 * Silk Ribbon
+			 */
+			f3v9: () => LocalizedString;
+			/**
+			 * Tide
+			 */
+			f3v10: () => LocalizedString;
+			/**
+			 * Stretching Line
+			 */
+			f3v11: () => LocalizedString;
+			/**
+			 * Bookbinding
+			 */
+			f3v12: () => LocalizedString;
+			/**
+			 * Petals
+			 */
+			f3v13: () => LocalizedString;
+			/**
+			 * Daybreak
+			 */
+			f4v8: () => LocalizedString;
+			/**
+			 * Linked Halos
+			 */
+			f4v9: () => LocalizedString;
+			/**
+			 * Starlight
+			 */
+			f4v10: () => LocalizedString;
+			/**
+			 * Opal
+			 */
+			f4v11: () => LocalizedString;
+			/**
+			 * Light Trail
+			 */
+			f4v12: () => LocalizedString;
+			/**
+			 * Clearing
+			 */
+			f4v13: () => LocalizedString;
+			/**
+			 * Silk Veils
+			 */
+			f5v8: () => LocalizedString;
+			/**
+			 * Jade Ink
+			 */
+			f5v9: () => LocalizedString;
+			/**
+			 * Archway
+			 */
+			f5v10: () => LocalizedString;
+			/**
+			 * Smoked Glass
+			 */
+			f5v11: () => LocalizedString;
+			/**
+			 * Folio
+			 */
+			f5v12: () => LocalizedString;
+			/**
+			 * Horizon
+			 */
+			f5v13: () => LocalizedString;
+			/**
+			 * Illumination
+			 */
+			f6v8: () => LocalizedString;
+			/**
+			 * Moon Thread
+			 */
+			f6v9: () => LocalizedString;
+			/**
+			 * Diwan
+			 */
+			f6v10: () => LocalizedString;
+			/**
+			 * Parentheses
+			 */
+			f6v11: () => LocalizedString;
+			/**
+			 * Mosaic
+			 */
+			f6v12: () => LocalizedString;
+			/**
+			 * Double Seal
+			 */
+			f6v13: () => LocalizedString;
+			/**
+			 * Engraved Gold
+			 */
+			f7v8: () => LocalizedString;
+			/**
+			 * Copper Echo
+			 */
+			f7v9: () => LocalizedString;
+			/**
+			 * Frost
+			 */
+			f7v10: () => LocalizedString;
+			/**
+			 * Gem Setting
+			 */
+			f7v11: () => LocalizedString;
+			/**
+			 * Filigree
+			 */
+			f7v12: () => LocalizedString;
+			/**
+			 * Mother of Pearl
+			 */
+			f7v13: () => LocalizedString;
+			/**
+			 * Low Sun
+			 */
+			f8v8: () => LocalizedString;
+			/**
+			 * Paper Cut
+			 */
+			f8v9: () => LocalizedString;
+			/**
+			 * Lantern
+			 */
+			f8v10: () => LocalizedString;
+			/**
+			 * Reflection
+			 */
+			f8v11: () => LocalizedString;
+			/**
+			 * Floating Shadow
+			 */
+			f8v12: () => LocalizedString;
+			/**
+			 * Blue Haze
+			 */
+			f8v13: () => LocalizedString;
+			/**
+			 * Blown Glass
+			 */
+			f9v8: () => LocalizedString;
+			/**
+			 * Rose Quartz
+			 */
+			f9v9: () => LocalizedString;
+			/**
+			 * Northern Lights
+			 */
+			f9v10: () => LocalizedString;
+			/**
+			 * Circuit
+			 */
+			f9v11: () => LocalizedString;
+			/**
+			 * Argon
+			 */
+			f9v12: () => LocalizedString;
+			/**
+			 * Amber
+			 */
+			f9v13: () => LocalizedString;
+			/**
+			 * Focus Pull
+			 */
+			f10v8: () => LocalizedString;
+			/**
+			 * Golden Hour
+			 */
+			f10v9: () => LocalizedString;
+			/**
+			 * Prism
+			 */
+			f10v10: () => LocalizedString;
+			/**
+			 * Mist Veil
+			 */
+			f10v11: () => LocalizedString;
+			/**
+			 * Darkroom
+			 */
+			f10v12: () => LocalizedString;
+			/**
+			 * Soft Focus
+			 */
+			f10v13: () => LocalizedString;
+			/**
+			 * Handoff
+			 */
+			f11v14: () => LocalizedString;
+			/**
+			 * Reading Pearls
+			 */
+			f11v15: () => LocalizedString;
+			/**
+			 * Manuscript
+			 */
+			f11v16: () => LocalizedString;
+			/**
+			 * Breath
+			 */
+			f11v17: () => LocalizedString;
+			/**
+			 * Brackets
+			 */
+			f11v18: () => LocalizedString;
+			/**
+			 * Memory
+			 */
+			f11v19: () => LocalizedString;
+			/**
 			 * Orbit
 			 */
 			f13v0: () => LocalizedString;
@@ -34454,6 +35175,90 @@ export type TranslationFunctions = {
 			mix13: () => LocalizedString;
 		};
 		animationControls: {
+			/**
+			 * Color
+			 */
+			designcolor: () => LocalizedString;
+			/**
+			 * Secondary color
+			 */
+			designaccent: () => LocalizedString;
+			/**
+			 * Third color
+			 */
+			designsecondary: () => LocalizedString;
+			/**
+			 * Opacity
+			 */
+			designopacity: () => LocalizedString;
+			/**
+			 * Thickness
+			 */
+			designweight: () => LocalizedString;
+			/**
+			 * Vertical offset
+			 */
+			designoffset: () => LocalizedString;
+			/**
+			 * Amplitude
+			 */
+			designreach: () => LocalizedString;
+			/**
+			 * Softness
+			 */
+			designsoftness: () => LocalizedString;
+			/**
+			 * Corner radius
+			 */
+			designradius: () => LocalizedString;
+			/**
+			 * Pattern count
+			 */
+			designcount: () => LocalizedString;
+			/**
+			 * Motion duration
+			 */
+			designtravel: () => LocalizedString;
+			/**
+			 * Horizontal padding
+			 */
+			designpadX: () => LocalizedString;
+			/**
+			 * Vertical padding
+			 */
+			designpadY: () => LocalizedString;
+			/**
+			 * Stretch
+			 */
+			designstretch: () => LocalizedString;
+			/**
+			 * Show border
+			 */
+			designborderEnabled: () => LocalizedString;
+			/**
+			 * Border width
+			 */
+			designborderWidth: () => LocalizedString;
+			/**
+			 * Border opacity
+			 */
+			designborderOpacity: () => LocalizedString;
+			/**
+			 * Border color
+			 */
+			designborderColor: () => LocalizedString;
+			/**
+			 * Animation appearance
+			 */
+			designLook: () => LocalizedString;
+			/**
+			 * Dimensions scale with font size. Set the border width to zero to remove it.
+			 */
+			designHint: () => LocalizedString;
+			/**
+			 * Dimensions are percentages of the font size.
+			 */
+			designScale: () => LocalizedString;
 			/**
 			 * Transition
 			 */
@@ -35747,23 +36552,27 @@ export type TranslationFunctions = {
 			 */
 			smoke: () => LocalizedString;
 			/**
-			 * Capsule
+			 * Jade
+			 */
+			emerald: () => LocalizedString;
+			/**
+			 * Fig
 			 */
 			capsule: () => LocalizedString;
 			/**
-			 * Midnight blue
+			 * Cobalt
 			 */
 			midnight: () => LocalizedString;
-			/**
-			 * Emerald
-			 */
-			emerald: () => LocalizedString;
 			/**
 			 * Terracotta
 			 */
 			clay: () => LocalizedString;
 			/**
-			 * Gold thread
+			 * Sandalwood
+			 */
+			sandalwood: () => LocalizedString;
+			/**
+			 * Gilded folio
 			 */
 			gold: () => LocalizedString;
 			/**
@@ -35771,23 +36580,47 @@ export type TranslationFunctions = {
 			 */
 			porcelain: () => LocalizedString;
 			/**
-			 * Ice
+			 * Embroidery
 			 */
 			stitch: () => LocalizedString;
+			/**
+			 * Coral beads
+			 */
+			beads: () => LocalizedString;
+			/**
+			 * Lapis lazuli
+			 */
+			lapis: () => LocalizedString;
+			/**
+			 * Obsidian
+			 */
+			obsidian: () => LocalizedString;
 			/**
 			 * Fine ink
 			 */
 			ink: () => LocalizedString;
 			/**
+			 * Walnut
+			 */
+			umber: () => LocalizedString;
+			/**
 			 * Indigo
 			 */
 			blue: () => LocalizedString;
+			/**
+			 * Myrtle
+			 */
+			myrtle: () => LocalizedString;
+			/**
+			 * Mulberry
+			 */
+			mulberry: () => LocalizedString;
 			/**
 			 * Carbon
 			 */
 			carbon: () => LocalizedString;
 			/**
-			 * Ochre
+			 * Gold underline
 			 */
 			ochre: () => LocalizedString;
 			/**
@@ -35795,9 +36628,21 @@ export type TranslationFunctions = {
 			 */
 			lagoon: () => LocalizedString;
 			/**
-			 * Plum
+			 * Plum ribbon
 			 */
 			plum: () => LocalizedString;
+			/**
+			 * Tide
+			 */
+			tide: () => LocalizedString;
+			/**
+			 * Linen
+			 */
+			linen: () => LocalizedString;
+			/**
+			 * Slate
+			 */
+			slate: () => LocalizedString;
 			/**
 			 * Soft shadow
 			 */
@@ -35811,6 +36656,18 @@ export type TranslationFunctions = {
 			 */
 			sunset: () => LocalizedString;
 			/**
+			 * Charcoal
+			 */
+			smudge: () => LocalizedString;
+			/**
+			 * Cypress
+			 */
+			cypress: () => LocalizedString;
+			/**
+			 * Dusk
+			 */
+			dusk: () => LocalizedString;
+			/**
 			 * Moonlight
 			 */
 			moon: () => LocalizedString;
@@ -35823,29 +36680,65 @@ export type TranslationFunctions = {
 			 */
 			aurora: () => LocalizedString;
 			/**
-			 * Cyan
+			 * Pearl
 			 */
-			cyan: () => LocalizedString;
+			pearl: () => LocalizedString;
+			/**
+			 * Wisteria
+			 */
+			wisteria: () => LocalizedString;
+			/**
+			 * Ember
+			 */
+			ember: () => LocalizedString;
+			/**
+			 * Frost
+			 */
+			frost: () => LocalizedString;
+			/**
+			 * Candlelight
+			 */
+			candle: () => LocalizedString;
+			/**
+			 * Mint
+			 */
+			mint: () => LocalizedString;
 			/**
 			 * Orchid
 			 */
 			orchid: () => LocalizedString;
 			/**
-			 * Rose
+			 * Cyan
+			 */
+			cyan: () => LocalizedString;
+			/**
+			 * Wild rose
 			 */
 			rose: () => LocalizedString;
 			/**
-			 * Mist
-			 */
-			mist: () => LocalizedString;
-			/**
-			 * High contrast
+			 * Etching
 			 */
 			crisp: () => LocalizedString;
+			/**
+			 * Silk
+			 */
+			mist: () => LocalizedString;
 			/**
 			 * Matte
 			 */
 			matte: () => LocalizedString;
+			/**
+			 * Silver
+			 */
+			silver: () => LocalizedString;
+			/**
+			 * Graphite
+			 */
+			graphite: () => LocalizedString;
+			/**
+			 * India ink
+			 */
+			noir: () => LocalizedString;
 		};
 		/**
 		 * Export file

@@ -140,7 +140,36 @@ impl PaintRow<'_, '_> {
         ];
         let outer_radius = if radius > 0. { radius + outset } else { 0. };
         self.box_shadow(out, outer, outer_radius, a);
-        if s.on("background-enable") {
+        let em = self.layout.size * 0.01;
+        for (family, box_area) in [(5, area), (6, outer)] {
+            if !s.on(if family == 5 {
+                "background-enable"
+            } else {
+                "border-enable"
+            }) {
+                continue;
+            }
+            for effect in s.designs(family) {
+                if box_area[2] <= 0. || box_area[3] <= 0. || a <= 0. {
+                    continue;
+                }
+                let mut q = super::instance([
+                    box_area,
+                    self.filter,
+                    self.transform,
+                    [1., 1., 1., a],
+                    [0.; 4],
+                    [0.; 4],
+                    [0.; 4],
+                    [0.; 4],
+                ]);
+                effect.panel(&mut q, em, s.rtl());
+                out.push(q);
+            }
+        }
+        if s.on("background-enable")
+            && (s.designs(5).next().is_none() || s.animations(5).next().is_some())
+        {
             let mut ink = s.ink("background-color");
             if s.string("background-color").starts_with('#') {
                 ink[3] = unit(s.num("background-opacity", 1.) as f64);
@@ -153,7 +182,7 @@ impl PaintRow<'_, '_> {
                 }
             }
         }
-        if border > 0. {
+        if border > 0. && (s.designs(6).next().is_none() || s.animations(6).next().is_some()) {
             let start = out.len();
             self.rect(
                 out,
@@ -197,6 +226,25 @@ impl PaintRow<'_, '_> {
         }
         let mut glyphs = Vec::new();
         let mut foreground = Vec::with_capacity(l.groups);
+        let mut designs = Vec::new();
+        let mut custom = [false; 12];
+        for (family, key) in [
+            (3, "line-background-enable"),
+            (4, "text-glow-enable"),
+            (7, "outline-enable"),
+            (8, "shadow-enable"),
+            (9, "text-neon-enable"),
+            (10, "effects-enable"),
+            (11, "wbw-enable"),
+        ] {
+            if !s.on(key) {
+                continue;
+            }
+            let start = designs.len();
+            designs.extend(s.designs(family));
+            custom[family] = designs.len() != start && s.animations(family).next().is_none();
+        }
+        let em = l.size * 0.01;
         let line_bg: Vec<_> = s.animations(3).collect();
         let glow: Vec<_> = s.animations(4).collect();
         let outline: Vec<_> = s.animations(7).collect();
@@ -215,7 +263,7 @@ impl PaintRow<'_, '_> {
         });
         let opacity_effect = wbw.iter().find(|a| a.variant == 10);
         let reveal_text = wbw.iter().find(|a| a.variant == 6);
-        let shadow_style = s.on("shadow-enable").then(|| {
+        let shadow_style = (s.on("shadow-enable") && !custom[8]).then(|| {
             let y = s.num("text-shadow", 0.);
             (
                 s.ink("text-shadow-color"),
@@ -223,7 +271,7 @@ impl PaintRow<'_, '_> {
                 s.num("text-shadow-blur", 8.) * 0.5,
             )
         });
-        let stroke = s.on("outline-enable").then(|| s.ink("text-outline-color"));
+        let stroke = (s.on("outline-enable") && !custom[7]).then(|| s.ink("text-outline-color"));
         let shimmer = self.slots[2..].iter().flatten().find(|a| a.variant == 10);
         let per_word = self.slots.iter().flatten().any(|a| a.unit == "word");
         let reciting = [&line_bg, &glow, &outline, &shadow, &neon, &filters, &wbw]
@@ -241,18 +289,21 @@ impl PaintRow<'_, '_> {
             || !neon.is_empty();
         let rtl = s.rtl();
         let bar_height = s.num("line-background-height", 0.);
-        let span = |line: &super::Line| {
-            let reading = line_bg.iter().any(|a| a.variant == 4);
-            let pad = if reading {
-                l.size * 0.15
-            } else {
-                bar_height * 0.5
-            };
-            s.line_span(line, pad, reading)
+        let camera = s.r.camera.as_ref().filter(|c| c.by_word());
+        let reading = line_bg.iter().any(|a| a.variant == 4);
+        let marker = line_bg.iter().any(|a| a.variant == 7);
+        let pad = if reading {
+            l.size * 0.15
+        } else {
+            bar_height * 0.5
         };
-        // Un seul parcours de haut en bas, extrémités arrondies comprises.
-        let total_width = if !line_bg.is_empty() && l.lines.len() > 1 {
-            l.lines.iter().filter_map(span).map(|p| p[1]).sum::<f32>()
+        // En 3D, chaque plan dispose de son propre trajet de révélation.
+        let total_width = if camera.is_none() && !line_bg.is_empty() && l.lines.len() > 1 {
+            l.lines
+                .iter()
+                .filter_map(|line| s.line_span(&line.words, pad, reading))
+                .map(|p| p[1])
+                .sum::<f32>()
         } else {
             0.
         };
@@ -273,31 +324,47 @@ impl PaintRow<'_, '_> {
                 None,
             );
             let line_start = out.len();
-            if !s.r.camera.as_ref().is_some_and(|camera| camera.by_word())
-                && s.on("line-background-enable")
-                && !(line_bg.len() == 1 && line_bg[0].variant == 7)
+            if s.on("line-background-enable")
+                && !custom[3]
+                && (camera.is_some() || !(marker && line_bg.len() == 1))
             {
                 let h = bar_height;
-                let bounds = if !line_bg.is_empty() {
-                    span(line)
+                let top = line.y + s.num("line-background-position", 0.) - h * 0.5;
+                let ink = alpha(s.ink("line-background-color"), base);
+                let ends = [h * s.num("line-background-roundness", 100.) / 200.; 2];
+                if let Some(camera) = camera {
+                    let active = marker || s.string("line-background-3d") == "active-word";
+                    // Les fragments d’un mot et les mots chaînés partagent le même plan.
+                    for words in line
+                        .words
+                        .chunk_by(|a, b| camera.group(a.index) == camera.group(b.index))
+                    {
+                        if let Some([left, width]) = s.line_span(words, pad, reading) {
+                            let start = out.len();
+                            self.bar(out, [left, top, width, h], ink, ends);
+                            if let Some(q) = out.get_mut(start) {
+                                // Avant projection, le plan porte le groupe, le type bande et le mode actif.
+                                q[14] = [
+                                    camera.group(words[0].index) as f32,
+                                    1.,
+                                    active as u8 as f32,
+                                    0.,
+                                ];
+                            }
+                        }
+                    }
                 } else {
-                    Some([x - h * 0.5, line.width + h])
-                };
-                if let Some([left, width]) = bounds {
-                    self.bar(
-                        out,
-                        [
-                            left,
-                            line.y + s.num("line-background-position", 0.) - h * 0.5,
-                            width,
-                            h,
-                        ],
-                        alpha(s.ink("line-background-color"), base),
-                        [h * s.num("line-background-roundness", 100.) / 200.; 2],
-                    );
+                    let bounds = if line_bg.is_empty() {
+                        Some([x - h * 0.5, line.width + h])
+                    } else {
+                        s.line_span(&line.words, pad, reading)
+                    };
+                    if let Some([left, width]) = bounds {
+                        self.bar(out, [left, top, width, h], ink, ends);
+                    }
                 }
             }
-            if let Some(q) = out.get_mut(line_start) {
+            for q in &mut out[line_start..] {
                 let width = q[0][2];
                 for mut a in line_bg
                     .iter()
@@ -317,7 +384,7 @@ impl PaintRow<'_, '_> {
                 }
                 traversed += width;
             }
-            if line_bg.iter().any(|a| a.variant == 7) && s.on("line-background-enable") {
+            if camera.is_none() && marker && s.on("line-background-enable") {
                 let h = s.num("line-background-height", 0.);
                 if let Some([left, _, w]) = s.marker(line, h * 0.25, None) {
                     self.bar(
@@ -367,6 +434,48 @@ impl PaintRow<'_, '_> {
                     );
                 }
             }
+            for effect in designs
+                .iter()
+                .filter(|e| matches!(e.id, 308..=313 | 410 | 911 | 1114 | 1115 | 1118))
+            {
+                for words in line.words.chunk_by(|x, y| {
+                    camera.is_none_or(|cam| cam.group(x.index) == cam.group(y.index))
+                }) {
+                    effect.decorations(
+                        s,
+                        line,
+                        words,
+                        l,
+                        camera.is_some(),
+                        |area, ink, radius, stroke| {
+                            if area[2] <= 0. || area[3] <= 0. || ink[3] <= 0. {
+                                return;
+                            }
+                            let mut q = super::instance([
+                                area,
+                                self.filter,
+                                self.transform,
+                                alpha(ink, base),
+                                [0., 0., radius, stroke],
+                                [0.; 4],
+                                [0.; 4],
+                                [0.; 4],
+                            ]);
+                            if let Some(cam) = camera {
+                                let active = effect.id / 100 == 3
+                                    && s.string("line-background-3d") == "active-word";
+                                q[14] = [
+                                    cam.group(words[0].index) as f32,
+                                    1.,
+                                    active as u8 as f32,
+                                    0.,
+                                ];
+                            }
+                            out.push(q);
+                        },
+                    );
+                }
+            }
             if animating {
                 line_pose.apply(&mut out[line_start..]);
             }
@@ -412,7 +521,7 @@ impl PaintRow<'_, '_> {
                         0.,
                     ]
                 };
-                let neon_enabled = inline.on("text-neon-enable");
+                let neon_enabled = inline.on("text-neon-enable") && !custom[9];
                 let normal = if neon_enabled {
                     [1.; 4]
                 } else {
@@ -816,7 +925,7 @@ impl PaintRow<'_, '_> {
                             paint(&mut glyphs, ink, [0.; 2], radius * f + blur, 1.);
                         }
                     };
-                    if inline.on("text-glow-enable") {
+                    if inline.on("text-glow-enable") && !custom[4] {
                         let c = inline.ink("text-glow-color");
                         let radius = inline.num("text-glow-blur", 0.);
                         let (ink, blur) = glow.iter().fold((c, radius), |(ink, radius), &a| {
@@ -894,6 +1003,23 @@ impl PaintRow<'_, '_> {
                             q[5][2] = at - q[0][0];
                             q[5][3] = width;
                             q[4][3] = intensity;
+                        }
+                        if tile.guide.is_none() {
+                            for effect in &designs {
+                                if !matches!(effect.id, 308..=313 | 1114 | 1115 | 1118)
+                                    && !(r.verse && effect.a.timed)
+                                {
+                                    effect.glyph(
+                                        q,
+                                        &mut glyphs,
+                                        em,
+                                        fx.order,
+                                        effect.phase(s, r),
+                                        rtl,
+                                        line.y,
+                                    );
+                                }
+                            }
                         }
                     }
                 }

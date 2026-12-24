@@ -5,7 +5,7 @@
 	import TimelineRow from '../../TimelineRow.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { display } from '$lib/runes/display.svelte';
-	import { capabilities } from '$lib/platform/capabilities';
+	import { capabilities, isAndroid } from '$lib/platform/capabilities';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -201,12 +201,14 @@
 {/snippet}
 {#snippet mobileActions()}
 	<button class="launcher" onclick={() => (panel = 'list')}
-		><Icon name="Subtitles" size={16} />{$LL.editor.subtitles()}{#if count}<b>{count}</b
-			>{/if}</button
+		><Icon name={isAndroid ? 'List' : 'Subtitles'} size={16} />
+		{isAndroid ? $desk.list() : $LL.editor.subtitles()}{#if count}<b>{count}</b>{/if}</button
 	>
-	<button class="launcher" onclick={() => openSettings(true)}
-		><span class="material-icons-outlined">tune</span>{$desk.tools()}</button
-	>
+	{#if !isAndroid || welcome || preview || globalState.shared.guidedReviewId !== null}
+		<button class="launcher" onclick={() => openSettings(true)}
+			><span class="material-icons-outlined">tune</span>{$desk.tools()}</button
+		>
+	{/if}
 {/snippet}
 {#if globalState.shared.wbwEdit.active}
 	<WordTimings {list} />

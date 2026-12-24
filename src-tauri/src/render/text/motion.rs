@@ -343,7 +343,7 @@ impl State<'_> {
         r
     }
 
-    /// Un seul filet par ligne ou groupe 3D, borné par les mots du texte et non par le numéro du verset.
+    /// Le numéro partage le fond de son groupe 3D, sans participer au suivi de lecture.
     pub(super) fn line_span(
         &self,
         words: &[super::Word],
@@ -351,10 +351,11 @@ impl State<'_> {
         reading: bool,
     ) -> Option<Point> {
         let rtl = self.rtl();
+        let include_number = !reading && self.r.camera.as_ref().is_some_and(|c| c.by_word());
         let (mut left, mut right) = (f32::MAX, f32::MIN);
         for word in words {
             let run = &self.r.runs[word.index];
-            if run.verse {
+            if run.verse && !include_number {
                 continue;
             }
             let progress = if reading {
@@ -370,7 +371,11 @@ impl State<'_> {
             left = left.min(word.x - pad + if rtl { rest } else { 0. });
             right = right.max(word.x + word.width + pad - if rtl { 0. } else { rest });
         }
-        self.clip_bar(words, left, right)
+        if include_number {
+            (right > left).then(|| [left, right - left])
+        } else {
+            self.clip_bar(words, left, right)
+        }
     }
 
     /// Retire les marges qui touchent un numéro placé avant ou après le texte.
@@ -780,8 +785,9 @@ fn reading_line_excludes_verse_number() {
         gap_level: Level::rtl(),
     };
     let row: super::Row = serde_json::from_value(serde_json::json!({
-        "id":"arabic","times":[[0,100],[100,200]],
-        "runs":[{"words":[0]},{"words":[1]},{"words":[1],"verse":true}]
+        "id":"arabic","times":[[0,100],[100,200]],"ranges":[[0,200]],
+        "runs":[{"text":"هِيَ ","words":[0]},{"text":"تَمُورُ","words":[1]},
+                {"text":" ١٦","words":[1],"verse":true}]
     }))
     .unwrap();
     let line = Line {
@@ -808,4 +814,16 @@ fn reading_line_excludes_verse_number() {
         Some([56., 0., 28.])
     );
     assert_eq!(state.line_span(&prefix.words, 4., false), Some([20., 64.]));
+
+    let mut row = row;
+    row.styles.insert(
+        "animation-13".into(),
+        serde_json::json!(r#"{"variant":0,"camera":{"rhythm":2}}"#),
+    );
+    row.camera = super::camera::Camera::prepare(&row);
+    let state = State::new(&row, 150., 0.);
+    let last = &line.words[1..];
+    assert_eq!(state.line_span(last, 4., false), Some([-4., 50.]));
+    assert_eq!(state.line_span(last, 4., true), Some([32., 14.]));
+    assert_eq!(state.marker(&line, 4., None), Some([20., 0., 26.]));
 }

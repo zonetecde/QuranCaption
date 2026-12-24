@@ -1872,14 +1872,30 @@ it('previews and applies line presets at the size of each selected subtitle', as
 	const card = container.querySelector<HTMLButtonElement>('[title="Lagoon"]')!;
 	const height = styles.findStyle('line-background-height')!;
 	card.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
-	await expect.poll(() => ids.map((id) => effectPreview.value?.(height, id))).toEqual([120, 60]);
+	await expect.poll(() => ids.map((id) => effectPreview.value?.(height, id))).toEqual([84, 42]);
 	card.click();
 	await tick();
-	expect(ids.map((id) => styles.getEffectiveValue('line-background-height', id))).toEqual([
-		120, 60
-	]);
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-height', id))).toEqual([84, 42]);
 	expect(card.ariaPressed).toBe('true');
 	expect(styles.getEffectiveValue('line-background-enable')).toBe(false);
+	const padding = container.querySelector<HTMLInputElement>(
+		'[data-effect-property="line-background-padding"] input[type="number"]'
+	)!;
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-padding', id))).toEqual([
+		60, 30
+	]);
+	padding.value = '0';
+	padding.dispatchEvent(new Event('input', { bubbles: true }));
+	padding.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-padding', id))).toEqual([0, 0]);
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-height', id))).toEqual([84, 42]);
+	expect(styles.getEffectiveValue('line-background-padding')).toBe(25);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	await tick();
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-padding', id))).toEqual([
+		60, 30
+	]);
 	const bars = container.querySelector<HTMLSelectElement>(
 		'[data-effect-property="line-background-3d"] select'
 	)!;
@@ -1900,6 +1916,12 @@ it('previews and applies line presets at the size of each selected subtitle', as
 		false,
 		false
 	]);
+	styles.setStyleForClips(ids, 'font-size', 82);
+	styles.setStyleForClips([ids[1]], 'line-height', 2);
+	await tick();
+	container.querySelector<HTMLButtonElement>('[title="Plum ribbon"]')!.click();
+	await tick();
+	expect(ids.map((id) => styles.getEffectiveValue('line-background-height', id))).toEqual([70, 70]);
 });
 
 it('previews and stacks independent effects, then edits selected clips without leaking into the global style', async () => {

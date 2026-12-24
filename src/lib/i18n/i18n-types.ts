@@ -5695,6 +5695,10 @@ type RootTranslation = {
 			 */
 			'show-verse-number': string;
 			/**
+			 * U​s​e​ ​Q​u​r​a​n​ ​T​e​x​t​ ​C​o​l​o​r
+			 */
+			'verse-number-use-text-color': string;
+			/**
 			 * V​e​r​s​e​ ​N​u​m​b​e​r​ ​o​n​ ​N​e​w​ ​L​i​n​e
 			 */
 			'verse-number-new-line': string;
@@ -6166,6 +6170,10 @@ type RootTranslation = {
 			 * A​c​t​i​v​e​ ​w​o​r​d​ ​o​n​l​y
 			 */
 			'active-word': string;
+			/**
+			 * B​a​r​ ​H​o​r​i​z​o​n​t​a​l​ ​P​a​d​d​i​n​g
+			 */
+			'line-background-padding': string;
 			/**
 			 * B​a​r​ ​R​o​u​n​d​n​e​s​s​ ​(​%​)
 			 */
@@ -6645,6 +6653,10 @@ type RootTranslation = {
 			 */
 			'show-verse-number': string;
 			/**
+			 * M​a​t​c​h​ ​t​h​e​ ​v​e​r​s​e​ ​n​u​m​b​e​r​ ​t​o​ ​t​h​e​ ​Q​u​r​a​n​ ​t​e​x​t​ ​c​o​l​o​r​.​ ​T​u​r​n​ ​o​f​f​ ​t​o​ ​c​h​o​o​s​e​ ​a​ ​s​e​p​a​r​a​t​e​ ​c​o​l​o​r​.
+			 */
+			'verse-number-use-text-color': string;
+			/**
 			 * A​l​w​a​y​s​ ​p​l​a​c​e​ ​t​h​e​ ​v​e​r​s​e​ ​n​u​m​b​e​r​ ​o​n​ ​a​ ​n​e​w​ ​l​i​n​e
 			 */
 			'verse-number-new-line': string;
@@ -7092,6 +7104,10 @@ type RootTranslation = {
 			 * I​n​ ​3​D​,​ ​s​h​o​w​ ​a​ ​b​a​r​ ​b​e​h​i​n​d​ ​e​a​c​h​ ​v​i​s​i​b​l​e​ ​w​o​r​d​ ​o​r​ ​c​r​o​s​s​f​a​d​e​ ​b​e​t​w​e​e​n​ ​a​c​t​i​v​e​ ​w​o​r​d​s​.​ ​L​i​n​k​e​d​ ​w​o​r​d​s​ ​s​h​a​r​e​ ​a​ ​b​a​r​.
 			 */
 			'line-background-3d': string;
+			/**
+			 * S​e​t​ ​t​h​e​ ​s​p​a​c​e​ ​a​d​d​e​d​ ​o​n​ ​e​a​c​h​ ​s​i​d​e​ ​o​f​ ​t​h​e​ ​t​e​x​t​,​ ​i​n​d​e​p​e​n​d​e​n​t​l​y​ ​o​f​ ​b​a​r​ ​h​e​i​g​h​t
+			 */
+			'line-background-padding': string;
 			/**
 			 * A​d​j​u​s​t​ ​c​o​r​n​e​r​ ​r​o​u​n​d​n​e​s​s​:​ ​0​%​ ​f​o​r​ ​s​q​u​a​r​e​ ​c​o​r​n​e​r​s​,​ ​1​0​0​%​ ​f​o​r​ ​f​u​l​l​y​ ​r​o​u​n​d​e​d​ ​e​n​d​s
 			 */
@@ -16103,11 +16119,11 @@ type RootTranslation = {
 			 */
 			cameraInherit: string;
 			/**
-			 * P​r​e​v​i​e​w​ ​i​n​ ​2​D
+			 * T​e​m​p​o​r​a​r​i​l​y​ ​d​i​s​a​b​l​e​ ​3​D
 			 */
 			cameraCompare: string;
 			/**
-			 * E​n​d​ ​p​r​e​v​i​e​w
+			 * R​e​s​t​o​r​e​ ​3​D
 			 */
 			cameraEnd: string;
 			/**
@@ -25284,6 +25300,10 @@ export type TranslationFunctions = {
 			 */
 			'show-verse-number': () => LocalizedString;
 			/**
+			 * Use Quran Text Color
+			 */
+			'verse-number-use-text-color': () => LocalizedString;
+			/**
 			 * Verse Number on New Line
 			 */
 			'verse-number-new-line': () => LocalizedString;
@@ -25755,6 +25775,10 @@ export type TranslationFunctions = {
 			 * Active word only
 			 */
 			'active-word': () => LocalizedString;
+			/**
+			 * Bar Horizontal Padding
+			 */
+			'line-background-padding': () => LocalizedString;
 			/**
 			 * Bar Roundness (%)
 			 */
@@ -26234,6 +26258,10 @@ export type TranslationFunctions = {
 			 */
 			'show-verse-number': () => LocalizedString;
 			/**
+			 * Match the verse number to the Quran text color. Turn off to choose a separate color.
+			 */
+			'verse-number-use-text-color': () => LocalizedString;
+			/**
 			 * Always place the verse number on a new line
 			 */
 			'verse-number-new-line': () => LocalizedString;
@@ -26681,6 +26709,10 @@ export type TranslationFunctions = {
 			 * In 3D, show a bar behind each visible word or crossfade between active words. Linked words share a bar.
 			 */
 			'line-background-3d': () => LocalizedString;
+			/**
+			 * Set the space added on each side of the text, independently of bar height
+			 */
+			'line-background-padding': () => LocalizedString;
 			/**
 			 * Adjust corner roundness: 0% for square corners, 100% for fully rounded ends
 			 */
@@ -35524,11 +35556,11 @@ export type TranslationFunctions = {
 			 */
 			cameraInherit: () => LocalizedString;
 			/**
-			 * Preview in 2D
+			 * Temporarily disable 3D
 			 */
 			cameraCompare: () => LocalizedString;
 			/**
-			 * End preview
+			 * Restore 3D
 			 */
 			cameraEnd: () => LocalizedString;
 			/**

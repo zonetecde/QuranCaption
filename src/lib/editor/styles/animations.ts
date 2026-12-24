@@ -228,6 +228,7 @@ export const combinations: Combination[] = [
 			{
 				'line-background-color': '#3971a0',
 				'line-background-height': 8,
+				'line-background-padding': 4,
 				'line-background-position': 32,
 				'text-glow-color': '#a2dbff',
 				'text-glow-blur': 10
@@ -271,6 +272,7 @@ export const combinations: Combination[] = [
 			{
 				'line-background-color': '#175658',
 				'line-background-height': 20,
+				'line-background-padding': 10,
 				'line-background-position': 24
 			}
 		)
@@ -365,6 +367,7 @@ export const combinations: Combination[] = [
 				'line-background-color': '#bc4527',
 				'line-background-position': 26,
 				'line-background-height': 21,
+				'line-background-padding': 5.25,
 				'wbw-color': '#ffca91'
 			}
 		),
@@ -389,6 +392,7 @@ export const combinations: Combination[] = [
 			{
 				'line-background-color': '#508577',
 				'line-background-height': 10,
+				'line-background-padding': 5,
 				'line-background-position': 31
 			}
 		),

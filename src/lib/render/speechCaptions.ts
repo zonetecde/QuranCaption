@@ -110,11 +110,17 @@ function inlineStyles(
 			row.styles[prefix + key] = key === 'blur' ? 0 : 100;
 			continue;
 		}
-		const style = target.findStyle(key);
+		const id =
+			key === 'verse-number-color' &&
+			target.target === 'arabic-quran' &&
+			target.getEffectiveValue('verse-number-use-text-color', clipId, time)
+				? 'text-color'
+				: key;
+		const style = target.findStyle(id);
 		const preview = style && source.preview?.(style, clipId);
-		const value = preview ?? target.getEffectiveValue(key, clipId, time);
+		const value = preview ?? target.getEffectiveValue(id, clipId, time);
 		if (preview === undefined)
-			source.curve?.(row, style, target.getEffectiveKeyframes(key, clipId), prefix + key);
+			source.curve?.(row, style, target.getEffectiveKeyframes(id, clipId), prefix + key);
 		values[key] = value;
 		if (value !== undefined) row.styles[prefix + key] = value;
 	}

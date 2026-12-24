@@ -586,6 +586,12 @@
 				String(globalState.getStyle('arabic', 'riwayah')?.value ?? 'Hafs') !== 'Hafs')
 		)
 			return true;
+		if (
+			style.id === 'verse-number-use-text-color' &&
+			target !== 'arabic' &&
+			target !== 'arabic-quran'
+		)
+			return true;
 		if (style.id === 'verse-number-new-line' && selection !== 'arabic') return true;
 
 		if (

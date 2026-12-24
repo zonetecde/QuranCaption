@@ -72,7 +72,7 @@ it('detects changes to the editor catalogue used by the API', () => {
 		transitions: transitionCatalog
 	});
 	expect(createHash('sha256').update(catalogue).digest('hex')).toBe(
-		'5596e098f47ebfad9f8d92aebd674260cef29308a071f0b31d9a9da4d5a78c5f'
+		'b042c468972ea59efea1f13a7666b616d59943e1bf7fe04bf45638eec4d6698a'
 	);
 });
 it('applies Quran and composition settings together and restores them on undo', async () => {

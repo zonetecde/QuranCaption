@@ -643,6 +643,11 @@ function layers(
 			for (const key of Object.keys(row.styles)) delete row.curves[key];
 			row.styles = Object.assign(base, row.styles);
 		} else applyNativeCss(row, size);
+		if (row.id === 'arabic' && row.styles['verse-number-use-text-color']) {
+			row.styles['verse-number-color'] = row.styles['text-color'];
+			if (row.curves?.['text-color']) row.curves['verse-number-color'] = row.curves['text-color'];
+			else if (row.curves) delete row.curves['verse-number-color'];
+		}
 	}
 	// Le SVG et le filtre partagent le style de composition mais restent déplaçables séparément.
 	delete styles['overlay-custom-css'];

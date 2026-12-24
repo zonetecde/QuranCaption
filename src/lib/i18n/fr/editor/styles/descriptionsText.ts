@@ -3,6 +3,8 @@ export default {
 		general: 'Options générales de style pour les sous-titres',
 		'show-subtitles': 'Activer ou désactiver la visibilité des sous-titres',
 		'show-verse-number': 'Activer ou désactiver la visibilité des numéros de versets',
+		'verse-number-use-text-color':
+			'Le numéro de verset reprend la couleur du texte coranique. Désactivez cette option pour choisir une autre couleur.',
 		'verse-number-new-line': 'Toujours placer le numéro de verset sur une nouvelle ligne',
 		'text-direction': 'Définir la direction du texte de droite à gauche',
 		'show-decorative-brackets':
@@ -139,6 +141,8 @@ export default {
 		'line-background-height': 'Ajuster la hauteur de la barre de fond',
 		'line-background-3d':
 			'En 3D, affiche une bande par mot visible ou la fait passer en fondu d’un mot récité au suivant. Les mots chaînés partagent une bande.',
+		'line-background-padding':
+			'Régler l’espace ajouté de chaque côté du texte, indépendamment de la hauteur de la barre',
 		'line-background-roundness':
 			'Ajuster la rondeur : 0 % pour des angles droits, 100 % pour des extrémités entièrement arrondies',
 		effects: 'Ajouter des effets visuels et des filtres pour améliorer l’apparence des sous-titres',

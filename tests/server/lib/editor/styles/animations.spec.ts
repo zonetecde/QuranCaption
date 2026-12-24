@@ -425,6 +425,33 @@ it('reopens the handoff fill and border independently and restores the selected 
 		).toBe(false);
 });
 
+it('imports legacy line widths once and reopens independent padding in projects and presets', () => {
+	const height = 'line-background-height';
+	const pad = 'line-background-padding';
+	const [styles] = readStyles({
+		styles: [
+			{
+				target: 'arabic',
+				values: { [height]: 73 },
+				curves: { [height]: [{ time: 0, value: 30 }] },
+				overrides: { 7: { [height]: 24 } },
+				overrideKeyframes: { 8: { [height]: [{ time: 0, value: 42 }] } }
+			}
+		]
+	});
+	expect(styles.findStyle(pad)?.value).toBe(36.5);
+	expect(styles.getEffectiveValue(pad)).toBe(15);
+	expect(styles.getEffectiveValue(pad, 7)).toBe(12);
+	expect(styles.getEffectiveValue(pad, 8)).toBe(21);
+	styles.overrides[7][height] = 90;
+	styles.findStyle(pad)!.keyframes = [];
+	styles.findStyle(pad)!.value = 0;
+	const [loaded] = readStyles(saveStyles([styles]));
+	expect(loaded.getEffectiveValue(pad, 7)).toBe(12);
+	expect(loaded.getEffectiveValue(height, 7)).toBe(90);
+	expect(readStyles(saveStyles([styles], true), true)[0].getEffectiveValue(pad)).toBe(0);
+});
+
 it('preserves independent effects across editing, undo, projects and saved combinations', () => {
 	const scope = target();
 	const lift = { ...defaultAnimation(11, 4), appearance: { lift: 18 }, fadeIn: 70 };
@@ -802,6 +829,20 @@ it('prefixes a translation according to its own first word even across Arabic fr
 	clip.startWordIndex = 0;
 	(clip.translations[edition] as VerseTranslation).selectRange('First then last', 1, 2);
 	expect(listCaptionRuns(project, clip, edition).some((run) => run.verse)).toBe(false);
+});
+
+it('links Arabic verse numbers to the text color by default and preserves a separate color', () => {
+	const { project } = target();
+	const arabic = project.content.videoStyle.getStylesOfTarget('arabic');
+	arabic.setStyle('text-color', '#7558ef');
+	arabic.setStyle('verse-number-color', '#deac45');
+	expect(arabic.getEffectiveValue('verse-number-use-text-color')).toBe(true);
+	for (const linked of [true, false, true]) {
+		arabic.setStyle('verse-number-use-text-color', linked);
+		const frame = nativeCaptions(project, 30, [1000, 1100])[0];
+		const row = frame.rows.find((row) => row.id === 'arabic')!;
+		expect(row.styles['verse-number-color']).toBe(linked ? '#7558ef' : '#deac45');
+	}
 });
 
 it('styles each displayed number separately and shares the final word timing without adding a word', () => {

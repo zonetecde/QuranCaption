@@ -204,7 +204,7 @@ impl Atlas {
                     "word-translation-size",
                     "word-translation-gap",
                     "line-background-enable",
-                    "line-background-height",
+                    "line-background-padding",
                     "show-decorative-brackets",
                     "show-microphone",
                 ] {

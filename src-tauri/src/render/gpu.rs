@@ -1214,6 +1214,52 @@ fn preview_geometry_matches_export() {
             }
         }
     }
+    // La hauteur ne modifie ni la largeur ni la position horizontale de la barre.
+    for camera in [false, true] {
+        let mut bars = scene.clone();
+        let row = &mut bars["rows"][1];
+        row["runs"][1]["lineBreak"] = json!(false);
+        row["styles"] = json!({"font-size":42,"text-color":"#ffffff","line-background-enable":true,
+            "line-background-color":"#046158","line-background-height":20,"line-background-padding":0});
+        if camera {
+            row["styles"]["animation-13"] = json!(r#"{"variant":0,"camera":{"rhythm":2}}"#);
+        }
+        row["curves"] = json!({"line-background-height":[[0,20],[50,80]],
+            "line-background-padding":[[50,0],[100,12]]});
+        let atlas = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(bars).unwrap()])
+            .unwrap();
+        let mut widths = Vec::new();
+        for time in [0., 50., 100.] {
+            let frame = preview
+                .frame(&atlas, time, 0., Some(&mut geometry), upload())
+                .unwrap();
+            assert_eq!(
+                frame,
+                export.frame(&atlas, time, 0., None, upload()).unwrap()
+            );
+            // Le tri en profondeur change au cours du mouvement de caméra.
+            let mut areas: Vec<_> = frame
+                .2
+                .iter()
+                .filter(|q| q[4][0] == 0. && q[5][3] == 1.)
+                .map(|q| q[0])
+                .collect();
+            areas.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            assert_eq!(areas.len(), if camera { 3 } else { 1 });
+            assert!(areas
+                .iter()
+                .all(|a| a[3] == if time == 0. { 20. } else { 80. }));
+            widths.push(areas);
+        }
+        for i in 0..widths[0].len() {
+            let [x, _, w, _] = widths[0][i];
+            assert_eq!(widths[1][i][0], x);
+            assert_eq!(widths[1][i][2], w);
+            assert!((widths[2][i][0] - x + 12.).abs() < 0.001);
+            assert!((widths[2][i][2] - w - 24.).abs() < 0.001);
+        }
+    }
     // Une seule bande pour les deux mots liés, sans changement de plan au milieu du groupe.
     for active_only in [false, true] {
         let mut linked = scene.clone();

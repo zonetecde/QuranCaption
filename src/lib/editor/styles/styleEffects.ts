@@ -83,15 +83,16 @@ export const effectGroups = [
 			'line-background-color',
 			'line-background-position',
 			'line-background-height',
+			'line-background-padding',
 			'line-background-roundness'
 		],
 		{
-			ochre: ['#ce9545', 60, 6, 100],
-			lagoon: ['#046158', 0, 120, 100],
-			plum: ['#50243f', 0, 114, 0],
-			tide: ['#196189', 21, 32, 8],
-			linen: ['#695748', 0, 104, 32],
-			slate: ['#253453', 0, 124, 24]
+			ochre: ['#ce9545', 60, 5, 3, 100],
+			lagoon: ['#046158', 0, 84, 60, 100],
+			plum: ['#50243f', 0, 68, 57, 0],
+			tide: ['#196189', 21, 24, 16, 8],
+			linen: ['#695748', 0, 74, 52, 32],
+			slate: ['#253453', 0, 80, 62, 24]
 		}
 	),
 	group('shadow', ['text-shadow', 'text-shadow-color', 'box-shadow', 'box-shadow-color'], {
@@ -270,8 +271,13 @@ function presetValues(
 	values: Values,
 	clip?: number
 ): Values {
-	if (group.category !== 'line-background' || !group.presets.some((p) => p.values === values))
-		return values;
+	if (group.category !== 'line-background') return values;
+	if (!group.presets.some((p) => p.values === values)) {
+		const height = values['line-background-height'];
+		return typeof height === 'number' && values['line-background-padding'] === undefined
+			? { ...values, 'line-background-padding': height / 2 }
+			: values;
+	}
 	const size = Number(
 		scope.styles?.getEffectiveValue('font-size', clip) ?? property(scope, 'font-size')?.value
 	);
@@ -279,15 +285,21 @@ function presetValues(
 		scope.styles?.getEffectiveValue('line-height', clip) ?? property(scope, 'line-height')?.value
 	);
 	const scale = ((size || 80) * (leading || 1.2)) / 128;
+	// Extra space between lines should not make the bar taller than the thumbnail proportions.
+	const heightScale = Math.min(scale, (size || 80) / 80);
 	return {
 		...values,
 		'line-background-position': Math.min(
 			100,
 			Math.round(Number(values['line-background-position']) * scale)
 		),
+		'line-background-padding': Math.min(
+			100,
+			Math.round(Number(values['line-background-padding']) * scale * 2) / 2
+		),
 		'line-background-height': Math.min(
 			200,
-			Math.max(1, Math.round(Number(values['line-background-height']) * scale))
+			Math.max(1, Math.round(Number(values['line-background-height']) * heightScale))
 		)
 	};
 }

@@ -248,6 +248,7 @@
 	class="track-left-part"
 	data-timeline-menu
 	class:selected
+	class:resizable
 	class:compact
 	class:provisional
 	role="group"
@@ -398,6 +399,10 @@
 
 		padding: 0 7px;
 		color: var(--text-secondary);
+	}
+	.track-left-part.resizable {
+		height: calc(100% + 1px);
+		border-bottom: 1px solid var(--timeline-track-border);
 	}
 	.selected {
 		box-shadow: inset 0 0 0 1px #58a6ff;

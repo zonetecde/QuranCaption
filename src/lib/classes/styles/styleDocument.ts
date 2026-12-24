@@ -133,6 +133,21 @@ export function readStyles(data: Data, preset = false): StylesData[] {
 			row,
 			target.categories.flatMap((c) => c.styles)
 		);
+		// Avant le réglage indépendant, la marge de chaque côté valait la moitié de la hauteur.
+		const pad = 'line-background-padding';
+		const height = 'line-background-height';
+		const legacy = row.values[pad] === undefined && typeof row.values[height] === 'number';
+		if (legacy) {
+			const bar = target.findStyle(height);
+			const padding = target.findStyle(pad);
+			if (bar && padding) {
+				padding.value = Number(bar.value) / 2;
+				padding.keyframes = bar.keyframes.map(({ time, value }) => ({
+					time,
+					value: Number(value) / 2
+				}));
+			}
+		}
 		if (preset) return target;
 		if (row.quickPresets) target.quickPresets = row.quickPresets;
 		for (const [clip, props] of Object.entries(row.overrides ?? {})) {
@@ -142,6 +157,7 @@ export function readStyles(data: Data, preset = false): StylesData[] {
 				if (!definition) continue;
 				const local = (target.overrides[Number(clip)] ??= {});
 				local[id] = checked(definition, v) as StyleOverrideValue;
+				if (legacy && id === height && props[pad] === undefined) local[pad] = Number(v) / 2;
 			}
 		}
 		for (const [clip, props] of Object.entries(row.overrideKeyframes ?? {})) {
@@ -149,7 +165,10 @@ export function readStyles(data: Data, preset = false): StylesData[] {
 				const id = name as StyleName;
 				const definition = target.findStyle(id);
 				if (!definition || !frames?.length) continue;
-				(target.overrideKeyframes[Number(clip)] ??= {})[id] = curve(definition, frames);
+				const local = (target.overrideKeyframes[Number(clip)] ??= {});
+				local[id] = curve(definition, frames);
+				if (legacy && id === height && !props[pad])
+					local[pad] = frames.map(({ time, value }) => ({ time, value: Number(value) / 2 }));
 			}
 		}
 		return target;

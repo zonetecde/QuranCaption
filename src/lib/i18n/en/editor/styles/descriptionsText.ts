@@ -3,6 +3,8 @@ export default {
 		general: 'General styling options for subtitles',
 		'show-subtitles': 'Toggle the visibility of subtitles',
 		'show-verse-number': 'Toggle the visibility of verse numbers',
+		'verse-number-use-text-color':
+			'Match the verse number to the Quran text color. Turn off to choose a separate color.',
 		'verse-number-new-line': 'Always place the verse number on a new line',
 		'text-direction': 'Set the text direction to Right-to-Left',
 		'show-decorative-brackets': 'Wrap Arabic subtitle text with decorative brackets',
@@ -126,6 +128,8 @@ export default {
 		'line-background-height': 'Adjust the height of the background bar',
 		'line-background-3d':
 			'In 3D, show a bar behind each visible word or crossfade between active words. Linked words share a bar.',
+		'line-background-padding':
+			'Set the space added on each side of the text, independently of bar height',
 		'line-background-roundness':
 			'Adjust corner roundness: 0% for square corners, 100% for fully rounded ends',
 		effects: 'Add visual effects and filters to enhance subtitle appearance',

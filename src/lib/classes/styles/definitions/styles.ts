@@ -46,6 +46,7 @@ export default [
 					id: 'verseNumber',
 					styleIds: [
 						'show-verse-number',
+						'verse-number-use-text-color',
 						'verse-number-color',
 						'verse-number-new-line',
 						'verse-number-format',
@@ -75,6 +76,15 @@ export default [
 				value: true,
 				valueType: 'boolean',
 				icon: '123'
+			},
+			{
+				id: 'verse-number-use-text-color',
+				name: 'Use Quran Text Color',
+				description:
+					'Match the verse number to the Quran text color. Turn off to choose a separate color.',
+				value: true,
+				valueType: 'boolean',
+				icon: 'link'
 			},
 			{
 				id: 'verse-number-new-line',
@@ -968,6 +978,17 @@ export default [
 				valueMax: 200,
 				step: 1,
 				icon: 'line_weight'
+			},
+			{
+				id: 'line-background-padding',
+				name: 'Bar Horizontal Padding',
+				description: 'Set the space added on each side of the text, independently of bar height',
+				value: 25,
+				valueType: 'number',
+				valueMin: 0,
+				valueMax: 200,
+				step: 0.5,
+				icon: 'padding'
 			},
 			{
 				id: 'line-background-roundness',

@@ -346,7 +346,7 @@
 						>{/if}
 					<button
 						type="button"
-						class="rounded-md bg-primary px-2 py-2"
+						class="camera-preview rounded-md bg-primary px-2 py-2"
 						aria-pressed={!!effectPreview.value}
 						onclick={() => {
 							if (effectPreview.value) effectPreview.value = undefined;
@@ -529,7 +529,7 @@
 		opacity: 0.45;
 		cursor: default;
 	}
-	button:not(:disabled):hover,
+	button:not(:disabled, .camera-preview):hover,
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 	}

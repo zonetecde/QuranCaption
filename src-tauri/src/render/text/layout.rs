@@ -174,9 +174,9 @@ impl Cache {
         let isolated = s.animations(11).find(|a| a.variant == 13);
         let only = isolated.is_some();
         let include_verse = isolated.is_some_and(|a| s.word_look(a).apply_to_verse_number);
-        let link_number = s
-            .animations(11)
-            .any(|a| s.word_look(a).apply_to_verse_number);
+        let link_number = s.r.camera.as_ref().is_some_and(|c| c.by_word())
+            || s.animations(11)
+                .any(|a| s.word_look(a).apply_to_verse_number);
         let varying = only || s.animations(11).any(|a| a.variant == 11);
         let reveal = if varying {
             s.r.runs
@@ -253,7 +253,13 @@ impl Cache {
                 })
             .clamp(1., 1200.);
             let ratio = run_size / font_size;
-            let requested = inline.num("letter-spacing", 0.);
+            // Le médaillon arabe forme un seul signe, même quand sa source contient plusieurs chiffres.
+            let number = r.verse && s.r.id == "arabic";
+            let requested = if number {
+                0.
+            } else {
+                inline.num("letter-spacing", 0.)
+            };
             let gap = inline.num("word-spacing", 0.);
             let weight = match inline.string("font-weight") {
                 "bold" | "bolder" => 700,
@@ -405,7 +411,7 @@ impl Cache {
             0.
         };
         let bar = if s.on("line-background-enable") {
-            s.num("line-background-height", 0.)
+            2. * s.num("line-background-padding", 25.).max(0.)
         } else {
             0.
         };
@@ -459,6 +465,12 @@ impl Cache {
                             })
                         } else {
                             trailing.unwrap_or(v.space)
+                        };
+                        // Certaines fontes réservent très peu de place avant le médaillon.
+                        let em = if r.verse && s.r.id == "arabic" {
+                            em.max(0.32)
+                        } else {
+                            em
                         };
                         em * size + spacing
                     }

@@ -292,11 +292,7 @@ impl PaintRow<'_, '_> {
         let camera = s.r.camera.as_ref().filter(|c| c.by_word());
         let reading = line_bg.iter().any(|a| a.variant == 4);
         let marker = line_bg.iter().any(|a| a.variant == 7);
-        let pad = if reading {
-            l.size * 0.15
-        } else {
-            bar_height * 0.5
-        };
+        let pad = s.num("line-background-padding", 25.).max(0.);
         // En 3D, chaque plan dispose de son propre trajet de révélation.
         let total_width = if camera.is_none() && !line_bg.is_empty() && l.lines.len() > 1 {
             l.lines
@@ -355,7 +351,7 @@ impl PaintRow<'_, '_> {
                     }
                 } else {
                     let bounds = if line_bg.is_empty() {
-                        Some([x - h * 0.5, line.width + h])
+                        Some([x - pad, line.width + 2. * pad])
                     } else {
                         s.line_span(&line.words, pad, reading)
                     };
@@ -386,7 +382,7 @@ impl PaintRow<'_, '_> {
             }
             if camera.is_none() && marker && s.on("line-background-enable") {
                 let h = s.num("line-background-height", 0.);
-                if let Some([left, _, w]) = s.marker(line, h * 0.25, None) {
+                if let Some([left, _, w]) = s.marker(line, pad, None) {
                     self.bar(
                         out,
                         [

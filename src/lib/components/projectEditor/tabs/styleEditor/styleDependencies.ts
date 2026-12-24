@@ -90,6 +90,7 @@ export function isStyleInactive(
 	if (
 		target !== 'global' &&
 		[
+			'verse-number-use-text-color',
 			'verse-number-color',
 			'verse-number-new-line',
 			'verse-number-format',
@@ -99,6 +100,9 @@ export function isStyleInactive(
 		!isFeatureEnabled('show-verse-number')
 	)
 		return true;
+
+	if (id === 'verse-number-color' && (target === 'arabic' || target === 'arabic-quran'))
+		return values('verse-number-use-text-color').every(Boolean);
 
 	if (id.startsWith('word-translation-')) return !isFeatureEnabled('word-translation');
 	if (id.startsWith('word-phonetics-')) return !isFeatureEnabled('word-phonetics');

@@ -3,6 +3,8 @@ export default {
 		general: 'Opsi gaya umum untuk takarir',
 		'show-subtitles': 'Tampilkan atau sembunyikan takarir',
 		'show-verse-number': 'Tampilkan atau sembunyikan nomor ayat',
+		'verse-number-use-text-color':
+			'Nomor ayat mengikuti warna teks Al-Qur’an. Nonaktifkan untuk memilih warna lain.',
 		'verse-number-new-line': 'Selalu tempatkan nomor ayat di baris baru',
 		'text-direction': 'Atur arah teks dari kanan ke kiri',
 		'show-decorative-brackets': 'Apit teks takarir Arab dengan tanda kurung dekoratif',
@@ -125,6 +127,7 @@ export default {
 		'line-background-height': 'Atur tinggi bilah latar',
 		'line-background-3d':
 			'Dalam mode 3D, tampilkan bilah di belakang setiap kata yang terlihat atau alihkan bilah secara bertahap ke kata yang sedang dibaca. Kata yang ditautkan berbagi satu bilah.',
+		'line-background-padding': 'Atur jarak tambahan di kedua sisi teks tanpa mengubah tinggi bilah',
 		'line-background-roundness':
 			'Atur kelengkungan sudut: 0% untuk sudut siku-siku, 100% untuk ujung yang sepenuhnya membulat',
 		effects: 'Tambahkan efek visual dan filter untuk memperindah tampilan takarir',

@@ -7,6 +7,7 @@ import {
 	tokenizeTranslationText
 } from '$lib/classes/translations/Translation.svelte';
 import { speechSeparator, type QuranTranscriptReference } from '$lib/core/speechParts';
+import { resolveQuranTextTags } from '$lib/services/quran/QuranTextTagResolver.svelte';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 import { getDecorativeBracketGlyphs } from './decorativeBrackets';
 import type { Layer, Run, Values } from './nativeCaptions';
@@ -142,9 +143,12 @@ function translatedNumber(
 	)
 		return '';
 	const numerals = String(styles['verse-number-numeral-system']);
-	return String(styles['verse-number-format'] ?? '<number>. ')
-		.replaceAll('<surah>', formatVerseNumberNumerals(surah, numerals))
-		.replaceAll('<number>', formatVerseNumberNumerals(verse, numerals));
+	const number = resolveQuranTextTags(String(styles['verse-number-format'] ?? '<number>. '), {
+		surah: formatVerseNumberNumerals(surah, numerals),
+		number: formatVerseNumberNumerals(verse, numerals)
+	});
+	if (styles['verse-number-position'] === 'after') return number.replace(/^\S/, ' $&');
+	return number.replace(/\S$/, '$& ');
 }
 
 /**

@@ -102,6 +102,45 @@ it('keeps a single microphone on the visible name across keyframes and reopening
 	}
 });
 
+it.each([
+	['French', 'Mais l’homme sera un témoin perspicace contre lui-même,'],
+	['English', 'In fact, people will testify against their own souls,']
+])('separates the 75:14 speech reference in %s', async (language, text) => {
+	const content = await ProjectContent.getDefaultProjectContent('speech');
+	const project = new Project(
+		new ProjectDetail('Lesson', 'Speaker', undefined, undefined, null, null, 'speech'),
+		content
+	);
+	const edition = new Edition('en', language, 'Author', language, 'ltr', '', '', '', '');
+	const verse = quranPart({ surah: 75, verse: 14, startWord: 1, endWord: 4 });
+	const tr = new SpeechTranslation([verse], 'reviewed');
+	tr.quranPart(verse.id).selection = {
+		startUnitIndex: 0,
+		endUnitIndex: text.split(' ').length - 1,
+		isBruteForce: false,
+		manualText: ''
+	};
+	const clip = new SpeechClip(0, 5000, [verse], { [language]: tr });
+	content.timeline.getSubtitleTrack().clips = [clip];
+	content.projectTranslation.addedTranslationEditions = [edition];
+	content.projectTranslation.versesTranslations[language] = { '75:14': text };
+	content.videoStyle = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
+	const styles = content.videoStyle.getStylesOfTarget(language + '-quran');
+	styles.setStyle('show-verse-number', true);
+	styles.setStyle('verse-number-numeral-system', 'Western Arabic');
+	for (const [format, prefix] of [
+		['<surah>:<number>', '75:14 '],
+		['<surah>:<number> ', '75:14 '],
+		['<surah>:<number><br>', '75:14\n']
+	]) {
+		styles.setStyle('verse-number-format', format);
+		const [preview] = nativeCaptions(project, 60, [100, 101]);
+		const row = preview.rows.find((row) => row.id === language)!;
+		expect(row.runs.map((run) => run.text).join('')).toBe(prefix + text);
+		expect(nativeCaptions(project, 60)[0].rows).toEqual(preview.rows);
+	}
+});
+
 it('composes a mixed speech paragraph and a trimmed translation identically after reopening', async () => {
 	const track = new SpeechTrack();
 	const project = new Project(

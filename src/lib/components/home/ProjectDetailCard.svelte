@@ -3,6 +3,9 @@
 	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { changeProjectDetail } from './changeProjectDetail';
 	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { capabilities } from '$lib/platform/capabilities';
+	import { join } from '@tauri-apps/api/path';
+	import { copyExportText } from '$lib/components/export/monitor';
 	import Icon from '../shared/Icon.svelte';
 	import ProjectThumbnail from './ProjectThumbnail.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
@@ -86,6 +89,17 @@
 			} catch (error) {
 				toast.error(error instanceof Error ? error.message : String(error));
 			}
+		}
+	}
+
+	/** @returns {Promise<void>} Copie le chemin absolu du fichier JSON du projet ciblé. */
+	async function copyProjectPath(): Promise<void> {
+		try {
+			const filename = projectDetail.id + '.json';
+			const path = await join(await ProjectService.getProjectsFolderPath(), filename);
+			await copyExportText(path);
+		} catch {
+			toast.error($LL.exporterMonitor.copyFailed());
 		}
 	}
 
@@ -386,6 +400,9 @@
 	<Item onclick={() => (showProjectDetails = true)}
 		>{@render menuLabel('info', $LL.home.showDetails())}</Item
 	>
+	{#if capabilities.desktopFileManager}
+		<Item onclick={copyProjectPath}>{@render menuLabel('link', $LL.exporterMonitor.copy())}</Item>
+	{/if}
 	<Item onclick={() => changeProjectDetail(projectDetail.id, 'toggleStar')}>
 		{@render menuLabel(
 			projectDetail.starred ? 'star' : 'star_outline',

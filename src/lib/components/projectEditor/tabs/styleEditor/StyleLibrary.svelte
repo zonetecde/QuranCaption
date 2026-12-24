@@ -11,9 +11,8 @@
 	import StyleElements from './StyleElements.svelte';
 	import StyleControl from './Style.svelte';
 	import EffectCategories from './EffectCategories.svelte';
-	import EffectResults from './EffectResults.svelte';
+	import StyleEditorSettings from './StyleEditorSettings.svelte';
 	import EffectControls from './EffectControls.svelte';
-	import { effectResults } from './styleDependencies';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -51,7 +50,6 @@
 	let toggleControl = $state<ReturnType<typeof StyleControl>>();
 	let list = $state<HTMLDivElement>();
 	const query = $derived(inspector.effectSearch.trim().toLocaleLowerCase());
-	const hits = $derived(effectResults(scope, query, $LL));
 	const sections = $derived(
 		groups.map((group) => {
 			const title =
@@ -138,6 +136,7 @@
 	});
 	$effect(() => {
 		void preferences.effectCategory;
+		void query;
 		const key = inspector.effectKey;
 		if (list && tab === 'effects') {
 			list.scrollTo(0, 0);
@@ -197,27 +196,38 @@
 	{:else if !groups.length}
 		<p class="p-4 text-secondary">{$copy.chooseText()}</p>
 	{:else}
-		<EffectCategories
-			items={sections.map((section) => ({
-				group: section.group,
-				title: section.title,
-				tooltip: label(section.group),
-				enabled: !section.disabled,
-				selected: section === chosen,
-				disabled: !results.includes(section),
-				onclick: () => {
-					inspector.effectKey = undefined;
-					preferences.effectCategory = section.group.category;
-					if (preferences.effectCategory === 'word-by-word-highlight') {
-						if (!display.compact) inspector.open = true;
-						project.projectEditorState.videoPreview.showLayers = false;
-						inspector.effectSearch = '';
+		{#if !display.compact || !query}
+			<EffectCategories
+				items={sections.map((section) => ({
+					group: section.group,
+					title: section.title,
+					tooltip: label(section.group),
+					enabled: !section.disabled,
+					selected: section === chosen,
+					disabled: !results.includes(section),
+					onclick: () => {
+						inspector.effectKey = undefined;
+						preferences.effectCategory = section.group.category;
+						if (preferences.effectCategory === 'word-by-word-highlight') {
+							if (!display.compact) inspector.open = true;
+							project.projectEditorState.videoPreview.showLayers = false;
+							inspector.effectSearch = '';
+						}
 					}
-				}
-			}))}
-		/>
+				}))}
+			/>
+		{/if}
 		<div class="flex-1 overflow-x-hidden overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
-			<EffectResults results={hits} />
+			{#if query}
+				<StyleEditorSettings
+					{layer}
+					libraryQuery={query}
+					showEmpty={!chosen || chosen.group.category === 'word-by-word-highlight'}
+					presetLibraryOpen={false}
+					openPresetLibrary={() => (preferences.libraryTab = 'presets')}
+					closePresetLibrary={() => (preferences.libraryTab = 'effects')}
+				/>
+			{/if}
 			{#if chosen && (!query || chosen.group.category !== 'word-by-word-highlight')}
 				{#key chosen.group.category}
 					{@const { group, visible, active, current, original } = chosen}
@@ -408,7 +418,7 @@
 						<AnimationQuick {scope} category={group.category} />
 					</section>
 				{/key}
-			{:else if !hits.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
+			{/if}
 		</div>
 		{#if !display.compact || applied.length}<footer
 				class="flex shrink-0 items-center gap-2 whitespace-nowrap border-t border-color px-3 py-1 text-xs"

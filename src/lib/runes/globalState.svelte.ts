@@ -130,7 +130,7 @@ class GlobalState {
 	stockMediaLibrary: StockMediaLibraryState = $state({
 		searchQuery: '',
 		source: 'pinterest',
-		mediaType: 'all',
+		mediaType: 'video',
 		results: [],
 		isLoading: false,
 		error: null,

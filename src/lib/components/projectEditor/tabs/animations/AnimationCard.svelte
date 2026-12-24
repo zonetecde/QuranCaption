@@ -145,6 +145,7 @@
 		if (family === 13) effectPreview.value = undefined;
 		if (onselect) return onselect();
 		if (remove) {
+			if (!quick) animationUi.inspectorHint = 0;
 			if (!current || (family === 13 && scope.clips.length)) applyAnimation(scope, family);
 			return;
 		}
@@ -160,6 +161,8 @@
 			}
 		});
 		if (!quick) {
+			if (deselect || variant === 'cut') animationUi.inspectorHint = 0;
+			else if (present.includes(false)) animationUi.inspectorHint++;
 			animationUi.focused = family;
 			animationUi.variant = !deselect && typeof variant === 'number' ? variant : -1;
 			inspector.open = true;

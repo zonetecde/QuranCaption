@@ -16,7 +16,12 @@
 		type ScreenEffect
 	} from '$lib/core/screenEffects';
 	import { addScreens, deselectScreen, screenChoice } from '$lib/editor/styles/screenEffects';
-	import { inspectScreen, screenPreview, screenLabels as labels } from './animationUi.svelte';
+	import {
+		animationUi,
+		inspectScreen,
+		screenPreview,
+		screenLabels as labels
+	} from './animationUi.svelte';
 
 	let { hover, query, favorites }: { hover: boolean; query: string; favorites: boolean } = $props();
 	const project = $derived(globalState.currentProject!);
@@ -75,17 +80,19 @@
 		void favorites;
 		return stop;
 	});
-	/** @param {ScreenEffect[]} values Ordered layers. @returns {void} Commit a single history entry. */
-	function add(values: ScreenEffect[]): void {
+	/** @param {string} id Screen layer to customize. @returns {void} Keep the library visible on mobile. */
+	function select(id: string): void {
+		if (!display.compact) return inspectScreen(project, id);
 		stop();
-		inspectScreen(project, addScreens(project.content, values));
+		project.projectEditorState.stylesEditor.screenId = id;
+		animationUi.inspectorHint++;
 	}
 	/** @param {ScreenEffect[]} effects Ordered preset layers. @returns {Promise<void>} */
 	async function applyPreset(effects: ScreenEffect[]): Promise<void> {
 		const target = project;
 		stop();
 		if (!(await ModalManager.confirmModal($labels.stacks())) || target !== project) return;
-		inspectScreen(target, addScreens(target.content, effects, true));
+		select(addScreens(target.content, effects, true));
 	}
 	/** @param {ScreenKind} kind Stable key. @returns {void} Save independently of the project. */
 	function favorite(kind: ScreenKind): void {
@@ -148,7 +155,7 @@
 			<button
 				aria-pressed={selected === id}
 				class:muted={project.content.layerFlags[id]?.hidden}
-				onclick={() => inspectScreen(project, id)}>{$labels[effects[id].kind]()}</button
+				onclick={() => select(id)}>{$labels[effects[id].kind]()}</button
 			>
 		{/each}
 	</div>
@@ -186,10 +193,8 @@
 									return true;
 								});
 							}}
-							onclick={() => {
-								if (used) inspectScreen(project, used);
-								else add([screenChoice(project.content, k)]);
-							}}
+							onclick={() =>
+								select(used ?? addScreens(project.content, [screenChoice(project.content, k)]))}
 						>
 							<img loading="lazy" src={'/styles/screens/' + k + '.jpg'} alt="" />
 							<span>{$labels[k]()}</span></button
@@ -199,7 +204,10 @@
 								name={$labels[k]()}
 								onclick={() => {
 									stop();
-									deselectScreen(project.content, used);
+									const id = used;
+									deselectScreen(project.content, id);
+									if (display.compact && id === selected && !effects[id])
+										animationUi.inspectorHint = 0;
 								}}
 							/>
 						{/if}

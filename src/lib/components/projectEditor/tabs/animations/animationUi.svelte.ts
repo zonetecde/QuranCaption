@@ -11,6 +11,7 @@ export const animationUi = $state({
 	search: '',
 	favorites: false,
 	focused: -1,
+	inspectorHint: 0,
 	variant: -1
 });
 

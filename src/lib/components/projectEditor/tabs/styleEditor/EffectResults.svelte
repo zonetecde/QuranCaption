@@ -1,11 +1,52 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { studioLabels } from './studioLabels';
 	import type { effectResults } from './styleDependencies';
-	let { results }: { results: ReturnType<typeof effectResults> } = $props();
+	let {
+		results,
+		settings = []
+	}: {
+		results: ReturnType<typeof effectResults>;
+		settings?: { key: string; name: string; icon: string; panel: string; label: string }[];
+	} = $props();
 </script>
+
+{#each settings as setting}
+	<button
+		type="button"
+		class="result"
+		data-inspector-result={setting.key}
+		onclick={async () => {
+			const state = globalState.getStylesState;
+			if (!display.compact) inspector.open = true;
+			globalState.getVideoPreviewState.showLayers = false;
+			if (display.compact) state.compactStyleInspector = true;
+			state.currentPanel = setting.panel;
+			state.scrollPosition = 0;
+			state.searchQuery = setting.name;
+			await tick();
+			const control = document.querySelector(
+				'#style-panel-' +
+					setting.panel +
+					' :is([data-style="' +
+					setting.key +
+					'"], [data-property="' +
+					setting.key +
+					'"])'
+			);
+			const section = control?.closest('details');
+			if (section) section.open = true;
+			control?.scrollIntoView({ block: 'nearest' });
+		}}
+	>
+		<span class="material-icons-outlined text-accent">{setting.icon}</span>
+		<span class="flex-1">{setting.name}</span>
+		<small>{setting.label}</small>
+	</button>
+{/each}
 
 {#each results as result (result.group.category + result.key)}
 	<button

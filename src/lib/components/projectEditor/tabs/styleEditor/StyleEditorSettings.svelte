@@ -4,7 +4,11 @@
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
-	import { isTextProperty } from '$lib/classes/styles/textProperties';
+	import {
+		isTextProperty,
+		textDefaults,
+		type TextProperty
+	} from '$lib/classes/styles/textProperties';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import EmptySearch from '../EmptySearch.svelte';
 	import EffectResults from './EffectResults.svelte';
@@ -15,6 +19,7 @@
 	import { studioLabels } from './studioLabels';
 	import {
 		textClipIds,
+		textStyle,
 		isSubtitleLayer,
 		textSelection,
 		usesTimelineSelection
@@ -42,6 +47,8 @@
 		layer,
 		layout,
 		layoutMatches,
+		libraryQuery,
+		showEmpty,
 
 		presetLibraryOpen,
 		revealSettings,
@@ -51,6 +58,8 @@
 		layer?: string;
 		layout?: Snippet;
 		layoutMatches?: boolean;
+		libraryQuery?: string;
+		showEmpty?: boolean;
 
 		presetLibraryOpen: boolean;
 		revealSettings?: () => void;
@@ -63,8 +72,9 @@
 	const overlay = $derived(
 		layer && !isSubtitleLayer(project, layer) && !custom && layer !== 'global'
 	);
+	const studio = $derived(!!layout || display.compact || !!libraryQuery);
 	const canLayout = $derived(
-		layout &&
+		(layout || (libraryQuery && !display.compact)) &&
 			layer &&
 			!['global', 'overlay', 'video-frame', 'ayah-container'].includes(layer) &&
 			(!isSubtitleLayer(project, layer) ||
@@ -88,16 +98,46 @@
 	const activeClipIds = $derived(getSelectedStyleClipIds());
 
 	const currentStyleTarget = $derived(() => globalState.getStylesState.getCurrentSelection());
-	const styleSearchQuery = $derived(() =>
-		globalState.getStylesState.searchQuery.toLowerCase().trim()
+	const styleSearchQuery = $derived(
+		() => libraryQuery ?? globalState.getStylesState.searchQuery.toLowerCase().trim()
 	);
 
 	const hits = $derived(
-		(layout || display.compact) && layer && styleSearchQuery()
+		studio && layer && styleSearchQuery()
 			? effectResults(effectScope(project, layer), styleSearchQuery(), $LL)
 			: []
 	);
 	const stylePanels = $derived(() => getStylePanels());
+	const inspectorResults = $derived.by(() => {
+		const query = libraryQuery;
+		if (!query || !layer) return [];
+		return stylePanels().flatMap((panel) => {
+			const styles =
+				canLayout && panel.id === 'layout'
+					? (Object.keys(textDefaults) as TextProperty[]).flatMap(
+							(id) => textStyle(project, layer, id) ?? []
+						)
+					: getPanelCategories(panel).flatMap((category) => getVisibleStyles(category, panel));
+			return styles.flatMap((style) => {
+				const name = getStyleName(styleLabelId(style.id, project.kind === 'speech'), $LL);
+				if (
+					![name, style.name, style.id, style.id.replaceAll('-', ' ')].some((label) =>
+						label.toLocaleLowerCase().includes(query)
+					)
+				)
+					return [];
+				return [
+					{
+						key: style.id,
+						name,
+						icon: style.icon || panel.icon,
+						panel: panel.id,
+						label: getPanelLabel(panel)
+					}
+				];
+			});
+		});
+	});
 	const visiblePanels = $derived(() => {
 		if (styleSearchQuery() === '') {
 			const currentPanel = stylePanels().find(
@@ -183,13 +223,12 @@
 				(!display.compact && ['positioning', 'animation'].includes(category.id))
 			)
 				continue;
-			if ((layout || display.compact) && effectGroups.some((g) => g.category === category.id))
-				continue;
+			if (studio && effectGroups.some((g) => g.category === category.id)) continue;
 
 			const id =
 				display.compact && category.id === 'animation'
 					? 'layout'
-					: (layout || display.compact) && panelMetadata.id === 'advanced'
+					: studio && panelMetadata.id === 'advanced'
 						? 'essentials'
 						: panelMetadata.id;
 			const panel = panels.get(id) ?? {
@@ -214,7 +253,7 @@
 				categoryIds: []
 			});
 		if (
-			(layout || display.compact) &&
+			studio &&
 			panels.get('essentials')?.categoryIds.includes('general') &&
 			getCategoriesToDisplay().some(
 				(c) =>
@@ -292,7 +331,7 @@
 	 * @returns {string} Libellé du panneau.
 	 */
 	function getPanelLabel(panel: StylePanel): string {
-		if (layout || display.compact) {
+		if (studio) {
 			if (panel.id === 'essentials') return $studioLabels.textTab();
 			if (panel.id === 'layout') return $studioLabels.layoutTab();
 			if (panel.id === 'quran') return $studioLabels.quranTab();
@@ -663,7 +702,7 @@
 
 		return styles.filter((style) => {
 			if (
-				(layout || display.compact) &&
+				studio &&
 				category.id === 'general' &&
 				['essentials', 'quran'].includes(panel.id) &&
 				isQuran(style) !== (panel.id === 'quran')
@@ -785,17 +824,20 @@
 	}
 
 	$effect(() => {
+		if (libraryQuery) return;
 		if (globalState.getStylesState.currentSelection !== 'translation') return;
 		ensureCurrentTranslationSelection();
 	});
 
 	$effect(() => {
+		if (libraryQuery) return;
 		const panels = stylePanels();
 		if (panels.some((panel) => panel.id === globalState.getStylesState.currentPanel)) return;
 		globalState.getStylesState.currentPanel = panels[0]?.id ?? '';
 	});
 
 	$effect(() => {
+		if (libraryQuery) return;
 		const categoryId = globalState.getStylesState.scrollAndHighlight;
 		if (!categoryId) return;
 		revealSettings?.();
@@ -827,10 +869,17 @@
 </script>
 
 <div
-	class:studio={!!layout || display.compact}
-	class="bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow"
+	class:studio={studio && !libraryQuery}
+	class={libraryQuery
+		? 'contents'
+		: 'bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow'}
 >
-	{#if presetLibraryOpen}
+	{#if libraryQuery}
+		<EffectResults results={hits} settings={inspectorResults} />
+		{#if showEmpty && !hits.length && !inspectorResults.length}<p>
+				{$LL.style.noMatchingStyles()}
+			</p>{/if}
+	{:else if presetLibraryOpen}
 		{#key project}<PresetLibrary onBack={closePresetLibrary} />{/key}
 	{:else}
 		<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>

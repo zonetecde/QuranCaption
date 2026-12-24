@@ -69,6 +69,9 @@
 </script>
 
 <script lang="ts">
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+	import StyleControl from './Style.svelte';
+
 	let { layer }: { layer: string } = $props();
 	const project = $derived(globalState.currentProject!);
 	const speech = $derived(project.kind === 'speech');
@@ -82,6 +85,21 @@
 	const animations = $derived(
 		project.projectEditorState.currentTab === ProjectEditorTabs.Animations
 	);
+	const toggle = $derived.by(() => {
+		if (
+			!mobile ||
+			animations ||
+			subtitle ||
+			project.projectEditorState.stylesEditor.compactStyleInspector
+		)
+			return;
+		const item = project.content.videoStyle
+			.getStylesOfTarget('global')
+			.categories.find(
+				(category) => category.id === layer && category.ui?.panel.id === 'on-screen'
+			);
+		return item?.styles.find((style) => style.id === item.ui?.headerStyle);
+	});
 	const fullWidth = $derived(mobile || subtitle || composition);
 	const media = $derived(inspectedMedia());
 	const context = $derived(
@@ -95,7 +113,7 @@
 	);
 </script>
 
-<div class="targets flex items-center min-w-0 flex-1">
+<div class="targets flex items-center min-w-0 flex-1" class:flex-wrap={toggle && !toggle.value}>
 	{#if !fullWidth}<strong class="truncate min-w-0 flex-1 me-2" title={context}>{context}</strong
 		>{/if}
 	{#if !mobile && media?.track.type === TrackType.Video}
@@ -134,14 +152,11 @@
 				>{editionLabel(translation.language, translation.author)}</option
 			>
 		{/each}
-		{#if mobile}
+		{#if mobile && !animations}
 			<optgroup label={$copy.elements()}>
 				{#each speech ? ['reciter-name'] : ['surah-name', 'reciter-name', 'verse-number'] as id}
 					<option value={id}>{getStyleName(styleLabelId(id, speech), $LL)}</option>
 				{/each}
-				{#if animations && !speech && layer !== 'ayah-container'}<option value="ayah-container"
-						>{getStyleName('ayah-container', $LL)}</option
-					>{/if}
 			</optgroup>
 		{/if}
 	</select>
@@ -167,6 +182,20 @@
 				>deselect</span
 			></button
 		>
+	{/if}
+	{#if toggle && !toggle.value}
+		<div class="mt-1 flex w-full items-center gap-2 rounded-md bg-primary px-3 py-2 text-xs">
+			<span class="material-icons-outlined text-accent text-base!">visibility_off</span>
+			<span class="flex-1">{getStyleName(styleLabelId(toggle.id, speech), $LL)}</span>
+			<StyleControl
+				style={toggle}
+				target="global"
+				headerControl
+				showKeyframeControls={false}
+				disabled={!!layerFlags(project.content, layer).locked}
+				applyValueSimple={(value) => (toggle.value = value)}
+			/>
+		</div>
 	{/if}
 </div>
 

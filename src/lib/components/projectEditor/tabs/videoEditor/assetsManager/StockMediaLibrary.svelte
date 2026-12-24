@@ -72,6 +72,14 @@
 	let orientation = $state('all');
 	let duration = $state('all');
 	let resolution = $state(0);
+	const filterCount = $derived(
+		[
+			lib.mediaType !== 'all',
+			orientation !== 'all',
+			duration !== 'all' && lib.mediaType !== 'photo',
+			resolution > 0
+		].filter(Boolean).length
+	);
 	let searchController = new AbortController();
 	let scrollIntent = false;
 	let pendingResults: StockMediaResult[] = [];
@@ -408,19 +416,29 @@
 					<input
 						bind:value={searchQuery}
 						onkeydown={handleKeyDown}
-						class="w-full ps-8 pe-8"
+						class="w-full ps-8 {filterCount ? 'pe-14' : 'pe-8'}"
 						type="search"
 						placeholder={$LL.editor.searchStockMedia()}
 					/>
 					<button
-						class="icon-button absolute end-0 top-1/2 -translate-y-1/2"
+						class="icon-button absolute end-0 top-1/2 -translate-y-1/2 gap-1 {filterCount
+							? 'w-12!'
+							: ''}"
 						title={$LL.common.type()}
 						aria-pressed={filters}
 						onclick={() => {
 							scrollContainer?.scrollTo(0, 0);
 							filters = !filters;
-						}}><Icon name="SlidersHorizontal" size={16} /></button
+						}}
 					>
+						<Icon name="SlidersHorizontal" size={16} />
+						{#if filterCount}
+							<span
+								class="grid size-4 place-items-center rounded-full bg-accent-primary text-[var(--text-on-accent)] text-[10px] font-semibold"
+								>{filterCount}</span
+							>
+						{/if}
+					</button>
 				</div>
 				<button
 					class="icon-button"

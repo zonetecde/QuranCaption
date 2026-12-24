@@ -199,6 +199,7 @@
 	function apply(combo: Combination): void {
 		effectPreview.value = undefined;
 		applyCombination(scope, combo, full);
+		if (display.compact) ui.inspectorHint++;
 		selected = undefined;
 		inspector.open = true;
 		ui.variant = -1;
@@ -215,6 +216,7 @@
 	$effect(() => {
 		void globalState.currentProject;
 		screenFilters = { search: '', favorites: false };
+		ui.inspectorHint = 0;
 		ui.search = '';
 		ui.favorites = false;
 	});

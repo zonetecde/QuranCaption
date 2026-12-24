@@ -85,20 +85,27 @@
 </nav>
 {#if display.compact && (animations || tab === 1)}
 	<div class="mobile-target flex items-center gap-1 mx-2 mt-2 shrink-0">
-		{#if searching && showSearch}
+		{#if !animations && showSearch}
+			<input
+				class="style-search"
+				type="search"
+				aria-label={$LL.style.searchStyles()}
+				placeholder={$LL.common.search()}
+				bind:value={search}
+				oninput={() => (inspector.effectKey = undefined)}
+			/>
+			<StyleTarget {layer} />
+		{:else if searching && showSearch}
 			<input
 				type="search"
 				aria-label={$LL.common.search()}
 				placeholder={$LL.common.search()}
 				bind:value={search}
-				oninput={() => {
-					if (!animations) inspector.effectKey = undefined;
-				}}
 			/>
 		{:else if screen}<strong class="grow">{$screenLabels.screen()}</strong>{:else}
 			<StyleTarget {layer} />
 		{/if}
-		{#if showSearch}
+		{#if animations && showSearch}
 			<button
 				type="button"
 				class="icon material-icons-outlined"
@@ -123,6 +130,7 @@
 {:else if !display.compact && showSearch}
 	<div class="flex items-center gap-2 mx-2 mt-2">
 		<input
+			class:style-search={!animations}
 			type="search"
 			aria-label={$LL.common.search()}
 			placeholder={$LL.common.search()}
@@ -190,6 +198,12 @@
 	button[aria-pressed='true'] {
 		background: var(--bg-accent);
 		color: var(--accent-primary);
+	}
+	input.style-search {
+		min-height: 38px;
+	}
+	.mobile-target .style-search {
+		flex: 0 0 40%;
 	}
 	input {
 		background-color: var(--bg-primary);

@@ -108,6 +108,7 @@
 	}
 	let error = $state('');
 	let mounted = false;
+	let restoreViewportAt: number | undefined;
 	let ready = $state(false);
 	let loading = $state(false);
 	let starting = $state(false);
@@ -416,6 +417,7 @@
 							acceptFrame(response);
 						return;
 					}
+					restoreViewportAt = undefined;
 					status = response;
 					acceptFrame(response);
 					ready = true;
@@ -430,6 +432,12 @@
 						globalState.getVideoPreviewState.isPlaying = status.playing;
 				}
 			} catch (e) {
+				// Un démontage tardif peut arrêter le lecteur après le montage du nouvel aperçu.
+				if (mounted && String(e) === 'viewport' && restoreViewportAt !== Infinity) {
+					// Attendre la libération de la surface Android avant de recréer le lecteur.
+					restoreViewportAt ??= performance.now() + 300;
+					return;
+				}
 				error = String(e);
 				loading = starting = false;
 				invalidateGeometry();
@@ -580,7 +588,10 @@
 		}
 		/** Regroupe les mesures par trame et borne les requêtes simultanées. @param {number} now Temps navigateur. @returns {void} */
 		function tick(now: number): void {
-			update();
+			if (restoreViewportAt !== undefined && now >= restoreViewportAt) {
+				restoreViewportAt = Infinity;
+				surfaceChanged();
+			} else update();
 			syncScene(now);
 			const interval = !ready || status?.playing || (!current && !error) ? 28 : 120;
 			const dragging = previewDrag && status?.presented !== revision;

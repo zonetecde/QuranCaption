@@ -21,6 +21,7 @@
 	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import ScreenInspector from '../animations/ScreenInspector.svelte';
+	import { animationUi } from '../animations/animationUi.svelte';
 	import AnimationLibrary from '../animations/AnimationLibrary.svelte';
 	import AnimationInspector from '../animations/AnimationInspector.svelte';
 	import StyleLibrary from './StyleLibrary.svelte';
@@ -63,7 +64,7 @@
 	const layer = $derived(selection?.layer);
 	const target = $derived(
 		compact
-			? animations && layer && ['global', 'overlay', 'video-frame'].includes(layer)
+			? animations && layer && !isSubtitleLayer(project!, layer) && !layer.startsWith('custom:')
 				? 'arabic'
 				: (layer ?? 'arabic')
 			: animations && layer === 'global'
@@ -318,6 +319,19 @@
 						onclick={(e) => (panelOpen ? panelMenu?.show(e) : openPanel('inspector'))}
 					>
 						{panelLabels[panelOpen ? mobilePanel : 'inspector']}
+						{#if animations && !controls && !timelineOpen && animationUi.inspectorHint}
+							{#key animationUi.inspectorHint}
+								<span
+									aria-hidden="true"
+									class="relative size-2 rounded-full bg-[var(--accent-primary)]"
+								>
+									<span
+										class="absolute inset-0 rounded-full bg-inherit motion-safe:animate-ping"
+										style:animation-iteration-count="3"
+									></span>
+								</span>
+							{/key}
+						{/if}
 						{#if panelOpen}<Icon name="ChevronDown" size={15} />{/if}
 					</button>
 					<button
@@ -674,7 +688,8 @@
 	.compact .settings :global(.library > :is(.categories, .timing, nav, footer)) {
 		flex-shrink: 0;
 	}
-	.compact .settings :global(.library > .overflow-y-auto) {
+	.compact .settings :global(.library > .overflow-y-auto),
+	.compact .settings :global(.library > .scope + .contents > .overflow-y-auto) {
 		flex: none;
 		overflow: visible;
 	}

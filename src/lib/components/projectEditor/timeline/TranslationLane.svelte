@@ -13,7 +13,7 @@
 	import TrackView from './track/Track.svelte';
 	import SubtitleClipView from './track/SubtitleClip.svelte';
 	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import { selectTimelineClip } from './timelineAssetClipboard.svelte';
+	import { isTimelineClipSelected, selectTimelineClip } from './timelineAssetClipboard.svelte';
 	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
 	import { translationTracks, type TranslationSource } from '$lib/core/tracks';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -77,10 +77,11 @@
 
 <TrackView {track} edition={edition.name}>
 	{#each clips as { source, translation } (source.id)}
+		{@const clip = source as SubtitleClip | SpeechClip | PredefinedSubtitleClip}
 		{@const text = caption(source, translation)}
 		<SubtitleClipView
 			{track}
-			clip={source as SubtitleClip | SpeechClip | PredefinedSubtitleClip}
+			{clip}
 			clipIndex={indices.get(source.id)}
 			edition={edition.name}
 			openTranslation={open}
@@ -101,7 +102,9 @@
 						: joinedNotes.has(source.id)}
 					class:joined-left={joinedLeft}
 					class:joined-right={joinedRight}
-					class:active={video ? highlighted.has(source.id) : selected && source.id === active}
+					class:active={(clip.audioClipId != null &&
+						isTimelineClipSelected(track, clip.audioClipId)) ||
+						(video ? highlighted.has(source.id) : selected && source.id === active)}
 					title={text + ' · ' + $labels.timingSource()}
 					data-timeline-selectable-clip
 					data-edit-clip={source.id}

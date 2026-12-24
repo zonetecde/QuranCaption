@@ -28,6 +28,7 @@
 	import {
 		inspector,
 		textSelection,
+		usesTimelineSelection,
 		textClipIds,
 		isSubtitleLayer,
 		textStyle
@@ -45,6 +46,7 @@
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
+	import TextScope from '../videoEditor/TextScope.svelte';
 	import StyleEditorSettings from './StyleEditorSettings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectEditorTabs, isStyleWorkspace } from '$lib/classes/enums';
@@ -231,6 +233,7 @@
 						{#if screen}<ScreenInspector />{:else if animations}
 							<AnimationInspector layer={target} />
 						{:else}
+							{#if selection && usesTimelineSelection(project)}<TextScope layer={target} />{/if}
 							<StyleEditorSettings
 								layer={target}
 								presetLibraryOpen={false}

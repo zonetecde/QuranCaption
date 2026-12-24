@@ -56,6 +56,8 @@ function isSubtitle(clip: Clip): clip is Subtitle {
 /** @param {Project} project Owner of the edit and both style selections. @returns {void} */
 export function clearSelection(project: Project): void {
 	const { stylesEditor, subtitlesEditor } = project.projectEditorState;
+	if (timelineAssetSelection.current?.project === project && timelineAssetSelection.current.layers)
+		timelineAssetSelection.current = null;
 	subtitlesEditor.editSubtitle = null;
 	subtitlesEditor.pendingSplitEditNextId = null;
 	stylesEditor.selectedSubtitles = [];
@@ -69,8 +71,10 @@ export function selectAllSubtitles(project: Project): void {
 	if (isStyleWorkspace(project.projectEditorState.currentTab) && usesTimelineSelection(project)) {
 		const selection = textSelection(project);
 		if (!selection.layer || !isSubtitleLayer(project, selection.layer)) selection.layer = 'arabic';
+		const ids = clips.map((c) => c.id);
+		const layers = timelineAssetSelection.current?.layers ? { [selection.layer]: ids } : undefined;
 		timelineAssetSelection.current = clips.length
-			? { project, clipId: clips[0].id, trackType: TrackType.Subtitle, ids: clips.map((c) => c.id) }
+			? { project, clipId: clips[0].id, trackType: TrackType.Subtitle, ids, layers }
 			: null;
 		return;
 	}

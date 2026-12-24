@@ -153,6 +153,121 @@ async function prepareEditor() {
 	const output = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.srt');
 	return output;
 }
+it('edits mixed subtitle layers only after Ctrl-click and keeps local targets independent', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const data = JSON.parse(tutorial);
+	const catalog = data.content.projectTranslation;
+	const [en] = catalog.addedTranslationEditions;
+	const fr = 'qc-fr-hamidullah';
+	catalog.addedTranslationEditions.push({ ...en, name: fr, key: fr, language: 'French' });
+	catalog.versesTranslations[fr] = structuredClone(catalog.versesTranslations[en.name]);
+	for (const clip of data.content.timeline.tracks[1].clips)
+		clip.translations[fr] = structuredClone(clip.translations[en.name]);
+	data.content.videoStyle.styles.push({
+		...structuredClone(data.content.videoStyle.styles[2]),
+		target: fr
+	});
+	const project = decodeProject(data);
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.Style;
+	state.stylesEditor.libraryTab = 'effects';
+	state.timeline.cursorPosition = 1410;
+	const [a, b] = project.content.timeline.getRecitationTrack().clips;
+	const { container } = render(ProjectEditor);
+	container.style.height = 'calc(100vh - 40px)';
+	const [arabic, english, french] = ['arabic', en.name, fr].map((layer) =>
+		project.content.videoStyle.getStylesOfTarget(layer)
+	);
+	await expect
+		.poll(() => container.querySelectorAll('[data-edition="' + en.name + '"]').length)
+		.toBeGreaterThan(0);
+	const source = container.querySelector<HTMLElement>('[data-subtitle-id="' + a.id + '"]')!;
+	const first = container.querySelector<HTMLElement>(
+		'[data-edition="' + en.name + '"][data-edit-clip="' + a.id + '"]'
+	)!;
+	const second = container.querySelector<HTMLElement>(
+		'[data-edition="' + en.name + '"][data-edit-clip="' + b.id + '"]'
+	)!;
+	await userEvent.click(first);
+	await userEvent.click(source);
+	expect(first.classList.contains('active')).toBe(false);
+	await userEvent.click(first, { modifiers: ['Control'] });
+	await tick();
+	expect(source.hasAttribute('data-active-item')).toBe(true);
+	expect(first.classList.contains('active')).toBe(true);
+	await userEvent.click(first, { modifiers: ['Control'] });
+	expect(first.classList.contains('active')).toBe(false);
+	expect(source.hasAttribute('data-active-item')).toBe(true);
+	await userEvent.click(first, { modifiers: ['Control'] });
+	const local = container.querySelector<HTMLButtonElement>('.scope button:last-child')!;
+	expect(local.textContent).toContain('2');
+	const color = container.querySelector<HTMLInputElement>(
+		'[data-style="text-color"] input[type="text"]'
+	)!;
+	color.value = '#123456';
+	color.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	for (const styles of [arabic, english, french])
+		expect(styles.getEffectiveValue('text-color')).toBe('#123456');
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	for (const styles of [arabic, english, french])
+		expect(styles.getEffectiveValue('text-color')).not.toBe('#123456');
+	await userEvent.click(second);
+	await userEvent.click(source, { modifiers: ['Control'] });
+	await tick();
+	container.querySelector<HTMLButtonElement>('.scope button:last-child')!.click();
+	await tick();
+	const field = container.querySelector<HTMLInputElement>(
+		'[data-style="text-color"] input[type="text"]'
+	)!;
+	field.value = '#654321';
+	field.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	expect(arabic.getEffectiveValue('text-color', a.id)).toBe('#654321');
+	expect(english.getEffectiveValue('text-color', b.id)).toBe('#654321');
+	expect(arabic.getEffectiveValue('text-color', b.id)).not.toBe('#654321');
+	expect(english.getEffectiveValue('text-color', a.id)).not.toBe('#654321');
+	expect(french.getEffectiveValue('text-color', b.id)).not.toBe('#654321');
+	container.querySelector<HTMLButtonElement>('.library [data-family="background"]')!.click();
+	await tick();
+	container.querySelector<HTMLButtonElement>('.library .cards .card:not(.none)')!.click();
+	await tick();
+	expect(arabic.getEffectiveValue('background-color', a.id)).toBe('#0d1728');
+	expect(english.getEffectiveValue('background-color', b.id)).toBe('#0d1728');
+	expect(english.getEffectiveValue('background-color', a.id)).not.toBe('#0d1728');
+	expect(french.getEffectiveValue('background-color', b.id)).not.toBe('#0d1728');
+	state.currentTab = ProjectEditorTabs.Animations;
+	await tick();
+	container.querySelectorAll<HTMLButtonElement>('.library nav button')[3].click();
+	await tick();
+	container.querySelector<HTMLButtonElement>('.library [title="Orbit"]')!.click();
+	await tick();
+	expect(arabic.getEffectiveValue('animation-13', a.id)).toBe('{"variant":0}');
+	expect(english.getEffectiveValue('animation-13', b.id)).toBe('{"variant":0}');
+	expect(english.getEffectiveValue('animation-13', a.id)).not.toBe('{"variant":0}');
+	expect(french.getEffectiveValue('animation-13', b.id)).not.toBe('{"variant":0}');
+	const travel = container.querySelector<HTMLInputElement>(
+		'[data-slot="13"] [data-field="travel"] input[type="range"]'
+	)!;
+	travel.value = '800';
+	travel.dispatchEvent(new Event('input', { bubbles: true }));
+	travel.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	for (const [styles, clip] of [
+		[arabic, a],
+		[english, b]
+	] as const)
+		expect(
+			JSON.parse(String(styles.getEffectiveValue('animation-13', clip.id))).camera.travel
+		).toBe(800);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(english.getEffectiveValue('animation-13', b.id)).toBe('{"variant":0}');
+	expect(arabic.getEffectiveValue('animation-13', a.id)).toBe('{"variant":0}');
+});
+
 it('previews Orbit without writing, applies it and undoes the scene', async () => {
 	await page.viewport(1100, 700);
 	await prepareEditor();

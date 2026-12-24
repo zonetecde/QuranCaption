@@ -2,7 +2,7 @@ import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 import { display } from '$lib/runes/display.svelte';
 import type { TimelineClipboard } from '$lib/editor/timeline/timelineClipboard';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { TrackType } from '$lib/classes/enums';
+import { isStyleWorkspace, TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
 import { type Track } from '$lib/classes/timeline/tracks';
 import type { TrackTransition } from '$lib/core/transitions';
@@ -120,12 +120,13 @@ function expandedSelection(): Set<number> {
 const highlighted = $derived.by(expandedSelection);
 
 /** @param {Track} track Piste active. @param {number|null} clipId Occurrence. @param {boolean} additive Bascule le groupe.
- * @param {boolean} preserve Préserve un groupe déjà sélectionné au début d'un glissement. @returns {void} */
+ * @param {boolean} preserve Préserve un groupe déjà sélectionné au début d'un glissement. @param {string} layer Calque du sous-titre cliqué. @returns {void} */
 export function selectTimelineClip(
 	track: Track,
 	clipId: number | null,
 	additive = false,
-	preserve = false
+	preserve = false,
+	layer = 'arabic'
 ): void {
 	const project = globalState.currentProject;
 	if (project && !project.content.timeline.tracks.includes(track)) return;
@@ -136,6 +137,51 @@ export function selectTimelineClip(
 		return;
 	}
 	const ids = selectedClipIds();
+	const previous = timelineAssetSelection.current;
+	const text = textSelection(project);
+	const compactStyle = display.compact && isStyleWorkspace(project.projectEditorState.currentTab);
+	if (
+		track.type === TrackType.Subtitle &&
+		(compactStyle ||
+			(additive &&
+				usesTimelineSelection(project) &&
+				(previous?.layers || (text.layer && text.layer !== layer)))) &&
+		(!ids.length ||
+			(previous?.trackType === TrackType.Subtitle && ids.every((id) => track.getClipById(id))))
+	) {
+		const active = text.layer && isSubtitleLayer(project, text.layer) ? text.layer : 'arabic';
+		const next: Record<string, number[]> = !additive
+			? {}
+			: previous?.project === project && previous.layers?.[active]
+				? { ...previous.layers }
+				: ids.length
+					? { [active]: ids }
+					: {};
+		const current = next[layer] ?? [];
+		next[layer] = current.includes(clipId)
+			? current.filter((id) => id !== clipId)
+			: [...current, clipId];
+		if (!next[layer].length) delete next[layer];
+		const focus = next[layer] ? layer : Object.keys(next).at(-1);
+		// Les commandes de montage continuent à manipuler chaque clip source une seule fois.
+		timelineAssetSelection.current = focus
+			? {
+					project,
+					trackType: track.type,
+					clipId: next[focus].at(-1)!,
+					ids: [...new Set(Object.values(next).flat())],
+					layers: compactStyle || Object.keys(next).length > 1 ? next : undefined
+				}
+			: null;
+		if (compactStyle && !previous?.layers) {
+			text.local = true;
+			project.projectEditorState.stylesEditor.selectedSubtitles = [];
+		}
+		text.compositionId = undefined;
+		text.layer = focus;
+		if (focus && !display.touchControls) inspector.open = true;
+		return;
+	}
 	const link = track.clips.find((c) => c.id === clipId)?.linkId;
 	const group = new Set([clipId]);
 	if (link != null)
@@ -146,7 +192,9 @@ export function selectTimelineClip(
 		? already
 			? ids.filter((id) => !group.has(id))
 			: [...ids, clipId]
-		: preserve && already
+		: preserve &&
+			  already &&
+			  !(track.type === TrackType.Subtitle && (previous?.layers || text.layer !== layer))
 			? ids
 			: [clipId];
 	timelineAssetSelection.current = next.length
@@ -158,6 +206,7 @@ export function selectTimelineClip(
 			}
 		: null;
 	syncTextLayer(project);
+	if (text.layer === 'arabic') text.layer = layer;
 	if (next.length && !display.touchControls && usesTimelineSelection(project))
 		inspector.open = true;
 }

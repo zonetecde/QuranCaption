@@ -11,6 +11,8 @@ import {
 import type { Style, StyleName } from '$lib/classes/styles';
 import {
 	property,
+	effectTargets,
+	availableEffects,
 	origins,
 	effectPatch,
 	type EffectScope,
@@ -42,6 +44,16 @@ export function holdPreview(down: PointerEvent, preview: () => void): void {
  * @param {boolean} recall Whether the custom card restores saved values for each clip.
  * @returns {void} Preview the custom appearance without changing the saved preset. */
 export function previewCustom(scope: EffectScope, group: EffectGroup, recall: boolean): void {
+	if (scope.peers?.length) {
+		const previews = effectTargets(scope)
+			.filter((target) => availableEffects(target).includes(group))
+			.map((target) => {
+				previewCustom(target, group, recall);
+				return effectPreview.value!;
+			});
+		effectPreview.value = combinePreviews(previews);
+		return;
+	}
 	const patches = origins(scope, group).map((source) =>
 		effectPatch(scope, group, {
 			...(recall && source?.custom?.values),
@@ -63,15 +75,21 @@ export function previewEffect(
 	group: EffectGroup,
 	values: SavedEffect['values']
 ): void {
-	effectPreview.value = previewPatch(scope, effectPatch(scope, group, values));
+	effectPreview.value = combinePreviews(
+		effectTargets(scope).map((target) => previewPatch(target, effectPatch(target, group, values)))
+	);
 }
 
 /** @param {EffectScope} scope Target. @param {number} family Native slot. @param {Animation} [animation] Candidate, omitted to preview removal.
  * @returns {void} Preview on the native scene without modifying the project. */
 export function previewAnimation(scope: EffectScope, family: number, animation?: Animation): void {
 	if (!animation) {
-		const slot = property(scope, animationKeys[family]);
-		if (slot) effectPreview.value = previewPatch(scope, new Map([[slot, '']]));
+		effectPreview.value = combinePreviews(
+			effectTargets(scope).flatMap((target) => {
+				const slot = property(target, animationKeys[family]);
+				return slot ? [previewPatch(target, new Map([[slot, '']]))] : [];
+			})
+		);
 		return;
 	}
 	previewCombination(scope, { animations: { [family]: animation }, look: {} }, true);
@@ -89,16 +107,28 @@ export function previewAnimation(scope: EffectScope, family: number, animation?:
 			: preview(style, clip);
 }
 
+/** @param {Function[]} previews Patches bound to independent layers.
+ * @returns {Function} First patch owning the requested style and occurrence. */
+export function combinePreviews(
+	previews: NonNullable<typeof effectPreview.value>[]
+): NonNullable<typeof effectPreview.value> {
+	return (style, clip) => {
+		for (const preview of previews) {
+			const value = preview(style, clip);
+			if (value !== undefined) return value;
+		}
+	};
+}
+
 /** @param {EffectScope} scope Target. @param {Combination} combo Candidate. @param {boolean} full Include appearance.
  * @returns {void} Resolve the same style switch and animation changes as the editor command. */
 export function previewCombination(scope: EffectScope, combo: Combination, full: boolean): void {
 	const previews = combinationTargets(scope, combo).map(({ scope: target, combo: motion }) =>
 		previewMotion(target, motion, full)
 	);
-	effectPreview.value = Object.assign(
-		(style: Style, clip?: number) => previews[0]?.(style, clip) ?? previews[1]?.(style, clip),
-		{ screen: combinationScreen(scope, combo, full) }
-	);
+	effectPreview.value = Object.assign(combinePreviews(previews), {
+		screen: combinationScreen(scope, combo, full)
+	});
 }
 
 /** @param {EffectScope} scope Layer being previewed. @param {Combination} combo Layer motion.

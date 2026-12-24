@@ -5,6 +5,7 @@
 	import { isStyleWorkspace, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 	import {
 		inspector,
+		selectedTextLayers,
 		textSelection,
 		isSubtitleLayer,
 		timelineAssetSelection
@@ -29,6 +30,16 @@
 		if (timelineAssetSelection.current?.trackType !== TrackType.Subtitle)
 			timelineAssetSelection.current = null;
 		const selection = textSelection(project);
+		const active = timelineAssetSelection.current;
+		if (id && isSubtitleLayer(project, id) && active?.layers && active.project === project) {
+			const ids = active.layers[id] ?? active.ids!;
+			timelineAssetSelection.current = {
+				...active,
+				ids,
+				clipId: ids[0],
+				layers: display.compact ? { [id]: ids } : undefined
+			};
+		}
 		if (display.compact && id && !isSubtitleLayer(project, id)) clearSelection(project);
 		if (id !== 'global') selection.beforeComposition = undefined;
 		selection.compositionId = undefined;
@@ -62,6 +73,8 @@
 	const project = $derived(globalState.currentProject!);
 	const speech = $derived(project.kind === 'speech');
 	const subtitle = $derived(isSubtitleLayer(project, layer));
+	const layers = $derived(selectedTextLayers(project, layer));
+	const mixed = $derived(layers.length > 1);
 	const composition = $derived(layer === 'global');
 	const mobile = $derived(
 		display.compact && isStyleWorkspace(project.projectEditorState.currentTab)
@@ -99,7 +112,7 @@
 		class:flex-1={fullWidth}
 		style:width={fullWidth ? '100%' : '46%'}
 		aria-label={$LL.editor.chooseTarget()}
-		value={subtitle || mobile ? layer : ''}
+		value={mixed ? 'mixed' : subtitle || mobile ? layer : ''}
 		onchange={(e) => select(e.currentTarget.value)}
 	>
 		{#if !subtitle && (!mobile || composition || layer.startsWith('custom:') || ['overlay', 'video-frame', 'ayah-container'].includes(layer))}<option
@@ -108,6 +121,13 @@
 				value={mobile ? layer : ''}
 				>{composition || mobile ? context : $LL.editor.subtitles()}</option
 			>{/if}
+		{#if mixed}
+			<option value="mixed" disabled hidden
+				>{layers.includes('arabic')
+					? (speech ? $LL.editor.normalText() : $LL.editor.arabic()) + ' + '
+					: ''}{$LL.editor.translations()}</option
+			>
+		{/if}
 		<option value="arabic">{speech ? $LL.editor.normalText() : $LL.editor.arabic()}</option>
 		{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
 			<option value={translation.name}

@@ -3,11 +3,12 @@
 	const view = readContext<() => number>('timeline-zoom');
 	const timelineZoom = $derived(view?.() ?? globalState.getTimelineState.zoom);
 	import {
-		textSelection,
 		selectedTextClipIds,
-		usesTimelineSelection,
-		timelineAssetSelection
+		usesTimelineSelection
 	} from '$lib/editor/selection/textSelection.svelte';
+	import { timelineTools } from './timelineDrag';
+	import { isStyleWorkspace } from '$lib/classes/enums';
+	const tools = timelineTools();
 	import TrackView from './track/Track.svelte';
 	import SubtitleClipView from './track/SubtitleClip.svelte';
 	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -58,7 +59,9 @@
 	);
 	let active = $state<number>();
 	const project = $derived(globalState.currentProject!);
-	const video = $derived(usesTimelineSelection(project));
+	const video = $derived(
+		usesTimelineSelection(project) || isStyleWorkspace(project.projectEditorState.currentTab)
+	);
 	const highlighted = $derived(new Set(video ? selectedTextClipIds(project, edition.name) : []));
 	/** @param {Source} source Segment source. @param {SpeechTranslation|Translation} translation Texte ou portions.
 	 * @returns {string} Contenu résolu dans cette édition. */
@@ -115,9 +118,17 @@
 							(!(source instanceof PredefinedSubtitleClip) ||
 								!(event instanceof PointerEvent && event.pointerType === 'touch'))
 						) {
-							selectTimelineClip(track, source.id, event.ctrlKey || event.metaKey);
-							if (timelineAssetSelection.current?.trackType === track.type)
-								textSelection(project).layer = edition.name;
+							selectTimelineClip(
+								track,
+								source.id,
+								event.ctrlKey ||
+									event.metaKey ||
+									(event instanceof PointerEvent &&
+										event.pointerType === 'touch' &&
+										!!tools?.multiple),
+								false,
+								edition.name
+							);
 							return;
 						}
 						active = source.id;

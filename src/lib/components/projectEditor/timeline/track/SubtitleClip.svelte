@@ -5,6 +5,7 @@
 	import { notifySubtitleLock } from '$lib/services/subtitles/SubtitleActions';
 	import { fade } from 'svelte/transition';
 	import {
+		timelineAssetSelection,
 		isSubtitleLayer,
 		textSelection,
 		usesTimelineSelection
@@ -411,8 +412,7 @@
 			notifySubtitleLock(globalState.currentProject!);
 			return;
 		}
-		selectTimelineClip(track, clip.id, false, true);
-		if (edition) textSelection(globalState.currentProject!).layer = edition;
+		selectTimelineClip(track, clip.id, false, true, edition);
 		// Évite de monter tous les menus invisibles à chaque défilement.
 		if (!menuRequested) {
 			menuRequested = true;
@@ -500,7 +500,8 @@
 		data-edit-clip={clip.id}
 		data-active-item={(isTimelineClipSelected(track, clip.id) &&
 			(!selectedLayer ||
-				selectedLayer === 'arabic' ||
+				(timelineAssetSelection.current?.layers?.arabic?.includes(clip.id) ??
+					selectedLayer === 'arabic') ||
 				!isSubtitleLayer(globalState.currentProject!, selectedLayer))) ||
 			undefined}
 		class:touch-none={isTimelineClipSelected(track, clip.id)}

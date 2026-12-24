@@ -6,7 +6,7 @@ import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
-import { AssetType, TrackType } from '$lib/classes/enums';
+import { isStyleWorkspace, AssetType, TrackType } from '$lib/classes/enums';
 import { type Asset } from '$lib/classes/media/Asset.svelte';
 import { timelineStreams } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import { pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
@@ -178,7 +178,13 @@ export function timelinePlacement(
 			| 'start'
 			| 'end'
 			| undefined;
-		const additive = down.ctrlKey || down.metaKey || read().multiple;
+		const additive =
+			down.ctrlKey ||
+			down.metaKey ||
+			(read().multiple &&
+				(down.pointerType === 'touch' ||
+					lane?.type !== TrackType.Subtitle ||
+					!isStyleWorkspace(project.projectEditorState.currentTab)));
 		if (clip && lane && !edition) {
 			node?.closest<HTMLElement>('.tracks-content')?.focus({ preventScroll: true });
 			read().clear();

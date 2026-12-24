@@ -1635,6 +1635,8 @@
 		opacity: 1;
 		z-index: 2;
 	}
+	.timeline-container
+		:global(.timeline-quick-merge-button:not(.word-link)[aria-pressed='true'] span),
 	.touch :global(.timeline-quick-merge-button span[data-feedback]),
 	.timeline-container:not(.touch) :global(.timeline-quick-merge-button:hover span),
 	.timeline-container
@@ -1655,7 +1657,8 @@
 		background: var(--link-color, #dcecff);
 	}
 	.touch.pin-links :global(.timeline-quick-merge-button:not(.word-link) span) {
-		width: min(100%, 24px);
+		width: min(100%, 22px);
+		height: 16px;
 	}
 	.touch :global(.timeline-quick-merge-button span[data-feedback]) {
 		font-size: 0 !important;

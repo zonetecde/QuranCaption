@@ -36,6 +36,7 @@
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName, getStyleDescription } from '$lib/i18n/styleMapper';
+	import { stylePeers } from '$lib/editor/styles/styleEffects';
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import StyleToggle from './controls/StyleToggle.svelte';
@@ -177,6 +178,10 @@
 		if (showControl) extended = true;
 	});
 
+	const peers = $derived(
+		project && target && getManagedStylesData() ? stylePeers(project, target, style) : []
+	);
+
 	// Gestion sélection de clips
 	const selectedClipIds = $derived.by(() => {
 		// Pour les targets de sous-titres/traductions: sélection de sous-titres.
@@ -236,19 +241,18 @@
 		const time = getKeyframeCursorTime();
 		ProjectHistoryManager.track('toggle style keyframe', () => {
 			const styles = getManagedStylesData();
-			if (styles?.hasKeyframeAt(style.id as StyleName, time, selectedClipIds)) {
-				styles.removeKeyframe(style.id as StyleName, time, selectedClipIds);
-			} else if (styles && selectedClipIds.length) {
+			if (styles) {
 				const id = style.id as StyleName;
-				for (const clip of selectedClipIds)
-					styles.setKeyframe(id, time, styles.getEffectiveValue(id, clip, time), [clip]);
-			} else if (styles) {
-				styles.setKeyframe(
-					style.id as StyleName,
-					time,
-					$state.snapshot(inputValue) as StyleValue,
-					selectedClipIds
-				);
+				const remove = styles.hasKeyframeAt(id, time, selectedClipIds);
+				for (const item of [{ styles, clips: selectedClipIds, style }, ...peers]) {
+					if (remove) item.styles.removeKeyframe(id, time, item.clips);
+					else if (item.clips.length) {
+						for (const clip of item.clips)
+							item.styles.setKeyframe(id, time, item.styles.getEffectiveValue(id, clip, time), [
+								clip
+							]);
+					} else item.styles.setKeyframe(id, time, item.style.getValueAt(time), []);
+				}
 			} else if (style.hasKeyframeAt(time)) style.removeKeyframe(time);
 			else {
 				style.setKeyframe(time, $state.snapshot(inputValue) as StyleValue);
@@ -304,9 +308,10 @@
 		}
 
 		if (selectedClipIds.length === 0) {
+			const value = style.getValueAt(getKeyframeCursorTime());
 			return {
-				value: style.getValueAt(getKeyframeCursorTime()),
-				mixed: false,
+				value,
+				mixed: peers.some((peer) => peer.style.getValueAt(getKeyframeCursorTime()) !== value),
 				overridden: false
 			};
 		}
@@ -316,12 +321,24 @@
 				.getStylesOfTarget(target)
 				.getEffectiveValue(style.id as StyleName, id, getKeyframeCursorTime())
 		);
+		for (const peer of peers)
+			for (const clip of peer.clips)
+				values.push(
+					peer.styles.getEffectiveValue(style.id as StyleName, clip, getKeyframeCursorTime())
+				);
 		const first = values[0];
 		const mixed = values.some((v) => JSON.stringify(v) !== JSON.stringify(first));
 		const overridden = globalState.getVideoStyle
 			.getStylesOfTarget(target)
 			.hasOverrideForAny(selectedClipIds, style.id as StyleName);
-		return { value: first, mixed, overridden: overridden || getVisibleKeyframeTimes().length > 0 };
+		return {
+			value: first,
+			mixed,
+			overridden:
+				overridden ||
+				peers.some((peer) => peer.styles.hasOverrideForAny(peer.clips, style.id as StyleName)) ||
+				getVisibleKeyframeTimes().length > 0
+		};
 	}
 
 	const conflict = $derived.by(() => {
@@ -351,7 +368,7 @@
 
 	// Drapeaux visuels
 	const isMixed = $derived(() =>
-		selectedClipIds.length > 0 ? getEffectiveForSelection().mixed : false
+		selectedClipIds.length > 0 || peers.length ? getEffectiveForSelection().mixed : false
 	);
 	const isOverridden = $derived(() =>
 		selectedClipIds.length > 0 ? getEffectiveForSelection().overridden : !!inherited
@@ -363,8 +380,9 @@
 		inputValue = eff.value as StyleValue;
 	});
 
-	/** @param {unknown} v Value to apply in the current selection and keyframe scope. @returns {void} */
-	export function applyValue(v: unknown) {
+	/** @param {unknown} v Value to apply in the current selection and keyframe scope.
+	 * @param {VideoStyle} [defaults] Per-layer defaults when resetting. @returns {void} */
+	export function applyValue(v: unknown, defaults?: VideoStyle) {
 		const result = ProjectHistoryManager.track('set style value', () => {
 			const mutationResult = applyStyleMutation({
 				videoStyle: globalState.getVideoStyle,
@@ -375,6 +393,23 @@
 				value: v,
 				applyBaseValue: style === original ? applyValueSimple : (next) => (style.value = next)
 			});
+			for (const peer of peers) {
+				const initial = defaults
+					?.getStylesOfTarget(peer.styles.target)
+					.findStyle(style.id as StyleName);
+				if (initial) peer.style.keyframes = [];
+				const result = applyStyleMutation({
+					videoStyle: globalState.getVideoStyle,
+					style: peer.style,
+					target: peer.styles.target,
+					clipIds: peer.clips,
+					time: getKeyframeCursorTime(),
+					value: initial?.value ?? v,
+					applyBaseValue: (next) => (peer.style.value = next)
+				});
+				mutationResult.refreshPreview ||= result.refreshPreview;
+				mutationResult.showTajweedWarning ||= result.showTajweedWarning;
+			}
 			return mutationResult;
 		});
 		if (result.refreshPreview) globalState.updateVideoPreviewUI();
@@ -396,14 +431,28 @@
 		const id = style.id as StyleName;
 		const video = project.content.videoStyle;
 		let initial: Style | undefined;
+		let resetDefaults: VideoStyle | undefined;
+		const selectedPeers = peers;
 		if (target) {
 			const edition = project.content.projectTranslation.addedTranslationEditions.find(
 				(e) => e.name === target || target === e.name + '-quran' || target === e.name + '-citation'
 			);
 			const defaults = await VideoStyle.getDefaultVideoStyle(
-				edition ? [edition] : [],
+				selectedPeers.length
+					? project.content.projectTranslation.addedTranslationEditions
+					: edition
+						? [edition]
+						: [],
 				project.kind
 			);
+			resetDefaults = defaults;
+			for (const peer of selectedPeers)
+				applySubtitleCreationLayout(
+					defaults.getStylesOfTarget(peer.styles.target),
+					peer.styles.target === 'arabic' ? 'arabic' : 'translation',
+					video.isPortrait(),
+					project.kind
+				);
 			const collection = defaults.getStylesOfTarget(target);
 			if (target !== 'global')
 				applySubtitleCreationLayout(
@@ -423,11 +472,19 @@
 				custom.getStyle(id) ??
 				(custom.getCompositeStyle()?.value as Style[]).find((child) => child.id === id);
 		}
-		if (!initial || !current() || disposed || owner !== style || selectedClipIds.length) return;
+		if (
+			!initial ||
+			!current() ||
+			disposed ||
+			owner !== style ||
+			selectedPeers !== peers ||
+			selectedClipIds.length
+		)
+			return;
 		const value = initial.value;
 		ProjectHistoryManager.track('reset style', () => {
 			style.keyframes = [];
-			applyValue(value);
+			applyValue(value, resetDefaults);
 		});
 		globalState.updateVideoPreviewUI();
 	}
@@ -481,13 +538,14 @@
 		if (selectedClipIds.length === 0) return;
 		const styles = globalState.getVideoStyle.getStylesOfTarget(target!);
 		ProjectHistoryManager.track('clear style override', () => {
-			const ids = selectedClipIds;
-			const names: StyleName[] = [style.id as StyleName];
-			if (style.id === 'riwayah') names.push('font-family');
-			for (const name of names) {
-				styles.clearStyleForClips(ids, name);
-				for (const time of styles.getKeyframeTimes(name, ids))
-					styles.removeKeyframe(name, time, ids);
+			for (const item of [{ styles, clips: selectedClipIds }, ...peers]) {
+				const names: StyleName[] = [style.id as StyleName];
+				if (style.id === 'riwayah') names.push('font-family');
+				for (const name of names) {
+					item.styles.clearStyleForClips(item.clips, name);
+					for (const time of item.styles.getKeyframeTimes(name, item.clips))
+						item.styles.removeKeyframe(name, time, item.clips);
+				}
 			}
 		});
 		globalState.updateVideoPreviewUI();

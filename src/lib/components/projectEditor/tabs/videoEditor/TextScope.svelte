@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		isSubtitleLayer,
+		selectedTextLayers,
 		selectedTextClipIds,
 		textClipIds,
 		textSelection
@@ -11,7 +12,9 @@
 	const project = $derived(globalState.currentProject!);
 	const selection = $derived(textSelection(project));
 	const subtitle = $derived(isSubtitleLayer(project, layer));
-	const selected = $derived(selectedTextClipIds(project, layer));
+	const selected = $derived(
+		selectedTextLayers(project, layer).flatMap((id) => selectedTextClipIds(project, id))
+	);
 	const clipIds = $derived(textClipIds(project, layer));
 </script>
 

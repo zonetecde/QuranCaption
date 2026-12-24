@@ -5,7 +5,12 @@ import catalog from '$lib/classes/styles/definitions/styles';
 import { normalizeTimeMs } from '$lib/core/time';
 import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 import { getProjectSession } from '../session/projectSession';
-import { isSubtitleLayer, textClipIds, textStyle } from '../selection/textSelection.svelte';
+import {
+	isSubtitleLayer,
+	selectedTextLayers,
+	textClipIds,
+	textStyle
+} from '../selection/textSelection.svelte';
 
 type Value = string | number | boolean;
 type Values = Partial<Record<StyleName, Value>>;
@@ -107,7 +112,16 @@ export type EffectScope = {
 	layer: string;
 	styles?: StylesData;
 	clips: number[];
+	peers?: EffectScope[];
 };
+
+/** @param {EffectScope} scope Inspector selection.
+ * @returns {EffectScope[]} Independent scopes, each with its own local clip IDs. */
+export function effectTargets(scope: EffectScope): EffectScope[] {
+	if (!scope.peers?.length) return [scope];
+	const { peers, ...primary } = scope;
+	return [primary, ...peers];
+}
 
 /** @param {Project} project Owning document. @param {string} layer Inspector target. @returns {EffectScope} Target shared with inspector and gestures. */
 export function effectScope(project: Project, layer: string): EffectScope {
@@ -115,14 +129,51 @@ export function effectScope(project: Project, layer: string): EffectScope {
 	const subtitle = isSubtitleLayer(project, layer);
 	const inline =
 		project.kind === 'speech' && (target === layer + '-quran' || target === layer + '-citation');
-	return {
+	const clips = textClipIds(project, layer);
+	const layers = subtitle && !inline ? selectedTextLayers(project, layer) : [layer];
+	const scope: EffectScope = {
 		project,
 		layer,
 		styles: subtitle
 			? project.content.videoStyle.getStylesOfTarget(inline ? target : layer)
 			: undefined,
-		clips: textClipIds(project, layer)
+		clips
 	};
+	if (layers.length > 1) {
+		const targets =
+			!clips.length && layers.includes('arabic')
+				? [
+						'arabic',
+						...project.content.projectTranslation.addedTranslationEditions.map((e) => e.name)
+					]
+				: layers;
+		scope.peers = [];
+		for (const other of targets) {
+			if (other === layer || layerFlags(project.content, other).locked) continue;
+			const ids = textClipIds(project, other);
+			if (clips.length && !ids.length) continue;
+			scope.peers.push({
+				project,
+				layer: other,
+				styles: project.content.videoStyle.getStylesOfTarget(other),
+				clips: ids
+			});
+		}
+	}
+	return scope;
+}
+
+/** @param {Project} project Active project. @param {string} layer Inspector layer.
+ * @param {Style} style Primary property. @returns {Array} Compatible properties on the other selected layers. */
+export function stylePeers(project: Project, layer: string, style: Style) {
+	const id = style.id as StyleName;
+	if (!isSubtitleLayer(project, layer) || selectedTextLayers(project, layer).length < 2) return [];
+	return (effectScope(project, layer).peers ?? []).flatMap(({ styles, clips }) => {
+		const other = styles?.findStyle(id);
+		return styles && other && other.valueType === style.valueType
+			? [{ styles, clips, style: other }]
+			: [];
+	});
 }
 
 /** @param {EffectScope} scope Layer being edited. @param {StyleName} key Catalogue key. @returns {Style|undefined} Actual editable instance. */
@@ -133,6 +184,10 @@ export function property(scope: EffectScope, key: StyleName) {
 /** @param {EffectScope} scope Edited layer. @param {EffectGroup} group Supported effect.
  * @returns {boolean} Whether all selected clips and keyframes disable the effect. */
 export function effectDisabled(scope: EffectScope, group: EffectGroup): boolean {
+	if (scope.peers?.length)
+		return effectTargets(scope).every(
+			(target) => !property(target, group.toggle) || effectDisabled(target, group)
+		);
 	const toggle = property(scope, group.toggle)!;
 	return (scope.clips.length ? scope.clips : [undefined]).every((clip) => {
 		const frames = scope.styles?.getEffectiveKeyframes(group.toggle, clip) ?? toggle.keyframes;
@@ -180,6 +235,10 @@ export function origins(scope: EffectScope, group: EffectGroup) {
 }
 /** @param {EffectScope} scope Selection. @param {EffectGroup} group Family. @param {Values} values Preset. @returns {boolean} Compare whole curves independently of playback. */
 export function matchesEffect(scope: EffectScope, group: EffectGroup, values: Values): boolean {
+	if (scope.peers?.length)
+		return effectTargets(scope).every(
+			(target) => !availableEffects(target).includes(group) || matchesEffect(target, group, values)
+		);
 	return (scope.clips.length ? scope.clips : [undefined]).every((clip) =>
 		group.keys.every((key) => {
 			const expected = values[key];
@@ -226,6 +285,14 @@ export function applyEffect(
 	presets?: { values: Values }[]
 ): void {
 	if (layerFlags(scope.project.content, scope.layer).locked) return;
+	if (scope.peers?.length) {
+		getProjectSession(scope.project).history.track('apply style effect', () => {
+			for (const target of effectTargets(scope))
+				if (availableEffects(target).includes(group))
+					applyEffect(target, group, values, id, restore, presets);
+		});
+		return;
+	}
 	const { project, styles, clips } = scope;
 	const time = Math.max(0, normalizeTimeMs(project.projectEditorState.timeline.cursorPosition));
 	getProjectSession(project).history.track('apply style effect', () => {

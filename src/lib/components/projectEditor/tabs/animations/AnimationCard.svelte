@@ -19,10 +19,15 @@
 	import StyleInfo from '../styleEditor/StyleInfo.svelte';
 	import { wordLabels } from '../styleEditor/wordLabels';
 	import { thumbnailSource } from '../styleEditor/effectThumbnail';
-	import type { EffectScope, SavedEffect } from '$lib/editor/styles/styleEffects';
+	import {
+		effectTargets,
+		type EffectScope,
+		type SavedEffect
+	} from '$lib/editor/styles/styleEffects';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import {
+		combinePreviews,
 		effectPreview,
 		holdPreview,
 		previewAnimation,
@@ -67,7 +72,13 @@
 	const active = $derived(combo ? undefined : getAnimation(scope, family));
 	const remove = $derived(variant === 'cut' && family >= 2);
 	const targets = $derived(
-		active === null && family >= 2 ? scope.clips.map((id) => ({ ...scope, clips: [id] })) : [scope]
+		combo
+			? [scope]
+			: effectTargets(scope).flatMap((target) =>
+					family >= 2 && getAnimation(target, family) === null
+						? target.clips.map((id) => ({ ...target, clips: [id] }))
+						: [target]
+				)
 	);
 	const choices = $derived(
 		targets.map((target) => animationList(target === scope ? active : getAnimation(target, family)))
@@ -81,7 +92,7 @@
 		)
 	);
 	const current = $derived(
-		combo ? selected : remove ? active === undefined : matches.every(Boolean)
+		combo ? selected : remove ? choices.every((items) => !items.length) : matches.every(Boolean)
 	);
 	const candidates = $derived(
 		choices.map((items, i) => {
@@ -117,15 +128,14 @@
 	/** @returns {void} Audition this card without editing any of the selected clips. */
 	function preview(): void {
 		if (combo) previewCombination(scope, combo, full);
-		else if (targets.length === 1 || remove) previewAnimation(scope, family, candidates[0]);
+		else if (targets.length === 1) previewAnimation(targets[0], family, candidates[0]);
 		else {
 			const previews = targets.map((target, i) => {
 				if (!current && matches[i]) return;
 				previewAnimation(target, family, candidates[i]);
 				return effectPreview.value;
 			});
-			effectPreview.value = (style, clip) =>
-				clip === undefined ? undefined : previews[scope.clips.indexOf(clip)]?.(style, clip);
+			effectPreview.value = combinePreviews(previews.filter((p) => !!p));
 		}
 		patch = effectPreview.value;
 	}

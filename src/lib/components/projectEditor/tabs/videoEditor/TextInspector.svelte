@@ -23,6 +23,7 @@
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { touchTimeline as copy } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { stylePeers } from '$lib/editor/styles/styleEffects';
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
@@ -135,13 +136,20 @@
 	 */
 	function toggleKey(id: Property, style: Style, remove: boolean): void {
 		history.track('toggle text keyframe', () => {
-			if (styles && clipIds.length) {
-				if (remove) styles.removeKeyframe(id, time, clipIds);
-				else
-					for (const clip of clipIds)
-						styles.setKeyframe(id, time, styles.getEffectiveValue(id, clip, time), [clip]);
-			} else if (remove) style.removeKeyframe(time);
-			else style.setKeyframe(time, style.getValueAt(time));
+			for (const target of [
+				{ styles, clips: clipIds, style },
+				...stylePeers(project, layer, style)
+			]) {
+				if (target.styles && target.clips.length) {
+					if (remove) target.styles.removeKeyframe(id, time, target.clips);
+					else
+						for (const clip of target.clips)
+							target.styles.setKeyframe(id, time, target.styles.getEffectiveValue(id, clip, time), [
+								clip
+							]);
+				} else if (remove) target.style.removeKeyframe(time);
+				else target.style.setKeyframe(time, target.style.getValueAt(time));
+			}
 		});
 		globalState.updateVideoPreviewUI();
 	}
@@ -152,6 +160,21 @@
 			for (const id of ids) {
 				const style = textStyle(project, layer, id);
 				if (!style) continue;
+				for (const peer of stylePeers(project, layer, style)) {
+					if (peer.clips.length) {
+						peer.styles.clearStyleForClips(peer.clips, id);
+						for (const ms of peer.styles.getKeyframeTimes(id, peer.clips))
+							peer.styles.removeKeyframe(id, ms, peer.clips);
+					} else {
+						peer.style.keyframes = [];
+						const base = subtitleLayout(
+							peer.styles.target === 'arabic' ? 'arabic' : 'translation',
+							videoStyle.isPortrait(),
+							project.kind
+						);
+						peer.style.value = base[id as keyof typeof base] ?? textDefaults[id].value;
+					}
+				}
 				if (customClip && selection.localText) resetTextOverride(customClip, style);
 				else if (styles && clipIds.length) {
 					styles.clearStyleForClips(clipIds, id);
@@ -179,19 +202,35 @@
 	}
 
 	/** @param {Property} id Inspector property. @param {number|string|boolean} value Requested value.
-	 * @param {number[]} [clips] Local scope for this edit. @returns {void}
+	 * @param {boolean} [unsetOnly] Fill only missing heights when enabling automatic fitting. @returns {void}
 	 */
-	function edit(id: Property, value: number | string | boolean, clips = clipIds): void {
+	function edit(id: Property, value: number | string | boolean, unsetOnly = false): void {
 		const style = textStyle(project, layer, id);
 		if (!style || (typeof value === 'number' && !Number.isFinite(value))) return;
-		applyStyleMutation({
-			videoStyle,
-			style,
-			target: styles?.target,
-			clipIds: clips,
-			time,
-			value,
-			applyBaseValue: (next) => (style.value = next)
+		history.track('edit text property', () => {
+			for (const target of [
+				{ styles, clips: clipIds, style },
+				...stylePeers(project, layer, style)
+			]) {
+				let clips = target.clips;
+				if (unsetOnly) {
+					if (clips.length) {
+						clips = clips.filter(
+							(clip) => !Number(target.styles?.getEffectiveValue(id, clip, time))
+						);
+						if (!clips.length) continue;
+					} else if (Number(target.style.getValueAt(time))) continue;
+				}
+				applyStyleMutation({
+					videoStyle,
+					style: target.style,
+					target: target.styles?.target,
+					clipIds: clips,
+					time,
+					value,
+					applyBaseValue: (next) => (target.style.value = next)
+				});
+			}
 		});
 		globalState.updateVideoPreviewUI();
 	}
@@ -199,13 +238,7 @@
 	/** @param {boolean} enabled New fitting mode. @returns {void} Keeps existing positive heights. */
 	function toggleFit(enabled: boolean): void {
 		history.track('fit text to box', () => {
-			if (enabled) {
-				const heights = values('max-height');
-				if (clipIds.length) {
-					const unset = clipIds.filter((_, index) => !Number(heights[index]));
-					if (unset.length) edit('max-height', layout?.['max-height'] || 180, unset);
-				} else if (!Number(heights[0])) edit('max-height', layout?.['max-height'] || 180);
-			}
+			if (enabled) edit('max-height', layout?.['max-height'] || 180, true);
 			edit('fit-text-to-box', enabled);
 		});
 	}
@@ -261,7 +294,13 @@
 		lineConstraint(styles, clipIds, time) === 'verse-number-new-line'}
 	{@const current = values(id)}
 	{@const value = current[0]}
-	{@const mixed = current.some((v) => v !== value)}
+	{@const mixed =
+		current.some((v) => v !== value) ||
+		stylePeers(project, layer, style).some((peer) =>
+			peer.clips.length
+				? peer.clips.some((clip) => peer.styles.getEffectiveValue(id, clip, time) !== value)
+				: peer.style.getValueAt(time) !== value
+		)}
 	{@const times = styles
 		? styles.getKeyframeTimes(id, clipIds)
 		: style.keyframes.map((k) => k.time)}

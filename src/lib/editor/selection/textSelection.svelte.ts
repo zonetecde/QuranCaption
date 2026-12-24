@@ -9,6 +9,8 @@ type Selection = {
 	trackType: TrackType;
 	clipId: number;
 	ids?: number[];
+	// Un même clip source peut être sélectionné indépendamment sur plusieurs pistes.
+	layers?: Record<string, number[]>;
 };
 export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
 export const inspector = $state<{
@@ -32,7 +34,12 @@ export const transitionSelection = $state<{ current?: TransitionSelection }>({})
 /** @param {Project} project Active document. @returns {boolean} Whether the timeline owns text selection. */
 export function usesTimelineSelection(project: Project): boolean {
 	const tab = project.projectEditorState.currentTab;
-	return tab === ProjectEditorTabs.VideoEditor || (isStyleWorkspace(tab) && !display.compact);
+	const selection = timelineAssetSelection.current;
+	return (
+		tab === ProjectEditorTabs.VideoEditor ||
+		(isStyleWorkspace(tab) &&
+			(!display.compact || (selection?.project === project && !!selection.layers)))
+	);
 }
 
 export type FontSizeLimit = 'box' | { lines: number };
@@ -78,10 +85,17 @@ export function selectedTextClipIds(project: Project, id: string): number[] {
 	if (!usesTimelineSelection(project))
 		return state.stylesEditor.selectedSubtitles.map((clip) => clip.id);
 	const selection = timelineAssetSelection.current;
-	if (selection?.project !== project || textSelection(project).layer !== id) return [];
+	if (selection?.project !== project) return [];
+	const layer = textSelection(project).layer;
+	const selected =
+		selection.layers && layer && selection.layers[layer]
+			? (selection.layers[id] ?? [])
+			: layer === id
+				? (selection.ids ?? [selection.clipId])
+				: [];
 	const track = project.content.timeline.getSubtitleTrack();
 	const ids = new Set<number>();
-	for (const clipId of selection.ids ?? [selection.clipId]) {
+	for (const clipId of selected) {
 		if (ids.has(clipId)) continue;
 		const clip = track.getClipById(clipId);
 		if (!clip) continue;
@@ -90,6 +104,24 @@ export function selectedTextClipIds(project: Project, id: string): number[] {
 		else ids.add(clipId);
 	}
 	return [...ids];
+}
+
+/** @param {Project} project Document ouvert. @param {string} id Calque de l’inspecteur.
+ * @returns {string[]} Pistes explicitement sélectionnées, hors pistes supprimées. */
+export function selectedTextLayers(project: Project, id: string): string[] {
+	const selection = timelineAssetSelection.current;
+	if (
+		selection?.project !== project ||
+		!selection.layers?.[id] ||
+		textSelection(project).layer !== id
+	)
+		return [id];
+	return [
+		id,
+		...Object.keys(selection.layers).filter(
+			(layer) => layer !== id && isSubtitleLayer(project, layer)
+		)
+	];
 }
 
 /** @param {Project} project Document édité. @param {string} id Calque natif.
@@ -119,8 +151,11 @@ export function selectPreviewLayer(project: Project, id: string | undefined, tim
 	const previous = timelineAssetSelection.current;
 	if (clipId === undefined) timelineAssetSelection.current = null;
 	else {
+		if (previous?.project === project && id && previous.layers?.[id]?.includes(clipId)) return;
 		const ids =
-			previous?.project === project && previous.ids?.includes(clipId) ? previous.ids : undefined;
+			previous?.project === project && !previous.layers && previous.ids?.includes(clipId)
+				? previous.ids
+				: undefined;
 		timelineAssetSelection.current = {
 			project,
 			clipId,

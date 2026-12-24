@@ -24,6 +24,7 @@ import { getProjectSession } from '../session/projectSession';
 import {
 	effectScope,
 	effectGroups,
+	effectTargets,
 	effectValues,
 	property,
 	type EffectScope,
@@ -547,6 +548,15 @@ export function getAnimation(scope: EffectScope, family: number): Animation | nu
 	const { styles, clips } = scope;
 	const value = styles?.getEffectiveValue(key, clips[0]) ?? property(scope, key)?.value;
 	const animation = parseAnimation(value);
+	for (const peer of scope.peers ?? []) {
+		if (!supportsAnimation(peer, family)) continue;
+		const other = getAnimation(peer, family);
+		if (
+			other === null ||
+			animationSignature(scope, family, animation) !== animationSignature(peer, family, other)
+		)
+			return null;
+	}
 	if (styles && clips.length > 1) {
 		const signature = animationSignature(scope, family, animation);
 		for (const clip of clips) {
@@ -566,6 +576,20 @@ export function combinationTargets(
 	combo: Combination
 ): { scope: EffectScope; combo: Combination }[] {
 	const { project, clips } = scope;
+	if (scope.peers) {
+		return effectTargets(scope).map((target) => {
+			const motion = target.layer === 'arabic' || !combo.translation ? combo : combo.translation;
+			const rtl =
+				target.layer === 'arabic' ||
+				!!target.styles?.getEffectiveValue('text-direction', target.clips[0]);
+			return {
+				scope: target,
+				combo: combo.translation
+					? { ...orientCombination(motion, rtl), screen: combo.screen }
+					: motion
+			};
+		});
+	}
 	if (!combo.translation || !scope.styles || project.kind !== 'recitation')
 		return [{ scope, combo }];
 	const editions = project.content.projectTranslation.addedTranslationEditions;
@@ -759,9 +783,9 @@ export function cameraScene(current: Animation | undefined | null, variant: numb
 /** @param {EffectScope} scope Edited selection. @param {CameraSettings|null} patch Changed controls, or reset.
  * @returns {void} Keep independent values even when several clips have different scenes. */
 export function changeCamera(scope: EffectScope, patch: CameraSettings | null): void {
-	const targets = scope.clips.length
-		? scope.clips.map((id) => ({ ...scope, clips: [id] }))
-		: [scope];
+	const targets = effectTargets(scope).flatMap((target) =>
+		target.clips.length ? target.clips.map((id) => ({ ...target, clips: [id] })) : [target]
+	);
 	getProjectSession(scope.project).history.track('adjust camera', () => {
 		for (const target of targets) {
 			const current = getAnimation(target, 13);
@@ -783,6 +807,13 @@ export function updateAnimation(
 	animation?: Animation,
 	variant = animation?.variant
 ): void {
+	if (scope.peers?.length) {
+		getProjectSession(scope.project).history.track('update text animation', () => {
+			for (const target of effectTargets(scope))
+				if (supportsAnimation(target, family)) updateAnimation(target, family, animation, variant);
+		});
+		return;
+	}
 	if (family >= 2 && family !== 13 && variant !== undefined) {
 		const items = animationList(getAnimation(scope, family));
 		const index = items.findIndex((item) => item.variant === variant);
@@ -805,7 +836,10 @@ export function applyAnimation(scope: EffectScope, family: number, animation?: A
 /** @param {EffectScope} scope Selected clips. @param {number} family Native slot. @returns {void} Drop only this local override. */
 export function inheritAnimation(scope: EffectScope, family: number): void {
 	if (layerFlags(scope.project.content, scope.layer).locked) return;
-	scope.styles?.clearStyleForClips(scope.clips, animationKeys[family]);
+	getProjectSession(scope.project).history.track('inherit text animation', () => {
+		for (const target of effectTargets(scope))
+			target.styles?.clearStyleForClips(target.clips, animationKeys[family]);
+	});
 }
 
 /** @param {EffectScope} scope Selected clips or base style. @param {string} name User title.

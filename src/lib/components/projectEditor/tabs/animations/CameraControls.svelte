@@ -5,7 +5,7 @@
 		type CameraKey
 	} from '$lib/classes/styles/definitions/animations';
 	import { changeCamera, getAnimation } from '$lib/editor/styles/animations';
-	import { property, type EffectScope } from '$lib/editor/styles/styleEffects';
+	import { property, effectTargets, type EffectScope } from '$lib/editor/styles/styleEffects';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { needsWordTiming } from '$lib/services/segmentation/review';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -21,9 +21,11 @@
 	let { scope }: { scope: EffectScope } = $props();
 	const prefix = $props.id();
 	const scenes = $derived(
-		(scope.clips.length ? scope.clips.map((id) => ({ ...scope, clips: [id] })) : [scope]).map(
-			(target) => getAnimation(target, 13)
-		)
+		effectTargets(scope)
+			.flatMap((target) =>
+				target.clips.length ? target.clips.map((id) => ({ ...target, clips: [id] })) : [target]
+			)
+			.map((target) => getAnimation(target, 13))
 	);
 	const scene = $derived(scenes.find(Boolean));
 	const layout = $derived(

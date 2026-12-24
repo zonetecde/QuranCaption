@@ -27,7 +27,7 @@
 		saveCombination,
 		supportsAnimation
 	} from '$lib/editor/styles/animations';
-	import { property, effectDisabled } from '$lib/editor/styles/styleEffects';
+	import { property, effectTargets, effectDisabled } from '$lib/editor/styles/styleEffects';
 	import EffectControls from '../styleEditor/EffectControls.svelte';
 	import StyleControl from '../styleEditor/Style.svelte';
 	import TextScope from '../videoEditor/TextScope.svelte';
@@ -50,7 +50,9 @@
 				animation: getAnimation(scope, family),
 				local:
 					scope.clips.length > 0 &&
-					!!scope.styles?.hasOverrideForAny(scope.clips, animationKeys[family])
+					effectTargets(scope).some((target) =>
+						target.styles?.hasOverrideForAny(target.clips, animationKeys[family])
+					)
 			}))
 			.filter((s) => s.animation !== undefined || s.local)
 			.flatMap((slot) =>
@@ -198,7 +200,7 @@
 	<header class="flex items-center px-2.5 py-[5px] gap-2 border-b border-color text-sm">
 		<StyleTarget {layer} />
 	</header>
-	{#if !display.compact || selected?.family === 13}<TextScope {layer} />{/if}
+	{#if !display.compact || selected?.family === 13 || scope.peers?.length}<TextScope {layer} />{/if}
 
 	<div class="border-b border-color bg-[var(--bg-primary)]/45 px-3.5 py-1.5">
 		<InspectorSearch

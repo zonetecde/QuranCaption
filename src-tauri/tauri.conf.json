@@ -125,6 +125,9 @@
 					"mesa-vulkan-drivers | vulkan-icd"
 				]
 			}
+		},
+		"android": {
+			"versionCode": 4000000
 		}
 	},
 	"plugins": {

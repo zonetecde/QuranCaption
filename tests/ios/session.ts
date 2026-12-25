@@ -144,14 +144,18 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 						}
 					}
 					if (screen === 'video') {
-						try {
+						// Le décodage et le chargement des polices peuvent finir après le montage du panneau.
+						const deadline = performance.now() + 15000;
+						let painted = false;
+						while (!painted && performance.now() < deadline) {
+							await new Promise((resolve) => setTimeout(resolve, 200));
 							const canvas = document.querySelector<HTMLCanvasElement>('#preview canvas');
-							if (!canvas?.width || !canvas.getBoundingClientRect().width) throw Error('No editor preview');
+							if (!canvas?.width || !canvas.height || !canvas.getBoundingClientRect().width) continue;
 							const frame = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
-							if (!frame.data.some((value, i) => i % 4 === 0 && value > 145)) throw Error('Blank editor preview');
-						} catch (error) {
-							errors.push(String(error));
+							painted = frame.data.some((value, i) => i % 4 === 0 && value > 145) &&
+								frame.data.some((value, i) => i % 4 === 2 && value > 55 && frame.data[i - 2] < 60);
 						}
+						if (!painted) errors.push('Blank editor preview');
 					}
 					await writeTextFile(await v4Path('ios-' + screen + '.ready'), tab);
 					// Laisser simctl capturer le panneau avant la navigation suivante.

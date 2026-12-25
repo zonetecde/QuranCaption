@@ -547,7 +547,7 @@
 		height: var(--titlebar-height);
 		padding-inline: 12px 0;
 		gap: 4px;
-		border-bottom: 1px solid var(--border-color);
+		border-block: 1px solid var(--border-color);
 		color: var(--text-primary);
 	}
 	header.mac {

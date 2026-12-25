@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getListen2QuranSegments } from '$lib/services/quran/Listen2Quran';
 
 import { parseImportedSegmentationJson } from '$lib/services/segmentation/parsing';
 
@@ -52,6 +53,63 @@ const PRELOAD_PAYLOAD = {
 		}
 	]
 };
+
+describe('Listen2Quran verse ranges', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it.each([
+		{
+			surah: 2,
+			words: [
+				[1, 1, 10, 500, 1],
+				[2, 1, 12400, 13270, 1],
+				[2, 2, 13270, 14310, 1],
+				[3, 1, 15000, 15500, 1]
+			]
+		},
+		{
+			surahs: [
+				{
+					s: 2,
+					a: [
+						[1, 1, [[1, 0, 49]]],
+						[
+							2,
+							1240,
+							[
+								[1, 0, 87, [0, 0, 27]],
+								[2, 87, 104]
+							]
+						],
+						[3, 1500, [[1, 0, 50]]]
+					]
+				}
+			]
+		}
+	])('keeps only the requested verse and segment-relative word times (%#)', async (data) => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(data)));
+		const segments = await getListen2QuranSegments('reader', 2, 2, 2);
+		expect(segments).toMatchObject([
+			{
+				ref_from: '2:2:1',
+				time_from: 12.4,
+				time_to: 14.31,
+				words: [
+					{ start: 0, end: 0.87 },
+					{ start: 0.87, end: 1.91 }
+				]
+			}
+		]);
+	});
+
+	it('rejects an incomplete range', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(Response.json({ surah: 2, words: [[2, 1, 12400, 13270]] }))
+		);
+		expect(await getListen2QuranSegments('reader', 2, 1, 2)).toEqual([]);
+	});
+});
 
 describe('preload envelope → imported segmentation parse', () => {
 	it('accepts the preload envelope and keeps every segment', () => {

@@ -73,7 +73,15 @@ async fn cut_media(
     output_path: &str,
     is_video: bool,
 ) -> Result<(), String> {
-    if !Path::new(source_path).exists() {
+    // Autoriser la lecture par plages HTTP uniquement sur les flux officiels Listen2Quran.
+    let remote_audio = !is_video
+        && source_path.starts_with("https://")
+        && regex::Regex::new(
+            r"^https://listen2quraan\.pages\.dev/audio/(flac/)?[a-z0-9-]+/[0-9]{3}$",
+        )
+        .unwrap()
+        .is_match(source_path);
+    if !remote_audio && !Path::new(source_path).exists() {
         return Err(format!("Source file not found: {}", source_path));
     }
     if end_ms <= start_ms {
@@ -92,6 +100,17 @@ async fn cut_media(
             None
         };
         let mut arguments = Vec::new();
+        if remote_audio {
+            arguments.extend(
+                [
+                    "-protocol_whitelist",
+                    "https,tls,tcp",
+                    "-rw_timeout",
+                    "15000000",
+                ]
+                .map(str::to_string),
+            );
+        }
         if let Some(codec) = alpha_codec.filter(|codec| *codec != "qtrle") {
             // Les décodeurs VP8/VP9 natifs n'exposent pas le canal alpha WebM.
             arguments.extend(["-c:v:0", codec].map(str::to_string));

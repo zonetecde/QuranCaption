@@ -7,7 +7,8 @@
 	} from '$lib/services/quran/Listen2Quran';
 	import { importAsset } from './importAsset';
 	import toast from 'svelte-5-french-toast';
-	import { exists, stat } from '@tauri-apps/plugin-fs';
+	import { exists, stat, rename, remove } from '@tauri-apps/plugin-fs';
+	import { invoke } from '@tauri-apps/api/core';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { onMount } from 'svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
@@ -195,7 +196,7 @@
 		assetMeta: Record<string, unknown>,
 		cacheKey: string,
 		sourceType: SourceType = SourceType.QuranicUniversalAudio,
-		downloadUrl: string = audioUrl
+		downloadUrl: string | { startMs: number; endMs: number; fullKey: string } = audioUrl
 	): Promise<{ bytes: number; fromCache: boolean }> {
 		const cachePath = await resolveQuaCachePath(cacheKey);
 
@@ -207,6 +208,32 @@
 		if (await exists(cachePath)) {
 			fromCache = true;
 			bytes = (await stat(cachePath)).size;
+		} else if (typeof downloadUrl !== 'string') {
+			const { startMs, endMs, fullKey } = downloadUrl;
+			const fullPath = await resolveQuaCachePath(fullKey);
+			const outputPath = cachePath.replace(/\.(m4a|flac)$/, '.part.$1');
+			const cached = await exists(fullPath);
+			try {
+				try {
+					await invoke('cut_audio', {
+						sourcePath: cached ? fullPath : audioUrl,
+						startMs,
+						endMs,
+						outputPath
+					});
+				} catch (error) {
+					if (cached) throw error;
+					// Certaines versions mobiles de FFmpeg ne lisent pas les flux HTTPS.
+					await downloadFileWithProgress(audioUrl, fullPath, report);
+					await invoke('cut_audio', { sourcePath: fullPath, startMs, endMs, outputPath });
+				}
+				bytes = (await stat(outputPath)).size;
+				if (!bytes) throw new Error(get(LL).editor.audioUnavailable());
+				await rename(outputPath, cachePath);
+			} catch (error) {
+				await remove(outputPath).catch(() => {});
+				throw error;
+			}
 		} else {
 			bytes = await downloadFileWithProgress(downloadUrl, cachePath, report);
 		}
@@ -405,8 +432,8 @@
 			to: ayahTo,
 			max: maxAyah,
 			riwayah: normalizeSegmentationRiwayah(selectedRecitation?.riwayah),
-			padLeftMs,
-			padRightMs
+			padLeftMs: Math.max(0, Math.min(1000, Math.round(padLeftMs || 0))),
+			padRightMs: Math.max(0, Math.min(1000, Math.round(padRightMs || 0)))
 		};
 
 		void runAudioDownload({
@@ -416,26 +443,40 @@
 			errorTitle: get(LL).editor.downloadFailed(),
 			run: async (ctx) => {
 				if (isListen) {
+					const partial = sel.from !== 1 || sel.to !== sel.max;
 					const segments =
-						currentMode === 'audio_segments'
-							? await getListen2QuranSegments(sel.slug, sel.surahId)
+						currentMode === 'audio_segments' || partial
+							? await getListen2QuranSegments(sel.slug, sel.surahId, sel.from, sel.to)
 							: null;
 					if (segments && !segments.length) throw new Error(get(LL).editor.segmentsUnavailable());
 					// Les sourates sans version compressée restent disponibles en FLAC.
 					const number = String(sel.surahId).padStart(3, '0');
-					const url = `https://listen2quraan.pages.dev/audio/${hasM4a ? 'download' : 'flac'}/${sel.slug}/${number}`;
-					const key = `listen2quran-${sel.slug}/${number}.${hasM4a ? 'm4a' : 'flac'}`;
+					const url = `https://listen2quraan.pages.dev/audio/${hasM4a ? '' : 'flac/'}${sel.slug}/${number}`;
+					const base = `listen2quran-${sel.slug}/${number}`;
+					const ext = hasM4a ? 'm4a' : 'flac';
+					const fullKey = `${base}.${ext}`;
+					const startMs = sel.from === 1 ? 0 : Math.round(segments![0].time_from! * 1000);
+					const endMs =
+						sel.to === sel.max
+							? AUDIO_END_SENTINEL_MS
+							: Math.round(segments!.at(-1)!.time_to! * 1000);
+					const key = partial ? `${base}-${sel.from}-${sel.to}.${ext}` : fullKey;
 					const { bytes, fromCache } = await importChapterAudio(
 						project,
 						ctx.report,
 						url,
 						{
-							listen2quran: { recitation: sel.slug, surah: sel.surahId },
-							...(segments
+							listen2quran: {
+								recitation: sel.slug,
+								surah: sel.surahId,
+								verseFrom: sel.from,
+								verseTo: sel.to
+							},
+							...(segments && currentMode === 'audio_segments'
 								? {
 										recitationSubtitles: {
 											segments,
-											timeOffsetMs: 0,
+											timeOffsetMs: -startMs,
 											padLeftMs: sel.padLeftMs,
 											padRightMs: sel.padRightMs
 										}
@@ -443,7 +484,8 @@
 								: {})
 						},
 						key,
-						SourceType.Listen2Quran
+						SourceType.Listen2Quran,
+						partial ? { startMs, endMs, fullKey } : url
 					);
 					return downloadDone(sel.surahName, bytes, fromCache);
 				}
@@ -565,7 +607,7 @@
 	{#if unavailable}
 		<p class="text-xs text-secondary">{$LL.editor.segmentsUnavailable()}</p>
 	{/if}
-	{#if !listen && mode === 'audio_segments'}
+	{#if effectiveMode === 'audio_segments' || (listen && !unavailable)}
 		<div class="grid grid-cols-2 gap-2">
 			<div class="space-y-2">
 				<label for="qua-ayah-from" class="text-sm font-medium text-secondary"
@@ -600,7 +642,8 @@
 				/>
 			</div>
 		</div>
-
+	{/if}
+	{#if effectiveMode === 'audio_segments'}
 		<!-- Options sous-titres (compactes — panneau latéral étroit), comme l'aligneur cloud. -->
 		<div class="space-y-2 rounded-lg border border-color px-3 py-2.5 text-xs">
 			<div class="text-[11px] uppercase text-thirdly">{$LL.editor.segmentBoundaries()}</div>

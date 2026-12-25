@@ -22,7 +22,7 @@ export type Recitation = Pick<
  * @returns {Promise<Recitation[]>} Catalogue pour le sélecteur de récitations.
  */
 export async function getListen2QuranRecitations(): Promise<Recitation[]> {
-	const response = await fetch('https://listen2quran.app/api/v1/catalog.json');
+	const response = await fetch('https://listen2quraan.pages.dev/api/v1/catalog.json');
 	if (!response.ok) throw new Error('Listen2Quran HTTP ' + response.status);
 	const { reciters }: { reciters: Reciter[] } = await response.json();
 	return reciters
@@ -43,28 +43,53 @@ export async function getListen2QuranRecitations(): Promise<Recitation[]> {
  * Preload sont exprimés en secondes relatives au début de leur verset.
  * @param {string} slug Identifiant du récitateur.
  * @param {number} surah Sourate demandée.
+ * @param {number} from Premier verset inclus.
+ * @param {number} to Dernier verset inclus.
  * @returns {Promise<SegmentationSegment[]>} Sous-titres prêts pour l’import.
  */
 export async function getListen2QuranSegments(
 	slug: string,
-	surah: number
+	surah: number,
+	from: number,
+	to: number
 ): Promise<SegmentationSegment[]> {
 	const response = await fetch(
 		`https://listen2quraan.pages.dev/timing/${slug}/${String(surah).padStart(3, '0')}`
 	);
 	if (!response.ok) return [];
-	const data: { surah: number; words: number[][] } = await response.json();
-	if (data.surah !== surah || !Array.isArray(data.words)) return [];
+	type CompactVerse = [number, number, [number, number, number, unknown?][]];
+	const data: {
+		surah?: number;
+		words?: number[][];
+		surahs?: { s: number; a: CompactVerse[] }[];
+	} = await response.json();
+	// output_min exprime les positions en pas de 10 ms, relatifs au verset.
+	const compact = data.surahs?.find((chapter) => chapter.s === surah);
+	const rows = compact
+		? compact.a.flatMap(([verse, base, words]) =>
+				words.map(([word, offset, duration]) => [
+					verse,
+					word,
+					(base + offset) * 10,
+					(base + offset + duration) * 10
+				])
+			)
+		: data.surah === surah
+			? data.words
+			: undefined;
+	if (!Array.isArray(rows)) return [];
+	const selected = rows.filter(([verse]) => verse >= from && verse <= to);
+	if (new Set(selected.map(([verse]) => verse)).size !== to - from + 1) return [];
 	const segments: SegmentationSegment[] = [];
-	for (let i = 0; i < data.words.length; ) {
-		const [verse, , start] = data.words[i];
+	for (let i = 0; i < selected.length; ) {
+		const [verse, , start] = selected[i];
 		const count = getVerseWordCount(surah, verse);
 		if (!count || !Number.isFinite(start) || start < 0) return [];
 		let end = start;
 		const words = [];
 		let aligned = true;
-		while (i < data.words.length && data.words[i][0] === verse) {
-			const [, word, from, to] = data.words[i++];
+		while (i < selected.length && selected[i][0] === verse) {
+			const [, word, from, to] = selected[i++];
 			if (!Number.isFinite(from) || !Number.isFinite(to) || from < start || to <= from) return [];
 			end = Math.max(end, to);
 			if (!Number.isInteger(word) || word < 1 || word > count) aligned = false;

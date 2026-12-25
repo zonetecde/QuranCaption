@@ -1,0 +1,68 @@
+name: iOS simulator
+on:
+  push:
+    branches: [qc-ios-simulator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+      VITE_IOS_SMOKE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim,aarch64-apple-ios,x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - name: Prepare simulator
+        run: |
+          mkdir -p evidence
+          xcodebuild -version
+          xcrun simctl list devices available
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in reversed(list(json.load(sys.stdin)["devices"].items())) if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b
+      - name: Initialize iOS
+        run: |
+          npm ci
+          npx tauri ios init --ci
+      - name: Build simulator app
+        run: |
+          set -o pipefail
+          npx tauri ios build --ci --debug --target aarch64-sim 2>&1 | tee evidence/build.log
+      - name: Launch Quran Caption
+        run: |
+          app=$(find src-tauri/gen/apple ~/Library/Developer/Xcode/DerivedData -type d -path '*iphonesimulator/*.app' -name '*aption*.app' -print -quit 2>/dev/null || true)
+          test -n "$app"
+          xcrun simctl install "$UDID" "$app"
+          xcrun simctl launch "$UDID" com.qurancaption
+          sleep 10
+          xcrun simctl io "$UDID" screenshot evidence/launch.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-${{ github.run_id }}
+          path: evidence/
+          retention-days: 7

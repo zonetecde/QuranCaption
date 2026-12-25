@@ -1,0 +1,13 @@
+{
+	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+	"bundle": {
+		"resources": ["resources/notifications/**/*"],
+		"createUpdaterArtifacts": false,
+		"iOS": { "minimumSystemVersion": "16.0" }
+	},
+	"plugins": {
+		"deep-link": {
+			"mobile": [{ "scheme": ["qurancaption"], "appLink": false }]
+		}
+	}
+}

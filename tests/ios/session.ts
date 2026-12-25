@@ -82,21 +82,27 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 				if (!reopen) continue;
 				const media = nativeMedia(project, 24);
 				if (!media.videos.length) throw Error('Missing video track');
+				const errors: string[] = [];
 				const player = new IOSPlayer();
-				await player.send('view', { view: { rect: [0, 0, 640, 360] }, viewRevision: 1 });
-				const start = await player.send('load', { media, captions, revision: 1, time: 0 });
-				const ready = await player.send('seek', { time: 1 });
-				const arabic = ready.geometry?.layers.find((l) => l.id === 'arabic');
-				if (start.geometry?.layers.find((l) => l.id === 'arabic')?.opacity !== 0 ||
-					arabic?.opacity !== 1 || !ready.geometry?.layers.some((l) => l.id === 'fr'))
-					throw Error('Unexpected preview geometry');
-				await player.send('play');
-				await new Promise((resolve) => setTimeout(resolve, 350));
-				const playing = await player.send('status');
-				if (!playing.playing || playing.time < 1.2) throw Error('Playback stopped');
-				await player.send('pause-at', { time: 1.5 });
-				checks.push('preview', 'seek', 'play', 'pause');
-				player.dispose();
+				try {
+					await player.send('view', { view: { rect: [0, 0, 640, 360] }, viewRevision: 1 });
+					const start = await player.send('load', { media, captions, revision: 1, time: 0 });
+					const ready = await player.send('seek', { time: 1 });
+					const arabic = ready.geometry?.layers.find((l) => l.id === 'arabic');
+					if (start.geometry?.layers.find((l) => l.id === 'arabic')?.opacity !== 0 ||
+						arabic?.opacity !== 1 || !ready.geometry?.layers.some((l) => l.id === 'fr'))
+						throw Error('Unexpected preview geometry');
+					await player.send('play');
+					await new Promise((resolve) => setTimeout(resolve, 350));
+					const playing = await player.send('status');
+					if (!playing.playing || playing.time < 1.2) throw Error('Playback stopped');
+					await player.send('pause-at', { time: 1.5 });
+					checks.push('preview', 'seek', 'play', 'pause');
+				} catch (error) {
+					errors.push(String(error));
+				} finally {
+					player.dispose();
+				}
 				if (!await openProject(Promise.resolve(project))) throw Error('Cannot open editor');
 				showEditor();
 				project.projectEditorState.timeline.cursorPosition = 1500;
@@ -109,21 +115,29 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 					project.projectEditorState.currentTab = tab;
 					await new Promise((resolve) => setTimeout(resolve, 1500));
 					if (screen === 'video') {
-						const canvas = document.querySelector<HTMLCanvasElement>('#preview canvas');
-						if (!canvas?.width || !canvas.getBoundingClientRect().width) throw Error('No editor preview');
-						const frame = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
-						if (!frame.data.some((value, i) => i % 4 === 0 && value > 145)) throw Error('Blank editor preview');
+						try {
+							const canvas = document.querySelector<HTMLCanvasElement>('#preview canvas');
+							if (!canvas?.width || !canvas.getBoundingClientRect().width) throw Error('No editor preview');
+							const frame = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+							if (!frame.data.some((value, i) => i % 4 === 0 && value > 145)) throw Error('Blank editor preview');
+						} catch (error) {
+							errors.push(String(error));
+						}
 					}
 					await writeTextFile(await v4Path('ios-' + screen + '.ready'), tab);
 					// Laisser simctl capturer le panneau avant la navigation suivante.
-					await new Promise((resolve) => setTimeout(resolve, 1800));
+					const captured = await join(await documentDir(), screen + '.captured');
+					for (let i = 0; i < 80 && !await exists(captured); i++)
+						await new Promise((resolve) => setTimeout(resolve, 125));
 				}
 				checks.push('editor');
+				await writeTextFile(await v4Path('ios-checks.json'), JSON.stringify({ checks, errors }));
 				await record(media, captions, {
 					dimensions: [640, 360], fps: 24, fpsDenominator: 1,
 					path: await join(await documentDir(), 'result.mp4'), ranges: [{ start: 0, end: 3000 }]
 				}, () => {});
 				checks.push('MP4');
+				if (errors.length) throw Error(errors.join(', '));
 			}
 		}
 		await writeTextFile(reopen ? await v4Path('ios-reopened.json') : saved, JSON.stringify(checks));

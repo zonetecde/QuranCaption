@@ -1,6 +1,27 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
 
+/// Retourne une image à l'instant demandé lorsque WebKit n'ouvre pas le fichier.
+void *qc_frame(const char *source, int64_t ms, uint32_t size, size_t *length) {
+    @autoreleasepool {
+        NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:source]];
+        AVAssetImageGenerator *generator = [AVAssetImageGenerator assetImageGeneratorWithAsset:[AVAsset assetWithURL:url]];
+        generator.appliesPreferredTrackTransform = YES;
+        generator.maximumSize = CGSizeMake(size, size);
+        generator.requestedTimeToleranceBefore = kCMTimeZero;
+        generator.requestedTimeToleranceAfter = kCMTimeZero;
+        CGImageRef frame = [generator copyCGImageAtTime:CMTimeMake(ms, 1000) actualTime:NULL error:NULL];
+        if (!frame) return NULL;
+        NSData *data = UIImageJPEGRepresentation([UIImage imageWithCGImage:frame], 0.96);
+        CGImageRelease(frame);
+        if (!data.length) return NULL;
+        *length = data.length;
+        void *copy = malloc(data.length);
+        if (copy) [data getBytes:copy length:data.length];
+        return copy;
+    }
+}
+
 /// Échantillonne une image orientée à la taille de la piste, sans ouvrir de lecteur.
 bool qc_thumbnail(const char *source, const char *destination, int64_t ms, uint32_t width, uint32_t height) {
     @autoreleasepool {

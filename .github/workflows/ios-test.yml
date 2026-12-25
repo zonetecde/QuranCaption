@@ -83,10 +83,11 @@ jobs:
             -vf "drawbox=x=0:y=0:w=640:h=16:color=0x4ab4ee:t=fill" -c:v libx264 -pix_fmt yuv420p "$container/Documents/fixture.mp4"
           for phase in saved reopened; do
             xcrun simctl launch --stdout="$PWD/evidence/$phase.out" --stderr="$PWD/evidence/$phase.err" "$UDID" com.qurancaption
-            for _ in {1..60}; do
+            for _ in {1..110}; do
               for screen in video subtitles translations animations; do
                 if [[ ! -f "evidence/$screen.png" && -n $(find "$container" -name "ios-$screen.ready" -print -quit) ]]; then
                   xcrun simctl io "$UDID" screenshot "evidence/$screen.png"
+                  touch "$container/Documents/$screen.captured"
                 fi
               done
               report=$(find "$container" -name "ios-$phase.json" -o -name ios-failure.txt | head -1)
@@ -96,6 +97,7 @@ jobs:
             xcrun simctl io "$UDID" screenshot "evidence/$phase.png"
             if [[ -f "$container/Documents/result.mp4" ]]; then cp "$container/Documents/result.mp4" evidence/; fi
             if [[ -f "$container/Documents/ios-boot.log" ]]; then cp "$container/Documents/ios-boot.log" evidence/; fi
+            find "$container" -name 'ios-checks.json' -exec cp {} evidence/ \;
             test -n "$report"
             cp "$report" evidence/
             cat "$report"
@@ -103,8 +105,8 @@ jobs:
             xcrun simctl terminate "$UDID" com.qurancaption
           done
           for screen in video subtitles translations animations; do test -s "evidence/$screen.png"; done
-          "$ffmpeg" -v error -i evidence/result.mp4 -vf fps=5 -pix_fmt rgb24 -f rawvideo - | python3 tests/ios/frames.py
           "$ffmpeg" -v error -ss 1.5 -i evidence/result.mp4 -frames:v 1 evidence/export.png
+          "$ffmpeg" -v error -i evidence/result.mp4 -vf fps=5 -pix_fmt rgb24 -f rawvideo - | python3 tests/ios/frames.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,5 +1,5 @@
 import { readFile, stat } from '@tauri-apps/plugin-fs';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { parseAnimation } from '$lib/classes/styles/definitions/animations';
 import type { nativeMedia } from '$lib/render/nativeProject';
 import type { nativeCaptions } from '$lib/render/nativeCaptions';
@@ -7,6 +7,7 @@ import type { FrameGeometry } from '$lib/components/projectEditor/videoPreview/h
 
 export type Media = ReturnType<typeof nativeMedia>;
 export type Captions = ReturnType<typeof nativeCaptions>;
+const nativeSources = new Set<string>();
 type Clip = Media['videos'][number] | Media['audios'][number];
 
 /** Attend la première image ou la fin du déplacement, sans bloquer la file de lecture.
@@ -16,7 +17,7 @@ type Clip = Media['videos'][number] | Media['audios'][number];
  */
 function waitFor(element: HTMLMediaElement, event: string): Promise<void> {
 	return new Promise((resolve, reject) => {
-		const timer = setTimeout(fail, 15000);
+		const timer = setTimeout(fail, element.muted && event === 'loadeddata' ? 3500 : 15000);
 		/** Libère les écouteurs de cette attente. @returns {void} */
 		function clear() {
 			clearTimeout(timer);
@@ -52,6 +53,7 @@ export class IOSScene {
 		for (const element of this.elements.values()) {
 			if (element instanceof HTMLVideoElement) element.pause();
 			if (element.src.startsWith('blob:')) URL.revokeObjectURL(element.src);
+			element.remove();
 			element.removeAttribute('src');
 			if (element instanceof HTMLVideoElement) element.load();
 		}
@@ -63,9 +65,24 @@ export class IOSScene {
 	/** Ouvre seulement les sources présentes à l'instant courant.
 	 * @param {Clip} clip Occurrence dans la timeline.
 	 * @param {boolean} audio Son de la piste audio séparée.
+	 * @param {number} position Instant dans la source en secondes.
 	 * @returns {Promise<HTMLImageElement | HTMLVideoElement>} Élément prêt pour le rendu.
 	 */
-	private async source(clip: Clip, audio: boolean) {
+	private async source(clip: Clip, audio: boolean, position: number): Promise<HTMLVideoElement | HTMLImageElement> {
+		if (!audio && !clip.image && nativeSources.has(clip.path)) {
+			const bytes = await invoke<ArrayBuffer>('get_ios_frame', {
+				filePath: clip.path, ms: Math.floor(position * 1000),
+				size: Math.max(this.canvas.width, this.canvas.height)
+			});
+			const image = new Image();
+			image.src = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+			try {
+				await image.decode();
+				return image;
+			} finally {
+				URL.revokeObjectURL(image.src);
+			}
+		}
 		const key = (audio ? 'a' : 'v') + clip.id;
 		const existing = this.elements.get(key);
 		if (existing) return existing;
@@ -88,12 +105,26 @@ export class IOSScene {
 		video.crossOrigin = 'anonymous';
 		video.muted = !audio;
 		video.preload = 'auto';
-		video.src = url;
+		video.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+		video.setAttribute('aria-hidden', 'true');
+		document.body.append(video);
 		try {
-			await waitFor(video, 'loadeddata');
+			const ready = waitFor(video, 'loadeddata');
+			video.src = url;
+			video.load();
+			// WebKit peut ignorer le préchargement tant que la lecture n'est pas amorcée.
+			if (!audio) void video.play().catch(() => {});
+			await ready;
+			video.pause();
 		} catch (error) {
+			video.pause();
+			video.remove();
+			video.removeAttribute('src');
+			video.load();
 			if (url.startsWith('blob:')) URL.revokeObjectURL(url);
-			throw error;
+			if (audio) throw error;
+			nativeSources.add(clip.path);
+			return this.source(clip, false, position);
 		}
 		if (audio && this.audio) {
 			this.audio.context.createMediaElementSource(video).connect(this.audio.destination);
@@ -119,10 +150,10 @@ export class IOSScene {
 				const audio = clips === media.audios;
 				for (const clip of clips) {
 					if (time < clip.start || time >= clip.end) continue;
-					const source = await this.source(clip, audio);
+					const offset = clip.offset + time - clip.start;
+					const source = await this.source(clip, audio, offset);
 					active.add(source);
 					if (source instanceof HTMLVideoElement) {
-						const offset = clip.offset + time - clip.start;
 						const position = clip.repeat ? offset % source.duration : offset;
 						source.loop = clip.repeat;
 						source.playbackRate = speed;
@@ -143,6 +174,7 @@ export class IOSScene {
 			if (active.has(element)) continue;
 			if (element instanceof HTMLVideoElement) element.pause();
 			if (element.src.startsWith('blob:')) URL.revokeObjectURL(element.src);
+			element.remove();
 			this.elements.delete(key);
 		}
 		ctx.fillStyle = '#000';

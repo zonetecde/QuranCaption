@@ -119,6 +119,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::storage::explorer::open_explorer_with_file_selected,
         crate::media::metadata::get_video_dimensions,
         crate::media::metadata::timeline_streams,
+        #[cfg(target_os = "ios")]
+        crate::media::timeline_thumbnails::get_ios_frame,
         crate::media::timeline_thumbnails::get_video_timeline_thumbnails,
         crate::media::audio_timestamps::audio_timestamp_stretch_ms,
         crate::media::audio_timestamps::normalize_audio_timestamps,

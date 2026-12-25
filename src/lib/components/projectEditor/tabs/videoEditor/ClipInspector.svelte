@@ -795,7 +795,7 @@
 		.property:hover {
 			background: color-mix(in srgb, var(--text-secondary) 7%, transparent);
 		}
-		button:where(:not(.section-title)) {
+		button:where(:not(.section-title, .targets > .target)) {
 			justify-content: center;
 			cursor: pointer;
 			min-width: var(--control);
@@ -803,7 +803,7 @@
 			border-radius: 4px;
 			color: var(--text-secondary);
 		}
-		button:where(:not(.section-title)):enabled:hover,
+		button:where(:not(.section-title, .targets > .target)):enabled:hover,
 		button[aria-pressed='true'] {
 			color: var(--accent-primary);
 			background: color-mix(in srgb, var(--accent-primary) 12%, transparent);

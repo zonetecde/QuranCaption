@@ -71,6 +71,10 @@
 <script lang="ts">
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import StyleControl from './Style.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import MenuItem from '$lib/components/shared/MenuItem.svelte';
+
+	let menu: ReturnType<typeof ContextMenu>;
 
 	let { layer }: { layer: string } = $props();
 	const project = $derived(globalState.currentProject!);
@@ -111,7 +115,28 @@
 					? $LL.editor.customText()
 					: getStyleName(styleLabelId(layer, speech), $LL)
 	);
+	const primary = $derived(speech ? $LL.editor.normalText() : $LL.editor.arabic());
+	const editions = $derived(globalState.getProjectTranslation.addedTranslationEditions);
+	const label = $derived.by(() => {
+		if (mixed)
+			return (layers.includes('arabic') ? primary + ' + ' : '') + $LL.editor.translations();
+		if (layer === 'arabic') return primary;
+		const edition = editions.find((item) => item.name === layer);
+		if (edition) return editionLabel(edition.language, edition.author);
+		return composition || mobile ? context : $LL.editor.subtitles();
+	});
 </script>
+
+{#snippet option(id: string, name: string, icon: string)}
+	{@const active = !mixed && layer === id}
+	<MenuItem onclick={() => select(id)}>
+		<span class="material-icons-outlined" class:text-accent={active} aria-hidden="true">{icon}</span
+		>
+		<span class="flex-1" class:text-accent={active} dir="auto">{name}</span>
+		{#if active}<span class="material-icons-outlined text-accent" aria-hidden="true">check</span
+			>{/if}
+	</MenuItem>
+{/snippet}
 
 <div class="targets flex items-center min-w-0 flex-1" class:flex-wrap={toggle && !toggle.value}>
 	{#if !fullWidth}<strong class="truncate min-w-0 flex-1 me-2" title={context}>{context}</strong
@@ -125,41 +150,38 @@
 			>{layer === 'overlay' ? 'arrow_back' : 'layers'}</button
 		>
 	{/if}
-	<select
-		class="min-w-0 h-8 text-xs truncate"
+	<button
+		type="button"
+		class="target flex min-w-0 items-center gap-2 px-3 text-start"
 		class:flex-1={fullWidth}
 		style:width={fullWidth ? '100%' : '46%'}
-		aria-label={$LL.editor.chooseTarget()}
-		value={mixed ? 'mixed' : subtitle || mobile ? layer : ''}
-		onchange={(e) => select(e.currentTarget.value)}
+		aria-label={$LL.editor.chooseTarget() + ' · ' + label}
+		aria-haspopup="menu"
+		aria-expanded="false"
+		title={label}
+		onclick={(event) => menu.show(event)}
 	>
-		{#if !subtitle && (!mobile || composition || layer.startsWith('custom:') || ['overlay', 'video-frame', 'ayah-container'].includes(layer))}<option
-				hidden
-				disabled
-				value={mobile ? layer : ''}
-				>{composition || mobile ? context : $LL.editor.subtitles()}</option
-			>{/if}
-		{#if mixed}
-			<option value="mixed" disabled hidden
-				>{layers.includes('arabic')
-					? (speech ? $LL.editor.normalText() : $LL.editor.arabic()) + ' + '
-					: ''}{$LL.editor.translations()}</option
-			>
-		{/if}
-		<option value="arabic">{speech ? $LL.editor.normalText() : $LL.editor.arabic()}</option>
-		{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
-			<option value={translation.name}
-				>{editionLabel(translation.language, translation.author)}</option
-			>
+		<span class="flex-1 truncate" dir="auto">{label}</span>
+		<span class="material-icons-outlined text-base! text-secondary" aria-hidden="true"
+			>expand_more</span
+		>
+	</button>
+	<ContextMenu bind:this={menu} matchTriggerWidth>
+		{@render option('arabic', primary, speech ? 'text_fields' : 'menu_book')}
+		{#each editions as translation (translation.name)}
+			{@render option(
+				translation.name,
+				editionLabel(translation.language, translation.author),
+				'translate'
+			)}
 		{/each}
 		{#if mobile && !animations}
-			<optgroup label={$copy.elements()}>
-				{#each speech ? ['reciter-name'] : ['surah-name', 'reciter-name', 'verse-number'] as id}
-					<option value={id}>{getStyleName(styleLabelId(id, speech), $LL)}</option>
-				{/each}
-			</optgroup>
+			<li class="px-2 pt-2 pb-1 text-xs font-semibold text-secondary">{$copy.elements()}</li>
+			{#each speech ? ['reciter-name'] : ['surah-name', 'reciter-name', 'verse-number'] as id}
+				{@render option(id, getStyleName(styleLabelId(id, speech), $LL), 'layers')}
+			{/each}
 		{/if}
-	</select>
+	</ContextMenu>
 	{#if !animations && (mobile ? !project.projectEditorState.stylesEditor.compactStyleInspector : inspector.open === false)}
 		<button
 			type="button"
@@ -203,10 +225,16 @@
 	.targets {
 		container-type: inline-size;
 	}
-	select {
-		padding-block: 2px;
+	.target {
+		height: 32px;
+		border: var(--border-w) solid var(--border-color);
+		border-radius: var(--radius-l);
+		background: var(--bg-accent);
+		color: var(--text-primary);
+		font-size: var(--ui-label);
+		font-weight: 600;
 	}
-	select:has(+ .composition) {
+	.target:has(+ .composition) {
 		border-start-end-radius: 0;
 		border-end-end-radius: 0;
 	}
@@ -237,11 +265,12 @@
 			display: none;
 		}
 	}
-	select:is(:hover, :focus) {
-		border-color: var(--border-color);
-		box-shadow: none;
+	.target:hover,
+	.target:global([aria-expanded='true']) {
+		border-color: var(--accent-primary);
 	}
-	select:focus-visible {
-		border-color: var(--text-secondary);
+	.target:global([aria-expanded='true']) .material-icons-outlined {
+		transform: rotate(180deg);
+		color: var(--accent-primary);
 	}
 </style>

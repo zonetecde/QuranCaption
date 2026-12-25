@@ -78,6 +78,10 @@
 	.inspector-tabs {
 		border-bottom: 1px solid var(--border-color);
 	}
+	/* Le gap de 4 px du dock complète la marge supérieure du sélecteur. */
+	.dock:not(.mobile) .inspector-tabs + .grow :global(.inspector > header:has(> .targets)) {
+		padding-block: 3px 7px;
+	}
 	nav {
 		flex: 1;
 		min-width: 0;

@@ -46,6 +46,15 @@
 
 	let { layer }: { layer: string } = $props();
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
+	const tab = $derived(globalState.getStylesState.animationTab);
+	const emptyLabel = $derived(
+		{
+			presets: $labels.empty,
+			timing: $labels.emptyAnimation,
+			animation: $labels.emptyEffect,
+			camera: $labels.emptyCamera
+		}[tab]
+	);
 	const slots = $derived(
 		[0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 			.filter((f) => supportsAnimation(scope, f))
@@ -210,12 +219,20 @@
 </script>
 
 <aside class="inspector flex h-full flex-col overflow-hidden bg-secondary text-primary text-xs">
-	<header class="flex items-center px-2.5 py-[5px] gap-2 border-b border-color text-sm">
+	<header
+		class="flex items-center gap-2 text-sm {display.compact
+			? 'p-2'
+			: 'px-2.5 py-[5px] border-b border-color'}"
+	>
 		<StyleTarget {layer} />
 	</header>
 	{#if !display.compact || selected?.family === 13 || scope.peers?.length}<TextScope {layer} />{/if}
 
-	<div class="border-b border-color bg-[var(--bg-primary)]/45 px-3.5 py-1.5">
+	<div
+		class="border-b border-color bg-[var(--bg-primary)]/45 {display.compact
+			? 'px-3 pb-3'
+			: 'px-3.5 py-1.5'}"
+	>
 		<InspectorSearch
 			bind:query
 			label={$labels.search()}
@@ -359,7 +376,9 @@
 	{:else}
 		<div class="p-5 text-secondary text-center">
 			<span class="material-icons-outlined text-3xl! mb-2">animation</span>
-			<p>{supportsAnimation(scope, 0) ? $labels.empty() : $studio.chooseText()}</p>
+			<p>
+				{supportsAnimation(scope, tab === 'camera' ? 13 : 0) ? emptyLabel() : $studio.chooseText()}
+			</p>
 		</div>
 	{/if}
 </aside>

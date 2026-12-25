@@ -16495,9 +16495,21 @@ type RootTranslation = {
 			 */
 			active: string;
 			/**
-			 * S​e​l​e​c​t​ ​a​ ​p​r​e​s​e​t​ ​i​n​ ​t​h​e​ ​l​i​b​r​a​r​y
+			 * S​e​l​e​c​t​ ​a​ ​p​r​e​s​e​t
 			 */
 			empty: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​n​ ​a​n​i​m​a​t​i​o​n
+			 */
+			emptyAnimation: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​n​ ​e​f​f​e​c​t
+			 */
+			emptyEffect: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​3​D​ ​e​f​f​e​c​t
+			 */
+			emptyCamera: string;
 			/**
 			 * U​s​e​ ​g​l​o​b​a​l​ ​a​n​i​m​a​t​i​o​n
 			 */
@@ -35956,9 +35968,21 @@ export type TranslationFunctions = {
 			 */
 			active: () => LocalizedString;
 			/**
-			 * Select a preset in the library
+			 * Select a preset
 			 */
 			empty: () => LocalizedString;
+			/**
+			 * Select an animation
+			 */
+			emptyAnimation: () => LocalizedString;
+			/**
+			 * Select an effect
+			 */
+			emptyEffect: () => LocalizedString;
+			/**
+			 * Select a 3D effect
+			 */
+			emptyCamera: () => LocalizedString;
 			/**
 			 * Use global animation
 			 */

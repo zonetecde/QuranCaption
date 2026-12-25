@@ -6,7 +6,8 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { currentMenu } from '$lib/components/shared/contextMenu';
 
-	let { children }: { children: Snippet } = $props();
+	let { children, matchTriggerWidth = false }: { children: Snippet; matchTriggerWidth?: boolean } =
+		$props();
 	type Anchor = { trigger: HTMLElement | null; x: number; y: number; keyboard: boolean };
 	let anchor = $state.raw<Anchor | null>(null);
 
@@ -63,6 +64,7 @@
 		function position(): void {
 			if (display.touchControls) return;
 			const rect = trigger?.getBoundingClientRect();
+			if (matchTriggerWidth && rect) node.style.width = rect.width + 'px';
 			const left = rect?.left ?? x;
 			let top = rect ? rect.bottom + 3 : y;
 			if (rect && top + node.offsetHeight > window.innerHeight - 6) {

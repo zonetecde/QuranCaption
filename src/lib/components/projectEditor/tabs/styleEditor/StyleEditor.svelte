@@ -720,7 +720,7 @@
 	.compact .settings :global(.library .categories button[aria-pressed='true']) {
 		background: var(--bg-accent);
 	}
-	.compact .settings :global(.targets :is(select, .composition)) {
+	.compact .settings :global(.targets :is(.target, .composition)) {
 		height: 38px;
 	}
 	.compact .settings :global(.library :is(button.card, button.sample)) {

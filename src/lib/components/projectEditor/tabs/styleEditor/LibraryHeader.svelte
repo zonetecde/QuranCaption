@@ -35,7 +35,6 @@
 		search: string;
 		favorites?: boolean;
 	} = $props();
-	let searching = $state(!!search);
 	const titles = $derived([
 		$LL.editor.presetsLabel(),
 		animations ? $animationLabels.title() : $LL.editor.style(),
@@ -75,7 +74,6 @@
 			onclick={(e) => {
 				if (display.compact) {
 					e.currentTarget.closest('.library')?.scrollTo(0, 0);
-					searching = false;
 					search = '';
 				}
 				onselect(i);
@@ -85,39 +83,20 @@
 </nav>
 {#if display.compact && (animations || tab === 1)}
 	<div class="mobile-target flex items-center gap-1 mx-2 mt-2 shrink-0">
-		{#if !animations && showSearch}
+		{#if showSearch}
 			<input
 				class="style-search"
 				type="search"
-				aria-label={$LL.style.searchStyles()}
+				aria-label={animations ? $LL.common.search() : $LL.style.searchStyles()}
 				placeholder={$LL.common.search()}
 				bind:value={search}
-				oninput={() => (inspector.effectKey = undefined)}
+				oninput={() => {
+					if (!animations) inspector.effectKey = undefined;
+				}}
 			/>
-			<StyleTarget {layer} />
-		{:else if searching && showSearch}
-			<input
-				type="search"
-				aria-label={$LL.common.search()}
-				placeholder={$LL.common.search()}
-				bind:value={search}
-			/>
-		{:else if screen}<strong class="grow">{$screenLabels.screen()}</strong>{:else}
-			<StyleTarget {layer} />
 		{/if}
-		{#if animations && showSearch}
-			<button
-				type="button"
-				class="icon material-icons-outlined"
-				aria-label={searching ? $LL.common.close() : $LL.common.search()}
-				aria-pressed={searching}
-				onclick={(e) => {
-					const row = e.currentTarget.parentElement;
-					searching = !searching;
-					search = '';
-					if (searching) queueMicrotask(() => row?.querySelector('input')?.focus());
-				}}>{searching ? 'close' : 'search'}</button
-			>
+		{#if screen}<strong class="grow truncate">{$screenLabels.screen()}</strong>{:else}
+			<StyleTarget {layer} />
 		{/if}
 		{#if favorites !== undefined && showSearch}
 			<FavoriteButton
@@ -158,19 +137,6 @@
 	}
 	button:disabled {
 		opacity: 0.45;
-	}
-	.icon {
-		display: grid;
-		place-items: center;
-		flex: 0 0 26px;
-		height: 26px;
-		border-radius: 4px;
-		color: var(--text-secondary);
-	}
-	.mobile-target .icon {
-		flex-basis: 38px;
-		height: 38px;
-		background: var(--bg-primary);
 	}
 	nav button {
 		min-width: 0;

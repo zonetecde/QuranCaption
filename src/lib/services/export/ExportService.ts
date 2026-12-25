@@ -2,13 +2,13 @@ import Settings from '$lib/classes/settings/Settings.svelte';
 import { promptSession, beginQueue } from '$lib/services/app/promptSession.svelte';
 import { outputDimensions, retainedRanges, promotionDuration } from './exportRanges';
 import { durationMs, toSeconds } from '$lib/core/time';
-import { isAndroid } from '$lib/platform/capabilities';
+import { isAndroid, isIOS } from '$lib/platform/capabilities';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { type Project } from '$lib/classes/project/Project';
 import { exists, writeTextFile } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
-import { join } from '@tauri-apps/api/path';
+import { documentDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openPath } from '@tauri-apps/plugin-opener';
@@ -142,6 +142,7 @@ export default class ExportService {
 	 * @returns Le chemin du dossier d'export
 	 */
 	static async getExportFolder(): Promise<string> {
+		if (isIOS) return join(await documentDir(), 'exports');
 		if (!isAndroid && globalState.settings?.persistentUiState.videoExportFolder) {
 			return globalState.settings.persistentUiState.videoExportFolder;
 		}

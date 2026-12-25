@@ -10,6 +10,8 @@
 	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
+	import { isIOS } from '$lib/platform/capabilities';
+	import { IOSPlayer } from '$lib/platform/ios/player';
 	import { invoke } from '@tauri-apps/api/core';
 	import { fade } from 'svelte/transition';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -42,6 +44,7 @@
 		sampleUs: number;
 		geometry?: FrameGeometry;
 	};
+	const ios = isIOS ? new IOSPlayer() : undefined;
 	let status = $state.raw<PreviewStatus>();
 	let viewRevision = 0;
 	let viewport: PreviewView | undefined;
@@ -392,9 +395,11 @@
 			try {
 				if ('captions' in extra && Array.isArray(extra.captions))
 					await resolveWordGuides(extra.captions);
-				const response = await invoke<PreviewStatus>('native_preview', {
-					request: action === 'status' ? { action, knownGeometry } : { action, ...extra }
-				});
+				const response = ios
+					? await ios.send(action, extra)
+					: await invoke<PreviewStatus>('native_preview', {
+							request: action === 'status' ? { action, knownGeometry } : { action, ...extra }
+						});
 				if (!mounted) return;
 				error = response.error;
 				if (error) {
@@ -533,6 +538,9 @@
 			canvas = document.createElement('canvas');
 			canvas.className = 'pointer-events-none absolute inset-0 w-full h-full';
 			preview.prepend(canvas);
+		} else if (ios) {
+			ios.canvas.className = 'pointer-events-none absolute inset-0 w-full h-full';
+			preview.prepend(ios.canvas);
 		}
 		const dialogs = document.getElementsByClassName('modal-wrapper');
 		let emptySince: number | undefined;
@@ -649,6 +657,7 @@
 		return () => {
 			canvas?.remove();
 			canvas = undefined;
+			ios?.canvas.remove();
 			cancelAnimationFrame(raf);
 			clearTimeout(queued);
 			observer.disconnect();
@@ -668,7 +677,7 @@
 
 <span
 	bind:this={marker}
-	class="native"
+	class:native={!ios}
 	class:ready={ready && import.meta.env.TAURI_ENV_PLATFORM !== 'linux'}
 	hidden
 ></span>

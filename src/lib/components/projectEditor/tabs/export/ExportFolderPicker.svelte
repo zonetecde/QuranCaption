@@ -2,7 +2,7 @@
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { isAndroid, isIOS, isMobile } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
@@ -13,10 +13,10 @@
 	import toast from 'svelte-5-french-toast';
 	const settings = $derived(globalState.settings!.persistentUiState);
 	const key = isAndroid ? 'androidExportFolder' : 'videoExportFolder';
-	const path = $derived(settings[key] || '');
+	const path = $derived(isIOS ? '' : settings[key] || '');
 	let folders = $state<string[]>(isAndroid ? ['', 'Quran Caption', 'Video'] : ['']);
 	onMount(() => {
-		if (!isAndroid)
+		if (!isMobile)
 			void Promise.allSettled([videoDir(), downloadDir(), desktopDir()]).then(
 				(results) => (folders = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
 			);
@@ -52,13 +52,14 @@
 	{$LL.export.desk.save()}
 	<button
 		class="destination"
+		disabled={isIOS}
 		title={path || label(path)}
 		aria-haspopup="menu"
 		aria-expanded="false"
 		onclick={(event) => menu?.show(event)}
 	>
 		<Icon name="FolderOpen" size={16} /><span class="flex-1 truncate text-start">{label(path)}</span
-		><Icon name="ChevronDown" size={14} />
+		>{#if !isIOS}<Icon name="ChevronDown" size={14} />{/if}
 	</button>
 </label>
 <ContextMenu bind:this={menu}>

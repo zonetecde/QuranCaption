@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import TaskTray from '$lib/components/modals/TaskTray.svelte';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { isMobile } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { browser } from '$app/environment';
 	import { library } from '$lib/services/translations/translationCatalog.svelte';
@@ -13,6 +13,16 @@
 
 	let { children } = $props();
 	let pointerFocus = false;
+	if (
+		browser &&
+		import.meta.env.TAURI_ENV_PLATFORM === 'ios' &&
+		import.meta.env.VITE_IOS_SMOKE === '1' &&
+		window === window.parent
+	) {
+		void import('../../tests/ios/session').then(({ checkSession }) =>
+			checkSession(() => (ready = true))
+		);
+	}
 	// Ne pas initialiser les raccourcis, le routeur de projets ni les paramètres avant validation.
 	let ready = $state(!browser || window.parent !== window || location.pathname === '/exporter');
 
@@ -29,7 +39,7 @@
 
 	$effect(() => {
 		if (!browser) return;
-		document.documentElement.classList.toggle('platform-android', isAndroid);
+		document.documentElement.classList.toggle('platform-android', isMobile);
 		document.documentElement.lang = $locale;
 		document.documentElement.dir = getLocaleDirection($locale);
 	});

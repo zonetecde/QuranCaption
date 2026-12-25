@@ -92,6 +92,8 @@ pub async fn get_thumbnail_templates(
     })
     .await
     .map_err(|error| error.to_string())??;
+    #[cfg(target_os = "ios")]
+    let data = Err::<String, _>("Thumbnail templates unavailable on iOS")?;
     let templates: Vec<ThumbnailTemplate> =
         serde_json::from_str(&data).map_err(|e| e.to_string())?;
     if templates.is_empty() {

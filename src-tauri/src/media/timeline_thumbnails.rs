@@ -10,6 +10,33 @@ use tauri::AppHandle;
 use crate::media::ffmpeg::run_media_ffmpeg;
 use crate::utils::path;
 
+/// Décode une image sans conserver de miniature sur le disque.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn get_ios_frame(file_path: String, ms: i64, size: u32) -> Result<tauri::ipc::Response, String> {
+    use std::ffi::{c_char, c_void, CString};
+    extern "C" {
+        fn qc_frame(source: *const c_char, ms: i64, size: u32, length: *mut usize) -> *mut u8;
+        fn free(ptr: *mut c_void);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = CString::new(file_path).map_err(|e| e.to_string())?;
+        let mut length = 0;
+        // AVFoundation fournit une copie à libérer après le transfert au tampon IPC.
+        unsafe {
+            let frame = qc_frame(path.as_ptr(), ms.max(0), size.clamp(64, 4096), &mut length);
+            if frame.is_null() {
+                return Err("AVFoundation: frame unavailable".to_string());
+            }
+            let bytes = std::slice::from_raw_parts(frame, length).to_vec();
+            free(frame.cast());
+            Ok(tauri::ipc::Response::new(bytes))
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 const TIMELINE_THUMBNAIL_CACHE_VERSION: &str = "v1";
 const MAX_TIMELINE_THUMBNAILS_PER_REQUEST: usize = 32;
 static TIMELINE_THUMBNAIL_EXTRACTION_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> =
@@ -183,7 +210,25 @@ fn extract_timeline_video_thumbnails(
             temporary_path.clone(),
         ]);
     }
+    #[cfg(not(target_os = "ios"))]
     let (ffmpeg_succeeded, ffmpeg_error) = run_media_ffmpeg(&arguments)?;
+    #[cfg(target_os = "ios")]
+    let (ffmpeg_succeeded, ffmpeg_error) = {
+        use std::ffi::{c_char, CString};
+        extern "C" {
+            fn qc_thumbnail(source: *const c_char, dest: *const c_char, ms: i64, w: u32, h: u32) -> bool;
+        }
+        let source = CString::new(source).map_err(|e| e.to_string())?;
+        let mut success = true;
+        for (frame, file) in missing.iter().zip(&temporary_paths) {
+            let path = CString::new(file.as_str()).map_err(|e| e.to_string())?;
+            // Les deux chemins restent valides jusqu'à la fin de l'écriture synchrone.
+            success &= unsafe {
+                qc_thumbnail(source.as_ptr(), path.as_ptr(), frame.timestamp_ms as i64, width, height)
+            };
+        }
+        (success, String::from("AVFoundation thumbnail extraction failed"))
+    };
     for (thumbnail, temporary_path) in missing.iter().zip(&temporary_paths) {
         if !is_cached_timeline_thumbnail(temporary_path) {
             continue;

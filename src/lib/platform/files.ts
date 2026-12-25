@@ -1,7 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { remove } from '@tauri-apps/plugin-fs';
-import { isAndroid } from './capabilities';
+import { isAndroid, isIOS } from './capabilities';
+import { basename } from '@tauri-apps/api/path';
+import { v4Path } from './appData';
 
 /**
  * Rend un fichier choisi lisible après la fermeture du sélecteur Android.
@@ -10,6 +12,17 @@ import { isAndroid } from './capabilities';
  * @returns {Promise<string>} Chemin local durable.
  */
 export async function materializeSelectedFile(path: string, projectId: number): Promise<string> {
+	if (isIOS) {
+		// UIDocumentPicker remet une copie en cache que le prochain import peut remplacer.
+		const source = path.startsWith('file://') ? decodeURIComponent(new URL(path).pathname) : path;
+		const destination = await v4Path(
+			projectId ? 'assets' : 'media',
+			String(projectId),
+			crypto.randomUUID() + '-' + (await basename(source))
+		);
+		await invoke('copy_file', { source, destination });
+		return destination;
+	}
 	if (!isAndroid || !path.startsWith('content://')) return path;
 	return invoke<string>('import_android_media', { uri: path, projectId });
 }

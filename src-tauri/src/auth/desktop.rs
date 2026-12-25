@@ -215,8 +215,11 @@ pub(super) fn migrate_accounts() -> bool {
         }
         Ok(())
     });
-    let youtube = crate::integrations::youtube::migrate_account(legacy_value);
-    session.is_ok() && hf.is_ok() && youtube.is_ok()
+    #[cfg(desktop)]
+    if crate::integrations::youtube::migrate_account(legacy_value).is_err() {
+        return false;
+    }
+    session.is_ok() && hf.is_ok()
 }
 
 #[cfg(test)]

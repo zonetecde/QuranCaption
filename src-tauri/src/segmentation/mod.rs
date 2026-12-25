@@ -6,6 +6,7 @@ pub mod cloud;
 pub mod hifz;
 #[cfg(desktop)]
 mod desktop;
+#[cfg(not(target_os = "ios"))]
 pub mod local;
 #[cfg(desktop)]
 mod word_worker;

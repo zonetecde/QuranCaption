@@ -4,7 +4,7 @@
 	import { addToEditorTimeline } from './insertMedia';
 	import { importAsset } from './importAsset';
 	import { display } from '$lib/runes/display.svelte';
-	import { capabilities, isAndroid } from '$lib/platform/capabilities';
+	import { capabilities, isMobile } from '$lib/platform/capabilities';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mount, onDestroy, onMount } from 'svelte';
@@ -354,7 +354,7 @@
 					</p>
 					{#if !speech}
 						<button class="text-accent text-sm" onclick={() => openSource('recitation')}>
-							{#if isAndroid && display.compact}
+							{#if isMobile && display.compact}
 								<span class="flex min-h-10 items-center gap-1 font-semibold">
 									{$LL.editor.selectRecitation()}
 									<span class="rtl:rotate-180"><Icon name="ChevronRight" size={16} /></span>
@@ -369,7 +369,7 @@
 					{$LL.editor.noStockMediaResults()}
 				</p>{/if}
 		{/each}
-		{#if isAndroid && display.compact && filtered.length}
+		{#if isMobile && display.compact && filtered.length}
 			<p
 				class="col-span-full flex items-center justify-center gap-2 px-3 py-3 text-xs text-thirdly"
 			>

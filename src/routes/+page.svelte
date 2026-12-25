@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { prepareWindowClose } from '$lib/editor/session/saveBeforeLeave';
 	import { display } from '$lib/runes/display.svelte';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { isAndroid, isIOS, isMobile } from '$lib/platform/capabilities';
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
 	import ExportHost from '$lib/platform/android/ExportHost.svelte';
 	import Home from '$lib/components/home/Home.svelte';
@@ -50,7 +50,7 @@
 	});
 	let desktopZoom = 0;
 	$effect(() => {
-		if (isAndroid || !isTauri()) return;
+		if (isMobile || !isTauri()) return;
 		const percent = globalState.settings?.persistentUiState.desktopScalePercent ?? 0;
 		if (percent === desktopZoom) return;
 		desktopZoom = percent;
@@ -60,12 +60,17 @@
 	});
 	$effect(() => {
 		const styles = document.documentElement.style;
-		const scale = isAndroid
+		const scale = isMobile
 			? 1 + (globalState.settings?.persistentUiState.editorPanelScalePercent ?? -15) / 100
 			: 1;
-		if (isAndroid) styles.setProperty('--ui-scale', String(scale));
-		if (display.visibleHeight)
-			styles.setProperty('--visible-height', display.visibleHeight / scale + 'px');
+		if (isMobile) styles.setProperty('--ui-scale', String(scale));
+		if (display.visibleHeight) {
+			// Sur iPhone plein écran, WebKit retire parfois les zones sûres déjà réservées par le shell.
+			const fullscreen =
+				isIOS && screen.width === display.width && display.visibleHeight >= display.height - 1;
+			const height = fullscreen ? screen.height : display.visibleHeight;
+			styles.setProperty('--visible-height', height / scale + 'px');
+		}
 		return () => {
 			styles.removeProperty('--ui-scale');
 			styles.removeProperty('--visible-height');
@@ -85,7 +90,7 @@
 				console.error('Failed to initialize Discord Rich Presence:', err);
 			});
 
-		if (!isAndroid)
+		if (!isMobile)
 			unlistenCloseRequest = await getCurrentWindow().onCloseRequested(handleMainWindowClose);
 	});
 
@@ -109,7 +114,7 @@
 	class:editor-shell={!!globalState.currentProject}
 	class:comfortable={globalState.settings?.persistentUiState.comfortableEditor}
 	data-display={display.mode}
-	style:height={isAndroid ? 'var(--visible-height, 100dvh)' : undefined}
+	style:height={isMobile ? 'var(--visible-height, 100dvh)' : undefined}
 >
 	<!-- Barre de titre fixe -->
 	<TitleBar />

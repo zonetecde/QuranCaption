@@ -3,16 +3,18 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 // Cible transmise par la CLI Tauri au démarrage de Vite.
 export const isAndroid = import.meta.env.TAURI_ENV_PLATFORM === 'android';
-export const desktopShortcuts = !isAndroid && import.meta.env.TAURI_ENV_PLATFORM !== 'ios';
+export const isIOS = import.meta.env.TAURI_ENV_PLATFORM === 'ios';
+export const isMobile = isAndroid || isIOS;
+export const desktopShortcuts = !isMobile;
 export const isWindows = import.meta.env.TAURI_ENV_PLATFORM === 'windows';
 
 export const capabilities = {
-	mediaTools: isAndroid ? 'native' : isWindows ? 'managed' : 'bundled',
-	windowControls: !isAndroid,
-	fileDrop: !isAndroid,
-	desktopFileManager: !isAndroid,
-	youtubeDownload: !isAndroid,
-	discord: !isAndroid
+	mediaTools: isMobile ? 'native' : isWindows ? 'managed' : 'bundled',
+	windowControls: !isMobile,
+	fileDrop: !isMobile,
+	desktopFileManager: !isMobile,
+	youtubeDownload: !isMobile,
+	discord: !isMobile
 } as const;
 
 export interface UpdateTarget {

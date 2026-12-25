@@ -10,7 +10,7 @@ import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { isAndroid } from '$lib/platform/capabilities';
+import { isAndroid, isIOS } from '$lib/platform/capabilities';
 import {
 	type default as Exportation,
 	ExportKind,
@@ -150,6 +150,7 @@ export default class ExportQueue {
 
 	/** @returns {number} Nombre maximal de rendus vidéo simultanés pour cette fenêtre. */
 	static videoConcurrency(): number {
+		if (isIOS) return 1;
 		return !isAndroid && globalState.settings?.exportSettings.parallelVideoExports !== false
 			? 2
 			: 1;
@@ -239,6 +240,11 @@ export default class ExportQueue {
 	 * @returns {Promise<void>} Création du coordinateur.
 	 */
 	private static async openExportWindow(exportId: string) {
+		if (isIOS) {
+			const { exportVideo } = await import('$lib/platform/ios/record');
+			await exportVideo(Number(exportId));
+			return;
+		}
 		if (isAndroid) {
 			if (globalState.uiState.activeExportId) throw new Error('EXPORT_BUSY');
 			globalState.uiState.activeExportId = exportId;
@@ -280,7 +286,7 @@ export default class ExportQueue {
 	): Promise<void> {
 		if (!item.isOnGoing()) return;
 		const exportId = String(item.exportId);
-		const active = await invoke<boolean>('cancel_export', { exportId });
+		const active = !isIOS && (await invoke<boolean>('cancel_export', { exportId }));
 		if (!item.isOnGoing()) return;
 		item.currentState = ExportState.Canceled;
 		item.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: source });
@@ -292,7 +298,7 @@ export default class ExportQueue {
 			if (isAndroid && globalState.uiState.activeExportId === exportId) {
 				globalState.uiState.activeExportId = null;
 				await invoke('stop_android_export_foreground_service', { exportId });
-			} else if (!isAndroid) {
+			} else if (!isAndroid && !isIOS) {
 				const worker = (await getAllWindows()).find((win) => win.label === exportId);
 				await worker?.close();
 			}

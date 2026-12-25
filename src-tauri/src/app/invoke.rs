@@ -121,6 +121,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::storage::explorer::open_explorer_with_file_selected,
         crate::media::metadata::get_video_dimensions,
         crate::media::metadata::timeline_streams,
+        #[cfg(target_os = "ios")]
+        crate::media::timeline_thumbnails::get_ios_frame,
         crate::media::timeline_thumbnails::get_video_timeline_thumbnails,
         crate::media::audio_timestamps::audio_timestamp_stretch_ms,
         crate::media::audio_timestamps::normalize_audio_timestamps,
@@ -137,8 +139,11 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::segmentation::cloud::create_quran_alignment_batch,
         crate::segmentation::cloud::segment_quran_audio_batch,
         crate::segmentation::cloud::get_segmentation_mfa_timestamps_session,
+        #[cfg(not(target_os = "ios"))]
         crate::segmentation::local::segment_quran_audio_local,
+        #[cfg(not(target_os = "ios"))]
         crate::segmentation::local::align_quran_words_local,
+        #[cfg(not(target_os = "ios"))]
         crate::segmentation::local::recitation_engine_word_alignment_available,
         crate::segmentation::resources::prepare_recitation_engine,
         crate::segmentation::resources::recitation_engine_status,
@@ -160,6 +165,10 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::app::screenshot::capture_screen_for_color_picker,
         #[cfg(all(windows, feature = "native-preview"))]
         crate::app::screenshot::sample_preview_pixel,
+        #[cfg(target_os = "ios")]
+        crate::media::waveform::play_ios_audio,
+        #[cfg(target_os = "ios")]
+        crate::media::waveform::mix_ios_audio,
         crate::media::waveform::get_audio_waveform,
         crate::binaries::commands::diagnose_media_binaries,
         #[cfg(windows)]
@@ -176,6 +185,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::integrations::youtube::youtube_disconnect,
         #[cfg(desktop)]
         crate::integrations::youtube::youtube_upload_video,
+        #[cfg(not(target_os = "ios"))]
         crate::integrations::stock_media::pinterest::download_pinterest_hls,
         crate::integrations::stock_media::search_stock_media,
         #[cfg(desktop)]

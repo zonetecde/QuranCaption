@@ -1,5 +1,88 @@
 use crate::utils::path;
 
+/// Synchronise les lecteurs sur le fil principal, dans l'ordre des commandes de la vue.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub fn play_ios_audio(clips: Vec<serde_json::Value>) -> Result<(), String> {
+    use std::ffi::{c_char, CString};
+    extern "C" {
+        fn qc_play_audio(json: *const c_char) -> bool;
+    }
+    let json = CString::new(serde_json::to_string(&clips).map_err(|e| e.to_string())?).unwrap();
+    // L'appel ne conserve pas le pointeur après le décodage JSON.
+    if unsafe { qc_play_audio(json.as_ptr()) } {
+        Ok(())
+    } else {
+        Err("AVAudioPlayer: playback failed".into())
+    }
+}
+
+/// Finalise le mixage dans un fichier distinct sur un fil de travail.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn mix_ios_audio(
+    source: String,
+    destination: String,
+    clips: Vec<serde_json::Value>,
+    duration_ms: i64,
+    fps: i32,
+    fps_denominator: i32,
+) -> Result<(), String> {
+    use std::ffi::{c_char, CString};
+    extern "C" {
+        fn qc_mix_audio(
+            source: *const c_char, destination: *const c_char, json: *const c_char,
+            duration_ms: i64, fps: i32, denominator: i32,
+        ) -> bool;
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = CString::new(source).map_err(|e| e.to_string())?;
+        let destination = CString::new(destination).map_err(|e| e.to_string())?;
+        let json = CString::new(serde_json::to_string(&clips).map_err(|e| e.to_string())?).unwrap();
+        // La session attend la fermeture du MP4 avant de rendre la main.
+        if unsafe {
+            qc_mix_audio(
+                source.as_ptr(), destination.as_ptr(), json.as_ptr(),
+                duration_ms, fps, fps_denominator,
+            )
+        } {
+            Ok(())
+        } else {
+            Err("AVFoundation: audio mix failed".to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Lit les pics déjà agrégés par AVAssetReader sur un fil de travail.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
+    use std::ffi::{c_char, c_void, CString};
+    extern "C" {
+        fn qc_peaks(source: *const c_char, count: *mut usize) -> *mut f32;
+        fn free(ptr: *mut c_void);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = CString::new(file_path).map_err(|e| e.to_string())?;
+        let mut count = 0;
+        // AVFoundation fournit une copie contiguë dont la durée de vie est limitée à cet appel.
+        unsafe {
+            let peaks = qc_peaks(path.as_ptr(), &mut count);
+            if peaks.is_null() {
+                return Err("AVFoundation: audio unavailable".to_string());
+            }
+            let values = std::slice::from_raw_parts(peaks, count).to_vec();
+            free(peaks.cast());
+            Ok(values)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(not(target_os = "ios"))]
 /// Extrait une forme d'onde simplifiée (pics normalisés) d'un fichier audio.
 #[tauri::command]
 pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {

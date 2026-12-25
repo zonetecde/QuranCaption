@@ -1,0 +1,120 @@
+name: iOS simulator
+on:
+  push:
+    branches: [qc-ios-simulator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+      VITE_IOS_SMOKE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim,aarch64-apple-ios,x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - name: Prepare simulator
+        run: |
+          mkdir -p evidence
+          xcodebuild -version
+          xcrun simctl list devices available
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in reversed(list(json.load(sys.stdin)["devices"].items())) if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - run: npm ci --no-audit --prefer-offline
+      - uses: actions/cache/restore@v4
+        id: xcode
+        with:
+          path: src-tauri/gen/apple
+          key:
+            ios-xcode-15-${{ hashFiles('package-lock.json', 'src-tauri/Cargo.lock',
+            'src-tauri/tauri*.json', 'src-tauri/icons/ios/*', 'src-tauri/Info.ios.plist') }}
+      - name: Initialize iOS
+        if: steps.xcode.outputs.cache-hit != 'true'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: npx tauri ios init --ci --skip-targets-install
+      - uses: actions/cache/save@v4
+        if: steps.xcode.outputs.cache-hit != 'true'
+        with:
+          path: src-tauri/gen/apple
+          key: ${{ steps.xcode.outputs.cache-primary-key }}
+      - name: Build simulator app
+        timeout-minutes: 14
+        run: |
+          if ! npx tauri ios build --ci --debug --target aarch64-sim > evidence/build.log 2>&1; then
+            tail -100 evidence/build.log
+            exit 1
+          fi
+          tail -10 evidence/build.log
+      - name: Launch Quran Caption
+        run: |
+          xcrun simctl boot "$UDID"
+          app=$(find src-tauri/gen/apple ~/Library/Developer/Xcode/DerivedData -type d -path '*iphonesimulator/*.app' -name '*aption*.app' -print -quit 2>/dev/null || true)
+          if [[ -z "$app" ]]; then find src-tauri/gen/apple -name '*.app'; exit 1; fi
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$app"
+          container=$(xcrun simctl get_app_container "$UDID" com.qurancaption data)
+          python3 -m venv "$RUNNER_TEMP/fixture"
+          "$RUNNER_TEMP/fixture/bin/pip" install imageio-ffmpeg==0.6.0
+          ffmpeg=$("$RUNNER_TEMP/fixture/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
+          mkdir -p "$container/Documents"
+          "$ffmpeg" -hide_banner -loglevel error -f lavfi -i 'color=c=0x143555:s=640x360:r=24:d=3' \
+            -vf "drawbox=x=0:y=0:w=640:h=16:color=0x4ab4ee:t=fill" -c:v libx264 -pix_fmt yuv420p "$container/Documents/fixture.mp4"
+          # Extrait 4:25:17–19 du jeu de données d'alignement déjà présent dans le dépôt.
+          "$ffmpeg" -v error -ss 631.178 -i tests/fixtures/audio-retime/sample-recitation.m4a -t 3 -c:a aac "$container/Documents/voice.m4a"
+          for phase in saved reopened; do
+            xcrun simctl launch --stdout="$PWD/evidence/$phase.out" --stderr="$PWD/evidence/$phase.err" "$UDID" com.qurancaption
+            for _ in {1..110}; do
+              for screen in video subtitles translations animations; do
+                if [[ ! -f "evidence/$screen.png" && -n $(find "$container" -name "ios-$screen.ready" -print -quit) ]]; then
+                  xcrun simctl io "$UDID" screenshot "evidence/$screen.png"
+                  touch "$container/Documents/$screen.captured"
+                fi
+              done
+              report=$(find "$container" -name "ios-$phase.json" -o -name ios-failure.txt | head -1)
+              if [[ -n "$report" ]]; then break; fi
+              sleep 1
+            done
+            xcrun simctl io "$UDID" screenshot "evidence/$phase.png"
+            if [[ -f "$container/Documents/exports/result.mp4" ]]; then cp "$container/Documents/exports/result.mp4" evidence/; fi
+            if [[ -f "$container/Documents/ios-boot.log" ]]; then cp "$container/Documents/ios-boot.log" evidence/; fi
+            find "$container" -name 'ios-checks.json' -exec cp {} evidence/ \;
+            test -n "$report"
+            cp "$report" evidence/
+            cat "$report"
+            if [[ "$report" == *failure* ]]; then exit 1; fi
+            xcrun simctl terminate "$UDID" com.qurancaption
+          done
+          for screen in video subtitles translations animations; do test -s "evidence/$screen.png"; done
+          "$ffmpeg" -v error -i evidence/result.mp4 -map 0:a:0 -ac 1 -ar 8000 -f s16le - | python3 -c 'import array,sys; samples=array.array("h",sys.stdin.buffer.read()); assert 21000 <= len(samples) <= 27000 and max(samples)>500, "Invalid audio track"'
+          "$ffmpeg" -v error -ss 1.5 -i evidence/result.mp4 -frames:v 1 evidence/export.png
+          "$ffmpeg" -v error -i evidence/result.mp4 -fps_mode passthrough -pix_fmt rgb24 -f rawvideo - | python3 tests/ios/frames.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-${{ github.run_id }}
+          path: evidence/
+          retention-days: 7

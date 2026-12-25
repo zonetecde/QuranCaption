@@ -1,4 +1,4 @@
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "ios"))]
 #[path = "desktop.rs"]
 pub mod storage;
 #[cfg(target_os = "android")]

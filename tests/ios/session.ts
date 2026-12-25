@@ -1,9 +1,11 @@
+import { materializeSelectedFile } from '$lib/platform/files';
 import { documentDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { nativeMedia } from '$lib/render/nativeProject';
 import { IOSPlayer } from '$lib/platform/ios/player';
 import { record } from '$lib/platform/ios/record';
-import { TrackType } from '$lib/classes/enums';
+import { openProject } from '$lib/editor/session/openProject';
+import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { exists, writeTextFile } from '@tauri-apps/plugin-fs';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
@@ -15,9 +17,10 @@ import { Edition } from '$lib/classes/translations/Edition';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 
 /** Vérifie la persistance dans le conteneur du simulateur après un vrai redémarrage.
+ * @param {() => void} showEditor Monte la page uniquement après la vérification du premier lancement.
  * @returns {Promise<void>} Résultat lu par simctl.
  */
-export async function checkSession(): Promise<void> {
+export async function checkSession(showEditor: () => void): Promise<void> {
 	const saved = await v4Path('ios-saved.json');
 	const checks: string[] = [];
 	try {
@@ -37,7 +40,12 @@ export async function checkSession(): Promise<void> {
 				const project = await ProjectService.createEmptyProject({ kind, name });
 				if (kind === 'recitation') {
 					const { videoStyle, timeline, projectTranslation } = project.content;
-					const path = await join(await documentDir(), 'fixture.mp4');
+					const source = await join(await documentDir(), 'fixture.mp4');
+					const path = await materializeSelectedFile(source, project.detail.id);
+					const thumbnails = await invoke<unknown[]>('get_video_timeline_thumbnails', {
+						filePath: path, timestampsMs: [500], width: 160, height: 90
+					});
+					if (thumbnails.length !== 1) throw Error('Timeline thumbnail missing');
 					const duration = await invoke<number>('get_duration', { filePath: path });
 					if (Math.abs(duration - 3000) > 60) throw Error('AVFoundation duration ' + duration);
 					const asset = project.content.addAssetHeadless(path)!;
@@ -75,8 +83,6 @@ export async function checkSession(): Promise<void> {
 				const media = nativeMedia(project, 24);
 				if (!media.videos.length) throw Error('Missing video track');
 				const player = new IOSPlayer();
-				player.canvas.className = 'fixed inset-x-0 top-1/3 w-full z-[99999]';
-				document.body.append(player.canvas);
 				await player.send('view', { view: { rect: [0, 0, 640, 360] }, viewRevision: 1 });
 				const start = await player.send('load', { media, captions, revision: 1, time: 0 });
 				const ready = await player.send('seek', { time: 1 });
@@ -90,7 +96,29 @@ export async function checkSession(): Promise<void> {
 				if (!playing.playing || playing.time < 1.2) throw Error('Playback stopped');
 				await player.send('pause-at', { time: 1.5 });
 				checks.push('preview', 'seek', 'play', 'pause');
-				await writeTextFile(await v4Path('ios-preview.json'), JSON.stringify(checks));
+				player.dispose();
+				if (!await openProject(Promise.resolve(project))) throw Error('Cannot open editor');
+				showEditor();
+				project.projectEditorState.timeline.cursorPosition = 1500;
+				for (const [tab, screen] of [
+					[ProjectEditorTabs.VideoEditor, 'video'],
+					[ProjectEditorTabs.SubtitlesEditor, 'subtitles'],
+					[ProjectEditorTabs.Translations, 'translations'],
+					[ProjectEditorTabs.Animations, 'animations']
+				] as const) {
+					project.projectEditorState.currentTab = tab;
+					await new Promise((resolve) => setTimeout(resolve, 1500));
+					if (screen === 'video') {
+						const canvas = document.querySelector<HTMLCanvasElement>('#preview canvas');
+						if (!canvas?.width || !canvas.getBoundingClientRect().width) throw Error('No editor preview');
+						const frame = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+						if (!frame.data.some((value, i) => i % 4 === 0 && value > 145)) throw Error('Blank editor preview');
+					}
+					await writeTextFile(await v4Path('ios-' + screen + '.ready'), tab);
+					// Laisser simctl capturer le panneau avant la navigation suivante.
+					await new Promise((resolve) => setTimeout(resolve, 1800));
+				}
+				checks.push('editor');
 				await record(media, captions, {
 					dimensions: [640, 360], fps: 24, fpsDenominator: 1,
 					path: await join(await documentDir(), 'result.mp4'), ranges: [{ start: 0, end: 3000 }]

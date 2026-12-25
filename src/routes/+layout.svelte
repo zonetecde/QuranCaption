@@ -14,7 +14,7 @@
 	let { children } = $props();
 	let pointerFocus = false;
 	if (browser && import.meta.env.TAURI_ENV_PLATFORM === 'ios' && import.meta.env.VITE_IOS_SMOKE === '1' && window === window.parent) {
-		void import('../../tests/ios/session').then(({ checkSession }) => checkSession());
+		void import('../../tests/ios/session').then(({ checkSession }) => checkSession(() => (ready = true)));
 	}
 	// Ne pas initialiser les raccourcis, le routeur de projets ni les paramètres avant validation.
 	let ready = $state(!browser || window.parent !== window || location.pathname === '/exporter');

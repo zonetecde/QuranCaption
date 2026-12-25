@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-simulator-${{ github.ref }}
+  group: iphone-smoke-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -48,7 +48,7 @@ jobs:
         id: xcode
         with:
           path: src-tauri/gen/apple
-          key: ios-xcode-15-${{ hashFiles('package-lock.json', 'src-tauri/Cargo.lock', 'src-tauri/tauri*.json', 'src-tauri/icons/ios/*') }}
+          key: ios-xcode-15-${{ hashFiles('package-lock.json', 'src-tauri/Cargo.lock', 'src-tauri/tauri*.json', 'src-tauri/icons/ios/*', 'src-tauri/Info.ios.plist') }}
       - name: Initialize iOS
         if: steps.xcode.outputs.cache-hit != 'true'
         env:
@@ -60,12 +60,16 @@ jobs:
           path: src-tauri/gen/apple
           key: ${{ steps.xcode.outputs.cache-primary-key }}
       - name: Build simulator app
+        timeout-minutes: 14
         run: |
-          set -o pipefail
-          xcrun simctl boot "$UDID"
-          npx tauri ios build --ci --debug --target aarch64-sim 2>&1 | tee evidence/build.log
+          if ! npx tauri ios build --ci --debug --target aarch64-sim > evidence/build.log 2>&1; then
+            tail -100 evidence/build.log
+            exit 1
+          fi
+          tail -10 evidence/build.log
       - name: Launch Quran Caption
         run: |
+          xcrun simctl boot "$UDID"
           app=$(find src-tauri/gen/apple ~/Library/Developer/Xcode/DerivedData -type d -path '*iphonesimulator/*.app' -name '*aption*.app' -print -quit 2>/dev/null || true)
           if [[ -z "$app" ]]; then find src-tauri/gen/apple -name '*.app'; exit 1; fi
           xcrun simctl bootstatus "$UDID" -b
@@ -80,18 +84,25 @@ jobs:
           for phase in saved reopened; do
             xcrun simctl launch --stdout="$PWD/evidence/$phase.out" --stderr="$PWD/evidence/$phase.err" "$UDID" com.qurancaption
             for _ in {1..60}; do
+              for screen in video subtitles translations animations; do
+                if [[ ! -f "evidence/$screen.png" && -n $(find "$container" -name "ios-$screen.ready" -print -quit) ]]; then
+                  xcrun simctl io "$UDID" screenshot "evidence/$screen.png"
+                fi
+              done
               report=$(find "$container" -name "ios-$phase.json" -o -name ios-failure.txt | head -1)
               if [[ -n "$report" ]]; then break; fi
               sleep 1
             done
             xcrun simctl io "$UDID" screenshot "evidence/$phase.png"
             if [[ -f "$container/Documents/result.mp4" ]]; then cp "$container/Documents/result.mp4" evidence/; fi
+            if [[ -f "$container/Documents/ios-boot.log" ]]; then cp "$container/Documents/ios-boot.log" evidence/; fi
             test -n "$report"
             cp "$report" evidence/
             cat "$report"
             [[ "$report" != *failure* ]]
             xcrun simctl terminate "$UDID" com.qurancaption
           done
+          for screen in video subtitles translations animations; do test -s "evidence/$screen.png"; done
           "$ffmpeg" -v error -i evidence/result.mp4 -vf fps=5 -pix_fmt rgb24 -f rawvideo - | python3 tests/ios/frames.py
           "$ffmpeg" -v error -ss 1.5 -i evidence/result.mp4 -frames:v 1 evidence/export.png
       - uses: actions/upload-artifact@v4

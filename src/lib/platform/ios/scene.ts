@@ -176,16 +176,53 @@ export class IOSScene {
 			const s = row.styles;
 			const text = row.runs.map((r) => r.text).join('').trim();
 			if (!text) continue;
-			let alpha = 1;
+			let alpha = Number(s.opacity ?? 1) * Number(s['group-opacity'] ?? 1) * Number(s['show-subtitles'] ?? 1);
+			let dx = 0, dy = 0;
+			let scale = Number(s.scale ?? 100) / 100;
+			let angle = Number(s.rotation ?? 0) * Math.PI / 180;
 			const [start, end] = row.ranges?.[0] ?? [scene.start, scene.end];
 			for (const [key, elapsed] of [['animation-0', ms - start], ['animation-1', end - ms]] as const) {
 				const animation = parseAnimation(s[key]);
-				if (animation && animation.enabled !== false && animation.duration)
-					alpha *= Math.max(0, Math.min(1, elapsed / animation.duration));
+				if (!animation || animation.enabled === false || !animation.duration) continue;
+				const t = Math.max(0, Math.min(1, (elapsed - (animation.delay ?? 0)) / animation.duration));
+				const distance = (1 - t) * (animation.intensity ?? 1) * (animation.reverse ? -1 : 1);
+				const variant = animation.variant;
+				if (variant >= 1 && variant <= 7) {
+					if ([1, 2, 5, 6].includes(variant)) dx += distance * w * (variant === 2 ? -1 : 1);
+					if (variant === 3 || variant === 5) dy += distance * h;
+					if (variant === 4) dy -= distance * h;
+					if (variant === 6) dy -= h * 0.25 * (animation.intensity ?? 1) * Math.sin(Math.PI * t);
+					if (variant === 7) dy += h * distance * (1 - 0.45 * Math.abs(Math.sin(3 * Math.PI * t)));
+					alpha *= Math.min(1, 5 * t);
+				} else {
+					if (variant === 8) scale *= Math.max(0.01, 1 - 0.7 * Math.abs(distance));
+					if (variant === 9) scale *= 1 + 1.4 * Math.abs(distance);
+					if (variant === 11) angle -= distance * 0.87;
+					alpha *= t;
+				}
+			}
+			const loop = parseAnimation(s['animation-2']);
+			if (loop && loop.enabled !== false) {
+				const phase = 2 * Math.PI * (ms - start) * (loop.repeat ?? 1) / (loop.duration || end - start || 1);
+				const strength = loop.intensity ?? 1;
+				const wave = Math.sin(phase) * strength;
+				if (loop.variant === 0) scale *= 1 + 0.0225 * strength * (1 - Math.cos(phase));
+				if (loop.variant === 1) dy -= 15 * wave;
+				if (loop.variant === 2) dx += 28 * wave;
+				if (loop.variant === 3) {
+					dx += 17 * Math.cos(phase) * strength;
+					dy += 14 * wave;
+				}
+				if (loop.variant === 5) angle += 0.055 * wave;
 			}
 			const size = Number(s['font-size']) || 40;
+			ctx.save();
 			const x = w / 2 + Number(s['horizontal-position'] || 0);
 			const y = h / 2 + Number(s['vertical-position'] || 0);
+			ctx.translate(x + dx, y + dy);
+			ctx.rotate(angle);
+			ctx.scale(scale, scale);
+			ctx.translate(-x, -y);
 			ctx.font = size + 'px "' + (s['font-family'] || 'Helvetica') + '", sans-serif';
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'middle';
@@ -198,7 +235,11 @@ export class IOSScene {
 			const top = y - lines.length * lineHeight / 2;
 			lines.forEach((line, i) => ctx.fillText(line, x, top + (i + 0.5) * lineHeight, w * 0.94));
 			const box: [number, number, number, number] = [x - span / 2, top, span, lines.length * lineHeight];
-			layers.push({ id: row.id, frame: box, ink: box, transform: [1, 0, 0, 1, 0, 0], opacity: alpha, collisionY: 0, background: null });
+			ctx.restore();
+			const a = scale * Math.cos(angle), b = scale * Math.sin(angle);
+			layers.push({ id: row.id, frame: box, ink: box,
+				transform: [a, b, -b, a, x + dx - a * x + b * y, y + dy - b * x - a * y],
+				opacity: alpha, collisionY: 0, background: null });
 		}
 		ctx.restore();
 		return { width: w, height: h, layers };

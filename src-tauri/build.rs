@@ -40,7 +40,7 @@ fn main() {
             .file("src/media/ios.m")
             .flag("-fobjc-arc")
             .compile("qc_ios");
-        for framework in ["AVFoundation", "Foundation", "CoreMedia", "CoreGraphics"] {
+        for framework in ["AVFoundation", "Foundation", "CoreMedia", "CoreGraphics", "UIKit"] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }
     }

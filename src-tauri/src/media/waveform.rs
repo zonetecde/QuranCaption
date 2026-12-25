@@ -1,5 +1,33 @@
 use crate::utils::path;
 
+/// Lit les pics déjà agrégés par AVAssetReader sur un fil de travail.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
+    use std::ffi::{c_char, c_void, CString};
+    extern "C" {
+        fn qc_peaks(source: *const c_char, count: *mut usize) -> *mut f32;
+        fn free(ptr: *mut c_void);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = CString::new(file_path).map_err(|e| e.to_string())?;
+        let mut count = 0;
+        // AVFoundation fournit une copie contiguë dont la durée de vie est limitée à cet appel.
+        unsafe {
+            let peaks = qc_peaks(path.as_ptr(), &mut count);
+            if peaks.is_null() {
+                return Err("AVFoundation: audio unavailable".to_string());
+            }
+            let values = std::slice::from_raw_parts(peaks, count).to_vec();
+            free(peaks.cast());
+            Ok(values)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(not(target_os = "ios"))]
 /// Extrait une forme d'onde simplifiée (pics normalisés) d'un fichier audio.
 #[tauri::command]
 pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {

@@ -183,7 +183,25 @@ fn extract_timeline_video_thumbnails(
             temporary_path.clone(),
         ]);
     }
+    #[cfg(not(target_os = "ios"))]
     let (ffmpeg_succeeded, ffmpeg_error) = run_media_ffmpeg(&arguments)?;
+    #[cfg(target_os = "ios")]
+    let (ffmpeg_succeeded, ffmpeg_error) = {
+        use std::ffi::{c_char, CString};
+        extern "C" {
+            fn qc_thumbnail(source: *const c_char, dest: *const c_char, ms: i64, w: u32, h: u32) -> bool;
+        }
+        let source = CString::new(source).map_err(|e| e.to_string())?;
+        let mut success = true;
+        for (frame, file) in missing.iter().zip(&temporary_paths) {
+            let path = CString::new(file.as_str()).map_err(|e| e.to_string())?;
+            // Les deux chemins restent valides jusqu'à la fin de l'écriture synchrone.
+            success &= unsafe {
+                qc_thumbnail(source.as_ptr(), path.as_ptr(), frame.timestamp_ms as i64, width, height)
+            };
+        }
+        (success, String::from("AVFoundation thumbnail extraction failed"))
+    };
     for (thumbnail, temporary_path) in missing.iter().zip(&temporary_paths) {
         if !is_cached_timeline_thumbnail(temporary_path) {
             continue;

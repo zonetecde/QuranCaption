@@ -18,6 +18,20 @@ import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistr
 export const prerender = true;
 export const ssr = false;
 
+if (import.meta.env.VITE_IOS_SMOKE === '1' && import.meta.env.TAURI_ENV_PLATFORM === 'ios') {
+	/** Conserve les erreurs de démarrage avant le montage de l'éditeur sur simulateur.
+	 * @param {unknown} reason Erreur non interceptée.
+	 * @returns {Promise<void>} Diagnostic joint aux captures.
+	 */
+	async function report(reason: unknown) {
+		const { writeTextFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
+		await writeTextFile('ios-boot.log', String(reason) + '\n' + (reason as Error)?.stack + '\n',
+			{ baseDir: BaseDirectory.Document, append: true }).catch(console.error);
+	}
+	window.addEventListener('error', (event) => void report(event.error));
+	window.addEventListener('unhandledrejection', (event) => void report(event.reason));
+}
+
 initializeClassRegistry();
 
 let exportsLoaded = false;

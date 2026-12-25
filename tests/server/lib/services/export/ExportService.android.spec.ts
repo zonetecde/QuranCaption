@@ -10,8 +10,7 @@ vi.mock('@tauri-apps/api/core', async (original) => ({
 }));
 vi.mock('$lib/platform/capabilities', async (original) => ({
 	...(await original<typeof import('$lib/platform/capabilities')>()),
-	isAndroid: true,
-	isMobile: true
+	isAndroid: true
 }));
 vi.mock('$lib/services/project/ProjectService', () => ({
 	ProjectService: { ensureFolder: vi.fn(async () => '/data/exports') }

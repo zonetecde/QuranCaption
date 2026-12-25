@@ -2,7 +2,7 @@
 	import toast from 'svelte-5-french-toast';
 	import { translationLock } from '$lib/editor/translations/translationEdits';
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
-	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
+	import { desktopShortcuts, isAndroid, isIOS } from '$lib/platform/capabilities';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -1104,6 +1104,7 @@
 		class:invalid={draft !== null && !draft.plan}
 		class:compact
 		class:android={isAndroid && !exporting}
+		class:ios={isIOS}
 		class:touch={display.touchControls}
 		class:pin-links={pinned}
 		style:--export-grip={exportGrip + 'px'}
@@ -2126,6 +2127,17 @@
 		flex-basis: var(--sizing, 0px);
 		flex-shrink: 0;
 		min-height: var(--sizing, var(--row-height));
+	}
+	/* WebKit peut résoudre la hauteur en pourcentage avant la répartition des pistes. */
+	.ios .lane {
+		display: flex;
+	}
+	.ios .lane > :global(.track-left-part) {
+		height: auto;
+		align-self: stretch;
+	}
+	.ios .lane.resizable > :global(.track-left-part) {
+		margin-bottom: -1px;
 	}
 	.lane.resizable {
 		border-bottom: 1px solid var(--timeline-track-border);

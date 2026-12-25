@@ -133,6 +133,16 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 						errors.push('Missing subtitles workspace');
 					if (screen === 'translations' && !document.querySelector('#translations-workspace [data-translation-clip-id]'))
 						errors.push('Missing translation row');
+					if (screen === 'video' || screen === 'subtitles') {
+						const lanes = document.querySelectorAll<HTMLElement>('.lane[data-lane]');
+						if (!lanes.length) errors.push('Timeline missing: ' + screen);
+						for (const lane of lanes) {
+							const header = lane.querySelector('.track-left-part')?.getBoundingClientRect();
+							const row = lane.getBoundingClientRect();
+							if (!header || Math.abs(header.top - row.top) > 1 || Math.abs(header.bottom - row.bottom) > 1)
+								errors.push(screen + ' ' + lane.dataset.kind + ': ' + header?.height + ' / ' + row.height);
+						}
+					}
 					if (screen === 'video') {
 						try {
 							const canvas = document.querySelector<HTMLCanvasElement>('#preview canvas');
@@ -152,9 +162,10 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 				const shell = document.querySelector<HTMLElement>('[data-display]')!;
 				const nav = shell.querySelector('main nav[data-tauri-drag-region]')!.getBoundingClientRect();
 				const rect = shell.getBoundingClientRect();
-				if (nav.bottom * innerWidth / rect.width > innerHeight + 1) errors.push('Bottom navigation clipped');
+				const bottom = (nav.bottom + parseFloat(getComputedStyle(shell).paddingBottom)) * innerWidth / rect.width;
+				if (Math.abs(bottom - window.screen.height) > 2) errors.push('Bottom navigation misplaced: ' + bottom);
 				await writeTextFile(await v4Path('ios-checks.json'), JSON.stringify({
-					checks, errors, rect, nav, innerWidth, innerHeight, padding: getComputedStyle(shell).padding
+					checks, errors, rect, nav, innerWidth, innerHeight, screenHeight: window.screen.height, padding: getComputedStyle(shell).padding
 				}));
 				const revision = project.clone();
 				revision.detail.id = Utilities.randomId();

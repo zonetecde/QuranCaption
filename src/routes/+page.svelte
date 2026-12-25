@@ -65,11 +65,10 @@
 			: 1;
 		if (isMobile) styles.setProperty('--ui-scale', String(scale));
 		if (display.visibleHeight) {
-			// WebKit tient déjà compte du zoom racine dans les unités de hauteur de la fenêtre.
-			const height = isIOS && display.visibleHeight >= display.height * 0.8
-				? '100dvh'
-				: display.visibleHeight / scale + 'px';
-			styles.setProperty('--visible-height', height);
+			// Sur iPhone plein écran, WebKit retire parfois les zones sûres déjà réservées par le shell.
+			const fullscreen = isIOS && screen.width === display.width && display.visibleHeight >= display.height - 1;
+			const height = fullscreen ? screen.height : display.visibleHeight;
+			styles.setProperty('--visible-height', height / scale + 'px');
 		}
 		return () => {
 			styles.removeProperty('--ui-scale');

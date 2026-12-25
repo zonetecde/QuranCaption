@@ -10,7 +10,7 @@ import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { isAndroid, isIOS, isMobile } from '$lib/platform/capabilities';
+import { isAndroid, isIOS } from '$lib/platform/capabilities';
 import {
 	type default as Exportation,
 	ExportKind,
@@ -150,7 +150,8 @@ export default class ExportQueue {
 
 	/** @returns {number} Nombre maximal de rendus vidéo simultanés pour cette fenêtre. */
 	static videoConcurrency(): number {
-		return !isMobile && globalState.settings?.exportSettings.parallelVideoExports !== false
+		if (isIOS) return 1;
+		return !isAndroid && globalState.settings?.exportSettings.parallelVideoExports !== false
 			? 2
 			: 1;
 	}
@@ -297,7 +298,7 @@ export default class ExportQueue {
 			if (isAndroid && globalState.uiState.activeExportId === exportId) {
 				globalState.uiState.activeExportId = null;
 				await invoke('stop_android_export_foreground_service', { exportId });
-			} else if (!isMobile) {
+			} else if (!isAndroid && !isIOS) {
 				const worker = (await getAllWindows()).find((win) => win.label === exportId);
 				await worker?.close();
 			}

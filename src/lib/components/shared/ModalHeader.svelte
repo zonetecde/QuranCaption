@@ -44,12 +44,11 @@
 		{/if}
 	</div>
 	{@render actions?.()}
-	{#if task?.active}
-		<button
-			class="icon-button material-icons"
-			aria-label={taskMessages($LL.editor).taskMinimize()}
-			onclick={() => task.hide()}>remove</button
-		>
+	{#if task?.active || task?.options}
+		<button class="minimize" class:running={task.active} onclick={() => task.hide()}>
+			<span class="material-icons" aria-hidden="true">remove</span>
+			<span>{taskMessages($LL.editor).taskMinimize()}</span>
+		</button>
 	{/if}
 	{#if close}<CloseButton onclick={close} label={closeLabel} {disabled} />{/if}
 </header>
@@ -84,6 +83,42 @@
 		font-size: 21px;
 		color: var(--accent-primary);
 		background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+	}
+	.minimize {
+		display: flex;
+		align-items: center;
+		flex: none;
+		gap: 4px;
+		padding: 0 10px 0 6px;
+		min-height: 34px;
+		border-radius: 9px;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--accent-primary);
+		background: var(--bg-accent);
+		cursor: pointer;
+	}
+	.minimize .material-icons {
+		width: 22px;
+		height: 22px;
+		background: transparent;
+	}
+	.minimize:hover,
+	.minimize:focus-visible {
+		outline: 1px solid currentColor;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.minimize.running {
+			animation: highlight 1.2s ease-out 3;
+		}
+	}
+	@keyframes highlight {
+		from {
+			box-shadow: 0 0 0 1px currentColor;
+		}
+		to {
+			box-shadow: 0 0 0 6px transparent;
+		}
 	}
 	.danger {
 		color: var(--color-red-400);

@@ -35,9 +35,7 @@
 	};
 	const copy = $derived($LL.editor);
 	const t = $derived(taskMessages(copy));
-	const visible = $derived(
-		tasks.items.filter((task) => task.minimized || task.options.session?.method !== 'manual')
-	);
+	const visible = $derived(tasks.items.filter((task) => task.minimized));
 	let confirming = $state(false);
 
 	/** @param {ToolTask} task Traitement ciblé. @returns {Promise<void>} Annule uniquement le lancement confirmé. */
@@ -83,10 +81,7 @@
 
 	/** @param {ToolTask} task Fenêtre à retrouver. @returns {Promise<void>} Sauvegarde avant toute navigation explicite. */
 	async function open(task: ToolTask) {
-		if (!task.minimized) {
-			task.hide();
-			return;
-		}
+		if (!task.minimized) return;
 		if (task.error) toast.error(task.error);
 		if (task.stopped) {
 			task.remove();
@@ -116,7 +111,7 @@
 	}
 </script>
 
-{#if visible.length}
+{#if tasks.items.length}
 	<div
 		class="safe-area"
 		hidden={confirming}
@@ -162,7 +157,7 @@
 					cancelled: t.taskCancelled(),
 					failed: t.taskFailed()
 				}}
-				<div class="pill" data-state={state}>
+				<div class="pill" data-state={state} bind:this={task.pill}>
 					<button
 						class="body"
 						title={task.error || task.options.title + ' · ' + task.options.project.detail.name}
@@ -231,7 +226,6 @@
 		border: 1px solid color-mix(in srgb, var(--tone) 42%, var(--border-color));
 		border-radius: 24px;
 		padding: 4px 6px;
-		animation: enter 0.24s ease-out;
 	}
 	[data-state='done'] {
 		--tone: #30b67a;
@@ -324,6 +318,9 @@
 		}
 	}
 	@media (prefers-reduced-motion: no-preference) {
+		.pill {
+			animation: enter 0.24s ease-out;
+		}
 		.loading::after {
 			animation: rotate 0.9s linear infinite;
 		}
@@ -336,7 +333,6 @@
 	@keyframes enter {
 		from {
 			opacity: 0;
-			transform: translateY(-8px) scale(0.8);
 		}
 	}
 </style>

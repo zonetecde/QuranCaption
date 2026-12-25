@@ -1,5 +1,5 @@
 import { taskMessages } from '$lib/i18n/tasks';
-import { getContext } from 'svelte';
+import { getContext, tick } from 'svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import type { Project } from '$lib/classes/project/Project';
@@ -30,6 +30,8 @@ export class ToolTask {
 	options!: Options;
 	active = $state(false);
 	minimized = $state(false);
+	pill?: HTMLElement;
+	private motion?: Animation;
 	stopped = $state(false);
 	waiting = $state(false);
 	queued = $state(false);
@@ -73,8 +75,6 @@ export class ToolTask {
 		this.error = '';
 		this.active = true;
 		if (!tasks.items.includes(this)) tasks.items.push(this);
-		// Le premier prompt doit rester accessible pour la copie.
-		if (options.session?.method !== 'manual') this.hide();
 		return true;
 	}
 
@@ -99,24 +99,48 @@ export class ToolTask {
 		return !this.stopped;
 	}
 
+	/** @param {boolean} opening Sens du trajet. @returns {Animation | undefined} Animation entre la fenêtre et sa pastille. */
+	private animate(opening: boolean) {
+		this.motion?.cancel();
+		const panel = this.host?.querySelector<HTMLElement>('.modal-surface');
+		if (!panel || !this.pill || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const from = panel.getBoundingClientRect();
+		const to = this.pill.getBoundingClientRect();
+		if (!from.width || !from.height || !to.width) return;
+		// Les rectangles sont en pixels écran, y compris lorsque l’interface est zoomée.
+		const zoom = from.width / panel.offsetWidth || 1;
+		const x = (to.left + to.width / 2 - from.left - from.width / 2) / zoom;
+		const y = (to.top + to.height / 2 - from.top - from.height / 2) / zoom;
+		this.motion = panel.animate(
+			[
+				{ opacity: 1, transform: 'none' },
+				{
+					opacity: 0,
+					transform: `translate(${x}px, ${y}px) scale(${to.width / from.width}, ${to.height / from.height})`
+				}
+			],
+			{ duration: 210, direction: opening ? 'reverse' : 'normal', easing: 'ease-in' }
+		);
+		return this.motion;
+	}
+
 	/** @returns {void} Détache la fenêtre sans détruire ses réponses en attente. */
 	hide() {
 		const host = this.host;
+		if (this.minimized) return;
 		this.minimized = true;
 		if (!host?.isConnected) return;
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches || !this.active || this.closed) {
-			host.remove();
-			return;
-		}
 		host.inert = true;
-		const motion = host.animate(
-			[{ opacity: 1 }, { opacity: 0, transform: 'translate(-35vw,38vh) scale(.15)' }],
-			{ duration: 185, easing: 'ease-in' }
-		);
-		motion.onfinish = () => {
-			if (this.minimized) host.remove();
-			host.inert = false;
-		};
+		// Attendre que le tiroir ait placé la pastille, même quand plusieurs tâches sont ouvertes.
+		void tick().then(() => {
+			if (!this.minimized || !host.isConnected) return;
+			const motion = this.animate(false);
+			if (motion)
+				motion.onfinish = () => {
+					if (this.minimized) host.remove();
+				};
+			else host.remove();
+		});
 	}
 
 	/** @returns {void} Réaffiche la fenêtre et son état courant. */
@@ -124,6 +148,7 @@ export class ToolTask {
 		if (this.host) {
 			this.host.inert = false;
 			document.body.appendChild(this.host);
+			this.animate(true);
 		}
 		this.minimized = false;
 	}
@@ -142,7 +167,6 @@ export class ToolTask {
 	complete() {
 		if (this.waiting && !this.options.audio) void this.finish();
 		this.closed = true;
-		this.hide();
 	}
 
 	/** @returns {void} Libère la fenêtre et le document. */
@@ -175,9 +199,11 @@ export class ToolTask {
 			this.lock = undefined;
 			this.active = false;
 			if (this.stopped || this.closed) {
-				this.hide();
-				this.dispose?.();
-				this.disposed = true;
+				if (!this.minimized) this.remove();
+				else {
+					this.dispose?.();
+					this.disposed = true;
+				}
 			}
 		}
 	}

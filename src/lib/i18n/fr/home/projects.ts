@@ -2,22 +2,22 @@ export default {
 	migration: {
 		fillPreviews: 'Générer les miniatures manquantes',
 		previewHint:
-			'Les miniatures illustrent chaque projet sur la page d’accueil et la rendent plus agréable à parcourir. Sur un PC peu performant, leur génération peut ralentir le transfert.',
-		previewChoice: 'Pour quels projets souhaitez-vous générer les miniatures ?',
+			'Tous les projets seront transférés. Ce choix concerne uniquement la création des miniatures.',
+		previewChoice: 'Miniatures sur la page d’accueil',
 		allPreviews: 'Tous les projets',
 		recentPreviews: 'Les 30 derniers projets modifiés',
-		noPreviews: 'Aucun projet',
+		noPreviews: 'Ignorer les miniatures pour le moment',
 		generating: 'Génération des miniatures',
 		created: 'Miniatures créées',
 
 		entry: 'Transférer mes anciens projets',
-		title: 'Retrouvez vos projets dans Quran Caption 4',
-		safe: 'Chaque projet est copié séparément. Vos originaux restent disponibles dans Quran Caption 3 ou Minbar Caption. Aucune sauvegarde manuelle n’est nécessaire.',
+		title: 'Bienvenue dans Quran Caption 4',
+		safe: 'Nous avons retrouvé vos projets des versions précédentes. Sélectionnez « Transférer tous les projets » pour continuer à les modifier ici. Vos projets d’origine resteront intacts.',
 		linkedMedia:
-			'Vos projets d’origine restent intacts. Quran Caption 4 utilise les fichiers multimédias existants sans les copier. Gardez ces fichiers à leur emplacement actuel.',
+			'Gardez vos fichiers audio, vidéos et images à leur emplacement actuel. Les deux versions utilisent les mêmes fichiers.',
 		warningClose:
 			'Attention, les projets non transférés n’apparaîtront pas dans Quran Caption 4. Nous vous conseillons de les transférer maintenant. Vous pourrez reprendre depuis Paramètres → Aide et à propos.',
-		start: 'Tout transférer',
+		start: 'Transférer tous les projets',
 		skip: 'Fermer sans transférer',
 		choose: 'Choisir plutôt une sauvegarde V3 JSON ou ZIP',
 		denied: 'Lecture impossible',

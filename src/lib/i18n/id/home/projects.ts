@@ -2,22 +2,22 @@ export default {
 	migration: {
 		fillPreviews: 'Buat gambar mini yang belum ada',
 		previewHint:
-			'Gambar mini mempercantik halaman beranda dan memudahkan Anda mengenali proyek. Pembuatannya dapat memperlambat transfer di komputer dengan kinerja rendah.',
-		previewChoice: 'Buat gambar mini untuk proyek mana?',
+			'Semua proyek akan ditransfer. Pilihan ini hanya menentukan proyek mana yang memiliki gambar mini di beranda.',
+		previewChoice: 'Gambar mini di beranda',
 		allPreviews: 'Semua proyek',
 		recentPreviews: '30 proyek yang terakhir diedit',
-		noPreviews: 'Tidak ada',
+		noPreviews: 'Lewati gambar mini untuk saat ini',
 		generating: 'Membuat gambar mini',
 		created: 'Gambar mini dibuat',
 
 		entry: 'Transfer proyek lama',
-		title: 'Bawa proyek Anda ke Quran Caption 4',
-		safe: 'Setiap proyek disalin secara terpisah. Proyek asli tetap tersedia di Quran Caption 3 atau Minbar Caption. Anda tidak perlu mencadangkan secara manual.',
+		title: 'Selamat datang di Quran Caption 4',
+		safe: 'Kami menemukan proyek Anda dari versi sebelumnya. Pilih “Transfer semua proyek” untuk melanjutkan pengeditan di sini. Proyek asli Anda tidak akan berubah.',
 		linkedMedia:
-			'Proyek asli Anda tetap utuh. Quran Caption 4 menggunakan file media yang ada tanpa menyalinnya. Biarkan file tersebut di foldernya saat ini.',
+			'Biarkan audio, video, dan gambar di foldernya saat ini. Kedua versi menggunakan file yang sama.',
 		warningClose:
 			'Proyek yang belum ditransfer tidak akan muncul di Quran Caption 4. Sebaiknya transfer sekarang. Anda juga dapat melanjutkan melalui Pengaturan → Bantuan dan tentang.',
-		start: 'Transfer semua',
+		start: 'Transfer semua proyek',
 		skip: 'Tutup tanpa mentransfer',
 		choose: 'Pilih cadangan V3 berformat JSON atau ZIP sebagai gantinya',
 		denied: 'Tidak dapat membaca',

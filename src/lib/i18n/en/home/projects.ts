@@ -2,22 +2,22 @@ export default {
 	migration: {
 		fillPreviews: 'Generate missing thumbnails',
 		previewHint:
-			'Thumbnails make the home page more inviting and help you recognize your projects. Generating them can slow down the transfer on less powerful computers.',
-		previewChoice: 'Which projects should get thumbnails?',
+			'All projects will transfer. This choice only affects which projects get thumbnails.',
+		previewChoice: 'Home page thumbnails',
 		allPreviews: 'All projects',
 		recentPreviews: '30 most recently edited',
-		noPreviews: 'None',
+		noPreviews: 'Skip thumbnails for now',
 		generating: 'Generating thumbnails',
 		created: 'Thumbnails created',
 
 		entry: 'Transfer older projects',
-		title: 'Bring your projects to Quran Caption 4',
-		safe: 'Each project gets an independent copy. Your originals stay available in Quran Caption 3 or Minbar Caption. No manual backup is needed.',
+		title: 'Welcome to Quran Caption 4',
+		safe: 'We found your projects from earlier versions. Select “Transfer all projects” to keep editing them here. Your original projects will stay untouched.',
 		linkedMedia:
-			'Your original projects stay intact. Quran Caption 4 uses the existing media files without copying them. Keep those files in their current folders.',
+			'Keep your audio, videos and images in their current folders. Both versions use the same files.',
 		warningClose:
 			'Your remaining projects won’t appear in Quran Caption 4 until you transfer them. We recommend doing it now. You can also resume from Settings → Help & about.',
-		start: 'Transfer all',
+		start: 'Transfer all projects',
 		skip: 'Close without transferring',
 		choose: 'Choose V3 JSON or ZIP backup instead',
 		denied: 'Unable to read',

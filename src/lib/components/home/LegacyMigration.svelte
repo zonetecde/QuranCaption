@@ -18,7 +18,6 @@
 	} from '$lib/services/project/migration/transfer';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { migrationThumbnail, readThumbnail } from '$lib/services/project/projectThumbnail';
-	import StyleInfo from '../projectEditor/tabs/styleEditor/StyleInfo.svelte';
 	import Progress from '../shared/Progress.svelte';
 	import Dialog from '../shared/Dialog.svelte';
 	import Icon from '../shared/Icon.svelte';
@@ -251,10 +250,11 @@
 	>
 		<Dialog close={dismiss} showClose={!running}>
 			<div class="flex flex-col gap-4 text-primary">
-				<div class="flex items-center gap-2 text-accent-primary text-sm font-semibold">
-					<Icon name="Copy" size={19} /> Quran Caption 4
-				</div>
-				<h2 id="dialog-heading" class="text-xl font-semibold leading-tight">
+				<h2
+					id="dialog-heading"
+					class="flex items-center gap-2 pe-6 text-xl font-semibold leading-tight"
+				>
+					<span class="text-accent-primary"><Icon name="Copy" size={20} /></span>
 					{confirming
 						? $LL.common.confirmation()
 						: generating
@@ -265,7 +265,9 @@
 									? copy.converting()
 									: results.length
 										? copy.report()
-										: copy.title()}
+										: automatic
+											? copy.title()
+											: copy.entry()}
 				</h2>
 				{#if confirming}
 					<p role="alert" class="text-sm leading-relaxed">{copy.warningClose()}</p>
@@ -318,6 +320,9 @@
 							{copy.denied()} — {denied.join(', ')}
 						</p>{/if}
 					{#if !results.length}
+						{#if sources.length}
+							<p class="text-sm leading-relaxed">{copy.safe()}</p>
+						{/if}
 						<div class="grid gap-2">
 							{#each [...new Set(sources.map((s) => s.origin))] as origin}
 								<div
@@ -329,15 +334,11 @@
 								</div>
 							{:else}<p>{copy.empty()}</p>{/each}
 						</div>
-						<p class="text-sm leading-relaxed">{isAndroid ? copy.safe() : copy.linkedMedia()}</p>
 						{#if !isAndroid && sources.length}
+							<p class="text-sm leading-relaxed text-secondary">{copy.linkedMedia()}</p>
 							<fieldset class="grid gap-1 text-sm">
-								<legend class="mb-2 font-semibold"
-									><span class="flex items-center gap-1.5"
-										>{copy.previewChoice()}
-										<StyleInfo icon="ⓘ" description={copy.previewHint()} /></span
-									></legend
-								>
+								<legend class="mb-1 font-semibold">{copy.previewChoice()}</legend>
+								<p class="mb-1 text-sm text-secondary">{copy.previewHint()}</p>
 								{#each ['recentPreviews', 'allPreviews', 'noPreviews'] as const as option}
 									<label
 										class="flex items-center gap-2 rounded-lg bg-primary px-3 py-2 cursor-pointer"

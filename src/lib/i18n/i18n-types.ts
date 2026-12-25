@@ -18150,11 +18150,11 @@ type RootTranslation = {
 			 */
 			fillPreviews: string;
 			/**
-			 * T​h​u​m​b​n​a​i​l​s​ ​m​a​k​e​ ​t​h​e​ ​h​o​m​e​ ​p​a​g​e​ ​m​o​r​e​ ​i​n​v​i​t​i​n​g​ ​a​n​d​ ​h​e​l​p​ ​y​o​u​ ​r​e​c​o​g​n​i​z​e​ ​y​o​u​r​ ​p​r​o​j​e​c​t​s​.​ ​G​e​n​e​r​a​t​i​n​g​ ​t​h​e​m​ ​c​a​n​ ​s​l​o​w​ ​d​o​w​n​ ​t​h​e​ ​t​r​a​n​s​f​e​r​ ​o​n​ ​l​e​s​s​ ​p​o​w​e​r​f​u​l​ ​c​o​m​p​u​t​e​r​s​.
+			 * A​l​l​ ​p​r​o​j​e​c​t​s​ ​w​i​l​l​ ​t​r​a​n​s​f​e​r​.​ ​T​h​i​s​ ​c​h​o​i​c​e​ ​o​n​l​y​ ​a​f​f​e​c​t​s​ ​w​h​i​c​h​ ​p​r​o​j​e​c​t​s​ ​g​e​t​ ​t​h​u​m​b​n​a​i​l​s​.
 			 */
 			previewHint: string;
 			/**
-			 * W​h​i​c​h​ ​p​r​o​j​e​c​t​s​ ​s​h​o​u​l​d​ ​g​e​t​ ​t​h​u​m​b​n​a​i​l​s​?
+			 * H​o​m​e​ ​p​a​g​e​ ​t​h​u​m​b​n​a​i​l​s
 			 */
 			previewChoice: string;
 			/**
@@ -18166,7 +18166,7 @@ type RootTranslation = {
 			 */
 			recentPreviews: string;
 			/**
-			 * N​o​n​e
+			 * S​k​i​p​ ​t​h​u​m​b​n​a​i​l​s​ ​f​o​r​ ​n​o​w
 			 */
 			noPreviews: string;
 			/**
@@ -18182,15 +18182,15 @@ type RootTranslation = {
 			 */
 			entry: string;
 			/**
-			 * B​r​i​n​g​ ​y​o​u​r​ ​p​r​o​j​e​c​t​s​ ​t​o​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​4
+			 * W​e​l​c​o​m​e​ ​t​o​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​4
 			 */
 			title: string;
 			/**
-			 * E​a​c​h​ ​p​r​o​j​e​c​t​ ​g​e​t​s​ ​a​n​ ​i​n​d​e​p​e​n​d​e​n​t​ ​c​o​p​y​.​ ​Y​o​u​r​ ​o​r​i​g​i​n​a​l​s​ ​s​t​a​y​ ​a​v​a​i​l​a​b​l​e​ ​i​n​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​3​ ​o​r​ ​M​i​n​b​a​r​ ​C​a​p​t​i​o​n​.​ ​N​o​ ​m​a​n​u​a​l​ ​b​a​c​k​u​p​ ​i​s​ ​n​e​e​d​e​d​.
+			 * W​e​ ​f​o​u​n​d​ ​y​o​u​r​ ​p​r​o​j​e​c​t​s​ ​f​r​o​m​ ​e​a​r​l​i​e​r​ ​v​e​r​s​i​o​n​s​.​ ​S​e​l​e​c​t​ ​“​T​r​a​n​s​f​e​r​ ​a​l​l​ ​p​r​o​j​e​c​t​s​”​ ​t​o​ ​k​e​e​p​ ​e​d​i​t​i​n​g​ ​t​h​e​m​ ​h​e​r​e​.​ ​Y​o​u​r​ ​o​r​i​g​i​n​a​l​ ​p​r​o​j​e​c​t​s​ ​w​i​l​l​ ​s​t​a​y​ ​u​n​t​o​u​c​h​e​d​.
 			 */
 			safe: string;
 			/**
-			 * Y​o​u​r​ ​o​r​i​g​i​n​a​l​ ​p​r​o​j​e​c​t​s​ ​s​t​a​y​ ​i​n​t​a​c​t​.​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​4​ ​u​s​e​s​ ​t​h​e​ ​e​x​i​s​t​i​n​g​ ​m​e​d​i​a​ ​f​i​l​e​s​ ​w​i​t​h​o​u​t​ ​c​o​p​y​i​n​g​ ​t​h​e​m​.​ ​K​e​e​p​ ​t​h​o​s​e​ ​f​i​l​e​s​ ​i​n​ ​t​h​e​i​r​ ​c​u​r​r​e​n​t​ ​f​o​l​d​e​r​s​.
+			 * K​e​e​p​ ​y​o​u​r​ ​a​u​d​i​o​,​ ​v​i​d​e​o​s​ ​a​n​d​ ​i​m​a​g​e​s​ ​i​n​ ​t​h​e​i​r​ ​c​u​r​r​e​n​t​ ​f​o​l​d​e​r​s​.​ ​B​o​t​h​ ​v​e​r​s​i​o​n​s​ ​u​s​e​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​s​.
 			 */
 			linkedMedia: string;
 			/**
@@ -18198,7 +18198,7 @@ type RootTranslation = {
 			 */
 			warningClose: string;
 			/**
-			 * T​r​a​n​s​f​e​r​ ​a​l​l
+			 * T​r​a​n​s​f​e​r​ ​a​l​l​ ​p​r​o​j​e​c​t​s
 			 */
 			start: string;
 			/**
@@ -37575,11 +37575,11 @@ export type TranslationFunctions = {
 			 */
 			fillPreviews: () => LocalizedString;
 			/**
-			 * Thumbnails make the home page more inviting and help you recognize your projects. Generating them can slow down the transfer on less powerful computers.
+			 * All projects will transfer. This choice only affects which projects get thumbnails.
 			 */
 			previewHint: () => LocalizedString;
 			/**
-			 * Which projects should get thumbnails?
+			 * Home page thumbnails
 			 */
 			previewChoice: () => LocalizedString;
 			/**
@@ -37591,7 +37591,7 @@ export type TranslationFunctions = {
 			 */
 			recentPreviews: () => LocalizedString;
 			/**
-			 * None
+			 * Skip thumbnails for now
 			 */
 			noPreviews: () => LocalizedString;
 			/**
@@ -37607,15 +37607,15 @@ export type TranslationFunctions = {
 			 */
 			entry: () => LocalizedString;
 			/**
-			 * Bring your projects to Quran Caption 4
+			 * Welcome to Quran Caption 4
 			 */
 			title: () => LocalizedString;
 			/**
-			 * Each project gets an independent copy. Your originals stay available in Quran Caption 3 or Minbar Caption. No manual backup is needed.
+			 * We found your projects from earlier versions. Select “Transfer all projects” to keep editing them here. Your original projects will stay untouched.
 			 */
 			safe: () => LocalizedString;
 			/**
-			 * Your original projects stay intact. Quran Caption 4 uses the existing media files without copying them. Keep those files in their current folders.
+			 * Keep your audio, videos and images in their current folders. Both versions use the same files.
 			 */
 			linkedMedia: () => LocalizedString;
 			/**
@@ -37623,7 +37623,7 @@ export type TranslationFunctions = {
 			 */
 			warningClose: () => LocalizedString;
 			/**
-			 * Transfer all
+			 * Transfer all projects
 			 */
 			start: () => LocalizedString;
 			/**

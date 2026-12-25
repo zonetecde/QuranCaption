@@ -10,6 +10,8 @@
 	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
+	import { isIOS } from '$lib/platform/capabilities';
+	import { IOSPlayer } from '$lib/platform/ios/player';
 	import { invoke } from '@tauri-apps/api/core';
 	import { fade } from 'svelte/transition';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -42,6 +44,7 @@
 		sampleUs: number;
 		geometry?: FrameGeometry;
 	};
+	const ios = isIOS ? new IOSPlayer() : undefined;
 	let status = $state.raw<PreviewStatus>();
 	let viewRevision = 0;
 	let viewport: PreviewView | undefined;
@@ -392,7 +395,7 @@
 			try {
 				if ('captions' in extra && Array.isArray(extra.captions))
 					await resolveWordGuides(extra.captions);
-				const response = await invoke<PreviewStatus>('native_preview', {
+				const response = ios ? await ios.send(action, extra) : await invoke<PreviewStatus>('native_preview', {
 					request: action === 'status' ? { action, knownGeometry } : { action, ...extra }
 				});
 				if (!mounted) return;
@@ -514,6 +517,10 @@
 	onMount(() => {
 		// Le lecteur peut être momentanément hors du document pendant un changement de projet.
 		const preview = marker.parentElement!.querySelector<HTMLElement>('#preview')!;
+		if (ios) {
+			ios.canvas.className = 'pointer-events-none absolute inset-0 w-full h-full';
+			preview.prepend(ios.canvas);
+		}
 		const dialogs = document.getElementsByClassName('modal-wrapper');
 		let emptySince: number | undefined;
 		let previous = '',
@@ -626,6 +633,7 @@
 		document.addEventListener('visibilitychange', update);
 		raf = requestAnimationFrame(tick);
 		return () => {
+			ios?.canvas.remove();
 			cancelAnimationFrame(raf);
 			clearTimeout(queued);
 			observer.disconnect();
@@ -643,7 +651,7 @@
 	});
 </script>
 
-<span bind:this={marker} class="native" class:ready hidden></span>
+<span bind:this={marker} class:native={!ios} class:ready hidden></span>
 {#if error}
 	<output>{formatTimelineError(error, $touchTimeline)}</output>
 {:else if loading || starting || seeking}

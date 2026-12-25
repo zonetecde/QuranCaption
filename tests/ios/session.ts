@@ -1,9 +1,15 @@
+import { documentDir, join } from '@tauri-apps/api/path';
+import { invoke } from '@tauri-apps/api/core';
+import { nativeMedia } from '$lib/render/nativeProject';
+import { IOSPlayer } from '$lib/platform/ios/player';
+import { record } from '$lib/platform/ios/record';
+import { TrackType } from '$lib/classes/enums';
 import { exists, writeTextFile } from '@tauri-apps/plugin-fs';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { v4Path } from '$lib/platform/appData';
 import { ProjectService } from '$lib/services/project/ProjectService';
-import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { PredefinedSubtitleTranslation } from '$lib/classes/translations/Translation.svelte';
 import { Edition } from '$lib/classes/translations/Edition';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
@@ -31,12 +37,23 @@ export async function checkSession(): Promise<void> {
 				const project = await ProjectService.createEmptyProject({ kind, name });
 				if (kind === 'recitation') {
 					const { videoStyle, timeline, projectTranslation } = project.content;
+					const path = await join(await documentDir(), 'fixture.mp4');
+					const duration = await invoke<number>('get_duration', { filePath: path });
+					if (Math.abs(duration - 3000) > 60) throw Error('AVFoundation duration ' + duration);
+					const asset = project.content.addAssetHeadless(path)!;
+					timeline.getTrack(TrackType.Video).clips = [new AssetClip(0, 3000, asset.id)];
 					const edition = new Edition('fr', 'fr', 'Test', 'French', 'ltr', '', '', '', '');
 					projectTranslation.addedTranslationEditions.push(edition);
 					await videoStyle.addStylesForEdition(edition);
 					const clip = new PredefinedSubtitleClip(0, 3000, 'Other', 'الْحَمْدُ لِلَّهِ');
 					clip.translations.fr = new PredefinedSubtitleTranslation('Louange à Allah');
 					timeline.getSubtitleTrack().clips = [clip];
+					for (const [id, y] of [['arabic', -110], ['fr', 100]] as const) {
+						const style = videoStyle.getStylesOfTarget(id);
+						style.setStyle('font-size', id === 'arabic' ? 100 : 68);
+						style.setStyle('vertical-position', y);
+						style.setStyle('text-color', '#ffffff');
+					}
 					videoStyle.getStylesOfTarget('arabic').setStyle('animation-0', JSON.stringify({ variant: 0, duration: 800 }));
 				}
 				await ProjectService.saveAndIndex(project);
@@ -54,6 +71,31 @@ export async function checkSession(): Promise<void> {
 				if (!rows.some((r) => r.id === 'fr' && r.runs.map((run) => run.text).join(' ').includes('Louange')))
 					throw Error('French translation missing');
 				checks.push('arabic', 'translation', 'animation');
+				if (!reopen) continue;
+				const media = nativeMedia(project, 24);
+				if (!media.videos.length) throw Error('Missing video track');
+				const player = new IOSPlayer();
+				player.canvas.className = 'fixed inset-x-0 top-1/3 w-full z-[99999]';
+				document.body.append(player.canvas);
+				await player.send('view', { view: { rect: [0, 0, 640, 360] }, viewRevision: 1 });
+				const start = await player.send('load', { media, captions, revision: 1, time: 0 });
+				const ready = await player.send('seek', { time: 1 });
+				const arabic = ready.geometry?.layers.find((l) => l.id === 'arabic');
+				if (start.geometry?.layers.find((l) => l.id === 'arabic')?.opacity !== 0 ||
+					arabic?.opacity !== 1 || !ready.geometry?.layers.some((l) => l.id === 'fr'))
+					throw Error('Unexpected preview geometry');
+				await player.send('play');
+				await new Promise((resolve) => setTimeout(resolve, 350));
+				const playing = await player.send('status');
+				if (!playing.playing || playing.time < 1.2) throw Error('Playback stopped');
+				await player.send('pause-at', { time: 1.5 });
+				checks.push('preview', 'seek', 'play', 'pause');
+				await writeTextFile(await v4Path('ios-preview.json'), JSON.stringify(checks));
+				await record(media, captions, {
+					dimensions: [640, 360], fps: 24, fpsDenominator: 1,
+					path: await join(await documentDir(), 'result.mp4'), ranges: [{ start: 0, end: 3000 }]
+				}, () => {});
+				checks.push('MP4');
 			}
 		}
 		await writeTextFile(reopen ? await v4Path('ios-reopened.json') : saved, JSON.stringify(checks));

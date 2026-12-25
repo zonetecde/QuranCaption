@@ -239,7 +239,17 @@ export class IOSScene {
 			const size = Number(s['font-size']) || 40;
 			ctx.save();
 			const x = w / 2 + Number(s['horizontal-position'] || 0);
-			const y = h / 2 + Number(s['vertical-position'] || 0);
+			let y = h / 2 + Number(s['vertical-position'] || 0);
+			// Même réserve verticale que dans le rendu natif des noms et de leur calligraphie.
+			const gap = Number(s['label-gap'] ?? 0);
+			if (row.id === 'surah-name:arabic' || row.id === 'reciter-name:arabic') {
+				const label = scene.rows.find((other) => row.id === other.id + ':arabic');
+				const height = label ? Number(label.styles['font-size'] || 40) * 1.25 : 0;
+				y -= (height + gap) / 2;
+			} else if (row.id === 'surah-name' || row.id === 'reciter-name') {
+				const height = s['plain-name'] ? 155 : 1.5 * Number(s['calligraphy-size'] ?? 0);
+				y += (height + gap) / 2;
+			}
 			ctx.translate(x + dx, y + dy);
 			ctx.rotate(angle);
 			ctx.scale(scale, scale);

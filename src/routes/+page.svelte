@@ -65,9 +65,9 @@
 			: 1;
 		if (isMobile) styles.setProperty('--ui-scale', String(scale));
 		if (display.visibleHeight) {
-			// Sur iPhone, la vue visuelle peut exclure les deux zones sûres déjà traitées en CSS.
+			// WebKit tient déjà compte du zoom racine dans les unités de hauteur de la fenêtre.
 			const height = isIOS && display.visibleHeight >= display.height * 0.8
-				? 'calc(100dvh / var(--ui-scale, 1))'
+				? '100dvh'
 				: display.visibleHeight / scale + 'px';
 			styles.setProperty('--visible-height', height);
 		}

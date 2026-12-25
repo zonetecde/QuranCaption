@@ -115,14 +115,20 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 				if (!await openProject(Promise.resolve(project))) throw Error('Cannot open editor');
 				showEditor();
 				project.projectEditorState.timeline.cursorPosition = 1500;
-				for (const [tab, screen] of [
-					[ProjectEditorTabs.VideoEditor, 'video'],
-					[ProjectEditorTabs.SubtitlesEditor, 'subtitles'],
-					[ProjectEditorTabs.Translations, 'translations'],
-					[ProjectEditorTabs.Animations, 'animations']
+				project.projectEditorState.subtitlesEditor.selectedSurah = 4;
+				project.projectEditorState.subtitlesEditor.selectedVerse = 25;
+				await new Promise(requestAnimationFrame);
+				for (const [tab, screen, index] of [
+					[ProjectEditorTabs.VideoEditor, 'video', 0],
+					[ProjectEditorTabs.SubtitlesEditor, 'subtitles', 1],
+					[ProjectEditorTabs.Translations, 'translations', 2],
+					[ProjectEditorTabs.Animations, 'animations', 4]
 				] as const) {
-					project.projectEditorState.currentTab = tab;
+					const nav = document.querySelectorAll<HTMLButtonElement>('main nav[data-tauri-drag-region] button');
+					if (!nav[index]) throw Error('Missing bottom navigation');
+					nav[index].click();
 					await new Promise((resolve) => setTimeout(resolve, 1500));
+					if (project.projectEditorState.currentTab !== tab) errors.push('Navigation failed: ' + screen);
 					if (screen === 'subtitles' && !document.querySelector('.desk .panel-center'))
 						errors.push('Missing subtitles workspace');
 					if (screen === 'translations' && !document.querySelector('#translations-workspace [data-translation-clip-id]'))
@@ -143,7 +149,13 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 					while (!await exists(captured)) await new Promise((resolve) => setTimeout(resolve, 250));
 				}
 				checks.push('editor');
-				await writeTextFile(await v4Path('ios-checks.json'), JSON.stringify({ checks, errors, viewport: [innerHeight, visualViewport?.height, document.querySelector('[data-display]')?.getBoundingClientRect().height, getComputedStyle(document.documentElement).getPropertyValue('--visible-height')] }));
+				const shell = document.querySelector<HTMLElement>('[data-display]')!;
+				const nav = shell.querySelector('main nav[data-tauri-drag-region]')!.getBoundingClientRect();
+				const rect = shell.getBoundingClientRect();
+				if (nav.bottom * innerWidth / rect.width > innerHeight + 1) errors.push('Bottom navigation clipped');
+				await writeTextFile(await v4Path('ios-checks.json'), JSON.stringify({
+					checks, errors, rect, nav, innerWidth, innerHeight, padding: getComputedStyle(shell).padding
+				}));
 				const revision = project.clone();
 				revision.detail.id = Utilities.randomId();
 				Object.assign(revision.projectEditorState.export, {

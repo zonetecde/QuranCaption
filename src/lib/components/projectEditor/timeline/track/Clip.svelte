@@ -83,7 +83,8 @@
 
 	let asset = $derived.by(() => {
 		const clipAssetId = (clip as AssetClip).assetId;
-		const clipAsset = globalState.currentProject?.content.getAssetById(clipAssetId);
+		const clipAsset =
+			placement?.previewAsset ?? globalState.currentProject?.content.getAssetById(clipAssetId);
 		if (!clipAsset) throw new Error(`Missing asset ${clipAssetId} for clip ${clip.id}`);
 		return clipAsset;
 	});
@@ -427,7 +428,13 @@
 			offset={0}
 		/>
 	{/if}
-	{#if timelineVideoThumbnails.length > 0}
+	{#if placement?.previewAsset && asset.type === AssetType.Image}
+		<img
+			class="pointer-events-none absolute inset-0 h-full w-full object-contain"
+			src={file}
+			alt=""
+		/>
+	{:else if timelineVideoThumbnails.length > 0}
 		<div class="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]">
 			{#each timelineVideoThumbnails as thumbnail (thumbnail.key)}
 				<div

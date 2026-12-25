@@ -9,7 +9,8 @@ import { capabilities, desktopShortcuts, isAndroid } from '$lib/platform/capabil
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { importAsset } from '../tabs/videoEditor/assetsManager/importAsset';
 import { isStyleWorkspace, AssetType, TrackType } from '$lib/classes/enums';
-import { type Asset } from '$lib/classes/media/Asset.svelte';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import type { Track } from '$lib/classes/timeline/tracks/Track.svelte';
 import { timelineStreams } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import { pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 import {
@@ -485,6 +486,32 @@ export function timelinePlacement(
 	document.addEventListener('pointerdown', start, options);
 	document.addEventListener('dblclick', insert, options);
 	if (capabilities.fileDrop) {
+		let file: { path: string; asset: Asset } | undefined;
+		let hover: { time: number; preferred?: Track } | undefined;
+		let frame: number | undefined;
+
+		/** @returns {void} Projette le média analysé à la dernière position survolée. */
+		function paintFile(): void {
+			frame = undefined;
+			if (!hover || !file || controller.signal.aborted) return;
+			const { asset } = file;
+			if (!asset.exists || asset.hasDurationLoadError() || asset.isDurationLoading()) return;
+			const plan = planTimelineDrop(project, asset, hover.time, {
+				preferred: hover.preferred,
+				preview: true
+			});
+			read().draft(plan ? { plan, types: mediaTypes(asset), snap: null } : null);
+		}
+
+		/** @returns {void} Retire uniquement la projection du fichier externe. */
+		function clearFilePreview(): void {
+			tracks.style.removeProperty('--file-drop-x');
+			if (frame !== undefined) cancelAnimationFrame(frame);
+			frame = undefined;
+			if (hover) read().draft(null);
+			hover = undefined;
+		}
+
 		const stop = getCurrentWebview().onDragDropEvent(async ({ payload }) => {
 			if (controller.signal.aborted) return;
 			if (
@@ -492,9 +519,26 @@ export function timelinePlacement(
 				globalState.uiState.isSettingsOpen ||
 				globalState.shared.autoSegmentationOpen
 			) {
-				tracks.style.removeProperty('--file-drop-x');
+				clearFilePreview();
+				file = undefined;
 				return;
 			}
+			if (payload.type === 'enter') {
+				clearFilePreview();
+				file = undefined;
+				const path = payload.paths.find((path) => !path.toLowerCase().endsWith('.json'));
+				if (path) {
+					const asset = new Asset(path);
+					if (asset.type !== AssetType.Unknown) {
+						file = { path, asset };
+						void asset.ensureDurationLoaded().then(() => {
+							if (file?.asset === asset && hover) frame ??= requestAnimationFrame(paintFile);
+						});
+					}
+				}
+			}
+			const prepared = file;
+			if (payload.type === 'drop') file = undefined;
 			const { x, y } = payload.position.toLogical(window.devicePixelRatio);
 			const node = document.elementFromPoint(x, y);
 			const left = x - tracks.getBoundingClientRect().left;
@@ -505,22 +549,26 @@ export function timelinePlacement(
 				!node.closest('#timeline, .timeline-ruler') ||
 				left < header
 			) {
-				tracks.style.removeProperty('--file-drop-x');
+				clearFilePreview();
 				return;
 			}
-			if (payload.type !== 'drop') {
-				tracks.style.setProperty('--file-drop-x', left + 'px');
-				return;
-			}
-			tracks.style.removeProperty('--file-drop-x');
 			// Figer le point de dépôt avant l’analyse asynchrone des fichiers.
 			let time = pixelsToTime(left + tracks.scrollLeft, view.zoom, header);
 			const id = node.closest<HTMLElement>('[data-lane]')?.dataset.trackId;
 			const preferred = timeline.tracks.find((track) => track.id === Number(id));
+			if (payload.type !== 'drop') {
+				tracks.style.setProperty('--file-drop-x', left + 'px');
+				if (file && (hover?.time !== time || hover.preferred !== preferred)) {
+					hover = { time, preferred };
+					frame ??= requestAnimationFrame(paintFile);
+				}
+				return;
+			}
+			clearFilePreview();
 			for (const path of payload.paths) {
 				if (lifetime?.aborted || globalState.currentProject !== project) return;
 				if (path.toLowerCase().endsWith('.json')) continue;
-				const asset = importAsset(project.content, path);
+				const asset = importAsset(project.content, prepared?.path === path ? prepared.asset : path);
 				if (!asset) continue;
 				await asset.ensureDurationLoaded();
 				if (lifetime?.aborted || globalState.currentProject !== project) return;
@@ -530,7 +578,7 @@ export function timelinePlacement(
 					!project.content.assets.includes(asset)
 				)
 					continue;
-				const plan = planTimelineDrop(project, asset, time, preferred ? { preferred } : undefined);
+				const plan = planTimelineDrop(project, asset, time, { preferred });
 				if (!plan) {
 					toast.error(get(touchTimeline).blocked());
 					continue;

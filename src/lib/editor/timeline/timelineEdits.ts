@@ -49,6 +49,7 @@ type LocatedClip = Span & { track: Track; clip: Clip; effectiveEnd: number };
 type TrackEdge = { type: TrackType; edge: 'above' | 'below'; track?: Track };
 type DropTarget = Track | TrackEdge;
 export type TimelinePlacement = Span & {
+	previewAsset?: Asset;
 	clip: Clip;
 	id: number;
 	track: Track;
@@ -767,7 +768,7 @@ export function planTimelineMove(
  * @param {Project} project Projet destinataire.
  * @param {Asset} asset Ressource du projet et flux préparés.
  * @param {number} time Origine du média en millisecondes.
- * @param {DropTarget | {preferred: Track}} [target] Piste visée, provisoire ou préférée sans écrasement.
+ * @param {DropTarget | {preferred: Track | undefined, preview?: boolean}} [target] Piste visée ou dépôt externe sans écrasement.
  * @param {readonly ('video'|'audio')[]} [kinds] Flux explicitement choisis dans le menu du chutier.
  * @returns {TimelineEditPlan|null} Plan de dépôt avec les clips liés.
  */
@@ -775,14 +776,16 @@ export function planTimelineDrop(
 	project: Project,
 	asset: Asset,
 	time: number,
-	target?: DropTarget | { preferred: Track },
+	target?: DropTarget | { preferred: Track | undefined; preview?: boolean },
 	kinds: readonly ('video' | 'audio')[] = ['video', 'audio']
 ): TimelineEditPlan | null {
-	if (!Number.isFinite(time) || time < 0 || !project.content.getAssetById(asset.id)) return null;
+	const external = target && 'preferred' in target ? target : undefined;
+	if (!Number.isFinite(time) || time < 0) return null;
+	if (!external?.preview && !project.content.getAssetById(asset.id)) return null;
 	const edit = timelineEdit(project);
-	const preferred = target && 'preferred' in target ? target.preferred : undefined;
+	const preferred = external?.preferred;
 	const destination = target && !('preferred' in target) ? resolveTarget(edit, target) : null;
-	if (target && !preferred && !destination) return null;
+	if (target && !external && !destination) return null;
 	const streams = timelineStreams(asset);
 	const placed: TimelinePlacement[] = [];
 	const overwritten: TimelinePlacement[] = [];
@@ -811,17 +814,21 @@ export function planTimelineDrop(
 		clip.linkId = linkId;
 		clip.streamPair = linkId != null;
 		const entry = position({ track, clip, startTime, endTime, effectiveEnd: endTime });
+		if (external?.preview) entry.previewAsset = asset;
 		placed.push(entry);
 		if (targeted) overwritten.push(entry);
 	}
 	if (!placed.length || (destination && !overwritten.length) || !overwrite(edit, overwritten))
 		return null;
 	edit.insertions.push(...placed);
-	return finishPlan(
+	const plan = finishPlan(
 		edit,
 		placed.map(({ id }) => id),
 		destination ?? placed[0].track
 	);
+	// Un fichier survolé n’appartient pas encore au projet. Seul le dépôt peut créer les clips.
+	if (plan && external?.preview) plan.current = () => false;
+	return plan;
 }
 
 /**

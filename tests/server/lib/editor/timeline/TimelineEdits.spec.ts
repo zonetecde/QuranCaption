@@ -280,6 +280,23 @@ describe('timeline multipiste', () => {
 		expect(v1.clips).toEqual([left, middle, right]);
 	});
 
+	it('prévisualise les fichiers externes sans les importer ni rendre le plan applicable', async () => {
+		const { project, a1, v1 } = fixture();
+		for (const type of [AssetType.Audio, AssetType.Video, AssetType.Image]) {
+			const file = asset(201, type, 8000);
+			const preferred = type === AssetType.Audio ? a1 : v1;
+			const plan = planTimelineDrop(project, file, 1500, { preferred, preview: true });
+			const placement = plan?.clips.get(preferred)?.[0];
+			expect(placement?.previewAsset).toBe(file);
+			expect(placement?.startTime).toBe(1500);
+			if (type !== AssetType.Image) expect(placement?.endTime).toBe(9500);
+			expect(await applyTimelineEdit(project, plan)).toBe(false);
+			expect(planTimelineDrop(project, file, 1500)).toBeNull();
+			expect(preferred.clips).toHaveLength(0);
+			expect(project.content.assets).not.toContain(file);
+		}
+	});
+
 	it('privilégie la piste de dépôt externe sans écraser un clip existant', async () => {
 		const { project, v1, v2, movie } = fixture();
 		const first = planTimelineDrop(project, movie, 1500, { preferred: v2 });

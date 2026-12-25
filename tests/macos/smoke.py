@@ -59,7 +59,7 @@ def check_mp4(ffmpeg, probe, movie, width, height, frames):
 
 
 def prepare_clips(ffmpeg, directory):
-    """Prépare les deux sources du test de composition. """
+    """Prépare les deux sources du test de composition."""
     run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=blue:s=640x360:r=24:d=3",
         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3",
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", directory / "fond.mp4")

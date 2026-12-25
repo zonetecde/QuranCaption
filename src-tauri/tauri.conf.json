@@ -120,7 +120,9 @@
 				"depends": [
 					"libc6",
 					"libgtk-3-0",
-					"libwebkit2gtk-4.1-0"
+					"libwebkit2gtk-4.1-0",
+					"libvulkan1",
+					"mesa-vulkan-drivers | vulkan-icd"
 				]
 			}
 		}

@@ -28,10 +28,10 @@ pub enum Status {
 
 /// Détermine le support du binaire avant toute requête.
 const fn platform() -> Status {
-    if !cfg!(any(windows, target_os = "macos", target_os = "android")) {
+    if !cfg!(any(desktop, target_os = "android")) {
         Status::Platform
     } else if cfg!(any(
-        all(windows, target_arch = "x86_64"),
+        all(any(windows, target_os = "linux"), target_arch = "x86_64"),
         all(
             any(target_os = "macos", target_os = "android"),
             any(target_arch = "aarch64", target_arch = "x86_64")
@@ -286,7 +286,18 @@ fn manifest(app: &tauri::AppHandle) -> Result<(PathBuf, Vec<File>), Status> {
     let mut groups: std::collections::HashMap<String, Vec<File>> =
         serde_json::from_str(manifest).map_err(|_| Status::Invalid)?;
     let mut files = groups.remove("shared").ok_or(Status::Invalid)?;
-    if !cfg!(target_os = "android") {
+    #[cfg(target_os = "linux")]
+    {
+        use tauri::Manager;
+        let bin = app.path().resource_dir()
+            .map_err(|_| Status::Storage)?
+            .join("binaries/qrtt");
+        if !bin.join(super::desktop::ENGINE).is_file() || !bin.join("libonnxruntime.so").is_file() {
+            return Err(Status::Platform);
+        }
+        let _ = super::desktop::LINUX_BIN.set(bin);
+    }
+    if !cfg!(any(target_os = "android", target_os = "linux")) {
         let platform = if cfg!(windows) {
             "win-x64"
         } else if cfg!(target_arch = "aarch64") {

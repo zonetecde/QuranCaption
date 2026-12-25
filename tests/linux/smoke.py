@@ -13,11 +13,13 @@ with tempfile.TemporaryDirectory(prefix="QC Linux ") as tmp:
     folder = Path(tmp)
     binary = Path("src-tauri/target/debug/qurancaption").resolve()
     prepare_clips("ffmpeg", folder)
+    run("curl", "-fsSL", "--retry", "3", "https://server8.mp3quran.net/afs/001.mp3",
+        "-o", folder / "recitation.mp3")
     env = dict(os.environ, QC_V4_SMOKE=tmp, XDG_DATA_HOME=tmp, XDG_CONFIG_HOME=tmp,
                XDG_CACHE_HOME=tmp, RUST_BACKTRACE="1")
     log = OUT / "app.log"
     with log.open("wb") as stream:
-        result = subprocess.run([binary], cwd=folder, env=env, timeout=180,
+        result = subprocess.run([binary], cwd=folder, env=env, timeout=360,
                                 stdout=stream, stderr=subprocess.STDOUT)
     lines = log.read_text(errors="replace")
     print(lines[-4000:])
@@ -25,8 +27,13 @@ with tempfile.TemporaryDirectory(prefix="QC Linux ") as tmp:
     report = json.loads(next(line.removeprefix("QC_LINUX_RESULT ") for line in lines.splitlines()
                              if line.startswith("QC_LINUX_RESULT ")))
     assert not report["error"]
-    assert {"WebKitGTK", "IPC", "Canvas pixels", "MP4", "video+audio", "pause/seek"} <= set(report["checks"])
+    assert {"WebKitGTK", "IPC", "Canvas pixels", "MP4", "video+audio", "pause/seek",
+            "save projects/settings", "JPEG", "local segmentation", "word timings"} <= set(report["checks"])
     check_mp4("ffmpeg", "ffprobe", folder / "résultat.mp4", 640, 360, 48)
     check_mp4("ffmpeg", "ffprobe", folder / "padded.mp4", 1080, 608, 49)
+    second = run(binary, cwd=folder, env=dict(env, QC_REOPEN="1"), capture_output=True, text=True)
+    print(second.stdout[-2000:])
+    assert "reopen projects/settings" in second.stdout
+    report["checks"].append("reopen projects/settings")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
         print("Ubuntu 24.04 — " + ", ".join(report["checks"]), file=summary)

@@ -5,8 +5,13 @@ pub(super) const ENGINE: &str = if cfg!(windows) {
 } else {
     "qrtt_vad"
 };
+#[cfg(target_os = "linux")]
+pub(super) static LINUX_BIN: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
 const ORT: &str = if cfg!(windows) {
     "onnxruntime.dll"
+} else if cfg!(target_os = "linux") {
+    "libonnxruntime.so"
 } else {
     "libonnxruntime.dylib"
 };
@@ -35,10 +40,15 @@ pub(super) fn command(root: &Path, audio: &Path, output: &Path) -> Command {
 
 /// Prépare le même environnement pour la segmentation longue et les extraits.
 pub(super) fn engine(root: &Path) -> Command {
-    let mut command = Command::new(root.join(ENGINE));
+    // Le paquet Linux fournit le code natif. Seuls les modèles résident dans le dossier utilisateur.
+    #[cfg(target_os = "linux")]
+    let bin = LINUX_BIN.get().expect("QRTT Linux");
+    #[cfg(not(target_os = "linux"))]
+    let bin = root;
+    let mut command = Command::new(bin.join(ENGINE));
     command
         .current_dir(root)
-        .env("ORT_DYLIB_PATH", root.join(ORT))
+        .env("ORT_DYLIB_PATH", bin.join(ORT))
         .env("ONNX_NUM_THREADS", "1");
     command
 }

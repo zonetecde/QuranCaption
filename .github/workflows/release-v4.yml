@@ -137,6 +137,7 @@ jobs:
           src-tauri/binaries/ffprobe -version
           src-tauri/binaries/ffmpeg -hide_banner -filters > "$RUNNER_TEMP/ffmpeg-filters"
           grep -w afftdn "$RUNNER_TEMP/ffmpeg-filters"
+          bash scripts/qrtt/linux.sh
       - run: node scripts/distribution/release-v4.mjs configure
       - run: npm ci
       - name: Build signed desktop packages

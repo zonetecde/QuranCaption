@@ -1,9 +1,9 @@
 /**
  * Vérifie le chargement de la WebView et le parcours de rendu depuis le DMG.
- * @param {{dir: string, metal: boolean, audio: boolean, linux?: boolean}} options Ressources du runner.
+ * @param {{dir: string, metal: boolean, audio: boolean, linux?: boolean, reopen?: boolean}} options Ressources du runner.
  * @returns {Promise<void>} Transmission du résultat à Tauri.
  */
-async ({ dir, metal, audio, linux }) => {
+async ({ dir, metal, audio, linux, reopen }) => {
 	/** @type {typeof import('@tauri-apps/api/core').invoke} */
 	const invoke = Reflect.get(window, '__TAURI_INTERNALS__').invoke;
 	/** @typedef {{error: string, presented: number, geometryId: number, sampleUs: number, geometry?: {layers: {id:string}[]}, playing: boolean, time: number}} PreviewStatus */
@@ -113,7 +113,13 @@ async ({ dir, metal, audio, linux }) => {
 		checks.push(linux ? 'WebKitGTK' : 'WKWebView');
 		if ((await invoke('render_progress', { exportId: 'mac-test' })) !== 0) throw new Error('IPC');
 		checks.push('IPC');
-		if (metal) {
+		if (linux) {
+			const session = Reflect.get(window, 'qcLinuxSession');
+			if (!session) throw new Error('Session hook');
+			await session(dir, reopen);
+			checks.push(reopen ? 'reopen projects/settings' : 'save projects/settings');
+		}
+		if (metal || (linux && !reopen)) {
 			// Dégage la surface sous la page d'accueil, comme dans la zone vidéo de l'éditeur.
 			document.documentElement.style.setProperty('background', 'transparent', 'important');
 			document.body.style.setProperty('background', 'transparent', 'important');
@@ -188,6 +194,44 @@ async ({ dir, metal, audio, linux }) => {
 				});
 			}
 			checks.push('MP4');
+			if (linux) {
+				const jpeg = new Uint8Array(
+					await invoke('render_preset_preview', {
+						media,
+						caption: captions[0],
+						timeMs: 500
+					})
+				);
+				if (jpeg[0] !== 255 || jpeg[1] !== 216) throw new Error('JPEG');
+				checks.push('JPEG');
+				await invoke('prepare_recitation_engine');
+				if (!(await invoke('recitation_engine_word_alignment_available'))) throw new Error('QRTT');
+				const plan = {
+					fps: 24,
+					videos: [],
+					duration: 60,
+					audios: [{ ...clip('recitation.mp3', -1), end: 60 }]
+				};
+				const result = await invoke('segment_quran_audio_local', { plan });
+				const verse = result.segments.find(
+					/** @param {{ref_from: string}} s Passage reconnu. @returns {boolean} Verset cible. */
+					(s) => s.ref_from === '1:2:1'
+				);
+				if (verse?.words.length !== 4) throw new Error('Local segmentation');
+				checks.push('local segmentation');
+				const words = ['1:2:1', '1:2:2', '1:2:3', '1:2:4'];
+				const aligned = await invoke('align_quran_words_local', {
+					plan,
+					words,
+					startMs: verse.time_from * 1000,
+					endMs: verse.time_to * 1000
+				});
+				for (const [i, location] of words.entries()) {
+					const word = aligned.words[i];
+					if (word.location !== location || !(word.end > word.start)) throw new Error('WBW');
+				}
+				checks.push('word timings');
+			}
 		}
 	} catch (e) {
 		error = String(e);

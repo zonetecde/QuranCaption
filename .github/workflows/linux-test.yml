@@ -12,6 +12,7 @@ jobs:
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_BUILD_JOBS: '2'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
       CARGO_INCREMENTAL: '0'
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
@@ -35,6 +36,10 @@ jobs:
             librsvg2-dev patchelf libwebkit2gtk-4.1-dev libxdo-dev libdbus-1-dev \
             ffmpeg mesa-vulkan-drivers xvfb xauth pulseaudio fonts-dejavu-core dbus-x11
       - run: npm ci
+      - name: Prepare local recitation engine and isolated session tests
+        run: |
+          bash scripts/qrtt/linux.sh
+          sed -i '2i import { session } from "../../tests/linux/session"; if (typeof window !== "undefined") Reflect.set(window, "qcLinuxSession", session);' src/routes/+layout.svelte
       - name: Build unsigned test application
         run: npm run tauri -- build --debug --no-bundle --features linux-ci
       - name: Launch WebKitGTK with Vulkan and a virtual audio output

@@ -30,8 +30,8 @@ export default {
 			INCREASE_SPEED:
 				'Maintenez la touche pour accélérer la lecture. Relâchez-la pour revenir à la vitesse initiale.',
 			EXIT_FULLSCREEN: 'Quitte le plein écran et revient à l’éditeur.',
-			SKIP_BACK: 'Recule la tête de lecture de 10 secondes.',
-			SKIP_FORWARD: 'Avance la tête de lecture de 10 secondes.',
+			SKIP_BACK: 'Recule la tête de lecture de 3 secondes.',
+			SKIP_FORWARD: 'Avance la tête de lecture de 3 secondes.',
 			NUDGE: 'Déplace le calque en pixels de la vidéo, quel que soit le zoom de l’aperçu.',
 			TOGGLE_PREVIEW_SNAP:
 				'Aligne le calque sur le centre et les bords de la vidéo et des autres calques. Maintenez Alt pour le déplacer librement ou Maj pour verrouiller un axe.',

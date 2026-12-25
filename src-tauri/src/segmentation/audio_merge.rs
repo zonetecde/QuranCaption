@@ -105,41 +105,190 @@ pub(super) fn recitation_mix(
     op: &super::operation::Operation,
     excerpt: Option<(f64, f64)>,
 ) -> Result<TempFileGuard, String> {
-    #[cfg(all(
-        feature = "native-preview",
-        any(desktop, target_os = "android")
-    ))]
+    #[cfg(all(feature = "native-preview", any(desktop, target_os = "android")))]
     {
         op.check()?;
-        let pcm = crate::render::export::segmentation_mix(plan, op.stop.clone(), excerpt)?;
         let wav = TempFileGuard(unique_temp_path("qc-recitation", "wav")?);
-        let args = [
-            "-y",
-            "-v",
-            "error",
-            "-f",
-            "f32le",
-            "-ar",
-            "48000",
-            "-ac",
-            "2",
-            "-i",
-            &pcm.0.to_string_lossy(),
-            "-ar",
-            "16000",
-            "-ac",
-            "1",
-            "-c:a",
-            "pcm_s16le",
-            &wav.0.to_string_lossy(),
-        ]
-        .map(str::to_owned);
-        op.convert(&args)?;
+        #[cfg(desktop)]
+        cleanup_once();
+        crate::render::export::segmentation_wav(plan, op.stop.clone(), excerpt, &wav.0)?;
+        op.check()?;
         Ok(wav)
     }
-    #[cfg(not(all(
-        feature = "native-preview",
-        any(desktop, target_os = "android")
-    )))]
+    #[cfg(not(all(feature = "native-preview", any(desktop, target_os = "android"))))]
     Err("Native audio mixer unavailable".into())
+}
+
+#[cfg(desktop)]
+static RESERVED: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+#[cfg(desktop)]
+static RELEASED: std::sync::Condvar = std::sync::Condvar::new();
+
+#[cfg(desktop)]
+pub(super) struct Space(u64);
+
+#[cfg(desktop)]
+impl Drop for Space {
+    /// Rend le budget dès la fin de la conversion, même après erreur ou annulation.
+    fn drop(&mut self) {
+        *RESERVED.lock().unwrap() -= self.0;
+        RELEASED.notify_all();
+    }
+}
+
+/// Estime le WAV mono (32 ko/s) et l’Opus variable, silences compris.
+#[cfg(desktop)]
+fn required_bytes(plan: &serde_json::Value) -> u64 {
+    let seconds = plan["audios"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|clip| clip["end"].as_f64())
+        .fold(0., f64::max);
+    (seconds * 48_000.).ceil() as u64
+}
+
+/// Attend uniquement les autres préparations du lot, sans bloquer le réseau.
+#[cfg(desktop)]
+pub(super) fn reserve_space(
+    plan: &serde_json::Value,
+    op: &super::operation::Operation,
+) -> Result<Space, String> {
+    cleanup_once();
+    let needed = required_bytes(plan).max(1);
+    let directory = std::env::temp_dir();
+    let mut disks = sysinfo::Disks::new_with_refreshed_list();
+    let disk = disks
+        .list_mut()
+        .iter_mut()
+        .filter(|disk| directory.starts_with(disk.mount_point()))
+        .max_by_key(|disk| disk.mount_point().as_os_str().len());
+    let Some(disk) = disk else {
+        return Ok(Space(0));
+    };
+    wait_for_space(needed, op, || {
+        disk.refresh().then(|| disk.available_space())
+    })
+}
+
+/// Réveille les tâches au retour du budget et vérifie aussi les annulations en attente.
+#[cfg(desktop)]
+fn wait_for_space(
+    needed: u64,
+    op: &super::operation::Operation,
+    mut available: impl FnMut() -> Option<u64>,
+) -> Result<Space, String> {
+    let mut reserved = RESERVED.lock().unwrap();
+    loop {
+        op.check()?;
+        let Some(free) = available() else {
+            return Ok(Space(0));
+        };
+        if *reserved == 0 || free.saturating_sub(*reserved) >= needed.saturating_add(64 << 20) {
+            if free < needed {
+                return Err(format!(
+                    "Insufficient temporary disk space: {needed} bytes required, {free} available"
+                ));
+            }
+            *reserved += needed;
+            return Ok(Space(needed));
+        }
+        reserved = RELEASED
+            .wait_timeout(reserved, std::time::Duration::from_millis(500))
+            .unwrap()
+            .0;
+    }
+}
+
+/// Après un arrêt brutal, ne retire que les fichiers de segmentation de processus disparus.
+#[cfg(desktop)]
+fn cleanup_once() {
+    static CLEAN: std::sync::Once = std::sync::Once::new();
+    CLEAN.call_once(|| cleanup_in(&std::env::temp_dir()));
+}
+
+/// Limite le nettoyage aux trois formats de noms produits par la segmentation.
+#[cfg(desktop)]
+fn cleanup_in(directory: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    let pattern = regex::Regex::new(
+        r"^(qc-recitation|qc-mix|qurancaption-seg)-([0-9]+)-[0-9]{18,20}-[0-9]+\.(wav|f32le|ogg)$",
+    )
+    .unwrap();
+    let mut system = sysinfo::System::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let Some(parts) = pattern.captures(name) else {
+            continue;
+        };
+        if !matches!(
+            (&parts[1], &parts[3]),
+            ("qc-recitation", "wav") | ("qc-mix", "f32le") | ("qurancaption-seg", "ogg")
+        ) {
+            continue;
+        }
+        let Ok(pid) = parts[2].parse::<u32>() else {
+            continue;
+        };
+        if pid == std::process::id() || system.refresh_process(sysinfo::Pid::from_u32(pid)) {
+            continue;
+        }
+        if entry.file_type().is_ok_and(|t| t.is_file()) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+#[cfg(all(test, desktop))]
+#[test]
+/// La réservation couvre aussi les silences et se libère après annulation.
+fn segmentation_space_budget() {
+    let plan = serde_json::json!({"audios":[{"end": 3600.0}, {"end": 50.0}]});
+    assert_eq!(required_bytes(&plan), 172_800_000);
+    let op = super::operation::Operation::default();
+    let needed = required_bytes(&plan);
+    assert!(wait_for_space(needed, &op, || Some(needed - 1)).is_err());
+    let first = wait_for_space(needed, &op, || Some(needed * 2)).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let second = std::thread::spawn(move || {
+        wait_for_space(needed, &op, || {
+            let _ = tx.send(());
+            Some(needed * 2)
+        })
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
+    assert!(!second.is_finished());
+    drop(first);
+    drop(second.join().unwrap().unwrap());
+    assert_eq!(*RESERVED.lock().unwrap(), 0);
+    let cancelled = super::operation::Operation::default();
+    cancelled
+        .stop
+        .store(true, std::sync::atomic::Ordering::Release);
+    assert!(wait_for_space(needed, &cancelled, || Some(u64::MAX)).is_err());
+}
+
+/// Vérifie qu’un ancien fichier isolé est supprimé sans toucher au processus courant.
+#[cfg(all(test, desktop))]
+#[test]
+fn segmentation_cleanup() {
+    let dir = tempfile::tempdir().unwrap();
+    let stale = dir
+        .path()
+        .join("qc-recitation-4294967294-1798047445000000000-1.wav");
+    let own = dir.path().join(format!(
+        "qc-recitation-{}-1798047445000000000-1.wav",
+        std::process::id()
+    ));
+    let other = dir
+        .path()
+        .join("qc-mix-4294967294-1798047445000000000-1.wav");
+    for path in [&stale, &own, &other] {
+        std::fs::write(path, []).unwrap();
+    }
+    cleanup_in(dir.path());
+    assert!(!stale.exists() && own.exists() && other.exists());
 }

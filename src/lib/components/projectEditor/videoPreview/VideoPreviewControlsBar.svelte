@@ -32,13 +32,14 @@
 		togglePlayPause: () => void;
 	} = $props();
 
+	const skipSeconds = 3;
 	const speed = $derived(globalState.getVideoPreviewState.playbackSpeed);
 	let isPlaying = $derived(() => globalState.getVideoPreviewState.isPlaying);
 	let isFullscreen = $derived(() => globalState.getVideoPreviewState.isFullscreen);
 	let previewCopy = $derived(
 		$LL.editor as unknown as {
-			skipBackwardTenSeconds: () => string;
-			skipForwardTenSeconds: () => string;
+			skipBackwardThreeSeconds: () => string;
+			skipForwardThreeSeconds: () => string;
 			seekVideo: () => string;
 		}
 	);
@@ -79,11 +80,11 @@
 
 	/**
 	 * Déplace la lecture par rapport à la position actuelle.
-	 * @param {number} offsetMs Décalage signé en millisecondes.
+	 * @param {-1 | 1} direction Sens du saut.
 	 * @returns {void}
 	 */
-	function skipBy(offsetMs: number): void {
-		seekTo(cursorMs() + offsetMs);
+	function skipBy(direction: -1 | 1): void {
+		seekTo(cursorMs() + direction * skipSeconds * 1000);
 	}
 
 	const snapping = $derived(globalState.settings?.persistentUiState.previewSnapping ?? true);
@@ -107,8 +108,8 @@
 		if (!desktopShortcuts || !keys) return;
 		return ShortcutService.registerShortcuts([
 			{ key: keys.TOGGLE_PREVIEW_SNAP, onKeyDown: toggleSnapping },
-			{ key: keys.SKIP_BACK, repeat: true, onKeyDown: () => skipBy(-10000) },
-			{ key: keys.SKIP_FORWARD, repeat: true, onKeyDown: () => skipBy(10000) },
+			{ key: keys.SKIP_BACK, repeat: true, onKeyDown: () => skipBy(-1) },
+			{ key: keys.SKIP_FORWARD, repeat: true, onKeyDown: () => skipBy(1) },
 			{
 				key: keys.TOGGLE_GRID,
 				enabled: isStyleTab,
@@ -154,6 +155,18 @@
 	});
 </script>
 
+{#snippet skipIcon(forward: boolean)}
+	<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+		<g transform={forward ? 'translate(24 0) scale(-1 1)' : undefined}>
+			<path d="M12 5a8 8 0 1 1-7.5 5.2" fill="none" stroke="currentColor" stroke-width="2" />
+			<path d="M12 0 7 5l5 5Z" fill="currentColor" />
+		</g>
+		<text x="12" y="17" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700"
+			>{skipSeconds}</text
+		>
+	</svg>
+{/snippet}
+
 <div
 	dir="ltr"
 	class="bg-primary playback w-full flex items-center shrink-0"
@@ -168,11 +181,11 @@
 		<button
 			type="button"
 			class="preview-control-btn skip flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
-			onclick={() => skipBy(-10000)}
-			aria-label={previewCopy.skipBackwardTenSeconds()}
-			title={shortcutTitle(previewCopy.skipBackwardTenSeconds(), keys?.SKIP_BACK.keys)}
+			onclick={() => skipBy(-1)}
+			aria-label={previewCopy.skipBackwardThreeSeconds()}
+			title={shortcutTitle(previewCopy.skipBackwardThreeSeconds(), keys?.SKIP_BACK.keys)}
 		>
-			<span class="material-icons text-xl">replay_10</span>
+			{@render skipIcon(false)}
 		</button>
 		<button
 			class="step"
@@ -201,11 +214,11 @@
 		<button
 			type="button"
 			class="preview-control-btn skip flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
-			onclick={() => skipBy(10000)}
-			aria-label={previewCopy.skipForwardTenSeconds()}
-			title={shortcutTitle(previewCopy.skipForwardTenSeconds(), keys?.SKIP_FORWARD.keys)}
+			onclick={() => skipBy(1)}
+			aria-label={previewCopy.skipForwardThreeSeconds()}
+			title={shortcutTitle(previewCopy.skipForwardThreeSeconds(), keys?.SKIP_FORWARD.keys)}
 		>
-			<span class="material-icons text-xl">forward_10</span>
+			{@render skipIcon(true)}
 		</button>
 	</div>
 	<input

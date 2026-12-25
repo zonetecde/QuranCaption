@@ -29,8 +29,8 @@ export default {
 			SETTINGS: 'Buka pengaturan aplikasi.',
 			INCREASE_SPEED: 'Tahan untuk mempercepat, lalu lepaskan untuk kembali ke kecepatan semula.',
 			EXIT_FULLSCREEN: 'Keluar dari layar penuh dan kembali ke editor.',
-			SKIP_BACK: 'Mundurkan posisi putar 10 detik.',
-			SKIP_FORWARD: 'Majukan posisi putar 10 detik.',
+			SKIP_BACK: 'Mundurkan posisi putar 3 detik.',
+			SKIP_FORWARD: 'Majukan posisi putar 3 detik.',
 			NUDGE: 'Geser lapisan terpilih dalam piksel video, terlepas dari tingkat zoom pratinjau.',
 			TOGGLE_PREVIEW_SNAP:
 				'Sejajarkan lapisan ke tengah dan tepi video serta lapisan lain. Tahan Alt untuk menyeret bebas atau Shift untuk mengunci satu sumbu.',

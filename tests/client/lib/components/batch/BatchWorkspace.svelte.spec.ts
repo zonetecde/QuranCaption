@@ -235,6 +235,49 @@ describe('BatchWorkspace media import', () => {
 		globalActionMocks.exportRun.mockReset();
 	});
 
+	test.each([
+		['recitation', 'subtitlesGroup', 'aiSplitLongSubtitles'],
+		['recitation', 'translations', 'aiTrimTranslations'],
+		['speech', 'subtitlesGroup', 'detectRefs']
+	] as const)(
+		'offers only automated text AI sources for %s / %s / %s',
+		async (kind, group, action) => {
+			loadLocale('en');
+			setLocale('en');
+			const batch = new Batch(
+				'Batch',
+				[createProject(1, 'pending', { kind: 'file', value: 'sample.mp3' })],
+				89
+			);
+			batch.kind = kind;
+			globalState.currentBatchId = batch.id;
+			globalState.settings = new Settings();
+			serviceMocks.load.mockResolvedValue(batch);
+			const { container } = render(BatchWorkspace);
+			await vi.waitFor(() => expect(container.querySelector('[data-row]')).toBeTruthy());
+			if (!container.querySelector('[data-command="' + action + '"]')) {
+				container.querySelector<HTMLButtonElement>('[data-group="' + group + '"]')!.click();
+				await tick();
+			}
+			container.querySelector<HTMLButtonElement>('[data-command="' + action + '"]')!.click();
+			await tick();
+			const tabs = container.querySelectorAll<HTMLButtonElement>('.ai-access [role=tab]');
+			expect(Array.from(tabs, (tab) => tab.textContent?.trim())).toEqual([
+				'Community AI',
+				'Personal API Key'
+			]);
+			expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+			tabs[0].click();
+			await tick();
+			expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+			expect(container.querySelector('.ai-access .consent')).toBeTruthy();
+			expect(container.querySelector<HTMLButtonElement>('.run')!.disabled).toBe(true);
+			tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+			await tick();
+			expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+		}
+	);
+
 	test('keeps media import available when JSON subtitles are already verified', async () => {
 		loadLocale('en');
 		setLocale('en');
@@ -360,6 +403,38 @@ describe('BatchWorkspace media import', () => {
 		await vi.waitFor(() => expect(projectServiceMocks.load.mock.calls).toEqual([[1], [3]]));
 		expect(container.querySelector('.settings')?.textContent).toContain('word-by-word timestamps');
 	});
+	test('keeps the selected segmentation runtime when opening the batch dialog', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const item = createProject(1, 'completed', { kind: 'file', value: 'sample.mp3' });
+		const batch = new Batch('Batch', [item], 95);
+		batch.selectedProjectIds = [1];
+		serviceMocks.load.mockResolvedValue(batch);
+		segmentationMocks.inspect.mockResolvedValue([]);
+		globalState.currentBatchId = batch.id;
+		globalState.settings = new Settings();
+		const { container } = render(BatchWorkspace);
+		await vi.waitFor(() => expect(container.querySelector('[data-row]')).toBeTruthy());
+		container.querySelector<HTMLButtonElement>('[data-group=subtitlesGroup]')!.click();
+		await tick();
+		container.querySelector<HTMLButtonElement>('[data-command=aiSegmentation]')!.click();
+		await tick();
+		const source = container
+			.querySelector<HTMLOptionElement>('.settings option[value=local]')!
+			.closest('select')!;
+		expect(source.value).toBe('api');
+		source.value = 'local';
+		source.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		container.querySelector<HTMLButtonElement>('.run')!.click();
+		await vi.waitFor(() =>
+			expect(
+				container.querySelector<HTMLOptionElement>('[role=dialog] option[value=local]')?.selected
+			).toBe(true)
+		);
+		expect(globalState.settings.autoSegmentationSettings.mode).toBe('api');
+	});
+
 	test('asks before sharing one segmentation file across projects and respects cancellation', async () => {
 		loadLocale('en');
 		setLocale('en');

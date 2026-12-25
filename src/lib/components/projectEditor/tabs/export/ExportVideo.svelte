@@ -4,15 +4,16 @@
 	import { videoFileExtension } from '$lib/constants/export';
 	import { androidVideoFormats, videoEncoding } from '$lib/services/export/videoEncoding';
 	import { onMount } from 'svelte';
-	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
+	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { invoke } from '@tauri-apps/api/core';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { isAndroid, isWindows } from '$lib/platform/capabilities';
+	import { frameRate } from '$lib/core/time';
 	import Exporter from '$lib/services/export/Exporter';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import type { ToolTask } from '$lib/components/modals/background.svelte';
-	import Settings from '$lib/classes/settings/Settings.svelte';
+	import Settings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 
 	import { get } from 'svelte/store';
@@ -70,12 +71,9 @@
 		meaningRangeMode: () => string;
 		meaningRangeDescription: () => string;
 		maxDuration: () => string;
-		maxDurationDescription: () => string;
 		includeAllMeaningVerses: () => string;
 		includeAllMeaningVersesDescription: () => string;
-		includeAllMeaningVersesRecommendation: () => string;
 		generateMeaningRanges: () => string;
-		generatingMeaningRanges: () => string;
 		meaningRangesEmpty: () => string;
 		noMeaningVerses: () => string;
 		meaningRangesGenerationFailed: () => string;
@@ -130,7 +128,9 @@
 	let meaningSkippedRangeCount = $state(0);
 	let meaningMissingVerseCount = $state(0);
 	let isGeneratingMeaningRanges = $state(false);
-	const meaningSession = new ManualAiSession('community', 'meaning_export');
+	let meaningSession = $state.raw(new ManualAiSession('community', 'meaning_export'));
+	let maxDuration = $state(60);
+	let includeAll = $state(false);
 	let exportReviewAcknowledged = $state(false);
 	const diagnostics = $derived.by(() => {
 		const visibleTranslationEditions =
@@ -216,33 +216,6 @@
 	}
 
 	/**
-	 * Modifie et enregistre la durée maximale des plages sémantiques.
-	 * @param {number} value Nouvelle durée maximale en secondes.
-	 * @returns {void}
-	 */
-	function setMeaningMaxDuration(value: number): void {
-		const duration = Number.isFinite(value) ? Math.max(1, Math.round(value)) : 1;
-		if (globalState.getExportState.meaningMaxDurationSeconds === duration) return;
-
-		ProjectHistoryManager.track('set meaning export max duration', () => {
-			globalState.getExportState.meaningMaxDurationSeconds = duration;
-		});
-	}
-
-	/**
-	 * Modifie et enregistre l'obligation de couvrir tous les versets.
-	 * @param {boolean} enabled Nouvel état de l'option.
-	 * @returns {void}
-	 */
-	function setIncludeAllMeaningVerses(enabled: boolean): void {
-		if (globalState.getExportState.includeAllMeaningVerses === enabled) return;
-
-		ProjectHistoryManager.track('toggle all meaning verses', () => {
-			globalState.getExportState.includeAllMeaningVerses = enabled;
-		});
-	}
-
-	/**
 	 * Demande à l'IA de générer des plages sémantiques à partir des versets de la vidéo.
 	 * @returns {Promise<void>} Promesse terminée après la génération ou l'affichage de l'erreur.
 	 */
@@ -261,18 +234,13 @@
 		const { history } = getProjectSession(sourceProject);
 		const source = meaningSource(sourceProject);
 		const session = new ManualAiSession(meaningSession.method, meaningSession.action);
-		if (
-			session.method === 'personal' &&
-			(!aiSettings?.openAiApiKey.trim() || !aiSettings.textAiApiEndpoint.trim())
-		)
-			session.selectMethod('manual');
+		meaningSession = session;
 		const clips = globalState.getSubtitleClips;
-		const maxDuration = globalState.getExportState.meaningMaxDurationSeconds;
-		const includeAll = globalState.getExportState.includeAllMeaningVerses;
+		const initialDuration = opts.meaningMaxDurationSeconds;
+		const initialIncludeAll = opts.includeAllMeaningVerses;
+		maxDuration = initialDuration;
+		includeAll = initialIncludeAll;
 		isGeneratingMeaningRanges = true;
-
-		meaningSkippedRangeCount = 0;
-		meaningMissingVerseCount = 0;
 
 		/**
 		 * Prépare et applique les plages sur le projet d'origine.
@@ -308,8 +276,8 @@
 				const settings = sourceProject.projectEditorState.export;
 				if (
 					meaningSource(sourceProject) !== source ||
-					settings.meaningMaxDurationSeconds !== maxDuration ||
-					settings.includeAllMeaningVerses !== includeAll
+					settings.meaningMaxDurationSeconds !== initialDuration ||
+					settings.includeAllMeaningVerses !== initialIncludeAll
 				)
 					throw new Error(manualCopy.sourceChanged());
 			}
@@ -361,6 +329,8 @@
 			if (!validation) throw new Error(manualCopy.invalid());
 			assertSourceUnchanged();
 			history.track('generate meaning export ranges', () => {
+				sourceProject.projectEditorState.export.meaningMaxDurationSeconds = maxDuration;
+				sourceProject.projectEditorState.export.includeAllMeaningVerses = includeAll;
 				sourceProject.projectEditorState.export.selectedMeaningRangeIds = [];
 				sourceProject.projectEditorState.export.meaningAdjustments = {};
 				sourceProject.projectEditorState.export.meaningRanges = validation.ranges;
@@ -375,6 +345,7 @@
 				project: sourceProject,
 				title: exportCopy.generateMeaningRanges(),
 				session,
+				configure: meaningOptions,
 				run
 			});
 		} finally {
@@ -710,6 +681,9 @@
 	const d = $derived(
 		$LL.export.desk as typeof $LL.export.desk & {
 			invalidValue: () => string;
+			autoGpu: () => string;
+			hardwareEncoder: () => string;
+			cpuEncoder: () => string;
 			noRecitation: () => string;
 		}
 	);
@@ -756,25 +730,54 @@
 	);
 	const invalid = $derived(videoEncoding(opts, opts.videoCodec ?? pref.videoCodec).invalid);
 	let formats = $state.raw<string[]>();
-	let checking = $state(false);
+	let probing = $state(false);
+	let gpu = $state<string>();
+	const requiresGpu = $derived(isWindows && extension === 'mp4' && opts.encoder === 'hardware');
+	const checking = $derived(probing && (isAndroid || requiresGpu));
+	const autoLabel = $derived(gpu ? d.autoGpu() : 'Auto');
+	const cpuLabel = $derived(isWindows ? d.cpuEncoder() : d.software());
+	const encoderValue = $derived(
+		opts.encoder !== 'hardware' ? opts.encoder : !isWindows ? 'auto' : gpu ? 'hardware' : ''
+	);
 	$effect(() => {
-		if (!isAndroid) return;
+		if (!isAndroid && !isWindows) return;
+		gpu = undefined;
+		probing = false;
+		if (isWindows && opts.exportWithoutBackground) return;
 		const { width, height } = dim;
-		const { fps, bitrate } = opts;
+		const fps = opts.fps;
+		const bitrate = isAndroid ? opts.bitrate : 0;
+		const selectedCodec = isWindows ? (opts.videoCodec ?? pref.videoCodec) : undefined;
 		formats = undefined;
-		checking = false;
 		if (!(fps >= 1 && fps <= 120)) return;
 		let cancelled = false;
-		checking = true;
+		probing = true;
 		const timer = setTimeout(async () => {
 			try {
+				if (isWindows) {
+					const name = await invoke<string | null>('windows_video_encoder', {
+						codec: selectedCodec,
+						width,
+						height,
+						rate: frameRate(fps)
+					});
+					if (!cancelled && name) {
+						const labels: Record<string, string> = {
+							nvenc: 'NVIDIA NVENC',
+							qsv: 'Intel Quick Sync',
+							amf: 'AMD AMF'
+						};
+						gpu = labels[name.split('_')[1]] ?? name;
+					}
+					return;
+				}
 				const result = await androidVideoFormats(width, height, fps, bitrate || 0);
 				if (!cancelled) formats = result;
 			} catch (error) {
 				// En cas d'échec de la sonde, l'export vérifie à nouveau le codec.
 				console.warn(error);
 			} finally {
-				if (!cancelled) checking = false;
+				if (!cancelled) probing = false;
 			}
 		}, 350);
 		return () => {
@@ -783,12 +786,14 @@
 		};
 	});
 	const unavailable = $derived(
-		!!formats &&
-			!formats.includes(
-				opts.exportWithoutBackground
-					? opts.transparentExportFormat
-					: (opts.videoCodec ?? pref.videoCodec)
-			)
+		requiresGpu
+			? !probing && !gpu
+			: !!formats &&
+					!formats.includes(
+						opts.exportWithoutBackground
+							? opts.transparentExportFormat
+							: (opts.videoCodec ?? pref.videoCodec)
+					)
 	);
 	const valid = $derived(
 		!checking &&
@@ -821,6 +826,78 @@
 		if (speech) opts.exportOnlyRecitation = false;
 	});
 </script>
+
+{#snippet meaningOptions(start: () => void, close: () => void)}
+	{@const personal = meaningSession.method === 'personal'}
+	{@const ai = globalState.settings?.aiTranslationSettings}
+	{@const missingKey = personal && (!ai?.openAiApiKey.trim() || !ai.textAiApiEndpoint.trim())}
+	<div class="space-y-5 p-5 max-sm:p-4">
+		{#if personal}
+			<button
+				type="button"
+				class="flex items-center gap-2 text-sm text-accent underline"
+				onclick={() => {
+					globalState.uiState.openSettingsSectionDirectly = true;
+					globalState.uiState.settingsTab = SettingsTab.AI_KEY;
+					globalState.uiState.isSettingsOpen = true;
+					close();
+				}}
+			>
+				<span class="material-icons text-lg" aria-hidden="true">settings</span>
+				{$LL.editor.speechToText.textAiSettings()}
+			</button>
+		{/if}
+		<div class="rounded-xl border border-color bg-primary px-4 text-sm">
+			<div class="flex items-center justify-between gap-3 py-4">
+				<label for="meaning-max-duration" class="font-medium text-primary"
+					>{meaningCopy.maxDuration()}</label
+				>
+				<input
+					id="meaning-max-duration"
+					type="number"
+					min="1"
+					step="1"
+					required
+					class="input text-center tabular-nums"
+					style="width: 6rem"
+					bind:value={maxDuration}
+				/>
+			</div>
+			<div class="border-t border-color py-4">
+				<div class="flex items-center justify-between gap-3">
+					<label class="cursor-pointer font-medium text-primary" for="meaning-include-all"
+						>{meaningCopy.includeAllMeaningVerses()}</label
+					>
+					<StyleToggle
+						id="meaning-include-all"
+						label={meaningCopy.includeAllMeaningVerses()}
+						checked={includeAll}
+						mixed={false}
+						onChange={(value) => (includeAll = value)}
+					/>
+				</div>
+				<p class="mt-1 text-xs leading-relaxed text-thirdly">
+					{meaningCopy.includeAllMeaningVersesDescription()}
+				</p>
+			</div>
+		</div>
+		<div class="flex flex-wrap justify-end gap-2">
+			<button type="button" class="btn px-4 py-2.5" onclick={close}>{$LL.common.cancel()}</button>
+			<button
+				type="button"
+				class="btn-accent px-5 py-2.5 font-semibold disabled:opacity-50"
+				disabled={meaningSession.needsConsent ||
+					missingKey ||
+					!Number.isInteger(maxDuration) ||
+					maxDuration < 1}
+				onclick={start}
+				>{meaningSession.method === 'manual'
+					? $LL.editor.manualAi.prepare()
+					: meaningCopy.generateMeaningRanges()}</button
+			>
+		</div>
+	</div>
+{/snippet}
 
 <aside class="left">
 	<h2>
@@ -861,7 +938,7 @@
 				<p class="mb-4 text-sm text-thirdly">{speechCopy.description()}</p>
 				<button
 					type="button"
-					class="btn-accent w-full px-4 py-2.5"
+					class="primary"
 					disabled={!globalState.getSpeechClips.length}
 					onclick={() => void generateMeaningRanges()}>{speechCopy.generate()}</button
 				>
@@ -869,58 +946,16 @@
 						{speechCopy.selectionHint()}
 					</p>{/if}
 			{:else}
-				<p class="text-thirdly mb-4 text-sm">{meaningCopy.meaningRangeDescription()}</p>
-				<AiAccessTabs session={meaningSession} disabled={isGeneratingMeaningRanges} />
-				<div class="space-y-3">
-					<div class="flex items-center justify-between gap-3">
-						<label for="meaning-max-duration" class="text-sm text-secondary">
-							{meaningCopy.maxDuration()}
-						</label>
-						<input
-							id="meaning-max-duration"
-							type="number"
-							min="1"
-							step="1"
-							class="input h-10 w-28"
-							value={globalState.getExportState.meaningMaxDurationSeconds}
-							disabled={isGeneratingMeaningRanges}
-							onchange={(event) =>
-								setMeaningMaxDuration((event.currentTarget as HTMLInputElement).valueAsNumber)}
-						/>
-					</div>
-					<p class="text-thirdly text-xs">{meaningCopy.maxDurationDescription()}</p>
-					<label class="flex cursor-pointer items-start gap-2 text-sm text-secondary">
-						<input
-							type="checkbox"
-							class="mt-0.5"
-							checked={globalState.getExportState.includeAllMeaningVerses}
-							disabled={isGeneratingMeaningRanges}
-							onchange={(event) =>
-								setIncludeAllMeaningVerses((event.currentTarget as HTMLInputElement).checked)}
-						/>
-						<span>
-							<span class="block font-medium">{meaningCopy.includeAllMeaningVerses()}</span>
-							<span class="mt-0.5 block text-xs text-thirdly">
-								{meaningCopy.includeAllMeaningVersesDescription()}
-								<strong class="font-semibold text-secondary">
-									{meaningCopy.includeAllMeaningVersesRecommendation()}
-								</strong>
-							</span>
-						</span>
-					</label>
-					<button
-						type="button"
-						class="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent-primary px-3 py-2 text-sm font-semibold text-[var(--text-on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-						disabled={meaningSession.needsConsent ||
-							isGeneratingMeaningRanges ||
-							globalState.getSubtitleClips.length === 0}
-						onclick={() => void generateMeaningRanges()}
-					>
-						{isGeneratingMeaningRanges
-							? meaningCopy.generatingMeaningRanges()
-							: meaningCopy.generateMeaningRanges()}
-					</button>
-				</div>
+				<p>{meaningCopy.meaningRangeDescription()}</p>
+				<button
+					type="button"
+					class="primary"
+					disabled={isGeneratingMeaningRanges || !globalState.getSubtitleClips.length}
+					onclick={() => void generateMeaningRanges()}
+				>
+					<span class="material-icons text-lg" aria-hidden="true">auto_awesome</span>
+					{meaningCopy.generateMeaningRanges()}
+				</button>
 			{/if}
 			{#if meaningRanges.length > 0}
 				<div class="mt-4 grid grid-cols-1 gap-2">
@@ -945,13 +980,13 @@
 						</button>
 					{/each}
 				</div>
-			{:else if !isGeneratingMeaningRanges}
-				<p class="mt-4 text-thirdly text-sm">
+			{:else if stale || speech || !globalState.getSubtitleClips.length}
+				<p>
 					{stale
 						? speechCopy.sourceChanged()
 						: speech
 							? speechCopy.empty()
-							: meaningCopy.meaningRangesEmpty()}
+							: meaningCopy.noMeaningVerses()}
 				</p>
 			{/if}
 
@@ -1194,9 +1229,17 @@
 					{#if !isAndroid}<label
 							>{d.encoder()}<select
 								use:inputHistory={'batch export settings'}
-								bind:value={opts.encoder}
-								><option value="auto">Auto</option><option value="software">{d.software()}</option
-								></select
+								value={encoderValue}
+								onchange={(e) => (opts.encoder = e.currentTarget.value)}
+								><option value="auto">{autoLabel}</option>
+								{#if gpu}
+									<option value="hardware">{d.hardwareEncoder()} {gpu}</option>
+								{:else if requiresGpu}
+									<option hidden disabled value=""
+										>{checking ? $LL.common.loading() : $LL.editor.notAvailableLabel()}</option
+									>
+								{/if}
+								<option value="software">{cpuLabel}</option></select
 							></label
 						>{#if invalid === 'encoder'}<small role="alert" class="danger-color"
 								>{d.invalidValue()}
@@ -1280,7 +1323,14 @@
 			<small
 				>{extension.toUpperCase()}
 				{codec}
-				{extension === 'mp4' && opts.encoder === 'auto' ? 'Auto' : d.software()}</small
+				{extension !== 'mp4'
+					? d.software()
+					: opts.encoder === 'software'
+						? cpuLabel
+						: requiresGpu
+							? (gpu ?? '')
+							: 'Auto'}
+				{encoderValue === 'auto' && gpu ? gpu : ''}</small
 			>
 		</section>
 		<section>
@@ -1296,6 +1346,7 @@
 	<footer>
 		{#if checking}<p role="status">{$LL.export.videoCodec()} · {$LL.common.loading()}</p>
 		{:else if unavailable}<p role="alert">
+				{requiresGpu ? d.hardwareEncoder() : ''}
 				{codec} · {$LL.editor.notAvailableLabel()} · {dim.width} × {dim.height} · {opts.fps} fps
 			</p>
 		{:else if !valid && !invalid}<p role="alert">

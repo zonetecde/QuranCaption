@@ -35,8 +35,12 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { transcribeProjectAudio } from '../speech/SpeechToTextService';
 import type { Project } from '$lib/classes/project/Project';
 import type Settings from '$lib/classes/settings/Settings.svelte';
+import { ManualAiSession } from '../ai/ManualAiSession.svelte';
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
 
 export type RowOptions = {
+	community?: boolean;
 	split?: { min: number; max: number; onlyStopSigns: boolean };
 	value: string;
 	edition: string;
@@ -125,13 +129,18 @@ export async function editRow(
 		return;
 	}
 	if (action === 'detectRefs') {
+		const session = options.community ? new ManualAiSession('community') : undefined;
+		session?.start();
 		const plan = await detectProjectReferences(
 			project,
 			options.settings.aiTranslationSettings,
 			{ detectQuran: true, detectCitations: true, additionalPreferences: '' },
-			new AbortController().signal,
-			(progress) => (item.segmentation.progress = progress * 100)
+			session?.signal ?? new AbortController().signal,
+			(progress) => (item.segmentation.progress = progress * 100),
+			session
 		);
+		session?.finish();
+		if (session?.partial) throw new Error(get(LL).editor.manualAi.quota());
 		const count = applyReferenceAnnotations(
 			project,
 			plan,

@@ -12,14 +12,12 @@ export default {
 	verseRangeMode: 'Par versets',
 	meaningRangeMode: 'Par sens',
 	meaningRangeDescription:
-		'Envoie les versets de votre vidéo à l’IA pour créer des plages d’export sémantiques distinctes.',
+		'Regroupez les versets par thème avec l’IA, puis choisissez les extraits à exporter.',
 	maxDuration: 'Durée maximale (secondes)',
 	maxDurationDescription: 'Durée cible maximale de chaque plage vidéo générée.',
 	includeAllMeaningVerses: 'Inclure tous les versets',
 	includeAllMeaningVersesDescription:
-		'Lorsque cette option est activée, l’IA doit inclure chaque verset exactement une fois ; sinon, elle peut en ignorer.',
-	includeAllMeaningVersesRecommendation:
-		'Recommandé : désactivé pour de meilleures plages sémantiques.',
+		'Chaque verset apparaîtra une seule fois. Sinon, l’IA pourra en écarter pour garder des extraits cohérents.',
 	generateMeaningRanges: 'Générer les plages par sens',
 	generatingMeaningRanges: 'Génération des plages par sens…',
 	meaningRangesEmpty: 'Aucune plage par sens n’a encore été générée.',

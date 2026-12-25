@@ -58,6 +58,7 @@ export default {
 	segmentationStageSplitting: 'تقسيم الترجمات',
 	segmentationPipelineAligning: 'محاذاة {count}',
 	segmentationPipelineTiming: 'توقيت {count}',
+	cloudResume: 'بلغت حدّ المعالجة السحابية. يُستأنف العمل في {time}.',
 	segmentationPipelineWaitingTiming: '{count} في انتظار التوقيت',
 	segmentationErrorHF_JSON_UNSUPPORTED: 'تتطلب الدفعة محركًا سحابيًا أو محليًا؛ HF JSON غير متوفر.',
 	segmentationErrorLOCAL_ENGINE_UNAVAILABLE:

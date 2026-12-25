@@ -4,6 +4,7 @@ export default {
 	manualSplit: 'Manual Split',
 	aiSplitLongSubtitles: 'AI Split Long Subtitles',
 	aiTrimTranslations: 'AI Trim Translations',
+	personalApiKey: 'Personal API Key',
 	aiSplitMaxWordsPrompt: 'Maximum words per subtitle for AI splitting (1–30)',
 	aiSplitMaxWordsInvalid: 'Enter a whole number between 1 and 30.',
 	aiBatchOperationSummary:

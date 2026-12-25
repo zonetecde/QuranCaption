@@ -96,6 +96,7 @@ fn align(
             .map_err(|e| format!("QRTT output: {e}"))?;
         serde_json::from_reader(BufReader::new(file)).map_err(|e| format!("QRTT JSON: {e}"))?
     };
+    drop(audio);
     op.check()?;
     for segment in result["segments"].as_array_mut().ok_or("QRTT segments")? {
         // Le matcher remplace aussi les scores de mots absents par 1, même sur une reprise erronée.

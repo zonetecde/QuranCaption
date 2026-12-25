@@ -22,6 +22,27 @@ import { runBatchWorkerPool } from './BatchWorkerPool';
 
 export const BATCH_SEGMENTATION_CONCURRENCY = 1;
 export const CLOUD_BATCH_SEGMENTATION_CONCURRENCY = 6;
+// Valeurs par défaut du Space QUD (config.py, CPU_RATE_LIMIT_*), partagées entre lots.
+const cpuWindowMs = 15 * 60_000;
+const cpuStarts: number[] = [];
+let cloudResumeAt = 0;
+
+/** @param {string} message Diagnostic du serveur.
+ * @param {boolean} cpu Calcul sur le CPU distant.
+ * @returns {boolean} Une limite explicite impose une pause pour tout le lot. */
+function deferCloud(message: string, cpu: boolean): boolean {
+	if (!/(?:^|HTTP |\()429\b|\brate_limit(?:ed|_exceeded)?\b/i.test(message)) return false;
+	const delay = Number(message.match(/retry-after:\s*(\d+)/i)?.[1]);
+	const wait = delay > 0 ? delay * 1000 : cpu ? cpuWindowMs : 60_000;
+	cloudResumeAt = Math.max(cloudResumeAt, Date.now() + wait);
+	return true;
+}
+
+/** @returns {void} Ne conserve que les quatre derniers traitements CPU du Space. */
+function recordCloudCpu(): void {
+	cpuStarts.push(Date.now());
+	if (cpuStarts.length > 4) cpuStarts.shift();
+}
 
 export interface CloudAlignmentBatch {
 	batchId: string;
@@ -47,6 +68,7 @@ export interface BatchSegmentationQueueProgress {
 }
 
 export interface BatchSegmentationLiveStatus {
+	resumeAt?: number;
 	message: string | null;
 	indeterminate: boolean;
 }
@@ -68,6 +90,7 @@ export interface BatchSegmentationEligibility {
 }
 
 interface BatchSegmentationProcessResult {
+	cloudGpuFallbackToCpu?: boolean;
 	segmentsApplied: number;
 	review: BatchSegmentationReviewCounts;
 }
@@ -247,6 +270,7 @@ export class BatchSegmentationService {
 	private batch: Batch | null = null;
 	private executionItems: BatchProjectItem[] = [];
 	private activeItem: BatchProjectItem | null = null;
+	private cloudCpu = false;
 	private liveByProject = new Map<number, BatchSegmentationLiveStatus>();
 	private saveChain: Promise<void> = Promise.resolve();
 	private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -316,8 +340,19 @@ export class BatchSegmentationService {
 		let unlisten: UnlistenFn | null = null;
 		try {
 			if (this.executionItems.length === 0) return;
-			const cloudBatch =
-				configuration.mode === 'api' ? await this.createCloudBatch(configuration) : null;
+			let cloudBatch: CloudAlignmentBatch | null = null;
+			if (configuration.mode === 'api') {
+				const first = this.executionItems[0];
+				await this.waitForCloud(first, false);
+				try {
+					cloudBatch = await this.createCloudBatch(configuration);
+				} catch (error) {
+					if (!deferCloud(error instanceof Error ? error.message : String(error), false))
+						throw error;
+					await this.waitForCloud(first, false);
+					cloudBatch = await this.createCloudBatch(configuration);
+				}
+			}
 			unlisten = await this.listenStatus((payload) => this.handleStatus(payload));
 			for (const item of this.executionItems) {
 				item.segmentation.status = 'queued';
@@ -337,11 +372,26 @@ export class BatchSegmentationService {
 				this.notify(item, 'queued');
 			}
 			await this.saveNow();
-			await runBatchWorkerPool(
-				this.executionItems,
-				cloudBatch ? CLOUD_BATCH_SEGMENTATION_CONCURRENCY : BATCH_SEGMENTATION_CONCURRENCY,
-				async (item) => this.runItem(item, configuration, overwriteExistingSubtitles, cloudBatch)
-			);
+			this.cloudCpu = !!cloudBatch && configuration.snapshot.device === 'CPU';
+			// Après un repli CPU ou un refus du serveur, laisser finir les envois déjà lancés.
+			if (!this.cloudCpu) {
+				await runBatchWorkerPool(
+					this.executionItems,
+					cloudBatch ? CLOUD_BATCH_SEGMENTATION_CONCURRENCY : BATCH_SEGMENTATION_CONCURRENCY,
+					async (item) => {
+						if (cloudBatch && (this.cloudCpu || cloudResumeAt > Date.now())) return;
+						await this.runItem(item, configuration, overwriteExistingSubtitles, cloudBatch);
+					}
+				);
+			}
+			if (cloudBatch) {
+				for (const item of this.executionItems) {
+					while (item.segmentation.status === 'queued') {
+						await this.waitForCloud(item, this.cloudCpu);
+						await this.runItem(item, configuration, overwriteExistingSubtitles, cloudBatch);
+					}
+				}
+			}
 		} finally {
 			this.activeItem = null;
 			unlisten?.();
@@ -351,6 +401,26 @@ export class BatchSegmentationService {
 				release();
 			}
 		}
+	}
+
+	/** @param {BatchProjectItem} item Prochain envoi Cloud.
+	 * @param {boolean} cpu Réserver un traitement CPU distant.
+	 * @returns {Promise<void>} Attend le serveur et la fenêtre glissante du CPU distant. */
+	private async waitForCloud(item: BatchProjectItem, cpu: boolean): Promise<void> {
+		const resumeAt = Math.max(
+			cloudResumeAt,
+			cpu && cpuStarts.length >= 4 ? cpuStarts[0] + cpuWindowMs : 0
+		);
+		if (resumeAt > Date.now()) {
+			this.liveByProject.set(item.projectId, { message: null, indeterminate: true, resumeAt });
+			this.notify(item, 'queued');
+			while (resumeAt > Date.now())
+				await new Promise((resolve) =>
+					setTimeout(resolve, Math.min(2_147_483_647, resumeAt - Date.now()))
+				);
+			this.liveByProject.delete(item.projectId);
+		}
+		if (cpu) recordCloudCpu();
 	}
 
 	/**
@@ -363,6 +433,7 @@ export class BatchSegmentationService {
 			? this.executionItems.find((candidate) => String(candidate.projectId) === payload.itemId)
 			: this.activeItem;
 		if (!item) return;
+		if (payload.itemId && payload.message === 'queued_cpu') this.cloudCpu = true;
 		const current = this.liveByProject.get(item.projectId) ?? {
 			message: null,
 			indeterminate: false
@@ -413,6 +484,8 @@ export class BatchSegmentationService {
 		cloudBatch: CloudAlignmentBatch | null
 	): Promise<void> {
 		if (!cloudBatch) this.activeItem = item;
+		const retry = item.segmentation.startedAt !== null;
+		const gpuRequest = cloudBatch && !this.cloudCpu;
 		this.liveByProject.set(item.projectId, { message: null, indeterminate: true });
 		item.segmentation.status = 'processing';
 		item.segmentation.startedAt = new Date();
@@ -436,6 +509,10 @@ export class BatchSegmentationService {
 						}
 					: undefined
 			);
+			if (gpuRequest && result.cloudGpuFallbackToCpu) {
+				this.cloudCpu = true;
+				recordCloudCpu();
+			}
 			item.segmentation.segmentsApplied = result.segmentsApplied;
 			item.segmentation.review = result.review;
 			item.segmentation.status = classifyBatchSegmentationStatus(
@@ -448,8 +525,14 @@ export class BatchSegmentationService {
 			this.notify(item, 'completed');
 			await this.saveNow();
 		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (cloudBatch && deferCloud(message, this.cloudCpu) && !retry) {
+				item.segmentation.status = 'queued';
+				this.notify(item, 'queued');
+				return;
+			}
 			item.segmentation.status = 'failed';
-			item.segmentation.error = error instanceof Error ? error.message : String(error);
+			item.segmentation.error = message;
 			item.segmentation.completedAt = new Date();
 			this.notify(item, 'failed');
 			await this.saveNow().catch(() => undefined);
@@ -492,7 +575,11 @@ export class BatchSegmentationService {
 		project.detail.updateTimestamp();
 		report(98, 'saving');
 		await this.saveProject(project);
-		return { segmentsApplied: response.segmentsApplied, review };
+		return {
+			segmentsApplied: response.segmentsApplied,
+			review,
+			cloudGpuFallbackToCpu: response.cloudGpuFallbackToCpu
+		};
 	}
 
 	/**

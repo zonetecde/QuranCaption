@@ -1,5 +1,5 @@
 import type { ExportState } from '$lib/classes/project/ProjectEditorState.svelte';
-import { isAndroid } from '$lib/platform/capabilities';
+import { isAndroid, isWindows } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { frameRate } from '$lib/core/time';
 
@@ -24,8 +24,9 @@ export function androidVideoFormats(
 export function videoEncoding(state: ExportState, codec = 'h264', fps = state.fps) {
 	const alpha = state.exportWithoutBackground;
 	const software = !alpha && !isAndroid && state.encoder === 'software';
+	const hardware = !alpha && isWindows && state.encoder === 'hardware';
 	const options = {
-		encoder: software ? 'software' : 'auto',
+		encoder: software ? 'software' : hardware ? 'hardware' : 'auto',
 		bitrate: alpha ? 0 : state.bitrate,
 		preset: software ? state.preset : 'veryfast',
 		crf: software && !state.bitrate ? state.crf : 16,
@@ -38,7 +39,7 @@ export function videoEncoding(state: ExportState, codec = 'h264', fps = state.fp
 		format: alpha
 			? ['mov_prores_4444', 'webm_vp9_alpha'].includes(state.transparentExportFormat)
 			: ['h264', 'h265'].includes(codec),
-		encoder: alpha || isAndroid || ['auto', 'software'].includes(state.encoder),
+		encoder: alpha || isAndroid || ['auto', 'software', 'hardware'].includes(state.encoder),
 		bitrate: bitrate === 0 || (Number.isFinite(bitrate) && bitrate >= 0.1 && bitrate <= 200),
 		crf: Number.isInteger(crf) && crf >= 0 && crf <= 51,
 		preset: ['veryfast', 'fast', 'medium', 'slow'].includes(preset),

@@ -218,6 +218,101 @@ describe('BatchSegmentationService', () => {
 		expect(receivedBatchIds).toEqual(Array(7).fill('b'.repeat(32)));
 	});
 
+	it('waits before retrying batch registration and slows down after GPU fallback', async () => {
+		vi.useFakeTimers({ now: 10_000 });
+		try {
+			const items = Array.from({ length: 7 }, (_, i) => createItem(i + 1));
+			const createCloudBatch = vi
+				.fn()
+				.mockRejectedValueOnce('batch creation (429) [retry-after: 3]')
+				.mockResolvedValue({ batchId: 'batch' });
+			const processItem = vi.fn(async (item: BatchProjectItem) => ({
+				segmentsApplied: 1,
+				review: item.segmentation.review,
+				cloudGpuFallbackToCpu: true
+			}));
+			const service = new BatchSegmentationService({
+				listenStatus: async () => () => undefined,
+				saveBatch: async () => undefined,
+				createCloudBatch,
+				processItem
+			});
+			const run = service.run(new Batch('Batch', items), items, configuration, false);
+			await vi.advanceTimersByTimeAsync(2999);
+			expect(createCloudBatch).toHaveBeenCalledOnce();
+			await vi.advanceTimersByTimeAsync(900_000);
+			expect(processItem).toHaveBeenCalledTimes(6);
+			await vi.advanceTimersByTimeAsync(1);
+			await run;
+			expect(processItem).toHaveBeenCalledTimes(7);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('retries a throttled cloud item once after Retry-After', async () => {
+		vi.useFakeTimers({ now: 1_000_000 });
+		try {
+			const items = [createItem(1)];
+			const processItem = vi
+				.fn()
+				.mockRejectedValue(new Error('batch item request (429) [retry-after: 8]'));
+			const service = new BatchSegmentationService({
+				listenStatus: async () => () => undefined,
+				saveBatch: async () => undefined,
+				createCloudBatch: async () => ({ batchId: 'batch' }),
+				processItem
+			});
+			const run = service.run(new Batch('Batch', items), items, configuration, false);
+			await vi.advanceTimersByTimeAsync(7999);
+			expect(processItem).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(8001);
+			await run;
+			expect(processItem).toHaveBeenCalledTimes(2);
+			expect(items[0].segmentation.status).toBe('failed');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('limits cloud CPU to four jobs per rolling fifteen minutes without delaying local work', async () => {
+		vi.useFakeTimers();
+		try {
+			vi.setSystemTime(2_000_000);
+			const items = Array.from({ length: 5 }, (_, i) => createItem(i + 1));
+			const processItem = vi.fn(async (item: BatchProjectItem) => ({
+				segmentsApplied: 1,
+				review: item.segmentation.review
+			}));
+			const service = new BatchSegmentationService({
+				listenStatus: async () => () => undefined,
+				saveBatch: async () => undefined,
+				createCloudBatch: async () => ({ batchId: 'batch' }),
+				processItem
+			});
+			const batch = new Batch('Batch', items);
+			const run = service.run(
+				batch,
+				items,
+				{
+					...configuration,
+					snapshot: { ...configuration.snapshot, device: 'CPU' },
+					options: { device: 'CPU' }
+				},
+				false
+			);
+			await vi.advanceTimersByTimeAsync(899_999);
+			expect(processItem).toHaveBeenCalledTimes(4);
+			await vi.advanceTimersByTimeAsync(1);
+			await run;
+			expect(processItem).toHaveBeenCalledTimes(5);
+			await service.run(batch, items, localConfiguration, false);
+			expect(processItem).toHaveBeenCalledTimes(10);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('recovers a completed segmentation from existing subtitles', async () => {
 		const item = createItem(1);
 		item.segmentation.status = 'failed';

@@ -11,13 +11,12 @@ export default {
 	verseRangeMode: 'بالآية',
 	meaningRangeMode: 'بالمعنى',
 	meaningRangeDescription:
-		'اطلب من الذكاء الاصطناعي تجميع الآيات الموجودة في الفيديو الخاص بك في نطاقات تصدير دلالية مميزة.',
+		'اجمع الآيات حسب المعنى باستخدام الذكاء الاصطناعي، ثم اختر المقاطع التي تريد تصديرها.',
 	maxDuration: 'المدة القصوى (ثواني)',
 	maxDurationDescription: 'الحد الأقصى للمدة المستهدفة لكل نطاق فيديو تم إنشاؤه.',
 	includeAllMeaningVerses: 'تشمل جميع الآيات',
 	includeAllMeaningVersesDescription:
-		'عند تمكينه، يجب أن يتضمن الذكاء الاصطناعي كل آية مرة واحدة بالضبط؛ عند تعطيله، فإنه قد تخطي الآيات.',
-	includeAllMeaningVersesRecommendation: 'يوصى باستخدام خطأ لنطاقات دلالية أفضل.',
+		'أدرج كل آية مرة واحدة فقط. عند تعطيل الخيار، قد يتجاوز الذكاء الاصطناعي بعض الآيات للحفاظ على ترابط المعنى.',
 	generateMeaningRanges: 'توليد نطاقات المعنى',
 	generatingMeaningRanges: 'توليد نطاقات المعنى...',
 	meaningRangesEmpty: 'لم يتم إنشاء نطاقات المعنى حتى الآن.',

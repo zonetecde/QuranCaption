@@ -12,14 +12,12 @@ export default {
 	verseRangeMode: 'Berdasarkan ayat',
 	meaningRangeMode: 'Berdasarkan makna',
 	meaningRangeDescription:
-		'Minta AI mengelompokkan ayat dalam video Anda menjadi rentang ekspor semantik yang berbeda.',
+		'Kelompokkan ayat berdasarkan makna dengan AI, lalu pilih klip yang ingin diekspor.',
 	maxDuration: 'Durasi maksimum (detik)',
 	maxDurationDescription: 'Durasi target maksimum untuk setiap rentang video yang dibuat.',
 	includeAllMeaningVerses: 'Sertakan semua ayat',
 	includeAllMeaningVersesDescription:
-		'Saat diaktifkan, AI harus menyertakan setiap ayat tepat satu kali; jika dimatikan, AI boleh melewati ayat.',
-	includeAllMeaningVersesRecommendation:
-		'Disarankan: matikan untuk rentang semantik yang lebih baik.',
+		'Sertakan setiap ayat tepat satu kali. Jika dinonaktifkan, AI dapat melewati ayat agar tiap klip tetap fokus.',
 	generateMeaningRanges: 'Buat rentang berdasarkan makna',
 	generatingMeaningRanges: 'Membuat rentang berdasarkan makna…',
 	meaningRangesEmpty: 'Belum ada rentang berdasarkan makna yang dibuat.',

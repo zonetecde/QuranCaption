@@ -80,6 +80,8 @@
 	} from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 	import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 	import { batchMessage, getBatchSegmentationError } from './batchProjectPresentation';
+	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import {
 		AnalyticsService,
 		reconcileBatchStageTerminalCounts,
@@ -134,7 +136,7 @@
 	let segmentationInspection = $state<BatchSegmentationEligibility[]>([]);
 	let replaceExistingSubtitles = $state(false);
 	let alignExisting = $state(false);
-	let segmentationMode = $state<BatchSegmentationRunConfiguration['mode']>('api');
+	let segmentationMode = $derived(globalState.settings?.autoSegmentationSettings.mode ?? 'api');
 	let segmentationActivities = $state<Map<number, BatchSegmentationActivity>>(new Map());
 	let segmentationLive = $state<Map<number, BatchSegmentationLiveStatus>>(new Map());
 	let segmentationProgress = $state<BatchSegmentationQueueProgress>({
@@ -151,6 +153,8 @@
 		let timing = 0;
 		let waitingTiming = 0;
 		for (const live of segmentationLive.values()) {
+			if (live.resumeAt)
+				return batchMessage('cloudResume', { time: new Date(live.resumeAt).toLocaleTimeString() });
 			if (live.message === 'queued_timing' || live.message === 'alignment_complete')
 				waitingTiming++;
 			else if (live.message === 'timing' || live.message === 'splitting') timing++;
@@ -228,6 +232,16 @@
 		right = $state(312),
 		catalog = $state('');
 	let action = $derived(view.action);
+	const aiSession = new ManualAiSession('personal');
+	const aiAction = $derived(
+		action === 'aiSplitLongSubtitles'
+			? 'subtitle_split'
+			: action === 'aiTrimTranslations'
+				? 'translation_trim'
+				: action === 'detectRefs'
+					? 'detect_subtitle_references'
+					: ''
+	);
 	$effect(() => {
 		view.scope = scope;
 	});
@@ -437,6 +451,19 @@
 	/** @returns {Promise<void>} Exécute la commande sur une liste figée. */
 	async function launch(): Promise<void> {
 		if (!batch || !ready.length || invalidSplit || incompatibleQueueActive) return;
+		if (aiAction && aiSession.needsConsent) return;
+		const community = !!aiAction && aiSession.method === 'community';
+		if (aiAction && !community) {
+			const settings = globalState.settings!.aiTranslationSettings;
+			if (!settings.openAiApiKey.trim() || !settings.textAiApiEndpoint.trim()) {
+				toast.error(
+					!settings.openAiApiKey.trim()
+						? get(LL).translations.configureAiKeyFirst()
+						: get(LL).translations.configureTextAiFirst()
+				);
+				return;
+			}
+		}
 		results = [];
 		const items = [...ready],
 			key = action;
@@ -452,9 +479,9 @@
 			case 'aiSegmentation':
 				return openSegmentationModal();
 			case 'aiSplitLongSubtitles':
-				return startBatchAiSubtitleSplit();
+				return startBatchAiSubtitleSplit(community);
 			case 'aiTrimTranslations':
-				return startBatchAiTranslationTrim();
+				return startBatchAiTranslationTrim(community);
 			case 'fetchTranslationsFromProjects':
 				return openFetchTranslationsModal();
 			case 'reviewEditor':
@@ -506,6 +533,7 @@
 			}
 			const options = {
 				split,
+				community,
 				personalId: 'private-' + crypto.randomUUID(),
 				language,
 				json,
@@ -1201,19 +1229,12 @@
 
 	/**
 	 * Demande la limite de mots puis découpe par IA les sous-titres longs de tout le Batch.
+	 * @param {boolean} community Utiliser l'IA communautaire pour tout le lot.
 	 * @returns {Promise<void>} Résolution lorsque tous les projets ont été traités.
 	 */
-	async function startBatchAiSubtitleSplit(): Promise<void> {
+	async function startBatchAiSubtitleSplit(community: boolean): Promise<void> {
 		if (!batch || selectedProjects.length === 0 || incompatibleQueueActive) return;
 		const aiSettings = globalState.settings!.aiTranslationSettings;
-		if (!aiSettings.openAiApiKey.trim()) {
-			toast.error(get(LL).translations.configureAiKeyFirst());
-			return;
-		}
-		if (!aiSettings.textAiApiEndpoint.trim()) {
-			toast.error(get(LL).translations.configureTextAiFirst());
-			return;
-		}
 		const input = await ModalManager.inputModal(batchMessage('aiSplitMaxWordsPrompt'), '', 2, '10');
 		if (!input) return;
 		const maxWords = Number(input);
@@ -1238,7 +1259,13 @@
 			onProgress: (progress) => (translationProgress = progress)
 		});
 		try {
-			const result = await service.aiSplitLongSubtitles(batch, items, maxWords, aiSettings);
+			const result = await service.aiSplitLongSubtitles(
+				batch,
+				items,
+				maxWords,
+				aiSettings,
+				community
+			);
 			batch = await BatchService.load(batch.id);
 			const message = batchMessage('aiBatchOperationSummary', {
 				completed: result.completed,
@@ -1258,9 +1285,10 @@
 
 	/**
 	 * Lance le trimmer IA pour l'édition active sur tout le Batch.
+	 * @param {boolean} community Utiliser l'IA communautaire pour tout le lot.
 	 * @returns {Promise<void>} Résolution lorsque tous les projets ont été traités.
 	 */
-	async function startBatchAiTranslationTrim(): Promise<void> {
+	async function startBatchAiTranslationTrim(community: boolean): Promise<void> {
 		if (
 			!batch ||
 			!activeTranslationEditionName ||
@@ -1269,14 +1297,6 @@
 		)
 			return;
 		const aiSettings = globalState.settings!.aiTranslationSettings;
-		if (!aiSettings.openAiApiKey.trim()) {
-			toast.error(get(LL).translations.configureAiKeyFirst());
-			return;
-		}
-		if (!aiSettings.textAiApiEndpoint.trim()) {
-			toast.error(get(LL).translations.configureTextAiFirst());
-			return;
-		}
 		if (!workflow.begin('translation')) return;
 		const editionName = activeTranslationEditionName;
 		const items = [...selectedProjects];
@@ -1295,7 +1315,7 @@
 			onProgress: (progress) => (translationProgress = progress)
 		});
 		try {
-			const result = await service.aiTrimEdition(batch, items, editionName, aiSettings);
+			const result = await service.aiTrimEdition(batch, items, editionName, aiSettings, community);
 			batch = await BatchService.load(batch.id);
 			selectActiveTranslationEdition(editionName);
 			const message = batchMessage('aiBatchOperationSummary', {
@@ -1388,7 +1408,6 @@
 			segmentationModalLoading = false;
 			return;
 		}
-		segmentationMode = settings.mode;
 		try {
 			segmentationInspection = await inspectBatchSegmentationEligibility(segmentationSelected);
 		} catch (inspectionError) {
@@ -1948,7 +1967,9 @@
 						<div class="settings-scroll">
 							<fieldset disabled={incompatibleQueueActive}>
 								{@render chooseScope()}
-								{#if action === 'manualSplit'}
+								{#if action === 'aiSegmentation'}
+									{@render segmentationSource()}
+								{:else if action === 'manualSplit'}
 									<div class="grid grid-cols-2 gap-3">
 										<label
 											>{$LL.editor.minWords()}<input
@@ -2034,6 +2055,13 @@
 											><input type="checkbox" bind:checked={visible} /> {m('visibleTexts')}</label
 										>{/if}
 								{/if}
+								{#if aiAction}
+									<AiAccessTabs
+										session={aiSession}
+										batch={{ action: aiAction, personalLabel: m('personalApiKey') }}
+										disabled={incompatibleQueueActive}
+									/>
+								{/if}
 								<h3>{m('summaryRows')}</h3>
 								{#if action === 'addEdition' && !selectedTranslationEditionNames.size}<p>
 										{m('noEditionChosen')}
@@ -2081,6 +2109,7 @@
 							class="btn-accent run"
 							onclick={launch}
 							disabled={incompatibleQueueActive ||
+								(!!aiAction && aiSession.needsConsent) ||
 								!ready.length ||
 								invalidSplit ||
 								(action === 'syncFilters' && !referenceId)}
@@ -2684,20 +2713,7 @@
 						</p>
 					</div>
 					<div class="rounded-xl bg-[var(--bg-accent)] p-4 text-sm text-[var(--text-secondary)]">
-						<label class="block mb-2"
-							>{$LL.editor.selectRuntime()}
-							<select
-								class="block w-full mt-1 rounded-lg bg-primary text-primary p-2"
-								bind:value={segmentationMode}
-								onchange={() => {
-									localReady = false;
-									batchPermission = false;
-								}}
-							>
-								<option value="api">{batchMessage('segmentationRuntimeCloud')}</option>
-								<option value="local">{batchMessage('segmentationRuntimeLocal')}</option>
-							</select>
-						</label>
+						{@render segmentationSource()}
 						<p>
 							{batchMessage('segmentationModel', {
 								value: segmentationConfiguration?.snapshot.model ?? ''
@@ -2898,6 +2914,23 @@
 		</div>
 	</div>
 {/if}
+
+{#snippet segmentationSource()}
+	<label class="block mb-2">
+		{$LL.editor.selectRuntime()}
+		<select
+			class="block w-full mt-1 rounded-lg bg-primary text-primary p-2"
+			bind:value={segmentationMode}
+			onchange={() => {
+				localReady = false;
+				batchPermission = false;
+			}}
+		>
+			<option value="api">{batchMessage('segmentationRuntimeCloud')}</option>
+			<option value="local">{batchMessage('segmentationRuntimeLocal')}</option>
+		</select>
+	</label>
+{/snippet}
 
 <style>
 	.workspace {

@@ -4,6 +4,7 @@ export default {
 	manualSplit: 'Pemisahan Manual',
 	aiSplitLongSubtitles: 'Pisahkan Takarir Panjang dengan AI',
 	aiTrimTranslations: 'Pangkas Terjemahan dengan AI',
+	personalApiKey: 'Kunci API pribadi',
 	aiSplitMaxWordsPrompt: 'Maksimum kata per takarir untuk pemisahan AI (1–30)',
 	aiSplitMaxWordsInvalid: 'Masukkan bilangan bulat antara 1 dan 30.',
 	aiBatchOperationSummary: '{completed} proyek selesai · {skipped} dilewati · {failed} gagal',

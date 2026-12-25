@@ -131,6 +131,29 @@ fn hardware_available(name: &str, width: u32, height: u32, fps: FrameRate) -> Re
     Ok(test.status.success())
 }
 
+/// Retourne le premier encodeur matériel qui réussit le test de l'export.
+pub fn hardware_encoder(
+    codec: &str,
+    width: u32,
+    height: u32,
+    fps: FrameRate,
+) -> Result<Option<String>, String> {
+    use super::encoding::codec;
+    let prefix = if codec == "h265" { "hevc_" } else { "h264_" };
+    for name in codec::probe_hw_encoders() {
+        if !name.starts_with(prefix)
+            || (name == "h264_nvenc"
+                && !codec::supports_h264_nvenc_dimensions(width as i32, height as i32))
+        {
+            continue;
+        }
+        if hardware_available(&name, width, height, fps)? {
+            return Ok(Some(name));
+        }
+    }
+    Ok(None)
+}
+
 /// Sélectionne un encodeur effectivement disponible dans ce binaire.
 pub fn encoder(
     codec: &str,
@@ -138,9 +161,10 @@ pub fn encoder(
     width: u32,
     height: u32,
     fps: FrameRate,
+    require_hardware: bool,
 ) -> Result<Vec<String>, String> {
     use super::encoding::{codec, types::ExportPerformanceProfile};
-    let profile = if profile == "max_quality" {
+    let profile = if !require_hardware && profile == "max_quality" {
         ExportPerformanceProfile::MaxQuality
     } else {
         ExportPerformanceProfile::Balanced
@@ -152,19 +176,10 @@ pub fn encoder(
     };
     let mut hardware = None;
     if !cfg!(target_os = "linux") && matches!(profile, ExportPerformanceProfile::Balanced) {
-        let prefix = if codec == "h265" { "hevc_" } else { "h264_" };
-        for name in codec::probe_hw_encoders() {
-            if !name.starts_with(prefix)
-                || (name == "h264_nvenc"
-                    && !codec::supports_h264_nvenc_dimensions(width as i32, height as i32))
-            {
-                continue;
-            }
-            if hardware_available(&name, width, height, fps)? {
-                hardware = Some(name);
-                break;
-            }
-        }
+        hardware = hardware_encoder(codec, width, height, fps)?;
+    }
+    if require_hardware && hardware.is_none() {
+        return Err("GPU encoder unavailable. Select Auto or CPU.".into());
     }
     let (name, options, extra) = select(
         hardware.as_deref(),

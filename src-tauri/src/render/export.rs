@@ -88,6 +88,28 @@ pub fn render_progress(export_id: String) -> u32 {
         .map_or(0, |j| j.done.load(Ordering::Acquire))
 }
 
+/// Teste l'accélération Windows avec les dimensions et la cadence de l'export.
+#[cfg(windows)]
+#[tauri::command]
+pub async fn windows_video_encoder(
+    codec: String,
+    width: u32,
+    height: u32,
+    rate: FrameRate,
+) -> Result<Option<String>, String> {
+    if !matches!(codec.as_str(), "h264" | "h265") || !rate.valid()
+        || !(2..=8192).contains(&width) || !(2..=8192).contains(&height)
+        || width * height > 8192 * 4320
+    {
+        return Err("Invalid video format".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        platform::hardware_encoder(&codec, width, height, rate)
+    })
+    .await
+    .map_err(err)?
+}
+
 /// Teste les formats Android hors du fil de l'interface, sans créer de fichier.
 #[cfg(target_os = "android")]
 #[tauri::command]
@@ -173,6 +195,7 @@ fn run(
 ) -> Result<String, String> {
     let fps = out.rate;
     let software = out.encoder.as_deref() == Some("software");
+    let hardware = cfg!(windows) && out.encoder.as_deref() == Some("hardware");
     let invalid_software = software
         && ((!out.bitrate.is_some_and(|v| v > 0.) && out.crf.is_some_and(|v| v > 51))
             || !matches!(out.preset.as_deref(), None | Some("veryfast" | "fast" | "medium" | "slow")));
@@ -181,7 +204,7 @@ fn run(
             || out.keyframes.is_some_and(|v| v > 60)
             || out.bitrate.is_some_and(|v| v != 0. && !(0.1..=200.).contains(&v))
             || !matches!(out.codec.as_str(), "h264" | "h265")
-            || !matches!(out.encoder.as_deref(), None | Some("auto" | "software"))))
+            || (!hardware && !matches!(out.encoder.as_deref(), None | Some("auto" | "software")))))
     {
         return Err("Invalid export encoding".into());
     }
@@ -386,6 +409,8 @@ fn run(
                 width,
                 height,
                 fps,
+                #[cfg(desktop)]
+                hardware,
                 #[cfg(target_os = "android")]
                 out.bitrate.unwrap_or_default(),
             )? };
@@ -646,12 +671,29 @@ fn inspector_export() {
 
 }
 
-/// Réutilise les décodeurs, gains, fondus et transitions de l’export sans couper les silences.
-pub(crate) fn segmentation_mix(
+/// Convertit le mix en WAV mono par blocs, sans stocker le PCM stéréo sur disque.
+pub(crate) fn segmentation_wav(
     plan: serde_json::Value,
     cancel: Arc<AtomicBool>,
     excerpt: Option<(f64, f64)>,
-) -> Result<Temp, String> {
+    path: &std::path::Path,
+) -> Result<(), String> {
+    let args = [
+        "-n", "-v", "error", "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", "pipe:0",
+        "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", &path.to_string_lossy(),
+    ];
+    let (mut encoder, input) = platform::Pipe::writer(args.into_iter().map(String::from).collect())?;
+    segmentation_mix(plan, cancel, excerpt, input)?;
+    encoder.finish()
+}
+
+/// Réutilise les décodeurs, gains, fondus et transitions de l’export sans couper les silences.
+fn segmentation_mix(
+    plan: serde_json::Value,
+    cancel: Arc<AtomicBool>,
+    excerpt: Option<(f64, f64)>,
+    output: impl Write,
+) -> Result<(), String> {
     let mut media: media::ProjectMedia = serde_json::from_value(plan).map_err(err)?;
     media.resolve(false)?;
     let (start, end) = excerpt.unwrap_or_else(|| {
@@ -664,20 +706,15 @@ pub(crate) fn segmentation_mix(
                 .fold(0., f64::max),
         )
     });
-    let range = Range { start, end };
-    let duration = range.duration_us();
-    let path = crate::utils::temp_file::unique_temp_path("qc-mix", "f32le")?;
-    audio::mix(
-        path,
+    audio::recitation(
+        output,
         &media,
-        &[range],
-        duration,
+        Range { start, end },
         &Job {
             cancel,
             ..Job::default()
         },
-    )?
-    .ok_or_else(|| "No audible clips".into())
+    )
 }
 
 /// Une coupe de segmentation suit les mêmes gains, décalages et trous que le mix complet.
@@ -719,15 +756,24 @@ fn segmentation_mix_excerpt_preserves_clip_timing() {
             "appearance": {"volume": 80, "balance": -15, "fadeIn": 300, "fadeOut": 500}
         }]
     });
-    let full = segmentation_mix(plan.clone(), Arc::new(AtomicBool::new(false)), None).unwrap();
-    let cut = segmentation_mix(
+    let mut full = Vec::new();
+    let mut cut = Vec::new();
+    segmentation_mix(plan.clone(), Arc::default(), None, &mut full).unwrap();
+    let wav = dir.path().join("stream.wav");
+    segmentation_wav(plan.clone(), Arc::default(), None, &wav).unwrap();
+    let bytes = std::fs::read(wav).unwrap();
+    assert_eq!(&bytes[..4], b"RIFF");
+    assert_eq!(&bytes[22..24], &1u16.to_le_bytes());
+    assert_eq!(&bytes[24..28], &16000u32.to_le_bytes());
+    let cancelled = Arc::new(AtomicBool::new(true));
+    assert!(segmentation_mix(plan.clone(), cancelled, None, Vec::new()).is_err());
+    segmentation_mix(
         plan,
         Arc::new(AtomicBool::new(false)),
         Some((750.0, 2250.0)),
+        &mut cut,
     )
     .unwrap();
-    let full = std::fs::read(&full.0).unwrap();
-    let cut = std::fs::read(&cut.0).unwrap();
     let bytes_per_ms = 48 * 8;
     let range = &full[750 * bytes_per_ms..2250 * bytes_per_ms];
     assert_eq!(cut.len(), range.len());

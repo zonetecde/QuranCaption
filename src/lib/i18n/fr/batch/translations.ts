@@ -4,6 +4,7 @@ export default {
 	manualSplit: 'Découpage manuel',
 	aiSplitLongSubtitles: 'Découper les longs sous-titres avec l’IA',
 	aiTrimTranslations: 'Trimmer les traductions avec l’IA',
+	personalApiKey: 'Clé API personnelle',
 	aiSplitMaxWordsPrompt: 'Nombre maximal de mots par sous-titre pour le découpage IA (1–30)',
 	aiSplitMaxWordsInvalid: 'Saisissez un nombre entier compris entre 1 et 30.',
 	aiBatchOperationSummary:

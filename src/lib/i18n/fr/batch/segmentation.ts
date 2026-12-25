@@ -62,6 +62,7 @@ export default {
 	segmentationStageSplitting: 'Découpage des sous-titres',
 	segmentationPipelineAligning: '{count} en alignement',
 	segmentationPipelineTiming: '{count} en timing',
+	cloudResume: 'Limite du Cloud atteinte. Reprise à {time}.',
 	segmentationPipelineWaitingTiming: '{count} en attente du timing',
 	segmentationErrorHF_JSON_UNSUPPORTED:
 		'Le Batch nécessite un moteur cloud ou local ; le JSON HF est indisponible.',

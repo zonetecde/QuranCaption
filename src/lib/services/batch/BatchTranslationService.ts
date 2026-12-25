@@ -24,6 +24,8 @@ import {
 } from '../translations/TranslationFetchService';
 import { runBatchWorkerPool } from './BatchWorkerPool';
 import type { AITranslationSettings } from '$lib/classes/settings/Settings.svelte';
+import { ManualAiSession } from '../ai/ManualAiSession.svelte';
+import { lookupTrims, trimIdentity } from '../ai/trimCache';
 import {
 	applyAiSubtitleSplitValidationSuccess,
 	buildAiSubtitleSplitBatches,
@@ -66,6 +68,39 @@ export interface BatchTranslationRunResult {
 	completed: number;
 	failed: number;
 	skipped: number;
+}
+
+/**
+ * Valide la réponse avant de laisser l'IA communautaire réessayer un lot incorrect.
+ * @param {ManualAiSession} session Session propre au projet.
+ * @param {string} kind Outil demandé.
+ * @param {B} batch Données du lot sans identifiants API.
+ * @param {(batch: B, parsed: unknown) => T} validate Validation métier.
+ * @param {object[]} [trims] Identités des traductions partageables.
+ * @returns {Promise<T>} Rapport validé.
+ */
+async function requestCommunityBatch<
+	B extends { request: unknown },
+	T extends { errors: string[] }
+>(
+	session: ManualAiSession,
+	kind: string,
+	batch: B,
+	validate: (batch: B, parsed: unknown) => T,
+	trims?: object[]
+): Promise<T> {
+	const [report] = await session.requestAll(kind, [
+		{
+			request: { batch: batch.request },
+			trims,
+			validate: (parsed) => {
+				const result = validate(batch, parsed);
+				if (result.errors.length) throw new Error(result.errors.join('\n'));
+				return result;
+			}
+		}
+	]);
+	return report;
 }
 
 /**
@@ -450,13 +485,15 @@ export class BatchTranslationService {
 	 * @param {BatchProjectItem[]} items Projets du Batch à traiter.
 	 * @param {number} maxWords Nombre maximal de mots par sous-titre.
 	 * @param {AITranslationSettings} aiSettings Configuration du fournisseur IA.
+	 * @param {boolean} [community] Utiliser l'IA communautaire sans clé personnelle.
 	 * @returns {Promise<BatchTranslationRunResult>} Résumé de la queue.
 	 */
 	async aiSplitLongSubtitles(
 		batch: Batch,
 		items: BatchProjectItem[],
 		maxWords: number,
-		aiSettings: AITranslationSettings
+		aiSettings: AITranslationSettings,
+		community = false
 	): Promise<BatchTranslationRunResult> {
 		const result: BatchTranslationRunResult = { completed: 0, failed: 0, skipped: 0 };
 		let active = 0;
@@ -499,6 +536,8 @@ export class BatchTranslationService {
 
 				const errors: string[] = [];
 				let appliedSplits = 0;
+				const session = community ? new ManualAiSession('community') : undefined;
+				session?.start();
 				for (const [batchIndex, splitBatch] of buildAiSubtitleSplitBatches(candidates).entries()) {
 					console.info('[Batch AI Split] Running AI batch', {
 						projectId: item.projectId,
@@ -506,15 +545,26 @@ export class BatchTranslationService {
 						segments: splitBatch.segments.length
 					});
 					assertTranslationsUnlocked(project);
-					const response = await runAiSubtitleSplitBatchStreaming({
-						apiKey: aiSettings.openAiApiKey.trim(),
-						endpoint: aiSettings.textAiApiEndpoint.trim(),
-						model: aiSettings.advancedTrimModel,
-						reasoningEffort: aiSettings.advancedTrimReasoningEffort,
-						batchId: `batch-ai-split-${item.projectId}-${batchIndex + 1}`,
-						batch: splitBatch.request
-					});
-					const validation = validateAiSubtitleSplitBatchResult(splitBatch, response.parsed);
+					const validation = session
+						? await requestCommunityBatch(
+								session,
+								'subtitle_split',
+								splitBatch,
+								validateAiSubtitleSplitBatchResult
+							)
+						: validateAiSubtitleSplitBatchResult(
+								splitBatch,
+								(
+									await runAiSubtitleSplitBatchStreaming({
+										apiKey: aiSettings.openAiApiKey.trim(),
+										endpoint: aiSettings.textAiApiEndpoint.trim(),
+										model: aiSettings.advancedTrimModel,
+										reasoningEffort: aiSettings.advancedTrimReasoningEffort,
+										batchId: `batch-ai-split-${item.projectId}-${batchIndex + 1}`,
+										batch: splitBatch.request
+									})
+								).parsed
+							);
 					const applyReport = await applyAiSubtitleSplitValidationSuccess(
 						validation.validSegments,
 						project
@@ -523,6 +573,7 @@ export class BatchTranslationService {
 					errors.push(...validation.errors, ...applyReport.errors);
 				}
 
+				session?.finish();
 				if (appliedSplits > 0) {
 					for (const edition of project.content.projectTranslation.addedTranslationEditions) {
 						project.content.projectTranslation.updateProjectPercentage(project, edition);
@@ -567,13 +618,15 @@ export class BatchTranslationService {
 	 * @param {BatchProjectItem[]} items Projets du Batch à traiter.
 	 * @param {string} editionName Nom de l'édition cible.
 	 * @param {AITranslationSettings} aiSettings Configuration du fournisseur IA.
+	 * @param {boolean} [community] Utiliser l'IA communautaire sans clé personnelle.
 	 * @returns {Promise<BatchTranslationRunResult>} Résumé de la queue.
 	 */
 	async aiTrimEdition(
 		batch: Batch,
 		items: BatchProjectItem[],
 		editionName: string,
-		aiSettings: AITranslationSettings
+		aiSettings: AITranslationSettings,
+		community = false
 	): Promise<BatchTranslationRunResult> {
 		const result: BatchTranslationRunResult = { completed: 0, failed: 0, skipped: 0 };
 		let active = 0;
@@ -639,8 +692,18 @@ export class BatchTranslationService {
 				const validationErrors: string[] = [];
 				const reviewWarnings: string[] = [];
 				let appliedSegments = 0;
+				const session = community ? new ManualAiSession('community') : undefined;
+				session?.start();
+				const cached = session
+					? await lookupTrims(edition, [{ verses: candidates }], session.signal)
+					: undefined;
+				if (cached?.size) {
+					const report = applyAdvancedTrimValidationSuccess(edition, [...cached.values()], project);
+					appliedSegments += report.appliedSegments;
+					reviewWarnings.push(...report.errors);
+				}
 				const trimBatches = buildAdvancedTrimBatches(
-					candidates,
+					cached?.size ? candidates.filter((v) => !cached.has(v.index)) : candidates,
 					aiSettings.advancedTrimModel,
 					aiSettings.advancedTrimReasoningEffort,
 					0,
@@ -655,15 +718,27 @@ export class BatchTranslationService {
 					if (!writable(project, edition.name))
 						throw new Error(taskMessages(get(LL).editor).taskLocked());
 					assertTranslationsUnlocked(project, [edition.name]);
-					const response = await runAdvancedTrimBatchStreaming({
-						apiKey: aiSettings.openAiApiKey.trim(),
-						endpoint: aiSettings.textAiApiEndpoint.trim(),
-						model: aiSettings.advancedTrimModel,
-						reasoningEffort: aiSettings.advancedTrimReasoningEffort,
-						batchId: `batch-ai-trim-${item.projectId}-${batchIndex + 1}`,
-						batch: trimBatch.request
-					});
-					const validation = validateAdvancedTrimBatchResult(trimBatch, response.parsed);
+					const validation = session
+						? await requestCommunityBatch(
+								session,
+								'translation_trim',
+								trimBatch,
+								validateAdvancedTrimBatchResult,
+								trimBatch.verses.map((v) => trimIdentity(edition, v)).filter((v) => v !== null)
+							)
+						: validateAdvancedTrimBatchResult(
+								trimBatch,
+								(
+									await runAdvancedTrimBatchStreaming({
+										apiKey: aiSettings.openAiApiKey.trim(),
+										endpoint: aiSettings.textAiApiEndpoint.trim(),
+										model: aiSettings.advancedTrimModel,
+										reasoningEffort: aiSettings.advancedTrimReasoningEffort,
+										batchId: `batch-ai-trim-${item.projectId}-${batchIndex + 1}`,
+										batch: trimBatch.request
+									})
+								).parsed
+							);
 					const applyReport = applyAdvancedTrimValidationSuccess(
 						edition,
 						validation.validVerses,
@@ -673,6 +748,7 @@ export class BatchTranslationService {
 					validationErrors.push(...validation.errors);
 					reviewWarnings.push(...applyReport.errors);
 				}
+				session?.finish();
 				if (reviewWarnings.length > 0) {
 					console.warn('[Batch AI Trim] Segments require review', {
 						projectId: item.projectId,

@@ -6,11 +6,19 @@
 	import { consentKey, type AccessMethod } from '$lib/services/ai/community';
 	let {
 		session,
+		batch,
 		disabled = false,
 		onchange
-	}: { session: ManualAiSession; disabled?: boolean; onchange?: () => void } = $props();
+	}: {
+		session: ManualAiSession;
+		batch?: { action: string; personalLabel: string };
+		disabled?: boolean;
+		onchange?: () => void;
+	} = $props();
 	const copy = $derived($LL.editor.manualAi);
-	const methods: AccessMethod[] = ['community', 'personal', 'manual'];
+	const methods: AccessMethod[] = $derived(
+		batch ? ['community', 'personal'] : ['community', 'personal', 'manual']
+	);
 	let previous: AccessMethod = 'personal';
 	/** @param {AccessMethod} value Méthode sélectionnée. @returns {void} */
 	function select(value: AccessMethod) {
@@ -21,7 +29,7 @@
 	}
 </script>
 
-<div class="ai-access shrink-0 border-b border-color px-5 py-3 max-sm:px-2">
+<div class="ai-access shrink-0 border-b border-color py-3 {batch ? '' : 'px-5 max-sm:px-2'}">
 	<div class="flex gap-1 rounded-xl bg-primary p-1" role="tablist" aria-label={copy.method()}>
 		{#each methods as value, i (value)}
 			<button
@@ -35,8 +43,13 @@
 					const right =
 						(event.key === 'ArrowRight') !==
 						(getComputedStyle(event.currentTarget).direction === 'rtl');
+					const count = methods.length;
 					const next =
-						event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (i + (right ? 1 : 2)) % 3;
+						event.key === 'Home'
+							? 0
+							: event.key === 'End'
+								? count - 1
+								: (i + count + (right ? 1 : -1)) % count;
 					select(methods[next]);
 					event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
 				}}
@@ -47,16 +60,16 @@
 					? 'bg-accent text-primary'
 					: 'text-secondary hover:text-primary'}"
 			>
-				<span class="material-icons text-lg max-sm:hidden" aria-hidden="true"
-					>{['chat_bubble_outline', 'key', 'content_paste'][i]}</span
-				>
-				{[copy.community(), copy.withApi(), copy.withoutApi()][i]}</button
+				{#if !batch}<span class="material-icons text-lg max-sm:hidden" aria-hidden="true"
+						>{['chat_bubble_outline', 'key', 'content_paste'][i]}</span
+					>{/if}
+				{[copy.community(), batch?.personalLabel ?? copy.withApi(), copy.withoutApi()][i]}</button
 			>
 		{/each}
 	</div>
 	{#if session.method === 'community'}
-		{#if !session.needsConsent && session.action}
-			<CommunityBalance action={session.action} />
+		{#if !session.needsConsent && (batch || session.action)}
+			<CommunityBalance action={batch?.action ?? session.action} />
 		{/if}
 		<CommunityFeedback task="tool" />
 	{/if}

@@ -61,6 +61,10 @@ fn validate_riwayah(value: Option<String>) -> Result<String, String> {
 }
 async fn error_text(response: Response, context: &str) -> String {
     let status = response.status();
+    let retry = response.headers().get("retry-after")
+        .and_then(|v| v.to_str().ok()?.parse::<u32>().ok())
+        .map(|seconds| format!(" [retry-after: {seconds}]"))
+        .unwrap_or_default();
     let request_id = response
         .headers()
         .get("x-request-id")
@@ -74,10 +78,10 @@ async fn error_text(response: Response, context: &str) -> String {
                 .get("code")
                 .and_then(|v| v.as_str())
                 .unwrap_or("api_error");
-            return format!("{context} ({status} {code}){request_id}: {value}");
+            return format!("{context} ({status} {code}){request_id}{retry}: {value}");
         }
     }
-    format!("{context} ({status}){request_id}: {body}")
+    format!("{context} ({status}){request_id}{retry}: {body}")
 }
 async fn json(response: Response, context: &str) -> Result<serde_json::Value, String> {
     if !response.status().is_success() {
@@ -158,6 +162,7 @@ impl ApiSse {
                 self.result = Some(value.clone());
                 Ok(Some(value))
             }
+            "error" if value["status"] == 429 => Err(format!("Cloud alignment failed (429): {value}")),
             "error" => Err(format!("Cloud alignment failed: {value}")),
             _ => Ok(None),
         }
@@ -204,8 +209,11 @@ fn prepared_alignment_part(
     item_id: Option<&str>,
 ) -> Result<Part, String> {
     emit_status_for_item(app, "preparing", None, batch_id, item_id);
+    #[cfg(desktop)]
+    let space = batch_id
+        .map(|_| super::audio_merge::reserve_space(&plan, op))
+        .transpose()?;
     let source = super::audio_merge::recitation_mix(plan, op, None)?;
-    let source = &source.0;
     let path = unique_temp_path("qurancaption-seg", "ogg")?;
     let _guard = TempFileGuard(path.clone());
     let args = [
@@ -214,7 +222,7 @@ fn prepared_alignment_part(
         "-loglevel",
         "error",
         "-i",
-        &source.to_string_lossy(),
+        &source.0.to_string_lossy(),
         "-c:a",
         "libopus",
         "-b:a",
@@ -226,6 +234,10 @@ fn prepared_alignment_part(
     ]
     .map(str::to_owned);
     op.convert(&args)?;
+    drop(source);
+    // Le fichier compressé reste seul sur disque pendant l’envoi.
+    #[cfg(desktop)]
+    drop(space);
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     let length = file.metadata().map_err(|e| e.to_string())?.len();
     if length == 0 {

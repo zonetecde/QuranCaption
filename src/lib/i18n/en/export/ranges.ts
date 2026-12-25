@@ -10,14 +10,12 @@ export default {
 	timeRangeMode: 'By time',
 	verseRangeMode: 'By verse',
 	meaningRangeMode: 'By meaning',
-	meaningRangeDescription:
-		'Ask AI to group the verses in your video into distinct semantic export ranges.',
+	meaningRangeDescription: 'Group verses by meaning with AI, then choose which clips to export.',
 	maxDuration: 'Max duration (seconds)',
 	maxDurationDescription: 'Maximum target duration for each generated video range.',
 	includeAllMeaningVerses: 'Include all verses',
 	includeAllMeaningVersesDescription:
-		'When enabled, AI must include every verse exactly once; when disabled, it may skip verses.',
-	includeAllMeaningVersesRecommendation: 'Recommended to false for better semantic ranges.',
+		'Include each verse exactly once. Otherwise, AI may skip verses to keep each clip focused.',
 	generateMeaningRanges: 'Generate meaning ranges',
 	generatingMeaningRanges: 'Generating meaning ranges...',
 	meaningRangesEmpty: 'No meaning ranges were generated yet.',

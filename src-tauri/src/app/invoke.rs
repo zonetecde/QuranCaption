@@ -15,6 +15,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::render::export::render_project,
         #[cfg(all(feature = "native-preview", target_os = "android"))]
         crate::render::export::android_video_formats,
+        #[cfg(all(feature = "native-preview", windows))]
+        crate::render::export::windows_video_encoder,
         #[cfg(all(
             feature = "native-preview",
             any(desktop, target_os = "android")

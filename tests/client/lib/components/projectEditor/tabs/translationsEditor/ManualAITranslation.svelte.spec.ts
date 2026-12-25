@@ -359,7 +359,7 @@ test('validates semantic split boundaries manually and cancels without editing s
 });
 
 test.each(['missing-key', 'quota-error', 'success'])(
-	'opens the meaning export manual modal only when needed: %s',
+	'configures meaning ranges before requesting AI suggestions: %s',
 	async (mode) => {
 		vi.spyOn(VerseRange.prototype, 'toString').mockReturnValue('Surah 1: 1');
 		vi.mocked(buildMeaningExportVerses).mockResolvedValue([
@@ -390,10 +390,32 @@ test.each(['missing-key', 'quota-error', 'success'])(
 		);
 		vi.stubGlobal('fetch', fetchMock);
 		const component = render(ExportVideo);
-		await component
+		const open = component.getByRole('button', { name: 'Generate meaning ranges', exact: true });
+		localStorage.removeItem(consentKey);
+		expect(component.container.querySelector('.ai-access')).toBeNull();
+		await open.click();
+		expect(fetchMock).not.toHaveBeenCalled();
+		const modal = page.getByRole('dialog', { name: 'Generate meaning ranges' });
+		if (mode === 'success') {
+			await modal.getByRole('spinbutton').fill('12');
+			await modal.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+			expect(globalState.getExportState.meaningMaxDurationSeconds).toBe(60);
+			expect(fetchMock).not.toHaveBeenCalled();
+			await open.click();
+		}
+		await modal
 			.getByRole('tab', { name: mode === 'missing-key' ? 'Copy and paste' : 'Personal key' })
 			.click();
-		await component.getByRole('button', { name: 'Generate meaning ranges', exact: true }).click();
+		const submit = modal.getByRole('button', {
+			name: mode === 'missing-key' ? 'Prepare prompts' : 'Generate meaning ranges',
+			exact: true
+		});
+		const duration = modal.getByRole('spinbutton');
+		await duration.fill('0');
+		await expect.element(submit).toBeDisabled();
+		await duration.fill('45');
+		await modal.getByText('Include all verses', { exact: true }).click();
+		await submit.click();
 		if (mode !== 'success') {
 			await expect
 				.element(page.getByRole('button', { name: 'Copy prompt', exact: true }))
@@ -406,7 +428,9 @@ test.each(['missing-key', 'quota-error', 'success'])(
 			await page.getByRole('button', { name: 'Check reply and continue' }).click();
 		}
 		await expect.poll(() => globalState.getExportState.meaningRanges.length).toBe(1);
-		expect(document.querySelector('.modal-wrapper')).toBeNull();
+		await expect.poll(() => document.querySelector('.modal-wrapper')).toBeNull();
+		expect(globalState.getExportState.meaningMaxDurationSeconds).toBe(45);
+		expect(globalState.getExportState.includeAllMeaningVerses).toBe(true);
 		expect(fetchMock).toHaveBeenCalledTimes(mode === 'missing-key' ? 0 : 1);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getExportState.meaningRanges).toEqual([]);

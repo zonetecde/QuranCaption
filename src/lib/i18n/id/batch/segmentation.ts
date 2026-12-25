@@ -60,6 +60,7 @@ export default {
 	segmentationStageSplitting: 'Membagi takarir',
 	segmentationPipelineAligning: '{count} sedang diselaraskan',
 	segmentationPipelineTiming: '{count} sedang diatur waktunya',
+	cloudResume: 'Batas cloud tercapai. Dilanjutkan pukul {time}.',
 	segmentationPipelineWaitingTiming: '{count} menunggu waktu',
 	segmentationErrorHF_JSON_UNSUPPORTED:
 		'Batch memerlukan mesin cloud atau lokal; HF JSON tidak tersedia.',

@@ -29,8 +29,8 @@ export default {
 			SETTINGS: 'Open the application preferences.',
 			INCREASE_SPEED: 'Hold to speed up playback. Release to restore the previous speed.',
 			EXIT_FULLSCREEN: 'Return from fullscreen to the editor.',
-			SKIP_BACK: 'Move the playhead back 10 seconds.',
-			SKIP_FORWARD: 'Move the playhead forward 10 seconds.',
+			SKIP_BACK: 'Move the playhead back 3 seconds.',
+			SKIP_FORWARD: 'Move the playhead forward 3 seconds.',
 			NUDGE: 'Move the selected layer in video pixels, regardless of preview zoom.',
 			TOGGLE_PREVIEW_SNAP:
 				'Snap to the center and edges of the video and other layers. Hold Alt to drag freely or Shift to lock an axis.',

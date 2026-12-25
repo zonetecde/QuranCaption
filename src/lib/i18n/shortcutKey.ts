@@ -133,8 +133,8 @@ const timelineLabels = {
 const editorLabels = {
 	CLOSE_SEARCH: 'closeSearch',
 	EXIT_FULLSCREEN: 'exitFullscreen',
-	SKIP_BACK: 'skipBackwardTenSeconds',
-	SKIP_FORWARD: 'skipForwardTenSeconds',
+	SKIP_BACK: 'skipBackwardThreeSeconds',
+	SKIP_FORWARD: 'skipForwardThreeSeconds',
 	TOGGLE_GRID: 'showAlignmentGrid',
 	INSERT_ASSET: 'addToTimeline',
 	SPLIT_SELECTION: 'splitAtCursor',

@@ -1,5 +1,6 @@
 import { getProjectSession } from '$lib/editor/session/projectSession';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 
 const batchMocks = vi.hoisted(() => ({
 	load: vi.fn(),
@@ -158,6 +159,10 @@ function createProject(id: number, waitForDownload: () => Promise<void>): Projec
 }
 
 describe('BatchTranslationService', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
 	beforeEach(() => {
 		vi.clearAllMocks();
 		globalState.currentProject = null;
@@ -475,7 +480,11 @@ describe('BatchTranslationService', () => {
 		expect(items[1].translations.edition.status).toBe('needs_review');
 	});
 
-	it('AI-splits every eligible project without replacing the current project', async () => {
+	it.each([false, true])('AI-splits eligible projects using community=%s', async (community) => {
+		vi.stubGlobal('localStorage', { getItem: () => '1' });
+		const request = vi
+			.spyOn(ManualAiSession.prototype, 'requestAll')
+			.mockImplementation(async (_, requests) => [requests[0].validate({ s: [] })]);
 		const items = [createItem(1), createItem(2)];
 		const projects = items.map((item) => createProject(item.projectId, async () => undefined));
 		projectMocks.load.mockImplementation(async (id: number) => projects[id - 1]);
@@ -499,9 +508,13 @@ describe('BatchTranslationService', () => {
 			new Batch('Batch', items, 10),
 			items,
 			5,
-			aiSettings
+			community ? { ...aiSettings, openAiApiKey: '', textAiApiEndpoint: '' } : aiSettings,
+			community
 		);
 
+		expect(aiSplitMocks.run).toHaveBeenCalledTimes(community ? 0 : 1);
+		expect(request).toHaveBeenCalledTimes(community ? 1 : 0);
+		if (community) expect(request.mock.calls[0][0]).toBe('subtitle_split');
 		expect(result).toEqual({ completed: 1, failed: 0, skipped: 1 });
 		expect(aiSplitMocks.apply).toHaveBeenCalledWith([{}], projects[0]);
 		expect(projectMocks.saveAndIndex).toHaveBeenCalledExactlyOnceWith(projects[0]);
@@ -509,7 +522,11 @@ describe('BatchTranslationService', () => {
 		expect(globalState.currentProject).toBe(currentProject);
 	});
 
-	it('AI-trims the selected edition and skips projects where it is absent', async () => {
+	it.each([false, true])('AI-trims the selected edition using community=%s', async (community) => {
+		vi.stubGlobal('localStorage', { getItem: () => '1' });
+		const request = vi
+			.spyOn(ManualAiSession.prototype, 'requestAll')
+			.mockImplementation(async (_, requests) => [requests[0].validate({ verses: [] })]);
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 		const items = [createItem(1), createItem(2)];
 		items[0].translations.edition = {
@@ -527,8 +544,8 @@ describe('BatchTranslationService', () => {
 		const projects = items.map((item) => createProject(item.projectId, async () => undefined));
 		projects[0].content.projectTranslation.addedTranslationEditions.push(edition);
 		projectMocks.load.mockImplementation(async (id: number) => projects[id - 1]);
-		aiTrimMocks.buildCandidates.mockReturnValue([{ verseKey: '1:1' }]);
-		const trimBatch = { request: { verses: [] }, verses: [{ verseKey: '1:1' }] };
+		aiTrimMocks.buildCandidates.mockReturnValue([{ verseKey: '1:1', segments: [] }]);
+		const trimBatch = { request: { verses: [] }, verses: [{ verseKey: '1:1', segments: [] }] };
 		aiTrimMocks.buildBatches.mockReturnValue([trimBatch]);
 		aiTrimMocks.run.mockResolvedValue({ parsed: { verses: [] } });
 		aiTrimMocks.validate.mockReturnValue({ validVerses: [{}], errors: [] });
@@ -547,9 +564,13 @@ describe('BatchTranslationService', () => {
 			new Batch('Batch', items, 10),
 			items,
 			edition.name,
-			aiSettings
+			community ? { ...aiSettings, openAiApiKey: '', textAiApiEndpoint: '' } : aiSettings,
+			community
 		);
 
+		expect(aiTrimMocks.run).toHaveBeenCalledTimes(community ? 0 : 1);
+		expect(request).toHaveBeenCalledTimes(community ? 1 : 0);
+		if (community) expect(request.mock.calls[0][0]).toBe('translation_trim');
 		expect(result).toEqual({ completed: 1, failed: 0, skipped: 1 });
 		expect(aiTrimMocks.apply).toHaveBeenCalledWith(edition, [{}], projects[0]);
 		expect(items[0].translations.edition.status).toBe('needs_review');

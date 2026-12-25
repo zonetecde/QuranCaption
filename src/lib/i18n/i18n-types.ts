@@ -797,13 +797,13 @@ type RootTranslation = {
 		 */
 		fullscreenMode: string;
 		/**
-		 * B​a​c​k​ ​1​0​ ​s​e​c​o​n​d​s
+		 * B​a​c​k​ ​3​ ​s​e​c​o​n​d​s
 		 */
-		skipBackwardTenSeconds: string;
+		skipBackwardThreeSeconds: string;
 		/**
-		 * F​o​r​w​a​r​d​ ​1​0​ ​s​e​c​o​n​d​s
+		 * F​o​r​w​a​r​d​ ​3​ ​s​e​c​o​n​d​s
 		 */
-		skipForwardTenSeconds: string;
+		skipForwardThreeSeconds: string;
 		/**
 		 * V​i​d​e​o​ ​p​o​s​i​t​i​o​n
 		 */
@@ -8818,11 +8818,11 @@ type RootTranslation = {
 				 */
 				EXIT_FULLSCREEN: string;
 				/**
-				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​b​a​c​k​ ​1​0​ ​s​e​c​o​n​d​s​.
+				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​b​a​c​k​ ​3​ ​s​e​c​o​n​d​s​.
 				 */
 				SKIP_BACK: string;
 				/**
-				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​f​o​r​w​a​r​d​ ​1​0​ ​s​e​c​o​n​d​s​.
+				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​f​o​r​w​a​r​d​ ​3​ ​s​e​c​o​n​d​s​.
 				 */
 				SKIP_FORWARD: string;
 				/**
@@ -10811,6 +10811,11 @@ type RootTranslation = {
 		 */
 		segmentationPipelineTiming: RequiredParams<'count'>;
 		/**
+		 * C​l​o​u​d​ ​l​i​m​i​t​ ​r​e​a​c​h​e​d​.​ ​R​e​s​u​m​i​n​g​ ​a​t​ ​{​t​i​m​e​}​.
+		 * @param {unknown} time
+		 */
+		cloudResume: RequiredParams<'time'>;
+		/**
 		 * {​c​o​u​n​t​}​ ​w​a​i​t​i​n​g​ ​f​o​r​ ​t​i​m​i​n​g
 		 * @param {unknown} count
 		 */
@@ -11002,6 +11007,10 @@ type RootTranslation = {
 		 * A​I​ ​T​r​i​m​ ​T​r​a​n​s​l​a​t​i​o​n​s
 		 */
 		aiTrimTranslations: string;
+		/**
+		 * P​e​r​s​o​n​a​l​ ​A​P​I​ ​K​e​y
+		 */
+		personalApiKey: string;
 		/**
 		 * M​a​x​i​m​u​m​ ​w​o​r​d​s​ ​p​e​r​ ​s​u​b​t​i​t​l​e​ ​f​o​r​ ​A​I​ ​s​p​l​i​t​t​i​n​g​ ​(​1​–​3​0​)
 		 */
@@ -11283,7 +11292,7 @@ type RootTranslation = {
 		 */
 		meaningRangeMode: string;
 		/**
-		 * A​s​k​ ​A​I​ ​t​o​ ​g​r​o​u​p​ ​t​h​e​ ​v​e​r​s​e​s​ ​i​n​ ​y​o​u​r​ ​v​i​d​e​o​ ​i​n​t​o​ ​d​i​s​t​i​n​c​t​ ​s​e​m​a​n​t​i​c​ ​e​x​p​o​r​t​ ​r​a​n​g​e​s​.
+		 * G​r​o​u​p​ ​v​e​r​s​e​s​ ​b​y​ ​m​e​a​n​i​n​g​ ​w​i​t​h​ ​A​I​,​ ​t​h​e​n​ ​c​h​o​o​s​e​ ​w​h​i​c​h​ ​c​l​i​p​s​ ​t​o​ ​e​x​p​o​r​t​.
 		 */
 		meaningRangeDescription: string;
 		/**
@@ -11299,13 +11308,9 @@ type RootTranslation = {
 		 */
 		includeAllMeaningVerses: string;
 		/**
-		 * W​h​e​n​ ​e​n​a​b​l​e​d​,​ ​A​I​ ​m​u​s​t​ ​i​n​c​l​u​d​e​ ​e​v​e​r​y​ ​v​e​r​s​e​ ​e​x​a​c​t​l​y​ ​o​n​c​e​;​ ​w​h​e​n​ ​d​i​s​a​b​l​e​d​,​ ​i​t​ ​m​a​y​ ​s​k​i​p​ ​v​e​r​s​e​s​.
+		 * I​n​c​l​u​d​e​ ​e​a​c​h​ ​v​e​r​s​e​ ​e​x​a​c​t​l​y​ ​o​n​c​e​.​ ​O​t​h​e​r​w​i​s​e​,​ ​A​I​ ​m​a​y​ ​s​k​i​p​ ​v​e​r​s​e​s​ ​t​o​ ​k​e​e​p​ ​e​a​c​h​ ​c​l​i​p​ ​f​o​c​u​s​e​d​.
 		 */
 		includeAllMeaningVersesDescription: string;
-		/**
-		 * R​e​c​o​m​m​e​n​d​e​d​ ​t​o​ ​f​a​l​s​e​ ​f​o​r​ ​b​e​t​t​e​r​ ​s​e​m​a​n​t​i​c​ ​r​a​n​g​e​s​.
-		 */
-		includeAllMeaningVersesRecommendation: string;
 		/**
 		 * G​e​n​e​r​a​t​e​ ​m​e​a​n​i​n​g​ ​r​a​n​g​e​s
 		 */
@@ -11754,6 +11759,18 @@ type RootTranslation = {
 			 * S​o​f​t​w​a​r​e
 			 */
 			software: string;
+			/**
+			 * A​u​t​o​ ​(​G​P​U​ ​p​r​e​f​e​r​r​e​d​)
+			 */
+			autoGpu: string;
+			/**
+			 * G​P​U​ ​(​h​a​r​d​w​a​r​e​ ​a​c​c​e​l​e​r​a​t​i​o​n​)
+			 */
+			hardwareEncoder: string;
+			/**
+			 * C​P​U​ ​(​s​o​f​t​w​a​r​e​)
+			 */
+			cpuEncoder: string;
 			/**
 			 * T​a​r​g​e​t​ ​b​i​t​r​a​t​e​ ​(​M​b​p​s​)
 			 */
@@ -20528,13 +20545,13 @@ export type TranslationFunctions = {
 		 */
 		fullscreenMode: () => LocalizedString;
 		/**
-		 * Back 10 seconds
+		 * Back 3 seconds
 		 */
-		skipBackwardTenSeconds: () => LocalizedString;
+		skipBackwardThreeSeconds: () => LocalizedString;
 		/**
-		 * Forward 10 seconds
+		 * Forward 3 seconds
 		 */
-		skipForwardTenSeconds: () => LocalizedString;
+		skipForwardThreeSeconds: () => LocalizedString;
 		/**
 		 * Video position
 		 */
@@ -28463,11 +28480,11 @@ export type TranslationFunctions = {
 				 */
 				EXIT_FULLSCREEN: () => LocalizedString;
 				/**
-				 * Move the playhead back 10 seconds.
+				 * Move the playhead back 3 seconds.
 				 */
 				SKIP_BACK: () => LocalizedString;
 				/**
-				 * Move the playhead forward 10 seconds.
+				 * Move the playhead forward 3 seconds.
 				 */
 				SKIP_FORWARD: () => LocalizedString;
 				/**
@@ -30419,6 +30436,10 @@ export type TranslationFunctions = {
 		 */
 		segmentationPipelineTiming: (arg: { count: unknown }) => LocalizedString;
 		/**
+		 * Cloud limit reached. Resuming at {time}.
+		 */
+		cloudResume: (arg: { time: unknown }) => LocalizedString;
+		/**
 		 * {count} waiting for timing
 		 */
 		segmentationPipelineWaitingTiming: (arg: { count: unknown }) => LocalizedString;
@@ -30603,6 +30624,10 @@ export type TranslationFunctions = {
 		 * AI Trim Translations
 		 */
 		aiTrimTranslations: () => LocalizedString;
+		/**
+		 * Personal API Key
+		 */
+		personalApiKey: () => LocalizedString;
 		/**
 		 * Maximum words per subtitle for AI splitting (1–30)
 		 */
@@ -30876,7 +30901,7 @@ export type TranslationFunctions = {
 		 */
 		meaningRangeMode: () => LocalizedString;
 		/**
-		 * Ask AI to group the verses in your video into distinct semantic export ranges.
+		 * Group verses by meaning with AI, then choose which clips to export.
 		 */
 		meaningRangeDescription: () => LocalizedString;
 		/**
@@ -30892,13 +30917,9 @@ export type TranslationFunctions = {
 		 */
 		includeAllMeaningVerses: () => LocalizedString;
 		/**
-		 * When enabled, AI must include every verse exactly once; when disabled, it may skip verses.
+		 * Include each verse exactly once. Otherwise, AI may skip verses to keep each clip focused.
 		 */
 		includeAllMeaningVersesDescription: () => LocalizedString;
-		/**
-		 * Recommended to false for better semantic ranges.
-		 */
-		includeAllMeaningVersesRecommendation: () => LocalizedString;
 		/**
 		 * Generate meaning ranges
 		 */
@@ -31340,6 +31361,18 @@ export type TranslationFunctions = {
 			 * Software
 			 */
 			software: () => LocalizedString;
+			/**
+			 * Auto (GPU preferred)
+			 */
+			autoGpu: () => LocalizedString;
+			/**
+			 * GPU (hardware acceleration)
+			 */
+			hardwareEncoder: () => LocalizedString;
+			/**
+			 * CPU (software)
+			 */
+			cpuEncoder: () => LocalizedString;
 			/**
 			 * Target bitrate (Mbps)
 			 */

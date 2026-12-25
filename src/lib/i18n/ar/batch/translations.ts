@@ -4,6 +4,7 @@ export default {
 	manualSplit: 'التقسيم اليدوي',
 	aiSplitLongSubtitles: 'AI سبليت ترجمات طويلة',
 	aiTrimTranslations: 'ترجمات AI Trim',
+	personalApiKey: 'مفتاح API شخصي',
 	aiSplitMaxWordsPrompt: 'الحد الأقصى للكلمات لكل مقطع نصي لتقسيم الذكاء الاصطناعي (1-30)',
 	aiSplitMaxWordsInvalid: 'أدخل رقمًا صحيحًا بين 1 و30.',
 	aiBatchOperationSummary:

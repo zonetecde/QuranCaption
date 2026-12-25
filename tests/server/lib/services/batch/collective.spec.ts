@@ -639,6 +639,36 @@ it('shares a preset imported on the bound project only with the selected members
 	);
 });
 
+it.each([false, true])('routes batch reference detection using community=%s', async (community) => {
+	const { editRow } = await import('$lib/services/batch/editRow');
+	const references = await import('$lib/services/speech/ReferenceDetectionService');
+	const { batch } = await setup('speech');
+	vi.stubGlobal('localStorage', { getItem: () => '1' });
+	const detect = vi
+		.spyOn(references, 'detectProjectReferences')
+		.mockRejectedValue(new Error('stop'));
+	try {
+		await expect(
+			editRow(batch, batch.projects[0], 'detectRefs', {
+				value: '',
+				edition: '',
+				visible: true,
+				status: 0,
+				settings: globalState.settings!,
+				personalId: '',
+				language: '',
+				community
+			})
+		).rejects.toThrow('stop');
+		const session = detect.mock.calls[0][5];
+		expect(session?.method).toBe(community ? 'community' : undefined);
+		if (community) expect(session?.active).toBe(true);
+	} finally {
+		detect.mockRestore();
+		vi.unstubAllGlobals();
+	}
+});
+
 it('updates the variant source timestamp in the library after a batch rename', async () => {
 	const { editRow } = await import('$lib/services/batch/editRow');
 	const { batch, b } = await setup('recitation');

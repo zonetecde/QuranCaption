@@ -112,7 +112,18 @@ pub(super) fn mix(
     }
     let file = std::fs::File::create_new(&path).map_err(err)?;
     let temp = Temp(path);
-    let mut file = BufWriter::new(file);
+    write_mix(file, spans, total_us, job)?;
+    Ok(Some(temp))
+}
+
+/// Envoie les mêmes blocs PCM au fichier d’export ou directement au convertisseur.
+fn write_mix(
+    output: impl Write,
+    spans: Vec<AudioSpan<'_>>,
+    total_us: u64,
+    job: &Job,
+) -> Result<(), String> {
+    let mut file = BufWriter::new(output);
     let mut pending = spans.into_iter().peekable();
     let mut active = Vec::new();
     const BLOCK: u64 = 4_096;
@@ -184,8 +195,22 @@ pub(super) fn mix(
         job.done
             .store((start * 50 / total) as u32, Ordering::Release);
     }
-    file.flush().map_err(err)?;
-    Ok(Some(temp))
+    file.flush().map_err(err)
+}
+
+/// Mélange la plage de récitation sans créer de fichier PCM intermédiaire.
+pub(super) fn recitation(
+    output: impl Write,
+    media: &media::ProjectMedia,
+    range: Range,
+    job: &Job,
+) -> Result<(), String> {
+    let duration = range.duration_us();
+    let spans = audio_spans(media, &[range]);
+    if spans.is_empty() {
+        return Err("No audible clips".into());
+    }
+    write_mix(output, spans, duration, job)
 }
 
 /// Lie le fichier PCM final à la vidéo et conserve les fondus de promotion.

@@ -30,7 +30,8 @@ import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
 import { appDataDir, join } from '@tauri-apps/api/path';
 
-import { isAndroid } from '$lib/platform/capabilities';
+import { isAndroid, isWindows } from '$lib/platform/capabilities';
+import { videoEncoding } from '$lib/services/export/videoEncoding';
 
 const androidInvoke = vi.hoisted(() => vi.fn());
 
@@ -122,6 +123,35 @@ afterEach(() => {
 	vi.clearAllMocks();
 	globalState.currentProject = null;
 	globalState.settings = undefined;
+});
+
+test.runIf(isWindows)('only offers GPU encoding after a successful Windows probe', async () => {
+	const invoke = vi.fn().mockResolvedValue('h264_nvenc');
+	vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+	try {
+		const opts = globalState.getExportState;
+		opts.videoCodec = 'h264';
+		const { container } = render(ExportVideo);
+		const select = container.querySelector<HTMLOptionElement>('option[value="software"]')!
+			.parentElement as HTMLSelectElement;
+		expect(select.textContent).not.toContain('GPU');
+		await vi.waitFor(() => expect(select.textContent).toContain('NVIDIA NVENC'));
+		select.value = 'hardware';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(videoEncoding(opts).options.encoder).toBe('hardware');
+		invoke.mockResolvedValue(null);
+		opts.videoCodec = 'h265';
+		await vi.waitFor(() =>
+			expect(container.querySelector('footer')?.textContent).toContain('Not available')
+		);
+		expect(select.textContent).not.toContain('GPU');
+		expect(opts.encoder).toBe('hardware');
+		select.value = 'software';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(videoEncoding(opts).options.encoder).toBe('software');
+	} finally {
+		vi.unstubAllGlobals();
+	}
 });
 
 test.runIf(isAndroid)(

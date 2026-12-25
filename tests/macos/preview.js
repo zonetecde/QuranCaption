@@ -45,6 +45,7 @@ async ({ dir, metal, audio, linux, reopen }) => {
 				track < 0
 					? undefined
 					: {
+							trackId: track + 1,
 							x: 0,
 							y: 0,
 							zoomX: 100,
@@ -164,8 +165,13 @@ async ({ dir, metal, audio, linux, reopen }) => {
 			checks.push(audio ? 'video+audio' : 'video');
 			await preview('seek', { time: 1.75, revision: 2 });
 			const seek = await waitFor((s) => s.presented === 2 && Math.abs(s.time - 1.75) < 0.01);
-			if (seek.sampleUs !== 1_750_000 || seek.geometry?.layers.length !== 0)
-				throw new Error('Géométrie après le saut');
+			// Les deux pistes vidéo restent visibles après la fin des deux sous-titres.
+			const visible = seek.geometry?.layers
+				.map(({ id }) => id)
+				.sort()
+				.join(',');
+			if (seek.sampleUs !== 1_750_000 || visible !== 'track:1,track:2')
+				throw new Error('Géométrie après le saut ' + seek.sampleUs + ' ' + visible);
 			checks.push('pause/seek');
 			await preview('stop');
 			// Même témoin que le premier DMG, puis lignes RGBA rembourrées et dernière trame impaire.

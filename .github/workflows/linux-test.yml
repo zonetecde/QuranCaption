@@ -39,20 +39,31 @@ jobs:
             librsvg2-dev patchelf libwebkit2gtk-4.1-dev libxdo-dev libdbus-1-dev \
             ffmpeg mesa-vulkan-drivers xvfb xauth pulseaudio fonts-dejavu-core dbus-x11
       - run: npm ci
-      - name: Prepare local recitation engine and isolated session tests
+      - uses: actions/cache@v4
+        id: qrtt
+        with:
+          path: src-tauri/binaries/qrtt
+          key:
+            linux-qrtt-${{ hashFiles('scripts/qrtt/linux.sh', 'scripts/qrtt/*.patch',
+            'scripts/qrtt/word_alignment.rs') }}
+      - if: steps.qrtt.outputs.cache-hit != 'true'
+        run: bash scripts/qrtt/linux.sh
+      - name: Prepare isolated session tests
         run: |
-          bash scripts/qrtt/linux.sh
           sed -i '2i import { session } from "../../tests/linux/session"; if (typeof window !== "undefined") Reflect.set(window, "qcLinuxSession", session);' src/routes/+layout.svelte
       - name: Build unsigned test application
-        run: npm run tauri -- build --debug --no-bundle --features linux-ci
+        run: |
+          npm run tauri -- build --debug --bundles deb --features linux-ci --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          dpkg-deb -x src-tauri/target/debug/bundle/deb/*.deb "$RUNNER_TEMP/package"
+          find "$RUNNER_TEMP/package/usr" -name qrtt_vad -ls
       - name: Launch WebKitGTK with Vulkan and a virtual audio output
         run: |
           mkdir -p artifacts
-          dbus-run-session -- xvfb-run -a bash -ec '
+          xvfb-run -a dbus-run-session -- bash -ec '
             pulseaudio --start --exit-idle-time=-1
             pactl load-module module-null-sink sink_name=qc
             pactl set-default-sink qc
-            python3 tests/linux/smoke.py
+            python3 tests/linux/smoke.py "$RUNNER_TEMP/package/usr/bin/qurancaption"
           '
       - uses: actions/upload-artifact@v4
         if: always()

@@ -11,7 +11,7 @@ from smoke import check_mp4, run, OUT, prepare_clips
 
 with tempfile.TemporaryDirectory(prefix="QC Linux ") as tmp:
     folder = Path(tmp)
-    binary = Path("src-tauri/target/debug/qurancaption").resolve()
+    binary = Path(sys.argv[1]).resolve()
     prepare_clips("ffmpeg", folder)
     run("curl", "-fsSL", "--retry", "3", "https://server8.mp3quran.net/afs/001.mp3",
         "-o", folder / "recitation.mp3")
@@ -26,16 +26,18 @@ with tempfile.TemporaryDirectory(prefix="QC Linux ") as tmp:
     result.check_returncode()
     report = json.loads(next(line.removeprefix("QC_LINUX_RESULT ") for line in lines.splitlines()
                              if line.startswith("QC_LINUX_RESULT ")))
-    assert not report["error"]
-    assert {"WebKitGTK", "IPC", "Canvas pixels", "MP4", "video+audio", "pause/seek",
-            "save projects/settings", "JPEG", "local segmentation", "word timings"} <= set(report["checks"])
-    check_mp4("ffmpeg", "ffprobe", folder / "résultat.mp4", 640, 360, 48)
-    check_mp4("ffmpeg", "ffprobe", folder / "padded.mp4", 1080, 608, 49)
     second = subprocess.run([binary], cwd=folder, env=dict(env, QC_REOPEN="1"),
                             capture_output=True, text=True, timeout=120)
     print(second.stdout[-2000:], second.stderr[-1000:])
     second.check_returncode()
-    assert "reopen projects/settings" in second.stdout
+    reopened = json.loads(next(line.removeprefix("QC_LINUX_RESULT ") for line in second.stdout.splitlines()
+                               if line.startswith("QC_LINUX_RESULT ")))
+    assert not reopened["error"] and "reopen projects/settings" in reopened["checks"]
+    assert not report["error"], report
+    assert {"WebKitGTK", "IPC", "Canvas pixels", "MP4", "video+audio", "pause/seek",
+            "save projects/settings", "JPEG", "local segmentation", "word timings"} <= set(report["checks"])
+    check_mp4("ffmpeg", "ffprobe", folder / "résultat.mp4", 640, 360, 48)
+    check_mp4("ffmpeg", "ffprobe", folder / "padded.mp4", 1080, 608, 49)
     report["checks"].extend(["reopen projects/settings", "editor preview"])
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
         print("Ubuntu 24.04 — " + ", ".join(report["checks"]), file=summary)

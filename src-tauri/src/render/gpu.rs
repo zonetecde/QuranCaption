@@ -19,6 +19,8 @@ pub struct Gpu {
     #[cfg(target_os = "linux")]
     pub frame: Vec<u8>,
     #[cfg(target_os = "linux")]
+    pub software: bool,
+    #[cfg(target_os = "linux")]
     pub readback: Option<(Texture, Buffer)>,
     pub device: Device,
     pub queue: Queue,
@@ -93,8 +95,11 @@ impl Gpu {
                 };
             let info = adapter.get_info();
             let name = format!("{} · {:?}", info.name, info.backend);
-            #[cfg(windows)]
-            eprintln!("wgpu: {name}");
+            #[cfg(desktop)]
+            eprintln!("wgpu: {name}, type={:?}", info.device_type);
+            if window.is_some() && info.device_type == DeviceType::Cpu {
+                log::warn!(target: "native_preview", "Software rendering: {name}");
+            }
             log::info!(
                 "GPU {name}, type={:?}, driver={}, output={:?}, preview={}",
                 info.device_type,
@@ -179,6 +184,8 @@ impl Gpu {
             return Ok(Self {
                 #[cfg(target_os = "linux")]
                 frame: Vec::new(),
+                #[cfg(target_os = "linux")]
+                software: info.device_type == DeviceType::Cpu,
                 #[cfg(target_os = "linux")]
                 readback: None,
                 atlas,
@@ -485,7 +492,8 @@ impl Gpu {
         mut geometry: Option<&mut text::FrameGeometry>,
     ) -> Result<(Vec<(i32, BindGroup)>, Vec<(i32, BindGroup)>), String> {
         let [width, height] = [view.rect[2], view.rect[3]].map(|size| size.ceil().max(1.));
-        let limit = self.device.limits().max_texture_dimension_2d as f32;
+        let limits = self.device.limits();
+        let limit = limits.max_texture_dimension_2d as f32;
         let scale = (limit / width.max(height)).min(1.);
         let size = [
             (width * scale).ceil() as u32,
@@ -503,7 +511,6 @@ impl Gpu {
             );
         }
         const BYTES: usize = 16 * 16;
-        let limits = self.device.limits();
         let stride = BYTES.next_multiple_of(limits.min_uniform_buffer_offset_alignment as usize);
         let count = layers.picture.len();
         let total = stride * count;
@@ -521,11 +528,10 @@ impl Gpu {
         let mut groups = Vec::with_capacity(count);
         let mut params = vec![0; total];
         for (i, layer) in layers.picture.iter().take(count).enumerate() {
-            let main = layers.texture(layer.main.id);
+            let a = layers.texture_view(layer.main.id);
             let next_clip = layer.incoming.as_ref().unwrap_or(&layer.main);
-            let next = layers.texture(next_clip.id);
-            let a = main.create_view(&Default::default());
-            let b = next.create_view(&Default::default());
+            let b = layers.texture_view(next_clip.id);
+            let (main, next) = (a.texture(), b.texture());
             let mut values = [[0.; 4]; 16];
             values[0] = [view.rect[2], view.rect[3], layer.weight, layer.effect];
             values[1] = layer.settings;
@@ -568,11 +574,11 @@ impl Gpu {
                     },
                     BindGroupEntry {
                         binding: 1,
-                        resource: BindingResource::TextureView(&a),
+                        resource: BindingResource::TextureView(a),
                     },
                     BindGroupEntry {
                         binding: 2,
-                        resource: BindingResource::TextureView(&b),
+                        resource: BindingResource::TextureView(b),
                     },
                     BindGroupEntry {
                         binding: 3,

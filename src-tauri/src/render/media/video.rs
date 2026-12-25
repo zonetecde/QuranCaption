@@ -84,7 +84,7 @@ struct Decoder {
     recycle: mpsc::Sender<Vec<u8>>,
     worker: Option<thread::JoinHandle<()>>,
     next: u64,
-    texture: Option<wgpu::Texture>,
+    texture: Option<wgpu::TextureView>,
     source: Source,
     cycle: Option<f64>,
     still: bool,
@@ -256,8 +256,8 @@ impl Layers {
         (mask != [u32::MAX; 32]).then_some(mask)
     }
 
-    /// Renvoie la texture RGBA native du clip déjà échantillonné.
-    pub(in crate::render) fn texture(&self, id: usize) -> &wgpu::Texture {
+    /// Conserve la même vue GPU tant que le décodeur réutilise sa texture.
+    pub(in crate::render) fn texture_view(&self, id: usize) -> &wgpu::TextureView {
         self.current[&id].texture.as_ref().unwrap()
     }
 
@@ -305,7 +305,7 @@ impl Layers {
                 }
                 let texture = gpu.source(source.size)?;
                 let mut decoder = Decoder::new(clip, source, time, frame, fps)?;
-                decoder.texture = Some(texture);
+                decoder.texture = Some(texture.create_view(&Default::default()));
                 slot.insert(decoder);
             }
             let decoder = self.current.get_mut(&id).unwrap();
@@ -332,7 +332,7 @@ impl Layers {
                 *decoder = wrapped;
             }
             let bytes = decoder.at(frame)?;
-            gpu.upload(decoder.texture.as_ref().unwrap(), &bytes);
+            gpu.upload(decoder.texture.as_ref().unwrap().texture(), &bytes);
             if gpu.preview {
                 // Échantillonner les pixels décodés sans relire la texture GPU.
                 let [w, h] = decoder.source.size.map(|v| v as usize);

@@ -105,6 +105,8 @@ pub fn run(
     let mut revision = 0;
     let mut view_revision = 0;
     let mut playing = false;
+    #[cfg(target_os = "linux")]
+    let mut slow_frames = 0u8;
     let mut speed = 1.;
     let mut playback_duration = 0.;
     let mut audition_end: Option<f64> = None;
@@ -114,6 +116,8 @@ pub fn run(
             return Ok(());
         }
         let hovering = gpu.atlas.hover.is_some() || p.layers.screen.iter().any(|e| e.preview);
+        #[cfg(target_os = "linux")]
+        let was_playing = playing;
         let mut restyle = false;
         let mut scrub_done = None;
         match rx.recv_timeout(Duration::from_millis(if playing || dirty {
@@ -271,6 +275,12 @@ pub fn run(
             p.started = None;
             p.base = end;
         }
+        #[cfg(target_os = "linux")]
+        if was_playing && !playing {
+            // Restaurer la définition de pause même si le numéro de trame reste identique.
+            dirty |= gpu.software || slow_frames >= 3;
+            slow_frames = 0;
+        }
         let us =
             time::from_seconds(now).min(time::from_seconds(playback_duration).saturating_sub(1));
         let frame = media.rate.frame(us);
@@ -290,7 +300,28 @@ pub fn run(
                 p.layers.restyle(media, sample);
             }
             if dirty || hovering && !playing {
-                presented = gpu.present(&view, &p.layers, sample_us as f64 / 1000.)?;
+                #[cfg(target_os = "linux")]
+                let started = Instant::now();
+                #[cfg(target_os = "linux")]
+                let reduced = playing && (gpu.software || slow_frames >= 3);
+                presented = gpu.present(
+                    &view,
+                    &p.layers,
+                    sample_us as f64 / 1000.,
+                    #[cfg(target_os = "linux")]
+                    reduced,
+                )?;
+                // Trois dépassements consécutifs évitent de réagir à la seule initialisation.
+                // Garder ensuite la définition réduite jusqu'à la pause évite les oscillations.
+                #[cfg(target_os = "linux")]
+                if playing && !gpu.software && slow_frames < 3 {
+                    let elapsed = started.elapsed().as_secs_f64() * speed;
+                    if elapsed > time::seconds(media.rate.time_us(1)) {
+                        slow_frames += 1;
+                    } else {
+                        slow_frames = 0;
+                    }
+                }
                 dirty = presented.is_none();
             }
             if playing {
@@ -310,7 +341,7 @@ pub fn run(
             }
             #[cfg(target_os = "linux")]
             {
-                s.frame = std::mem::take(&mut gpu.frame);
+                std::mem::swap(&mut s.frame, &mut gpu.frame);
             }
             s.publish(revision, view_revision, sample_us, geometry);
         }

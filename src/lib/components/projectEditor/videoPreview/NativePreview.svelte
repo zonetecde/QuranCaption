@@ -544,7 +544,7 @@
 		}
 		const dialogs = document.getElementsByClassName('modal-wrapper');
 		let emptySince: number | undefined;
-		let previous = '',
+		let lastBackdrop = 0,
 			raf = 0,
 			lastPoll = -Infinity,
 			busy = false,
@@ -557,15 +557,12 @@
 			const section = globalState.getVideoPreviewState.isFullscreen
 				? c
 				: preview.parentElement!.parentElement!.getBoundingClientRect();
-			const clip = [
-				Math.max(0, c.left, r.left, section.left),
-				Math.max(0, c.top, r.top, section.top),
-				Math.min(innerWidth, c.right, r.right, section.right),
-				Math.min(innerHeight, c.bottom, r.bottom, section.bottom)
-			].map((x) => Math.round(x * d));
+			const left = Math.round(Math.max(0, c.left, r.left, section.left) * d);
+			const top = Math.round(Math.max(0, c.top, r.top, section.top) * d);
+			const right = Math.round(Math.min(innerWidth, c.right, r.right, section.right) * d);
+			const bottom = Math.round(Math.min(innerHeight, c.bottom, r.bottom, section.bottom) * d);
 
-			if (document.hidden || clip[2] <= clip[0] || clip[3] <= clip[1]) {
-				previous = '';
+			if (document.hidden || right <= left || bottom <= top) {
 				viewRevision = 0;
 				// Le changement de disposition peut annuler la largeur avant le prochain ResizeObserver.
 				invalidateGeometry();
@@ -586,33 +583,48 @@
 				return;
 			}
 			emptySince = undefined;
-			const view = {
-				size: [innerWidth, innerHeight].map((x) => Math.round(x * d)),
-				rect: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * d)),
-				clip
-			};
 			// Le filtre CSS ne voit pas la surface native sous la WebView.
 			const dialog = dialogs[dialogs.length - 1];
 			const filter = canvas ? undefined : dialog && getComputedStyle(dialog).backdropFilter;
 			const backdrop = Number(filter?.match(/blur\(([\d.]+)px\)/)?.[1] ?? 0) * d;
-			const key = JSON.stringify([view, d, backdrop]);
-			if (key !== previous) {
-				invalidateGeometry();
-				if (viewBusy) {
-					previous = '';
-					viewRevision = 0;
-					return;
-				}
-				viewport = view;
-				pixelRatio = d;
-				viewRevision = ++nextRevision;
-				previous = key;
-				mounted = true;
-				viewBusy = true;
-				void send('view', { view, viewRevision, backdrop }).finally(() => {
-					viewBusy = false;
-				});
+			const width = Math.round(innerWidth * d);
+			const height = Math.round(innerHeight * d);
+			const x = Math.round(r.left * d);
+			const y = Math.round(r.top * d);
+			const w = Math.round(r.width * d);
+			const h = Math.round(r.height * d);
+			// Éviter les tableaux et la sérialisation JSON à chaque rafraîchissement stable.
+			if (
+				viewRevision &&
+				viewport &&
+				d === pixelRatio &&
+				backdrop === lastBackdrop &&
+				width === viewport.size[0] &&
+				height === viewport.size[1] &&
+				x === viewport.rect[0] &&
+				y === viewport.rect[1] &&
+				w === viewport.rect[2] &&
+				h === viewport.rect[3] &&
+				left === viewport.clip[0] &&
+				top === viewport.clip[1] &&
+				right === viewport.clip[2] &&
+				bottom === viewport.clip[3]
+			)
+				return;
+			invalidateGeometry();
+			if (viewBusy) {
+				viewRevision = 0;
+				return;
 			}
+			viewport = { size: [width, height], rect: [x, y, w, h], clip: [left, top, right, bottom] };
+			pixelRatio = d;
+			viewRevision = ++nextRevision;
+			lastBackdrop = backdrop;
+			mounted = true;
+			viewBusy = true;
+			void send('view', { view: viewport, viewRevision, backdrop }).finally(() => {
+				viewBusy = false;
+			});
 		}
 		/** Regroupe les mesures par trame et borne les requêtes simultanées. @param {number} now Temps navigateur. @returns {void} */
 		function tick(now: number): void {
@@ -643,7 +655,7 @@
 			invalidateGeometry();
 			submitted = '';
 			submittedSources = '';
-			previous = '';
+			viewRevision = 0;
 			update();
 		}
 		window.addEventListener('qc-surface', surfaceChanged);

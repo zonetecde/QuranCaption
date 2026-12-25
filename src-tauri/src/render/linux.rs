@@ -51,9 +51,17 @@ impl Gpu {
         view: &View,
         layers: &media::Layers,
         time_ms: f64,
+        reduced: bool,
     ) -> Result<Option<text::FrameGeometry>, String> {
         let [_, _, w, h] = view.rect;
-        let scale = (1920.0 / w.max(h)).min(1.0);
+        let limit = if !reduced {
+            1920.0
+        } else if self.software {
+            960.0
+        } else {
+            (w.max(h) * (2.0 / 3.0)).clamp(960.0, 1280.0)
+        };
+        let scale = (limit / w.max(h)).min(1.0);
         let width = (w * scale).round().max(1.) as u32;
         let height = (h * scale).round().max(1.) as u32;
         let rect = [0., 0., width as f32, height as f32];
@@ -103,17 +111,21 @@ impl Gpu {
         let (submitted, rx) = offscreen::submit(self, commands, &buffer);
         offscreen::wait(&self.device, submitted, rx)?;
         // Largeur en tête, puis lignes RGBA contiguës, sans le remplissage de wgpu.
-        let mut frame = Vec::with_capacity((4 + width * height * 4) as usize);
-        frame.extend_from_slice(&width.to_le_bytes());
-        for line in buffer
-            .slice(..)
-            .get_mapped_range()
-            .chunks_exact(stride as usize)
+        // Réutiliser la trame non consommée sans copier chaque ligne si elle est déjà alignée.
+        self.frame.clear();
+        self.frame.reserve((4 + width * height * 4) as usize);
+        self.frame.extend_from_slice(&width.to_le_bytes());
         {
-            frame.extend_from_slice(&line[..width as usize * 4]);
+            let bytes = buffer.slice(..).get_mapped_range();
+            if stride == width * 4 {
+                self.frame.extend_from_slice(&bytes);
+            } else {
+                for line in bytes.chunks_exact(stride as usize) {
+                    self.frame.extend_from_slice(&line[..width as usize * 4]);
+                }
+            }
         }
         buffer.unmap();
-        self.frame = frame;
         self.readback = Some((image, buffer));
         Ok(Some(geometry))
     }

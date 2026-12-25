@@ -203,7 +203,7 @@ fn run(
     if count == 0 {
         return Err("range".into());
     }
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(desktop)]
     let base = PathBuf::from(&out.path);
     #[cfg(target_os = "android")]
     let base = PathBuf::from(platform::cache()?).join(if out.alpha {
@@ -493,7 +493,7 @@ fn run(
     if job.cancel.load(Ordering::Acquire) {
         return Err("EXPORT_CANCELLED".into());
     }
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(desktop)]
     if out.overwrite {
         std::fs::rename(&temp.0, &base).map_err(err)?;
         return Ok(out.path);

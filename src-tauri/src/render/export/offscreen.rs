@@ -92,7 +92,7 @@ pub(super) fn create(
 }
 
 /// Copie les lignes de la texture RGBA en respectant l'alignement wgpu.
-pub(super) fn copy_rgba(
+pub(in crate::render) fn copy_rgba(
     commands: &mut wgpu::CommandEncoder,
     image: &wgpu::Texture,
     buffer: &wgpu::Buffer,
@@ -113,7 +113,7 @@ pub(super) fn copy_rgba(
 }
 
 /// Lance la lecture sans bloquer la préparation de la prochaine trame vidéo.
-pub(super) fn submit(
+pub(in crate::render) fn submit(
     gpu: &gpu::Gpu,
     commands: wgpu::CommandEncoder,
     buffer: &wgpu::Buffer,
@@ -129,7 +129,7 @@ pub(super) fn submit(
 }
 
 /// Attend uniquement la soumission qui remplit ce tampon.
-pub(super) fn wait(
+pub(in crate::render) fn wait(
     device: &wgpu::Device,
     submission: wgpu::SubmissionIndex,
     rx: Mapped,

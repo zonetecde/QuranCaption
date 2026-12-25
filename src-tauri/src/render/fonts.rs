@@ -261,7 +261,7 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
 }
 
 /// Utilise DirectWrite via font-kit pour éviter de parcourir tout le dossier Fonts à chaque famille.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(desktop)]
 fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
     use font_kit::{
         family_name::FamilyName,
@@ -287,8 +287,17 @@ fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), Strin
     if italic {
         style.style(Style::Italic);
     }
+    let families = [
+        FamilyName::Title(family.to_string()),
+        #[cfg(target_os = "linux")]
+        match name {
+            "monospace" | "Consolas" => FamilyName::Monospace,
+            "serif" | "Times New Roman" => FamilyName::Serif,
+            _ => FamilyName::SansSerif,
+        },
+    ];
     let handle = SystemSource::new()
-        .select_best_match(&[FamilyName::Title(family.to_string())], &style)
+        .select_best_match(&families, &style)
         .map_err(err)?;
     match handle {
         Handle::Path { path, font_index } => Ok((fs::read(path).map_err(err)?, font_index)),

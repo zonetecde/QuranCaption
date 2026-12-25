@@ -107,7 +107,7 @@ pub(super) fn recitation_mix(
 ) -> Result<TempFileGuard, String> {
     #[cfg(all(
         feature = "native-preview",
-        any(windows, target_os = "macos", target_os = "android")
+        any(desktop, target_os = "android")
     ))]
     {
         op.check()?;
@@ -139,7 +139,7 @@ pub(super) fn recitation_mix(
     }
     #[cfg(not(all(
         feature = "native-preview",
-        any(windows, target_os = "macos", target_os = "android")
+        any(desktop, target_os = "android")
     )))]
     Err("Native audio mixer unavailable".into())
 }

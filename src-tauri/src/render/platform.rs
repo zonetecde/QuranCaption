@@ -161,7 +161,8 @@ pub fn encoder(
             codec::choose_best_codec(hardware, width as i32, height as i32, profile)
         }
     };
-    let selected = choose(true);
+    // Sous Linux, FFmpeg peut annoncer QSV ou AMF sans pilote utilisable.
+    let selected = choose(!cfg!(target_os = "linux"));
     #[cfg(target_os = "macos")]
     let selected = if selected.0.ends_with("_videotoolbox")
         && !videotoolbox_available(&selected.0, width, height, fps)?

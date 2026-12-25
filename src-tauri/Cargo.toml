@@ -71,6 +71,7 @@ libc = { version = "0.2", optional = true }
 
 [features]
 default = ["native-preview"]
+linux-ci = ["native-preview"]
 macos-ci = ["native-preview", "dep:core-graphics", "objc2-app-kit/NSWindow"]
 native-preview = ["dep:flate2", "dep:rustybuzz", "dep:tiny-skia", "dep:resvg", "dep:woff2-patched", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:windows-sys", "dep:raw-window-handle", "dep:ndk-sys", "dep:libc"]
 

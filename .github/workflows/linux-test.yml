@@ -1,0 +1,53 @@
+name: Linux application test
+on:
+  workflow_dispatch:
+  push:
+    branches: [qc-linux-native-test]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - name: Install Linux runtime and virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libasound2-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libwebkit2gtk-4.1-dev libxdo-dev libdbus-1-dev \
+            ffmpeg mesa-vulkan-drivers xvfb xauth pulseaudio fonts-dejavu-core dbus-x11
+      - run: npm ci
+      - name: Build unsigned test application
+        run: npm run tauri -- build --debug --no-bundle --features linux-ci
+      - name: Launch WebKitGTK with Vulkan and a virtual audio output
+        run: |
+          mkdir -p artifacts
+          dbus-run-session -- xvfb-run -a bash -ec '
+            pulseaudio --start --exit-idle-time=-1
+            pactl load-module module-null-sink sink_name=qc
+            pactl set-default-sink qc
+            python3 tests/linux/smoke.py
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-smoke
+          path: artifacts/

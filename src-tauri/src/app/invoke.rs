@@ -3,28 +3,30 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
     builder.invoke_handler(tauri::generate_handler![
         #[cfg(all(
             feature = "native-preview",
-            any(windows, target_os = "macos", target_os = "android")
+            any(desktop, target_os = "android")
         ))]
         crate::render::native_preview,
+        #[cfg(all(feature = "native-preview", target_os = "linux"))]
+        crate::render::linux::preview_frame,
         #[cfg(all(
             feature = "native-preview",
-            any(windows, target_os = "macos", target_os = "android")
+            any(desktop, target_os = "android")
         ))]
         crate::render::export::render_project,
         #[cfg(all(
             feature = "native-preview",
-            any(windows, target_os = "macos", target_os = "android")
+            any(desktop, target_os = "android")
         ))]
         crate::render::export::offscreen::render_preset_preview,
         #[cfg(all(
             feature = "native-preview",
-            any(windows, target_os = "macos", target_os = "android")
+            any(desktop, target_os = "android")
         ))]
         crate::render::export::cancel_export,
         crate::exports::reservations::set_export_paused,
         #[cfg(all(
             feature = "native-preview",
-            any(windows, target_os = "macos", target_os = "android")
+            any(desktop, target_os = "android")
         ))]
         crate::render::export::render_progress,
         crate::quran_resources::resource_catalog,

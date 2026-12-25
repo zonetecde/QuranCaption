@@ -19,7 +19,7 @@ mod exports;
 mod integrations;
 mod media;
 mod quran_resources;
-#[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
+#[cfg(all(feature = "native-preview", any(desktop, target_os = "android")))]
 mod render;
 mod segmentation;
 mod storage;

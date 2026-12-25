@@ -94,7 +94,7 @@ pub fn run(
     rx: mpsc::Receiver<Request>,
     status: &Shared,
 ) -> Result<(), String> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(desktop)]
     let mut gpu = gpu::Gpu::new(Some(window), &view)?;
     #[cfg(target_os = "android")]
     let mut gpu = platform::display(window, &view)?;
@@ -307,6 +307,10 @@ pub fn run(
             }
             if s.presentation == 0 {
                 log::info!("first frame presented at {now:.3}s");
+            }
+            #[cfg(target_os = "linux")]
+            {
+                s.frame = std::mem::take(&mut gpu.frame);
             }
             s.publish(revision, view_revision, sample_us, geometry);
         }

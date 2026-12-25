@@ -16,6 +16,10 @@ struct Text {
     cache: std::cell::RefCell<text::Cache>,
 }
 pub struct Gpu {
+    #[cfg(target_os = "linux")]
+    pub frame: Vec<u8>,
+    #[cfg(target_os = "linux")]
+    pub readback: Option<(Texture, Buffer)>,
     pub device: Device,
     pub queue: Queue,
     pub target: Target,
@@ -56,6 +60,9 @@ impl Gpu {
                 backends: backend,
                 ..Default::default()
             });
+            #[cfg(target_os = "linux")]
+            let surface: Option<Surface<'static>> = None;
+            #[cfg(not(target_os = "linux"))]
             let surface = window
                 .as_ref()
                 .map(|w| super::surface(&instance, w))
@@ -170,6 +177,10 @@ impl Gpu {
             );
             let atlas = Arc::new(text::Atlas::default());
             return Ok(Self {
+                #[cfg(target_os = "linux")]
+                frame: Vec::new(),
+                #[cfg(target_os = "linux")]
+                readback: None,
                 atlas,
                 text,
                 device,
@@ -615,7 +626,7 @@ impl Gpu {
     }
 
     /// L'export ignore la géométrie. L'aperçu la prélève sur les primitives de cette même passe.
-    fn encode(
+    pub(super) fn encode(
         &mut self,
         out: &TextureView,
         view: &View,
@@ -751,6 +762,7 @@ impl Gpu {
     }
 
     /// Présente une image ou reconfigure après une perte de surface.
+    #[cfg(not(target_os = "linux"))]
     pub fn present(
         &mut self,
         view: &View,

@@ -3,6 +3,8 @@ mod encoding;
 pub mod export;
 mod fonts;
 mod gpu;
+#[cfg(target_os = "linux")]
+pub(crate) mod linux;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
 #[cfg(target_os = "macos")]
@@ -59,6 +61,9 @@ pub struct Request {
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
+    #[cfg(target_os = "linux")]
+    #[serde(skip)]
+    frame: Vec<u8>,
     error: String,
     time: f64,
     duration: f64,
@@ -94,6 +99,8 @@ impl Status {
     /// Ne copie les calques que pour une lecture explicite d'une géométrie inconnue.
     fn response(&self, poll: bool, known: Option<u64>) -> Self {
         Self {
+            #[cfg(target_os = "linux")]
+            frame: Vec::new(),
             error: self.error.clone(),
             time: self.time,
             duration: self.duration,

@@ -1,9 +1,9 @@
 /**
  * Vérifie le chargement de la WebView et le parcours de rendu depuis le DMG.
- * @param {{dir: string, metal: boolean, audio: boolean}} options Ressources du runner.
+ * @param {{dir: string, metal: boolean, audio: boolean, linux?: boolean}} options Ressources du runner.
  * @returns {Promise<void>} Transmission du résultat à Tauri.
  */
-async ({ dir, metal, audio }) => {
+async ({ dir, metal, audio, linux }) => {
 	/** @type {typeof import('@tauri-apps/api/core').invoke} */
 	const invoke = Reflect.get(window, '__TAURI_INTERNALS__').invoke;
 	/** @typedef {{error: string, presented: number, geometryId: number, sampleUs: number, geometry?: {layers: {id:string}[]}, playing: boolean, time: number}} PreviewStatus */
@@ -110,7 +110,7 @@ async ({ dir, metal, audio }) => {
 	try {
 		for (let i = 0; i < 150 && !document.body.innerText.trim(); i++) await sleep(100);
 		if (!document.body.innerText.trim()) throw new Error('Interface vide');
-		checks.push('WKWebView');
+		checks.push(linux ? 'WebKitGTK' : 'WKWebView');
 		if ((await invoke('render_progress', { exportId: 'mac-test' })) !== 0) throw new Error('IPC');
 		checks.push('IPC');
 		if (metal) {
@@ -133,9 +133,24 @@ async ({ dir, metal, audio }) => {
 				throw new Error('Géométrie initiale');
 			if ((await preview('status', { knownGeometry: first.geometryId })).geometry)
 				throw new Error('Géométrie renvoyée sans changement');
-			checks.push('Metal/preview');
+			checks.push(linux ? 'Vulkan/preview' : 'Metal/preview');
 			await sleep(500);
-			await invoke('plugin:event|emit', { event: 'qc-macos-frame', payload: null });
+			if (linux) {
+				const bytes = await invoke('preview_frame');
+				const width = new DataView(bytes).getUint32(0, true);
+				const image = new ImageData(new Uint8ClampedArray(bytes, 4), width);
+				const canvas = document.createElement('canvas');
+				canvas.width = width;
+				canvas.height = image.height;
+				const context = canvas.getContext('2d');
+				if (!context) throw new Error('Canvas');
+				context.putImageData(image, 0, 0);
+				const red = context.getImageData(65 * d, 65 * d, 1, 1).data;
+				const blue = context.getImageData(580 * d, 40 * d, 1, 1).data;
+				if (red[0] < 160 || red[1] > 90 || blue[2] < 160 || blue[0] > 90)
+					throw new Error('Composition RGBA');
+				checks.push('Canvas pixels');
+			} else await invoke('plugin:event|emit', { event: 'qc-macos-frame', payload: null });
 			await preview('toggle');
 			await waitFor((s) => s.playing && s.time > 0.25);
 			await preview('toggle');

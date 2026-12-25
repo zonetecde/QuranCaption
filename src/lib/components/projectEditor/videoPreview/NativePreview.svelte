@@ -406,6 +406,8 @@
 				if (globalState.currentProject && action === 'status') {
 					// Le lecteur traite les commandes en différé. Ne jamais réutiliser son ancien curseur.
 					if (error || !revision || !viewRevision || response.viewRevision !== viewRevision) return;
+					if (canvas && response.presentation !== lastPresentation) await paintFrame();
+					if (!mounted) return;
 					if (response.presented !== revision) {
 						// Pendant le glisser, le cadre suit aussi les positions intermédiaires déjà visibles.
 						if (
@@ -510,10 +512,28 @@
 		void send('toggle');
 	}
 
+	let canvas: HTMLCanvasElement | undefined;
+
+	/** Affiche la dernière trame RGBA du compositeur dans WebKitGTK. @returns {Promise<void>} */
+	async function paintFrame(): Promise<void> {
+		const bytes = await invoke<ArrayBuffer>('preview_frame');
+		if (!canvas || !mounted || bytes.byteLength < 4) return;
+		const width = new DataView(bytes).getUint32(0, true);
+		const image = new ImageData(new Uint8ClampedArray(bytes, 4), width);
+		if (canvas.width !== width) canvas.width = width;
+		if (canvas.height !== image.height) canvas.height = image.height;
+		canvas.getContext('2d')?.putImageData(image, 0, 0);
+	}
+
 	let marker: HTMLSpanElement;
 	onMount(() => {
 		// Le lecteur peut être momentanément hors du document pendant un changement de projet.
 		const preview = marker.parentElement!.querySelector<HTMLElement>('#preview')!;
+		if (import.meta.env.TAURI_ENV_PLATFORM === 'linux') {
+			canvas = document.createElement('canvas');
+			canvas.className = 'pointer-events-none absolute inset-0 w-full h-full';
+			preview.prepend(canvas);
+		}
 		const dialogs = document.getElementsByClassName('modal-wrapper');
 		let emptySince: number | undefined;
 		let previous = '',
@@ -565,7 +585,7 @@
 			};
 			// Le filtre CSS ne voit pas la surface native sous la WebView.
 			const dialog = dialogs[dialogs.length - 1];
-			const filter = dialog && getComputedStyle(dialog).backdropFilter;
+			const filter = canvas ? undefined : dialog && getComputedStyle(dialog).backdropFilter;
 			const backdrop = Number(filter?.match(/blur\(([\d.]+)px\)/)?.[1] ?? 0) * d;
 			const key = JSON.stringify([view, d, backdrop]);
 			if (key !== previous) {
@@ -593,7 +613,8 @@
 				surfaceChanged();
 			} else update();
 			syncScene(now);
-			const interval = !ready || status?.playing || (!current && !error) ? 28 : 120;
+			const interval =
+				!ready || status?.playing || (canvas && hover) || (!current && !error) ? 28 : 120;
 			const dragging = previewDrag && status?.presented !== revision;
 			if (mounted && viewRevision && !busy && (dragging || now - lastPoll >= interval)) {
 				busy = true;
@@ -626,6 +647,8 @@
 		document.addEventListener('visibilitychange', update);
 		raf = requestAnimationFrame(tick);
 		return () => {
+			canvas?.remove();
+			canvas = undefined;
 			cancelAnimationFrame(raf);
 			clearTimeout(queued);
 			observer.disconnect();
@@ -643,7 +666,12 @@
 	});
 </script>
 
-<span bind:this={marker} class="native" class:ready hidden></span>
+<span
+	bind:this={marker}
+	class="native"
+	class:ready={ready && import.meta.env.TAURI_ENV_PLATFORM !== 'linux'}
+	hidden
+></span>
 {#if error}
 	<output>{formatTimelineError(error, $touchTimeline)}</output>
 {:else if loading || starting || seeking}

@@ -58,6 +58,16 @@ def check_mp4(ffmpeg, probe, movie, width, height, frames):
     shutil.copyfile(movie, OUT / ("sample.mp4" if width == 640 else "padded.mp4"))
 
 
+def prepare_clips(ffmpeg, directory):
+    """Prépare les deux sources du test de composition. """
+    run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=blue:s=640x360:r=24:d=3",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", directory / "fond.mp4")
+    run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=lime:s=640x360:r=24:d=3",
+        "-vf", "drawbox=x=30:y=30:w=72:h=72:c=red:t=fill", "-c:v", "libx264",
+        "-pix_fmt", "yuv420p", directory / "incrustation.mp4")
+
+
 def smoke(app, directory):
     """Lance le binaire du DMG et valide la réponse IPC dans la WebView réelle."""
     plist = plistlib.loads((app / "Contents/Info.plist").read_bytes())
@@ -79,12 +89,7 @@ print(status == 0 && device != 0 ? 1 : 0)
 """)
     print(f"Metal={metal}, CoreAudio={audio}", flush=True)
     (OUT / "capabilities.json").write_text(json.dumps({"metal": metal, "audio": audio}))
-    run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=blue:s=640x360:r=24:d=3",
-        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", directory / "fond.mp4")
-    run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=lime:s=640x360:r=24:d=3",
-        "-vf", "drawbox=x=30:y=30:w=72:h=72:c=red:t=fill", "-c:v", "libx264",
-        "-pix_fmt", "yuv420p", directory / "incrustation.mp4")
+    prepare_clips(ffmpeg, directory)
     env = dict(os.environ, QC_V4_SMOKE=str(directory), QC_METAL=str(int(metal)),
                QC_AUDIO=str(int(audio)), RUST_BACKTRACE="1")
     # Les clips proviennent exclusivement des binaires présents dans le DMG.

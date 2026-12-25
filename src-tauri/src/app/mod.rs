@@ -70,6 +70,10 @@ pub fn run() {
 
     let builder = builder
         .on_page_load(|view, payload| {
+            #[cfg(all(target_os = "linux", feature = "linux-ci"))]
+            if payload.event() == tauri::webview::PageLoadEvent::Finished && view.label() == "main" {
+                crate::render::linux::check_bundle(view);
+            }
             #[cfg(all(target_os = "macos", feature = "macos-ci"))]
             if payload.event() == tauri::webview::PageLoadEvent::Finished && view.label() == "main"
             {
@@ -80,7 +84,7 @@ pub fn run() {
                 && view.label().starts_with("main")
             {
                 crate::segmentation::operation::cancel_window(view.label());
-                #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
+                #[cfg(all(feature = "native-preview", desktop))]
                 {
                     let label = view.label().to_owned();
                     std::thread::spawn(move || crate::render::stop(&label));
@@ -91,7 +95,7 @@ pub fn run() {
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label().starts_with("main")
             {
                 crate::segmentation::operation::cancel_window(window.label());
-                #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
+                #[cfg(all(feature = "native-preview", desktop))]
                 {
                     let label = window.label().to_owned();
                     std::thread::spawn(move || crate::render::stop(&label));
@@ -114,7 +118,7 @@ pub fn run() {
             }
             #[cfg(windows)]
             binaries::managed::init(app.handle());
-            #[cfg(any(all(windows, target_arch = "x86_64"), target_os="macos", target_os="android"))]
+            #[cfg(any(all(any(windows, target_os="linux"), target_arch = "x86_64"), target_os="macos", target_os="android"))]
             tauri::async_runtime::spawn(crate::segmentation::resources::initialize_recitation_engine(app.handle().clone()));
 
             // Initialisation du plugin updater (desktop uniquement).

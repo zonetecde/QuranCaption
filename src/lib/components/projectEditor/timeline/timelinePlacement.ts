@@ -5,7 +5,9 @@ import { applyRecitationSubtitles } from '../tabs/videoEditor/assetsManager/inse
 import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
-import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
+import { capabilities, desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { importAsset } from '../tabs/videoEditor/assetsManager/importAsset';
 import { isStyleWorkspace, AssetType, TrackType } from '$lib/classes/enums';
 import { type Asset } from '$lib/classes/media/Asset.svelte';
 import { timelineStreams } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
@@ -482,6 +484,65 @@ export function timelinePlacement(
 	);
 	document.addEventListener('pointerdown', start, options);
 	document.addEventListener('dblclick', insert, options);
+	if (capabilities.fileDrop) {
+		const stop = getCurrentWebview().onDragDropEvent(async ({ payload }) => {
+			if (controller.signal.aborted) return;
+			if (
+				payload.type === 'leave' ||
+				globalState.uiState.isSettingsOpen ||
+				globalState.shared.autoSegmentationOpen
+			) {
+				tracks.style.removeProperty('--file-drop-x');
+				return;
+			}
+			const { x, y } = payload.position.toLogical(window.devicePixelRatio);
+			const node = document.elementFromPoint(x, y);
+			const left = x - tracks.getBoundingClientRect().left;
+			const header = read().header;
+			if (
+				!node ||
+				!root.contains(node) ||
+				!node.closest('#timeline, .timeline-ruler') ||
+				left < header
+			) {
+				tracks.style.removeProperty('--file-drop-x');
+				return;
+			}
+			if (payload.type !== 'drop') {
+				tracks.style.setProperty('--file-drop-x', left + 'px');
+				return;
+			}
+			tracks.style.removeProperty('--file-drop-x');
+			// Figer le point de dépôt avant l’analyse asynchrone des fichiers.
+			let time = pixelsToTime(left + tracks.scrollLeft, view.zoom, header);
+			const id = node.closest<HTMLElement>('[data-lane]')?.dataset.trackId;
+			const preferred = timeline.tracks.find((track) => track.id === Number(id));
+			for (const path of payload.paths) {
+				if (lifetime?.aborted || globalState.currentProject !== project) return;
+				if (path.toLowerCase().endsWith('.json')) continue;
+				const asset = importAsset(project.content, path);
+				if (!asset) continue;
+				await asset.ensureDurationLoaded();
+				if (lifetime?.aborted || globalState.currentProject !== project) return;
+				if (
+					!asset.exists ||
+					asset.hasDurationLoadError() ||
+					!project.content.assets.includes(asset)
+				)
+					continue;
+				const plan = planTimelineDrop(project, asset, time, preferred ? { preferred } : undefined);
+				if (!plan) {
+					toast.error(get(touchTimeline).blocked());
+					continue;
+				}
+				await commit(plan, undefined, asset);
+				time += Math.max(
+					...timelineStreams(asset).map((stream) => stream.startMs + stream.durationMs)
+				);
+			}
+		});
+		controller.signal.addEventListener('abort', () => void stop.then((off) => off()));
+	}
 	if (desktopShortcuts && globalState.settings) {
 		const unregister = ShortcutService.registerShortcuts([
 			{

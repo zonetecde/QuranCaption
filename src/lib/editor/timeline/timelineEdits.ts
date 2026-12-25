@@ -767,7 +767,7 @@ export function planTimelineMove(
  * @param {Project} project Projet destinataire.
  * @param {Asset} asset Ressource du projet et flux préparés.
  * @param {number} time Origine du média en millisecondes.
- * @param {DropTarget} [target] Piste explicitement visée ou piste provisoire.
+ * @param {DropTarget | {preferred: Track}} [target] Piste visée, provisoire ou préférée sans écrasement.
  * @param {readonly ('video'|'audio')[]} [kinds] Flux explicitement choisis dans le menu du chutier.
  * @returns {TimelineEditPlan|null} Plan de dépôt avec les clips liés.
  */
@@ -775,13 +775,14 @@ export function planTimelineDrop(
 	project: Project,
 	asset: Asset,
 	time: number,
-	target?: DropTarget,
+	target?: DropTarget | { preferred: Track },
 	kinds: readonly ('video' | 'audio')[] = ['video', 'audio']
 ): TimelineEditPlan | null {
 	if (!Number.isFinite(time) || time < 0 || !project.content.getAssetById(asset.id)) return null;
 	const edit = timelineEdit(project);
-	const destination = target ? resolveTarget(edit, target) : null;
-	if (target && !destination) return null;
+	const preferred = target && 'preferred' in target ? target.preferred : undefined;
+	const destination = target && !('preferred' in target) ? resolveTarget(edit, target) : null;
+	if (target && !preferred && !destination) return null;
 	const streams = timelineStreams(asset);
 	const placed: TimelinePlacement[] = [];
 	const overwritten: TimelinePlacement[] = [];
@@ -795,7 +796,14 @@ export function planTimelineDrop(
 		const startTime = normalizeTimeMs(time + stream.startMs);
 		const endTime = normalizeTimeMs(startTime + stream.durationMs);
 		const targeted = destination?.type === type;
-		const track = targeted ? destination : freeTrack(edit, type, { startTime, endTime });
+		const track = targeted
+			? destination
+			: freeTrack(
+					edit,
+					type,
+					{ startTime, endTime },
+					preferred?.type === type ? preferred : undefined
+				);
 		if (!track) return null;
 		const clip = new AssetClip(startTime, endTime, asset.id);
 		clip.id = previewId(edit, `bin:${asset.id}:${stream.type}`);

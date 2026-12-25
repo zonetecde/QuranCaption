@@ -2055,6 +2055,17 @@
 		overflow: hidden;
 	}
 
+	.tracks-viewport::after {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		left: var(--file-drop-x, -4px);
+		width: 2px;
+		background: var(--accent-primary);
+		pointer-events: none;
+		z-index: 25;
+	}
+
 	.recitation-import {
 		border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent);
 		background: color-mix(in srgb, var(--accent-primary) 10%, var(--timeline-bg-primary));

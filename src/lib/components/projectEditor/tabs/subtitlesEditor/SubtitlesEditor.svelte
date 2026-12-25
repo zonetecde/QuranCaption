@@ -132,13 +132,17 @@
 		unlistenDrop = await getCurrentWebview().onDragDropEvent((event) => {
 			if (globalState.uiState.isSettingsOpen) return;
 			if (globalState.shared.autoSegmentationOpen) return;
-			if (event.payload.type === 'over') {
-				globalState.currentProject!.projectEditorState.showDropScreen = true;
+			if (event.payload.type === 'over') return;
+			if (event.payload.type === 'enter') {
+				globalState.currentProject!.projectEditorState.showDropScreen = !!getDroppedJsonPath(
+					event.payload.paths
+				);
 				return;
 			}
 
 			globalState.currentProject!.projectEditorState.showDropScreen = false;
-			if (event.payload.type === 'drop') void importDroppedJson(event.payload.paths);
+			if (event.payload.type === 'drop' && getDroppedJsonPath(event.payload.paths))
+				void importDroppedJson(event.payload.paths);
 		});
 	}
 

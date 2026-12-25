@@ -7,10 +7,9 @@
 	import { capabilities, isMobile } from '$lib/platform/capabilities';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { mount, onDestroy, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 	import AssetViewer from './AssetViewer.svelte';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
-	import DropOverlay from './DropOverlay.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -24,7 +23,8 @@
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 
-	let unlisten: () => void;
+	let bin: HTMLDivElement;
+	let dropping = $state(false);
 	let { openSource }: { openSource: (source: 'recitation' | 'link') => void } = $props();
 	let menu: ReturnType<typeof ContextMenu>;
 	let query = $state('');
@@ -74,53 +74,32 @@
 		}
 	);
 
-	onMount(async () => {
+	onMount(() => {
 		if (!capabilities.fileDrop) return;
-		unlisten = await getCurrentWebview().onDragDropEvent((event) => {
-			if (globalState.uiState.isSettingsOpen) return;
-			if (event.payload.type === 'over') {
-				if (!globalState.currentProject!.projectEditorState.showDropScreen)
-					globalState.currentProject!.projectEditorState.showDropScreen = true;
-			} else if (event.payload.type === 'drop') {
-				if (globalState.currentProject!.projectEditorState.showDropScreen) {
-					globalState.currentProject!.projectEditorState.showDropScreen = false;
-					// Ajoute le(s) fichier(s) au projet
-					for (const file of event.payload.paths) {
-						if (globalState.currentProject) importAsset(globalState.currentProject.content, file);
-					}
-				}
-			} else {
-				if (globalState.currentProject!.projectEditorState.showDropScreen)
-					globalState.currentProject!.projectEditorState.showDropScreen = false;
+		const stop = getCurrentWebview().onDragDropEvent(({ payload }) => {
+			const project = globalState.currentProject;
+			if (
+				!project ||
+				!bin?.isConnected ||
+				globalState.uiState.isSettingsOpen ||
+				payload.type === 'leave'
+			) {
+				dropping = false;
+				return;
 			}
+			const { x, y } = payload.position.toLogical(window.devicePixelRatio);
+			const inside = bin.contains(document.elementFromPoint(x, y));
+			dropping = inside && payload.type !== 'drop';
+			if (inside && payload.type === 'drop')
+				for (const file of payload.paths) importAsset(project.content, file);
 		});
-	});
-
-	$effect(() => {
-		if (globalState.currentProject!.projectEditorState.showDropScreen) {
-			const container = document.createElement('div');
-			container.id = 'drop-overlay-container';
-			document.body.appendChild(container);
-
-			// Monter le composant Svelte 5
-			mount(DropOverlay, {
-				target: container
-			});
-
-			return () => {
-				container.remove();
-			};
-		}
+		return () => void stop.then((off) => off());
 	});
 
 	$effect(() => {
 		const assetIds = new Set(globalState.currentProject!.content.assets.map((asset) => asset.id));
 		const validSelection = selectedAssetIds.filter((id) => assetIds.has(id));
 		if (validSelection.length !== selectedAssetIds.length) selectedAssetIds = validSelection;
-	});
-
-	onDestroy(() => {
-		if (unlisten) unlisten();
 	});
 
 	async function addAssetButtonClick() {
@@ -259,7 +238,15 @@
 	}
 </script>
 
-<div class="bin">
+<div class="bin" bind:this={bin}>
+	{#if dropping}
+		<div
+			class="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-(--accent-primary) bg-secondary p-3 text-center"
+		>
+			<span class="text-accent-primary"><Icon name="Upload" size={26} /></span>
+			<strong>{$LL.editor.dropFilesHere()}</strong>
+		</div>
+	{/if}
 	{#if !display.compact}
 		<header>
 			<span class="text-accent"><Icon name="FolderOpen" size={18} /></span>
@@ -428,6 +415,7 @@
 
 <style>
 	.bin {
+		position: relative;
 		min-height: 0;
 		display: flex;
 		height: 100%;

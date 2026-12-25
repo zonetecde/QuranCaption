@@ -280,6 +280,18 @@ describe('timeline multipiste', () => {
 		expect(v1.clips).toEqual([left, middle, right]);
 	});
 
+	it('privilégie la piste de dépôt externe sans écraser un clip existant', async () => {
+		const { project, v1, v2, movie } = fixture();
+		const first = planTimelineDrop(project, movie, 1500, { preferred: v2 });
+		expect(await applyTimelineEdit(project, first)).toBe(true);
+		expect(v2.clips[0].startTime).toBe(1500);
+		const second = planTimelineDrop(project, movie, 2500, { preferred: v2 });
+		expect(await applyTimelineEdit(project, second)).toBe(true);
+		expect(v1.clips[0].startTime).toBe(2500);
+		expect(v2.clips).toHaveLength(1);
+		expect(v2.clips[0].endTime).toBe(9500);
+	});
+
 	it('dépose les flux proportionnellement à leur offset et annule la piste audio ajoutée', async () => {
 		const { project, timeline, v2, a1, a2, movie, sound } = fixture();
 		a1.clips.push(new AssetClip(0, 9000, sound.id));

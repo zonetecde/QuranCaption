@@ -381,7 +381,6 @@
 	</div>
 	{#if pending.length}<footer>
 			<button
-				class="tint"
 				onclick={async () => {
 					if (
 						globalState.shared.wbwEdit.requestClose &&
@@ -575,8 +574,13 @@
 		width: 100%;
 		padding: 9px;
 		gap: 8px;
+		background: #ffbf59;
+		color: #231805;
+		font-weight: 600;
 	}
-	.tint,
+	footer button:hover {
+		background: #ffd180;
+	}
 	button[aria-pressed='true'] {
 		color: var(--accent-primary);
 		background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-secondary));

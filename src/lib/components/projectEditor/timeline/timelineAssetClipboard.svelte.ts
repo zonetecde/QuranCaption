@@ -66,11 +66,19 @@ export function clearTransitionSelection(): void {
 	transitionSelection.current = undefined;
 }
 
-/** @returns {{track: Track, clip: AssetClip} | undefined} Dernier média pointé, y compris dans une paire liée. */
-export function inspectedMedia(): { track: Track; clip: AssetClip } | undefined {
+/** @param {boolean} [includeDismissed] Conserver le média dans l’inspecteur après désélection.
+ * @returns {{track: Track, clip: AssetClip} | undefined} Dernier média pointé, y compris dans une paire liée. */
+export function inspectedMedia(
+	includeDismissed = false
+): { track: Track; clip: AssetClip } | undefined {
 	const project = globalState.currentProject;
 	const selection = timelineAssetSelection.current;
-	if (!project || !selection || !selectedClipIds().length) return;
+	if (
+		!project ||
+		selection?.project !== project ||
+		(!includeDismissed && !selectedClipIds().length)
+	)
+		return;
 	for (const track of project.content.timeline.tracks) {
 		if (track.type !== TrackType.Audio && track.type !== TrackType.Video) continue;
 		const clip = track.clips.find((c) => c.id === selection.clipId);
@@ -79,6 +87,21 @@ export function inspectedMedia(): { track: Track; clip: AssetClip } | undefined 
 }
 
 let clipboard = $state.raw<{ type: TrackType; data: TimelineClipboard } | null>(null);
+
+/** @param {Project} project Projet actif. @returns {void} Retire les poignées et les cibles des raccourcis sans changer l’inspecteur. */
+export function dismissClipSelection(project: Project): void {
+	const text = textSelection(project);
+	text.dismissedLayer = text.compositionId ?? text.layer;
+	const selection = timelineAssetSelection.current;
+	if (selection?.project === project) {
+		// Seul l’inspecteur média a besoin de garder le clip de référence.
+		if (selection.trackType === TrackType.Audio || selection.trackType === TrackType.Video)
+			selection.ids = [];
+		else timelineAssetSelection.current = null;
+	}
+	project.projectEditorState.stylesEditor.selectedSubtitles = [];
+	project.projectEditorState.stylesEditor.selectedVideos = [];
+}
 
 /** @returns {number[]} Occurrences explicitement choisies dans la session visible. */
 export function selectedClipIds(): number[] {
@@ -139,6 +162,7 @@ export function selectTimelineClip(
 	const ids = selectedClipIds();
 	const previous = timelineAssetSelection.current;
 	const text = textSelection(project);
+	text.dismissedLayer = undefined;
 	const compactStyle = display.compact && isStyleWorkspace(project.projectEditorState.currentTab);
 	if (
 		track.type === TrackType.Subtitle &&

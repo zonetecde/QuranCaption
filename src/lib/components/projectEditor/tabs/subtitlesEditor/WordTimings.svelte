@@ -29,6 +29,7 @@
 	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { readingFont, readingWords } from '../../selection/reading';
 	import ResizableDivider from '../../ResizableDivider.svelte';
+	import CollapsedPanel from '../../CollapsedPanel.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import WordTimingActions from './WordTimingActions.svelte';
 	import { clock } from './desk';
@@ -45,6 +46,8 @@
 	const project = globalState.currentProject!;
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const grid = $derived(workspaceWidths(layout, display.width));
+	let hideList = $state(false);
+	let hideInspector = $state(false);
 
 	let automatic: ReturnType<typeof WordTimingActions> | undefined = $state();
 	const editor = project.projectEditorState.subtitlesEditor;
@@ -498,12 +501,19 @@
 		data-shortcut-overlay
 	>
 		<div class="workspace">
-			{#if !display.compact && list}
+			{#if !display.compact && list && hideList}
+				<CollapsedPanel
+					icon="subtitles"
+					label={$LL.editor.subtitles()}
+					onclick={() => (hideList = false)}
+				/>
+			{:else if !display.compact && list}
 				<aside class="list" style:width={grid.left + 'px'}>
 					{@render list()}
 				</aside>
 				<ResizableDivider
 					orientation="vertical"
+					onMinimize={() => (hideList = true)}
 					bind:value={() => grid.left, (value) => grid.setLeft(value)}
 					min={220}
 					max={grid.leftMax}
@@ -632,9 +642,17 @@
 				{/if}
 			</div>
 
-			{#if !display.compact}
+			{#if !display.compact && hideInspector}
+				<CollapsedPanel
+					right
+					icon="tune"
+					label={$wordTimingLabels.timeline()}
+					onclick={() => (hideInspector = false)}
+				/>
+			{:else if !display.compact}
 				<ResizableDivider
 					orientation="vertical"
+					onMinimize={() => (hideInspector = true)}
 					reverse
 					bind:value={() => grid.right, (value) => grid.setRight(value)}
 					min={250}

@@ -15,6 +15,7 @@
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import DropOverlay from '../videoEditor/assetsManager/DropOverlay.svelte';
 	import SubtitlesEditorSettings from './SubtitlesEditorSettings.svelte';
 	import SubtitlesList from './SubtitlesList.svelte';
@@ -236,6 +237,7 @@
 					<aside class="panel-start" style:width={grid.left + 'px'}>{@render list()}</aside>
 					<DiviseurRedimensionnable
 						orientation="vertical"
+						onMinimize={() => (inspector.libraryOpen = false)}
 						class="split-start"
 						bind:value={() => grid.left, (value) => grid.setLeft(value)}
 						min={220}
@@ -262,6 +264,7 @@
 				{#if !compact}
 					<DiviseurRedimensionnable
 						orientation="vertical"
+						onMinimize={() => (inspector.open = false)}
 						class="split-end"
 						bind:value={() => grid.right, (value) => grid.setRight(value)}
 						min={250}

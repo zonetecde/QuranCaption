@@ -81,7 +81,7 @@
 		align-items: center;
 		gap: 8px;
 	}
-	& button {
+	& button:where(:not(.rail)) {
 		font: inherit;
 		font-weight: 500;
 		min-height: var(--control-height);
@@ -153,13 +153,13 @@
 		flex: 1;
 		background: var(--center);
 	}
-	& .rail,
-	& .right {
+	& aside.rail,
+	& .right:not(button) {
 		overflow: auto;
 		background: var(--rail);
 		min-width: 0;
 	}
-	& .rail {
+	& aside.rail {
 		padding: 18px 12px;
 		border-inline-end: 1px solid var(--line);
 	}
@@ -363,7 +363,7 @@
 		background: var(--hover);
 		color: var(--blue);
 	}
-	& .right {
+	& .right:not(button) {
 		padding: 18px clamp(18px, 2.4vw, 36px);
 		border-inline-start: 1px solid var(--line);
 	}
@@ -656,10 +656,10 @@
 	.edition-page .catalog {
 		grid-template-columns: 19% 44% 1fr;
 	}
-	.edition-page .right {
+	.edition-page .right:not(button) {
 		padding: 12px;
 	}
-	.edition-page .rail {
+	.edition-page aside.rail {
 		padding-inline: 5px;
 	}
 	.edition-page .hero {

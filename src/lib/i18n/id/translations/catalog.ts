@@ -32,7 +32,7 @@ export default {
 		project: 'Proyek ini',
 		full: 'Edisi lengkap',
 		projectHelp: 'Hanya ayat proyek yang diperlukan. Ayat lain diabaikan.',
-		fullHelp: '114 surah · 6.236 ayat. Pasang secara lokal untuk proyek lain.',
+		fullHelp: '114 surah dan 6.236 ayat. Pasang secara lokal untuk proyek lain.',
 		pick: 'Pilih berkas JSON',
 		drop: 'atau letakkan di sini',
 		template: 'Unduh templat',

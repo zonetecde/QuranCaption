@@ -158,6 +158,48 @@ async function prepareEditor() {
 	const output = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.srt');
 	return output;
 }
+it.each([ProjectEditorTabs.Style, ProjectEditorTabs.Animations, ProjectEditorTabs.VideoEditor])(
+	'clears timeline selections and focus outlines with Escape in %s',
+	async (tab) => {
+		await page.viewport(1440, 900);
+		await prepareEditor();
+		await QPCFontProvider.loadLayout('2');
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		project.projectEditorState.currentTab = tab;
+		const { container } = render(ProjectEditor);
+		container.style.height = 'calc(100vh - 40px)';
+		await expect.poll(() => container.querySelector('[data-subtitle-id]')).toBeTruthy();
+		const [first, second] = container.querySelectorAll<HTMLElement>('[data-subtitle-id]');
+		const audio = container.querySelector<HTMLElement>('[data-kind="Audio"] [data-edit-clip]')!;
+		for (const clip of [first, audio, second]) {
+			await userEvent.click(clip);
+			if (clip === second) {
+				await userEvent.click(first, { modifiers: ['Control'] });
+				expect(first.hasAttribute('data-active-item')).toBe(true);
+			}
+			expect(clip.hasAttribute('data-active-item')).toBe(true);
+			const tracks = clip.closest('.tracks-content')!;
+			expect(getComputedStyle(tracks).outlineStyle).toBe('none');
+			await userEvent.keyboard('{Escape}');
+			await tick();
+			expect(getComputedStyle(tracks).outlineStyle).toBe('none');
+			expect(container.querySelectorAll('[data-active-item]').length).toBe(0);
+			if (clip !== audio) expect(textSelection(project).layer).toBe('arabic');
+		}
+		for (const selector of ['.tracks-content', '.ruler-content']) {
+			await userEvent.click(first);
+			expect(first.hasAttribute('data-active-item')).toBe(true);
+			const clientX = container.querySelector('#timeline')!.getBoundingClientRect().left + 420;
+			container
+				.querySelector(selector)!
+				.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX }));
+			await tick();
+			expect(container.querySelectorAll('[data-active-item]').length).toBe(0);
+			expect(textSelection(project).layer).toBe('arabic');
+		}
+	}
+);
 it('edits mixed subtitle layers only after Ctrl-click and keeps local targets independent', async () => {
 	await page.viewport(1440, 900);
 	await prepareEditor();
@@ -3887,6 +3929,43 @@ it('keeps Speech playback from Export read-only across destinations and resumes 
 	state.timeline.cursorPosition = 3100;
 	await tick();
 	expect(clip.hasBeenVerified).toBe(true);
+});
+
+it('minimizes either video panel only on release below its minimum width', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const { container } = render(ProjectEditor);
+	container.style.height = '842px';
+	await tick();
+	const editor = container.querySelector('.video-editor')!;
+	for (const side of ['start', 'end']) {
+		const divider = editor.querySelector('.split-' + side)!;
+		const selector = '.panel-' + side + ':not(.rail)';
+		const width = editor.querySelector(selector)!.getBoundingClientRect().width;
+		const clientX = side === 'start' ? 100 : 1300;
+		divider.dispatchEvent(new PointerEvent('pointerdown', { clientX: 700, bubbles: true }));
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX }));
+		await tick();
+		const overlay = editor.querySelector('.reduce')!;
+		expect(overlay.textContent).toContain('Minimize');
+		const panel = editor.querySelector(selector)!.getBoundingClientRect();
+		expect(Math.abs(overlay.getBoundingClientRect().left - panel.left)).toBeLessThan(2);
+		expect(overlay.getBoundingClientRect().width).toBeCloseTo(panel.width, 0);
+		expect(editor.querySelector('button.rail')).toBeNull();
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 700 }));
+		await tick();
+		expect(editor.querySelector('.reduce')).toBeNull();
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX }));
+		document.dispatchEvent(new PointerEvent('pointerup', { clientX }));
+		await tick();
+		editor.querySelector<HTMLButtonElement>('button.rail.panel-' + side)!.click();
+		await tick();
+		expect(editor.querySelector(selector)!.getBoundingClientRect().width).toBe(width);
+	}
 });
 
 it('retains the collapsed video panels independently of Style and restores both locally', async () => {

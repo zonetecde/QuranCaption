@@ -165,10 +165,12 @@
 				onchange={onBatchSettingsChanged}
 				class="w-full rounded-lg border border-color bg-primary px-3 py-2 text-sm text-primary"
 			>
-				<option value="none">{provider === 'meta' ? $LL.settings.reasoningAuto() : 'none'}</option>
-				<option value="low">low</option>
-				<option value="medium">medium</option>
-				<option value="high">high</option>
+				<option value="none"
+					>{provider === 'meta' ? $LL.settings.reasoningAuto() : $LL.common.none()}</option
+				>
+				<option value="low">{$LL.settings.reasoningLow()}</option>
+				<option value="medium">{$LL.settings.reasoningMedium()}</option>
+				<option value="high">{$LL.settings.reasoningHigh()}</option>
 			</select>
 		</label>
 		<div class="md:col-span-2">

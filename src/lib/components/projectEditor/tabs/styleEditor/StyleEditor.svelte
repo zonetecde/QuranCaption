@@ -58,7 +58,7 @@
 	);
 	const screen = $derived(animations && styles.screenMode && styles.animationTab === 'animation');
 	const compact = $derived(display.compact);
-	const media = $derived(project && inspectedMedia());
+	const media = $derived(project && inspectedMedia(true));
 	const transition = $derived(project && !compact && inspectedTransition());
 	const selection = $derived(project && textSelection(project));
 	const layer = $derived(selection?.layer);
@@ -250,6 +250,7 @@
 			{#if !compact}
 				<DiviseurRedimensionnable
 					orientation="vertical"
+					onMinimize={() => (inspector.libraryOpen = false)}
 					class="split-start"
 					bind:value={() => grid.left, (value) => grid.setLeft(value)}
 					min={220}
@@ -378,6 +379,7 @@
 			{#if right}
 				<DiviseurRedimensionnable
 					orientation="vertical"
+					onMinimize={publishing ? undefined : () => (inspector.open = false)}
 					reverse
 					class="split-end"
 					bind:value={() => grid.right, (value) => grid.setRight(value)}
@@ -786,7 +788,7 @@
 			position: static;
 		}
 	}
-	.compact .style-tools:has([aria-label]) .mode span {
+	.compact .style-tools:has([aria-label]) .mode .material-icons {
 		display: none;
 	}
 	.mode[aria-pressed='true'] {

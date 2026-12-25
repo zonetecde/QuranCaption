@@ -24,7 +24,10 @@ export const effectPreview = $state<{
 	value?: ((style: Style, clip?: number) => string | number | boolean | undefined) & {
 		screen?: Combination['screen'];
 	};
-}>({});
+}>(import.meta.hot?.data.effectPreview ?? {});
+
+// A hot-reloaded card must still update the mounted video preview.
+if (import.meta.hot) import.meta.hot.data.effectPreview = effectPreview;
 
 /** @param {PointerEvent} down Initial contact on a card. @param {() => void} preview Temporary style or animation.
  * @returns {void} Leave taps and scrolling alone, and consume the click following a hold. */

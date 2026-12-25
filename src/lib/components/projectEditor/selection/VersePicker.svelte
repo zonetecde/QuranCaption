@@ -104,7 +104,7 @@
 			<div class="subtitle-help flex gap-2 items-center group relative">
 				<span class="material-icons text-2xl!">help</span>
 				<div
-					class="group transition-opacity text-sm text-[var(--text-secondary)] absolute top-4.5 start-3.5 bg-primary px-3 w-[400px] py-3 border-2 border-[var(--border-color)]/90 rounded-lg max-h-[400px] overflow-auto z-[950] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
+					class="group transition-opacity text-sm text-[var(--text-secondary)] absolute top-4.5 start-3.5 bg-primary px-3 w-[400px] py-3 border-2 border-[var(--border-color)]/90 rounded-lg max-h-[400px] overflow-auto z-[950] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
 				>
 					<button
 						type="button"

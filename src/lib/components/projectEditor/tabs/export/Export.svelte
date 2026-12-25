@@ -6,6 +6,7 @@
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import Divider from '../../ResizableDivider.svelte';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { timelineMemory } from '../../timeline/timelineView.svelte';
 	import ExportVideo from './ExportVideo.svelte';
 	import ExportSettings from './ExportSettings.svelte';
@@ -85,6 +86,7 @@
 	<div class="split a">
 		<Divider
 			orientation="vertical"
+			onMinimize={() => (inspector.libraryOpen = false)}
 			min={220}
 			max={grid.leftMax}
 			bind:value={() => grid.left, (value) => grid.setLeft(value)}
@@ -94,6 +96,7 @@
 	<div class="split b">
 		<Divider
 			orientation="vertical"
+			onMinimize={() => (inspector.open = false)}
 			reverse
 			min={250}
 			max={grid.rightMax}

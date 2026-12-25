@@ -66,7 +66,7 @@
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
 	let height = $state(0);
 	const split = $derived(previewSplit(layout[splitKey], display.width, height));
-	const selected = $derived(inspectedMedia());
+	const selected = $derived(inspectedMedia(true));
 	const selectionState = $derived(project && textSelection(project));
 	const studioLayer = $derived(
 		['ayah-container', 'overlay', 'video-frame'].includes(selectionState?.layer ?? '')
@@ -213,6 +213,7 @@
 				{#if left}
 					<DiviseurRedimensionnable
 						orientation="vertical"
+						onMinimize={() => (inspector.libraryOpen = false)}
 						class="split-start"
 						bind:value={() => grid.left, (value) => grid.setLeft(value)}
 						min={220}
@@ -233,6 +234,7 @@
 			{#if right}
 				<DiviseurRedimensionnable
 					orientation="vertical"
+					onMinimize={() => (inspector.open = false)}
 					reverse
 					class="split-end"
 					bind:value={() => grid.right, (value) => grid.setRight(value)}

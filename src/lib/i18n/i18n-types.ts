@@ -12706,7 +12706,7 @@ type RootTranslation = {
 			 */
 			projectHelp: string;
 			/**
-			 * 1​1​4​ ​s​u​r​a​h​s​ ​·​ ​6​,​2​3​6​ ​v​e​r​s​e​s​.​ ​I​n​s​t​a​l​l​ ​l​o​c​a​l​l​y​ ​f​o​r​ ​r​e​u​s​e​ ​a​c​r​o​s​s​ ​p​r​o​j​e​c​t​s​.
+			 * 1​1​4​ ​s​u​r​a​h​s​ ​a​n​d​ ​6​,​2​3​6​ ​v​e​r​s​e​s​.​ ​I​n​s​t​a​l​l​ ​l​o​c​a​l​l​y​ ​f​o​r​ ​r​e​u​s​e​ ​a​c​r​o​s​s​ ​p​r​o​j​e​c​t​s​.
 			 */
 			fullHelp: string;
 			/**
@@ -17677,7 +17677,7 @@ type RootTranslation = {
 		 */
 		mediaSpeedDescription: string;
 		/**
-		 * −​3​:​ ​3​×​ ​s​l​o​w​e​r​ ​·​ ​0​:​ ​n​o​r​m​a​l​ ​·​ ​+​3​:​ ​3​×​ ​f​a​s​t​e​r
+		 * −​3​:​ ​3​×​ ​s​l​o​w​e​r​ ​0​:​ ​n​o​r​m​a​l​ ​+​3​:​ ​3​×​ ​f​a​s​t​e​r
 		 */
 		mediaSpeedScale: string;
 		/**
@@ -32296,7 +32296,7 @@ export type TranslationFunctions = {
 			 */
 			projectHelp: () => LocalizedString;
 			/**
-			 * 114 surahs · 6,236 verses. Install locally for reuse across projects.
+			 * 114 surahs and 6,236 verses. Install locally for reuse across projects.
 			 */
 			fullHelp: () => LocalizedString;
 			/**
@@ -37176,7 +37176,7 @@ export type TranslationFunctions = {
 		 */
 		mediaSpeedDescription: () => LocalizedString;
 		/**
-		 * −3: 3× slower · 0: normal · +3: 3× faster
+		 * −3: 3× slower 0: normal +3: 3× faster
 		 */
 		mediaSpeedScale: () => LocalizedString;
 		/**

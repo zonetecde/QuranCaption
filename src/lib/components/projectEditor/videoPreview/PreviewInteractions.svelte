@@ -2,7 +2,7 @@
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { wordEditor, wordGesture, wordsLocked } from '$lib/editor/styles/wordStyles.svelte';
 	import { chooseLayer, selectedLayer, runLayerAction } from './layers';
-	import { inspectedMedia } from '../timeline/timelineAssetClipboard.svelte';
+	import { dismissClipSelection, inspectedMedia } from '../timeline/timelineAssetClipboard.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { getContext, onDestroy } from 'svelte';
 	import { isStyleWorkspace, ProjectEditorTabs } from '$lib/classes/enums';
@@ -11,7 +11,6 @@
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import {
-		selectPreviewLayer,
 		textClipIds,
 		textSelection,
 		textStyle
@@ -47,7 +46,8 @@
 	let selectedLayerId = $state('');
 	let hovered = $state<string>();
 	const selectionState = $derived(project && textSelection(project));
-	const selection = $derived(project && selectedLayer(project));
+	const inspected = $derived(project && selectedLayer(project));
+	const selection = $derived(inspected === selectionState?.dismissedLayer ? undefined : inspected);
 	$effect(() => {
 		const state = selectionState;
 		const visible = frame?.layers.map((l) => l.id);
@@ -103,7 +103,7 @@
 	);
 	$effect(() => {
 		if (selectionState && project) {
-			const id = selection ?? (styleTab ? 'arabic' : undefined);
+			const id = inspected ?? (styleTab ? 'arabic' : undefined);
 			const native = shown?.layers.find((layer) => layer.id === id)?.native;
 			selectionState.fittedFontSize = native?.fittedFontSize;
 			let limit = native?.fontSizeLimit;
@@ -171,7 +171,7 @@
 		cancel();
 		hovered = touchLayer = undefined;
 		lastTap = undefined;
-		if (project) selectPreviewLayer(project, undefined, (frame?.sampleUs ?? 0) / 1000);
+		if (project) dismissClipSelection(project);
 	}
 
 	$effect(() => {
@@ -266,9 +266,8 @@
 		const id = hit(event, true, true);
 		const signal = editorSignal(project);
 		if (!frame || !signal) return;
-		if (!id) {
-			hovered = touchLayer = undefined;
-			lastTap = undefined;
+		if (!id || (!event.altKey && (id === 'overlay' || id === 'overlay-svg'))) {
+			deselect();
 			return;
 		}
 		surface.focus({ preventScroll: true });

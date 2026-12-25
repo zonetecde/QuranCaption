@@ -362,6 +362,7 @@
 				class="popup"
 				class:phrase-sheet={isAndroid && compact && menu === 'presets'}
 				class:display-options={menu === 'display'}
+				style:overflow-x={menu === 'words' ? 'hidden' : undefined}
 				use:modalSheet={close}
 			>
 				{#if compact}<div class="handle" aria-hidden="true"></div>{/if}

@@ -42,6 +42,8 @@
 	const grid = $derived(workspaceWidths(layout, display.width));
 	import { workspaceWidths } from '$lib/constants/projectEditor';
 	import Divider from '../../../ResizableDivider.svelte';
+	import CollapsedPanel from '../../../CollapsedPanel.svelte';
+	let hidePreview = $state(false);
 	const maxPreview = $derived(Math.max(320, display.width - grid.left - 400));
 	const previewWidth = $derived(
 		Math.min(
@@ -361,7 +363,7 @@
 		{#if error}<div class="notice" role="alert">{error}</div>{/if}
 		<div
 			style:--start={grid.left + 'px'}
-			style:--end={previewWidth + 'px'}
+			style:--end={hidePreview ? '32px' : previewWidth + 'px'}
 			class="catalog"
 			class:empty={!previews.length}
 			hidden={page !== 'list' || detail}
@@ -494,9 +496,19 @@
 					{/each}
 				</div>
 			</main>
-			{#if !mobile && !detail && page === 'list'}
+			{#if !mobile && !detail && page === 'list' && hidePreview}
+				<div class="col-start-4 flex min-h-0">
+					<CollapsedPanel
+						right
+						icon="visibility"
+						label={$l.preview()}
+						onclick={() => (hidePreview = false)}
+					/>
+				</div>
+			{:else if !mobile && !detail && page === 'list'}
 				<Divider
 					orientation="vertical"
+					onMinimize={() => (hidePreview = true)}
 					reverse
 					min={320}
 					max={maxPreview}

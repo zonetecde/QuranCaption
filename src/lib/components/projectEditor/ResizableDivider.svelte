@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import MinimizeOverlay from './MinimizeOverlay.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { WaveformService } from '$lib/services/media/WaveformService.svelte.js';
 
@@ -16,6 +17,7 @@
 		reverse?: boolean;
 		persist?: boolean;
 		onResizeEnd?: (cancelled: boolean) => void;
+		onMinimize?: () => void;
 		displayedValue?: number;
 		referenceSize?: number;
 		class?: string;
@@ -32,6 +34,7 @@
 		reverse = false,
 		persist = true,
 		onResizeEnd,
+		onMinimize,
 		displayedValue,
 		referenceSize,
 		class: className = '',
@@ -39,6 +42,8 @@
 	}: Props = $props();
 
 	let isDragging = $state(false);
+	let reducing = $state(false);
+	let initialValue = 0;
 	let resizeStartPosition = 0;
 	let resizeStartValue = 0;
 	let resizeDirection = 1;
@@ -109,6 +114,7 @@
 		resizeStartPosition = getPointerPosition(event);
 		resizeDirection = direction(event);
 		resizeStartValue = currentValue;
+		initialValue = value;
 		resizeContainerSize = referenceSize || getContainerSize(event.currentTarget as HTMLElement);
 		previousBodyCursor = document.body.style.cursor;
 		previousBodyUserSelect = document.body.style.userSelect;
@@ -130,7 +136,9 @@
 
 		const pixelDelta = (getPointerPosition(event) - resizeStartPosition) * resizeDirection;
 		const delta = unit === 'percent' ? (pixelDelta / resizeContainerSize) * 100 : pixelDelta;
-		value = clampValue(resizeStartValue + delta);
+		const requested = resizeStartValue + delta;
+		reducing = !!onMinimize && requested < min;
+		value = clampValue(requested);
 	}
 
 	/**
@@ -147,6 +155,12 @@
 		document.removeEventListener('pointermove', resize);
 		document.removeEventListener('pointerup', stopResize);
 		document.removeEventListener('pointercancel', stopResize);
+		if (event && onMinimize && (reducing || event.type === 'pointercancel')) {
+			// Rouvrir le volet à sa largeur d’avant le geste.
+			value = initialValue;
+			if (reducing && event.type === 'pointerup') onMinimize();
+		}
+		reducing = false;
 		onResizeEnd?.(event?.type !== 'pointerup');
 		if (!persist) return;
 		void Settings.save();
@@ -194,9 +208,27 @@
 	data-testid={dataTestId}
 	onpointerdown={startResize}
 	onkeydown={handleKeydown}
-></div>
+>
+	{#if reducing}
+		<div class="panel-preview" class:reverse style:width={currentValue + 'px'}>
+			<MinimizeOverlay />
+		</div>
+	{/if}
+</div>
 
 <style>
+	.panel-preview {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: 100%;
+		pointer-events: none;
+	}
+	.panel-preview.reverse {
+		inset-inline: 100% auto;
+	}
+	.resizable-divider:has(.panel-preview) {
+		z-index: 100;
+	}
 	.resizable-divider {
 		position: relative;
 		z-index: 10;

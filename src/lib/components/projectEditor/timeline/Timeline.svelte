@@ -43,6 +43,7 @@
 	import { timelinePlacement, trackBoundary, type Draft } from './timelinePlacement';
 	import {
 		clearTransitionSelection,
+		dismissClipSelection,
 		selectTimelineTransition,
 		selectedClipIds,
 		timelineAssetSelection
@@ -922,6 +923,7 @@
 			return;
 		const x = event.clientX - timelineTracksDiv.getBoundingClientRect().left;
 		if (x < headerWidth) return;
+		if (!exporting && !dragging) dismissClipSelection(project);
 		const state = timelineState();
 		state.cursorPosition = Math.max(
 			1,
@@ -1414,7 +1416,7 @@
 						}}
 					>
 						<div
-							class="tracks-content outline-none"
+							class="tracks-content"
 							onpointerdown={exportRange?.begin}
 							onclick={(event) => (exportRange ? exportRange.seek(event) : seek(event))}
 							onmousemove={(event) =>
@@ -1877,6 +1879,10 @@
 		position: relative;
 	}
 
+	:global(.timeline-row) .timeline-container {
+		border-top: 0;
+	}
+
 	.touch .timeline-ruler {
 		height: max(27px, calc(36px * var(--density, 0.74)));
 		flex-shrink: 0;
@@ -1955,7 +1961,8 @@
 		pointer-events: none;
 		background: repeating-linear-gradient(90deg, #475566 0 1px, transparent 1px var(--tick));
 	}
-	.ruler-content:focus-visible {
+	.ruler-content:focus-visible,
+	.tracks-content:focus-visible {
 		outline: none;
 	}
 	.ruler-content {

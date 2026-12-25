@@ -13,6 +13,7 @@ import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte'
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
+import { selectPreviewLayer, textSelection } from '$lib/editor/selection/textSelection.svelte';
 import PreviewInteractions from '$lib/components/projectEditor/videoPreview/PreviewInteractions.svelte';
 import {
 	previewGeometryKey,
@@ -82,6 +83,24 @@ test.each(['recitation', 'speech'] as const)(
 		const overlay = component.container.querySelector<HTMLElement>('#overlay')!;
 		expect(overlay.querySelector('[data-overlay-layer]')).toBeNull();
 		const click = { bubbles: true, cancelable: true, clientX: 110, clientY: 140 };
+		const hits = vi.spyOn(frame, 'hits');
+		const backgrounds: [string, string[]][] = [
+			['arabic', []],
+			['arabic', ['overlay']],
+			['overlay', ['overlay']]
+		];
+		for (const [layer, targets] of backgrounds) {
+			selectPreviewLayer(project, layer, 500);
+			await tick();
+			if (layer === 'arabic') expect(overlay.querySelector('.subtitle-resize-frame')).toBeTruthy();
+			hits.mockReturnValueOnce(targets);
+			overlay.dispatchEvent(new PointerEvent('pointerdown', click));
+			await tick();
+			expect(textSelection(project).layer).toBe(layer);
+			expect(overlay.querySelector('.subtitle-resize-frame')).toBeNull();
+		}
+		hits.mockRestore();
+		selectPreviewLayer(project, undefined, 500);
 
 		overlay.dispatchEvent(new PointerEvent('pointermove', click));
 		await tick();

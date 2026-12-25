@@ -7,13 +7,15 @@ import { display } from '$lib/runes/display.svelte';
 import { inspector } from '$lib/editor/selection/textSelection.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 
-export const animationUi = $state({
+const defaults = {
 	search: '',
 	favorites: false,
 	focused: -1,
 	inspectorHint: 0,
 	variant: -1
-});
+};
+// Keep the library and inspector on the same reactive object across partial hot reloads.
+export const animationUi = $state<typeof defaults>(import.meta.hot?.data.animationUi ?? defaults);
 
 /** @param {number} family Native animation family. @returns {void} Reveal the current family and clear filters that might hide it. */
 export function browseAnimation(family: number): void {
@@ -40,7 +42,12 @@ export const screenPreview = $state<{
 	preset?: ScreenEffect[];
 	held?: ScreenEffect | string;
 	bypass: boolean;
-}>({ bypass: false });
+}>(import.meta.hot?.data.screenPreview ?? { bypass: false });
+
+if (import.meta.hot) {
+	import.meta.hot.data.animationUi = animationUi;
+	import.meta.hot.data.screenPreview = screenPreview;
+}
 
 /** @param {Project} project Owning project. @param {string} id Screen layer. @returns {void} Keep the previous text target intact. */
 export function inspectScreen(project: Project, id: string): void {

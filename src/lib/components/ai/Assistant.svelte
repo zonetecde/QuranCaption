@@ -8,7 +8,8 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import CollapsedPanel from '$lib/components/projectEditor/CollapsedPanel.svelte';
-	import { touchTimeline, workspaceMedia } from '$lib/i18n/touchTimeline';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import MinimizeOverlay from '../projectEditor/MinimizeOverlay.svelte';
 	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
 	import AiWaiting from './AiWaiting.svelte';
 	import CommunityBalance from './CommunityBalance.svelte';
@@ -608,12 +609,7 @@
 					dock.finishResize(cancelled);
 				}}
 			/>
-			{#if dock.reducing}
-				<div class="reduce" role="status">
-					<span class="material-icons-outlined" aria-hidden="true">vertical_split</span>
-					{$workspaceMedia.minimize()}
-				</div>
-			{/if}
+			{#if dock.reducing}<MinimizeOverlay />{/if}
 		{/if}
 		{#if !mobile && !dock.full && dock.tools && !dock.shared && !dock.beside}
 			<CollapsedPanel
@@ -1040,19 +1036,6 @@
 		overflow: hidden;
 		font-size: 14px;
 		container-type: inline-size;
-	}
-	.reduce {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		background: rgb(0 0 0 / 90%);
-		color: white;
-		font-size: 14px;
-		pointer-events: none;
 	}
 	:global(.ai-dock .rail + .chat) {
 		border-inline-start: 1px solid var(--border-color);

@@ -30,6 +30,7 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { holdForDrag, suppressTimelineClick } from './timelineDrag';
 import {
 	selectedClipIds,
+	dismissClipSelection,
 	selectTimelineClip,
 	isTimelineClipSelected
 } from './timelineAssetClipboard.svelte';
@@ -593,6 +594,19 @@ export function timelinePlacement(
 	}
 	if (desktopShortcuts && globalState.settings) {
 		const unregister = ShortcutService.registerShortcuts([
+			{
+				/** @returns {{keys: string[]}} Raccourci de désélection partagé avec la prévisualisation. */
+				get key() {
+					return globalState.settings!.shortcuts.VIDEO_PREVIEW.CLEAR_PREVIEW_SELECTION;
+				},
+				priority: 20,
+				enabled: () =>
+					selectedClipIds().length > 0 && !project.projectEditorState.subtitlesEditor.editSubtitle,
+				onKeyDown: () => {
+					read().clear();
+					dismissClipSelection(project);
+				}
+			},
 			{
 				/** @returns {{keys: string[]}} Affectation courante après remplacement des réglages. */
 				get key() {

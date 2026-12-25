@@ -303,7 +303,10 @@
 											onpointercancel={clear}
 											onclick={() => {
 												clear();
-												if (selected) return;
+												if (selected) {
+													if (display.compact && toggle) disableEffect();
+													return;
+												}
 												applyEffect(
 													scope,
 													group,
@@ -371,6 +374,7 @@
 											)}
 										onclick={() => {
 											clear();
+											if (display.compact && customSelected && toggle) return disableEffect();
 											if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
 											else {
 												if (chosen.disabled) toggleControl?.applyValue(true);

@@ -6,6 +6,7 @@
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import SubtitlesEditorSettings from './SubtitlesEditorSettings.svelte';
 	import SubtitlesList from './SubtitlesList.svelte';
 	import WordTimings from '../subtitlesEditor/WordTimings.svelte';
@@ -98,6 +99,7 @@
 			</section>
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
+					onMinimize={() => (inspector.open = false)}
 					class="split-end"
 					bind:value={() => grid.right, (value) => grid.setRight(value)}
 					min={250}
@@ -132,6 +134,7 @@
 			</section>
 			{#if !compact}<DiviseurRedimensionnable
 					orientation="vertical"
+					onMinimize={() => (inspector.libraryOpen = false)}
 					class="split-start"
 					bind:value={() => grid.left, (value) => grid.setLeft(value)}
 					min={220}

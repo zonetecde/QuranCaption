@@ -134,13 +134,6 @@
 <div
 	class="group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[var(--border-color)] bg-secondary text-start shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-[10px] transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl"
 	data-batch-card={batchDetail.id}
-	role="button"
-	tabindex="0"
-	onclick={openBatch}
-	onkeydown={(event) => {
-		if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' '))
-			openBatch();
-	}}
 >
 	<div>
 		{#if !isListView}
@@ -163,11 +156,12 @@
 				>
 					{batchDetail.name}
 				</h3>
-				<div class="relative">
+				<div class="relative z-20">
 					<button
 						class="flex items-center min-h-7 text-xs"
 						type="button"
 						data-batch-status
+						aria-expanded={showStatusMenu}
 						onclick={toggleStatusMenu}
 					>
 						<span
@@ -233,17 +227,19 @@
 		</div>
 		<div class="flex items-center gap-2">
 			<button
-				class="btn-accent min-h-10 flex-grow py-2 text-center text-xs"
+				class="flex-grow after:absolute after:inset-0 after:z-1"
 				type="button"
-				onclick={(event) => {
-					event.stopPropagation();
-					openBatch();
-				}}
+				aria-label={`${$LL.home.openProject()} ${batchDetail.name}`}
+				onclick={openBatch}
 			>
-				{$LL.home.openProject()}
+				<!-- Le filtre reste sur le libellé pour conserver la zone de clic sur toute la carte. -->
+				<span
+					class="btn-accent relative z-10 flex min-h-10 items-center justify-center py-2 text-xs hover:brightness-[1.09]"
+					>{$LL.home.openProject()}</span
+				>
 			</button>
 			<button
-				class="btn btn-secondary btn-sm flex min-h-10 min-w-10 justify-center items-center p-1.5"
+				class="btn btn-secondary btn-sm relative z-10 flex min-h-10 min-w-10 justify-center items-center p-1.5"
 				type="button"
 				data-batch-actions
 				aria-label={batchMessage('batchActions')}

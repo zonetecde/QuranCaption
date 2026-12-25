@@ -495,13 +495,14 @@
 		{#if !track.locked && clipWidth >= 108}
 			<button
 				title={shortcutTitle($LL.common.delete(), montage?.DELETE_SELECTION.keys)}
-				class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100 max-lg:hidden [@media(any-pointer:coarse)]:hidden"
+				aria-label={$LL.common.delete()}
+				class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-lg:hidden [@media(any-pointer:coarse)]:hidden"
 				onclick={(e) => {
 					e.stopPropagation();
 					editTimelineAsset('delete', track, clip.id);
 				}}
 			>
-				<span class="material-icons">delete</span>
+				<span class="material-icons" aria-hidden="true">delete</span>
 			</button>
 		{/if}
 	</section>

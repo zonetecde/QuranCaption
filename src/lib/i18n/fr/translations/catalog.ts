@@ -32,7 +32,7 @@ export default {
 		project: 'Ce projet',
 		full: 'Édition complète',
 		projectHelp: 'Seuls les versets du projet sont nécessaires. Les autres seront ignorés.',
-		fullHelp: '114 sourates · 6 236 versets. Installation locale réutilisable dans vos projets.',
+		fullHelp: '114 sourates et 6 236 versets. Installation locale réutilisable dans vos projets.',
 		pick: 'Choisir un fichier JSON',
 		drop: 'ou le déposer ici',
 		template: 'Télécharger le modèle',

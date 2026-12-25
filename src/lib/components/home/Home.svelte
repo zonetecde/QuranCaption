@@ -620,6 +620,7 @@
 				{#if prefs}
 					<ResizableDivider
 						orientation="vertical"
+						onMinimize={() => (isExplorerVisible = false)}
 						bind:value={prefs.homeExplorerWidth}
 						displayedValue={explorerWidth}
 						min={220}

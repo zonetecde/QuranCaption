@@ -397,6 +397,7 @@
 	}
 	@media (width>=64rem) {
 		nav {
+			height: 44px;
 			padding-inline: 0;
 		}
 	}

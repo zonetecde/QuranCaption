@@ -32,7 +32,7 @@ export default {
 		project: 'This project',
 		full: 'Full edition',
 		projectHelp: 'Only the verses in this project are needed. Extra verses are ignored.',
-		fullHelp: '114 surahs · 6,236 verses. Install locally for reuse across projects.',
+		fullHelp: '114 surahs and 6,236 verses. Install locally for reuse across projects.',
 		pick: 'Choose a JSON file',
 		drop: 'or drop it here',
 		template: 'Download template',

@@ -94,6 +94,12 @@
 		if (!(await ModalManager.confirmModal($labels.stacks())) || target !== project) return;
 		select(addScreens(target.content, effects, true));
 	}
+	/** @param {string} id Active screen layer. @returns {void} Keep locked effects selected. */
+	function removeScreen(id: string): void {
+		stop();
+		deselectScreen(project.content, id);
+		if (display.compact && id === selected && !effects[id]) animationUi.inspectorHint = 0;
+	}
 	/** @param {ScreenKind} kind Stable key. @returns {void} Save independently of the project. */
 	function favorite(kind: ScreenKind): void {
 		const key = 'screen:' + kind;
@@ -143,8 +149,11 @@
 {/snippet}
 
 <svelte:window onblur={stop} />
-{#if active.length}
-	<div class="active flex items-center gap-1 overflow-x-auto shrink-0 mx-2 mt-2">
+{#if display.compact || active.length}
+	<div
+		class="active flex items-center gap-1 overflow-x-auto shrink-0 mx-2 mt-2"
+		class:invisible={!active.length}
+	>
 		<button
 			class="material-icons-outlined"
 			title={$labels.compare()}
@@ -194,22 +203,15 @@
 								});
 							}}
 							onclick={() =>
-								select(used ?? addScreens(project.content, [screenChoice(project.content, k)]))}
+								used && display.compact
+									? removeScreen(used)
+									: select(used ?? addScreens(project.content, [screenChoice(project.content, k)]))}
 						>
 							<img loading="lazy" src={'/styles/screens/' + k + '.jpg'} alt="" />
 							<span>{$labels[k]()}</span></button
 						>
 						{#if used}
-							<DeselectButton
-								name={$labels[k]()}
-								onclick={() => {
-									stop();
-									const id = used;
-									deselectScreen(project.content, id);
-									if (display.compact && id === selected && !effects[id])
-										animationUi.inspectorHint = 0;
-								}}
-							/>
+							<DeselectButton name={$labels[k]()} onclick={() => removeScreen(used)} />
 						{/if}
 						<FavoriteButton
 							floating

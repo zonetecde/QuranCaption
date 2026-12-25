@@ -137,6 +137,7 @@
 		<aside class="panel-start" style:width={grid.left + 'px'}>{@render list()}</aside>
 		<Divider
 			orientation="vertical"
+			onMinimize={() => (editor.hideList = true)}
 			bind:value={() => grid.left, (value) => grid.setLeft(value)}
 			min={220}
 			max={grid.leftMax}
@@ -251,6 +252,7 @@
 	{#if !compact && !editor.hideSettings}
 		<Divider
 			orientation="vertical"
+			onMinimize={() => (editor.hideSettings = true)}
 			bind:value={() => grid.right, (value) => grid.setRight(value)}
 			min={250}
 			max={grid.rightMax}

@@ -4,6 +4,7 @@
 	import { animationList, animationStack } from '$lib/classes/styles/definitions/animations';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { display } from '$lib/runes/display.svelte';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import {
@@ -139,7 +140,7 @@
 		}
 		patch = effectPreview.value;
 	}
-	/** @param {boolean} deselect Remove only from the check button. @returns {void} */
+	/** @param {boolean} deselect Remove the active variant. @returns {void} */
 	function select(deselect = false): void {
 		clear();
 		if (family === 13) effectPreview.value = undefined;
@@ -184,7 +185,7 @@
 		{title}
 		aria-label={revealStyles || variant === 'cut' ? title : undefined}
 		aria-pressed={current}
-		onclick={() => select()}
+		onclick={() => select(display.compact && current && typeof variant === 'number' && !combo)}
 		onpointerenter={audition}
 		onpointerdown={(event) => holdPreview(event, preview)}
 		onpointerleave={clear}

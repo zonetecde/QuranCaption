@@ -86,6 +86,7 @@
 		{#if showSearch}
 			<input
 				class="style-search"
+				style:flex={screen ? '1' : undefined}
 				type="search"
 				aria-label={animations ? $LL.common.search() : $LL.style.searchStyles()}
 				placeholder={$LL.common.search()}
@@ -95,7 +96,7 @@
 				}}
 			/>
 		{/if}
-		{#if screen}<strong class="grow truncate">{$screenLabels.screen()}</strong>{:else}
+		{#if !screen}
 			<StyleTarget {layer} />
 		{/if}
 		{#if favorites !== undefined && showSearch}

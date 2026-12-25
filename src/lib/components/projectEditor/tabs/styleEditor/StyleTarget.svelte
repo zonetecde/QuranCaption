@@ -43,6 +43,7 @@
 		if (display.compact && id && !isSubtitleLayer(project, id)) clearSelection(project);
 		if (id !== 'global') selection.beforeComposition = undefined;
 		selection.compositionId = undefined;
+		selection.dismissedLayer = undefined;
 		selection.layer = id;
 	}
 
@@ -105,7 +106,7 @@
 		return item?.styles.find((style) => style.id === item.ui?.headerStyle);
 	});
 	const fullWidth = $derived(mobile || subtitle || composition);
-	const media = $derived(inspectedMedia());
+	const media = $derived(inspectedMedia(true));
 	const context = $derived(
 		layer === 'global'
 			? $copy.composition()

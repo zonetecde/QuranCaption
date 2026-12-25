@@ -26,6 +26,9 @@
 
 	let isHovering = $state(false);
 	let touchPreview = $state(false);
+	const sourceLabel = $derived(
+		`${$LL.common.open()} ${$LL.editor[`${result.source}Source`]()} ${result.authorName}`.trim()
+	);
 	const previewing = $derived(isHovering || (display.touchControls && touchPreview));
 	// Les pins HLS exposent une piste vidéo MP4 fragmentée et, sur les anciens pins, un MP4 classique.
 	const previewSources = $derived.by(() => {
@@ -77,7 +80,11 @@
 		disabled={isDownloading || downloadDisabled}
 		aria-busy={isDownloading}
 	>
-		<div class="relative bg-black overflow-hidden" style:aspect-ratio={stockMediaRatio(result)}>
+		<div
+			class="relative bg-black overflow-hidden"
+			class:min-h-24={display.touchControls && previewSources.length > 0}
+			style:aspect-ratio={stockMediaRatio(result)}
+		>
 			{#if previewSources.length && previewing}
 				<video
 					bind:this={videoEl}
@@ -142,10 +149,10 @@
 		class="absolute top-1 end-1 bg-black/65 hover:bg-black/80 text-white rounded size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
 		class:visible-action={display.touchControls}
 		onclick={() => openUrl(result.pageUrl)}
-		title={result.authorName}
-		aria-label={result.authorName}
+		title={sourceLabel}
+		aria-label={sourceLabel}
 	>
-		<span class="material-icons text-sm!">open_in_new</span>
+		<span class="material-icons text-sm!" aria-hidden="true">open_in_new</span>
 	</button>
 	<button
 		class="absolute {display.touchControls
@@ -154,10 +161,13 @@
 		class:visible-action={display.touchControls}
 		class:favorite
 		aria-pressed={favorite}
+		aria-label={$transitionLabels.favorite()}
 		title={$transitionLabels.favorite()}
 		onclick={onFavorite}
 	>
-		<span class="material-icons text-sm!">{favorite ? 'bookmark' : 'bookmark_border'}</span>
+		<span class="material-icons text-sm!" aria-hidden="true"
+			>{favorite ? 'bookmark' : 'bookmark_border'}</span
+		>
 	</button>
 	{#if display.touchControls && previewSources.length}
 		<button
@@ -178,7 +188,7 @@
 	}
 	.visible-action {
 		opacity: 1;
-		width: 36px;
-		height: 36px;
+		width: 44px;
+		height: 44px;
 	}
 </style>

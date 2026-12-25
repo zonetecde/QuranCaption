@@ -214,6 +214,7 @@
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import ResizableDivider from '../projectEditor/ResizableDivider.svelte';
+	import CollapsedPanel from '../projectEditor/CollapsedPanel.svelte';
 	import BatchImportPage from './BatchImportPage.svelte';
 	import BatchVariants from './BatchVariants.svelte';
 	import BatchPreset from './BatchPreset.svelte';
@@ -228,6 +229,8 @@
 		adding = $state(false),
 		variants = $state(false),
 		drawer = $state(''),
+		hideCatalog = $state(false),
+		hideSettings = $state(false),
 		left = $state(252),
 		right = $state(312),
 		catalog = $state('');
@@ -1704,7 +1707,14 @@
 				{savedStylePresets}
 			/>
 		{:else}
-			<div class="body" inert={adding}>
+			<div class="body" class:hideCatalog class:hideSettings inert={adding}>
+				{#if hideCatalog}
+					<CollapsedPanel
+						icon="dashboard"
+						label={m('bulk')}
+						onclick={() => (hideCatalog = false)}
+					/>
+				{/if}
 				<aside class:open={drawer === 'catalog'} style:width={left + 'px'}>
 					<h3>
 						<Icon name="LayoutGrid" />{m('bulk')}<button
@@ -1756,6 +1766,7 @@
 				<div class="divider">
 					<ResizableDivider
 						orientation="vertical"
+						onMinimize={() => (hideCatalog = true)}
 						min={190}
 						max={350}
 						bind:value={left}
@@ -1944,9 +1955,19 @@
 						onclick={() => (drawer = 'catalog')}>{m('bulk')} ({selectedIds.size})</button
 					>
 				</section>
-				{#if action !== 'newRows'}<div class="divider">
+				{#if action !== 'newRows'}
+					{#if hideSettings}
+						<CollapsedPanel
+							right
+							icon="tune"
+							label={m(action)}
+							onclick={() => (hideSettings = false)}
+						/>
+					{/if}
+					<div class="divider">
 						<ResizableDivider
 							orientation="vertical"
+							onMinimize={() => (hideSettings = true)}
 							min={260}
 							max={450}
 							bind:value={right}
@@ -3151,7 +3172,16 @@
 		overflow-wrap: anywhere;
 		overflow: auto;
 	}
+	@media (width > 1000px) {
+		.hideCatalog > aside:not(.settings),
+		.hideCatalog > aside + .divider,
+		.hideSettings > .divider:has(+ .settings),
+		.body.hideSettings > .settings {
+			display: none;
+		}
+	}
 	@media (max-width: 1000px) {
+		.body > :global(button.rail),
 		aside,
 		.divider {
 			display: none;

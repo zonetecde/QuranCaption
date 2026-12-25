@@ -50,6 +50,7 @@ export type TextSelection = {
 	presented?: string[];
 	reveal?: string;
 	layer?: string;
+	dismissedLayer?: string;
 	beforeComposition?: { layer?: string; clips: Selection | null };
 	local: boolean;
 	fittedFontSize?: number;
@@ -140,6 +141,7 @@ export function selectPreviewLayer(project: Project, id: string | undefined, tim
 	const state = textSelection(project);
 	state.compositionId = undefined;
 	state.layer = id;
+	state.dismissedLayer = undefined;
 	if (!usesTimelineSelection(project)) return;
 	if (id && !display.touchControls) inspector.open = true;
 	transitionSelection.current = undefined;

@@ -232,6 +232,7 @@ export type SegmentationClipTemplate =
 export type ApplySegmentationResponseParams = {
 	/** Aperçu temporaire du dépôt, sans traductions distantes ni écriture dans le projet. */
 	previewClips?: SegmentationDraft['clips'];
+	confirmAudioOverlap?: (count: number) => Promise<boolean>;
 	confirmDraft?: AutoSegmentationOptions['confirmDraft'];
 	localOptions?: Pick<
 		SegmentationInput,

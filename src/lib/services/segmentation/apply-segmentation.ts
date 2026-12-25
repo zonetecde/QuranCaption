@@ -667,7 +667,7 @@ export async function applySegmentationResponseToProject(
 		);
 	}
 	const append = params.subtitleApplicationMode === 'append';
-	const existingClips = append ? [...subtitleTrack.clips] : [];
+	let existingClips = append ? [...subtitleTrack.clips] : [];
 	const appendOffsetMs = existingClips.length > 0 ? subtitleTrack.getDuration().ms + 1 : 0;
 	const previousContext = project.content.segmentationContext;
 
@@ -854,6 +854,15 @@ export async function applySegmentationResponseToProject(
 		return { status: 'cancelled' };
 	}
 	if (segmentationSource === 'import') bindAnalyzedSubtitles(builtClips, sources);
+	// Les repères de la récitation sont déjà placés au temps du clip audio.
+	if (params.confirmAudioOverlap) {
+		existingClips = subtitleTrack.clips.filter(
+			(old) =>
+				!builtClips.some((clip) => old.startTime < clip.endTime && clip.startTime < old.endTime)
+		);
+		const count = subtitleTrack.clips.length - existingClips.length;
+		if (count && !(await params.confirmAudioOverlap(count))) return { status: 'cancelled' };
+	}
 	if (
 		!isCurrent() ||
 		(params.confirmDraft &&
@@ -867,7 +876,9 @@ export async function applySegmentationResponseToProject(
 		history.track('apply subtitles', (): AutoSegmentationResult => {
 			if ((segmentationSource === 'api' || params.applyReading) && riwayah)
 				applyLoadedRiwayah(project, riwayah);
-			subtitleTrack.clips = [...existingClips, ...builtClips];
+			const combined = [...existingClips, ...builtClips];
+			if (params.confirmAudioOverlap) combined.sort((a, b) => a.startTime - b.startTime);
+			subtitleTrack.clips = combined;
 			translations.applyDownloadedVerses(project);
 
 			// Mise à jour des timestamps dans les segments alignés.
@@ -893,16 +904,19 @@ export async function applySegmentationResponseToProject(
 			if (!headless) projectChanged(project, 'clips');
 			project.content.segmentationContext = {
 				mix: params.mix,
-				audioId: append && existingClips.length > 0 ? null : (response.audio_id ?? null),
+				audioId: existingClips.length > 0 ? null : (response.audio_id ?? null),
 				source: segmentationSource,
 				effectiveMode,
 				modelName: modelName ?? null,
 				device: device ?? null,
 				riwayah: riwayah ?? null,
 				includeWbwTimestamps:
-					includeWbwTimestamps || (append && previousContext.includeWbwTimestamps),
+					includeWbwTimestamps ||
+					((append || existingClips.length > 0) && previousContext.includeWbwTimestamps),
 				alignedSegments: [
-					...(append ? previousContext.alignedSegments : []),
+					...(append || existingClips.length > 0
+						? previousContext.alignedSegments.filter((segment) => clipsById.has(segment.clipId))
+						: []),
 					...storedAlignedSegments
 				]
 			};

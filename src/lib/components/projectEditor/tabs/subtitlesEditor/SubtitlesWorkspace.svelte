@@ -615,7 +615,6 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		justify-content: center;
 		flex: 1;
 		min-height: 0;
 		padding: 16px 6px;
@@ -639,6 +638,7 @@
 		display: flex;
 		flex-direction: column;
 		flex: 0 1 auto;
+		margin-block: auto;
 		width: 100%;
 	}
 	.words-selector-container :global(section) {
@@ -735,7 +735,7 @@
 		border-radius: 10px;
 		padding: 2px;
 		gap: 1px;
-		margin-top: clamp(12px, 4vh, 42px);
+		margin-top: 12px;
 	}
 	.range b {
 		font-weight: 500;
@@ -852,6 +852,11 @@
 		font-size: 22px;
 		font-weight: 650;
 		margin-bottom: 12px;
+	}
+	@media (width >= 64rem) {
+		.words-selector-container :global(.word-button p:nth-child(2):not(.italic)) {
+			min-height: 2lh;
+		}
 	}
 	@media (width >= 80rem) {
 		.words-selector-container :global(.word-button p:not(:first-child)) {

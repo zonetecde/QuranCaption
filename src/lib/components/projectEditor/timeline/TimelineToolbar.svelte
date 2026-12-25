@@ -29,7 +29,7 @@
 		goToAdjacentSubtitleFromCursor
 	} from '$lib/services/subtitles/SubtitleNavigation';
 	import { display } from '$lib/runes/display.svelte';
-	import { androidBackButton } from '$lib/platform/android/back';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import * as actions from './timelineActions';
 	import { holdHelp, type TimelineTools } from './timelineDrag';
 	import { getLocaleDirection } from '$lib/i18n/direction';
@@ -553,14 +553,14 @@
 </div>
 {#if open}
 	<div
-		class="fixed inset-0 z-[1500] flex items-end justify-center bg-black/50"
+		class="quick-backdrop fixed inset-0 z-[1500] flex items-end justify-center bg-black/50"
 		dir={getLocaleDirection($locale)}
-		use:androidBackButton={() => (open = false)}
 	>
 		<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={() => (open = false)}
 		></button>
 		<div
-			class="relative max-h-[78dvh] w-full max-w-lg overflow-auto rounded-t-2xl bg-secondary text-primary pb-[env(safe-area-inset-bottom)]"
+			class="quick-actions relative max-h-[78dvh] w-full max-w-lg overflow-auto rounded-t-2xl bg-secondary text-primary pb-[env(safe-area-inset-bottom)]"
+			use:modalSheet={() => (open = false)}
 			onpointerdowncapture={holdHelp}
 			role="dialog"
 			aria-label={$LL.editor.quickActions()}
@@ -646,6 +646,32 @@
 {/if}
 
 <style>
+	.quick-backdrop:global(.compact-sheet-wrapper) {
+		height: auto !important;
+	}
+	.quick-actions:global(.compact-sheet-panel) {
+		display: flex;
+		flex-direction: column;
+		height: auto !important;
+		max-height: min(78dvh, 100%) !important;
+	}
+	.quick-actions:global(.compact-sheet-panel) > .sticky {
+		padding-top: 12px;
+		background: var(--bg-secondary);
+	}
+	.quick-actions :global(.compact-sheet-grip) {
+		position: sticky;
+		order: -1;
+		align-self: center;
+		left: auto;
+		transform: none;
+		flex: none;
+		margin-bottom: -24px;
+		z-index: 11;
+	}
+	.quick-actions > * {
+		flex-shrink: 0;
+	}
 	.timeline-toolbar {
 		height: var(--toolbar-height, 44px);
 		padding-inline-start: 8px;

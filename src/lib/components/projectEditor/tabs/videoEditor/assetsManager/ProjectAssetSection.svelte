@@ -313,26 +313,6 @@
 				onclick={() => (preferences.assetFilter = type)}>{label}</button
 			>{/each}
 	</nav>
-	{#if selectedAssets.length}
-		<div class="flex items-center gap-1">
-			<button
-				class="btn flex items-center min-w-0 flex-1 gap-1 text-xs p-2"
-				title={$LL.editor.addToTimeline()}
-				onclick={openSelectedTimelineContextMenu}
-				><span class="material-icons-outlined">add_to_queue</span><span class="truncate"
-					>{$LL.editor.selectedCount({ count: selectedAssets.length })}</span
-				></button
-			>
-			<button class="icon-button" title={$LL.editor.deleteSelected()} onclick={removeSelectedAssets}
-				><Icon name="Trash2" /></button
-			>
-			<button
-				class="icon-button"
-				title={$LL.editor.clearSelection()}
-				onclick={() => (selectedAssetIds = [])}><Icon name="X" /></button
-			>
-		</div>
-	{/if}
 	<div class="files" class:tiles={grid && filtered.length > 0}>
 		{#each filtered as asset (asset.id)}
 			<AssetViewer
@@ -381,6 +361,26 @@
 	{#if display.compact}<button class="device" onclick={addAssetButtonClick}
 			><Icon name="Plus" />{$workspaceMedia.fromDevice()}</button
 		>{/if}
+	{#if selectedAssets.length}
+		<div class="flex shrink-0 items-center gap-1 border-t border-color py-2">
+			<button
+				class="btn flex items-center min-w-0 flex-1 gap-1 text-xs p-2"
+				title={$LL.editor.addToTimeline()}
+				onclick={openSelectedTimelineContextMenu}
+				><span class="material-icons-outlined">add_to_queue</span><span class="truncate"
+					>{$LL.editor.selectedCount({ count: selectedAssets.length })}</span
+				></button
+			>
+			<button class="icon-button" title={$LL.editor.deleteSelected()} onclick={removeSelectedAssets}
+				><Icon name="Trash2" /></button
+			>
+			<button
+				class="icon-button"
+				title={$LL.editor.clearSelection()}
+				onclick={() => (selectedAssetIds = [])}><Icon name="X" /></button
+			>
+		</div>
+	{/if}
 </div>
 <ContextMenu bind:this={menu}>
 	<Item onclick={addAssetButtonClick}><Icon name="FolderOpen" />{$workspaceMedia.files()}</Item>

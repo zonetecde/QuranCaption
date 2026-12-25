@@ -1,5 +1,7 @@
 import { durationMs, relativeMs, toSeconds } from '$lib/core/time';
-import { projectTask } from '../providers/projectTask';
+import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
+import { TrackType } from '$lib/classes/enums';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Asset } from '$lib/classes/media/Asset.svelte';
 import { normalizeSegmentationRiwayah, normalizeRiwayahSegmentationResponse } from './riwayah';
 import { parseImportedSegmentationJson } from './parsing';
@@ -54,7 +56,7 @@ export type ApplyPreloadOptions = Pick<AutoSegmentationOptions, 'padLeftMs' | 'p
 	timeOffsetMs?: number;
 	audioTrackId: number;
 	audioClipId: number;
-	confirmOverwrite?: () => Promise<boolean>;
+	confirmOverwrite: (count: number) => Promise<boolean>;
 };
 
 /**
@@ -81,23 +83,52 @@ async function applyPreloadSegmentsToProjectCore(
 	payload: string | unknown,
 	options: ApplyPreloadOptions
 ): Promise<AutoSegmentationResult | null> {
-	const isCurrent = projectTask(project);
+	const signal = editorSignal(project);
+	const { history } = getProjectSession(project);
+	const timeline = project.content.timeline;
+	const audio = timeline.getMediaTrack(TrackType.Audio, options.audioTrackId);
+	const source = audio.clips.find((clip) => clip.id === options.audioClipId);
 
 	const audioInfo = getAutoSegmentationAudioClips(project, 0, options.audioTrackId).find(
 		(clip) => clip.clipId === options.audioClipId
 	);
-	if (!audioInfo) {
+	if (!audioInfo || !(source instanceof AssetClip)) {
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
+	const { startTime, endTime, sourceStartTime, assetId } = source;
+	const subtitles = timeline.getRecitationTrack();
+	const before = subtitles.clips.map((clip) => ({
+		clip,
+		start: clip.startTime,
+		end: clip.endTime
+	}));
+	let unchanged = history.checkpoint();
+	/** @returns {boolean} Ignore les modifications sans effet sur la récitation insérée. */
+	const isCurrent = (): boolean => {
+		if (signal?.aborted || history.inTransaction) return false;
+		if (unchanged()) return true;
+		if (
+			project.content.timeline !== timeline ||
+			!timeline.tracks.includes(audio) ||
+			!audio.clips.includes(source) ||
+			source.assetId !== assetId ||
+			source.startTime !== startTime ||
+			source.endTime !== endTime ||
+			source.sourceStartTime !== sourceStartTime ||
+			timeline.getRecitationTrack() !== subtitles ||
+			subtitles.clips.length !== before.length ||
+			before.some(
+				({ clip, start, end }, i) =>
+					subtitles.clips[i] !== clip || clip.startTime !== start || clip.endTime !== end
+			)
+		)
+			return false;
+		unchanged = history.checkpoint();
+		return true;
+	};
 
 	// Re-timing audio en parallèle (point d'attente : apply).
 	const audioNormalizationPromise = normalizeAudioForProject(project, options.audioTrackId);
-
-	const subtitleTrack = project.content.timeline.getRecitationTrack();
-	if (subtitleTrack.clips.length > 0) {
-		const confirmOverwrite = await options.confirmOverwrite?.();
-		if (!confirmOverwrite || !isCurrent()) return { status: 'cancelled' };
-	}
 
 	return preparePreload(project, payload, options, audioInfo, isCurrent, audioNormalizationPromise);
 }
@@ -183,6 +214,7 @@ async function preparePreload(
 			audioNormalizationPromise,
 			audioTrackId: options.audioTrackId,
 			audioClipIds: options.audioClipId === undefined ? [] : [options.audioClipId],
+			confirmAudioOverlap: options.confirmOverwrite,
 			previewClips
 		});
 	} catch (error) {

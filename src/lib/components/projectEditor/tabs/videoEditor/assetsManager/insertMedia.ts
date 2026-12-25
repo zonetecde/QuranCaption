@@ -124,8 +124,8 @@ export async function applyRecitationSubtitles(
 		project,
 		{ segments: data.segments },
 		{
-			confirmOverwrite: () =>
-				ModalManager.confirmModal(get(LL).editor.subtitlesAlreadyExistNative(), true),
+			confirmOverwrite: (count) =>
+				ModalManager.confirmModal(get(LL).editor.captionDesk.overwriteShort({ count }), true),
 			padLeftMs: data.padLeftMs,
 			padRightMs: data.padRightMs,
 			timeOffsetMs: data.timeOffsetMs,

@@ -1,4 +1,5 @@
 import * as audioSources from '$lib/services/segmentation/audio';
+import { applyPreloadSegmentsToProject } from '$lib/services/segmentation/run-preload';
 import { runAutoSegmentationForProject } from '$lib/services/segmentation/run-segmentation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -131,6 +132,57 @@ describe('importing consecutive aligner JSON files', () => {
 			expect(globalState.getSubtitleTrack.clips).toEqual([original]);
 		}
 	);
+
+	it('places bundled subtitles at the audio offset and replaces only confirmed overlaps', async () => {
+		const project = globalState.currentProject!;
+		const audio = project.content.timeline.getMediaTrack(TrackType.Audio);
+		const clip = new AssetClip(6000, 16000, 1);
+		audio.clips = [clip];
+		vi.spyOn(audioSources, 'getAutoSegmentationAudioClips').mockReturnValue([
+			{
+				clipId: clip.id,
+				filePath: 'a.mp3',
+				fileName: 'a.mp3',
+				startMs: 6000,
+				endMs: 16000,
+				sourceStartMs: 0
+			}
+		]);
+		const confirmOverwrite = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+		const options = { audioTrackId: audio.id, audioClipId: clip.id, confirmOverwrite };
+		const track = globalState.getSubtitleTrack;
+		const original = track.clips[0];
+		vi.spyOn(Quran, 'load').mockImplementationOnce(async () => {
+			ProjectHistoryManager.track('add another audio', () => {
+				audio.clips.push(new AssetClip(20000, 25000, 2));
+			});
+		});
+		const result = await applyPreloadSegmentsToProject(project, payload, options);
+		expect(result?.status).toBe('completed');
+		expect(confirmOverwrite).not.toHaveBeenCalled();
+		expect(track.clips).toMatchObject([
+			original,
+			{ startTime: 7000, endTime: 9000, audioClipId: clip.id }
+		]);
+		const added = track.clips[1];
+		await applyPreloadSegmentsToProject(project, payload, options);
+		expect(confirmOverwrite).toHaveBeenCalledWith(1);
+		expect(track.clips).toEqual([original, added]);
+		await applyPreloadSegmentsToProject(project, payload, options);
+		expect(track.clips).toHaveLength(2);
+		expect(track.clips[0]).toBe(original);
+		expect(track.clips[1].id).not.toBe(added.id);
+		const retained = [...track.clips];
+		vi.spyOn(Quran, 'load').mockImplementationOnce(async () => {
+			ProjectHistoryManager.track('remove source audio', () => {
+				audio.clips = audio.clips.filter((item) => item.id !== clip.id);
+			});
+		});
+		const cancelled = await applyPreloadSegmentsToProject(project, payload, options);
+		expect(cancelled?.status).toBe('cancelled');
+		expect(track.clips).toEqual(retained);
+		expect(confirmOverwrite).toHaveBeenCalledTimes(2);
+	});
 
 	it('rejects a draft without modifying subtitles or uploading audio', async () => {
 		const project = globalState.currentProject!;

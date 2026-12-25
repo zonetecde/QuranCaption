@@ -347,7 +347,7 @@
 			onclick={(event) => (event.ctrlKey || event.metaKey ? onToggleSelection() : onSelect())}
 		>
 			{#key asset.filePath + asset.mediaReloadToken}
-				<span class="thumb" use:thumbnail>
+				<span class="thumb relative" use:thumbnail>
 					{#if asset.type === AssetType.Audio && peaks.length}
 						<svg viewBox="0 0 88 40" aria-hidden="true"
 							>{#each peaks as h, i (i)}<path
@@ -363,6 +363,12 @@
 									? 'Video'
 									: 'Image'}
 						/>{/if}
+					{#if asset.type === AssetType.Audio && asset.metadata.recitationSubtitles}
+						<span
+							class="absolute bottom-0.5 right-0.5 rounded bg-black/80 p-0.5 text-white"
+							title={$LL.editor.quaModeAudioSegments()}><Icon name="Subtitles" size={14} /></span
+						>
+					{/if}
 				</span>
 			{/key}
 			<span class="min-w-0 flex-1">
@@ -537,19 +543,30 @@
 	.selected {
 		background: var(--active-surface);
 		outline: 1px solid var(--accent-primary);
+		outline-offset: -1px;
+	}
+	.primary:focus-visible {
+		outline: none;
+	}
+	.asset:has(.primary:focus-visible):not(:global(.pointer-space *)) {
+		outline: 2px solid var(--accent-primary);
+		outline-offset: -2px;
 	}
 	.asset-row .icon-button {
 		width: 25px;
 	}
 	.insert {
 		opacity: 0;
-		position: absolute;
-		inset-inline-end: 30px;
+		margin-inline-start: 4px;
 		background: var(--bg-secondary);
 		border-radius: 5px;
 	}
 	.asset:is(:hover, :focus-within) .insert {
 		opacity: 1;
+	}
+	.insert .icon-button:is(:hover, :focus-visible) {
+		background: var(--accent-primary);
+		color: var(--bg-primary);
 	}
 	.tile .asset-row,
 	.tile .primary {
@@ -569,6 +586,7 @@
 		color: white;
 	}
 	.tile .insert {
+		margin-inline-start: 0;
 		inset-inline-end: 30px;
 	}
 	@media (pointer: coarse), (width<64rem) {
@@ -589,6 +607,7 @@
 		}
 		.insert {
 			opacity: 1;
+			margin-inline-start: 0;
 			position: relative;
 			inset: auto;
 		}

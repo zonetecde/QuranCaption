@@ -11,8 +11,8 @@ import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { v4Path } from '$lib/platform/appData';
 import { ProjectService } from '$lib/services/project/ProjectService';
-import { AssetClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { PredefinedSubtitleTranslation } from '$lib/classes/translations/Translation.svelte';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { Edition } from '$lib/classes/translations/Edition';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 
@@ -50,11 +50,17 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 					if (Math.abs(duration - 3000) > 60) throw Error('AVFoundation duration ' + duration);
 					const asset = project.content.addAssetHeadless(path)!;
 					timeline.getTrack(TrackType.Video).clips = [new AssetClip(0, 3000, asset.id)];
+					const audioPath = await materializeSelectedFile(await join(await documentDir(), 'voice.m4a'), project.detail.id);
+					const peaks = await invoke<number[]>('get_audio_waveform', { filePath: audioPath });
+					if (!peaks.some((v) => v > 0.02)) throw Error('Empty audio waveform');
+					const voice = project.content.addAssetHeadless(audioPath)!;
+					timeline.getTrack(TrackType.Audio).clips = [new AssetClip(0, 3000, voice.id)];
 					const edition = new Edition('fr', 'fr', 'Test', 'French', 'ltr', '', '', '', '');
 					projectTranslation.addedTranslationEditions.push(edition);
 					await videoStyle.addStylesForEdition(edition);
-					const clip = new PredefinedSubtitleClip(0, 3000, 'Other', 'الْحَمْدُ لِلَّهِ');
-					clip.translations.fr = new PredefinedSubtitleTranslation('Louange à Allah');
+					const clip = new SubtitleClip(0, 3000, 4, 25, 16, 18, 'وَٱللَّهُ أَعْلَمُ بِإِيمَـٰنِكُم ۚ',
+						['And Allah', 'knows best', 'your faith'], false, false);
+					clip.translations.fr = new VerseTranslation('Allah connaît mieux votre foi.', 'to review');
 					timeline.getSubtitleTrack().clips = [clip];
 					for (const [id, y] of [['arabic', -110], ['fr', 100]] as const) {
 						const style = videoStyle.getStylesOfTarget(id);
@@ -76,12 +82,12 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 				const rows = captions.flatMap((c) => c.rows);
 				if (!rows.some((r) => r.id === 'arabic' && r.runs.length && r.styles['animation-0']))
 					throw Error('Arabic caption or animation missing');
-				if (!rows.some((r) => r.id === 'fr' && r.runs.map((run) => run.text).join(' ').includes('Louange')))
+				if (!rows.some((r) => r.id === 'fr' && r.runs.map((run) => run.text).join(' ').includes('votre foi')))
 					throw Error('French translation missing');
 				checks.push('arabic', 'translation', 'animation');
 				if (!reopen) continue;
 				const media = nativeMedia(project, 24);
-				if (!media.videos.length) throw Error('Missing video track');
+				if (!media.videos.length || !media.audios.length) throw Error('Missing media track');
 				const errors: string[] = [];
 				const player = new IOSPlayer();
 				try {
@@ -114,6 +120,10 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 				] as const) {
 					project.projectEditorState.currentTab = tab;
 					await new Promise((resolve) => setTimeout(resolve, 1500));
+					if (screen === 'subtitles' && !document.querySelector('.desk .panel-center'))
+						errors.push('Missing subtitles workspace');
+					if (screen === 'translations' && !document.querySelector('#translations-workspace [data-translation-clip-id]'))
+						errors.push('Missing translation row');
 					if (screen === 'video') {
 						try {
 							const canvas = document.querySelector<HTMLCanvasElement>('#preview canvas');
@@ -127,11 +137,10 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 					await writeTextFile(await v4Path('ios-' + screen + '.ready'), tab);
 					// Laisser simctl capturer le panneau avant la navigation suivante.
 					const captured = await join(await documentDir(), screen + '.captured');
-					for (let i = 0; i < 80 && !await exists(captured); i++)
-						await new Promise((resolve) => setTimeout(resolve, 125));
+					while (!await exists(captured)) await new Promise((resolve) => setTimeout(resolve, 250));
 				}
 				checks.push('editor');
-				await writeTextFile(await v4Path('ios-checks.json'), JSON.stringify({ checks, errors }));
+				await writeTextFile(await v4Path('ios-checks.json'), JSON.stringify({ checks, errors, viewport: [innerHeight, visualViewport?.height, document.querySelector('[data-display]')?.getBoundingClientRect().height, getComputedStyle(document.documentElement).getPropertyValue('--visible-height')] }));
 				await record(media, captions, {
 					dimensions: [640, 360], fps: 24, fpsDenominator: 1,
 					path: await join(await documentDir(), 'result.mp4'), ranges: [{ start: 0, end: 3000 }]

@@ -37,6 +37,96 @@ bool qc_thumbnail(const char *source, const char *destination, int64_t ms, uint3
     }
 }
 
+/// Maintient les pistes de la prévisualisation à l'heure du curseur, même après un saut.
+bool qc_play_audio(const char *json) {
+    @autoreleasepool {
+        static NSMutableDictionary<NSString *, AVAudioPlayer *> *players;
+        if (!players) players = [NSMutableDictionary dictionary];
+        NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+        NSArray *clips = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+        if (clips.count && !players.count) {
+            AVAudioSession *session = AVAudioSession.sharedInstance;
+            [session setCategory:AVAudioSessionCategoryPlayback error:NULL];
+            [session setActive:YES error:NULL];
+        }
+        NSMutableSet *inactive = [NSMutableSet setWithArray:players.allKeys];
+        BOOL success = YES;
+        for (NSDictionary *clip in clips) {
+            if (![clip isKindOfClass:NSDictionary.class] || ![clip[@"path"] isKindOfClass:NSString.class] ||
+                ![clip[@"id"] isKindOfClass:NSString.class]) return false;
+            NSString *key = clip[@"id"];
+            NSURL *url = [NSURL fileURLWithPath:clip[@"path"]];
+            AVAudioPlayer *player = players[key];
+            if (![url isEqual:player.url]) {
+                [player stop];
+                player = [[AVAudioPlayer alloc] initWithContentsOfURL:url error:NULL];
+                if (!player) { success = NO; continue; }
+                player.enableRate = YES;
+                players[key] = player;
+            }
+            [inactive removeObject:key];
+            double position = [clip[@"offset"] doubleValue];
+            if (!player.playing || fabs(player.currentTime - position) > 0.12)
+                player.currentTime = position;
+            player.volume = [clip[@"volume"] floatValue];
+            player.rate = [clip[@"rate"] floatValue];
+            if (!player.playing && ![player play]) success = NO;
+        }
+        for (NSString *key in inactive) {
+            [players[key] stop];
+            [players removeObjectForKey:key];
+        }
+        if (!players.count) [AVAudioSession.sharedInstance setActive:NO error:NULL];
+        return success;
+    }
+}
+
+/// Assemble les pistes conservées avec la vidéo sans dépendre des autorisations micro de WebKit.
+bool qc_mix_audio(const char *source, const char *destination, const char *json) {
+    @autoreleasepool {
+        AVMutableComposition *mix = [AVMutableComposition composition];
+        AVAsset *video = [AVAsset assetWithURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:source]]];
+        AVAssetTrack *picture = [video tracksWithMediaType:AVMediaTypeVideo].firstObject;
+        if (!picture) return false;
+        AVMutableCompositionTrack *track = [mix addMutableTrackWithMediaType:AVMediaTypeVideo
+            preferredTrackID:kCMPersistentTrackID_Invalid];
+        if (![track insertTimeRange:picture.timeRange ofTrack:picture atTime:kCMTimeZero error:NULL]) return false;
+        track.preferredTransform = picture.preferredTransform;
+        NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+        NSArray *clips = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+        NSMutableArray *levels = [NSMutableArray array];
+        for (NSDictionary *clip in clips) {
+            if (![clip isKindOfClass:NSDictionary.class] || ![clip[@"path"] isKindOfClass:NSString.class]) return false;
+            AVAsset *asset = [AVAsset assetWithURL:[NSURL fileURLWithPath:clip[@"path"]]];
+            AVAssetTrack *sound = [asset tracksWithMediaType:AVMediaTypeAudio].firstObject;
+            if (!sound) return false;
+            AVMutableCompositionTrack *audio = [mix addMutableTrackWithMediaType:AVMediaTypeAudio
+                preferredTrackID:kCMPersistentTrackID_Invalid];
+            CMTime start = CMTimeMakeWithSeconds([clip[@"start"] doubleValue], 48000);
+            CMTime offset = CMTimeMakeWithSeconds([clip[@"offset"] doubleValue], 48000);
+            CMTime duration = CMTimeMakeWithSeconds([clip[@"duration"] doubleValue], 48000);
+            duration = CMTimeMinimum(duration, CMTimeSubtract(CMTimeRangeGetEnd(sound.timeRange), offset));
+            if (![audio insertTimeRange:CMTimeRangeMake(offset, duration) ofTrack:sound atTime:start error:NULL])
+                return false;
+            AVMutableAudioMixInputParameters *level = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:audio];
+            [level setVolume:[clip[@"volume"] floatValue] atTime:start];
+            [levels addObject:level];
+        }
+        AVMutableAudioMix *volume = [AVMutableAudioMix audioMix];
+        volume.inputParameters = levels;
+        AVAssetExportSession *session = [[AVAssetExportSession alloc] initWithAsset:mix
+            presetName:AVAssetExportPresetHighestQuality];
+        if (!session) return false;
+        session.audioMix = volume;
+        session.outputFileType = AVFileTypeMPEG4;
+        session.outputURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:destination]];
+        dispatch_semaphore_t done = dispatch_semaphore_create(0);
+        [session exportAsynchronouslyWithCompletionHandler:^{ dispatch_semaphore_signal(done); }];
+        dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+        return session.status == AVAssetExportSessionStatusCompleted;
+    }
+}
+
 /// Agrège les échantillons par tranches de 10 ms pour la forme d'onde de la timeline.
 float *qc_peaks(const char *source, size_t *count) {
     @autoreleasepool {

@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { IOSScene, type Media, type Captions } from './scene';
 
 type Update = {
@@ -14,6 +15,15 @@ type Update = {
 
 /** Conserve le protocole de transport de l'éditeur avec les décodeurs WebKit. */
 export class IOSPlayer extends IOSScene {
+	private hasAudio = false;
+
+	/** Libère les pistes sonores si cette vue est en lecture. @returns {void} */
+	override dispose() {
+		if (this.hasAudio) void invoke('play_ios_audio', { clips: [] }).catch(console.error);
+		this.hasAudio = false;
+		super.dispose();
+	}
+
 	private seconds = 0;
 	private speed = 1;
 	private clock = performance.now();
@@ -68,6 +78,17 @@ export class IOSPlayer extends IOSScene {
 			this.media = undefined;
 		} else if (this.dirty || action !== 'status' || this.playing) {
 			this.geometry = await this.draw(this.seconds, this.playing, this.speed);
+			const clips = this.playing ? this.media?.audios
+				.filter((c) => c.start <= this.seconds && this.seconds < c.end)
+				.map((c) => ({
+					id: String(c.id), path: c.path, offset: c.offset + this.seconds - c.start,
+					volume: typeof c.appearance.volume === 'number' ? c.appearance.volume / 100 : 1,
+					rate: this.speed
+				})) ?? [] : [];
+			if (clips.length || this.hasAudio) {
+				this.hasAudio = !!clips.length;
+				await invoke('play_ios_audio', { clips });
+			}
 			this.frame++;
 			this.dirty = false;
 		}

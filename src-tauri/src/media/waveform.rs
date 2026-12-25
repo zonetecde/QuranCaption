@@ -1,5 +1,45 @@
 use crate::utils::path;
 
+/// Synchronise les lecteurs sur le fil principal, dans l'ordre des commandes de la vue.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub fn play_ios_audio(clips: Vec<serde_json::Value>) -> Result<(), String> {
+    use std::ffi::{c_char, CString};
+    extern "C" {
+        fn qc_play_audio(json: *const c_char) -> bool;
+    }
+    let json = CString::new(serde_json::to_string(&clips).map_err(|e| e.to_string())?).unwrap();
+    // L'appel ne conserve pas le pointeur après le décodage JSON.
+    if unsafe { qc_play_audio(json.as_ptr()) } {
+        Ok(())
+    } else {
+        Err("AVAudioPlayer: playback failed".into())
+    }
+}
+
+/// Finalise le mixage dans un fichier distinct sur un fil de travail.
+#[cfg(target_os = "ios")]
+#[tauri::command]
+pub async fn mix_ios_audio(source: String, destination: String, clips: Vec<serde_json::Value>) -> Result<(), String> {
+    use std::ffi::{c_char, CString};
+    extern "C" {
+        fn qc_mix_audio(source: *const c_char, destination: *const c_char, json: *const c_char) -> bool;
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = CString::new(source).map_err(|e| e.to_string())?;
+        let destination = CString::new(destination).map_err(|e| e.to_string())?;
+        let json = CString::new(serde_json::to_string(&clips).map_err(|e| e.to_string())?).unwrap();
+        // La session attend la fermeture du MP4 avant de rendre la main.
+        if unsafe { qc_mix_audio(source.as_ptr(), destination.as_ptr(), json.as_ptr()) } {
+            Ok(())
+        } else {
+            Err("AVFoundation: audio mix failed".to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Lit les pics déjà agrégés par AVAssetReader sur un fil de travail.
 #[cfg(target_os = "ios")]
 #[tauri::command]

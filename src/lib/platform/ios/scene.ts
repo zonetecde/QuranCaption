@@ -1,5 +1,6 @@
 import { readFile, stat } from '@tauri-apps/plugin-fs';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import QPC from '$lib/services/styles/FontProvider';
 import { parseAnimation } from '$lib/classes/styles/definitions/animations';
 import type { nativeMedia } from '$lib/render/nativeProject';
 import type { nativeCaptions } from '$lib/render/nativeCaptions';
@@ -46,7 +47,6 @@ export class IOSScene {
 	private readonly elements = new Map<string, HTMLVideoElement | HTMLImageElement>();
 	media?: Media;
 	captions: Captions = [];
-	audio?: { context: AudioContext; destination: MediaStreamAudioDestinationNode };
 
 	/** Libère les décodeurs quand un média disparaît ou que la vue se ferme. @returns {void} */
 	dispose() {
@@ -58,18 +58,15 @@ export class IOSScene {
 			if (element instanceof HTMLVideoElement) element.load();
 		}
 		this.elements.clear();
-		void this.audio?.context.close();
-		this.audio = undefined;
 	}
 
 	/** Ouvre seulement les sources présentes à l'instant courant.
 	 * @param {Clip} clip Occurrence dans la timeline.
-	 * @param {boolean} audio Son de la piste audio séparée.
 	 * @param {number} position Instant dans la source en secondes.
 	 * @returns {Promise<HTMLImageElement | HTMLVideoElement>} Élément prêt pour le rendu.
 	 */
-	private async source(clip: Clip, audio: boolean, position: number): Promise<HTMLVideoElement | HTMLImageElement> {
-		if (!audio && !clip.image && nativeSources.has(clip.path)) {
+	private async source(clip: Clip, position: number): Promise<HTMLVideoElement | HTMLImageElement> {
+		if (!clip.image && nativeSources.has(clip.path)) {
 			const bytes = await invoke<ArrayBuffer>('get_ios_frame', {
 				filePath: clip.path, ms: Math.floor(position * 1000),
 				size: Math.max(this.canvas.width, this.canvas.height)
@@ -83,7 +80,7 @@ export class IOSScene {
 				URL.revokeObjectURL(image.src);
 			}
 		}
-		const key = (audio ? 'a' : 'v') + clip.id;
+		const key = String(clip.id);
 		const existing = this.elements.get(key);
 		if (existing) return existing;
 		// Les petits MP4 passent par une URL locale pour permettre le décodage hors ligne dans WebKit.
@@ -103,7 +100,7 @@ export class IOSScene {
 		const video = document.createElement('video');
 		video.playsInline = true;
 		video.crossOrigin = 'anonymous';
-		video.muted = !audio;
+		video.muted = true;
 		video.preload = 'auto';
 		video.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
 		video.setAttribute('aria-hidden', 'true');
@@ -113,7 +110,7 @@ export class IOSScene {
 			video.src = url;
 			video.load();
 			// WebKit peut ignorer le préchargement tant que la lecture n'est pas amorcée.
-			if (!audio) void video.play().catch(() => {});
+			void video.play().catch(() => {});
 			await ready;
 			video.pause();
 		} catch (error) {
@@ -122,12 +119,8 @@ export class IOSScene {
 			video.removeAttribute('src');
 			video.load();
 			if (url.startsWith('blob:')) URL.revokeObjectURL(url);
-			if (audio) throw error;
 			nativeSources.add(clip.path);
-			return this.source(clip, false, position);
-		}
-		if (audio && this.audio) {
-			this.audio.context.createMediaElementSource(video).connect(this.audio.destination);
+			return this.source(clip, position);
 		}
 		this.elements.set(key, video);
 		return video;
@@ -146,28 +139,24 @@ export class IOSScene {
 		const media = this.media;
 		const frames: { source: HTMLVideoElement | HTMLImageElement; clip: Clip }[] = [];
 		if (media) {
-			for (const clips of [media.videos, media.audios]) {
-				const audio = clips === media.audios;
-				for (const clip of clips) {
-					if (time < clip.start || time >= clip.end) continue;
-					const offset = clip.offset + time - clip.start;
-					const source = await this.source(clip, audio, offset);
-					active.add(source);
-					if (source instanceof HTMLVideoElement) {
-						const position = clip.repeat ? offset % source.duration : offset;
-						source.loop = clip.repeat;
-						source.playbackRate = speed;
-						if (audio && typeof clip.appearance.volume === 'number')
-							source.volume = Math.min(1, Math.max(0, clip.appearance.volume / 100));
-						if (!playing) source.pause();
-						if (Math.abs(source.currentTime - position) > (playing ? 0.15 : 0.001)) {
-							source.currentTime = Math.min(position, source.duration);
-							if (source.seeking) await waitFor(source, 'seeked');
-						}
-						if (playing && source.paused && position < source.duration) await source.play();
+			for (const clip of media.videos) {
+				if (time < clip.start || time >= clip.end) continue;
+				const offset = clip.offset + time - clip.start;
+				const source = await this.source(clip, offset);
+				active.add(source);
+				if (source instanceof HTMLVideoElement) {
+					const position = clip.repeat ? offset % source.duration : offset;
+					source.loop = clip.repeat;
+					source.playbackRate = speed;
+
+					if (!playing) source.pause();
+					if (Math.abs(source.currentTime - position) > (playing ? 0.15 : 0.001)) {
+						source.currentTime = Math.min(position, source.duration);
+						if (source.seeking) await waitFor(source, 'seeked');
 					}
-					if (!audio) frames.push({ source, clip });
+					if (playing && source.paused && position < source.duration) await source.play();
 				}
+				frames.push({ source, clip });
 			}
 		}
 		for (const [key, element] of this.elements) {
@@ -255,7 +244,14 @@ export class IOSScene {
 			ctx.rotate(angle);
 			ctx.scale(scale, scale);
 			ctx.translate(-x, -y);
-			ctx.font = size + 'px "' + (s['font-family'] || 'Helvetica') + '", sans-serif';
+			const family = row.runs.find((r) => r.font && r.font !== 'QPC2BSML')?.font || String(s['font-family'] || 'Helvetica');
+			QPC.loadEditorPages(family);
+			const families = family.split(', ');
+			for (const name of families) {
+				const pending = QPC.fontLoadPromises.get(name);
+				if (pending) await pending;
+			}
+			ctx.font = size + 'px "' + families.join('", "') + '", sans-serif';
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'middle';
 			ctx.direction = row.id === 'arabic' ? 'rtl' : 'ltr';

@@ -163,6 +163,10 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::app::screenshot::capture_screen_for_color_picker,
         #[cfg(all(windows, feature = "native-preview"))]
         crate::app::screenshot::sample_preview_pixel,
+        #[cfg(target_os = "ios")]
+        crate::media::waveform::play_ios_audio,
+        #[cfg(target_os = "ios")]
+        crate::media::waveform::mix_ios_audio,
         crate::media::waveform::get_audio_waveform,
         crate::binaries::commands::diagnose_media_binaries,
         #[cfg(windows)]

@@ -81,6 +81,8 @@ jobs:
           mkdir -p "$container/Documents"
           "$ffmpeg" -hide_banner -loglevel error -f lavfi -i 'color=c=0x143555:s=640x360:r=24:d=3' \
             -vf "drawbox=x=0:y=0:w=640:h=16:color=0x4ab4ee:t=fill" -c:v libx264 -pix_fmt yuv420p "$container/Documents/fixture.mp4"
+          # Extrait 4:25:17–19 du jeu de données d'alignement déjà présent dans le dépôt.
+          "$ffmpeg" -v error -ss 631.178 -i tests/fixtures/audio-retime/sample-recitation.m4a -t 3 -c:a aac "$container/Documents/voice.m4a"
           for phase in saved reopened; do
             xcrun simctl launch --stdout="$PWD/evidence/$phase.out" --stderr="$PWD/evidence/$phase.err" "$UDID" com.qurancaption
             for _ in {1..110}; do
@@ -105,6 +107,7 @@ jobs:
             xcrun simctl terminate "$UDID" com.qurancaption
           done
           for screen in video subtitles translations animations; do test -s "evidence/$screen.png"; done
+          "$ffmpeg" -v error -i evidence/result.mp4 -map 0:a:0 -ac 1 -ar 8000 -f s16le - | python3 -c 'import array,sys; samples=array.array("h",sys.stdin.buffer.read()); assert 21000 <= len(samples) <= 27000 and max(samples)>500, "Invalid audio track"'
           "$ffmpeg" -v error -ss 1.5 -i evidence/result.mp4 -frames:v 1 evidence/export.png
           "$ffmpeg" -v error -i evidence/result.mp4 -vf fps=5 -pix_fmt rgb24 -f rawvideo - | python3 tests/ios/frames.py
       - uses: actions/upload-artifact@v4

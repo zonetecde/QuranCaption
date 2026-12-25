@@ -1,4 +1,5 @@
 import { create, exists, mkdir, remove, rename } from '@tauri-apps/plugin-fs';
+import { invoke } from '@tauri-apps/api/core';
 import { dirname } from '@tauri-apps/api/path';
 import { IOSScene, type Media, type Captions } from './scene';
 import { ExportState } from '$lib/classes/export/Exportation.svelte';
@@ -32,7 +33,8 @@ export async function record(media: Media, captions: Captions, output: Output, p
 	scene.media = media;
 	scene.captions = captions;
 	[scene.canvas.width, scene.canvas.height] = output.dimensions;
-	const temporary = output.path + '.' + crypto.randomUUID() + '.tmp';
+	const temporary = output.path + '.' + crypto.randomUUID() + '.tmp.mp4';
+	const mixed = temporary + '.mix.mp4';
 	await mkdir(await dirname(output.path), { recursive: true });
 	const file = await create(temporary);
 	let closed = false;
@@ -42,12 +44,6 @@ export async function record(media: Media, captions: Captions, output: Output, p
 	try {
 		const fps = output.fps / output.fpsDenominator;
 		const stream = scene.canvas.captureStream(fps);
-		if (media.audios.length) {
-			const context = new AudioContext();
-			scene.audio = { context, destination: context.createMediaStreamDestination() };
-			await context.resume();
-			stream.addTrack(scene.audio.destination.stream.getAudioTracks()[0]);
-		}
 		await scene.draw(output.ranges[0].start / 1000, false);
 		recorder = new MediaRecorder(stream, { mimeType: 'video/mp4' });
 		const stopped = new Promise<void>((resolve) => {
@@ -67,8 +63,18 @@ export async function record(media: Media, captions: Captions, output: Output, p
 			}).catch((error) => { failure = error; });
 		};
 		recorder.start(1000);
+		const clips = [];
 		let elapsed = 0;
 		for (const { start, end } of output.ranges) {
+			for (const clip of media.audios) {
+				const begin = Math.max(start / 1000, clip.start);
+				const until = Math.min(end / 1000, clip.end);
+				if (until > begin) clips.push({
+					path: clip.path, offset: clip.offset + begin - clip.start,
+					start: elapsed / 1000 + begin - start / 1000, duration: until - begin,
+					volume: typeof clip.appearance.volume === 'number' ? clip.appearance.volume / 100 : 1
+				});
+			}
 			const origin = performance.now();
 			for (let ms = start; ms < end; ms = start + performance.now() - origin) {
 				if (failure) throw failure;
@@ -86,9 +92,10 @@ export async function record(media: Media, captions: Captions, output: Output, p
 		if (!bytes) throw Error('Empty MP4');
 		await file.close();
 		closed = true;
+		if (clips.length) await invoke('mix_ios_audio', { source: temporary, destination: mixed, clips });
 		progress(elapsed);
 		if (!output.overwrite && await exists(output.path)) throw Error('EXPORT_FILE_EXISTS');
-		await rename(temporary, output.path);
+		await rename(clips.length ? mixed : temporary, output.path);
 	} finally {
 		if (recorder && recorder.state !== 'inactive') recorder.stop();
 		recorder?.stream.getTracks().forEach((track) => track.stop());
@@ -96,6 +103,7 @@ export async function record(media: Media, captions: Captions, output: Output, p
 		await pending;
 		if (!closed) await file.close();
 		await remove(temporary).catch(() => {});
+		await remove(mixed).catch(() => {});
 	}
 }
 

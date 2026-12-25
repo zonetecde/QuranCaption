@@ -83,13 +83,32 @@ export function projectedRecitation(plan: TimelineEditPlan, clips: readonly Clip
 	if (!audio) return;
 	const track = plan.project.content.timeline.getRecitationTrack();
 	if (track.locked || plan.project.content.timeline.hasLockedTranslation()) return;
-	return clips.map((clip) => {
+	const incoming = clips.map((clip) => {
 		const { startTime, endTime } = clip;
 		const entry = { track, clip, startTime, endTime, effectiveEnd: endTime };
 		const placement = position(entry, track, audio.startTime);
 		placement.audioClipId = audio.id;
 		return placement;
 	});
+	// Partir des éventuels fragments conservés après la coupe d’un audio lié.
+	const existing =
+		plan.clips.get(track) ??
+		track.clips.map((clip) =>
+			position({
+				track,
+				clip,
+				startTime: clip.startTime,
+				endTime: clip.endTime,
+				effectiveEnd: clip.endTime
+			})
+		);
+	// Les deux listes sont triées. Conserver aussi les sous-titres dans les silences.
+	let index = 0;
+	const kept = existing.filter((item) => {
+		while (index < incoming.length && incoming[index].endTime <= item.startTime) index++;
+		return index === incoming.length || !overlaps(item, incoming[index]);
+	});
+	return [...kept, ...incoming].sort((a, b) => a.startTime - b.startTime);
 }
 
 export type ProjectedTransition = TransitionCut & { item: TrackTransition };

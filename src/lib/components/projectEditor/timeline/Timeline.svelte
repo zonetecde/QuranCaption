@@ -480,7 +480,7 @@
 				!replaced.has(placement.id) ||
 				placement.slice ||
 				placement.startTime !== placement.sourceStart ||
-				placement.endTime - placement.startTime !== placement.clip.duration
+				placement.endTime !== placement.clip.endTime
 			)
 				return true;
 			replaced.delete(placement.id);
@@ -497,6 +497,37 @@
 			(p) => p.endTime >= visibleRangeStartMs && p.startTime <= visibleRangeEndMs
 		)
 	);
+	const overwritten = $derived.by(() => {
+		if (!draft?.plan || !subtitlePreview) return [];
+		const moving = new Set(draft.plan.movingIds);
+		if (
+			!draft.recitation &&
+			!subtitlePreview.changed.some((part) => moving.has(part.id) && !part.slice)
+		)
+			return [];
+		const fragments = subtitlePreview.changed.filter((part) => part.slice);
+		const ranges = [];
+		for (const { clip } of visibleSubtitles) {
+			if (moving.has(clip.id) || !subtitlePreview.replaced.has(clip.id)) continue;
+			// Plusieurs sous-titres déplacés peuvent laisser des fragments entre eux.
+			let startTime = clip.startTime;
+			for (const part of fragments) {
+				if (part.clip !== clip) continue;
+				if (startTime < part.startTime) ranges.push({ startTime, endTime: part.startTime });
+				startTime = part.endTime;
+			}
+			if (startTime < clip.endTime) ranges.push({ startTime, endTime: clip.endTime });
+		}
+		// Réunir les zones contiguës, y compris la milliseconde entre deux sous-titres.
+		const merged: { startTime: number; endTime: number }[] = [];
+		for (const range of ranges) {
+			const last = merged.at(-1);
+			if (last && range.startTime <= last.endTime + 1)
+				last.endTime = Math.max(last.endTime, range.endTime);
+			else merged.push(range);
+		}
+		return merged;
+	});
 	const previewLane = $derived(textDraft?.lane);
 	const textTracks = $derived.by(() => {
 		if (!previewLane) return timeline.tracks;
@@ -1457,6 +1488,20 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
+										{#if track.type === TrackType.Subtitle && !lane.flags.collapsed}
+											{@const previous = pane.rows[laneIndex - 1]}
+											{@const next = pane.rows[laneIndex + 1]}
+											{#each overwritten as range}
+												<div
+													class="overwrite-preview"
+													class:first={previous?.track !== track || previous.flags.collapsed}
+													class:last={next?.track !== track || next.flags.collapsed}
+													style:left={position(range.startTime) + 'px'}
+													style:width={timeToPixels(range.endTime - range.startTime, view.zoom) +
+														'px'}
+												></div>
+											{/each}
+										{/if}
 										{#if !exporting && track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed && !lane.flags.locked && !track.locked && !globalState.shared.wbwEdit.active}
 											<MergeControls
 												track={timeline.getSubtitleTrack()}
@@ -2167,6 +2212,27 @@
 	.target,
 	.provisional {
 		box-shadow: inset 0 0 0 1px var(--lane-color);
+	}
+	.overwrite-preview {
+		position: absolute;
+		inset-block: 0;
+		z-index: 12;
+		pointer-events: none;
+		border-inline: 1px solid #ffbf59;
+		background: repeating-linear-gradient(135deg, #ffbf5933 0 4px, transparent 4px 9px);
+	}
+	.overwrite-preview.first {
+		border-top: 1px solid #ffbf59;
+		border-top-left-radius: 6px;
+		border-top-right-radius: 6px;
+	}
+	.overwrite-preview:not(.last) {
+		bottom: -1px;
+	}
+	.overwrite-preview.last {
+		border-bottom: 1px solid #ffbf59;
+		border-bottom-left-radius: 6px;
+		border-bottom-right-radius: 6px;
 	}
 	.projected {
 		position: absolute;

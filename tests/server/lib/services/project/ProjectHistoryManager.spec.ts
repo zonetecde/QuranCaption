@@ -1,3 +1,5 @@
+import { prepareGesture } from '$lib/components/projectEditor/videoPreview/helpers/previewGesture';
+import type { PreviewFrame } from '$lib/components/projectEditor/videoPreview/helpers/previewGeometry';
 import { importStyles } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/importActions';
 import { selectSubtitle, selectVideo } from '$lib/editor/selection/selection';
 import {
@@ -1035,6 +1037,39 @@ describe('asset insertion at the cursor', () => {
 		vi.restoreAllMocks();
 	});
 
+	it.each([
+		[undefined, 50, 25, { x: 10, y: 10 }],
+		[{ x: 1, y: 1 }, -250, -125, { zoomX: 50, zoomY: 50, x: -25, y: -25 }],
+		[{ x: -1, y: 0 }, 250, 0, { zoomX: 50, x: 25, unlinked: true }],
+		[{ x: -1, y: 0, crop: true }, 125, 0, { left: 25 }],
+		[{ x: 0, y: 0, rotate: { x: 500, y: 0 } }, 125, 125, { rotation: 90 }]
+	] as const)(
+		'transforms a preview clip with %o in one undo step',
+		(direction, dx, dy, expected) => {
+			const track = globalState.getVideoTrack;
+			const clip = new AssetClip(0, 2000, asset.id);
+			track.clips = [clip];
+			const id = 'track:' + track.id;
+			const native = { transform: [1000, 0, 0, 500, 0, 0], frame: [0, 0, 1, 1] };
+			const frame = {
+				layers: [{ id, native }],
+				sampleUs: 500000,
+				pauseAt: vi.fn(),
+				sx: 0.5,
+				sy: 0.5,
+				width: 1000,
+				height: 500
+			} as unknown as PreviewFrame;
+			const gesture = prepareGesture(globalState.currentProject!, frame, id, false, direction)!;
+			gesture.update(dx / 2, dy / 2, 2, false);
+			gesture.update(dx, dy, 2, false);
+			gesture.finish(false);
+			expect(clip.adjustments).toMatchObject(expected);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect((globalState.getVideoTrack.clips[0] as AssetClip).adjustments).toEqual({});
+		}
+	);
+
 	it.each([undefined, 0, 12000])(
 		'adds video and audio at %s with a single undo/redo',
 		async (at) => {
@@ -1069,6 +1104,41 @@ describe('asset insertion at the cursor', () => {
 			[4000, 6000],
 			[9000, 11000]
 		]);
+	});
+
+	it('keeps subtitles before, between and after dropped verses without changing the project', () => {
+		const project = globalState.currentProject!;
+		const track = project.content.timeline.getRecitationTrack();
+		asset.type = AssetType.Audio;
+		const before = new PredefinedSubtitleClip(0, 5100, 'Basmala');
+		const overlap = new PredefinedSubtitleClip(5100, 5600, 'Basmala');
+		const gap = new PredefinedSubtitleClip(5700, 6000, 'Basmala');
+		const after = new PredefinedSubtitleClip(6800, 8000, 'Basmala');
+		track.clips = [before, overlap, gap, after];
+		const first = new PredefinedSubtitleClip(100, 700, 'Basmala');
+		const second = new PredefinedSubtitleClip(1000, 1800, 'Basmala');
+		const plan = planTimelineDrop(project, asset, 5000)!;
+		const preview = projectedRecitation(plan, [first, second])!;
+		expect(preview.map((item) => item.clip)).toEqual([before, first, gap, second, after]);
+		expect(track.clips).toEqual([before, overlap, gap, after]);
+	});
+
+	it('keeps the surviving part of a subtitle cut by a linked audio drop', () => {
+		const project = globalState.currentProject!;
+		asset.type = AssetType.Audio;
+		const audio = new AssetClip(4000, 6000, asset.id);
+		globalState.getAudioTrack.clips = [audio];
+		const original = new PredefinedSubtitleClip(4500, 5800, 'Basmala');
+		original.audioClipId = audio.id;
+		project.content.timeline.getRecitationTrack().clips = [original];
+		const plan = planTimelineDrop(project, asset, 5000, globalState.getAudioTrack)!;
+		expect(
+			projectedRecitation(plan, [new PredefinedSubtitleClip(100, 900, 'Basmala')])
+		).toMatchObject([
+			{ startTime: 4500, endTime: 5000 },
+			{ startTime: 5100, endTime: 5900 }
+		]);
+		expect(original.endTime).toBe(5800);
 	});
 
 	it('previews timed recitation words without committing a cancelled drag', async () => {

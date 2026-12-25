@@ -1,6 +1,11 @@
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType } from '$lib/classes/enums';
-import { clipValue, setClipValue } from '$lib/core/clipParameters';
+import {
+	clipParameters,
+	clipValue,
+	setClipValue,
+	type ClipParameter
+} from '$lib/core/clipParameters';
 import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName } from '$lib/classes/styles';
@@ -33,29 +38,101 @@ export function prepareGesture(
 	const { native, rect } = selected;
 	const { videoStyle } = project.content;
 	const time = frame.sampleUs / 1000;
-	if (id.startsWith('track:') && getProjectSession(project).history.command) {
+	if (id.startsWith('track:')) {
 		const track = project.content.timeline.tracks.find((t) => t.id === Number(id.slice(6)));
 		const candidates = track?.clips.filter(
 			(c) => c.startTime <= time && (!c.endTime || c.endTime > time)
 		);
 		const clip = candidates?.length === 1 ? candidates[0] : undefined;
-		if (!(clip instanceof AssetClip) || clip.linkId != null) return;
+		if (!(clip instanceof AssetClip)) return;
 		const asset = project.content.getAssetById(clip.assetId);
-		if (asset.type !== AssetType.Image || asset.metadata.batchPrimaryMedia) return;
 		const h = getProjectSession(project).history;
+		if (asset.type !== AssetType.Image && asset.type !== AssetType.Video) return;
+		if (
+			h.command &&
+			(resize ||
+				clip.linkId != null ||
+				asset.type !== AssetType.Image ||
+				asset.metadata.batchPrimaryMedia)
+		)
+			return;
 		const local = time - clip.startTime;
 		const x = clipValue(clip, 'x', local),
 			y = clipValue(clip, 'y', local);
+		const zx = clipValue(clip, 'zoomX', local),
+			zy = clipValue(clip, 'zoomY', local);
+		const ax = clipValue(clip, 'anchorX', local) / 100,
+			ay = clipValue(clip, 'anchorY', local) / 100;
+		const [a, b, c, d, tx, ty] = native.transform;
+		const [l, t, w, height] = native.frame;
+		const pivotX = tx + a * ax + c * ay,
+			pivotY = ty + b * ax + d * ay;
+		let rotation = clipValue(clip, 'rotation', local);
+		let angle = resize?.rotate ? Math.atan2(resize.rotate.y - pivotY, resize.rotate.x - pivotX) : 0;
+		/** @param {ClipParameter} key Axe modifié. @param {number} value Valeur locale.
+		 * @param {ClipParameter} other Axe associé dans l'inspecteur. @returns {void} */
+		const writeAxis = (key: ClipParameter, value: number, other: ClipParameter): void => {
+			setClipValue(
+				clip,
+				key,
+				local,
+				value,
+				clip.curves[other] && !clip.curves[key] ? 'toggle' : 'edit'
+			);
+		};
 		let moving = false;
 		return {
 			/** @param {number} dx Écart horizontal. @param {number} dy Écart vertical. @returns {Guides} Guides de déplacement. */
 			update(dx: number, dy: number): Guides {
 				if (!moving) {
-					h.begin('drag shared image');
+					frame.pauseAt(frame.sampleUs);
+					h.begin(h.command ? 'drag shared image' : 'transform media');
 					moving = true;
 				}
-				setClipValue(clip, 'x', local, x + (100 * dx) / (frame.width * frame.sx));
-				setClipValue(clip, 'y', local, y + (100 * dy) / (frame.height * frame.sy));
+				dx /= frame.sx;
+				dy /= frame.sy;
+				if (resize?.rotate) {
+					const next = Math.atan2(resize.rotate.y + dy - pivotY, resize.rotate.x + dx - pivotX);
+					const delta = next - angle;
+					rotation += (Math.atan2(Math.sin(delta), Math.cos(delta)) * 180) / Math.PI;
+					angle = next;
+					setClipValue(clip, 'rotation', local, rotation);
+					return {};
+				}
+				if (resize) {
+					const { x: sx, y: sy } = resize;
+					if (resize.crop) {
+						const [du, dv] = localDelta(native, dx, dy);
+						// Conserver au moins 1 % visible sans déplacer le bord opposé.
+						if (sx < 0) setClipValue(clip, 'left', local, 100 * Math.min(l + du, l + w - 0.01));
+						if (sx > 0)
+							setClipValue(clip, 'right', local, 100 * Math.min(1 - l - w - du, 0.99 - l));
+						if (sy < 0) setClipValue(clip, 'top', local, 100 * Math.min(t + dv, t + height - 0.01));
+						if (sy > 0)
+							setClipValue(clip, 'bottom', local, 100 * Math.min(1 - t - height - dv, 0.99 - t));
+						return {};
+					}
+					// Projeter le déplacement sur la diagonale pour préserver les proportions aux coins.
+					const ux = a * sx * w + c * sy * height,
+						uy = b * sx * w + d * sy * height;
+					const [, min, max] = clipParameters.zoomX;
+					const zooms = sx && sy ? [zx, zy] : [sx ? zx : zy];
+					const scale = 1 + (dx * ux + dy * uy) / (ux * ux + uy * uy);
+					const factor = Math.max(
+						min / Math.min(...zooms),
+						Math.min(max / Math.max(...zooms), scale)
+					);
+					if (!sx || !sy) clip.adjustments.unlinked = true;
+					if (sx) writeAxis('zoomX', zx * factor, 'zoomY');
+					if (sy) writeAxis('zoomY', zy * factor, 'zoomX');
+					// Compenser le zoom autour du pivot pour immobiliser le bord opposé.
+					const px = sx ? (l + ((1 - sx) * w) / 2 - ax) * (1 - factor) : 0;
+					const py = sy ? (t + ((1 - sy) * height) / 2 - ay) * (1 - factor) : 0;
+					dx = a * px + c * py;
+					dy = b * px + d * py;
+				}
+				writeAxis('x', x + (100 * dx) / frame.width, 'y');
+				writeAxis('y', y + (100 * dy) / frame.height, 'x');
 				return {};
 			},
 			/** @param {boolean} cancel Annulation du geste. @returns {void} */

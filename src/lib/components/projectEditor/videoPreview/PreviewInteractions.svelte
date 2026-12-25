@@ -2,6 +2,7 @@
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { wordEditor, wordGesture, wordsLocked } from '$lib/editor/styles/wordStyles.svelte';
 	import { chooseLayer, selectedLayer, runLayerAction } from './layers';
+	import { inspectedMedia } from '../timeline/timelineAssetClipboard.svelte';
 	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { getContext, onDestroy } from 'svelte';
 	import { isStyleWorkspace, ProjectEditorTabs } from '$lib/classes/enums';
@@ -15,7 +16,7 @@
 		textSelection,
 		textStyle
 	} from '$lib/editor/selection/textSelection.svelte';
-	import { editorSignal } from '$lib/editor/session/projectSession';
+	import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import SubtitleStyleContextMenu from './SubtitleStyleContextMenu.svelte';
@@ -94,6 +95,7 @@
 	let measuredLayer: string | undefined;
 	const shown = $derived(active ? heldFrame : frame);
 	const focused = $derived(active ?? selection ?? (preview?.isPlaying ? undefined : hovered));
+	const media = $derived(selection?.startsWith('track:') ? inspectedMedia() : undefined);
 	const collisions = $derived(active ? (shown?.collisions ?? []) : []);
 	const styleTab = $derived(isStyleWorkspace(project?.projectEditorState.currentTab));
 	const grid = $derived(
@@ -220,7 +222,7 @@
 			return candidates[(candidates.indexOf(selection ?? '') + 1) % candidates.length];
 		if (
 			grip &&
-			(!candidates.length || (e.target as Element).closest('[data-resize-x]')) &&
+			(!candidates.length || (e.target as Element).closest('[data-resize-x], [data-media-grip]')) &&
 			!layerFlags(owner.content, grip).locked &&
 			frame.layers.some((l) => l.id === grip)
 		)
@@ -269,9 +271,15 @@
 		touchLayer = event.pointerType === 'touch' ? id : undefined;
 		chooseLayer(project, id, frame.sampleUs / 1000);
 		const grip = (event.target as Element).closest<HTMLElement>('[data-resize-x]');
-		const resize = grip
-			? { x: Number(grip.dataset.resizeX), y: Number(grip.dataset.resizeY) }
+		const resize: ResizeDirection | undefined = grip
+			? { x: Number(grip.dataset.resizeX), y: Number(grip.dataset.resizeY), crop: event.shiftKey }
 			: undefined;
+		if (resize && grip?.hasAttribute('data-rotate')) {
+			resize.rotate = {
+				x: (event.clientX - frame.left) / frame.sx,
+				y: (event.clientY - frame.top) / frame.sy
+			};
+		}
 		const edit = prepareGesture(project, frame, id, subtitles.has(id), resize);
 		if (!edit) {
 			if (altClick && altClick !== id) chooseLayer(project, altClick, frame.sampleUs / 1000);
@@ -469,6 +477,16 @@
 					vertical={layer.id === focused && fitsHeight()}
 					collision={collisions.includes(layer.id)}
 					controls={layer.id === focused}
+				/>
+			{:else if project && media && layer.id === focused && layer.id === selection && media.track.getCurrentClip(shown.sampleUs / 1000)?.id === media.clip.id && !media.track.locked && !getProjectSession(project).history.command}
+				<SubtitleResizeHandles
+					layer={layer.native}
+					touch={touchLayer === layer.id}
+					media
+					subtitle={false}
+					vertical
+					collision={false}
+					controls
 				/>
 			{:else if layer.id === focused}
 				<span

@@ -9,9 +9,7 @@
 				"minHeight": 768,
 				"resizable": true,
 				"fullscreen": false,
-				"decorations": true,
-				"titleBarStyle": "Overlay",
-				"hiddenTitle": true
+				"decorations": false
 			}
 		]
 	}

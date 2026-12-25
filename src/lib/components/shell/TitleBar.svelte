@@ -40,6 +40,8 @@
 	} from '$lib/services/batch/BatchReviewNavigationService';
 	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 
+	// Les cibles Tauri Apple Silicon et Intel se terminent par apple-darwin.
+	const macWindow = ['darwin', 'macos'].includes(import.meta.env.TAURI_ENV_PLATFORM);
 	const project = $derived(globalState.currentProject);
 	const tab = $derived(project?.projectEditorState.currentTab);
 	let menu = $state(false);
@@ -54,7 +56,7 @@
 	let trigger = $state<HTMLButtonElement>();
 	let popup = $state<HTMLDivElement>();
 	onMount(() => {
-		if (!isWindows) return;
+		if (!isWindows && !macWindow) return;
 		const win = getCurrentWindow();
 		/** Actualise le bouton après un changement natif de taille. @returns {Promise<void>} */
 		async function syncWindow(): Promise<void> {
@@ -268,7 +270,6 @@
 {/snippet}
 <header
 	data-tauri-drag-region
-	class:mac={macShortcuts}
 	class:editing={!!project}
 	class:library={!project && globalState.currentPage === 'home'}
 	class="relative shrink-0 flex items-center z-50 bg-titlebar"
@@ -465,19 +466,33 @@
 			>
 		</button>
 	{:else}{@render monitor()}{@render extras()}{/if}
-	{#if capabilities.windowControls && !macShortcuts && !display.compact}
-		<div class="window" dir="ltr">
-			<button onclick={minimizeButtonClick} aria-label={$workspaceMedia.minimize()}
-				><span class="material-icons">remove</span></button
-			>
-			<button
-				onclick={maximalizeButtonClick}
-				aria-label={maximized ? $workspaceMedia.restore() : $workspaceMedia.maximize()}
-				><span class="material-icons">{maximized ? 'filter_none' : 'crop_square'}</span></button
-			>
-			<button onclick={closeButtonClick} aria-label={$LL.common.close()}
-				><Icon name="X" size={16} /></button
-			>
+	{#if capabilities.windowControls && !display.compact}
+		<div class="window" class:mac={macWindow} dir="ltr">
+			{#if macWindow}
+				<button onclick={closeButtonClick} aria-label={$LL.common.close()}
+					><span class="close">&#215;</span></button
+				>
+				<button onclick={minimizeButtonClick} aria-label={$workspaceMedia.minimize()}
+					><span class="minimize">&#8722;</span></button
+				>
+				<button
+					onclick={maximalizeButtonClick}
+					aria-label={maximized ? $workspaceMedia.restore() : $workspaceMedia.maximize()}
+					><span class="zoom">+</span></button
+				>
+			{:else}
+				<button onclick={minimizeButtonClick} aria-label={$workspaceMedia.minimize()}
+					><span class="material-icons">remove</span></button
+				>
+				<button
+					onclick={maximalizeButtonClick}
+					aria-label={maximized ? $workspaceMedia.restore() : $workspaceMedia.maximize()}
+					><span class="material-icons">{maximized ? 'filter_none' : 'crop_square'}</span></button
+				>
+				<button onclick={closeButtonClick} aria-label={$LL.common.close()}
+					><Icon name="X" size={16} /></button
+				>
+			{/if}
 		</div>
 	{/if}
 </header>
@@ -549,10 +564,6 @@
 		gap: 4px;
 		border-block: 1px solid var(--border-color);
 		color: var(--text-primary);
-	}
-	header.mac {
-		padding-left: 85px;
-		padding-right: 12px;
 	}
 	header .grow {
 		min-width: 12px;
@@ -714,12 +725,42 @@
 		place-items: center;
 		color: var(--text-secondary);
 	}
-	.window button:last-child:hover {
+	.window:not(.mac) button:last-child:hover {
 		background: #c42b1c;
 		color: white;
 	}
 	.window span {
 		font-size: 15px;
+	}
+	.window.mac {
+		padding-right: 10px;
+	}
+	header .window.mac button {
+		width: 22px;
+		height: 32px;
+		background: transparent;
+		color: transparent;
+	}
+	.window.mac span {
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		font:
+			bold 13px/14px Arial,
+			sans-serif;
+		text-align: center;
+	}
+	.mac .close {
+		background: #ff5f57;
+	}
+	.mac .minimize {
+		background: #febc2e;
+	}
+	.mac .zoom {
+		background: #28c840;
+	}
+	.window.mac:is(:hover, :focus-within) span {
+		color: #000a;
 	}
 	@media (max-width: 1440px) {
 		.project {
@@ -749,8 +790,7 @@
 			font-size: 14px;
 		}
 
-		header,
-		header.mac {
+		header {
 			height: max(46px, calc(58px * var(--density)));
 			padding: 0 9px;
 			gap: 1px;

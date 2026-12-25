@@ -39,7 +39,37 @@ fn get_duration_from_path(file_path: &std::path::Path) -> Result<i64, String> {
 ///
 /// @param file_path Chemin normalisé du fichier média.
 /// @returns Durée du média en millisecondes.
-#[cfg(not(target_os = "android"))]
+#[cfg(target_os = "ios")]
+fn get_duration_from_path(file_path: &std::path::Path) -> Result<i64, String> {
+    let json = probe_ios(&file_path.to_string_lossy())?;
+    let info: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    let seconds = info["format"]["duration"].as_str().and_then(|v| v.parse::<f64>().ok());
+    Ok((seconds.ok_or("Invalid duration")? * 1000.).round() as i64)
+}
+
+/// Récupère les métadonnées AVFoundation au format attendu par le chutier.
+#[cfg(target_os = "ios")]
+pub(super) fn probe_ios(path: &str) -> Result<String, String> {
+    use std::ffi::{c_char, c_void, CStr, CString};
+    extern "C" {
+        fn qc_probe(path: *const c_char) -> *mut c_char;
+        fn free(ptr: *mut c_void);
+    }
+    let path = CString::new(path).map_err(|e| e.to_string())?;
+    // qc_probe renvoie une copie allouée par strdup, indépendante de l'autoreleasepool.
+    unsafe {
+        let data = qc_probe(path.as_ptr());
+        if data.is_null() {
+            return Err("AVFoundation: unreadable media".into());
+        }
+        let info = CStr::from_ptr(data).to_string_lossy().into_owned();
+        free(data.cast());
+        Ok(info)
+    }
+}
+
+/// Lit la durée via ffprobe sur ordinateur.
+#[cfg(desktop)]
 fn get_duration_from_path(file_path: &std::path::Path) -> Result<i64, String> {
     let ffprobe_path = match binaries::resolve_binary_detailed("ffprobe") {
         Ok(p) => p,

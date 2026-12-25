@@ -43,9 +43,10 @@ jobs:
           xcrun simctl list devices available
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in reversed(list(json.load(sys.stdin)["devices"].items())) if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
           echo "UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl boot "$udid"
       - name: Initialize iOS
         run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
           npm ci
           npx tauri ios init --ci
       - name: Build simulator app
@@ -55,11 +56,24 @@ jobs:
       - name: Launch Quran Caption
         run: |
           app=$(find src-tauri/gen/apple ~/Library/Developer/Xcode/DerivedData -type d -path '*iphonesimulator/*.app' -name '*aption*.app' -print -quit 2>/dev/null || true)
-          test -n "$app"
+          if [[ -z "$app" ]]; then find src-tauri/gen/apple -name '*.app'; exit 1; fi
+          xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$app"
-          xcrun simctl launch "$UDID" com.qurancaption
-          sleep 10
-          xcrun simctl io "$UDID" screenshot evidence/launch.png
+          container=$(xcrun simctl get_app_container "$UDID" com.qurancaption data)
+          for phase in saved reopened; do
+            xcrun simctl launch --stdout="$PWD/evidence/$phase.out" --stderr="$PWD/evidence/$phase.err" "$UDID" com.qurancaption
+            for _ in {1..60}; do
+              report=$(find "$container" -name "ios-$phase.json" -o -name ios-failure.txt | head -1)
+              if [[ -n "$report" ]]; then break; fi
+              sleep 1
+            done
+            xcrun simctl io "$UDID" screenshot "evidence/$phase.png"
+            test -n "$report"
+            cp "$report" evidence/
+            cat "$report"
+            [[ "$report" != *failure* ]]
+            xcrun simctl terminate "$UDID" com.qurancaption
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

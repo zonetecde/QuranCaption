@@ -19,7 +19,10 @@ pub(crate) fn run_media_ffmpeg(arguments: &[String]) -> Result<(bool, String), S
         return Ok((output.success, output.output));
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_os = "ios")]
+    return Err("FFmpeg is unavailable on iOS".into());
+
+    #[cfg(desktop)]
     {
         let ffmpeg_path = binaries::resolve_binary("ffmpeg")
             .ok_or_else(|| "ffmpeg binary not found".to_string())?;
@@ -50,7 +53,10 @@ pub(super) fn run_media_ffprobe(arguments: &[&str]) -> Result<String, String> {
         }
         Ok(output.output)
     }
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_os = "ios")]
+    return super::metadata::probe_ios(arguments.last().ok_or("Missing media path")?);
+
+    #[cfg(desktop)]
     {
         let path =
             binaries::resolve_binary_detailed("ffprobe").map_err(map_ffprobe_resolve_error)?;

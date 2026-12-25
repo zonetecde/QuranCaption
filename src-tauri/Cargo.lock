@@ -4416,6 +4416,7 @@ version = "4.0.0"
 dependencies = [
  "base64 0.22.1",
  "bytemuck",
+ "cc",
  "core-graphics 0.25.0",
  "csv",
  "dirs",

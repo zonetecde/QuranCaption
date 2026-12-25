@@ -31,18 +31,23 @@ pub struct SystemFontSource {
     pub font_style: String,
 }
 
-/// Retourne les familles de polices installées dans les dossiers système Android.
-#[tauri::command]
+#[cfg(target_os = "ios")]
+const MOBILE_FONTS: &[&str] = &["/System/Library/Fonts"];
 #[cfg(target_os = "android")]
+const MOBILE_FONTS: &[&str] = &[
+    "/system/fonts",
+    "/product/fonts",
+    "/system_ext/fonts",
+    "/vendor/fonts",
+    "/data/fonts",
+];
+
+/// Retourne les familles de polices accessibles sur mobile.
+#[tauri::command]
+#[cfg(mobile)]
 pub fn get_system_fonts() -> Result<Vec<String>, String> {
     let mut families = HashSet::new();
-    for directory in [
-        "/system/fonts",
-        "/product/fonts",
-        "/system_ext/fonts",
-        "/vendor/fonts",
-        "/data/fonts",
-    ] {
+    for &directory in MOBILE_FONTS {
         collect_android_font_families(Path::new(directory), &mut families);
     }
 
@@ -56,7 +61,7 @@ pub fn get_system_fonts() -> Result<Vec<String>, String> {
 /// @param directory Dossier de polices à parcourir.
 /// @param families Ensemble des familles déjà trouvées.
 /// @returns Rien.
-#[cfg(target_os = "android")]
+#[cfg(mobile)]
 fn collect_android_font_families(directory: &Path, families: &mut HashSet<String>) {
     let Ok(entries) = fs::read_dir(directory) else {
         return;
@@ -77,7 +82,7 @@ fn collect_android_font_families(directory: &Path, families: &mut HashSet<String
 /// @param path Fichier de police Android.
 /// @param families Ensemble des familles déjà trouvées.
 /// @returns Rien.
-#[cfg(target_os = "android")]
+#[cfg(mobile)]
 fn collect_font_file_families(path: &Path, families: &mut HashSet<String>) {
     let Ok(data) = fs::read(path) else {
         return;
@@ -96,7 +101,7 @@ fn collect_font_file_families(path: &Path, families: &mut HashSet<String>) {
 ///
 /// @param face Face de police analysée.
 /// @returns Noms typographiques, ou anciens noms de famille en repli.
-#[cfg(any(windows, target_os = "android"))]
+#[cfg(any(windows, mobile))]
 fn font_face_family_names(face: &ttf_parser::Face<'_>) -> Vec<String> {
     let mut legacy_families = Vec::new();
     let mut typographic_families = Vec::new();
@@ -129,7 +134,7 @@ fn font_face_family_names(face: &ttf_parser::Face<'_>) -> Vec<String> {
 /// @param face Face de police analysée.
 /// @param name_id Identifiant OpenType du champ demandé.
 /// @returns Nom décodé lorsqu'il existe.
-#[cfg(any(windows, target_os = "android"))]
+#[cfg(any(windows, mobile))]
 fn font_face_name(face: &ttf_parser::Face<'_>, name_id: u16) -> Option<String> {
     face.names()
         .into_iter()
@@ -143,7 +148,7 @@ fn font_face_name(face: &ttf_parser::Face<'_>, name_id: u16) -> Option<String> {
 ///
 /// @param path Chemin à vérifier.
 /// @returns `true` pour une police TTF, TTC, OTF ou OTC.
-#[cfg(target_os = "android")]
+#[cfg(mobile)]
 fn is_android_font_path(path: &Path) -> bool {
     path.extension()
         .map(|extension| {
@@ -157,7 +162,7 @@ fn is_android_font_path(path: &Path) -> bool {
 
 /// Résout les familles Android demandées vers leurs fichiers de police système.
 #[tauri::command]
-#[cfg(target_os = "android")]
+#[cfg(mobile)]
 pub fn get_system_font_sources(
     font_families: Vec<String>,
 ) -> Result<Vec<SystemFontSource>, String> {
@@ -169,13 +174,7 @@ pub fn get_system_font_sources(
     let mut sources = Vec::new();
     let mut seen_sources = HashSet::new();
 
-    for directory in [
-        "/system/fonts",
-        "/product/fonts",
-        "/system_ext/fonts",
-        "/vendor/fonts",
-        "/data/fonts",
-    ] {
+    for &directory in MOBILE_FONTS {
         collect_android_font_sources(
             Path::new(directory),
             &requested,
@@ -201,7 +200,7 @@ pub fn get_system_font_sources(
 /// @param seen_sources Identifiants des faces déjà ajoutées.
 /// @param sources Sources résolues.
 /// @returns Rien.
-#[cfg(target_os = "android")]
+#[cfg(mobile)]
 fn collect_android_font_sources(
     directory: &Path,
     requested: &HashSet<String>,
@@ -230,7 +229,7 @@ fn collect_android_font_sources(
 }
 
 /// Lit les noms et indices physiques de chaque face sans dépendre de l'ordre des familles OS.
-#[cfg(any(windows, target_os = "android"))]
+#[cfg(any(windows, mobile))]
 fn collect_opentype_sources(
     path: &Path,
     seen_sources: &mut HashSet<String>,
@@ -286,7 +285,7 @@ fn collect_opentype_sources(
             font_index: face_index,
             format: font_format_for_path(path),
             font_weight: face.weight().to_number(),
-            #[cfg(target_os = "android")]
+            #[cfg(mobile)]
             font_weight_range: None,
             #[cfg(windows)]
             font_weight_range,

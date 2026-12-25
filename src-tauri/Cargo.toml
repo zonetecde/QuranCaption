@@ -15,6 +15,7 @@ name = "qurancaption_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2.3.0", features = [] }
 
 [dependencies]
@@ -58,8 +59,11 @@ keyring = { version = "3.6.2", features = ["apple-native", "windows-native", "sy
 screenshots = "0.8"
 tauri-plugin-updater = "2"
 
-[target.'cfg(any(windows, target_os = "android"))'.dependencies]
+[target.'cfg(any(windows, target_os = "android", target_os = "ios"))'.dependencies]
 ttf-parser = "0.25.1"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+keyring = { version = "3.6.2", features = ["apple-native"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-android-media = { path = "plugins/android-media" }

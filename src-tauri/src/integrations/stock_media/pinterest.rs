@@ -264,6 +264,7 @@ async fn download_pinterest_playlist(
 /// @param id Identifiant du média dans le cache.
 /// @param expected_duration Durée attendue en secondes, si connue.
 /// @returns Chemin du MP4 après validation.
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub async fn download_pinterest_hls(
     app: tauri::AppHandle,

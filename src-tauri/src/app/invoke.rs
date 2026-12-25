@@ -135,8 +135,11 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::segmentation::cloud::create_quran_alignment_batch,
         crate::segmentation::cloud::segment_quran_audio_batch,
         crate::segmentation::cloud::get_segmentation_mfa_timestamps_session,
+        #[cfg(not(target_os = "ios"))]
         crate::segmentation::local::segment_quran_audio_local,
+        #[cfg(not(target_os = "ios"))]
         crate::segmentation::local::align_quran_words_local,
+        #[cfg(not(target_os = "ios"))]
         crate::segmentation::local::recitation_engine_word_alignment_available,
         crate::segmentation::resources::prepare_recitation_engine,
         crate::segmentation::resources::recitation_engine_status,
@@ -174,6 +177,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::integrations::youtube::youtube_disconnect,
         #[cfg(desktop)]
         crate::integrations::youtube::youtube_upload_video,
+        #[cfg(not(target_os = "ios"))]
         crate::integrations::stock_media::pinterest::download_pinterest_hls,
         crate::integrations::stock_media::search_stock_media,
         #[cfg(desktop)]

@@ -34,5 +34,15 @@ fn main() {
             env::var("OUT_DIR").unwrap()
         );
     }
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
+        println!("cargo:rerun-if-changed=src/media/ios.m");
+        cc::Build::new()
+            .file("src/media/ios.m")
+            .flag("-fobjc-arc")
+            .compile("qc_ios");
+        for framework in ["AVFoundation", "Foundation", "CoreMedia", "CoreGraphics"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+    }
     tauri_build::build()
 }

@@ -1,5 +1,5 @@
 use super::ffmpeg::{run_media_ffmpeg, run_media_ffprobe};
-#[cfg(desktop)]
+#[cfg(not(target_os = "android"))]
 use crate::utils::temp_file::unique_temp_path;
 use std::fs;
 use std::path::Path;
@@ -410,7 +410,7 @@ pub fn preview_audio_effect(
     start_ms: u64,
     duration_ms: u64,
 ) -> Result<String, String> {
-    #[cfg(desktop)]
+    #[cfg(not(target_os = "android"))]
     let output_path = unique_temp_path("qurancaption-audio-effect-preview", "wav")?;
     #[cfg(target_os = "android")]
     let output_path = crate::utils::temp_file::app_temp_dir(

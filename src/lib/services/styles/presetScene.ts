@@ -100,6 +100,31 @@ export async function presetScene(
 	return { project, temporary };
 }
 
+/** @param {Project} project Scène du preset. @param {number} cursor Position de lecture en ms.
+ * @returns {number|undefined} Milieu du sous-titre le plus proche si le curseur est dans un silence. */
+export function presetHoverTime(project: Project, cursor: number): number | undefined {
+	const track = project.content.timeline.getSubtitleTrack();
+	let nearest: ClipWithTranslation | undefined;
+	let distance = Infinity;
+	for (const clip of track.clips) {
+		if (
+			!(clip instanceof ClipWithTranslation) ||
+			clip.endTime <= clip.startTime ||
+			!clip.text.trim()
+		)
+			continue;
+		if (clip.startTime <= cursor && cursor < clip.endTime) return undefined;
+		const gap = Math.max(clip.startTime - cursor, cursor - clip.endTime);
+		if (gap < distance) {
+			nearest = clip;
+			distance = gap;
+		}
+	}
+	if (!nearest) return undefined;
+	const range = track.getVisualMergeGroupForClipId(nearest.id) ?? nearest;
+	return (range.startTime + range.endTime) / 2;
+}
+
 /**
  * @param {Project} project Montage à illustrer.
  * @returns {number[]} Milieux des sous-titres, classés par proximité de la longueur médiane et du milieu de la vidéo.
@@ -146,10 +171,11 @@ export function presetCoverTimes(project: Project): number[] {
 }
 
 /** @param {Project} scene Composition privée déjà filtrée. @param {number} time Position de couverture.
- * @param {AbortSignal} signal Annulation. @returns {Promise<Blob>} Image exacte de la sélection. */
-export function coverImage(scene: Project, time: number, signal: AbortSignal) {
+ * @param {AbortSignal} signal Annulation. @param {boolean} [landscape] Paysage de démonstration.
+ * @returns {Promise<Blob>} Image de la sélection. */
+export function coverImage(scene: Project, time: number, signal: AbortSignal, landscape = false) {
 	const included = new Set(
 		[...getCustomStyleClips(scene.content), ...getImageClips(scene.content)].map((c) => c.id)
 	);
-	return renderPresetPreview(scene, time, included, signal);
+	return renderPresetPreview(scene, time, included, signal, landscape);
 }

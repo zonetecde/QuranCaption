@@ -1,9 +1,15 @@
+import { applyNativeCss } from '$lib/render/nativeCss';
+import { globals, pruneLocal, validatePreset } from '$lib/services/styles/presetFiles';
 import { afterEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { exists, readTextFile, writeTextFile, rename } from '@tauri-apps/plugin-fs';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { mergeSettings, migrateSettings } from '$lib/services/project/migration/settings';
+import {
+	mergeSettings,
+	migrateSettings,
+	presetRepairs
+} from '$lib/services/project/migration/settings';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
@@ -158,6 +164,67 @@ it('validates compatible effects, animations and transitions independently', () 
 	expect(s.transitionSettings.presets.map((p) => p.id)).toEqual(['three']);
 	expect(s.transitionSettings.video).toBe('push');
 	expect(s.transitionSettings.audio).toBe('cross-fade-0db');
+});
+
+it('keeps embedded V3 decorations through local selection without accepting external URLs', async () => {
+	const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M1 1H5"/></svg>';
+	const vector = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+	const png = 'data:image/png;base64,iVBORw0KGgo=';
+	const images = [vector, 'url("' + png + '"), ' + vector, 'url(https://example.com/image.png)'];
+	const settings = new Settings();
+	const savedVideoStylePresets = images.map((image, id) => ({
+		id: id + 1,
+		name: 'overlay',
+		data: {
+			videoStyle: {
+				styles: [
+					{
+						target: 'global',
+						categories: [
+							{
+								styles: [
+									{ id: 'overlay-custom-css', value: 'opacity:1; background-image:' + image }
+								]
+							}
+						]
+					},
+					{ target: 'arabic', categories: [] }
+				]
+			}
+		}
+	}));
+	expect(mergeSettings(settings, { savedVideoStylePresets })).toBe(0);
+	const rows = settings.savedVideoStylePresets.map(({ data }) => {
+		const styles = globals(pruneLocal(JSON.parse(JSON.stringify(data))));
+		applyNativeCss({ id: 'global', styles, z: 0, runs: [] }, [1920, 1080]);
+		return styles['overlay-svg'];
+	});
+	expect(rows).toEqual([svg, png + '\n' + svg, undefined]);
+	expect(() => validatePreset(settings.savedVideoStylePresets[0].data)).toThrow();
+
+	settings.legacySettingsImported = true;
+	expect(await presetRepairs(settings)).toBeUndefined();
+	expect(readTextFile).not.toHaveBeenCalled();
+	settings.legacyPresetRepairPending = true;
+	vi.mocked(readTextFile).mockResolvedValue(JSON.stringify({ savedVideoStylePresets }));
+	expect(await presetRepairs(settings)).toBeUndefined();
+	const [first, edited] = settings.savedVideoStylePresets;
+	first.name = 'Renamed';
+	first.thumbnail = 'kept.jpg';
+	const key = 'overlay-custom-css';
+	const css = globals(first.data)[key];
+	globals(first.data)[key] = 'opacity:1';
+	globals(edited.data)[key] = 'opacity:0.5';
+	settings.savedVideoStylePresets.pop();
+	const repair = (await presetRepairs(settings))!;
+	expect(repair.previous).toBe(settings.savedVideoStylePresets);
+	expect(globals(first.data)[key]).toBe('opacity:1');
+	expect(repair.next).toHaveLength(2);
+	expect(repair.next[0]).toMatchObject({ name: 'Renamed', thumbnail: 'kept.jpg' });
+	expect(globals(repair.next[0].data)[key]).toBe(css);
+	expect(repair.next[1]).toBe(edited);
+	settings.savedVideoStylePresets = repair.next;
+	expect(await presetRepairs(settings)).toBeUndefined();
 });
 
 it('isolates malformed presets and deduplicates valid ones', () => {

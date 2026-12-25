@@ -2,6 +2,9 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
+import { fillPresetThumbnails } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/localActions';
+import { exists } from '@tauri-apps/plugin-fs';
+import { presetRepairs } from '$lib/services/project/migration/settings';
 import * as migration from '$lib/services/project/migration/transfer';
 import '../../../../../src/app.css';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -15,6 +18,11 @@ import { VersionService } from '$lib/services/app/VersionService.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 
+vi.mock('$lib/components/projectEditor/tabs/styleEditor/presets/actions/localActions', {
+	spy: true
+});
+vi.mock('@tauri-apps/plugin-fs', { spy: true });
+vi.mock('$lib/services/project/migration/settings', { spy: true });
 vi.mock('$lib/services/project/migration/transfer', { spy: true });
 const ui = globalState.uiState;
 const original = globalState.settings;
@@ -165,6 +173,53 @@ test('preserves input on a compact RTL form when a request fails', async () => {
 	await expect
 		.element(reopened.getByRole('alert'))
 		.toHaveTextContent(new Intl.NumberFormat('ar', { style: 'unit', unit: 'second' }).format(42));
+});
+
+test('generates only missing local preset thumbnails from About', async () => {
+	ui.settingsTab = 'about';
+	const settings = globalState.settings!;
+	vi.mocked(exists).mockImplementation(async (path) => path === 'kept.jpg');
+	settings.savedVideoStylePresets = [
+		{ id: 1, thumbnail: 'kept.jpg' },
+		{ id: 2 },
+		{ id: 3, thumbnail: 'lost.jpg' }
+	] as Settings['savedVideoStylePresets'];
+	vi.mocked(fillPresetThumbnails).mockImplementationOnce(async (previous, targets, progress) => {
+		progress(1);
+		settings.savedVideoStylePresets = previous.map((item) => ({ ...item, thumbnail: 'kept.jpg' }));
+		return targets.length;
+	});
+	const view = render(SettingsModal, { resolve: vi.fn() });
+	const generate = view.getByRole('button', { name: 'Generate local preset thumbnails' });
+	await expect.element(generate).toBeVisible();
+	expect(generate.element().previousElementSibling?.textContent).toContain(
+		'Generate missing thumbnails'
+	);
+	await generate.click();
+	await expect.element(generate).not.toBeInTheDocument();
+	expect(vi.mocked(fillPresetThumbnails).mock.calls[0][1].map((p) => p.id)).toEqual([2, 3]);
+});
+
+test('offers a one-time preset repair below thumbnails only for affected installations', async () => {
+	ui.settingsTab = 'about';
+	const settings = globalState.settings!;
+	settings.legacySettingsImported = true;
+	const initial = render(SettingsModal, { resolve: vi.fn() });
+	expect(initial.container.textContent).not.toContain('Fix presets');
+	cleanup();
+	settings.legacyPresetRepairPending = true;
+	const previous = settings.savedVideoStylePresets;
+	vi.mocked(presetRepairs).mockResolvedValueOnce({ previous, next: [] });
+	const view = render(SettingsModal, { resolve: vi.fn() });
+	const fix = view.getByRole('button', { name: 'Fix presets' });
+	await expect.element(fix).toBeVisible();
+	expect(fix.element().previousElementSibling?.textContent).toContain(
+		'Generate missing thumbnails'
+	);
+	await fix.click();
+	await expect.element(fix).not.toBeInTheDocument();
+	expect(Settings.save).toHaveBeenCalledWith([]);
+	expect(settings.legacyPresetRepairPending).toBe(false);
 });
 
 test('aligns About actions, opens only an offered update above settings and resumes pending transfers', async () => {

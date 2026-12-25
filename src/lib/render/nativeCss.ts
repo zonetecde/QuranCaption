@@ -35,9 +35,10 @@ export function unsupportedNativeCss(
 	if (/[{}]/.test(text)) return [text.match(/@[\w-]+/)?.[0] ?? ''];
 	const overlay = field === 'overlay-custom-css';
 	const fullFrame =
-		overlay && /background-image\s*:\s*url\(\s*['"]?data:image\/svg\+xml,/i.test(text);
+		overlay &&
+		/background-image\s*:\s*url\(\s*['"]?data:image\/(?:svg\+xml,|png;base64,)/i.test(text);
 	const ignored = new Set<string>();
-	const entries = text.split(';').map((entry) => entry.trim());
+	const entries = text.split(/;(?!base64,)/i).map((entry) => entry.trim());
 	for (const entry of entries) {
 		const rule = /^@[\w-]+/.exec(entry);
 		if (rule) {
@@ -118,7 +119,7 @@ export function applyNativeCss(row: Layer, size: number[]): void {
 		[css, false]
 	] as const) {
 		if (typeof text !== 'string' || /[{}]/.test(text)) continue;
-		for (const entry of text.replace(/\/\*[\s\S]*?\*\//g, '').split(';')) {
+		for (const entry of text.replace(/\/\*[\s\S]*?\*\//g, '').split(/;(?!base64,)/i)) {
 			const pair = /^([a-z-]+)\s*:\s*(.+)$/is.exec(entry.trim());
 			if (!pair) continue;
 			const name = pair[1].toLowerCase();
@@ -159,10 +160,17 @@ export function applyNativeCss(row: Layer, size: number[]): void {
 			if ((k === 'mask-image' || k === '-webkit-mask-image') && t === 'none')
 				s['background-overlay-mode'] = 'uniform';
 			if (k === 'background-image') {
-				const image = /^url\(\s*(['"]?)data:image\/svg\+xml,(.+?)\1\s*\)$/is.exec(v);
-				if (image && image[2].length <= 256 * 1024) {
+				const png = /^url\(\s*['"]?data:image\/png;base64,([a-z0-9+/]+=*)['"]?\s*\)\s*,\s*/i.exec(
+					v
+				);
+				const image = /^url\(\s*(['"]?)data:image\/svg\+xml,(.+?)\1\s*\)$/is.exec(
+					v.slice(png?.[0].length ?? 0)
+				);
+				if (image && v.length <= 256 * 1024) {
 					try {
-						s['overlay-svg'] = decodeURIComponent(image[2]);
+						const svg = decodeURIComponent(image[2]);
+						// Les deux couches partagent la même clé de cache dans le moteur natif.
+						s['overlay-svg'] = png ? 'data:image/png;base64,' + png[1] + '\n' + svg : svg;
 					} catch {
 						// Une URL incomplète pendant la saisie ne doit pas bloquer le lecteur.
 					}

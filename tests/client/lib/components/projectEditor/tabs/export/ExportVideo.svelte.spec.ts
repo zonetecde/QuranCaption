@@ -30,8 +30,13 @@ import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { VersionService } from '$lib/services/app/VersionService.svelte';
 import { appDataDir, join } from '@tauri-apps/api/path';
 
+import { isAndroid } from '$lib/platform/capabilities';
+
+const androidInvoke = vi.hoisted(() => vi.fn());
+
 vi.mock('@tauri-apps/api/core', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/core')>()),
+	...(import.meta.env.TAURI_ENV_PLATFORM === 'android' ? { invoke: androidInvoke } : {}),
 	convertFileSrc: () => 'about:blank'
 }));
 vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async () => ({
@@ -118,6 +123,38 @@ afterEach(() => {
 	globalState.currentProject = null;
 	globalState.settings = undefined;
 });
+
+test.runIf(isAndroid)(
+	'disables unavailable Android codecs and rechecks them when the frame rate changes',
+	async () => {
+		const invoke = androidInvoke.mockResolvedValue(['h264']);
+		try {
+			const opts = globalState.getExportState;
+			opts.videoCodec = 'h265';
+			opts.fps = 30;
+			const { container } = render(ExportVideo);
+			const hevc = container.querySelector<HTMLOptionElement>('option[value="h265"]')!;
+			await vi.waitFor(() => expect(hevc.disabled).toBe(true));
+			expect(container.querySelector<HTMLOptionElement>('option[value="h264"]')!.disabled).toBe(
+				false
+			);
+			expect(opts.videoCodec).toBe('h265');
+			expect(container.querySelector('footer')?.textContent).toContain('Not available');
+			invoke.mockResolvedValue(['h264', 'h265']);
+			opts.fps = 24;
+			await vi.waitFor(() =>
+				expect(
+					invoke.mock.calls.some(
+						([cmd, args]) => cmd === 'android_video_formats' && args.rate.fps === 24
+					)
+				).toBe(true)
+			);
+			expect(hevc.disabled).toBe(false);
+		} finally {
+			androidInvoke.mockReset();
+		}
+	}
+);
 
 test.each([ExportVideo, ExportImages])(
 	'preserves the end of subtitles after a shorter audio clip',

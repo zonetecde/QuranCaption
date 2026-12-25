@@ -7557,6 +7557,22 @@ type RootTranslation = {
 			 */
 			idea: string;
 			/**
+			 * G​e​n​e​r​a​t​e​ ​l​o​c​a​l​ ​p​r​e​s​e​t​ ​t​h​u​m​b​n​a​i​l​s
+			 */
+			presetThumbnails: string;
+			/**
+			 * P​r​e​s​e​t​ ​t​h​u​m​b​n​a​i​l​s​ ​g​e​n​e​r​a​t​e​d
+			 */
+			presetThumbnailsReady: string;
+			/**
+			 * F​i​x​ ​p​r​e​s​e​t​s
+			 */
+			fixPresets: string;
+			/**
+			 * P​r​e​s​e​t​s​ ​r​e​p​a​i​r​e​d
+			 */
+			presetsFixed: string;
+			/**
 			 * L​e​a​v​e​ ​a​ ​r​e​v​i​e​w
 			 */
 			review: string;
@@ -14154,9 +14170,17 @@ type RootTranslation = {
 			 */
 			rename: string;
 			/**
+			 * R​e​g​e​n​e​r​a​t​e​ ​t​h​u​m​b​n​a​i​l
+			 */
+			regenerateThumbnail: string;
+			/**
 			 * A​u​t​o​m​a​t​i​c​ ​p​r​e​v​i​e​w
 			 */
 			preview: string;
+			/**
+			 * C​l​i​c​k​ ​t​h​e​ ​p​r​e​s​e​t​ ​t​o​ ​m​a​t​c​h​ ​t​r​a​n​s​l​a​t​i​o​n​ ​s​t​y​l​e​s
+			 */
+			matchTranslations: string;
 			/**
 			 * H​o​v​e​r​ ​t​o​ ​p​r​e​v​i​e​w​ ​·​ ​C​l​i​c​k​ ​t​o​ ​c​o​n​f​i​g​u​r​e
 			 */
@@ -27162,6 +27186,22 @@ export type TranslationFunctions = {
 			 */
 			idea: () => LocalizedString;
 			/**
+			 * Generate local preset thumbnails
+			 */
+			presetThumbnails: () => LocalizedString;
+			/**
+			 * Preset thumbnails generated
+			 */
+			presetThumbnailsReady: () => LocalizedString;
+			/**
+			 * Fix presets
+			 */
+			fixPresets: () => LocalizedString;
+			/**
+			 * Presets repaired
+			 */
+			presetsFixed: () => LocalizedString;
+			/**
 			 * Leave a review
 			 */
 			review: () => LocalizedString;
@@ -33594,9 +33634,17 @@ export type TranslationFunctions = {
 			 */
 			rename: () => LocalizedString;
 			/**
+			 * Regenerate thumbnail
+			 */
+			regenerateThumbnail: () => LocalizedString;
+			/**
 			 * Automatic preview
 			 */
 			preview: () => LocalizedString;
+			/**
+			 * Click the preset to match translation styles
+			 */
+			matchTranslations: () => LocalizedString;
 			/**
 			 * Hover to preview · Click to configure
 			 */

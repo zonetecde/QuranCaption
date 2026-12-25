@@ -99,38 +99,29 @@ impl Drop for Pipe {
     }
 }
 
-/// Vérifie que le Mac peut ouvrir une session VideoToolbox pour ce format réel.
-#[cfg(target_os = "macos")]
-fn videotoolbox_available(
-    name: &str,
-    width: u32,
-    height: u32,
-    fps: FrameRate,
-) -> Result<bool, String> {
+/// Teste le codec demandé à la résolution et à la cadence de l'export.
+fn hardware_available(name: &str, width: u32, height: u32, fps: FrameRate) -> Result<bool, String> {
     let source = format!("color=size={width}x{height}:rate={fps}");
-    let test = command("ffmpeg")?
-        .args([
-            "-v",
-            "error",
-            "-nostdin",
-            "-f",
-            "lavfi",
-            "-i",
-            &source,
-            "-frames:v",
-            "1",
-            "-c:v",
-            name,
-            "-pix_fmt",
-            "yuv420p",
-            "-allow_sw",
-            "0",
-            "-f",
-            "null",
-            "-",
-        ])
-        .output()
-        .map_err(err)?;
+    let mut test = command("ffmpeg")?;
+    test.args([
+        "-v",
+        "error",
+        "-nostdin",
+        "-f",
+        "lavfi",
+        "-i",
+        &source,
+        "-frames:v",
+        "1",
+        "-c:v",
+        name,
+        "-pix_fmt",
+        "yuv420p",
+    ]);
+    if name.ends_with("_videotoolbox") {
+        test.args(["-allow_sw", "0"]);
+    }
+    let test = test.args(["-f", "null", "-"]).output().map_err(err)?;
     if !test.status.success() {
         log::warn!(
             "{name} unavailable: {}",
@@ -154,24 +145,34 @@ pub fn encoder(
     } else {
         ExportPerformanceProfile::Balanced
     };
-    let choose = |hardware| {
-        if codec == "h265" {
-            codec::choose_h265_codec(hardware, width as i32, height as i32, profile)
-        } else {
-            codec::choose_best_codec(hardware, width as i32, height as i32, profile)
-        }
-    };
-    // Sous Linux, FFmpeg peut annoncer QSV ou AMF sans pilote utilisable.
-    let selected = choose(!cfg!(target_os = "linux"));
-    #[cfg(target_os = "macos")]
-    let selected = if selected.0.ends_with("_videotoolbox")
-        && !videotoolbox_available(&selected.0, width, height, fps)?
-    {
-        choose(false)
+    let select = if codec == "h265" {
+        codec::choose_h265_codec
     } else {
-        selected
+        codec::choose_best_codec
     };
-    let (name, options, extra) = selected;
+    let mut hardware = None;
+    if !cfg!(target_os = "linux") && matches!(profile, ExportPerformanceProfile::Balanced) {
+        let prefix = if codec == "h265" { "hevc_" } else { "h264_" };
+        for name in codec::probe_hw_encoders() {
+            if !name.starts_with(prefix)
+                || (name == "h264_nvenc"
+                    && !codec::supports_h264_nvenc_dimensions(width as i32, height as i32))
+            {
+                continue;
+            }
+            if hardware_available(&name, width, height, fps)? {
+                hardware = Some(name);
+                break;
+            }
+        }
+    }
+    let (name, options, extra) = select(
+        hardware.as_deref(),
+        width as i32,
+        height as i32,
+        fps.rounded(),
+        profile,
+    );
     log::info!("encoder: {name}, {width}x{height} at {fps} fps");
     let mut args = vec!["-c:v".into(), name];
     if let Some(Some(preset)) = extra.get("preset") {

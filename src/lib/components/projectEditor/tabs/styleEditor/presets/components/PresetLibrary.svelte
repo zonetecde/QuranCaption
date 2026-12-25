@@ -26,6 +26,8 @@
 		exportPortable
 	} from '../actions/localActions';
 	import { importStylesFromFile, resetStyles } from '../actions/importActions';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import PresetDraft from './PresetDraft.svelte';
 	import PublishForm from './PublishForm.svelte';
 	import PresetCard from './PresetCard.svelte';
@@ -56,7 +58,8 @@
 					.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 			: ui.communityPresets.filter((p) => p.product === product)
 	);
-	let mode = $state<'hover' | 'apply' | 'save' | 'export'>();
+	let actions: ReturnType<typeof ContextMenu>;
+	let mode = $state<'hover' | 'apply' | 'save' | 'export' | 'thumbnail'>();
 	let selected = $state.raw<Card>();
 	let source = $state.raw<VideoStyleFileData>();
 	let menu = $state.raw<SavedVideoStylePreset>();
@@ -64,7 +67,7 @@
 		failure = $state(false);
 	let request: AbortController | undefined;
 	let offline = $state(false);
-	const panel = $derived(!!mode && mode !== 'hover');
+	const panel = $derived(!!mode && mode !== 'hover' && mode !== 'thumbnail');
 	const hidden = $derived(panel || (ui.publishMode && display.compact));
 	/** @returns {void} Annule les réponses en vol sans perdre le défilement. */
 	function clear() {
@@ -75,7 +78,7 @@
 		failure = false;
 		ui.preview = undefined;
 		tools = false;
-		menu = undefined;
+		actions?.close();
 	}
 	/** @param {Card} item Carte quittée. @returns {void} Conserve une configuration épinglée. */
 	function leave(item: Card) {
@@ -83,7 +86,7 @@
 	}
 	/** @param {Card} item Carte. @param {boolean} hover Survol temporaire. @returns {Promise<void>} Seul le dernier choix reste visible. */
 	async function choose(item: Card, hover: boolean) {
-		if (ui.publishMode) return;
+		if (ui.publishMode || (hover && mode === 'thumbnail')) return;
 		if (mode === 'hover' && selected === item && !failure && !hover) {
 			mode = 'apply';
 			return;
@@ -117,10 +120,12 @@
 			mode = 'apply';
 		}
 	}
-	/** @param {Card} card Preset local ou copie enregistrée. @returns {void} Ouvre ses actions. */
-	function manage(card: Card) {
-		clear();
+	/** @param {Card} card Preset local ou copie enregistrée. @param {MouseEvent} event Clic d'ouverture.
+	 * @returns {void} Ouvre les actions près de la carte. */
+	function manage(card: Card, event: MouseEvent) {
+		if (mode) clear();
 		menu = 'data' in card ? card : local.find((p) => p.communityPresetId === card.id);
+		if (menu) actions.show(event);
 	}
 	/** @param {SavedVideoStylePreset} item Preset privé. @returns {Promise<void>} Renommage sans écrasement. */
 	async function rename(item: SavedVideoStylePreset) {
@@ -138,7 +143,7 @@
 	/** @returns {void} Ferme uniquement la vue active. */
 	function back() {
 		if (ui.publishMode) closePublishForm();
-		else if (mode || menu || tools) clear();
+		else if (mode || tools) clear();
 		else onBack();
 	}
 	onMount(() => {
@@ -181,7 +186,7 @@
 		if (mode === 'hover') clear();
 	}}
 	onkeydown={(e) => {
-		if (e.key === 'Escape' && (panel || menu || tools || ui.publishMode)) {
+		if (e.key === 'Escape' && (panel || tools || ui.publishMode)) {
 			e.preventDefault();
 			back();
 		}
@@ -257,53 +262,17 @@
 		{#if ui.autoPreview !== false && !(isAndroid && display.compact)}<footer>
 				{display.compact ? $copy.hold() : $copy.hover()}
 			</footer>{/if}
-		{#if tools || menu}
+		{#if tools}
 			<button class="shade" aria-label={$LL.common.close()} onclick={clear}></button>
 			<div class="actions bg-secondary">
-				{#if menu}
-					{@const item = menu}
-					<strong>{item.name}</strong>
-					{#if !item.communityPresetId}
-						<button onclick={() => rename(item).catch((e) => toast.error(String(e)))}
-							>{$copy.rename()}</button
-						>
-						<button
-							onclick={() => {
-								openPublishForm(item);
-								clear();
-							}}>{$copy.publish()}</button
-						>
-						{#if project.projectEditorState.stylesEditor.activeLocalPresetId === item.id}
-							<button
-								onclick={() => {
-									clear();
-									void updatePreset().catch((e) => toast.error(String(e)));
-								}}>{$LL.style.updatePreset()}</button
-							>
-						{/if}
-					{/if}
-					<button
-						onclick={() => {
-							void exportPortable(item.name, item.data).catch((e) => toast.error(String(e)));
-							clear();
-						}}>{$LL.common.export()}</button
-					>
-					<button
-						onclick={() => {
-							void deletePreset(item).catch((e) => toast.error(String(e)));
-							clear();
-						}}>{$LL.common.delete()}</button
-					>
-				{:else}
-					<button onclick={openFile}>{$LL.common.import()}</button>
-					<button onclick={() => create('export')}>{$LL.style.exportFile()}</button>
-					<button
-						onclick={() => {
-							clear();
-							void resetStyles(project);
-						}}>{$LL.common.reset()}</button
-					>
-				{/if}
+				<button onclick={openFile}>{$LL.common.import()}</button>
+				<button onclick={() => create('export')}>{$LL.style.exportFile()}</button>
+				<button
+					onclick={() => {
+						clear();
+						void resetStyles(project);
+					}}>{$LL.common.reset()}</button
+				>
 				<button onclick={clear}>{$LL.common.close()}</button>
 			</div>
 		{/if}
@@ -330,6 +299,61 @@
 		</div>
 	{/if}
 </div>
+
+<ContextMenu bind:this={actions}>
+	{#if menu}
+		{@const item = menu}
+		{#if !item.communityPresetId}
+			<Item onclick={() => rename(item).catch((e) => toast.error(String(e)))}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined" aria-hidden="true">edit</span>{$copy.rename()}
+				</div>
+			</Item>
+			<Item
+				onclick={() => {
+					openPublishForm(item);
+					clear();
+				}}
+			>
+				<div class="btn-icon">
+					<span class="material-icons-outlined" aria-hidden="true">upload</span>{$copy.publish()}
+				</div>
+			</Item>
+			{#if project.projectEditorState.stylesEditor.activeLocalPresetId === item.id}
+				<Item onclick={() => updatePreset().catch((e) => toast.error(String(e)))}>
+					<div class="btn-icon">
+						<span class="material-icons-outlined" aria-hidden="true">save</span
+						>{$LL.style.updatePreset()}
+					</div>
+				</Item>
+			{/if}
+		{/if}
+		<Item
+			onclick={() => {
+				clear();
+				selected = item;
+				source = item.data;
+				mode = 'thumbnail';
+			}}
+		>
+			<div class="btn-icon">
+				<span class="material-icons-outlined" aria-hidden="true">photo_camera</span
+				>{$copy.regenerateThumbnail()}
+			</div>
+		</Item>
+		<Item onclick={() => exportPortable(item.name, item.data).catch((e) => toast.error(String(e)))}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined" aria-hidden="true">file_download</span
+				>{$LL.common.export()}
+			</div>
+		</Item>
+		<Item onclick={() => deletePreset(item).catch((e) => toast.error(String(e)))}>
+			<div class="btn-icon text-red-500">
+				<span class="material-icons-outlined" aria-hidden="true">delete</span>{$LL.common.delete()}
+			</div>
+		</Item>
+	{/if}
+</ContextMenu>
 
 <style>
 	.library-panel,

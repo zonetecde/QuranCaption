@@ -18,6 +18,7 @@
 	} from '$lib/services/styles/StylePresetApplicationService';
 	import {
 		prune,
+		pruneLocal,
 		packPreset,
 		personal,
 		globals,
@@ -25,6 +26,7 @@
 	} from '$lib/services/styles/presetFiles';
 	import {
 		presetScene,
+		presetHoverTime,
 		coverImage,
 		presetCoverTimes,
 		type Variant
@@ -35,7 +37,13 @@
 	} from '$lib/services/styles/StylePresetLibraryService';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { library } from '$lib/services/translations/translationCatalog.svelte';
-	import { savePreset, saveThumbnail, exportPortable } from '../actions/localActions';
+	import {
+		savePreset,
+		saveThumbnail,
+		exportPortable,
+		persistPresets,
+		discardThumbnail
+	} from '../actions/localActions';
 	import { publishPreset } from '../actions/publishActions';
 	import {
 		getDefaultPresetName,
@@ -54,7 +62,7 @@
 		close
 	}: {
 		source: VideoStyleFileData;
-		mode: 'apply' | 'publish' | 'save' | 'export' | 'hover';
+		mode: 'apply' | 'publish' | 'save' | 'export' | 'hover' | 'thumbnail';
 		name?: string;
 		localId?: number | null;
 		community?: CommunityStylePreset;
@@ -173,7 +181,8 @@
 				if (k.includes('ayah-container')) delete global!.curves![k];
 		}
 		const omitted = new Set<string>();
-		return { data: prune(data, omitted), omitted: [...omitted] };
+		const filter = !creating && localId !== null ? pruneLocal : prune;
+		return { data: filter(data, omitted), omitted: [...omitted] };
 	});
 	const choices = $derived(selection.data);
 	const readingFont = $derived(
@@ -231,6 +240,22 @@
 			);
 			if (signal.aborted) return;
 			if (!current()) throw Error($LL.style.regeneratePreviewWarning());
+			if (mode === 'thumbnail' && localId != null) {
+				const previous = globalState.settings!.savedVideoStylePresets;
+				const at = presetHoverTime(scene, initialTime) ?? initialTime;
+				const thumbnail = await saveThumbnail(await coverImage(scene, at, signal));
+				try {
+					if (signal.aborted || !current()) return;
+					await persistPresets(
+						previous,
+						previous.map((item) => (item.id === localId ? { ...item, thumbnail } : item))
+					);
+					toast.success($LL.style.stylePresetSaved());
+				} finally {
+					await discardThumbnail(thumbnail);
+				}
+				return;
+			}
 			ui.preview = scene;
 			ui.previewLabel = temporary ? $copy.sample() : publish ? $copy.cover() : title;
 			const image =
@@ -243,6 +268,10 @@
 			if (!signal.aborted) error = String(e);
 		} finally {
 			if (!signal.aborted) loading = false;
+			if (!signal.aborted && mode === 'thumbnail') {
+				if (error) toast.error(error);
+				close();
+			}
 		}
 	}
 
@@ -271,6 +300,13 @@
 	});
 	$effect(() => {
 		ui.previewMode = mode === 'hover' || mode === 'apply' ? mode : undefined;
+		ui.previewHint =
+			mode === 'hover' &&
+			tracks.length > 0 &&
+			source.translations.length > 0 &&
+			(tracks.length > 1 || source.translations.length > 1)
+				? $copy.matchTranslations()
+				: undefined;
 	});
 	let scene = $state.raw<typeof ui.preview>();
 	$effect(() => {
@@ -285,6 +321,7 @@
 	onDestroy(() => {
 		controller.abort();
 		ui.previewMode = undefined;
+		ui.previewHint = undefined;
 		if (cover) URL.revokeObjectURL(cover);
 		ui.preview = undefined;
 	});
@@ -348,7 +385,7 @@
 	onpointercancel={() => (comparing = false)}
 	onblur={() => (comparing = false)}
 />
-{#if mode !== 'hover'}
+{#if mode !== 'hover' && mode !== 'thumbnail'}
 	<div class="draft bg-secondary text-primary">
 		<header>
 			<button aria-label={$LL.common.back()} onclick={close}

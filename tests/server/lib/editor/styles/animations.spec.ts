@@ -16,6 +16,7 @@ import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { listCaptionRuns, nativeCaptions, resolveWordGuides } from '$lib/render/nativeCaptions';
 import { Quran, Verse, type Surah } from '$lib/classes/quran/Quran';
+import { RiwayahProvider } from '$lib/services/quran/RiwayahProvider';
 import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
 import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
@@ -730,6 +731,36 @@ it('round trips stacked word effects and local overrides in the current format',
 	expect(restored.getEffectiveValue('animation-11', 1)).toBe('');
 	expect(restored.getEffectiveValue('animation-11', 2)).toBe(local);
 	expect(readStyles(saved, true)[0].getEffectiveValue('animation-11', 2)).toBe(slot);
+});
+
+it('suppresses Hafs word guides in Warsh without clearing the saved choices', ({
+	onTestFinished
+}) => {
+	const slice = vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue({
+		text: 'وَأَنْ',
+		words: ['وَأَنْ'],
+		sourceWordIndexes: [[0, 1]],
+		suffix: '',
+		targetAyahs: [1],
+		relation: 'mapped'
+	});
+	const number = vi.spyOn(RiwayahProvider, 'getTranslationVerseNumber').mockReturnValue('1');
+	onTestFinished(() => {
+		slice.mockRestore();
+		number.mockRestore();
+	});
+	const { project, styles } = target();
+	styles!.setStyle('word-phonetics', true);
+	styles!.setStyle('word-translation', true);
+	styles!.setStyle('riwayah', 'Warsh');
+	const row = nativeCaptions(project, 30, [1000, 1100])[0].rows.find((r) => r.id === 'arabic')!;
+	expect(row.styles).toMatchObject({ 'word-phonetics': false, 'word-translation': false });
+	expect(row.runs.some((run) => run.wordSource)).toBe(false);
+	styles!.setStyle('riwayah', 'Hafs');
+	const restored = nativeCaptions(project, 30, [1000, 1100])[0].rows.find(
+		(r) => r.id === 'arabic'
+	)!;
+	expect(restored.runs.some((run) => run.wordSource)).toBe(true);
 });
 
 it('aligns phonetics and translations to source indices after reopening a partial verse', async () => {

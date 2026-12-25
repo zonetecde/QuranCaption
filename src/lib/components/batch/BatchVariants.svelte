@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { startRun, finishRun, type BatchRun } from '$lib/services/export/batchRuns';
 	import { isAndroid } from '$lib/platform/capabilities';
+	import { androidVideoFormats } from '$lib/services/export/videoEncoding';
 	import ExportFolderPicker from '../projectEditor/tabs/export/ExportFolderPicker.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import Icon from '../shared/Icon.svelte';
@@ -92,7 +93,13 @@
 	});
 	let preset = $state<SavedVideoStylePreset | null>(null);
 
+	let formats = $state.raw<string[]>();
 	onMount(() => {
+		// Les dimensions de chaque projet seront vérifiées à l'export.
+		if (isAndroid)
+			void androidVideoFormats(1280, 720, 30, 0)
+				.then((result) => (formats = result))
+				.catch(console.warn);
 		variants = draft ?? $state.snapshot(batch.variants);
 		projectId = items[0]?.projectId;
 		pick(0);
@@ -469,8 +476,10 @@
 			<h3>{m('outputOptions')}</h3>
 			<label class="param"
 				>{$LL.export.videoCodec()}<select bind:value={variant.codec}
-					><option value={undefined}>—</option><option value="h264">H.264</option><option
-						value="h265">H.265</option
+					><option value={undefined}>—</option><option
+						disabled={!!formats && !formats.includes('h264')}
+						value="h264">H.264</option
+					><option disabled={!!formats && !formats.includes('h265')} value="h265">H.265</option
 					></select
 				></label
 			>

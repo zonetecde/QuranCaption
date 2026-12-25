@@ -12,13 +12,15 @@ import { prepareRenderResources } from '$lib/services/export/prepareRender';
  * @param {number} timeMs Instant absolu en millisecondes.
  * @param {ReadonlySet<number>} included Éléments personnalisés retenus pour la publication.
  * @param {AbortSignal} signal Annulation du formulaire ou remplacement de la demande.
- * @returns {Promise<Blob>} JPEG aux dimensions du projet.
+ * @param {boolean} [landscape] Fond commun et format réduit pour la bibliothèque locale.
+ * @returns {Promise<Blob>} JPEG de la composition.
  */
 export async function renderPresetPreview(
 	source: Project,
 	timeMs: number,
 	included: ReadonlySet<number>,
-	signal: AbortSignal
+	signal: AbortSignal,
+	landscape = false
 ): Promise<Blob> {
 	const project = source.clone();
 	await prepareRenderResources(project, signal);
@@ -34,6 +36,27 @@ export async function renderPresetPreview(
 	caption.rows = caption.rows.filter(
 		({ id }) => !id.startsWith('custom:') || included.has(Number(id.slice(7)))
 	);
+	if (landscape) {
+		const [w, h] = caption.output;
+		const scale = 512 / Math.max(w, h);
+		caption.output = [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))];
+		caption.rows.push({
+			id: 'overlay-svg',
+			z: Math.min(0, ...caption.rows.map((row) => row.z)) - 1,
+			runs: [],
+			styles: {
+				stretch: true,
+				bitmap: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">
+					<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#142943"/><stop offset=".65" stop-color="#628ca0"/><stop offset="1" stop-color="#edbf8b"/></linearGradient></defs>
+					<rect width="640" height="360" fill="url(#sky)"/>
+					<circle cx="383" cy="85" r="22" fill="#ffebbf"/>
+					<path fill="#395c72" d="M0 160L96 116 220 213 286 172 383 241 519 123 640 193V360H0Z"/>
+					<path fill="#234457" d="M0 213L81 171 169 225 245 200 379 269 505 194 640 242V360H0Z"/>
+					<path fill="#102c3c" d="M0 231Q196 327 356 288T640 196V360H0Z"/>
+				</svg>`
+			}
+		});
+	}
 	const media = nativeMedia(project, fps);
 	media.videos = media.videos.filter(({ id, image }) => !image || included.has(id));
 	media.audios = [];

@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { presetHoverTime } from '$lib/services/styles/presetScene';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isIOS } from '$lib/platform/capabilities';
@@ -135,28 +135,11 @@
 	);
 	const hover = $derived.by(() => {
 		if (!presetMode) return transitionHover;
-		const track = globalState.presetLibrary.preview!.content.timeline.getSubtitleTrack();
-		const cursor = globalState.getTimelineState.cursorPosition;
-		let nearest: ClipWithTranslation | undefined;
-		let distance = Infinity;
-		for (const clip of track.clips) {
-			if (
-				!(clip instanceof ClipWithTranslation) ||
-				clip.endTime <= clip.startTime ||
-				!clip.text.trim()
-			)
-				continue;
-			if (clip.startTime <= cursor && cursor < clip.endTime) return undefined;
-			const gap = Math.max(clip.startTime - cursor, cursor - clip.endTime);
-			if (gap < distance) {
-				nearest = clip;
-				distance = gap;
-			}
-		}
-		if (!nearest) return undefined;
-		// Seule la surface vidéo se déplace, comme lors du survol d'une transition.
-		const range = track.getVisualMergeGroupForClipId(nearest.id) ?? nearest;
-		return { time: (range.startTime + range.endTime) / 2, auditionEnd: undefined };
+		const time = presetHoverTime(
+			globalState.presetLibrary.preview!,
+			globalState.getTimelineState.cursorPosition
+		);
+		return time === undefined ? undefined : { time, auditionEnd: undefined };
 	});
 	let unstableSources = '';
 	let lastSourceChange = 0;

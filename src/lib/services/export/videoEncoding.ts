@@ -1,5 +1,19 @@
 import type { ExportState } from '$lib/classes/project/ProjectEditorState.svelte';
 import { isAndroid } from '$lib/platform/capabilities';
+import { invoke } from '@tauri-apps/api/core';
+import { frameRate } from '$lib/core/time';
+
+/** @param {number} width Largeur de sortie. @param {number} height Hauteur de sortie.
+ * @param {number} fps Cadence du montage. @param {number} bitrate Débit en Mbit/s, zéro pour automatique.
+ * @returns {Promise<string[]>} Formats effectivement encodables par le téléphone. */
+export function androidVideoFormats(
+	width: number,
+	height: number,
+	fps: number,
+	bitrate: number
+): Promise<string[]> {
+	return invoke('android_video_formats', { width, height, rate: frameRate(fps), bitrate });
+}
 
 /** Valide uniquement les réglages actifs et neutralise les valeurs masquées.
  * @param {ExportState} state Paramètres du projet.

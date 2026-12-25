@@ -4,7 +4,7 @@ import { exists, readTextFile } from '@tauri-apps/plugin-fs';
 import Settings, { type SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 import { VideoStyle } from '$lib/classes/styles/VideoStyle.svelte';
 import { readStyles, readText, saveText } from '$lib/classes/styles/styleDocument';
-import { prune, validatePreset, resolution } from '$lib/services/styles/presetFiles';
+import { globals, prune, pruneLocal, resolution } from '$lib/services/styles/presetFiles';
 import { isLocale } from '$lib/i18n/i18n-util';
 import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/translations/WbwTranslationService';
 import { isAIReasoningMode } from '$lib/services/ai/AIReasoning';
@@ -66,8 +66,7 @@ function preset(old: LegacyPreset): SavedVideoStylePreset {
 			category: saveText(readText(block(clip.category.styles), true))
 		});
 	}
-	prune(data);
-	validatePreset(data);
+	pruneLocal(data, undefined, true);
 	return {
 		id,
 		name,
@@ -364,17 +363,52 @@ export function mergeSettings(settings: Settings, old: Fields): number {
 	return skipped;
 }
 
+/** @returns {Promise<object | undefined>} Paramètres V3 locaux sans métadonnées de classes. */
+async function readLegacySettings() {
+	const path = await join(await appDataDir(), 'settings.json');
+	if (!(await exists(path))) return;
+	const old = JSON.parse(await readTextFile(path), (k, v) =>
+		['__className', '__proto__', 'prototype', 'constructor'].includes(k) ? undefined : v
+	);
+	if (!old || typeof old !== 'object' || Array.isArray(old)) return;
+	return old;
+}
+
+/** @param {Settings} settings Préférences V4.
+ * @returns {Promise<{previous: SavedVideoStylePreset[], next: SavedVideoStylePreset[]} | undefined>} Décors perdus lors de la migration 4.0.0. */
+export async function presetRepairs(settings: Settings) {
+	if (!settings.legacyPresetRepairPending || !settings.legacySettingsImported) return;
+	const originals: LegacyPreset[] = (await readLegacySettings())?.savedVideoStylePresets;
+	if (!Array.isArray(originals)) return;
+	const previous = settings.savedVideoStylePresets;
+	const key = 'overlay-custom-css';
+	const next = previous.map((item) => {
+		const source = originals.find((p) => p?.id === item.id && p.createdAt === item.createdAt);
+		if (!source) return item;
+		try {
+			const fixed = preset(source).data;
+			const css = globals(fixed)[key];
+			if (typeof css !== 'string' || !/background-image\s*:/i.test(css)) return item;
+			// Reproduire le filtrage de la 4.0.0 pour épargner les décors retouchés.
+			const damaged = globals(prune(fixed))[key];
+			if (css === damaged || globals(item.data)[key] !== damaged) return item;
+			const data = JSON.parse(JSON.stringify(item.data));
+			globals(data)[key] = css;
+			return { ...item, data };
+		} catch {
+			return item;
+		}
+	});
+	if (next.some((item, i) => item !== previous[i])) return { previous, next };
+}
+
 /** @param {Settings} settings Instance chargée dans la fenêtre principale.
  * @returns {Promise<void>} Reprise locale unique, indépendante du transfert des projets. */
 export async function migrateSettings(settings: Settings) {
 	if (settings.legacySettingsImported) return;
 	try {
-		const path = await join(await appDataDir(), 'settings.json');
-		if (!(await exists(path))) return;
-		const old = JSON.parse(await readTextFile(path), (k, v) =>
-			['__className', '__proto__', 'prototype', 'constructor'].includes(k) ? undefined : v
-		);
-		if (!old || typeof old !== 'object' || Array.isArray(old)) return;
+		const old = await readLegacySettings();
+		if (!old) return;
 		const skipped = mergeSettings(settings, old);
 		if (skipped) console.warn('Préréglages V3 non compatibles', skipped);
 		const token = [

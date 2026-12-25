@@ -1,3 +1,4 @@
+import { legacyEditionCandidates } from '$lib/classes/translations/Edition';
 import { normalizeTimedOverlayRanges } from './TimedOverlayRanges';
 import { editionInfo, presetProduct } from '$lib/classes/styles/VideoStylePresetSerializer';
 import type { PresetGroup, StyleName } from '$lib/classes/styles/types';
@@ -44,6 +45,35 @@ export function autoMatch(
 			if (map[track.name] || (key === 'language' && !track.language)) continue;
 			const i = available.findIndex((source) => source[key] === track[key]);
 			if (i >= 0) map[track.name] = available.splice(i, 1)[0].name;
+		}
+	}
+	if (!data.groups.includes('translations') || !tracks.length) return map;
+
+	// Une édition exacte peut désigner un style masqué, au détriment du seul style visible.
+	const rows = data.videoStyle.styles as { target: string; values: Record<string, unknown> }[];
+	const enabled = data.translations.filter((source) =>
+		rows.some((row) => row.target === source.name && row.values['show-subtitles'] !== false)
+	);
+	const editable = tracks.filter(({ name }) => {
+		const flags = layerFlags(content, name);
+		return !flags.hidden && !flags.locked;
+	});
+	if (!enabled.length || editable.some((t) => enabled.some((s) => s.name === map[t.name])))
+		return map;
+
+	// Ne changer qu’une affectation, en privilégiant l’équivalent V4 de l’édition V3.
+	for (const key of ['edition', 'language', 'rtl', 'any'] as const) {
+		for (const track of editable) {
+			const source = enabled.find((s) => {
+				if (key === 'edition') return legacyEditionCandidates[s.name]?.includes(track.name);
+				if (key === 'language') return track.language && s.language === track.language;
+				return key === 'any' || s.rtl === track.rtl;
+			});
+			if (!source) continue;
+			const previous = tracks.find((t) => map[t.name] === source.name);
+			if (previous) map[previous.name] = map[track.name];
+			map[track.name] = source.name;
+			return map;
 		}
 	}
 	return map;

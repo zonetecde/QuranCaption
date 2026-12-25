@@ -50,13 +50,16 @@ impl Gpu {
     /// Choisit un adaptateur capable de présenter sur la vraie surface, ou de rendre hors écran.
     pub fn new(window: Option<super::Window>, view: &View) -> Result<Self, String> {
         let mut errors = Vec::new();
-        for backend in [
+        for (backend, force_fallback_adapter) in [
             #[cfg(windows)]
-            Backends::DX12,
+            (Backends::DX12, false),
             #[cfg(target_os = "macos")]
-            Backends::METAL,
+            (Backends::METAL, false),
             #[cfg(not(target_os = "macos"))]
-            Backends::VULKAN,
+            (Backends::VULKAN, false),
+            // Dernier recours si le pilote graphique ne peut pas créer le périphérique.
+            #[cfg(windows)]
+            (Backends::DX12, true),
         ] {
             let instance = Instance::new(&InstanceDescriptor {
                 backends: backend,
@@ -65,15 +68,22 @@ impl Gpu {
             #[cfg(target_os = "linux")]
             let surface: Option<Surface<'static>> = None;
             #[cfg(not(target_os = "linux"))]
-            let surface = window
+            let surface = match window
                 .as_ref()
                 .map(|w| super::surface(&instance, w))
-                .transpose()?;
+                .transpose()
+            {
+                Ok(surface) => surface,
+                Err(e) => {
+                    errors.push(e);
+                    continue;
+                }
+            };
             let adapter =
                 match pollster::block_on(instance.request_adapter(&RequestAdapterOptions {
                     power_preference: PowerPreference::HighPerformance,
                     compatible_surface: surface.as_ref(),
-                    force_fallback_adapter: false,
+                    force_fallback_adapter,
                 })) {
                     Ok(a) => a,
                     Err(e) => {
@@ -109,9 +119,11 @@ impl Gpu {
             );
             let mut format = TextureFormat::Rgba8Unorm;
             let target = if let Some(s) = surface {
-                let mut config = s
-                    .get_default_config(&adapter, view.size[0], view.size[1])
-                    .ok_or("Surface")?;
+                let Some(mut config) = s.get_default_config(&adapter, view.size[0], view.size[1])
+                else {
+                    errors.push("Surface".to_string());
+                    continue;
+                };
                 format = s
                     .get_capabilities(&adapter)
                     .formats

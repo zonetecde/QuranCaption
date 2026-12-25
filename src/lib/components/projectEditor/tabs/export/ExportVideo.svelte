@@ -2,7 +2,7 @@
 	import { inputHistory } from '../../inputHistory';
 	import { choiceKeys } from '$lib/components/shared/choiceKeys';
 	import { videoFileExtension } from '$lib/constants/export';
-	import { videoEncoding } from '$lib/services/export/videoEncoding';
+	import { androidVideoFormats, videoEncoding } from '$lib/services/export/videoEncoding';
 	import { onMount } from 'svelte';
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
 	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
@@ -754,8 +754,45 @@
 				: 0)
 	);
 	const invalid = $derived(videoEncoding(opts, opts.videoCodec ?? pref.videoCodec).invalid);
+	let formats = $state.raw<string[]>();
+	let checking = $state(false);
+	$effect(() => {
+		if (!isAndroid) return;
+		const { width, height } = dim;
+		const { fps, bitrate } = opts;
+		formats = undefined;
+		checking = false;
+		if (!(fps >= 1 && fps <= 120)) return;
+		let cancelled = false;
+		checking = true;
+		const timer = setTimeout(async () => {
+			try {
+				const result = await androidVideoFormats(width, height, fps, bitrate || 0);
+				if (!cancelled) formats = result;
+			} catch (error) {
+				// En cas d'échec de la sonde, l'export vérifie à nouveau le codec.
+				console.warn(error);
+			} finally {
+				if (!cancelled) checking = false;
+			}
+		}, 350);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	});
+	const unavailable = $derived(
+		!!formats &&
+			!formats.includes(
+				opts.exportWithoutBackground
+					? opts.transparentExportFormat
+					: (opts.videoCodec ?? pref.videoCodec)
+			)
+	);
 	const valid = $derived(
-		groups.length > 0 &&
+		!checking &&
+			!unavailable &&
+			groups.length > 0 &&
 			groups.every((g) => g.length) &&
 			selection.every(
 				(r) => r.startTime >= 0 && r.endTime > r.startTime && r.endTime <= duration
@@ -1104,12 +1141,16 @@
 				>{/if}
 		</section>
 		<section>
-			<details open={opts.addRandomBackground || (!!invalid && invalid !== 'fps')}>
+			<details open={unavailable || opts.addRandomBackground || (!!invalid && invalid !== 'fps')}>
 				<summary>{$LL.export.advancedSettings()}</summary>
 				<label class="pair"
 					>{$LL.export.exportWithoutBackground()}<input
 						type="checkbox"
 						role="switch"
+						disabled={!opts.exportWithoutBackground &&
+							!!formats &&
+							!formats.includes('mov_prores_4444') &&
+							!formats.includes('webm_vp9_alpha')}
 						bind:checked={opts.exportWithoutBackground}
 					/></label
 				>
@@ -1117,7 +1158,11 @@
 					<p>{$LL.export.rendersOnlyOverlay()}</p>
 					<label
 						>{$LL.export.transparentExportFormat()}<select bind:value={opts.transparentExportFormat}
-							><option value="mov_prores_4444">{$LL.export.movQtrleRecommended()}</option><option
+							><option
+								disabled={!!formats && !formats.includes('mov_prores_4444')}
+								value="mov_prores_4444">{$LL.export.movQtrleRecommended()}</option
+							><option
+								disabled={!!formats && !formats.includes('webm_vp9_alpha')}
 								value="webm_vp9_alpha">{$LL.export.webmVp9()}</option
 							></select
 						></label
@@ -1138,7 +1183,9 @@
 									void Settings.save();
 								}
 							}}
-							><option value="h264">H.264 / AVC MP4</option><option value="h265"
+							><option disabled={!!formats && !formats.includes('h264')} value="h264"
+								>H.264 / AVC MP4</option
+							><option disabled={!!formats && !formats.includes('h265')} value="h265"
 								>H.265 / HEVC MP4</option
 							></select
 						></label
@@ -1248,7 +1295,11 @@
 		</section>
 	</aside>
 	<footer>
-		{#if !valid && !invalid}<p role="alert">
+		{#if checking}<p role="status">{$LL.export.videoCodec()} · {$LL.common.loading()}</p>
+		{:else if unavailable}<p role="alert">
+				{codec} · {$LL.editor.notAvailableLabel()} · {dim.width} × {dim.height} · {opts.fps} fps
+			</p>
+		{:else if !valid && !invalid}<p role="alert">
 				{groups.some((group) => !group.length) && marked > 0
 					? opts.exportOnlyRecitation
 						? d.noRecitation()

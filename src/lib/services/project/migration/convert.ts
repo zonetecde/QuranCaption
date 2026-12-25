@@ -5,7 +5,10 @@ import { durationBetweenMs } from '$lib/core/time';
 import { parseVerseKey, validQuranAlignment } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
 import { getTranslationTrimUnits } from '$lib/classes/translations/Translation.svelte';
-import type { Edition } from '$lib/classes/translations/Edition';
+import {
+	legacyEditionCandidates as candidates,
+	type Edition
+} from '$lib/classes/translations/Edition';
 import type { ClipData, ProjectFile } from '$lib/core/document';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { readRecitation, readSpeech, type LegacyClip, type Verses } from './readers';
@@ -48,15 +51,7 @@ type Legacy = {
 	};
 };
 export type Installed = { edition: Edition; verses: Record<string, string> };
-export const candidates: Record<string, string[]> = {
-	'fra-muhammadhameedu': ['qc-fr-hamidullah', 'qc-fr-hamidullah-tanzil'],
-	'qdc-translation-31': ['qc-fr-hamidullah', 'qc-fr-hamidullah-tanzil'],
-	'eng-mustafakhattaba': ['qc-en-mustafakhattab'],
-	'eng-saheehinternational': ['qc-en-saheehinternational'],
-	'eng-saheehinternational-2': ['qc-en-saheehinternational'],
-	'qdc-translation-20': ['qc-en-saheehinternational'],
-	'spa-muhammadisagarc': ['enc-spanish_garcia']
-};
+export { candidates };
 
 /**
  * Compare les unités indexées sans modifier les textes du projet.

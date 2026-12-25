@@ -139,6 +139,36 @@ function checkPresetCss(node: unknown, target?: StylesData, omitted?: Set<string
 	}
 }
 
+/**
+ * Conserve le décor local intégré à la vidéo, hors du manifeste portable.
+ * @param {VideoStyleFileData} data Copie du preset privé.
+ * @param {Set<string>} [omitted] Propriétés ignorées lors de l'application.
+ * @param {boolean} [validate] Vérifier aussi le manifeste à la migration.
+ * @returns {VideoStyleFileData} Sélection avec son décor si le groupe est actif.
+ */
+export function pruneLocal(
+	data: VideoStyleFileData,
+	omitted = new Set<string>(),
+	validate = false
+) {
+	const values = globals(data);
+	const css = values['overlay-custom-css'];
+	const image =
+		typeof css === 'string' && css.length <= 256 * 1024
+			? /(?:^|;)\s*(background-image\s*:\s*url\(\s*["']?data:image\/(?:png;base64,[a-z0-9+/]+=*["']?\s*\)\s*,\s*url\(\s*["']?data:image\/)?svg\+xml,[\w%.!~*+-]+["']?\s*\))\s*(?=;|$)/i.exec(
+					css
+				)
+			: null;
+	if (image && typeof css === 'string') values['overlay-custom-css'] = css.replace(image[1], '');
+	prune(data, omitted);
+	if (validate) validatePreset(data);
+	if (image && 'overlay-custom-css' in values)
+		values['overlay-custom-css'] = [values['overlay-custom-css'], image[1]]
+			.filter(Boolean)
+			.join('; ');
+	return data;
+}
+
 /** @param {VideoStyleFileData} data Sélection indépendante.
  * @param {Set<string>} [omitted] Propriétés CSS écartées de la sélection.
  * @returns {VideoStyleFileData} Supprime les propriétés exclues avant de chercher les ressources. */

@@ -16,7 +16,7 @@
 		item: Card;
 		choose: (item: Card, hold: boolean) => void;
 		leave: (item: Card) => void;
-		manage: (item: Card) => void;
+		manage: (item: Card, event: MouseEvent) => void;
 	} = $props();
 	const ui = globalState.presetLibrary;
 	let timer: ReturnType<typeof setTimeout>;
@@ -61,13 +61,20 @@
 	onDestroy(stop);
 </script>
 
-<article>
+<article
+	oncontextmenu={(event) => {
+		event.preventDefault();
+		if ('data' in item || saved) {
+			stop();
+			manage(item, event);
+		}
+	}}
+>
 	<button
 		class="cover"
 		class:compact={display.compact}
 		class:holding
 		aria-label={item.name}
-		title={item.name}
 		onpointerenter={(e) => {
 			if (e.pointerType === 'mouse') start();
 		}}
@@ -92,7 +99,6 @@
 		onpointerup={(e) => {
 			if (e.pointerType !== 'mouse') release();
 		}}
-		oncontextmenu={(e) => e.preventDefault()}
 		onclick={() => {
 			if (Date.now() > suppress) {
 				clearTimeout(timer);
@@ -107,7 +113,15 @@
 		<small dir="ltr">{ratio}</small>
 	</button>
 	<div class="info">
-		<button class="title" onclick={() => choose(item, false)}>{item.name}</button>
+		<button
+			class="title"
+			onpointerenter={({ currentTarget }) => {
+				currentTarget.title =
+					currentTarget.scrollWidth > currentTarget.clientWidth ? item.name : '';
+			}}
+			onpointerleave={({ currentTarget }) => currentTarget.removeAttribute('title')}
+			onclick={() => choose(item, false)}>{item.name}</button
+		>
 		{#if 'data' in item}
 			{#if !item.communityPresetId}<span
 					class="material-icons-outlined"
@@ -115,7 +129,7 @@
 					aria-label={$copy.private()}
 					title={$copy.private()}>lock</span
 				>{/if}
-			<button onclick={() => manage(item)} aria-label={$LL.common.edit()}
+			<button onclick={(event) => manage(item, event)} aria-label={$LL.common.edit()}
 				><span class="material-icons-outlined">more_horiz</span></button
 			>
 		{:else}
@@ -124,7 +138,7 @@
 				title={$LL.common.save()}
 				class:marked={saved}
 				disabled={ui.downloadingPresetId === item.id}
-				onclick={() => (saved ? manage(item) : bookmark(item))}
+				onclick={(event) => (saved ? manage(item, event) : bookmark(item))}
 				><span class="material-icons-outlined">{saved ? 'bookmark' : 'bookmark_border'}</span
 				></button
 			>

@@ -349,7 +349,11 @@
 		const active = lineConstraint(styles, selectedClipIds, getKeyframeCursorTime());
 		return active !== style.id ? active : undefined;
 	});
-	const disabled = $derived(disabledByParent || !!conflict);
+	const guidesUnavailable = $derived(
+		(style.id.startsWith('word-phonetics') || style.id.startsWith('word-translation')) &&
+			isNonHafsRiwayah(globalState.getStyle('arabic', 'riwayah')?.value)
+	);
+	const disabled = $derived(disabledByParent || !!conflict || guidesUnavailable);
 	const groupedName = $derived(
 		showControl &&
 			(style.valueType === 'reciter' ||
@@ -378,7 +382,8 @@
 	let inputValue: StyleValue = $state(untrack(() => style.getValueAt(getKeyframeCursorTime())));
 	$effect(() => {
 		const eff = getEffectiveForSelection();
-		inputValue = eff.value as StyleValue;
+		inputValue =
+			guidesUnavailable && style.valueType === 'boolean' ? false : (eff.value as StyleValue);
 	});
 
 	/** @param {unknown} v Value to apply in the current selection and keyframe scope.

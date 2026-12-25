@@ -18,6 +18,7 @@ export type PresetLibraryState = {
 	preview?: import('$lib/classes/project/Project').Project;
 	publication?: import('$lib/classes/styles').VideoStyleFileData;
 	previewLabel?: string;
+	previewHint?: string;
 	previewMode?: 'hover' | 'apply';
 	autoPreview?: boolean;
 	mine?: boolean;

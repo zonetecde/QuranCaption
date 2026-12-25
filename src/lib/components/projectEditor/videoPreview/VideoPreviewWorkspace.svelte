@@ -461,11 +461,14 @@
 >
 	{#if globalState.presetLibrary.preview}
 		<div
-			class="pointer-events-none absolute top-1 inset-x-1 gap-1 z-50 flex justify-between text-xs text-white"
+			class="pointer-events-none absolute top-1 inset-x-1 gap-1 z-50 flex items-start justify-between text-xs text-white"
 		>
-			<span dir="auto" class="truncate rounded bg-black/70 px-2 py-1"
-				>{globalState.presetLibrary.previewLabel}</span
-			>
+			<div class="flex min-w-0 flex-wrap items-center gap-x-2 rounded bg-black/70 px-2 py-1">
+				<span dir="auto" class="truncate">{globalState.presetLibrary.previewLabel}</span>
+				{#if globalState.presetLibrary.previewHint}
+					<span class="text-blue-200">{globalState.presetLibrary.previewHint}</span>
+				{/if}
+			</div>
 			<span class="whitespace-nowrap rounded bg-black/70 px-2 py-1"
 				>{size.width} × {size.height}</span
 			>

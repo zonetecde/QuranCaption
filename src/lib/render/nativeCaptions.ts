@@ -214,6 +214,11 @@ function content(
 	const { videoStyle } = sourceRevision.project.content;
 	const arabicStyles = videoStyle.getStylesOfTarget('arabic');
 	const arabic = id === 'arabic';
+	// Les guides sont indexés sur les mots de Hafs. Conserver les préférences dans le projet.
+	if (arabic && isNonHafsRiwayah(s.riwayah)) {
+		s['word-phonetics'] = false;
+		s['word-translation'] = false;
+	}
 	const timed =
 		!shared &&
 		(!!s['animation-13'] || isWordByWordVisualEnabled((k) => s[k] as string | boolean | number)) &&

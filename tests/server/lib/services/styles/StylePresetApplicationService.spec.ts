@@ -223,6 +223,45 @@ it('keeps portable CSS in selected layers, reports omissions and rejects unsafe 
 	expect(() => validatePreset(data)).toThrow();
 });
 
+it('uses the visible legacy translation in preview and on apply without changing manual choices', async () => {
+	initializeClassRegistry();
+	const content = await ProjectContent.getDefaultProjectContent();
+	const en = 'eng-mustafakhattaba';
+	const fr = 'qc-fr-hamidullah';
+	const visible = 'fra-muhammadhameedu';
+	const source = await ProjectContent.getDefaultProjectContent();
+	for (const name of [en, 'qdc-translation-31', visible]) {
+		const style = await VideoStyleFactory.createTranslationStyles(name);
+		style.setStyle('show-subtitles', name === visible);
+		source.videoStyle.styles.push(style);
+	}
+	const data = source.videoStyle.exportStylesData(new Set());
+	content.projectTranslation.addedTranslationEditions = [en, fr].map(
+		(name) => ({ name, direction: 'ltr' }) as Edition
+	);
+	for (const name of [en, fr])
+		content.videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles(name));
+	expect(autoMatch(content, data)).toEqual({ [en]: en, [fr]: visible });
+	const project = new Project(new ProjectDetail('Preset', ''), content);
+	const { project: preview } = await presetScene(project, data, {}, new AbortController().signal);
+	await importStylePreset(project, data);
+	for (const scene of [preview, project]) {
+		const video = scene.content.videoStyle;
+		expect(video.getStylesOfTarget(fr).findStyle('show-subtitles')?.value).toBe(true);
+		expect(video.getStylesOfTarget(en).findStyle('show-subtitles')?.value).toBe(false);
+	}
+	applyStylePresetToProject({
+		projectContent: content,
+		data,
+		translationAssignments: { [fr]: 'qdc-translation-31' }
+	});
+	expect(content.videoStyle.getStylesOfTarget(fr).findStyle('show-subtitles')?.value).toBe(false);
+	content.timeline.translations[fr] = { hidden: true, locked: false };
+	expect(autoMatch(content, data)[en]).toBe(visible);
+	content.timeline.translations[en] = { hidden: false, locked: true };
+	expect(autoMatch(content, data)[en]).toBe(en);
+});
+
 it('reserves exact matches before language and keeps all variants when explicitly skipped', async () => {
 	initializeClassRegistry();
 	const content = await ProjectContent.getDefaultProjectContent('speech');

@@ -308,6 +308,7 @@ export default class Settings extends SerializableBase {
 	// Version du logiciel
 	appVersion: string = $state('0.0.0');
 	legacySettingsImported = $state(false);
+	legacyPresetRepairPending = $state(false);
 
 	constructor() {
 		super();
@@ -392,6 +393,14 @@ export default class Settings extends SerializableBase {
 			await cleanPresetCache(settings.savedVideoStylePresets).catch(console.warn);
 		}
 		let shouldSave = false;
+		if (
+			settingsData.appVersion === '4.0.0' &&
+			settingsData.legacySettingsImported === true &&
+			!('legacyPresetRepairPending' in settingsData)
+		) {
+			settings.legacyPresetRepairPending = true;
+			shouldSave = true;
+		}
 
 		// Répare la mise en page avant de l'exposer aux composants.
 		if (

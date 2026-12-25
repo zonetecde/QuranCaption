@@ -11,13 +11,49 @@ use super::types::ExportPerformanceProfile;
 
 /// Détermine si les dimensions de l'export correspondent à de la haute résolution.
 ///
-/// Seuil : largeur ≥ 2560 ou hauteur ≥ 1440.
+/// Le grand côté et le petit côté ont les mêmes seuils en portrait et en paysage.
 pub fn is_high_resolution_export(width: i32, height: i32) -> bool {
-    width >= 2560 || height >= 1440
+    width.max(height) >= 2560 || width.min(height) >= 1440
+}
+
+/// Débit vidéo automatique de VideoToolbox en kbit/s, indépendamment de l’orientation.
+fn videotoolbox_kbps(width: i32, height: i32, fps: u32, hevc: bool) -> u32 {
+    let pixels = i64::from(width) * i64::from(height);
+    let (avc, hevc_rate) = match pixels {
+        ..=230_400 => (1_000, 750),       // 360p
+        ..=409_920 => (2_500, 1_875),     // 480p
+        ..=921_600 => (5_000, 3_750),     // 720p
+        ..=2_073_600 => (8_000, 6_000),   // 1080p
+        ..=3_686_400 => (16_000, 12_000), // 1440p
+        _ => (35_000, 25_000),            // 4K
+    };
+    let rate = if hevc { hevc_rate } else { avc };
+    if fps >= 48 {
+        rate * 3 / 2
+    } else {
+        rate
+    }
+}
+
+/// Applique la même marge de crête aux deux codecs matériels Apple.
+fn videotoolbox_params(width: i32, height: i32, fps: u32, hevc: bool) -> Vec<String> {
+    let rate = videotoolbox_kbps(width, height, fps, hevc);
+    vec![
+        "-pix_fmt".into(),
+        "yuv420p".into(),
+        "-b:v".into(),
+        format!("{rate}k"),
+        "-maxrate".into(),
+        format!("{}k", rate * 3 / 2),
+        "-bufsize".into(),
+        format!("{}k", rate * 2),
+        "-allow_sw".into(),
+        "1".into(),
+    ]
 }
 
 /// Indique si les dimensions respectent le minimum requis par H.264 NVENC.
-fn supports_h264_nvenc_dimensions(width: i32, height: i32) -> bool {
+pub fn supports_h264_nvenc_dimensions(width: i32, height: i32) -> bool {
     width >= 145 && height >= 49
 }
 
@@ -44,8 +80,11 @@ pub fn compute_ffmpeg_thread_cap(profile: ExportPerformanceProfile) -> Option<us
 ///
 /// Les encodeurs reconnus : h264/hevc NVENC, VideoToolbox, QSV et AMF.
 /// Le résultat est mis en cache par exécutable FFmpeg.
-pub fn probe_hw_encoders(ffmpeg_path: Option<&str>) -> Vec<String> {
-    let exe = ffmpeg_path.unwrap_or("ffmpeg");
+pub fn probe_hw_encoders() -> Vec<String> {
+    let Some(path) = ffmpeg_utils::resolve_ffmpeg_binary() else {
+        return Vec::new();
+    };
+    let exe = path.as_str();
 
     // Vérification du cache
     if let Ok(cache) = constants::HW_ENCODER_CACHE.lock() {
@@ -100,145 +139,6 @@ pub fn probe_hw_encoders(ffmpeg_path: Option<&str>) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// Test de disponibilité NVENC
-// ---------------------------------------------------------------------------
-
-/// Teste si NVENC est réellement disponible en essayant un encodage d'une frame noire.
-/// Le résultat est mis en cache pour éviter de répéter le test.
-pub fn test_nvenc_availability(ffmpeg_path: Option<&str>) -> bool {
-    let exe = ffmpeg_path.unwrap_or("ffmpeg");
-
-    // Vérification du cache
-    if let Ok(cache) = constants::NVENC_AVAILABILITY_CACHE.lock() {
-        if let Some(available) = cache.get(exe) {
-            return *available;
-        }
-    }
-
-    println!("[nvenc_test] Test de disponibilité NVENC...");
-
-    // Test avec une frame noire 128x128 (résolution minimale NVENC)
-    let mut cmd = Command::new(exe);
-    cmd.args(&[
-        "-y",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-f",
-        "lavfi",
-        "-i",
-        "color=c=black:s=128x128:r=1:d=0.04",
-        "-c:v",
-        "h264_nvenc",
-        "-preset",
-        "fast",
-        "-pix_fmt",
-        "yuv420p",
-        "-frames:v",
-        "1",
-        "-f",
-        "null",
-        "-",
-    ]);
-
-    ffmpeg_utils::configure_command_no_window(&mut cmd);
-
-    let available = match cmd.output() {
-        Ok(output) => {
-            let success = output.status.success();
-            let stderr = String::from_utf8_lossy(&output.stderr);
-
-            if success {
-                println!("[nvenc_test] ✓ NVENC disponible et fonctionnel");
-                true
-            } else {
-                let stderr_lower = stderr.to_lowercase();
-
-                // Distinguer "pas disponible" vs "erreur de config"
-                if stderr_lower.contains("cannot load nvcuda.dll")
-                    || stderr_lower.contains("no nvidia devices")
-                    || stderr_lower.contains("cuda")
-                    || stderr_lower.contains("driver")
-                {
-                    println!(
-                        "[nvenc_test] ✗ NVENC non disponible (pas de GPU NVIDIA ou drivers manquants)"
-                    );
-                    false
-                } else if stderr_lower.contains("frame dimension") {
-                    // Problème de dimensions : retenter avec une résolution plus grande
-                    println!("[nvenc_test] Retry avec résolution plus grande...");
-                    test_nvenc_with_larger_resolution(ffmpeg_path)
-                } else {
-                    println!("[nvenc_test] ✗ NVENC erreur: {}", stderr.trim());
-                    false
-                }
-            }
-        }
-        Err(e) => {
-            println!("[nvenc_test] ✗ Erreur lors du test NVENC: {}", e);
-            false
-        }
-    };
-
-    // Mise en cache
-    if let Ok(mut cache) = constants::NVENC_AVAILABILITY_CACHE.lock() {
-        cache.insert(exe.to_string(), available);
-    }
-
-    available
-}
-
-/// Second test NVENC avec une résolution 256x256.
-fn test_nvenc_with_larger_resolution(ffmpeg_path: Option<&str>) -> bool {
-    let exe = ffmpeg_path.unwrap_or("ffmpeg");
-
-    let mut cmd = Command::new(exe);
-    cmd.args(&[
-        "-y",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-f",
-        "lavfi",
-        "-i",
-        "color=c=black:s=256x256:r=1:d=0.04",
-        "-c:v",
-        "h264_nvenc",
-        "-preset",
-        "fast",
-        "-pix_fmt",
-        "yuv420p",
-        "-frames:v",
-        "1",
-        "-f",
-        "null",
-        "-",
-    ]);
-
-    ffmpeg_utils::configure_command_no_window(&mut cmd);
-
-    match cmd.output() {
-        Ok(output) => {
-            let success = output.status.success();
-            if success {
-                println!("[nvenc_test] ✓ NVENC disponible avec résolution 256x256");
-            } else {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                println!(
-                    "[nvenc_test] ✗ NVENC toujours non disponible: {}",
-                    stderr.trim()
-                );
-            }
-            success
-        }
-        Err(e) => {
-            println!("[nvenc_test] ✗ Erreur test résolution plus grande: {}", e);
-            false
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
 // Choix du meilleur codec
 // ---------------------------------------------------------------------------
 
@@ -251,19 +151,14 @@ fn test_nvenc_with_larger_resolution(ffmpeg_path: Option<&str>) -> bool {
 /// - `params_supplémentaires` : arguments FFmpeg supplémentaires (pix_fmt, crf, bitrate...)
 /// - `extra` : options optionnelles (preset)
 pub fn choose_best_codec(
-    prefer_hw: bool,
+    hardware: Option<&str>,
     width: i32,
     height: i32,
+    fps: u32,
     performance_profile: ExportPerformanceProfile,
 ) -> (String, Vec<String>, HashMap<String, Option<String>>) {
     let high_resolution = is_high_resolution_export(width, height);
-    let ffmpeg_exe = ffmpeg_utils::resolve_ffmpeg_binary();
     let max_quality = matches!(performance_profile, ExportPerformanceProfile::MaxQuality);
-    let hw = if prefer_hw && !max_quality {
-        probe_hw_encoders(ffmpeg_exe.as_deref())
-    } else {
-        Vec::new()
-    };
 
     // MaxQuality reprend le chemin libx264 haute qualité historique, sans encodeur matériel.
     if max_quality {
@@ -288,78 +183,19 @@ pub fn choose_best_codec(
         );
     }
 
-    // Encodeur hardware disponible
-    if !hw.is_empty() {
-        // NVENC : test de disponibilité réelle
-        if hw[0] == "h264_nvenc" {
-            if !supports_h264_nvenc_dimensions(width, height) {
-                println!(
-                    "[codec] Résolution {}x{} trop petite pour NVENC, fallback vers libx264",
-                    width, height
-                );
-            } else if test_nvenc_availability(ffmpeg_exe.as_deref()) {
-                let codec = hw[0].clone();
-                println!(
-                    "[codec] profile={:?} resolution={}x{} selected={}",
-                    performance_profile, width, height, codec
-                );
-                let mut params = vec!["-pix_fmt".to_string(), "yuv420p".to_string()];
-                // Le débit NVENC par défaut est insuffisant pour les fonds animés en Balanced.
-                if matches!(performance_profile, ExportPerformanceProfile::Balanced) {
-                    params.extend_from_slice(&[
-                        "-rc".to_string(),
-                        "constqp".to_string(),
-                        "-qp".to_string(),
-                        "14".to_string(),
-                    ]);
-                }
-                let mut extra = HashMap::new();
-                extra.insert("preset".to_string(), Some("fast".to_string()));
-                return (codec, params, extra);
-            } else {
-                println!("[codec] NVENC détecté mais non fonctionnel, fallback vers libx264");
-            }
+    if let Some(codec) = hardware {
+        let mut params = if codec == "h264_videotoolbox" {
+            videotoolbox_params(width, height, fps, false)
+        } else {
+            vec!["-pix_fmt".to_string(), "yuv420p".to_string()]
+        };
+        let mut extra = HashMap::new();
+        if codec == "h264_nvenc" {
+            // Le débit NVENC par défaut est insuffisant pour les fonds animés.
+            params.extend(["-rc", "constqp", "-qp", "14"].map(String::from));
+            extra.insert("preset".to_string(), Some("fast".to_string()));
         }
-        // VideoToolbox (macOS)
-        else if hw[0] == "h264_videotoolbox" {
-            let codec = hw[0].clone();
-            println!(
-                "[codec] profile={:?} resolution={}x{} selected={}",
-                performance_profile, width, height, codec
-            );
-            let (bitrate, maxrate, bufsize) = if high_resolution {
-                ("35M", "50M", "70M")
-            } else {
-                ("16M", "24M", "32M")
-            };
-            let params = vec![
-                "-pix_fmt".to_string(),
-                "yuv420p".to_string(),
-                "-b:v".to_string(),
-                bitrate.to_string(),
-                "-maxrate".to_string(),
-                maxrate.to_string(),
-                "-bufsize".to_string(),
-                bufsize.to_string(),
-                "-allow_sw".to_string(),
-                "1".to_string(),
-            ];
-            let mut extra = HashMap::new();
-            extra.insert("preset".to_string(), None);
-            return (codec, params, extra);
-        }
-        // Autres encodeurs hardware (QSV, AMF)
-        else {
-            let codec = hw[0].clone();
-            println!(
-                "[codec] profile={:?} resolution={}x{} selected={}",
-                performance_profile, width, height, codec
-            );
-            let params = vec!["-pix_fmt".to_string(), "yuv420p".to_string()];
-            let mut extra = HashMap::new();
-            extra.insert("preset".to_string(), None);
-            return (codec, params, extra);
-        }
+        return (codec.to_string(), params, extra);
     }
 
     // Conserver la qualité logicielle actuelle si aucun encodeur matériel ne fonctionne.
@@ -416,63 +252,24 @@ pub fn choose_best_codec(
 
 /// Sélectionne le codec H.265 final en privilégiant l'encodeur matériel si disponible.
 pub fn choose_h265_codec(
-    prefer_hw: bool,
+    hardware: Option<&str>,
     width: i32,
     height: i32,
+    fps: u32,
     performance_profile: ExportPerformanceProfile,
 ) -> (String, Vec<String>, HashMap<String, Option<String>>) {
-    let high_resolution = is_high_resolution_export(width, height);
-    let ffmpeg_exe = ffmpeg_utils::resolve_ffmpeg_binary();
-    let hw = if prefer_hw && !matches!(performance_profile, ExportPerformanceProfile::MaxQuality) {
-        probe_hw_encoders(ffmpeg_exe.as_deref())
-    } else {
-        Vec::new()
-    };
-
-    for codec in ["hevc_videotoolbox", "hevc_nvenc", "hevc_qsv", "hevc_amf"] {
-        if hw.iter().any(|encoder| encoder == codec) {
-            if codec == "hevc_nvenc" && !test_nvenc_availability(ffmpeg_exe.as_deref()) {
-                println!(
-                    "[codec] HEVC NVENC détecté mais non fonctionnel, fallback H.265 logiciel"
-                );
-                continue;
-            }
-
-            let mut extra = HashMap::new();
-            extra.insert(
-                "preset".to_string(),
-                if codec == "hevc_nvenc" {
-                    Some("fast".to_string())
-                } else {
-                    None
-                },
-            );
-            let params = if codec == "hevc_videotoolbox" {
-                let bitrate = if high_resolution { "25M" } else { "12M" };
-                vec![
-                    "-pix_fmt".to_string(),
-                    "yuv420p".to_string(),
-                    "-b:v".to_string(),
-                    bitrate.to_string(),
-                    "-allow_sw".to_string(),
-                    "1".to_string(),
-                    "-tag:v".to_string(),
-                    "hvc1".to_string(),
-                ]
-            } else {
-                vec![
-                    "-pix_fmt".to_string(),
-                    "yuv420p".to_string(),
-                    "-tag:v".to_string(),
-                    "hvc1".to_string(),
-                ]
-            };
-            println!(
-                "[codec] h265 profile={:?} selected={}",
-                performance_profile, codec
-            );
-            return (codec.to_string(), params, extra);
+    if let Some(codec) = hardware {
+        let mut extra = HashMap::new();
+        if codec == "hevc_nvenc" {
+            extra.insert("preset".to_string(), Some("fast".to_string()));
         }
+        let mut params = if codec == "hevc_videotoolbox" {
+            videotoolbox_params(width, height, fps, true)
+        } else {
+            vec!["-pix_fmt".to_string(), "yuv420p".to_string()]
+        };
+        params.extend(["-tag:v".to_string(), "hvc1".to_string()]);
+        return (codec.to_string(), params, extra);
     }
 
     let mut extra = HashMap::new();
@@ -523,11 +320,46 @@ mod tests {
         assert!(!is_high_resolution_export(1920, 1080));
     }
 
+    /// Vérifie les deux seuils lorsque la vidéo est verticale.
+    #[test]
+    fn test_portrait_resolution() {
+        assert!(!is_high_resolution_export(1080, 1920));
+        assert!(is_high_resolution_export(1080, 2560));
+        assert!(is_high_resolution_export(1440, 1920));
+    }
+
+    /// Compare les débits selon le codec, la cadence et l’orientation.
+    #[test]
+    fn test_videotoolbox_bitrates() {
+        for (w, h) in [(1920, 1080), (1080, 1920)] {
+            assert_eq!(videotoolbox_kbps(w, h, 30, false), 8_000);
+            assert_eq!(videotoolbox_kbps(w, h, 30, true), 6_000);
+            assert_eq!(videotoolbox_kbps(w, h, 60, true), 9_000);
+        }
+        assert_eq!(videotoolbox_kbps(1280, 720, 30, false), 5_000);
+        assert_eq!(videotoolbox_kbps(2560, 1440, 30, false), 16_000);
+        assert_eq!(videotoolbox_kbps(2160, 3840, 30, true), 25_000);
+    }
+
     #[test]
     fn test_standard_resolution() {
         assert!(!is_high_resolution_export(1920, 1080));
         assert!(!is_high_resolution_export(1280, 720));
         assert!(!is_high_resolution_export(2559, 1439));
+    }
+
+    /// Sans encodeur matériel, conserver le codec demandé en mode automatique.
+    #[test]
+    fn software_fallback_keeps_codec() {
+        let profile = ExportPerformanceProfile::Balanced;
+        assert_eq!(
+            choose_best_codec(None, 1920, 1080, 30, profile).0,
+            "libx264"
+        );
+        assert_eq!(
+            choose_h265_codec(None, 1920, 1080, 30, profile).0,
+            "libx265"
+        );
     }
 
     #[test]

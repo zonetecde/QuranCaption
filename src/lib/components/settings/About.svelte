@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { VersionService, playStoreUrl } from '$lib/services/app/VersionService.svelte';
 	import { discover } from '$lib/services/project/migration/transfer';
-	import { onMount } from 'svelte';
+	import { presetRepairs } from '$lib/services/project/migration/settings';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import toast from 'svelte-5-french-toast';
+	import { exists } from '@tauri-apps/plugin-fs';
+	import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
+	import { getAbortSignal, onMount } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { updateLabels } from '$lib/i18n/updateLabels';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -28,6 +33,29 @@
 	] as const;
 	let version = $state('');
 	let pending = $state.raw<Awaited<ReturnType<typeof discover>>>();
+	let repairs = $state.raw<Awaited<ReturnType<typeof presetRepairs>>>();
+	let fixing = $state(false);
+	let missing = $state.raw<SavedVideoStylePreset[]>([]);
+	let done = $state<number>();
+	$effect(() => {
+		const settings = globalState.settings;
+		const items = settings?.savedVideoStylePresets;
+		if (!settings || !items) return;
+		const signal = getAbortSignal();
+		repairs = undefined;
+		missing = [];
+		if (!isAndroid && settings.legacyPresetRepairPending)
+			void presetRepairs(settings)
+				.then((result) => {
+					if (!signal.aborted) repairs = result;
+				})
+				.catch(() => console.warn('Impossible de vérifier les préréglages V3.'));
+		void Promise.all(
+			items.map((item) => item.thumbnail && exists(item.thumbnail).catch(() => true))
+		).then((found) => {
+			if (!signal.aborted) missing = items.filter((_, i) => !found[i]);
+		});
+	});
 	onMount(() => {
 		void VersionService.getAppVersion().then((value) => (version = value));
 		if (!localStorage.getItem('migration-v4-complete'))
@@ -37,6 +65,47 @@
 					localStorage.setItem('migration-v4-complete', '1');
 			});
 	});
+
+	/** @returns {Promise<void>} Génère les miniatures manquantes de la bibliothèque privée. */
+	async function generateThumbnails() {
+		const previous = globalState.settings?.savedVideoStylePresets;
+		if (!previous || done !== undefined || fixing) return;
+		const targets = missing;
+		done = 0;
+		try {
+			const { fillPresetThumbnails } = await import(
+				'$lib/components/projectEditor/tabs/styleEditor/presets/actions/localActions'
+			);
+			const count = await fillPresetThumbnails(previous, targets, (value) => (done = value));
+			if (count === targets.length) toast.success($t.presetThumbnailsReady());
+			else toast.error($LL.common.retry());
+		} catch {
+			toast.error($LL.common.retry());
+		} finally {
+			done = undefined;
+		}
+	}
+
+	/** @returns {Promise<void>} Enregistre uniquement les décors perdus par la migration. */
+	async function fixPresets() {
+		const settings = globalState.settings;
+		if (!settings || !repairs || fixing) return;
+		fixing = true;
+		try {
+			const { persistPresets } = await import(
+				'$lib/components/projectEditor/tabs/styleEditor/presets/actions/localActions'
+			);
+			settings.legacyPresetRepairPending = false;
+			await persistPresets(repairs.previous, repairs.next);
+			repairs = undefined;
+			toast.success($t.presetsFixed());
+		} catch {
+			settings.legacyPresetRepairPending = true;
+			toast.error($LL.common.retry());
+		} finally {
+			fixing = false;
+		}
+	}
 
 	/** @param {MouseEvent} event Bouton de vérification. @returns {Promise<void>} Affiche uniquement une offre disponible. */
 	async function check(event: MouseEvent) {
@@ -93,6 +162,34 @@
 	<span>{$LL.home.migration.fillPreviews()}</span>
 	<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
 </button>
+{#if missing.length}
+	<button
+		type="button"
+		class="pref-entry"
+		onclick={generateThumbnails}
+		disabled={fixing || done !== undefined}
+	>
+		<Icon name="Images" size={18} />
+		<span>{$t.presetThumbnails()}</span>
+		{#if done !== undefined}
+			<div class="text-secondary">{done} / {missing.length}</div>
+		{:else}
+			<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
+		{/if}
+	</button>
+{/if}
+{#if repairs}
+	<button
+		type="button"
+		class="pref-entry"
+		onclick={fixPresets}
+		disabled={fixing || done !== undefined}
+	>
+		<Icon name="RotateCcw" size={18} />
+		<span>{$t.fixPresets()}</span>
+		<div class="rtl-mirror text-secondary"><Icon name="ChevronRight" size={15} /></div>
+	</button>
+{/if}
 {#each entries as [icon, id]}
 	<button class="pref-entry" onclick={() => (id === 'discord' ? openDiscord() : go(id))}>
 		<svg width="18" height="18" aria-hidden="true"

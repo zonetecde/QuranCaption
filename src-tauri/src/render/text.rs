@@ -661,6 +661,10 @@ impl Cache {
         if svg.len() > 256 * 1024 || svg.contains("<!DOCTYPE") {
             return None;
         }
+        let layers = svg
+            .strip_prefix("data:image/png;base64,")
+            .and_then(|s| s.split_once('\n'));
+        let svg = layers.map_or(svg, |(_, vector)| vector);
         let mut options = resvg::usvg::Options::default();
         options.image_href_resolver.resolve_string = Box::new(|_, _| None);
         options.image_href_resolver.resolve_data = Box::new(|_, _, _| None);
@@ -674,6 +678,35 @@ impl Cache {
             height as f32 / tree.size().height(),
         );
         resvg::render(&tree, transform, &mut pixels.as_mut());
+        // La première image CSS est au premier plan. Les références du SVG restent désactivées.
+        if let Some((encoded, _)) = layers {
+            use base64::Engine;
+            use image::ImageDecoder;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .ok()?;
+            let decoder = image::codecs::png::PngDecoder::new(std::io::Cursor::new(bytes)).ok()?;
+            let (iw, ih) = decoder.dimensions();
+            if iw.saturating_mul(ih) > 4096 * 4096 {
+                return None;
+            }
+            let image = image::DynamicImage::from_decoder(decoder)
+                .ok()?
+                .into_rgba8();
+            let mut layer = Pixmap::new(iw, ih)?;
+            for (dest, src) in layer.pixels_mut().iter_mut().zip(image.pixels()) {
+                let [r, g, b, a] = src.0;
+                *dest = tiny_skia::ColorU8::from_rgba(r, g, b, a).premultiply();
+            }
+            pixels.draw_pixmap(
+                0,
+                0,
+                layer.as_ref(),
+                &tiny_skia::PixmapPaint::default(),
+                Transform::from_scale(width as f32 / iw as f32, height as f32 / ih as f32),
+                None,
+            );
+        }
         Some(pixels)
     }
 
@@ -871,6 +904,21 @@ impl State<'_> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Vérifie que le PNG semi-transparent reste devant le dégradé du preset.
+    #[test]
+    fn overlay_png_over_svg() {
+        use base64::Engine;
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(1, 1, image::Rgba([0, 0, 0, 128]))
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
+        let png = base64::engine::general_purpose::STANDARD.encode(bytes.into_inner());
+        let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'><rect width='1' height='1' fill='white'/></svg>";
+        let layers = format!("data:image/png;base64,{png}\n{svg}");
+        let pixels = Cache::overlay_svg(&layers, [1., 1.]).unwrap();
+        assert_eq!(pixels.data(), &[127, 127, 127, 255]);
+    }
 
     /// Vérifie un saut hors grille, les extrémités, le canal alpha et le cache de mise en page.
     #[test]

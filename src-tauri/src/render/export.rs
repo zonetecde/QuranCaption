@@ -88,6 +88,28 @@ pub fn render_progress(export_id: String) -> u32 {
         .map_or(0, |j| j.done.load(Ordering::Acquire))
 }
 
+/// Teste les formats Android hors du fil de l'interface, sans créer de fichier.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn android_video_formats(
+    width: u32,
+    height: u32,
+    rate: FrameRate,
+    bitrate: f64,
+) -> Result<Vec<String>, String> {
+    if !rate.valid() || !(0.0..=200.0).contains(&bitrate)
+        || !(2..=8192).contains(&width) || !(2..=8192).contains(&height)
+        || width * height > 8192 * 4320
+    {
+        return Err("Invalid video format".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        platform::available_formats(width, height, rate, bitrate)
+    })
+    .await
+    .map_err(err)?
+}
+
 /// Isole la composition demandée du projet en cours de modification.
 #[tauri::command]
 pub async fn render_project(
@@ -364,9 +386,11 @@ fn run(
                 width,
                 height,
                 fps,
+                #[cfg(target_os = "android")]
+                out.bitrate.unwrap_or_default(),
             )? };
             if let Some(rate) = out.bitrate.filter(|rate| *rate > 0.) {
-                for option in ["-crf", "-b:v", "-maxrate", "-bufsize", "-cq", "-global_quality", "-rc"] {
+                for option in ["-crf", "-b:v", "-maxrate", "-bufsize", "-cq", "-global_quality", "-rc", "-qp"] {
                     if let Some(i) = encoding.iter().position(|v| v == option) {
                         encoding.drain(i..i+2);
                     }

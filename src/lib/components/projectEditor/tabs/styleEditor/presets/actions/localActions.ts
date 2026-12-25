@@ -1,4 +1,9 @@
 import { presetElements } from '$lib/services/styles/StylePresetApplicationService';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { remove, mkdir, writeFile } from '@tauri-apps/plugin-fs';
 import { v4Path } from '$lib/platform/appData';
 import type { VideoStyleFileData } from '$lib/classes/styles';
@@ -280,6 +285,64 @@ export async function deletePreset(preset: SavedVideoStylePreset): Promise<void>
 	if (globalState.currentProject?.projectEditorState.stylesEditor.activeLocalPresetId === preset.id)
 		globalState.getStylesState.activeLocalPresetId = null;
 	toast.success(get(LL).style.stylePresetDeleted());
+}
+
+/**
+ * @param {SavedVideoStylePreset[]} previous Bibliothèque avant génération.
+ * @param {SavedVideoStylePreset[]} missing Préréglages sans miniature locale.
+ * @param {Function} progress Nombre de tentatives terminées.
+ * @returns {Promise<number>} Nombre de miniatures enregistrées, sans modifier les projets.
+ */
+export async function fillPresetThumbnails(
+	previous: SavedVideoStylePreset[],
+	missing: SavedVideoStylePreset[],
+	progress: (done: number) => void
+) {
+	const next = previous.slice();
+	const saved: string[] = [];
+	const signal = new AbortController().signal;
+	for (const [i, item] of missing.entries()) {
+		const index = previous.indexOf(item);
+		if (index < 0) continue;
+		try {
+			const kind = item.data.product === presetProduct('speech') ? 'speech' : 'recitation';
+			const content = await ProjectContent.getDefaultProjectContent(kind);
+			const detail = new ProjectDetail('', '', undefined, undefined, null, null, kind);
+			const track = content.timeline.getSubtitleTrack();
+			if (kind === 'speech') track.clips = [new SpeechClip(0, 5000, 'Quran Caption')];
+			else
+				track.clips = [
+					new SubtitleClip(
+						0,
+						5000,
+						1,
+						2,
+						0,
+						3,
+						'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ',
+						[],
+						true,
+						true
+					)
+				];
+			const { project } = await presetScene(new Project(detail, content), item.data, {}, signal);
+			const thumbnail = await saveThumbnail(await coverImage(project, 2500, signal, true));
+			saved.push(thumbnail);
+			next[index] = { ...item, thumbnail };
+		} catch {
+			// Une ressource indisponible ne doit pas bloquer les autres préréglages.
+		}
+		progress(i + 1);
+	}
+	if (saved.length) {
+		try {
+			await persistPresets(previous, next);
+		} catch (error) {
+			await Promise.all(saved.map(discardThumbnail));
+			throw error;
+		}
+	}
+	return saved.length;
 }
 
 /** @param {Blob} image Miniature fixe. @returns {Promise<string>} Chemin privé durable. */

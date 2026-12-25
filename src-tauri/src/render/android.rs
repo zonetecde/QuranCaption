@@ -127,6 +127,56 @@ pub fn cache() -> Result<String, String> {
     )
 }
 
+/// Vérifie les encodeurs MP4 au format demandé et les codecs de transparence de FFmpegKit.
+pub fn available_formats(
+    width: u32,
+    height: u32,
+    fps: FrameRate,
+    bitrate: f64,
+) -> Result<Vec<String>, String> {
+    let mut formats = Vec::new();
+    for kind in ["h264", "h265"] {
+        if encoder(kind, "balanced", width, height, fps, bitrate).is_ok() {
+            formats.push(kind.to_string());
+        }
+    }
+    for (format, video, option, value, pixel, audio) in [
+        ("mov_prores_4444", "prores_ks", "-profile:v", "4", "yuva444p10le", "aac"),
+        ("webm_vp9_alpha", "libvpx-vp9", "-auto-alt-ref", "0", "yuva420p", "libopus"),
+    ] {
+        let args = [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=s=128x128:d=0.1",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=d=0.1",
+            "-vf",
+            "format=rgba,unpremultiply=inplace=1",
+            "-c:v",
+            video,
+            option,
+            value,
+            "-pix_fmt",
+            pixel,
+            "-c:a",
+            audio,
+            "-f",
+            "null",
+            "-",
+        ]
+        .map(String::from);
+        if crate::android::media::execute_ffmpeg(&args)?.success {
+            formats.push(format.to_string());
+        }
+    }
+    Ok(formats)
+}
+
 /// Vérifie par encodage réel le codec disponible au lieu de supposer libx264 présent.
 pub fn encoder(
     kind: &str,
@@ -134,6 +184,7 @@ pub fn encoder(
     width: u32,
     height: u32,
     fps: FrameRate,
+    requested_mbps: f64,
 ) -> Result<Vec<String>, String> {
     let mut failures = String::new();
     let choices = if kind == "h265" {
@@ -142,10 +193,14 @@ pub fn encoder(
         vec!["h264_mediacodec", "libopenh264", "libx264"]
     };
     let rate = format!("color=size={width}x{height}:rate={fps}");
-    let bitrate = ((width as u64 * height as u64 * fps.rounded() as u64)
-        / (if profile == "max_quality" { 3 } else { 5 }))
-    .clamp(1500000, 60000000)
-    .to_string();
+    let bitrate = if requested_mbps > 0. {
+        format!("{}k", (requested_mbps * 1000.) as u32)
+    } else {
+        ((width as u64 * height as u64 * fps.rounded() as u64)
+            / (if profile == "max_quality" { 3 } else { 5 }))
+        .clamp(1500000, 60000000)
+        .to_string()
+    };
     for codec in choices {
         let args = [
             "-v",

@@ -170,6 +170,10 @@ impl Camera {
             return None;
         }
         let &[start, end] = row.ranges.first()?;
+        // En mode automatique, les mots entrent du côté opposé au début de la ligne.
+        if !scene.camera.contains_key("reverse") && State::new(row, start, 0.).rtl() {
+            scene.camera.insert("reverse".into(), 1.);
+        }
         scene.times.push([start, end]);
         let mode = scene.get("rhythm", 0.) as usize;
         if mode == 1
@@ -750,6 +754,36 @@ fn camera_caption_spacing() {
         left.separate(&mut right, &camera, 1000.);
         assert_eq!(left.planes[0].unwrap().1[0], 500. - dir * 63.);
         assert_eq!(right.planes[0].unwrap().1[0], 500. + dir * 189.);
+    }
+}
+
+/// Le sens automatique suit le paragraphe, sauf si la scène impose un trajet.
+#[test]
+fn camera_direction() {
+    use serde_json::json;
+    for (id, speech, rtl, expected) in [
+        ("arabic", false, false, 1.),
+        ("arabic", true, false, 0.),
+        ("translation", false, true, 1.),
+        ("translation", false, false, 0.),
+    ] {
+        let mut row: Row = serde_json::from_value(json!({
+            "id": id, "ranges": [[0, 800]], "runs": [{"text": "1"}],
+            "styles": {"speech": speech, "text-direction": rtl}
+        }))
+        .unwrap();
+        for variant in 0..15 {
+            for reverse in [None, Some(0.), Some(1.)] {
+                let mut scene = json!({"variant": variant});
+                if let Some(value) = reverse {
+                    scene["camera"]["reverse"] = json!(value);
+                }
+                row.styles
+                    .insert("animation-13".into(), json!(scene.to_string()));
+                let camera = Camera::prepare(&row).unwrap();
+                assert_eq!(camera.get("reverse", 0.), reverse.unwrap_or(expected));
+            }
+        }
     }
 }
 

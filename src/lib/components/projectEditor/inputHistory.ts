@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 import { getProjectSession } from '$lib/editor/session/projectSession';
@@ -84,7 +85,8 @@ export function inputHistory(
 	function finish(): void {
 		if (!editing) return;
 		editing = false;
-		history.commit();
+		// Le retrait du champ pendant le rendu peut déclencher blur et mettre à jour Annuler/Rétablir.
+		untrack(() => history.commit());
 	}
 
 	// Capturer avant le gestionnaire Svelte, y compris dans le portail des menus.

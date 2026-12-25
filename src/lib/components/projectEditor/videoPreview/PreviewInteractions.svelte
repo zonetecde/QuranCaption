@@ -266,7 +266,11 @@
 		const id = hit(event, true, true);
 		const signal = editorSignal(project);
 		if (!frame || !signal) return;
-		if (!id) return deselect();
+		if (!id) {
+			hovered = touchLayer = undefined;
+			lastTap = undefined;
+			return;
+		}
 		surface.focus({ preventScroll: true });
 		touchLayer = event.pointerType === 'touch' ? id : undefined;
 		chooseLayer(project, id, frame.sampleUs / 1000);

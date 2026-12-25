@@ -1,4 +1,5 @@
 //! Horloge locale des animations. Le temps du montage reste la référence pour les clés manuelles.
+use super::super::media::Interpolation as Curve;
 use super::{unit, Deserialize, HoverClock, Row, State};
 use std::{collections::HashMap, sync::Arc, time::Instant};
 
@@ -20,15 +21,6 @@ enum Unit {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase")]
-enum Curve {
-    Linear,
-    EaseIn,
-    EaseOut,
-    EaseInOut,
-}
-
-#[derive(Clone, Copy, Deserialize)]
 #[serde(untagged)]
 enum Easing {
     Named(Curve),
@@ -42,10 +34,7 @@ impl Easing {
             return t;
         }
         match self {
-            Self::Named(Curve::Linear) => t,
-            Self::Named(Curve::EaseIn) => t * t * t,
-            Self::Named(Curve::EaseOut) => 1. - (1. - t).powi(3),
-            Self::Named(Curve::EaseInOut) => t * t * (3. - 2. * t),
+            Self::Named(curve) => curve.apply(t),
             Self::Bezier([x1, y1, x2, y2]) => {
                 let cubic =
                     |x: f32, a: f32, b: f32| x * (3. * (1. - x) * ((1. - x) * a + x * b) + x * x);

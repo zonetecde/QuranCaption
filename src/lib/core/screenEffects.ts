@@ -1,5 +1,5 @@
 import type { TimedOverlayRange } from './time';
-import type { Keyframe } from './keyframes';
+import { keyframeModes, type Keyframe } from './keyframes';
 
 // Un seul calque réservé aux compositions, sans remplacer les effets ajoutés à la main.
 export const recitationScreenId = 'screen:recitation';
@@ -265,6 +265,7 @@ export function validScreen(fx: ScreenEffect): boolean {
 				Number.isFinite(key.time) &&
 				key.time >= 0 &&
 				(!i || key.time > fx.keys[i - 1].time) &&
+				(key.easing === undefined || keyframeModes.includes(key.easing)) &&
 				percent(key.value)
 		)
 	);

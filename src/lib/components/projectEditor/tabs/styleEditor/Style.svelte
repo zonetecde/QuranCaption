@@ -57,7 +57,7 @@
 	import KeyframeControls from './KeyframeControls.svelte';
 	import { asDimensionValue } from './controls/utils';
 	import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
-	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
+	import { editableCurves, isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 
 	const NON_ANIMATABLE_STYLE_IDS = new Set([
 		'video-dimension',
@@ -755,6 +755,7 @@
 					{#if showKeyframeControls && canAnimate()}
 						<KeyframeControls
 							active={hasKeyframeAtCursor()}
+							curves={editableCurves(style, getManagedStylesData(), selectedClipIds)}
 							hasPrevious={hasPreviousKeyframe()}
 							hasNext={hasNextKeyframe()}
 							{disabled}

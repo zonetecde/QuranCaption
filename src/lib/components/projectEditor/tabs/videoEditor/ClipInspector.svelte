@@ -314,6 +314,7 @@
 		>
 			<KeyframeControls
 				{active}
+				curves={ids.map((id) => target.curves[id] ?? [])}
 				hasPrevious={previous !== undefined}
 				hasNext={next !== undefined}
 				disabled={locked}

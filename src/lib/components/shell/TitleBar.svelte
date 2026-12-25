@@ -2,6 +2,7 @@
 	import { shortcutTitle, actionLabel } from '$lib/i18n/shortcutKey';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { capabilities, desktopShortcuts, isWindows } from '$lib/platform/capabilities';
@@ -402,6 +403,10 @@
 		aria-expanded={assistant}
 		onclick={() => {
 			assistant = !assistant;
+			if (assistant && project && !display.compact) {
+				inspector.libraryOpen = true;
+				inspector.open = true;
+			}
 			const ui = globalState.settings?.persistentUiState;
 			if (assistant && ui?.showDottyHint) {
 				ui.showDottyHint = false;

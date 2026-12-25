@@ -182,6 +182,23 @@ export function retainedRanges(
 		).map((r) => ({ start: r.startTime, end: r.endTime }))
 	);
 }
+/**
+ * Autorise une fin prolongée tant que la sélection commence dans le projet.
+ * @param {number} start Début en millisecondes.
+ * @param {number} end Fin en millisecondes.
+ * @param {number} duration Durée du projet en millisecondes.
+ * @returns {boolean} Plage vidéo exportable.
+ */
+export function validVideoRange(start: number, end: number, duration: number): boolean {
+	return (
+		Number.isFinite(duration) &&
+		start >= 0 &&
+		start < duration &&
+		Number.isFinite(end) &&
+		end > start
+	);
+}
+
 /** @param {number} ms Durée retenue. @returns {number} Durée ajoutée après fondu. */
 export function promotionDuration(ms: number): number {
 	return ms > 0 ? 3500 - Math.min(400, ms / 2) : 0;

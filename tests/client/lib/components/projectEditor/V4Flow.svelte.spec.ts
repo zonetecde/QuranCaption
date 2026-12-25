@@ -299,6 +299,20 @@ it('previews Orbit without writing, applies it and undoes the scene', async () =
 	await tick();
 	expect(camera.value).toBe('{"variant":0}');
 	expect(editor.container.querySelector('[data-slot="13"] [data-field="radius"]')).toBeTruthy();
+	const direction = editor.container.querySelector<HTMLSelectElement>(
+		'[data-slot="13"] select[id$="reverse"]'
+	)!;
+	expect(direction.value).toBe('-1');
+	for (const value of ['0', '1', '-1']) {
+		direction.value = value;
+		direction.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(JSON.parse(String(camera.value)).camera.reverse).toBe(
+			value === '-1' ? undefined : Number(value)
+		);
+	}
+	for (let i = 0; i < 3; i++) expect(history.undo()).toBe(true);
+	await tick();
 	const travel = editor.container.querySelector<HTMLInputElement>(
 		'[data-slot="13"] [data-field="travel"] input[type="range"]'
 	)!;
@@ -328,9 +342,7 @@ it('previews Orbit without writing, applies it and undoes the scene', async () =
 	expect(history.undo()).toBe(true);
 	await tick();
 	expect(link.ariaPressed).toBe('false');
-	const compare = Array.from(editor.container.querySelectorAll('button')).find(
-		(button) => button.textContent?.trim() === 'Preview in 2D'
-	)!;
+	const compare = editor.container.querySelector<HTMLButtonElement>('.camera-preview')!;
 	compare.click();
 	await tick();
 	expect(effectPreview.value?.(camera)).toBe('');
@@ -1122,6 +1134,66 @@ it('keeps the dragged interval and uses the visual merge only on its target', as
 	await tick();
 	expect(inspector.textContent).toContain('3.00');
 });
+it('lists simultaneous ruler keys and opens the exact layer and transform', async () => {
+	await page.viewport(1440, 900);
+	await prepareEditor();
+	const project = decodeProject(JSON.parse(tutorial));
+	globalState.currentProject = project;
+	const state = project.projectEditorState;
+	state.currentTab = ProjectEditorTabs.VideoEditor;
+	const video = project.content.videoStyle;
+	video
+		.getStylesOfTarget('global')
+		.findStyle('surah-name-horizontal-position')!
+		.setKeyframe(2710, 42);
+	video.getStylesOfTarget('arabic').findStyle('vertical-position')!.setKeyframe(2710, 12);
+	const { container } = render(ProjectEditor);
+	await tick();
+	const marker = container.querySelector<HTMLButtonElement>(
+		'.ruler-content [aria-label="00:02.71"]'
+	)!;
+	expect(getComputedStyle(marker).cursor).toBe('pointer');
+	await page.elementLocator(marker).click();
+	await tick();
+	const items = [...document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')];
+	expect(items).toHaveLength(2);
+	items.find((item) => item.textContent?.includes('Horizontal Position'))!.click();
+	await tick();
+	expect(state.timeline.cursorPosition).toBe(2710);
+	expect(state.currentTab).toBe(ProjectEditorTabs.Style);
+	expect(textSelection(project).layer).toBe('surah-name');
+	expect(
+		container.querySelector<HTMLInputElement>(
+			'[data-property="horizontal-position"] input[type=number]'
+		)?.valueAsNumber
+	).toBe(42);
+});
+
+it.each([ProjectEditorTabs.VideoEditor, ProjectEditorTabs.Style, ProjectEditorTabs.Animations])(
+	'keeps the inspected layer when seeking on empty tracks or the ruler in %s',
+	async (tab) => {
+		await page.viewport(1440, 900);
+		await prepareEditor();
+		const project = decodeProject(JSON.parse(tutorial));
+		globalState.currentProject = project;
+		const state = project.projectEditorState;
+		state.currentTab = tab;
+		selectPreviewLayer(project, 'surah-name', 0);
+		const { container } = render(ProjectEditor);
+		await tick();
+		let clientX = container.querySelector('#timeline')!.getBoundingClientRect().left + 320;
+		for (const selector of ['.tracks-content', '.ruler-content']) {
+			const surface = container.querySelector(selector)!;
+			const before = state.timeline.cursorPosition;
+			for (const type of ['mousedown', 'click'])
+				surface.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX }));
+			await tick();
+			expect(state.timeline.cursorPosition).not.toBe(before);
+			expect(textSelection(project).layer).toBe('surah-name');
+			clientX += 50;
+		}
+	}
+);
 it('keeps Style open for both names and exposes separate Arabic and Latin controls', async () => {
 	await page.viewport(1200, 780);
 	await prepareEditor();

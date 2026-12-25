@@ -28,14 +28,16 @@ export default {
 			extracting: 'Extraction…',
 			testing: 'Test de l’installation…'
 		},
+		skip: 'Continuer sans installer',
+		skipWarning:
+			'L’aperçu, l’import, le traitement audio et l’export peuvent être indisponibles jusqu’à l’installation des outils multimédias dans les paramètres.',
 		error: {
 			unavailable: 'L’installation des outils multimédias est indisponible sur cet appareil.',
 			busy: 'L’installation de ce composant est déjà en cours.',
 			catalogue_changed: 'Le catalogue a changé. Vérifiez la version et réessayez.',
 			network: 'Le téléchargement a échoué. Vérifiez votre connexion et réessayez.',
 			verification: 'La vérification de l’intégrité a échoué. Relancez le téléchargement.',
-			installation:
-				'Le composant n’a pas pu être installé. Vérifiez l’espace disque disponible et réessayez.'
+			installation: 'L’installation a échoué. Consultez les détails ci-dessous.'
 		}
 	}
 } as const;

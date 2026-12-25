@@ -31,7 +31,11 @@ function retimeKeys(
 		kept.unshift({ time: start, value: sampleCurve(keys, start, keys[0].value, color) });
 	if (keys.at(-1)!.time > end && kept.at(-1)?.time !== end)
 		kept.push({ time: end, value: sampleCurve(keys, end, keys[0].value, color) });
-	return kept.map(({ time, value }) => ({ time: normalizeTimeMs(time + delta), value }));
+	return kept.map(({ time, value }, i) => ({
+		time: normalizeTimeMs(time + delta),
+		value,
+		...(!i && keys[0].easing ? { easing: keys[0].easing } : {})
+	}));
 }
 
 /**

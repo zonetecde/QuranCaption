@@ -460,6 +460,18 @@ test.each(['recitation', 'speech'] as const)(
 		}
 		clickCenter();
 		expect(selection.layer).toBe('reciter-name');
+		for (const pointerType of ['mouse', 'touch']) {
+			surface.dispatchEvent(
+				new PointerEvent('pointerdown', {
+					bubbles: true,
+					isPrimary: true,
+					pointerType,
+					clientX: rect.left + 2,
+					clientY: rect.top + 2
+				})
+			);
+			expect(selection.layer).toBe('reciter-name');
+		}
 		const reordered = revision;
 		project.content.overlayLayerOrder = ['reciter-name', 'arabic'];
 		await expect.poll(() => revision).toBeGreaterThan(reordered);

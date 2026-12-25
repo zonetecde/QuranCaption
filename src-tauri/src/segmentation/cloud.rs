@@ -61,6 +61,12 @@ fn validate_riwayah(value: Option<String>) -> Result<String, String> {
 }
 async fn error_text(response: Response, context: &str) -> String {
     let status = response.status();
+    let request_id = response
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(|id| format!(" [request-id: {id}]"))
+        .unwrap_or_default();
     let body = response.text().await.unwrap_or_default();
     if let Ok(value) = serde_json::from_str::<serde_json::Value>(&body) {
         if value.get("message").is_some() {
@@ -68,10 +74,10 @@ async fn error_text(response: Response, context: &str) -> String {
                 .get("code")
                 .and_then(|v| v.as_str())
                 .unwrap_or("api_error");
-            return format!("{} ({} {}): {}", context, status, code, value);
+            return format!("{context} ({status} {code}){request_id}: {value}");
         }
     }
-    format!("{} ({}): {}", context, status, body)
+    format!("{context} ({status}){request_id}: {body}")
 }
 async fn json(response: Response, context: &str) -> Result<serde_json::Value, String> {
     if !response.status().is_success() {
@@ -171,7 +177,7 @@ async fn read_sse(response: Response, app: &tauri::AppHandle) -> Result<serde_js
     let mut result = None;
     let mut chunks = response.bytes_stream();
     'outer: while let Some(chunk) = chunks.next().await {
-        buffer.extend_from_slice(&chunk.map_err(|e| e.to_string())?);
+        buffer.extend_from_slice(&chunk.map_err(|e| format!("Cloud response stream: {e}"))?);
         while let Some(pos) = buffer.iter().position(|b| *b == b'\n') {
             let raw = buffer.drain(..=pos).collect::<Vec<_>>();
             let line = String::from_utf8_lossy(&raw[..raw.len() - 1]);

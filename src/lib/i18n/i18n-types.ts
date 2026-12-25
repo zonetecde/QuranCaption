@@ -8668,6 +8668,14 @@ type RootTranslation = {
 				 */
 				testing: string;
 			};
+			/**
+			 * C​o​n​t​i​n​u​e​ ​w​i​t​h​o​u​t​ ​i​n​s​t​a​l​l​i​n​g
+			 */
+			skip: string;
+			/**
+			 * P​r​e​v​i​e​w​,​ ​i​m​p​o​r​t​,​ ​a​u​d​i​o​ ​p​r​o​c​e​s​s​i​n​g​ ​a​n​d​ ​e​x​p​o​r​t​ ​m​a​y​ ​b​e​ ​u​n​a​v​a​i​l​a​b​l​e​ ​u​n​t​i​l​ ​y​o​u​ ​i​n​s​t​a​l​l​ ​t​h​e​ ​m​e​d​i​a​ ​t​o​o​l​s​ ​i​n​ ​S​e​t​t​i​n​g​s​.
+			 */
+			skipWarning: string;
 			error: {
 				/**
 				 * M​e​d​i​a​ ​t​o​o​l​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.
@@ -8690,7 +8698,7 @@ type RootTranslation = {
 				 */
 				verification: string;
 				/**
-				 * T​h​e​ ​c​o​m​p​o​n​e​n​t​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​i​n​s​t​a​l​l​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​a​v​a​i​l​a​b​l​e​ ​d​i​s​k​ ​s​p​a​c​e​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+				 * I​n​s​t​a​l​l​a​t​i​o​n​ ​f​a​i​l​e​d​.​ ​O​p​e​n​ ​t​h​e​ ​d​e​t​a​i​l​s​ ​b​e​l​o​w​ ​t​o​ ​s​e​e​ ​w​h​a​t​ ​w​e​n​t​ ​w​r​o​n​g​.
 				 */
 				installation: string;
 			};
@@ -15979,7 +15987,7 @@ type RootTranslation = {
 			 */
 			camerayHelp: string;
 			/**
-			 * R​e​v​e​r​s​e​s​ ​t​h​e​ ​c​a​m​e​r​a​ ​p​a​t​h​ ​w​h​i​l​e​ ​k​e​e​p​i​n​g​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​ ​o​r​d​e​r​.
+			 * A​u​t​o​ ​m​o​v​e​s​ ​w​o​r​d​s​ ​f​r​o​m​ ​l​e​f​t​ ​t​o​ ​r​i​g​h​t​ ​f​o​r​ ​A​r​a​b​i​c​ ​a​n​d​ ​o​t​h​e​r​ ​r​i​g​h​t​-​t​o​-​l​e​f​t​ ​t​e​x​t​,​ ​a​n​d​ ​f​r​o​m​ ​r​i​g​h​t​ ​t​o​ ​l​e​f​t​ ​o​t​h​e​r​w​i​s​e​.​ ​W​o​r​d​ ​o​r​d​e​r​ ​s​t​a​y​s​ ​t​h​e​ ​s​a​m​e​.
 			 */
 			camerareverseHelp: string;
 			/**
@@ -16231,7 +16239,7 @@ type RootTranslation = {
 			 */
 			cameraroll: string;
 			/**
-			 * R​e​v​e​r​s​e​ ​p​a​t​h
+			 * D​i​r​e​c​t​i​o​n
 			 */
 			camerareverse: string;
 			/**
@@ -16638,6 +16646,10 @@ type RootTranslation = {
 			 * E​a​s​e​ ​i​n​ ​o​u​t
 			 */
 			easeInOut: string;
+			/**
+			 * I​n​s​t​a​n​t
+			 */
+			instant: string;
 			/**
 			 * C​u​s​t​o​m​ ​B​é​z​i​e​r
 			 */
@@ -28301,6 +28313,14 @@ export type TranslationFunctions = {
 				 */
 				testing: () => LocalizedString;
 			};
+			/**
+			 * Continue without installing
+			 */
+			skip: () => LocalizedString;
+			/**
+			 * Preview, import, audio processing and export may be unavailable until you install the media tools in Settings.
+			 */
+			skipWarning: () => LocalizedString;
 			error: {
 				/**
 				 * Media tool installation is unavailable on this device.
@@ -28323,7 +28343,7 @@ export type TranslationFunctions = {
 				 */
 				verification: () => LocalizedString;
 				/**
-				 * The component could not be installed. Check the available disk space and try again.
+				 * Installation failed. Open the details below to see what went wrong.
 				 */
 				installation: () => LocalizedString;
 			};
@@ -35452,7 +35472,7 @@ export type TranslationFunctions = {
 			 */
 			camerayHelp: () => LocalizedString;
 			/**
-			 * Reverses the camera path while keeping the recitation order.
+			 * Auto moves words from left to right for Arabic and other right-to-left text, and from right to left otherwise. Word order stays the same.
 			 */
 			camerareverseHelp: () => LocalizedString;
 			/**
@@ -35704,7 +35724,7 @@ export type TranslationFunctions = {
 			 */
 			cameraroll: () => LocalizedString;
 			/**
-			 * Reverse path
+			 * Direction
 			 */
 			camerareverse: () => LocalizedString;
 			/**
@@ -36111,6 +36131,10 @@ export type TranslationFunctions = {
 			 * Ease in out
 			 */
 			easeInOut: () => LocalizedString;
+			/**
+			 * Instant
+			 */
+			instant: () => LocalizedString;
 			/**
 			 * Custom Bézier
 			 */

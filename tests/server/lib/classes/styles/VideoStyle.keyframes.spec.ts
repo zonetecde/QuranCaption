@@ -5,6 +5,25 @@ import { isStyleInactive } from '$lib/components/projectEditor/tabs/styleEditor/
 import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 
 describe('Style keyframes', () => {
+	it('keeps the curve mode when the first key changes and jumps exactly at the next key', () => {
+		const x = new Style({ id: 'horizontal-position', value: 10, valueType: 'number' });
+		x.setKeyframe(1000, 10);
+		x.setKeyframe(5000, 500);
+		expect(x.getValueAt(3000)).toBe(255);
+		x.keyframes[0].easing = 'instant';
+		x.setKeyframe(500, 0);
+		expect(x.getValueAt(999)).toBe(0);
+		x.removeKeyframe(500);
+		expect(x.getValueAt(4999.999)).toBe(10);
+		expect(x.getValueAt(5000)).toBe(500);
+		x.keyframes[0].easing = 'easeIn';
+		expect(x.getValueAt(3000)).toBe(71.25);
+		x.keyframes[0].easing = 'easeOut';
+		expect(x.getValueAt(3000)).toBe(438.75);
+		x.keyframes[0].easing = 'easeInOut';
+		expect(x.getValueAt(2000)).toBe(86.5625);
+	});
+
 	it('keeps global-only controls independent of stale local overrides and keyframes', () => {
 		const visible = new Style({ id: 'show-surah-name', value: true });
 		const styles = new StylesData('global', [
@@ -145,6 +164,8 @@ describe('Style keyframes', () => {
 		const videoStyle = new VideoStyle();
 		videoStyle.styles = [styles];
 		style.setKeyframe(1000, 60);
+		style.setKeyframe(2000, 80);
+		style.keyframes[0].easing = 'instant';
 		styles.setKeyframe('font-size', 2000, 70, [101]);
 		compositeChild.setKeyframe(3000, '#000');
 

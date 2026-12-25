@@ -32,6 +32,7 @@
 		scene && scenes.every((s) => s?.variant === scene?.variant) ? cameraLayouts[scene.variant] : []
 	);
 	const rhythm = $derived(value('rhythm'));
+	const direction = $derived(value('reverse'));
 	const transition = $derived(value('transition'));
 	const missing = $derived(
 		rhythm === 1
@@ -60,7 +61,6 @@
 		[
 			$labels.cameraPath(),
 			[
-				'reverse',
 				'relative',
 				value('relative') ? 'ratio' : 'travel',
 				'anticipate',
@@ -89,6 +89,7 @@
 	function value(key: CameraKey): number | null {
 		const values = scenes.map((s) => {
 			const camera = s?.camera;
+			if (key === 'reverse') return camera?.reverse ?? -1;
 			if (key === 'previous' || key === 'following') {
 				const visible = key === 'previous' ? camera?.past : camera?.future;
 				const fallback = camera?.transition === 1 ? 0 : cameraControls[key][0];
@@ -169,6 +170,24 @@
 		</select>
 	</div>
 	{#if rhythm === 3}{@render field('count')}{/if}
+	<div class="flex items-center gap-2 mt-2">
+		<label for={prefix + 'reverse'}>{$labels.camerareverse()}</label>
+		<StyleInfo description={$labels.camerareverseHelp()} />
+		<select
+			class="min-w-0 flex-1 rounded bg-primary p-2"
+			id={prefix + 'reverse'}
+			value={direction ?? -2}
+			onchange={(event) => {
+				const reverse = Number(event.currentTarget.value);
+				changeCamera(scope, { reverse: reverse === -1 ? undefined : reverse });
+			}}
+		>
+			{#if direction === null}<option value={-2} disabled>{$LL.style.mixedValue()}</option>{/if}
+			<option value={-1}>{$labels.cameraAuto()}</option>
+			<option value={1}>{$labels.ltr()}</option>
+			<option value={0}>{$labels.rtl()}</option>
+		</select>
+	</div>
 	<div class="flex items-center gap-2 mt-2">
 		<label for={prefix + 'transition'}>{$labels.cameratransition()}</label>
 		<StyleInfo description={$labels.cameratransitionHelp()} />

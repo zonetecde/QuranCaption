@@ -25,14 +25,16 @@ export default {
 			extracting: 'Extracting…',
 			testing: 'Testing the installation…'
 		},
+		skip: 'Continue without installing',
+		skipWarning:
+			'Preview, import, audio processing and export may be unavailable until you install the media tools in Settings.',
 		error: {
 			unavailable: 'Media tool installation is unavailable on this device.',
 			busy: 'This component is already being installed.',
 			catalogue_changed: 'The catalogue changed. Check the version and try again.',
 			network: 'The download could not be completed. Check your connection and try again.',
 			verification: 'The integrity check failed. Try the download again.',
-			installation:
-				'The component could not be installed. Check the available disk space and try again.'
+			installation: 'Installation failed. Open the details below to see what went wrong.'
 		}
 	}
 } as const;

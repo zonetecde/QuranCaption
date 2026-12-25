@@ -63,7 +63,7 @@ export default {
 		camerayHelp:
 			'Décale tout le texte vers le haut ou le bas de l’image, quelle que soit sa profondeur.',
 		camerareverseHelp:
-			'Inverse le sens du trajet de la caméra. L’ordre de récitation reste le même.',
+			'En mode automatique, les mots se déplacent de gauche à droite pour l’arabe et les autres textes lus de droite à gauche, et dans l’autre sens sinon. L’ordre des mots reste le même.',
 		cameratravelHelp:
 			'Augmente cette durée pour ralentir les entrées et les sorties. Le trajet se raccourcit si la récitation est rapide.',
 		camerarelativeHelp:
@@ -148,7 +148,7 @@ export default {
 		camerayaw: 'Rotation horizontale',
 		cameratilt: 'Inclinaison',
 		cameraroll: 'Roulis',
-		camerareverse: 'Inverser le sens',
+		camerareverse: 'Direction',
 		cameratravel: 'Transition (ms)',
 		camerarelative: 'Durée relative',
 		cameraratio: 'Transition (%)',
@@ -251,6 +251,7 @@ export default {
 		easeIn: 'Départ lent',
 		easeOut: 'Arrivée lente',
 		easeInOut: 'Départ et arrivée lents',
+		instant: 'Instantané',
 		bezier: 'Bézier personnalisée',
 		origin: 'Origine',
 		unit: 'Animer par',

@@ -242,8 +242,14 @@
 	function position(ms: number): number {
 		return timeToPixels(ms, view.zoom, headerWidth);
 	}
+	// Garder de la place après la poignée sans inclure cette marge dans le zoom.
 	const timelineWidth = $derived(
-		position(exportRange?.duration ?? totalDuration.ms) + (exporting ? 24 : 0)
+		exportRange
+			? Math.max(
+					tracksViewportWidth,
+					position(Math.max(exportRange.duration, exportRange.end ?? 0))
+				) + Math.max(120, (tracksViewportWidth - headerWidth) / 4)
+			: position(totalDuration.ms)
 	);
 	let timelineDiv: HTMLDivElement | null = null;
 	let timelineTracksDiv: HTMLDivElement | null = $state(null);
@@ -273,7 +279,7 @@
 	const visibleSeconds = $derived.by(() => {
 		const startSecond = Math.max(0, Math.floor(timelineMsToSeconds(visibleRangeStartMs)));
 		const endSecond = Math.min(
-			exportRange ? exportRange.duration / 1000 : totalDuration.toSeconds(),
+			exportRange ? (timelineWidth - headerWidth) / view.zoom : totalDuration.toSeconds(),
 			Math.ceil(timelineMsToSeconds(visibleRangeEndMs))
 		);
 		const step = view.zoom < 2 ? getTimestampInterval(view.zoom) : 1;
@@ -783,7 +789,7 @@
 			tracksViewportWidth,
 			headerWidth,
 			view.zoom,
-			totalDuration.ms
+			exportRange ? pixelsToTime(timelineWidth, view.zoom, headerWidth) : totalDuration.ms
 		);
 		thumbnailRangeStartMs = range.start;
 		thumbnailRangeEndMs = range.end;
@@ -914,7 +920,6 @@
 			)
 		)
 			return;
-		if (!exporting) clearTransitionSelection();
 		const x = event.clientX - timelineTracksDiv.getBoundingClientRect().left;
 		if (x < headerWidth) return;
 		const state = timelineState();

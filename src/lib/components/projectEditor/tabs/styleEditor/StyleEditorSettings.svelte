@@ -18,6 +18,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { studioLabels } from './studioLabels';
 	import {
+		inspector,
 		textClipIds,
 		textStyle,
 		isSubtitleLayer,
@@ -848,7 +849,23 @@
 		if (!categoryId) return;
 		revealSettings?.();
 
-		const panel = stylePanels().find((candidate) => candidate.categoryIds.includes(categoryId));
+		const key = inspector.keyframe;
+		const property =
+			key && canLayout && layer
+				? (Object.keys(textDefaults) as TextProperty[]).find(
+						(id) => textStyle(project, layer, id)?.id === key.id
+					)
+				: undefined;
+		const panels = stylePanels();
+		const panel =
+			(property
+				? panels.find((p) => p.id === 'layout')
+				: key &&
+					panels.find((p) =>
+						getPanelCategories(p).some((c) =>
+							getVisibleStyles(c, p).some((s) => s.id === (key.parent ?? key.id))
+						)
+					)) ?? panels.find((candidate) => candidate.categoryIds.includes(categoryId));
 		globalState.getStylesState.currentPanel = panel?.id ?? stylePanels()[0]?.id ?? '';
 		if (panel?.categoryNavigation) {
 			globalState.getStylesState.activePanelCategoryIds[panel.id] = categoryId;
@@ -856,6 +873,23 @@
 		globalState.getStylesState.searchQuery = '';
 
 		void tick().then(() => {
+			if (key) {
+				inspector.keyframe = undefined;
+				const parent = key.parent ? `[data-style="${CSS.escape(key.parent)}"] ` : '';
+				const control = stylesContainer?.querySelector(
+					property
+						? `[data-property="${property}"]`
+						: `${parent}[data-style="${CSS.escape(key.id)}"]`
+				);
+				if (control) {
+					control.scrollIntoView({ block: 'center' });
+					control.animate(
+						[{ backgroundColor: 'var(--accent-primary)' }, { backgroundColor: 'transparent' }],
+						850
+					);
+					return;
+				}
+			}
 			const element = stylesContainer?.querySelector(`[data-category="${categoryId}"]`);
 			if (!element) return;
 

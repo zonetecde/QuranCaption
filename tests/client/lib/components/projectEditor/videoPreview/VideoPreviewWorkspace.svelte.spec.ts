@@ -49,8 +49,10 @@ vi.mock(
 const captionLayers = vi.hoisted(() => [] as string[]);
 const useRealCaptions = vi.hoisted(() => ({ enabled: false, calls: 0 }));
 vi.mock('$lib/render/nativeCaptions', async (importOriginal) => {
-	const { nativeCaptions } = await importOriginal<typeof import('$lib/render/nativeCaptions')>();
+	const { nativeCaptions, resolveWordGuides } =
+		await importOriginal<typeof import('$lib/render/nativeCaptions')>();
 	return {
+		resolveWordGuides,
 		nativeCaptions: (...args: Parameters<typeof nativeCaptions>) => {
 			if (useRealCaptions.enabled) {
 				useRealCaptions.calls++;
@@ -901,7 +903,18 @@ test('drops a transition at a cut, keeps the clips in place and undoes the chang
 		expect([outgoing.startTime, outgoing.endTime, incoming.startTime, incoming.endTime]).toEqual([
 			0, 600, 600, 1300
 		]);
-		expect(container.querySelector('[data-transition-outgoing]')).not.toBeNull();
+		const effect = container.querySelector<HTMLButtonElement>(
+			'[data-transition-outgoing] .effect'
+		)!;
+		effect.click();
+		container
+			.querySelector('.ruler-content')!
+			.dispatchEvent(
+				new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: point.left + 5 })
+			);
+		await tick();
+		expect(project.projectEditorState.timeline.wasCursorDragged).toBe(true);
+		expect(effect.ariaPressed).toBe('true');
 
 		selectTimelineClip(track, outgoing.id);
 		selectTimelineClip(track, incoming.id, true);
@@ -1211,10 +1224,35 @@ test('inspects the selected stream, edits local keys and keeps the preview mount
 		project.projectEditorState.timeline.cursorPosition = 800;
 		await tick();
 		expect(field.valueAsNumber).toBe(130);
+		diamond.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+		await tick();
+		const modes = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
+		expect(modes).toHaveLength(5);
+		modes[4].click();
+		await tick();
+		expect(clip.curves.zoomX?.[0].easing).toBe('instant');
+		expect(clip.curves.zoomY?.[0].easing).toBe('instant');
+		expect(field.valueAsNumber).toBe(100);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		await tick();
+		expect(field.valueAsNumber).toBe(130);
 		const prev = container.querySelector<HTMLButtonElement>('[data-property=zoom] .keyframe-nav')!;
 		prev.click();
-		await tick();
 		expect(globalState.getTimelineState.movePreviewTo).toBe(300);
+		await tick();
+		expect(globalState.getTimelineState.cursorPosition).toBe(300);
+		const marker = container.querySelector<HTMLButtonElement>(
+			'[data-edit-clip] [data-keyframe-marker]'
+		)!;
+		await page.elementLocator(marker).click();
+		const axes = document.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]');
+		expect(axes).toHaveLength(2);
+		axes[1].click();
+		await tick();
+		expect(globalState.getTimelineState.cursorPosition).toBe(300);
+		expect(document.activeElement).toBe(
+			container.querySelectorAll('[data-property=zoom] input[type=number]')[1]
+		);
 		const before = container.querySelector('aside.inspector')!.getBoundingClientRect();
 		const divider = container.querySelector<HTMLElement>('[data-testid="inspector-resizer"]')!;
 		divider.dispatchEvent(

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InspectorHeading from '../../InspectorHeading.svelte';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { studioLabels } from './studioLabels';
@@ -52,6 +53,15 @@
 		groupVerseNumber: true
 	});
 	let folded = $state<boolean>();
+	$effect(() => {
+		const key = inspector.keyframe;
+		if (!key) return;
+		const group = styleGroups.find((g) => g.styles.some((s) => s.id === (key.parent ?? key.id)));
+		if (group) {
+			folded = false;
+			expanded[group.label ?? category.id] = true;
+		}
+	});
 	const collapsible = $derived(!display.compact && !searchActive);
 	const closed = $derived(
 		!split &&

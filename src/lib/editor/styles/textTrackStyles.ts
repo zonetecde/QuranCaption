@@ -104,7 +104,9 @@ export function syncTextTrackStyles(
 				base.keyframes = Array.from({ length }, (_, i) => {
 					const frame = (previous?.get(String(i)) ?? frames[i]) as Style['keyframes'][number];
 					const before = touched.get(history.identity(frame));
+					const easing = before?.has('easing') ? before.get('easing') : frame.easing;
 					return {
+						...(typeof easing === 'string' ? { easing: easing as typeof frame.easing } : {}),
 						time: Number(before?.get('time') ?? frame.time),
 						value: (before?.get('value') ?? frame.value) as Style['value']
 					};
@@ -126,8 +128,8 @@ export function syncTextTrackStyles(
 				target.quickPreset = style.quickPreset && JSON.parse(JSON.stringify(style.quickPreset));
 			if (keys)
 				target.keyframes = style.keyframes.map((k) => ({
-					time: Math.max(0, clip.startTime + (k.time - source.startTime)),
-					value: k.value
+					...k,
+					time: Math.max(0, clip.startTime + (k.time - source.startTime))
 				}));
 		}
 	}

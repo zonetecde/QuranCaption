@@ -117,7 +117,14 @@ export async function prepareRender(
 	const fps = imageJob ? 30 : exportData.fps;
 	const encoding = videoEncoding(state, exportData.preferences?.videoCodec, fps);
 	if (!imageJob && encoding.invalid) throw new Error(encoding.invalid);
-	const media = nativeMedia(project, fps);
+	const media = nativeMedia(
+		project,
+		fps,
+		undefined,
+		undefined,
+		undefined,
+		imageJob ? 0 : exportData.videoEndTime
+	);
 	const exportStart = normalizeTimeMs(exportData.videoStartTime || 0);
 	const exportEnd = normalizeTimeMs(exportData.videoEndTime || timelineSecondsToMs(media.duration));
 	const exportRanges =

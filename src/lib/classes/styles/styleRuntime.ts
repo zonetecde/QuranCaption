@@ -4,6 +4,22 @@ import type { Style } from './Style.svelte.js';
 import type { StylesData } from './StylesData.svelte.js';
 import type { StyleKeyframe, StyleName } from './types.js';
 
+/** Sélectionne uniquement les courbes propres à la portée éditée.
+ * @param {Style} style Propriété de la couche.
+ * @param {StylesData | undefined} styles Groupe portant les surcharges locales.
+ * @param {number[]} clips Clips sélectionnés.
+ * @returns {StyleKeyframe[][]} Courbes éditables, sans modifier les valeurs héritées.
+ */
+export function editableCurves(
+	style: Style,
+	styles: StylesData | undefined,
+	clips: number[]
+): StyleKeyframe[][] {
+	if (style.valueType !== 'number' && style.valueType !== 'color') return [];
+	if (!styles || !clips.length) return [style.keyframes];
+	return clips.map((clip) => styles.overrideKeyframes[clip]?.[style.id as StyleName] ?? []);
+}
+
 export const GLOBAL_CLIP_STYLE_IDS = new Set<StyleName>([
 	'overlay-enable',
 	'overlay-color',

@@ -55,7 +55,8 @@ export default {
 		camerarollHelp: 'Memutar teks seperti jarum jam. Pada 0°, baris tetap mendatar.',
 		cameraxHelp: 'Menggeser semua teks ke kiri atau kanan tanpa dipengaruhi kedalaman.',
 		camerayHelp: 'Menggeser semua teks ke atas atau bawah tanpa dipengaruhi kedalaman.',
-		camerareverseHelp: 'Membalik arah kamera tanpa mengubah urutan bacaan.',
+		camerareverseHelp:
+			'Dalam mode otomatis, kata bergerak dari kiri ke kanan untuk teks Arab dan teks lain yang dibaca dari kanan ke kiri, dan sebaliknya untuk teks lainnya. Urutan kata tetap sama.',
 		cameratravelHelp:
 			'Perpanjang durasi agar kata masuk dan keluar lebih lambat. Bacaan cepat memperpendek transisi.',
 		camerarelativeHelp:
@@ -130,7 +131,7 @@ export default {
 		camerayaw: 'Putaran horizontal',
 		cameratilt: 'Kemiringan',
 		cameraroll: 'Rotasi',
-		camerareverse: 'Balik arah',
+		camerareverse: 'Arah',
 		cameratravel: 'Transisi (md)',
 		camerarelative: 'Durasi relatif',
 		cameraratio: 'Transisi (%)',
@@ -233,6 +234,7 @@ export default {
 		easeIn: 'Awal lambat',
 		easeOut: 'Akhir lambat',
 		easeInOut: 'Awal dan akhir lambat',
+		instant: 'Seketika',
 		bezier: 'Bézier kustom',
 		origin: 'Titik asal',
 		unit: 'Animasikan per',

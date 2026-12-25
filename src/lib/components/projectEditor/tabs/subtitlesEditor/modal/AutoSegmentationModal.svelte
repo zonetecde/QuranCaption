@@ -6,7 +6,10 @@
 	import { onMount } from 'svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { listen } from '@tauri-apps/api/event';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { getAppVersion, getUpdateTarget, isAndroid } from '$lib/platform/capabilities';
+	import { segmentationDiagnostic } from '$lib/services/segmentation/diagnostics';
+	import { copyExportText } from '$lib/components/export/monitor';
+	import Icon from '$lib/components/shared/Icon.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import LocalEngineStatus from '$lib/components/LocalEngineStatus.svelte';
@@ -70,6 +73,22 @@
 		stage = $state(''),
 		percent = $state<number>();
 	let elapsed = $state(0);
+	let diagnostic = $state('');
+	let system = import.meta.env.TAURI_ENV_PLATFORM ?? 'unknown';
+	let trace: string[] = [];
+	let started = 0;
+	/** Note les changements d’étape et la dernière progression de chacune.
+	 * @returns {void}
+	 */
+	function recordStage(): void {
+		const name = Object.hasOwn(phases, stage) ? stage : 'processing';
+		const seconds = ((performance.now() - started) / 1000).toFixed(1);
+		const line =
+			name + ' @ ' + seconds + 's' + (percent == null ? '' : ' (' + percent.toFixed(1) + '%)');
+		if (trace.at(-1)?.startsWith(name + ' @')) trace.pop();
+		trace.push(line);
+		if (trace.length > 40) trace.shift();
+	}
 	let draft = $state.raw<SegmentationDraft>();
 	const issues = $derived(draft?.clips.filter(isClipPendingVerification) ?? []);
 	let decide: ((apply: boolean) => void) | undefined;
@@ -80,6 +99,7 @@
 	function onApplying(): void {
 		stage = 'reviewing';
 		percent = undefined;
+		recordStage();
 	}
 
 	const labels = $derived($LL.editor.alignmentStage);
@@ -124,6 +144,11 @@
 		else cancelling = true;
 	}
 	onMount(() => {
+		void Promise.all([getAppVersion().catch(() => '?'), getUpdateTarget().catch(() => null)]).then(
+			([version, target]) => {
+				system = version + ' / ' + (target ? target.platform + ' ' + target.arch : system);
+			}
+		);
 		globalState.shared.autoSegmentationOpen = true;
 		const listeners = [
 			listen<{ step: string; progress?: number | null; batchId?: string }>(
@@ -136,6 +161,7 @@
 						stage === 'uploaded' || stage.startsWith('queued_') || progress == null
 							? undefined
 							: Math.max(0, Math.min(100, progress));
+					recordStage();
 				}
 			)
 		];
@@ -173,10 +199,20 @@
 		running = true;
 		verify = false;
 		error = '';
+		diagnostic = '';
 		warning = '';
 		stage = importing ? 'reviewing' : mode === 'api' ? 'checking' : 'preparing';
 		elapsed = 0;
 		percent = undefined;
+		started = performance.now();
+		trace = [];
+		recordStage();
+		const context = [
+			importing ? 'JSON' : mode === 'api' ? 'Cloud / ' + model + ' / ' + device : 'Local / QRTT',
+			reading + ' / ' + application,
+			'Audio: ' + duration.toFixed(2) + 's / clips: ' + mix.length,
+			'Padding (ms): ' + left + ' / ' + right
+		];
 		const workflow = AnalyticsService.trackSegmentationStarted({
 			mode: importing ? 'imported' : mode === 'api' ? 'cloud' : 'local'
 		});
@@ -241,6 +277,18 @@
 				error = String(e);
 			}
 		} finally {
+			if (outcome === 'failed' && !signal.aborted) {
+				const detail = segmentationDiagnostic(error || $LL.editor.segmentationFailed());
+				diagnostic = [
+					'Quran Caption / ' + system,
+					new Date().toISOString(),
+					...context,
+					...trace,
+					'Failed @ ' + ((performance.now() - started) / 1000).toFixed(1) + 's',
+					detail
+				].join('\n');
+				error = detail.split('\n')[0].slice(0, 240) || $LL.editor.segmentationFailed();
+			}
 			AnalyticsService.trackSegmentationUsage(workflow, outcome);
 			clearInterval(timer);
 			draft = undefined;
@@ -514,7 +562,30 @@
 			{/if}
 		{/if}
 		{#if warning}<p role="status">{warning}</p>{/if}
-		{#if error}<p role="alert" class="text-red-400">{error}</p>{/if}
+		{#if error}
+			<div class="min-w-0 space-y-2">
+				<p role="alert" class="text-red-400 break-words">{error}</p>
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<span class="text-xs text-secondary"
+						>{phase}{percent == null ? '' : ' ' + Math.floor(percent) + '%'} · {new Duration(
+							elapsed * 1000
+						).getFormattedTime(false)}</span
+					>
+					<button
+						class="btn flex items-center gap-2"
+						onclick={() => copyExportText(diagnostic, true)}
+					>
+						<Icon name="Copy" />{$LL.export.copyErrorButton()}
+					</button>
+				</div>
+				<details>
+					<summary class="cursor-pointer text-xs">{$LL.common.details()}</summary>
+					<pre
+						dir="ltr"
+						class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all select-text text-xs">{diagnostic}</pre>
+				</details>
+			</div>
+		{/if}
 	</main>
 	<footer class="modal-footer">
 		<button class:me-auto={draft || running || importing} disabled={cancelling} onclick={back}

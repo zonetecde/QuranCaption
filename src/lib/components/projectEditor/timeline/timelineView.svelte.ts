@@ -85,7 +85,7 @@ export function createTimelineView(read: () => Geometry, sync: () => void) {
 		}
 		if (range) {
 			const available = width - header;
-			const { start, end, duration } = range;
+			const { duration } = range;
 			output.minimum = Math.min(
 				0.2,
 				Math.max(0.0001, ((available - 32) * 1000) / Math.max(1, duration))
@@ -98,8 +98,8 @@ export function createTimelineView(read: () => Geometry, sync: () => void) {
 					available,
 					duration,
 					project.content.timeline.getSubtitleTrack().clips,
-					start,
-					end
+					0,
+					duration
 				);
 				output.zoom = frame.zoom;
 				x = frame.scrollX;

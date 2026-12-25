@@ -1,8 +1,13 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
+	import type { Keyframe } from '$lib/core/keyframes';
+	import KeyframeMenu from './KeyframeMenu.svelte';
+
+	let menu: ReturnType<typeof KeyframeMenu>;
 
 	let {
 		active,
+		curves = [],
 		hasPrevious,
 		hasNext,
 		disabled = false,
@@ -12,6 +17,7 @@
 		onNext
 	}: {
 		active: boolean;
+		curves?: Keyframe<unknown>[][];
 		hasPrevious: boolean;
 		hasNext: boolean;
 		disabled?: boolean;
@@ -47,6 +53,7 @@
 		class:keyframe-toggle-active={active}
 		disabled={disabled || toggleDisabled}
 		aria-pressed={active}
+		oncontextmenu={(event) => menu.show(event, curves)}
 		title={active ? $LL.style.removeKeyframe() : $LL.style.addKeyframe()}
 		onclick={(event) => {
 			event.stopPropagation();
@@ -70,6 +77,7 @@
 		</button>
 	{/if}
 </div>
+<KeyframeMenu bind:this={menu} />
 
 <style>
 	.keyframe-controls {

@@ -162,9 +162,14 @@
 	) {
 		const start = edge === 'start';
 		const min = start ? (skip ? opts.videoStartTime : 0) : (skip?.startTime ?? rangeStart) + 1;
-		const max = start ? (skip?.endTime ?? rangeEnd) - 1 : skip ? opts.videoEndTime : duration;
+		const max = start
+			? (skip?.endTime ?? Math.min(rangeEnd, duration)) - 1
+			: skip
+				? opts.videoEndTime
+				: Infinity;
 		if (min > max) return;
-		const value = snapTime(ms, points, tolerance, min, max);
+		// Au-delà du montage, le dernier clip ne doit pas absorber la marge ajoutée.
+		const value = snapTime(ms, ms > duration && !skip && !start ? [] : points, tolerance, min, max);
 		if (skip) skip[start ? 'startTime' : 'endTime'] = value;
 		else opts[start ? 'videoStartTime' : 'videoEndTime'] = value;
 	}

@@ -20,6 +20,7 @@
 		animationUnit
 	} from '$lib/editor/styles/animations';
 	import type { EffectScope } from '$lib/editor/styles/styleEffects';
+	import EasingIcon from './EasingIcon.svelte';
 	import { animationLabels as labels, fieldLabel } from './animationLabels';
 	import { getWordByWordHintTarget } from '../styleEditor/styleDependencies';
 	import WordTimingActions from '../subtitlesEditor/WordTimingActions.svelte';
@@ -32,6 +33,7 @@
 		quick = false
 	}: { scope: EffectScope; family: number; animation: Animation; quick?: boolean } = $props();
 	const prefix = $props.id();
+	const easingOptions = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'bezier'] as const;
 	const defaultsDesign = $derived(animationDesign(family, a.variant));
 	const designKeys = $derived(Object.keys(defaultsDesign ?? {}) as (keyof AnimationDesign)[]);
 	const edge = $derived(family < 2);
@@ -335,8 +337,8 @@
 					<div class="field" data-field="easing">
 						{@render caption('easing', $labels.easing(), $labels.easingHelp())}
 						<div class="segments curves" dir="ltr">
-							{#each ['linear', 'easeIn', 'easeOut', 'easeInOut', 'bezier'] as option, i (option)}
-								{@const label = $labels[option as keyof typeof $labels]()}
+							{#each easingOptions as option (option)}
+								{@const label = $labels[option]()}
 								<button
 									type="button"
 									aria-label={label}
@@ -349,34 +351,10 @@
 													? Array.isArray(easing)
 														? easing
 														: [0.25, 0.1, 0.25, 1]
-													: (option as Animation['easing'])
+													: option
 										})}
 								>
-									<svg
-										viewBox="0 0 24 24"
-										width="22"
-										height="22"
-										stroke="currentColor"
-										fill="none"
-										stroke-width="1.7"
-										stroke-linecap="round"
-									>
-										<path
-											d={[
-												'M3 21L21 3',
-												'M3 21Q18 21 21 3',
-												'M3 21Q6 3 21 3',
-												'M3 21C15 21 9 3 21 3',
-												'M3 21C6 3 10 18 21 3'
-											][i]}
-										/>
-										{#if i === 4}<circle cx="7" cy="12" r="2" fill="currentColor" /><circle
-												cx="16"
-												cy="8"
-												r="2"
-												fill="currentColor"
-											/>{/if}
-									</svg><span>{label}</span></button
+									<EasingIcon mode={option} /><span>{label}</span></button
 								>
 							{/each}
 						</div>

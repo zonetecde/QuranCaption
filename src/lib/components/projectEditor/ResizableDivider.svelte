@@ -15,6 +15,7 @@
 		step?: number;
 		reverse?: boolean;
 		persist?: boolean;
+		onResizeEnd?: (cancelled: boolean) => void;
 		displayedValue?: number;
 		referenceSize?: number;
 		class?: string;
@@ -30,6 +31,7 @@
 		step,
 		reverse = false,
 		persist = true,
+		onResizeEnd,
 		displayedValue,
 		referenceSize,
 		class: className = '',
@@ -80,6 +82,7 @@
 	 */
 	function setKeyboardValue(nextValue: number): void {
 		value = clampValue(nextValue);
+		onResizeEnd?.(false);
 		if (!persist) return;
 		void Settings.save();
 		if (orientation === 'horizontal') WaveformService.clearAllCache();
@@ -132,9 +135,10 @@
 
 	/**
 	 * Termine le redimensionnement et restaure les styles globaux.
+	 * @param {PointerEvent} [event] Relâchement ou annulation du pointeur.
 	 * @returns {void}
 	 */
-	function stopResize(): void {
+	function stopResize(event?: PointerEvent): void {
 		if (!isDragging) return;
 
 		isDragging = false;
@@ -143,6 +147,7 @@
 		document.removeEventListener('pointermove', resize);
 		document.removeEventListener('pointerup', stopResize);
 		document.removeEventListener('pointercancel', stopResize);
+		onResizeEnd?.(event?.type !== 'pointerup');
 		if (!persist) return;
 		void Settings.save();
 		if (orientation === 'horizontal') WaveformService.clearAllCache();

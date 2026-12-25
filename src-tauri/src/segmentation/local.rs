@@ -2,7 +2,7 @@ use super::{audio_merge::recitation_mix, resources};
 use serde_json::Value;
 #[cfg(not(target_os = "android"))]
 use std::{
-    io::{BufRead, BufReader},
+    io::{BufRead, BufReader, Read},
     process::Stdio,
 };
 #[cfg(not(target_os = "android"))]
@@ -52,8 +52,23 @@ fn align(
         crate::utils::process::configure_command_no_window(&mut command);
         let mut child = command
             .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| format!("QRTT launch: {e}"))?;
+        // Vider stderr en parallèle, sans conserver un journal entier en mémoire.
+        let mut stderr = child.stderr.take().unwrap();
+        let diagnostics = std::thread::spawn(move || {
+            let mut tail = Vec::new();
+            let mut buf = [0; 4096];
+            while let Ok(n) = stderr.read(&mut buf) {
+                if n == 0 {
+                    break;
+                }
+                tail.extend_from_slice(&buf[..n]);
+                tail.drain(..tail.len().saturating_sub(8192));
+            }
+            String::from_utf8_lossy(&tail).trim().to_owned()
+        });
         let stdout = child.stdout.take().unwrap();
         let reader = std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
@@ -67,13 +82,19 @@ fn align(
         });
         let result = op.wait(&mut child);
         let _ = reader.join();
+        let details = diagnostics.join().unwrap_or_default();
         let status = result?;
         if !status.success() {
-            return Err(format!("QRTT {status}"));
+            let reason = if details.is_empty() {
+                "No stderr output"
+            } else {
+                details.as_str()
+            };
+            return Err(format!("QRTT {status}\nQRTT stderr: {reason}"));
         }
         let file = std::fs::File::open(output.path().join("qurancaption_segments.json"))
-            .map_err(|e| e.to_string())?;
-        serde_json::from_reader(BufReader::new(file)).map_err(|e| e.to_string())?
+            .map_err(|e| format!("QRTT output: {e}"))?;
+        serde_json::from_reader(BufReader::new(file)).map_err(|e| format!("QRTT JSON: {e}"))?
     };
     op.check()?;
     for segment in result["segments"].as_array_mut().ok_or("QRTT segments")? {

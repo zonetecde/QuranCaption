@@ -62,6 +62,30 @@ impl AudioTransition {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum Interpolation {
+    #[default]
+    Linear,
+    EaseIn,
+    EaseOut,
+    EaseInOut,
+    Instant,
+}
+
+impl Interpolation {
+    /// Les clés sont déjà départagées par leur temps exact avant cet échantillonnage.
+    pub(super) fn apply(self, t: f32) -> f32 {
+        match self {
+            Self::Linear => t,
+            Self::EaseIn => t * t * t,
+            Self::EaseOut => 1. - (1. - t).powi(3),
+            Self::EaseInOut => t * t * (3. - 2. * t),
+            Self::Instant => 0.,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(untagged)]
 pub(super) enum Curve {
@@ -72,6 +96,8 @@ pub(super) enum Curve {
 pub(super) struct Key {
     time: f64,
     value: f32,
+    #[serde(default)]
+    easing: Interpolation,
 }
 impl Curve {
     /// Interpole au temps local en millisecondes et prolonge les valeurs aux extrémités.
@@ -82,7 +108,8 @@ impl Curve {
                 let i = keys.partition_point(|k| k.time <= ms);
                 match (i.checked_sub(1).map(|j| &keys[j]), keys.get(i)) {
                     (Some(a), Some(b)) => {
-                        a.value + (b.value - a.value) * ((ms - a.time) / (b.time - a.time)) as f32
+                        let t = ((ms - a.time) / (b.time - a.time)) as f32;
+                        a.value + (b.value - a.value) * keys[0].easing.apply(t)
                     }
                     (Some(k), _) | (_, Some(k)) => k.value,
                     _ => 0.,

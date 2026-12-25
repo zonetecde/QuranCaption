@@ -3,7 +3,15 @@
 	import { onMount } from 'svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 
-	let { onRequiredState }: { onRequiredState?: (ready: boolean) => void } = $props();
+	import { copyExportText } from '../export/monitor';
+
+	let {
+		onRequiredState,
+		onSkip
+	}: {
+		onRequiredState?: (ready: boolean) => void;
+		onSkip?: () => void;
+	} = $props();
 	type Package = 'media' | 'yt-dlp' | 'deno';
 	type Tool = {
 		package: Package;
@@ -13,6 +21,7 @@
 		updateAvailable: boolean;
 		revision: number;
 		size: number;
+		zipSize?: number | null;
 	};
 	type Progress = {
 		phase: 'downloading' | 'verifying' | 'extracting' | 'testing';
@@ -32,6 +41,8 @@
 	let checking = $state(false);
 	let checkedUpdates = $state(false);
 	let error = $state<ErrorKey>();
+	let diagnostic = $state('');
+	let zipRetry = $state<Tool>();
 	let active = $state<Package>();
 	let progress = $state<Progress>();
 	const copy = $derived($LL.settings.mediaDependencies);
@@ -45,12 +56,39 @@
 	);
 
 	/**
+	 * Conserve le diagnostic sans les chemins locaux du compte Windows.
+	 * @param {unknown} failure Erreur native ou échec de la commande.
+	 * @param {string} step Opération en cours.
+	 * @returns {void}
+	 */
+	function showError(failure: unknown, step: string): void {
+		const code =
+			failure && typeof failure === 'object' && 'code' in failure ? failure.code : failure;
+		const detail =
+			failure && typeof failure === 'object' && 'detail' in failure ? failure.detail : failure;
+		error =
+			typeof code === 'string' && Object.hasOwn(copy.error, code)
+				? (code as ErrorKey)
+				: 'installation';
+		diagnostic = [
+			step,
+			error,
+			String(detail)
+				.replace(/(?:[a-z]:[\\/]|\\\\)[^\r\n]*/gi, '[path]')
+				.slice(0, 2048)
+		]
+			.filter((line, i, lines) => lines.indexOf(line) === i)
+			.join('\n');
+	}
+
+	/**
 	 * Relève les outils locaux, avec consultation du catalogue signé si demandée.
 	 * @param {boolean} updates Recherche de nouvelles versions.
 	 * @returns {Promise<void>} Fin de la vérification.
 	 */
 	async function refresh(updates: boolean): Promise<void> {
 		checking = true;
+		zipRetry = undefined;
 		error = undefined;
 		checkedUpdates = false;
 		try {
@@ -59,8 +97,7 @@
 			);
 			checkedUpdates = updates;
 		} catch (failure) {
-			console.error(failure);
-			error = failure as ErrorKey;
+			showError(failure, updates ? 'Check updates' : 'Detect media tools');
 		} finally {
 			checking = false;
 			reportRequiredState();
@@ -70,11 +107,14 @@
 	/**
 	 * Télécharge le composant affiché et reçoit les étapes de préparation depuis Rust.
 	 * @param {Tool} tool Composant dont la taille et la révision ont été présentées.
+	 * @param {boolean} useZip Utiliser l’archive ZIP de secours.
 	 * @returns {Promise<void>} Fin de l'installation ou affichage de l'erreur.
 	 */
-	async function install(tool: Tool): Promise<void> {
+	async function install(tool: Tool, useZip = false): Promise<void> {
 		active = tool.package;
-		progress = { phase: 'downloading', received: 0, total: tool.size };
+		zipRetry = undefined;
+		const total = useZip ? (tool.zipSize ?? tool.size) : tool.size;
+		progress = { phase: 'downloading', received: 0, total };
 		error = undefined;
 		checkedUpdates = false;
 		try {
@@ -83,15 +123,21 @@
 			tools = await invoke<Tool[]>('install_media_dependency', {
 				package: tool.package,
 				revision: tool.revision,
+				useZip,
 				repair:
 					tool.state === 'incompatible' || (tool.state === 'installed' && !tool.updateAvailable),
 				onProgress
 			});
 			if (tool.package === 'media') window.dispatchEvent(new Event('qc-media-tools'));
 		} catch (failure) {
-			console.error(failure);
 			if (failure === 'catalogue_changed') await refresh(false);
-			error = failure as ErrorKey;
+			showError(
+				failure,
+				`${names[tool.package]} ${tool.availableVersion} (r${tool.revision})${useZip ? ' ZIP' : ''} · ${progress.phase} · ${progress.received}/${progress.total} B`
+			);
+			if (tool.zipSize && error && ['installation', 'network', 'verification'].includes(error)) {
+				zipRetry = tool;
+			}
 		} finally {
 			active = undefined;
 			reportRequiredState();
@@ -184,12 +230,37 @@
 	{/each}
 
 	{#if error}
-		<p
+		<div
 			role="alert"
 			class="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-primary"
 		>
-			{(copy.error[error] ?? copy.error.installation)()}
-		</p>
+			<p>{copy.error[error]()}</p>
+			{#if zipRetry?.zipSize}
+				{@const retryTool = zipRetry}
+				<button
+					type="button"
+					class="btn-accent mt-3 px-3 py-2"
+					onclick={() => void install(retryTool, true)}
+				>
+					{$LL.common.retry()} · <bdi>ZIP ({sizes.format(zipRetry.zipSize / 1_000_000)})</bdi>
+				</button>
+			{/if}
+			<details class="mt-2">
+				<summary class="cursor-pointer">{$LL.common.details()}</summary>
+				<pre
+					dir="ltr"
+					class="my-2 max-h-40 overflow-auto whitespace-pre-wrap break-all select-text text-xs">{diagnostic}</pre>
+				<button type="button" class="underline" onclick={() => copyExportText(diagnostic, true)}
+					>{$LL.export.copyErrorButton()}</button
+				>
+			</details>
+			{#if onSkip && !active && !checking}
+				<p class="mt-3">{copy.skipWarning()}</p>
+				<button type="button" class="mt-1 underline underline-offset-2" onclick={onSkip}
+					>{copy.skip()}</button
+				>
+			{/if}
+		</div>
 	{:else if checkedUpdates && !tools.some((tool) => tool.updateAvailable)}
 		<p role="status" class="text-sm text-secondary">{copy.noUpdates()}</p>
 	{/if}

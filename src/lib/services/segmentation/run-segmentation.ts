@@ -4,6 +4,7 @@ import { translationLock } from '$lib/editor/translations/translationEdits';
 import { request } from '../providers/request';
 import { toolTask } from '../providers/projectTask';
 import { segmentationProviders } from './providers';
+import { segmentationDiagnostic } from './diagnostics';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import type {
@@ -141,9 +142,10 @@ export async function runAutoSegmentationForProject(
 	} catch (error) {
 		if (!isCurrent() || (error instanceof Error && error.name === 'AbortError'))
 			return { status: 'cancelled' };
-		console.error('Segmentation request failed:', error);
 		const errorMessage = error instanceof Error ? error.message : String(error);
-		return { status: 'failed', message: errorMessage };
+		const message = segmentationDiagnostic(errorMessage);
+		console.error('Segmentation request failed:', message);
+		return { status: 'failed', message };
 	}
 }
 

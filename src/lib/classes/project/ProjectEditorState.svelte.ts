@@ -141,8 +141,8 @@ export class TimelineState extends SerializableBase {
 	// Indique si on doit afficher ou non le curseur de la timeline
 	showCursor: boolean = $state(true);
 
-	// State permettant de trigger le changement du temps de la vidéo et de l'audio dans la preview
-	movePreviewTo: number = $state(0);
+	// Demande de déplacement en attente de lecture par l’aperçu.
+	movePreviewTo = $state<number>();
 
 	// Token non temporel pour forcer un rafraîchissement de la preview sans bouger le curseur
 	previewRefreshToken: number = $state(0);

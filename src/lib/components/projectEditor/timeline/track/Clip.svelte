@@ -414,6 +414,7 @@
 	{/if}
 	{#if isSelectedAsset && clip instanceof AssetClip}
 		<TimelineKeyframeMarkers
+			media={{ clip, start: visualStartMs, name: asset.fileName }}
 			times={[
 				...new Set(
 					Object.entries(clip.curves)

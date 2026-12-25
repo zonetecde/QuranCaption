@@ -55,7 +55,8 @@ export default {
 		camerarollHelp: 'Rotates the text like the hands of a clock. At 0°, the line stays level.',
 		cameraxHelp: 'Shifts all text left or right on screen regardless of depth.',
 		camerayHelp: 'Shifts all text up or down on screen regardless of depth.',
-		camerareverseHelp: 'Reverses the camera path while keeping the recitation order.',
+		camerareverseHelp:
+			'Auto moves words from left to right for Arabic and other right-to-left text, and from right to left otherwise. Word order stays the same.',
 		cameratravelHelp:
 			'Increase this time for slower entrances and exits. Fast recitation shortens the transition.',
 		camerarelativeHelp:
@@ -127,7 +128,7 @@ export default {
 		camerayaw: 'Yaw',
 		cameratilt: 'Tilt',
 		cameraroll: 'Roll',
-		camerareverse: 'Reverse path',
+		camerareverse: 'Direction',
 		cameratravel: 'Transition (ms)',
 		camerarelative: 'Relative duration',
 		cameraratio: 'Transition (%)',
@@ -230,6 +231,7 @@ export default {
 		easeIn: 'Ease in',
 		easeOut: 'Ease out',
 		easeInOut: 'Ease in out',
+		instant: 'Instant',
 		bezier: 'Custom Bézier',
 		origin: 'Origin',
 		unit: 'Animate by',

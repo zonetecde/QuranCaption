@@ -140,11 +140,13 @@ export class AssetClip extends Clip {
 	retimeKeys(delta: number, rate = 1): void {
 		if (!delta && rate === 1) return;
 		for (const keys of Object.values(this.curves)) {
+			const easing = keys[0]?.easing;
 			for (let i = keys.length - 1; i >= 0; i--) {
 				keys[i].time = normalizeTimeMs((keys[i].time - delta) / rate);
 				// Deux clés peuvent coïncider à la microseconde après accélération.
 				if (keys[i].time === keys[i + 1]?.time) keys.splice(i, 1);
 			}
+			if (easing && keys[0].easing !== easing) keys[0].easing = easing;
 		}
 	}
 

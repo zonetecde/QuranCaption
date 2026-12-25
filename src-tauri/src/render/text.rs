@@ -96,6 +96,10 @@ struct Run {
     glow: Option<String>,
 }
 
+/// Le troisième champ facultatif conserve les anciennes paires [temps, valeur].
+#[derive(Deserialize)]
+struct StyleKey(f64, Value, #[serde(default)] super::media::Interpolation);
+
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct Row {
@@ -109,7 +113,7 @@ struct Row {
     background: Option<Vec<[f64; 2]>>,
     times: Vec<[f64; 2]>,
     links: Vec<usize>,
-    curves: HashMap<String, Vec<(f64, Value)>>,
+    curves: HashMap<String, Vec<StyleKey>>,
     #[serde(skip)]
     animated_layout: Vec<String>,
     geometry: u64,
@@ -418,12 +422,13 @@ impl<'a> State<'a> {
     /// Recherche les images clés voisines au temps média, sans arrondir à la cadence de sortie.
     fn segment(&self, key: &str) -> Option<(&Value, &Value, f32)> {
         let keys = self.r.curves.get(key)?;
-        let i = keys.partition_point(|(time, _)| *time <= self.time);
-        let (start, from) = keys.get(i.saturating_sub(1))?;
-        let Some((end, to)) = keys.get(i).filter(|(end, _)| end > start) else {
+        let i = keys.partition_point(|key| key.0 <= self.time);
+        let StyleKey(start, from, _) = keys.get(i.saturating_sub(1))?;
+        let Some(StyleKey(end, to, _)) = keys.get(i).filter(|key| key.0 > *start) else {
             return Some((from, from, 0.));
         };
-        Some((from, to, unit((self.time - start) / (end - start))))
+        let t = unit((self.time - start) / (end - start));
+        Some((from, to, keys[0].2.apply(t)))
     }
     /// Valeur textuelle ou sélecteur.
     fn string(&self, k: &str) -> &str {
@@ -929,6 +934,7 @@ mod tests {
                 "styles":{"opacity":1,"font-size":50,"5:quran:font-size":80},
                 "curves":{
                     "opacity":[[1000,0],[61000,1],[62000,0]],
+                    "rotation":[[1000,10,"instant"],[5000,500]],
                     "5:quran:font-size":[[1000,80],[61000,120]],
                     "text-color":[[1000,"#ff000000"],[61000,"#0000ff"]]
                 }
@@ -950,6 +956,8 @@ mod tests {
             assert_eq!(s.num("opacity", 1.), value);
         }
         let s = State::new(row, 31000., 500.);
+        assert_eq!(State::new(row, 4999.999, 500.).num("rotation", 0.), 10.);
+        assert_eq!(State::new(row, 5000., 500.).num("rotation", 0.), 500.);
         assert_eq!(s.ink("text-color"), [0.5, 0., 0.5, 0.5]);
         assert_eq!(s.inline(&row.runs[0]).num("font-size", 0.), 100.);
     }

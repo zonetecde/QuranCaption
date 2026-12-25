@@ -18,6 +18,9 @@ const CATALOGUE_URL: &str =
     "https://github.com/zonetecde/QuranCaption/releases/download/windows-media-tools/catalogue.json";
 const MAX_CATALOGUE_BYTES: usize = 32 * 1024;
 const MAX_PAYLOAD_BYTES: u64 = 512 * 1024 * 1024;
+// Le ZIP de secours contient les mêmes exécutables que le 7z de cette révision.
+const MEDIA_7Z_HASH: &str = "1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16";
+const MEDIA_ZIP_SIZE: u64 = 264_268_459;
 static MANAGER: OnceLock<Dependencies> = OnceLock::new();
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
@@ -98,7 +101,7 @@ struct Dependencies {
     verified: Mutex<VerifiedFiles>,
 }
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DependencyError {
     Unavailable,
@@ -107,12 +110,18 @@ pub enum DependencyError {
     Network,
     Verification,
     Installation,
+    #[serde(untagged)]
+    Detailed {
+        code: Box<DependencyError>,
+        detail: String,
+    },
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DependencyStatus {
     package: Package,
+    zip_size: Option<u64>,
     state: &'static str,
     installed_version: Option<String>,
     available_version: String,
@@ -156,7 +165,10 @@ pub fn init(app: &tauri::AppHandle) {
 /// Retourne une erreur stable à l'interface et conserve le diagnostic natif.
 fn report(code: DependencyError, error: impl std::fmt::Display) -> DependencyError {
     log::warn!("media-tools: {error}");
-    code
+    DependencyError::Detailed {
+        code: Box::new(code),
+        detail: error.to_string(),
+    }
 }
 
 /// Valide la signature avant d'interpréter le catalogue, puis vérifie son contrat d'installation.
@@ -350,6 +362,8 @@ impl Dependencies {
                 };
                 DependencyStatus {
                     package,
+                    zip_size: (package == Package::Media && payload.sha256 == MEDIA_7Z_HASH)
+                        .then_some(MEDIA_ZIP_SIZE),
                     state,
                     installed_version,
                     update_available,
@@ -451,7 +465,12 @@ async fn download(
     path: &Path,
     channel: &Channel<DependencyProgress>,
 ) -> Result<(), DependencyError> {
-    let io_error = |error| report(DependencyError::Installation, error);
+    let io_error = |error| {
+        report(
+            DependencyError::Installation,
+            format!("Write download: {error}"),
+        )
+    };
     let network_error = |error| report(DependencyError::Network, error);
     let mut response = client(Duration::from_secs(20 * 60))?
         .get(&payload.url)
@@ -507,6 +526,16 @@ fn extract(
                 zip::ZipArchive::new(File::open(archive)?).map_err(io::Error::other)?;
             let mut entry = archive.by_name("deno.exe").map_err(io::Error::other)?;
             copy_entry(&mut entry, directory, &payload.files[0])
+        }
+        Package::Media if payload.url.ends_with(".zip") => {
+            let mut archive =
+                zip::ZipArchive::new(File::open(archive)?).map_err(io::Error::other)?;
+            for file in &payload.files {
+                let path = format!("ffmpeg-{}-full_build/bin/{}", payload.version, file.name);
+                let mut entry = archive.by_name(&path).map_err(io::Error::other)?;
+                copy_entry(&mut entry, directory, file)?;
+            }
+            Ok(())
         }
         Package::Media => {
             // BCJ2 alterne les lectures par octet entre plusieurs flux. Charger l'archive
@@ -592,15 +621,18 @@ pub async fn install_media_dependency(
     package: Package,
     revision: u64,
     repair: bool,
+    use_zip: Option<bool>,
     on_progress: Channel<DependencyProgress>,
 ) -> Result<Vec<DependencyStatus>, DependencyError> {
     if !cfg!(target_arch = "x86_64") {
         return Err(DependencyError::Unavailable);
     }
     let manager = MANAGER.get().ok_or(DependencyError::Unavailable)?;
-    let io_error = |error| report(DependencyError::Installation, error);
+    let io_error = |step: &str, error: io::Error| {
+        report(DependencyError::Installation, format!("{step}: {error}"))
+    };
     let root = manager.root.join(package.directory());
-    fs::create_dir_all(&root).map_err(io_error)?;
+    fs::create_dir_all(&root).map_err(|e| io_error("Create folder", e))?;
     // Windows libère le verrou même si le processus est interrompu.
     let lock = OpenOptions::new()
         .create(true)
@@ -614,7 +646,7 @@ pub async fn install_media_dependency(
             } else {
                 DependencyError::Installation
             };
-            report(code, error)
+            report(code, format!("Lock folder: {error}"))
         })?;
     let previous = tauri::async_runtime::spawn_blocking(move || manager.installed(package))
         .await
@@ -623,7 +655,7 @@ pub async fn install_media_dependency(
     if release.catalogue.revision != revision {
         return Err(DependencyError::CatalogueChanged);
     }
-    let payload = &release.catalogue.packages[&package];
+    let mut payload = release.catalogue.packages[&package].clone();
     if !repair
         && previous
             .as_ref()
@@ -631,20 +663,30 @@ pub async fn install_media_dependency(
     {
         return media_dependencies_status().await;
     }
+    // Garder le reçu d'origine pour vérifier les deux exécutables à chaque démarrage.
+    if use_zip == Some(true) {
+        if package != Package::Media || payload.sha256 != MEDIA_7Z_HASH {
+            return Err(DependencyError::CatalogueChanged);
+        }
+        payload.url =
+            "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip"
+                .into();
+        payload.size = MEDIA_ZIP_SIZE;
+        payload.sha256 = "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48".into();
+    }
     clean_staging(&root);
     let staging = tempfile::Builder::new()
         .prefix(".stage-")
         .tempdir_in(&root)
-        .map_err(io_error)?;
+        .map_err(|e| io_error("Create staging folder", e))?;
     let archive = staging.path().join("download");
-    download(payload, &archive, &on_progress).await?;
+    download(&payload, &archive, &on_progress).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let dir = staging.path();
-        let payload = &release.catalogue.packages[&package];
         progress(&on_progress, "extracting", payload.size, payload.size);
-        extract(package, payload, &archive, dir).map_err(io_error)?;
+        extract(package, &payload, &archive, dir).map_err(|e| io_error("Extract", e))?;
         if archive.is_file() {
-            fs::remove_file(&archive).map_err(io_error)?;
+            fs::remove_file(&archive).map_err(|e| io_error("Remove archive", e))?;
         }
         progress(&on_progress, "testing", payload.size, payload.size);
         for file in &payload.files {
@@ -653,21 +695,31 @@ pub async fn install_media_dependency(
                 .map_err(|error| report(DependencyError::Verification, error))?;
         }
         for name in package.tools() {
-            windows_probe::check(&dir.join(format!("{name}.exe")), name).map_err(io_error)?;
+            windows_probe::check(&dir.join(format!("{name}.exe")), name)
+                .map_err(|e| io_error(name, e))?;
         }
         if package == Package::Media {
-            test_media(dir).map_err(io_error)?;
+            test_media(dir).map_err(|e| io_error("Test MP4", e))?;
         }
         let receipt = serde_json::to_vec(&release.receipt)
             .map_err(|error| report(DependencyError::Installation, error))?;
-        fs::write(dir.join("receipt.json"), receipt).map_err(io_error)?;
+        fs::write(dir.join("receipt.json"), receipt).map_err(|e| io_error("Write receipt", e))?;
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
         let suffix = dir.file_name().unwrap_or_default().to_string_lossy();
         let ready = root.join(format!("ready-{revision:020}-{time:039}-{suffix}"));
-        fs::rename(dir, &ready).map_err(io_error)?;
+        // Windows peut encore verrouiller les exécutables juste après les sondes.
+        for attempt in 0..=4 {
+            match fs::rename(dir, &ready) {
+                Ok(()) => break,
+                Err(e) if attempt < 4 && matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
+                    std::thread::sleep(Duration::from_millis(100 << attempt));
+                }
+                Err(e) => return Err(io_error("Publish folder", e)),
+            }
+        }
         for outdated in manager.publications(package) {
             if outdated != ready
                 && !previous

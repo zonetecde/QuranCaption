@@ -108,6 +108,7 @@
 		} else if (untrack(() => sheet) === 'inspect') sheet = undefined;
 	});
 	$effect(() => {
+		if (compact && inspector.keyframe && selected) sheet = 'inspect';
 		if (preferences.videoPreview.showLayers) {
 			preferences.browseMedia = false;
 			if (compact) sheet = 'inspect';
@@ -189,7 +190,12 @@
 						class="min-h-0"
 						style:height={'calc(' + (100 - layout.libraryHeightPercent) + '% - 1px)'}
 					>
-						<ProjectAssetSection openSource={(source) => sources.show(source)} />
+						<ProjectAssetSection
+							openSource={(source) => {
+								sources.show(source);
+								window.dispatchEvent(new Event('qc-reveal-media-panel'));
+							}}
+						/>
 					</div>
 					<DiviseurRedimensionnable
 						orientation="horizontal"

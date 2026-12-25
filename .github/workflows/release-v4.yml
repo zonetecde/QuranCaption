@@ -150,6 +150,16 @@ jobs:
               [[ -f "$package.sig" ]] || npm run tauri -- signer sign --app-version "$RELEASE_VERSION" "$package"
             done
           fi
+      - name: Test packaged FFmpeg and FFprobe on macOS
+        if: runner.os == 'macOS'
+        env:
+          RUST_TARGET: ${{ matrix.rust }}
+        run: |
+          tools=(src-tauri/target/"$RUST_TARGET"/release/bundle/macos/*.app/Contents/Resources/binaries)
+          sample="$RUNNER_TEMP/qc-probe.mp4"
+          "${tools[0]}/ffmpeg" -v error -y -f lavfi -i color=s=16x16:r=10 -frames:v 1 -c:v libx264 "$sample"
+          codec=$("${tools[0]}/ffprobe" -v error -select_streams v:0 -show_entries stream=codec_name -of default=nw=1:nk=1 "$sample")
+          test "$codec" = h264
       - name: Verify and stage desktop packages
         shell: bash
         env:

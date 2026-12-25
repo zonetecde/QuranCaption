@@ -884,6 +884,51 @@ test('queues administrator notices and AI limits until explicitly acknowledged',
 	}
 });
 
+test('opens Dotty beside the inspector and only minimizes on resize release', async () => {
+	const shell = document.createElement('div');
+	shell.dataset.display = 'expanded';
+	const main = shell.appendChild(document.createElement('main'));
+	const inspector = main.appendChild(document.createElement('aside'));
+	inspector.className = 'panel-end';
+	inspector.style.cssText = 'width:300px;height:500px';
+	document.body.appendChild(shell);
+	localStorage.removeItem('qc.chat.width');
+	try {
+		const { container } = render(Assistant, { open: true });
+		await expect.poll(() => main.style.marginInlineEnd).toBe('350px');
+		expect(inspector.className).toBe('panel-end');
+		const divider = container.querySelector<HTMLElement>('.ai-dock .vertical')!;
+		const input = container.querySelector('textarea')!;
+		input.value = 'Draft';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		divider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 930 }));
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 980 }));
+		await expect.poll(() => main.style.marginInlineEnd).toBe('300px');
+		document.dispatchEvent(new PointerEvent('pointerup'));
+		divider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 980 }));
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 1090 }));
+		await expect.poll(() => container.querySelector('.reduce')?.textContent).toContain('Minimize');
+		expect(input.isConnected).toBe(true);
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 980 }));
+		await expect.poll(() => container.querySelector('.reduce')).toBeNull();
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 1090 }));
+		document.dispatchEvent(new PointerEvent('pointercancel'));
+		await expect.poll(() => main.style.marginInlineEnd).toBe('300px');
+		divider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 980 }));
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 1090 }));
+		document.dispatchEvent(new PointerEvent('pointerup'));
+		await expect.poll(() => container.querySelector('.minimized .rail')).toBeTruthy();
+		expect(main.style.marginInlineEnd).toBe('');
+		container.querySelector<HTMLButtonElement>('.minimized .rail')!.click();
+		await expect.poll(() => main.style.marginInlineEnd).toBe('300px');
+		expect(container.querySelector('textarea')!.value).toBe('Draft');
+	} finally {
+		shell.remove();
+		localStorage.removeItem('qc.chat.width');
+		localStorage.removeItem('qc.community.chats.1');
+	}
+});
+
 test('shows global Dotty history and protects proposals from another project', async () => {
 	const key = 'qc.community.chats.1';
 	const project = globalState.currentProject!;

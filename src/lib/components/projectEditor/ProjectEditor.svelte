@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PanelMenu from './PanelMenu.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { inspector, textSelection } from '$lib/editor/selection/textSelection.svelte';
+	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { startAutosave } from '$lib/editor/session/saveBeforeLeave';
@@ -25,7 +25,6 @@
 	import {
 		canPasteTimelineAsset,
 		inspectedTransition,
-		clearTransitionSelection,
 		selectedClipIds,
 		editTimelineAsset,
 		pasteTimelineAsset,
@@ -258,21 +257,6 @@
 		window.addEventListener('blur', autosave.flush);
 		window.addEventListener('pagehide', autosave.flush);
 
-		// Désélectionner les clips lors d'un clic dans une zone vide.
-		const handleGlobalClick = (e: MouseEvent) => {
-			if (
-				project.projectEditorState.currentTab !== ProjectEditorTabs.Export &&
-				e.button === 0 &&
-				e.target instanceof Element &&
-				e.target.closest('.tracks-content') &&
-				!e.target.closest('[data-timeline-selectable-clip], .track-left-part')
-			) {
-				clearTransitionSelection();
-				timelineAssetSelection.current = null;
-				textSelection(project).layer = undefined;
-			}
-		};
-		window.addEventListener('mousedown', handleGlobalClick, true);
 		document.addEventListener('visibilitychange', handleEditingSessionVisibilityChange);
 
 		return () => {
@@ -288,7 +272,6 @@
 			window.removeEventListener('pagehide', autosave.flush);
 			autosave.stop();
 			ProjectHistoryManager.clear(project);
-			window.removeEventListener('mousedown', handleGlobalClick, true);
 			document.removeEventListener('visibilitychange', handleEditingSessionVisibilityChange);
 		};
 	});

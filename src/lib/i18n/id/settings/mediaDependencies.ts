@@ -26,13 +26,16 @@ export default {
 			extracting: 'Mengekstrak…',
 			testing: 'Menguji instalasi…'
 		},
+		skip: 'Lanjutkan tanpa menginstal',
+		skipWarning:
+			'Pratinjau, impor, pemrosesan audio, dan ekspor mungkin tidak tersedia hingga Anda memasang alat media di Pengaturan.',
 		error: {
 			unavailable: 'Pemasangan alat media tidak tersedia di perangkat ini.',
 			busy: 'Komponen ini sedang dipasang.',
 			catalogue_changed: 'Katalog berubah. Periksa versi dan coba lagi.',
 			network: 'Unduhan tidak dapat diselesaikan. Periksa koneksi Anda dan coba lagi.',
 			verification: 'Pemeriksaan integritas gagal. Coba unduh kembali.',
-			installation: 'Komponen tidak dapat dipasang. Periksa ruang kosong dan coba lagi.'
+			installation: 'Pemasangan gagal. Lihat detail di bawah.'
 		}
 	}
 } as const;

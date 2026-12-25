@@ -42,6 +42,10 @@ it.each(['recitation', 'speech'] as const)(
 		const last = addScreens(content, effects);
 		const scene = nativeMedia(project);
 		expect(scene.duration).toBe(duration);
+		const end = duration * 1000 + 10_000;
+		const extended = nativeMedia(project, 30, undefined, undefined, undefined, end);
+		expect(extended.screen.every((effect) => effect.end === end)).toBe(true);
+		expect(extended.duration).toBe(duration);
 		expect(scene.screen.map((e) => e.code)).toEqual(screenKinds.map((_, i) => i));
 		expect(
 			scene.screen.every(

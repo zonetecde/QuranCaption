@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { tick } from 'svelte';
+	import { on } from 'svelte/events';
 	import { transitionRange } from '$lib/core/transitions';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import CollapsedPanel from '$lib/components/projectEditor/CollapsedPanel.svelte';
-	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { touchTimeline, workspaceMedia } from '$lib/i18n/touchTimeline';
 	import Divider from '$lib/components/projectEditor/ResizableDivider.svelte';
 	import AiWaiting from './AiWaiting.svelte';
 	import CommunityBalance from './CommunityBalance.svelte';
@@ -54,6 +55,10 @@
 	const scope = $derived(project ? project.kind + '-' + project.detail.id : 'home');
 	const mobile = $derived(display.compact);
 	const dock = assistantDock(() => open);
+	$effect(() => {
+		if (open && !mobile && !dock.shared && !dock.beside)
+			return on(window, 'qc-reveal-media-panel', () => void dock.reveal());
+	});
 	let minimized = $state(false);
 	$effect(() => {
 		if (open || mobile) minimized = false;
@@ -196,6 +201,11 @@
 		history = false;
 		preview = undefined;
 		tip = '';
+	}
+	/** @returns {void} Garde un accès à la conversation dans la barre latérale sur ordinateur. */
+	function minimize() {
+		minimized = !mobile;
+		close();
 	}
 	/** @param {Thread} thread Fil à retirer. @returns {void} */
 	function remove(thread: Thread) {
@@ -585,6 +595,26 @@
 	</div>
 {:else if open && current}
 	<div class:modal-wrapper={mobile} class:ai-dock={!mobile} style={dock.style}>
+		{#if !mobile && dock.beside}
+			<Divider
+				orientation="vertical"
+				reverse
+				min={150}
+				max={dock.maxWidth}
+				persist={false}
+				bind:value={() => dock.width, (v) => (dock.width = v)}
+				onResizeEnd={(cancelled) => {
+					if (!cancelled && dock.reducing) minimize();
+					dock.finishResize(cancelled);
+				}}
+			/>
+			{#if dock.reducing}
+				<div class="reduce" role="status">
+					<span class="material-icons-outlined" aria-hidden="true">vertical_split</span>
+					{$workspaceMedia.minimize()}
+				</div>
+			{/if}
+		{/if}
 		{#if !mobile && !dock.full && dock.tools && !dock.shared && !dock.beside}
 			<CollapsedPanel
 				right
@@ -599,7 +629,6 @@
 			class="chat ph-no-capture bg-secondary text-primary"
 			class:modal-surface={mobile}
 			class:mobile
-			class:beside={dock.beside}
 			class:standalone={!project && !mobile && !dock.full}
 			aria-label={copy.community()}
 		>
@@ -639,12 +668,8 @@
 						><span class="material-icons">{dock.full ? 'close_fullscreen' : 'open_in_full'}</span
 						></button
 					>{/if}
-				<button
-					aria-label={mobile ? $LL.common.close() : $LL.home.collapse()}
-					onclick={() => {
-						minimized = !mobile;
-						close();
-					}}><span class="material-icons">close</span></button
+				<button aria-label={mobile ? $LL.common.close() : $LL.home.collapse()} onclick={minimize}
+					><span class="material-icons">close</span></button
 				>
 			</div>
 			{#if !mobile && dock.folded && !dock.full}{:else if history}
@@ -971,9 +996,6 @@
 
 <style>
 	@media (min-width: 1000px) {
-		:global(body:has(.chat.standalone) [data-display] > main) {
-			margin-inline-end: 410px;
-		}
 		:global(body:has(.chat.standalone) [data-display] > main .content > .heading) {
 			flex-wrap: wrap;
 		}
@@ -1019,8 +1041,19 @@
 		font-size: 14px;
 		container-type: inline-size;
 	}
-	.chat.beside,
-	.chat.standalone,
+	.reduce {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		background: rgb(0 0 0 / 90%);
+		color: white;
+		font-size: 14px;
+		pointer-events: none;
+	}
 	:global(.ai-dock .rail + .chat) {
 		border-inline-start: 1px solid var(--border-color);
 	}

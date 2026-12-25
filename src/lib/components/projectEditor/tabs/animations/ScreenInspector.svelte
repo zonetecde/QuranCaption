@@ -12,6 +12,7 @@
 		type ScreenEffect
 	} from '$lib/core/screenEffects';
 	import { sampleCurve, writeKey } from '$lib/core/keyframes';
+	import KeyframeMenu from '../styleEditor/KeyframeMenu.svelte';
 	import { addScreens, editScreen } from '$lib/editor/styles/screenEffects';
 	import { moveOverlayLayer, toggleLayer } from '$lib/services/styles/OverlayLayerService';
 	import TimedRangesControl from '../styleEditor/controls/TimedRangesControl.svelte';
@@ -42,6 +43,7 @@
 		return Math.max(0, time - (range?.startTime ?? fx.start));
 	});
 	const keyed = $derived(fx?.keys.some((k) => k.time === local));
+	let keyMenu = $state<ReturnType<typeof KeyframeMenu>>();
 	const blends = ['normal', 'lighten', 'add', 'multiply'] as const;
 	type Field =
 		| 'intensity'
@@ -104,9 +106,11 @@
 			{#if field === 'intensity'}
 				<button
 					title={$labels.key()}
+					oncontextmenu={(event) => keyMenu?.show(event, [fx.keys])}
 					aria-pressed={keyed}
 					onclick={() => key(keyed ? undefined : current)}>{keyed ? '◆' : '◇'}</button
 				>
+				<KeyframeMenu bind:this={keyMenu} />
 			{/if}
 
 			<button

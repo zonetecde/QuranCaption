@@ -620,6 +620,12 @@
 	}
 
 	onMount(() => {
+		// Une ancienne fin enregistrée par verset peut dépasser le montage après une coupe.
+		if (opts.exportRangeMode === 'verse' && opts.videoEndTime > duration && duration > 0) {
+			ProjectHistoryManager.ignore(() => {
+				opts.videoEndTime = duration;
+			});
+		}
 		if (opts.exportRangeMode === 'meaning' && selectedRanges.length === 1) {
 			const [range] = selectedRanges;
 			ProjectHistoryManager.ignore(() => {
@@ -668,12 +674,6 @@
 		verseEndIndex = indexes.end;
 	});
 
-	$effect(() => {
-		void exportReviewCounts;
-		void kept;
-		exportReviewAcknowledged = false;
-	});
-
 	/**
 	 * Formate une plage sémantique avec une notation courte et sa durée réelle.
 	 * @param {MeaningExportRange} range Plage sémantique à afficher.
@@ -698,6 +698,7 @@
 	import { clock } from '../subtitlesEditor/desk';
 	import {
 		excludeTimeRanges,
+		validVideoRange,
 		retainedRanges,
 		promotionDuration,
 		outputDimensions
@@ -794,9 +795,7 @@
 			!unavailable &&
 			groups.length > 0 &&
 			groups.every((g) => g.length) &&
-			selection.every(
-				(r) => r.startTime >= 0 && r.endTime > r.startTime && r.endTime <= duration
-			) &&
+			selection.every((r) => validVideoRange(r.startTime, r.endTime, duration)) &&
 			!invalid &&
 			(opts.exportRangeMode !== 'time' ||
 				opts.skipRanges.every((r) => r.endTime > r.startTime && r.startTime >= 0))

@@ -359,9 +359,12 @@
 	let seekBusy = false;
 
 	$effect(() => {
-		const position = globalState.getTimelineState.movePreviewTo;
+		const timeline = globalState.getTimelineState;
+		const position = timeline.movePreviewTo;
 		if (position === undefined || !mounted) return;
 		queuedSeek = timelineMsToSeconds(position);
+		// Une lecture peut ensuite éloigner le curseur sans modifier la dernière destination.
+		timeline.movePreviewTo = undefined;
 		seeking = true;
 		current = false;
 	});

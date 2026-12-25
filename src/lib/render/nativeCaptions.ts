@@ -12,7 +12,7 @@ import type { ClipFades } from '$lib/core/clipParameters';
 import { previewSize } from './previewSize';
 import type { Interval } from '$lib/core/tracks';
 import { frameRate, timelineMsToSeconds, wordTimeMs } from '$lib/core/time';
-import { upperBound } from '$lib/core/keyframes';
+import { upperBound, type KeyframeMode } from '$lib/core/keyframes';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { speechContent, speechReferences } from './speechCaptions';
 import {
@@ -140,7 +140,7 @@ export type Layer = {
 	links?: number[];
 	subtitle?: boolean;
 	sequence?: number;
-	curves?: Record<string, [number, number | string][]>;
+	curves?: Record<string, [number, number | string, KeyframeMode?][]>;
 };
 
 /** @param {Style|undefined} style Définition du contrôle.
@@ -779,7 +779,7 @@ export function nativeCaptions(
 				.filter((e) => e.source === 'srt-import')
 				.map((e) => e.name)
 		),
-		end: timeline.getLongestTrackDuration().ms,
+		end: Math.max(timeline.getLongestTrackDuration().ms, bounds?.endTime ?? 0),
 		preview,
 		editWords,
 		/** Limite la courbe au plan en gardant les deux voisines nécessaires à l'interpolation.
@@ -804,6 +804,7 @@ export function nativeCaptions(
 				time,
 				typeof value === 'number' ? value * factor : String(value)
 			]);
+			if (keys[0].easing) row.curves[name][0][2] = keys[0].easing;
 		},
 		project,
 		references:

@@ -14,6 +14,7 @@
 		isSubtitleLayer,
 		selectedTextClipIds,
 		textClipIds,
+		inspector,
 		textSelection,
 		textStyle
 	} from '$lib/editor/selection/textSelection.svelte';
@@ -24,6 +25,7 @@
 	import { touchTimeline as copy } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { stylePeers } from '$lib/editor/styles/styleEffects';
+	import { editableCurves } from '$lib/classes/styles/styleRuntime';
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
@@ -105,6 +107,14 @@
 	}
 
 	let expanded = $state<Record<string, boolean>>({});
+	$effect(() => {
+		const key = inspector.keyframe;
+		if (!key) return;
+		for (const section of sections) {
+			if (section.visible.some((id) => textStyle(project, layer, id)?.id === key.id))
+				expanded[section.icon] = true;
+		}
+	});
 	const fit = $derived(values('fit-text-to-box').some(Boolean));
 
 	/** @returns {void} Opens the matching typography or overlay panel with the inspector scope. */
@@ -428,6 +438,7 @@
 			<div class="keys" class:animated={!!times.length}>
 				<KeyframeControls
 					{active}
+					curves={editableCurves(style, styles, clipIds)}
 					hasPrevious={previous !== undefined}
 					hasNext={next !== undefined}
 					onPrevious={() => previous !== undefined && seek(previous)}
@@ -488,7 +499,10 @@
 	{/if}
 	{#each sections as section (section.icon)}
 		{#if section.visible.length}
-			<details open ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}>
+			<details
+				open={expanded[section.icon] ?? true}
+				ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}
+			>
 				<InspectorHeading title={section.label}>
 					{@render resetButton($copy.resetSection() + ' · ' + section.label, section.ids)}
 				</InspectorHeading>

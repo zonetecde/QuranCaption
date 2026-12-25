@@ -13,6 +13,7 @@
 		syncLibrary
 	} from '$lib/services/translations/translationCatalog.svelte';
 	import LanguageSwitcher from '../shared/LanguageSwitcher.svelte';
+	import { copyExportText } from '../export/monitor';
 	import MediaDependencies from '../settings/MediaDependencies.svelte';
 	import FirstLaunchLanguageModal from './modals/FirstLaunchLanguageModal.svelte';
 
@@ -25,9 +26,11 @@
 	);
 	let first = $state<boolean>();
 	let mediaReady = $state<boolean | undefined>(native ? true : undefined);
+	let bundleDiagnostic = $state('');
 	let preparing = $state(true);
 	let fontReady = $state(false);
 	const connected = $derived(Object.values(library.catalogs).some((catalog) => !!catalog?.synced));
+	const resourcesReady = $derived(!preparing && (fontReady || connected));
 	const visible = $derived(first === true || mediaReady === false);
 
 	/** @returns {Promise<void>} Teste les outils fournis par le paquet macOS ou Linux. */
@@ -35,8 +38,20 @@
 		mediaReady = undefined;
 		try {
 			const tools = await invoke<
-				{ name: string; resolved_path: string | null; version_output: string | null }[]
+				{
+					name: string;
+					resolved_path: string | null;
+					version_output: string | null;
+					error_code: string | null;
+					attempts: { outcome: string }[];
+				}[]
 			>('diagnose_media_binaries', { requiredOnly: true });
+			bundleDiagnostic = tools
+				.map(
+					(tool) =>
+						`${tool.name}: ${tool.error_code ?? (tool.version_output?.startsWith(tool.name + ' version ') ? 'OK' : 'Invalid version')} · ${tool.attempts.map((attempt) => attempt.outcome).join(', ')}`
+				)
+				.join('\n');
 			mediaReady = ['ffmpeg', 'ffprobe'].every((name) =>
 				tools.some(
 					(tool) =>
@@ -47,6 +62,8 @@
 			);
 		} catch (error) {
 			console.error('FFmpeg / FFprobe', error);
+			bundleDiagnostic =
+				'diagnose_media_binaries: ' + String(error).replace(/\/Users\/[^/]+/g, '/Users/…');
 			mediaReady = false;
 		}
 	}
@@ -162,16 +179,38 @@
 				</div>
 			{/if}
 			{#if managed}
-				<MediaDependencies onRequiredState={(ready) => (mediaReady = ready)} />
+				<MediaDependencies
+					onRequiredState={(ready) => (mediaReady = ready)}
+					onSkip={resourcesReady ? complete : undefined}
+				/>
 			{:else if mediaReady === false}
-				<p role="alert" class="text-sm">{copy.reinstallTools()}</p>
+				<div
+					role="alert"
+					class="space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm"
+				>
+					<p>{copy.reinstallTools()}</p>
+					<details>
+						<summary class="cursor-pointer">{$LL.common.details()}</summary>
+						<pre
+							dir="ltr"
+							class="my-2 whitespace-pre-wrap break-all select-text text-xs">{bundleDiagnostic}</pre>
+						<button class="underline" onclick={() => copyExportText(bundleDiagnostic, true)}
+							>{$LL.export.copyErrorButton()}</button
+						>
+					</details>
+					{#if resourcesReady}
+						<button class="underline underline-offset-2" onclick={complete}
+							>{$LL.settings.mediaDependencies.skip()}</button
+						>
+					{/if}
+				</div>
 				<button class="btn-accent px-4 py-2" onclick={() => void checkBundle()}
 					>{$LL.common.retry()}</button
 				>
 			{/if}
 			<button
 				class="btn-accent w-full py-3 disabled:opacity-50"
-				disabled={!mediaReady || preparing || (!fontReady && !connected)}
+				disabled={!mediaReady || !resourcesReady}
 				onclick={complete}>{$LL.home.continue()}</button
 			>
 		</section>

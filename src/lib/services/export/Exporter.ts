@@ -1,6 +1,6 @@
 import { beginQueue, promptSession } from '$lib/services/app/promptSession.svelte';
 import { videoFileExtension } from '$lib/constants/export';
-import type { TimeRange } from './exportRanges';
+import { validVideoRange, type TimeRange } from './exportRanges';
 import type { SubtitleExportSettings } from '$lib/classes/settings/Settings.svelte';
 import { getProjectSubtitleClips } from '$lib/editor/translations/translationEdits';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -195,13 +195,7 @@ export function resolveProjectVideoExportRange(
 ): [number, number] {
 	if (!Number.isFinite(audioDuration) || audioDuration <= 0)
 		throw new Error('INVALID_EXPORT_DURATION');
-	if (
-		Number.isFinite(videoStartTime) &&
-		Number.isFinite(videoEndTime) &&
-		videoStartTime >= 0 &&
-		videoEndTime <= audioDuration &&
-		videoEndTime > videoStartTime
-	)
+	if (validVideoRange(videoStartTime, videoEndTime, audioDuration))
 		return [videoStartTime, videoEndTime];
 	if (!videoStartTime && !videoEndTime) return [0, audioDuration];
 	throw new Error('INVALID_EXPORT_DURATION');

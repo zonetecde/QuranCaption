@@ -2,6 +2,7 @@ import { validAnimation } from './definitions/animations';
 import { Category } from './Category.svelte';
 import { StylesData } from './StylesData.svelte';
 import type { Style } from './Style.svelte';
+import { keyframeModes } from '$lib/core/keyframes';
 import type { StyleName, StyleKeyframe, StyleOverrideValue } from './types';
 import {
 	loadStyleCategoryDefinitions,
@@ -94,10 +95,11 @@ function checked(style: Style, value: unknown): Style['value'] {
  * @returns {StyleKeyframe[]} Courbe dans le repère du projet. */
 function curve(style: Style, keys: StyleKeyframe[]): StyleKeyframe[] {
 	let previous = -Infinity;
-	return keys.map(({ time, value }) => {
+	return keys.map(({ time, value, easing }, index) => {
 		if (!Number.isFinite(time) || time <= previous) throw new TypeError('Invalid keyframe time');
 		previous = time;
-		return { time, value: checked(style, value) };
+		const key = { time, value: checked(style, value) };
+		return !index && easing && keyframeModes.includes(easing) ? { ...key, easing } : key;
 	});
 }
 

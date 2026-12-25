@@ -1,4 +1,4 @@
-import { sampleCurve, writeKey, type Keyframe } from './keyframes';
+import { keyframeModes, sampleCurve, writeKey, type Keyframe } from './keyframes';
 /** Bornes et valeurs neutres des réglages animables, en pourcentage ou en degrés. */
 export const clipParameters = {
 	x: [0, -200, 200],
@@ -103,7 +103,7 @@ type MediaClip = {
 };
 
 /**
- * Lit une propriété au temps local du clip, avec interpolation linéaire entre les clés.
+ * Lit une propriété au temps local du clip selon sa courbe d’interpolation.
  * @param {MediaClip} clip Occurrence à échantillonner.
  * @param {ClipParameter} id Réglage.
  * @param {number} time Temps relatif en millisecondes.
@@ -199,6 +199,7 @@ export function validClipParameters(settings: unknown = {}, curves: unknown = {}
 		for (const key of keys) {
 			if (
 				!Number.isFinite(key?.time) ||
+				(key.easing !== undefined && !keyframeModes.includes(key.easing)) ||
 				key.time <= last ||
 				!Number.isFinite(key.value) ||
 				key.value < min ||

@@ -14,6 +14,7 @@ type Selection = {
 };
 export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
 export const inspector = $state<{
+	keyframe?: { id: string; parent?: string };
 	open?: boolean;
 	libraryOpen: boolean;
 	effectKey?: StyleName;

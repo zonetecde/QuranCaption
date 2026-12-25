@@ -140,6 +140,7 @@ function appearance(
  * @param {PreviewTransition} [preview] Temporary transition used for hover preview.
  * @param {ScreenEffect|ScreenEffect[]|string} [audition] Effet, preset ou identifiant du calque à animer sur place.
  * @param {ScreenEffect} [motionScreen] Ambiance temporaire du preset de sous-titres.
+ * @param {number} [exportEndMs] Fin demandée pour les effets d’écran permanents.
  * @returns {object} Clips ordonnés et durées en secondes.
  */
 export function nativeMedia(
@@ -147,7 +148,8 @@ export function nativeMedia(
 	fps = 30,
 	preview?: PreviewTransition,
 	audition?: ScreenEffect | ScreenEffect[] | string,
-	motionScreen?: ScreenEffect
+	motionScreen?: ScreenEffect,
+	exportEndMs = 0
 ) {
 	const content = project.content;
 	const rate = frameRate(fps);
@@ -310,7 +312,7 @@ export function nativeMedia(
 				(key, i) => (knobs[i] = fx.controls[key as ScreenControl]! / 100)
 			);
 			const auditioning = preview || entry === audition;
-			const limit = duration * 1000;
+			const limit = Math.max(duration * 1000, exportEndMs);
 			const ranges = auditioning
 				? [{ startTime: 0, endTime: limit }]
 				: screenRanges(fx, limit, true).filter((range) => range.startTime < limit);
@@ -330,7 +332,7 @@ export function nativeMedia(
 				seed: fx.seed,
 				opacity: fx.opacity / 100,
 				intensity: fx.keys.length
-					? fx.keys.map(({ time, value }) => ({ time, value: value / 100 }))
+					? fx.keys.map((key) => ({ ...key, value: key.value / 100 }))
 					: fx.intensity / 100,
 				tint: [1, 3, 5].map((i) => parseInt((fx.tint || '#ffffff').slice(i, i + 2), 16) / 255),
 				protection: fx.protect ? fx.strength / 100 : 0,

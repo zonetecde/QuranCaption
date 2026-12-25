@@ -682,6 +682,22 @@ describe('YouTube chapter formatting', () => {
 });
 
 describe('Project video export range', () => {
+	it('keeps extra time after the last clip but rejects invalid selections', () => {
+		expect(resolveProjectVideoExportRange(0, 448_140, 438_140)).toEqual([0, 448_140]);
+		expect(resolveProjectVideoExportRange(500, 490_000, 438_140)).toEqual([500, 490_000]);
+		for (const [start, end] of [
+			[-1, 100],
+			[100, 100],
+			[100, 50],
+			[0, Infinity],
+			[1000, 2000]
+		]) {
+			expect(() => resolveProjectVideoExportRange(start, end, 1000)).toThrow(
+				'INVALID_EXPORT_DURATION'
+			);
+		}
+	});
+
 	it('keeps a project-specific range lasting at least one second', () => {
 		expect(resolveProjectVideoExportRange(1_250, 5_250, 10_000)).toEqual([1_250, 5_250]);
 	});

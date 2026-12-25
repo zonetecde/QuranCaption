@@ -20,21 +20,26 @@ pub fn stamp(path: &Path) -> io::Result<Stamp> {
 /// Exécute une sonde locale avec une durée et un volume de sortie bornés.
 pub fn output(path: &Path, args: &[&str]) -> io::Result<String> {
     let mut stdout = tempfile::tempfile()?;
+    let mut stderr = tempfile::tempfile()?;
     let mut command = Command::new(path);
     configure_command_no_window(&mut command);
     let mut child = command
         .args(args)
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(stderr.try_clone()?)
         .stdout(stdout.try_clone()?)
         .spawn()?;
     let started = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {
             if !status.success() {
+                stderr.rewind()?;
+                let mut detail = Vec::new();
+                stderr.take(2048).read_to_end(&mut detail)?;
                 return Err(io::Error::other(format!(
-                    "{} exited with {status}",
-                    path.display()
+                    "{} exited with {status}: {}",
+                    path.file_name().unwrap_or_default().to_string_lossy(),
+                    String::from_utf8_lossy(&detail).trim()
                 )));
             }
             stdout.rewind()?;

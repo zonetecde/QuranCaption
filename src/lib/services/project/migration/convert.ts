@@ -4,6 +4,7 @@ import { previewSize } from '$lib/render/previewSize';
 import { durationBetweenMs } from '$lib/core/time';
 import { parseVerseKey, validQuranAlignment } from '$lib/core/quran';
 import { Quran } from '$lib/classes/quran/Quran';
+import { getTranslationTrimUnits } from '$lib/classes/translations/Translation.svelte';
 import type { Edition } from '$lib/classes/translations/Edition';
 import type { ClipData, ProjectFile } from '$lib/core/document';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
@@ -57,6 +58,24 @@ export const candidates: Record<string, string[]> = {
 	'spa-muhammadisagarc': ['enc-spanish_garcia']
 };
 
+/**
+ * Compare les unités indexées sans modifier les textes du projet.
+ * @param {string} source Verset V3.
+ * @param {string} local Verset installé.
+ * @returns {boolean} Mêmes mots et ponctuation aux mêmes indices.
+ */
+function sameVerse(source: string, local: string): boolean {
+	if (!source || !local) return false;
+	if (source === local) return true;
+	const old = getTranslationTrimUnits(source);
+	const current = getTranslationTrimUnits(local);
+	return (
+		old.length > 0 &&
+		old.length === current.length &&
+		old.every((unit, i) => unit.text === current[i].text)
+	);
+}
+
 /** @param {Edition} old Identité historique. @param {Record<string,string>} verses Sources du projet.
  * @param {Installed[]} installed Ressources locales. @returns {Edition} Correspondance unique ou édition propre au projet. */
 export function resolveEdition(
@@ -69,7 +88,7 @@ export function resolveEdition(
 		({ edition, verses: local }) =>
 			candidates[old.name]?.includes(edition.key) &&
 			keys.length &&
-			keys.every((k) => verses[k] && verses[k] === local[k])
+			keys.every((k) => sameVerse(verses[k], local[k]))
 	);
 	if (matches.length === 1)
 		return {

@@ -41,6 +41,27 @@ it('requires a single matching edition across all recorded verses, independently
 	);
 });
 
+it('links Khattab across spacing differences only when all indexed units match', () => {
+	const legacy = { ...old, name: 'eng-mustafakhattaba' };
+	const key = 'qc-en-mustafakhattab';
+	const edition = { ...current, name: key, key };
+	const source = { '56:27': 'right— how', '56:51': 'O  misguided', '56:89': 'fragrance, and' };
+	const local = {
+		'56:27': 'right—how',
+		'56:51': 'O \u00a0misguided',
+		'56:89': 'fragrance,\u00a0and'
+	};
+	const catalog = [{ edition, verses: local }];
+	expect(resolveEdition(legacy, source, catalog).key).toBe(key);
+	expect(source['56:27']).toBe('right— how');
+	for (const text of ['left— how', 'right how', 'right — how', 'right— how!']) {
+		expect(resolveEdition(legacy, { ...source, '56:27': text }, catalog).personal).toBe('project');
+	}
+	expect(resolveEdition(legacy, { ...source, '56:90': 'missing' }, catalog).personal).toBe(
+		'project'
+	);
+});
+
 it('preserves partial ranges, a manual correction, pauses, local styles and history through a native save', async () => {
 	vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
 	vi.spyOn(Quran, 'getVerse').mockResolvedValue(

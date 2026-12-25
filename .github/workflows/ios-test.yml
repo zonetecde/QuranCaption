@@ -97,13 +97,13 @@ jobs:
               sleep 1
             done
             xcrun simctl io "$UDID" screenshot "evidence/$phase.png"
-            if [[ -f "$container/Documents/result.mp4" ]]; then cp "$container/Documents/result.mp4" evidence/; fi
+            if [[ -f "$container/Documents/exports/result.mp4" ]]; then cp "$container/Documents/exports/result.mp4" evidence/; fi
             if [[ -f "$container/Documents/ios-boot.log" ]]; then cp "$container/Documents/ios-boot.log" evidence/; fi
             find "$container" -name 'ios-checks.json' -exec cp {} evidence/ \;
             test -n "$report"
             cp "$report" evidence/
             cat "$report"
-            [[ "$report" != *failure* ]]
+            if [[ "$report" == *failure* ]]; then exit 1; fi
             xcrun simctl terminate "$UDID" com.qurancaption
           done
           for screen in video subtitles translations animations; do test -s "evidence/$screen.png"; done

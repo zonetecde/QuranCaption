@@ -3,7 +3,10 @@ import { documentDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { nativeMedia } from '$lib/render/nativeProject';
 import { IOSPlayer } from '$lib/platform/ios/player';
-import { record } from '$lib/platform/ios/record';
+import ExportQueue from '$lib/services/export/ExportQueue';
+import ExportService from '$lib/services/export/ExportService';
+import { ExportState } from '$lib/classes/export/Exportation.svelte';
+import { Utilities } from '$lib/core/Utilities';
 import { openProject } from '$lib/editor/session/openProject';
 import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { exists, writeTextFile } from '@tauri-apps/plugin-fs';
@@ -82,8 +85,8 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 				const rows = captions.flatMap((c) => c.rows);
 				if (!rows.some((r) => r.id === 'arabic' && r.runs.length && r.styles['animation-0']))
 					throw Error('Arabic caption or animation missing');
-				if (!rows.some((r) => r.id === 'fr' && r.runs.map((run) => run.text).join(' ').includes('votre foi')))
-					throw Error('French translation missing');
+				if (!rows.some((r) => r.id === 'fr' && r.runs.map((run) => run.text).join('').includes('Allah connaît mieux votre foi.')))
+					throw Error('French translation missing: ' + JSON.stringify(rows.find((r) => r.id === 'fr')?.runs));
 				checks.push('arabic', 'translation', 'animation');
 				if (!reopen) continue;
 				const media = nativeMedia(project, 24);
@@ -141,10 +144,18 @@ export async function checkSession(showEditor: () => void): Promise<void> {
 				}
 				checks.push('editor');
 				await writeTextFile(await v4Path('ios-checks.json'), JSON.stringify({ checks, errors, viewport: [innerHeight, visualViewport?.height, document.querySelector('[data-display]')?.getBoundingClientRect().height, getComputedStyle(document.documentElement).getPropertyValue('--visible-height')] }));
-				await record(media, captions, {
-					dimensions: [640, 360], fps: 24, fpsDenominator: 1,
-					path: await join(await documentDir(), 'result.mp4'), ranges: [{ start: 0, end: 3000 }]
-				}, () => {});
+				const revision = project.clone();
+				revision.detail.id = Utilities.randomId();
+				Object.assign(revision.projectEditorState.export, {
+					fps: 24, outputSize: 360, videoStartTime: 0, videoEndTime: 3000
+				});
+				await ExportQueue.enqueue(revision, {
+					finalFilePath: await join(await ExportService.getExportFolder(), 'result.mp4'),
+					sourceProjectId: project.detail.id
+				});
+				const job = ExportService.findExportById(revision.detail.id);
+				if (job?.currentState !== ExportState.Exported)
+					throw Error(job?.errorLog || 'Queue did not complete');
 				checks.push('MP4');
 				if (errors.length) throw Error(errors.join(', '));
 			}

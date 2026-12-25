@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { prepareWindowClose } from '$lib/editor/session/saveBeforeLeave';
 	import { display } from '$lib/runes/display.svelte';
-	import { isAndroid, isMobile } from '$lib/platform/capabilities';
+	import { isAndroid, isIOS, isMobile } from '$lib/platform/capabilities';
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
 	import ExportHost from '$lib/platform/android/ExportHost.svelte';
 	import Home from '$lib/components/home/Home.svelte';
@@ -64,8 +64,13 @@
 			? 1 + (globalState.settings?.persistentUiState.editorPanelScalePercent ?? -15) / 100
 			: 1;
 		if (isMobile) styles.setProperty('--ui-scale', String(scale));
-		if (display.visibleHeight)
-			styles.setProperty('--visible-height', display.visibleHeight / scale + 'px');
+		if (display.visibleHeight) {
+			// Sur iPhone, la vue visuelle peut exclure les deux zones sûres déjà traitées en CSS.
+			const height = isIOS && display.visibleHeight >= display.height * 0.8
+				? 'calc(100dvh / var(--ui-scale, 1))'
+				: display.visibleHeight / scale + 'px';
+			styles.setProperty('--visible-height', height);
+		}
 		return () => {
 			styles.removeProperty('--ui-scale');
 			styles.removeProperty('--visible-height');

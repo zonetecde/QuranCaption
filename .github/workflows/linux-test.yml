@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 45
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
-      CARGO_BUILD_JOBS: '2'
+      CARGO_BUILD_JOBS: '3'
       CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
       CARGO_INCREMENTAL: '0'
       NODE_OPTIONS: --max-old-space-size=6144
@@ -25,10 +25,13 @@ jobs:
           node-version: '22'
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.1
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
           cache-on-failure: true
+          cache-workspace-crates: true
       - name: Install Linux runtime and virtual display
         run: |
           sudo apt-get update -qq

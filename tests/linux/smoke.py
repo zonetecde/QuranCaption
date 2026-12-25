@@ -31,9 +31,11 @@ with tempfile.TemporaryDirectory(prefix="QC Linux ") as tmp:
             "save projects/settings", "JPEG", "local segmentation", "word timings"} <= set(report["checks"])
     check_mp4("ffmpeg", "ffprobe", folder / "résultat.mp4", 640, 360, 48)
     check_mp4("ffmpeg", "ffprobe", folder / "padded.mp4", 1080, 608, 49)
-    second = run(binary, cwd=folder, env=dict(env, QC_REOPEN="1"), capture_output=True, text=True)
-    print(second.stdout[-2000:])
+    second = subprocess.run([binary], cwd=folder, env=dict(env, QC_REOPEN="1"),
+                            capture_output=True, text=True, timeout=120)
+    print(second.stdout[-2000:], second.stderr[-1000:])
+    second.check_returncode()
     assert "reopen projects/settings" in second.stdout
-    report["checks"].append("reopen projects/settings")
+    report["checks"].extend(["reopen projects/settings", "editor preview"])
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
         print("Ubuntu 24.04 — " + ", ".join(report["checks"]), file=summary)

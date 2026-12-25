@@ -1,3 +1,5 @@
+import { TrackType } from '$lib/classes/enums';
+import { openProject } from '$lib/editor/session/openProject';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
@@ -24,7 +26,11 @@ export async function session(dir: string, reopen: boolean): Promise<void> {
 		if (!reopen) {
 			const project = await ProjectService.createEmptyProject({ kind, name: 'Initial' });
 			project.detail.name = name;
-			project.content.addAssetHeadless(path);
+			const video = project.content.addAssetHeadless(path);
+			if (!video) throw Error('MP4');
+			await video.ensureDurationLoaded();
+			if (video.duration.ms < 2900) throw Error('FFprobe');
+			project.content.timeline.getMediaTrack(TrackType.Video).addAssetHeadless(video);
 			await ProjectService.saveAndIndex(project);
 		}
 		const detail = globalState.userProjectsDetails.find((p) => p.name === name);
@@ -33,8 +39,33 @@ export async function session(dir: string, reopen: boolean): Promise<void> {
 		if (
 			saved.kind !== kind ||
 			saved.detail.name !== name ||
-			saved.content.assets[0]?.filePath !== path
+			saved.content.assets[0]?.filePath !== path ||
+			saved.content.timeline.getMediaTrack(TrackType.Video).clips.length !== 1
 		)
 			throw Error('Project JSON ' + kind);
+		if (reopen && kind === 'recitation') {
+			if (!(await openProject(detail.id))) throw Error('Open editor');
+			await checkEditor();
+		}
 	}
+}
+
+/** Attend le premier pixel bleu dans l’aperçu visible de l’éditeur. @returns {Promise<void>} */
+async function checkEditor(): Promise<void> {
+	for (let i = 0; i < 300; i++) {
+		document
+			.querySelector<HTMLButtonElement>(
+				'section[aria-labelledby="welcome-title"] > button:not(:disabled)'
+			)
+			?.click();
+		const canvas = document.querySelector<HTMLCanvasElement>('#preview > canvas');
+		if (canvas && canvas.getBoundingClientRect().width > 0) {
+			const pixel = canvas
+				.getContext('2d')
+				?.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+			if (pixel && pixel[2] > 160 && pixel[0] < 90 && pixel[1] < 90) return;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+	throw Error('Editor preview ' + document.body.innerText.slice(0, 350));
 }

@@ -8,14 +8,13 @@
 		installResource,
 		resourceInfo
 	} from '$lib/services/translations/translationCatalog.svelte';
-	import QPCFontProvider from '$lib/services/styles/FontProvider';
+	import QPCFontProvider, { mushafNames } from '$lib/services/styles/FontProvider';
 	import toast from 'svelte-5-french-toast';
 
 	const copy = $derived($LL.settings.resources);
 	const media = $derived($LL.settings.mediaDependencies);
 	const names = $derived<Record<string, string>>({
-		qpc1: 'QPC V1',
-		qpc2: 'QPC V2',
+		...mushafNames,
 		qpc4: 'QPC V4 Tajweed',
 		riwayat: copy.readings(),
 		wbw: copy.wbw()

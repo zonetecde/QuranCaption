@@ -7,16 +7,8 @@
 
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
 
-	const LL_ = get(LL);
 	const speech = globalState.currentProject!.kind === 'speech';
-
-	const arabicFormatDescriptions: Record<'Plain' | 'V1' | 'V2', () => string> = {
-		Plain: () => LL_.export.simpleText(),
-		V1: () => LL_.export.uthmani1405(),
-		V2: () => LL_.export.uthmani1423()
-	};
 
 	const subtitleExportTargets = $derived([
 		'arabic',
@@ -39,7 +31,7 @@
 
 	import { generateSubtitles } from '$lib/services/export/subtitleContent';
 	import SubtitleFileContentGenerator from '$lib/classes/export/SubtitleFileContentGenerator';
-	import QPC from '$lib/services/styles/FontProvider';
+	import QPC, { mushafNames } from '$lib/services/styles/FontProvider';
 	import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { formatTranscriptReferencesForExport } from '$lib/services/speech/TranscriptReferenceService';
@@ -229,9 +221,9 @@
 				>{$LL.export.arabicTextFormat()}<select
 					bind:value={opts.arabicTextFormat}
 					onchange={() => void Settings.save()}
-					>{#each ['Plain', 'V1', 'V2'] as f}<option value={f}
-							>{f === 'Plain' ? arabicFormatDescriptions.Plain() : 'QPC ' + f}</option
-						>{/each}</select
+					><option value="Plain">{$LL.export.simpleText()}</option>
+					<option value="V1">{mushafNames.qpc1}</option>
+					<option value="V2">{mushafNames.qpc2}</option></select
 				></label
 			>{/if}
 		{#if qpc}<p>{d.qpc()}</p>{/if}

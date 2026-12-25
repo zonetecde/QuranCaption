@@ -9,7 +9,10 @@
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
-	import QPCFontProvider, { type ImportedFont } from '$lib/services/styles/FontProvider';
+	import QPCFontProvider, {
+		mushafNames,
+		type ImportedFont
+	} from '$lib/services/styles/FontProvider';
 	import type { StyleControlValue } from './types';
 
 	type FontPreview = 'latin' | 'arabic' | 'qpc1' | 'qpc2' | 'imported';
@@ -29,8 +32,8 @@
 	const ARABIC_PREVIEW = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
 	const BUILTIN_FONTS: FontOption[] = [
 		{ value: 'Scheherazade New', label: 'Scheherazade', preview: 'arabic' },
-		{ value: 'QPC2', label: 'Uthamic Mushaf QPC2', preview: 'qpc2' },
-		{ value: 'QPC1', label: 'Uthamic Mushaf QPC1', preview: 'qpc1' },
+		{ value: 'QPC2', label: mushafNames.qpc2, preview: 'qpc2' },
+		{ value: 'QPC1', label: mushafNames.qpc1, preview: 'qpc1' },
 		{ value: 'Hafs', label: 'Hafs', preview: 'arabic' },
 		{ value: 'IndoPak', label: 'IndoPak', preview: 'arabic' },
 		{ value: 'warsh10', label: "Warsh (Nafi')", preview: 'arabic' },
@@ -60,7 +63,7 @@
 	);
 
 	/**
-	 * Charge les polices système et les données QPC une seule fois.
+	 * Charge les polices système et importées une seule fois.
 	 * @returns {Promise<string[]>} Familles de polices disponibles sur la machine.
 	 */
 	function getAvailableFonts(): Promise<string[]> {
@@ -109,44 +112,6 @@
 		return query
 			? fonts.filter((font) => `${font.label} ${font.value}`.toLocaleLowerCase().includes(query))
 			: fonts;
-	}
-
-	/**
-	 * Retourne le texte d’aperçu adapté à une famille de police.
-	 * @param {FontOption} font Police à prévisualiser.
-	 * @returns {string} Phrase latine, verset arabe ou glyphes QPC.
-	 */
-	function getPreviewText(font: FontOption): string {
-		if (
-			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
-			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
-		) {
-			return QPCFontProvider.getQuranVerseGlyphWords(
-				1,
-				1,
-				0,
-				3,
-				font.preview === 'qpc1' ? '1' : '2'
-			).join(' ');
-		}
-		return font.preview === 'latin' || font.preview === 'imported' ? LATIN_PREVIEW : ARABIC_PREVIEW;
-	}
-
-	/**
-	 * Retourne la famille CSS réellement utilisée par l’aperçu.
-	 * @param {FontOption} font Police à prévisualiser.
-	 * @returns {string} Famille CSS chargée dans le navigateur.
-	 */
-	function getPreviewFontFamily(font: FontOption): string {
-		if (
-			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
-			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
-		) {
-			const family = QPCFontProvider.getFontNameForVerse(1, 1, font.preview === 'qpc1' ? '1' : '2');
-			QPCFontProvider.loadEditorPages(family);
-			return family;
-		}
-		return font.preview.startsWith('qpc') ? 'Hafs' : font.value;
 	}
 
 	/**
@@ -306,17 +271,26 @@
 											<span class="material-icons-outlined text-[16px]! text-accent">check</span>
 										{/if}
 									</span>
-									{#if font.preview === 'imported'}
+									{#if font.preview === 'qpc1' || font.preview === 'qpc2'}
+										<span
+											role="img"
+											aria-label={ARABIC_PREVIEW}
+											class="w-full h-7 bg-current text-secondary group-hover:text-primary"
+											style:mask={'url(/fonts/quran/' +
+												font.preview +
+												'-preview.png) right center / contain no-repeat'}
+										></span>
+									{:else if font.preview === 'imported'}
 										<span
 											class="w-full truncate text-base leading-6 text-secondary group-hover:text-primary"
-											style:font-family={getPreviewFontFamily(font)}
+											style:font-family={font.value}
 										>
 											{LATIN_PREVIEW}
 										</span>
 										<span
 											class="w-full truncate text-base leading-6 text-secondary group-hover:text-primary"
 											dir="rtl"
-											style:font-family={getPreviewFontFamily(font)}
+											style:font-family={font.value}
 										>
 											{ARABIC_PREVIEW}
 										</span>
@@ -324,9 +298,9 @@
 										<span
 											class="w-full truncate text-base leading-7 text-secondary group-hover:text-primary"
 											dir={font.preview === 'latin' ? 'ltr' : 'rtl'}
-											style:font-family={getPreviewFontFamily(font)}
+											style:font-family={font.value}
 										>
-											{getPreviewText(font)}
+											{font.preview === 'latin' ? LATIN_PREVIEW : ARABIC_PREVIEW}
 										</span>
 									{/if}
 								</button>

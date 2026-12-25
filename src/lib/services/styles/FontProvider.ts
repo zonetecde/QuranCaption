@@ -14,6 +14,8 @@ import {
 	getQpcVerseNumberGlyphIndex
 } from '../quran/QpcGlyphWordOverrides';
 
+export const mushafNames = { qpc1: 'Old Madina Mushaf', qpc2: 'Madina Mushaf' } as const;
+
 export type ImportedFont = {
 	family: string;
 	label: string;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import { mushafNames } from '$lib/services/styles/FontProvider';
 	import TaskTray from '$lib/components/modals/TaskTray.svelte';
 	import { isMobile } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -103,7 +104,9 @@
 					? $LL.settings.resources.readings()
 					: id === 'wbw'
 						? $LL.settings.resources.wbw()
-						: 'QPC V' + id.slice(-1)}
+						: id === 'qpc1' || id === 'qpc2'
+							? mushafNames[id]
+							: 'QPC V4'}
 			<div
 				role="status"
 				class="rounded-xl border border-color bg-secondary px-4 py-3 text-sm text-primary shadow-xl"

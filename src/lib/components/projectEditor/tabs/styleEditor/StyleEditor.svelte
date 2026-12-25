@@ -385,7 +385,7 @@
 					max={grid.rightMax}
 					dataTestId="inspector-resizer"
 				/>
-				<div class="panel-end shrink-0 min-h-0" style:width={grid.right + 'px'}>
+				<div class="panel-end shrink-0 min-h-0 bg-secondary" style:width={grid.right + 'px'}>
 					{#if publishing}<PublishForm />{/if}
 					<div class="h-full" hidden={publishing}>
 						<InspectorDock

@@ -1,7 +1,7 @@
 // Écran en coordonnées du projet. Les huit réglages sont ordonnés par le catalogue TypeScript.
 struct Params {
     rect: vec4f, clip: vec4f, size: vec4f, fx: vec4f,
-    tint: vec4f, a: vec4f, b: vec4f, options: vec4f
+    tint: vec4f, a: vec4f, b: vec4f, options: vec4f, camera: vec4f
 }
 @group(0) @binding(0) var<uniform> u: Params;
 @group(0) @binding(1) var source: texture_2d<f32>;
@@ -355,6 +355,15 @@ fn render(uv:vec2f,base:vec3f,k:i32,t:f32,aspect:vec2f)->vec3f {
     let original=textureLoad(source,vec2i(pos.xy),0);
     let uv=(pos.xy-u.rect.xy)/u.rect.zw;
     if any(uv<vec2f(0.)) || any(uv>vec2f(1.)) || any(pos.xy<u.clip.xy) || any(pos.xy>=u.clip.zw) {return original;}
+    // Une seule lecture pour toute la pile de mouvements d'une cible.
+    if any(u.camera.xy!=vec2f(0.)) {
+        let a=u.camera.x;
+        let b=u.camera.y;
+        let p=mat2x2f(a,-b,b,a)*(uv*u.size.xy-u.camera.zw)/dot(u.camera.xy,u.camera.xy);
+        let at=u.rect.xy+p/u.size.xy*u.rect.zw;
+        if any(p<vec2f(0.)) || any(p>u.size.xy) {return vec4f(0.);}
+        return textureSampleLevel(source,linear_filter,clamp(at,u.rect.xy+.5,u.rect.xy+u.rect.zw-.5)/u.size.zw,0.);
+    }
     // Le code négatif est réservé au flou de la fenêtre, hors catalogue du projet.
     if u.fx.x<0. {
         let sigma=clamp(max(u.a.x,u.a.y),1.,16.);

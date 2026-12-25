@@ -1,5 +1,18 @@
 export default {
 	animationControls: {
+		cameraMotion: 'Kamera',
+		handheld: 'Genggam',
+		camBackground: 'Latar saja',
+		camText: 'Teks saja',
+		camComposition: 'Seluruh komposisi',
+		camHelp:
+			'Latar mencakup trek video di bawah filter. Teks mengikuti lapisan yang dipilih. Komposisi mencakup efek layar.',
+		camAdd: 'Tambah gerakan',
+		camCrop: 'Pangkas otomatis',
+		camX: 'Amplitudo horizontal',
+		camY: 'Amplitudo vertikal',
+		camAngle: 'Rotasi',
+		camSelect: 'Pilih lapisan teks yang tidak terkunci.',
 		designcolor: 'Warna',
 		designaccent: 'Warna kedua',
 		designsecondary: 'Warna ketiga',

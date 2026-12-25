@@ -13,6 +13,7 @@ use macos::surface;
 #[path = "../../tests/preview/ipc.rs"]
 mod ipc;
 mod media;
+mod motion;
 #[cfg_attr(target_os = "android", path = "android.rs")]
 mod platform;
 mod player;

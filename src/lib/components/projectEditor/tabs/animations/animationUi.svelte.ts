@@ -23,7 +23,15 @@ export function browseAnimation(family: number): void {
 	state.screenMode = false;
 	const tab = family === 12 ? 2 : family;
 	state.animationTab =
-		family === 13 ? 'camera' : tab === -1 ? 'presets' : tab < 3 ? 'timing' : 'animation';
+		family === -2
+			? 'cameraMotion'
+			: family === 13
+				? 'camera'
+				: tab === -1
+					? 'presets'
+					: tab < 3
+						? 'timing'
+						: 'animation';
 	if (tab >= 3 && family !== 13) state.animationEffect = tab;
 	else if (tab >= 0 && tab < 3) state.animationTiming = tab;
 	animationUi.focused = family;

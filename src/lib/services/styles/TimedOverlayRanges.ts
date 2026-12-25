@@ -82,7 +82,7 @@ export function appendTimedOverlayRange(ranges: TimedOverlayRange[]): TimedOverl
  * @param {boolean} [merge] Réunir les chevauchements pour la lecture.
  * @returns {TimedOverlayRange[]} Apparitions dans l’ordre du montage. */
 export function screenRanges(
-	fx: ScreenEffect,
+	fx: Pick<ScreenEffect, 'start' | 'end' | 'additionalRanges'>,
 	duration: number,
 	merge = false
 ): TimedOverlayRange[] {
@@ -102,7 +102,9 @@ export function screenRanges(
 
 /** @param {unknown} ranges Apparitions modifiées dans le panneau ou la timeline.
  * @returns {Partial<ScreenEffect>} Plage principale et apparitions suivantes, ou projet entier. */
-export function screenTiming(ranges: unknown): Partial<ScreenEffect> {
+export function screenTiming(
+	ranges: unknown
+): Pick<ScreenEffect, 'start' | 'end' | 'additionalRanges'> {
 	const [first, ...additionalRanges] = normalizeTimedOverlayRanges(ranges);
 	return { start: first?.startTime ?? 0, end: first?.endTime ?? null, additionalRanges };
 }

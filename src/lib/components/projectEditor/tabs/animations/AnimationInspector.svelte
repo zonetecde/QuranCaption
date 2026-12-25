@@ -52,6 +52,7 @@
 			presets: $labels.empty,
 			timing: $labels.emptyAnimation,
 			animation: $labels.emptyEffect,
+			cameraMotion: $labels.emptyCamera,
 			camera: $labels.emptyCamera
 		}[tab]
 	);

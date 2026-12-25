@@ -85,6 +85,17 @@ fn bounds(quads: &[Instance], opacity: &mut f32) -> Option<[f32; 4]> {
 }
 
 impl FrameGeometry {
+    /// Reproduit les passes du compositeur pour les poignées de l'éditeur.
+    pub(in crate::render) fn camera(&mut self, stack:&[super::super::motion::Motion], ms:f64, background:super::super::motion::Pose, all:super::super::motion::Pose, tracks:&[i64]) {
+        let size=[self.width,self.height];
+        let text=|id:&str| super::super::motion::pose(stack,"text",id,ms,size).then(all);
+        for layer in &mut self.layers {
+            let pose=if layer.id.strip_prefix("track:").and_then(|v|v.parse().ok()).is_some_and(|id|tracks.contains(&id)) {background.then(all)} else {text(&layer.id)};
+            pose.geometry(&mut layer.transform);
+        }
+        for (id,_,tr) in &mut self.words { text(id).geometry(tr); }
+    }
+
     /// Réinitialise également les trames vides, sans conserver les cibles de la scène précédente.
     pub(in crate::render) fn begin(&mut self, [width, height]: Point, count: usize) {
         self.width = width;

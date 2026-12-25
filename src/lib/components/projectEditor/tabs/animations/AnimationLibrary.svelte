@@ -43,6 +43,7 @@
 	} from '../styleEditor/effectPreview.svelte';
 	import { animationLabels as labels, familyNames } from './animationLabels';
 	import { animationUi as ui, browseAnimation, screenLabels } from './animationUi.svelte';
+	import CameraPanel from './CameraPanel.svelte';
 	import ScreenLibrary from './ScreenLibrary.svelte';
 	import AnimationQuick from './AnimationQuick.svelte';
 	import TextScope from '../videoEditor/TextScope.svelte';
@@ -64,13 +65,15 @@
 		effects.includes(preferences.animationEffect) ? preferences.animationEffect : effects[0]
 	);
 	const tab = $derived(
-		preferences.animationTab === 'camera'
-			? 3
-			: preferences.animationTab === 'presets'
-				? 0
-				: preferences.animationTab === 'animation'
-					? 2
-					: 1
+		preferences.animationTab === 'cameraMotion'
+			? 4
+			: preferences.animationTab === 'camera'
+				? 3
+				: preferences.animationTab === 'presets'
+					? 0
+					: preferences.animationTab === 'animation'
+						? 2
+						: 1
 	);
 	const screen = $derived(tab === 2 && preferences.screenMode);
 	const family = $derived(
@@ -259,8 +262,10 @@
 		{screen}
 		bind:hover
 		onselect={(i) =>
-			browseAnimation(i === 3 ? 13 : i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3))}
-		showSearch={screen || available}
+			browseAnimation(
+				i === 4 ? -2 : i === 3 ? 13 : i === 0 ? -1 : i === 1 ? timing : (effectFamily ?? 3)
+			)}
+		showSearch={tab === 4 || screen || available}
 		bind:search={filters.search}
 		bind:favorites={filters.favorites}
 	/>
@@ -278,7 +283,9 @@
 			{/each}
 		</div>
 	{/if}
-	{#if screen}
+	{#if tab === 4}
+		<CameraPanel {layer} {query} favorites={filters.favorites} />
+	{:else if screen}
 		<ScreenLibrary {hover} {query} favorites={filters.favorites} />
 	{:else if available}
 		<div class="contents" inert={!!layerFlags(scope.project.content, layer).locked}>

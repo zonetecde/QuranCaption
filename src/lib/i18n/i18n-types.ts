@@ -15812,6 +15812,54 @@ type RootTranslation = {
 		};
 		animationControls: {
 			/**
+			 * C​a​m​e​r​a
+			 */
+			cameraMotion: string;
+			/**
+			 * H​a​n​d​h​e​l​d
+			 */
+			handheld: string;
+			/**
+			 * B​a​c​k​g​r​o​u​n​d​ ​o​n​l​y
+			 */
+			camBackground: string;
+			/**
+			 * T​e​x​t​ ​o​n​l​y
+			 */
+			camText: string;
+			/**
+			 * E​n​t​i​r​e​ ​c​o​m​p​o​s​i​t​i​o​n
+			 */
+			camComposition: string;
+			/**
+			 * T​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​i​n​c​l​u​d​e​s​ ​v​i​d​e​o​ ​t​r​a​c​k​s​ ​b​e​l​o​w​ ​t​h​e​ ​o​v​e​r​l​a​y​.​ ​T​e​x​t​ ​f​o​l​l​o​w​s​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​l​a​y​e​r​.​ ​T​h​e​ ​f​u​l​l​ ​c​o​m​p​o​s​i​t​i​o​n​ ​i​n​c​l​u​d​e​s​ ​s​c​r​e​e​n​ ​e​f​f​e​c​t​s​.
+			 */
+			camHelp: string;
+			/**
+			 * A​d​d​ ​a​ ​m​o​v​e​m​e​n​t
+			 */
+			camAdd: string;
+			/**
+			 * A​u​t​o​ ​c​r​o​p
+			 */
+			camCrop: string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​a​m​p​l​i​t​u​d​e
+			 */
+			camX: string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​a​m​p​l​i​t​u​d​e
+			 */
+			camY: string;
+			/**
+			 * R​o​t​a​t​i​o​n
+			 */
+			camAngle: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​n​ ​u​n​l​o​c​k​e​d​ ​t​e​x​t​ ​l​a​y​e​r​.
+			 */
+			camSelect: string;
+			/**
 			 * C​o​l​o​r
 			 */
 			designcolor: string;
@@ -35312,6 +35360,54 @@ export type TranslationFunctions = {
 			mix13: () => LocalizedString;
 		};
 		animationControls: {
+			/**
+			 * Camera
+			 */
+			cameraMotion: () => LocalizedString;
+			/**
+			 * Handheld
+			 */
+			handheld: () => LocalizedString;
+			/**
+			 * Background only
+			 */
+			camBackground: () => LocalizedString;
+			/**
+			 * Text only
+			 */
+			camText: () => LocalizedString;
+			/**
+			 * Entire composition
+			 */
+			camComposition: () => LocalizedString;
+			/**
+			 * The background includes video tracks below the overlay. Text follows the selected layer. The full composition includes screen effects.
+			 */
+			camHelp: () => LocalizedString;
+			/**
+			 * Add a movement
+			 */
+			camAdd: () => LocalizedString;
+			/**
+			 * Auto crop
+			 */
+			camCrop: () => LocalizedString;
+			/**
+			 * Horizontal amplitude
+			 */
+			camX: () => LocalizedString;
+			/**
+			 * Vertical amplitude
+			 */
+			camY: () => LocalizedString;
+			/**
+			 * Rotation
+			 */
+			camAngle: () => LocalizedString;
+			/**
+			 * Select an unlocked text layer.
+			 */
+			camSelect: () => LocalizedString;
 			/**
 			 * Color
 			 */

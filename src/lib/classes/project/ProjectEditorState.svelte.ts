@@ -66,7 +66,9 @@ export class StylesEditorState extends SerializableBase {
 	compactStyleTimeline = $state(false);
 	compactAnimationTimeline = $state(false);
 	compactAnimationInspector = $state(false);
-	animationTab = $state<'presets' | 'timing' | 'animation' | 'camera'>('timing');
+	animationTab = $state<'presets' | 'timing' | 'animation' | 'camera' | 'cameraMotion'>('timing');
+	cameraIndex = $state(-1);
+	cameraTarget = $state<'background' | 'composition' | 'text'>('background');
 	screenMode = $state(false);
 	screenId = $state('');
 	animationTiming = $state(0);

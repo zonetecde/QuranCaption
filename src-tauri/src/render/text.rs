@@ -41,6 +41,8 @@ pub struct Caption {
     size: Point,
     pub(super) output: [u32; 2],
     rows: Vec<Row>,
+    #[serde(default)]
+    camera_motion: Vec<super::motion::Motion>,
 }
 
 #[derive(Deserialize, Default)]
@@ -135,6 +137,11 @@ pub struct Atlas {
 }
 
 impl Atlas {
+    /// Le montage commun est transmis une seule fois par lot de plans.
+    pub(super) fn motions(&self) -> &[super::motion::Motion] {
+        self.captions.first().map_or(&[], |c| &c.camera_motion)
+    }
+
     /// Valide le projet, puis prépare une signature indépendante des couleurs et du temps de lecture.
     pub fn prepare(&self, mut captions: Vec<Caption>) -> Result<Self, String> {
         let mut hover = None;

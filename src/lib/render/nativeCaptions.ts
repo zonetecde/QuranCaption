@@ -38,7 +38,7 @@ import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 import { subtitleEchoLayers } from './subtitleEcho';
 import { animationKeys, parseAnimation } from '$lib/classes/styles/definitions/animations';
-import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+import { normalizeTimedOverlayRanges, screenRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import QPC from '$lib/services/styles/FontProvider';
 import { getDecorativeBracketGlyphs } from './decorativeBrackets';
@@ -863,6 +863,16 @@ export function nativeCaptions(
 	].sort((a, b) => a - b);
 	let cursor = 0;
 	// Conserve les bornes réelles des clips pour les fondus et le surlignage mot par mot.
+	const camera = project.content.cameraMotion.flatMap((fx) =>
+		!fx.enabled
+			? []
+			: screenRanges(fx, source.end, true).map(({ startTime, endTime }) => ({
+					...fx,
+					start: startTime,
+					end: endTime,
+					intensity: fx.keys.length ? fx.keys : fx.intensity
+				}))
+	);
 	const firstCut = range
 		? Math.max(
 				0,
@@ -888,6 +898,7 @@ export function nativeCaptions(
 			}
 		}
 		return {
+			...(i === 0 && camera.length ? { camera_motion: camera } : {}),
 			start,
 			end,
 			size,

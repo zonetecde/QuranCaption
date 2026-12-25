@@ -1,3 +1,4 @@
+import { readCamera } from '$lib/core/cameraMotion';
 import { readText, readStyles, saveStyles, saveText } from '$lib/classes/styles/styleDocument';
 import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { durationBetweenMs } from '$lib/core/time';
@@ -126,6 +127,7 @@ function prepareData(value: unknown): void {
 function hydrateProject(value: ProjectFile): Project {
 	const file = structuredClone(value);
 	prepareData(file);
+	file.content.cameraMotion = readCamera(file.content.cameraMotion);
 	const styles = readStyles(file.content.videoStyle);
 	file.content.videoStyle = { styles: [] };
 	for (const track of file.content.timeline.tracks) {

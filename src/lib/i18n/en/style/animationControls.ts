@@ -1,5 +1,18 @@
 export default {
 	animationControls: {
+		cameraMotion: 'Camera',
+		handheld: 'Handheld',
+		camBackground: 'Background only',
+		camText: 'Text only',
+		camComposition: 'Entire composition',
+		camHelp:
+			'The background includes video tracks below the overlay. Text follows the selected layer. The full composition includes screen effects.',
+		camAdd: 'Add a movement',
+		camCrop: 'Auto crop',
+		camX: 'Horizontal amplitude',
+		camY: 'Vertical amplitude',
+		camAngle: 'Rotation',
+		camSelect: 'Select an unlocked text layer.',
 		designcolor: 'Color',
 		designaccent: 'Secondary color',
 		designsecondary: 'Third color',

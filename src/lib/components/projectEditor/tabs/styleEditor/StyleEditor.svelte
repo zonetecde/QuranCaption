@@ -20,6 +20,7 @@
 	import { toggleComposition } from './StyleTarget.svelte';
 	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
+	import CameraPanel from '../animations/CameraPanel.svelte';
 	import ScreenInspector from '../animations/ScreenInspector.svelte';
 	import { animationUi } from '../animations/animationUi.svelte';
 	import AnimationLibrary from '../animations/AnimationLibrary.svelte';
@@ -231,7 +232,10 @@
 					<!-- Quitter le tiroir annule aussi la projection native. -->
 				{:else if compact && controls && project}
 					<InspectorDock external>
-						{#if screen}<ScreenInspector />{:else if animations}
+						{#if animations && styles.animationTab === 'cameraMotion'}<CameraPanel
+								layer={target}
+								controls
+							/>{:else if screen}<ScreenInspector />{:else if animations}
 							<AnimationInspector layer={target} />
 						{:else}
 							{#if selection && usesTimelineSelection(project)}<TextScope layer={target} />{/if}
@@ -391,7 +395,10 @@
 					{#if publishing}<PublishForm />{/if}
 					<div class="h-full" hidden={publishing}>
 						<InspectorDock
-							>{#if screen}<ScreenInspector />{:else if words}<WordInspector
+							>{#if animations && styles.animationTab === 'cameraMotion'}<CameraPanel
+									layer={target}
+									controls
+								/>{:else if screen}<ScreenInspector />{:else if words}<WordInspector
 								/>{:else if animations && !media && target !== 'overlay' && target !== 'video-frame'}<AnimationInspector
 									layer={target}
 								/>{:else if transition}

@@ -1,5 +1,5 @@
 pub(super) mod screen;
-use super::{media, text, View};
+use super::{media, motion, text, View};
 use std::sync::Arc;
 
 use wgpu::*;
@@ -728,7 +728,7 @@ impl Gpu {
                 .find(|(z, _, _)| *z >= 0)
                 .map_or(quads.len() as u32, |(_, n, _)| *n)
         };
-        let (groups, overlays) = self.compose(view, layers, size, split, geometry)?;
+        let (groups, overlays) = self.compose(view, layers, size, split, geometry.as_deref_mut())?;
         let blur = fast_blur
             .then(|| self.blur.as_ref().zip(self.blur_group.as_ref()))
             .flatten();
@@ -739,10 +739,29 @@ impl Gpu {
             self.alpha || card >= 1.,
             self.preview,
         );
+        let stack=self.atlas.motions();
+        if !stack.is_empty() && card<1. {
+            let bg=motion::pose(stack,"background","",time_ms,size);
+            let all=motion::pose(stack,"composition","",time_ms,size);
+            if let Some(frame)=geometry {
+                let tracks=layers.picture.iter().filter(|l|l.main.z<=0).map(|l|l.main.track_id).collect::<Vec<_>>();
+                frame.camera(stack,time_ms,bg,all,&tracks);
+            }
+            if bg!=motion::Pose::STILL && !self.alpha {
+                let mut params=screen::Params::default();
+                params[8]=bg.0;
+                active.insert(active.partition_point(|(z,_)|*z<0),(-1,params));
+            }
+            if all!=motion::Pose::STILL {
+                let mut params=screen::Params::default();
+                params[8]=all.0;
+                active.push((i32::MAX,params));
+            }
+        }
         // Deux passes après tous les calques, sans modifier la scène ni les exports.
         if self.preview && self.backdrop > 0. {
             for axis in [0, 1] {
-                let mut params = [[0.; 4]; 8];
+                let mut params = screen::Params::default();
                 params[3][0] = -1.;
                 params[5][axis] = self.backdrop;
                 active.push((i32::MAX, params));

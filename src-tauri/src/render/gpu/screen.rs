@@ -23,7 +23,7 @@ pub(in crate::render) struct Effect {
     pub(in crate::render) preview: bool,
 }
 
-type Params = [[f32; 4]; 8];
+pub(super) type Params = [[f32; 4]; 9];
 
 #[derive(Default)]
 pub(super) struct Passes {
@@ -213,7 +213,7 @@ impl Passes {
             if opacity <= 0. || strength <= 0. {
                 continue;
             }
-            let mut u = [[0.; 4]; 8];
+            let mut u = Params::default();
             u[3] = [e.code as f32, (t * e.speed) as f32, opacity, e.seed as f32];
             u[4] = [e.tint[0], e.tint[1], e.tint[2], strength];
             u[5].copy_from_slice(&e.knobs[..4]);
@@ -318,7 +318,9 @@ impl Passes {
                 draw.draw(0..4, 0..1);
                 draw
             };
-            let (last, to) = if let Some((z, _)) = effects.get(i) {
+            let (last, to) = if back && effects.get(i).is_some_and(|(_,p)| p[8]!=[0.;4]) {
+                (media.len(),range.end)
+            } else if let Some((z, _)) = effects.get(i) {
                 (
                     media.partition_point(|m| m.0 < *z),
                     rows.iter()

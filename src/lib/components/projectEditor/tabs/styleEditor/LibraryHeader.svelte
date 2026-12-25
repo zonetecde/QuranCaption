@@ -39,7 +39,7 @@
 		$LL.editor.presetsLabel(),
 		animations ? $animationLabels.title() : $LL.editor.style(),
 		animations ? $screenLabels.effects() : $studioLabels.elements(),
-		...(animations ? [$animationLabels.cameraTab()] : [])
+		...(animations ? [$animationLabels.cameraTab(), $animationLabels.cameraMotion()] : [])
 	]);
 </script>
 
@@ -149,7 +149,13 @@
 		border-radius: 4px;
 		font-weight: 600;
 	}
+	nav.animations {
+		overflow-x: auto;
+		flex-shrink: 0;
+	}
 	nav.animations button {
+		white-space: nowrap;
+		min-width: max-content;
 		padding-inline: 2px;
 		flex: auto;
 	}

@@ -1,5 +1,18 @@
 export default {
 	animationControls: {
+		cameraMotion: 'Caméra',
+		handheld: 'Caméra portée',
+		camBackground: 'Fond seul',
+		camText: 'Texte seul',
+		camComposition: 'Composition entière',
+		camHelp:
+			'Le fond regroupe les pistes vidéo sous le filtre. Le texte suit le calque sélectionné. La composition inclut les effets d’écran.',
+		camAdd: 'Ajouter un mouvement',
+		camCrop: 'Recadrage automatique',
+		camX: 'Amplitude horizontale',
+		camY: 'Amplitude verticale',
+		camAngle: 'Rotation',
+		camSelect: 'Sélectionne un calque de texte déverrouillé.',
 		designcolor: 'Couleur',
 		designaccent: 'Couleur secondaire',
 		designsecondary: 'Troisième couleur',

@@ -1,5 +1,18 @@
 export default {
 	animationControls: {
+		cameraMotion: 'الكاميرا',
+		handheld: 'كاميرا محمولة',
+		camBackground: 'الخلفية فقط',
+		camText: 'النص فقط',
+		camComposition: 'المشهد كاملًا',
+		camHelp:
+			'تشمل الخلفية مسارات الفيديو أسفل المرشح. يتحرك النص المحدد وحده أو المشهد بأكمله مع تأثيرات الشاشة.',
+		camAdd: 'إضافة حركة',
+		camCrop: 'قص تلقائي',
+		camX: 'السعة الأفقية',
+		camY: 'السعة الرأسية',
+		camAngle: 'الدوران',
+		camSelect: 'اختر طبقة نص غير مقفلة.',
 		designcolor: 'اللون',
 		designaccent: 'اللون الثانوي',
 		designsecondary: 'اللون الثالث',

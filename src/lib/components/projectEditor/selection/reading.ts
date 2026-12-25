@@ -7,7 +7,7 @@ import RiwayahProvider, {
 
 /** @param {unknown} reading Lecture active. @returns {string} Police du texte du sélecteur. */
 export function readingFont(reading: unknown): string {
-	return isNonHafsRiwayah(reading) ? getRiwayahFontFamily(reading) : 'Hafs';
+	return isNonHafsRiwayah(reading) ? getRiwayahFontFamily(reading) : 'var(--ui-hafs, Hafs)';
 }
 
 export type ReadingWord = {

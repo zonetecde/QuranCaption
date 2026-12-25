@@ -26,6 +26,26 @@ export default defineConfig({
 	},
 	envPrefix: ['VITE_', 'TAURI_ENV_PLATFORM'],
 	plugins: [tailwindcss(), sveltekit()],
+	// Sur ordinateur, garder les règles lg de Tailwind et des composants en accord avec Display.
+	css:
+		platform && !android && platform !== 'ios'
+			? {
+					postcss: {
+						plugins: [
+							{
+								postcssPlugin: 'desktop-layout',
+								AtRule: {
+									/** @param {import('postcss').AtRule} rule Requête de largeur. @returns {void} */
+									media(rule) {
+										if (/\b64rem\b/.test(rule.params) && rule.params.includes('width'))
+											rule.params = rule.params.replace(/\b64rem\b/g, '0rem');
+									}
+								}
+							}
+						]
+					}
+				}
+			: undefined,
 	server: {
 		watch: {
 			ignored: ['**/src-tauri/target/**']

@@ -29,11 +29,18 @@ import {
 	type ProjectEditorLayout
 } from '$lib/constants/projectEditor';
 import { restoreShortcuts } from '$lib/services/shortcuts/shortcutKeys';
-import { desktopShortcuts } from '$lib/platform/capabilities';
+import { desktopShortcuts, isMobile } from '$lib/platform/capabilities';
 
 import type { SavedCombination } from '$lib/editor/styles/animations';
 import type { SavedEffect } from '$lib/editor/styles/styleEffects';
 import type { TransitionAlignment, TransitionLook } from '$lib/core/transitions';
+
+const defaultDesktopScale =
+	!isMobile &&
+	typeof screen !== 'undefined' &&
+	((screen.width > 0 && screen.width <= 1366) || (screen.height > 0 && screen.height <= 800))
+		? -15
+		: 0;
 
 export type TransitionPreset = TransitionLook & {
 	id: string;
@@ -194,7 +201,7 @@ export default class Settings extends SerializableBase {
 		themeIntensity: 100,
 		dimmedModalBackdrop: false,
 		editorPanelScalePercent: -15,
-		desktopScalePercent: 0,
+		desktopScalePercent: defaultDesktopScale,
 		comfortableEditor: false,
 		stockFavorites:
 			[] as import('$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes').StockMediaResult[],
@@ -546,7 +553,7 @@ export default class Settings extends SerializableBase {
 		}
 		const desktopScale = settings.persistentUiState.desktopScalePercent;
 		if (!Number.isInteger(desktopScale) || Math.abs(desktopScale) > 25 || desktopScale % 5 !== 0) {
-			settings.persistentUiState.desktopScalePercent = 0;
+			settings.persistentUiState.desktopScalePercent = defaultDesktopScale;
 			shouldSave = true;
 		}
 		const scale = settings.persistentUiState.editorPanelScalePercent;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -16,6 +17,9 @@
 		active: number;
 	} = $props();
 	const editor = globalState.getTranslationsState;
+	const smart = $derived(
+		subtitle instanceof SubtitleClip ? hafsSmartWords('Hafs', subtitle) : undefined
+	);
 	const words = $derived(subtitle.text.split(/\s+/).filter(Boolean));
 	const language = $derived(globalState.settings!.persistentUiState.wbwTranslationLanguage);
 	const direction = $derived(WbwTranslationService.getLanguageDirection(language));
@@ -70,7 +74,7 @@
 				event.currentTarget.focus({ preventScroll: true });
 			}}
 		>
-			<span class="arabic">{word}</span>
+			<span class="arabic">{smart?.[i] ?? word}</span>
 			{#if meanings[i]}
 				<span class="word-translation-tooltip" role="tooltip" dir={direction}>{meanings[i]}</span>
 			{/if}

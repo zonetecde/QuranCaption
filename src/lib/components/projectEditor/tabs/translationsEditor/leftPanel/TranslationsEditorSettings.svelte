@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { labels, statuses } from '../labels';
 	import { clock } from '../../subtitlesEditor/desk';
@@ -191,7 +193,9 @@
 					dir="auto"
 					class:arabic={!nav.speech}
 					class="block text-start w-full truncate text-primary"
-					class:text-xl={!nav.speech}>{row.clip.text}</span
+					class:text-xl={!nav.speech}
+					>{(row.clip instanceof SubtitleClip && hafsSmartWords('Hafs', row.clip)?.join(' ')) ||
+						row.clip.text}</span
 				>
 			</button>
 		{/snippet}</Passages

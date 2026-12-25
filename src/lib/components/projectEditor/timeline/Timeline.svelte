@@ -1104,7 +1104,7 @@
 		class:invalid={draft !== null && !draft.plan}
 		class:compact
 		class:android={isAndroid && !exporting}
-		class:ios={isIOS}
+		class:webkit={isIOS || import.meta.env.TAURI_ENV_PLATFORM === 'linux'}
 		class:touch={display.touchControls}
 		class:pin-links={pinned}
 		style:--export-grip={exportGrip + 'px'}
@@ -2140,14 +2140,14 @@
 		min-height: var(--sizing, var(--row-height));
 	}
 	/* WebKit peut résoudre la hauteur en pourcentage avant la répartition des pistes. */
-	.ios .lane {
+	.webkit .lane {
 		display: flex;
 	}
-	.ios .lane > :global(.track-left-part) {
+	.webkit .lane > :global(.track-left-part) {
 		height: auto;
 		align-self: stretch;
 	}
-	.ios .lane.resizable > :global(.track-left-part) {
+	.webkit .lane.resizable > :global(.track-left-part) {
 		margin-bottom: -1px;
 	}
 	.lane.resizable {

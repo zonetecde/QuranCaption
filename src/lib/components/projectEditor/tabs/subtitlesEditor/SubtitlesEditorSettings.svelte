@@ -21,6 +21,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { desk, hasNativeTiming, clock } from './desk';
 	import { pendingReview, startReview } from './guidedReview';
+	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { readingFont } from '../../selection/reading';
 	import SegmentsToReview from './SegmentsToReview.svelte';
 	import MarkLongSubtitles from './MarkLongSubtitles.svelte';
@@ -254,7 +255,9 @@
 						>
 					{/if}
 					<p class="text" dir="rtl" style:font-family={readingFont(reading)}>
-						{clip.getArabicRenderParts('editor', clip.startTime).text || clip.text}
+						{(clip instanceof SubtitleClip && hafsSmartWords(reading, clip)?.join(' ')) ||
+							clip.getArabicRenderParts('editor', clip.startTime).text ||
+							clip.text}
 					</p>
 					<div class="row muted">
 						{clip instanceof SubtitleClip

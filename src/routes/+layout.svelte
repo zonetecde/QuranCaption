@@ -40,6 +40,12 @@
 	$effect(() => {
 		if (!browser) return;
 		document.documentElement.classList.toggle('platform-android', isMobile);
+		// WebKitGTK décale les signes combinés de Hafs. Garder la police du rendu vidéo intacte.
+		if (import.meta.env.TAURI_ENV_PLATFORM === 'linux')
+			document.documentElement.style.setProperty(
+				'--ui-hafs',
+				'HafsSmart, "Scheherazade New", Hafs'
+			);
 		document.documentElement.lang = $locale;
 		document.documentElement.dir = getLocaleDirection($locale);
 	});

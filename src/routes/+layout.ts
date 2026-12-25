@@ -2,6 +2,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/globalState.svelte';
 import SpeakersManager from '$lib/classes/project/Speaker';
 import { syncLibrary } from '$lib/services/translations/translationCatalog.svelte';
+import { loadHafsSmart } from '$lib/services/quran/hafsSmart';
 import { Quran } from '$lib/classes/quran/Quran';
 import RecitersManager from '$lib/classes/quran/Reciter';
 import { loadSurahNameTranslations } from '$lib/services/quran/QuranTextTagResolver.svelte';
@@ -47,6 +48,7 @@ export const load = async () => {
 	}
 	// Les deux surfaces de rendu doivent résoudre les mêmes noms dès la première image.
 	await Promise.all([
+		!embedded && location.pathname !== '/exporter' && loadHafsSmart().catch(console.warn),
 		Settings.load(),
 		RecitersManager.loadReciters(),
 		SpeakersManager.loadSpeakers(),

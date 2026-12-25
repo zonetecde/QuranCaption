@@ -62,6 +62,7 @@
 	} from '$lib/classes/styles/definitions/animations';
 	import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 	import { animationName, animationVariant } from '$lib/editor/styles/animations';
+	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { readingFont, readingWords } from '../../selection/reading';
 	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 	import {
@@ -256,6 +257,9 @@
 					.getEffectiveValue('riwayah', clip.id, clip.startTime)
 			: undefined
 	);
+	const smart = $derived(
+		clip instanceof SubtitleClip ? hafsSmartWords(wordReading, clip) : undefined
+	);
 	const readingSlice = $derived(
 		clip instanceof SubtitleClip && isNonHafsRiwayah(wordReading)
 			? RiwayahProvider.getVerseSlice(
@@ -325,7 +329,7 @@
 					widthPercent: rightPercent - leftPercent,
 					start: (placement?.startTime ?? clip.startTime) + start,
 					end: (placement?.startTime ?? clip.startTime) + end,
-					label: word,
+					label: smart?.length === words.length ? smart[index] : word,
 					index
 				};
 			})
@@ -647,7 +651,7 @@
 					{#if resolvedReferences}{@render transcriptParts(
 							resolvedReferences,
 							true
-						)}{:else}{readingSlice?.text || clip.text}{/if}
+						)}{:else}{smart?.join(' ') || readingSlice?.text || clip.text}{/if}
 				</p>
 			</div>
 		</div>
@@ -680,7 +684,7 @@
 	}
 	.timeline-quran-reference {
 		color: #5eead4;
-		font-family: 'Hafs', sans-serif;
+		font-family: var(--ui-hafs, 'Hafs'), sans-serif;
 	}
 	.timeline-quote-reference {
 		color: #fcd34d;

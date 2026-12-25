@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { writable as canEdit } from '$lib/editor/session/taskLocks';
 	import { taskMessages } from '$lib/i18n/tasks';
 	import { translationLock, reviewTranslation } from '$lib/editor/translations/translationEdits';
@@ -83,6 +84,9 @@
 				previous.endWordIndex !== words.length - 1)
 			? previous
 			: null
+	);
+	const smart = $derived(
+		subtitle instanceof SubtitleClip ? hafsSmartWords('Hafs', subtitle) : undefined
 	);
 	const arabicWords = $derived(subtitle.text.split(/\s+/).filter(Boolean));
 	const active = $derived(activeWord ?? 0);
@@ -222,7 +226,7 @@
 		{#if mapping}
 			<div class="flex flex-wrap gap-2 text-xs mb-2 items-center">
 				<span class="flex items-center gap-2" dir="ltr">
-					<b class="arabic text-lg" dir="rtl">{arabicWords[active]}</b>
+					<b class="arabic text-lg" dir="rtl">{smart?.[active] ?? arabicWords[active]}</b>
 					{#if meaning}<bdi class="text-secondary">{meaning}</bdi>{/if}
 				</span>
 				<button

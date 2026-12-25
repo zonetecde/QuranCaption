@@ -122,7 +122,7 @@
 }
 
 .arabic {
-	font-family: 'Hafs', sans-serif;
+	font-family: var(--ui-hafs, 'Hafs'), sans-serif;
 }
 
 .monospaced {

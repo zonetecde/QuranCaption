@@ -43,6 +43,7 @@
 
 	import { desk, clock } from './desk';
 	import { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
+	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { readingFont } from '../../selection/reading';
 	import { isClipPendingVerification } from '$lib/classes/timeline/clips/Clip.svelte';
 	import Icon from '$lib/components/shared/Icon.svelte';
@@ -367,10 +368,12 @@
 					></span
 				>
 				<span dir="rtl" class="arabic line" style:font-family={readingFont(reading)}
-					>{clip.getArabicRenderParts(
-						isNonHafsRiwayah(reading) ? 'preview' : 'editor',
-						clip.startTime
-					).text || clip.text}</span
+					>{(clip instanceof SubtitleClip && hafsSmartWords(reading, clip)?.join(' ')) ||
+						clip.getArabicRenderParts(
+							isNonHafsRiwayah(reading) ? 'preview' : 'editor',
+							clip.startTime
+						).text ||
+						clip.text}</span
 				>
 				{#if editor.showListTranslations}{#each Object.entries(clip.translations) as [key, value]}{#if !key.startsWith('type')}<span
 								dir="auto"

@@ -1,3 +1,4 @@
+import { isMobile } from '$lib/platform/capabilities';
 import { MediaQuery } from 'svelte/reactivity';
 import { innerHeight, innerWidth } from 'svelte/reactivity/window';
 
@@ -7,8 +8,10 @@ class Display {
 	private readonly coarsePointer = new MediaQuery('(any-pointer: coarse)');
 	width = $derived(innerWidth.current ?? 0);
 	height = $derived(innerHeight.current ?? 0);
-	// Le clavier réduit la zone visible sans devoir remplacer le layout de l'éditeur.
-	compact = $derived(this.narrowViewport.current);
+	// Une petite fenêtre de bureau conserve les panneaux et raccourcis du bureau.
+	compact = $derived(
+		(isMobile || !import.meta.env.TAURI_ENV_PLATFORM) && this.narrowViewport.current
+	);
 	mode = $derived<'compact' | 'expanded'>(this.compact ? 'compact' : 'expanded');
 	orientation = $derived<'landscape' | 'portrait'>(
 		this.width > this.height ? 'landscape' : 'portrait'

@@ -7,10 +7,15 @@ import { fixture } from './talk';
 
 it('matches every verse and word count in the offline Quran', () => {
 	const surahs = JSON.parse(readFileSync('static/quran/surahs.json', 'utf8'));
+	const smart = JSON.parse(readFileSync('src/lib/services/quran/hafsSmart.json', 'utf8'));
 	expect(surahs).toHaveLength(114);
 	for (const { id, totalAyah } of surahs) {
 		const verses = JSON.parse(readFileSync(`static/quran/chapters/${id}.json`, 'utf8'));
 		expect(getVerseCount(id)).toBe(totalAyah);
+		for (const verse of Object.keys(verses)) {
+			const key = id + ':' + verse;
+			expect(smart[key].split(' '), key).toHaveLength(verses[verse].w.length);
+		}
 		expect(Array.from({ length: totalAyah }, (_, i) => getVerseWordCount(id, i + 1))).toEqual(
 			Array.from({ length: totalAyah }, (_, i) => verses[i + 1].w.length)
 		);

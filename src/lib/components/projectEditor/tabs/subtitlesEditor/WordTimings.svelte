@@ -26,6 +26,7 @@
 	} from '$lib/services/translations/WbwHelper';
 	import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 	import { projectReading } from '$lib/services/segmentation/riwayah';
+	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { readingFont, readingWords } from '../../selection/reading';
 	import ResizableDivider from '../../ResizableDivider.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
@@ -73,6 +74,7 @@
 			: null;
 		return readingWords(source, slice, startWordIndex, labels);
 	});
+	const smart = $derived(clip instanceof SubtitleClip ? hafsSmartWords(reading, clip) : undefined);
 	const recorded = $derived(clip?.alignmentMetadata?.words ?? []);
 	const measured = $derived(recordedTimings(draftWords, recorded, duration, words));
 	const reference = $derived(
@@ -558,7 +560,7 @@
 										dir="auto"
 										style:font-family={clip instanceof SubtitleClip
 											? readingFont(reading)
-											: undefined}>{word.word}</span
+											: undefined}>{smart?.[index] ?? word.word}</span
 									>
 									{#if word.translation && editor.showWordTranslation}<small dir="auto"
 											>{word.translation}</small
@@ -667,7 +669,7 @@
 									dir="auto"
 									style:font-family={clip instanceof SubtitleClip
 										? readingFont(reading)
-										: undefined}>{word.word}</span
+										: undefined}>{smart?.[index] ?? word.word}</span
 								>
 								<small dir="ltr"
 									>{times[index]?.start.toFixed(2) ??
@@ -687,7 +689,7 @@
 			start={clip.startTime / 1000}
 			{duration}
 			current={relative}
-			words={words.map((word) => word.word)}
+			words={smart ?? words.map((word) => word.word)}
 			wordFont={clip instanceof SubtitleClip ? readingFont(reading) : undefined}
 			{times}
 			{firstStart}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hafsSmartWords } from '$lib/services/quran/hafsSmart';
 	import { readingFont, verseForReading } from './reading';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
@@ -712,6 +713,10 @@
 		onmouseleave={stopWordDrag}
 	>
 		{#await displayVerse then verse}
+			{@const smart = hafsSmartWords(reading, {
+				surah: subtitlesEditorState().selectedSurah,
+				verse: subtitlesEditorState().selectedVerse
+			})}
 			{#if verse}
 				{#each verse as word (word.last)}
 					{@const index = word.last}
@@ -753,7 +758,7 @@
 							style:font-family={readingFont(reading)}
 							class="text-center w-full font-medium"
 						>
-							{word.word}
+							{smart?.[word.first] ?? word.word}
 						</p>
 						{#if subtitlesEditorState().showWordTranslation}
 							<p class="xl:text-sm text-xs text-thirdly mt-1 font-normal opacity-80">

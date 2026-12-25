@@ -30,7 +30,13 @@ pub(crate) fn check_bundle(view: &tauri::Webview) {
         let result = serde_json::from_str::<serde_json::Value>(report).unwrap_or_default();
         app.exit(if result["error"] == "" { 0 } else { 1 });
     });
-    let args = serde_json::json!({"dir": dir, "metal": false, "audio": true, "linux": true, "reopen": std::env::var_os("QC_REOPEN").is_some()});
+    let args = serde_json::json!({
+        "dir": dir,
+        "metal": false,
+        "audio": true,
+        "linux": true,
+        "reopen": std::env::var_os("QC_REOPEN").is_some(),
+    });
     let script = include_str!("../../../tests/macos/preview.js")
         .trim()
         .trim_end_matches(';');

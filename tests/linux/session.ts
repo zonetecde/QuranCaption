@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { TrackType } from '$lib/classes/enums';
 import { openProject } from '$lib/editor/session/openProject';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -11,6 +12,18 @@ import { ProjectService } from '$lib/services/project/ProjectService';
  * @returns {Promise<void>} Rejet si un média ou un réglage a été perdu.
  */
 export async function session(dir: string, reopen: boolean): Promise<void> {
+	const tools = await invoke<{ name: string; resolved_path?: string; version_output?: string }[]>(
+		'diagnose_media_binaries',
+		{ requiredOnly: true }
+	);
+	for (const name of ['ffmpeg', 'ffprobe']) {
+		const tool = tools.find((entry) => entry.name === name);
+		if (
+			!tool?.resolved_path?.endsWith('/binaries/' + name) ||
+			!tool.version_output?.startsWith(name + ' version ')
+		)
+			throw Error('Bundled ' + JSON.stringify(tool));
+	}
 	await Settings.load();
 	const ui = globalState.settings!.persistentUiState;
 	const path = dir + '/fond.mp4';

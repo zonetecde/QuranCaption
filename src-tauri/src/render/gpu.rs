@@ -100,7 +100,7 @@ impl Gpu {
                 info.device_type,
                 info.driver_info,
                 view.size,
-                surface.is_some()
+                window.is_some()
             );
             let mut format = TextureFormat::Rgba8Unorm;
             let target = if let Some(s) = surface {

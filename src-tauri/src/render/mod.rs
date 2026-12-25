@@ -143,7 +143,7 @@ fn surface(instance: &wgpu::Instance, window: &Window) -> Result<wgpu::Surface<'
 }
 
 /// Rend la WebView transparente pour présenter la vidéo sous les contrôles de l’éditeur.
-#[cfg(desktop)]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn prepare(window: &Window) -> tauri::Result<()> {
     window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))?;
     #[cfg(windows)]

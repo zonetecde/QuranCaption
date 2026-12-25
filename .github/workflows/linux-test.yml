@@ -37,7 +37,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libasound2-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev patchelf libwebkit2gtk-4.1-dev libxdo-dev libdbus-1-dev \
-            ffmpeg mesa-vulkan-drivers xvfb xauth pulseaudio fonts-dejavu-core dbus-x11
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-pulseaudio \
+            xdg-utils desktop-file-utils ffmpeg mesa-vulkan-drivers xvfb xauth pulseaudio fonts-dejavu-core dbus-x11
+          bash scripts/distribution/linux-media.sh
       - run: npm ci
       - uses: actions/cache@v4
         id: qrtt
@@ -53,9 +55,9 @@ jobs:
           sed -i '2i import { session } from "../../tests/linux/session"; if (typeof window !== "undefined") Reflect.set(window, "qcLinuxSession", session);' src/routes/+layout.svelte
       - name: Build unsigned test application
         run: |
-          npm run tauri -- build --debug --bundles deb --features linux-ci --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          npm run tauri -- build --debug --bundles deb,appimage --features linux-ci --config '{"bundle":{"createUpdaterArtifacts":false}}'
           dpkg-deb -x src-tauri/target/debug/bundle/deb/*.deb "$RUNNER_TEMP/package"
-          find "$RUNNER_TEMP/package/usr" -name qrtt_vad -ls
+          chmod +x src-tauri/target/debug/bundle/appimage/*.AppImage
       - name: Launch WebKitGTK with Vulkan and a virtual audio output
         run: |
           mkdir -p artifacts
@@ -64,6 +66,7 @@ jobs:
             pactl load-module module-null-sink sink_name=qc
             pactl set-default-sink qc
             python3 tests/linux/smoke.py "$RUNNER_TEMP/package/usr/bin/qurancaption"
+            APPIMAGE_EXTRACT_AND_RUN=1 python3 tests/linux/smoke.py src-tauri/target/debug/bundle/appimage/*.AppImage
           '
       - uses: actions/upload-artifact@v4
         if: always()

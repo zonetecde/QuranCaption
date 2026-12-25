@@ -13,7 +13,7 @@ import type { Clip } from '../clips/Clip.svelte';
 import { SpeechClip } from '../clips/SpeechClip.svelte';
 import { SubtitleVisualMergeTrack } from './SubtitleVisualMergeTrack.svelte';
 import { canSplit, splitClip } from '$lib/core/tracks';
-import type { WordBoundarySplitCandidate } from '$lib/core/WordTiming';
+import { WordTiming, type WordBoundarySplitCandidate } from '$lib/core/WordTiming';
 import type { AITranscriptionResult } from '$lib/services/speech/transcription';
 import { normalizeTranscriptWordTimings } from '$lib/services/speech/TranscriptTiming';
 import {
@@ -250,6 +250,16 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		}
 		const last =
 			nearest?.leftEndWordIndex ?? (source && this.getExactCursorSplitWordIndex(source, cursor));
+		const gap =
+			nearest && metadata && last !== null
+				? WordTiming.splitGap(
+						clip,
+						cursor,
+						metadata.timeFrom,
+						metadata.words[last].end,
+						metadata.words[last + 1].start
+					)
+				: null;
 		const parts =
 			metadata && last !== null
 				? await splitTranscriptTextAtWordBoundary(clip.parts, last + 1, metadata.words.length)
@@ -265,13 +275,13 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			return false;
 		return history.track('split transcript', () => {
 			for (const key of Object.values(clip.visualMerges)) this.clearVisualGroup(key);
-			const right = clip.cloneWithTimes(at, clip.endTime);
+			const right = clip.cloneWithTimes(gap?.endTime ?? at, clip.endTime);
 			right.audioClipId = clip.audioClipId;
-			splitClip(this.clips, index, right);
+			splitClip(this.clips, index, right, gap?.startTime);
 			retimeSubtitleStyles(clip, 0, right);
 			if (parts && last !== null && metadata) {
 				const cut = last + 1;
-				const offset = timelineMsToSeconds(at) - metadata.timeFrom;
+				const offset = timelineMsToSeconds(right.startTime) - metadata.timeFrom;
 				const contents = splitSpeechContent(clip, parts);
 				const links = clip.wordLinks;
 				for (const [side, target] of [clip, right].entries()) {

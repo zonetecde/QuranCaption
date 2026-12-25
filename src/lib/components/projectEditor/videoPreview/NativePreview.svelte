@@ -9,6 +9,7 @@
 <script lang="ts">
 	import { presetHoverTime } from '$lib/services/styles/presetScene';
 	import { wordEditor } from '$lib/editor/styles/wordStyles.svelte';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isIOS } from '$lib/platform/capabilities';
 	import { IOSPlayer } from '$lib/platform/ios/player';
@@ -117,6 +118,7 @@
 	let starting = $state(false);
 	let revision = 0;
 	let page = $state<number>();
+	let editingAt = $state<number>();
 	let submitted = '';
 	let submittedSources = '';
 	let submittedComposition = '';
@@ -160,7 +162,9 @@
 		const captions = nativeCaptions(
 			globalState.presetLibrary.preview ?? globalState.currentProject!,
 			fps,
-			[page - 3000, page + PAGE_MS + 3000],
+			editingAt === undefined
+				? [page - 3000, page + PAGE_MS + 3000]
+				: [editingAt - 500, editingAt + 500],
 			{
 				startTime: globalState.getExportState.videoStartTime,
 				endTime: globalState.getExportState.videoEndTime
@@ -268,6 +272,22 @@
 			submittedAuditionEnd = auditionEnd;
 			update = positionPlayer('seek', timelineMsToSeconds(cursor), { auditionEnd, scrub });
 		} else {
+			// À la pause, éviter de reconstruire toute la page à chaque réglage du texte.
+			if (editingAt !== undefined || captionData !== submitted) {
+				const project = globalState.currentProject;
+				const paused = status && !status.playing && !starting && !loading && !seeking && !hover;
+				if (
+					!paused ||
+					!project ||
+					globalState.getVideoPreviewState.isPlaying ||
+					(!previewDrag && !getProjectSession(project).history.inTransaction)
+				) {
+					editingAt = undefined;
+				} else if (editingAt === undefined && current) {
+					editingAt = sampleUs / 1000;
+					dragStartRevision = revision;
+				}
+			}
 			const snapshot = captionData;
 			const captions = snapshot && snapshot !== submitted ? JSON.parse(snapshot) : undefined;
 			const appearance = composition !== submittedComposition ? JSON.parse(composition) : undefined;
@@ -275,7 +295,8 @@
 			submitted = snapshot;
 			submittedComposition = composition;
 			revision = ++nextRevision;
-			current = false;
+			// Garder le cadre de l’image affichée jusqu’à la présentation du réglage suivant.
+			if (editingAt === undefined) current = false;
 			update = send('paint', { composition: appearance, captions, revision });
 		}
 		if (playAt !== undefined) {
@@ -304,6 +325,7 @@
 		time: number,
 		extra: object = {}
 	): Promise<void> {
+		editingAt = undefined;
 		page = Math.floor(timelineSecondsToMs(time) / PAGE_MS) * PAGE_MS;
 		revision = ++nextRevision;
 		dragStartRevision = revision;
@@ -324,8 +346,7 @@
 		const reposition = preview.isPlaying || status?.playing || hover || seeking || sampleUs !== us;
 		globalState.getTimelineState.cursorPosition = time;
 		if (!reposition) return;
-		clearTimeout(queued);
-		seekVersion++;
+		queuedSeek = undefined;
 		seeking = false;
 		playAfterHover = undefined;
 		transitionUi.hover = undefined;
@@ -334,32 +355,37 @@
 	}
 
 	let seeking = $state(false);
-	let seekVersion = 0;
-	let queued: ReturnType<typeof setTimeout>;
-	/** Regroupe les déplacements rapides de la tête de lecture. @param {number} time Secondes. @returns {void} */
-	function seek(time: number): void {
-		if (!mounted) return;
-		clearTimeout(queued);
-		seeking = true;
-		current = false;
-		const version = ++seekVersion;
-		queued = setTimeout(() => {
-			if (presetMode && hover) {
-				seeking = false;
-				return;
-			}
-			// Le lecteur confirme la commande avant de présenter la nouvelle image.
-			loading = true;
-			void positionPlayer('seek', time).finally(() => {
-				if (version === seekVersion) seeking = false;
-			});
-		}, 90);
-	}
+	let queuedSeek: number | undefined;
+	let seekBusy = false;
 
 	$effect(() => {
 		const position = globalState.getTimelineState.movePreviewTo;
-		if (position !== undefined) seek(timelineMsToSeconds(position));
+		if (position === undefined || !mounted) return;
+		queuedSeek = timelineMsToSeconds(position);
+		seeking = true;
+		current = false;
 	});
+
+	/** Envoie seulement la dernière position demandée une fois le décodage précédent terminé.
+	 * @returns {void}
+	 */
+	function flushSeek(): void {
+		if (queuedSeek === undefined || seekBusy || !mounted || sceneBusy) return;
+		const time = queuedSeek;
+		queuedSeek = undefined;
+		if (presetMode && hover) {
+			seeking = false;
+			return;
+		}
+		seekBusy = true;
+		loading = true;
+		void positionPlayer('seek', time, { scrub: true }).finally(() => {
+			seekBusy = false;
+			if (queuedSeek === undefined) seeking = false;
+			// Une image vient d’être décodée, même si le pointeur a déjà avancé.
+			else loading = false;
+		});
+	}
 
 	/**
 	 * Sérialise le montage et le démontage, même en cas de changement rapide d’onglet.
@@ -398,11 +424,12 @@
 					if (!mounted) return;
 					if (response.presented !== revision) {
 						// Pendant le glisser, le cadre suit aussi les positions intermédiaires déjà visibles.
+						const gestureTime = previewDrag?.timeMs ?? editingAt;
 						if (
-							previewDrag &&
+							gestureTime !== undefined &&
 							response.presented > dragStartRevision &&
 							response.presented < revision &&
-							response.sampleUs === Math.round(previewDrag.timeMs * 1000)
+							response.sampleUs === Math.round(gestureTime * 1000)
 						)
 							acceptFrame(response);
 						return;
@@ -442,14 +469,14 @@
 	}
 
 	/**
-	 * Starts normal playback only after discarding the temporary transition scene.
+	 * Starts normal playback only after restoring the full playback window.
 	 * @param {number} position Starting point in project milliseconds.
 	 * @returns {boolean} Whether playback was queued behind scene restoration.
 	 */
 	function restoreBeforePlaying(position: number): boolean {
-		if (!hover && submittedHoverTime === undefined) return false;
+		if (!hover && submittedHoverTime === undefined && editingAt === undefined) return false;
 		transitionUi.hover = undefined;
-		clearTimeout(queued);
+		queuedSeek = undefined;
 		seeking = false;
 		playAfterHover = position;
 		globalState.getVideoPreviewState.isPlaying = true;
@@ -463,7 +490,7 @@
 	 */
 	export function playFrom(positionMs: number): void {
 		if (!mounted || restoreBeforePlaying(positionMs)) return;
-		clearTimeout(queued);
+		queuedSeek = undefined;
 		seeking = false;
 		void positionPlayer('seek', timelineMsToSeconds(positionMs));
 		if (!globalState.getVideoPreviewState.isPlaying) void send('toggle');
@@ -477,8 +504,7 @@
 	 */
 	export function playRange(startMs: number, endMs: number): void {
 		if (!mounted || endMs <= startMs) return;
-		clearTimeout(queued);
-		seekVersion++;
+		queuedSeek = undefined;
 		seeking = false;
 		playAfterHover = undefined;
 		transitionUi.hover = undefined;
@@ -491,7 +517,7 @@
 	export function toggle(): void {
 		if (!mounted || restoreBeforePlaying(globalState.getTimelineState.cursorPosition)) return;
 		if (seeking) {
-			clearTimeout(queued);
+			queuedSeek = undefined;
 			seeking = false;
 			void positionPlayer('seek', timelineMsToSeconds(globalState.getTimelineState.cursorPosition));
 		} else if (!status?.playing && status?.duration && status.time >= status.duration - 0.001) {
@@ -552,7 +578,7 @@
 				emptySince ??= performance.now();
 				if (!document.hidden && mounted && performance.now() - emptySince < MEDIA_SETTLE_MS) return;
 				if (mounted) {
-					clearTimeout(queued);
+					queuedSeek = undefined;
 					seeking = false;
 					page = undefined;
 					void send('stop');
@@ -616,9 +642,10 @@
 				surfaceChanged();
 			} else update();
 			syncScene(now);
+			flushSeek();
 			const interval =
 				!ready || status?.playing || (canvas && hover) || (!current && !error) ? 28 : 120;
-			const dragging = previewDrag && status?.presented !== revision;
+			const dragging = (previewDrag || editingAt !== undefined) && status?.presented !== revision;
 			if (mounted && viewRevision && !busy && (dragging || now - lastPoll >= interval)) {
 				busy = true;
 				lastPoll = now;
@@ -630,7 +657,7 @@
 		}
 		/** Recharge l'aperçu après recréation de la surface ou installation des outils. @returns {void} */
 		function surfaceChanged(): void {
-			clearTimeout(queued);
+			queuedSeek = undefined;
 			seeking = false;
 			mounted = false;
 			ready = false;
@@ -654,7 +681,7 @@
 			canvas = undefined;
 			ios?.canvas.remove();
 			cancelAnimationFrame(raf);
-			clearTimeout(queued);
+			queuedSeek = undefined;
 			observer.disconnect();
 			window.removeEventListener('qc-surface', surfaceChanged);
 			window.removeEventListener('qc-media-tools', surfaceChanged);
@@ -678,7 +705,7 @@
 ></span>
 {#if error}
 	<output>{formatTimelineError(error, $touchTimeline)}</output>
-{:else if loading || starting || seeking}
+{:else if loading || starting}
 	<div
 		class="pointer-events-none absolute inset-0 z-50 grid place-items-center"
 		role="status"

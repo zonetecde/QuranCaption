@@ -472,6 +472,7 @@
 			{#if text && (layer.id === focused || collisions.includes(layer.id))}
 				<SubtitleResizeHandles
 					layer={layer.native}
+					engaged={active === layer.id || hovered === layer.id}
 					touch={touchLayer === layer.id}
 					subtitle={subtitles.has(layer.id)}
 					vertical={layer.id === focused && fitsHeight()}
@@ -481,6 +482,7 @@
 			{:else if project && media && layer.id === focused && layer.id === selection && media.track.getCurrentClip(shown.sampleUs / 1000)?.id === media.clip.id && !media.track.locked && !getProjectSession(project).history.command}
 				<SubtitleResizeHandles
 					layer={layer.native}
+					engaged={active === layer.id || hovered === layer.id}
 					touch={touchLayer === layer.id}
 					media
 					subtitle={false}
@@ -529,7 +531,7 @@
 		touch-action: none;
 	}
 	.preview-layer-frame {
-		outline: 4px solid var(--accent-primary);
+		outline: calc(1px / var(--preview-scale, 1)) solid var(--accent-primary);
 	}
 	.anti-collision-drag-notice {
 		position: absolute;

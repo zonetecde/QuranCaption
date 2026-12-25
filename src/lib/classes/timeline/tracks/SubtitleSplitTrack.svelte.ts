@@ -1,5 +1,6 @@
 import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
 import { WordTiming } from '$lib/core/WordTiming';
+import { wordIndexInVerse } from '$lib/core/quran';
 import { canSplit, overlaps, splitClip } from '$lib/core/tracks';
 import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
 import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
@@ -239,9 +240,25 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			const index =
 				candidate?.leftEndWordIndex ?? WordTiming.getExactCursorSplitWordIndex(clip, at);
 			if (index !== null && index < clip.endWordIndex) {
+				const metadata = clip.alignmentMetadata;
+				let gap = null;
+				if (candidate && metadata) {
+					const { words, timeFrom } = metadata;
+					const i = words.findIndex(
+						(w) => wordIndexInVerse(w.location, clip.surah, clip.verse) === index
+					);
+					const next = words[i + 1];
+					if (
+						i >= 0 &&
+						next &&
+						wordIndexInVerse(next.location, clip.surah, clip.verse) === index + 1
+					)
+						gap = WordTiming.splitGap(clip, splitTime, timeFrom, words[i].end, next.start);
+				}
 				const parts = await SubtitleSplitService.prepareWordBoundary({
 					clip,
-					splitTimeMs: at,
+					splitTimeMs: gap?.startTime ?? at,
+					rightStartMs: gap?.endTime,
 					leftEndWordIndex: index,
 					resolveProperties: edit.resolveProperties
 				});

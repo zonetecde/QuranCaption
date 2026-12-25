@@ -21,6 +21,7 @@ import {
 type WordBoundarySplitRequest = {
 	clip: SubtitleClip;
 	splitTimeMs: number;
+	rightStartMs?: number;
 	leftEndWordIndex: number;
 	resolveProperties: SubtitlePropertiesResolver;
 };
@@ -57,7 +58,7 @@ export class SubtitleSplitService {
 	static async prepareWordBoundary(
 		request: WordBoundarySplitRequest
 	): Promise<PreparedSplit | null> {
-		const { clip, splitTimeMs, leftEndWordIndex } = request;
+		const { clip, splitTimeMs, rightStartMs = splitTimeMs, leftEndWordIndex } = request;
 		const metadata = clip.alignmentMetadata;
 		if (!metadata) return null;
 		if (leftEndWordIndex < clip.startWordIndex || leftEndWordIndex >= clip.endWordIndex) {
@@ -71,7 +72,7 @@ export class SubtitleSplitService {
 		const originalStartWordIndex = clip.startWordIndex;
 		const originalEndWordIndex = clip.endWordIndex;
 		const rightStartWordIndex = leftEndWordIndex + 1;
-		const rightClip = clip.cloneWithTimes(splitTimeMs, originalEndTime);
+		const rightClip = clip.cloneWithTimes(rightStartMs, originalEndTime);
 
 		const left = clip.cloneWithTimes(originalStartTime, splitTimeMs);
 		// Les filtres de subdivision identifient la partie gauche par l'identifiant d'origine.
@@ -113,8 +114,8 @@ export class SubtitleSplitService {
 			rightClip.verse,
 			rightStartWordIndex,
 			originalEndWordIndex,
-			timelineMsToSeconds(splitTimeMs) - metadata.timeFrom,
-			timelineMsToSeconds(splitTimeMs),
+			timelineMsToSeconds(rightStartMs) - metadata.timeFrom,
+			timelineMsToSeconds(rightStartMs),
 			timelineMsToSeconds(originalEndTime),
 			clip.wbwTimestampsManuallyEdited
 		);
@@ -138,7 +139,7 @@ export class SubtitleSplitService {
 	): void {
 		const { left, right } = split;
 		right.audioClipId = clip.audioClipId;
-		splitClip(clips, clips.indexOf(clip), right);
+		splitClip(clips, clips.indexOf(clip), right, left.endTime);
 		retimeSubtitleStyles(clip, 0, right);
 		SubtitleContentFactory.applyContent(clip, left);
 		clip.alignmentMetadata = left.alignmentMetadata;

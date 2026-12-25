@@ -67,6 +67,33 @@
 </div>
 
 <style>
+	:global(.library) input[type='range']:not(.compact) {
+		height: 24px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: ew-resize;
+	}
+	@media (width < 64rem), (any-pointer: coarse) {
+		:global(.library) input[type='range']:not(.compact) {
+			height: 36px;
+		}
+	}
+	:global(.library) input[type='range']:not(.compact)::-webkit-slider-runnable-track {
+		height: 3px;
+		border-radius: 2px;
+		background: var(--border-color);
+	}
+	:global(.library) input[type='range']:not(.compact)::-webkit-slider-thumb {
+		width: 11px;
+		height: 11px;
+		margin-top: -4px;
+		background: var(--text-secondary);
+	}
+	:global(.library) input[type='range']:not(.compact):is(:hover, :active)::-webkit-slider-thumb {
+		background: var(--accent-primary);
+	}
+
 	input.compact {
 		height: 28px;
 		background: transparent;

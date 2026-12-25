@@ -237,6 +237,15 @@ describe('SpeechTrack', () => {
 		expect(clip.translations.fr.textPart(other.id).text).toBe('other');
 	});
 
+	it('leaves a pause between transcript halves when splitting inside it', async () => {
+		const clip = segment(1000);
+		clip.alignmentMetadata!.words[1].end = 1.5;
+		expect(await track.splitSubtitle(clip.id, 2850)).toBe(true);
+		const right = track.clips[1] as SpeechClip;
+		expect([clip.endTime, right.startTime]).toEqual([2500, 3000]);
+		expect(right.alignmentMetadata!.words[0].start).toBe(0);
+	});
+
 	it('preserves manual pauses on both sides of a speech split and merge', async () => {
 		const clip = segment();
 		clip.alignmentMetadata!.source = 'manual';

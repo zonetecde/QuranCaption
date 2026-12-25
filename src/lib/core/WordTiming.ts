@@ -1,4 +1,5 @@
 import { wordIndexInVerse } from './quran';
+import { canSplit, type Interval } from './tracks';
 import {
 	durationBetween,
 	relativeSeconds,
@@ -28,6 +29,27 @@ export type WordBoundarySplitCandidate = {
 
 /** Règles des coupes du texte aligné, temps audio exprimés en secondes. */
 export class WordTiming {
+	/**
+	 * @param {Interval} clip Sous-titre à découper.
+	 * @param {number} cursor Position du curseur en millisecondes.
+	 * @param {number} origin Origine des mots en secondes.
+	 * @param {number} end Fin du mot précédent en secondes.
+	 * @param {number} start Début du mot suivant en secondes.
+	 * @returns {Interval | null} Pause à exclure si les deux moitiés restent assez longues.
+	 */
+	static splitGap(
+		clip: Interval,
+		cursor: number,
+		origin: number,
+		end: number,
+		start: number
+	): Interval | null {
+		const startTime = wordTimeMs(origin, end);
+		const endTime = wordTimeMs(origin, start);
+		if (cursor < startTime || cursor >= endTime || endTime - startTime < 200) return null;
+		return canSplit(clip, startTime) && canSplit(clip, endTime) ? { startTime, endTime } : null;
+	}
+
 	/**
 	 * Cherche la limite de mot la plus proche du curseur.
 	 * @param {WordRange} clip Clip Quran à couper.

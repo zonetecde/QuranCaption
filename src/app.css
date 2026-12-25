@@ -1316,9 +1316,12 @@ select {
 	color: var(--accent-primary);
 	background: var(--active-surface);
 }
-.editor-shell :where(*):not(.timeline-toolbar) {
-	scrollbar-color: color-mix(in srgb, var(--text-secondary) 42%, transparent) transparent;
-	scrollbar-width: thin;
+/* WebKit can ignore custom scrollbar styles when only scrollbar-width is supported. */
+@supports (scrollbar-color: red blue) {
+	.editor-shell :where(*):not(.timeline-toolbar) {
+		scrollbar-color: color-mix(in srgb, var(--text-secondary) 42%, transparent) transparent;
+		scrollbar-width: thin;
+	}
 }
 @media (width < 64rem) {
 	.editor-shell {

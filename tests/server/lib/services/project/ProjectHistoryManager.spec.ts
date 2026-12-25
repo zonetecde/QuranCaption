@@ -553,6 +553,27 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(ProjectHistoryManager.undo()).toBe(false);
 	});
 
+	it.each([
+		[0.6, 1650, 1600, 2000],
+		[0.8, 1980, 1800, 2000],
+		[0.801, 1980, 2000, 2000],
+		[0.6, 1550, 1600, 1600]
+	])(
+		'leaves only significant pauses under the playhead empty (%s, %s)',
+		async (end, cursor, a, b) => {
+			left.alignmentMetadata!.words[0].end = end;
+			globalState.getTimelineState.cursorPosition = cursor;
+			await handleSplitSubtitle('words');
+			const next = track.clips[1] as SubtitleClip;
+			expect([left.endTime, next.startTime]).toEqual([a, b]);
+			expect([left.duration, next.duration]).toEqual([a - 1000, 2999 - b]);
+			expect(left.alignmentMetadata?.timeTo).toBe(a / 1000);
+			expect(next.alignmentMetadata?.timeFrom).toBe(b / 1000);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(left.endTime).toBe(2999);
+		}
+	);
+
 	it.each(['words', 'cursor', 'keep'] as const)(
 		'splits at the requested time and queues the right clip (%s)',
 		async (mode) => {

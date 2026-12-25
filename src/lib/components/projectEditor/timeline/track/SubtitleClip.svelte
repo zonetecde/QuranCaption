@@ -809,6 +809,13 @@
 		font-size: 11px;
 		border-radius: 2px;
 	}
+	@media (prefers-reduced-motion: no-preference) {
+		.wbw-word-marker span {
+			transition:
+				background-color 80ms ease-out,
+				color 80ms ease-out;
+		}
+	}
 	.restore-timings,
 	.wbw-word-marker span {
 		background: #c9e2ff24;

@@ -49,6 +49,7 @@
 	} from './timelineAssetClipboard.svelte';
 	import { touchTimeline as labels, transitionLabels } from '$lib/i18n/touchTimeline';
 	import { onMount, setContext, tick, type Snippet } from 'svelte';
+	import { prefersReducedMotion, Tween } from 'svelte/motion';
 	import TrackComponent from './track/Track.svelte';
 	import ClipComponent from './track/Clip.svelte';
 	import CustomClipComponent from './track/CustomClip.svelte';
@@ -820,7 +821,24 @@
 		ProjectHistoryManager.ignore(() => markClipAsVerified(clipUnderCursor));
 	});
 
-	const cursorPixelPosition = $derived(position(timelineState().cursorPosition));
+	// Seul le repère visuel glisse entre deux mesures du lecteur. Les éditions restent à l’heure exacte.
+	const playhead = new Tween(0);
+	let previousTime = 0;
+	let previousSeek: number | undefined;
+	$effect.pre(() => {
+		const { cursorPosition, movePreviewTo } = timelineState();
+		const delta = cursorPosition - previousTime;
+		const smooth =
+			!prefersReducedMotion.current &&
+			project.projectEditorState.videoPreview.isPlaying &&
+			previousSeek === movePreviewTo &&
+			delta > 0 &&
+			delta <= 200;
+		previousTime = cursorPosition;
+		previousSeek = movePreviewTo;
+		void playhead.set(cursorPosition, { duration: smooth ? 32 : 0 });
+	});
+	const cursorPixelPosition = $derived(position(playhead.current));
 	const selectionRange = $derived(
 		display.touchControls ? editableSelectionRange(project, selectedClipIds()) : null
 	);
@@ -1275,7 +1293,8 @@
 				{/if}<!-- Playhead cursor in ruler -->
 				<div
 					class="playhead-ruler"
-					style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor ? 1 : 0};"
+					style:transform={`translateX(${cursorPixelPosition}px)`}
+					style:opacity={timelineState().showCursor ? 1 : 0}
 				>
 					<div class="playhead-handle"></div>
 				</div>
@@ -1623,9 +1642,8 @@
 							<div
 								class="playhead-cursor"
 								id={i ? undefined : 'cursor'}
-								style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor
-									? 1
-									: 0};"
+								style:transform={`translateX(${cursorPixelPosition}px)`}
+								style:opacity={timelineState().showCursor ? 1 : 0}
 							></div>
 						</div>
 					</div>
@@ -1932,6 +1950,9 @@
 		pointer-events: none;
 		background: repeating-linear-gradient(90deg, #475566 0 1px, transparent 1px var(--tick));
 	}
+	.ruler-content:focus-visible {
+		outline: none;
+	}
 	.ruler-content {
 		height: 100%;
 		position: relative;
@@ -2059,6 +2080,7 @@
 	/* Playhead in ruler */
 	.playhead-ruler {
 		position: absolute;
+		left: 0;
 		top: 0;
 		bottom: 0;
 		width: 2px;
@@ -2295,6 +2317,7 @@
 	/* Main Playhead Cursor */
 	.playhead-cursor {
 		position: absolute;
+		left: 0;
 		top: 0;
 		bottom: 0;
 		width: 2px;

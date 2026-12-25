@@ -3,6 +3,7 @@
 	let {
 		layer,
 		media = false,
+		engaged,
 		touch,
 		controls,
 		vertical,
@@ -11,6 +12,7 @@
 	}: {
 		layer: Layer;
 		media?: boolean;
+		engaged: boolean;
 		touch: boolean;
 		controls: boolean;
 		vertical: boolean;
@@ -61,6 +63,7 @@
 
 <span
 	class="subtitle-resize-frame"
+	class:engaged
 	class:touch
 	class:media
 	class:position-drag-collision={collision}
@@ -95,6 +98,8 @@
 
 <style>
 	.subtitle-resize-frame {
+		--unit: calc(1px / var(--preview-scale, 1));
+		--hit-padding: calc(4 * var(--unit));
 		position: absolute;
 		top: 0;
 		left: 0;
@@ -102,33 +107,46 @@
 		z-index: 9996;
 		pointer-events: none;
 		box-sizing: border-box;
-		outline: 4px solid var(--accent-primary);
+		outline: var(--unit) solid var(--accent-primary);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.subtitle-resize-frame:not(.engaged, .touch, .position-drag-collision, :hover) {
+			opacity: 0.45;
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.subtitle-resize-frame {
+			transition: opacity 140ms ease;
+		}
 	}
 	.position-drag-collision {
-		outline: 6px solid #ef4444;
+		outline: calc(2 * var(--unit)) solid #ef4444;
 	}
-	.subtitle-resize-handle {
+	.subtitle-resize-handle,
+	.subtitle-move-handle {
 		position: absolute;
-		width: 28px;
-		height: 28px;
+		width: calc(9 * var(--unit));
+		height: calc(9 * var(--unit));
 		z-index: 1;
-		border: 4px solid var(--accent-primary);
-		border-radius: 999px;
+		box-sizing: border-box;
+		border: calc(1.5 * var(--unit)) solid var(--accent-primary);
+		border-radius: 50%;
 		background: white;
-		box-shadow: 0 0 8px rgb(0 0 0 / 35%);
+		box-shadow: 0 var(--unit) calc(3 * var(--unit)) #0006;
 		pointer-events: auto;
 		touch-action: none;
 	}
 
-	/* La surface de contact suit l'échelle de l'aperçu, même pour une source 4K. */
-	.touch .subtitle-resize-handle {
-		width: max(28px, calc(12px / var(--preview-scale, 1)));
-		height: max(28px, calc(12px / var(--preview-scale, 1)));
+	/* Agrandir la cible sans masquer le contenu de l’aperçu. */
+	.touch {
+		--hit-padding: calc(10 * var(--unit));
 	}
-	.touch .subtitle-resize-handle::after {
+	.subtitle-resize-handle::after,
+	.subtitle-move-handle::after,
+	.rotate-handle::after {
 		content: '';
 		position: absolute;
-		inset: -50%;
+		inset: calc(-1 * var(--hit-padding));
 	}
 
 	.subtitle-resize-edge {
@@ -138,22 +156,15 @@
 	}
 
 	.subtitle-move-handle {
-		position: absolute;
 		z-index: 2;
 		top: 50%;
 		left: 50%;
-		width: 32px;
-		height: 32px;
+		width: calc(11 * var(--unit));
+		height: calc(11 * var(--unit));
 		transform: translate(-50%, -50%);
-		border: 4px solid white;
-		border-radius: 999px;
+		border-color: white;
 		background: var(--accent-primary);
-		box-shadow:
-			0 0 0 2px var(--accent-primary),
-			0 0 8px rgb(0 0 0 / 35%);
-		pointer-events: auto;
 		cursor: move;
-		touch-action: none;
 	}
 
 	.subtitle-resize-edge-top,
@@ -188,8 +199,6 @@
 
 	.subtitle-resize-top,
 	.subtitle-resize-bottom {
-		background: var(--accent-primary);
-		border-color: white;
 		left: 50%;
 	}
 
@@ -255,21 +264,11 @@
 	}
 
 	.media {
-		--unit: calc(1px / var(--preview-scale, 1));
-		outline-width: calc(2 * var(--unit));
-		outline-offset: calc(-2 * var(--unit));
-	}
-	.media .subtitle-resize-handle,
-	.media .subtitle-move-handle {
-		width: calc(14 * var(--unit));
-		height: calc(14 * var(--unit));
-		border-width: calc(2 * var(--unit));
+		outline-offset: calc(-1 * var(--unit));
 	}
 	/* Les poignées restent accessibles quand le média occupe toute la vidéo. */
 	.media .subtitle-resize-handle {
 		transform: none;
-		background: white;
-		border-color: var(--accent-primary);
 	}
 	.media :is(.subtitle-resize-top, .subtitle-resize-bottom) {
 		transform: translateX(-50%);
@@ -284,12 +283,12 @@
 		transform: translateX(-50%);
 		display: grid;
 		place-items: center;
-		width: calc(24 * var(--unit));
-		height: calc(24 * var(--unit));
+		width: calc(20 * var(--unit));
+		height: calc(20 * var(--unit));
 		border-radius: 50%;
 		background: var(--accent-primary);
 		color: var(--on-accent, #101820);
-		font-size: calc(17 * var(--unit));
+		font-size: calc(14 * var(--unit));
 		box-shadow: 0 0 6px #0006;
 		pointer-events: auto;
 		touch-action: none;

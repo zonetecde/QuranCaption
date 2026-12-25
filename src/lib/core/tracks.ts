@@ -102,22 +102,26 @@ export function canSplit(clip: Interval, at: number, minimum = 100): boolean {
  * @param {T[]} clips Piste à modifier.
  * @param {number} index Position de la source.
  * @param {T} right Partie droite déjà préparée avec son propre identifiant.
+ * @param {number} [leftEnd] Fin de la partie gauche avant une éventuelle pause.
  * @returns {void} Coupe appliquée dans la transaction appelante.
  */
 export function splitClip<T extends Interval & { id: number; duration: number }>(
 	clips: T[],
 	index: number,
-	right: T
+	right: T,
+	leftEnd = right.startTime
 ): void {
 	const left = clips[index];
 	if (
 		!left ||
 		left.id === right.id ||
+		leftEnd > right.startTime ||
+		!canSplit(left, leftEnd) ||
 		!canSplit(left, right.startTime) ||
 		right.endTime !== left.endTime
 	)
 		throw new RangeError('Invalid split');
-	left.endTime = right.startTime;
+	left.endTime = leftEnd;
 	left.duration = left.endTime - left.startTime;
 	clips.splice(index + 1, 0, right);
 }

@@ -1,0 +1,107 @@
+name: iOS App Store Connect
+run-name: iOS ${{ inputs.version }} (build ${{ github.run_number }})
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Official Quran Caption version
+        required: true
+        type: string
+      sha:
+        description: Official release commit on main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    environment: ios-store
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+      SOURCE_SHA: ${{ inputs.sha }}
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+    steps:
+      - name: Check Apple configuration and release source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$APPLE_DEVELOPMENT_TEAM" || -z "$APPLE_API_KEY" || -z "$APPLE_API_ISSUER" || "$HAS_KEY" != true ]]; then
+            echo "::error::Configure the four Apple secrets in ios-store first."
+            exit 1
+          fi
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          base=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SOURCE_SHA...$GITHUB_SHA" --jq .merge_base_commit.sha)
+          test "$base" = "$SOURCE_SHA"
+          xcodebuild -version
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --prefer-offline
+      - name: Prepare App Store metadata and opaque icons
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          node <<'JS'
+          const fs = require('node:fs');
+          const config = require('./src-tauri/tauri.conf.json');
+          if (config.version !== process.env.VERSION || config.identifier !== 'com.qurancaption') {
+            throw new Error('Unexpected release version or bundle ID');
+          }
+          const file = './src-tauri/tauri.ios.conf.json';
+          const ios = require(file);
+          ios.bundle.iOS.bundleVersion = process.env.BUILD_NUMBER;
+          fs.writeFileSync(file, JSON.stringify(ios));
+          // App Store icons must be opaque. Only change the runner's checkout.
+          const { PNG } = require('pngjs');
+          const dir = 'src-tauri/icons/ios/';
+          for (const name of fs.readdirSync(dir).filter(name => name.endsWith('.png'))) {
+            const icon = PNG.sync.read(fs.readFileSync(dir + name));
+            fs.writeFileSync(dir + name, PNG.sync.write(icon, { colorType: 2 }));
+          }
+          JS
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim,aarch64-apple-ios,x86_64-apple-ios
+      - run: npx tauri ios init --ci --skip-targets-install
+      - name: Sign, verify and upload to App Store Connect
+        env:
+          PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          export APPLE_API_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_$APPLE_API_KEY.p8"
+          trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
+          printf '%s\n' "$PRIVATE_KEY" > "$APPLE_API_KEY_PATH"
+          unset PRIVATE_KEY
+          npx tauri ios build --ci --target aarch64 --export-method app-store-connect
+          files=(src-tauri/gen/apple/build/*/*.ipa)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          ipa="${files[0]}"
+          plist="$RUNNER_TEMP/Info.plist"
+          entry=$(unzip -Z1 "$ipa" | grep -E '^Payload/[^/]+\.app/Info\.plist$')
+          unzip -p "$ipa" "$entry" > "$plist"
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.qurancaption
+          test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$VERSION"
+          test "$(plutil -extract CFBundleVersion raw "$plist")" = "$BUILD_NUMBER"
+          xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+          echo "Uploaded Quran Caption $VERSION ($BUILD_NUMBER) to App Store Connect for processing." >> "$GITHUB_STEP_SUMMARY"

@@ -257,6 +257,7 @@ jobs:
         id: android
         env:
           RELEASE_ENCRYPTION_PEM: ${{ secrets.RELEASE_ENCRYPTION_PEM }}
+          QC_DESKTOP_ARTIFACT_KEY: ${{ !inputs.test && secrets.QC_DESKTOP_ARTIFACT_KEY || '' }}
         run: node scripts/distribution/release-v4.mjs android android android-private
       - uses: actions/upload-artifact@v4
         with:
@@ -266,6 +267,16 @@ jobs:
           compression-level: 0
           overwrite: true
           retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.test }}
+        with:
+          name: release-apk
+          path: release-apk/*.enc
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
 
   assemble:
     name: Assemble and verify draft
@@ -292,6 +303,13 @@ jobs:
         with:
           pattern: desktop-*
           path: release-input
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+      - uses: actions/download-artifact@v4
+        if: needs.android.result == 'success' && !inputs.test
+        with:
+          name: release-apk
+          path: release-input/release-apk
           github-token: ${{ github.token }}
           run-id: ${{ github.run_id }}
       - name: Install updater signature verifier

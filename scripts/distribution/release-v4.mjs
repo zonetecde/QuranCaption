@@ -393,7 +393,7 @@ export async function encryptAndroid(android, files, pem, output) {
 
 /**
  * Prépare les métadonnées et les fichiers chiffrés destinés à l'artefact Android.
- * @param {{version: string, code: number, sha: string}} release Identité du build CI.
+ * @param {{version: string, code: number, sha: string, test: boolean}} release Identité du build CI.
  * @param {string} output Dossier de l'artefact.
  * @returns {Promise<void>}
  */
@@ -410,6 +410,18 @@ async function stageAndroid(release, output) {
 		process.env.RELEASE_ENCRYPTION_PEM,
 		output
 	);
+	if (!release.test) {
+		const name = 'QuranCaption.Android.apk';
+		mkdirSync('release-apk', { recursive: true });
+		copyFileSync(apk, join('release-apk', name));
+		await transferDesktop(
+			'release-apk',
+			name,
+			process.env.QC_DESKTOP_ARTIFACT_KEY,
+			process.env.GITHUB_RUN_ID,
+			false
+		);
+	}
 	appendFileSync(process.env.GITHUB_OUTPUT, `metadata=${JSON.stringify(android)}\n`);
 }
 

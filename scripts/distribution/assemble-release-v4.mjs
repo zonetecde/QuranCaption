@@ -226,6 +226,25 @@ const remote = new Map(
 	(await list(`${repoPath}/releases/${draft.id}/assets`)).map((asset) => [asset.name, asset])
 );
 const assets = [];
+const apkName = 'QuranCaption.Android.apk';
+if (android && !release.test) {
+	const directory = 'release-input/release-apk';
+	await transferDesktop(
+		directory,
+		apkName,
+		process.env.QC_DESKTOP_ARTIFACT_KEY,
+		process.env.GITHUB_RUN_ID,
+		true
+	);
+	const path = join(directory, apkName);
+	const apk = android.files.find((file) => file.name === apkName);
+	const evidence = await fileEvidence(path);
+	if (evidence.size !== apk.size || evidence.sha256 !== apk.sha256)
+		throw new Error('APK differs from the verified Android build');
+	assets.push(await upload(draft, remote, apkName, path, 'android'));
+} else if (remote.has(apkName)) {
+	throw new Error('Unexpected APK in draft');
+}
 const platforms = {};
 for (const [target, config] of Object.entries(desktopTargets)) {
 	const files = [...config.files, ...Object.values(config.updaters).map((name) => name + '.sig')];
@@ -287,6 +306,7 @@ appendFileSync(
 	[
 		`### [Draft ${release.tag}](${draft.html_url})`,
 		`- Desktop: ${Object.keys(platforms).join(', ') || 'none'}`,
+		`- GitHub APK: ${android && !release.test ? apkName : 'none'}`,
 		`- Android: ${android ? 'encrypted CI artifact (30 days)' : 'not requested'}`,
 		`- Release notes: ${draft.body?.trim() ? 'present' : 'add notes before publication'}`
 	].join('\n') + '\n'

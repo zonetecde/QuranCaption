@@ -20,8 +20,9 @@ source Markdown to GitHub. All publication and Play decisions are separate from 
 - Keep the existing Tauri updater signing key, the Android upload keystore, alias and passwords, and
   the uploader identity for `com.qurancaption`. Keep the public RSA PEM matching the server
   decryption key in `RELEASE_ENCRYPTION_PEM`. CI uploads the encrypted Android archive for 30 days.
-  Retrieve individual files through the authenticated administration. No APK or AAB is a GitHub
-  Release asset.
+  Retrieve individual files through the authenticated administration. Official builds targeting
+  Android also attach the verified signed `QuranCaption.Android.apk` to the GitHub draft. It becomes
+  public with the release. AABs and TEST Android packages stay private.
 - PostHog ingestion uses the project token in `PUBLIC_POSTHOG_KEY` and the EU ingestion origin in
   `PUBLIC_POSTHOG_HOST`. A personal API key belongs only on the statistics server. TEST builds
   receive empty analytics settings. To check ingestion without building, dispatch with test enabled,
@@ -31,6 +32,32 @@ source Markdown to GitHub. All publication and Play decisions are separate from 
 - Protect both workflow branches and restrict write access to trusted maintainers. Release signing
   credentials must never be injected into pull request jobs. Keep the legacy workflows and
   independent media tools separate.
+
+## iOS
+
+Open **Releases → Build iOS**. **Simulateur iPhone** runs `ios-test.yml` on current `main` without
+Apple credentials. Download the `iphone-<run ID>` evidence from GitHub Actions to review screenshots
+and exports. The simulator build cannot run on a physical phone.
+
+For App Store Connect, complete this setup once after Apple Developer enrollment.
+
+1. Register the explicit App ID `com.qurancaption` and create the iOS app in
+   [App Store Connect](https://appstoreconnect.apple.com/apps) with that bundle ID. If the ID is
+   unavailable, update the project and workflow checks before building.
+2. Follow [Tauri automatic signing](https://v2.tauri.app/distribute/sign/ios/) to create a team API
+   key under Users and Access → Integrations. Store the downloaded private key securely.
+3. In the QuranCaption repository, create the GitHub environment `ios-store` restricted to `main`.
+   Add environment secrets `APPLE_DEVELOPMENT_TEAM` (Team ID), `APPLE_API_ISSUER` (Issuer ID),
+   `APPLE_API_KEY` (Key ID) and `APPLE_API_PRIVATE_KEY` (raw multiline .p8 contents). Keep these
+   credentials out of the API and repository files.
+
+Choose **App Store Connect** and a successful official release. A private draft is enough. The
+workflow signs the exact release commit, assigns a build number from the workflow run and attempt,
+checks the IPA and uploads it to Apple. Check GitHub Actions before retrying. Wait for processing,
+complete export compliance as applicable and test with TestFlight. Select the build in the matching
+App Store version, complete screenshots, privacy details, metadata and review information, then
+[submit for review](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/).
+Select manual release if you want to decide when the approved version goes live.
 
 ## Compatibility and launch gate
 

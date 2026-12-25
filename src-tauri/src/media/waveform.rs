@@ -20,17 +20,32 @@ pub fn play_ios_audio(clips: Vec<serde_json::Value>) -> Result<(), String> {
 /// Finalise le mixage dans un fichier distinct sur un fil de travail.
 #[cfg(target_os = "ios")]
 #[tauri::command]
-pub async fn mix_ios_audio(source: String, destination: String, clips: Vec<serde_json::Value>) -> Result<(), String> {
+pub async fn mix_ios_audio(
+    source: String,
+    destination: String,
+    clips: Vec<serde_json::Value>,
+    duration_ms: i64,
+    fps: i32,
+    fps_denominator: i32,
+) -> Result<(), String> {
     use std::ffi::{c_char, CString};
     extern "C" {
-        fn qc_mix_audio(source: *const c_char, destination: *const c_char, json: *const c_char) -> bool;
+        fn qc_mix_audio(
+            source: *const c_char, destination: *const c_char, json: *const c_char,
+            duration_ms: i64, fps: i32, denominator: i32,
+        ) -> bool;
     }
     tauri::async_runtime::spawn_blocking(move || {
         let source = CString::new(source).map_err(|e| e.to_string())?;
         let destination = CString::new(destination).map_err(|e| e.to_string())?;
         let json = CString::new(serde_json::to_string(&clips).map_err(|e| e.to_string())?).unwrap();
         // La session attend la fermeture du MP4 avant de rendre la main.
-        if unsafe { qc_mix_audio(source.as_ptr(), destination.as_ptr(), json.as_ptr()) } {
+        if unsafe {
+            qc_mix_audio(
+                source.as_ptr(), destination.as_ptr(), json.as_ptr(),
+                duration_ms, fps, fps_denominator,
+            )
+        } {
             Ok(())
         } else {
             Err("AVFoundation: audio mix failed".to_string())

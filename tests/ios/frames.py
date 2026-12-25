@@ -10,7 +10,7 @@ while data := sys.stdin.buffer.read(size):
     white = [sum(v > 145 for v in data[y * 640 * 3:(y + 90) * 640 * 3:3]) for y in (90, 180)]
     frames.append(white)
 
-print("White pixels per caption", frames)
-assert 12 <= len(frames) <= 19, "Unexpected video duration"
-assert min(frames[7]) > 50, "Missing Arabic or French text"
-assert frames[0][0] < frames[7][0] * 0.7, "Missing entry animation"
+print("Decoded frames", len(frames), "white pixels per caption", frames[::6])
+assert len(frames) == 72, "Expected 3 seconds at 24 fps"
+assert min(frames[36]) > 50, "Missing Arabic or French text"
+assert frames[0][0] < frames[36][0] * 0.7, "Missing entry animation"

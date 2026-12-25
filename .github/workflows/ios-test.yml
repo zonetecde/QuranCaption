@@ -109,7 +109,7 @@ jobs:
           for screen in video subtitles translations animations; do test -s "evidence/$screen.png"; done
           "$ffmpeg" -v error -i evidence/result.mp4 -map 0:a:0 -ac 1 -ar 8000 -f s16le - | python3 -c 'import array,sys; samples=array.array("h",sys.stdin.buffer.read()); assert 21000 <= len(samples) <= 27000 and max(samples)>500, "Invalid audio track"'
           "$ffmpeg" -v error -ss 1.5 -i evidence/result.mp4 -frames:v 1 evidence/export.png
-          "$ffmpeg" -v error -i evidence/result.mp4 -vf fps=5 -pix_fmt rgb24 -f rawvideo - | python3 tests/ios/frames.py
+          "$ffmpeg" -v error -i evidence/result.mp4 -fps_mode passthrough -pix_fmt rgb24 -f rawvideo - | python3 tests/ios/frames.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

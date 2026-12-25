@@ -82,7 +82,8 @@ bool qc_play_audio(const char *json) {
 }
 
 /// Assemble les pistes conservées avec la vidéo sans dépendre des autorisations micro de WebKit.
-bool qc_mix_audio(const char *source, const char *destination, const char *json) {
+bool qc_mix_audio(const char *source, const char *destination, const char *json,
+                  int64_t durationMs, int32_t fps, int32_t denominator) {
     @autoreleasepool {
         AVMutableComposition *mix = [AVMutableComposition composition];
         AVAsset *video = [AVAsset assetWithURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:source]]];
@@ -91,7 +92,26 @@ bool qc_mix_audio(const char *source, const char *destination, const char *json)
         AVMutableCompositionTrack *track = [mix addMutableTrackWithMediaType:AVMediaTypeVideo
             preferredTrackID:kCMPersistentTrackID_Invalid];
         if (![track insertTimeRange:picture.timeRange ofTrack:picture atTime:kCMTimeZero error:NULL]) return false;
-        track.preferredTransform = picture.preferredTransform;
+        if (durationMs <= 0 || fps <= 0 || denominator <= 0) return false;
+        CMTime duration = CMTimeMake(durationMs, 1000);
+        CMTime frame = CMTimeMake(denominator, fps);
+        // WebKit peut finir avant la dernière image. Prolonger seulement cette image pour
+        // conserver la synchronisation avec les mots tout au long de la récitation.
+        if (CMTimeCompare(track.timeRange.duration, duration) < 0) {
+            CMTime tail = CMTimeMinimum(frame, track.timeRange.duration);
+            CMTime start = CMTimeSubtract(track.timeRange.duration, tail);
+            [track scaleTimeRange:CMTimeRangeMake(start, tail) toDuration:CMTimeSubtract(duration, start)];
+        }
+        AVMutableVideoComposition *composition = [AVMutableVideoComposition videoComposition];
+        composition.renderSize = picture.naturalSize;
+        composition.frameDuration = frame;
+        AVMutableVideoCompositionInstruction *instruction =
+            [AVMutableVideoCompositionInstruction videoCompositionInstruction];
+        instruction.timeRange = CMTimeRangeMake(kCMTimeZero, duration);
+        instruction.layerInstructions = @[
+            [AVMutableVideoCompositionLayerInstruction videoCompositionLayerInstructionWithAssetTrack:track]
+        ];
+        composition.instructions = @[instruction];
         NSData *data = [NSData dataWithBytes:json length:strlen(json)];
         NSArray *clips = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
         NSMutableArray *levels = [NSMutableArray array];
@@ -117,7 +137,9 @@ bool qc_mix_audio(const char *source, const char *destination, const char *json)
         AVAssetExportSession *session = [[AVAssetExportSession alloc] initWithAsset:mix
             presetName:AVAssetExportPresetHighestQuality];
         if (!session) return false;
-        session.audioMix = volume;
+        session.videoComposition = composition;
+        session.timeRange = instruction.timeRange;
+        if (levels.count) session.audioMix = volume;
         session.outputFileType = AVFileTypeMPEG4;
         session.outputURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:destination]];
         dispatch_semaphore_t done = dispatch_semaphore_create(0);

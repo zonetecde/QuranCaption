@@ -92,10 +92,13 @@ export async function record(media: Media, captions: Captions, output: Output, p
 		if (!bytes) throw Error('Empty MP4');
 		await file.close();
 		closed = true;
-		if (clips.length) await invoke('mix_ios_audio', { source: temporary, destination: mixed, clips });
+		await invoke('mix_ios_audio', {
+			source: temporary, destination: mixed, clips, durationMs: Math.round(elapsed),
+			fps: output.fps, fpsDenominator: output.fpsDenominator
+		});
 		progress(elapsed);
 		if (!output.overwrite && await exists(output.path)) throw Error('EXPORT_FILE_EXISTS');
-		await rename(clips.length ? mixed : temporary, output.path);
+		await rename(mixed, output.path);
 	} finally {
 		if (recorder && recorder.state !== 'inactive') recorder.stop();
 		recorder?.stream.getTracks().forEach((track) => track.stop());

@@ -130,6 +130,7 @@
 }
 
 :root {
+	overscroll-behavior: none;
 	--titlebar-height: 58px;
 	--bg-titlebar: #161b23;
 	--bg-primary: #0c1016;

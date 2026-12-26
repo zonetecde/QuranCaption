@@ -122,6 +122,7 @@ export default {
 		camBrightness: 'Luminosité du fond',
 		camBlur: 'Flou de profondeur',
 		camDamping: 'Amortissement',
+		camKeepZoom: 'Zoom sans retour',
 		camHold: 'Maintien',
 		camPivotX: 'Pivot X',
 		camPivotY: 'Pivot Y',

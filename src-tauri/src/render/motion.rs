@@ -13,6 +13,10 @@ pub(super) struct Motion {
     layer: String,
     start: f64,
     end: f64,
+    #[serde(default, rename = "keepZoom")]
+    keep_zoom: bool,
+    #[serde(default)]
+    zoom_ranges: Vec<[f64; 2]>,
     intensity: media::Curve,
     speed: f32,
     seed: f32,
@@ -89,6 +93,13 @@ impl Motion {
     /// L'aperçu démarre à la première image présentée et laisse une pause entre les impulsions.
     fn local(&self, ms: f64) -> f64 {
         let Some(clock) = &self.hover else {
+            if !self.zoom_ranges.is_empty() && ms >= self.start {
+                return self
+                    .zoom_ranges
+                    .iter()
+                    .map(|[a, b]| (ms.min(*b) - a).max(0.))
+                    .sum();
+            }
             return ms - self.start;
         };
         let duration = self.end - self.start;
@@ -157,12 +168,19 @@ impl Motion {
 
     /// Les translations sont des fractions du cadre, la rotation est exprimée en radians.
     fn at(&self, ms: f64, [w, h]: [f32; 2], budget: &mut f32) -> Pose {
+        let duration = self.end - self.start;
+        let one_way = self.keep_zoom && matches!(self.kind.as_str(), "zoomIn" | "zoomOut");
         let local = self.local(ms);
-        if local < 0. || local >= self.end - self.start {
+        if local < 0. || duration <= 0. || (local >= duration && !one_way) {
             return Pose::STILL;
         }
-        let duration = self.end - self.start;
-        let fade = self.fades.camera(local, duration);
+        // Figer la dernière clé et le cadrage, y compris après une recherche directe.
+        let local = local.min(duration);
+        let fade = if one_way {
+            1.
+        } else {
+            self.fades.camera(local, duration)
+        };
         let k = self.intensity.at(local) * 0.01 * fade;
         if k <= 0. && self.kind != "spin" {
             return Pose::STILL;
@@ -170,7 +188,11 @@ impl Motion {
         let t = local as f32 * 0.001 * self.speed * 0.01;
         let s = self.seed * 0.017;
         let wave = |x: f32| (x + s).sin() * 0.72 + (x * 2.37 - s).sin() * 0.28;
-        let p = (local / duration) as f32;
+        let p = if one_way {
+            self.fades.zoom_progress(local, duration)
+        } else {
+            (local / duration) as f32
+        };
         let ease = |v: f32| v * v * (3. - 2. * v);
         let u = ease(p.powf(2_f32.powf((self.speed - 100.) / -100.)));
         let f = self.direction * std::f32::consts::TAU / 100.;
@@ -440,6 +462,38 @@ mod tests {
         }
         m.intensity = media::Curve::Constant(0.);
         assert_eq!(m.at(5300., [960., 540.], &mut 1.32), Pose::STILL);
+    }
+
+    /// Les fondus ralentissent le zoom sans le ramener à son point de départ.
+    #[test]
+    fn one_way_zoom() {
+        for kind in ["zoomIn", "zoomOut"] {
+            for duration in [10000., 120.] {
+                let mut m = example(kind);
+                m.keep_zoom = true;
+                m.intensity = serde_json::from_value(serde_json::json!(70)).unwrap();
+                m.end = m.start + duration;
+                m.fades = serde_json::from_value(serde_json::json!({"fadeIn":500,"fadeOut":500}))
+                    .unwrap();
+                let scale = |t| m.at(m.start + t, [960., 540.], &mut 1.32).0[0];
+                let sign = if kind == "zoomIn" { 1. } else { -1. };
+                assert!(((scale(duration) - scale(0.)) * sign - 0.266).abs() < 0.00001);
+                assert_eq!(scale(duration + 1000.), scale(duration));
+                for i in 1..=1000 {
+                    let t = duration * i as f64 / 1000.;
+                    assert!((scale(t) - scale(t - duration / 1000.)) * sign >= -0.00001);
+                }
+                m.keep_zoom = false;
+                assert_eq!(m.at(m.end, [960., 540.], &mut 1.32), Pose::STILL);
+            }
+        }
+        let mut m = example("zoomIn");
+        m.keep_zoom = true;
+        m.zoom_ranges = vec![[5000., 5370.], [6000., 6370.]];
+        let pose = |t| m.at(t, [960., 540.], &mut 1.32);
+        assert_eq!(pose(5370.), pose(6000.));
+        assert_eq!(pose(7000.), pose(6370.));
+        assert!(pose(6200.).0[0] > pose(5750.).0[0]);
     }
 
     /// Contrôle le sens et le retour au cadrage initial, avec une pause et des rampes superposées.

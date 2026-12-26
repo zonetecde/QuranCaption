@@ -380,6 +380,16 @@
 						{#if fx.edge === 3}{@render slider('edgeBlur', $common.blur())}{/if}{/if}
 					<details open>
 						<InspectorHeading title={$common.timing()} />
+						{#if fx.kind === 'zoomIn' || fx.kind === 'zoomOut'}
+							<label class="flex items-center gap-2 mb-2">
+								<input
+									type="checkbox"
+									checked={fx.keepZoom}
+									onchange={(e) => set({ keepZoom: e.currentTarget.checked })}
+								/>
+								{$labels.camKeepZoom()}
+							</label>
+						{/if}
 						<label class="flex items-center gap-2 mb-2"
 							><input
 								type="checkbox"

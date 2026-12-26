@@ -123,6 +123,7 @@ export default {
 		camBrightness: 'سطوع الخلفية',
 		camBlur: 'ضبابية العمق',
 		camDamping: 'التخميد',
+		camKeepZoom: 'تكبير أو تصغير دون رجوع',
 		camHold: 'الثبات',
 		camPivotX: 'المحور الأفقي',
 		camPivotY: 'المحور الرأسي',

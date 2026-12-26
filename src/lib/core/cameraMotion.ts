@@ -45,6 +45,7 @@ export type CameraMotion = Pick<
 	damping: number;
 	direction: number;
 	hold: number;
+	keepZoom: boolean;
 	x: number;
 	y: number;
 	rotation: number;
@@ -67,6 +68,7 @@ export function cameraDefaults(kind: CameraKind, time = 0): CameraMotion {
 		damping: 55,
 		direction: kind === 'bounce' ? 25 : 0,
 		hold: 30,
+		keepZoom: kind === 'zoomIn' || kind === 'zoomOut',
 		start: burst ? time : 0,
 		end: burst ? time + (kind === 'impact' ? 740 : 1200) : null,
 		fadeIn: kind === 'impact' ? 12 : burst ? 60 : 500,

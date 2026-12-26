@@ -291,7 +291,11 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 	if (data.groups.includes('animations') && data.camera) {
 		const targets = new Map([...textIds].map(([key, ids]) => [key, ids[0]]));
 		for (const [destination, origin] of Object.entries(assignments)) {
-			if (origin && options.translationAssignments?.[destination] === origin)
+			if (
+				origin &&
+				projectTranslations.some((e) => e.name === destination) &&
+				(!targets.has(origin) || options.translationAssignments?.[destination] === origin)
+			)
 				targets.set(origin, destination);
 		}
 		applyCameraPreset(content, cameraTargets(data.camera, targets));

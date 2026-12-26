@@ -859,6 +859,10 @@ impl super::Atlas {
                 continue;
             }
             previous = Some(r.sequence);
+            // Un fondu seul ne pilote ni la position ni la focale du décor.
+            if cam.get("transition", 0.) == 1. {
+                continue;
+            }
             if let Some(span) = driven.last_mut().filter(|span| start <= span[1]) {
                 span[1] = span[1].max(end);
             } else {
@@ -880,7 +884,7 @@ impl super::Atlas {
             for (i, &[a, b]) in cam.times.iter().enumerate() {
                 let mut next = position;
                 next[3] = 0.5 / (cam.get("fov", 64.).clamp(20., 140.).to_radians() * 0.5).tan();
-                if !path.is_empty() && cam.get("transition", 0.) != 1. {
+                if !path.is_empty() {
                     next[0] += dir * step * strength;
                     next[1] += if cam.variant == 1 {
                         cam.get("depth", 38.) * 0.046
@@ -908,7 +912,10 @@ impl super::Atlas {
     }
 
     /// Atténue les deux extrémités d'un silence, même lorsqu'il dure moins de deux rampes.
-    fn ambient_weight(&self, ms: f64) -> f32 {
+    fn ambient_weight(&self, ms: f64, follow: f32) -> f32 {
+        if follow == 0. {
+            return 1.;
+        }
         let n = self.driven.partition_point(|span| span[1] <= ms);
         let ramp = |delta: f64| {
             let t = (delta / 850.).clamp(0., 1.) as f32;
@@ -924,7 +931,7 @@ impl super::Atlas {
 
     /// En pause, une carte sans texte pilote anime le décor sans avancer la lecture.
     pub(in crate::render) fn environment_time(&self, ms: f64, e: &super::Environment) -> f64 {
-        if e.preview && self.ambient_weight(ms) > 0. {
+        if e.preview && self.ambient_weight(ms, e.follow) > 0. {
             if let Some(clock) = self.hover.as_ref().and_then(|c| c.get()) {
                 return ms + clock.elapsed().as_secs_f64() * 1000.;
             }
@@ -939,7 +946,7 @@ impl super::Atlas {
         eye[1] *= e.follow * e.depth;
         eye[3] = 0.8 + (eye[3] - 0.8) * e.follow.min(1.);
         let weight = match e.ambient {
-            1 => self.ambient_weight(ms),
+            1 => self.ambient_weight(ms, e.follow),
             2 => 1.,
             _ => 0.,
         } * e.ambient_strength;
@@ -999,6 +1006,18 @@ fn ambient_between_reading_spans() {
         }
     }
     assert_ne!(atlas.environment_eye(2200., env), atlas.eye(2200.));
+    let mut untracked = scene["environment"].clone();
+    untracked["follow"] = json!(0);
+    let zero = serde_json::from_value(untracked).unwrap();
+    let drift = atlas.environment_eye(1500., &zero);
+    assert!(drift[0].abs() > 0.01);
+    scene["camera_path"][0]["styles"]["animation-13"] =
+        json!(r#"{"variant":10,"camera":{"transition":1}}"#);
+    let fade = super::Atlas::default()
+        .prepare(vec![serde_json::from_value(scene.clone()).unwrap()])
+        .unwrap();
+    assert_eq!(fade.driven, [[2450., 3450.]]);
+    assert_eq!(fade.environment_eye(1500., env), drift);
     scene.as_object_mut().unwrap().remove("camera_path");
     let full = super::Atlas::default()
         .prepare(

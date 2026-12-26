@@ -1189,6 +1189,7 @@ it('isolates malformed camera options and keeps all catalogue entries portable',
 		expect(readEnvironment(environmentDefaults(kind))).toEqual(environmentDefaults(kind));
 	for (const kind of movements) {
 		const defaults = cameraDefaults(kind);
+		expect(defaults.keepZoom).toBe(['zoomIn', 'zoomOut'].includes(kind));
 		if (defaults.end === null) expect(defaults).toMatchObject({ fadeIn: 500, fadeOut: 500 });
 		else expect(defaults.fadeIn + defaults.fadeOut).toBeLessThan(defaults.end);
 		expect(readCamera([null, { kind: 'invalid' }, defaults])).toEqual([defaults]);

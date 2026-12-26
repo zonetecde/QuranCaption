@@ -182,6 +182,23 @@ impl ClipFades {
         self.at(ms * scale, duration * scale)
     }
 
+    /// Intègre les rampes linéaires de vitesse du zoom en normalisant la distance à parcourir.
+    pub(super) fn zoom_progress(&self, ms: f64, duration: f64) -> f32 {
+        let scale = ((self.fade_in + self.fade_out) / duration).max(1.);
+        let a = self.fade_in / scale;
+        let b = self.fade_out / scale;
+        let distance = duration - (a + b) * 0.5;
+        let left = duration - ms;
+        let p = if ms < a {
+            ms * ms / (2. * a * distance)
+        } else if left < b {
+            1. - left * left / (2. * b * distance)
+        } else {
+            (ms - a * 0.5) / distance
+        };
+        p as f32
+    }
+
     /// Evaluate the quieter of the two quadratic ramps within the edited clip, in ms.
     pub(super) fn at(&self, ms: f64, duration: f64) -> f32 {
         let [a, b] = self.ramps(ms, duration);

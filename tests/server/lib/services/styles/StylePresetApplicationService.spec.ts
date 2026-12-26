@@ -1,3 +1,4 @@
+import { cameraDefaults, environmentDefaults } from '$lib/core/cameraMotion';
 import { textDefaults } from '$lib/classes/styles/textProperties';
 import { presetScene } from '$lib/services/styles/presetScene';
 import { prune } from '$lib/services/styles/presetFiles';
@@ -236,6 +237,10 @@ it('uses the visible legacy translation in preview and on apply without changing
 		source.videoStyle.styles.push(style);
 	}
 	const data = source.videoStyle.exportStylesData(new Set());
+	data.camera = {
+		environment: { ...environmentDefaults('goldenHall'), pilot: visible },
+		cameraMotion: [{ ...cameraDefaults('shake'), target: 'text', layer: visible }]
+	};
 	content.projectTranslation.addedTranslationEditions = [en, fr].map(
 		(name) => ({ name, direction: 'ltr' }) as Edition
 	);
@@ -247,6 +252,8 @@ it('uses the visible legacy translation in preview and on apply without changing
 	await importStylePreset(project, data);
 	for (const scene of [preview, project]) {
 		const video = scene.content.videoStyle;
+		expect(scene.content.environment).toMatchObject({ kind: 'goldenHall', pilot: fr });
+		expect(scene.content.cameraMotion).toMatchObject([{ kind: 'shake', layer: fr }]);
 		expect(video.getStylesOfTarget(fr).findStyle('show-subtitles')?.value).toBe(true);
 		expect(video.getStylesOfTarget(en).findStyle('show-subtitles')?.value).toBe(false);
 	}

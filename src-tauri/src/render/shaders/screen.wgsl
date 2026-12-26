@@ -1908,7 +1908,8 @@ fn cameraSample(p:vec2f,edge:f32,soft:f32,depthBlur:f32,front:bool)->vec4f {
         var v=(p-u.platePose.zw/u.size.xy)/u.platePose.x;
         if u.fx.z==6. || u.fx.z==43. || u.fx.z==56. {
             // Le déplacement de l'image dépend de l'épaisseur des facettes traversées.
-            v+=vec2f(.031*sign(p.x-.5),-.012)*(1.-room.w);
+            let slope=smoothstep(.30,.70,p.x)*2.-1.;
+            v+=vec2f(.031*slope,-.012)*(1.-room.w);
         }
         let outside=any(p<vec2f(0.))||any(p>vec2f(1.));
         let video=cameraSample(v,select(u.media.x,u.mode.z,outside),select(u.media.y,u.mode.w,outside),u.media.z,false).rgb*u.media.w;

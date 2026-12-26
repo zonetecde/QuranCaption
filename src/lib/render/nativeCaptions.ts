@@ -943,8 +943,21 @@ export function nativeCaptions(
 							}
 						]
 					: screenRanges(fx, source.end, true);
-				return ranges.map(({ startTime, endTime }) => ({
+				// Le zoom sans retour se met en pause entre les plages, sans cumuler les cadrages.
+				const pause =
+					fx.keepZoom && (fx.kind === 'zoomIn' || fx.kind === 'zoomOut') && ranges.length > 1;
+				const spans = pause
+					? [
+							{
+								startTime: ranges[0].startTime,
+								endTime:
+									ranges[0].startTime + ranges.reduce((sum, r) => sum + r.endTime - r.startTime, 0)
+							}
+						]
+					: ranges;
+				return spans.map(({ startTime, endTime }) => ({
 					...fx,
+					...(pause ? { zoom_ranges: ranges.map((r) => [r.startTime, r.endTime]) } : {}),
 					...(audition ? { preview: true } : {}),
 					pivot_x: fx.pivotX,
 					pivot_y: fx.pivotY,

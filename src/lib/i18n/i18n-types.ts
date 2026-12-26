@@ -16292,6 +16292,10 @@ type RootTranslation = {
 			 */
 			camDamping: string;
 			/**
+			 * O​n​e​-​w​a​y​ ​z​o​o​m
+			 */
+			camKeepZoom: string;
+			/**
 			 * H​o​l​d
 			 */
 			camHold: string;
@@ -36400,6 +36404,10 @@ export type TranslationFunctions = {
 			 * Damping
 			 */
 			camDamping: () => LocalizedString;
+			/**
+			 * One-way zoom
+			 */
+			camKeepZoom: () => LocalizedString;
 			/**
 			 * Hold
 			 */

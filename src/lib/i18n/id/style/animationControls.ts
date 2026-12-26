@@ -124,6 +124,7 @@ export default {
 		camBrightness: 'Kecerahan latar',
 		camBlur: 'Buram kedalaman',
 		camDamping: 'Redaman',
+		camKeepZoom: 'Zoom satu arah',
 		camHold: 'Tahan',
 		camPivotX: 'Poros X',
 		camPivotY: 'Poros Y',

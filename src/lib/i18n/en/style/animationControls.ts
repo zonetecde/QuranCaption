@@ -123,6 +123,7 @@ export default {
 		camBrightness: 'Background brightness',
 		camBlur: 'Depth blur',
 		camDamping: 'Damping',
+		camKeepZoom: 'One-way zoom',
 		camHold: 'Hold',
 		camPivotX: 'Pivot X',
 		camPivotY: 'Pivot Y',

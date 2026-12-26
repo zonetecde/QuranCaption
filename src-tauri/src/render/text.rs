@@ -158,7 +158,7 @@ pub(super) struct Environment {
     pub end: f64,
 }
 
-type HoverClock = Arc<std::sync::OnceLock<std::time::Instant>>;
+pub(super) type HoverClock = Arc<std::sync::OnceLock<std::time::Instant>>;
 
 #[derive(Default)]
 pub struct Atlas {
@@ -184,7 +184,7 @@ impl Atlas {
 
     /// Valide le projet, puis prépare une signature indépendante des couleurs et du temps de lecture.
     pub fn prepare(&self, mut captions: Vec<Caption>) -> Result<Self, String> {
-        let mut hover = None;
+        let mut hover: Option<HoverClock> = None;
         let mut definitions = HashMap::new();
         for c in &mut captions {
             if !c.rate.valid()
@@ -193,6 +193,11 @@ impl Atlas {
                 || c.output[0] * c.output[1] > 16_777_216
             {
                 return Err("video-dimension".into());
+            }
+            for m in &mut c.camera_motion {
+                if m.preview {
+                    m.hover = Some(hover.get_or_insert_with(Default::default).clone());
+                }
             }
             c.rows.sort_by_key(|r| r.z);
             for r in &mut c.rows {

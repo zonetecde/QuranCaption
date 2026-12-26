@@ -13,6 +13,7 @@ import {
 	readEnvironment
 } from '$lib/core/cameraMotion';
 import { recitationScreenId, screenDefaults, validScreen } from '$lib/core/screenEffects';
+import { cameraPatch } from '$lib/services/styles/OverlayLayerService';
 import { nativeMedia } from '$lib/render/nativeProject';
 import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import {
@@ -1114,6 +1115,41 @@ it('keeps the original 3D Parallax and omits absent camera data in legacy scenes
 		environment: { kind: 0, mode: 2, parallax: 0.37 },
 		camera_motion: [{ kind: 'impact', start: 5000, peak: 80 }, { start: 9000 }]
 	});
+});
+
+it('replays only the hovered movement at a paused playhead', () => {
+	const { project } = target();
+	const c = project.content;
+	c.cameraMotion.push(cameraDefaults('drift'));
+	const camera = cameraPatch(c, { cameraMotion: [cameraDefaults('impact', 42500)], append: true });
+	const preview = Object.assign(() => undefined, { camera });
+	const frame = nativeCaptions(project, 30, undefined, undefined, preview)[0];
+	expect(frame.camera_motion).toHaveLength(2);
+	expect(frame.camera_motion?.[0]).not.toHaveProperty('preview');
+	expect(frame.camera_motion?.[1]).toMatchObject({
+		kind: 'impact',
+		start: 0,
+		end: 740,
+		preview: true
+	});
+	expect(c.cameraMotion).toHaveLength(1);
+	expect(nativeCaptions(project, 30)[0].camera_motion).toEqual(frame.camera_motion?.slice(0, 1));
+});
+
+it('plays the existing 3D reading track only while previewing an environment', () => {
+	const scope = target();
+	const { project } = scope;
+	applyAnimation(scope, 13, { variant: 10 });
+	const camera = { environment: environmentDefaults('goldenHall') };
+	const preview = Object.assign(() => undefined, { camera });
+	const frames = nativeCaptions(project, 30, undefined, undefined, preview);
+	const rows = frames.flatMap((f) => f.rows).filter((r) => r.styles['preview-motion'] === 13);
+	expect(rows.length).toBeGreaterThan(0);
+	expect(rows.every((r) => r.id === 'arabic')).toBe(true);
+	expect(project.content.environment.kind).toBe('staticScene');
+	expect(
+		nativeCaptions(project, 30).some((f) => f.rows.some((r) => 'preview-motion' in r.styles))
+	).toBe(false);
 });
 
 it('applies a portable camera combination in one history entry and retains locked movements', () => {

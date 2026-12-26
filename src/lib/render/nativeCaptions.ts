@@ -869,21 +869,33 @@ export function nativeCaptions(
 		env.kind !== 'staticScene' || env.mode === 2 ? nativeEnvironment(env) : undefined;
 	// La piste pilote est cumulative, y compris lors d'une recherche hors de la page courante.
 	if (environment) range = undefined;
-	const camera = (source.preview?.camera?.cameraMotion ?? project.content.cameraMotion).flatMap(
-		(fx) =>
-			!fx.enabled
-				? []
-				: screenRanges(fx, source.end, true).map(({ startTime, endTime }) => ({
-						...fx,
-						peak: fx.keys.length ? fx.keys.reduce((n, k) => Math.max(n, k.value), 0) : fx.intensity,
-						pivot_x: fx.pivotX,
-						pivot_y: fx.pivotY,
-						edge_blur: fx.edgeBlur / 100,
-						start: startTime,
-						end: endTime,
-						intensity: fx.keys.length ? fx.keys : fx.intensity
-					}))
-	);
+	const previewCamera = source.preview?.camera?.cameraMotion;
+	const camera = (previewCamera ?? project.content.cameraMotion).flatMap((fx) => {
+		if (!fx.enabled) return [];
+		// Seuls les mouvements ajoutés par la carte tournent en boucle, même sur un projet long.
+		const audition = previewCamera && !project.content.cameraMotion.includes(fx);
+		// Les balayages ont besoin d'une durée courte. Les oscillations restent continues.
+		const sweep = audition && ['zoomIn', 'zoomOut', 'pan', 'roll', 'spin'].includes(fx.kind);
+		const ranges = audition
+			? [
+					{
+						startTime: 0,
+						endTime: fx.end === null ? (sweep ? 4000 : 2147483647) : fx.end - fx.start
+					}
+				]
+			: screenRanges(fx, source.end, true);
+		return ranges.map(({ startTime, endTime }) => ({
+			...fx,
+			...(audition ? { preview: true } : {}),
+			peak: fx.keys.length ? fx.keys.reduce((n, k) => Math.max(n, k.value), 0) : fx.intensity,
+			pivot_x: fx.pivotX,
+			pivot_y: fx.pivotY,
+			edge_blur: fx.edgeBlur / 100,
+			start: startTime,
+			end: endTime,
+			intensity: fx.keys.length ? fx.keys : fx.intensity
+		}));
+	});
 	const firstCut = range
 		? Math.max(
 				0,
@@ -901,6 +913,8 @@ export function nativeCaptions(
 		const rows = layers(source, start, active, bg, targets, size);
 		for (const row of rows) {
 			if (!row.styles['animation-13']) continue;
+			if (source.preview?.camera?.environment && row.id === env.pilot)
+				row.styles['preview-motion'] ??= 13;
 			row.sequence ??= cursor;
 			const span = row.ranges?.[0];
 			if (span && bounds) {

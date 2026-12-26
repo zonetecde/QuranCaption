@@ -4,6 +4,10 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 pub(super) struct Motion {
+    #[serde(default)]
+    pub preview: bool,
+    #[serde(skip)]
+    pub hover: Option<text::HoverClock>,
     kind: String,
     target: String,
     layer: String,
@@ -81,24 +85,36 @@ impl Motion {
         self.target == "text"
     }
 
+    /// L'aperçu démarre à la première image présentée et laisse une pause entre les impulsions.
+    fn local(&self, ms: f64) -> f64 {
+        let Some(clock) = &self.hover else {
+            return ms - self.start;
+        };
+        let duration = self.end - self.start;
+        let elapsed = clock
+            .get()
+            .map_or(0., |start| start.elapsed().as_secs_f64() * 1000.);
+        elapsed % duration.max(1600.)
+    }
+
     /// Le dernier mouvement actif choisit le prolongement de sa cible.
     pub fn edge(stack: &[Self], target: &str, ms: f64) -> [f32; 2] {
         stack
             .iter()
             .rev()
             .find(|m| {
+                let local = m.local(ms);
                 m.target == target
-                    && ms >= m.start
-                    && ms < m.end
-                    && m.intensity.at(ms - m.start) > 0.
+                    && (0.0..m.end - m.start).contains(&local)
+                    && m.intensity.at(local) > 0.
             })
             .map_or([0., 0.], |m| [m.edge as f32, m.edge_blur])
     }
 
     /// Les translations sont des fractions du cadre, la rotation est exprimée en radians.
     fn at(&self, ms: f64, [w, h]: [f32; 2]) -> Pose {
-        let local = ms - self.start;
-        if local < 0. || ms >= self.end {
+        let local = self.local(ms);
+        if local < 0. || local >= self.end - self.start {
             return Pose::STILL;
         }
         let duration = self.end - self.start;
@@ -285,6 +301,32 @@ mod tests {
             "edge_blur":0.6,"peak":45,"pivot_x":50,"pivot_y":50,"damping":55,"hold":32,"direction":0
         }))
         .unwrap()
+    }
+
+    /// Le survol doit réveiller le lecteur en pause même sans texte, sans rejouer la pile.
+    #[test]
+    fn camera_hover_without_text() {
+        let caption = serde_json::from_value(serde_json::json!({
+            "start":0,"end":60000,"size":[960,540],"output":[960,540],"rows":[{"id":"global"}],
+            "camera_motion":[{
+                "kind":"zoomIn","target":"background","layer":"arabic","intensity":70,"speed":100,
+                "seed":123,"start":0,"end":4000,"x":50,"y":50,"rotation":30,"edge":1,
+                "edge_blur":0.6,"peak":70,"pivot_x":50,"pivot_y":50,"damping":55,"hold":32,
+                "direction":0,"preview":true
+            }]
+        }))
+        .unwrap();
+        let atlas = text::Atlas::default().prepare(vec![caption]).unwrap();
+        let clock = atlas.hover.as_ref().unwrap();
+        let stack = atlas.motions();
+        let size = [960., 540.];
+        assert_eq!(pose(stack, "background", "", 42500., size), Pose::STILL);
+        clock
+            .set(std::time::Instant::now() - std::time::Duration::from_secs(2))
+            .unwrap();
+        assert!(pose(stack, "background", "", 42500., size).0[0] > 1.1);
+        assert_eq!(Motion::edge(stack, "background", 42500.)[0], 1.);
+        assert_eq!(pose(stack, "composition", "", 42500., size), Pose::STILL);
     }
 
     /// Une impulsion finie ne modifie ni la trajectoire de base ni les autres cibles.

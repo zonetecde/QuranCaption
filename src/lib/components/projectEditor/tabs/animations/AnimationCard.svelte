@@ -334,6 +334,7 @@
 		position: absolute;
 		inset: 0;
 	}
+	.sample:active img,
 	.sample:focus-visible img {
 		animation: roll 1.65s steps(20, end) infinite;
 	}
@@ -363,7 +364,7 @@
 		box-shadow: 0 0 0 1px var(--accent-primary);
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.sample:is(:hover, :focus-visible) img {
+		.sample:is(:hover, :active, :focus-visible) img {
 			animation: none;
 		}
 	}

@@ -182,6 +182,7 @@
 		type="button"
 		class="sample"
 		class:none={variant === 'cut'}
+		class:movement={id.startsWith('motion:')}
 		{title}
 		aria-label={revealStyles || variant === 'cut' ? title : undefined}
 		aria-pressed={current}
@@ -316,6 +317,7 @@
 		background: var(--bg-accent);
 		box-shadow: inset 0 0 0 1px var(--accent-primary);
 	}
+	.movement[aria-pressed='true']::after,
 	.none[aria-pressed='true']::after {
 		content: '\2713';
 		position: absolute;

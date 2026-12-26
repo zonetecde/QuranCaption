@@ -342,9 +342,27 @@ it('keeps Camera independent of text 3D and reuses video parallax with or withou
 		edge: 0
 	});
 	expect(getAnimation(animationScope(project, 'arabic'), 13)).toBeUndefined();
+	expect(impact.getAttribute('aria-pressed')).toBe('true');
+	impact.click();
+	await tick();
+	expect(project.content.cameraMotion).toHaveLength(1);
+	root.querySelector<HTMLButtonElement>('.camera [title="Duplicate"]')!.click();
+	await tick();
+	expect(project.content.cameraMotion).toHaveLength(2);
+	expect(root.querySelectorAll('.library .sample[aria-pressed=true]')).toHaveLength(1);
+	const rows = root.querySelectorAll('.camera .lane');
+	expect(rows).toHaveLength(2);
+	expect(rows[1].classList.contains('chosen')).toBe(true);
+	rows[0].querySelector<HTMLButtonElement>('button:last-child')!.click();
+	await tick();
+	expect(project.content.cameraMotion.map((m) => m.enabled)).toEqual([false, true]);
+	expect(rows[1].classList.contains('chosen')).toBe(true);
+	expect(history.undo()).toBe(true);
+	expect(history.undo()).toBe(true);
 	expect(history.undo()).toBe(true);
 	await tick();
 	expect(project.content.cameraMotion).toHaveLength(0);
+	expect(impact.getAttribute('aria-pressed')).toBe('false');
 	nav[3].click();
 	await tick();
 	root.querySelector<HTMLButtonElement>('.library .scope button:last-child')!.click();
